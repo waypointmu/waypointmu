@@ -1,0 +1,336 @@
+# Head forwarding protocol
+
+Status: approved 2026-12-02
+
+## One engine, many heads, and none of them waited on
+
+wpmu (today's gtf; interactive or `wpmu --headless`) owns every game session and runs every script. Everything a person sees or touches goes through one forwarding layer, `waypointmu/head`, to any number of **heads**: wpmu's own terminal, the WaypointMU Client's window in the same process, or remote clients over SWP. The engine posts and moves on: a slow head resyncs, a missing head is ignored, and scripts can shape what each head gets without ever being able to stall it.
+
+| Figure | Meaning |
+|---|---|
+| 0 | times the engine waits for a head |
+| 6 | message classes, each with its own drop rule |
+| ext.head v1 | one new SWP extension; today's peers unchanged |
+| 2 ms | budget per forwarding hook call |
+
+```
+                 Game server (telnet, TLS, GMCP, MSDP)
+                   | bytes in        ^ send, NAWS, DO/DONT ECHO
+         waypointmu/net + session (telnet options, charset, prompts, spans)
+                   |
+   Engine loop (one goroutine owns all state): line pipeline, TF/Lua/JS,
+   seq ring (entries), widget model (rev), status/state/cues
+                   | Post: enqueue and return, never waits
+   waypointmu/head: classify (6 classes), hooks (filter, input),
+   per-head outbox, resync from ring, writer per head
+      |               |                  |                       x (dropped)
+ Local TUI head   Local GUI head     Remote heads             Detached head
+ (wpmu terminal,  (WaypointMU Client (WaypointMU Client,      (silently ignored,
+  front/tui)       window, front/gui) another wpmu; swp, TLS)  replays on return)
+```
+
+Output flows down and is classified, filtered by hooks and queued per head. Input (lines, keys, clicks as verbs, workspace commands) flows back up through the same layer, where roles and input hooks check it before the engine sees it. Headless wpmu runs with no local head at all; the engine behaves the same.
+
+## The decisions, in one place
+
+- **Build on SWP v1, don't replace it.** Same WebSocket transport, JSON envelope `{"v":1,"t":...}`, ed25519 device keys, pairing codes, TLS with a pinned fingerprint, seq ring and the attach/replay algorithm of PROTOCOL.md 5.1. New behaviour arrives as one extension, `ext.head`, negotiated exactly like `ext.gtf`.
+- **Every display is a head.** wpmu's terminal and the WaypointMU Client's in-process window are heads too, behind the same Go interface as a remote peer. There is no special "local" code path in the engine, and headless wpmu is just wpmu with zero local heads.
+- **The engine never waits.** The engine hands each message to `head.Hub`, which classifies it and puts it in each head's bounded outbox without blocking. A full outbox triggers that head's drop rule. A missing head is skipped.
+- **Slow heads resync, they aren't dropped.** Today a client with 1000 queued frames is disconnected. Instead its outbox is cleared and it is replayed from the seq ring, with latest-value state re-sent. A connection is closed only if a write blocks for 10 s.
+- **One model, rendered per head.** The engine keeps one copy of scrollback, widget model (including workspaces), status rows and session state. Each head draws it with its own size and capabilities; the engine never formats for a head.
+- **Hooks can shape, never stall.** Scripts can filter, rewrite or add to what one head gets, and see input before the engine does. Each call has a 2 ms budget; a hook that overruns, errors or panics is switched off for that head and forwarding carries on unchanged.
+
+## What is forwarded, and what happens when a head falls behind
+
+Everything the engine forwards belongs to one of six classes. The class decides whether it is retained, how it is replayed, and what is thrown away when a head's outbox is full. Outbox size per head: 1000 messages or 4 MiB, whichever comes first.
+
+| Class | Messages | Retained | When the outbox is full |
+|---|---|---|---|
+| Entries | `line` (game, echo, system, prompt), `gmcp`, `msdp`, notifications marked `keep` | Yes: per-session seq ring (50 000 entries), replayable | **resync**: clear the head's queued entries, send `head.resync`, replay from its last delivered seq |
+| Model | `model.snapshot`, `model.patch` (the widget tree per session, including open workspaces) | Latest tree only, with a `rev` | **coalesce**: drop queued patches, send one fresh snapshot |
+| State | `session.state`, `status` rows, `state` (GMCP/MSDP snapshot), `head.display.all`, `gtf.naws` | Latest value per key | **coalesce**: keep only the newest value per key |
+| Cues | `media.cue` (sound and music events) | No | **drop** anything older than 2 s; a cue never plays late |
+| Ephemeral | `gtf.typing`, `gtf.presence`, `head.echo`, transient notifications | No | **drop** oldest first; presence is re-sent as a snapshot |
+| Replies | answers to a head's own requests (`reqId`), `error`, `head.prompt`, `capture.result` | No | **never dropped**: they bypass the limit; their count is tiny |
+
+### Input, the other direction
+
+| Input | Message | Becomes | Needs |
+|---|---|---|---|
+| Typed line | `send` (unchanged), `noEcho` for secrets | Text to the game, or a `/command` in the session's world (admin, `squatter_commands=on`) | operator; admin for commands |
+| Key | `head.key` | Runs the engine's key bindings (`/bind`, Lua `tempKey`, JS) for that session, as if pressed in wpmu; while a workspace has focus on that head, goes to the workspace's key map | operator, feature `keys` |
+| Click or widget action | `head.act` with widget id and action name | The verb the widget's binding names, or the package callback it names. Never script source: a click can only do what the model already allows | operator, feature `act` |
+| Workspace command | `head.ws` | A menu command, key-map command, dialog answer or close for an open workspace; delivered to its owner as `workspace.*` events | operator, feature `workspace` |
+| Telnet echo request | `telnet.echo` | The same engine call as `/localecho`: DONT ECHO or DO ECHO to the game. The answer arrives as `session.state.remoteEcho` | operator, feature `telnet` |
+| Quiet read | `capture.run` | `Session.Capture` in the holding engine; answered with `capture.result` | operator, feature `capture`, and the requesting extension's `session:capture` grant on the client side |
+| Size | `resize` (unchanged) | Candidate width and rows for NAWS (below) | operator, feature `naws` (ext.gtf) |
+| Display capabilities | `head.display` | This head's record in `wpmu.head.list()`; fires the `display` event | any role |
+
+This fills the gap found earlier: `/localecho` had no SWP message. An operator head can now ask for it with `telnet.echo`; an admin can still type `/localecho` itself.
+
+## One model, drawn by each head its own way
+
+Lines travel unwrapped as spans with RGB or palette colours; each head wraps and quantises for itself (a 256-colour terminal gets the nearest colour). The widget model travels as a tree with ids; a head renders what it supports and degrades the rest by the widget standard (04). The engine never sends a head-specific rendering.
+
+**Capabilities per head.** Each head sends `head.display` after attach and whenever it changes: front end (`gui`, `tui`), colour depth, size in cells and pixels, images, mouse, links, Unicode, sound, screen reader, workspace support. Today's `hello.caps` (truecolor, utf8, screenreader) is still read for peers that send nothing more.
+
+**Which head scripts see.** `wpmu.display()` answers for the session's **primary head**: the head whose size the game is told (the NAWS rule below). `wpmu.head.list()` gives every head's record. With no head attached, `display()` answers `headless`.
+
+**Workspaces.** An open workspace is part of the session's model (surface `workspace`). Every attached head that supports workspaces draws it; a head that does not (headless) ignores it. Each head keeps its own focus inside the workspace and its own peek state; menu commands and dialog answers from any operator head reach the owner, tagged with the head id.
+
+### Whose size the game is told
+
+Kept from today's `squatter_naws`, generalised to heads. The local terminal is no longer special: it is a candidate like any other head.
+
+| Policy | Width and rows |
+|---|---|
+| `active` (default) | The head that last sent input to this session |
+| `local` | The local head only; ignored by headless wpmu, which falls back to `active` |
+| `min` / `max` | The smallest or largest of the attached candidates |
+
+- Rows now follow the same head as columns. Today rows always came from gtf's own terminal, which headless wpmu doesn't have.
+- No candidates: keep the last size sent; a brand-new session uses 80x24.
+- Clamp 10..1000, 300 ms debounce, viewers excluded, unchanged sizes not re-sent: all as today.
+
+## Several heads at once
+
+gtf's model from SWP-GTF stays: every head has its own input line, its own current session (view) and its own size. Nobody's view moves anyone else's. Whoever sends, sends; every echo carries its `author`.
+
+- **Presence:** `gtf.presence` lists every head, the local one included, with view and typing. Unchanged.
+- **Attach vs view:** a head attaches to the sessions it wants entries for, and views one of them. It gets model and status traffic only for sessions it attached.
+- **Focus for scripts:** the primary head of a session is the NAWS head. Prompts that need a person (a package Ask, a permission request) go to the local head if there is one, otherwise to admin heads; viewers and operators never get them. With no eligible head attached, the prompt is queued until an admin or local head attaches; the engine never answers for the player.
+
+### Takeover: an exclusive lock, not a mode
+
+Shared input stays the default. For the cases where one person must type alone (a password change, a fight), an admin head can take an exclusive lock on one session.
+
+| Rule | Detail |
+|---|---|
+| Take | `head.lock` with `session` and `on:true`; admin or local only |
+| Effect | Other heads' `send`, `head.key`, `head.act`, `head.ws` to that session get `locked`; they keep receiving |
+| Ends | The holder releases it, detaches, or is idle for `head_lock_idle` minutes (`/set head_lock_idle`, default 10). The local user can always break a lock (`/squatter unlock`); an admin may break another admin's lock, and the holder gets a notice |
+| Seen by all | `gtf.presence` shows `lock` on the holder |
+
+## Sequencing, replay and backpressure
+
+| Counter | Scope | Used for |
+|---|---|---|
+| `seq` | Per session, entries only | Attach and replay (unchanged), `ack`, unread counts, resync after overflow |
+| `rev` | Per session, the widget model | Patches name the `base` rev they apply to; a head that sees a gap asks `model.get` |
+| `rev` | Per key, state | Latest-value coalescing; stale values are discarded on arrival |
+| `hseq` | Per head connection, all frames | Restart carry (`/restart`) and debugging; never replayed |
+
+**Reconnect.** Unchanged algorithm from PROTOCOL.md 5.1 for entries (`attach` with `since`, `backlog` in chunks of 500, live entries buffered across the seam, `gap` when the ring lost them). After `backlog.done` the head also receives the current `model.snapshot`, `state` and `session.state`, so it is whole without replaying model history.
+
+**Disk logs on headless wpmu.** Opt-in, off by default: headless wpmu can write a per-session log as zstd-compressed NDJSON (`.ndjson.zst`), so the seq ring survives a crash and replay can continue from disk. Scrollback archives use the same format.
+
+### How a slow head is handled
+
+1. The engine posts; `Hub` copies a reference into each head's outbox (no serialisation on the engine loop for remote heads: the writer goroutine encodes).
+2. Outbox over 1000 messages or 4 MiB: apply the class drop rules above. Entries switch the head to **resync**: its queued entries are discarded and it is sent `head.resync` with the seq it will restart from.
+3. The writer replays from the ring at the head's pace (chunks of 500, 256 KiB), then joins live traffic, exactly as on attach.
+4. If the ring has moved past the head's position, the replay carries `gap`, as today.
+5. A write blocked for 10 s, or no pong for 60 s: the connection is closed. Sessions and other heads are untouched.
+6. Local heads use the same outbox and rules; the local TUI draws from it on its own goroutine, so a frozen terminal can't stall the engine either.
+
+**Compression.** Feature `zstd`: frames over 16 KiB (backlog chunks, model snapshots) may be sent as a binary frame: one byte `0x01`, then the zstd-compressed JSON message (pure Go, `klauspost/compress/zstd`). `media.get` binary chunks are zstd too. Without the feature binary frames stay forbidden, as today; plain SWP v1 peers keep exactly what they negotiate today. Small live frames are never compressed.
+
+## Security: today's pairing, clearer rights
+
+Unchanged: TLS required except on loopback, self-signed certificate pinned by fingerprint, ed25519 device keys, one-time pairing codes (8 characters, 10 minutes, single use), rate limits per address, frame limits, state files 0600 in a 0700 directory, no secrets in logs, `noEcho` sends never recorded.
+
+New: each paired device has a **role** and an optional **world allow-list**. A world hidden from a device is hidden in every message: lines, GMCP and MSDP state, the widget model, `state`, `tf.exec` output, `capture.result`, `session.list`, `gtf.presence` and `world.list`. Partial hiding would leak.
+
+**What a remote head can never do:**
+- Install, upgrade or remove packages, or answer a package Ask
+- Change Security settings, grants or permissions, or pair devices
+- Read world passwords, other secrets, or `noEcho` text
+- Read or write files through the engine's vfs
+- Run code that isn't a typed `/command` under the owner's execution policy (`squatter_commands`, `/restrict`)
+- Push scripts, hooks or widget models into the engine
+
+| Right | viewer | operator | admin | local |
+|---|---|---|---|---|
+| Receive entries, model, state, cues | yes | yes | yes | yes |
+| View, presence, display | yes | yes | yes | yes |
+| Send text, keys, widget actions, workspace commands | no | yes | yes | yes |
+| resize, telnet.echo, typing | no | yes | yes | yes |
+| capture.run (on an attached, visible session) | no | yes | yes | yes |
+| Connect, disconnect, dismiss sessions | no | yes | yes | yes |
+| gmcp.send, msdp.send | no | yes | yes | yes |
+| Typed /commands, tf.exec | no | no | if allowed | yes |
+| Edit worlds (no password read) | no | no | yes | yes |
+| Exclusive lock | no | no | yes; may break another admin's (holder notified) | yes, and break any |
+| Package and permission prompts | no | no | only with no local head | yes |
+| Packages, Security settings, pairing | no | no | no | yes |
+
+Legacy `owner` devices count as admin. Today's roles keep their meaning; only the last two rows are new restrictions, and today no remote peer can do those anyway.
+
+## Script hooks: shape each head's view, never block it
+
+Scripts (TF, Lua, JS) hook into the forwarding layer through one Go interface. Hooks run on the engine loop, against a per-head copy of the message, so they can never change the retained scrollback or another head's copy.
+
+```go
+package head
+
+// Info is one head as scripts see it.
+type Info struct {
+    ID       string   // "local", "gui", or the connection id ("7")
+    Device   string   // device id for remote heads, "" for local ones
+    Name     string   // device or front-end name shown to people
+    Role     Role     // Viewer, Operator, Admin, Local
+    Remote   bool
+    View     string   // session the head is looking at, "" for none
+    Display  display.Caps
+}
+
+// Verdict is what a filter decides for one head.
+type Verdict int
+
+const (
+    Keep    Verdict = iota // forward unchanged (the default)
+    Replace                // forward the hook's modified copy
+    Skip                   // don't show it to this head; seq stays contiguous
+)
+
+// Hooks are registered by language bindings (lang/tf, lang/lua, lang/js).
+// Every method runs on the engine loop with a 2 ms budget per call.
+type Hooks interface {
+    Attached(h Info)                                  // a head attached a session
+    Detached(h Info, reason string)                   // detach, disconnect, drop
+    DisplayChanged(h Info)                            // h.Display changed
+    FilterEntry(h Info, e *Entry) Verdict             // before an entry is queued for h
+    FilterModel(h Info, p *ModelPatch) Verdict        // before a model patch is queued for h
+    Input(h Info, in *Input) Verdict                  // before h's input reaches the engine
+}
+
+// Hub is the forwarding layer the engine posts to (full method set in 03).
+type Hub interface {
+    Post(m Message)                       // non-blocking; never fails
+    Echo(headID string, spans []line.Span) // head-only text: not retained, not replayed
+    SetModelVariant(headID, session string, p *ModelPatch) // per-head overlay on the shared model
+    List() []Info
+    AddHooks(owner string, h Hooks) (remove func())
+}
+```
+
+### Hook points
+
+| Point | Lua and JS | TF |
+|---|---|---|
+| Head attached | `wpmu.head.on("attach", fn)` | `/def -hHEAD_ATTACH` |
+| Head detached | `wpmu.head.on("detach", fn)` | `/def -hHEAD_DETACH` |
+| Display changed | `wpmu.head.on("display", fn)` | `/def -hHEAD_DISPLAY` |
+| Before an entry goes to a head | `wpmu.head.filter(fn)` | not offered |
+| Before a model patch goes to a head | `wpmu.head.filterModel(fn)` | not offered |
+| Before a head's input | `wpmu.head.onInput(fn)` | not offered |
+| Head-only text | `wpmu.head.echo(id, text)` | `/head_echo -h<id> text` |
+| Per-head widget overlay | `wpmu.head.variant(id, session, patch)` | not offered |
+| List heads | `wpmu.head.list()` | `head_list()` |
+
+TF gets the events and head-only text only, so wpmu's TF surface stays small and TF compatibility isn't touched. The `HEAD_ATTACH`, `HEAD_DETACH` and `HEAD_DISPLAY` hooks ship after gtfparser v0.0.14 adds client-defined hook events; the existing `SQUAT_*` hooks stay. Mudlet packages see `sysWindowResizeEvent` when the primary head's size changes.
+
+### Rules that keep forwarding solid
+
+1. **Budget.** 2 ms per call, measured per hook and head. Overrun, error or panic: the hook is switched off for that head, a one-line warning goes to the local head, and the message is forwarded as `Keep`.
+2. **Copies only.** A filter gets that head's copy. The ring, the model and other heads never see its changes.
+3. **Seq stays contiguous.** `Skip` sends `{seq, skip:true}` so replay and acks still line up.
+4. **Filters run on replay too.** A reconnecting head is filtered by today's hooks, so it sees what a live head would.
+5. **No waiting.** Hooks can't do I/O or wait for anything: the language bindings refuse blocking calls inside them.
+6. **Input hooks can't escalate.** They can rewrite or drop a head's input, never change its role. Rewritten input is checked against the role again.
+7. **Secrets never reach hooks.** `noEcho` sends bypass `Input` hooks entirely.
+
+## Versioning and today's clients
+
+Nothing changes for a peer that doesn't ask. SWP stays version 1; `ext.gtf` v1 keeps its features (`author`, `presence`, `typing`, `naws`, `worlds`). The new behaviour is a second extension, `ext.head` v1, negotiated in `hello`/`welcome` with the same rules: `v`, `minV`, feature intersection, unknown names ignored, no message of an unagreed feature.
+
+```
+hello   {"v":1,"t":"hello", ...,
+         "ext":{"gtf":{"v":1,"features":["author","presence","typing","naws","worlds"]},
+                "head":{"v":1,"features":["display","model","status","media","notify",
+                                          "keys","act","telnet","resync","zstd","lock",
+                                          "workspace","capture"]}}}
+welcome {"v":1,"t":"welcome", ...,
+         "ext":{"head":{"v":1,"serverV":1,"id":"7","features":[...agreed...],
+                "limits":{"outboxMsgs":1000,"outboxBytes":4194304,"hookMs":2,"cueMaxAgeMs":2000}}}}
+```
+
+| Peer | Gets |
+|---|---|
+| Plain SWP (old squatClient, squatterd-era) | Exactly today's traffic. A slow plain peer is still dropped at 1000 frames: it can't understand `head.resync` |
+| ext.gtf only | Today's shared-control behaviour |
+| ext.head | Everything on this page, per agreed feature |
+| Wire break ever needed | SWP v2 with its own `v`; the server keeps serving v1 for two releases |
+
+**Restart carry.** gtf's `/restart` carries connections today (Quiesce, Export, Adopt). The hub's per-head state (outbox, resync position, agreed features, lock, display record, workspace focus) joins `ClientState`, so heads survive a restart without replay.
+
+## Message catalogue
+
+Existing messages keep their fields from PROTOCOL.md and SWP-GTF.md; only additions are listed for them. Every new message is only sent or accepted when its feature was agreed.
+
+### Kept, with additions
+
+| t | Direction | Addition |
+|---|---|---|
+| `hello` / `welcome` | both | `ext.head` as above |
+| `line` | to head | `skip:true` (filtered out for this head), `author` unchanged |
+| `session.state` | to head | `remoteEcho` also changes after `telnet.echo`; `lock` holder |
+| `attached` | to head | `modelRev`: the rev the snapshot after `backlog.done` will carry |
+| `gtf.presence` | to head | `lock`, `front` (gui or tui) per head |
+| `send`, `attach`, `detach`, `ack`, `resize`, `caps`, `gmcp.send`, `msdp.send`, `tf.exec`, `world.*`, `session.*`, `ping`/`pong`, `error` | both | none |
+
+### New in ext.head v1
+
+| t | Dir | Feature | Fields |
+|---|---|---|---|
+| `head.display` | to engine | display | `front` gui\|tui, `color` 16\|256\|24, `cols`, `rows`, `px` {w,h}, `cell` {w,h}, `images` kitty\|sixel\|none, `mouse`, `links`, `unicode`, `sound`, `screenreader`, `workspace` window\|altscreen\|none |
+| `head.display.all` | to head | display | `heads`: [{`id`, `display`}], sent on change; lets a GUI show what other heads can do |
+| `model.snapshot` | to head | model | `session`, `rev`, `tree` (widget standard, including workspace surfaces), `variant` (per-head overlay, optional) |
+| `model.patch` | to head | model | `session`, `base`, `rev`, `ops` (JSON Merge Patch on nodes by id) |
+| `model.get` | to engine | model | `session`; answered with `model.snapshot` |
+| `status` | to head | status | `session`, `rows`: [{`id`, `spans`}], `rev` |
+| `media.cue` | to head | media | `session`, `ts`, `op` play\|stop\|pause\|update, `id`, `pack`, `sha256`, `volume`, `loops`, `tag`; the head fetches the file from the engine by hash |
+| `media.get` | to engine | media | `sha256`; answered with the bytes in chunks (zstd binary with `zstd`, base64 otherwise). Media always comes from the engine by hash; heads never fetch the game's URLs |
+| `notify` | to head | notify | `session`, `title`, `body`, `level` info\|alert, `keep` (retain as an entry) |
+| `head.key` | to engine | keys | `session`, `key` (wpmu key name, e.g. `F5`, `^X`), `mods` |
+| `head.act` | to engine | act | `session`, `rev`, `node` (widget id), `action`, `value` (for inputs and sliders) |
+| `head.ws` | to engine | workspace | `session`, `workspace` (id), `op` command\|key\|dialog\|focus\|close, `cmd`, `key`, `dialog` (id), `button`, `values` |
+| `telnet.echo` | to engine | telnet | `session`, `local` (true = DONT ECHO, false = DO ECHO) |
+| `capture.run` | to engine | capture | `reqId`, `session`, `cmds` [string], `timeout` (ms, max 30000), `accept` (pattern, optional) |
+| `capture.result` | to head | capture | `reqId`, `lines` [string] or `error` (`timeout`, `forbidden`, `no_session`) |
+| `head.resync` | to head | resync | `session`, `from` (first seq to be replayed), `reason` overflow\|filter |
+| `head.echo` | to head | notify | `session`, `spans`; not retained, never replayed |
+| `head.lock` | to engine | lock | `session`, `on`; reply `head.locked` {session, holder} |
+| `head.prompt` / `head.answer` | both | notify | package and permission prompts to an eligible admin head: `id`, `kind`, `text`, `choices`; answer `id`, `choice` |
+
+New error codes: `locked`, `stale_rev` (a `head.act` or `model.patch` base no longer current), `policy_denied` (reserved by SWP-GTF, now emitted).
+
+**Remote capture.** When an extension in the WaypointMU Client (for example the object editor, 11) calls `wpmu.session.capture` on a session held by `wpmu --headless`, the client's engine checks the extension's `session:capture` grant locally, then sends `capture.run`; the holding engine runs `Session.Capture` with the same marker rules and returns the captured lines in `capture.result`. Captured lines are not entries: they are never retained, replayed, or shown to other heads.
+
+## Refactor steps from today's code
+
+1. **One SWP copy.** Move gtf's `internal/squatter/{wire,proto,auth,scrollback,tlsutil}` (the newer copy, with `carry`, `wsconn`, `Ext`) to `waypointmu/swp`. squatClientDaemon's `pkg/{wire,proto,auth}` retire with it.
+2. **Extract the hub.** The forwarding decisions in gtf's squatter backend (origin tagging: what remote clients see) become `head.Hub` with the class table and per-head outboxes. Behaviour identical; tests from `squatter_test.go` and `gtf_test.go` move with it.
+3. **gtf's terminal (becoming wpmu) becomes a head.** front/tui reads from its outbox. The "local" pseudo-peer in presence and NAWS becomes a real head. `wpmu --headless` starts with none.
+4. **The WaypointMU Client is a head.** In-process: front/gui on the same hub (replaces today's direct engine use in squatClient's `internal/app`). Remote: the swp client with `ext.head` (replaces attaching to squatterd).
+5. **Resync instead of drop.** Overflow switches an ext.head peer to resync; plain peers keep today's drop.
+6. **ext.head features.** In order: `display`, `telnet`, `status`, `resync`, `model`, `act`, `keys`, `media`, `notify`, `lock`, `zstd`, `capture`, `workspace`.
+7. **Hooks.** Go interface first, then Lua and JS bindings, then the three TF hooks and `/head_echo`.
+
+### Tests that must exist before each step ships
+
+- A frozen head (never reads) and a frozen local TUI: engine latency for other heads unchanged; benchmark gate
+- Overflow then resync: no entry lost or duplicated at either seam
+- Replay seam with filters on: a filtered head sees the same as live
+- Hook overrun, error and panic: forwarding continues, hook disabled for that head only
+- Plain, ext.gtf-only and ext.head peers attached at once, as SWP-GTF already tests
+- NAWS: rows follow columns; headless with no heads keeps the last size
+- Restart carry with hub state, including a head mid-resync
+- Role table: every forbidden pair answered `forbidden`
+- Remote capture: markers never shown on any head; timeout and hidden-world cases answered with the right error
+
+## Decisions applied
+
+Every open question is decided in 01-decisions.md and the text above follows it: disk logs on headless wpmu are opt-in, per session, `.ndjson.zst` (Q-FWD1, R2c); the lock idle timeout is `/set head_lock_idle` (default 10 minutes) and an admin may break another admin's lock with a notice (Q-FWD2); prompts with no eligible head are queued (Q-FWD3); media goes by hash through the engine (Q-FWD4); a hidden world is hidden in every message (Q-FWD6); compression is zstd, not deflate (R2d); the TF head hooks follow gtfparser v0.0.14 (C18); "squatter" keeps its name everywhere, including SWP and its `gtf.*`/`ext.gtf` wire names (N1). The `workspace` and `capture` features were added from 11.
+
+Built on: squatClientDaemon `docs/PROTOCOL.md` (SWP v1), gtf `docs/SQUATTER.md` and `docs/SWP-GTF.md`, gtf `internal/squatter` (wire, carry, wsconn, naws, ext).

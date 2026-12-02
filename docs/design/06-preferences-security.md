@@ -1,0 +1,339 @@
+# WaypointMU preferences and security
+
+Status: approved 2026-12-02
+
+## One place for every setting, one route for every package
+
+The WaypointMU Client, which replaces squatClient, has a Preferences window with 13 tabs, a search box and a scope switch that shows per-world overrides. wpmu (today's gtf) keeps TinyFugue's model: everything is set in `~/.tfrc` or `~/.wpmurc` with `/set`, and the same names apply. Code a game sends runs only in that world's sandbox. What may reach past it is decided by the rows below.
+
+| Content | Sent by | Runs code | Default |
+|---|---|---|---|
+| CMCP 0.2 interface packs | the game | no, data (interpreted by the built-in `cmcp-0.2` extension) | **Always**, as cmcp spec 8.8 today |
+| CMCP 0.3 JS packages | the game | yes, sandboxed | **On, silent**, like a website's scripts |
+| Mudlet package pushed (Client.GUI) | the game | yes, Lua | **Never** (Automatic / Ask / Never) |
+| Game media (Client.Media) | the game | no | **On**, own media folder |
+| Mudlet or JS package the player installs | the player | yes, sandboxed | **Install = consent**; extra permissions ask |
+| Client extensions | the player | yes, privileged | **Manifest approved** at install and on every new permission |
+
+## A Preferences window organised like a browser's settings
+
+squatClient's dialog today has six tabs (Appearance, Display & input, History & scripts, Squatters, Game consoles, Sound) and mixes concerns: the screen reader switch sits beside the scrollback size, and the pack-consent choice is under Game consoles. Mudlet splits by area (General, Input line, Main display, Editor, Connection, Accessibility, Special options...). The new window takes Mudlet's split by area and a browser's search and site settings.
+
+Rules:
+- **Sidebar of 13 tabs in four groups**: Basics (General, Appearance, Display, Input & editor), Play (Connection, Game interfaces, Sound & media), Code (Scripting, Packages, Extensions), Safety (Security, Accessibility, Advanced). Each tab holds titled sections of rows; one row is one setting with its label, a one-line explanation and its control.
+- **Search** filters rows across all tabs by label, explanation and setting key; matching tabs stay in the sidebar with a count.
+- **Scope switch** at the top: *All worlds* or *This world: name*. In world scope every overridable row shows the effective value, an **Overridden** tag when the world differs, and Reset to global. Rows that cannot vary per world are dimmed with the reason.
+- **Changes apply at once**, as today; no Save button. Undo appears for 10 seconds after a change.
+- **Deep links**: every tab and row has an id (`prefs://security/mudlet-push`), used by notices ("enable it in Security") and by `/prefs security`.
+- **Connection details stay in the world editor** (host, port, TLS, login). Preferences never edits them; world scope links to it.
+
+Mock-up (Security tab, world scope, one row overriding the global value):
+
+```
+Preferences   [Search settings]                     [All worlds | This world: Nexus]
+ Basics          | Code the game sends
+   General       |   Mudlet packages the game offers [Overridden]  Global: Never   [Ask v]
+   Appearance    |   Game JavaScript packages  (CMCP 0.3, sandboxed)               [On v]
+   Display       |   Game media                                                      [On v]
+   Input&editor  |   Allow plain http downloads (https only when off)               [Off v]
+ Play            | Granted to packages in this world
+   Connection    |   nexus-ui 2.1.0   net: maps.nexus.example, notify             [Manage]
+   Game interf.  |   Stop every script in this world (until reconnect)              [Stop]
+   Sound & media |
+ Code            |
+   Scripting / Packages / Extensions
+ Safety          |
+ > Security / Accessibility / Advanced
+```
+
+## Every setting has exactly one place
+
+Every field of squatClient's `config.Settings` today (`internal/config/types.go`) is placed below by its key, as a WaypointMU Client preference. **new** marks settings the overhaul adds; **retired** marks ones that go. Defaults are today's unless stated.
+
+| Tab | Section | Settings (key: default) | Per world |
+|---|---|---|---|
+| General | Notifications | `notifications`: off; `iconBadge`: on; `taskbarFlash`: on | no |
+| General | Start-up | **new** reopen last worlds: on; **new** check for updates: on | no |
+| General | Diagnostics | diagnostics mode (today a build flag, shown read-only); **new** open diagnostics folder | no |
+| Appearance | Theme and text | `theme`: dark; `fontFamily`; `fontSize`: 14; `boldAsBright`: off; `timestamps`: off; `linkify`: on | no |
+| Appearance | Layout | `layout` default layout: classic; `themesDir` | `layout` yes |
+| Display | Output | `scrollbackLines`: 20000; `pauseOnScroll`: on | no |
+| Display | Colour | **new** `colorDepth`: auto (replaces `truecolor`; choices auto, 24-bit, 256, 16, mono; same values as wpmu's `color_depth`); minimum contrast moves to Accessibility | no |
+| Display | Terminal heads | **new** read-only: for a session held by a wpmu, the detected depth, mouse, images and probe state of each terminal head (wpmu's `mouse`, `images`, `links`, `term_probe`, `theme` have no GUI setting: the GUI always has a mouse, native images and links, and its light or dark look is the Appearance theme) | no |
+| Input & editor | Command line | `inputHeight`: 0 (auto); `localEcho` shown as "Show what I type", drives `%kecho`: off; `historyMax`: 20000 | `localEcho` yes |
+| Input & editor | Editor mode | `editorHeight`: 240; `softcodeJoin`: on; `stripBlankLines`: on; `sendLineDelayMs`: 0; `warnUnbalanced`: on | no |
+| Input & editor | Keys | **new** key bindings table (TF `/bind` and Mudlet keys listed together, read from the engine) | no |
+| Connection | Defaults for new worlds | `defaultEncoding`: utf-8; **new** TLS verification default: strict; **new** reconnect after a drop: off | world editor |
+| Connection | Protocols | **new** MXP: auto; Pueblo: auto (10) | yes |
+| Connection | Squatters | `autoReconnectSquatters`: on; `showGagged`: off (lines a squatter's /gag hid); `tfHideQueries` **retired** with tf-squatterd (wpmu ships squatcap.tf, as gtf does today) | no |
+| Game interfaces | CMCP | `cmcp` advertise CMCP: on; `cmcpPackConsent` interface packs: always; `cmcpRoomScreens`: off; `cmcpStartCollapsed`: off; `cmcpPortDefault` text view size: balanced; `cmcpTextLayout`: auto. (The `cmcp-0.2` extension is listed under Extensions and can be switched off per world) | `cmcp` version yes |
+| Game interfaces | Console look | `consoleThemeMode`: ship; `consoleTheme`: tng; `useShipTheme` **retired**, same meaning as consoleThemeMode=ship | no |
+| Game interfaces | Alerts | `cmcpAlertRecolour`, `cmcpAlertPulse`, `cmcpAlertAmbient`, `cmcpHitShake`: theme decides. Motion settings from Accessibility override them | no |
+| Sound & media | Volume | `soundVolume`: 70; `soundMuted`: off; `soundCategoryVolumes` | muted yes |
+| Sound & media | Sources | `soundEra`: the game's; `soundFolder`; game media accept lives in Security | no |
+| Scripting | Files | `scriptsDir`; `libDirs` | no |
+| Scripting | Languages | **new** TF: on; Lua: on; JavaScript: on (a language that is off loads nothing and its packages are listed as disabled) | yes |
+| Scripting | Errors | **new** show script errors: in the output (default) or in the log only | no |
+| Packages | Installed | **new** list per world: name, kind (Mudlet, JS, CMCP pack), version, hash, signer, source, Disable, Remove, Roll back, Pin | yes |
+| Packages | Available, Updates, Sources | **new** the registry (11): search, recommended for this game, update badge; sources: WaypointMU registry (on), Mudlet package repository (later, behind a setting, off by default), developer folders; install from file (first release) | no |
+| Extensions | Installed | **new** list (built-ins `cmcp-0.2` and `object-editor` included), enable/disable, permissions, developer mode (load from a folder, reload on change); extensions ship as `.wpk` (tar + zstd) | enable per world |
+| Security | Code the game sends | **new** Mudlet packages: never; JS packages: on; packages may send raw commands: on (off = catalogue verbs only); game media: on; plain http: off; max Mudlet package size: 20 MB | yes |
+| Security | Links | **new** confirm before opening URLs: on (remembered per host); MXP images and sounds: on (10) | yes |
+| Security | Granted permissions | **new** site-settings table: world, package or extension, permission, since, Revoke | yes |
+| Security | Signatures and keys | **new** pinned hashes and keys per game origin (host:port) and package, shown under every world using that origin; official keys; registry key; Forget key | yes |
+| Security | Disabled packages | **new** packages switched off after repeated limit breaches, with Re-enable | yes |
+| Accessibility | Screen reader | `screenReader`: auto (the manual setting plus OS hints); **new** announce incoming lines: new since last input | no |
+| Accessibility | Motion and contrast | **new** `motion`: full (replaces `cmcpCalm`; full, calm, none); `minContrast`: off; **new** focus ring: always | no |
+| Advanced | Development | per-world `devHttp` (loopback http for a local game) shown here with a warning; **new** script limits overrides | yes |
+
+World fields that are connection details (name, group, host, port, tls, tlsVerify, encoding, via, notes, login, autoConnect, macrosFile, gameType) stay in the world editor. Squatter records lose `kind=tf-squatterd`, `automation` and `flavor` when tf-squatterd retires; every squatter is a wpmu.
+
+## Per-world overrides are visible, and reset in one click
+
+A world override is stored with the world, not in global settings, so it travels with exports. The effective value is: world override if set, else the global value, else the default. The engine resolves it once per change and pushes it to the session; scripts read the effective value.
+
+Overridable today: `layout`, `localEcho`, `soundMuted`, `cmcp` version, `devHttp`. Added: the four Security choices, the three language switches, script limits, extension enablement.
+
+```json
+// worlds.json, one world (new keys under "overrides")
+{"id":"w7","name":"Nexus","host":"nexus.example","port":4201,"tls":true,
+ "overrides":{"localEcho":"on","mudletPush":"ask","jsPackages":"on",
+              "httpDownloads":"off","lua":"on"}}
+```
+
+Today's top-level `localEcho`, `soundMuted`, `layout`, `cmcp` and `devHttp` move under `overrides` on first load; old builds ignore the new key.
+
+## wpmu: the rc file is the preferences window
+
+wpmu (today's gtf) reads `~/.tfrc`, then `~/.wpmurc` (for wpmu-only lines a real TinyFugue would reject). If `~/.wpmurc` is missing and `~/.gtfrc` exists, wpmu reads `~/.gtfrc` instead and prints one notice suggesting the rename. On first start, if `~/.wpmu/` is missing and `~/.gtf/` exists, it is copied (never moved).
+
+Every setting is a TF variable set with `/set` or a command. Real TinyFugue names are used where TF has the concept; gtf's existing `cmcp_*` and `squatter_*` names stay in wpmu; new names follow the same lowercase, underscore style with one prefix per area.
+
+**Per-world values.** TF world records have fixed fields, so per-world values use a wpmu command, `/worldset <world> <var>=<value>`, written to `~/.wpmu/worldsets.tf`. TF world files stay pure TF and load in real TinyFugue unchanged. `/worldset <world>` lists a world's overrides; `/worldset -r <world> <var>` removes one.
+
+| Setting | wpmu name | Default | Origin |
+|---|---|---|---|
+| Show what I type | `kecho` | off | TinyFugue |
+| Echo macro output / quoted lines | `mecho`, `qecho` | off | TinyFugue |
+| Server echo negotiation | `/localecho on\|off` | (command) | TinyFugue |
+| Wrap width | `wrapsize` | TF's | TinyFugue |
+| Split screen, input size, clock | `visual`, `isize`, `clock` | TF's | TinyFugue |
+| Key bindings | `/bind`, `/dokey` | TF's | TinyFugue |
+| Colour depth | `color_depth` | auto (detected: environment, then probe); also mono, 16, 256, 24 (`true` accepted for 24) | new |
+| Mouse | `mouse` | auto (on, except under GNU screen, in screen reader mode or without a TTY); on; off | new |
+| Images | `images` | auto (best detected: kitty, iterm, sixel, else halfblock); kitty; iterm; sixel; halfblock; off | new |
+| Links (OSC 8) | `links` | auto (known terminals); on; off | new |
+| Ask the terminal | `term_probe` | on (one query batch at start and on focus-in or resize; off = environment only) | new |
+| Light or dark | `theme` | auto (from the terminal's background colour); dark; light | new |
+| Glyph set | `glyphs` | auto (sextants and octants only on kitty, WezTerm, foot); on; off | new |
+| Scrollback lines | `scrollback` | 20000 | new |
+| CMCP on/off and version | `cmcp` | 2 | gtf |
+| Interface packs consent | `cmcp_pack_consent` | always | gtf |
+| Console theme and mode | `cmcp_theme`, `cmcp_theme_mode`, `cmcp_ship_theme` | tng, ship | gtf |
+| Alerts and shake | `cmcp_alert_recolour`, `cmcp_alert_pulse`, `cmcp_alert_ambient`, `cmcp_hit_shake` | theme | gtf |
+| Room screens, start collapsed | `cmcp_room_screens`, `cmcp_start_collapsed` | off | gtf |
+| Text width beside screens | `cmcp_text_width`, `cmcp_layout` | gtf's | gtf |
+| Sound folder and era | `cmcp_sounds_dir`, `cmcp_era` | none, game's | gtf |
+| Local http for a dev game | `cmcp_dev_loopback_http` | off | gtf |
+| Squatter | `squatter`, `squatter_port`, `squatter_bind`, `squatter_naws`, `squatter_scrollback`, `squatter_max_clients`... (the "squatter" name is kept everywhere) | off | gtf |
+| Exclusive lock idle timeout | `head_lock_idle` | 10 (minutes) | new |
+| Languages | `lua`, `js` | on | new |
+| Mudlet packages the game offers | `mudlet_push` | never (auto, ask, never) | new |
+| Game JS packages | `js_packages` | on | new |
+| Game media | `game_media` | on | new |
+| Plain http downloads | `pkg_http` | off | new |
+| Packages may send raw commands | `pkg_raw_send` | on (off = catalogue verbs only) | new |
+| Max Mudlet package size | `pkg_max_size` | 20M (JS packages and extensions: 4 MiB compressed, 16 MiB unpacked) | new |
+| Package sources and updates | `pkg_sources`, `pkg_autoupdate` | wpmu; ask | new |
+| Script limits | `script_deadline`, `script_memory` | 1000 ms, 64M | new |
+| Motion | `motion` (`cmcp_motion` stays as an alias) | full | new |
+| Screen reader | `screenreader` | off | new |
+| Packages | `/pkg search\|info\|install\|update\|remove\|list\|pin\|rollback\|disable [-w world]` | (commands) | new |
+| Extensions | `/ext load\|list\|enable\|disable`, `ext_dir` | ~/.wpmu/extensions | new |
+| Grants | `/grants [-w world]`, `/grant`, `/revoke` | (commands) | new |
+| Stop scripts | `/scripts off\|on [-w world]` | on | new |
+
+Ask prompts in wpmu appear as a TF prompt line in the world's output ("% nexus-ui wants net:maps.nexus.example. y = once, a = always, n = no"); the answer is one key. Remembered answers are written by wpmu to `~/.wpmu/grants.tf` as `/grant` lines, which the user can read and edit.
+
+## Security: a package gets its own world's sandbox, and asks for anything more
+
+**What every package gets without asking**
+- Its world's session: send, echo, triggers, aliases, timers, keys, prompts.
+- Its world's GMCP state and events, and `sendGMCP`.
+- Widgets inside its world's screen area.
+- A private folder (vfs) and its own store database, both under the world.
+- Media and downloads from its own origin: the host that delivered it.
+- Display capabilities (`wpmu.display()`).
+
+**What no package ever gets**
+- Another world's session, variables or files.
+- Running programs (Mudlet's `os.execute`, `io.popen` return an error and log once).
+- Files outside its folder, except through an explicit `fs:` grant.
+- The player's credentials or the world editor's login fields.
+- Client chrome outside its world (menus, other tabs) unless it is an extension.
+
+**One route through the checks:** arrives (game announces or player installs) -> checked (https, size cap, hash, schema) -> consent (per kind: default, Ask, or Never) -> pinned (hash and key recorded per game origin host:port) -> runs (world sandbox, limits) -> asks (a permission beyond the sandbox, at first use).
+
+## Permissions: named, scoped, remembered, revocable
+
+The capability strings are defined in 03 (`perm`). The ones a person sees in prompts:
+
+| Permission | Grants | Packages | Extensions |
+|---|---|---|---|
+| `net:<host>` | http(s) and websocket to that host | ask | manifest |
+| `fs:read:<dir>` | read a folder the player picks | ask | manifest |
+| `fs:write:<dir>` | write a folder the player picks | ask | manifest |
+| `notify` | desktop notifications | ask | manifest |
+| `media` | play sound | implicit in its world | manifest |
+| `clipboard:write` | put text on the clipboard | ask | manifest |
+| `session:capture` | quiet reads on the session it was opened on | implicit in its world | manifest, granted per world |
+| `session:send` | send commands to the session it was opened on, after a user action | implicit in its world | manifest, granted per world |
+| `gmcp:<package>`, `gmcp:supports` | read/send a GMCP package; add to Core.Supports | implicit in its world | manifest, granted per world |
+| `ui:workspace` | open its own full-screen workspaces | ask | manifest |
+| `store` | its own store and KV | implicit | manifest |
+| `worlds:all` | see and act in every world | never | manifest |
+| `ui:client` | menus, toolbars, panes outside a world | never | manifest |
+| `process` | run a program | never | manifest, asked again at each install |
+
+**How a grant is asked.** At first use, not at install, for packages: the call waits (async in JS, a coroutine yield in Lua) while the client shows one prompt naming the world, package, signer or "unsigned", and the permission. Choices: Allow once, Always allow in this world, Deny. Deny is remembered for the session only, so the package cannot nag; the next session asks again once. Extensions declare permissions in the manifest and the player approves them all at install; a new permission in an update blocks the update until approved. Session-scoped extension permissions are granted per world: opening an extension on another world asks once for that world.
+
+**Key and revocation.** A grant is keyed by world, package id and the package's signer key, or its hash when unsigned. A new signer or a new hash of an unsigned package drops its grants. Revoke from the Security tab or `/revoke`; the running package sees the next call fail with a permission error.
+
+**Manifest (packages and extensions)**
+
+```
+{
+  "id": "nexus-ui",
+  "version": "2.1.0",
+  "kind": "world-package",        // or "extension"
+  "language": "js",               // js | lua | tf
+  "entry": "main.js",
+  "publisher": {"name": "Nexus staff",
+                "key": "ed25519:4Qm...b8"},
+  "permissions": ["net:maps.nexus.example", "notify"],
+  "needs": {"engine": "^0.1.0", "features": ["widget.gauge", "widget.map"]},
+  "display": {"frontends": ["gui", "tui"]}
+}
+```
+
+Packages and extensions we define ship as `.wpk`: a tar archive compressed with zstd, `manifest.json` first. Mudlet's `.mpackage` (zip) and `.xml` are read as they are. Mudlet packages carry no manifest; the importer synthesises one (id from the package name, language lua, no permissions) and their permission needs are asked at first use.
+
+**Where grants are stored**
+
+```
+// WaypointMU Client: <app data>/permissions.json
+{"version":1,"grants":[
+ {"world":"w7","subject":"nexus-ui",
+  "key":"ed25519:4Qm...b8","perm":"net:maps.nexus.example",
+  "since":"2026-12-02"}]}
+
+; wpmu: ~/.wpmu/grants.tf  (written by wpmu, editable)
+/grant -w nexus nexus-ui ed25519:4Qm...b8 net:maps.nexus.example
+```
+
+Both carry the same fields, so a squatter session sees the grants of the wpmu that runs the scripts. Grants belong to the machine that runs the code: a WaypointMU Client attached to a headless wpmu shows and edits wpmu's grants, it does not use its own.
+
+## Pushed Mudlet packages: Automatic, Ask or Never, default Never
+
+Mudlet accepts a game's `Client.GUI` by default (`Host.h:1353`) with no prompt, no hash and http allowed, and names the saved file from the URL. We parse every form Mudlet does and add the checks it lacks. The setting has three values, like a browser's site permission.
+
+| Value | What happens when a game sends Client.GUI |
+|---|---|
+| Never (default) | Dropped, as Mudlet does with its setting off. The JSON still reaches the Lua `gmcp` table. One notice per world: "This game offers a Mudlet interface. Security settings." |
+| Ask | One prompt per new package or version: URL, size, SHA-256, version, signer or "unsigned". Allow installs; Deny is remembered for that version. |
+| Automatic | Installs without asking, still under every check below. A changed signer switches that package back to Ask once. |
+
+Checks on every value:
+
+| Mudlet | Ours |
+|---|---|
+| GMCP JSON, raw `version\nurl`, ATCP | all three parsed; `baseui:false` honoured and `sysServerGuiInstalled` raised with no name |
+| http or https | https only unless the world allows http; no `file:` or other schemes; at most 5 redirects |
+| no size limit | 20 MB per package (setting), 200 MB per world cache |
+| file named from the URL | stored as `<world>/packages/<sha256>.mpackage`; package name derived as Mudlet does, then limited to `[A-Za-z0-9_-]` |
+| one server package per profile | version kept per world and package name; same version on reconnect does nothing |
+| upgrade: uninstall, install | same order, previous copy kept and restored if the new one fails to load |
+| full Lua access | the world's Lua sandbox |
+| not in `Core.Supports.Set` | same list as Mudlet; `Client.Media 2` only when game media is on |
+| preinstalled loaders per game host | none; a per-game "recommended packages" list the player installs |
+
+CMCP 0.3 JS packages differ: no prompt, because they cannot leave the sandbox; hash pinned per game origin (host:port), package id and version on first run; a changed hash for the same version is refused; a new version replaces the old. Game media keeps every Mudlet field, cached in the world's media folder, with `..` and absolute names refused. `Client.Map` downloads only when the player asks.
+
+## Limits that stop a runaway package without stopping the game
+
+| Limit | Default | On breach |
+|---|---|---|
+| TF macros | no wall clock | only TF's own `max_iter` and `max_recur`, as in TinyFugue |
+| Lua and JS handler call, soft | 100 ms | logged with the handler's name |
+| Lua and JS handler call, hard | 1000 ms (`script_deadline`) | interrupted, error shown |
+| Alias handler for typed input, hard | 5 s | interrupted, error shown |
+| Package load, hard | 5 s | load fails, previous version kept |
+| Memory per world, per runtime | 64 MiB (`script_memory`) | call fails, runtime kept |
+| Commands sent per package | 50 a second | excess dropped, one notice; sent lines are echoed as package-sent |
+| Repeated hard breaches | 3 within 60 s | that package is disabled (not the world), shown in Security with Re-enable |
+| Mudlet package download | 20 MB | refused |
+| CMCP 0.3 package or extension (`.wpk`) | 4 MiB compressed, 16 MiB unpacked | refused |
+| World cache | 200 MB | oldest unused versions removed |
+
+**Kill switch.** Per world: Security tab, the world tab's menu, or `/scripts off -w nexus`. It stops every Lua and JS runtime of that world and unloads its packages; TF macros the player wrote are not touched. Text play continues. It stays off until switched back on or the world reconnects. Global: `/scripts off` or the same menu item with no world. Starting the WaypointMU Client with Shift held (wpmu: `-n`) loads no packages or extensions for that run.
+
+Lua's existing per-call budgets in squatClientDaemon `pkg/lua/budget.go` (instruction count, wall clock, heap growth) carry over; the hard deadline above becomes their wall-clock value. Every limit can be overridden per world (Advanced).
+
+## Signatures: hashes pinned from day one, keys trusted on first use
+
+CMCP 0.2 already defines the format (cmcp spec 8.8 and 10.1): `sig {alg:"ed25519", key, sig}`, the signature over the 32 raw bytes of the package's SHA-256. The same format signs every kind of package and extension, with three trust levels. (The registry, 11, uses the same `{alg, key, sig}` shape for detached signatures over the exact bytes of `manifest.json` and owner manifests.)
+
+| Level | What it means | Applies |
+|---|---|---|
+| 1. Hash pin | identity is (id, version, sha256); the hash is pinned per (origin = game host:port, package id, version) at first install, like a web origin, so two world entries for one game agree about its code; grants stay per world; the same version with another hash is refused | everything, always |
+| 2. Publisher key, trust on first use | the first key seen per (game host, package id), or per extension id, is recorded; later versions must carry the same key. For registry packages the key is the one the registry pins | signed packages and extensions |
+| 3. Official keys | a short list shipped with the client, for our own packages, extensions and the registry; never prompts | first-party content |
+
+On a mismatch:
+
+| Kind | New key or hash for the same id |
+|---|---|
+| CMCP 0.2 pack | as spec 8.8: under always, applies with a notice line |
+| CMCP 0.3 JS package | new version: applies with a notice line (the game is the trust root, as a website is). Same version, other hash: refused |
+| Mudlet package | under Automatic, switches to Ask once; under Ask, prompts and says the key changed |
+| Extension | update blocked until the player approves |
+
+**Rotation:** an entry may carry `rotate {new_key, sig}`, the new key signed by the old one. The client switches the pin silently. A lost key means the next version prompts like a new key.
+
+**Mudlet packages** carry no signature. A game may add `"sha256"` and `"sig"` fields to its `Client.GUI` JSON; Mudlet ignores unknown fields, so the same message works in both. Without them, only the hash pin applies and the Ask prompt says "unsigned".
+
+**Revocation:** the official key list and a list of revoked keys ship with client updates; a revoked key's packages are disabled at load with a notice. Registry packages are also revoked through the registry (11).
+
+## Accessibility settings
+
+| Setting | Default | Effect |
+|---|---|---|
+| Screen reader mode | auto in the WaypointMU Client (manual setting plus OS hints); off in wpmu | output is a live region read line by line; widgets expose roles and names; decorative art and motion are skipped; wpmu prints widget changes as plain lines instead of redrawing |
+| Announce incoming lines | new since last input | all, new since last input, none |
+| Motion | full | full; calm (eased, 2.5x slower, today's `cmcpCalm`); none (no pulse, shake or animation). Screen reader mode implies none |
+| Minimum contrast | off | off, 3:1, 4.5:1, 7:1: game colours are lightened or darkened to reach it against the background |
+| Focus ring | always | always, keyboard only |
+| Text size | 14 | the Appearance font size; widgets scale with it |
+
+Rules for packages: scripts read these through `wpmu.display()` (`screenReader`, `motion`, `contrast`) and the `display` event. The renderer enforces them whatever a script asks: a package cannot force an animation under motion none or a colour below the contrast minimum. Every clickable widget needs a text label; the widget standard (04) rejects one without.
+
+wpmu: `/set screenreader=on` turns off the status line clock and partial redraws, prints prompts on their own line, and renders gauges as "Hull 72 of 100".
+
+## Migration from squatClient's settings file
+
+| Today | Becomes |
+|---|---|
+| `truecolor: true \| false` | `colorDepth: auto` \| `256` |
+| `cmcpCalm: true` | `motion: calm` |
+| `useShipTheme` | removed; `consoleThemeMode` already carries it |
+| `tfHideQueries`, squatter `kind`/`automation`/`flavor` | removed with tf-squatterd |
+| world `localEcho`, `soundMuted`, `layout`, `cmcp`, `devHttp` | moved under the world's `overrides` |
+| `screenReader`, `minContrast` | unchanged keys, shown in Accessibility |
+
+The settings file keeps a `version`; the WaypointMU Client's `migrate()` (carried over from squatClient's internal/config) gains these steps and writes the new version. An old build reading a new file ignores unknown keys and falls back to defaults for removed ones.
+
+## Decisions applied
+
+Every open question is decided in 01-decisions.md and the text above follows it: packages ask at first use, extensions at install (Q-PRF1); a new signer on a CMCP 0.3 package applies with a notice line (Q-PRF2); wpmu reads `~/.tfrc` then `~/.wpmurc`, falls back to `~/.gtfrc` with a notice, and copies `~/.gtf/` (N2); "squatter" keeps its name and `squatter_*` settings (N1); limits as in the table, TF exempt from wall-clock limits, package disabled after 3 hard breaches in 60 s, all overridable per world (C7); install from file first, the mpkg index later behind a setting (Q-PRF5); minimum contrast off (Q-PRF6); hash pins per game origin (C11); size caps per kind (C24); screen reader auto in the GUI, off in wpmu (C23); `.wpk` archives (R2a); `head_lock_idle` (Q-FWD2); raw sends allowed, rate-limited, with a per-world switch (Q-C032). The session, gmcp, workspace and store permissions and the registry rows were added from 11.
+
+Sources: squatClient internal/config/types.go and SettingsDialog.tsx (today's settings), gtf variable names in internal and docs, cmcp spec 8.8 and 10, Mudlet's profile preferences tabs (organisation only).

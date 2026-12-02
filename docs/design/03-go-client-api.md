@@ -1,0 +1,1365 @@
+# WaypointMU Go Client API
+
+Status: approved 2026-12-02
+
+## One Go API that TF, Lua, JS and every front end share
+
+Module `github.com/itsnotyoutoday/waypointmu`, the engine of the WaypointMU platform. The root package assembles an `Engine` from small packages that each own one thing. Everything runs on the engine loop from the concurrency model (02); languages and front ends plug in from above and never reach into each other. Imports only point down the map.
+
+```
+Apps and front ends     WaypointMU Client, wpmu, front/gui, front/tui (each implements head.Head)
+Engine and languages    waypointmu (Engine, Language), lang/tf, lang/lua, lang/js
+Services, loop-owned    session, trigger, pkg, head, world, line, gmcp, vfs, store, fetch, timer, media, perm
+Base                    core (Loop, Clock, Async, Budget), event, ui, display
+Leaves                  net, swp (no engine imports)
+```
+
+Arrows of import only point downward. `lang/*` never import each other; nothing below the root imports the root, a language or a front end.
+
+- **Loop-owned:** call on the loop, or via `Engine.Do`.
+- **One world model:** worlds.json and TF world files.
+- **Fixed dispatch:** engine, then TF, Lua, JS.
+- **Mudlet events:** sys* names raised by the engine.
+
+## Conventions every package follows
+
+- Every method on a loop-owned type must be called on the engine loop. From another goroutine use `Engine.Do` or `Engine.Post`.
+- Every script-originated object carries an owner (`perm.Principal`): the user, a world package, an extension. Removing a package removes everything it registered.
+- Errors are values with a sentinel per kind (`ErrNotFound`, `ErrDenied`, `ErrClosed`, `ErrUnsupported`); a GUI-only feature called on a TUI returns `ErrUnsupported`, never panics.
+- Time comes from `core.Clock`; nothing loop-owned calls `time.Now`.
+- Names exposed to scripts are listed in each section; the Lua and JS bindings use them as `wpmu.*`.
+
+## Decisions in this document
+
+- The root package `waypointmu` is the assembly; `core` holds only the loop primitives.
+- gtfparser's world database is the one world store; worlds.json and TF world files are two serialisations of it.
+- Each language matches its own triggers with its own semantics; the engine fixes the order across languages.
+- File and store calls are synchronous in Lua (run on a worker while the Lua coroutine yields) and asynchronous (promises) in JS; network is always async.
+- The widget tree's Go types live in `ui`; the widget catalogue is 04.
+
+## waypointmu: the Engine
+
+```go
+package waypointmu
+
+// Options configures an Engine. Zero values are usable defaults.
+type Options struct {
+	DataDir  string        // per-user data: worlds, packages, stores, scrollback
+	Client   ClientInfo    // name and version reported to games and scripts ("WaypointMU", "wpmu")
+	Clock    core.Clock    // nil: real clock
+	Workers  int           // worker pools per kind (see 02); 0 = defaults
+	Budgets  core.Budgets  // per-call script deadlines (see 02)
+	Secrets  SecretStore   // passwords; nil = kept in memory only
+	Logger   *slog.Logger
+}
+
+type ClientInfo struct{ Name, Version string }
+
+// SecretStore keeps passwords out of world files (WaypointMU Client: OS keychain; wpmu: the TF world file, as TF does).
+type SecretStore interface {
+	Get(worldID string) (string, error)
+	Put(worldID, password string) error
+	Delete(worldID string) error
+}
+
+// Engine is the client core. Create with New, start with Run, stop with Close.
+type Engine struct{ /* loop-owned */ }
+
+func New(opts Options) (*Engine, error)
+
+// Run starts the loop on the calling goroutine and returns when ctx ends or Close is called.
+func (e *Engine) Run(ctx context.Context) error
+func (e *Engine) Close() error
+
+// Do and Post are the only Engine methods safe from any goroutine.
+func (e *Engine) Do(ctx context.Context, fn func(*Engine)) error
+func (e *Engine) Post(fn func(*Engine))
+
+// Register adds a language binding. Call before Run. Names are unique ("tf", "lua", "js").
+func (e *Engine) Register(l Language) error
+func (e *Engine) Language(name string) (Language, bool)
+
+// Services. All loop-owned.
+func (e *Engine) Loop() *core.Loop
+func (e *Engine) Worlds() *world.Book
+func (e *Engine) Sessions() *session.Manager
+func (e *Engine) Triggers() *trigger.Registry
+func (e *Engine) GMCP() *gmcp.State
+func (e *Engine) Events() *event.Bus
+func (e *Engine) Timers() *timer.Timers
+func (e *Engine) Media() *media.Player
+func (e *Engine) Display() *display.Registry
+func (e *Engine) Perm() *perm.Manager
+func (e *Engine) Packages() *pkg.Manager
+func (e *Engine) Heads() *head.Hub
+func (e *Engine) UI() *ui.Trees
+func (e *Engine) Commands() *Commands
+
+// Files and Store are per owner: the owner's private folder and database, plus whatever perm grants.
+// Owner kind mudlet resolves to the world's shared /profile (read-write) plus the package's own resources (read-only).
+func (e *Engine) Files(owner perm.Principal) vfs.FS
+func (e *Engine) Store(owner perm.Principal) (store.DB, error)
+func (e *Engine) KV(owner perm.Principal) store.KV
+// Fetch is the owner's https client: permission-checked, size-capped, cached by sha256.
+func (e *Engine) Fetch(owner perm.Principal) fetch.Client
+```
+
+### Client commands
+
+Packages and extensions add user-facing commands. In wpmu a command is a TF command; in the WaypointMU Client it is also a Tools-menu entry. Names must not shadow TinyFugue commands (registration fails with `ErrDenied`).
+
+```go
+// Commands is loop-owned.
+type Commands struct{ /* ... */ }
+
+type Command struct {
+	Name    string         // "objedit": typed as /objedit in wpmu and the GUI input line
+	Owner   perm.Principal
+	Usage   string
+	Help    string
+	Menu    string         // Tools-menu label in the GUI; "" = not in the menu
+	Handler func(session string, args string) error
+}
+
+func (c *Commands) Add(cmd Command) error         // ErrDenied when it would shadow a TF command or another owner's command
+func (c *Commands) Remove(name string) bool
+func (c *Commands) RemoveOwner(p perm.Principal) int
+func (c *Commands) List() []Command
+
+// LinkMenu adds an entry to the context menu shown on links of a kind ("dbref", "url", "mxp").
+func (c *Commands) LinkMenu(owner perm.Principal, linkKind, label string, fn func(session string, target string)) (remove func())
+```
+
+Script names: `wpmu.commands.add(name, fn, {usage, help, menu})`, `wpmu.commands.remove`, `wpmu.menu.add(linkKind, label, fn)`.
+
+## How a language binding registers
+
+A binding adapts one runtime to the engine. It owns its runtimes (one TF interpreter per engine; one gopher-lua state per world with a proxy environment per package, where Mudlet packages share the world environment and native packages get private environments; one QuickJS runtime per world with one realm per package and a memory cap per runtime; each client extension gets its own Lua state or QuickJS runtime), compiles its own trigger patterns, and exposes the services as `wpmu.*` (Lua, JS) or TF commands and functions. lang/js compiles package source itself; its bytecode cache is zstd-compressed and keyed by source sha256 and engine version.
+
+```go
+package waypointmu
+
+// Language is implemented by lang/tf, lang/lua and lang/js.
+type Language interface {
+	// Name is "tf", "lua" or "js".
+	Name() string
+	// Attach is called once, on the loop, before Run processes input.
+	Attach(e *Engine) error
+	// Matcher compiles this language's trigger patterns (its own dialects and semantics).
+	Matcher() trigger.Matcher
+	// Load runs a script or package for owner and keeps its runtime alive.
+	Load(owner perm.Principal, src Source) (Instance, error)
+	// Eval runs one line typed by the user in this language (/lua, /js, or a TF line).
+	Eval(owner perm.Principal, code string) (string, error)
+	// Interrupt stops the running call; safe from any goroutine (the watchdog calls it).
+	Interrupt(owner perm.Principal)
+	Close() error
+}
+
+// Source is code to load: a file in the owner's folder, a package entry, or inline text.
+type Source struct {
+	Name string // for messages and source maps
+	Path string // vfs path, or "" when Text is set
+	Text string
+}
+
+// Instance is one loaded script or package runtime.
+type Instance interface {
+	Owner() perm.Principal
+	Unload() error // removes every trigger, timer, handler, widget, workspace, command and grant request it made
+}
+```
+
+```go
+// Wiring in an app (wpmu with TF and Lua; the WaypointMU Client adds JS):
+e, _ := waypointmu.New(opts)
+e.Register(tf.New(tf.Options{RC: "~/.tfrc"}))
+e.Register(lua.New(lua.Options{Mudlet: true}))
+e.Register(js.New(js.Options{}))
+e.Heads().Attach(tui.New(term))
+go e.Run(ctx)
+```
+
+### lang/tf host hooks
+
+lang/tf is built from gtf's `internal/client` (ruling R1). Besides gtfparser's existing host interfaces it implements one hook for workspaces:
+
+```go
+package tf
+
+// KeySuspender is implemented by lang/tf. While a workspace has focus in wpmu,
+// the TUI front end calls Suspend: TF key bindings (/bind, /dokey) stop firing and
+// keys go to the workspace. Resume restores them when the workspace closes or loses focus.
+type KeySuspender interface {
+	SuspendKeys(reason string)
+	ResumeKeys(reason string)
+}
+```
+
+## world: one model, two file formats
+
+gtfparser's world database is the store (it already has revisions and change events since v0.0.11). `world.Book` mirrors it and adds the fields TF has no slot for. gtfparser does not export the database: the Book drives it through `PutWorld`, `DeleteWorld` and `RenameWorld` and follows its world notifications, so no gtfparser API change is needed.
+
+```go
+package world
+
+type World struct {
+	ID        string // stable id (worlds.json); generated for TF-born worlds
+	Name      string
+	Type      string // TF world type, e.g. "tiny.mush"
+	Host      string
+	Port      int
+	TLS       bool   // TF flag 'x'
+	TLSVerify string // "strict" | "insecure"
+	SrcHost   string // TF -s
+	NoProxy   bool   // TF flag 'p'
+	Echo      bool   // TF flag 'e'
+	Charset   string
+	Character string
+	HasSecret bool   // a password is in the SecretStore (never in worlds.json)
+	MacroFile string
+	Temp      bool   // made by /connect host port
+
+	// Fields TF has no slot for.
+	Group, Notes string
+	Via          string // "direct" or a squatter id
+	Login        *Login
+	AutoConnect  bool
+	Layout       string
+	GameType     string
+	Settings     map[string]string // per-world overrides: localEcho, soundMuted, cmcp, devHTTP, pushPolicy...
+
+	Rev    uint64 // from gtfparser; changes on every change
+	Origin Origin // where it was last loaded from
+}
+
+type Origin struct {
+	Format Format // FormatJSON | FormatTF
+	Path   string
+}
+
+// Book is loop-owned.
+type Book struct{ /* mirrors gtfparser's world DB via PutWorld/DeleteWorld/RenameWorld and its notifications */ }
+
+func (b *Book) List() []World
+func (b *Book) Get(name string) (World, bool)
+func (b *Book) Put(w World) (World, error)        // add or replace; ErrInvalid
+func (b *Book) Delete(name string) error           // ErrInUse when connected
+func (b *Book) Rename(old, newName string) (World, error)
+
+// Files. Both formats carry every field.
+func (b *Book) LoadJSON(path string) error
+func (b *Book) SaveJSON(path string) error
+func (b *Book) LoadTF(path string) error  // what /loadworld does
+func (b *Book) SaveTF(path string) error  // what /saveworld does
+// Import merges another file's worlds; same name = replaced.
+func (b *Book) Import(path string, f Format) (added, replaced int, err error)
+```
+
+- **worlds.json** holds every field; passwords live only in the SecretStore.
+- **TF world files** stay stock (`/test addworld(...)` lines), so real TinyFugue loads them unchanged. Extra fields go in `/worldset` lines in `~/.wpmu/worldsets.tf`, loaded through TF's own loader: `/worldset Nexus via=home-wpmu layout=lcars gameType=cobramush`. Passwords stay in the addworld line, as TF does.
+- `/addworld`, `/unworld`, `/renameworld` and the GUI editor all change the same Book; events `world.added`, `world.changed`, `world.removed` follow.
+- The WaypointMU Client loads worlds.json at start; wpmu loads whatever its `.tfrc` or `.wpmurc` runs (`/loadworld`). Either can import the other.
+
+## session: connections, sending, input and capture
+
+```go
+package session
+
+type ID string
+
+type State int
+const (
+	Connecting State = iota
+	Connected
+	Closing
+	Closed
+)
+
+// Manager is loop-owned.
+type Manager struct{ /* ... */ }
+
+// Connect starts a connection and returns at once; events session.connecting / connected / failed follow.
+func (m *Manager) Connect(worldName string, o ConnectOptions) (*Session, error)
+func (m *Manager) Get(id ID) (*Session, bool)
+func (m *Manager) ByWorld(name string) (*Session, bool)
+func (m *Manager) List() []*Session
+func (m *Manager) Foreground() *Session
+func (m *Manager) SetForeground(id ID) error
+
+type ConnectOptions struct {
+	Via      string // override the world's route ("direct" or a squatter id)
+	NoLogin  bool   // skip the login template
+	Reattach bool   // resume a squatter-held session
+}
+
+type Session struct{ /* ... */ }
+
+func (s *Session) ID() ID
+func (s *Session) World() world.World
+func (s *Session) State() State
+
+// Input is a line the user typed (from any head). It enters gtfparser exactly as in gtf today:
+// /commands run in TF; plain text goes through TF's SEND hooks; then, at the send boundary,
+// Lua aliases and then JS aliases see it (one may consume it); what is left goes to the world.
+// Echoed to the output when %kecho is on.
+func (s *Session) Input(text string, from head.ID) error
+
+// Send sends text to the game as-is, bypassing aliases (TF /send, Mudlet send).
+func (s *Session) Send(text string, o SendOptions) error
+func (s *Session) SendRaw(b []byte) error
+
+type SendOptions struct {
+	Echo   EchoMode // EchoDefault (follows %kecho) | EchoOn | EchoOff
+	Origin perm.Principal
+}
+
+// Print adds a local line to this session's output (TF /echo -w, Mudlet echo).
+func (s *Session) Print(l line.Line)
+
+// RequestEcho is /localecho: local=true sends IAC DONT ECHO, false sends IAC DO ECHO.
+// On a squatter-held session the request is forwarded over SWP (telnet.echo, see 05).
+func (s *Session) RequestEcho(local bool) error
+func (s *Session) RemoteEcho() bool // the server is echoing (password entry)
+
+func (s *Session) Size() (cols, rows int) // NAWS as reported
+func (s *Session) Scrollback() *line.Buffer
+func (s *Session) Disconnect(reason string) error
+```
+
+### Capture: quiet reads
+
+Capture sends commands to the game and diverts their answer from display, triggers and history. It generalises squatClientDaemon's `engine/capture.go`: the commands are bracketed by `think SQUATCAP-<token>-BEGIN` / `-END` marker lines, captures queue FIFO per session, and a timeout ends one that never sees its END. The engine stays game-neutral: what the commands are (examine, `&ATTR`, `@set`) is up to the caller (for example the object editor extension, see 11).
+
+```go
+// Capture runs cmds and delivers the lines between the markers. done runs on the loop.
+// Requires perm "session:capture" for any principal other than the user.
+func (s *Session) Capture(cmds []string, o CaptureOptions, done func([]line.Line, error))
+
+type CaptureOptions struct {
+	Timeout time.Duration // default 10 s; ErrTimeout, lines so far are dropped
+	Accept  string        // optional pattern (regexp, gtfparser/pcre): only matching lines are kept
+	Visible bool          // also show the captured lines (debugging); default false
+	Marker  string        // marker command template; default "think %s" (the session's game type may override it)
+}
+
+// SetCaptureMarker sets the marker template for a game type that has no `think`.
+func (s *Session) SetCaptureMarker(template string)
+```
+
+- On a session held by `wpmu --headless`, `Capture` runs in the holding engine: the attached client sends a `capture.run` request over SWP (see 05) and receives the lines in the reply.
+- Script name: `wpmu.session.capture(cmds, {timeout, accept, visible})` returns a promise of line texts in JS; in Lua it is synchronous to the script (the coroutine yields). `wpmu.session.current()` returns the session the script's view belongs to.
+- gtf's `gtflib/gtf/squatcap.tf` stays in wpmu's TF library: it gags marker blocks produced by a different client on the same character.
+
+## line: spans, the pipeline and the cursor
+
+```go
+package line
+
+// Color keeps full intent: RGB when known; the renderer quantises.
+type Color struct {
+	Kind  ColorKind // Default | Indexed | RGB
+	Index uint8     // 0-255 when Indexed
+	RGB   uint32    // 0xRRGGBB when RGB
+}
+
+type Attr uint16 // Bold, Dim, Italic, Underline, Blink, Reverse, Strike, Overline...
+
+type Span struct {
+	Text  string
+	Fg    Color
+	Bg    Color
+	Attr  Attr
+	Link  *Link    // OSC 8, MXP/Pueblo, or a script link
+	Tags  []string // e.g. "tf:hilite", "mudlet:selected"
+}
+
+type Link struct {
+	URL    string // or
+	Action string // a command run as if typed
+	Hint   string
+}
+
+type Line struct {
+	Seq     uint64
+	Session string // session id (line sits below session; session.ID converts)
+	Spans   []Span
+	Prompt  bool
+	Time    time.Time
+	Gagged  bool   // set by a gag in any language; every language still sees the line, gags act on display only
+	Origin  Origin // Game | Local | Script
+}
+
+func (l Line) Text() string
+
+// Cursor edits one line during dispatch: Mudlet's
+// selectString/replace and TF's hilite/gag both land here.
+type Cursor struct{ /* ... */ }
+
+func (c *Cursor) Line() *Line
+func (c *Cursor) Text() string
+func (c *Cursor) SelectString(s string, nth int) (int, bool)
+func (c *Cursor) SelectRange(start, end int) bool
+func (c *Cursor) SelectAll()
+func (c *Cursor) Deselect()
+func (c *Cursor) Replace(text string)
+func (c *Cursor) Insert(text string)
+func (c *Cursor) SetFg(Color)
+func (c *Cursor) SetBg(Color)
+func (c *Cursor) SetAttr(a Attr, on bool)
+func (c *Cursor) SetLink(l Link)
+func (c *Cursor) Gag()        // TF -ag, Mudlet deleteLine
+func (c *Cursor) Tag(t string)
+
+// Buffer is a session's scrollback (index on the loop, bodies on disk; archives are .ndjson.zst).
+type Buffer struct{ /* ... */ }
+func (b *Buffer) Since(seq uint64, max int) []Line
+func (b *Buffer) Search(q string, max int) []Line
+```
+
+### Pipeline stages for a game line
+
+| Stage | Runs | Where |
+|---|---|---|
+| 1. Decode | telnet, MCCP, charset, ANSI, MXP and Pueblo -> spans; prompts by GA/EOR | reader goroutine (`net`) |
+| 2. Engine | internal handlers: capture markers, game-type probe | loop |
+| 3. Triggers | TF, then Lua, then JS (next section); edits through the Cursor | loop |
+| 4. Display | gag and highlight results merged; /limit filter | loop |
+| 5. Record | scrollback append, /log | loop (index), writer (disk) |
+| 6. Forward | forwarding hooks, then batches to every head | loop -> head writers |
+
+## trigger: per-language matchers, one dispatch order
+
+```go
+package trigger
+
+type Kind int
+const (
+	Line   Kind = iota // game output
+	Prompt             // prompt lines only
+	Alias              // typed input
+	Key                // key bindings
+	Hook               // TF hooks (CONNECT, SEND...) and similar
+)
+
+// Pattern is opaque to the engine: Lang's Matcher compiles it.
+type Pattern struct {
+	Lang   string // "tf" | "lua" | "js"
+	Style  string // tf: glob regexp simple substr; lua: substring regex begin exact lua colour spacer prompt; js: regex substr exact
+	Source string
+	Flags  Flags  // case, multiline...
+}
+
+type Def struct {
+	Owner    perm.Principal
+	Kind     Kind
+	Pattern  Pattern
+	World    string // "" = every world
+	Name     string
+	Group    string
+	Priority int    // TF's -p; Lua and JS use their own order inside their stage
+	Fall     bool   // TF -F; Mudlet fall-through
+	Shots    int    // 0 = unlimited
+	Enabled  bool
+	Multi    *Multi // Mudlet AND/multi-line, nil for TF
+	Handler  Handler
+}
+
+type Handler func(c *Context) // on the loop, under a call budget
+
+type Context struct {
+	Session string
+	Cursor  *line.Cursor
+	Match   Match
+	Input   *string // for aliases: the line, editable; set to "" to consume it
+}
+
+type Match struct {
+	Groups []string          // whole match first
+	Named  map[string]string
+	Spans  [][2]int          // byte offsets of each group
+	Multi  [][]string        // Mudlet multimatches
+}
+
+type Matcher interface {
+	Lang() string
+	Compile(p Pattern) (Compiled, error)
+	// Dispatch runs this language's matching rules over its own defs for one line,
+	// with its own semantics (TF priorities and fall-through; Mudlet's tree order).
+	Dispatch(defs []*Def, c *Context) (stop bool)
+}
+
+type Compiled interface{}
+
+type ID uint64
+
+// Registry is loop-owned.
+type Registry struct{ /* ... */ }
+
+func (r *Registry) Add(d Def) (ID, error)
+func (r *Registry) Remove(id ID) bool
+func (r *Registry) RemoveOwner(p perm.Principal) int
+func (r *Registry) Enable(id ID, on bool) error
+func (r *Registry) EnableGroup(owner perm.Principal, group string, on bool) int
+func (r *Registry) Find(owner perm.Principal, name string) []ID
+```
+
+### The fixed dispatch order
+
+1. **Engine handlers** (stage 2).
+2. **TF**: gtfparser decides, exactly as today: priority order, non-fall-through stops later TF matches, hilites and gags as TF does them. Nothing outside changes TF's results.
+3. **Lua**: Mudlet's rules among Lua triggers (tree order, chains, filters, AND/multi-line, fire length).
+4. **JS**: priority order among JS triggers.
+
+Each language's "stop" applies only inside that language: every language sees every line, carrying a `gagged` flag when a gag hid it. Gags act on display only; highlights apply in stage order, so later stages paint over earlier ones.
+
+**TF registers nothing in this Registry.** TF macros, triggers and hooks stay in gtfparser's macro table; lang/tf's Matcher ignores trigger defs, dispatch calls gtfparser first in the fixed order, and listings read `in.Macros()`.
+
+### Typed lines
+
+Every typed line, from any head, enters gtfparser exactly as in gtf today: `/` commands run in TF; plain text goes through TF's SEND hooks; then, at the send boundary (`Host.Send`), Lua aliases and then JS aliases see the line. A matching alias consumes it unless it sends; otherwise it goes to the world. Mudlet aliases whose pattern starts with `/` do not fire (a documented difference from Mudlet). TF's path is byte-identical to gtf's, so the compatibility gate cannot move.
+
+```
+Head input -> gtfparser (/cmd runs in TF) -> TF SEND hooks (plain text) -> Send boundary (Host.Send)
+           -> Lua aliases (may consume) -> JS aliases (may consume) -> World (what is left)
+```
+
+Only the last three steps are new; everything before the send boundary is gtf's path today. With only TF loaded (wpmu's default) the order collapses to TF alone, which is what the 99% compatibility gate measures. While a workspace has focus in wpmu, keys go to the workspace and TF key bindings are suspended (see `KeySuspender`).
+
+## gmcp: merged state, events, send
+
+```go
+package gmcp
+
+// State is loop-owned. One tree per session.
+type State struct{ /* ... */ }
+
+// Get returns the value at a dotted path ("Char.Vitals.hp").
+func (s *State) Get(session, path string) (json.RawMessage, bool)
+// Tree returns the session's merged tree for script bindings.
+func (s *State) Tree(session string) map[string]any
+// Send sends "Package.Name" data to the game.
+func (s *State) Send(session, pkg string, data any) error
+// Supports manages Core.Supports for the session.
+func (s *State) AddSupports(session string, entries ...string) error
+func (s *State) RemoveSupports(session string, entries ...string) error
+func (s *State) Supports(session string) []string
+
+// Typed decodes a path into T.
+func Typed[T any](s *State, session, path string) (T, error)
+
+type Message struct {
+	Session string
+	Package string          // "Char.Vitals"
+	Data    json.RawMessage // as received
+}
+```
+
+- **Merge rule:** a message for `A.B` replaces the table at `gmcp.A.B`, as Mudlet does; packages Mudlet merges (its `__needMerge` cases) are merged the same way. CMCP's live data keeps its own RFC 7386 merge patches, applied by the built-in `cmcp-0.2` extension, not by Go.
+- **Cobra.\* routing:** there is no CMCP code in Go. The built-in `cmcp-0.2` extension subscribes to `gmcp.Cobra` and to the data packages it holds through these same events (`wpmu.gmcp.on`), sends with `wpmu.gmcp.send`, and, while it is enabled for a world, calls `AddSupports(session, "Cobra 2")` (`wpmu.gmcp.supports.add`) so the game sees the gate.
+- **Events** (after the merge, so handlers read the new state): `gmcp.<Package>` for the full name and each parent (`gmcp.Char.Vitals`, `gmcp.Char`), exactly Mudlet's names.
+- **Advertised list:** the engine builds `Core.Supports.Set` from what packages, CMCP and media settings add; `Client.Media 2` only when media is on.
+- **Permissions:** a package or extension reads and sends a GMCP package only with `gmcp:<package>` (prefix match, so `gmcp:Cobra` covers `Cobra.*`); adding to Core.Supports needs `gmcp:supports`. A world package always may use GMCP on its own world.
+- Client.GUI, Client.Media and Client.Map are handled by `pkg` and `media`, and still land in the tree.
+
+## event: the bus and the catalogue
+
+```go
+package event
+
+type Event struct {
+	Name    string
+	Session string // "" for global events
+	Args    []any
+	Time    time.Time
+}
+
+// Bus is loop-owned. Handlers run synchronously, in registration order, each under a call budget.
+type Bus struct{ /* ... */ }
+
+func (b *Bus) On(name string, owner perm.Principal, fn func(Event)) Handle
+func (b *Bus) Off(h Handle) bool
+func (b *Bus) OffOwner(p perm.Principal) int
+func (b *Bus) Raise(ev Event)                    // engine and scripts (Mudlet raiseEvent)
+func (b *Bus) RaiseTo(owner perm.Principal, ev Event)
+```
+
+Engine names are dotted. The Lua binding also raises the Mudlet name with Mudlet's argument order, so unmodified packages see what they expect.
+
+| Engine event | Args | Mudlet name raised by lang/lua |
+|---|---|---|
+| engine.loaded | - | sysLoadEvent |
+| engine.exiting | - | sysExitEvent |
+| session.connected | session | sysConnectionEvent |
+| session.disconnected | session, reason | sysDisconnectionEvent |
+| session.send | text (before it goes; may be edited by aliases) | sysDataSendRequest |
+| telnet.option | option, state | sysTelnetEvent |
+| gmcp.enabled / gmcp.disabled | - | sysProtocolEnabled / sysProtocolDisabled ("GMCP") |
+| gmcp.\<Package\> | package | gmcp.\<Package\> (same name) |
+| pkg.download.done | path, size | sysDownloadDone |
+| pkg.download.error | error | sysDownloadError |
+| pkg.download.progress | done, total | sysDownloadFileProgress |
+| pkg.installed | name, kind | sysInstall, sysInstallPackage (or sysInstallModule) |
+| pkg.uninstalled | name, kind | sysUninstall, sysUninstallPackage (or sysUninstallModule) |
+| pkg.serverui | name or none (baseui:false) | sysServerGuiInstalled |
+| pkg.unzip.done / error | path | sysUnzipDone / sysUnzipError |
+| pkg.updates | count | - |
+| http.done / http.error | method, url, body | sysGetHttpDone, sysPostHttpDone, sysPutHttpDone, sysDeleteHttpDone, sysCustomHttpDone (and \*Error) |
+| display.changed | caps, changed fields | sysWindowResizeEvent (when size changed) |
+| ui.window.resized | window, w, h | sysUserWindowResizeEvent |
+| ui.console.resized | console, cols, rows | sysConsoleSizeChanged |
+| ui.label.deleted | name | sysLabelDeleted |
+| ui.mouse.press / release | window, button, x, y | sysWindowMousePressEvent / sysWindowMouseReleaseEvent |
+| ui.drop | path or url | sysDropEvent / sysDropUrlEvent |
+| workspace.command / key / change / activity / closed | workspace, args | - |
+| media.started / finished / paused | cue | sysMediaStarted / sysMediaFinished / sysMediaPaused |
+| setting.changed | name, value | sysSettingChanged |
+| focus.changed | session | sysProfileFocusChangeEvent |
+| buffer.shrunk | session, lines | sysBufferShrinkEvent |
+| world.added / changed / removed | world | - |
+| head.attached / detached | head info | - |
+| package.disabled | name, reason (overruns) | - |
+| perm.granted / denied | principal, capability | - |
+
+Mudlet's MMCP chat, speech-to-text, UI tour, speedwalk and mapper events (`sysMMCP*`, `sysSTT*`, `sysSpeedwalk*`, `sysMapAreaChanged`...) are raised only once those features exist; until then they are never fired, which is what a Mudlet without them does.
+
+## vfs: permission-checked files
+
+```go
+package vfs
+
+// FS is rooted at the owner's private folder
+// (DataDir/packages/<id>/files); granted paths appear under "/granted/<name>".
+type FS interface {
+	Open(name string) (fs.File, error)
+	ReadFile(name string) ([]byte, error)   // capped at 16 MiB
+	WriteFile(name string, b []byte) error
+	Append(name string, b []byte) error
+	Remove(name string) error
+	Rename(old, newName string) error
+	Mkdir(name string) error
+	ReadDir(name string) ([]fs.DirEntry, error)
+	Stat(name string) (fs.FileInfo, error)
+	// Real maps a vfs name to a host path for the user's eyes only (never given to scripts).
+	Real(name string) (string, error)
+}
+
+var ErrEscape = errors.New("vfs: path leaves the folder") // "..", absolute, symlink out
+```
+
+Lua's `io`, `os.remove`, `os.rename`, `lfs` and `table.save/load` (synchronous: they run on a worker while the Lua coroutine yields), JS's `wpmu.fs` (asynchronous, promises), and TF's file commands for packages all go through an FS. The user's own scripts (the `user` principal) get their home folder. Mudlet packages share the world's writable `/profile` plus read-only resources of their own; native packages and extensions get private folders.
+
+## store: SQLite only
+
+```go
+package store
+
+// DB is one database file per owner, in its folder.
+type DB interface {
+	Exec(query string, args ...any) (Result, error)
+	Query(query string, args ...any) (*Rows, error)
+	Close() error
+}
+
+// KV is a small key/value table in the same file.
+type KV interface {
+	Get(key string) ([]byte, bool, error)
+	Set(key string, v []byte) error
+	Delete(key string) error
+	Keys(prefix string) ([]string, error)
+}
+
+func Open(path string) (DB, error)
+
+// Build tags (SQLite is the only backend; there is no DuckDB):
+//   (none)        modernc.org/sqlite, pure Go
+//   wpmu_nodb     Open returns ErrNoDB; KV falls back to a JSON file
+```
+
+Store and database calls never run on the loop: Lua's `db:` and `wpmu.store` are synchronous to the script (a worker runs them while the Lua coroutine yields); JS's `wpmu.store` and `wpmu.db` return promises. A package's own store needs no grant for a world package; an extension declares `store` in its manifest.
+
+## fetch: https with a sha256 cache
+
+```go
+package fetch
+
+// Client fetches https resources for one owner. Runs on a worker; the result
+// is posted back to the loop. Checked against perm ("net:<host>"); a world
+// package may always fetch from its own game's announced pack URLs ("fetch:game-packs").
+type Client interface {
+	Get(ctx context.Context, url string, o Options) (Result, error)
+}
+
+type Options struct {
+	SHA256  string // expected hash; a mismatch is ErrHash and nothing is cached
+	MaxSize int64  // 0 = the owner's default cap
+}
+
+type Result struct {
+	Body      []byte
+	SHA256    string
+	FromCache bool // served from DataDir/cache/<sha256>, zstd-compressed
+}
+```
+
+Scripts see it as `wpmu.fetch(url, {sha256, maxSize})`: a promise in JS, synchronous to the script in Lua (the coroutine yields). http only where the world allows it. The `cmcp-0.2` extension fetches 0.2 packs through it.
+
+## timer
+
+```go
+package timer
+
+type ID uint64
+
+// Timers is loop-owned and uses the loop's clock.
+type Timers struct{ /* ... */ }
+
+func (t *Timers) After(d time.Duration, owner perm.Principal, fn func()) ID  // Mudlet tempTimer
+func (t *Timers) Every(d time.Duration, owner perm.Principal, fn func()) ID
+func (t *Timers) Stop(id ID) bool
+func (t *Timers) StopOwner(p perm.Principal) int
+func (t *Timers) Remaining(id ID) (time.Duration, bool)
+```
+
+TF's `/repeat` and `/at` keep gtfparser's own scheduler semantics, driven by the loop's clock (`NextDue`/`RunDue` as today).
+
+## media
+
+```go
+package media
+
+// Cue is Client.Media's fields (MCMP), also used by scripts, MXP sound tags and CMCP sound packs.
+type Cue struct {
+	Name, URL, Key, Tag string
+	Type                string  // sound | music | video
+	Volume              int     // 1-100
+	Pan                 float64 // -1..1
+	Loops, Priority     int
+	Continue            bool
+	Start, Finish       time.Duration
+	FadeIn, FadeOut     time.Duration
+	Close               bool
+}
+
+type Player struct{ /* ... */ }
+
+func (p *Player) Play(session string, c Cue) error
+func (p *Player) Stop(session string, match Cue) int
+func (p *Player) Pause(session string, match Cue) int
+func (p *Player) Load(session string, c Cue) error   // cache only
+func (p *Player) Mute(session string, on bool)
+```
+
+The engine decides and caches (in the world's media folder, names checked); the head plays. A head without sound ignores cues.
+
+## display: what the screen can do
+
+```go
+package display
+
+type Frontend string // "gui" | "tui" | "headless"
+
+type Caps struct {
+	Frontend Frontend
+	Client   struct{ Name, Version string }
+	Depth    int // 16, 256 or 16777216; 0 headless
+	Cols, Rows       int
+	CellW, CellH     int // px, 0 when unknown
+	Width, Height    int // px, GUI
+	UTF8, Wide, Emoji, Braille bool
+	Blocks   string // "eighths" | "halves" | "none"
+	Images   string // "native" | "kitty" | "iterm" | "sixel" | "none"
+	Mouse    struct{ Buttons, Motion, Wheel, Drag bool }
+	Links    string // "native" | "osc8" | "none"
+	Fonts    bool   // proportional fonts available
+	Sound    struct{ Play, Positional, TTS bool }
+	FPS      int
+	Reader   bool   // a screen reader is active
+	Workspace string // "window" (GUI: window, tab or dock) | "altscreen" (TUI) | "none" (headless)
+	AltScreen bool   // the terminal supports the alternate screen
+}
+
+type Level int // Absent, Degraded, Full
+
+// Registry is loop-owned.
+type Registry struct{ /* ... */ }
+
+func (r *Registry) For(session string) Caps        // the session's focused head
+func (r *Registry) Head(id string) (Caps, bool)
+func (r *Registry) Supports(session, feature string) Level // "gauge.gradient", "ui.workspace"...
+```
+
+- Scripts see this as `wpmu.display()` and `wpmu.supports(feature)` (true/false plus a degraded flag) and the `display.changed` event.
+- A session's caps are its **focused head's**; a headless session reports `headless`, depth 0, until a head attaches.
+- The feature names come from the widget standard (04); each widget declares its level per front end.
+- wpmu (gtf today) detects depth and features with the terminal detection in 04 and stops forcing 256 colours.
+- Mudlet compatibility: on our client `getMudletVersion()` returns the Mudlet version we emulate; `wpmu` existing is how a package detects us; `getClientInfo().name` is "WaypointMU".
+
+## perm: principals, capabilities and the push policy
+
+```go
+package perm
+
+type Kind int
+const (
+	User      Kind = iota // the person's own scripts and typed commands
+	WorldPkg              // a package for one world (Mudlet or CMCP JS)
+	Extension             // a client extension
+	Game                  // the game itself (GMCP requests)
+)
+
+type Principal struct {
+	Kind  Kind
+	ID    string // package or extension id
+	World string // for WorldPkg and Game
+	Hash  string // sha256; grants key on the signer key, or on this hash when unsigned
+}
+
+// Capability strings, as shown in prompts and manifests.
+type Capability string
+
+type Decision int
+const (Allow Decision = iota; Deny; Ask)
+
+type PushPolicy int
+const (PushNever PushPolicy = iota; PushAsk; PushAutomatic)
+
+// Manager is loop-owned; grants persist in DataDir/perm.json.
+type Manager struct{ /* ... */ }
+
+func (m *Manager) Check(p Principal, c Capability) Decision
+// Request asks the user through the focused head (async); done runs on the loop.
+func (m *Manager) Request(p Principal, c Capability, why string, done func(granted bool))
+func (m *Manager) Grant(p Principal, c Capability, remember bool) error
+func (m *Manager) Revoke(p Principal, c Capability) error
+func (m *Manager) Grants(p Principal) []Grant
+
+// Mudlet Client.GUI pushes: global default PushNever, per-world override.
+func (m *Manager) MudletPush(world string) PushPolicy
+func (m *Manager) SetMudletPush(world string, p PushPolicy) error
+
+type Grant struct {
+	Principal Principal
+	Cap       Capability
+	Since     time.Time
+	Remember  bool
+}
+```
+
+### Capability strings
+
+The base set (C8) plus the capabilities extensions need to act on sessions and the UI:
+
+| Capability | Grants |
+|---|---|
+| `fs:read:<path>`, `fs:write:<path>` | files outside the owner's own folder |
+| `net:<host>` | https to a host |
+| `fetch:game-packs` | the game's announced pack URLs (world packages have it implicitly) |
+| `worlds:all` | act on every world, not only the one it was opened on |
+| `ui:client` | client UI outside the world's own area (menus, toolbars) |
+| `ui:world` | widgets in the world's own area (world packages have it implicitly) |
+| `ui:workspace` | open its own workspaces (11) |
+| `session:capture` | quiet reads with `Session.Capture` on the session it was opened on |
+| `session:send` | send commands to the session it was opened on, only after a user action in its own UI |
+| `gmcp:<package>` | read and send that GMCP package (prefix match) |
+| `gmcp:supports` | add entries to Core.Supports |
+| `store` | its own store and KV (implicit for world packages) |
+| `process` | run programs (never granted to a pushed package) |
+| `notify` | desktop notifications |
+| `media` | play sound |
+
+Session-scoped capabilities (`session:*`, `gmcp:*`) are granted per world: opening an extension on another world asks once for that world.
+
+| Principal | Gets without asking | Asks for |
+|---|---|---|
+| User | everything, incl. process | - |
+| CMCP 0.3 JS package (world) | its own folder and store, its world's session, GMCP, widgets in its world's area, sound | other hosts, notifications, files outside, client UI |
+| Mudlet package (world) | the same sandbox; installing it follows MudletPush (Automatic, Ask, Never) | the same as JS; `process` is never granted to a pushed package |
+| Extension | what its manifest lists, once approved at install | anything not in the manifest |
+| Game | GMCP traffic only | - |
+
+Grants are keyed by the package's signer key, or by its hash when it is unsigned: a signed upgrade keeps its grants unless it asks for new permissions; an unsigned upgrade (a new hash) asks again.
+
+## pkg: install, upgrade, rollback, hash pinning, registry sources
+
+```go
+package pkg
+
+type Kind string // "world-package" | "extension" ("cmcp-js" is only an internal name; "mpackage" for registry-listed Mudlet packages)
+
+type Language string // "lua" | "js" | "tf"
+
+type Manifest struct {
+	ID, Name, Version string
+	Kind        Kind
+	Language    Language
+	Entry       string             // main file
+	World       string             // "" for extensions
+	Permissions []perm.Capability  // extensions and JS packages
+	Needs       Needs
+	Deps        map[string]string  // registry id -> semver range (caret); flat resolution
+	SHA256      string
+	Sig         *Signature         // optional, ed25519 (CMCP pack form)
+}
+
+type Needs struct {
+	Engine   string   // semver range, e.g. "^0.1.0"
+	Features []string // wpmu.supports names the front end must have ("widget.gauge", "ui.workspace")
+	API      int      // JS/Lua API version (CMCP 0.3 packages: "api")
+	Edition  string   // CMCP edition for game packages, e.g. "0.3"
+}
+
+type Installed struct {
+	Manifest
+	Dir       string    // DataDir/packages/<id>/<sha256>
+	Installed time.Time
+	Previous  string    // sha256 kept for rollback
+	Enabled   bool
+	Pinned    string    // version the user pinned, "" = follow updates
+	Builtin   bool      // embedded in this build
+}
+
+// Offer is a game's push (Client.GUI or a CMCP pack announcement).
+type Offer struct {
+	Session string
+	Kind    Kind
+	Name    string
+	Version string
+	URL     string
+	SHA256  string // CMCP gives it; Client.GUI does not
+	BaseUI  *bool  // Client.GUI baseui
+}
+
+type Manager struct{ /* ... */ }
+
+// HandleOffer applies the policy: CMCP JS = install and run;
+// Mudlet = MudletPush (Never drops it with one notice per world,
+// Ask asks with URL, size, sha256, version; Automatic installs).
+func (m *Manager) HandleOffer(o Offer)
+
+func (m *Manager) Install(src Source, world string) (*Installed, error) // async fetch inside
+func (m *Manager) Uninstall(id, world string) error
+func (m *Manager) Rollback(id, world string) error
+func (m *Manager) Enable(id, world string, on bool) error
+func (m *Manager) Pin(id, world, version string) error // "" unpins
+func (m *Manager) List(world string) []Installed
+func (m *Manager) Pinned(id, world string) (sha256 string, ok bool)
+
+type Source struct {
+	URL      string // https only unless the world allows http
+	Path     string // a local .wpk (tar+zstd), .mpackage (zip), .xml or folder
+	Registry string // a registry id ("object-editor"); resolved through Sources
+}
+```
+
+### Registry sources
+
+The registry design is 11. The client side:
+
+```go
+// RegistrySource is one package index: the WaypointMU registry (signed manifest.json)
+// or Mudlet's repository (read-only, unsigned).
+type RegistrySource struct {
+	Name    string // "wpmu" | "mudlet" | a developer folder
+	URL     string
+	Signed  bool
+	Enabled bool
+}
+
+type Listing struct {
+	ID, Title, Summary, Kind, Lang string
+	Tags      []string
+	Games     []string // host patterns for "recommended for this game"
+	Status    string   // active | deprecated | pulled
+	Builtin   bool
+	Source    string   // RegistrySource name
+}
+
+func (m *Manager) Sources() []RegistrySource
+func (m *Manager) SetSource(name string, enabled bool) error
+// Refresh fetches indexes (ETag, at most daily unless forced); done runs on the loop.
+func (m *Manager) Refresh(force bool, done func(error))
+func (m *Manager) Search(q string, forWorld string) []Listing
+func (m *Manager) Updates() []Update // installed packages with a newer compatible version
+
+type Update struct {
+	ID, World, From, To string
+	NewPermissions []perm.Capability // non-empty: the update asks again
+}
+```
+
+- The registry index and owner manifests are verified (registry key, then the owner key pinned in the registry, then each file's sha256) before anything is cached. Delivery is a `.wpk` release or `files` (raw files at a pinned commit, each with its sha256).
+- **Built-in packages** (embedded in the build, e.g. `cmcp-0.2`, and in the WaypointMU Client `object-editor`): the active copy is the user's pin if set; otherwise the newest signed version, embedded or from the registry, whose `Needs` match this engine and front end; the embedded copy is the fallback whenever a registry version fails a check or stops matching.
+- Files are stored under their hash, never a name from the URL; size caps: Mudlet packages 20 MB download, `.wpk` packages 4 MiB compressed and 16 MiB unpacked.
+- Upgrade: install the new one, then remove the old; on failure restore the old one.
+- Install reads `.wpk` (tar+zstd, our format), `.mpackage` (zip) and Mudlet `.xml`.
+- A CMCP JS package whose hash changes without a version change is refused; pins are per (game origin host:port, package id, version), grants per world.
+- Events: `pkg.download.*`, `pkg.installed`, `pkg.uninstalled`, `pkg.updates`, with Mudlet's `sysDownload*`, `sysInstall*`, `sysServerGuiInstalled`.
+
+## head: attached displays and forwarding hooks
+
+A head is anything that shows the engine to a person: wpmu's terminal, the WaypointMU Client's window, or a remote client over SWP. The wire format is in 05; this is the Go side.
+
+```go
+package head
+
+type ID string
+type Kind string // "gui" | "tui" | "remote"
+
+// Head is implemented by front/gui, front/tui and swp peers.
+type Head interface {
+	ID() ID
+	Kind() Kind
+	Caps() display.Caps
+	// Outbox is the head's bounded outbox: the Hub fills it, the head's writer
+	// goroutine drains it (six classes, resync on overflow, never blocks the engine).
+	Outbox() *Outbox
+	Close(reason string)
+}
+
+// Message is one forwarded item; its class (entry, model, state, cue,
+// ephemeral, reply) decides retention and the drop rule.
+type Message struct {
+	Class   Class
+	Session string
+	Seq     uint64 // entries only
+	Rev     uint64 // model and state
+	Payload any    // line.Line, *ModelPatch (incl. workspaces), status rows, media.Cue...
+}
+
+// Input is what heads post back.
+type Input struct {
+	Head    ID
+	Session string
+	Kind    InputKind // Line | Key | Click | Resize | Caps | Focus | WorkspaceCmd
+	Text    string
+	Key     string
+	Click   *ui.Action
+	Caps    *display.Caps
+}
+
+// Hub is the forwarding layer the engine posts to. Loop-owned.
+type Hub struct{ /* ... */ }
+
+func (h *Hub) Attach(hd Head) error   // queues snapshot, model and state for the head
+func (h *Hub) Detach(id ID)
+func (h *Hub) Post(m Message)         // non-blocking; never fails
+func (h *Hub) Echo(headID string, spans []line.Span) // head-only text: not retained, not replayed
+func (h *Hub) SetModelVariant(headID, session string, p *ModelPatch)
+func (h *Hub) List() []Info
+func (h *Hub) Primary(session string) (ID, bool) // the head whose size the game is told
+// Input is how a head's goroutine hands input to the loop.
+func (h *Hub) Input(in Input)
+func (h *Hub) AddHooks(owner string, hk Hooks) (remove func())
+
+// Verdict is what a filter decides for one head.
+type Verdict int
+
+const (
+	Keep    Verdict = iota // forward unchanged (the default)
+	Replace                // forward the hook's modified copy
+	Skip                   // not shown to this head; seq stays contiguous
+)
+
+// Hooks are registered by language bindings. Every method runs on the
+// engine loop with a 2 ms budget per call; an overrun, error or panic
+// switches the hook off for that head and forwarding continues.
+type Hooks interface {
+	Attached(h Info)
+	Detached(h Info, reason string)
+	DisplayChanged(h Info)
+	FilterEntry(h Info, e *Entry) Verdict
+	FilterModel(h Info, p *ModelPatch) Verdict
+	Input(h Info, in *Input) Verdict
+}
+
+type Info struct {
+	ID      string
+	Device  string // device id for remote heads
+	Name    string
+	Role    Role   // Viewer, Operator, Admin, Local
+	Remote  bool
+	View    string // the session the head is looking at
+	Display display.Caps
+}
+```
+
+Script names, as in 05's hook section: `wpmu.head.on("attach"|"detach"|"display", fn)`, `wpmu.head.filter`, `wpmu.head.filterModel`, `wpmu.head.onInput`, `wpmu.head.echo`, `wpmu.head.variant` and `wpmu.head.list` in Lua and JS; TF hooks `HEAD_ATTACH`, `HEAD_DETACH`, `HEAD_DISPLAY`. A head that is gone is dropped silently.
+
+Workspaces are part of the forwarded model: a remote head draws a workspace exactly as a local one, and its menu commands, key presses and dialog answers come back as `Input` of kind `WorkspaceCmd`.
+
+## ui: the Go types the widget tree hangs on
+
+The widget catalogue (which widgets, their properties, how each degrades) is the widget standard (04). These are the containers it fills.
+
+```go
+package ui
+
+type NodeID string
+
+type Value = any // string, float64, bool, []any, map[string]any (JSON-shaped)
+
+type Node struct {
+	ID       NodeID
+	Widget   string            // catalogue name: "label", "gauge", "console", "editor", "menubar"...
+	Props    map[string]Value
+	Bind     map[string]string // prop -> data path ("@gmcp.Char.Vitals.hp")
+	On       map[string]Action // event -> action
+	Layout   Layout
+	Children []*Node
+}
+
+type Layout struct {
+	Dir             string // "row" | "col" | "stack" | "grid" | "abs"
+	X, Y, W, H      string // x, y, w, h placement with dir "abs": "50%", "20px", "12c", "100%-2c"
+	MinW, MinH      string
+	Gap, Pad        string
+	Weight          float64
+	Only            []string // front ends that show this node ("gui", "tui"); empty = all
+	GUI, TUI        *Layout  // per-front-end overrides: layout.gui / layout.tui
+}
+
+// Action is what a click or change does: a command run as if typed (CMCP's rule),
+// or a script callback by id, for any package running in the engine. A remote head
+// triggers it only by sending head.act, which the engine routes to the callback.
+type Action struct {
+	Command  string
+	Callback string
+	Args     map[string]Value
+}
+
+type Surface struct {
+	Kind  string // "screen" | "panel" | "dock" | "float" | "overlay" | "workspace"
+	Dock  string // "left" | "right" | "top" | "bottom"
+	Title string
+}
+
+type Patch struct {
+	Op    PatchOp // Mount | Unmount | Replace | SetProp | SetLayout | Insert | Remove
+	Tree  string
+	Node  NodeID
+	Prop  string
+	Value Value
+	Sub   *Node
+	Index int
+}
+
+// Trees is loop-owned: one tree per owner and surface.
+type Trees struct{ /* ... */ }
+
+func (t *Trees) Mount(owner perm.Principal, session string, s Surface, root *Node) (tree string, err error)
+func (t *Trees) Apply(tree string, p []Patch) error
+func (t *Trees) Unmount(tree string) error
+func (t *Trees) Snapshot(session string) []*Node
+func (t *Trees) Emit(tree string, node NodeID, ev string, v Value) // from heads, on the loop
+
+// Bind binds a prop to a data path ("@gmcp.Char.Vitals.hp", "@cmcp.Space.Damage.Stat:hull.cur").
+// The host re-evaluates bound props when the data changes, without calling into the script.
+func (t *Trees) Bind(tree string, node NodeID, prop, path string) error
+// SetData publishes a script-owned data tree ("cmcp") that bindings can read.
+func (t *Trees) SetData(owner perm.Principal, session, root string, v Value) error
+```
+
+Script names: `wpmu.ui.mount`, `wpmu.ui.apply`, `wpmu.ui.unmount`, `wpmu.ui.bind` and `wpmu.ui.setData`. The built-in `cmcp-0.2` extension, the client's first QuickJS module, turns 0.2 layout packs into nodes with these calls and keeps its merge-patched data in a `cmcp` data tree, so live values update widgets without a JS call per value.
+
+### Workspaces
+
+A workspace is a full-screen tool environment a script opens beside the game: menu bar, panes, status bar, dialogs, its own key map. It is described once and each front end draws it its own way (04 has the rendering rules; 11 the API walk-through and the object editor).
+
+```go
+// WorkspaceSpec describes a workspace. Panes hold ordinary widget-standard nodes.
+type WorkspaceSpec struct {
+	ID        string        // unique per owner, e.g. "object-editor"
+	Title     string
+	Session   string        // whose output drives the activity indicator
+	Menus     []Menu
+	Panes     PaneLayout
+	StatusBar []StatusSegment
+	KeyMap    map[string]string // key -> command, e.g. "Ctrl+S" -> "save"
+}
+
+type Menu struct {
+	Label string     // "&File": & marks the mnemonic
+	Items []MenuItem
+}
+
+type MenuItem struct {
+	Label   string
+	Cmd     string
+	Key     string // shortcut shown and bound, e.g. "F2"
+	Enabled *bool
+	Sep     bool
+}
+
+type PaneLayout struct {
+	ID       string       // pane id when this is a leaf
+	Node     *Node        // leaf content
+	Dir      string       // "row" | "col" for a split
+	Sizes    []string     // "26c", "1fr", "30%"
+	Children []PaneLayout
+}
+
+type StatusSegment struct {
+	ID, Text string
+	Align    string // "left" | "right"
+	Tone     string // theme tone, e.g. "warn"
+}
+
+type DialogSpec struct {
+	Title   string
+	Body    *Node    // a form of input, select, toggle, list widgets
+	Buttons []string // first is default, last is cancel
+}
+
+// Workspace is loop-owned; methods are called on the loop.
+type Workspace struct{ /* ... */ }
+
+func (t *Trees) OpenWorkspace(owner perm.Principal, session string, spec WorkspaceSpec) (*Workspace, error) // needs ui:workspace for non-user owners; ErrUnsupported with no head
+
+func (w *Workspace) SetPane(id string, n *Node) error
+func (w *Workspace) Patch(id string, p []Patch) error
+func (w *Workspace) SetMenus(m []Menu) error
+func (w *Workspace) Enable(cmd string, on bool)
+func (w *Workspace) SetStatus(id, text string)
+func (w *Workspace) Dialog(spec DialogSpec, done func(button string, values map[string]Value))
+func (w *Workspace) Prompt(label, def string, done func(value string, ok bool))
+func (w *Workspace) Confirm(text string, done func(ok bool))
+func (w *Workspace) Pick(title string, items []string, done func(index int, ok bool))
+func (w *Workspace) Focus(pane string)
+func (w *Workspace) SetTitle(text string)
+func (w *Workspace) Close() error
+```
+
+- Events: `workspace.command`, `workspace.key`, `workspace.change` (from pane widgets), `workspace.activity` (game lines arrived), `workspace.closed`, `workspace.resize`.
+- Script names: `wpmu.ui.workspace(spec)` returns a handle with `setPane`, `patch`, `setMenus`, `enable`, `setStatus`, `dialog`, `prompt`, `confirm`, `pick`, `focus`, `title`, `close` and `on(event, fn)`. In JS the dialog calls return promises; in Lua they yield.
+- A workspace belongs to its owner and closes when the owner unloads. While it has focus in wpmu, lang/tf's `KeySuspender` suspends TF key bindings; reserved keys (peek, menu, quit) always work.
+
+## net
+
+```go
+package net // from gtf internal/net, plus sCD's MNES and UTF-8 sniff
+
+type Config struct {
+	Host string; Port int
+	TLS bool; TLSVerify string
+	Charset string
+	Options []Handler // telnet options spoken: naws, ttype/MTTS, charset, eor, sga+echo, mccp2, gmcp, msdp, mssp, newenv, mxp
+	SrcHost string
+}
+
+type Conn struct{ /* reader and writer goroutines */ }
+
+func Dial(ctx context.Context, cfg Config) (*Conn, error)
+func (c *Conn) Events() <-chan Event // lines, prompts, GMCP, option changes, closed
+func (c *Conn) Write(b []byte) error   // bounded queue; ErrClosed after end
+func (c *Conn) RequestEcho(local bool) error
+func (c *Conn) SetSize(cols, rows int)
+func (c *Conn) Close() error
+```
+
+## swp
+
+```go
+package swp // wire, auth, proto, scrollback, tlsutil merged from gtf's newer copies
+
+type Server struct{ /* listener, pairing, devices */ }
+func NewServer(cfg ServerConfig, eng Backend) *Server
+func (s *Server) Serve(ctx context.Context) error
+
+// Backend is what wpmu --headless provides: sessions to attach to,
+// with each attached device becoming a head.Head.
+type Backend interface {
+	Sessions() []SessionInfo
+	Attach(device Device, session string, since uint64) (head.Head, error)
+	// Capture runs a quiet read on a held session for an attached client (capture.run, see 05).
+	Capture(device Device, session string, cmds []string, o CaptureOptions, done func([]string, error))
+}
+
+type Client struct{ /* for the WaypointMU Client attaching to a wpmu */ }
+func Dial(ctx context.Context, cfg ClientConfig) (*Client, error)
+// Capture asks the holding engine to run a quiet read on a held session.
+func (c *Client) Capture(ctx context.Context, session string, cmds []string, o CaptureOptions) ([]string, error)
+```
+
+swp imports head and display for these interfaces; it never imports the root or a language.
+
+## Import rules
+
+| Package | May import |
+|---|---|
+| core, event, display | stdlib only (event: core, perm types) |
+| ui | core, perm |
+| perm, vfs, store, timer, line, gmcp, media, world | base packages, gtfparser (world only) |
+| trigger | line, perm, core |
+| session | net, swp, line, gmcp, world, trigger, event, perm |
+| head | line, ui, display, event, media, perm |
+| pkg | vfs, store, perm, event, core, fetch |
+| fetch | core, perm, net/http, crypto/sha256, klauspost/compress (zstd) |
+| waypointmu (root) | all of the above |
+| lang/tf, lang/lua, lang/js | root and below; gtfparser, gopher-lua, quickjs respectively |
+| front/gui, front/tui | root and below, never lang/* (front/tui reaches lang/tf's KeySuspender through an interface the root exposes) |
+| net, swp | stdlib, x/crypto; swp also head, display |
+
+### The archtest
+
+`waypointmu/internal/archtest` loads every package with `go/packages` and fails when:
+
+- an import is not allowed by the table;
+- a `lang/*` package imports another `lang/*`;
+- `trigger`, `line`, `gmcp`, `event`, `ui`, `timer` or `lang/*` import `net`, `net/http` or `os/exec`, or call `time.Now`;
+- any loop-owned package declares a `sync.Mutex` or `sync.RWMutex` field.
+
+It replaces gtf's `internal/archtest` for the code that moves, in the same style.
+
+## Where today's code goes
+
+| Today | Goes to | Note |
+|---|---|---|
+| sCD pkg/engine engine.go, session.go, input.go, pipeline.go, console.go | waypointmu, session, line | locks removed (02) |
+| sCD pkg/engine bus.go | head | subscriber queues become head writer queues |
+| sCD pkg/engine capture.go | session (`Session.Capture`, public) | generalised; marker template per game type |
+| sCD pkg/engine mushobj*.go | the object-editor extension (TypeScript) | MUSH-specific; Go code stays the reference until the port passes the same live-game tests (11) |
+| sCD pkg/engine gametype.go, fetch.go | session, fetch | - |
+| sCD pkg/engine cmcp*.go | not ported | replaced by the built-in cmcp-0.2 extension (ext/cmcp-0.2, TypeScript in QuickJS); no CMCP client logic is written or merged in Go |
+| sCD pkg/engine squatter*.go, remote.go | swp, head | tfsquatter.go deleted |
+| sCD pkg/engine host_tf.go, pkg/tfengine/\* | retired; listed features ported | tfengine.Host deleted; only what gtf lacks is ported to lang/tf: the multi-session event bus for GUI heads, /log in the logs directory, /version wording |
+| sCD pkg/engine host_lua.go, layoutlua.go, pkg/lua/\* | lang/lua | mutex and ExecInCallback removed; budgets kept; triggers move to gtfparser/pcre |
+| sCD pkg/telnet, conn, msdp, ansi, tlsmigrate | net | gtf internal/net is the base |
+| sCD pkg/wire, proto, auth, scrollback, tlsutil | swp | gtf copies are newer: merge into them |
+| sCD cmd/squatterd, cmd/tf-squatterd, internal/tfbridge | deleted | wpmu --headless replaces them |
+| gtf internal/client (client.go, session.go, hosts.go, glue.go, keys.go, attrs.go, restart\*) | lang/tf and front/tui (with waypointmu, session) | the reference for the TF host adapter (R1); gtfparser's input editor stays the input line; /restart state carry kept |
+| gtf internal/client cmcp\*.go | kept until the built-in cmcp-0.2 JS extension reaches parity, then deleted | wpmu links lang/js by default; a wpmu_nojs build speaks no CMCP |
+| gtf internal/net | net | as is, plus MNES and sniff |
+| gtf internal/squatter | swp, head | already the more complete copy |
+| gtf internal/ui, cmcpui, layout | front/tui | cell renderer of the widget tree |
+| squatClient internal/app service.go, api.go, props.go, files.go | front/gui | Wails bindings call the engine via Do/Post |
+| squatClient internal/app edit.go, edit2.go | the object-editor extension | the editor UI is rebuilt on the workspace API (11) |
+| squatClient internal/app sound\*.go | media, front/gui | decisions in engine, playback in web view |
+| squatClient internal/app layouts.go, dirsig.go | front/gui, ui | TSX layouts compile to the widget tree |
+| squatClient internal/app history.go | session | loop-owned input history |
+| squatClient internal/app tf\*.go | lang/tf (tfmirror deleted) | - |
+| squatClient internal/config | front/gui (settings), world (worlds.json) | worlds.json read by world.Book |
+
+### Engine features the WaypointMU Client needs from squatClient (parity list for retiring squatClientDaemon and squatClient)
+
+| Feature | Today | New home |
+|---|---|---|
+| Object capture (SQUATCAP markers, multi-line capture) | sCD engine/capture.go | `Session.Capture` + engine stage 2 |
+| MUSH object editor: attributes, flags, powers, locks, props | sCD engine/mushobj\*.go, app/props.go, edit\*.go, frontend editor | the object-editor extension on the workspace API |
+| Game type detection and probes | sCD engine/gametype.go, app/gametype.go | session |
+| Graphics scenes (/gfx, canvas, sprites) | squatClient internal/gfx, app/gfxbridge.go | ui (widget tree) + front/gui |
+| CMCP 0.2 screens, packs, themes, pulse, shake, panes | sCD engine/cmcp\*.go, app/cmcp\*.go | the built-in cmcp-0.2 extension on wpmu.gmcp, wpmu.ui, wpmu.ui.bind, wpmu.fetch, wpmu.media |
+| Input history and search | app/history.go | session |
+| Local echo settings and %kecho | sCD engine.go, config | session + TF kecho |
+| Login templates and secrets | sCD engine, app, keychain | world + SecretStore |
+| Console (no-world output) | sCD engine/console.go | session |
+| Status bar fields (TF status_\*) | sCD tfengine/status.go | lang/tf + head state |
+| Sound and mute (global and per world) | app/sound\*.go | media |
+| Layouts (TSX with \<lua\> block) | app/layouts.go, engine/layoutlua.go | ui + lang/lua |
+| Squatter connections and auto-reconnect | sCD engine/squatter\*.go, app/squatters.go | swp |
+| Diagnostics log | app/diaglog.go, internal/dlog | front/gui (stays app-side); zstd segments, .tar.zst export |
+| Suspend and fetch helpers | sCD engine/suspend.go, fetch.go | session |
+
+## Decisions applied
+
+Every open question and conflict for this document is settled in 01-decisions.md: no world database export (C16), every language sees every line with a `gagged` flag (Q-API2), the typed-line order (C14), `/worldset` instead of comment lines (C17), async files and store in JS (C22), runtimes per world (C4, C5), `/profile` for Mudlet packages (C6), hook names and `head.Hub` (C1, C2), permission strings, manifest kind and grants (C8 to C10), widget layout fields and callbacks (C12, C13), the gtf-based TF adapter (R1), `.wpk` and zstd (R2), SQLite only (R3), CMCP 0.2 via the extension (R4) and wpmu with JavaScript (C19). The capture, workspace, client command, key suspension, registry and remote capture sections were added from 11.
