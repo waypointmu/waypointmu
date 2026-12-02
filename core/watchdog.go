@@ -15,16 +15,10 @@ type CallLimits struct {
 	Hard time.Duration // overrun interrupts the call
 }
 
-// DefaultLimits are the defaults from the decisions record (docs/design/02-concurrency.md,
-// "Script calls and interruption"). Callers pick one per call; any can be overridden per world.
-var DefaultLimits = struct {
-	TF, Handler, Alias, Load CallLimits
-}{
-	TF:      CallLimits{},                                                // no wall clock: gtfparser's max_iter/max_recur only
-	Handler: CallLimits{Soft: 100 * time.Millisecond, Hard: time.Second}, // Lua/JS trigger, event, timer, widget handlers
-	Alias:   CallLimits{Hard: 5 * time.Second},                           // Lua/JS alias handlers for typed input
-	Load:    CallLimits{Hard: 5 * time.Second},                           // package or script load
-}
+// DefaultLimits are the per-kind wall-clock limits derived from DefaultScriptLimits
+// (decision C7; docs/design/06-preferences-security.md). Use ScriptLimits.CallLimits for
+// configured values; DefaultLimits is what an unconfigured caller gets.
+var DefaultLimits = DefaultScriptLimits().CallLimits()
 
 // Watchdog times calls into language runtimes and interrupts the ones that overrun.
 type Watchdog struct {

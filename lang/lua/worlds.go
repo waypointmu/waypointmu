@@ -2,21 +2,56 @@
 
 package lua
 
-import "sort"
+import (
+	"sort"
+
+	"github.com/itsnotyoutoday/waypointmu/core"
+)
 
 // Worlds owns one Runtime, and so one Lua state, per world (docs/design/07-lua-mudlet.md,
 // section 1): a world's state never holds another world's tables, so a package cannot reach
 // another world by construction. Inside a state each script or package runs in its own
 // environment (see scriptEnv). Worlds is loop-owned like the runtimes it holds.
 type Worlds struct {
-	host func(world string) Host
-	opts Options
-	m    map[string]*Runtime
+	host     func(world string) Host
+	opts     Options
+	m        map[string]*Runtime
+	global   core.ScriptLimits            // the user's settings (zero fields: defaults)
+	override map[string]core.ScriptLimits // per-world overrides (zero fields: inherit)
 }
 
 // NewWorlds returns an empty set. host gives the Host for a world's runtime; opts apply to all.
 func NewWorlds(host func(world string) Host, opts Options) *Worlds {
-	return &Worlds{host: host, opts: opts, m: map[string]*Runtime{}}
+	return &Worlds{host: host, opts: opts, m: map[string]*Runtime{}, global: opts.Script,
+		override: map[string]core.ScriptLimits{}}
+}
+
+// SetLimits sets the global script limits (the user's settings) and applies them, merged with
+// each world's override, to every runtime.
+func (w *Worlds) SetLimits(global core.ScriptLimits) {
+	w.global = global
+	for name, r := range w.m {
+		r.SetScriptLimits(w.Limits(name))
+	}
+}
+
+// SetWorldLimits sets world's override (zero fields inherit the global settings) and applies it
+// to the world's runtime if it has one. A zero override removes it.
+func (w *Worlds) SetWorldLimits(world string, override core.ScriptLimits) {
+	if override == (core.ScriptLimits{}) {
+		delete(w.override, world)
+	} else {
+		w.override[world] = override
+	}
+	if r, ok := w.m[world]; ok {
+		r.SetScriptLimits(w.Limits(world))
+	}
+}
+
+// Limits returns the limits world's runtime applies: defaults, then the global settings, then
+// the world's override.
+func (w *Worlds) Limits(world string) core.ScriptLimits {
+	return core.DefaultScriptLimits().Merge(w.global).Merge(w.override[world])
 }
 
 // Get returns world's runtime, creating it on first use (when the world's first Lua script or
@@ -25,7 +60,9 @@ func (w *Worlds) Get(world string) *Runtime {
 	if r, ok := w.m[world]; ok {
 		return r
 	}
-	r := New(w.host(world), w.opts)
+	o := w.opts
+	o.Script = w.Limits(world)
+	r := New(w.host(world), o)
 	w.m[world] = r
 	return r
 }

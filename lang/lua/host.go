@@ -95,7 +95,11 @@ type Limits struct {
 // Options tunes a Runtime. The zero value is usable; zero fields take the
 // defaults noted.
 type Options struct {
-	// MaxInstructions per Lua call (default 50,000,000; docs/design/07-lua-mudlet.md). Counted
+	// Script are the configurable limits (core.ScriptLimits: the user's settings, merged with a
+	// world's overrides). MaxInstructions, MaxHeapGrowth and Limits left zero are derived from it;
+	// zero fields of Script itself take core.DefaultScriptLimits.
+	Script core.ScriptLimits
+	// MaxInstructions per Lua call (default Script.LuaMaxInstructions, 50,000,000). Counted
 	// per VM instruction of the main thread. Set negative to disable.
 	MaxInstructions int64
 	// Clock is the time source for scripts (default core.RealClock).
@@ -103,13 +107,14 @@ type Options struct {
 	// Watchdog enforces Limits in wall-clock time (core.Loop.Watchdog()). Nil means no wall-clock
 	// limit (the instruction and heap budgets still apply).
 	Watchdog *core.Watchdog
-	// Limits per kind of call (default core.DefaultLimits: handlers soft 100 ms / hard 1 s,
-	// aliases 5 s, loads 5 s). A zero Limits value takes the defaults; set Limits.Handler etc.
+	// Limits per kind of call (default Script.CallLimits(): handlers soft 100 ms / hard 1 s,
+	// aliases 5 s, loads 5 s). A zero Limits value takes those; set Limits.Handler etc.
 	// to override one kind.
 	Limits Limits
 	// MaxHeapGrowth is the process heap growth, in bytes, tolerated during one
-	// call before it is aborted (default 128 MiB). A heuristic: other goroutines'
-	// allocations count too. Negative disables.
+	// call before it is aborted (default Script.Memory, 64 MiB). This is how script_memory applies
+	// to Lua: gopher-lua cannot account memory per Lua state, so it is a per-call heuristic and
+	// other goroutines' allocations count too. Negative disables.
 	MaxHeapGrowth int64
 	// MaxStringRep caps the result of string.rep in bytes (default 4 MiB).
 	MaxStringRep int
@@ -131,17 +136,19 @@ type Options struct {
 }
 
 func (o Options) withDefaults() Options {
+	o.Script = o.Script.WithDefaults()
 	if o.MaxInstructions == 0 {
-		o.MaxInstructions = 50_000_000
+		o.MaxInstructions = o.Script.LuaMaxInstructions
 	}
 	if o.Clock == nil {
 		o.Clock = core.RealClock{}
 	}
 	if o.Limits == (Limits{}) {
-		o.Limits = Limits{Handler: core.DefaultLimits.Handler, Alias: core.DefaultLimits.Alias, Load: core.DefaultLimits.Load}
+		c := o.Script.CallLimits()
+		o.Limits = Limits{Handler: c.Handler, Alias: c.Alias, Load: c.Load}
 	}
 	if o.MaxHeapGrowth == 0 {
-		o.MaxHeapGrowth = 128 << 20
+		o.MaxHeapGrowth = int64(o.Script.Memory)
 	}
 	if o.MaxStringRep == 0 {
 		o.MaxStringRep = 4 << 20

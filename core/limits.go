@@ -1,0 +1,326 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package core
+
+import (
+	"errors"
+	"fmt"
+	"math"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// ScriptLimits are the configurable limits that stop a runaway package without stopping the game
+// (docs/design/06-preferences-security.md, "Limits ..."; decision C7). The JSON names are the
+// setting names: the WaypointMU Client stores them in its settings, wpmu sets them with /set.
+// A zero field means "inherit" in Merge and "use the default" in WithDefaults.
+//
+// Memory is enforced differently per language: QuickJS has an exact per-runtime limit, so for JS
+// Memory is the world runtime's ceiling; gopher-lua cannot account memory per Lua state, so for
+// Lua Memory caps how much the process heap may grow during one call.
+type ScriptLimits struct {
+	// SoftDeadline: a Lua or JS handler call running longer is logged (default 100 ms).
+	SoftDeadline Duration `json:"script_soft_deadline,omitempty"`
+	// Deadline: a Lua or JS handler call running longer is interrupted (default 1000 ms).
+	Deadline Duration `json:"script_deadline,omitempty"`
+	// AliasDeadline: hard limit for alias handlers of typed input and the console (default 5 s).
+	AliasDeadline Duration `json:"script_alias_deadline,omitempty"`
+	// LoadDeadline: hard limit for loading a script or package (default 5 s).
+	LoadDeadline Duration `json:"script_load_deadline,omitempty"`
+	// Memory for world packages (default 64M); see the type comment for how each language applies it.
+	Memory Size `json:"script_memory,omitempty"`
+	// MemoryExt is Memory for client extensions (default 128M).
+	MemoryExt Size `json:"script_memory_ext,omitempty"`
+	// LuaMaxInstructions per Lua call (default 50,000,000).
+	LuaMaxInstructions int64 `json:"lua_max_instructions,omitempty"`
+	// SendRate: commands a package may send per second (default 50); the excess is dropped.
+	SendRate int `json:"script_send_rate,omitempty"`
+	// BreachMax hard breaches within BreachWindow disable the package (defaults 3 and 60 s).
+	BreachMax    int      `json:"script_breach_max,omitempty"`
+	BreachWindow Duration `json:"script_breach_window,omitempty"`
+}
+
+// DefaultScriptLimits returns the owner-approved defaults.
+func DefaultScriptLimits() ScriptLimits {
+	return ScriptLimits{
+		SoftDeadline:       Duration(100 * time.Millisecond),
+		Deadline:           Duration(time.Second),
+		AliasDeadline:      Duration(5 * time.Second),
+		LoadDeadline:       Duration(5 * time.Second),
+		Memory:             64 << 20,
+		MemoryExt:          128 << 20,
+		LuaMaxInstructions: 50_000_000,
+		SendRate:           50,
+		BreachMax:          3,
+		BreachWindow:       Duration(60 * time.Second),
+	}
+}
+
+// Merge returns l with every non-zero field of o applied: o is a per-world override, l the global
+// settings.
+func (l ScriptLimits) Merge(o ScriptLimits) ScriptLimits {
+	if o.SoftDeadline != 0 {
+		l.SoftDeadline = o.SoftDeadline
+	}
+	if o.Deadline != 0 {
+		l.Deadline = o.Deadline
+	}
+	if o.AliasDeadline != 0 {
+		l.AliasDeadline = o.AliasDeadline
+	}
+	if o.LoadDeadline != 0 {
+		l.LoadDeadline = o.LoadDeadline
+	}
+	if o.Memory != 0 {
+		l.Memory = o.Memory
+	}
+	if o.MemoryExt != 0 {
+		l.MemoryExt = o.MemoryExt
+	}
+	if o.LuaMaxInstructions != 0 {
+		l.LuaMaxInstructions = o.LuaMaxInstructions
+	}
+	if o.SendRate != 0 {
+		l.SendRate = o.SendRate
+	}
+	if o.BreachMax != 0 {
+		l.BreachMax = o.BreachMax
+	}
+	if o.BreachWindow != 0 {
+		l.BreachWindow = o.BreachWindow
+	}
+	return l
+}
+
+// WithDefaults fills zero fields from DefaultScriptLimits.
+func (l ScriptLimits) WithDefaults() ScriptLimits { return DefaultScriptLimits().Merge(l) }
+
+// Minimums accepted by Validate: low enough for any real use, high enough that a typo
+// ("1" meaning one second, read as 1 ms) is caught instead of making every package fail.
+const (
+	minDeadline     = 10 * time.Millisecond
+	minMemory       = 1 << 20
+	minInstructions = 100_000
+	minWindow       = time.Second
+)
+
+// Validate reports the first setting that is out of range. Call it on the merged limits.
+func (l ScriptLimits) Validate() error {
+	for _, d := range []struct {
+		name string
+		v    Duration
+	}{
+		{"script_soft_deadline", l.SoftDeadline}, {"script_deadline", l.Deadline},
+		{"script_alias_deadline", l.AliasDeadline}, {"script_load_deadline", l.LoadDeadline},
+	} {
+		if time.Duration(d.v) < minDeadline {
+			return fmt.Errorf("%s must be at least %v", d.name, minDeadline)
+		}
+	}
+	if l.SoftDeadline > l.Deadline {
+		return errors.New("script_soft_deadline must not exceed script_deadline")
+	}
+	if l.Memory < minMemory || l.MemoryExt < minMemory {
+		return errors.New("script_memory and script_memory_ext must be at least 1M")
+	}
+	if l.LuaMaxInstructions < minInstructions {
+		return fmt.Errorf("lua_max_instructions must be at least %d", minInstructions)
+	}
+	if l.SendRate < 1 {
+		return errors.New("script_send_rate must be at least 1")
+	}
+	if l.BreachMax < 1 {
+		return errors.New("script_breach_max must be at least 1")
+	}
+	if time.Duration(l.BreachWindow) < minWindow {
+		return fmt.Errorf("script_breach_window must be at least %v", minWindow)
+	}
+	return nil
+}
+
+// CallLimitSet is one CallLimits per kind of call.
+type CallLimitSet struct {
+	TF, Handler, Alias, Load CallLimits
+}
+
+// CallLimits derives the per-kind wall-clock limits. TF is always exempt (no wall clock, only
+// gtfparser's max_iter and max_recur, as in TinyFugue).
+func (l ScriptLimits) CallLimits() CallLimitSet {
+	l = l.WithDefaults()
+	return CallLimitSet{
+		Handler: CallLimits{Soft: time.Duration(l.SoftDeadline), Hard: time.Duration(l.Deadline)},
+		Alias:   CallLimits{Hard: time.Duration(l.AliasDeadline)},
+		Load:    CallLimits{Hard: time.Duration(l.LoadDeadline)},
+	}
+}
+
+// Set assigns one setting by its name from a TF-style value ("64M", "1000", "1s"), as /set does.
+func (l *ScriptLimits) Set(name, value string) error {
+	value = strings.TrimSpace(value)
+	dur := func(p *Duration) error {
+		d, err := ParseDuration(value)
+		if err == nil {
+			*p = d
+		}
+		return err
+	}
+	size := func(p *Size) error {
+		s, err := ParseSize(value)
+		if err == nil {
+			*p = s
+		}
+		return err
+	}
+	count := func(set func(int64)) error {
+		n, err := strconv.ParseInt(value, 10, 64)
+		if err != nil || n < 0 {
+			return fmt.Errorf("%q is not a whole number", value)
+		}
+		set(n)
+		return nil
+	}
+	switch name {
+	case "script_soft_deadline":
+		return dur(&l.SoftDeadline)
+	case "script_deadline":
+		return dur(&l.Deadline)
+	case "script_alias_deadline":
+		return dur(&l.AliasDeadline)
+	case "script_load_deadline":
+		return dur(&l.LoadDeadline)
+	case "script_breach_window":
+		return dur(&l.BreachWindow)
+	case "script_memory":
+		return size(&l.Memory)
+	case "script_memory_ext":
+		return size(&l.MemoryExt)
+	case "lua_max_instructions":
+		return count(func(n int64) { l.LuaMaxInstructions = n })
+	case "script_send_rate":
+		return count(func(n int64) { l.SendRate = int(min(n, math.MaxInt32)) })
+	case "script_breach_max":
+		return count(func(n int64) { l.BreachMax = int(min(n, math.MaxInt32)) })
+	}
+	return fmt.Errorf("unknown script limit %q", name)
+}
+
+// ScriptLimitNames lists the setting names Set accepts, in display order.
+var ScriptLimitNames = []string{
+	"script_soft_deadline", "script_deadline", "script_alias_deadline", "script_load_deadline",
+	"script_memory", "script_memory_ext", "lua_max_instructions", "script_send_rate",
+	"script_breach_max", "script_breach_window",
+}
+
+// Get formats one setting as Set accepts it.
+func (l ScriptLimits) Get(name string) (string, bool) {
+	switch name {
+	case "script_soft_deadline":
+		return l.SoftDeadline.String(), true
+	case "script_deadline":
+		return l.Deadline.String(), true
+	case "script_alias_deadline":
+		return l.AliasDeadline.String(), true
+	case "script_load_deadline":
+		return l.LoadDeadline.String(), true
+	case "script_breach_window":
+		return l.BreachWindow.String(), true
+	case "script_memory":
+		return l.Memory.String(), true
+	case "script_memory_ext":
+		return l.MemoryExt.String(), true
+	case "lua_max_instructions":
+		return strconv.FormatInt(l.LuaMaxInstructions, 10), true
+	case "script_send_rate":
+		return strconv.Itoa(l.SendRate), true
+	case "script_breach_max":
+		return strconv.Itoa(l.BreachMax), true
+	}
+	return "", false
+}
+
+// Duration is a time.Duration that reads and writes TF-style text: a plain number is
+// milliseconds ("1000"), otherwise Go's form ("100ms", "5s", "1m").
+type Duration time.Duration
+
+// ParseDuration parses a TF-style duration.
+func ParseDuration(s string) (Duration, error) {
+	s = strings.TrimSpace(s)
+	if n, err := strconv.ParseInt(s, 10, 64); err == nil {
+		if n < 0 || n > math.MaxInt64/int64(time.Millisecond) {
+			return 0, fmt.Errorf("%q is out of range", s)
+		}
+		return Duration(time.Duration(n) * time.Millisecond), nil
+	}
+	d, err := time.ParseDuration(s)
+	if err != nil || d < 0 {
+		return 0, fmt.Errorf("%q is not a duration (examples: 1000, 500ms, 5s)", s)
+	}
+	return Duration(d), nil
+}
+
+func (d Duration) String() string {
+	t := time.Duration(d)
+	if t%time.Second == 0 && t != 0 {
+		return strconv.FormatInt(int64(t/time.Second), 10) + "s"
+	}
+	return strconv.FormatInt(int64(t/time.Millisecond), 10) + "ms"
+}
+
+func (d Duration) MarshalText() ([]byte, error) { return []byte(d.String()), nil }
+
+func (d *Duration) UnmarshalText(b []byte) error {
+	v, err := ParseDuration(string(b))
+	if err == nil {
+		*d = v
+	}
+	return err
+}
+
+// Size is a byte count that reads and writes "64M"-style text: K, M and G are powers of 1024
+// (an optional trailing "iB" or "B" is accepted), a plain number is bytes.
+type Size int64
+
+// ParseSize parses a TF-style size.
+func ParseSize(s string) (Size, error) {
+	t := strings.ToUpper(strings.TrimSpace(s))
+	t = strings.TrimSuffix(strings.TrimSuffix(t, "IB"), "B")
+	mult := int64(1)
+	if n := len(t); n > 0 {
+		switch t[n-1] {
+		case 'K':
+			mult, t = 1<<10, t[:n-1]
+		case 'M':
+			mult, t = 1<<20, t[:n-1]
+		case 'G':
+			mult, t = 1<<30, t[:n-1]
+		}
+	}
+	n, err := strconv.ParseInt(t, 10, 64)
+	if err != nil || n < 0 || n > math.MaxInt64/mult {
+		return 0, fmt.Errorf("%q is not a size (examples: 64M, 128M, 1G)", s)
+	}
+	return Size(n * mult), nil
+}
+
+func (s Size) String() string {
+	switch {
+	case s != 0 && s%(1<<30) == 0:
+		return strconv.FormatInt(int64(s>>30), 10) + "G"
+	case s != 0 && s%(1<<20) == 0:
+		return strconv.FormatInt(int64(s>>20), 10) + "M"
+	case s != 0 && s%(1<<10) == 0:
+		return strconv.FormatInt(int64(s>>10), 10) + "K"
+	}
+	return strconv.FormatInt(int64(s), 10)
+}
+
+func (s Size) MarshalText() ([]byte, error) { return []byte(s.String()), nil }
+
+func (s *Size) UnmarshalText(b []byte) error {
+	v, err := ParseSize(string(b))
+	if err == nil {
+		*s = v
+	}
+	return err
+}

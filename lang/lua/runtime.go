@@ -55,6 +55,20 @@ type Runtime struct {
 }
 
 // New creates a Runtime. host must not be nil.
+// SetScriptLimits applies new configurable limits to the runtime from its next call on: the
+// instruction budget, the heap-growth ceiling and the wall-clock limits per kind of call.
+// Call it on the engine loop (the runtime is loop-owned).
+func (r *Runtime) SetScriptLimits(l core.ScriptLimits) {
+	r.opts.Script = l.WithDefaults()
+	r.opts.MaxInstructions = r.opts.Script.LuaMaxInstructions
+	r.opts.MaxHeapGrowth = int64(r.opts.Script.Memory)
+	c := r.opts.Script.CallLimits()
+	r.opts.Limits = Limits{Handler: c.Handler, Alias: c.Alias, Load: c.Load}
+}
+
+// ScriptLimits returns the limits the runtime applies.
+func (r *Runtime) ScriptLimits() core.ScriptLimits { return r.opts.Script }
+
 func New(host Host, opts Options) *Runtime {
 	o := opts.withDefaults()
 	r := &Runtime{host: host, opts: o, clock: o.Clock, vars: map[string]any{}}
