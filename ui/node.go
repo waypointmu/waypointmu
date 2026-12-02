@@ -2,6 +2,8 @@
 
 package ui
 
+import "maps"
+
 import "encoding/json"
 
 // NodeID names a node. IDs are unique within a tree and stable for the tree's life:
@@ -80,9 +82,7 @@ func (n *Node) Clone() *Node {
 	}
 	if n.Bind != nil {
 		c.Bind = make(map[string]string, len(n.Bind))
-		for k, v := range n.Bind {
-			c.Bind[k] = v
-		}
+		maps.Copy(c.Bind, n.Bind)
 	}
 	if n.On != nil {
 		c.On = make(map[string]Action, len(n.On))

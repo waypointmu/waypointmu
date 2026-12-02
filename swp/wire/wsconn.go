@@ -82,7 +82,7 @@ func (c *wsConn) SetReadLimit(n int64) { c.limit.Store(n) }
 
 func headerHas(h http.Header, name, token string) bool {
 	for _, v := range h.Values(name) {
-		for _, p := range strings.Split(v, ",") {
+		for p := range strings.SplitSeq(v, ",") {
 			if strings.EqualFold(strings.TrimSpace(p), token) {
 				return true
 			}

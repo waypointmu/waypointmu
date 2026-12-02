@@ -255,7 +255,7 @@ func (s *Store) NewPairingRole(ttl time.Duration, role string) (code string, exp
 	}
 	var sb strings.Builder
 	max := big.NewInt(int64(len(pairAlphabet)))
-	for i := 0; i < pairCodeLength; i++ {
+	for range pairCodeLength {
 		n, err := rand.Int(rand.Reader, max)
 		if err != nil {
 			return "", time.Time{}, fmt.Errorf("auth: %w", err)

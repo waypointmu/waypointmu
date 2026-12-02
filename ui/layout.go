@@ -5,6 +5,7 @@ package ui
 import (
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -206,12 +207,7 @@ func (s *solver) visible(n *Node) bool {
 		return false
 	}
 	if len(l.Only) > 0 && s.front != "" {
-		for _, f := range l.Only {
-			if f == s.front {
-				return true
-			}
-		}
-		return false
+		return slices.Contains(l.Only, s.front)
 	}
 	return true
 }
@@ -462,9 +458,9 @@ func (s *solver) flow(kids []*Node, row bool, pl Layout, x, y, w, h float64) (bo
 	// Collapsible nodes hide first when space is short.
 	for sum(func(it *item) bool { return it.fixed || it.pct })+mins() > avail() || mins() > avail() {
 		hid := false
-		for i := len(items) - 1; i >= 0; i-- {
-			if !items[i].hidden && s.eff(items[i].n).Collapse {
-				items[i].hidden, hid = true, true
+		for _, item := range slices.Backward(items) {
+			if !item.hidden && s.eff(item.n).Collapse {
+				item.hidden, hid = true, true
 				break
 			}
 		}

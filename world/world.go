@@ -5,6 +5,8 @@ package world
 import (
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"sort"
 	"strings"
 
@@ -147,9 +149,7 @@ func (w *World) copy() World {
 	}
 	if w.extra != nil {
 		c.extra = map[string]rawJSON{}
-		for k, v := range w.extra {
-			c.extra[k] = v
-		}
+		maps.Copy(c.extra, w.extra)
 	}
 	return c
 }
@@ -411,10 +411,5 @@ func (b *Book) ScriptLimits(world string, global core.ScriptLimits) (core.Script
 
 // IsScriptLimit reports whether a setting name is one of the script limits.
 func IsScriptLimit(name string) bool {
-	for _, n := range core.ScriptLimitNames {
-		if n == name {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(core.ScriptLimitNames, name)
 }

@@ -136,7 +136,7 @@ func TestRateLimit(t *testing.T) {
 	s, now := newStore(t)
 	key, _ := GenerateKey()
 	n := nonce()
-	for i := 0; i < MaxFailures; i++ {
+	for i := range MaxFailures {
 		if _, err := s.Authenticate("9.9.9.9", req(t, key, n, "NOPE-NOPE"), n); err != ErrAuthFailed {
 			t.Fatalf("%d: %v", i, err)
 		}

@@ -233,7 +233,7 @@ func TestGroupsShotsFindAndOwners(t *testing.T) {
 	if n := r.EnableGroup("pkgA", "combat", false); n != 1 {
 		t.Fatalf("EnableGroup touched %d", n)
 	}
-	for i := 0; i < 3; i++ {
+	for range 3 {
 		r.DispatchLine(&Context{Cursor: &cursor{text: "hp 10"}})
 	}
 	if want := []string{"tf:line", "shot", "B", "tf:line", "shot", "B", "tf:line", "B"}; !reflect.DeepEqual(log, want) {
@@ -321,7 +321,7 @@ func TestTimersOnTheLoop(t *testing.T) {
 	var log []string
 	once, _ := r.AddTimer(TimerDef{Owner: "p", Name: "once", Lang: LangLua, Interval: 2 * time.Second, Enabled: true, Handler: func() { log = append(log, "once") }})
 	_, _ = r.AddTimer(TimerDef{Owner: "p", Name: "tick", Group: "g", Lang: LangJS, Interval: time.Second, Repeat: true, Shots: 3, Enabled: true, Handler: func() { log = append(log, "tick") }})
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		clk.Advance(time.Second)
 		l.RunUntilIdle()
 		if i == 0 {

@@ -140,8 +140,8 @@ func (s *State) Supports(session string) []string {
 }
 
 func pkgName(entry string) string {
-	if i := strings.IndexByte(entry, ' '); i >= 0 {
-		return entry[:i]
+	if before, _, ok := strings.Cut(entry, " "); ok {
+		return before
 	}
 	return entry
 }

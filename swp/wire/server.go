@@ -407,8 +407,7 @@ func (s *Server) serveWS(w http.ResponseWriter, r *http.Request) {
 	s.log.Info("wire: client authenticated", "device", dev.DeviceID, "name", dev.Name, "ip", remoteIP(r))
 
 	var wwg sync.WaitGroup
-	wwg.Add(1)
-	go func() { defer wwg.Done(); c.writeLoop() }()
+	wwg.Go(func() { ; c.writeLoop() })
 	c.readLoop()
 	c.Close("closed")
 	wwg.Wait()
@@ -551,8 +550,7 @@ func (s *Server) replyErr(c *client, reqID, code, msg string) {
 }
 
 func (s *Server) fail(c *client, reqID string, err error) {
-	var we *ProtoError
-	if errors.As(err, &we) {
+	if we, ok := errors.AsType[*ProtoError](err); ok {
 		e := NewError(reqID, we.Code, we.Message)
 		e.Data = we.Data
 		c.Send(e)

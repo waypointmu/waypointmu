@@ -4,6 +4,7 @@ package display
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -47,10 +48,8 @@ func (o Overrides) Validate() error {
 		if v == "" || v == "auto" {
 			return nil
 		}
-		for _, a := range allowed {
-			if v == a {
-				return nil
-			}
+		if slices.Contains(allowed, v) {
+			return nil
 		}
 		return fmt.Errorf("%s: %q is not one of auto, %s", name, v, strings.Join(allowed, ", "))
 	}

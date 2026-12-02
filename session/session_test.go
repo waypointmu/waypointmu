@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -270,12 +271,7 @@ func (g *gmcpEvents) Emit(session, name string, args ...any) {
 func (g *gmcpEvents) has(name string) bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	for _, n := range g.got {
-		if n == name {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(g.got, name)
 }
 
 // The GMCP layer rides on the session: the option turning on sends Core.Hello and Core.Supports.Set

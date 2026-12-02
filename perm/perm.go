@@ -4,6 +4,7 @@ package perm
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -219,10 +220,8 @@ func (m *Manager) Check(p Principal, c Capability) Decision {
 		}
 	}
 	k := m.keyFor(p, c)
-	for _, d := range m.denied[k] {
-		if d == c {
-			return Deny
-		}
+	if slices.Contains(m.denied[k], c) {
+		return Deny
 	}
 	for _, g := range m.grants[k] {
 		if Covers(g.Cap, c) {

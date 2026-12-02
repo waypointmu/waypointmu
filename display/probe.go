@@ -88,7 +88,7 @@ func Queries(mux string) []byte {
 	}
 	b.WriteString("\x1b]10;?\x1b\\\x1b]11;?\x1b\\") // foreground, background
 	b.WriteString("\x1b]4")
-	for i := 0; i < 16; i++ {
+	for i := range 16 {
 		b.WriteString(";" + strconv.Itoa(i) + ";?")
 	}
 	b.WriteString("\x1b\\")
@@ -338,7 +338,7 @@ func (p *Prober) dcsReply(s string) bool {
 		return true
 	case strings.HasPrefix(s, "1+r") || strings.HasPrefix(s, "0+r"): // XTGETTCAP
 		if p.active && s[0] == '1' {
-			cap := strings.SplitN(s[3:], "=", 2)[0]
+			cap, _, _ := strings.Cut(s[3:], "=")
 			if strings.EqualFold(cap, "524742") || strings.EqualFold(cap, "5463") {
 				p.res.Truecolor = true
 			}

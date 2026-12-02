@@ -4,6 +4,7 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -143,17 +144,10 @@ func Widgets() []string {
 
 // AcceptsEvent reports whether a widget declares an event (plus the common context menu).
 func (w WidgetSpec) AcceptsEvent(ev string) bool {
-	for _, e := range commonEvents {
-		if e == ev {
-			return true
-		}
+	if slices.Contains(commonEvents, ev) {
+		return true
 	}
-	for _, e := range w.Events {
-		if e == ev {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(w.Events, ev)
 }
 
 func (w WidgetSpec) prop(name string) (PropSpec, bool) {

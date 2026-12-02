@@ -44,7 +44,7 @@ func ParsePath(s string) (Path, error) {
 			return p, nil
 		}
 	}
-	for _, k := range strings.Split(rest, ".") {
+	for k := range strings.SplitSeq(rest, ".") {
 		if k == "" {
 			return Path{}, fmt.Errorf("ui: data path %q has an empty segment", s)
 		}

@@ -366,7 +366,7 @@ func TestInboxFlushDeliversNowAndReleasesProducer(t *testing.T) {
 
 // Close racing a Run that has not started yet must neither panic nor lose queued work.
 func TestCloseRacingRunStart(t *testing.T) {
-	for i := 0; i < 500; i++ {
+	for i := range 500 {
 		l := NewLoop(LoopOptions{})
 		ran := make(chan struct{}, 1)
 		l.Post(1, func() { ran <- struct{}{} })
@@ -387,7 +387,7 @@ func TestWatchdogNoInterruptAfterEnd(t *testing.T) {
 	clk := NewFakeClock(time.Unix(0, 0))
 	l := NewLoop(LoopOptions{Clock: clk, Workers: InlineWorkers})
 	defer l.Close()
-	for i := 0; i < 200; i++ {
+	for i := range 200 {
 		var ended atomic.Bool
 		var late atomic.Bool
 		c := l.Watchdog().Begin("t", CallLimits{Hard: time.Millisecond}, func() {
@@ -472,7 +472,7 @@ func TestDoClosedBetweenCheckAndPost(t *testing.T) {
 
 // Do must not hang when Close ran before Run ever started and ctx has no deadline.
 func TestDoAfterCloseWithoutRun(t *testing.T) {
-	for i := 0; i < 200; i++ {
+	for i := range 200 {
 		l := NewLoop(LoopOptions{})
 		errc := make(chan error, 1)
 		go func() { errc <- l.Do(context.Background(), func() {}) }()

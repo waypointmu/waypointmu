@@ -136,7 +136,7 @@ func TestSlowHeadResyncsAndNeverBlocksOthers(t *testing.T) {
 	})
 	eventually(t, "slow head holding its first delivery", func() bool { slow.mu.Lock(); defer slow.mu.Unlock(); return slow.calls == 1 })
 	start := time.Now()
-	for g := 0; g < 10; g++ { // 50 entries in groups the fast head keeps up with; the slow head overflows
+	for g := range 10 { // 50 entries in groups the fast head keeps up with; the slow head overflows
 		on(func() {
 			for i := 1; i <= 5; i++ {
 				h.Post(Message{Class: Entry, Session: "w", Seq: uint64(g*5 + i), Payload: g*5 + i})

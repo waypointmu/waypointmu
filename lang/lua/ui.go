@@ -1,6 +1,8 @@
 package lua
 
 import (
+	"maps"
+
 	glua "github.com/yuin/gopher-lua"
 )
 
@@ -19,9 +21,7 @@ const (
 func (r *Runtime) uiMap() map[string]any {
 	m, _ := r.vars[uiVar].(map[string]any)
 	cp := make(map[string]any, len(m)+1)
-	for k, v := range m {
-		cp[k] = v
-	}
+	maps.Copy(cp, m)
 	return cp
 }
 
@@ -105,9 +105,7 @@ func (r *Runtime) uiTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 			return 1
 		}
 		next := make(map[string]any, len(cur)+len(patch))
-		for k, v := range cur {
-			next[k] = v
-		}
+		maps.Copy(next, cur)
 		for k, v := range patch {
 			if k != "id" && k != "owner" {
 				next[k] = v

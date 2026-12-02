@@ -8,6 +8,7 @@ package wire
 import (
 	"encoding/json"
 	"errors"
+	"maps"
 	"strings"
 	"time"
 
@@ -85,9 +86,7 @@ func (s *Server) handleAccount(c *client, cf ClientFrame, raw []byte) bool {
 	}
 	reply := func(t string, extra map[string]any) {
 		m := map[string]any{"v": proto.Version, "t": t + ".result", "reqId": cf.ID}
-		for k, v := range extra {
-			m[k] = v
-		}
+		maps.Copy(m, extra)
 		c.Send(m)
 	}
 	deny := func(msg string) { s.replyErr(c, cf.ID, proto.ErrForbidden, msg) }

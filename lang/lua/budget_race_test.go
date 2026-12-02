@@ -9,7 +9,7 @@ import (
 // The watchdog goroutine trips a budget while the loop polls it: no data race, the first reason wins,
 // and Done is closed exactly once.
 func TestBudgetTripRacesLoopRead(t *testing.T) {
-	for i := 0; i < 200; i++ {
+	for range 200 {
 		b := newBudget(Options{})
 		first := errors.New("watchdog")
 		var wg sync.WaitGroup
@@ -18,7 +18,7 @@ func TestBudgetTripRacesLoopRead(t *testing.T) {
 		go func() { defer wg.Done(); b.trip(ErrBudget); b.stop() }()
 		go func() {
 			defer wg.Done()
-			for j := 0; j < 100; j++ {
+			for range 100 {
 				_ = b.tripped()
 				_ = b.Err()
 			}

@@ -96,8 +96,8 @@ func (r *Runtime) discoverAndLoadPlugins() ([]PluginInfo, error) {
 	for _, f := range files {
 		d, rest, nested := strings.Cut(f, "/")
 		if !nested {
-			if strings.HasSuffix(f, ".lua") {
-				add(pluginSpec{info: PluginInfo{Name: strings.TrimSuffix(f, ".lua"), Enabled: true, Main: f}})
+			if before, ok := strings.CutSuffix(f, ".lua"); ok {
+				add(pluginSpec{info: PluginInfo{Name: before, Enabled: true, Main: f}})
 			}
 			continue
 		}

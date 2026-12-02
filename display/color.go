@@ -73,7 +73,7 @@ var (
 
 func initTables() {
 	labOnce.Do(func() {
-		for i := 0; i < 256; i++ {
+		for i := range 256 {
 			lab256[i] = Xterm256(i).OKLab()
 		}
 		lut256 = make([]uint8, 1<<15)
@@ -141,7 +141,7 @@ func (q *Quantizer) To256(c RGB) uint8 {
 	best := nearestIn(l, 16, 256)
 	if q.real {
 		bd := dist2(l, lab256[best])
-		for i := 0; i < 16; i++ {
+		for i := range 16 {
 			if d := dist2(l, q.p16[i]); d < bd {
 				best, bd = i, d
 			}
@@ -171,7 +171,7 @@ func (q *Quantizer) To16(c RGB) uint8 {
 	l := c.OKLab()
 	keepHue := l.Chroma() > chromaHi
 	best, bd := 0, math.Inf(1)
-	for i := 0; i < 16; i++ {
+	for i := range 16 {
 		if keepHue && neutral16[i] {
 			continue
 		}

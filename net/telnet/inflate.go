@@ -115,10 +115,7 @@ func (x *adlerAcc) write(p []byte) {
 	const mod = 65521
 	a, b := x.a, x.b
 	for len(p) > 0 {
-		n := len(p)
-		if n > 5552 {
-			n = 5552
-		}
+		n := min(len(p), 5552)
 		for _, c := range p[:n] {
 			a += uint32(c)
 			b += a
@@ -336,7 +333,7 @@ func (z *inflater) step1() error {
 			if d > len(z.hist) {
 				return errInflate
 			}
-			for i := 0; i < length; i++ {
+			for range length {
 				z.hist = append(z.hist, z.hist[len(z.hist)-d])
 			}
 		}
@@ -368,7 +365,7 @@ func (z *inflater) dynamicTables() error {
 		return errInflate
 	}
 	var cl [19]uint8
-	for i := 0; i < ncode; i++ {
+	for i := range ncode {
 		v, err := z.bits(3)
 		if err != nil {
 			return err

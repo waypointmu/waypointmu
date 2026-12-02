@@ -318,20 +318,16 @@ func TestConcurrent(t *testing.T) {
 	dir := t.TempDir()
 	s, _ := New(Options{RingSize: 64, LogDir: dir, SyncInterval: 5 * time.Millisecond})
 	var wg sync.WaitGroup
-	for w := 0; w < 4; w++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			for i := 0; i < 300; i++ {
+	for range 4 {
+		wg.Go(func() {
+			for range 300 {
 				s.Append(line("x"))
 			}
-		}()
+		})
 	}
-	for r := 0; r < 4; r++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			for i := 0; i < 100; i++ {
+	for range 4 {
+		wg.Go(func() {
+			for i := range 100 {
 				rp, err := s.Replay(uint64(i), true, 50)
 				if err != nil {
 					t.Error(err)
@@ -345,7 +341,7 @@ func TestConcurrent(t *testing.T) {
 				}
 				s.Search("x", SearchOptions{Limit: 5})
 			}
-		}()
+		})
 	}
 	wg.Wait()
 	if _, l := s.Bounds(); l != 1200 {

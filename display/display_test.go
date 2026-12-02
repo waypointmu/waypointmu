@@ -328,7 +328,7 @@ func TestQuantiseReferenceValues(t *testing.T) {
 	}
 	// the table agrees closely with the exact search everywhere
 	r := rand.New(rand.NewSource(1))
-	for n := 0; n < 5000; n++ {
+	for range 5000 {
 		c := RGB{uint8(r.Intn(256)), uint8(r.Intn(256)), uint8(r.Intn(256))}
 		l := c.OKLab()
 		if q.To256(c) != uint8(Nearest256(c)) {

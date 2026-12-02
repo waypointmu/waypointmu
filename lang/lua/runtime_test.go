@@ -104,7 +104,7 @@ func TestColourRoundTrip(t *testing.T) {
 	}
 	// Incoming spans -> Lua -> back unchanged, for all 256 palette indices and truecolor.
 	var in []proto.Span
-	for i := 0; i < 256; i++ {
+	for i := range 256 {
 		in = append(in, proto.Span{S: "x", Fg: pc(uint8(i)), Bg: pc(uint8(255 - i))})
 	}
 	in = append(in, proto.Span{S: "t", Fg: rgb(0xab, 0xcd, 0xef), Bg: rgb(0, 0, 1)}, proto.Span{S: "plain"})
@@ -227,7 +227,7 @@ func TestPriorityOrderingDeterministic(t *testing.T) {
 	  wpmu.trigger{match = "*", priority = -3, fn = mk("m3")}
 	  wpmu.trigger{match = "*", priority = 5,  fn = mk("p5-trigger")}
 	`)
-	for i := 0; i < 3; i++ {
+	for range 3 {
 		h.sends = nil
 		r.OnLine("w", line("x"), true)
 		var got []string
@@ -397,8 +397,8 @@ type reentrantTF struct{ *fakeHost }
 
 func (f *reentrantTF) RunTF(w, l string) error {
 	f.tf = append(f.tf, w+":"+l)
-	if strings.HasPrefix(l, "/lua ") {
-		return f.rt.Exec(w, strings.TrimPrefix(l, "/lua ")) // a nested call on the loop: no side door needed
+	if after, ok := strings.CutPrefix(l, "/lua "); ok {
+		return f.rt.Exec(w, after) // a nested call on the loop: no side door needed
 	}
 	return nil
 }
@@ -537,7 +537,7 @@ func TestTimersAndLinesInterleaveOnTheLoop(t *testing.T) {
 	  wpmu.trigger{match = "*", fn = function() wpmu.var.set("lines", (wpmu.var.get("lines") or 0) + 1) end}`)
 	l := core.NewLoop(core.LoopOptions{})
 	t.Cleanup(func() { _ = l.Close() })
-	for i := 0; i < 50; i++ {
+	for range 50 {
 		l.Post(1, func() { r.OnLine("w", line("x"), true); r.OnInput("w", "y") })
 		l.Post(2, func() { h.advance(50 * time.Millisecond) })
 	}

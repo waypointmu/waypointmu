@@ -8,6 +8,7 @@ package wire
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"strings"
 	"time"
 
@@ -35,9 +36,7 @@ func (c *Client) handleAccountResult(data []byte) {
 func (c *Client) account(ctx context.Context, t string, body map[string]any, out any) error {
 	v, err := c.request(ctx, func(id string) any {
 		m := map[string]any{"v": proto.Version, "t": t, "id": id}
-		for k, x := range body {
-			m[k] = x
-		}
+		maps.Copy(m, body)
 		return m
 	})
 	if err != nil {

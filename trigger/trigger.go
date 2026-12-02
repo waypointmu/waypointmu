@@ -153,7 +153,7 @@ func (c *Context) Fire(d *Def) bool {
 }
 
 // Compiled is a matcher's compiled pattern.
-type Compiled interface{}
+type Compiled any
 
 // Matcher is one language's trigger engine. The Registry never reinterprets patterns: it hands a
 // language its own enabled definitions for the line, in insertion order, and the matcher applies

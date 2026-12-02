@@ -62,7 +62,7 @@ func (h *Host) EchoTo(o gtfparser.EchoOpts, text string) {
 		if o.Attrs != "" {
 			base, _ = h.in.ParseAttrs(o.Attrs)
 		}
-		for _, ln := range strings.Split(strings.TrimRight(text, "\n"), "\n") {
+		for ln := range strings.SplitSeq(strings.TrimRight(text, "\n"), "\n") {
 			as, _ := AttrCtx(h.in).DecodeAttr(gtfparser.AttrString{Text: ln}, base, 0)
 			h.c.PrintAttr(t, as)
 		}

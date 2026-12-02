@@ -150,7 +150,7 @@ func (s *Store) Audit() ([]AuditEntry, error) {
 		return nil, err
 	}
 	var out []AuditEntry
-	for _, l := range strings.Split(strings.TrimSpace(string(b)), "\n") {
+	for l := range strings.SplitSeq(strings.TrimSpace(string(b)), "\n") {
 		if l == "" {
 			continue
 		}
@@ -399,7 +399,7 @@ func (s *Store) NewUserPairing(user string, ttl time.Duration, by Issuer) (code 
 	}
 	var sb strings.Builder
 	max := big.NewInt(int64(len(pairAlphabet)))
-	for i := 0; i < pairCodeLength; i++ {
+	for range pairCodeLength {
 		n, err := rand.Int(rand.Reader, max)
 		if err != nil {
 			return "", time.Time{}, fmt.Errorf("auth: %w", err)

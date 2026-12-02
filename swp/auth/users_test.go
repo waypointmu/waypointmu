@@ -208,7 +208,7 @@ func TestSSHLoginRateLimited(t *testing.T) {
 	s := newUserStore(t)
 	_ = s.AddUser("nereus", "", host)
 	k := newKP("x")
-	for i := 0; i < MaxFailures; i++ {
+	for range MaxFailures {
 		_, _ = s.AuthenticateUser("9.9.9.9", k.login("nereus", []byte("n"), nil, ""), []byte("n"), nil)
 	}
 	if _, err := s.AuthenticateUser("9.9.9.9", k.login("nereus", []byte("n"), nil, ""), []byte("n"), nil); !errors.Is(err, ErrRateLimited) {

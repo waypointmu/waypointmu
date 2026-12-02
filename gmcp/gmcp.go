@@ -178,10 +178,11 @@ func (s *State) Feed(session string, payload []byte) (Message, error) {
 		h(m)
 	}
 	full := "gmcp." + name
-	ev := "gmcp"
+	var ev strings.Builder
+	ev.WriteString("gmcp")
 	for _, p := range path {
-		ev += "." + p
-		s.emit(session, ev, full)
+		ev.WriteString("." + p)
+		s.emit(session, ev.String(), full)
 	}
 	return m, nil
 }

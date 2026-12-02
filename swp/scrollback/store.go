@@ -381,10 +381,7 @@ func (s *Store) iterate(from, to uint64, fn func(Entry) bool) error {
 	var startOff int64
 	needDisk := from < rf && s.path != ""
 	if needDisk {
-		diskTo = rf - 1
-		if diskTo > to {
-			diskTo = to
-		}
+		diskTo = min(rf-1, to)
 		startOff = s.index[(from-s.first)/indexEvery]
 	}
 	path := s.path

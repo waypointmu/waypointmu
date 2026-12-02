@@ -59,7 +59,7 @@ const (
 )
 
 // Event is something that came out of the connection.
-type Event interface{}
+type Event any
 
 // Text is a run of application data (still raw bytes; charset decoding is the
 // caller's job). It may end mid-line.
@@ -163,7 +163,7 @@ type Env struct {
 
 // NewEnv returns an Env with tf-like defaults.
 func NewEnv() *Env {
-	return &Env{EnvInfo: EnvInfo{TermName: "xterm", ClientName: "wpmu", ClientVer: "0.1", Cols: 80, Rows: 24, UTF8: true, Charset: "UTF-8", Extra: map[string]string{}}}
+	return &Env{TermName: "xterm", ClientName: "wpmu", ClientVer: "0.1", Cols: 80, Rows: 24, UTF8: true, Charset: "UTF-8", Extra: map[string]string{}}
 }
 
 // Do runs f with the Env locked.
@@ -529,7 +529,7 @@ func (m *Machine) event(e Event) {
 // scan runs the scanner over p. It stops early, returning the unread rest,
 // when a subnegotiation switched compression on.
 func (m *Machine) scan(p []byte) ([]byte, error) {
-	for i := 0; i < len(p); i++ {
+	for i := range p {
 		c := p[i]
 		switch m.ps {
 		case psData:

@@ -16,6 +16,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -704,12 +705,7 @@ func (c *Client) Send(ctx context.Context, session, text string) error {
 
 // HasFeature reports whether the daemon advertised an optional feature (e.g. FeatureNoEcho).
 func (c *Client) HasFeature(name string) bool {
-	for _, f := range c.features {
-		if f == name {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(c.features, name)
 }
 
 // SendSecret sends one line the daemon must NOT record, echo or log (logins,

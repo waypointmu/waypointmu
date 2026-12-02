@@ -50,7 +50,7 @@ func stream(t *testing.T) []byte {
 	b.Write([]byte{telnet.IAC, telnet.SB, telnet.OptMCCP2, telnet.IAC, telnet.SE})
 	var z bytes.Buffer
 	zw := zlib.NewWriter(&z)
-	for i := 0; i < 40; i++ {
+	for i := range 40 {
 		fmt.Fprintf(zw, "compressed line %d with some repeated repeated text\r\n", i)
 		zw.Flush()
 		if i == 20 {

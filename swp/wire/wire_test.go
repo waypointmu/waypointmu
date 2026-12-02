@@ -201,7 +201,7 @@ func TestAuthRejected(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 	// rate limit kicks in after 5 failures from this IP
-	for i := 0; i < 5; i++ {
+	for range 5 {
 		_, _ = r.dial(ClientOptions{Key: key, PairCode: "AAAA-BBBB"})
 	}
 	_, err = r.dial(ClientOptions{})
@@ -379,7 +379,7 @@ func TestHostileFrames(t *testing.T) {
 	}
 	// oversized frame closes the connection
 	_ = ws.Write(ctx, websocket.MessageText, []byte(`{"v":1,"t":"send","session":"s","text":"`+strings.Repeat("a", 2<<20)+`"}`))
-	for i := 0; i < 5; i++ {
+	for range 5 {
 		if m := read(); strings.HasPrefix(m, "ERR") {
 			return
 		}
@@ -440,7 +440,7 @@ func TestReplayedNonceRejected(t *testing.T) {
 
 func waitFor(t *testing.T, what string, f func() bool) {
 	t.Helper()
-	for i := 0; i < 500; i++ {
+	for range 500 {
 		if f() {
 			return
 		}

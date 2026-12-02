@@ -5,6 +5,7 @@ package world
 import (
 	"bufio"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -102,9 +103,7 @@ func (b *Book) SettingBool(world, name string) (value, set bool) {
 func (b *Book) WorldSettings(world string) map[string]string {
 	out := map[string]string{}
 	if s := b.sets[key(world)]; s != nil {
-		for k, v := range s.vals {
-			out[k] = v
-		}
+		maps.Copy(out, s.vals)
 	}
 	return out
 }

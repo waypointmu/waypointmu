@@ -4,6 +4,7 @@ package gmcp
 
 import (
 	"encoding/json"
+	"maps"
 	"strconv"
 	"strings"
 )
@@ -33,9 +34,7 @@ func (x *sess) set(path []string, v any, merge bool) {
 		switch old := t[last].(type) {
 		case map[string]any:
 			if nv, ok := v.(map[string]any); ok {
-				for k, val := range nv {
-					old[k] = val
-				}
+				maps.Copy(old, nv)
 				return
 			}
 		case []any:
@@ -61,7 +60,7 @@ func (x *sess) lookup(path string) (any, bool) {
 		return x.tree, true
 	}
 	var cur any = x.tree
-	for _, p := range strings.Split(path, ".") {
+	for p := range strings.SplitSeq(path, ".") {
 		switch c := cur.(type) {
 		case map[string]any:
 			v, ok := c[p]

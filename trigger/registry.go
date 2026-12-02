@@ -2,6 +2,8 @@
 
 package trigger
 
+import "slices"
+
 import "sort"
 
 // Options configure a Registry.
@@ -188,7 +190,7 @@ func (r *Registry) Find(owner Principal, name string) []ID {
 			tids = append(tids, id)
 		}
 	}
-	sort.Slice(tids, func(i, j int) bool { return tids[i] < tids[j] })
+	slices.Sort(tids)
 	return append(ids, tids...)
 }
 

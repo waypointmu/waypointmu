@@ -6,6 +6,7 @@ package wire
 import (
 	"context"
 	"encoding/json"
+	"maps"
 
 	"github.com/itsnotyoutoday/waypointmu/swp/proto"
 )
@@ -18,9 +19,7 @@ func (c *Client) WelcomeExt() map[string]json.RawMessage { return c.wext }
 // for an answer. Used for the gtf extension messages.
 func (c *Client) RawSend(ctx context.Context, t string, fields map[string]any) error {
 	m := map[string]any{"v": proto.Version, "t": t}
-	for k, v := range fields {
-		m[k] = v
-	}
+	maps.Copy(m, fields)
 	return c.write(ctx, m)
 }
 
@@ -29,9 +28,7 @@ func (c *Client) RawSend(ctx context.Context, t string, fields map[string]any) e
 func (c *Client) RawRequest(ctx context.Context, t string, fields map[string]any) (any, error) {
 	return c.request(ctx, func(id string) any {
 		m := map[string]any{"v": proto.Version, "t": t, "id": id}
-		for k, v := range fields {
-			m[k] = v
-		}
+		maps.Copy(m, fields)
 		return m
 	})
 }
