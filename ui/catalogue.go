@@ -1,0 +1,254 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package ui
+
+import (
+	"fmt"
+	"sort"
+	"strings"
+)
+
+// Kind is the type a prop's value must have.
+type Kind int
+
+const (
+	KindAny Kind = iota
+	KindString
+	KindNumber
+	KindBool
+	KindList
+	KindObject
+)
+
+func (k Kind) String() string {
+	return [...]string{"any", "string", "number", "bool", "list", "object"}[k]
+}
+
+// PropSpec is one property of a widget.
+type PropSpec struct {
+	Name     string
+	Kind     Kind
+	Required bool
+	Enum     []string // allowed values for a string prop
+}
+
+// WidgetSpec is one entry of the catalogue (docs/design/04-widget-display-standard.md section 3).
+type WidgetSpec struct {
+	Name      string
+	Group     string // "container", "text", "data", "input", "graphics", "tool", "cmcp"
+	Container bool   // may have children
+	Props     []PropSpec
+	Events    []string
+}
+
+// Common props every widget takes (section 3).
+var commonProps = []PropSpec{
+	{Name: "id", Kind: KindString}, {Name: "label", Kind: KindString},
+	{Name: "tone", Kind: KindString, Enum: []string{"ok", "warn", "alert", "accent", "dim"}},
+	{Name: "tip", Kind: KindString}, {Name: "show_if", Kind: KindString},
+	{Name: "style", Kind: KindObject}, {Name: "a11y", Kind: KindObject},
+}
+
+// Events every node accepts: the context menu (on.menu).
+var commonEvents = []string{"menu"}
+
+func p(name string, k Kind) PropSpec         { return PropSpec{Name: name, Kind: k} }
+func req(name string, k Kind) PropSpec       { return PropSpec{Name: name, Kind: k, Required: true} }
+func enum(name string, v ...string) PropSpec { return PropSpec{Name: name, Kind: KindString, Enum: v} }
+
+var catalogue = map[string]WidgetSpec{}
+
+func def(w WidgetSpec) { catalogue[w.Name] = w }
+
+func init() {
+	S, N, B, L, O, A := KindString, KindNumber, KindBool, KindList, KindObject, KindAny
+	// Containers
+	def(WidgetSpec{Name: "box", Group: "container", Container: true, Props: []PropSpec{p("title", S), enum("border", "none", "line", "rounded", "double", "heavy"), p("collapsible", B), p("open", B)}, Events: []string{"toggle"}})
+	for _, n := range []string{"row", "col", "grid", "stack"} {
+		def(WidgetSpec{Name: n, Group: "container", Container: true})
+	}
+	def(WidgetSpec{Name: "tabs", Group: "container", Container: true, Props: []PropSpec{p("selected", A)}, Events: []string{"select"}})
+	def(WidgetSpec{Name: "split", Group: "container", Container: true, Props: []PropSpec{enum("dir", "row", "col"), p("ratio", N), p("resizable", B)}, Events: []string{"resize"}})
+	def(WidgetSpec{Name: "scroll", Group: "container", Container: true, Props: []PropSpec{p("follow", B)}})
+	def(WidgetSpec{Name: "spacer", Group: "container"})
+	def(WidgetSpec{Name: "separator", Group: "container"})
+	// Text and output
+	def(WidgetSpec{Name: "textport", Group: "text"})
+	def(WidgetSpec{Name: "text", Group: "text", Props: []PropSpec{p("value", A), p("wrap", B), enum("align", "left", "center", "right"), p("mono", B)}, Events: []string{"link"}})
+	def(WidgetSpec{Name: "rich", Group: "text", Props: []PropSpec{p("template", S)}})
+	def(WidgetSpec{Name: "label", Group: "text", Props: []PropSpec{p("text", A), p("image", A), enum("align", "left", "center", "right"), p("hover", O), p("click", B)}, Events: []string{"click", "hover", "leave"}})
+	def(WidgetSpec{Name: "console", Group: "text", Props: []PropSpec{p("lines", L), p("wrap", B), p("max", N), p("font", S), p("cmdline", B)}, Events: []string{"link", "select"}})
+	def(WidgetSpec{Name: "log", Group: "text", Props: []PropSpec{p("rows", L), p("kinds", A), p("max", N)}, Events: []string{"select"}})
+	for _, n := range []string{"heading", "code", "badge"} {
+		def(WidgetSpec{Name: n, Group: "text", Props: []PropSpec{p("value", A)}})
+	}
+	def(WidgetSpec{Name: "link", Group: "text", Props: []PropSpec{p("text", S), p("href", S), p("cmd", S)}, Events: []string{"click"}})
+	def(WidgetSpec{Name: "notice", Group: "text", Props: []PropSpec{p("text", S), p("ttl", N)}})
+	// Data
+	def(WidgetSpec{Name: "gauge", Group: "data", Props: []PropSpec{req("value", A), p("max", N), p("text", S), enum("orient", "h", "v"), p("gradient", A), p("fill", A)}})
+	def(WidgetSpec{Name: "meter", Group: "data", Props: []PropSpec{req("value", A), p("max", N)}})
+	for _, n := range []string{"spark", "graph"} {
+		def(WidgetSpec{Name: n, Group: "data", Props: []PropSpec{req("value", A), p("samples", N), p("min", N), p("max", N)}})
+	}
+	for _, n := range []string{"bar-list", "list", "table"} {
+		def(WidgetSpec{Name: n, Group: "data", Props: []PropSpec{req("rows", A), p("columns", L), p("selectable", B), p("sort", A)}, Events: []string{"click", "select"}})
+	}
+	def(WidgetSpec{Name: "tree", Group: "data", Props: []PropSpec{p("nodes", L), p("expanded", A)}, Events: []string{"select", "toggle"}})
+	def(WidgetSpec{Name: "kv", Group: "data", Props: []PropSpec{p("rows", A)}})
+	// Input
+	def(WidgetSpec{Name: "button", Group: "input", Props: []PropSpec{req("text", A), p("enabled", B), p("hold_ms", N), p("key", S)}, Events: []string{"click"}})
+	def(WidgetSpec{Name: "toggle", Group: "input", Props: []PropSpec{req("text", A), req("value", A)}, Events: []string{"change"}})
+	def(WidgetSpec{Name: "select", Group: "input", Props: []PropSpec{p("options", L), p("value", A)}, Events: []string{"change"}})
+	def(WidgetSpec{Name: "slider", Group: "input", Props: []PropSpec{req("value", A), p("min", N), p("max", N), p("step", N)}, Events: []string{"change"}})
+	def(WidgetSpec{Name: "input", Group: "input", Props: []PropSpec{p("value", A), p("placeholder", S), p("secret", B)}, Events: []string{"change", "submit"}})
+	def(WidgetSpec{Name: "cmdline", Group: "input", Props: []PropSpec{p("target", S), p("prompt", S)}, Events: []string{"submit"}})
+	def(WidgetSpec{Name: "menu", Group: "input", Props: []PropSpec{p("items", L)}, Events: []string{"pick"}})
+	// Graphics
+	def(WidgetSpec{Name: "image", Group: "graphics", Props: []PropSpec{p("src", A), req("alt", S), p("fit", S), p("animate", B)}})
+	def(WidgetSpec{Name: "canvas", Group: "graphics", Props: []PropSpec{p("ops", L), p("alt", S)}})
+	def(WidgetSpec{Name: "sprite", Group: "graphics", Props: []PropSpec{p("sprite", A), p("alt", S)}})
+	def(WidgetSpec{Name: "map", Group: "graphics", Props: []PropSpec{p("rooms", A), p("links", A), p("here", A), p("zoom", N)}, Events: []string{"select"}})
+	// Tool widgets (workspaces)
+	def(WidgetSpec{Name: "menubar", Group: "tool", Props: []PropSpec{p("menus", L)}, Events: []string{"command"}})
+	def(WidgetSpec{Name: "statusbar", Group: "tool", Props: []PropSpec{p("segments", L)}})
+	def(WidgetSpec{Name: "editor", Group: "tool", Props: []PropSpec{p("value", S), p("lang", S), p("grammar", O), p("completions", L), p("diagnostics", L), p("readonly", B), p("wrap", B), p("tabsize", N)}, Events: []string{"change", "cursor", "save", "complete"}})
+	def(WidgetSpec{Name: "diff", Group: "tool", Props: []PropSpec{p("left", S), p("right", S), enum("mode", "side", "unified", "auto"), p("lang", S)}})
+	// The workspace surface's root (section 3b): its key map and focus travel with the model.
+	def(WidgetSpec{Name: "workspace", Group: "tool", Container: true, Props: []PropSpec{p("title", S), p("keymap", O), p("focus", S)}, Events: []string{"key", "resize"}})
+	// A dialog overlay built by workspaces.
+	def(WidgetSpec{Name: "dialog", Group: "tool", Container: true, Props: []PropSpec{p("title", S), p("buttons", L)}, Events: []string{"done"}})
+}
+
+// Lookup returns the spec of a widget. Any "cmcp.<name>" is accepted as CMCP's domain
+// catalogue (section 3, Graphics), whose props CMCP 0.2 defines; the engine passes them through.
+func Lookup(widget string) (WidgetSpec, bool) {
+	if w, ok := catalogue[widget]; ok {
+		return w, true
+	}
+	if name, ok := strings.CutPrefix(widget, "cmcp."); ok && name != "" {
+		return WidgetSpec{Name: widget, Group: "cmcp", Events: []string{"click", "change", "select"}}, true
+	}
+	return WidgetSpec{}, false
+}
+
+// Widgets lists the core catalogue's names, sorted.
+func Widgets() []string {
+	out := make([]string, 0, len(catalogue))
+	for n := range catalogue {
+		out = append(out, n)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// AcceptsEvent reports whether a widget declares an event (plus the common context menu).
+func (w WidgetSpec) AcceptsEvent(ev string) bool {
+	for _, e := range commonEvents {
+		if e == ev {
+			return true
+		}
+	}
+	for _, e := range w.Events {
+		if e == ev {
+			return true
+		}
+	}
+	return false
+}
+
+func (w WidgetSpec) prop(name string) (PropSpec, bool) {
+	for _, ps := range commonProps {
+		if ps.Name == name {
+			return ps, true
+		}
+	}
+	for _, ps := range w.Props {
+		if ps.Name == name {
+			return ps, true
+		}
+	}
+	return PropSpec{}, false
+}
+
+// validateNode checks a node (not its children) against the catalogue. Unknown props are
+// rejected for core widgets; cmcp.* widgets keep CMCP 0.2's own props.
+func validateNode(n *Node) error {
+	if n.ID == "" {
+		return fmt.Errorf("ui: node without an id (widget %q)", n.Widget)
+	}
+	w, ok := Lookup(n.Widget)
+	if !ok {
+		return fmt.Errorf("ui: node %s: unknown widget %q", n.ID, n.Widget)
+	}
+	if !w.Container && len(n.Children) > 0 && w.Group != "cmcp" {
+		return fmt.Errorf("ui: node %s: widget %q takes no children", n.ID, n.Widget)
+	}
+	for ev := range n.On {
+		if !w.AcceptsEvent(ev) {
+			return fmt.Errorf("ui: node %s: widget %q has no event %q", n.ID, n.Widget, ev)
+		}
+	}
+	if w.Group == "cmcp" {
+		return nil
+	}
+	for name, v := range n.Props {
+		ps, ok := w.prop(name)
+		if !ok {
+			return fmt.Errorf("ui: node %s: widget %q has no prop %q", n.ID, n.Widget, name)
+		}
+		if err := checkKind(ps, v); err != nil {
+			return fmt.Errorf("ui: node %s: prop %q: %w", n.ID, name, err)
+		}
+	}
+	for _, ps := range w.Props {
+		if !ps.Required {
+			continue
+		}
+		_, set := n.Props[ps.Name]
+		_, bound := n.Bind[ps.Name]
+		if !set && !bound {
+			return fmt.Errorf("ui: node %s: widget %q needs prop %q (set or bound)", n.ID, n.Widget, ps.Name)
+		}
+	}
+	for prop := range n.Bind {
+		if _, ok := w.prop(prop); !ok {
+			return fmt.Errorf("ui: node %s: widget %q has no prop %q to bind", n.ID, n.Widget, prop)
+		}
+	}
+	return nil
+}
+
+func checkKind(ps PropSpec, v Value) error {
+	if v == nil {
+		return nil // nil clears a prop
+	}
+	ok := true
+	switch ps.Kind {
+	case KindString:
+		s, isStr := v.(string)
+		ok = isStr
+		if ok && len(ps.Enum) > 0 {
+			ok = false
+			for _, e := range ps.Enum {
+				if s == e {
+					ok = true
+				}
+			}
+			if !ok {
+				return fmt.Errorf("%q is not one of %v", s, ps.Enum)
+			}
+		}
+	case KindNumber:
+		_, ok = v.(float64)
+	case KindBool:
+		_, ok = v.(bool)
+	case KindList:
+		_, ok = v.([]Value)
+	case KindObject:
+		_, ok = v.(map[string]Value)
+	}
+	if !ok {
+		return fmt.Errorf("want %s, got %T", ps.Kind, v)
+	}
+	return nil
+}
