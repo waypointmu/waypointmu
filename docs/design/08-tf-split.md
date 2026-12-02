@@ -24,7 +24,7 @@ Almost nothing moves *out of* gtfparser. What moves is the glue: gtf's adapter (
 - **No TF semantics move:** every rule TF defines stays in gtfparser.
 - **gtf's adapter becomes lang/tf:** sCD tfengine retired; its missing features ported.
 - **One gtfparser release:** v0.0.14: hooks, echo, files.
-- **Gate:** the existing TF harness; today's results are the baseline.
+- **Gate:** wpmu's compatibility gate: gtf at `dc4b40a` goldens, `testdata/compat/deviations.txt` for intended differences (see below).
 
 ## The line between them
 
@@ -290,6 +290,10 @@ With only TF loaded this is exactly TF. A Mudlet user without TF SEND hooks sees
 ### rc files and the data folder (N2)
 
 wpmu reads `~/.tfrc` first, as TF does, then `~/.wpmurc`. If `~/.wpmurc` is missing and `~/.gtfrc` exists, it reads `~/.gtfrc` and prints one notice suggesting the rename. On first start, if `~/.wpmu/` is missing and `~/.gtf/` exists, it is copied, never moved.
+
+## The wpmu compatibility gate (owner ruling, 2026-12-02)
+
+The refactor is gated against **gtf as it was when the overhaul started**, not stock TinyFugue: wpmu must print exactly what **gtf at commit `dc4b40a`** printed. `wpmu/scripts/compat.py` runs every case in `wpmu/testdata/compat/cases` (gtfparser's `testdata/cases` and `cases2`, plus `client_*.tf` cases for worlds, kecho and /localecho, hooks, the status line, bindings, client variables and identity) through the client in a pty and compares it with the goldens in `testdata/compat/golden`, recorded from that baseline binary. Intended differences are listed in `testdata/compat/deviations.txt` with a reason (today: the program name and the `wpmu/` library path, both from the rename); anything else fails. It runs as `make compat` and the `compat` GitHub Actions workflow in wpmu. Stock TinyFugue is not part of this gate; the gtfparser-level harness below stays as gtfparser's own check.
 
 ## The existing TF harness is the gate
 
