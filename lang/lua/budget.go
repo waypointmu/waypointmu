@@ -3,7 +3,6 @@ package lua
 import (
 	"context"
 	"runtime/metrics"
-	"sync"
 	"sync/atomic"
 	"time"
 )
@@ -24,11 +23,14 @@ type budget struct {
 	heapMax int64
 	heap0   uint64
 	done    chan struct{}
-	once    sync.Once
-	errMu   sync.Mutex
-	err     error
+	closed  atomic.Bool             // done has been closed (close exactly once, from any goroutine)
+	err     atomic.Pointer[errHold] // first trip reason; written by the loop or the watchdog goroutine
 	sample  []metrics.Sample
 }
+
+// errHold boxes the trip error so it can be published with one atomic compare-and-swap.
+// Loop-owned code holds no mutex (docs/design/02-concurrency.md, rule 1).
+type errHold struct{ err error }
 
 func newBudget(o Options) *budget {
 	b := &budget{max: o.MaxInstructions, heapMax: o.MaxHeapGrowth, done: make(chan struct{})}
@@ -48,24 +50,25 @@ func (b *budget) heapBytes() uint64 {
 }
 
 func (b *budget) trip(err error) {
-	b.errMu.Lock()
-	if b.err == nil {
-		b.err = err
-	}
-	b.errMu.Unlock()
-	b.once.Do(func() { close(b.done) })
+	b.err.CompareAndSwap(nil, &errHold{err}) // the first reason wins
+	b.closeDone()
 }
 
 // tripped returns the budget error, if the call was aborted.
 func (b *budget) tripped() error {
-	b.errMu.Lock()
-	defer b.errMu.Unlock()
-	return b.err
+	if h := b.err.Load(); h != nil {
+		return h.err
+	}
+	return nil
 }
 
 // stop releases any goroutines watching Done().
-func (b *budget) stop() {
-	b.once.Do(func() { close(b.done) })
+func (b *budget) stop() { b.closeDone() }
+
+func (b *budget) closeDone() {
+	if b.closed.CompareAndSwap(false, true) {
+		close(b.done)
+	}
 }
 
 // Deadline implements context.Context. There is none here: the watchdog enforces wall time.

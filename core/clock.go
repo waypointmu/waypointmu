@@ -40,6 +40,11 @@ func (r realTimer) C() <-chan time.Time { return r.t.C }
 func (r realTimer) Stop() bool          { return r.t.Stop() }
 
 // FakeClock only moves when Advance is called. Timers due by then fire in due order.
+//
+// With Run live on another goroutine, prefer Step/RunUntilIdle. If a test must drive a running loop,
+// advance until the expected effect is observed rather than a fixed number of times: Run reads the
+// clock to compute its next timer and then creates it, so Advance calls landing in between can leave
+// that timer due after the last Advance.
 type FakeClock struct {
 	mu      sync.Mutex
 	now     time.Time

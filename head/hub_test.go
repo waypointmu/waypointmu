@@ -222,10 +222,13 @@ func TestBlockedHeadIsClosedAndGoneHeadDropped(t *testing.T) {
 	var sa *attached
 	on(func() { sa = h.heads["stuck"] })
 	eventually(t, "stuck head busy", func() bool { _, busy := sa.busySince(); return busy })
-	for i := 0; i < 11; i++ {
+	// Keep advancing until the once-a-second check closes it. Run computes its next timer from the
+	// clock and then creates it; a burst of Advance calls from this goroutine can land between those
+	// two steps and leave the timer past the final time, so a fixed number of Advance calls races.
+	eventually(t, "stuck head closed", func() bool {
 		clk.Advance(time.Second)
-	}
-	eventually(t, "stuck head closed", func() bool { return stuck.closedWith() != "" })
+		return stuck.closedWith() != ""
+	})
 	close(stuck.gate)
 	mu.Lock()
 	defer mu.Unlock()
