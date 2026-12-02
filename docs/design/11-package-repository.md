@@ -244,6 +244,32 @@ wpmupkg verify object-editor       runs the client's full chain
 
 When "Mudlet repository" is on in Sources, the client also reads `packages/mpkg.packages.json` from Mudlet's repo and lists those packages under their own heading. They are downloaded by the user from Mudlet's repository, not mirrored by us, so their licences stay with their authors. Because that index has no hashes or keys, each install shows the URL, size and the sha256 computed on download, and the package installs under the Mudlet-package rules: the world's Lua sandbox, shared `/profile` folder, no shell. Its version is pinned by that hash; a changed file for the same version asks again. Per Q-PRF5 this source is off by default and arrives after install-from-file.
 
+## Libraries: waypointmu-libs (ruling R6)
+
+Script libraries are never compiled into a binary. They are files installed next to it and loaded at run time.
+
+| Library | Contents | Source of our copy |
+|---|---|---|
+| `tf-lib` | TinyFugue's `lib/tf` | TinyFugue, pinned version, GPL notice |
+| `mudlet-lua` | Mudlet's `src/mudlet-lua/lua/**` | pinned Mudlet release, GPL notice plus the MIT notices of its third-party files |
+| `cmcp-0.2` | the CMCP 0.2 interpreter (TypeScript bundled to JS) | our build |
+| `object-editor` | the MUSH object editor extension | our build (later) |
+
+Each is a signed `.wpk` release asset of github.com/itsnotyoutoday/waypointmu-libs with a registry entry of `kind: "library"`, so the normal verify path (registry signature, owner manifest, sha256) installs it.
+
+**Getting them onto a machine**
+
+| Platform | How |
+|---|---|
+| Windows (MSI) | the installer installs or fetches them during setup |
+| macOS, Linux | first run lists each library (version, size, licence, source) and asks to download; release archives and Homebrew may bundle them in `share/waypointmu/libs/` so first run works offline |
+| wpmu (terminal) | first run prompts in the terminal the same way |
+| `wpmu --headless` | `wpmu --fetch-libs --yes`, never a prompt |
+
+The first-run screen is a notice with consent to download, not a licence agreement: GPL and MIT do not restrict running the code. Licence and notice files are installed next to each library. Settings `tf_lib_dir` and `mudlet_lua_dir` (and the GUI equivalents) point at other copies.
+
+**Without them:** wpmu runs and says clearly that TF compatibility is limited until `tf-lib` is installed; Mudlet compatibility and CMCP 0.2 stay off until their libraries are present. The TF compatibility gate uses pinned copies in the repository and never the network.
+
 ## Example 1: cmcp-0.2, built in and listed
 
 The CMCP 0.2 interpreter is the client's first QuickJS module. Its source is `ext/cmcp-0.2/` in the waypointmu repo; each WaypointMU release attaches `cmcp-0.2-<version>.wpk` and `cmcp-0.2.owner.json` (plus `.sig`) to the release, so the registry entry above points at `releases/latest/download`.
