@@ -84,7 +84,8 @@ Every field of squatClient's `config.Settings` today (`internal/config/types.go`
 | Security | Disabled packages | **new** packages switched off after repeated limit breaches, with Re-enable | yes |
 | Accessibility | Screen reader | `screenReader`: auto (the manual setting plus OS hints); **new** announce incoming lines: new since last input | no |
 | Accessibility | Motion and contrast | **new** `motion`: full (replaces `cmcpCalm`; full, calm, none); `minContrast`: off; **new** focus ring: always | no |
-| Advanced | Development | per-world `devHttp` (loopback http for a local game) shown here with a warning; **new** script limits overrides | yes |
+| Advanced | Development | per-world `devHttp` (loopback http for a local game) shown here with a warning | yes |
+| Advanced | Script limits | **new** every limit in "Limits that stop a runaway package": global values, and a per-world override where an empty field inherits the global value (stored as `core.ScriptLimits` JSON under the setting names below) | yes |
 
 World fields that are connection details (name, group, host, port, tls, tlsVerify, encoding, via, notes, login, autoConnect, macrosFile, gameType) stay in the world editor. Squatter records lose `kind=tf-squatterd`, `automation` and `flavor` when tf-squatterd retires; every squatter is a wpmu.
 
@@ -145,7 +146,7 @@ Every setting is a TF variable set with `/set` or a command. Real TinyFugue name
 | Packages may send raw commands | `pkg_raw_send` | on (off = catalogue verbs only) | new |
 | Max Mudlet package size | `pkg_max_size` | 20M (JS packages and extensions: 4 MiB compressed, 16 MiB unpacked) | new |
 | Package sources and updates | `pkg_sources`, `pkg_autoupdate` | wpmu; ask | new |
-| Script limits | `script_deadline`, `script_memory` | 1000 ms, 64M | new |
+| Script limits | `script_soft_deadline`, `script_deadline`, `script_alias_deadline`, `script_load_deadline`, `script_memory`, `script_memory_ext`, `lua_max_instructions`, `script_send_rate`, `script_breach_max`, `script_breach_window` | 100ms, 1000 ms, 5s, 5s, 64M, 128M, 50000000, 50, 3, 60s (sizes take K/M/G; a plain duration number is milliseconds; values below the minimums are refused with a % message) | new |
 | Motion | `motion` (`cmcp_motion` stays as an alias) | full | new |
 | Screen reader | `screenreader` | off | new |
 | Packages | `/pkg search\|info\|install\|update\|remove\|list\|pin\|rollback\|disable [-w world]` | (commands) | new |
@@ -261,23 +262,25 @@ CMCP 0.3 JS packages differ: no prompt, because they cannot leave the sandbox; h
 
 ## Limits that stop a runaway package without stopping the game
 
-| Limit | Default | On breach |
+| Limit | Default (setting) | On breach |
 |---|---|---|
 | TF macros | no wall clock | only TF's own `max_iter` and `max_recur`, as in TinyFugue |
-| Lua and JS handler call, soft | 100 ms | logged with the handler's name |
+| Lua and JS handler call, soft | 100 ms (`script_soft_deadline`) | logged with the handler's name |
 | Lua and JS handler call, hard | 1000 ms (`script_deadline`) | interrupted, error shown |
-| Alias handler for typed input, hard | 5 s | interrupted, error shown |
-| Package load, hard | 5 s | load fails, previous version kept |
-| Memory per world, per runtime | 64 MiB (`script_memory`) | call fails, runtime kept |
-| Commands sent per package | 50 a second | excess dropped, one notice; sent lines are echoed as package-sent |
-| Repeated hard breaches | 3 within 60 s | that package is disabled (not the world), shown in Security with Re-enable |
+| Alias handler for typed input, hard | 5 s (`script_alias_deadline`) | interrupted, error shown |
+| Package load, hard | 5 s (`script_load_deadline`) | load fails, previous version kept |
+| Memory, world packages | 64M (`script_memory`) | JS: the world's QuickJS runtime limit, exact; the call fails, runtime kept. Lua: how much the process heap may grow during one call (gopher-lua cannot measure memory per Lua state, so this is a per-call ceiling, not a per-world total) |
+| Memory, client extensions | 128M (`script_memory_ext`) | as above, for an extension's runtime |
+| Lua instructions per call | 50,000,000 (`lua_max_instructions`) | the call stops |
+| Commands sent per package | 50 a second (`script_send_rate`) | excess dropped, one notice; sent lines are echoed as package-sent |
+| Repeated hard breaches | 3 (`script_breach_max`) within 60 s (`script_breach_window`) | that package is disabled (not the world), shown in Security with Re-enable |
 | Mudlet package download | 20 MB | refused |
 | CMCP 0.3 package or extension (`.wpk`) | 4 MiB compressed, 16 MiB unpacked | refused |
 | World cache | 200 MB | oldest unused versions removed |
 
 **Kill switch.** Per world: Security tab, the world tab's menu, or `/scripts off -w nexus`. It stops every Lua and JS runtime of that world and unloads its packages; TF macros the player wrote are not touched. Text play continues. It stays off until switched back on or the world reconnects. Global: `/scripts off` or the same menu item with no world. Starting the WaypointMU Client with Shift held (wpmu: `-n`) loads no packages or extensions for that run.
 
-Lua's existing per-call budgets in squatClientDaemon `pkg/lua/budget.go` (instruction count, wall clock, heap growth) carry over; the hard deadline above becomes their wall-clock value. Every limit can be overridden per world (Advanced).
+Every limit is a setting: the WaypointMU Client stores the global values and a per-world override (Preferences > Advanced > Script limits; an empty field inherits); wpmu sets them with `/set` in its rc file. In code they are `core.ScriptLimits`: defaults, then the global settings, then the world's override (`Merge`), checked by `Validate`. Lua's per-call budgets (instruction count, wall clock, heap growth) are derived from them.
 
 ## Signatures: hashes pinned from day one, keys trusted on first use
 
