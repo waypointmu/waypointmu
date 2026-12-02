@@ -1,0 +1,272 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package gmcp
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"strings"
+	"unicode/utf8"
+)
+
+// Emitter receives the events a message raises. Calls happen on the loop, after the tree is
+// updated, so handlers read the new state.
+type Emitter interface {
+	Emit(session, name string, args ...any)
+}
+
+// Sender writes one GMCP payload ("Package.Name data", no telnet framing) to a session.
+type Sender interface {
+	SendGMCP(session string, payload []byte) error
+}
+
+// Event names besides the per-package "gmcp.<Package>" ones.
+const (
+	EventEnabled  = "gmcp.enabled"  // GMCP negotiated on a session (Mudlet: sysProtocolEnabled "GMCP")
+	EventDisabled = "gmcp.disabled" // GMCP switched off (Mudlet: sysProtocolDisabled "GMCP")
+)
+
+// DefaultMergeKeys are the packages merged instead of replaced, as Mudlet does by default.
+var DefaultMergeKeys = []string{"Char.Status"}
+
+// Errors.
+var (
+	ErrNotEnabled = errors.New("gmcp: not enabled on this session")
+	ErrBadName    = errors.New("gmcp: bad package name")
+	ErrClaimed    = errors.New("gmcp: namespace already claimed")
+)
+
+// Options configure a State.
+type Options struct {
+	Client, Version string   // Core.Hello
+	Emitter         Emitter  // may be nil (no events)
+	Sender          Sender   // may be nil (Send fails with ErrNotEnabled)
+	MergeKeys       []string // nil means DefaultMergeKeys
+}
+
+// Message is one received GMCP message.
+type Message struct {
+	Session string
+	Package string          // "Char.Vitals"
+	Data    json.RawMessage // the decoded data, re-encoded ("{}" for an empty body)
+}
+
+// State is loop-owned: GMCP state for every session. It holds no locks and does no I/O itself.
+type State struct {
+	o        Options
+	sessions map[string]*sess
+	global   supports // entries every session advertises (lang bindings, built-ins)
+	claims   map[string]func(Message)
+}
+
+type sess struct {
+	tree      map[string]any
+	enabled   bool
+	supports  supports
+	mergeKeys map[string]bool
+}
+
+// New returns an empty State.
+func New(o Options) *State {
+	if o.MergeKeys == nil {
+		o.MergeKeys = DefaultMergeKeys
+	}
+	return &State{o: o, sessions: map[string]*sess{}, claims: map[string]func(Message){}}
+}
+
+func (s *State) sess(id string) *sess {
+	x := s.sessions[id]
+	if x == nil {
+		x = &sess{tree: map[string]any{}, mergeKeys: map[string]bool{}}
+		for _, k := range s.o.MergeKeys {
+			x.mergeKeys[k] = true
+		}
+		s.sessions[id] = x
+	}
+	return x
+}
+
+// Drop forgets a session (its tree, supports and merge keys).
+func (s *State) Drop(session string) { delete(s.sessions, session) }
+
+// AddMergeKeys makes the named packages merge instead of replace on that session (Mudlet's setMergeTables).
+func (s *State) AddMergeKeys(session string, keys ...string) {
+	x := s.sess(session)
+	for _, k := range keys {
+		x.mergeKeys[k] = true
+	}
+}
+
+// Enable marks GMCP negotiated: it sends Core.Hello and Core.Supports.Set and raises gmcp.enabled.
+func (s *State) Enable(session string) error {
+	x := s.sess(session)
+	x.enabled = true
+	if err := s.send(session, "Core.Hello", map[string]string{"client": s.o.Client, "version": s.o.Version}); err != nil {
+		return err
+	}
+	if err := s.send(session, "Core.Supports.Set", s.Supports(session)); err != nil {
+		return err
+	}
+	s.emit(session, EventEnabled)
+	return nil
+}
+
+// Disable marks GMCP off for a session (connection closed or option refused). The tree is kept.
+func (s *State) Disable(session string) {
+	x := s.sess(session)
+	if !x.enabled {
+		return
+	}
+	x.enabled = false
+	s.emit(session, EventDisabled)
+}
+
+// Enabled reports whether GMCP is on for a session.
+func (s *State) Enabled(session string) bool {
+	x := s.sessions[session]
+	return x != nil && x.enabled
+}
+
+// Feed takes one received GMCP payload ("Package.Name data") exactly as the subnegotiation carried it.
+// The data is decoded as Mudlet does; on success the tree is updated, a claimed handler is called and
+// gmcp.<Level> events are raised for every level. When the data does not decode, the previous value is
+// kept, nothing is raised and the error is returned.
+func (s *State) Feed(session string, payload []byte) (Message, error) {
+	name, data := Split(payload)
+	if name == "" {
+		return Message{}, ErrBadName
+	}
+	v, err := Decode(data)
+	if err != nil {
+		return Message{}, fmt.Errorf("gmcp: could not decode %s, previous value kept: %w", name, err)
+	}
+	x := s.sess(session)
+	path := strings.Split(name, ".")
+	x.set(path, v, x.mergeKeys[name])
+	raw, _ := json.Marshal(v)
+	m := Message{Session: session, Package: name, Data: raw}
+	if h := s.claimFor(name); h != nil {
+		h(m)
+	}
+	full := "gmcp." + name
+	ev := "gmcp"
+	for _, p := range path {
+		ev += "." + p
+		s.emit(session, ev, full)
+	}
+	return m, nil
+}
+
+// Split separates a payload into package name and data with Mudlet's rule: the separator is the first
+// space when it comes before the first newline (or there is no newline), otherwise the first newline.
+// Invalid UTF-8 is replaced and a leading byte order mark dropped first.
+func Split(payload []byte) (name string, data []byte) {
+	if !utf8.Valid(payload) {
+		payload = []byte(strings.ToValidUTF8(string(payload), "�"))
+	}
+	payload = bytes.TrimPrefix(payload, []byte("\xEF\xBB\xBF"))
+	nl := bytes.IndexByte(payload, '\n')
+	sp := bytes.IndexByte(payload, ' ')
+	sep := nl
+	if (sp != -1 && sp < nl) || nl == -1 {
+		sep = sp
+	}
+	if sep == -1 {
+		return string(payload), nil
+	}
+	return string(payload[:sep]), payload[sep+1:]
+}
+
+// Decode turns message data into a value as Mudlet does: an empty or whitespace-only body is an empty
+// object; CR and LF are removed and ESC is escaped before JSON decoding; numbers keep their exact text.
+// Anything that is not exactly one JSON value is an error.
+func Decode(data []byte) (any, error) {
+	if len(bytes.TrimSpace(data)) == 0 {
+		return map[string]any{}, nil
+	}
+	clean := make([]byte, 0, len(data))
+	for _, c := range data {
+		switch c {
+		case '\r', '\n':
+		case 0x1B:
+			clean = append(clean, `\u001B`...)
+		default:
+			clean = append(clean, c)
+		}
+	}
+	dec := json.NewDecoder(bytes.NewReader(clean))
+	dec.UseNumber()
+	var v any
+	if err := dec.Decode(&v); err != nil {
+		return nil, err
+	}
+	if _, err := dec.Token(); err != io.EOF {
+		return nil, errors.New("trailing data after the JSON value")
+	}
+	return v, nil
+}
+
+func (s *State) emit(session, name string, args ...any) {
+	if s.o.Emitter != nil {
+		s.o.Emitter.Emit(session, name, args...)
+	}
+}
+
+// Send sends "Package.Name data" to the game. data is marshalled as JSON; a json.RawMessage is sent as
+// is after checking it is valid; nil sends the name alone.
+func (s *State) Send(session, pkg string, data any) error {
+	if !validName(pkg) {
+		return ErrBadName
+	}
+	if !s.Enabled(session) {
+		return ErrNotEnabled
+	}
+	return s.send(session, pkg, data)
+}
+
+// SendRaw sends a payload exactly as given ("Package.Name data"), as Mudlet's sendGMCP does.
+func (s *State) SendRaw(session, payload string) error {
+	name, _ := Split([]byte(payload))
+	if !validName(name) {
+		return ErrBadName
+	}
+	if !s.Enabled(session) {
+		return ErrNotEnabled
+	}
+	if s.o.Sender == nil {
+		return ErrNotEnabled
+	}
+	return s.o.Sender.SendGMCP(session, []byte(payload))
+}
+
+func (s *State) send(session, pkg string, data any) error {
+	if s.o.Sender == nil {
+		return ErrNotEnabled
+	}
+	p := []byte(pkg)
+	switch d := data.(type) {
+	case nil:
+	case json.RawMessage:
+		if !json.Valid(d) {
+			return fmt.Errorf("gmcp: %s: data is not valid JSON", pkg)
+		}
+		p = append(append(p, ' '), d...)
+	default:
+		b, err := json.Marshal(d)
+		if err != nil {
+			return fmt.Errorf("gmcp: %s: %w", pkg, err)
+		}
+		p = append(append(p, ' '), b...)
+	}
+	return s.o.Sender.SendGMCP(session, p)
+}
+
+func validName(n string) bool {
+	if n == "" || strings.ContainsAny(n, " \t\r\n") || strings.HasPrefix(n, ".") || strings.HasSuffix(n, ".") {
+		return false
+	}
+	return !strings.Contains(n, "..")
+}
