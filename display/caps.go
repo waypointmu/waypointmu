@@ -11,14 +11,86 @@ const (
 	Headless Frontend = "headless"
 )
 
-// Caps is what one head can show (docs/design/03-go-client-api.md, "display"). This is the part
-// the head registry needs now; the widget standard (04) adds the rest of the fields as it lands.
+// Colour depths, as Caps.Depth values (the number of colours).
+const (
+	DepthMono = 2
+	Depth16   = 16
+	Depth256  = 256
+	Depth24   = 16777216
+)
+
+// Caps is what one head can show: the capability record of docs/design/04-widget-display-standard.md
+// section 10, behind wpmu.display(), wpmu.supports() and the display event. The first seven fields
+// keep the meaning they had when the head registry introduced Caps.
 type Caps struct {
 	Frontend Frontend
 	Client   struct{ Name, Version string }
-	Depth    int // 16, 256 or 16777216; 0 headless
+	Depth    int // colours: DepthMono, Depth16, Depth256 or Depth24; 0 headless
 	Cols     int
 	Rows     int
 	UTF8     bool
 	Reader   bool // a screen reader is active
+
+	Term     Term
+	Mux      string // "none", "tmux" or "screen"
+	Remote   bool   // SSH_CONNECTION was set
+	Color    Color
+	Cell     Cell
+	Images   string // "native" (GUI), "kitty", "iterm", "sixel", "halfblock" or "none"
+	Mouse    string // "off", "sgr" or "sgr-pixel" ("native" for the GUI)
+	Links    string // "osc8", "native" or "none"
+	Glyphs   Glyphs
+	Features Features
+	// Workspace is "altscreen" when a full-screen workspace can open on a terminal, "window" for the
+	// GUI, "none" headless.
+	Workspace string
+	Probe     ProbeState
+	// Overrides lists the fields the user's settings decided (color_depth, mouse, images, links,
+	// theme, term_probe, glyphs).
+	Overrides []string
 }
+
+// Term identifies the terminal.
+type Term struct {
+	Name, Version string
+	Via           string // "xtversion", "env" or "" when unknown
+}
+
+// Color is the colour part of the record. Depth is mirrored in Caps.Depth.
+type Color struct {
+	Source string // "override", "probe" or "env"
+	FG, BG RGB    // as the terminal reported them (OSC 10/11); zero when unknown
+	HaveFG bool
+	HaveBG bool
+	Theme  string // "dark", "light" or "" when unknown
+	// Palette16 is the user's real 0-15 colours when the terminal answered OSC 4.
+	Palette16     [16]RGB
+	HavePalette16 bool
+}
+
+// Cell is the grid and, when known, the pixel size of one cell.
+type Cell struct {
+	Cols, Rows int
+	PxW, PxH   int
+}
+
+// Glyphs says which drawing glyph sets render.
+type Glyphs struct {
+	Box, Blocks, Braille, Octants bool
+}
+
+// Features are terminal modes found by DECRQM and CSI ? u.
+type Features struct {
+	Sync, Focus, Paste, ThemeReports, PixelMouse bool
+	KittyKeyboard                                bool // the kitty keyboard protocol is available
+	KittyKeys                                    int  // the flags the terminal reported
+}
+
+// ProbeState reports how layer 2 went.
+type ProbeState struct {
+	State string // "done", "partial" (no DA1 reply within the cap) or "skipped"
+	MS    int    // how long the probe took
+}
+
+// Truecolor reports whether the head draws 24-bit colour.
+func (c Caps) Truecolor() bool { return c.Depth >= Depth24 }

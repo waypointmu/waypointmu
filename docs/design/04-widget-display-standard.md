@@ -206,7 +206,7 @@ Every colour in the tree, in spans and in Mudlet's `decho/hecho` is 24-bit (Mudl
 
 1. **Resolve** tokens and alpha: blend `rgba` over the resolved parent background in linear sRGB.
 2. **24-bit**: emit `38;2;r;g;b`. Done.
-3. **256**: nearest in **OKLab** (Euclidean) over indices **16-255** only (the 6x6x6 cube and 24 greys have standard values; 0-15 are themed by the user and unknown). If the terminal answers `OSC 4` palette queries, 0-15 join the search with their real values. A 32,768-entry lookup table (5 bits per channel) makes this one array read.
+3. **256**: nearest in **OKLab** (Euclidean) over indices **16-255** only (the 6x6x6 cube and 24 greys have standard values; 0-15 are themed by the user and unknown). If the terminal answers `OSC 4` palette queries, 0-15 join the search with their real values. The search is exact and cached per renderer (a renderer reuses few colours); a 32,768-entry lookup table (5 bits per channel, within about 0.05 OKLab of exact) serves bulk work such as dithering images, where one array read matters more than the last step of a grey ramp.
 4. **16**: nearest in OKLab over the 16 standard xterm values, with chroma preserved: a colour with OKLab chroma > 0.08 never maps to black, white or grey.
 5. **Contrast guard** (all quantised depths): if foreground and background land on the same index, or their OKLab lightness differs by less than 0.25, the foreground is replaced by the nearer of the theme's `color.text` and its inverse.
 6. **Mono** (`NO_COLOR` set, or depth 2): colours dropped; tones become attributes: `alert` bold + reverse, `warn` bold, `ok` plain, `dim` dim, `accent` underline.
