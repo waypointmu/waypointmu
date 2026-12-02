@@ -338,3 +338,27 @@ func TestRunFiresTimersWithFakeClock(t *testing.T) {
 		}
 	}
 }
+
+func TestInboxFlushDeliversNowAndReleasesProducer(t *testing.T) {
+	l := NewLoop(LoopOptions{Clock: NewFakeClock(time.Unix(0, 0)), Workers: InlineWorkers})
+	var got []int
+	in := NewInbox(l, 1, 2, func(b []int) { got = append(got, b...) })
+	in.Put(1)
+	if in.Put(2) {
+		t.Fatal("Put at cap reported ok")
+	}
+	ready := in.Ready()
+	in.Flush()
+	select {
+	case <-ready:
+	default:
+		t.Fatal("Flush did not release the producer")
+	}
+	if len(got) != 2 {
+		t.Fatalf("Flush delivered %v", got)
+	}
+	l.RunUntilIdle() // the posted flush finds nothing left
+	if len(got) != 2 {
+		t.Fatalf("values delivered twice: %v", got)
+	}
+}

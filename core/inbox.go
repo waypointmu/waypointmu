@@ -66,6 +66,11 @@ func (in *Inbox[T]) Len() int {
 	return len(in.buf)
 }
 
+// Flush delivers what waits now, on the calling goroutine. Call it on the loop when work must see
+// the input already received before it goes on (a /restart quiescing a connection). A producer
+// waiting on Ready is released.
+func (in *Inbox[T]) Flush() { in.flush() }
+
 func (in *Inbox[T]) flush() {
 	in.mu.Lock()
 	batch := in.buf
