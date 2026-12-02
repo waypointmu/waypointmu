@@ -71,7 +71,7 @@ func (r *Runtime) OnLine(world string, line proto.Line, live bool) LineResult {
 }
 
 func (r *Runtime) runTrigger(ru *rule, world string, prompt, live bool, st *lineState) {
-	idx := ru.re.FindStringSubmatchIndex(st.text)
+	idx := ru.re.index(st.text)
 	if idx == nil {
 		return
 	}
@@ -175,7 +175,7 @@ func (r *Runtime) OnInput(world, text string) (handled bool) {
 		}
 		L := r.L
 		if ru.kind == kAlias {
-			idx := ru.re.FindStringSubmatchIndex(text)
+			idx := ru.re.index(text)
 			if idx == nil {
 				continue
 			}

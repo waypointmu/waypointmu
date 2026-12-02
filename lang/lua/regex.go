@@ -1,13 +1,11 @@
 package lua
 
 import (
-	"regexp"
-
 	glua "github.com/yuin/gopher-lua"
 )
 
-// regexTable builds squat.regex. Patterns use Go RE2 syntax (linear time, no
-// backreferences or lookaround); see https://github.com/google/re2/wiki/Syntax.
+// regexTable builds wpmu.regex. Patterns use PCRE2 syntax (gtfparser/pcre): backreferences,
+// lookaround, atomic groups and possessive quantifiers work, as in Mudlet.
 //
 //	squat.regex.match(pattern, text)       -> captures table or nil
 //	squat.regex.test(pattern, text)        -> boolean
@@ -17,7 +15,7 @@ import (
 // participate) and m.named[name].
 func (r *Runtime) regexTable(L *glua.LState) *glua.LTable {
 	t := L.NewTable()
-	compile := func(L *glua.LState) *regexp.Regexp {
+	compile := func(L *glua.LState) *rx {
 		p := L.CheckString(1)
 		if len(p) > maxPatternLen {
 			L.ArgError(1, "pattern too long")
@@ -31,7 +29,7 @@ func (r *Runtime) regexTable(L *glua.LState) *glua.LTable {
 	t.RawSetString("match", L.NewFunction(func(L *glua.LState) int {
 		re := compile(L)
 		text := L.CheckString(2)
-		idx := re.FindStringSubmatchIndex(text)
+		idx := re.index(text)
 		if idx == nil {
 			L.Push(glua.LNil)
 			return 1
@@ -45,12 +43,12 @@ func (r *Runtime) regexTable(L *glua.LState) *glua.LTable {
 	}))
 	t.RawSetString("test", L.NewFunction(func(L *glua.LState) int {
 		re := compile(L)
-		L.Push(glua.LBool(re.MatchString(L.CheckString(2))))
+		L.Push(glua.LBool(re.match(L.CheckString(2))))
 		return 1
 	}))
 	t.RawSetString("replace", L.NewFunction(func(L *glua.LState) int {
 		re := compile(L)
-		L.Push(glua.LString(re.ReplaceAllString(L.CheckString(2), L.CheckString(3))))
+		L.Push(glua.LString(re.replaceAll(L.CheckString(2), L.CheckString(3))))
 		return 1
 	}))
 	return t

@@ -478,8 +478,23 @@ func TestRegex(t *testing.T) {
 	  assert(squat.regex.test("a+b", "caab") and not squat.regex.test("^a+b$", "caab"))
 	  assert(squat.regex.replace("(\\d+)", "a1b22", "<$1>") == "a<1>b<22>")
 	  assert(not pcall(squat.regex.match, "(", "x"))
-	  assert(not pcall(squat.regex.match, "(a)\\1", "aa"))  -- RE2: no backreferences
+	  -- PCRE (gtfparser/pcre): backreferences, lookahead and lookbehind work, as in Mudlet
+	  assert(squat.regex.test("(a)\\1", "aa") and not squat.regex.test("^(a)\\1$", "ab"))
+	  assert(squat.regex.match("foo(?=bar)", "foobar")[0] == "foo" and squat.regex.match("foo(?=bar)", "foobaz") == nil)
+	  assert(squat.regex.match("(?<=\\$)\\d+", "cost $42")[0] == "42")
+	  assert(squat.regex.replace("(?<w>\\w+)", "hi yo", "[${w}]") == "[hi] [yo]")
 	`)
+}
+
+// Triggers match with PCRE too: a backreference in a trigger pattern fires only on a repeat.
+func TestTriggerBackreference(t *testing.T) {
+	r, h := newRT(t, Options{})
+	mustLoad(t, r, `squat.trigger{match = "^(\\w+) \\1$", regex = true, fn = function(m) squat.send("rep " .. m[1]) end}`)
+	r.OnLine("w", line("echo echo"), true)
+	r.OnLine("w", line("echo again"), true)
+	if want := []sent{{"w", "rep echo"}}; !reflect.DeepEqual(h.sends, want) {
+		t.Fatalf("sends = %v", h.sends)
+	}
 }
 
 func TestExecConsolePersists(t *testing.T) {

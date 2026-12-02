@@ -2,7 +2,6 @@ package lua
 
 import (
 	"fmt"
-	"regexp"
 	"strings"
 
 	glua "github.com/yuin/gopher-lua"
@@ -28,7 +27,7 @@ type rule struct {
 	world    string
 
 	// trigger / alias
-	re     *regexp.Regexp
+	re     *rx
 	gag    bool
 	style  styleMask
 	region string // "line" (default) or "match"
@@ -119,10 +118,10 @@ func (r *Runtime) snapshot(keep func(*rule) bool) []*rule {
 const maxPatternLen = 4096
 
 // compilePattern builds the matcher for a trigger or alias. Regex patterns use
-// Go RE2 syntax (unanchored search). Non-regex patterns are globs matching the
+// PCRE2 syntax (gtfparser/pcre; unanchored search). Non-regex patterns are globs matching the
 // whole line: * captures any run, ? matches one character, \* and \? are
 // literal.
-func (r *Runtime) compilePattern(pat string, isRegex, icase bool) (*regexp.Regexp, error) {
+func (r *Runtime) compilePattern(pat string, isRegex, icase bool) (*rx, error) {
 	if len(pat) > maxPatternLen {
 		return nil, fmt.Errorf("pattern longer than %d bytes", maxPatternLen)
 	}
@@ -136,16 +135,16 @@ func (r *Runtime) compilePattern(pat string, isRegex, icase bool) (*regexp.Regex
 	return r.cachedRegex(expr)
 }
 
-func (r *Runtime) cachedRegex(expr string) (*regexp.Regexp, error) {
+func (r *Runtime) cachedRegex(expr string) (*rx, error) {
 	if re, ok := r.regexes[expr]; ok {
 		return re, nil
 	}
-	re, err := regexp.Compile(expr)
+	re, err := compileRx(expr)
 	if err != nil {
 		return nil, err
 	}
 	if len(r.regexes) >= 256 {
-		r.regexes = map[string]*regexp.Regexp{}
+		r.regexes = map[string]*rx{}
 	}
 	r.regexes[expr] = re
 	return re, nil
@@ -163,12 +162,12 @@ func globToRegex(g string) string {
 		case '\\':
 			if i+1 < len(g) {
 				i++
-				sb.WriteString(regexp.QuoteMeta(string(g[i])))
+				sb.WriteString(quoteMeta(string(g[i])))
 			} else {
 				sb.WriteString(`\\`)
 			}
 		default:
-			sb.WriteString(regexp.QuoteMeta(string(c)))
+			sb.WriteString(quoteMeta(string(c)))
 		}
 	}
 	sb.WriteString(`\z`)
@@ -178,13 +177,13 @@ func globToRegex(g string) string {
 // matchTable builds the table passed to trigger/alias functions:
 // m.text, m[0] (whole match), m[1..n] (captures), m.named, m.world, m.live,
 // plus m.spans for triggers.
-func matchTable(L *glua.LState, re *regexp.Regexp, text string, idx []int, world string, live bool) *glua.LTable {
+func matchTable(L *glua.LState, re *rx, text string, idx []int, world string, live bool) *glua.LTable {
 	t := L.CreateTable(len(idx)/2, 5)
 	t.RawSetString("text", glua.LString(text))
 	t.RawSetString("world", glua.LString(world))
 	t.RawSetString("live", glua.LBool(live))
 	named := L.NewTable()
-	names := re.SubexpNames()
+	names := re.subexpNames()
 	for g := 0; g*2+1 < len(idx); g++ {
 		v := glua.LString("")
 		if idx[2*g] >= 0 {

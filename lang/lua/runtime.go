@@ -3,7 +3,6 @@ package lua
 import (
 	"errors"
 	"fmt"
-	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -48,7 +47,7 @@ type Runtime struct {
 	seq     int
 	timers  map[int]*timerRec
 	vars    map[string]any
-	regexes map[string]*regexp.Regexp
+	regexes map[string]*rx
 
 	console *scriptEnv
 	units   []unit
@@ -69,7 +68,7 @@ func (r *Runtime) reset() {
 	r.L = r.newState()
 	r.rules = nil
 	r.timers = map[int]*timerRec{}
-	r.regexes = map[string]*regexp.Regexp{}
+	r.regexes = map[string]*rx{}
 	r.console = nil
 	r.plugins = nil
 	r.gen++
