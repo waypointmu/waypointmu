@@ -39,3 +39,9 @@ Build tags: `wpmu_nodb` leaves out SQLite storage; `wpmu_nojs` leaves out QuickJ
 ## Licence
 
 GPL-3.0-or-later. See [LICENSE](LICENSE).
+
+## Using it before the first tag
+
+waypointmu is not tagged yet. Consumers (wpmu today) build against a local checkout with
+`replace github.com/itsnotyoutoday/waypointmu => ../waypointmu` in their go.mod, or through the
+workspace `go.work`. The replace goes away once waypointmu is tagged.
