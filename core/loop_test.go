@@ -405,3 +405,107 @@ func TestWatchdogNoInterruptAfterEnd(t *testing.T) {
 		}
 	}
 }
+
+// A producer waiting on Ready of a full inbox is released when the loop closes, and Put after
+// Close refuses at once.
+func TestCloseReleasesFullInbox(t *testing.T) {
+	l, _ := fakeLoop(0)
+	in := NewInbox(l, 7, 2, func([]int) {})
+	in.Put(1)
+	if in.Put(2) {
+		t.Fatal("Put at the cap reported ok")
+	}
+	ready := in.Ready()
+	select {
+	case <-ready:
+		t.Fatal("Ready closed before a drain or Close")
+	default:
+	}
+	// Close drains (delivering the batch) and must leave every waiter released.
+	if err := l.Close(); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-ready:
+	default:
+		t.Fatal("producer still waiting on Ready after Close")
+	}
+	if in.Put(3) {
+		t.Fatal("Put after Close reported ok")
+	}
+	select {
+	case <-in.Ready():
+	default:
+		t.Fatal("Ready not closed after Close")
+	}
+}
+
+// An inbox that fills up after Close (a reader that has not noticed yet) is released at once.
+func TestInboxFullAfterCloseIsReleased(t *testing.T) {
+	l, _ := fakeLoop(0)
+	in := NewInbox(l, 7, 1, func([]int) {})
+	l.Close()
+	in.Put(1)
+	select {
+	case <-in.Ready():
+	default:
+		t.Fatal("Ready blocks after Close")
+	}
+}
+
+// Do must not hang when Close runs between its closed check and its Post, with no Run.
+func TestDoClosedBetweenCheckAndPost(t *testing.T) {
+	l := NewLoop(LoopOptions{})
+	testHookDoBeforePost = func() { l.Close() } // Close drains an empty queue; Do's Post is dropped
+	defer func() { testHookDoBeforePost = nil }()
+	errc := make(chan error, 1)
+	go func() { errc <- l.Do(context.Background(), func() {}) }()
+	select {
+	case err := <-errc:
+		if !errors.Is(err, ErrClosed) {
+			t.Fatalf("Do returned %v, want ErrClosed", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Do hangs after Close without Run")
+	}
+}
+
+// Do must not hang when Close ran before Run ever started and ctx has no deadline.
+func TestDoAfterCloseWithoutRun(t *testing.T) {
+	for i := 0; i < 200; i++ {
+		l := NewLoop(LoopOptions{})
+		errc := make(chan error, 1)
+		go func() { errc <- l.Do(context.Background(), func() {}) }()
+		l.Close()
+		select {
+		case err := <-errc:
+			if err != nil && !errors.Is(err, ErrClosed) {
+				t.Fatalf("iteration %d: Do returned %v", i, err)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("iteration %d: Do hangs after Close without Run", i)
+		}
+	}
+}
+
+// An Every timer that falls far behind runs once, then keeps its period from that run.
+func TestEveryCoalescesMissedTicks(t *testing.T) {
+	l, clk := fakeLoop(0)
+	n := 0
+	l.Every(time.Second, func() { n++ })
+	clk.Advance(10 * time.Second) // ten periods pass with the loop busy elsewhere
+	l.RunUntilIdle()
+	if n != 1 {
+		t.Fatalf("Every ran %d times after falling behind, want 1 (coalesced)", n)
+	}
+	clk.Advance(999 * time.Millisecond)
+	l.RunUntilIdle()
+	if n != 1 {
+		t.Fatalf("next tick ran early: %d", n)
+	}
+	clk.Advance(time.Millisecond)
+	l.RunUntilIdle()
+	if n != 2 {
+		t.Fatalf("next tick did not keep the period from the coalesced run: %d", n)
+	}
+}

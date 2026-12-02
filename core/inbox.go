@@ -17,6 +17,7 @@ type Inbox[T any] struct {
 	buf       []T
 	scheduled bool
 	full      bool
+	closed    bool // the loop has closed: Put refuses, Ready is closed
 	ready     chan struct{}
 }
 
@@ -30,26 +31,50 @@ func NewInbox[T any](l *Loop, src Source, cap int, deliver func([]T)) *Inbox[T] 
 	return &Inbox[T]{l: l, src: src, cap: cap, deliver: deliver}
 }
 
-// Put adds v and reports whether the producer may keep going.
+// Put adds v and reports whether the producer may keep going. After the loop has closed, Put
+// drops v and reports false at once (it never blocks).
 func (in *Inbox[T]) Put(v T) bool {
+	if in.l.isClosed() {
+		in.release()
+		return false
+	}
 	in.mu.Lock()
+	if in.closed {
+		in.mu.Unlock()
+		return false
+	}
 	in.buf = append(in.buf, v)
 	schedule := !in.scheduled
 	in.scheduled = true
 	ok := len(in.buf) < in.cap
-	if !ok && !in.full {
+	becameFull := !ok && !in.full
+	if becameFull {
 		in.full = true
 		in.ready = make(chan struct{})
 	}
 	in.mu.Unlock()
+	if becameFull {
+		in.l.trackFull(in)
+	}
 	if schedule {
 		in.l.Post(in.src, in.flush)
 	}
 	return ok
 }
 
-// Ready returns a channel that is closed once the inbox has been drained after being full.
-// While the inbox is not full it is already closed.
+// release frees a producer waiting on Ready because the loop has closed.
+func (in *Inbox[T]) release() {
+	in.mu.Lock()
+	in.closed = true
+	if in.full {
+		in.full = false
+		close(in.ready)
+	}
+	in.mu.Unlock()
+}
+
+// Ready returns a channel that is closed once the inbox has been drained after being full, or the
+// loop has closed. While the inbox is not full it is already closed.
 func (in *Inbox[T]) Ready() <-chan struct{} {
 	in.mu.Lock()
 	defer in.mu.Unlock()
@@ -76,11 +101,15 @@ func (in *Inbox[T]) flush() {
 	batch := in.buf
 	in.buf = nil
 	in.scheduled = false
+	wasFull := in.full
 	if in.full {
 		in.full = false
 		close(in.ready)
 	}
 	in.mu.Unlock()
+	if wasFull {
+		in.l.untrackFull(in)
+	}
 	if len(batch) > 0 {
 		in.deliver(batch)
 	}

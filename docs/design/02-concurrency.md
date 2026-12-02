@@ -121,6 +121,8 @@ func (l *Loop) Close() error
 
 - Work from one Source runs in post order. Across sources, in arrival order.
 - Each iteration: run every due timer, then up to `MaxBatch` posted items, then check timers again. Neither starves the other, and the order is reproducible under a fake clock.
+- An `Every` timer that falls behind (a long step, a suspended machine) runs once and keeps its period from that run; missed ticks are never fired back to back.
+- `Close` runs the queued work, releases every producer waiting on a full `Inbox`, and makes a waiting `Do` return `ErrClosed` if its work will not run, whether or not `Run` ever started.
 - A session's lines are delivered in one Inbox batch; triggers see them in order, and nothing from another session interleaves inside one line's dispatch.
 - Echo of a typed line and its bytes to the socket are produced in the same loop step, so their order is fixed without a `sendMu`.
 

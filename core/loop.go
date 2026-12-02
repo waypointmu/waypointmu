@@ -55,8 +55,11 @@ type Loop struct {
 	running bool
 	wake    chan struct{}
 
-	owner atomic.Uint64 // goroutine number of the loop while Run, Step or RunUntilIdle runs
-	done  chan struct{} // closed when Run returns
+	owner    atomic.Uint64 // goroutine number of the loop while Run, Step or RunUntilIdle runs
+	done     chan struct{} // closed when Run returns
+	shutdown chan struct{} // closed when Close has run the queued work, whether or not Run ever ran
+
+	full map[releaser]struct{} // inboxes over their cap, released by Close
 
 	workers *workerPools
 	watch   *Watchdog
@@ -83,6 +86,8 @@ func NewLoop(opts LoopOptions) *Loop {
 		byID:     map[TimerID]*loopTimer{},
 		wake:     make(chan struct{}, 1),
 		done:     make(chan struct{}),
+		shutdown: make(chan struct{}),
+		full:     map[releaser]struct{}{},
 	}
 	if opts.Workers != InlineWorkers {
 		l.workers = newWorkerPools(opts.Workers)
@@ -136,6 +141,9 @@ func (l *Loop) Do(ctx context.Context, fn func()) error {
 	if closed {
 		return ErrClosed
 	}
+	if testHookDoBeforePost != nil {
+		testHookDoBeforePost()
+	}
 	var state atomic.Int32 // 0 waiting, 1 started, 2 abandoned
 	finished := make(chan struct{})
 	l.Post(0, func() {
@@ -160,13 +168,21 @@ func (l *Loop) Do(ctx context.Context, fn func()) error {
 		}
 		<-finished
 		return nil
+	case <-l.shutdown:
+		// Close ran the queued work without Run (or after it): fn either ran then or was dropped.
+		if state.CompareAndSwap(0, 2) {
+			return ErrClosed
+		}
+		<-finished
+		return nil
 	}
 }
 
 // After runs fn on the loop once d has elapsed.
 func (l *Loop) After(d time.Duration, fn func()) TimerID { return l.addTimer(d, 0, fn) }
 
-// Every runs fn on the loop every d, the first time after d.
+// Every runs fn on the loop every d, the first time after d. Missed ticks are coalesced: a timer
+// that falls behind runs once and then keeps its period from that run, never back to back.
 func (l *Loop) Every(d time.Duration, fn func()) TimerID {
 	if d <= 0 {
 		panic("core: Every needs a positive interval")
@@ -231,6 +247,11 @@ func (l *Loop) runDueTimers() bool {
 			l.nextID++
 			t.seq = uint64(l.nextID)
 			t.due = t.due.Add(t.every)
+			if !t.due.After(now) {
+				// fallen behind (a long step, a suspended machine): run once now and keep the
+				// period from here instead of firing every missed tick back to back
+				t.due = now.Add(t.every)
+			}
 			heap.Push(&l.timers, t)
 		}
 		// a one-shot stays in byID until it has run, so a timer earlier in this batch can Stop it
@@ -384,8 +405,48 @@ func (l *Loop) Close() error {
 	if running {
 		<-l.done
 	}
+	l.mu.Lock()
+	full := l.full
+	l.full = nil
+	l.mu.Unlock()
+	for in := range full {
+		in.release() // producers waiting on Ready must not wait for a loop that is gone
+	}
+	close(l.shutdown)
 	l.watch.close()
 	return nil
+}
+
+// testHookDoBeforePost runs between Do's closed check and its Post (tests only).
+var testHookDoBeforePost func()
+
+// releaser is an Inbox, type-erased so the loop can release every full one on Close.
+type releaser interface{ release() }
+
+// trackFull records an inbox that went over its cap; after Close it is released at once.
+func (l *Loop) trackFull(in releaser) {
+	l.mu.Lock()
+	if l.full == nil { // Close has already released the others
+		l.mu.Unlock()
+		in.release()
+		return
+	}
+	l.full[in] = struct{}{}
+	l.mu.Unlock()
+}
+
+func (l *Loop) untrackFull(in releaser) {
+	l.mu.Lock()
+	if l.full != nil {
+		delete(l.full, in)
+	}
+	l.mu.Unlock()
+}
+
+func (l *Loop) isClosed() bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.closed
 }
 
 type loopTimer struct {
