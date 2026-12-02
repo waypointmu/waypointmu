@@ -23,9 +23,10 @@ reverse) replaces, where Lua would mix keys. No sample package relies on that.
 
 ## Still to wire (later steps)
 
-- `session` feeds each GMCP subnegotiation to `Feed` and implements `Sender`; `Enable`/`Disable` follow the
-  telnet option. Core.Hello and Core.Supports.Set then move from `net/proto/gmcp` (which sends them itself
-  today, with the Cobra gate from an environment flag) to this package.
+- Done: `session.Manager` (Options.GMCP) feeds every GMCP message to `Feed`, follows the telnet option with
+  `Enable`/`Disable` and is the `Sender`; Core.Hello and Core.Supports.Set are sent from here, `net/proto/gmcp`
+  only negotiates and carries packets. `Resume` marks a connection carried across /restart as on without
+  re-sending. `DefaultSupports` and `CobraGate` live here.
 - The event bus implements `Emitter`; `lang/lua` exposes the tree as the global `gmcp`, `wpmu.gmcp.*` and
   `sendGMCP`; `lang/js` exposes `wpmu.gmcp.*`; permission checks (`gmcp:<package>`, `gmcp:supports`) in `perm`.
 - `pkg` claims `Client.GUI`, `media` claims `Client.Media`, the cmcp-0.2 extension subscribes to `gmcp.Cobra`.

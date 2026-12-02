@@ -10,7 +10,9 @@ import (
 	"sync/atomic"
 
 	"github.com/itsnotyoutoday/waypointmu/core"
+	"github.com/itsnotyoutoday/waypointmu/gmcp"
 	"github.com/itsnotyoutoday/waypointmu/net"
+	"github.com/itsnotyoutoday/waypointmu/net/telnet"
 )
 
 // ID names a session for its lifetime.
@@ -65,6 +67,10 @@ type Options struct {
 	OnEvent func(s *Session, ev net.Event)
 	// OnState receives each state change, on the loop, with a reason for Closing and Closed.
 	OnState func(s *Session, st State, reason string)
+	// GMCP, when set, is the engine's GMCP layer: incoming GMCP goes through it (merge, events)
+	// before OnEvent sees the message, the option turning on sends Core.Hello and Core.Supports.Set
+	// through it, and the Manager becomes its Sender. Sessions are keyed by session ID.
+	GMCP *gmcp.State
 }
 
 // Manager owns every session. It is loop-owned: call its methods on the loop.
@@ -93,6 +99,9 @@ func NewManager(l *core.Loop, dial DialFunc, o Options) *Manager {
 	}
 	m := &Manager{l: l, dial: dial, o: o, done: make(chan struct{}), byID: map[ID]*Session{}, byWorld: map[string]*Session{}}
 	m.nextSrc.Store(1 << 20) // away from the small source numbers callers use
+	if o.GMCP != nil {
+		o.GMCP.SetSender(m)
+	}
 	return m
 }
 
@@ -184,6 +193,9 @@ func (m *Manager) Forget(id ID) {
 		return
 	}
 	delete(m.byID, id)
+	if m.o.GMCP != nil {
+		m.o.GMCP.Drop(string(id))
+	}
 	if m.byWorld[s.world] == s {
 		delete(m.byWorld, s.world)
 	}
@@ -262,6 +274,9 @@ func (s *Session) deliver(batch []net.Event) {
 			if s.state < Closed {
 				s.end(reason)
 			}
+			if g := s.m.o.GMCP; g != nil {
+				g.Disable(string(s.id))
+			}
 			if s.m.o.OnEvent != nil {
 				s.m.o.OnEvent(s, ev)
 			}
@@ -270,10 +285,54 @@ func (s *Session) deliver(batch []net.Event) {
 		if s.state == Closed {
 			continue // events after a local disconnect
 		}
+		s.gmcpEvent(ev)
 		if s.m.o.OnEvent != nil {
 			s.m.o.OnEvent(s, ev)
 		}
 	}
+}
+
+// gmcpEvent feeds the GMCP layer: the option turning on or off, and every received message.
+func (s *Session) gmcpEvent(ev net.Event) {
+	g := s.m.o.GMCP
+	if g == nil {
+		return
+	}
+	id := string(s.id)
+	switch e := ev.(type) {
+	case net.OptionChange:
+		if e.Opt != telnet.OptGMCP || e.Side != telnet.Them {
+			return
+		}
+		if e.On {
+			_ = g.Enable(id)
+		} else {
+			g.Disable(id)
+		}
+	case net.Message:
+		if e.Proto != "gmcp" {
+			return
+		}
+		p := e.Name
+		if e.Raw != "" {
+			p += " " + e.Raw
+		}
+		_, _ = g.Feed(id, []byte(p)) // a body that does not decode keeps the old value
+	}
+}
+
+// SendGMCP implements gmcp.Sender: one payload ("Package.Name data") to the session with that ID.
+func (m *Manager) SendGMCP(session string, payload []byte) error {
+	s, ok := m.byID[ID(session)]
+	if !ok {
+		return ErrNotConnected
+	}
+	name, data := gmcp.Split(payload)
+	var v any
+	if len(data) > 0 {
+		v = string(data) // valid JSON text is sent verbatim by the telnet layer
+	}
+	return s.SendProto("gmcp", name, v)
 }
 
 // ErrNotConnected is returned by the send methods when the session is not Connected.

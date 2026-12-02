@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "worlds": [
+    {
+      "id": "2e733ea4a179ad89",
+      "name": "mush",
+      "group": "My Worlds",
+      "host": "mush.example.org",
+      "port": 4201,
+      "tls": false,
+      "tlsVerify": "strict",
+      "encoding": "utf-8",
+      "via": "direct",
+      "login": {
+        "template": "connect {char} {password}",
+        "charName": "Kirk",
+        "hasPassword": true
+      }
+    },
+    {
+      "id": "8b1f0c7d2a9e4410",
+      "name": "pennmush",
+      "group": "My Worlds",
+      "host": "penn.example.net",
+      "port": 4392,
+      "tls": false,
+      "tlsVerify": "strict",
+      "encoding": "utf-8",
+      "via": "direct",
+      "login": {
+        "template": "connect {char} {password}",
+        "charName": "Spock",
+        "hasPassword": true
+      },
+      "gameType": "pennmush"
+    },
+    {
+      "id": "c0ffee00d15ea5e1",
+      "name": "nexus",
+      "group": "Development",
+      "host": "127.0.0.1",
+      "port": 4101,
+      "tls": false,
+      "tlsVerify": "strict",
+      "encoding": "utf-8",
+      "via": "direct",
+      "login": {
+        "template": "connect {char} {password}",
+        "charName": "Picard",
+        "hasPassword": true
+      },
+      "gameType": "cobramush",
+      "soundMuted": true,
+      "devHttp": true
+    },
+    {
+      "id": "5a5a5a5a12026000",
+      "name": "evennia",
+      "group": "Development",
+      "host": "localhost",
+      "port": 12026,
+      "tls": false,
+      "tlsVerify": "strict",
+      "encoding": "utf-8",
+      "via": "direct",
+      "login": {
+        "template": "connect {char} {password}",
+        "charName": "Riker",
+        "hasPassword": true
+      }
+    },
+    {
+      "id": "7777aaaa5227beef",
+      "name": "moo",
+      "group": "Other",
+      "host": "moo.example.com",
+      "port": 5227,
+      "tls": false,
+      "tlsVerify": "strict",
+      "encoding": "latin1",
+      "via": "direct",
+      "login": {
+        "template": "connect {char} {password}",
+        "hasPassword": false
+      },
+      "gameType": "lambdamoo"
+    }
+  ]
+}

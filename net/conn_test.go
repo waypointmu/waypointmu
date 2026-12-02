@@ -189,11 +189,18 @@ func TestGMCP(t *testing.T) {
 	c, srv, _ := newConn(t)
 	srv.Send(nettest.IAC(telnet.WILL, telnet.OptGMCP))
 	srv.Expect(nettest.IAC(telnet.DO, telnet.OptGMCP))
-	hello := srv.Read(len(nettest.SB(telnet.OptGMCP, []byte(`Core.Hello {"client":"wpmu","version":"0.1"}`)...)))
-	if !strings.Contains(string(hello), "Core.Hello") {
-		t.Fatalf("%q", hello)
+	// Core.Hello and Core.Supports.Set are the engine GMCP layer's (waypointmu/gmcp), not this one's:
+	// the connection only reports the option change.
+	var on gnet.OptionChange
+	for {
+		if oc, ok := next(t, c).(gnet.OptionChange); ok && oc.Opt == telnet.OptGMCP {
+			on = oc
+			break
+		}
 	}
-	srv.Read(len(nettest.SB(telnet.OptGMCP, []byte(`Core.Supports.Set ["Char 1","Room 1","Comm 1","Core 1","Group 1","Client.Media 1"]`)...)))
+	if !on.On || on.Side != telnet.Them {
+		t.Fatalf("%+v", on)
+	}
 	srv.Send(nettest.SB(telnet.OptGMCP, []byte(`Char.Vitals {"hp":10,"maxhp":20}`)...))
 	var m gnet.Message
 	for {

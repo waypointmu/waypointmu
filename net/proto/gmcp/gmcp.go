@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Rick Bird
 
-// Package gmcp implements the Generic MUD Communication Protocol (telnet
-// option 201): "Package.Name <json>" packets in IAC SB 201 ... IAC SE.
-// Incoming packets become telnet.Message{Proto:"gmcp"} events; on enabling,
-// the handler says Core.Hello and Core.Supports.Set.
+// Package gmcp implements the Generic MUD Communication Protocol's telnet side (option 201):
+// "Package.Name <json>" packets in IAC SB 201 ... IAC SE. It accepts the option, turns incoming
+// packets into telnet.Message{Proto:"gmcp"} events and sends packets. What the client says once
+// GMCP is on (Core.Hello, Core.Supports.Set/Add/Remove) belongs to the engine's GMCP layer,
+// github.com/itsnotyoutoday/waypointmu/gmcp, which sends it through Send when the option turns on.
 package gmcp
 
 import (
@@ -17,19 +18,11 @@ import (
 
 func init() { telnet.Register(func() telnet.Handler { return New() }) }
 
-// DefaultSupports are the packages announced in Core.Supports.Set.
-// CobraGate is the Core.Supports.Set entry that offers CMCP: the number is the protocol version.
-const CobraGate = "Cobra 2"
-
-var DefaultSupports = []string{"Char 1", "Room 1", "Comm 1", "Core 1", "Group 1", "Client.Media 1"}
-
 // H is the handler.
-type H struct {
-	Supports []string
-}
+type H struct{}
 
-// New returns a handler with the default package list.
-func New() *H { return &H{Supports: append([]string(nil), DefaultSupports...)} }
+// New returns a handler.
+func New() *H { return &H{} }
 
 func (*H) Option() byte { return telnet.OptGMCP }
 func (*H) Name() string { return "gmcp" }
@@ -37,20 +30,9 @@ func (*H) Policy() telnet.Policy {
 	return telnet.Policy{AcceptThem: true}
 }
 
-func (h *H) OnNegotiate(s *telnet.Session, side telnet.Side, on bool) {
-	if side != telnet.Them || !on {
-		return
-	}
-	e := s.Env().Snapshot()
-	sup := h.Supports
-	if e.Extra["cmcp"] == "1" {
-		// CMCP (the CobraMUSH client protocol): the gate of its spec 20.2.1. The number names the
-		// version: this build speaks CMCP 2 only and never announces "Cobra 1".
-		sup = append(append([]string(nil), sup...), CobraGate)
-	}
-	h.Send(s, "Core.Hello", map[string]any{"client": e.ClientName, "version": e.ClientVer})
-	h.Send(s, "Core.Supports.Set", sup)
-}
+// OnNegotiate does nothing: the option change reaches the connection's owner as an OptionChange
+// event, and the engine's GMCP layer sends Core.Hello and Core.Supports.Set from there.
+func (h *H) OnNegotiate(s *telnet.Session, side telnet.Side, on bool) {}
 
 // Split separates "Package.Name json" into its parts.
 func Split(p string) (name, js string) {
@@ -79,7 +61,7 @@ func (h *H) OnSubneg(s *telnet.Session, data []byte) bool {
 // Send transmits a GMCP packet. value may be a string holding JSON text
 // (sent verbatim if valid JSON), nil (no payload) or any marshalable value.
 func (h *H) Send(s *telnet.Session, name string, value any) error {
-	if !s.Enabled(telnet.OptGMCP, telnet.Them) && name != "Core.Hello" && name != "Core.Supports.Set" {
+	if !s.Enabled(telnet.OptGMCP, telnet.Them) {
 		return fmt.Errorf("gmcp: not negotiated")
 	}
 	var js string

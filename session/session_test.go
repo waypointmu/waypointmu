@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/itsnotyoutoday/waypointmu/core"
+	"github.com/itsnotyoutoday/waypointmu/gmcp"
 	"github.com/itsnotyoutoday/waypointmu/net"
 	"github.com/itsnotyoutoday/waypointmu/net/nettest"
 	"github.com/itsnotyoutoday/waypointmu/net/telnet"
@@ -252,5 +253,78 @@ func TestSessionDialFailureAndDisconnectWhileDialling(t *testing.T) {
 	l.Do(context.Background(), func() { slow.Disconnect("user /dc") })
 	waitFor(t, "disconnect", func() bool { return r.has("closed:user /dc") })
 	close(release)
+	l.Do(context.Background(), func() { m.Close() })
+}
+
+type gmcpEvents struct {
+	mu  sync.Mutex
+	got []string
+}
+
+func (g *gmcpEvents) Emit(session, name string, args ...any) {
+	g.mu.Lock()
+	g.got = append(g.got, name)
+	g.mu.Unlock()
+}
+
+func (g *gmcpEvents) has(name string) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	for _, n := range g.got {
+		if n == name {
+			return true
+		}
+	}
+	return false
+}
+
+// The GMCP layer rides on the session: the option turning on sends Core.Hello and Core.Supports.Set
+// (exactly the bytes the telnet layer used to send itself), messages are merged and raise events.
+func TestSessionGMCP(t *testing.T) {
+	l, stop := runLoop(t)
+	defer stop()
+	srvc := make(chan *nettest.Server, 1)
+	dial := func(ctx context.Context, world string) (Conn, error) {
+		rw, srv := nettest.Pair(t)
+		srvc <- srv
+		return net.NewConn(rw, net.Options{}), nil
+	}
+	ev := &gmcpEvents{}
+	g := gmcp.New(gmcp.Options{Client: "wpmu", Version: "0.1", Emitter: ev})
+	g.RegisterSupports("engine", gmcp.DefaultSupports...)
+	var r recorder
+	o := r.opts()
+	o.GMCP = g
+	var m *Manager
+	var s *Session
+	l.Do(context.Background(), func() {
+		m = NewManager(l, dial, o)
+		var err error
+		if s, err = m.Connect("nexus"); err != nil {
+			t.Fatal(err)
+		}
+		if err := g.AddSupportsAs(string(s.ID()), "cmcp", gmcp.CobraGate); err != nil {
+			t.Fatal(err)
+		}
+	})
+	srv := <-srvc
+	srv.Send(nettest.IAC(telnet.WILL, telnet.OptGMCP))
+	srv.Expect(nettest.IAC(telnet.DO, telnet.OptGMCP),
+		nettest.SB(telnet.OptGMCP, []byte(`Core.Hello {"client":"wpmu","version":"0.1"}`)...),
+		nettest.SB(telnet.OptGMCP, []byte(`Core.Supports.Set ["Char 1","Room 1","Comm 1","Core 1","Group 1","Client.Media 1","Cobra 2"]`)...))
+	srv.Send(nettest.SB(telnet.OptGMCP, []byte(`Char.Vitals {"hp":10}`)...))
+	waitFor(t, "gmcp event", func() bool { return ev.has("gmcp.Char.Vitals") })
+	l.Do(context.Background(), func() {
+		hp, err := gmcp.Typed[int](g, string(s.ID()), "Char.Vitals.hp")
+		if err != nil || hp != 10 {
+			t.Fatalf("hp %v %v", hp, err)
+		}
+		if err := g.Send(string(s.ID()), "Char.Vitals.Get", nil); err != nil {
+			t.Fatal(err)
+		}
+	})
+	srv.Expect(nettest.SB(telnet.OptGMCP, []byte("Char.Vitals.Get")...))
+	srv.Close()
+	waitFor(t, "disabled", func() bool { return ev.has(gmcp.EventDisabled) })
 	l.Do(context.Background(), func() { m.Close() })
 }

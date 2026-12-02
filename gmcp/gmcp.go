@@ -32,6 +32,14 @@ const (
 // DefaultMergeKeys are the packages merged instead of replaced, as Mudlet does by default.
 var DefaultMergeKeys = []string{"Char.Status"}
 
+// DefaultSupports are the packages a client advertises in Core.Supports.Set out of the box (what wpmu
+// announced before this layer existed, kept byte for byte). Register them with RegisterSupports.
+var DefaultSupports = []string{"Char 1", "Room 1", "Comm 1", "Core 1", "Group 1", "Client.Media 1"}
+
+// CobraGate is the Core.Supports entry that offers CMCP; the number is the protocol version. The
+// cmcp-0.2 extension (and, until it exists, wpmu's native CMCP 2 client) holds it per world.
+const CobraGate = "Cobra 2"
+
 // Errors.
 var (
 	ErrNotEnabled = errors.New("gmcp: not enabled on this session")
@@ -113,6 +121,24 @@ func (s *State) Enable(session string) error {
 	s.emit(session, EventEnabled)
 	return nil
 }
+
+// Resume marks GMCP on for a session whose negotiation happened before this State existed (a
+// connection carried across /restart): nothing is sent and gmcp.enabled is raised.
+func (s *State) Resume(session string) {
+	x := s.sess(session)
+	if x.enabled {
+		return
+	}
+	x.enabled = true
+	s.emit(session, EventEnabled)
+}
+
+// SetSender sets the Sender after construction, for owners that create the State before the
+// connection layer that sends (session.Manager).
+func (s *State) SetSender(snd Sender) { s.o.Sender = snd }
+
+// SetEmitter sets the Emitter after construction (the event bus).
+func (s *State) SetEmitter(e Emitter) { s.o.Emitter = e }
 
 // Disable marks GMCP off for a session (connection closed or option refused). The tree is kept.
 func (s *State) Disable(session string) {
