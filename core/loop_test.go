@@ -362,3 +362,21 @@ func TestInboxFlushDeliversNowAndReleasesProducer(t *testing.T) {
 		t.Fatalf("values delivered twice: %v", got)
 	}
 }
+
+// Close racing a Run that has not started yet must neither panic nor lose queued work.
+func TestCloseRacingRunStart(t *testing.T) {
+	for i := 0; i < 500; i++ {
+		l := NewLoop(LoopOptions{})
+		ran := make(chan struct{}, 1)
+		l.Post(1, func() { ran <- struct{}{} })
+		go l.Run(context.Background())
+		if err := l.Close(); err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case <-ran:
+		default:
+			t.Fatalf("iteration %d: queued work was lost", i)
+		}
+	}
+}

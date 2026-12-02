@@ -269,10 +269,20 @@ func (l *Loop) idle() bool {
 }
 
 func (l *Loop) claim() func() {
+	release, ok := l.tryClaim()
+	if !ok {
+		panic("core: the loop is already running")
+	}
+	return release
+}
+
+// tryClaim makes the caller the loop goroutine, or reports false if another goroutine is.
+// It also reports whether the loop was closed at that moment.
+func (l *Loop) tryClaim() (func(), bool) {
 	l.mu.Lock()
 	if l.running {
 		l.mu.Unlock()
-		panic("core: the loop is already running")
+		return nil, false
 	}
 	l.running = true
 	l.mu.Unlock()
@@ -282,13 +292,22 @@ func (l *Loop) claim() func() {
 		l.mu.Lock()
 		l.running = false
 		l.mu.Unlock()
-	}
+	}, true
 }
 
 // Run processes work until ctx ends or Close is called. Call it on the goroutine that becomes the
 // loop. After Close it runs what was queued before returning.
 func (l *Loop) Run(ctx context.Context) error {
-	release := l.claim()
+	release, ok := l.tryClaim()
+	if !ok {
+		l.mu.Lock()
+		closed := l.closed
+		l.mu.Unlock()
+		if closed {
+			return nil // Close is draining the queue on its own goroutine; nothing is left for Run
+		}
+		panic("core: the loop is already running")
+	}
 	defer close(l.done)
 	defer release()
 	for {
@@ -353,10 +372,17 @@ func (l *Loop) Close() error {
 		l.workers.close() // results of jobs still running are dropped by Post
 	}
 	l.signal()
+	if !running {
+		if release, ok := l.tryClaim(); ok {
+			for l.step() {
+			}
+			release()
+		} else {
+			running = true // Run started between our check and our claim: it drains and returns
+		}
+	}
 	if running {
 		<-l.done
-	} else {
-		l.RunUntilIdle()
 	}
 	l.watch.close()
 	return nil
