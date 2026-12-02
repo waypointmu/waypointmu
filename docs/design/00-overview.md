@@ -154,11 +154,11 @@ Modules the Lua side needs:
 
 ## TinyFugue compatibility is a release gate
 
-wpmu (gtf today) must feel like TinyFugue and run TF scripts at least 99% compatibly. The compatibility harness already exists (gtfparser's difftest and testdata), so today's results are the baseline: no step of the refactor ships if it regresses them, and the score stays at least 99%. Adding CI to the harness is fine. The old route to real TF needed a modified TinyFugue (`src/squat.c` in ~/mush/clients/tinyfugue); that patch retires with tf-squatterd. An unmodified TinyFugue build stays, as a test oracle only.
+wpmu (gtf today) must feel like TinyFugue and run TF scripts at least 99% compatibly. The gate is the compatibility gate in wpmu (`make compat`, `scripts/compat.py`, `testdata/compat`): wpmu must print exactly what **gtf at commit `dc4b40a`** (gtf when the overhaul started) printed for every case, apart from the documented `testdata/compat/deviations.txt`. That baseline is the owner's ruling; stock TinyFugue is not the gate. gtfparser's own `scripts/difftest.py` against real tf stays gtfparser's internal test. No step of the refactor ships if it regresses the gate. The old route to real TF needed a modified TinyFugue (`src/squat.c` in ~/mush/clients/tinyfugue); that patch retires with tf-squatterd.
 
 | Gate | How |
 |---|---|
-| Script results | the existing harness: gtfparser's case scripts plus new ones, run in wpmu and in stock TF; output compared line by line |
+| Script results | `make compat` in wpmu: gtfparser's case scripts plus client cases, run in wpmu and compared line by line with goldens recorded from gtf@`dc4b40a` |
 | Known differences | each one written down in `testdata/deviations`; anything else fails the test |
 | Score | today's results are the baseline; reported per release; never regresses and stays at or above 99% |
 | Feel | waypointmu/front/tui keeps TF's screen: status line, input line, paging, key bindings, % messages |
@@ -295,7 +295,7 @@ A `wpmu_nojs` build has no QuickJS, so it speaks no CMCP.
 ## Roadmap, lowest risk first
 
 1. **Fixes already made** (done): frame loop stops when idle; folder watchers stat-only; status sent only on change; /localecho negotiates TELNET ECHO; "Show what I type" follows %kecho.
-2. **TF compatibility harness** (exists): the existing harness (gtfparser difftest and testdata, stock TinyFugue as oracle) is the gate; today's results are the baseline and must never regress, and stay at least 99%. Adding CI to it is fine.
+2. **TF compatibility gate** (done): the compatibility gate in wpmu (`make compat`, `scripts/compat.py`, `testdata/compat`): wpmu must print exactly what **gtf at commit `dc4b40a`** (gtf when the overhaul started) printed for every case, apart from the documented `testdata/compat/deviations.txt`. That baseline is the owner's ruling; stock TinyFugue is not the gate. gtfparser's own `scripts/difftest.py` against real tf stays gtfparser's internal test; it runs in CI (`.github/workflows/compat.yml`).
 3. **ADR and housekeeping**: ADR-0001 supersedes the frozen STRUCTURE.md. Delete gtfparser-tflib (done), add the repos to go.work, align the cmcp SDK version, rename gtf to wpmu.
 4. **Leaf packages**: TF library, swp, net (gtf's telnet as the base). The two Go CMCP controllers are not merged: they are replaced by the cmcp-0.2 extension.
 5. **waypointmu core**: move sCD's engine out, then build the Client API: one trigger dispatch, GMCP layer, files, store, permissions.
@@ -335,7 +335,7 @@ PCRE2 verbs ((*SKIP), (*PRUNE), (*COMMIT), (*ACCEPT), (*THEN)) and callouts fit 
 | CMCP JS packages | pushed and run like a website, sandboxed, no prompt |
 | Mudlet Lua packages | a game's Client.GUI push follows the Security setting Automatic/Ask/Never, default Never (stricter than Mudlet) |
 | Module layout | one waypointmu module with sub-packages |
-| Real TinyFugue bridge | retired with squatClientDaemon, along with the TF source patch; stock TF stays only as a test oracle |
+| Real TinyFugue bridge | retired with squatClientDaemon, along with the TF source patch; the gate is gtf@`dc4b40a`, not stock TF |
 | Names | platform WaypointMU; desktop app WaypointMU Client (replaces squatClient); terminal client wpmu (was gtf); engine module waypointmu |
 | Squatter name | kept everywhere, including SWP and its `gtf.*`/`ext.gtf` wire names (N1) |
 | Hash pins and signatures | pins per game origin (host:port), package id and version; grants stay per world; signatures as in 06 (C11) |

@@ -12,7 +12,7 @@ This page replaces the frozen `docs/STRUCTURE.md` of squatClientDaemon, whose co
 | `waypointmu-client` | The WaypointMU Client: Wails v2 desktop app, React frontend | waypointmu (`front/gui`) |
 | `wpmu` (formerly gtf) | The TinyFugue-compatible terminal client and `wpmu --headless` | waypointmu (`front/tui`) |
 | `waypointmu-packages` | The package registry: one signed `manifest.json` that points at owner-hosted packages | nothing |
-| `gtfparser` | The TinyFugue interpreter; the TF compatibility gate (`scripts/difftest.py`) | nothing |
+| `gtfparser` | The TinyFugue interpreter (its own `scripts/difftest.py` tests it against real tf); the overhaul's compatibility gate is wpmu's `make compat` against gtf@`dc4b40a` | nothing |
 | `cmcp` | CMCP specifications and SDKs; no client logic | nothing |
 
 Retiring: `squatClientDaemon` and `squatClient` (bug fixes only until the WaypointMU Client and wpmu reach parity; see `docs/design/12-squatclient-reuse.md`).

@@ -60,7 +60,7 @@ Formats we define use zstd (`.wpk` = tar + zstd, `.ndjson.zst` logs, `.tar.zst` 
 
 ### Compatibility gate
 
-wpmu must feel like TinyFugue and run TF scripts at least 99% compatibly. The existing harness (gtfparser `scripts/difftest.py`, `testdata/cases`, `testdata/deviations`, the golden library table) is the gate; today's results are the baseline and must never regress.
+wpmu must feel like TinyFugue and run TF scripts at least 99% compatibly. The gate is the compatibility gate in wpmu (`make compat`, `scripts/compat.py`, `testdata/compat`): wpmu must print exactly what **gtf at commit `dc4b40a`** (gtf when the overhaul started) printed for every case, apart from the documented `testdata/compat/deviations.txt`. That baseline is the owner's ruling; stock TinyFugue is not the gate. gtfparser's own `scripts/difftest.py` against real tf stays gtfparser's internal test.
 
 ### Retirement
 

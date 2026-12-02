@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -377,6 +378,30 @@ func TestCloseRacingRunStart(t *testing.T) {
 		case <-ran:
 		default:
 			t.Fatalf("iteration %d: queued work was lost", i)
+		}
+	}
+}
+
+// An interrupt must never run after End has returned: it would hit the runtime's next call.
+func TestWatchdogNoInterruptAfterEnd(t *testing.T) {
+	clk := NewFakeClock(time.Unix(0, 0))
+	l := NewLoop(LoopOptions{Clock: clk, Workers: InlineWorkers})
+	defer l.Close()
+	for i := 0; i < 200; i++ {
+		var ended atomic.Bool
+		var late atomic.Bool
+		c := l.Watchdog().Begin("t", CallLimits{Hard: time.Millisecond}, func() {
+			if ended.Load() {
+				late.Store(true)
+			}
+		}, nil)
+		done := make(chan struct{})
+		go func() { clk.Advance(time.Millisecond); close(done) }()
+		c.End()
+		ended.Store(true)
+		<-done
+		if late.Load() {
+			t.Fatalf("iteration %d: interrupt ran after End returned", i)
 		}
 	}
 }

@@ -40,7 +40,7 @@ That makes the split mostly a move of glue code, not of TF code. gtfparser alrea
 - TF macros (triggers, hooks, bindings) live only in gtfparser's macro table; lang/tf registers no per-macro entries in `trigger.Registry`.
 - gtfparser's `Runner` stays for other embedders (`gtfrun`), but waypointmu does not use it: `core.Loop` drives `RunDue`/`NextDue`.
 - The world database stays inside gtfparser; `world.Book` uses its existing API. No standalone export.
-- The TinyFugue differential harness already exists (`scripts/difftest.py`, `testdata/cases`, `testdata/deviations`) and is the gate: today's results are the baseline and must never regress (and stay at least 99%). CI and a pinned stock TF oracle build are small follow-ups.
+- The gate is the compatibility gate in wpmu (`make compat`, `scripts/compat.py`, `testdata/compat`): wpmu must print exactly what **gtf at commit `dc4b40a`** (gtf when the overhaul started) printed for every case, apart from the documented `testdata/compat/deviations.txt`. That baseline is the owner's ruling; stock TinyFugue is not the gate. gtfparser's own `scripts/difftest.py` against real tf stays gtfparser's internal test (see "The compatibility gate" below).
 
 ## Inventory: every gtfparser subsystem, and the glue around it
 
@@ -297,17 +297,17 @@ Cases that start with `;;compat-server` run against a scripted telnet game in th
 
 The refactor is gated against **gtf as it was when the overhaul started**, not stock TinyFugue: wpmu must print exactly what **gtf at commit `dc4b40a`** printed. `wpmu/scripts/compat.py` runs every case in `wpmu/testdata/compat/cases` (gtfparser's `testdata/cases` and `cases2`, plus `client_*.tf` cases for worlds, kecho and /localecho, hooks, the status line, bindings, client variables and identity) through the client in a pty and compares it with the goldens in `testdata/compat/golden`, recorded from that baseline binary. Intended differences are listed in `testdata/compat/deviations.txt` with a reason (today: the program name and the `wpmu/` library path, both from the rename); anything else fails. It runs as `make compat` and the `compat` GitHub Actions workflow in wpmu. Stock TinyFugue is not part of this gate; the gtfparser-level harness below stays as gtfparser's own check.
 
-## The existing TF harness is the gate
+## gtfparser's own harness (not the overhaul gate)
 
-It already exists, and its current results are the baseline this refactor must maintain: `scripts/difftest.py` drives real `tf` in a pseudo-terminal and `gtfrun` side by side over `testdata/cases` (68 scripts) and `testdata/cases2`; `testdata/deviations` holds the accepted differences; the golden library table checks the 747 stdlib macros; `pcre/` has its own differential and fuzz suite.
+gtfparser keeps its own interpreter test against real tf; it guards gtfparser releases, while the overhaul is gated by wpmu's `make compat` above: `scripts/difftest.py` drives real `tf` in a pseudo-terminal and `gtfrun` side by side over `testdata/cases` (68 scripts) and `testdata/cases2`; `testdata/deviations` holds the accepted differences; the golden library table checks the 747 stdlib macros; `pcre/` has its own differential and fuzz suite.
 
-- **Gate:** today's results are the baseline and must never regress, and agreement must stay at least 99%. Every accepted difference has a case in `testdata/deviations` and a row in `docs/deliberate-differences.md`; any new difference fails.
+- **gtfparser's bar:** its results must not regress across gtfparser releases, and agreement stays at least 99%. Every accepted difference has a case in `testdata/deviations` and a row in `docs/deliberate-differences.md`; any new difference fails.
 - **Follow-up, CI:** a GitHub Actions job in gtfparser and in wpmu that runs `difftest.py`, `GTF_TF_LIB=$TF_LIB go test -race .` and `doccheck.py` on every change. No CI runs it today.
 - **Follow-up, oracle (Q-TFS1):** pin stock TinyFugue built from `~/mush/clients/tinyfugue` at `42a33ea^`, the last commit before the squat patches, as a UTF-8 (WIDECHAR) build (`scripts/pcre_build_tfwide.sh`), cached by commit, after confirming its commits past 5.0b8 are bug fixes only; that list is recorded in the harness README. The patched TF never serves as the oracle.
 
 ### The feel suite (wpmu)
 
-Script output isn't the whole of TF. wpmu adds `testdata/feel/`: interactive scenarios run in real TF and in wpmu in a pseudo-terminal of fixed size, screens captured with `cmd/vtdump` and compared cell by cell after masking the clock.
+Script output isn't the whole of TF. wpmu adds `testdata/feel/`: interactive scenarios run in gtf@`dc4b40a` (goldens) and in wpmu in a pseudo-terminal of fixed size, screens captured with `cmd/vtdump` and compared cell by cell after masking the clock.
 
 - status line after connect, activity, `/fg`;
 - `--More--` paging and its keys;
@@ -335,7 +335,7 @@ New things (widget panes, images, CMCP screens, workspaces) appear only when a s
 
 ## Refactor steps
 
-1. **Hold the baseline.** The existing harness (`difftest.py`, `testdata/cases`, `testdata/deviations`, the golden table) is the gate; today's results are the baseline and every step below must keep them. Small follow-ups: a CI job (`.github/workflows/tf-compat.yml`) in gtfparser and in wpmu (plus the feel suite there), and the pinned stock oracle at `42a33ea^`.
+1. **Hold the baseline.** wpmu's `make compat` (goldens from gtf@`dc4b40a`, in CI) is the gate; every step below must keep it at zero unexpected differences.
 2. **gtfparser v0.0.14 (one release).** `extension.go`: `HookEvents`, validated against `hookTable`; `hooks.go`: lookup includes extension events; `terminal.go`: `/localecho` notifies a request, add `ConfirmLocalEcho`; `FileHost` at the seven open sites with the os fallback. Cases in `testdata/cases/hooks*.tf` unchanged; new unit tests for each. Tag, update `CORE-CHANGES.md`.
 3. **Create `waypointmu/lang/tf` from gtf's adapter** (R1): `gtf/internal/client/hosts.go` -> `host.go`; `attrs.go` -> `attrs.go`; the hook firing in `session.go` and `glue.go` -> `hooks.go`; `keys.go` and gtfparser's input editor (`in.Input()`, `client.go:161`) -> `input.go`; `restart*.go` state carry -> kept for wpmu's `/restart`; `client.go`'s `gtfparser.NewRunner` -> `loop.go` (schedule `RunDue` at `NextDue` on `core.Loop`).
 4. **Port only what gtf lacks from squatClientDaemon:** the multi-session event bus GUI heads need, `/log` into the logs directory, and the `/version` wording (`pkg/tfengine/extension.go` -> `ext.go`). Status rows and the world bridge are written on gtf's model, not copied from `tfengine/status.go` and `worlds.go`. `corehost.go`, `engine/host_tf.go` and `tfengine.Host` are deleted.

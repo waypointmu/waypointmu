@@ -42,17 +42,22 @@ func newWatchdog(c Clock, log *slog.Logger) *Watchdog {
 
 // Call is one timed call. End it when the call returns.
 type Call struct {
-	w      *Watchdog
-	name   string
+	w    *Watchdog
+	name string
+	soft atomic.Bool
+	hard atomic.Bool
+
+	// mu orders End against the overrun callbacks: once End returns, interrupt is never called,
+	// so an interrupt aimed at this call cannot land on the runtime's next call.
+	mu     sync.Mutex
+	ended  bool
 	timers []Timer
-	soft   atomic.Bool
-	hard   atomic.Bool
-	ended  atomic.Bool
 }
 
 // Begin starts timing a call. interrupt must be safe to call from any goroutine (QuickJS's
 // interrupt flag, a cancel func for gopher-lua's context); it is called at most once, on a hard
-// overrun. onSoft, if not nil, is called once on a soft overrun, after the overrun is logged.
+// overrun, and never after End has returned; it must be quick and must not call End. onSoft, if not
+// nil, is called once on a soft overrun, after the overrun is logged.
 func (w *Watchdog) Begin(name string, lim CallLimits, interrupt func(), onSoft func()) *Call {
 	c := &Call{w: w, name: name}
 	w.mu.Lock()
@@ -62,9 +67,14 @@ func (w *Watchdog) Begin(name string, lim CallLimits, interrupt func(), onSoft f
 	}
 	w.calls[c] = struct{}{}
 	w.mu.Unlock()
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	if lim.Soft > 0 {
 		c.timers = append(c.timers, w.clock.AfterFunc(lim.Soft, func() {
-			if c.ended.Load() || !c.soft.CompareAndSwap(false, true) {
+			c.mu.Lock()
+			fire := !c.ended && c.soft.CompareAndSwap(false, true)
+			c.mu.Unlock()
+			if !fire {
 				return
 			}
 			w.log.Warn("script call over its soft limit", "call", name, "limit", lim.Soft)
@@ -75,11 +85,13 @@ func (w *Watchdog) Begin(name string, lim CallLimits, interrupt func(), onSoft f
 	}
 	if lim.Hard > 0 && interrupt != nil {
 		c.timers = append(c.timers, w.clock.AfterFunc(lim.Hard, func() {
-			if c.ended.Load() || !c.hard.CompareAndSwap(false, true) {
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			if c.ended || !c.hard.CompareAndSwap(false, true) {
 				return
 			}
 			w.log.Warn("script call interrupted at its hard limit", "call", name, "limit", lim.Hard)
-			interrupt()
+			interrupt() // under mu: End cannot return while it runs
 		}))
 	}
 	return c
@@ -87,10 +99,15 @@ func (w *Watchdog) Begin(name string, lim CallLimits, interrupt func(), onSoft f
 
 // End stops timing. It reports whether the call ran over its hard limit (and was interrupted).
 func (c *Call) End() (interrupted bool) {
-	if !c.ended.CompareAndSwap(false, true) {
+	c.mu.Lock()
+	if c.ended {
+		c.mu.Unlock()
 		return c.hard.Load()
 	}
-	for _, t := range c.timers {
+	c.ended = true
+	timers := c.timers
+	c.mu.Unlock()
+	for _, t := range timers {
 		t.Stop()
 	}
 	c.w.mu.Lock()
