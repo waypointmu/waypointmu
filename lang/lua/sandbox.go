@@ -96,7 +96,7 @@ func (r *Runtime) newState() *glua.LState {
 	osT.RawSetString("difftime", osOrig.RawGetString("difftime"))
 	osT.RawSetString("time", L.NewFunction(func(L *glua.LState) int {
 		if L.GetTop() == 0 {
-			L.Push(glua.LNumber(r.host.Now().Unix()))
+			L.Push(glua.LNumber(r.clock.Now().Unix()))
 			return 1
 		}
 		L.Push(origTime)
@@ -110,7 +110,7 @@ func (r *Runtime) newState() *glua.LState {
 		if L.GetTop() >= 2 {
 			ts = L.CheckInt64(2)
 		} else {
-			ts = r.host.Now().Unix()
+			ts = r.clock.Now().Unix()
 		}
 		L.Push(origDate)
 		L.Push(glua.LString(f))
@@ -119,7 +119,7 @@ func (r *Runtime) newState() *glua.LState {
 		return 1
 	}))
 	osT.RawSetString("clock", L.NewFunction(func(L *glua.LState) int {
-		L.Push(glua.LNumber(r.host.Now().Sub(r.started).Seconds()))
+		L.Push(glua.LNumber(r.clock.Now().Sub(r.started).Seconds()))
 		return 1
 	}))
 	r.libs["os"] = osT
@@ -228,6 +228,6 @@ func (r *Runtime) newEnv(name, dir string) *scriptEnv {
 
 // now exposes the host clock as float seconds.
 func (r *Runtime) nowSeconds() float64 {
-	t := r.host.Now()
+	t := r.clock.Now()
 	return float64(t.UnixNano()) / float64(time.Second)
 }

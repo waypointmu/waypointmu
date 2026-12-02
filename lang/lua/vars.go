@@ -18,7 +18,7 @@ func (r *Runtime) checkVarKey(k string) error {
 	return nil
 }
 
-// setVar stores v (JSON-compatible). nil deletes. Caller holds mu.
+// setVar stores v (JSON-compatible). nil deletes. Runs on the engine loop.
 func (r *Runtime) setVar(k string, v any) error {
 	if err := r.checkVarKey(k); err != nil {
 		return err
@@ -53,15 +53,11 @@ func (r *Runtime) setVar(k string, v any) error {
 
 // SetVar sets a variable from Go (nil deletes it).
 func (r *Runtime) SetVar(key string, v any) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
 	return r.setVar(key, v)
 }
 
 // GetVar returns a deep copy of a variable.
 func (r *Runtime) GetVar(key string) (any, bool) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
 	v, ok := r.vars[key]
 	if !ok {
 		return nil, false
@@ -78,8 +74,6 @@ func deepCopy(v any) any {
 
 // Vars returns a deep copy of the whole store.
 func (r *Runtime) Vars() map[string]any {
-	r.mu.Lock()
-	defer r.mu.Unlock()
 	out := make(map[string]any, len(r.vars))
 	for k, v := range r.vars {
 		out[k] = deepCopy(v)
@@ -89,8 +83,6 @@ func (r *Runtime) Vars() map[string]any {
 
 // ExportVars serialises the store as a JSON object (keys sorted).
 func (r *Runtime) ExportVars() ([]byte, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
 	return json.Marshal(r.vars)
 }
 
@@ -101,8 +93,6 @@ func (r *Runtime) ImportVars(data []byte) error {
 	if err := json.Unmarshal(data, &in); err != nil {
 		return fmt.Errorf("lua: import vars: %w", err)
 	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
 	saved := r.vars
 	r.vars = map[string]any{}
 	for k, v := range in {

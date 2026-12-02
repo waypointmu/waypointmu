@@ -2,6 +2,7 @@ package lua
 
 import (
 	"errors"
+	"github.com/itsnotyoutoday/waypointmu/core"
 	"time"
 
 	"github.com/itsnotyoutoday/waypointmu/swp/proto"
@@ -27,46 +28,85 @@ func (l LogLevel) String() string {
 	return "info"
 }
 
-// Host is everything a script may touch. The engine adapts its real services
-// to this interface; tests use a fake. All methods are called with the
-// Runtime lock held (see the package documentation).
+// Host is everything a script may touch: the engine adapts its real services to it; tests use a
+// fake. It is split the way lang/tf's Client is, into small pieces keyed by world. Every method is
+// called on the engine loop (core.Loop), from inside a Lua call; a Host method may call back into
+// the Runtime on the same goroutine (TF's /lua reaching a Lua call already running), which runs as
+// a nested call sharing the outer call's budget.
 type Host interface {
-	// Send sends one line of input to the named world's connection.
-	Send(world, text string) error
+	Output
+	World
+	Files
+	TF
+}
+
+// Output puts text and notices in front of the player.
+type Output interface {
 	// Echo displays spans locally in the named world's output (not sent).
 	Echo(world string, spans []proto.Span)
 	// Notify raises a user notification.
 	Notify(title, body string)
-	// Log records a script message. plugin is the originating plugin or
-	// script name ("" when unknown). Script errors arrive with LogError.
+	// Log records a script message. plugin is the originating plugin or script name ("" when
+	// unknown). Script errors arrive with LogError.
 	Log(level LogLevel, plugin, text string)
-	// Now is the injectable clock used for squat.now(), os.time and os.date.
-	Now() time.Time
-	// Schedule arranges for fn to be called once after d on any goroutine and
-	// returns a cancel function. The Runtime serialises fn with all other
-	// Lua execution. cancel must not block on a running fn.
-	Schedule(d time.Duration, fn func()) (cancel func())
-	// RunTF runs one line of TinyFugue input in the sibling TF engine.
-	RunTF(world, line string) error
+}
+
+// World reaches connections and the engine's timers.
+type World interface {
+	// Send sends one line of input to the named world's connection.
+	Send(world, text string) error
 	// WorldName maps a world id (as passed to OnLine etc.) to a display name.
 	WorldName(world string) string
-	// ReadScript reads a script file by slash-separated name relative to the
-	// scripts root (used by LoadFile, plugin loading and require).
+	// Schedule arranges for fn to run once, on the engine loop, after d (core.Loop.After), and
+	// returns a cancel function.
+	Schedule(d time.Duration, fn func()) (cancel func())
+}
+
+// Files reads the script root. The later vfs package (permission-checked, a private folder per
+// package) implements it; today the engine adapts its script directory.
+type Files interface {
+	// ReadScript reads a script file by slash-separated name relative to the scripts root (used by
+	// LoadFile, plugin loading and require).
 	ReadScript(name string) ([]byte, error)
-	// ListScripts lists all script-root files as slash-separated names
-	// (e.g. "heal.lua", "combat/plugin.json", "combat/main.lua").
+	// ListScripts lists all script-root files as slash-separated names (e.g. "heal.lua",
+	// "combat/plugin.json", "combat/main.lua").
 	ListScripts() ([]string, error)
+}
+
+// TF runs TinyFugue code for wpmu.tf. lang/tf provides it (wpmu.tf.eval); lang/lua does not
+// import lang/tf (lang/* packages never import each other).
+type TF interface {
+	// RunTF runs one line of TinyFugue input for world.
+	RunTF(world, line string) error
+}
+
+// Clock is the time source for wpmu.now, os.time and os.date: core.Clock satisfies it.
+type Clock interface {
+	Now() time.Time
+}
+
+// Limits are the wall-clock limits per kind of call, enforced by Options.Watchdog.
+type Limits struct {
+	Handler core.CallLimits // triggers, events, timers, widget handlers
+	Alias   core.CallLimits // alias handlers for typed input, the console (/lua)
+	Load    core.CallLimits // a script, plugin or package top-level chunk
 }
 
 // Options tunes a Runtime. The zero value is usable; zero fields take the
 // defaults noted.
 type Options struct {
-	// MaxInstructions per Lua call (default 5,000,000). Counted per VM
-	// instruction of the main thread. Set negative to disable.
+	// MaxInstructions per Lua call (default 50,000,000; docs/design/07-lua-mudlet.md). Counted
+	// per VM instruction of the main thread. Set negative to disable.
 	MaxInstructions int64
-	// Timeout is the wall-clock limit per Lua call (default 500ms). Real time,
-	// not Host.Now. Negative disables.
-	Timeout time.Duration
+	// Clock is the time source for scripts (default core.RealClock).
+	Clock Clock
+	// Watchdog enforces Limits in wall-clock time (core.Loop.Watchdog()). Nil means no wall-clock
+	// limit (the instruction and heap budgets still apply).
+	Watchdog *core.Watchdog
+	// Limits per kind of call (default core.DefaultLimits: handlers soft 100 ms / hard 1 s,
+	// aliases 5 s, loads 5 s). A zero Limits value takes the defaults; set Limits.Handler etc.
+	// to override one kind.
+	Limits Limits
 	// MaxHeapGrowth is the process heap growth, in bytes, tolerated during one
 	// call before it is aborted (default 128 MiB). A heuristic: other goroutines'
 	// allocations count too. Negative disables.
@@ -86,17 +126,19 @@ type Options struct {
 	MaxVarBytes int
 	MaxVars     int
 	// OnVar, if set, is called after a variable is set or deleted (value nil), by a script or from Go.
-	// It runs with the Runtime's lock held: it must not call back into the Runtime, and should hand
-	// the change on (a channel, a queue) and return.
+	// It runs on the engine loop, inside the call that changed the variable.
 	OnVar func(name string, value any)
 }
 
 func (o Options) withDefaults() Options {
 	if o.MaxInstructions == 0 {
-		o.MaxInstructions = 5_000_000
+		o.MaxInstructions = 50_000_000
 	}
-	if o.Timeout == 0 {
-		o.Timeout = 500 * time.Millisecond
+	if o.Clock == nil {
+		o.Clock = core.RealClock{}
+	}
+	if o.Limits == (Limits{}) {
+		o.Limits = Limits{Handler: core.DefaultLimits.Handler, Alias: core.DefaultLimits.Alias, Load: core.DefaultLimits.Load}
 	}
 	if o.MaxHeapGrowth == 0 {
 		o.MaxHeapGrowth = 128 << 20

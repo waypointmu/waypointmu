@@ -10,34 +10,28 @@ import (
 
 // budget is a context.Context handed to gopher-lua via SetContext. The VM
 // polls ctx.Done() once per executed instruction on the main thread, so Done()
-// doubles as the instruction counter. A timer enforces the wall-clock limit
-// (which also covers coroutine threads, whose child contexts derive from this
-// one but do not call our Done() per instruction).
+// doubles as the instruction counter. The wall-clock limit is the engine's watchdog
+// (core.Watchdog), which trips this budget from its own goroutine on a hard overrun; that also
+// covers coroutine threads, whose child contexts derive from this one.
 //
 // Not enforced (documented limits): a single long-running Go builtin
 // (a pathological string pattern match, huge string.format width) is not
 // interruptible until it returns; the instruction counter only ticks in Lua
 // code. Wall-clock expiry still marks the call failed afterwards.
 type budget struct {
-	n        atomic.Int64
-	max      int64
-	heapMax  int64
-	heap0    uint64
-	done     chan struct{}
-	once     sync.Once
-	errMu    sync.Mutex
-	err      error
-	timer    *time.Timer
-	sample   []metrics.Sample
-	deadline time.Time
+	n       atomic.Int64
+	max     int64
+	heapMax int64
+	heap0   uint64
+	done    chan struct{}
+	once    sync.Once
+	errMu   sync.Mutex
+	err     error
+	sample  []metrics.Sample
 }
 
 func newBudget(o Options) *budget {
 	b := &budget{max: o.MaxInstructions, heapMax: o.MaxHeapGrowth, done: make(chan struct{})}
-	if o.Timeout > 0 {
-		b.deadline = time.Now().Add(o.Timeout)
-		b.timer = time.AfterFunc(o.Timeout, func() { b.trip(ErrTimeout) })
-	}
 	if o.MaxHeapGrowth > 0 {
 		b.sample = []metrics.Sample{{Name: "/memory/classes/heap/objects:bytes"}}
 		b.heap0 = b.heapBytes()
@@ -69,16 +63,13 @@ func (b *budget) tripped() error {
 	return b.err
 }
 
-// stop releases the timer and any goroutines watching Done().
+// stop releases any goroutines watching Done().
 func (b *budget) stop() {
-	if b.timer != nil {
-		b.timer.Stop()
-	}
 	b.once.Do(func() { close(b.done) })
 }
 
-// Deadline implements context.Context.
-func (b *budget) Deadline() (time.Time, bool) { return b.deadline, !b.deadline.IsZero() }
+// Deadline implements context.Context. There is none here: the watchdog enforces wall time.
+func (b *budget) Deadline() (time.Time, bool) { return time.Time{}, false }
 
 // Done implements context.Context and is the instruction counter.
 func (b *budget) Done() <-chan struct{} {

@@ -53,8 +53,6 @@ func ParseManifest(data []byte) (Manifest, error) {
 // are isolated per plugin: a failing plugin is reported via Host.Log and in
 // the returned PluginInfo, and the others still load. Reload repeats this.
 func (r *Runtime) LoadPlugins() ([]PluginInfo, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
 	if r.closed {
 		return nil, ErrClosed
 	}
@@ -64,8 +62,6 @@ func (r *Runtime) LoadPlugins() ([]PluginInfo, error) {
 
 // Plugins returns the status of the plugins from the last load.
 func (r *Runtime) Plugins() []PluginInfo {
-	r.mu.Lock()
-	defer r.mu.Unlock()
 	return append([]PluginInfo(nil), r.plugins...)
 }
 

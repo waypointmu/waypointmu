@@ -18,8 +18,8 @@ type timerRec struct {
 	removed bool
 }
 
-// apiTimer implements squat.timer{every=s, count=n, fn=f, world=w} and
-// squat.after(seconds, fn). Timers go through Host.Schedule, so the host owns
+// apiTimer implements wpmu.timer{every=s, count=n, fn=f, world=w} and
+// wpmu.after(seconds, fn). Timers go through Host.Schedule, so the host owns
 // the clock; the world is captured at creation.
 func (r *Runtime) apiTimer(L *glua.LState, so *scriptEnv, once bool) int {
 	var secs float64
@@ -68,20 +68,18 @@ func (r *Runtime) apiTimer(L *glua.LState, so *scriptEnv, once bool) int {
 	return 1
 }
 
-// arm schedules the next tick. Caller holds mu.
+// arm schedules the next tick. Runs on the engine loop.
 func (r *Runtime) arm(tr *timerRec) {
 	gen := r.gen
 	tr.cancel = r.host.Schedule(tr.every, func() { r.fire(tr, gen) })
 }
 
-// fire is the Host.Schedule callback; it may run on any goroutine.
+// fire is the Host.Schedule callback; it runs on the engine loop.
 func (r *Runtime) fire(tr *timerRec, gen uint64) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
 	if r.closed || r.gen != gen || tr.removed {
 		return
 	}
-	_, _ = r.call(tr.owner, tr.world, true, tr.fn, 0)
+	_, _ = r.call(r.opts.Limits.Handler, tr.owner, tr.world, true, tr.fn, 0)
 	if tr.removed || r.closed || r.gen != gen {
 		return
 	}

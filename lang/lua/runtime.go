@@ -3,8 +3,8 @@ package lua
 import (
 	"errors"
 	"fmt"
+	"github.com/itsnotyoutoday/waypointmu/core"
 	"strings"
-	"sync"
 	"time"
 
 	glua "github.com/yuin/gopher-lua"
@@ -24,14 +24,14 @@ type unit struct {
 	src  string
 }
 
-// Runtime is one sandboxed Lua state plus its handler registry. Create it with
-// New. All methods are safe for concurrent use; execution is serialised (see
-// the package documentation).
+// Runtime is one sandboxed Lua state plus its handler registry: one per world (see Worlds).
+// Create it with New. It is owned by the engine loop: every method must be called on the loop
+// goroutine (core.Loop), and Host methods are called back on it; nothing here takes a lock.
 type Runtime struct {
-	host Host
-	opts Options
+	host  Host
+	opts  Options
+	clock Clock
 
-	mu      sync.Mutex
 	L       *glua.LState
 	closed  bool
 	gen     uint64
@@ -56,15 +56,16 @@ type Runtime struct {
 
 // New creates a Runtime. host must not be nil.
 func New(host Host, opts Options) *Runtime {
-	r := &Runtime{host: host, opts: opts.withDefaults(), vars: map[string]any{}}
+	o := opts.withDefaults()
+	r := &Runtime{host: host, opts: o, clock: o.Clock, vars: map[string]any{}}
 	r.reset()
 	return r
 }
 
 // reset (re)creates the Lua state and clears all registries except vars/units.
-// Caller holds mu (or is the constructor).
+// Runs on the engine loop (or is the constructor).
 func (r *Runtime) reset() {
-	r.started = r.host.Now()
+	r.started = r.clock.Now()
 	r.L = r.newState()
 	r.rules = nil
 	r.timers = map[int]*timerRec{}
@@ -74,7 +75,7 @@ func (r *Runtime) reset() {
 	r.gen++
 }
 
-// teardown cancels timers and closes the state. Caller holds mu.
+// teardown cancels timers and closes the state. Runs on the engine loop.
 func (r *Runtime) teardown() {
 	for _, t := range r.timers {
 		t.removed = true
@@ -92,8 +93,6 @@ func (r *Runtime) teardown() {
 // Close stops all timers and releases the Lua state. Further calls are no-ops
 // (OnLine returns the input unchanged).
 func (r *Runtime) Close() {
-	r.mu.Lock()
-	defer r.mu.Unlock()
 	if r.closed {
 		return
 	}
@@ -106,8 +105,6 @@ func (r *Runtime) Close() {
 // state and re-runs every previously loaded script and the plugin set. The
 // variable store is kept.
 func (r *Runtime) Reload() error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
 	if r.closed {
 		return ErrClosed
 	}
@@ -136,14 +133,21 @@ func (r *Runtime) logf(level LogLevel, owner, format string, a ...any) {
 	r.host.Log(level, owner, fmt.Sprintf(format, a...))
 }
 
-// call runs fn under a fresh budget with panic recovery. Caller holds mu.
+// call runs fn under a fresh budget with panic recovery. Runs on the engine loop.
 // Errors are logged through Host.Log and returned. At most one result is
 // returned (nret 0 or 1).
-func (r *Runtime) call(owner, world string, live bool, fn *glua.LFunction, nret int, args ...glua.LValue) (ret glua.LValue, err error) {
+func (r *Runtime) call(lim core.CallLimits, owner, world string, live bool, fn *glua.LFunction, nret int, args ...glua.LValue) (ret glua.LValue, err error) {
 	if r.closed {
 		return glua.LNil, ErrClosed
 	}
+	if r.running {
+		return r.nestedCall(owner, world, live, fn, nret, args...)
+	}
 	b := newBudget(r.opts)
+	if r.opts.Watchdog != nil {
+		wc := r.opts.Watchdog.Begin("lua:"+owner, lim, func() { b.trip(ErrTimeout) }, nil)
+		defer wc.End()
+	}
 	prev, prevRunning := r.cur, r.running
 	r.cur = callCtx{world: world, live: live, owner: owner}
 	r.running = true
@@ -203,7 +207,7 @@ func (r *Runtime) runIn(so *scriptEnv, chunk, src string) error {
 		return err
 	}
 	fn.Env = so.env
-	_, err = r.call(so.name, "", true, fn, 0)
+	_, err = r.call(r.opts.Limits.Load, so.name, "", true, fn, 0)
 	return err
 }
 
@@ -232,8 +236,6 @@ func (r *Runtime) addUnit(u unit) {
 // removed). Errors are returned and also reported via Host.Log. The script is
 // remembered and re-run by Reload.
 func (r *Runtime) LoadString(name, src string) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
 	if r.closed {
 		return ErrClosed
 	}
@@ -244,8 +246,6 @@ func (r *Runtime) LoadString(name, src string) error {
 // Unload removes a script loaded with LoadString: its handlers, timers and rules go, and Reload no longer
 // re-runs it. Unknown names are ignored.
 func (r *Runtime) Unload(name string) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
 	if r.closed {
 		return
 	}
@@ -263,8 +263,6 @@ func (r *Runtime) Unload(name string) {
 // LoadFile reads name through Host.ReadScript and runs it like LoadString.
 // Reload re-reads the file.
 func (r *Runtime) LoadFile(name string) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
 	if r.closed {
 		return ErrClosed
 	}
@@ -275,8 +273,6 @@ func (r *Runtime) LoadFile(name string) error {
 // Exec runs code in the persistent "console" environment (the REPL behind a
 // `/lua` command) as live input for world, under the usual budget.
 func (r *Runtime) Exec(world, code string) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
 	if r.closed {
 		return ErrClosed
 	}
@@ -289,29 +285,39 @@ func (r *Runtime) Exec(world, code string) error {
 		return err
 	}
 	fn.Env = r.console.env
-	_, err = r.call("console", world, true, fn, 0)
+	_, err = r.call(r.opts.Limits.Alias, "console", world, true, fn, 0)
 	return err
 }
 
-// ExecInCallback runs code in the console environment from inside a Host
-// callback made by the running script (the TF `/lua` command reached through
-// squat.tf -> Host.RunTF). It must be called synchronously on the goroutine
-// that is inside that Host method; it does not take the lock and shares the
-// outer call's budget. It returns an error if no script is running.
-func (r *Runtime) ExecInCallback(code string) error {
-	if !r.running {
-		return errors.New("lua: ExecInCallback outside a running script")
+// nestedCall runs fn inside the call already running: a Host method the script called (wpmu.tf)
+// reached back into this Runtime on the same goroutine (TF's /lua). It shares the outer call's
+// budget and watchdog deadline. Before the engine loop this needed ExecInCallback and a lock-free
+// side door; on the loop it is an ordinary call.
+func (r *Runtime) nestedCall(owner, world string, live bool, fn *glua.LFunction, nret int, args ...glua.LValue) (glua.LValue, error) {
+	prev := r.cur
+	r.cur = callCtx{world: world, live: live, owner: owner}
+	L := r.L
+	top := L.GetTop()
+	defer func() {
+		if L.GetTop() > top+nret {
+			L.SetTop(top + nret)
+		}
+		r.cur = prev
+	}()
+	L.Push(fn)
+	for _, a := range args {
+		L.Push(a)
 	}
-	if r.console == nil {
-		r.console = r.newEnv("console", "")
+	if err := L.PCall(len(args), nret, nil); err != nil {
+		r.logf(LogError, owner, "%v", err)
+		return glua.LNil, err
 	}
-	fn, err := r.L.Load(strings.NewReader(code), "=console")
-	if err != nil {
-		return err
+	ret := glua.LValue(glua.LNil)
+	if nret > 0 {
+		ret = L.Get(-1)
+		L.Pop(1)
 	}
-	fn.Env = r.console.env
-	r.L.Push(fn)
-	return r.L.PCall(0, 0, nil)
+	return ret, nil
 }
 
 // worldMatches reports whether rule filter w names world id.

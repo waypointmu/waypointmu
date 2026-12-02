@@ -2,6 +2,7 @@ package lua
 
 import (
 	"encoding/json"
+	"github.com/itsnotyoutoday/waypointmu/core"
 	"reflect"
 	"strings"
 	"testing"
@@ -397,7 +398,7 @@ type reentrantTF struct{ *fakeHost }
 func (f *reentrantTF) RunTF(w, l string) error {
 	f.tf = append(f.tf, w+":"+l)
 	if strings.HasPrefix(l, "/lua ") {
-		return f.rt.ExecInCallback(strings.TrimPrefix(l, "/lua "))
+		return f.rt.Exec(w, strings.TrimPrefix(l, "/lua ")) // a nested call on the loop: no side door needed
 	}
 	return nil
 }
@@ -528,20 +529,23 @@ func TestClosedRuntime(t *testing.T) {
 	r.Close()
 }
 
-func TestConcurrentTimersAndLines(t *testing.T) {
+// The runtime is loop-owned: timer ticks, game lines and typed input all arrive as work posted to
+// one core.Loop and run on its goroutine, interleaved, never concurrently.
+func TestTimersAndLinesInterleaveOnTheLoop(t *testing.T) {
 	r, h := newRT(t, Options{})
-	mustLoad(t, r, `squat.timer{every = 0.05, fn = function() squat.var.set("a", squat.now()) end}
-	  squat.trigger{match = "*", fn = function() squat.var.set("b", 1) end}`)
-	done := make(chan struct{})
-	go func() {
-		for i := 0; i < 50; i++ {
-			h.advance(50 * time.Millisecond)
-		}
-		close(done)
-	}()
-	for i := 0; i < 200; i++ {
-		r.OnLine("w", line("x"), true)
-		r.OnInput("w", "y")
+	mustLoad(t, r, `squat.timer{every = 0.05, fn = function() squat.var.set("ticks", (squat.var.get("ticks") or 0) + 1) end}
+	  squat.trigger{match = "*", fn = function() squat.var.set("lines", (squat.var.get("lines") or 0) + 1) end}`)
+	l := core.NewLoop(core.LoopOptions{})
+	t.Cleanup(func() { _ = l.Close() })
+	for i := 0; i < 50; i++ {
+		l.Post(1, func() { r.OnLine("w", line("x"), true); r.OnInput("w", "y") })
+		l.Post(2, func() { h.advance(50 * time.Millisecond) })
 	}
-	<-done
+	l.RunUntilIdle()
+	if v, _ := r.GetVar("ticks"); v != 50.0 {
+		t.Fatalf("ticks = %v", v)
+	}
+	if v, _ := r.GetVar("lines"); v != 50.0 {
+		t.Fatalf("lines = %v", v)
+	}
 }

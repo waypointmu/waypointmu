@@ -106,7 +106,7 @@ func TestRunawayLoopAborts(t *testing.T) {
 		"sort cmp":   `local t = {} for i=1,2000 do t[i]=-i end table.sort(t, function(a,b) while true do end end)`,
 	} {
 		t.Run(name, func(t *testing.T) {
-			r, h := newRT(t, Options{MaxInstructions: 200000, Timeout: 300 * time.Millisecond})
+			r, h := newRT(t, wall(t, 300*time.Millisecond, Options{MaxInstructions: 200000}))
 			start := time.Now()
 			err := r.LoadString("t", src)
 			if err == nil {
@@ -130,12 +130,12 @@ func TestRunawayLoopAborts(t *testing.T) {
 }
 
 func TestBudgetErrorKinds(t *testing.T) {
-	r, _ := newRT(t, Options{MaxInstructions: 10000, Timeout: -1})
+	r, _ := newRT(t, Options{MaxInstructions: 10000})
 	err := r.LoadString("t", `while true do end`)
 	if err == nil || !strings.Contains(err.Error(), ErrBudget.Error()) {
 		t.Fatalf("want budget error, got %v", err)
 	}
-	r2, _ := newRT(t, Options{MaxInstructions: -1, Timeout: 50 * time.Millisecond})
+	r2, _ := newRT(t, wall(t, 50*time.Millisecond, Options{MaxInstructions: -1}))
 	err = r2.LoadString("t", `while true do end`)
 	if err == nil || !strings.Contains(err.Error(), ErrTimeout.Error()) {
 		t.Fatalf("want timeout error, got %v", err)
@@ -173,7 +173,7 @@ func TestPanicRecovery(t *testing.T) {
 }
 
 func TestHugeAllocationAborts(t *testing.T) {
-	r, _ := newRT(t, Options{MaxInstructions: -1, Timeout: 2 * time.Second, MaxHeapGrowth: 32 << 20, MaxStringRep: 1 << 20})
+	r, _ := newRT(t, wall(t, 2*time.Second, Options{MaxInstructions: -1, MaxHeapGrowth: 32 << 20, MaxStringRep: 1 << 20}))
 	err := r.LoadString("t", `local t = {} while true do t[#t+1] = {1,2,3,4,5,6,7,8} end`)
 	if err == nil {
 		t.Fatal("expected abort")

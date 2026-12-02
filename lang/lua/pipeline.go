@@ -40,8 +40,6 @@ func (s *lineState) setSpans(sp []proto.Span) {
 // processing by returning {stop=true}.
 func (r *Runtime) OnLine(world string, line proto.Line, live bool) LineResult {
 	st := &lineState{spans: line.Spans, text: line.Plain()}
-	r.mu.Lock()
-	defer r.mu.Unlock()
 	if r.closed {
 		return LineResult{Spans: line.Spans}
 	}
@@ -92,7 +90,7 @@ func (r *Runtime) runTrigger(ru *rule, world string, prompt, live bool, st *line
 	m := matchTable(L, ru.re, st.text, idx, world, live)
 	m.RawSetString("spans", spansToLua(L, st.spans))
 	m.RawSetString("prompt", glua.LBool(prompt))
-	ret, err := r.call(ru.owner, world, live, ru.fn, 1, m)
+	ret, err := r.call(r.opts.Limits.Handler, ru.owner, world, live, ru.fn, 1, m)
 	if err != nil {
 		return
 	}
@@ -114,7 +112,7 @@ func (r *Runtime) runLineHandler(ru *rule, world string, prompt, live bool, st *
 		st.tbl.RawSetString("text", glua.LString(st.text))
 		st.dirty = false
 	}
-	ret, err := r.call(ru.owner, world, live, ru.fn, 1, st.tbl)
+	ret, err := r.call(r.opts.Limits.Handler, ru.owner, world, live, ru.fn, 1, st.tbl)
 	if err != nil {
 		return
 	}
@@ -161,8 +159,6 @@ func (r *Runtime) absorb(owner string, v glua.LValue, st *lineState) {
 // input (the engine must then not send it). An alias handles input unless its
 // function returns false; an input handler handles it by returning true.
 func (r *Runtime) OnInput(world, text string) (handled bool) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
 	if r.closed {
 		return false
 	}
@@ -180,7 +176,7 @@ func (r *Runtime) OnInput(world, text string) (handled bool) {
 				continue
 			}
 			m := matchTable(L, ru.re, text, idx, world, true)
-			ret, err := r.call(ru.owner, world, true, ru.fn, 1, m)
+			ret, err := r.call(r.opts.Limits.Alias, ru.owner, world, true, ru.fn, 1, m)
 			if err != nil || ret != glua.LFalse {
 				return true
 			}
@@ -189,7 +185,7 @@ func (r *Runtime) OnInput(world, text string) (handled bool) {
 		t := L.CreateTable(0, 2)
 		t.RawSetString("text", glua.LString(text))
 		t.RawSetString("world", glua.LString(world))
-		ret, err := r.call(ru.owner, world, true, ru.fn, 1, t)
+		ret, err := r.call(r.opts.Limits.Alias, ru.owner, world, true, ru.fn, 1, t)
 		if err == nil && ret == glua.LTrue {
 			return true
 		}
@@ -222,8 +218,6 @@ func (r *Runtime) FireEvent(name string, payload any) {
 // FireEventFor is FireEvent with an explicit world and live flag. With
 // live=false handlers run with side-effect APIs disabled.
 func (r *Runtime) FireEventFor(world, name string, payload any, live bool) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
 	if r.closed {
 		return
 	}
@@ -236,6 +230,6 @@ func (r *Runtime) FireEventFor(world, name string, payload any, live bool) {
 		if ru.removed || (ru.world != "" && !r.worldMatches(ru.world, world)) {
 			continue
 		}
-		_, _ = r.call(ru.owner, world, live, ru.fn, 0, arg)
+		_, _ = r.call(r.opts.Limits.Handler, ru.owner, world, live, ru.fn, 0, arg)
 	}
 }

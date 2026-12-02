@@ -2,6 +2,7 @@ package lua
 
 import (
 	"fmt"
+	"github.com/itsnotyoutoday/waypointmu/core"
 	"sort"
 	"strings"
 	"sync"
@@ -139,6 +140,9 @@ func (h *fakeHost) logText() string {
 func newRT(t *testing.T, opts Options) (*Runtime, *fakeHost) {
 	t.Helper()
 	h := newFakeHost()
+	if opts.Clock == nil {
+		opts.Clock = h
+	}
 	r := New(h, opts)
 	h.rt = r
 	t.Cleanup(r.Close)
@@ -154,4 +158,15 @@ func mustLoad(t *testing.T, r *Runtime, src string) {
 
 func line(text string) proto.Line {
 	return proto.Line{T: proto.TLine, Kind: proto.KindGame, Spans: []proto.Span{{S: text}}}
+}
+
+// wall gives o a real watchdog (from a core.Loop) that interrupts every kind of call after d.
+func wall(t *testing.T, d time.Duration, o Options) Options {
+	t.Helper()
+	l := core.NewLoop(core.LoopOptions{})
+	t.Cleanup(func() { _ = l.Close() })
+	o.Watchdog = l.Watchdog()
+	lim := core.CallLimits{Hard: d}
+	o.Limits = Limits{Handler: lim, Alias: lim, Load: lim}
+	return o
 }
