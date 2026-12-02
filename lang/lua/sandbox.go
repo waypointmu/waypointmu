@@ -149,7 +149,7 @@ type scriptEnv struct {
 // newEnv creates a fresh environment table: cloned libraries (so a script
 // altering `string` or `table` cannot affect others), the safe base functions,
 // env-bound loadstring/load, a controlled require, a logging print and the
-// plugin's own `squat` API table.
+// plugin's own `wpmu` API table (also reachable as the deprecated `squat`).
 func (r *Runtime) newEnv(name, dir string) *scriptEnv {
 	L := r.L
 	so := &scriptEnv{name: name, dir: dir, modules: map[string]glua.LValue{}, loading: map[string]bool{}}
@@ -222,7 +222,9 @@ func (r *Runtime) newEnv(name, dir string) *scriptEnv {
 		return 1
 	}))
 	env.RawSetString("require", L.NewFunction(r.requireFn(so)))
-	env.RawSetString("squat", r.buildSquat(so))
+	api := r.buildAPI(so)
+	env.RawSetString("wpmu", api)
+	env.RawSetString("squat", api) // deprecated alias for scripts written for squatClient; same table
 	return so
 }
 

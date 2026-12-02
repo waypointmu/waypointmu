@@ -4,8 +4,8 @@ import (
 	glua "github.com/yuin/gopher-lua"
 )
 
-// squat.ui: windows and panels a script opens on demand. The runtime only keeps them as data (the variable
-// "ui.windows", a map from id to spec); the SquatClient window draws them (docs/LAYOUTS.md, <LuaUI />).
+// wpmu.ui: windows and panels a script opens on demand. The runtime only keeps them as data (the variable
+// "ui.windows", a map from id to spec); the GUI front end draws them; they become widget-tree nodes (docs/design/04-widget-display-standard.md).
 // A spec is a table: id, title, kind ("window" floats, "panel" docks), x/y/w/h or dock, and body, a tree of
 // nodes {type = "column"|"row"|"text"|"heading"|"table"|"list"|"button"|"gauge"|"input"|"tabs"|...,
 // children = {...}, ...props}. Buttons carry send = "text" — the text goes through the normal input

@@ -7,9 +7,9 @@ import (
 // regexTable builds wpmu.regex. Patterns use PCRE2 syntax (gtfparser/pcre): backreferences,
 // lookaround, atomic groups and possessive quantifiers work, as in Mudlet.
 //
-//	squat.regex.match(pattern, text)       -> captures table or nil
-//	squat.regex.test(pattern, text)        -> boolean
-//	squat.regex.replace(pattern, text, rp) -> string (rp uses $1, ${name})
+//	wpmu.regex.match(pattern, text)       -> captures table or nil
+//	wpmu.regex.test(pattern, text)        -> boolean
+//	wpmu.regex.replace(pattern, text, rp) -> string (rp uses $1, ${name})
 //
 // match returns m[0] (whole match), m[1..n] (groups; "" when a group did not
 // participate) and m.named[name].

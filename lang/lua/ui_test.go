@@ -5,9 +5,9 @@ import "testing"
 func TestUIWindows(t *testing.T) {
 	r, _ := newRT(t, Options{})
 	if err := r.LoadString("a", `
-squat.ui.window{id = "who", title = "Who", x = 40, y = 60, body = {type = "column", children = {{type = "text", value = "hi"}}}}
-squat.ui.panel{id = "side", title = "Side", body = {type = "text", value = "x"}}
-squat.ui.update("who", {title = "Who (2)"})
+wpmu.ui.window{id = "who", title = "Who", x = 40, y = 60, body = {type = "column", children = {{type = "text", value = "hi"}}}}
+wpmu.ui.panel{id = "side", title = "Side", body = {type = "text", value = "x"}}
+wpmu.ui.update("who", {title = "Who (2)"})
 `); err != nil {
 		t.Fatal(err)
 	}
@@ -20,8 +20,8 @@ squat.ui.update("who", {title = "Who (2)"})
 	if ws["side"].(map[string]any)["dock"] != "right" {
 		t.Fatalf("panel: %v", ws["side"])
 	}
-	mustLoad(t, r, `assert(squat.ui.close("who") == true); assert(#squat.ui.list() == 1); assert(squat.ui.get("side").title == "Side")`)
-	if err := r.LoadString("b", `squat.ui.window{}`); err == nil {
+	mustLoad(t, r, `assert(wpmu.ui.close("who") == true); assert(#wpmu.ui.list() == 1); assert(wpmu.ui.get("side").title == "Side")`)
+	if err := r.LoadString("b", `wpmu.ui.window{}`); err == nil {
 		t.Fatal("window without id accepted")
 	}
 	r.Unload("a") // takes its windows with it

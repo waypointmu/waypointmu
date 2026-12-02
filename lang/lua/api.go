@@ -6,15 +6,15 @@ import (
 	glua "github.com/yuin/gopher-lua"
 )
 
-// knownEvents are the names squat.on accepts.
+// knownEvents are the names wpmu.on accepts.
 var knownEvents = map[string]bool{
 	"line": true, "prompt": true, "connect": true, "disconnect": true,
 	"gmcp": true, "input": true, "timer": true,
 }
 
-// buildSquat constructs the `squat` API table for one script environment.
+// buildAPI constructs the `wpmu` API table (alias `squat`) for one script environment.
 // Every function runs on the VM goroutine with r.mu held.
-func (r *Runtime) buildSquat(so *scriptEnv) *glua.LTable {
+func (r *Runtime) buildAPI(so *scriptEnv) *glua.LTable {
 	L := r.L
 	sq := L.CreateTable(0, 24)
 	fn := func(name string, f glua.LGFunction) { sq.RawSetString(name, L.NewFunction(f)) }
@@ -144,7 +144,7 @@ func (r *Runtime) apiRemove(L *glua.LState) int {
 	return 1
 }
 
-// apiPattern implements squat.trigger{...} and squat.alias{...}.
+// apiPattern implements wpmu.trigger{...} and wpmu.alias{...}.
 func (r *Runtime) apiPattern(L *glua.LState, so *scriptEnv, kind ruleKind) int {
 	t := L.CheckTable(1)
 	what := "trigger"

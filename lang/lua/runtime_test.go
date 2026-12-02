@@ -17,12 +17,12 @@ func rgb(r, g, b uint8) *proto.Color { c := proto.RGB(r, g, b); return &c }
 func TestTriggerGlobCapturesAndSend(t *testing.T) {
 	r, h := newRT(t, Options{})
 	mustLoad(t, r, `
-	  squat.trigger{match = "You are hit by * for * damage.", fn = function(m)
-	    squat.send("heal " .. m[1] .. " " .. m[2])
-	    squat.echo("ok " .. m.text)
+	  wpmu.trigger{match = "You are hit by * for * damage.", fn = function(m)
+	    wpmu.send("heal " .. m[1] .. " " .. m[2])
+	    wpmu.echo("ok " .. m.text)
 	  end}
-	  squat.trigger{match = "^HP: (?P<hp>\\d+)/(\\d+)", regex = true, fn = function(m)
-	    squat.var.set("hp", tonumber(m.named.hp)); squat.send("hp=" .. m[1] .. "," .. m[2])
+	  wpmu.trigger{match = "^HP: (?P<hp>\\d+)/(\\d+)", regex = true, fn = function(m)
+	    wpmu.var.set("hp", tonumber(m.named.hp)); wpmu.send("hp=" .. m[1] .. "," .. m[2])
 	  end}
 	`)
 	r.OnLine("w1", line("You are hit by a rock for 12 damage."), true)
@@ -42,9 +42,9 @@ func TestTriggerGlobCapturesAndSend(t *testing.T) {
 func TestGlobIsAnchoredAndEscaped(t *testing.T) {
 	r, h := newRT(t, Options{})
 	mustLoad(t, r, `
-	  squat.trigger{match = "a?c", fn = function(m) squat.send("q") end}
-	  squat.trigger{match = "cost \\*5", fn = function(m) squat.send("star") end}
-	  squat.trigger{match = "A.B", icase = true, fn = function(m) squat.send("ci") end}
+	  wpmu.trigger{match = "a?c", fn = function(m) wpmu.send("q") end}
+	  wpmu.trigger{match = "cost \\*5", fn = function(m) wpmu.send("star") end}
+	  wpmu.trigger{match = "A.B", icase = true, fn = function(m) wpmu.send("ci") end}
 	`)
 	for _, s := range []string{"abc", "xabc", "abcx", "cost *5", "cost 55", "a.b"} {
 		r.OnLine("w", line(s), true)
@@ -61,9 +61,9 @@ func TestGlobIsAnchoredAndEscaped(t *testing.T) {
 func TestGagSpamAndHilite(t *testing.T) {
 	r, _ := newRT(t, Options{})
 	mustLoad(t, r, `
-	  squat.trigger{match = "*spam*", gag = true}
-	  squat.trigger{match = "Alert!", regex = true, fg = "#ff8800", bg = 17, b = true}
-	  squat.trigger{match = "danger", regex = true, hilite = "match", fg = 196}
+	  wpmu.trigger{match = "*spam*", gag = true}
+	  wpmu.trigger{match = "Alert!", regex = true, fg = "#ff8800", bg = 17, b = true}
+	  wpmu.trigger{match = "danger", regex = true, hilite = "match", fg = 196}
 	`)
 	if res := r.OnLine("w", line("buy spam now"), true); !res.Gag {
 		t.Fatal("expected gag")
@@ -87,7 +87,7 @@ func TestColourRoundTrip(t *testing.T) {
 	r, h := newRT(t, Options{})
 	// Echo with every kind of colour; each must arrive byte-for-byte.
 	mustLoad(t, r, `
-	  squat.echo({
+	  wpmu.echo({
 	    {s = "p0", fg = 0}, {s = "p15", fg = 15}, {s = "p16", fg = 16, bg = 231},
 	    {s = "p255", fg = 255, bg = 232}, {s = "tc", fg = "#010203", bg = "#FFfe00"},
 	    {s = "attrs", b = true, dim = true, i = true, u = true, st = true, blink = true, rev = true, link = "http://x"},
@@ -108,7 +108,7 @@ func TestColourRoundTrip(t *testing.T) {
 		in = append(in, proto.Span{S: "x", Fg: pc(uint8(i)), Bg: pc(uint8(255 - i))})
 	}
 	in = append(in, proto.Span{S: "t", Fg: rgb(0xab, 0xcd, 0xef), Bg: rgb(0, 0, 1)}, proto.Span{S: "plain"})
-	mustLoad(t, r, `squat.on("line", function(l)
+	mustLoad(t, r, `wpmu.on("line", function(l)
 	    local copy = {}
 	    for i, s in ipairs(l.spans) do copy[i] = s end
 	    return {spans = copy}
@@ -119,7 +119,7 @@ func TestColourRoundTrip(t *testing.T) {
 	}
 	// Invalid colours are rejected.
 	for _, bad := range []string{`fg = 256`, `fg = -1`, `fg = 1.5`, `fg = "#12345"`, `fg = "red"`, `fg = "#gggggg"`} {
-		if err := r.LoadString("bad", `squat.echo({{s="x", `+bad+`}}, "w")`); err == nil {
+		if err := r.LoadString("bad", `wpmu.echo({{s="x", `+bad+`}}, "w")`); err == nil {
 			t.Fatalf("expected error for %s", bad)
 		}
 	}
@@ -128,7 +128,7 @@ func TestColourRoundTrip(t *testing.T) {
 func TestLineHandlerSpansAndGag(t *testing.T) {
 	r, _ := newRT(t, Options{})
 	mustLoad(t, r, `
-	  squat.on("line", function(l)
+	  wpmu.on("line", function(l)
 	    if l.text:find("secret") then return {gag = true} end
 	    if l.text:find("shiny") then
 	      l.spans = {{s = "very ", fg = 3}, {s = l.text, fg = "#102030"}}
@@ -151,9 +151,9 @@ func TestLineHandlerSpansAndGag(t *testing.T) {
 
 func TestHandlerSeesFields(t *testing.T) {
 	r, h := newRT(t, Options{})
-	mustLoad(t, r, `squat.on("line", function(l)
-	  squat.log(string.format("%s|%s|%s|%s", l.text, l.world, tostring(l.prompt), tostring(l.live)))
-	  squat.log(squat.world())
+	mustLoad(t, r, `wpmu.on("line", function(l)
+	  wpmu.log(string.format("%s|%s|%s|%s", l.text, l.world, tostring(l.prompt), tostring(l.live)))
+	  wpmu.log(wpmu.world())
 	end)`)
 	l := line("Name:")
 	l.Prompt = true
@@ -165,7 +165,7 @@ func TestHandlerSeesFields(t *testing.T) {
 
 func TestPromptEventOnlyOnPrompts(t *testing.T) {
 	r, h := newRT(t, Options{})
-	mustLoad(t, r, `squat.on("prompt", function(l) squat.send("p:" .. l.text) end)`)
+	mustLoad(t, r, `wpmu.on("prompt", function(l) wpmu.send("p:" .. l.text) end)`)
 	r.OnLine("w", line("not a prompt"), true)
 	p := line("> ")
 	p.Prompt = true
@@ -179,17 +179,17 @@ func TestLiveFalseSuppressesSideEffects(t *testing.T) {
 	r, h := newRT(t, Options{})
 	mustLoad(t, r, `
 	  fired = 0
-	  squat.trigger{match = "*boom*", gag = true, fg = 1, fn = function(m) squat.send("fired") end}
-	  squat.on("line", function(l)
-	    local a = squat.send("x")
-	    local b = squat.echo("y")
-	    local c = squat.notify("t", "b")
-	    local d = squat.tf("/x")
-	    local e = squat.var.set("k", 1)
-	    local f = squat.after(1, function() end)
-	    local g = squat.on("line", function() end)
-	    local i = squat.trigger{match="z", fn=function() end}
-	    squat.log(string.format("%s %s %s %s %s %s %s %s", tostring(a), tostring(b), tostring(c), tostring(d), tostring(e), tostring(f), tostring(g), tostring(i)))
+	  wpmu.trigger{match = "*boom*", gag = true, fg = 1, fn = function(m) wpmu.send("fired") end}
+	  wpmu.on("line", function(l)
+	    local a = wpmu.send("x")
+	    local b = wpmu.echo("y")
+	    local c = wpmu.notify("t", "b")
+	    local d = wpmu.tf("/x")
+	    local e = wpmu.var.set("k", 1)
+	    local f = wpmu.after(1, function() end)
+	    local g = wpmu.on("line", function() end)
+	    local i = wpmu.trigger{match="z", fn=function() end}
+	    wpmu.log(string.format("%s %s %s %s %s %s %s %s", tostring(a), tostring(b), tostring(c), tostring(d), tostring(e), tostring(f), tostring(g), tostring(i)))
 	    return {gag = l.text:find("secret") ~= nil, spans = {{s = "R:" .. l.text, fg = "#abcdef"}}}
 	  end)
 	`)
@@ -219,13 +219,13 @@ func TestLiveFalseSuppressesSideEffects(t *testing.T) {
 func TestPriorityOrderingDeterministic(t *testing.T) {
 	r, h := newRT(t, Options{})
 	mustLoad(t, r, `
-	  local function mk(n) return function() squat.send(n) end end
-	  squat.trigger{match = "*", priority = 0,  fn = mk("p0-first")}
-	  squat.on("line", mk("ev-p5"), 5)
-	  squat.trigger{match = "*", priority = 10, fn = mk("p10")}
-	  squat.trigger{match = "*", priority = 0,  fn = mk("p0-second")}
-	  squat.trigger{match = "*", priority = -3, fn = mk("m3")}
-	  squat.trigger{match = "*", priority = 5,  fn = mk("p5-trigger")}
+	  local function mk(n) return function() wpmu.send(n) end end
+	  wpmu.trigger{match = "*", priority = 0,  fn = mk("p0-first")}
+	  wpmu.on("line", mk("ev-p5"), 5)
+	  wpmu.trigger{match = "*", priority = 10, fn = mk("p10")}
+	  wpmu.trigger{match = "*", priority = 0,  fn = mk("p0-second")}
+	  wpmu.trigger{match = "*", priority = -3, fn = mk("m3")}
+	  wpmu.trigger{match = "*", priority = 5,  fn = mk("p5-trigger")}
 	`)
 	for i := 0; i < 3; i++ {
 		h.sends = nil
@@ -244,10 +244,10 @@ func TestPriorityOrderingDeterministic(t *testing.T) {
 func TestStopAndGagContinues(t *testing.T) {
 	r, h := newRT(t, Options{})
 	mustLoad(t, r, `
-	  squat.trigger{match = "*", priority = 3, gag = true}
-	  squat.trigger{match = "*", priority = 2, fn = function() squat.send("after-gag") end}
-	  squat.on("line", function() return {stop = true} end, 1)
-	  squat.trigger{match = "*", priority = 0, fn = function() squat.send("never") end}
+	  wpmu.trigger{match = "*", priority = 3, gag = true}
+	  wpmu.trigger{match = "*", priority = 2, fn = function() wpmu.send("after-gag") end}
+	  wpmu.on("line", function() return {stop = true} end, 1)
+	  wpmu.trigger{match = "*", priority = 0, fn = function() wpmu.send("never") end}
 	`)
 	res := r.OnLine("w", line("x"), true)
 	if !res.Gag || len(h.sends) != 1 || h.sends[0].text != "after-gag" {
@@ -257,8 +257,8 @@ func TestStopAndGagContinues(t *testing.T) {
 
 func TestTriggerWorldFilter(t *testing.T) {
 	r, h := newRT(t, Options{})
-	mustLoad(t, r, `squat.trigger{match="*", world="World-b", fn=function() squat.send("only-b") end}
-	  squat.trigger{match="*", world="c", fn=function() squat.send("only-c") end}`)
+	mustLoad(t, r, `wpmu.trigger{match="*", world="World-b", fn=function() wpmu.send("only-b") end}
+	  wpmu.trigger{match="*", world="c", fn=function() wpmu.send("only-c") end}`)
 	r.OnLine("a", line("x"), true)
 	r.OnLine("b", line("x"), true)
 	r.OnLine("c", line("x"), true)
@@ -270,9 +270,9 @@ func TestTriggerWorldFilter(t *testing.T) {
 func TestAlias(t *testing.T) {
 	r, h := newRT(t, Options{})
 	mustLoad(t, r, `
-	  squat.alias{match = "k *", fn = function(m) squat.send("kill " .. m[1]) end}
-	  squat.alias{match = "^go (\\w+)$", regex = true, priority = 5, fn = function(m) if m[1] == "away" then return false end squat.send("walk " .. m[1]) end}
-	  squat.on("input", function(i) if i.text == "/magic" then squat.echo("magic!") return true end end)
+	  wpmu.alias{match = "k *", fn = function(m) wpmu.send("kill " .. m[1]) end}
+	  wpmu.alias{match = "^go (\\w+)$", regex = true, priority = 5, fn = function(m) if m[1] == "away" then return false end wpmu.send("walk " .. m[1]) end}
+	  wpmu.on("input", function(i) if i.text == "/magic" then wpmu.echo("magic!") return true end end)
 	`)
 	if !r.OnInput("w", "k orc") || h.sends[0].text != "kill orc" {
 		t.Fatalf("alias not handled: %v", h.sends)
@@ -293,11 +293,11 @@ func TestAlias(t *testing.T) {
 
 func TestTimersWithFakeClock(t *testing.T) {
 	r, h := newRT(t, Options{})
-	mustLoad(t, r, `squat.on("connect", function() n = 0
-	  squat.timer{every = 2, count = 3, fn = function() n = n + 1; squat.send("tick" .. n) end}
-	  squat.after(5, function() squat.send("once") end)
-	  forever = squat.timer{every = 1, fn = function() squat.send("f") end}
-	  squat.after(3.5, function() squat.cancel(forever) end)
+	mustLoad(t, r, `wpmu.on("connect", function() n = 0
+	  wpmu.timer{every = 2, count = 3, fn = function() n = n + 1; wpmu.send("tick" .. n) end}
+	  wpmu.after(5, function() wpmu.send("once") end)
+	  forever = wpmu.timer{every = 1, fn = function() wpmu.send("f") end}
+	  wpmu.after(3.5, function() wpmu.cancel(forever) end)
 	end)`)
 	r.FireEvent("connect", map[string]any{"world": "w"})
 	h.sends = nil
@@ -320,8 +320,8 @@ func TestTimersWithFakeClock(t *testing.T) {
 
 func TestTimerWorldCapturedAndErrorsIsolated(t *testing.T) {
 	r, h := newRT(t, Options{})
-	mustLoad(t, r, `squat.on("connect", function(e) squat.after(1, function() squat.send("hi") end) end)
-	  squat.timer{every = 1, count = 2, fn = function() error("boom") end}`)
+	mustLoad(t, r, `wpmu.on("connect", function(e) wpmu.after(1, function() wpmu.send("hi") end) end)
+	  wpmu.timer{every = 1, count = 2, fn = function() error("boom") end}`)
 	r.FireEvent("connect", map[string]any{"world": "wz"})
 	h.advance(3 * time.Second)
 	if len(h.sends) != 1 || h.sends[0].world != "wz" {
@@ -334,10 +334,10 @@ func TestTimerWorldCapturedAndErrorsIsolated(t *testing.T) {
 
 func TestTimerMinInterval(t *testing.T) {
 	r, _ := newRT(t, Options{MinTimerInterval: time.Second})
-	if err := r.LoadString("t", `squat.after(0.1, function() end)`); err == nil {
+	if err := r.LoadString("t", `wpmu.after(0.1, function() end)`); err == nil {
 		t.Fatal("expected min interval error")
 	}
-	if err := r.LoadString("t", `squat.timer{every = 0, fn = function() end}`); err == nil {
+	if err := r.LoadString("t", `wpmu.timer{every = 0, fn = function() end}`); err == nil {
 		t.Fatal("expected error")
 	}
 }
@@ -345,10 +345,10 @@ func TestTimerMinInterval(t *testing.T) {
 func TestEvents(t *testing.T) {
 	r, h := newRT(t, Options{})
 	mustLoad(t, r, `
-	  squat.on("connect", function(e) squat.send("hello " .. e.host) end)
-	  squat.on("disconnect", function(e) squat.log("bye " .. e.reason) end)
-	  squat.on("gmcp", function(g) squat.log("gmcp " .. g.package .. " " .. g.data.hp .. " " .. g.data.tags[2]) end)
-	  squat.on("timer", function(e) squat.log("tick " .. e.n) end)
+	  wpmu.on("connect", function(e) wpmu.send("hello " .. e.host) end)
+	  wpmu.on("disconnect", function(e) wpmu.log("bye " .. e.reason) end)
+	  wpmu.on("gmcp", function(g) wpmu.log("gmcp " .. g.package .. " " .. g.data.hp .. " " .. g.data.tags[2]) end)
+	  wpmu.on("timer", function(e) wpmu.log("tick " .. e.n) end)
 	`)
 	r.FireEvent("connect", map[string]any{"world": "w", "host": "mud.example"})
 	r.FireEvent("disconnect", map[string]any{"world": "w", "reason": "closed"})
@@ -367,7 +367,7 @@ func TestEvents(t *testing.T) {
 
 func TestUnknownEventRejected(t *testing.T) {
 	r, _ := newRT(t, Options{})
-	if err := r.LoadString("t", `squat.on("nope", function() end)`); err == nil {
+	if err := r.LoadString("t", `wpmu.on("nope", function() end)`); err == nil {
 		t.Fatal("expected error")
 	}
 }
@@ -375,9 +375,9 @@ func TestUnknownEventRejected(t *testing.T) {
 func TestTFCallAndReentry(t *testing.T) {
 	r, h := newRT(t, Options{})
 	mustLoad(t, r, `
-	  squat.trigger{match = "go", fn = function()
-	    assert(squat.tf("/echo hi"))
-	    squat.tf("/lua squat.send('from-tf')")
+	  wpmu.trigger{match = "go", fn = function()
+	    assert(wpmu.tf("/echo hi"))
+	    wpmu.tf("/lua wpmu.send('from-tf')")
 	  end}
 	`)
 	// RunTF behaviour: second call re-enters Lua like TF's /lua would.
@@ -407,7 +407,7 @@ func TestTFError(t *testing.T) {
 	r, h := newRT(t, Options{})
 	h.tfErr = errString("tf broke")
 	mustLoad(t, r, `
-	  local ok, err = squat.tf("/x", "w")
+	  local ok, err = wpmu.tf("/x", "w")
 	  assert(ok == nil and err == "tf broke", tostring(err))`)
 }
 
@@ -418,13 +418,13 @@ func (e errString) Error() string { return string(e) }
 func TestVarsExportImport(t *testing.T) {
 	r, _ := newRT(t, Options{})
 	mustLoad(t, r, `
-	  squat.var.set("name", "bob")
-	  squat.var.set("hp", 42.5)
-	  squat.var.set("flags", {true, false})
-	  squat.var.set("nested", {a = {b = {1, 2, 3}}, s = "x"})
-	  squat.var.set("gone", 1); squat.var.del("gone")
-	  assert(squat.var.get("name") == "bob" and squat.var.get("missing", "dflt") == "dflt")
-	  assert(squat.var.get("nested").a.b[3] == 3)
+	  wpmu.var.set("name", "bob")
+	  wpmu.var.set("hp", 42.5)
+	  wpmu.var.set("flags", {true, false})
+	  wpmu.var.set("nested", {a = {b = {1, 2, 3}}, s = "x"})
+	  wpmu.var.set("gone", 1); wpmu.var.del("gone")
+	  assert(wpmu.var.get("name") == "bob" and wpmu.var.get("missing", "dflt") == "dflt")
+	  assert(wpmu.var.get("nested").a.b[3] == 3)
 	`)
 	data, err := r.ExportVars()
 	if err != nil {
@@ -441,7 +441,7 @@ func TestVarsExportImport(t *testing.T) {
 	if !reflect.DeepEqual(r.Vars(), r2.Vars()) {
 		t.Fatalf("vars differ: %v vs %v", r.Vars(), r2.Vars())
 	}
-	if err := r2.LoadString("x", `assert(squat.var.get("nested").a.b[2] == 2); assert(squat.var.get("flags")[1] == true)`); err != nil {
+	if err := r2.LoadString("x", `assert(wpmu.var.get("nested").a.b[2] == 2); assert(wpmu.var.get("flags")[1] == true)`); err != nil {
 		t.Fatal(err)
 	}
 	if err := r2.ImportVars([]byte(`not json`)); err == nil {
@@ -451,17 +451,17 @@ func TestVarsExportImport(t *testing.T) {
 		t.Fatal("failed import must leave store unchanged")
 	}
 	// Non-serialisable values are rejected.
-	if err := r2.LoadString("x", `squat.var.set("f", function() end)`); err == nil {
+	if err := r2.LoadString("x", `wpmu.var.set("f", function() end)`); err == nil {
 		t.Fatal("function value must be rejected")
 	}
-	if err := r2.LoadString("x", `local t = {} t.self = t squat.var.set("c", t)`); err == nil {
+	if err := r2.LoadString("x", `local t = {} t.self = t wpmu.var.set("c", t)`); err == nil {
 		t.Fatal("cycle must be rejected")
 	}
 }
 
 func TestVarsSurviveReload(t *testing.T) {
 	r, _ := newRT(t, Options{})
-	mustLoad(t, r, `squat.var.set("k", "v")`)
+	mustLoad(t, r, `wpmu.var.set("k", "v")`)
 	if err := r.Reload(); err != nil {
 		t.Fatal(err)
 	}
@@ -473,24 +473,24 @@ func TestVarsSurviveReload(t *testing.T) {
 func TestRegex(t *testing.T) {
 	r, _ := newRT(t, Options{})
 	mustLoad(t, r, `
-	  local m = squat.regex.match("(\\w+) says (?P<what>.*)", "Bob says hi there")
+	  local m = wpmu.regex.match("(\\w+) says (?P<what>.*)", "Bob says hi there")
 	  assert(m[0] == "Bob says hi there" and m[1] == "Bob" and m[2] == "hi there" and m.named.what == "hi there")
-	  assert(squat.regex.match("^x", "abc") == nil)
-	  assert(squat.regex.test("a+b", "caab") and not squat.regex.test("^a+b$", "caab"))
-	  assert(squat.regex.replace("(\\d+)", "a1b22", "<$1>") == "a<1>b<22>")
-	  assert(not pcall(squat.regex.match, "(", "x"))
+	  assert(wpmu.regex.match("^x", "abc") == nil)
+	  assert(wpmu.regex.test("a+b", "caab") and not wpmu.regex.test("^a+b$", "caab"))
+	  assert(wpmu.regex.replace("(\\d+)", "a1b22", "<$1>") == "a<1>b<22>")
+	  assert(not pcall(wpmu.regex.match, "(", "x"))
 	  -- PCRE (gtfparser/pcre): backreferences, lookahead and lookbehind work, as in Mudlet
-	  assert(squat.regex.test("(a)\\1", "aa") and not squat.regex.test("^(a)\\1$", "ab"))
-	  assert(squat.regex.match("foo(?=bar)", "foobar")[0] == "foo" and squat.regex.match("foo(?=bar)", "foobaz") == nil)
-	  assert(squat.regex.match("(?<=\\$)\\d+", "cost $42")[0] == "42")
-	  assert(squat.regex.replace("(?<w>\\w+)", "hi yo", "[${w}]") == "[hi] [yo]")
+	  assert(wpmu.regex.test("(a)\\1", "aa") and not wpmu.regex.test("^(a)\\1$", "ab"))
+	  assert(wpmu.regex.match("foo(?=bar)", "foobar")[0] == "foo" and wpmu.regex.match("foo(?=bar)", "foobaz") == nil)
+	  assert(wpmu.regex.match("(?<=\\$)\\d+", "cost $42")[0] == "42")
+	  assert(wpmu.regex.replace("(?<w>\\w+)", "hi yo", "[${w}]") == "[hi] [yo]")
 	`)
 }
 
 // Triggers match with PCRE too: a backreference in a trigger pattern fires only on a repeat.
 func TestTriggerBackreference(t *testing.T) {
 	r, h := newRT(t, Options{})
-	mustLoad(t, r, `squat.trigger{match = "^(\\w+) \\1$", regex = true, fn = function(m) squat.send("rep " .. m[1]) end}`)
+	mustLoad(t, r, `wpmu.trigger{match = "^(\\w+) \\1$", regex = true, fn = function(m) wpmu.send("rep " .. m[1]) end}`)
 	r.OnLine("w", line("echo echo"), true)
 	r.OnLine("w", line("echo again"), true)
 	if want := []sent{{"w", "rep echo"}}; !reflect.DeepEqual(h.sends, want) {
@@ -513,8 +513,8 @@ func TestExecConsolePersists(t *testing.T) {
 
 func TestClosedRuntime(t *testing.T) {
 	r, h := newRT(t, Options{})
-	mustLoad(t, r, `squat.timer{every=1, fn=function() squat.send("t") end}
-	  squat.trigger{match="*", gag=true}`)
+	mustLoad(t, r, `wpmu.timer{every=1, fn=function() wpmu.send("t") end}
+	  wpmu.trigger{match="*", gag=true}`)
 	r.Close()
 	h.advance(5 * time.Second)
 	if len(h.sends) != 0 {
@@ -533,8 +533,8 @@ func TestClosedRuntime(t *testing.T) {
 // one core.Loop and run on its goroutine, interleaved, never concurrently.
 func TestTimersAndLinesInterleaveOnTheLoop(t *testing.T) {
 	r, h := newRT(t, Options{})
-	mustLoad(t, r, `squat.timer{every = 0.05, fn = function() squat.var.set("ticks", (squat.var.get("ticks") or 0) + 1) end}
-	  squat.trigger{match = "*", fn = function() squat.var.set("lines", (squat.var.get("lines") or 0) + 1) end}`)
+	mustLoad(t, r, `wpmu.timer{every = 0.05, fn = function() wpmu.var.set("ticks", (wpmu.var.get("ticks") or 0) + 1) end}
+	  wpmu.trigger{match = "*", fn = function() wpmu.var.set("lines", (wpmu.var.get("lines") or 0) + 1) end}`)
 	l := core.NewLoop(core.LoopOptions{})
 	t.Cleanup(func() { _ = l.Close() })
 	for i := 0; i < 50; i++ {
@@ -547,5 +547,14 @@ func TestTimersAndLinesInterleaveOnTheLoop(t *testing.T) {
 	}
 	if v, _ := r.GetVar("lines"); v != 50.0 {
 		t.Fatalf("lines = %v", v)
+	}
+}
+
+// squat.* is a deprecated alias of wpmu.*: the same table, so old squatClient scripts keep working.
+func TestSquatAliasIsTheSameTable(t *testing.T) {
+	r, h := newRT(t, Options{})
+	mustLoad(t, r, `assert(squat == wpmu); squat.send("old", "w")`)
+	if want := []sent{{"w", "old"}}; !reflect.DeepEqual(h.sends, want) {
+		t.Fatalf("sends = %v, want %v", h.sends, want)
 	}
 }

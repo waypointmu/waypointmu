@@ -119,7 +119,7 @@ func TestRunawayLoopAborts(t *testing.T) {
 				t.Fatal("abort not reported via Host.Log")
 			}
 			// Runtime still usable afterwards.
-			if err := r.LoadString("ok", `squat.log("alive")`); err != nil {
+			if err := r.LoadString("ok", `wpmu.log("alive")`); err != nil {
 				t.Fatalf("runtime unusable after abort: %v", err)
 			}
 			if !strings.Contains(h.logText(), "alive") {
@@ -145,8 +145,8 @@ func TestBudgetErrorKinds(t *testing.T) {
 func TestRunawayHandlerDoesNotBlockOthers(t *testing.T) {
 	r, h := newRT(t, Options{MaxInstructions: 100000})
 	mustLoad(t, r, `
-	  squat.on("line", function(l) while true do end end, 10)
-	  squat.on("line", function(l) return {gag = true} end, 0)
+	  wpmu.on("line", function(l) while true do end end, 10)
+	  wpmu.on("line", function(l) return {gag = true} end, 0)
 	`)
 	res := r.OnLine("w", line("hello"), true)
 	if !res.Gag {
@@ -160,7 +160,7 @@ func TestRunawayHandlerDoesNotBlockOthers(t *testing.T) {
 func TestPanicRecovery(t *testing.T) {
 	r, h := newRT(t, Options{})
 	h.sendHook = func() { panic("host exploded") }
-	mustLoad(t, r, `squat.on("line", function(l) squat.send("x") end)`)
+	mustLoad(t, r, `wpmu.on("line", function(l) wpmu.send("x") end)`)
 	r.OnLine("w", line("a"), true)
 	if !strings.Contains(strings.Join(h.errorsLogged(), "|"), "host exploded") {
 		t.Fatalf("panic not reported: %v", h.errorsLogged())

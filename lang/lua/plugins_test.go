@@ -8,15 +8,15 @@ import (
 func TestPluginDiscoveryAndIsolation(t *testing.T) {
 	r, h := newRT(t, Options{})
 	h.files = map[string]string{
-		"a.lua":               `shared = "A"; squat.on("line", function(l) squat.send("a sees " .. tostring(shared)) end)`,
+		"a.lua":               `shared = "A"; wpmu.on("line", function(l) wpmu.send("a sees " .. tostring(shared)) end)`,
 		"b.lua":               `assert(shared == nil, "global leaked from a"); shared = "B"`,
 		"broken.lua":          `this is not lua`,
 		"boom.lua":            `error("kaboom")`,
 		"combat/plugin.json":  `{"name":"combat","version":"1.2","description":"d"}`,
-		"combat/main.lua":     `local u = require("util"); squat.on("line", function() squat.send(u.name) end)`,
+		"combat/main.lua":     `local u = require("util"); wpmu.on("line", function() wpmu.send(u.name) end)`,
 		"combat/util.lua":     `return {name = "util-combat"}`,
 		"off/plugin.json":     `{"enabled": false}`,
-		"off/main.lua":        `squat.send("should not load", "w")`,
+		"off/main.lua":        `wpmu.send("should not load", "w")`,
 		"noentry/plugin.json": `{}`,
 	}
 	infos, err := r.LoadPlugins()
@@ -60,7 +60,7 @@ func TestRequireIsPluginLocal(t *testing.T) {
 		"p2/main.lua":     `local ok = pcall(require, "lib.deep"); assert(not ok, "p2 must not see p1 modules")`,
 		"p3/main.lua":     `require("cyc")`,
 		"p3/cyc.lua":      `require("cyc")`,
-		"secret.lua":      `squat.log("root loaded")`,
+		"secret.lua":      `wpmu.log("root loaded")`,
 		"p4/main.lua":     `assert(not pcall(require, "secret"))`,
 	}
 	infos, _ := r.LoadPlugins()
@@ -78,18 +78,18 @@ func TestRequireIsPluginLocal(t *testing.T) {
 
 func TestReloadClearsAndReruns(t *testing.T) {
 	r, h := newRT(t, Options{})
-	h.files = map[string]string{"a.lua": `squat.on("line", function() squat.send("v1") end)
-	  squat.timer{every=1, fn=function() squat.send("tick", "w") end}`}
+	h.files = map[string]string{"a.lua": `wpmu.on("line", function() wpmu.send("v1") end)
+	  wpmu.timer{every=1, fn=function() wpmu.send("tick", "w") end}`}
 	if _, err := r.LoadPlugins(); err != nil {
 		t.Fatal(err)
 	}
-	mustLoad(t, r, `squat.on("line", function() squat.send("inline") end); counter = (counter or 0) + 1; squat.var.set("c", counter)`)
+	mustLoad(t, r, `wpmu.on("line", function() wpmu.send("inline") end); counter = (counter or 0) + 1; wpmu.var.set("c", counter)`)
 	r.OnLine("w", line("x"), true)
 	if len(h.sends) != 2 {
 		t.Fatalf("sends=%v", h.sends)
 	}
 	// Edit the plugin on "disk" and reload.
-	h.files["a.lua"] = `squat.on("line", function() squat.send("v2") end)`
+	h.files["a.lua"] = `wpmu.on("line", function() wpmu.send("v2") end)`
 	h.sends = nil
 	if err := r.Reload(); err != nil {
 		t.Fatal(err)
@@ -113,10 +113,10 @@ func TestReloadClearsAndReruns(t *testing.T) {
 
 func TestLoadStringReplacesSameName(t *testing.T) {
 	r, h := newRT(t, Options{})
-	if err := r.LoadString("s", `squat.on("line", function() squat.send("one") end)`); err != nil {
+	if err := r.LoadString("s", `wpmu.on("line", function() wpmu.send("one") end)`); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.LoadString("s", `squat.on("line", function() squat.send("two") end)`); err != nil {
+	if err := r.LoadString("s", `wpmu.on("line", function() wpmu.send("two") end)`); err != nil {
 		t.Fatal(err)
 	}
 	r.OnLine("w", line("x"), true)
@@ -127,7 +127,7 @@ func TestLoadStringReplacesSameName(t *testing.T) {
 
 func TestLoadFile(t *testing.T) {
 	r, h := newRT(t, Options{})
-	h.files["x.lua"] = `squat.log("from file")`
+	h.files["x.lua"] = `wpmu.log("from file")`
 	if err := r.LoadFile("x.lua"); err != nil || !strings.Contains(h.logText(), "from file") {
 		t.Fatalf("err=%v logs=%s", err, h.logText())
 	}

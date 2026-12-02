@@ -10,7 +10,7 @@ import (
 type ruleKind int
 
 const (
-	kEvent ruleKind = iota // squat.on(event, fn): line, prompt, connect, ...
+	kEvent ruleKind = iota // wpmu.on(event, fn): line, prompt, connect, ...
 	kTrigger
 	kAlias
 )

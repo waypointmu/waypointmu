@@ -104,7 +104,7 @@ func (r *Runtime) ImportVars(data []byte) error {
 	return nil
 }
 
-// varTable builds squat.var: get(name[, default]), set(name, value), del(name),
+// varTable builds wpmu.var: get(name[, default]), set(name, value), del(name),
 // keys(). set with nil deletes. Values must be JSON-compatible.
 func (r *Runtime) varTable(L *glua.LState) *glua.LTable {
 	t := L.NewTable()
