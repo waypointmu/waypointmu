@@ -298,7 +298,7 @@ A `wpmu_nojs` build has no QuickJS, so it speaks no CMCP.
 2. **TF compatibility gate** (done): the compatibility gate in wpmu (`make compat`, `scripts/compat.py`, `testdata/compat`): wpmu must print exactly what **gtf at commit `dc4b40a`** (gtf when the overhaul started) printed for every case, apart from the documented `testdata/compat/deviations.txt`. That baseline is the owner's ruling; stock TinyFugue is not the gate. gtfparser's own `scripts/difftest.py` against real tf stays gtfparser's internal test; it runs in CI (`.github/workflows/compat.yml`).
 3. **ADR and housekeeping**: ADR-0001 supersedes the frozen STRUCTURE.md. Delete gtfparser-tflib (done), add the repos to go.work, align the cmcp SDK version, rename gtf to wpmu.
 4. **Leaf packages**: TF library, swp, net (gtf's telnet as the base). The two Go CMCP controllers are not merged: they are replaced by the cmcp-0.2 extension.
-5. **waypointmu core**: move sCD's engine out, then build the Client API: one trigger dispatch, GMCP layer, files, store, permissions.
+5. **waypointmu core**: build the engine from gtf/wpmu's code (ruling R1), taking from squatClientDaemon only the features wpmu lacks, then the Client API: one trigger dispatch, GMCP layer, files, store, permissions.
 6. **lang/tf and lang/lua on the API**, before any JavaScript.
 7. **MXP and Pueblo in the first release**: in the engine's line pipeline. Wave 1: text styling, links, entities and the Pueblo handshake. Wave 2: images, sound, frames and gauges. See 10.
 8. **Widget tree, gui and tui layers**: the WaypointMU Client's React and wpmu's cells read one model.

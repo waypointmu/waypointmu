@@ -60,7 +60,7 @@ A node's `layout` keeps CMCP's keys (`dir` = `row|col|grid|stack`, `gap`, `pad`,
 | `120px` | CSS pixels at 100% zoom | / cell size: real if the terminal reports it (`CSI 16 t`), else 8 x 16 |
 | `30%` | of the parent's content box | same |
 | `2fr` | share of space left after fixed sizes (CMCP `weight`) | same |
-| `auto` | fit content | same |
+| `auto` | fit content (current waypointmu/ui behaviour: `auto` shares free space like `1fr`; measuring content size is left to the front end) | same |
 | `100%-20px`, `50%+2c` | sum of terms (Geyser) | evaluated in fractional cells |
 | `-10c` (x/y only) | from the far edge (Geyser) | same |
 | bare number | CMCP abstract unit: 1/8 cell wide, 1/16 cell tall | kept for 0.2 packs |

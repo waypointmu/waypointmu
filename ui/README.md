@@ -10,7 +10,7 @@ The widget tree model (docs/design/04-widget-display-standard.md, 03-go-client-a
 - Workspaces: menubar, panes (splits with sizes), statusbar, key map, focus, dialogs (`Dialog`, `Prompt`, `Confirm`, `Pick`), commands and keys delivered as `workspace.command` / `workspace.key` / `workspace.change` / `workspace.closed`. Opening fails with `ErrUnsupported` when no head is attached.
 - `Theme`: tokens as data.
 
-## Deviations from the drafts, to fold back into 03
+## Differences from the original drafts (now recorded in docs/design/03 and 04)
 
 - `Owner` is a string until `perm.Principal` exists.
 - `Trees.Snapshot` returns a `Snapshot` (trees with surface, owner, session, seq) rather than `[]*Node`, because followers need the seq to detect a missed update.

@@ -1093,6 +1093,11 @@ Workspaces are part of the forwarded model: a remote head draws a workspace exac
 
 The widget catalogue (which widgets, their properties, how each degrades) is the widget standard (04). These are the containers it fills.
 
+**Current behaviour of waypointmu/ui (v0.0.15), where it differs from the types below:**
+- A tree's owner is a plain string until `perm.Principal` exists; the type changes when `perm` lands.
+- `Trees.Snapshot` returns a `Snapshot` (each tree with its surface, owner, session and a per-tree `seq`) rather than `[]*Node`: a follower needs the seq to detect a missed patch.
+- Bindings are data paths only (`@root.a.b`, CMCP's `@root.Pkg.Name:field`). CMCP's expression language can be added behind the same `Bind` call when cmcp-0.2 needs it.
+
 ```go
 package ui
 
