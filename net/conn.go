@@ -226,6 +226,16 @@ func (c *Conn) Resize(cols, rows int) {
 	}
 }
 
+// HasProto reports whether the named protocol handler ("gmcp", "msdp") is available for sending,
+// so a caller that queues SendProto on a writer can still answer "not available" at once.
+func (c *Conn) HasProto(proto string) bool {
+	if c.raw {
+		return false
+	}
+	_, ok := c.m.HandlerByName(proto).(telnet.Sender)
+	return ok
+}
+
 // SendProto sends structured data through the named protocol handler
 // ("gmcp", "msdp").
 func (c *Conn) SendProto(proto, name string, value any) error {
