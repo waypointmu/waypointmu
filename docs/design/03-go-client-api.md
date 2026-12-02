@@ -824,7 +824,8 @@ const (Allow Decision = iota; Deny; Ask)
 type PushPolicy int
 const (PushNever PushPolicy = iota; PushAsk; PushAutomatic)
 
-// Manager is loop-owned; grants persist in DataDir/perm.json.
+// Manager is loop-owned; remembered grants persist as 06 gives: wpmu's ~/.wpmu/grants.tf
+// (/grant lines) and the WaypointMU Client's permissions.json (perm.WriteTF/WriteJSON).
 type Manager struct{ /* ... */ }
 
 func (m *Manager) Check(p Principal, c Capability) Decision
