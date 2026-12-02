@@ -1,0 +1,41 @@
+# lang/tf
+
+The TinyFugue binding. gtfparser (pinned, tagged on GitHub) keeps every TF meaning; this package is
+the host gtfparser talks to. The design is `docs/design/08-tf-split.md`; ruling R1: gtf (now wpmu)
+is the TF reference.
+
+## What is here
+
+- `Host` (host.go): the single gtfparser host. It answers the interpreter's host interfaces
+  (Host, EchoHost, WorldHost, ConnectHost, FgHost, SocketHost, IdleHost, TermHost, KeyHost,
+  Notifier, HelpHost, MoreHost, WindowHost, LineHost, PromptHost, LimitHost, AttrEchoHost,
+  HookDisplayHost, WorldInfoHost; compile-time assertions) and keeps the decisions TinyFugue
+  makes: where a hook message goes (world output, alert or the foreground screen), what /dc
+  prints, how the socket list reads (dead sockets show `(null)`), what each Notify event asks
+  for. Moved from gtf's `internal/client/hosts.go` without behaviour change.
+- `Client` (client.go): what the embedding program provides: `Output`, `Sessions` and `Terminal`
+  primitives keyed by world name. wpmu implements it in `internal/client/hosts.go`.
+- `AttrCtx`, `KeyCode`: the interpreter's attribute context and the xterm key-code table.
+- `tflib/`: the unmodified TinyFugue library.
+
+Usage: `h := tf.NewHost(client); in := gtfparser.New(h, ...); h.Attach(in)`. Everything runs on the
+engine loop (core.Loop).
+
+## Still in wpmu, moving here in later steps
+
+- The line pipeline (`processLine`, `showWorldLine` and the PREACTIVITY/ACTIVITY/BGTEXT/BGTRIG
+  hooks) -> `dispatch.go`, `hooks.go`.
+- Typed input and key handling -> `input.go`, `keys.go` (KeySuspender for workspaces).
+- RunDue/NextDue on core.Loop (wpmu `internal/client/engine.go`) -> `loop.go`.
+- /restart state carry (wpmu `restart*.go`).
+- Attribute rendering to cells -> spans, once `line.Span` exists.
+- gtfparser v0.0.14 items: client hook events, the /localecho handshake (`ConfirmLocalEcho`),
+  `FileHost` over vfs.
+
+## Pending ports from squatClientDaemon (features wpmu lacks; not ported yet)
+
+- The multi-session event bus GUI heads need (sCD `pkg/engine`, `pkg/tfengine`).
+- `/log` into the logs directory (sCD `pkg/tfengine/extension.go`).
+- The `/version` wording for the desktop client (sCD `pkg/tfengine/extension.go`).
+
+squatClient still runs on squatClientDaemon's `tfengine` until it retires.

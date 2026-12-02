@@ -1,6 +1,6 @@
 # TF split: what moves to the Client API
 
-Status: approved 2026-12-02
+Status: approved 2026-12-02. Step 3 in progress: `lang/tf.Host` (the host adapter from gtf's hosts.go) is in waypointmu v0.0.8 and wpmu uses it; the line pipeline, input, restart carry and the v0.0.14 items follow (lang/tf/README.md).
 
 ## gtfparser keeps every TF meaning; waypointmu owns every side effect
 
@@ -292,6 +292,8 @@ With only TF loaded this is exactly TF. A Mudlet user without TF SEND hooks sees
 wpmu reads `~/.tfrc` first, as TF does, then `~/.wpmurc`. If `~/.wpmurc` is missing and `~/.gtfrc` exists, it reads `~/.gtfrc` and prints one notice suggesting the rename. On first start, if `~/.wpmu/` is missing and `~/.gtf/` exists, it is copied, never moved.
 
 ## The wpmu compatibility gate (owner ruling, 2026-12-02)
+
+Cases that start with `;;compat-server` run against a scripted telnet game in the harness (`scripts/compat.py`, `FakeGame`): it agrees to every ECHO request and its log of what it received is part of the output. `client_localecho_server` uses it for /localecho.
 
 The refactor is gated against **gtf as it was when the overhaul started**, not stock TinyFugue: wpmu must print exactly what **gtf at commit `dc4b40a`** printed. `wpmu/scripts/compat.py` runs every case in `wpmu/testdata/compat/cases` (gtfparser's `testdata/cases` and `cases2`, plus `client_*.tf` cases for worlds, kecho and /localecho, hooks, the status line, bindings, client variables and identity) through the client in a pty and compares it with the goldens in `testdata/compat/golden`, recorded from that baseline binary. Intended differences are listed in `testdata/compat/deviations.txt` with a reason (today: the program name and the `wpmu/` library path, both from the rename); anything else fails. It runs as `make compat` and the `compat` GitHub Actions workflow in wpmu. Stock TinyFugue is not part of this gate; the gtfparser-level harness below stays as gtfparser's own check.
 
