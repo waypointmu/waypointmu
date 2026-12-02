@@ -32,3 +32,15 @@ func TestSignVerifyRoundTrip(t *testing.T) {
 		t.Fatalf("tampered file verified: %v", err)
 	}
 }
+
+func TestPack(t *testing.T) {
+	d := t.TempDir()
+	os.WriteFile(filepath.Join(d, "a.tf"), []byte("a"), 0o644)
+	out := filepath.Join(t.TempDir(), "x.wpk")
+	if err := run("pack", []string{"-id", "tf-lib", "-version", "5.0.8", "-kind", "library", "-out", out, d}); err != nil {
+		t.Fatal(err)
+	}
+	if st, err := os.Stat(out); err != nil || st.Size() == 0 {
+		t.Fatal(err)
+	}
+}

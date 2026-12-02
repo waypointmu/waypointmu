@@ -1,0 +1,219 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package pkg
+
+import (
+	"archive/tar"
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path"
+	"path/filepath"
+	"sort"
+	"strings"
+
+	"github.com/klauspost/compress/zstd"
+)
+
+// WPKManifest is manifest.json, the first entry of every .wpk (docs/design/09, 11).
+type WPKManifest struct {
+	ID      string    `json:"id"`
+	Version string    `json:"version"`
+	Kind    string    `json:"kind"` // library, extension, world-package
+	Lang    string    `json:"lang,omitempty"`
+	Licence string    `json:"licence,omitempty"`
+	Source  *Source   `json:"source,omitempty"`
+	Files   []WPKFile `json:"files"`
+}
+
+// WPKFile is one file of a .wpk.
+type WPKFile struct {
+	Path   string `json:"path"`
+	Size   int64  `json:"size"`
+	SHA256 string `json:"sha256"`
+}
+
+// Source records where a release was built from.
+type Source struct {
+	Repo   string `json:"repo,omitempty"`
+	Commit string `json:"commit,omitempty"`
+}
+
+// Limits of an unpacked .wpk (C24).
+const (
+	MaxUnpacked = 16 << 20
+	MaxFiles    = 4096
+)
+
+var errBadWPK = errors.New("pkg: not a valid .wpk")
+
+// Pack builds a .wpk from every regular file under dir. m.Files is filled in.
+func Pack(dir string, m WPKManifest) ([]byte, WPKManifest, error) {
+	var names []string
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			if d.Name() == ".git" {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !d.Type().IsRegular() {
+			return fmt.Errorf("pkg: %s is not a regular file", p)
+		}
+		rel, _ := filepath.Rel(dir, p)
+		names = append(names, filepath.ToSlash(rel))
+		return nil
+	})
+	if err != nil {
+		return nil, m, err
+	}
+	sort.Strings(names)
+	m.Files = nil
+	contents := make([][]byte, len(names))
+	for i, n := range names {
+		b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(n)))
+		if err != nil {
+			return nil, m, err
+		}
+		contents[i] = b
+		sum := sha256.Sum256(b)
+		m.Files = append(m.Files, WPKFile{Path: n, Size: int64(len(b)), SHA256: hex.EncodeToString(sum[:])})
+	}
+	man, err := json.MarshalIndent(m, "", "  ")
+	if err != nil {
+		return nil, m, err
+	}
+	var buf bytes.Buffer
+	zw, err := zstd.NewWriter(&buf, zstd.WithEncoderLevel(zstd.SpeedBestCompression))
+	if err != nil {
+		return nil, m, err
+	}
+	tw := tar.NewWriter(zw)
+	add := func(name string, b []byte) error {
+		if err := tw.WriteHeader(&tar.Header{Name: name, Mode: 0o644, Size: int64(len(b)), Typeflag: tar.TypeReg, Format: tar.FormatPAX}); err != nil {
+			return err
+		}
+		_, err := tw.Write(b)
+		return err
+	}
+	if err := add("manifest.json", append(man, '\n')); err != nil {
+		return nil, m, err
+	}
+	for i, n := range names {
+		if err := add(n, contents[i]); err != nil {
+			return nil, m, err
+		}
+	}
+	if err := tw.Close(); err != nil {
+		return nil, m, err
+	}
+	if err := zw.Close(); err != nil {
+		return nil, m, err
+	}
+	return buf.Bytes(), m, nil
+}
+
+// Unpack checks a .wpk and writes its files into dest (created; must not exist or be empty).
+// Every file must be listed in manifest.json with its size and sha256; paths may not escape.
+func Unpack(data []byte, dest string) (WPKManifest, error) {
+	var m WPKManifest
+	zr, err := zstd.NewReader(bytes.NewReader(data))
+	if err != nil {
+		return m, fmt.Errorf("%w: %v", errBadWPK, err)
+	}
+	defer zr.Close()
+	tr := tar.NewReader(io.LimitReader(zr, MaxUnpacked+1<<20))
+	hdr, err := tr.Next()
+	if err != nil || hdr.Name != "manifest.json" {
+		return m, fmt.Errorf("%w: manifest.json must come first", errBadWPK)
+	}
+	mb, err := io.ReadAll(io.LimitReader(tr, 1<<20))
+	if err != nil || json.Unmarshal(mb, &m) != nil {
+		return m, fmt.Errorf("%w: unreadable manifest.json", errBadWPK)
+	}
+	if len(m.Files) > MaxFiles {
+		return m, fmt.Errorf("%w: too many files", errBadWPK)
+	}
+	want := map[string]WPKFile{}
+	var total int64
+	for _, f := range m.Files {
+		if !safePath(f.Path) {
+			return m, fmt.Errorf("%w: bad path %q", errBadWPK, f.Path)
+		}
+		total += f.Size
+		want[f.Path] = f
+	}
+	if total > MaxUnpacked {
+		return m, fmt.Errorf("%w: over %d bytes unpacked", errBadWPK, MaxUnpacked)
+	}
+	tmp := dest + ".partial"
+	os.RemoveAll(tmp)
+	if err := os.MkdirAll(tmp, 0o755); err != nil {
+		return m, err
+	}
+	ok := false
+	defer func() {
+		if !ok {
+			os.RemoveAll(tmp)
+		}
+	}()
+	seen := map[string]bool{}
+	for {
+		hdr, err := tr.Next()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return m, fmt.Errorf("%w: %v", errBadWPK, err)
+		}
+		f, listed := want[hdr.Name]
+		if !listed || hdr.Typeflag != tar.TypeReg || seen[hdr.Name] {
+			return m, fmt.Errorf("%w: unexpected entry %q", errBadWPK, hdr.Name)
+		}
+		b, err := io.ReadAll(io.LimitReader(tr, f.Size+1))
+		if err != nil {
+			return m, err
+		}
+		sum := sha256.Sum256(b)
+		if int64(len(b)) != f.Size || hex.EncodeToString(sum[:]) != strings.ToLower(f.SHA256) {
+			return m, fmt.Errorf("%w: %s does not match its manifest entry", errBadWPK, hdr.Name)
+		}
+		p := filepath.Join(tmp, filepath.FromSlash(hdr.Name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			return m, err
+		}
+		if err := os.WriteFile(p, b, 0o644); err != nil {
+			return m, err
+		}
+		seen[hdr.Name] = true
+	}
+	if len(seen) != len(want) {
+		return m, fmt.Errorf("%w: files listed in manifest.json are missing", errBadWPK)
+	}
+	os.RemoveAll(dest)
+	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+		return m, err
+	}
+	if err := os.Rename(tmp, dest); err != nil {
+		return m, err
+	}
+	ok = true
+	return m, nil
+}
+
+func safePath(p string) bool {
+	if p == "" || p == "manifest.json" || strings.Contains(p, "\\") || strings.ContainsRune(p, 0) || path.IsAbs(p) {
+		return false
+	}
+	c := path.Clean(p)
+	return c == p && c != "." && !strings.HasPrefix(c, "../") && c != ".." && !strings.Contains(c, ":")
+}

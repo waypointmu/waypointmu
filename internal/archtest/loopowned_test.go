@@ -99,7 +99,7 @@ func TestLoopOwnedRules(t *testing.T) {
 			t.Errorf("%s: %d violations, want %d (%v)", c.name, got, c.bad, fileViolations(f))
 		}
 	}
-	for pkg, want := range map[string]bool{"trigger": true, "lang/tf": true, "lang/tf/tflib": true, "core": false, "net": false, "session": false} {
+	for pkg, want := range map[string]bool{"trigger": true, "lang/tf": true, "core": false, "net": false, "session": false} {
 		if loopOwned(pkg) != want {
 			t.Errorf("loopOwned(%q) = %v", pkg, !want)
 		}

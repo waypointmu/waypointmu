@@ -16,7 +16,7 @@ is the TF reference.
 - `Client` (client.go): what the embedding program provides: `Output`, `Sessions` and `Terminal`
   primitives keyed by world name. wpmu implements it in `internal/client/hosts.go`.
 - `AttrCtx`, `KeyCode`: the interpreter's attribute context and the xterm key-code table.
-- `tflib/`: the unmodified TinyFugue library.
+- The unmodified TinyFugue library is not here: per ruling R6 it is the `tf-lib` library in github.com/itsnotyoutoday/waypointmu-libs, installed next to the binary or downloaded on first run (package `pkg`), and lang/tf takes its directory.
 
 Usage: `h := tf.NewHost(client); in := gtfparser.New(h, ...); h.Attach(in)`. Everything runs on the
 engine loop (core.Loop).
