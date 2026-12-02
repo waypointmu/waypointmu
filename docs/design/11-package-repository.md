@@ -268,6 +268,22 @@ Each is a signed `.wpk` release asset of github.com/itsnotyoutoday/waypointmu-li
 
 The first-run screen is a notice with consent to download, not a licence agreement: GPL and MIT do not restrict running the code. Licence and notice files are installed next to each library. Settings `tf_lib_dir` and `mudlet_lua_dir` (and the GUI equivalents) point at other copies.
 
+**Pinning and the lock file**
+
+Every library release entry records the version (semver), the asset URL, its sha256 and our signature, plus the source repository and commit for provenance. Releases are never edited: a fix is a new version, and old versions stay downloadable.
+
+| Pin style | Example | Use |
+|---|---|---|
+| version range | `tf-lib ^5.0.8` | normal installs: newest compatible version |
+| exact version | `tf-lib =5.0.8` | hold a known-good version |
+| content hash | `tf-lib sha256:ab12...` | bit-exact reproducibility |
+| git commit and path | `waypointmu-libs@3f9c2e1:tf-lib/` | source-level pins, development (the plain-files delivery mode) |
+| git tag | `waypointmu-libs@tf-lib-v5.0.8` | readable; always resolved to and checked against a hash |
+
+Each client release declares the library ranges it works with (and each library the Client API version it needs), so a library that would break a client is never offered to it. Whatever the pin style, installing resolves to one lock entry (version, source commit, sha256) in `~/.wpmu/libs.lock`.
+
+On start the client checks installed files against the lock (size and modification time first, a re-hash when they differ; `tf-lib` hashes in about a millisecond): a mismatch is reported with an offer to reinstall. It compares the lock with the registry for updates: newer versions within the declared range are offered, never forced. A rollback reinstalls the locked hash.
+
 **Without them:** wpmu runs and says clearly that TF compatibility is limited until `tf-lib` is installed; Mudlet compatibility and CMCP 0.2 stay off until their libraries are present. The TF compatibility gate uses pinned copies in the repository and never the network.
 
 ## Example 1: cmcp-0.2, built in and listed
