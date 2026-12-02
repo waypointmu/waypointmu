@@ -99,8 +99,8 @@ type Info struct {
 // head's own writer goroutine, never on the loop; an error means the head is gone and it is
 // dropped silently. Close is called once, from the loop, when the hub drops the head.
 //
-// (03 has Head expose its own Outbox; here the Hub owns the outbox and the writer goroutine and
-// the head only delivers, which keeps every head's drop rules in one place.)
+// The Hub owns each head's outbox and writer goroutine and the head only delivers, which keeps
+// every head's drop rules in one place (docs/design/03-go-client-api.md, head).
 type Head interface {
 	ID() ID
 	Kind() Kind

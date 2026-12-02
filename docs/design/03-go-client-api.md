@@ -1010,10 +1010,11 @@ type Kind string // "gui" | "tui" | "remote"
 type Head interface {
 	ID() ID
 	Kind() Kind
-	Caps() display.Caps
-	// Outbox is the head's bounded outbox: the Hub fills it, the head's writer
-	// goroutine drains it (six classes, resync on overflow, never blocks the engine).
-	Outbox() *Outbox
+	// Deliver writes one batch to the display. It runs on the head's writer goroutine,
+	// which the Hub owns together with the head's bounded outbox (six classes, resync on
+	// overflow, never blocks the engine); every head's drop rules live in one place.
+	// Capabilities are reported to the Hub with SetDisplay, not read from the head.
+	Deliver(batch []Message) error
 	Close(reason string)
 }
 
