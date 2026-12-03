@@ -1,0 +1,50 @@
+# The packages that must build for the browser (GOOS=js GOARCH=wasm). docs/design/15-web.md.
+# Read by `make wasmcheck` and by TestWasmClean. One package per line: <class> <package> [reason].
+#
+#   clean  builds and vets for js/wasm with the default tags; never imports a stub or skip package
+#   stub   needs a browser backend that does not exist yet; checked with -tags wpmu_nojs,wpmu_nodb,
+#          the stand-ins that mark where the browser backend plugs in
+#   skip   not part of a web build; not checked (the reason says why)
+
+clean ./core
+clean ./event
+clean ./display
+clean ./timer
+clean ./perm
+clean ./paths
+clean ./gmcp
+clean ./line
+clean ./trigger
+clean ./ui
+clean ./ui/wm
+clean ./media
+clean ./world
+clean ./session
+clean ./head
+clean ./net
+clean ./net/telnet
+clean ./net/proto/charset
+clean ./net/proto/eor
+clean ./net/proto/gmcp
+clean ./net/proto/mccp2
+clean ./net/proto/msdp
+clean ./net/proto/mssp
+clean ./net/proto/mxp
+clean ./net/proto/naws
+clean ./net/proto/newenv
+clean ./net/proto/sga
+clean ./net/proto/ttype
+clean ./fetch
+clean ./pkg
+clean ./vfs
+clean ./lang/tf
+clean ./lang/lua
+clean ./lang/lua/mudlet
+
+stub ./store     SQLite (modernc.org/sqlite) is C translated to Go over modernc.org/libc, which has no js/wasm port; the browser store is SQLite's own wasm build on OPFS, or IndexedDB
+stub ./lang/js   QuickJS (modernc.org/quickjs) has the same libc dependency, and lang/js imports store; the browser engine is the page's own JS engine in a sandboxed Worker
+
+skip ./swp/wire  coder/websocket's browser DialOptions has no HTTPClient, and SWP's pinned-certificate TLS cannot be done from a page; SWP belongs to the head hub, which a web build does not run
+skip ./front/tui     a terminal front end; the browser gets its own front end
+skip ./front/gui     the desktop window; the browser gets its own front end
+skip ./cmd/wpmupkg   a desktop command-line tool
