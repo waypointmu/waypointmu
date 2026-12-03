@@ -1129,16 +1129,35 @@ function start() {
   claims.push(wpmu.gmcp.claim("Cobra", (pkg, data) => c.handle(pkg, data)));
   claims.push(wpmu.gmcp.claim("Sound", (pkg, data) => c.handle(pkg, data)));
   const claimed = /* @__PURE__ */ new Set(["Cobra", "Sound"]);
+  const pending = /* @__PURE__ */ new Set();
+  const claim = (pkg) => {
+    try {
+      claims.push(wpmu.gmcp.claim(pkg, (p, data) => c.handle(p, data)));
+      claimed.add(pkg);
+    } catch (e) {
+      wpmu.log.warn("cmcp-0.2: cannot receive " + pkg + ": " + String(e));
+    }
+  };
   const claimData = () => {
     for (const pkg of Object.keys(c.model.defs?.packages ?? {})) {
       const top = [...claimed].some((p) => pkg === p || pkg.startsWith(p + "."));
-      if (top) continue;
-      try {
-        claims.push(wpmu.gmcp.claim(pkg, (p, data) => c.handle(p, data)));
-        claimed.add(pkg);
-      } catch (e) {
-        wpmu.log.warn("cmcp-0.2: cannot receive " + pkg + ": " + String(e));
+      if (top || pending.has(pkg)) continue;
+      if (wpmu.perm.has("gmcp:" + pkg)) {
+        claim(pkg);
+        continue;
       }
+      pending.add(pkg);
+      wpmu.perm.request("gmcp:" + pkg, "a data package of this game's CMCP definition").then(
+        (ok) => {
+          pending.delete(pkg);
+          if (ok && core === c) claim(pkg);
+          else if (!ok) wpmu.log.warn("cmcp-0.2: " + pkg + " was not granted");
+        },
+        (e) => {
+          pending.delete(pkg);
+          wpmu.log.warn("cmcp-0.2: cannot receive " + pkg + ": " + String(e));
+        }
+      );
     }
   };
   const handle = c.handle.bind(c);
