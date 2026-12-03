@@ -414,10 +414,13 @@ Permissions (06 names; new ones marked):
 | `~/.wpmu/state.json` (the state ledger 13 and 17 introduced; both clients; sections `tui` and `gui`; each writer changes only its own keys) | small UI state: `panels.<id>` for global panels (DevTools' dock, size, float box: 13's `tui.panels.devtools` as built), hints (mode, categories, dismissed one-time hints; 8.5), `focus_mode`, the active profile name per world |
 | `~/.wpmu/panel-layouts/<world>.json` (new; both clients) | the world's named profiles, each with a `tui` and a `gui` placement list. Not `layouts/`: that folder already holds gtf's `/layout save` files (wpmu) and the GUI's TSX layouts |
 
-Precedence: `state.json` is applied after cairn-tf and before the user's startup files, so a `/set
-hints=off` in `~/.wpmurc` wins at start; a later `/hints` writes `state.json`. Both files are
-written atomically (temp file + rename), per section, so wpmu and the GUI on one machine do not
-overwrite each other's front end. Schemas: Appendix B. No secrets are ever stored here.
+`state.json` is the ledger of 08-tf-split.md ("The ledger"): sections `shared`, `tui`, `gui`;
+read into `%wpstate_*` before TF starts (so `tui.hints.mode` is `%wpstate_hints_mode`); written only
+through Go with its lock file and rename; refreshed when the other client writes. The user-facing
+settings `%hints` and `%focus_mode` take their start value from the ledger; `/hints` and `/winnav
+focus` write the ledger; a plain `/set hints=off` in `~/.wpmurc` is a session override, as for any
+ledger value. `panel-layouts/<world>.json` uses the same lock-and-rename writes, per front-end
+section, so wpmu and the GUI on one machine never overwrite each other. Schemas: Appendix B. No secrets are ever stored here.
 
 On Windows: `%APPDATA%\WaypointMU\state.json` and `...\layouts\`. A world's file name is its TF name
 (06). Remote worlds (`world@host`) use that as the file name (section 9).
