@@ -116,6 +116,26 @@ The library is never compiled in (R6). Tests use a pinned copy in `lang/lua/mudl
   `getAvailableFonts` lists and never warn about missing glyphs; a value with `%`, `$`, `\` or a
   line break is refused (settings are read back through TF's loader); `%kecho` is one setting for
   every world, so `showSentText` set in one world shows in all.
+- **HTTP** (http.go): `getHTTP`, `postHTTP`, `putHTTP`, `deleteHTTP`, `customHTTP` and
+  `downloadFile` are thin wrappers over `lua.Runtime.HTTP`, which the client implements with a
+  `fetch.Gate` (03, "fetch"). Argument errors raise with Mudlet's messages; an invalid url or a
+  scheme Mudlet refuses answers nil and Mudlet's message; everything else answers true and the url,
+  and the outcome comes later as Mudlet's events with Mudlet's argument lists (`sys<Verb>HttpDone`
+  / `sys<Verb>HttpError` with the response table `{status, reason, headers, cookies}` and the body,
+  `sysDownloadDone` / `sysDownloadError`, `sysDownloadFileProgress`). A network failure never
+  raises. **Differs (deliberate, security):** https only, plain http only where the world allows it
+  (`devHttp` / `pkg_http`), and a refused http url is the error event, not a nil answer; a package
+  reaches a host only with `net:<host>` (asked once per host, concurrent requests share the one
+  question; a denial is the error event, message "permission denied: net:<host> was not granted");
+  the player's own scripts need no grant; the response body is capped (fetch's 16 MiB); cookies are
+  kept per script owner for the session, not per profile on disk; `downloadFile` writes only to a
+  `/profile` path under the package folder rule (resolved when called, so a path outside is the
+  `sysDownloadError` "Couldn't save to the destination file" with the sandbox's reason, and nothing
+  is downloaded), and its local-file copy (`file:` url or plain path) reads through the same
+  sandbox (`/profile`, `/mudlet-lua` read-only); the file is written whole or not at all (a
+  temporary name, then renamed). The User-Agent is `Mozilla/5.0 (Mudlet/5.1.2; WaypointMU)`.
+  Error messages are Qt's wording for an HTTP error status ("Error transferring <url> - server
+  replied: <reason>") and a refused connection, else the engine's.
 - **Command lines** (cmdline.go): "main" (or "") is the world's input line in the front end
   (`head.InputLine`, 03 "The input line"), the one `wpmu.input` reaches: wpmu's terminal input
   line, the WaypointMU Client's input box; a `createCommandLine` name is that `cmdline` node's text;
@@ -765,21 +785,24 @@ its own docked window.
 ## Inventory
 
 <!-- inventory:begin -->
-663 functions: 91 phase 1, 197 phase 2, 45 with packages, 297 later, 33 never.
+663 functions: 97 phase 1, 197 phase 2, 45 with packages, 291 later, 33 never.
 
 | Function | Mudlet source | Status | Client API it maps to |
 |---|---|---|---|
 | `appendBuffer` | UI | phase 1 | console clipboard -> Host.Echo |
 | `copy` | UI | phase 1 | console clipboard |
 | `createStopWatch` | MudletObjects | phase 1 | runtime clock (core.Clock) |
+| `customHTTP` | Networking | phase 1 | lua.Runtime.HTTP -> HTTPHost (fetch.Gate: net:<host> asked once per host, https/world http rule, size cap); sysCustomHttpDone/Error raised after |
 | `cut` | core | phase 1 | console clipboard: copy, then the selection removed |
 | `debugc` | core | phase 1 | lua.Output.Log |
+| `deleteHTTP` | Networking | phase 1 | lua.Runtime.HTTP -> HTTPHost (fetch.Gate: net:<host> asked once per host, https/world http rule, size cap); sysDeleteHttpDone/Error raised after |
 | `deleteLine` | UI | phase 1 | LineEdit.Gag -> trigger.Cursor.Gag |
 | `deleteStopWatch` | MudletObjects | phase 1 | core.Clock |
 | `deselect` | UI | phase 1 | console selection |
 | `disableAlias` | MudletObjects | phase 1 | same |
 | `disableTimer` | MudletObjects | phase 1 | Schedule / cancel |
 | `disableTrigger` | MudletObjects | phase 1 | same (temp items by id) |
+| `downloadFile` | Networking | phase 1 | lua.Runtime.HTTP (fetch.Gate) into a /profile path (vfs, folder rule); a local file is copied through the sandbox; sysDownloadDone/Error, sysDownloadFileProgress |
 | `echo` | core | phase 1 | Host.Echo (lua.Output) via the main console model; during a line, lua.LineEdit |
 | `enableAlias` | MudletObjects | phase 1 | same |
 | `enableTimer` | MudletObjects | phase 1 | Schedule / cancel |
@@ -795,6 +818,7 @@ its own docked window.
 | `getCurrentLine` | UI | phase 1 | console line text |
 | `getEpoch` | core | phase 1 | core.Clock |
 | `getFgColor` | UI | phase 1 | console cell format (palette -> RGB) |
+| `getHTTP` | Networking | phase 1 | lua.Runtime.HTTP -> HTTPHost (fetch.Gate: net:<host> asked once per host, https/world http rule, size cap); sysGetHttpDone/Error raised after |
 | `getLastLineNumber` | UI | phase 1 | console buffer |
 | `getLineCount` | UI | phase 1 | console buffer |
 | `getLineNumber` | UI | phase 1 | console cursor |
@@ -821,7 +845,9 @@ its own docked window.
 | `moveCursor` | UI | phase 1 | console cursor |
 | `moveCursorEnd` | UI | phase 1 | console cursor |
 | `paste` | UI | phase 1 | console clipboard |
+| `postHTTP` | Networking | phase 1 | lua.Runtime.HTTP -> HTTPHost (fetch.Gate: net:<host> asked once per host, https/world http rule, size cap); sysPostHttpDone/Error raised after |
 | `pumpEvents` | core | phase 1 | Mudlet's test mode only, as in Mudlet: Options.TestMode and Options.Pump (testmode.go) |
+| `putHTTP` | Networking | phase 1 | lua.Runtime.HTTP -> HTTPHost (fetch.Gate: net:<host> asked once per host, https/world http rule, size cap); sysPutHttpDone/Error raised after |
 | `raiseEvent` | MudletObjects | phase 1 | event dispatch in the world's state (event.Bus later, for other languages) |
 | `rearmLazyGlobals` | core | phase 1 | Mudlet's test mode only, as in Mudlet: Options.TestMode and Options.Pump (testmode.go) |
 | `registerAnonymousEventHandler` | core | phase 1 | C-level handler table; Mudlet's Other.lua keeps the Lua handler lists |
@@ -1138,16 +1164,13 @@ its own docked window.
 | `createMapper` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `createMapView` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `createRoomID` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `customHTTP` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `deleteArea` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `deleteHTTP` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `deleteMap` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `deleteMapLabel` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `deleteRoom` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `denyCurrentSend` | core | later | send boundary (AtSend) |
 | `disableMapInfo` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `disableModuleSync` | core | later | pkg.Manager |
-| `downloadFile` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `enableMapInfo` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `enableModuleSync` | core | later | pkg.Manager |
 | `exportAreaImage` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -1175,7 +1198,6 @@ its own docked window.
 | `getGridMode` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getHiddenMapMenuItems` | Mapper | later | with the native mapper |
 | `getHiddenRooms` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `getHTTP` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `getIrcChannels` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `getIrcConnectedHost` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `getIrcNick` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
@@ -1279,9 +1301,7 @@ its own docked window.
 | `playMusicFile` | Media | later | media.Player |
 | `playSoundFile` | Media | later | media.Player |
 | `playVideoFile` | Media | later | media.Player |
-| `postHTTP` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `purgeMediaCache` | Media | later | media.Player |
-| `putHTTP` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `raiseGlobalEvent` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `receiveMSP` | Media | later | media.Player |
 | `reconnect` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |

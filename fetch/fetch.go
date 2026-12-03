@@ -57,6 +57,9 @@ type Config struct {
 	MaxRedirects int          // 0 = DefaultMaxRedirects
 	HTTP         *http.Client // nil = a client with DefaultTimeout; its CheckRedirect is replaced
 	UserAgent    string
+	// Jar keeps cookies between requests (Do reports them in Response.Cookies); nil keeps none.
+	// It replaces HTTP's jar.
+	Jar http.CookieJar
 }
 
 // Client fetches for one owner.
@@ -76,6 +79,9 @@ func New(c Config) *Client {
 	if c.HTTP != nil {
 		cp := *c.HTTP
 		hc = &cp
+	}
+	if c.Jar != nil {
+		hc.Jar = c.Jar
 	}
 	cl := &Client{c: c, http: hc}
 	hc.CheckRedirect = func(req *http.Request, via []*http.Request) error {

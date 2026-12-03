@@ -109,6 +109,15 @@ type Runtimes struct {
 	eng    engine
 	worlds map[string]*Runtime
 	bus    EventBus
+	g      *fetch.Gate // wpmu.http (gate)
+}
+
+// gate is the binding's fetch.Gate: net:<host> asked once per host, the request on a worker.
+func (rs *Runtimes) gate() *fetch.Gate {
+	if rs.g == nil {
+		rs.g = &fetch.Gate{Loop: rs.o.Loop, Src: rs.o.Src, Perm: rs.o.Perm, Client: rs.o.Fetch}
+	}
+	return rs.g
 }
 
 // New returns the binding. In a wpmu_nojs build it returns ErrUnavailable.

@@ -1,4 +1,4 @@
-api 8
+api 9
 sync clipboard.set(text)
 sync cmcp.close(reason)
 async cmcp.cmd(verb, args, opts)
@@ -37,6 +37,7 @@ sync gmcp.supports.add(entry)
 sync gmcp.supports.remove(entry)
 sync gmcp.tree()
 stub head.on()
+async http.request(url, opts)
 sync input.append(text)
 sync input.block(word)
 sync input.clear()
