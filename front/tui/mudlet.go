@@ -5,6 +5,7 @@ package tui
 import (
 	"path"
 	"strings"
+	"time"
 
 	"github.com/itsnotyoutoday/waypointmu/display"
 	"github.com/itsnotyoutoday/waypointmu/ui"
@@ -336,8 +337,19 @@ func (c *composer) mudletConsole(n *ui.Node, r Rect) bool {
 		}
 	}
 	c.b.Fill(r, ' ', base)
+	// stamps: each line's arrival time in a gutter before it ("hh:mm:ss.zzz "), blank on the rows
+	// a wrapped line continues on
+	stamps, _ := n.Props["stamps"].(bool)
+	times, _ := n.Props["times"].([]ui.Value)
+	const gutter = len("15:04:05.000 ")
+	width := r.W
+	if stamps && r.W > gutter+1 {
+		width = r.W - gutter
+	} else {
+		stamps = false
+	}
 	var rows [][]qss.Run
-	for _, l := range list {
+	for i, l := range list {
 		var runs []qss.Run
 		switch v := l.(type) {
 		case []ui.Value:
@@ -345,7 +357,26 @@ func (c *composer) mudletConsole(n *ui.Node, r Rect) bool {
 		case string:
 			runs = []qss.Run{{Text: v}}
 		}
-		rows = append(rows, wrapRuns(runs, r.W)...)
+		wrapped := wrapRuns(runs, width)
+		if stamps {
+			stamp := strings.Repeat(" ", gutter)
+			if i < len(times) {
+				if ms, ok := times[i].(float64); ok && ms > 0 {
+					stamp = time.UnixMilli(int64(ms)).Format("15:04:05.000 ")
+				}
+			}
+			for j := range wrapped {
+				g := strings.Repeat(" ", gutter)
+				if j == 0 {
+					g = stamp
+				}
+				wrapped[j] = append([]qss.Run{{Text: g}}, wrapped[j]...)
+			}
+			if len(wrapped) == 0 {
+				wrapped = [][]qss.Run{{{Text: stamp}}}
+			}
+		}
+		rows = append(rows, wrapped...)
 	}
 	start := max(len(rows)-r.H, 0)
 	for i, row := range rows[start:] {

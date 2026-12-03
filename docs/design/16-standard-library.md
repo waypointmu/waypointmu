@@ -985,6 +985,14 @@ L1 names are **proposed** spellings; where a binding already exists its current 
 - Fuzzy match and text tables are native because TF cannot write them efficiently and both chat tabs
   and command suggestions need them in Go.
 - `speedwalk` is native because walking is timed I/O on the engine loop and the mapper owns paths.
+- The console buffer model (wrap width and indents, buffer size, line timestamps) is the Mudlet
+  layer's TBuffer port (`lang/lua/mudlet/console.go`, `wrap.go`): `wrapLine`, `setWindowWrap`,
+  `setWindowWrapIndent`, `setWindowWrapHangingIndent`, `getConsoleBufferSize`,
+  `setConsoleBufferSize`, `getTimestamp`, `enable/disableTimeStamps` and `insertHTML` are thin hooks
+  over it. What front ends see is generic: the `console` widget's `lines` (logical lines, each head
+  wrapping at its own width), `max` (the line cap) and the new `stamps`/`times` props
+  (03, "ui"), which `wpmu.ui.mount` gives Lua and JS too. TF has no console widget; its `/visual`
+  output keeps its own wrap, so no TF surface is proposed.
 
 ---
 

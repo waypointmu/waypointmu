@@ -1169,6 +1169,14 @@ func (t *Trees) Bind(tree string, node NodeID, prop, path string) error
 func (t *Trees) SetData(owner perm.Principal, session, root string, v Value) error
 ```
 
+The `console` widget (04's catalogue, `ui/catalogue.go`) is a buffer the owner fills: `lines`
+(logical lines as runs; a front end wraps them at its own width, never the engine), `max` (the most
+lines it keeps), `stamps` (draw each line's arrival time in a gutter before it) and `times`
+(`times[i]` is line i's arrival time in ms since the epoch, 0 for none). wpmu draws the gutter as
+"hh:mm:ss.zzz ", blank on the rows a wrapped line continues on. The Mudlet layer fills these from
+its console model (setConsoleBufferSize, enableTimeStamps); Lua and JS set them through
+`wpmu.ui.mount`/`apply` like any prop (`ConsoleProps` in `types/wpmu-ui.d.ts`).
+
 Script names: `wpmu.ui.mount`, `wpmu.ui.apply`, `wpmu.ui.unmount`, `wpmu.ui.bind` and `wpmu.ui.setData`. The built-in `cmcp-0.2` extension, the client's first QuickJS module, turns 0.2 layout packs into nodes with these calls and keeps its merge-patched data in a `cmcp` data tree, so live values update widgets without a JS call per value.
 
 ### Workspaces

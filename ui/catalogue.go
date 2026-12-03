@@ -80,7 +80,7 @@ func init() {
 	def(WidgetSpec{Name: "text", Group: "text", Props: []PropSpec{p("value", A), p("wrap", B), enum("align", "left", "center", "right"), p("mono", B)}, Events: []string{"link"}})
 	def(WidgetSpec{Name: "rich", Group: "text", Props: []PropSpec{p("template", S)}})
 	def(WidgetSpec{Name: "label", Group: "text", Props: []PropSpec{p("text", A), p("image", A), enum("align", "left", "center", "right"), p("hover", O), p("click", B)}, Events: []string{"click", "hover", "leave"}})
-	def(WidgetSpec{Name: "console", Group: "text", Props: []PropSpec{p("lines", L), p("wrap", B), p("max", N), p("font", S), p("cmdline", B)}, Events: []string{"link", "select"}})
+	def(WidgetSpec{Name: "console", Group: "text", Props: []PropSpec{p("lines", L), p("wrap", B), p("max", N), p("font", S), p("cmdline", B), p("stamps", B), p("times", L)}, Events: []string{"link", "select"}})
 	def(WidgetSpec{Name: "log", Group: "text", Props: []PropSpec{p("rows", L), p("kinds", A), p("max", N)}, Events: []string{"select"}})
 	for _, n := range []string{"heading", "code", "badge"} {
 		def(WidgetSpec{Name: n, Group: "text", Props: []PropSpec{p("value", A)}})

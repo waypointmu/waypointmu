@@ -117,7 +117,8 @@ export interface FrameProps extends CommonProps {
   nav?: NavItem[];
   log?: boolean;              // the LOG - EXPAND/SHRINK pill
 }
-export interface ConsoleProps extends CommonProps { scrollback?: number; wrap?: boolean; font?: string; cmdline?: boolean }
+/** max: the most lines kept; stamps: draw each line's arrival time before it, times[i] being line i's (ms since the epoch, 0 for none). */
+export interface ConsoleProps extends CommonProps { scrollback?: number; max?: number; wrap?: boolean; font?: string; cmdline?: boolean; stamps?: boolean; times?: number[] }
 export interface LabelProps extends CommonProps { text?: Source | string; align?: "left" | "center" | "right" }
 export interface GaugeProps extends CommonProps { value?: number | Computed; max?: number | Computed; text?: string; vertical?: boolean; fill?: Role }
 export interface ButtonProps extends CommonProps { text: string; verb?: Verb; role?: Role; key?: string }

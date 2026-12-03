@@ -230,13 +230,34 @@ h1-h6 a(href) img(alt) tr td pre` and entities; other tags keep their text.
 - **Positions in cells.** Front ends that draw cells round px to cells (8 x 16 px each): elements
   closer than a cell can overlap or leave a gap of one cell.
 - **Fonts.** `calcFontSize` answers the cell size for every font and size unless the host passes
-  `Options.FontMetrics`; `getAvailableFonts` lists a few monospace names; `setFont`/`setFontSize`
-  are kept and sent (`font`, `size` props) for the GUI.
+  `Options.FontMetrics`; `getAvailableFonts` lists the families Mudlet bundles and `monospace`, and
+  `setFont` refuses any other family ("font '...' is not available"); `setFont`/`setFontSize` are
+  kept and sent (`font`, `size` props) for the GUI and raise sysFontChangeEvent (and
+  sysSettingChanged "main window font" for the main console) as Mudlet does.
 - **Window size.** `setMainWindowSize` is accepted and does nothing (the terminal or the OS window
   decides); `getMousePosition` answers 0, 0; `hasFocus` answers true.
-- **Wrapping.** A console's lines are not re-wrapped in the buffer at `setWindowWrap`: they wrap
-  when drawn, at the box edge. `getLines`, line numbers and selections therefore count logical
-  lines, where Mudlet counts wrapped ones. `wrapLine` does nothing.
+- **Wrapping.** The console model wraps as Mudlet's TBuffer does (`wrap.go`: getWrapInfo and
+  wrapLine, the ASCII UAX #14 breaks, East Asian wide characters two columns, wrap and hanging
+  indents held to half the width), at the width Mudlet's API was given (`setWindowWrap`; the main
+  console 100, a buffer the main console's, a miniconsole or user window none until set). So
+  `getLines`, line numbers, selections and `getTimestamp` count wrapped lines as in Mudlet. This is
+  the Lua API's view only: front ends get logical lines (`console.logicalLine` joins a wrapped line
+  back, indents off and dropped spaces back) and each wraps at its own width, so several heads of
+  one session still wrap independently. Game lines are wrapped after their triggers
+  (`commit`, as commitLineData). Differences: graphemes are approximated per code point with
+  zero-width marks joined, and columns count code points where Mudlet counts UTF-16 units (a
+  character beyond the BMP is one column here, two in Mudlet); the final "a line that fits is not
+  broken for the indent" rule makes a game line that fits the width but not the width less the
+  indent stay whole here (ConsoleWrap_spec expects it wrapped).
+- **Console buffer size.** `setConsoleBufferSize`/`getConsoleBufferSize` set the model's line cap
+  and trim batch (at least 100 lines; `useMaximum` only for the main console, as a fixed 10,000,000
+  stand-in for Mudlet's memory estimate); a trim moves line numbers, the cursor, the selection and
+  the scroll position up and raises `sysBufferShrinkEvent`. A window's console node carries the cap
+  as `max`.
+- **Timestamps.** Every line keeps its arrival time (`getTimestamp`: "hh:mm:ss.zzz ", a row of
+  dashes for a wrapped continuation). `enableTimeStamps` on a window sends `stamps` and `times` on
+  its console node, which wpmu draws as a gutter; the main console's timestamps are kept for
+  `timeStampsEnabled` and not drawn (the session output has its own).
 - **Scrolling.** `scrollTo`/`getScroll`, the scroll bars and `enable/disableScrolling` are kept and
   sent as props; wpmu always shows the last lines.
 - **Layouts and toolbars.** `saveWindowLayout` writes every user window's place (docked side or
@@ -260,8 +281,17 @@ h1-h6 a(href) img(alt) tr td pre` and entities; other tags keep their text.
 - **Mouse events and command-line menus** (`addMouseEvent`, `addCommandLineMenuEvent`) are kept;
   the context menus they would add are front-end work.
 - **Hover** has no terminal form; the GUI receives `hover` styles and `hover`/`leave` events.
-- **Insert with a newline** now splits the line (Mudlet 4.22's #8945 behaviour) everywhere except
-  in the line a trigger is processing, where a newline still shows as a space.
+- **Insert with a newline** splits the line (Mudlet 4.22's #8945 behaviour) and rewraps it. In the
+  line a trigger is processing, `echo`, `insertText` and links stay in the line, newlines and all,
+  and the wrap after the triggers breaks it there (Mudlet's trigger mode); the parts after a newline
+  reach the host as lines after the game line. A line a trigger `deleteLine`s is gone from the
+  buffer (the host gags it); an echo after that goes on the line before it, which the host has
+  already shown, so that text is not seen (Mudlet shows it).
+- **Links and capture groups.** Link functions check and refuse as Mudlet does; a cleared console
+  lets go of the commands of links no console shows any more. Edits of the line a trigger runs on
+  (`insertText`, `insertLink`, `replace`) move the capture groups `selectCaptureGroup` reads.
+  Two spec checks cannot hold here: `debug.getregistry` is not given to scripts (sandbox), and
+  gopher-lua has no weak tables, so "the function is let go" checks always see it kept.
 - **clearWindow** restarts a console's line numbers at 0, as Mudlet's does.
 
 ### Ownership, and what package handling needs
