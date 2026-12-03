@@ -101,6 +101,8 @@ behaves the same in every client; "both clients" means wpmu and the WaypointMU C
 | SQUAT_CONNECT | device, role | a remote client connected to wpmu's squatter | none | wpmu only |
 | SQUAT_DISCONNECT | device, role | a remote client disconnected from it | none | wpmu only |
 | SQUAT_PAIR | device, role | a new remote client was paired | none | wpmu only |
+| WPMU_BOOT_DONE | (none) | the start has finished: libraries, startup files, extensions ([[How the clients start]]) | none | both clients |
+| WORLD_READY | world | a world has connected and its scripts are ready | none | both clients |
 
 `BACKGROUND` is accepted as another name for BGTRIG.
 

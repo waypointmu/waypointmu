@@ -104,7 +104,7 @@ Scripts do the same with `wpmu.ui.focus("next")` in Lua and JavaScript (any `/wi
 
 ## Compatibility
 
-Not part of TinyFugue. The keys avoid every key TinyFugue's own library binds by default. Two optional TinyFugue files share keys with them, and their bindings win when you load them: `kb-emacs.tf` binds Ctrl-X 1 and Ctrl-X 2 to `/visual off` and `/visual on`, and `kbregion.tf` binds Ctrl-X x to cut a region. If you use them, rebind with `/bind` (for example `/bind ^X1 = /winnav goto 1`), or use Ctrl-X / and the digit, Ctrl-X Ctrl-X, or Esc Esc, which always work.
+Not part of TinyFugue. The keys avoid every key TinyFugue's own library binds by default. Two optional TinyFugue files share keys with them, and their bindings win when you load them: `kb-emacs.tf` binds Ctrl-X 1 and Ctrl-X 2 to `/visual off` and `/visual on`, and `kbregion.tf` binds Ctrl-X x (cut the region) and Ctrl-X Ctrl-X (exchange point and mark). If you use them, rebind with `/bind` (for example `/bind ^X1 = /winnav goto 1`), or use Ctrl-X / and the digit, or Esc Esc, which always work.
 
 ## See also
 

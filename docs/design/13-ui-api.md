@@ -453,8 +453,8 @@ uses Alt+letter as Meta).
 | `^X z` | zoom: the focused panel covers the output until pressed again |
 | mouse click | focuses the panel under it, where the terminal reports the mouse |
 
-`^X x` overlaps tf-lib's optional kbregion.tf (cut region); a user who loads it gets its binding,
-since TF bindings win.
+`^X x` and `^X ^X` overlap tf-lib's optional kbregion.tf (cut region, exchange point and mark); a
+user who loads it gets its bindings, and Esc Esc still goes back to the world ("Known overlaps" below).
 
 **Window mode** (`^X w`, `/winnav mode`; the WaypointMU Client's View > Arrange Panel). Like i3's
 resize mode or vim's `^W`: the focused panel gets a bright outline, the status line shows
@@ -511,7 +511,7 @@ file loads last wins, and the user's files load after cairn-tf, so the keymap's 
 | Keymap | Binds | Alternative that always works |
 |---|---|---|
 | kb-emacs.tf | `^X1`, `^X2` (/visual off and on) | `^X /` then the digit, or `/bind ^X1 = /winnav goto 1` |
-| kbregion.tf | `^X^X` (exchange point and mark; also `^X@`, `^Xx`, `^X<`, `^X>`, which cairn-tf leaves alone) | `^X w` |
+| kbregion.tf | `^X^X` (exchange point and mark), `^Xx` (cut the region); also `^X@`, `^X<`, `^X>`, which cairn-tf leaves alone | Esc Esc |
 
 **Focus shows three ways.** The focused panel's border and title take the accent colour (green;
 16-colour and monochrome terminals use reverse video and a `▶` marker); the status line ends with
