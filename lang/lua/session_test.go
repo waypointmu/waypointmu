@@ -45,9 +45,9 @@ func TestSessionTable(t *testing.T) {
 		local s = wpmu.session
 		results = {}
 		table.insert(results, s.charset())
-		table.insert(results, tostring(s.setCharset("cp437")))
+		table.insert(results, tostring(s.set_charset("cp437")))
 		table.insert(results, s.charset())
-		local ok, err = s.setCharset("klingon")
+		local ok, err = s.set_charset("klingon")
 		table.insert(results, tostring(ok) .. ":" .. tostring(err ~= nil))
 		table.insert(results, tostring(#s.charsets() > 40) .. ":" .. s.charsets()[1])
 		table.insert(results, tostring(s.feed("<T_IAC><T_GA>", true)))

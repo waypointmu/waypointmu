@@ -63,6 +63,11 @@ func TestCharsetDecode(t *testing.T) {
 		{"GB18030", "\x81\x30\x81\x30", "\u0080"},
 		{"GB18030", "\x85\x31\x81\x30", "�"},
 		{"EUC-KR", "~\x7f", "~�"},
+		// SGR between the bytes of a double byte character moves after it
+		{"BIG5", "\x1b[31m\xa4\x1b[32m\xa4X", "\x1b[31m中\x1b[32mX"},
+		{"EUC-KR", "\xc7\x1b[31mX", "�\x1b[31mX"},
+		{"BIG5", "\xa4\x1b[31m\x1b[2KX", "�\x1b[31m\x1b[2KX"},
+		{"BIG5", "\xa4\x1b[31m", "�\x1b[31m"},
 		{"GBK", "\xc4\xe3", "你"},
 		{"BIG5", "\xa7\x41", "你"},
 		{"EUC-KR", "\xc7\xd1", "한"},

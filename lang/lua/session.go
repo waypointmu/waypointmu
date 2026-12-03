@@ -10,7 +10,8 @@ import (
 	glua "github.com/yuin/gopher-lua"
 )
 
-// SessionHost is the optional part of the Host behind wpmu.session (and Mudlet's
+// SessionHost is the optional part of the Host behind wpmu.session (charset, set_charset, charsets,
+// disconnect, feed; and Mudlet's
 // getServerEncoding, setServerEncoding, disconnect and feedTelnet): the world's game session
 // (session.Session, or a client's own). A host without it gives scripts a wpmu.session whose calls
 // answer nil and "no session". Every method runs on the engine loop.
@@ -71,7 +72,7 @@ func (r *Runtime) sessionTable(L *glua.LState) *glua.LTable {
 		L.Push(lt)
 		return 1
 	})
-	fn("setCharset", func(L *glua.LState) int {
+	fn("set_charset", func(L *glua.LState) int {
 		name := L.CheckString(1)
 		if !r.cur.live {
 			L.Push(glua.LFalse) // side effects are off for replayed lines

@@ -36,7 +36,9 @@ func (discardRWC) Close() error                { return nil }
 // NewLoopback returns a loopback with o's environment and handlers (o.Env nil: a new one).
 // o.Raw skips the telnet machine.
 func NewLoopback(o Options) *Loopback {
-	return &Loopback{c: newConn(discardRWC{}, o)}
+	c := newConn(discardRWC{}, o)
+	c.byLine = true
+	return &Loopback{c: c}
 }
 
 // Env is the loopback's terminal environment (its charset).

@@ -4,6 +4,7 @@
 package net
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -69,8 +70,9 @@ type Conn struct {
 	events chan Event
 	raw    bool
 
-	dec  *TextDecoder // the text decoder for the charset in force (reader goroutine, or Loopback.Feed)
-	sink func(Event)  // where events go: the channel, or a Loopback's callback
+	dec    *TextDecoder // the text decoder for the charset in force (reader goroutine, or Loopback.Feed)
+	sink   func(Event)  // where events go: the channel, or a Loopback's callback
+	byLine bool         // Text is handed over a line at a time (Loopback)
 
 	runMu   sync.Mutex    // guards running, exited and started
 	running bool          // the reader goroutine is alive
@@ -155,6 +157,22 @@ func (c *Conn) Events() <-chan Event { return c.events }
 func (c *Conn) Env() *telnet.Env { return c.env }
 
 func (c *Conn) emit(e telnet.Event) {
+	if t, ok := e.(telnet.Text); ok && c.byLine {
+		// one event per line, each decoded when it is handed over: a handler that changes the
+		// charset on a line changes how the rest of the read decodes (Loopback)
+		data := t.Data
+		for len(data) > 0 {
+			n := bytes.IndexByte(data, '\n') + 1
+			if n == 0 {
+				n = len(data)
+			}
+			if out := c.decodeText(data[:n]); len(out) > 0 {
+				c.sink(telnet.Text{Data: out})
+			}
+			data = data[n:]
+		}
+		return
+	}
 	if t, ok := e.(telnet.Text); ok {
 		out := c.decodeText(t.Data)
 		if len(out) == 0 {

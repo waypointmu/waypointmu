@@ -246,11 +246,19 @@ func (d *TextDecoder) Flush() []byte {
 	if len(d.carry) == 0 {
 		return nil
 	}
+	rest := d.carry[1:]
 	d.carry = nil
 	if d.t != nil {
 		d.t.Reset()
 	}
-	return []byte(string(utf8.RuneError))
+	out := []byte(string(utf8.RuneError))
+	if d.cs.kind == csMulti && len(rest) > 0 {
+		// only the lead byte is lost: what followed it (a digit of a GB18030 four byte form, an
+		// SGR sequence waiting for the trail byte) is read in its own right
+		out = append(out, d.Decode(rest)...)
+		out = append(out, d.Flush()...)
+	}
+	return out
 }
 
 // Decode converts the next bytes of the stream to UTF-8.
@@ -284,6 +292,9 @@ func (d *TextDecoder) Decode(data []byte) []byte {
 	case csUTF8:
 		out = d.decodeUTF8(out, data)
 	case csMulti:
+		if data = d.sgrBetween(data); len(data) == 0 {
+			break
+		}
 		switch d.cs.name {
 		case "GBK", "GB18030":
 			out = d.decodeGB(out, data, d.cs.name == "GB18030")
@@ -368,7 +379,7 @@ func (d *TextDecoder) decodeUTF8(out, data []byte) []byte {
 		case j == i+n:
 			out = append(out, data[i:j]...)
 		case j == len(data):
-			d.carry = append([]byte(nil), data[i:]...)
+			d.carry = append(append([]byte(nil), data[i:]...), d.carry...)
 			return out
 		default:
 			out = bad(out, data[i:j])
@@ -380,10 +391,6 @@ func (d *TextDecoder) decodeUTF8(out, data []byte) []byte {
 
 // decodeX decodes with x/text's decoder, holding a sequence the data ends in.
 func (d *TextDecoder) decodeX(out, src []byte) []byte {
-	if len(d.carry) > 0 {
-		src = append(append([]byte(nil), d.carry...), src...)
-		d.carry = nil
-	}
 	if cap(d.buf) < 4096 {
 		d.buf = make([]byte, 4096)
 	}
@@ -395,7 +402,7 @@ func (d *TextDecoder) decodeX(out, src []byte) []byte {
 			continue
 		}
 		if err == transform.ErrShortSrc {
-			d.carry = append([]byte(nil), src...)
+			d.carry = append(append([]byte(nil), src...), d.carry...) // after it: what sgrBetween held
 		} else if err != nil && len(src) > 0 {
 			// not expected from x/text's decoders (they replace): mark one byte and go on
 			out = utf8.AppendRune(out, utf8.RuneError)
@@ -413,10 +420,6 @@ func (d *TextDecoder) decodeX(out, src []byte) []byte {
 // U+FFFD) and is read in its own right; 0x80 and 0xFF are U+FFFD. The user defined areas are the
 // private use characters Qt gives them; the rest is x/text's table.
 func (d *TextDecoder) decodeGB(out, data []byte, gb18030 bool) []byte {
-	if len(d.carry) > 0 {
-		data = append(append([]byte(nil), d.carry...), data...)
-		d.carry = nil
-	}
 	for i := 0; i < len(data); {
 		b := data[i]
 		if b < 0x80 {
@@ -430,7 +433,7 @@ func (d *TextDecoder) decodeGB(out, data []byte, gb18030 bool) []byte {
 			continue
 		}
 		if i+1 >= len(data) {
-			d.carry = append([]byte(nil), data[i:]...)
+			d.carry = append(append([]byte(nil), data[i:]...), d.carry...)
 			return out
 		}
 		c := data[i+1]
@@ -440,7 +443,7 @@ func (d *TextDecoder) decodeGB(out, data []byte, gb18030 bool) []byte {
 			i += 2
 		case gb18030 && c >= 0x30 && c <= 0x39:
 			if i+2 >= len(data) {
-				d.carry = append([]byte(nil), data[i:]...)
+				d.carry = append(append([]byte(nil), data[i:]...), d.carry...)
 				return out
 			}
 			if e := data[i+2]; e < 0x81 || e > 0xfe {
@@ -449,7 +452,7 @@ func (d *TextDecoder) decodeGB(out, data []byte, gb18030 bool) []byte {
 				continue
 			}
 			if i+3 >= len(data) {
-				d.carry = append([]byte(nil), data[i:]...)
+				d.carry = append(append([]byte(nil), data[i:]...), d.carry...)
 				return out
 			}
 			if f := data[i+3]; f < 0x30 || f > 0x39 {
@@ -488,4 +491,83 @@ func gb18030Decode(b []byte) []byte {
 		return []byte(string(utf8.RuneError))
 	}
 	return out
+}
+
+// leadTrail reports whether b can start a double byte character of the charset, and whether t can
+// be its second byte.
+func (c *Charset) leadTrail(b, t byte) (lead, trail bool) {
+	switch c.name {
+	case "BIG5", "BIG5-HKSCS":
+		return b >= 0x81 && b <= 0xfe, t >= 0x40 && t <= 0x7e || t >= 0xa1 && t <= 0xfe
+	case "GBK", "GB18030":
+		return b >= 0x81 && b <= 0xfe, t >= 0x40 && t <= 0xfe && t != 0x7f
+	case "EUC-KR":
+		return b >= 0x81 && b <= 0xfe, t >= 0xa1 && t <= 0xfe
+	case "SHIFT_JIS":
+		return b >= 0x81 && b <= 0x9f || b >= 0xe0 && b <= 0xfc, t >= 0x40 && t <= 0x7e || t >= 0x80 && t <= 0xfc
+	case "EUC-JP":
+		return b == 0x8e || b >= 0xa1 && b <= 0xfe, t >= 0xa1 && t <= 0xfe
+	}
+	return false, false
+}
+
+// sgrBetween moves SGR sequences that come between the two bytes of a double byte character to
+// after it, as TBuffer reads them: only SGR may come between them, the character takes the colour
+// of its first byte, and the text after it the new one. A lead byte at the end of data, or a lead
+// byte and SGR sequences, wait for the next call (held over like any incomplete character).
+func (d *TextDecoder) sgrBetween(data []byte) []byte {
+	for i := 0; i < len(data); i++ {
+		b := data[i]
+		if b < 0x80 {
+			continue
+		}
+		if lead, _ := d.cs.leadTrail(b, 0); !lead {
+			continue
+		}
+		j := i + 1
+		for j < len(data) && data[j] == 0x1b {
+			k := j + 1
+			if k >= len(data) {
+				j = k
+				break
+			}
+			if data[k] != '[' {
+				break
+			}
+			k++
+			for k < len(data) && (data[k] >= '0' && data[k] <= '9' || data[k] == ';' || data[k] == ':') {
+				k++
+			}
+			if k >= len(data) {
+				j = k
+				break
+			}
+			if data[k] != 'm' {
+				break
+			}
+			j = k + 1
+		}
+		if j >= len(data) {
+			if j > i+1 { // a lead byte and SGR at the very end: wait for what follows
+				d.carry = append([]byte(nil), data[i:]...)
+				return data[:i]
+			}
+			continue // a lone lead byte at the end: the framer holds it
+		}
+		if j == i+1 {
+			i++ // a pair, or a lead byte without one: the framer reads it
+			continue
+		}
+		if _, trail := d.cs.leadTrail(b, data[j]); !trail {
+			i = j - 1
+			continue
+		}
+		moved := make([]byte, 0, len(data))
+		moved = append(moved, data[:i]...)
+		moved = append(moved, b, data[j])
+		moved = append(moved, data[i+1:j]...)
+		data = append(moved, data[j+1:]...)
+		i = j
+	}
+	return data
 }
