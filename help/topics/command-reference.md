@@ -114,6 +114,7 @@ Type `/help` and a command's name, such as `/help /def`, to go straight to its p
 * [[/core and /reboot]]: TinyFugue's debugging and restart commands
 * [[/version and /ver]]: the client's version
 * [[/features]]: what this build supports
+* [[/bugreport]]: collect a bug report (version, terminal, recent errors) into a zip for an issue
 * [[/help]]: this help
 
 ## Logging and files

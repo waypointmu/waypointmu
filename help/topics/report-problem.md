@@ -37,8 +37,14 @@ there.
 * **For a display problem**, the size of the window and a copy of the screen as text, or a picture.
 * **Whether your startup files matter.** Start wpmu with `wpmu -f` (no startup files) and say whether the problem is still there.
 
-In the WaypointMU Client, **Help > Diagnostics** collects the version, your system and recent log lines into one report: choose **Copy**
-or **Save as file...** and attach it.
+Both clients collect most of this for you, write it into a zip in your Downloads folder and open (or print) the issue form with the
+version and system filled in. Nothing is sent by the client: you read the zip, then drag it into the form yourself.
+
+* In the WaypointMU Client: **Tools > Report a Bug...** (a description, the diagnostics report, and a screenshot of the window if you
+  want one, which you can crop and black out before it is saved).
+* In wpmu: [[/bugreport]] shows what a report would hold, and `/bugreport save` writes it.
+
+**Help > Diagnostics** in the WaypointMU Client shows the diagnostics report on its own, to copy or save.
 
 ## What to leave out
 
