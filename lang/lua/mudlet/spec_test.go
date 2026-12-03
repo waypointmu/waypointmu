@@ -4,9 +4,9 @@ package mudlet
 
 import (
 	"errors"
-	"math"
 	"flag"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"sort"
