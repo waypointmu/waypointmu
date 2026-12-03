@@ -8,7 +8,7 @@ A WebAssembly build of the engine runs in a web page and connects to one game ov
 
 | Topic | Recommendation |
 |---|---|
-| Build | `GOOS=js GOARCH=wasm` selects the browser backends; no `wpmu_web` tag is needed for that. Two profile tags: `wpmu_single` (one game per page) and `wpmu_nolua` (no Lua) |
+| Build | `GOOS=js GOARCH=wasm` selects the browser backends; no `wpmu_web` tag is needed for that. Two profile tags: `wpmu_single` (one game per page) and `wpmu_nolua` (no Lua); the opt-in `wpmu_speech` is never set here |
 | Transport | WebSocket, subprotocol `telnet.mudstandards.org`: the telnet stream in binary frames, so telnet, GMCP, MXP, MSDP and CMCP above it are byte-for-byte the desktop code. `gmcp.mudstandards.org` only as a fallback |
 | JavaScript | the page's own JS engine, one sandboxed Worker per package, behind lang/js's existing `vm` interface; same `wpmu.*` API, same `perm` grants |
 | Lua | not in the single-game web build (owner ruling). gopher-lua is pure Go and stays wasm-clean for a possible full web build |
@@ -159,7 +159,7 @@ import "github.com/itsnotyoutoday/waypointmu/lang/lua" // and lang/lua/mudlet
 func init() { languages = append(languages, luaBinding) }
 ```
 
-The single-game build passes `-tags wpmu_single,wpmu_nolua`. Desktop builds (wpmu, the WaypointMU Client) never set `wpmu_nolua` and keep Lua. `make wasmcheck` keeps `lang/lua` and `lang/lua/mudlet` wasm-clean, so a full web build stays possible.
+The single-game build passes `-tags wpmu_single,wpmu_nolua`. Desktop builds (wpmu, the WaypointMU Client) never set `wpmu_nolua` and keep Lua. Speech to text is the opposite, opt-in: only builds with `-tags wpmu_speech` (the desktop release and dev builds) compile a speech backend; the web profile never sets it, so `wpmu.speech` reports "not available in this build" there (18-input-emoji-speech.md, B4). `make wasmcheck` keeps `lang/lua` and `lang/lua/mudlet` wasm-clean, so a full web build stays possible.
 
 **What `wpmu_single` drops.** A page is one game: it opens one connection to the origin that served it, and the world is fixed at build or page time (a `<meta>` in the page, as cobraconnd's page does with `cobra-websocket`). Left out, each behind `//go:build !wpmu_single` in its wiring or as packages the web `main` simply never imports:
 
