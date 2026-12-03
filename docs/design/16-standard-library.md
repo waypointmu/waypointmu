@@ -933,7 +933,7 @@ L1 names are **proposed** spellings; where a binding already exists its current 
 |---|---|---|---|---|
 | Output and the line cursor (`echo`, `insertText`, `selectString`, `replace`, `deleteLine`, `setFgColor`, `moveCursor*`, `getLines`, `copy`/`paste`) | ~60 | `/echo`, `/substitute`; `wpmu.echo`, `wpmu.line.*`, later `wpmu.console` | Go hooks | yes |
 | Temp triggers, aliases, timers, keys (`temp*`, `kill*`, `enable*`, `exists`, `isActive`, `tempKey`) | ~45 | `/def`, `/trig`, `/repeat`, `/bind`; `wpmu.trigger/alias/timer/key` | Go hooks | yes; keys with packages |
-| Permanent tree (`perm*`, `setScript`, `getScript`, groups) | ~20 | later `wpmu.items` (package-owned trees for every language) | Go hooks | packages phase |
+| Permanent tree (`perm*`, `setScript`, `getScript`, groups, `findItems`, `ancestors`, `isAncestorsActive`, `getKeyCode`, `getProfileStats`, `saveProfile`) | ~25 | `wpmu.items` (Lua, JS; TF proposed `/item`) over `pkg/itemtree` | thin Go hooks over `itemtree.Tree` | **yes** |
 | Events (`raiseEvent`, `raiseGlobalEvent`, `registerAnonymousEventHandler`, `waitForEvent`) | 5 | `/hook`; `wpmu.on`, `wpmu.emit` | Go hooks; `waitForEvent` a Lua shim (coroutine yield) | yes; cross-world events new |
 | GMCP, MSDP, ATCP, telnet | 7 | `/gmcp`; `wpmu.gmcp`, later `wpmu.msdp` | Go hooks | GMCP yes |
 | Connection, encoding, latency | ~12 | `/send`, `/connect`; `wpmu.send`, `wpmu.world` | Go hooks | yes |
@@ -949,7 +949,7 @@ L1 names are **proposed** spellings; where a binding already exists its current 
 | HTTP, sockets, IRC | 18 | `/fetch`; `wpmu.fetch`, `wpmu.net` | later | fetch (GET) yes |
 | MMCP (`mmcp.*`, 25) | 25 | `/chat`; `wpmu.chat` | later | no (7 missing even as stubs) |
 | Text to speech (`tts*`) / speech to text (`stt.*`) | 19 / 19 | `/speak`; `wpmu.speech` / `wpmu.speech` (doc 18) | later / `mudlet.STT` over `speech.Manager` | tts no; stt yes (doc 18) |
-| Stopwatches, time | ~17 | clock in L1, the rest L2 | Go hooks | yes |
+| Stopwatches, time | ~17 | clock in L1, the rest L2 | thin Go hooks over `core.StopWatches` | yes |
 | Clipboard | 2 | `wpmu.clipboard` | Go hooks | yes |
 | Profile, modules, packages | ~25 | pkg (Go, not script API) | Go hooks | yes (pkg/mpkg) |
 | Config, command line, history (`getConfig`/`setConfig` thin over `world.ScriptSettings`; `printCmdLine`, `getCmdLine`, `appendCmdLine`, `clearCmdLine`, `selectCmdLineText`, the suggestion and blacklist functions thin over `head.InputLine` for "main"; `getCommandSeparator` over the world setting `mudlet_command_separator`) | ~22 | `wpmu.settings`, `wpmu.input`; TF `/worldset`, `/set` | Go hooks | **yes** (history saving per command line kept in the layer) |

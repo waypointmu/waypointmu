@@ -1000,6 +1000,92 @@ type Source struct {
 }
 ```
 
+### Item trees (pkg/itemtree)
+
+A world's persistent script items: the player's own triggers, aliases, timers, keys, buttons and
+scripts (owner `profile`) and the ones each package brought (owner `pkg:<name>`), in trees of
+groups, as Mudlet keeps them. The tree is the model only (structure, ids, names, the player's
+switches, what each item does); running the items is the language layer's, which keeps its own
+state in `Item.Runtime` and hears every change through `Watch`. Loop-owned, not safe for
+concurrent use. `pkg/mpkg` parses Mudlet documents straight into these items (`mpkg.Item` is
+`itemtree.Item`).
+
+```go
+package itemtree
+
+type Item struct {
+	Kind, Name, Script, Command string
+	Active, Folder              bool   // Active: the player's switch
+	PackageName                 string // Mudlet's packageName element
+	Patterns []Pattern; Regex string; Interval time.Duration; KeyCode, KeyMods int; ... // per kind
+	Children []*Item
+	ID     int    // unique per kind (shared with the host's temporary items through Alloc)
+	Parent *Item
+	Owner  string // OwnerProfile or "pkg:<name>"
+	Runtime any   // the running layer's state
+}
+func (it *Item) Ancestors() []*Item      // nearest first
+func (it *Item) AncestorsActive() bool
+func (it *Item) Walk(f func(*Item))
+
+type Tree struct{ Alloc func(kind string) int /* ... */ }
+func New() *Tree
+func (t *Tree) Add(parent, it *Item)          // ids, parent links, owner inherited (profile at the top)
+func (t *Tree) Remove(it *Item)
+func (t *Tree) RemoveOwner(owner string)      // a package's items, wherever they hang
+func (t *Tree) Get(kind string, id int) *Item
+func (t *Tree) Named(kind, name string) []*Item
+func (t *Tree) Newest(kind, name string) *Item
+func (t *Tree) Find(kind, name string, exact, caseSensitive bool) []int // id order
+func (t *Tree) Owned(kind, owner string) []*Item
+func (t *Tree) Roots(kind string) []*Item
+func (t *Tree) Walk(kind string, f func(*Item))
+func (t *Tree) Count(kind string) (total, active int)
+func (t *Tree) NextID(kind string) int
+func (t *Tree) Changed(it *Item)              // an edit to an item's fields
+func (t *Tree) Watch(f func(Change)) (cancel func()) // Added, Removed, Changed
+func WriteXML(w io.Writer, byKind map[string][]*Item, keep func(*Item) bool) error // a MudletPackage document
+```
+
+Persistence: the player's items are saved as a Mudlet profile document in the world's Mudlet file
+area, `/profile/current/<yyyy-MM-dd#HH-mm-ss>.xml` (Mudlet's place and name), two seconds after a
+change (one file per session) and by `saveProfile`; the newest file there is read when the world's
+Mudlet layer starts (items a Mudlet profile carries for its packages, `packageName` set, are left to
+the package manager). A package's items come from its own documents each time it loads and are
+never written into the profile.
+
+Bindings: Lua `wpmu.items.add/get/find/ancestors/enable/remove` (host interface
+`lua.ItemTreeHost`), JS the same names (`js.Options.Items`, `types/wpmu-items.d.ts`), Mudlet's
+`perm*`, `findItems`, `ancestors`, `isAncestorsActive`, `exists`, `isActive`, `getScript`,
+`setScript`, `getKeyCode`, `getProfileStats`, `saveProfile` (the Mudlet layer over
+`mudlet.Options.Items`). A package's code makes items owned by the package and may change only its
+own. TF (proposed, not built): `/item add <kind> <name> [-p<parent>] [-r<regex>] [-t<secs>] =
+<body>`, `/item list <kind> [<name>]`, `/item on|off <kind> <id|name>`, `/item rm <kind> <id>`,
+with the same owner rule; TF's own `/def` triggers stay TF's.
+
+### Stopwatches (core.StopWatches)
+
+```go
+package core
+const MaxStopWatchMillis int64 = 1e15 // 1e12 seconds either way
+type StopWatches struct{ /* ... */ }  // loop-owned, numbered from 1 (lowest free), optionally named
+func NewStopWatches(now func() time.Time) *StopWatches
+func (s *StopWatches) Create(name string) (id, taken int)
+func (s *StopWatches) Get(id int) *StopWatch
+func (s *StopWatches) Find(name string) int // "" the first unnamed one
+func (s *StopWatches) IDs() []int
+func (s *StopWatches) Delete(id int) bool
+func (s *StopWatches) Start(w *StopWatch) bool
+func (s *StopWatches) Stop(w *StopWatch) bool
+func (s *StopWatches) Reset(w *StopWatch) bool
+func (s *StopWatches) Adjust(w *StopWatch, ms int64)
+func (s *StopWatches) Elapsed(w *StopWatch) int64
+```
+
+Mudlet's stopwatch functions are hooks over it. Not yet bound in Lua/JS `wpmu.*` (proposed:
+`wpmu.stopwatch.create/start/stop/reset/adjust/elapsed/list`); persistent stopwatches are kept for
+the session only.
+
 ### Registry sources
 
 The registry design is 11. The client side:

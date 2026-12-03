@@ -258,6 +258,7 @@ func (m *Layer) cleanup() {
 	}
 	m.trigs = keep(m.trigs)
 	m.aliases = keep(m.aliases)
+	m.freeKilledKeys()
 }
 
 // feed is feedTriggers: the text is processed as if the game sent it, line by line, through the

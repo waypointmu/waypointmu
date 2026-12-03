@@ -458,22 +458,6 @@ func (m *Layer) installSystem() {
 		L.Push(tb)
 		return 1
 	})
-	m.fn("exists", func(L *glua.LState) int {
-		n, ok := m.countItems(idArg(L, 1), strings.ToLower(L.CheckString(2)), false)
-		if !ok {
-			L.ArgError(2, `"trigger", "alias", "timer", "keybind", "button" or "script" expected`)
-		}
-		L.Push(glua.LNumber(n))
-		return 1
-	})
-	m.fn("isActive", func(L *glua.LState) int {
-		n, ok := m.countItems(idArg(L, 1), strings.ToLower(L.CheckString(2)), true)
-		if !ok {
-			L.ArgError(2, `"trigger", "alias", "timer", "keybind", "button" or "script" expected`)
-		}
-		L.Push(glua.LNumber(n))
-		return 1
-	})
 	m.fn("send", func(L *glua.LState) int {
 		text := L.CheckString(1)
 		if err := m.r.Host().Send(m.world(), text); err != nil {
@@ -495,110 +479,6 @@ func (m *Layer) installSystem() {
 	m.fn("errorc", func(L *glua.LState) int {
 		m.r.Logf(lua.LogError, "mudlet", "%s", L.ToStringMeta(L.Get(1)).String())
 		return 0
-	})
-
-	// Stop watches on the runtime clock.
-	find := func(L *glua.LState, i int) *stopwatch {
-		switch v := L.Get(i).(type) {
-		case glua.LNumber:
-			return m.watches[int(v)]
-		case glua.LString:
-			for _, w := range m.watches {
-				if w.name == string(v) {
-					return w
-				}
-			}
-		}
-		return nil
-	}
-	notFound := func(L *glua.LState) int {
-		L.Push(glua.LNil)
-		L.Push(glua.LString("stopwatch not found"))
-		return 2
-	}
-	m.fn("createStopWatch", func(L *glua.LState) int {
-		name, start := "", false
-		for i := 1; i <= L.GetTop(); i++ {
-			switch v := L.Get(i).(type) {
-			case glua.LString:
-				name = string(v)
-			case glua.LBool:
-				start = bool(v)
-			}
-		}
-		if L.GetTop() == 0 {
-			start = true // Mudlet: no arguments starts it at once (pre-4.4 behaviour kept)
-		}
-		if name != "" {
-			for _, w := range m.watches {
-				if w.name == name {
-					L.Push(glua.LNil)
-					L.Push(glua.LString("stopwatch with name \"" + name + "\" already exists"))
-					return 2
-				}
-			}
-		}
-		m.nextWatch++
-		w := &stopwatch{name: name}
-		if start {
-			w.running, w.start = true, m.r.Now()
-		}
-		m.watches[m.nextWatch] = w
-		L.Push(glua.LNumber(m.nextWatch))
-		return 1
-	})
-	m.fn("startStopWatch", func(L *glua.LState) int {
-		w := find(L, 1)
-		if w == nil {
-			return notFound(L)
-		}
-		if w.running {
-			L.Push(glua.LFalse)
-			return 1
-		}
-		w.running, w.start = true, m.r.Now()
-		L.Push(glua.LTrue)
-		return 1
-	})
-	m.fn("stopStopWatch", func(L *glua.LState) int {
-		w := find(L, 1)
-		if w == nil {
-			return notFound(L)
-		}
-		w.elapsed = w.time(m.r.Now())
-		w.running = false
-		L.Push(glua.LNumber(w.elapsed))
-		return 1
-	})
-	m.fn("resetStopWatch", func(L *glua.LState) int {
-		w := find(L, 1)
-		if w == nil {
-			return notFound(L)
-		}
-		w.elapsed = 0
-		if w.running {
-			w.start = m.r.Now()
-		}
-		L.Push(glua.LTrue)
-		return 1
-	})
-	m.fn("getStopWatchTime", func(L *glua.LState) int {
-		w := find(L, 1)
-		if w == nil {
-			return notFound(L)
-		}
-		L.Push(glua.LNumber(float64(int64(w.time(m.r.Now())*1000)) / 1000))
-		return 1
-	})
-	m.fn("deleteStopWatch", func(L *glua.LState) int {
-		for id, w := range m.watches {
-			if w == find(L, 1) {
-				delete(m.watches, id)
-				L.Push(glua.LTrue)
-				return 1
-			}
-		}
-		return notFound(L)
 	})
 }
 

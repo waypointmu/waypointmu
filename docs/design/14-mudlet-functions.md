@@ -398,8 +398,38 @@ temp item (Mudlet's order), owned by `pkg:<name>`:
 
 Functions that work on them by name: `enableTrigger`/`disableTrigger`, `enableAlias`,
 `enableTimer`, `enableKey`/`disableKey`, `enableScript`/`disableScript`, `exists`, `isActive`,
-`setTriggerStayOpen`, `getButtonState`/`setButtonState`; `tempKey`/`killKey`. Not yet: the
-`perm*` functions (`permAlias`, `permRegexTrigger`, ...) that create permanent items from Lua.
+`setTriggerStayOpen`, `getButtonState`/`setButtonState`; `tempKey`/`killKey`.
+
+**Item trees.** Every permanent item lives in the world's `pkg/itemtree` tree (03, "Item trees"):
+a package's items under a folder named after the package for each kind it has (Mudlet's
+XMLimport; `ancestors` reports it as node `"package"`), the player's own at the top. The `perm*`
+functions (`permAlias`, `permSubstringTrigger`, `permRegexTrigger`, `permBeginOfLineStringTrigger`,
+`permExactMatchTrigger`, `permPromptTrigger`, `permTimer`, `permScript`, `permKey`, and so
+`permGroup`), `findItems`, `ancestors`, `isAncestorsActive`, `exists`, `isActive` (by id or name,
+with ancestors), `getScript`, `setScript`, `getKeyCode` and `getProfileStats` are thin hooks over it
+with Mudlet's arguments, ids (one series per kind, shared with the temporary items), messages and
+parent rules (the parent is the newest item of that name, for scripts the first by id; a root
+trigger with several patterns is an AND trigger, as TTrigger's constructor makes it). Timers keep
+TTimer's two switches (the player's and the engine's): a group switched off stops the timers below
+it outright, `permTimer` and `permScript` create items switched off, a timer with no time never
+runs. Compile errors read as Lua 5.1 words them (`[string "Timer: name"]:2: ...`), item bodies are
+compiled as function bodies as Mudlet does, and a package's install answer lists them as
+XMLimport does (`name: error; ...`). `saveProfile([folder[, name]])` writes the player's items as a
+Mudlet profile document, by default `/profile/current/<time>.xml`; they are also saved two seconds
+after a change and read back when the world starts. **Differs:** an item a package's code makes
+belongs to that package wherever it hangs (it goes with the package and is never saved into the
+profile, where it would run with the player's rights); `saveProfile` writes only the items (no
+host settings, map or Mudlet.ini) and only inside `/profile`; `getProfileStats` leaves out the
+trigger match pool and the test-mode trigger index figures (we have no index, so TreeIndex_spec
+is pending); stopwatch persistence lasts the session.
+
+**Script package paths.** `installPackage`, `installModule` (and `uninstallPackage`) take Mudlet
+paths: `/profile/...` and, in test mode only, `/mudlet-lua/...`, resolved through the same sandbox
+as `io.open` before the package manager sees a host path; anything else is refused with nil and a
+message, as is `installPackage("")`. A module from an `.mpackage` is unpacked into
+`/profile/<name>` and linked there, as Mudlet does. When the install finishes at once the answer is
+Mudlet's (nil and the reason, or true and the items that did not compile); while the player is
+still being asked it is true. Host paths never appear in what a script is told.
 
 Events, in Mudlet's order: install raises `sysInstall` then `sysInstallPackage(name, source)`;
 uninstall raises `sysUninstall` then `sysUninstallPackage` before anything is removed, so the
@@ -483,7 +513,7 @@ windows, GUIFlex 39, achaea-fancy-gui 36, ThresholdUI 3.
 
 ### Not done
 
-`perm*` item creation from Lua; module sync and priorities; dependencies are shown, not installed;
+module sync and priorities; dependencies are shown, not installed;
 sound triggers' sounds; button style sheets and icons; JS and TF `.wpk` entries; the mapper
 (below). Until it exists, the map widget's placement calls (`createMapper`, `openMapWidget`,
 `closeMapWidget`, `setMapWindowTitle`, so `Geyser.Mapper`) log once that the map's area stays
@@ -715,7 +745,7 @@ its own docked window.
 ## Inventory
 
 <!-- inventory:begin -->
-663 functions: 91 phase 1, 190 phase 2, 23 with packages, 326 later, 33 never.
+663 functions: 91 phase 1, 190 phase 2, 45 with packages, 304 later, 33 never.
 
 | Function | Mudlet source | Status | Client API it maps to |
 |---|---|---|---|
@@ -1000,25 +1030,47 @@ its own docked window.
 | `windowType` | UI | phase 2 | the Mudlet window registry: main, label, miniconsole, userwindow, buffer, commandline, scrollbox, textedit |
 | `windowVisible` | UI | phase 2 | the Mudlet window model (windows.go) |
 | `wrapLine` | UI | phase 2 | console model wrap (wrap.go, TBuffer::wrapLine); front ends get logical lines |
+| `adjustStopWatch` | MudletObjects | packages | core.StopWatches |
+| `ancestors` | core | packages | pkg/itemtree Tree (the profile's and packages' item trees): Get, Item.Ancestors |
 | `disableKey` | MudletObjects | packages | permanent items (items.go), owned by their package |
 | `disableScript` | MudletObjects | packages | permanent items (items.go), owned by their package |
 | `enableKey` | MudletObjects | packages | permanent items (items.go), owned by their package |
 | `enableScript` | MudletObjects | packages | permanent items (items.go), owned by their package |
+| `findItems` | core | packages | pkg/itemtree Tree (the profile's and packages' item trees): Find |
 | `getButtonState` | MudletObjects | packages | permanent items (items.go), owned by their package |
+| `getKeyCode` | MudletObjects | packages | pkg/itemtree Tree (the profile's and packages' item trees): Get, Newest |
 | `getModuleInfo` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
 | `getModulePath` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
 | `getModulePriority` | core | packages | pkg/mpkg Record.Priority, Manager.SetPriority |
 | `getModules` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
 | `getPackageInfo` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
 | `getPackages` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
+| `getProfileStats` | MudletObjects | packages | pkg/itemtree Tree (the profile's and packages' item trees): Walk (item counts) |
+| `getScript` | MudletObjects | packages | pkg/itemtree Tree (the profile's and packages' item trees): Find |
+| `getStopWatchBrokenDownTime` | MudletObjects | packages | core.StopWatches |
+| `getStopWatches` | MudletObjects | packages | core.StopWatches |
 | `installModule` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
 | `installPackage` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
+| `isAncestorsActive` | core | packages | pkg/itemtree Tree (the profile's and packages' item trees): Get, Item.Ancestors |
 | `killKey` | MudletObjects | packages | permanent items (items.go), owned by their package |
+| `permAlias` | MudletObjects | packages | pkg/itemtree Tree (the profile's and packages' item trees): Add |
+| `permBeginOfLineStringTrigger` | MudletObjects | packages | pkg/itemtree Tree (the profile's and packages' item trees): Add |
+| `permExactMatchTrigger` | MudletObjects | packages | pkg/itemtree Tree (the profile's and packages' item trees): Add |
+| `permKey` | MudletObjects | packages | pkg/itemtree Tree (the profile's and packages' item trees): Add |
+| `permPromptTrigger` | MudletObjects | packages | pkg/itemtree Tree (the profile's and packages' item trees): Add |
+| `permRegexTrigger` | MudletObjects | packages | pkg/itemtree Tree (the profile's and packages' item trees): Add |
+| `permScript` | MudletObjects | packages | pkg/itemtree Tree (the profile's and packages' item trees): Add |
+| `permSubstringTrigger` | MudletObjects | packages | pkg/itemtree Tree (the profile's and packages' item trees): Add |
+| `permTimer` | MudletObjects | packages | pkg/itemtree Tree (the profile's and packages' item trees): Add |
 | `reloadModule` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
+| `saveProfile` | core | packages | pkg/itemtree Tree (the profile's and packages' item trees): WriteXML to /profile |
 | `setButtonState` | MudletObjects | packages | permanent items (items.go), owned by their package |
 | `setModuleInfo` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
 | `setModulePriority` | core | packages | pkg/mpkg Record.Priority, Manager.SetPriority |
 | `setPackageInfo` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
+| `setScript` | MudletObjects | packages | pkg/itemtree Tree (the profile's and packages' item trees): Find, Changed |
+| `setStopWatchName` | MudletObjects | packages | core.StopWatches |
+| `setStopWatchPersistence` | MudletObjects | packages | core.StopWatches (kept for the session) |
 | `setTriggerStayOpen` | MudletObjects | packages | permanent items (items.go), owned by their package |
 | `tempKey` | MudletObjects | packages | permanent items (items.go), owned by their package |
 | `uninstallModule` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
@@ -1032,9 +1084,7 @@ its own docked window.
 | `addSpecialExit` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `addSupportedTelnetOption` | core | later | net telnet options |
 | `addWordToDictionary` | core | later | spell check (none yet) |
-| `adjustStopWatch` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `alert` | core | later | head notify |
-| `ancestors` | core | later | permanent trees |
 | `announce` | core | later | screen reader (head) |
 | `appendLog` | core | later | session log |
 | `auditAreas` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -1076,7 +1126,6 @@ its own docked window.
 | `enableModuleSync` | core | later | pkg.Manager |
 | `exportAreaImage` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `feedTelnet` | core | later | session input path |
-| `findItems` | core | later | permanent trees |
 | `getAllAreaUserData` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getAllMapUserData` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getAllRoomEntrances` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -1107,7 +1156,6 @@ its own docked window.
 | `getIrcConnectedHost` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `getIrcNick` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `getIrcServer` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
-| `getKeyCode` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `getMapEnvironmentKit` | Mapper | later | with the native mapper |
 | `getMapEnvironmentKits` | Mapper | later | with the native mapper |
 | `getMapEvents` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -1134,7 +1182,6 @@ its own docked window.
 | `getPlayingVideos` | Media | later | media.Player |
 | `getProfileInformation` | core | later | world.Book |
 | `getProfiles` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
-| `getProfileStats` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `getRoomArea` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getRoomAreaName` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getRoomBorderColor` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -1153,13 +1200,10 @@ its own docked window.
 | `getRoomUserData` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getRoomUserDataKeys` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getRoomWeight` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `getScript` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `getServerEncoding` | core | later | session encoding |
 | `getServerEncodingsList` | core | later | session encoding |
 | `getSpecialExits` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getSpecialExitsSwap` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `getStopWatchBrokenDownTime` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
-| `getStopWatches` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `gotoRoom` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `hasExitLock` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `hasSpecialExitLock` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -1167,7 +1211,6 @@ its own docked window.
 | `highlightRoom` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `holdingModifiers` | core | later | head keys |
 | `invokeFileDialog` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
-| `isAncestorsActive` | core | later | permanent trees |
 | `killMapInfo` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `loadJsonMap` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `loadMap` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -1212,15 +1255,6 @@ its own docked window.
 | `pauseMusic` | Media | later | media.Player |
 | `pauseSounds` | Media | later | media.Player |
 | `pauseVideos` | Media | later | media.Player |
-| `permAlias` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
-| `permBeginOfLineStringTrigger` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
-| `permExactMatchTrigger` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
-| `permKey` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
-| `permPromptTrigger` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
-| `permRegexTrigger` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
-| `permScript` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
-| `permSubstringTrigger` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
-| `permTimer` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `playMusicFile` | Media | later | media.Player |
 | `playSoundFile` | Media | later | media.Player |
 | `playVideoFile` | Media | later | media.Player |
@@ -1244,7 +1278,6 @@ its own docked window.
 | `roomLocked` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `saveJsonMap` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `saveMap` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `saveProfile` | core | later | world.Book |
 | `searchAreaUserData` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `searchRoom` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `searchRoomUserData` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -1288,10 +1321,7 @@ its own docked window.
 | `setRoomName` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `setRoomUserData` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `setRoomWeight` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `setScript` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `setServerEncoding` | core | later | session encoding |
-| `setStopWatchName` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
-| `setStopWatchPersistence` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `shiftMapPerspective` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `showMapMenuItem` | Mapper | later | with the native mapper |
 | `showNotification` | core | later | head notify (perm-gated) |
