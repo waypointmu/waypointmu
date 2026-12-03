@@ -308,7 +308,11 @@ func (r *Realm) storage() (Storage, error) {
 	if r.rt.rs.o.Storage == nil {
 		return Storage{}, errors.New("storage is not available")
 	}
-	return r.rt.rs.o.Storage(r.owner)
+	p := r.owner
+	if p.World == "" {
+		p.World = r.rt.world // storage is per package per world
+	}
+	return r.rt.rs.o.Storage(p)
 }
 
 // Limits on what a package may hold (09 4.4).

@@ -15,7 +15,7 @@ Scripts often need to remember things: a counter, a list of friends, the last ti
 | files (`tfopen()`, `/log`) | the scripting language | on disk |
 | `wpmu.var` | Lua | until the world's Lua stops |
 | the Mudlet home folder | Lua in Mudlet mode (wpmu) | on disk |
-| `localStorage`, `wpmu.store` | JavaScript | not available yet |
+| `localStorage`, `wpmu.store`, `wpmu.fs` | JavaScript | on disk |
 
 ## The scripting language
 
@@ -42,13 +42,13 @@ A Mudlet-mode world in wpmu has a home folder of its own on disk, `~/.wpmu/mudle
 
 ## JavaScript
 
-The JavaScript API has three kinds of storage, each private to one script in one world and meant to be kept across restarts:
+The JavaScript API has three kinds of storage, each private to one script in one world and kept across restarts:
 
 * `localStorage`, the browser's string store: `setItem`, `getItem`, `removeItem`, `clear`, `key` and `length`, up to 5 MiB, with a `QuotaExceededError` beyond that;
 * `wpmu.store.get`, `set`, `delete` and `keys`: JSON values, returning promises;
 * `wpmu.store.db.query` and `exec`: a private SQLite database.
 
-Neither client provides the storage behind them yet, so today these calls fail with "storage is not available", and so do `wpmu.fs.read` and the other file calls. A JavaScript script that needs to keep something can pass it to the scripting language with `wpmu.tf.eval`. See [[The JavaScript API]].
+The script's files (`wpmu.fs.read`, `write`, `list`, `remove`) are kept next to them. Everything is on disk in the data folder, under `js-storage/<world>/`, one folder per script; both clients use the same one, so a script finds its data whichever client you play in. Another script, another world and the game cannot read it. See [[The JavaScript API]].
 
 ## Where the data folder is
 

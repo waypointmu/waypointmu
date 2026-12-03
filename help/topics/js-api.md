@@ -111,7 +111,7 @@ Scripts can raise events of their own to talk to each other.
 
 `fetch` takes `{sha256, maxSize}` in `opts` to check what arrives. Downloads are cached. A package needs the `net:<host>` permission for each host it fetches from; your own scripts do not. Plain `http` is refused, except for a game on your own computer that you allowed for development.
 
-The file calls work in the script's private folder. They, and the storage calls below, are not available in either client yet: they fail with "storage is not available". See [[Storing data]].
+The file calls work in the script's private folder, one per script per world. See [[Storing data]].
 
 ## Storage
 
@@ -121,7 +121,7 @@ The file calls work in the script's private folder. They, and the storage calls 
 | `wpmu.store.get(key)`, `set(key, value)`, `delete(key)`, `keys(prefix)` | async: JSON values |
 | `wpmu.store.db.query(sql, ...args)`, `exec(sql, ...args)` | async: a private SQLite database |
 
-See [[Storing data]] for what works today.
+Each script has its own storage in each world, kept across restarts; `localStorage` holds up to 5 MiB. See [[Storing data]].
 
 ## Permissions
 

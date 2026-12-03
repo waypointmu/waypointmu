@@ -57,6 +57,9 @@ Gagged lines are kept in history too; `/recall` shows them only when you ask for
   remember it either ([[Display attributes and colours]]).
 * [[/recordline]] adds a line of your own to a history, with attributes if you like:
   `/recordline -l -aCred Note to self`.
+* A line you type while the game has turned echo off (a password prompt) is never kept: not in the input history, not in an
+  input log (`/log -i`), and `%kecho` does not show it. A `^old^new` line typed then is sent as typed. TinyFugue keeps such a
+  line, hidden, and logs it; WaypointMU does not, on purpose.
 
 ## The input history while typing
 

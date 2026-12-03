@@ -116,7 +116,8 @@ On the input line they move the cursor back and forward one character, as in Tin
 
 ## Lines I typed are missing from history
 
-The WaypointMU Client never keeps lines that look like logins or password changes (`connect name password`, `@password ...`), and
-keeps no history while a password prompt is up. History is kept per world. See [[History]].
+Neither client keeps a line typed while a password prompt is up (the game has turned echo off). The WaypointMU Client also never
+keeps lines that look like logins or password changes (`connect name password`, `@password ...`) in its saved history. History is
+kept per world. See [[History]].
 
 See also: [[Reporting a problem]], [[Debugging scripts]], [[client]].
