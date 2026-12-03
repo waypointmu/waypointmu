@@ -103,7 +103,7 @@ Everything lives in the `waypointmu` module; the language and front-end layers a
 | waypointmu/front/tui | widget tree to 24-bit cells | gtf internal/ui, cmcpui, layout | wpmu |
 | waypointmu/net | telnet options, conn, TLS handoff, ANSI to spans, MSDP | gtf internal/net (base) + sCD telnet, conn, msdp, ansi | waypointmu |
 | waypointmu/swp | squatter wire protocol, pairing, scrollback, test MUD | sCD pkg/wire, auth, proto + gtf additions | waypointmu, wpmu |
-| ext/cmcp-0.2 | built-in client extension in TypeScript: CMCP 0.2 negotiation, scopes, contexts, merge-patched data, packs, layout packs to the widget tree, verbs | new; replaces gtf client/cmcp*.go and sCD engine/cmcp*.go, which are not merged | WaypointMU Client, wpmu (embedded, runs in QuickJS) |
+| ext/cmcp-0.2 | built-in client extension in TypeScript: CMCP 0.2 negotiation, scopes, contexts, merge-patched data, packs, layout packs to the widget tree, verbs | new; replaces gtf client/cmcp*.go and sCD engine/cmcp*.go, which are not merged | WaypointMU Client, wpmu (a library from waypointmu-libs, runs in QuickJS) |
 | cmcp sdk (separate repo) | spec, schemas and Go types for servers and tests; no client logic | cmcp repo | servers, tests |
 
 **Decided: one Go module, `waypointmu`, with these as sub-packages.** One tag to release and no cross-module version skew. Go links only the packages a binary imports. wpmu links `lang/js` by default; a `wpmu_nojs` build leaves QuickJS out and speaks no CMCP. gtf's native CMCP 0.2 client stays until the built-in `cmcp-0.2` JS extension passes the same tests in wpmu, then it is deleted; the binary size is measured and reported, not gated. An import test keeps dependencies pointing down, as gtf's archtest does now. gtfparser and the cmcp SDK stay separate repos, since they have other users. A package can still be split into its own module later without changing its API.
@@ -282,7 +282,7 @@ Flow: Game (Cobra.* over GMCP) -> waypointmu/gmcp (routes Cobra.*) -> cmcp-0.2 (
 | Clicks | widget event, verb check, `Cobra.Cmd` through `wpmu.gmcp.send` |
 | Themes, art, sound | 0.2 theme packs to theme tokens; sprites to image widgets; `Sound.*` to `wpmu.media` |
 
-How it ships: TypeScript source in the waypointmu repo (`ext/cmcp-0.2/`), bundled with esbuild at build time and embedded with `go:embed`. It loads as a built-in client extension in each world's QuickJS runtime, with only the permissions it needs: `Cobra.*` GMCP, fetching the game's pack URLs, its cache, the UI. It can be switched off per world like any extension. It is also listed in the package registry so it can update between client releases (see 11).
+How it ships (ruling R6): TypeScript source in waypointmu-libs (`cmcp-0.2/`), bundled with esbuild (`make cmcp-0.2`) and installed next to the binary as a script library; never embedded. It loads as a built-in client extension in each world's QuickJS runtime, with only the permissions it needs: `Cobra.*` GMCP, fetching the game's pack URLs, its cache, the UI. It can be switched off per world like any extension. It is also listed in the package registry so it can update between client releases (see 11).
 
 The switch-over:
 1. The WaypointMU Client gets 0.2 only through the extension. squatClient's Go and TypeScript 0.2 controller is not carried over.

@@ -1,0 +1,1903 @@
+{
+ "description": "Contexts of any scope and type, layouts and Cobra.Layout (spec/20.4.2 to 20.5). Optional per-step checks: stack (keys in push order), active (the screen), owners, refcounts, text_client.",
+ "scenarios": [
+  {
+   "name": "world-place-needs-no-ship",
+   "desc": "The concourse is a world.place context: it shows its layout while the ship scope has no owner (the case v1 could not express).",
+   "steps": [
+    {
+     "defs": {
+      "doc": {
+       "format": 1,
+       "id": "fspace",
+       "version": "2.0.0",
+       "title": "Frontier Space",
+       "scopes": {
+        "ship": {
+         "owner": {
+          "id": "id",
+          "epoch": true
+         },
+         "title": "aboard a ship"
+        },
+        "world": {
+         "owner": {
+          "fixed": "testgame"
+         },
+         "title": "in the world"
+        }
+       },
+       "packages": {
+        "Space.Power": {
+         "scope": "ship"
+        },
+        "Space.Ship.Status": {
+         "scope": "ship",
+         "always": true
+        },
+        "World.Menu": {
+         "scope": "world"
+        }
+       },
+       "context_types": {
+        "ship.console": {
+         "scope": "ship",
+         "priority": 100,
+         "layout": "fspace/helm"
+        },
+        "ship.room": {
+         "scope": "ship",
+         "priority": 50,
+         "layout": "fspace/room"
+        },
+        "ship.shiproom": {
+         "scope": "ship",
+         "priority": 35,
+         "layout": "fspace/shiproom",
+         "ambient": true
+        },
+        "world.place": {
+         "scope": "world",
+         "priority": 20,
+         "layout": "fspace/concourse"
+        },
+        "world.briefing": {
+         "scope": "world",
+         "priority": 10,
+         "layout": "fspace/briefing",
+         "presentation": [
+          "dock",
+          "float",
+          "screen"
+         ]
+        }
+       }
+      },
+      "sha256": "d41b0415c34029cd0715863d99fb2102ff86bf18587ba340edc0762825bc49db"
+     },
+     "expect": [
+      "set_owner:world:testgame:1",
+      "defs_applied:2.0.0"
+     ],
+     "owners": {
+      "ship": null,
+      "world": "testgame@1"
+     }
+    },
+    {
+     "msg": [
+      "Cobra.Context",
+      {
+       "rev": 1,
+       "op": "push",
+       "reason": "entered",
+       "context": {
+        "key": "place:concourse",
+        "ctx": 1,
+        "type": "world.place",
+        "id": "concourse",
+        "subscribe": [],
+        "commands": []
+       }
+      }
+     ],
+     "expect": [
+      "push:place:concourse",
+      "show:fspace/concourse"
+     ],
+     "active": "fspace/concourse",
+     "owners": {
+      "ship": null,
+      "world": "testgame@1"
+     }
+    }
+   ]
+  },
+  {
+   "name": "priority-across-scopes",
+   "desc": "The active context is the highest priority across scopes: aboard, the ship's contexts (50) win over the place (20); after leaving, the place shows again.",
+   "steps": [
+    {
+     "defs": {
+      "doc": {
+       "format": 1,
+       "id": "fspace",
+       "version": "2.0.0",
+       "title": "Frontier Space",
+       "scopes": {
+        "ship": {
+         "owner": {
+          "id": "id",
+          "epoch": true
+         },
+         "title": "aboard a ship"
+        },
+        "world": {
+         "owner": {
+          "fixed": "testgame"
+         },
+         "title": "in the world"
+        }
+       },
+       "packages": {
+        "Space.Power": {
+         "scope": "ship"
+        },
+        "Space.Ship.Status": {
+         "scope": "ship",
+         "always": true
+        },
+        "World.Menu": {
+         "scope": "world"
+        }
+       },
+       "context_types": {
+        "ship.console": {
+         "scope": "ship",
+         "priority": 100,
+         "layout": "fspace/helm"
+        },
+        "ship.room": {
+         "scope": "ship",
+         "priority": 50,
+         "layout": "fspace/room"
+        },
+        "ship.shiproom": {
+         "scope": "ship",
+         "priority": 35,
+         "layout": "fspace/shiproom",
+         "ambient": true
+        },
+        "world.place": {
+         "scope": "world",
+         "priority": 20,
+         "layout": "fspace/concourse"
+        },
+        "world.briefing": {
+         "scope": "world",
+         "priority": 10,
+         "layout": "fspace/briefing",
+         "presentation": [
+          "dock",
+          "float",
+          "screen"
+         ]
+        }
+       }
+      },
+      "sha256": "d41b0415c34029cd0715863d99fb2102ff86bf18587ba340edc0762825bc49db"
+     },
+     "expect": [
+      "set_owner:world:testgame:1",
+      "defs_applied:2.0.0"
+     ],
+     "owners": {
+      "ship": null,
+      "world": "testgame@1"
+     }
+    },
+    {
+     "msg": [
+      "Cobra.Context",
+      {
+       "rev": 1,
+       "op": "push",
+       "reason": "entered",
+       "context": {
+        "key": "place:concourse",
+        "ctx": 1,
+        "type": "world.place",
+        "id": "concourse",
+        "subscribe": [],
+        "commands": []
+       }
+      }
+     ],
+     "expect": [
+      "push:place:concourse",
+      "show:fspace/concourse"
+     ]
+    },
+    {
+     "msg": [
+      "Cobra.Scope",
+      {
+       "rev": 2,
+       "scope": "ship",
+       "owner": {
+        "id": "ss-a",
+        "epoch": 1
+       }
+      }
+     ]
+    },
+    {
+     "msg": [
+      "Cobra.Context",
+      {
+       "rev": 3,
+       "op": "push",
+       "reason": "entered",
+       "context": {
+        "key": "room:bridge",
+        "ctx": 1,
+        "type": "ship.room",
+        "id": "bridge",
+        "subscribe": [],
+        "commands": []
+       }
+      }
+     ],
+     "expect": [
+      "push:room:bridge",
+      "show:fspace/room"
+     ],
+     "active": "fspace/room"
+    },
+    {
+     "msg": [
+      "Cobra.Context",
+      {
+       "rev": 4,
+       "op": "push",
+       "reason": "entered",
+       "context": {
+        "key": "console",
+        "ctx": 2,
+        "type": "ship.console",
+        "id": "console",
+        "subscribe": [],
+        "commands": [],
+        "layout": "fspace/helm"
+       }
+      }
+     ],
+     "expect": [
+      "push:console",
+      "show:fspace/helm"
+     ],
+     "active": "fspace/helm"
+    },
+    {
+     "msg": [
+      "Cobra.Context",
+      {
+       "rev": 5,
+       "op": "pop",
+       "reason": "left",
+       "key": "console",
+       "ctx": 2
+      }
+     ],
+     "expect": [
+      "pop:console",
+      "show:fspace/room"
+     ]
+    },
+    {
+     "msg": [
+      "Cobra.Scope",
+      {
+       "rev": 6,
+       "scope": "ship",
+       "owner": null
+      }
+     ],
+     "expect": [
+      "reset_scope:ship",
+      "clear_owner:ship",
+      "show:fspace/concourse"
+     ],
+     "active": "fspace/concourse"
+    }
+   ]
+  },
+  {
+   "name": "console-is-just-a-context",
+   "desc": "There is no Cobra.Console: manning is a push of type ship.console, unmanning its pop.",
+   "steps": [
+    {
+     "defs": {
+      "doc": {
+       "format": 1,
+       "id": "fspace",
+       "version": "2.0.0",
+       "title": "Frontier Space",
+       "scopes": {
+        "ship": {
+         "owner": {
+          "id": "id",
+          "epoch": true
+         },
+         "title": "aboard a ship"
+        },
+        "world": {
+         "owner": {
+          "fixed": "testgame"
+         },
+         "title": "in the world"
+        }
+       },
+       "packages": {
+        "Space.Power": {
+         "scope": "ship"
+        },
+        "Space.Ship.Status": {
+         "scope": "ship",
+         "always": true
+        },
+        "World.Menu": {
+         "scope": "world"
+        }
+       },
+       "context_types": {
+        "ship.console": {
+         "scope": "ship",
+         "priority": 100,
+         "layout": "fspace/helm"
+        },
+        "ship.room": {
+         "scope": "ship",
+         "priority": 50,
+         "layout": "fspace/room"
+        },
+        "ship.shiproom": {
+         "scope": "ship",
+         "priority": 35,
+         "layout": "fspace/shiproom",
+         "ambient": true
+        },
+        "world.place": {
+         "scope": "world",
+         "priority": 20,
+         "layout": "fspace/concourse"
+        },
+        "world.briefing": {
+         "scope": "world",
+         "priority": 10,
+         "layout": "fspace/briefing",
+         "presentation": [
+          "dock",
+          "float",
+          "screen"
+         ]
+        }
+       }
+      },
+      "sha256": "d41b0415c34029cd0715863d99fb2102ff86bf18587ba340edc0762825bc49db"
+     },
+     "expect": [
+      "set_owner:world:testgame:1",
+      "defs_applied:2.0.0"
+     ],
+     "owners": {
+      "ship": null,
+      "world": "testgame@1"
+     }
+    },
+    {
+     "msg": [
+      "Cobra.Scope",
+      {
+       "rev": 1,
+       "scope": "ship",
+       "owner": {
+        "id": "ss-a",
+        "epoch": 1
+       }
+      }
+     ]
+    },
+    {
+     "msg": [
+      "Cobra.Context",
+      {
+       "rev": 2,
+       "op": "push",
+       "reason": "entered",
+       "context": {
+        "key": "console",
+        "ctx": 1,
+        "type": "ship.console",
+        "id": "console",
+        "subscribe": [
+         {
+          "pkg": "Space.Power"
+         }
+        ],
+        "commands": [],
+        "layout": "fspace/tactical"
+       }
+      }
+     ],
+     "expect": [
+      "push:console",
+      "show:fspace/tactical"
+     ],
+     "refcounts": {
+      "Space.Power": 1,
+      "Space.Ship.Status": 1
+     }
+    },
+    {
+     "msg": [
+      "Cobra.Context",
+      {
+       "rev": 3,
+       "op": "pop",
+       "reason": "left",
+       "key": "console",
+       "ctx": 1
+      }
+     ],
+     "expect": [
+      "pop:console",
+      "show:none"
+     ],
+     "refcounts": {
+      "Space.Ship.Status": 1
+     }
+    }
+   ]
+  },
+  {
+   "name": "unknown-type-is-ignored-never-guessed",
+   "desc": "A context whose type the definition does not have is ignored; the screen does not change.",
+   "steps": [
+    {
+     "defs": {
+      "doc": {
+       "format": 1,
+       "id": "fspace",
+       "version": "2.0.0",
+       "title": "Frontier Space",
+       "scopes": {
+        "ship": {
+         "owner": {
+          "id": "id",
+          "epoch": true
+         },
+         "title": "aboard a ship"
+        },
+        "world": {
+         "owner": {
+          "fixed": "testgame"
+         },
+         "title": "in the world"
+        }
+       },
+       "packages": {
+        "Space.Power": {
+         "scope": "ship"
+        },
+        "Space.Ship.Status": {
+         "scope": "ship",
+         "always": true
+        },
+        "World.Menu": {
+         "scope": "world"
+        }
+       },
+       "context_types": {
+        "ship.console": {
+         "scope": "ship",
+         "priority": 100,
+         "layout": "fspace/helm"
+        },
+        "ship.room": {
+         "scope": "ship",
+         "priority": 50,
+         "layout": "fspace/room"
+        },
+        "ship.shiproom": {
+         "scope": "ship",
+         "priority": 35,
+         "layout": "fspace/shiproom",
+         "ambient": true
+        },
+        "world.place": {
+         "scope": "world",
+         "priority": 20,
+         "layout": "fspace/concourse"
+        },
+        "world.briefing": {
+         "scope": "world",
+         "priority": 10,
+         "layout": "fspace/briefing",
+         "presentation": [
+          "dock",
+          "float",
+          "screen"
+         ]
+        }
+       }
+      },
+      "sha256": "d41b0415c34029cd0715863d99fb2102ff86bf18587ba340edc0762825bc49db"
+     },
+     "expect": [
+      "set_owner:world:testgame:1",
+      "defs_applied:2.0.0"
+     ],
+     "owners": {
+      "ship": null,
+      "world": "testgame@1"
+     }
+    },
+    {
+     "msg": [
+      "Cobra.Context",
+      {
+       "rev": 1,
+       "op": "push",
+       "reason": "entered",
+       "context": {
+        "key": "place:concourse",
+        "ctx": 1,
+        "type": "world.place",
+        "id": "concourse",
+        "subscribe": [],
+        "commands": []
+       }
+      }
+     ],
+     "expect": [
+      "push:place:concourse",
+      "show:fspace/concourse"
+     ]
+    },
+    {
+     "msg": [
+      "Cobra.Context",
+      {
+       "rev": 2,
+       "op": "push",
+       "reason": "entered",
+       "context": {
+        "key": "x:thing",
+        "ctx": 1,
+        "type": "game.unheard",
+        "id": "thing",
+        "subscribe": [],
+        "commands": []
+       }
+      }
+     ],
+     "expect": [
+      "ignore_unknown_type"
+     ],
+     "stack": [
+      "place:concourse"
+     ],
+     "active": "fspace/concourse"
+    }
+   ]
+  },
+  {
+   "name": "scope-must-match-the-type",
+   "desc": "A context that names a scope other than its type's is ignored.",
+   "steps": [
+    {
+     "defs": {
+      "doc": {
+       "format": 1,
+       "id": "fspace",
+       "version": "2.0.0",
+       "title": "Frontier Space",
+       "scopes": {
+        "ship": {
+         "owner": {
+          "id": "id",
+          "epoch": true
+         },
+         "title": "aboard a ship"
+        },
+        "world": {
+         "owner": {
+          "fixed": "testgame"
+         },
+         "title": "in the world"
+        }
+       },
+       "packages": {
+        "Space.Power": {
+         "scope": "ship"
+        },
+        "Space.Ship.Status": {
+         "scope": "ship",
+         "always": true
+        },
+        "World.Menu": {
+         "scope": "world"
+        }
+       },
+       "context_types": {
+        "ship.console": {
+         "scope": "ship",
+         "priority": 100,
+         "layout": "fspace/helm"
+        },
+        "ship.room": {
+         "scope": "ship",
+         "priority": 50,
+         "layout": "fspace/room"
+        },
+        "ship.shiproom": {
+         "scope": "ship",
+         "priority": 35,
+         "layout": "fspace/shiproom",
+         "ambient": true
+        },
+        "world.place": {
+         "scope": "world",
+         "priority": 20,
+         "layout": "fspace/concourse"
+        },
+        "world.briefing": {
+         "scope": "world",
+         "priority": 10,
+         "layout": "fspace/briefing",
+         "presentation": [
+          "dock",
+          "float",
+          "screen"
+         ]
+        }
+       }
+      },
+      "sha256": "d41b0415c34029cd0715863d99fb2102ff86bf18587ba340edc0762825bc49db"
+     },
+     "expect": [
+      "set_owner:world:testgame:1",
+      "defs_applied:2.0.0"
+     ],
+     "owners": {
+      "ship": null,
+      "world": "testgame@1"
+     }
+    },
+    {
+     "msg": [
+      "Cobra.Scope",
+      {
+       "rev": 1,
+       "scope": "ship",
+       "owner": {
+        "id": "ss-a",
+        "epoch": 1
+       }
+      }
+     ]
+    },
+    {
+     "msg": [
+      "Cobra.Context",
+      {
+       "rev": 2,
+       "op": "push",
+       "reason": "entered",
+       "context": {
+        "key": "place:odd",
+        "ctx": 1,
+        "type": "world.place",
+        "id": "odd",
+        "subscribe": [],
+        "commands": [],
+        "scope": "ship"
+       }
+      }
+     ],
+     "expect": [
+      "ignore_scope_mismatch"
+     ],
+     "stack": []
+    }
+   ]
+  },
+  {
+   "name": "stale-push-and-pop-ignored",
+   "desc": "A push with a lower ctx than the one on the stack is ignored; a pop of an older visit's ctx never removes the current one.",
+   "steps": [
+    {
+     "defs": {
+      "doc": {
+       "format": 1,
+       "id": "fspace",
+       "version": "2.0.0",
+       "title": "Frontier Space",
+       "scopes": {
+        "ship": {
+         "owner": {
+          "id": "id",
+          "epoch": true
+         },
+         "title": "aboard a ship"
+        },
+        "world": {
+         "owner": {
+          "fixed": "testgame"
+         },
+         "title": "in the world"
+        }
+       },
+       "packages": {
+        "Space.Power": {
+         "scope": "ship"
+        },
+        "Space.Ship.Status": {
+         "scope": "ship",
+         "always": true
+        },
+        "World.Menu": {
+         "scope": "world"
+        }
+       },
+       "context_types": {
+        "ship.console": {
+         "scope": "ship",
+         "priority": 100,
+         "layout": "fspace/helm"
+        },
+        "ship.room": {
+         "scope": "ship",
+         "priority": 50,
+         "layout": "fspace/room"
+        },
+        "ship.shiproom": {
+         "scope": "ship",
+         "priority": 35,
+         "layout": "fspace/shiproom",
+         "ambient": true
+        },
+        "world.place": {
+         "scope": "world",
+         "priority": 20,
+         "layout": "fspace/concourse"
+        },
+        "world.briefing": {
+         "scope": "world",
+         "priority": 10,
+         "layout": "fspace/briefing",
+         "presentation": [
+          "dock",
+          "float",
+          "screen"
+         ]
+        }
+       }
+      },
+      "sha256": "d41b0415c34029cd0715863d99fb2102ff86bf18587ba340edc0762825bc49db"
+     },
+     "expect": [
+      "set_owner:world:testgame:1",
+      "defs_applied:2.0.0"
+     ],
+     "owners": {
+      "ship": null,
+      "world": "testgame@1"
+     }
+    },
+    {
+     "msg": [
+      "Cobra.Scope",
+      {
+       "rev": 1,
+       "scope": "ship",
+       "owner": {
+        "id": "ss-a",
+        "epoch": 1
+       }
+      }
+     ]
+    },
+    {
+     "msg": [
+      "Cobra.Context",
+      {
+       "rev": 2,
+       "op": "push",
+       "reason": "entered",
+       "context": {
+        "key": "room:bridge",
+        "ctx": 5,
+        "type": "ship.room",
+        "id": "bridge",
+        "subscribe": [],
+        "commands": []
+       }
+      }
+     ],
+     "expect": [
+      "push:room:bridge",
+      "show:fspace/room"
+     ]
+    },
+    {
+     "msg": [
+      "Cobra.Context",
+      {
+       "rev": 3,
+       "op": "push",
+       "reason": "entered",
+       "context": {
+        "key": "room:bridge",
+        "ctx": 4,
+        "type": "ship.room",
+        "id": "bridge",
+        "subscribe": [],
+        "commands": []
+       }
+      }
+     ],
+     "expect": [
+      "ignore_stale_push"
+     ]
+    },
+    {
+     "msg": [
+      "Cobra.Context",
+      {
+       "rev": 4,
+       "op": "pop",
+       "reason": "left",
+       "key": "room:bridge",
+       "ctx": 4
+      }
+     ],
+     "expect": [
+      "ignore_stale_pop"
+     ],
+     "stack": [
+      "room:bridge"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "set-replaces-both-scopes",
+   "desc": "op set resynchronises the whole stack, both scopes together; entries the definition does not know are ignored.",
+   "steps": [
+    {
+     "defs": {
+      "doc": {
+       "format": 1,
+       "id": "fspace",
+       "version": "2.0.0",
+       "title": "Frontier Space",
+       "scopes": {
+        "ship": {
+         "owner": {
+          "id": "id",
+          "epoch": true
+         },
+         "title": "aboard a ship"
+        },
+        "world": {
+         "owner": {
+          "fixed": "testgame"
+         },
+         "title": "in the world"
+        }
+       },
+       "packages": {
+        "Space.Power": {
+         "scope": "ship"
+        },
+        "Space.Ship.Status": {
+         "scope": "ship",
+         "always": true
+        },
+        "World.Menu": {
+         "scope": "world"
+        }
+       },
+       "context_types": {
+        "ship.console": {
+         "scope": "ship",
+         "priority": 100,
+         "layout": "fspace/helm"
+        },
+        "ship.room": {
+         "scope": "ship",
+         "priority": 50,
+         "layout": "fspace/room"
+        },
+        "ship.shiproom": {
+         "scope": "ship",
+         "priority": 35,
+         "layout": "fspace/shiproom",
+         "ambient": true
+        },
+        "world.place": {
+         "scope": "world",
+         "priority": 20,
+         "layout": "fspace/concourse"
+        },
+        "world.briefing": {
+         "scope": "world",
+         "priority": 10,
+         "layout": "fspace/briefing",
+         "presentation": [
+          "dock",
+          "float",
+          "screen"
+         ]
+        }
+       }
+      },
+      "sha256": "d41b0415c34029cd0715863d99fb2102ff86bf18587ba340edc0762825bc49db"
+     },
+     "expect": [
+      "set_owner:world:testgame:1",
+      "defs_applied:2.0.0"
+     ],
+     "owners": {
+      "ship": null,
+      "world": "testgame@1"
+     }
+    },
+    {
+     "msg": [
+      "Cobra.Scope",
+      {
+       "rev": 1,
+       "scope": "ship",
+       "owner": {
+        "id": "ss-a",
+        "epoch": 1
+       }
+      }
+     ]
+    },
+    {
+     "msg": [
+      "Cobra.Context",
+      {
+       "rev": 2,
+       "op": "set",
+       "reason": "resume",
+       "stack": [
+        {
+         "key": "place:concourse",
+         "ctx": 1,
+         "type": "world.place",
+         "id": "concourse",
+         "subscribe": [],
+         "commands": []
+        },
+        {
+         "key": "room:bridge",
+         "ctx": 2,
+         "type": "ship.room",
+         "id": "bridge",
+         "subscribe": [],
+         "commands": []
+        },
+        {
+         "key": "x:thing",
+         "ctx": 3,
+         "type": "game.unheard",
+         "id": "thing",
+         "subscribe": [],
+         "commands": []
+        }
+       ]
+      }
+     ],
+     "expect": [
+      "ignore_unknown_type",
+      "set_stack:place:concourse,room:bridge",
+      "show:fspace/room"
+     ],
+     "stack": [
+      "place:concourse",
+      "room:bridge"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "layout-switch-without-repush",
+   "desc": "Cobra.Layout changes the layout of a live context without re-pushing it; a re-push returns to the type's default; an unknown context is ignored.",
+   "steps": [
+    {
+     "defs": {
+      "doc": {
+       "format": 1,
+       "id": "fspace",
+       "version": "2.0.0",
+       "title": "Frontier Space",
+       "scopes": {
+        "ship": {
+         "owner": {
+          "id": "id",
+          "epoch": true
+         },
+         "title": "aboard a ship"
+        },
+        "world": {
+         "owner": {
+          "fixed": "testgame"
+         },
+         "title": "in the world"
+        }
+       },
+       "packages": {
+        "Space.Power": {
+         "scope": "ship"
+        },
+        "Space.Ship.Status": {
+         "scope": "ship",
+         "always": true
+        },
+        "World.Menu": {
+         "scope": "world"
+        }
+       },
+       "context_types": {
+        "ship.console": {
+         "scope": "ship",
+         "priority": 100,
+         "layout": "fspace/helm"
+        },
+        "ship.room": {
+         "scope": "ship",
+         "priority": 50,
+         "layout": "fspace/room"
+        },
+        "ship.shiproom": {
+         "scope": "ship",
+         "priority": 35,
+         "layout": "fspace/shiproom",
+         "ambient": true
+        },
+        "world.place": {
+         "scope": "world",
+         "priority": 20,
+         "layout": "fspace/concourse"
+        },
+        "world.briefing": {
+         "scope": "world",
+         "priority": 10,
+         "layout": "fspace/briefing",
+         "presentation": [
+          "dock",
+          "float",
+          "screen"
+         ]
+        }
+       }
+      },
+      "sha256": "d41b0415c34029cd0715863d99fb2102ff86bf18587ba340edc0762825bc49db"
+     },
+     "expect": [
+      "set_owner:world:testgame:1",
+      "defs_applied:2.0.0"
+     ],
+     "owners": {
+      "ship": null,
+      "world": "testgame@1"
+     }
+    },
+    {
+     "msg": [
+      "Cobra.Context",
+      {
+       "rev": 1,
+       "op": "push",
+       "reason": "entered",
+       "context": {
+        "key": "place:concourse",
+        "ctx": 1,
+        "type": "world.place",
+        "id": "concourse",
+        "subscribe": [],
+        "commands": []
+       }
+      }
+     ],
+     "expect": [
+      "push:place:concourse",
+      "show:fspace/concourse"
+     ]
+    },
+    {
+     "msg": [
+      "Cobra.Layout",
+      {
+       "key": "place:concourse",
+       "ctx": 1,
+       "layout": "fspace/concourse-compact"
+      }
+     ],
+     "expect": [
+      "layout:place:concourse:fspace/concourse-compact",
+      "show:fspace/concourse-compact"
+     ]
+    },
+    {
+     "msg": [
+      "Cobra.Layout",
+      {
+       "key": "place:nowhere",
+       "ctx": 1,
+       "layout": "fspace/x"
+      }
+     ],
+     "expect": [
+      "ignore_unknown_context"
+     ]
+    },
+    {
+     "msg": [
+      "Cobra.Context",
+      {
+       "rev": 2,
+       "op": "push",
+       "reason": "entered",
+       "context": {
+        "key": "place:concourse",
+        "ctx": 2,
+        "type": "world.place",
+        "id": "concourse",
+        "subscribe": [],
+        "commands": []
+       }
+      }
+     ],
+     "expect": [
+      "push:place:concourse",
+      "show:fspace/concourse"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "context-layout-overrides-the-types-default",
+   "desc": "A context may name its own layout; the type's default applies when it does not.",
+   "steps": [
+    {
+     "defs": {
+      "doc": {
+       "format": 1,
+       "id": "fspace",
+       "version": "2.0.0",
+       "title": "Frontier Space",
+       "scopes": {
+        "ship": {
+         "owner": {
+          "id": "id",
+          "epoch": true
+         },
+         "title": "aboard a ship"
+        },
+        "world": {
+         "owner": {
+          "fixed": "testgame"
+         },
+         "title": "in the world"
+        }
+       },
+       "packages": {
+        "Space.Power": {
+         "scope": "ship"
+        },
+        "Space.Ship.Status": {
+         "scope": "ship",
+         "always": true
+        },
+        "World.Menu": {
+         "scope": "world"
+        }
+       },
+       "context_types": {
+        "ship.console": {
+         "scope": "ship",
+         "priority": 100,
+         "layout": "fspace/helm"
+        },
+        "ship.room": {
+         "scope": "ship",
+         "priority": 50,
+         "layout": "fspace/room"
+        },
+        "ship.shiproom": {
+         "scope": "ship",
+         "priority": 35,
+         "layout": "fspace/shiproom",
+         "ambient": true
+        },
+        "world.place": {
+         "scope": "world",
+         "priority": 20,
+         "layout": "fspace/concourse"
+        },
+        "world.briefing": {
+         "scope": "world",
+         "priority": 10,
+         "layout": "fspace/briefing",
+         "presentation": [
+          "dock",
+          "float",
+          "screen"
+         ]
+        }
+       }
+      },
+      "sha256": "d41b0415c34029cd0715863d99fb2102ff86bf18587ba340edc0762825bc49db"
+     },
+     "expect": [
+      "set_owner:world:testgame:1",
+      "defs_applied:2.0.0"
+     ],
+     "owners": {
+      "ship": null,
+      "world": "testgame@1"
+     }
+    },
+    {
+     "msg": [
+      "Cobra.Context",
+      {
+       "rev": 1,
+       "op": "push",
+       "reason": "entered",
+       "context": {
+        "key": "place:concourse",
+        "ctx": 1,
+        "type": "world.place",
+        "id": "concourse",
+        "subscribe": [],
+        "commands": [],
+        "layout": "fspace/concourse-wide"
+       }
+      }
+     ],
+     "expect": [
+      "push:place:concourse",
+      "show:fspace/concourse-wide"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "world-data-survives-a-ship-hop",
+   "desc": "World-scope data and subscriptions are untouched by a ship hop; ship-scope data is dropped with its scope.",
+   "steps": [
+    {
+     "defs": {
+      "doc": {
+       "format": 1,
+       "id": "fspace",
+       "version": "2.0.0",
+       "title": "Frontier Space",
+       "scopes": {
+        "ship": {
+         "owner": {
+          "id": "id",
+          "epoch": true
+         },
+         "title": "aboard a ship"
+        },
+        "world": {
+         "owner": {
+          "fixed": "testgame"
+         },
+         "title": "in the world"
+        }
+       },
+       "packages": {
+        "Space.Power": {
+         "scope": "ship"
+        },
+        "Space.Ship.Status": {
+         "scope": "ship",
+         "always": true
+        },
+        "World.Menu": {
+         "scope": "world"
+        }
+       },
+       "context_types": {
+        "ship.console": {
+         "scope": "ship",
+         "priority": 100,
+         "layout": "fspace/helm"
+        },
+        "ship.room": {
+         "scope": "ship",
+         "priority": 50,
+         "layout": "fspace/room"
+        },
+        "ship.shiproom": {
+         "scope": "ship",
+         "priority": 35,
+         "layout": "fspace/shiproom",
+         "ambient": true
+        },
+        "world.place": {
+         "scope": "world",
+         "priority": 20,
+         "layout": "fspace/concourse"
+        },
+        "world.briefing": {
+         "scope": "world",
+         "priority": 10,
+         "layout": "fspace/briefing",
+         "presentation": [
+          "dock",
+          "float",
+          "screen"
+         ]
+        }
+       }
+      },
+      "sha256": "d41b0415c34029cd0715863d99fb2102ff86bf18587ba340edc0762825bc49db"
+     },
+     "expect": [
+      "set_owner:world:testgame:1",
+      "defs_applied:2.0.0"
+     ],
+     "owners": {
+      "ship": null,
+      "world": "testgame@1"
+     }
+    },
+    {
+     "msg": [
+      "Cobra.Scope",
+      {
+       "rev": 1,
+       "scope": "ship",
+       "owner": {
+        "id": "ss-a",
+        "epoch": 1
+       }
+      }
+     ]
+    },
+    {
+     "msg": [
+      "Cobra.Context",
+      {
+       "rev": 2,
+       "op": "push",
+       "reason": "entered",
+       "context": {
+        "key": "place:concourse",
+        "ctx": 1,
+        "type": "world.place",
+        "id": "concourse",
+        "subscribe": [
+         {
+          "pkg": "World.Menu"
+         }
+        ],
+        "commands": []
+       }
+      }
+     ],
+     "expect": [
+      "push:place:concourse",
+      "show:fspace/concourse"
+     ]
+    },
+    {
+     "msg": [
+      "World.Menu",
+      {
+       "seq": 1,
+       "scope": "world",
+       "owner": "testgame",
+       "epoch": 1,
+       "full": true,
+       "d": {
+        "items": 3
+       }
+      }
+     ],
+     "expect": [
+      "apply_full"
+     ]
+    },
+    {
+     "msg": [
+      "Cobra.Scope",
+      {
+       "rev": 3,
+       "scope": "ship",
+       "owner": {
+        "id": "ss-b",
+        "epoch": 1
+       }
+      }
+     ],
+     "expect": [
+      "reset_scope:ship",
+      "set_owner:ship:ss-b:1"
+     ],
+     "refcounts": {
+      "World.Menu": 1,
+      "Space.Ship.Status": 1
+     },
+     "stack": [
+      "place:concourse"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "dock-client-shows-the-pane-and-keeps-the-main-screen",
+   "desc": "A client that can present a dock shows a world.briefing as a pane IN ADDITION to the main screen, even when the pane's context has a higher priority than the place; popping it removes the pane.",
+   "surfaces": [
+    "screen",
+    "panel",
+    "dock"
+   ],
+   "steps": [
+    {
+     "defs": {
+      "doc": {
+       "format": 1,
+       "id": "fspace",
+       "version": "2.0.0",
+       "title": "Frontier Space",
+       "scopes": {
+        "ship": {
+         "owner": {
+          "id": "id",
+          "epoch": true
+         },
+         "title": "aboard a ship"
+        },
+        "world": {
+         "owner": {
+          "fixed": "testgame"
+         },
+         "title": "in the world"
+        }
+       },
+       "packages": {
+        "Space.Power": {
+         "scope": "ship"
+        },
+        "Space.Ship.Status": {
+         "scope": "ship",
+         "always": true
+        },
+        "World.Menu": {
+         "scope": "world"
+        }
+       },
+       "context_types": {
+        "ship.console": {
+         "scope": "ship",
+         "priority": 100,
+         "layout": "fspace/helm"
+        },
+        "ship.room": {
+         "scope": "ship",
+         "priority": 50,
+         "layout": "fspace/room"
+        },
+        "ship.shiproom": {
+         "scope": "ship",
+         "priority": 35,
+         "layout": "fspace/shiproom",
+         "ambient": true
+        },
+        "world.place": {
+         "scope": "world",
+         "priority": 20,
+         "layout": "fspace/concourse"
+        },
+        "world.briefing": {
+         "scope": "world",
+         "priority": 10,
+         "layout": "fspace/briefing",
+         "presentation": [
+          "dock",
+          "float",
+          "screen"
+         ]
+        }
+       }
+      },
+      "sha256": "d41b0415c34029cd0715863d99fb2102ff86bf18587ba340edc0762825bc49db"
+     },
+     "expect": [
+      "set_owner:world:testgame:1",
+      "defs_applied:2.0.0"
+     ],
+     "owners": {
+      "ship": null,
+      "world": "testgame@1"
+     }
+    },
+    {
+     "msg": [
+      "Cobra.Context",
+      {
+       "rev": 1,
+       "op": "push",
+       "reason": "entered",
+       "context": {
+        "key": "place:concourse",
+        "ctx": 1,
+        "type": "world.place",
+        "id": "concourse",
+        "subscribe": [],
+        "commands": []
+       }
+      }
+     ],
+     "expect": [
+      "push:place:concourse",
+      "show:fspace/concourse"
+     ],
+     "panes": {}
+    },
+    {
+     "msg": [
+      "Cobra.Context",
+      {
+       "rev": 2,
+       "op": "push",
+       "reason": "entered",
+       "context": {
+        "key": "panel:briefing",
+        "ctx": 2,
+        "type": "world.briefing",
+        "id": "briefing",
+        "subscribe": [],
+        "commands": [],
+        "priority": 90
+       }
+      }
+     ],
+     "expect": [
+      "push:panel:briefing"
+     ],
+     "active": "fspace/concourse",
+     "panes": {
+      "dock": [
+       "panel:briefing"
+      ]
+     }
+    },
+    {
+     "msg": [
+      "Cobra.Context",
+      {
+       "rev": 3,
+       "op": "pop",
+       "reason": "left",
+       "key": "panel:briefing",
+       "ctx": 2
+      }
+     ],
+     "expect": [
+      "pop:panel:briefing"
+     ],
+     "active": "fspace/concourse",
+     "panes": {}
+    }
+   ]
+  },
+  {
+   "name": "float-is-the-second-choice",
+   "desc": "The first supported entry of the preference list wins: a client without dock but with float shows the pane as a float.",
+   "surfaces": [
+    "screen",
+    "float"
+   ],
+   "steps": [
+    {
+     "defs": {
+      "doc": {
+       "format": 1,
+       "id": "fspace",
+       "version": "2.0.0",
+       "title": "Frontier Space",
+       "scopes": {
+        "ship": {
+         "owner": {
+          "id": "id",
+          "epoch": true
+         },
+         "title": "aboard a ship"
+        },
+        "world": {
+         "owner": {
+          "fixed": "testgame"
+         },
+         "title": "in the world"
+        }
+       },
+       "packages": {
+        "Space.Power": {
+         "scope": "ship"
+        },
+        "Space.Ship.Status": {
+         "scope": "ship",
+         "always": true
+        },
+        "World.Menu": {
+         "scope": "world"
+        }
+       },
+       "context_types": {
+        "ship.console": {
+         "scope": "ship",
+         "priority": 100,
+         "layout": "fspace/helm"
+        },
+        "ship.room": {
+         "scope": "ship",
+         "priority": 50,
+         "layout": "fspace/room"
+        },
+        "ship.shiproom": {
+         "scope": "ship",
+         "priority": 35,
+         "layout": "fspace/shiproom",
+         "ambient": true
+        },
+        "world.place": {
+         "scope": "world",
+         "priority": 20,
+         "layout": "fspace/concourse"
+        },
+        "world.briefing": {
+         "scope": "world",
+         "priority": 10,
+         "layout": "fspace/briefing",
+         "presentation": [
+          "dock",
+          "float",
+          "screen"
+         ]
+        }
+       }
+      },
+      "sha256": "d41b0415c34029cd0715863d99fb2102ff86bf18587ba340edc0762825bc49db"
+     },
+     "expect": [
+      "set_owner:world:testgame:1",
+      "defs_applied:2.0.0"
+     ],
+     "owners": {
+      "ship": null,
+      "world": "testgame@1"
+     }
+    },
+    {
+     "msg": [
+      "Cobra.Context",
+      {
+       "rev": 1,
+       "op": "push",
+       "reason": "entered",
+       "context": {
+        "key": "place:concourse",
+        "ctx": 1,
+        "type": "world.place",
+        "id": "concourse",
+        "subscribe": [],
+        "commands": []
+       }
+      }
+     ],
+     "expect": [
+      "push:place:concourse",
+      "show:fspace/concourse"
+     ]
+    },
+    {
+     "msg": [
+      "Cobra.Context",
+      {
+       "rev": 2,
+       "op": "push",
+       "reason": "entered",
+       "context": {
+        "key": "panel:briefing",
+        "ctx": 2,
+        "type": "world.briefing",
+        "id": "briefing",
+        "subscribe": [],
+        "commands": []
+       }
+      }
+     ],
+     "expect": [
+      "push:panel:briefing"
+     ],
+     "active": "fspace/concourse",
+     "panes": {
+      "float": [
+       "panel:briefing"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "screen-only-client-lets-it-compete-by-priority",
+   "desc": "A client that can only present screens falls back to `screen`: the briefing is an ordinary context and competes by priority (10 loses to the place's 20; 90 wins).",
+   "surfaces": [
+    "screen"
+   ],
+   "steps": [
+    {
+     "defs": {
+      "doc": {
+       "format": 1,
+       "id": "fspace",
+       "version": "2.0.0",
+       "title": "Frontier Space",
+       "scopes": {
+        "ship": {
+         "owner": {
+          "id": "id",
+          "epoch": true
+         },
+         "title": "aboard a ship"
+        },
+        "world": {
+         "owner": {
+          "fixed": "testgame"
+         },
+         "title": "in the world"
+        }
+       },
+       "packages": {
+        "Space.Power": {
+         "scope": "ship"
+        },
+        "Space.Ship.Status": {
+         "scope": "ship",
+         "always": true
+        },
+        "World.Menu": {
+         "scope": "world"
+        }
+       },
+       "context_types": {
+        "ship.console": {
+         "scope": "ship",
+         "priority": 100,
+         "layout": "fspace/helm"
+        },
+        "ship.room": {
+         "scope": "ship",
+         "priority": 50,
+         "layout": "fspace/room"
+        },
+        "ship.shiproom": {
+         "scope": "ship",
+         "priority": 35,
+         "layout": "fspace/shiproom",
+         "ambient": true
+        },
+        "world.place": {
+         "scope": "world",
+         "priority": 20,
+         "layout": "fspace/concourse"
+        },
+        "world.briefing": {
+         "scope": "world",
+         "priority": 10,
+         "layout": "fspace/briefing",
+         "presentation": [
+          "dock",
+          "float",
+          "screen"
+         ]
+        }
+       }
+      },
+      "sha256": "d41b0415c34029cd0715863d99fb2102ff86bf18587ba340edc0762825bc49db"
+     },
+     "expect": [
+      "set_owner:world:testgame:1",
+      "defs_applied:2.0.0"
+     ],
+     "owners": {
+      "ship": null,
+      "world": "testgame@1"
+     }
+    },
+    {
+     "msg": [
+      "Cobra.Context",
+      {
+       "rev": 1,
+       "op": "push",
+       "reason": "entered",
+       "context": {
+        "key": "place:concourse",
+        "ctx": 1,
+        "type": "world.place",
+        "id": "concourse",
+        "subscribe": [],
+        "commands": []
+       }
+      }
+     ],
+     "expect": [
+      "push:place:concourse",
+      "show:fspace/concourse"
+     ]
+    },
+    {
+     "msg": [
+      "Cobra.Context",
+      {
+       "rev": 2,
+       "op": "push",
+       "reason": "entered",
+       "context": {
+        "key": "panel:briefing",
+        "ctx": 2,
+        "type": "world.briefing",
+        "id": "briefing",
+        "subscribe": [],
+        "commands": []
+       }
+      }
+     ],
+     "expect": [
+      "push:panel:briefing"
+     ],
+     "active": "fspace/concourse",
+     "panes": {}
+    },
+    {
+     "msg": [
+      "Cobra.Context",
+      {
+       "rev": 3,
+       "op": "push",
+       "reason": "entered",
+       "context": {
+        "key": "panel:briefing",
+        "ctx": 3,
+        "type": "world.briefing",
+        "id": "briefing",
+        "subscribe": [],
+        "commands": [],
+        "priority": 90
+       }
+      }
+     ],
+     "expect": [
+      "push:panel:briefing",
+      "show:fspace/briefing"
+     ],
+     "active": "fspace/briefing",
+     "panes": {}
+    }
+   ]
+  }
+ ]
+}

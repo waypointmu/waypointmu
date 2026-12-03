@@ -410,3 +410,28 @@ func TestMalformedInput(t *testing.T) {
 		t.Fatalf("events for malformed input: %q", r.events)
 	}
 }
+
+func TestClaimSessionIsPerSession(t *testing.T) {
+	s := New(Options{})
+	var a, b []string
+	ra, err := s.ClaimSession("a", "Cobra", func(m Message) { a = append(a, m.Package) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ClaimSession("b", "Cobra", func(m Message) { b = append(b, m.Package) }); err != nil {
+		t.Fatalf("another session may claim the same namespace: %v", err)
+	}
+	if _, err := s.ClaimSession("a", "Cobra.Scope", func(Message) {}); err != ErrClaimed {
+		t.Fatalf("overlap within a session: %v", err)
+	}
+	_, _ = s.Feed("a", []byte(`Cobra.Server {"proto":[2]}`))
+	_, _ = s.Feed("b", []byte(`Cobra.Scope {"rev":1}`))
+	if len(a) != 1 || a[0] != "Cobra.Server" || len(b) != 1 || b[0] != "Cobra.Scope" {
+		t.Fatalf("a=%v b=%v", a, b)
+	}
+	ra()
+	_, _ = s.Feed("a", []byte(`Cobra.Server {}`))
+	if len(a) != 1 {
+		t.Fatalf("released claim still called: %v", a)
+	}
+}

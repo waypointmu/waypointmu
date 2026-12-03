@@ -58,14 +58,15 @@ type dataRoot struct {
 // Trees holds every widget tree. It is loop-owned (docs/design/02-concurrency.md): call it
 // only on the loop; followers get immutable Snapshots and Updates.
 type Trees struct {
-	opt   Options
-	trees map[string]*TreeSnapshot
-	ws    map[string]*Workspace
-	data  map[string]map[string]*dataRoot // session -> root -> data
-	next  int
-	subs  map[int]func(Update)
-	subN  int
-	exprs map[string]*Expr // parsed computed bindings, by source
+	opt       Options
+	trees     map[string]*TreeSnapshot
+	ws        map[string]*Workspace
+	data      map[string]map[string]*dataRoot // session -> root -> data
+	next      int
+	subs      map[int]func(Update)
+	subN      int
+	exprs     map[string]*Expr     // parsed computed bindings, by source
+	cmcpExprs map[string]*CMCPExpr // parsed CMCP-dialect bindings ("=cmcp:..."), by source
 }
 
 // NewTrees returns an empty model.
@@ -263,6 +264,18 @@ func (t *Trees) rebind(ts *TreeSnapshot, root string) []Patch {
 			if !strings.HasPrefix(src, "=") {
 				continue
 			}
+			if c, ok := strings.CutPrefix(src, "="+CMCPDialect); ok {
+				e, err := t.cmcpExpr(c)
+				if err != nil {
+					continue
+				}
+				look := t.scope(ts.Session, n, anc)
+				set(n, prop, e.Eval(CMCPEnv{
+					Ref:   func(pkg string) Value { return t.evalPath(ts.Session, Path{Root: "cmcp", Keys: []string{pkg}}) },
+					Local: func(name string) (Value, bool) { return look("$" + name) },
+				}))
+				continue
+			}
 			e, err := t.expr(src[1:])
 			if err != nil {
 				continue
@@ -344,8 +357,48 @@ func (t *Trees) scope(session string, n *Node, anc []*Node) func(string) (Value,
 	}
 }
 
-// checkBinding validates a binding: a data path, or "=" and an expression.
+// cmcpExpr parses (and caches) a binding in CMCP's expression language.
+func (t *Trees) cmcpExpr(src string) (*CMCPExpr, error) {
+	if e, ok := t.cmcpExprs[src]; ok {
+		return e, nil
+	}
+	e, err := ParseCMCPExpr(src)
+	if err != nil {
+		return nil, err
+	}
+	if t.cmcpExprs == nil {
+		t.cmcpExprs = map[string]*CMCPExpr{}
+	}
+	t.cmcpExprs[src] = e
+	return e, nil
+}
+
+// CMCPDialect marks a computed binding written in CMCP's expression language: "=cmcp:<expr>".
+const CMCPDialect = "cmcp:"
+
+// EvalCMCP evaluates a CMCP expression for a session: refs read its "cmcp" data root and locals
+// come from locals. The cmcp-0.2 extension uses it for action arguments ("=$value.team").
+func (t *Trees) EvalCMCP(session, src string, locals map[string]Value) (Value, error) {
+	e, err := t.cmcpExpr(src)
+	if err != nil {
+		return nil, err
+	}
+	return e.Eval(CMCPEnv{
+		Ref: func(pkg string) Value { return t.evalPath(session, Path{Root: "cmcp", Keys: []string{pkg}}) },
+		Local: func(name string) (Value, bool) {
+			v, ok := locals[name]
+			return v, ok
+		},
+	}), nil
+}
+
+// checkBinding validates a binding: a data path, or "=" and an expression ("=cmcp:" and a CMCP
+// expression).
 func checkBinding(s string) error {
+	if e, ok := strings.CutPrefix(s, "="+CMCPDialect); ok {
+		_, err := ParseCMCPExpr(e)
+		return err
+	}
 	if e, ok := strings.CutPrefix(s, "="); ok {
 		_, err := ParseExpr(e)
 		return err
@@ -480,8 +533,16 @@ func validateTree(root *Node) error {
 	}
 	var err error
 	walk(root, nil, func(n, _ *Node) bool {
-		err = validateNode(n)
-		return err == nil
+		if err = validateNode(n); err != nil {
+			return false
+		}
+		for _, prop := range sortedBinds(n) {
+			if err = checkBinding(n.Bind[prop]); err != nil {
+				err = fmt.Errorf("ui: node %s: binding %s: %w", n.ID, prop, err)
+				return false
+			}
+		}
+		return true
 	})
 	return err
 }

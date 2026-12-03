@@ -75,6 +75,7 @@ type sess struct {
 	enabled   bool
 	supports  supports
 	mergeKeys map[string]bool
+	claims    map[string]func(Message) // session claims (ClaimSession)
 }
 
 // New returns an empty State.
@@ -174,7 +175,7 @@ func (s *State) Feed(session string, payload []byte) (Message, error) {
 	x.set(path, v, x.mergeKeys[name])
 	raw, _ := json.Marshal(v)
 	m := Message{Session: session, Package: name, Data: raw}
-	if h := s.claimFor(name); h != nil {
+	if h := s.claimFor(session, name); h != nil {
 		h(m)
 	}
 	full := "gmcp." + name

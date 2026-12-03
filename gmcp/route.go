@@ -28,7 +28,38 @@ func (s *State) Claim(prefix string, h func(Message)) (release func(), err error
 	return func() { delete(s.claims, prefix) }, nil
 }
 
-func (s *State) claimFor(pkg string) func(Message) {
+// ClaimSession is Claim for one session only: a world's extension claims its own session's
+// messages, so the same namespace can be claimed once per session. A session claim covers the
+// package before a global one does; overlap is refused only within the same session.
+func (s *State) ClaimSession(session, prefix string, h func(Message)) (release func(), err error) {
+	if !validName(prefix) || h == nil {
+		return nil, ErrBadName
+	}
+	x := s.sess(session)
+	for p := range x.claims {
+		if Covers(p, prefix) || Covers(prefix, p) {
+			return nil, ErrClaimed
+		}
+	}
+	if x.claims == nil {
+		x.claims = map[string]func(Message){}
+	}
+	x.claims[prefix] = h
+	return func() {
+		if y := s.sessions[session]; y != nil {
+			delete(y.claims, prefix)
+		}
+	}, nil
+}
+
+func (s *State) claimFor(session, pkg string) func(Message) {
+	if x := s.sessions[session]; x != nil {
+		for p, h := range x.claims {
+			if Covers(p, pkg) {
+				return h
+			}
+		}
+	}
 	for p, h := range s.claims {
 		if Covers(p, pkg) {
 			return h

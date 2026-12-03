@@ -1,0 +1,47 @@
+{
+ "description": "Levels (spec/20.14.9): effective level = min(context level, client cap); absent = 3.",
+ "scenarios": [
+  {
+   "name": "client-cap-lowers-it",
+   "desc": "The player's cap below the server's level wins.",
+   "context_level": 3,
+   "client_cap": 2,
+   "expect": 2
+  },
+  {
+   "name": "server-cap-limits-the-client",
+   "desc": "A client that can draw everything is still held to the server's level.",
+   "context_level": 2,
+   "client_cap": 3,
+   "expect": 2
+  },
+  {
+   "name": "lower-of-the-two",
+   "desc": "Both cap: the lower one.",
+   "context_level": 2,
+   "client_cap": 1,
+   "expect": 1
+  },
+  {
+   "name": "absent-server-level-is-3",
+   "desc": "No level on the context means no cap from the game.",
+   "context_level": null,
+   "client_cap": 2,
+   "expect": 2
+  },
+  {
+   "name": "absent-client-cap-is-3",
+   "desc": "A client with no cap of its own follows the game.",
+   "context_level": 1,
+   "client_cap": null,
+   "expect": 1
+  },
+  {
+   "name": "text-only",
+   "desc": "Level 1 from the game: text only whatever the client could do.",
+   "context_level": 1,
+   "client_cap": 3,
+   "expect": 1
+  }
+ ]
+}

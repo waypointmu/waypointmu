@@ -120,6 +120,11 @@ func init() {
 	def(WidgetSpec{Name: "dialog", Group: "tool", Container: true, Props: []PropSpec{p("title", S), p("buttons", L)}, Events: []string{"done"}})
 }
 
+// cmcpEvents are the events CMCP 0.2's widget vocabulary declares (cmcp spec 06, section 6.4):
+// selection and buttons, the helm's controls, the team assigner, the sector map and the joystick.
+var cmcpEvents = []string{"click", "change", "select", "assign", "heading", "speed", "warp", "stop",
+	"engage", "course", "dock", "undock", "plot", "release"}
+
 // Lookup returns the spec of a widget. Any "cmcp.<name>" is accepted as CMCP's domain
 // catalogue (section 3, Graphics), whose props CMCP 0.2 defines; the engine passes them through.
 func Lookup(widget string) (WidgetSpec, bool) {
@@ -127,7 +132,7 @@ func Lookup(widget string) (WidgetSpec, bool) {
 		return w, true
 	}
 	if name, ok := strings.CutPrefix(widget, "cmcp."); ok && name != "" {
-		return WidgetSpec{Name: widget, Group: "cmcp", Events: []string{"click", "change", "select"}}, true
+		return WidgetSpec{Name: widget, Group: "cmcp", Events: cmcpEvents}, true
 	}
 	return WidgetSpec{}, false
 }

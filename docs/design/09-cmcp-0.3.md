@@ -340,7 +340,7 @@ Also bindable: `@gmcp.Char.Vitals.hp` (the merged GMCP tree), `@store.<key>` (th
 
 ## 7. cmcp-0.2: the client's first QuickJS module
 
-The 0.2 JSON style is retired as a design but kept for comparison. Instead of the two native screen implementations that exist today (gtf `internal/client/cmcp*.go`, about 3.3k lines, and squatClientDaemon `pkg/engine/cmcp*.go`, about 3.4k), both clients run one built-in extension, **cmcp-0.2**, written in TypeScript against the public `wpmu.*` API, with no private hooks. It is the client's first QuickJS module: it converts the 0.2 JSON blobs (definitions, layout packs, merge-patched data) into widget-standard design elements, and so proves that QuickJS and the widget tree can carry a real interface. Source lives in the waypointmu repo at `ext/cmcp-0.2/`, is bundled with esbuild at build time, embedded with `go:embed`, loaded into each world's QuickJS runtime, and can be switched off per world like any extension. It is also listed in the package registry (11) so it can update between client releases; the embedded copy is always available offline. No CMCP client logic is written or merged in Go.
+The 0.2 JSON style is retired as a design but kept for comparison. Instead of the two native screen implementations that exist today (gtf `internal/client/cmcp*.go`, about 3.3k lines, and squatClientDaemon `pkg/engine/cmcp*.go`, about 3.4k), both clients run one built-in extension, **cmcp-0.2**, written in TypeScript against the public `wpmu.*` API, with no private hooks. It is the client's first QuickJS module: it converts the 0.2 JSON blobs (definitions, layout packs, merge-patched data) into widget-standard design elements, and so proves that QuickJS and the widget tree can carry a real interface. Per R6 it is a script library, not part of any binary: the source lives in waypointmu-libs at `cmcp-0.2/src` (strict TypeScript modules: model for negotiation, definitions, scopes, contexts and live data; core for the handshake, transfers, packs, commands and sound; layout and view for packs, themes and windows), is bundled with esbuild (`make cmcp-0.2`), installed next to the binary, loaded into each world's QuickJS runtime with `js.Runtime.LoadExtension`, and can be switched off per world like any extension. It is also listed in the package registry (11) so it can update between client releases. The engine services it needs are generic API entries (API version 3): `wpmu.gmcp.claim/release` (a per-session namespace whose messages arrive one by one), `wpmu.crypto.sha256`, `wpmu.encoding.base64ToText`, and `ui._raw.cmcpEval/cmcpCheck`; bindings use the native `=cmcp:` dialect so data never wakes JavaScript. No CMCP client logic is written or merged in Go.
 
 ### Switch-over (C19)
 
@@ -349,7 +349,7 @@ The 0.2 JSON style is retired as a design but kept for comparison. Instead of th
 3. Then gtf's native 0.2 code is deleted.
 4. The cmcp repo keeps the spec, schemas and Go types for servers and tests; client-side logic lives only in the extension.
 
-On a 0.3 connection the same TypeScript CMCP core (`ext/cmcp-0.2/core`) runs in the extension's realm and serves `wpmu.cmcp.*` to 0.3 packages; the 0.2 layout translator stays idle.
+On a 0.3 connection the same TypeScript CMCP core (waypointmu-libs `cmcp-0.2/src/core.ts`) runs in the extension's realm and serves `wpmu.cmcp.*` to 0.3 packages; the 0.2 layout translator stays idle.
 
 ### Who does each part of 0.2
 
@@ -375,7 +375,7 @@ On a 0.3 connection the same TypeScript CMCP core (`ext/cmcp-0.2/core`) runs in 
 5. Clicks come back as widget events; it checks the verb and sends `Cobra.Cmd`.
 
 ```ts
-// ext/cmcp-0.2/main.ts (bundled with esbuild, embedded with go:embed)
+// waypointmu-libs cmcp-0.2/src/index.ts (bundled with esbuild; a library, R6)
 import { Core } from "./core"        // gating, scopes, epochs, contexts, subscriptions, merge patches, Cmd ids
 import { translate } from "./layout"  // 0.2 layout pack node -> widget-standard node
 

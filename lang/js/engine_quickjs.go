@@ -40,12 +40,28 @@ func (qjsEngine) fingerprint() Fingerprint {
 	}
 }
 
-type qjsVM struct{ m *quickjs.VM }
+type qjsVM struct {
+	m     *quickjs.VM
+	limit int64
+}
 
 func (v *qjsVM) SetMemoryLimit(n int64) {
 	if n > 0 {
+		v.limit = n
 		v.m.SetMemoryLimit(uintptr(n))
 	}
+}
+
+// errOutOfMemory is reported when a runtime hit its memory limit. When QuickJS cannot even
+// allocate its "out of memory" error it throws null instead; under a memory limit that null is
+// the limit being hit, so it is reported as such rather than as "null".
+var errOutOfMemory = errors.New("out of memory")
+
+func (v *qjsVM) oom(err error) error {
+	if err != nil && v.limit > 0 && err.Error() == "null" {
+		return errOutOfMemory
+	}
+	return err
 }
 
 func (v *qjsVM) Interrupt() { v.m.Interrupt() }
@@ -62,7 +78,7 @@ func (v *qjsVM) Compile(src, name string) ([]byte, error) {
 func (v *qjsVM) RunModule(bc []byte) error {
 	r, err := v.m.EvalBytecodeValue(bc)
 	if err != nil {
-		return err
+		return v.oom(err)
 	}
 	r.Free()
 	return nil
@@ -70,7 +86,7 @@ func (v *qjsVM) RunModule(bc []byte) error {
 
 func (v *qjsVM) Eval(src string) error {
 	_, err := v.m.Eval(src, quickjs.EvalGlobal)
-	return err
+	return v.oom(err)
 }
 
 func (v *qjsVM) Call(fn string, args ...any) (any, error) {
@@ -78,12 +94,12 @@ func (v *qjsVM) Call(fn string, args ...any) (any, error) {
 	if _, ok := r.(quickjs.Undefined); ok {
 		r = nil
 	}
-	return r, err
+	return r, v.oom(err)
 }
 
 func (v *qjsVM) Jobs() error {
 	_, err := v.m.ExecutePendingJobs()
-	return err
+	return v.oom(err)
 }
 
 func (v *qjsVM) Loader(normalize func(base, name string) (string, error), load func(name string) (string, error)) {

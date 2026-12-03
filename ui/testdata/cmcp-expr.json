@@ -1,0 +1,943 @@
+{
+ "description": "Expression-language vectors (spec/06). 'value' is the exact result including its JSON type (7 is an integer, 3.5 a number, null is JSON null); 'error' means the expression MUST be rejected when the pack is loaded.",
+ "vectors": [
+  {
+   "name": "int-math",
+   "expr": "1+2*3",
+   "value": 7
+  },
+  {
+   "name": "float-division",
+   "expr": "7/2",
+   "value": 3.5
+  },
+  {
+   "name": "parens",
+   "expr": "(1+2)*3",
+   "value": 9
+  },
+  {
+   "name": "ref-number",
+   "expr": "@Space.Damage.Stat:hull.cur",
+   "value": 806.16,
+   "data": {
+    "Space.Damage.Stat": {
+     "hull": {
+      "cur": 806.16,
+      "max": 875.0
+     },
+     "systems": {
+      "Port_Nacelle": {
+       "cur": 86.4,
+       "max": 100.0
+      }
+     }
+    },
+    "Space.Power": {
+     "pools": {
+      "main_w": 5400000000.0,
+      "total_w": 6400000000.0
+     },
+     "groups": {
+      "6": {
+       "name": "Warp",
+       "pct": 55
+      }
+     }
+    },
+    "Space.Tractor": {
+     "lock": null,
+     "destination": null
+    },
+    "Space.Ops.Stat": {
+     "hatch": "closed",
+     "docking_doors": "not_present"
+    }
+   }
+  },
+  {
+   "name": "ref-quoted-key",
+   "expr": "@Space.Damage.Stat:systems.Port_Nacelle.cur",
+   "value": 86.4,
+   "data": {
+    "Space.Damage.Stat": {
+     "hull": {
+      "cur": 806.16,
+      "max": 875.0
+     },
+     "systems": {
+      "Port_Nacelle": {
+       "cur": 86.4,
+       "max": 100.0
+      }
+     }
+    },
+    "Space.Power": {
+     "pools": {
+      "main_w": 5400000000.0,
+      "total_w": 6400000000.0
+     },
+     "groups": {
+      "6": {
+       "name": "Warp",
+       "pct": 55
+      }
+     }
+    },
+    "Space.Tractor": {
+     "lock": null,
+     "destination": null
+    },
+    "Space.Ops.Stat": {
+     "hatch": "closed",
+     "docking_doors": "not_present"
+    }
+   }
+  },
+  {
+   "name": "ref-missing-is-null",
+   "expr": "@Space.Damage.Stat:hull.nope",
+   "value": null,
+   "data": {
+    "Space.Damage.Stat": {
+     "hull": {
+      "cur": 806.16,
+      "max": 875.0
+     },
+     "systems": {
+      "Port_Nacelle": {
+       "cur": 86.4,
+       "max": 100.0
+      }
+     }
+    },
+    "Space.Power": {
+     "pools": {
+      "main_w": 5400000000.0,
+      "total_w": 6400000000.0
+     },
+     "groups": {
+      "6": {
+       "name": "Warp",
+       "pct": 55
+      }
+     }
+    },
+    "Space.Tractor": {
+     "lock": null,
+     "destination": null
+    },
+    "Space.Ops.Stat": {
+     "hatch": "closed",
+     "docking_doors": "not_present"
+    }
+   }
+  },
+  {
+   "name": "ref-missing-package-is-null",
+   "expr": "@Space.Nothing:a.b",
+   "value": null,
+   "data": {
+    "Space.Damage.Stat": {
+     "hull": {
+      "cur": 806.16,
+      "max": 875.0
+     },
+     "systems": {
+      "Port_Nacelle": {
+       "cur": 86.4,
+       "max": 100.0
+      }
+     }
+    },
+    "Space.Power": {
+     "pools": {
+      "main_w": 5400000000.0,
+      "total_w": 6400000000.0
+     },
+     "groups": {
+      "6": {
+       "name": "Warp",
+       "pct": 55
+      }
+     }
+    },
+    "Space.Tractor": {
+     "lock": null,
+     "destination": null
+    },
+    "Space.Ops.Stat": {
+     "hatch": "closed",
+     "docking_doors": "not_present"
+    }
+   }
+  },
+  {
+   "name": "null-propagates",
+   "expr": "1 + @Space.Tractor:lock",
+   "value": null,
+   "data": {
+    "Space.Damage.Stat": {
+     "hull": {
+      "cur": 806.16,
+      "max": 875.0
+     },
+     "systems": {
+      "Port_Nacelle": {
+       "cur": 86.4,
+       "max": 100.0
+      }
+     }
+    },
+    "Space.Power": {
+     "pools": {
+      "main_w": 5400000000.0,
+      "total_w": 6400000000.0
+     },
+     "groups": {
+      "6": {
+       "name": "Warp",
+       "pct": 55
+      }
+     }
+    },
+    "Space.Tractor": {
+     "lock": null,
+     "destination": null
+    },
+    "Space.Ops.Stat": {
+     "hatch": "closed",
+     "docking_doors": "not_present"
+    }
+   }
+  },
+  {
+   "name": "pct",
+   "expr": "pct(@Space.Damage.Stat:hull.cur, @Space.Damage.Stat:hull.max)",
+   "value": 92.13257142857142,
+   "data": {
+    "Space.Damage.Stat": {
+     "hull": {
+      "cur": 806.16,
+      "max": 875.0
+     },
+     "systems": {
+      "Port_Nacelle": {
+       "cur": 86.4,
+       "max": 100.0
+      }
+     }
+    },
+    "Space.Power": {
+     "pools": {
+      "main_w": 5400000000.0,
+      "total_w": 6400000000.0
+     },
+     "groups": {
+      "6": {
+       "name": "Warp",
+       "pct": 55
+      }
+     }
+    },
+    "Space.Tractor": {
+     "lock": null,
+     "destination": null
+    },
+    "Space.Ops.Stat": {
+     "hatch": "closed",
+     "docking_doors": "not_present"
+    }
+   }
+  },
+  {
+   "name": "division-by-zero-is-null",
+   "expr": "5 / 0",
+   "value": null
+  },
+  {
+   "name": "has-null",
+   "expr": "has(@Space.Tractor:lock)",
+   "value": false,
+   "data": {
+    "Space.Damage.Stat": {
+     "hull": {
+      "cur": 806.16,
+      "max": 875.0
+     },
+     "systems": {
+      "Port_Nacelle": {
+       "cur": 86.4,
+       "max": 100.0
+      }
+     }
+    },
+    "Space.Power": {
+     "pools": {
+      "main_w": 5400000000.0,
+      "total_w": 6400000000.0
+     },
+     "groups": {
+      "6": {
+       "name": "Warp",
+       "pct": 55
+      }
+     }
+    },
+    "Space.Tractor": {
+     "lock": null,
+     "destination": null
+    },
+    "Space.Ops.Stat": {
+     "hatch": "closed",
+     "docking_doors": "not_present"
+    }
+   }
+  },
+  {
+   "name": "has-value",
+   "expr": "has(@Space.Damage.Stat:hull.cur)",
+   "value": true,
+   "data": {
+    "Space.Damage.Stat": {
+     "hull": {
+      "cur": 806.16,
+      "max": 875.0
+     },
+     "systems": {
+      "Port_Nacelle": {
+       "cur": 86.4,
+       "max": 100.0
+      }
+     }
+    },
+    "Space.Power": {
+     "pools": {
+      "main_w": 5400000000.0,
+      "total_w": 6400000000.0
+     },
+     "groups": {
+      "6": {
+       "name": "Warp",
+       "pct": 55
+      }
+     }
+    },
+    "Space.Tractor": {
+     "lock": null,
+     "destination": null
+    },
+    "Space.Ops.Stat": {
+     "hatch": "closed",
+     "docking_doors": "not_present"
+    }
+   }
+  },
+  {
+   "name": "ternary",
+   "expr": "has(@Space.Tractor:lock) ? 'locked' : 'none'",
+   "value": "none",
+   "data": {
+    "Space.Damage.Stat": {
+     "hull": {
+      "cur": 806.16,
+      "max": 875.0
+     },
+     "systems": {
+      "Port_Nacelle": {
+       "cur": 86.4,
+       "max": 100.0
+      }
+     }
+    },
+    "Space.Power": {
+     "pools": {
+      "main_w": 5400000000.0,
+      "total_w": 6400000000.0
+     },
+     "groups": {
+      "6": {
+       "name": "Warp",
+       "pct": 55
+      }
+     }
+    },
+    "Space.Tractor": {
+     "lock": null,
+     "destination": null
+    },
+    "Space.Ops.Stat": {
+     "hatch": "closed",
+     "docking_doors": "not_present"
+    }
+   }
+  },
+  {
+   "name": "string-concat",
+   "expr": "'Hatch: ' + upper(@Space.Ops.Stat:hatch)",
+   "value": "Hatch: CLOSED",
+   "data": {
+    "Space.Damage.Stat": {
+     "hull": {
+      "cur": 806.16,
+      "max": 875.0
+     },
+     "systems": {
+      "Port_Nacelle": {
+       "cur": 86.4,
+       "max": 100.0
+      }
+     }
+    },
+    "Space.Power": {
+     "pools": {
+      "main_w": 5400000000.0,
+      "total_w": 6400000000.0
+     },
+     "groups": {
+      "6": {
+       "name": "Warp",
+       "pct": 55
+      }
+     }
+    },
+    "Space.Tractor": {
+     "lock": null,
+     "destination": null
+    },
+    "Space.Ops.Stat": {
+     "hatch": "closed",
+     "docking_doors": "not_present"
+    }
+   }
+  },
+  {
+   "name": "string-number-concat",
+   "expr": "'x' + 5",
+   "value": "x5"
+  },
+  {
+   "name": "fmt-round-half-up",
+   "expr": "fmt(806.16, 1)",
+   "value": "806.2"
+  },
+  {
+   "name": "fmt-pad",
+   "expr": "fmt(5, 1)",
+   "value": "5.0"
+  },
+  {
+   "name": "fmt-zero-decimals",
+   "expr": "fmt(86.5, 0)",
+   "value": "87"
+  },
+  {
+   "name": "si-giga",
+   "expr": "si(@Space.Power:pools.main_w, 'W')",
+   "value": "5.4 GW",
+   "data": {
+    "Space.Damage.Stat": {
+     "hull": {
+      "cur": 806.16,
+      "max": 875.0
+     },
+     "systems": {
+      "Port_Nacelle": {
+       "cur": 86.4,
+       "max": 100.0
+      }
+     }
+    },
+    "Space.Power": {
+     "pools": {
+      "main_w": 5400000000.0,
+      "total_w": 6400000000.0
+     },
+     "groups": {
+      "6": {
+       "name": "Warp",
+       "pct": 55
+      }
+     }
+    },
+    "Space.Tractor": {
+     "lock": null,
+     "destination": null
+    },
+    "Space.Ops.Stat": {
+     "hatch": "closed",
+     "docking_doors": "not_present"
+    }
+   }
+  },
+  {
+   "name": "si-mega",
+   "expr": "si(350000000, 'W')",
+   "value": "350 MW"
+  },
+  {
+   "name": "si-zero",
+   "expr": "si(0, 'W')",
+   "value": "0 W"
+  },
+  {
+   "name": "si-carry",
+   "expr": "si(999900, 'W')",
+   "value": "1 MW"
+  },
+  {
+   "name": "si-three-digits",
+   "expr": "si(3856000000, 'W')",
+   "value": "3.86 GW"
+  },
+  {
+   "name": "get-key",
+   "expr": "get(@Space.Power:groups, 6)",
+   "value": {
+    "name": "Warp",
+    "pct": 55
+   },
+   "data": {
+    "Space.Damage.Stat": {
+     "hull": {
+      "cur": 806.16,
+      "max": 875.0
+     },
+     "systems": {
+      "Port_Nacelle": {
+       "cur": 86.4,
+       "max": 100.0
+      }
+     }
+    },
+    "Space.Power": {
+     "pools": {
+      "main_w": 5400000000.0,
+      "total_w": 6400000000.0
+     },
+     "groups": {
+      "6": {
+       "name": "Warp",
+       "pct": 55
+      }
+     }
+    },
+    "Space.Tractor": {
+     "lock": null,
+     "destination": null
+    },
+    "Space.Ops.Stat": {
+     "hatch": "closed",
+     "docking_doors": "not_present"
+    }
+   }
+  },
+  {
+   "name": "get-with-scope",
+   "expr": "get(get(@Space.Power:groups, $ui.group), 'name')",
+   "value": "Warp",
+   "data": {
+    "Space.Damage.Stat": {
+     "hull": {
+      "cur": 806.16,
+      "max": 875.0
+     },
+     "systems": {
+      "Port_Nacelle": {
+       "cur": 86.4,
+       "max": 100.0
+      }
+     }
+    },
+    "Space.Power": {
+     "pools": {
+      "main_w": 5400000000.0,
+      "total_w": 6400000000.0
+     },
+     "groups": {
+      "6": {
+       "name": "Warp",
+       "pct": 55
+      }
+     }
+    },
+    "Space.Tractor": {
+     "lock": null,
+     "destination": null
+    },
+    "Space.Ops.Stat": {
+     "hatch": "closed",
+     "docking_doors": "not_present"
+    }
+   },
+   "scopes": {
+    "ui": {
+     "group": "6"
+    }
+   }
+  },
+  {
+   "name": "path-numeric-segment",
+   "expr": "@Space.Power:groups.6.pct",
+   "value": 55,
+   "data": {
+    "Space.Damage.Stat": {
+     "hull": {
+      "cur": 806.16,
+      "max": 875.0
+     },
+     "systems": {
+      "Port_Nacelle": {
+       "cur": 86.4,
+       "max": 100.0
+      }
+     }
+    },
+    "Space.Power": {
+     "pools": {
+      "main_w": 5400000000.0,
+      "total_w": 6400000000.0
+     },
+     "groups": {
+      "6": {
+       "name": "Warp",
+       "pct": 55
+      }
+     }
+    },
+    "Space.Tractor": {
+     "lock": null,
+     "destination": null
+    },
+    "Space.Ops.Stat": {
+     "hatch": "closed",
+     "docking_doors": "not_present"
+    }
+   }
+  },
+  {
+   "name": "local-scope",
+   "expr": "$row.cur / $row.max",
+   "value": 0.5,
+   "scopes": {
+    "row": {
+     "cur": 50.0,
+     "max": 100.0
+    }
+   }
+  },
+  {
+   "name": "ctx-local-the-active-context",
+   "expr": "coalesce($ctx.name, 'ABOARD')",
+   "value": "Bridge",
+   "scopes": {
+    "ctx": {
+     "key": "room:shiproom",
+     "kind": "room",
+     "name": "Bridge"
+    }
+   }
+  },
+  {
+   "name": "ctx-local-without-a-name",
+   "expr": "coalesce($ctx.name, 'ABOARD')",
+   "value": "ABOARD",
+   "scopes": {
+    "ctx": {
+     "key": "room:shiproom",
+     "kind": "room"
+    }
+   }
+  },
+  {
+   "name": "compare-null-false",
+   "expr": "@Space.Tractor:lock > 1",
+   "value": false,
+   "data": {
+    "Space.Damage.Stat": {
+     "hull": {
+      "cur": 806.16,
+      "max": 875.0
+     },
+     "systems": {
+      "Port_Nacelle": {
+       "cur": 86.4,
+       "max": 100.0
+      }
+     }
+    },
+    "Space.Power": {
+     "pools": {
+      "main_w": 5400000000.0,
+      "total_w": 6400000000.0
+     },
+     "groups": {
+      "6": {
+       "name": "Warp",
+       "pct": 55
+      }
+     }
+    },
+    "Space.Tractor": {
+     "lock": null,
+     "destination": null
+    },
+    "Space.Ops.Stat": {
+     "hatch": "closed",
+     "docking_doors": "not_present"
+    }
+   }
+  },
+  {
+   "name": "null-equals-null",
+   "expr": "null == @Space.Tractor:lock",
+   "value": true,
+   "data": {
+    "Space.Damage.Stat": {
+     "hull": {
+      "cur": 806.16,
+      "max": 875.0
+     },
+     "systems": {
+      "Port_Nacelle": {
+       "cur": 86.4,
+       "max": 100.0
+      }
+     }
+    },
+    "Space.Power": {
+     "pools": {
+      "main_w": 5400000000.0,
+      "total_w": 6400000000.0
+     },
+     "groups": {
+      "6": {
+       "name": "Warp",
+       "pct": 55
+      }
+     }
+    },
+    "Space.Tractor": {
+     "lock": null,
+     "destination": null
+    },
+    "Space.Ops.Stat": {
+     "hatch": "closed",
+     "docking_doors": "not_present"
+    }
+   }
+  },
+  {
+   "name": "not-has",
+   "expr": "!has(@Space.Tractor:lock)",
+   "value": true,
+   "data": {
+    "Space.Damage.Stat": {
+     "hull": {
+      "cur": 806.16,
+      "max": 875.0
+     },
+     "systems": {
+      "Port_Nacelle": {
+       "cur": 86.4,
+       "max": 100.0
+      }
+     }
+    },
+    "Space.Power": {
+     "pools": {
+      "main_w": 5400000000.0,
+      "total_w": 6400000000.0
+     },
+     "groups": {
+      "6": {
+       "name": "Warp",
+       "pct": 55
+      }
+     }
+    },
+    "Space.Tractor": {
+     "lock": null,
+     "destination": null
+    },
+    "Space.Ops.Stat": {
+     "hatch": "closed",
+     "docking_doors": "not_present"
+    }
+   }
+  },
+  {
+   "name": "and-true",
+   "expr": "true && true",
+   "value": true
+  },
+  {
+   "name": "and-non-boolean-is-false",
+   "expr": "1 && true",
+   "value": false
+  },
+  {
+   "name": "or-short",
+   "expr": "true || 1/0",
+   "value": true
+  },
+  {
+   "name": "clamp",
+   "expr": "clamp(150, 0, 100)",
+   "value": 100
+  },
+  {
+   "name": "unary-minus",
+   "expr": "-@Space.Damage.Stat:hull.cur",
+   "value": -806.16,
+   "data": {
+    "Space.Damage.Stat": {
+     "hull": {
+      "cur": 806.16,
+      "max": 875.0
+     },
+     "systems": {
+      "Port_Nacelle": {
+       "cur": 86.4,
+       "max": 100.0
+      }
+     }
+    },
+    "Space.Power": {
+     "pools": {
+      "main_w": 5400000000.0,
+      "total_w": 6400000000.0
+     },
+     "groups": {
+      "6": {
+       "name": "Warp",
+       "pct": 55
+      }
+     }
+    },
+    "Space.Tractor": {
+     "lock": null,
+     "destination": null
+    },
+    "Space.Ops.Stat": {
+     "hatch": "closed",
+     "docking_doors": "not_present"
+    }
+   }
+  },
+  {
+   "name": "equal-int-float",
+   "expr": "1 == 1.0",
+   "value": true
+  },
+  {
+   "name": "equal-strings",
+   "expr": "'a' == 'a'",
+   "value": true
+  },
+  {
+   "name": "string-compare",
+   "expr": "'a' < 'b'",
+   "value": true
+  },
+  {
+   "name": "round-half-up",
+   "expr": "round(2.5)",
+   "value": 3
+  },
+  {
+   "name": "round-digits",
+   "expr": "round(86.45, 1)",
+   "value": 86.5
+  },
+  {
+   "name": "coalesce",
+   "expr": "coalesce(@Space.Tractor:lock, 'none')",
+   "value": "none",
+   "data": {
+    "Space.Damage.Stat": {
+     "hull": {
+      "cur": 806.16,
+      "max": 875.0
+     },
+     "systems": {
+      "Port_Nacelle": {
+       "cur": 86.4,
+       "max": 100.0
+      }
+     }
+    },
+    "Space.Power": {
+     "pools": {
+      "main_w": 5400000000.0,
+      "total_w": 6400000000.0
+     },
+     "groups": {
+      "6": {
+       "name": "Warp",
+       "pct": 55
+      }
+     }
+    },
+    "Space.Tractor": {
+     "lock": null,
+     "destination": null
+    },
+    "Space.Ops.Stat": {
+     "hatch": "closed",
+     "docking_doors": "not_present"
+    }
+   }
+  },
+  {
+   "name": "len-string",
+   "expr": "len('abcd')",
+   "value": 4
+  },
+  {
+   "name": "nested-parens-ok",
+   "expr": "((((1))))",
+   "value": 1
+  },
+  {
+   "name": "err-unknown-function",
+   "expr": "system('ls')",
+   "error": true
+  },
+  {
+   "name": "err-unbalanced",
+   "expr": "(1+2",
+   "error": true
+  },
+  {
+   "name": "err-empty-ref-path",
+   "expr": "@Space.Damage.Stat:",
+   "error": true
+  },
+  {
+   "name": "err-trailing",
+   "expr": "1 2",
+   "error": true
+  },
+  {
+   "name": "err-too-long",
+   "expr": "1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1",
+   "error": true
+  },
+  {
+   "name": "err-too-deep",
+   "expr": "((((((((((((((((((((1))))))))))))))))))))",
+   "error": true
+  },
+  {
+   "name": "err-assignment",
+   "expr": "a = 1",
+   "error": true
+  },
+  {
+   "name": "err-bad-token",
+   "expr": "1 # 2",
+   "error": true
+  }
+ ]
+}

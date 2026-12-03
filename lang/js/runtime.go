@@ -270,6 +270,23 @@ func (rt *Runtime) LoadFS(owner perm.Principal, fsys fs.FS, entry string, done f
 	})
 }
 
+// LoadExtension starts a client extension that ships as an installed script library (ruling R6:
+// libraries live next to the binary, never inside it): the library <id> from Options.Libraries,
+// entry <id>.js, in a realm owned by the extension principal for this world. cmcp-0.2 is one.
+func (rt *Runtime) LoadExtension(id string, done func(*Realm, error)) {
+	get := rt.rs.o.Libraries
+	if get == nil {
+		done(nil, fmt.Errorf("js: extension %s: no script libraries are installed", id))
+		return
+	}
+	fsys, ok := get(id)
+	if !ok {
+		done(nil, fmt.Errorf("js: extension %s: library not installed", id))
+		return
+	}
+	rt.LoadFS(perm.Principal{Kind: perm.Extension, ID: id, World: rt.world}, fsys, id+".js", done)
+}
+
 // Load starts a package in its own realm: the entry module is compiled (or taken from the
 // bytecode cache) and evaluated, then start(ctx) is called, all under the load deadline. Sources
 // only: bytecode from a package or the network is never loaded. done runs on the loop.

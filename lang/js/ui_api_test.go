@@ -34,7 +34,10 @@ type cmdFunc func(string, ui.Owner, string, map[string]ui.Value)
 
 func (f cmdFunc) RunCommand(s string, o ui.Owner, c string, a map[string]ui.Value) { f(s, o, c, a) }
 
-func newUIRig(t *testing.T) *uiRig {
+func newUIRig(t *testing.T) *uiRig { t.Helper(); return newUIRigWith(t, nil) }
+
+// newUIRigWith is newUIRig with more options set by mod.
+func newUIRigWith(t *testing.T, mod func(*Options)) *uiRig {
 	t.Helper()
 	u := &uiRig{wms: map[string]*wm.WM{}}
 	u.trees = ui.NewTrees(ui.Options{
@@ -67,6 +70,9 @@ func newUIRig(t *testing.T) *uiRig {
 			m.AttachHead(wm.HeadInfo{ID: "reader", Front: "reader", W: 80, H: 24})
 			u.wms[world] = m
 			return m
+		}
+		if mod != nil {
+			mod(o)
 		}
 	})
 	return u
