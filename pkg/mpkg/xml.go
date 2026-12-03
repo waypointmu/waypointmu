@@ -11,91 +11,39 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/itsnotyoutoday/waypointmu/pkg/itemtree"
 )
 
-// Trigger pattern types (Mudlet's TTrigger REGEX_* values, the regexCodePropertyList entries).
+// Trigger pattern types (Mudlet's TTrigger REGEX_* values): pkg/itemtree's.
 const (
-	PatSubstring  = 0
-	PatRegex      = 1
-	PatBegin      = 2
-	PatExact      = 3
-	PatLua        = 4
-	PatLineSpacer = 5
-	PatColor      = 6
-	PatPrompt     = 7
+	PatSubstring  = itemtree.PatSubstring
+	PatRegex      = itemtree.PatRegex
+	PatBegin      = itemtree.PatBegin
+	PatExact      = itemtree.PatExact
+	PatLua        = itemtree.PatLua
+	PatLineSpacer = itemtree.PatLineSpacer
+	PatColor      = itemtree.PatColor
+	PatPrompt     = itemtree.PatPrompt
 )
 
-// Item kinds.
+// Item kinds: pkg/itemtree's.
 const (
-	KindTrigger = "trigger"
-	KindTimer   = "timer"
-	KindAlias   = "alias"
-	KindAction  = "button"
-	KindScript  = "script"
-	KindKey     = "key"
+	KindTrigger = itemtree.KindTrigger
+	KindTimer   = itemtree.KindTimer
+	KindAlias   = itemtree.KindAlias
+	KindAction  = itemtree.KindAction
+	KindScript  = itemtree.KindScript
+	KindKey     = itemtree.KindKey
 )
 
-// Pattern is one entry of a trigger's pattern list.
-type Pattern struct {
-	Type int
-	Text string
-}
+// Pattern is one entry of a trigger's pattern list (pkg/itemtree).
+type Pattern = itemtree.Pattern
 
 // Item is one trigger, timer, alias, button, script or key of a Mudlet package, or a group
-// (folder) of them, with its children in the package's order.
-type Item struct {
-	Kind   string
-	Name   string
-	Script string
-	// Command is sent to the game when the item fires (mCommand / command); for a button it is
-	// commandButtonUp.
-	Command string
-	Active  bool
-	Folder  bool
-
-	// triggers
-	Patterns   []Pattern
-	Multiline  bool // an AND trigger: every pattern within Delta lines
-	Delta      int  // conditonLineDelta
-	StayOpen   int  // mStayOpen: lines a chain stays open after its head fires
-	Filter     bool // isFilterTrigger: children see only the match
-	PerlG      bool // isPerlSlashGOption: every match on the line
-	Colorizer  bool // isColorizerTrigger: highlight the match with Fg/Bg
-	Fg, Bg     string
-	Sound      bool
-	SoundFile  string
-	ColorFg    string // colorTriggerFgColor (only for the colour flags; patterns carry the codes)
-	ColorBg    string
-	ColorFlags bool // isColorTrigger
-
-	// aliases
-	Regex string
-
-	// timers
-	Interval time.Duration // time hh:mm:ss.zzz
-	Offset   bool          // isOffsetTimer: fires Interval after its parent fires
-	Temp     bool          // isTempTimer / isTempTrigger: Mudlet does not save these; we skip them
-
-	// scripts
-	Handlers []string // eventHandlerList
-
-	// keys (Qt key code and modifier flags)
-	KeyCode int
-	KeyMods int
-
-	// buttons (ActionPackage)
-	ButtonDown  string // commandButtonDown
-	CSS         string
-	Icon        string
-	Push        bool // isPushButton: a toggle
-	Flat        bool
-	State       bool // mButtonState: pushed down
-	Orientation int  // 0 horizontal, 1 vertical (toolbars)
-	Location    int  // 0 top, 1 bottom? (Mudlet: 0 top, 2 left, 3 right, 4 floating)
-	Columns     int
-
-	Children []*Item
-}
+// (folder) of them, with its children in the package's order (pkg/itemtree: a package's items
+// join the world's item tree as they are).
+type Item = itemtree.Item
 
 // Variable is one entry of the VariablePackage: a saved global (or table field) and its value.
 type Variable struct {
@@ -333,7 +281,8 @@ func items(u *node, kind, leaf, group string, ignore func(string)) []*Item {
 }
 
 func item(n *node, kind, leaf, group string, ignore func(string)) *Item {
-	it := &Item{Kind: kind, Name: n.str("name"), Script: n.str("script"), Active: n.yes("isActive"), Folder: n.yes("isFolder")}
+	it := &Item{Kind: kind, Name: n.str("name"), Script: n.str("script"), Active: n.yes("isActive"), Folder: n.yes("isFolder"),
+		PackageName: n.str("packageName")}
 	switch kind {
 	case KindTrigger:
 		it.Temp = n.yes("isTempTrigger")
