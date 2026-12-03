@@ -98,6 +98,28 @@ type Metrics struct{ CellW, CellH float64 }
 // Nominal is the default cell size.
 var Nominal = Metrics{CellW: 8, CellH: 16}
 
+// NaturalSize, when set by a terminal renderer, gives the content size in cells of a leaf widget
+// it draws (ok false: unknown, the leaf shares the free space). Solve uses it for the "tui" front
+// only, for leaves with no size and no weight; front/tui sets it for CMCP's widgets.
+var NaturalSize func(n *Node) (w, h int, ok bool)
+
+// natural sets *size to n's natural size along the main axis when the front end knows it.
+func (s *solver) natural(n *Node, row bool, size *float64) bool {
+	if s.front != "tui" || NaturalSize == nil {
+		return false
+	}
+	w, h, ok := NaturalSize(n)
+	if !ok {
+		return false
+	}
+	if row {
+		*size = float64(w)
+	} else {
+		*size = float64(h)
+	}
+	return true
+}
+
 func (m Metrics) norm() Metrics {
 	if m.CellW <= 0 {
 		m.CellW = Nominal.CellW
@@ -419,6 +441,10 @@ func (s *solver) flow(kids []*Node, row bool, pl Layout, x, y, w, h float64) (bo
 		switch {
 		case sl.Fr > 0:
 			it.fr = sl.Fr
+		case (sl.IsZero() || sl.Auto) && cl.Weight == 0 && len(c.Children) == 0 && s.natural(c, row, &it.size):
+			// a leaf the front end knows the content size of (NaturalSize) takes that size
+			it.size = math.Min(math.Max(it.size, it.min), it.max)
+			it.fixed = true
 		case sl.IsZero() || sl.Auto:
 			it.fr = 1 // auto and unset share the free space (content size is a front-end matter)
 			if cl.Weight > 0 {

@@ -161,6 +161,9 @@ func (w *WM) SetTheme(owner ui.Owner, name string) error {
 	return w.publishTheme()
 }
 
+// PlayerTheme is the theme the player chose ("" when the player has not chosen one).
+func (w *WM) PlayerTheme() string { return w.player }
+
 // ThemeName is the theme in use: the player's choice if any, else the package's.
 func (w *WM) ThemeName() string {
 	if w.player != "" {
