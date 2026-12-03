@@ -44,11 +44,12 @@ A link never runs code. `LinkSend` commands are handed, as one literal line (no 
 
 ## Not done here yet (later steps)
 
-- Wiring: sessions create a `Decoder` per connection, feed it lines, publish its events on the
-  bus (`mxp.entity`, `mxp.element`, `mxp.link`, `pueblo.start`; the Lua layer maps `TagEvent`
-  to Mudlet's `mxp` table and `mxp.<tag>` events) and send its replies; `net/conn.go` imports
-  `net/proto/mxp` so option 91 is negotiated, and `mxp.On`/`Start`/`Off` messages call
-  `Decoder.EnableMXP`. wpmu keeps refusing option 91 until this lands.
+- `Line.ANSI` renders spans as ANSI SGR plus OSC 8 link markers for ANSI-stream clients (wpmu
+  wires the decoder this way: see wpmu internal/client/mxp.go). `net/conn.go` imports
+  `net/proto/mxp`, so option 91 is accepted by default; `net.Options.Without` refuses it.
+- Still to wire in waypointmu itself: `session.Manager` creating a `Decoder` per connection and
+  publishing its events on the bus (`mxp.entity`, `mxp.element`, `mxp.link`, `pueblo.start`; the
+  Lua layer maps `TagEvent` to Mudlet's `mxp` table), for clients built on the engine's sessions.
 - The `mxp.link` hook (scripts can cancel or rewrite a link before it is sent) and the send-boundary
   path for link commands, including "a href starting with / goes to the game, not TF".
 - `<expire>` across scrollback (the decoder strips links in the current result and emits

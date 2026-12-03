@@ -256,3 +256,23 @@ func TestClosed(t *testing.T) {
 		}
 	}
 }
+
+func TestMXPAcceptedByDefaultAndRefusedWithout(t *testing.T) {
+	c, srv, _ := newConn(t)
+	srv.Send(nettest.IAC(telnet.WILL, telnet.OptMXP))
+	srv.Expect(nettest.IAC(telnet.DO, telnet.OptMXP))
+	for {
+		if m, ok := next(t, c).(gnet.Message); ok {
+			if m.Proto != "mxp" || m.Name != "on" {
+				t.Fatalf("%+v", m)
+			}
+			break
+		}
+	}
+
+	rw, srv2 := nettest.Pair(t)
+	c2 := gnet.NewConn(rw, gnet.Options{Without: []byte{telnet.OptMXP}})
+	t.Cleanup(func() { c2.Close() })
+	srv2.Send(nettest.IAC(telnet.WILL, telnet.OptMXP))
+	srv2.Expect(nettest.IAC(telnet.DONT, telnet.OptMXP))
+}

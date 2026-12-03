@@ -5,8 +5,8 @@
 // Decoder.EnableMXP. Both forms games use are accepted: server WILL (we answer DO) and server DO
 // (we answer WILL). MXP starts on the server's empty subnegotiation or as soon as the option is on.
 //
-// The connection stack does not import this package yet (net/conn.go): wiring MXP into sessions
-// and wpmu is a later step (line/README.md), so wpmu keeps refusing option 91 until then.
+// net/conn.go imports this package, so MXP is accepted by default (mxp=auto); a connection made
+// with Options.Without containing telnet.OptMXP refuses it (mxp=off).
 package mxp
 
 import "github.com/itsnotyoutoday/waypointmu/net/telnet"

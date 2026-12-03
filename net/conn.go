@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"net"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -22,6 +23,7 @@ import (
 	_ "github.com/itsnotyoutoday/waypointmu/net/proto/mccp2"
 	_ "github.com/itsnotyoutoday/waypointmu/net/proto/msdp"
 	_ "github.com/itsnotyoutoday/waypointmu/net/proto/mssp"
+	_ "github.com/itsnotyoutoday/waypointmu/net/proto/mxp"
 	_ "github.com/itsnotyoutoday/waypointmu/net/proto/naws"
 	_ "github.com/itsnotyoutoday/waypointmu/net/proto/newenv"
 	_ "github.com/itsnotyoutoday/waypointmu/net/proto/sga"
@@ -50,6 +52,9 @@ type Paused struct{}
 type Options struct {
 	Env      *telnet.Env
 	Handlers []telnet.Handler // nil = all registered
+	// Without drops the registered handlers for these options when Handlers is nil, so the
+	// options are refused (e.g. telnet.OptMXP for mxp=off).
+	Without []byte
 	// Raw disables the telnet layer (plain byte stream, no negotiation).
 	Raw bool
 }
@@ -89,8 +94,23 @@ func newConn(rwc io.ReadWriteCloser, o Options) *Conn {
 		env = telnet.NewEnv()
 	}
 	c := &Conn{rwc: rwc, env: env, events: make(chan Event, 256), raw: o.Raw}
-	c.m = telnet.NewMachine(rwc, env, o.Handlers)
+	c.m = telnet.NewMachine(rwc, env, handlers(o))
 	return c
+}
+
+// handlers is o.Handlers, or every registered handler minus o.Without.
+func handlers(o Options) []telnet.Handler {
+	if o.Handlers != nil || len(o.Without) == 0 {
+		return o.Handlers
+	}
+	all := telnet.NewHandlers()
+	out := all[:0]
+	for _, h := range all {
+		if !slices.Contains(o.Without, h.Option()) {
+			out = append(out, h)
+		}
+	}
+	return out
 }
 
 // start launches the reader goroutine.
