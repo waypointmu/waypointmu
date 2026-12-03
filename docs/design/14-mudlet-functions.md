@@ -662,7 +662,7 @@ its own docked window.
 ## Inventory
 
 <!-- inventory:begin -->
-663 functions: 80 phase 1, 173 phase 2, 21 with packages, 356 later, 33 never.
+663 functions: 80 phase 1, 177 phase 2, 21 with packages, 352 later, 33 never.
 
 | Function | Mudlet source | Status | Client API it maps to |
 |---|---|---|---|
@@ -794,6 +794,7 @@ its own docked window.
 | `getClipboardText` | UI | phase 2 | the system clipboard (Options.Clipboard: Wails in the GUI, the OS clipboard or OSC 52 in wpmu) |
 | `getCmdLineStyleSheet` | UI | phase 2 | the Mudlet window model (windows.go) |
 | `getColumnCount` | UI | phase 2 | Options.FontMetrics / WindowSize (the cell on terminals) |
+| `getConsoleBufferSize` | MudletObjects | phase 2 | console model line limit and batch -> console node max |
 | `getFont` | UI | phase 2 | Options.FontMetrics / WindowSize (the cell on terminals) |
 | `getFontSize` | UI | phase 2 | Options.FontMetrics / WindowSize (the cell on terminals) |
 | `getImageSize` | UI | phase 2 | nil + message: the engine decodes no images (front ends do) |
@@ -813,6 +814,7 @@ its own docked window.
 | `getScrollBarVisible` | UI | phase 2 | the Mudlet window model (windows.go) |
 | `getTextEditText` | UI | phase 2 | editor node (text edit model) |
 | `getTextFormat` | UI | phase 2 | window console model -> console node (lines as runs) |
+| `getTimestamp` | core | phase 2 | console model line arrival times -> console node times |
 | `getUserWindowSize` | UI | phase 2 | ui/wm window mudlet:<name> (dock or float) with a console node |
 | `getUserWindowStyleSheet` | UI | phase 2 | the Mudlet window model (windows.go) |
 | `getUserWindowTitle` | UI | phase 2 | the Mudlet window model (windows.go) |
@@ -821,6 +823,7 @@ its own docked window.
 | `hasFocus` | UI | phase 2 | accepted; approximated (14, UI: approximations) |
 | `hideToolBar` | UI | phase 2 | accepted; approximated (14, UI: approximations) |
 | `hideWindow` | UI | phase 2 | Mudlet window model -> ui/wm window mudlet (layer, px abs layout) |
+| `insertHTML` | core | phase 2 | the main console model: inserted at the cursor as text (Mudlet inserts it unparsed) |
 | `insertLink` | UI | phase 2 | Span.Link mudlet:<n> -> Layer.ActivateLink |
 | `insertPopup` | UI | phase 2 | Span.Link mudlet:<n> -> Layer.ActivateLink |
 | `isAnsiBgColor` | UI | phase 2 | window console model -> console node (lines as runs) |
@@ -870,6 +873,7 @@ its own docked window.
 | `setCommandPinned` | UI | phase 2 | addon commands: wm.CommandSet on the toolbar, menu and command palette; perm.UICommands per scope (commands.go) |
 | `setCommandPulse` | UI | phase 2 | addon commands: wm.CommandSet on the toolbar, menu and command palette; perm.UICommands per scope (commands.go) |
 | `setCommandTooltip` | UI | phase 2 | addon commands: wm.CommandSet on the toolbar, menu and command palette; perm.UICommands per scope (commands.go) |
+| `setConsoleBufferSize` | MudletObjects | phase 2 | console model line limit and batch -> console node max |
 | `setFont` | UI | phase 2 | Options.FontMetrics / WindowSize (the cell on terminals) |
 | `setFontSize` | UI | phase 2 | Options.FontMetrics / WindowSize (the cell on terminals) |
 | `setLabelAccessibleName` | UI | phase 2 | element props label, role, live: what screen readers say (windows5.go) |
@@ -918,7 +922,7 @@ its own docked window.
 | `timeStampsEnabled` | UI | phase 2 | window console model -> console node (lines as runs) |
 | `windowType` | UI | phase 2 | the Mudlet window registry: main, label, miniconsole, userwindow, buffer, commandline, scrollbox, textedit |
 | `windowVisible` | UI | phase 2 | the Mudlet window model (windows.go) |
-| `wrapLine` | UI | phase 2 | accepted; approximated (14, UI: approximations) |
+| `wrapLine` | UI | phase 2 | console model wrap (wrap.go, TBuffer::wrapLine); front ends get logical lines |
 | `disableKey` | MudletObjects | packages | permanent items (items.go), owned by their package |
 | `disableScript` | MudletObjects | packages | permanent items (items.go), owned by their package |
 | `enableKey` | MudletObjects | packages | permanent items (items.go), owned by their package |
@@ -1017,7 +1021,6 @@ its own docked window.
 | `getCommandSeparator` | core | later | world settings |
 | `getConfig` | core | later | preferences |
 | `getConnectionInfo` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
-| `getConsoleBufferSize` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `getCustomEnvColorTable` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getCustomLines` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getCustomLines1` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -1095,14 +1098,12 @@ its own docked window.
 | `getSpecialExitsSwap` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getStopWatchBrokenDownTime` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `getStopWatches` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
-| `getTimestamp` | core | later | line timestamps (line.Buffer) |
 | `gotoRoom` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `hasExitLock` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `hasSpecialExitLock` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `hideMapMenuItem` | Mapper | later | with the native mapper |
 | `highlightRoom` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `holdingModifiers` | core | later | head keys |
-| `insertHTML` | core | later | HTML spans |
 | `invokeFileDialog` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `isAncestorsActive` | core | later | permanent trees |
 | `killMapInfo` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -1199,7 +1200,6 @@ its own docked window.
 | `setAreaName` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `setAreaUserData` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `setConfig` | core | later | preferences |
-| `setConsoleBufferSize` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `setCustomEnvColor` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `setDefaultAreaVisible` | core | later | mapper |
 | `setDoor` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |

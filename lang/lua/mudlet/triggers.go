@@ -266,8 +266,7 @@ func (m *Layer) feed(text, world string) {
 		if p == "" && (i == 0 || i == len(parts)-1) {
 			continue
 		}
-		y := m.pushLine([]proto.Span{{S: p}}, false)
-		m.processLine(y, world)
+		_, _ = m.commit([]proto.Span{{S: p}}, false, world)
 	}
 	m.emit()
 }

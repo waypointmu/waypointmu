@@ -184,103 +184,103 @@ fail	CommandLine_spec.lua	Tests that the command line functions find their comma
 fail	CommandLine_spec.lua	Tests that the command line functions find their command line by name removeCommandLineMenuEvent raises a bad argument #2 ahead of an unknown command line
 fail	CommandLine_spec.lua	Tests that the command line functions find their command line by name setSaveCommandHistory raises a bad argument #2 ahead of an unknown command line
 fail	CommandLine_spec.lua	Tests that the command line functions find their command line by name reports history saving turned off for the profile ahead of an unknown command line
-fail	ConsoleClearByName_spec.lua	Tests that clearWindow() finds its console by name checks its argument before it looks for the console
+pass	ConsoleClearByName_spec.lua	Tests that clearWindow() finds its console by name checks its argument before it looks for the console
 pass	ConsoleClearByName_spec.lua	Tests that clearWindow() finds its console by name refuses and clears nothing for a name that is no window at all
-fail	ConsoleClearByName_spec.lua	Tests that clearWindow() finds its console by name with the name of another kind of window refuses and clears nothing for a label
-fail	ConsoleClearByName_spec.lua	Tests that clearWindow() finds its console by name with the name of another kind of window refuses and clears nothing for a scroll box
-fail	ConsoleClearByName_spec.lua	Tests that clearWindow() finds its console by name with the name of another kind of window refuses and clears nothing for a text edit
-fail	ConsoleClearByName_spec.lua	Tests that clearWindow() finds its console by name with the name of another kind of window refuses and clears nothing for a command line
+pass	ConsoleClearByName_spec.lua	Tests that clearWindow() finds its console by name with the name of another kind of window refuses and clears nothing for a label
+pass	ConsoleClearByName_spec.lua	Tests that clearWindow() finds its console by name with the name of another kind of window refuses and clears nothing for a scroll box
+pass	ConsoleClearByName_spec.lua	Tests that clearWindow() finds its console by name with the name of another kind of window refuses and clears nothing for a text edit
+pass	ConsoleClearByName_spec.lua	Tests that clearWindow() finds its console by name with the name of another kind of window refuses and clears nothing for a command line
 pass	ConsoleClearByName_spec.lua	Tests that clearWindow() finds its console by name with the name of another kind of window leaves a label's text alone
-fail	ConsoleClearByName_spec.lua	Tests that clearWindow() finds its console by name with a sub-console's name of a mini console clears that console down to one empty line and answers nothing
-fail	ConsoleClearByName_spec.lua	Tests that clearWindow() finds its console by name with a sub-console's name of a mini console puts the user cursor on the line left and keeps the selection, no longer valid
-fail	ConsoleClearByName_spec.lua	Tests that clearWindow() finds its console by name with a sub-console's name of a mini console follows new text again after being scrolled back
-fail	ConsoleClearByName_spec.lua	Tests that clearWindow() finds its console by name with a sub-console's name of a user window clears that console down to one empty line and answers nothing
-fail	ConsoleClearByName_spec.lua	Tests that clearWindow() finds its console by name with a sub-console's name of a user window puts the user cursor on the line left and keeps the selection, no longer valid
-fail	ConsoleClearByName_spec.lua	Tests that clearWindow() finds its console by name with a sub-console's name of a user window follows new text again after being scrolled back
-fail	ConsoleClearByName_spec.lua	Tests that clearWindow() finds its console by name with a sub-console's name of a buffer clears that console down to one empty line and answers nothing
-fail	ConsoleClearByName_spec.lua	Tests that clearWindow() finds its console by name with a sub-console's name of a buffer puts the user cursor on the line left and keeps the selection, no longer valid
-fail	ConsoleClearByName_spec.lua	Tests that clearWindow() finds its console by name with the main console clears the main console for no name and answers nothing
-fail	ConsoleClearByName_spec.lua	Tests that clearWindow() finds its console by name with the main console clears the main console for an empty name and answers nothing
-fail	ConsoleClearByName_spec.lua	Tests that clearWindow() finds its console by name with the main console clears the main console for "main" and answers nothing
-fail	ConsoleClearByName_spec.lua	Tests that clearWindow() finds its console by name with the main console follows new text again after being scrolled back
+pass	ConsoleClearByName_spec.lua	Tests that clearWindow() finds its console by name with a sub-console's name of a mini console clears that console down to one empty line and answers nothing
+pass	ConsoleClearByName_spec.lua	Tests that clearWindow() finds its console by name with a sub-console's name of a mini console puts the user cursor on the line left and keeps the selection, no longer valid
+pass	ConsoleClearByName_spec.lua	Tests that clearWindow() finds its console by name with a sub-console's name of a mini console follows new text again after being scrolled back
+pass	ConsoleClearByName_spec.lua	Tests that clearWindow() finds its console by name with a sub-console's name of a user window clears that console down to one empty line and answers nothing
+pass	ConsoleClearByName_spec.lua	Tests that clearWindow() finds its console by name with a sub-console's name of a user window puts the user cursor on the line left and keeps the selection, no longer valid
+pass	ConsoleClearByName_spec.lua	Tests that clearWindow() finds its console by name with a sub-console's name of a user window follows new text again after being scrolled back
+pass	ConsoleClearByName_spec.lua	Tests that clearWindow() finds its console by name with a sub-console's name of a buffer clears that console down to one empty line and answers nothing
+pass	ConsoleClearByName_spec.lua	Tests that clearWindow() finds its console by name with a sub-console's name of a buffer puts the user cursor on the line left and keeps the selection, no longer valid
+pass	ConsoleClearByName_spec.lua	Tests that clearWindow() finds its console by name with the main console clears the main console for no name and answers nothing
+pass	ConsoleClearByName_spec.lua	Tests that clearWindow() finds its console by name with the main console clears the main console for an empty name and answers nothing
+pass	ConsoleClearByName_spec.lua	Tests that clearWindow() finds its console by name with the main console clears the main console for "main" and answers nothing
+pass	ConsoleClearByName_spec.lua	Tests that clearWindow() finds its console by name with the main console follows new text again after being scrolled back
 pass	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name refuses pasteWindow() of a name that is no window at all
-fail	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name refuses a name that is no window at all
+pass	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name refuses a name that is no window at all
 fail	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name lets go of a copied function link when copy() replaces it
-fail	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with the name of another kind of window refuses every clipboard and buffer size function for a label
-fail	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with the name of another kind of window refuses every clipboard and buffer size function for a scroll box
-fail	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with the name of another kind of window refuses every clipboard and buffer size function for a text edit
-fail	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with the name of another kind of window refuses every clipboard and buffer size function for a command line
-fail	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name before it looks for the window checks every argument
-fail	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name before it looks for the window reports an unknown window ahead of refusing the maximum
-fail	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with a sub-console's name of a mini console copies that console's selection to the one clipboard
-fail	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with a sub-console's name of a mini console pastes the clipboard at that console's cursor
-fail	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with a sub-console's name of a mini console pastes onto the end of that console with no line after the cursor's
-fail	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with a sub-console's name of a mini console pastes the clipboard at that console's cursor with pasteWindow
-fail	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with a sub-console's name of a mini console appends the clipboard to that console
-fail	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with a sub-console's name of a mini console sets and reads that console's buffer size
-fail	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with a sub-console's name of a mini console refuses the maximum buffer size, leaving the size as it was
-fail	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with a sub-console's name of a user window copies that console's selection to the one clipboard
-fail	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with a sub-console's name of a user window pastes the clipboard at that console's cursor
-fail	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with a sub-console's name of a user window pastes onto the end of that console with no line after the cursor's
-fail	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with a sub-console's name of a user window pastes the clipboard at that console's cursor with pasteWindow
-fail	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with a sub-console's name of a user window appends the clipboard to that console
-fail	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with a sub-console's name of a user window sets and reads that console's buffer size
-fail	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with a sub-console's name of a user window refuses the maximum buffer size, leaving the size as it was
-fail	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with a sub-console's name of a buffer copies that console's selection to the one clipboard
-fail	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with a sub-console's name of a buffer pastes the clipboard at that console's cursor
-fail	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with a sub-console's name of a buffer pastes onto the end of that console with no line after the cursor's
-fail	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with a sub-console's name of a buffer pastes the clipboard at that console's cursor with pasteWindow
-fail	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with a sub-console's name of a buffer appends the clipboard to that console
-fail	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with a sub-console's name of a buffer sets and reads that console's buffer size
-fail	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with a sub-console's name of a buffer refuses the maximum buffer size, leaving the size as it was
+pass	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with the name of another kind of window refuses every clipboard and buffer size function for a label
+pass	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with the name of another kind of window refuses every clipboard and buffer size function for a scroll box
+pass	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with the name of another kind of window refuses every clipboard and buffer size function for a text edit
+pass	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with the name of another kind of window refuses every clipboard and buffer size function for a command line
+pass	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name before it looks for the window checks every argument
+pass	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name before it looks for the window reports an unknown window ahead of refusing the maximum
+pass	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with a sub-console's name of a mini console copies that console's selection to the one clipboard
+pass	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with a sub-console's name of a mini console pastes the clipboard at that console's cursor
+pass	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with a sub-console's name of a mini console pastes onto the end of that console with no line after the cursor's
+pass	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with a sub-console's name of a mini console pastes the clipboard at that console's cursor with pasteWindow
+pass	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with a sub-console's name of a mini console appends the clipboard to that console
+pass	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with a sub-console's name of a mini console sets and reads that console's buffer size
+pass	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with a sub-console's name of a mini console refuses the maximum buffer size, leaving the size as it was
+pass	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with a sub-console's name of a user window copies that console's selection to the one clipboard
+pass	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with a sub-console's name of a user window pastes the clipboard at that console's cursor
+pass	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with a sub-console's name of a user window pastes onto the end of that console with no line after the cursor's
+pass	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with a sub-console's name of a user window pastes the clipboard at that console's cursor with pasteWindow
+pass	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with a sub-console's name of a user window appends the clipboard to that console
+pass	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with a sub-console's name of a user window sets and reads that console's buffer size
+pass	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with a sub-console's name of a user window refuses the maximum buffer size, leaving the size as it was
+pass	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with a sub-console's name of a buffer copies that console's selection to the one clipboard
+pass	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with a sub-console's name of a buffer pastes the clipboard at that console's cursor
+pass	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with a sub-console's name of a buffer pastes onto the end of that console with no line after the cursor's
+pass	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with a sub-console's name of a buffer pastes the clipboard at that console's cursor with pasteWindow
+pass	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with a sub-console's name of a buffer appends the clipboard to that console
+pass	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with a sub-console's name of a buffer sets and reads that console's buffer size
+pass	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with a sub-console's name of a buffer refuses the maximum buffer size, leaving the size as it was
 fail	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with the main console lets go of a copied function link when cut() replaces it
-fail	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with the main console copies the main console's selection given no name
-fail	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with the main console pastes and appends onto the main console given no name
-fail	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with the main console sets and reads the main console's buffer size given no name
-fail	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with the main console copies the main console's selection given ""
-fail	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with the main console pastes and appends onto the main console given ""
-fail	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with the main console sets and reads the main console's buffer size given ""
-fail	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with the main console copies the main console's selection given "main"
-fail	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with the main console pastes and appends onto the main console given "main"
-fail	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with the main console sets and reads the main console's buffer size given "main"
-fail	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with the main console leaves the main console alone given pasteWindow("")
-fail	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with the main console leaves the main console alone given pasteWindow("main")
-fail	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with the main console takes the maximum buffer size for ""
-fail	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with the main console takes the maximum buffer size for "main"
-fail	ConsoleCursorByName_spec.lua	Tests that the cursor and line functions find their console by name refuses a name that is no window at all
-fail	ConsoleCursorByName_spec.lua	Tests that the cursor and line functions find their console by name with the name of another kind of window refuses every cursor and line function for a label
-fail	ConsoleCursorByName_spec.lua	Tests that the cursor and line functions find their console by name with the name of another kind of window refuses every cursor and line function for a scroll box
-fail	ConsoleCursorByName_spec.lua	Tests that the cursor and line functions find their console by name with the name of another kind of window refuses every cursor and line function for a text edit
-fail	ConsoleCursorByName_spec.lua	Tests that the cursor and line functions find their console by name with the name of another kind of window refuses every cursor and line function for a command line
-fail	ConsoleCursorByName_spec.lua	Tests that the cursor and line functions find their console by name checks the arguments before it looks for the console
-fail	ConsoleCursorByName_spec.lua	Tests that the cursor and line functions find their console by name with a sub-console's name of a mini console moves and reads that console's cursor
-fail	ConsoleCursorByName_spec.lua	Tests that the cursor and line functions find their console by name with a sub-console's name of a mini console deletes the line under that console's cursor
+pass	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with the main console copies the main console's selection given no name
+pass	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with the main console pastes and appends onto the main console given no name
+pass	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with the main console sets and reads the main console's buffer size given no name
+pass	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with the main console copies the main console's selection given ""
+pass	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with the main console pastes and appends onto the main console given ""
+pass	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with the main console sets and reads the main console's buffer size given ""
+pass	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with the main console copies the main console's selection given "main"
+pass	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with the main console pastes and appends onto the main console given "main"
+pass	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with the main console sets and reads the main console's buffer size given "main"
+pass	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with the main console leaves the main console alone given pasteWindow("")
+pass	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with the main console leaves the main console alone given pasteWindow("main")
+pass	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with the main console takes the maximum buffer size for ""
+pass	ConsoleClipboardByName_spec.lua	Tests that the clipboard and buffer size functions find their console by name with the main console takes the maximum buffer size for "main"
+pass	ConsoleCursorByName_spec.lua	Tests that the cursor and line functions find their console by name refuses a name that is no window at all
+pass	ConsoleCursorByName_spec.lua	Tests that the cursor and line functions find their console by name with the name of another kind of window refuses every cursor and line function for a label
+pass	ConsoleCursorByName_spec.lua	Tests that the cursor and line functions find their console by name with the name of another kind of window refuses every cursor and line function for a scroll box
+pass	ConsoleCursorByName_spec.lua	Tests that the cursor and line functions find their console by name with the name of another kind of window refuses every cursor and line function for a text edit
+pass	ConsoleCursorByName_spec.lua	Tests that the cursor and line functions find their console by name with the name of another kind of window refuses every cursor and line function for a command line
+pass	ConsoleCursorByName_spec.lua	Tests that the cursor and line functions find their console by name checks the arguments before it looks for the console
+pass	ConsoleCursorByName_spec.lua	Tests that the cursor and line functions find their console by name with a sub-console's name of a mini console moves and reads that console's cursor
+pass	ConsoleCursorByName_spec.lua	Tests that the cursor and line functions find their console by name with a sub-console's name of a mini console deletes the line under that console's cursor
 pass	ConsoleCursorByName_spec.lua	Tests that the cursor and line functions find their console by name with a sub-console's name of a mini console measures that console
-fail	ConsoleCursorByName_spec.lua	Tests that the cursor and line functions find their console by name with a sub-console's name of a user window moves and reads that console's cursor
-fail	ConsoleCursorByName_spec.lua	Tests that the cursor and line functions find their console by name with a sub-console's name of a user window deletes the line under that console's cursor
+pass	ConsoleCursorByName_spec.lua	Tests that the cursor and line functions find their console by name with a sub-console's name of a user window moves and reads that console's cursor
+pass	ConsoleCursorByName_spec.lua	Tests that the cursor and line functions find their console by name with a sub-console's name of a user window deletes the line under that console's cursor
 pass	ConsoleCursorByName_spec.lua	Tests that the cursor and line functions find their console by name with a sub-console's name of a user window measures that console
-fail	ConsoleCursorByName_spec.lua	Tests that the cursor and line functions find their console by name with a sub-console's name of a buffer moves and reads that console's cursor
-fail	ConsoleCursorByName_spec.lua	Tests that the cursor and line functions find their console by name with a sub-console's name of a buffer deletes the line under that console's cursor
+pass	ConsoleCursorByName_spec.lua	Tests that the cursor and line functions find their console by name with a sub-console's name of a buffer moves and reads that console's cursor
+pass	ConsoleCursorByName_spec.lua	Tests that the cursor and line functions find their console by name with a sub-console's name of a buffer deletes the line under that console's cursor
 pass	ConsoleCursorByName_spec.lua	Tests that the cursor and line functions find their console by name with a sub-console's name of a buffer measures that console
 pass	ConsoleCursorByName_spec.lua	Tests that the cursor and line functions find their console by name with a sub-console's name of a mini console being resized measures that console and not the main one
 fail	ConsoleCursorByName_spec.lua	Tests that the cursor and line functions find their console by name with a sub-console's name of a mini console with its split screen open counts the rows above the split
-fail	ConsoleCursorByName_spec.lua	Tests that the cursor and line functions find their console by name with the main console takes "" for the main console
-fail	ConsoleCursorByName_spec.lua	Tests that the cursor and line functions find their console by name with the main console deletes a line of the main console by ""
-fail	ConsoleCursorByName_spec.lua	Tests that the cursor and line functions find their console by name with the main console takes "main" for the main console
-fail	ConsoleCursorByName_spec.lua	Tests that the cursor and line functions find their console by name with the main console deletes a line of the main console by "main"
-fail	ConsoleCursorByName_spec.lua	Tests that the cursor and line functions find their console by name with the main console takes no name for the main console
+pass	ConsoleCursorByName_spec.lua	Tests that the cursor and line functions find their console by name with the main console takes "" for the main console
+pass	ConsoleCursorByName_spec.lua	Tests that the cursor and line functions find their console by name with the main console deletes a line of the main console by ""
+pass	ConsoleCursorByName_spec.lua	Tests that the cursor and line functions find their console by name with the main console takes "main" for the main console
+pass	ConsoleCursorByName_spec.lua	Tests that the cursor and line functions find their console by name with the main console deletes a line of the main console by "main"
+pass	ConsoleCursorByName_spec.lua	Tests that the cursor and line functions find their console by name with the main console takes no name for the main console
 pass	ConsoleCursorByName_spec.lua	Tests that the cursor and line functions find their console by name with the main console reads and moves the cursor on the line a trigger fired on
 pass	ConsoleCursorByName_spec.lua	Tests that the cursor and line functions find their console by name with the main console deletes the line a trigger fired on
-fail	ConsoleCursorPastLineEnd_spec.lua	Tests that writing past the end of a line pads it in the console's current format pads for insertText()
-fail	ConsoleCursorPastLineEnd_spec.lua	Tests that writing past the end of a line pads it in the console's current format pads for insertLink() in the current format rather than the link's
-fail	ConsoleCursorPastLineEnd_spec.lua	Tests that writing past the end of a line pads it in the console's current format pads for paste() of text in other colours
-fail	ConsoleCursorPastLineEnd_spec.lua	Tests that writing past the end of a line pads it in the console's current format refuses a column farther past the end than one echo may write
-fail	ConsoleCursorPastLineEnd_spec.lua	Tests that writing past the end of a line pads it in the console's current format leaves the rest of the main console's line as it was on cut()
-fail	ConsoleEdges_spec.lua	Console edges editing the line a trigger matched keeps later capture groups aligned after replace() shortens an earlier group
-fail	ConsoleEdges_spec.lua	Console edges editing the line a trigger matched keeps later capture groups aligned after replace() lengthens an earlier group
-fail	ConsoleEdges_spec.lua	Console edges editing the line a trigger matched keeps later capture groups aligned after insertLink() puts a link in front of it
-fail	ConsoleEdges_spec.lua	Console edges editing the line a trigger matched keeps later capture groups aligned after insertText() puts text in front of it
-fail	ConsoleEdges_spec.lua	Console edges editing the line a trigger matched keeps later capture groups aligned after replace() shortens an earlier named group
+pass	ConsoleCursorPastLineEnd_spec.lua	Tests that writing past the end of a line pads it in the console's current format pads for insertText()
+pass	ConsoleCursorPastLineEnd_spec.lua	Tests that writing past the end of a line pads it in the console's current format pads for insertLink() in the current format rather than the link's
+pass	ConsoleCursorPastLineEnd_spec.lua	Tests that writing past the end of a line pads it in the console's current format pads for paste() of text in other colours
+pass	ConsoleCursorPastLineEnd_spec.lua	Tests that writing past the end of a line pads it in the console's current format refuses a column farther past the end than one echo may write
+pass	ConsoleCursorPastLineEnd_spec.lua	Tests that writing past the end of a line pads it in the console's current format leaves the rest of the main console's line as it was on cut()
+pass	ConsoleEdges_spec.lua	Console edges editing the line a trigger matched keeps later capture groups aligned after replace() shortens an earlier group
+pass	ConsoleEdges_spec.lua	Console edges editing the line a trigger matched keeps later capture groups aligned after replace() lengthens an earlier group
+pass	ConsoleEdges_spec.lua	Console edges editing the line a trigger matched keeps later capture groups aligned after insertLink() puts a link in front of it
+pass	ConsoleEdges_spec.lua	Console edges editing the line a trigger matched keeps later capture groups aligned after insertText() puts text in front of it
+pass	ConsoleEdges_spec.lua	Console edges editing the line a trigger matched keeps later capture groups aligned after replace() shortens an earlier named group
 pass	ConsoleEdges_spec.lua	Console edges insertLink() inside a trigger takes the current format only when asked to
 pass	ConsoleEdges_spec.lua	Console edges setTextFormat() on the main window sets the format the main console echoes with
 fail	ConsoleEdges_spec.lua	Console edges setTextFormat() on the main window reports a window it cannot find
@@ -341,15 +341,15 @@ pass	ConsoleFontsByName_spec.lua	Tests that the font functions find their consol
 fail	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name with the main console takes the largest size it allows for the main console and refuses one past it
 fail	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name with the main console refuses the main console's command line
 pass	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name refuses a name that is no window at all
-fail	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with the name of another kind of window refuses every link and text function for a label
-fail	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with the name of another kind of window refuses every link and text function for a scroll box
-fail	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with the name of another kind of window refuses every link and text function for a text edit
-fail	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with the name of another kind of window refuses every link and text function for a command line
+pass	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with the name of another kind of window refuses every link and text function for a label
+pass	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with the name of another kind of window refuses every link and text function for a scroll box
+pass	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with the name of another kind of window refuses every link and text function for a text edit
+pass	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with the name of another kind of window refuses every link and text function for a command line
 fail	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name before it reads the commands looks for the window, so refusing an unknown one keeps no function
 pass	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name before it reads the commands reports an unknown window ahead of commands and hints that do not pair up
 fail	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name before it reads the commands checks every argument, taking no function when one is wrong
 pass	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with a sub-console's name of a mini console echoes a link and a popup onto that console
-fail	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with a sub-console's name of a mini console inserts a link, a popup and text at that console's cursor
+pass	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with a sub-console's name of a mini console inserts a link, a popup and text at that console's cursor
 pass	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with a sub-console's name of a mini console replaces that console's selection and answers true
 fail	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with a sub-console's name of a mini console keeps the functions of a link and a popup set on that console's selection
 fail	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with a sub-console's name of a mini console refuses commands and hints that do not pair up, keeping no function
@@ -358,7 +358,7 @@ fail	ConsoleLinksByName_spec.lua	Tests that the link and text functions find the
 fail	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with a sub-console's name of a mini console refuses to insert a link where the cursor is outside the text, keeping no function
 fail	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with a sub-console's name of a mini console inserts a coloured link that starts with a tag, keeping its function only while its text is shown
 pass	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with a sub-console's name of a user window echoes a link and a popup onto that console
-fail	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with a sub-console's name of a user window inserts a link, a popup and text at that console's cursor
+pass	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with a sub-console's name of a user window inserts a link, a popup and text at that console's cursor
 pass	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with a sub-console's name of a user window replaces that console's selection and answers true
 fail	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with a sub-console's name of a user window keeps the functions of a link and a popup set on that console's selection
 fail	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with a sub-console's name of a user window refuses commands and hints that do not pair up, keeping no function
@@ -367,7 +367,7 @@ fail	ConsoleLinksByName_spec.lua	Tests that the link and text functions find the
 fail	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with a sub-console's name of a user window refuses to insert a link where the cursor is outside the text, keeping no function
 fail	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with a sub-console's name of a user window inserts a coloured link that starts with a tag, keeping its function only while its text is shown
 pass	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with a sub-console's name of a buffer echoes a link and a popup onto that console
-fail	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with a sub-console's name of a buffer inserts a link, a popup and text at that console's cursor
+pass	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with a sub-console's name of a buffer inserts a link, a popup and text at that console's cursor
 pass	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with a sub-console's name of a buffer replaces that console's selection and answers true
 fail	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with a sub-console's name of a buffer keeps the functions of a link and a popup set on that console's selection
 fail	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with a sub-console's name of a buffer refuses commands and hints that do not pair up, keeping no function
@@ -378,54 +378,54 @@ fail	ConsoleLinksByName_spec.lua	Tests that the link and text functions find the
 pass	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with the main console takes "" for the main console
 pass	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with the main console takes "main" for the main console
 pass	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with the main console takes no name for the main console
-fail	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with the main console refuses to link no selection on the main console
-fail	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with the main console while a trigger runs moves its captures past insertText with no name
-fail	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with the main console while a trigger runs moves its captures past insertText by ""
-fail	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with the main console while a trigger runs moves its captures past insertText by "main"
-fail	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with the main console while a trigger runs moves its captures past insertLink by "main"
-fail	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with the main console while a trigger runs moves its captures past insertPopup by "main"
+pass	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with the main console refuses to link no selection on the main console
+pass	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with the main console while a trigger runs moves its captures past insertText with no name
+pass	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with the main console while a trigger runs moves its captures past insertText by ""
+pass	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with the main console while a trigger runs moves its captures past insertText by "main"
+pass	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with the main console while a trigger runs moves its captures past insertLink by "main"
+pass	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with the main console while a trigger runs moves its captures past insertPopup by "main"
 fail	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with the main console while a trigger runs refuses link left of its line, leaving the line and its captures alone
 fail	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with the main console while a trigger runs refuses link once its line is deleted, writing nothing
 fail	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with the main console while a trigger runs refuses popup left of its line, leaving the line and its captures alone
 fail	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with the main console while a trigger runs refuses popup once its line is deleted, writing nothing
-fail	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with the main console while a trigger runs moves its captures when replace by "" makes the line longer
-fail	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with the main console while a trigger runs moves its captures when replace by "" makes the line shorter
-fail	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with the main console while a trigger runs moves its captures when replace by "main" makes the line longer
-fail	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with the main console while a trigger runs moves its captures when replace by "main" makes the line shorter
+pass	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with the main console while a trigger runs moves its captures when replace by "" makes the line longer
+pass	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with the main console while a trigger runs moves its captures when replace by "" makes the line shorter
+pass	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with the main console while a trigger runs moves its captures when replace by "main" makes the line longer
+pass	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with the main console while a trigger runs moves its captures when replace by "main" makes the line shorter
 pass	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with the main console while a trigger runs leaves its captures alone for text put into a mini console
 pass	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name refuses a name that is no window at all
-fail	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with the name of another kind of window refuses every scroll bar and scrolling function for a label
-fail	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with the name of another kind of window refuses every scroll bar and scrolling function for a scroll box
-fail	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with the name of another kind of window refuses every scroll bar and scrolling function for a text edit
-fail	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with the name of another kind of window refuses every scroll bar and scrolling function for a command line
-fail	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name checks the arguments before it looks for the console
-fail	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with a sub-console's name of a mini console shows and hides that console's scroll bars
+pass	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with the name of another kind of window refuses every scroll bar and scrolling function for a label
+pass	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with the name of another kind of window refuses every scroll bar and scrolling function for a scroll box
+pass	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with the name of another kind of window refuses every scroll bar and scrolling function for a text edit
+pass	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with the name of another kind of window refuses every scroll bar and scrolling function for a command line
+pass	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name checks the arguments before it looks for the console
+pass	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with a sub-console's name of a mini console shows and hides that console's scroll bars
 pass	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with a sub-console's name of a mini console turns that console's scrolling off and on
 pass	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with a sub-console's name of a mini console reports and moves that console's scroll position
 pass	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with a sub-console's name of a mini console lands scrollTo on the line it is given, from the end and back to back
-fail	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with a sub-console's name of a mini console keeps scrolling from the line it shows after the buffer trims lines away above it
-fail	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with a sub-console's name of a user window shows and hides that console's scroll bars
+pass	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with a sub-console's name of a mini console keeps scrolling from the line it shows after the buffer trims lines away above it
+pass	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with a sub-console's name of a user window shows and hides that console's scroll bars
 pass	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with a sub-console's name of a user window turns that console's scrolling off and on
 pass	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with a sub-console's name of a user window reports and moves that console's scroll position
 pass	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with a sub-console's name of a user window lands scrollTo on the line it is given, from the end and back to back
-fail	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with a sub-console's name of a user window keeps scrolling from the line it shows after the buffer trims lines away above it
-fail	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with a sub-console's name of a buffer shows and hides that console's scroll bars
-fail	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with a sub-console's name of a buffer will not turn that console's scrolling off or on
+pass	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with a sub-console's name of a user window keeps scrolling from the line it shows after the buffer trims lines away above it
+pass	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with a sub-console's name of a buffer shows and hides that console's scroll bars
+pass	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with a sub-console's name of a buffer will not turn that console's scrolling off or on
 pass	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with a sub-console's name of a buffer reports and moves that console's scroll position
-fail	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with a sub-console's name of a buffer stays at the end of that console when told to scroll back
-fail	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with the main console takes "" for the main console
-fail	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with the main console takes "main" for the main console
+pass	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with a sub-console's name of a buffer stays at the end of that console when told to scroll back
+pass	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with the main console takes "" for the main console
+pass	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with the main console takes "main" for the main console
 pass	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with the main console lands scrollTo on the line it is given, from the end and back to back
-fail	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with the main console scrolls up and down from the end of the text a trigger fires on
-fail	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with the main console takes no name for the main console
-fail	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with the main console will not turn scrolling off or on by the name main
-fail	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with the main console will not turn scrolling off or on with an empty name or none
+pass	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with the main console scrolls up and down from the end of the text a trigger fires on
+pass	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with the main console takes no name for the main console
+pass	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with the main console will not turn scrolling off or on by the name main
+pass	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with the main console will not turn scrolling off or on with an empty name or none
 pass	ConsoleSelectionByName_spec.lua	Tests that the selection and format functions find their console by name refuses a name that is no window at all
 pass	ConsoleSelectionByName_spec.lua	Tests that the selection and format functions find their console by name with the name of another kind of window refuses every selection and format function for a label
 pass	ConsoleSelectionByName_spec.lua	Tests that the selection and format functions find their console by name with the name of another kind of window refuses every selection and format function for a scroll box
 pass	ConsoleSelectionByName_spec.lua	Tests that the selection and format functions find their console by name with the name of another kind of window refuses every selection and format function for a text edit
 pass	ConsoleSelectionByName_spec.lua	Tests that the selection and format functions find their console by name with the name of another kind of window refuses every selection and format function for a command line
-fail	ConsoleSelectionByName_spec.lua	Tests that the selection and format functions find their console by name checks the arguments before it looks for the console
+pass	ConsoleSelectionByName_spec.lua	Tests that the selection and format functions find their console by name checks the arguments before it looks for the console
 pass	ConsoleSelectionByName_spec.lua	Tests that the selection and format functions find their console by name with a sub-console's name of a mini console selects on that console
 pass	ConsoleSelectionByName_spec.lua	Tests that the selection and format functions find their console by name with a sub-console's name of a mini console formats that console's selection
 pass	ConsoleSelectionByName_spec.lua	Tests that the selection and format functions find their console by name with a sub-console's name of a mini console resets the format that console echoes with
@@ -443,78 +443,78 @@ pass	ConsoleSelectionByName_spec.lua	Tests that the selection and format functio
 pass	ConsoleSelectionByName_spec.lua	Tests that the selection and format functions find their console by name with the main console names the main console in getTextFormat()'s refusals however it was named
 pass	ConsoleSelectionByName_spec.lua	Tests that getSelection reads the line the selection is on after the cursor moves to another line
 pass	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name refuses a name that is no window at all
-fail	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with the name of another kind of window refuses every timestamp and wrap function for a label
-fail	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with the name of another kind of window leaves a label alone when wrapLine() names it
-fail	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with the name of another kind of window refuses every timestamp and wrap function for a scroll box
-fail	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with the name of another kind of window leaves a scroll box alone when wrapLine() names it
-fail	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with the name of another kind of window refuses every timestamp and wrap function for a text edit
-fail	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with the name of another kind of window leaves a text edit alone when wrapLine() names it
-fail	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with the name of another kind of window refuses every timestamp and wrap function for a command line
-fail	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with the name of another kind of window leaves a command line alone when wrapLine() names it
-fail	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name refuses wrapLine() for a name that is no window at all
+pass	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with the name of another kind of window refuses every timestamp and wrap function for a label
+pass	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with the name of another kind of window leaves a label alone when wrapLine() names it
+pass	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with the name of another kind of window refuses every timestamp and wrap function for a scroll box
+pass	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with the name of another kind of window leaves a scroll box alone when wrapLine() names it
+pass	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with the name of another kind of window refuses every timestamp and wrap function for a text edit
+pass	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with the name of another kind of window leaves a text edit alone when wrapLine() names it
+pass	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with the name of another kind of window refuses every timestamp and wrap function for a command line
+pass	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with the name of another kind of window leaves a command line alone when wrapLine() names it
+pass	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name refuses wrapLine() for a name that is no window at all
 pass	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name checks the argument types before it looks for the console
 pass	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name looks for the console before it checks the range of a width or indent
-fail	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with a sub-console's name of a mini console turns that console's timestamps on and off
+pass	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with a sub-console's name of a mini console turns that console's timestamps on and off
 fail	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with a sub-console's name of a mini console reports a size it has not reported yet when its timestamps change
-fail	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with a sub-console's name of a mini console wraps that console at the width and indents it is given
-fail	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with a sub-console's name of a mini console rewraps a line with wrapLine() to the width and indents it is given
-fail	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with a sub-console's name of a mini console refuses wrapLine() for a line the window does not have, leaving the window alone
-fail	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with a sub-console's name of a user window turns that console's timestamps on and off
+pass	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with a sub-console's name of a mini console wraps that console at the width and indents it is given
+pass	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with a sub-console's name of a mini console rewraps a line with wrapLine() to the width and indents it is given
+pass	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with a sub-console's name of a mini console refuses wrapLine() for a line the window does not have, leaving the window alone
+pass	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with a sub-console's name of a user window turns that console's timestamps on and off
 fail	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with a sub-console's name of a user window reports a size it has not reported yet when its timestamps change
-fail	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with a sub-console's name of a user window wraps that console at the width and indents it is given
-fail	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with a sub-console's name of a user window rewraps a line with wrapLine() to the width and indents it is given
-fail	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with a sub-console's name of a user window refuses wrapLine() for a line the window does not have, leaving the window alone
-fail	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with a sub-console's name of a buffer turns that console's timestamps on and off
+pass	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with a sub-console's name of a user window wraps that console at the width and indents it is given
+pass	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with a sub-console's name of a user window rewraps a line with wrapLine() to the width and indents it is given
+pass	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with a sub-console's name of a user window refuses wrapLine() for a line the window does not have, leaving the window alone
+pass	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with a sub-console's name of a buffer turns that console's timestamps on and off
 pass	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with a sub-console's name of a buffer reports a size it has not reported yet when its timestamps change
-fail	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with a sub-console's name of a buffer wraps that console at the width and indents it is given
-fail	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with a sub-console's name of a buffer rewraps a line with wrapLine() to the width and indents it is given
-fail	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with a sub-console's name of a buffer refuses wrapLine() for a line the window does not have, leaving the window alone
-fail	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with the main console turns the main console's timestamps on and off by either name
-fail	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with the main console rewraps a main console line with wrapLine() by main or an empty name
-fail	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with the main console refuses wrapLine() for a line the main console does not have, leaving it alone
-fail	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with the main console does not refuse wrapLine(getLineNumber()) in a trigger after deleteLine() and echo()
+pass	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with a sub-console's name of a buffer wraps that console at the width and indents it is given
+pass	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with a sub-console's name of a buffer rewraps a line with wrapLine() to the width and indents it is given
+pass	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with a sub-console's name of a buffer refuses wrapLine() for a line the window does not have, leaving the window alone
+pass	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with the main console turns the main console's timestamps on and off by either name
+pass	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with the main console rewraps a main console line with wrapLine() by main or an empty name
+pass	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with the main console refuses wrapLine() for a line the main console does not have, leaving it alone
+pass	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with the main console does not refuse wrapLine(getLineNumber()) in a trigger after deleteLine() and echo()
 fail	ConsoleWrapByName_spec.lua	Tests that the timestamp and wrap functions find their console by name with the main console sets the main console's wrap width by an empty name, main or none
-fail	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests where a wrapped line breaks breaks a long line at the last space that fits the width
-fail	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests where a wrapped line breaks ends a broken line with the space it broke after
+pass	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests where a wrapped line breaks breaks a long line at the last space that fits the width
+pass	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests where a wrapped line breaks ends a broken line with the space it broke after
 pass	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests where a wrapped line breaks leaves a line that exactly fills the width alone
-fail	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests where a wrapped line breaks breaks a line that is one column too wide
-fail	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests where a wrapped line breaks breaks a word longer than the whole width at the width
-fail	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests where a wrapped line breaks breaks after a hyphen whether or not the line is plain ASCII
-fail	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests where a wrapped line breaks counts an east asian character as two columns
-fail	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests where a wrapped line breaks drops the spaces a break lands inside
-fail	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests where a wrapped line breaks puts a single character on each line when the width is one
-fail	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests where a wrapped line breaks wraps each half of a line that has a newline in the middle
-fail	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests the indents a wrapped line is given indents the first line of a wrapped line by the wrap indent
-fail	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests the indents a wrapped line is given indents the lines after the first by the hanging indent
-fail	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests the indents a wrapped line is given applies both indents when the two differ
-fail	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests the indents a wrapped line is given takes the indent out of the room the text is given
+pass	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests where a wrapped line breaks breaks a line that is one column too wide
+pass	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests where a wrapped line breaks breaks a word longer than the whole width at the width
+pass	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests where a wrapped line breaks breaks after a hyphen whether or not the line is plain ASCII
+pass	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests where a wrapped line breaks counts an east asian character as two columns
+pass	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests where a wrapped line breaks drops the spaces a break lands inside
+pass	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests where a wrapped line breaks puts a single character on each line when the width is one
+pass	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests where a wrapped line breaks wraps each half of a line that has a newline in the middle
+pass	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests the indents a wrapped line is given indents the first line of a wrapped line by the wrap indent
+pass	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests the indents a wrapped line is given indents the lines after the first by the hanging indent
+pass	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests the indents a wrapped line is given applies both indents when the two differ
+pass	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests the indents a wrapped line is given takes the indent out of the room the text is given
 pass	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests the indents a wrapped line is given ignores a wrap indent as wide as the window
 pass	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests the indents a wrapped line is given ignores a hanging indent as wide as the window
-fail	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests the indents a wrapped line is given keeps an indent of half the window
+pass	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests the indents a wrapped line is given keeps an indent of half the window
 pass	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests the indents a wrapped line is given holds indents wider than half the window to half of it
-fail	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests the indents a wrapped line is given does not split a long line into a line per character for an indent near the width
-fail	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests when a line is wrapped wraps text as it arrives and leaves what is already there alone
-fail	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests when a line is wrapped rewraps the line wrapLine() names to the width now set
-fail	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests when a line is wrapped leaves an indented line alone when wrapLine() rewraps it at the same width
-fail	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests when a line is wrapped leaves an indented line that is not plain ASCII alone when wrapLine() rewraps it at the same width
-fail	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests when a line is wrapped indents an already indented line once when wrapLine() rewraps it narrower
-fail	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests when a line is wrapped indents an already indented line once when a newline is inserted into it
-fail	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests when a line is wrapped indents the line a newline inserted into a wrapped line starts when wrapLine() breaks it
-fail	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests when a line is wrapped indents the line a newline inserted into a wrapped line starts when that line begins with spaces
-fail	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests when a line is wrapped indents an already indented line once when wrapLine() rewraps it narrower after its continuation lines were deleted
-fail	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests when a line is wrapped leaves the indented lines below alone when a newline is inserted above them
-fail	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests when a line is wrapped rewraps text insertText() puts into a line with a newline to this console's width
-fail	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests when a line is wrapped rewraps a link insertLink() puts into a line with a newline to this console's width
+pass	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests the indents a wrapped line is given does not split a long line into a line per character for an indent near the width
+pass	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests when a line is wrapped wraps text as it arrives and leaves what is already there alone
+pass	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests when a line is wrapped rewraps the line wrapLine() names to the width now set
+pass	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests when a line is wrapped leaves an indented line alone when wrapLine() rewraps it at the same width
+pass	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests when a line is wrapped leaves an indented line that is not plain ASCII alone when wrapLine() rewraps it at the same width
+pass	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests when a line is wrapped indents an already indented line once when wrapLine() rewraps it narrower
+pass	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests when a line is wrapped indents an already indented line once when a newline is inserted into it
+pass	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests when a line is wrapped indents the line a newline inserted into a wrapped line starts when wrapLine() breaks it
+pass	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests when a line is wrapped indents the line a newline inserted into a wrapped line starts when that line begins with spaces
+pass	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests when a line is wrapped indents an already indented line once when wrapLine() rewraps it narrower after its continuation lines were deleted
+pass	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests when a line is wrapped leaves the indented lines below alone when a newline is inserted above them
+pass	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests when a line is wrapped rewraps text insertText() puts into a line with a newline to this console's width
+pass	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests when a line is wrapped rewraps a link insertLink() puts into a line with a newline to this console's width
 pass	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests when a line is wrapped rewraps inserted text the way echo() wraps it in a console whose wrap was never set
-fail	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests when a line is wrapped wraps a line that was added to before its newline arrived
-fail	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests when a line is wrapped carries the colour of the text over the break
-fail	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests when a line is wrapped gives a continued line no timestamp of its own
+pass	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests when a line is wrapped wraps a line that was added to before its newline arrived
+pass	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests when a line is wrapped carries the colour of the text over the break
+pass	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests when a line is wrapped gives a continued line no timestamp of its own
 fail	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests how a line arriving from the game is wrapped wraps a line that fits the width but not the width less the indent
-fail	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests how a line arriving from the game is wrapped leaves a line that fits the width less the indent alone
-fail	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests how a line arriving from the game is wrapped wraps a line one column wider than the width
-fail	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests how a line arriving from the game is wrapped wraps a line a trigger's echo() made too long
-fail	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests how a line arriving from the game is wrapped leaves no blank line after a line a trigger fed in
-fail	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests that a buffer keeps the wrap it is given keeps its wrap width and indents when its colours are refreshed
+pass	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests how a line arriving from the game is wrapped leaves a line that fits the width less the indent alone
+pass	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests how a line arriving from the game is wrapped wraps a line one column wider than the width
+pass	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests how a line arriving from the game is wrapped wraps a line a trigger's echo() made too long
+pass	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests how a line arriving from the game is wrapped leaves no blank line after a line a trigger fed in
+pass	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests that a buffer keeps the wrap it is given keeps its wrap width and indents when its colours are refreshed
 pass	CursorShapes_spec.lua	Tests CursorShapes.lua Tests the contract of mudlet.cursor Should give every shape a value the C++ label layer accepts
 fail	CursorShapes_spec.lua	Tests CursorShapes.lua Tests the contract of mudlet.cursor Should be refused for a shape outside the range the C++ layer knows
 pass	CursorShapes_spec.lua	Tests CursorShapes.lua Tests the contract of mudlet.cursor Should accept every shape by its name as well as by its number
@@ -1064,44 +1064,44 @@ pending	Discord_spec.lua	presence the game sends over GMCP sets the party from a
 pending	Discord_spec.lua	presence the game sends over GMCP clears the party when the game sends a maximum of 0
 pending	Discord_spec.lua	presence the game sends over GMCP clears the party when the game sends null for it
 pending	Discord_spec.lua	presence the game sends over GMCP names the game after the host it connected to, not the profile's saved address
-fail	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() appending echo appends its text
-fail	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() appending cecho appends its text
-fail	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() appending decho appends its text
-fail	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() appending hecho appends its text
-fail	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() appending echoLink appends a clickable line
-fail	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() appending appendBuffer copies the clipboard line
-fail	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() appending echo after echo keeps appending
-fail	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() inserting insertText appends instead
-fail	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() inserting insertLink appends instead
-fail	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() inserting moveCursorEnd cannot move, and insertText still appends
-fail	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() inserting moveCursor onto the missing line is rejected
-fail	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() inserting paste pastes the clipboard line
-fail	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() selecting and formatting selectString finds nothing
-fail	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() selecting and formatting selectCurrentLine then setFgColor is harmless
-fail	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() selecting and formatting selectSection then setBgColor is harmless
-fail	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() selecting and formatting setUnderline over an empty selection is harmless
-fail	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() selecting and formatting replace over an empty selection is harmless
-fail	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() selecting and formatting copy of an empty selection is harmless
-fail	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() selecting and formatting deselect is harmless
-fail	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() querying getCurrentLine returns a string
-fail	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() querying getLines returns a table
-fail	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() querying getLastLineNumber and getLineNumber return numbers
-fail	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() querying getTextFormat returns without a line to read
-fail	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() wrapping and clearing setWindowWrap rewraps nothing
-fail	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() wrapping and clearing setWindowWrapIndent rewraps nothing
-fail	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() wrapping and clearing wrapLine on the missing line is harmless
-fail	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() wrapping and clearing deleteLine again is harmless
-fail	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() wrapping and clearing clearWindow restores a usable buffer
-fail	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() wrapping is still applied after the buffer recovers a long echoed line wraps
-fail	EmptyBufferOps_spec.lua	A scrolled console emptied by deleteLine() repaints
-fail	EmptyBufferOps_spec.lua	A scrolled console emptied by deleteLine() repaints with the split-screen pane open
-fail	EmptyBufferOps_spec.lua	The main console after deleteLine() empties its buffer accepts fed game text
-fail	EmptyBufferOps_spec.lua	The main console after deleteLine() empties its buffer accepts echo
+pass	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() appending echo appends its text
+pass	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() appending cecho appends its text
+pass	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() appending decho appends its text
+pass	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() appending hecho appends its text
+pass	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() appending echoLink appends a clickable line
+pass	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() appending appendBuffer copies the clipboard line
+pass	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() appending echo after echo keeps appending
+pass	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() inserting insertText appends instead
+pass	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() inserting insertLink appends instead
+pass	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() inserting moveCursorEnd cannot move, and insertText still appends
+pass	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() inserting moveCursor onto the missing line is rejected
+pass	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() inserting paste pastes the clipboard line
+pass	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() selecting and formatting selectString finds nothing
+pass	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() selecting and formatting selectCurrentLine then setFgColor is harmless
+pass	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() selecting and formatting selectSection then setBgColor is harmless
+pass	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() selecting and formatting setUnderline over an empty selection is harmless
+pass	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() selecting and formatting replace over an empty selection is harmless
+pass	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() selecting and formatting copy of an empty selection is harmless
+pass	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() selecting and formatting deselect is harmless
+pass	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() querying getCurrentLine returns a string
+pass	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() querying getLines returns a table
+pass	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() querying getLastLineNumber and getLineNumber return numbers
+pass	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() querying getTextFormat returns without a line to read
+pass	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() wrapping and clearing setWindowWrap rewraps nothing
+pass	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() wrapping and clearing setWindowWrapIndent rewraps nothing
+pass	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() wrapping and clearing wrapLine on the missing line is harmless
+pass	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() wrapping and clearing deleteLine again is harmless
+pass	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() wrapping and clearing clearWindow restores a usable buffer
+pass	EmptyBufferOps_spec.lua	Console operations on a buffer emptied by deleteLine() wrapping is still applied after the buffer recovers a long echoed line wraps
+pass	EmptyBufferOps_spec.lua	A scrolled console emptied by deleteLine() repaints
+pass	EmptyBufferOps_spec.lua	A scrolled console emptied by deleteLine() repaints with the split-screen pane open
+pass	EmptyBufferOps_spec.lua	The main console after deleteLine() empties its buffer accepts fed game text
+pass	EmptyBufferOps_spec.lua	The main console after deleteLine() empties its buffer accepts echo
 pass	EmptyBufferOps_spec.lua	The main console after deleteLine() empties its buffer survives a trigger that empties the buffer as the line commits
 pass	EmptyBufferOps_spec.lua	The main console after deleteLine() empties its buffer keeps the rest of a packet a gagging trigger emptied the buffer for
-fail	EmptyBufferOps_spec.lua	The main console after deleteLine() empties its buffer survives an echo from inside the trigger that emptied the buffer
+pass	EmptyBufferOps_spec.lua	The main console after deleteLine() empties its buffer survives an echo from inside the trigger that emptied the buffer
 pass	EmptyBufferOps_spec.lua	The main console after deleteLine() empties its buffer survives a command echoed into the buffer the same trigger emptied
-fail	EmptyBufferOps_spec.lua	The main console after deleteLine() empties its buffer survives a command sent outside a trigger
+pass	EmptyBufferOps_spec.lua	The main console after deleteLine() empties its buffer survives a command sent outside a trigger
 fail	EnableDisableByName_spec.lua	enable/disable by name toggles every alias sharing a name
 fail	EnableDisableByName_spec.lua	enable/disable by name toggles every trigger sharing a name
 fail	EnableDisableByName_spec.lua	enable/disable by name toggles every timer sharing a name
@@ -2882,11 +2882,11 @@ pass	InsertTextNewline_spec.lua	Tests insertText and creplaceLine newline regres
 pass	InsertTextNewline_spec.lua	Tests insertText and creplaceLine newline regressions Tests the functionality of insertText should split content correctly when inserting newline in the middle of a line
 pass	InsertTextNewline_spec.lua	Tests insertText and creplaceLine newline regressions Tests the functionality of insertText should handle the sample code from issue 8945
 pass	InsertTextNewline_spec.lua	Tests insertText and creplaceLine newline regressions Tests the functionality of insertText should create new lines with cinsertText
-fail	InsertTextNewline_spec.lua	Tests insertText and creplaceLine newline regressions Tests the character cap insertText applies caps an oversized insert at the per-echo maximum
+pass	InsertTextNewline_spec.lua	Tests insertText and creplaceLine newline regressions Tests the character cap insertText applies caps an oversized insert at the per-echo maximum
 pass	InsertTextNewline_spec.lua	Tests insertText and creplaceLine newline regressions Tests the character cap insertText applies leaves a normally sized insert exactly as it was given
 pass	InsertTextNewline_spec.lua	Tests insertText and creplaceLine newline regressions Tests that echo newlines reset wrap width tracking should not word-wrap trigger echoes when each line is under wrap width
 pass	InsertTextNewline_spec.lua	Tests insertText and creplaceLine newline regressions Tests that echo newlines reset wrap width tracking should not accumulate xPos across multiple trigger echo newlines
-fail	InsertTextNewline_spec.lua	Tests insertText and creplaceLine newline regressions Tests cecho with creplaceLine in trigger context should place cecho text on same line after creplaceLine
+pass	InsertTextNewline_spec.lua	Tests insertText and creplaceLine newline regressions Tests cecho with creplaceLine in trigger context should place cecho text on same line after creplaceLine
 pass	InsertTextNewline_spec.lua	Tests insertText and creplaceLine newline regressions Tests cecho with creplaceLine in trigger context should not show original echo text after creplaceLine
 fail	KeyBinds_spec.lua	Tests keybind-related functions Tests the functionality of getKeyCode should return key code and modifiers for a valid keybind by ID
 fail	KeyBinds_spec.lua	Tests keybind-related functions Tests the functionality of getKeyCode should return nil and error message for non-existent keybind name
@@ -4493,15 +4493,15 @@ fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Te
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functions whose effect needs a desktop or a person Tests the functionality of clearCmdLineBlacklist still reads the command line name when something trails it
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functions whose effect needs a desktop or a person Tests the functionality of showUnzipProgress says it does nothing, having been removed
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category The Miscallaneous specs clean up after themselves leaves no file or folder of its own behind
-fail	MoveCursorPastEnd_spec.lua	moveCursor() past the end of a line on a mini console is accepted and leaves the line unchanged
+pass	MoveCursorPastEnd_spec.lua	moveCursor() past the end of a line on a mini console is accepted and leaves the line unchanged
 pass	MoveCursorPastEnd_spec.lua	moveCursor() past the end of a line on a mini console inside the line leaves it unchanged
-fail	MoveCursorPastEnd_spec.lua	moveCursor() past the end of a line on a mini console then insertText() pads the line so the text lands at that column
+pass	MoveCursorPastEnd_spec.lua	moveCursor() past the end of a line on a mini console then insertText() pads the line so the text lands at that column
 pass	MoveCursorPastEnd_spec.lua	moveCursor() past the end of a line on a mini console one past the last character, then insertText() appends without padding
-fail	MoveCursorPastEnd_spec.lua	moveCursor() past the end of a line on a mini console on the last line, then insertText() pads it too
+pass	MoveCursorPastEnd_spec.lua	moveCursor() past the end of a line on a mini console on the last line, then insertText() pads it too
 pass	MoveCursorPastEnd_spec.lua	moveCursor() past the end of a line on a mini console then echo() ignores the cursor and appends to the last line
-fail	MoveCursorPastEnd_spec.lua	moveCursor() past the end of a line on the main console then insertText() pads the line so the text lands at that column
-fail	MoveCursorPastEnd_spec.lua	moveCursor() past the end of a line on the main console from inside a trigger is accepted and leaves the line unchanged
-fail	MoveCursorPastEnd_spec.lua	moveCursor() past the end of a line on the main console from inside a trigger then insertText() pads the line so the text lands at that column
+pass	MoveCursorPastEnd_spec.lua	moveCursor() past the end of a line on the main console then insertText() pads the line so the text lands at that column
+pass	MoveCursorPastEnd_spec.lua	moveCursor() past the end of a line on the main console from inside a trigger is accepted and leaves the line unchanged
+pass	MoveCursorPastEnd_spec.lua	moveCursor() past the end of a line on the main console from inside a trigger then insertText() pads the line so the text lands at that column
 pass	MoveCursorPastEnd_spec.lua	moveCursor() past the end of a line on the main console from inside a trigger then echo() ignores the cursor and appends to the trigger line
 pass	MudletBusted_spec.lua	Mudlet Busted sanity check runs a simple assert
 fail	MudletBusted_spec.lua	Mudlet Busted sanity check checks that it has access to mudlet environment functions
@@ -5666,8 +5666,8 @@ pass	Regex_spec.lua	PCRE regex cases with tempRegexTrigger fixed text a match ha
 pass	Regex_spec.lua	PCRE regex cases with tempRegexTrigger fixed text a match has to contain fires among enough triggers for lines to be filtered by their text
 pass	Regex_spec.lua	PCRE regex cases with tempRegexTrigger leaves the main console's borders as it found them
 fail	Regex_spec.lua	the bundled PCRE binding is reachable under the old rex_pcre name (#8599)
-fail	ReversedSelection_spec.lua	Selections running backwards refuses a negative length
-fail	ReversedSelection_spec.lua	Selections running backwards leaves the selection already in force alone when it refuses one
+pass	ReversedSelection_spec.lua	Selections running backwards refuses a negative length
+pass	ReversedSelection_spec.lua	Selections running backwards leaves the selection already in force alone when it refuses one
 pass	ReversedSelection_spec.lua	Selections running backwards refuses a length that overflows past the end of the line
 pass	ReversedSelection_spec.lua	Selections running backwards still replaces a forward selection
 fail	RoomDB_spec.lua	Tests the room and area database behind the map Tests deleting an area that still holds rooms deleteArea takes the area's rooms and every exit leading into them
@@ -5938,7 +5938,7 @@ pass	SubConsoleEcho_spec.lua	Tests echo() to a named window with a sub-console's
 pass	SubConsoleEcho_spec.lua	Tests echo() to a named window with a sub-console's name of a buffer is what echoUserWindow() does too, answering true
 pass	SubConsoleEcho_spec.lua	Tests echo() to a named window with a sub-console's name of a buffer appends to that console from inside a trigger on the main console
 pass	SubConsoleEcho_spec.lua	Tests echo() to a named window with a label's name answers true and puts the text in place of the label's
-fail	SubConsoleEcho_spec.lua	Tests echo() to a named window with a label's name is what echoUserWindow() does too, answering true
+pass	SubConsoleEcho_spec.lua	Tests echo() to a named window with a label's name is what echoUserWindow() does too, answering true
 pass	SubConsoleEcho_spec.lua	Tests echo() to a named window with the name of no window answers nil and why from echo()
 pass	SubConsoleEcho_spec.lua	Tests echo() to a named window with the name of no window answers nil and why from echoUserWindow()
 pass	SubConsoleGeometry_spec.lua	Sub-console geometry the height a miniconsole is painted at leaves room for as many rows as the font fits into it
@@ -7004,7 +7004,7 @@ pass	UI_spec.lua	Tests UI functions Tests the functionality of insertText should
 pass	UI_spec.lua	Tests UI functions Tests the functionality of insertText should split content correctly when inserting newline in the middle of a line
 pass	UI_spec.lua	Tests UI functions Tests the functionality of insertText should handle the sample code from issue 8945
 pass	UI_spec.lua	Tests UI functions Tests the functionality of insertText should create new lines with cinsertText
-fail	UI_spec.lua	Tests UI functions Tests cecho with creplaceLine in trigger context should place cecho text on same line after creplaceLine
+pass	UI_spec.lua	Tests UI functions Tests cecho with creplaceLine in trigger context should place cecho text on same line after creplaceLine
 pass	UI_spec.lua	Tests UI functions Tests cecho with creplaceLine in trigger context should not show original echo text after creplaceLine
 pass	UI_spec.lua	Tests UI functions label callback functions accept nil setLabelClickCallback accepts nil to clear callback
 pass	UI_spec.lua	Tests UI functions label callback functions accept nil setLabelOnEnter accepts nil to clear callback
@@ -7014,8 +7014,8 @@ fail	UI_spec.lua	Tests UI functions Tests isAnsiFgColor/isAnsiBgColor error hand
 fail	UI_spec.lua	Tests UI functions Tests isAnsiFgColor/isAnsiBgColor error handling isAnsiBgColor returns nil and a message for an out of range color code
 pass	UI_spec.lua	Tests UI functions Tests isAnsiFgColor/isAnsiBgColor error handling isAnsiFgColor returns a boolean for a valid color code
 pass	UI_spec.lua	Tests UI functions Tests isAnsiFgColor/isAnsiBgColor error handling isAnsiBgColor returns a boolean for a valid color code
-fail	UI_spec.lua	Tests UI functions Tests enableScrolling/disableScrolling error handling enableScrolling returns nil and a message for the main window
-fail	UI_spec.lua	Tests UI functions Tests enableScrolling/disableScrolling error handling disableScrolling returns nil and a message for the main window
+pass	UI_spec.lua	Tests UI functions Tests enableScrolling/disableScrolling error handling enableScrolling returns nil and a message for the main window
+pass	UI_spec.lua	Tests UI functions Tests enableScrolling/disableScrolling error handling disableScrolling returns nil and a message for the main window
 pending	UI_spec.lua	Tests UI functions Test the functionality of BaseUI.parseVitalsLine needs the base UI package installed
 pending	UI_spec.lua	Tests UI functions Test BaseUI.onVitalsLine needs the base UI package installed
 pending	UI_spec.lua	Tests UI functions Test the starter UI's enemy from fight sentences needs the base UI package installed
@@ -7063,8 +7063,8 @@ pass	UI_spec.lua	Tests UI functions echoLink, insertLink, setLink and popups ins
 pass	UI_spec.lua	Tests UI functions echoLink, insertLink, setLink and popups setLink returns true for a valid window
 pass	UI_spec.lua	Tests UI functions echoLink, insertLink, setLink and popups echoPopup writes its visible text and returns true
 pass	UI_spec.lua	Tests UI functions echoLink, insertLink, setLink and popups insertPopup inserts its visible text and returns true
-fail	UI_spec.lua	Tests UI functions echoLink, insertLink, setLink and popups echoPopup rejects mismatched command and hint tables
-fail	UI_spec.lua	Tests UI functions echoLink, insertLink, setLink and popups insertPopup rejects mismatched command and hint tables
+pass	UI_spec.lua	Tests UI functions echoLink, insertLink, setLink and popups echoPopup rejects mismatched command and hint tables
+pass	UI_spec.lua	Tests UI functions echoLink, insertLink, setLink and popups insertPopup rejects mismatched command and hint tables
 fail	UI_spec.lua	Tests UI functions echoLink, insertLink, setLink and popups a rejected echoPopup or insertPopup lets go of the functions it read
 fail	UI_spec.lua	Tests UI functions echoLink, insertLink, setLink and popups a popup naming no window lets go of the functions it read
 fail	UI_spec.lua	Tests UI functions echoLink, insertLink, setLink and popups a link call naming no window lets go of the function it read
@@ -7072,7 +7072,7 @@ pass	UI_spec.lua	Tests UI functions echoLink, insertLink, setLink and popups ech
 fail	UI_spec.lua	Tests UI functions link colour against the console background picks whichever link blue reads better against the console background
 pass	UI_spec.lua	Tests UI functions insertText, replace and deleteLine effects insertText inserts inline at the cursor
 pass	UI_spec.lua	Tests UI functions insertText, replace and deleteLine effects replace swaps the current selection
-fail	UI_spec.lua	Tests UI functions insertText, replace and deleteLine effects deleteLine removes the cursor's line
+pass	UI_spec.lua	Tests UI functions insertText, replace and deleteLine effects deleteLine removes the cursor's line
 pass	UI_spec.lua	Tests UI functions replaceAll on the main console replaces every occurrence on the cursor's line
 fail	UI_spec.lua	Tests UI functions replaceAll on the main console replaces the right characters when the line contains non-ASCII
 fail	UI_spec.lua	Tests UI functions replaceAll on the main console replaces the right characters after a three-byte character
@@ -7088,8 +7088,8 @@ pass	UI_spec.lua	Tests UI functions cursor position round-trips moveCursorEnd mo
 pass	UI_spec.lua	Tests UI functions cursor position round-trips getLineCount reflects the number of echoed lines
 pass	UI_spec.lua	Tests UI functions wrapping readback setWindowWrap round-trips through getWindowWrap
 pass	UI_spec.lua	Tests UI functions wrapping readback setWindowWrap refuses a wrap width below one and keeps the old width
-fail	UI_spec.lua	Tests UI functions wrapping readback wrapLine re-wraps a long line without losing characters
-fail	UI_spec.lua	Tests UI functions wrapping readback setWindowWrapIndent indents the first segment of a wrapped line
+pass	UI_spec.lua	Tests UI functions wrapping readback wrapLine re-wraps a long line without losing characters
+pass	UI_spec.lua	Tests UI functions wrapping readback setWindowWrapIndent indents the first segment of a wrapped line
 pass	UI_spec.lua	Tests UI functions window primitive contracts createMiniConsole hard-errors without a name
 pass	UI_spec.lua	Tests UI functions window primitive contracts createMiniConsole then windowType reports miniconsole, delete clears it
 pass	UI_spec.lua	Tests UI functions window primitive contracts createLabel hard-errors with only a name
@@ -7103,7 +7103,7 @@ fail	UI_spec.lua	Tests UI functions window primitive contracts getBackgroundColo
 fail	UI_spec.lua	Tests UI functions window primitive contracts setBackgroundColor names every kind of widget a shared name belongs to
 fail	UI_spec.lua	Tests UI functions window primitive contracts getBackgroundColor reports an unknown window
 fail	UI_spec.lua	Tests UI functions window primitive contracts setMiniConsoleFontSize and setFontSize reject sizes of zero or less
-fail	UI_spec.lua	Tests UI functions window primitive contracts getCurrentLine returns the legacy error string for an unknown window
+pass	UI_spec.lua	Tests UI functions window primitive contracts getCurrentLine returns the legacy error string for an unknown window
 pass	UI_spec.lua	Tests UI functions unknown-window contracts getLineCount returns nil and a not-found message for an unknown window
 pass	UI_spec.lua	Tests UI functions unknown-window contracts getWindowWrap returns nil and a not-found message for an unknown window
 pass	UI_spec.lua	Tests UI functions unknown-window contracts getColumnNumber returns nil and a not-found message for an unknown window
@@ -7118,22 +7118,22 @@ pass	UI_spec.lua	Tests UI functions unknown-window contracts resetFormat returns
 pass	UI_spec.lua	Tests UI functions unknown-window contracts setLink returns nil and a not-found message for an unknown window
 pass	UI_spec.lua	Tests UI functions unknown-window contracts copy returns nil and a not-found message for an unknown window
 pass	UI_spec.lua	Tests UI functions unknown-window contracts appendBuffer returns nil and a not-found message for an unknown window
-fail	UI_spec.lua	Tests UI functions copy, paste and appendBuffer move text between consoles appendBuffer appends the copied selection, keeping text and colour
-fail	UI_spec.lua	Tests UI functions copy, paste and appendBuffer move text between consoles appendBuffer keeps every colour run of a multi-coloured line
-fail	UI_spec.lua	Tests UI functions copy, paste and appendBuffer move text between consoles copies a line holding the documentation trigger phrase verbatim
-fail	UI_spec.lua	Tests UI functions copy, paste and appendBuffer move text between consoles copies a partial selection that spans a colour change
-fail	UI_spec.lua	Tests UI functions copy, paste and appendBuffer move text between consoles appendBuffer wraps a long line the same way echoing it does
-fail	UI_spec.lua	Tests UI functions copy, paste and appendBuffer move text between consoles wraps a multi-coloured line where the same text uncoloured wraps
+pass	UI_spec.lua	Tests UI functions copy, paste and appendBuffer move text between consoles appendBuffer appends the copied selection, keeping text and colour
+pass	UI_spec.lua	Tests UI functions copy, paste and appendBuffer move text between consoles appendBuffer keeps every colour run of a multi-coloured line
+pass	UI_spec.lua	Tests UI functions copy, paste and appendBuffer move text between consoles copies a line holding the documentation trigger phrase verbatim
+pass	UI_spec.lua	Tests UI functions copy, paste and appendBuffer move text between consoles copies a partial selection that spans a colour change
+pass	UI_spec.lua	Tests UI functions copy, paste and appendBuffer move text between consoles appendBuffer wraps a long line the same way echoing it does
+pass	UI_spec.lua	Tests UI functions copy, paste and appendBuffer move text between consoles wraps a multi-coloured line where the same text uncoloured wraps
 pass	UI_spec.lua	Tests UI functions copy, paste and appendBuffer move text between consoles paste into an empty window appends the copied selection
-fail	UI_spec.lua	Tests UI functions copy, paste and appendBuffer move text between consoles appendBuffer copies exactly the selection, not one character more
+pass	UI_spec.lua	Tests UI functions copy, paste and appendBuffer move text between consoles appendBuffer copies exactly the selection, not one character more
 pass	UI_spec.lua	Tests UI functions copy, paste and appendBuffer move text between consoles paste places exactly the selection, not one character more
-fail	UI_spec.lua	Tests UI functions copy, paste and appendBuffer move text between consoles a selection reaching the end of the line keeps its last character
-fail	UI_spec.lua	Tests UI functions copy, paste and appendBuffer move text between consoles cut copies exactly the text it removes
-fail	UI_spec.lua	Tests UI functions copy, paste and appendBuffer move text between consoles appendBuffer reproduces a copied blank line
+pass	UI_spec.lua	Tests UI functions copy, paste and appendBuffer move text between consoles a selection reaching the end of the line keeps its last character
+pass	UI_spec.lua	Tests UI functions copy, paste and appendBuffer move text between consoles cut copies exactly the text it removes
+pass	UI_spec.lua	Tests UI functions copy, paste and appendBuffer move text between consoles appendBuffer reproduces a copied blank line
 pass	UI_spec.lua	Tests UI functions copy, paste and appendBuffer move text between consoles paste inserts at the cursor's column, not at the start of the line
 pass	UI_spec.lua	Tests UI functions copy, paste and appendBuffer move text between consoles paste at the end of a line appends to it rather than doing nothing
-fail	UI_spec.lua	Tests UI functions copy, paste and appendBuffer move text between consoles paste past the end of a line pads out to the cursor
-fail	UI_spec.lua	Tests UI functions copy, paste and appendBuffer move text between consoles paste with a negative cursor column leaves the line alone
+pass	UI_spec.lua	Tests UI functions copy, paste and appendBuffer move text between consoles paste past the end of a line pads out to the cursor
+pass	UI_spec.lua	Tests UI functions copy, paste and appendBuffer move text between consoles paste with a negative cursor column leaves the line alone
 pass	UI_spec.lua	Tests UI functions copy, paste and appendBuffer move text between consoles paste keeps each character's own formatting
 pass	UI_spec.lua	Window state getters getWindowGeometry returns a label's position and size as x, y, width, height
 pass	UI_spec.lua	Window state getters getWindowGeometry returns a miniconsole's position and size
@@ -7200,7 +7200,7 @@ pass	UI_spec.lua	Window and label state label text readback echo keeps an anchor
 pass	UI_spec.lua	Window and label state label text readback cecho renders to HTML that still carries the plain text
 pass	UI_spec.lua	Window and label state label text readback decho renders to HTML that still carries the plain text
 pass	UI_spec.lua	Window and label state label text readback hecho renders to HTML that still carries the plain text
-fail	UI_spec.lua	Window and label state label text readback echoUserWindow sets the text of a label
+pass	UI_spec.lua	Window and label state label text readback echoUserWindow sets the text of a label
 pass	UI_spec.lua	Window and label state label text readback echoUserWindow appends a line to a miniconsole
 pass	UI_spec.lua	Window and label state label text readback clearUserWindow empties a miniconsole
 pass	UI_spec.lua	Window and label state label appearance setters setLabelStyleSheet round-trips through getLabelStyleSheet
@@ -7276,8 +7276,8 @@ fail	UI_spec.lua	Window and label state border sizes and colour every border set
 fail	UI_spec.lua	Window and label state border sizes and colour the border setters take a negative size the Profile Preferences offer, up to its limits
 fail	UI_spec.lua	Window and label state border sizes and colour setBorderColor round-trips through getBorderColor
 pass	UI_spec.lua	Window and label state timestamps a new miniconsole has timestamps off, and they can be turned on and off
-fail	UI_spec.lua	Window and label state timestamps enableTimeStamps refuses when timestamps are already on
-fail	UI_spec.lua	Window and label state timestamps disableTimeStamps refuses when timestamps are already off
+pass	UI_spec.lua	Window and label state timestamps enableTimeStamps refuses when timestamps are already on
+pass	UI_spec.lua	Window and label state timestamps disableTimeStamps refuses when timestamps are already off
 pass	UI_spec.lua	Window and label state timestamps timeStampsEnabled reports an unknown window
 pass	UI_spec.lua	Window and label state scrolling state scrollingActive is true for the main window
 pass	UI_spec.lua	Window and label state scrolling state disableScrolling and enableScrolling toggle scrollingActive
@@ -7291,7 +7291,7 @@ pass	UI_spec.lua	Window and label state scrolling state disableHorizontalScrollB
 pass	UI_spec.lua	Window and label state scrolling state enableHorizontalScrollBar reports an unknown window
 pass	UI_spec.lua	Window and label state scrolling state enableScrolling reports an unknown window
 pass	UI_spec.lua	Window and label state scrolling state disableScrolling reports an unknown window
-fail	UI_spec.lua	Window and label state scrolling state the scroll bar toggles return no value for a console they know
+pass	UI_spec.lua	Window and label state scrolling state the scroll bar toggles return no value for a console they know
 pass	UI_spec.lua	Window and label state clipboard setClipboardText round-trips through getClipboardText
 fail	UI_spec.lua	Window and label state clipboard setClipboardText hard-errors on a table
 pass	UI_spec.lua	Window and label state mouse events addMouseEvent registers an entry that getMouseEvents reports back
@@ -7340,8 +7340,8 @@ pass	UI_spec.lua	Window and label state user window title and stylesheet setUser
 fail	UI_spec.lua	Window and label state user window title and stylesheet setUserWindowStyleSheet accepts a stylesheet and reports an unknown window
 pass	UI_spec.lua	Window and label state stacking and buffer transfer raiseWindow and lowerWindow accept an element they know
 fail	UI_spec.lua	Window and label state stacking and buffer transfer raiseWindow and lowerWindow return false for an unknown element
-fail	UI_spec.lua	Window and label state stacking and buffer transfer pasteWindow places the copied selection into another console
-fail	UI_spec.lua	Window and label state stacking and buffer transfer pasteWindow hard-errors on a non-string window name
+pass	UI_spec.lua	Window and label state stacking and buffer transfer pasteWindow places the copied selection into another console
+pass	UI_spec.lua	Window and label state stacking and buffer transfer pasteWindow hard-errors on a non-string window name
 pass	UI_spec.lua	Window and label state stacking and buffer transfer deleteTextEdit reports a text edit it cannot find
 pass	UI_spec.lua	Window and label state stacking and buffer transfer deleteLabel refuses to delete something that is not a label
 pass	UI_spec.lua	Widget state getters getUserWindowTitle returns the title set by setUserWindowTitle
@@ -7394,8 +7394,8 @@ pass	UI_spec.lua	Widget state getters getScrollBarVisible reflects enableScrollB
 pass	UI_spec.lua	Widget state getters getScrollBarVisible reports a miniconsole's scroll bar as hidden until it is enabled
 pass	UI_spec.lua	Widget state getters getScrollBarVisible keeps reporting an enabled scroll bar while the console is hidden
 pass	UI_spec.lua	Widget state getters getScrollBarVisible reports a buffer, which never has a scroll bar, as not having one
-fail	UI_spec.lua	Widget state getters getScrollBarVisible reflects disableScrollBar and enableScrollBar on the main window
-fail	UI_spec.lua	Widget state getters getScrollBarVisible defaults to the main window when given no name
+pass	UI_spec.lua	Widget state getters getScrollBarVisible reflects disableScrollBar and enableScrollBar on the main window
+pass	UI_spec.lua	Widget state getters getScrollBarVisible defaults to the main window when given no name
 pass	UI_spec.lua	Widget state getters getScrollBarVisible returns nil and a message naming an unknown window
 fail	UI_spec.lua	Widget state getters map widget getters getMapWindowTitle returns the title set by setMapWindowTitle
 fail	UI_spec.lua	Widget state getters map widget getters getMapWindowTitle round-trips an updated title
@@ -7469,24 +7469,24 @@ fail	UI_spec.lua	Label movies start, pause and the other movie functions scaleMo
 fail	UI_spec.lua	Label movies start, pause and the other movie functions with the name of another kind of window refuses every movie function for a scroll box
 fail	UI_spec.lua	Label movies start, pause and the other movie functions with the name of another kind of window refuses every movie function for a command line
 fail	UI_spec.lua	Label movies start, pause and the other movie functions with the name of another kind of window refuses every movie function for a text edit
-fail	UI_spec.lua	Console buffer size getConsoleBufferSize reports two numbers for the main console
-fail	UI_spec.lua	Console buffer size setConsoleBufferSize round-trips through getConsoleBufferSize
-fail	UI_spec.lua	Console buffer size setConsoleBufferSize round-trips on the main console too
-fail	UI_spec.lua	Console buffer size a lines limit under the hundred line floor is raised to it
-fail	UI_spec.lua	Console buffer size a batch deletion size that is not smaller than the limit is cut to a tenth
-fail	UI_spec.lua	Console buffer size a batch deletion size of none at all is raised to one line
-fail	UI_spec.lua	Console buffer size the buffer actually stops growing past the limit that was set
-fail	UI_spec.lua	Console buffer size a bigger limit lets the same buffer hold more
-fail	UI_spec.lua	Console buffer size raises sysBufferShrinkEvent naming the window the lines went from
+pass	UI_spec.lua	Console buffer size getConsoleBufferSize reports two numbers for the main console
+pass	UI_spec.lua	Console buffer size setConsoleBufferSize round-trips through getConsoleBufferSize
+pass	UI_spec.lua	Console buffer size setConsoleBufferSize round-trips on the main console too
+pass	UI_spec.lua	Console buffer size a lines limit under the hundred line floor is raised to it
+pass	UI_spec.lua	Console buffer size a batch deletion size that is not smaller than the limit is cut to a tenth
+pass	UI_spec.lua	Console buffer size a batch deletion size of none at all is raised to one line
+pass	UI_spec.lua	Console buffer size the buffer actually stops growing past the limit that was set
+pass	UI_spec.lua	Console buffer size a bigger limit lets the same buffer hold more
+pass	UI_spec.lua	Console buffer size raises sysBufferShrinkEvent naming the window the lines went from
 fail	UI_spec.lua	Console buffer size shifts the lines under a saved index down by the count the event reports
-fail	UI_spec.lua	Console buffer size a batch that takes all but a couple of lines leaves the newest ones in order
-fail	UI_spec.lua	Console buffer size a huge main wrap width leaves a working limit and batch
-fail	UI_spec.lua	Console buffer size useMaximum raises the main console to the buffer maximum
+pass	UI_spec.lua	Console buffer size a batch that takes all but a couple of lines leaves the newest ones in order
+pass	UI_spec.lua	Console buffer size a huge main wrap width leaves a working limit and batch
+pass	UI_spec.lua	Console buffer size useMaximum raises the main console to the buffer maximum
 fail	UI_spec.lua	Console buffer size the useMaximum flag needs the window to be named
-fail	UI_spec.lua	Console buffer size useMaximum is refused for anything but the main console
-fail	UI_spec.lua	Console buffer size setConsoleBufferSize hard-errors on a non-number lines limit
-fail	UI_spec.lua	Console buffer size setConsoleBufferSize hard-errors on a non-number batch deletion size
-fail	UI_spec.lua	Console buffer size both functions return nil and a message naming an unknown window
+pass	UI_spec.lua	Console buffer size useMaximum is refused for anything but the main console
+pass	UI_spec.lua	Console buffer size setConsoleBufferSize hard-errors on a non-number lines limit
+pass	UI_spec.lua	Console buffer size setConsoleBufferSize hard-errors on a non-number batch deletion size
+pass	UI_spec.lua	Console buffer size both functions return nil and a message naming an unknown window
 pass	UI_spec.lua	Main window size and saved layout setMainWindowSize hard-errors on a non-number width
 pass	UI_spec.lua	Main window size and saved layout setMainWindowSize hard-errors on a non-number height
 pending	UI_spec.lua	Main window size and saved layout a bigger main window is reported as bigger
@@ -7553,8 +7553,8 @@ pending	UI_spec.lua	Command line actions and suggestions clearCmdLineSuggestions
 pass	UI_spec.lua	setPopup returns true for matching command and hint tables
 pass	UI_spec.lua	setPopup accepts one extra hint for the popup's own title
 pass	UI_spec.lua	setPopup accepts functions in place of command strings
-fail	UI_spec.lua	setPopup returns nil and a message when there are too few hints
-fail	UI_spec.lua	setPopup returns nil and a message when there are too many hints
+pass	UI_spec.lua	setPopup returns nil and a message when there are too few hints
+pass	UI_spec.lua	setPopup returns nil and a message when there are too many hints
 pass	UI_spec.lua	setPopup hard-errors when the commands are not a table
 pass	UI_spec.lua	setPopup hard-errors when the hints are not a table
 pass	UI_spec.lua	setPopup returns nil and a message naming a window that is not there
@@ -7643,12 +7643,12 @@ fail	WindowVisible_spec.lua	windowVisible of a window inside another of an MXP f
 fail	WindowVisible_spec.lua	windowVisible of a window inside another of an MXP frame follows the tab that is showing
 fail	WindowVisible_spec.lua	windowVisible follows the next window of a name that is released
 pass	WindowVisible_spec.lua	windowVisible forgets a deleted label
-fail	WrapIndentBounds_spec.lua	Wrap indents with a negative value refuses a negative wrap indent, with a reason
-fail	WrapIndentBounds_spec.lua	Wrap indents with a negative value refuses a negative hanging indent, with a reason
+pass	WrapIndentBounds_spec.lua	Wrap indents with a negative value refuses a negative wrap indent, with a reason
+pass	WrapIndentBounds_spec.lua	Wrap indents with a negative value refuses a negative hanging indent, with a reason
 pass	WrapIndentBounds_spec.lua	Wrap indents with a negative value reports success, so a caller can tell the two apart
-fail	WrapIndentBounds_spec.lua	Wrap indents with a negative value leaves the previous indent in force when a negative is refused
+pass	WrapIndentBounds_spec.lua	Wrap indents with a negative value leaves the previous indent in force when a negative is refused
 pass	WrapWidth_spec.lua	Tests wrapping of lines that hold wide characters keeps a line of wide characters that fits the width whole
-fail	WrapWidth_spec.lua	Tests wrapping of lines that hold wide characters breaks a line of wide characters at the wrap column
+pass	WrapWidth_spec.lua	Tests wrapping of lines that hold wide characters breaks a line of wide characters at the wrap column
 pass	WrapWidth_spec.lua	Tests wrapping of lines that hold wide characters splits a short line of wide characters at a line feed inserted into it
 fail	zz_Mapper3DView_spec.lua	Tests the modern 3D mapper surviving context rebuilds floats, redocks and switches back to the classic view
 fail	zz_Mapper3DView_spec.lua	Tests the 3D map perspective functions with the modern 3D view showing both are accepted while the modern 3D view shows, and refused for the classic view

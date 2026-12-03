@@ -313,24 +313,7 @@ func (m *Layer) nodeOf(w *mwin) *ui.Node {
 	case kMini, kUser:
 		n.Widget = "console"
 		c := w.con
-		from := max(c.base, c.last()-maxShownLines+1)
-		to := c.last()
-		if c.scroll >= 0 {
-			to = min(max(c.scroll, c.base), c.last())
-			from = max(c.base, to-maxShownLines+1)
-		}
-		lines := make([]ui.Value, 0, to-from+1)
-		for y := from; y <= to; y++ {
-			l := c.line(y)
-			if l == nil || l.gagged {
-				continue
-			}
-			if y == c.last() && len(l.cells) == 0 {
-				continue // the empty line after a final newline
-			}
-			lines = append(lines, runsOfCells(l.cells))
-		}
-		n.Props["lines"] = lines
+		n.Props["lines"] = consoleLines(c)
 		n.Props["wrap"] = true
 		n.Props["follow"] = c.scroll < 0
 		bg := m.consoleBg(w)
