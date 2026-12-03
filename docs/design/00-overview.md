@@ -55,6 +55,7 @@ Dependencies only point down. The core never imports a language or a front end, 
 | 13-ui-api.md | UI API: window manager, screens, windows, workspaces |
 | 16-standard-library.md | The standard library, Mudlet 5.1.2, cross-language calls |
 | 17-devtools.md | Developer Tools: console, protocol inspector, events, captures |
+| 21-package-corpus.md | The Mudlet package corpus: real packages installed, loaded and played; what breaks |
 
 ## Names
 

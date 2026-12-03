@@ -16,3 +16,10 @@ busted itself is not vendored: `spec_test.go` has a small runner of its own (`de
 
 Bumping Mudlet: copy the new tag's `src/mudlet-lua/lua`, `translations/lua` and `src/mudlet-lua/tests`
 here, update this table, and run `go test ./lang/lua/mudlet -run TestSpecs -v`.
+
+## The package corpus (not a pinned copy)
+
+`corpus/packages.json` lists real Mudlet packages by URL, sha256 and licence, and
+`corpus/session.txt` is the synthetic game session they are played against. No package content is
+kept in this repository: `make corpus` (the `corpus` build tag, `corpus_test.go`) downloads them into
+a cache outside it. See docs/design/21-package-corpus.md.
