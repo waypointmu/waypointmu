@@ -53,7 +53,11 @@ end
 local env = {
   describe = describe, context = describe, insulate = describe, expose = describe,
   it = function(name, fn) table.insert(current.children, { kind = "it", name = name, fn = fn }) end,
-  pending = function(name) table.insert(current.children, { kind = "pending", name = name }) end,
+  -- pending() inside a running test marks that test pending and ends it, as busted does
+  pending = function(name)
+    if __inTest then error({ __pending = name or true }, 0) end
+    table.insert(current.children, { kind = "pending", name = name })
+  end,
   before_each = add("before_each"), after_each = add("after_each"),
   setup = add("setup"), lazy_setup = add("setup"), strict_setup = add("setup"),
   teardown = add("teardown"), lazy_teardown = add("teardown"), strict_teardown = add("teardown"),
@@ -80,8 +84,18 @@ local function record(name, status, err)
   table.insert(results, { name = name, status = status, err = err and tostring(err) or nil })
 end
 
+-- runIt runs one test: the before_each chain, the test, the after_each chain, inside a luassert
+-- snapshot. A block whose setup failed fails its tests without running them.
 local function runIt(b, child)
   local name = fullname(b, child.name)
+  local p = b
+  while p do
+    if p.failed then
+      record(name, "fail", p.failed)
+      return
+    end
+    p = p.parent
+  end
   local snap = assert:snapshot()
   finals = {}
   local ok, err = true, nil
@@ -89,57 +103,72 @@ local function runIt(b, child)
     ok, err = xpcall(f, trace)
     if not ok then break end
   end
-  if ok then ok, err = xpcall(child.fn, trace) end
+  local isPending = false
+  if ok then
+    __inTest = true
+    ok, err = xpcall(child.fn, function(e)
+      if type(e) == "table" and e.__pending then
+        isPending = true
+        return e
+      end
+      return trace(e)
+    end)
+    __inTest = false
+  end
   for _, f in ipairs(chain(b, "after_each", false)) do
     local aok, aerr = xpcall(f, trace)
     if ok and not aok then ok, err = aok, aerr end
   end
   for _, f in ipairs(finals) do pcall(f) end
   snap:revert()
-  if ok then record(name, "pass") else record(name, "fail", err) end
+  if isPending then record(name, "pending")
+  elseif ok then record(name, "pass") else record(name, "fail", err) end
 end
 
-local function count(b)
-  local n = 0
+-- plan flattens the tree into steps run in busted's order: a block's setup, its children, its
+-- teardown. Each step is a function the harness calls on its own (spec_test.go), so each test
+-- gets its own time and memory budget and a hung test fails alone.
+local function plan(b, steps)
+  table.insert(steps, { name = fullname(b, "(setup)"), fn = function()
+    for _, f in ipairs(b.setup) do
+      local ok, err = xpcall(f, trace)
+      if not ok then
+        b.failed = "setup failed: " .. tostring(err)
+        return
+      end
+    end
+  end })
   for _, c in ipairs(b.children) do
-    if c.kind == "it" then n = n + 1 elseif c.kind == "describe" then n = n + count(c.block) end
-  end
-  return n
-end
-
-local function failAll(b, err)
-  for _, c in ipairs(b.children) do
-    if c.kind == "it" then record(fullname(b, c.name), "fail", err)
-    elseif c.kind == "describe" then failAll(c.block, err) end
-  end
-end
-
-local function run(b)
-  for _, f in ipairs(b.setup) do
-    local ok, err = xpcall(f, trace)
-    if not ok then
-      failAll(b, "setup failed: " .. tostring(err))
-      return
+    if c.kind == "describe" then plan(c.block, steps)
+    elseif c.kind == "it" then
+      table.insert(steps, { name = fullname(b, c.name), test = true, fn = function() runIt(b, c) end })
+    elseif c.kind == "pending" then
+      table.insert(steps, { name = fullname(b, c.name), fn = function() record(fullname(b, c.name), "pending") end })
+    elseif c.kind == "error" then
+      table.insert(steps, { name = fullname(b, c.name), fn = function() record(fullname(b, c.name), "error", c.err) end })
     end
   end
-  for _, c in ipairs(b.children) do
-    if c.kind == "describe" then run(c.block)
-    elseif c.kind == "it" then runIt(b, c)
-    elseif c.kind == "pending" then record(fullname(b, c.name), "pending")
-    elseif c.kind == "error" then record(fullname(b, c.name), "error", c.err) end
-  end
-  for _, f in ipairs(b.teardown) do pcall(f) end
+  table.insert(steps, { name = fullname(b, "(teardown)"), fn = function()
+    for _, f in ipairs(b.teardown) do pcall(f) end
+  end })
 end
 
--- __runSpec(source, chunkname): collect and run one spec file; returns the results table.
-function __runSpec(src, chunk)
+-- __planSpec(source, chunkname): load one spec file, collect its tree and return the steps
+-- ({name, fn, test}); __results() returns what the steps recorded, __record(name, status, err)
+-- records a step the harness had to abort (a timeout).
+function __planSpec(src, chunk)
+  local steps = {}
   local fn, err = loadstring(src, chunk)
   if not fn then
-    record(chunk, "error", err)
-    return results
+    table.insert(steps, { name = chunk, fn = function() record(chunk, "error", err) end })
+    return steps
   end
   local ok, lerr = xpcall(fn, trace)
   if not ok then record(chunk .. " (file body)", "error", lerr) end
-  run(root)
-  return results
+  plan(root, steps)
+  return steps
 end
+
+function __results() return results end
+
+function __record(name, status, err) record(name, status, err) end

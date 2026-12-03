@@ -115,7 +115,8 @@ func (h *fakeHost) errors() []string {
 const testLib = "testdata/mudlet-lua"
 
 // newTestLayer builds a runtime with the Mudlet layer over the pinned library and a temp /profile.
-func newTestLayer(t testing.TB) (*lua.Runtime, *Layer, *fakeHost) {
+// Each tune may change the runtime's options (the spec runner adds a watchdog).
+func newTestLayer(t testing.TB, tune ...func(*lua.Options)) (*lua.Runtime, *Layer, *fakeHost) {
 	t.Helper()
 	h := newFakeHost()
 	home, err := vfs.NewDir(filepath.Join(t.TempDir(), "profile"), vfs.Options{Create: true})
@@ -123,7 +124,11 @@ func newTestLayer(t testing.TB) (*lua.Runtime, *Layer, *fakeHost) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = home.Close() })
-	rt := lua.New(h, lua.Options{Clock: h.clock, MaxInstructions: -1})
+	o := lua.Options{Clock: h.clock, MaxInstructions: -1}
+	for _, f := range tune {
+		f(&o)
+	}
+	rt := lua.New(h, o)
 	t.Cleanup(rt.Close)
 	m := New(Options{World: "w", Dir: testLib, Home: home})
 	if err := rt.Use(m); err != nil {
