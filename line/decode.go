@@ -1,0 +1,947 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package line
+
+import (
+	"fmt"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+// Setting is a protocol switch: auto negotiates, on forces, off refuses.
+type Setting uint8
+
+const (
+	Auto Setting = iota
+	On
+	Off
+)
+
+// Limits bound what a game can make the decoder hold (docs/design/10-mxp-pueblo.md, Security).
+type Limits struct {
+	Entities    int // entity table size
+	EntityBytes int // bytes per entity value
+	Elements    int // custom element definitions
+	Depth       int // element expansion nesting
+	Stack       int // open tags kept at once
+}
+
+// DefaultLimits are the spec's caps.
+var DefaultLimits = Limits{Entities: 1000, EntityBytes: 4096, Elements: 500, Depth: 16, Stack: 256}
+
+// Options configure a Decoder.
+type Options struct {
+	Client  string  // VERSION reply CLIENT= ("WaypointMU" or "wpmu")
+	Version string  // VERSION reply VERSION=
+	MXP     Setting // mxp=auto|on|off
+	Pueblo  Setting // pueblo=auto|on|off
+	Limits  Limits  // zero means DefaultLimits
+}
+
+// Result is what one game line decodes to. Lines holds more than one Line when the markup breaks
+// lines (<br>, <p>, <hr>). Replies are sent to the world by the caller, each as one line.
+type Result struct {
+	Lines   []Line
+	Events  []Event
+	Replies []string
+}
+
+// MXP line modes (ESC [ n z).
+const (
+	modeOpen   = 0
+	modeSecure = 1
+	modeLocked = 2
+)
+
+// Decoder turns one session's raw game lines (ANSI SGR, MXP, Pueblo) into spans.
+// It is loop-owned: one per session, no locks.
+type Decoder struct {
+	o Options
+
+	mxpOn, forced bool // forced: parsing without negotiation (mxp=on), open mode only
+	puebloOn      bool // handshake answered
+	html          bool // Pueblo HTML section
+	lineNo        int
+
+	defMode, mode int
+	tempSecure    bool
+
+	st    style
+	stack []*entry
+
+	ents     map[string]string
+	entOrder []string
+	elems    map[string]*element
+	elOrder  []string
+	lists    []int // Pueblo list counters: -1 for ul
+
+	// per Decode call
+	res         *Result
+	cur         []Span
+	stackWarned bool
+}
+
+type style struct {
+	fg, bg Color
+	attr   Attr
+	tags   []string
+	link   *Link
+}
+
+type entry struct {
+	tag     string
+	saved   style
+	secure  bool
+	collect bool
+	buf     strings.Builder
+	link    *Link
+	attrs   map[string]string
+	elem    *element
+	varName string
+	varArgs *tagArgs
+	para    bool
+}
+
+type element struct {
+	name  string
+	def   string
+	atts  []attDef
+	flag  string
+	open  bool
+	empty bool
+}
+
+type attDef struct{ name, def string }
+
+// NewDecoder returns a decoder in the state a fresh connection starts in.
+func NewDecoder(o Options) *Decoder {
+	if o.Limits == (Limits{}) {
+		o.Limits = DefaultLimits
+	}
+	if o.Client == "" {
+		o.Client = "WaypointMU"
+	}
+	d := &Decoder{o: o, ents: map[string]string{}, elems: map[string]*element{}}
+	if o.MXP == On {
+		d.mxpOn, d.forced = true, true
+	}
+	return d
+}
+
+// EnableMXP is called when telnet option 91 is negotiated on (or the server's empty subnegotiation
+// arrives) and off. With mxp=off it does nothing. MXP wins over Pueblo when both are on.
+func (d *Decoder) EnableMXP(on bool) {
+	if d.o.MXP == Off {
+		return
+	}
+	if !on {
+		d.closeAll()
+		d.mxpOn, d.forced = d.o.MXP == On, d.o.MXP == On
+		d.mode, d.defMode = modeOpen, modeOpen
+		return
+	}
+	d.mxpOn, d.forced = true, false
+	d.mode, d.defMode = modeOpen, modeOpen
+	d.puebloOn, d.html = false, false
+}
+
+// MXP reports whether MXP markup is being parsed.
+func (d *Decoder) MXP() bool { return d.mxpOn }
+
+// Pueblo reports whether the Pueblo handshake was answered.
+func (d *Decoder) Pueblo() bool { return d.puebloOn }
+
+// Entity returns an MXP entity's value.
+func (d *Decoder) Entity(name string) (string, bool) {
+	v, ok := d.ents[strings.ToLower(name)]
+	return v, ok
+}
+
+// Entities returns a copy of the entity table.
+func (d *Decoder) Entities() map[string]string {
+	m := make(map[string]string, len(d.ents))
+	for k, v := range d.ents {
+		m[k] = v
+	}
+	return m
+}
+
+// Disconnect resets everything a connection set up (mode 3 plus the tables).
+func (d *Decoder) Disconnect() {
+	d.closeAll()
+	d.mode, d.defMode, d.tempSecure = modeOpen, modeOpen, false
+	d.ents, d.entOrder = map[string]string{}, nil
+	d.elems, d.elOrder = map[string]*element{}, nil
+	d.puebloOn, d.html, d.lineNo, d.lists = false, false, 0, nil
+	d.mxpOn, d.forced = d.o.MXP == On, d.o.MXP == On
+}
+
+var puebloBanner = regexp.MustCompile(`(?i)this world is pueblo (\d+(?:\.\d+)?) enhanced`)
+
+// Decode decodes one game line (without its line ending).
+func (d *Decoder) Decode(raw string) Result {
+	res := Result{}
+	d.res, d.cur = &res, nil
+	if !d.puebloOn && !d.mxpOn && d.o.Pueblo != Off && d.lineNo < 50 {
+		if m := puebloBanner.FindStringSubmatch(raw); m != nil {
+			d.puebloOn = true
+			res.Replies = append(res.Replies, "PUEBLOCLIENT 1.10")
+			res.Events = append(res.Events, PuebloStartEvent{Version: m[1]})
+		}
+	}
+	d.lineNo++
+	d.run(raw, 0)
+	d.endLine()
+	d.res = nil
+	return res
+}
+
+func (d *Decoder) limits() Limits { return d.o.Limits }
+
+// tagsOn reports whether '<' and '&' are markup at this point.
+func (d *Decoder) tagsOn() bool {
+	if d.mxpOn {
+		return d.mode != modeLocked
+	}
+	return d.puebloOn
+}
+
+func (d *Decoder) secureNow() bool {
+	return d.mxpOn && !d.forced && (d.mode == modeSecure || d.tempSecure)
+}
+
+func (d *Decoder) run(s string, depth int) {
+	for i := 0; i < len(s); {
+		c := s[i]
+		switch {
+		case c == 0x1b:
+			i = d.escape(s, i)
+		case c == '\r':
+			i++
+		case c == '<' && d.tagsOn():
+			j := tagEnd(s, i)
+			if j < 0 {
+				d.text("<")
+				i++
+				continue
+			}
+			if !d.tag(s[i+1:j], depth) {
+				d.text(s[i : j+1])
+			}
+			i = j + 1
+		case c == '&' && d.tagsOn() && (d.mxpOn || d.html):
+			if v, n, ok := d.entityRef(s[i:]); ok {
+				d.text(v)
+				i += n
+				continue
+			}
+			d.text("&")
+			i++
+		default:
+			j := i + 1
+			for j < len(s) && s[j] != 0x1b && s[j] != '\r' && s[j] != '<' && s[j] != '&' {
+				j++
+			}
+			d.text(s[i:j])
+			i = j
+		}
+	}
+}
+
+// escape handles ESC sequences: SGR, MXP line modes; everything else is dropped.
+func (d *Decoder) escape(s string, i int) int {
+	if i+1 >= len(s) {
+		return i + 1
+	}
+	switch s[i+1] {
+	case '[':
+		j := i + 2
+		for j < len(s) && (s[j] < 0x40 || s[j] > 0x7e) {
+			j++
+		}
+		if j >= len(s) {
+			return len(s)
+		}
+		params := s[i+2 : j]
+		switch s[j] {
+		case 'm':
+			d.sgr(params)
+		case 'z':
+			if d.mxpOn {
+				n, err := strconv.Atoi(params)
+				if err == nil {
+					d.setMode(n)
+				}
+			}
+		}
+		return j + 1
+	case ']': // OSC: up to BEL or ST
+		for j := i + 2; j < len(s); j++ {
+			if s[j] == 0x07 {
+				return j + 1
+			}
+			if s[j] == 0x1b && j+1 < len(s) && s[j+1] == '\\' {
+				return j + 2
+			}
+		}
+		return len(s)
+	}
+	return i + 2
+}
+
+func (d *Decoder) setMode(n int) {
+	switch {
+	case n == 0, n == 2:
+		d.mode = n
+	case n == 1:
+		if !d.forced {
+			d.mode = modeSecure
+		}
+	case n == 3:
+		d.closeAll()
+		d.mode, d.defMode = modeOpen, modeOpen
+	case n == 4:
+		if !d.forced {
+			d.tempSecure = true
+		}
+	case n >= 5 && n <= 7:
+		m := n - 5
+		if m == modeSecure && d.forced {
+			return
+		}
+		d.defMode, d.mode = m, m
+	case n >= 10 && n <= 99:
+		d.res.Events = append(d.res.Events, ModeEvent{Mode: n})
+	}
+}
+
+func (d *Decoder) endLine() {
+	// Tags opened on a secure line close at its end unless secure mode is locked.
+	if d.defMode != modeSecure {
+		for i, e := range d.stack {
+			if e.secure {
+				d.closeTo(i)
+				break
+			}
+		}
+	}
+	if d.mode != d.defMode {
+		d.mode = d.defMode
+	}
+	d.tempSecure = false
+	d.flushLine()
+}
+
+func (d *Decoder) flushLine() {
+	d.res.Lines = append(d.res.Lines, Line{Spans: d.cur, Origin: Game})
+	d.cur = nil
+}
+
+func (d *Decoder) breakLine() { d.flushLine() }
+
+// text appends to the current line in the current style and to every collecting tag.
+func (d *Decoder) text(t string) {
+	if t == "" {
+		return
+	}
+	for _, e := range d.stack {
+		if e.collect && e.buf.Len() < d.limits().EntityBytes*4 {
+			e.buf.WriteString(t)
+		}
+	}
+	if n := len(d.cur); n > 0 {
+		last := &d.cur[n-1]
+		if last.Fg == d.st.fg && last.Bg == d.st.bg && last.Attr == d.st.attr && last.Link == d.st.link && slices.Equal(last.Tags, d.st.tags) {
+			last.Text += t
+			return
+		}
+	}
+	d.cur = append(d.cur, Span{Text: t, Fg: d.st.fg, Bg: d.st.bg, Attr: d.st.attr, Link: d.st.link, Tags: slices.Clone(d.st.tags)})
+}
+
+// tagEnd finds the '>' closing the tag at s[i] ('<'), honouring quotes; -1 if none on this line.
+func tagEnd(s string, i int) int {
+	var q byte
+	for j := i + 1; j < len(s); j++ {
+		c := s[j]
+		switch {
+		case q != 0:
+			if c == q {
+				q = 0
+			}
+		case c == '"' || c == '\'':
+			q = c
+		case c == '>':
+			return j
+		case c == '<' || c == '\n':
+			return -1
+		}
+	}
+	return -1
+}
+
+// tagArgs is a parsed tag: positional words in order and name=value pairs (lower-case keys).
+type tagArgs struct {
+	pos []string
+	kv  map[string]string
+}
+
+func (a *tagArgs) get(key string, posIdx int) string {
+	if v, ok := a.kv[key]; ok {
+		return v
+	}
+	if posIdx >= 0 && posIdx < len(a.pos) {
+		return a.pos[posIdx]
+	}
+	return ""
+}
+
+func (a *tagArgs) flag(name string) bool {
+	for _, p := range a.pos {
+		if strings.EqualFold(p, name) {
+			return true
+		}
+	}
+	return false
+}
+
+func parseArgs(s string) *tagArgs {
+	a := &tagArgs{kv: map[string]string{}}
+	for i := 0; i < len(s); {
+		for i < len(s) && isSpace(s[i]) {
+			i++
+		}
+		if i >= len(s) {
+			break
+		}
+		start := i
+		var key string
+		if s[i] != '"' && s[i] != '\'' {
+			for i < len(s) && !isSpace(s[i]) && s[i] != '=' {
+				i++
+			}
+			if i < len(s) && s[i] == '=' {
+				key = strings.ToLower(s[start:i])
+				i++
+			} else {
+				a.pos = append(a.pos, s[start:i])
+				continue
+			}
+		}
+		var val string
+		if i < len(s) && (s[i] == '"' || s[i] == '\'') {
+			q := s[i]
+			j := strings.IndexByte(s[i+1:], q)
+			if j < 0 {
+				val, i = s[i+1:], len(s)
+			} else {
+				val, i = s[i+1:i+1+j], i+2+j
+			}
+		} else {
+			j := i
+			for i < len(s) && !isSpace(s[i]) {
+				i++
+			}
+			val = s[j:i]
+		}
+		if key == "" {
+			a.pos = append(a.pos, val)
+		} else {
+			a.kv[key] = val
+		}
+	}
+	return a
+}
+
+func isSpace(c byte) bool { return c == ' ' || c == '\t' }
+
+func splitName(body string) (name, rest string) {
+	body = strings.TrimSpace(body)
+	i := 0
+	for i < len(body) && !isSpace(body[i]) {
+		i++
+	}
+	return strings.ToLower(body[:i]), body[i:]
+}
+
+// tag handles one tag body (between < and >). It reports false when the tag is to be shown as text.
+func (d *Decoder) tag(body string, depth int) bool {
+	if strings.HasPrefix(body, "!--") {
+		return true
+	}
+	name, rest := splitName(body)
+	if name == "" {
+		return false
+	}
+	if d.mxpOn {
+		return d.mxpTag(name, rest, depth)
+	}
+	return d.puebloTag(name, rest)
+}
+
+var mxpOpenTags = map[string]bool{
+	"b": true, "bold": true, "strong": true, "i": true, "italic": true, "em": true,
+	"u": true, "underline": true, "s": true, "strikeout": true, "strike": true,
+	"c": true, "color": true, "h": true, "high": true, "font": true,
+	"nobr": true, "p": true, "br": true, "sbr": true, "small": true, "tt": true,
+}
+
+var mxpWave2 = map[string]bool{
+	"image": true, "sound": true, "music": true, "frame": true, "dest": true, "gauge": true,
+	"stat": true, "relocate": true, "user": true, "password": true, "filter": true,
+}
+
+var mxpSecureTags = map[string]bool{
+	"send": true, "a": true, "!element": true, "!el": true, "!entity": true, "!en": true,
+	"!attlist": true, "!at": true, "!tag": true, "var": true, "v": true, "expire": true,
+	"version": true, "support": true, "h1": true, "h2": true, "h3": true, "h4": true,
+	"h5": true, "h6": true, "hr": true, "reset": true,
+}
+
+func (d *Decoder) mxpTag(name, rest string, depth int) bool {
+	closing := strings.HasPrefix(name, "/")
+	base := strings.TrimPrefix(name, "/")
+	el := d.elems[base]
+	secureTag := mxpSecureTags[base] || mxpWave2[base] || (el != nil && !el.open)
+	known := mxpOpenTags[base] || mxpSecureTags[base] || mxpWave2[base] || el != nil
+	secure := d.secureNow()
+	if d.tempSecure {
+		d.tempSecure = false
+	}
+	if closing {
+		for i := len(d.stack) - 1; i >= 0; i-- {
+			if d.stack[i].tag == base {
+				d.closeTo(i)
+				return true
+			}
+		}
+		if secureTag && !secure {
+			return false
+		}
+		return true
+	}
+	if secureTag && !secure {
+		return false
+	}
+	if !known {
+		return secure // unknown tags are ignored on secure lines, shown on open ones
+	}
+	a := parseArgs(rest)
+	switch base {
+	case "b", "bold", "strong", "h", "high":
+		d.push(base, secure, func(st *style) { st.attr |= Bold })
+	case "i", "italic", "em":
+		d.push(base, secure, func(st *style) { st.attr |= Italic })
+	case "u", "underline":
+		d.push(base, secure, func(st *style) { st.attr |= Underline })
+	case "s", "strikeout", "strike":
+		d.push(base, secure, func(st *style) { st.attr |= Strike })
+	case "small", "tt":
+		d.push(base, secure, func(st *style) { st.tags = append(st.tags, "mxp:"+base) })
+	case "c", "color":
+		fg, bg := a.get("fore", 0), a.get("back", 1)
+		d.push(base, secure, func(st *style) { applyColors(st, fg, bg) })
+	case "font": // face and size never override the user's font
+		fg, bg := a.get("color", 2), a.get("back", 3)
+		if fg == "" {
+			fg = a.get("fore", -1)
+		}
+		d.push(base, secure, func(st *style) { applyColors(st, fg, bg) })
+	case "h1", "h2", "h3", "h4", "h5", "h6":
+		d.push(base, secure, func(st *style) {
+			st.attr |= Bold
+			if base == "h1" || base == "h2" {
+				st.attr |= Underline
+			}
+			st.tags = append(st.tags, "mxp:"+base)
+		})
+	case "nobr":
+		// a joined next line needs the line splitter; not acted on yet (line/README.md)
+	case "br":
+		d.breakLine()
+	case "sbr":
+		d.text(" ")
+	case "p":
+		if e := d.push(base, secure, nil); e != nil {
+			e.para = true
+		}
+	case "hr":
+		if len(d.cur) > 0 {
+			d.breakLine()
+		}
+		d.cur = append(d.cur, Span{Tags: []string{"hr"}})
+		d.breakLine()
+	case "reset":
+		d.closeAll()
+	case "send":
+		d.openSend(a, secure)
+	case "a":
+		l := &Link{Kind: LinkURL, URL: a.get("href", 0), Hint: a.get("hint", 1), Expire: a.get("expire", -1), Source: "mxp"}
+		d.push(base, secure, func(st *style) { st.link = l })
+	case "expire":
+		d.expire(a.get("name", 0))
+	case "var", "v":
+		if e := d.push(base, secure, nil); e != nil {
+			e.collect, e.varName, e.varArgs = true, strings.ToLower(a.get("name", 0)), a
+		}
+	case "!entity", "!en":
+		d.defineEntity(a)
+	case "!element", "!el":
+		d.defineElement(a)
+	case "!attlist", "!at":
+		if el := d.elems[strings.ToLower(a.get("name", 0))]; el != nil {
+			el.atts = parseAtts(a.get("att", 1))
+		}
+	case "!tag":
+		// tag numbers for room/user modes: parsed, nothing to do yet
+	case "version":
+		d.res.Replies = append(d.res.Replies, fmt.Sprintf("\x1b[1z<VERSION MXP=1.0 CLIENT=%s VERSION=%s>", d.o.Client, nz(d.o.Version, "0")))
+	case "support":
+		d.res.Replies = append(d.res.Replies, "\x1b[1z"+supports(a.pos))
+	default:
+		if mxpWave2[base] {
+			d.res.Events = append(d.res.Events, IgnoredEvent{Tag: base})
+			return true
+		}
+		if el != nil {
+			d.expandElement(el, a, secure, depth)
+		}
+	}
+	return true
+}
+
+func nz(s, def string) string {
+	if s == "" {
+		return def
+	}
+	return s
+}
+
+// push opens a tag: saves the style, applies f, and returns the entry (nil when the stack is full).
+func (d *Decoder) push(tag string, secure bool, f func(*style)) *entry {
+	if len(d.stack) >= d.limits().Stack {
+		if !d.stackWarned {
+			d.stackWarned = true
+			d.res.Events = append(d.res.Events, WarningEvent{Message: "too many open tags; further tags ignored"})
+		}
+		return nil
+	}
+	e := &entry{tag: tag, saved: d.st, secure: secure}
+	e.saved.tags = slices.Clone(d.st.tags)
+	if f != nil {
+		f(&d.st)
+	}
+	d.stack = append(d.stack, e)
+	return e
+}
+
+// closeTo closes stack[i] and everything above it, innermost first.
+func (d *Decoder) closeTo(i int) {
+	for len(d.stack) > i {
+		e := d.stack[len(d.stack)-1]
+		d.stack = d.stack[:len(d.stack)-1]
+		d.st = e.saved
+		d.finish(e)
+	}
+}
+
+func (d *Decoder) closeAll() {
+	if len(d.stack) > 0 && d.res != nil {
+		d.closeTo(0)
+	}
+	d.stack = nil
+	d.st = style{}
+}
+
+func (d *Decoder) finish(e *entry) {
+	text := e.buf.String()
+	switch {
+	case e.link != nil:
+		finishSend(e.link, e.attrs, text)
+		d.res.Events = append(d.res.Events, TagEvent{Tag: "send", Attrs: e.attrs, Actions: slices.Clone(e.link.Hrefs), Text: text})
+	case e.elem != nil:
+		el := e.elem
+		if f := strings.TrimSpace(el.flag); f != "" {
+			name := strings.TrimSpace(strings.TrimPrefix(strings.ToLower(f), "set "))
+			d.setEntity(name, text, false, false)
+		}
+		d.res.Events = append(d.res.Events,
+			ElementEvent{Name: el.name, Attrs: e.attrs, Text: text},
+			TagEvent{Tag: el.name, Attrs: e.attrs, Text: text})
+	case e.varName != "":
+		d.setEntity(e.varName, text, e.varArgs.flag("publish"), e.varArgs.flag("private"))
+	case e.para:
+		d.breakLine()
+	}
+}
+
+func (d *Decoder) openSend(a *tagArgs, secure bool) {
+	kind := LinkSend
+	if a.flag("prompt") {
+		kind = LinkPrompt
+	}
+	l := &Link{Kind: kind, Expire: a.get("expire", -1), Source: "mxp"}
+	attrs := map[string]string{"href": a.get("href", 0), "hint": a.get("hint", 1)}
+	if l.Expire != "" {
+		attrs["expire"] = l.Expire
+	}
+	if e := d.push("send", secure, func(st *style) { st.link = l }); e != nil {
+		e.link, e.attrs, e.collect = l, attrs, true
+	}
+}
+
+// finishSend fills a SEND link once its text is known. Hrefs split on '|' into a menu; a hint list
+// one longer than the hrefs starts with the tooltip. Commands are never split any other way: a
+// "%;" or newline stays literal inside its command.
+func finishSend(l *Link, attrs map[string]string, text string) {
+	href := attrs["href"]
+	if href == "" {
+		href = text
+	}
+	href = strings.ReplaceAll(href, "&text;", text)
+	l.Hrefs = strings.Split(href, "|")
+	l.Action = l.Hrefs[0]
+	if h := attrs["hint"]; h != "" {
+		hints := strings.Split(strings.ReplaceAll(h, "&text;", text), "|")
+		switch {
+		case len(hints) == len(l.Hrefs)+1:
+			l.Hint, l.Hints = hints[0], hints[1:]
+		case len(hints) == len(l.Hrefs):
+			l.Hint, l.Hints = hints[0], hints
+		default:
+			l.Hint = hints[0]
+		}
+	}
+}
+
+func (d *Decoder) expire(name string) {
+	strip := func(spans []Span) {
+		for i := range spans {
+			if spans[i].Link != nil && spans[i].Link.Expire == name {
+				spans[i].Link = nil
+			}
+		}
+	}
+	for i := range d.res.Lines {
+		strip(d.res.Lines[i].Spans)
+	}
+	strip(d.cur)
+	d.res.Events = append(d.res.Events, ExpireEvent{Name: name})
+}
+
+func (d *Decoder) setEntity(name, value string, publish, private bool) {
+	if name == "" {
+		return
+	}
+	lim := d.limits()
+	if len(value) > lim.EntityBytes {
+		value = value[:lim.EntityBytes]
+		d.res.Events = append(d.res.Events, WarningEvent{Message: "entity " + name + " truncated"})
+	}
+	if _, ok := d.ents[name]; !ok {
+		if len(d.entOrder) >= lim.Entities {
+			oldest := d.entOrder[0]
+			d.entOrder = d.entOrder[1:]
+			delete(d.ents, oldest)
+			d.res.Events = append(d.res.Events, WarningEvent{Message: "entity table full; dropped " + oldest})
+		}
+		d.entOrder = append(d.entOrder, name)
+	}
+	d.ents[name] = value
+	d.res.Events = append(d.res.Events, EntityEvent{Name: name, Value: value, Publish: publish, Private: private})
+}
+
+func (d *Decoder) deleteEntity(name string) {
+	if _, ok := d.ents[name]; !ok {
+		return
+	}
+	delete(d.ents, name)
+	d.entOrder = slices.DeleteFunc(d.entOrder, func(s string) bool { return s == name })
+	d.res.Events = append(d.res.Events, EntityEvent{Name: name, Deleted: true})
+}
+
+func (d *Decoder) defineEntity(a *tagArgs) {
+	name := strings.ToLower(a.get("name", 0))
+	if name == "" {
+		return
+	}
+	value := a.get("value", 1)
+	switch {
+	case a.flag("delete"):
+		d.deleteEntity(name)
+		return
+	case a.flag("add"):
+		if old, ok := d.ents[name]; ok && old != "" {
+			value = old + "|" + value
+		}
+	case a.flag("remove"):
+		old := strings.Split(d.ents[name], "|")
+		old = slices.DeleteFunc(old, func(s string) bool { return s == value })
+		value = strings.Join(old, "|")
+	}
+	d.setEntity(name, value, a.flag("publish"), a.flag("private"))
+}
+
+func (d *Decoder) defineElement(a *tagArgs) {
+	name := strings.ToLower(a.get("name", 0))
+	if name == "" || mxpOpenTags[name] || mxpSecureTags[name] {
+		return
+	}
+	if a.flag("delete") {
+		delete(d.elems, name)
+		d.elOrder = slices.DeleteFunc(d.elOrder, func(s string) bool { return s == name })
+		return
+	}
+	def := a.get("definition", 1)
+	if len(def) > d.limits().EntityBytes {
+		def = def[:d.limits().EntityBytes]
+	}
+	el := &element{name: name, def: def, atts: parseAtts(a.get("att", -1)), flag: a.get("flag", -1), open: a.flag("open"), empty: a.flag("empty")}
+	if _, ok := d.elems[name]; !ok {
+		if len(d.elOrder) >= d.limits().Elements {
+			oldest := d.elOrder[0]
+			d.elOrder = d.elOrder[1:]
+			delete(d.elems, oldest)
+			d.res.Events = append(d.res.Events, WarningEvent{Message: "element table full; dropped " + oldest})
+		}
+		d.elOrder = append(d.elOrder, name)
+	}
+	d.elems[name] = el
+}
+
+func parseAtts(s string) []attDef {
+	var out []attDef
+	a := parseArgs(s)
+	for _, p := range a.pos {
+		out = append(out, attDef{name: strings.ToLower(p)})
+	}
+	for k, v := range a.kv {
+		out = append(out, attDef{name: k, def: v})
+	}
+	slices.SortStableFunc(out, func(x, y attDef) int { return strings.Compare(x.name, y.name) })
+	// keep declaration order for positional mapping: positional names first, as written
+	order := map[string]int{}
+	for i, p := range a.pos {
+		order[strings.ToLower(p)] = i
+	}
+	slices.SortStableFunc(out, func(x, y attDef) int {
+		xi, xok := order[x.name]
+		yi, yok := order[y.name]
+		switch {
+		case xok && yok:
+			return xi - yi
+		case xok:
+			return -1
+		case yok:
+			return 1
+		}
+		return 0
+	})
+	return out
+}
+
+// expandElement opens a custom element: its definition's tags run in its place, with &att;
+// replaced by the use's attribute values.
+func (d *Decoder) expandElement(el *element, a *tagArgs, secure bool, depth int) {
+	if depth >= d.limits().Depth {
+		d.res.Events = append(d.res.Events, WarningEvent{Message: "element nesting too deep: " + el.name})
+		return
+	}
+	attrs := map[string]string{}
+	for i, at := range el.atts {
+		v, ok := a.kv[at.name]
+		if !ok && i < len(a.pos) {
+			v, ok = a.pos[i], true
+		}
+		if !ok {
+			v = at.def
+		}
+		attrs[at.name] = v
+	}
+	def := el.def
+	for k, v := range attrs {
+		def = strings.ReplaceAll(def, "&"+k+";", v)
+	}
+	e := d.push(el.name, secure, nil)
+	if e == nil {
+		return
+	}
+	e.elem, e.attrs, e.collect = el, attrs, true
+	d.run(def, depth+1)
+	if el.empty {
+		for i := len(d.stack) - 1; i >= 0; i-- {
+			if d.stack[i] == e {
+				d.closeTo(i)
+				break
+			}
+		}
+	}
+}
+
+var stdEntities = map[string]string{"lt": "<", "gt": ">", "amp": "&", "quot": "\"", "apos": "'", "nbsp": " "}
+
+// entityRef decodes "&name;" or "&#NN;" at the start of s.
+func (d *Decoder) entityRef(s string) (string, int, bool) {
+	end := strings.IndexByte(s, ';')
+	if end < 2 || end > 64 {
+		return "", 0, false
+	}
+	name := s[1:end]
+	if name[0] == '#' {
+		var n int64
+		var err error
+		if len(name) > 1 && (name[1] == 'x' || name[1] == 'X') {
+			n, err = strconv.ParseInt(name[2:], 16, 32)
+		} else {
+			n, err = strconv.ParseInt(name[1:], 10, 32)
+		}
+		if err != nil || n <= 0 || n > 0x10FFFF {
+			return "", 0, false
+		}
+		return string(rune(n)), end + 1, true
+	}
+	for _, c := range name {
+		if !(c == '_' || c == '-' || c == '.' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z') {
+			return "", 0, false
+		}
+	}
+	key := strings.ToLower(name)
+	if v, ok := stdEntities[key]; ok {
+		return v, end + 1, true
+	}
+	if d.mxpOn {
+		if v, ok := d.ents[key]; ok {
+			return v, end + 1, true
+		}
+	}
+	return "", 0, false
+}
+
+// supported lists the MXP elements answered "+".
+var supported = []string{"a", "b", "bold", "br", "c", "color", "em", "expire", "font", "h", "h1", "h2", "h3", "h4", "h5", "h6", "high", "hr", "i", "italic", "nobr", "p", "reset", "s", "sbr", "send", "small", "strikeout", "strong", "support", "tt", "u", "underline", "v", "var", "version", "!attlist", "!element", "!entity"}
+
+func supports(asked []string) string {
+	var b strings.Builder
+	b.WriteString("<SUPPORTS")
+	if len(asked) == 0 {
+		for _, s := range supported {
+			b.WriteString(" +" + s)
+		}
+	} else {
+		for _, q := range asked {
+			tag := strings.ToLower(q)
+			if i := strings.IndexByte(tag, '.'); i >= 0 {
+				tag = tag[:i]
+			}
+			if slices.Contains(supported, tag) {
+				b.WriteString(" +" + strings.ToLower(q))
+			} else {
+				b.WriteString(" -" + strings.ToLower(q))
+			}
+		}
+	}
+	b.WriteString(">")
+	return b.String()
+}
