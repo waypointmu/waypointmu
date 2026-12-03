@@ -107,9 +107,10 @@ Scripts can raise events of their own to talk to each other.
 | call | does |
 |---|---|
 | `wpmu.fetch(url, opts)` | async: fetch an https address; resolves to `{text, sha256, fromCache}` |
+| `wpmu.http.request(url, opts)` | async: any HTTP method (`{method, headers, body, maxSize}`); resolves to `{status, reason, url, ok, headers, cookies, text}`, for a 404 too |
 | `wpmu.fs.read(path)`, `write(path, text)`, `list(path)`, `remove(path)` | async: the script's own files |
 
-`fetch` takes `{sha256, maxSize}` in `opts` to check what arrives. Downloads are cached. A package needs the `net:<host>` permission for each host it fetches from; your own scripts do not. Plain `http` is refused, except for a game on your own computer that you allowed for development.
+`fetch` takes `{sha256, maxSize}` in `opts` to check what arrives. Downloads are cached. A package needs the `net:<host>` permission for each host it fetches from; your own scripts do not. `http.request` asks you for that permission the first time a package reaches a host (once per host, however many requests are waiting); `fetch` needs it granted already. Plain `http` is refused, except for a game on your own computer that you allowed for development.
 
 The file calls work in the script's private folder, one per script per world. See [[Storing data]].
 

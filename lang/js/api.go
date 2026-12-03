@@ -85,6 +85,7 @@ var API = []APIEntry{
 	{"fs.list", Async, []string{"path"}},
 	{"fs.remove", Async, []string{"path"}},
 	{"fetch", Async, []string{"url", "opts"}},
+	{"http.request", Async, []string{"url", "opts"}},
 
 	{"perm.has", Sync, []string{"cap"}},
 	{"perm.request", Async, []string{"cap", "why"}},
@@ -694,6 +695,40 @@ func init() {
 					}
 					done(map[string]any{"text": string(res.Body), "sha256": res.SHA256, "fromCache": res.FromCache}, nil)
 				})
+		},
+		"http.request": func(r *Realm, a args, done func(any, error)) {
+			var o struct {
+				Method  string            `json:"method"`
+				Headers map[string]string `json:"headers"`
+				Body    string            `json:"body"`
+				MaxSize int64             `json:"maxSize"`
+			}
+			if len(a) > 1 {
+				if err := json.Unmarshal(a[1], &o); err != nil && string(a[1]) != "null" {
+					done(nil, fmt.Errorf("http.request: opts: %w", err))
+					return
+				}
+			}
+			req := fetch.Request{URL: a.str(0), Method: o.Method, Header: o.Headers, MaxSize: o.MaxSize}
+			if o.Body != "" {
+				req.Body = []byte(o.Body)
+			}
+			p := r.owner
+			if p.World == "" {
+				p.World = r.rt.world
+			}
+			r.rt.rs.gate().Do(p, req, "", nil, func(res fetch.Response, err error) {
+				if err != nil {
+					done(nil, err)
+					return
+				}
+				h := map[string]string{}
+				for _, x := range res.Headers {
+					h[x.Name] = x.Value
+				}
+				done(map[string]any{"status": res.Status, "reason": res.Reason, "url": res.URL, "ok": res.OK(),
+					"headers": h, "cookies": res.Cookies, "text": string(res.Body)}, nil)
+			})
 		},
 		"perm.request": func(r *Realm, a args, done func(any, error)) {
 			pm := r.rt.rs.o.Perm
