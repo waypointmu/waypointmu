@@ -811,7 +811,7 @@ its own docked window.
 ## Inventory
 
 <!-- inventory:begin -->
-663 functions: 97 phase 1, 197 phase 2, 45 with packages, 291 later, 33 never.
+663 functions: 97 phase 1, 194 phase 2, 50 with packages, 289 later, 33 never.
 
 | Function | Mudlet source | Status | Client API it maps to |
 |---|---|---|---|
@@ -974,11 +974,11 @@ its own docked window.
 | `getCustomEnvColorTable` | Mapper | phase 2 | the console palette's 16 ANSI colours as environments 257-272, a fresh profile's (envcolors.go); the mapper's own later |
 | `getFont` | UI | phase 2 | Options.FontMetrics / WindowSize (the cell on terminals) |
 | `getFontSize` | UI | phase 2 | Options.FontMetrics / WindowSize (the cell on terminals) |
-| `getImageSize` | UI | phase 2 | nil + message: the engine decodes no images (front ends do) |
+| `getImageSize` | UI | phase 2 | ui/img Read over the file area and Options.Resources (":/") |
 | `getLabelAccessibleName` | UI | phase 2 | element props label, role, live: what screen readers say (windows5.go) |
 | `getLabelAccessibleRole` | UI | phase 2 | element props label, role, live: what screen readers say (windows5.go) |
 | `getLabelLiveRegion` | UI | phase 2 | element props label, role, live: what screen readers say (windows5.go) |
-| `getLabelSizeHint` | UI | phase 2 | label node props: ui/qss style subset, runs, tip |
+| `getLabelSizeHint` | UI | phase 2 | ui/img document/image size, ui/qss margins; text by Options.FontMetrics |
 | `getLabelStyleSheet` | UI | phase 2 | label node props: ui/qss style subset, runs, tip |
 | `getLabelText` | UI | phase 2 | the Mudlet window model (windows.go) |
 | `getLabelToolTip` | UI | phase 2 | the Mudlet window model (windows.go) |
@@ -1002,7 +1002,6 @@ its own docked window.
 | `getWindowGeometry` | UI | phase 2 | the Mudlet window model (windows.go) |
 | `getWindowWrap` | UI | phase 2 | window console model -> console node (lines as runs) |
 | `hasFocus` | UI | phase 2 | accepted; approximated (14, UI: approximations) |
-| `hideToolBar` | UI | phase 2 | accepted; approximated (14, UI: approximations) |
 | `hideWindow` | UI | phase 2 | Mudlet window model -> ui/wm window mudlet (layer, px abs layout) |
 | `insertHTML` | core | phase 2 | the main console model: inserted at the cursor as text (Mudlet inserts it unparsed) |
 | `insertLink` | UI | phase 2 | Span.Link mudlet:<n> -> Layer.ActivateLink |
@@ -1014,7 +1013,7 @@ its own docked window.
 | `moveWindow` | UI | phase 2 | Mudlet window model -> ui/wm window mudlet (layer, px abs layout) |
 | `openUserWindow` | UI | phase 2 | ui/wm window mudlet:<name> (dock or float) with a console node |
 | `pasteWindow` | UI | phase 2 | window console model -> console node (lines as runs) |
-| `pauseMovie` | UI | phase 2 | label image (first frame); movie controls accepted |
+| `pauseMovie` | UI | phase 2 | the label's movie (frames, speed, state; getProfileStats gifs); front ends play the GIF |
 | `printCmdLine` | MudletObjects | phase 2 | head.InputLine (lua.InputHost; wpmu.input), named lines: cmdline nodes (cmdline.go) |
 | `raiseWindow` | UI | phase 2 | Mudlet window model -> ui/wm window mudlet (layer, px abs layout) |
 | `removeCmdLineBlacklist` | core | phase 2 | head.Completions of the input line (wpmu.input.unblock) |
@@ -1031,7 +1030,7 @@ its own docked window.
 | `resetSvgTransform` | UI | phase 2 | label image props imgRotate, imgShear, imgTint: drawn by the GUI, ignored by terminals (windows5.go) |
 | `resizeWindow` | UI | phase 2 | Mudlet window model -> ui/wm window mudlet (layer, px abs layout) |
 | `saveWindowLayout` | UI | phase 2 | user windows' places in <data>/mudlet/<world>/window-layout.json (layout.go) |
-| `scaleMovie` | UI | phase 2 | label image (first frame); movie controls accepted |
+| `scaleMovie` | UI | phase 2 | the label's movie (frames, speed, state; getProfileStats gifs); front ends play the GIF |
 | `scrollDown` | UI | phase 2 | console scroll position, through scrollTo (windows5.go) |
 | `scrollingActive` | UI | phase 2 | window console model -> console node (lines as runs) |
 | `scrollTo` | UI | phase 2 | window console model -> console node (lines as runs) |
@@ -1046,7 +1045,6 @@ its own docked window.
 | `setBorderRight` | UI | phase 2 | layer node inset / bg (front ends reserve the margin) |
 | `setBorderSizes` | UI | phase 2 | layer node inset / bg (front ends reserve the margin) |
 | `setBorderTop` | UI | phase 2 | layer node inset / bg (front ends reserve the margin) |
-| `setButtonStyleSheet` | UI | phase 2 | accepted; approximated (14, UI: approximations) |
 | `setClipboardText` | UI | phase 2 | the system clipboard (Options.Clipboard: Wails in the GUI, the OS clipboard or OSC 52 in wpmu) |
 | `setCmdLineAction` | UI | phase 2 | cmdline node; submit -> Layer.UIEvent (action or Send) |
 | `setCmdLineStyleSheet` | UI | phase 2 | cmdline node; submit -> Layer.UIEvent (action or Send) |
@@ -1075,12 +1073,12 @@ its own docked window.
 | `setLabelToolTip` | UI | phase 2 | label node props: ui/qss style subset, runs, tip |
 | `setLabelWheelCallback` | UI | phase 2 | label node On -> ui.Event -> Layer.UIEvent |
 | `setLink` | UI | phase 2 | Span.Link mudlet:<n> -> Layer.ActivateLink |
-| `setLinkStyle` | UI | phase 2 | label node props: ui/qss style subset, runs, tip |
+| `setLinkStyle` | UI | phase 2 | ui/qss LinkStyler (the label's html prop) |
 | `setMainWindowSize` | UI | phase 2 | accepted; approximated (14, UI: approximations) |
 | `setMiniConsoleFontSize` | UI | phase 2 | Options.FontMetrics / WindowSize (the cell on terminals) |
-| `setMovie` | UI | phase 2 | label image (first frame); movie controls accepted |
-| `setMovieFrame` | UI | phase 2 | label image (first frame); movie controls accepted |
-| `setMovieSpeed` | UI | phase 2 | label image (first frame); movie controls accepted |
+| `setMovie` | UI | phase 2 | ui/img Movie (GIF frames, size) over the file area; the label's image prop |
+| `setMovieFrame` | UI | phase 2 | the label's movie (frames, speed, state; getProfileStats gifs); front ends play the GIF |
+| `setMovieSpeed` | UI | phase 2 | the label's movie (frames, speed, state; getProfileStats gifs); front ends play the GIF |
 | `setPopup` | UI | phase 2 | Span.Link mudlet:<n> -> Layer.ActivateLink |
 | `setProfileStyleSheet` | UI | phase 2 | accepted; approximated (14, UI: approximations) |
 | `setSaveCommandHistory` | core | phase 2 | per command line flag in the layer; the commandLineHistorySaveSize setting |
@@ -1102,9 +1100,8 @@ its own docked window.
 | `setWindowWrap` | UI | phase 2 | window console model -> console node (lines as runs) |
 | `setWindowWrapHangingIndent` | UI | phase 2 | window console model -> console node (lines as runs) |
 | `setWindowWrapIndent` | UI | phase 2 | window console model -> console node (lines as runs) |
-| `showToolBar` | UI | phase 2 | accepted; approximated (14, UI: approximations) |
 | `showWindow` | UI | phase 2 | Mudlet window model -> ui/wm window mudlet (layer, px abs layout) |
-| `startMovie` | UI | phase 2 | label image (first frame); movie controls accepted |
+| `startMovie` | UI | phase 2 | the label's movie (frames, speed, state; getProfileStats gifs); front ends play the GIF |
 | `timeStampsEnabled` | UI | phase 2 | window console model -> console node (lines as runs) |
 | `windowType` | UI | phase 2 | the Mudlet window registry: main, label, miniconsole, userwindow, buffer, commandline, scrollbox, textedit |
 | `windowVisible` | UI | phase 2 | the Mudlet window model (windows.go) |
@@ -1128,6 +1125,7 @@ its own docked window.
 | `getScript` | MudletObjects | packages | pkg/itemtree Tree (the profile's and packages' item trees): Find |
 | `getStopWatchBrokenDownTime` | MudletObjects | packages | core.StopWatches |
 | `getStopWatches` | MudletObjects | packages | core.StopWatches |
+| `hideToolBar` | UI | packages | pkg/itemtree button items: Active (ActionUnit::setToolBarActive) |
 | `installModule` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
 | `installPackage` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
 | `isAncestorsActive` | core | packages | pkg/itemtree Tree (the profile's and packages' item trees): Get, Item.Ancestors |
@@ -1144,6 +1142,7 @@ its own docked window.
 | `reloadModule` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
 | `saveProfile` | core | packages | pkg/itemtree Tree (the profile's and packages' item trees): WriteXML to /profile |
 | `setButtonState` | MudletObjects | packages | permanent items (items.go), owned by their package |
+| `setButtonStyleSheet` | UI | packages | pkg/itemtree button items: CSS |
 | `setModuleInfo` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
 | `setModulePriority` | core | packages | pkg/mpkg Record.Priority, Manager.SetPriority |
 | `setPackageInfo` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
@@ -1151,6 +1150,9 @@ its own docked window.
 | `setStopWatchName` | MudletObjects | packages | core.StopWatches |
 | `setStopWatchPersistence` | MudletObjects | packages | core.StopWatches (kept for the session) |
 | `setTriggerStayOpen` | MudletObjects | packages | permanent items (items.go), owned by their package |
+| `showToolBar` | UI | packages | pkg/itemtree button items: Active (ActionUnit::setToolBarActive) |
+| `tempButton` | MudletObjects | packages | pkg/itemtree Tree: Add (a button in a toolbar or menu) |
+| `tempButtonToolbar` | MudletObjects | packages | pkg/itemtree Tree: Add (a button folder, shown as a docked toolbar) |
 | `tempKey` | MudletObjects | packages | permanent items (items.go), owned by their package |
 | `uninstallModule` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
 | `uninstallPackage` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
@@ -1417,8 +1419,6 @@ its own docked window.
 | `stt.toggle` | SpeechToText | later | speech.Manager through mudlet.STT (stt.go, doc 18); these stubs answer without it |
 | `stt.unloadLibrary` | SpeechToText | later | speech.Manager through mudlet.STT (stt.go, doc 18); these stubs answer without it |
 | `tempAnsiColorTrigger` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
-| `tempButton` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
-| `tempButtonToolbar` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `tempColorTrigger` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `tempComplexRegexTrigger` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `ttsClearQueue` | TextToSpeech | later | none yet (OS speech, gated) |

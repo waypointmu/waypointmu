@@ -32,6 +32,10 @@ func mudletArgErrors(name string, f glua.LGFunction) glua.LGFunction {
 							msg := string(s)
 							ae.Object = glua.LString(msg[:loc[0]] + name + ": bad argument #" + msg[loc[2]:loc[3]] +
 								" type (" + msg[loc[4]:loc[5]] + "!)")
+						} else if i := strings.Index(string(s), ": "+name+": bad argument #"); i > 0 && !strings.Contains(string(s)[:i], " ") {
+							// Mudlet's own checks raise with lua_error, which adds no position:
+							// L.RaiseError's "chunk:line: " goes
+							ae.Object = glua.LString(string(s)[i+2:])
 						}
 					}
 				}

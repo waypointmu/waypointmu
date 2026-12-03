@@ -24,16 +24,19 @@ func (m *Layer) labelNamed(name string) *mwin {
 	return nil
 }
 
-// labelActsAsButton is TLabelModel::actsAsButton: forced by setLabelAccessibleRole, else a label
-// with a click callback that does not pass clicks through.
+// labelActsAsButton is TLabelModel::actsAsButton: never a label that passes clicks through;
+// else forced by setLabelAccessibleRole, else a label with a click or release callback.
 func (w *mwin) labelActsAsButton() bool {
+	if w.clickthrough {
+		return false
+	}
 	switch w.accRole {
 	case "button":
 		return true
 	case "text":
 		return false
 	}
-	return w.cbs["click"] != nil && !w.clickthrough
+	return w.cbs["click"] != nil || w.cbs["release"] != nil
 }
 
 func (m *Layer) installWindows5() {

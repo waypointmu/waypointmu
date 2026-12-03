@@ -535,31 +535,6 @@ func (m *Layer) installPackages() {
 		L.Push(glua.LFalse)
 		return 1
 	})
-	m.fn("getButtonState", func(L *glua.LState) int {
-		name := L.CheckString(1)
-		state, found := false, false
-		m.permNamed("button", name, func(p *pitem) {
-			if !found {
-				state, found = p.push, true
-			}
-		})
-		if !found {
-			L.Push(glua.LNil)
-			L.Push(glua.LString(fmt.Sprintf("button %q not found", name)))
-			return 2
-		}
-		// TAction's mButtonState (a boolean, as Mudlet 5 answers it)
-		L.Push(glua.LBool(state))
-		return 1
-	})
-	m.fn("setButtonState", func(L *glua.LState) int {
-		name := L.CheckString(1)
-		on := L.ToBool(2)
-		found := m.permNamed("button", name, func(p *pitem) { p.push = on })
-		m.markDirty()
-		L.Push(glua.LBool(found))
-		return 1
-	})
 	m.fn("setTriggerStayOpen", func(L *glua.LState) int {
 		name := L.CheckString(1)
 		n := L.CheckInt(2)
@@ -695,6 +670,11 @@ func (m *Layer) buttonEvent(id, world string) bool {
 			cmd = hit.it.ButtonDown
 		}
 		m.markDirty()
+		// getButtonState() with no arguments: TConsoleModel::mButtonState, 2 down, 1 up
+		m.ws.buttonState = 0
+		if hit.push {
+			m.ws.buttonState = 1
+		}
 	}
 	if hit.code != nil {
 		_, _ = m.r.Call(lua.CallHandler, hit.owner, world, hit.code)

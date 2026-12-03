@@ -121,8 +121,10 @@ type winState struct {
 	mainBg    *qss.Color
 	mainImage string // setBackgroundImage on the main console (kept, not drawn)
 	toolbars  map[string]bool
-	dirty     bool
-	resized   [2]int // the last main window size raised as sysWindowResizeEvent
+	// buttonState is the last clicked push-down button's state, 1 down (getButtonState())
+	buttonState int
+	dirty       bool
+	resized     [2]int // the last main window size raised as sysWindowResizeEvent
 }
 
 func newWinState() winState {
@@ -394,15 +396,23 @@ func (m *Layer) installWindows() {
 		y := intArg(L, "createLabel", s+2, "label y-coordinate")
 		w := intArg(L, "createLabel", s+3, "label width")
 		h := intArg(L, "createLabel", s+4, "label height")
-		fill := true
-		if L.GetTop() >= s+5 {
-			if b, ok := L.Get(s + 5).(glua.LBool); ok {
-				fill = bool(b)
-			} else if n, ok := L.Get(s + 5).(glua.LNumber); ok {
-				fill = n != 0
+		// fillBackground (required) and clickthrough: a boolean or a number (0/1)
+		flag := func(n int, what string) bool {
+			switch v := L.Get(n).(type) {
+			case glua.LBool:
+				return bool(v)
+			case glua.LNumber:
+				return int64(v) != 0
+			case glua.LString:
+				if f, ok := numberOf(v); ok {
+					return int64(f) != 0
+				}
 			}
+			argError(L, "createLabel: bad argument #%d type (label %s as boolean/number (0/1) expected, got %s!)", n, what, L.Get(n).Type().String())
+			return false
 		}
-		through := L.GetTop() >= s+6 && L.ToBool(s+6)
+		fill := flag(s+5, "fillBackground")
+		through := L.GetTop() >= s+6 && flag(s+6, "clickthrough")
 		if isMain(parent) {
 			parent = ""
 		}
@@ -479,39 +489,6 @@ func (m *Layer) installWindows() {
 		w.hidden = true
 		return pushTrue(L)
 	})
-	// openUserWindow(name[, loadLayout[, autoDock[, area]]])
-	m.fn("openUserWindow", func(L *glua.LState) int {
-		if L.Get(1).Type() != glua.LTString {
-			L.RaiseError("openUserWindow: bad argument #1 type (name as string expected, got %s!)", L.Get(1).Type().String())
-		}
-		name := L.CheckString(1)
-		area := strings.ToLower(L.OptString(4, ""))
-		if old := m.win(name); old != nil {
-			if old.kind == kLabel {
-				return warn(L, false, "label with the name '%s' already exists", name)
-			}
-			if old.kind != kUser {
-				return warn(L, false, "userwindow '%s' already exists", name)
-			}
-			old.hidden = false
-			if area != "" {
-				old.dock = area
-			}
-			m.markDirty()
-			return pushTrue(L)
-		}
-		w := m.newWin(name, kUser, "", 0, 0, 320, 240)
-		w.title = name
-		w.dock = area
-		if area == "" {
-			w.dock = "right"
-		}
-		if L.GetTop() < 2 || L.ToBool(2) || L.Get(2) == glua.LNil {
-			m.restorePlace(w) // where saveWindowLayout last saw it
-		}
-		m.userWindowResized(w)
-		return pushTrue(L)
-	})
 
 	// ------------------------------------------------------------ deletion
 	del := func(fn, what string, kinds ...string) {
@@ -552,16 +529,6 @@ func (m *Layer) installWindows() {
 	del("deleteCommandLine", "command line", kCmdLine)
 	del("deleteScrollBox", "scroll box", kScroll)
 	del("deleteTextEdit", "text edit", kTextEdit)
-	m.fn("closeUserWindow", func(L *glua.LState) int {
-		name := strArg(L, "closeUserWindow", 1, "name")
-		w := m.win(name)
-		if w == nil || w.kind != kUser {
-			return warn(L, false, "user window '%s' not found", name)
-		}
-		w.hidden = true
-		m.markDirty()
-		return pushTrue(L)
-	})
 
 	m.fn("windowType", func(L *glua.LState) int {
 		name := L.CheckString(1)
@@ -637,57 +604,6 @@ func (m *Layer) installWindows() {
 		}
 		L.Push(glua.LBool(m.shown(w)))
 		return 1
-	})
-	zop := func(fn string, top bool) {
-		m.fn(fn, func(L *glua.LState) int {
-			name := strArg(L, fn, 1, "name")
-			w := m.win(name)
-			if w == nil {
-				return notFound(L, name)
-			}
-			if top {
-				m.ws.z++
-				w.z = m.ws.z
-			} else {
-				lo := 0
-				for _, o := range m.ws.wins {
-					lo = min(lo, o.z)
-				}
-				w.z = lo - 1
-			}
-			m.markDirty()
-			return pushTrue(L)
-		})
-	}
-	zop("raiseWindow", true)
-	zop("lowerWindow", false)
-	// setWindow(parent, name[, x, y, show]): moves an element into another window.
-	m.fn("setWindow", func(L *glua.LState) int {
-		parent := L.CheckString(1)
-		if L.Get(2).Type() != glua.LTString {
-			L.RaiseError("setWindow: bad argument #2 type (element name as string expected, got %s!)", L.Get(2).Type().String())
-		}
-		name := L.CheckString(2)
-		w := m.win(name)
-		if w == nil {
-			return warn(L, false, "element '%s' not found", name)
-		}
-		if isMain(parent) {
-			parent = ""
-		} else if m.parentMissing(parent) {
-			return warn(L, false, "window '%s' not found", parent)
-		}
-		if parent == name {
-			return warn(L, false, "cannot put '%s' into itself", name)
-		}
-		w.parent = parent
-		if L.GetTop() > 2 {
-			w.x = intArg(L, "setWindow", 3, "x-coordinate")
-			w.y = intArg(L, "setWindow", 4, "y-coordinate")
-			w.hidden = !L.ToBool(5)
-		}
-		m.markDirty()
-		return pushTrue(L)
 	})
 	m.fn("getWindowGeometry", func(L *glua.LState) int {
 		name := strArg(L, "getWindowGeometry", 1, "window name")
@@ -904,45 +820,6 @@ func (m *Layer) installWindows() {
 			return pushTrue(L)
 		})
 	}
-	// ------------------------------------------------------------ user windows
-	m.fn("setUserWindowTitle", func(L *glua.LState) int {
-		name := L.CheckString(1)
-		w := m.win(name)
-		if w == nil || w.kind != kUser {
-			return warn(L, false, "user window name '%s' not found", name)
-		}
-		w.title = L.OptString(2, "")
-		if w.title == "" {
-			w.title = name
-		}
-		m.markDirty()
-		return pushTrue(L)
-	})
-	m.fn("getUserWindowTitle", func(L *glua.LState) int {
-		w := m.win(L.CheckString(1))
-		if w == nil || w.kind != kUser {
-			return warn(L, false, "user window name '%s' not found", L.CheckString(1))
-		}
-		L.Push(glua.LString(w.title))
-		return 1
-	})
-	m.fn("setUserWindowStyleSheet", func(L *glua.LState) int {
-		w := m.win(L.CheckString(1))
-		if w == nil || w.kind != kUser {
-			return warn(L, false, "user window name '%s' not found", L.CheckString(1))
-		}
-		w.uwSheet = L.CheckString(2)
-		m.markDirty()
-		return pushTrue(L)
-	})
-	m.fn("getUserWindowStyleSheet", func(L *glua.LState) int {
-		w := m.win(L.CheckString(1))
-		if w == nil || w.kind != kUser {
-			return warn(L, false, "user window name '%s' not found", L.CheckString(1))
-		}
-		L.Push(glua.LString(w.uwSheet))
-		return 1
-	})
 
 	// ------------------------------------------------------------ command lines
 	cmdline := func(name string) *mwin {
@@ -1172,26 +1049,8 @@ func (m *Layer) installWindows() {
 	})
 
 	// ------------------------------------------------------------ application-wide
-	m.fn("setAppStyleSheet", func(L *glua.LState) int {
-		m.ws.appSheet = L.OptString(1, "")
-		return pushTrue(L)
-	})
-	m.fn("setProfileStyleSheet", func(L *glua.LState) int {
-		m.ws.profSheet = L.OptString(1, "")
-		return pushTrue(L)
-	})
-	m.fn("setButtonStyleSheet", func(L *glua.LState) int {
-		// toolbar buttons (permanent button trees) are later work; the sheet is accepted
-		return pushTrue(L)
-	})
-	m.fn("showToolBar", func(L *glua.LState) int {
-		m.ws.toolbars[L.CheckString(1)] = true
-		return pushTrue(L)
-	})
-	m.fn("hideToolBar", func(L *glua.LState) int {
-		m.ws.toolbars[L.CheckString(1)] = false
-		return pushTrue(L)
-	})
+	// setAppStyleSheet, setProfileStyleSheet: userwin.go; setButtonStyleSheet, showToolBar,
+	// hideToolBar: toolbars.go
 	m.fn("getClipboardText", func(L *glua.LState) int {
 		if cb := m.opts.Clipboard; cb != nil {
 			s, ok := cb.ClipboardText()
