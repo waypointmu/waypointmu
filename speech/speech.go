@@ -561,6 +561,9 @@ func (m *Manager) SetSensitivity(s Sensitivity) error {
 	return nil
 }
 
+// SetLanguage sets the recognition language ("" = the system's) from the next capture on.
+func (m *Manager) SetLanguage(lang string) { m.o.Language = lang }
+
 // Sensitivity is the current mode.
 func (m *Manager) Sensitivity() Sensitivity { return m.sensitivity }
 
