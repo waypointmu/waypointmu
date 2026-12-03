@@ -24,7 +24,7 @@ var update = flag.Bool("update", false, "rewrite the golden files (spec results,
 // specTimeout is how long one test (or one setup or teardown step) of a spec file may run before
 // it is stopped and recorded as failed ($MUDLET_SPEC_TIMEOUT overrides, e.g. "5s"). A spec that
 // waits on behaviour we stub must fail, not hang the suite.
-const specTimeout = 20 * time.Second
+const specTimeout = 5 * time.Second
 
 // Areas of Mudlet's spec files (testdata/mudlet-lua/tests). The claimed areas are what the layer
 // implements: their results must not regress. The others need work not done yet (the mapper, the
@@ -133,7 +133,7 @@ func runSpecFile(t testing.TB, file string) []specResult {
 	timeout := specTimeoutValue()
 	loop := core.NewLoop(core.LoopOptions{})
 	defer func() { _ = loop.Close() }()
-	rt, m, _ := newTestLayer(t, func(o *lua.Options) {
+	rt, m, _ := newTestLayerMode(t, true, func(o *lua.Options) {
 		o.Watchdog = loop.Watchdog()
 		lim := core.CallLimits{Hard: timeout}
 		o.Limits = lua.Limits{Handler: lim, Alias: lim, Load: lim}
@@ -255,10 +255,11 @@ func TestSpecs(t *testing.T) {
 			names = append(names, b)
 		}
 	}
-	// Files run in parallel, each in its own layer; results are put back in file order.
+	// Files run one at a time, each in its own layer: the heap budget is measured on the whole
+	// process, so files run side by side trip each other's heavy tests.
 	byFile := make([][]specResult, len(names))
 	var wg sync.WaitGroup
-	sem := make(chan struct{}, 8)
+	sem := make(chan struct{}, 1)
 	for i, f := range names {
 		wg.Add(1)
 		go func() {
@@ -276,6 +277,13 @@ func TestSpecs(t *testing.T) {
 	report(t, all)
 	golden := "testdata/spec-results.txt"
 	got := resultLines(all)
+	if out := os.Getenv("MUDLET_SPEC_RESULTS"); out != "" {
+		// the result lines of this run, for a driver that runs files in separate processes
+		if err := os.WriteFile(out, []byte(got), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
 	old, err := os.ReadFile(golden)
 	if err != nil && !*update {
 		t.Fatalf("%v (run with -update to record)", err)

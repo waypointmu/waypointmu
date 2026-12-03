@@ -273,6 +273,26 @@ func (m *Layer) nodeOf(w *mwin) *ui.Node {
 		if w.tip != "" {
 			n.Props["tip"] = w.tip
 		}
+		if w.accName != "" {
+			n.Props["label"] = w.accName
+		}
+		if w.accRole != "" {
+			n.Props["role"] = w.accRole
+		} else if w.cbs["click"] != nil && !w.clickthrough {
+			n.Props["role"] = "button"
+		}
+		if w.live == "polite" || w.live == "assertive" {
+			n.Props["live"] = w.live
+		}
+		if w.svgRot != 0 {
+			n.Props["imgRotate"] = w.svgRot
+		}
+		if w.svgShear != [2]float64{} {
+			n.Props["imgShear"] = []ui.Value{w.svgShear[0], w.svgShear[1]}
+		}
+		if w.svgTint != nil {
+			n.Props["imgTint"] = w.svgTint.Hex()
+		}
 		if w.cursor != "" {
 			n.Props["cursor"] = w.cursor
 		}

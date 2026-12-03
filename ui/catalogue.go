@@ -48,6 +48,8 @@ var commonProps = []PropSpec{
 	{Name: "tone", Kind: KindString, Enum: []string{"ok", "warn", "alert", "accent", "dim"}},
 	{Name: "tip", Kind: KindString}, {Name: "show_if", Kind: KindString},
 	{Name: "style", Kind: KindObject}, {Name: "a11y", Kind: KindObject},
+	// live: a screen reader announces changes to the element's text (ARIA live regions)
+	{Name: "live", Kind: KindString, Enum: []string{"off", "polite", "assertive"}},
 }
 
 // Events every node accepts: the context menu (on.menu).

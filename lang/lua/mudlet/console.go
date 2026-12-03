@@ -334,20 +334,29 @@ func (c *console) moveCursorEnd() {
 	c.cursor = point{len(l.cells), c.last()}
 }
 
+// As Mudlet 5.x does (ConsoleEdges_spec): a forward range [from, to) and a reversed one, read
+// downward from from to just above to, both clipped to the lines the buffer holds, so any int
+// range is cheap and a range outside the buffer is empty.
 func (c *console) getLines(from, to int) []string {
-	delta := from - to
-	if delta < 0 {
-		delta = -delta
-	}
-	out := make([]string, 0, delta)
-	for i := 0; i < delta; i++ {
-		if l := c.line(from + i); l != nil {
-			out = append(out, l.text())
-		} else {
-			out = append(out, "")
+	lo, hi := c.base, c.last()
+	var out []string
+	if from <= to {
+		for y := max(from, lo); y < to && y <= hi; y++ {
+			out = append(out, c.lineText(y))
 		}
+		return out
+	}
+	for y := min(from, hi); y > to && y >= lo; y-- {
+		out = append(out, c.lineText(y))
 	}
 	return out
+}
+
+func (c *console) lineText(y int) string {
+	if l := c.line(y); l != nil {
+		return l.text()
+	}
+	return ""
 }
 
 // spansOf converts cells to wire spans (adjacent cells of one format merge).

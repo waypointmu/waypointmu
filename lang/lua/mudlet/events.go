@@ -69,6 +69,7 @@ func (m *Layer) installEvents() {
 // runs as its own call; an error in one is reported and the others still run.
 func (m *Layer) raiseEvent(world string, args []glua.LValue) {
 	name := args[0].String()
+	m.noteEvent(args)
 	run := func(list []handler) {
 		for _, h := range list {
 			if h.script != nil && (h.script.removed || !h.script.active()) {

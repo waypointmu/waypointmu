@@ -117,6 +117,12 @@ const testLib = "testdata/mudlet-lua"
 // newTestLayer builds a runtime with the Mudlet layer over the pinned library and a temp /profile.
 // Each tune may change the runtime's options (the spec runner adds a watchdog).
 func newTestLayer(t testing.TB, tune ...func(*lua.Options)) (*lua.Runtime, *Layer, *fakeHost) {
+	return newTestLayerMode(t, false, tune...)
+}
+
+// newTestLayerMode is newTestLayer with Mudlet's test mode on or off (pumpEvents and
+// waitForEvent advance the fake clock).
+func newTestLayerMode(t testing.TB, testMode bool, tune ...func(*lua.Options)) (*lua.Runtime, *Layer, *fakeHost) {
 	t.Helper()
 	h := newFakeHost()
 	home, err := vfs.NewDir(filepath.Join(t.TempDir(), "profile"), vfs.Options{Create: true})
@@ -130,7 +136,7 @@ func newTestLayer(t testing.TB, tune ...func(*lua.Options)) (*lua.Runtime, *Laye
 	}
 	rt := lua.New(h, o)
 	t.Cleanup(rt.Close)
-	m := New(Options{World: "w", Dir: testLib, Home: home})
+	m := New(Options{World: "w", Dir: testLib, Home: home, TestMode: testMode, Pump: h.advance})
 	if err := rt.Use(m); err != nil {
 		t.Fatalf("install: %v\nlogs:\n%s", err, strings.Join(h.logs, "\n"))
 	}

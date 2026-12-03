@@ -23,7 +23,10 @@ func init() {
 	}
 	// label: runs are lines of styled text (qss.RunsValue per line) shown instead of text when set;
 	// html is the text as the script gave it; valign places the block.
-	extend("label", []PropSpec{p("runs", L), p("html", S), enum("valign", "top", "middle", "bottom"), p("cursor", S)},
+	// imgRotate (degrees), imgShear ([x, y]) and imgTint ("#rrggbb") transform an SVG image
+	// (Mudlet 5.x setSvgRotation, setSvgShear, setSvgTint); the GUI draws them, terminals ignore them.
+	extend("label", []PropSpec{p("runs", L), p("html", S), enum("valign", "top", "middle", "bottom"), p("cursor", S),
+		p("imgRotate", N), p("imgShear", L), p("imgTint", S)},
 		"dblclick", "release", "move", "wheel")
 	// console: lines may also be lists of runs; bg is the console's background; size its font
 	// size in pt.

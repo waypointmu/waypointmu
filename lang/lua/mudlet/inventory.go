@@ -66,12 +66,20 @@ func inventoryCounts() (p1, p2, pk, lt, nv int) {
 func (m *Layer) installStubs() {
 	L := m.L
 	m.stubs = map[string]bool{}
-	mmcp := L.NewTable()
-	m.env.RawSetString("mmcp", mmcp)
+	// Mudlet's function tables (mmcp, stt): created here, filled by the wrappers and the stubs
+	tables := map[string]*glua.LTable{}
 	for _, f := range inventory {
 		tbl, name := m.env, f.name
-		if rest, ok := strings.CutPrefix(f.name, "mmcp."); ok {
-			tbl, name = mmcp, rest
+		if tname, rest, ok := strings.Cut(f.name, "."); ok {
+			t := tables[tname]
+			if t == nil {
+				if t, _ = m.env.RawGetString(tname).(*glua.LTable); t == nil {
+					t = L.NewTable()
+					m.env.RawSetString(tname, t)
+				}
+				tables[tname] = t
+			}
+			tbl, name = t, rest
 		}
 		if f.status == phase1 || f.status == phase2 || f.status == pkgs {
 			continue
@@ -81,7 +89,7 @@ func (m *Layer) installStubs() {
 		}
 		var msg string
 		if f.status == later {
-			msg = f.name + ": not supported yet in WaypointMU (Mudlet compatibility phase 2)"
+			msg = f.name + ": not supported yet in WaypointMU"
 		} else {
 			msg = f.name + ": not available in WaypointMU (" + f.api + ")"
 		}

@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/itsnotyoutoday/waypointmu/lang/lua"
 	"github.com/itsnotyoutoday/waypointmu/swp/proto"
@@ -20,7 +21,7 @@ import (
 
 // MudletVersion is the Mudlet release the vendored library and this layer are tested against
 // (getMudletVersion). It is the release tag the mudlet-lua library is pinned to.
-const MudletVersion = "4.22.0"
+const MudletVersion = "5.1.2"
 
 // HomeDir is what getMudletHomeDir returns: the world's Mudlet file area in the virtual file
 // system (07-lua-mudlet.md, "The virtual home").
@@ -83,6 +84,13 @@ type Options struct {
 	// Breach reports a limit hit (the client counts breaches: three in a minute turns the
 	// world's scripts off).
 	Breach func(what string)
+	// TestMode is Mudlet's MUDLET_TEST_MODE, for running Mudlet's own specs: os.getenv sees
+	// MUDLET_TEST_MODE, and waitForEvent, pumpEvents and rearmLazyGlobals work (with Pump).
+	// Never set for a world.
+	TestMode bool
+	// Pump advances the host by d, running the timers and events due (test mode: the spec
+	// harness's clock). Nil: pumpEvents and waitForEvent answer that they need test mode.
+	Pump func(d time.Duration)
 }
 
 // CheckDir reports whether dir holds the mudlet-lua library.
@@ -128,7 +136,8 @@ type Layer struct {
 	aliasDepth, trigDepth     int
 	aliasStopped, feedStopped bool
 	curTrig                   string
-	caps                      *capture // the last match, for selectCaptureGroup
+	waits                     []*eventWait // waitForEvent calls in progress (test mode)
+	caps                      *capture     // the last match, for selectCaptureGroup
 	timers                    map[int]*mtimer
 	nextTimer                 int
 	handlers                  map[string][]handler // C-level handlers: event -> function or function name, with owner
@@ -229,6 +238,8 @@ func (m *Layer) Install(r *lua.Runtime) error {
 	m.installEvents()
 	m.installSystem()
 	m.installWindows()
+	m.installWindows5()
+	m.installTestMode()
 	m.installLinks()
 	m.installPackages()
 	m.installLimits()

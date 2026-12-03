@@ -55,9 +55,20 @@ type mwin struct {
 	clickthrough bool
 	tip          string
 	cursor       string
-	image        string                     // setBackgroundImage / setMovie
-	cbs          map[string]*glua.LFunction // click, dblclick, release, move, wheel, enter, leave
-	linkStyle    [2]string
+	image        string // setBackgroundImage / setMovie
+	movie        bool   // image came from setMovie
+	// accessibility (Mudlet 5.x): the name a screen reader says (setLabelAccessibleName; ""
+	// falls back to the text, then the tooltip), the role forced by setLabelAccessibleRole
+	// ("button", "text", or "" to decide by the click callbacks) and the live region
+	// ("off", "polite", "assertive")
+	accName, accRole, live string
+	// SVG transforms of the label's image (setSvgRotation, setSvgShear, setSvgTint): drawn by
+	// the GUI, ignored by terminals
+	svgRot    float64
+	svgShear  [2]float64
+	svgTint   *qss.Color
+	cbs       map[string]*glua.LFunction // click, dblclick, release, move, wheel, enter, leave
+	linkStyle [2]string
 
 	// consoles and the rest
 	bg         *qss.Color // setBackgroundColor
@@ -1193,7 +1204,7 @@ func (m *Layer) installWindows() {
 	m.fn("resetBackgroundImage", func(L *glua.LState) int {
 		name := L.OptString(1, "")
 		if w := m.win(name); w != nil {
-			w.image = ""
+			w.image, w.movie = "", false
 			m.markDirty()
 		} else if !isMain(name) {
 			return notFound(L, name)
@@ -1208,7 +1219,7 @@ func (m *Layer) installWindows() {
 		if w == nil || w.kind != kLabel {
 			return warn(L, false, "label '%s' not found", name)
 		}
-		w.image = L.CheckString(2)
+		w.image, w.movie = L.CheckString(2), true
 		m.markDirty()
 		return pushTrue(L)
 	})
