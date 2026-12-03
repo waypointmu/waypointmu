@@ -94,6 +94,25 @@ func TestQuiesceHoldsInputAndOutputUntilResume(t *testing.T) {
 	waitFor(t, "send after resume", func() bool { return sent(r.fb) == "send s before,send s during,send s after" })
 }
 
+// A client whose handshake completes while the server is handing its clients over (a restart) is
+// told "busy" and to connect again: not "rate_limited", which reads as a lockout.
+func TestJoinWhileQuiescedIsBusyNotRateLimited(t *testing.T) {
+	r := newRig(t, nil)
+	if dropped := r.srv.Quiesce(time.Second, nil); len(dropped) != 0 {
+		t.Fatalf("dropped %v", dropped)
+	}
+	_, err := r.dial(ClientOptions{DeviceName: "late"})
+	if err == nil || !strings.Contains(err.Error(), "busy") || !strings.Contains(err.Error(), "restarting") {
+		t.Fatalf("joining a quiesced server: %v", err)
+	}
+	r.srv.Resume()
+	c, err := r.dial(ClientOptions{DeviceName: "late"})
+	if err != nil {
+		t.Fatalf("after Resume: %v", err)
+	}
+	c.Close()
+}
+
 // The client carries on over the same connection with a second server that adopts it, and the first
 // server says nothing on the connection when it lets go.
 func TestExportAdoptCarriesTheConnection(t *testing.T) {

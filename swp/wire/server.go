@@ -126,6 +126,19 @@ func (s *Server) NumClients() int {
 	return len(s.clients)
 }
 
+// refuseLocked says why a newly authenticated client cannot join now ("" when it can). Call with mu.
+func (s *Server) refuseLocked() (code, why string) {
+	switch {
+	case s.quiesced:
+		return proto.ErrBusy, "the server is restarting; connect again in a moment"
+	case s.closed:
+		return proto.ErrBusy, "the server is shutting down"
+	case len(s.clients) >= s.cfg.MaxClients:
+		return proto.ErrRateLimited, "too many clients"
+	}
+	return "", ""
+}
+
 // Close drops every client and waits for their goroutines.
 func (s *Server) Close() {
 	s.mu.Lock()
@@ -390,9 +403,12 @@ func (s *Server) serveWS(w http.ResponseWriter, r *http.Request) {
 		c.offer = hello.Offer
 	}
 	s.mu.Lock()
-	if s.closed || s.quiesced || len(s.clients) >= s.cfg.MaxClients {
+	// A client whose handshake finishes while the server is handing its clients over (Quiesce, for a
+	// restart) or closing cannot join: it is told "busy" and to connect again, not "rate_limited",
+	// which means a lockout and was what it got before.
+	if code, why := s.refuseLocked(); code != "" {
 		s.mu.Unlock()
-		fail(proto.ErrRateLimited, "too many clients")
+		fail(code, why)
 		return
 	}
 	s.clients[c.id] = c
