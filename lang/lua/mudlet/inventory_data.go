@@ -299,7 +299,7 @@ var inventory = []fn{
 	{"setAreaName", "Mapper", later, "store: mapper data API (Q-LUA6); map widget later"},
 	{"roomLocked", "Mapper", later, "store: mapper data API (Q-LUA6); map widget later"},
 	{"setCustomEnvColor", "Mapper", later, "store: mapper data API (Q-LUA6); map widget later"},
-	{"getCustomEnvColorTable", "Mapper", later, "store: mapper data API (Q-LUA6); map widget later"},
+	{"getCustomEnvColorTable", "Mapper", phase2, "the console palette's 16 ANSI colours as environments 257-272, a fresh profile's (envcolors.go); the mapper's own later"},
 	{"setRoomEnv", "Mapper", later, "store: mapper data API (Q-LUA6); map widget later"},
 	{"setRoomName", "Mapper", later, "store: mapper data API (Q-LUA6); map widget later"},
 	{"getRoomName", "Mapper", later, "store: mapper data API (Q-LUA6); map widget later"},

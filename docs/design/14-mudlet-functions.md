@@ -685,7 +685,7 @@ its own docked window.
 ## Inventory
 
 <!-- inventory:begin -->
-663 functions: 83 phase 1, 185 phase 2, 21 with packages, 341 later, 33 never.
+663 functions: 83 phase 1, 186 phase 2, 21 with packages, 340 later, 33 never.
 
 | Function | Mudlet source | Status | Client API it maps to |
 |---|---|---|---|
@@ -827,6 +827,7 @@ its own docked window.
 | `getCmdLine` | MudletObjects | phase 2 | head.InputLine (lua.InputHost; wpmu.input), named lines: cmdline nodes (cmdline.go) |
 | `getCmdLineStyleSheet` | UI | phase 2 | the Mudlet window model (windows.go) |
 | `getColumnCount` | UI | phase 2 | Options.FontMetrics / WindowSize (the cell on terminals) |
+| `getCustomEnvColorTable` | Mapper | phase 2 | the console palette's 16 ANSI colours as environments 257-272, a fresh profile's (envcolors.go); the mapper's own later |
 | `getFont` | UI | phase 2 | Options.FontMetrics / WindowSize (the cell on terminals) |
 | `getFontSize` | UI | phase 2 | Options.FontMetrics / WindowSize (the cell on terminals) |
 | `getImageSize` | UI | phase 2 | nil + message: the engine decodes no images (front ends do) |
@@ -1047,7 +1048,6 @@ its own docked window.
 | `getCollisionLocationsInArea` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getConnectionInfo` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `getConsoleBufferSize` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
-| `getCustomEnvColorTable` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getCustomLines` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getCustomLines1` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getDictionaryWordList` | core | later | spell check (none yet) |

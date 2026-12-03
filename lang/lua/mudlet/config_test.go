@@ -32,6 +32,9 @@ func TestConfigOverSettings(t *testing.T) {
 		local t = getConfig("mapInfoColor")
 		assert(t[1] == 150 and t[4] == 120)
 		assert(getCommandSeparator() == ";;")
+		local env = getCustomEnvColorTable()
+		assert(env[257][1] == 128 and env[257][2] == 0 and env[264][1] == 0 and env[272][3] == 128 and env[265][1] == 255)
+		assert(env[256] == nil and env[273] == nil and env[260][4] == 255)
 	`)
 	if v, _ := h.Setting("w", "scriptvar_mudlet_enableGMCP"); v != "false" {
 		t.Errorf("stored enableGMCP %q", v)

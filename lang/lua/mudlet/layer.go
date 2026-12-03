@@ -248,8 +248,9 @@ func (m *Layer) Install(r *lua.Runtime) error {
 	m.installSystem()
 	m.installWindows()
 	m.installWindows5()
-	m.installConfig()   // config.go
-	m.installCmdLines() // cmdline.go
+	m.installConfig()    // config.go
+	m.installCmdLines()  // cmdline.go
+	m.installEnvColors() // envcolors.go
 	m.installTestMode()
 	m.installCommands()
 	m.installLinks()
