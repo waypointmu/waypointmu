@@ -18,12 +18,14 @@ import (
 	"github.com/itsnotyoutoday/waypointmu/display"
 	"github.com/itsnotyoutoday/waypointmu/fetch"
 	"github.com/itsnotyoutoday/waypointmu/gmcp"
+	"github.com/itsnotyoutoday/waypointmu/head"
 	"github.com/itsnotyoutoday/waypointmu/perm"
 	"github.com/itsnotyoutoday/waypointmu/store"
 	"github.com/itsnotyoutoday/waypointmu/trigger"
 	"github.com/itsnotyoutoday/waypointmu/ui"
 	"github.com/itsnotyoutoday/waypointmu/ui/wm"
 	"github.com/itsnotyoutoday/waypointmu/vfs"
+	"github.com/itsnotyoutoday/waypointmu/world"
 )
 
 // Errors a realm reports.
@@ -78,6 +80,10 @@ type Options struct {
 
 	// Clipboard writes text to the system clipboard (wpmu.clipboard.set); nil = none.
 	Clipboard func(world, text string) error
+	// Input is the worlds' input line in the front end (wpmu.input); nil = none.
+	Input head.InputLine
+	// Settings are the client's settings as scripts reach them (wpmu.settings); nil = none.
+	Settings world.ScriptSettings
 	// Focus moves the panel focus as the client's /winnav does (wpmu.ui.focus); nil = no panels.
 	Focus func(world, op, arg string) (any, error)
 	// WM returns a world's window manager (the object-oriented UI API, docs/design/13-ui-api.md).

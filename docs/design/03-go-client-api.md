@@ -263,6 +263,49 @@ func (b *Book) Import(path string, f Format) (added, replaced int, err error)
 - `/addworld`, `/unworld`, `/renameworld` and the GUI editor all change the same Book; events `world.added`, `world.changed`, `world.removed` follow.
 - The WaypointMU Client loads worlds.json at start; wpmu loads whatever its `.tfrc` or `.wpmurc` runs (`/loadworld`). Either can import the other.
 
+### Script settings
+
+What a script may read and change of its world's settings (`world/scriptsettings.go`): Lua and JS
+`wpmu.settings`, and Mudlet's `getConfig` / `setConfig` on top of it.
+
+```go
+package world
+
+// ScriptSettings are a client's settings as scripts reach them: the world's /worldset values, then
+// the client's preferences (TF variables) of that name. Loop-owned.
+type ScriptSettings interface {
+	Setting(world, name string) (value string, ok bool)
+	SetSetting(world, name, value string) error // must refuse what CheckScriptWrite refuses
+	UnsetSetting(world, name string) error
+	SettingNames(world string) []string
+}
+
+const ScriptSettingPrefix = "scriptvar_" // the names scripts own
+var ScriptPrefs = map[string]bool{"kecho": true} // the preferences scripts may change
+var ErrScriptDenied error
+
+func ScriptCanWrite(name string) bool
+func CheckScriptWrite(name, value string) error // name allowed and value safe
+func CheckScriptValue(value string) error       // <= 4096 bytes, printable, no % $ \
+```
+
+- **Read everything, write little.** A script reads every setting of its world. It changes only
+  its own names (`scriptvar_...`, never a script limit even if one is named so later), kept as
+  `/worldset` values of the world and saved in worldsets.tf (wpmu) or the client's own file (the
+  WaypointMU Client), and the preferences in `ScriptPrefs` (`kecho`: whether typed lines are
+  shown, which the player could change by typing `/set kecho` anyway). Script limits, permission
+  decisions, routes, `lua_mode`, `mudlet_push`, TLS and the rest are the player's.
+- **Values are checked** because worldsets.tf is read back through TF's loader: printable text
+  without `%`, `$` or `\`, no line breaks, at most 4096 bytes.
+- **Bindings**: Lua `wpmu.settings.get(name)`, `set(name, value)` (true, or nil and why),
+  `unset(name)`, `list()`; JS the same names (a refusal throws; `types/wpmu-input.d.ts`); the Lua
+  host implements `lua.SettingsHost` (which is `ScriptSettings`), the JS binding takes
+  `js.Options.Settings`. TF needs no new surface: `/worldset` and `/set` are the same settings
+  (`/worldset <world> scriptvar_x=1` is what `wpmu.settings.set("scriptvar_x", 1)` writes).
+- **Mudlet's profile keys** (`getConfig` / `setConfig`) are `scriptvar_mudlet_<key>` (an
+  experiment's dots and dashes as underscores), except `showSentText`, which is `kecho`
+  (14-mudlet-functions.md, "Profile settings").
+
 ## session: connections, sending, input and capture
 
 ```go
@@ -1091,6 +1134,45 @@ type Info struct {
 Script names, as in 05's hook section: `wpmu.head.on("attach"|"detach"|"display", fn)`, `wpmu.head.filter`, `wpmu.head.filterModel`, `wpmu.head.onInput`, `wpmu.head.echo`, `wpmu.head.variant` and `wpmu.head.list` in Lua and JS; TF hooks `HEAD_ATTACH`, `HEAD_DETACH`, `HEAD_DISPLAY`. A head that is gone is dropped silently.
 
 Workspaces are part of the forwarded model: a remote head draws a workspace exactly as a local one, and its menu commands, key presses and dialog answers come back as `Input` of kind `WorkspaceCmd`.
+
+### The input line
+
+The world's input line in the front end, as scripts reach it (`head/input.go`): Lua and JS
+`wpmu.input`, and Mudlet's command-line functions on top of it.
+
+```go
+package head
+
+// InputLine is implemented by each front end over its own input line (wpmu: the terminal input
+// line; the WaypointMU Client: its input box). Loop-owned.
+type InputLine interface {
+	InputText(world string) string      // "" while the game asks for hidden input
+	SetInputText(world, text string)    // "" clears
+	AppendInputText(world, text string)
+	SelectInputText(world string)
+	Completions(world string) *Completions // owned by the front end; its Tab completion reads it
+}
+
+// Completions: extra Tab-completion words and words never offered. Zero value ready.
+type Completions struct{ /* ... */ }
+type CompletionList int // Suggest | Block
+func (c *Completions) Add(l CompletionList, word string)
+func (c *Completions) Remove(l CompletionList, word string)
+func (c *Completions) Clear(l CompletionList)
+func (c *Completions) List(l CompletionList) []string
+func (c *Completions) Complete(prefix string, from []string) []string // suggestions, then from; no blocked words
+```
+
+- **Hidden input is never readable.** While the game has asked for a password (telnet ECHO taken),
+  `InputText` answers "" and text set goes into what the player types unseen.
+- **Bindings**: Lua and JS `wpmu.input.get()`, `set(text)`, `append(text)`, `clear()`, `select()`,
+  `suggest(word)` / `unsuggest` / `clearSuggestions()`, `block(word)` / `unblock` /
+  `clearBlocks()`, `completions()` (`{suggest, block}`). The Lua host implements `lua.InputHost`
+  (`InputLine() head.InputLine`), the JS binding takes `js.Options.Input`. TF: none yet; proposed
+  `/input [text]` (get/set, as TF's `/input` already inserts text) and `/complete -a|-r|-b word`.
+- **Mudlet's** `printCmdLine`, `getCmdLine`, `appendCmdLine`, `clearCmdLine`, `selectCmdLineText`
+  and the suggestion and blacklist functions reach it for the command line "main"; named command
+  lines are the layer's `cmdline` nodes (14-mudlet-functions.md, "Command lines").
 
 ## ui: the Go types the widget tree hangs on
 

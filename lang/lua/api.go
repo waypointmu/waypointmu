@@ -136,6 +136,8 @@ func (r *Runtime) buildAPI(so *scriptEnv) *glua.LTable {
 	sq.RawSetString("clipboard", r.clipboardTable(L, so)) // focus.go
 	sq.RawSetString("regex", r.regexTable(L))
 	sq.RawSetString("speech", r.speechTable(L, so)) // speech.go
+	sq.RawSetString("input", r.inputTable(L))       // input.go
+	sq.RawSetString("settings", r.settingsTable(L)) // settings.go
 	return sq
 }
 
