@@ -250,6 +250,7 @@ Script libraries are never compiled into a binary. They are files installed next
 
 | Library | Contents | Source of our copy |
 |---|---|---|
+| `cairn-tf` | WaypointMU's TF library: the boot layer of both clients (`stdlib.wpmu*.tf`, 08) and wpmu's panel keys | our own, GPL-3.0-or-later |
 | `tf-lib` | TinyFugue's `lib/tf` | TinyFugue, pinned version, GPL notice |
 | `mudlet-lua` | Mudlet's `src/mudlet-lua/lua/**` | pinned Mudlet release, GPL notice plus the MIT notices of its third-party files |
 | `cmcp-0.2` | the CMCP 0.2 interpreter (TypeScript bundled to JS) | our build |
@@ -266,7 +267,7 @@ Each is a signed `.wpk` release asset of github.com/itsnotyoutoday/waypointmu-li
 | wpmu (terminal) | first run prompts in the terminal the same way |
 | `wpmu --headless` | `wpmu --fetch-libs --yes`, never a prompt |
 
-The first-run screen is a notice with consent to download, not a licence agreement: GPL and MIT do not restrict running the code. Licence and notice files are installed next to each library. Settings `tf_lib_dir` and `mudlet_lua_dir` (and the GUI equivalents) point at other copies.
+Since ruling R6a the first-run offer from the program covers only `cairn-tf`; cairn-tf's start-up then offers the others from TF (`/lib offer`), and every answer is kept in the shared decisions file `~/.wpmu/state.json` (08, "Startup: TF is the boot layer"). The first-run screen is a notice with consent to download, not a licence agreement: GPL and MIT do not restrict running the code. Licence and notice files are installed next to each library. Settings `tf_lib_dir` and `mudlet_lua_dir` (and the GUI equivalents) point at other copies.
 
 **Pinning and the lock file**
 
