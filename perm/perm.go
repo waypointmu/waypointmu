@@ -50,6 +50,9 @@ const (
 	// SpeechListen opens the microphone for speech to text (docs/design/18, B2). The player's own
 	// scripts have it; a world package asks; a game-delivered package is always denied.
 	SpeechListen Capability = "speech:listen"
+	// UICommands lets a script add named commands to the client's toolbar, menu and command
+	// palette (addon commands). Who may is a setting per scope (CommandScope).
+	UICommands Capability = "ui:commands"
 )
 
 func FSRead(path string) Capability  { return Capability("fs:read:" + path) }
@@ -97,6 +100,100 @@ const (
 )
 
 func (d Decision) String() string { return [...]string{"allow", "deny", "ask"}[d] }
+
+// ParseDecision reads "allow", "deny" or "ask".
+func ParseDecision(s string) (Decision, error) {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "allow":
+		return Allow, nil
+	case "deny":
+		return Deny, nil
+	case "ask":
+		return Ask, nil
+	}
+	return 0, fmt.Errorf("perm: %q: want allow, ask or deny", s)
+}
+
+// CommandScope is who adds an addon command (UICommands), for the per-scope setting:
+// commands_user, commands_installed, commands_world (allow | ask | deny).
+type CommandScope int
+
+const (
+	ScopeUser      CommandScope = iota // the user's own scripts (default allow)
+	ScopeInstalled                     // packages and extensions the user installed (default ask)
+	ScopeWorld                         // packages a world or game delivered, CMCP ones included (default ask)
+)
+
+func (s CommandScope) String() string { return [...]string{"user", "installed", "world"}[s] }
+
+// Setting is the scope's setting name (/set, /worldset, Preferences > Scripting).
+func (s CommandScope) Setting() string { return "commands_" + s.String() }
+
+// Default is the scope's decision when its setting is not set.
+func (s CommandScope) Default() Decision {
+	if s == ScopeUser {
+		return Allow
+	}
+	return Ask
+}
+
+// CommandDecision is the decision for adding a command: the scope's policy, and for Ask an
+// earlier answer (a remembered or once grant, or a deny this session) when there is one. A
+// Deny policy wins over grants; Allow needs none.
+func (m *Manager) CommandDecision(p Principal, scope CommandScope, policy Decision) Decision {
+	switch policy {
+	case Allow, Deny:
+		return policy
+	}
+	if p.Kind == User {
+		return Ask // the user's own scripts are not remembered per package: ask every session
+	}
+	k := m.keyFor(p, UICommands)
+	if slices.Contains(m.denied[k], UICommands) {
+		return Deny
+	}
+	for _, g := range m.grants[k] {
+		if Covers(g.Cap, UICommands) {
+			return Allow
+		}
+	}
+	return Ask
+}
+
+// RequestCommands decides for p as CommandDecision does, asking through the Asker on Ask (done
+// runs on the loop).
+func (m *Manager) RequestCommands(p Principal, scope CommandScope, policy Decision, why string, done func(granted bool)) {
+	switch m.CommandDecision(p, scope, policy) {
+	case Allow:
+		done(true)
+		return
+	case Deny:
+		done(false)
+		return
+	}
+	if m.o.Asker == nil {
+		done(false)
+		return
+	}
+	m.o.Asker.Ask(Question{Principal: p, Cap: UICommands, Why: why}, func(a Answer) {
+		if p.Kind == User {
+			done(a != DenyAnswer)
+			return
+		}
+		switch a {
+		case AllowOnce:
+			_ = m.Grant(p, UICommands, false)
+			done(true)
+		case AllowAlways:
+			_ = m.Grant(p, UICommands, true)
+			done(true)
+		default:
+			k := m.keyFor(p, UICommands)
+			m.denied[k] = append(m.denied[k], UICommands)
+			done(false)
+		}
+	})
+}
 
 type PushPolicy int
 

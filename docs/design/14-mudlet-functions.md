@@ -510,7 +510,7 @@ its own docked window.
 ## Inventory
 
 <!-- inventory:begin -->
-663 functions: 80 phase 1, 164 phase 2, 21 with packages, 365 later, 33 never.
+663 functions: 80 phase 1, 173 phase 2, 21 with packages, 356 later, 33 never.
 
 | Function | Mudlet source | Status | Client API it maps to |
 |---|---|---|---|
@@ -594,6 +594,7 @@ its own docked window.
 | `tempTimer` | MudletObjects | phase 1 | lua.World.Schedule (core.Loop.After) |
 | `tempTrigger` | MudletObjects | phase 1 | Mudlet temp trigger list in the Lua stage (trigger.Registry Lua Matcher) |
 | `waitForEvent` | core | phase 1 | Mudlet's test mode only, as in Mudlet: Options.TestMode and Options.Pump (testmode.go) |
+| `addCommand` | UI | phase 2 | addon commands: wm.CommandSet on the toolbar, menu and command palette; perm.UICommands per scope (commands.go) |
 | `addCommandLineMenuEvent` | UI | phase 2 | cmdline node; submit -> Layer.UIEvent (action or Send) |
 | `addMouseEvent` | UI | phase 2 | per-world mouse event table (context menus: front ends) |
 | `calcFontSize` | UI | phase 2 | Options.FontMetrics / WindowSize (the cell on terminals) |
@@ -614,6 +615,7 @@ its own docked window.
 | `deleteScrollBox` | UI | phase 2 | Mudlet window model -> ui/wm window mudlet (layer, px abs layout) |
 | `deleteTextEdit` | UI | phase 2 | editor node (text edit model) |
 | `disableClickthrough` | UI | phase 2 | label node props: ui/qss style subset, runs, tip |
+| `disableCommand` | UI | phase 2 | addon commands: wm.CommandSet on the toolbar, menu and command palette; perm.UICommands per scope (commands.go) |
 | `disableCommandLine` | UI | phase 2 | cmdline node; submit -> Layer.UIEvent (action or Send) |
 | `disableHorizontalScrollBar` | UI | phase 2 | window console model -> console node (lines as runs) |
 | `disableScrollBar` | UI | phase 2 | window console model -> console node (lines as runs) |
@@ -623,6 +625,7 @@ its own docked window.
 | `echoPopup` | UI | phase 2 | Span.Link mudlet:<n> -> Layer.ActivateLink |
 | `echoUserWindow` | UI | phase 2 | ui/wm window mudlet:<name> (dock or float) with a console node |
 | `enableClickthrough` | UI | phase 2 | label node props: ui/qss style subset, runs, tip |
+| `enableCommand` | UI | phase 2 | addon commands: wm.CommandSet on the toolbar, menu and command palette; perm.UICommands per scope (commands.go) |
 | `enableCommandLine` | UI | phase 2 | cmdline node; submit -> Layer.UIEvent (action or Send) |
 | `enableHorizontalScrollBar` | UI | phase 2 | window console model -> console node (lines as runs) |
 | `enableScrollBar` | UI | phase 2 | window console model -> console node (lines as runs) |
@@ -677,6 +680,7 @@ its own docked window.
 | `pasteWindow` | UI | phase 2 | window console model -> console node (lines as runs) |
 | `pauseMovie` | UI | phase 2 | label image (first frame); movie controls accepted |
 | `raiseWindow` | UI | phase 2 | Mudlet window model -> ui/wm window mudlet (layer, px abs layout) |
+| `removeCommand` | UI | phase 2 | addon commands: wm.CommandSet on the toolbar, menu and command palette; perm.UICommands per scope (commands.go) |
 | `removeCommandLineMenuEvent` | UI | phase 2 | cmdline node; submit -> Layer.UIEvent (action or Send) |
 | `removeMouseEvent` | UI | phase 2 | per-world mouse event table (context menus: front ends) |
 | `resetBackgroundImage` | UI | phase 2 | node style bg / image |
@@ -708,7 +712,12 @@ its own docked window.
 | `setCmdLineAction` | UI | phase 2 | cmdline node; submit -> Layer.UIEvent (action or Send) |
 | `setCmdLineStyleSheet` | UI | phase 2 | cmdline node; submit -> Layer.UIEvent (action or Send) |
 | `setCommandBackgroundColor` | UI | phase 2 | cmdline node; submit -> Layer.UIEvent (action or Send) |
+| `setCommandChecked` | UI | phase 2 | addon commands: wm.CommandSet on the toolbar, menu and command palette; perm.UICommands per scope (commands.go) |
 | `setCommandForegroundColor` | UI | phase 2 | cmdline node; submit -> Layer.UIEvent (action or Send) |
+| `setCommandIcon` | UI | phase 2 | addon commands: wm.CommandSet on the toolbar, menu and command palette; perm.UICommands per scope (commands.go) |
+| `setCommandPinned` | UI | phase 2 | addon commands: wm.CommandSet on the toolbar, menu and command palette; perm.UICommands per scope (commands.go) |
+| `setCommandPulse` | UI | phase 2 | addon commands: wm.CommandSet on the toolbar, menu and command palette; perm.UICommands per scope (commands.go) |
+| `setCommandTooltip` | UI | phase 2 | addon commands: wm.CommandSet on the toolbar, menu and command palette; perm.UICommands per scope (commands.go) |
 | `setFont` | UI | phase 2 | Options.FontMetrics / WindowSize (the cell on terminals) |
 | `setFontSize` | UI | phase 2 | Options.FontMetrics / WindowSize (the cell on terminals) |
 | `setLabelAccessibleName` | UI | phase 2 | element props label, role, live: what screen readers say (windows5.go) |
@@ -782,7 +791,6 @@ its own docked window.
 | `addAreaName` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `addCmdLineBlacklist` | core | later | head input |
 | `addCmdLineSuggestion` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
-| `addCommand` | UI | later | addon commands on the client's toolbar and command palette |
 | `addCustomLine` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `addFileWatch` | core | later | vfs watch |
 | `addMapEvent` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -831,12 +839,10 @@ its own docked window.
 | `deleteMapLabel` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `deleteRoom` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `denyCurrentSend` | core | later | send boundary (AtSend) |
-| `disableCommand` | UI | later | addon commands on the client's toolbar and command palette |
 | `disableMapInfo` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `disableModuleSync` | core | later | pkg.Manager |
 | `disconnect` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `downloadFile` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
-| `enableCommand` | UI | later | addon commands on the client's toolbar and command palette |
 | `enableMapInfo` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `enableModuleSync` | core | later | pkg.Manager |
 | `exportAreaImage` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -1013,7 +1019,6 @@ its own docked window.
 | `registerMapInfo` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `removeCmdLineBlacklist` | core | later | head input |
 | `removeCmdLineSuggestion` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
-| `removeCommand` | UI | later | addon commands on the client's toolbar and command palette |
 | `removeCustomLine` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `removeFileWatch` | core | later | vfs watch |
 | `removeMapEvent` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -1041,11 +1046,6 @@ its own docked window.
 | `setAreaGraphPosition` | Mapper | later | with the native mapper |
 | `setAreaName` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `setAreaUserData` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `setCommandChecked` | UI | later | addon commands on the client's toolbar and command palette |
-| `setCommandIcon` | UI | later | addon commands on the client's toolbar and command palette |
-| `setCommandPinned` | UI | later | addon commands on the client's toolbar and command palette |
-| `setCommandPulse` | UI | later | addon commands on the client's toolbar and command palette |
-| `setCommandTooltip` | UI | later | addon commands on the client's toolbar and command palette |
 | `setConfig` | core | later | preferences |
 | `setConsoleBufferSize` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `setCustomEnvColor` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |

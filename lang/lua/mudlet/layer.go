@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/itsnotyoutoday/waypointmu/lang/lua"
+	"github.com/itsnotyoutoday/waypointmu/perm"
 	"github.com/itsnotyoutoday/waypointmu/swp/proto"
 	"github.com/itsnotyoutoday/waypointmu/ui"
 	"github.com/itsnotyoutoday/waypointmu/ui/wm"
@@ -88,6 +89,11 @@ type Options struct {
 	// MUDLET_TEST_MODE, and waitForEvent, pumpEvents and rearmLazyGlobals work (with Pump).
 	// Never set for a world.
 	TestMode bool
+	// CommandPermission decides whether owner (a package, or "" for the user's own scripts) may
+	// add addon commands (perm.UICommands, the commands_user / commands_installed /
+	// commands_world settings): perm.Allow, perm.Deny, or perm.Ask, when the host asks the user
+	// and calls answer later (the command waits, hidden, until then). Nil allows.
+	CommandPermission func(owner string, answer func(granted bool)) perm.Decision
 	// Pump advances the host by d, running the timers and events due (test mode: the spec
 	// harness's clock). Nil: pumpEvents and waitForEvent answer that they need test mode.
 	Pump func(d time.Duration)
@@ -136,8 +142,9 @@ type Layer struct {
 	aliasDepth, trigDepth     int
 	aliasStopped, feedStopped bool
 	curTrig                   string
-	waits                     []*eventWait // waitForEvent calls in progress (test mode)
-	caps                      *capture     // the last match, for selectCaptureGroup
+	waits                     []*eventWait   // waitForEvent calls in progress (test mode)
+	ownCmds                   *wm.CommandSet // addon commands when there is no window manager
+	caps                      *capture       // the last match, for selectCaptureGroup
 	timers                    map[int]*mtimer
 	nextTimer                 int
 	handlers                  map[string][]handler // C-level handlers: event -> function or function name, with owner
@@ -214,6 +221,7 @@ func (m *Layer) Install(r *lua.Runtime) error {
 	m.stopItems()
 	m.items, m.tkeys, m.nextKey, m.luaHandlers, m.pkgDirs = items{}, nil, 0, nil, map[string]vfs.FS{}
 	m.lim = limiter{}
+	m.ownCmds = nil
 	m.loadLayout()
 	m.watches, m.nextWatch = map[int]*stopwatch{}, 0
 	m.mergeKeys = map[string]bool{"Char.Status": true}
@@ -240,6 +248,7 @@ func (m *Layer) Install(r *lua.Runtime) error {
 	m.installWindows()
 	m.installWindows5()
 	m.installTestMode()
+	m.installCommands()
 	m.installLinks()
 	m.installPackages()
 	m.installLimits()

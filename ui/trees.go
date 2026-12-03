@@ -75,6 +75,9 @@ func NewTrees(opt Options) *Trees {
 		data: map[string]map[string]*dataRoot{}, subs: map[int]func(Update){}}
 }
 
+// Sink is the event sink scripts' callbacks go to (Options.Events; nil when none).
+func (t *Trees) Sink() EventSink { return t.opt.Events }
+
 // Subscribe registers fn for every update, in order, on the loop. It returns a cancel func.
 func (t *Trees) Subscribe(fn func(Update)) (cancel func()) {
 	t.subN++

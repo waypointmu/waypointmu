@@ -136,7 +136,7 @@ type HeadInfo struct {
 // Event is something scripts may follow: a screen switch, focus, theme change, head change or
 // a window change.
 type Event struct {
-	Kind   string `json:"kind"` // screen | focus | theme | head | window
+	Kind   string `json:"kind"` // screen | focus | theme | head | window | commands
 	Head   string `json:"head,omitempty"`
 	Screen string `json:"screen,omitempty"`
 	Window string `json:"window,omitempty"`
@@ -183,6 +183,7 @@ type WM struct {
 	state    string
 	data     map[ui.Owner]map[string]ui.Value
 	bindings map[ui.Owner]int
+	cmds     *CommandSet // addon commands (commands.go), made on first use
 }
 
 // New returns a WM with the console window and a "main" screen.
@@ -824,6 +825,9 @@ func (w *WM) CloseOwner(owner ui.Owner) {
 	}
 	delete(w.data, owner)
 	delete(w.bindings, owner)
+	if w.cmds != nil {
+		w.cmds.RemoveOwner(owner)
+	}
 }
 
 // ConvertTree rewrites a tree's sources for owner before it is mounted or inserted: bindings

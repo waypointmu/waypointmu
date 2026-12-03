@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/itsnotyoutoday/waypointmu/ui"
 	"github.com/itsnotyoutoday/waypointmu/ui/qss"
 	glua "github.com/yuin/gopher-lua"
 )
@@ -223,6 +224,9 @@ func (m *Layer) deleteWin(w *mwin) {
 // script unloaded) and returns their names. Mudlet's sysLabelDeleted is not raised for them: the
 // owner is gone.
 func (m *Layer) RemoveOwned(owner string) []string {
+	if m.ownCmds != nil {
+		m.ownCmds.RemoveOwner(ui.Owner(owner))
+	}
 	var names []string
 	for _, w := range m.ws.wins {
 		if w.owner == owner {

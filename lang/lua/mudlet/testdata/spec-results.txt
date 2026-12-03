@@ -10,19 +10,19 @@ fail	Actions_spec.lua	Packaged toolbar layouts lists a nested menu item's ancest
 fail	Actions_spec.lua	Packaged toolbar layouts findItems for buttons matches only the whole name by default
 fail	Actions_spec.lua	Packaged toolbar layouts findItems for buttons matches part of a name when exact matching is off
 fail	Actions_spec.lua	Packaged toolbar layouts findItems for buttons ignores case when asked to, for a part or a whole name
-fail	AddonCommand_spec.lua	addon commands placing one hands back a number, which is what the click event carries
-fail	AddonCommand_spec.lua	addon commands placing one refuses a command with no name to show
-fail	AddonCommand_spec.lua	addon commands placing one refuses a field of the wrong type rather than dropping it
-fail	AddonCommand_spec.lua	addon commands placing one leaves a number to whatever reads the field
-fail	AddonCommand_spec.lua	addon commands placing one refuses a surface this client does not have
-fail	AddonCommand_spec.lua	addon commands placing one takes a single surface as a bare string
-fail	AddonCommand_spec.lua	addon commands placing one takes several surfaces as a list
-fail	AddonCommand_spec.lua	addon commands placing one frees a shortcut as soon as the command is removed, not a turn later
-fail	AddonCommand_spec.lua	addon commands placing one places the example the documentation opens with
-fail	AddonCommand_spec.lua	addon commands placing one gives each command an id of its own
+pass	AddonCommand_spec.lua	addon commands placing one hands back a number, which is what the click event carries
+pass	AddonCommand_spec.lua	addon commands placing one refuses a command with no name to show
+pass	AddonCommand_spec.lua	addon commands placing one refuses a field of the wrong type rather than dropping it
+pass	AddonCommand_spec.lua	addon commands placing one leaves a number to whatever reads the field
+pass	AddonCommand_spec.lua	addon commands placing one refuses a surface this client does not have
+pass	AddonCommand_spec.lua	addon commands placing one takes a single surface as a bare string
+pass	AddonCommand_spec.lua	addon commands placing one takes several surfaces as a list
+pass	AddonCommand_spec.lua	addon commands placing one frees a shortcut as soon as the command is removed, not a turn later
+pass	AddonCommand_spec.lua	addon commands placing one places the example the documentation opens with
+pass	AddonCommand_spec.lua	addon commands placing one gives each command an id of its own
 fail	AddonCommand_spec.lua	addon commands a shortcut it cannot honour refuses one Mudlet uses for switching profiles, and says what holds it
 fail	AddonCommand_spec.lua	addon commands a shortcut it cannot honour refuses one Mudlet reserves for a menu command
-fail	AddonCommand_spec.lua	addon commands a shortcut it cannot honour refuses one a command of this profile already has, and names it
+pass	AddonCommand_spec.lua	addon commands a shortcut it cannot honour refuses one a command of this profile already has, and names it
 pass	AddonCommand_spec.lua	addon commands a shortcut it cannot honour hands out a key held only by a shortcut that could never fire
 fail	AddonCommand_spec.lua	addon commands a shortcut it cannot honour hands out a key as soon as whatever held it is switched off
 fail	AddonCommand_spec.lua	addon commands a shortcut it cannot honour keeps the search's key when it is switched off and on in one turn
@@ -31,32 +31,32 @@ fail	AddonCommand_spec.lua	addon commands a shortcut it cannot honour refuses on
 fail	AddonCommand_spec.lua	addon commands a shortcut it cannot honour refuses one a temporary key binding holds, without quoting its id as a name
 fail	AddonCommand_spec.lua	addon commands a shortcut it cannot honour refuses one a switched off key binding has
 fail	AddonCommand_spec.lua	addon commands a shortcut it cannot honour refuses one a binding in a switched off group has, and names it
-fail	AddonCommand_spec.lua	addon commands a shortcut it cannot honour hands out the key of a killed binding
-fail	AddonCommand_spec.lua	addon commands a shortcut it cannot honour refuses one of more steps than Qt can hold
-fail	AddonCommand_spec.lua	addon commands a shortcut it cannot honour takes one of exactly as many steps as Qt can hold
-fail	AddonCommand_spec.lua	addon commands a shortcut it cannot honour takes one of that length written with a trailing separator
-fail	AddonCommand_spec.lua	addon commands a shortcut it cannot honour refuses an over-long one whose first step is the plus key
+pass	AddonCommand_spec.lua	addon commands a shortcut it cannot honour hands out the key of a killed binding
+pass	AddonCommand_spec.lua	addon commands a shortcut it cannot honour refuses one of more steps than Qt can hold
+pass	AddonCommand_spec.lua	addon commands a shortcut it cannot honour takes one of exactly as many steps as Qt can hold
+pass	AddonCommand_spec.lua	addon commands a shortcut it cannot honour takes one of that length written with a trailing separator
+pass	AddonCommand_spec.lua	addon commands a shortcut it cannot honour refuses an over-long one whose first step is the plus key
 fail	AddonCommand_spec.lua	addon commands a shortcut it cannot honour takes the plus key as a step of a sequence it can hold
-fail	AddonCommand_spec.lua	addon commands a shortcut it cannot honour takes the comma key itself
-fail	AddonCommand_spec.lua	addon commands a shortcut it cannot honour takes a sequence of the greatest length whose first step is a comma
-fail	AddonCommand_spec.lua	addon commands a shortcut it cannot honour refuses one whose second chunk is a typo
-fail	AddonCommand_spec.lua	addon commands a shortcut it cannot honour refuses one on a command kept off the menu, whatever the bars are doing
-fail	AddonCommand_spec.lua	addon commands surfaces refuses an empty list, which asks for the command to go nowhere
-fail	AddonCommand_spec.lua	addon commands surfaces refuses a value that is neither a name nor a list
-fail	AddonCommand_spec.lua	addon commands surfaces refuses a keyed table and says what it found
-fail	AddonCommand_spec.lua	addon commands surfaces refuses a menu path on a command kept off the menu
-fail	AddonCommand_spec.lua	addon commands an id nobody knows is refused by every setter rather than erroring
-fail	AddonCommand_spec.lua	addon commands an id nobody knows is what an id becomes once its command is removed
-fail	AddonCommand_spec.lua	addon commands changing one enables and disables through a function each, not a boolean argument
-fail	AddonCommand_spec.lua	addon commands changing one takes a checkmark
-fail	AddonCommand_spec.lua	addon commands changing one takes a new tooltip, markup characters and all
-fail	AddonCommand_spec.lua	addon commands changing one takes a new icon, including one that resolves to nothing
-fail	AddonCommand_spec.lua	addon commands changing one takes being pinned and unpinned
-fail	AddonCommand_spec.lua	addon commands the pulse runs on a command that has a button
-fail	AddonCommand_spec.lua	addon commands the pulse refuses a colour Qt cannot parse, rather than painting the button black
-fail	AddonCommand_spec.lua	addon commands the pulse refuses a colour carrying its own stylesheet
-fail	AddonCommand_spec.lua	addon commands the pulse refuses an interval that would restyle on every pass of the event loop
-fail	AddonCommand_spec.lua	addon commands the pulse refuses a command that has no button to colour
+pass	AddonCommand_spec.lua	addon commands a shortcut it cannot honour takes the comma key itself
+pass	AddonCommand_spec.lua	addon commands a shortcut it cannot honour takes a sequence of the greatest length whose first step is a comma
+pass	AddonCommand_spec.lua	addon commands a shortcut it cannot honour refuses one whose second chunk is a typo
+pass	AddonCommand_spec.lua	addon commands a shortcut it cannot honour refuses one on a command kept off the menu, whatever the bars are doing
+pass	AddonCommand_spec.lua	addon commands surfaces refuses an empty list, which asks for the command to go nowhere
+pass	AddonCommand_spec.lua	addon commands surfaces refuses a value that is neither a name nor a list
+pass	AddonCommand_spec.lua	addon commands surfaces refuses a keyed table and says what it found
+pass	AddonCommand_spec.lua	addon commands surfaces refuses a menu path on a command kept off the menu
+pass	AddonCommand_spec.lua	addon commands an id nobody knows is refused by every setter rather than erroring
+pass	AddonCommand_spec.lua	addon commands an id nobody knows is what an id becomes once its command is removed
+pass	AddonCommand_spec.lua	addon commands changing one enables and disables through a function each, not a boolean argument
+pass	AddonCommand_spec.lua	addon commands changing one takes a checkmark
+pass	AddonCommand_spec.lua	addon commands changing one takes a new tooltip, markup characters and all
+pass	AddonCommand_spec.lua	addon commands changing one takes a new icon, including one that resolves to nothing
+pass	AddonCommand_spec.lua	addon commands changing one takes being pinned and unpinned
+pass	AddonCommand_spec.lua	addon commands the pulse runs on a command that has a button
+pass	AddonCommand_spec.lua	addon commands the pulse refuses a colour Qt cannot parse, rather than painting the button black
+pass	AddonCommand_spec.lua	addon commands the pulse refuses a colour carrying its own stylesheet
+pass	AddonCommand_spec.lua	addon commands the pulse refuses an interval that would restyle on every pass of the event loop
+pass	AddonCommand_spec.lua	addon commands the pulse refuses a command that has no button to colour
 fail	Alias_spec.lua	Alias processing captures across a multi-byte character keeps collecting captures past a multi-byte character
 fail	Alias_spec.lua	Alias processing captures across a multi-byte character finds the same matches around a multi-byte character as around a plain one
 fail	Alias_spec.lua	Alias processing a pattern starting with (*NO_JIT) still matches
@@ -1301,7 +1301,7 @@ pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of RGB2Hex Should clamp an out of range component to 0-255
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of RGB2Hex Should say which component is missing or not a number
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of RGB2Hex Should name the component a colour name lacks rather than an argument position
-fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getRGB Should return the three components of a named colour
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getRGB Should return the three components of a named colour
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getRGB Should honour a colour the user has redefined
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getRGB Should error when not given a string
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getRGB Should error for a colour name that does not exist, naming the colour
@@ -1331,7 +1331,7 @@ pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of hideGauge and showGauge Should hide and show all three labels
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of hideGauge and showGauge Should error for an unknown gauge
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of setGaugeText Should wrap the text in a font tag coloured black by default
-fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of setGaugeText Should accept a colour name
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of setGaugeText Should accept a colour name
 fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of setGaugeText Should blame the caller's line for an unknown colour name
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of setGaugeText Should accept an r, g, b triple
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of setGaugeText Should emit a six digit colour for components below sixteen
@@ -1391,7 +1391,7 @@ pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet
 fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the format and selection state that cecho, decho and hecho work from Should not recolour text that was selected before it was called
 fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the format and selection state that cecho, decho and hecho work from Should clear the selection of the window it echoed to
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the format and selection state that cecho, decho and hecho work from Should apply and switch off the formatting tags in each of the three syntaxes
-fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the format and selection state that cecho, decho and hecho work from Should go back to the default format at a reset in each of the three syntaxes
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the format and selection state that cecho, decho and hecho work from Should go back to the default format at a reset in each of the three syntaxes
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the format and selection state that cecho, decho and hecho work from Should write coloured text into a buffer
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the format and selection state that cecho, decho and hecho work from Should insert each coloured piece after the one before it
 fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the format and selection state that cecho, decho and hecho work from Should insert each piece after one that is not ASCII

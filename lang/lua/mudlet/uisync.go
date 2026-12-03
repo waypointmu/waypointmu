@@ -448,6 +448,13 @@ func (m *Layer) UIEvent(e ui.Event) bool {
 		return false
 	}
 	name, ev := rest[:i], rest[i+1:]
+	if kind == "command" {
+		world := e.Session
+		if world == "" {
+			world = m.opts.World
+		}
+		return m.commandEvent(name, world)
+	}
 	if kind == "button" {
 		world := e.Session
 		if world == "" {
