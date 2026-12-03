@@ -683,7 +683,7 @@ fail	DB_spec.lua	Tests DB.lua functions Tests the message for an argument of the
 fail	DB_spec.lua	Tests DB.lua functions Tests the message for an argument of the wrong kind does not call an open database closed on the strength of a stray _db_name
 fail	DB_spec.lua	Tests DB.lua functions Tests the message for an argument of the wrong kind asks for a field at the sites that take one
 fail	DB_spec.lua	Tests DB.lua functions Tests the message for an argument of the wrong kind asks for a database name, and for a handle, at the sites that take those
-fail	DB_spec.lua	Tests DB.lua functions Tests db:create when the driver refuses the file names the database it could not open, and the line that asked for it
+pass	DB_spec.lua	Tests DB.lua functions Tests db:create when the driver refuses the file names the database it could not open, and the line that asked for it
 fail	DB_spec.lua	Tests DB.lua functions Tests db:update and db:set edge cases updates the changed field and preserves the rest
 fail	DB_spec.lua	Tests DB.lua functions Tests db:update and db:set edge cases errors when updating a table without a _row_id
 fail	DB_spec.lua	Tests DB.lua functions Tests db:update and db:set edge cases db:set changes a field for rows matching the query
@@ -1294,7 +1294,7 @@ pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet
 fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of RGB2Hex Should accept a colour name in place of the triple
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of RGB2Hex Should error when given no arguments at all
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of RGB2Hex Should error naming the colour when given an unknown colour name
-fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of RGB2Hex Should blame the caller's line for an unknown colour name
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of RGB2Hex Should blame the caller's line for an unknown colour name
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of RGB2Hex Should produce six hex digits for every component below sixteen
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of RGB2Hex Should encode a small component as its own value, not a shifted one
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of RGB2Hex Should return six hex digits for every component value in 0-255
@@ -1305,7 +1305,7 @@ fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getRGB Should honour a colour the user has redefined
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getRGB Should error when not given a string
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getRGB Should error for a colour name that does not exist, naming the colour
-fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getRGB Should blame the caller's line, not GUIUtils.lua, for a bad argument
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getRGB Should blame the caller's line, not GUIUtils.lua, for a bad argument
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getRGB Should still give a position when its caller has no line of its own
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of unpack_w_nil Should return every value up to n, including embedded nils
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of unpack_w_nil Should start at the counter it is given
@@ -1313,7 +1313,7 @@ pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of createGauge Should create the back, front and text labels at the requested geometry
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of createGauge Should record the gauge in gaugesTable and show it
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of createGauge Should accept a colour name in place of the r, g, b triple
-fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of createGauge Should blame the caller's line for an unknown colour name
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of createGauge Should blame the caller's line for an unknown colour name
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of createGauge Should reject an unknown orientation
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of setGauge Should shrink the front label to the fraction given, horizontally
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of setGauge Should grow a vertical gauge upwards from its bottom edge
@@ -1332,7 +1332,7 @@ pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of hideGauge and showGauge Should error for an unknown gauge
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of setGaugeText Should wrap the text in a font tag coloured black by default
 fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of setGaugeText Should accept a colour name
-fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of setGaugeText Should blame the caller's line for an unknown colour name
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of setGaugeText Should blame the caller's line for an unknown colour name
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of setGaugeText Should accept an r, g, b triple
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of setGaugeText Should emit a six digit colour for components below sixteen
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of setGaugeText Should clear the caption when no text is given

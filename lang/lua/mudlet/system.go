@@ -95,9 +95,51 @@ func (m *Layer) installBase() {
 			d.RawSetString(k, full.RawGetString(k))
 		}
 		d.RawSetString("traceback", L.NewFunction(traceback))
+		// gopher-lua's getinfo has no short_src; Lua 5.1's has, and Mudlet's code and specs build
+		// "file:line: " prefixes from it.
+		if gi, ok := full.RawGetString("getinfo").(*glua.LFunction); ok {
+			d.RawSetString("getinfo", L.NewFunction(func(L *glua.LState) int {
+				// level numbers count from this wrapper's caller, as they would from getinfo's
+				args := []glua.LValue{}
+				for i := 1; i <= L.GetTop(); i++ {
+					args = append(args, L.Get(i))
+				}
+				if n, ok := args[0].(glua.LNumber); ok && len(args) > 0 {
+					args[0] = n + 1
+				}
+				L.Push(gi)
+				for _, a := range args {
+					L.Push(a)
+				}
+				L.Call(len(args), 1)
+				if t, ok := L.Get(-1).(*glua.LTable); ok {
+					if src, ok := t.RawGetString("source").(glua.LString); ok {
+						t.RawSetString("short_src", glua.LString(shortSrc(string(src))))
+					}
+				}
+				return 1
+			}))
+		}
 		env.RawSetString("debug", d)
 	}
 	g.RawSetString("debug", glua.LNil)
+
+	// error(message, level) prefixes the position as Lua 5.1 does, "file:line: " from the chunk's
+	// short name. gopher-lua's prefix keeps the chunk name's "@" ("@/mudlet-lua/lua/x.lua:12:"),
+	// and Mudlet's code and specs compare these messages.
+	env.RawSetString("error", L.NewFunction(func(L *glua.LState) int {
+		obj := L.CheckAny(1)
+		level := L.OptInt(2, 1)
+		if s, ok := obj.(glua.LString); ok && level > 0 {
+			if dbg, ok := L.GetStack(level); ok {
+				if _, err := L.GetInfo("Sl", dbg, glua.LNil); err == nil && dbg.What != "G" && dbg.CurrentLine > 0 {
+					obj = glua.LString(fmt.Sprintf("%s:%d: %s", shortSrc(dbg.Source), dbg.CurrentLine, string(s)))
+				}
+			}
+		}
+		L.Error(obj, 0)
+		return 0
+	}))
 
 	m.installModules()
 	m.installFiles()
