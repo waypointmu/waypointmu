@@ -70,7 +70,7 @@ hp:6:Cred :1 "HP"
 * The library's `/status_defaults` puts back the standard fields, and `status_fields(row)` returns a row's definition ([[Screen and status functions]]).
 * A field's text comes from the variable `status_var_name` (or `status_int_name` for an `@` field) when it is set, as an expression; otherwise the variable itself. `status_attr_var_name` and `status_attr_int_name` add attributes, and `%status_pad` is the character used for padding.
 * All four return 1 on success and 0 on failure.
-* **wpmu** draws the rows between the output and the input window. **The WaypointMU Client** keeps the definitions, so the commands and `status_fields()` work, but its status bar shows its own items and not these rows.
+* **wpmu** draws the rows between the output and the input window. **The WaypointMU Client** shows the fields of every row in its status bar, after its own items (it leaves out `@world`, `@more`, `@active` and `@clock`, which the bar shows itself).
 
 ## Compatibility
 

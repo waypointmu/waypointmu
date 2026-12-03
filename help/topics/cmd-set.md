@@ -79,14 +79,14 @@ the shell sees Arcadia
 * `/set` returns 1 when it set the variable. `/unset` returns 1 when it removed one and 0 when there was none. Numeric special variables
   that must stay positive (such as `isize`) cannot be unset.
 * `/set` with nothing after it does nothing; to see all your variables, use [[/listvar]].
-* **`/setenv`** sets the variable just as `/set` does. To pass it to programs, `/export` it as well.
+* **`/setenv`** sets the variable just as `/set` does and exports it, so programs started by `/sh` and `/quote !` see it in their
+  environment (TinyFugue's `/setenv`). It stays exported when you change it later with `/set`.
 * `/export` of a variable that does not exist prints `% EXPORT: name not defined.` Running programs is subject to the client's
   permissions; see [[Security and permissions]].
 
 ## Compatibility
 
-Mostly TinyFugue-compatible. Two differences: `/set` with no arguments does not list the variables (use `/listvar`), and `/setenv` does
-not by itself put the variable in the environment of programs you start (use `/export`).
+Mostly TinyFugue-compatible. One difference: `/set` with no arguments does not list the variables (use `/listvar`).
 
 ## See also
 

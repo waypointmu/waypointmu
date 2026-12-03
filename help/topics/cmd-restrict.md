@@ -46,7 +46,7 @@ Lock down a shared account at the end of your startup file:
 ## Details
 
 * With no level, `/restrict` prints the current level and returns its number (0 for `none` up to 3 for `world`).
-* With a level, it raises the restriction and returns the new level's number. Asking for a lower level than the current one is an error and returns 0. Level names are not case sensitive; numbers are not accepted.
+* With a level, it raises the restriction and returns the new level's number. Asking for a lower level than the current one is an error and returns 0. Level names are not case sensitive, and a level may also be given by its number (`/restrict 2` is `/restrict file`).
 * A command that is refused prints `restricted` and returns 0; nothing else happens.
 * Code that runs on someone else's behalf can be given a level of its own by the client: in wpmu, the commands and scripts of a paired remote device. When such code runs `/restrict`, it raises only its own level, never yours, and it can never lower it. Everything that code defines (macros, triggers, hooks, `/repeat` processes) keeps that level whenever it runs later.
 * Lua and JavaScript have their own permissions; `/restrict` covers the scripting language's commands. See [[Security and permissions]].

@@ -55,6 +55,12 @@ Many flags have a command of the same name that sets them: `/borg off`, `/kecho 
 control things WaypointMU does differently (its own networking, its own window); those are marked **no effect** below. Setting one
 is harmless and it keeps its value, but nothing reads it.
 
+These 46 are accepted and have no effect in either client: `atcp`, `auto_fg`, `background`, `bamf`, `bg_output`, `binary_eol`,
+`cecho`, `cecho_attr`, `cleardone`, `clearfull`, `connect`, `defcompile`, `emulation`, `expand_tabs`, `gethostbyname`, `gmcp`,
+`iecho`, `iecho_attr`, `interactive`, `istrip`, `kecho_attr`, `keepalive`, `keypad`, `max_iter`, `mccp`, `meta_esc`, `msdp`,
+`oldslash`, `optimize`, `option102`, `proxy_host`, `proxy_port`, `quitdone`, `refreshtime`, `sidescroll`, `snarf`, `sockmload`,
+`ssl_ca_dir`, `ssl_ca_file`, `ssl_continue`, `ssl_depth`, `ssl_insecure`, `ssl_verbose`, `telopt`, `tfhost`, `tfpy_debug`.
+
 ## Triggers, hooks and macros
 
 | Variable | Default | Meaning |
@@ -80,9 +86,11 @@ is harmless and it keeps its value, but nothing reads it.
 | `pedantic` | off | Extra warnings about doubtful but legal code, such as `=` used for comparison. |
 | `warn_curly_re` | on | Warn about a `{` in a regular expression that may not mean what you think. |
 | `warn_def_B` | on | Warn when `/def -B` (an old way of binding keys) is used. |
-| `cecho`, `iecho`, `qecho`, `secho` | off | Show lines as they are processed in other stages. No effect. |
-| `cecho_attr`, `iecho_attr`, `mecho_attr`, `qecho_attr`, `secho_attr` | | The look of those lines. No effect. |
-| `qprefix`, `sprefix` | | Prefixes for those lines. No effect. |
+| `mecho_attr` | | The look of `mecho` lines ([[Display attributes and colours]]). |
+| `qecho` | off | Show each line `/quote` handles, after `qprefix`, in `qecho_attr`. |
+| `secho` | off | Show each line a script sends to a world (`/send`, `send()`, `/quote`, a plain line in a macro), after `sprefix`, in `secho_attr`. |
+| `qprefix`, `qecho_attr`, `sprefix`, `secho_attr` | | The prefix and look of `qecho` and `secho` lines. |
+| `cecho`, `iecho`, `cecho_attr`, `iecho_attr` | off | Show lines as they are processed in other stages. No effect. |
 | `defcompile`, `optimize`, `oldslash` | | Accepted for old scripts. No effect. |
 
 ## What you type
@@ -99,7 +107,7 @@ is harmless and it keeps its value, but nothing reads it.
 | `kbnum` | | The number typed so far as a repeat count for the next key (set by the keys, cleared after use). |
 | `max_kbnum` | 999 | The largest repeat count. |
 | `paste_prefix` | | The text `/paste` puts before each pasted line when you give none; when unset, `/paste` uses `:\|` ([[/paste]]). |
-| `meta_esc`, `istrip`, `keypad` | | How the terminal sends special keys. No effect in the WaypointMU Client; wpmu reads its terminal itself ([[keys]]). |
+| `meta_esc`, `istrip`, `keypad` | | How the terminal sends special keys. No effect: wpmu reads its terminal itself ([[keys]]) and the WaypointMU Client has no terminal. |
 | `warn_5keys` | on | The library warns when you bind a key that some terminals cannot send. |
 
 ## The screen
@@ -145,7 +153,7 @@ Both clients use these.
 | `warning_attr` | | The look of warnings. |
 | `info_attr` | | The look of other messages. |
 | `beep` | on | `/beep` and bell characters sound. `off` keeps quiet. |
-| `quiet` | off | `on` hides the game's login screen. No effect. |
+| `quiet` | off | `on` makes every `/connect` quiet, as `/connect -q` does: after an automatic login the game's welcome text is hidden until it says `Use the WHO command` or `### end of messages ###`, or for 25 lines. |
 
 ## Worlds and connections
 
@@ -154,8 +162,8 @@ Both clients use these.
 | `login` | on | Log in automatically, with the character and password of the world, when you connect ([[Connecting to a game]]). |
 | `default_charset` | UTF-8 | The character set of worlds that do not name one ([[Characters and encodings]]). |
 | `lp` | off | The library sets it for LP and Diku worlds, whose prompts end without a newline ([[Prompts]]). |
-| `lpquote` | off | `/quote` and `/repeat` wait for a prompt between lines. No effect. |
-| `prompt_wait` | 0.25 | How long to wait before treating an unfinished line as a prompt. No effect; see [[Prompts]]. |
+| `lpquote` | off | Every `/quote` and `/repeat` waits for a prompt between lines, as if given `-P` ([[Timers and processes]]). |
+| `prompt_wait` | 0.25 | How many seconds to wait before treating an unfinished line as a prompt ([[Prompts]]). |
 | `prompt_sec`, `prompt_usec` | | Old names for `prompt_wait`; setting them gives a warning. |
 | `bamf` | off | Follow "portals" that tell you to connect to another world. No effect. |
 | `background` | on | Worlds keep running in the background. No effect. |

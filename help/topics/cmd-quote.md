@@ -6,7 +6,7 @@ order: 100
 ---
 # /quote
 
-Feed lines from a file, a shell command or a WaypointMU command into the game (or the screen, or the command line), one line at a time.
+Feed lines from a file, a shell command, a WaypointMU command or your history into the game (or the screen, or the command line), one line at a time.
 
 ## Usage
 
@@ -14,9 +14,10 @@ Feed lines from a file, a shell command or a WaypointMU command into the game (o
 /quote [options] [prefix] 'file
 /quote [options] [prefix] !shell-command
 /quote [options] [prefix] `command
+/quote [options] [prefix] #recall-arguments
 ```
 
-The first `'`, `!` or `` ` `` in the arguments says where the lines come from. Text before it is the prefix, put in front of every line.
+The first `'`, `!`, `` ` `` or `#` in the arguments says where the lines come from. Text before it is the prefix, put in front of every line.
 
 ## Options
 
@@ -25,7 +26,7 @@ The first `'`, `!` or `` ` `` in the arguments says where the lines come from. T
 | `-ddisp` | What to do with each line: `-dsend` sends it to the world, `-decho` shows it on your screen, `-dexec` runs it as if you had typed it. Without `-d`, lines are sent; with a prefix they are run as typed (so a prefix like `say ` still reaches the game, and a prefix like `/echo ` runs a command). |
 | `-time` | Wait this long between lines (seconds, or `h:m` / `h:m:s`). The default is `%ptime`. |
 | `-S` | Synchronous: handle every line now, before the next command runs. |
-| `-P` | Handle one line each time a prompt arrives. |
+| `-P` | Handle one line each time a prompt arrives (ordinary lines do not count). With `%lpquote` on, every `/quote` works this way. |
 | `-w[world]` | Send the lines to this world instead of the current one. |
 
 ## Sources
@@ -35,6 +36,7 @@ The first `'`, `!` or `` ` `` in the arguments says where the lines come from. T
 | `'file` | Each line of the file. A relative name is looked for as `/load` looks for files. |
 | `!command` | The output of a shell command (run with `sh`), standard output and error together. |
 | `` `command `` | The output of a WaypointMU command, such as `` `/listworlds `` or `` `/ps ``. |
+| `#arguments` | The lines `/recall` would show with those arguments, such as `#-i 5` (your last five input lines) or `#-wmud 10` ([[/recall]]). |
 
 ## Examples
 
@@ -70,13 +72,12 @@ Put each of your worlds' definitions on the screen with a label:
 * With `-S`, `/quote` returns the shell's exit status for a `!` source (0 means success) and 1 otherwise.
 * A line run with `-dexec` (or because of a prefix) is run as typed: it is not expanded again, so `%` and `$[...]` in the text arrive unchanged.
 * Reading a file is refused under `/restrict file`; running a shell command under `/restrict shell`.
-* A missing file prints `No such file or directory` and returns 0.
+* A missing file prints `No such file or directory` and returns 0. A `#` source whose `/recall` fails (bad arguments, or no lines) makes `/quote` return 0.
 
 ## Compatibility
 
-TinyFugue-compatible for files, shell commands and command output, with these differences:
+TinyFugue-compatible for files, shell commands, command output and history, with these differences:
 
-* The `#` source (lines from your input history) is not supported: it produces no lines.
 * A suffix after the source is not supported, and `-s` options are accepted but ignored.
 * `-w` names the world lines are sent to; it does not change the current world for `-dexec` lines.
 

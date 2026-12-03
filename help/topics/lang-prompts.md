@@ -16,7 +16,7 @@ Both clients use the same two rules:
 
 1. **The game says so.** When the game marks the end of a prompt with telnet GOAHEAD (GA) or END-OF-RECORD (EOR), the text since the
    last line break becomes the prompt at once. LP-style, Diku-style and most modern games do this.
-2. **The game stops talking.** Text without a line break that is still waiting a quarter of a second later is treated as a prompt.
+2. **The game stops talking.** Text without a line break that is still waiting a quarter of a second later (`%prompt_wait`) is treated as a prompt.
    This catches games that send no marker.
 
 When the next complete line arrives, the prompt is cleared. If text that looked like a prompt turns out to continue (the rest of the line
@@ -27,7 +27,8 @@ You do not need to set `%lp` or choose a world type for this to work; see "Compa
 ## Where you see it
 
 In wpmu the prompt is shown at the start of the input line, in the game's colours, with your typing after it, until the next line from the
-game arrives. When you switch worlds, you see that world's prompt. For the WaypointMU Client, see [[client]].
+game arrives. When you switch worlds, you see that world's prompt. The WaypointMU Client shows the prompt at the start of its input
+line in the same way (as plain text), in place of the `›` mark, until the next line arrives.
 
 ## Reacting to a prompt: the PROMPT hook
 
@@ -87,7 +88,7 @@ See [[Worlds]], [[/addtiny and the other world shortcuts]] and [[Connecting to a
 | Variable | Default | Meaning |
 |---|---|---|
 | `%lp` | `off` | kept for TinyFugue scripts, which set it for prompt-style worlds; the clients find prompts by themselves either way |
-| `%prompt_wait` | `0.25` | the TinyFugue setting for how long to wait for the rest of a line; the clients always wait a quarter of a second |
+| `%prompt_wait` | `0.25` | how many seconds to wait for the rest of a line before treating it as a prompt (rule 2 above) |
 
 `/lp on` and `/lp off` are shortcuts for setting `%lp` (see [[Setting shortcuts]]).
 

@@ -68,6 +68,9 @@ The global `target` is still `global` afterwards.
 * When a variable is read, the running macro's locals are searched first, then those of the macro that called it, and so on outwards,
   and finally the globals.
 * `/let` always creates or changes a variable in the running macro, never in its caller and never a global.
+* A command line you type (or one a file runs) is a scope of its own, as in TinyFugue: a `/let` typed at the prompt lasts until the end
+  of that line, so `/let x=1%; /echo %x` prints 1, and on the next line `%x` is the global again. It never hides a global for later
+  lines, and `/unset` always reaches the global.
 * `/eval` text and the body of a `/while` loop share the locals of the macro they run in.
 * The warning about overshadowing comes from the `SHADOW` hook; define your own `SHADOW` hook to change or silence it.
 * Names follow the rules of [[/set and /unset]]. `/let` returns 1 when it set the variable.

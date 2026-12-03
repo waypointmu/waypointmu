@@ -33,7 +33,9 @@ pattern to narrow the list.
 | `/listbind` | key bindings | the key sequence |
 | `/listhook` | hooks | the event and its pattern |
 
-With no pattern, each lists every macro of its kind. Invisible macros (such as the library's own) are left out.
+With no pattern, each lists every macro of its kind. Invisible macros (such as the library's own) are left out. As in TinyFugue, `/listhilite` and `/listfullhilite` select by look, so they
+do not show the triggers `/hilite` made, which keep the attribute `h` itself; `/list -msimple -t'pattern'` shows those
+([[/hilite and /nohilite]]).
 
 ## Examples
 

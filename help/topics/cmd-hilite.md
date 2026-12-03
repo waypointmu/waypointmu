@@ -25,9 +25,9 @@ the matching part of a line. `/nohilite` removes a hilite, or turns hiliting off
 
 | Command | What it does |
 |---|---|
-| `/hilite pattern` | the same as `/def -p%{hpri} -ah -t'pattern'`: hilite whole lines that match; a body after `=` also runs |
+| `/hilite pattern` | like `/def -p%{hpri} -ah -t'pattern'` (see Details for the one difference): hilite whole lines that match; a body after `=` also runs |
 | `/hilite` | turn hiliting on (sets `%hilite` to on) and print `% Hilites enabled.` |
-| `/nohilite pattern` | remove the hilite with exactly that pattern |
+| `/nohilite pattern` | remove the trigger with exactly that pattern whose attributes are a look such as bold or a colour (see Details: not one made by `/hilite`) |
 | `/nohilite` | turn every hilite off (sets `%hilite` to off) without removing them, and print `% Hilites disabled.` |
 | `/partial regexp` | hilite only the text the regexp matches, wherever it appears in a line |
 | `/hilite_page` | hilite the usual page formats of MUCKs and MUSHes ("X pages: ...", "You sense that X is looking for you") |
@@ -64,8 +64,12 @@ Hilite pages, then remove those hilites:
 * The priority is the value of `%hpri` (0 unless you change it with `/hpri`). As with gags, a higher-priority trigger on the same line
   wins unless it is fall-through.
 * `/partial` always uses a regexp, at priority `%hpri`, and is fall-through, so it never stops other triggers from matching the line.
-* `/nohilite pattern` compares the pattern as text, so give it exactly as you gave it to `/hilite`. It prints `% No trigger on ...` when
-  nothing matches.
+* `/hilite` stores the attribute `h` ("hilite", whose look is `%hiliteattr`), while `/def -ah` turns `h` into the look itself
+  (`/def -ah` lists as `-aB`). `/nohilite pattern`, `/listhilite`, `/purgehilite` and `/savehilite` select triggers by look
+  (`-aurfdhbBC0`), so, exactly as in TinyFugue, they find triggers made with `/def -ah` or `/def -aB` but not those made with
+  `/hilite`: `/nohilite` then prints `% No trigger on ...`. Remove a `/hilite` with `/purge -msimple -t'pattern'`, or `/undefn` and its
+  number (`/list -msimple -t'pattern'` shows it).
+* `/nohilite pattern` compares the pattern as text, so give it exactly as you gave it when you defined the trigger.
 * The page and whisper hilites are invisible macros named `~hilite_page1` to `~hilite_page5` and `~hilite_whisper1`; `/list -I` shows
   them.
 * `/highlight` is part of the [[TinTin-style commands]]: after `/require tintin.tf` it is another name for `/hilite`.

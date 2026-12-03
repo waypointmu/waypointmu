@@ -81,7 +81,9 @@ Remove a gag (a trigger with display attributes) by its pattern:
 * `/untrig` and `/undeft` compare the pattern you give with each trigger's pattern **as text**: `*` in your argument matches only a `*`
   in the trigger, not "anything". Use `/purge` when you want wildcards.
 * Plain `/untrig pattern` removes triggers with no display attributes. `/untrig -ag pattern` removes gags with that pattern, and
-  `/undeft pattern` removes triggers that have any display attribute (gags, hilites, colours).
+  `/undeft pattern` removes triggers that have any display attribute (gags, hilites, colours). As in TinyFugue, a trigger made by
+  `/hilite` keeps the attribute `h` itself, which these selections do not match: remove it with `/purge -msimple -t'pattern'`
+  ([[/hilite and /nohilite]]).
 * `/unhook` compares the event text, including any pattern after it, the same way.
 * When nothing matches, `/untrig`, `/undeft` and `/unhook` print `% No trigger on ...` or `% No hook on ...`.
 * Invisible macros (defined with `-i`) are removed too.

@@ -23,7 +23,7 @@ Run a command again and again, on a timer: a background process that keeps going
 | `-time` | Wait this long between runs. Seconds (`-30`, `-0.5`), or `h:m` / `h:m:s` (`-0:5` is five minutes). Without it, the delay is `%ptime` (1 second unless you changed it). |
 | `-n` | Run the first time at once instead of waiting one delay first. |
 | `-S` | Synchronous: run all `count` times right now, one after another, and return the last result. No process is created. |
-| `-P` | Run once each time a prompt arrives, instead of on a timer. |
+| `-P` | Run once each time a prompt arrives (from the `-w` world, if given), instead of on a timer. Ordinary lines do not count. With `%lpquote` on, every `/repeat` and `/quote` works this way. |
 | `-w[world]` | Accepted for compatibility with TinyFugue scripts. The command still runs in whichever world is current when it runs; to aim at one world, put the world in the command (`/send -wworld text`). |
 
 ## Examples

@@ -10,7 +10,8 @@ A stream is something a script can read lines from or write lines to: a file, th
 memory. These functions open, read, write and close streams. With them a script can keep notes, read a list from disk, or capture
 what a shell command prints. [[Files and streams]] explains streams and redirection in general.
 
-Three streams are always open and have one-letter names: `i` the keyboard, `o` the normal output, and `e` the error output. A stream
+Three streams are always open and have one-letter names: `i` the input (the left side of a `%|` pipe while the command at its
+right runs, the keyboard otherwise), `o` the normal output, and `e` the error output. A stream
 you open gets a number, its handle. Handles count up from 1 and are not reused during a session.
 
 These functions do not stop your script when something goes wrong. They print a message and return -1 (or 0, for `fwrite()`), so
@@ -105,8 +106,9 @@ r=-1
 returns 0, which is still a success; the end of the stream, or an error, returns -1. Give the variable as a bare name, not as `%name`.
 If no local variable of that name exists, a global one is set. After -1 at the end of a file, close the stream.
 
-`tfread(name)`, with no handle, reads from the keyboard. That works only from a command you typed, never from a trigger, hook or
-timer, where it returns -1.
+`tfread(name)`, with no handle, and `tfread("i", name)` read the input stream: in a command at the right of a `%|` pipe, the
+lines the left side wrote (this is how the library's `/head`, `/wc` and `/copyio` read a pipe); anywhere else, the keyboard. The
+keyboard works only from a command you typed, never from a trigger, hook or timer, where it returns -1.
 
 ```
 /test w := tfopen("/tmp/rooms.txt", "w")

@@ -38,16 +38,17 @@ Count the files in a folder and keep the answer:
 
 ## Details
 
-* The command is run with `sh -c`, with your environment plus the variables you have `/export`ed. It cannot read from the keyboard: a command that waits for input gets none.
+* The command is run with `sh -c`, with your environment plus the variables you have `/export`ed or set with `/setenv`. It cannot read from the keyboard: a command that waits for input gets none.
 * Its output (standard output and error together) is shown through WaypointMU's display, one line at a time, so `$(...)` can capture it. In the WaypointMU Client it appears in the window you typed in.
-* `/sh` returns 1 when the command succeeded and 0 when it failed or exited with a non-zero status. `/sys` (a library command built on `/quote -S -decho`) returns the exit status itself: 0 means success.
+* `/sh` returns the command's exit status, as TinyFugue does: 0 means success, and -1 means the command was killed by a signal or
+  could not be run at all. `/sys` (a library command built on `/quote -S -decho`) returns the exit status too.
 * `/sh` with no command would start an interactive shell; that is not supported, and it says so.
 * Both are refused after `/restrict shell` (or a stricter level).
 * On Windows they need an `sh` program on your PATH (for example the one that comes with Git for Windows).
 
 ## Compatibility
 
-`/sys` is TinyFugue-compatible. `/sh` differs from TinyFugue's: it does not hand the terminal to the command, so full-screen programs and interactive shells do not work; `-q` is not recognised; and its return value is 1 for success rather than the exit status.
+`/sys` is TinyFugue-compatible. `/sh` differs from TinyFugue's: it does not hand the terminal to the command, so full-screen programs and interactive shells do not work; and `-q` is not recognised.
 
 ## See also
 

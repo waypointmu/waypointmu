@@ -41,13 +41,14 @@ Filter the output window so it shows only the lines that match a pattern, for ex
 * New lines that do not match are hidden as they arrive, too. While a filter is on, the status line's More field shows `LIMIT ON`.
 * `/unlimit` turns the filter off and shows everything again. `/relimit` turns the last filter back on (`No previous limit.` if there was none).
 * Each world has its own filter. The filter only affects the screen: history, logs and triggers see every line.
-* In wpmu, Esc L switches the last filter off and on (see [[keys]]). wpmu filters by the text of each line only, so `-a` finds no lines there.
-* The WaypointMU Client keeps the commands, but its window does not filter lines yet, so `/limit` there always reports that no lines matched. Use the window's search instead.
+* `-a` keeps a line that has any display attribute, on the whole line or on some of its characters: colour from the game, a hilite, bold and so on. Plain lines are hidden.
+* In wpmu, Esc L switches the last filter off and on (see [[keys]]).
+* In the WaypointMU Client the filter applies to the world's window in the same way: hidden lines leave the window and come back with `/unlimit`. A message printed while a filter is on (such as `No lines matched criteria.`) follows the filter too, so you see it once the filter is gone.
 * Return values: 1 for success, 0 for failure.
 
 ## Compatibility
 
-TinyFugue-compatible in wpmu, except `-a`. Not supported by the WaypointMU Client's window.
+TinyFugue-compatible, in both clients.
 
 ## See also
 

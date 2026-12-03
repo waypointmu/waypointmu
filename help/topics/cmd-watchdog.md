@@ -37,14 +37,12 @@ Two spam filters for busy games: `/watchdog` hides a line that repeats too often
 * `/watchname count lines`: when the first word of a line (usually a name) also started enough of the last `lines` lines to make `count` in all, WaypointMU says `% Watchname: gagging "{Name}*"` and defines a gag for lines starting with that word, so they stay hidden from then on. Lines starting with a space are never counted. The default is 4 out of 5. Remove the gag with `/nogag` or `/purge` when you want to hear from them again.
 * Both filters only act while `%gag` is on.
 * The limits are kept until you change them; they are not saved between runs, so put the commands in your startup file.
-
-## Not supported yet
-
-Both clients accept these commands and keep the settings, but neither applies them to the text arriving from the game yet: no line is hidden, and `/watchname` defines no gags. Use `/gag` or a trigger with `-ag` for spam you want hidden today.
+* Both clients check every line from the game after its triggers ran, as TinyFugue does: a line a trigger already gagged is not
+  counted again, and a hidden line stays out of the window, but triggers still saw it.
 
 ## Compatibility
 
-The commands, defaults and messages are TinyFugue-compatible; the filtering itself is not supported yet (see above).
+TinyFugue-compatible.
 
 For runaway Lua or JavaScript code (a different kind of watchdog), see `%script_deadline` in [[Security and permissions]].
 

@@ -17,7 +17,7 @@ client draws them and keeps them up to date.
 
 adds a field showing `%hp`, eight columns wide, after the world name. Change `%hp` and the field changes with it.
 
-The WaypointMU Client draws its own status bar instead: see "In each client" below.
+The WaypointMU Client shows the fields in its own status bar: see "In each client" below.
 
 ## Fields
 
@@ -109,9 +109,10 @@ assigning `%status_fields` directly still works but prints a warning (turn it of
 * **wpmu** draws the first row at the bottom of the screen, above the input, whenever the screen is in visual mode. It draws one row
   even if `%status_height` is larger; `%status_height` 0 hides the status line. Alerts (activity in a background world, a trigger
   there) show over it for `%alert_time` seconds in `%alert_attr`. See [[Screen, paging and scrolling]] and [[client]].
-* **The WaypointMU Client** has a status bar at the bottom of its window with its own items: the connection, activity in other tabs,
-  a `--More--` marker while output is paused, and the clock. It does not draw the language's status fields: `/status_add` and the
-  status variables are accepted and `status_fields()` reports them, so scripts that set them run unchanged.
+* **The WaypointMU Client** has a status bar at the bottom of its window with its own items: the world and its connection, activity
+  in other tabs, a `--More--` marker while output is paused, and the clock. After those it shows the language's status fields, of
+  every row, in order: what `/status_add` added, variables and literal text, kept up to date as they change. The `@world`, `@more`,
+  `@active` and `@clock` fields are left out, because the bar shows those itself, and so is a field with nothing to show.
 
 ## Compatibility
 

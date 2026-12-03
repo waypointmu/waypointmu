@@ -40,8 +40,10 @@ The file holds one line per world, in the form [[/listworlds]] `-c` prints:
 
 ## Details
 
-* With no file name, `/saveworld` writes the file the `WORLDFILE` macro names. In wpmu that is the shared world list, `worlds.tf` in the data folder (`~/.wpmu`; on Windows `%APPDATA%\WaypointMU`), which wpmu reads at start. See [[Worlds]].
-* In the WaypointMU Client, the world manager keeps that shared list up to date for you. There `WORLDFILE` still names TinyFugue's default file, `~/tiny.world`, so give `/saveworld` a file name if you want a copy elsewhere.
+* With no file name, `/saveworld` writes the file the `WORLDFILE` macro names. In both clients that is the shared world list,
+  `worlds.tf` in the data folder (`~/.wpmu`; on Windows `%APPDATA%\WaypointMU`), which wpmu reads at start and the WaypointMU
+  Client's world manager shows. See [[Worlds]]. If you already have a `~/tiny.world` and no `worlds.tf` yet, `WORLDFILE` stays
+  `~/tiny.world`: nothing is moved. A startup file may define `WORLDFILE` again.
 * Every defined world is written, `DEFAULT` included; temporary `(unnamedN)` worlds are not.
 * A new file is created readable by you alone, because it contains passwords in plain text. Load the file back with `/loadworld` ([[/load and related]]) or just `/load`.
 * Returns the number of worlds written. With `/restrict file` (or stricter) in effect it is refused ([[/restrict]]).
