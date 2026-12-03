@@ -289,7 +289,7 @@ With only TF loaded this is exactly TF. A Mudlet user without TF SEND hooks sees
 
 ### rc files and the data folder (N2)
 
-wpmu reads `~/.tfrc` first, as TF does, then `~/.wpmurc`. If `~/.wpmurc` is missing and `~/.gtfrc` exists, it reads `~/.gtfrc` and prints one notice suggesting the rename. On first start, if `~/.wpmu/` is missing and `~/.gtf/` exists, it is copied, never moved.
+wpmu reads `~/.tfrc` first, as TF does, then `~/.wpmurc`, both after cairn-tf and tf-lib ("Startup: TF is the boot layer" below). If `~/.wpmurc` is missing and `~/.gtfrc` exists, it reads `~/.gtfrc` and prints one notice suggesting the rename. On first start, if `~/.wpmu/` is missing and `~/.gtf/` exists, it is copied, never moved.
 
 ## The wpmu compatibility gate (owner ruling, 2026-12-02)
 
@@ -317,6 +317,169 @@ Script output isn't the whole of TF. wpmu adds `testdata/feel/`: interactive sce
 
 Same rule: zero undocumented differences.
 
+## Startup: TF is the boot layer (cairn-tf)
+
+Status: R6a (01-decisions.md), owner 2026-12-03.
+
+In both clients TF script is the platform's boot layer. The binaries know one thing about start-up: how to find and load WaypointMU's own TF standard library, **cairn-tf**. Its entry point brings the whole platform up: it checks the libraries and asks about missing ones, loads them, and then hands over to the person's startup files. Which libraries to check, when to ask, what to load and in what order is TF in that library, so it changes with a library release, not a client release (R6). cairn-tf is the TF member of the cairn family (16: `cairn` for Lua and JS, `cairn-tf` for TF). It is a signed waypointmu-libs release like tf-lib, listed in the registry (`kind: "library"`) and in both clients' `libNeeds` (`cairn-tf ^0.1.0`).
+
+| File (cairn-tf) | Loaded by | Holds |
+|---|---|---|
+| `stdlib.wpmu-tui.tf` | wpmu | the terminal entry point: the shared logic, then `cairn-kbbind.tf` |
+| `stdlib.wpmu-gui.tf` | WaypointMU Client | the window's entry point: the shared logic; no key bindings (below) |
+| `stdlib.wpmu.tf` | both entry points, first | library checks, consent, loading tf-lib, the hand-over to the startup files, update checks |
+| `cairn-kbbind.tf` | the tui entry point | the panel keys (`^O`, the `^X` family to `/winnav`, `^X e` to `/emoji pick`) |
+
+The binary picks the entry point by front end, the same value as `%wpmu_front`: `stdlib.wpmu-<front>.tf`. The GUI entry point binds no keys. The window has native menus and shortcuts, its own emoji picker and its own panel focus, so TF bindings of `^O` and `^X` would only shadow them in the input bar. A person's own `/bind` and `/def -b` still work in the GUI input bar.
+
+### The boot sequence, both front ends
+
+| Step | What | Who does the work |
+|---|---|---|
+| 1 | the ledger, `~/.wpmu/state.json`, is read into `%wpstate_*`; `%wpmu_front` and `%wpmu_cairn` are set; tf-lib's folder goes on the search path | Go, before any TF |
+| 2 | `stdlib.wpmu.tf`: library checks, consent for missing ones (`/lib offer`), installs. Boot waits for the answer | TF, through `/lib` |
+| 3 | tf-lib's `stdlib.tf`, when installed (it loads TF's `kbbind.tf`) | TF `/load` |
+| 4 | the front end's own cairn-tf parts: tui `cairn-kbbind.tf`, gui nothing | TF `/load` |
+| 5 | the saved world list, `~/.wpmu/worlds.tf` (`/wpmu_boot worlds`) | Go sets `WORLDFILE`; wpmu-lib's `gtf_startup` `/loadworld`s it; the Client defines its saved worlds |
+| 6 | the person's startup files (`/wpmu_boot startup`): wpmu loads its own scripts (wpmu-lib: identity, layout, squatcap) and then `~/.tfrc`, `~/.wpmurc` and the worldsets; the Client loads `~/.wpmurc` and then `~/.wpmu/clientrc` | Go, once; `-f` skips the files |
+| 7 | activation (`/wpmu_boot_finish`, a cairn-tf macro): `/ext activate-enabled` (the global extension layers and enabled modules), `/wpmu_boot restore` (wpmu: the `-c` commands and the world named on the command line; Client: worlds marked "connect at start"), then `/wpmu_boot done`, which fires the `WPMU_BOOT_DONE` hook | TF orders it, Go does each step |
+| after | the daily library update check (`/lib check`), in the background | TF, through `/lib` |
+
+The startup files (6) come before activation (7), so their `/set` values, such as `enable_builtin_cmcp2` or `emojitype`, are in place when the extensions start and worlds connect. They load after cairn-tf and tf-lib, so they override them: for example, `/load kb-emacs.tf` in `~/.tfrc` takes `^X1`. tf-lib's files are never edited.
+
+**The saved world list moved ahead of the startup files.** In the fixed order, wpmu loaded `worlds.tf` after `~/.tfrc` so that worlds the config defines were first. Under cairn-tf, saved worlds are defined first and the config can change them. A config that relies on "the first world defined" should name its world in `/connect`.
+
+TF has no hook that runs after the startup files. So cairn-tf runs the steps itself, as one chain of macros (`wpmu_boot` > `wpmu_boot_libs` > `wpmu_front_boot` > `wpmu_boot_finish`), and each Go step (`/wpmu_boot <step>`) runs once. The safety net: whenever nothing started at boot is pending (a question or a download), Go checks whether steps 5 to 7 have run. If they have not, because the entry point is missing, failed or stopped, Go runs the remaining ones in order, with one `%` line saying so.
+
+**Hooks for scripts.** Both are ordinary TF hooks (`/def -h"WPMU_BOOT_DONE" ...`); Lua and JavaScript see them as the events `wpmuBootDone` and `worldReady`.
+- `WPMU_BOOT_DONE`: fired once, at the end of step 7.
+- `WORLD_READY <world>`: fired when a world has connected and its scripts are attached (below).
+
+**Per world, not at boot.** When a world opens or connects:
+1. its Lua state is created for its resolved runtime (`runtime.lock`: native with cairn, or Mudlet with mudlet-lua) and its packages are loaded;
+2. its JavaScript world packages are loaded;
+3. CMCP is attached when the game offers it.
+
+Then `WORLD_READY` fires. Libraries and packages in other languages are still resolved and loaded by the Go package loader (`pkg`, `pkg/mpkg`), never by TF; TF boot only decides *when*. Nothing in Lua or JavaScript runs before step 6. During step 6, Lua or JavaScript run only when a startup file runs `/connect`, `/loadlua` or `/loadjs` itself, and that world's scripts then start at once. `mudlet-lua`, `wpmu-ui` and `cmcp-0.2` are found through the same library lookup the TF boot checked, so a library the boot installed is used by the next world that connects.
+
+**What exists now and what is stubbed** (2026-12-03):
+
+| Step | State |
+|---|---|
+| `/ext activate-enabled` | **stub**. Both clients start extensions per world: `cmcp-0.2` when a world's GMCP comes up, and the Lua state on first use. There is no global extension layer yet, so the command reports that it has nothing to start and succeeds. When a global layer arrives (an extension with `scope: "global"` in its manifest, or a global Lua layer), it is started here |
+| `/wpmu_boot restore` | wpmu: the `-c` commands and the command-line world (these used to run right after start). Client: worlds with "connect at start" (`autoConnect`) are connected. Preferences > General > "Reopen the last worlds" is not built yet; when it is, it belongs here |
+| `WORLD_READY` | fired after a world's connection is set up, after the CONNECT hook. Per-world `runtime.lock` resolution belongs to the Mudlet 5.1.2 work (16); until it lands, the world's Lua state still starts on first use, after `WORLD_READY` |
+
+### What stays in Go, and why
+
+- **Finding and loading the entry point.** It cannot be TF, since TF is what it loads.
+- **Fetching cairn-tf itself.** R6 forbids compiling it in. When it is missing, the binary offers it: wpmu on the terminal before the screen starts ("cairn-tf 0.1.0, 9 KiB, licence GPL-3.0-or-later, from ... Download now? [Y/n]"), the Client in its Libraries dialog. A no is recorded in the ledger (`declined`). The binary then runs the fixed order: tf-lib's `stdlib.tf` if installed, then the startup files.
+- **The network, signatures and files.** The `/lib` commands do their work in Go (`pkg.Libs`: registry signature, owner manifest, sha256, `libs.lock`). They run on a worker, never on the engine loop, and report back to a TF macro.
+- **The prompt itself.** `/wpask` is a TF command; each front end answers it in its own way.
+- **The safety net**: `/wpmu_startup` runs once, and safe mode (below).
+
+### Errors and safe mode
+
+A broken boot script must not lock anyone out.
+- **Errors are reported and do not stop the client.** A failed load of the entry point is reported as `% cairn-tf: <file>: <error>; started without it (wpmu --safe, /lib status)`. TF errors inside it are reported as usual, as `%` lines naming the file and line. The client always opens.
+- **The startup files always run.** Each `/wpmu_boot` step runs once. When the entry point is missing, fails, or stops early, the binary runs the remaining steps (5 to 7) as soon as nothing started at boot is still pending (a question or a download).
+- **Graded start options** (owner, 2026-12-03), the same in both clients:
+
+| Option | Skips | Still runs |
+|---|---|---|
+| `--safe` | steps 2 to 7 except the world list: cairn-tf, every library (tf-lib, mudlet-lua, wpmu-ui, cmcp-0.2; wpmu's built-in CMCP client still works), the startup files, activation, packages and extensions | step 1, the saved world list |
+| `--no-stdlib` | cairn-tf and its library checks (steps 2 and 4) | tf-lib if installed, the world list, the startup files, activation (the fixed order, run by Go) |
+| `--no-rc` | the startup files (step 6). wpmu's `-f` with no file means the same, as in TF | everything else |
+| `--no-ext` | activation (step 7): extensions, enabled modules, session restore; no package or extension loads for that run | everything else, and `WPMU_BOOT_DONE` still fires |
+
+  The options combine. Each mode opens the client and prints one banner line naming the mode, with the repair commands: `/lib status`, `/lib install <id>`, `/lib decide <id> ask`, `/pkg disable <id>`, then a normal start. The read-only variable `%wpmu_bootmode` is `normal`, or the active modes separated by spaces (`safe`, `no-stdlib`, `no-rc`, `no-ext`), so scripts can tell. Ways in:
+  - wpmu: `wpmu --safe`, `--no-stdlib`, `--no-rc`, `--no-ext`.
+  - The Client: the same arguments to its binary, and Help > Restart in Safe Mode, which starts the Client again with `--safe`.
+  - Either client: `WPMU_BOOTMODE` (for example `WPMU_BOOTMODE=safe`).
+
+  `/lib` and `/wpstate` work in every mode.
+- **Another standard library: `--stdlib=<path>`** (both binaries; `WPMU_STDLIB=<path>` does the same, and the flag wins). The path can be a file or a folder:
+  - a **file** is used as the entry point in place of `stdlib.wpmu-<front>.tf`. The files it loads are found next to it, then in cairn-tf;
+  - a **folder** holds its own `stdlib.wpmu.tf` and `stdlib.wpmu-<front>.tf`, plus anything they load relative to it.
+
+  It is for developing and testing the standard library, custom distributions, and debugging. The path need not be signed, because the person chose it on the command line. The client prints `% Booting the standard library from <path>.`, sets the read-only `%wpmu_stdlib` to the path (`""` otherwise) and points `%wpmu_cairn` at its folder. A missing or unreadable path is reported and the client starts in safe mode, not with the default library, so the mistake is noticed. It combines with `--no-rc` and `--no-ext`.
+
+### Commands and functions
+
+| Command | Does |
+|---|---|
+| `/lib`, `/lib list`, `/lib status` | every library this client needs: range, installed version, folder, decision, auto-update |
+| `/lib offer [-c<macro>] <id>...\|missing` | asks the registry in the background, shows the version, size, licence and source of each library, asks once (`/wpask`) and installs on yes. A no records `declined` (for an installed version outside the range, declined for that range only). Calls `/<macro> <result> <ids>`, where the result is `installed`, `declined`, `failed`, `offline`, `none` or `skipped` (no prompt possible, as in headless) |
+| `/lib install [-c<macro>] <id>...\|missing` | installs without asking (typing it is the consent) and records `installed` |
+| `/lib check [-f] [-c<macro>]` | asks the registry for newer releases within the client's ranges. At most once a day unless `-f`. Offline-safe: a failed check is silent and retried at the next start. Records `lastCheck` and `latest`, then calls `/<macro> <ids with an update>` |
+| `/lib update [-a] [-c<macro>] [<id>...]` | installs the newer releases (all, or the ids given). `-a` asks first, and a no skips that version (`skip`) until a newer one appears. New versions are used from the next start |
+| `/lib decide <id> installed\|declined\|ask` | records a decision (`ask` forgets it) |
+| `/lib autoupdate [<id>] ask\|on\|off` | sets the update preference of one library, or the default |
+| `/wpask [-c<macro>] [-d<y\|n>] [-t<title>] <question>` | asks one yes/no question in the front end's way, then calls `/<macro> y` or `/<macro> n` |
+| `/wpstate [list]`, `/wpstate get\|set\|unset [-s] <path> [<value>]` | reads and writes the ledger (below). `-s` is the shared section, otherwise this front end's |
+| `/wpmu_boot worlds\|startup\|restore\|done` | the binary's boot steps 5, 6 and 7 (each runs once; `done` fires `WPMU_BOOT_DONE`) |
+| `/ext activate-enabled` | starts the global extension layers and enabled modules (step 7; a stub today) |
+
+Functions (no I/O beyond local files, so they are safe in expressions):
+
+| Function | Returns |
+|---|---|
+| `lib_needs()` | the ids of the libraries this client needs |
+| `lib_missing()` | the ids that are not usable and not declined |
+| `lib_state(id)` | `ok`, `missing`, `outdated` or `unknown` |
+| `lib_dir(id)` | the library's folder |
+| `lib_version(id)` | the installed version |
+| `lib_decision(id)` | `installed`, `declined` or `ask` |
+| `lib_autoupdate(id)` | `ask`, `on` or `off` |
+| `lib_check_due()` | 1 when the daily check may run |
+
+**Prompts in each front end.**
+- **wpmu** prints the question and its details as `%` lines in the output and takes the answer from the next key: `y`, `n`, Enter for the default, Escape for no. Other keys go to the input line as usual.
+- **The Client** shows a dialog with a title, the question, the details, and Yes and No; closing it counts as No. A window that reloads asks again.
+- **`wpmu --headless`, and any run without a terminal,** never prompts. `/wpask` answers its default at once without recording anything, and `/lib offer` reports `skipped`. `wpmu --fetch-libs --yes` installs every library beforehand.
+
+### The ledger: ~/.wpmu/state.json
+
+The ledger is one file both clients share, because a library decision belongs to the person, not to one front end. It is `~/.wpmu/state.json`; on Windows `%APPDATA%\WaypointMU\state.json`; with `$WPMU_HOME` set, `$WPMU_HOME/state.json`. The libraries themselves stay in `~/.wpmu/libs`, and `libs.lock`, the integrity record, is unchanged.
+
+```json
+{"version": 1,
+ "shared": {"lib": {"tf-lib": {"decision": "installed", "autoUpdate": "ask",
+                               "lastCheck": 1764756000, "lastOffered": 1764750000,
+                               "latest": "5.0.8"},
+                    "mudlet-lua": {"decision": "declined"}},
+            "libDefaults": {"autoUpdate": "ask"},
+            "libCheck": 1764756000},
+ "tui": {"update": {"lastCheck": 1764756000, "available": ""}},
+ "gui": {}}
+```
+
+- **Sections.** `shared` holds the library decisions and update preferences. `tui` and `gui` hold what one front end remembers: wpmu's own update check, and answers to questions that only one front end asks.
+- **TF variables.** Before the entry point loads, each client turns `shared`, then its own section, into global variables. Each name is `wpstate_` followed by the path: every key is lowercased, every character outside `a-z0-9` becomes `_`, and the keys are joined by `_`. So `shared.lib["tf-lib"].autoUpdate` is `%wpstate_lib_tf_lib_autoupdate`, and `tui.update.lastCheck` is `%wpstate_update_lastcheck`. Times are Unix seconds. When a shared name and a front-end name come out as the same variable, the front end's value wins; `/wpstate list` shows each value with its section.
+- **Writes go through Go**: `/lib decide`, `/lib autoupdate`, the other `/lib` commands and `/wpstate set`. Each write:
+  1. takes the lock file `state.json.lock`, created exclusively. It waits up to 2 s for it, and treats a lock older than 10 s as stale.
+  2. re-reads the file and changes only its own key.
+  3. writes a temporary file and renames it over `state.json`.
+  4. updates the variable.
+
+  So both clients may run at once.
+- **Session overrides.** A plain `/set` of a `wpstate_` variable is not written to the file. It holds for that session, so `~/.wpmurc` can override a recorded choice in every session (`/set wpstate_lib_tf_lib_autoupdate=off`). The `lib_*` functions read the variables, so an override counts from the moment it is set. The consent for missing libraries is asked before the startup files run, so it reads the ledger only.
+- **Refresh.** Each client checks the file's modification time about once a second, and on every `/lib` and `/wpstate` call. When the other client has changed it, the variables whose recorded values changed are set again; a session override of an unchanged value stays.
+- **A missing or corrupt file** means every decision is `ask`. A corrupt file is renamed to `state.json.bad` on the next write. It never stops the client from starting.
+- **Migration, once**, when `state.json` does not exist yet:
+  - `libs.declined` becomes `declined` for every library the client needs.
+  - wpmu's `libs.upgrade-declined` lines become `declined` with that range.
+  - wpmu's `update-state.json` becomes `tui.update`.
+
+  The old files are left in place. For one release, wpmu still reads `update-state.json` when the ledger has no `tui.update`.
+
+### Conventions kept
+
+- `-f` (no personal config) and `-f<file>`: the bootstrap and the libraries still load; `/wpmu_boot startup` skips the startup files, or loads the given file instead, just as TF's `-f` keeps its library. `-n` (no automatic connection) makes `/wpmu_boot restore` connect nothing.
+- `-L<dir>` (wpmu) or `$TFLIBDIR`: that tf-lib is the one loaded. With `-L` given and cairn-tf not installed, wpmu does not offer cairn-tf and runs the fixed order silently, since a person who passes `-L` manages their own libraries.
+- Compat: `make compat` runs `wpmu -n -L<pinned tf-lib>` with a temporary home and no cairn-tf, so it takes the fixed order and prints exactly what it printed before; the goldens do not change. When cairn-tf is present, `stdlib.wpmu.tf` prints nothing unless it has something to ask.
+- `/restart` restores state and does not run the bootstrap again.
+
 ## What wpmu's TUI must keep for TF feel
 
 | Area | Kept as TF does it | Owner after the split |
@@ -329,7 +492,7 @@ Same rule: zero undocumented differences.
 | Wrapping | `%wrap`, `%wrapsize` (also what NAWS reports), `%wrapspace` | front/tui |
 | Worlds | `/fg`, activity indicator, world switching keys, background text rules | session + front/tui |
 | Colour | TF attributes (`@{BCred}`, hilites) look as in TF at 16 colours; truecolor only adds | widget standard renderer |
-| Startup | `~/.tfrc` as TF reads it, plus `~/.wpmurc`; the banner's shape, `/version`'s two-line shape | wpmu main |
+| Startup | `~/.tfrc` as TF reads it, plus `~/.wpmurc`, after the library; the banner's shape, `/version`'s two-line shape | wpmu main, cairn-tf (load order) |
 
 New things (widget panes, images, CMCP screens, workspaces) appear only when a script asks for them; a plain TF session looks like TF.
 

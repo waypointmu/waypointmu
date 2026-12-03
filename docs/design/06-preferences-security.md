@@ -111,7 +111,7 @@ wpmu and the WaypointMU Client share one folder, `~/.wpmu`, the way two programs
 | Path | Used by | What it is |
 |---|---|---|
 | `~/.wpmu/libs/`, `~/.wpmu/libs.lock` | both | the downloaded script libraries (tf-lib, cmcp-0.2, wpmu-ui, mudlet-lua), signed releases checked against the registry |
-| `~/.wpmu/libs.declined` | both | "not now" at the first-run library prompt (either client asks again only from its menu or `/fetch_libs`) |
+| `~/.wpmu/state.json` | both | **the ledger**: each library's decision (installed, declined, ask), update preference, last check and last offer (section `shared`), and what one client remembers (sections `tui`, `gui`); read into `%wpstate_*` variables at start, written only by Go (`/lib`, `/wpstate`) under a lock (08, "Startup: TF is the boot layer"). Replaces `libs.declined`, `libs.upgrade-declined` and wpmu's `update-state.json`, migrated once |
 | `~/.wpmu/cache/` | both | download, fetch and compiled-script caches |
 | `~/.wpmu/cmcp/` | both | CMCP definitions and packs kept per game |
 | `~/.wpmu/lua/`, `~/.wpmu/js/` | both | the person's Lua and JavaScript scripts (`/loadlua`, `/loadjs`) |
@@ -135,7 +135,7 @@ wpmu and the WaypointMU Client share one folder, `~/.wpmu`, the way two programs
 | WaypointMU Client (gui) startup files, in order | `~/.wpmurc`, then `~/.wpmu/clientrc` | `%APPDATA%\WaypointMU\wpmurc.tf`, then `%APPDATA%\WaypointMU\clientrc.tf` |
 | Override of the data folder | `$WPMU_HOME` | `%WPMU_HOME%` |
 
-On Windows the startup files carry `.tf` so they open in an editor. In every case `wpmu_front` is set and tf-lib is loaded before any startup file; the GUI never reads TinyFugue's own `.tfrc` (a person who wants it puts `/load ~/.tfrc` in clientrc). A missing shared startup file, and the GUI's clientrc, are created on first run as commented starters (`paths.Starter`): a `wpmu_front` example for gui and tui, a startup banner, a `/load` and a sample `/addworld`, all commented out. The clients themselves keep library checks, world loading and defaults; the starter is examples only.
+On Windows the startup files carry `.tf` so they open in an editor. In every case `wpmu_front` is set, and cairn-tf's entry point (`stdlib.wpmu-tui.tf` or `stdlib.wpmu-gui.tf`) runs and loads tf-lib before any startup file (08, "Startup: TF is the boot layer"); `--safe` skips all of them; the GUI never reads TinyFugue's own `.tfrc` (a person who wants it puts `/load ~/.tfrc` in clientrc). A missing shared startup file, and the GUI's clientrc, are created on first run as commented starters (`paths.Starter`): a `wpmu_front` example for gui and tui, a startup banner, a `/load` and a sample `/addworld`, all commented out. Library checks belong to cairn-tf (TF), world loading and defaults to the clients; the starter is examples only.
 
 **Startup files.** wpmu reads TinyFugue's file, then the shared WaypointMU file (above). The WaypointMU Client reads the shared file, then its clientrc, and never TinyFugue's. Both clients set the read-only TF variable `wpmu_front` before any startup file loads: `tui` in wpmu, `gui` in the WaypointMU Client (waypointmu `lang/tf.SetFront`; a `/set` or `/unset` is undone with a warning). Lua and JavaScript see the same value as `wpmu.front`. Stock TinyFugue leaves it unset, so a block in the shared file guarded by `/if (wpmu_front =~ "gui") ... /endif` runs only in the GUI and is skipped by TinyFugue.
 
@@ -189,6 +189,7 @@ Every setting is a TF variable set with `/set` or a command. Real TinyFugue name
 | Motion | `motion` (`cmcp_motion` stays as an alias) | full | new |
 | Screen reader | `screenreader` | off | new |
 | Packages | `/pkg search\|info\|install\|update\|remove\|list\|pin\|rollback\|disable [-w world]` | (commands) | new |
+| Libraries | `/lib list\|offer\|install\|check\|update\|decide\|autoupdate`; `wpstate_lib_<id>`, `wpstate_lib_<id>_autoupdate`, `wpstate_libdefaults_autoupdate` (recorded in the ledger; a `/set` holds for the session) | ask | new |
 | Extensions | `/ext load\|list\|enable\|disable`, `ext_dir` | ~/.wpmu/extensions | new |
 | Grants | `/grants [-w world]`, `/grant`, `/revoke` | (commands) | new |
 | Stop scripts | `/scripts off\|on [-w world]` | on | new |
@@ -317,7 +318,7 @@ CMCP 0.3 JS packages differ: no prompt, because they cannot leave the sandbox; h
 | CMCP 0.3 package or extension (`.wpk`) | 4 MiB compressed, 16 MiB unpacked | refused |
 | World cache | 200 MB | oldest unused versions removed |
 
-**Kill switch.** Per world: Security tab, the world tab's menu, or `/scripts off -w nexus`. It stops every Lua and JS runtime of that world and unloads its packages; TF macros the player wrote are not touched. Text play continues. It stays off until switched back on or the world reconnects. Global: `/scripts off` or the same menu item with no world. Starting the WaypointMU Client with Shift held (wpmu: `-n`) loads no packages or extensions for that run.
+**Kill switch.** Per world: Security tab, the world tab's menu, or `/scripts off -w nexus`. It stops every Lua and JS runtime of that world and unloads its packages; TF macros the player wrote are not touched. Text play continues. It stays off until switched back on or the world reconnects. Global: `/scripts off` or the same menu item with no world. Safe mode (`wpmu --safe`, the Client's `--safe` or Help > Restart in Safe Mode, `WPMU_SAFE=1`) loads no libraries, packages, extensions or startup files for that run (08).
 
 Every limit is a setting: the WaypointMU Client stores the global values and a per-world override (Preferences > Advanced > Script limits; an empty field inherits); wpmu sets them with `/set` in its rc file. In code they are `core.ScriptLimits`: defaults, then the global settings, then the world's override (`Merge`), checked by `Validate`. Lua's per-call budgets (instruction count, wall clock, heap growth) are derived from them.
 

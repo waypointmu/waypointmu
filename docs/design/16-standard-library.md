@@ -868,6 +868,8 @@ constraints, events) but our naming conventions. Name options:
 | Trellis | `require "trellis"` | the structure things grow on; describes a layout framework |
 | Lattice | `require "lattice"` | a grid of nested parts |
 
+The name is taken for the family: `cairn` for Lua and JavaScript, `cairn-tf` for TF. cairn-tf is the TF boot layer both clients load first (08, "Startup: TF is the boot layer"; ruling R6a).
+
 ```lua
 local ui = require "cairn"
 local side = ui.VBox{name = "side", x = "-25%", y = 0, width = "25%", height = "100%"}
