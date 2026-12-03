@@ -312,33 +312,33 @@ pass	ConsoleEdges_spec.lua	Console edges getLines() with a range reaching outsid
 pass	ConsoleEdges_spec.lua	Console edges getLines() with a range reaching outside the buffer copes with the extremes of the int range
 pass	ConsoleEdges_spec.lua	Console edges getLines() with a range reaching outside the buffer reads a reversed range downward from its first line
 pass	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name refuses a name that is no window at all
-fail	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name with the name of another kind of window refuses every font function for a scroll box
-fail	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name with the name of another kind of window refuses every font function for a text edit
-fail	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name with the name of another kind of window refuses every font function for a command line
+pass	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name with the name of another kind of window refuses every font function for a scroll box
+pass	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name with the name of another kind of window refuses every font function for a text edit
+pass	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name with the name of another kind of window refuses every font function for a command line
 pass	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name with the name of another kind of window reaches the font and the font size of a label
-fail	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name with the name of another kind of window reaches the font size of a label sized in pixels by its style sheet
+pass	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name with the name of another kind of window reaches the font size of a label sized in pixels by its style sheet
 pass	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name lets the main console win the name of a label called main
-fail	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name checks the arguments before it looks for the console
-fail	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name refuses a font name with a NUL in it rather than set the family before the NUL
+pass	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name checks the arguments before it looks for the console
+pass	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name refuses a font name with a NUL in it rather than set the family before the NUL
 pass	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name with a sub-console's name of a mini console sets and reads that console's font size
-fail	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name with a sub-console's name of a mini console takes the largest size it allows and refuses one past it
-fail	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name with a sub-console's name of a mini console sets and reads that console's font, keeping its size
+pass	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name with a sub-console's name of a mini console takes the largest size it allows and refuses one past it
+pass	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name with a sub-console's name of a mini console sets and reads that console's font, keeping its size
 pass	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name with a sub-console's name of a user window sets and reads that console's font size
-fail	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name with a sub-console's name of a user window takes the largest size it allows and refuses one past it
-fail	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name with a sub-console's name of a user window sets and reads that console's font, keeping its size
+pass	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name with a sub-console's name of a user window takes the largest size it allows and refuses one past it
+pass	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name with a sub-console's name of a user window sets and reads that console's font, keeping its size
 pass	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name with a sub-console's name of a buffer sets and reads that console's font size
-fail	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name with a sub-console's name of a buffer takes the largest size it allows and refuses one past it
-fail	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name with a sub-console's name of a buffer sets and reads that console's font, keeping its size
+pass	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name with a sub-console's name of a buffer takes the largest size it allows and refuses one past it
+pass	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name with a sub-console's name of a buffer sets and reads that console's font, keeping its size
 fail	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name with a sub-console's name gives a mini console a command line of its own and hides it again
 fail	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name with a sub-console's name gives a user window a command line of its own and hides it again
 fail	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name with a sub-console's name reads the size a style sheet gives a user window's text
 pass	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name with the main console takes an empty name, "main" or none for the main console
-fail	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name with the main console sets the profile's font size by ""
-fail	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name with the main console sets the profile's font by "", keeping its size
-fail	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name with the main console sets the profile's font size by "main"
-fail	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name with the main console sets the profile's font by "main", keeping its size
+pass	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name with the main console sets the profile's font size by ""
+pass	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name with the main console sets the profile's font by "", keeping its size
+pass	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name with the main console sets the profile's font size by "main"
+pass	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name with the main console sets the profile's font by "main", keeping its size
 pass	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name with the main console takes no name for the main console
-fail	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name with the main console takes the largest size it allows for the main console and refuses one past it
+pass	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name with the main console takes the largest size it allows for the main console and refuses one past it
 fail	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name with the main console refuses the main console's command line
 pass	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name refuses a name that is no window at all
 pass	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with the name of another kind of window refuses every link and text function for a label
@@ -7102,7 +7102,7 @@ fail	UI_spec.lua	Tests UI functions window primitive contracts setBackgroundColo
 fail	UI_spec.lua	Tests UI functions window primitive contracts getBackgroundColor says why it cannot read a window it has no colour for, rather than that it is not there
 fail	UI_spec.lua	Tests UI functions window primitive contracts setBackgroundColor names every kind of widget a shared name belongs to
 fail	UI_spec.lua	Tests UI functions window primitive contracts getBackgroundColor reports an unknown window
-fail	UI_spec.lua	Tests UI functions window primitive contracts setMiniConsoleFontSize and setFontSize reject sizes of zero or less
+pass	UI_spec.lua	Tests UI functions window primitive contracts setMiniConsoleFontSize and setFontSize reject sizes of zero or less
 pass	UI_spec.lua	Tests UI functions window primitive contracts getCurrentLine returns the legacy error string for an unknown window
 pass	UI_spec.lua	Tests UI functions unknown-window contracts getLineCount returns nil and a not-found message for an unknown window
 pass	UI_spec.lua	Tests UI functions unknown-window contracts getWindowWrap returns nil and a not-found message for an unknown window
@@ -7240,12 +7240,12 @@ pass	UI_spec.lua	Window and label state font readback setFontSize round-trips th
 pass	UI_spec.lua	Window and label state font readback setMiniConsoleFontSize round-trips through getFontSize
 pass	UI_spec.lua	Window and label state font readback getFontSize, getFont and setFontSize report an unknown window
 pass	UI_spec.lua	Window and label state font readback setFont changes the font getFont reports, and can be set back
-fail	UI_spec.lua	Window and label state font readback setFont rejects a font that is not available
-fail	UI_spec.lua	Window and label state font readback setFont on the main console rejects a font that is not available
-fail	UI_spec.lua	Window and label state font readback setFont rejects an empty font name
+pass	UI_spec.lua	Window and label state font readback setFont rejects a font that is not available
+pass	UI_spec.lua	Window and label state font readback setFont on the main console rejects a font that is not available
+pass	UI_spec.lua	Window and label state font readback setFont rejects an empty font name
 pass	UI_spec.lua	Window and label state font readback setFont and getFont reach a label as well as a console
-fail	UI_spec.lua	Window and label state font readback setFont takes a "Family Style" name on a label
-fail	UI_spec.lua	Window and label state font readback setFont rejects a font that is not available on a label
+pass	UI_spec.lua	Window and label state font readback setFont takes a "Family Style" name on a label
+pass	UI_spec.lua	Window and label state font readback setFont rejects a font that is not available on a label
 pass	UI_spec.lua	Window and label state font readback setFont targets the main console even when a label is also named main
 pass	UI_spec.lua	Window and label state font readback getAvailableFonts returns a table keyed by font name
 pass	UI_spec.lua	Window and label state font readback calcFontSize returns a positive cell size for a font size

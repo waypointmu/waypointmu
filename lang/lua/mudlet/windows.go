@@ -771,86 +771,9 @@ func (m *Layer) installWindows() {
 		L.Push(glua.LNumber(ch))
 		return 2
 	})
-	fontSize := func(fn string) {
-		m.fn(fn, func(L *glua.LState) int {
-			name, s := "", 1
-			if L.GetTop() > 1 {
-				name, s = L.CheckString(1), 2
-			}
-			size := intArg(L, fn, s, "font size")
-			if size <= 0 {
-				return warn(L, false, "font size must be greater than zero, got %d", size)
-			}
-			if isMain(name) {
-				m.ws.mainSize = size
-				return pushTrue(L)
-			}
-			w := m.win(name)
-			if w == nil {
-				return notFound(L, name)
-			}
-			w.fontSize = size
-			m.markDirty()
-			return pushTrue(L)
-		})
-	}
-	fontSize("setFontSize")
-	fontSize("setMiniConsoleFontSize")
-	m.fn("getFontSize", func(L *glua.LState) int {
-		name := L.OptString(1, "")
-		if isMain(name) {
-			L.Push(glua.LNumber(m.ws.mainSize))
-			return 1
-		}
-		w := m.win(name)
-		if w == nil {
-			return notFound(L, name)
-		}
-		sz := w.fontSize
-		if sz == 0 {
-			sz = m.ws.mainSize
-		}
-		L.Push(glua.LNumber(sz))
-		return 1
-	})
-	m.fn("setFont", func(L *glua.LState) int {
-		name, s := "", 1
-		if L.GetTop() > 1 {
-			name, s = L.CheckString(1), 2
-		}
-		font := L.CheckString(s)
-		if isMain(name) {
-			m.ws.mainFont = font
-			return pushTrue(L)
-		}
-		w := m.win(name)
-		if w == nil {
-			return notFound(L, name)
-		}
-		w.font = font
-		m.markDirty()
-		return pushTrue(L)
-	})
-	m.fn("getFont", func(L *glua.LState) int {
-		name := L.OptString(1, "")
-		if isMain(name) {
-			L.Push(glua.LString(m.ws.mainFont))
-			return 1
-		}
-		w := m.win(name)
-		if w == nil {
-			return notFound(L, name)
-		}
-		f := w.font
-		if f == "" {
-			f = m.ws.mainFont
-		}
-		L.Push(glua.LString(f))
-		return 1
-	})
 	m.fn("getAvailableFonts", func(L *glua.LState) int {
 		t := L.NewTable()
-		for _, f := range []string{"Bitstream Vera Sans Mono", "Ubuntu Mono", "Noto Color Emoji", "monospace", m.ws.mainFont} {
+		for _, f := range m.availableFonts() {
 			t.RawSetString(f, glua.LTrue)
 		}
 		L.Push(t)

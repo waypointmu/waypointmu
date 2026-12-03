@@ -4,6 +4,7 @@ package mudlet
 
 import (
 	"strconv"
+	"strings"
 
 	glua "github.com/yuin/gopher-lua"
 )
@@ -52,6 +53,7 @@ func (m *Layer) subConsole(name string) (*console, string) {
 }
 
 func (m *Layer) installConsole() {
+	m.installFonts()
 	// clearUserWindow([name]) and clearWindow, its other name: nothing on success, so that clearing
 	// the main console from the command line prints no result onto it.
 	clear := func(L *glua.LState) int {
@@ -535,4 +537,187 @@ func (m *Layer) sweepLinks() {
 			delete(m.links, id)
 		}
 	}
+}
+
+// maxFontSize is Host::scmMaxFontSize.
+const maxFontSize = 1000
+
+// fontStyles are the style words Host::parseFontNameAndStyle takes off the end of a font name.
+var fontStyles = []string{"Thin", "ExtraLight", "Extra Light", "UltraLight", "Light", "Regular", "Normal", "Medium",
+	"SemiBold", "Semi Bold", "DemiBold", "Demi Bold", "Bold", "ExtraBold", "Extra Bold", "UltraBold", "Black", "Heavy",
+	"Italic", "Oblique"}
+
+// resolveFont is Host::resolveFontFamily over the families getAvailableFonts lists: the family as
+// installed, else the family once style words are taken off the end.
+func (m *Layer) resolveFont(name string) (string, bool) {
+	find := func(n string) (string, bool) {
+		for _, f := range m.availableFonts() {
+			if strings.EqualFold(f, n) {
+				return f, true
+			}
+		}
+		return "", false
+	}
+	if f, ok := find(name); ok {
+		return f, true
+	}
+	base := name
+	for changed := true; changed; {
+		changed = false
+		for _, s := range fontStyles {
+			if b, ok := strings.CutSuffix(base, " "+s); ok {
+				base, changed = b, true
+			}
+		}
+	}
+	if base != name {
+		return find(base)
+	}
+	return "", false
+}
+
+func (m *Layer) availableFonts() []string {
+	// the families Mudlet bundles, a generic one and the main console's own
+	return []string{"Bitstream Vera Sans Mono", "Bitstream Vera Sans", "Ubuntu Mono", "Noto Color Emoji", "monospace", m.ws.mainFont}
+}
+
+// fontEvent raises a font change event (TNullConsoleFrontend::raiseFontEvent).
+func (m *Layer) fontEvent(event, subject, family string, size int) {
+	m.raise(m.world(), event, glua.LString(subject), glua.LString(family), glua.LNumber(size))
+}
+
+// mainFontChanged tells scripts of a new main console font (reportDisplayFontChange).
+func (m *Layer) mainFontChanged() {
+	m.fontEvent("sysFontChangeEvent", "main", m.ws.mainFont, m.ws.mainSize)
+	m.fontEvent("sysSettingChanged", "main window font", m.ws.mainFont, m.ws.mainSize)
+}
+
+// subFontChanged tells scripts of a sub-console's new font (setSubConsoleFont); a buffer is never
+// shown, so it tells nothing.
+func (m *Layer) subFontChanged(w *mwin) {
+	if w.kind == kBuffer {
+		return
+	}
+	m.fontEvent("sysFontChangeEvent", w.name, nz(w.font, m.ws.mainFont), m.fontSizeOf(w))
+}
+
+func (m *Layer) fontSizeOf(w *mwin) int {
+	if w.kind == kLabel && w.parsed.Normal.FontSize > 0 {
+		return int(w.parsed.Normal.FontSize + 0.5) // a style sheet's size (px read as 0.75 pt each)
+	}
+	if w.fontSize > 0 {
+		return w.fontSize
+	}
+	return m.ws.mainSize
+}
+
+// fontWin is the window a font function acts on by name: a console, else a label (a console wins
+// a name a label also carries).
+func (m *Layer) fontWin(name string) *mwin {
+	if w := m.win(name); w != nil && (w.con != nil || w.kind == kLabel) {
+		return w
+	}
+	return nil
+}
+
+func (m *Layer) installFonts() {
+	m.fn("setFont", func(L *glua.LState) int {
+		name, s := "", 1
+		if L.GetTop() > 1 {
+			name, s = winName(L, "setFont", 1), 2
+		}
+		font := strArg(L, "setFont", s, "name")
+		if strings.IndexByte(font, 0) >= 0 {
+			return warn(L, false, "font name must not contain a NUL character")
+		}
+		if strings.TrimSpace(font) == "" {
+			return warn(L, false, "font must not be empty")
+		}
+		family, ok := m.resolveFont(font)
+		if !ok {
+			return warn(L, false, "font '%s' is not available", font)
+		}
+		if isMain(name) {
+			if m.ws.mainFont != family {
+				m.ws.mainFont = family
+				m.mainFontChanged()
+			}
+			return pushTrue(L)
+		}
+		w := m.fontWin(name)
+		if w == nil {
+			return notFound(L, name)
+		}
+		if nz(w.font, m.ws.mainFont) != family {
+			w.font = family
+			if w.con != nil {
+				m.subFontChanged(w)
+			}
+		}
+		m.markDirty()
+		return pushTrue(L)
+	})
+	m.fn("getFont", func(L *glua.LState) int {
+		name := winName(L, "getFont", 1)
+		if isMain(name) {
+			L.Push(glua.LString(m.ws.mainFont))
+			return 1
+		}
+		w := m.fontWin(name)
+		if w == nil {
+			return notFound(L, name)
+		}
+		L.Push(glua.LString(nz(w.font, m.ws.mainFont)))
+		return 1
+	})
+	// setFontSize([window,] size) and setMiniConsoleFontSize: 1 to maxFontSize.
+	fontSize := func(fn string) {
+		m.fn(fn, func(L *glua.LState) int {
+			name, s := "", 1
+			if L.GetTop() > 1 {
+				name, s = winName(L, fn, 1), 2
+			}
+			size := intArg(L, fn, s, "size")
+			if size <= 0 {
+				return warn(L, false, "size cannot be 0 or negative")
+			}
+			if size > maxFontSize {
+				return warn(L, false, "size %d is too large, it cannot be more than %d", size, maxFontSize)
+			}
+			if isMain(name) {
+				if m.ws.mainSize != size {
+					m.ws.mainSize = size
+					m.mainFontChanged()
+				}
+				return pushTrue(L)
+			}
+			w := m.fontWin(name)
+			if w == nil {
+				return notFound(L, name)
+			}
+			if m.fontSizeOf(w) != size {
+				w.fontSize = size
+				if w.con != nil {
+					m.subFontChanged(w)
+				}
+			}
+			m.markDirty()
+			return pushTrue(L)
+		})
+	}
+	fontSize("setFontSize")
+	fontSize("setMiniConsoleFontSize")
+	m.fn("getFontSize", func(L *glua.LState) int {
+		name := winName(L, "getFontSize", 1)
+		if isMain(name) {
+			L.Push(glua.LNumber(m.ws.mainSize))
+			return 1
+		}
+		w := m.fontWin(name)
+		if w == nil {
+			return notFound(L, name)
+		}
+		L.Push(glua.LNumber(m.fontSizeOf(w)))
+		return 1
+	})
 }
