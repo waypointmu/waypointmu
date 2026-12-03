@@ -10,21 +10,17 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-
-	_ "modernc.org/sqlite"
 )
 
 type sqlDB struct{ db *sql.DB }
 
-// Open opens (creating if needed) the SQLite database at path.
+// Open opens (creating if needed) the SQLite database at path, under the store's safety rules
+// (safe.go).
 func Open(path string) (DB, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, err
 	}
-	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)")
-	if err != nil {
-		return nil, err
-	}
+	db := openSQL(fileDSN(path, "_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)"))
 	db.SetMaxOpenConns(1) // one writer per file; calls are serialised on the store pool anyway
 	if err := db.Ping(); err != nil {
 		db.Close()
