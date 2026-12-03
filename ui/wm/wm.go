@@ -187,7 +187,18 @@ type Options struct {
 	// CanFocus reports whether an owner holds ui:focus (19 §5.3). Nil: the engine and extensions
 	// with it in their manifest are the host's business; games never.
 	CanFocus func(ui.Owner) bool
+	// FocusPolicy, when set, decides a focus request from an extension or from the user's own
+	// scripts (owner UserScripts) by the ui:focus permission (19 §3.1, §5.3): PolicyAllow focuses
+	// now, PolicyDeny refuses with ErrNoFocus, PolicyAsk flags the panel for attention and focuses
+	// it if the host later calls granted(true) (on the loop). Games never reach it. It takes
+	// precedence over CanFocus for those owners.
+	FocusPolicy func(owner ui.Owner, granted func(bool)) Policy
 }
+
+// UserScripts is the owner the user's own scripts take the focus as: an engine-kind owner, so it
+// may touch any window, but one a host can still refuse through FocusPolicy (ui:focus is implicit
+// for the user's scripts, and revocable).
+const UserScripts ui.Owner = "user"
 
 // WM is one world's window manager.
 type WM struct {
@@ -595,9 +606,35 @@ func (w *WM) Focus(owner ui.Owner, head, id string) error {
 	if err != nil {
 		return err
 	}
+	if w.o.FocusPolicy != nil && (KindOf(owner) == Extension || owner == UserScripts) {
+		answered := false
+		switch w.o.FocusPolicy(owner, func(ok bool) {
+			answered = true
+			if cur, open := w.windows[id]; ok && open && cur == win {
+				w.focusWindow(win, head)
+			}
+		}) {
+		case PolicyAllow:
+			w.focusWindow(win, head)
+			return nil
+		case PolicyAsk:
+			// waiting for the user's answer: the panel asks for attention meanwhile (19 §3.4)
+			if key := w.PanelKey(win); !answered && w.attn.Raise(key, string(win.Owner), AttnRequest, "wants the focus") {
+				w.emit(Event{Kind: "panel", Window: id, Key: key, Detail: "attention", Level: AttnRequest})
+			}
+			return nil
+		}
+		return ErrNoFocus
+	}
 	if !w.mayFocus(owner) {
 		return ErrNoFocus
 	}
+	w.focusWindow(win, head)
+	return nil
+}
+
+func (w *WM) focusWindow(win *Window, head string) {
+	id := win.Spec.ID
 	w.attn.Clear(w.PanelKey(win))
 	w.raise(win)
 	for hid, h := range w.heads {
@@ -606,7 +643,6 @@ func (w *WM) Focus(owner ui.Owner, head, id string) error {
 		}
 	}
 	w.emit(Event{Kind: "focus", Head: head, Window: id})
-	return nil
 }
 
 // --- trees: patches and bindings with the package limits ---

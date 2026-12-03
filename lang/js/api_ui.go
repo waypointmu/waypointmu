@@ -153,7 +153,7 @@ func init() {
 			}
 			owner := r.uiOwner()
 			if r.owner.Kind == perm.User {
-				owner = "engine" // the user's own scripts hold ui:focus (19 §5.3)
+				owner = wm.UserScripts // the user's own scripts hold ui:focus, revocably (19 §5.3)
 			}
 			return nil, m.Focus(owner, a.str(1), a.str(0))
 		},
