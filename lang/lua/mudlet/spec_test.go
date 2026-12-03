@@ -33,10 +33,10 @@ const specTimeout = 30 * time.Second
 // database, protocols, media, networking, speech, Discord, spawn); they run too and their results
 // are recorded, but they say nothing about the upgrade.
 const (
-	areaPhase1   = "phase 1"   // output, triggers, aliases, timers, events, GMCP, files, Lua utilities
+	areaPhase1   = "phase 1"   // output, triggers, aliases, timers, events, GMCP, files, db (luasql), Lua utilities
 	areaPhase2   = "phase 2"   // windows, consoles by name, wrapping, labels, Geyser
 	areaPackages = "packages"  // permanent items, keys, buttons, packages, addon commands
-	areaLater    = "not built" // mapper, db, MXP/MSP/telnet, networking, media, stt, Discord, spawn
+	areaLater    = "not built" // mapper, MXP/MSP/telnet, networking, media, stt, Discord, spawn
 )
 
 var specAreas = map[string]string{}
@@ -50,7 +50,7 @@ func init() {
 	set(areaPhase1, "Alias", "Trigger", "GMCP", "MudletBusted", "Miscallaneous", "StringUtils", "TableUtils",
 		"DateTime", "DebugTools", "IDManager", "Other", "Regex", "InsertTextNewline", "GUIUtils",
 		"EnableDisableByName", "TempItemOrder", "TriggerFlood", "LuaGlobal", "LuaApiContracts", "MudletObjectsApi",
-		"HostApi", "AFreshProfile", "CursorShapes", "ServerEncoding", "TBufferEncoding")
+		"HostApi", "AFreshProfile", "CursorShapes", "ServerEncoding", "TBufferEncoding", "DB")
 	set(areaPhase2, "UI", "GeyserLabel", "GeyserButton", "GeyserAdjustableContainer", "GeyserStyleSheet", "TextEdit",
 		"TBufferOSC", "ConsoleClearByName", "ConsoleClipboardByName", "ConsoleCursorByName", "ConsoleCursorPastLineEnd",
 		"ConsoleEdges", "ConsoleFontsByName", "ConsoleLinksByName", "ConsoleScrollByName", "ConsoleSelectionByName",

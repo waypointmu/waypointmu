@@ -123,6 +123,7 @@ func CheckDir(dir string) error {
 // Every method runs on the engine loop.
 type Layer struct {
 	opts Options
+	sqls sqlConns // luasql.sqlite3's open connections (luasql.go)
 	r    *lua.Runtime
 	L    *glua.LState
 	env  *glua.LTable
@@ -217,6 +218,7 @@ func (m *Layer) Install(r *lua.Runtime) error {
 	m.r, m.L = r, r.L
 	m.gen++
 	m.flushPending = false // a flush the old state scheduled is dropped by its generation
+	m.sqls.closeAll()
 	m.closeUI()
 	m.links, m.nextLink = nil, 0
 	m.main = m.newConsole("main", "")
@@ -266,6 +268,7 @@ func (m *Layer) Install(r *lua.Runtime) error {
 	m.installItems()
 	m.installLimits()
 	m.installZip()
+	m.installLuaSQL() // luasql.go: before LuaGlobal.lua, which DB.lua reads it in
 	m.installMapEmpty()
 	m.installModulePriority()
 	m.installStubs()
@@ -351,6 +354,7 @@ func (m *Layer) Close() {
 		}
 	}
 	m.timers = map[int]*mtimer{}
+	m.sqls.closeAll()
 	if d, ok := m.lib.(*vfs.Dir); ok {
 		_ = d.Close()
 	}

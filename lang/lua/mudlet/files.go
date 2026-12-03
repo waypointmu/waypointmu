@@ -37,6 +37,9 @@ func (m *Layer) resolveFor(p string, write bool) (vfs.FS, string, error) {
 		p = HomeDir + "/" + p
 	}
 	p = path.Clean(p)
+	if f, rel, ok := m.pkgDatabase(p); ok {
+		return f, rel, nil // a package's databases: its own namespace (luasql.go)
+	}
 	if err := m.checkAccess(p, write); err != nil {
 		return nil, "", err
 	}

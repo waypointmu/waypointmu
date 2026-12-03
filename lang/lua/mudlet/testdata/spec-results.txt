@@ -520,75 +520,75 @@ fail	CursorShapes_spec.lua	Tests CursorShapes.lua Tests the contract of mudlet.c
 pass	CursorShapes_spec.lua	Tests CursorShapes.lua Tests the contract of mudlet.cursor Should accept every shape by its name as well as by its number
 pass	CursorShapes_spec.lua	Tests CursorShapes.lua Tests the contract of mudlet.cursor Should not give two names the same shape
 pass	CursorShapes_spec.lua	Tests CursorShapes.lua Tests the contract of mudlet.cursor Should reset through the value resetLabelCursor asks the C++ layer for
-fail	DB_spec.lua	Tests DB.lua functions Tests that DB creation and deletion works Test the functionality of db:create Should create a db
+pass	DB_spec.lua	Tests DB.lua functions Tests that DB creation and deletion works Test the functionality of db:create Should create a db
 pass	DB_spec.lua	Tests DB.lua functions Tests that DB creation and deletion works Test the functionality of db:close Should successfully shut down a DB
-fail	DB_spec.lua	Tests DB.lua functions Tests that DB creation and deletion works Should recreate a DB
+pass	DB_spec.lua	Tests DB.lua functions Tests that DB creation and deletion works Should recreate a DB
 pass	DB_spec.lua	Tests DB.lua functions Tests that DB creation and deletion works Should successfully shut down a DB again
-fail	DB_spec.lua	Tests DB.lua functions Tests that DB creation and deletion works Should create and add a row
+pass	DB_spec.lua	Tests DB.lua functions Tests that DB creation and deletion works Should create and add a row
 pass	DB_spec.lua	Tests DB.lua functions Tests that DB creation and deletion works Should successfully shut down a DB after data has been added
-fail	DB_spec.lua	Tests DB.lua functions Tests basic db:create() and db:add() Test the functionality of db:add Should add one result to the db
-fail	DB_spec.lua	Tests DB.lua functions Tests basic db:create() and db:add() Test the functionality of db:add Should replace a db entry if add_unique is used and the unique index matches
-fail	DB_spec.lua	Tests DB.lua functions Tests basic db:create() and db:add() Test the functionality of db:add Should insert multiple values with a single db:add
-fail	DB_spec.lua	Tests DB.lua functions Tests db:fetch()'s sorting functionality Should sort the fields by level first and then name, both in descending order
-fail	DB_spec.lua	Tests DB.lua functions Tests db:create() ability to add a new row to an existing database Should add a column of type number successfully to an empty db
-fail	DB_spec.lua	Tests DB.lua functions Tests db:create() ability to add a new row to an existing database Should add a column of type string successfully to an empty db
-fail	DB_spec.lua	Tests DB.lua functions Tests db:create() ability to add a new row to an existing database Should add a column successfully to a filled db
-fail	DB_spec.lua	Tests DB.lua functions Tests, if options are correctly recognised and applied should correctly filter the options on creation.
-fail	DB_spec.lua	Tests DB.lua functions Tests, if options are correctly recognised and applied should apply all indexes correctly.
-fail	DB_spec.lua	Tests DB.lua functions Tests, if columns are deleted successfully should successfully delete columns in an empty table.
-fail	DB_spec.lua	Tests DB.lua functions Tests, if columns are deleted successfully should successfully delete columns in a non empty table if force argument is provided.
-fail	DB_spec.lua	Tests DB.lua functions Tests, if columns are deleted successfully should fail to delete columns in a non empty table if force argument is not provided.
-fail	DB_spec.lua	Tests DB.lua functions Tests, if columns are deleted successfully should successfully delete empty columns in a non empty table
-fail	DB_spec.lua	Tests DB.lua functions Tests that queries by example work should successfully return all rows on an empty example.
-fail	DB_spec.lua	Tests DB.lua functions Tests that queries by example work should successfully return a single row for a simple pattern.
-fail	DB_spec.lua	Tests DB.lua functions Tests that queries by example work should successfully return all matching rows for operator '<'.
-fail	DB_spec.lua	Tests DB.lua functions Tests that queries by example work should successfully return all matching rows for operator '>'.
-fail	DB_spec.lua	Tests DB.lua functions Tests that queries by example work should successfully return all matching rows for operator '>='.
-fail	DB_spec.lua	Tests DB.lua functions Tests that queries by example work should successfully return all matching rows for operator '<='.
-fail	DB_spec.lua	Tests DB.lua functions Tests that queries by example work should successfully return all matching rows for operator '!='.
-fail	DB_spec.lua	Tests DB.lua functions Tests that queries by example work should successfully return all matching rows for operator '<>'.
-fail	DB_spec.lua	Tests DB.lua functions Tests that queries by example work should successfully return all matching rows for operator '||'.
-fail	DB_spec.lua	Tests DB.lua functions Tests that queries by example work should successfully return all matching rows with placeholder '_'.
-fail	DB_spec.lua	Tests DB.lua functions Tests that queries by example work should successfully return all matching rows with placeholder '%'.
-fail	DB_spec.lua	Tests DB.lua functions Tests that queries by example work should successfully return all matching rows with ranges.
-fail	DB_spec.lua	Tests DB.lua functions Tests that queries by example work should return no row on an empty string.
-fail	DB_spec.lua	Tests DB.lua functions Tests that queries by example work should handle non-string field values gracefully by converting them to a string (lua functionality).
-fail	DB_spec.lua	Tests DB.lua functions Tests that queries by example work should correctly combine a query for a specific item.
-fail	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully sum all counts up.
-fail	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should apply a db:exp query when aggregating.
-fail	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the average of all numbers.
-fail	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the minimum value of the numbers.
-fail	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the minimum value of the names.
-fail	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the maximum value of the numbers.
-fail	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the maximum value of the names.
-fail	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the count of the names.
-fail	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully sum all counts greater than 11 up.
-fail	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the average of all numbers greater than11.
-fail	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the minimum value of the numbers greater than 11.
-fail	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the minimum value of the names with count greater than 11.
-fail	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the maximum value of the numbers greater than 11.
-fail	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the maximum value of the names with count greater than 11.
-fail	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the count of the names with count greater than 11.
-fail	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully sum all unique counts up.
-fail	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the average of all unique numbers.
-fail	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the count of the unique numbers.
-fail	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully sum all unique counts greater than 11 up.
-fail	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the average of all unique numbers greater than 11.
-fail	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the count of the unique numbers greater than 11.
-fail	DB_spec.lua	Tests DB.lua functions Tests, if NULL handling works as intended should be able to insert NULL values
-fail	DB_spec.lua	Tests DB.lua functions Tests, if NULL handling works as intended should be able to fetch by NULL conditions
-fail	DB_spec.lua	Tests DB.lua functions Tests, if NULL handling works as intended should be able to set an existing field to NULL
-fail	DB_spec.lua	Tests DB.lua functions Tests, if default NULL works as intended should be able to create a table with default NULL
-fail	DB_spec.lua	Tests DB.lua functions Tests, if default NULL works as intended should be able to add a column with default NULL to a table
-fail	DB_spec.lua	Tests DB.lua functions Tests, if timestamp handling works as intended should fetch a timestamp for CURRENT_TIMESTAMP.
-fail	DB_spec.lua	Tests DB.lua functions Tests, if timestamp handling works as intended should fetch the same epoch timestamp as what was put in.
-fail	DB_spec.lua	Tests DB.lua functions Tests, if timestamp handling works as intended should fetch the same table timestamp as what was put in.
-fail	DB_spec.lua	Tests DB.lua functions Tests, if timestamp handling works as intended should fetch the same niled timestamp as what was put in.
-fail	DB_spec.lua	Tests DB.lua functions Tests, if timestamp handling works as intended should update without changing a timestamp's value.
+pass	DB_spec.lua	Tests DB.lua functions Tests basic db:create() and db:add() Test the functionality of db:add Should add one result to the db
+pass	DB_spec.lua	Tests DB.lua functions Tests basic db:create() and db:add() Test the functionality of db:add Should replace a db entry if add_unique is used and the unique index matches
+pass	DB_spec.lua	Tests DB.lua functions Tests basic db:create() and db:add() Test the functionality of db:add Should insert multiple values with a single db:add
+pass	DB_spec.lua	Tests DB.lua functions Tests db:fetch()'s sorting functionality Should sort the fields by level first and then name, both in descending order
+pass	DB_spec.lua	Tests DB.lua functions Tests db:create() ability to add a new row to an existing database Should add a column of type number successfully to an empty db
+pass	DB_spec.lua	Tests DB.lua functions Tests db:create() ability to add a new row to an existing database Should add a column of type string successfully to an empty db
+pass	DB_spec.lua	Tests DB.lua functions Tests db:create() ability to add a new row to an existing database Should add a column successfully to a filled db
+pass	DB_spec.lua	Tests DB.lua functions Tests, if options are correctly recognised and applied should correctly filter the options on creation.
+pass	DB_spec.lua	Tests DB.lua functions Tests, if options are correctly recognised and applied should apply all indexes correctly.
+pass	DB_spec.lua	Tests DB.lua functions Tests, if columns are deleted successfully should successfully delete columns in an empty table.
+pass	DB_spec.lua	Tests DB.lua functions Tests, if columns are deleted successfully should successfully delete columns in a non empty table if force argument is provided.
+pass	DB_spec.lua	Tests DB.lua functions Tests, if columns are deleted successfully should fail to delete columns in a non empty table if force argument is not provided.
+pass	DB_spec.lua	Tests DB.lua functions Tests, if columns are deleted successfully should successfully delete empty columns in a non empty table
+pass	DB_spec.lua	Tests DB.lua functions Tests that queries by example work should successfully return all rows on an empty example.
+pass	DB_spec.lua	Tests DB.lua functions Tests that queries by example work should successfully return a single row for a simple pattern.
+pass	DB_spec.lua	Tests DB.lua functions Tests that queries by example work should successfully return all matching rows for operator '<'.
+pass	DB_spec.lua	Tests DB.lua functions Tests that queries by example work should successfully return all matching rows for operator '>'.
+pass	DB_spec.lua	Tests DB.lua functions Tests that queries by example work should successfully return all matching rows for operator '>='.
+pass	DB_spec.lua	Tests DB.lua functions Tests that queries by example work should successfully return all matching rows for operator '<='.
+pass	DB_spec.lua	Tests DB.lua functions Tests that queries by example work should successfully return all matching rows for operator '!='.
+pass	DB_spec.lua	Tests DB.lua functions Tests that queries by example work should successfully return all matching rows for operator '<>'.
+pass	DB_spec.lua	Tests DB.lua functions Tests that queries by example work should successfully return all matching rows for operator '||'.
+pass	DB_spec.lua	Tests DB.lua functions Tests that queries by example work should successfully return all matching rows with placeholder '_'.
+pass	DB_spec.lua	Tests DB.lua functions Tests that queries by example work should successfully return all matching rows with placeholder '%'.
+pass	DB_spec.lua	Tests DB.lua functions Tests that queries by example work should successfully return all matching rows with ranges.
+pass	DB_spec.lua	Tests DB.lua functions Tests that queries by example work should return no row on an empty string.
+pass	DB_spec.lua	Tests DB.lua functions Tests that queries by example work should handle non-string field values gracefully by converting them to a string (lua functionality).
+pass	DB_spec.lua	Tests DB.lua functions Tests that queries by example work should correctly combine a query for a specific item.
+pass	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully sum all counts up.
+pass	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should apply a db:exp query when aggregating.
+pass	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the average of all numbers.
+pass	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the minimum value of the numbers.
+pass	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the minimum value of the names.
+pass	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the maximum value of the numbers.
+pass	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the maximum value of the names.
+pass	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the count of the names.
+pass	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully sum all counts greater than 11 up.
+pass	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the average of all numbers greater than11.
+pass	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the minimum value of the numbers greater than 11.
+pass	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the minimum value of the names with count greater than 11.
+pass	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the maximum value of the numbers greater than 11.
+pass	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the maximum value of the names with count greater than 11.
+pass	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the count of the names with count greater than 11.
+pass	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully sum all unique counts up.
+pass	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the average of all unique numbers.
+pass	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the count of the unique numbers.
+pass	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully sum all unique counts greater than 11 up.
+pass	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the average of all unique numbers greater than 11.
+pass	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the count of the unique numbers greater than 11.
+pass	DB_spec.lua	Tests DB.lua functions Tests, if NULL handling works as intended should be able to insert NULL values
+pass	DB_spec.lua	Tests DB.lua functions Tests, if NULL handling works as intended should be able to fetch by NULL conditions
+pass	DB_spec.lua	Tests DB.lua functions Tests, if NULL handling works as intended should be able to set an existing field to NULL
+pass	DB_spec.lua	Tests DB.lua functions Tests, if default NULL works as intended should be able to create a table with default NULL
+pass	DB_spec.lua	Tests DB.lua functions Tests, if default NULL works as intended should be able to add a column with default NULL to a table
+pass	DB_spec.lua	Tests DB.lua functions Tests, if timestamp handling works as intended should fetch a timestamp for CURRENT_TIMESTAMP.
+pass	DB_spec.lua	Tests DB.lua functions Tests, if timestamp handling works as intended should fetch the same epoch timestamp as what was put in.
+pass	DB_spec.lua	Tests DB.lua functions Tests, if timestamp handling works as intended should fetch the same table timestamp as what was put in.
+pass	DB_spec.lua	Tests DB.lua functions Tests, if timestamp handling works as intended should fetch the same niled timestamp as what was put in.
+pass	DB_spec.lua	Tests DB.lua functions Tests, if timestamp handling works as intended should update without changing a timestamp's value.
 pass	DB_spec.lua	Tests DB.lua functions Tests db:_epoch_from_utc reads sqlite's UTC datetime strings back as the epoch they were written from
 pass	DB_spec.lua	Tests DB.lua functions Tests db:_epoch_from_utc matches os.date for every hour of a leap year
-fail	DB_spec.lua	Tests DB.lua functions Tests timestamps around daylight saving changes fetches the same epoch as was added
-fail	DB_spec.lua	Tests DB.lua functions Tests timestamps around daylight saving changes aggregates to the same epoch as was added
+pass	DB_spec.lua	Tests DB.lua functions Tests timestamps around daylight saving changes fetches the same epoch as was added
+pass	DB_spec.lua	Tests DB.lua functions Tests timestamps around daylight saving changes aggregates to the same epoch as was added
 pass	DB_spec.lua	Tests DB.lua functions Tests the functionality of db.__Timestamp Tests the functionality of db.__Timestamp:as_number should return the epoch it was made from
 pass	DB_spec.lua	Tests DB.lua functions Tests the functionality of db.__Timestamp Tests the functionality of db.__Timestamp:as_number should return the epoch a table of parts was converted to
 pass	DB_spec.lua	Tests DB.lua functions Tests the functionality of db.__Timestamp Tests the functionality of db.__Timestamp:as_number should return the epoch a string was parsed into
@@ -604,121 +604,121 @@ pass	DB_spec.lua	Tests DB.lua functions Tests the functionality of db.__Timestam
 pass	DB_spec.lua	Tests DB.lua functions Tests the functionality of db.__Timestamp Tests the functionality of db.__Timestamp:set should replace a value that was already there
 pass	DB_spec.lua	Tests DB.lua functions Tests the functionality of db.__Timestamp Tests the functionality of db.__Timestamp:set should turn a CURRENT_TIMESTAMP placeholder into a real time
 pass	DB_spec.lua	Tests DB.lua functions Tests the functionality of db.__Timestamp Tests the functionality of db.__Timestamp:set should refuse anything that is not a number
-fail	DB_spec.lua	Tests DB.lua functions Tests, if hanging indexes are removed should remove an index
-fail	DB_spec.lua	Tests DB.lua functions Tests, if hanging indexes are removed should remove a compound index
-fail	DB_spec.lua	Tests DB.lua functions Tests, if hanging indexes are removed should remove a unique index
-fail	DB_spec.lua	Tests DB.lua functions Tests, if hanging indexes are removed should remove a unique compound index
-fail	DB_spec.lua	Tests DB.lua functions Tests, if hanging indexes are removed should remove a unique compound index but keep normal index
-fail	DB_spec.lua	Tests DB.lua functions Tests that _violations changes trigger table migration should migrate table when _violations changes from FAIL to REPLACE
-fail	DB_spec.lua	Tests DB.lua functions Tests that _violations changes trigger table migration should migrate table when _violations changes from REPLACE to IGNORE
-fail	DB_spec.lua	Tests DB.lua functions Tests that _violations changes trigger table migration should migrate table when _violations changes with multi-column unique constraint
-fail	DB_spec.lua	Tests DB.lua functions Tests that _violations changes trigger table migration should error when constraint changes result in data loss
-fail	DB_spec.lua	Tests DB.lua functions Tests that _violations changes trigger table migration should allow forced data loss during constraint change migrations
-fail	DB_spec.lua	Tests DB.lua functions Tests db query-expression builders against real fetches db:lt returns rows with a field below the value
-fail	DB_spec.lua	Tests DB.lua functions Tests db query-expression builders against real fetches db:lte is inclusive of the boundary
-fail	DB_spec.lua	Tests DB.lua functions Tests db query-expression builders against real fetches db:gt returns rows with a field above the value
-fail	DB_spec.lua	Tests DB.lua functions Tests db query-expression builders against real fetches db:gte is inclusive of the boundary
-fail	DB_spec.lua	Tests DB.lua functions Tests db query-expression builders against real fetches db:eq matches an exact value
-fail	DB_spec.lua	Tests DB.lua functions Tests db query-expression builders against real fetches db:eq with case_insensitive matches regardless of case
-fail	DB_spec.lua	Tests DB.lua functions Tests db query-expression builders against real fetches db:not_eq excludes an exact value
-fail	DB_spec.lua	Tests DB.lua functions Tests db query-expression builders against real fetches db:not_eq with case_insensitive excludes regardless of case
-fail	DB_spec.lua	Tests DB.lua functions Tests db query-expression builders against real fetches db:like matches SQL LIKE wildcards
-fail	DB_spec.lua	Tests DB.lua functions Tests db query-expression builders against real fetches db:not_like excludes SQL LIKE matches
-fail	DB_spec.lua	Tests DB.lua functions Tests db query-expression builders against real fetches db:between is inclusive of both bounds
-fail	DB_spec.lua	Tests DB.lua functions Tests db query-expression builders against real fetches db:not_between excludes the inclusive range
-fail	DB_spec.lua	Tests DB.lua functions Tests db query-expression builders against real fetches db:in_ matches any value in the list
-fail	DB_spec.lua	Tests DB.lua functions Tests db query-expression builders against real fetches db:not_in excludes every value in the list
-fail	DB_spec.lua	Tests DB.lua functions Tests db query-expression builders against real fetches db:exp injects a raw SQL WHERE expression
-fail	DB_spec.lua	Tests DB.lua functions Tests db query-expression builders against real fetches db:exp still works inside an implicitly-ANDed table query
-fail	DB_spec.lua	Tests DB.lua functions Tests db query-expression builders against real fetches db:exp still combines with db:AND and db:OR
-fail	DB_spec.lua	Tests DB.lua functions Tests db query-expression builders against real fetches db:AND requires all sub-expressions to match
-fail	DB_spec.lua	Tests DB.lua functions Tests db query-expression builders against real fetches db:OR matches either sub-expression
-fail	DB_spec.lua	Tests DB.lua functions Tests db query-expression builders against real fetches a table-array query is implicitly ANDed
-fail	DB_spec.lua	Tests DB.lua functions Tests db query-expression builders against real fetches db:is_nil and db:is_not_nil partition rows by NULL
-fail	DB_spec.lua	Tests DB.lua functions Tests db:delete deletes a single row by _row_id number
-fail	DB_spec.lua	Tests DB.lua functions Tests db:delete deletes a single row given a fetched result table
-fail	DB_spec.lua	Tests DB.lua functions Tests db:delete deletes every row matching an expression
-fail	DB_spec.lua	Tests DB.lua functions Tests db:delete deletes every row matching a db:exp expression
-fail	DB_spec.lua	Tests DB.lua functions Tests db:delete truncates the whole sheet when the query is true
-fail	DB_spec.lua	Tests DB.lua functions Tests db:delete errors when no query argument is passed
-fail	DB_spec.lua	Tests DB.lua functions Tests db:delete errors when passed a table without a _row_id
-fail	DB_spec.lua	Tests DB.lua functions Tests db:merge_unique updates existing rows and inserts new ones in one call
-fail	DB_spec.lua	Tests DB.lua functions Tests db:merge_unique does not duplicate a row when merging an existing unique key
-fail	DB_spec.lua	Tests DB.lua functions Tests db:merge_unique errors when the data argument is not a table
-fail	DB_spec.lua	Tests DB.lua functions Tests db:merge_unique errors when a merged row is missing the unique key
-fail	DB_spec.lua	Tests DB.lua functions Tests db:merge_unique errors on a sheet whose unique index spans multiple columns
-fail	DB_spec.lua	Tests DB.lua functions Tests db transaction rollback discards uncommitted rows when rolled back
-fail	DB_spec.lua	Tests DB.lua functions Tests db transaction rollback persists committed rows across a close and reopen
-fail	DB_spec.lua	Tests DB.lua functions Tests the functionality of db.Database:_begin, db.Database:_commit, db.Database:_rollback and db.Database:_end _begin stops every write committing on its own and _end starts it again
-fail	DB_spec.lua	Tests DB.lua functions Tests the functionality of db.Database:_begin, db.Database:_commit, db.Database:_rollback and db.Database:_end _begin only reaches the database it was called on
-fail	DB_spec.lua	Tests DB.lua functions Tests the functionality of db.Database:_begin, db.Database:_commit, db.Database:_rollback and db.Database:_end _commit keeps the work so far while leaving later work rollback-able
-fail	DB_spec.lua	Tests DB.lua functions Tests the functionality of db.Database:_begin, db.Database:_commit, db.Database:_rollback and db.Database:_end _end is only a flag, so it does not commit what is still pending
-fail	DB_spec.lua	Tests DB.lua functions Tests the functionality of db.Database:_begin, db.Database:_commit, db.Database:_rollback and db.Database:_end _rollback outside a transaction leaves the committed rows alone
-fail	DB_spec.lua	Tests DB.lua functions Tests the functionality of db.Database:_begin, db.Database:_commit, db.Database:_rollback and db.Database:_end _commit and _rollback answer true and an empty message while the database is open
-fail	DB_spec.lua	Tests DB.lua functions Tests the functionality of db.Database:_begin, db.Database:_commit, db.Database:_rollback and db.Database:_end _commit answers false and says so once the database is closed
-fail	DB_spec.lua	Tests DB.lua functions Tests the functionality of db.Database:_begin, db.Database:_commit, db.Database:_rollback and db.Database:_end _rollback answers false and says so once the database is closed
-fail	DB_spec.lua	Tests DB.lua functions Tests the functionality of db.Database:_begin, db.Database:_commit, db.Database:_rollback and db.Database:_end _commit answers false on a handle taken out after the close
-fail	DB_spec.lua	Tests DB.lua functions Tests the functionality of db.Database:_begin, db.Database:_commit, db.Database:_rollback and db.Database:_end _commit answers false when the database engine refuses the commit
-fail	DB_spec.lua	Tests DB.lua functions Tests every call site against a closed database db:add answers nil and says which database is closed
-fail	DB_spec.lua	Tests DB.lua functions Tests every call site against a closed database db:add prints the message as well as returning it
-fail	DB_spec.lua	Tests DB.lua functions Tests every call site against a closed database _begin answers false rather than silently setting the autocommit flag
-fail	DB_spec.lua	Tests DB.lua functions Tests every call site against a closed database _end answers false and says which database is closed
-fail	DB_spec.lua	Tests DB.lua functions Tests every call site against a closed database db:fetch_sql raises an error naming the closed database
-fail	DB_spec.lua	Tests DB.lua functions Tests every call site against a closed database db:fetch raises an error naming the closed database
-fail	DB_spec.lua	Tests DB.lua functions Tests every call site against a closed database db:aggregate raises an error naming the closed database
-fail	DB_spec.lua	Tests DB.lua functions Tests every call site against a closed database db:delete raises an error naming the closed database
-fail	DB_spec.lua	Tests DB.lua functions Tests every call site against a closed database db:update raises an error naming the closed database
-fail	DB_spec.lua	Tests DB.lua functions Tests every call site against a closed database db:set raises an error naming the closed database
-fail	DB_spec.lua	Tests DB.lua functions Tests every call site against a closed database db:merge_unique raises an error naming the closed database
-fail	DB_spec.lua	Tests DB.lua functions Tests every call site against a closed database db:_migrate raises an error naming the closed database
-fail	DB_spec.lua	Tests DB.lua functions Tests every call site against a closed database db.Database:_drop raises an error naming the closed database
-fail	DB_spec.lua	Tests DB.lua functions Tests every call site against a closed database holds for a sheet taken out after the close
-fail	DB_spec.lua	Tests DB.lua functions Tests every call site against a closed database stops the fetch-then-add upsert instead of letting it take the insert branch
-fail	DB_spec.lua	Tests DB.lua functions Tests every call site against a closed database blames the argument, not the database, for a table that is not a sheet
-fail	DB_spec.lua	Tests DB.lua functions Tests every call site against a closed database says never created rather than closed for a database that never existed
-fail	DB_spec.lua	Tests DB.lua functions Tests every call site against a closed database db:add still blames a bad sheet argument before the connection
-fail	DB_spec.lua	Tests DB.lua functions Tests every call site against a closed database db:aggregate still blames a bad field reference before the connection
-fail	DB_spec.lua	Tests DB.lua functions Tests every call site against a closed database db:create reopens the database and the guards stand aside
-fail	DB_spec.lua	Tests DB.lua functions Tests the message for an argument of the wrong kind asks for a sheet rather than denying a field reference is one
-fail	DB_spec.lua	Tests DB.lua functions Tests the message for an argument of the wrong kind does not call an open database closed on the strength of a stray _db_name
-fail	DB_spec.lua	Tests DB.lua functions Tests the message for an argument of the wrong kind asks for a field at the sites that take one
-fail	DB_spec.lua	Tests DB.lua functions Tests the message for an argument of the wrong kind asks for a database name, and for a handle, at the sites that take those
+pass	DB_spec.lua	Tests DB.lua functions Tests, if hanging indexes are removed should remove an index
+pass	DB_spec.lua	Tests DB.lua functions Tests, if hanging indexes are removed should remove a compound index
+pass	DB_spec.lua	Tests DB.lua functions Tests, if hanging indexes are removed should remove a unique index
+pass	DB_spec.lua	Tests DB.lua functions Tests, if hanging indexes are removed should remove a unique compound index
+pass	DB_spec.lua	Tests DB.lua functions Tests, if hanging indexes are removed should remove a unique compound index but keep normal index
+pass	DB_spec.lua	Tests DB.lua functions Tests that _violations changes trigger table migration should migrate table when _violations changes from FAIL to REPLACE
+pass	DB_spec.lua	Tests DB.lua functions Tests that _violations changes trigger table migration should migrate table when _violations changes from REPLACE to IGNORE
+pass	DB_spec.lua	Tests DB.lua functions Tests that _violations changes trigger table migration should migrate table when _violations changes with multi-column unique constraint
+pass	DB_spec.lua	Tests DB.lua functions Tests that _violations changes trigger table migration should error when constraint changes result in data loss
+pass	DB_spec.lua	Tests DB.lua functions Tests that _violations changes trigger table migration should allow forced data loss during constraint change migrations
+pass	DB_spec.lua	Tests DB.lua functions Tests db query-expression builders against real fetches db:lt returns rows with a field below the value
+pass	DB_spec.lua	Tests DB.lua functions Tests db query-expression builders against real fetches db:lte is inclusive of the boundary
+pass	DB_spec.lua	Tests DB.lua functions Tests db query-expression builders against real fetches db:gt returns rows with a field above the value
+pass	DB_spec.lua	Tests DB.lua functions Tests db query-expression builders against real fetches db:gte is inclusive of the boundary
+pass	DB_spec.lua	Tests DB.lua functions Tests db query-expression builders against real fetches db:eq matches an exact value
+pass	DB_spec.lua	Tests DB.lua functions Tests db query-expression builders against real fetches db:eq with case_insensitive matches regardless of case
+pass	DB_spec.lua	Tests DB.lua functions Tests db query-expression builders against real fetches db:not_eq excludes an exact value
+pass	DB_spec.lua	Tests DB.lua functions Tests db query-expression builders against real fetches db:not_eq with case_insensitive excludes regardless of case
+pass	DB_spec.lua	Tests DB.lua functions Tests db query-expression builders against real fetches db:like matches SQL LIKE wildcards
+pass	DB_spec.lua	Tests DB.lua functions Tests db query-expression builders against real fetches db:not_like excludes SQL LIKE matches
+pass	DB_spec.lua	Tests DB.lua functions Tests db query-expression builders against real fetches db:between is inclusive of both bounds
+pass	DB_spec.lua	Tests DB.lua functions Tests db query-expression builders against real fetches db:not_between excludes the inclusive range
+pass	DB_spec.lua	Tests DB.lua functions Tests db query-expression builders against real fetches db:in_ matches any value in the list
+pass	DB_spec.lua	Tests DB.lua functions Tests db query-expression builders against real fetches db:not_in excludes every value in the list
+pass	DB_spec.lua	Tests DB.lua functions Tests db query-expression builders against real fetches db:exp injects a raw SQL WHERE expression
+pass	DB_spec.lua	Tests DB.lua functions Tests db query-expression builders against real fetches db:exp still works inside an implicitly-ANDed table query
+pass	DB_spec.lua	Tests DB.lua functions Tests db query-expression builders against real fetches db:exp still combines with db:AND and db:OR
+pass	DB_spec.lua	Tests DB.lua functions Tests db query-expression builders against real fetches db:AND requires all sub-expressions to match
+pass	DB_spec.lua	Tests DB.lua functions Tests db query-expression builders against real fetches db:OR matches either sub-expression
+pass	DB_spec.lua	Tests DB.lua functions Tests db query-expression builders against real fetches a table-array query is implicitly ANDed
+pass	DB_spec.lua	Tests DB.lua functions Tests db query-expression builders against real fetches db:is_nil and db:is_not_nil partition rows by NULL
+pass	DB_spec.lua	Tests DB.lua functions Tests db:delete deletes a single row by _row_id number
+pass	DB_spec.lua	Tests DB.lua functions Tests db:delete deletes a single row given a fetched result table
+pass	DB_spec.lua	Tests DB.lua functions Tests db:delete deletes every row matching an expression
+pass	DB_spec.lua	Tests DB.lua functions Tests db:delete deletes every row matching a db:exp expression
+pass	DB_spec.lua	Tests DB.lua functions Tests db:delete truncates the whole sheet when the query is true
+pass	DB_spec.lua	Tests DB.lua functions Tests db:delete errors when no query argument is passed
+pass	DB_spec.lua	Tests DB.lua functions Tests db:delete errors when passed a table without a _row_id
+pass	DB_spec.lua	Tests DB.lua functions Tests db:merge_unique updates existing rows and inserts new ones in one call
+pass	DB_spec.lua	Tests DB.lua functions Tests db:merge_unique does not duplicate a row when merging an existing unique key
+pass	DB_spec.lua	Tests DB.lua functions Tests db:merge_unique errors when the data argument is not a table
+pass	DB_spec.lua	Tests DB.lua functions Tests db:merge_unique errors when a merged row is missing the unique key
+pass	DB_spec.lua	Tests DB.lua functions Tests db:merge_unique errors on a sheet whose unique index spans multiple columns
+pass	DB_spec.lua	Tests DB.lua functions Tests db transaction rollback discards uncommitted rows when rolled back
+pass	DB_spec.lua	Tests DB.lua functions Tests db transaction rollback persists committed rows across a close and reopen
+pass	DB_spec.lua	Tests DB.lua functions Tests the functionality of db.Database:_begin, db.Database:_commit, db.Database:_rollback and db.Database:_end _begin stops every write committing on its own and _end starts it again
+pass	DB_spec.lua	Tests DB.lua functions Tests the functionality of db.Database:_begin, db.Database:_commit, db.Database:_rollback and db.Database:_end _begin only reaches the database it was called on
+pass	DB_spec.lua	Tests DB.lua functions Tests the functionality of db.Database:_begin, db.Database:_commit, db.Database:_rollback and db.Database:_end _commit keeps the work so far while leaving later work rollback-able
+pass	DB_spec.lua	Tests DB.lua functions Tests the functionality of db.Database:_begin, db.Database:_commit, db.Database:_rollback and db.Database:_end _end is only a flag, so it does not commit what is still pending
+pass	DB_spec.lua	Tests DB.lua functions Tests the functionality of db.Database:_begin, db.Database:_commit, db.Database:_rollback and db.Database:_end _rollback outside a transaction leaves the committed rows alone
+pass	DB_spec.lua	Tests DB.lua functions Tests the functionality of db.Database:_begin, db.Database:_commit, db.Database:_rollback and db.Database:_end _commit and _rollback answer true and an empty message while the database is open
+pass	DB_spec.lua	Tests DB.lua functions Tests the functionality of db.Database:_begin, db.Database:_commit, db.Database:_rollback and db.Database:_end _commit answers false and says so once the database is closed
+pass	DB_spec.lua	Tests DB.lua functions Tests the functionality of db.Database:_begin, db.Database:_commit, db.Database:_rollback and db.Database:_end _rollback answers false and says so once the database is closed
+pass	DB_spec.lua	Tests DB.lua functions Tests the functionality of db.Database:_begin, db.Database:_commit, db.Database:_rollback and db.Database:_end _commit answers false on a handle taken out after the close
+pass	DB_spec.lua	Tests DB.lua functions Tests the functionality of db.Database:_begin, db.Database:_commit, db.Database:_rollback and db.Database:_end _commit answers false when the database engine refuses the commit
+pass	DB_spec.lua	Tests DB.lua functions Tests every call site against a closed database db:add answers nil and says which database is closed
+pass	DB_spec.lua	Tests DB.lua functions Tests every call site against a closed database db:add prints the message as well as returning it
+pass	DB_spec.lua	Tests DB.lua functions Tests every call site against a closed database _begin answers false rather than silently setting the autocommit flag
+pass	DB_spec.lua	Tests DB.lua functions Tests every call site against a closed database _end answers false and says which database is closed
+pass	DB_spec.lua	Tests DB.lua functions Tests every call site against a closed database db:fetch_sql raises an error naming the closed database
+pass	DB_spec.lua	Tests DB.lua functions Tests every call site against a closed database db:fetch raises an error naming the closed database
+pass	DB_spec.lua	Tests DB.lua functions Tests every call site against a closed database db:aggregate raises an error naming the closed database
+pass	DB_spec.lua	Tests DB.lua functions Tests every call site against a closed database db:delete raises an error naming the closed database
+pass	DB_spec.lua	Tests DB.lua functions Tests every call site against a closed database db:update raises an error naming the closed database
+pass	DB_spec.lua	Tests DB.lua functions Tests every call site against a closed database db:set raises an error naming the closed database
+pass	DB_spec.lua	Tests DB.lua functions Tests every call site against a closed database db:merge_unique raises an error naming the closed database
+pass	DB_spec.lua	Tests DB.lua functions Tests every call site against a closed database db:_migrate raises an error naming the closed database
+pass	DB_spec.lua	Tests DB.lua functions Tests every call site against a closed database db.Database:_drop raises an error naming the closed database
+pass	DB_spec.lua	Tests DB.lua functions Tests every call site against a closed database holds for a sheet taken out after the close
+pass	DB_spec.lua	Tests DB.lua functions Tests every call site against a closed database stops the fetch-then-add upsert instead of letting it take the insert branch
+pass	DB_spec.lua	Tests DB.lua functions Tests every call site against a closed database blames the argument, not the database, for a table that is not a sheet
+pass	DB_spec.lua	Tests DB.lua functions Tests every call site against a closed database says never created rather than closed for a database that never existed
+pass	DB_spec.lua	Tests DB.lua functions Tests every call site against a closed database db:add still blames a bad sheet argument before the connection
+pass	DB_spec.lua	Tests DB.lua functions Tests every call site against a closed database db:aggregate still blames a bad field reference before the connection
+pass	DB_spec.lua	Tests DB.lua functions Tests every call site against a closed database db:create reopens the database and the guards stand aside
+pass	DB_spec.lua	Tests DB.lua functions Tests the message for an argument of the wrong kind asks for a sheet rather than denying a field reference is one
+pass	DB_spec.lua	Tests DB.lua functions Tests the message for an argument of the wrong kind does not call an open database closed on the strength of a stray _db_name
+pass	DB_spec.lua	Tests DB.lua functions Tests the message for an argument of the wrong kind asks for a field at the sites that take one
+pass	DB_spec.lua	Tests DB.lua functions Tests the message for an argument of the wrong kind asks for a database name, and for a handle, at the sites that take those
 pass	DB_spec.lua	Tests DB.lua functions Tests db:create when the driver refuses the file names the database it could not open, and the line that asked for it
-fail	DB_spec.lua	Tests DB.lua functions Tests db:update and db:set edge cases updates the changed field and preserves the rest
-fail	DB_spec.lua	Tests DB.lua functions Tests db:update and db:set edge cases errors when updating a table without a _row_id
-fail	DB_spec.lua	Tests DB.lua functions Tests db:update and db:set edge cases db:set changes a field for rows matching the query
-fail	DB_spec.lua	Tests DB.lua functions Tests db:update and db:set edge cases db:set without a query updates every row
-fail	DB_spec.lua	Tests DB.lua functions Tests db:update and db:set edge cases db:set evaluates a db:exp value instead of storing it literally
-fail	DB_spec.lua	Tests DB.lua functions Tests db:update and db:set edge cases db:set accepts a db:exp as the WHERE query
-fail	DB_spec.lua	Tests DB.lua functions Tests db.Database:_drop drops the sheet's table and indexes without erroring
-fail	DB_spec.lua	Tests DB.lua functions Tests db.Database:_drop drops a sheet whose _unique index is declared as a string
-fail	DB_spec.lua	Tests DB.lua functions Tests db:close contracts and reopen closes a named database and reports success
-fail	DB_spec.lua	Tests DB.lua functions Tests db:close contracts and reopen returns false when closing a database that does not exist
+pass	DB_spec.lua	Tests DB.lua functions Tests db:update and db:set edge cases updates the changed field and preserves the rest
+pass	DB_spec.lua	Tests DB.lua functions Tests db:update and db:set edge cases errors when updating a table without a _row_id
+pass	DB_spec.lua	Tests DB.lua functions Tests db:update and db:set edge cases db:set changes a field for rows matching the query
+pass	DB_spec.lua	Tests DB.lua functions Tests db:update and db:set edge cases db:set without a query updates every row
+pass	DB_spec.lua	Tests DB.lua functions Tests db:update and db:set edge cases db:set evaluates a db:exp value instead of storing it literally
+pass	DB_spec.lua	Tests DB.lua functions Tests db:update and db:set edge cases db:set accepts a db:exp as the WHERE query
+pass	DB_spec.lua	Tests DB.lua functions Tests db.Database:_drop drops the sheet's table and indexes without erroring
+pass	DB_spec.lua	Tests DB.lua functions Tests db.Database:_drop drops a sheet whose _unique index is declared as a string
+pass	DB_spec.lua	Tests DB.lua functions Tests db:close contracts and reopen closes a named database and reports success
+pass	DB_spec.lua	Tests DB.lua functions Tests db:close contracts and reopen returns false when closing a database that does not exist
 pass	DB_spec.lua	Tests DB.lua functions Tests db:close contracts and reopen returns false when called before any database environment exists
-fail	DB_spec.lua	Tests DB.lua functions Tests db:close contracts and reopen errors when db_name is neither a string nor nil
-fail	DB_spec.lua	Tests DB.lua functions Tests db:close contracts and reopen persists data across close and reopen
-fail	DB_spec.lua	Tests DB.lua functions Tests db:create schema validation errors on an unrecognised _violations option
-fail	DB_spec.lua	Tests DB.lua functions Tests db:create schema validation errors on a non-string _violations option
-fail	DB_spec.lua	Tests DB.lua functions Tests db:create schema validation errors on a malformed _unique constraint
-fail	DB_spec.lua	Tests DB.lua functions Tests db:create schema validation errors when _unique is neither a string nor a table
-fail	DB_spec.lua	Tests DB.lua functions Tests db:create schema validation errors when _index is neither a string nor a table
-fail	DB_spec.lua	Tests DB.lua functions Tests db:create schema validation errors on a malformed _index
-fail	DB_spec.lua	Tests DB.lua functions Tests db:create schema validation takes a falsy _index as a sheet that wants no indexes
-fail	DB_spec.lua	Tests db:add, db:update and db:set on a NUL byte a NUL byte in a value is refused by db:add, naming the column, and the row is not added
-fail	DB_spec.lua	Tests db:add, db:update and db:set on a NUL byte a NUL byte in a value is refused by db:add before any of the rows given with it is added
-fail	DB_spec.lua	Tests db:add, db:update and db:set on a NUL byte a NUL byte in a value is refused by db:update before any row is touched
-fail	DB_spec.lua	Tests db:add, db:update and db:set on a NUL byte a NUL byte in a value is not refused by db:update for a field of the row's that is not a column
-fail	DB_spec.lua	Tests db:add, db:update and db:set on a NUL byte a NUL byte in a value is refused by db:set, in the value or in the query, before any row is touched
-fail	DB_spec.lua	Tests db:add, db:update and db:set on a NUL byte a NUL byte in a value is refused in a db:exp() given to db:set or db:add, before any row is touched
-fail	DB_spec.lua	Tests db:add, db:update and db:set on a NUL byte a NUL byte in a value does not stop db:set or db:add taking a db:exp() of a number
-fail	DB_spec.lua	Tests db:add, db:update and db:set on a NUL byte a NUL byte in a value is not refused by db:add for a _row_id, which db:add does not write
-fail	DB_spec.lua	Tests db:add, db:update and db:set on a NUL byte a NUL byte in a value is refused by db:set and db:update before the statement is echoed
+pass	DB_spec.lua	Tests DB.lua functions Tests db:close contracts and reopen errors when db_name is neither a string nor nil
+pass	DB_spec.lua	Tests DB.lua functions Tests db:close contracts and reopen persists data across close and reopen
+pass	DB_spec.lua	Tests DB.lua functions Tests db:create schema validation errors on an unrecognised _violations option
+pass	DB_spec.lua	Tests DB.lua functions Tests db:create schema validation errors on a non-string _violations option
+pass	DB_spec.lua	Tests DB.lua functions Tests db:create schema validation errors on a malformed _unique constraint
+pass	DB_spec.lua	Tests DB.lua functions Tests db:create schema validation errors when _unique is neither a string nor a table
+pass	DB_spec.lua	Tests DB.lua functions Tests db:create schema validation errors when _index is neither a string nor a table
+pass	DB_spec.lua	Tests DB.lua functions Tests db:create schema validation errors on a malformed _index
+pass	DB_spec.lua	Tests DB.lua functions Tests db:create schema validation takes a falsy _index as a sheet that wants no indexes
+pass	DB_spec.lua	Tests db:add, db:update and db:set on a NUL byte a NUL byte in a value is refused by db:add, naming the column, and the row is not added
+pass	DB_spec.lua	Tests db:add, db:update and db:set on a NUL byte a NUL byte in a value is refused by db:add before any of the rows given with it is added
+pass	DB_spec.lua	Tests db:add, db:update and db:set on a NUL byte a NUL byte in a value is refused by db:update before any row is touched
+pass	DB_spec.lua	Tests db:add, db:update and db:set on a NUL byte a NUL byte in a value is not refused by db:update for a field of the row's that is not a column
+pass	DB_spec.lua	Tests db:add, db:update and db:set on a NUL byte a NUL byte in a value is refused by db:set, in the value or in the query, before any row is touched
+pass	DB_spec.lua	Tests db:add, db:update and db:set on a NUL byte a NUL byte in a value is refused in a db:exp() given to db:set or db:add, before any row is touched
+pass	DB_spec.lua	Tests db:add, db:update and db:set on a NUL byte a NUL byte in a value does not stop db:set or db:add taking a db:exp() of a number
+pass	DB_spec.lua	Tests db:add, db:update and db:set on a NUL byte a NUL byte in a value is not refused by db:add for a _row_id, which db:add does not write
+pass	DB_spec.lua	Tests db:add, db:update and db:set on a NUL byte a NUL byte in a value is refused by db:set and db:update before the statement is echoed
 pass	DB_spec.lua	Tests db:echo_sql prints the statement it is handed when SQL debugging is on
 pass	DB_spec.lua	Tests db:echo_sql stays silent while SQL debugging is off
 pass	DB_spec.lua	Tests db:echo_sql is silent by default
-fail	DB_spec.lua	Tests db:fetch sorting by a column called desc or asc sorts by a column called desc rather than reading it as a sort direction
-fail	DB_spec.lua	Tests db:fetch sorting by a column called desc or asc sorts by a column called asc, whatever its case
-fail	DB_spec.lua	Tests db:fetch sorting by a column called desc or asc refuses a field name that is not a string
+pass	DB_spec.lua	Tests db:fetch sorting by a column called desc or asc sorts by a column called desc rather than reading it as a sort direction
+pass	DB_spec.lua	Tests db:fetch sorting by a column called desc or asc sorts by a column called asc, whatever its case
+pass	DB_spec.lua	Tests db:fetch sorting by a column called desc or asc refuses a field name that is not a string
 pass	DB_spec.lua	Tests db's internal SQL helpers Tests db:_sql_type maps a number to REAL
 pass	DB_spec.lua	Tests db's internal SQL helpers Tests db:_sql_type maps nil to NULL
 pass	DB_spec.lua	Tests db's internal SQL helpers Tests db:_sql_type maps a timestamp to INTEGER, including the empty one
@@ -794,149 +794,149 @@ pass	DB_spec.lua	Tests db's internal SQL helpers Tests db:_build_create_table_sq
 pass	DB_spec.lua	Tests db's internal SQL helpers Tests db:_build_create_table_sql adds a table level unique constraint for a compound one
 pass	DB_spec.lua	Tests db's internal SQL helpers Tests db:_build_create_table_sql uses the sheet's conflict resolution rather than the default
 pass	DB_spec.lua	Tests db's internal SQL helpers Tests db:_build_create_table_sql leaves a column that is not unique alone
-fail	DB_spec.lua	Tests db's internals against a real database Tests db:_isActiveDBName reports an open database whose file is on disk as active
-fail	DB_spec.lua	Tests db's internals against a real database Tests db:_isActiveDBName sanitises the name it is given first
-fail	DB_spec.lua	Tests db's internals against a real database Tests db:_isActiveDBName reports a database that was never created as inactive
-fail	DB_spec.lua	Tests db's internals against a real database Tests db:_isActiveDBName reports a closed database as inactive
-fail	DB_spec.lua	Tests db's internals against a real database Tests db:_isActiveDBName reports an open connection whose file has gone as inactive
-fail	DB_spec.lua	Tests db's internals against a real database Tests db:get_database hands back a reference to a database that db:create already made
-fail	DB_spec.lua	Tests db's internals against a real database Tests db:get_database sanitises the name it is given
-fail	DB_spec.lua	Tests db's internals against a real database Tests db:get_database hands back a reference that reads the same rows as db:create's
-fail	DB_spec.lua	Tests db's internals against a real database Tests db:get_database refuses a database that does not exist
-fail	DB_spec.lua	Tests db's internals against a real database Tests db:get_database refuses a sheet the database does not have
-fail	DB_spec.lua	Tests db's internals against a real database Tests db:fetch_sql returns one coerced row per result
-fail	DB_spec.lua	Tests db's internals against a real database Tests db:fetch_sql coerces the values it read to the types the sheet declares
-fail	DB_spec.lua	Tests db's internals against a real database Tests db:fetch_sql returns an empty list rather than nil when nothing matched
-fail	DB_spec.lua	Tests db's internals against a real database Tests db:fetch_sql honours the SQL it is handed rather than fetching the whole sheet
-fail	DB_spec.lua	Tests db's internals against a real database Tests db:fetch_sql returns nil for SQL sqlite could not run
-fail	DB_spec.lua	Tests db's internals against a real database Tests db:_coerce passes a raw expression through untouched
-fail	DB_spec.lua	Tests db's internals against a real database Tests db:_coerce renders db:Null as the NULL keyword
-fail	DB_spec.lua	Tests db's internals against a real database Tests db:_coerce leaves a number field's value as a number
-fail	DB_spec.lua	Tests db's internals against a real database Tests db:_coerce quotes a value a number field cannot hold
-fail	DB_spec.lua	Tests db's internals against a real database Tests db:_coerce renders a datetime field's value through sqlite's datetime
-fail	DB_spec.lua	Tests db's internals against a real database Tests db:_coerce single quotes a text field's value and doubles up single quotes in it
-fail	DB_spec.lua	Tests db's internals against a real database Tests db:_coerce_sheet returns nothing at all when there is no row
-fail	DB_spec.lua	Tests db's internals against a real database Tests db:_coerce_sheet turns the sqlite text a row arrives as into the sheet's types
-fail	DB_spec.lua	Tests db's internals against a real database Tests db:_coerce_sheet leaves a number column that does not hold a number alone
-fail	DB_spec.lua	Tests db's internals against a real database Tests db:_coerce_sheet gives an empty datetime column an empty timestamp
-fail	DB_spec.lua	Tests db's internals against a real database Tests db:_coerce_sheet only converts the columns it is told about
-fail	DB_spec.lua	Tests db's internals against a real database Tests db:_migrate creates a sheet that the schema has but the file does not
-fail	DB_spec.lua	Tests db's internals against a real database Tests db:_migrate adds a column that the schema gained without losing the rows
-fail	DB_spec.lua	Tests db's internals against a real database Tests db:_migrate runs again over an unchanged sheet without disturbing it
-fail	DB_spec.lua	Tests db's internals against a real database Tests db:_migrate refuses to drop a column that still holds data unless forced
-fail	DB_spec.lua	Tests db's internals against a real database Tests db:_migrate drops that column when it is forced to
-fail	DB_spec.lua	Tests db's internals against a real database Tests db:_migrate rebuilds a sheet whose UNIQUE carries no conflict clause
-fail	DB_spec.lua	Tests db's internals against a real database Tests db:_migrate creates the indexes the schema asks for
-fail	DB_spec.lua	Tests db's internals against a real database Tests db:_drop_orphaned_indexes keeps an index the schema still asks for
-fail	DB_spec.lua	Tests db's internals against a real database Tests db:_drop_orphaned_indexes drops every index once the schema asks for none
-fail	DB_spec.lua	Tests db's internals against a real database Tests db:_drop_orphaned_indexes drops an index whose columns are no longer in the schema's index list
-fail	DB_spec.lua	Tests db's internals against a real database Tests db:_drop_orphaned_indexes matches a compound index by its columns rather than by its name
-fail	DB_spec.lua	Tests db's internals against a real database Tests db:_drop_orphaned_indexes drops a unique index, which db does not make any more
-fail	DB_spec.lua	Tests db's internals against a real database Tests db:_drop_orphaned_indexes has nothing to do for a sheet that is not in the file
-fail	DB_spec.lua	Tests db's internals against a real database Tests db:_migrate_indexes creates an index the sheet does not have yet
-fail	DB_spec.lua	Tests db's internals against a real database Tests db:_migrate_indexes creates a compound index under its compound name
-fail	DB_spec.lua	Tests db's internals against a real database Tests db:_migrate_indexes skips an index that names a column the sheet does not have
-fail	DB_spec.lua	Tests db's internals against a real database Tests db:_migrate_indexes does nothing at all for a sheet with no indexes
-fail	DB_spec.lua	Tests db's internals against a real database Tests db:_migrate_indexes runs again over an index that already exists without complaining
-fail	DB_spec.lua	Tests db:create on underscored keys that are not sheet options warns about an underscored key that is not a sheet option, in either form of sheet
-fail	DB_spec.lua	Tests db:create on underscored keys that are not sheet options says nothing about the sheet options it knows
-fail	DB_spec.lua	Tests db:create on underscored keys that are not sheet options says nothing about the sheet options it knows in a sheet given as a list
-fail	DB_spec.lua	Tests db:create on underscored keys that are not sheet options ignores the key it warns about
-fail	DB_spec.lua	Tests db:create on underscored keys that are not sheet options warns about each unknown key in order, telling a capitalised option from the real one
-fail	DB_spec.lua	Tests db:create on underscored keys that are not sheet options names _violations when its value is refused, the key the unknown-key warning sends the user back to
-fail	DB_spec.lua	Tests db:create with a single column name as _index creates the database instead of raising
-fail	DB_spec.lua	Tests db:create with a single column name as _index creates the index the string named
-fail	DB_spec.lua	Tests db:create with a single column name as _index means exactly what the one entry list means
-fail	DB_spec.lua	Tests db:create with a single column name as _index stores the string as a list, which is the shape every reader handles
-fail	DB_spec.lua	Tests db:create with a single column name as _index keeps the index when the database is opened again
-fail	DB_spec.lua	Tests db:create with a single column name as _index still drops an index the string no longer names
-fail	DB_spec.lua	Tests db:create with a single column name as _index keeps the rows that were already in the sheet
-fail	DB_spec.lua	Tests db:create with a single column name as _index takes a single column name for _unique at the same time
-fail	DB_spec.lua	Tests db:create with a single column name as _index rebuilds the index when the sheet's constraints force a new table
-fail	DB_spec.lua	Tests db:create with a single column name as _index warns about a column the sheet does not have instead of refusing the sheet
-fail	DB_spec.lua	Tests db:create with a single column name as _index warns about a typo in a list or a compound index too
-fail	DB_spec.lua	Tests db:create with a single column name as _index warns about a sort direction where a column name belongs
-fail	DB_spec.lua	Tests db:create with a single column name as _index rebuilds the one-column index an older Mudlet made for a column called desc
-fail	DB_spec.lua	Tests db:create with a single column name as _index warns about the _row_id no sheet definition names either
-fail	DB_spec.lua	Tests db:create keeping indexes on underscored column names leaves an index on a column with an underscore in its name alone on the next create
-fail	DB_spec.lua	Tests db:create keeping indexes on underscored column names drops an index on an underscored column once the sheet no longer asks for it
-fail	DB_spec.lua	Tests db:create keeping indexes on underscored column names keeps and drops an index on a column named with letters outside ASCII the same way
-fail	DB_spec.lua	Tests db:create keeping indexes on underscored column names leaves a compound index whose second column is named desc alone on the next create
-fail	DB_spec.lua	Tests db:create keeping indexes on underscored column names drops an index once the sheet asks for its column sorted the other way
-fail	DB_spec.lua	Tests db:create keeping indexes on underscored column names drops an index on a sheet named with letters outside ASCII once the sheet no longer asks for it
-fail	DB_spec.lua	Tests db:create keeping indexes on underscored column names drops an orphaned idx index whether or not its CREATE statement quotes the sheet name
-fail	DB_spec.lua	Tests db:create with _unique naming unknown columns warns about a column the sheet does not have and accepts the sheet (form 1)
-fail	DB_spec.lua	Tests db:create with _unique naming unknown columns warns about an unknown column in a compound constraint and still builds the table (form 2)
-fail	DB_spec.lua	Tests db:create with _unique naming unknown columns still enforces a valid _unique constraint
-fail	DB_spec.lua	Tests db:create with _unique naming unknown columns leaves a compound constraint that only differs in case alone
-fail	DB_spec.lua	Tests db:create with _unique naming unknown columns warns about a compound constraint naming _row_id but leaves it alone
-fail	DB_spec.lua	Tests db:create with _unique naming unknown columns warns about _row_id given on its own, which is never applied
-fail	DB_spec.lua	Tests db:create with _unique naming unknown columns warns about an entry with no column names in it and still builds the table
-fail	DB_spec.lua	Tests db:create with _unique naming unknown columns keeps the entries that are fine when another one is skipped
-fail	DB_spec.lua	Tests db:create with _unique naming unknown columns gives a single column name the same SQL as the one-entry list
-fail	DB_spec.lua	Tests db:create with _unique naming unknown columns lets db:merge_unique read a single column name
-fail	DB_spec.lua	Tests db:create with _unique naming unknown columns leaves the sheet's indexes to be pruned as usual when a constraint is skipped
-fail	DB_spec.lua	Tests db:create with _unique naming unknown columns leaves the constraint a sheet already has alone when a later db:create misspells it
-fail	DB_spec.lua	Tests db:create with _unique naming unknown columns takes a sheet that gave one of its columns a number for a name
-fail	DB_spec.lua	Tests db:create with _unique naming unknown columns lets a compound entry name a column whose name is a number
-fail	DB_spec.lua	Tests db:create with _unique naming unknown columns still applies a constraint the sheet does not have yet when another entry is skipped
-fail	DB_spec.lua	Tests db:create with _unique naming unknown columns still applies a _violations change when another entry is skipped
-fail	DB_spec.lua	Tests db:create with _unique naming unknown columns still applies a constraint when the skipped entry could never have made one
-fail	DB_spec.lua	Tests db:create with _unique naming unknown columns says so when it keeps the uniqueness a sheet already has
-fail	DB_spec.lua	Tests db:create with _unique naming unknown columns says so when removing a column costs the sheet its uniqueness
-fail	DB_spec.lua	Tests db:create with _unique naming unknown columns keeps the uniqueness of a sheet with a column that defaults to false
-fail	DB_spec.lua	Tests db:create with _unique naming unknown columns still applies a constraint to a sheet with a column that defaults to false
-fail	DB_spec.lua	Tests db:create with _unique naming unknown columns keeps the uniqueness of a column whose name holds a comma
-fail	DB_spec.lua	Tests db:create with _unique naming unknown columns reads the uniqueness of a sheet whose table this module did not write
-fail	DB_spec.lua	Tests db:create with _unique naming unknown columns warns about a single column name that only differs in case
-fail	DB_spec.lua	Tests db:create with _unique naming unknown columns keeps a constraint a later db:create moves to another column
-fail	DB_spec.lua	Tests db:create with _unique naming unknown columns reads a compound constraint written the other way round as the same one
-fail	DB_spec.lua	Tests db:create with _unique naming unknown columns still applies a second constraint to a sheet that already has one
-fail	DB_spec.lua	Tests db:create with _unique naming unknown columns leaves db:merge_unique reporting a sheet with no unique index at all
-fail	DB_spec.lua	Tests db:create moving a single-column UNIQUE moves a single-column UNIQUE to the column it now names
-fail	DB_spec.lua	Tests db:create moving a single-column UNIQUE moves a single-column UNIQUE and adds a column in the same create
-fail	DB_spec.lua	Tests db:create moving a single-column UNIQUE keeps the sheet as it was and warns when the column it now names holds duplicates
-fail	DB_spec.lua	Tests db:create moving a single-column UNIQUE keeps the UNIQUE and still adds the column when the sheet holds more than one row
-fail	DB_spec.lua	Tests db:create moving a single-column UNIQUE keeps the values of a column whose name holds the sheet's
-fail	DB_spec.lua	Tests db:create moving a single-column UNIQUE leaves alone a sheet whose table names its columns in brackets
-fail	DB_spec.lua	Tests db:create moving a single-column UNIQUE leaves alone a sheet whose table quotes a column name in a way it can't read
-fail	DB_spec.lua	Tests db:create moving a single-column UNIQUE leaves alone a sheet whose table brackets a name holding a comma or the word unique
-fail	DB_spec.lua	Tests db:create moving a single-column UNIQUE moves a UNIQUE on a sheet whose table brackets or backquotes its column names
-fail	DB_spec.lua	Tests db:create moving a single-column UNIQUE names only the cause that applies when the column it now names holds duplicates
-fail	DB_spec.lua	Tests db:create moving a single-column UNIQUE drops the rows a move would clash on only when given force, under IGNORE and REPLACE
-fail	DB_spec.lua	Tests db:create with a sheet given as a list of column names takes the listed names as the columns, with no options among them
-fail	DB_spec.lua	Tests db:create with a sheet given as a list of column names creates the index the list form asked for
-fail	DB_spec.lua	Tests db:create with a sheet given as a list of column names takes a list of index columns rather than raising
-fail	DB_spec.lua	Tests db:create with a sheet given as a list of column names takes _unique and _violations from the list form as well
-fail	DB_spec.lua	Tests db:create with a sheet given as a list of column names names the key it refuses, and both forms that would take it as a column
-fail	DB_spec.lua	Tests db:create with a sheet given as a list of column names brackets a column name the keyed form cannot take bare
+pass	DB_spec.lua	Tests db's internals against a real database Tests db:_isActiveDBName reports an open database whose file is on disk as active
+pass	DB_spec.lua	Tests db's internals against a real database Tests db:_isActiveDBName sanitises the name it is given first
+pass	DB_spec.lua	Tests db's internals against a real database Tests db:_isActiveDBName reports a database that was never created as inactive
+pass	DB_spec.lua	Tests db's internals against a real database Tests db:_isActiveDBName reports a closed database as inactive
+pass	DB_spec.lua	Tests db's internals against a real database Tests db:_isActiveDBName reports an open connection whose file has gone as inactive
+pass	DB_spec.lua	Tests db's internals against a real database Tests db:get_database hands back a reference to a database that db:create already made
+pass	DB_spec.lua	Tests db's internals against a real database Tests db:get_database sanitises the name it is given
+pass	DB_spec.lua	Tests db's internals against a real database Tests db:get_database hands back a reference that reads the same rows as db:create's
+pass	DB_spec.lua	Tests db's internals against a real database Tests db:get_database refuses a database that does not exist
+pass	DB_spec.lua	Tests db's internals against a real database Tests db:get_database refuses a sheet the database does not have
+pass	DB_spec.lua	Tests db's internals against a real database Tests db:fetch_sql returns one coerced row per result
+pass	DB_spec.lua	Tests db's internals against a real database Tests db:fetch_sql coerces the values it read to the types the sheet declares
+pass	DB_spec.lua	Tests db's internals against a real database Tests db:fetch_sql returns an empty list rather than nil when nothing matched
+pass	DB_spec.lua	Tests db's internals against a real database Tests db:fetch_sql honours the SQL it is handed rather than fetching the whole sheet
+pass	DB_spec.lua	Tests db's internals against a real database Tests db:fetch_sql returns nil for SQL sqlite could not run
+pass	DB_spec.lua	Tests db's internals against a real database Tests db:_coerce passes a raw expression through untouched
+pass	DB_spec.lua	Tests db's internals against a real database Tests db:_coerce renders db:Null as the NULL keyword
+pass	DB_spec.lua	Tests db's internals against a real database Tests db:_coerce leaves a number field's value as a number
+pass	DB_spec.lua	Tests db's internals against a real database Tests db:_coerce quotes a value a number field cannot hold
+pass	DB_spec.lua	Tests db's internals against a real database Tests db:_coerce renders a datetime field's value through sqlite's datetime
+pass	DB_spec.lua	Tests db's internals against a real database Tests db:_coerce single quotes a text field's value and doubles up single quotes in it
+pass	DB_spec.lua	Tests db's internals against a real database Tests db:_coerce_sheet returns nothing at all when there is no row
+pass	DB_spec.lua	Tests db's internals against a real database Tests db:_coerce_sheet turns the sqlite text a row arrives as into the sheet's types
+pass	DB_spec.lua	Tests db's internals against a real database Tests db:_coerce_sheet leaves a number column that does not hold a number alone
+pass	DB_spec.lua	Tests db's internals against a real database Tests db:_coerce_sheet gives an empty datetime column an empty timestamp
+pass	DB_spec.lua	Tests db's internals against a real database Tests db:_coerce_sheet only converts the columns it is told about
+pass	DB_spec.lua	Tests db's internals against a real database Tests db:_migrate creates a sheet that the schema has but the file does not
+pass	DB_spec.lua	Tests db's internals against a real database Tests db:_migrate adds a column that the schema gained without losing the rows
+pass	DB_spec.lua	Tests db's internals against a real database Tests db:_migrate runs again over an unchanged sheet without disturbing it
+pass	DB_spec.lua	Tests db's internals against a real database Tests db:_migrate refuses to drop a column that still holds data unless forced
+pass	DB_spec.lua	Tests db's internals against a real database Tests db:_migrate drops that column when it is forced to
+pass	DB_spec.lua	Tests db's internals against a real database Tests db:_migrate rebuilds a sheet whose UNIQUE carries no conflict clause
+pass	DB_spec.lua	Tests db's internals against a real database Tests db:_migrate creates the indexes the schema asks for
+pass	DB_spec.lua	Tests db's internals against a real database Tests db:_drop_orphaned_indexes keeps an index the schema still asks for
+pass	DB_spec.lua	Tests db's internals against a real database Tests db:_drop_orphaned_indexes drops every index once the schema asks for none
+pass	DB_spec.lua	Tests db's internals against a real database Tests db:_drop_orphaned_indexes drops an index whose columns are no longer in the schema's index list
+pass	DB_spec.lua	Tests db's internals against a real database Tests db:_drop_orphaned_indexes matches a compound index by its columns rather than by its name
+pass	DB_spec.lua	Tests db's internals against a real database Tests db:_drop_orphaned_indexes drops a unique index, which db does not make any more
+pass	DB_spec.lua	Tests db's internals against a real database Tests db:_drop_orphaned_indexes has nothing to do for a sheet that is not in the file
+pass	DB_spec.lua	Tests db's internals against a real database Tests db:_migrate_indexes creates an index the sheet does not have yet
+pass	DB_spec.lua	Tests db's internals against a real database Tests db:_migrate_indexes creates a compound index under its compound name
+pass	DB_spec.lua	Tests db's internals against a real database Tests db:_migrate_indexes skips an index that names a column the sheet does not have
+pass	DB_spec.lua	Tests db's internals against a real database Tests db:_migrate_indexes does nothing at all for a sheet with no indexes
+pass	DB_spec.lua	Tests db's internals against a real database Tests db:_migrate_indexes runs again over an index that already exists without complaining
+pass	DB_spec.lua	Tests db:create on underscored keys that are not sheet options warns about an underscored key that is not a sheet option, in either form of sheet
+pass	DB_spec.lua	Tests db:create on underscored keys that are not sheet options says nothing about the sheet options it knows
+pass	DB_spec.lua	Tests db:create on underscored keys that are not sheet options says nothing about the sheet options it knows in a sheet given as a list
+pass	DB_spec.lua	Tests db:create on underscored keys that are not sheet options ignores the key it warns about
+pass	DB_spec.lua	Tests db:create on underscored keys that are not sheet options warns about each unknown key in order, telling a capitalised option from the real one
+pass	DB_spec.lua	Tests db:create on underscored keys that are not sheet options names _violations when its value is refused, the key the unknown-key warning sends the user back to
+pass	DB_spec.lua	Tests db:create with a single column name as _index creates the database instead of raising
+pass	DB_spec.lua	Tests db:create with a single column name as _index creates the index the string named
+pass	DB_spec.lua	Tests db:create with a single column name as _index means exactly what the one entry list means
+pass	DB_spec.lua	Tests db:create with a single column name as _index stores the string as a list, which is the shape every reader handles
+pass	DB_spec.lua	Tests db:create with a single column name as _index keeps the index when the database is opened again
+pass	DB_spec.lua	Tests db:create with a single column name as _index still drops an index the string no longer names
+pass	DB_spec.lua	Tests db:create with a single column name as _index keeps the rows that were already in the sheet
+pass	DB_spec.lua	Tests db:create with a single column name as _index takes a single column name for _unique at the same time
+pass	DB_spec.lua	Tests db:create with a single column name as _index rebuilds the index when the sheet's constraints force a new table
+pass	DB_spec.lua	Tests db:create with a single column name as _index warns about a column the sheet does not have instead of refusing the sheet
+pass	DB_spec.lua	Tests db:create with a single column name as _index warns about a typo in a list or a compound index too
+pass	DB_spec.lua	Tests db:create with a single column name as _index warns about a sort direction where a column name belongs
+pass	DB_spec.lua	Tests db:create with a single column name as _index rebuilds the one-column index an older Mudlet made for a column called desc
+pass	DB_spec.lua	Tests db:create with a single column name as _index warns about the _row_id no sheet definition names either
+pass	DB_spec.lua	Tests db:create keeping indexes on underscored column names leaves an index on a column with an underscore in its name alone on the next create
+pass	DB_spec.lua	Tests db:create keeping indexes on underscored column names drops an index on an underscored column once the sheet no longer asks for it
+pass	DB_spec.lua	Tests db:create keeping indexes on underscored column names keeps and drops an index on a column named with letters outside ASCII the same way
+pass	DB_spec.lua	Tests db:create keeping indexes on underscored column names leaves a compound index whose second column is named desc alone on the next create
+pass	DB_spec.lua	Tests db:create keeping indexes on underscored column names drops an index once the sheet asks for its column sorted the other way
+pass	DB_spec.lua	Tests db:create keeping indexes on underscored column names drops an index on a sheet named with letters outside ASCII once the sheet no longer asks for it
+pass	DB_spec.lua	Tests db:create keeping indexes on underscored column names drops an orphaned idx index whether or not its CREATE statement quotes the sheet name
+pass	DB_spec.lua	Tests db:create with _unique naming unknown columns warns about a column the sheet does not have and accepts the sheet (form 1)
+pass	DB_spec.lua	Tests db:create with _unique naming unknown columns warns about an unknown column in a compound constraint and still builds the table (form 2)
+pass	DB_spec.lua	Tests db:create with _unique naming unknown columns still enforces a valid _unique constraint
+pass	DB_spec.lua	Tests db:create with _unique naming unknown columns leaves a compound constraint that only differs in case alone
+pass	DB_spec.lua	Tests db:create with _unique naming unknown columns warns about a compound constraint naming _row_id but leaves it alone
+pass	DB_spec.lua	Tests db:create with _unique naming unknown columns warns about _row_id given on its own, which is never applied
+pass	DB_spec.lua	Tests db:create with _unique naming unknown columns warns about an entry with no column names in it and still builds the table
+pass	DB_spec.lua	Tests db:create with _unique naming unknown columns keeps the entries that are fine when another one is skipped
+pass	DB_spec.lua	Tests db:create with _unique naming unknown columns gives a single column name the same SQL as the one-entry list
+pass	DB_spec.lua	Tests db:create with _unique naming unknown columns lets db:merge_unique read a single column name
+pass	DB_spec.lua	Tests db:create with _unique naming unknown columns leaves the sheet's indexes to be pruned as usual when a constraint is skipped
+pass	DB_spec.lua	Tests db:create with _unique naming unknown columns leaves the constraint a sheet already has alone when a later db:create misspells it
+pass	DB_spec.lua	Tests db:create with _unique naming unknown columns takes a sheet that gave one of its columns a number for a name
+pass	DB_spec.lua	Tests db:create with _unique naming unknown columns lets a compound entry name a column whose name is a number
+pass	DB_spec.lua	Tests db:create with _unique naming unknown columns still applies a constraint the sheet does not have yet when another entry is skipped
+pass	DB_spec.lua	Tests db:create with _unique naming unknown columns still applies a _violations change when another entry is skipped
+pass	DB_spec.lua	Tests db:create with _unique naming unknown columns still applies a constraint when the skipped entry could never have made one
+pass	DB_spec.lua	Tests db:create with _unique naming unknown columns says so when it keeps the uniqueness a sheet already has
+pass	DB_spec.lua	Tests db:create with _unique naming unknown columns says so when removing a column costs the sheet its uniqueness
+pass	DB_spec.lua	Tests db:create with _unique naming unknown columns keeps the uniqueness of a sheet with a column that defaults to false
+pass	DB_spec.lua	Tests db:create with _unique naming unknown columns still applies a constraint to a sheet with a column that defaults to false
+pass	DB_spec.lua	Tests db:create with _unique naming unknown columns keeps the uniqueness of a column whose name holds a comma
+pass	DB_spec.lua	Tests db:create with _unique naming unknown columns reads the uniqueness of a sheet whose table this module did not write
+pass	DB_spec.lua	Tests db:create with _unique naming unknown columns warns about a single column name that only differs in case
+pass	DB_spec.lua	Tests db:create with _unique naming unknown columns keeps a constraint a later db:create moves to another column
+pass	DB_spec.lua	Tests db:create with _unique naming unknown columns reads a compound constraint written the other way round as the same one
+pass	DB_spec.lua	Tests db:create with _unique naming unknown columns still applies a second constraint to a sheet that already has one
+pass	DB_spec.lua	Tests db:create with _unique naming unknown columns leaves db:merge_unique reporting a sheet with no unique index at all
+pass	DB_spec.lua	Tests db:create moving a single-column UNIQUE moves a single-column UNIQUE to the column it now names
+pass	DB_spec.lua	Tests db:create moving a single-column UNIQUE moves a single-column UNIQUE and adds a column in the same create
+pass	DB_spec.lua	Tests db:create moving a single-column UNIQUE keeps the sheet as it was and warns when the column it now names holds duplicates
+pass	DB_spec.lua	Tests db:create moving a single-column UNIQUE keeps the UNIQUE and still adds the column when the sheet holds more than one row
+pass	DB_spec.lua	Tests db:create moving a single-column UNIQUE keeps the values of a column whose name holds the sheet's
+pass	DB_spec.lua	Tests db:create moving a single-column UNIQUE leaves alone a sheet whose table names its columns in brackets
+pass	DB_spec.lua	Tests db:create moving a single-column UNIQUE leaves alone a sheet whose table quotes a column name in a way it can't read
+pass	DB_spec.lua	Tests db:create moving a single-column UNIQUE leaves alone a sheet whose table brackets a name holding a comma or the word unique
+pass	DB_spec.lua	Tests db:create moving a single-column UNIQUE moves a UNIQUE on a sheet whose table brackets or backquotes its column names
+pass	DB_spec.lua	Tests db:create moving a single-column UNIQUE names only the cause that applies when the column it now names holds duplicates
+pass	DB_spec.lua	Tests db:create moving a single-column UNIQUE drops the rows a move would clash on only when given force, under IGNORE and REPLACE
+pass	DB_spec.lua	Tests db:create with a sheet given as a list of column names takes the listed names as the columns, with no options among them
+pass	DB_spec.lua	Tests db:create with a sheet given as a list of column names creates the index the list form asked for
+pass	DB_spec.lua	Tests db:create with a sheet given as a list of column names takes a list of index columns rather than raising
+pass	DB_spec.lua	Tests db:create with a sheet given as a list of column names takes _unique and _violations from the list form as well
+pass	DB_spec.lua	Tests db:create with a sheet given as a list of column names names the key it refuses, and both forms that would take it as a column
+pass	DB_spec.lua	Tests db:create with a sheet given as a list of column names brackets a column name the keyed form cannot take bare
 fail	DB_spec.lua	Tests db:create with a sheet given as a list of column names tells a numeric key that is not a position in the list from a stray one
 fail	DB_spec.lua	Tests db:create with a sheet given as a list of column names takes a numeric key that continues the list, and refuses the first one that skips
-fail	DB_spec.lua	Tests db:create with a sheet given as a list of column names falls back to a made-up example when the sheet named nothing to build one from
-fail	DB_spec.lua	Tests db:create with a sheet given as a list of column names refuses a listed column name that is not a string
-fail	DB_spec.lua	Tests db:create on schemas sqlite refuses or reads differently builds a sheet whose text defaults hold quotes, and stores them as given
-fail	DB_spec.lua	Tests db:create on schemas sqlite refuses or reads differently reports a sheet it could not create, and attempts nothing more on it
-fail	DB_spec.lua	Tests db:create on schemas sqlite refuses or reads differently reports a column it could not add, and still adds the others
-fail	DB_spec.lua	Tests db:create on schemas sqlite refuses or reads differently drops an unused column whose name sqlite needs quoted
-fail	DB_spec.lua	Tests db:create on schemas sqlite refuses or reads differently names the sheet and the query when it cannot read an unused column
-fail	DB_spec.lua	Tests db:create on schemas sqlite refuses or reads differently reports an index it could not create, and carries on
-fail	DB_spec.lua	Tests db:create on schemas sqlite refuses or reads differently reads the uniqueness that follows a text default holding a double quote
-fail	DB_spec.lua	Tests db:_closeAll closes every open database at once and says so
-fail	DB_spec.lua	Tests db:_closeAll leaves the databases reopenable, with their rows intact
-fail	DB_spec.lua	Tests db:_closeAll refuses when there is no database environment to close
-fail	DB_spec.lua	Tests db:_closeAll names the database that was already closed behind its back
-fail	DB_spec.lua	Tests db:_closeAll is what db:close() with no name does
-fail	DB_spec.lua	Tests db:create refusing a migration keeps what the sheets migrated before the refusal gained, and the old columns of the rest
-fail	DB_spec.lua	Tests db:create refusing a migration keeps reading a sheet the refused db:create does not mention
-fail	DB_spec.lua	Tests db:create refusing a migration keeps reading a sheet after refusing to migrate it in the session's first create
-fail	DB_spec.lua	Tests db:create refusing a migration reports a sheet whose columns it cannot read back after a refusal
-fail	DB_spec.lua	Tests db:create refusing a migration does not leave a refused migration's statements for the next write to commit
-fail	DB_spec.lua	Tests db:create refusing a migration keeps the writes a transaction has pending when it refuses a migration
-fail	DB_spec.lua	Tests db:create refusing a migration keeps the writes a transaction has pending when it cannot set its savepoint
-fail	DB_spec.lua	Tests db:create refusing a migration does not leave a refused migration's statements for the next write to commit when it cannot set its savepoint
-fail	DB_spec.lua	luasql's __tostring raises an error when called without its object
-fail	DB_spec.lua	luasql's __tostring raises an error when called on another kind of object
-fail	DB_spec.lua	luasql's __tostring still describes its own object
+pass	DB_spec.lua	Tests db:create with a sheet given as a list of column names falls back to a made-up example when the sheet named nothing to build one from
+pass	DB_spec.lua	Tests db:create with a sheet given as a list of column names refuses a listed column name that is not a string
+pass	DB_spec.lua	Tests db:create on schemas sqlite refuses or reads differently builds a sheet whose text defaults hold quotes, and stores them as given
+pass	DB_spec.lua	Tests db:create on schemas sqlite refuses or reads differently reports a sheet it could not create, and attempts nothing more on it
+pass	DB_spec.lua	Tests db:create on schemas sqlite refuses or reads differently reports a column it could not add, and still adds the others
+pass	DB_spec.lua	Tests db:create on schemas sqlite refuses or reads differently drops an unused column whose name sqlite needs quoted
+pass	DB_spec.lua	Tests db:create on schemas sqlite refuses or reads differently names the sheet and the query when it cannot read an unused column
+pass	DB_spec.lua	Tests db:create on schemas sqlite refuses or reads differently reports an index it could not create, and carries on
+pass	DB_spec.lua	Tests db:create on schemas sqlite refuses or reads differently reads the uniqueness that follows a text default holding a double quote
+pass	DB_spec.lua	Tests db:_closeAll closes every open database at once and says so
+pass	DB_spec.lua	Tests db:_closeAll leaves the databases reopenable, with their rows intact
+pass	DB_spec.lua	Tests db:_closeAll refuses when there is no database environment to close
+pass	DB_spec.lua	Tests db:_closeAll names the database that was already closed behind its back
+pass	DB_spec.lua	Tests db:_closeAll is what db:close() with no name does
+pass	DB_spec.lua	Tests db:create refusing a migration keeps what the sheets migrated before the refusal gained, and the old columns of the rest
+pass	DB_spec.lua	Tests db:create refusing a migration keeps reading a sheet the refused db:create does not mention
+pass	DB_spec.lua	Tests db:create refusing a migration keeps reading a sheet after refusing to migrate it in the session's first create
+pass	DB_spec.lua	Tests db:create refusing a migration reports a sheet whose columns it cannot read back after a refusal
+pass	DB_spec.lua	Tests db:create refusing a migration does not leave a refused migration's statements for the next write to commit
+pass	DB_spec.lua	Tests db:create refusing a migration keeps the writes a transaction has pending when it refuses a migration
+pass	DB_spec.lua	Tests db:create refusing a migration keeps the writes a transaction has pending when it cannot set its savepoint
+pass	DB_spec.lua	Tests db:create refusing a migration does not leave a refused migration's statements for the next write to commit when it cannot set its savepoint
+pass	DB_spec.lua	luasql's __tostring raises an error when called without its object
+pass	DB_spec.lua	luasql's __tostring raises an error when called on another kind of object
+pass	DB_spec.lua	luasql's __tostring still describes its own object
 pass	DateTime_spec.lua	Tests DateTime.lua functions Tests the functionality of shms should seconds as hh, mm, ss when called without a second parameter
 pass	DateTime_spec.lua	Tests DateTime.lua functions Tests the functionality of shms should cecho the information out if the second parameter is truthy
 pass	DateTime_spec.lua	Tests DateTime.lua functions Tests the functionality of shms should raise its documented assertion for something that is not a number
