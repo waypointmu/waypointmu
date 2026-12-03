@@ -45,6 +45,8 @@ Clicking a panel also gives it the focus, and clicking the game's text gives it 
 
 Pointing needs the terminal to report mouse movement, which wpmu asks for only while panels or popups are on screen.
 
+In the WaypointMU Client the same works with the mouse in the window, and a title dragged onto another panel's title joins its tabs. The ⇱ button on a panel's title pops it out into a window of its own; closing that window docks it again. Preferences > Security > Game panels sets what a game's new panels do (allow, ask or deny); with ask, they wait in a row above the game's text until you choose Show, Always for this package, or Not now.
+
 ## Window mode
 
 Ctrl-X w (or `/winnav mode`) shapes the panel with focus. Its border lights up and the status line shows `-- WINDOW --` with the keys:
