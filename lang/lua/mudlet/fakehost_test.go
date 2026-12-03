@@ -123,20 +123,31 @@ func newTestLayer(t testing.TB, tune ...func(*lua.Options)) (*lua.Runtime, *Laye
 // newTestLayerMode is newTestLayer with Mudlet's test mode on or off (pumpEvents and
 // waitForEvent advance the fake clock).
 func newTestLayerMode(t testing.TB, testMode bool, tune ...func(*lua.Options)) (*lua.Runtime, *Layer, *fakeHost) {
+	return newTestLayerWith(t, testMode, nil, tune...)
+}
+
+// newTestLayerWith is newTestLayerMode where layer may also change the layer's options before it
+// is installed; home is the folder behind /profile.
+func newTestLayerWith(t testing.TB, testMode bool, layer func(o *Options, home string), tune ...func(*lua.Options)) (*lua.Runtime, *Layer, *fakeHost) {
 	t.Helper()
 	h := newFakeHost()
-	home, err := vfs.NewDir(filepath.Join(t.TempDir(), "profile"), vfs.Options{Create: true})
+	homeDir := filepath.Join(t.TempDir(), "profile")
+	home, err := vfs.NewDir(homeDir, vfs.Options{Create: true})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = home.Close() })
-	o := lua.Options{Clock: h.clock, MaxInstructions: -1}
+	lo := lua.Options{Clock: h.clock, MaxInstructions: -1}
 	for _, f := range tune {
-		f(&o)
+		f(&lo)
 	}
-	rt := lua.New(h, o)
+	rt := lua.New(h, lo)
 	t.Cleanup(rt.Close)
-	m := New(Options{World: "w", Dir: testLib, Home: home, TestMode: testMode, Pump: h.advance})
+	o := Options{World: "w", Dir: testLib, Home: home, TestMode: testMode, Pump: h.advance}
+	if layer != nil {
+		layer(&o, homeDir)
+	}
+	m := New(o)
 	if err := rt.Use(m); err != nil {
 		t.Fatalf("install: %v\nlogs:\n%s", err, strings.Join(h.logs, "\n"))
 	}

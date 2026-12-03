@@ -1291,7 +1291,7 @@ pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of PadHexNum Should zero-pad single hex digits above nine as well
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of PadHexNum Should pad every single digit to the same width
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of RGB2Hex Should convert an r, g, b triple to a six digit hex string
-pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of RGB2Hex Should accept a colour name in place of the triple
+fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of RGB2Hex Should accept a colour name in place of the triple
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of RGB2Hex Should error when given no arguments at all
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of RGB2Hex Should error naming the colour when given an unknown colour name
 fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of RGB2Hex Should blame the caller's line for an unknown colour name
@@ -1301,7 +1301,7 @@ pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of RGB2Hex Should clamp an out of range component to 0-255
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of RGB2Hex Should say which component is missing or not a number
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of RGB2Hex Should name the component a colour name lacks rather than an argument position
-pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getRGB Should return the three components of a named colour
+fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getRGB Should return the three components of a named colour
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getRGB Should honour a colour the user has redefined
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getRGB Should error when not given a string
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getRGB Should error for a colour name that does not exist, naming the colour
@@ -1331,7 +1331,7 @@ pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of hideGauge and showGauge Should hide and show all three labels
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of hideGauge and showGauge Should error for an unknown gauge
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of setGaugeText Should wrap the text in a font tag coloured black by default
-pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of setGaugeText Should accept a colour name
+fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of setGaugeText Should accept a colour name
 fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of setGaugeText Should blame the caller's line for an unknown colour name
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of setGaugeText Should accept an r, g, b triple
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of setGaugeText Should emit a six digit colour for components below sixteen
@@ -1391,7 +1391,7 @@ pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet
 fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the format and selection state that cecho, decho and hecho work from Should not recolour text that was selected before it was called
 fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the format and selection state that cecho, decho and hecho work from Should clear the selection of the window it echoed to
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the format and selection state that cecho, decho and hecho work from Should apply and switch off the formatting tags in each of the three syntaxes
-pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the format and selection state that cecho, decho and hecho work from Should go back to the default format at a reset in each of the three syntaxes
+fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the format and selection state that cecho, decho and hecho work from Should go back to the default format at a reset in each of the three syntaxes
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the format and selection state that cecho, decho and hecho work from Should write coloured text into a buffer
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the format and selection state that cecho, decho and hecho work from Should insert each coloured piece after the one before it
 fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the format and selection state that cecho, decho and hecho work from Should insert each piece after one that is not ASCII
@@ -1577,187 +1577,187 @@ pass	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse han
 pass	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onClick and onRelease stays quiet when the release was not of a left click
 pass	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onClick and onRelease stays quiet for a label that was not the one clicked
 pass	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onClick and onRelease only raises the event once per click
-fail	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onClick and onRelease takes the grabbing hand back after the drag
-fail	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onClick and onRelease ignores a left click on a locked container that is on its own
-fail	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onMove turns the container's position into a percentage of the main window
-fail	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onMove shows the grabbing hand while the container is being dragged
-fail	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onMove takes the cursor away again and moves nothing while locked
-fail	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onMove resizes rather than moves when the drag started on an edge
-fail	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onMove leaves the border matching the size the drag just applied
-fail	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onMove detaches within the mouse move that carried it out of reach
-fail	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onMove hands a connected container the size the drag just applied
-fail	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onMove keeps a widened anchor and its follower on the right while a container holds the left
-fail	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onMove reports the pixels its widget was placed at in both reposition events
+pass	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onClick and onRelease takes the grabbing hand back after the drag
+pass	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onClick and onRelease ignores a left click on a locked container that is on its own
+pass	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onMove turns the container's position into a percentage of the main window
+pass	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onMove shows the grabbing hand while the container is being dragged
+pass	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onMove takes the cursor away again and moves nothing while locked
+pass	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onMove resizes rather than moves when the drag started on an edge
+pass	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onMove leaves the border matching the size the drag just applied
+pass	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onMove detaches within the mouse move that carried it out of reach
+pass	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onMove hands a connected container the size the drag just applied
+pass	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onMove keeps a widened anchor and its follower on the right while a container holds the left
+pass	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onMove reports the pixels its widget was placed at in both reposition events
 fail	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onMove raises AdjustableContainerReposition while the drag is in progress
-fail	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onClickL locks an unlocked container and hides its buttons
-fail	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onClickL unlocks a locked one and gives the buttons back
-fail	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onClickMin minimizes an open container down to its title bar
-fail	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onClickMin restores a minimized one to the height it had
-fail	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onClickSave and onClickLoad writes the container's layout to its save file
-fail	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onClickSave and onClickLoad puts a saved layout back over whatever the container has now
-fail	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onClickSave and onClickLoad brings the locked state back with the layout
-fail	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onClickSave and onClickLoad does nothing to a container that has never been saved
-fail	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onEnterAtt fills the attach menu with the borders the container can reach
-fail	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onEnterAtt opens the menu it just built
-fail	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onEnterAtt rebuilds the menu rather than adding to it when hovered again
-fail	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onEnterAtt drops the borders the container has moved away from
-fail	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent holds a nested container inside its parent by default
-fail	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent stays inside while the pointer is still over the parent
-fail	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent puts up with a small overshoot at the parent's edge
-fail	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent stays in while the pointer is over the parent's own title bar
-fail	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent goes by where the pointer is rather than by where the container was pushed to
-fail	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent comes out once the pointer is dragged clear of the parent
-fail	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent leaves a container that is not nested in another one alone
-fail	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent holds on to an attached container
-fail	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent stays where it is on screen when it comes out of its parent
-fail	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent follows the drag out to where the pointer took it
-fail	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent keeps the size it had, whether that was a share of the parent or pixels
-fail	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent keeps the size of a container measured from its parent's far edge
-fail	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent keeps a container that comes out at the edge inside the window
-fail	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent restores a minimized container to the height it had
-fail	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent names the container when the height it restores to cannot be read
-fail	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent does nothing for a container that is not nested in another one
-fail	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent is not dragged out any more once a script puts it back in a container
-fail	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent comes back out of its parent when its saved settings are loaded
-fail	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent restores a minimized container that was dragged out to the height it had
-fail	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent goes back into its parent for settings that were saved before it was dragged out
-fail	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent comes out into the user window it is in rather than into the main window
-fail	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent leaves a container without dragOut where the package that made it put it
-fail	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent comes out to the window rather than to the container in between
-fail	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent keeps a container bigger than the window at the window's corner
-fail	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent does not hold a container back at the edge of a scroll box
-fail	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent hands back what Geyser makes of a container it will not move into
-fail	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent carries a drag that keeps pushing past the parent out of it
-fail	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent holds a drag inside the parent when the container was not given dragOut
-fail	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent does not take a locked container out of its parent
-fail	GeyserAdjustableContainer_spec.lua	Tests the cost of resizing an Adjustable.Container by its edge lays the container out once per mouse-move rather than twice
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:adjustBorder/setBorderMargin/resetBorder does nothing for a container that is not attached
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:adjustBorder/setBorderMargin/resetBorder reserves the container's own width plus its margin
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:adjustBorder/setBorderMargin/resetBorder setBorderMargin widens the reservation by the margin it is given
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:adjustBorder/setBorderMargin/resetBorder re-reserves after the container is resized
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:adjustBorder/setBorderMargin/resetBorder follows a container a script lays out again with set_constraints and reposition
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:adjustBorder/setBorderMargin/resetBorder detaches a container that has been moved out of reach of its border
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:adjustBorder/setBorderMargin/resetBorder detaches a container that has been minimized or hidden
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:adjustBorder/setBorderMargin/resetBorder keeps the widest reservation when two containers share a border
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:adjustBorder/setBorderMargin/resetBorder resetBorder gives the whole border back once nothing is attached
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:adjustBorder/setBorderMargin/resetBorder leaves the console some of the window when the container is as big as it
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:adjustBorder/setBorderMargin/resetBorder leaves the console some of the window when the container is as tall as it
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:adjustBorder/setBorderMargin/resetBorder leaves a container that does not reach the edge reserving its whole width
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:adjustBorder/setBorderMargin/resetBorder keeps the capped reservation when a smaller container detaches
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:adjustBorder/setBorderMargin/resetBorder leaves the console rows with a container on the top and the bottom at once
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:adjustBorder/setBorderMargin/resetBorder leaves the console columns with a container on the left and the right at once
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:adjustBorder/setBorderMargin/resetBorder hands a side back exactly what it gave up when the container facing it detaches
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:adjustBorder/setBorderMargin/resetBorder releases both borders when the greedy container detaches first
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:adjustBorder/setBorderMargin/resetBorder reserves the same borders whichever of two opposite containers is attached first
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:adjustBorder/setBorderMargin/resetBorder measures the facing side again when that is the side that changed
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:adjustBorder/setBorderMargin/resetBorder reserves nothing for a container a nested detach took off the facing border
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:adjustBorder/setBorderMargin/resetBorder leaves a hand-set border on a side nothing is attached to alone
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:adjustBorder/setBorderMargin/resetBorder takes the widest request on a crowded side into a contested axis
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:adjustBorder/setBorderMargin/resetBorder settles a contested axis in a bounded number of border writes
+pass	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onClickL locks an unlocked container and hides its buttons
+pass	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onClickL unlocks a locked one and gives the buttons back
+pass	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onClickMin minimizes an open container down to its title bar
+pass	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onClickMin restores a minimized one to the height it had
+pass	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onClickSave and onClickLoad writes the container's layout to its save file
+pass	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onClickSave and onClickLoad puts a saved layout back over whatever the container has now
+pass	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onClickSave and onClickLoad brings the locked state back with the layout
+pass	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onClickSave and onClickLoad does nothing to a container that has never been saved
+pass	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onEnterAtt fills the attach menu with the borders the container can reach
+pass	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onEnterAtt opens the menu it just built
+pass	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onEnterAtt rebuilds the menu rather than adding to it when hovered again
+pass	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onEnterAtt drops the borders the container has moved away from
+pass	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent holds a nested container inside its parent by default
+pass	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent stays inside while the pointer is still over the parent
+pass	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent puts up with a small overshoot at the parent's edge
+pass	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent stays in while the pointer is over the parent's own title bar
+pass	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent goes by where the pointer is rather than by where the container was pushed to
+pass	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent comes out once the pointer is dragged clear of the parent
+pass	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent leaves a container that is not nested in another one alone
+pass	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent holds on to an attached container
+pass	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent stays where it is on screen when it comes out of its parent
+pass	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent follows the drag out to where the pointer took it
+pass	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent keeps the size it had, whether that was a share of the parent or pixels
+pass	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent keeps the size of a container measured from its parent's far edge
+pass	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent keeps a container that comes out at the edge inside the window
+pass	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent restores a minimized container to the height it had
+pass	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent names the container when the height it restores to cannot be read
+pass	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent does nothing for a container that is not nested in another one
+pass	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent is not dragged out any more once a script puts it back in a container
+pass	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent comes back out of its parent when its saved settings are loaded
+pass	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent restores a minimized container that was dragged out to the height it had
+pass	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent goes back into its parent for settings that were saved before it was dragged out
+pass	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent comes out into the user window it is in rather than into the main window
+pass	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent leaves a container without dragOut where the package that made it put it
+pass	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent comes out to the window rather than to the container in between
+pass	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent keeps a container bigger than the window at the window's corner
+pass	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent does not hold a container back at the edge of a scroll box
+pass	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent hands back what Geyser makes of a container it will not move into
+pass	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent carries a drag that keeps pushing past the parent out of it
+pass	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent holds a drag inside the parent when the container was not given dragOut
+pass	GeyserAdjustableContainer_spec.lua	Tests dragging an Adjustable.Container out of its parent does not take a locked container out of its parent
+pass	GeyserAdjustableContainer_spec.lua	Tests the cost of resizing an Adjustable.Container by its edge lays the container out once per mouse-move rather than twice
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:adjustBorder/setBorderMargin/resetBorder does nothing for a container that is not attached
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:adjustBorder/setBorderMargin/resetBorder reserves the container's own width plus its margin
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:adjustBorder/setBorderMargin/resetBorder setBorderMargin widens the reservation by the margin it is given
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:adjustBorder/setBorderMargin/resetBorder re-reserves after the container is resized
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:adjustBorder/setBorderMargin/resetBorder follows a container a script lays out again with set_constraints and reposition
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:adjustBorder/setBorderMargin/resetBorder detaches a container that has been moved out of reach of its border
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:adjustBorder/setBorderMargin/resetBorder detaches a container that has been minimized or hidden
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:adjustBorder/setBorderMargin/resetBorder keeps the widest reservation when two containers share a border
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:adjustBorder/setBorderMargin/resetBorder resetBorder gives the whole border back once nothing is attached
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:adjustBorder/setBorderMargin/resetBorder leaves the console some of the window when the container is as big as it
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:adjustBorder/setBorderMargin/resetBorder leaves the console some of the window when the container is as tall as it
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:adjustBorder/setBorderMargin/resetBorder leaves a container that does not reach the edge reserving its whole width
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:adjustBorder/setBorderMargin/resetBorder keeps the capped reservation when a smaller container detaches
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:adjustBorder/setBorderMargin/resetBorder leaves the console rows with a container on the top and the bottom at once
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:adjustBorder/setBorderMargin/resetBorder leaves the console columns with a container on the left and the right at once
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:adjustBorder/setBorderMargin/resetBorder hands a side back exactly what it gave up when the container facing it detaches
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:adjustBorder/setBorderMargin/resetBorder releases both borders when the greedy container detaches first
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:adjustBorder/setBorderMargin/resetBorder reserves the same borders whichever of two opposite containers is attached first
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:adjustBorder/setBorderMargin/resetBorder measures the facing side again when that is the side that changed
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:adjustBorder/setBorderMargin/resetBorder reserves nothing for a container a nested detach took off the facing border
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:adjustBorder/setBorderMargin/resetBorder leaves a hand-set border on a side nothing is attached to alone
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:adjustBorder/setBorderMargin/resetBorder takes the widest request on a crowded side into a contested axis
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:adjustBorder/setBorderMargin/resetBorder settles a contested axis in a bounded number of border writes
 fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:adjustBorder/setBorderMargin/resetBorder keeps the console its rows through a window resize with both sides attached
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:connectToBorder/disconnect does nothing for a container that is not attached
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:connectToBorder/disconnect records the connection on both containers
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:connectToBorder/disconnect lines a connected container up with the one it is connected to
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:connectToBorder/disconnect disconnect unhooks it from every container it was connected to
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:connectToBorder/disconnect refuses a border whose last container has detached
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:connectToBorder/disconnect connects to a border named in any case
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:connectToBorder/disconnect refuses a border that does not exist
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:connectToBorder/disconnect disconnect is safe on a container that was never connected
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:connectToBorder/disconnect adjustConnectedContainers does nothing without a border or connections
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:resizeBorder re-measures the border on the event, arming no timer
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:resizeBorder re-measures a container attached to the top, so a vertical resize is not deferred either
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:resizeBorder leaves the border alone when the window size has not moved
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:resizeBorder sets the border once, though setting it raises another resize event
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:resizeBorder is run by the resize event itself
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:resizeBorder follows a container that a later handler of the same event resizes
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:resizeBorder moves a connected container along with it
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:resizeBorder remembers the size it last saw
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:save/load writes to the directory it is given and reads back from it
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:save/load keeps a slot apart from the settings saved without one
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:save/load falls back to the default settings for a slot that was never saved
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:save/load lower cases a border connection saved in mixed case
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:save/load says so rather than raising when there is nothing to load
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:save/load keeps its padding when the saved one is invalid, and says so
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:save/load names the padding it ends up with when new() ignores one and a saved padding is loaded
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:save/load brings back the padding, lock style and border margin
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:save/load saves the full height to restore to after being minimized twice
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:save/load restores a layout saved with the collapsed height as the one to restore to
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:save/load rejects a slot or a directory of the wrong type
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:save/load brings back a pair of opposite containers with the console still usable
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:save/load deleteSaveFile removes the file and says so when there is none
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:saveAll/loadAll/doAll doAll runs the function over every registered container
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:saveAll/loadAll/doAll saveAll and loadAll cover every container at once
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:enableAutoSave/disableAutoSave registers a handler that saves on exit, and kills it again
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:enableAutoSave/disableAutoSave keeps the one handler it already has rather than stacking a second
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:enableAutoSave/disableAutoSave registers a different, live handler again after disableAutoSave
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:enableAutoSave/disableAutoSave does not error when disableAutoSave is called twice in a row
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container lock styles locks with the style it is named
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container lock styles locks with the style at the number it is given
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container lock styles refuses a style name it does not know and stays unlocked
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container lock styles refuses a style number it does not have and stays unlocked
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container lock styles newLockStyle refuses a style without a function and adds no menu item for it
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container lock styles locks with a style whose function is a callable table
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container lock styles locks with the style its number names
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container lock styles ignores a mouse event as its first argument and locks with its current style
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container lock styles refuses an unknown style given as the second argument
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container lock styles keeps its lock and its style when it refuses a style
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container lock styles falls back to the standard style when its remembered one no longer exists
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container lock styles leaves a minimized container unlocked
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container lock styles uses a remembered style once newLockStyle adds it, and saves it until then
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container lock styles forgets a remembered style it could not use once another style is chosen
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container lock styles takes a new style while locked and minimized and shows it once restored
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container lock styles newLockStyle applies a remembered style to a container that is locked and minimized
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container lock styles is created locked and minimized when asked for both
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container lock styles loads a layout saved locked and minimized as locked and minimized
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container lock styles newLockStyle adds a style and a menu item for it
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container lock styles newLockStyle ignores a name it already has
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container lock styles unlockContainer puts the padding and the title back
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container custom menu items newCustomItem adds a menu item that runs the function it was given
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container custom menu items newCustomItem ignores a name it already has
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container custom menu items newCustomItem says which menu parent is missing
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container custom menu items customMenu does nothing while the container is minimized
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:changeMenuStyle/echoRightClickMenu restyles every item in the right click menu
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:changeMenuStyle/echoRightClickMenu echoRightClickMenu writes each item's text back onto its label
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:hideObj hides the container and gives its border reservation back
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:hideObj takes its border back when shown again after the close button
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:hideObj gives its border back while hidden by hide() and takes it back on show()
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:hideObj stays detached when shown after being detached while hidden
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:hideObj comes back attached from a layout saved while hidden
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:hideObj keeps following the container it is connected to while hidden
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:hideObj disconnect unhooks it from a container that is hidden
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:hideObj connects again from a layout saved while hidden
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:hideObj does not take back the border it was hidden from when loading a layout
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:hideObj lets go of its border when shown out of reach of it
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:hideObj keeps the border it gave back when an attach to another one is refused while hidden
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:hideObj reserves nothing for a container deleted while hidden
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:hideObj connects to a border whose only container is hidden
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:connectToBorder/disconnect does nothing for a container that is not attached
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:connectToBorder/disconnect records the connection on both containers
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:connectToBorder/disconnect lines a connected container up with the one it is connected to
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:connectToBorder/disconnect disconnect unhooks it from every container it was connected to
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:connectToBorder/disconnect refuses a border whose last container has detached
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:connectToBorder/disconnect connects to a border named in any case
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:connectToBorder/disconnect refuses a border that does not exist
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:connectToBorder/disconnect disconnect is safe on a container that was never connected
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:connectToBorder/disconnect adjustConnectedContainers does nothing without a border or connections
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:resizeBorder re-measures the border on the event, arming no timer
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:resizeBorder re-measures a container attached to the top, so a vertical resize is not deferred either
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:resizeBorder leaves the border alone when the window size has not moved
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:resizeBorder sets the border once, though setting it raises another resize event
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:resizeBorder is run by the resize event itself
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:resizeBorder follows a container that a later handler of the same event resizes
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:resizeBorder moves a connected container along with it
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:resizeBorder remembers the size it last saw
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:save/load writes to the directory it is given and reads back from it
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:save/load keeps a slot apart from the settings saved without one
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:save/load falls back to the default settings for a slot that was never saved
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:save/load lower cases a border connection saved in mixed case
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:save/load says so rather than raising when there is nothing to load
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:save/load keeps its padding when the saved one is invalid, and says so
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:save/load names the padding it ends up with when new() ignores one and a saved padding is loaded
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:save/load brings back the padding, lock style and border margin
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:save/load saves the full height to restore to after being minimized twice
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:save/load restores a layout saved with the collapsed height as the one to restore to
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:save/load rejects a slot or a directory of the wrong type
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:save/load brings back a pair of opposite containers with the console still usable
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:save/load deleteSaveFile removes the file and says so when there is none
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:saveAll/loadAll/doAll doAll runs the function over every registered container
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:saveAll/loadAll/doAll saveAll and loadAll cover every container at once
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:enableAutoSave/disableAutoSave registers a handler that saves on exit, and kills it again
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:enableAutoSave/disableAutoSave keeps the one handler it already has rather than stacking a second
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:enableAutoSave/disableAutoSave registers a different, live handler again after disableAutoSave
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:enableAutoSave/disableAutoSave does not error when disableAutoSave is called twice in a row
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container lock styles locks with the style it is named
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container lock styles locks with the style at the number it is given
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container lock styles refuses a style name it does not know and stays unlocked
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container lock styles refuses a style number it does not have and stays unlocked
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container lock styles newLockStyle refuses a style without a function and adds no menu item for it
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container lock styles locks with a style whose function is a callable table
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container lock styles locks with the style its number names
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container lock styles ignores a mouse event as its first argument and locks with its current style
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container lock styles refuses an unknown style given as the second argument
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container lock styles keeps its lock and its style when it refuses a style
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container lock styles falls back to the standard style when its remembered one no longer exists
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container lock styles leaves a minimized container unlocked
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container lock styles uses a remembered style once newLockStyle adds it, and saves it until then
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container lock styles forgets a remembered style it could not use once another style is chosen
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container lock styles takes a new style while locked and minimized and shows it once restored
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container lock styles newLockStyle applies a remembered style to a container that is locked and minimized
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container lock styles is created locked and minimized when asked for both
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container lock styles loads a layout saved locked and minimized as locked and minimized
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container lock styles newLockStyle adds a style and a menu item for it
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container lock styles newLockStyle ignores a name it already has
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container lock styles unlockContainer puts the padding and the title back
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container custom menu items newCustomItem adds a menu item that runs the function it was given
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container custom menu items newCustomItem ignores a name it already has
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container custom menu items newCustomItem says which menu parent is missing
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container custom menu items customMenu does nothing while the container is minimized
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:changeMenuStyle/echoRightClickMenu restyles every item in the right click menu
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:changeMenuStyle/echoRightClickMenu echoRightClickMenu writes each item's text back onto its label
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:hideObj hides the container and gives its border reservation back
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:hideObj takes its border back when shown again after the close button
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:hideObj gives its border back while hidden by hide() and takes it back on show()
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:hideObj stays detached when shown after being detached while hidden
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:hideObj comes back attached from a layout saved while hidden
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:hideObj keeps following the container it is connected to while hidden
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:hideObj disconnect unhooks it from a container that is hidden
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:hideObj connects again from a layout saved while hidden
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:hideObj does not take back the border it was hidden from when loading a layout
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:hideObj lets go of its border when shown out of reach of it
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:hideObj keeps the border it gave back when an attach to another one is refused while hidden
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:hideObj reserves nothing for a container deleted while hidden
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:hideObj connects to a border whose only container is hidden
 fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:hideObj is followed once shown by a container that connected while it was hidden
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:hideObj keeps the size it was given while hidden and hands it to the containers connected to it
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:hideObj keeps the size it was given while hidden and hands it to the containers connected to it
 fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:hideObj still leads the containers connected to it after being hidden and shown
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:hideObj lets a container on another border close up the gap while the one it follows is hidden
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:hideObj lets a container on another border close up to the containers left on the border it follows
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:hideObj lines a container up with the window's edge when it connects to a border whose containers are hidden
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:setAbsolute/setPercent turns the constraints into pixels without moving the container
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:setAbsolute/setPercent turns the constraints into percentages without moving the container
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:setAbsolute/setPercent converts only the half it is asked to
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:setAbsolute/setPercent turns the axis its container has a size on into percentages
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:oldnew builds a container that adds its children the old way
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Tests the functionality of Adjustable.Container:connectToBorder leaves a connected container's size able to follow the window
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Tests the functionality of Adjustable.Container:connectToBorder leaves a container that was sized absolutely absolute
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Tests the functionality of Adjustable.Container:connectToBorder leaves a container that was positioned absolutely absolute
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:hideObj lets a container on another border close up the gap while the one it follows is hidden
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:hideObj lets a container on another border close up to the containers left on the border it follows
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:hideObj lines a container up with the window's edge when it connects to a border whose containers are hidden
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:setAbsolute/setPercent turns the constraints into pixels without moving the container
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:setAbsolute/setPercent turns the constraints into percentages without moving the container
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:setAbsolute/setPercent converts only the half it is asked to
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:setAbsolute/setPercent turns the axis its container has a size on into percentages
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:oldnew builds a container that adds its children the old way
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Tests the functionality of Adjustable.Container:connectToBorder leaves a connected container's size able to follow the window
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Tests the functionality of Adjustable.Container:connectToBorder leaves a container that was sized absolutely absolute
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Tests the functionality of Adjustable.Container:connectToBorder leaves a container that was positioned absolutely absolute
 fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Tests the functionality of Adjustable.Container:connectToBorder keeps a connected container following the window once it is resized
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Tests the functionality of Adjustable.Container:connectToBorder does not balloon a connected container when the anchor passes its far edge
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Tests the functionality of Adjustable.Container:connectToBorder measures a nested container's share against its own parent
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Tests the functionality of Adjustable.Container:connectToBorder leaves a connected container alone inside a parent with no size
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Tests the functionality of Adjustable.Container:connectToBorder measures a nested container's position from its own parent's origin
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Tests the functionality of Adjustable.Container:connectToBorder does not turn a height measured from the far edge into a share
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Tests the functionality of Adjustable.Container:connectToBorder does not balloon a connected container when the anchor passes its far edge
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Tests the functionality of Adjustable.Container:connectToBorder measures a nested container's share against its own parent
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Tests the functionality of Adjustable.Container:connectToBorder leaves a connected container alone inside a parent with no size
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Tests the functionality of Adjustable.Container:connectToBorder measures a nested container's position from its own parent's origin
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Tests the functionality of Adjustable.Container:connectToBorder does not turn a height measured from the far edge into a share
 fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Tests the functionality of Adjustable.Container:connectToBorder leaves a far-edge constraint measuring from the far edge
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Tests the functionality of Adjustable.Container:connectToBorder treats a negative share as a share rather than a far-edge constraint
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Tests the functionality of Adjustable.Container:connectToBorder gives a squeezed connected container its size back when the anchor returns
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Tests the functionality of Adjustable.Container:connectToBorder moves a connected container whose position is counted from the far edge
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Tests the functionality of Adjustable.Container:connectToBorder does not shrink a connected container over repeated adjustment
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Tests the functionality of Adjustable.Container:connectToBorder holds a container connected to a left border anchor inside its right edge
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Tests the functionality of Adjustable.Container:connectToBorder does not balloon a connected container when a bottom anchor passes its top
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Tests the functionality of Adjustable.Container:connectToBorder treats a negative share as a share rather than a far-edge constraint
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Tests the functionality of Adjustable.Container:connectToBorder gives a squeezed connected container its size back when the anchor returns
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Tests the functionality of Adjustable.Container:connectToBorder moves a connected container whose position is counted from the far edge
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Tests the functionality of Adjustable.Container:connectToBorder does not shrink a connected container over repeated adjustment
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Tests the functionality of Adjustable.Container:connectToBorder holds a container connected to a left border anchor inside its right edge
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Tests the functionality of Adjustable.Container:connectToBorder does not balloon a connected container when a bottom anchor passes its top
 pass	GeyserButton_spec.lua	Tests functionality of Geyser.Button Tests the functionality of Geyser.Button:new creates a button with certain defaults if called with no constraints
 pass	GeyserButton_spec.lua	Tests functionality of Geyser.Button Tests the functionality of Geyser.Button:press uses expandAlias to send clickCommand in "up" state
 pass	GeyserButton_spec.lua	Tests functionality of Geyser.Button Tests the functionality of Geyser.Button:press does not change the state if twoState is false
@@ -5414,10 +5414,10 @@ fail	Package_spec.lua	Tests the functionality of installPackageFromUrl has verbo
 pass	Package_spec.lua	Tests the functionality of installPackageFromUrl refuses a second download of a file that is still being downloaded
 fail	Package_spec.lua	Tests the functionality of packageDrop hands a dropped package file to the installer
 fail	Package_spec.lua	Tests the functionality of packageDrop hands on every kind of file Mudlet installs
-fail	Package_spec.lua	Tests the functionality of packageDrop ignores a file whose type Mudlet does not install
+pass	Package_spec.lua	Tests the functionality of packageDrop ignores a file whose type Mudlet does not install
 fail	Package_spec.lua	Tests the functionality of packageUrlDrop hands a dropped package URL to the downloader
 pass	Package_spec.lua	Tests the functionality of packageUrlDrop ignores a URL whose scheme it does not handle
-fail	Package_spec.lua	Tests the functionality of packageUrlDrop does not download a URL that is not a package file
+pass	Package_spec.lua	Tests the functionality of packageUrlDrop does not download a URL that is not a package file
 fail	Package_spec.lua	Tests importing a package XML holding elements this Mudlet does not know installs every item the file holds either side of an element it skipped
 fail	Package_spec.lua	Tests importing a package XML holding elements this Mudlet does not know runs the script that followed an unknown element
 fail	Package_spec.lua	Tests importing a package XML holding elements this Mudlet does not know keeps the pattern that sat beside one that is not a string
@@ -5525,7 +5525,7 @@ fail	Package_spec.lua	Tests installing a module whose XML cannot be read still r
 fail	Package_spec.lua	Tests installing a module whose XML cannot be read does not announce a module whose XML broke before anything was read in
 fail	Package_spec.lua	Tests installing a module whose XML cannot be read does not announce a module that was uninstalled before its install events were raised
 fail	Package_spec.lua	Tests installing a module whose XML cannot be read does not announce a package that was uninstalled before its install events were raised
-fail	Package_spec.lua	Tests installing a module whose XML cannot be read does not raise the detailed install event for a package a sysInstall handler took away
+pass	Package_spec.lua	Tests installing a module whose XML cannot be read does not raise the detailed install event for a package a sysInstall handler took away
 fail	Package_spec.lua	Tests installing a module whose XML cannot be read says so for a bare XML module too
 pending	Package_spec.lua	Tests uninstalling the gui-drop package leaves a container shown that was shown again right after something was added to it while hidden
 pending	Package_spec.lua	Tests uninstalling the gui-drop package stops taking dropped images but keeps the ones already dropped working

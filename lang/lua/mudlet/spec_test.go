@@ -4,6 +4,7 @@ package mudlet
 
 import (
 	"errors"
+	"math"
 	"flag"
 	"fmt"
 	"os"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/itsnotyoutoday/waypointmu/core"
 	"github.com/itsnotyoutoday/waypointmu/lang/lua"
+	"github.com/itsnotyoutoday/waypointmu/pkg/mpkg"
 	glua "github.com/yuin/gopher-lua"
 )
 
@@ -68,6 +70,11 @@ func specArea(file string) string {
 	}
 	return areaLater
 }
+
+// yesAsker consents to every package install (the spec harness).
+type yesAsker struct{}
+
+func (yesAsker) Confirm(_ mpkg.Consent, answer func(bool)) { answer(true) }
 
 type specResult struct {
 	file, name, status, err string
@@ -133,7 +140,21 @@ func runSpecFile(t testing.TB, file string) []specResult {
 	timeout := specTimeoutValue()
 	loop := core.NewLoop(core.LoopOptions{})
 	defer func() { _ = loop.Close() }()
-	rt, m, _ := newTestLayerMode(t, true, func(o *lua.Options) {
+	// The specs run against a package manager over a temporary data folder that says yes to
+	// every install, and without the UI change rate: the harness's clock does not move, so every
+	// change of a file would fall in one second.
+	var pm *mpkg.Manager
+	layer := func(o *Options, home string) {
+		pm = mpkg.NewManager(mpkg.Options{DataDir: t.TempDir(), MudletHome: func(string) string { return home },
+			Asker: yesAsker{}, Output: func(string, string) {}})
+		o.Packages = pm
+		o.Limits = func() UILimits {
+			l := UILimitsFrom(core.ScriptLimits{})
+			l.Rate = math.MaxInt32
+			return l
+		}
+	}
+	rt, m, _ := newTestLayerWith(t, true, layer, func(o *lua.Options) {
 		o.Watchdog = loop.Watchdog()
 		lim := core.CallLimits{Hard: timeout}
 		o.Limits = lua.Limits{Handler: lim, Alias: lim, Load: lim}
