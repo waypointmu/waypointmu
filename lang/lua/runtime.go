@@ -33,6 +33,7 @@ type Runtime struct {
 	clock Clock
 
 	L       *glua.LState
+	dbs     openDBs // wpmu.db (db.go)
 	closed  bool
 	gen     uint64
 	cur     callCtx
@@ -84,6 +85,7 @@ func (r *Runtime) reset() {
 	r.started = r.clock.Now()
 	r.L = r.newState()
 	r.rules = nil
+	r.dbs.closeAll() // db.go
 	r.timers = map[int]*timerRec{}
 	r.regexes = map[string]*rx{}
 	r.console = nil
@@ -101,6 +103,7 @@ func (r *Runtime) teardown() {
 	}
 	r.timers = map[int]*timerRec{}
 	r.rules = nil
+	r.dbs.closeAll() // db.go
 	if r.L != nil {
 		r.L.Close()
 	}

@@ -79,3 +79,38 @@ func (a Async) Keys(kv KV, prefix string, done func([]string, error)) {
 func (a Async) Exec(db DB, query string, args []any, done func(Result, error)) {
 	Run(a, func() (Result, error) { return db.Exec(query, args...) }, done)
 }
+
+// QueryAll reads every row of query: the column names, and each row's values (int64, float64,
+// string, []byte or nil).
+func QueryAll(db DB, query string, args ...any) (cols []string, rows [][]any, err error) {
+	rs, err := db.Query(query, args...)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer rs.Close()
+	if cols, err = rs.Columns(); err != nil {
+		return nil, nil, err
+	}
+	for rs.Next() {
+		vals := make([]any, len(cols))
+		ptrs := make([]any, len(vals))
+		for i := range vals {
+			ptrs[i] = &vals[i]
+		}
+		if err := rs.Scan(ptrs...); err != nil {
+			return nil, nil, err
+		}
+		rows = append(rows, vals)
+	}
+	return cols, rows, rs.Err()
+}
+
+// Query runs QueryAll on a store worker; done runs on the loop.
+func (a Async) Query(db DB, query string, args []any, done func(cols []string, rows [][]any, err error)) {
+	type res struct {
+		cols []string
+		rows [][]any
+	}
+	Run(a, func() (res, error) { c, rs, err := QueryAll(db, query, args...); return res{c, rs}, err },
+		func(x res, err error) { done(x.cols, x.rows, err) })
+}

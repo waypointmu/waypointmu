@@ -100,6 +100,32 @@ The library is never compiled in (R6). Tests use a pinned copy in `lang/lua/mudl
   `/mudlet-lua/...` reads the library; anything else is refused ("path outside the Mudlet home").
   **Differs:** calls run on the loop synchronously (07 moves them to a worker while the coroutine
   yields); `io.popen`, `os.execute` and friends raise errors.
+- **luasql.sqlite3** (luasql.go), so Mudlet's own DB.lua (`db:`) runs: LuaSQL 2.6.0's driver,
+  the version Mudlet 5.1.2 bundles (`cmake/BundledLuaModules.cmake`), in the global `luasql` and
+  `package.loaded["luasql.sqlite3"]` as Mudlet loads it at start-up, as a thin facade over
+  `store.Conn` (03, "store"). Same objects (`SQLite3 environment`, `connection`, `cursor`), methods
+  (`env:connect(path, busyms, readonly)`, `env:close`; `conn:execute` giving a cursor for a
+  statement with columns or the count of rows changed, `commit`, `rollback`, `setautocommit`,
+  `getlastautoid`, `escape`, `close`; `cur:fetch(table, "n"|"a")`, `getcolnames`, `getcoltypes`,
+  `close`), return values (`nil, "LuaSQL: <sqlite3_errmsg>"`, `false` for a second close), raised
+  messages ("LuaSQL: connection is closed", "LuaSQL: there are open cursors"), the first statement
+  only, a cursor that holds no lock until its first fetch, and Mudlet's `__tostring` guard.
+  Storage: every connect path is its own SQLite file, as in Mudlet (16, 3.3, explains why not one
+  file per world). The player's own scripts keep Mudlet's place, `/profile/Database_<name>.db`; a
+  package's `/profile/Database_<name>.db` (and its journal) is
+  `<world's Mudlet area>/.databases/<package>/Database_<name>.db`, the same for `io.exists`,
+  `os.remove` and `lfs`, so a package's databases are its own and survive its reinstall.
+  **Differs:** a path goes through the Mudlet file area as `io.open`'s does (outside it, or
+  writing in the read-only library: `nil, "LuaSQL: <path>: ..."`), `":memory:"` is a private
+  in-memory database; SQL runs under the store's safety rules (`ATTACH` of a file, `VACUUM INTO`,
+  `load_extension`, `fts3_tokenizer` and the host-folder pragmas answer `nil, "LuaSQL: not
+  authorized..."`); a busy timeout is capped at 1 s and a world keeps at most 64 connections open
+  (calls run on the loop); gopher-lua runs no `__gc`, so a dropped connection or cursor is closed
+  when Go collects it, and every one still open when the layer closes or reloads; an argument
+  error reads "bad argument #1 to 'execute' (...)" where Lua 5.1 says "calling 'execute' on bad
+  self"; TEXT in a column declared DATE, DATETIME or TIMESTAMP that the driver reads as a time
+  comes back as `YYYY-MM-DD HH:MM:SS[.SSS]` (SQLite's own `datetime()` form, so what `datetime()`
+  stored comes back unchanged).
 - **Identity**: `getMudletVersion()` reports 5.1.2, the pinned release (the tag we test against
   is the honest answer); `getOS()` the real
   OS; `getMainWindowSize()` cells times cell size.

@@ -139,6 +139,21 @@ export interface StoreAPI {
   set(key: string, value: unknown): Promise<void>;
   delete(key: string): Promise<void>;
   keys(prefix?: string): Promise<string[]>;
+  /** The package's own SQLite database in its world (the same file as the key/value store). */
+  db: StoreDB;
+}
+
+/**
+ * SQL on the package's own database (store.DB). Arguments bind to `?` placeholders: a whole
+ * number binds as INTEGER, a boolean as 1 or 0, an object or array as its JSON text. A failure
+ * rejects with SQLite's own message ("no such table: x"). The store's safety rules hold: no ATTACH
+ * of a file, no extension loading (03-go-client-api.md, store).
+ */
+export interface StoreDB {
+  /** The rows, each an object keyed by column name (BLOBs as strings). */
+  query(sql: string, ...args: unknown[]): Promise<Record<string, unknown>[]>;
+  /** Runs a statement: the rows it changed and the last rowid inserted. */
+  exec(sql: string, ...args: unknown[]): Promise<{ changes: number; lastId: number }>;
 }
 
 declare global {

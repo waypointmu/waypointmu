@@ -141,6 +141,7 @@ func (r *Runtime) buildAPI(so *scriptEnv) *glua.LTable {
 	sq.RawSetString("settings", r.settingsTable(L)) // settings.go
 	sq.RawSetString("items", r.itemsTable(L))       // items.go
 	sq.RawSetString("session", r.sessionTable(L))   // session.go
+	sq.RawSetString("db", r.dbTable(L, so))         // db.go
 	return sq
 }
 

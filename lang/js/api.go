@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/url"
 	"sort"
 	"strings"
@@ -576,7 +577,19 @@ func init() {
 	sqlArgs := func(a args) []any {
 		var out []any
 		for i := 1; i < len(a); i++ {
-			out = append(out, a.any(i))
+			v := a.any(i)
+			switch x := v.(type) {
+			case float64:
+				if x == math.Trunc(x) && math.Abs(x) < 1<<53 {
+					v = int64(x) // a whole number binds as an INTEGER
+				}
+			case bool:
+				v = map[bool]int64{false: 0, true: 1}[x]
+			case map[string]any, []any:
+				b, _ := json.Marshal(x) // an object or array binds as its JSON text
+				v = string(b)
+			}
+			out = append(out, v)
 		}
 		return out
 	}
@@ -623,14 +636,41 @@ func init() {
 				as.Keys(k, a.str(0), func(ks []string, err error) { done(ks, err) })
 			}
 		},
+		// query resolves to the rows, each an object keyed by column name; exec to {changes, lastId}
 		"store.db.query": func(r *Realm, a args, done func(any, error)) {
 			if as, d, ok := db(r, done); ok {
-				as.Exec(d, a.str(0), sqlArgs(a), func(res store.Result, err error) { done(res, err) })
+				as.Query(d, a.str(0), sqlArgs(a), func(cols []string, rows [][]any, err error) {
+					if err != nil {
+						done(nil, err)
+						return
+					}
+					out := make([]map[string]any, len(rows))
+					for i, row := range rows {
+						o := make(map[string]any, len(cols))
+						for j, c := range cols {
+							if b, ok := row[j].([]byte); ok {
+								o[c] = string(b)
+							} else {
+								o[c] = row[j]
+							}
+						}
+						out[i] = o
+					}
+					done(out, nil)
+				})
 			}
 		},
 		"store.db.exec": func(r *Realm, a args, done func(any, error)) {
 			if as, d, ok := db(r, done); ok {
-				as.Exec(d, a.str(0), sqlArgs(a), func(res store.Result, err error) { done(res, err) })
+				as.Exec(d, a.str(0), sqlArgs(a), func(res store.Result, err error) {
+					if err != nil {
+						done(nil, err)
+						return
+					}
+					n, _ := res.RowsAffected()
+					id, _ := res.LastInsertId()
+					done(map[string]any{"changes": n, "lastId": id}, nil)
+				})
 			}
 		},
 		"fs.read": func(r *Realm, a args, done func(any, error)) {

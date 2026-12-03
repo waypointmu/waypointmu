@@ -968,7 +968,7 @@ L1 names are **proposed** spellings; where a binding already exists its current 
 | Events dispatch, IDManager (named handlers, timers, triggers) | `wpmu.on`/`wpmu.timer`/`wpmu.trigger` with ids | | Mudlet names | event bus yes; ids new |
 | `table.save/load`, `remember`, `saveVars` | `wpmu.fs` | `cairn.persist` | Mudlet names | Mudlet's Lua |
 | `speedwalk` family | `wpmu.map.walk` (timed walking on the loop) | | Mudlet names | no |
-| DB (`db:create/add/fetch/update/delete`, query builders) | **`wpmu.db`**: query layer over `store` (SQLite); TF `/db`; JS `wpmu.db.open(name).sheet(s).where({...})` | | `db:` over `wpmu.db`; Mudlet's real DB.lua runs on a `luasql.sqlite3` shim over `store` | `store` yes |
+| DB (`db:create/add/fetch/update/delete`, query builders) | **`wpmu.db`**: query layer over `store` (SQLite); TF `/db`; JS `wpmu.db.open(name).sheet(s).where({...})` | | `db:` over `wpmu.db`; Mudlet's real DB.lua runs on a `luasql.sqlite3` shim over `store` | **built (2026-12-03):** `store.Conn` (03, "store"); native Lua `wpmu.db.open(name)` (query, exec, rows, script) over `lua.DBHost`; JS `wpmu.store.db.query/exec` on the package's own `store.sqlite`; `luasql.sqlite3` (abi, LuaSQL 2.6.0's API) is a thin wrapper over `store.Conn`, and Mudlet's real DB.lua runs on it (DB_spec 415 of 417). Our own `db:` adapter and the sheet query layer are not built |
 | Gauges functions (`createGauge`, `setGauge`, ...) | `wpmu.ui` gauge | cairn.ui Gauge, cairn.gauges | Mudlet names | Gauge yes |
 | Geyser | `wpmu.ui` (section 4) | **cairn.ui** (4.3) | Geyser adapter (4.4) | model yes |
 | GMCP helpers (`gmod`) | `wpmu.gmcp.enable` | | `gmod` | partly |
@@ -980,8 +980,22 @@ L1 names are **proposed** spellings; where a binding already exists its current 
 - Colour tags are native so TF, JS and Lua print identically; GUIUtils_spec guards both our adapter
   and Mudlet's real GUIUtils (which then calls `abi`).
 - `db:` has two paths on purpose: our adapter over `wpmu.db`, and Mudlet's real DB.lua over a small
-  `luasql.sqlite3` shim over `store`. Both use the same per-world SQLite file in `/profile/db/`, so a
-  Mudlet package's sheets are visible to JS.
+  `luasql.sqlite3` shim over `store` (built: `store.Conn`, lang/lua/mudlet/luasql.go). **Storage
+  (chosen 2026-12-03, answering open question 12 below unless the owner overrides it): one SQLite
+  file per database, in its owner's namespace, not one file per world with tables namespaced per
+  package.** The player's own Mudlet scripts keep Mudlet's `/profile/Database_<name>.db`; a
+  package's `/profile/Database_<name>.db` is `<world's Mudlet area>/.databases/<package>/`
+  (also for `io.exists`, `os.remove`, `lfs`); native Lua's `wpmu.db.open(name)` and JS's
+  `wpmu.store.db` use a folder per world and owner. Why: LuaSQL and DB.lua treat a database as a
+  file (`io.exists` and `os.remove` on `Database_<name>.db`, which DB_spec does throughout), two
+  databases may each have a sheet `people` (one shared file would need every script's SQL rewritten
+  to prefixed table names, which cannot be done reliably for arbitrary SQL and would be a way round
+  the safety rules), each connection has its own transaction and locks (DB_spec's "a second
+  connection holds the lock the COMMIT needs"), and `VACUUM`, `sqlite_master` and `PRAGMA
+  table_info` must see one database. Separate files need no `ATTACH`, which therefore stays refused
+  for every script (03, "store", Safety). What changes from the earlier proposal: a Mudlet package's
+  sheets are not in a shared per-world file, so JS sees them only by opening that package's file
+  (no API for that yet: cross-owner reads would need a grant).
 - Fuzzy match and text tables are native because TF cannot write them efficiently and both chat tabs
   and command suggestions need them in Go.
 - `speedwalk` is native because walking is timed I/O on the engine loop and the mapper owns paths.
@@ -1281,7 +1295,8 @@ Still open:
    nominal 8x16 cell (proposed) or the terminal's reported pixel size?
 11. **Cross-language calls**: synchronous nested calls (proposed) or async only.
 12. **`db` sharing**: Mudlet's DB.lua and `wpmu.db` use the same SQLite file per world (proposed), or
-    separate files.
+    separate files. *Implemented 2026-12-03 as separate files, one per database in its owner's
+    namespace (3.3 gives the reasons); for the owner to confirm.*
 13. **The shared custom field limit** (2.15): 64 KiB of encoded data per object (proposed), or another.
 14. **`wpmu-ui` to cairn**: rename the JS library to `cairn` with a `wpmu-ui` alias for one release
     (proposed, 2.1).
