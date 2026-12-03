@@ -5,7 +5,7 @@ go 1.27
 require (
 	github.com/coder/websocket v1.8.15
 	github.com/itsnotyoutoday/cmcp/sdks/go v0.0.3
-	github.com/itsnotyoutoday/gtfparser v0.0.15
+	github.com/itsnotyoutoday/gtfparser v0.0.16
 	github.com/klauspost/compress v1.20.5
 	github.com/yuin/gopher-lua v1.1.2
 	golang.org/x/crypto v0.59.0

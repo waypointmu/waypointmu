@@ -340,3 +340,24 @@ func (l *Libs) Check() ([]Problem, error) {
 	}
 	return out, nil
 }
+
+// Newest resolves the newest release the registry offers within each need's range, installed or
+// not (the update check). A library the registry does not carry is left out.
+func (l *Libs) Newest(ctx context.Context, needs []Need) ([]Missing, error) {
+	reg, err := l.Registry(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []Missing
+	for _, n := range needs {
+		m, err := l.resolveOne(ctx, reg, n)
+		if errors.Is(err, ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return out, err
+		}
+		out = append(out, m)
+	}
+	return out, nil
+}
