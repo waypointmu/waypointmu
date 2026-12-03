@@ -24,6 +24,13 @@ wpmu yet (a later step does that, after sessions and the trigger dispatch exist 
 - **Host** is split into `Output`, `World`, `Files` and `TF`, in lang/tf's style. `Files` is what
   the vfs package will implement; `TF` is satisfied by lang/tf without an import between them.
 
+## The engine's dispatch
+
+`Matcher` is Lua's stage in waypointmu/trigger (decision C14): the Registry runs TF, then Lua, then
+JS; Lua keeps its own rule table, sees an earlier stage's gag as `line.gagged`, and its gag and
+changed spans act on the shared Cursor. At the send boundary (`Registry.AtSend`) Lua aliases run
+through `OnInput`; a handled line is consumed. Worlds with no Runtime are skipped.
+
 ## Still to build (07-lua-mudlet.md)
 
 - Mudlet environments: one shared world global table for Mudlet packages, with a thin proxy
@@ -37,7 +44,5 @@ wpmu yet (a later step does that, after sessions and the trigger dispatch exist 
   events, the `gmcp` table and `sendGMCP`, Geyser on the widget standard, media, `db:` on SQLite,
   `io`/`os`/`lfs` through vfs, `rex_pcre2`, `yajl`, `utf8` (lpeg absent; LuLPeg later), the mapper.
 - `.mpackage` / `.xml` / muddler loading and `Client.GUI` (sections 4 and 5).
-- Matcher registration with the engine's trigger dispatch (fixed order engine, TF, Lua, JS) and
-  typed input at the send boundary (ruling C14).
 - Memory per world (`script_memory`, 64 MiB) and the three-breaches-in-60-s package disable (C7).
 - Blocking work (HTTP, large db queries) through core.Async, resuming the coroutine on the loop.

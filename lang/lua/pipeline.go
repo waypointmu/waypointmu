@@ -11,6 +11,7 @@ import (
 type lineState struct {
 	spans    []proto.Span
 	text     string
+	earlier  bool // an earlier stage (TF) gagged the line: handlers see it as line.gagged
 	gag      bool
 	modified bool
 	stop     bool
@@ -30,6 +31,10 @@ func (s *lineState) setSpans(sp []proto.Span) {
 // pipeline and returns its display effect. world is the engine's id for the
 // world the line belongs to.
 //
+// line.Gag says an earlier stage (TF, in the engine's fixed order) gagged the line; handlers see it
+// as the `gagged` field (true also once a Lua rule gagged it). LineResult.Gag reports only Lua's own
+// gag.
+//
 // live=false marks replayed backlog: handlers still run so that display effects
 // (gag, hilite, spans) are recomputed, but trigger functions are not called and
 // every side-effect API (send, echo, notify, tf, var.set, timers, registering
@@ -39,7 +44,7 @@ func (s *lineState) setSpans(sp []proto.Span) {
 // registration order. A gag does not stop later rules; a rule can end
 // processing by returning {stop=true}.
 func (r *Runtime) OnLine(world string, line proto.Line, live bool) LineResult {
-	st := &lineState{spans: line.Spans, text: line.Plain()}
+	st := &lineState{spans: line.Spans, text: line.Plain(), earlier: line.Gag}
 	if r.closed {
 		return LineResult{Spans: line.Spans}
 	}
@@ -90,6 +95,7 @@ func (r *Runtime) runTrigger(ru *rule, world string, prompt, live bool, st *line
 	m := matchTable(L, ru.re, st.text, idx, world, live)
 	m.RawSetString("spans", spansToLua(L, st.spans))
 	m.RawSetString("prompt", glua.LBool(prompt))
+	m.RawSetString("gagged", glua.LBool(st.earlier || st.gag))
 	ret, err := r.call(r.opts.Limits.Handler, ru.owner, world, live, ru.fn, 1, m)
 	if err != nil {
 		return
@@ -106,6 +112,7 @@ func (r *Runtime) runLineHandler(ru *rule, world string, prompt, live bool, st *
 		st.tbl.RawSetString("live", glua.LBool(live))
 		st.dirty = true
 	}
+	st.tbl.RawSetString("gagged", glua.LBool(st.earlier || st.gag))
 	if st.dirty {
 		st.tblSpans = spansToLua(L, st.spans)
 		st.tbl.RawSetString("spans", st.tblSpans)
