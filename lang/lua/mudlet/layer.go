@@ -1,0 +1,416 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package mudlet
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/itsnotyoutoday/waypointmu/lang/lua"
+	"github.com/itsnotyoutoday/waypointmu/swp/proto"
+	"github.com/itsnotyoutoday/waypointmu/vfs"
+	glua "github.com/yuin/gopher-lua"
+)
+
+// MudletVersion is the Mudlet release the vendored library and this layer are tested against
+// (getMudletVersion). It is the release tag the mudlet-lua library is pinned to.
+const MudletVersion = "4.22.0"
+
+// HomeDir is what getMudletHomeDir returns: the world's Mudlet file area in the virtual file
+// system (07-lua-mudlet.md, "The virtual home").
+const HomeDir = "/profile"
+
+// libPrefix is where the library folder appears to dofile and io (read-only).
+const libPrefix = "/mudlet-lua"
+
+// ErrNotInstalled is returned when the mudlet-lua library is not where Options.Dir points.
+var ErrNotInstalled = errors.New("mudlet: the mudlet-lua library is not installed")
+
+// GMCPSender is the optional part of the Host that sends GMCP (sendGMCP). The client's lua.Host
+// implements it when the world's connection speaks GMCP.
+type GMCPSender interface {
+	SendGMCP(world, pkg, data string) error
+}
+
+// Options configure a Layer.
+type Options struct {
+	// World is the world the runtime serves (lines and events also carry it).
+	World string
+	// Dir is the mudlet-lua library folder (the .wpk's files/: it holds lua/LuaGlobal.lua).
+	Dir string
+	// Home is the world's Mudlet file area, seen by scripts as /profile (io, lfs, os.remove,
+	// table.save). Nil: file calls fail with an error.
+	Home vfs.FS
+	// Profile is what getProfileName returns (default: World).
+	Profile string
+	// BufferLines is how many lines the main console keeps for getLines and the cursor
+	// (default 10000).
+	BufferLines int
+	// OS overrides getOS's first value (tests); default from runtime.GOOS.
+	OS string
+	// WindowSize reports the main window in pixels (getMainWindowSize): a terminal's cells times
+	// its cell size (8 x 16 when the terminal does not say). Nil: 80 x 24 cells, 640 x 384.
+	WindowSize func() (w, h int)
+}
+
+// CheckDir reports whether dir holds the mudlet-lua library.
+func CheckDir(dir string) error {
+	if dir == "" {
+		return fmt.Errorf("%w (no library folder set)", ErrNotInstalled)
+	}
+	st, err := os.Stat(filepath.Join(dir, "lua", "LuaGlobal.lua"))
+	if err != nil || st.IsDir() {
+		return fmt.Errorf("%w in %s", ErrNotInstalled, dir)
+	}
+	return nil
+}
+
+// Layer is Mudlet compatibility for one world's Lua runtime: Mudlet's own Lua library (vendored,
+// unmodified, loaded from Options.Dir) running on Go wrappers that stand in for the functions
+// Mudlet implements in C++, plus our overlay. It is a lua.Extension: add it with Runtime.Use.
+// Every method runs on the engine loop.
+type Layer struct {
+	opts Options
+	r    *lua.Runtime
+	L    *glua.LState
+	env  *glua.LTable
+	lib  vfs.FS
+	gen  int
+	err  error
+
+	main *console
+
+	// display bookkeeping
+	gameY        int // the game line being processed by Line, -1 when none
+	flushPending bool
+
+	// triggers, aliases, timers, events
+	trigs     []*trig
+	aliases   []*trig
+	nextTrig  int
+	nextAlias int
+	depth     int      // nested trigger/alias processing (Mudlet's mProcessingDepth)
+	caps      *capture // the last match, for selectCaptureGroup
+	timers    map[int]*mtimer
+	nextTimer int
+	handlers  map[string][]glua.LValue // C-level anonymous handlers: event -> function or function name
+	watches   map[int]*stopwatch
+	nextWatch int
+
+	gmcpOn    bool
+	mergeKeys map[string]bool
+	clipboard []cell
+	null      *glua.LUserData // yajl.null
+	stubs     map[string]bool // inventory functions answered by a stub
+}
+
+// New returns a Layer; Runtime.Use installs it.
+func New(opts Options) *Layer {
+	if opts.Profile == "" {
+		opts.Profile = opts.World
+	}
+	if opts.BufferLines <= 0 {
+		opts.BufferLines = 10000
+	}
+	return &Layer{opts: opts, gameY: -1}
+}
+
+// Err is the error of the last Install ("" library missing, load failure), nil when the layer runs.
+func (m *Layer) Err() error { return m.err }
+
+// ScriptEnv implements lua.ScriptEnver: the world's scripts run in Mudlet's one shared global
+// table, as Mudlet's do.
+func (m *Layer) ScriptEnv() *glua.LTable {
+	if m.err != nil {
+		return nil
+	}
+	return m.env
+}
+
+// Env is the shared global table (nil before Install).
+func (m *Layer) Env() *glua.LTable { return m.env }
+
+// Install implements lua.Extension: builds the shared environment, registers the wrappers, runs
+// Mudlet's LuaGlobal.lua from the library folder, then our overlay.
+func (m *Layer) Install(r *lua.Runtime) error {
+	m.r, m.L = r, r.L
+	m.gen++
+	m.main = newConsole("main", m.opts.BufferLines)
+	m.gameY = -1
+	m.trigs, m.aliases, m.nextTrig, m.nextAlias, m.depth = nil, nil, 0, 0, 0
+	m.timers, m.nextTimer = map[int]*mtimer{}, 0
+	m.handlers = map[string][]glua.LValue{}
+	m.watches, m.nextWatch = map[int]*stopwatch{}, 0
+	m.mergeKeys = map[string]bool{"Char.Status": true}
+	m.gmcpOn = false
+	m.env = nil
+	if err := CheckDir(m.opts.Dir); err != nil {
+		m.err = err
+		r.Logf(lua.LogError, "mudlet", "%v: Mudlet compatibility is off for this world until it is installed (wpmu --fetch-libs)", err)
+		return err
+	}
+	lib, err := vfs.NewDir(m.opts.Dir, vfs.Options{ReadOnly: true})
+	if err != nil {
+		m.err = fmt.Errorf("%w: %v", ErrNotInstalled, err)
+		return m.err
+	}
+	m.lib = lib
+	m.env = r.NewEnv("mudlet")
+	m.installBase()
+	m.installOutput()
+	m.installTriggers()
+	m.installTimers()
+	m.installEvents()
+	m.installSystem()
+	m.installStubs()
+	src, err := fs.ReadFile(dirFS{lib}, "lua/LuaGlobal.lua")
+	if err != nil {
+		m.err = fmt.Errorf("%w: %v", ErrNotInstalled, err)
+		return m.err
+	}
+	m.env.RawSetString("luaGlobalPath", glua.LString(libPrefix+"/lua"))
+	if err := r.Run(m.env, "mudlet-lua", "@"+libPrefix+"/lua/LuaGlobal.lua", string(src)); err != nil {
+		m.err = fmt.Errorf("mudlet: loading Mudlet's Lua library: %w", err)
+		return m.err
+	}
+	m.colorTable()
+	if err := r.Run(m.env, "mudlet-overlay", "=mudlet-overlay", overlay); err != nil {
+		m.err = fmt.Errorf("mudlet: loading the overlay: %w", err)
+		return m.err
+	}
+	m.err = nil
+	m.flushOutput()
+	return nil
+}
+
+// colorTable adds the ANSI colours to color_table, as Host does after loading the Lua library
+// (updateAnsi16ColorsInTable, updateExtendedAnsiColorsInTable).
+func (m *Layer) colorTable() {
+	L := m.L
+	ct, ok := m.env.RawGetString("color_table").(*glua.LTable)
+	if !ok {
+		ct = L.NewTable()
+		m.env.RawSetString("color_table", ct)
+	}
+	rgb := func(v [3]uint8) *glua.LTable {
+		t := L.CreateTable(3, 0)
+		for i, c := range v {
+			t.RawSetInt(i+1, glua.LNumber(c))
+		}
+		return t
+	}
+	for i := range 256 {
+		c := proto.Palette(uint8(i))
+		v := rgbOf(&c, defaultFg)
+		ct.RawSetString(fmt.Sprintf("ansi_%03d", i), rgb(v))
+		if i < 16 {
+			ct.RawSetString(ansiNames[i][0], rgb(v))
+			ct.RawSetString(ansiNames[i][1], rgb(v))
+		}
+	}
+}
+
+// Close implements lua.Extension.
+func (m *Layer) Close() {
+	m.gen++
+	for _, t := range m.timers {
+		if t.cancel != nil {
+			t.cancel()
+		}
+	}
+	m.timers = map[int]*mtimer{}
+	if d, ok := m.lib.(*vfs.Dir); ok {
+		_ = d.Close()
+	}
+	m.lib = nil
+}
+
+func (m *Layer) ok() bool { return m.err == nil && m.env != nil }
+
+// world is the world a call acts for.
+func (m *Layer) world() string {
+	if w := m.r.CurrentWorld(); w != "" {
+		return w
+	}
+	return m.opts.World
+}
+
+// ---------------------------------------------------------------- lines
+
+// Line implements lua.Extension: the game line enters the main console as its last line, the
+// Mudlet triggers run over it (they may restyle, replace, gag or echo onto it), and lines echoed
+// after it while they ran are handed back to be shown after it.
+func (m *Layer) Line(world string, le *lua.LineEdit) {
+	if !m.ok() {
+		return
+	}
+	m.flushOutput()
+	before := spansKey(le.Spans)
+	y := m.pushLine(le.Spans, le.Prompt)
+	prev := m.gameY
+	m.gameY = y
+	m.processLine(y, world)
+	m.gameY = prev
+	l := m.main.line(y)
+	if l != nil {
+		l.shown = true
+		if l.gagged {
+			le.Gag = true
+		} else if sp := spansOf(l.cells); spansKey(sp) != before {
+			le.Spans, le.Modified = sp, true
+		}
+	}
+	for yy := y + 1; yy <= m.main.last(); yy++ {
+		ln := m.main.line(yy)
+		if ln.shown || (yy == m.main.last() && len(ln.cells) == 0) {
+			continue
+		}
+		ln.shown = true
+		if !ln.gagged {
+			le.After = append(le.After, spansOf(ln.cells))
+		}
+	}
+}
+
+func spansKey(sp []proto.Span) string {
+	var b strings.Builder
+	for _, s := range sp {
+		fmt.Fprintf(&b, "%q%v%v%v%v%v%v%v%q|", s.S, colorKey(s.Fg), colorKey(s.Bg), s.B, s.I, s.U, s.St, s.Rev, s.Link)
+	}
+	return b.String()
+}
+
+func colorKey(c *proto.Color) string {
+	if c == nil {
+		return "-"
+	}
+	return c.String()
+}
+
+// pushLine adds a line from the game (or feedTriggers) as the buffer's last line.
+func (m *Layer) pushLine(spans []proto.Span, prompt bool) int {
+	last := m.main.lines[len(m.main.lines)-1]
+	if last.shown || len(last.cells) > 0 {
+		last = m.main.newLine()
+	}
+	last.cells = cellsFromSpans(spans)
+	last.prompt = prompt
+	return m.main.last()
+}
+
+// echoMain writes text to the main console the way Mudlet's echo does (at the end of the buffer,
+// "\n" starting a new line). Outside line processing a line already shown cannot grow, so text
+// that would continue it starts a new line instead (differs from Mudlet, documented).
+func (m *Layer) echoMain(text string) {
+	c := m.main
+	if last := c.lines[len(c.lines)-1]; last.shown && !strings.HasPrefix(text, "\n") {
+		c.newLine()
+	}
+	c.appendText(text)
+	m.emit()
+}
+
+// emit shows the lines that are complete and not yet shown; outside line processing a trailing
+// unfinished line is shown once the current call returns (a 0-delay flush on the loop).
+func (m *Layer) emit() {
+	if m.gameY >= 0 {
+		return // Line hands them back when the game line's processing ends
+	}
+	c := m.main
+	for y := c.base; y < c.last(); y++ {
+		l := c.line(y)
+		if !l.shown {
+			m.show(l)
+		}
+	}
+	if last := c.lines[len(c.lines)-1]; !last.shown && len(last.cells) > 0 && !m.flushPending {
+		m.flushPending = true
+		gen := m.gen
+		m.r.Host().Schedule(0, func() {
+			if m.gen == gen {
+				m.flushPending = false
+				m.flushOutput()
+			}
+		})
+	}
+}
+
+// flushOutput shows every line not shown yet, including an unfinished last one.
+func (m *Layer) flushOutput() {
+	if m.main == nil || m.gameY >= 0 {
+		return
+	}
+	c := m.main
+	for y := c.base; y <= c.last(); y++ {
+		l := c.line(y)
+		if !l.shown && (y < c.last() || len(l.cells) > 0) {
+			m.show(l)
+		}
+	}
+}
+
+func (m *Layer) show(l *mline) {
+	l.shown = true
+	if l.gagged {
+		return
+	}
+	sp := spansOf(l.cells)
+	if len(sp) == 0 {
+		sp = []proto.Span{{S: ""}}
+	}
+	m.r.Host().Echo(m.world(), sp)
+}
+
+// Input implements lua.Extension: Mudlet's aliases see the typed line; every matching alias
+// fires (AliasUnit::processDataStream) and the line is consumed when one did.
+func (m *Layer) Input(world, text string) bool {
+	if !m.ok() {
+		return false
+	}
+	return m.runAliases(text, world)
+}
+
+// Event implements lua.Extension.
+func (m *Layer) Event(world, name string, payload any) {
+	if !m.ok() {
+		return
+	}
+	switch name {
+	case "connect":
+		m.gmcpOn = false
+		m.raise(world, "sysConnectionEvent")
+	case "disconnect":
+		m.raise(world, "sysDisconnectionEvent")
+	case "gmcp":
+		var pkg string
+		var data []byte
+		switch p := payload.(type) {
+		case proto.GmcpMsg:
+			pkg, data = p.Package, p.Data
+		case *proto.GmcpMsg:
+			pkg, data = p.Package, p.Data
+		default:
+			return
+		}
+		if !m.gmcpOn {
+			m.gmcpOn = true
+			m.raise(world, "sysProtocolEnabled", glua.LString("GMCP"))
+		}
+		m.setGMCP(world, pkg, data)
+	}
+	m.flushOutput()
+}
+
+// raise is Host::raiseEvent with string or Lua arguments.
+func (m *Layer) raise(world, event string, args ...glua.LValue) {
+	m.raiseEvent(world, append([]glua.LValue{glua.LString(event)}, args...))
+}
+
+// dirFS adapts a vfs.FS to io/fs for fs.ReadFile.
+type dirFS struct{ f vfs.FS }
+
+func (d dirFS) Open(name string) (fs.File, error) { return d.f.Open(name) }

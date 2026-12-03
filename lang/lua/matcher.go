@@ -41,9 +41,29 @@ func (m Matcher) Dispatch(kind trigger.Kind, _ []*trigger.Def, c *trigger.Contex
 			return false
 		}
 		in := c.Cursor.Text()
-		res := rt.OnLine(c.World, proto.Line{Spans: []proto.Span{{S: in}}, Prompt: kind == trigger.Prompt, Gag: c.Cursor.Gagged()}, true)
+		spans := []proto.Span{{S: in}}
+		sc, styled := c.Cursor.(SpanCursor)
+		if styled {
+			spans = sc.Spans()
+		}
+		res := rt.OnLine(c.World, proto.Line{Spans: spans, Prompt: kind == trigger.Prompt, Gag: c.Cursor.Gagged()}, true)
 		if res.Gag {
 			c.Cursor.Gag()
+		}
+		if len(res.After) > 0 {
+			if ap, ok := c.Cursor.(LineAppender); ok {
+				for _, a := range res.After {
+					ap.AppendLine(a)
+				}
+			} else {
+				for _, a := range res.After {
+					rt.host.Echo(c.World, a)
+				}
+			}
+		}
+		if res.Modified && styled {
+			sc.SetSpans(res.Spans)
+			return false
 		}
 		if res.Modified {
 			if out := plainOf(res.Spans); out != in {

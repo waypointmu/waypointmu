@@ -31,18 +31,26 @@ JS; Lua keeps its own rule table, sees an earlier stage's gag as `line.gagged`, 
 changed spans act on the shared Cursor. At the send boundary (`Registry.AtSend`) Lua aliases run
 through `OnInput`; a handled line is consumed. Worlds with no Runtime are skipped.
 
+## Extensions and loading
+
+- `Extension` (ext.go) is how a layer builds on a Runtime: it installs globals (again after each
+  Reload), may run the world's scripts in its own environment (`ScriptEnver`), and gets a stage for
+  lines (`LineEdit`: restyled spans, a gag, lines shown after), typed input and events. The Mudlet
+  layer (`mudlet/`) is the first. `SpanCursor` and `LineAppender` let a head's cursor carry styled
+  spans and extra lines through the trigger dispatch.
+- `Load` compiles every chunk: it works around two gopher-lua v1.1.2 compiler faults (a generic
+  for with fewer than three expressions, a numeric for over numeric strings); see load.go.
+
 ## Still to build (07-lua-mudlet.md)
 
 - Mudlet environments: one shared world global table for Mudlet packages, with a thin proxy
   environment per package that records its owner (section 1); native packages keep private
   environments as today.
 - Client extensions in Lua: their own state outside every world.
-- The Mudlet compatibility layer (section 3): echo family (`cecho`, `decho`, `hecho`), `send`,
-  `matches`/`multimatches`, `selectString`/`replace`/`setFgColor` cursor, `tempTrigger` /
-  `tempRegexTrigger` / `tempTimer`, permanent trigger tree semantics (chains, filters,
-  multi-line, fire length, groups), `raiseEvent` / `registerAnonymousEventHandler` and sys*
-  events, the `gmcp` table and `sendGMCP`, Geyser on the widget standard, media, `db:` on SQLite,
-  `io`/`os`/`lfs` through vfs, `rex_pcre2`, `yajl`, `utf8` (lpeg absent; LuLPeg later), the mapper.
+- The rest of the Mudlet compatibility layer (section 3; phase 1 is in `mudlet/`, see
+  docs/design/14-mudlet-functions.md): permanent trigger tree semantics (chains, filters,
+  multi-line, fire length, groups), miniconsoles and Geyser on the widget standard, media, `db:`
+  on SQLite, the mapper, HTTP (lpeg absent; LuLPeg later).
 - `.mpackage` / `.xml` / muddler loading and `Client.GUI` (sections 4 and 5).
 - Memory per world (`script_memory`, 64 MiB) and the three-breaches-in-60-s package disable (C7).
 - Blocking work (HTTP, large db queries) through core.Async, resuming the coroutine on the loop.

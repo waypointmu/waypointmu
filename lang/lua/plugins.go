@@ -211,7 +211,7 @@ func (r *Runtime) requireFn(so *scriptEnv) glua.LGFunction {
 		if strings.HasPrefix(string(data), "\x1b") {
 			L.RaiseError("require: binary chunk refused")
 		}
-		fn, lerr := L.Load(strings.NewReader(string(data)), "@"+name)
+		fn, lerr := Load(L, strings.NewReader(string(data)), "@"+name)
 		if lerr != nil {
 			L.RaiseError("require %q: %s", name, lerr.Error())
 		}

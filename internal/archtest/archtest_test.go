@@ -57,12 +57,22 @@ func layer(pkg string) string {
 	return "engine"
 }
 
+// binding is a language binding's root: lang/lua for lang/lua/mudlet (a layer of the Lua binding
+// may import the binding itself, never another language).
+func binding(pkg string) string {
+	parts := strings.SplitN(pkg, "/", 3)
+	if len(parts) >= 2 {
+		return parts[0] + "/" + parts[1]
+	}
+	return pkg
+}
+
 func violation(pkg, dep string) string {
 	from, to := layer(pkg), layer(dep)
 	switch {
 	case from == "engine" && (to == "lang" || to == "front"):
 		return "engine packages must not import language bindings or front ends"
-	case from == "lang" && to == "lang" && dep != pkg:
+	case from == "lang" && to == "lang" && binding(dep) != binding(pkg):
 		return "language bindings must not import each other"
 	case from == "lang" && to == "front", from == "front" && to == "lang":
 		return "language bindings and front ends must not import each other"
@@ -76,6 +86,7 @@ func TestViolationRules(t *testing.T) {
 		bad      bool
 	}{
 		{"session", "lang/tf", true}, {"lang/tf", "session", false}, {"lang/lua", "lang/js", true},
+		{"lang/lua/mudlet", "lang/lua", false}, {"lang/lua/mudlet", "lang/js", true},
 		{"front/tui", "ui", false}, {"front/gui", "lang/js", true}, {"core", "event", false},
 	} {
 		if got := violation(c.pkg, c.dep) != ""; got != c.bad {

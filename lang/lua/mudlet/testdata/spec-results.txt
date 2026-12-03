@@ -1,0 +1,582 @@
+pass	Alias_spec.lua	Alias processing nested processing should not crash when inner alias kills itself during nested expandAlias
+pass	Alias_spec.lua	Alias processing nested processing should handle double-nested alias processing with cleanup
+pass	Alias_spec.lua	Alias processing nested processing should handle multiple aliases being killed in nested processing
+fail	Alias_spec.lua	Alias processing enable/disable with duplicate names toggles every alias sharing the same name, not just the first
+fail	DB_spec.lua	Tests DB.lua functions Tests that DB creation and deletion works Test the functionality of db:create Should create a db
+pass	DB_spec.lua	Tests DB.lua functions Tests that DB creation and deletion works Test the functionality of db:close Should successfully shut down a DB
+fail	DB_spec.lua	Tests DB.lua functions Tests that DB creation and deletion works Should recreate a DB
+pass	DB_spec.lua	Tests DB.lua functions Tests that DB creation and deletion works Should successfully shut down a DB again
+fail	DB_spec.lua	Tests DB.lua functions Tests that DB creation and deletion works Should create and add a row
+pass	DB_spec.lua	Tests DB.lua functions Tests that DB creation and deletion works Should successfully shut down a DB after data has been added
+fail	DB_spec.lua	Tests DB.lua functions Tests basic db:create() and db:add() Test the functionality of db:add Should add one result to the db
+fail	DB_spec.lua	Tests DB.lua functions Tests basic db:create() and db:add() Test the functionality of db:add Should replace a db entry if add_unique is used and the unique index matches
+fail	DB_spec.lua	Tests DB.lua functions Tests basic db:create() and db:add() Test the functionality of db:add Should insert multiple values with a single db:add
+fail	DB_spec.lua	Tests DB.lua functions Tests db:fetch()'s sorting functionality Should sort the fields by level first and then name, both in descending order
+fail	DB_spec.lua	Tests DB.lua functions Tests db:create() ability to add a new row to an existing database Should add a column of type number successfully to an empty db
+fail	DB_spec.lua	Tests DB.lua functions Tests db:create() ability to add a new row to an existing database Should add a column of type string successfully to an empty db
+fail	DB_spec.lua	Tests DB.lua functions Tests db:create() ability to add a new row to an existing database Should add a column successfully to a filled db
+fail	DB_spec.lua	Tests DB.lua functions Tests, if options are correctly recognised and applied should correctly filter the options on creation.
+fail	DB_spec.lua	Tests DB.lua functions Tests, if options are correctly recognised and applied should apply all indexes correctly.
+fail	DB_spec.lua	Tests DB.lua functions Tests, if columns are deleted successfully should successfully delete columns in an empty table.
+fail	DB_spec.lua	Tests DB.lua functions Tests, if columns are deleted successfully should successfully delete columns in a non empty table if force argument is provided.
+fail	DB_spec.lua	Tests DB.lua functions Tests, if columns are deleted successfully should fail to delete columns in a non empty table if force argument is not provided.
+fail	DB_spec.lua	Tests DB.lua functions Tests, if columns are deleted successfully should successfully delete empty columns in a non empty table
+fail	DB_spec.lua	Tests DB.lua functions Tests that queries by example work should successfully return all rows on an empty example.
+fail	DB_spec.lua	Tests DB.lua functions Tests that queries by example work should successfully return a single row for a simple pattern.
+fail	DB_spec.lua	Tests DB.lua functions Tests that queries by example work should successfully return all matching rows for operator '<'.
+fail	DB_spec.lua	Tests DB.lua functions Tests that queries by example work should successfully return all matching rows for operator '>'.
+fail	DB_spec.lua	Tests DB.lua functions Tests that queries by example work should successfully return all matching rows for operator '>='.
+fail	DB_spec.lua	Tests DB.lua functions Tests that queries by example work should successfully return all matching rows for operator '<='.
+fail	DB_spec.lua	Tests DB.lua functions Tests that queries by example work should successfully return all matching rows for operator '!='.
+fail	DB_spec.lua	Tests DB.lua functions Tests that queries by example work should successfully return all matching rows for operator '<>'.
+fail	DB_spec.lua	Tests DB.lua functions Tests that queries by example work should successfully return all matching rows for operator '||'.
+fail	DB_spec.lua	Tests DB.lua functions Tests that queries by example work should successfully return all matching rows with placeholder '_'.
+fail	DB_spec.lua	Tests DB.lua functions Tests that queries by example work should successfully return all matching rows with placeholder '%'.
+fail	DB_spec.lua	Tests DB.lua functions Tests that queries by example work should successfully return all matching rows with ranges.
+fail	DB_spec.lua	Tests DB.lua functions Tests that queries by example work should return no row on an empty string.
+fail	DB_spec.lua	Tests DB.lua functions Tests that queries by example work should handle non-string field values gracefully by converting them to a string (lua functionality).
+fail	DB_spec.lua	Tests DB.lua functions Tests that queries by example work should correctly combine a query for a specific item.
+fail	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully sum all counts up.
+fail	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the average of all numbers.
+fail	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the minimum value of the numbers.
+fail	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the minimum value of the names.
+fail	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the maximum value of the numbers.
+fail	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the maximum value of the names.
+fail	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the count of the names.
+fail	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully sum all counts greater than 11 up.
+fail	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the average of all numbers greater than11.
+fail	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the minimum value of the numbers greater than 11.
+fail	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the minimum value of the names with count greater than 11.
+fail	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the maximum value of the numbers greater than 11.
+fail	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the maximum value of the names with count greater than 11.
+fail	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the count of the names with count greater than 11.
+fail	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully sum all unique counts up.
+fail	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the average of all unique numbers.
+fail	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the count of the unique numbers.
+fail	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully sum all unique counts greater than 11 up.
+fail	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the average of all unique numbers greater than 11.
+fail	DB_spec.lua	Tests DB.lua functions Tests, if the aggregate function works as intended should successfully calculate the count of the unique numbers greater than 11.
+fail	DB_spec.lua	Tests DB.lua functions Tests, if NULL handling works as intended should be able to insert NULL values
+fail	DB_spec.lua	Tests DB.lua functions Tests, if NULL handling works as intended should be able to fetch by NULL conditions
+fail	DB_spec.lua	Tests DB.lua functions Tests, if NULL handling works as intended should be able to set an existing field to NULL
+fail	DB_spec.lua	Tests DB.lua functions Tests, if default NULL works as intended should be able to create a table with default NULL
+fail	DB_spec.lua	Tests DB.lua functions Tests, if default NULL works as intended should be able to add a column with default NULL to a table
+fail	DB_spec.lua	Tests DB.lua functions Tests, if timestamp handling works as intended should fetch a timestamp for CURRENT_TIMESTAMP.
+fail	DB_spec.lua	Tests DB.lua functions Tests, if timestamp handling works as intended should fetch the same epoch timestamp as what was put in.
+fail	DB_spec.lua	Tests DB.lua functions Tests, if timestamp handling works as intended should fetch the same table timestamp as what was put in.
+fail	DB_spec.lua	Tests DB.lua functions Tests, if timestamp handling works as intended should fetch the same niled timestamp as what was put in.
+fail	DB_spec.lua	Tests DB.lua functions Tests, if timestamp handling works as intended should update without changing a timestamp's value.
+fail	DB_spec.lua	Tests DB.lua functions Tests, if hanging indexes are removed should remove an index
+fail	DB_spec.lua	Tests DB.lua functions Tests, if hanging indexes are removed should remove a compound index
+fail	DB_spec.lua	Tests DB.lua functions Tests, if hanging indexes are removed should remove a unique index
+fail	DB_spec.lua	Tests DB.lua functions Tests, if hanging indexes are removed should remove a unique compound index
+fail	DB_spec.lua	Tests DB.lua functions Tests, if hanging indexes are removed should remove a unique compound index but keep normal index
+fail	DB_spec.lua	Tests DB.lua functions Tests that _violations changes trigger table migration should migrate table when _violations changes from FAIL to REPLACE
+fail	DB_spec.lua	Tests DB.lua functions Tests that _violations changes trigger table migration should migrate table when _violations changes from REPLACE to IGNORE
+fail	DB_spec.lua	Tests DB.lua functions Tests that _violations changes trigger table migration should migrate table when _violations changes with multi-column unique constraint
+fail	DB_spec.lua	Tests DB.lua functions Tests that _violations changes trigger table migration should error when constraint changes result in data loss
+fail	DB_spec.lua	Tests DB.lua functions Tests that _violations changes trigger table migration should allow forced data loss during constraint change migrations
+pass	DateTime_spec.lua	Tests DateTime.lua functions Tests the functionality of shms should seconds as hh, mm, ss when called without a second parameter
+pass	DateTime_spec.lua	Tests DateTime.lua functions Tests the functionality of shms should cecho the information out if the second parameter is truthy
+fail	DebugTools_spec.lua	Tests DebugTools.lua functions Tests the functionality of printDebug should pass a message on to debugc
+pass	DebugTools_spec.lua	Tests DebugTools.lua functions Tests the functionality of printDebug should include a stacktrace when called with stackTrace true
+pass	DebugTools_spec.lua	Tests DebugTools.lua functions Tests the functionality of printDebug should NOT include a stacktrace when called without stackTrace true
+fail	DebugTools_spec.lua	Tests DebugTools.lua functions Tests the functionality of printError should pass msg on to error with additional information
+fail	DebugTools_spec.lua	Tests DebugTools.lua functions Tests the functionality of printError should include a stacktrace when called with stackTrace true
+fail	DebugTools_spec.lua	Tests DebugTools.lua functions Tests the functionality of printError should NOT include a stacktrace when called without stackTrace true
+pass	DebugTools_spec.lua	Tests DebugTools.lua functions Tests the functionality of printError should raise an error when haltExecution is set to true
+pass	DebugTools_spec.lua	Tests DebugTools.lua functions Tests the functionality of printError should include a stacktrace when stackTrace and haltExecution are set to true
+pass	DebugTools_spec.lua	Tests DebugTools.lua functions Tests the functionality of printError should NOT include a stacktrace when stackTrace and haltExecution are set to true
+pass	GMCP_spec.lua	tests the functionality of the gmod module Tests the functionality of gmod.registerUser Should return 'user registered' upon successfully registering a user
+pass	GMCP_spec.lua	tests the functionality of the gmod module Tests the functionality of gmod.registerUser Should return 'user exists' if you try to register the same user more than once
+pass	GMCP_spec.lua	tests the functionality of the gmod module Tests the functionality of gmod.enableModule should register the user
+pass	GMCP_spec.lua	tests the functionality of the gmod module Tests the functionality of gmod.enableModule should add the module to the registered modules
+pass	GMCP_spec.lua	tests the functionality of the gmod module Tests the functionality of gmod.enableModule should send Core.Supports.Add over gmcp for a new module
+pass	GMCP_spec.lua	tests the functionality of the gmod module Tests the functionality of gmod.enableModule should send Core.Supports.Add over gmcp only once if a module is registered twice
+pass	GMCP_spec.lua	tests the functionality of the gmod module Tests the functionality of gmod.disableModule should send "Core.Supports.Remove" if it's the last user to disable the module
+pass	GMCP_spec.lua	tests the functionality of the gmod module Tests the functionality of gmod.disableModule should not send "Core.Supports.Remove" if more than any other user is using it
+pass	GMCP_spec.lua	tests the functionality of the gmod module Tests the functionality of gmod.disableModule should only send "Core.Supports.Remove" once if the module is disabled multiple times
+pass	GMCP_spec.lua	tests the functionality of the gmod module Tests the functionality of gmod.isRegisteredModule should return false if a module is not registered
+pass	GMCP_spec.lua	tests the functionality of the gmod module Tests the functionality of gmod.isRegisteredModule should return a table with enabled users as the keys
+pass	GMCP_spec.lua	tests the functionality of the gmod module Tests the functionality of gmod.printModules Should include an enabled module in its output
+pass	GMCP_spec.lua	tests the functionality of the gmod module Tests the functionality of gmod.printModules Should not include a module in its output if it is disabled
+pass	GMCP_spec.lua	tests the functionality of the gmod module Tests the functionality of gmod.printModules Should only print a specific user's enabled modules when called with a user
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of ansi2decho Should have loaded the function successfully
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of ansi2decho Should convert simple single ANSI sequences correctly
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of ansi2decho Should match the user's custom colours if they've changed them
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of ansi2decho Should combine tags correctly
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of ansi2decho Should handle italics
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of ansi2decho Should handle underline
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of ansi2decho Should handle strikethrough
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of ansi2decho Should handle overline
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of ansi2decho Should handle bold, before or after colours
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of ansi2decho Should leave normal text and other escape sequences alone
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of ansi2decho Should convert xterm256 codes correctly
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of ansi2decho Should convert some real life examples correctly
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of decho2ansi should convert a simple decho string to an equivalent ansi string
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of decho2ansi should create ansi which can be converted back to the same decho string
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of decho2ansi should handle bold
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of decho2ansi should handle underline
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of decho2ansi should handle italics
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of decho2ansi should handle strikeout
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of decho2ansi should handle overline
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of hecho2ansi should convert a simple hecho string to an equivalent ansi string
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of hecho2ansi should handle bold
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of hecho2ansi should handle underline
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of hecho2ansi should handle italics
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of hecho2ansi should handle strikeout
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of hecho2ansi should handle overline
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of cecho2ansi should convert a simple cecho string to an equivalent ansi string
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of cecho2ansi should convert a color name which doesn't have a direct ansi named equivalent
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of cecho2ansi should handle bold
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of cecho2ansi should handle underline
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of cecho2ansi should handle italics
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of cecho2ansi should handle strikeout
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of cecho2ansi should handle overline
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of ansi2string should return the string fed into it with ansi codes removed
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of setHexFgColor Should convert hex string correctly
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of setHexBgColor Should convert hex string correctly
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of closestColor Should handle a table of {R,G,B} components: closestColor({R,G,B})
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of closestColor Should handle separate R,G,B parameters: closestColor(R,G,B)
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of closestColor Should handle a decho color string: closestColor('<R,G,B>')
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of closestColor Should handle an hecho # color string: closestColor('#RRGGBB')
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of closestColor Should handle an hecho |c color string: closestColor('|cRRGGBB')
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of closestColor Should handle return the parameter if it's an entry in color_table: closestColor('purple')
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of closestColor Should return nil + error if handed garbage: closestColor('asdf')
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of closestColor Should return nil + error if handed garbage: closestColor({'tea', 1, 1})
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of closestColor Should return nil + error if handed garbage: closestColor({1, 1})
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of closestColor Should return nil + error if handed garbage: closestColor({500, 0, 1})
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of closestColor Should return nil + error if handed garbage: closestColor(true)
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of copy2decho Should return an empty string if line == ''
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of _Echoes.Process Should parse hex patterns correctly
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of _Echoes.Process Should parse decimal patterns correctly
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of _Echoes.Process Should parse color patterns correctly
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of cecho2string Should be able to handle stripping colors
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of cecho2string Should be able to strip formatting codes as well
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of decho2string Should be able to handle stripping colors
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of decho2string Should be able to strip formatting codes as well
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of hecho2string Should be able to handle stripping colors
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of hecho2string Should be able to strip formatting codes as well
+fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Test functionality of buffers should append text to the buffer
+pending	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Test functionality of buffers should append multiple lines of text to the buffer
+fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Test functionality of buffers should append new text to existing text in the buffer
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getHTMLformat Should return a style with no text modifiers but bg/fg colors if none are in the table
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getHTMLformat Should return a style with 'font-weight: bold;' if bold is true
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getHTMLformat Should return a style with 'font-style: italic' if italic is true
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getHTMLformat Should return a style with 'text-decoration: underline' if underline is true
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getHTMLformat Should return a style with 'text-decoration: overline' if overline is true
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getHTMLformat Should return a style with 'text-decoration: line-through' if strikeout is true
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getHTMLformat Should return a style with no text modifiers and bg/fg colors inverted if reverse is true
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getHTMLformat Should be able to handle all options at once
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getHTMLformat Should use the foreground for the background and invert that if the background is a gradient
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getHTMLformat Should extract r,g,b from rgba() backgrounds if reverse is true (rgba doesn't work in color)
+fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getLabelFormat Should return a default table if no background color or stylesheet is set
+fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getLabelFormat Should return the transparent background color for default so the background of the label is seen
+fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getLabelFormat Should detect foreground color from a color directive
+fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getLabelFormat Should detect underline from text-decorations directive
+fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getLabelFormat Should detect overline from text-decorations directive
+fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getLabelFormat Should detect strikeout/line-through/strikethrough from text-decorations directive
+fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getLabelFormat Should detect underline, overline, and strikeout if all are present
+fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getLabelFormat Should detect italic from font or font-style tag
+fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getLabelFormat Should detect bold from font or font-weight tag
+fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getLabelFormat Should detect bold and italic from the font tag at the same time
+fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the error handling of setLabelStyleSheet Should return nil + error when label doesn't exist
+fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the error handling of setLabelStyleSheet Should return nil + error when label name is empty
+fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the error handling of setLabelStyleSheet Should return true when successfully setting stylesheet on existing label
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of replace Should return nil+msg if nothing is selected to replace
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the color echo transformation functions Tests the functionality of cecho2decho can successfully convert a cecho string to a decho one
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the color echo transformation functions Tests the functionality of cecho2hecho can successfully convert a cecho string to an hecho one
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the color echo transformation functions Tests the functionality of cecho2html can successfully convert a cecho string to an html one
+fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the color echo transformation functions Tests the functionality of decho2cecho can successfully convert a decho string to a cecho one
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the color echo transformation functions Tests the functionality of decho2hecho can successfully convert a decho string to an hecho one
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the color echo transformation functions Tests the functionality of decho2html can successfully convert a decho string to an html one
+fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the color echo transformation functions Tests the functionality of hecho2cecho can successfully convert an hecho string to a cecho one
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the color echo transformation functions Tests the functionality of hecho2decho can successfully convert an hecho string to a decho one
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the color echo transformation functions Tests the functionality of hecho2html can successfully convert an hecho string to an html one
+fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of selectAll Should error when first argument is not a string
+fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of selectAll Should error when second argument is not a function
+fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of selectAll Should not call the function if there are no matches
+fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of selectAll Should call the function once for a single match on the current line
+fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of selectAll Should call the function for each match on the current line
+fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of selectAll with window name Should call the function for each match in the window
+fail	GeyserAdjustableContainer_spec.lua	Tests functionality of Adjustable.Container Tests the functionality of Adjustable.Container:addConnectMenu should successfully add connect menu on first call
+fail	GeyserAdjustableContainer_spec.lua	Tests functionality of Adjustable.Container Tests the functionality of Adjustable.Container:addConnectMenu should handle multiple calls without error (issue #6318)
+fail	GeyserAdjustableContainer_spec.lua	Tests functionality of Adjustable.Container Tests the functionality of Adjustable.Container:addConnectMenu should be idempotent - multiple calls should have no observable effect
+fail	GeyserAdjustableContainer_spec.lua	Tests functionality of Adjustable.Container Tests the functionality of Adjustable.Container:addConnectMenu should create the Disconnect menu item
+fail	GeyserAdjustableContainer_spec.lua	Tests functionality of Adjustable.Container Tests the functionality of Adjustable.Container:addConnectMenu should create the border direction submenu items
+fail	GeyserAdjustableContainer_spec.lua	Tests functionality of Adjustable.Container Tests the functionality of Adjustable.Container:new creates an adjustable container with certain defaults if called with no constraints
+fail	GeyserButton_spec.lua	Tests functionality of Geyser.Button Tests the functionality of Geyser.Button:new creates a button with certain defaults if called with no constraints
+fail	GeyserButton_spec.lua	Tests functionality of Geyser.Button Tests the functionality of Geyser.Button:press uses expandAlias to send clickCommand in "up" state
+fail	GeyserButton_spec.lua	Tests functionality of Geyser.Button Tests the functionality of Geyser.Button:press does not change the state if twoState is false
+fail	GeyserButton_spec.lua	Tests functionality of Geyser.Button Tests the functionality of Geyser.Button:press does change the state if twoState is true
+fail	GeyserButton_spec.lua	Tests functionality of Geyser.Button Tests the functionality of Geyser.Button:press calls expandAlias with the downCommand if twoState is enabled and state is "down"
+fail	GeyserButton_spec.lua	Tests functionality of Geyser.Button Tests the functionality of Geyser.Button:press uses pcall with the clickFunction if set
+fail	GeyserButton_spec.lua	Tests functionality of Geyser.Button Tests the functionality of Geyser.Button:press uses pcall with the downFunction if set and state is "down"
+fail	GeyserButton_spec.lua	Tests functionality of Geyser.Button Tests the functionality of Geyser.Button:setState should call echo with the message for the state set
+fail	GeyserButton_spec.lua	Tests functionality of Geyser.Button Tests the functionality of Geyser.Button:setState should call setColor with the color for the state being set
+fail	GeyserButton_spec.lua	Tests functionality of Geyser.Button Tests the functionality of Geyser.Button:setState should call setStyleSheet instead of setColor if the stylesheet is set
+fail	GeyserButton_spec.lua	Tests functionality of Geyser.Button Tests the functionality of Geyser.Button:setState should call setToolTip with the appropriate tool tip for the state being set
+fail	GeyserLabel_spec.lua	Tests functionality of Geyser.Label Tests that decho/hecho/cecho preserve font size preserves font size when using echo()
+fail	GeyserLabel_spec.lua	Tests functionality of Geyser.Label Tests that decho/hecho/cecho preserve font size preserves font size when using decho()
+fail	GeyserLabel_spec.lua	Tests functionality of Geyser.Label Tests that decho/hecho/cecho preserve font size preserves font size when using hecho()
+fail	GeyserLabel_spec.lua	Tests functionality of Geyser.Label Tests that decho/hecho/cecho preserve font size preserves font size when using cecho()
+fail	GeyserLabel_spec.lua	Tests functionality of Geyser.Label Tests that decho/hecho/cecho preserve font size preserves bold formatting when using decho()
+fail	GeyserLabel_spec.lua	Tests functionality of Geyser.Label Tests that decho/hecho/cecho preserve font size preserves alignment when using hecho()
+pass	GeyserStyleSheet_spec.lua	Tests functionality of Geyser.StyleSheet Tests the functionality of Geyser.StyleSheet:parseCSS Should convert a string stylesheet into a table of properties
+pass	GeyserStyleSheet_spec.lua	Tests functionality of Geyser.StyleSheet Tests the functionality of Geyser.StyleSheet:parseCSS Should extract the style and target if both are provided in the stylesheet
+pass	GeyserStyleSheet_spec.lua	Tests functionality of Geyser.StyleSheet Tests the functionality of Geyser.StyleSheet:get Should return nil if a property is not set
+pass	GeyserStyleSheet_spec.lua	Tests functionality of Geyser.StyleSheet Tests the functionality of Geyser.StyleSheet:get Should return the property's value
+pass	GeyserStyleSheet_spec.lua	Tests functionality of Geyser.StyleSheet Tests the functionality of Geyser.StyleSheet:set Should change a property's value
+pass	GeyserStyleSheet_spec.lua	Tests functionality of Geyser.StyleSheet Tests the functionality of Geyser.StyleSheet:set Should add a new property
+pass	GeyserStyleSheet_spec.lua	Tests functionality of Geyser.StyleSheet Tests the functionality of Geyser.StyleSheet:getStyleTable Should return the combined/inherited stylesheet by default
+pass	GeyserStyleSheet_spec.lua	Tests functionality of Geyser.StyleSheet Tests the functionality of Geyser.StyleSheet:getStyleTable Should return only its own properties if passed false as a parameter
+pass	GeyserStyleSheet_spec.lua	Tests functionality of Geyser.StyleSheet Tests the functionality of Geyser.StyleSheet:setStyleTable Should replace the existing style table
+pass	GeyserStyleSheet_spec.lua	Tests functionality of Geyser.StyleSheet Tests the functionality of Geyser.StyleSheet:setStyleTable Should clear the style table if called with no parameters
+pass	GeyserStyleSheet_spec.lua	Tests functionality of Geyser.StyleSheet Tests the functionality of Geyser.StyleSheet:setStyleTable Should raise an error if passed anything other than a table
+pass	GeyserStyleSheet_spec.lua	Tests functionality of Geyser.StyleSheet Tests the functionality of Geyser.StyleSheet:setStyleTable Should not effect the parent
+pass	GeyserStyleSheet_spec.lua	Tests functionality of Geyser.StyleSheet Tests the functionality of Geyser.StyleSheet:setParent Should set the parent for your stylesheet
+pass	GeyserStyleSheet_spec.lua	Tests functionality of Geyser.StyleSheet Tests the functionality of Geyser.StyleSheet:setParent Should clear the parent if no parent is passed in
+pass	GeyserStyleSheet_spec.lua	Tests functionality of Geyser.StyleSheet Tests the functionality of Geyser.StyleSheet:setParent Should throw an error if passed anything but a Geyser.StyleSheet
+pass	GeyserStyleSheet_spec.lua	Tests functionality of Geyser.StyleSheet Tests the functionality of Geyser.StyleSheet:setTarget Should set the target
+pass	GeyserStyleSheet_spec.lua	Tests functionality of Geyser.StyleSheet Tests the functionality of Geyser.StyleSheet:setTarget Should clear the target if no target is passed in
+pass	GeyserStyleSheet_spec.lua	Tests functionality of Geyser.StyleSheet Tests the functionality of Geyser.StyleSheet:setTarget Should throw an error if anything besides a string is passed in
+pass	GeyserStyleSheet_spec.lua	Tests functionality of Geyser.StyleSheet Tests the functionality of Geyser.StyleSheet:setCSS Should configure the stylesheet the same as passing the css to new
+pass	GeyserStyleSheet_spec.lua	Tests functionality of Geyser.StyleSheet Tests the functionality of Geyser.StyleSheet:setCSS Should configure the target if it's included in the css
+pass	GeyserStyleSheet_spec.lua	Tests functionality of Geyser.StyleSheet Tests the functionality of Geyser.StyleSheet:setCSS Should clear the stylesheet if passed an empty string
+pass	GeyserStyleSheet_spec.lua	Tests functionality of Geyser.StyleSheet Tests the functionality of Geyser.StyleSheet:setCSS Should throw an error if passed something besides a string
+pass	GeyserStyleSheet_spec.lua	Tests functionality of Geyser.StyleSheet Tests the functionality of Geyser.StyleSheet:getCSS Should assemble the string stylesheet
+pass	GeyserStyleSheet_spec.lua	Tests functionality of Geyser.StyleSheet Tests the functionality of Geyser.StyleSheet:getCSS Should include values inherited from the parent by default
+pass	GeyserStyleSheet_spec.lua	Tests functionality of Geyser.StyleSheet Tests the functionality of Geyser.StyleSheet:getCSS Should ignore values inherited from the parent if passed false as a parameter
+pass	GeyserStyleSheet_spec.lua	Tests functionality of Geyser.StyleSheet Tests the functionality of Geyser.StyleSheet:getCSS Should wrap it in 'target { }' if a target is set
+pass	IDManager_spec.lua	Tests the functionality of IDMgr Test the event mgr functionality Tests the functionality of registerNamedEventHandler Should register an event handler
+pass	IDManager_spec.lua	Tests the functionality of IDMgr Test the event mgr functionality Tests the functionality of registerNamedEventHandler Should kill the old handler and reregister a new one if you register to the same name more than once
+pass	IDManager_spec.lua	Tests the functionality of IDMgr Test the event mgr functionality Tests the functionality of registerNamedEventHandler Should enforce separation between users/packages
+pass	IDManager_spec.lua	Tests the functionality of IDMgr Test the event mgr functionality Tests the functionality of stopNamedEventHandler Should allow for you to stop a handler
+pass	IDManager_spec.lua	Tests the functionality of IDMgr Test the event mgr functionality Tests the functionality of stopNamedEventHandler Should allow you to resume a stopped handler
+pass	IDManager_spec.lua	Tests the functionality of IDMgr Test the event mgr functionality Tests the functionality of getNamedEventHandlers Should provide a list of registered named handlers
+pass	IDManager_spec.lua	Tests the functionality of IDMgr Test the event mgr functionality Tests the functionality of deleteNamedEventHandler Should allow for deleting a handler entirely
+pass	IDManager_spec.lua	Tests the functionality of IDMgr Test the event mgr functionality Tests the functionality of stopAllNamedEventHandlers Should stop all handlers when asked
+pass	IDManager_spec.lua	Tests the functionality of IDMgr Test the event mgr functionality Tests the functionality of deleteAllNamedEventHandlers() Should delete all handlers when asked
+pass	IDManager_spec.lua	Tests the functionality of IDMgr Test the event mgr functionality Should raise an error if the handlerName is missing or wrong type
+pass	IDManager_spec.lua	Tests the functionality of IDMgr Test the event mgr functionality Should raise an error if the userName is missing or wrong type
+pass	IDManager_spec.lua	Tests the functionality of IDMgr Test the event mgr functionality Should consume and pass along the modified error message on error
+pending	IDManager_spec.lua	Tests the functionality of IDMgr Tests the timer functionality Should register a named timer
+pending	IDManager_spec.lua	Tests the functionality of IDMgr Tests the timer functionality Should reset a named timer if it is registered a second+ time
+pending	IDManager_spec.lua	Tests the functionality of IDMgr Tests the timer functionality Should allow you to stop a named timer
+pending	IDManager_spec.lua	Tests the functionality of IDMgr Tests the timer functionality Should allow you to resume a named timer
+pending	IDManager_spec.lua	Tests the functionality of IDMgr Tests the timer functionality Should allow you to stop all named timers
+pending	IDManager_spec.lua	Tests the functionality of IDMgr Tests the timer functionality Should allow you to delete a named timer
+pending	IDManager_spec.lua	Tests the functionality of IDMgr Tests the timer functionality Should allow you to delete all named timers
+pass	IDManager_spec.lua	Tests the functionality of IDMgr Tests the timer functionality Should raise an error if the handlerName is missing or wrong type
+pass	IDManager_spec.lua	Tests the functionality of IDMgr Tests the timer functionality Should raise an error if the handlerName is missing or wrong type
+pass	IDManager_spec.lua	Tests the functionality of IDMgr Tests the timer functionality Should consume and pass along the modified error message on error
+fail	InsertTextNewline_spec.lua	Tests insertText and creplaceLine newline regressions Tests the functionality of insertText should create new lines when text contains newlines
+fail	InsertTextNewline_spec.lua	Tests insertText and creplaceLine newline regressions Tests the functionality of insertText should split content correctly when inserting newline in the middle of a line
+fail	InsertTextNewline_spec.lua	Tests insertText and creplaceLine newline regressions Tests the functionality of insertText should handle the sample code from issue 8945
+fail	InsertTextNewline_spec.lua	Tests insertText and creplaceLine newline regressions Tests the functionality of insertText should create new lines with cinsertText
+pass	InsertTextNewline_spec.lua	Tests insertText and creplaceLine newline regressions Tests that echo newlines reset wrap width tracking should not word-wrap trigger echoes when each line is under wrap width
+pass	InsertTextNewline_spec.lua	Tests insertText and creplaceLine newline regressions Tests that echo newlines reset wrap width tracking should not accumulate xPos across multiple trigger echo newlines
+fail	InsertTextNewline_spec.lua	Tests insertText and creplaceLine newline regressions Tests cecho with creplaceLine in trigger context should place cecho text on same line after creplaceLine
+pass	InsertTextNewline_spec.lua	Tests insertText and creplaceLine newline regressions Tests cecho with creplaceLine in trigger context should not show original echo text after creplaceLine
+fail	KeyBinds_spec.lua	Tests keybind-related functions Tests the functionality of getKeyCode should return key code and modifiers for a valid keybind by ID
+fail	KeyBinds_spec.lua	Tests keybind-related functions Tests the functionality of getKeyCode should return nil and error message for non-existent keybind name
+fail	KeyBinds_spec.lua	Tests keybind-related functions Tests the functionality of getKeyCode should return nil and error message for non-existent keybind ID
+fail	KeyBinds_spec.lua	Tests keybind-related functions Tests the functionality of getKeyCode should return nil and error message for invalid ID (negative number)
+fail	KeyBinds_spec.lua	Tests keybind-related functions Tests the functionality of getKeyCode should raise an error if called with no arguments
+fail	KeyBinds_spec.lua	Tests keybind-related functions Tests the functionality of getKeyCode should raise an error if called with a boolean argument
+fail	KeyBinds_spec.lua	Tests keybind-related functions Tests the functionality of getKeyCode should raise an error if called with a table argument
+fail	KeyBinds_spec.lua	Tests keybind-related functions Tests the functionality of getKeyCode should raise an error if called with a nil argument
+fail	KeyBinds_spec.lua	Tests keybind-related functions Tests the functionality of getKeyCode should work with keybinds that have no modifiers
+fail	KeyBinds_spec.lua	Tests keybind-related functions Tests the functionality of getKeyCode should work with keybinds that have multiple modifiers
+fail	Mapper_spec.lua	Tests custom map event and menu functions Tests addMapEvent and getMapEvents should add a top-level map event
+fail	Mapper_spec.lua	Tests custom map event and menu functions Tests addMapEvent and getMapEvents should add a map event under a menu
+fail	Mapper_spec.lua	Tests custom map event and menu functions Tests addMapEvent and getMapEvents should use unique name as display text when not provided
+fail	Mapper_spec.lua	Tests custom map event and menu functions Tests addMapMenu and getMapMenus should add a top-level menu
+fail	Mapper_spec.lua	Tests custom map event and menu functions Tests addMapMenu and getMapMenus should add a nested submenu
+fail	Mapper_spec.lua	Tests custom map event and menu functions Tests removeMapEvent should remove an event
+fail	Mapper_spec.lua	Tests custom map event and menu functions Tests removeMapMenu should remove a menu and its children
+fail	Mapper_spec.lua	Tests per-room border functions Tests setRoomBorderColor should set border color with RGB
+fail	Mapper_spec.lua	Tests per-room border functions Tests setRoomBorderColor should set border color with RGBA
+fail	Mapper_spec.lua	Tests per-room border functions Tests setRoomBorderColor should return nil for invalid color values
+fail	Mapper_spec.lua	Tests per-room border functions Tests setRoomBorderColor should return nil for invalid room ID
+fail	Mapper_spec.lua	Tests per-room border functions Tests getRoomBorderColor should return nil when no custom color is set
+fail	Mapper_spec.lua	Tests per-room border functions Tests clearRoomBorderColor should clear the border color
+fail	Mapper_spec.lua	Tests per-room border functions Tests setRoomBorderThickness should set valid thickness
+fail	Mapper_spec.lua	Tests per-room border functions Tests setRoomBorderThickness should return nil for thickness below 1
+fail	Mapper_spec.lua	Tests per-room border functions Tests setRoomBorderThickness should return nil for thickness above 10
+fail	Mapper_spec.lua	Tests per-room border functions Tests getRoomBorderThickness should return nil when using global default
+fail	Mapper_spec.lua	Tests per-room border functions Tests clearRoomBorderThickness should clear the thickness
+fail	Mapper_spec.lua	Tests map info functions Tests getMapInfo should return a table with contributor states
+fail	Mapper_spec.lua	Tests map info functions Tests getMapInfo should reflect enabled/disabled state
+fail	Mapper_spec.lua	Tests map info functions Tests enableMapInfo and disableMapInfo should return nil for non-existent contributor
+fail	Mapper_spec.lua	Tests map info functions Tests enableMapInfo and disableMapInfo should return nil for non-existent contributor on disable
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getOS should return the correct number of values for the current OS
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getOS should return string values
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getOS should return a valid OS name as first value
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getOS should not return empty strings
+pass	MudletBusted_spec.lua	Mudlet Busted sanity check runs a simple assert
+fail	MudletBusted_spec.lua	Mudlet Busted sanity check checks that it has access to mudlet environment functions
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of sendAll should send one command if it is only given one parameter
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of sendAll should send multiple commands when given multiple string parameters
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of sendAll should pass along the final boolean argument to all sends if provided
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of sendAll should pass along the final boolean argument to all sends if provided
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of permGroup success should return true if the timer group was created
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of permGroup success should return true if the alias group was created
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of permGroup success should return true if the trigger group was created
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of permGroup success should return true if the key group was created
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of permGroup success should return true if the script group was created
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of permGroup success should use empty string as default parent when parent is not provided
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of permGroup failure should return false if the timer group was not created
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of permGroup failure should return false if the alias group was not created
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of permGroup failure should return false if the trigger group was not created
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of permGroup failure should return false if the key group was not created
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of permGroup failure should return false if the script group was not created
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of permGroup error handling should raise an error if name is not a string
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of permGroup error handling should raise an error if name is nil
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of permGroup error handling should raise an error if itemtype is invalid
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of permGroup error handling should raise an error if itemtype is nil
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of io.exists should return true if the item exists
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of io.exists should return false if the item does not exist
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of xor should return true if a is false and b is true
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of xor should return true if a is true and b is false
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of xor should return false if a is true and b is true
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of xor should return false if a is false and b is false
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of speedwalking Tests basic speedwalk() with chained directions
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of speedwalking Tests basic speedwalk() with commas as separators
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of speedwalking tests reverse speedwalk
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of speedwalking tests reverse speedwalk with a delay
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of mudletOlderThan tests the comparisons
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of _comp compares two numbers the same as ==
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of _comp compares two strings the same as ==
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of _comp compares booleans the same as ==
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of _comp returns true if table B has the same value for every key which table A contains.
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of _comp returns false if table B has a different value for a key than table A has
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of _comp returns false if table A has a kick which table B does not have
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of _comp returns false if table B has a key which table A does not have
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of _comp compares two tables recursively
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of _comp should return the same regardless of the order of the arguments
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of deleteMultiline Should return nil + error if run in non-multiline context
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of deleteMultiline Should delete all lines between the first match and the script executing
+pass	Other_spec.lua	Tests Other.lua functions Tests timeframe Should immediately set variable to true
+pass	Other_spec.lua	Tests Other.lua functions Tests timeframe Should accept nil for nil_time param
+pass	Other_spec.lua	Tests Other.lua functions Tests timeframe Should immediately set variable to nil
+pass	Regex_spec.lua	PCRE regex cases with tempRegexTrigger matches only when the entire line fits between ^ and $
+pass	Regex_spec.lua	PCRE regex cases with tempRegexTrigger extracts digits and words using classes
+pass	Regex_spec.lua	PCRE regex cases with tempRegexTrigger supports alternation for multiple tokens
+pass	Regex_spec.lua	PCRE regex cases with tempRegexTrigger captures an optional group when present
+pass	Regex_spec.lua	PCRE regex cases with tempRegexTrigger wont capture an optional group when not present
+pass	Regex_spec.lua	PCRE regex cases with tempRegexTrigger uses \b to ensure whole-word match
+pass	Regex_spec.lua	PCRE regex cases with tempRegexTrigger supports greedy quantifiers and bounded repeats
+pass	Regex_spec.lua	PCRE regex cases with tempRegexTrigger greedy captures the longest possible segment before backtracking
+pass	Regex_spec.lua	PCRE regex cases with tempRegexTrigger matches with bounded repeats using {m,n}
+pass	Regex_spec.lua	PCRE regex cases with tempRegexTrigger matches literal parentheses and dots by escaping them
+pass	Regex_spec.lua	PCRE regex cases with tempRegexTrigger matches case-insensitively using (?i)
+pass	Regex_spec.lua	PCRE regex cases with tempRegexTrigger uses non-greedy capture to stop at first delimiter
+pass	Regex_spec.lua	PCRE regex cases with tempRegexTrigger selectCaptureGroup selects correct position for named groups when captured text appears earlier in line
+pass	Regex_spec.lua	PCRE regex cases with tempRegexTrigger named capture groups are accessible by name in matches table
+pass	Regex_spec.lua	PCRE regex cases with tempRegexTrigger selectCaptureGroup by name selects the right text
+pass	Regex_spec.lua	PCRE regex cases with tempRegexTrigger selectCaptureGroup returns -1 for non-existent named group
+pass	Regex_spec.lua	PCRE regex cases with tempRegexTrigger named groups in alternation don't crash when one group doesn't participate
+pass	Regex_spec.lua	PCRE regex cases with tempRegexTrigger selectCaptureGroup selects correct position when same word appears multiple times
+pass	Regex_spec.lua	PCRE regex cases with tempRegexTrigger mixed named and unnamed groups both work in matches table
+pass	Regex_spec.lua	PCRE regex cases with tempRegexTrigger selectCaptureGroup by number uses matches[] indexing, by name selects named group
+pass	Regex_spec.lua	PCRE regex cases with tempRegexTrigger doesnt falsely match a non matching line
+pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of string.cut should return the same string if it is <= maxLen
+pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of string.cut should return a string of length maxLen if it is given a string longer than that
+pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of string.enclose should return [[]] is empty string is given
+pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of string.enclose should return the string str wrapped in [[]]
+pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of string.enclose should detect and insert = up to maxlevel to avoid accidental string closure
+pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of string.enclose should error if maxlevel is not high enough to properly wrap the string
+pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of string.ends should return true if str ends in suffix
+pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of string.ends should return false if str does not end in suffix
+pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of string.genNocasePattern should create a case insensitive lua pattern based on str
+pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of string.genNocasePattern should be able to match the string it was generated from
+pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of string.findPattern should return the first match of pattern in str
+pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of string.findPattern should return nil if there is no match
+pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of string.split should return a table which contain the pieces of str, cut by delimiter
+pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of string.split should return a table with one item being the original string
+pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of string.split should default to splitting on a space
+pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of string.split should return a table with the characters that make up the string if empty string is used for the delimiter
+pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of string.starts should return true if str starts with prefix
+pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of string.starts should return false if str does not start with prefix
+pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of string.title should return the string with the first letter capitalized
+pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of string.title should return the original string if the first letter is already capitalized
+pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of string.title should error if given something other than a string
+pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of string.trim should return str with all spaces stripped from the beginning and end
+pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of string.trim should return whatever you pass in if it's falsey
+pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of string.trim should return the same string if str has no spaces at front or back
+pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of string.patternEscape Should escape special characters in simple cases
+pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of string.patternEscape Should escape special characters in some more complicated cases too
+pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of utf8.patternEscape Should escape special characters in simple cases
+pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of utf8.patternEscape Should escape special characters in some more complicated cases too
+pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of f should return a string with no interpolation as itself
+pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of f should return a string with simple interpolation
+pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of f should execute simple expressions within the interpolation characters
+pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of f should be able to interpolate local variables
+pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of f should evaluate more complex expressions/functions in interpolation
+pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of f should be able to handle two or more interpolations in a single string
+pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of f should error when passed in anything but a string
+fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests the protection against buffer underflow in OSC sequences should handle OSC sequences at buffer start without crashing
+fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests the protection against buffer underflow in OSC sequences should handle multiple OSC sequences safely
+fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests the protection against buffer underflow in OSC sequences should handle edge case escape sequences
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of spairs should sort by basic sorted keys by default
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of spairs should sort mixed keys by default
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of spairs should sort based on a given function
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.is_empty Should return false if the table has an entry in it
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.is_empty should return true if the table has no entries in it
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.is_empty Should error if passed a string
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.n_filter Should filter out small values
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.n_filter Should filter out invalid entries
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.n_filter Should filter out content based on search criteria
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.n_flatten Should flatten nested tables
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.size should return the same as #t for lists
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.size should return number of keys in a map
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.size should work with mixed string and number keys
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.collect should collect all key-value pairs from tbl for which func(key,value) returns true
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.collect should return an empty table if no items in tbl cause func(key,value) to return true
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.collect should have another test because the existing ones seem insufficient
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.collect should throw an error if you give a non-table as the first argument
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.collect should throw an error if you give a non-function as the second argument
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.n_collect should return a table of unique values for which func(value) returns true
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.n_collect should return an empty table if no values return true
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.n_collect should work on lists as well as maps
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.n_collect should throw an error if you give a non-table as the first argument
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.n_collect should throw an error if you give a non-function as the second argument
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.matches should return an empty table of no values math
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.matches should return a table containing all the items which match
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.matches should check both keys and values if check_keys is true
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.matches should check multiple patterns if passed
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.matches should throw an errow if the first parameter is not a table
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.matches should throw an error if the pattern passed is not a string
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.matches should not error when things which are not strings or numbers are passed in
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.n_matches should return a list of values which string.match a given pattern
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.n_matches should only add any given value once
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.n_matches should error if the first argument is not a table
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.n_matches should throw an error if the pattern passed is not a string
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.n_matches should not error if it contains non-string, non-number values
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.contains should return true if the table has a value that matches item
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.contains should return true if the table has a key which matches item
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.contains should check tables recursively
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.contains should return true if any of the passed arguments is in the table
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.contains should return false if item is not in the table at all
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.index_of should return the index of the item being searched
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.index_of should return nil if the item is not found in the table
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.deepcopy should produce a copy of the table
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.deepcopy should produce an actual copy, not the original table reference
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.keys should return a table with all the keys from tbl
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.keys should always return a table of the same size as tbl
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.union should return the union of two simple tables without collisions
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.union should return tables of values for keys which have value collisions
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.union should work for more than two tables
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.n_union should return the union of values between two lists
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.n_union should return the union of values between more than two lists
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.intersection should return the relative intersection of key value pairs of two tables
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.intersection should be able to do the same for three tables
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.n_intersection should produce a table which is the relative intersection of values of two tables
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.n_intersection should produce a table which is the relative intersection of values of more than two tables
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.complement should return the complement of key value pairs of two maps
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.n_complement should return the complement of values of two lists
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.update should return a table that is tblA but with updated values from tblB
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.update should insert keys from tblB which do not exist in tblA
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.update should replace non-table value with table value at same key
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.update should replace table value with non-table value at same key
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.update should merge nested tables when both have table at same key
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.update should handle string value being replaced by table
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.update should handle boolean value being replaced by table
+fail	TextEdit_spec.lua	Tests TextEdit widget functions Tests createTextEdit and deleteTextEdit Should create a text edit
+fail	TextEdit_spec.lua	Tests TextEdit widget functions Tests createTextEdit and deleteTextEdit Should identify a text edit with windowType
+pass	TextEdit_spec.lua	Tests TextEdit widget functions Tests createTextEdit and deleteTextEdit Should not identify a non-existing text edit
+fail	TextEdit_spec.lua	Tests TextEdit widget functions Tests createTextEdit and deleteTextEdit Should delete a text edit
+fail	TextEdit_spec.lua	Tests TextEdit widget functions Tests createTextEdit and deleteTextEdit Should fail to delete a non-existent text edit
+fail	TextEdit_spec.lua	Tests TextEdit widget functions Tests text content functions Should set and get text
+fail	TextEdit_spec.lua	Tests TextEdit widget functions Tests text content functions Should handle multi-line text
+fail	TextEdit_spec.lua	Tests TextEdit widget functions Tests text content functions Should handle empty text
+fail	TextEdit_spec.lua	Tests TextEdit widget functions Tests text content functions Should clear text
+fail	TextEdit_spec.lua	Tests TextEdit widget functions Tests text content functions Should handle unicode text
+fail	TextEdit_spec.lua	Tests TextEdit widget functions Tests property functions Should set read-only mode
+fail	TextEdit_spec.lua	Tests TextEdit widget functions Tests property functions Should set placeholder text
+fail	TextEdit_spec.lua	Tests TextEdit widget functions Tests property functions Should set stylesheet
+fail	TextEdit_spec.lua	Tests TextEdit widget functions Tests property functions Should set font
+fail	TextEdit_spec.lua	Tests TextEdit widget functions Tests property functions Should set font size
+fail	TextEdit_spec.lua	Tests TextEdit widget functions Tests property functions Should set tab moves focus
+fail	TextEdit_spec.lua	Tests TextEdit widget functions Tests error handling Should fail gracefully with non-existent text edit
+fail	TextEdit_spec.lua	Tests TextEdit widget functions Tests error handling Should fail setTextEditText with non-existent text edit
+fail	TextEdit_spec.lua	Tests TextEdit widget functions Tests error handling Should fail clearTextEdit with non-existent text edit
+fail	TextEdit_spec.lua	Tests TextEdit widget functions Tests error handling Should fail setTextEditReadOnly with non-existent text edit
+fail	TextEdit_spec.lua	Tests TextEdit widget functions Tests error handling Should fail setTextEditPlaceholder with non-existent text edit
+fail	TextEdit_spec.lua	Tests TextEdit widget functions Tests error handling Should fail setTextEditStyleSheet with non-existent text edit
+fail	TextEdit_spec.lua	Tests TextEdit widget functions Tests error handling Should fail setTextEditFont with non-existent text edit
+fail	TextEdit_spec.lua	Tests TextEdit widget functions Tests error handling Should fail setTextEditFontSize with non-existent text edit
+fail	TextEdit_spec.lua	Tests TextEdit widget functions Tests error handling Should fail setTextEditTabMovesFocus with non-existent text edit
+fail	TextEdit_spec.lua	Tests TextEdit widget functions Tests window functions with text edit Should show and hide
+fail	TextEdit_spec.lua	Tests TextEdit widget functions Tests window functions with text edit Should move
+fail	TextEdit_spec.lua	Tests TextEdit widget functions Tests window functions with text edit Should resize
+fail	TextEdit_spec.lua	Tests TextEdit widget functions Tests Geyser.TextEdit wrapper Should create a Geyser.TextEdit
+fail	TextEdit_spec.lua	Tests TextEdit widget functions Tests Geyser.TextEdit wrapper Should set and get text via Geyser wrapper
+fail	TextEdit_spec.lua	Tests TextEdit widget functions Tests Geyser.TextEdit wrapper Should clear via Geyser wrapper
+fail	TextEdit_spec.lua	Tests TextEdit widget functions Tests Geyser.TextEdit wrapper Should set properties via Geyser wrapper
+fail	TextEdit_spec.lua	Tests TextEdit widget functions Tests Geyser.TextEdit wrapper Should delete via Geyser wrapper
+pass	Trigger_spec.lua	Trigger processing nested processing should not crash when inner trigger kills itself during nested feedTriggers
+pass	Trigger_spec.lua	Trigger processing nested processing should handle double-nested trigger processing with cleanup
+pass	Trigger_spec.lua	Trigger processing nested processing should handle multiple triggers being killed in nested processing
+fail	UI_spec.lua	Tests UI functions Test the functionality of copy2decho Should copy colored English text
+fail	UI_spec.lua	Tests UI functions Test the functionality of copy2decho Should copy colored Chinese text
+fail	UI_spec.lua	Tests UI functions Test the functionality of copy2html Should copy colored English text
+fail	UI_spec.lua	Tests UI functions Test the functionality of copy2html Should copy colored Chinese text
+fail	UI_spec.lua	Tests UI functions Test the operation of the windowType() function Should identify an existing label correctly
+pass	UI_spec.lua	Tests UI functions Test the operation of the windowType() function Should not identify a non-existing label
+pass	UI_spec.lua	Tests UI functions Test the operation of the windowType() function Should identify the main window as 'main'
+fail	UI_spec.lua	Tests UI functions Test the operation of the windowType() function Should identify an existing userwindow correctly
+pass	UI_spec.lua	Tests UI functions Test the operation of the windowType() function Should not identify a non-existing userwindow
+fail	UI_spec.lua	Tests UI functions Test the operation of the windowType() function Should identify a buffer correctly
+fail	UI_spec.lua	Tests UI functions Test the operation of the windowType() function Should identify an existing miniconsole
+pass	UI_spec.lua	Tests UI functions Test the operation of the windowType() function Should not identify a non-existing miniconsole
+fail	UI_spec.lua	Tests UI functions Test the operation of the windowType() function Should identify a commandline
+pass	UI_spec.lua	Tests UI functions Test the operation of the windowType() function Should not identify a non-existing commandline
+fail	UI_spec.lua	Tests UI functions delete functions Should delete a label
+fail	UI_spec.lua	Tests UI functions delete functions Should delete a miniconsole
+fail	UI_spec.lua	Tests UI functions delete functions Should delete a command line
+fail	UI_spec.lua	Tests UI functions delete functions Should delete a scrollbox
+fail	UI_spec.lua	Tests UI functions delete functions Should fail to delete non-existent label
+fail	UI_spec.lua	Tests UI functions delete functions Should fail to delete non-existent miniconsole
+fail	UI_spec.lua	Tests UI functions delete functions Should fail to delete non-existent command line
+fail	UI_spec.lua	Tests UI functions delete functions Should fail to delete non-existent scrollbox
+fail	UI_spec.lua	Tests UI functions delete functions Should prevent deletion of the main command line
+fail	UI_spec.lua	Tests UI functions getTextFormat returns format table when the console is empty
+fail	UI_spec.lua	Tests UI functions getTextFormat returns format when cursor is positioned beyond text
+fail	UI_spec.lua	Tests UI functions getTextFormat reproduces original issue #5744: last character selection
+fail	UI_spec.lua	Tests UI functions getTextFormat handles selection at various positions in a line
+fail	UI_spec.lua	Tests UI functions getTextFormat handles cursor positioning without selection
+fail	UI_spec.lua	Tests UI functions getTextFormat detects basic color formatting with decho
+fail	UI_spec.lua	Tests UI functions getTextFormat handles empty lines correctly
+fail	UI_spec.lua	Tests UI functions getTextFormat handles multi-line selections
+fail	UI_spec.lua	Tests UI functions getTextFormat handles selections beyond line boundaries gracefully
+fail	UI_spec.lua	Tests UI functions getTextFormat maintains consistency with getFgColor and getBgColor
+fail	UI_spec.lua	Tests UI functions getTextFormat works with window name parameter
+fail	UI_spec.lua	Tests UI functions getTextFormat returns proper error for non-existent window
+fail	UI_spec.lua	Tests UI functions getTextFormat handles rapid cursor movements and selections
+fail	UI_spec.lua	Tests UI functions getTextFormat DEBUG: basic functionality test
+fail	UI_spec.lua	Tests UI functions getTextFormat BASIC: can call getTextFormat function
+fail	UI_spec.lua	Tests UI functions getTextFormat advanced formatting detects formatting flags through insertText with proper attributes
+fail	UI_spec.lua	Tests UI functions getTextFormat advanced formatting verifies color attributes are properly structured
+fail	UI_spec.lua	Tests UI functions getTextFormat advanced formatting handles complex formatting combinations
+fail	UI_spec.lua	Tests UI functions getTextFormat advanced formatting maintains format consistency across API functions
+fail	UI_spec.lua	Tests UI functions getTextFormat advanced formatting tests all boolean formatting flags exist
+fail	UI_spec.lua	Tests UI functions getTextFormat advanced formatting verifies the exact original issue scenario from bug #5744
+fail	UI_spec.lua	Tests UI functions getTextFormat advanced formatting reproduces exact bug #5744 code pattern
+fail	UI_spec.lua	Tests UI functions getTextFormat advanced formatting tests boundary condition fix: last character in line
+fail	UI_spec.lua	Tests UI functions getTextFormat advanced formatting CRITICAL: exact bug reproduction from issue #5744
+fail	UI_spec.lua	Tests UI functions DEBUG: comprehensive getTextFormat according to wiki
+fail	UI_spec.lua	Tests UI functions DEBUG: cursor position vs selection behavior
+fail	UI_spec.lua	Tests UI functions VALIDATION: getTextFormat return structure
+fail	UI_spec.lua	Tests UI functions correct capture group should be selected for nested triggers
+fail	UI_spec.lua	Tests UI functions Tests the functionality of insertText should create new lines when text contains newlines
+fail	UI_spec.lua	Tests UI functions Tests the functionality of insertText should split content correctly when inserting newline in the middle of a line
+fail	UI_spec.lua	Tests UI functions Tests the functionality of insertText should handle the sample code from issue 8945
+fail	UI_spec.lua	Tests UI functions Tests the functionality of insertText should create new lines with cinsertText
+fail	UI_spec.lua	Tests UI functions Tests cecho with creplaceLine in trigger context should place cecho text on same line after creplaceLine
+pass	UI_spec.lua	Tests UI functions Tests cecho with creplaceLine in trigger context should not show original echo text after creplaceLine
+fail	UI_spec.lua	Tests UI functions label callback functions accept nil setLabelClickCallback accepts nil to clear callback
+fail	UI_spec.lua	Tests UI functions label callback functions accept nil setLabelOnEnter accepts nil to clear callback
+fail	UI_spec.lua	Tests UI functions label callback functions accept nil setLabelOnLeave accepts nil to clear callback
+fail	UI_spec.lua	Tests UI functions label callback functions accept nil setLabelReleaseCallback accepts nil to clear callback

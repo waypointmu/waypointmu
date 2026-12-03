@@ -15,6 +15,7 @@ type lineState struct {
 	gag      bool
 	modified bool
 	stop     bool
+	after    [][]proto.Span
 	tbl      *glua.LTable // shared table passed to line/prompt handlers
 	tblSpans *glua.LTable // spans table currently stored in tbl
 	dirty    bool         // Go-side spans changed since tbl was built
@@ -70,7 +71,10 @@ func (r *Runtime) OnLine(world string, line proto.Line, live bool) LineResult {
 			r.runLineHandler(ru, world, line.Prompt, live, st)
 		}
 	}
-	return LineResult{Gag: st.gag, Spans: st.spans, Modified: st.modified}
+	if live && len(r.exts) > 0 {
+		r.extLine(world, line.Prompt, st)
+	}
+	return LineResult{Gag: st.gag, Spans: st.spans, Modified: st.modified, After: st.after}
 }
 
 func (r *Runtime) runTrigger(ru *rule, world string, prompt, live bool, st *lineState) {
@@ -197,7 +201,7 @@ func (r *Runtime) OnInput(world, text string) (handled bool) {
 			return true
 		}
 	}
-	return false
+	return r.extInput(world, text)
 }
 
 // FireEvent delivers a non-line event (connect, disconnect, gmcp, timer, ...)
@@ -227,6 +231,9 @@ func (r *Runtime) FireEvent(name string, payload any) {
 func (r *Runtime) FireEventFor(world, name string, payload any, live bool) {
 	if r.closed {
 		return
+	}
+	if live {
+		r.extEvent(world, name, payload)
 	}
 	rules := r.snapshot(func(ru *rule) bool { return ru.kind == kEvent && ru.event == name })
 	if len(rules) == 0 {

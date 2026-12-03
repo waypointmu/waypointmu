@@ -52,6 +52,7 @@ type Runtime struct {
 	console *scriptEnv
 	units   []unit
 	plugins []PluginInfo
+	exts    []Extension
 }
 
 // New creates a Runtime. host must not be nil.
@@ -112,6 +113,7 @@ func (r *Runtime) Close() {
 	}
 	r.closed = true
 	r.gen++
+	r.closeExts()
 	r.teardown()
 }
 
@@ -122,9 +124,13 @@ func (r *Runtime) Reload() error {
 	if r.closed {
 		return ErrClosed
 	}
+	r.closeExts()
 	r.teardown()
 	r.reset()
 	var errs []error
+	if err := r.installExts(); err != nil {
+		errs = append(errs, err)
+	}
 	for _, u := range r.units {
 		var err error
 		switch u.kind {
@@ -204,6 +210,9 @@ func (r *Runtime) call(lim core.CallLimits, owner, world string, live bool, fn *
 // runChunk compiles and runs src in a new environment named name.
 func (r *Runtime) runChunk(name, dir string, src []byte) error {
 	r.removeOwner(name)
+	if env := r.scriptEnv(); env != nil {
+		return r.Run(env, name, name, string(src))
+	}
 	so := r.newEnv(name, dir)
 	return r.runIn(so, name, string(src))
 }
@@ -214,7 +223,7 @@ func (r *Runtime) runIn(so *scriptEnv, chunk, src string) error {
 		r.logf(LogError, so.name, "%v", err)
 		return err
 	}
-	fn, err := r.L.Load(strings.NewReader(src), chunk)
+	fn, err := Load(r.L, strings.NewReader(src), chunk)
 	if err != nil {
 		err = fmt.Errorf("%s: %w", so.name, err)
 		r.logf(LogError, so.name, "%v", err)
@@ -293,12 +302,15 @@ func (r *Runtime) Exec(world, code string) error {
 	if r.console == nil {
 		r.console = r.newEnv("console", "")
 	}
-	fn, err := r.L.Load(strings.NewReader(code), "=console")
+	fn, err := Load(r.L, strings.NewReader(code), "=console")
 	if err != nil {
 		r.logf(LogError, "console", "%v", err)
 		return err
 	}
 	fn.Env = r.console.env
+	if env := r.scriptEnv(); env != nil {
+		fn.Env = env
+	}
 	_, err = r.call(r.opts.Limits.Alias, "console", world, true, fn, 0)
 	return err
 }

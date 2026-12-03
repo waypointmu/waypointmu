@@ -150,6 +150,8 @@ Trigger pattern types in the muddler sources: regex 78, substring 17, exact 15, 
 
 ## 3. The Mudlet compatibility layer, group by group
 
+The function-by-function inventory (all 588 C++ functions of Mudlet 4.22.0, their status and the Client API each maps to) and what phase 1 implements are in 14-mudlet-functions.md.
+
 Written by us from Mudlet's documented behaviour; Mudlet's source is read only to settle how something behaves. Status: **exact** behaves as Mudlet does; **differs** works with a stated difference; **stub** exists and returns a harmless value; **unsupported** returns `nil, "unsupported"` and logs once. Priority 1 is needed to run the sample packages at all.
 
 | Group | Functions (sample calls) | Status | Maps to | Prio |
@@ -284,7 +286,7 @@ As decided in 06: the setting is `mudlet_push` in wpmu and "Mudlet packages the 
 ## 6. Telling our client from Mudlet
 
 - **`wpmu`** exists only on our client. `if wpmu then ... end` is the recommended check.
-- **`getMudletVersion()`** returns the Mudlet release our compat layer is tested against, in all its forms (`"string"`, `"table"`, `"major"`, ...), with no suffix so version parsers keep working: **5.1.0** now (the reference tree in `~/mush/clients/mudlet`), updated each time we re-test against a newer Mudlet (Q-LUA1). Of the samples, only Duris calls it, guarded, for a bug-report line.
+- **`getMudletVersion()`** returns the Mudlet release our compat layer is tested against, in all its forms (`"string"`, `"table"`, `"major"`, ...), with no suffix so version parsers keep working: **4.22.0** now, the release tag the vendored `mudlet-lua` library is pinned to (an earlier draft said 5.1.0, which is no Mudlet release), updated each time we re-test against a newer Mudlet (Q-LUA1). Of the samples, only Duris calls it, guarded, for a bug-report line.
 - **`getClientInfo()`** (ours, also on Mudlet through wpmucompat) returns `{name="WaypointMU", version, frontend="gui"|"tui"|"headless", mudlet="5.1.0"}`; `frontend` tells the WaypointMU Client (gui) from wpmu (tui, headless).
 - `getOS()` answers the real OS. The `mudlet` global table (`mudlet.key`, `mudlet.cursor`, ...) exists with Mudlet's names.
 

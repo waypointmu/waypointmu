@@ -183,6 +183,8 @@ type LineResult struct {
 	Spans []proto.Span
 	// Modified reports whether any script changed Spans.
 	Modified bool
+	// After are lines an Extension wrote while handling this one, to show after it.
+	After [][]proto.Span
 }
 
 // Errors returned (wrapped) by script execution.

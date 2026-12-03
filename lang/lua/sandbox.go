@@ -178,7 +178,7 @@ func (r *Runtime) newEnv(name, dir string) *scriptEnv {
 		if strings.HasPrefix(src, "\x1b") {
 			return nil, errBinaryChunk
 		}
-		fn, err := L.Load(strings.NewReader(src), chunk)
+		fn, err := Load(L, strings.NewReader(src), chunk)
 		if err != nil {
 			return nil, err
 		}

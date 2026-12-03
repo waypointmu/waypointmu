@@ -50,7 +50,7 @@ Every package below exists (with a `doc.go`) from the first commit. Paths are re
 | Package | What it is |
 |---|---|
 | `lang/tf` | The TF binding: gtfparser host adapter, built from gtf's `internal/client` (ruling R1). |
-| `lang/lua` | Lua 5.1 (gopher-lua): `wpmu.*` API and the Mudlet compatibility layer. |
+| `lang/lua` | Lua 5.1 (gopher-lua): `wpmu.*` API; `lang/lua/mudlet` is the Mudlet compatibility layer. |
 | `lang/js` | QuickJS: `wpmu.*` API, bytecode cache, built-in extension loading (omitted under `wpmu_nojs`). |
 
 ### Front-end layers
@@ -91,7 +91,7 @@ Dependencies point down: front ends and bindings sit on top of the engine; the e
 Rules, enforced by `internal/archtest` (`go test ./internal/archtest`):
 
 1. An engine package never imports `lang/...` or `front/...`.
-2. A language binding never imports another language binding.
+2. A language binding never imports another language binding. A layer inside one binding (`lang/lua/mudlet`) may import that binding (`lang/lua`).
 3. Language bindings and front ends never import each other.
 4. `internal/...` and `cmd/...` may import anything in the module.
 
