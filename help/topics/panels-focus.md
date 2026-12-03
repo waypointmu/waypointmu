@@ -1,6 +1,6 @@
 ---
 title: Moving between panels
-topics: panel focus, moving between panels, /winnav, winnav, focus mode, window mode, ctrl-o, ^O, panels, panel layout, docks, tab groups, resizing panels
+topics: panel focus, moving between panels, /winnav, winnav, focus mode, window mode, ctrl-o, ^O, panel layout, docks, tab groups, resizing panels
 section: Start here
 order: 60
 ---
