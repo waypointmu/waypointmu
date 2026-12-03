@@ -24,9 +24,9 @@ These two never depend on any library or setting.
 | Ctrl-X x, Ctrl-X Ctrl-X | back to the world's input |
 | Ctrl-X then an arrow | go to the panel in that direction |
 | Ctrl-X 0 | close the panel that has focus |
-| Ctrl-X / | show a number on every panel; press the number to go there (Ctrl-X ? works too) |
+| Ctrl-X / | show a number on every panel; press the number to go there (Ctrl-X ? works too). Panels that only show things, such as a `/panel` status box, get dimmed numbers after the others: their number opens their menu |
 | Ctrl-X 1 to Ctrl-X 9 | go straight to panel 1 to 9 (1 is the world) |
-| Ctrl-X m | the panel's menu: its tabs and actions (arrows, Enter, Esc) |
+| Ctrl-X m | the menu bar: the panel's own menu (the Developer Tools' tabs and actions), then Panel, Arrange, Layout and View for any panel; letters pick a menu or an item, arrows move, Enter runs, Esc closes |
 | Ctrl-X w | window mode: change the panel's size and place |
 | Ctrl-X - and Ctrl-X + | make the panel narrower or wider |
 | Ctrl-X t and Ctrl-X T | the next or previous tab, when panels share a place |
@@ -116,7 +116,7 @@ Move a key, like any binding:
 /winnav layout save [name] | load name | list | delete name
 /winnav layout reset [-g] | export [file] [-p name] | import file
 /winnav mode [panel]
-/winnav menu
+/winnav menu [panel]
 /winnav zoom
 /winnav list
 /winnav keys
