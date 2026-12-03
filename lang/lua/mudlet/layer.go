@@ -121,13 +121,19 @@ type Layer struct {
 	aliases   []*trig
 	nextTrig  int
 	nextAlias int
-	depth     int      // nested trigger/alias processing (Mudlet's mProcessingDepth)
-	caps      *capture // the last match, for selectCaptureGroup
-	timers    map[int]*mtimer
-	nextTimer int
-	handlers  map[string][]handler // C-level handlers: event -> function or function name, with owner
-	watches   map[int]*stopwatch
-	nextWatch int
+	depth     int // nested trigger/alias processing (Mudlet's mProcessingDepth)
+	// aliasDepth and trigDepth count alias and trigger passes separately (each unit's
+	// mProcessingDepth); aliasStopped and feedStopped are set when one hit maxProcessingDepth
+	// and cleared once the chain has unwound; curTrig is the trigger whose code runs.
+	aliasDepth, trigDepth     int
+	aliasStopped, feedStopped bool
+	curTrig                   string
+	caps                      *capture // the last match, for selectCaptureGroup
+	timers                    map[int]*mtimer
+	nextTimer                 int
+	handlers                  map[string][]handler // C-level handlers: event -> function or function name, with owner
+	watches                   map[int]*stopwatch
+	nextWatch                 int
 
 	gmcpOn    bool
 	mergeKeys map[string]bool
@@ -193,6 +199,7 @@ func (m *Layer) Install(r *lua.Runtime) error {
 	m.main = newConsole("main", m.opts.BufferLines)
 	m.gameY = -1
 	m.trigs, m.aliases, m.nextTrig, m.nextAlias, m.depth = nil, nil, 0, 0, 0
+	m.aliasDepth, m.trigDepth, m.aliasStopped, m.feedStopped, m.curTrig = 0, 0, false, false, ""
 	m.timers, m.nextTimer = map[int]*mtimer{}, 0
 	m.handlers = map[string][]handler{}
 	m.stopItems()

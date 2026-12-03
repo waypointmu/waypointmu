@@ -3,6 +3,7 @@
 package mudlet
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -186,7 +187,24 @@ func (m *Layer) installTriggers() {
 		return 1
 	})
 	m.fn("feedTriggers", func(L *glua.LState) int {
-		m.feed(L.CheckString(1), m.world())
+		text := L.CheckString(1)
+		// A self-feeding trigger nests one level per re-match: stop it with a catchable error
+		// before it runs the call stack out (TriggerUnit::scmMaxProcessingDepth).
+		if m.feedStopped {
+			L.Push(glua.LNil)
+			L.Push(glua.LString("feedTriggers: refused, an endless loop further along this chain of fed text was already stopped"))
+			return 2
+		}
+		if m.trigDepth >= maxProcessingDepth {
+			m.feedStopped = true
+			who := "a trigger"
+			if m.curTrig != "" {
+				who = "trigger '" + m.curTrig + "'"
+			}
+			L.RaiseError("feedTriggers stopped to prevent a crash: %s (or another trigger it feeds) is stuck in an endless loop - the text being fed keeps re-matching a trigger and "+
+				"firing it again and again. Change the trigger's pattern or the fed text so they don't match each other.", who)
+		}
+		m.feed(text, m.world())
 		L.Push(glua.LTrue)
 		return 1
 	})
@@ -216,6 +234,10 @@ func idArg(L *glua.LState, i int) string {
 	L.ArgError(i, "name or ID expected, got "+L.Get(i).Type().String())
 	return ""
 }
+
+// maxProcessingDepth is how deep alias expansion and fed trigger processing may nest
+// (AliasUnit and TriggerUnit::scmMaxProcessingDepth).
+const maxProcessingDepth = 50
 
 // cleanup drops killed items once no processing is running (Mudlet's doCleanup at depth 0).
 func (m *Layer) cleanup() {
@@ -262,8 +284,13 @@ func (m *Layer) processLine(y int, world string) {
 	m.env.RawSetString("line", glua.LString(text))
 	snap := append([]*trig(nil), m.trigs...)
 	m.depth++
+	m.trigDepth++
 	defer func() {
 		m.depth--
+		m.trigDepth--
+		if m.trigDepth <= 1 {
+			m.feedStopped = false
+		}
 		m.cleanup()
 	}()
 	m.processPerm(l, text, world)
@@ -372,6 +399,11 @@ func (m *Layer) fire(t *trig, c *capture, world, what string) {
 	m.env.RawSetString("matches", mt)
 	m.env.RawSetString("multimatches", glua.LNil)
 	m.caps = c
+	if what == "trigger" {
+		prev := m.curTrig
+		m.curTrig = t.name
+		defer func() { m.curTrig = prev }()
+	}
 	if t.expire > 0 {
 		t.expire--
 		if t.expire == 0 {
@@ -383,10 +415,32 @@ func (m *Layer) fire(t *trig, c *capture, world, what string) {
 
 // runAliases is AliasUnit::processDataStream: command is set, every enabled alias whose pattern
 // matches fires, and the line counts as handled when one did.
+//
+// An alias that keeps expanding into itself is stopped at maxProcessingDepth, as Mudlet does: the
+// command past the cap goes to the game unexpanded (false), every expansion still pending further
+// along that chain is dropped (true), and an error is shown on the main console.
 func (m *Layer) runAliases(text, world string) bool {
+	if m.aliasStopped {
+		return true
+	}
+	if m.aliasDepth >= maxProcessingDepth {
+		m.aliasStopped = true
+		m.r.Logf(lua.LogWarn, "mudlet", "alias processing recursion reached the limit of %d - probably an alias that expands into itself", maxProcessingDepth)
+		m.echoMain(fmt.Sprintf("\n[ ERROR ] - Alias processing stopped to prevent a crash: \"%s\" was expanded by an alias %d times in a row, each time producing a command that matched an alias "+
+			"again. It goes to the game unexpanded, and any other command an alias expands further along that chain is discarded. Send from "+
+			"the alias with send() rather than expandAlias(), or give it a pattern that does not match what it sends.\n", text, maxProcessingDepth))
+		return false
+	}
 	m.env.RawSetString("command", glua.LString(text))
 	snap := append([]*trig(nil), m.aliases...)
 	m.depth++
+	m.aliasDepth++
+	defer func() {
+		m.aliasDepth--
+		if m.aliasDepth <= 1 {
+			m.aliasStopped = false
+		}
+	}()
 	matched := m.runPermAliases(text, world)
 	for _, a := range snap {
 		if a.removed || !a.enabled {
