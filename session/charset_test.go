@@ -21,7 +21,7 @@ func TestOfflineFeedAndCharset(t *testing.T) {
 			case net.Text:
 				text += string(e.Data)
 				if string(e.Data) == "again" {
-					_ = s.Feed([]byte("!")) // queued until the current data is done
+					_ = s.Feed([]byte("!")) // parsed there and then
 				}
 			case net.Prompt:
 				prompts++

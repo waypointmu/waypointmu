@@ -161,6 +161,9 @@ func (c *Conn) emit(e telnet.Event) {
 			return
 		}
 		e = telnet.Text{Data: out}
+	} else if _, ok := e.(telnet.Prompt); ok && c.dec != nil && c.dec.Pending() {
+		// GA/EOR ends the prompt: a character it cuts short cannot be finished by what follows
+		c.sink(telnet.Text{Data: c.dec.Flush()})
 	}
 	c.sink(e)
 }

@@ -73,7 +73,7 @@ func Charsets() []string { return net.Charsets() }
 // Feed parses data as if the game had sent it, while the session is not connected (Mudlet's
 // feedTelnet, wpmu.session.feed): the telnet machine, the charset decoder and the session's normal
 // event path (the GMCP layer, Options.OnEvent) see it exactly as game data. A Feed from inside an
-// event handler is parsed once the current data is done. ErrConnected while connected or
+// event handler is parsed there and then (net.ErrFeedLoop past net.MaxFeedDepth). ErrConnected while connected or
 // connecting. Call it on the loop.
 func (s *Session) Feed(data []byte) error {
 	if s.state == Connected || s.state == Connecting {

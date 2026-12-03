@@ -4,6 +4,7 @@
 package net
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"strings"
@@ -281,52 +282,210 @@ func (d *TextDecoder) Decode(data []byte) []byte {
 			}
 		}
 	case csUTF8:
-		for i := 0; i < len(data); {
-			b := data[i]
-			if b < utf8.RuneSelf {
-				out = append(out, b)
-				i++
-				continue
+		out = d.decodeUTF8(out, data)
+	case csMulti:
+		switch d.cs.name {
+		case "GBK", "GB18030":
+			out = d.decodeGB(out, data, d.cs.name == "GB18030")
+		case "EUC-KR":
+			// Mudlet rejects 0x7F, which x/text passes as ASCII: it cannot be a trail byte, so the
+			// data is decoded around it
+			for {
+				i := bytes.IndexByte(data, 0x7f)
+				if i < 0 {
+					out = d.decodeX(out, data)
+					break
+				}
+				out = d.decodeX(out, data[:i])
+				out = append(out, d.Flush()...)
+				out = utf8.AppendRune(out, utf8.RuneError)
+				data = data[i+1:]
 			}
-			if !utf8.FullRune(data[i:]) {
-				d.carry = append([]byte(nil), data[i:]...)
+		default:
+			out = d.decodeX(out, data)
+		}
+	}
+	return out
+}
+
+// utf8Second is the range the second byte of a sequence must fall in for its lead byte (Unicode's
+// well-formed table): this rules out overlong forms, surrogates and code points past U+10FFFF.
+func utf8Second(lead byte) (lo, hi byte, n int) {
+	switch {
+	case lead >= 0xc2 && lead <= 0xdf:
+		return 0x80, 0xbf, 2
+	case lead == 0xe0:
+		return 0xa0, 0xbf, 3
+	case lead == 0xed:
+		return 0x80, 0x9f, 3
+	case lead >= 0xe1 && lead <= 0xef:
+		return 0x80, 0xbf, 3
+	case lead == 0xf0:
+		return 0x90, 0xbf, 4
+	case lead >= 0xf1 && lead <= 0xf3:
+		return 0x80, 0xbf, 4
+	case lead == 0xf4:
+		return 0x80, 0x8f, 4
+	}
+	return 0, 0, 0
+}
+
+// decodeUTF8 is TBuffer's UTF-8: a byte that cannot start a sequence is one U+FFFD; a sequence cut
+// short by a byte that cannot continue it is one U+FFFD and that byte is then read in its own
+// right; a sequence the data ends in is held for the next call.
+func (d *TextDecoder) decodeUTF8(out, data []byte) []byte {
+	bad := func(out, seq []byte) []byte {
+		if d.Latin1Fallback {
+			for _, b := range seq {
+				out = utf8.AppendRune(out, rune(b))
+			}
+			return out
+		}
+		return utf8.AppendRune(out, utf8.RuneError)
+	}
+	for i := 0; i < len(data); {
+		b := data[i]
+		if b < utf8.RuneSelf {
+			out = append(out, b)
+			i++
+			continue
+		}
+		lo, hi, n := utf8Second(b)
+		if n == 0 {
+			out = bad(out, data[i:i+1])
+			i++
+			continue
+		}
+		j := i + 1
+		for j < len(data) && j < i+n {
+			c := data[j]
+			if j == i+1 && (c < lo || c > hi) || j > i+1 && (c < 0x80 || c > 0xbf) {
 				break
 			}
-			r, n := utf8.DecodeRune(data[i:])
-			if r == utf8.RuneError && n == 1 {
-				if d.Latin1Fallback {
-					out = utf8.AppendRune(out, rune(b))
-				} else {
-					out = utf8.AppendRune(out, utf8.RuneError)
-				}
+			j++
+		}
+		switch {
+		case j == i+n:
+			out = append(out, data[i:j]...)
+		case j == len(data):
+			d.carry = append([]byte(nil), data[i:]...)
+			return out
+		default:
+			out = bad(out, data[i:j])
+		}
+		i = j
+	}
+	return out
+}
+
+// decodeX decodes with x/text's decoder, holding a sequence the data ends in.
+func (d *TextDecoder) decodeX(out, src []byte) []byte {
+	if len(d.carry) > 0 {
+		src = append(append([]byte(nil), d.carry...), src...)
+		d.carry = nil
+	}
+	if cap(d.buf) < 4096 {
+		d.buf = make([]byte, 4096)
+	}
+	for len(src) > 0 {
+		nDst, nSrc, err := d.t.Transform(d.buf[:cap(d.buf)], src, false)
+		out = append(out, d.buf[:nDst]...)
+		src = src[nSrc:]
+		if err == transform.ErrShortDst {
+			continue
+		}
+		if err == transform.ErrShortSrc {
+			d.carry = append([]byte(nil), src...)
+		} else if err != nil && len(src) > 0 {
+			// not expected from x/text's decoders (they replace): mark one byte and go on
+			out = utf8.AppendRune(out, utf8.RuneError)
+			src = src[1:]
+			continue
+		}
+		break
+	}
+	return out
+}
+
+// decodeGB is GBK and GB18030 as Mudlet's TBuffer::processGBSequence frames them: a lead byte
+// 0x81-0xFE takes a second byte 0x40-0x7E or 0x80-0xFE (two bytes), or, in GB18030, a digit then a
+// lead-range byte and a digit (four bytes); any other byte after a lead costs only the lead (one
+// U+FFFD) and is read in its own right; 0x80 and 0xFF are U+FFFD. The user defined areas are the
+// private use characters Qt gives them; the rest is x/text's table.
+func (d *TextDecoder) decodeGB(out, data []byte, gb18030 bool) []byte {
+	if len(d.carry) > 0 {
+		data = append(append([]byte(nil), d.carry...), data...)
+		d.carry = nil
+	}
+	for i := 0; i < len(data); {
+		b := data[i]
+		if b < 0x80 {
+			out = append(out, b)
+			i++
+			continue
+		}
+		if b == 0x80 || b == 0xff {
+			out = utf8.AppendRune(out, utf8.RuneError)
+			i++
+			continue
+		}
+		if i+1 >= len(data) {
+			d.carry = append([]byte(nil), data[i:]...)
+			return out
+		}
+		c := data[i+1]
+		switch {
+		case c >= 0x40 && c <= 0xfe && c != 0x7f:
+			out = utf8.AppendRune(out, gbPair(b, c))
+			i += 2
+		case gb18030 && c >= 0x30 && c <= 0x39:
+			if i+2 >= len(data) {
+				d.carry = append([]byte(nil), data[i:]...)
+				return out
+			}
+			if e := data[i+2]; e < 0x81 || e > 0xfe {
+				out = utf8.AppendRune(out, utf8.RuneError) // the lead only: the digit is shown
 				i++
 				continue
 			}
-			out = append(out, data[i:i+n]...)
-			i += n
-		}
-	case csMulti:
-		if cap(d.buf) < 4096 {
-			d.buf = make([]byte, 4096)
-		}
-		src := data
-		for len(src) > 0 {
-			nDst, nSrc, err := d.t.Transform(d.buf[:cap(d.buf)], src, false)
-			out = append(out, d.buf[:nDst]...)
-			src = src[nSrc:]
-			if err == transform.ErrShortDst {
-				continue
+			if i+3 >= len(data) {
+				d.carry = append([]byte(nil), data[i:]...)
+				return out
 			}
-			if err == transform.ErrShortSrc {
-				d.carry = append([]byte(nil), src...)
-			} else if err != nil && len(src) > 0 {
-				// not expected from x/text's decoders (they replace): mark one byte and go on
+			if f := data[i+3]; f < 0x30 || f > 0x39 {
 				out = utf8.AppendRune(out, utf8.RuneError)
-				src = src[1:]
+				i++
 				continue
 			}
-			break
+			r, _ := utf8.DecodeRune(gb18030Decode(data[i : i+4]))
+			out = utf8.AppendRune(out, r) // U+FFFD when the four bytes name nothing
+			i += 4
+		default:
+			out = utf8.AppendRune(out, utf8.RuneError)
+			i++
 		}
+	}
+	return out
+}
+
+// gbPair decodes one two byte GBK/GB18030 character.
+func gbPair(lead, trail byte) rune {
+	if trail >= 0xa1 && trail <= 0xfe {
+		switch {
+		case lead >= 0xaa && lead <= 0xaf: // user defined area 1
+			return 0xe000 + rune(lead-0xaa)*94 + rune(trail-0xa1)
+		case lead >= 0xf8 && lead <= 0xfe: // user defined area 2
+			return 0xe234 + rune(lead-0xf8)*94 + rune(trail-0xa1)
+		}
+	}
+	r, _ := utf8.DecodeRune(gb18030Decode([]byte{lead, trail}))
+	return r
+}
+
+func gb18030Decode(b []byte) []byte {
+	out, err := simplifiedchinese.GB18030.NewDecoder().Bytes(b)
+	if err != nil || len(out) == 0 {
+		return []byte(string(utf8.RuneError))
 	}
 	return out
 }

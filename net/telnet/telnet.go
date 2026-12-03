@@ -740,7 +740,32 @@ func (m *Machine) scan(p []byte) ([]byte, error) {
 				m.sb = append(m.sb, IAC)
 				m.ps = psSBDat
 			default:
-				m.ps = psSBDat
+				if c != EORc && c < 0xf1 {
+					m.ps = psSBDat
+					break
+				}
+				// another command inside a subnegotiation: its IAC SE went missing, so the
+				// subnegotiation ends here and the command is read as usual (as Mudlet does)
+				m.ps = psData
+				data := m.sb
+				m.sb = nil
+				m.flushText()
+				m.tapTo(i + 1)
+				m.subneg(m.sbOpt, data)
+				m.tapReplies()
+				switch c {
+				case GA:
+					m.event(Prompt{Kind: "GA"})
+				case EORc:
+					m.event(Prompt{Kind: "EOR"})
+				case WILL, WONT, DO, DONT:
+					m.cmd, m.ps = c, psNeg
+				case SB:
+					m.ps = psSB
+				}
+				if m.compress {
+					return p[i+1:], nil
+				}
 			}
 		}
 	}

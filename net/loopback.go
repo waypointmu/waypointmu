@@ -3,6 +3,7 @@
 package net
 
 import (
+	"errors"
 	"io"
 
 	"github.com/itsnotyoutoday/waypointmu/net/telnet"
@@ -14,10 +15,17 @@ import (
 // as the same events. The machine's replies go nowhere. Not safe for concurrent use: call it on
 // the goroutine that owns the session (the engine loop).
 type Loopback struct {
-	c       *Conn
-	feeding bool
-	queue   [][]byte
+	c     *Conn
+	depth int
 }
+
+// MaxFeedDepth is how deeply Feed may nest (a trigger on fed text feeding more, which feeds more):
+// Mudlet's cTelnet::scmMaxLoopbackProcessingDepth.
+const MaxFeedDepth = 5
+
+// ErrFeedLoop is returned by a Feed nested MaxFeedDepth deep: probably a trigger feeding the text
+// that fires it.
+var ErrFeedLoop = errors.New("net: fed data nested too deeply (a feed loop)")
 
 type discardRWC struct{}
 
@@ -42,29 +50,26 @@ func (l *Loopback) SetCharset(name string) error { return l.c.SetCharset(name) }
 
 // Feed parses data and hands each event to emit, in order, as it is parsed: an event handler that
 // changes the charset changes how the rest of data decodes. A Feed from inside emit (a trigger
-// feeding more) is queued and parsed when the current data is done, before Feed returns.
+// feeding more) is parsed there and then, continuing the stream, as Mudlet's loopback does;
+// ErrFeedLoop past MaxFeedDepth.
 func (l *Loopback) Feed(data []byte, emit func(Event)) error {
-	l.queue = append(l.queue, append([]byte(nil), data...))
-	if l.feeding {
+	if l.depth >= MaxFeedDepth {
+		return ErrFeedLoop
+	}
+	l.depth++
+	defer func() { l.depth-- }()
+	prev := l.c.sink
+	l.c.sink = emit
+	defer func() { l.c.sink = prev }()
+	if l.c.raw {
+		l.c.emit(telnet.Text{Data: append([]byte(nil), data...)})
 		return nil
 	}
-	l.feeding = true
-	defer func() { l.feeding = false }()
-	l.c.sink = emit
-	for len(l.queue) > 0 {
-		p := l.queue[0]
-		l.queue = l.queue[1:]
-		if l.c.raw {
-			l.c.emit(telnet.Text{Data: p})
-			continue
-		}
-		if err := l.c.m.Feed(p, l.c.emit); err != nil {
-			l.queue = nil
-			return err
-		}
-	}
-	return nil
+	return l.c.m.Feed(data, l.c.emit)
 }
+
+// Depth is how many Feed calls are in progress (0 outside one).
+func (l *Loopback) Depth() int { return l.depth }
 
 // Flush ends a character left incomplete at the end of what was fed as U+FFFD and hands it to emit
 // as text (nothing when none is held).

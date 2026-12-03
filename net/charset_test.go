@@ -56,7 +56,13 @@ func TestCharsetDecode(t *testing.T) {
 		{"ISO-8859-1", "\xe5\xfe", "åþ"},
 		{"UTF-8", "\xc3\xa9\xe2\x82\xac", "é€"},
 		{"UTF-8", "\xc0\x80Z", "��Z"},
-		{"UTF-8", "\xe2\x82AZ", "��AZ"},
+		{"UTF-8", "\xe2\x82AZ", "�AZ"},
+		{"UTF-8", "\xe2\xe6\x97\xa5Z", "�日Z"},
+		{"GBK", "\x80\xc4 Z", "�� Z"},
+		{"GBK", "\xaa\xa1", ""},
+		{"GB18030", "\x81\x30\x81\x30", "\u0080"},
+		{"GB18030", "\x85\x31\x81\x30", "�"},
+		{"EUC-KR", "~\x7f", "~�"},
 		{"GBK", "\xc4\xe3", "你"},
 		{"BIG5", "\xa7\x41", "你"},
 		{"EUC-KR", "\xc7\xd1", "한"},
@@ -157,7 +163,7 @@ func TestLoopbackCharsetChange(t *testing.T) {
 	}
 }
 
-func TestLoopbackNestedFeedQueued(t *testing.T) {
+func TestLoopbackNestedFeed(t *testing.T) {
 	l := NewLoopback(Options{})
 	var seen []string
 	var emit func(Event)
@@ -172,7 +178,7 @@ func TestLoopbackNestedFeedQueued(t *testing.T) {
 	if err := l.Feed([]byte("a\xff\xf9b"), emit); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Join(seen, "|") != "a|b|c" {
+	if strings.Join(seen, "|") != "a|c|b" {
 		t.Errorf("order %v", seen)
 	}
 }
