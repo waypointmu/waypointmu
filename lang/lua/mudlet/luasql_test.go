@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+//go:build !wpmu_nodb
+
 package mudlet
 
 import (
