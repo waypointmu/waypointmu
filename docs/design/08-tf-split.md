@@ -340,8 +340,8 @@ The binary picks the entry point by front end, the same value as `%wpmu_front`: 
 | 2 | `stdlib.wpmu.tf`: library checks, consent for missing ones (`/lib offer`), installs. Boot waits for the answer | TF, through `/lib` |
 | 3 | tf-lib's `stdlib.tf`, when installed (it loads TF's `kbbind.tf`) | TF `/load` |
 | 4 | the front end's own cairn-tf parts: tui `cairn-kbbind.tf`, gui nothing | TF `/load` |
-| 5 | the saved world list, `~/.wpmu/worlds.tf` (`/wpmu_boot worlds`) | Go sets `WORLDFILE`; wpmu-lib's `gtf_startup` `/loadworld`s it; the Client defines its saved worlds |
-| 6 | the person's startup files (`/wpmu_boot startup`): wpmu loads its own scripts (wpmu-lib: identity, layout, squatcap) and then `~/.tfrc`, `~/.wpmurc` and the worldsets; the Client loads `~/.wpmurc` and then `~/.wpmu/clientrc` | Go, once; `-f` skips the files |
+| 5 | the saved world list, `~/.wpmu/worlds.tf` (`/wpmu_boot worlds`) | wpmu: its own scripts (wpmu-lib: identity, layout, squatcap, startup), `WORLDFILE`, then wpmu-lib's `gtf_startup` `/loadworld`s it (in safe mode, with no tf-lib, the file is loaded directly). The Client: `WORLDFILE` and its saved worlds |
+| 6 | the person's startup files (`/wpmu_boot startup`): wpmu `~/.tfrc`, `~/.wpmurc` and the worldsets; the Client `~/.wpmurc` and then `~/.wpmu/clientrc` | Go, once; `-f` and `--no-rc` skip the files |
 | 7 | activation (`/wpmu_boot_finish`, a cairn-tf macro): `/ext activate-enabled` (the global extension layers and enabled modules), `/wpmu_boot restore` (wpmu: the `-c` commands and the world named on the command line; Client: worlds marked "connect at start"), then `/wpmu_boot done`, which fires the `WPMU_BOOT_DONE` hook | TF orders it, Go does each step |
 | after | the daily library update check (`/lib check`), in the background | TF, through `/lib` |
 
@@ -349,7 +349,7 @@ The startup files (6) come before activation (7), so their `/set` values, such a
 
 **The saved world list moved ahead of the startup files.** In the fixed order, wpmu loaded `worlds.tf` after `~/.tfrc` so that worlds the config defines were first. Under cairn-tf, saved worlds are defined first and the config can change them. A config that relies on "the first world defined" should name its world in `/connect`.
 
-TF has no hook that runs after the startup files. So cairn-tf runs the steps itself, as one chain of macros (`wpmu_boot` > `wpmu_boot_libs` > `wpmu_front_boot` > `wpmu_boot_finish`), and each Go step (`/wpmu_boot <step>`) runs once. The safety net: whenever nothing started at boot is pending (a question or a download), Go checks whether steps 5 to 7 have run. If they have not, because the entry point is missing, failed or stopped, Go runs the remaining ones in order, with one `%` line saying so.
+TF has no hook that runs after the startup files. So cairn-tf runs the steps itself, as one chain of macros (`wpmu_boot_start` > `wpmu_boot_libs` > `wpmu_front_boot` > `wpmu_boot_finish`; the macro names differ from the Go command `/wpmu_boot`, since a macro of the same name would hide it), and each Go step (`/wpmu_boot <step>`) runs once. The safety net: whenever nothing started at boot is pending (a question or a download), Go checks whether steps 5 to 7 have run. If they have not, because the entry point is missing, failed or stopped, Go runs the remaining ones in order, with one `%` line saying so.
 
 **Hooks for scripts.** Both are ordinary TF hooks (`/def -h"WPMU_BOOT_DONE" ...`); Lua and JavaScript see them as the events `wpmuBootDone` and `worldReady`.
 - `WPMU_BOOT_DONE`: fired once, at the end of step 7.
@@ -392,7 +392,7 @@ A broken boot script must not lock anyone out.
 | `--no-rc` | the startup files (step 6). wpmu's `-f` with no file means the same, as in TF | everything else |
 | `--no-ext` | activation (step 7): extensions, enabled modules, session restore; no package or extension loads for that run | everything else, and `WPMU_BOOT_DONE` still fires |
 
-  The options combine. Each mode opens the client and prints one banner line naming the mode, with the repair commands: `/lib status`, `/lib install <id>`, `/lib decide <id> ask`, `/pkg disable <id>`, then a normal start. The read-only variable `%wpmu_bootmode` is `normal`, or the active modes separated by spaces (`safe`, `no-stdlib`, `no-rc`, `no-ext`), so scripts can tell. Ways in:
+  The options combine. Each mode opens the client and prints one banner line naming the mode, with the repair commands: `/lib status`, `/lib install <id>`, `/lib decide <id> ask`, `/package disable <id>`, then a normal start. The read-only variable `%wpmu_bootmode` is `normal`, or the active modes separated by spaces (`safe`, `no-stdlib`, `no-rc`, `no-ext`), so scripts can tell. Ways in:
   - wpmu: `wpmu --safe`, `--no-stdlib`, `--no-rc`, `--no-ext`.
   - The Client: the same arguments to its binary, and Help > Restart in Safe Mode, which starts the Client again with `--safe`.
   - Either client: `WPMU_BOOTMODE` (for example `WPMU_BOOTMODE=safe`).
@@ -477,7 +477,7 @@ The ledger is one file both clients share, because a library decision belongs to
 
 - `-f` (no personal config) and `-f<file>`: the bootstrap and the libraries still load; `/wpmu_boot startup` skips the startup files, or loads the given file instead, just as TF's `-f` keeps its library. `-n` (no automatic connection) makes `/wpmu_boot restore` connect nothing.
 - `-L<dir>` (wpmu) or `$TFLIBDIR`: that tf-lib is the one loaded. With `-L` given and cairn-tf not installed, wpmu does not offer cairn-tf and runs the fixed order silently, since a person who passes `-L` manages their own libraries.
-- Compat: `make compat` runs `wpmu -n -L<pinned tf-lib>` with a temporary home and no cairn-tf, so it takes the fixed order and prints exactly what it printed before; the goldens do not change. When cairn-tf is present, `stdlib.wpmu.tf` prints nothing unless it has something to ask.
+- Compat: `make compat` runs `wpmu --no-stdlib -n -L<pinned tf-lib>` with a temporary home, so it takes the fixed order and prints exactly what it printed before; the goldens do not change (78 match, 2 accepted deviations). It must never load cairn-tf: every `/def -b` in `cairn-kbbind.tf` takes a macro number, which renumbers TF's own output against the gtf baseline (measured: 78 to 62 matches). wpmu's `TestCompatNeverLoadsCairn` fails if the harness's arguments ever load it. In normal use the bindings take macro numbers like TF's own `kbbind.tf` (gtfparser has no unnumbered macro, and adding one would depart from TF). When cairn-tf is present, `stdlib.wpmu.tf` prints nothing unless it has something to ask.
 - `/restart` restores state and does not run the bootstrap again.
 
 ## What wpmu's TUI must keep for TF feel

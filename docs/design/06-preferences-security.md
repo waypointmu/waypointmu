@@ -189,7 +189,7 @@ Every setting is a TF variable set with `/set` or a command. Real TinyFugue name
 | Motion | `motion` (`cmcp_motion` stays as an alias) | full | new |
 | Screen reader | `screenreader` | off | new |
 | Packages | `/pkg search\|info\|install\|update\|remove\|list\|pin\|rollback\|disable [-w world]` | (commands) | new |
-| Libraries | `/lib list\|offer\|install\|check\|update\|decide\|autoupdate`; `wpstate_lib_<id>`, `wpstate_lib_<id>_autoupdate`, `wpstate_libdefaults_autoupdate` (recorded in the ledger; a `/set` holds for the session) | ask | new |
+| Libraries | `/lib list\|offer\|install\|check\|update\|decide\|autoupdate`; `wpstate_lib_<id>_decision`, `wpstate_lib_<id>_autoupdate`, `wpstate_libdefaults_autoupdate` (recorded in the ledger; a `/set` holds for the session) | ask | new |
 | Extensions | `/ext load\|list\|enable\|disable`, `ext_dir` | ~/.wpmu/extensions | new |
 | Grants | `/grants [-w world]`, `/grant`, `/revoke` | (commands) | new |
 | Stop scripts | `/scripts off\|on [-w world]` | on | new |
@@ -318,7 +318,7 @@ CMCP 0.3 JS packages differ: no prompt, because they cannot leave the sandbox; h
 | CMCP 0.3 package or extension (`.wpk`) | 4 MiB compressed, 16 MiB unpacked | refused |
 | World cache | 200 MB | oldest unused versions removed |
 
-**Kill switch.** Per world: Security tab, the world tab's menu, or `/scripts off -w nexus`. It stops every Lua and JS runtime of that world and unloads its packages; TF macros the player wrote are not touched. Text play continues. It stays off until switched back on or the world reconnects. Global: `/scripts off` or the same menu item with no world. Safe mode (`wpmu --safe`, the Client's `--safe` or Help > Restart in Safe Mode, `WPMU_SAFE=1`) loads no libraries, packages, extensions or startup files for that run (08).
+**Kill switch.** Per world: Security tab, the world tab's menu, or `/scripts off -w nexus`. It stops every Lua and JS runtime of that world and unloads its packages; TF macros the player wrote are not touched. Text play continues. It stays off until switched back on or the world reconnects. Global: `/scripts off` or the same menu item with no world. Safe mode (`wpmu --safe`, the Client's `--safe` or Help > Restart in Safe Mode, `WPMU_BOOTMODE=safe`) loads no libraries, packages, extensions or startup files for that run; `--no-stdlib`, `--no-rc`, `--no-ext` and `--stdlib=<path>` are the graded options (08, "Errors and safe mode").
 
 Every limit is a setting: the WaypointMU Client stores the global values and a per-world override (Preferences > Advanced > Script limits; an empty field inherits); wpmu sets them with `/set` in its rc file. In code they are `core.ScriptLimits`: defaults, then the global settings, then the world's override (`Merge`), checked by `Validate`. Lua's per-call budgets (instruction count, wall clock, heap growth) are derived from them.
 

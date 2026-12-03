@@ -494,20 +494,24 @@ order in both clients: tf-lib's `stdlib.tf` (which loads TF's `kbbind.tf`), then
 user's startup files (wpmu: `~/.tfrc`, then `~/.wpmurc`; the WaypointMU Client: `~/.wpmurc`, then
 `~/.wpmu/clientrc`), so ours take only keys TF leaves unbound and the user's files win. The clients
 also carry the built-in defaults above for when cairn-tf is not loaded; the first panel that opens
-then says once where the keys come from. cairn-tf's release, its loader and the first-run offer
-belong to the TF bootstrap library work (`stdlib-wp.tf`); the TF compatibility gate runs without
-cairn-tf, since its macros would renumber TF's own output against the gtf baseline.
+then says once where the keys come from. cairn-tf's entry points (`stdlib.wpmu-tui.tf`, `stdlib.wpmu-gui.tf`), its
+release and the first-run offer are described in 08, "Startup: TF is the boot layer"; the GUI's
+entry point loads no key bindings (its menus and shortcuts cover them). The TF compatibility gate
+runs without cairn-tf (`--no-stdlib`), since its macros would renumber TF's own output against the
+gtf baseline; in normal use the bindings take macro numbers as TF's own kbbind.tf does.
 
 Scripts get the same operations through the Client API: `wpmu.ui.focus(op, arg)` in Lua and JS
 (`op` is one of the `/winnav` words; it returns the place that has focus, or for `"list"` the list).
 The WaypointMU Client puts them in its View menu (Next Panel, Previous Panel, Back to World, Close
 Panel, Show Panel Numbers, Focus Mode, Arrange Panel).
 
-Known limitation (owner decision): tf-lib's optional kb-emacs.tf (not loaded by default; users opt
-in with `/load kb-emacs.tf`) binds `^X1` and `^X2` to /visual off and on. Whichever file loads last
-wins, and the user's files load after cairn-tf, so with it loaded `^X 1` and `^X 2` are /visual
-again; users of that layout either rebind with `/bind` (`/bind ^X1 = /winnav goto 1`) or use `^X /`
-and the digit, which always works.
+Known overlaps with tf-lib's optional keymaps (owner decision). Neither is loaded by default; whichever
+file loads last wins, and the user's files load after cairn-tf, so the keymap's binding wins:
+
+| Keymap | Binds | Alternative that always works |
+|---|---|---|
+| kb-emacs.tf | `^X1`, `^X2` (/visual off and on) | `^X /` then the digit, or `/bind ^X1 = /winnav goto 1` |
+| kbregion.tf | `^X^X` (exchange point and mark; also `^X@`, `^Xx`, `^X<`, `^X>`, which cairn-tf leaves alone) | `^X w` |
 
 **Focus shows three ways.** The focused panel's border and title take the accent colour (green;
 16-colour and monochrome terminals use reverse video and a `▶` marker); the status line ends with
