@@ -809,6 +809,22 @@ Phases 1–3 make wpmu complete; 6 can start after 1.
 | Phase | Where | State |
 |---|---|---|
 | Engine model | waypointmu `ui/wm` (`place.go`: the edge/slot/tab tree, profiles, proposals and pinning, game budget and floor, per-package dock cap, small-head collapses, `Resolve`; `ring.go`: the ring, badges, directional focus, attention with its rate limits; `panels.go`: panel keys, per-head profiles, `UserPlace`, owner hide/show, `requestShow`, `ui:focus` (games never), `Panels()`; `profiles.go`: `panel-layouts/<world>.json` with per-front writes under the ledger's lock, export, validated import, the 90-day drop), `hints` (the service of 8.5), `wpmu.hints` and `wpmu.ui.panels()` in JS and Lua (API version 8) | landed |
+| Placements carry edge and tabs | waypointmu v0.0.55 (`Placement.Edge`, `Placement.Tabs`) | landed |
+| wpmu | DevTools and gtf `/panel` layouts placed by one resolver (`wmhost.go`; gtf panels are proposals from `-dock`/`-w`/`-h`, two on one edge now share it as slots); one ring; `/winnav` gains `open`, `hide`, `show`, `tab`, `untab`, `reset`, `attention`, `set`, `layout ...` and a panel argument; window mode on any panel (`t`, `Tab`); `^X t` `^X T` `^X a`; the hint bar and `/hints`; one profile per world shared by wpmu's panels and the world's WM (`ui_place` policy, `ui_game_*` budget settings); mouse resize and move (2.7); the emoji picker and the shortcode list take clicks. v0.0.3-beta10 | landed |
+| WaypointMU Client | the world's panels in the ring (game panels skipped by next/prev), grouped by edge with tab strips and title buttons (dock, float, hide), window mode on a panel (moves apply on Enter), the GUI profile in `panel-layouts/` (`PanelPlace`), the hint strip and View > Show Hints, the shortcode popup ranked by the engine's `emoji.Suggest` | landed |
+| cairn-tf | `^X t`, `^X T`, `^X a` in `cairn-kbbind.tf` on main; Go has the same fallbacks | needs a signed cairn-tf release (owner's key) |
+
+### 11.5 Still to do
+
+| Item | Notes |
+|---|---|
+| TF hooks `PANEL_FOCUS`, `PANEL_OPEN`, `PANEL_CLOSE`, `PANEL_ATTENTION` | gtfparser rejects unknown hook events; wpmu calls a no-op `firePanelHook` until gtfparser knows them |
+| Remote heads (ext.head `wm`, section 9) | not started: old peers get the proposal-only arrangement, as specified |
+| Mudlet `saveWindowLayout` / `loadWindowLayout` mapping (6.3) | in lang/lua/mudlet, being changed by the Mudlet work; the profile API (`Profile.DockTo`, `FloatAt`, `SaveProfile`) is ready for it |
+| GUI | drag-and-drop docking and pixel resizing of panels, floats as free boxes, pop-out for any panel, attention marks, the `ui_place` policy, `state.json` instead of the window's storage for hint settings, the in-app `^X m` panel menu for world panels |
+| wpmu | the panel menu for panels other than DevTools; numbers badges for display-only panels; `requestFocus()` deferral while typing |
+| Help | the WaypointMU Client's own help topic for the window model (the shared "Moving between panels" covers both) |
+| `hints.md` | its own short document (decision 10), once categories settle |
 
 ## Appendix A: `^X` keys and who else uses them
 
