@@ -1,0 +1,5 @@
+Window: Object editor
+    Menu bar: File, Edit, Object, Help
+      Tree: #12 Sword, DESC, SUCC, ON_GET
+      Editor, 2 lines
+    Status: #12 Sword, ON_GET, saved

@@ -1,0 +1,12 @@
+Screen: SS BOOTY KING, GALAXY CLASS, OPS
+Navigation: SENSORS, POWER, TACTICAL, OPS (current)
+Window: Console
+  Game text
+Window: OPERATIONS
+      HULL 82 percent
+      SHIELDS 61 percent
+    Radar, 2 contacts
+      Button: SCAN
+      Button: HAIL
+      Button: RED ALERT
+      NO TARGET

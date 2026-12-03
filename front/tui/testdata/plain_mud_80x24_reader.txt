@@ -1,0 +1,7 @@
+Window: Console
+  Game text
+Window: Inventory
+    HP 28 percent
+    MP 90 percent
+    List, 3 items
+Window: Chat
