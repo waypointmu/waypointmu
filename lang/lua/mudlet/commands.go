@@ -126,7 +126,7 @@ func (m *Layer) installCommands() {
 			return warn(L, false, "surfaces has to be a surface name or a list of them, not a %s - use 'menu' or 'toolbar'", v.Type().String())
 		}
 		owner := m.owner()
-		c.Owner, c.Package = ui.Owner(nz(owner, "user")), owner
+		c.Owner, c.Package, c.Sink = ui.Owner(nz(owner, "user")), owner, m.uiOwner()
 		decision := perm.Allow
 		var set *wm.CommandSet
 		var id int

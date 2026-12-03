@@ -24,9 +24,13 @@ import (
 
 // Command is one addon command.
 type Command struct {
-	ID       int      `json:"id"`
-	Owner    ui.Owner `json:"owner"`             // the package or script that added it
-	Package  string   `json:"package,omitempty"` // shown to the user ("" for the user's own scripts)
+	ID      int      `json:"id"`
+	Owner   ui.Owner `json:"owner"`             // the package or script that added it
+	Package string   `json:"package,omitempty"` // shown to the user ("" for the user's own scripts)
+	// Sink is who its activation is delivered to, when that is not Owner: a language binding that
+	// routes events by its own owner (the Mudlet layer's "mudlet:<world>") while the command
+	// belongs to the package that added it.
+	Sink     ui.Owner `json:"-"`
 	Name     string   `json:"name"`
 	Icon     string   `json:"icon,omitempty"`
 	Tooltip  string   `json:"tooltip,omitempty"`
@@ -306,7 +310,11 @@ func (s *CommandSet) Run(id int, session string) error {
 		return fmt.Errorf("the command %q is switched off", c.Name)
 	}
 	if s.callback != nil {
-		s.callback(c.Owner, ui.Event{Session: session, Callback: fmt.Sprintf("command:%d:click", id)})
+		to := c.Owner
+		if c.Sink != "" {
+			to = c.Sink
+		}
+		s.callback(to, ui.Event{Session: session, Callback: fmt.Sprintf("command:%d:click", id)})
 	}
 	return nil
 }

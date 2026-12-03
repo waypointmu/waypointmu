@@ -52,6 +52,14 @@ func TestCommandSet(t *testing.T) {
 	if err := s.Run(hidden, "w"); err == nil {
 		t.Error("a pending command ran")
 	}
+	var to []ui.Owner
+	s.callback = func(o ui.Owner, e ui.Event) { to = append(to, o); got = append(got, e) }
+	sinkID, _ := s.Add(Command{Owner: "pkg:x", Sink: "mudlet:w", Name: "Routed"})
+	_ = s.Run(sinkID, "w")
+	if len(to) != 1 || to[0] != "mudlet:w" {
+		t.Errorf("activation went to %v, want the sink", to)
+	}
+	got = nil
 	if err := s.Run(id, "w"); err != nil || len(got) != 1 || got[0].Callback != "command:1:click" {
 		t.Errorf("run: %v %v", err, got)
 	}
