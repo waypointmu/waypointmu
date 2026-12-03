@@ -16,6 +16,9 @@ import (
 type Host struct {
 	c  Client
 	in *gtfparser.Interp
+
+	last   map[string]lastConn // lower-cased world name -> what it last connected with (/reconnect)
+	recent []string            // those names, the most recently connected last
 }
 
 var (
@@ -43,8 +46,12 @@ var (
 // NewHost makes the host for c. Pass it to gtfparser.New, then call Attach with the interpreter.
 func NewHost(c Client) *Host { return &Host{c: c} }
 
-// Attach gives the host the interpreter it serves.
-func (h *Host) Attach(in *gtfparser.Interp) { h.in = in }
+// Attach gives the host the interpreter it serves and installs the commands both WaypointMU
+// clients add to TinyFugue's (/reconnect).
+func (h *Host) Attach(in *gtfparser.Interp) {
+	h.in = in
+	in.RegisterCommand("reconnect", h.cmdReconnect)
+}
 
 // Interp is the interpreter the host serves.
 func (h *Host) Interp() *gtfparser.Interp { return h.in }
@@ -162,7 +169,11 @@ func (h *Host) ConnectWith(world string, o gtfparser.ConnectOptions) error {
 	if !ok {
 		return ErrNoWorld(world)
 	}
-	return h.c.ConnectWorld(w, o)
+	if err := h.c.ConnectWorld(w, o); err != nil {
+		return err
+	}
+	h.remember(w, o)
+	return nil
 }
 
 // ErrNoWorld is the error for a world name with no world or session.

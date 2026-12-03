@@ -50,7 +50,12 @@ func (f *fake) ForegroundWorld() string                      { return f.fg }
 func (f *fake) XWorld() string                               { return "" }
 func (f *fake) Send(w, t string) bool                        { f.rec("send " + w + ": " + t); return true }
 func (f *fake) ConnectWorld(w gtfparser.WorldInfo, o gtfparser.ConnectOptions) error {
-	f.rec("connect " + w.Name)
+	f.rec("connect " + w.Name + " " + w.Host + " " + w.Port + map[bool]string{true: " ssl"}[o.SSL])
+	if f.sessions == nil {
+		f.sessions = map[string]bool{}
+	}
+	f.sessions[w.Name] = true
+	f.fg = w.Name
 	return nil
 }
 func (f *fake) FlushPartial(w string)          { f.rec("flush " + w) }

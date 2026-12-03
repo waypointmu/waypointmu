@@ -15,6 +15,13 @@ is the TF reference.
   for. Moved from gtf's `internal/client/hosts.go` without behaviour change.
 - `Client` (client.go): what the embedding program provides: `Output`, `Sessions` and `Terminal`
   primitives keyed by world name. wpmu implements it in `internal/client/hosts.go`.
+- `/reconnect [world]` (reconnect.go): the one command both clients add to TinyFugue's (TF has
+  none). It connects the current world (or the one named) again at exactly the address it last
+  connected to, through the client's normal connect path, so LOGIN, the automatic login and
+  CONNECT run as for /connect. It reaches "(unnamedN)" worlds, which TF forgets when their
+  connection closes and /connect by name therefore cannot. A world still connected (or
+  connecting) prints `% world is still connected; /dc first` and nothing happens. `Host.Reconnect`
+  is the same code for a client's own Reconnect button. Attach installs it.
 - `AttrCtx`, `KeyCode`: the interpreter's attribute context and the xterm key-code table.
 - The unmodified TinyFugue library is not here: per ruling R6 it is the `tf-lib` library in github.com/itsnotyoutoday/waypointmu-libs, installed next to the binary or downloaded on first run (package `pkg`), and lang/tf takes its directory.
 
