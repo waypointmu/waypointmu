@@ -2,14 +2,14 @@ fail	AFreshProfile_spec.lua	Tests the environment colours a profile starts out w
 fail	Actions_spec.lua	Floating toolbars made from Lua tempButtonToolbar makes a floating toolbar that tempButton can add to
 fail	Actions_spec.lua	Floating toolbars made from Lua hideToolBar refuses it as floating rather than missing
 pass	Actions_spec.lua	Floating toolbars made from Lua setButtonStyleSheet restyles a button on it
-fail	Actions_spec.lua	Packaged toolbar layouts installs every item, whether it is switched on or not
-fail	Actions_spec.lua	Packaged toolbar layouts reads each push-down button's saved state from the XML, whatever it sits in
-fail	Actions_spec.lua	Packaged toolbar layouts names a button whose Lua does not compile in what installPackage() answers
-fail	Actions_spec.lua	Packaged toolbar layouts reports a switched-off toolbar as inactive and its button's ancestors as not all active
-fail	Actions_spec.lua	Packaged toolbar layouts lists a nested menu item's ancestors up to the package
-fail	Actions_spec.lua	Packaged toolbar layouts findItems for buttons matches only the whole name by default
-fail	Actions_spec.lua	Packaged toolbar layouts findItems for buttons matches part of a name when exact matching is off
-fail	Actions_spec.lua	Packaged toolbar layouts findItems for buttons ignores case when asked to, for a part or a whole name
+pass	Actions_spec.lua	Packaged toolbar layouts installs every item, whether it is switched on or not
+pass	Actions_spec.lua	Packaged toolbar layouts reads each push-down button's saved state from the XML, whatever it sits in
+pass	Actions_spec.lua	Packaged toolbar layouts names a button whose Lua does not compile in what installPackage() answers
+pass	Actions_spec.lua	Packaged toolbar layouts reports a switched-off toolbar as inactive and its button's ancestors as not all active
+pass	Actions_spec.lua	Packaged toolbar layouts lists a nested menu item's ancestors up to the package
+pass	Actions_spec.lua	Packaged toolbar layouts findItems for buttons matches only the whole name by default
+pass	Actions_spec.lua	Packaged toolbar layouts findItems for buttons matches part of a name when exact matching is off
+pass	Actions_spec.lua	Packaged toolbar layouts findItems for buttons ignores case when asked to, for a part or a whole name
 pass	AddonCommand_spec.lua	addon commands placing one hands back a number, which is what the click event carries
 pass	AddonCommand_spec.lua	addon commands placing one refuses a command with no name to show
 pass	AddonCommand_spec.lua	addon commands placing one refuses a field of the wrong type rather than dropping it
@@ -1102,12 +1102,12 @@ pass	EmptyBufferOps_spec.lua	The main console after deleteLine() empties its buf
 fail	EmptyBufferOps_spec.lua	The main console after deleteLine() empties its buffer survives an echo from inside the trigger that emptied the buffer
 pass	EmptyBufferOps_spec.lua	The main console after deleteLine() empties its buffer survives a command echoed into the buffer the same trigger emptied
 fail	EmptyBufferOps_spec.lua	The main console after deleteLine() empties its buffer survives a command sent outside a trigger
-fail	EnableDisableByName_spec.lua	enable/disable by name toggles every alias sharing a name
-fail	EnableDisableByName_spec.lua	enable/disable by name toggles every trigger sharing a name
-fail	EnableDisableByName_spec.lua	enable/disable by name toggles every timer sharing a name
-fail	EnableDisableByName_spec.lua	enable/disable by name toggles every key sharing a name
-fail	EnableDisableByName_spec.lua	enable/disable by name toggles every script sharing a name
-fail	EnableDisableByName_spec.lua	enable/disable by name sets the stay-open line count on every trigger sharing a name
+pass	EnableDisableByName_spec.lua	enable/disable by name toggles every alias sharing a name
+pass	EnableDisableByName_spec.lua	enable/disable by name toggles every trigger sharing a name
+pass	EnableDisableByName_spec.lua	enable/disable by name toggles every timer sharing a name
+pass	EnableDisableByName_spec.lua	enable/disable by name toggles every key sharing a name
+pass	EnableDisableByName_spec.lua	enable/disable by name toggles every script sharing a name
+pass	EnableDisableByName_spec.lua	enable/disable by name sets the stay-open line count on every trigger sharing a name
 pass	GMCP_spec.lua	tests the functionality of the gmod module Tests the functionality of gmod.registerUser Should return 'user registered' upon successfully registering a user
 pass	GMCP_spec.lua	tests the functionality of the gmod module Tests the functionality of gmod.registerUser Should return 'user exists' if you try to register the same user more than once
 pass	GMCP_spec.lua	tests the functionality of the gmod module Tests the functionality of gmod.enableModule should register the user
@@ -2888,42 +2888,42 @@ pass	InsertTextNewline_spec.lua	Tests insertText and creplaceLine newline regres
 pass	InsertTextNewline_spec.lua	Tests insertText and creplaceLine newline regressions Tests that echo newlines reset wrap width tracking should not accumulate xPos across multiple trigger echo newlines
 fail	InsertTextNewline_spec.lua	Tests insertText and creplaceLine newline regressions Tests cecho with creplaceLine in trigger context should place cecho text on same line after creplaceLine
 pass	InsertTextNewline_spec.lua	Tests insertText and creplaceLine newline regressions Tests cecho with creplaceLine in trigger context should not show original echo text after creplaceLine
-fail	KeyBinds_spec.lua	Tests keybind-related functions Tests the functionality of getKeyCode should return key code and modifiers for a valid keybind by ID
-fail	KeyBinds_spec.lua	Tests keybind-related functions Tests the functionality of getKeyCode should return nil and error message for non-existent keybind name
-fail	KeyBinds_spec.lua	Tests keybind-related functions Tests the functionality of getKeyCode should return nil and error message for non-existent keybind ID
-fail	KeyBinds_spec.lua	Tests keybind-related functions Tests the functionality of getKeyCode should return nil and error message for invalid ID (negative number)
+pass	KeyBinds_spec.lua	Tests keybind-related functions Tests the functionality of getKeyCode should return key code and modifiers for a valid keybind by ID
+pass	KeyBinds_spec.lua	Tests keybind-related functions Tests the functionality of getKeyCode should return nil and error message for non-existent keybind name
+pass	KeyBinds_spec.lua	Tests keybind-related functions Tests the functionality of getKeyCode should return nil and error message for non-existent keybind ID
+pass	KeyBinds_spec.lua	Tests keybind-related functions Tests the functionality of getKeyCode should return nil and error message for invalid ID (negative number)
 pass	KeyBinds_spec.lua	Tests keybind-related functions Tests the functionality of getKeyCode should raise an error if called with no arguments
 pass	KeyBinds_spec.lua	Tests keybind-related functions Tests the functionality of getKeyCode should raise an error if called with a boolean argument
 pass	KeyBinds_spec.lua	Tests keybind-related functions Tests the functionality of getKeyCode should raise an error if called with a table argument
 pass	KeyBinds_spec.lua	Tests keybind-related functions Tests the functionality of getKeyCode should raise an error if called with a nil argument
-fail	KeyBinds_spec.lua	Tests keybind-related functions Tests the functionality of getKeyCode should work with keybinds that have no modifiers
-fail	KeyBinds_spec.lua	Tests keybind-related functions Tests the functionality of getKeyCode should work with keybinds that have multiple modifiers
-fail	KeyBinds_spec.lua	Tests keybind-related functions tempKey creation and cleanup creates a key from a modifier, key code and string body
-fail	KeyBinds_spec.lua	Tests keybind-related functions tempKey creation and cleanup creates a key from the two-argument (key code, body) form
-fail	KeyBinds_spec.lua	Tests keybind-related functions tempKey creation and cleanup creates a key from a function body
+pass	KeyBinds_spec.lua	Tests keybind-related functions Tests the functionality of getKeyCode should work with keybinds that have no modifiers
+pass	KeyBinds_spec.lua	Tests keybind-related functions Tests the functionality of getKeyCode should work with keybinds that have multiple modifiers
+pass	KeyBinds_spec.lua	Tests keybind-related functions tempKey creation and cleanup creates a key from a modifier, key code and string body
+pass	KeyBinds_spec.lua	Tests keybind-related functions tempKey creation and cleanup creates a key from the two-argument (key code, body) form
+pass	KeyBinds_spec.lua	Tests keybind-related functions tempKey creation and cleanup creates a key from a function body
 pass	KeyBinds_spec.lua	Tests keybind-related functions tempKey creation and cleanup rejects a non-string, non-function body
-fail	KeyBinds_spec.lua	Tests keybind-related functions permKey creation and validation creates a permanent key without a modifier (four-argument form)
-fail	KeyBinds_spec.lua	Tests keybind-related functions permKey creation and validation creates a permanent key with a modifier (five-argument form)
+pass	KeyBinds_spec.lua	Tests keybind-related functions permKey creation and validation creates a permanent key without a modifier (four-argument form)
+pass	KeyBinds_spec.lua	Tests keybind-related functions permKey creation and validation creates a permanent key with a modifier (five-argument form)
 pass	KeyBinds_spec.lua	Tests keybind-related functions permKey creation and validation errors when the lua code argument is not a string
-fail	KeyBinds_spec.lua	Tests keybind-related functions permGroup key groups creates the group active
-fail	KeyBinds_spec.lua	Tests keybind-related functions permGroup key groups creates a group whose keys are not held back by it
-fail	KeyBinds_spec.lua	Tests keybind-related functions permGroup key groups creates a group inside a group active at every level
-fail	KeyBinds_spec.lua	Tests keybind-related functions permGroup key groups gives a group the unknown key code rather than an out-of-range one
-fail	KeyBinds_spec.lua	Tests keybind-related functions permGroup key groups refuses a key code outside Qt's key range
-fail	KeyBinds_spec.lua	Tests keybind-related functions permGroup key groups keeps a key code at either end of Qt's key range
-fail	KeyBinds_spec.lua	Tests keybind-related functions enable, disable, kill, isActive and exists for keys killKey returns true for a temp key and false for a missing name
-fail	KeyBinds_spec.lua	Tests keybind-related functions enable, disable, kill, isActive and exists for keys killKey returns false the second time, as the key is already dead
-fail	KeyBinds_spec.lua	Tests keybind-related functions enable, disable, kill, isActive and exists for keys getKeyCode does not report a killed key waiting to be freed
-fail	KeyBinds_spec.lua	Tests keybind-related functions enable, disable, kill, isActive and exists for keys killKey returns false for a permanent key (they cannot be killed)
-fail	KeyBinds_spec.lua	Tests keybind-related functions enable, disable, kill, isActive and exists for keys enableKey and disableKey report whether a matching key was found
-fail	KeyBinds_spec.lua	Tests keybind-related functions enable, disable, kill, isActive and exists for keys isActive reflects a key's enabled state
-fail	KeyBinds_spec.lua	Tests keybind-related functions enable, disable, kill, isActive and exists for keys exists reports keys by ID and reports zero for an unknown name
-fail	KeyBinds_spec.lua	Tests keybind-related functions enable, disable, kill, isActive and exists for keys enableKey/disableKey by name toggle every duplicate-named key
-fail	KeyBinds_spec.lua	Tests keybind-related functions enable, disable, kill, isActive and exists for keys freeing a temporary key leaves a same-named permanent one reachable
-fail	KeyBinds_spec.lua	Tests keybind-related functions enable, disable, kill, isActive and exists for keys killKey finds a temporary key behind a same-named permanent one
-fail	KeyBinds_spec.lua	key codes read from a package reads a group's -1 as the unknown key code
-fail	KeyBinds_spec.lua	key codes read from a package reads a key code above Qt's key range as the unknown key code
-fail	KeyBinds_spec.lua	key codes read from a package keeps a key code inside Qt's key range
+pass	KeyBinds_spec.lua	Tests keybind-related functions permGroup key groups creates the group active
+pass	KeyBinds_spec.lua	Tests keybind-related functions permGroup key groups creates a group whose keys are not held back by it
+pass	KeyBinds_spec.lua	Tests keybind-related functions permGroup key groups creates a group inside a group active at every level
+pass	KeyBinds_spec.lua	Tests keybind-related functions permGroup key groups gives a group the unknown key code rather than an out-of-range one
+pass	KeyBinds_spec.lua	Tests keybind-related functions permGroup key groups refuses a key code outside Qt's key range
+pass	KeyBinds_spec.lua	Tests keybind-related functions permGroup key groups keeps a key code at either end of Qt's key range
+pass	KeyBinds_spec.lua	Tests keybind-related functions enable, disable, kill, isActive and exists for keys killKey returns true for a temp key and false for a missing name
+pass	KeyBinds_spec.lua	Tests keybind-related functions enable, disable, kill, isActive and exists for keys killKey returns false the second time, as the key is already dead
+pass	KeyBinds_spec.lua	Tests keybind-related functions enable, disable, kill, isActive and exists for keys getKeyCode does not report a killed key waiting to be freed
+pass	KeyBinds_spec.lua	Tests keybind-related functions enable, disable, kill, isActive and exists for keys killKey returns false for a permanent key (they cannot be killed)
+pass	KeyBinds_spec.lua	Tests keybind-related functions enable, disable, kill, isActive and exists for keys enableKey and disableKey report whether a matching key was found
+pass	KeyBinds_spec.lua	Tests keybind-related functions enable, disable, kill, isActive and exists for keys isActive reflects a key's enabled state
+pass	KeyBinds_spec.lua	Tests keybind-related functions enable, disable, kill, isActive and exists for keys exists reports keys by ID and reports zero for an unknown name
+pass	KeyBinds_spec.lua	Tests keybind-related functions enable, disable, kill, isActive and exists for keys enableKey/disableKey by name toggle every duplicate-named key
+pass	KeyBinds_spec.lua	Tests keybind-related functions enable, disable, kill, isActive and exists for keys freeing a temporary key leaves a same-named permanent one reachable
+pass	KeyBinds_spec.lua	Tests keybind-related functions enable, disable, kill, isActive and exists for keys killKey finds a temporary key behind a same-named permanent one
+pass	KeyBinds_spec.lua	key codes read from a package reads a group's -1 as the unknown key code
+pass	KeyBinds_spec.lua	key codes read from a package reads a key code above Qt's key range as the unknown key code
+pass	KeyBinds_spec.lua	key codes read from a package keeps a key code inside Qt's key range
 pass	KeyBinds_spec.lua	a key binding on a key Mudlet itself uses is still made, and says nothing on the main console
 fail	LuaApiContracts_spec.lua	Tests the legacy ANSI colour numbering gives isAnsiFgColor a distinct number for each foreground colour
 fail	LuaApiContracts_spec.lua	Tests the legacy ANSI colour numbering gives isAnsiBgColor a distinct number for each background colour
@@ -4314,15 +4314,15 @@ fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Te
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the command history saving accessors Tests that the command line settings reach the profile's profile.ini writes a changed history saving setting out with the end of session save
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the command history saving accessors Tests that an end of session save writes the command line histories writes the main command line's history file out again
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the command history saving accessors Tests that an end of session save writes the command line histories writes nothing for a command line whose history saving is turned off
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of saveProfile reports the default save in the profile's own save directory with a single separator
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of saveProfile reports a single separator for a save into a folder that ends in one
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of saveProfile reports a single separator for a named save into a folder that ends in one
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of saveProfile leaves a name that already ends in .xml with the one suffix
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of saveProfile reports a single separator for a folder with a .. in it
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of saveProfile refuses a file name that is an absolute path instead of saving outside the folder it was given
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of saveProfile reports the default save in the profile's own save directory with a single separator
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of saveProfile reports a single separator for a save into a folder that ends in one
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of saveProfile reports a single separator for a named save into a folder that ends in one
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of saveProfile leaves a name that already ends in .xml with the one suffix
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of saveProfile reports a single separator for a folder with a .. in it
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of saveProfile refuses a file name that is an absolute path instead of saving outside the folder it was given
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of saveProfile writes the application-wide settings to Mudlet.ini as well
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of saveProfile raises for a folder that is not a string
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of saveProfile reports a folder that is not a string ahead of a file name that is not one either
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of saveProfile raises for a folder that is not a string
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of saveProfile reports a folder that is not a string ahead of a file name that is not one either
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the logging functions Tests the functionality of startLogging raises a Lua error when called with no arguments
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the logging functions Tests the functionality of startLogging starts and stops logging, reporting the file it uses
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the logging functions Tests the functionality of startLogging reports, rather than repeats, a state it is already in
@@ -4392,15 +4392,15 @@ fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Te
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of loadReplay ends a replay at a chunk whose length turned negative after loading
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of loadReplay ends a replay at a chunk that grew too long for the buffer after loading
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of loadReplay ends a replay at a chunk whose delay turned negative after loading
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of findItems raises a Lua error when called with no arguments
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of findItems raises a Lua error when given no item type
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of findItems returns nil+msg for an item type it does not know
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of findItems returns an empty table when nothing matches
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of findItems returns the id of a temporary item, which is named after that id
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of findItems raises a Lua error when called with no arguments
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of findItems raises a Lua error when given no item type
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of findItems returns nil+msg for an item type it does not know
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of findItems returns an empty table when nothing matches
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of findItems returns the id of a temporary item, which is named after that id
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of findItems finds items of every kind it accepts
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of findItems matches by exactly the name it was given
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of findItems matches part of a name when not asked for an exact match
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of findItems ignores case when asked to
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of findItems ignores case when asked to
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of insertHTML raises a Lua error when called with no arguments
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of insertHTML inserts the text at the cursor
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of insertHTML inserts the markup verbatim without interpreting it
@@ -4435,38 +4435,38 @@ fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Te
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of denyCurrentSend in a send request handler that expands an alias still stops the command when the alias sends nothing
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of denyCurrentSend in a send request handler that expands an alias stops the command when the alias denies it
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of denyCurrentSend in a send request handler that expands an alias stops the command when the alias leaves the deny to a nested alias
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of isAncestorsActive raises a Lua error when called with no arguments
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of isAncestorsActive raises a Lua error when given no item type
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of isAncestorsActive returns nil+msg for a negative item ID
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of isAncestorsActive returns nil+msg for an item that does not exist
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of isAncestorsActive returns nil+msg for an item type it does not know
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of isAncestorsActive is true for a temporary item, which has no ancestors at all
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of isAncestorsActive raises a Lua error when called with no arguments
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of isAncestorsActive raises a Lua error when given no item type
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of isAncestorsActive returns nil+msg for a negative item ID
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of isAncestorsActive returns nil+msg for an item that does not exist
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of isAncestorsActive returns nil+msg for an item type it does not know
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of isAncestorsActive is true for a temporary item, which has no ancestors at all
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of isAncestorsActive follows the state of a nested item's parent group
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of isAncestorsActive follows the state of a nested alias's parent group
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of isAncestorsActive follows the state of a nested script's parent group
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of isAncestorsActive follows the state of a nested alias's parent group
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of isAncestorsActive follows the state of a nested script's parent group
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of isAncestorsActive follows whether the toolbar a button sits on is shown
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of isAncestorsActive returns nil+msg for an item of any type that does not exist
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of ancestors raises a Lua error when called with no arguments
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of ancestors raises a Lua error when given no item type
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of ancestors returns nil+msg for a negative item ID
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of ancestors returns nil+msg for an item that does not exist
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of ancestors returns nil+msg for an item type it does not know
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of ancestors returns an empty list for a temporary item, which has no ancestors
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of isAncestorsActive returns nil+msg for an item of any type that does not exist
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of ancestors raises a Lua error when called with no arguments
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of ancestors raises a Lua error when given no item type
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of ancestors returns nil+msg for a negative item ID
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of ancestors returns nil+msg for an item that does not exist
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of ancestors returns nil+msg for an item type it does not know
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of ancestors returns an empty list for a temporary item, which has no ancestors
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of ancestors names every group between a nested trigger and the top, innermost first
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of ancestors reports each ancestor's own active state, not the item's
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of ancestors names the group a permanent timer sits in
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of ancestors names the group a permanent alias sits in
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of ancestors names the group a permanent keybind sits in
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of ancestors names the group a permanent script sits in
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of ancestors names the group a permanent timer sits in
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of ancestors names the group a permanent alias sits in
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of ancestors names the group a permanent keybind sits in
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of ancestors names the group a permanent script sits in
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of ancestors names the toolbar a button sits on
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of ancestors calls an offset timer's parent an item, not a group
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of ancestors returns nil+msg for an item of any other type that does not exist
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of ancestors is case insensitive about the item type
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of ancestors calls an offset timer's parent an item, not a group
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of ancestors returns nil+msg for an item of any other type that does not exist
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of ancestors is case insensitive about the item type
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getProfiles lists this profile as loaded, with what it was set up with
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getProfiles lists a profile that is not loaded
 error	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests a profile torn down while its script spins the event loop (describe body)
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getProfileStats reports a count for every kind of item
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getProfileStats counts a temporary item that has just been created
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getProfileStats reports a count for every kind of item
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getProfileStats counts a temporary item that has just been created
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile icon functions Tests the functionality of setProfileIcon raises a Lua error when called with no arguments
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile icon functions Tests the functionality of setProfileIcon returns nil+msg for a blank path
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile icon functions Tests the functionality of setProfileIcon returns nil+msg for a file that is not there
@@ -4879,13 +4879,13 @@ pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of permGro
 pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of permGroup dispatches to the correct underlying function with the documented defaults uses permKey(name, parent, -1, '') for keys
 pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of permGroup dispatches to the correct underlying function with the documented defaults uses permScript(name, parent, '', '') for scripts
 pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of permGroup dispatches to the correct underlying function with the documented defaults defaults a missing parent to the top level
-fail	Other_spec.lua	Tests Other.lua functions Tests the functionality of permGroup the state a new group is created in creates trigger groups enabled
-fail	Other_spec.lua	Tests Other.lua functions Tests the functionality of permGroup the state a new group is created in creates alias groups enabled
-fail	Other_spec.lua	Tests Other.lua functions Tests the functionality of permGroup the state a new group is created in creates key groups enabled
-fail	Other_spec.lua	Tests Other.lua functions Tests the functionality of permGroup the state a new group is created in creates timer groups disabled
-fail	Other_spec.lua	Tests Other.lua functions Tests the functionality of permGroup the state a new group is created in creates script groups disabled
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of permGroup the state a new group is created in creates trigger groups enabled
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of permGroup the state a new group is created in creates alias groups enabled
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of permGroup the state a new group is created in creates key groups enabled
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of permGroup the state a new group is created in creates timer groups disabled
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of permGroup the state a new group is created in creates script groups disabled
 pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of permGroup reports failure instead of raising when creation fails returns false when the parent group does not exist
-fail	Other_spec.lua	Tests Other.lua functions Tests the functionality of permGroup reports failure instead of raising when creation fails returns the underlying error message alongside false
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of permGroup reports failure instead of raising when creation fails returns the underlying error message alongside false
 pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of permGroup reports success returns true when the underlying creation succeeds
 pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of permGroup error handling should raise an error if name is not a string
 pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of permGroup error handling should raise an error if name is nil
@@ -4964,46 +4964,50 @@ pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of deleteM
 pass	Other_spec.lua	Tests Other.lua functions Tests timeframe Should immediately set variable to true
 pass	Other_spec.lua	Tests Other.lua functions Tests timeframe Should accept nil for nil_time param
 pass	Other_spec.lua	Tests Other.lua functions Tests timeframe Should immediately set variable to nil
-fail	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family createStopWatch returns a numeric id and autostarts by default
-fail	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family createStopWatch does not autostart when given a name (string form)
-fail	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family createStopWatch honours an explicit autostart boolean
-fail	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family createStopWatch errors on an unsupported first argument type
+pass	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family createStopWatch returns a numeric id and autostarts by default
+pass	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family createStopWatch does not autostart when given a name (string form)
+pass	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family createStopWatch honours an explicit autostart boolean
+pass	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family createStopWatch errors on an unsupported first argument type
 pass	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family createStopWatch refuses to create a second stopwatch with an existing name
-fail	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family createStopWatch hands out the lowest free id, reusing one freed by deleteStopWatch
-fail	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family getStopWatchTime and adjustStopWatch adjustStopWatch shifts the elapsed time of a stopped stopwatch deterministically
-fail	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family getStopWatchTime and adjustStopWatch adjustStopWatch keeps adjustments whose milliseconds exceed a 32-bit integer
-fail	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family getStopWatchTime and adjustStopWatch adjustStopWatch shifts a running stopwatch by a large amount as well
-fail	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family getStopWatchTime and adjustStopWatch adjustStopWatch clamps a stopped stopwatch to the time it can hold
-fail	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family getStopWatchTime and adjustStopWatch adjustStopWatch clamps a running stopwatch to the time it can hold
-fail	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family getStopWatchTime and adjustStopWatch adjustStopWatch refuses an adjustment beyond the whole range
-fail	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family getStopWatchTime and adjustStopWatch getStopWatchTime resolves a stopwatch by its name
+pass	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family createStopWatch hands out the lowest free id, reusing one freed by deleteStopWatch
+pass	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family getStopWatchTime and adjustStopWatch adjustStopWatch shifts the elapsed time of a stopped stopwatch deterministically
+pass	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family getStopWatchTime and adjustStopWatch adjustStopWatch keeps adjustments whose milliseconds exceed a 32-bit integer
+pass	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family getStopWatchTime and adjustStopWatch adjustStopWatch shifts a running stopwatch by a large amount as well
+pass	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family getStopWatchTime and adjustStopWatch adjustStopWatch clamps a stopped stopwatch to the time it can hold
+pass	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family getStopWatchTime and adjustStopWatch adjustStopWatch clamps a running stopwatch to the time it can hold
+pass	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family getStopWatchTime and adjustStopWatch adjustStopWatch refuses an adjustment beyond the whole range
+pass	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family getStopWatchTime and adjustStopWatch getStopWatchTime resolves a stopwatch by its name
 pass	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family getStopWatchTime and adjustStopWatch returns nil and a message for an unknown numeric id
 pass	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family getStopWatchTime and adjustStopWatch returns nil and a message for an unknown name
-fail	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family getStopWatchTime and adjustStopWatch errors when the first argument is neither number nor string
-fail	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family start, stop and reset stopStopWatch returns the elapsed time and freezes it
-fail	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family start, stop and reset resetStopWatch zeroes a stopped, initialised stopwatch
+pass	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family getStopWatchTime and adjustStopWatch errors when the first argument is neither number nor string
+pass	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family start, stop and reset stopStopWatch returns the elapsed time and freezes it
+pass	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family start, stop and reset resetStopWatch zeroes a stopped, initialised stopwatch
 pass	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family start, stop and reset startStopWatch on an unknown id returns nil and a message
-fail	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family setStopWatchName renames a stopwatch identified by id
-fail	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family setStopWatchName returns nil and a message when renaming an unknown id
-fail	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family setStopWatchPersistence marks a stopwatch persistent and this is reflected in getStopWatches
-fail	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family setStopWatchPersistence returns nil and a message for an unknown id
-fail	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family getStopWatchBrokenDownTime returns a table broken down into days/hours/minutes/seconds
-fail	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family getStopWatchBrokenDownTime returns nil and a message for an unknown id
-fail	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family getStopWatchBrokenDownTime flags negative elapsed time with the negative field
-fail	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family deleteStopWatch removes a stopwatch so it can no longer be read back
+pass	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family setStopWatchName renames a stopwatch identified by id
+pass	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family setStopWatchName returns nil and a message when renaming an unknown id
+pass	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family setStopWatchPersistence marks a stopwatch persistent and this is reflected in getStopWatches
+pass	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family setStopWatchPersistence returns nil and a message for an unknown id
+pass	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family getStopWatchBrokenDownTime returns a table broken down into days/hours/minutes/seconds
+pass	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family getStopWatchBrokenDownTime returns nil and a message for an unknown id
+pass	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family getStopWatchBrokenDownTime flags negative elapsed time with the negative field
+pass	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family deleteStopWatch removes a stopwatch so it can no longer be read back
 pass	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family deleteStopWatch returns nil and a message for an unknown id
-fail	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family naming a stopwatch instead of giving its id startStopWatch and stopStopWatch both take a name
-fail	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family naming a stopwatch instead of giving its id setStopWatchName renames the stopwatch that currently has that name
-fail	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family naming a stopwatch instead of giving its id getStopWatchBrokenDownTime takes a name
-fail	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family naming a stopwatch instead of giving its id says which name it could not find
-fail	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family starting a stopwatch that is already running keeps the elapsed time when asked not to reset
-fail	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family starting a stopwatch that is already running throws the elapsed time away when not asked to keep it
-fail	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family starting a stopwatch that is already running refuses a second start that would keep the elapsed time
-fail	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family starting a stopwatch that is already running refuses to stop one that is already stopped
-error	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family the exact refusals (describe body)
-fail	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family the empty name finds nothing when every stopwatch has a name
-fail	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family the empty name reaches the one unnamed stopwatch
-fail	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family getStopWatches reports name, running, persistent and elapsed time for each stopwatch
+pass	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family naming a stopwatch instead of giving its id startStopWatch and stopStopWatch both take a name
+pass	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family naming a stopwatch instead of giving its id setStopWatchName renames the stopwatch that currently has that name
+pass	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family naming a stopwatch instead of giving its id getStopWatchBrokenDownTime takes a name
+pass	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family naming a stopwatch instead of giving its id says which name it could not find
+pass	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family starting a stopwatch that is already running keeps the elapsed time when asked not to reset
+pass	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family starting a stopwatch that is already running throws the elapsed time away when not asked to keep it
+pass	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family starting a stopwatch that is already running refuses a second start that would keep the elapsed time
+pass	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family starting a stopwatch that is already running refuses to stop one that is already stopped
+pass	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family the exact refusals reset, start and rename name an id with no stopwatch
+pass	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family the exact refusals say by id when a stopwatch was already reset or stopped
+pass	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family the exact refusals say by name when a stopwatch was already running or reset
+pass	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family the exact refusals setStopWatchName refuses a name another stopwatch has, by id or by name
+pass	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family the exact refusals setStopWatchName to the name a stopwatch already has is no change, and fine
+pass	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family the empty name finds nothing when every stopwatch has a name
+pass	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family the empty name reaches the one unnamed stopwatch
+pass	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family getStopWatches reports name, running, persistent and elapsed time for each stopwatch
 fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips returns a table of the current configuration when called with no arguments
 fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips answers true from the table form when every key was applied
 fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips names each refused key from the table form and still applies the rest
@@ -5116,7 +5120,7 @@ pass	Other_spec.lua	Tests the timer API Tests the functionality of tempTimer err
 pass	Other_spec.lua	Tests the timer API Tests the functionality of tempTimer errors when the delay is not a number
 pass	Other_spec.lua	Tests the timer API Tests the functionality of tempTimer errors when the body is neither a string nor a function
 fail	Other_spec.lua	Tests the timer API Tests the functionality of tempTimer returns -1 and a message when the code does not compile
-fail	Other_spec.lua	Tests the timer API Tests the functionality of tempTimer permTimer gives the reason a body does not compile as plain text
+pass	Other_spec.lua	Tests the timer API Tests the functionality of tempTimer permTimer gives the reason a body does not compile as plain text
 pass	Other_spec.lua	Tests the timer API Tests the functionality of tempTimer errors for a negative delay
 fail	Other_spec.lua	Tests the timer API Tests the functionality of tempTimer errors for a delay of a day or more, which wraps around to zero
 fail	Other_spec.lua	Tests the timer API Tests the functionality of tempTimer errors for a delay that only rounds up onto the day
@@ -5131,8 +5135,8 @@ fail	Other_spec.lua	Tests the timer API Tests the functionality of tempTimer rep
 fail	Other_spec.lua	Tests the timer API Tests the functionality of tempTimer runs a timer scheduled from inside another timer
 pass	Other_spec.lua	Tests the timer API Tests the functionality of killTimer errors when called without an argument
 pass	Other_spec.lua	Tests the timer API Tests the functionality of killTimer returns false when nothing of that name exists
-fail	Other_spec.lua	Tests the timer API Tests the functionality of killTimer returns false for a permanent timer, which cannot be killed
-fail	Other_spec.lua	Tests the timer API Tests the functionality of killTimer finds a temporary timer behind a same-named permanent one
+pass	Other_spec.lua	Tests the timer API Tests the functionality of killTimer returns false for a permanent timer, which cannot be killed
+pass	Other_spec.lua	Tests the timer API Tests the functionality of killTimer finds a temporary timer behind a same-named permanent one
 fail	Other_spec.lua	Tests the timer API Tests the functionality of killTimer with temporary timers inside a package leaves them to their package, under their name or the id they were made with
 fail	Other_spec.lua	Tests the timer API Tests the functionality of killTimer returns false the second time, as the timer is already dead
 fail	Other_spec.lua	Tests the timer API Tests the functionality of killTimer returns false for a one-shot timer that has already fired
@@ -5142,68 +5146,68 @@ fail	Other_spec.lua	Tests the timer API Tests the functionality of killTimer kil
 pass	Other_spec.lua	Tests the timer API Tests the functionality of remainingTime errors when given something that is neither a number nor a string
 pass	Other_spec.lua	Tests the timer API Tests the functionality of remainingTime returns nil and a message for a number that is not a timer id
 pass	Other_spec.lua	Tests the timer API Tests the functionality of remainingTime returns nil and a message for a name that is not a timer
-fail	Other_spec.lua	Tests the timer API Tests the functionality of remainingTime returns nil and a message for an inactive timer
+pass	Other_spec.lua	Tests the timer API Tests the functionality of remainingTime returns nil and a message for an inactive timer
 pass	Other_spec.lua	Tests the timer API Tests the functionality of remainingTime reports the time left on a pending temporary timer in seconds
 pass	Other_spec.lua	Tests the timer API Tests the functionality of remainingTime resolves a running temporary timer by its name, which is its id
-fail	Other_spec.lua	Tests the timer API Tests the functionality of remainingTime resolves a running permanent timer by name
+pass	Other_spec.lua	Tests the timer API Tests the functionality of remainingTime resolves a running permanent timer by name
 pass	Other_spec.lua	Tests the timer API Tests the functionality of permTimer with enableTimer and disableTimer errors when the parent group does not exist
-fail	Other_spec.lua	Tests the timer API Tests the functionality of permTimer with enableTimer and disableTimer errors when the code does not compile
+pass	Other_spec.lua	Tests the timer API Tests the functionality of permTimer with enableTimer and disableTimer errors when the code does not compile
 pass	Other_spec.lua	Tests the timer API Tests the functionality of permTimer with enableTimer and disableTimer errors when the interval is missing
-fail	Other_spec.lua	Tests the timer API Tests the functionality of permTimer with enableTimer and disableTimer errors for a negative interval, creating nothing
-fail	Other_spec.lua	Tests the timer API Tests the functionality of permTimer with enableTimer and disableTimer errors for an interval that only rounds up onto the day, creating nothing
+pass	Other_spec.lua	Tests the timer API Tests the functionality of permTimer with enableTimer and disableTimer errors for a negative interval, creating nothing
+pass	Other_spec.lua	Tests the timer API Tests the functionality of permTimer with enableTimer and disableTimer errors for an interval that only rounds up onto the day, creating nothing
 pass	Other_spec.lua	Tests the timer API Tests the functionality of permTimer with enableTimer and disableTimer enableTimer and disableTimer error when called without a name
-fail	Other_spec.lua	Tests the timer API Tests the functionality of permTimer with enableTimer and disableTimer reports whether a timer of that name was found
+pass	Other_spec.lua	Tests the timer API Tests the functionality of permTimer with enableTimer and disableTimer reports whether a timer of that name was found
 fail	Other_spec.lua	Tests the timer API Tests the functionality of permTimer with enableTimer and disableTimer does not fire while it is disabled
 fail	Other_spec.lua	Tests the timer API Tests the functionality of permTimer with enableTimer and disableTimer fires once enabled
 fail	Other_spec.lua	Tests the timer API Tests the functionality of permTimer with enableTimer and disableTimer stops firing again once disabled
 fail	Other_spec.lua	Tests the timer API Tests the functionality of permTimer with enableTimer and disableTimer does not run with a time of zero
 fail	Other_spec.lua	Tests the timer API Tests the functionality of permTimer with enableTimer and disableTimer still fires an offset timer with a time of zero, once per firing of its parent
 fail	Other_spec.lua	Tests the timer API Tests the functionality of permTimer with enableTimer and disableTimer does not run with a time of zero when a package brings it in switched on
-fail	Other_spec.lua	Tests the timer API Tests exists and isActive for timers both return nil and a message for an unknown item type
-fail	Other_spec.lua	Tests the timer API Tests exists and isActive for timers both return nil and a message for a negative id
+pass	Other_spec.lua	Tests the timer API Tests exists and isActive for timers both return nil and a message for an unknown item type
+pass	Other_spec.lua	Tests the timer API Tests exists and isActive for timers both return nil and a message for a negative id
 pass	Other_spec.lua	Tests the timer API Tests exists and isActive for timers exists counts a temporary timer by id and by name
-fail	Other_spec.lua	Tests the timer API Tests exists and isActive for timers exists counts every permanent timer sharing a name
-fail	Other_spec.lua	Tests the timer API Tests exists and isActive for timers isActive follows the enabled state of a permanent timer
-fail	Other_spec.lua	Tests the timer API Tests exists and isActive for timers isActive only reports a timer inside a disabled group as active when ancestors are not checked
+pass	Other_spec.lua	Tests the timer API Tests exists and isActive for timers exists counts every permanent timer sharing a name
+pass	Other_spec.lua	Tests the timer API Tests exists and isActive for timers isActive follows the enabled state of a permanent timer
+pass	Other_spec.lua	Tests the timer API Tests exists and isActive for timers isActive only reports a timer inside a disabled group as active when ancestors are not checked
 pass	Other_spec.lua	Tests the script API Tests the functionality of permScript errors when the name is missing
 pass	Other_spec.lua	Tests the script API Tests the functionality of permScript errors when the parent group does not exist
 pass	Other_spec.lua	Tests the script API Tests the functionality of permScript errors when the code does not parse
-fail	Other_spec.lua	Tests the script API Tests the functionality of permScript creates nothing when the body parses but raises when it is run
-fail	Other_spec.lua	Tests the script API Tests the functionality of permScript reports a body that raises as plain text, and not as a syntax error
-fail	Other_spec.lua	Tests the script API Tests the functionality of permScript gives back a raised message that is itself escaped markup as it was raised
-fail	Other_spec.lua	Tests the script API Tests the functionality of permScript reports the type when the body raises something other than a string
-fail	Other_spec.lua	Tests the script API Tests the functionality of permScript creates a script whose body runs immediately
-fail	Other_spec.lua	Tests the script API Tests the functionality of permScript creates a script inside a group
+pass	Other_spec.lua	Tests the script API Tests the functionality of permScript creates nothing when the body parses but raises when it is run
+pass	Other_spec.lua	Tests the script API Tests the functionality of permScript reports a body that raises as plain text, and not as a syntax error
+pass	Other_spec.lua	Tests the script API Tests the functionality of permScript gives back a raised message that is itself escaped markup as it was raised
+pass	Other_spec.lua	Tests the script API Tests the functionality of permScript reports the type when the body raises something other than a string
+pass	Other_spec.lua	Tests the script API Tests the functionality of permScript creates a script whose body runs immediately
+pass	Other_spec.lua	Tests the script API Tests the functionality of permScript creates a script inside a group
 pass	Other_spec.lua	Tests the script API Tests the functionality of getScript errors when called without a name
-fail	Other_spec.lua	Tests the script API Tests the functionality of getScript returns -1 and a message for a script that does not exist
-fail	Other_spec.lua	Tests the script API Tests the functionality of getScript returns -1 and a message for a position that does not exist
-fail	Other_spec.lua	Tests the script API Tests the functionality of getScript returns -1 and a message for position zero, as positions start at one
-fail	Other_spec.lua	Tests the script API Tests the functionality of getScript returns the code and the id of the script
-fail	Other_spec.lua	Tests the script API Tests the functionality of getScript reads the script at the requested position when several share a name
+pass	Other_spec.lua	Tests the script API Tests the functionality of getScript returns -1 and a message for a script that does not exist
+pass	Other_spec.lua	Tests the script API Tests the functionality of getScript returns -1 and a message for a position that does not exist
+pass	Other_spec.lua	Tests the script API Tests the functionality of getScript returns -1 and a message for position zero, as positions start at one
+pass	Other_spec.lua	Tests the script API Tests the functionality of getScript returns the code and the id of the script
+pass	Other_spec.lua	Tests the script API Tests the functionality of getScript reads the script at the requested position when several share a name
 pass	Other_spec.lua	Tests the script API Tests the functionality of setScript errors for a script name that does not exist
 pass	Other_spec.lua	Tests the script API Tests the functionality of setScript errors for an empty name
-fail	Other_spec.lua	Tests the script API Tests the functionality of setScript errors for position zero, as positions start at one
-fail	Other_spec.lua	Tests the script API Tests the functionality of setScript errors when the code is not a string
-fail	Other_spec.lua	Tests the script API Tests the functionality of setScript replaces the code, returns the id and runs the new body
-fail	Other_spec.lua	Tests the script API Tests the functionality of setScript rejects code that does not parse before touching the script
-fail	Other_spec.lua	Tests the script API Tests the functionality of setScript puts the previous code back when the new body raises as it is run
-fail	Other_spec.lua	Tests the script API Tests the functionality of setScript reports a body that raises as plain text, and not as a syntax error
-fail	Other_spec.lua	Tests the script API Tests the functionality of setScript sets the script at the requested position when several share a name
+pass	Other_spec.lua	Tests the script API Tests the functionality of setScript errors for position zero, as positions start at one
+pass	Other_spec.lua	Tests the script API Tests the functionality of setScript errors when the code is not a string
+pass	Other_spec.lua	Tests the script API Tests the functionality of setScript replaces the code, returns the id and runs the new body
+pass	Other_spec.lua	Tests the script API Tests the functionality of setScript rejects code that does not parse before touching the script
+pass	Other_spec.lua	Tests the script API Tests the functionality of setScript puts the previous code back when the new body raises as it is run
+pass	Other_spec.lua	Tests the script API Tests the functionality of setScript reports a body that raises as plain text, and not as a syntax error
+pass	Other_spec.lua	Tests the script API Tests the functionality of setScript sets the script at the requested position when several share a name
 pass	Other_spec.lua	Tests the script API Tests the functionality of appendScript errors when the name is not a string
 pass	Other_spec.lua	Tests the script API Tests the functionality of appendScript errors when the code is not a string
 pass	Other_spec.lua	Tests the script API Tests the functionality of appendScript errors when the position is not a number
-fail	Other_spec.lua	Tests the script API Tests the functionality of appendScript errors instead of creating anything when the script does not exist
-fail	Other_spec.lua	Tests the script API Tests the functionality of appendScript names the position it was given when no script is there
-fail	Other_spec.lua	Tests the script API Tests the functionality of appendScript adds the new code on a line of its own after the existing code
-fail	Other_spec.lua	Tests the script API Tests the functionality of appendScript appends to the first script of that name when no position is given
-fail	Other_spec.lua	Tests the script API Tests the functionality of appendScript appends to the script at the requested position when several share a name
-fail	Other_spec.lua	Tests the script API Tests the functionality of appendScript still separates with a newline when the script it appends to is empty
-fail	Other_spec.lua	Tests the script API Tests the functionality of appendScript runs the appended code
+pass	Other_spec.lua	Tests the script API Tests the functionality of appendScript errors instead of creating anything when the script does not exist
+pass	Other_spec.lua	Tests the script API Tests the functionality of appendScript names the position it was given when no script is there
+pass	Other_spec.lua	Tests the script API Tests the functionality of appendScript adds the new code on a line of its own after the existing code
+pass	Other_spec.lua	Tests the script API Tests the functionality of appendScript appends to the first script of that name when no position is given
+pass	Other_spec.lua	Tests the script API Tests the functionality of appendScript appends to the script at the requested position when several share a name
+pass	Other_spec.lua	Tests the script API Tests the functionality of appendScript still separates with a newline when the script it appends to is empty
+pass	Other_spec.lua	Tests the script API Tests the functionality of appendScript runs the appended code
 pass	Other_spec.lua	Tests the script API Tests the functionality of enableScript and disableScript error when called without a name
-fail	Other_spec.lua	Tests the script API Tests the functionality of enableScript and disableScript return nil and a message when no script of that name exists
-fail	Other_spec.lua	Tests the script API Tests the functionality of enableScript and disableScript toggle the active state a script reports through isActive
-fail	Other_spec.lua	Tests the script API Tests the functionality of enableScript and disableScript toggle every script sharing a name, not just the first
-fail	Other_spec.lua	Tests the script API Tests the functionality of enableScript and disableScript do not disturb a differently named script
+pass	Other_spec.lua	Tests the script API Tests the functionality of enableScript and disableScript return nil and a message when no script of that name exists
+pass	Other_spec.lua	Tests the script API Tests the functionality of enableScript and disableScript toggle the active state a script reports through isActive
+pass	Other_spec.lua	Tests the script API Tests the functionality of enableScript and disableScript toggle every script sharing a name, not just the first
+pass	Other_spec.lua	Tests the script API Tests the functionality of enableScript and disableScript do not disturb a differently named script
 pass	Other_spec.lua	Tests the script API Tests the functionality of speedwalktimer Should send the head of the walklist and shorten it
 pass	Other_spec.lua	Tests the script API Tests the functionality of speedwalktimer Should arm a timer for the rest of the walklist
 pass	Other_spec.lua	Tests the script API Tests the functionality of speedwalktimer Should raise sysSpeedwalkFinished on the last step
@@ -5231,15 +5235,15 @@ pass	Other_spec.lua	Tests that raiseEvent hands strings over unchanged keeps tex
 pass	Other_spec.lua	Tests that raiseEvent hands strings over unchanged keeps NULs and bytes that are not UTF-8
 pass	Other_spec.lua	Tests that raiseEvent hands numbers over unchanged keeps whole numbers, fractions and the largest exact integers
 pass	Other_spec.lua	Tests that raiseEvent hands numbers over unchanged keeps infinities and NaN
-fail	Package_spec.lua	Tests the functionality of installPackage raises a Lua error when called with no arguments
-fail	Package_spec.lua	Tests the functionality of installPackage raises the same argument error for a table or boolean as its siblings do
+pass	Package_spec.lua	Tests the functionality of installPackage raises a Lua error when called with no arguments
+pass	Package_spec.lua	Tests the functionality of installPackage raises the same argument error for a table or boolean as its siblings do
 fail	Package_spec.lua	Tests the functionality of installPackage returns nil+msg when given an empty path
 fail	Package_spec.lua	Tests the functionality of installPackage returns nil+msg for a file that is not there
 fail	Package_spec.lua	Tests the functionality of installPackage returns nil+msg for a file that is not a zip archive
 fail	Package_spec.lua	Tests the functionality of installPackage leaves nothing of a refused archive in a folder that was already in the profile
 fail	Package_spec.lua	Tests the functionality of installPackage installs a package over a folder of its name that was left in the profile
 pending	Package_spec.lua	Tests the functionality of installPackage keeps the links, empty folders and permissions of a folder it installs over, and uninstalls without following the links
-fail	Package_spec.lua	Tests the functionality of installPackage does not read in another package's file left in the folder it installs over
+pass	Package_spec.lua	Tests the functionality of installPackage does not read in another package's file left in the folder it installs over
 fail	Package_spec.lua	Tests the functionality of installPackage does not read in another package's file left in a module's folder when the module is reloaded
 fail	Package_spec.lua	Tests the functionality of installPackage refuses an archive with a file where the folder it installs over has a folder
 pending	Package_spec.lua	Tests the functionality of installPackage installs a folder of the archive through a folder in the way that links to another filesystem
@@ -5253,40 +5257,40 @@ fail	Package_spec.lua	Tests the functionality of installPackage refuses an archi
 fail	Package_spec.lua	Tests the functionality of installPackage hands a script the reason instead of announcing it on the main console
 fail	Package_spec.lua	Tests the functionality of installPackage waits out a profile save and hands a script the real answer
 fail	Package_spec.lua	Tests the functionality of installPackage does not announce an install asked for during a profile save as a success
-fail	Package_spec.lua	Tests the functionality of installPackage runs nothing else in the middle of the script that is waiting out a profile save
+pass	Package_spec.lua	Tests the functionality of installPackage runs nothing else in the middle of the script that is waiting out a profile save
 fail	Package_spec.lua	Tests the functionality of installPackage hands the script that is waiting out a profile save no other background task's completion
-fail	Package_spec.lua	Tests the functionality of installPackage with the fixture package installed unpacks the package into the profile and runs its contents
-fail	Package_spec.lua	Tests the functionality of installPackage with the fixture package installed raises sysInstall and sysInstallPackage once the install is complete
+pass	Package_spec.lua	Tests the functionality of installPackage with the fixture package installed unpacks the package into the profile and runs its contents
+pass	Package_spec.lua	Tests the functionality of installPackage with the fixture package installed raises sysInstall and sysInstallPackage once the install is complete
 fail	Package_spec.lua	Tests the functionality of installPackage with the fixture package installed refuses to install a package that is already installed
-fail	Package_spec.lua	Tests the functionality of installPackage answers a package whose Lua all works with a bare true
-fail	Package_spec.lua	Tests the functionality of installPackage unpacks a folder of resources that ships with a package
-fail	Package_spec.lua	Tests the functionality of installPackage names a package after its file when the archive has no config.lua
+pass	Package_spec.lua	Tests the functionality of installPackage answers a package whose Lua all works with a bare true
+pass	Package_spec.lua	Tests the functionality of installPackage unpacks a folder of resources that ships with a package
+pass	Package_spec.lua	Tests the functionality of installPackage names a package after its file when the archive has no config.lua
 fail	Package_spec.lua	Tests the functionality of installPackage installs a package from a plain XML file
-fail	Package_spec.lua	Tests the functionality of uninstallPackage raises a Lua error when called with no arguments
-fail	Package_spec.lua	Tests the functionality of uninstallPackage returns nil and says so for a package that is not installed
+pass	Package_spec.lua	Tests the functionality of uninstallPackage raises a Lua error when called with no arguments
+pass	Package_spec.lua	Tests the functionality of uninstallPackage returns nil and says so for a package that is not installed
 fail	Package_spec.lua	Tests the functionality of uninstallPackage removes the package, its items and its folder, and raises the uninstall events
 fail	Package_spec.lua	Tests the functionality of uninstallPackage still describes the package while its uninstall is being announced
 fail	Package_spec.lua	Tests the functionality of getPackages returns a table of the installed packages
 pass	Package_spec.lua	Tests the functionality of getPackages has no mpkg in a test profile, which would upgrade itself mid-run
 fail	Package_spec.lua	Tests the package info accessors Tests the functionality of getPackageInfo raises a Lua error when the package name is not a string
 fail	Package_spec.lua	Tests the package info accessors Tests the functionality of getPackageInfo raises a Lua error when the requested field is not a string
-fail	Package_spec.lua	Tests the package info accessors Tests the functionality of getPackageInfo returns everything the package's config.lua declared
-fail	Package_spec.lua	Tests the package info accessors Tests the functionality of getPackageInfo returns a single field when one is named
-fail	Package_spec.lua	Tests the package info accessors Tests the functionality of getPackageInfo returns an empty string for a field the package does not have
+pass	Package_spec.lua	Tests the package info accessors Tests the functionality of getPackageInfo returns everything the package's config.lua declared
+pass	Package_spec.lua	Tests the package info accessors Tests the functionality of getPackageInfo returns a single field when one is named
+pass	Package_spec.lua	Tests the package info accessors Tests the functionality of getPackageInfo returns an empty string for a field the package does not have
 fail	Package_spec.lua	Tests the package info accessors Tests the functionality of getPackageInfo returns an empty table for a package that is not installed
 fail	Package_spec.lua	Tests the package info accessors Tests the functionality of setPackageInfo raises a Lua error when called with no arguments
 fail	Package_spec.lua	Tests the package info accessors Tests the functionality of setPackageInfo raises a Lua error when the value is missing
-fail	Package_spec.lua	Tests the package info accessors Tests the functionality of setPackageInfo round-trips a value through getPackageInfo
-fail	Package_spec.lua	Tests the package info accessors Tests the functionality of setPackageInfo adds a field the package did not declare
+pass	Package_spec.lua	Tests the package info accessors Tests the functionality of setPackageInfo round-trips a value through getPackageInfo
+pass	Package_spec.lua	Tests the package info accessors Tests the functionality of setPackageInfo adds a field the package did not declare
 fail	Package_spec.lua	Tests the package info accessors Tests the functionality of setPackageInfo returns nil+msg for a package that is not installed
 fail	Package_spec.lua	Tests the package info accessors Tests the functionality of setPackageInfo returns nil+msg for the name the package is installed under
-fail	Package_spec.lua	Tests the package info accessors Tests the functionality of setPackageInfo accepts the name the package is installed under for a package with no config.lua
-fail	Package_spec.lua	Tests the package info accessors Tests the functionality of setPackageInfo accepts the name the package is installed under in place of the one its config.lua wrote
-fail	Package_spec.lua	Tests the package info accessors Tests the functionality of setPackageInfo lets a package's own script describe it while the package is being read in
-fail	Package_spec.lua	Tests the functionality of installModule raises a Lua error when called with no arguments
+pass	Package_spec.lua	Tests the package info accessors Tests the functionality of setPackageInfo accepts the name the package is installed under for a package with no config.lua
+pass	Package_spec.lua	Tests the package info accessors Tests the functionality of setPackageInfo accepts the name the package is installed under in place of the one its config.lua wrote
+pass	Package_spec.lua	Tests the package info accessors Tests the functionality of setPackageInfo lets a package's own script describe it while the package is being read in
+pass	Package_spec.lua	Tests the functionality of installModule raises a Lua error when called with no arguments
 fail	Package_spec.lua	Tests the functionality of installModule returns nil+msg for a file that is not there
 fail	Package_spec.lua	Tests the functionality of installModule waits out a profile save and hands a script the real answer
-fail	Package_spec.lua	Tests the functionality of installModule with the fixture module installed installs the module, unpacks it and runs its contents
+pass	Package_spec.lua	Tests the functionality of installModule with the fixture module installed installs the module, unpacks it and runs its contents
 fail	Package_spec.lua	Tests the functionality of installModule with the fixture module installed raises sysInstall and sysLuaInstallModule
 fail	Package_spec.lua	Tests the functionality of installModule with the fixture module installed refuses to install a module that is already installed
 fail	Package_spec.lua	Tests the functionality of uninstallModule raises a Lua error when called with no arguments
@@ -5294,16 +5298,16 @@ fail	Package_spec.lua	Tests the functionality of uninstallModule returns false f
 fail	Package_spec.lua	Tests the functionality of uninstallModule removes the module, its items and its folder, and raises the uninstall events
 pass	Package_spec.lua	Tests the functionality of getModules returns a table of the installed modules
 fail	Package_spec.lua	Tests the module accessors Tests the functionality of getModuleInfo raises a Lua error when the module name is not a string
-fail	Package_spec.lua	Tests the module accessors Tests the functionality of getModuleInfo returns everything the module's config.lua declared
-fail	Package_spec.lua	Tests the module accessors Tests the functionality of getModuleInfo returns a single field when one is named
+pass	Package_spec.lua	Tests the module accessors Tests the functionality of getModuleInfo returns everything the module's config.lua declared
+pass	Package_spec.lua	Tests the module accessors Tests the functionality of getModuleInfo returns a single field when one is named
 fail	Package_spec.lua	Tests the module accessors Tests the functionality of getModuleInfo returns an empty table for a module that is not installed
 fail	Package_spec.lua	Tests the module accessors Tests the functionality of setModuleInfo raises a Lua error when the value is missing
-fail	Package_spec.lua	Tests the module accessors Tests the functionality of setModuleInfo round-trips a value through getModuleInfo
+pass	Package_spec.lua	Tests the module accessors Tests the functionality of setModuleInfo round-trips a value through getModuleInfo
 fail	Package_spec.lua	Tests the module accessors Tests the functionality of setModuleInfo returns nil+msg for a module that is not installed
 fail	Package_spec.lua	Tests the module accessors Tests the functionality of setModuleInfo returns nil+msg for the name the module is installed under
-fail	Package_spec.lua	Tests the module accessors Tests the functionality of setModuleInfo accepts the name the module is installed under for a module with no config.lua
+pass	Package_spec.lua	Tests the module accessors Tests the functionality of setModuleInfo accepts the name the module is installed under for a module with no config.lua
 fail	Package_spec.lua	Tests the module accessors Tests the functionality of setModuleInfo accepts the name the module is installed under in place of the one its config.lua wrote
-fail	Package_spec.lua	Tests the module accessors Tests the functionality of setModuleInfo lets a module's own script describe it while the module is being read in
+pass	Package_spec.lua	Tests the module accessors Tests the functionality of setModuleInfo lets a module's own script describe it while the module is being read in
 fail	Package_spec.lua	Tests the module accessors Tests the functionality of getModulePath returns the file the module was installed from
 fail	Package_spec.lua	Tests the module accessors Tests the functionality of getModulePriority reports the default priority of a freshly installed module
 fail	Package_spec.lua	Tests the module accessors Tests the functionality of getModulePriority returns nil+msg for a module that is not installed
@@ -5322,10 +5326,10 @@ fail	Package_spec.lua	Tests the module accessors Tests the functionality of getM
 fail	Package_spec.lua	Tests the module accessors Tests saving a profile that has a module to write writes the synced module out again
 fail	Package_spec.lua	Tests the module accessors Tests saving a profile that has a module to write skips a module whose XML never loaded, while writing one that did (#8696)
 fail	Package_spec.lua	Tests installing a package whose scripts hold encoded control characters decodes a U+FFFC followed by a control picture back into the control character
-fail	Package_spec.lua	Tests installing a package whose scripts hold encoded control characters leaves a control picture with no U+FFFC before it as it is
+pass	Package_spec.lua	Tests installing a package whose scripts hold encoded control characters leaves a control picture with no U+FFFC before it as it is
 fail	Package_spec.lua	Tests the functionality of reloadModule raises a Lua error when called with no arguments
 fail	Package_spec.lua	Tests the functionality of reloadModule returns nil and a message, and does nothing, for a module that is not installed
-fail	Package_spec.lua	Tests the functionality of reloadModule with the fixture module installed runs the module's scripts again
+pass	Package_spec.lua	Tests the functionality of reloadModule with the fixture module installed runs the module's scripts again
 fail	Package_spec.lua	Tests the functionality of reloadModule with the fixture module installed returns true for a reload it carries out
 fail	Package_spec.lua	Tests the functionality of reloadModule with the fixture module installed keeps the module's items and returns why when its file cannot be read
 fail	Package_spec.lua	Tests the functionality of reloadModule with the fixture module installed returns why straight away when its file cannot be read while a save is running
@@ -5337,13 +5341,13 @@ fail	Package_spec.lua	Tests the functionality of reloadModule with the fixture m
 fail	Package_spec.lua	Tests the functionality of reloadModule returns true and what went wrong for a module whose scripts do not work
 fail	Package_spec.lua	Tests the functionality of reloadModule says on the console what went wrong in a module whose reload was put off by a save
 fail	Package_spec.lua	Tests reading the priority of a module that has been uninstalled stops answering for it, even though the priority it was given is remembered
-fail	Package_spec.lua	Tests a package that uninstalls itself survives a package uninstalling itself from its own event handler
-fail	Package_spec.lua	Tests what a package that uninstalls itself mid-pass can still see stops counting its own trigger once its trigger has asked for the uninstall
-fail	Package_spec.lua	Tests what a package that uninstalls itself mid-pass can still see stops counting its own script once its event handler has asked for the uninstall
-fail	Package_spec.lua	Tests what a package that uninstalls itself mid-pass can still see stops counting its own alias and timer once its alias has asked for the uninstall
+pass	Package_spec.lua	Tests a package that uninstalls itself survives a package uninstalling itself from its own event handler
+pass	Package_spec.lua	Tests what a package that uninstalls itself mid-pass can still see stops counting its own trigger once its trigger has asked for the uninstall
+pass	Package_spec.lua	Tests what a package that uninstalls itself mid-pass can still see stops counting its own script once its event handler has asked for the uninstall
+pass	Package_spec.lua	Tests what a package that uninstalls itself mid-pass can still see stops counting its own alias and timer once its alias has asked for the uninstall
 fail	Package_spec.lua	Tests what a package that uninstalls itself mid-pass can still see does not kill a temporary trigger group its package has just queued for removal
 fail	Package_spec.lua	Tests a package that uninstalls itself while it is being installed stays up, finishes the install, and is gone again afterwards
-fail	Package_spec.lua	Tests a package that uninstalls itself while it is being installed still takes a different package away there and then
+pass	Package_spec.lua	Tests a package that uninstalls itself while it is being installed still takes a different package away there and then
 fail	Package_spec.lua	Tests a package that uninstalls itself while it is being installed does the same for a module that removes itself as it installs
 fail	Package_spec.lua	Tests a package that uninstalls itself while it is being installed refuses a module that renamed itself its way back into its own install
 fail	Package_spec.lua	Tests installing one name as both a package and a module refuses to install a module over a package of the same name
@@ -5352,22 +5356,22 @@ fail	Package_spec.lua	Tests installing one name as both a package and a module r
 fail	Package_spec.lua	Tests installing one name as both a package and a module refuses a package over a module whose XML stopped part-way through
 fail	Package_spec.lua	Tests installing one name as both a package and a module refuses a package over a module that installed no items at all
 fail	Package_spec.lua	Tests installing one name as both a package and a module refuses a module whose config.lua renames it onto an installed package
-fail	Package_spec.lua	Tests installing one name as both a package and a module refuses a package whose config.lua renames it onto an installed module
-fail	Package_spec.lua	Tests installing one name as both a package and a module lets a module whose config.lua renames it past a package under its file name
-fail	Package_spec.lua	Tests installing one name as both a package and a module lets a package whose config.lua renames it past a module under its file name
+pass	Package_spec.lua	Tests installing one name as both a package and a module refuses a package whose config.lua renames it onto an installed module
+pass	Package_spec.lua	Tests installing one name as both a package and a module lets a module whose config.lua renames it past a package under its file name
+pass	Package_spec.lua	Tests installing one name as both a package and a module lets a package whose config.lua renames it past a module under its file name
 fail	Package_spec.lua	Tests installing one name as both a package and a module takes an updated archive up when it reloads a module whose config.lua renames it
 fail	Package_spec.lua	Tests installing one name as both a package and a module answers true when it reloads a module from an archive that now installs under another name
-fail	Package_spec.lua	Tests installing one name as both a package and a module neither installs nor deletes what a folder called <name>.mudlet-installing holds
+pass	Package_spec.lua	Tests installing one name as both a package and a module neither installs nor deletes what a folder called <name>.mudlet-installing holds
 fail	Package_spec.lua	Tests installing one name as both a package and a module refuses a module whose config.lua renames it onto an installed module
 fail	Package_spec.lua	Tests installing one name as both a package and a module takes the folder a refused install unpacked away with it
 fail	Package_spec.lua	Tests installing one name as both a package and a module leaves a folder already using the name in a config.lua alone
 fail	Package_spec.lua	Tests installing one name as both a package and a module does not install what it finds in a folder already using the name
-fail	Package_spec.lua	Tests installing one name as both a package and a module leaves the details of the package that refused an install alone
-fail	Package_spec.lua	Tests uninstalling a package while the profile is being saved finishes an uninstall whose own event handler started a profile save
+pass	Package_spec.lua	Tests installing one name as both a package and a module leaves the details of the package that refused an install alone
+pass	Package_spec.lua	Tests uninstalling a package while the profile is being saved finishes an uninstall whose own event handler started a profile save
 fail	Package_spec.lua	Tests uninstalling a package while the profile is being saved returns nil and says why for an installed package while a save is running
-fail	Package_spec.lua	Tests uninstalling a package while the profile is being saved says a package that is not installed is not installed while a save is running
-fail	Package_spec.lua	Tests uninstalling a package while the profile is being saved reports an uninstall a handler had already carried out as done
-fail	Package_spec.lua	Tests installing a package while the profile is being saved installs a package that is asked for while an earlier install is still saving
+pass	Package_spec.lua	Tests uninstalling a package while the profile is being saved says a package that is not installed is not installed while a save is running
+pass	Package_spec.lua	Tests uninstalling a package while the profile is being saved reports an uninstall a handler had already carried out as done
+pass	Package_spec.lua	Tests installing a package while the profile is being saved installs a package that is asked for while an earlier install is still saving
 fail	Package_spec.lua	Tests installing an archive with nothing in it for Mudlet refuses an archive that holds neither a config.lua nor a package XML
 fail	Package_spec.lua	Tests installing an archive whose config.lua names it with a file extension files the details under the name it installs as, not the one its manifest wrote
 fail	Package_spec.lua	Tests installing an archive whose config.lua names it with a file extension trims a name that hides a second ending under the first all the way down
@@ -5387,15 +5391,15 @@ fail	Package_spec.lua	Tests installing an archive whose config.lua will not run 
 fail	Package_spec.lua	Tests installing an archive whose config.lua will not run says the same of a config.lua that never finishes
 fail	Package_spec.lua	Tests installing an archive whose config.lua will not run does not say it again on every module sync
 fail	Package_spec.lua	Tests installing an archive whose config.lua will not run says so when the name its config.lua asks for trims away to nothing
-fail	Package_spec.lua	Tests installing an archive whose config.lua will not run refuses a name that trims down to a step out of the profile
-fail	Package_spec.lua	Tests installing an archive whose config.lua leaves its globals in an awkward state installs under the name its config.lua asks for and keeps its details
-fail	Package_spec.lua	Tests the functionality of verbosePackageInstall installs the package and says so on the main console
+pass	Package_spec.lua	Tests installing an archive whose config.lua will not run refuses a name that trims down to a step out of the profile
+pass	Package_spec.lua	Tests installing an archive whose config.lua leaves its globals in an awkward state installs under the name its config.lua asks for and keeps its details
+pass	Package_spec.lua	Tests the functionality of verbosePackageInstall installs the package and says so on the main console
 fail	Package_spec.lua	Tests the functionality of verbosePackageInstall says why an install failed
-fail	Package_spec.lua	Tests the functionality of verbosePackageInstall names the file, not the whole path, when the install fails
-fail	Package_spec.lua	Tests the functionality of verbosePackageInstall says which parts of a package are not working
-fail	Package_spec.lua	Tests the functionality of verboseModuleInstall installs the module and says so on the main console
+pass	Package_spec.lua	Tests the functionality of verbosePackageInstall names the file, not the whole path, when the install fails
+pass	Package_spec.lua	Tests the functionality of verbosePackageInstall says which parts of a package are not working
+pass	Package_spec.lua	Tests the functionality of verboseModuleInstall installs the module and says so on the main console
 fail	Package_spec.lua	Tests the functionality of verboseModuleInstall says why an install failed
-fail	Package_spec.lua	Tests the functionality of verboseModuleInstall says which parts of a module are not working
+pass	Package_spec.lua	Tests the functionality of verboseModuleInstall says which parts of a module are not working
 fail	Package_spec.lua	Tests the functionality of installPackageFromUrl downloads the package, installs it and tidies the download away
 fail	Package_spec.lua	Tests the functionality of installPackageFromUrl names the file, not the whole path, in the announcement
 fail	Package_spec.lua	Tests the functionality of installPackageFromUrl installs a download that finishes while the profile is being saved
@@ -5418,13 +5422,13 @@ pass	Package_spec.lua	Tests the functionality of packageDrop ignores a file whos
 fail	Package_spec.lua	Tests the functionality of packageUrlDrop hands a dropped package URL to the downloader
 pass	Package_spec.lua	Tests the functionality of packageUrlDrop ignores a URL whose scheme it does not handle
 pass	Package_spec.lua	Tests the functionality of packageUrlDrop does not download a URL that is not a package file
-fail	Package_spec.lua	Tests importing a package XML holding elements this Mudlet does not know installs every item the file holds either side of an element it skipped
-fail	Package_spec.lua	Tests importing a package XML holding elements this Mudlet does not know runs the script that followed an unknown element
-fail	Package_spec.lua	Tests importing a package XML holding elements this Mudlet does not know keeps the pattern that sat beside one that is not a string
-fail	Package_spec.lua	Tests importing a package XML holding elements this Mudlet does not know keeps the alias that followed an unknown element
+pass	Package_spec.lua	Tests importing a package XML holding elements this Mudlet does not know installs every item the file holds either side of an element it skipped
+pass	Package_spec.lua	Tests importing a package XML holding elements this Mudlet does not know runs the script that followed an unknown element
+pass	Package_spec.lua	Tests importing a package XML holding elements this Mudlet does not know keeps the pattern that sat beside one that is not a string
+pass	Package_spec.lua	Tests importing a package XML holding elements this Mudlet does not know keeps the alias that followed an unknown element
 fail	Package_spec.lua	Tests reading the ways a save spells NaN and infinity reads each way a save spells NaN back as NaN
 fail	Package_spec.lua	Tests reading the ways a save spells NaN and infinity reads each way a save spells infinity back as infinity
-fail	Package_spec.lua	Tests reading the ways a save spells NaN and infinity does not take other text that holds nan for a NaN
+pass	Package_spec.lua	Tests reading the ways a save spells NaN and infinity does not take other text that holds nan for a NaN
 fail	Package_spec.lua	Tests reading the ways a save spells NaN and infinity reads msvcrt's infinities back as number keys of their own
 fail	Package_spec.lua	Tests reading the ways a save spells NaN and infinity reads msvcrt's infinity back as the number key of a table
 fail	Package_spec.lua	Tests importing a trigger whose pattern types this Mudlet cannot read says which pattern type it could not understand
@@ -5434,9 +5438,9 @@ fail	Package_spec.lua	Tests installing a package file from a later Mudlet refuse
 fail	Package_spec.lua	Tests installing a package file from a later Mudlet leaves no empty folders behind when it is installed as a module
 fail	Package_spec.lua	Tests installing a package XML whose profile settings list an incomplete module installs the package and leaves the incomplete module out
 fail	Package_spec.lua	Tests installing a package XML whose profile settings carry an overflowing border bounds each border to the range the setters accept
-fail	Package_spec.lua	Tests installing a package whose Lua does not work installs the package anyway, and everything else in it runs
-fail	Package_spec.lua	Tests installing a package whose Lua does not work leaves the console alone, since a script asked for this install
-fail	Package_spec.lua	Tests installing a package whose Lua does not work reports a trigger whose body does not compile as well as a script
+pass	Package_spec.lua	Tests installing a package whose Lua does not work installs the package anyway, and everything else in it runs
+pass	Package_spec.lua	Tests installing a package whose Lua does not work leaves the console alone, since a script asked for this install
+pass	Package_spec.lua	Tests installing a package whose Lua does not work reports a trigger whose body does not compile as well as a script
 fail	Package_spec.lua	Tests installing a package whose Lua does not work hands the reason back to whoever called installPackage()
 fail	Package_spec.lua	Tests installing a package whose Lua does not work hands it back as plain text, not as the markup the editor is shown
 fail	Package_spec.lua	Tests installing a package whose Lua does not work tells a syntax error from an error raised as the body ran
@@ -5445,10 +5449,10 @@ fail	Package_spec.lua	Tests opening a profile whose script fails as it loads nam
 fail	Package_spec.lua	Tests opening a profile whose script fails as it loads runs a failing body of a module loaded before the profile's scripts only once
 fail	Package_spec.lua	Tests opening a profile whose script fails as it loads names them again after a reset, leaving out those fixed or disabled since
 fail	Package_spec.lua	Tests opening a profile whose script fails as it loads names a package's script when a module has the package's name too
-fail	Package_spec.lua	Tests installing a package archive whose scripts stop with an error installs it, and the script with nothing wrong with it runs
-fail	Package_spec.lua	Tests installing a package archive whose scripts stop with an error names each script that stopped, in the order the package lists them
-fail	Package_spec.lua	Tests installing a package archive whose scripts stop with an error gives the error text back exactly as the script produced it
-fail	Package_spec.lua	Tests installing a module whose scripts stop with an error tells installModule() what is not working, and keeps it off the console
+pass	Package_spec.lua	Tests installing a package archive whose scripts stop with an error installs it, and the script with nothing wrong with it runs
+pass	Package_spec.lua	Tests installing a package archive whose scripts stop with an error names each script that stopped, in the order the package lists them
+pass	Package_spec.lua	Tests installing a package archive whose scripts stop with an error gives the error text back exactly as the script produced it
+pass	Package_spec.lua	Tests installing a module whose scripts stop with an error tells installModule() what is not working, and keeps it off the console
 fail	Package_spec.lua	Tests installing a module whose scripts stop with an error keeps quiet when a module sync reinstalls it, but still says so on the event
 fail	Package_spec.lua	Tests installing a map file as if it were a package leaves the profile's own map alone
 fail	Package_spec.lua	Tests uninstalling a package named after one of the profile's own folders leaves the profile's media folder alone for a package called media
@@ -5456,13 +5460,13 @@ fail	Package_spec.lua	Tests uninstalling a package named after one of the profil
 fail	Package_spec.lua	Tests uninstalling a package named after one of the profile's own folders leaves the profile's map folder alone for a package called map
 fail	Package_spec.lua	Tests uninstalling a package named after one of the profile's own folders leaves the profile's current folder alone for a package called current
 fail	Package_spec.lua	Tests uninstalling a package named after one of the profile's own folders leaves the profile's log folder alone for a package called LOG
-fail	Package_spec.lua	Tests installing an archive named after one of the profile's own folders refuses a config.lua that asks for the media folder while the profile has none yet
-fail	Package_spec.lua	Tests installing an archive named after one of the profile's own folders refuses a config.lua that asks for the media folder once the profile has one
+pass	Package_spec.lua	Tests installing an archive named after one of the profile's own folders refuses a config.lua that asks for the media folder while the profile has none yet
+pass	Package_spec.lua	Tests installing an archive named after one of the profile's own folders refuses a config.lua that asks for the media folder once the profile has one
 fail	Package_spec.lua	Tests installing an archive named after one of the profile's own folders refuses an archive called media whose config.lua keeps that name, without unpacking into the media folder
 fail	Package_spec.lua	Tests installing an archive named after one of the profile's own folders unpacks an archive whose file is called media beside the profile's media folder
-fail	Package_spec.lua	Tests installing an archive named after one of the profile's own folders refuses an archive called log with no config.lua, leaving the profile's log folder as it was
-fail	Package_spec.lua	Tests installing an archive named after one of the profile's own folders refuses an archive called map with no config.lua, leaving the profile's map folder as it was
-fail	Package_spec.lua	Tests installing an archive named after one of the profile's own folders refuses an archive called current with no config.lua, leaving the profile's current folder as it was
+pass	Package_spec.lua	Tests installing an archive named after one of the profile's own folders refuses an archive called log with no config.lua, leaving the profile's log folder as it was
+pass	Package_spec.lua	Tests installing an archive named after one of the profile's own folders refuses an archive called map with no config.lua, leaving the profile's map folder as it was
+pass	Package_spec.lua	Tests installing an archive named after one of the profile's own folders refuses an archive called current with no config.lua, leaving the profile's current folder as it was
 fail	Package_spec.lua	Tests installing an archive named after one of the profile's own folders leaves the staging folder of an install still unpacking to it when another install of that name starts
 fail	Package_spec.lua	Tests installing an archive named after one of the profile's own folders keeps the profile's log folder when it syncs a module from an archive called log
 fail	Package_spec.lua	Tests exporting the profile to a file with saveProfile writes a package document holding every kind of item
@@ -5474,32 +5478,32 @@ fail	Package_spec.lua	Tests exporting the profile to a file with saveProfile wri
 fail	Package_spec.lua	Tests exporting the profile to a file with saveProfile writes a key's binding back
 fail	Package_spec.lua	Tests exporting the profile to a file with saveProfile writes a button's layout and its two commands back
 fail	Package_spec.lua	Tests exporting the profile to a file with saveProfile returns nil and says why for an export into a folder that does not exist
-fail	Package_spec.lua	Tests exporting the profile to a file with saveProfile returns nil and says why for a save into a folder that cannot be made
+pass	Package_spec.lua	Tests exporting the profile to a file with saveProfile returns nil and says why for a save into a folder that cannot be made
 fail	Package_spec.lua	Tests exporting the profile to a file with saveProfile saves the command line history even when the profile file cannot be written
 fail	Package_spec.lua	Tests exporting the profile to a file with saveProfile says so on the console when the save after a package install cannot be written
-fail	Package_spec.lua	Tests exporting the profile to a file with saveProfile makes a save folder that does not exist yet and saves into it
+pass	Package_spec.lua	Tests exporting the profile to a file with saveProfile makes a save folder that does not exist yet and saves into it
 fail	Package_spec.lua	Tests exporting the profile to a file with saveProfile says so on the console when the write fails after the call has answered
 fail	Package_spec.lua	Tests exporting the profile to a file with saveProfile refuses a second export while the first is still running
 fail	Package_spec.lua	Tests a saved variable's round trip through a profile save writes a number with as many digits as it takes to read back the same number
 fail	Package_spec.lua	Tests a saved variable's round trip through a profile save keeps the numbers at the edges of what a double holds
 fail	Package_spec.lua	Tests a saved variable's round trip through a profile save writes a NaN as nan and brings it back as NaN
-fail	Package_spec.lua	Tests a module round trip through the XML writer and reader installs all six kinds of item the module holds
+pass	Package_spec.lua	Tests a module round trip through the XML writer and reader installs all six kinds of item the module holds
 fail	Package_spec.lua	Tests a module round trip through the XML writer and reader writes all six kinds back out when a save catches the module syncing
 fail	Package_spec.lua	Tests a module round trip through the XML writer and reader installs the same six items again from what the save wrote
 fail	Package_spec.lua	Tests a carriage return in a saved string through a profile save keeps a carriage return in a saved string
-fail	Package_spec.lua	Tests a raw carriage return in a package file reads a lone carriage return as a line feed rather than dropping it
-fail	Package_spec.lua	Tests installing a package whose timer, alias, button and key do not compile installs every item anyway, so each can be fixed in the editor
-fail	Package_spec.lua	Tests installing a package whose timer, alias, button and key do not compile names each of the four in the reason installPackage() hands back
-fail	Package_spec.lua	Tests installing a package whose trigger pattern does not compile installs it and names the trigger in the reason installPackage() hands back
+pass	Package_spec.lua	Tests a raw carriage return in a package file reads a lone carriage return as a line feed rather than dropping it
+pass	Package_spec.lua	Tests installing a package whose timer, alias, button and key do not compile installs every item anyway, so each can be fixed in the editor
+pass	Package_spec.lua	Tests installing a package whose timer, alias, button and key do not compile names each of the four in the reason installPackage() hands back
+pass	Package_spec.lua	Tests installing a package whose trigger pattern does not compile installs it and names the trigger in the reason installPackage() hands back
 fail	Package_spec.lua	Tests installing a package whose trigger pattern does not compile names every pattern that does not compile, of each kind, as plain text
 fail	Package_spec.lua	Tests installing a package whose trigger pattern does not compile reports both the script and the pattern of a trigger where both fail, together
 fail	Package_spec.lua	Tests installing a package whose trigger pattern does not compile lists a group before the triggers in it, as the editor does
-fail	Package_spec.lua	Tests installing a package whose alias pattern does not compile installs it and names the alias in the reason installPackage() hands back
-fail	Package_spec.lua	Tests installing a package whose alias pattern does not compile names an alias whose pattern comes before its name
-fail	Package_spec.lua	Tests installing a package whose alias pattern does not compile reports both the script and the pattern of an alias where both fail, under its name
+pass	Package_spec.lua	Tests installing a package whose alias pattern does not compile installs it and names the alias in the reason installPackage() hands back
+pass	Package_spec.lua	Tests installing a package whose alias pattern does not compile names an alias whose pattern comes before its name
+pass	Package_spec.lua	Tests installing a package whose alias pattern does not compile reports both the script and the pattern of an alias where both fail, under its name
 fail	Package_spec.lua	Tests installing a package whose alias pattern does not compile lists a group before the aliases in it, as the editor does
 fail	Package_spec.lua	Tests importing a colour trigger on a colour past the basic sixteen fires on text in that xterm colour, whatever the background
-fail	Package_spec.lua	Tests importing a colour trigger on a colour past the basic sixteen does not fire on a neighbouring xterm colour
+pass	Package_spec.lua	Tests importing a colour trigger on a colour past the basic sixteen does not fire on a neighbouring xterm colour
 fail	Package_spec.lua	Tests uninstalling the Mudlet Tutorial gives back the input, doSpeedWalk and windows it took
 fail	Package_spec.lua	Tests uninstalling the Mudlet Tutorial does not install a generic mapper the profile did not have
 fail	Package_spec.lua	Tests uninstalling the Mudlet Tutorial shows the player's windows again when the lesson ends
@@ -5533,9 +5537,9 @@ pending	Package_spec.lua	Tests uninstalling the gui-drop package brings back the
 pending	Package_spec.lua	Tests uninstalling the gui-drop package stops taking dropped images when it was installed as a module
 pending	Package_spec.lua	Tests uninstalling the gui-drop package does not wrap Adjustable.Container.add again when it is reinstalled
 pending	Package_spec.lua	Tests uninstalling the gui-drop package does not wrap Adjustable.Container.add twice after an upgrade from 1.3
-fail	Package_spec.lua	Tests that uninstalling takes the addon commands it made removes a package's command, and lets the package have it back when reinstalled
+pass	Package_spec.lua	Tests that uninstalling takes the addon commands it made removes a package's command, and lets the package have it back when reinstalled
 fail	Package_spec.lua	Tests that uninstalling takes the addon commands it made removes the commands each kind of the package's code made, and only those
-fail	Package_spec.lua	Tests that uninstalling takes the addon commands it made tells a package's script from a profile script of the same name
+pass	Package_spec.lua	Tests that uninstalling takes the addon commands it made tells a package's script from a profile script of the same name
 fail	Package_spec.lua	Tests that uninstalling takes the addon commands it made keeps a module's command through a reload, and removes it with the module
 fail	Package_spec.lua	Tests the MedBootstrap package installs MedUI once mpkg has its package listing, not before
 fail	Package_spec.lua	Tests the MedBootstrap package does not install MedUI once it has been uninstalled
@@ -6509,23 +6513,23 @@ fail	TextEdit_spec.lua	Tests TextEdit widget functions Tests error handling Shou
 pass	TextEdit_spec.lua	Tests TextEdit widget functions Tests window functions with text edit Should show and hide
 pass	TextEdit_spec.lua	Tests TextEdit widget functions Tests window functions with text edit Should move
 pass	TextEdit_spec.lua	Tests TextEdit widget functions Tests window functions with text edit Should resize
-fail	TreeIndex_spec.lua	trigger matching through the whole-tree index fires through a tree too small for the index to engage
-fail	TreeIndex_spec.lua	trigger matching through the whole-tree index fires each kind of pattern on its line and nothing on a line without bait
-fail	TreeIndex_spec.lua	trigger matching through the whole-tree index fires a trigger on whichever of its patterns the line holds
-fail	TreeIndex_spec.lua	trigger matching through the whole-tree index visits a regex trigger that needs no one run of text on every line
-fail	TreeIndex_spec.lua	trigger matching through the whole-tree index completes a multiline trigger on a line that holds only its later pattern
-fail	TreeIndex_spec.lua	trigger matching through the whole-tree index passes lines without its own bait to the children of a trigger its match holds open
-fail	TreeIndex_spec.lua	trigger matching through the whole-tree index passes lines to the children of a trigger a script holds open
-fail	TreeIndex_spec.lua	trigger matching through the whole-tree index matches the child of a filter trigger against the capture
-fail	TreeIndex_spec.lua	trigger matching through the whole-tree index files a trigger added after the index was built
-fail	TreeIndex_spec.lua	trigger matching through the whole-tree index files a trigger added below a folder that was itself added
-fail	TreeIndex_spec.lua	trigger matching through the whole-tree index walks a trigger a script creates mid-line without refiling the tree before the line is done
-fail	TreeIndex_spec.lua	trigger matching through the whole-tree index survives a script uninstalling the package its filed triggers are in
-fail	TreeLinkage_spec.lua	tree linkage links triggers to the groups above them
-fail	TreeLinkage_spec.lua	tree linkage links aliases to the groups above them
-fail	TreeLinkage_spec.lua	tree linkage links keys to the groups above them
-fail	TreeLinkage_spec.lua	tree linkage links scripts to the groups above them
-fail	TreeLinkage_spec.lua	tree linkage stops the timers below a group outright, and starts them again
+pending	TreeIndex_spec.lua	trigger matching through the whole-tree index fires through a tree too small for the index to engage
+pending	TreeIndex_spec.lua	trigger matching through the whole-tree index fires each kind of pattern on its line and nothing on a line without bait
+pending	TreeIndex_spec.lua	trigger matching through the whole-tree index fires a trigger on whichever of its patterns the line holds
+pending	TreeIndex_spec.lua	trigger matching through the whole-tree index visits a regex trigger that needs no one run of text on every line
+pending	TreeIndex_spec.lua	trigger matching through the whole-tree index completes a multiline trigger on a line that holds only its later pattern
+pending	TreeIndex_spec.lua	trigger matching through the whole-tree index passes lines without its own bait to the children of a trigger its match holds open
+pending	TreeIndex_spec.lua	trigger matching through the whole-tree index passes lines to the children of a trigger a script holds open
+pending	TreeIndex_spec.lua	trigger matching through the whole-tree index matches the child of a filter trigger against the capture
+pending	TreeIndex_spec.lua	trigger matching through the whole-tree index files a trigger added after the index was built
+pending	TreeIndex_spec.lua	trigger matching through the whole-tree index files a trigger added below a folder that was itself added
+pending	TreeIndex_spec.lua	trigger matching through the whole-tree index walks a trigger a script creates mid-line without refiling the tree before the line is done
+pending	TreeIndex_spec.lua	trigger matching through the whole-tree index survives a script uninstalling the package its filed triggers are in
+pass	TreeLinkage_spec.lua	tree linkage links triggers to the groups above them
+pass	TreeLinkage_spec.lua	tree linkage links aliases to the groups above them
+pass	TreeLinkage_spec.lua	tree linkage links keys to the groups above them
+pass	TreeLinkage_spec.lua	tree linkage links scripts to the groups above them
+pass	TreeLinkage_spec.lua	tree linkage stops the timers below a group outright, and starts them again
 fail	TriggerFlood_spec.lua	trigger matching under a flood fires the same triggers whether the lines trickle in or arrive at once
 fail	TriggerFlood_spec.lua	trigger matching under a flood fires a filter chain's child on a capture the line itself does not match
 fail	TriggerFlood_spec.lua	trigger matching under a flood fires triggers whose outcome the line text alone does not decide

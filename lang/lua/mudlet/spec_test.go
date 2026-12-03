@@ -144,9 +144,16 @@ func runSpecFile(t testing.TB, file string) []specResult {
 	// every install, and without the UI change rate: the harness's clock does not move, so every
 	// change of a file would fall in one second.
 	var pm *mpkg.Manager
+	var target *Layer // the world's runtime, as a client gives the manager its layer
 	layer := func(o *Options, home string) {
 		pm = mpkg.NewManager(mpkg.Options{DataDir: t.TempDir(), MudletHome: func(string) string { return home },
-			Asker: yesAsker{}, Output: func(string, string) {}})
+			Asker: yesAsker{}, Output: func(string, string) {},
+			Target: func(string) mpkg.Target {
+				if target == nil {
+					return nil
+				}
+				return target
+			}})
 		o.Packages = pm
 		o.Limits = func() UILimits {
 			l := UILimitsFrom(core.ScriptLimits{})
@@ -159,6 +166,7 @@ func runSpecFile(t testing.TB, file string) []specResult {
 		lim := core.CallLimits{Hard: timeout}
 		o.Limits = lua.Limits{Handler: lim, Alias: lim, Load: lim}
 	})
+	target = m
 	preloadBusted(t, rt, m)
 	runner, err := os.ReadFile("testdata/runner.lua")
 	if err != nil {
