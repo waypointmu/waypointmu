@@ -139,6 +139,22 @@ func (m *Layer) markDirty() {
 	})
 }
 
+// otherKindHolds is the refusal when a creator meets a window of another kind under the name it
+// was given. Mudlet 5.x refuses a label sharing a name with any other window, and any window
+// sharing a label's name (mudlet.nameTakenByOtherKind); its registry keeps consoles and the plain
+// windows (scroll boxes, command lines, text edits) apart, so those two may share a name there.
+// WaypointMU keeps one window per name in a world, so it refuses that pair too (documented in
+// docs/design/14-mudlet-functions.md).
+func otherKindHolds(old *mwin, name string) string {
+	switch old.kind {
+	case kLabel:
+		return fmt.Sprintf("label with the name '%s' already exists", name)
+	case kMini, kUser, kBuffer:
+		return fmt.Sprintf("a miniconsole/userwindow with the name '%s' already exists", name)
+	}
+	return fmt.Sprintf("a scroll box, command line or text edit with the name '%s' already exists", name)
+}
+
 // win returns a window by name.
 func (m *Layer) win(name string) *mwin { return m.ws.wins[name] }
 
@@ -333,6 +349,8 @@ func (m *Layer) installWindows() {
 				return warn(L, true, "miniconsole '%s' already exists, moving/resizing '%s'", name, name)
 			case kUser:
 				return warn(L, true, "miniconsole/userwindow '%s' already exists", name)
+			default:
+				return warn(L, true, "%s", otherKindHolds(old, name))
 			}
 		}
 		m.newWin(name, kMini, parent, x, y, w, h)
@@ -409,12 +427,15 @@ func (m *Layer) installWindows() {
 				return warn(L, true, "window '%s' not found", parent)
 			}
 			if old := m.win(name); old != nil {
+				if old.kind == kLabel {
+					return warn(L, true, "label with the name '%s' already exists", name)
+				}
 				if old.kind == kind {
 					old.x, old.y, old.w, old.h = x, y, w, h
 					m.markDirty()
 					return warn(L, true, "%s '%s' already exists, moving/resizing '%s'", what, name, name)
 				}
-				return warn(L, true, "a window with the name '%s' already exists", name)
+				return warn(L, true, "%s", otherKindHolds(old, name))
 			}
 			m.newWin(name, kind, parent, x, y, w, h)
 			return pushTrue(L)
@@ -432,6 +453,7 @@ func (m *Layer) installWindows() {
 			if old.con != nil {
 				return warn(L, true, "a miniconsole/userwindow with the name '%s' already exists", name)
 			}
+			return warn(L, true, "%s", otherKindHolds(old, name))
 		}
 		w := m.newWin(name, kBuffer, "", 0, 0, 0, 0)
 		w.hidden = true
@@ -445,8 +467,11 @@ func (m *Layer) installWindows() {
 		name := L.CheckString(1)
 		area := strings.ToLower(L.OptString(4, ""))
 		if old := m.win(name); old != nil {
+			if old.kind == kLabel {
+				return warn(L, false, "label with the name '%s' already exists", name)
+			}
 			if old.kind != kUser {
-				return warn(L, false, "a label, miniconsole or other window with the name '%s' already exists", name)
+				return warn(L, false, "userwindow '%s' already exists", name)
 			}
 			old.hidden = false
 			if area != "" {

@@ -510,7 +510,7 @@ its own docked window.
 ## Inventory
 
 <!-- inventory:begin -->
-595 functions: 77 phase 1, 140 phase 2, 21 with packages, 324 later, 33 never.
+595 functions: 76 phase 1, 141 phase 2, 21 with packages, 324 later, 33 never.
 
 | Function | Mudlet source | Status | Client API it maps to |
 |---|---|---|---|
@@ -590,7 +590,6 @@ its own docked window.
 | `tempRegexTrigger` | MudletObjects | phase 1 | same, PCRE (gtfparser/pcre) |
 | `tempTimer` | MudletObjects | phase 1 | lua.World.Schedule (core.Loop.After) |
 | `tempTrigger` | MudletObjects | phase 1 | Mudlet temp trigger list in the Lua stage (trigger.Registry Lua Matcher) |
-| `windowType` | UI | phase 1 | "main" only (consoles and labels later) |
 | `addCommandLineMenuEvent` | UI | phase 2 | cmdline node; submit -> Layer.UIEvent (action or Send) |
 | `addMouseEvent` | UI | phase 2 | per-world mouse event table (context menus: front ends) |
 | `calcFontSize` | UI | phase 2 | Options.FontMetrics / WindowSize (the cell on terminals) |
@@ -730,6 +729,7 @@ its own docked window.
 | `showWindow` | UI | phase 2 | Mudlet window model -> ui/wm window mudlet (layer, px abs layout) |
 | `startMovie` | UI | phase 2 | label image (first frame); movie controls accepted |
 | `timeStampsEnabled` | UI | phase 2 | window console model -> console node (lines as runs) |
+| `windowType` | UI | phase 2 | the Mudlet window registry: main, label, miniconsole, userwindow, buffer, commandline, scrollbox, textedit |
 | `wrapLine` | UI | phase 2 | accepted; approximated (14, UI: approximations) |
 | `disableKey` | MudletObjects | packages | permanent items (items.go), owned by their package |
 | `disableScript` | MudletObjects | packages | permanent items (items.go), owned by their package |

@@ -548,7 +548,7 @@ var inventory = []fn{
 	{"addCommandLineMenuEvent", "UI", phase2, "cmdline node; submit -> Layer.UIEvent (action or Send)"},
 	{"removeCommandLineMenuEvent", "UI", phase2, "cmdline node; submit -> Layer.UIEvent (action or Send)"},
 	{"deleteMap", "Mapper", later, "store: mapper data API (Q-LUA6); map widget later"},
-	{"windowType", "UI", phase1, "\"main\" only (consoles and labels later)"},
+	{"windowType", "UI", phase2, "the Mudlet window registry: main, label, miniconsole, userwindow, buffer, commandline, scrollbox, textedit"},
 	{"getProfileStats", "MudletObjects", later, "trigger.Registry Mudlet trees, keys, buttons; pkg.Manager"},
 	{"getBackgroundColor", "UI", phase2, "node style bg / image"},
 	{"getLabelStyleSheet", "UI", phase2, "label node props: ui/qss style subset, runs, tip"},
