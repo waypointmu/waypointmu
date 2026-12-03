@@ -37,6 +37,7 @@ type Runtime struct {
 	gen     uint64
 	cur     callCtx
 	running bool
+	nested  int // calls nested inside the running one (nestedCall)
 	started time.Time
 
 	base map[string]glua.LValue
@@ -320,11 +321,29 @@ func (r *Runtime) Exec(world, code string) error {
 	return err
 }
 
+// maxNested is how deep calls may nest inside a running call (each level takes about two of
+// gopher-lua's call frames; Options.CallStackSize defaults to 200).
+const maxNested = 64
+
+// ErrNestedTooDeep is returned for a call nested more than maxNested deep.
+var ErrNestedTooDeep = errors.New("lua: calls nested too deep (a script that keeps calling itself back, such as an alias that expands into itself)")
+
 // nestedCall runs fn inside the call already running: a Host method the script called (wpmu.tf)
 // reached back into this Runtime on the same goroutine (TF's /lua). It shares the outer call's
 // budget and watchdog deadline. Before the engine loop this needed ExecInCallback and a lock-free
 // side door; on the loop it is an ordinary call.
+//
+// Nesting is limited to maxNested: a Go function that calls back into Lua which calls it again
+// (an alias that expands into itself) would otherwise run gopher-lua's call stack out inside a
+// nested PCall, which leaves the state without a current frame (the next call panics).
 func (r *Runtime) nestedCall(owner, world string, live bool, fn *glua.LFunction, nret int, args ...glua.LValue) (glua.LValue, error) {
+	if r.nested >= maxNested {
+		err := fmt.Errorf("%s: %w", owner, ErrNestedTooDeep)
+		r.logf(LogError, owner, "%v", err)
+		return glua.LNil, err
+	}
+	r.nested++
+	defer func() { r.nested-- }()
 	prev := r.cur
 	r.cur = callCtx{world: world, live: live, owner: owner}
 	L := r.L
