@@ -1,42 +1,42 @@
-# The standard library: Mudlet 5.1.2, the native window model, mudlet-compat, cross-language calls
+# The standard library: four layers, Mudlet 5.1.2, the native window model, cross-language calls
 
-Status: design, written 2026-12-03 for owner review. Nothing here is implemented. The Mudlet
-upgrade it audits needs a separate go-ahead; no pin, tag or library version was changed.
+Status: design, rewritten 2026-12-03 around the owner's four-layer model, for owner review.
+Nothing here is implemented. The Mudlet upgrade it audits needs a separate go-ahead; no pin, tag or
+library version was changed. Wording proposed for 01-decisions.md is in 2.12; 01 itself is not edited.
 
-This document does five things:
+This document:
 
-1. Audits the move of our vendored Mudlet library from **4.22.0** to **5.1.2** (released
-   2026-11-26): what changed on the C++ side we wrap, what changed in the Lua library, what the new
-   specs cover, and how big the upgrade is.
-2. Records the owner's ruling that we **do not run Mudlet's Geyser** by default, and proposes the
-   amendment to R5, the three library layers and the per-world **profiles** (with per-slot
-   overrides) that keep Mudlet's original reachable.
-3. Sorts every Mudlet capability into **native Client API**, **language layer** or
-   **Mudlet-compat only**, with what TF, JS and Lua get.
-4. Specifies the **native window model** in Geyser's vocabulary, how the compat Geyser (our own Lua
-   Geyser) sits on it, and the TF surface.
-5. Designs **cross-language calls** (`export` / `call`), then proposes phases and lists the
-   decisions left to the owner.
+1. Audits the move of Mudlet's library from **4.22.0** to **5.1.2** (released 2026-11-26): the C++
+   side we re-implement, the Lua library, the new specs, and the size of the upgrade (section 1).
+2. Defines the **four layers** (`wpmu.*`, our standard Lua library, `mudlet-compat` with its `abi` and
+   `lib` parts, Mudlet's real library), the refactor that moves today's Go Mudlet functions into
+   `mudlet-compat/abi`, and how **packages declare which layers they need** and the package manager
+   resolves one load order per world (section 2).
+3. Sorts every Mudlet capability into those layers, with what TF, JS and Lua get (section 3).
+4. Specifies the **native window model** in Geyser's vocabulary, our Lua UI framework on it, and the
+   Geyser adapter for Mudlet packages (section 4).
+5. Designs **cross-language calls** (section 5), proposes phases (section 6) and lists the owner's
+   open decisions (section 7).
 
-It builds on 03-go-client-api.md (the Client API), 07-lua-mudlet.md and 14-mudlet-functions.md
-(the Mudlet layer as built), and 13-ui-api.md (the window manager in `ui/wm`).
+It builds on 03-go-client-api.md, 07-lua-mudlet.md, 11-package-repository.md, 13-ui-api.md and
+14-mudlet-functions.md.
 
 ## Direction (owner, decided)
 
-- Port Mudlet's **capabilities** into our native Client API (Go), not its code. Mudlet
-  compatibility comes from Mudlet's unmodified library running on our wrappers (Geyser excepted
-  by default, section 2), and the wrappers call the same native API that TF and JS call.
+- Port Mudlet's **capabilities** into our native Client API (Go), not its code. Anything JS or TF
+  would also want goes in Go.
 - Geyser's vocabulary (Container, Label, MiniConsole, HBox/VBox, Gauge, UserWindow, Adjustable
-  container, constraint strings like `"50%-10px"`, nesting, events) becomes the template for the
-  native cross-language window model, defined once in Go.
-- **Placement rule.** A capability goes in the Go Client API when it holds state or does I/O
-  (windows, map, db, net, sound, timers), when it must behave the same in every language
-  (colour-tag parsing for cecho/decho/hecho, text formatting, triggers, pathfinding), or when it
-  is a hot path. It goes in the language layer when it works on that language's own data types
-  (most of StringUtils and TableUtils; JS has natives). A few string utilities that help every
-  language go native: colour strip and convert, fuzzy match, colour-aware wrap, text tables.
-- Also planned: cross-language calls, a native mapper, chat tabs (like MDK's EMCO), gauges, and a
-  `db:`-style query layer over our existing SQLite `store`.
+  container, constraint strings like `"50%-10px"`, nesting, events) is the template for the native
+  cross-language window model.
+- **Placement.** Go when a capability holds state or does I/O (windows, map, db, net, sound,
+  timers), must behave the same in every language (colour tags, text formatting, triggers,
+  pathfinding), or is a hot path. Lua when it works on Lua's own data (most string and table
+  helpers). A few text utilities go native because every language wants them: colour strip and
+  convert, fuzzy match, colour-aware wrap, text tables.
+- Mudlet compatibility is a **layer on our platform**, not the platform: Mudlet's names are
+  wrappers over ours, and Mudlet's real library becomes an optional download.
+- Also planned: cross-language calls, a native mapper, chat tabs (like MDK's EMCO), gauges, a
+  `db:`-style query layer over `store`.
 
 ---
 
@@ -94,7 +94,7 @@ The 68 new entry points by area (full list in Appendix A):
 | UI: window queries | 9 | `windowVisible`, `getWindowGeometry`, `getUserWindowTitle`, `getUserWindowStyleSheet`, `getCmdLineStyleSheet`, `getLabelText`, `getLabelToolTip`, `getScrollBarVisible`, `getMapWindowTitle` | **cheap**: reads of the model we already keep |
 | UI: scrolling | 2 | `scrollUp`, `scrollDown` | cheap, over the existing scroll state |
 | UI: accessibility | 6 | `set/getLabelAccessibleName`, `set/getLabelAccessibleRole`, `set/getLabelLiveRegion` | native: the reader head already wants `role`/`label`; maps to Element `role`, `label` and a new `live` prop |
-| UI: SVG transforms | 8 | `setSvgRotation/Shear/Tint`, `resetSvg*` (4) | GUI-only image props; terminals ignore them. Mudlet's Geyser.Label calls them; the compat Geyser does not need to |
+| UI: SVG transforms | 8 | `setSvgRotation/Shear/Tint`, `resetSvg*` (4) | GUI-only image props; terminals ignore them. Mudlet's Geyser.Label calls them; our Geyser adapter does not need to |
 | UI: addon commands | 9 | `addCommand`, `removeCommand`, `enable/disableCommand`, `setCommandChecked/Pinned/Icon/Tooltip/Pulse` | native: a package's named commands on the client's toolbar/palette; maps to Menubar items and verbs (13-ui-api) |
 | Mapper | 10 | environment kits (`get/setMapEnvironmentKit`, `getMapEnvironmentKits`), area graph layout (`getAreaGraph`, `setAreaGraphPosition`, `resetAreaGraphLayout`), map menu visibility (`hide/showMapMenuItem`, `getHiddenMapMenuItems`), `getMapWidgetGeometry` | with the native mapper (later) |
 | Media | 3 | `setMediaListener`, `getMediaListener`, `updateSounds` | with media (later) |
@@ -128,10 +128,11 @@ of files as 4.22 (no new file; `CoreMudlet.lua` is still documentation only and 
 Outside `geyser/`, the library calls **no** C++ function that is new in 5.x (`setMapEnvironmentKit`
 and friends appear only in `CoreMudlet.lua`'s documentation). **Mudlet's 5.1.2 Geyser calls 12 new
 ones**: `setLabelAccessibleName`, `setLabelAccessibleRole`, `setLabelLiveRegion` and the 7 SVG
-functions (GeyserLabel), `scrollUp` and `scrollDown` (GeyserMiniConsole). Under the `compat`
-profile (section 2) Mudlet's Geyser is not loaded, so these are needed only for the `mudlet`
-profile; but a label made by Mudlet's 5.1.2 Geyser fails today at the first right-click menu
-(`setLabelAccessibleRole` is nil: all 241 Adjustable.Container specs fail on it, 1.4). What else
+functions (GeyserLabel), `scrollUp` and `scrollDown` (GeyserMiniConsole). Until our Geyser adapter is
+verified (2.9), worlds resolve `Geyser` to Mudlet's real module, so these 12 are needed from the
+first day of the upgrade (U4): a label made by Mudlet's 5.1.2 Geyser fails today at the first
+right-click menu (`setLabelAccessibleRole` is nil: all 241 Adjustable.Container specs fail on it,
+1.4). What else
 will change behaviour:
 
 - `GUIUtils.lua`: element creation now asks `mudlet.nameTakenByOtherKind(name, kind)`, built on
@@ -216,7 +217,8 @@ How to run it properly when the upgrade is approved (no pin changes until then):
 3. The spec-file grouping (`phase1Specs`/`phase2Specs`) grows to the 108 files, sorted into the
    phases of section 6; files for areas we have not built (Mapper, MXP, Telnet, Discord, STT,
    Spawn) are recorded but not counted against the upgrade.
-4. With the compat Geyser, Mudlet's Geyser specs run against **our** Geyser (2.4).
+4. Each spec file runs twice: against `abi` plus Mudlet's real library (proves the abi), and
+   against the default boot (proves `mudlet-compat/lib`; section 2.9).
 
 ### 1.5 Size of the upgrade
 
@@ -232,82 +234,432 @@ How to run it properly when the upgrade is approved (no pin changes until then):
 
 **Estimate: about 1.5 weeks (7 to 8 working days) to be on 5.1.2 with no regression against today's
 passing set, and another 2 to 3 weeks to pass the new specs in the areas we already claim.** Geyser is no longer
-part of the upgrade: under the ruling below it becomes the compat Geyser work, sized in 2.5.
+part of the upgrade: under the layer model below it becomes the UI framework and Geyser adapter work, sized in 2.11.
 
 ---
 
-## 2. Ruling: our own Geyser (amendment to R5), library layers and profiles
+## 2. The four layers
 
-### 2.1 The ruling
+### 2.1 The layers, bottom up
 
-The owner ruled on 2026-12-03: we do **not** run Mudlet's Geyser by default. Mudlet's Lua library
-stays vendored unmodified **except `src/mudlet-lua/lua/geyser/**`**, which our loader skips. In its
-place:
+```
+ TF scripts        JS packages                     Lua: user scripts and packages
+     |                 |                          (WaypointMU Lua, Mudlet .mpackage)
+     |                 |                                       |
+     |                 |        +------------------------------+---------------------+
+     |                 |        | 4. Mudlet's real library (optional, unmodified)     |
+     |                 |        |    mudlet-lua: LuaGlobal, GUIUtils, Geyser, DB ...  |
+     |                 |        +----------------------+------------------------------+
+     |                 |        | 3b. mudlet-compat/lib | Mudlet's Lua-library names: |
+     |                 |        |  Geyser adapter, cecho family, string.split, db: ...|
+     |                 |        +-----------------------+-----------------------------+
+     |                 |        | 3a. mudlet-compat/abi: Mudlet's C++ names           |
+     |                 |        |  createLabel, selectString ... (Go hooks + Lua shims)|
+     |   (JS layer 2:  |        +-----------------------------------------------------+
+     |   wpmu-ui ES    |        | 2. Our standard Lua library (our names)             |
+     |   classes)      |        |  std.string/std.table, the UI framework, chat, gauges|
+     |                 |        +-----------------------------------------------------+
+     +-----------------+--------+ 1. wpmu.* (Go): the native Client API               |
+                                |  wpmu.ui wpmu.map wpmu.store/db wpmu.text wpmu.trigger|
+                                |  wpmu.console wpmu.gmcp wpmu.fs wpmu.media ...       |
+                                +-----------------------------------------------------+
+```
 
-1. the native window model in the Go Client API, in Geyser's vocabulary (section 4), exposed as
-   objects to Lua and JS and as commands and functions to TF;
-2. **mudlet-compat**: our own clean-room Lua package in waypointmu-libs (R6). Its core is **Geyser**,
-   written in Lua on that API, giving Mudlet packages Geyser's public API: the same class names,
-   constructors, methods, the public fields packages read (`x`, `y`, `width`, `height`,
-   `windowList`, `windows`, `parent`, `name`, ...), subclassing through Geyser's `:new` and
-   inheritance, constraint strings and events. It also holds our wrappers for the other
-   replaceable parts of Mudlet's library (the `cecho` family, later `db:`), each over `wpmu.*`.
-   This document calls its Geyser "the compat Geyser".
+Arrows point down only: a layer calls the layers under it, never above. Mudlet's real library (4)
+calls `mudlet-compat/abi` (3a) exactly as it calls Mudlet's C++; `mudlet-compat/lib` (3b) calls
+our standard library (2) and `wpmu.*` (1). Layer 3a's existing hooks are Go inside the Lua/Mudlet
+binding (2.3): they sit beside `wpmu.*` in the binary but are registered only into Mudlet-compatible
+Lua states.
 
-Why: Mudlet's Geyser computes pixels in Lua and pushes them through `moveWindow`/`resizeWindow`.
-On our heads that means every layout is fixed pixels rounded to cells, never reflowed per display
-(14-mudlet-functions.md, "Approximations"). Our model solves layout per head in Go, so the same
-Geyser package lays out properly in the GUI, in a terminal and for a screen reader, and JS and TF
-get the same objects.
+| Layer | What | Language | Names | Ships as |
+|---|---|---|---|---|
+| **1. `wpmu.*`** | the native Client API, shared by TF, JS and Lua. Rule: anything JS or TF would also want goes here | Go | ours (`wpmu.ui.Label`, `wpmu.text.cecho`, `wpmu.map.path`) | the binary |
+| **2. Our standard Lua library** | Lua-level helpers not worth Go (string and table utilities, convenience classes), **our UI framework** (Geyser-like, under our own name, 4.3), our versions of popular packages (chat tabs, gauges) | Lua over layer 1 | ours, no Mudlet names | `.wpk` from waypointmu-libs (R6) |
+| **3a. `mudlet-compat/abi`** (a role) | Mudlet's C++-side function names (`createLabel`, `selectString`, `sendGMCP`, ... 663 at 5.1.2). Today and by default: our existing **Go hooks** in the Lua/Mudlet binding, plus small **Lua shims** over `wpmu.*` for new or quirky ones. **Always loaded first** in a Mudlet-compatible Lua state, including when Mudlet's real library is used; never part of `wpmu.*` | Go hooks + Lua shims | Mudlet's | binary (Go hooks, only with Mudlet support) + `.wpk` (shims, part of `mudlet-compat`) |
+| **3b. `mudlet-compat/lib`** | adapters for the names of Mudlet's Lua library: Geyser as a thin adapter over our UI framework, the cecho family, `string.split`, `db:`, `IDManager`, ... Each module is loaded **only where Mudlet's real one is not chosen**, or the two would fight over the same globals | Lua over layers 1 and 2 | Mudlet's | `.wpk` (part of `mudlet-compat`) |
+| **4. Mudlet's real library** | `src/mudlet-lua/lua/**`, unmodified, pinned to a Mudlet release; optional, downloaded on demand | Lua over 3a | Mudlet's | `mudlet-lua` `.wpk` (GPL-2.0-or-later, compatible with our GPL-3.0-or-later) |
 
-### 2.2 Proposed wording for 01-decisions.md (not applied)
+**JS** can get its own layer 2 later: ES classes over `wpmu.ui` and friends. The `wpmu-ui` JS
+library from 13-ui-api.md (classes over `ui._raw.wm.*`, shipped from waypointmu-libs) is already
+that, for the UI.
 
-Append to R5's decision cell:
+**Other platforms use the same shape.** A MUSHclient compatibility would be another `abi`
+(MUSHclient's `world.*` functions as a pure-Lua `abi` over `wpmu.*`, the template of 2.3) and another `lib` (its Lua helpers) over the same
+layers 1 and 2. Nothing below layer 3 knows which platform a script was written for.
 
-> **Amendment (2026-12-03): Geyser and profiles.** By default the loader skips Mudlet's `geyser/**`
-> files. Their public API is provided by `mudlet-compat`, our own Lua package (waypointmu-libs,
-> R6) over the native Client API (16-standard-library.md), written from Mudlet's documented API
-> and its specs, not by copying Mudlet's code; it must provide everything Mudlet's other,
-> unmodified files call in Geyser, as Mudlet's specs verify. Mudlet's Geyser files still ship
-> unmodified in the `mudlet-lua` package and run in a world whose profile is `mudlet`. Mudlet's
-> Geyser specs and a set of real packages are the compatibility oracle; `mudlet-compat` follows
-> Mudlet's Geyser API in a review at least once per Mudlet release (at least twice a year).
+### 2.2 Lua for C and C++ programmers
 
-and add a row:
+The load model in this document maps onto how a C program is built and linked:
 
-> | R5a | Lua library profiles | Mudlet compatibility has three layers: the native Client API
-> (`wpmu.*`, the same in TF, JS and Lua); two Lua packages, `mudlet-compat` (ours) and
-> `mudlet-lua` (Mudlet's, unmodified); and the C++-equivalent Go wrappers both stand on. Each
-> **world** chooses a **profile**, `compat` (default: mudlet-compat's Geyser, cecho family and
-> later db over `wpmu.*`, Mudlet's files for the rest) or `mudlet` (Mudlet's files throughout),
-> plus per-slot overrides (`geyser`, `cecho`, `db`, `mapper`), chosen per library, never per
-> function. The choice is per world, not per package, because a world's Mudlet packages share one
-> Lua state and glue together through globals. Package manifests may declare a preferred profile
-> and installing one offers to switch the world; switching reloads the world's scripts. Setting:
-> `lua_profile=compat|mudlet` with `lua_slot_<slot>=compat|mudlet`. | owner, 2026-12-03 | LUA, UI, PKG |
+| Lua | C / C++ equivalent |
+|---|---|
+| `_G`, the globals table | the program's symbol table |
+| `require "x"` | `#include` plus link, done once (a second `require` returns the cached module) |
+| `package.path` | the `-I` include path: the first directory with a matching file wins |
+| load order | link order; the **last definition of a global wins** (no duplicate-symbol error) |
+| `package.preload[name] = fn` | static linking: the module is in the image, no file lookup |
+| functions the host registers (gopher-lua `SetGlobal`, our `wpmu.*`) | a DLL's exports |
+| `if wpmu.supports("image") then ... end` | `#ifdef`, but checked at run time |
+| `_ENV` / `setfenv` environments | namespaces, and the sandbox (a script sees only the table it was given) |
+| one Lua state per world | one process: everything loaded into it shares one symbol table |
 
-### 2.3 What outside geyser/ depends on Geyser, and how it keeps working
+So "which Geyser does this world use" is a question of which file is found first on the include
+path and linked once, and two Geysers in one state are a duplicate-symbol problem Lua will not
+report: the later one silently replaces the earlier.
 
-| Dependent | What it uses | How it keeps working |
+### 2.3 `mudlet-compat/abi`: a role, kept in Go
+
+**`abi` is a role**: whatever provides Mudlet's C++-side names (`createLabel`, `selectString`,
+`sendGMCP`, ... 663 at 5.1.2) to a Mudlet-compatible Lua state. It is not necessarily a Lua file.
+
+- **The existing hooks stay in Go.** `lang/lua/mudlet` already registers them (157 `m.fn(...)`
+  registrations plus table-driven ones; 236 functions implemented: 75 phase 1, 140 phase 2, 21 with
+  packages; the rest stubs; 9,477 lines of non-test Go) and they pass the specs (464 / 110 / 8 at
+  4.22). They stay **contained in the Lua/Mudlet binding**: registered only into a Mudlet-compatible
+  Lua state, loaded only with Mudlet support, **never part of the core `wpmu.*` API**, never visible
+  to TF, JS or native WaypointMU Lua.
+- **New or quirky hooks** may be small **Lua shims over `wpmu.*`**, loaded first (before anything
+  else in the state), when a Go hook would add Mudlet-shaped code to Go for no gain: argument
+  reshuffling, return-shape changes between Mudlet versions (1.1), aliases. The 5.1.2 additions are
+  mostly of this kind once `wpmu.*` has the capability (window queries, accessibility props, SVG
+  props, scrolling).
+- **Stubs** stay data (the inventory table), whichever side provides them.
+- **Versioned with Mudlet's C++ API**: the role is versioned (`abi` 4.22, 5.1) by the function set and
+  return shapes it provides (1.1), so a package can ask for `mudlet-compat/abi >= 5.1`.
+- When a Go hook needs a capability `wpmu.*` lacks, the capability is added to `wpmu.*` generically
+  and the hook calls it; Mudlet-specific state (the Mudlet window registry's naming quirks, `matches`
+  globals) stays inside the binding.
+
+**Optional refactor (not a phase): Go hooks to a Lua `abi`.** The pattern of a pure-Lua `abi` over
+`wpmu.*`, with a private `wpmu._native.*` fast path only where profiling demands it, is kept as **the
+template for future platforms** (a MUSHclient `abi`, 2.1). Moving Mudlet's existing Go hooks to it is
+optional, worth doing only if the Go binding becomes a maintenance burden. If it is ever done:
+
+```lua
+-- mudlet-compat/abi/ui.lua (sketch of the pattern)
+function createLabel(parent, name, x, y, w, h, fillBg, enableClickthrough)
+  if type(parent) ~= "string" then  -- Mudlet's optional leading parent window
+    parent, name, x, y, w, h, fillBg, enableClickthrough = "main", parent, name, x, y, w, h, fillBg
+  end
+  local ok, err = wpmu.ui.create("label", name, {parent = parent, x = x .. "px", y = y .. "px",
+    width = w .. "px", height = h .. "px", fill = fillBg, clickthrough = enableClickthrough})
+  if not ok then return nil, err end      -- Mudlet's "nil, message" convention
+  return true
+end
+```
+
+it would show these gaps in `wpmu.*` (generic, wanted by JS and TF anyway, and worth adding on their
+own merits as the native API grows):
+
+| Mudlet need (today inside lang/lua/mudlet) | Generic `wpmu.*` |
+|---|---|
+| console buffers with absolute line numbers, a user cursor, selection, current format, `getLines` | `wpmu.console`: named consoles with cursor, select, format, insert, replace, delete, read lines |
+| one name namespace across element kinds (5.x refuses a label sharing a console's name) | `wpmu.ui.create/find/delete` by name, unique per world |
+| label mouse events with Mudlet's mouse table | `wpmu.ui` events carrying the full mouse record |
+| temp triggers with `expireAfter`, Mudlet's order, deferred cleanup while nested | `wpmu.trigger` options `expire`, `order`, nested-dispatch rules |
+| permanent trees owned by packages (`items.go`, 971 lines) | `wpmu.items`: package-owned trigger/alias/timer/key trees, shared with TF and JS packages |
+| links and popups with Lua functions or commands | `wpmu.echo` spans linked to a callback id or a command |
+| `rex`, `yajl`; `io`/`lfs` confined to `/profile` | `wpmu.regex`, `wpmu.json`; `wpmu.fs` (vfs) |
+
+Size if done: 4,000 to 5,500 lines of Lua, 2,500 to 3,500 lines of Go moved and generalised,
+`lang/lua/mudlet` down to about 1,500 lines; 3 to 4 weeks; proof is the unchanged spec golden.
+
+### 2.4 `mudlet-compat/lib`: adapters for Mudlet's library names
+
+`lib` is one Lua module per Mudlet library module, each written over our standard library and
+`wpmu.*`, providing that module's public API:
+
+| Mudlet module (5.1.2 lines) | `mudlet-compat/lib` adapter | Built over |
 |---|---|---|
-| `GUIUtils.lua` | `Geyser.Color.parse` (in `getHTMLformat` and in `closestColor`'s search); the comment-level contract that Geyser asks `mudlet.nameTakenByOtherKind` before adding | the compat Geyser provides `Geyser.Color` (parse, hex/rgb/name conversions) with the same results; GeyserColor_spec is the oracle. Better: the colour parsing is native (3.2) and `Geyser.Color` is a thin binding to it |
-| `LuaGlobal.lua` | `dofile`s the 21 `geyser/*.lua` entries in its load list | the Mudlet env's `dofile` hook (we already wrap `dofile`) loads the compat Geyser at the **first** `geyser/` entry and turns the rest into no-ops, so the load order (StringUtils, TableUtils, DB, then Geyser, then GUIUtils) is unchanged and `LuaGlobal.lua` stays unmodified |
-| `Other.lua` | `table.load` comment, `loadTranslations("AdjustableContainer")` | the compat Geyser's Adjustable.Container loads the same translation keys from the shipped `translations/` |
-| `GeyserTests.lua` | Mudlet's manual Geyser demo, loaded by LuaGlobal | skipped with the rest; the compat Geyser ships an equivalent `Geyser.Tests` only if a package calls it (none of the fixtures do) |
-| Global `Adjustable.Container` | defined by GeyserAdjustableContainer.lua | defined by the compat Geyser, same name |
-| `mudlet-base-ui` (5.x starter UI) | `Adjustable.Container:new` (2), `Geyser.Label` (5), `Geyser.MiniConsole`, `Geyser.Gauge`, `Geyser.Mapper` | the compat Geyser; it is a primary fixture |
-| `gui-drop` | Adjustable containers (22 references), Geyser.Label | the compat Geyser; fixture |
-| `generic_mapper` | one `Geyser.Mapper:new` for its own window | `Geyser.Mapper` over the native map widget; until the mapper is built, a placeholder Label as today |
-| `mudlet-tutorial` | 24 Geyser references (labels, containers) | the compat Geyser; fixture |
-| `Geyser.windowList`, `Geyser.hideAll/showAll`, `Geyser.add` | used directly by the default packages | provided |
-| C++ events Geyser listens to | `sysWindowResizeEvent`, `sysUserWindowResizeEvent`, label callbacks | native elements re-solve on resize themselves; the compat Geyser raises Geyser's own `reposition` hooks and keeps the events for packages that listen |
+| `StringUtils` (411), `TableUtils` (808) | `string.split/trim/starts/ends/title/cut/...`, `table.contains/keys/union/...`, `spairs`, `printTable`, `display` | layer 2 `std.string`, `std.table` |
+| `Geyser` (`geyser/`, 8,640) | `Geyser.*`, `Adjustable.Container`: thin adapter (class tree, public fields, constructor options) | layer 2 UI framework (4.3), `wpmu.ui` |
+| `GUIUtils` (3,432) | cecho family and every variant, gauges functions, `closestColor`, `showColors`, `createConsole` | `wpmu.text` (native colour tags), `wpmu.ui` |
+| `DB` (3,191) | `db:create/add/fetch/update/delete/merge_unique`, query builders, `db:Timestamp` | `wpmu.db` (native query layer over `store`) |
+| `Other` (1,788) | `registerAnonymousEventHandler` dispatch, `table.save/load`, `remember`, speedwalk, translations, `installPackage` helpers | `wpmu.on`, `wpmu.fs`, `wpmu.map.walk`, `wpmu.pkg` |
+| `IDManager` (651) | named handlers, timers, triggers | `wpmu.on`/`wpmu.timer`/`wpmu.trigger` with ids |
+| `DateTime` (218), `DebugTools` (110), `GMCP` (156) | `datetime:parse`, `shms`, `display`, `printError`, `gmod` | layer 2, `wpmu.gmcp` |
+| `KeyCodes` (330), `CursorShapes` (27), `TTSValues` (9) | the constant tables (values are facts, listed from the API) | data |
+| `LuaGlobal` (380) | the load sequence itself, `unzip`, GMCP merge helper | the resolver (2.6) and `wpmu.fs` |
+
+Size: **5,000 to 6,500 lines of Lua** for all of it (Mudlet's loaded library is about 20,100 lines:
+11,500 outside `geyser/` plus Geyser's 8,640). Mudlet's own spec files are its acceptance test,
+module by module (1.4). Constraint: an adapter must provide **everything Mudlet's other, unmodified
+modules call in it**, because a world may mix them (2.6): for example Mudlet's real `GUIUtils` calls
+`Geyser.Color.parse`, so our Geyser adapter must provide `Geyser.Color` with the same results
+(GeyserColor_spec is the oracle).
+
+What depends on Geyser outside `geyser/` (5.1.2), and how it keeps working on the adapter:
+
+| Dependent | What it uses | How |
+|---|---|---|
+| `GUIUtils.lua` (Mudlet's) | `Geyser.Color.parse` in `getHTMLformat` and in `closestColor`'s search | the adapter's `Geyser.Color`, a binding to `wpmu.text`'s colour parser |
+| `LuaGlobal.lua` (Mudlet's) | `dofile`s the 21 `geyser/*.lua` files in its list | in a mixed world the resolver's load order replaces LuaGlobal's (2.6); in an all-Mudlet world LuaGlobal runs as is |
+| `Other.lua` | `loadTranslations("AdjustableContainer")` | the adapter loads the same keys from the shipped `translations/` |
+| `mudlet-base-ui` (5.x starter UI) | `Adjustable.Container` (2), `Geyser.Label` (5), `Geyser.MiniConsole`, `Geyser.Gauge`, `Geyser.Mapper` | the adapter; a primary fixture |
+| `gui-drop` | Adjustable containers (22 references), `Geyser.Label` | the adapter; fixture |
+| `generic_mapper` | one `Geyser.Mapper:new` | the adapter over the map widget (placeholder label until the mapper exists) |
+| `mudlet-tutorial` | 24 Geyser references | the adapter; fixture |
+| packages generally | `Geyser.windowList`, `hideAll/showAll`, `Geyser.add`, subclassing by `:new` | provided |
 
 A package that mixes Geyser with the plain functions (`Geyser.Label:new{name = "hp"}` then
-`setLabelStyleSheet("hp", ...)` or `echo("hp", ...)`) keeps working because the Mudlet window
-registry (`lang/lua/mudlet/windows.go`) becomes a **view over the native window model**: one
-namespace of element names per world, whichever API created the element (section 4.4).
+`setLabelStyleSheet("hp", ...)`) works because both end at the same named `wpmu.ui` element.
 
-### 2.4 Keeping compatible while Mudlet's Geyser changes
+### 2.5 What a package declares
+
+Load layers are declared **per package** and resolved by the package manager, like npm or NuGet;
+nobody edits a world's load order by hand.
+
+Packages come from our registry (signed `.wpk`, 11-package-repository.md), third-party sources (the
+same format and signing rules, 11 "Registry sources") or Mudlet's package repository (11 "Mudlet's
+repository as a second, read-only source"; installed by pkg/mpkg). A `.wpk` manifest
+(`manifest.json`, 11 "manifest.json" and "The owner manifest") gains one field under `needs`:
+
+```json
+"needs": {
+  "engine": "^0.1.0",
+  "features": ["gmcp", "ui.bind"],
+  "lua": {
+    "mudlet-compat/abi": ">=5.1",
+    "Geyser": "wpmu",
+    "DB": "any",
+    "GUIUtils": "mudlet|wpmu"
+  }
+}
+```
+
+- `needs.lua` keys are **library modules**: `mudlet-compat/abi` (a version range, the Mudlet C++ API
+  level), our layer-2 modules (`std`, the UI framework) with ranges, and Mudlet library module
+  names (`StringUtils`, `TableUtils`, `DB`, `Geyser`, `GUIUtils`, `Other`, `IDManager`, `DateTime`,
+  `DebugTools`, `GMCP`, `KeyCodes`, `CursorShapes`, `TTSValues`).
+- A module's value is the implementations the package accepts: `wpmu` (our `mudlet-compat/lib`
+  adapter), `mudlet` (Mudlet's real module), a list `mudlet|wpmu`, or `any`; optionally with a
+  version (`mudlet@>=5.1`). A module not listed is not needed.
+- Native WaypointMU Lua packages normally need only `std` and the UI framework, and no Mudlet
+  module at all.
+- **Mudlet `.mpackage` files have no such manifest.** pkg/mpkg assigns a default on install: `abi`
+  at the installed Mudlet API level and `any` for every Mudlet module. The user can override it per
+  package (right-click in the package manager: "Use Mudlet's Geyser for this package", "Use Mudlet's
+  library for this package"). The override is stored in **our install record next to the package**:
+  a new `needs` field in `pkg/mpkg`'s `Record` (`<data>/packages/<world>/index.json`), so it survives
+  upgrades of the package and is never written into the package's own files.
+- The player's own scripts (`/lua`, `/loadlua`, the world's script folder) are one more participant
+  with `any` needs unless the player sets them.
+- Dependencies between packages stay as 11 defines them (`deps`, flat resolution, cycles refused);
+  Mudlet packages' `config.lua` `dependencies` field (shown by pkg/mpkg today) is read as `deps`.
+
+### 2.6 The resolver: one load order per world
+
+When a world loads, and whenever its packages change, the package manager resolves **all enabled
+packages' needs** into one load order.
+
+1. **Collect** the participants: every enabled package of the world (pkg/mpkg's world index) and
+   the player's scripts, each with its needs: manifest, else install-record override, else the
+   kind's default (2.5).
+2. **`abi`**: intersect the ranges; pick the highest installed `mudlet-compat/abi` inside it. An empty
+   intersection is a conflict.
+3. **Each library module**: intersect the accepted implementations. If the intersection holds one,
+   use it. If it holds several (`any`, or `mudlet|wpmu`), the default is decided by **verified
+   equivalence** (2.9): ours (`wpmu`) when the compatibility table marks the module verified (✅)
+   against the Mudlet version the participants target, otherwise Mudlet's real module. A package
+   whose needs target a newer Mudlet than we have verified for a module (`mudlet-compat/abi: ">=5.2"`
+   while `Geyser` is verified only against 5.1.2) gets Mudlet's real module for that module
+   automatically. An empty intersection is a conflict. When Mudlet's real module is chosen and the
+   `mudlet-lua` library is not installed, the package manager offers to download it (R6 consent).
+4. **Cross-module check**: some implementation pairs are known not to work together (Mudlet's real
+   modules call each other's internals in places). `mudlet-compat` ships a small compatibility table,
+   tested by running Mudlet's specs on each mixed pair; a resolution that hits a refused pair is a
+   conflict. Today's known requirement: Mudlet's `GUIUtils` needs `Geyser.Color`, which both Geysers
+   provide.
+5. **Order**: `mudlet-compat/abi`; then our standard library (layer 2) when any `wpmu` module or
+   native package needs it; then the library modules **once each, from their chosen implementation,
+   in Mudlet's `LuaGlobal.lua` order** (Inspect, StringUtils, TableUtils, DebugTools, DateTime, DB,
+   Geyser, GUIUtils, Other, GMCP, KeyCodes, CursorShapes, TTSValues, IDManager); then packages in
+   dependency order, ties broken by install order (as Mudlet does); then the player's scripts. When
+   every module resolves to `mudlet`, Mudlet's own `LuaGlobal.lua` is run instead of our list, so an
+   all-Mudlet world boots exactly as Mudlet does.
+6. **Write** the result.
+
+**Search paths.** Each chosen module is found through the state's `package.path` (the `-I` order of
+2.2): the resolver puts the chosen implementation's folder first for that module. A Mudlet module is
+a filtered view of the `mudlet-lua` folder that exposes only the chosen files (`DB.lua`, or the 21
+`geyser/` files for `Geyser`), like an include directory holding only the headers you want, so a
+`wpmu` choice for the other modules cannot be shadowed.
+
+**Where the result lives.** The resolved manifest is a generated artifact,
+`<data>/packages/<world>/runtime.lock.json`, next to pkg/mpkg's `index.json`:
+
+```json
+{
+  "schema": 1,
+  "inputs": "sha256 of the enabled records and their needs",
+  "states": [
+    {
+      "id": "main",
+      "abi": "mudlet-compat/abi@5.1.2-1",
+      "modules": { "StringUtils": "wpmu@1.0.0", "Geyser": "wpmu@1.0.0", "DB": "mudlet@5.1.2" },
+      "path": ["mudlet-lua@5.1.2[DB.lua]", "mudlet-compat/lib@1.0.0", "std@1.0.0"],
+      "load": ["mudlet-compat/abi", "std", "StringUtils", "TableUtils", "...", "pkg:GUIFlex", "pkg:my-gauges", "user"]
+    },
+    { "id": "pkg:strict-ui", "isolated": true, "abi": "...", "modules": { "Geyser": "mudlet@5.1.2" }, "load": ["..."] }
+  ]
+}
+```
+
+It is regenerated when its `inputs` hash changes, read at world start (no resolution on the hot
+path), and shown read-only in the Preferences explorer (2.7). It is to the world what `libs.lock`
+(11 "Libraries") is to the client.
+
+**Conflicts** are detected **at install** (and on enable, on an override, on an upgrade), by a dry
+resolution before anything changes. The world has one shared Lua state, so when one package insists
+on Mudlet's Geyser and another on ours, the user is offered:
+
+- **(a) one implementation** for the world, when every package involved accepts it (one says
+  `mudlet|wpmu`, the other `mudlet`: use Mudlet's for all), with a note of what changes for the
+  others;
+- **(b) isolation**: the stricter package runs in **its own Lua state** with its own resolved
+  manifest (the second entry under `states`), sharing no globals with the world's other packages. It
+  still shares the world's windows (names stay unique per world), events (Mudlet's `raiseEvent`
+  crosses states through the engine's event bus, arguments copied as in 5.3) and cross-language
+  exports (5);
+- **(c) cancel.**
+
+The choice is stored in the install record (`isolated: true`). Isolation suits self-contained
+packages; a package that glues into another's globals (docking its gauges into GUIFlex's
+containers) cannot be isolated from it, which the explorer says when the user tries.
+
+Why per world and not per package by default: Mudlet packages in one Mudlet profile (our world) share one Lua state and
+glue together through globals, so they must agree on one Geyser. Isolation is the exception the
+resolver offers, not the rule.
+
+### 2.7 What the user sees
+
+- **Package manager** (GUI Packages tab, `/package` in wpmu): each package shows the implementations it
+  resolved to and, for each default, **the reason from the compatibility table** ("Geyser: ours,
+  verified against Mudlet 5.1.2" or "DB: Mudlet's, ours is partial at 5.1.2"); the user can always
+  switch a package or a module to the true Mudlet library. Right-click to override its needs ("Use Mudlet's library", "Use Mudlet's Geyser",
+  "Run isolated", "Reset to the package's own needs"). Every change runs the resolver and shows the
+  new resolution (and any conflict) before applying; applying reloads the world's scripts.
+- **Preferences > Scripting > Libraries**: a library and object explorer showing each world's
+  resolved manifest (modules, implementation, version, which packages asked for what, isolated
+  states), with a drill-down into the classes and functions each layer exposes (native or Lua,
+  signatures from the binding tables) and the compatibility table with its evidence (2.9).
+- **wpmu**: `/lib show [world]` prints the resolved manifest; `/lib why <module>` says which packages
+  constrained it; `/package needs <pkg> <module>=<impl>` sets an override.
+- **Settings** (replacing the earlier `lua_profile` proposal): none per world by default; defaults come
+  from the compatibility table and overrides are per package. One escape hatch for support:
+  `lua_force_mudlet=<module,...>|all` per world forces Mudlet's real modules regardless of the
+  table.
+
+### 2.8 Why our own Geyser, and the rest of our own library
+
+Mudlet's Geyser computes pixels in Lua and pushes them through `moveWindow`/`resizeWindow`; on our
+heads every layout is fixed pixels rounded to cells, never reflowed per display
+(14-mudlet-functions.md, "Approximations"). Our model solves layout per head in Go, so the same
+package lays out properly in the GUI, in a terminal and for a screen reader, and JS and TF use the
+same objects. The same argument applies to `cecho` (one colour parser for every language) and `db:`
+(one query layer over `store`).
+
+### 2.9 Verified equivalence: when our module is the default
+
+Our clean-room module is the default for a Mudlet library module **only when it is verified against
+a stated Mudlet version**. Unverified, Mudlet's real module is the default, and the user can always
+choose Mudlet's real module anyway.
+
+**The observation point.** Both implementations end in the same place: Mudlet's real Geyser goes
+through `mudlet-compat/abi` to `wpmu.*`; our adapter calls `wpmu.*` directly. So one harness can run
+identical scripts on both and compare two things:
+
+- **(a) the native window tree**: windows and elements, kind, name, parent, geometry (solved at a
+  fixed head size, both px and cells), style after `ui/qss` parsing, text runs, visibility, z-order;
+- **(b) the Lua-visible state**: the fields of the objects a script holds (public fields, walked
+  recursively to a fixed depth, functions compared by identity of name), return values of every call,
+  the events fired (name and arguments, in order), and errors (raised or `nil, message`, message
+  text).
+
+For modules without UI (`DB`, `StringUtils`, `IDManager` ...) (b) is the whole comparison, plus the
+SQLite contents for `DB`.
+
+**The five verification layers.**
+
+| # | Layer | What it does | How |
+|---|---|---|---|
+| 1 | **Mudlet's specs** | Mudlet's own spec files for the module at version X, run against ours | the TestSpecs runner (1.4) in the default boot |
+| 2 | **Line coverage of Mudlet's own module** | run the same specs against Mudlet's real module and record which of **its** lines ran; uncovered lines are behaviour nobody has verified, so we write tests for them (ours, kept in `mudlet-compat`'s test data) until coverage reaches the bar | a gopher-lua line hook (`debug.sethook(fn, "l")`, which our Lua exposes to the harness only) keyed by chunk name and line |
+| 3 | **Differential fuzzing** | random API sequences against both implementations, compared after **every** step: nesting, constraint strings (px, %, c, sums, negative edges), main-window resizes, hide/show/move/resize, echo and stylesheets, subclassing, deletes; on a difference the sequence is **shrunk** to a minimal reproduction | a generator per module (Lua tables describing calls and argument grammars), a fixed seed corpus checked in so every run is replayable (`seed`, `index`), shrinking by dropping and simplifying steps (delta debugging) |
+| 4 | **Real-package corpus** | the top ~100 packages of Mudlet's repository by downloads, plus GUIFlex and demonnic's MDK (and Mudlet's own `mudlet-base-ui`, `gui-drop`, `mudlet-tutorial`, `generic_mapper`), installed in a headless world and driven by a **recorded game session** replayed through the line pipeline (lines, GMCP, prompts) | pkg/mpkg install, the engine's replay input, comparison (a)+(b) at checkpoints (after load, every N lines, after resizes) |
+| 5 | **API surface diff** | by introspection: classes, methods, inheritance chains, default field values of a freshly constructed object of each class, module-level globals added | a walker over the globals before and after loading each implementation; differences either fixed or listed as **intentional** with a reason |
+
+**The bar for ✅ (verified against Mudlet X):**
+
+- 100% of Mudlet's specs for the module at X pass (pending stays pending);
+- line coverage of Mudlet's module at X by specs plus our added tests at about 90% or more, the
+  remaining lines listed and judged (dead code, Qt-only paths);
+- zero differences over a large fixed fuzz budget (for example 100,000 sequences per module from the
+  checked-in seeds);
+- a clean corpus run;
+- an empty surface diff, or only documented intentional differences.
+
+Anything short of that is **partial** (with the failing gate named), and Mudlet's real module is the
+default. A module that is absent from ours is **missing**.
+
+**Gates on a new Mudlet release.** On each Mudlet release we rerun all gates against the new version.
+A module **regains ✅ only after passing again**; until then the table says "verified against 5.1.2,
+partial against 5.2.0", and a package that targets 5.2 gets Mudlet's real module for it (2.6 step 3).
+
+**Running Mudlet's real library for comparison (no CI; local runs, owner's rule).**
+
+- `go test ./lang/lua/mudlet/compat -run TestEquivalence` (new) builds two Lua states per case from
+  the same seed: state A boots `abi` + Mudlet's real module (the pinned `mudlet-lua` copy in test
+  data, unmodified); state B boots `abi` + our standard library + our adapter. Both attach to a
+  **fake head** of a fixed size (1600x900 px and 80x24 cells) so the window tree is deterministic,
+  and to a fake clock so timers fire in the same order.
+- Flags: `-module Geyser`, `-mudlet 5.1.2`, `-fuzz 100000`, `-seed`, `-corpus <dir>`, `-coverage`.
+  A failure prints the shrunk sequence as a ready-to-paste Lua test.
+- The corpus run (layer 4) is a separate `-tags corpus` test because it downloads packages into a
+  cache (pinned by sha256 in a corpus list) and takes minutes.
+- `make equivalence` runs everything for the release review; nothing runs on GitHub (no Actions).
+
+**The compatibility table** ships with `mudlet-compat` and is versioned with it (waypointmu-libs,
+`mudlet-compat/compat.json`; the human-readable copy is generated into `COMPAT.md`). A new
+`mudlet-compat` release is cut when a row changes.
+
+```json
+{
+  "schema": 1,
+  "modules": {
+    "Geyser":      { "verified": "5.1.2", "status": "verified", "evidence": "equivalence-5.1.2.txt" },
+    "StringUtils": { "verified": "5.1.2", "status": "verified" },
+    "DB":          { "verified": null,    "status": "partial", "failing": ["fuzz", "coverage 71%"] },
+    "GUIUtils":    { "verified": "4.22.0", "status": "partial", "against": "5.1.2", "failing": ["specs 12"] }
+  },
+  "pairs_refused": []
+}
+```
+
+`evidence` names the recorded harness output (spec results, coverage, fuzz budget and seeds, corpus
+list and hashes, surface diff) kept next to the table, so a ✅ can be checked later.
+
+**Limits** (what the method does not prove):
+
+- It compares against **Mudlet's library on our abi**, not against the real Mudlet application. Pixel
+  values that come from Qt (font metrics, `calcFontSize`, label size hints, wrapping by pixel width)
+  come from our abi in both runs. An **occasional manual comparison with the real Mudlet app** (the
+  same fixture packages, screenshots and printed object fields side by side) covers that, once per
+  release review.
+- **Private fields** (underscore names, locals in closures) are not compared; packages that read them
+  are found by the corpus and handled case by case.
+- **Timing-dependent event order** (two timers due in the same tick, resize events coalesced by Qt)
+  is compared as a set where Mudlet's own order is not defined.
+- A gate can only find what the specs, the fuzz grammar and the corpus exercise; the coverage layer is
+  how we see what they miss.
+
+**Effort.** Harness (two states, fake head and clock, tree and state comparison, report): 1.5 to 2
+weeks. Fuzzer (generators for Geyser first, then GUIUtils/DB/StringUtils/TableUtils, shrinking, seed
+corpus): 1.5 weeks for Geyser, then 2 to 3 days per further module. Coverage hook and report: 2 days.
+Corpus tooling (download list, recorded session, checkpoints): 1 week. Surface diff: 2 days. About
+**5 to 6 weeks** in all, built alongside the first adapter (Geyser).
+
+### 2.10 Keeping compatible while Mudlet's library changes
 
 Geyser's history (commits touching `src/mudlet-lua/lua/geyser`): about 6 in 2024, about 10 in
 2025, about 4 in January to July 2026, then about **80 in August to November 2026** (the 5.0 and
@@ -319,292 +671,275 @@ counterpart in ours; **13 improvements** (speed, screen reader); **5 additions**
 The agreed process (owner):
 
 - **A review per Mudlet release, at least twice a year.** Every Geyser commit since the last
-  review is sorted into one of three: **API addition** (port it to the compat Geyser: new class, method,
+  review is sorted into one of three: **API addition** (port it to the Geyser adapter, and to the UI framework if it is a capability: new class, method,
   field, constructor option), **behaviour change** (check it against the specs; change ours if the
   spec says so), **internal fix** (skip). The sorted list is kept in waypointmu-libs as
   `mudlet-compat/REVIEW-<mudlet tag>.md`.
-- **Oracle:** Mudlet's Geyser spec files at the new tag run against the compat Geyser (12 new Geyser spec
-  files in 5.1.2, plus GeyserLabel, GeyserButton, GeyserAdjustableContainer, GeyserStyleSheet from
-  4.22). A spec that inspects Mudlet's internals rather than the public API (pixel values from
-  Qt, private fields) is recorded as "internal" with a reason, once, in the review.
-- **Fixtures:** real packages, installed by pkg/mpkg into a headless world, laid out at two head
+- **Gates:** the review ends by rerunning the verification gates of 2.9 for every module at the new
+  version (Geyser: 12 new spec files in 5.1.2 plus GeyserLabel, GeyserButton,
+  GeyserAdjustableContainer, GeyserStyleSheet from 4.22). A spec that inspects Mudlet's internals
+  rather than the public API (Qt pixel values, private fields) is recorded as "internal" with a
+  reason, once. The same review sorts commits to the rest of `src/mudlet-lua/lua` and to
+  `TLuaInterpreter*.cpp` (the latter feed `abi`).
+- **Fixtures** (the corpus of 2.9, layer 4): real packages, installed by pkg/mpkg into a headless world, laid out at two head
   sizes (a 1600x900 GUI and an 80x24 terminal), with the resulting window tree compared with a
   golden: `mudlet-base-ui`, `gui-drop`, `mudlet-tutorial` and `generic_mapper` (Mudlet's own),
   GUIFlex, and demonnic's MDK (EMCO, SUG, gauges, TextGauge, LoggingConsole). Third-party fixtures
   are pinned by sha256 in the test data with their licences.
-- **Never** a merge of Mudlet's Geyser into ours, and never both Geysers in one world.
+- **Never** a merge of Mudlet's code into ours, and never both implementations of a module in one Lua
+  state.
 
-### 2.5 What "clean-room" means for us
+### 2.11 The clean-room process, and sizes
 
-Both projects are GPL (Mudlet GPL-2.0-or-later, ours GPL-3.0-or-later), so copying would be
-lawful; clean-room is a **design choice**: our Geyser is a thin layer over a native model, not a
-pixel engine, and copying theirs would import the design we are replacing. Rules:
+Both projects are GPL (Mudlet GPL-2.0-or-later, ours GPL-3.0-or-later), so copying would be lawful:
+**strict clean-room is not legally required**. Its value is **design independence**: our modules are
+thin layers over a native model, not a pixel engine, and working from Mudlet's source would import
+the design we are replacing. The process, per `mudlet-compat/lib` module (Geyser first):
 
-- Write from Mudlet's **documented API** (the Mudlet wiki's Geyser manual, the ldoc
-  comments' public signatures), the **specs**, and observed behaviour of the fixtures.
-- Do not copy function bodies. Reading Mudlet's code to answer "what does this public field hold"
-  is fine; the answer goes in our own words and our own code, and the review notes say where it
-  came from.
-- Keep names, argument orders, defaults and error messages that packages rely on, because those
-  are the API.
+1. **Spec writer** (a separate agent or person) writes a **behaviour spec per class**, with no code:
+   constructors and options, public fields and their defaults, methods, events and their order,
+   errors. Sources: Mudlet's wiki documentation and ldoc signatures; Mudlet's spec files; **black-box
+   probing of Mudlet's real module running on our `abi`** (recorded question-and-answer probes, e.g.
+   "a VBox of three labels with stretch factors 1, 2, 1 in a 300 px container: what are their y and
+   height?", "which events fire, in which order, on a main-window resize?"; the probe scripts and
+   answers are kept as test data and replayable); and the introspection surface diff (2.9, layer 5)
+   for the exact class and field surface.
+2. **Implementer** (a different agent or person) builds our adapter over our UI framework from the
+   behaviour spec plus the black box only (they may run probes of their own), **never Mudlet's
+   source**.
+3. **Iterate with the differential harness and fuzzer** (2.9) until the ✅ bar: each difference either
+   **updates the spec** (the spec was wrong or silent; the spec writer amends it from a new probe) or
+   **fixes our code**.
+
+Rules that hold throughout: keep names, argument orders, defaults and error messages that packages
+rely on, because those are the API; do not copy function bodies; review notes record where each
+spec statement came from (doc, spec file, probe id).
+
+Owner decision (7.4): may the implementer read Mudlet's source when stuck? It is legal, but it weakens
+"ours by design"; the proposal is no, with the escape being a new probe or a spec question.
 
 **Size.** Mudlet's Geyser at 5.1.2 is **8,640 lines** (5,747 without comments and blank lines),
 about **413 functions** across 21 files; the largest are GeyserLabel (2,161), the
 AdjustableContainer (1,849), MiniConsole (697), Gauge (612) and Container (510). Most of that is
 work that moves into Go (constraint solving, pixel layout, stylesheet assembly, gauge drawing,
-adjustable title bars and resize handles). The compat Geyser keeps the class tree, the public fields,
-constructor option handling and forwarding: **estimate 2,000 to 2,800 lines of Lua** (a quarter to
-a third of theirs), plus about 1,500 to 2,500 lines of Go in `ui/wm` for what the native model
-gains (section 4).
+adjustable title bars and resize handles). Estimates: the layer-2 UI framework **1,500 to 2,000
+lines of Lua**; the Geyser adapter in `mudlet-compat/lib` (class tree, public fields, constructor
+option handling, forwarding to the framework) **1,000 to 1,500 lines**; together a quarter to a
+third of Mudlet's Geyser, plus about 1,500 to 2,500 lines of Go in `ui/wm` for what the native
+model gains (section 4).
 
-### 2.6 Library layers, profiles and slots (proposed design; decision open)
+### 2.12 Proposed wording for 01-decisions.md (not applied)
 
-Three layers, like what a binary links against:
+Replace R5's decision cell with:
 
-| Layer | What | Where |
-|---|---|---|
-| 1. Native Client API | `wpmu.ui`, `wpmu.map`, `wpmu.store`/`wpmu.db`, `wpmu.text`, `wpmu.color`, ...: identical in TF, JS and Lua | Go (waypointmu) |
-| 2. Lua library packages | `mudlet-compat` (ours, clean-room: Geyser, the cecho family, later db and mapper glue, all over `wpmu.*`) and `mudlet-lua` (Mudlet's, unmodified) | waypointmu-libs `.wpk` (R6) |
-| 3. C++-equivalent hooks | `createLabel`, `moveWindow`, `sendGMCP`, ...: our Go wrappers (lang/lua/mudlet) over layer 1 | Go |
+> Mudlet compatibility is a layer on WaypointMU's platform. Four layers: (1) `wpmu.*`, the native
+> Client API in Go, shared by TF, JS and Lua; (2) our standard Lua library, with our own names
+> (helpers, our UI framework, our versions of popular packages); (3) `mudlet-compat`, ours, in two
+> parts: `abi`, Mudlet's C++-side function names (the existing Go hooks,
+> contained in the Lua/Mudlet binding and registered only into Mudlet-compatible Lua states, never
+> part of `wpmu.*`, plus small Lua shims over `wpmu.*` for new or quirky ones; always loaded first),
+> and `lib`, adapters for the names of Mudlet's Lua library over layers 1 and 2; (4) Mudlet's real Lua library
+> (`src/mudlet-lua/lua/**`, GPL-2.0-or-later), vendored unmodified, pinned to a Mudlet release,
+> optional and downloaded on demand (R6). `mudlet-compat/lib` is written clean-room, from Mudlet's
+> documented API, specs and black-box probes, not from Mudlet's source. Packages declare the layers and module implementations they
+> need; the package manager resolves one load order per Lua state, per world (16-standard-library.md).
+> For each Mudlet library module, ours is the default only when verified equivalent to Mudlet's at a
+> stated Mudlet version (Mudlet's specs, line coverage, differential fuzzing, a package corpus and an
+> API surface diff); otherwise Mudlet's real module is the default, and a user can always choose
+> Mudlet's. Mudlet's specs remain the compatibility suite. Amends the 2026-12-02 text, which ran
+> Mudlet's whole library on Go wrappers registered under Mudlet's names: those wrappers stay as `abi`;
+> Mudlet's library becomes optional.
 
-Both layer-2 packages stand on layer 3, and layer 3 on layer 1, so Mudlet's original Geyser still
-runs (it just positions in pixels, as phase 2 does today).
-
-**Profiles** choose, per world, which package provides each replaceable part (a **slot**):
-
-| Slot | `compat` profile (default) | `mudlet` profile | Notes |
-|---|---|---|---|
-| `geyser` | mudlet-compat's Geyser on the native window model | Mudlet's `geyser/**` | constraints reflow per head only with compat |
-| `cecho` | the native colour-tag parser (`wpmu.text`), Mudlet names bound by mudlet-compat | GUIUtils' Lua | covers `cecho/decho/hecho` and every variant |
-| `db` | Mudlet's DB.lua on our `luasql.sqlite3` shim, until a native one exists | same | the slot exists now so the later switch is a profile change |
-| `mapper` | the native mapper (when built) | Mudlet's `generic_mapper` package over our mapper wrappers | `mudlet` until the native mapper exists |
-
-Everything not in a slot (StringUtils, TableUtils, Other, IDManager, GMCP, DateTime, the rest of
-GUIUtils) always comes from `mudlet-lua`, unmodified.
-
-Rules:
-
-- **Per world, not per package.** A world's Mudlet packages share one Lua state and glue together
-  through globals (one package docking its gauges into GUIFlex's containers), so they must see one
-  Geyser. One provider per slot per world.
-- **Per-slot overrides** on top of a profile (for example `compat` but Mudlet's `db:`), chosen per
-  library, never per function.
-- **Manifests** may declare a preferred profile or slot providers (`profile: "mudlet"`, or for a
-  Mudlet package an optional `wpmu_profile` field in `config.lua`); installing one into a world
-  with another choice warns and offers to switch that world.
-- **Switching reloads** the world's scripts (its Lua state is rebuilt).
-- `mudlet-compat` must provide everything Mudlet's other unmodified files call in Geyser
-  (`Geyser.Color.parse` from GUIUtils, the `Adjustable` global, ...), verified by Mudlet's specs.
-- The `mudlet-lua` `.wpk` keeps shipping Mudlet's `geyser/` files: the loader skips them under
-  `compat` and loads them under `mudlet`.
-- **Later option:** run a self-contained package in its own isolated Lua state with its own
-  profile; it cannot share globals with the world's other packages.
-
-**Settings.** Per world: `lua_profile=compat|mudlet` and overrides `lua_slot_geyser`,
-`lua_slot_cecho`, `lua_slot_db`, `lua_slot_mapper` (`compat|mudlet`); `/worldset <world>
-lua_profile=mudlet` works before any UI exists (phase 1 escape hatch).
-
-**UI.** In the package manager, right-clicking a package offers "Switch this world to the Mudlet
-original / WaypointMU compat profile", and a package that declares a profile shows it. In
-Preferences > Scripting > Libraries, a small library and object explorer lists each slot with its
-provider, version, whether the choice is global or per world, and which installed packages use it;
-it drills down into the classes and functions each layer exposes (native or Lua, with signatures
-from the binding tables); per-world override and reset. wpmu gets `/lib profile <compat|mudlet>
-[world]`, `/lib slot <slot> <compat|mudlet> [world]`, `/lib show [slot]`.
+Reason cell: "one platform under every language; Mudlet's names cost nothing below layer 3; Mudlet's
+own library stays one click away and is the oracle for ours". Drafts: LUA, UI, PKG.
 
 ---
 
-## 3. Classification: native, language layer, Mudlet-compat only
+## 3. Classification: which layer each Mudlet capability lands in
 
-Legend: **(a) native Client API** (Go; TF, JS and Lua each get a binding); **(b) language layer**
-(each language's own library; no Go); **(c) Mudlet-compat only** (exists only inside the Mudlet
-layer, built on (a)). "Exists" says whether the capability is in waypointmu `main` today. The TF,
-JS and Lua names are **proposed** spellings for review; where a binding already exists, its current
-name wins and this table is corrected when the work is done.
+Columns: **L1** `wpmu.*` in Go (with what TF, JS and Lua call it); **L2** our standard Lua library;
+**abi** the Mudlet C++ name's provider (Go hook today, or a Lua shim); **lib** the
+`mudlet-compat/lib` adapter for a Mudlet Lua-library name. "Exists" is waypointmu `main` today. The
+L1 names are **proposed** spellings; where a binding already exists its current name wins.
 
-### 3.1 C++ function groups
+### 3.1 Mudlet's C++ function groups (the abi)
 
-| Group (Mudlet source) | Count 5.1.2 | Class | TF | JS | Lua (`wpmu.*`) | Exists |
-|---|---|---|---|---|---|---|
-| Output and the line cursor: `echo`, `insertText`, `selectString`, `selectSection`, `replace`, `deleteLine`, `setFgColor`..., `moveCursor*`, `getLines`, `copy`/`paste` (UI) | ~60 | (a) | `/echo`, `/substitute`, `/hilite`-family; new `/ui echo <win>` | `wpmu.echo`, `line.select/replace/gag/style` | `wpmu.echo`, `wpmu.line.*` | yes (line, trigger.Cursor); per-window consoles in phase 2 |
-| Temp triggers, aliases, timers, keys (`temp*`, `kill*`, `enable*`/`disable*`, `exists`, `isActive`, `tempKey`) | ~45 | (a) | `/def`, `/trig`, `/repeat`, `/bind` | `wpmu.trigger`, `wpmu.alias`, `wpmu.timer`, `wpmu.key` | same | yes (trigger, timer); keys with packages |
-| Permanent tree (`perm*`, `setScript`, `getScript`, `appendScript`, groups, `setTriggerStayOpen`) | ~20 | (c) over (a) | n/a | n/a | n/a | packages phase |
-| Events (`raiseEvent`, `raiseGlobalEvent`, `registerAnonymousEventHandler`, `waitForEvent`) | 5 | (a) | `/hook`, `/trigger -h` | `wpmu.on`, `wpmu.emit` | same | yes (event bus); `raiseGlobalEvent` across worlds new |
-| GMCP, MSDP, ATCP, telnet (`sendGMCP`, `sendMSDP`, `sendATCP`, `sendTelnetChannel102`, `addSupportedTelnetOption`, `feedTelnet`) | 7 | (a) | `/gmcp`, `gmcp()` | `wpmu.gmcp` | same | GMCP yes; MSDP/ATCP later |
-| Connection (`send`, `sendAll` is Lua, `connectToServer`, `disconnect`, `reconnect`, `getConnectionInfo`, `getNetworkLatency`, encoding) | ~12 | (a) | `/send`, `/connect`, `/dc` | `wpmu.send`, `wpmu.world` | same | yes |
-| Windows and widgets (`createLabel`, `createMiniConsole`, `openUserWindow`, `createScrollBox`, `createCommandLine`, `createTextEdit`, `moveWindow`..., stylesheets, borders, fonts) | ~150 | (a) model + (c) names | `/ui` (4.6) | `wpmu.ui.*` classes | `wpmu.ui.*` classes | yes (ui/wm; Mudlet registry in phase 2) |
-| Accessibility (`set/getLabelAccessible*`, `LiveRegion`, `announce`) | 7 | (a) | `/ui set x role=...` | `el.role`, `el.label`, `el.live`, `wpmu.announce` | same | role/label yes; live, announce new |
-| Addon commands (`addCommand` ...) | 9 | (a) | `/ui command` | `wpmu.ui.commands.add` | same | new (Menubar exists) |
-| Links and popups (`echoLink`, `insertLink`, `setLink`, `echoPopup`, ...) | 8 | (a) | `/echo -l` (new), MXP links | `wpmu.echo` with `link` spans | same | yes (Span.Link) |
-| Mapper (`TLuaInterpreterMapper.cpp`) | ~150 | (a) | `/map` commands, `room()`, `path()` | `wpmu.map` | `wpmu.map` | designed (14), not built |
-| Media (`playSoundFile`, `playMusicFile`, `playVideoFile`, `stop*`, `loadSoundFile`, `receiveMSP`, listeners) | 23 | (a) | `/sound`, `/music` | `wpmu.media` | same | `media` package skeleton |
-| Files (`io`, `lfs`, `getMudletHomeDir`, `loadRawFile`, `addFileWatch`) | ~8 | (a) vfs | `tfopen()` etc. | `wpmu.fs` | `wpmu.fs` | yes (vfs) |
-| HTTP (`getHTTP`, `postHTTP`, `putHTTP`, `deleteHTTP`, `customHTTP`, `downloadFile`, `openUrl`) | 8 | (a) | `/fetch` | `wpmu.fetch` | same | fetch yes (https GET); methods new |
-| Sockets (`sendSocket`), IRC (`openIRC`, `sendIrc`, `setIrc*`) | 10 | (a) for chat transports | `/irc` later | `wpmu.net` | same | later |
-| MMCP (`mmcp.*`) | 25 | (a) | `/chat` | `wpmu.chat` | same | later; feeds chat tabs |
-| Speech (`tts*`, `stt.*`) | 19 + 19 | (a) tts; stt never | `/speak` | `wpmu.speech` | same | later |
-| Stopwatches, time (`createStopWatch`..., `getTime`, `getEpoch`, `getTimestamp`) | ~17 | (b) except clock | n/a (TF has `time()`) | `Date`, `performance` | Lua only | yes |
-| Clipboard (`getClipboardText`, `setClipboardText`) | 2 | (a) | `clip()` | `wpmu.clipboard` | same | yes |
-| Profile, modules, packages (`installPackage`, `getPackages`, `getModuleInfo`, `setProfileInformation`, ...) | ~25 | (c) over pkg | n/a | n/a | n/a | yes (pkg/mpkg) |
-| Config (`setConfig`, `getConfig`), commands history, command line (`printCmdLine`, `appendCmdLine`, suggestions, blacklist) | ~15 | (a) input | `/input`, `kbpoint()` | `wpmu.input` | same | partly |
-| Logging (`startLogging`), replay (`loadReplay`) | 3 | (a) | `/log` | `wpmu.log` | same | yes (log); replay later |
-| Discord (22), `spawn`, `closeMudlet`, `getProcessID`, memory stats, spell check (4) | ~32 | never / (c) stubs | n/a | n/a | n/a | stubs |
+| Group | Count 5.1.2 | L1 (TF / JS / Lua) | abi | Exists |
+|---|---|---|---|---|
+| Output and the line cursor (`echo`, `insertText`, `selectString`, `replace`, `deleteLine`, `setFgColor`, `moveCursor*`, `getLines`, `copy`/`paste`) | ~60 | `/echo`, `/substitute`; `wpmu.echo`, `wpmu.line.*`, later `wpmu.console` | Go hooks | yes |
+| Temp triggers, aliases, timers, keys (`temp*`, `kill*`, `enable*`, `exists`, `isActive`, `tempKey`) | ~45 | `/def`, `/trig`, `/repeat`, `/bind`; `wpmu.trigger/alias/timer/key` | Go hooks | yes; keys with packages |
+| Permanent tree (`perm*`, `setScript`, `getScript`, groups) | ~20 | later `wpmu.items` (package-owned trees for every language) | Go hooks | packages phase |
+| Events (`raiseEvent`, `raiseGlobalEvent`, `registerAnonymousEventHandler`, `waitForEvent`) | 5 | `/hook`; `wpmu.on`, `wpmu.emit` | Go hooks; `waitForEvent` a Lua shim (coroutine yield) | yes; cross-world events new |
+| GMCP, MSDP, ATCP, telnet | 7 | `/gmcp`; `wpmu.gmcp`, later `wpmu.msdp` | Go hooks | GMCP yes |
+| Connection, encoding, latency | ~12 | `/send`, `/connect`; `wpmu.send`, `wpmu.world` | Go hooks | yes |
+| Windows and widgets (`createLabel`, `createMiniConsole`, `openUserWindow`, scroll boxes, command lines, text edits, borders, fonts, stylesheets) | ~150 | `/ui`; `wpmu.ui` (section 4) | Go hooks | yes (phase 2) |
+| 5.x window queries, scrolling (`windowVisible`, `getWindowGeometry`, `getLabelText`, `scrollUp`, ...) | 11 | `wpmu.ui` getters | **Lua shims** | new |
+| Accessibility (`set/getLabelAccessible*`, `LiveRegion`, `announce`) | 7 | element `role`, `label`, new `live`; `wpmu.announce` | Lua shims | role/label yes |
+| SVG transforms (`setSvg*`, `resetSvg*`) | 8 | image props (GUI only) | Lua shims | new |
+| Addon commands (`addCommand` ...) | 9 | `wpmu.ui.commands` (toolbar/palette) | Lua shims | new |
+| Links and popups | 8 | `wpmu.echo` link spans | Go hooks | yes |
+| Mapper | ~150 | `/map`; `wpmu.map` | Go hooks or shims, with the mapper | designed (14) |
+| Media, MSP | 23 | `/sound`; `wpmu.media` | with media | later |
+| Files (`io`, `lfs`, `getMudletHomeDir`, `loadRawFile`) | ~8 | `wpmu.fs` (vfs) | Go hooks | yes |
+| HTTP, sockets, IRC | 18 | `/fetch`; `wpmu.fetch`, `wpmu.net` | later | fetch (GET) yes |
+| MMCP (`mmcp.*`, 25) | 25 | `/chat`; `wpmu.chat` | later | no (7 missing even as stubs) |
+| Text to speech (`tts*`) / speech to text (`stt.*`) | 19 / 19 | `/speak`; `wpmu.speech` / none | later / never | no |
+| Stopwatches, time | ~17 | clock in L1, the rest L2 | Go hooks | yes |
+| Clipboard | 2 | `wpmu.clipboard` | Go hooks | yes |
+| Profile, modules, packages | ~25 | pkg (Go, not script API) | Go hooks | yes (pkg/mpkg) |
+| Config, command line, history | ~15 | `wpmu.input` | Go hooks | partly |
+| Discord, `spawn`, `closeMudlet`, process and memory stats, spell check | ~32 | none | "never" stubs | stubs |
 
-### 3.2 Mudlet Lua library groups
+### 3.2 Mudlet's Lua library modules (the lib)
 
-| Group (file) | Class | Native names (TF / JS / Lua) | Exists |
-|---|---|---|---|
-| Colour tags: `cecho`, `decho`, `hecho` and every variant (`*insertText`, `*echoLink`, `*insertLink`, `*Popup`, `*replace`, `*replaceLine`, `*feedTriggers`), `xEcho`, `ansi2decho`, `ansi2string`, `cecho2decho` / `decho2cecho` / `hecho` conversions, `getHTMLformat`, `color_table` | **(a)** one Go parser for `<name>`, `<r,g,b:r,g,b>`, `#rrggbb` tags | TF `/cecho [-w win] text`, `cecho()`; JS `wpmu.echo.c/d/h(text, {window})`, `wpmu.color.parse/convert/strip`; Lua `wpmu.cecho` etc. (the Mudlet names come from the `cecho` slot) | no (Lua only today) |
-| Colour strip and convert, `closestColor`, `Geyser.Color.parse` | (a) | `color_strip()`, `color_convert()`; JS/Lua `wpmu.color.*` | no |
-| Fuzzy match (5.x `StringUtils` and SUG-style suggestions), colour-aware wrap, text tables (MDK's `TextFormatter`, `ftext`) | (a) | `fuzzy()`, `wrap()`; JS/Lua `wpmu.text.fuzzy/wrap/table` | no |
-| String helpers: `string.split/trim/starts/ends/title/cut/enclose/genNocasePattern/patternEscape/findPattern`, `utf8` helpers, `f` | (b) | JS has natives; TF has `strstr()` etc.; Lua keeps Mudlet's | yes (Mudlet's Lua) |
-| Table helpers (`TableUtils`: `table.contains/keys/size/union/...`, `spairs`, `printTable`, `display`) | (b) | Lua only (`display` uses Inspect.lua) | yes |
-| `table.save/load`, `remember`/`saveVars`/`loadVars` | (b) on (a) vfs | | yes |
-| `DateTime` (`datetime:parse`, `shms`) | (b) | | yes |
-| Events dispatch (`registerAnonymousEventHandler`, `killAnonymousEventHandler`, `dispatchEventToFunctions`), `IDManager` (`registerNamedEventHandler`, named timers and triggers) | (c) over (a) event bus | native: `wpmu.on` with a handler id, so named handlers need no Lua bookkeeping | event bus yes; ids new |
-| `speedwalk` family, `pauseSpeedwalk`... | (a) with the mapper (walking with delay, stop on failure) | `/walk`, `wpmu.map.walk` | no |
-| `sendAll`, `xor`, `io.exists`, `getColorWildcard`, `phpTable`, `timeframe` | (b) | | yes |
-| `db:` (DB.lua: schema, `db:add/fetch/update/delete/merge_unique`, query builders `db:eq/like/in_/AND/OR`, `db:aggregate`) | **(a)** query layer over `store` + (c) DB.lua on a `luasql.sqlite3` shim | TF `/db`, `db_fetch()`; JS `wpmu.db.open(name).sheet(s).where({...})`; Lua `wpmu.db` | `store` (SQLite, async) yes; layer and shim new |
-| Gauges (`createGauge`, `setGauge`, `moveGauge`, ...) | (a) Gauge widget + (c) names | `/ui gauge`; `wpmu.ui.Gauge` | Gauge yes |
-| `createConsole`, `handleWindowResizeEvent`, `showColors`, `showAnsiColors` | (c) | | yes |
-| `GMCP.lua` (`gmod`: module enable/disable bookkeeping) | (a) GMCP module negotiation | `/gmcp enable X`; `wpmu.gmcp.enable` | partly |
-| `DebugTools` (`showCaptureGroups`, `printError`, `printDebug`) | (b) | | yes |
-| `KeyCodes`, `CursorShapes`, `TTSValues` constants | (c) | | yes |
-| Geyser (all of `geyser/`) | **(a) model + the compat Geyser** | section 4 | model yes; Geyser vocabulary new |
-| Chat tabs (MDK EMCO: tabbed consoles with routing, timestamps, blinking, logging) | (a) | `/ui chat`; `wpmu.ui.Chat` | new |
+| Mudlet module | L1 | L2 (our names) | lib adapter | Exists |
+|---|---|---|---|---|
+| Colour tags: `cecho/decho/hecho` and every variant, `xEcho`, `ansi2decho`, conversions, `getHTMLformat`, `color_table` | **`wpmu.text`**: one Go parser for `<name>`, `<r,g,b:r,g,b>`, `#rrggbb`; TF `/cecho`, `cecho()`; JS/Lua `wpmu.text.cecho(text, {window})` | none | Mudlet names over `wpmu.text` | no (Mudlet's Lua only) |
+| Colour strip/convert, `closestColor`, `Geyser.Color` | `wpmu.color.parse/convert/strip/closest` | | `Geyser.Color`, `closestColor` | no |
+| Fuzzy match, colour-aware wrap, text tables (MDK `TextFormatter`, `ftext`) | `wpmu.text.fuzzy/wrap/table`; TF `fuzzy()`, `wrap()` | convenience wrappers | | no |
+| StringUtils (`split`, `trim`, `starts`, `ends`, `title`, `cut`, `patternEscape`, `f`, utf8 helpers) | | `std.string` | `string.split` etc. as Mudlet spells them | Mudlet's Lua |
+| TableUtils (`contains`, `keys`, `size`, `union`, `deepcopy`, `spairs`, `printTable`, `display`) | | `std.table`, `std.inspect` | Mudlet names | Mudlet's Lua |
+| DateTime, DebugTools | | `std.time`, `std.debug` | `datetime:parse`, `shms`, `display`, `printError` | Mudlet's Lua |
+| Events dispatch, IDManager (named handlers, timers, triggers) | `wpmu.on`/`wpmu.timer`/`wpmu.trigger` with ids | | Mudlet names | event bus yes; ids new |
+| `table.save/load`, `remember`, `saveVars` | `wpmu.fs` | `std.persist` | Mudlet names | Mudlet's Lua |
+| `speedwalk` family | `wpmu.map.walk` (timed walking on the loop) | | Mudlet names | no |
+| DB (`db:create/add/fetch/update/delete`, query builders) | **`wpmu.db`**: query layer over `store` (SQLite); TF `/db`; JS `wpmu.db.open(name).sheet(s).where({...})` | | `db:` over `wpmu.db`; Mudlet's real DB.lua runs on a `luasql.sqlite3` shim over `store` | `store` yes |
+| Gauges functions (`createGauge`, `setGauge`, ...) | `wpmu.ui` gauge | UI framework Gauge | Mudlet names | Gauge yes |
+| Geyser | `wpmu.ui` (section 4) | **the UI framework** (4.3) | Geyser adapter (4.4) | model yes |
+| GMCP helpers (`gmod`) | `wpmu.gmcp.enable` | | `gmod` | partly |
+| KeyCodes, CursorShapes, TTSValues | | | constant tables | Mudlet's Lua |
+| Chat tabs (MDK EMCO) | `wpmu.ui` `chat` widget | UI framework `Chat` | EMCO-compatible class only if the corpus demands it | new |
 
-### 3.3 Placement decisions inside groups
+### 3.3 Placement notes
 
-- `cecho` is native but **Mudlet's own `cecho` still runs when the world's `cecho` slot is `mudlet`**: the
-  native one must give byte-identical spans on GUIUtils_spec, which then guards both.
-- `db:` gets **two** layers on purpose: Mudlet's DB.lua unmodified on a small `luasql.sqlite3`
-  shim (connection, cursor, `execute`, `fetch`, `close`, `escape`) over `store.DB` for
-  compatibility, and a native query layer for JS, TF and new Lua. Both write the same SQLite file
-  under the world's `/profile/db/`, so a Mudlet package's sheets are visible to JS. `store` is
-  async on a worker; the shim blocks the calling coroutine (yield and resume), as `wait` does.
-- Fuzzy match and text tables are native because TF has no way to write them efficiently and
-  both chat tabs and command suggestions need them in Go.
+- Colour tags are native so TF, JS and Lua print identically; GUIUtils_spec guards both our adapter
+  and Mudlet's real GUIUtils (which then calls `abi`).
+- `db:` has two paths on purpose: our adapter over `wpmu.db`, and Mudlet's real DB.lua over a small
+  `luasql.sqlite3` shim over `store`. Both use the same per-world SQLite file in `/profile/db/`, so a
+  Mudlet package's sheets are visible to JS.
+- Fuzzy match and text tables are native because TF cannot write them efficiently and both chat tabs
+  and command suggestions need them in Go.
 - `speedwalk` is native because walking is timed I/O on the engine loop and the mapper owns paths.
-
-Appendix B lists the individual functions where placement differs from the group.
 
 ---
 
 ## 4. The native window model in Geyser's vocabulary
 
-### 4.1 Classes, defined once in Go
+Three levels: the element kinds in Go (L1), **our UI framework** in Lua (L2, our own name), and the
+**Geyser adapter** in `mudlet-compat/lib` (L3).
 
-The model lives in `ui/wm` (the window manager from 13-ui-api.md) as element kinds with typed
-props; the bindings generate their classes from one table (`ui/wm/kinds.go`, new), so the three
-languages cannot drift.
+### 4.1 Element kinds in Go (`wpmu.ui`, layer 1)
 
-| Geyser class | Native kind | ui/wm today | What is new in Go |
+The model lives in `ui/wm` (13-ui-api.md) as element kinds with typed props, generated into every
+binding from one table (`ui/wm/kinds.go`, new), so the languages cannot drift.
+
+| Geyser concept | Native kind | ui/wm today | New in Go |
 |---|---|---|---|
-| `Geyser.Container` | `container`: a box with `x`, `y`, `width`, `height` constraints, children placed inside it | `layer` / Stack with `layout.dir = "abs"` | the Geyser constraint grammar (4.2), `show/hide` cascading, `windowList` order = z |
-| `Geyser.HBox` / `Geyser.VBox` | `hbox` / `vbox`: children share the width/height by `h_stretch_factor` / `v_stretch_factor`, fixed children (`h_policy = Geyser.Fixed`) keep their size | Stack row/column with `grow` | stretch factors map to `grow`; fixed policy to a basis |
-| `Geyser.Label` | `label`: text or HTML-ish runs, stylesheet subset, image, click/double/release/move/wheel/enter/leave, tooltip, cursor, accessibility name/role/live, flyout menus (`Geyser.Label:createRightClickMenu`, nested labels) | `label` node; `ui/qss` stylesheet subset | flyout/right-click menus as a `menu` prop; `live` |
-| `Geyser.Button` | `button`: label with states (`twoState`, `clickCommand`, `toolTip`) | Button | two-state, per-state style |
-| `Geyser.MiniConsole` | `console`: scrollback, wrap, font size, scroll bar, autowrap, links | `console` node | wrap width and indents in Go (one wrap for every language), per-console buffer size |
-| `Geyser.Gauge` | `gauge`: `value`/`max`, text, orientation (`horizontal`, `vertical`, `goofy`, `batty`), front/back styles, clickthrough | Gauge | native, not three labels; orientations; text overlay |
-| `Geyser.CommandLine` | `input` | Input / `cmdline` node | action callback, per-line history |
-| `Geyser.TextEdit` | `editor` | Editor | selection API (5.x TextEditSelection spec) |
-| `Geyser.ScrollBox` | `scroll` container | `scroll` node | |
-| `Geyser.UserWindow` | a **Window** with surface `dock` (docked) or `float`, or `window` (an OS window, extensions only) | Window | `docked`, `dockPosition`, `restoreLayout`, title |
-| `Adjustable.Container` | a **Window** with surface `float`, `lockStyle` (`standard`, `border`, `full`, `light`), attach to a border (surface `dock` on that edge), minimise, auto-save of position | Window float/dock, snapping, minimise | lock styles; `autoSave`/`autoLoad` per world (window-layout store already exists); movable-but-not-resizable |
-| `Geyser.Mapper` | `map` widget | catalogue `map` | with the native mapper |
-| `Geyser.List`, `Geyser.ListItem` (Mudlet development, after 5.1.2) | `list` | List | when Mudlet releases it |
-| chat tabs (MDK EMCO, not Geyser) | `chat`: Tabs of consoles with routing rules, unread counts, blink, timestamps, per-tab logging | Tabs + Console | new widget kind |
+| Container | `container`: box with `x`, `y`, `width`, `height` constraints, children inside | `layer` / Stack `dir = "abs"` | the constraint grammar (4.2), show/hide cascading, z-order list |
+| HBox / VBox | `hbox` / `vbox`: stretch factors, fixed policy | Stack row/column with `grow` | stretch factor = `grow`, fixed = basis |
+| Label | `label`: rich text, stylesheet subset, image, mouse events, tooltip, cursor, accessibility name/role/live, right-click menus | `label` node; `ui/qss` | `menu` prop; `live` |
+| Button | `button`: two-state, per-state style, command | Button | two-state |
+| MiniConsole | `console`: scrollback, wrap, font size, scroll bar, links | `console` node | wrap width and indents in Go; buffer size |
+| Gauge | `gauge`: value/max, text, orientation (`horizontal`, `vertical`, `goofy`, `batty`), front/back styles | Gauge | orientations, text overlay (not three labels) |
+| CommandLine / TextEdit / ScrollBox | `input` / `editor` / `scroll` | Input / Editor / `scroll` | action callback; selection API |
+| UserWindow | Window, surface `dock` or `float` (`window` for extensions) | Window | dock position, restore layout |
+| Adjustable container | Window, surface `float`, lock styles (`standard`, `border`, `full`, `light`), attach to a border = `dock`, minimise, auto-save | Window float/dock, snapping | lock styles; movable-but-not-resizable |
+| Mapper | `map` | catalogue `map` | with the mapper |
+| List / ListItem (Mudlet development) | `list` | List | when Mudlet releases it |
+| chat tabs | `chat`: tabs of consoles, routing rules, unread counts, blink, timestamps, per-tab logging | Tabs + Console | new kind |
 
 ### 4.2 Constraints
 
-One grammar in Go (`ui.ParseLength`, extended), used by every language and by Geyser:
+One grammar in Go (`ui.ParseLength`, extended), used by every language: numbers are px; `"Npx"`,
+`"N%"` of the parent, `"Nc"` characters of the parent's font (our cell); sums and differences
+(`"50%-10px"`, `"100%-2c"`); a leading `-` measures from the far edge (`x = "-20%"`); `"auto"` and
+`"Nfr"` stay ours. Constraints are kept as given and **solved per head**: px in the GUI, cells in wpmu
+(the head's real cell size, 8x16 px only when unknown), so layouts reflow on a resize and differ per
+display. Pixel getters answer for the head that last reported, or the GUI head when there is one.
 
-- numbers are px; `"Npx"`, `"N%"` of the parent, `"Nc"` characters of the parent's font (Geyser's
-  unit; our cell), sums and differences: `"50%-10px"`, `"100%-2c"`;
-- a leading `-` measures from the far edge (`x = "-20%"` is 20% from the right), as in Geyser;
-- `"auto"` and `"Nfr"` stay ours (Stack/Grid only).
+### 4.3 Our UI framework (layer 2)
 
-Constraints are kept as given and **solved per head**: px in the GUI, cells in wpmu (the cell is the
-head's real cell size, 8x16 px only when unknown), so a Geyser layout reflows on a resize and
-differs per display instead of being one set of rounded pixels. `get_x()`, `get_y()`,
-`get_width()`, `get_height()` (Geyser's getters) answer px for the head that last reported, or
-the GUI head when there is one.
+A Lua class library over `wpmu.ui`, **under our own name** with Geyser's ideas (classes, nesting,
+constraints, events) but our naming conventions. Name options:
 
-### 4.3 Bindings
+| Option | Lua | Why |
+|---|---|---|
+| **Cairn** (proposed) | `local ui = require "cairn"`; `ui.Label{...}` | a cairn is a pile of stones marking a waypoint: fits WaypointMU, short, unused in the MUD world |
+| Trellis | `require "trellis"` | the structure things grow on; describes a layout framework |
+| Lattice | `require "lattice"` | a grid of nested parts |
 
-| | Lua (`wpmu.ui`) | JS (`wpmu.ui`) | TF |
+```lua
+local ui = require "cairn"
+local side = ui.VBox{name = "side", x = "-25%", y = 0, width = "25%", height = "100%"}
+local hp = ui.Gauge{name = "hp", parent = side, text = "HP"}
+hp:bind("value", "gmcp:Char.Vitals.hp"):bind("max", "gmcp:Char.Vitals.maxhp")
+local Bar = ui.Gauge:extend()              -- subclassing
+function Bar:init(o) ui.Gauge.init(self, o); self.style = {fill = "primary"} end
+```
+
+Its classes are thin: each object holds its `wpmu.ui` element and forwards; constraint solving,
+drawing and bindings run in Go. It also carries our versions of popular packages: `ui.Chat` (EMCO's
+job: tabs, routing, timestamps, logging) and gauge presets. JS's equivalent is the `wpmu-ui` ES-class
+library (13-ui-api.md); TF uses `/ui` (4.6).
+
+| | Lua (L2, Cairn) | JS (`wpmu-ui`) | TF |
 |---|---|---|---|
-| create | `wpmu.ui.Label:new{name = "hp", x = 0, y = "-3c", width = "20%", height = "3c"}` or `wpmu.ui.Label{...}` | `new wpmu.ui.Label({name: "hp", x: 0, y: "-3c", width: "20%", height: "3c"})`; the 13-ui-api factories (`Label({...})`) stay as aliases | `/ui label hp -x=0 -y=-3c -w=20% -h=3c [-parent=box]` |
-| nest | `wpmu.ui.Label:new({...}, box)` (Geyser's second argument) or `box:add(lbl)` | `new Label({...}, box)` or `box.add(lbl)` | `-parent=box` |
-| set | `lbl:echo(text)`, `lbl:setStyleSheet(css)`, `lbl.value = 3` | `lbl.echo(text)`, `lbl.style = ...`, `lbl.value = 3` | `/ui echo hp <text>`; `/ui set hp value=3`; `ui_set("hp", "value", 3)` |
-| read | `lbl.x`, `lbl:get_width()` | `lbl.x`, `lbl.width` (px getter `lbl.box.w`) | `ui_get("hp", "width")` |
-| events | `lbl:setClickCallback(fn)`, `lbl:on("click", fn)` | `lbl.on("click", fn)` | `/ui on hp click=/heal` (a macro; args `%1` button, `%2` x, `%3` y) |
-| subclass | `local Bar = wpmu.ui.Gauge:new_class()`, Geyser style `:new` chains | `class Bar extends wpmu.ui.Gauge {}` (ES classes; constructors call `super`) | n/a: a macro that wraps `/ui` |
+| create | `ui.Label{name = "hp", x = 0, y = "-3c", width = "20%", height = "3c"}` | `new wpmu.ui.Label({name: "hp", x: 0, y: "-3c", width: "20%", height: "3c"})` | `/ui label hp -x=0 -y=-3c -w=20% -h=3c` |
+| nest | `parent = box` or `box:add(lbl)` | `box.add(lbl)` | `-parent=box` |
+| set | `lbl:echo(t)`, `lbl.value = 3` | `lbl.echo(t)`, `lbl.value = 3` | `/ui set hp value=3`, `ui_set("hp","value",3)` |
+| events | `lbl:on("click", fn)` | `lbl.on("click", fn)` | `/ui on hp click=/heal` |
+| subclass | `ui.Gauge:extend()` | `class Bar extends wpmu.ui.Gauge {}` | a macro wrapping `/ui` |
 | delete | `lbl:delete()` | `lbl.dispose()` | `/ui delete hp` |
 
-Names follow the decisions record: camelCase in JS; in Lua the Geyser names are kept as Geyser
-spells them (`get_x`, `setStyleSheet`, `h_stretch_factor`), since those are the vocabulary.
+### 4.4 The Geyser adapter (`mudlet-compat/lib`, layer 3)
 
-### 4.4 How the compat Geyser and Mudlet's functions land on it
+- Defines the globals `Geyser` and `Adjustable` with Geyser's class names, constructors
+  (`Geyser.Label:new(cons, container)`), methods (`move`, `resize`, `reposition`, `echo`,
+  `setStyleSheet`, `setClickCallback`, `get_x`...), public fields (`name`, `x`, `y`, `width`, `height`,
+  `parent`, `windowList`, `windows`, `type`, `hidden`, `auto_hidden`, `h_policy`, `h_stretch_factor`...)
+  and Geyser's inheritance (`:new` copying class tables, chained metatables), so packages that
+  subclass Geyser classes keep working.
+- Each Geyser object wraps a Cairn object (and so a `wpmu.ui` element). Fields set by methods patch the
+  element; a package that writes a field and then calls `reposition()` works because `reposition`
+  re-reads the fields.
+- `Geyser.Color` binds to `wpmu.color`; `Geyser.StyleSheet` to `ui/qss`.
+- Mudlet's C++-named functions (the abi) reach the **same** named elements: `Geyser.Label:new{name =
+  "hp"}` then `setLabelStyleSheet("hp", ...)` works, in either direction. Names are unique per world
+  across kinds (5.x's rule).
+- When a world resolves `Geyser` to Mudlet's real module, Mudlet's Geyser runs unmodified on the abi:
+  its pixel calls land on the same elements with px constraints and do not reflow, as phase 2 does
+  today.
 
-- **The compat Geyser** is the core of the Lua package `mudlet-compat` (waypointmu-libs, R6), defining the global
-  `Geyser` and `Adjustable` tables. Each Geyser object holds a native element (`self._el`) and
-  mirrors the public fields packages read (`name`, `x`, `y`, `width`, `height`, `parent`,
-  `windowList`, `windows`, `type`, `hidden`, `auto_hidden`, `h_policy`...). Setting a field through
-  Geyser's methods (`move`, `resize`, `reposition`, `setStyleSheet`, `echo`) patches the element;
-  a package that writes the field directly and then calls `reposition()` also works, because
-  `reposition` re-reads the fields. Inheritance uses Geyser's own pattern
-  (`Geyser.Container:new(cons, container)` copying the class table, `parent`-chained metatables),
-  so packages that subclass (`MyLabel = Geyser.Label:new({...})` used as a class) keep working.
-- **Mudlet's C++-named functions** (`createLabel`, `setLabelStyleSheet`, `moveWindow`,
-  `getWindowGeometry`, ...) stop keeping their own registry: `windows.go` becomes a name index over
-  the world's native elements. A label made by `wpmu.ui.Label` in JS is reachable by
-  `setLabelStyleSheet(name)` in Mudlet Lua and the reverse; names are unique per world across
-  kinds (5.x's rule). `moveWindow(name, x, y)` sets px constraints, as Mudlet does.
-- **Mudlet's Geyser (profile or `geyser` slot `mudlet`)** keeps today's path: its pixel calls land on the same
-  elements with px constraints; nothing reflows, as now.
-
-### 4.5 Mapping to the ui/wm surfaces of 13-ui-api.md
+### 4.5 Surfaces (13-ui-api.md)
 
 | Geyser | Surface | GUI | wpmu |
 |---|---|---|---|
-| element in the main window (`Geyser` root) | the console window's overlay layer | absolutely placed over the output | over the game text, in cells; borders shrink the text |
-| `setBorderTop/...` | console inset | output pane inset | text area shrinks |
-| UserWindow docked | `dock` on its edge | docked panel | edge region |
-| UserWindow floating, Adjustable.Container | `float` | movable window | boxed overlay; F6 cycles, Alt-arrows move |
-| Adjustable.Container attached to a border | `dock` | docked, resizable | edge region |
+| element in the main window | the console window's overlay layer | placed over the output | over the game text, in cells |
+| borders (`setBorderTop`...) | console inset | output inset | text area shrinks |
+| UserWindow docked | `dock` | docked panel | edge region |
+| UserWindow floating, Adjustable container | `float` | movable window | boxed overlay; F6, Alt-arrows |
+| Adjustable attached to a border | `dock` | docked, resizable | edge region |
 | several Adjustables in one place | `tab` group (ours, optional) | tabs | tab strip |
-| `Geyser.UserWindow` with `restoreLayout` | the world's window layout | saved per world | saved per world |
 
-### 4.6 The TF surface
+### 4.6 TF
 
-TF has no UI today. It gets one command and a few expression functions (gtfparser can register Go
-builtins with `RegisterFunction`; TF macros are callable as functions in `$[...]` with `/return`):
+TF has no UI today. It gets `/ui <kind> <name> [-x= -y= -w= -h= -parent= -style= -text= -value= -max=
+-surface= -dock=]`, `/ui echo <name> <text>` (`-c` for colour tags), `/ui set`, `/ui on <name>
+<event>=<macro>`, `/ui show|hide|delete|list`, `/ui bind hp value=gmcp:Char.Vitals.hp
+max=gmcp:Char.Vitals.maxhp` (evaluated natively, no macro per update), and functions registered in
+gtfparser (`RegisterFunction`): `ui_new()`, `ui_set()`, `ui_get()`, `ui_echo()`, `ui_exists()`. Event
+macros run on the engine loop with the event's fields as positional parameters and `%{ui_name}`,
+`%{ui_event}` set.
 
-- `/ui <kind> <name> [-x= -y= -w= -h= -parent= -style= -text= -value= -max= -surface= -dock=]`
-  with kinds `container hbox vbox label button gauge console input editor scroll window chat map`;
-- `/ui echo <name> <text>` (with `-c` for colour tags), `/ui set <name> <prop>=<value>...`,
-  `/ui on <name> <event>=<macro>`, `/ui show|hide|delete <name>`, `/ui list`;
-- functions: `ui_new(kind, name, opts)`, `ui_set(name, prop, value)`, `ui_get(name, prop)`,
-  `ui_echo(name, text)`, `ui_exists(name)`;
-- binding without code: `/ui bind hp value=gmcp:Char.Vitals.hp max=gmcp:Char.Vitals.maxhp`,
-  evaluated natively (13-ui-api's sources), which covers most TF status bars with no macro running
-  per update.
+### 4.7 Sizes (Go)
 
-Event macros run as TF macros on the engine loop with the event's fields as positional
-parameters and `%{ui_name}`, `%{ui_event}` set.
-
-### 4.7 What the Go side gains (sizes)
-
-| Item | Estimate |
+| Item | Lines |
 |---|---|
-| element kinds table and generated bindings (Lua, JS), TF `/ui` | 900 lines |
-| constraint grammar and per-head solve for `container` | 300 |
-| hbox/vbox stretch and fixed policies | 150 |
-| gauge orientations and text overlay; label menus; live regions | 400 |
+| element kinds table, generated bindings, TF `/ui` | 900 |
+| constraint grammar and per-head solve | 300 |
+| hbox/vbox, gauge orientations, label menus, live regions | 550 |
 | Adjustable lock styles, attach/detach, auto-save | 400 |
-| chat widget (tabs, routing, unread, timestamps, logging) | 600 |
-| Mudlet registry as a view over elements | 300 (net, removes code) |
+| chat widget | 600 |
 
 ---
 
@@ -625,7 +960,7 @@ used from a Mudlet Lua trigger; a TF macro asking a Lua mapper for a path).
   player's own scripts export as `user/<name>`.
 - Lookup is per world. An export disappears when its package unloads; a later `call` fails with
   `not_found`.
-- `wpmu.exports(pattern)` lists names with their `doc` and `args`, for the library explorer (2.6).
+- `wpmu.exports(pattern)` lists names with their `doc` and `args`, for the library explorer (2.7).
 
 ### 5.2 Where it runs
 
@@ -672,48 +1007,57 @@ raised in Lua and JS, `0` with `%{error}` set in TF.
 
 ## 6. Phases
 
-Sizes are rough, in working days of one engineer with Claude.
+Rough sizes in working days of one engineer with Claude.
 
 | Phase | Content | Size | Depends on |
 |---|---|---|---|
-| **P0 Mudlet 5.1.2** (needs the go-ahead) | U1 to U5 of 1.5: library package, inventory +75, return shapes, cheap new UI functions, runner timeouts/fixtures, whole-file aborts fixed, 5.1.2 baseline recorded | 7 to 8 days | |
-| **P1 Native window model** | element kinds table, constraint grammar, hbox/vbox, gauge, adjustable lock styles, Mudlet registry as a view, Lua and JS class bindings, the `lua_profile=mudlet` escape hatch | 2.5 to 3 weeks | P0 helpful, not required |
-| **P2 mudlet-compat Geyser** | the Lua package, loader skip/substitute of `geyser/`, Geyser specs green, fixtures (`mudlet-base-ui`, `gui-drop`, `mudlet-tutorial`, GUIFlex, MDK) laid out at two sizes; first REVIEW file | 2.5 to 3 weeks | P1 |
-| **P2b Profiles and slots** | `lua_profile` and slot settings, manifest preferences, reload on switch, package-manager switch, Preferences > Scripting > Libraries explorer, `/lib` | 1 to 1.5 weeks | P2 |
-| **P3 Native text** | colour-tag parser (cecho/decho/hecho) and its slot, colour strip/convert, fuzzy, colour-aware wrap, text tables; TF `/cecho` and functions | 1.5 weeks | |
-| **P4 TF UI** | `/ui`, `ui_*` functions, binds, event macros | 1 week | P1 |
-| **P5 Cross-language calls** | export/call in three languages, marshalling, permissions, explorer listing | 1 to 1.5 weeks | |
-| **P6 db** | `luasql.sqlite3` shim (DB spec), native query layer for JS/TF/Lua | 1.5 to 2 weeks | |
-| **P7 Chat tabs** | `chat` widget, routing rules, MMCP later | 1.5 weeks | P1 |
-| **P8 Mapper** | as designed in 14 (model, paths, map widget, `.dat` import) + 5.x additions (environment kits, area graph); `speedwalk` native; mapper slot | 4 to 6 weeks | P1 |
-| **P9 5.1.2 spec parity** | U6: fix what the new console/window/UI/item specs find | 2 to 3 weeks | P0 |
+| **P0 Mudlet 5.1.2** (needs the go-ahead) | U1 to U5 of 1.5: `mudlet-lua` 5.1.2 package, inventory +75 (the 7 missing `mmcp` stubs included), return shapes, the 5.x hooks as Lua shims, runner timeouts and fixtures, the four whole-file aborts fixed, 5.1.2 baseline recorded | 7 to 8 days | |
+| **P1 Native window model** | element kinds table, constraint grammar, hbox/vbox, gauge, adjustable lock styles, the Mudlet window registry naming into `wpmu.ui` (one namespace per world), generated bindings | 2.5 to 3 weeks | |
+| **P2 Layer 2 and the UI framework** | `std.*` helpers, the UI framework (Cairn or the chosen name), chat and gauge classes | 2 to 2.5 weeks | P1 |
+| **P3 Resolver** | `needs.lua` in `.wpk` manifests (11), install-record `needs` and `isolated` (pkg/mpkg `Record`), the resolver and `runtime.lock.json`, conflict offers, isolated states with the event bridge, package-manager reasons and overrides, Preferences explorer, `/lib` | 2 weeks | |
+| **P4 Verification harness** | two-state harness, fake head and clock, tree and state comparison, coverage hook, fuzzer for Geyser, corpus tooling, surface diff, `compat.json` | 5 to 6 weeks (in parallel with P5) | P0, P1 |
+| **P5 Geyser adapter (clean-room)** | spec writer's behaviour specs and probes; implementer's adapter over the UI framework; iterate to ✅ against 5.1.2 | 3 to 4 weeks | P2, P4 |
+| **P6 Native text** | `wpmu.text` colour tags (and the GUIUtils adapter's cecho family), colour strip/convert, fuzzy, wrap, text tables; TF `/cecho` | 1.5 weeks | |
+| **P7 TF UI** | `/ui`, `ui_*`, binds, event macros | 1 week | P1 |
+| **P8 Cross-language calls** | export/call in three languages, marshalling, permissions, explorer listing | 1 to 1.5 weeks | |
+| **P9 Other lib adapters** | StringUtils, TableUtils, DateTime, DebugTools, IDManager, Other, GMCP, constants, GUIUtils, each to ✅ through P4's gates | 3 to 4 weeks | P4, P6 |
+| **P10 db** | `wpmu.db` query layer; `luasql.sqlite3` shim (Mudlet's DB.lua); DB adapter to ✅ | 2 weeks | P4 |
+| **P11 5.1.2 spec parity** | U6: what the new console, window, UI and item specs find in the abi | 2 to 3 weeks | P0 |
+| **P12 Mapper** | as designed in 14, plus 5.x additions; `speedwalk` native | 4 to 6 weeks | P1 |
+| optional | Go hooks to a Lua `abi` (2.3) | 3 to 4 weeks | not planned |
 
-Suggested order: P0, P1, P2 (the ruling's core), P3 and P5 in parallel, P4, P9, P2b, P6, P7, P8.
+Suggested order: P0, P1, P3 and P4 in parallel, P2, P5, then P6, P7, P8, P9, P10, P11, P12. Until a
+module reaches ✅ the resolver defaults to Mudlet's real module for it, so nothing regresses while
+the adapters are built: every world keeps working on Mudlet's library from day one of P3.
 
 ## 7. Open decisions for the owner
 
-1. **Go-ahead for the 5.1.2 upgrade (P0)**, and whether it lands before or after the compat Geyser
-   (before is cheaper: Mudlet's 5.1.2 Geyser specs then test ours from day one).
-2. **R5 amendment and R5a**: accept the wording in 2.2 as is, or change it.
-3. **Profiles and slots**: adopt the design in 2.6 and the `compat` defaults, in particular
-   `cecho=native` by default (risk: a byte difference shows in a package; mitigated by
-   GUIUtils_spec) and `mapper=mudlet` until the native mapper exists.
-4. **Fixture packages**: may we pin GUIFlex and demonnic's MDK (and which versions) as test data in
-   waypointmu, with their licences, or keep them in a separate test-data repository?
-5. **Geyser getters on terminals**: `get_width()` and friends answer GUI px when a GUI head is
-   attached; with only a terminal, answer cells times the nominal 8x16 cell (proposed) or the
-   terminal's reported pixel size?
-6. **Speech to text** (`stt`, 19 functions): never (proposed), or later behind an extension?
-7. **Addon commands** (`addCommand` family): give packages a place on the client's toolbar and
-   command palette (proposed, GUI; wpmu shows them in a `/commands` menu), or stubs only?
-8. **Cross-language calls**: synchronous nested calls as proposed, or async-only (simpler to
-   reason about, harder to use from TF and Mudlet triggers)?
-9. **`db` sharing**: Mudlet DB.lua sheets and the native query layer write the same SQLite file
-   per world (proposed), or separate files?
-10. **Isolated package states (later option)**: offer running a self-contained package in its own
-    Lua state with its own profile (it cannot share globals), or keep one state per world only?
-11. **Where `mudlet-compat` lives**: one package with Geyser, the cecho bindings and later db/mapper
-    glue (proposed), or one package per slot (finer updates, more packages to sign and pin)?
+1. **Go-ahead for the 5.1.2 upgrade (P0).**
+2. **R5 wording** (2.12): accept, or change.
+3. **The UI framework's name** (4.3): Cairn (proposed), Trellis or Lattice, or another.
+4. **May the implementer read Mudlet's source when stuck?** (2.11). Legal (both GPL), but it weakens
+   "ours by design". Proposed: no; the escape is a new black-box probe or a question to the spec
+   writer.
+5. **The ✅ bar** (2.9): accept the thresholds (100% specs, about 90% line coverage, zero diffs in
+   100,000 fuzz sequences per module, clean corpus, empty or documented surface diff), or set others.
+6. **Corpus**: may we download and cache the top ~100 Mudlet-repo packages, GUIFlex and MDK for local
+   equivalence runs (pinned by sha256, licences recorded), and where does the recorded game session
+   come from (one of our own games, recorded with consent)?
+7. **Isolated Lua states** (2.6): offer them at install for conflicts as proposed, or refuse
+   conflicting installs instead?
+8. **Geyser pixel getters on terminals**: with only a terminal attached, answer cells times the
+   nominal 8x16 cell (proposed) or the terminal's reported pixel size?
+9. **Speech to text** (`stt`, 19 functions): never (proposed) or later.
+10. **Addon commands** (`addCommand` family): a toolbar and palette surface (proposed) or stubs.
+11. **Cross-language calls**: synchronous nested calls (proposed) or async only.
+12. **`db` sharing**: Mudlet's DB.lua and `wpmu.db` use the same SQLite file per world (proposed), or
+    separate files.
+
+Changed from the previous version of this document: the profile and slot settings
+(`lua_profile`, `lua_slot_*`) are gone, replaced by per-package needs, the resolver and the
+compatibility table; the "one package or several" question for `mudlet-compat` is settled (one
+package, `abi` shims and `lib`); new are the framework name, the source-reading rule, the ✅ bar and
+the corpus.
 
 ---
 
