@@ -10,7 +10,7 @@
 
 busted itself is not vendored: `spec_test.go` has a small runner of its own (`describe`, `it`,
 `before_each`, `after_each`, `setup`, `teardown`, `pending`, `insulate`, `expose`) in
-`runner.lua`, which is ours. Each test runs as its own call with a 10 s limit
+`runner.lua`, which is ours. Each test runs as its own call with a 30 s limit
 (`MUDLET_SPEC_TIMEOUT`); `MUDLET_SPECS=UI,Geyser*` runs some files and compares only their lines of
 `spec-results.txt`; `-update` records.
 

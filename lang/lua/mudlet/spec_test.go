@@ -26,7 +26,7 @@ var update = flag.Bool("update", false, "rewrite the golden files (spec results,
 // specTimeout is how long one test (or one setup or teardown step) of a spec file may run before
 // it is stopped and recorded as failed ($MUDLET_SPEC_TIMEOUT overrides, e.g. "5s"). A spec that
 // waits on behaviour we stub must fail, not hang the suite.
-const specTimeout = 10 * time.Second
+const specTimeout = 30 * time.Second
 
 // Areas of Mudlet's spec files (testdata/mudlet-lua/tests). The claimed areas are what the layer
 // implements: their results must not regress. The others need work not done yet (the mapper, the

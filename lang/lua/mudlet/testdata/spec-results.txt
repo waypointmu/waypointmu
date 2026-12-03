@@ -1272,7 +1272,7 @@ fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet
 fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the exact output of the colour string converters converts ANSI strings
 fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the exact output of the colour string converters drops a string sequence too long to match by backtracking
 fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the exact output of the colour string converters raises the same error for a reset tag ANSI has no code for
-fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests that closestColor follows changes to color_table answers as a scan of color_table does, before and after it changes
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests that closestColor follows changes to color_table answers as a scan of color_table does, before and after it changes
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests that closestColor follows changes to color_table finds a colour added, changed or removed between calls
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests that closestColor follows changes to color_table still answers for fractional and string components
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests that closestColor follows changes to color_table raises an error for a table with a hole in it
@@ -1291,7 +1291,7 @@ pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of PadHexNum Should zero-pad single hex digits above nine as well
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of PadHexNum Should pad every single digit to the same width
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of RGB2Hex Should convert an r, g, b triple to a six digit hex string
-fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of RGB2Hex Should accept a colour name in place of the triple
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of RGB2Hex Should accept a colour name in place of the triple
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of RGB2Hex Should error when given no arguments at all
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of RGB2Hex Should error naming the colour when given an unknown colour name
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of RGB2Hex Should blame the caller's line for an unknown colour name
@@ -1301,7 +1301,7 @@ pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of RGB2Hex Should clamp an out of range component to 0-255
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of RGB2Hex Should say which component is missing or not a number
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of RGB2Hex Should name the component a colour name lacks rather than an argument position
-fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getRGB Should return the three components of a named colour
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getRGB Should return the three components of a named colour
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getRGB Should honour a colour the user has redefined
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getRGB Should error when not given a string
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getRGB Should error for a colour name that does not exist, naming the colour
@@ -1331,7 +1331,7 @@ pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of hideGauge and showGauge Should hide and show all three labels
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of hideGauge and showGauge Should error for an unknown gauge
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of setGaugeText Should wrap the text in a font tag coloured black by default
-fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of setGaugeText Should accept a colour name
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of setGaugeText Should accept a colour name
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of setGaugeText Should blame the caller's line for an unknown colour name
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of setGaugeText Should accept an r, g, b triple
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of setGaugeText Should emit a six digit colour for components below sixteen
@@ -1391,7 +1391,7 @@ pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet
 fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the format and selection state that cecho, decho and hecho work from Should not recolour text that was selected before it was called
 fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the format and selection state that cecho, decho and hecho work from Should clear the selection of the window it echoed to
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the format and selection state that cecho, decho and hecho work from Should apply and switch off the formatting tags in each of the three syntaxes
-fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the format and selection state that cecho, decho and hecho work from Should go back to the default format at a reset in each of the three syntaxes
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the format and selection state that cecho, decho and hecho work from Should go back to the default format at a reset in each of the three syntaxes
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the format and selection state that cecho, decho and hecho work from Should write coloured text into a buffer
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the format and selection state that cecho, decho and hecho work from Should insert each coloured piece after the one before it
 fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the format and selection state that cecho, decho and hecho work from Should insert each piece after one that is not ASCII

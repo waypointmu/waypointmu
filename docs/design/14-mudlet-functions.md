@@ -443,7 +443,7 @@ Mudlet's own specs (`src/mudlet-lua/tests` of the pinned release, unmodified, wi
 `fixtures/`) run against the vendored library on our wrappers: `go test ./lang/lua/mudlet -run
 TestSpecs -v`. A small busted-compatible runner (ours, `testdata/runner.lua`) drives them with
 luassert 1.9.0 and say 1.4.1 (MIT, pinned in testdata). The runner plans each file into steps
-(setup, each test, teardown) and the harness runs every step as its own call with a 10 s limit
+(setup, each test, teardown) and the harness runs every step as its own call with a 30 s limit
 (`MUDLET_SPEC_TIMEOUT`) and its own memory budget, so a hung test fails alone. Files run one at a
 time (the heap budget is the process's). The spec file's chunk name is `/mudlet-lua/tests/<file>`,
 so fixtures are read beside it. The harness runs in Mudlet's test mode, with a package manager that
