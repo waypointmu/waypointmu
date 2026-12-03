@@ -1,4 +1,4 @@
-api 7
+api 8
 sync clipboard.set(text)
 sync cmcp.close(reason)
 async cmcp.cmd(verb, args, opts)
@@ -49,7 +49,12 @@ async perm.request(cap, why)
 stub pkg.asset()
 stub pkg.info()
 stub session.capture()
+sync session.charset()
+sync session.charsets()
+sync session.disconnect()
+sync session.feed(data, opts)
 stub session.send()
+sync session.setCharset(name)
 sync store._ls.clear()
 sync store._ls.load()
 sync store._ls.remove(key)

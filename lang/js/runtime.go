@@ -75,6 +75,8 @@ type Options struct {
 	Log     func(level, pkg, text string)
 	// TF runs one line of TinyFugue in a world (wpmu.tf.eval); nil when the host has no TF.
 	TF func(world, code string) error
+	// Sessions reaches the world's game session (wpmu.session.*); nil = those calls fail with "no session".
+	Sessions SessionHost
 
 	// Clipboard writes text to the system clipboard (wpmu.clipboard.set); nil = none.
 	Clipboard func(world, text string) error
