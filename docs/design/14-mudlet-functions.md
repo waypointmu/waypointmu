@@ -510,7 +510,7 @@ its own docked window.
 ## Inventory
 
 <!-- inventory:begin -->
-588 functions: 77 phase 1, 140 phase 2, 21 with packages, 317 later, 33 never.
+595 functions: 77 phase 1, 140 phase 2, 21 with packages, 324 later, 33 never.
 
 | Function | Mudlet source | Status | Client API it maps to |
 |---|---|---|---|
@@ -922,24 +922,31 @@ its own docked window.
 | `lockExit` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `lockRoom` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `lockSpecialExit` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
+| `mmcp.accept` | MMCP | later | none yet (MMCP chat) |
 | `mmcp.allowSnoop` | MMCP | later | none yet (MMCP chat) |
 | `mmcp.call` | MMCP | later | none yet (MMCP chat) |
 | `mmcp.chatAll` | MMCP | later | none yet (MMCP chat) |
 | `mmcp.chatGroup` | MMCP | later | none yet (MMCP chat) |
 | `mmcp.chatName` | MMCP | later | none yet (MMCP chat) |
 | `mmcp.chatTo` | MMCP | later | none yet (MMCP chat) |
+| `mmcp.deny` | MMCP | later | none yet (MMCP chat) |
 | `mmcp.disconnect` | MMCP | later | none yet (MMCP chat) |
 | `mmcp.displayClientList` | MMCP | later | none yet (MMCP chat) |
 | `mmcp.emoteAll` | MMCP | later | none yet (MMCP chat) |
 | `mmcp.getClientFlags` | MMCP | later | none yet (MMCP chat) |
 | `mmcp.getClientList` | MMCP | later | none yet (MMCP chat) |
 | `mmcp.ignore` | MMCP | later | none yet (MMCP chat) |
+| `mmcp.peek` | MMCP | later | none yet (MMCP chat) |
 | `mmcp.ping` | MMCP | later | none yet (MMCP chat) |
+| `mmcp.request` | MMCP | later | none yet (MMCP chat) |
 | `mmcp.sendSideChannel` | MMCP | later | none yet (MMCP chat) |
 | `mmcp.serve` | MMCP | later | none yet (MMCP chat) |
+| `mmcp.setDoNotDisturb` | MMCP | later | none yet (MMCP chat) |
 | `mmcp.setGroup` | MMCP | later | none yet (MMCP chat) |
 | `mmcp.setPrivate` | MMCP | later | none yet (MMCP chat) |
 | `mmcp.snoop` | MMCP | later | none yet (MMCP chat) |
+| `mmcp.startServer` | MMCP | later | none yet (MMCP chat) |
+| `mmcp.stopServer` | MMCP | later | none yet (MMCP chat) |
 | `openIRC` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `openMapWidget` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `openUrl` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |

@@ -595,4 +595,11 @@ var inventory = []fn{
 	{"mmcp.disconnect", "MMCP", later, "none yet (MMCP chat)"},
 	{"mmcp.getClientFlags", "MMCP", later, "none yet (MMCP chat)"},
 	{"mmcp.getClientList", "MMCP", later, "none yet (MMCP chat)"},
+	{"mmcp.accept", "MMCP", later, "none yet (MMCP chat)"},
+	{"mmcp.deny", "MMCP", later, "none yet (MMCP chat)"},
+	{"mmcp.peek", "MMCP", later, "none yet (MMCP chat)"},
+	{"mmcp.request", "MMCP", later, "none yet (MMCP chat)"},
+	{"mmcp.setDoNotDisturb", "MMCP", later, "none yet (MMCP chat)"},
+	{"mmcp.startServer", "MMCP", later, "none yet (MMCP chat)"},
+	{"mmcp.stopServer", "MMCP", later, "none yet (MMCP chat)"},
 }
