@@ -76,12 +76,37 @@ Many games offer an encrypted port as well as a plain one. Give the world the `x
 /connect -x game.example.org 4202
 ```
 
-The two clients check the game's certificate differently:
+### Certificates
 
-* **wpmu does not check the certificate.** The connection is encrypted, but wpmu does not verify that the other end is really the
-  game.
-* **The WaypointMU Client checks it strictly.** For a game with a self-signed certificate, tick **Skip certificate verification**
-  in the world manager. That removes the protection against someone pretending to be the game, so do it only for games you trust.
+Both clients check the game's certificate, so that nobody can pretend to be the game and read your password. TinyFugue never
+checks it; this is a deliberate difference. Each world has one of three certificate settings:
+
+| setting | what it does |
+|---|---|
+| `verify` (the default) | the certificate must be valid for the game's host name and signed by an authority your computer trusts |
+| `pin` | trust on first use: the client remembers the certificate (its SHA-256 fingerprint) and refuses a different one later |
+| `insecure` | no check: the connection is encrypted but could be intercepted; a warning is shown on every connection |
+
+Many games use a self-signed certificate, which `verify` refuses. The client then does not just drop the connection: it shows the
+certificate's SHA-256 fingerprint and how to accept it:
+
+```
+% The TLS certificate of mygame is not trusted: x509: certificate signed by unknown authority.
+% SHA-256 fingerprint: 97:1D:90:4C:...:53:57
+%   /worldset mygame tls=pin   (pin this certificate; a different one later is refused)
+%   /worldset mygame tls=insecure
+```
+
+* In **wpmu**, `/worldset mygame tls=pin` pins exactly the certificate you were shown, then `/connect mygame` again.
+  `tls=insecure` turns checking off; `tls=verify` (or `/worldset -r mygame tls`) goes back to the default and forgets the pin.
+* In the **WaypointMU Client** a dialog shows the fingerprint with **Pin and connect**, **Connect insecurely** and **Cancel**. A
+  saved world keeps the choice; change it later in the world manager under **Certificate** (verify, pin or insecure).
+
+If you can, compare the fingerprint with one the game publishes, or ask its staff. When a pinned world's certificate changes,
+the client refuses the connection with a warning that shows the pinned and the new fingerprint: the game may have renewed its
+certificate, or someone may be intercepting the connection. Pin again only when you know which.
+
+Pins are kept in `tls-pins.json` in the data folder, shared by both clients.
 
 Choosing TLS on a port that speaks plain text, or the reverse, gives an error or silence: try the other setting.
 

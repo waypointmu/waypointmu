@@ -95,7 +95,7 @@ It stops scripts, packages and extensions; your TinyFugue macros keep running. S
 * **WaypointMU packages** (`.wpk`) install only when the package registry vouches for that exact release.
 * **Mudlet packages** carry no signature, so wpmu shows what one contains and asks before installing it. A package a game offers is ignored unless you change `mudlet_push`. See [[Packages]].
 * **CMCP layout packs** are data, not programs. They are fetched only from the game's own address (or places you list), checked against the checksum the game announced, and the key that signed them is remembered the first time. See [[CMCP layout packs]].
-* **Connections**: see [[Connecting to a game]] for encryption and certificates.
+* **Connections**: TLS certificates are checked by default (TinyFugue does not check them); a self-signed one can be pinned. See [[Connecting to a game]], "Certificates".
 
 ## See also
 

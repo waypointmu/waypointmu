@@ -28,6 +28,7 @@ Keeps per-world settings that a world definition has no room for, such as script
 ```
 /worldset Nexus script_memory=128M
 /worldset Nexus lua_mode=mudlet
+/worldset Nexus tls=pin
 /worldset Nexus notes="red alert"
 /worldset Nexus
 /worldset -r Nexus notes
@@ -45,11 +46,12 @@ Keeps per-world settings that a world definition has no room for, such as script
 | `script_soft_deadline`, `script_deadline`, `script_alias_deadline`, `script_load_deadline`, `script_memory`, `script_memory_ext`, `lua_max_instructions`, `script_send_rate`, `script_breach_max`, `script_breach_window` | this world's script limits, in place of the values set with `/set` ([[Security and permissions]]) |
 | `lua_mode` | `native` (the default) or `mudlet`: run this world's Lua as Mudlet scripts ([[Mudlet compatibility]]) |
 | `enable_builtin_cmcp2` | `true` or `false`: which CMCP screens this world uses ([[CMCP settings]]) |
+| `tls` | the TLS certificate check: `verify` (the default), `pin` (trust on first use) or `insecure` ([[Connecting to a game]], "Certificates"). `pin` after a refused certificate pins the certificate you were shown; `verify`, `insecure` or `-r` forget the pin. |
 
 * Other names are stored as you give them, for features that read them. A script limit with a bad value is refused.
 * The settings are saved at once to `worldsets.tf` in the data folder and loaded after your startup file; `wpmu -f` skips them. The world file itself stays in the plain TinyFugue format.
 * Returns 1 on success (for a listing, the number of worlds listed), 0 on failure.
-* The WaypointMU Client does not have `/worldset`: its world editor holds these choices (layout, local echo, CMCP, encoding) and Preferences holds the script limits.
+* The WaypointMU Client does not have `/worldset`: its world editor holds these choices (layout, local echo, CMCP, encoding, certificate) and Preferences holds the script limits.
 
 ## Compatibility
 

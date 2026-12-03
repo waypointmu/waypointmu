@@ -15,9 +15,10 @@ supported and how scripts see the data the game sends.
 * **IPv4 and IPv6.** A world's host can be a name or an address of either kind. When a name has several addresses they are tried
   in turn; the PENDING hook fires for each attempt and ICONFAIL for each one that fails ([[Hooks]]).
 * **TLS.** A world with the `x` flag ([[/addworld]]), or `/connect -x`, is connected over TLS 1.2 or 1.3, using the host name you
-  gave. **Neither client checks the server's certificate**: the connection is encrypted, which stops eavesdropping, but it does not
-  prove you reached the real game. The `%ssl_*` variables are accepted for old scripts and have no effect. wpmu can keep TLS
-  connections open across a restart of the program ([[client]]).
+  gave. **Both clients check the server's certificate** (TinyFugue does not): by default it must be valid for that host name; a
+  game with a self-signed certificate can be pinned on first use, or checking turned off for that world (`/worldset world tls=pin`
+  or `tls=insecure` in wpmu, a dialog in the WaypointMU Client; see [[Connecting to a game]], "Certificates").
+  The `%ssl_*` variables are accepted for old scripts and have no effect. wpmu can keep TLS connections open across a restart of the program ([[client]]).
 * **Proxies**: [[Connecting through a proxy]].
 
 ## Telnet options

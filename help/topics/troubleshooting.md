@@ -22,8 +22,8 @@ damaged: remove that library's folder under `~/.wpmu/libs` and fetch it again.
 1. Check the host and the port. A typing mistake is the usual cause.
 2. Try the other TLS setting. A game that offers encryption on one port and plain text on another gives an error, or nothing, on the
    wrong one.
-3. In the WaypointMU Client, a certificate error from a game you trust means it uses a self-signed certificate: tick **Skip
-   certificate verification** for that world. (wpmu does not check certificates.)
+3. "Certificate not trusted" from a game you trust usually means it uses a self-signed certificate. Pin it: `/worldset world
+   tls=pin` in wpmu, **Pin and connect** in the WaypointMU Client's dialog. See [[Connecting to a game]], "Certificates".
 4. In the WaypointMU Client, a world with a password that fails at once may mean your keychain is locked. Unlock it and try again.
 5. Read the message in the world's window: "host not found" is a name problem, "connection refused" means nothing is listening on
    that port, a time-out often means a firewall. [[Connecting through a proxy]] helps behind a firewall.

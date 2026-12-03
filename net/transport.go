@@ -12,6 +12,7 @@ import (
 	"net"
 	"time"
 
+	"github.com/itsnotyoutoday/waypointmu/net/certpin"
 	"github.com/itsnotyoutoday/waypointmu/net/tlsmigrate"
 )
 
@@ -32,13 +33,16 @@ func (t TCP) Dial(ctx context.Context, host, port string) (net.Conn, error) {
 	return d.DialContext(ctx, "tcp", net.JoinHostPort(host, port))
 }
 
-// TLS is TCP wrapped in TLS. Verify=false skips certificate verification
-// (MUD servers often use self-signed certificates).
+// TLS is TCP wrapped in TLS. With Check set, the certificate policy is the check's
+// (verify, pin or insecure: package certpin) and a refusal is a *certpin.Error carrying the
+// certificate's fingerprint; the clients always set it. Without Check, Verify=false skips
+// certificate verification (kept for tests and callers with their own Config).
 type TLS struct {
 	Timeout    time.Duration
 	Verify     bool
 	ServerName string
-	Config     *tls.Config // optional base config
+	Config     *tls.Config    // optional base config
+	Check      *certpin.Check // the certificate policy; overrides Verify
 }
 
 func (TLS) Name() string { return "tls" }
@@ -56,7 +60,15 @@ func (t TLS) Dial(ctx context.Context, host, port string) (net.Conn, error) {
 	if t.ServerName != "" {
 		cfg.ServerName = t.ServerName
 	}
-	cfg.InsecureSkipVerify = !t.Verify //nolint:gosec // user-selected
+	if t.Check != nil {
+		ck := *t.Check
+		if ck.Host == "" {
+			ck.Host = cfg.ServerName
+		}
+		cfg = ck.Apply(cfg)
+	} else {
+		cfg.InsecureSkipVerify = !t.Verify //nolint:gosec // user-selected
+	}
 	d := &net.Dialer{Timeout: t.Timeout, KeepAlive: 30 * time.Second}
 	raw, err := d.DialContext(ctx, "tcp", net.JoinHostPort(host, port))
 	if err != nil {

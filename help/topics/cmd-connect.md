@@ -53,7 +53,7 @@ Other forms:
 * **Where it appears.** A connection started from the world in front, or from no world, comes to the front; one started from a background world's trigger or hook stays in the background. `-f` and `-b` override that.
 * **After connecting** the `CONNECT` hook runs, and then, when `%login` is on and the world has a character and password, the `LOGIN` hook, which sends the login for the world's type. `-l` skips the login. `-q` hides up to 25 lines of the game's login text, stopping early at a line beginning "Use the WHO command" or the line "### end of messages ###".
 * Failures run the `CONFAIL` hook, and `ICONFAIL` for each address that failed while others remain to try. See [[Hooks]].
-* **TLS.** wpmu encrypts the connection but does not check the server's certificate. The WaypointMU Client checks it unless the world's "Skip certificate verification" box is ticked.
+* **TLS.** The server's certificate is checked (TinyFugue does not check it). A certificate that does not verify, such as a game's self-signed one, is refused with its SHA-256 fingerprint and the commands that accept it: `/worldset world tls=pin` pins it, `tls=insecure` turns checking off. See [[Connecting to a game]], "Certificates".
 * In the WaypointMU Client each connection is a tab; in wpmu each world has its own output window.
 
 ## Compatibility

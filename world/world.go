@@ -44,7 +44,7 @@ type World struct {
 	Host      string
 	Port      int
 	TLS       bool   // TF flag 'x'
-	TLSVerify string // "strict" | "insecure"
+	TLSVerify string // "strict" (verify) | "pin" (trust on first use) | "insecure"
 	SrcHost   string // TF -s
 	NoProxy   bool   // TF flag 'p'
 	Echo      bool   // TF flag 'e'
