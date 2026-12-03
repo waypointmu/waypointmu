@@ -1,8 +1,10 @@
 # Mudlet's C++ functions: inventory, phase 1 and phase 2
 
 Status: phase 1 implemented 2026-12-02; phase 2 (Mudlet's windows: miniconsoles, labels, gauges,
-user windows, Geyser) implemented 2026-12-02 (lang/lua/mudlet, ui/qss, front/tui); the mapper is
-designed below, not implemented; owner review pending
+user windows, Geyser) implemented 2026-12-02 (lang/lua/mudlet, ui/qss, front/tui); packages
+(phase 3: permanent items, the package manager, /package and /mudletrepo, limits, the system
+clipboard, window layouts) implemented 2026-12-03 (pkg/mpkg); the mapper is designed below, not
+implemented; owner review pending
 
 Rulings R5 and R6 (01-decisions.md) shape this: Mudlet's own Lua library runs unmodified, loaded at
 run time from the `mudlet-lua` library (waypointmu-libs, pinned to the `Mudlet-4.22.0` release tag),
@@ -197,13 +199,24 @@ h1-h6 a(href) img(alt) tr td pre` and entities; other tags keep their text.
   lines, where Mudlet counts wrapped ones. `wrapLine` does nothing.
 - **Scrolling.** `scrollTo`/`getScroll`, the scroll bars and `enable/disableScrolling` are kept and
   sent as props; wpmu always shows the last lines.
-- **Layouts and toolbars.** `saveWindowLayout`/`loadWindowLayout` answer true without saving (the
-  window manager keeps the arrangement); `showToolBar`/`hideToolBar`/`setButtonStyleSheet` are
-  accepted (button trees are later work, with the permanent trees).
+- **Layouts and toolbars.** `saveWindowLayout` writes every user window's place (docked side or
+  floating position, size, shown or hidden; where the window manager shows it now, so a window the
+  player dragged is saved where it is) and the toolbars' shown state to
+  `<data>/mudlet/<world>/window-layout.json`, also when the world's Mudlet state stops;
+  `openUserWindow(name)` (unless its `restoreLayout` argument is false) and `loadWindowLayout` put
+  a saved window back. `setButtonStyleSheet` is accepted and not applied (toolbars are drawn as
+  plain buttons, see "Packages").
 - **Application styles.** `setAppStyleSheet`/`setProfileStyleSheet` are kept, not applied.
 - **Movies.** `setMovie` shows the file as the label's image; the movie controls answer true.
   `getImageSize` answers nil and a message (the engine decodes no images).
-- **Clipboard.** `getClipboardText`/`setClipboardText` use a per-world text, not the OS clipboard.
+- **Clipboard.** `getClipboardText`/`setClipboardText` use the system clipboard through
+  `Options.Clipboard` (owner ruling): the WaypointMU Client's is Wails' clipboard; wpmu's is the OS
+  clipboard (pbcopy/pbpaste on macOS; wl-copy/wl-paste, xclip or xsel on Linux; the Windows
+  clipboard API), and over SSH, or with no local tool, a copy is also sent to the terminal as OSC
+  52. Where nothing can read it (headless, no tool, SSH), `getClipboardText` answers "" and the
+  layer logs that once. This is for the player's own Mudlet scripts and the packages they
+  installed; CMCP 0.3 game packages still never read the clipboard and need `clipboard:write` to
+  write. Without `Options.Clipboard` (tests) the layer keeps a clipboard of its own.
 - **Mouse events and command-line menus** (`addMouseEvent`, `addCommandLineMenuEvent`) are kept;
   the context menus they would add are front-end work.
 - **Hover** has no terminal form; the GUI receives `hover` styles and `hover`/`leave` events.
@@ -220,23 +233,10 @@ deletes everything that owner made (a user window or scroll box takes its childr
 window-manager windows themselves belong to the layer (`Options.UIOwner`, "mudlet:<world>"), so a
 package never needs window-manager grants to draw.
 
-For the package manager that follows (install, uninstall, enable, disable, reload; .mpackage, .zip
-and .xml; modules run in place):
-
-- A package's scripts, triggers, aliases, timers, key bindings and event handlers must run with
-  the package as their owner (a name like `pkg:<name>` given to `LoadString`/`LoadFile`, and kept
-  on every handler they register), so uninstall and disable are `RemoveOwned` plus the same for the
-  temp triggers, timers and handlers (phase 1 records the world, not yet the owner, on those: that
-  is the first change package handling needs).
-- Disable must also hide what a package shows without losing it; re-enable re-runs the package
-  (Mudlet re-runs its scripts), so removing on disable and rebuilding on enable is the honest form.
-- `sysUninstall`, `sysUninstallPackage`, `sysInstall`, `sysInstallPackage` and `sysLoadEvent` are
-  raised around those steps (07, section 4).
-- Packages read their own files from `getMudletHomeDir()/<package>/` (Geyser images, fonts): the
-  installer unpacks there, and a module that runs in place needs its folder mounted read-only
-  under `/profile/<module>` (a second vfs mount) so its paths resolve.
-- Window names are global in Mudlet: two packages creating `"chat"` share it. We keep that (the
-  second creator gets Mudlet's "already exists" answer); the first creator stays the owner.
+Package handling (below, "Packages") builds on this: temp triggers, aliases, timers, keys and
+event handlers now record their owner too and run as it, so `RemoveOwned` plus the item removal
+take everything. Window names stay global as in Mudlet: two packages creating `"chat"` share it
+(the second creator gets Mudlet's "already exists" answer); the first creator stays the owner.
 
 ### Not done in phase 2
 
@@ -245,6 +245,154 @@ wpmu), `setTextFormat`'s blinking, a link's hint shown on hover, keyboard focus 
 miniconsole's command line, and images on the cell grid. Spec failures left: two in UI_spec (a
 nested-trigger capture group that needs Mudlet's self-test profile triggers; `creplaceLine` then
 `cecho` in a trigger, a phase-1 main-console detail).
+
+## Packages (phase 3)
+
+Implemented 2026-12-03: `pkg/mpkg` (the manager both clients share), `lang/lua/mudlet` items.go,
+packages.go, limits.go, layout.go, and `lang/tf` packages.go (the commands).
+
+### One manager, two kinds of package
+
+`mpkg.Manager` installs, links, enables, disables, reloads, updates and uninstalls a world's
+packages. Packages are per world; the list is `<data>/packages/<world>/index.json` (outside the
+world's Mudlet folder, so no script can edit it).
+
+| | Mudlet package | Our package |
+|---|---|---|
+| Formats | `.mpackage`, `.zip` (config.lua, the package documents at the root, resources), `.xml` | `.wpk` (tar+zstd, manifest.json first) |
+| Installed to | `<data>/mudlet/<world>/packages/<name>/`, shown to its scripts at `/profile/<name>/` | `<data>/packages/<world>/wpk/<id>/` |
+| Name | config.lua's `mpackage`, else the file name, as Mudlet's `sanitizePackageName`; names of the world folder's own folders refused | the manifest id |
+| Trust | none to check: the player is told so and asked (below) | the registry's signed owner manifest names the release; the file's sha256 must match it; anything else is refused |
+| Runs as | items and scripts in Mudlet mode, owner `pkg:<name>` | its Lua entry under `pkg:<id>`, in Mudlet mode or native (JS and TF entries: not yet) |
+
+**Linked packages** (`/package link <folder|file.xml>`, Mudlet's modules) run from the player's
+folder: nothing is copied, the folder is shown at `/profile/<name>/`, and `/package reload`
+reads the documents again, so edits are picked up. Uninstall leaves the folder alone.
+
+The commands, in both clients (registered by `lang/tf` when the client implements `tf.Packager`;
+the GUI's package window calls the same Manager):
+
+```
+/package list
+/package install <repo-name | file | url>     (the WaypointMU registry first, then Mudlet's repository)
+/package link <folder|file>
+/package enable|disable|reload|uninstall|info <name>
+/package update [name]                       (repository and registry versions, changed files, linked reloads)
+/package grant|revoke <name> fs:read:<path>|fs:write:<path>
+/package yes|no                              (answers the consent prompt in a text client)
+/mudletrepo [list] | search <words> | info <name> | install <name> | refresh
+```
+
+### What a package's items become
+
+`Layer.LoadMudlet` turns each document into permanent items, kept in package order before every
+temp item (Mudlet's order), owned by `pkg:<name>`:
+
+| Mudlet | Imported | Notes |
+|---|---|---|
+| Triggers: substring, regex (PCRE), begin of line, exact, Lua function, colour (ANSI fg/bg, `DEFAULT`, `IGNORE`), prompt | yes | every pattern of the list (first match fires) |
+| Multi-line (AND) triggers, line spacers, `conditonLineDelta` | yes | `multimatches` holds each condition's captures |
+| Chains (children tested while the head's `mStayOpen` lines last), filters (children see only the match), groups and folders | yes | |
+| `isPerlSlashGOption` (every match), `mCommand`, highlight (`isColorizerTrigger` with `mFgColor`/`mBgColor`) | yes | commands go through the aliases, as Mudlet's `send` does |
+| Sound triggers | no | the sound is not played (no media yet); the trigger's script still runs |
+| Aliases (regex, script, command, groups) | yes | before the temp aliases |
+| Timers (`hh:mm:ss.zzz`, repeating while enabled, offset timers after their parent fires) | yes | |
+| Scripts (tree order; `eventHandlerList` calls the global function named like the script) | yes | |
+| Keys (Qt key code and modifiers) | yes | the GUI passes every key; wpmu passes F1-F12 (with modifiers) and Alt+letter, the keys a terminal reports distinctly |
+| Buttons (ActionPackage): toolbars of buttons, push-down buttons with their down and up commands | yes | drawn as a docked row (or column) of plain buttons; their CSS, icons and menus' own layout are not applied |
+| Variables (`VariablePackage`) | yes | restored into the shared globals before the scripts run |
+| Help package, `mSoundFile`, unknown elements of a newer Mudlet | ignored | listed in `Doc.Ignored`, never an error |
+
+Functions that work on them by name: `enableTrigger`/`disableTrigger`, `enableAlias`,
+`enableTimer`, `enableKey`/`disableKey`, `enableScript`/`disableScript`, `exists`, `isActive`,
+`setTriggerStayOpen`, `getButtonState`/`setButtonState`; `tempKey`/`killKey`. Not yet: the
+`perm*` functions (`permAlias`, `permRegexTrigger`, ...) that create permanent items from Lua.
+
+Events, in Mudlet's order: install raises `sysInstall` then `sysInstallPackage(name, source)`;
+uninstall raises `sysUninstall` then `sysUninstallPackage` before anything is removed, so the
+package can clean up. When the layer starts, every enabled package loads and then `sysLoadEvent`
+is raised once, as Mudlet raises it after its profile loads. **Differs:** a package installed,
+enabled or reloaded while the world runs also hears `sysLoadEvent` (only its own handlers), so a
+UI it builds at start-up (EMCOChat, most GUIs) shows at once instead of after a restart.
+
+**Disable and uninstall** remove everything the owner made: its items, temp triggers, aliases,
+timers and keys, its event handlers (Go-side and the ids it got from Mudlet's Lua
+`registerAnonymousEventHandler`, which the layer wraps so they run as the package), its windows,
+labels, gauges, Geyser objects' windows and toolbars, the borders it set, and its folder mount.
+Globals it wrote to the shared table stay, as in Mudlet. `/package info <name>` lists what is
+running; for a name no longer installed it says whether anything was left (the live check found
+nothing left for every package tried).
+
+Package functions for scripts: `getPackages`, `getModules`, `getPackageInfo`/`getModuleInfo`,
+`setPackageInfo`/`setModuleInfo` (kept for the session), `installPackage` (asks the player, naming
+the script that asked), `uninstallPackage`, `installModule` (links, asks), `uninstallModule`,
+`reloadModule`, `getModulePath`. Module sync and priorities remain stubs.
+
+### Trust and consent
+
+Every Mudlet package install (repository, URL, file, drag and drop, a script's `installPackage`, a
+game's offer under Ask, and links) shows one prompt before anything is written:
+
+> Install the Mudlet package "echo" in ev?
+> WARNING: Mudlet packages are not signed: nobody has checked who made this one or what it does.
+> It will run Lua in this world (triggers, aliases, timers, scripts) and may send commands to the
+> game. It can read and write only its own folder unless you grant more. Install it only if you
+> trust where it came from.
+> From: Mudlet's public package repository (not checked by WaypointMU) / Source: <url> /
+> Size and sha256 / Title, version, author / Holds: 4 aliases / Depends on (not installed
+> automatically) / Replaces the installed version
+
+wpmu shows it as text answered with `/package yes` or `/package no` (and a path pasted on the input
+line starts the same flow); the GUI shows it as a dialog (`mpkg.Asker`). A `.wpk` is installed
+only when the registry's signed owner manifest lists that release and its sha256 matches; it is
+not asked about. A Mudlet package published through our registry (kind `mpackage`) is signed and
+its prompt says who signed it.
+
+**Files.** A package's scripts (code running as `pkg:<name>`: its items, its handlers, its
+callbacks) may read and write only `/profile/<name>/` (also `/profile/packages/<name>/`) and read
+the library; anything else under `/profile` needs `/package grant <name> fs:read:<path>` or
+`fs:write:<path>` (kept with the package, revoked with `/package revoke`). The player's own
+scripts keep the whole Mudlet folder.
+
+**Games' offers** (`Client.GUI` as GMCP JSON `{version, url}` or the raw `version\nurl` form) follow
+`mudlet_push` (`/set` for every world, `/worldset` for one; the GUI's Security settings): never
+(default: one notice per world, the offer dropped), ask (the prompt above, a refusal remembered
+for that URL and version), automatic (installed under every check, no prompt). The same version
+again does nothing.
+
+### Mudlet's repository
+
+`/mudletrepo` reads the index Mudlet's package manager reads
+(`mudlet-package-repository/.../packages/mpkg.packages.json`), cached per world in
+`<data>/packages/<world>/mpkg.packages.json` for a day (`/mudletrepo refresh` fetches it again;
+offline, the cached copy is used). Files download from `.../raw/refs/heads/main/packages/<file>`,
+icons from the repository root; each entry's page is `https://packages.mudlet.org/packages/<slug>`
+(Mudlet's `packageWebsiteUrl` slug). Listings say the source is unsigned.
+
+### Limits (owner ruling)
+
+Mudlet UIs get their own caps, higher than a game package's, in `core.ScriptLimits` (`/set`,
+`/worldset`, the GUI's Scripting preferences):
+
+| Setting | Default | Counts |
+|---|---|---|
+| `mudlet_max_windows` | 500 | labels, miniconsoles, gauges' labels, user windows, buffers, command lines, scroll boxes, text edits |
+| `mudlet_max_nodes` | 5000 | the windows plus Geyser's objects that are not windows (containers, boxes) and toolbar buttons |
+| `mudlet_ui_rate` | 20000 a second | changes to Mudlet windows |
+
+A call over a limit fails with a Lua error naming it and the setting ("createLabel: this world has
+500 Mudlet windows (mudlet_max_windows); /worldset ev mudlet_max_windows=1000 to raise it");
+`script_breach_max` hits within `script_breach_window` (3 in 60 s) turn the world's Mudlet scripts
+off with a notice until `/lua_reload`. The rate default is 20000, not the 2000 first suggested: a
+Geyser UI's start-up (Adjustable.Container and its labels) makes thousands of changes in one call,
+and Mudlet's own spec files went over 2000. Popular UIs measured in the live check: EMCOChat 15-16
+windows, GUIFlex 39, achaea-fancy-gui 36, ThresholdUI 3.
+
+### Not done
+
+`perm*` item creation from Lua; module sync and priorities; dependencies are shown, not installed;
+sound triggers' sounds; button style sheets and icons; JS and TF `.wpk` entries; the mapper
+(below).
 
 ## Compatibility suite
 
@@ -286,8 +434,8 @@ Phase-2 spec files (Mudlet's windows and Geyser), before and after phase 2:
 | TBufferOSC | 0 / 3 | 3 / 0 | |
 | **phase 2 total** | **33 / 113** | **144 / 2** | |
 
-The other files test later work: DB 3 / 71 (the database), KeyBinds 0 / 10 (key bindings),
-Mapper 0 / 22 (the mapper, designed below). Across all 24 files: 460 pass, 114 fail, 8 pending
+The other files test later work: DB 3 / 71 (the database), KeyBinds 4 / 6 (key bindings; 0 / 10 before package handling added tempKey and killKey),
+Mapper 0 / 22 (the mapper, designed below). Across all 24 files: 464 pass, 110 fail, 8 pending
 (phase 1 alone: 324 pass, 250 fail).
 
 ## The mapper (design; not implemented)
@@ -359,7 +507,7 @@ its own docked window.
 ## Inventory
 
 <!-- inventory:begin -->
-588 functions: 77 phase 1, 140 phase 2, 338 later, 33 never.
+588 functions: 77 phase 1, 140 phase 2, 21 with packages, 317 later, 33 never.
 
 | Function | Mudlet source | Status | Client API it maps to |
 |---|---|---|---|
@@ -482,7 +630,7 @@ its own docked window.
 | `getBorderRight` | UI | phase 2 | layer node inset / bg (front ends reserve the margin) |
 | `getBorderSizes` | UI | phase 2 | layer node inset / bg (front ends reserve the margin) |
 | `getBorderTop` | UI | phase 2 | layer node inset / bg (front ends reserve the margin) |
-| `getClipboardText` | UI | phase 2 | per-world clipboard text (the OS clipboard is the front end's) |
+| `getClipboardText` | UI | phase 2 | the system clipboard (Options.Clipboard: Wails in the GUI, the OS clipboard or OSC 52 in wpmu) |
 | `getColumnCount` | UI | phase 2 | Options.FontMetrics / WindowSize (the cell on terminals) |
 | `getFont` | UI | phase 2 | Options.FontMetrics / WindowSize (the cell on terminals) |
 | `getFontSize` | UI | phase 2 | Options.FontMetrics / WindowSize (the cell on terminals) |
@@ -506,7 +654,7 @@ its own docked window.
 | `insertPopup` | UI | phase 2 | Span.Link mudlet:<n> -> Layer.ActivateLink |
 | `isAnsiBgColor` | UI | phase 2 | window console model -> console node (lines as runs) |
 | `isAnsiFgColor` | UI | phase 2 | window console model -> console node (lines as runs) |
-| `loadWindowLayout` | UI | phase 2 | accepted; approximated (14, UI: approximations) |
+| `loadWindowLayout` | UI | phase 2 | user windows' places in <data>/mudlet/<world>/window-layout.json (layout.go) |
 | `lowerWindow` | UI | phase 2 | Mudlet window model -> ui/wm window mudlet (layer, px abs layout) |
 | `moveWindow` | UI | phase 2 | Mudlet window model -> ui/wm window mudlet (layer, px abs layout) |
 | `openUserWindow` | UI | phase 2 | ui/wm window mudlet:<name> (dock or float) with a console node |
@@ -519,7 +667,7 @@ its own docked window.
 | `resetCmdLineAction` | UI | phase 2 | cmdline node; submit -> Layer.UIEvent (action or Send) |
 | `resetLinkStyle` | UI | phase 2 | label node props: ui/qss style subset, runs, tip |
 | `resizeWindow` | UI | phase 2 | Mudlet window model -> ui/wm window mudlet (layer, px abs layout) |
-| `saveWindowLayout` | UI | phase 2 | accepted; approximated (14, UI: approximations) |
+| `saveWindowLayout` | UI | phase 2 | user windows' places in <data>/mudlet/<world>/window-layout.json (layout.go) |
 | `scaleMovie` | UI | phase 2 | label image (first frame); movie controls accepted |
 | `scrollingActive` | UI | phase 2 | window console model -> console node (lines as runs) |
 | `scrollTo` | UI | phase 2 | window console model -> console node (lines as runs) |
@@ -534,7 +682,7 @@ its own docked window.
 | `setBorderSizes` | UI | phase 2 | layer node inset / bg (front ends reserve the margin) |
 | `setBorderTop` | UI | phase 2 | layer node inset / bg (front ends reserve the margin) |
 | `setButtonStyleSheet` | UI | phase 2 | accepted; approximated (14, UI: approximations) |
-| `setClipboardText` | UI | phase 2 | per-world clipboard text (the OS clipboard is the front end's) |
+| `setClipboardText` | UI | phase 2 | the system clipboard (Options.Clipboard: Wails in the GUI, the OS clipboard or OSC 52 in wpmu) |
 | `setCmdLineAction` | UI | phase 2 | cmdline node; submit -> Layer.UIEvent (action or Send) |
 | `setCmdLineStyleSheet` | UI | phase 2 | cmdline node; submit -> Layer.UIEvent (action or Send) |
 | `setCommandBackgroundColor` | UI | phase 2 | cmdline node; submit -> Layer.UIEvent (action or Send) |
@@ -580,6 +728,27 @@ its own docked window.
 | `startMovie` | UI | phase 2 | label image (first frame); movie controls accepted |
 | `timeStampsEnabled` | UI | phase 2 | window console model -> console node (lines as runs) |
 | `wrapLine` | UI | phase 2 | accepted; approximated (14, UI: approximations) |
+| `disableKey` | MudletObjects | packages | permanent items (items.go), owned by their package |
+| `disableScript` | MudletObjects | packages | permanent items (items.go), owned by their package |
+| `enableKey` | MudletObjects | packages | permanent items (items.go), owned by their package |
+| `enableScript` | MudletObjects | packages | permanent items (items.go), owned by their package |
+| `getButtonState` | MudletObjects | packages | permanent items (items.go), owned by their package |
+| `getModuleInfo` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
+| `getModulePath` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
+| `getModules` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
+| `getPackageInfo` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
+| `getPackages` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
+| `installModule` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
+| `installPackage` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
+| `killKey` | MudletObjects | packages | permanent items (items.go), owned by their package |
+| `reloadModule` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
+| `setButtonState` | MudletObjects | packages | permanent items (items.go), owned by their package |
+| `setModuleInfo` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
+| `setPackageInfo` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
+| `setTriggerStayOpen` | MudletObjects | packages | permanent items (items.go), owned by their package |
+| `tempKey` | MudletObjects | packages | permanent items (items.go), owned by their package |
+| `uninstallModule` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
+| `uninstallPackage` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
 | `addAreaName` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `addCmdLineBlacklist` | core | later | head input |
 | `addCmdLineSuggestion` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
@@ -632,16 +801,12 @@ its own docked window.
 | `deleteMapLabel` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `deleteRoom` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `denyCurrentSend` | core | later | send boundary (AtSend) |
-| `disableKey` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `disableMapInfo` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `disableModuleSync` | core | later | pkg.Manager |
-| `disableScript` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `disconnect` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `downloadFile` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
-| `enableKey` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `enableMapInfo` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `enableModuleSync` | core | later | pkg.Manager |
-| `enableScript` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `exportAreaImage` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `feedTelnet` | core | later | session input path |
 | `findItems` | core | later | permanent trees |
@@ -655,7 +820,6 @@ its own docked window.
 | `getAreaTable` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getAreaTableSwap` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getAreaUserData` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `getButtonState` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `getCharacterName` | core | later | world.Book |
 | `getCmdLine` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `getCollisionLocationsInArea` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -692,15 +856,10 @@ its own docked window.
 | `getMapViewIds` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getMapViewInfo` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getMapZoom` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `getModuleInfo` | core | later | pkg.Manager |
-| `getModulePath` | core | later | pkg.Manager |
 | `getModulePriority` | core | later | pkg.Manager |
-| `getModules` | core | later | pkg.Manager |
 | `getModuleSync` | core | later | pkg.Manager |
 | `getMudletInfo` | core | later | engine info |
 | `getNetworkLatency` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
-| `getPackageInfo` | core | later | pkg.Manager |
-| `getPackages` | core | later | pkg.Manager |
 | `getPath` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getPausedMusic` | Media | later | media.Player |
 | `getPausedSounds` | Media | later | media.Player |
@@ -746,11 +905,8 @@ its own docked window.
 | `highlightRoom` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `holdingModifiers` | core | later | head keys |
 | `insertHTML` | core | later | HTML spans |
-| `installModule` | core | later | pkg.Manager |
-| `installPackage` | core | later | pkg.Manager (gated) |
 | `invokeFileDialog` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `isAncestorsActive` | core | later | permanent trees |
-| `killKey` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `killMapInfo` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `loadJsonMap` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `loadMap` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -808,7 +964,6 @@ its own docked window.
 | `receiveMSP` | Media | later | media.Player |
 | `reconnect` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `registerMapInfo` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `reloadModule` | core | later | pkg.Manager |
 | `removeCmdLineBlacklist` | core | later | head input |
 | `removeCmdLineSuggestion` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `removeCustomLine` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -836,7 +991,6 @@ its own docked window.
 | `setActiveProfile` | UI | later | ui.Trees widgets (04) / display caps |
 | `setAreaName` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `setAreaUserData` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `setButtonState` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `setConfig` | core | later | preferences |
 | `setConsoleBufferSize` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `setCustomEnvColor` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -856,9 +1010,7 @@ its own docked window.
 | `setMapUserData` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `setMapWindowTitle` | UI | later | ui.Trees widgets (04) / display caps |
 | `setMapZoom` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `setModuleInfo` | core | later | pkg.Manager |
 | `setModulePriority` | core | later | pkg.Manager |
-| `setPackageInfo` | core | later | pkg.Manager |
 | `setProfileInformation` | core | later | world.Book |
 | `setRoomArea` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `setRoomBorderColor` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -877,7 +1029,6 @@ its own docked window.
 | `setServerEncoding` | core | later | session encoding |
 | `setStopWatchName` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `setStopWatchPersistence` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
-| `setTriggerStayOpen` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `shiftMapPerspective` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `showNotification` | core | later | head notify (perm-gated) |
 | `spellCheckWord` | core | later | spell check (none yet) |
@@ -891,7 +1042,6 @@ its own docked window.
 | `tempButtonToolbar` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `tempColorTrigger` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `tempComplexRegexTrigger` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
-| `tempKey` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `ttsClearQueue` | TextToSpeech | later | none yet (OS speech, gated) |
 | `ttsGetCurrentLine` | TextToSpeech | later | none yet (OS speech, gated) |
 | `ttsGetCurrentVoice` | TextToSpeech | later | none yet (OS speech, gated) |
@@ -912,8 +1062,6 @@ its own docked window.
 | `ttsSkip` | TextToSpeech | later | none yet (OS speech, gated) |
 | `ttsSpeak` | TextToSpeech | later | none yet (OS speech, gated) |
 | `unHighlightRoom` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `uninstallModule` | core | later | pkg.Manager |
-| `uninstallPackage` | core | later | pkg.Manager |
 | `unsetRoomCharColor` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `unzipAsync` | core | later | vfs on a worker |
 | `updateMap` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
