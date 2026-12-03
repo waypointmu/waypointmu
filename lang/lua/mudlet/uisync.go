@@ -77,6 +77,7 @@ func (m *Layer) SyncUI() {
 	}
 	if m.us.wm != w {
 		m.us = uiSync{wm: w, trees: map[string]string{}, last: map[string]map[string]string{}, order: map[string][]string{}}
+		m.mergeLayoutFile(w) // layout.go
 	}
 	want := map[string]bool{}
 	// the main layer, when anything is on it or borders are set

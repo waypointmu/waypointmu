@@ -39,6 +39,21 @@ type StackFrame struct {
 	Line int    `json:"line,omitempty"`
 }
 
+// String is the frame as one line: func (file:line).
+func (f StackFrame) String() string {
+	s := f.File
+	if f.Line > 0 {
+		s += ":" + strconv.Itoa(f.Line)
+	}
+	if f.Func != "" {
+		if s == "" {
+			return f.Func
+		}
+		s = f.Func + " (" + s + ")"
+	}
+	return s
+}
+
 // ScriptError is an error from evaluated code or a script, with its stack when known.
 type ScriptError struct {
 	Message string       `json:"message"`

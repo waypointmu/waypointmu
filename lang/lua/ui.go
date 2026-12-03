@@ -48,7 +48,8 @@ func orNil(m map[string]any) any {
 
 func (r *Runtime) uiTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 	t := L.NewTable()
-	t.RawSetString("focus", L.NewFunction(r.luaFocus)) // focus.go
+	t.RawSetString("focus", L.NewFunction(r.luaFocus))   // focus.go
+	t.RawSetString("panels", L.NewFunction(r.luaPanels)) // hints.go
 	put := func(kind string, defaults map[string]any) glua.LGFunction {
 		return func(L *glua.LState) int {
 			v, err := fromLua(L.CheckTable(1))

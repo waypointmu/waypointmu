@@ -91,6 +91,8 @@ type Options struct {
 	Settings world.ScriptSettings
 	// Focus moves the panel focus as the client's /winnav does (wpmu.ui.focus); nil = no panels.
 	Focus func(world, op, arg string) (any, error)
+	// Hints is the client's hints service (wpmu.hints; 19-window-management.md §8.5); nil = none.
+	Hints HintsFunc
 	// WM returns a world's window manager (the object-oriented UI API, docs/design/13-ui-api.md).
 	WM func(world string) *wm.WM
 	// Libraries returns an installed script library's files by id (ruling R6: libraries are never

@@ -151,7 +151,11 @@ func init() {
 			if err != nil {
 				return nil, err
 			}
-			return nil, m.Focus(r.uiOwner(), a.str(1), a.str(0))
+			owner := r.uiOwner()
+			if r.owner.Kind == perm.User {
+				owner = wm.UserScripts // the user's own scripts hold ui:focus, revocably (19 §5.3)
+			}
+			return nil, m.Focus(owner, a.str(1), a.str(0))
 		},
 		"ui._raw.wm.screen": func(r *Realm, a args) (any, error) {
 			m, err := r.needWM()

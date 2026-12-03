@@ -1,6 +1,6 @@
 ---
 title: Tips and style
-topics: tips, hints, style
+topics: tips, scripting tips, style
 section: Scripting language
 order: 280
 ---

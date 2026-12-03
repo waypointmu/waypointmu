@@ -19,6 +19,7 @@ import (
 
 	"github.com/itsnotyoutoday/gtfparser"
 	"github.com/itsnotyoutoday/waypointmu/core"
+	"github.com/itsnotyoutoday/waypointmu/diaglog"
 	"github.com/itsnotyoutoday/waypointmu/ledger"
 	"github.com/itsnotyoutoday/waypointmu/pkg"
 )
@@ -93,8 +94,9 @@ type Config struct {
 	Host        Host
 	Legacy      Legacy
 	Now         func() time.Time // the clock (default core.RealClock); a client passes its loop clock's Now
-	CheckEvery  time.Duration // the library update check (default 24h)
-	Timeout     time.Duration // registry requests at start (default 15s)
+	CheckEvery  time.Duration    // the library update check (default 24h)
+	Timeout     time.Duration    // registry requests at start (default 15s)
+	Diag        *diaglog.Log     // the diagnostics log: the start mode, start-up errors, library installs (nil: none)
 }
 
 // Boot runs a client's start-up.
@@ -159,8 +161,10 @@ func (b *Boot) Start(cairnDir string) {
 	entry, dir, err := Entry(b.mode, b.cfg.Front, cairnDir)
 	if err != nil {
 		b.h.Echo("% " + err.Error() + "; starting in safe mode instead.")
+		b.cfg.Diag.Errorf("boot", "", "%v; starting in safe mode instead", err)
 		b.mode = Mode{Safe: true, Stdlib: b.mode.Stdlib}
 	}
+	b.cfg.Diag.Infof("boot", "", "start mode %s, entry point %q", b.mode.String(), entry)
 	b.setReadOnly("wpmu_bootmode", b.mode.String())
 	b.setReadOnly("wpmu_stdlib", b.cfg.Mode.Stdlib)
 	for _, l := range b.mode.Banner() {
@@ -180,6 +184,7 @@ func (b *Boot) Start(cairnDir string) {
 		b.in.LibDirs = append(b.in.LibDirs, dir) // after tf-lib's: %TFLIBDIR stays tf-lib's
 		if err := b.loadQuiet(entry); err != nil {
 			b.h.Echo(fmt.Sprintf("%% cairn-tf: %s: %v; started without it (wpmu --safe, /lib status).", entry, err))
+			b.cfg.Diag.Errorf("boot", "", "cairn-tf: %s: %v; started without it", entry, err)
 		}
 	} else {
 		b.step(StepTFLib)
@@ -206,6 +211,7 @@ func (b *Boot) settle() {
 	}
 	if b.entry != "" {
 		b.h.Echo("% The standard library did not finish start-up; running " + strings.Join(missed, ", ") + ".")
+		b.cfg.Diag.Warnf("boot", "", "the standard library did not finish start-up; running %s", strings.Join(missed, ", "))
 	}
 	for _, s := range missed {
 		b.step(s)
@@ -499,6 +505,7 @@ func (b *Boot) offer(needs []pkg.Need, macro string) {
 	}, func() {
 		if err != nil {
 			b.h.Echo("% Cannot reach the library registry (" + err.Error() + "); /lib offer missing asks again.")
+			b.cfg.Diag.Warnf("lib", "", "cannot reach the library registry: %v", err)
 			b.end(boot, macro, "offline "+ids(needs))
 			return
 		}
@@ -562,8 +569,10 @@ func (b *Boot) install(miss []pkg.Missing, done func(result string)) {
 			if r.err != nil {
 				result = "failed"
 				b.h.Echo(fmt.Sprintf("%% %s: %v", r.m.Need.ID, r.err))
+				b.cfg.Diag.Errorf("lib", "", "installing %s %s failed: %v", r.m.Need.ID, r.m.Release.Version, r.err)
 				continue
 			}
+			b.cfg.Diag.Infof("lib", "", "installed %s %s in %s", r.f.ID, r.f.Version, r.f.Dir)
 			b.setLib(r.f.ID, func(l *ledger.Lib) {
 				l.Decision, l.DeclinedRange, l.Latest = ledger.Installed, "", r.f.Version
 			})
@@ -642,6 +651,7 @@ func (b *Boot) check(force bool, macro string) {
 			if force {
 				b.h.Echo("% Cannot reach the library registry: " + err.Error())
 			}
+			b.cfg.Diag.Warnf("lib", "", "the library update check failed: %v", err)
 			b.callback(macro, strings.Join(b.updates(nil), " "))
 			return
 		}
@@ -693,6 +703,7 @@ func (b *Boot) update(askFirst bool, only []string, macro string) {
 	}, func() {
 		if err != nil {
 			b.h.Echo("% Cannot reach the library registry: " + err.Error())
+			b.cfg.Diag.Warnf("lib", "", "the library update failed: %v", err)
 			b.callback(macro, "offline")
 			return
 		}
