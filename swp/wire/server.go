@@ -165,6 +165,11 @@ type client struct {
 	wake     chan struct{} // nudges an idle writer
 	carried  bool          // exported: the connection now belongs to another process
 	exported [][]byte      // the queued frames Export took out (Resume puts them back)
+
+	// resync instead of drop (resync.go)
+	rmu         sync.Mutex
+	resyncFrame []byte
+	resyncing   bool
 }
 
 type wsMsg struct {
@@ -202,13 +207,26 @@ func (c *client) SendRaw(frame []byte) bool {
 		return false
 	default:
 	}
-	select {
-	case c.out <- frame:
-		return true
-	default:
-		c.Close("slow client: outbound queue full")
+	// rmu orders sends against a resync (resync.go): nothing queued after the resync frame
+	c.rmu.Lock()
+	if c.resyncing {
+		c.rmu.Unlock()
 		return false
 	}
+	select {
+	case c.out <- frame:
+		c.rmu.Unlock()
+		return true
+	default:
+	}
+	if c.resyncFrame != nil {
+		c.startResyncLocked()
+		c.rmu.Unlock()
+		return false
+	}
+	c.rmu.Unlock()
+	c.Close("slow client: outbound queue full")
+	return false
 }
 
 // Close drops the client (idempotent, non-blocking).

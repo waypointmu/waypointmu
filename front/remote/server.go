@@ -1,0 +1,374 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package remote
+
+import (
+	"encoding/json"
+	"errors"
+	"slices"
+	"strconv"
+	"sync"
+
+	"github.com/itsnotyoutoday/waypointmu/front/gui"
+	"github.com/itsnotyoutoday/waypointmu/head"
+	"github.com/itsnotyoutoday/waypointmu/line"
+	"github.com/itsnotyoutoday/waypointmu/swp/proto"
+	"github.com/itsnotyoutoday/waypointmu/swp/wire"
+	"github.com/itsnotyoutoday/waypointmu/ui"
+)
+
+// Head is a peer that agreed ext.head, as a head.Head on the engine's hub. Deliver runs on the
+// hub's writer goroutine for this head and encodes each message the head may see as a frame on
+// the peer's bounded queue (wire.Peer.Send never blocks).
+type Head struct {
+	id    head.ID
+	p     wire.Peer
+	feats []string
+}
+
+// NewHead returns the head for peer p with the agreed features.
+func NewHead(id head.ID, p wire.Peer, agreed []string) *Head {
+	return &Head{id: id, p: p, feats: agreed}
+}
+
+// ID implements head.Head.
+func (r *Head) ID() head.ID { return r.id }
+
+// Kind implements head.Head.
+func (r *Head) Kind() head.Kind { return head.Remote }
+
+// Has reports whether a feature was agreed.
+func (r *Head) Has(f string) bool { return slices.Contains(r.feats, f) }
+
+// Close implements head.Head: the hub dropped the head (blocked, gone, closed), so the connection
+// goes too. Closing a connection that already ended does nothing.
+func (r *Head) Close(reason string) { r.p.Close(reason) }
+
+// ErrGone is what Deliver returns when the peer's connection was dropped.
+var ErrGone = errors.New("remote: peer gone")
+
+// Deliver implements head.Head. Payloads it forwards (each only with its feature):
+//
+//   - ui.Snapshot, *ui.Snapshot: model.snapshot (model)
+//   - ui.Update: model.patch (model)
+//   - gui.Layout: head.layout (layout)
+//   - gui.Event: head.event, with keep for the State class (status) and without it otherwise (notify)
+//   - line.Line, *line.Line, gui.Line, gui.Lines: head.lines (lines)
+//
+// Other payloads are not for remote heads and are skipped. A frame the peer's queue refuses
+// while it resyncs is dropped on purpose (the resync re-sends the snapshot); otherwise a refused
+// frame means the peer was dropped and the head is gone.
+func (r *Head) Deliver(batch []head.Message) error {
+	var lines gui.Lines
+	flush := func() error {
+		if len(lines) == 0 {
+			return nil
+		}
+		err := r.send(LinesMsg{V: proto.Version, T: TLines, Lines: lines})
+		lines = nil
+		return err
+	}
+	for _, m := range batch {
+		var frame any
+		switch p := m.Payload.(type) {
+		case line.Line:
+			if r.Has(FeatLines) {
+				lines = append(lines, gui.LineFrom(p, ""))
+			}
+			continue
+		case *line.Line:
+			if p != nil && r.Has(FeatLines) {
+				lines = append(lines, gui.LineFrom(*p, ""))
+			}
+			continue
+		case gui.Line:
+			if r.Has(FeatLines) {
+				lines = append(lines, p)
+			}
+			continue
+		case gui.Lines:
+			if r.Has(FeatLines) {
+				lines = append(lines, p...)
+			}
+			continue
+		case ui.Snapshot:
+			if r.Has(FeatModel) {
+				frame = snapshotMsg(p)
+			}
+		case *ui.Snapshot:
+			if p != nil && r.Has(FeatModel) {
+				frame = snapshotMsg(*p)
+			}
+		case ui.Update:
+			if r.Has(FeatModel) {
+				frame = ModelPatchMsg{V: proto.Version, T: TModelPatch, Update: p}
+			}
+		case gui.Layout:
+			if r.Has(FeatLayout) {
+				frame = LayoutMsg{V: proto.Version, T: TLayout, Layout: p}
+			}
+		case gui.Event:
+			keep := m.Class == head.State
+			if (keep && r.Has(FeatStatus)) || (!keep && r.Has(FeatNotify)) {
+				data, err := json.Marshal(p.Data)
+				if err != nil {
+					continue
+				}
+				frame = EventMsg{V: proto.Version, T: TEvent, Session: m.Session, Key: m.Key, Keep: keep, Name: p.Name, Data: data}
+			}
+		}
+		if frame == nil {
+			continue
+		}
+		if err := flush(); err != nil {
+			return err
+		}
+		if err := r.send(frame); err != nil {
+			return err
+		}
+	}
+	return flush()
+}
+
+func snapshotMsg(s ui.Snapshot) ModelSnapshotMsg {
+	trees := s.Trees
+	if trees == nil {
+		trees = []ui.TreeSnapshot{}
+	}
+	return ModelSnapshotMsg{V: proto.Version, T: TModelSnapshot, Trees: trees}
+}
+
+func (r *Head) send(frame any) error {
+	if r.p.Send(frame) {
+		return nil
+	}
+	if rs, ok := r.p.(wire.Resyncable); ok && rs.Resyncing() {
+		return nil
+	}
+	return ErrGone
+}
+
+var _ head.Head = (*Head)(nil)
+
+// ---- the engine side of the extension ----
+
+// Server serves ext.head for a wire.Backend. The backend calls Welcome from its WelcomeExt, Handle
+// from its HandleExt and Left from its PeerLeft; everything that touches the hub runs on the
+// engine loop through Post.
+type Server struct {
+	// Features the engine serves (default AllFeatures).
+	Features []string
+	// Post runs f on the engine loop, without waiting (required).
+	Post func(f func())
+	// Hub returns the engine's hub; called on the loop only (required).
+	Hub func() *head.Hub
+	// DetachAll detaches p from every session it is attached to (required for resync): the head
+	// then re-attaches each from the last seq it holds. Called on p's reader goroutine.
+	DetachAll func(p wire.Peer)
+	// Name is the head's name for people: the device's name by default.
+	Name func(p wire.Peer) string
+
+	mu    sync.Mutex
+	peers map[uint64]*Head
+}
+
+// HeadID is the hub id of a peer's head: its connection id (05: "7").
+func HeadID(p wire.Peer) head.ID { return head.ID(strconv.FormatUint(p.ID(), 10)) }
+
+// RoleOf maps a paired device's wire role to a head role (legacy owner devices are admins).
+func RoleOf(p wire.Peer) head.Role {
+	r := ""
+	if rp, ok := p.(wire.Roled); ok {
+		r = rp.Role()
+	}
+	switch r {
+	case wire.RoleViewer:
+		return head.Viewer
+	case wire.RoleOperator:
+		return head.Operator
+	}
+	return head.Admin
+}
+
+func (s *Server) served() []string {
+	if s.Features != nil {
+		return s.Features
+	}
+	return AllFeatures
+}
+
+// Welcome negotiates the extension for p: ok is false (and nothing changes) when p did not offer
+// it. Otherwise it arms resync on p's connection, attaches p's head to the hub and returns the
+// welcome.ext member.
+func (s *Server) Welcome(p wire.Peer) (Welcome, bool) {
+	ex, ok := p.(wire.Extender)
+	if !ok {
+		return Welcome{}, false
+	}
+	agreed, ok := Negotiate(ex.Ext(Name), s.served())
+	if !ok {
+		return Welcome{}, false
+	}
+	id := HeadID(p)
+	r := NewHead(id, p, agreed)
+	if rs, ok := p.(wire.Resyncable); ok && r.Has(FeatResync) {
+		frame, _ := json.Marshal(ResyncMsg{V: proto.Version, T: TResync, Reason: "overflow"})
+		rs.ArmResync(frame)
+	}
+	s.mu.Lock()
+	if s.peers == nil {
+		s.peers = map[uint64]*Head{}
+	}
+	s.peers[p.ID()] = r
+	s.mu.Unlock()
+	name := p.DeviceName()
+	if s.Name != nil {
+		name = s.Name(p)
+	}
+	info := head.Info{ID: id, Kind: head.Remote, Device: p.DeviceID(), Name: name, Role: RoleOf(p), Remote: true}
+	s.Post(func() {
+		s.mu.Lock()
+		cur := s.peers[p.ID()]
+		s.mu.Unlock()
+		if cur == r { // not gone already
+			_ = s.Hub().Attach(r, info)
+		}
+	})
+	return Welcome{V: Version, ServerV: Version, ID: string(id), Features: agreed, Limits: DefaultLimits}, true
+}
+
+// Head returns p's head, nil when p did not agree the extension.
+func (s *Server) Head(p wire.Peer) *Head {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.peers[p.ID()]
+}
+
+// Left detaches p's head (from PeerLeft).
+func (s *Server) Left(p wire.Peer, reason string) {
+	s.mu.Lock()
+	r := s.peers[p.ID()]
+	delete(s.peers, p.ID())
+	s.mu.Unlock()
+	if r == nil {
+		return
+	}
+	s.Post(func() { s.Hub().Detach(r.id, reason) })
+}
+
+// Handle serves one ext.head frame from p (from HandleExt, on p's reader goroutine). handled is
+// false for frames that are not ext.head's, or when p did not agree the extension.
+func (s *Server) Handle(p wire.Peer, t string, raw []byte) (handled bool, err error) {
+	r := s.Head(p)
+	if r == nil {
+		return false, nil
+	}
+	switch t {
+	case TResynced:
+		if s.DetachAll != nil {
+			s.DetachAll(p)
+		}
+		if rs, ok := p.(wire.Resyncable); ok {
+			rs.EndResync()
+		}
+		s.Post(func() { s.Hub().Resync(r.id) })
+		return true, nil
+	case TModelGet:
+		if !r.Has(FeatModel) {
+			return true, unagreed(t)
+		}
+		s.Post(func() { s.Hub().Resync(r.id) })
+		return true, nil
+	case TDisplay:
+		var m DisplayMsg
+		if !r.Has(FeatDisplay) {
+			return true, unagreed(t)
+		}
+		if json.Unmarshal(raw, &m) != nil {
+			return true, bad(t)
+		}
+		caps := m.Caps()
+		s.Post(func() {
+			s.Hub().SetDisplay(r.id, caps)
+			s.Hub().Input(head.Input{Head: r.id, Kind: head.Caps, Caps: &caps})
+		})
+		return true, nil
+	case TView:
+		var m ViewMsg
+		if !r.Has(FeatView) {
+			return true, unagreed(t)
+		}
+		if json.Unmarshal(raw, &m) != nil {
+			return true, bad(t)
+		}
+		s.Post(func() {
+			s.Hub().SetView(r.id, m.Session)
+			s.Hub().Input(head.Input{Head: r.id, Session: m.Session, Kind: head.Focus})
+		})
+		return true, nil
+	}
+	in, ok, err := decodeInput(r, p, t, raw)
+	if !ok {
+		return false, nil
+	}
+	if err != nil {
+		return true, err
+	}
+	s.Post(func() { s.Hub().Input(in) })
+	return true, nil
+}
+
+// decodeInput turns an operator's input frame into hub input.
+func decodeInput(r *Head, p wire.Peer, t string, raw []byte) (head.Input, bool, error) {
+	var feat string
+	switch t {
+	case TKey:
+		feat = FeatKeys
+	case TAct, TCmd:
+		feat = FeatAct
+	case TTelnetEcho:
+		feat = FeatTelnet
+	default:
+		return head.Input{}, false, nil
+	}
+	if !r.Has(feat) {
+		return head.Input{}, true, unagreed(t)
+	}
+	if RoleOf(p) < head.Operator {
+		return head.Input{}, true, wire.Errf(proto.ErrForbidden, "this device is paired as a viewer: "+t+" needs operator")
+	}
+	in := head.Input{Head: r.id}
+	switch t {
+	case TKey:
+		var m KeyMsg
+		if json.Unmarshal(raw, &m) != nil || m.Key == "" || len(m.Key) > 64 {
+			return in, true, bad(t)
+		}
+		in.Session, in.Kind, in.Key = m.Session, head.Key, m.Key
+	case TAct:
+		var m ActMsg
+		if json.Unmarshal(raw, &m) != nil || m.Tree == "" || m.Node == "" || m.Event == "" {
+			return in, true, bad(t)
+		}
+		in.Session, in.Kind, in.Data = m.Session, head.Click, m.Activation
+	case TCmd:
+		var m CmdMsg
+		if json.Unmarshal(raw, &m) != nil || m.Name == "" {
+			return in, true, bad(t)
+		}
+		in.Session, in.Kind, in.Data = m.Session, head.WorkspaceCmd, gui.Command{Name: m.Name, Args: m.Args}
+	case TTelnetEcho:
+		var m TelnetEchoMsg
+		if json.Unmarshal(raw, &m) != nil || m.Session == "" {
+			return in, true, bad(t)
+		}
+		in.Session, in.Kind, in.Data = m.Session, head.Telnet, m.Local
+	}
+	return in, true, nil
+}
+
+func bad(t string) error { return wire.Errf(proto.ErrBadRequest, "bad "+t) }
+
+func unagreed(t string) error {
+	return wire.Errf(proto.ErrBadRequest, t+": its ext.head feature was not agreed on this connection")
+}

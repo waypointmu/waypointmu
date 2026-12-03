@@ -70,6 +70,7 @@ const (
 	Caps
 	Focus
 	WorkspaceCmd
+	Telnet // Data is a bool: true asks the game to stop echoing (DONT ECHO, /localecho on)
 )
 
 // Input is what heads post back.
@@ -262,7 +263,7 @@ func (h *Hub) PostTo(id ID, m Message) {
 	a.out.put(m)
 }
 
-// SetView records which session a head is looking at and, if it changed, tells the hooks.
+// SetDisplay records a head's display record and tells the hooks.
 func (h *Hub) SetDisplay(id ID, caps display.Caps) {
 	a, ok := h.heads[id]
 	if !ok {
@@ -277,6 +278,30 @@ func (h *Hub) SetView(id ID, session string) {
 	if a, ok := h.heads[id]; ok {
 		a.info.View = session
 	}
+}
+
+// Resync makes a head whole again (a remote head that overflowed and was told head.resync, or one
+// that asked for it): what is queued for it is discarded and its snapshot queued. Unknown ids are
+// ignored.
+func (h *Hub) Resync(id ID) {
+	a, ok := h.heads[id]
+	if !ok {
+		return
+	}
+	a.out.take()
+	if h.o.Snapshot != nil {
+		a.out.putAll(h.o.Snapshot(a.info))
+	}
+	a.out.signal()
+}
+
+// Info returns one head's description.
+func (h *Hub) Info(id ID) (Info, bool) {
+	a, ok := h.heads[id]
+	if !ok {
+		return Info{}, false
+	}
+	return a.info, true
 }
 
 // List describes the attached heads in attach order.

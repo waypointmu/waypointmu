@@ -329,3 +329,32 @@ func TestPrimary(t *testing.T) {
 		h.Close()
 	})
 }
+
+// Resync throws away what is queued for one head and queues its snapshot again.
+func TestResyncRequeuesSnapshot(t *testing.T) {
+	l, on := newLoop(t)
+	var h *Hub
+	n := 0
+	on(func() {
+		h = NewHub(l, 1, Options{Snapshot: func(i Info) []Message {
+			n++
+			return []Message{{Class: Reply, Payload: fmt.Sprintf("snap %d", n)}}
+		}})
+	})
+	a := &fakeHead{id: "r", remote: true, gate: make(chan struct{})}
+	on(func() { h.Attach(a, Info{Remote: true}) })
+	eventually(t, "first delivery held", func() bool { a.mu.Lock(); defer a.mu.Unlock(); return a.calls == 1 })
+	on(func() {
+		h.Post(Message{Class: Entry, Seq: 1, Payload: "stale"})
+		h.Resync("r")
+		h.Resync("nobody")
+		if in, ok := h.Info("r"); !ok || !in.Remote {
+			t.Fatalf("Info = %+v %v", in, ok)
+		}
+	})
+	close(a.gate)
+	eventually(t, "snapshot after resync", func() bool { return len(a.messages()) == 2 })
+	if m := a.messages(); m[0].Payload != "snap 1" || m[1].Payload != "snap 2" {
+		t.Fatalf("got %+v", m)
+	}
+}

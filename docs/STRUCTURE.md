@@ -43,7 +43,7 @@ Every package below exists (with a `doc.go`) from the first commit. Paths are re
 | `store` | SQLite storage (omitted under the `wpmu_nodb` build tag). |
 | `fetch` | https downloads with size caps and a sha256-keyed cache (workers, results posted to the loop). |
 | `head` | Heads (displays) and forwarding with its script hooks. |
-| `swp` | The squatter wire protocol, pairing, scrollback, the `ext.head` extension. |
+| `swp` | The squatter wire protocol, pairing, scrollback, resync instead of drop for heads that understand it. |
 
 ### Language bindings
 
@@ -59,6 +59,7 @@ Every package below exists (with a `doc.go`) from the first commit. Paths are re
 |---|---|
 | `front/gui` | Widget tree and output to the WaypointMU Client's React front end (the Wails bindings live in waypointmu-client). |
 | `front/tui` | Widget tree and output to terminal cells (wpmu). |
+| `front/remote` | SWP's `ext.head`: a remote display as a head on the hub (engine side), and the head side's `Link` that attaches a local head to a remote engine (wpmu `/attach`, the WaypointMU Client's attach). |
 
 ### Built-in extensions and internals
 
@@ -79,7 +80,7 @@ Dependencies point down: front ends and bindings sit on top of the engine; the e
 ```
         cmd/, internal/ (top: may import anything)
                  |
-   front/gui  front/tui        lang/tf  lang/lua  lang/js
+   front/gui  front/tui  front/remote  lang/tf  lang/lua  lang/js
         \         \               |        |        /
          \         +--------------+--------+-------+
           \                       |

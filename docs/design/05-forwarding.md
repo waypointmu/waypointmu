@@ -264,6 +264,24 @@ welcome {"v":1,"t":"welcome", ...,
 
 **Restart carry.** gtf's `/restart` carries connections today (Quiesce, Export, Adopt). The hub's per-head state (outbox, resync position, agreed features, lock, display record, workspace focus) joins `ClientState`, so heads survive a restart without replay.
 
+## ext.head v1 as built
+
+The extension lives in `front/remote` (it encodes the hub's messages, so it sits with the front ends; `internal/archtest` keeps engine packages from importing front ends). The wire half of resync is `swp/wire/resync.go`.
+
+| Piece | What it does |
+|---|---|
+| `remote.Server` | Plugged into a `wire.Backend`: `Welcome` (from `WelcomeExt`) negotiates, arms resync and attaches a `remote.Head` to the hub; `Handle` (from `HandleExt`) turns the head's frames into hub input; `Left` (from `PeerLeft`) detaches it |
+| `remote.Head` | A `head.Head`: `Deliver` encodes what the hub gives it. `ui.Snapshot` is `model.snapshot`, `ui.Update` is `model.patch` (its `seq` is the tree's rev; a head that sees a gap asks `model.get`), `gui.Layout` is `head.layout`, `gui.Event` is `head.event` (`keep` for the State class) |
+| `remote.Link` | The head side: dials with TLS and a pinned fingerprint (trust on first use when none is stored), the device key and a one-time pairing code; attaches every session from the last seq it holds; delivers everything to a local `head.Head` with the payloads the engine posts in process (`line.Line` for SWP entries, `ui.Snapshot`, `ui.Update`, `gui.Layout`, `gui.Event`). `Link.Input` takes a `head.Input`, so a front end's head is wired to a remote engine by passing it as the head's input function |
+
+**Features built:** `display`, `model`, `layout`, `status`, `notify`, `keys`, `act`, `telnet`, `resync`, `view`, `lines`. Three are additions to the list above: `layout` (window-manager arrangements per head, `head.layout`), `view` (`head.view` {session}: the session the head looks at, for NAWS and `wpmu.display()`) and `lines` (`head.lines`: output for an engine that posts lines to its hub instead of serving SWP entries; wpmu serves entries, so it does not use it). `head.cmd` {session, name, args} carries the window's non-typed requests (`gui.Command`) under feature `act`. Status rows and notices travel as `head.event` {session, key, keep, name, data} rather than separate `status` and `notify` messages: the engine already names them for its in-process heads.
+
+**Resync, as built.** The hub's per-head outbox resyncs a head's model and state from its snapshot (`Hub.Resync`). SWP entries are resynced on the wire: when an armed peer's queue fills, everything queued is dropped, `head.resync` {reason} is queued alone and every further frame is dropped; the head answers `head.resynced`, the engine detaches it from every session and lets frames through again, and the head re-attaches each session with `since` = the last seq it holds. Because nothing reaches the head between `head.resync` and its own attaches, its de-duplication floor never passes an entry it lost; replay comes from the ring with the PROTOCOL.md 5.1 seam. Plain peers are still dropped.
+
+**Link states** are squatClient's: `attached` (live), `detached` (`Suspend`: sessions detached, connection kept, sessions keep running in the engine), `unreachable` (with a problem: `unreachable`, `fingerprint_mismatch`, `auth_failed`, `rate_limited`, `connection_lost`), plus `connecting`, `idle`, `closed`. `Resume` re-attaches (connecting again first when needed) and the ring replays what was missed. `AutoReconnect` retries a lost link with backoff, never after a fingerprint or auth refusal.
+
+**Not built yet:** `media`, `zstd`, `lock`, `workspace`, `capture`, `head.prompt`/`head.answer`, `head.display.all`, the world allow-list per device, and the script hooks beyond the Go interface.
+
 ## Message catalogue
 
 Existing messages keep their fields from PROTOCOL.md and SWP-GTF.md; only additions are listed for them. Every new message is only sent or accepted when its feature was agreed.
