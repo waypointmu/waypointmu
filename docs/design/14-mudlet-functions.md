@@ -116,6 +116,26 @@ The library is never compiled in (R6). Tests use a pinned copy in `lang/lua/mudl
   `getAvailableFonts` lists and never warn about missing glyphs; a value with `%`, `$`, `\` or a
   line break is refused (settings are read back through TF's loader); `%kecho` is one setting for
   every world, so `showSentText` set in one world shows in all.
+- **HTTP** (http.go): `getHTTP`, `postHTTP`, `putHTTP`, `deleteHTTP`, `customHTTP` and
+  `downloadFile` are thin wrappers over `lua.Runtime.HTTP`, which the client implements with a
+  `fetch.Gate` (03, "fetch"). Argument errors raise with Mudlet's messages; an invalid url or a
+  scheme Mudlet refuses answers nil and Mudlet's message; everything else answers true and the url,
+  and the outcome comes later as Mudlet's events with Mudlet's argument lists (`sys<Verb>HttpDone`
+  / `sys<Verb>HttpError` with the response table `{status, reason, headers, cookies}` and the body,
+  `sysDownloadDone` / `sysDownloadError`, `sysDownloadFileProgress`). A network failure never
+  raises. **Differs (deliberate, security):** https only, plain http only where the world allows it
+  (`devHttp` / `pkg_http`), and a refused http url is the error event, not a nil answer; a package
+  reaches a host only with `net:<host>` (asked once per host, concurrent requests share the one
+  question; a denial is the error event, message "permission denied: net:<host> was not granted");
+  the player's own scripts need no grant; the response body is capped (fetch's 16 MiB); cookies are
+  kept per script owner for the session, not per profile on disk; `downloadFile` writes only to a
+  `/profile` path under the package folder rule (resolved when called, so a path outside is the
+  `sysDownloadError` "Couldn't save to the destination file" with the sandbox's reason, and nothing
+  is downloaded), and its local-file copy (`file:` url or plain path) reads through the same
+  sandbox (`/profile`, `/mudlet-lua` read-only); the file is written whole or not at all (a
+  temporary name, then renamed). The User-Agent is `Mozilla/5.0 (Mudlet/5.1.2; WaypointMU)`.
+  Error messages are Qt's wording for an HTTP error status ("Error transferring <url> - server
+  replied: <reason>") and a refused connection, else the engine's.
 - **Command lines** (cmdline.go): "main" (or "") is the world's input line in the front end
   (`head.InputLine`, 03 "The input line"), the one `wpmu.input` reaches: wpmu's terminal input
   line, the WaypointMU Client's input box; a `createCommandLine` name is that `cmdline` node's text;

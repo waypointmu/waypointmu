@@ -946,7 +946,7 @@ L1 names are **proposed** spellings; where a binding already exists its current 
 | Mapper | ~150 | `/map`; `wpmu.map` | Go hooks or shims, with the mapper | designed (14) |
 | Media, MSP | 23 | `/sound`; `wpmu.media` | with media | later |
 | Files (`io`, `lfs`, `getMudletHomeDir`, `loadRawFile`) | ~8 | `wpmu.fs` (vfs) | Go hooks | yes |
-| HTTP, sockets, IRC | 18 | `/fetch`; `wpmu.fetch`, `wpmu.net` | later | fetch (GET) yes |
+| HTTP, sockets, IRC | 18 | `/fetch` (TF proposal: `/http [-m<method>] [-h<name>=<value>] [-b<body>] <url> <macro>`); `wpmu.fetch`, `wpmu.http.request`, `wpmu.net` | HTTP: thin Go hooks over `lua.Runtime.HTTP` / `fetch.Gate` (`getHTTP`, `postHTTP`, `putHTTP`, `deleteHTTP`, `customHTTP`, `downloadFile`); sockets, IRC later | HTTP yes (6); sockets, IRC no |
 | MMCP (`mmcp.*`, 25) | 25 | `/chat`; `wpmu.chat` | later | no (7 missing even as stubs) |
 | Text to speech (`tts*`) / speech to text (`stt.*`) | 19 / 19 | `/speak`; `wpmu.speech` / `wpmu.speech` (doc 18) | later / `mudlet.STT` over `speech.Manager` | tts no; stt yes (doc 18) |
 | Stopwatches, time | ~17 | clock in L1, the rest L2 | Go hooks | yes |

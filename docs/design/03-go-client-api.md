@@ -751,6 +751,54 @@ type Result struct {
 
 Scripts see it as `wpmu.fetch(url, {sha256, maxSize})`: a promise in JS, synchronous to the script in Lua (the coroutine yields). http only where the world allows it. The `cmcp-0.2` extension fetches 0.2 packs through it.
 
+Any request (scripts' web requests, Mudlet's getHTTP family):
+
+```go
+// Do sends any method with headers and a body. An HTTP error status is a Response, not an
+// error; errors are the scheme (ErrHTTP, ErrScheme), ErrMethod, redirects, transport, ErrTooLarge.
+func (cl *Client) Do(ctx context.Context, req Request, progress func(Progress)) (Response, error)
+
+type Request struct {
+	Method  string            // "" = GET; any HTTP token
+	URL     string
+	Header  map[string]string // User-Agent replaces the client's
+	Body    []byte
+	MaxSize int64             // 0 = the client's cap
+}
+type Response struct {
+	URL     string            // final, after redirects
+	Status  int               // 0: no response arrived
+	Reason  string
+	Headers []Header          // {Name, Value}
+	Cookies map[string]string // the client's jar for URL (Config.Jar), else what the response set
+	Body    []byte
+}
+type Progress struct{ Got, Total int64 } // Total -1 while unknown; the last call has Total == Got
+
+// Gate runs scripts' requests for one engine (loop-owned): the URL checked by the owner's client,
+// net:<host> decided by perm (the user's scripts allowed; a package asks once per host, and
+// concurrent requests to that host share the question), then Do on a network worker. progress
+// and done run on the loop, always after Do returns; done exactly once. ErrDenied, ErrUnavailable.
+type Gate struct {
+	Loop   *core.Loop
+	Src    core.Source
+	Perm   *perm.Manager                    // nil allows every host
+	Client func(p perm.Principal) *Client   // the owner's client: world http rule, jar, cap
+}
+func (g *Gate) Do(p perm.Principal, req Request, why string, progress func(Progress), done func(Response, error))
+```
+
+Scripts see it as `wpmu.http.request(url, {method, headers, body, maxSize})`: a promise in JS
+resolving to `{status, reason, url, ok, headers, cookies, text}` (rejecting when no response
+arrived); in Lua `wpmu.http.request(url, opts, function(resp, err) ... end)` with `resp` =
+`{status, reason, url, headers, cookies, body}`. Lua reaches it through the optional
+`lua.HTTPHost` (`HTTP(world, owner, req, progress, done)`), which the clients implement over a
+`fetch.Gate` with their perm manager; Go extensions call `lua.Runtime.HTTP` (a host without
+`HTTPHost` fails every request with `ErrUnavailable`, still asynchronously). TF (proposal, not
+built): `/http [-m<method>] [-h<name>=<value>] [-b<body>] <url> <macro>`, the macro called with
+the status and body. Mudlet's `getHTTP`, `postHTTP`, `putHTTP`, `deleteHTTP`, `customHTTP` and
+`downloadFile` are thin wrappers over `lua.Runtime.HTTP` (14, "HTTP").
+
 ## timer
 
 ```go
