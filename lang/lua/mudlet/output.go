@@ -3,6 +3,7 @@
 package mudlet
 
 import (
+	"regexp"
 	"strings"
 
 	"github.com/itsnotyoutoday/waypointmu/swp/proto"
@@ -11,7 +12,33 @@ import (
 
 // fn registers a global in the shared environment.
 func (m *Layer) fn(name string, f glua.LGFunction) {
-	m.env.RawSetString(name, m.L.NewFunction(f))
+	m.env.RawSetString(name, m.L.NewFunction(mudletArgErrors(name, f)))
+}
+
+// argErrRE is gopher-lua's argument error (L.CheckString and friends, L.ArgError).
+var argErrRE = regexp.MustCompile(`bad argument #(\d+) to [^ ]+ \((.*)\)$`)
+
+// mudletArgErrors gives a wrapper's argument errors Mudlet's form: gopher-lua's "bad argument #1
+// to echo (string expected, got nil)" becomes "echo: bad argument #1 type (string expected, got
+// nil!)", the form Mudlet's own checks raise and its specs look for.
+func mudletArgErrors(name string, f glua.LGFunction) glua.LGFunction {
+	return func(L *glua.LState) int {
+		defer func() {
+			if r := recover(); r != nil {
+				if ae, ok := r.(*glua.ApiError); ok {
+					if s, ok := ae.Object.(glua.LString); ok {
+						if loc := argErrRE.FindStringSubmatchIndex(string(s)); loc != nil {
+							msg := string(s)
+							ae.Object = glua.LString(msg[:loc[0]] + name + ": bad argument #" + msg[loc[2]:loc[3]] +
+								" type (" + msg[loc[4]:loc[5]] + "!)")
+						}
+					}
+				}
+				panic(r)
+			}
+		}()
+		return f(L)
+	}
 }
 
 // windowArg implements Mudlet's optional leading window name: when the call has more than n

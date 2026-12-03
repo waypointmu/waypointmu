@@ -24,26 +24,10 @@ func (m *Layer) installBase() {
 	if mt, ok := L.GetMetatable(glua.LString("")).(*glua.LTable); ok {
 		if st, ok := mt.RawGetString("__index").(*glua.LTable); ok {
 			env.RawSetString("string", st)
-			// gopher-lua's gmatch iterator needs its state passed back, which Lua's for does and a
-			// direct call (Mudlet's GeyserColor: next_num()) does not: wrap it in a closure.
-			if orig, ok := st.RawGetString("gmatch").(*glua.LFunction); ok && orig.IsG {
-				st.RawSetString("gmatch", L.NewFunction(func(L *glua.LState) int {
-					L.Push(orig)
-					L.Push(glua.LString(L.CheckString(1)))
-					L.Push(glua.LString(L.CheckString(2)))
-					L.Call(2, 2)
-					iter, state := L.Get(-2), L.Get(-1)
-					L.Pop(2)
-					L.Push(L.NewFunction(func(L *glua.LState) int {
-						top := L.GetTop()
-						L.Push(iter)
-						L.Push(state)
-						L.Call(1, glua.MultRet)
-						return L.GetTop() - top
-					}))
-					return 1
-				}))
-			}
+			// Lua 5.1's pattern matcher: gopher-lua's has no frontier (%f[set], Geyser.Gauge reads
+			// its margins with it) and its gmatch iterator needs its state passed back, which a
+			// direct call (GeyserColor's next_num()) does not do.
+			lua.InstallLua51Patterns(L, st)
 		}
 	}
 
@@ -59,6 +43,27 @@ func (m *Layer) installBase() {
 			L.Push(glua.LString(name))
 			L.Call(2, 2)
 			return 2
+		}))
+	}
+
+	// tonumber with a base other than 10 wants a string (or a number) as Lua 5.1's does, and
+	// raises for anything else (gopher-lua answers nil): Geyser.Color.parse("#fff") relies on it.
+	if tn, ok := env.RawGetString("tonumber").(*glua.LFunction); ok {
+		env.RawSetString("tonumber", L.NewFunction(func(L *glua.LState) int {
+			if base, ok := L.Get(2).(glua.LNumber); ok && base != 10 {
+				switch L.Get(1).(type) {
+				case glua.LString, glua.LNumber:
+				default:
+					L.ArgError(1, "string expected, got "+L.Get(1).Type().String())
+				}
+			}
+			top := L.GetTop()
+			L.Push(tn)
+			for i := 1; i <= top; i++ {
+				L.Push(L.Get(i))
+			}
+			L.Call(top, 1)
+			return 1
 		}))
 	}
 

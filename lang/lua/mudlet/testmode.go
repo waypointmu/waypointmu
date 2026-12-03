@@ -32,7 +32,7 @@ func (m *Layer) noteEvent(args []glua.LValue) {
 	for _, w := range m.waits {
 		if !w.captured && w.name == name {
 			w.captured = true
-			w.args = append([]glua.LValue(nil), args[1:]...)
+			w.args = append([]glua.LValue(nil), args...) // the name first, as Mudlet returns it
 		}
 	}
 }

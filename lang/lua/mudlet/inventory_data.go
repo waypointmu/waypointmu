@@ -524,7 +524,7 @@ var inventory = []fn{
 	{"postHTTP", "Networking", later, "session (connect, protocols) / fetch + perm net grant on a worker"},
 	{"deleteHTTP", "Networking", later, "session (connect, protocols) / fetch + perm net grant on a worker"},
 	{"getConnectionInfo", "Networking", later, "session (connect, protocols) / fetch + perm net grant on a worker"},
-	{"unzipAsync", "core", later, "vfs on a worker"},
+	{"unzipAsync", "core", phase1, "vfs.ExtractZip (sysUnzipDone/sysUnzipError raised after the call)"},
 	{"setMapWindowTitle", "UI", later, "ui.Trees widgets (04) / display caps"},
 	{"getMudletInfo", "core", later, "engine info"},
 	{"getMapBackgroundColor", "core", later, "mapper"},

@@ -2004,13 +2004,13 @@ pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setVa
 pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setValue puts its own text back after something else wrote to the label
 pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setValue stays full over repeated overflow and comes back down
 pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setValue follows a resize that happens between two identical updates
-fail	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setValue follows a stylesheet that changes between two identical updates
-fail	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setValue keeps one gauge's spacing out of another's
+pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setValue follows a stylesheet that changes between two identical updates
+pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setValue keeps one gauge's spacing out of another's
 pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setValue updates a gauge that is hidden, so showing it again is right
 pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setValue follows its container being moved, resized and repositioned
 pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setValue lays a whole row of gauges out in one go
-fail	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setValue changes orientation on the next update, spacing and all
-fail	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setValue combines a percentage size with a pixel spacing
+pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setValue changes orientation on the next update, spacing and all
+pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setValue combines a percentage size with a pixel spacing
 pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge orientations fills a vertical gauge from the bottom
 pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge orientations fills a goofy gauge from the right
 pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge orientations fills a batty gauge from the top
@@ -2020,34 +2020,34 @@ pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge orien
 pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge orientations covers the whole back when a batty gauge sits at a fractional position
 pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge orientations covers the whole back of a gauge stacked at a fractional height
 pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge orientations keeps a full front inside its back when the gauge ends on a half pixel
-fail	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet keeps the front label inside the back label's margins
-fail	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet reads a two value margin as vertical then horizontal
-fail	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet reads a three value margin as top, horizontal, bottom
-fail	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet reads a three value padding the same way as a margin
-fail	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet counts a unitless zero as a margin value
-fail	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet counts a unitless zero in a four value margin
-fail	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet keeps the sign of a negative margin
-fail	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet reads a margin longhand
-fail	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet lets a margin longhand override the shorthand it follows
-fail	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet reads a border-width longhand
-fail	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet reads an upper case px unit
+pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet keeps the front label inside the back label's margins
+pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet reads a two value margin as vertical then horizontal
+pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet reads a three value margin as top, horizontal, bottom
+pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet reads a three value padding the same way as a margin
+pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet counts a unitless zero as a margin value
+pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet counts a unitless zero in a four value margin
+pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet keeps the sign of a negative margin
+pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet reads a margin longhand
+pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet lets a margin longhand override the shorthand it follows
+pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet reads a border-width longhand
+pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet reads an upper case px unit
 pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet leaves a margin it cannot measure in pixels alone
 pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet does not read qproperty-margin as a margin
-fail	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet reads a margin that carries !important
-fail	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet reads a margin inside a selector block without wrecking the sheet
-fail	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet does not read a commented out margin, and leaves the comment whole
-fail	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet reads a length written without a leading digit
-fail	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet reads border longhands
-fail	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet reads a padding longhand
-fail	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet keeps a negative margin in every orientation
-fail	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet says so when it cannot measure a spacing in pixels
+pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet reads a margin that carries !important
+pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet reads a margin inside a selector block without wrecking the sheet
+pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet does not read a commented out margin, and leaves the comment whole
+pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet reads a length written without a leading digit
+pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet reads border longhands
+pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet reads a padding longhand
+pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet keeps a negative margin in every orientation
+pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet says so when it cannot measure a spacing in pixels
 pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet says nothing about an ordinary borderless stylesheet
-fail	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet reads a four value margin as top, right, bottom, left
-fail	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet makes room for a border on the back label
-fail	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet makes room for padding on the back label
-fail	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet adds margin, border and padding together
-fail	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet strips the margin from the front stylesheet but not the back
-fail	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet strips a margin that carries no trailing semicolon
+pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet reads a four value margin as top, right, bottom, left
+pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet makes room for a border on the back label
+pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet makes room for padding on the back label
+pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet adds margin, border and padding together
+pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet strips the margin from the front stylesheet but not the back
+pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet strips a margin that carries no trailing semicolon
 pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet uses the front stylesheet for the back when only one is given
 pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet applies a text stylesheet when one is given
 pass	GeyserGauge_spec.lua	Tests functionality of Geyser.Gauge Geyser.Gauge:setStyleSheet keeps the current value when the stylesheet changes
@@ -3106,34 +3106,34 @@ pass	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the functionality of
 pass	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the functionality of json_to_value Should decode an empty object and an empty array to empty tables
 pass	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the functionality of json_to_value Should decode \u escapes into UTF-8
 pass	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the functionality of json_to_value Should raise on input that is not JSON
-fail	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the functionality of unzip Should report a missing archive rather than raising
-fail	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the functionality of unzip Should extract files and nested folders byte for byte (#10184)
-fail	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the functionality of unzip Should extract into dest when it is given without a trailing separator
-fail	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the functionality of unzip Should refuse entries whose names lead outside dest (#10381)
-fail	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the functionality of unzip Should extract empty files as files, not skip them or make folders of them (#10382)
-fail	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the functionality of unzip Should report a folder it cannot create once, with the reason (#10383)
-fail	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the functionality of unzip Should report a full disk and keep the file it would have replaced (#10383)
-fail	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the functionality of unzip Should refuse a missing or empty destination rather than extract to the root folder
+pass	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the functionality of unzip Should report a missing archive rather than raising
+pass	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the functionality of unzip Should extract files and nested folders byte for byte (#10184)
+pass	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the functionality of unzip Should extract into dest when it is given without a trailing separator
+pass	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the functionality of unzip Should refuse entries whose names lead outside dest (#10381)
+pass	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the functionality of unzip Should extract empty files as files, not skip them or make folders of them (#10382)
+pass	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the functionality of unzip Should report a folder it cannot create once, with the reason (#10383)
+pass	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the functionality of unzip Should report a full disk and keep the file it would have replaced (#10383)
+pass	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the functionality of unzip Should refuse a missing or empty destination rather than extract to the root folder
 pass	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the functionality of unzip Should report a destination that does not exist once
-fail	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the functionality of unzip Should leave alone a file already named like its temporary file
-fail	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the functionality of unzip Should extract an entry larger than one read whole
-fail	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the functionality of unzip Should extract an entry whose name is as long as a file system allows
-fail	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the functionality of unzip Should replace files from an earlier extraction
-fail	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the functionality of unzip where a file cannot be renamed over another, as on Windows Should still replace the file and leave nothing else behind
-fail	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the functionality of unzip where a file cannot be renamed over another, as on Windows Should keep the file it could not replace
-fail	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the functionality of unzip where a file cannot be renamed over another, as on Windows Should say where the file it could not replace or put back was kept
-fail	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the functionality of unzip where a file cannot be renamed over another, as on Windows Should not remove the file an earlier run kept when it replaces again
-fail	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the functionality of unzip Should not let the temporary file of one entry replace another entry
-fail	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the functionality of unzip Should report an entry whose data does not match its CRC and not write it
-fail	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the functionality of unzip Should report an entry that luazip fails to close
-fail	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the functionality of unzip Should report an entry the archive cannot describe and carry on
+pass	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the functionality of unzip Should leave alone a file already named like its temporary file
+pass	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the functionality of unzip Should extract an entry larger than one read whole
+pass	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the functionality of unzip Should extract an entry whose name is as long as a file system allows
+pass	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the functionality of unzip Should replace files from an earlier extraction
+pass	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the functionality of unzip where a file cannot be renamed over another, as on Windows Should still replace the file and leave nothing else behind
+pass	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the functionality of unzip where a file cannot be renamed over another, as on Windows Should keep the file it could not replace
+pass	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the functionality of unzip where a file cannot be renamed over another, as on Windows Should say where the file it could not replace or put back was kept
+pass	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the functionality of unzip where a file cannot be renamed over another, as on Windows Should not remove the file an earlier run kept when it replaces again
+pass	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the functionality of unzip Should not let the temporary file of one entry replace another entry
+pass	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the functionality of unzip Should report an entry whose data does not match its CRC and not write it
+pass	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the functionality of unzip Should report an entry that luazip fails to close
+pass	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the functionality of unzip Should report an entry the archive cannot describe and carry on
 pending	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the functionality of unzip Should not follow a symlinked folder in dest out of it
 pending	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the functionality of unzip Should replace a symlinked file in dest rather than write through it
 pass	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the Lua module search path Should carry the profile's own directory on package.path (#4051)
 pass	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the globals LuaGlobal.lua seeds Should still have gmcp and mssp as tables once every package has loaded
 pass	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the globals LuaGlobal.lua seeds Should record where the Lua library was loaded from
-fail	LuaGlobal_spec.lua	lfs directory objects raise an error when close is called without the object
-fail	LuaGlobal_spec.lua	lfs directory objects still close and stop iterating
+pass	LuaGlobal_spec.lua	lfs directory objects raise an error when close is called without the object
+pass	LuaGlobal_spec.lua	lfs directory objects still close and stop iterating
 fail	MSP_spec.lua	Tests the sound and music MSP asks for plays the file a SOUND tag names and reports it as a sound
 fail	MSP_spec.lua	Tests the sound and music MSP asks for plays the file a MUSIC tag names as music
 fail	MSP_spec.lua	Tests the sound and music MSP asks for reports the type attribute as the media tag, lowercased
@@ -4274,7 +4274,7 @@ fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Te
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getCommandSeparator returns the separator that actually splits a command
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getEpoch gives the seconds since the epoch, whatever the local time zone
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getTime raises a Lua error when the first argument is not a boolean
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getTime raises a Lua error when the format is not a string
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getTime raises a Lua error when the format is not a string
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getTime returns the time as a string in the documented default format
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getTime honours a custom format
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getTime returns a table of the parts when not asked for a string
@@ -4362,17 +4362,17 @@ fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Te
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the dictionary functions Tests the functionality of spellSuggestWord raises a Lua error when the dictionary choice is not a boolean
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the dictionary functions Tests the functionality of spellSuggestWord suggests a word the profile dictionary knows
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the dictionary functions Tests the functionality of spellSuggestWord returns a table from the system dictionary, or says it has none
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of unzipAsync raises a Lua error when called with no arguments
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of unzipAsync raises a Lua error when given no place to extract to
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of unzipAsync extracts the archive and raises sysUnzipDone
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of unzipAsync raises sysUnzipError for a file that is not an archive
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of unzipAsync refuses an archive whose entries would be written outside the extract location
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of unzipAsync refuses an archive with a folder entry outside the extract location
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of unzipAsync refuses an archive that climbs out of the extract location with a backslash
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of unzipAsync unpacks a name mixing both separators where it was checked to go
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of unzipAsync raises a Lua error when called with no arguments
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of unzipAsync raises a Lua error when given no place to extract to
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of unzipAsync extracts the archive and raises sysUnzipDone
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of unzipAsync raises sysUnzipError for a file that is not an archive
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of unzipAsync refuses an archive whose entries would be written outside the extract location
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of unzipAsync refuses an archive with a folder entry outside the extract location
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of unzipAsync refuses an archive that climbs out of the extract location with a backslash
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of unzipAsync unpacks a name mixing both separators where it was checked to go
 pending	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of unzipAsync refuses an archive that a symbolic link in the extract location would carry outside it
 pending	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of unzipAsync refuses an archive that would overwrite a file outside the extract location through a link
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of unzipAsync unpacks a nested file whose folders have no entries of their own
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of unzipAsync unpacks a nested file whose folders have no entries of their own
 pending	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of unzipAsync unpacks into an extract location reached through a symbolic link
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of unzipAsync survives the profile that asked for it closing before the extraction reports back
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of loadReplay raises a Lua error when called with no arguments
@@ -4405,18 +4405,18 @@ fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Te
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of insertHTML inserts the text at the cursor
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of insertHTML inserts the markup verbatim without interpreting it
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of insertHTML takes no window name, inserting its first argument into the main console
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of echo raises a Lua error when called with no arguments
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of echo raises a Lua error when called with no arguments
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of echo raises a Lua error for a console name that is not a string
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of echo raises a Lua error for text that is not a string
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of echo raises a Lua error for text that is not a string
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of echo writes to the main console and answers true, named or not
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of echo writes to a miniconsole and answers true
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of echo answers nil and a message for a console that does not exist
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of setMergeTables raises a Lua error when a module is not a string
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of setMergeTables raises a Lua error naming the argument that is wrong
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of setMergeTables raises a Lua error when a module is not a string
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of setMergeTables raises a Lua error naming the argument that is wrong
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of setMergeTables returns nothing for any number of modules, including none
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of setMergeTables merges the keys it was given into an incoming GMCP table
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of setMergeTables leaves a module it was not given to be replaced wholesale
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of send raises a Lua error when called with no arguments
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of send raises a Lua error when called with no arguments
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of send raises a Lua error when whether to show the command is not a boolean
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of send shows the command on the main console, unless told not to
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of denyCurrentSend returns nil and a message outside a send request handler
@@ -4486,7 +4486,7 @@ fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Te
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functions whose effect needs a desktop or a person Tests the functionality of invokeFileDialog raises a Lua error, rather than opening a dialog, when not told what to ask for
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functions whose effect needs a desktop or a person Tests the functionality of invokeFileDialog raises a Lua error when given no title
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functions whose effect needs a desktop or a person Tests the functionality of holdingModifiers raises a Lua error when the modifier is not a number
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functions whose effect needs a desktop or a person Tests the functionality of showHandlerError raises a Lua error when called with no arguments
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functions whose effect needs a desktop or a person Tests the functionality of showHandlerError raises a Lua error when called with no arguments
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functions whose effect needs a desktop or a person Tests the functionality of showHandlerError raises a Lua error when given no error message
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functions whose effect needs a desktop or a person Tests the functionality of clearCmdLineBlacklist returns nil+msg for a command line that does not exist
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functions whose effect needs a desktop or a person Tests the functionality of clearCmdLineBlacklist returns nothing for the main command line
@@ -4505,20 +4505,20 @@ fail	MoveCursorPastEnd_spec.lua	moveCursor() past the end of a line on the main 
 pass	MoveCursorPastEnd_spec.lua	moveCursor() past the end of a line on the main console from inside a trigger then echo() ignores the cursor and appends to the trigger line
 pass	MudletBusted_spec.lua	Mudlet Busted sanity check runs a simple assert
 fail	MudletBusted_spec.lua	Mudlet Busted sanity check checks that it has access to mudlet environment functions
-fail	MudletBusted_spec.lua	waitForEvent test helper observes a tempTimer firing through a raised event
-fail	MudletBusted_spec.lua	waitForEvent test helper round-trips raiseEvent arguments of several types
-fail	MudletBusted_spec.lua	waitForEvent test helper preserves nil and false arguments in their positions
-fail	MudletBusted_spec.lua	waitForEvent test helper round-trips a table argument that outlives the event
-fail	MudletBusted_spec.lua	waitForEvent test helper returns just the event name when there is no payload
-fail	MudletBusted_spec.lua	waitForEvent test helper uses a default timeout when none is supplied
+pass	MudletBusted_spec.lua	waitForEvent test helper observes a tempTimer firing through a raised event
+pass	MudletBusted_spec.lua	waitForEvent test helper round-trips raiseEvent arguments of several types
+pass	MudletBusted_spec.lua	waitForEvent test helper preserves nil and false arguments in their positions
+pass	MudletBusted_spec.lua	waitForEvent test helper round-trips a table argument that outlives the event
+pass	MudletBusted_spec.lua	waitForEvent test helper returns just the event name when there is no payload
+pass	MudletBusted_spec.lua	waitForEvent test helper uses a default timeout when none is supplied
 pass	MudletBusted_spec.lua	waitForEvent test helper returns nil and a message naming the event when it never arrives
 pass	MudletBusted_spec.lua	waitForEvent test helper does not wake for a different event
 pass	MudletBusted_spec.lua	waitForEvent test helper does not observe an event raised before the wait began
 pass	MudletBusted_spec.lua	waitForEvent test helper clamps a negative timeout to zero
 pass	MudletBusted_spec.lua	waitForEvent test helper returns nil and a message for an empty event name
 pass	MudletBusted_spec.lua	waitForEvent test helper errors when called without an event name
-fail	MudletBusted_spec.lua	waitForEvent test helper observes an event raised from inside another timer's callback
-fail	MudletBusted_spec.lua	waitForEvent test helper supports a nested waitForEvent while one is already blocked
+pass	MudletBusted_spec.lua	waitForEvent test helper observes an event raised from inside another timer's callback
+pass	MudletBusted_spec.lua	waitForEvent test helper supports a nested waitForEvent while one is already blocked
 pass	MudletBusted_spec.lua	pumpEvents test helper returns true once the time is up
 pass	MudletBusted_spec.lua	pumpEvents test helper accepts no argument and clamps a negative duration
 pass	MudletBusted_spec.lua	pumpEvents test helper runs a timer that falls due while it is pumping
@@ -4933,10 +4933,10 @@ fail	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raise
 pass	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raises over its whole life ends a walk whose step send() refuses, so the next walk can be paused and resumed
 pass	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raises over its whole life stops the running walk before speedwalktimer starts another
 pass	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raises over its whole life refuses a speedwalktimer delay it cannot wait, without starting a walk
-fail	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raises over its whole life leaves nothing to pause or stop once a delayed walk has finished
-fail	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raises over its whole life stops a running delayed walk before starting another
-fail	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raises over its whole life starts no walk of its own once a sysSpeedwalkStopped handler has started one
-fail	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raises over its whole life hands over to a walk a sysSpeedwalkStarted handler starts
+pass	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raises over its whole life leaves nothing to pause or stop once a delayed walk has finished
+pass	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raises over its whole life stops a running delayed walk before starting another
+pass	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raises over its whole life starts no walk of its own once a sysSpeedwalkStopped handler has started one
+pass	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raises over its whole life hands over to a walk a sysSpeedwalkStarted handler starts
 fail	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raises over its whole life hands over to a walk a sysDataSendRequest handler starts during the last step
 fail	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raises over its whole life pauses a delayed walk from a sysDataSendRequest handler during a later step
 fail	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raises over its whole life refuses to pause a delayed walk while its last step is being sent
@@ -5120,25 +5120,25 @@ fail	Other_spec.lua	Tests the timer API Tests the functionality of tempTimer per
 pass	Other_spec.lua	Tests the timer API Tests the functionality of tempTimer errors for a negative delay
 fail	Other_spec.lua	Tests the timer API Tests the functionality of tempTimer errors for a delay of a day or more, which wraps around to zero
 fail	Other_spec.lua	Tests the timer API Tests the functionality of tempTimer errors for a delay that only rounds up onto the day
-fail	Other_spec.lua	Tests the timer API Tests the functionality of tempTimer fires a code-string body in the global environment
+pass	Other_spec.lua	Tests the timer API Tests the functionality of tempTimer fires a code-string body in the global environment
 pass	Other_spec.lua	Tests the timer API Tests the functionality of tempTimer counts down a code-string timer from the moment it is made
-fail	Other_spec.lua	Tests the timer API Tests the functionality of tempTimer fires a function body
-fail	Other_spec.lua	Tests the timer API Tests the functionality of tempTimer fires a zero delay timer
-fail	Other_spec.lua	Tests the timer API Tests the functionality of tempTimer does not repeat by default
+pass	Other_spec.lua	Tests the timer API Tests the functionality of tempTimer fires a function body
+pass	Other_spec.lua	Tests the timer API Tests the functionality of tempTimer fires a zero delay timer
+pass	Other_spec.lua	Tests the timer API Tests the functionality of tempTimer does not repeat by default
 pass	Other_spec.lua	Tests the timer API Tests the functionality of tempTimer errors when the repeating argument is not a boolean
 fail	Other_spec.lua	Tests the timer API Tests the functionality of tempTimer runs nothing and reports nothing for a timer with no code
-fail	Other_spec.lua	Tests the timer API Tests the functionality of tempTimer repeats until killed when the repeating argument is true
-fail	Other_spec.lua	Tests the timer API Tests the functionality of tempTimer runs a timer scheduled from inside another timer
+pass	Other_spec.lua	Tests the timer API Tests the functionality of tempTimer repeats until killed when the repeating argument is true
+pass	Other_spec.lua	Tests the timer API Tests the functionality of tempTimer runs a timer scheduled from inside another timer
 pass	Other_spec.lua	Tests the timer API Tests the functionality of killTimer errors when called without an argument
 pass	Other_spec.lua	Tests the timer API Tests the functionality of killTimer returns false when nothing of that name exists
 fail	Other_spec.lua	Tests the timer API Tests the functionality of killTimer returns false for a permanent timer, which cannot be killed
 fail	Other_spec.lua	Tests the timer API Tests the functionality of killTimer finds a temporary timer behind a same-named permanent one
 fail	Other_spec.lua	Tests the timer API Tests the functionality of killTimer with temporary timers inside a package leaves them to their package, under their name or the id they were made with
 fail	Other_spec.lua	Tests the timer API Tests the functionality of killTimer returns false the second time, as the timer is already dead
-fail	Other_spec.lua	Tests the timer API Tests the functionality of killTimer returns false for a one-shot timer that has already fired
-fail	Other_spec.lua	Tests the timer API Tests the functionality of killTimer stops a pending timer from ever firing and deactivates it
-fail	Other_spec.lua	Tests the timer API Tests the functionality of killTimer stops a repeating timer
-fail	Other_spec.lua	Tests the timer API Tests the functionality of killTimer kills a repeating timer from inside its own callback
+pass	Other_spec.lua	Tests the timer API Tests the functionality of killTimer returns false for a one-shot timer that has already fired
+pass	Other_spec.lua	Tests the timer API Tests the functionality of killTimer stops a pending timer from ever firing and deactivates it
+pass	Other_spec.lua	Tests the timer API Tests the functionality of killTimer stops a repeating timer
+pass	Other_spec.lua	Tests the timer API Tests the functionality of killTimer kills a repeating timer from inside its own callback
 pass	Other_spec.lua	Tests the timer API Tests the functionality of remainingTime errors when given something that is neither a number nor a string
 pass	Other_spec.lua	Tests the timer API Tests the functionality of remainingTime returns nil and a message for a number that is not a timer id
 pass	Other_spec.lua	Tests the timer API Tests the functionality of remainingTime returns nil and a message for a name that is not a timer
@@ -5231,8 +5231,8 @@ pass	Other_spec.lua	Tests that raiseEvent hands strings over unchanged keeps tex
 pass	Other_spec.lua	Tests that raiseEvent hands strings over unchanged keeps NULs and bytes that are not UTF-8
 pass	Other_spec.lua	Tests that raiseEvent hands numbers over unchanged keeps whole numbers, fractions and the largest exact integers
 pass	Other_spec.lua	Tests that raiseEvent hands numbers over unchanged keeps infinities and NaN
-fail	Package_spec.lua	Tests the functionality of installPackage raises a Lua error when called with no arguments
-fail	Package_spec.lua	Tests the functionality of installPackage raises the same argument error for a table or boolean as its siblings do
+pass	Package_spec.lua	Tests the functionality of installPackage raises a Lua error when called with no arguments
+pass	Package_spec.lua	Tests the functionality of installPackage raises the same argument error for a table or boolean as its siblings do
 fail	Package_spec.lua	Tests the functionality of installPackage returns nil+msg when given an empty path
 fail	Package_spec.lua	Tests the functionality of installPackage returns nil+msg for a file that is not there
 fail	Package_spec.lua	Tests the functionality of installPackage returns nil+msg for a file that is not a zip archive
@@ -5262,7 +5262,7 @@ fail	Package_spec.lua	Tests the functionality of installPackage answers a packag
 fail	Package_spec.lua	Tests the functionality of installPackage unpacks a folder of resources that ships with a package
 fail	Package_spec.lua	Tests the functionality of installPackage names a package after its file when the archive has no config.lua
 fail	Package_spec.lua	Tests the functionality of installPackage installs a package from a plain XML file
-fail	Package_spec.lua	Tests the functionality of uninstallPackage raises a Lua error when called with no arguments
+pass	Package_spec.lua	Tests the functionality of uninstallPackage raises a Lua error when called with no arguments
 fail	Package_spec.lua	Tests the functionality of uninstallPackage returns nil and says so for a package that is not installed
 fail	Package_spec.lua	Tests the functionality of uninstallPackage removes the package, its items and its folder, and raises the uninstall events
 fail	Package_spec.lua	Tests the functionality of uninstallPackage still describes the package while its uninstall is being announced
@@ -5283,13 +5283,13 @@ fail	Package_spec.lua	Tests the package info accessors Tests the functionality o
 fail	Package_spec.lua	Tests the package info accessors Tests the functionality of setPackageInfo accepts the name the package is installed under for a package with no config.lua
 fail	Package_spec.lua	Tests the package info accessors Tests the functionality of setPackageInfo accepts the name the package is installed under in place of the one its config.lua wrote
 fail	Package_spec.lua	Tests the package info accessors Tests the functionality of setPackageInfo lets a package's own script describe it while the package is being read in
-fail	Package_spec.lua	Tests the functionality of installModule raises a Lua error when called with no arguments
+pass	Package_spec.lua	Tests the functionality of installModule raises a Lua error when called with no arguments
 fail	Package_spec.lua	Tests the functionality of installModule returns nil+msg for a file that is not there
 fail	Package_spec.lua	Tests the functionality of installModule waits out a profile save and hands a script the real answer
 fail	Package_spec.lua	Tests the functionality of installModule with the fixture module installed installs the module, unpacks it and runs its contents
 fail	Package_spec.lua	Tests the functionality of installModule with the fixture module installed raises sysInstall and sysLuaInstallModule
 fail	Package_spec.lua	Tests the functionality of installModule with the fixture module installed refuses to install a module that is already installed
-fail	Package_spec.lua	Tests the functionality of uninstallModule raises a Lua error when called with no arguments
+pass	Package_spec.lua	Tests the functionality of uninstallModule raises a Lua error when called with no arguments
 fail	Package_spec.lua	Tests the functionality of uninstallModule returns false for a module that is not installed
 fail	Package_spec.lua	Tests the functionality of uninstallModule removes the module, its items and its folder, and raises the uninstall events
 pass	Package_spec.lua	Tests the functionality of getModules returns a table of the installed modules
@@ -5323,7 +5323,7 @@ fail	Package_spec.lua	Tests the module accessors Tests saving a profile that has
 fail	Package_spec.lua	Tests the module accessors Tests saving a profile that has a module to write skips a module whose XML never loaded, while writing one that did (#8696)
 fail	Package_spec.lua	Tests installing a package whose scripts hold encoded control characters decodes a U+FFFC followed by a control picture back into the control character
 fail	Package_spec.lua	Tests installing a package whose scripts hold encoded control characters leaves a control picture with no U+FFFC before it as it is
-fail	Package_spec.lua	Tests the functionality of reloadModule raises a Lua error when called with no arguments
+pass	Package_spec.lua	Tests the functionality of reloadModule raises a Lua error when called with no arguments
 fail	Package_spec.lua	Tests the functionality of reloadModule returns nil and a message, and does nothing, for a module that is not installed
 fail	Package_spec.lua	Tests the functionality of reloadModule with the fixture module installed runs the module's scripts again
 fail	Package_spec.lua	Tests the functionality of reloadModule with the fixture module installed returns true for a reload it carries out
@@ -7270,8 +7270,8 @@ pass	UI_spec.lua	Window and label state border sizes and colour setBorderSizes w
 pass	UI_spec.lua	Window and label state border sizes and colour setBorderSizes with three arguments takes top, width, bottom
 pass	UI_spec.lua	Window and label state border sizes and colour setBorderSizes with four arguments takes top, right, bottom, left
 fail	UI_spec.lua	Window and label state border sizes and colour setBorderSizes with no arguments leaves the borders alone
-fail	UI_spec.lua	Window and label state border sizes and colour setBorderTop hard-errors on a non-number
-fail	UI_spec.lua	Window and label state border sizes and colour setBorderSizes hard-errors on a non-number even after an out of range argument
+pass	UI_spec.lua	Window and label state border sizes and colour setBorderTop hard-errors on a non-number
+pass	UI_spec.lua	Window and label state border sizes and colour setBorderSizes hard-errors on a non-number even after an out of range argument
 fail	UI_spec.lua	Window and label state border sizes and colour every border setter refuses a size beyond the Profile Preferences range and leaves the borders alone
 fail	UI_spec.lua	Window and label state border sizes and colour the border setters take a negative size the Profile Preferences offer, up to its limits
 fail	UI_spec.lua	Window and label state border sizes and colour setBorderColor round-trips through getBorderColor
@@ -7293,7 +7293,7 @@ pass	UI_spec.lua	Window and label state scrolling state enableScrolling reports 
 pass	UI_spec.lua	Window and label state scrolling state disableScrolling reports an unknown window
 fail	UI_spec.lua	Window and label state scrolling state the scroll bar toggles return no value for a console they know
 pass	UI_spec.lua	Window and label state clipboard setClipboardText round-trips through getClipboardText
-fail	UI_spec.lua	Window and label state clipboard setClipboardText hard-errors on a table
+pass	UI_spec.lua	Window and label state clipboard setClipboardText hard-errors on a table
 pass	UI_spec.lua	Window and label state mouse events addMouseEvent registers an entry that getMouseEvents reports back
 pass	UI_spec.lua	Window and label state mouse events addMouseEvent defaults the display name to the unique name
 pass	UI_spec.lua	Window and label state mouse events addMouseEvent refuses a name that is already registered
@@ -7341,7 +7341,7 @@ fail	UI_spec.lua	Window and label state user window title and stylesheet setUser
 pass	UI_spec.lua	Window and label state stacking and buffer transfer raiseWindow and lowerWindow accept an element they know
 fail	UI_spec.lua	Window and label state stacking and buffer transfer raiseWindow and lowerWindow return false for an unknown element
 fail	UI_spec.lua	Window and label state stacking and buffer transfer pasteWindow places the copied selection into another console
-fail	UI_spec.lua	Window and label state stacking and buffer transfer pasteWindow hard-errors on a non-string window name
+pass	UI_spec.lua	Window and label state stacking and buffer transfer pasteWindow hard-errors on a non-string window name
 pass	UI_spec.lua	Window and label state stacking and buffer transfer deleteTextEdit reports a text edit it cannot find
 pass	UI_spec.lua	Window and label state stacking and buffer transfer deleteLabel refuses to delete something that is not a label
 pass	UI_spec.lua	Widget state getters getUserWindowTitle returns the title set by setUserWindowTitle
@@ -7425,8 +7425,8 @@ fail	UI_spec.lua	Label movies setMovie returns nil and a message for a file that
 fail	UI_spec.lua	Label movies setMovie a refused movie leaves no gif registered
 pending	UI_spec.lua	Label movies setMovie checking that the movie the label kept is the one that works
 fail	UI_spec.lua	Label movies setMovie a refused movie leaves the label without a movie to drive
-fail	UI_spec.lua	Label movies setMovie hard-errors when the movie path is missing
-fail	UI_spec.lua	Label movies setMovie hard-errors on a non-string movie path
+pass	UI_spec.lua	Label movies setMovie hard-errors when the movie path is missing
+pass	UI_spec.lua	Label movies setMovie hard-errors on a non-string movie path
 fail	UI_spec.lua	Label movies start, pause and the other movie functions pauseMovie stops the gif counting as active
 fail	UI_spec.lua	Label movies start, pause and the other movie functions startMovie makes a paused gif count as active again
 fail	UI_spec.lua	Label movies start, pause and the other movie functions startMovie on an already running movie leaves it active
@@ -7436,22 +7436,22 @@ fail	UI_spec.lua	Label movies start, pause and the other movie functions setMovi
 fail	UI_spec.lua	Label movies start, pause and the other movie functions setMovieFrame hard-errors on a non-number frame
 pass	UI_spec.lua	Label movies start, pause and the other movie functions scaleMovie returns true with, without and against its optional argument
 fail	UI_spec.lua	Label movies start, pause and the other movie functions scaleMovie hard-errors on a non-boolean second argument
-fail	UI_spec.lua	Label movies start, pause and the other movie functions setMovie hard-errors on a label name that is no string
+pass	UI_spec.lua	Label movies start, pause and the other movie functions setMovie hard-errors on a label name that is no string
 fail	UI_spec.lua	Label movies start, pause and the other movie functions setMovie returns nil and a message for an empty label name
 fail	UI_spec.lua	Label movies start, pause and the other movie functions setMovie returns nil and a message naming an unknown label
-fail	UI_spec.lua	Label movies start, pause and the other movie functions startMovie hard-errors on a label name that is no string
+pass	UI_spec.lua	Label movies start, pause and the other movie functions startMovie hard-errors on a label name that is no string
 fail	UI_spec.lua	Label movies start, pause and the other movie functions startMovie returns nil and a message for an empty label name
 fail	UI_spec.lua	Label movies start, pause and the other movie functions startMovie returns nil and a message naming an unknown label
-fail	UI_spec.lua	Label movies start, pause and the other movie functions pauseMovie hard-errors on a label name that is no string
+pass	UI_spec.lua	Label movies start, pause and the other movie functions pauseMovie hard-errors on a label name that is no string
 fail	UI_spec.lua	Label movies start, pause and the other movie functions pauseMovie returns nil and a message for an empty label name
 fail	UI_spec.lua	Label movies start, pause and the other movie functions pauseMovie returns nil and a message naming an unknown label
-fail	UI_spec.lua	Label movies start, pause and the other movie functions scaleMovie hard-errors on a label name that is no string
+pass	UI_spec.lua	Label movies start, pause and the other movie functions scaleMovie hard-errors on a label name that is no string
 fail	UI_spec.lua	Label movies start, pause and the other movie functions scaleMovie returns nil and a message for an empty label name
 fail	UI_spec.lua	Label movies start, pause and the other movie functions scaleMovie returns nil and a message naming an unknown label
-fail	UI_spec.lua	Label movies start, pause and the other movie functions setMovieSpeed hard-errors on a label name that is no string
+pass	UI_spec.lua	Label movies start, pause and the other movie functions setMovieSpeed hard-errors on a label name that is no string
 fail	UI_spec.lua	Label movies start, pause and the other movie functions setMovieSpeed returns nil and a message for an empty label name
 fail	UI_spec.lua	Label movies start, pause and the other movie functions setMovieSpeed returns nil and a message naming an unknown label
-fail	UI_spec.lua	Label movies start, pause and the other movie functions setMovieFrame hard-errors on a label name that is no string
+pass	UI_spec.lua	Label movies start, pause and the other movie functions setMovieFrame hard-errors on a label name that is no string
 fail	UI_spec.lua	Label movies start, pause and the other movie functions setMovieFrame returns nil and a message for an empty label name
 fail	UI_spec.lua	Label movies start, pause and the other movie functions setMovieFrame returns nil and a message naming an unknown label
 fail	UI_spec.lua	Label movies start, pause and the other movie functions startMovie returns nil and a message for a label with no movie
@@ -7496,12 +7496,12 @@ error	UI_spec.lua	Main window size and saved layout saveWindowLayout and loadWin
 fail	UI_spec.lua	Application and profile style sheets setAppStyleSheet returns true and raises sysAppStyleSheetChange with the tag and profile
 fail	UI_spec.lua	Application and profile style sheets setAppStyleSheet raises the event with an empty tag when none is given
 fail	UI_spec.lua	Application and profile style sheets setAppStyleSheet accepts an empty style sheet and still announces the change
-fail	UI_spec.lua	Application and profile style sheets setAppStyleSheet hard-errors on a non-string style sheet
+pass	UI_spec.lua	Application and profile style sheets setAppStyleSheet hard-errors on a non-string style sheet
 fail	UI_spec.lua	Application and profile style sheets setAppStyleSheet hard-errors on a non-string tag
 pass	UI_spec.lua	Application and profile style sheets setAppStyleSheet a rejected call raises no event
 pass	UI_spec.lua	Application and profile style sheets setProfileStyleSheet returns true for a style sheet and for an empty one
 pass	UI_spec.lua	Application and profile style sheets setProfileStyleSheet raises no sysAppStyleSheetChange - it is per profile, not per application
-fail	UI_spec.lua	Application and profile style sheets setProfileStyleSheet hard-errors on a non-string style sheet
+pass	UI_spec.lua	Application and profile style sheets setProfileStyleSheet hard-errors on a non-string style sheet
 pending	UI_spec.lua	Application and profile style sheets setProfileStyleSheet verifying what the profile style sheet actually paints
 fail	UI_spec.lua	Toolbar buttons setButtonState and getButtonState round-trips a button state by name
 fail	UI_spec.lua	Toolbar buttons setButtonState and getButtonState setButtonState answers false when the state was already what was asked for
@@ -7534,7 +7534,7 @@ pass	UI_spec.lua	Command line actions and suggestions setCmdLineAction replacing
 pass	UI_spec.lua	Command line actions and suggestions setCmdLineAction returns nil and a message naming a command line that is not there
 fail	UI_spec.lua	Command line actions and suggestions setCmdLineAction refuses the main command line, which takes no action
 fail	UI_spec.lua	Command line actions and suggestions setCmdLineAction returns nil and a message for an empty command line name
-fail	UI_spec.lua	Command line actions and suggestions setCmdLineAction hard-errors on a non-string command line name
+pass	UI_spec.lua	Command line actions and suggestions setCmdLineAction hard-errors on a non-string command line name
 pass	UI_spec.lua	Command line actions and suggestions setCmdLineAction takes the action as the name of a function to call, not only as a function
 pass	UI_spec.lua	Command line actions and suggestions setCmdLineAction hard-errors when the action is neither a function nor a string
 pass	UI_spec.lua	Command line actions and suggestions setCmdLineAction hard-errors when no action is given at all
@@ -7543,7 +7543,7 @@ pass	UI_spec.lua	Command line actions and suggestions resetCmdLineAction returns
 pass	UI_spec.lua	Command line actions and suggestions resetCmdLineAction returns true even when no action was ever set
 pass	UI_spec.lua	Command line actions and suggestions resetCmdLineAction returns nil and a message naming a command line that is not there
 fail	UI_spec.lua	Command line actions and suggestions resetCmdLineAction returns nil and a message for an empty command line name
-fail	UI_spec.lua	Command line actions and suggestions resetCmdLineAction hard-errors on a non-string command line name
+pass	UI_spec.lua	Command line actions and suggestions resetCmdLineAction hard-errors on a non-string command line name
 fail	UI_spec.lua	Command line actions and suggestions clearCmdLineSuggestions returns nothing at all for the main command line
 fail	UI_spec.lua	Command line actions and suggestions clearCmdLineSuggestions returns nothing at all for a named command line
 fail	UI_spec.lua	Command line actions and suggestions clearCmdLineSuggestions returns nil and a message naming a command line that is not there

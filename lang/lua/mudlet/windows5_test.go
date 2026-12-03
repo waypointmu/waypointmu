@@ -94,7 +94,7 @@ func TestScrollUpDown(t *testing.T) {
 }
 
 // TestTestMode: waitForEvent, pumpEvents and rearmLazyGlobals work only in Mudlet's test mode;
-// waitForEvent returns the event's arguments, or times out.
+// waitForEvent returns the event name and its arguments (as Mudlet does), or times out.
 func TestTestMode(t *testing.T) {
 	rt, m, _ := newTestLayer(t)
 	run(t, rt, m, `ok, msg = pumpEvents(10)`)
@@ -105,11 +105,11 @@ func TestTestMode(t *testing.T) {
 	run(t, rt, m, `
 		env = os.getenv("MUDLET_TEST_MODE")
 		tempTimer(0.1, function() raiseEvent("specDone", 1, "two") end)
-		a, b = waitForEvent("specDone", 1000)
+		ev, a, b = waitForEvent("specDone", 1000)
 		x, tmsg = waitForEvent("neverRaised", 50)
 		p = pumpEvents(20)
 		r = rearmLazyGlobals()`)
-	for expr, want := range map[string]string{"env": "1", "a": "1", "b": "two", "p": "true", "r": "false",
+	for expr, want := range map[string]string{"env": "1", "ev": "specDone", "a": "1", "b": "two", "p": "true", "r": "false",
 		"tmsg": "waitForEvent: timed out after 50ms waiting for event 'neverRaised'"} {
 		if got := eval(t, rt, m, expr).String(); got != want {
 			t.Errorf("%s = %q, want %q", expr, got, want)

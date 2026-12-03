@@ -425,7 +425,7 @@ func report(t *testing.T, all []specResult) {
 	if testing.Verbose() {
 		for _, r := range all {
 			if a := specArea(r.file); r.status != "pass" && r.status != "pending" && a != areaLater {
-				t.Logf("FAIL %s: %s\n    %s", r.file, r.name, firstLines(r.err, 3))
+				t.Logf("FAIL %s: %s\n    %s", r.file, r.name, firstLines(r.err, 8))
 			}
 		}
 	}

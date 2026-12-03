@@ -398,21 +398,25 @@ func (m *Layer) installFiles() {
 		if err != nil {
 			L.RaiseError("cannot open %s", errText(p, err))
 		}
-		names := []string{".", ".."}
+		d := &lfsDir{names: []string{".", ".."}}
 		for _, e := range ents {
-			names = append(names, e.Name())
+			d.names = append(d.names, e.Name())
 		}
-		i := 0
-		L.Push(L.NewFunction(func(L *glua.LState) int {
-			if i >= len(names) {
-				L.Push(glua.LNil)
-				return 1
-			}
-			i++
-			L.Push(glua.LString(names[i-1]))
-			return 1
-		}))
-		return 1
+		// lfs.dir returns its iterator and the directory object (dir:next(), dir:close())
+		ud := L.NewUserData()
+		ud.Value = d
+		L.SetMetatable(ud, L.GetTypeMetatable(lfsDirType))
+		L.Push(L.NewFunction(lfsDirNext))
+		L.Push(ud)
+		return 2
+	}))
+	dmt := L.NewTypeMetatable(lfsDirType)
+	dm := L.NewTable()
+	dmt.RawSetString("__index", dm)
+	dm.RawSetString("next", L.NewFunction(lfsDirNext))
+	dm.RawSetString("close", L.NewFunction(func(L *glua.LState) int {
+		checkDir(L).closed = true
+		return 0
 	}))
 	for _, k := range []string{"chdir", "lock_dir", "lock", "unlock", "link", "setmode"} {
 		name := "lfs." + k
@@ -567,4 +571,41 @@ func fileRead(L *glua.LState, f *luaFile, first int) int {
 		n++
 	}
 	return n
+}
+
+const lfsDirType = "directory metatable"
+
+// lfsDir is the directory object of lfs.dir.
+type lfsDir struct {
+	names  []string
+	i      int
+	closed bool
+}
+
+func checkDir(L *glua.LState) *lfsDir {
+	ud, ok := L.Get(1).(*glua.LUserData)
+	var d *lfsDir
+	if ok {
+		d, ok = ud.Value.(*lfsDir)
+	}
+	if !ok {
+		L.ArgError(1, "directory metatable expected, got "+L.Get(1).Type().String())
+	}
+	return d
+}
+
+// lfsDirNext is the iterator (called with the directory object) and dir:next().
+func lfsDirNext(L *glua.LState) int {
+	d := checkDir(L)
+	if d.closed {
+		L.RaiseError("calling 'next' on bad self (closed directory)")
+	}
+	if d.i >= len(d.names) {
+		d.closed = true
+		L.Push(glua.LNil)
+		return 1
+	}
+	d.i++
+	L.Push(glua.LString(d.names[d.i-1]))
+	return 1
 }

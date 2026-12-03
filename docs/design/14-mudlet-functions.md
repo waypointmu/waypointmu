@@ -662,7 +662,7 @@ its own docked window.
 ## Inventory
 
 <!-- inventory:begin -->
-663 functions: 80 phase 1, 173 phase 2, 21 with packages, 356 later, 33 never.
+663 functions: 81 phase 1, 173 phase 2, 21 with packages, 355 later, 33 never.
 
 | Function | Mudlet source | Status | Client API it maps to |
 |---|---|---|---|
@@ -745,6 +745,7 @@ its own docked window.
 | `tempRegexTrigger` | MudletObjects | phase 1 | same, PCRE (gtfparser/pcre) |
 | `tempTimer` | MudletObjects | phase 1 | lua.World.Schedule (core.Loop.After) |
 | `tempTrigger` | MudletObjects | phase 1 | Mudlet temp trigger list in the Lua stage (trigger.Registry Lua Matcher) |
+| `unzipAsync` | core | phase 1 | vfs.ExtractZip (sysUnzipDone/sysUnzipError raised after the call) |
 | `waitForEvent` | core | phase 1 | Mudlet's test mode only, as in Mudlet: Options.TestMode and Options.Pump (testmode.go) |
 | `addCommand` | UI | phase 2 | addon commands: wm.CommandSet on the toolbar, menu and command palette; perm.UICommands per scope (commands.go) |
 | `addCommandLineMenuEvent` | UI | phase 2 | cmdline node; submit -> Layer.UIEvent (action or Send) |
@@ -1292,7 +1293,6 @@ its own docked window.
 | `ttsSpeak` | TextToSpeech | later | none yet (OS speech, gated) |
 | `unHighlightRoom` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `unsetRoomCharColor` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `unzipAsync` | core | later | vfs on a worker |
 | `updateMap` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `updateSounds` | Media | later | media.Player |
 | `wait` | core | later | core.Async (yields the coroutine) |

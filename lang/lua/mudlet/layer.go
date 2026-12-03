@@ -252,6 +252,7 @@ func (m *Layer) Install(r *lua.Runtime) error {
 	m.installLinks()
 	m.installPackages()
 	m.installLimits()
+	m.installZip()
 	m.installStubs()
 	src, err := fs.ReadFile(dirFS{lib}, "lua/LuaGlobal.lua")
 	if err != nil {
