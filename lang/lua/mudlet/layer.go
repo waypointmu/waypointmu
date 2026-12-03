@@ -11,8 +11,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/itsnotyoutoday/waypointmu/core"
 	"github.com/itsnotyoutoday/waypointmu/lang/lua"
 	"github.com/itsnotyoutoday/waypointmu/perm"
+	"github.com/itsnotyoutoday/waypointmu/pkg/itemtree"
 	"github.com/itsnotyoutoday/waypointmu/swp/proto"
 	"github.com/itsnotyoutoday/waypointmu/ui"
 	"github.com/itsnotyoutoday/waypointmu/ui/wm"
@@ -94,6 +96,10 @@ type Options struct {
 	// commands_world settings): perm.Allow, perm.Deny, or perm.Ask, when the host asks the user
 	// and calls answer later (the command waits, hidden, until then). Nil allows.
 	CommandPermission func(owner string, answer func(granted bool)) perm.Decision
+	// Items is the world's item tree (pkg/itemtree): the player's own permanent items and, while
+	// the layer runs, its packages'. Nil: the layer keeps a tree of its own. A host gives one to
+	// share it with the world's other languages (wpmu.items).
+	Items *itemtree.Tree
 	// Pump advances the host by d, running the timers and events due (test mode: the spec
 	// harness's clock). Nil: pumpEvents and waitForEvent answer that they need test mode.
 	Pump func(d time.Duration)
@@ -148,8 +154,7 @@ type Layer struct {
 	timers                    map[int]*mtimer
 	nextTimer                 int
 	handlers                  map[string][]handler // C-level handlers: event -> function or function name, with owner
-	watches                   map[int]*stopwatch
-	nextWatch                 int
+	watches                   *core.StopWatches    // createStopWatch and friends (stopwatch.go)
 
 	gmcpOn    bool
 	mergeKeys map[string]bool
@@ -168,7 +173,7 @@ type Layer struct {
 	ws winState // Mudlet's windows (windows.go)
 	us uiSync   // their projection onto the window manager (uisync.go)
 
-	items       items                        // packages' permanent items (items.go)
+	items       items                        // the permanent items (items.go, itemtree.go)
 	tkeys       []*tkey                      // tempKey bindings
 	nextKey     int                          //
 	luaHandlers map[string][]glua.LNumber    // owner -> Lua-level handler ids (packages.go)
@@ -219,11 +224,12 @@ func (m *Layer) Install(r *lua.Runtime) error {
 	m.timers, m.nextTimer = map[int]*mtimer{}, 0
 	m.handlers = map[string][]handler{}
 	m.stopItems()
-	m.items, m.tkeys, m.nextKey, m.luaHandlers, m.pkgDirs = items{}, nil, 0, nil, map[string]vfs.FS{}
+	m.tkeys, m.nextKey, m.luaHandlers, m.pkgDirs = nil, 0, nil, map[string]vfs.FS{}
+	m.setupTree()
 	m.lim = limiter{}
 	m.ownCmds = nil
 	m.loadLayout()
-	m.watches, m.nextWatch = map[int]*stopwatch{}, 0
+	m.watches = core.NewStopWatches(r.Clock().Now)
 	m.mergeKeys = map[string]bool{"Char.Status": true}
 	m.gmcpOn = false
 	m.env = nil
@@ -251,6 +257,7 @@ func (m *Layer) Install(r *lua.Runtime) error {
 	m.installCommands()
 	m.installLinks()
 	m.installPackages()
+	m.installItems()
 	m.installLimits()
 	m.installStubs()
 	src, err := fs.ReadFile(dirFS{lib}, "lua/LuaGlobal.lua")
@@ -274,6 +281,7 @@ func (m *Layer) Install(r *lua.Runtime) error {
 		return m.err
 	}
 	m.err = nil
+	m.loadTree()
 	m.flushOutput()
 	if m.opts.Packages != nil {
 		m.attaching = true

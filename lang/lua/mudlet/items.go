@@ -13,25 +13,30 @@ import (
 
 	"github.com/itsnotyoutoday/gtfparser/pcre"
 	"github.com/itsnotyoutoday/waypointmu/lang/lua"
+	"github.com/itsnotyoutoday/waypointmu/pkg/itemtree"
 	"github.com/itsnotyoutoday/waypointmu/pkg/mpkg"
 	"github.com/itsnotyoutoday/waypointmu/swp/proto"
 	glua "github.com/yuin/gopher-lua"
 )
 
-// Permanent items: the trees a Mudlet package brings (docs/design/07 "Permanent triggers").
-// Triggers, aliases, timers, keys, buttons and scripts are kept in package order, every package's
+// Permanent items: the player's own trees and the ones each Mudlet package brings
+// (docs/design/07 "Permanent triggers"), kept in the world's itemtree.Tree (itemtree.go).
+// Triggers, aliases, timers, keys, buttons and scripts are kept in tree order, every package's
 // trees after the previous one's, and all of them before the temp items, as Mudlet keeps them.
-// Each item is owned by its package (pkg:<name>), so RemoveOwned takes them all.
+// Each item is owned by the profile or its package (pkg:<name>), so RemoveOwned takes a
+// package's all.
 
-// pitem is one permanent item or group.
+// pitem is the running state of one permanent item or group (its Item.Runtime). parent and
+// children mirror the tree; the player's switch is it.Active.
 type pitem struct {
 	it       *mpkg.Item
 	owner    string
 	parent   *pitem
 	children []*pitem
-	enabled  bool
 	removed  bool
 	id       int
+	broken   bool // its script or a pattern did not compile (Mudlet's mOK_code false)
+	act      bool // timers: Mudlet's mActive, the switch the timer engine sets
 
 	code *glua.LFunction // the item's script (nil when empty)
 
@@ -48,7 +53,6 @@ type pitem struct {
 	due  float64           // timers: when it fires next
 	push bool              // buttons: pushed down
 	hnd  []string          // scripts: events registered
-	dis  map[string]bool   // unused
 }
 
 // mlState is one partial match of an AND (multi-line) trigger.
@@ -59,6 +63,7 @@ type mlState struct {
 	caps  [][]string // each condition's captures
 }
 
+// items is the world's tree and the layer's mirror of it.
 type items struct {
 	trigs   []*pitem
 	aliases []*pitem
@@ -66,12 +71,24 @@ type items struct {
 	keys    []*pitem
 	buttons []*pitem
 	scripts []*pitem
-	nextID  int
+
+	tree       *itemtree.Tree
+	cancel     func()         // stops the tree's Watch
+	errs       *[]string      // where building an item reports what did not compile
+	next       map[string]int // id series of the kinds that have no temporary items
+	seen       map[string]int // highest ids a host's tree held at Install
+	dirty      bool           // the player's items changed since the last save
+	saveQueued bool
+	autosave   string // the file this session's autosaves write
 }
 
+// on: the item's own switch is up and it compiled (Mudlet's isActive for every kind but timers).
+func (p *pitem) on() bool { return !p.removed && p.it.Active && !p.broken }
+
+// active: it and every group above it are on.
 func (p *pitem) active() bool {
 	for q := p; q != nil; q = q.parent {
-		if !q.enabled || q.removed {
+		if !q.on() {
 			return false
 		}
 	}
@@ -131,20 +148,46 @@ func hexColor(s string) *proto.Color {
 	return &c
 }
 
-// build makes the pitem tree of one package item; errors are collected per item, as Mudlet lists
-// the items that did not compile and loads the rest.
-func (m *Layer) build(it *mpkg.Item, owner string, parent *pitem, errs *[]string) *pitem {
-	m.items.nextID++
-	p := &pitem{it: it, owner: owner, parent: parent, enabled: it.Active, id: m.items.nextID}
+// build makes the running state of an item that joined the tree, and of everything below it;
+// errors are collected per item (errs may be nil), as Mudlet lists the items that did not compile
+// and loads the rest.
+func (m *Layer) build(it *mpkg.Item, parent *pitem, errs *[]string) *pitem {
+	p := &pitem{it: it, owner: runOwner(it.Owner), parent: parent, id: it.ID}
+	it.Runtime = p
+	m.compileItem(p, errs)
+	for _, c := range it.Children {
+		p.children = append(p.children, m.build(c, p, errs))
+	}
+	return p
+}
+
+// chunkName is the name an item's script is compiled under (Mudlet's "Trigger: name", "Script:
+// name", ...).
+func chunkName(it *mpkg.Item) string {
+	k := map[string]string{mpkg.KindTrigger: "Trigger", mpkg.KindTimer: "Timer", mpkg.KindAlias: "Alias",
+		mpkg.KindAction: "Button", mpkg.KindScript: "Script", mpkg.KindKey: "Key"}[it.Kind]
+	return k + ": " + it.Name
+}
+
+// compileItem compiles an item's script and patterns.
+func (m *Layer) compileItem(p *pitem, errs *[]string) {
+	it := p.it
+	p.broken = false
 	fail := func(format string, a ...any) {
-		*errs = append(*errs, fmt.Sprintf("%s %q: %s", it.Kind, it.Name, fmt.Sprintf(format, a...)))
+		p.broken = true
+		if errs != nil {
+			// Mudlet's XMLimport: "name: error", in document order
+			*errs = append(*errs, fmt.Sprintf("%s: %s", it.Name, fmt.Sprintf(format, a...)))
+		}
 	}
-	code, err := m.compileCode(it.Kind+" "+it.Name, it.Script)
-	if err != nil {
-		fail("%v", err)
-		p.enabled = false
+	p.code = nil
+	if msg := itemCompileError(it); msg != "" {
+		fail("%s", msg)
+	} else if code, err := m.compileCode(chunkName(it), it.Script); err != nil {
+		fail("%s", luaMessage(chunkName(it), err))
+	} else {
+		p.code = code
 	}
-	p.code = code
 	switch it.Kind {
 	case mpkg.KindTrigger:
 		p.res = make([]*pcre.Regexp, len(it.Patterns))
@@ -155,15 +198,13 @@ func (m *Layer) build(it *mpkg.Item, owner string, parent *pitem, errs *[]string
 			case mpkg.PatRegex:
 				re, err := pcre.Compile(pt.Text, pcre.Options{UTF: true})
 				if err != nil {
-					fail("pattern %d: %v", i+1, err)
-					p.enabled = false
+					fail(`Error: in item %d, perl regex "%s" failed to compile, reason: "%v".`, i+1, pt.Text, err)
 				}
 				p.res[i] = re
 			case mpkg.PatLua:
 				fn, err := m.compileCode(it.Name+" pattern", pt.Text)
 				if err != nil {
-					fail("pattern %d: %v", i+1, err)
-					p.enabled = false
+					fail(`Error: in item %d, lua function "%s" failed to compile, reason: "%s".`, i+1, pt.Text, luaMessage(it.Name+" pattern", err))
 				}
 				p.luas[i] = fn
 			case mpkg.PatColor:
@@ -181,18 +222,13 @@ func (m *Layer) build(it *mpkg.Item, owner string, parent *pitem, errs *[]string
 		if it.Regex != "" {
 			re, err := pcre.Compile(it.Regex, pcre.Options{UTF: true})
 			if err != nil {
-				fail("%v", err)
-				p.enabled = false
+				fail(`Error: in "Pattern:", faulty regular expression, reason: "%v".`, err)
 			}
 			p.re = re
 		}
 	case mpkg.KindAction:
 		p.push = it.State
 	}
-	for _, c := range it.Children {
-		p.children = append(p.children, m.build(c, owner, p, errs))
-	}
-	return p
 }
 
 // ---------------------------------------------------------------- triggers
@@ -206,7 +242,7 @@ func (m *Layer) processPerm(l *mline, text, world string) {
 
 // matchTrigger is TTrigger::match for one item and, as its state says, its children.
 func (m *Layer) matchTrigger(p *pitem, l *mline, text, world string, isCapture bool) bool {
-	if p.removed || !p.enabled {
+	if !p.on() {
 		return false
 	}
 	it := p.it
@@ -553,7 +589,7 @@ func (m *Layer) runPermAliases(text, world string) bool {
 	var walk func([]*pitem)
 	walk = func(ps []*pitem) {
 		for _, p := range ps {
-			if p.removed || !p.enabled {
+			if !p.on() {
 				continue
 			}
 			hit := false
@@ -583,39 +619,210 @@ func (m *Layer) runPermAliases(text, world string) bool {
 
 // ---------------------------------------------------------------- timers
 
-// armTimers starts every active, non-offset permanent timer that is not running.
-func (m *Layer) armTimers() {
-	walkAll(m.items.timers, func(p *pitem) {
-		if p.it.Offset || p.it.Interval <= 0 || p.tm != nil || !p.active() {
-			return
-		}
-		if p.it.Folder && p.code == nil && p.it.Command == "" {
-			return
-		}
-		m.armPerm(p, max(p.it.Interval, minRepeat), true)
-	})
+// The timer engine follows TTimer and TimerUnit: an item's own switch (it.Active, Mudlet's
+// mUserActiveState) and the engine's (act, mActive) are kept apart, a group switched off stops
+// every timer below it outright (their act goes down, their switches stay), and a timer runs while
+// its whole chain of switches is up.
+
+// okInit is TTimer::validateTime: a timer that is not a group, temporary or offset needs a time.
+func (p *pitem) okInit() bool {
+	it := p.it
+	return it.Folder || it.Temp || it.Offset || it.Interval > 0
 }
 
-func (m *Layer) armPerm(p *pitem, d time.Duration, repeat bool) {
+func (p *pitem) canActivate() bool { return !p.removed && p.it.Active && p.okInit() && !p.broken }
+
+func (p *pitem) activate() bool {
+	p.act = p.canActivate()
+	return p.act
+}
+
+// timerOn is TTimer's isActive.
+func (p *pitem) timerOn() bool { return p.act && p.canActivate() }
+
+// timerShown is what isActive and ancestors report for a timer (an offset timer's own switch).
+func (p *pitem) timerShown() bool {
+	if p.it.Offset {
+		return p.it.Active && !p.removed
+	}
+	return p.timerOn()
+}
+
+// timerAncestorsOn is TTimer::shouldAncestorsBeActive.
+func (p *pitem) timerAncestorsOn() bool {
+	for q := p.parent; q != nil; q = q.parent {
+		if !q.timerShown() {
+			return false
+		}
+	}
+	return true
+}
+
+// unlocked is TTimer::canBeUnlocked: its switch and every one above it are up.
+func (p *pitem) unlocked() bool {
+	for q := p; q != nil; q = q.parent {
+		if !q.it.Active {
+			return false
+		}
+	}
+	return true
+}
+
+func (p *pitem) payload() bool { return p.code != nil || p.it.Command != "" }
+
+// timerStart starts (or restarts) a timer's clock; a group has none.
+func (m *Layer) timerStart(p *pitem) {
+	p.stop()
+	if p.it.Folder {
+		return
+	}
+	d := p.it.Interval
+	if !p.it.Offset {
+		d = max(d, minRepeat)
+	}
+	m.armPerm(p, d)
+}
+
+// timerSetIsActive is TTimer::setIsActive.
+func (m *Layer) timerSetIsActive(p *pitem, on bool) bool {
+	p.it.Active = on
+	c1 := false
+	if on {
+		c1 = p.activate()
+	} else {
+		p.act = false
+	}
+	if c1 && p.unlocked() {
+		m.timerStart(p)
+		return true
+	}
+	p.stop()
+	return false
+}
+
+// timerEnableFamily is TTimer::enableTimer(): it and the timers below it that are not offset.
+func (m *Layer) timerEnableFamily(p *pitem) {
+	if p.unlocked() {
+		if p.activate() {
+			startable := p.payload()
+			if p.it.Offset {
+				startable = p.code != nil
+			}
+			if startable {
+				m.timerStart(p)
+			}
+		} else {
+			p.act = false
+			p.stop()
+		}
+	}
+	if !p.it.Offset {
+		for _, c := range p.children {
+			if !c.it.Offset {
+				m.timerEnableFamily(c)
+			}
+		}
+	}
+}
+
+// timerEnableID is TTimer::enableTimer(id) on its own item: how a package's timers start, and
+// how a parent arms its offset children.
+func (m *Layer) timerEnableID(p *pitem) {
+	if p.unlocked() {
+		if p.activate() {
+			if p.payload() {
+				m.timerStart(p)
+			}
+		} else {
+			p.act = false
+			p.stop()
+		}
+	}
+	if p.it.Folder {
+		for _, c := range p.children {
+			if !c.it.Offset {
+				m.timerEnableID(c)
+			}
+		}
+	}
+}
+
+// timerDisableFamily is TTimer::disableTimer(): it and everything below it stop.
+func (m *Layer) timerDisableFamily(p *pitem) {
+	p.act = false
+	p.stop()
+	for _, c := range p.children {
+		m.timerDisableFamily(c)
+	}
+}
+
+// timerSet is TimerUnit::enableTimer / disableTimer for one timer.
+func (m *Layer) timerSet(p *pitem, on bool) {
+	if on {
+		if !p.it.Offset {
+			m.timerSetIsActive(p, true)
+		} else {
+			p.it.Active = true
+		}
+		if p.it.Folder || p.it.Offset {
+			if p.it.Active {
+				m.timerEnableFamily(p)
+			} else {
+				m.timerDisableFamily(p)
+			}
+		}
+		return
+	}
+	if p.it.Offset {
+		p.it.Active = false
+	} else {
+		m.timerSetIsActive(p, false)
+	}
+	m.timerDisableFamily(p)
+}
+
+// armTimers starts the timers of the given trees as they load (a package's folder, the
+// profile's top timers), as Mudlet enables them after reading them.
+func (m *Layer) armTimers(ps []*pitem) {
+	for _, p := range ps {
+		m.timerEnableID(p)
+	}
+}
+
+func (m *Layer) armPerm(p *pitem, d time.Duration) {
 	gen := m.gen
 	p.due = m.r.Now() + d.Seconds()
 	p.tm = m.r.Host().Schedule(d, func() {
 		p.tm = nil
-		if m.gen != gen || p.removed || !p.active() {
+		if m.gen != gen || p.removed {
 			return
 		}
-		if repeat {
-			m.armPerm(p, d, true)
+		if !p.it.Offset {
+			m.armPerm(p, d) // a QTimer of a permanent timer repeats
 		}
-		m.runItem(p, m.opts.World)
-		// offset children fire their interval after this one
-		for _, c := range p.children {
-			if c.it.Offset && c.active() && c.tm == nil {
-				m.armPerm(c, max(c.it.Interval, 0), false)
-			}
-		}
+		m.timerExecute(p)
 		m.emit()
 	})
+}
+
+// timerExecute is TTimer::execute for a permanent timer.
+func (m *Layer) timerExecute(p *pitem) {
+	if !p.timerOn() || p.it.Folder {
+		p.stop()
+		return
+	}
+	if (len(p.children) > 0) || p.it.Offset {
+		for _, c := range p.children {
+			if c.it.Offset {
+				m.timerEnableID(c)
+			}
+		}
+		if p.it.Offset {
+			p.act = false
+			p.stop()
+		}
+	}
+	m.runItem(p, m.opts.World)
 }
 
 func (p *pitem) stop() {
@@ -731,10 +938,27 @@ type tkey struct {
 	code, mods int
 	fn         *glua.LFunction
 	owner      string
-	removed    bool
+	removed    bool // killed (freed at the next line, as KeyUnit's deferred cleanup frees it)
+	off        bool // disabled
 }
 
-func (k *tkey) matches(code, mods int) bool { return !k.removed && k.code == code && k.mods == mods }
+// freeKilledKeys frees the killed temp keys (KeyUnit's deferred cleanup, run with the others').
+func (m *Layer) freeKilledKeys() {
+	out := m.tkeys[:0]
+	for _, k := range m.tkeys {
+		if !k.removed {
+			out = append(out, k)
+		}
+	}
+	for i := len(out); i < len(m.tkeys); i++ {
+		m.tkeys[i] = nil
+	}
+	m.tkeys = out
+}
+
+func (k *tkey) matches(code, mods int) bool {
+	return !k.removed && !k.off && k.code == code && k.mods == mods
+}
 
 func nz(s, d string) string {
 	if s == "" {
@@ -828,45 +1052,35 @@ func (m *Layer) permNamed(kind, name string, f func(*pitem)) bool {
 // setPermEnabled is enableTrigger/disableTrigger (and the other kinds) on permanent items.
 func (m *Layer) setPermEnabled(kind, name string, on bool) bool {
 	return m.permNamed(kind, name, func(p *pitem) {
-		p.enabled = on
 		if kind == "timer" {
-			if on {
-				m.armTimers()
-			} else {
-				p.walk(func(c *pitem) { c.stop() })
-			}
+			m.timerSet(p, on)
+		} else {
+			p.it.Active = on
 		}
 		if kind == "button" {
 			m.markDirty()
 		}
+		m.touched(p)
 	})
+}
+
+// touched marks a change the layer made to an item, so the player's items are saved.
+func (m *Layer) touched(p *pitem) {
+	if p.owner == itemtree.OwnerProfile {
+		m.items.dirty = true
+		if !m.items.saveQueued {
+			m.queueProfileSave()
+		}
+	}
 }
 
 // ---------------------------------------------------------------- removal
 
 // removeOwnedItems removes every permanent item, temp item, timer, key and handler owner made.
 func (m *Layer) removeOwnedItems(owner string) {
-	drop := func(ps []*pitem) []*pitem {
-		out := ps[:0]
-		for _, p := range ps {
-			if p.owner == owner {
-				p.walk(func(c *pitem) { c.removed = true; c.stop() })
-				continue
-			}
-			out = append(out, p)
-		}
-		return out
+	if owner != itemtree.OwnerProfile && m.items.tree != nil {
+		m.items.tree.RemoveOwner(owner)
 	}
-	m.items.trigs = drop(m.items.trigs)
-	m.items.aliases = drop(m.items.aliases)
-	m.items.timers = drop(m.items.timers)
-	m.items.keys = drop(m.items.keys)
-	before := len(m.items.buttons)
-	m.items.buttons = drop(m.items.buttons)
-	if len(m.items.buttons) != before {
-		m.markDirty()
-	}
-	m.items.scripts = drop(m.items.scripts)
 	for _, t := range m.trigs {
 		if t.owner == owner {
 			t.removed = true
@@ -910,7 +1124,7 @@ func (m *Layer) ownedCounts(owner string) map[string]int {
 	c := map[string]int{}
 	count := func(kind string, ps []*pitem) {
 		walkAll(ps, func(p *pitem) {
-			if p.owner == owner && !p.removed {
+			if p.owner == owner && !p.removed && !isPackageFolder(p.it) {
 				c[kind]++
 			}
 		})

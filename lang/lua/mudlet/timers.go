@@ -105,6 +105,15 @@ func (m *Layer) installTimers() {
 				return 1
 			}
 		}
+		if left, found := m.permRemaining(L.Get(1)); found {
+			if left < 0 {
+				L.Push(glua.LNil)
+				L.Push(glua.LString("timer is inactive or expired"))
+				return 2
+			}
+			L.Push(glua.LNumber(left))
+			return 1
+		}
 		L.Push(glua.LNil)
 		L.Push(glua.LString("timer '" + id + "' not found"))
 		return 2
@@ -129,20 +138,4 @@ func (m *Layer) fireTimer(t *mtimer, gen int) {
 	}
 	_, _ = m.r.Call(lua.CallHandler, nz(t.owner, "mudlet timer "+t.name), t.world, t.code)
 	m.emit()
-}
-
-// stopwatch is Mudlet's createStopWatch family on the runtime clock.
-type stopwatch struct {
-	name    string
-	running bool
-	start   float64
-	elapsed float64
-	persist bool
-}
-
-func (s *stopwatch) time(now float64) float64 {
-	if s.running {
-		return s.elapsed + now - s.start
-	}
-	return s.elapsed
 }

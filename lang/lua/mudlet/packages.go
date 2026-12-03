@@ -62,32 +62,33 @@ func (m *Layer) LoadMudlet(rec mpkg.Record, a *mpkg.Archive, install bool) error
 		m.pkgDirs[rec.Name] = d
 	}
 	var errs []string
-	var scripts []*pitem
+	var docs []*mpkg.Doc
 	for _, name := range a.DocNames() {
-		d := a.Docs[name]
-		add := func(dst *[]*pitem, its []*mpkg.Item) []*pitem {
-			var out []*pitem
-			for _, it := range its {
-				p := m.build(it, owner, nil, &errs)
-				*dst = append(*dst, p)
-				out = append(out, p)
-			}
-			return out
+		docs = append(docs, a.Docs[name])
+	}
+	// each kind's items in a folder named after the package, as Mudlet's XMLimport puts them
+	var scripts, timers []*pitem
+	for _, f := range packageFolders(rec.Name, owner, docs) {
+		p := m.addItem(nil, f, &errs)
+		switch f.Kind {
+		case mpkg.KindScript:
+			scripts = append(scripts, p)
+		case mpkg.KindTimer:
+			timers = append(timers, p)
 		}
-		add(&m.items.trigs, d.Triggers)
-		add(&m.items.aliases, d.Aliases)
-		add(&m.items.timers, d.Timers)
-		add(&m.items.keys, d.Keys)
-		add(&m.items.buttons, d.Buttons)
-		scripts = append(scripts, add(&m.items.scripts, d.Scripts)...)
+	}
+	for _, d := range docs {
 		m.setVariables(d.Variables)
 	}
 	errs = append(errs, m.runScripts(scripts, world)...)
-	m.armTimers()
+	m.armTimers(timers)
 	m.markDirty()
 	if install {
 		m.raise(world, "sysInstall", glua.LString(rec.Name))
-		m.raise(world, "sysInstallPackage", glua.LString(rec.Name), glua.LString(rec.Source))
+		// a sysInstall handler can have taken the package away again: then it is not announced
+		if m.stillInstalled(rec.Name) {
+			m.raise(world, "sysInstallPackage", glua.LString(rec.Name), glua.LString(rec.Source))
+		}
 	}
 	if !m.attaching {
 		// installed, enabled or reloaded while the world runs: the package hears the
@@ -483,10 +484,13 @@ func (m *Layer) installPackages() {
 			found := m.setPermEnabled(kind, name, on)
 			if kind == "key" {
 				for _, k := range m.tkeys {
-					if strconv.Itoa(k.id) == name {
-						k.removed, found = !on, true
+					if !k.removed && strconv.Itoa(k.id) == name {
+						k.off, found = !on, true
 					}
 				}
+			}
+			if !found && kind == "script" {
+				return mxWarn(L, fmt.Sprintf("script '%s' not found", name))
 			}
 			L.Push(glua.LBool(found))
 			return 1
@@ -497,11 +501,19 @@ func (m *Layer) installPackages() {
 	onoff("enableScript", "script", true)
 	onoff("disableScript", "script", false)
 	m.fn("tempKey", func(L *glua.LState) int {
-		mods, code, i := 0, 0, 1
-		if L.GetTop() >= 3 {
-			mods, i = L.CheckInt(1), 2
+		mods, i := 0, 1
+		if L.GetTop() > 2 {
+			mods, i = mxInt(L, "tempKey", 1, "key modifier", true), 2
 		}
-		code = L.CheckInt(i)
+		code := mxInt(L, "tempKey", i, "key code", false)
+		if code < 0 || code > qtKeyUnknown {
+			return mxWarn(L, fmt.Sprintf("%d is not a key code", code))
+		}
+		switch L.Get(i + 1).(type) {
+		case *glua.LFunction, glua.LString, glua.LNumber:
+		default:
+			L.RaiseError("tempKey: bad argument #%d type (lua script as string or function expected, got %s!)", i+1, luaTypename(L, i+1))
+		}
 		fn := m.codeArg(L, i+1, "tempKey")
 		m.nextKey++
 		m.tkeys = append(m.tkeys, &tkey{id: m.nextKey, code: code, mods: mods, fn: fn, owner: m.owner()})
@@ -522,20 +534,19 @@ func (m *Layer) installPackages() {
 	})
 	m.fn("getButtonState", func(L *glua.LState) int {
 		name := L.CheckString(1)
-		state := -1
+		state, found := false, false
 		m.permNamed("button", name, func(p *pitem) {
-			if p.push {
-				state = 2
-			} else {
-				state = 1
+			if !found {
+				state, found = p.push, true
 			}
 		})
-		if state < 0 {
+		if !found {
 			L.Push(glua.LNil)
 			L.Push(glua.LString(fmt.Sprintf("button %q not found", name)))
 			return 2
 		}
-		L.Push(glua.LNumber(state))
+		// TAction's mButtonState (a boolean, as Mudlet 5 answers it)
+		L.Push(glua.LBool(state))
 		return 1
 	})
 	m.fn("setButtonState", func(L *glua.LState) int {
@@ -601,14 +612,26 @@ func toolbarWinID(name string) string { return "mudlet:toolbar:" + name }
 // syncToolbars shows each top-level button group as a docked toolbar of buttons (07: a row of
 // button widgets in a docked box; push-down buttons show their state).
 func (m *Layer) syncToolbars(want map[string]bool) {
+	// a package's folder holds its toolbars (ActionUnit::getToolBarList)
+	var bars []*pitem
 	for _, tb := range m.items.buttons {
-		if tb.removed || !tb.enabled {
+		if !tb.on() {
 			continue
 		}
-		bars := []*pitem{tb}
+		if isPackageFolder(tb.it) {
+			for _, c := range tb.children {
+				if c.on() && (c.it.Folder || len(c.children) > 0) {
+					bars = append(bars, c)
+				}
+			}
+			continue
+		}
 		if !tb.it.Folder && len(tb.children) == 0 {
 			continue // a lone button outside a toolbar: Mudlet shows it in no toolbar either
 		}
+		bars = append(bars, tb)
+	}
+	{
 		for _, bar := range bars {
 			id := toolbarWinID(bar.it.Name + "#" + strconv.Itoa(bar.id))
 			dir, dock := "row", "top"
@@ -619,7 +642,7 @@ func (m *Layer) syncToolbars(want map[string]bool) {
 			var add func(ps []*pitem)
 			add = func(ps []*pitem) {
 				for _, b := range ps {
-					if b.removed || !b.enabled {
+					if !b.on() {
 						continue
 					}
 					if len(b.children) > 0 && b.code == nil && b.it.Command == "" {
