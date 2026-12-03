@@ -524,6 +524,27 @@ also gets a faint tint of the accent green: a subtle tinted background in 24-bit
 nearest dim shade in 256 colours, only the border and title below that. The WaypointMU Client draws
 a soft glow.
 
+**Mouse.** A general mechanism of the panel framework: each panel registers hit regions as it draws
+(tabs, chips, rows, title buttons `[z]` and `[x]`, menu items, a wheel area, the divider to drag),
+and every mouse report is tried against them, topmost first, before the older handlers (CMCP screens,
+Mudlet windows, MXP links). Clicking a panel focuses it, clicking the world's output or input bar
+gives the focus back. wpmu asks for xterm 1000 + 1002 (drags) with SGR 1006 coordinates.
+`%mouse`: `auto` (default) takes the mouse only while a panel, popup, menu or window mode is on
+screen, `on` always, `off` never. While wpmu has the mouse it does its own text selection: a drag
+selects inside the region it started in (the output or one panel), a double click a word, a triple
+click a line; wrapped lines are joined, colours dropped, trailing spaces trimmed, and the text goes
+to the clipboard on release: the system clipboard when local (pbcopy, the Windows clipboard,
+wl-copy, xclip, xsel), else OSC 52 (through tmux or screen; `%clipboard_osc52`), reported in
+`%wpmu_clipboard`. `/copy [lines N | selection | panel]` does the same from the keyboard and
+`wpmu.clipboard.set` from scripts (a game's package needs the player's consent). The terminal is
+identified from XTVERSION, then the environment (`%wpmu_terminal`), to tell the user which modifier
+gives the terminal's own selection while wpmu has the mouse (Fn in Terminal.app, Option in iTerm2,
+Shift elsewhere; inside tmux, tmux owns the mouse).
+
+**Output floors (19-window-management).** The world's output never gets narrower than 20 columns or
+shorter than 3 rows; a docked panel's default size leaves it at least half the width or 60 columns,
+whichever is smaller; below about 72 columns a dock opens as a drawer over the output.
+
 **Layout is remembered** per panel: wpmu keeps it in the state ledger, `~/.wpmu/state.json`, under
 `tui.panels.<id>` (`dock`, `size`, and the floating box), leaving the rest of the file alone; the
 WaypointMU Client keeps the dock width in the window's storage.

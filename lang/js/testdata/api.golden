@@ -1,4 +1,5 @@
-api 6
+api 7
+sync clipboard.set(text)
 sync cmcp.close(reason)
 async cmcp.cmd(verb, args, opts)
 sync cmcp.commands()

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"sort"
 
+	"github.com/itsnotyoutoday/waypointmu/perm"
 	"github.com/itsnotyoutoday/waypointmu/ui"
 	"github.com/itsnotyoutoday/waypointmu/ui/wm"
 )
@@ -16,6 +17,7 @@ import (
 // internal (ui._raw.*): the wpmu-ui library builds wpmu.ui's classes on them.
 var uiAPI = []APIEntry{
 	{"ui.focus", Sync, []string{"op", "arg"}},
+	{"clipboard.set", Sync, []string{"text"}},
 	{"ui._raw.catalogue", Sync, nil},
 	{"ui._raw.wm.info", Sync, nil},
 	{"ui._raw.wm.window", Sync, []string{"spec", "root"}},
@@ -42,6 +44,18 @@ var uiAPI = []APIEntry{
 func init() {
 	API = append(API, uiAPI...)
 	fns := map[string]syncFn{
+		"clipboard.set": func(r *Realm, a args) (any, error) {
+			// wpmu.clipboard.set(text): the player's own scripts and extensions; a game's package
+			// needs the player's consent, which it does not have here
+			if r.owner.Kind == perm.WorldPkg || r.owner.Kind == perm.Game {
+				return nil, fmt.Errorf("%w: a game's package may not write to the clipboard without your consent", errPermission)
+			}
+			f := r.rt.rs.o.Clipboard
+			if f == nil {
+				return nil, errors.New("the clipboard is not available in this client")
+			}
+			return true, f(r.rt.world, a.str(0))
+		},
 		"ui.focus": func(r *Realm, a args) (any, error) {
 			// wpmu.ui.focus(op, arg): the client's /winnav (docs/design/13-ui-api.md, "Panel focus")
 			f := r.rt.rs.o.Focus

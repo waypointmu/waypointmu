@@ -130,6 +130,7 @@ Type `/help` and a command's name, such as `/help /def`, to go straight to its p
 * [[/js and /loadjs]]: run and load JavaScript
 * [[/scripts]]: the scripts and packages that are loaded
 * [[/devtools]]: the Developer Tools: console, protocol inspector, events
+* [[/copy]]: put text on the clipboard; selecting with the mouse
 * [[/package]]: install, update and remove packages
 * [[/mudletrepo]]: get Mudlet packages from the Mudlet repository
 * [[/extensions]]: the built-in extensions

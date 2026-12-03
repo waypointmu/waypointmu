@@ -32,7 +32,7 @@ These two never depend on any library or setting.
 | Ctrl-X f | focus mode on or off |
 | Ctrl-X z | let the panel with focus fill the screen, and back |
 
-Clicking a panel also gives it the focus, where your terminal reports the mouse.
+Clicking a panel also gives it the focus, and clicking the game's text gives it back. With the mouse you can also click tabs, buttons and rows, drag the divider to resize, and scroll what is under the pointer; wpmu then does its own text selection (see [[/copy]]). `/set mouse=auto|on|off` decides when wpmu takes the mouse.
 
 ## Window mode
 
