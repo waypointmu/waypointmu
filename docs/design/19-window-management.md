@@ -1,7 +1,8 @@
 # Window and panel management
 
-Status: design 2026-12-03 (owner: "really spec it out" before more is built). Nothing new here is
-built yet; "Gaps and plan" lists what exists. The owner revises afterwards.
+Status: design 2026-12-03 (owner: "really spec it out" before more is built); the open decisions
+were settled with the proposed defaults the same day (section 11.3), and implementation is under
+way phase by phase (section 11.4 records what has landed). The owner revises afterwards.
 
 This document says how panels are placed, sized, focused, opened, closed, saved and restored in
 both front ends: wpmu (terminal) and the WaypointMU Client (GUI). It covers panels the user opens
@@ -64,7 +65,7 @@ Head area
 
 | Anchor | Guarantee |
 |---|---|
-| World output | always visible somewhere: never closed, hidden, covered fully or reflowed below a floor. Hard floor (the user can reach it): 20 columns × 3 rows (`ui/wm` today). **Game floor** (proposals and Mudlet borders stop here): the larger of 40 columns or 50% of the width, and the larger of 8 rows or 40% of the height |
+| World output | always visible somewhere: never closed, hidden, covered fully or reflowed below a floor. Hard floor (the user can reach it): 20 columns × 3 rows (`ui/wm` today). **Game floor** (proposals and Mudlet borders stop here): 40 columns and 8 rows (decision 8; settings `ui_game_floor_cols`, `ui_game_floor_rows`) |
 | World input | the bottom bar, full width, always the world's. A panel with its own input draws its own input line inside the panel (section 2.4) |
 | Number 1 | the world is always place 1 in the ring and in the badges |
 
@@ -202,10 +203,26 @@ cancel gives focus back to the world (DevTools' current behaviour).
 | Click in the output | focus to the world |
 | Wheel | scrolls the panel under the pointer; no focus change |
 | Drag (GUI) | dock edges resize; a title drags to a drop zone (edge, slot, tab, float) |
-| Drag (wpmu, mouse reported) | dock dividers resize; no re-docking by drag (use window mode) |
+| Drag (wpmu, mouse reported) | any resizable edge resizes; a title drags to move or re-dock (2.7) |
 
 wpmu asks the terminal for mouse reports only while a panel is shown (`%cmcp_mouse off` turns it
 off, as today).
+
+### 2.7 Resizing and moving with the mouse (owner addition)
+
+| Action | Effect |
+|---|---|
+| Hover over a resizable edge | dock dividers (between the output and a dock, and between slots sharing a side) and every edge and corner of a float highlight in the theme's accent role. In wpmu this needs motion reports (`1003`, any-event): `mouse=auto` asks for them only while panels or popups are on screen and keeps clicks-only otherwise |
+| Pointer shape | where the terminal supports it (kitty, foot, WezTerm, xterm: OSC 22) the pointer becomes the resize arrows (`ew-resize`, `ns-resize`, the corner ones); elsewhere the highlight alone shows it. The GUI uses CSS cursors |
+| Drag an edge | live preview; the hint bar shows the size (`38 cols · 42%`); the hard floor, the game floor and budget, and `min` hold throughout |
+| Double-click a divider | reset that edge to its default depth (the proposal, or 25%) |
+| Esc during a drag | cancel: the layout before the drag comes back exactly |
+| Release | keep: saved like a keyboard resize (the panel is pinned, the profile auto-saves) |
+| Drag a float's title | moves the float |
+| Drag a docked panel's title | re-docks it: drop targets highlight at each edge and a centre "float" target (the mouse form of window mode's `l` `r` `u` `d` `f`); releasing elsewhere cancels |
+
+Hit testing gives corners priority over edges (a corner is the 1-cell square where two edges meet;
+in the GUI a 6 px square), and a dock divider over the panel's body.
 
 ## 3. Opening, closing and attention
 
@@ -772,18 +789,26 @@ motion (04 rule 6) makes docking and float moves instant.
 
 Phases 1–3 make wpmu complete; 6 can start after 1.
 
-### 11.3 Open decisions for the owner
+### 11.3 Decisions (settled 2026-12-03 with the proposed defaults)
 
-1. Default game placement policy: `allow` (proposed) or `ask`.
-2. Tab keys: `^X t` / `^X T` (proposed), since TF owns `^X [` and `^X ]`.
-3. Window-mode digits: 10%..90% depth (as built) or nine saved layout presets.
-4. Storage: `state.json` + `panel-layouts/<world>.json` (proposed) or everything in `state.json`.
-5. Corners: side docks full height (proposed) or top/bottom full width.
-6. Esc Esc timing: the built half-second window; is the lone-Esc delay acceptable for TF users who use Esc as Meta?
-7. Window mode `Tab` to switch the target panel, and `t` to join a tab group: keep these additions?
-8. Game budget: 40% width / 33% height and the 40-column / 8-row game floor.
-9. gtf `/panel` layouts: migrate onto `ui/wm` (proposed, phase 8) or retire.
-10. Hints: a separate short `hints.md` once both front ends implement it (proposed), and the one-time hint count (3 showings, proposed).
+1. Default game placement policy: **`allow`** (per world `ui_place` = `allow` | `ask` | `deny`).
+2. Tab keys: **`^X t` / `^X T`** (TF owns `^X [` and `^X ]`).
+3. Window-mode digits: **10%..90% depth**; saved layouts get their own command (`/winnav layout`).
+4. Storage: **`state.json` plus `~/.wpmu/panel-layouts/<world>.json`**.
+5. Corners: **side docks run full height** (`corners: "ends"` per profile flips it).
+6. Esc Esc: **the half-second wait on a lone Esc is accepted**.
+7. Window mode: **keep `Tab`** (arrange the next panel) **and `t`** (join the neighbouring tab group).
+8. Game budget: **40% of the width, 33% of the height; game floor 40 columns or 8 rows**; both
+   adjustable in settings (`ui_game_width`, `ui_game_height`, `ui_game_floor_cols`,
+   `ui_game_floor_rows`). This replaces 1.3's "larger of 40 columns or 50%" wording.
+9. gtf `/panel` layouts: **migrate onto `ui/wm`** (keep the command and file format).
+10. Hints: **their own short doc later** (`hints.md`); one-time hints are **shown 3 times**.
+
+### 11.4 What has landed
+
+| Phase | Where | State |
+|---|---|---|
+| Engine model | waypointmu `ui/wm` (`place.go`: the edge/slot/tab tree, profiles, proposals and pinning, game budget and floor, per-package dock cap, small-head collapses, `Resolve`; `ring.go`: the ring, badges, directional focus, attention with its rate limits; `panels.go`: panel keys, per-head profiles, `UserPlace`, owner hide/show, `requestShow`, `ui:focus` (games never), `Panels()`; `profiles.go`: `panel-layouts/<world>.json` with per-front writes under the ledger's lock, export, validated import, the 90-day drop), `hints` (the service of 8.5), `wpmu.hints` and `wpmu.ui.panels()` in JS and Lua (API version 8) | landed |
 
 ## Appendix A: `^X` keys and who else uses them
 

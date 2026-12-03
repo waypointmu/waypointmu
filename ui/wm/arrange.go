@@ -238,11 +238,13 @@ func (w *WM) Arrange(headID string) (Arrangement, error) {
 		return p
 	}
 
-	// Tab groups: only the most recently raised member shows; the others are tabs of it.
+	// Tab groups of floats and tiles: only the most recently raised member shows; docks are
+	// grouped by the resolver (place.go) with the head's profile.
 	active := map[string]*Window{}
 	for _, win := range wins {
-		g := specs[win.Spec.ID].TabGroup
-		if g == "" || win.Minimised {
+		sp := specs[win.Spec.ID]
+		g := sp.TabGroup
+		if g == "" || win.Minimised || sp.Surface == Dock {
 			continue
 		}
 		if cur, ok := active[g]; !ok || win.Z > cur.Z {
@@ -253,56 +255,40 @@ func (w *WM) Arrange(headID string) (Arrangement, error) {
 	rest := content
 	var tiles []*Window
 	var floats, overlays, fulls []*Window
+	var docked []PanelInput
+	dockWin := map[string]*Window{}
 	for _, win := range wins {
 		sp := specs[win.Spec.ID]
-		if win.Minimised {
+		if win.Minimised || win.Hidden {
 			p := add(win, sp)
 			p.Hidden, p.Reason = true, "minimised"
+			if win.Hidden {
+				p.Reason = "hidden"
+			}
 			continue
 		}
-		if g := sp.TabGroup; g != "" && active[g] != win {
+		if g := sp.TabGroup; g != "" && sp.Surface != Dock && active[g] != nil && active[g] != win {
 			p := add(win, sp)
 			p.Hidden, p.Reason, p.TabOf = true, "tab", active[g].Spec.ID
 			continue
 		}
 		switch sp.Surface {
 		case Dock:
-			p := add(win, sp)
-			horiz := sp.Dock == "left" || sp.Dock == "right"
-			var size, min, room float64
-			if horiz {
-				size = length(sp.Size.W, rest.W, true, rest.W*0.25)
-				min = length(sp.Min.W, rest.W, true, 0)
-				room = rest.W - consoleMinW
-			} else {
-				size = length(sp.Size.H, rest.H, false, rest.H*0.25)
-				min = length(sp.Min.H, rest.H, false, 0)
-				room = rest.H - consoleMinH
-			}
-			if size > room {
-				size = room
-			}
-			if size < max(min, 1) {
-				p.Hidden, p.Reason = true, "below-min"
+			key := w.PanelKey(win)
+			dockWin[key] = win
+			docked = append(docked, w.panelInput(win, sp, rest))
+		case Float:
+			if _, _, _, _, placed := w.profiles[headID].Where(w.PanelKey(win)); placed {
+				// the user placed it: the resolver puts it where they did (a dock or their float)
+				key := w.PanelKey(win)
+				dockWin[key] = win
+				in := w.panelInput(win, sp, rest)
+				in.Proposal.Surface = Float
+				docked = append(docked, in)
 				continue
 			}
-			switch sp.Dock {
-			case "left":
-				p.Box = Rect{rest.X, rest.Y, size, rest.H}
-				rest.X += size
-				rest.W -= size
-			case "right":
-				p.Box = Rect{rest.X + rest.W - size, rest.Y, size, rest.H}
-				rest.W -= size
-			case "top":
-				p.Box = Rect{rest.X, rest.Y, rest.W, size}
-				rest.Y += size
-				rest.H -= size
-			default:
-				p.Box = Rect{rest.X, rest.Y + rest.H - size, rest.W, size}
-				rest.H -= size
-			}
-		case Float, OSWindow:
+			floats = append(floats, win)
+		case OSWindow:
 			floats = append(floats, win)
 		case Overlay:
 			overlays = append(overlays, win)
@@ -311,6 +297,41 @@ func (w *WM) Arrange(headID string) (Arrangement, error) {
 		default:
 			tiles = append(tiles, win)
 		}
+	}
+	if len(docked) > 0 {
+		res := Resolve(Head{W: rest.W, H: rest.H, Front: h.Front}, w.profiles[headID], docked,
+			ResolveOptions{Policy: w.o.Policy, Budget: w.o.Budget, Focused: w.panelKeyOf(h.Focus), NoSmall: w.o.NoSmallHeads})
+		groupShown := map[string]string{}
+		for key, pl := range res.Places {
+			if !pl.Hidden {
+				for _, k := range pl.Tabs {
+					groupShown[k] = dockWin[key].Spec.ID
+				}
+			}
+		}
+		for key, win := range dockWin {
+			pl := res.Places[key]
+			p := add(win, specs[win.Spec.ID])
+			if pl.Hidden {
+				p.Hidden, p.Reason = true, pl.Reason
+				if pl.Reason == "tab" {
+					p.TabOf = groupShown[key]
+				}
+				continue
+			}
+			p.Box = Rect{rest.X + pl.Box.X, rest.Y + pl.Box.Y, pl.Box.W, pl.Box.H}
+			if pl.Float {
+				p.Surface, p.Layer = Float, 1
+			}
+			if pl.Drawer {
+				p.Layer = 2
+			}
+			if pl.Edge != "" {
+				p.Spec.Dock = pl.Edge
+			}
+		}
+		c := res.Centre
+		rest = Rect{rest.X + c.X, rest.Y + c.Y, c.W, c.H}
 	}
 
 	// The tiling root: the screen's order first, then any other tiles; the console is always in,
