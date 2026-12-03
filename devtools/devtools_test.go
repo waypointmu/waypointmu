@@ -363,3 +363,25 @@ func TestCaptureName(t *testing.T) {
 		t.Fatal(n)
 	}
 }
+
+func TestFormat(t *testing.T) {
+	f := devtools.Frame{Kind: devtools.KindSB, OptName: "GMCP", Proto: "gmcp", Name: "Char.Vitals", Value: map[string]any{"hp": 1.0}, Dir: "in"}
+	if s := devtools.Summary(f); s != `SB GMCP Char.Vitals {"hp":1}` {
+		t.Fatal(s)
+	}
+	if !devtools.Matches(f, "gmcp vitals") || devtools.Matches(f, "gmcp -vitals") || devtools.Matches(f, "out") {
+		t.Fatal("filter")
+	}
+	if d := devtools.HexDump([]byte("hello\xff")); len(d) != 1 || !strings.HasSuffix(d[0], "hello.") {
+		t.Fatal(d)
+	}
+	v := devtools.FromAny(map[string]any{"a": map[string]any{"b": 1.0}})
+	rows := devtools.Flatten(v, "", "0", map[string]bool{"0": true})
+	if len(rows) != 2 || rows[1].Key != "a" || rows[1].Leaf {
+		t.Fatalf("%+v", rows)
+	}
+	rows = devtools.Flatten(v, "", "0", map[string]bool{"0": true, "0/a": true})
+	if len(rows) != 3 || rows[2].Depth != 2 {
+		t.Fatalf("%+v", rows)
+	}
+}

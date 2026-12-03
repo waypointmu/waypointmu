@@ -333,12 +333,18 @@ func (h *Hub) Eval(lang, session, code string) Result {
 		}
 	}
 	r.Lang, r.Session, r.Code = lang, session, code
+	h.Record(r)
+	return r
+}
+
+// Record adds an evaluation done outside Eval (a client that evaluates asynchronously on its own
+// loop) to the Console. Lang, Session and Code must be set.
+func (h *Hub) Record(r Result) {
 	lvl := LevelInfo
 	if r.Error != nil {
 		lvl = LevelError
 	}
-	h.Log(LogEntry{Session: session, Level: lvl, Source: lang, Text: code, Result: &r})
-	return r
+	h.Log(LogEntry{Session: r.Session, Level: lvl, Source: r.Lang, Text: r.Code, Result: &r})
 }
 
 // Clear empties a panel's ring: "net", "events", "console", or "" for all.
