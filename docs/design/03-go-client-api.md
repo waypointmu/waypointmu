@@ -28,6 +28,8 @@ Arrows of import only point downward. `lang/*` never import each other; nothing 
 - Errors are values with a sentinel per kind (`ErrNotFound`, `ErrDenied`, `ErrClosed`, `ErrUnsupported`); a GUI-only feature called on a TUI returns `ErrUnsupported`, never panics.
 - Time comes from `core.Clock`; nothing loop-owned calls `time.Now`.
 - Names exposed to scripts are listed in each section; the Lua and JS bindings use them as `wpmu.*`.
+- Complex and bulky operations live in the Go Client API; the Lua and JS libraries (cairn) stay thin. The objects scripts see are rich: full read access to state, queries that return whole result sets, iteration, event subscription, and a batch form for many changes at once (16-standard-library.md, 2.14).
+- The real objects live in Go; Lua and JS hold wrappers (one per object per VM, no cached state, an "object no longer exists" error after deletion), objects cross languages as IDs, and fields scripts add are shared through the Go object unless their name starts with `_` (16-standard-library.md, 2.15).
 
 ## Decisions in this document
 

@@ -1,19 +1,22 @@
 # The standard library: four layers, Mudlet 5.1.2, the native window model, cross-language calls
 
-Status: design, rewritten 2026-12-03 around the owner's four-layer model, for owner review.
-Nothing here is implemented. The Mudlet upgrade it audits needs a separate go-ahead; no pin, tag or
-library version was changed. Wording proposed for 01-decisions.md is in 2.12; 01 itself is not edited.
+Status: design, rewritten 2026-12-03 around the owner's four-layer model; owner rulings of
+2026-12-03 folded in (the standard library is **cairn**, in Lua, JS and TF; addon commands are real
+and gated per scope; the object model; the source-reading rule). **The Mudlet 5.1.2 upgrade (P0) is
+implemented** (2026-12-03; results in 1.6 and in 14-mudlet-functions.md, "Compatibility suite").
+R5 in 01-decisions.md carries the wording of 2.12, as amended by the owner. Everything after
+section 1 that is not marked implemented is design.
 
 This document:
 
 1. Audits the move of Mudlet's library from **4.22.0** to **5.1.2** (released 2026-11-26): the C++
    side we re-implement, the Lua library, the new specs, and the size of the upgrade (section 1).
-2. Defines the **four layers** (`wpmu.*`, our standard Lua library, `mudlet-compat` with its `abi` and
+2. Defines the **four layers** (`wpmu.*`, cairn (our standard library, in Lua, JS and TF), `mudlet-compat` with its `abi` and
    `lib` parts, Mudlet's real library), the refactor that moves today's Go Mudlet functions into
    `mudlet-compat/abi`, and how **packages declare which layers they need** and the package manager
    resolves one load order per world (section 2).
 3. Sorts every Mudlet capability into those layers, with what TF, JS and Lua get (section 3).
-4. Specifies the **native window model** in Geyser's vocabulary, our Lua UI framework on it, and the
+4. Specifies the **native window model** in Geyser's vocabulary, cairn.ui on it (Lua and JS), and the
    Geyser adapter for Mudlet packages (section 4).
 5. Designs **cross-language calls** (section 5), proposes phases (section 6) and lists the owner's
    open decisions (section 7).
@@ -37,6 +40,8 @@ It builds on 03-go-client-api.md, 07-lua-mudlet.md, 11-package-repository.md, 13
   wrappers over ours, and Mudlet's real library becomes an optional download.
 - Also planned: cross-language calls, a native mapper, chat tabs (like MDK's EMCO), gauges, a
   `db:`-style query layer over `store`.
+- **Our standard library is cairn** (owner, 2026-12-03): one family across the three languages,
+  `cairn` for Lua, the JS cairn, and `cairn-tf` for TF (2.1, 2.13).
 
 ---
 
@@ -95,11 +100,11 @@ The 68 new entry points by area (full list in Appendix A):
 | UI: scrolling | 2 | `scrollUp`, `scrollDown` | cheap, over the existing scroll state |
 | UI: accessibility | 6 | `set/getLabelAccessibleName`, `set/getLabelAccessibleRole`, `set/getLabelLiveRegion` | native: the reader head already wants `role`/`label`; maps to Element `role`, `label` and a new `live` prop |
 | UI: SVG transforms | 8 | `setSvgRotation/Shear/Tint`, `resetSvg*` (4) | GUI-only image props; terminals ignore them. Mudlet's Geyser.Label calls them; our Geyser adapter does not need to |
-| UI: addon commands | 9 | `addCommand`, `removeCommand`, `enable/disableCommand`, `setCommandChecked/Pinned/Icon/Tooltip/Pulse` | native: a package's named commands on the client's toolbar/palette; maps to Menubar items and verbs (13-ui-api) |
+| UI: addon commands | 9 | `addCommand`, `removeCommand`, `enable/disableCommand`, `setCommandChecked/Pinned/Icon/Tooltip/Pulse` | **real** (owner): a package's named commands on the client's toolbar, menu and command palette, gated per scope (4.8) |
 | Mapper | 10 | environment kits (`get/setMapEnvironmentKit`, `getMapEnvironmentKits`), area graph layout (`getAreaGraph`, `setAreaGraphPosition`, `resetAreaGraphLayout`), map menu visibility (`hide/showMapMenuItem`, `getHiddenMapMenuItems`), `getMapWidgetGeometry` | with the native mapper (later) |
 | Media | 3 | `setMediaListener`, `getMediaListener`, `updateSounds` | with media (later) |
 | Script control | 3 | `waitForEvent`, `pumpEvents` (test-only per Mudlet), `rearmLazyGlobals` (test-only: lazy `matches`/`line`) | `waitForEvent` as a coroutine yield on the engine loop; the other two for the spec runner |
-| Speech to text | 19 | the `stt` table (init, start, stop, models, vocabulary, sensitivity...) | **never** for now: an on-device speech model is out of scope; stubs |
+| Speech to text | 19 | the `stt` table (init, start, stop, models, vocabulary, sensitivity...) | clean stubs; real support is being designed separately (owner, 2026-12-03) and will be wired to them |
 
 ### 1.2 The Lua library
 
@@ -208,7 +213,7 @@ Read with care: it is a first trial with no work done, and some numbers are one 
   GeyserStyleSheet 28 / 0, GeyserContainer 125 / 4, DateTime 45 / 0, IDManager 125 / 5, StringUtils
   102 / 7, ConsoleSelectionByName 21 / 1, SubConsoleEcho 24 / 1.
 
-How to run it properly when the upgrade is approved (no pin changes until then):
+How to run it properly (done in the upgrade, 1.6; item 4 waits for the resolver):
 
 1. The runner gets a per-test timeout (a spec that waits on a C++ behaviour we stub, such as
    `waitForEvent`, must fail, not hang) and a `MUDLET_SPECS` filter to run one file.
@@ -234,7 +239,55 @@ How to run it properly when the upgrade is approved (no pin changes until then):
 
 **Estimate: about 1.5 weeks (7 to 8 working days) to be on 5.1.2 with no regression against today's
 passing set, and another 2 to 3 weeks to pass the new specs in the areas we already claim.** Geyser is no longer
-part of the upgrade: under the layer model below it becomes the UI framework and Geyser adapter work, sized in 2.11.
+part of the upgrade: under the layer model below it becomes the cairn.ui and Geyser adapter work, sized in 2.11.
+
+### 1.6 The upgrade, done (2026-12-03)
+
+U1 to U5 are done, plus addon commands and a first pass of U6. Repositories:
+
+- **waypointmu-libs**: `mudlet-lua` **5.1.2** (Mudlet-5.1.2 `f1ea385`: `lua/` and the whole
+  `translations/lua`, unmodified), released as the signed `.wpk` `mudlet-lua-v5.1.2`, `owner.json`
+  signed with registry-2026. The default packages are not part of it any more (they moved to
+  Mudlet's `src/packages` in 5.0; they are Mudlet packages for pkg/mpkg). The registry entry
+  (waypointmu-packages) names 5.1.2; its manifest was re-signed locally.
+- **waypointmu**: the pinned test copy, `getMudletVersion` 5.1.2, the inventory at 663 rows, the
+  functions below, the spec harness. Clients require `mudlet-lua ^5.1.2`.
+
+**Bugs the audit found, fixed first** (each with a regression test): the Go nil-pointer panic of
+the Alias and Trigger specs was gopher-lua's call stack running out inside a nested PCall (an alias
+expanding into itself), which left the state without a frame: nested calls are now refused past 64
+(`lua.ErrNestedTooDeep`) and aliases and fed triggers stop at Mudlet's 50 levels with Mudlet's
+messages; the 7 missing `mmcp` stubs; the `windowType` row; one name per window across kinds,
+with 5.x's refusals (no creator silently replaces another kind's window).
+
+**Implemented (real) of the 75 new entry points**: the 8 window queries (already present, now in
+the inventory), `scrollUp`/`scrollDown`, the 6 accessibility functions (element `label`, `role`,
+new common `live` prop), the 7 SVG transforms (label image props the GUI draws; terminals ignore
+them), the 9 addon commands (section 4.8), and `waitForEvent`, `pumpEvents`, `rearmLazyGlobals` in
+Mudlet's test mode only, as Mudlet has them (a world's script never blocks the loop; test mode is
+the spec harness). **Stubs**: the 11 mapper entry points (with the native mapper), the 3 media ones
+(the whole media group is still stubbed), and the 19 `stt` functions (speech to text is being
+designed separately; the stubs are wired then). Appendix B: the 54 changed signatures were checked
+against 5.1.2's bodies; most already matched (setters returning `true`, fractional borders,
+`calcFontSize`'s two values, optional windows); changed were `scrollTo` (returns nothing),
+`getFgColor`/`getBgColor` (the selection start, nothing when none), `isAnsiFg/BgColor` (refusals),
+`getModulePath` (`nil, message`), `cut([window])` (implemented), `getLines` (5.x's ranges).
+
+**The heap-limit question (U5).** GUIUtils and TableUtils did not hit a limit that is too low, and
+the specs are not pathological: the whole spec file ran as one call, and the budget measured the
+**process's** heap, garbage and other worlds included. Per test, the heaviest (`table.deepcopy` of a
+30,000-node chain, `closestColor` scanning `color_table`) keep little but churn a lot. Two fixes:
+the harness runs each test as its own call, and the budget now confirms a breach with a collection
+(`runtime.GC`) before tripping, so only live growth counts (at most one collection per limit's worth
+of allocation). 64 MiB stays the limit. What remains: the metric is process-wide, so two worlds
+allocating at once still share it (the harness runs spec files one at a time for that reason).
+
+**Results** (7,678 tests in 108 files): **3,058 pass, 4,382 fail, 5 errors, 233 pending**; phase 2
+(the areas the upgrade claims: consoles, wrapping, windows, UI, labels, Geyser) 1,639 / 864 / 37.
+No test that passed at 4.22 and still exists regresses. Per file, with the causes of what still
+fails: 14-mudlet-functions.md, "Compatibility suite". Not reached in this pass: the rest of U6 (the
+console-model, wrapping and command-line details the new console specs pin down, about 860 tests
+in claimed areas), the corpus and equivalence work (P4).
 
 ---
 
@@ -243,26 +296,28 @@ part of the upgrade: under the layer model below it becomes the UI framework and
 ### 2.1 The layers, bottom up
 
 ```
- TF scripts        JS packages                     Lua: user scripts and packages
-     |                 |                          (WaypointMU Lua, Mudlet .mpackage)
-     |                 |                                       |
-     |                 |        +------------------------------+---------------------+
-     |                 |        | 4. Mudlet's real library (optional, unmodified)     |
-     |                 |        |    mudlet-lua: LuaGlobal, GUIUtils, Geyser, DB ...  |
-     |                 |        +----------------------+------------------------------+
-     |                 |        | 3b. mudlet-compat/lib | Mudlet's Lua-library names: |
-     |                 |        |  Geyser adapter, cecho family, string.split, db: ...|
-     |                 |        +-----------------------+-----------------------------+
-     |                 |        | 3a. mudlet-compat/abi: Mudlet's C++ names           |
-     |                 |        |  createLabel, selectString ... (Go hooks + Lua shims)|
-     |   (JS layer 2:  |        +-----------------------------------------------------+
-     |   wpmu-ui ES    |        | 2. Our standard Lua library (our names)             |
-     |   classes)      |        |  std.string/std.table, the UI framework, chat, gauges|
-     |                 |        +-----------------------------------------------------+
-     +-----------------+--------+ 1. wpmu.* (Go): the native Client API               |
-                                |  wpmu.ui wpmu.map wpmu.store/db wpmu.text wpmu.trigger|
-                                |  wpmu.console wpmu.gmcp wpmu.fs wpmu.media ...       |
-                                +-----------------------------------------------------+
+ TF scripts          JS packages                   Lua: user scripts and packages
+     |                   |                        (WaypointMU Lua, Mudlet .mpackage)
+     |                   |                                     |
+     |                   |        +----------------------------+-----------------------+
+     |                   |        | 4. Mudlet's real library (optional, unmodified)     |
+     |                   |        |    mudlet-lua: LuaGlobal, GUIUtils, Geyser, DB ...  |
+     |                   |        +----------------------+------------------------------+
+     |                   |        | 3b. mudlet-compat/lib | Mudlet's Lua-library names: |
+     |                   |        |  Geyser adapter, cecho family, string.split, db: ...|
+     |                   |        +-----------------------+-----------------------------+
+     |                   |        | 3a. mudlet-compat/abi: Mudlet's C++ names           |
+     |                   |        |  createLabel, selectString ... (Go hooks + Lua shims)|
++----+-------+  +--------+------+ +-----------------------------------------------------+
+| 2. cairn-tf |  | 2. cairn (JS) | | 2. cairn (Lua)                                      |
+| key binds,  |  | cairn.ui ES   | |  cairn.ui (Geyser-like), cairn.chat, cairn.gauges,  |
+| /ui macros  |  | classes, chat,| |  cairn.string/table helpers                         |
+|             |  | gauges        | |       same classes, names, docs and tests as JS     |
++----+--------+  +--------+------+ +-----------------------------------------------------+
+     +-------------------+--------+ 1. wpmu.* (Go): the native Client API, the real objects
+                                  |  wpmu.ui wpmu.map wpmu.store/db wpmu.text wpmu.trigger|
+                                  |  wpmu.console wpmu.gmcp wpmu.fs wpmu.media ...       |
+                                  +-----------------------------------------------------+
 ```
 
 Arrows point down only: a layer calls the layers under it, never above. Mudlet's real library (4)
@@ -274,14 +329,16 @@ Lua states.
 | Layer | What | Language | Names | Ships as |
 |---|---|---|---|---|
 | **1. `wpmu.*`** | the native Client API, shared by TF, JS and Lua. Rule: anything JS or TF would also want goes here | Go | ours (`wpmu.ui.Label`, `wpmu.text.cecho`, `wpmu.map.path`) | the binary |
-| **2. Our standard Lua library** | Lua-level helpers not worth Go (string and table utilities, convenience classes), **our UI framework** (Geyser-like, under our own name, 4.3), our versions of popular packages (chat tabs, gauges) | Lua over layer 1 | ours, no Mudlet names | `.wpk` from waypointmu-libs (R6) |
+| **2. cairn** (our standard library, one per language) | thin, language-native classes and helpers over layer 1: **cairn.ui** (Geyser-like, 4.3), our versions of popular packages (cairn.chat for chat tabs, cairn.gauges, the mapper UI), and helpers a language lacks natively (Lua's string and table utilities). The Lua cairn and the JS cairn have the same modules, classes, method names, docs and one shared test suite (2.13); `cairn-tf` is TF's (default key bindings first) | Lua over layer 1; JS over layer 1; TF | ours, no Mudlet names | `.wpk` from waypointmu-libs (R6) |
 | **3a. `mudlet-compat/abi`** (a role) | Mudlet's C++-side function names (`createLabel`, `selectString`, `sendGMCP`, ... 663 at 5.1.2). Today and by default: our existing **Go hooks** in the Lua/Mudlet binding, plus small **Lua shims** over `wpmu.*` for new or quirky ones. **Always loaded first** in a Mudlet-compatible Lua state, including when Mudlet's real library is used; never part of `wpmu.*` | Go hooks + Lua shims | Mudlet's | binary (Go hooks, only with Mudlet support) + `.wpk` (shims, part of `mudlet-compat`) |
-| **3b. `mudlet-compat/lib`** | adapters for the names of Mudlet's Lua library: Geyser as a thin adapter over our UI framework, the cecho family, `string.split`, `db:`, `IDManager`, ... Each module is loaded **only where Mudlet's real one is not chosen**, or the two would fight over the same globals | Lua over layers 1 and 2 | Mudlet's | `.wpk` (part of `mudlet-compat`) |
+| **3b. `mudlet-compat/lib`** | adapters for the names of Mudlet's Lua library: Geyser as a thin adapter over cairn.ui, the cecho family, `string.split`, `db:`, `IDManager`, ... Each module is loaded **only where Mudlet's real one is not chosen**, or the two would fight over the same globals | Lua over layers 1 and 2 | Mudlet's | `.wpk` (part of `mudlet-compat`) |
 | **4. Mudlet's real library** | `src/mudlet-lua/lua/**`, unmodified, pinned to a Mudlet release; optional, downloaded on demand | Lua over 3a | Mudlet's | `mudlet-lua` `.wpk` (GPL-2.0-or-later, compatible with our GPL-3.0-or-later) |
 
-**JS** can get its own layer 2 later: ES classes over `wpmu.ui` and friends. The `wpmu-ui` JS
-library from 13-ui-api.md (classes over `ui._raw.wm.*`, shipped from waypointmu-libs) is already
-that, for the UI.
+**JS has a full cairn**, not only cairn.ui: every cairn module ships for Lua and JS (2.13). The
+`wpmu-ui` JS library from 13-ui-api.md (classes over `ui._raw.wm.*`, waypointmu-libs, today
+`~/.wpmu/libs/wpmu-ui/0.1.0/wpmu-ui.js`, referenced by `ui/wm/wm.go`) is the seed of the JS
+cairn.ui; **proposed**: rename the library to `cairn` (JS) with `wpmu-ui` kept as a compatibility
+alias for one release (not done here).
 
 **Other platforms use the same shape.** A MUSHclient compatibility would be another `abi`
 (MUSHclient's `world.*` functions as a pure-Lua `abi` over `wpmu.*`, the template of 2.3) and another `lib` (its Lua helpers) over the same
@@ -371,8 +428,8 @@ Size if done: 4,000 to 5,500 lines of Lua, 2,500 to 3,500 lines of Go moved and 
 
 | Mudlet module (5.1.2 lines) | `mudlet-compat/lib` adapter | Built over |
 |---|---|---|
-| `StringUtils` (411), `TableUtils` (808) | `string.split/trim/starts/ends/title/cut/...`, `table.contains/keys/union/...`, `spairs`, `printTable`, `display` | layer 2 `std.string`, `std.table` |
-| `Geyser` (`geyser/`, 8,640) | `Geyser.*`, `Adjustable.Container`: thin adapter (class tree, public fields, constructor options) | layer 2 UI framework (4.3), `wpmu.ui` |
+| `StringUtils` (411), `TableUtils` (808) | `string.split/trim/starts/ends/title/cut/...`, `table.contains/keys/union/...`, `spairs`, `printTable`, `display` | layer 2 `cairn.string`, `cairn.table` |
+| `Geyser` (`geyser/`, 8,640) | `Geyser.*`, `Adjustable.Container`: thin adapter (class tree, public fields, constructor options) | layer 2 cairn.ui (4.3), `wpmu.ui` |
 | `GUIUtils` (3,432) | cecho family and every variant, gauges functions, `closestColor`, `showColors`, `createConsole` | `wpmu.text` (native colour tags), `wpmu.ui` |
 | `DB` (3,191) | `db:create/add/fetch/update/delete/merge_unique`, query builders, `db:Timestamp` | `wpmu.db` (native query layer over `store`) |
 | `Other` (1,788) | `registerAnonymousEventHandler` dispatch, `table.save/load`, `remember`, speedwalk, translations, `installPackage` helpers | `wpmu.on`, `wpmu.fs`, `wpmu.map.walk`, `wpmu.pkg` |
@@ -428,13 +485,13 @@ repository as a second, read-only source"; installed by pkg/mpkg). A `.wpk` mani
 ```
 
 - `needs.lua` keys are **library modules**: `mudlet-compat/abi` (a version range, the Mudlet C++ API
-  level), our layer-2 modules (`std`, the UI framework) with ranges, and Mudlet library module
+  level), our layer-2 modules (`cairn`, `cairn.ui`) with ranges, and Mudlet library module
   names (`StringUtils`, `TableUtils`, `DB`, `Geyser`, `GUIUtils`, `Other`, `IDManager`, `DateTime`,
   `DebugTools`, `GMCP`, `KeyCodes`, `CursorShapes`, `TTSValues`).
 - A module's value is the implementations the package accepts: `wpmu` (our `mudlet-compat/lib`
   adapter), `mudlet` (Mudlet's real module), a list `mudlet|wpmu`, or `any`; optionally with a
   version (`mudlet@>=5.1`). A module not listed is not needed.
-- Native WaypointMU Lua packages normally need only `std` and the UI framework, and no Mudlet
+- Native WaypointMU Lua packages normally need only `cairn` and `cairn.ui`, and no Mudlet
   module at all.
 - **Mudlet `.mpackage` files have no such manifest.** pkg/mpkg assigns a default on install: `abi`
   at the installed Mudlet API level and `any` for every Mudlet module. The user can override it per
@@ -497,8 +554,8 @@ a filtered view of the `mudlet-lua` folder that exposes only the chosen files (`
       "id": "main",
       "abi": "mudlet-compat/abi@5.1.2-1",
       "modules": { "StringUtils": "wpmu@1.0.0", "Geyser": "wpmu@1.0.0", "DB": "mudlet@5.1.2" },
-      "path": ["mudlet-lua@5.1.2[DB.lua]", "mudlet-compat/lib@1.0.0", "std@1.0.0"],
-      "load": ["mudlet-compat/abi", "std", "StringUtils", "TableUtils", "...", "pkg:GUIFlex", "pkg:my-gauges", "user"]
+      "path": ["mudlet-lua@5.1.2[DB.lua]", "mudlet-compat/lib@1.0.0", "cairn@1.0.0"],
+      "load": ["mudlet-compat/abi", "cairn", "StringUtils", "TableUtils", "...", "pkg:GUIFlex", "pkg:my-gauges", "user"]
     },
     { "id": "pkg:strict-ui", "isolated": true, "abi": "...", "modules": { "Geyser": "mudlet@5.1.2" }, "load": ["..."] }
   ]
@@ -671,7 +728,7 @@ counterpart in ours; **13 improvements** (speed, screen reader); **5 additions**
 The agreed process (owner):
 
 - **A review per Mudlet release, at least twice a year.** Every Geyser commit since the last
-  review is sorted into one of three: **API addition** (port it to the Geyser adapter, and to the UI framework if it is a capability: new class, method,
+  review is sorted into one of three: **API addition** (port it to the Geyser adapter, and to cairn.ui (Go first) if it is a capability: new class, method,
   field, constructor option), **behaviour change** (check it against the specs; change ours if the
   spec says so), **internal fix** (skip). The sorted list is kept in waypointmu-libs as
   `mudlet-compat/REVIEW-<mudlet tag>.md`.
@@ -704,9 +761,11 @@ the design we are replacing. The process, per `mudlet-compat/lib` module (Geyser
    height?", "which events fire, in which order, on a main-window resize?"; the probe scripts and
    answers are kept as test data and replayable); and the introspection surface diff (2.9, layer 5)
    for the exact class and field surface.
-2. **Implementer** (a different agent or person) builds our adapter over our UI framework from the
-   behaviour spec plus the black box only (they may run probes of their own), **never Mudlet's
-   source**.
+2. **Implementer** (a different agent or person) builds our adapter over cairn.ui from the
+   behaviour spec plus the black box (they may run probes of their own). **The implementer may read
+   Mudlet's source as a point of reference** (owner, 2026-12-03), for instance to settle what an edge
+   case does, but **prefers our own design**: our classes stay thin layers over the native model,
+   and no function body is copied.
 3. **Iterate with the differential harness and fuzzer** (2.9) until the ✅ bar: each difference either
    **updates the spec** (the spec was wrong or silent; the spec writer amends it from a new probe) or
    **fixes our code**.
@@ -715,22 +774,25 @@ Rules that hold throughout: keep names, argument orders, defaults and error mess
 rely on, because those are the API; do not copy function bodies; review notes record where each
 spec statement came from (doc, spec file, probe id).
 
-Owner decision (7.4): may the implementer read Mudlet's source when stuck? It is legal, but it weakens
-"ours by design"; the proposal is no, with the escape being a new probe or a spec question.
+Owner decision (7.4, decided 2026-12-03): **yes, as a point of reference.** The implementer may
+read Mudlet's source, preferring our own (better) design; a reading that settles a question is
+noted in the review notes like any other source of a spec statement.
 
 **Size.** Mudlet's Geyser at 5.1.2 is **8,640 lines** (5,747 without comments and blank lines),
 about **413 functions** across 21 files; the largest are GeyserLabel (2,161), the
 AdjustableContainer (1,849), MiniConsole (697), Gauge (612) and Container (510). Most of that is
 work that moves into Go (constraint solving, pixel layout, stylesheet assembly, gauge drawing,
-adjustable title bars and resize handles). Estimates: the layer-2 UI framework **1,500 to 2,000
-lines of Lua**; the Geyser adapter in `mudlet-compat/lib` (class tree, public fields, constructor
+adjustable title bars and resize handles). Estimates: cairn.ui **300 to 500
+lines per language** (2.14; the earlier 1,500 to 2,000 moved into Go); the Geyser adapter in `mudlet-compat/lib` (class tree, public fields, constructor
 option handling, forwarding to the framework) **1,000 to 1,500 lines**; together a quarter to a
 third of Mudlet's Geyser, plus about 1,500 to 2,500 lines of Go in `ui/wm` for what the native
 model gains (section 4).
 
-### 2.12 Proposed wording for 01-decisions.md (not applied)
+### 2.12 Wording for 01-decisions.md (applied 2026-12-03)
 
-Replace R5's decision cell with:
+Accepted by the owner and applied to R5, with two changes: the clean-room implementer may read
+Mudlet's source as a point of reference, preferring our own design (2.11); layer 2 is cairn, in
+every language. The proposal was:
 
 > Mudlet compatibility is a layer on WaypointMU's platform. Four layers: (1) `wpmu.*`, the native
 > Client API in Go, shared by TF, JS and Lua; (2) our standard Lua library, with our own names
@@ -753,11 +815,112 @@ Replace R5's decision cell with:
 Reason cell: "one platform under every language; Mudlet's names cost nothing below layer 3; Mudlet's
 own library stays one click away and is the oracle for ours". Drafts: LUA, UI, PKG.
 
+### 2.13 cairn: one standard library, three languages (owner, 2026-12-03)
+
+**cairn** is the name of our standard library family: `cairn` (Lua), the JS cairn, and `cairn-tf`
+(TF; its first file is `cairn-kbbind.tf`, our default key bindings, loaded after tf-lib's stdlib and
+before the user's startup files; made by the DevTools work). The JS cairn is a **full counterpart**
+of the Lua one, not only cairn.ui.
+
+- **Modules**: `cairn.ui` (the Geyser-like UI framework: Container, Label, MiniConsole, HBox/VBox,
+  Gauge, UserWindow, Adjustable, constraint strings, events), our versions of popular packages
+  (`cairn.chat` for chat tabs, `cairn.gauges`, the mapper UI), and helpers a language lacks
+  natively (Lua's string and table helpers; JS gets only what JS does not already have).
+- **Spelling**: Lua `local ui = require "cairn.ui"` and the global `cairn`; JS the global
+  `cairn.ui` plus `import { Label } from "cairn/ui"` for packages; TF `/ui` and the `ui_*`
+  functions (4.6), and cairn-tf macros.
+- **Parity rule**: a cairn module counts as done only when it exists in Lua **and** JS with the
+  same class and method names, the same documentation and the **same shared test suite** (one
+  suite, run against both). Phases (section 6) land each module in both languages in the same
+  phase.
+- **Same objects**: a window made in Lua is the same object in JS, because both cairns wrap the
+  same Go `wpmu.ui` object (2.15).
+
+### 2.14 Thin libraries, rich objects (owner principle, all our libraries)
+
+**Complex and bulky operations live in the Go Client API; the Lua and JS libraries stay thin.** In
+Go (`wpmu.ui`, `ui/wm`): constraint-string parsing and resolution (`"50%-10px"`), box layout
+(HBox/VBox stretch factors), docking, tabs and floating, resize and drag handling, hit-testing,
+z-order, styling (Mudlet's stylesheets and QSS to our style model through `ui/qss`), gauge fill and
+text rendering, label echo with colour tags, accessibility fields, layout save and restore, events,
+terminal fallbacks. In each cairn: classes, constructors, subclassing hooks, field getters and
+setters that proxy to the Go object, idiomatic sugar, and **no layout maths and no per-pixel
+bookkeeping**. When a cairn feature needs logic, **it goes into Go first**, so both languages and
+TF get it. Target sizes: **cairn.ui a few hundred lines per language** (about 300 to 500 in Lua and
+in JS), the rest of cairn similar per module.
+
+But the objects Lua and JS see must be **rich enough for complex scripting and querying**: full
+read access to state (computed layout, children, parents, styles, owners), query and search,
+iteration and event subscription. Every call crosses the language boundary, so the API is shaped
+for that cost: **queries return whole result sets** (arrays or tables), not one call per item, and
+**bulk changes are batched** (a transaction or batch form that applies many property changes as
+one patch). The query and batch API each area exposes:
+
+| Area | Queries (one call, whole result) | Batch |
+|---|---|---|
+| `wpmu.ui` | `find{name=, kind=, owner=, selector="hbox > label.hp"}` over the window tree; `tree(id)` (the subtree with computed layout, styles, owners); `children(id)`, `ancestors(id)`; `layout(id, head)` (px and cells); `elementsAt(x, y, head)` | `ui.batch(function() ... end)` / `ui.update({{id, props}, ...})`: one patch, one relayout |
+| `wpmu.gmcp` | `get("Char.Vitals")`, `query{"Char.Vitals.hp", "Room.Info.num"}` (many paths at once), `keys(path)` | |
+| `wpmu.trigger` / timers / aliases / keys | `list{owner=, group=, kind=, enabled=}` with each item's pattern, hits and state | `setMany({{id, enabled=false}, ...})` |
+| `wpmu.console` | `lines(name, from, to)` with styles, `search(name, pattern, {from, to})` returning every match, `selection(name)` | `edit(name, {{op="replace", ...}, ...})` |
+| `wpmu.store` / `wpmu.db` | `query(sheet, where, {order, limit})` returning rows, `count`, `distinct` | `insertMany`, `update(sheet, where, values)` in one transaction |
+| `wpmu.items` (packages' trees) | `find{owner=, type=, path=}` | enable/disable a whole group |
+| `wpmu.map` (with the mapper) | `rooms{area=, env=, name=}`, `path(from, to)`, `exits(room)` | `setRooms({{id, props}, ...})` |
+| commands (4.8) | `commands.list{owner=}`, `commands.find(text)` | |
+
+### 2.15 The object model: Go owns the objects, languages hold wrappers (owner, 2026-12-03)
+
+The real objects (windows, elements, commands, triggers, map rooms) live in the Go Client API.
+Lua and JS objects are only wrappers (proxies) over them:
+
+1. **Wrappers.** Lua: a table or userdata holding the Go ID, with a metatable whose `__index`,
+   `__newindex` and methods proxy reads, writes and calls. JS: an object holding the ID, with
+   getters, setters and methods. **No cached state**: every read comes from Go.
+2. **Identity.** One wrapper per Go object per VM, through an ID-to-wrapper map, so `==` (and
+   `===`) holds for the same object.
+3. **Lifetime.** Go owns it. The object lives until it is deleted or its owning package unloads,
+   whatever the scripts still reference (as in Mudlet). Using a wrapper after that raises a clear
+   "object no longer exists" error.
+4. **Subclassing.** A subclass is a wrapper class; custom script fields live on the wrapper, so the
+   VM keeps the wrapper strongly referenced while the Go object exists (released on delete or
+   unload).
+5. **Across languages.** Each VM has its own wrapper for the same Go object; a change through one
+   language's wrapper is **immediately visible** in the other's, because both read the single Go
+   object. All mutations run on the engine loop, so there are no races.
+6. **Change events.** Objects fire change events any language can subscribe to (built-in
+   properties and shared custom fields alike), so a package can react to another language's edits.
+7. **TF** reaches objects by name or ID, through commands and functions (`/ui set hp value=3`,
+   `ui_get("hp", "value")`).
+
+**Shared custom fields** (truly interoperable objects). A field write that is not a built-in
+property is stored **on the Go object** and readable from every language (TF by name or ID too):
+Lua's wrapper uses `__index`/`__newindex`, JS's a `Proxy` get/set trap (checked: modernc.org/libquickjs v0.14.0 is Bellard's QuickJS,
+ES2023, with `Proxy` and `Reflect`).
+Rules:
+
+1. Plain data (numbers, strings, booleans, arrays, tables or objects) is shared by default.
+2. Nested tables and arrays come back as **live nested proxies**, so in-place mutation
+   (`hp.meta.colours[2] = "red"`) propagates; nothing is copied.
+3. Go-backed objects stored in a field are stored as **references**; each VM materialises its own
+   wrapper for them.
+4. Functions are **local** by default (a Lua function cannot run in JS). An exported or
+   interop-registered function (section 5) becomes a callable proxy that runs in its home VM
+   through the interop layer.
+5. Fields whose names start with `_` are **wrapper-private**: local to that VM, fast, invisible to
+   other languages, kept strongly referenced with the wrapper.
+6. A **per-object size limit** for shared fields (proposed 64 KiB of encoded data per object; a
+   write over it fails with an error naming the limit).
+7. Change events cover custom fields; **DevTools shows which package and language wrote each
+   field**.
+
+Costs, stated plainly: every shared write is a Go call (keep hot state in `_` fields); two packages
+can collide on a field name (mitigated by package ownership of the object, the writer recorded per
+field, and DevTools showing it).
+
 ---
 
 ## 3. Classification: which layer each Mudlet capability lands in
 
-Columns: **L1** `wpmu.*` in Go (with what TF, JS and Lua call it); **L2** our standard Lua library;
+Columns: **L1** `wpmu.*` in Go (with what TF, JS and Lua call it); **L2** cairn (Lua and JS);
 **abi** the Mudlet C++ name's provider (Go hook today, or a Lua shim); **lib** the
 `mudlet-compat/lib` adapter for a Mudlet Lua-library name. "Exists" is waypointmu `main` today. The
 L1 names are **proposed** spellings; where a binding already exists its current name wins.
@@ -773,17 +936,17 @@ L1 names are **proposed** spellings; where a binding already exists its current 
 | GMCP, MSDP, ATCP, telnet | 7 | `/gmcp`; `wpmu.gmcp`, later `wpmu.msdp` | Go hooks | GMCP yes |
 | Connection, encoding, latency | ~12 | `/send`, `/connect`; `wpmu.send`, `wpmu.world` | Go hooks | yes |
 | Windows and widgets (`createLabel`, `createMiniConsole`, `openUserWindow`, scroll boxes, command lines, text edits, borders, fonts, stylesheets) | ~150 | `/ui`; `wpmu.ui` (section 4) | Go hooks | yes (phase 2) |
-| 5.x window queries, scrolling (`windowVisible`, `getWindowGeometry`, `getLabelText`, `scrollUp`, ...) | 11 | `wpmu.ui` getters | **Lua shims** | new |
-| Accessibility (`set/getLabelAccessible*`, `LiveRegion`, `announce`) | 7 | element `role`, `label`, new `live`; `wpmu.announce` | Lua shims | role/label yes |
-| SVG transforms (`setSvg*`, `resetSvg*`) | 8 | image props (GUI only) | Lua shims | new |
-| Addon commands (`addCommand` ...) | 9 | `wpmu.ui.commands` (toolbar/palette) | Lua shims | new |
+| 5.x window queries, scrolling (`windowVisible`, `getWindowGeometry`, `getLabelText`, `scrollUp`, ...) | 11 | `wpmu.ui` getters | Go hooks | **yes (5.1.2 upgrade)** |
+| Accessibility (`set/getLabelAccessible*`, `LiveRegion`, `announce`) | 7 | element `role`, `label`, new common `live` | Go hooks | **yes** (6; `announce` later) |
+| SVG transforms (`setSvg*`, `resetSvg*`) | 7 | label image props `imgRotate`, `imgShear`, `imgTint` (GUI only) | Go hooks | **yes** |
+| Addon commands (`addCommand` ...) | 9 | `wm.CommandSet` (toolbar, menu, command palette), `perm.UICommands` per scope (4.8) | Go hooks | **yes** |
 | Links and popups | 8 | `wpmu.echo` link spans | Go hooks | yes |
 | Mapper | ~150 | `/map`; `wpmu.map` | Go hooks or shims, with the mapper | designed (14) |
 | Media, MSP | 23 | `/sound`; `wpmu.media` | with media | later |
 | Files (`io`, `lfs`, `getMudletHomeDir`, `loadRawFile`) | ~8 | `wpmu.fs` (vfs) | Go hooks | yes |
 | HTTP, sockets, IRC | 18 | `/fetch`; `wpmu.fetch`, `wpmu.net` | later | fetch (GET) yes |
 | MMCP (`mmcp.*`, 25) | 25 | `/chat`; `wpmu.chat` | later | no (7 missing even as stubs) |
-| Text to speech (`tts*`) / speech to text (`stt.*`) | 19 / 19 | `/speak`; `wpmu.speech` / none | later / never | no |
+| Text to speech (`tts*`) / speech to text (`stt.*`) | 19 / 19 | `/speak`; `wpmu.speech` / designed separately | later / stubs, wired when speech to text lands | no |
 | Stopwatches, time | ~17 | clock in L1, the rest L2 | Go hooks | yes |
 | Clipboard | 2 | `wpmu.clipboard` | Go hooks | yes |
 | Profile, modules, packages | ~25 | pkg (Go, not script API) | Go hooks | yes (pkg/mpkg) |
@@ -797,18 +960,18 @@ L1 names are **proposed** spellings; where a binding already exists its current 
 | Colour tags: `cecho/decho/hecho` and every variant, `xEcho`, `ansi2decho`, conversions, `getHTMLformat`, `color_table` | **`wpmu.text`**: one Go parser for `<name>`, `<r,g,b:r,g,b>`, `#rrggbb`; TF `/cecho`, `cecho()`; JS/Lua `wpmu.text.cecho(text, {window})` | none | Mudlet names over `wpmu.text` | no (Mudlet's Lua only) |
 | Colour strip/convert, `closestColor`, `Geyser.Color` | `wpmu.color.parse/convert/strip/closest` | | `Geyser.Color`, `closestColor` | no |
 | Fuzzy match, colour-aware wrap, text tables (MDK `TextFormatter`, `ftext`) | `wpmu.text.fuzzy/wrap/table`; TF `fuzzy()`, `wrap()` | convenience wrappers | | no |
-| StringUtils (`split`, `trim`, `starts`, `ends`, `title`, `cut`, `patternEscape`, `f`, utf8 helpers) | | `std.string` | `string.split` etc. as Mudlet spells them | Mudlet's Lua |
-| TableUtils (`contains`, `keys`, `size`, `union`, `deepcopy`, `spairs`, `printTable`, `display`) | | `std.table`, `std.inspect` | Mudlet names | Mudlet's Lua |
-| DateTime, DebugTools | | `std.time`, `std.debug` | `datetime:parse`, `shms`, `display`, `printError` | Mudlet's Lua |
+| StringUtils (`split`, `trim`, `starts`, `ends`, `title`, `cut`, `patternEscape`, `f`, utf8 helpers) | | `cairn.string` | `string.split` etc. as Mudlet spells them | Mudlet's Lua |
+| TableUtils (`contains`, `keys`, `size`, `union`, `deepcopy`, `spairs`, `printTable`, `display`) | | `cairn.table`, `cairn.inspect` | Mudlet names | Mudlet's Lua |
+| DateTime, DebugTools | | `cairn.time`, `cairn.debug` | `datetime:parse`, `shms`, `display`, `printError` | Mudlet's Lua |
 | Events dispatch, IDManager (named handlers, timers, triggers) | `wpmu.on`/`wpmu.timer`/`wpmu.trigger` with ids | | Mudlet names | event bus yes; ids new |
-| `table.save/load`, `remember`, `saveVars` | `wpmu.fs` | `std.persist` | Mudlet names | Mudlet's Lua |
+| `table.save/load`, `remember`, `saveVars` | `wpmu.fs` | `cairn.persist` | Mudlet names | Mudlet's Lua |
 | `speedwalk` family | `wpmu.map.walk` (timed walking on the loop) | | Mudlet names | no |
 | DB (`db:create/add/fetch/update/delete`, query builders) | **`wpmu.db`**: query layer over `store` (SQLite); TF `/db`; JS `wpmu.db.open(name).sheet(s).where({...})` | | `db:` over `wpmu.db`; Mudlet's real DB.lua runs on a `luasql.sqlite3` shim over `store` | `store` yes |
-| Gauges functions (`createGauge`, `setGauge`, ...) | `wpmu.ui` gauge | UI framework Gauge | Mudlet names | Gauge yes |
-| Geyser | `wpmu.ui` (section 4) | **the UI framework** (4.3) | Geyser adapter (4.4) | model yes |
+| Gauges functions (`createGauge`, `setGauge`, ...) | `wpmu.ui` gauge | cairn.ui Gauge, cairn.gauges | Mudlet names | Gauge yes |
+| Geyser | `wpmu.ui` (section 4) | **cairn.ui** (4.3) | Geyser adapter (4.4) | model yes |
 | GMCP helpers (`gmod`) | `wpmu.gmcp.enable` | | `gmod` | partly |
 | KeyCodes, CursorShapes, TTSValues | | | constant tables | Mudlet's Lua |
-| Chat tabs (MDK EMCO) | `wpmu.ui` `chat` widget | UI framework `Chat` | EMCO-compatible class only if the corpus demands it | new |
+| Chat tabs (MDK EMCO) | `wpmu.ui` `chat` widget | `cairn.chat` | EMCO-compatible class only if the corpus demands it | new |
 
 ### 3.3 Placement notes
 
@@ -825,7 +988,7 @@ L1 names are **proposed** spellings; where a binding already exists its current 
 
 ## 4. The native window model in Geyser's vocabulary
 
-Three levels: the element kinds in Go (L1), **our UI framework** in Lua (L2, our own name), and the
+Three levels: the element kinds in Go (L1), **cairn.ui** in Lua and JS (L2), and the
 **Geyser adapter** in `mudlet-compat/lib` (L3).
 
 ### 4.1 Element kinds in Go (`wpmu.ui`, layer 1)
@@ -857,21 +1020,19 @@ One grammar in Go (`ui.ParseLength`, extended), used by every language: numbers 
 (the head's real cell size, 8x16 px only when unknown), so layouts reflow on a resize and differ per
 display. Pixel getters answer for the head that last reported, or the GUI head when there is one.
 
-### 4.3 Our UI framework (layer 2)
+### 4.3 cairn.ui (layer 2, Lua and JS)
 
-A Lua class library over `wpmu.ui`, **under our own name** with Geyser's ideas (classes, nesting,
-constraints, events) but our naming conventions. Name options:
-
-| Option | Lua | Why |
-|---|---|---|
-| **Cairn** (proposed) | `local ui = require "cairn"`; `ui.Label{...}` | a cairn is a pile of stones marking a waypoint: fits WaypointMU, short, unused in the MUD world |
-| Trellis | `require "trellis"` | the structure things grow on; describes a layout framework |
-| Lattice | `require "lattice"` | a grid of nested parts |
+**cairn.ui** (owner: the name is cairn) is a class library over `wpmu.ui` with Geyser's ideas
+(classes, nesting, constraints, events) and our naming, in **Lua and JS alike** (2.13): the same
+classes (Container, Label, MiniConsole, HBox/VBox, Gauge, UserWindow, Adjustable), the same
+constraint strings and events, ES classes you can subclass in JS, over the same Go objects (2.15).
+It is a thin layer (2.14): about 300 to 500 lines per language; layout, drawing, docking, styles and
+bindings are Go.
 
 The name is taken for the family: `cairn` for Lua and JavaScript, `cairn-tf` for TF. cairn-tf is the TF boot layer both clients load first (08, "Startup: TF is the boot layer"; ruling R6a).
 
 ```lua
-local ui = require "cairn"
+local ui = require "cairn.ui"
 local side = ui.VBox{name = "side", x = "-25%", y = 0, width = "25%", height = "100%"}
 local hp = ui.Gauge{name = "hp", parent = side, text = "HP"}
 hp:bind("value", "gmcp:Char.Vitals.hp"):bind("max", "gmcp:Char.Vitals.maxhp")
@@ -879,18 +1040,19 @@ local Bar = ui.Gauge:extend()              -- subclassing
 function Bar:init(o) ui.Gauge.init(self, o); self.style = {fill = "primary"} end
 ```
 
-Its classes are thin: each object holds its `wpmu.ui` element and forwards; constraint solving,
-drawing and bindings run in Go. It also carries our versions of popular packages: `ui.Chat` (EMCO's
-job: tabs, routing, timestamps, logging) and gauge presets. JS's equivalent is the `wpmu-ui` ES-class
-library (13-ui-api.md); TF uses `/ui` (4.6).
+Its classes are thin: each object holds its `wpmu.ui` element's ID and forwards; constraint solving,
+drawing and bindings run in Go. Our versions of popular packages are cairn modules beside it:
+`cairn.chat` (EMCO's job: tabs, routing, timestamps, logging) and `cairn.gauges` (presets), in both
+languages. JS's cairn.ui grows out of the `wpmu-ui` ES-class library (13-ui-api.md; rename proposed
+in 2.1); TF uses `/ui` (4.6).
 
-| | Lua (L2, Cairn) | JS (`wpmu-ui`) | TF |
+| | Lua (`cairn.ui`) | JS (`cairn.ui`, `import { Label } from "cairn/ui"`) | TF |
 |---|---|---|---|
-| create | `ui.Label{name = "hp", x = 0, y = "-3c", width = "20%", height = "3c"}` | `new wpmu.ui.Label({name: "hp", x: 0, y: "-3c", width: "20%", height: "3c"})` | `/ui label hp -x=0 -y=-3c -w=20% -h=3c` |
+| create | `ui.Label{name = "hp", x = 0, y = "-3c", width = "20%", height = "3c"}` | `new cairn.ui.Label({name: "hp", x: 0, y: "-3c", width: "20%", height: "3c"})` | `/ui label hp -x=0 -y=-3c -w=20% -h=3c` |
 | nest | `parent = box` or `box:add(lbl)` | `box.add(lbl)` | `-parent=box` |
 | set | `lbl:echo(t)`, `lbl.value = 3` | `lbl.echo(t)`, `lbl.value = 3` | `/ui set hp value=3`, `ui_set("hp","value",3)` |
 | events | `lbl:on("click", fn)` | `lbl.on("click", fn)` | `/ui on hp click=/heal` |
-| subclass | `ui.Gauge:extend()` | `class Bar extends wpmu.ui.Gauge {}` | a macro wrapping `/ui` |
+| subclass | `ui.Gauge:extend()` | `class Bar extends cairn.ui.Gauge {}` | a macro wrapping `/ui` |
 | delete | `lbl:delete()` | `lbl.dispose()` | `/ui delete hp` |
 
 ### 4.4 The Geyser adapter (`mudlet-compat/lib`, layer 3)
@@ -901,7 +1063,7 @@ library (13-ui-api.md); TF uses `/ui` (4.6).
   `parent`, `windowList`, `windows`, `type`, `hidden`, `auto_hidden`, `h_policy`, `h_stretch_factor`...)
   and Geyser's inheritance (`:new` copying class tables, chained metatables), so packages that
   subclass Geyser classes keep working.
-- Each Geyser object wraps a Cairn object (and so a `wpmu.ui` element). Fields set by methods patch the
+- Each Geyser object wraps a cairn.ui object (and so a `wpmu.ui` element). Fields set by methods patch the
   element; a package that writes a field and then calls `reposition()` works because `reposition`
   re-reads the fields.
 - `Geyser.Color` binds to `wpmu.color`; `Geyser.StyleSheet` to `ui/qss`.
@@ -935,13 +1097,46 @@ macros run on the engine loop with the event's fields as positional parameters a
 
 ### 4.7 Sizes (Go)
 
+Re-sized for the thin-library rule (2.14): what cairn.ui would otherwise compute is Go.
+
 | Item | Lines |
 |---|---|
 | element kinds table, generated bindings, TF `/ui` | 900 |
-| constraint grammar and per-head solve | 300 |
-| hbox/vbox, gauge orientations, label menus, live regions | 550 |
-| Adjustable lock styles, attach/detach, auto-save | 400 |
+| constraint grammar and per-head solve | 400 |
+| hbox/vbox stretch, gauge orientations and text, label menus, live regions | 700 |
+| docking, tabs, floating, resize and drag, hit-testing, z-order | 700 |
+| Adjustable lock styles, attach/detach, layout save and restore | 500 |
+| query and batch API (find, tree, layout, batch patch), change events, shared custom fields | 900 |
 | chat widget | 600 |
+| **total** | **about 4,700** (was 2,750) |
+
+### 4.8 Addon commands (owner ruling, implemented 2026-12-03)
+
+Mudlet 5.x lets a package put named commands on the client's menu and toolbar (`addCommand`,
+`removeCommand`, `enableCommand`, `disableCommand`, `setCommandChecked`, `setCommandPinned`,
+`setCommandIcon`, `setCommandTooltip`, `setCommandPulse`). Ours are **real**: they map to the
+client's toolbar and command palette (13-ui-api.md's Menubar items and verbs), for every language.
+
+- **Engine side (done).** `ui/wm.CommandSet`, one per world (`WM.Commands()`): each command has its
+  owner (the package, shown to the user), name, icon, tooltip, menu path, shortcut (checked: up to
+  four steps, one command per shortcut), surfaces (`menu`, `toolbar`), enabled, checked, pinned and
+  an attention pulse. A change raises the WM event `commands`; `Run(id)` delivers
+  `command:<id>:click` to the owner (Mudlet scripts get `sysCommandClicked` with the id); a
+  package's commands go when it unloads. The user can remove any command.
+- **Permission (done in perm, settings in the clients).** Capability `ui:commands`, decided per
+  **scope**, each `allow`, `ask` or `deny`: the user's own scripts (`commands_user`, default allow),
+  packages and extensions the user installed (`commands_installed`, default ask, once at install or
+  first use), packages a world or game delivered, CMCP-delivered included (`commands_world`, default
+  ask). A Deny policy always wins; an Ask answer is remembered like other grants. While the user has
+  not answered, the command exists but is hidden. The settings are in **Preferences > Scripting**
+  in the GUI, beside the script limits, and in wpmu with `/set commands_installed=ask` (every world)
+  or `/worldset <world> commands_world=deny` (one world). Details: 06-preferences-security.md, "Addon
+  commands".
+- **Front ends.** wpmu: `/commands` lists them with their owners, `/command <name or id>` runs
+  one, `/command remove <id>` removes one, and the command palette lists them. The GUI: a toolbar
+  strip and the palette (see the client's notes for what is drawn today).
+- **Not done**: Mudlet's own reserved shortcuts and clashes with key bindings (AddonCommand_spec's
+  remaining 10), icons by theme name.
 
 ---
 
@@ -985,9 +1180,13 @@ the caller is never re-entered.
 | string | string (UTF-8) | string (bytes; must be UTF-8 or it is an error) | string |
 | list | array | table with keys 1..n only | a JSON string (`json_get()` reads it) |
 | map | plain object (string keys) | table with any other keys (number keys become strings) | a JSON string |
-| function, userdata, element | error `unmarshallable` (elements pass by name) | same | n/a |
+| Go-backed object (element, command, trigger, room) | crosses as its Go ID; the receiving VM materialises its own wrapper (2.15); returned to the caller, it is the caller's original wrapper again | same | its name or ID |
+| function | error `unmarshallable`, unless exported or interop-registered: then a callable proxy that runs in its home VM | same | n/a |
 
-Copying, never sharing: the callee gets a deep copy. Cycles, depth over 32 or more than 1 MB of
+Plain values are copied, never shared: the callee gets a deep copy. **Objects are never copied or
+serialised**: they cross as IDs (above), and a change through either side's wrapper is the same
+change to the one Go object. Script-side fields on a wrapper are not shared unless they are shared
+custom fields (2.15); `_` fields stay in their VM. Cycles, depth over 32 or more than 1 MB of
 data are errors. Errors cross as values: the caller gets an error object `{code, message,
 package, name}` (`code` one of `not_found`, `denied`, `bad_args`, `busy`, `limit`, `failed`),
 raised in Lua and JS, `0` with `%{error}` set in TF.
@@ -1013,33 +1212,46 @@ Rough sizes in working days of one engineer with Claude.
 
 | Phase | Content | Size | Depends on |
 |---|---|---|---|
-| **P0 Mudlet 5.1.2** (needs the go-ahead) | U1 to U5 of 1.5: `mudlet-lua` 5.1.2 package, inventory +75 (the 7 missing `mmcp` stubs included), return shapes, the 5.x hooks as Lua shims, runner timeouts and fixtures, the four whole-file aborts fixed, 5.1.2 baseline recorded | 7 to 8 days | |
-| **P1 Native window model** | element kinds table, constraint grammar, hbox/vbox, gauge, adjustable lock styles, the Mudlet window registry naming into `wpmu.ui` (one namespace per world), generated bindings | 2.5 to 3 weeks | |
-| **P2 Layer 2 and the UI framework** | `std.*` helpers, the UI framework (Cairn or the chosen name), chat and gauge classes | 2 to 2.5 weeks | P1 |
+| **P0 Mudlet 5.1.2** (**done** 2026-12-03, 1.6) | U1 to U5 of 1.5: `mudlet-lua` 5.1.2 package, inventory +75 (the 7 missing `mmcp` stubs included), return shapes, the 5.x hooks, runner timeouts and fixtures, the four whole-file aborts fixed, 5.1.2 baseline recorded; addon commands (4.8) | done | |
+| **P1 Native window model** | element kinds table, constraint grammar, hbox/vbox stretch, gauge fill and text, docking/tabs/floating, resize and drag, hit-testing, z-order, adjustable lock styles, layout save and restore, the query and batch API, change events and shared custom fields (2.14, 2.15), the Mudlet window registry naming into `wpmu.ui` (one namespace per world), generated bindings. Re-sized for the thin-library rule: about 4,700 lines of Go (4.7) | 3.5 to 4.5 weeks | |
+| **P2 cairn core, Lua and JS together** | the wrapper machinery in both VMs (ID maps, proxies, `_` fields, lifetime errors), `cairn.ui` in Lua **and** JS with one shared test suite (about 300 to 500 lines each), the Lua helpers JS lacks no counterpart for, `wpmu-ui` renamed to the JS cairn with an alias for one release | 2 to 2.5 weeks | P1 |
 | **P3 Resolver** | `needs.lua` in `.wpk` manifests (11), install-record `needs` and `isolated` (pkg/mpkg `Record`), the resolver and `runtime.lock.json`, conflict offers, isolated states with the event bridge, package-manager reasons and overrides, Preferences explorer, `/lib` | 2 weeks | |
 | **P4 Verification harness** | two-state harness, fake head and clock, tree and state comparison, coverage hook, fuzzer for Geyser, corpus tooling, surface diff, `compat.json` | 5 to 6 weeks (in parallel with P5) | P0, P1 |
-| **P5 Geyser adapter (clean-room)** | spec writer's behaviour specs and probes; implementer's adapter over the UI framework; iterate to ✅ against 5.1.2 | 3 to 4 weeks | P2, P4 |
+| **P5 Geyser adapter** | spec writer's behaviour specs and probes; implementer's adapter over cairn.ui (Mudlet's source allowed as a reference, 2.11); iterate to ✅ against 5.1.2 | 3 to 4 weeks | P2, P4 |
 | **P6 Native text** | `wpmu.text` colour tags (and the GUIUtils adapter's cecho family), colour strip/convert, fuzzy, wrap, text tables; TF `/cecho` | 1.5 weeks | |
-| **P7 TF UI** | `/ui`, `ui_*`, binds, event macros | 1 week | P1 |
-| **P8 Cross-language calls** | export/call in three languages, marshalling, permissions, explorer listing | 1 to 1.5 weeks | |
+| **P7 TF UI and cairn-tf** | `/ui`, `ui_*`, binds, event macros; cairn-tf beyond the key bindings | 1 week | P1 |
+| **P8 Cross-language calls** | export/call in three languages, objects as IDs, callable proxies for exported functions, marshalling, permissions, explorer listing | 1 to 1.5 weeks | P2 |
 | **P9 Other lib adapters** | StringUtils, TableUtils, DateTime, DebugTools, IDManager, Other, GMCP, constants, GUIUtils, each to ✅ through P4's gates | 3 to 4 weeks | P4, P6 |
 | **P10 db** | `wpmu.db` query layer; `luasql.sqlite3` shim (Mudlet's DB.lua); DB adapter to ✅ | 2 weeks | P4 |
-| **P11 5.1.2 spec parity** | U6: what the new console, window, UI and item specs find in the abi | 2 to 3 weeks | P0 |
-| **P12 Mapper** | as designed in 14, plus 5.x additions; `speedwalk` native | 4 to 6 weeks | P1 |
+| **P11 5.1.2 spec parity** | the rest of U6: what the new console, wrap, command-line, window, UI and item specs find in the abi (about 860 failing tests in claimed areas after P0; 14, "Compatibility suite") | 2 to 3 weeks | P0 |
+| **P12 Mapper** | as designed in 14, plus 5.x additions; `speedwalk` native; the mapper UI as a cairn module in Lua and JS | 4 to 6 weeks | P1, P2 |
+| **P13 cairn packages** | `cairn.chat` and `cairn.gauges`, each in Lua **and** JS in this one phase, with their shared tests | 1.5 to 2 weeks | P2 |
 | optional | Go hooks to a Lua `abi` (2.3) | 3 to 4 weeks | not planned |
 
-Suggested order: P0, P1, P3 and P4 in parallel, P2, P5, then P6, P7, P8, P9, P10, P11, P12. Until a
+Suggested order: P0 (done), P1, P3 and P4 in parallel, P2, P5, then P6, P7, P8, P9, P10, P11, P12,
+P13. Every cairn module lands in Lua and JS in the same phase (2.13). Until a
 module reaches ✅ the resolver defaults to Mudlet's real module for it, so nothing regresses while
 the adapters are built: every world keeps working on Mudlet's library from day one of P3.
 
-## 7. Open decisions for the owner
+## 7. Owner decisions
 
-1. **Go-ahead for the 5.1.2 upgrade (P0).**
-2. **R5 wording** (2.12): accept, or change.
-3. **The UI framework's name** (4.3): Cairn (proposed), Trellis or Lattice, or another.
-4. **May the implementer read Mudlet's source when stuck?** (2.11). Legal (both GPL), but it weakens
-   "ours by design". Proposed: no; the escape is a new black-box probe or a question to the spec
-   writer.
+Decided 2026-12-03:
+
+1. **The 5.1.2 upgrade (P0)**: go; done (1.6).
+2. **R5 wording** (2.12): accepted, with the source-reading change; applied to 01-decisions.md.
+3. **The standard library's name**: **cairn**, for the whole family (Lua, JS, `cairn-tf`), not only
+   the UI framework (2.13).
+4. **May the implementer read Mudlet's source?** Yes, as a point of reference, preferring our own
+   design (2.11).
+9. **Speech to text** (`stt`): clean stubs for now; real support is being designed separately and
+   will be wired to them.
+10. **Addon commands**: real, on the toolbar and command palette, gated per scope, settings in
+    Preferences > Scripting and `/set`/`/worldset` (4.8).
+- Also: the object model and shared custom fields (2.15), thin libraries with rich query and batch
+  APIs (2.14), and objects crossing languages as IDs (5.3).
+
+Still open:
+
 5. **The ✅ bar** (2.9): accept the thresholds (100% specs, about 90% line coverage, zero diffs in
    100,000 fuzz sequences per module, clean corpus, empty or documented surface diff), or set others.
 6. **Corpus**: may we download and cache the top ~100 Mudlet-repo packages, GUIFlex and MDK for local
@@ -1049,11 +1261,12 @@ the adapters are built: every world keeps working on Mudlet's library from day o
    conflicting installs instead?
 8. **Geyser pixel getters on terminals**: with only a terminal attached, answer cells times the
    nominal 8x16 cell (proposed) or the terminal's reported pixel size?
-9. **Speech to text** (`stt`, 19 functions): never (proposed) or later.
-10. **Addon commands** (`addCommand` family): a toolbar and palette surface (proposed) or stubs.
 11. **Cross-language calls**: synchronous nested calls (proposed) or async only.
 12. **`db` sharing**: Mudlet's DB.lua and `wpmu.db` use the same SQLite file per world (proposed), or
     separate files.
+13. **The shared custom field limit** (2.15): 64 KiB of encoded data per object (proposed), or another.
+14. **`wpmu-ui` to cairn**: rename the JS library to `cairn` with a `wpmu-ui` alias for one release
+    (proposed, 2.1).
 
 Changed from the previous version of this document: the profile and slot settings
 (`lua_profile`, `lua_slot_*`) are gone, replaced by per-package needs, the resolver and the

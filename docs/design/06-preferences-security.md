@@ -74,6 +74,7 @@ Every field of squatClient's `config.Settings` today (`internal/config/types.go`
 | Scripting | Files | `scriptsDir`; `libDirs` | no |
 | Scripting | Languages | **new** TF: on; Lua: on; JavaScript: on (a language that is off loads nothing and its packages are listed as disabled) | yes |
 | Scripting | Errors | **new** show script errors: in the output (default) or in the log only | no |
+| Scripting | Addon commands | **new** who may add commands to the toolbar, menu and command palette, each allow / ask / deny: your own scripts (`commands_user`, allow), packages and extensions you installed (`commands_installed`, ask), packages a world or game delivered, CMCP ones included (`commands_world`, ask); beside the script limits | yes |
 | Packages | Installed | **new** list per world: name, kind (Mudlet, JS, CMCP pack), version, hash, signer, source, Disable, Remove, Roll back, Pin | yes |
 | Packages | Available, Updates, Sources | **new** the registry (11): search, recommended for this game, update badge; sources: WaypointMU registry (on), Mudlet package repository (later, behind a setting, off by default), developer folders; install from file (first release) | no |
 | Extensions | Installed | **new** list (built-ins `cmcp-0.2` and `object-editor` included), enable/disable, permissions, developer mode (load from a folder, reload on change); extensions ship as `.wpk` (tar + zstd) | enable per world |
@@ -299,6 +300,28 @@ Checks on every value:
 | preinstalled loaders per game host | none; a per-game "recommended packages" list the player installs |
 
 CMCP 0.3 JS packages differ: no prompt, because they cannot leave the sandbox; hash pinned per game origin (host:port), package id and version on first run; a changed hash for the same version is refused; a new version replaces the old. Game media keeps every Mudlet field, cached in the world's media folder, with `..` and absolute names refused. `Client.Map` downloads only when the player asks.
+
+## Addon commands: who may add toolbar and palette commands
+
+A package can put named commands on the client's toolbar, menu and command palette (Mudlet 5.x's
+`addCommand` family; the same for JS and TF; 16-standard-library.md, 4.8). They are useful, and they
+are also screen space and keyboard shortcuts a package takes from the user, so adding one is a
+permission, `ui:commands`, decided **per scope**:
+
+| Scope | Setting | Default | Meaning |
+|---|---|---|---|
+| Your own scripts | `commands_user` | allow | `/lua`, the world's script folder, your own TF and JS |
+| Installed packages and extensions | `commands_installed` | ask | asked once, at install or at the first `addCommand`; the answer is remembered as other grants are |
+| World and game packages | `commands_world` | ask | packages a world or game delivered (Client.GUI, CMCP), asked once per package and signer |
+
+Each is `allow`, `ask` or `deny`. A `deny` always wins, whatever was granted before. While the user
+has not answered an ask, the command exists but is hidden; denied, it is removed and the script is
+told why in the log. Where the settings live: **Preferences > Scripting > Addon commands** in the
+GUI, beside the script limits; in wpmu, `/set commands_installed=ask` for every world and
+`/worldset <world> commands_world=deny` for one (a world's own value wins, as with every per-world
+setting). Every command shows its owning package; the user can remove any command (the GUI's
+right-click on a toolbar button, `/command remove <id>` in wpmu), and a package's commands go when
+it is disabled or uninstalled. Shortcuts: a command cannot take a shortcut another command holds.
 
 ## Limits that stop a runaway package without stopping the game
 

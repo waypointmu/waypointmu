@@ -286,7 +286,7 @@ As decided in 06: the setting is `mudlet_push` in wpmu and "Mudlet packages the 
 ## 6. Telling our client from Mudlet
 
 - **`wpmu`** exists only on our client. `if wpmu then ... end` is the recommended check.
-- **`getMudletVersion()`** returns the Mudlet release our compat layer is tested against, in all its forms (`"string"`, `"table"`, `"major"`, ...), with no suffix so version parsers keep working: **4.22.0** now, the release tag the vendored `mudlet-lua` library is pinned to (an earlier draft said 5.1.0, which is no Mudlet release), updated each time we re-test against a newer Mudlet (Q-LUA1). Of the samples, only Duris calls it, guarded, for a bug-report line.
+- **`getMudletVersion()`** returns the Mudlet release our compat layer is tested against, in all its forms (`"string"`, `"table"`, `"major"`, ...), with no suffix so version parsers keep working: **5.1.2** now (4.22.0 until 2026-12-03), the release tag the vendored `mudlet-lua` library is pinned to, updated each time we re-test against a newer Mudlet (Q-LUA1). Of the samples, only Duris calls it, guarded, for a bug-report line.
 - **`getClientInfo()`** (ours, also on Mudlet through wpmucompat) returns `{name="WaypointMU", version, frontend="gui"|"tui"|"headless", mudlet="5.1.0"}`; `frontend` tells the WaypointMU Client (gui) from wpmu (tui, headless).
 - `getOS()` answers the real OS. The `mudlet` global table (`mudlet.key`, `mudlet.cursor`, ...) exists with Mudlet's names.
 

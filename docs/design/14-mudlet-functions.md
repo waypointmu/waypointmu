@@ -3,31 +3,38 @@
 Status: phase 1 implemented 2026-12-02; phase 2 (Mudlet's windows: miniconsoles, labels, gauges,
 user windows, Geyser) implemented 2026-12-02 (lang/lua/mudlet, ui/qss, front/tui); packages
 (phase 3: permanent items, the package manager, /package and /mudletrepo, limits, the system
-clipboard, window layouts) implemented 2026-12-03 (pkg/mpkg); the mapper is designed below, not
-implemented; owner review pending
+clipboard, window layouts) implemented 2026-12-03 (pkg/mpkg); upgraded to Mudlet 5.1.2 on
+2026-12-03 (the library, the inventory's 75 new entry points, addon commands, the 5.1.2 specs; see
+"Compatibility suite"); the mapper is designed below, not implemented; owner review pending
 
 Rulings R5 and R6 (01-decisions.md) shape this: Mudlet's own Lua library runs unmodified, loaded at
-run time from the `mudlet-lua` library (waypointmu-libs, pinned to the `Mudlet-4.22.0` release tag),
+run time from the `mudlet-lua` library (waypointmu-libs, pinned to the `Mudlet-5.1.2` release tag;
+mudlet-lua 5.1.2),
 and every function Mudlet implements in C++ is ours, a thin gopher-lua wrapper over the Client API
 that TF and JS share. This document lists every such function with its status and the Client API
 call it maps to, and records how phase 1 behaves. 07-lua-mudlet.md is the design it implements.
 
 ## Counting
 
-The inventory is generated from Mudlet 4.22.0's `TLuaInterpreter::initLuaGlobals`: every
-`lua_register` (570, including the text-to-speech and 3D-mapper ones behind build flags) plus the
-18 functions of the `mmcp` table, 588 in all. (07's "roughly 625" counted an older tree.)
-`toNativeSeparators`, which Mudlet installs separately, and the tables it sets (`mudlet`, `atcp`,
-`channel102`, `color_table`'s ANSI entries) are provided too and not counted.
+The inventory was generated from Mudlet 4.22.0's `TLuaInterpreter::initLuaGlobals` (every
+`lua_register`: 570, including the text-to-speech and 3D-mapper ones behind build flags, plus the
+`mmcp` table) and brought to **Mudlet 5.1.2**: 619 globals, the 25 `mmcp` fields and the 19 of the
+new `stt` table, **663 in all**. The 4.22 inventory had only 18 of the 25 `mmcp` fields (4.22.0
+already had all 25); the 7 missing (`accept`, `deny`, `peek`, `request`, `setDoNotDisturb`,
+`startServer`, `stopServer`) now have stubs like the others. The 75 rows added with the upgrade
+are listed in 16-standard-library.md, Appendix A. `toNativeSeparators`, which Mudlet installs
+separately, and the tables it sets (`mudlet`, `atcp`, `channel102`, `color_table`'s ANSI entries)
+are provided too and not counted.
 
 - **phase 1**: implemented (output, the line cursor, temp triggers, aliases and timers, events,
   GMCP, identity and time, files through vfs).
 - **phase 2**: implemented (Mudlet's windows: miniconsoles, labels, user windows, buffers, command
   lines, scroll boxes, text edits, borders, fonts and window sizes, links and popups; see "Phase 2:
   Mudlet's windows").
-- **later**: planned; a stub raises `<name>: not supported yet in WaypointMU (Mudlet compatibility
-  phase 2)`. The mapper, media, HTTP and sessions, permanent trees and packages, key bindings,
-  speech, MMCP.
+- **later**: planned; a stub raises `<name>: not supported yet in WaypointMU`. The mapper (with
+  5.x's environment kits, area graph and map menu items), media, HTTP and sessions, speech (text
+  to speech, and the `stt` table: speech to text is designed separately and its stubs will be
+  wired then), MMCP.
 - **never**: not offered; a stub raises `<name>: not available in WaypointMU (<reason>)`. Running
   programs (`spawn`), Mudlet internals, Discord.
 
@@ -93,8 +100,8 @@ The library is never compiled in (R6). Tests use a pinned copy in `lang/lua/mudl
   `/mudlet-lua/...` reads the library; anything else is refused ("path outside the Mudlet home").
   **Differs:** calls run on the loop synchronously (07 moves them to a worker while the coroutine
   yields); `io.popen`, `os.execute` and friends raise errors.
-- **Identity**: `getMudletVersion()` reports 4.22.0, the pinned release (07 said 5.1.0, a version
-  that does not exist upstream; the tag we test against is the honest answer); `getOS()` the real
+- **Identity**: `getMudletVersion()` reports 5.1.2, the pinned release (the tag we test against
+  is the honest answer); `getOS()` the real
   OS; `getMainWindowSize()` cells times cell size.
 
 ### gopher-lua differences the layer works around
@@ -150,7 +157,7 @@ callbacks; `Geyser.Gauge` is three labels (back, front sized to the value, text)
 `Geyser.MiniConsole`, `Geyser.UserWindow`, `Geyser.CommandLine`, `Geyser.ScrollBox`,
 `Geyser.TextEdit` and `Adjustable.Container` (labels for its title bar, menus and resize handles)
 run as written. Adjustable.Container's menu texts come from Mudlet's `translations/lua/mudlet-lua.json`
-(4.22.0, unmodified), which the library now ships; the layer shows the library's `translations/`
+(5.1.2, unmodified, with the `translated/` files), which the library ships; the layer shows the library's `translations/`
 folder read-only at `/translations`, where `loadTranslations`' first candidate (`../translations/lua`)
 finds it.
 
@@ -184,6 +191,39 @@ h1-h6 a(href) img(alt) tr td pre` and entities; other tags keep their text.
 | gauge | three labels as above | the front label's width rounds to whole cells (8 px) |
 | user window | a docked or floating panel with its title | a docked edge region, or a float after `moveWindow` |
 | padding, margins, cursors, tooltips | yes | ignored (tooltips: the label's `tip`, shown by focus) |
+
+### Mudlet 5.x additions (5.1.2)
+
+- **One name per window.** A label cannot share a name with any other window, nor another window
+  with a label's, with Mudlet 5.x's messages (`Host::create*`, `mudlet.nameTakenByOtherKind`).
+  Mudlet's registry lets a console and a plain window (scroll box, command line, text edit) share a
+  name; ours keeps one window per name and refuses that pair too. No creator silently replaces a
+  window of another kind any more (`createMiniConsole` over a scroll box and `createBuffer` over
+  anything used to).
+- **Accessibility.** `set/getLabelAccessibleName`, `...Role` (`button`, `text`, or decided by the
+  click callbacks; the getter also answers `graphic` and `animation`) and `...LiveRegion` (`off`,
+  `polite`, `assertive`) become the element's `label`, `role` and a new common `live` prop, so the
+  reader head says them.
+- **SVG transforms.** `setSvgRotation`, `setSvgShear`, `setSvgTint` and the four resets become the
+  label image props `imgRotate`, `imgShear`, `imgTint`: the GUI draws them, terminals ignore them.
+  Mudlet's 5.1.2 Geyser calls them from every label's right-click menu.
+- **Scrolling by lines.** `scrollUp` and `scrollDown` go through `scrollTo`, from the end when the
+  window follows new lines.
+- **Return shapes** (16, Appendix B): checked against 5.1.2's bodies; `scrollTo` returns nothing,
+  `getFgColor`/`getBgColor` read the character the selection starts at (the buffer's first once
+  deselected) and return nothing when there is none, `isAnsiFg/BgColor` refuse a bad selection or
+  colour, `getModulePath` of an unknown module answers `nil, "module doesn't exist"`, `cut([window])`
+  exists. `getLines` reads 5.x's way: `[from, to)` forward or downward when reversed, clipped to the
+  buffer (it used to allocate `|from - to|` entries).
+- **Runaways.** An alias that expands into itself and a trigger that feeds its own line stop at 50
+  levels (`scmMaxProcessingDepth`) with Mudlet's messages; nested calls into Lua deeper than 64
+  are refused (`lua.ErrNestedTooDeep`) instead of running gopher-lua's call stack out.
+- **Addon commands** (`addCommand` and 8 more): real, over the world's `wm.CommandSet` (toolbar,
+  menu, command palette), each command owned by the package that added it, gated by
+  `perm.UICommands` per scope (06, "Addon commands"). Activating one raises `sysCommandClicked`.
+- **Test mode.** `waitForEvent`, `pumpEvents` and `rearmLazyGlobals` work only in Mudlet's test
+  mode, as in Mudlet: `Options.TestMode` (os.getenv sees `MUDLET_TEST_MODE`) and `Options.Pump`, set
+  by the spec harness only. A world's script never blocks the loop.
 
 ### Approximations (all of them)
 
@@ -399,47 +439,159 @@ layout; the mapper's data calls still raise.
 
 ## Compatibility suite
 
-Mudlet's own specs (`src/mudlet-lua/tests`, unmodified, 24 files) run against the vendored library
-on our wrappers: `go test ./lang/lua/mudlet -run TestSpecs -v`. A small busted-compatible runner
-(ours) drives them with luassert 1.9.0 and say 1.4.1 (MIT, pinned in testdata). Each test's outcome
-is recorded in `testdata/spec-results.txt`; any change fails until reviewed and re-recorded with
+Mudlet's own specs (`src/mudlet-lua/tests` of the pinned release, unmodified, with their
+`fixtures/`) run against the vendored library on our wrappers: `go test ./lang/lua/mudlet -run
+TestSpecs -v`. A small busted-compatible runner (ours, `testdata/runner.lua`) drives them with
+luassert 1.9.0 and say 1.4.1 (MIT, pinned in testdata). The runner plans each file into steps
+(setup, each test, teardown) and the harness runs every step as its own call with a 10 s limit
+(`MUDLET_SPEC_TIMEOUT`) and its own memory budget, so a hung test fails alone. Files run one at a
+time (the heap budget is the process's). The spec file's chunk name is `/mudlet-lua/tests/<file>`,
+so fixtures are read beside it. The harness runs in Mudlet's test mode, with a package manager that
+consents to every install and without the UI change rate (its clock does not move).
+`MUDLET_SPECS=UI,Geyser*` runs some files and compares only their lines. Each test's outcome is
+recorded in `testdata/spec-results.txt`; any change fails until reviewed and re-recorded with
 `-update`.
 
-Phase-1 spec files: **313 pass, 9 fail, 8 pending** of 330 (phase 1 alone: 288, 34, 8).
+**Mudlet 5.1.2 (2026-12-03): 7,678 tests in 108 files: 3,058 pass, 4,382 fail, 5 errors, 233
+pending.** By area: phase 1 1,233 / 1,216 / 8; phase 2 (windows, consoles by name, wrapping,
+labels, Geyser) **1,639 / 864 / 37**; packages 60 / 404 / 8; areas not built yet (mapper, db,
+MXP/MSP/telnet, networking, media, speech to text, Discord, spawn) 126 / 1,903 / 180.
 
-| Spec file | Pass | Fail | Pending | Why the failures fail |
-|---|---|---|---|---|
-| Alias | 3 | 1 | 0 | `permAlias` (permanent aliases: later) |
-| DateTime | 2 | 0 | 0 | |
-| DebugTools | 5 | 4 | 0 | expect busted's own `core.lua` in the stack trace and its frame depth |
-| GMCP | 14 | 0 | 0 | |
-| GUIUtils | 95 | 2 | 1 | 2 are `closestColor` ties (iteration order, above); before phase 2: 74 / 23 |
-| IDManager | 15 | 0 | 7 | (the 7 pending are pending in Mudlet too) |
-| InsertTextNewline | 7 | 1 | 0 | `creplaceLine` then `cecho` inside a trigger (main console detail); before phase 2: 3 / 5 |
-| Miscallaneous | 4 | 0 | 0 | |
-| MudletBusted | 1 | 1 | 0 | expects the home path to contain "mudlet"; ours is `/profile` (design) |
-| Other | 44 | 0 | 0 | |
-| Regex | 21 | 0 | 0 | |
-| StringUtils | 35 | 0 | 0 | |
-| TableUtils | 64 | 0 | 0 | |
-| Trigger | 3 | 0 | 0 | |
+Against 4.22: every test that passed at 4.22 and still exists in 5.1.2's files passes (442 of 462;
+the other 20 were renamed or rewritten upstream: GUIUtils 1, Other 13, TextEdit 6). The first,
+untouched 5.1.2 trial (16, 1.4) had 2,167 / 3,796 / 303 with two files hanging and five aborting
+whole; the fixes that took it here: the runaway-recursion panic (Alias, Trigger), per-test calls
+(the heap-limit aborts of GUIUtils and TableUtils were the whole file measured as one call),
+`getLines` over the int range (ConsoleEdges ran the process out of memory), the 12 functions
+Mudlet's 5.1.2 Geyser needs (Adjustable.Container 0 to 233), addon commands, test mode, the package
+manager in the harness, Lua 5.1's error positions.
 
-Phase-2 spec files (Mudlet's windows and Geyser), before and after phase 2:
+Per file: 4.22 pass (when the file existed), then 5.1.2 pass, fail, pending, and the commonest
+causes of the failures ("stub: f" is a function not implemented; "assertion" a behaviour
+difference the spec checks; counts in brackets).
 
-| Spec file | Before (pass / fail) | After (pass / fail) | What still fails |
-|---|---|---|---|
-| UI | 6 / 55 | 59 / 2 | a nested-trigger capture group that needs Mudlet's self-test profile; `creplaceLine` then `cecho` in a trigger |
-| GeyserLabel | 0 / 6 | 6 / 0 | |
-| GeyserButton | 0 / 11 | 11 / 0 | |
-| GeyserAdjustableContainer | 0 / 6 | 6 / 0 | |
-| GeyserStyleSheet | 26 / 0 | 26 / 0 | |
-| TextEdit | 1 / 32 | 33 / 0 | |
-| TBufferOSC | 0 / 3 | 3 / 0 | |
-| **phase 2 total** | **33 / 113** | **144 / 2** | |
+Phase 1:
 
-The other files test later work: DB 3 / 71 (the database), KeyBinds 4 / 6 (key bindings; 0 / 10 before package handling added tempKey and killKey),
-Mapper 0 / 22 (the mapper, designed below). Across all 24 files: 464 pass, 110 fail, 8 pending
-(phase 1 alone: 324 pass, 250 fail).
+| Spec | 4.22 pass | Pass | Fail | Pending | Causes |
+|---|---|---|---|---|---|
+| AFreshProfile |  | 0 | 1 | 0 | stub: getCustomEnvColorTable (1) |
+| Alias | 3 | 34 | 48 | 0 | stub: permAlias (7); stub: tempComplexRegexTrigger (3); stub: getServerEncoding (2) |
+| CursorShapes |  | 4 | 1 | 0 | assertion (1) |
+| DateTime | 2 | 45 | 0 | 0 |  |
+| DebugTools | 5 | 19 | 4 | 0 | assertion (3); /mudlet-lua/tests/DebugTools_spec.lua:25: Function was never called wi (1) |
+| EnableDisableByName |  | 0 | 6 | 0 | stub: permSubstringTrigger (2); stub: permAlias (1); stub: permTimer (1) |
+| GMCP | 14 | 25 | 4 | 0 | stub: disconnect (3); stub: feedTelnet (1) |
+| GUIUtils | 95 | 324 | 46 | 0 | assertion (35); bad argument #3 to selectString (number expected, got string) (1); /mudlet-lua/tests/GUIUtils_spec.lua:1631: decho2cecho("<255,0,0>red<0, (1) |
+| HostApi |  | 7 | 7 | 0 | stub: getConfig (3); assertion (2); /mudlet-lua/tests/HostApi_spec.lua:158: miniconsole name 'hostSpecDock (1) |
+| IDManager | 15 | 127 | 5 | 0 | assertion (5) |
+| InsertTextNewline | 7 | 8 | 2 | 0 | assertion (1); /mudlet-lua/tests/InsertTextNewline_spec.lua:270: Line with 'REPLACED' (1) |
+| LuaApiContracts |  | 65 | 109 | 0 | /mudlet-lua/tests/LuaApiContracts_spec.lua:18: @/mudlet-lua/tests/LuaA (18); stub: getServerEncoding (15); assertion (9) |
+| LuaGlobal |  | 11 | 22 | 2 | attempt to index a non-table object(nil) with key 'open' (14); /mudlet-lua/tests/LuaGlobal_spec.lua:138: @/mudlet-lua/lua/LuaGlobal.l (1); /mudlet-lua/tests/LuaGlobal_spec.lua:146: @/mudlet-lua/lua/LuaGlobal.l (1) |
+| Miscallaneous | 4 | 14 | 223 | 3 | /mudlet-lua/tests/Miscallaneous_spec.lua:21: @/mudlet-lua/tests/Miscal (44); stub: findItems (18); stub: getServerEncoding (17) |
+| MudletBusted | 1 | 11 | 9 | 0 | assertion (9) |
+| MudletObjectsApi |  | 14 | 46 | 0 | stub: tempColorTrigger (18); /mudlet-lua/tests/MudletObjectsApi_spec.lua:21: got: @/mudlet-lua/test (5); /mudlet-lua/tests/MudletObjectsApi_spec.lua:31: got: @/mudlet-lua/test (5) |
+| Other | 44 | 161 | 204 | 1 | stub: getConfig (64); stub: permScript (22); assertion (17) |
+| Regex | 21 | 41 | 10 | 0 | assertion (9); stub: setConfig (1) |
+| ServerEncoding |  | 0 | 19 | 0 | stub: getServerEncoding (18); stub: getServerEncodingsList (1) |
+| StringUtils | 35 | 101 | 8 | 0 | lua callstack overflow (4); assertion (3); /mudlet-lua/tests/StringUtils_spec.lua:582: expression `lookup.x`:1: a (1) |
+| TBufferEncoding |  | 0 | 110 | 1 | stub: getServerEncoding (68); setup: feedTelnet: not supported yet in WaypointMU (33); stub: feedTelnet (6) |
+| TableUtils | 64 | 138 | 3 | 0 | assertion (1); spec: lua: heap growth limit exceeded (1); bad argument #2 to setmetatable (nil or table expected, got string) (1) |
+| TempItemOrder |  | 2 | 0 | 0 |  |
+| TriggerFlood |  | 0 | 19 | 0 | stub: getProfileStats (18); setup: getProfileStats: not supported yet in WaypointMU (1) |
+| Trigger | 3 | 82 | 310 | 1 | stub: tempComplexRegexTrigger (78); stub: tempAnsiColorTrigger (47); assertion (21) |
+
+Phase 2 (the areas this upgrade claims):
+
+| Spec | 4.22 pass | Pass | Fail | Pending | Causes |
+|---|---|---|---|---|---|
+| CommandLine |  | 0 | 37 | 0 | /mudlet-lua/tests/CommandLine_spec.lua:316: @/mudlet-lua/tests/Command (10); stub: printCmdLine (6); stub: getCmdLine (5) |
+| ConsoleClearByName |  | 2 | 17 | 0 | assertion (17) |
+| ConsoleClipboardByName |  | 1 | 43 | 0 | stub: getConsoleBufferSize (31); assertion (8); attempt to call a non-function object (2) |
+| ConsoleCursorByName |  | 6 | 18 | 0 | assertion (17); /mudlet-lua/tests/ConsoleCursorByName_spec.lua:225: 25 rows split, 25  (1) |
+| ConsoleCursorPastLineEnd |  | 0 | 5 | 0 | assertion (5) |
+| ConsoleEdges |  | 19 | 16 | 0 | assertion (14); /mudlet-lua/tests/ConsoleEdges_spec.lua:252: window "ceNoSuchElement"  (1); /mudlet-lua/tests/ConsoleEdges_spec.lua:582: miniconsole name 'ceDelet (1) |
+| ConsoleFontsByName |  | 8 | 21 | 0 | assertion (15); /mudlet-lua/tests/ConsoleFontsByName_spec.lua:49: getFontSize (3); stub: getCmdLine (2) |
+| ConsoleLinksByName |  | 12 | 41 | 0 | assertion (32); /mudlet-lua/tests/ConsoleLinksByName_spec.lua:61: echoLink (4); attempt to call a non-function object (4) |
+| ConsoleScrollByName |  | 9 | 18 | 0 | assertion (11); /mudlet-lua/tests/ConsoleScrollByName_spec.lua:29: enableScrollBar (4); stub: getConsoleBufferSize (2) |
+| ConsoleSelectionByName |  | 21 | 1 | 0 | assertion (1) |
+| ConsoleWrapByName |  | 4 | 28 | 0 | assertion (23); /mudlet-lua/tests/ConsoleWrapByName_spec.lua:25: enableTimeStamps (4); /mudlet-lua/tests/ConsoleWrapByName_spec.lua:318: main (1) |
+| ConsoleWrap |  | 5 | 36 | 0 | assertion (33); /mudlet-lua/tests/ConsoleWrap_spec.lua:255: line 2 is 303 characters w (1); /mudlet-lua/tests/ConsoleWrap_spec.lua:267: line 2 is 303 characters w (1) |
+| EmptyBufferOps |  | 3 | 35 | 0 | assertion (35) |
+| GeyserAdjustableContainer | 6 | 233 | 8 | 0 | assertion (5); /mudlet-lua/tests/GeyserAdjustableContainer_spec.lua:2560: the window  (1); /mudlet-lua/tests/GeyserAdjustableContainer_spec.lua:3902: the window  (1) |
+| GeyserButton | 11 | 31 | 0 | 0 |  |
+| GeyserColor |  | 29 | 0 | 0 |  |
+| GeyserCommandLine |  | 14 | 9 | 2 | stub: printCmdLine (6); assertion (2); stub: appendCmdLine (1) |
+| GeyserContainer |  | 123 | 4 | 7 | assertion (3); table: 0x5535440b63c0 (1) |
+| GeyserGauge |  | 61 | 29 | 0 | assertion (26); /mudlet-lua/tests/GeyserGauge_spec.lua:612: vertical gauge (1); /mudlet-lua/tests/GeyserGauge_spec.lua:672: (number) 6 (1) |
+| GeyserHBox |  | 26 | 2 | 0 | assertion (1); /mudlet-lua/tests/GeyserHBox_spec.lua:270: delete blew up (1) |
+| GeyserLabel | 6 | 308 | 33 | 6 | assertion (30); /mudlet-lua/tests/GeyserLabel_spec.lua:583: decho (1); /mudlet-lua/tests/GeyserLabel_spec.lua:826: Geyser.Label:echo(): could (1) |
+| GeyserMiniConsole |  | 68 | 11 | 1 | stub: printCmdLine (6); assertion (3); stub: getCmdLine (1) |
+| GeyserScrollBox |  | 27 | 1 | 2 | assertion (1) |
+| GeyserStyleSheet | 26 | 28 | 0 | 0 |  |
+| GeyserTextEdit |  | 21 | 0 | 1 |  |
+| GeyserUserWindow |  | 52 | 5 | 2 | assertion (5) |
+| GeyserVBox |  | 23 | 1 | 0 | assertion (1) |
+| GeyserWindow |  | 20 | 0 | 0 |  |
+| MainConsoleEcho |  | 5 | 4 | 0 | assertion (2); /mudlet-lua/tests/MainConsoleEcho_spec.lua:7: @/mudlet-lua/tests/MainC (1); stub: feedTelnet (1) |
+| MoveCursorPastEnd |  | 4 | 6 | 0 | assertion (6) |
+| ParentWindowChildren |  | 19 | 5 | 0 | assertion (3); /mudlet-lua/tests/ParentWindowChildren_spec.lua:113: miniconsole name  (1); /mudlet-lua/tests/ParentWindowChildren_spec.lua:240: miniconsole name  (1) |
+| ReversedSelection |  | 2 | 2 | 0 | assertion (2) |
+| ServerWrap |  | 0 | 28 | 0 | setup: getConfig: not supported yet in WaypointMU (28) |
+| SubConsoleEcho |  | 24 | 1 | 0 | assertion (1) |
+| SubConsoleGeometry |  | 6 | 2 | 0 | /mudlet-lua/tests/SubConsoleGeometry_spec.lua:93: opening a user windo (1); bad argument #1 to getUserWindowSize (string expected, got number) (1) |
+| TBufferOSC | 3 | 4 | 72 | 0 | assertion (39); setup: getServerEncoding: not supported yet in WaypointMU (19); stub: getConsoleBufferSize (5) |
+| TextEditSelection |  | 13 | 2 | 0 | assertion (2) |
+| TextEdit | 33 | 32 | 3 | 0 | assertion (3) |
+| UI | 59 | 361 | 301 | 16 | assertion (172); setup: /mudlet-lua/tests/UI_spec.lua:8413: mudlet-spec-buttons-1796212 (26); setup: disconnect: not supported yet in WaypointMU (18) |
+| WindowGeometry |  | 7 | 3 | 0 | assertion (1); /mudlet-lua/tests/WindowGeometry_spec.lua:118: sharing the dock area l (1); cannot perform concat operation between nil and string (1) |
+| WindowSize |  | 1 | 4 | 0 | stub: clearCmdLine (1); stub: tempButtonToolbar (1); setup: /mudlet-lua/tests/WindowSize_spec.lua:127: could not make the m (1) |
+| WindowVisible |  | 4 | 8 | 0 | assertion (5); stub: getConfig (2); /mudlet-lua/tests/WindowVisible_spec.lua:174: window "wvShared-1796212 (1) |
+| WrapIndentBounds |  | 1 | 3 | 0 | assertion (3) |
+| WrapWidth |  | 2 | 1 | 0 | assertion (1) |
+
+Packages:
+
+| Spec | 4.22 pass | Pass | Fail | Pending | Causes |
+|---|---|---|---|---|---|
+| Actions |  | 1 | 10 | 0 | setup: /mudlet-lua/tests/Actions_spec.lua:190: mudlet-spec-actions-179 (8); stub: findItems (1); assertion (1) |
+| AddonCommand |  | 37 | 10 | 0 | stub: getConfig (3); stub: permKey (2); /mudlet-lua/tests/AddonCommand_spec.lua:120: Ctrl+1 switches to the fi (1) |
+| KeyBinds | 4 | 7 | 30 | 0 | stub: getKeyCode (9); stub: permKey (7); assertion (3) |
+| Package |  | 15 | 337 | 8 | setup: /mudlet-lua/tests/Package_spec.lua:246: the install of the fixt (63); setup: /mudlet-lua/tests/Package_spec.lua:246: the install of the pack (45); /mudlet-lua/tests/Package_spec.lua:7618: /mudlet-lua/tests/Package_spe (39) |
+| TreeIndex |  | 0 | 12 | 0 | setup: /mudlet-lua/tests/TreeIndex_spec.lua:101: could not install the (12) |
+| TreeLinkage |  | 0 | 5 | 0 | stub: permSubstringTrigger (1); stub: permAlias (1); stub: permKey (1) |
+
+Not built (recorded, not counted against the upgrade): BeforeMapWidget 0/8/0, DB 100/317/0, Discord 0/0/59, GenericMapperEditGate 0/0/2, GenericMapperLabels 0/0/1, GenericMapperLines 0/0/1, GenericMapperMapLoad 0/0/1, GenericMapperMoves 0/0/2, GenericMapperStartMapping 0/0/1, GenericMapperSwedish 0/0/1, GenericMapperUtf8 0/0/1, GeyserMapper 12/12/3, MSP 0/30/0, MXPLinks 0/124/0, MXPTags 0/51/0, MXP 0/43/0, MapEnvironmentKit 0/8/0, MapFileAudit 0/23/0, MapStyle 0/18/0, MapSymbolPrivateUse 0/3/0, MapViewportLimits 0/8/0, Mapper 0/563/3, Media 5/221/10, MxpParsing 0/33/0, Networking 4/151/94, RoomDB 0/38/0, STT 4/34/0, Spawn 0/14/0, Telnet 1/178/1, zz_Mapper3DView 0/6/0, zz_MapperAreaGraph 0/20/0.
+
+**Why the claimed areas still fail** (the U6 work of 16, sized there at 2 to 3 weeks), grouped:
+
+- **Console model details** (ConsoleClear/Cursor/Clipboard/Fonts/Links/Scroll/Wrap*ByName,
+  EmptyBufferOps, MoveCursorPastEnd, WrapIndentBounds, ReversedSelection, MainConsoleEcho): Mudlet
+  5.x pins down edge behaviour of the per-window buffers (cursor past the line end, an empty buffer,
+  wrap indents against the width, links on the selection, timestamps, buffer size limits) that our
+  console model answers differently or not at all (`getConsoleBufferSize`, `getTimestamp`,
+  `enableScrollBar`'s 5.x arguments). Real gaps, all in `lang/lua/mudlet/console.go`.
+- **Wrapping** (ConsoleWrap, ConsoleWrapByName, ServerWrap): 5.x wraps at the window's character
+  width with hanging indents in the buffer; ours keeps logical lines and leaves wrapping to the head
+  (documented approximation, 16 4.1); ServerWrap's setup needs `getConfig`.
+- **Command lines** (CommandLine, GeyserCommandLine, GeyserMiniConsole's command line):
+  `printCmdLine`, `getCmdLine`, `appendCmdLine`, `clearCmdLine` are stubs (head input is not
+  scriptable yet).
+- **UI** (361 / 301): the larger part is console model and wrap details as above; then setups that
+  need `disconnect` and toolbar buttons (`tempButtonToolbar`), and pixel values from Qt (font
+  metrics, size hints) that our cell model answers in cells times 8 x 16.
+- **Geyser** (GeyserLabel 308 / 33, Gauge 61 / 29, Adjustable.Container 233 / 8, UserWindow,
+  Container, HBox/VBox): mostly Qt pixel values (label size hints, gauge text placement, font
+  metrics) and stylesheet details; Adjustable.Container's remaining 8 are window-layout restore and
+  docking geometry. GeyserButton, GeyserColor, GeyserStyleSheet, GeyserTextEdit, GeyserWindow pass
+  whole.
+- **Window queries** (WindowGeometry, WindowSize, WindowVisible, ParentWindowChildren,
+  SubConsoleGeometry): geometry of docked user windows and of children after their parent hides,
+  which our window manager does not report back to the layer; `getConfig` in setups.
+- **Phase-1 stubs that 5.x specs lean on**: `getServerEncoding` (TBufferEncoding, ServerEncoding,
+  TBufferOSC setup), `feedTelnet`, `tempComplexRegexTrigger`, `tempAnsiColorTrigger`,
+  `tempColorTrigger`, `perm*` items, `getConfig`/`setConfig`, `getProfileStats` (TriggerFlood),
+  `findItems`; and gopher-lua differences: VM errors keep the chunk name's `@` and DebugTools
+  expects busted's own frames.
 
 ## The mapper (design; not implemented)
 
