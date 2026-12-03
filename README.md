@@ -25,7 +25,7 @@ squatClientDaemon and squatClient are being retired in favour of this engine, th
   - [00 Overview](docs/design/00-overview.md) and [01 Decisions](docs/design/01-decisions.md) (the authority when documents disagree)
   - [02 Concurrency](docs/design/02-concurrency.md), [03 Go Client API](docs/design/03-go-client-api.md), [04 Widget and display standard](docs/design/04-widget-display-standard.md), [05 Forwarding](docs/design/05-forwarding.md)
   - [06 Preferences and security](docs/design/06-preferences-security.md), [07 Lua and Mudlet](docs/design/07-lua-mudlet.md), [08 TF split](docs/design/08-tf-split.md)
-  - [09 CMCP 0.3](docs/design/09-cmcp-0.3.md), [10 MXP and Pueblo](docs/design/10-mxp-pueblo.md), [11 Package repository](docs/design/11-package-repository.md), [12 Reusing squatClient](docs/design/12-squatclient-reuse.md), [15 Web (WebAssembly)](docs/design/15-web.md)
+  - [09 CMCP 0.3](docs/design/09-cmcp-0.3.md), [10 MXP and Pueblo](docs/design/10-mxp-pueblo.md), [11 Package repository](docs/design/11-package-repository.md), [12 Reusing squatClient](docs/design/12-squatclient-reuse.md), [15 Web (WebAssembly)](docs/design/15-web.md), [16 Standard library](docs/design/16-standard-library.md)
 
 ## Building
 
