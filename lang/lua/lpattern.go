@@ -5,7 +5,7 @@ package lua
 import (
 	"bytes"
 
-	glua "github.com/yuin/gopher-lua"
+	glua "github.com/itsnotyoutoday/gopher-lua"
 )
 
 // Lua 5.1's pattern matching (lstrlib.c), for string.find, string.match, string.gmatch and
@@ -15,7 +15,7 @@ import (
 // the same results, captures and error messages. Install puts the four functions in a string table.
 
 const (
-	patMaxCaptures  = 32
+	patMaxCaptures   = 32
 	patCapUnfinished = -1
 	patCapPosition   = -2
 	patMaxDepth      = 5000 // recursion guard (Lua 5.1 relies on the C stack)

@@ -3,7 +3,7 @@ package lua
 import (
 	"fmt"
 
-	glua "github.com/yuin/gopher-lua"
+	glua "github.com/itsnotyoutoday/gopher-lua"
 )
 
 // knownEvents are the names wpmu.on accepts.

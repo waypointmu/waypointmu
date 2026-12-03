@@ -5,8 +5,8 @@ package mudlet
 import (
 	"strings"
 
+	glua "github.com/itsnotyoutoday/gopher-lua"
 	"github.com/itsnotyoutoday/waypointmu/lang/lua"
-	glua "github.com/yuin/gopher-lua"
 )
 
 // status of a Mudlet C++ function in this layer.

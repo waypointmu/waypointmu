@@ -10,9 +10,9 @@ import (
 	"strconv"
 	"strings"
 
+	glua "github.com/itsnotyoutoday/gopher-lua"
 	"github.com/itsnotyoutoday/waypointmu/lang/lua"
 	"github.com/itsnotyoutoday/waypointmu/vfs"
-	glua "github.com/yuin/gopher-lua"
 )
 
 // Files: Mudlet scripts reach files only through the world's vfs area (07-lua-mudlet.md, "The

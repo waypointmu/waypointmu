@@ -4,7 +4,7 @@ import (
 	"strings"
 	"time"
 
-	glua "github.com/yuin/gopher-lua"
+	glua "github.com/itsnotyoutoday/gopher-lua"
 )
 
 // safeBase lists the base-library globals copied into every script environment.

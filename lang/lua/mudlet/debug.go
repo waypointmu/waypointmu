@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	glua "github.com/yuin/gopher-lua"
+	glua "github.com/itsnotyoutoday/gopher-lua"
 )
 
 // traceback is debug.traceback in Lua 5.1's shape: one line per stack level, starting at the

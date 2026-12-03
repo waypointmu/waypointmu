@@ -12,9 +12,9 @@ import (
 	"sync"
 	"time"
 
+	glua "github.com/itsnotyoutoday/gopher-lua"
 	"github.com/itsnotyoutoday/waypointmu/store"
 	"github.com/itsnotyoutoday/waypointmu/vfs"
-	glua "github.com/yuin/gopher-lua"
 )
 
 // luasql.sqlite3: LuaSQL 2.6.0's SQLite driver (the version Mudlet 5.1.2 bundles, which its DB.lua

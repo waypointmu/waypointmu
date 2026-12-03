@@ -13,7 +13,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	glua "github.com/yuin/gopher-lua"
+	glua "github.com/itsnotyoutoday/gopher-lua"
 )
 
 // yajl: lua-yajl's to_value and to_string (Mudlet's JSON module) on encoding/json. JSON null

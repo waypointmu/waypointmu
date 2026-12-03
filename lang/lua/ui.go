@@ -3,7 +3,7 @@ package lua
 import (
 	"maps"
 
-	glua "github.com/yuin/gopher-lua"
+	glua "github.com/itsnotyoutoday/gopher-lua"
 )
 
 // wpmu.ui: windows and panels a script opens on demand. The runtime only keeps them as data (the variable

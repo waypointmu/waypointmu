@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
+	glua "github.com/itsnotyoutoday/gopher-lua"
 	"github.com/itsnotyoutoday/waypointmu/pkg/itemtree"
-	glua "github.com/yuin/gopher-lua"
 )
 
 // ItemTreeHost is the optional part of the Host behind wpmu.items: a world's persistent item

@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"time"
 
-	glua "github.com/yuin/gopher-lua"
+	glua "github.com/itsnotyoutoday/gopher-lua"
 )
 
 // Script control new in Mudlet 5.x: waitForEvent, pumpEvents and rearmLazyGlobals. Mudlet offers

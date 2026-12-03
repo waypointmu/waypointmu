@@ -37,9 +37,9 @@ type fakeHost struct {
 	logs   []string
 	queue  []*sched
 	seq    int
-	conf   *fakeConf // settings and the input line (fakehost_conf_test.go)
+	conf   *fakeConf   // settings and the input line (fakehost_conf_test.go)
 	sess   fakeSession // the game session (fakesession_test.go)
-	net    *fakeNet  // HTTP (httpfixture_test.go); nil: every request fails as unavailable
+	net    *fakeNet    // HTTP (httpfixture_test.go); nil: every request fails as unavailable
 }
 
 func newFakeHost() *fakeHost {
@@ -69,8 +69,8 @@ func (h *fakeHost) HTTP(world, owner string, req fetch.Request, progress func(fe
 	}
 	h.net.do(world, owner, req, progress, done)
 }
-func (h *fakeHost) ListScripts() ([]string, error)         { return nil, nil }
-func (h *fakeHost) RunTF(world, line string) error         { return nil }
+func (h *fakeHost) ListScripts() ([]string, error) { return nil, nil }
+func (h *fakeHost) RunTF(world, line string) error { return nil }
 func (h *fakeHost) SendGMCP(_ string, pkg, data string) error {
 	if !h.sess.connected {
 		return errNotConnected

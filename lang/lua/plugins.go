@@ -9,7 +9,7 @@ import (
 	"sort"
 	"strings"
 
-	glua "github.com/yuin/gopher-lua"
+	glua "github.com/itsnotyoutoday/gopher-lua"
 )
 
 // Manifest is the optional plugin.json of a directory plugin.

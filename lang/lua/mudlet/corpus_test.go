@@ -41,6 +41,7 @@ import (
 	"testing"
 	"time"
 
+	glua "github.com/itsnotyoutoday/gopher-lua"
 	"github.com/itsnotyoutoday/waypointmu/core"
 	"github.com/itsnotyoutoday/waypointmu/lang/lua"
 	"github.com/itsnotyoutoday/waypointmu/pkg/mpkg"
@@ -48,7 +49,6 @@ import (
 	"github.com/itsnotyoutoday/waypointmu/ui"
 	"github.com/itsnotyoutoday/waypointmu/ui/wm"
 	"github.com/itsnotyoutoday/waypointmu/vfs"
-	glua "github.com/yuin/gopher-lua"
 )
 
 var corpusPin = flag.Bool("corpus.pin", false, "write the sha256 of downloads into testdata/corpus/packages.json where it is empty")

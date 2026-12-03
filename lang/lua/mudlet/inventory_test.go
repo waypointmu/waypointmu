@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	glua "github.com/yuin/gopher-lua"
+	glua "github.com/itsnotyoutoday/gopher-lua"
 )
 
 const inventoryDoc = "../../../docs/design/14-mudlet-functions.md"

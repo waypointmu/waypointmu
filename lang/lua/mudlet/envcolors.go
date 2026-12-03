@@ -2,7 +2,7 @@
 
 package mudlet
 
-import glua "github.com/yuin/gopher-lua"
+import glua "github.com/itsnotyoutoday/gopher-lua"
 
 // getCustomEnvColorTable (TLuaInterpreter::getCustomEnvColorTable): the map's custom environment
 // colours. A new Mudlet profile's map starts with environments 257 to 272 as the profile's 16
