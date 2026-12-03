@@ -27,6 +27,7 @@ type Emoji struct {
 	Tags     []string
 	Skin     bool   // takes a skin-tone modifier
 	Name     string // the Unicode name, lower case
+	Version  string // the Unicode version that added it ("" when unknown: treat as the newest)
 }
 
 // Match is a shortcode found by Complete.
@@ -58,6 +59,9 @@ func load() {
 				continue
 			}
 			e := Emoji{Char: f[0], Category: f[1], Codes: split(f[2]), Tags: split(f[3]), Skin: f[4] == "1", Name: f[5]}
+			if len(f) > 6 {
+				e.Version = f[6]
+			}
 			i := len(all)
 			all = append(all, e)
 			for _, c := range e.Codes {

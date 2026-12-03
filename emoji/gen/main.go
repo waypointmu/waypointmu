@@ -6,7 +6,8 @@
 //	go run ./emoji/gen -in /path/to/emoji.json
 //
 // One line per emoji, tab-separated: emoji, category, shortcodes (comma-separated), tags
-// (comma-separated), "1" when it takes a skin tone, description.
+// (comma-separated), "1" when it takes a skin tone, description, the Unicode version that added it
+// ("" when gemoji does not say: the newest).
 package main
 
 import (
@@ -24,6 +25,7 @@ type entry struct {
 	Aliases     []string `json:"aliases"`
 	Tags        []string `json:"tags"`
 	SkinTones   bool     `json:"skin_tones"`
+	Unicode     string   `json:"unicode_version"`
 }
 
 func main() {
@@ -53,8 +55,8 @@ func main() {
 		for _, t := range e.Tags {
 			tags = append(tags, item.Replace(t))
 		}
-		fmt.Fprintf(&sb, "%s\t%s\t%s\t%s\t%s\t%s\n", e.Emoji, e.Category, strings.Join(e.Aliases, ","),
-			strings.Join(tags, ","), skin, field.Replace(e.Description))
+		fmt.Fprintf(&sb, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", e.Emoji, e.Category, strings.Join(e.Aliases, ","),
+			strings.Join(tags, ","), skin, field.Replace(e.Description), e.Unicode)
 	}
 	if err := os.WriteFile(*out, []byte(sb.String()), 0o644); err != nil {
 		fail(err)

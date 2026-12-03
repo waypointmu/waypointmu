@@ -113,6 +113,30 @@ literal text. When the game negotiates UTF-8 later, the button turns on.
 - The terminal shows the emoji if it can (`wpmu.supports("text.emoji")`); the conversion does not
   depend on that, only on the world's charset.
 
+**Picker, second version (owner feedback).** The panel is a modal box centred over the output:
+about 60% of the width and 50% of the height, at least 48 x 14 and at most 100 x 30, the full width
+under 50 columns, and never taller than the output area. Inside: the title with emojitype's state, a
+search field, the category row (Recent, Auto, the nine categories; scrolled to keep the current one
+in view), a note row, the grid of fixed three-column cells (two for the glyph, one blank), a preview
+line (emoji, `:shortcode:`, name, page n/m on the rule above) and the keys in the bottom border.
+PgUp/PgDn page. Every cell of the box is painted and every row is clipped to its inside; the screen
+is repainted in full when the box changes or closes, so a glyph a terminal drew wider than measured
+leaves nothing behind. Widths come from one function, `emoji.Width`/`emoji.RuneWidth` (wpmu's
+`ui.RuneWidth` is now that function): emoji presentation, VS16, ZWJ, skin-tone, keycap and flag
+sequences are two columns; text-default emoji (☺, ⚠ without VS16) one. The grid shows only
+`emoji.GridSafe` emoji: one character with emoji presentation, no newer than `emoji_max_version`
+(default 13.0, which common terminal fonts cover); `emoji_picker_all=on` shows everything. The data
+gained a seventh column, the Unicode version.
+
+**Live suggestions in wpmu (owner addition).** With emojitype on in a UTF-8 world, `:` plus two
+shortcode characters as a word of its own (not at the line's start, not in a /command) opens a list
+of up to eight matches just above the input line, anchored at the word: emoji, `:shortcode:`, name,
+ranked by `emoji.Suggest` (exact shortcode, then recent emoji, then the table's order), which is the
+ranking the WaypointMU Client's popup follows. Up/Down choose, Tab or Enter insert (Enter does not
+send), Escape closes and keeps the text (the list stays closed for that word), typing filters, a
+blank closes. It never takes the cursor or a key while closed; its last row is the hint
+"↑↓ choose · Tab insert · Esc keep text".
+
 ### A5. Typed emoticons (owner addition)
 
 With `emojitype` on (off by default), a typed emoticon becomes an emoji when you type the space
@@ -123,6 +147,8 @@ after it: `:)` 🙂, `:-)` 🙂, `:(` 🙁, `:D` 😄, `;)` 😉, `:P` 😛, `:O
 - never in a line that starts with the command character (`/`);
 - never at the very start of the line (`:` starts a pose and `;` a semipose on MUSH-likes);
 - Backspace right after a conversion restores what you typed (as Slack does);
+- a complete `:shortcode:` converts the same way when its closing colon is typed (`emoji.ShortcodeAt`;
+  the WaypointMU Client converts it whenever emoji are on, A3);
 - only keystrokes in the input bar: a paste, a script, a macro, history and the send path never
   convert. The conversion happens on the space you type, never on Enter, so a line is never changed
   as it is sent and every conversion can be undone.
