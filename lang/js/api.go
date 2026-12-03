@@ -155,7 +155,8 @@ const put = (path, fn) => { const ps = path.split("."); let o = wpmu; for (let i
 		}
 		fmt.Fprintf(&b, "put(%q, %s(%q));\n", e.Path, mk, e.Path)
 	}
-	b.WriteString(`Object.defineProperty(globalThis, "wpmu", { value: wpmu, writable: false, enumerable: false });
+	b.WriteString(`{ const f = host("front", "[]"); if (f !== undefined && f !== null && f !== "") Object.defineProperty(wpmu, "front", { value: dec(f), enumerable: true }); }
+Object.defineProperty(globalThis, "wpmu", { value: wpmu, writable: false, enumerable: false });
 globalThis.__wpmu_fire = (id, args) => { const f = cbs.get(id); if (!f) return undefined; const r = f(...JSON.parse(args)); return r === undefined ? undefined : JSON.stringify(r); };
 globalThis.__wpmu_drop = (id) => { cbs.delete(id); };
 globalThis.__wpmu_settle = (id, ok, payload) => {
@@ -320,6 +321,13 @@ const (
 
 func init() {
 	syncFns = map[string]syncFn{
+		// front is wpmu.front, read once by the prelude ("" leaves it undefined)
+		"front": func(r *Realm, _ args) (any, error) {
+			if r.rt.rs.o.Front == "" {
+				return nil, nil
+			}
+			return r.rt.rs.o.Front, nil
+		},
 		"display": func(r *Realm, _ args) (any, error) {
 			if r.rt.rs.o.Display == nil {
 				return display.Caps{}, nil

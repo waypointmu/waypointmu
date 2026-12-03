@@ -75,7 +75,7 @@ type sess struct {
 	enabled   bool
 	supports  supports
 	mergeKeys map[string]bool
-	claims    map[string]func(Message) // session claims (ClaimSession)
+	claims    map[string]*sessClaim // session claims (ClaimSession)
 }
 
 // New returns an empty State.

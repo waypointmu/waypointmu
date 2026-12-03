@@ -18,6 +18,9 @@ func (r *Runtime) buildAPI(so *scriptEnv) *glua.LTable {
 	L := r.L
 	sq := L.CreateTable(0, 24)
 	fn := func(name string, f glua.LGFunction) { sq.RawSetString(name, L.NewFunction(f)) }
+	if r.opts.Front != "" {
+		sq.RawSetString("front", glua.LString(r.opts.Front)) // "gui" or "tui" (Options.Front)
+	}
 
 	// worldArg resolves the target world: explicit argument idx, else the
 	// world of the current call.

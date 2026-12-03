@@ -60,11 +60,14 @@ type Options struct {
 	UI       *ui.Trees
 	Perm     *perm.Manager
 	Events   EventBus // nil = a bus local to this binding
-	Session  func(world string) string
-	Display  func(world string) display.Caps
-	Storage  func(p perm.Principal) (Storage, error)
-	Fetch    func(p perm.Principal) *fetch.Client
-	Log      func(level, pkg, text string)
+	// Front is the front end scripts run under, wpmu.front: "gui" (the WaypointMU Client) or
+	// "tui" (wpmu); "" leaves it undefined.
+	Front   string
+	Session func(world string) string
+	Display func(world string) display.Caps
+	Storage func(p perm.Principal) (Storage, error)
+	Fetch   func(p perm.Principal) *fetch.Client
+	Log     func(level, pkg, text string)
 	// TF runs one line of TinyFugue in a world (wpmu.tf.eval); nil when the host has no TF.
 	TF func(world, code string) error
 

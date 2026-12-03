@@ -42,21 +42,28 @@ func (s *State) ClaimSession(session, prefix string, h func(Message)) (release f
 		}
 	}
 	if x.claims == nil {
-		x.claims = map[string]func(Message){}
+		x.claims = map[string]*sessClaim{}
 	}
-	x.claims[prefix] = h
+	c := &sessClaim{h: h}
+	x.claims[prefix] = c
+	// release removes this claim only: not a later claim of the same prefix, and not one in the
+	// session's next connection (the session was dropped and made again since), which belongs to
+	// the extension that runs there now
 	return func() {
-		if y := s.sessions[session]; y != nil {
-			delete(y.claims, prefix)
+		if x.claims[prefix] == c {
+			delete(x.claims, prefix)
 		}
 	}, nil
 }
 
+// sessClaim is one session claim (its identity is what release checks).
+type sessClaim struct{ h func(Message) }
+
 func (s *State) claimFor(session, pkg string) func(Message) {
 	if x := s.sessions[session]; x != nil {
-		for p, h := range x.claims {
+		for p, c := range x.claims {
 			if Covers(p, pkg) {
-				return h
+				return c.h
 			}
 		}
 	}

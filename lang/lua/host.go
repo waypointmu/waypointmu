@@ -133,6 +133,9 @@ type Options struct {
 	// OnVar, if set, is called after a variable is set or deleted (value nil), by a script or from Go.
 	// It runs on the engine loop, inside the call that changed the variable.
 	OnVar func(name string, value any)
+	// Front is the front end the scripts run under, wpmu.front: "gui" (the WaypointMU Client) or
+	// "tui" (wpmu); "" leaves wpmu.front nil.
+	Front string
 }
 
 func (o Options) withDefaults() Options {

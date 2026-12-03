@@ -104,9 +104,37 @@ Overridable today: `layout`, `localEcho`, `soundMuted`, `cmcp` version, `devHttp
 
 Today's top-level `localEcho`, `soundMuted`, `layout`, `cmcp` and `devHttp` move under `overrides` on first load; old builds ignore the new key.
 
+## Where the files are: one folder, ~/.wpmu, for both clients
+
+wpmu and the WaypointMU Client share one folder, `~/.wpmu`, the way two programs of one vendor share a folder with differently named config files (owner's decision, 2026-12-02). What both use is shared; each client's own settings have their own file.
+
+| Path | Used by | What it is |
+|---|---|---|
+| `~/.wpmu/libs/`, `~/.wpmu/libs.lock` | both | the downloaded script libraries (tf-lib, cmcp-0.2, wpmu-ui, mudlet-lua), signed releases checked against the registry |
+| `~/.wpmu/libs.declined` | both | "not now" at the first-run library prompt (either client asks again only from its menu or `/fetch_libs`) |
+| `~/.wpmu/cache/` | both | download, fetch and compiled-script caches |
+| `~/.wpmu/cmcp/` | both | CMCP definitions and packs kept per game |
+| `~/.wpmu/lua/`, `~/.wpmu/js/` | both | the person's Lua and JavaScript scripts (`/loadlua`, `/loadjs`) |
+| `~/.wpmu/worlds.tf` | both | **the world list**, in TinyFugue's `/saveworld` format (below) |
+| `~/.wpmurc` | both | the shared WaypointMU startup file (TF commands) |
+| `~/.tfrc` | wpmu only | TinyFugue's startup file, read by wpmu before `~/.wpmurc`; the GUI never reads it |
+| `~/.wpmu/worldsets.tf` | wpmu only | `/worldset` per-world values |
+| `~/.wpmu/grants.tf` | wpmu only | wpmu's remembered permission grants |
+| `~/.wpmu/client.json` | GUI only | the WaypointMU Client's settings: window, panes, theme, input and screen heights, every Preferences tab, squatters, and the client's own fields of each world (group, notes, login template, layout, overrides), keyed by the world's TF name |
+| `~/.wpmu/clientrc` | GUI only | the GUI's own startup file, read after `~/.wpmurc`; created on the first start as a commented template |
+| `~/.wpmu/client-history/` | GUI only | each world's command history (`<key>.ndjson`) |
+| `~/.wpmu/client-grants.json` | GUI only | the GUI's remembered permission grants |
+| OS keychain | GUI | world passwords (service `com.itsnotyoutoday.waypointmu`); never in any of these files |
+
+**Startup files.** wpmu reads `~/.tfrc`, then `~/.wpmurc` (unchanged). The WaypointMU Client reads `~/.wpmurc`, then `~/.wpmu/clientrc`, and never `~/.tfrc`; a person who wants their TinyFugue settings in the GUI puts `/load ~/.tfrc` in `clientrc`. Both clients set the read-only TF variable `wpmu_front` before any startup file loads: `tui` in wpmu, `gui` in the WaypointMU Client (waypointmu `lang/tf.SetFront`; a `/set` or `/unset` is undone with a warning). Lua and JavaScript see the same value as `wpmu.front`. Stock TinyFugue leaves it unset, so a block in `~/.wpmurc` guarded by `/if (wpmu_front =~ "gui") ... /endif` runs only in the GUI and is skipped by TinyFugue.
+
+**The world list is TinyFugue.** `~/.wpmu/worlds.tf` holds one `/test addworld(...)` line per world, exactly what `/saveworld` writes, so wpmu loads and saves it with its own interpreter and a person edits it as any TF world file. It carries what TinyFugue knows of a world (name, type, host, port, character, TLS). A world added in either client shows up in the other: the GUI reads the file again when it changes. TF format was chosen over JSON because wpmu, the TinyFugue-compatible client, then needs no second world store and `/saveworld` keeps working; the GUI's richer fields go to `client.json` keyed by the TF world name, so a `/saveworld` from wpmu loses none of them. The GUI never writes a password into `worlds.tf` (its passwords are in the keychain); a password wpmu put there is kept when the GUI rewrites the file, and used when the GUI connects that world. A world's TF name is its display name with blanks and characters TF macros cannot quote replaced by `_`.
+
+**Migration.** On its first start with no `client.json`, the WaypointMU Client reads its earlier folder (`<OS config dir>/WaypointMU`), or else squatClient's (`<OS config dir>/SquatClient`), once, never changing either: settings, window, squatters and worlds go into `client.json` and `worlds.tf`, and each world's history into `client-history/`.
+
 ## wpmu: the rc file is the preferences window
 
-wpmu (today's gtf) reads `~/.tfrc`, then `~/.wpmurc` (for wpmu-only lines a real TinyFugue would reject). If `~/.wpmurc` is missing and `~/.gtfrc` exists, wpmu reads `~/.gtfrc` instead and prints one notice suggesting the rename. On first start, if `~/.wpmu/` is missing and `~/.gtf/` exists, it is copied (never moved).
+wpmu (today's gtf) reads `~/.tfrc`, then `~/.wpmurc` (for lines a real TinyFugue would reject; `~/.wpmurc` is also read by the WaypointMU Client, so a GUI-only or wpmu-only block is guarded with `wpmu_front`, see "Where the files are"). If `~/.wpmurc` is missing and `~/.gtfrc` exists, wpmu reads `~/.gtfrc` instead and prints one notice suggesting the rename. On first start, if `~/.wpmu/` is missing and `~/.gtf/` exists, it is copied (never moved).
 
 Every setting is a TF variable set with `/set` or a command. Real TinyFugue names are used where TF has the concept; gtf's existing `cmcp_*` and `squatter_*` names stay in wpmu; new names follow the same lowercase, underscore style with one prefix per area.
 
@@ -222,7 +250,7 @@ Packages and extensions we define ship as `.wpk`: a tar archive compressed with 
 **Where grants are stored**
 
 ```
-// WaypointMU Client: <app data>/permissions.json
+// WaypointMU Client: ~/.wpmu/client-grants.json
 {"version":1,"grants":[
  {"world":"w7","subject":"nexus-ui",
   "key":"ed25519:4Qm...b8","perm":"net:maps.nexus.example",
