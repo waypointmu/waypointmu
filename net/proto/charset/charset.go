@@ -64,13 +64,17 @@ func (*H) OnSubneg(s *telnet.Session, data []byte) bool {
 			return true
 		}
 		s.Subneg(telnet.OptCharset, append([]byte{accepted}, c...))
+		name := "ISO-8859-1"
 		s.Env().Do(func(e *telnet.EnvInfo) {
 			if strings.EqualFold(c, "UTF-8") {
 				e.UTF8, e.Charset = true, "UTF-8"
+				name = "UTF-8"
 			} else {
 				e.UTF8, e.Charset = false, "ISO-8859-1"
 			}
 		})
+		// tell the client: what the input bar offers (emoji) depends on it (docs/design/18, A1)
+		s.Emit(telnet.Message{Proto: "charset", Name: name})
 	}
 	return true
 }

@@ -81,6 +81,10 @@ func (c Caps) Supports(name string, o SupportOptions) Level {
 		return b(c.Reader)
 	case "lang.js":
 		return b(o.JS)
+	case "input.speech": // speech to text (18, B4): a backend compiled in and usable here
+		return b(c.Speech != "")
+	case "input.emoji": // the input bar can offer emoji (the world's charset decides per session)
+		return b(gui || (tui && c.UTF8))
 
 	case "color.truecolor":
 		return b(!headless && c.Depth >= Depth24)

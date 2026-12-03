@@ -48,6 +48,11 @@ type Caps struct {
 	// Overrides lists the fields the user's settings decided (color_depth, mouse, images, links,
 	// theme, term_probe, glyphs).
 	Overrides []string
+	// Speech is the speech-to-text backend the client can capture with ("apple", "windows", "model")
+	// or "" when it has none; SpeechWhy says why not ("speech to text is not available in this
+	// build", "... not available on this platform yet"). docs/design/18-input-emoji-speech.md, B4.
+	Speech    string
+	SpeechWhy string
 }
 
 // Term identifies the terminal.

@@ -117,7 +117,7 @@ func (r *Runtime) buildAPI(so *scriptEnv) *glua.LTable {
 	fn("on", func(L *glua.LState) int {
 		ev, f := L.CheckString(1), L.CheckFunction(2)
 		if !knownEvents[ev] {
-			L.ArgError(1, fmt.Sprintf("unknown event %q (line, prompt, connect, disconnect, gmcp, input, timer)", ev))
+			L.ArgError(1, fmt.Sprintf("unknown event %q (line, prompt, connect, disconnect, gmcp, input, timer, speech.*)", ev))
 		}
 		if !r.cur.live {
 			return suppressed(L)
@@ -134,6 +134,7 @@ func (r *Runtime) buildAPI(so *scriptEnv) *glua.LTable {
 	sq.RawSetString("var", r.varTable(L))
 	sq.RawSetString("ui", r.uiTable(L, so))
 	sq.RawSetString("regex", r.regexTable(L))
+	sq.RawSetString("speech", r.speechTable(L, so)) // speech.go
 	return sq
 }
 

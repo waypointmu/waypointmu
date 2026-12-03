@@ -26,6 +26,9 @@ type Principal struct {
 	ID    string // package or extension id
 	World string // for WorldPkg, Game, and the world an extension was opened on
 	Hash  string // signer key ("ed25519:...") or, when unsigned, the package hash ("sha256:...")
+	// Pushed marks a package the game delivered (a Client.GUI offer, origin "game") rather than one
+	// the player installed: some capabilities are never granted to it (SpeechListen).
+	Pushed bool
 }
 
 // Capability strings, as shown in prompts and manifests (03, "Capability strings").
@@ -44,6 +47,9 @@ const (
 	Process        Capability = "process"
 	Notify         Capability = "notify"
 	Media          Capability = "media"
+	// SpeechListen opens the microphone for speech to text (docs/design/18, B2). The player's own
+	// scripts have it; a world package asks; a game-delivered package is always denied.
+	SpeechListen Capability = "speech:listen"
 )
 
 func FSRead(path string) Capability  { return Capability("fs:read:" + path) }
@@ -209,6 +215,9 @@ func (m *Manager) Check(p Principal, c Capability) Decision {
 		if c == Process {
 			return Deny // never granted to a world package (06)
 		}
+		if c == SpeechListen && p.Pushed {
+			return Deny // a game-delivered package never listens (18, B2)
+		}
 		if implicit(c) {
 			return Allow
 		}
@@ -268,6 +277,9 @@ func (m *Manager) Grant(p Principal, c Capability, remember bool) error {
 	}
 	if c == Process && p.Kind == WorldPkg {
 		return fmt.Errorf("perm: process is never granted to a world package")
+	}
+	if c == SpeechListen && p.Kind == WorldPkg && p.Pushed {
+		return fmt.Errorf("perm: speech:listen is never granted to a package the game delivered")
 	}
 	k := m.keyFor(p, c)
 	m.denied[k] = removeCap(m.denied[k], c)
