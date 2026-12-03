@@ -92,6 +92,7 @@ Move a key, like any binding:
 * The Developer Tools' size and place are kept in `state.json` in your data folder; everything else is kept per world in `panel-layouts/<world>.json` there, separately for wpmu and the WaypointMU Client.
 * On a narrow screen panels give way: below 100 columns one panel per side shows (the others become its tabs); below 72 columns panels open over the text one at a time, while they have the focus; below 40 columns or 12 rows only the world shows. Nothing of this is saved: a bigger window brings your layout back.
 * A game's panels are placed where the game proposes, within limits (at most 40% of the width and a third of the height, never leaving the text fewer than 40 columns or 8 rows); once you move or hide one, your choice wins. `/worldset ui_place=allow|ask|deny` decides what happens to a game's new panels. A game can never take the focus.
+* A script or extension that wants your keys for one of its panels asks first. Your own scripts may (`focus_user`, default `allow`); an extension may only when its `extension.json` lists `ui:focus`, and then `focus_installed` decides (default `ask`: the WaypointMU Client asks you and marks the panel for your attention meanwhile; wpmu has no prompt yet and answers no). Each is `allow`, `ask` or `deny`: `/set focus_installed=deny` for every world, `/worldset <world> focus_user=deny` for one. Packages a game sends you never get it, whatever these say.
 * The bar above the status line shows the keys for what you are doing; see [[/hints]].
 
 ## /winnav
