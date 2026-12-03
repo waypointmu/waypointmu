@@ -273,6 +273,7 @@ func (m *Layer) Install(r *lua.Runtime) error {
 	m.installWindowBg()
 	m.installUserWindows()
 	m.installToolbars()
+	m.installBorders()
 	m.installConfig()    // config.go
 	m.installCmdLines()  // cmdline.go
 	m.installEnvColors() // envcolors.go

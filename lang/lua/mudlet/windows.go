@@ -975,79 +975,6 @@ func (m *Layer) installWindows() {
 	})
 	teSet("setTextEditTabMovesFocus", func(L *glua.LState, w *mwin) { w.tabFocus = L.ToBool(2) })
 
-	// ------------------------------------------------------------ borders
-	border := func(fn string, i int) {
-		m.fn(fn, func(L *glua.LState) int {
-			v := L.CheckNumber(1)
-			if v < 0 || v > 10000 {
-				return warn(L, false, "%s: size %v is out of range (0 to 10000 pixels)", fn, v)
-			}
-			m.ws.borders[i] = int(v)
-			m.ws.borderBy[i] = m.owner()
-			m.markDirty()
-			m.raiseResize()
-			return pushTrue(L)
-		})
-		get := "get" + strings.TrimPrefix(fn, "set")
-		m.fn(get, func(L *glua.LState) int {
-			L.Push(glua.LNumber(m.ws.borders[i]))
-			return 1
-		})
-	}
-	border("setBorderTop", 0)
-	border("setBorderRight", 1)
-	border("setBorderBottom", 2)
-	border("setBorderLeft", 3)
-	m.fn("setBorderSizes", func(L *glua.LState) int {
-		var v []int
-		for i := 1; i <= L.GetTop(); i++ {
-			v = append(v, int(L.CheckNumber(i)))
-		}
-		var b [4]int
-		switch len(v) {
-		case 0:
-		case 1:
-			b = [4]int{v[0], v[0], v[0], v[0]}
-		case 2:
-			b = [4]int{v[0], v[1], v[0], v[1]}
-		case 3:
-			b = [4]int{v[0], v[1], v[2], v[1]}
-		default:
-			b = [4]int{v[0], v[1], v[2], v[3]}
-		}
-		m.ws.borders = b
-		for i := range m.ws.borderBy {
-			m.ws.borderBy[i] = m.owner()
-		}
-		m.markDirty()
-		m.raiseResize()
-		return pushTrue(L)
-	})
-	m.fn("getBorderSizes", func(L *glua.LState) int {
-		t := L.NewTable()
-		for i, k := range []string{"top", "right", "bottom", "left"} {
-			t.RawSetString(k, glua.LNumber(m.ws.borders[i]))
-		}
-		L.Push(t)
-		return 1
-	})
-	m.fn("setBorderColor", func(L *glua.LState) int {
-		c, bad, ok := colorArg(L, "setBorderColor", 1)
-		if !ok {
-			return warn(L, false, "invalid color value %d, 0-255 expected", bad)
-		}
-		m.ws.borderCol = c
-		m.markDirty()
-		return pushTrue(L)
-	})
-	m.fn("getBorderColor", func(L *glua.LState) int {
-		c := m.ws.borderCol
-		for _, v := range []uint8{c.R, c.G, c.B, c.A} {
-			L.Push(glua.LNumber(v))
-		}
-		return 4
-	})
-
 	// ------------------------------------------------------------ application-wide
 	// setAppStyleSheet, setProfileStyleSheet: userwin.go; setButtonStyleSheet, showToolBar,
 	// hideToolBar: toolbars.go
@@ -1187,8 +1114,15 @@ func (m *Layer) UnloadOwner(owner string) {
 }
 
 // Borders are the main window's reserved margins in px: top, right, bottom, left (setBorderTop
-// and friends). A host shrinks the game text by them.
-func (m *Layer) Borders() [4]int { return m.ws.borders }
+// and friends). A host shrinks the game text by them. A negative border (Mudlet moves the text
+// off the window by it) reserves nothing here.
+func (m *Layer) Borders() [4]int {
+	b := m.ws.borders
+	for i := range b {
+		b[i] = max(b[i], 0)
+	}
+	return b
+}
 
 // IsWindowID reports whether a window-manager window id is one of the layer's (the main layer or
 // a user window), for hosts that draw only Mudlet's windows.

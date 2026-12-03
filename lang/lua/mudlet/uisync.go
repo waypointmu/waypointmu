@@ -186,7 +186,7 @@ func (m *Layer) syncWindow(id string, spec wm.WindowSpec, root *ui.Node) {
 func (m *Layer) layerNode(parent string, main bool) *ui.Node {
 	n := &ui.Node{ID: "layer", Widget: "layer", Layout: ui.Layout{Dir: "abs"}, Props: map[string]ui.Value{}}
 	if main {
-		b := m.ws.borders
+		b := m.Borders()
 		if b != [4]int{} {
 			n.Props["inset"] = map[string]ui.Value{"top": float64(b[0]), "right": float64(b[1]), "bottom": float64(b[2]), "left": float64(b[3])}
 			if m.ws.borderCol.A > 0 {
