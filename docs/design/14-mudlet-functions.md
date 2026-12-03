@@ -52,8 +52,9 @@ and are not listed; they work as far as the C++ functions under them do.
 2. **What C++ sets up first** (`initLuaGlobals`, `setupLanguageData`): `SESSION`, `SCRIPT_NAME`,
    `SCRIPT_ID`, `mudlet.translations`, `package`/`require`/`module` (with `package.seeall` reaching
    the world table), sandboxed `getfenv`/`setfenv`, `dofile`/`loadfile`, `debug` (getinfo,
-   traceback, getlocal), `io`, `os.remove`/`os.rename`, `lfs`, `yajl`, `utf8` (lua-utf8's character
-   functions), `rex` (lrexlib's rex_pcre2 on gtfparser/pcre), then the wrappers and the stubs.
+   traceback, getlocal), `io`, `os.remove`/`os.rename`, `lfs`, `yajl`, `utf8` (lua-utf8: its
+   pattern functions are lang/lua's Lua 5.1 matcher over characters, so positions count
+   characters and `%a`, `%l`, ... are Unicode's), `rex` (lrexlib's rex_pcre2 on gtfparser/pcre), then the wrappers and the stubs.
 3. **Mudlet's library**: `lua/LuaGlobal.lua` runs from the library folder with `luaGlobalPath` set
    to `/mudlet-lua/lua`, exactly as Mudlet runs it; its `dofile`s read the folder read-only.
 4. **After loading**, as Mudlet's Host does: the 256 ANSI entries of `color_table`

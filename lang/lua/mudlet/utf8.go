@@ -7,13 +7,13 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/itsnotyoutoday/waypointmu/lang/lua"
 	glua "github.com/yuin/gopher-lua"
 )
 
-// utf8: the parts of luautf8 (Mudlet's "lua-utf8" module) that work on characters. Pattern
-// functions (find, match, gmatch, gsub) are the string library's, so they match bytes: plain
-// text and ASCII patterns behave as in Mudlet, character classes over non-ASCII text differ
-// (documented in 14-mudlet-functions.md).
+// utf8: luautf8 (Mudlet's "lua-utf8" module). Its pattern functions (find, match, gmatch, gsub)
+// are lang/lua's Lua 5.1 matcher over characters: positions count characters and the classes are
+// Unicode's, as luautf8's.
 func (m *Layer) installUTF8() {
 	L := m.L
 	u := L.NewTable()
@@ -130,10 +130,11 @@ func (m *Layer) installUTF8() {
 	})
 	u.RawSetString("charpattern", glua.LString("[\x00-\x7F\xC2-\xFD][\x80-\xBF]*"))
 	if st, ok := m.env.RawGetString("string").(*glua.LTable); ok {
-		for _, k := range []string{"find", "match", "gmatch", "gsub", "format", "rep"} {
+		for _, k := range []string{"format", "rep"} {
 			u.RawSetString(k, st.RawGetString(k))
 		}
 	}
+	lua.InstallUTF8Patterns(L, u)
 	m.env.RawSetString("utf8", u)
 	if p, ok := m.env.RawGetString("package").(*glua.LTable); ok {
 		if loaded, ok := p.RawGetString("loaded").(*glua.LTable); ok {

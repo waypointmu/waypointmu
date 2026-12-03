@@ -59,3 +59,34 @@ func TestLua51Patterns(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestUTF8Patterns(t *testing.T) {
+	L := glua.NewState()
+	defer L.Close()
+	u := L.NewTable()
+	InstallUTF8Patterns(L, u)
+	L.SetGlobal("utf8", u)
+	err := L.DoString(`
+		local function eq(a, b, what)
+			if a ~= b then error(what .. ": got " .. tostring(a) .. ", want " .. tostring(b), 2) end
+		end
+		local s = "😀abc😀de"
+		eq(utf8.find(s, "c"), 4, "plain find counts characters")
+		eq(select(2, utf8.find(s, "c😀d")), 6, "plain find end")
+		eq(utf8.find(s, "😀", 2), 5, "init in characters")
+		eq(utf8.find(s, "b.d"), nil, "no match")
+		eq(select(2, utf8.find(s, "c.d")), 6, ". is one character")
+		eq(utf8.match(s, "()d"), 6, "position capture")
+		eq(utf8.match("héllo wörld", "%a+", 7), "wörld", "Unicode letters")
+		eq(utf8.match("ÀÉ", "%u+"), "ÀÉ", "Unicode upper")
+		eq((utf8.gsub("aéb", ".", "%0-")), "a-é-b-", "gsub per character")
+		eq((utf8.gsub("aéb", "[à-ê]", "E")), "aEb", "range by code point")
+		local out = {}
+		for c in utf8.gmatch("日本語", ".") do out[#out+1] = c end
+		eq(#out, 3, "gmatch characters")
+		eq((utf8.gsub("a\255b", "b", "c")), "a\255c", "invalid bytes kept")
+	`)
+	if err != nil {
+		t.Fatal(err)
+	}
+}
