@@ -589,6 +589,17 @@ func (r *Realm) settle(id int, v any, err error) {
 	})
 }
 
+// Raise raises a custom event in a world, as wpmu.events.raise does from a script: every realm of
+// the world subscribed with wpmu.events.on(name, fn) gets args. Hosts use it to hand a command of
+// their own to an extension (wpmu's /cmcp screen to cmcp-0.2).
+func (rs *Runtimes) Raise(world, name string, args ...any) {
+	session := world
+	if rs.o.Session != nil {
+		session = rs.o.Session(world)
+	}
+	rs.bus.Raise(session, name, args...)
+}
+
 // HandleUIEvent delivers a ui callback event to the realm that owns it (ui.EventSink's
 // implementation calls it for owners "pkg:<id>" and "ext:<id>").
 func (rs *Runtimes) HandleUIEvent(world string, owner ui.Owner, e ui.Event) {

@@ -363,7 +363,15 @@ func init() {
 			if g == nil {
 				return nil, errors.New("GMCP is not available")
 			}
-			return nil, g.Send(r.session(), pkg, a.any(1))
+			// The script's own JSON goes out as written, so the key order it chose is kept (a
+			// protocol compared byte for byte, such as CMCP); null or no data sends the name alone.
+			var data any
+			if len(a) > 1 {
+				if raw := strings.TrimSpace(string(a[1])); raw != "" && raw != "null" {
+					data = json.RawMessage(raw)
+				}
+			}
+			return nil, g.Send(r.session(), pkg, data)
 		},
 		"gmcp.supports.add": func(r *Realm, a args) (any, error) {
 			if err := r.check(perm.GMCPSupports); err != nil {

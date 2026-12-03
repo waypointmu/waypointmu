@@ -99,6 +99,7 @@ type composer struct {
 	p       palette
 	targets []Target
 	reader  bool
+	pillN   int // cmcp pills and tabs drawn so far: the next colour of the rainbow
 }
 
 // Compose draws a Scene into a new buffer and returns it with the focusable targets in drawing
@@ -130,9 +131,8 @@ func (c *composer) window(sc Scene, v wm.View) {
 	c.b.stamp(v.Window, "")
 	old := c.b.Clip(r)
 	defer c.b.Clip(old)
-	inner := r
-	lcarsConsole := v.Window == wm.ConsoleID && v.Surface == wm.Tile && sc.Frame != nil && c.p.lcars
-	if !lcarsConsole {
+	inner, bordered := innerRect(sc, v, c.p.lcars)
+	if bordered {
 		focused := sc.Arrange.Focus == v.Window
 		heavy := v.Surface == wm.Overlay || v.Surface == wm.Fullscreen
 		st := c.p.fg("secondary")
@@ -141,14 +141,17 @@ func (c *composer) window(sc Scene, v wm.View) {
 			st.Attr |= Bold
 		}
 		c.border(r, v.Title, heavy || focused, st)
-		inner = Rect{r.X + 1, r.Y + 1, r.W - 2, r.H - 2}
 	}
 	if inner.W < 1 || inner.H < 1 {
 		return
 	}
 	c.b.Clip(inner)
 	c.b.Fill(inner, ' ', c.p.fg("text"))
-	res, err := ui.Solve(v.Root, float64(inner.W), float64(inner.H), ui.Nominal, "tui")
+	if isCmcpTree(v.Root) {
+		c.cmcpWindow(sc, v.Window, v.Root, inner)
+		return
+	}
+	res, err := solveWindow(v, inner)
 	if err != nil {
 		c.b.Text(inner.X, inner.Y, inner.W, "["+err.Error()+"]", c.p.fg("alert"))
 		return
@@ -687,12 +690,7 @@ func (c *composer) paint(win string, n *ui.Node, r Rect) string {
 		return "map"
 	default:
 		if strings.HasPrefix(n.Widget, "cmcp.") {
-			s := str(n, "label", "text", "value")
-			if s == "" {
-				s = "[" + n.Widget + "]"
-			}
-			put(0, s, text)
-			return s
+			return c.cmcp(n, r)
 		}
 	}
 	return ""

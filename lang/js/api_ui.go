@@ -241,7 +241,7 @@ func init() {
 			if !ok {
 				return nil, fmt.Errorf("no theme %q", name)
 			}
-			return map[string]any{"name": t.Name, "state": m.State(), "current": m.ThemeName(), "roles": t.Resolved(m.State()),
+			return map[string]any{"name": t.Name, "state": m.State(), "current": m.ThemeName(), "player": m.PlayerTheme(), "roles": t.Resolved(m.State()),
 				"base": t.Roles, "fonts": t.Fonts, "shapes": t.Shapes, "sounds": t.Sounds, "states": t.States}, nil
 		},
 		"ui._raw.wm.theme.set": func(r *Realm, a args) (any, error) {

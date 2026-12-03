@@ -216,3 +216,39 @@ func TestCMCP02Session(t *testing.T) {
 		t.Fatal("popped context still shown")
 	}
 }
+
+// TestCMCP02HelloBytes: on a terminal the extension's Cobra.Hello is byte for byte what wpmu's
+// built-in Go client sends (the CMCP Go SDK's member order, empty members left out, the host
+// application as the client), because gmcp.send keeps the script's own JSON.
+func TestCMCP02HelloBytes(t *testing.T) {
+	sent := &sentLog{}
+	gs := gmcp.New(gmcp.Options{Sender: sent})
+	u := newUIRigWith(t, func(o *Options) {
+		o.GMCP = gs
+		o.Display = func(string) display.Caps {
+			c := display.Caps{Frontend: display.TUI}
+			c.Client.Name, c.Client.Version = "wpmu", "9.9.9"
+			return c
+		}
+	})
+	const sess = "s-fs"
+	if err := gs.Enable(sess); err != nil {
+		t.Fatal(err)
+	}
+	u.rs.o.WM("fs")
+	var lerr error
+	u.rs.World("fs").LoadExtension("cmcp-0.2", func(_ *Realm, err error) { lerr = err })
+	u.loop.RunUntilIdle()
+	if lerr != nil {
+		t.Fatal(lerr)
+	}
+	sent.got = nil
+	_, _ = gs.Feed(sess, []byte(`Cobra.Server {"proto":[2],"server":"test"}`))
+	u.loop.RunUntilIdle()
+	want := `{"proto":2,"client":{"name":"wpmu","version":"9.9.9","kind":"tty"},"max":65536,` +
+		`"render":{"kind":"cell","fps":4,"surfaces":["screen","panel"]},"themes":["plain","tng","klingon","romulan","ferengi"],` +
+		`"theme":"plain","packs":{"formats":[1],"inline":true,"https":true}}`
+	if len(sent.got) != 1 || sent.got[0].pkg != "Cobra.Hello" || sent.got[0].data != want {
+		t.Fatalf("sent %q\nwant Cobra.Hello %s", sent.got, want)
+	}
+}

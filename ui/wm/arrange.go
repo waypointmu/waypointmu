@@ -6,10 +6,33 @@ import (
 	"fmt"
 	"maps"
 	"math"
+	"slices"
 	"sort"
 
 	"github.com/itsnotyoutoday/waypointmu/ui"
 )
+
+// tileHoldsTextport reports whether one of the named windows shows a tree with a textport.
+func (w *WM) tileHoldsTextport(ids []string) bool {
+	var has func(n *ui.Node) bool
+	has = func(n *ui.Node) bool {
+		if n == nil {
+			return false
+		}
+		if n.Widget == "textport" {
+			return true
+		}
+		return slices.ContainsFunc(n.Children, has)
+	}
+	for _, id := range ids {
+		if win, ok := w.windows[id]; ok {
+			if tr, ok := w.o.Trees.Tree(win.Tree); ok && has(tr.Root) {
+				return true
+			}
+		}
+	}
+	return false
+}
 
 // Rect is a box in cells.
 type Rect struct {
@@ -290,9 +313,21 @@ func (w *WM) Arrange(headID string) (Arrangement, error) {
 		}
 	}
 
-	// The tiling root: the screen's order first, then any other tiles; the console is always in.
+	// The tiling root: the screen's order first, then any other tiles; the console is always in,
+	// except on a screen whose tile list leaves it out while naming a window that holds a textport:
+	// its owner shows the game text there (a CMCP screen's game-output panel), so the console
+	// tile would only repeat it.
 	order := []*Window{}
 	seen := map[string]bool{}
+	if len(scr.Tile) > 0 && !slices.Contains(scr.Tile, ConsoleID) && w.tileHoldsTextport(scr.Tile) {
+		for _, t := range tiles {
+			if t.Spec.ID == ConsoleID {
+				p := add(t, specs[t.Spec.ID])
+				p.Hidden, p.Reason = true, "textport"
+				seen[ConsoleID] = true
+			}
+		}
+	}
 	for _, id := range scr.Tile {
 		for _, t := range tiles {
 			if t.Spec.ID == id && !seen[id] {
