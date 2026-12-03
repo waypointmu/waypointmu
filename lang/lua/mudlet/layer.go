@@ -136,6 +136,7 @@ type Layer struct {
 	stubs     map[string]bool // inventory functions answered by a stub
 	// clipNoticed: the "no system clipboard" notice was logged
 	clipNoticed bool
+	mapNoticed  bool                      // the "mapper not supported, its area stays empty" notice was logged
 	attaching   bool                      // the package manager is loading the packages (Install)
 	luaOwned    map[string][]ownedHandler // owner -> its Lua-level handlers (packages.go)
 
@@ -186,6 +187,7 @@ func (m *Layer) Env() *glua.LTable { return m.env }
 func (m *Layer) Install(r *lua.Runtime) error {
 	m.r, m.L = r, r.L
 	m.gen++
+	m.flushPending = false // a flush the old state scheduled is dropped by its generation
 	m.closeUI()
 	m.links, m.nextLink = nil, 0
 	m.main = newConsole("main", m.opts.BufferLines)

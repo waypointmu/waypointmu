@@ -650,12 +650,14 @@ func (m *Manager) Link(world, p string, done Done) {
 		}
 		rec := &Record{Name: a.Name, Kind: KindMudlet, Linked: true, Path: abs, Source: abs, Origin: OriginLink,
 			Version: a.Info["version"], Enabled: true, Info: a.Info, Installed: m.o.Now().UTC()}
+		// the world's runtime first: one that starts now loads the packages already listed
+		// (Attach), and must not load this one too before LoadMudlet runs it as installed
+		t := m.target(world)
 		ix.put(rec)
 		if err := m.save(world); err != nil {
 			m.logf(world, "%% packages: saving the list: %v", err)
 		}
 		msg := fmt.Sprintf("%% Linked %s from %s in %s (%s); /package reload %s picks up edits.", a.Name, abs, world, describe(a), a.Name)
-		t := m.target(world)
 		if t == nil || !t.Mudlet() {
 			done.call(msg+" "+errNoRuntime(world, KindMudlet).Error()+".", nil)
 			return
@@ -685,11 +687,17 @@ func (m *Manager) Enable(world, name string) (string, error) {
 	if r.Enabled && m.isLoaded(world, r.Name) {
 		return fmt.Sprintf("%% %s is already enabled.", r.Name), nil
 	}
+	// the world's runtime first: one that starts now loads the enabled packages (Attach), and
+	// must not load this one too
+	t := m.target(world)
+	if r.Enabled && m.isLoaded(world, r.Name) {
+		return fmt.Sprintf("%% %s is enabled and running.", r.Name), nil
+	}
 	r.Enabled = true
 	if err := m.save(world); err != nil {
 		return "", err
 	}
-	if err := m.load(world, m.target(world), *r, false); err != nil {
+	if err := m.load(world, t, *r, false); err != nil {
 		return fmt.Sprintf("%% %s is enabled.", r.Name), err
 	}
 	return fmt.Sprintf("%% %s is enabled and running.", r.Name), nil

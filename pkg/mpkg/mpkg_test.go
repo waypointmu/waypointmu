@@ -286,6 +286,39 @@ func TestLinkAndAccess(t *testing.T) {
 	}
 }
 
+// A world whose runtime starts on first use (as the clients' Target does: a new Lua state attaches
+// the world's packages): linking or enabling a package there runs it once, as installed.
+func TestLinkAndEnableStartTheRuntimeOnce(t *testing.T) {
+	var m *Manager
+	var ft *fakeTarget
+	m = NewManager(Options{DataDir: t.TempDir(), Asker: answer(true), Target: func(w string) Target {
+		if ft == nil {
+			ft = &fakeTarget{loaded: map[string]int{}}
+			m.Attach(w, ft)
+		}
+		return ft
+	}})
+	dir := filepath.Join(t.TempDir(), "mine")
+	_ = os.MkdirAll(dir, 0o755)
+	_ = os.WriteFile(filepath.Join(dir, "mine.xml"), []byte(sampleXML), 0o644)
+	var gotErr error
+	m.Link("W", dir, func(_ string, err error) { gotErr = err })
+	if gotErr != nil || ft.loaded["mine"] != 1 || strings.Join(ft.events, ",") != "install mine" {
+		t.Fatalf("link: %v loaded %v events %v", gotErr, ft.loaded, ft.events)
+	}
+	if _, err := m.Disable("W", "mine"); err != nil {
+		t.Fatal(err)
+	}
+	ft = nil // the runtime stopped
+	m.Detach("W")
+	if _, err := m.Enable("W", "mine"); err != nil {
+		t.Fatal(err)
+	}
+	if ft.loaded["mine"] != 1 {
+		t.Errorf("enable: loaded %v", ft.loaded)
+	}
+}
+
 func TestRepoAndOffer(t *testing.T) {
 	pkgZip := makeZip(t, map[string]string{"config.lua": "mpackage='echo'\nversion='1'", "echo.xml": sampleXML})
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

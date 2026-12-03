@@ -28,6 +28,23 @@ func TestLoadLibrary(t *testing.T) {
 	}
 }
 
+// An unfinished last line (echoLink with no newline after it) still shows when the Lua state was
+// reloaded while the flush the old state scheduled was pending.
+func TestOpenLineShownAfterReload(t *testing.T) {
+	rt, m, h := newTestLayer(t)
+	run(t, rt, m, `echo("before")`)
+	if err := rt.Reload(); err != nil {
+		t.Fatal(err)
+	}
+	h.advance(time.Millisecond)
+	h.echoes = nil
+	run(t, rt, m, `echoLink("press me", "", "")`)
+	h.advance(time.Millisecond)
+	if got := strings.Join(h.echoed(), "|"); !strings.Contains(got, "press me") {
+		t.Errorf("echoed %q", got)
+	}
+}
+
 func run(t *testing.T, rt *lua.Runtime, m *Layer, code string) {
 	t.Helper()
 	if err := rt.Run(m.env, "test", "=test", code); err != nil {

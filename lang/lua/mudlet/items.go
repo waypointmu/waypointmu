@@ -5,6 +5,7 @@ package mudlet
 import (
 	"fmt"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -642,17 +643,17 @@ func (m *Layer) Key(code, mods int) bool {
 	if !m.ok() {
 		return false
 	}
-	mods &= ModShift | ModControl | ModAlt | ModMeta | ModKeypad
+	mods &= keyMods
 	took := false
 	walkAll(append([]*pitem(nil), m.items.keys...), func(p *pitem) {
-		if p.it.Folder || !p.active() || p.it.KeyCode != code || p.it.KeyMods&^ModKeypad != mods&^ModKeypad {
+		if !p.keyMatches(code, mods) {
 			return
 		}
 		took = true
 		m.runItem(p, m.opts.World)
 	})
 	for _, k := range append([]*tkey(nil), m.tkeys...) {
-		if k.removed || k.code != code || k.mods != mods {
+		if !k.matches(code, mods) {
 			continue
 		}
 		took = true
@@ -664,6 +665,66 @@ func (m *Layer) Key(code, mods int) bool {
 	return took
 }
 
+// KeyBound reports whether an enabled key binding (a permanent key item or a tempKey) would take
+// the key, without running it: a front end asks before its own handling of a key, so every key
+// can reach Mudlet's bindings and the ones no binding takes stay the front end's. Key's arguments;
+// call it on the loop.
+func (m *Layer) KeyBound(code, mods int) bool {
+	if !m.ok() {
+		return false
+	}
+	mods &= keyMods
+	bound := false
+	walkAll(m.items.keys, func(p *pitem) { bound = bound || p.keyMatches(code, mods) })
+	for _, k := range m.tkeys {
+		bound = bound || k.matches(code, mods)
+	}
+	return bound
+}
+
+// KeyBindings lists the keys (Qt code and modifiers) the enabled key bindings take, sorted and
+// without repeats: a key item matches with or without the keypad flag, so it is listed both ways.
+// A front end that must decide at once whether a key is Mudlet's (a browser's key handler, which
+// cannot wait for the loop) keeps this list and asks again when it may have changed; KeyBound
+// answers for one key. Call it on the loop.
+func (m *Layer) KeyBindings() [][2]int {
+	if !m.ok() {
+		return nil
+	}
+	set := map[[2]int]bool{}
+	walkAll(m.items.keys, func(p *pitem) {
+		if !p.it.Folder && p.active() {
+			mods := p.it.KeyMods & keyMods &^ ModKeypad
+			set[[2]int{p.it.KeyCode, mods}] = true
+			set[[2]int{p.it.KeyCode, mods | ModKeypad}] = true
+		}
+	})
+	for _, k := range m.tkeys {
+		if !k.removed {
+			set[[2]int{k.code, k.mods}] = true
+		}
+	}
+	out := make([][2]int, 0, len(set))
+	for k := range set {
+		out = append(out, k)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i][0] != out[j][0] {
+			return out[i][0] < out[j][0]
+		}
+		return out[i][1] < out[j][1]
+	})
+	return out
+}
+
+// keyMods are the modifier flags a binding is matched on.
+const keyMods = ModShift | ModControl | ModAlt | ModMeta | ModKeypad
+
+// keyMatches: an enabled key item bound to the key (the keypad flag is not compared).
+func (p *pitem) keyMatches(code, mods int) bool {
+	return !p.it.Folder && p.active() && p.it.KeyCode == code && p.it.KeyMods&^ModKeypad == mods&^ModKeypad
+}
+
 // tkey is a tempKey binding.
 type tkey struct {
 	id         int
@@ -672,6 +733,8 @@ type tkey struct {
 	owner      string
 	removed    bool
 }
+
+func (k *tkey) matches(code, mods int) bool { return !k.removed && k.code == code && k.mods == mods }
 
 func nz(s, d string) string {
 	if s == "" {

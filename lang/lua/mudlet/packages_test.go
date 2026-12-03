@@ -3,6 +3,7 @@
 package mudlet
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -89,8 +90,25 @@ func TestPackageLoadAndUnload(t *testing.T) {
 	if !rt.OnInput("w", "s hello") {
 		t.Error("package alias did not take the line")
 	}
+	if !m.KeyBound(0x01000030, 0) || m.KeyBound(0x01000031, 0) || m.KeyBound(0x01000030, ModShift) {
+		t.Error("KeyBound (F1 bound; F2 and Shift+F1 not)")
+	}
+	if eval(t, rt, m, "keyed").String() == "true" {
+		t.Error("KeyBound ran the binding")
+	}
 	if !m.Key(0x01000030, 0) || eval(t, rt, m, "keyed").String() != "true" {
 		t.Error("key binding (F1)")
+	}
+	run(t, rt, m, `tk = tempKey(mudlet.keymodifier.Control, mudlet.key.K, function() end)`)
+	if !m.KeyBound('K', ModControl) || m.KeyBound('K', 0) {
+		t.Error("KeyBound for a tempKey (Ctrl+K)")
+	}
+	if got := fmt.Sprint(m.KeyBindings()); got != fmt.Sprintf("[[%d %d] [%d %d] [%d %d]]", 'K', ModControl, 0x01000030, 0, 0x01000030, ModKeypad) {
+		t.Errorf("KeyBindings %s", got)
+	}
+	run(t, rt, m, `killKey(tk)`)
+	if m.KeyBound('K', ModControl) {
+		t.Error("KeyBound after killKey")
 	}
 	run(t, rt, m, `raiseEvent("myEvent", 1)`)
 	if eval(t, rt, m, "vitals").String() != "myEvent" || eval(t, rt, m, "mine").String() != "1" {
@@ -225,3 +243,28 @@ type fakeClip struct{ s string }
 
 func (c *fakeClip) ClipboardText() (string, bool)   { return c.s, true }
 func (c *fakeClip) SetClipboardText(s string) error { c.s = s; return nil }
+
+// A layout that puts a map in its first Adjustable.Container, as GUIFlex does: the container's
+// menus read Mudlet's translations (the library's translations/lua), and the mapper's placement
+// stub must let the script go on to build the rest of the layout.
+func TestAdjustableLayoutWithMapper(t *testing.T) {
+	rt, m, h := newTestLayer(t)
+	run(t, rt, m, `
+Box1 = Adjustable.Container:new({name = "Box1", x = "-25%", y = 0, width = "25%", height = "50%", attached = "right"})
+Map = Geyser.Mapper:new({name = "Map", x = 0, y = 0, width = "100%", height = "100%"}, Box1)
+Box2 = Adjustable.Container:new({name = "Box2", x = "25%", y = 0, width = "50%", height = "10%", attached = "top"})
+`)
+	if errs := h.errors(); len(errs) != 0 {
+		t.Fatalf("errors: %q", errs)
+	}
+	if got := eval(t, rt, m, `Box1.Locale.standard.message`).String(); got == "" || got == "nil" {
+		t.Errorf("Adjustable.Container's translations: %q", got)
+	}
+	if eval(t, rt, m, `Box2:get_y()`).String() != "0" || eval(t, rt, m, `getBorderTop() > 0`).String() != "true" {
+		t.Error("the layout after the mapper was not built")
+	}
+	run(t, rt, m, `Map:hide() Map:show()`)
+	if n := strings.Count(strings.Join(h.logs, "\n"), "the map's area stays empty"); n != 1 {
+		t.Errorf("mapper notices: %d, want 1\n%s", n, strings.Join(h.logs, "\n"))
+	}
+}

@@ -5,6 +5,7 @@ package mudlet
 import (
 	"strings"
 
+	"github.com/itsnotyoutoday/waypointmu/lang/lua"
 	glua "github.com/yuin/gopher-lua"
 )
 
@@ -84,12 +85,40 @@ func (m *Layer) installStubs() {
 		} else {
 			msg = f.name + ": not available in WaypointMU (" + f.api + ")"
 		}
+		if mapPlacement[f.name] {
+			tbl.RawSetString(name, L.NewFunction(func(L *glua.LState) int {
+				m.mapperNotice(msg)
+				L.Push(glua.LTrue)
+				return 1
+			}))
+			m.stubs[f.name] = true
+			continue
+		}
 		tbl.RawSetString(name, L.NewFunction(func(L *glua.LState) int {
 			L.RaiseError("%s", msg)
 			return 0
 		}))
 		m.stubs[f.name] = true
 	}
+}
+
+// mapPlacement are the mapper's placement calls (Geyser.Mapper's constructor, show, hide and
+// title). The mapper is not implemented yet, but a UI that puts a map in one of its boxes must
+// still build the rest of itself: these stubs log once that the map's area stays empty and answer
+// true, where raising would abort the script part way through its layout (GUIFlex creates its
+// mapper between its first and second Adjustable.Container). The mapper's data calls (rooms,
+// areas, paths) still raise.
+var mapPlacement = map[string]bool{
+	"createMapper": true, "openMapWidget": true, "closeMapWidget": true, "setMapWindowTitle": true,
+}
+
+// mapperNotice logs once per world that the mapper is not supported, so its area stays empty.
+func (m *Layer) mapperNotice(msg string) {
+	if m.mapNoticed {
+		return
+	}
+	m.mapNoticed = true
+	m.r.Logf(lua.LogWarn, "mudlet", "%s, so the map's area stays empty", msg)
 }
 
 // overlay is our Lua, run after Mudlet's LuaGlobal.lua (ruling R5: our differences go here, never

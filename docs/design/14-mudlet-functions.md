@@ -298,7 +298,7 @@ temp item (Mudlet's order), owned by `pkg:<name>`:
 | Aliases (regex, script, command, groups) | yes | before the temp aliases |
 | Timers (`hh:mm:ss.zzz`, repeating while enabled, offset timers after their parent fires) | yes | |
 | Scripts (tree order; `eventHandlerList` calls the global function named like the script) | yes | |
-| Keys (Qt key code and modifiers) | yes | the GUI passes every key; wpmu passes F1-F12 (with modifiers) and Alt+letter, the keys a terminal reports distinctly |
+| Keys (Qt key code and modifiers) | yes | `Layer.Key` runs them; `Layer.KeyBound` says whether one takes a key, `Layer.KeyBindings` lists the keys they take. The GUI offers every key a binding takes before its own handling (its key handler keeps `KeyBindings`, sent again when they change); wpmu always offers F1-F12 (with modifiers) and Alt+letter, and Ctrl+letter, the cursor and editing keys, Shift+Tab and Alt+punctuation when no TF `/bind` uses the key |
 | Buttons (ActionPackage): toolbars of buttons, push-down buttons with their down and up commands | yes | drawn as a docked row (or column) of plain buttons; their CSS, icons and menus' own layout are not applied |
 | Variables (`VariablePackage`) | yes | restored into the shared globals before the scripts run |
 | Help package, `mSoundFile`, unknown elements of a newer Mudlet | ignored | listed in `Doc.Ignored`, never an error |
@@ -392,7 +392,10 @@ windows, GUIFlex 39, achaea-fancy-gui 36, ThresholdUI 3.
 
 `perm*` item creation from Lua; module sync and priorities; dependencies are shown, not installed;
 sound triggers' sounds; button style sheets and icons; JS and TF `.wpk` entries; the mapper
-(below).
+(below). Until it exists, the map widget's placement calls (`createMapper`, `openMapWidget`,
+`closeMapWidget`, `setMapWindowTitle`, so `Geyser.Mapper`) log once that the map's area stays
+empty and return, so a UI with a map in one of its boxes (GUIFlex) still builds the rest of its
+layout; the mapper's data calls still raise.
 
 ## Compatibility suite
 
