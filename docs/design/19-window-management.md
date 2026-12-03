@@ -401,6 +401,15 @@ Permissions (06 names; new ones marked):
 | `ui:workspace` | full-screen workspaces (exists) | ask | manifest | implicit |
 | `ui:client`, `ui:all` | client chrome; other packages' elements (exist) | never | manifest | implicit |
 
+`ui:focus` as built: an extension's `extension.json` must list it (`mpkg.ReadExtManifest`; a
+release installed from the registry has one only when the library ships `extension.json` among its
+files), and then a setting per scope decides, as for addon commands: `focus_user` (the user's own
+scripts, default `allow`) and `focus_installed` (installed extensions, default `ask`), each
+`allow` | `ask` | `deny`. `ask` goes through the permission prompt (once, always, or no for this
+session) and meanwhile flags the panel for attention; it takes the focus when allowed. Game
+packages, packages a game delivered and the game itself never take the focus, whatever the
+settings say (`perm.FocusDecision`, `wm.Options.FocusPolicy`, `wm.PermFocus`).
+
 ### 5.4 Limits and rates
 
 | Limit | Default (setting) | On breach |
@@ -461,7 +470,16 @@ On Windows: `%APPDATA%\WaypointMU\state.json` and `...\layouts\`. A world's file
 | `saveWindowLayout()` | writes the Mudlet user windows' current placements (as the head shows them) into the active profile (keys `mudlet/<name>`, for the calling head's front end); returns true |
 | `loadWindowLayout()` | re-applies those entries |
 | `openUserWindow(name, restoreLayout)` | the profile entry is used unless `restoreLayout` is false |
-| existing `<data>/mudlet/<world>/window-layout.json` (14) | read once and merged into the profile, then left alone |
+| existing `<data>/mudlet/<world>/window-layout.json` (14) | its docked windows are merged into a head's profile that has no entry for them when the layer first meets the window manager |
+
+As built (`lang/lua/mudlet/layout.go`): `saveWindowLayout()` records each open user window on every
+head through the player's own operations (`UserPlace` dock and depth, or float), so each client
+saves it the way it saves the player's moves; the keys are the windows' panel keys
+(`mudlet/mudlet:<name>`). The file is still written: it stays Mudlet's own record of what a
+profile cannot hold (whether a window shows, the toolbars, the model's pixel sizes), and a head
+without a profile entry falls back to it. `loadWindowLayout()` re-reads the file and then brings
+the model in line with the first head's profile; `openUserWindow(name, false)` drops the window's
+profile entries.
 
 ## 7. Commands and API
 
@@ -687,8 +705,8 @@ show the first few times (default up to 3 times, or until dismissed) and are dis
 `/hints dismiss` or by using the feature they teach (the service sees the command run); dismissed
 ids are kept in `state.json` (`hints.dismissed`) per front end and cleared by `/hints reset`.
 
-**`auto`.** With `%hints=auto` (default) the bar appears when there is something above the
-`windows/world` level to say, or when more than one place is open; with `on` it always shows the
+**`auto`.** With `%hints=auto` (default) the bar appears only while a panel or a mode is open
+(11.3, decision 11): something above the `windows/world` level to say; with `on` it always shows the
 best hint (possibly the generic one); with `off` nothing shows, and only `/hints` brings it back.
 
 **Scripts and packages.** One API in every language:
@@ -803,6 +821,10 @@ Phases 1–3 make wpmu complete; 6 can start after 1.
    `ui_game_floor_rows`). This replaces 1.3's "larger of 40 columns or 50%" wording.
 9. gtf `/panel` layouts: **migrate onto `ui/wm`** (keep the command and file format).
 10. Hints: **their own short doc later** (`hints.md`); one-time hints are **shown 3 times**.
+11. wpmu's `auto` hint bar: **shown only while a panel or a mode is open** (a dock, a float, DevTools,
+    window mode, a picker); with only the world on screen it hides and gives its row back, even
+    when the service has a world-level hint. `/hints on` shows it always. Kept as built
+    (decided 2026-12-03); 8.4's "hides itself when only the world is open" is this rule.
 
 ### 11.4 What has landed
 

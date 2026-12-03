@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/itsnotyoutoday/waypointmu/lang/lua"
+	"github.com/itsnotyoutoday/waypointmu/ui/wm"
 )
 
 // Clipboard is the system clipboard as the client reaches it (the GUI through Wails, wpmu through
@@ -37,6 +38,15 @@ func (m *Layer) clipboardNotice() {
 // comes back where the player left it. We keep it per world in Options.LayoutFile
 // (<data>/mudlet/<world>/window-layout.json), save it on request and when the world's Mudlet
 // state stops, and apply it when a user window of a saved name is opened again.
+//
+// With a window manager (19-window-management.md §6.3) the file stays Mudlet's own record (the
+// model's sizes in pixels, whether a window shows, the toolbars), and where each head shows a
+// window goes into that head's profile in panel-layouts/<world>.json: saveWindowLayout writes
+// every open user window's place as the head shows it through the player's own layout
+// operations (wm.UserPlace, so the client saves it with the player's moves), loadWindowLayout
+// brings the model back in line with the profiles, openUserWindow(name, false) drops the
+// window's profile entry, and the file's docked windows are merged into a profile that has no
+// entry for them when the layer first meets the window manager.
 
 // winPlace is one saved window.
 type winPlace struct {
@@ -175,6 +185,126 @@ func (m *Layer) applyLayout() {
 	for _, w := range m.ws.wins {
 		if w.kind == kUser {
 			m.restorePlace(w)
+		}
+	}
+	m.applyProfiles()
+}
+
+// userNames are the user windows' names, sorted.
+func (m *Layer) userNames() []string {
+	var names []string
+	for _, w := range m.ws.wins {
+		if w.kind == kUser {
+			names = append(names, w.name)
+		}
+	}
+	sort.Strings(names)
+	return names
+}
+
+// saveToProfiles is saveWindowLayout's part for the window manager: every open user window's
+// place as each head shows it goes into that head's profile, by the player's own operations
+// (dock and depth, or float), so the host saves it as it saves the player's moves.
+func (m *Layer) saveToProfiles() {
+	if m.ws.dirty {
+		m.SyncUI()
+	}
+	w := m.us.wm
+	if w == nil {
+		return
+	}
+	for _, h := range w.Heads() {
+		a, err := w.Arrange(h.ID)
+		if err != nil {
+			continue
+		}
+		shown := map[string]wm.Placement{}
+		for _, pl := range a.Windows {
+			shown[pl.Window] = pl
+		}
+		prof := w.Profile(h.ID)
+		for _, n := range m.userNames() {
+			id := userWinID(n)
+			win, err := w.Window(m.uiOwner(), id)
+			pl, ok := shown[id]
+			if err != nil || !ok || (pl.Hidden && pl.Reason != "tab") {
+				continue // not open, or not shown on this head: its entry stays as it is
+			}
+			key := w.PanelKey(win)
+			switch {
+			case pl.Edge != "":
+				if e, _, _, fl, in := prof.Where(key); !in || fl || e != pl.Edge {
+					_ = w.UserPlace(h.ID, id, "dock", pl.Edge)
+				}
+				depth := pl.Box.W
+				if pl.Edge == "top" || pl.Edge == "bottom" {
+					depth = pl.Box.H
+				}
+				if depth > 0 {
+					_ = w.UserPlace(h.ID, id, "depth", depth)
+				}
+			case pl.Surface == wm.Float && h.W > 0 && h.H > 0:
+				_ = w.UserPlace(h.ID, id, "float", wm.Rect{X: pl.Box.X / h.W, Y: pl.Box.Y / h.H, W: pl.Box.W / h.W, H: pl.Box.H / h.H})
+			}
+		}
+	}
+}
+
+// applyProfiles brings the model in line with the first head's profile (loadWindowLayout): a
+// window the profile docks reports that edge, a floated one reports floating.
+func (m *Layer) applyProfiles() {
+	w := m.us.wm
+	if w == nil {
+		return
+	}
+	heads := w.Heads()
+	if len(heads) == 0 {
+		return
+	}
+	prof := w.Profile(heads[0].ID)
+	for _, n := range m.userNames() {
+		mw := m.ws.wins[n]
+		e, _, _, fl, ok := prof.Where(wm.PanelKeyFor(m.uiOwner(), userWinID(n)))
+		switch {
+		case !ok:
+		case fl:
+			mw.dock = "floating"
+		default:
+			mw.dock = e
+		}
+	}
+	m.markDirty()
+}
+
+// dropProfileEntry is openUserWindow(name, false): the window opens where its script puts it,
+// not where a profile last had it.
+func (m *Layer) dropProfileEntry(name string) {
+	w := m.us.wm
+	if w == nil {
+		return
+	}
+	key := wm.PanelKeyFor(m.uiOwner(), userWinID(name))
+	for _, h := range w.Heads() {
+		prof := w.Profile(h.ID)
+		prof.Remove(key)
+		delete(prof.Panels, key)
+	}
+}
+
+// mergeLayoutFile merges the file's docked windows into each head's profile that has no entry
+// for them (once, when the layer first meets a window manager; the file is left as it is).
+func (m *Layer) mergeLayoutFile(w *wm.WM) {
+	for _, h := range w.Heads() {
+		prof := w.Profile(h.ID)
+		for name, p := range m.layout {
+			key := wm.PanelKeyFor(m.uiOwner(), userWinID(name))
+			if _, _, _, _, in := prof.Where(key); in || prof.Panels[key] != nil {
+				continue
+			}
+			switch p.Dock {
+			case "left", "right", "top", "bottom":
+				prof.DockTo(key, p.Dock, wm.Depth{})
+			}
 		}
 	}
 }
