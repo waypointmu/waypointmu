@@ -138,8 +138,8 @@ in 13: rebindable, nothing in Go except the fallbacks in 2.5). No function keys;
 | `^X f` | `focus toggle` | focus mode (tint, section 8.2) |
 | `^X z` | `zoom` | zoom the focused panel |
 | `^X w` | `mode` | window mode (section 4.1) |
-| `^X m` | `menu` | the panel menu (section 7.2) |
-| `^X +`, `^X -` | `grow`, `shrink` | nudge the focused panel's depth by 2 cells (GUI 16 px) |
+| `^X m` | `menu` | the panel menu bar (section 7.2) |
+| `^X +` (`^X =`), `^X -` | `resize +2`, `resize -2` | wider / narrower by a step (2 cells; GUI 16 px) |
 | `^X t`, `^X T` | `tab next`, `tab prev` | next / previous tab of the focused panel's group (proposed; `^X [` `]` are TF's) |
 | `^X a` | `attention` | jump to the oldest panel with unseen activity (section 3.4) |
 | `^X e` | (emoji) | the emoji picker (18) |
@@ -151,6 +151,7 @@ those files gets TF's meaning back; `^X /` plus a digit, `^O`, `^X o` and Esc Es
 full table with every TF and tf-lib `^X` binding is Appendix A.
 
 Inside a prefix (`^X` typed, next key pending) the hint bar shows the `^X` keys (like which-key).
+A `^X` chord nobody binds is dropped (13): no control byte is ever typed into an input line.
 
 ### 2.4 Where keys and lines go
 
@@ -186,7 +187,7 @@ cancel gives focus back to the world (DevTools' current behaviour).
 | Rule | Detail |
 |---|---|
 | Built in | Go in both clients, checked before TF bindings, panels, workspaces and scripts; needs no library (works without cairn-tf and tf-lib) |
-| Detection | Esc, then Esc within 500 ms, and the second Esc not followed within 25 ms by a byte that continues an escape sequence (`[`, `O`), so `^[^[[A` (TF's `key_esc_up`) is not mistaken for it |
+| Detection | as built (13): two Escs within half a second. A lone Esc waits that long; whatever key follows goes to TF together with it, so TF's Esc-as-meta keys (`^[b`, `^[^[[A` = `key_esc_up`) work as before. A terminal that sends a whole `^[^[[A` sequence in one read is parsed as that key, not as Esc Esc |
 | Effect | cancels window mode (restoring the snapshot), closes the panel menu and badges, leaves a modal overlay as Esc would, and gives focus to the world's input. Panels stay open |
 | Cannot | be rebound, captured by a workspace key map (04 3b's reserved keys gain it) or seen by a script's key handler |
 | Fallbacks | `^X ^X`, `^X x` and `^O` are handled in Go only when TF has no binding for them (no cairn-tf); once bound, TF's binding (the user's, if they rebind) wins |
@@ -212,7 +213,7 @@ off, as today).
 
 | Opener | How | May choose placement | May take focus |
 |---|---|---|---|
-| The user | `/devtools`, `/winnav open`, menus, `/ui ... -surface=dock` typed | yes, and it is saved | `/winnav open <p> -focus` or `/winnav goto` after |
+| The user | `/devtools`, `/winnav open`, menus, `/ui ... -surface=dock` typed | yes, and it is saved | only when asked: `/devtools -f`, `/winnav open <p> -f`, `/winnav goto <p>` (opens it when closed) |
 | User scripts (`~/.wpmu/lua`, `js`, TF files) | `wm.window`, Cairn, `/ui` | proposes; the profile wins | with `{focus: true}` **and** `ui:focus` (granted to the user's own scripts by default, revocable) |
 | Client extensions | same | proposes | `{focus: true}` and `ui:focus` in the manifest, approved at install |
 | Game packages (CMCP 0.3, world packages, cmcp-0.2, Mudlet packages, Geyser) | `wm.window`, views, Geyser | proposes; subject to the world's placement policy (5.3) | **never** (the flag is ignored and logged once) |
@@ -264,12 +265,12 @@ entry it snapshots the whole layout.
 
 | Key | Does |
 |---|---|
-| arrows | resize live: move the panel's inner edge in that direction (for a right dock, Left grows it); for a float, the bottom-right corner |
-| Shift+arrows | move a float (ignored for docks) |
+| arrows (`h` `j` `k` aliases) | resize live: for a right dock ← widens and → narrows, mirrored for a left dock; ↑ ↓ change a top or bottom dock's height. For a float, arrows **move** the box |
+| Shift+arrows | resize a float (ignored for docks) |
 | `l` `r` `u` `d` | re-dock to the left, right, top (up) or bottom (down) edge, as the last slot there |
 | `f` | float it (wpmu: a boxed overlay, centred, 50% × 50%) |
 | `t` | join the neighbouring slot's tab group on the same edge |
-| `1` .. `9` | preset depth: n × 10% of the head's width (left/right) or height (top/bottom), clamped |
+| `1` .. `9` | preset depth 10%..90% of the head's width (left/right) or height (top/bottom), clamped by min, max and the floor |
 | `=` | reset this panel to its default (the owner's proposal, or its built-in default) |
 | Tab | arrange the next panel instead (proposed addition) |
 | Enter | keep; leave the mode; the change is saved |
@@ -410,8 +411,8 @@ Permissions (06 names; new ones marked):
 
 | File | Holds |
 |---|---|
-| `~/.wpmu/state.json` (new; both clients; sections `tui` and `gui`) | small UI state: hints (mode, categories, dismissed one-time hints; 8.5), `focus_mode`, global panels' placements (DevTools width, popped out), the active profile name per world, window-mode presets if the user redefines them |
-| `~/.wpmu/layouts/<world>.json` (new; both clients) | the world's named profiles, each with a `tui` and a `gui` placement list |
+| `~/.wpmu/state.json` (the state ledger 13 and 17 introduced; both clients; sections `tui` and `gui`; each writer changes only its own keys) | small UI state: `panels.<id>` for global panels (DevTools' dock, size, float box: 13's `tui.panels.devtools` as built), hints (mode, categories, dismissed one-time hints; 8.5), `focus_mode`, the active profile name per world |
+| `~/.wpmu/panel-layouts/<world>.json` (new; both clients) | the world's named profiles, each with a `tui` and a `gui` placement list. Not `layouts/`: that folder already holds gtf's `/layout save` files (wpmu) and the GUI's TSX layouts |
 
 Precedence: `state.json` is applied after cairn-tf and before the user's startup files, so a `/set
 hints=off` in `~/.wpmurc` wins at start; a later `/hints` writes `state.json`. Both files are
@@ -452,7 +453,7 @@ On Windows: `%APPDATA%\WaypointMU\state.json` and `...\layouts\`. A world's file
 | `left`, `right`, `up`, `down` | directional |
 | `goto <n\|letter\|name>` | by number, badge letter, key, id or title |
 | `world` | focus the world's input |
-| `open <panel> [-focus]` | open a known panel (`devtools`, a hidden or pending panel); `-focus` focuses it |
+| `open <panel> [-f]` | open a known panel (`devtools`, a hidden or pending panel) without focus; `-f` focuses it |
 | `close [panel]` | close (section 3.3) |
 | `hide [panel]`, `show <panel>` | hide or show without destroying |
 | `numbers` | number badges (`hints` kept as a deprecated alias; it prints a one-time note) |
@@ -460,10 +461,9 @@ On Windows: `%APPDATA%\WaypointMU\state.json` and `...\layouts\`. A world's file
 | `zoom` | zoom toggle |
 | `mode [panel]` | window mode |
 | `menu` | the panel menu |
-| `grow [n]`, `shrink [n]` | nudge depth by n cells (default 2) |
 | `dock <left\|right\|top\|bottom> [panel]`, `float [panel]` | re-dock, float |
 | `tab <with-panel> [panel]`, `untab [panel]`, `tab next\|prev` | tab groups |
-| `size <length> [panel]`, `preset <1-9> [panel]` | set depth |
+| `resize <+n\|-n\|N%\|N> [panel]` | the panel's depth in columns (rows for top/bottom docks), as built (13) |
 | `reset [panel]` | back to the proposal or default |
 | `attention` | jump to the oldest flagged panel |
 | `set <panel> cycle=on\|off focus=input\|keys\|none` | per-panel overrides, saved |
@@ -475,12 +475,16 @@ Every subcommand returns true or false (and beeps on false), as today.
 
 ### 7.2 The panel menu (`^X m`)
 
-A DOS-style menu bar drawn on the top row over everything (Midnight Commander's F9 bar). Letters
-are hotkeys (shown underlined, or bracketed in mono: `[P]anel`); arrows move; Enter runs; Esc
-closes.
+A DOS-style menu bar drawn on the top row over everything (Midnight Commander's F9 bar). Its first
+menu is the **focused panel's own** (13: its tabs and actions, e.g. DevTools: Console, Network,
+Events…, Clear, Pause, Filter, Export), then the window system's menus. Letters are hotkeys (shown
+underlined, or bracketed in mono: `[P]anel`); arrows move; Enter runs; Esc closes. A panel supplies
+its menu with `menu` in its window spec (the same shape as a workspace's `menus`, 13
+Example 3).
 
 | Menu | Items |
 |---|---|
+| (focused panel's title) | its tabs and actions |
 | Panel | Next, Previous, Go to…, Back to World, Close, Hide, Zoom, Pop Out (GUI) |
 | Arrange | Window Mode, Dock Left / Right / Top / Bottom, Float, Tab With…, Untab, Grow, Shrink, Reset Size |
 | Layout | Save, Save As…, Load…, Reset World Layout, Reset Global Panels, Export…, Import… |
@@ -522,6 +526,7 @@ interface WindowOptions {          // additions
   focus?: "input" | "keys" | "none"; cycle?: boolean;
   closable?: boolean | "hide";      attention?: "none" | "activity";
   hints?: string[];                 // short key hints for the hint bar when focused: ["Space pause", "c clear"]
+  menu?: MenuItem[];                // its menu in the ^X m bar
 }
 interface Window {                 // additions
   requestFocus(): Promise<boolean>; // ui:focus; deferred while typing; false when refused
@@ -711,7 +716,7 @@ motion (04 rule 6) makes docking and float moves instant.
 
 | Topic | Rule |
 |---|---|
-| Where layouts live | with the **head**, not the engine: a WaypointMU Client attached to `wpmu --headless` keeps the layout in its own `~/.wpmu/layouts/<world@host>.json` and `state.json`; a headless engine has none |
+| Where layouts live | with the **head**, not the engine: a WaypointMU Client attached to `wpmu --headless` keeps the layout in its own `~/.wpmu/panel-layouts/<world@host>.json` and `state.json`; a headless engine has none |
 | How the engine learns it | new ext.head feature `wm`: `wm.profile` (head → engine at attach and on profile switch: the placement list), `wm.place` (head → engine: one panel's new placement), `wm.focus` (head → engine: focus moved), `wm.arrange` (engine → head: that head's resolved arrangement, the existing per-head Layout). `wm.Arrange(head)` applies that head's profile |
 | Focus | per head; scripts' `panel.focus` events carry the head id; `requestFocus()` targets the session's primary head (the NAWS head, 05) |
 | Proposals, attention | shared model: every head sees them and resolves them against its own profile |
@@ -741,11 +746,11 @@ motion (04 rule 6) makes docking and float moves instant.
 |---|---|---|
 | `ui/wm` (engine) | surfaces, docks claiming edges in creation order, tile root, floats with snapping, overlays, fullscreen, tab groups (most recently raised shows), z-order, focus per head, variants, limits | no slots per edge, no per-head profiles or pinning, no proposals/budget, no `focus`/`cycle`, no attention, no small-head collapses beyond `below-min` hiding, events only `screen/focus/theme/head/window`, patch-rate cap not enforced |
 | wpmu panels | **four separate systems**: gtf `/panel` template layouts (`internal/layout`, `layoutcmds.go`), DevTools (`devtools*.go`, special-cased in `focus.go`), CMCP cell screens (`front/tui/cmcpcell`), Mudlet windows through `ui/wm` + `front/tui` (`mudletui.go`) | one ring over all of them; real panel input lines; window mode, menu, hint bar, attention; Esc Esc |
-| wpmu focus | `focus.go`: ring `world` + `devtools`; `/winnav` with next/prev/arrows/goto/close/world/focus/hints/zoom/list/keys; badges; focus mode | everything in 7.1 not listed; `hints` → `numbers` |
+| wpmu focus (wpmu `45a57fd`; 13 was revised since, so some of this is in progress) | `focus.go`: ring `world` + `devtools`; `/winnav` with next/prev/arrows/goto/close/world/focus/hints/zoom/list/keys; badges; focus mode | everything in 7.1 not listed; `hints` → `numbers` |
 | cairn-kbbind.tf | `^O`, `^Xo`, `^XO`, `^X0`, `^X^X`, `^X?`, `^Xf`, `^Xz`, `^X`-arrows, `^X1..9`, `^Xe` | `^Xn`, `^Xp`, `^Xx`, `^X/`, `^Xw`, `^Xm`, `^X+`, `^X-`, `^Xt`, `^XT`, `^Xa`; `^X?` → `numbers` |
 | Hints | none (13's status-line focus label only) | the whole service of 8.5 |
 | GUI | DevTools dock + pop-out, `winnav.ts` (ring `world`/`devtools`), View menu items, `ModelWindows.tsx` (wm windows beside the output, plain), `MudletLayer.tsx`, squatClient's TSX layouts (`layout/`) | a real dock layout (slots, tabs, drag to dock, resize), focus for all panels, window mode, hint bar, attention, generalised pop-out, layout store |
-| Persistence | GUI `client.json` (window, panes, per-world layout id), Mudlet `window-layout.json` | `state.json`, `layouts/`, profiles, export/import |
+| Persistence | GUI `client.json` (window, panes, per-world layout id), Mudlet `window-layout.json` | per-world profiles in `panel-layouts/`, export/import (wpmu's `state.json` ledger holds DevTools' placement today) |
 | Docs | 13 "Panel focus", 17 "Opening focuses it" | superseded where they differ (this doc) |
 | Remote | per-head `Arrange` | ext.head `wm` feature |
 
@@ -756,7 +761,7 @@ motion (04 rule 6) makes docking and float moves instant.
 | 1 | Layout tree in `ui/wm`: slots, tab groups per slot, per-head profiles, proposals and pinning, game budget and floor, small-head collapses, `focus`/`cycle`, attention, new events, rate limits | waypointmu | 1,400 |
 | 2 | Keys and focus: unified ring in wpmu over all panel systems (adapters for `/panel`, DevTools, CMCP, Mudlet), Esc Esc and fallbacks, panel input lines, slash rule, `/winnav` additions, `numbers` rename, cairn-kbbind.tf update | wpmu, waypointmu-libs | 1,100 |
 | 3 | Hints service (engine: records, contexts, choosing, rates, `wpmu.hints`, `/hints`) and the hint bar; window mode; `^X m` menu; nudges; outlines per tier | waypointmu, wpmu | 1,300 |
-| 4 | Persistence: `state.json`, `layouts/`, profiles, export/import, Mudlet layout mapping and migration | waypointmu (shared `paths` + store), both clients | 700 |
+| 4 | Persistence: `state.json` sections, `panel-layouts/`, profiles, export/import, Mudlet layout mapping and migration | waypointmu (shared `paths` + store), both clients | 700 |
 | 5 | Games: placement policy, `ui:focus` / `ui:layout`, pending panels, CMCP and Geyser proposals through the resolver | waypointmu, cmcp-0.2 | 700 |
 | 6 | GUI parity: dock layout with drag, tabs, pop-out for any panel, hint strip, window mode, menu, a11y | waypointmu-client | 1,800 |
 | 7 | Remote heads: ext.head `wm` feature | waypointmu, both clients | 400 |
@@ -768,15 +773,14 @@ Phases 1–3 make wpmu complete; 6 can start after 1.
 
 1. Default game placement policy: `allow` (proposed) or `ask`.
 2. Tab keys: `^X t` / `^X T` (proposed), since TF owns `^X [` and `^X ]`.
-3. Window-mode digits: n × 10% depth (proposed) or nine saved layout presets.
-4. Storage: `state.json` + `layouts/<world>.json` (proposed) or everything in `state.json`.
+3. Window-mode digits: 10%..90% depth (as built) or nine saved layout presets.
+4. Storage: `state.json` + `panel-layouts/<world>.json` (proposed) or everything in `state.json`.
 5. Corners: side docks full height (proposed) or top/bottom full width.
-6. Typed `/devtools` (and `/winnav open`) without `-focus` also leaves focus on the world, per the owner's rule; confirm that applies to commands the user types, not only to scripts.
-7. Esc Esc timing: 500 ms window, 25 ms sequence guard (proposed).
-8. Window mode `Tab` to switch the target panel, and `t` to join a tab group: keep these additions?
-9. Game budget: 40% width / 33% height and the 40-column / 8-row game floor.
-10. gtf `/panel` layouts: migrate onto `ui/wm` (proposed, phase 8) or retire.
-11. Hints: a separate short `hints.md` once both front ends implement it (proposed), and the one-time hint count (3 showings, proposed).
+6. Esc Esc timing: the built half-second window; is the lone-Esc delay acceptable for TF users who use Esc as Meta?
+7. Window mode `Tab` to switch the target panel, and `t` to join a tab group: keep these additions?
+8. Game budget: 40% width / 33% height and the 40-column / 8-row game floor.
+9. gtf `/panel` layouts: migrate onto `ui/wm` (proposed, phase 8) or retire.
+10. Hints: a separate short `hints.md` once both front ends implement it (proposed), and the one-time hint count (3 showings, proposed).
 
 ## Appendix A: `^X` keys and who else uses them
 
@@ -791,13 +795,13 @@ Phases 1–3 make wpmu complete; 6 can start after 1.
 | `^X 1` `^X 2` | goto 1, 2 | | /visual off, on | |
 | `^X 3`..`^X 9` | goto | | | |
 | `^X f` `^X z` `^X w` `^X m` `^X a` `^X t` `^X T` `^X e` | focus mode, zoom, window mode, menu, attention, tabs, emoji | | | |
-| `^X +` `^X -` | grow, shrink | | | |
+| `^X +` `^X =` `^X -` | wider, narrower | | | |
 | `^X` arrows | directional | | | |
 | `^X k`, `^X ^B`, `^X ^D` | | | /dc, /listsockets, directory | |
 | `^X @` `^X <` `^X >` | | | | mark, copy, paste |
 | `^X ^R` `^X ^V` `^X ^?` `^X [` `^X ]` `^X {` `^X }` | | TF's | | |
 | `^O` | next | | | |
-| Esc Esc | world (built in) | (TF binds `^[` + key sequences, e.g. `^[^[[A`; the 25 ms guard keeps them apart) | | |
+| Esc Esc | world (built in) | (TF binds `^[` + key sequences, e.g. `^[^[[A`; a lone Esc waits half a second, then goes to TF with the next key) | | |
 
 ## Appendix B: profile and state schemas
 
@@ -806,13 +810,13 @@ Phases 1–3 make wpmu complete; 6 can start after 1.
 { "version": 1,
   "tui": { "hints": { "mode": "auto", "categories": { "emoji": false }, "dismissed": ["firstuse:devtools"] },
            "focus_mode": false,
-           "global": { "client/devtools": { "edge": "right", "depth": { "frac": 0.45, "cells": 54 }, "tab": "net" } },
+           "panels": { "devtools": { "dock": "right", "size": 54, "frac": 0.45, "tab": "net" } },   // 13 as built
            "worlds": { "mygame": { "profile": "default" } } },
   "gui": { "hints": { "mode": "auto", "categories": {}, "dismissed": [] }, "focus_mode": true,
-           "global": { "client/devtools": { "edge": "right", "depth": { "frac": 0.40, "px": 560 }, "popped": false } },
+           "panels": { "devtools": { "dock": "right", "px": 560, "frac": 0.40, "popped": false } },
            "worlds": { "mygame": { "profile": "combat" } } } }
 
-// ~/.wpmu/layouts/mygame.json
+// ~/.wpmu/panel-layouts/mygame.json
 { "version": 1, "world": "mygame",
   "profiles": {
     "default": {

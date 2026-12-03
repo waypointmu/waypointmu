@@ -32,6 +32,7 @@ wpmu over ext.head (see Phases).
 ## Where it opens
 
 DevTools is a **panel docked on the right**, like a browser's, in both front ends (owner, 2026-12-03).
+General panel placement, focus and persistence: [19-window-management.md](19-window-management.md).
 It is an ordinary panel of the window manager's dock surface (13-ui-api.md) and follows the panel
 focus standard there (Ctrl-O, `^X` keys, focus shown by the accent border, the status line and the
 prompt).

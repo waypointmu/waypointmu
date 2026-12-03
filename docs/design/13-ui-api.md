@@ -406,6 +406,8 @@ Status: owner standard, 2026-12-03 (revised the same day after the first test: a
 trap the user). It applies to every panel a front end shows beside the world's output: docked
 windows, DevTools (17-devtools.md), the object editor, a CMCP screen's focusable parts, extensions'
 panels. wpmu implements it first; the WaypointMU Client follows the same rules, with the mouse.
+The full window and panel management spec (layout tree, game panels, persistence, hints) is
+[19-window-management.md](19-window-management.md).
 
 **One ring.** The world's input and every focusable panel form a ring in screen order (the world
 first). Exactly one place has focus. **Opening a panel does not take the focus**: `/devtools` shows
