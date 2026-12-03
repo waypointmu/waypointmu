@@ -91,9 +91,11 @@ Many games use a self-signed certificate, which `verify` refuses. The client the
 certificate's SHA-256 fingerprint and how to accept it:
 
 ```
-% The TLS certificate of mygame is not trusted: x509: certificate signed by unknown authority.
+% The TLS certificate of mygame is not trusted: x509: certificate
+    signed by unknown authority.
 % SHA-256 fingerprint: 97:1D:90:4C:...:53:57
-%   /worldset mygame tls=pin   (pin this certificate; a different one later is refused)
+%   /worldset mygame tls=pin   (pin this certificate; a different
+    one later is refused)
 %   /worldset mygame tls=insecure
 ```
 
