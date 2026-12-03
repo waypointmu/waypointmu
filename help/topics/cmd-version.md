@@ -46,7 +46,9 @@ Compare two TinyFugue-style version numbers (use the function form, so each vers
 
 * `/version` prints the program's name and version, then a copyright line. wpmu also names the version of its scripting engine on a third line. The WaypointMU Client prints its name and version in the same form, for example `% WaypointMU Client version 0.2.0, compatible with TinyFugue 5.0 beta 8.`, then the copyright line.
 * `%version` holds the first line without the `% ` and the final full stop.
-* `/ver` is a library command that returns (as its result, not printed) the part of `/version`'s first line after the word "version", for example `0.0.3 (wpmu), compatible with TinyFugue 5.0 beta 8` in wpmu and `0.2.0, compatible with TinyFugue 5.0 beta 8` in the WaypointMU Client.
+* `/ver` returns (as its result, not printed) the TinyFugue release the language is compatible with, `5.0 beta 8` (the value of
+  `%TFVERSION`), in both clients, so that scripts can give it to `/vercmp`. TinyFugue's library cuts it out of `/version`'s text,
+  which only real TinyFugue prints; both clients replace that `/ver`.
 * `/vercmp` (also from the library) compares two versions written the TinyFugue way, `major.minor level revision`, where the level is `alpha`, `beta`, `gamma` or `stable`. It returns a negative number when the first is older, 0 when they are equal and a positive number when it is newer (only the sign matters). A version in any other form prints `Bad version format` and returns -2, so it cannot compare WaypointMU's own version numbers.
 * To check which client a script runs in, test `%wpmu_front` rather than the version text: it is `tui` in wpmu and `gui` in the WaypointMU Client.
 
