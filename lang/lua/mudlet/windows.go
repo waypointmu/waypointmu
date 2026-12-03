@@ -540,14 +540,14 @@ func (m *Layer) installWindows() {
 			switch w.kind {
 			case kLabel:
 				m.raise(m.world(), "sysLabelDeleted", glua.LString(name))
-			case kMini:
+			case kMini, kUser, kBuffer:
 				m.raise(m.world(), "sysMiniConsoleDeleted", glua.LString(name))
 			}
 			return pushTrue(L)
 		})
 	}
 	del("deleteLabel", "label", kLabel)
-	del("deleteMiniConsole", "miniconsole", kMini, kBuffer)
+	del("deleteMiniConsole", "miniconsole", kMini, kBuffer, kUser) // a user window too, dock and all (TMainConsole::deleteMiniConsole)
 	del("deleteCommandLine", "command line", kCmdLine)
 	del("deleteScrollBox", "scroll box", kScroll)
 	del("deleteTextEdit", "text edit", kTextEdit)
@@ -860,52 +860,6 @@ func (m *Layer) installWindows() {
 	ansiTest("isAnsiBgColor", true)
 
 	// ------------------------------------------------------------ colours and images
-	m.fn("setBackgroundColor", func(L *glua.LState) int {
-		name, s := "", 1
-		switch L.Get(1).Type() {
-		case glua.LTString:
-			name, s = L.CheckString(1), 2
-		case glua.LTNumber:
-		default:
-			L.RaiseError("setBackgroundColor: bad argument #1 type (window name as string, or red value 0-255 as number expected, got %s!)", L.Get(1).Type().String())
-		}
-		c, bad, ok := colorArg(L, "setBackgroundColor", s)
-		if !ok {
-			return warn(L, false, "invalid color value %d, 0-255 expected", bad)
-		}
-		if isMain(name) {
-			m.ws.mainBg = &c
-			m.markDirty()
-			return pushTrue(L)
-		}
-		w := m.win(name)
-		if w == nil || w.kind == kBuffer || w.kind == kScroll {
-			return warn(L, false, "window/label '%s' not found", name)
-		}
-		w.bg = &c
-		m.markDirty()
-		return pushTrue(L)
-	})
-	m.fn("getBackgroundColor", func(L *glua.LState) int {
-		name := L.OptString(1, "")
-		var c *qss.Color
-		if isMain(name) {
-			c = m.ws.mainBg
-		} else {
-			w := m.win(name)
-			if w == nil {
-				return warn(L, false, "window '%s' not found", name)
-			}
-			c = w.bg
-		}
-		if c == nil {
-			c = &qss.Color{R: defaultBg[0], G: defaultBg[1], B: defaultBg[2], A: 255}
-		}
-		for _, v := range []uint8{c.R, c.G, c.B, c.A} {
-			L.Push(glua.LNumber(v))
-		}
-		return 4
-	})
 	for fn := range labelCallbacks {
 		fn := fn
 		m.fn(fn, func(L *glua.LState) int {
