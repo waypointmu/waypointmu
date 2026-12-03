@@ -54,6 +54,8 @@ type Placement struct {
 	Hidden  bool       `json:"hidden,omitempty"`
 	Reason  string     `json:"reason,omitempty"` // minimised | below-min | tab | covered | other-screen
 	TabOf   string     `json:"tabOf,omitempty"`  // the active window of its tab group
+	Edge    string     `json:"edge,omitempty"`   // a docked window's edge (left, right, top, bottom)
+	Tabs    []string   `json:"tabs,omitempty"`   // a docked window's slot when it holds several: their window ids, in order
 	Spec    WindowSpec `json:"-"`                // the spec after this head's variants
 }
 
@@ -327,7 +329,12 @@ func (w *WM) Arrange(headID string) (Arrangement, error) {
 				p.Layer = 2
 			}
 			if pl.Edge != "" {
-				p.Spec.Dock = pl.Edge
+				p.Spec.Dock, p.Edge = pl.Edge, pl.Edge
+			}
+			for _, k := range pl.Tabs {
+				if tw := dockWin[k]; tw != nil {
+					p.Tabs = append(p.Tabs, tw.Spec.ID)
+				}
 			}
 		}
 		c := res.Centre
