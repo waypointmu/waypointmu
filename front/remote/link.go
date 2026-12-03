@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"slices"
 	"strings"
 	"sync"
@@ -52,7 +53,7 @@ const (
 
 // LinkConfig configures a Link.
 type LinkConfig struct {
-	// URL is the engine's SWP endpoint: wss://host:port/swp. ws:// is refused except to a loopback
+	// URL is the engine's SWP endpoint: wss://host:port/tfsp (a URL without a path gets /tfsp). ws:// is refused except to a loopback
 	// host with InsecureLoopback.
 	URL              string
 	InsecureLoopback bool
@@ -217,7 +218,7 @@ func (l *Link) Connect(ctx context.Context) error {
 	l.mu.Unlock()
 	after()
 
-	c, err := wire.Dial(ctx, cfg.URL, wire.ClientOptions{Key: cfg.Key, PairCode: cfg.PairCode, DeviceName: cfg.DeviceName,
+	c, err := wire.Dial(ctx, withPath(cfg.URL), wire.ClientOptions{Key: cfg.Key, PairCode: cfg.PairCode, DeviceName: cfg.DeviceName,
 		ClientName: cfg.ClientName, PinnedFingerprint: cfg.Fingerprint, InsecureLoopback: cfg.InsecureLoopback,
 		Ext: Hello(cfg.Features...), Caps: proto.DefaultCaps()})
 	if err != nil {
@@ -786,8 +787,8 @@ func (l *Link) CloseWorld(ctx context.Context, session string) error {
 	return c.Disconnect(ctx, session)
 }
 
-// URLFor is the SWP endpoint for host[:port]; the port defaults to proto.DefaultTFPort (wpmu's
-// squatter). Loopback hosts may use plain ws:// when insecure is set.
+// URLFor is the SWP endpoint for host[:port]: the port defaults to proto.DefaultTFPort and the path
+// to EnginePath (wpmu's squatter). Loopback hosts may use plain ws:// when insecure is set.
 func URLFor(hostport string, insecure bool) (string, error) {
 	hostport = strings.TrimSpace(hostport)
 	if hostport == "" {
@@ -803,5 +804,18 @@ func URLFor(hostport string, insecure bool) (string, error) {
 	if insecure {
 		scheme = "ws"
 	}
-	return scheme + "://" + hostport + "/swp", nil
+	return scheme + "://" + hostport + EnginePath, nil
+}
+
+// EnginePath is where an engine (wpmu, kind tf-squatterd) serves SWP; a URL without a path gets it.
+const EnginePath = "/tfsp"
+
+// withPath gives a URL without a path the engine's.
+func withPath(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil || (u.Path != "" && u.Path != "/") {
+		return raw
+	}
+	u.Path = EnginePath
+	return u.String()
 }

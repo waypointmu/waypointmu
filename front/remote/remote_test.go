@@ -53,12 +53,12 @@ func TestDisplayRecord(t *testing.T) {
 
 func TestURLFor(t *testing.T) {
 	for in, want := range map[string]string{
-		"example.org":   "wss://example.org:10328/swp",
-		"example.org:9": "wss://example.org:9/swp",
-		"[::1]":         "wss://[::1]:10328/swp",
-		"[::1]:7":       "wss://[::1]:7/swp",
-		"wss://x:1/swp": "wss://x:1/swp",
-		" 127.0.0.1:4 ": "wss://127.0.0.1:4/swp",
+		"example.org":   "wss://example.org:10328/tfsp",
+		"example.org:9": "wss://example.org:9/tfsp",
+		"[::1]":         "wss://[::1]:10328/tfsp",
+		"[::1]:7":       "wss://[::1]:7/tfsp",
+		"wss://x:1/tfsp": "wss://x:1/tfsp",
+		" 127.0.0.1:4 ": "wss://127.0.0.1:4/tfsp",
 	} {
 		if got, err := URLFor(in, false); err != nil || got != want {
 			t.Errorf("URLFor(%q) = %q %v, want %q", in, got, err, want)
@@ -393,7 +393,7 @@ func TestPlainWebSocketOnlyToLoopback(t *testing.T) {
 	if err := l.Connect(ctx5(t)); err == nil {
 		t.Fatal("plain ws accepted without InsecureLoopback")
 	}
-	l2 := r.link(t, &recorder{}, "operator", func(c *LinkConfig) { c.URL = "ws://example.invalid:1/swp" })
+	l2 := r.link(t, &recorder{}, "operator", func(c *LinkConfig) { c.URL = "ws://example.invalid:1/tfsp" })
 	if err := l2.Connect(ctx5(t)); err == nil {
 		t.Fatal("plain ws accepted to a remote host")
 	}
