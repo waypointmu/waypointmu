@@ -36,10 +36,10 @@
 /def -b'^Xw'     = /winnav mode
 /def -b'^Xm'     = /winnav menu
 
-;;; resize the focused panel a step at a time
-/def -b'^X-'     = /winnav resize -step
-/def -b'^X+'     = /winnav resize +step
-/def -b'^X='     = /winnav resize +step
+;;; resize the focused panel by 4 columns (rows when it is docked at the top or bottom)
+/def -b'^X-'     = /winnav resize -4
+/def -b'^X+'     = /winnav resize +4
+/def -b'^X='     = /winnav resize +4
 
 /def -b'^X^[[A'  = /winnav up
 /def -b'^X^[[B'  = /winnav down
