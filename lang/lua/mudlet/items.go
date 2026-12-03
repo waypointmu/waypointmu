@@ -891,6 +891,11 @@ func (m *Layer) ownedCounts(owner string) map[string]int {
 			c["windows"]++
 		}
 	}
+	for i, by := range m.ws.borderBy {
+		if by == owner && m.ws.borders[i] != 0 {
+			c["borders"]++
+		}
+	}
 	if _, ok := m.pkgDirs[strings.TrimPrefix(owner, "pkg:")]; ok && strings.HasPrefix(owner, "pkg:") {
 		c["folders shown"]++
 	}

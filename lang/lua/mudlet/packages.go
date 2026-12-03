@@ -89,6 +89,11 @@ func (m *Layer) LoadMudlet(rec mpkg.Record, a *mpkg.Archive, install bool) error
 		m.raise(world, "sysInstall", glua.LString(rec.Name))
 		m.raise(world, "sysInstallPackage", glua.LString(rec.Name), glua.LString(rec.Source))
 	}
+	if !m.attaching {
+		// installed, enabled or reloaded while the world runs: the package hears the
+		// sysLoadEvent it would hear at the next start (only it), so a UI it builds then shows now
+		m.raiseOwned(owner, "sysLoadEvent")
+	}
 	m.emit()
 	if len(errs) > 0 {
 		return errors.New(strings.Join(errs, "; "))
@@ -206,16 +211,51 @@ func (m *Layer) ownLuaHandlers() {
 					m.luaHandlers = map[string][]glua.LNumber{}
 				}
 				m.luaHandlers[owner] = append(m.luaHandlers[owner], id)
+				if ev, ok := args[0].(glua.LString); ok {
+					if wrapped, ok := args[1].(*glua.LFunction); ok {
+						if m.luaOwned == nil {
+							m.luaOwned = map[string][]ownedHandler{}
+						}
+						m.luaOwned[owner] = append(m.luaOwned[owner], ownedHandler{event: string(ev), id: id, fn: wrapped})
+					}
+				}
 			}
 		}
 		return nret
 	}))
 }
 
+// ownedHandler is a Lua-level handler a package registered (its wrapped function).
+type ownedHandler struct {
+	event string
+	id    glua.LNumber
+	fn    *glua.LFunction
+}
+
+// raiseOwned delivers an event to one owner's handlers only: a package enabled or reloaded while
+// the world runs hears sysLoadEvent again, so a UI it builds then comes back, without every other
+// package building its UI twice.
+func (m *Layer) raiseOwned(owner, event string, args ...glua.LValue) {
+	for _, h := range append([]ownedHandler(nil), m.luaOwned[owner]...) {
+		if h.event == event {
+			_, _ = m.r.Call(lua.CallHandler, owner, m.opts.World, h.fn, append([]glua.LValue{glua.LString(event)}, args...)...)
+		}
+	}
+	for _, h := range append([]handler(nil), m.handlers[event]...) {
+		if h.owner == owner {
+			if fn := m.resolveHandler(h.fn); fn != nil {
+				_, _ = m.r.Call(lua.CallHandler, owner, m.opts.World, fn, glua.LString(event))
+			}
+		}
+	}
+	m.emit()
+}
+
 // killLuaHandlers kills the Lua-level handlers owner registered.
 func (m *Layer) killLuaHandlers(owner string) {
 	ids := m.luaHandlers[owner]
 	delete(m.luaHandlers, owner)
+	delete(m.luaOwned, owner)
 	if len(ids) == 0 {
 		return
 	}

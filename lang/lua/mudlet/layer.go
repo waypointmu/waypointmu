@@ -136,6 +136,8 @@ type Layer struct {
 	stubs     map[string]bool // inventory functions answered by a stub
 	// clipNoticed: the "no system clipboard" notice was logged
 	clipNoticed bool
+	attaching   bool                      // the package manager is loading the packages (Install)
+	luaOwned    map[string][]ownedHandler // owner -> its Lua-level handlers (packages.go)
 
 	links    map[int]*mlink // echoLink and popups (links.go)
 	nextLink int
@@ -245,7 +247,11 @@ func (m *Layer) Install(r *lua.Runtime) error {
 	m.err = nil
 	m.flushOutput()
 	if m.opts.Packages != nil {
+		m.attaching = true
 		m.opts.Packages.Attach(m.opts.World, m)
+		m.attaching = false
+		// as Mudlet does once its profile's packages are loaded
+		m.raise(m.opts.World, "sysLoadEvent")
 	}
 	return nil
 }

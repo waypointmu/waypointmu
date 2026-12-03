@@ -94,7 +94,8 @@ func (w *mwin) isConsole() bool { return w.con != nil }
 type winState struct {
 	wins      map[string]*mwin
 	z         int
-	borders   [4]int // top, right, bottom, left (px)
+	borders   [4]int    // top, right, bottom, left (px)
+	borderBy  [4]string // who set each border (a package's go when it does)
 	borderCol qss.Color
 	appSheet  string
 	profSheet string
@@ -206,6 +207,19 @@ func (m *Layer) RemoveOwned(owner string) []string {
 		if w := m.ws.wins[n]; w != nil {
 			m.deleteWin(w)
 		}
+	}
+	// the borders it set go with it (the game text gets its room back)
+	changed := false
+	for i, by := range m.ws.borderBy {
+		if by == owner && owner != "" && m.ws.borders[i] != 0 {
+			m.ws.borders[i], m.ws.borderBy[i] = 0, ""
+			changed = true
+		}
+	}
+	if changed {
+		m.markDirty()
+		m.raiseResize()
+		names = append(names, "(borders)")
 	}
 	return names
 }
@@ -1570,6 +1584,7 @@ func (m *Layer) installWindows() {
 				return warn(L, false, "%s: size %v is out of range (0 to 10000 pixels)", fn, v)
 			}
 			m.ws.borders[i] = int(v)
+			m.ws.borderBy[i] = m.owner()
 			m.markDirty()
 			m.raiseResize()
 			return pushTrue(L)
@@ -1602,6 +1617,9 @@ func (m *Layer) installWindows() {
 			b = [4]int{v[0], v[1], v[2], v[3]}
 		}
 		m.ws.borders = b
+		for i := range m.ws.borderBy {
+			m.ws.borderBy[i] = m.owner()
+		}
 		m.markDirty()
 		m.raiseResize()
 		return pushTrue(L)
