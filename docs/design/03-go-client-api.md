@@ -329,6 +329,60 @@ func (s *Session) Scrollback() *line.Buffer
 func (s *Session) Disconnect(reason string) error
 ```
 
+### Charset, offline feed, latency
+
+A session's charset is any of Mudlet's server encodings (`net.Charsets`: ASCII, UTF-8, EUC-KR,
+SHIFT_JIS, EUC-JP, GBK, GB18030, BIG5, BIG5-HKSCS, ISO-8859-1 and the single byte code pages:
+ISO-8859-2..16, CP437, CP667, CP737, CP850, CP866, CP869, CP1162, KOI8-R/U, MACINTOSH,
+WINDOWS-1250..1258, MEDIEVIA). Decoding is TBuffer's: an undecodable byte is U+FFFD, a sequence cut
+short by a byte that cannot continue it costs one U+FFFD and the byte is read in its own right, a
+character split between reads is held over, a charset change or a GA/EOR prompt ends a held
+character, SGR between the bytes of a double byte character moves after it. A world whose charset
+nobody chose keeps reading invalid UTF-8 bytes as Latin-1 (`EnvInfo.StrictCharset` false); one set
+at run time is strict. TELNET CHARSET keeps the charset in use when the game offers it, else takes
+the first offered one we know (Mudlet's rule).
+
+```go
+// net
+func Charsets() []string                          // canonical names, Mudlet's order, "ASCII" first
+func LookupCharset(name string) (*Charset, error) // any case, Mudlet's spellings ("ISO 8859-1"), aliases; ErrUnknownCharset
+func (c *Charset) Encode(s string) ([]byte, error) // ErrUnencodable for a character it has no byte for
+func (c *Charset) EncodeLossy(s string) []byte     // '?' instead
+func (c *Charset) NewDecoder() *TextDecoder        // Decode(b), Flush(), Pending()
+func (c *Conn) Charset() string
+func (c *Conn) SetCharset(name string) error       // now; strict
+func (c *Conn) Latency() time.Duration             // last write -> next read; 0 before any
+func SetEnvCharset(env *telnet.Env, name string) error
+// Loopback parses bytes as if the game sent them, with no connection: the same telnet machine and
+// charset decoder, events handed to emit as parsed (one Text per line), replies discarded. A Feed
+// from inside emit nests (ErrFeedLoop past MaxFeedDepth = 5).
+func NewLoopback(o Options) *Loopback
+func (l *Loopback) Feed(data []byte, emit func(Event)) error
+func telnet.ParseCodes(in []byte) []byte           // "<T_IAC><T_SB><O_GMCP>..." to bytes (Mudlet's table, version 1)
+func line.OpenSequence(s string) int               // where an unfinished escape sequence starts (a partial line shown early keeps it back)
+
+// session
+func (s *Session) Charset() string
+func (s *Session) SetCharset(name string) error    // also kept for the next connection
+func (s *Session) Feed(data []byte) error          // offline only: ErrConnected; through the session's normal event path
+func (s *Session) Latency() time.Duration
+func Charsets() []string
+func (m *Manager) Offline(world string) *Session   // the world's session, a Closed one if it has none
+```
+
+Script names: Lua `wpmu.session.charset()`, `set_charset(name)`, `charsets()`, `disconnect()`,
+`feed(data [, codes])`, `character()`, `latency()` (seconds); JS `wpmu.session.charset()`,
+`setCharset(name)`, `charsets()`, `disconnect()`, `feed(data, {codes})` (a string's UTF-8 bytes or
+an array of byte values), `character()`, `latency()` (types/wpmu-session.d.ts; APIVersion 8). The
+bindings reach the client through `lua.SessionHost` / `js.SessionHost` (Charset, SetCharset,
+Disconnect, Feed, CharacterName, Latency), which wpmu and the WaypointMU Client implement over
+their sessions. Feeding needs no permission: it works only while the world is not connected.
+
+TF (proposed, not built): `/charset [name]` shows or sets the foreground world's charset (as
+`set_charset`), `/feed [-c] text` feeds an offline world (`-c` parses codes), and the functions
+`charset()` and `latency()`. `/dc` already disconnects and the world's charset setting already
+applies at connect; TF behaviour is unchanged.
+
 ### Capture: quiet reads
 
 Capture sends commands to the game and diverts their answer from display, triggers and history. It generalises squatClientDaemon's `engine/capture.go`: the commands are bracketed by `think SQUATCAP-<token>-BEGIN` / `-END` marker lines, captures queue FIFO per session, and a timeout ends one that never sees its END. The engine stays game-neutral: what the commands are (examine, `&ATTR`, `@set`) is up to the caller (for example the object editor extension, see 11).

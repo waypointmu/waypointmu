@@ -437,6 +437,22 @@ sound triggers' sounds; button style sheets and icons; JS and TF `.wpk` entries;
 empty and return, so a UI with a map in one of its boxes (GUIFlex) still builds the rest of its
 layout; the mapper's data calls still raise.
 
+### The session functions
+
+`getServerEncoding`, `getServerEncodingsList`, `setServerEncoding`, `feedTelnet`, `disconnect`,
+`getCharacterName` and `getNetworkLatency` are thin wrappers over the session capability (03,
+"Charset, offline feed, latency"). Differences from Mudlet: `setServerEncoding` does not write the
+profile's `encoding` file (the charset a script sets is kept for the session's next connection;
+the world's own setting is the persistent one); a nested `feedTelnet` is parsed where it is called
+but its depth guard counts feeds, not packets; on a live connection a charset change made by a
+handler applies from the next read the reader decodes (the reader runs ahead of the loop), while
+fed data follows it line by line as Mudlet does; network latency is measured from a write to the
+next read, without Mudlet's event-loop stall check. `feedTriggers` now transcodes into the server
+encoding, decodes like game text (TBuffer's escape handling via `line.Decoder`) and leaves text
+after its last newline waiting for the next feed; the main console keeps an open empty line after a
+game line, as TBuffer does. Left: OSC 8 link settings (`config=`: styles, visibility, selection),
+`loadReplay`, `getConfig`, `getConsoleBufferSize` (other groups).
+
 ## Compatibility suite
 
 Mudlet's own specs (`src/mudlet-lua/tests` of the pinned release, unmodified, with their

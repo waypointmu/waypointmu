@@ -985,6 +985,14 @@ L1 names are **proposed** spellings; where a binding already exists its current 
 - Fuzzy match and text tables are native because TF cannot write them efficiently and both chat tabs
   and command suggestions need them in Go.
 - `speedwalk` is native because walking is timed I/O on the engine loop and the mapper owns paths.
+- The session group is thin wrappers over the session capability (03, "session: charset, offline
+  feed, latency"): `getServerEncoding`, `getServerEncodingsList`, `setServerEncoding` over
+  `Session.Charset`/`SetCharset` and `net.Charsets`; `feedTelnet` over `Session.Feed` (a
+  `net.Loopback` through the client's own line path) with `telnet.ParseCodes`; `disconnect` over
+  `Session.Disconnect`; `getCharacterName` and `getNetworkLatency` over the session's world and
+  `net.Conn.Latency`. They reach the client through `lua.SessionHost`, the same interface behind
+  `wpmu.session` in Lua and (as `js.SessionHost`) in JS. `feedTriggers` transcodes with
+  `net.Charset` and decodes with `line.Decoder`, as game text is.
 
 ---
 
