@@ -5,6 +5,7 @@ package lua
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/itsnotyoutoday/waypointmu/net"
 )
@@ -27,7 +28,9 @@ func (h *sessHost) SetCharset(_, name string) error {
 	h.charset = cs.Name()
 	return nil
 }
-func (h *sessHost) Disconnect(string) error { h.dc++; return nil }
+func (h *sessHost) Disconnect(string) error      { h.dc++; return nil }
+func (h *sessHost) CharacterName(string) string  { return "Bob" }
+func (h *sessHost) Latency(string) time.Duration { return 250 * time.Millisecond }
 func (h *sessHost) Feed(_ string, data []byte) error {
 	if h.online {
 		return ErrFeedConnected
@@ -52,9 +55,10 @@ func TestSessionTable(t *testing.T) {
 		table.insert(results, tostring(#s.charsets() > 40) .. ":" .. s.charsets()[1])
 		table.insert(results, tostring(s.feed("<T_IAC><T_GA>", true)))
 		table.insert(results, tostring(s.disconnect()))
+		table.insert(results, s.character() .. ":" .. s.latency())
 		wpmu.echo(table.concat(results, "|"), "w")
 	`)
-	want := "UTF-8|true|CP437|nil:true|true:ASCII|true|true"
+	want := "UTF-8|true|CP437|nil:true|true:ASCII|true|true|Bob:0.25"
 	if len(h.echoes) != 1 || h.echoes[0][0].S != want {
 		t.Errorf("got  %v\nwant %s", h.echoes, want)
 	}

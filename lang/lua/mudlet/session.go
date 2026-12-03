@@ -103,6 +103,25 @@ func (m *Layer) installSession() {
 		}
 		return pushTrue(L)
 	})
+	m.fn("getCharacterName", func(L *glua.LState) int {
+		if sh := m.sessionHost(); sh != nil {
+			if n := sh.CharacterName(m.world()); n != "" {
+				L.Push(glua.LString(n))
+				return 1
+			}
+		}
+		L.Push(glua.LNil)
+		L.Push(glua.LString("no character name set"))
+		return 2
+	})
+	m.fn("getNetworkLatency", func(L *glua.LState) int {
+		var sec float64
+		if sh := m.sessionHost(); sh != nil {
+			sec = sh.Latency(m.world()).Seconds()
+		}
+		L.Push(glua.LNumber(sec))
+		return 1
+	})
 	m.fn("disconnect", func(L *glua.LState) int {
 		if sh := m.sessionHost(); sh != nil {
 			_ = sh.Disconnect(m.world())

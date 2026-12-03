@@ -81,6 +81,11 @@ type Conn struct {
 	pausing atomic.Bool   // Pause asked the reader to stop
 	closing atomic.Bool
 
+	// network latency (Mudlet's networkLatencyTime): sentAt is when the write being timed was made
+	// (UnixNano, 0 when none is), latency the last measured reply time in ns
+	sentAt  atomic.Int64
+	latency atomic.Int64
+
 	closeOnce sync.Once
 	wmu       sync.Mutex
 }
@@ -233,6 +238,9 @@ func (c *Conn) run(exited chan struct{}) {
 	for {
 		n, rerr := c.rwc.Read(buf)
 		if n > 0 {
+			if at := c.sentAt.Swap(0); at != 0 {
+				c.latency.Store(time.Now().UnixNano() - at)
+			}
 			if c.raw {
 				c.emit(telnet.Text{Data: append([]byte(nil), buf[:n]...)})
 			} else if ferr := c.m.Feed(buf[:n], c.emit); ferr != nil {
@@ -275,6 +283,7 @@ func (c *Conn) SendLine(s string) error {
 // Write sends text unmodified except for charset encoding and IAC escaping.
 func (c *Conn) Write(s string) error {
 	b := c.charset().EncodeLossy(s)
+	c.sentAt.CompareAndSwap(0, time.Now().UnixNano()) // time the reply (Latency)
 	if c.raw {
 		_, err := c.rwc.Write(b)
 		return err
@@ -392,3 +401,8 @@ func (c *Conn) SetTap(t telnet.Tap) { c.m.SetTap(t) }
 
 // OptionStates lists the telnet options' negotiated states.
 func (c *Conn) OptionStates() []telnet.OptionState { return c.m.States() }
+
+// Latency is how long the game took to answer the last timed write: the time from a write made
+// while none was being timed to the next data read (Mudlet's getNetworkLatency). 0 before any
+// measurement. Safe from any goroutine.
+func (c *Conn) Latency() time.Duration { return time.Duration(c.latency.Load()) }

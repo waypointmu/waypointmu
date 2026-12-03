@@ -662,7 +662,7 @@ its own docked window.
 ## Inventory
 
 <!-- inventory:begin -->
-663 functions: 80 phase 1, 178 phase 2, 21 with packages, 351 later, 33 never.
+663 functions: 80 phase 1, 180 phase 2, 21 with packages, 349 later, 33 never.
 
 | Function | Mudlet source | Status | Client API it maps to |
 |---|---|---|---|
@@ -793,6 +793,7 @@ its own docked window.
 | `getBorderRight` | UI | phase 2 | layer node inset / bg (front ends reserve the margin) |
 | `getBorderSizes` | UI | phase 2 | layer node inset / bg (front ends reserve the margin) |
 | `getBorderTop` | UI | phase 2 | layer node inset / bg (front ends reserve the margin) |
+| `getCharacterName` | core | phase 2 | lua.SessionHost.CharacterName (the world's character) |
 | `getClipboardText` | UI | phase 2 | the system clipboard (Options.Clipboard: Wails in the GUI, the OS clipboard or OSC 52 in wpmu) |
 | `getCmdLineStyleSheet` | UI | phase 2 | the Mudlet window model (windows.go) |
 | `getColumnCount` | UI | phase 2 | Options.FontMetrics / WindowSize (the cell on terminals) |
@@ -809,6 +810,7 @@ its own docked window.
 | `getMainConsoleWidth` | UI | phase 2 | Options.FontMetrics / WindowSize (the cell on terminals) |
 | `getMouseEvents` | UI | phase 2 | per-world mouse event table (context menus: front ends) |
 | `getMousePosition` | UI | phase 2 | accepted; approximated (14, UI: approximations) |
+| `getNetworkLatency` | Networking | phase 2 | lua.SessionHost.Latency (net.Conn.Latency, session.Session.Latency) |
 | `getProfileTabNumber` | UI | phase 2 | accepted; approximated (14, UI: approximations) |
 | `getRowCount` | UI | phase 2 | Options.FontMetrics / WindowSize (the cell on terminals) |
 | `getScroll` | UI | phase 2 | window console model -> console node (lines as runs) |
@@ -1014,7 +1016,6 @@ its own docked window.
 | `getAreaTable` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getAreaTableSwap` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getAreaUserData` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `getCharacterName` | core | later | world.Book |
 | `getCmdLine` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `getCollisionLocationsInArea` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getCommandSeparator` | core | later | world settings |
@@ -1059,7 +1060,6 @@ its own docked window.
 | `getModulePriority` | core | later | pkg.Manager |
 | `getModuleSync` | core | later | pkg.Manager |
 | `getMudletInfo` | core | later | engine info |
-| `getNetworkLatency` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `getPath` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getPausedMusic` | Media | later | media.Player |
 | `getPausedSounds` | Media | later | media.Player |

@@ -4,6 +4,7 @@ package lua
 
 import (
 	"errors"
+	"time"
 
 	"github.com/itsnotyoutoday/waypointmu/net"
 	"github.com/itsnotyoutoday/waypointmu/net/telnet"
@@ -11,7 +12,7 @@ import (
 )
 
 // SessionHost is the optional part of the Host behind wpmu.session (charset, set_charset, charsets,
-// disconnect, feed; and Mudlet's
+// disconnect, feed, character, latency; and Mudlet's
 // getServerEncoding, setServerEncoding, disconnect and feedTelnet): the world's game session
 // (session.Session, or a client's own). A host without it gives scripts a wpmu.session whose calls
 // answer nil and "no session". Every method runs on the engine loop.
@@ -26,6 +27,11 @@ type SessionHost interface {
 	// Feed parses data as if the game had sent it (net.Loopback through the session's normal line
 	// path: telnet, charset, lines, triggers); ErrFeedConnected while the world is connected.
 	Feed(world string, data []byte) error
+	// CharacterName is the world's login character ("" when none is set).
+	CharacterName(world string) string
+	// Latency is how long the game took to answer the last timed write (net.Conn.Latency); 0
+	// before any measurement.
+	Latency(world string) time.Duration
 }
 
 // ErrFeedConnected is what SessionHost.Feed returns (wrapped, or session.ErrConnected's text) while
@@ -94,6 +100,26 @@ func (r *Runtime) sessionTable(L *glua.LState) *glua.LTable {
 			return ok(L, ErrNoSession)
 		}
 		return ok(L, sh.Disconnect(world()))
+	})
+	fn("character", func(L *glua.LState) int {
+		sh := r.SessionHostOf()
+		if sh == nil {
+			return ok(L, ErrNoSession)
+		}
+		if n := sh.CharacterName(world()); n != "" {
+			L.Push(glua.LString(n))
+			return 1
+		}
+		L.Push(glua.LNil)
+		return 1
+	})
+	fn("latency", func(L *glua.LState) int {
+		sh := r.SessionHostOf()
+		if sh == nil {
+			return ok(L, ErrNoSession)
+		}
+		L.Push(glua.LNumber(sh.Latency(world()).Seconds()))
+		return 1
 	})
 	// feed(data [, codes]): codes turns "<T_IAC>"-style names into bytes (telnet.ParseCodes)
 	fn("feed", func(L *glua.LState) int {

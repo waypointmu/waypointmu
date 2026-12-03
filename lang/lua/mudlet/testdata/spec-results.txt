@@ -4284,7 +4284,7 @@ pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Te
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getServerEncodingsList names every encoding in the form setServerEncoding accepts
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getMudletInfo returns nothing and reports the encodings on the main console
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getWindowsCodepage only answers on Windows
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getCharacterName returns nil+msg while no character name is set
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getCharacterName returns nil+msg while no character name is set
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile description accessors Tests the functionality of getProfileInformation raises a Lua error when the profile name is not a string
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile description accessors Tests the functionality of getProfileInformation returns nil+msg for an empty profile name
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile description accessors Tests the functionality of getProfileInformation returns nil+msg for a profile that does not exist
@@ -4856,7 +4856,7 @@ fail	Networking_spec.lua	The IRC configuration functions round-trip through the 
 fail	Networking_spec.lua	The IRC configuration functions round-trip through the profile sendIrc raises a Lua error when the target or the message is missing or wrongly typed
 fail	Networking_spec.lua	The IRC configuration functions round-trip through the profile sendIrc refuses a target or message that would inject a second IRC command
 pending	Networking_spec.lua	The IRC configuration functions round-trip through the profile openIRC opens the IRC client window
-fail	Networking_spec.lua	getNetworkLatency reports zero on a profile whose game socket has never been timed
+pass	Networking_spec.lua	getNetworkLatency reports zero on a profile whose game socket has never been timed
 fail	Networking_spec.lua	sending protocol data to a game server that has not negotiated puts the subnegotiation on the wire while MSDP is still unnegotiated
 fail	Networking_spec.lua	sending protocol data to a game server that has not negotiated is usable from a sysConnectionEvent handler, which runs before negotiation
 fail	Networking_spec.lua	sending protocol data to a game server that has not negotiated puts the bytes after a NUL given to sendSocket on the wire

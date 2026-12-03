@@ -4,6 +4,7 @@ package js
 
 import (
 	"testing"
+	"time"
 
 	"github.com/itsnotyoutoday/waypointmu/net"
 	"github.com/itsnotyoutoday/waypointmu/perm"
@@ -23,7 +24,9 @@ func (h *jsSessHost) SetCharset(_, name string) error {
 	}
 	return err
 }
-func (h *jsSessHost) Disconnect(string) error { h.dc++; return nil }
+func (h *jsSessHost) Disconnect(string) error      { h.dc++; return nil }
+func (h *jsSessHost) CharacterName(string) string  { return "" }
+func (h *jsSessHost) Latency(string) time.Duration { return time.Second }
 func (h *jsSessHost) Feed(_ string, data []byte) error {
 	h.fed = append(h.fed, string(data))
 	return nil
@@ -51,6 +54,8 @@ func TestSessionAPI(t *testing.T) {
 		wpmu.session.feed("<T_IAC><T_GA>", {codes: true});
 		wpmu.session.feed([65, 255, 66]);
 		wpmu.session.disconnect();
+		if (wpmu.session.character() !== undefined) throw new Error("character");
+		if (wpmu.session.latency() !== 1) throw new Error("latency");
 	`)
 	if err != nil {
 		t.Fatal(err)

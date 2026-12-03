@@ -25,4 +25,8 @@ export interface SessionAPI {
    * as those bytes.
    */
   feed(data: string | number[], opts?: FeedOptions): void;
+  /** The world's login character, or undefined when none is set. */
+  character(): string | undefined;
+  /** Seconds the game took to answer the last timed send; 0 before any measurement. */
+  latency(): number;
 }

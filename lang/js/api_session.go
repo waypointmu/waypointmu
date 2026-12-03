@@ -5,19 +5,22 @@ package js
 import (
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/itsnotyoutoday/waypointmu/net"
 	"github.com/itsnotyoutoday/waypointmu/net/telnet"
 )
 
 // SessionHost reaches a world's game session for wpmu.session.charset, setCharset, charsets,
-// disconnect and feed (docs/design/03, session). It has the same shape as lang/lua's SessionHost,
+// disconnect, feed, character and latency (docs/design/03, session). It has the same shape as lang/lua's SessionHost,
 // so one client type serves both bindings. Calls happen on the loop.
 type SessionHost interface {
 	Charset(world string) string
 	SetCharset(world, name string) error
 	Disconnect(world string) error
 	Feed(world string, data []byte) error
+	CharacterName(world string) string
+	Latency(world string) time.Duration
 }
 
 var sessionAPI = []APIEntry{
@@ -26,6 +29,8 @@ var sessionAPI = []APIEntry{
 	{"session.charsets", Sync, nil},
 	{"session.disconnect", Sync, nil},
 	{"session.feed", Sync, []string{"data", "opts"}},
+	{"session.character", Sync, nil},
+	{"session.latency", Sync, nil},
 }
 
 var errNoSession = errors.New("no session")
@@ -52,6 +57,23 @@ func init() {
 				return nil, err
 			}
 			return nil, h.SetCharset(r.rt.world, a.str(0))
+		},
+		"session.character": func(r *Realm, a args) (any, error) {
+			h, err := host(r)
+			if err != nil {
+				return nil, err
+			}
+			if n := h.CharacterName(r.rt.world); n != "" {
+				return n, nil
+			}
+			return nil, nil
+		},
+		"session.latency": func(r *Realm, a args) (any, error) {
+			h, err := host(r)
+			if err != nil {
+				return nil, err
+			}
+			return h.Latency(r.rt.world).Seconds(), nil
 		},
 		"session.charsets": func(r *Realm, a args) (any, error) { return net.Charsets(), nil },
 		"session.disconnect": func(r *Realm, a args) (any, error) {

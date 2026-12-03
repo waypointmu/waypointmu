@@ -42,6 +42,10 @@ func (h *fakeHost) Charset(string) string { return h.session().lb.Charset() }
 
 func (h *fakeHost) SetCharset(_ string, name string) error { return h.session().lb.SetCharset(name) }
 
+func (h *fakeHost) CharacterName(string) string { return "" }
+
+func (h *fakeHost) Latency(string) time.Duration { return 0 }
+
 func (h *fakeHost) Disconnect(world string) error {
 	s := h.session()
 	if !s.connected {

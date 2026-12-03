@@ -5,6 +5,7 @@ package session
 import (
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/itsnotyoutoday/waypointmu/core"
 	"github.com/itsnotyoutoday/waypointmu/net"
@@ -91,4 +92,13 @@ func (s *Session) Feed(data []byte) error {
 			s.m.o.OnEvent(s, ev)
 		}
 	})
+}
+
+// Latency is how long the game took to answer the last timed write (net.Conn.Latency, Mudlet's
+// getNetworkLatency); the last measurement stays after a disconnect; 0 before any.
+func (s *Session) Latency() time.Duration {
+	if lc, ok := s.conn.(interface{ Latency() time.Duration }); ok {
+		return lc.Latency()
+	}
+	return 0
 }
