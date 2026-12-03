@@ -402,98 +402,125 @@ Mudlet's own Geyser Lua runs unchanged (R5); its C++-side calls create these obj
 
 ## Panel focus: the standard for every panel
 
-Status: owner standard, 2026-12-03. It applies to every panel a front end shows beside the world's
-output: docked windows, DevTools (17-devtools.md), the object editor, a CMCP screen's focusable
-parts, extensions' panels. wpmu implements it first (DevTools is its first focusable panel); the
-WaypointMU Client follows the same rules, with the mouse.
+Status: owner standard, 2026-12-03 (revised the same day after the first test: a panel must never
+trap the user). It applies to every panel a front end shows beside the world's output: docked
+windows, DevTools (17-devtools.md), the object editor, a CMCP screen's focusable parts, extensions'
+panels. wpmu implements it first; the WaypointMU Client follows the same rules, with the mouse.
 
-**One ring.** The world's input and every focusable panel form a ring in screen order: the world
-first, then the panels left to right, top to bottom. Exactly one place has focus.
+**One ring.** The world's input and every focusable panel form a ring in screen order (the world
+first). Exactly one place has focus. **Opening a panel does not take the focus**: `/devtools` shows
+the panel and the world keeps the input; `^X n` moves in (`/devtools -f` or `/winnav goto devtools`
+opens and focuses in one step).
 
-**Keys.** No function keys: on Macs and most laptops they sit behind Fn. The keys avoid what TF
-already binds (almost every plain Ctrl letter, many Esc and Meta sequences, and a `^X` family:
-`^X^R`, `^X^V`, `^X^?`, `^X[`, `^X]`, `^X{`, `^X}`, and in kb-emacs.tf `^X^B`, `^X^D`, `^X1`,
-`^X2`, `^Xk`) and what terminal multiplexers take (tmux `^B`, screen `^A`):
+**Real focus, DOS-shell style.** A focused panel that takes input (the DevTools Console) has its
+own input line and cursor inside the panel, with history and editing; the bottom bar stays the
+world's input line, drawn dim and without the cursor while a panel has focus. A focused panel
+without input (Network, Events) shows its cursor on the selected row and answers single keys (`/`
+starts typing a filter inside the panel). Returning to the world puts the cursor back in the bottom
+bar. Nothing typed in a panel ever reaches the world's input line or the game.
+
+**Always a way out (built in, never from a library).**
+
+- **Esc Esc** (two within half a second) always gives the focus back to the world, closing any
+  panel menu or window mode. A lone Esc waits that long; whatever key follows goes to TF together
+  with it, so TF's Esc-as-meta keys work as before.
+- **A line starting with `/` is always TF's**, even in a Lua or JavaScript console (their code never
+  starts a line with `/`): `/quit`, `/winnav world`, `/devtools close` work from anywhere.
+- **Built-in defaults** for every panel key below, used only when TF binds nothing to the sequence
+  (cairn-tf's `cairn-kbbind.tf` makes the same bindings; a TF binding always wins, and so does a
+  Mudlet key binding in a Mudlet-mode world).
+- **A `^X` chord nobody knows is dropped**: no control byte is ever typed into an input line.
+
+**Keys.** No function keys (on Macs and most laptops they sit behind Fn). They avoid what TF binds
+(almost every plain Ctrl letter, many Esc and Meta sequences, `^X^R`, `^X^V`, `^X^?`, `^X[`, `^X]`,
+`^X{`, `^X}`, and in kb-emacs.tf `^X^B`, `^X^D`, `^X1`, `^X2`, `^Xk`) and the multiplexers' prefixes
+(tmux `^B`, screen `^A`). Alt and bare Alt are not used (terminals cannot report bare Alt, and TF
+uses Alt+letter as Meta).
 
 | Key | Does |
 |---|---|
-| Ctrl-O | next place in the ring ("other"); TF binds nothing to `^O`, nor do tmux or screen |
-| `^X o` / `^X O` | next / previous (emacs style, inside TF's `^X` family) |
-| `^X` then an arrow | move the focus in that direction |
+| `^X n`, Ctrl-O, `^X o` | next place in the ring |
+| `^X p`, `^X O` | previous place |
+| `^X` then an arrow | the place in that direction |
+| `^X x`, `^X ^X`, Esc Esc | back to the world's input |
 | `^X 0` | close the focused panel (the world's own pane never closes) |
-| `^X ^X` | back to the world's input |
-| `^X ?` | a number badge in the top-left corner of every panel, the world included; a plain digit then jumps there; Esc or any other key hides them; they go after about two seconds |
-| `^X 1` ... `^X 9` | jump to that panel directly (see the known limitation below) |
-| `^X f` | focus mode on or off (below) |
-| `^X z` | zoom: the focused panel takes the whole output area until pressed again |
+| `^X /` (`^X ?`) | a number badge in every panel's top-left corner; a digit then jumps there; Esc or any other key hides them; they go after about two seconds |
+| `^X 1` ... `^X 9` | jump to that place directly (see the known limitation) |
+| `^X m` | the focused panel's menu: its tabs and actions (Clear, Pause, Filter, Export, Wider, Narrower, Zoom, Arrange, Back to the world, Close), with arrows, Enter and Esc |
+| `^X w` | window mode (below) |
+| `^X -`, `^X +` (`^X =`) | narrower / wider by a step |
+| `^X f` | focus mode on or off |
+| `^X z` | zoom: the focused panel covers the output until pressed again |
 | mouse click | focuses the panel under it, where the terminal reports the mouse |
 
-Not bound by default: Alt+arrows (macOS terminals send Esc-b and Esc-f for Option+Left and Right,
-TF's word movement), `^W` (TF's delete-word), `^B` and `^A`. Raw mode clears IEXTEN, so the
-terminal's DISCARD character (`^O` on macOS and the BSDs) is off and Ctrl-O reaches the client.
+`^X x` overlaps tf-lib's optional kbregion.tf (cut region); a user who loads it gets its binding,
+since TF bindings win.
 
-**One command, `/winnav`.** Every key above is an ordinary TF binding to `/winnav` (owner,
-2026-12-03), so users rebind or script it (`/bind ^X1 = /winnav goto 1`). The name collides with no
-TF command and no tf-lib macro.
+**Window mode** (`^X w`, `/winnav mode`; the WaypointMU Client's View > Arrange Panel). Like i3's
+resize mode or vim's `^W`: the focused panel gets a bright outline, the status line shows
+`-- WINDOW --  ←→↑↓ size · l r u d dock · f float · 1–9 preset · = reset · Enter keep · Esc cancel`,
+and the layout is snapshotted. Arrows resize live (for a right dock ← widens and → narrows,
+mirrored for a left dock; ↑↓ change the height of a top or bottom dock; `h`, `j`, `k` are aliases;
+`l` is left for docking); `l`, `r`, `u`, `d` re-dock the panel on the left, right, top or bottom
+edge with a live reflow; `f` floats it over the output, after which arrows move the box and
+Shift+arrows resize it; `1`–`9` set 10%–90%; `=` resets to the default size. Enter keeps the result
+and remembers it per panel; Esc restores the snapshot exactly. Every other key is swallowed; the
+mode ends if the panel closes. The GUI does arrows, presets, Enter and Esc on its right dock, and its
+edges drag as usual.
+
+**`/winnav`.** Every key runs `/winnav`, so users rebind or script it (`/bind ^X1 = /winnav goto
+1`). The name collides with no TF command and no tf-lib macro.
 
 | Command | Does |
 |---|---|
-| `/winnav next`, `/winnav prev` | next / previous place in the ring |
-| `/winnav left`, `right`, `up`, `down` | the panel in that direction |
-| `/winnav goto <n\|name>` | a place by number (1 is the world) or by id or title (`devtools`) |
+| `/winnav next`, `prev` | next / previous place |
+| `/winnav left`, `right`, `up`, `down` | the place in that direction |
+| `/winnav goto <n\|name>` | a place by number (1 is the world) or by id or title; `goto devtools` opens it when closed |
 | `/winnav close [panel]` | close the focused panel, or the one named |
 | `/winnav world` | back to the world's input |
 | `/winnav focus [on\|off\|toggle]` | focus mode (`%focus_mode`) |
-| `/winnav hints` | the number badges |
+| `/winnav numbers` | the number badges (`hints` is a deprecated alias; `/hints` is reserved for the context hint bar of the window-management spec) |
+| `/winnav resize <+n\|-n\|N%\|N>` | the focused panel's size in columns (rows when docked top or bottom) |
+| `/winnav dock <left\|right\|top\|bottom>`, `/winnav float` | where it sits |
+| `/winnav mode` | window mode |
+| `/winnav menu` | the panel menu |
 | `/winnav zoom` | zoom the focused panel |
 | `/winnav list` | the places with their numbers, ids and titles, `*` on the focused one |
-| `/winnav keys` | the key bindings that run `/winnav`, whoever made them |
+| `/winnav keys` | the key bindings that run `/winnav` |
 
-**Where the keys live (owner ruling).** Not in Go: the defaults (`^O` next, `^X o` next, `^X O`
-prev, `^X 0` close, `^X ^X` world, `^X ?` hints, `^X f` focus toggle, `^X z` zoom, `^X` arrows,
-`^X 1`..`^X 9` goto, and `^X e` for the emoji picker) are `/def -b` lines in `cairn-kbbind.tf`, part
-of **cairn-tf**, our TF library in waypointmu-libs (shipped as a signed library like tf-lib, R6;
-tf-lib's own files are never edited). Load order in both clients: tf-lib's `stdlib.tf` (which loads
-TF's `kbbind.tf`), then cairn-tf, then the user's startup files (wpmu: `~/.tfrc`, then `~/.wpmurc`;
-the WaypointMU Client: `~/.wpmurc`, then `~/.wpmu/clientrc`). So ours take only keys TF leaves
-unbound, and the user's files (a `/bind`, `/load kb-emacs.tf`) win over ours. The clients keep only
-the `/winnav` command; without cairn-tf it still works and the first panel that opens says once
-that the keys come with the library. cairn-tf's release, its loader and the first-run offer belong
-to the TF bootstrap library work (`stdlib-wp.tf`); the TF compatibility gate runs without cairn-tf,
-since its macros would renumber TF's own output against the gtf baseline.
+**Where the keys live (owner ruling).** The defaults are `/def -b` lines in `cairn-kbbind.tf`,
+part of **cairn-tf**, our TF library in waypointmu-libs (tf-lib's own files are never edited). Load
+order in both clients: tf-lib's `stdlib.tf` (which loads TF's `kbbind.tf`), then cairn-tf, then the
+user's startup files (wpmu: `~/.tfrc`, then `~/.wpmurc`; the WaypointMU Client: `~/.wpmurc`, then
+`~/.wpmu/clientrc`), so ours take only keys TF leaves unbound and the user's files win. The clients
+also carry the built-in defaults above for when cairn-tf is not loaded; the first panel that opens
+then says once where the keys come from. cairn-tf's release, its loader and the first-run offer
+belong to the TF bootstrap library work (`stdlib-wp.tf`); the TF compatibility gate runs without
+cairn-tf, since its macros would renumber TF's own output against the gtf baseline.
 
 Scripts get the same operations through the Client API: `wpmu.ui.focus(op, arg)` in Lua and JS
 (`op` is one of the `/winnav` words; it returns the place that has focus, or for `"list"` the list).
-The WaypointMU Client puts them in its Window menu (Next Panel, Previous Panel, Back to World,
-Close Panel, Show Panel Numbers, Focus Mode).
+The WaypointMU Client puts them in its View menu (Next Panel, Previous Panel, Back to World, Close
+Panel, Show Panel Numbers, Focus Mode, Arrange Panel).
 
 Known limitation (owner decision): tf-lib's optional kb-emacs.tf (not loaded by default; users opt
 in with `/load kb-emacs.tf`) binds `^X1` and `^X2` to /visual off and on. Whichever file loads last
 wins, and the user's files load after cairn-tf, so with it loaded `^X 1` and `^X 2` are /visual
-again; users of that layout either rebind with `/bind` (`/bind ^X1 = /winnav goto 1`) or use `^X ?`
+again; users of that layout either rebind with `/bind` (`/bind ^X1 = /winnav goto 1`) or use `^X /`
 and the digit, which always works.
 
-**Focus shows three ways.**
+**Focus shows three ways.** The focused panel's border and title take the accent colour (green;
+16-colour and monochrome terminals use reverse video and a `▶` marker); the status line ends with
+the focus (`[World mygame]`, `[DevTools › Network]`); the cursor is where the input goes.
 
-- The focused panel's border and title take the accent colour (green); the others are dimmed.
-  16-colour and monochrome terminals mark the title with reverse video and a `▶` marker.
-- The status line ends with the focus while panels are open: `[World mygame]`, `[DevTools › Network]`.
-- The input line follows the focus. A focused panel that takes input (the DevTools Console) gets
-  the typed lines, and the prompt names the target (`lua@mygame›`). A focused panel without input
-  (Network) uses single keys (`/` filters, Space pauses, `c` clears) while the input line is empty,
-  and a typed line becomes its filter (`filter›`). Esc, Ctrl-O or `^X ^X` gives the input back to
-  the world; lines typed with the world focused go to the game as always.
+**Focus mode** (`^X f`, `%focus_mode`; the WaypointMU Client keeps it per window): the focused panel
+also gets a faint tint of the accent green: a subtle tinted background in 24-bit terminals, the
+nearest dim shade in 256 colours, only the border and title below that. The WaypointMU Client draws
+a soft glow.
 
-**Focus mode** (`^X f`; the `%focus_mode` variable, kept like any `/set`; the WaypointMU Client's
-preference *Highlight the focused panel*): the focused panel also gets a faint tint of the accent
-green. 24-bit terminals get a subtle tinted background, 256-colour terminals the nearest dim shade,
-16-colour and monochrome terminals only the border and title. The WaypointMU Client draws the same
-as a soft glow around the focused panel.
-
-**Docked panels split the output.** A panel docked on the right (DevTools) takes about 45% of the
-width; the world's text keeps the rest, and its wrap width and NAWS follow the narrower pane as for
-any docked panel. Below 72 columns a docked panel covers the output area instead; zoom does the same
-on demand.
+**Layout is remembered** per panel: wpmu keeps it in the state ledger, `~/.wpmu/state.json`, under
+`tui.panels.<id>` (`dock`, `size`, and the floating box), leaving the rest of the file alone; the
+WaypointMU Client keeps the dock width in the window's storage.
 
 ## Open questions
 

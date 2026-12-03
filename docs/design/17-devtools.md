@@ -37,7 +37,7 @@ focus standard there (Ctrl-O, `^X` keys, focus shown by the accent border, the s
 prompt).
 
 **WaypointMU Client.** Tools menu > Developer Tools, Cmd+Alt+I (Ctrl+Alt+I), or F12 where the
-keyboard has one. The panel docks on the right of the world's output and is resized by dragging its
+keyboard has one. Opening does not take the focus (`^X n`, or a click, moves in). The panel docks on the right of the world's output and is resized by dragging its
 left edge (the width is remembered). It is tabbed (Console, Network, Events, Elements, Sources,
 Storage, Performance), in the WaypointMU glass theme. A world picker in the toolbar picks the
 session the panels look at. A **pop-out** button moves it into its own OS window, as the Help window
@@ -47,28 +47,35 @@ window docks DevTools again. Clicking a panel focuses it; focus mode's glow and 
 match wpmu's.
 
 **wpmu.** `/devtools` opens the panel docked on the right of the world's output (about 45% of the
-width; below 72 columns, or zoomed with `^X z`, it covers the output area). `/devtools net`,
-`/devtools console`, `/devtools events` (and the other panel names) open on that panel. Opening
-focuses it; Ctrl-O, Esc or `^X ^X` gives the input back to the world, `^X 0` closes it. Keys while
-it has focus:
+width; below 72 columns, or zoomed with `^X z`, it covers the output area); window mode (`^X w`)
+re-docks it on any edge or floats it, and the size and place are remembered. `/devtools net`,
+`/devtools console`, `/devtools events` (and the other panel names) open on that panel. **Opening
+does not take the focus**: `^X n` moves in, `/devtools -f` opens and moves in at once. Esc Esc,
+`^X x` or `^X ^X` gives the input back to the world; `^X 0` closes the focused panel, and
+`/devtools close` closes it from anywhere. When the Console has focus it has its own input line and
+cursor inside the panel (with history and editing); the world's input line at the bottom dims.
+**A line starting with `/` typed in the Console is a TF command**, never Lua or JS (their code never
+starts a line with `/`), so `/quit`, `/winnav` and `/devtools` always work. Keys while it has focus:
 
 | Key | Does |
 |---|---|
 | Tab / Shift-Tab | next / previous DevTools panel |
-| Up / Down, PgUp / PgDn, Home / End | move the selection, scroll |
+| typing, Enter | Console: its own input line; Enter evaluates (`/...` goes to TF) |
+| Up / Down | Console: history; other panels: move the selection |
+| Ctrl-Up / Ctrl-Down, PgUp / PgDn | move the selection, scroll |
 | Enter on an empty line, Right, Left | open, close a tree row (an object result, a GMCP payload, a frame's bytes) |
-| a typed line + Enter | Console: evaluate it; Network and Events: the filter |
 | `:lua`, `:js`, `:tf`, `:world name`, `:clear` | Console: choose the language or the world, clear |
+| `/` | Network, Events: type the filter inside the panel |
 | Space | pause / resume following (Network, Events) |
 | `c` | clear the panel |
 | `x` | export a capture (Network) |
 | `w` | next world (Network, Events) |
-| Esc | back to the world's input (the panel stays open) |
+| Esc | close the menu or filter, else back to the world's input (the panel stays open) |
+| Esc Esc | back to the world's input, always |
+| `^X m` | the panel menu (tabs, Clear, Pause, Filter, Export, Wider, Narrower, Zoom, Arrange, Back to the world, Close) |
 
-What the user types while the Console has focus is evaluated in the chosen language for the chosen
-world, never sent to the game; the prompt shows the target (`lua@mygame›`). `/devtools eval lua
-<code>` (and `tf`, `js`) evaluates without opening the panel and prints the object tree in the game
-window.
+The footer reads `Esc Esc world · ^X m menu · ^X -/+ size ...`. `/devtools eval lua <code>` (and
+`tf`, `js`) evaluates without opening the panel and prints the object tree in the game window.
 
 **Capability tiers.** wpmu has no pointer hover, so Elements will select with the keyboard and
 highlight by outlining on the game pane; `wpmu --headless` has no DevTools of its own (it is reached
@@ -291,6 +298,14 @@ way; wpmu's `/devtools` does the same for a session that is `world@host`.
   placeholders for the rest; the pop-out window (`devtoolswin.go`) and back; `/winnav` in its engine
   and View menu items for the same actions; Ctrl-O and Ctrl-X chords run TF's bindings from any
   panel.
+- **Revised after the first test (2026-12-03)**: the user could be trapped in the console without
+  cairn-tf. Now Esc Esc always returns to the world; Ctrl-O and the Ctrl-X keys have built-in
+  defaults when TF binds nothing; unknown Ctrl-X chords are dropped, never typed; `/` lines in the
+  console are TF's; the console has its own input line and cursor (the bottom bar dims); opening
+  does not focus; `^X m` panel menu; `^X w` window mode; `/winnav resize|dock|float|mode|menu|numbers`;
+  layout kept in `~/.wpmu/state.json` (`tui.panels.devtools`). The GUI mirrors Esc Esc, the
+  defaults, the dropped chords, the `/` rule, opening without focus, the menu and Arrange Panel
+  (arrows, presets, Enter, Esc on its right dock).
 - **Not yet**: cairn-tf's release and its loading at startup (the TF bootstrap library work); the
   GUI's preference checkbox for focus mode (it is kept per window, toggled with `^X f` or View >
   Focus Mode); remote DevTools.

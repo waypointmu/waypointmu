@@ -11,13 +11,14 @@ Open the Developer Tools: a console that runs TF, Lua or JavaScript in a world's
 ## Usage
 
 ```
-/devtools [panel]
+/devtools [-f] [panel]
+/devtools close
 /devtools eval lang code
 /devtools record on|off
 /devtools export [file]
 ```
 
-`panel` is `console`, `net` (the protocol inspector), `events`, `elements`, `sources`, `storage` or `perf`. The tools open as a panel on the right of the game's text and take the focus; `/devtools close` (or Ctrl-X 0 while the panel has focus) closes it. In the WaypointMU Client, Tools > Developer Tools and Cmd+Alt+I (Ctrl+Alt+I on Windows and Linux) open the same panel; drag its left edge to resize it, and its pop-out button moves it into a window of its own.
+`panel` is `console`, `net` (the protocol inspector), `events`, `elements`, `sources`, `storage` or `perf`. The tools open as a panel on the right of the game's text; the focus stays on the game's input line until you move in with Ctrl-X n (`-f` opens and moves in at once). `/devtools close` closes the panel from anywhere, and so does Ctrl-X 0 while it has the focus. In the WaypointMU Client, Tools > Developer Tools and Cmd+Alt+I (Ctrl+Alt+I on Windows and Linux) open the same panel; drag its left edge to resize it, and its pop-out button moves it into a window of its own.
 
 ## Examples
 
@@ -55,23 +56,25 @@ Save the session for a bug report, or to play it back in a test:
 
 ## Keys
 
-Ctrl-O moves the focus between the game and the tools, and Ctrl-X 0 closes them: see [[Moving between panels]]. While the tools have the focus:
+Esc Esc always brings you back to the game's input line, and a line starting with `/` is always a command, even in the Lua or JavaScript console. Ctrl-X n moves into the tools, Ctrl-X m opens their menu, Ctrl-X w changes their size and place: see [[Moving between panels]]. While the tools have the focus:
 
 | Key | Does |
 |---|---|
 | Tab, Shift-Tab | next or previous panel |
-| Up, Down, PgUp, PgDn | move, scroll |
+| typing, Enter | Console: its own input line inside the panel; Enter runs the line |
+| Up, Down | Console: earlier lines; elsewhere: move between rows |
+| Ctrl-Up, Ctrl-Down, PgUp, PgDn | move between rows, scroll |
 | Enter on an empty line, Right, Left | open or close a tree row |
-| a line and Enter | Console: run it; Network and Events: filter by it |
 | :lua, :js, :tf | Console: choose the language |
 | :world name, :clear | Console: choose the world; clear the console |
+| / | Network and Events: type a filter inside the panel, Enter applies it |
 | Space | pause or resume following new entries |
 | c | clear the panel |
 | x | export (Network) |
 | w | next world (Network, Events) |
-| Esc | back to the game's input; the tools stay open |
+| Esc | close the menu or the filter, else back to the game's input |
 
-While the Console has the focus, what you type is run in the chosen language for the chosen world instead of going to the game, and the prompt shows where it goes (`lua@mygame›`).
+The prompt in the console shows where a line goes (`lua@mygame›`); the game's input line at the bottom dims while the tools have the focus.
 
 ## Details
 
