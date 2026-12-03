@@ -96,6 +96,7 @@ Type `/help` and a command's name, such as `/help /def`, to go straight to its p
 * [[/beep]]: ring the bell
 * [[/emoji]]: find emoji and their shortcodes
 * [[/speech]]: turn the microphone on or off for speech to text
+* [[/command]]: list, run and remove addon commands (/commands lists them)
 
 ## Processes and system
 
