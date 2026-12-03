@@ -20,6 +20,9 @@ import (
 // relative path is relative to /profile. Anything else is refused. Calls run synchronously on
 // the loop in phase 1 (the design moves them to a worker while the coroutine yields).
 
+// transPrefix is where Mudlet's Lua translations appear (the library's translations/ folder).
+const transPrefix = "/translations"
+
 var errOutside = errors.New("path outside the Mudlet home (" + HomeDir + ")")
 
 func (m *Layer) resolve(p string) (vfs.FS, string, error) {
@@ -47,6 +50,13 @@ func (m *Layer) resolve(p string) (vfs.FS, string, error) {
 			rel = "."
 		}
 		return m.lib, rel, nil
+	case p == transPrefix || strings.HasPrefix(p, transPrefix+"/"):
+		// Mudlet's translations (loadTranslations looks for ../translations/lua beside its Lua
+		// folder): the library's translations folder, read-only
+		if m.lib == nil {
+			return nil, "", ErrNotInstalled
+		}
+		return m.lib, strings.TrimPrefix(p, "/"), nil
 	}
 	return nil, "", errOutside
 }
@@ -500,7 +510,12 @@ func fileRead(L *glua.LState, f *luaFile, first int) int {
 			n++
 			continue
 		}
-		switch strings.TrimPrefix(fm.String(), "*") {
+		// Lua 5.1 reads only the first letter after "*" ("*all" is "*a")
+		kind := strings.TrimPrefix(fm.String(), "*")
+		if kind != "" {
+			kind = kind[:1]
+		}
+		switch kind {
 		case "a":
 			L.Push(glua.LString(rest))
 			f.pos = len(f.data)
@@ -514,7 +529,7 @@ func fileRead(L *glua.LState, f *luaFile, first int) int {
 			adv := len(rest)
 			if i >= 0 {
 				line, adv = rest[:i], i+1
-				if strings.TrimPrefix(fm.String(), "*") == "L" {
+				if kind == "L" {
 					line = rest[:i+1]
 				}
 			}

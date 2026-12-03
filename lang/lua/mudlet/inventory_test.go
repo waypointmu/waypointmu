@@ -25,14 +25,14 @@ func TestInventoryStatus(t *testing.T) {
 		}
 		seen[f.name] = true
 		switch {
-		case f.status == phase1 && m.stubs[f.name]:
-			t.Errorf("%s is phase 1 but only stubbed", f.name)
-		case f.status != phase1 && !m.stubs[f.name]:
-			t.Errorf("%s is %s but the layer implements it: mark it phase 1", f.name, f.status)
+		case (f.status == phase1 || f.status == phase2) && m.stubs[f.name]:
+			t.Errorf("%s is %s but only stubbed", f.name, f.status)
+		case f.status != phase1 && f.status != phase2 && !m.stubs[f.name]:
+			t.Errorf("%s is %s but the layer implements it: mark it phase 2", f.name, f.status)
 		}
 	}
 	// Every stub raises a clear error.
-	for _, name := range []string{"createMiniConsole", "spawn", "mmcp.chatAll", "setDiscordState"} {
+	for _, name := range []string{"addRoom", "spawn", "mmcp.chatAll", "setDiscordState"} {
 		code := fmt.Sprintf("return pcall(%s)", name)
 		fn, err := m.L.LoadString(code)
 		if err != nil {
@@ -83,9 +83,9 @@ func inventoryTable() string {
 		}
 		return strings.ToLower(rows[a].name) < strings.ToLower(rows[b].name)
 	})
-	p1, lt, nv := inventoryCounts()
+	p1, p2, lt, nv := inventoryCounts()
 	var b strings.Builder
-	fmt.Fprintf(&b, "%d functions: %d phase 1, %d later, %d never.\n\n", len(rows), p1, lt, nv)
+	fmt.Fprintf(&b, "%d functions: %d phase 1, %d phase 2, %d later, %d never.\n\n", len(rows), p1, p2, lt, nv)
 	b.WriteString("| Function | Mudlet source | Status | Client API it maps to |\n|---|---|---|---|\n")
 	for _, f := range rows {
 		fmt.Fprintf(&b, "| `%s` | %s | %s | %s |\n", f.name, f.source, f.status, strings.ReplaceAll(f.api, "|", "\\|"))

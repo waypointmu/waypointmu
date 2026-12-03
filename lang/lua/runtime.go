@@ -281,6 +281,11 @@ func (r *Runtime) Unload(name string) {
 	r.units = kept
 	r.removeOwner(name)
 	r.closeUIOwned(name)
+	for _, e := range r.exts {
+		if ou, ok := e.(OwnerUnloader); ok {
+			ou.UnloadOwner(name)
+		}
+	}
 }
 
 // LoadFile reads name through Host.ReadScript and runs it like LoadString.

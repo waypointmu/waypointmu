@@ -13,6 +13,7 @@ type status int
 
 const (
 	phase1 status = iota // implemented as a wrapper over the Client API
+	phase2               // implemented in phase 2 (UI: windows, labels, miniconsoles, Geyser's base)
 	later                // planned: a stub that raises "not supported yet"
 	never                // not offered: a stub that raises "not available"
 )
@@ -21,6 +22,8 @@ func (s status) String() string {
 	switch s {
 	case phase1:
 		return "phase 1"
+	case phase2:
+		return "phase 2"
 	case later:
 		return "later"
 	}
@@ -36,11 +39,13 @@ type fn struct {
 }
 
 // Inventory counts by status.
-func inventoryCounts() (p1, lt, nv int) {
+func inventoryCounts() (p1, p2, lt, nv int) {
 	for _, f := range inventory {
 		switch f.status {
 		case phase1:
 			p1++
+		case phase2:
+			p2++
 		case later:
 			lt++
 		default:
@@ -62,7 +67,7 @@ func (m *Layer) installStubs() {
 		if rest, ok := strings.CutPrefix(f.name, "mmcp."); ok {
 			tbl, name = mmcp, rest
 		}
-		if f.status == phase1 {
+		if f.status == phase1 || f.status == phase2 {
 			continue
 		}
 		if _, ok := tbl.RawGetString(name).(*glua.LFunction); ok {
@@ -70,7 +75,7 @@ func (m *Layer) installStubs() {
 		}
 		var msg string
 		if f.status == later {
-			msg = f.name + ": not supported yet in WaypointMU (Mudlet compatibility phase 1)"
+			msg = f.name + ": not supported yet in WaypointMU (Mudlet compatibility phase 2)"
 		} else {
 			msg = f.name + ": not available in WaypointMU (" + f.api + ")"
 		}

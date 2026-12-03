@@ -37,6 +37,12 @@ type ScriptEnver interface {
 	ScriptEnv() *glua.LTable
 }
 
+// OwnerUnloader is implemented by an extension that keeps things per owner (Mudlet's windows):
+// Unload tells it the script is gone, so it removes what that script made.
+type OwnerUnloader interface {
+	UnloadOwner(owner string)
+}
+
 // LineEdit is one line handed to an Extension.
 type LineEdit struct {
 	Spans    []proto.Span
@@ -83,6 +89,11 @@ func (r *Runtime) Clock() Clock { return r.clock }
 
 // CurrentWorld is the world the running call acts for ("" outside a call or when none).
 func (r *Runtime) CurrentWorld() string { return r.cur.world }
+
+// CurrentOwner is the script or package the running call belongs to ("" outside a call): the
+// name it was loaded under, or the owner a handler was registered with. Extensions record it on
+// what a call creates, so unloading the owner can remove it.
+func (r *Runtime) CurrentOwner() string { return r.cur.owner }
 
 // Live reports whether the running call may have side effects (false while replaying backlog).
 func (r *Runtime) Live() bool { return r.cur.live }

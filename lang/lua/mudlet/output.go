@@ -15,20 +15,25 @@ func (m *Layer) fn(name string, f glua.LGFunction) {
 }
 
 // windowArg implements Mudlet's optional leading window name: when the call has more than n
-// arguments the first one names the console. Only the main console exists in phase 1; another
-// name answers nil, "window ... does not exist", as Mudlet does for a missing window. It
-// returns the console and the index of the first argument after the window.
+// arguments the first one names the console ("main", a miniconsole, a user window or a buffer).
+// A missing window answers nil, `window "name" not found`, as Mudlet does. It returns the console
+// and the index of the first argument after the window. A window's console is shown through the
+// window manager after the call (markDirty).
 func (m *Layer) windowArg(L *glua.LState, n int) (*console, int, bool) {
 	if L.GetTop() > n {
 		name := L.Get(1)
-		if s, ok := name.(glua.LString); ok && (s == "" || s == "main") {
-			return m.main, 2, true
-		}
 		if name == glua.LNil {
 			return m.main, 2, true
 		}
+		s := L.ToStringMeta(name).String()
+		if c := m.consoleNamed(s); c != nil {
+			if c != m.main {
+				m.markDirty()
+			}
+			return c, 2, true
+		}
 		L.Push(glua.LNil)
-		L.Push(glua.LString("window \"" + name.String() + "\" does not exist (only \"main\" is supported yet)"))
+		L.Push(glua.LString("window \"" + s + "\" not found"))
 		return nil, 0, false
 	}
 	return m.main, 1, true
@@ -36,22 +41,34 @@ func (m *Layer) windowArg(L *glua.LState, n int) (*console, int, bool) {
 
 func (m *Layer) installOutput() {
 	m.fn("echo", func(L *glua.LState) int {
+		if L.GetTop() > 1 {
+			if lw := m.win(L.ToStringMeta(L.Get(1)).String()); lw != nil && lw.kind == kLabel {
+				m.setLabelText(lw, L.CheckString(2))
+				return pushTrue(L)
+			}
+		}
 		c, s, ok := m.windowArg(L, 1)
 		if !ok {
+			if L.GetTop() > 1 {
+				L.Pop(2)
+				return warn(L, false, "console/label '%s' does not exist", L.ToStringMeta(L.Get(1)).String())
+			}
 			return 2
 		}
 		text := L.CheckString(s)
 		if c == m.main {
 			m.echoMain(text)
+		} else {
+			c.appendText(text)
 		}
-		return 0
+		return pushTrue(L)
 	})
 	m.fn("insertText", func(L *glua.LState) int {
 		c, s, ok := m.windowArg(L, 1)
 		if !ok {
 			return 2
 		}
-		c.insertText(L.CheckString(s))
+		c.insertText(L.CheckString(s), c == m.main && m.gameY >= 0)
 		return 0
 	})
 	m.fn("print", func(L *glua.LState) int {
@@ -73,7 +90,7 @@ func (m *Layer) installOutput() {
 					return 2
 				}
 			}
-			r, g, b := L.CheckInt(s), L.CheckInt(s+1), L.CheckInt(s+2)
+			r, g, b := intArg(L, name, s, "red value 0-255"), intArg(L, name, s+1, "green value 0-255"), intArg(L, name, s+2, "blue value 0-255")
 			col := proto.RGB(clamp8(r), clamp8(g), clamp8(b))
 			if bg {
 				c.cur.bg = &col
@@ -330,16 +347,6 @@ func (m *Layer) installOutput() {
 		}
 		L.Push(glua.LTrue)
 		return 1
-	})
-	m.fn("windowType", func(L *glua.LState) int {
-		name := L.CheckString(1)
-		if name == "main" || name == "" {
-			L.Push(glua.LString("main"))
-			return 1
-		}
-		L.Push(glua.LNil)
-		L.Push(glua.LString("window \"" + name + "\" not found"))
-		return 2
 	})
 }
 

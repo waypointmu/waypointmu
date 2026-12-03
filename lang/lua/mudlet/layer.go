@@ -12,6 +12,8 @@ import (
 
 	"github.com/itsnotyoutoday/waypointmu/lang/lua"
 	"github.com/itsnotyoutoday/waypointmu/swp/proto"
+	"github.com/itsnotyoutoday/waypointmu/ui"
+	"github.com/itsnotyoutoday/waypointmu/ui/wm"
 	"github.com/itsnotyoutoday/waypointmu/vfs"
 	glua "github.com/yuin/gopher-lua"
 )
@@ -55,6 +57,16 @@ type Options struct {
 	// WindowSize reports the main window in pixels (getMainWindowSize): a terminal's cells times
 	// its cell size (8 x 16 when the terminal does not say). Nil: 80 x 24 cells, 640 x 384.
 	WindowSize func() (w, h int)
+	// FontMetrics is the width and height in px of a character of a font (calcFontSize). Nil: the
+	// cell size, 8 x 16, for every font (a terminal draws all text in its cell).
+	FontMetrics func(size int, font string) (w, h int)
+	// UI is the world's window manager, where Mudlet's windows are shown (labels, miniconsoles,
+	// gauges, user windows; docs/design/14 "UI"). Nil: they are kept as a model only (headless,
+	// tests).
+	UI func() *wm.WM
+	// UIOwner owns the window-manager windows the layer opens (default "mudlet:<world>"). The
+	// Mudlet windows inside them are owned by the scripts that made them (RemoveOwned).
+	UIOwner ui.Owner
 }
 
 // CheckDir reports whether dir holds the mudlet-lua library.
@@ -106,6 +118,12 @@ type Layer struct {
 	clipboard []cell
 	null      *glua.LUserData // yajl.null
 	stubs     map[string]bool // inventory functions answered by a stub
+
+	links    map[int]*mlink // echoLink and popups (links.go)
+	nextLink int
+
+	ws winState // Mudlet's windows (windows.go)
+	us uiSync   // their projection onto the window manager (uisync.go)
 }
 
 // New returns a Layer; Runtime.Use installs it.
@@ -139,6 +157,8 @@ func (m *Layer) Env() *glua.LTable { return m.env }
 func (m *Layer) Install(r *lua.Runtime) error {
 	m.r, m.L = r, r.L
 	m.gen++
+	m.closeUI()
+	m.links, m.nextLink = nil, 0
 	m.main = newConsole("main", m.opts.BufferLines)
 	m.gameY = -1
 	m.trigs, m.aliases, m.nextTrig, m.nextAlias, m.depth = nil, nil, 0, 0, 0
@@ -166,6 +186,8 @@ func (m *Layer) Install(r *lua.Runtime) error {
 	m.installTimers()
 	m.installEvents()
 	m.installSystem()
+	m.installWindows()
+	m.installLinks()
 	m.installStubs()
 	src, err := fs.ReadFile(dirFS{lib}, "lua/LuaGlobal.lua")
 	if err != nil {
@@ -217,6 +239,7 @@ func (m *Layer) colorTable() {
 // Close implements lua.Extension.
 func (m *Layer) Close() {
 	m.gen++
+	m.closeUI()
 	for _, t := range m.timers {
 		if t.cancel != nil {
 			t.cancel()

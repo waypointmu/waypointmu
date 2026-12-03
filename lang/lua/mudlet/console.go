@@ -54,6 +54,12 @@ type console struct {
 	selE   point
 	hasSel bool
 	cur    format
+	// window settings (setWindowWrap, wrap indents, timestamps, scrollTo: -1 follows the end)
+	wrap   int
+	indent [2]int
+	stamps bool
+	scroll int
+	gen    int // bumped by every change a front end must see (clearWindow)
 }
 
 // Mudlet's default console colours (TConsole: mFgColor 192,192,192; mBgColor 0,0,0).
@@ -63,9 +69,41 @@ var (
 )
 
 func newConsole(name string, max int) *console {
-	c := &console{name: name, max: max}
+	c := &console{name: name, max: max, scroll: -1}
 	c.lines = []*mline{{}}
 	return c
+}
+
+// clear empties the buffer (clearWindow): one empty line, the cursor at its start.
+func (c *console) clear() {
+	c.base = 0
+	c.lines = []*mline{{}}
+	c.cursor = point{}
+	c.deselect()
+	c.gen++
+}
+
+// wrapAt is the wrap column (Mudlet's default 100).
+func (c *console) wrapAt() int {
+	if c.wrap <= 0 {
+		return 100
+	}
+	return c.wrap
+}
+
+// textAttributes is TConsoleModel::textAttributes: the format of the selection's first character,
+// else of the character under the cursor; code 1 when there is none under the cursor, 2 when the
+// selection is not valid.
+func (c *console) textAttributes() (format, int) {
+	p, missing := c.selB, 2
+	if !c.hasSel {
+		p, missing = c.cursor, 1
+	}
+	l := c.line(p.y)
+	if l == nil || p.x < 0 || p.x >= len(l.cells) {
+		return format{}, missing
+	}
+	return l.cells[p.x].f, 0
 }
 
 // last is the number of the last line.
@@ -118,16 +156,38 @@ func (c *console) appendText(text string) {
 	}
 }
 
-// insertText inserts text at the user cursor in the current format (Mudlet's insertText).
-func (c *console) insertText(text string) {
+// insertText inserts text at the user cursor in the current format (Mudlet's insertText); the
+// cursor stays. A "\n" splits the line there, the rest moving to a new line after it
+// (TBuffer::insertInLine then wrapLine) unless inLine is set (the trigger engine's line, where
+// Mudlet keeps the line whole and a newline shows as a space here).
+func (c *console) insertText(text string, inLine bool) {
 	l := c.line(c.cursor.y)
-	if l == nil {
+	if l == nil || (c.cursor.y == c.last() && c.cursor.x >= len(l.cells) && !inLine) {
 		c.appendText(text)
 		return
 	}
 	x := min(max(c.cursor.x, 0), len(l.cells))
-	ins := cellsOf(strings.ReplaceAll(text, "\n", " "), c.cur)
-	l.cells = append(l.cells[:x], append(ins, l.cells[x:]...)...)
+	if inLine || !strings.Contains(text, "\n") {
+		ins := cellsOf(strings.ReplaceAll(text, "\n", " "), c.cur)
+		l.cells = append(l.cells[:x], append(ins, l.cells[x:]...)...)
+		return
+	}
+	tail := append([]cell(nil), l.cells[x:]...)
+	l.cells = l.cells[:x]
+	parts := strings.Split(text, "\n")
+	at := c.cursor.y - c.base
+	cur := l
+	for i, p := range parts {
+		if i > 0 {
+			nl := &mline{}
+			at++
+			c.lines = append(c.lines[:at], append([]*mline{nl}, c.lines[at:]...)...)
+			cur = nl
+		}
+		cur.cells = append(cur.cells, cellsOf(p, c.cur)...)
+	}
+	cur.cells = append(cur.cells, tail...)
+	c.trim()
 }
 
 func (c *console) deselect() { c.hasSel = false; c.selB, c.selE = point{}, point{} }

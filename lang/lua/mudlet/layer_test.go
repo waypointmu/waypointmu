@@ -264,8 +264,8 @@ func TestReloadReinstalls(t *testing.T) {
 
 func TestStubRaises(t *testing.T) {
 	rt, m, _ := newTestLayer(t)
-	err := rt.Run(m.env, "test", "=test", `createMiniConsole("x", 0, 0, 10, 10)`)
-	if err == nil || !strings.Contains(err.Error(), "createMiniConsole: not supported yet in WaypointMU") {
+	err := rt.Run(m.env, "test", "=test", `addRoom(1)`)
+	if err == nil || !strings.Contains(err.Error(), "addRoom: not supported yet in WaypointMU") {
 		t.Fatalf("err = %v", err)
 	}
 }

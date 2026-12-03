@@ -1,0 +1,154 @@
+{
+ "id": "layer",
+ "widget": "layer",
+ "layout": {
+  "dir": "abs"
+ },
+ "children": [
+  {
+   "id": "w:hp_back",
+   "widget": "label",
+   "props": {
+    "style": {
+     "bg": "#400000",
+     "bg_a": 255,
+     "css": {
+      "background-color": "#400000"
+     }
+    },
+    "valign": "middle"
+   },
+   "layout": {
+    "x": "384px",
+    "y": "0px",
+    "w": "256px",
+    "h": "16px"
+   }
+  },
+  {
+   "id": "w:hp_front",
+   "widget": "label",
+   "props": {
+    "style": {
+     "bg": "#c00000",
+     "bg_a": 255,
+     "border": {
+      "radius": 3,
+      "w": 0
+     },
+     "css": {
+      "background-color": "#c00000",
+      "border-radius": "3px"
+     }
+    },
+    "valign": "middle"
+   },
+   "layout": {
+    "x": "384px",
+    "y": "0px",
+    "w": "51px",
+    "h": "16px"
+   }
+  },
+  {
+   "id": "w:hp_text",
+   "widget": "label",
+   "props": {
+    "html": "\u003cdiv  style=\"color: #ffffff; font-size: 8pt; \"\u003eHP 20/100\u003c/div\u003e",
+    "runs": [
+     [
+      {
+       "fg": "#ffffff",
+       "size": 8,
+       "t": "HP 20/100"
+      }
+     ]
+    ],
+    "text": "HP 20/100",
+    "valign": "middle"
+   },
+   "layout": {
+    "x": "384px",
+    "y": "0px",
+    "w": "256px",
+    "h": "16px"
+   }
+  },
+  {
+   "id": "w:title",
+   "widget": "label",
+   "props": {
+    "align": "center",
+    "click": true,
+    "html": "\u003cdiv  style=\"color: #ffffff; font-size: 8pt; \"\u003e\u003ccenter\u003eHello\u003c/center\u003e\u003c/div\u003e",
+    "runs": [
+     [
+      {
+       "fg": "#ffffff",
+       "size": 8,
+       "t": "Hello"
+      }
+     ]
+    ],
+    "style": {
+     "bg": "#000050",
+     "bg_a": 255,
+     "border": {
+      "color": "#8080ff",
+      "radius": 0,
+      "style": "solid",
+      "w": 1
+     },
+     "css": {
+      "background-color": "#000050",
+      "border": "1px solid #8080ff",
+      "color": "#ffff00"
+     },
+     "fg": "#ffff00"
+    },
+    "text": "Hello",
+    "valign": "middle"
+   },
+   "on": {
+    "click": {
+     "callback": "label:title:click"
+    }
+   },
+   "layout": {
+    "x": "0px",
+    "y": "0px",
+    "w": "320px",
+    "h": "32px"
+   }
+  },
+  {
+   "id": "w:chat",
+   "widget": "console",
+   "props": {
+    "bg": "#000000",
+    "follow": true,
+    "lines": [
+     [
+      {
+       "fg": "#00ff00",
+       "t": "[ooc]"
+      },
+      {
+       "t": " hi there"
+      }
+     ]
+    ],
+    "max": 10000,
+    "scrollbar": false,
+    "size": 8,
+    "wrap": true
+   },
+   "layout": {
+    "x": "0px",
+    "y": "48px",
+    "w": "320px",
+    "h": "64px"
+   }
+  }
+ ]
+}

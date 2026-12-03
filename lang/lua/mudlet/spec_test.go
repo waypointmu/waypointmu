@@ -27,6 +27,13 @@ var phase1Specs = map[string]bool{
 	"Regex_spec.lua": true, "InsertTextNewline_spec.lua": true, "GUIUtils_spec.lua": true,
 }
 
+// phase2Specs cover phase-2 behaviour: Mudlet's windows, labels, miniconsoles and Geyser.
+var phase2Specs = map[string]bool{
+	"UI_spec.lua": true, "GeyserLabel_spec.lua": true, "GeyserButton_spec.lua": true,
+	"GeyserAdjustableContainer_spec.lua": true, "GeyserStyleSheet_spec.lua": true, "TextEdit_spec.lua": true,
+	"TBufferOSC_spec.lua": true,
+}
+
 type specResult struct {
 	file, name, status, err string
 }
@@ -129,7 +136,7 @@ func TestSpecs(t *testing.T) {
 	}
 	type tally struct{ pass, fail, pending int }
 	per := map[string]*tally{}
-	var p1, rest tally
+	var p1, p2, rest tally
 	var b strings.Builder
 	for _, r := range all {
 		tl := per[r.file]
@@ -140,6 +147,8 @@ func TestSpecs(t *testing.T) {
 		agg := &rest
 		if phase1Specs[r.file] {
 			agg = &p1
+		} else if phase2Specs[r.file] {
+			agg = &p2
 		}
 		switch r.status {
 		case "pass":
@@ -165,14 +174,16 @@ func TestSpecs(t *testing.T) {
 		mark := ""
 		if phase1Specs[f] {
 			mark = " (phase 1)"
+		} else if phase2Specs[f] {
+			mark = " (phase 2)"
 		}
 		t.Logf("%-34s pass %3d  fail %3d  pending %2d%s", f, tl.pass, tl.fail, tl.pending, mark)
 	}
-	t.Logf("phase-1 specs: pass %d, fail %d, pending %d; other specs: pass %d, fail %d, pending %d",
-		p1.pass, p1.fail, p1.pending, rest.pass, rest.fail, rest.pending)
+	t.Logf("phase-1 specs: pass %d, fail %d, pending %d; phase-2 specs: pass %d, fail %d, pending %d; other specs: pass %d, fail %d, pending %d",
+		p1.pass, p1.fail, p1.pending, p2.pass, p2.fail, p2.pending, rest.pass, rest.fail, rest.pending)
 	if testing.Verbose() {
 		for _, r := range all {
-			if r.status != "pass" && r.status != "pending" && phase1Specs[r.file] {
+			if r.status != "pass" && r.status != "pending" && (phase1Specs[r.file] || phase2Specs[r.file]) {
 				t.Logf("FAIL %s: %s\n    %s", r.file, r.name, firstLines(r.err, 3))
 			}
 		}

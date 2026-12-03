@@ -18,7 +18,7 @@ type NodeRect struct {
 // frame are borderless (the frame is their chrome), every other window has a one-cell border.
 func innerRect(sc Scene, v wm.View, lcars bool) (Rect, bool) {
 	r := rect(v.Box)
-	if v.Surface == wm.Tile && sc.Frame != nil && lcars {
+	if v.Surface == wm.Tile && sc.Frame != nil && lcars || isLayer(v.Root) {
 		return r, false
 	}
 	return Rect{r.X + 1, r.Y + 1, r.W - 2, r.H - 2}, true

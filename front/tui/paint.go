@@ -132,7 +132,7 @@ func (c *composer) window(sc Scene, v wm.View) {
 	old := c.b.Clip(r)
 	defer c.b.Clip(old)
 	inner, bordered := innerRect(sc, v, c.p.lcars)
-	if bordered {
+	if bordered && !isLayer(v.Root) {
 		focused := sc.Arrange.Focus == v.Window
 		heavy := v.Surface == wm.Overlay || v.Surface == wm.Fullscreen
 		st := c.p.fg("secondary")
@@ -146,7 +146,11 @@ func (c *composer) window(sc Scene, v wm.View) {
 		return
 	}
 	c.b.Clip(inner)
-	c.b.Fill(inner, ' ', c.p.fg("text"))
+	if isLayer(v.Root) {
+		c.layerInset(v.Root, inner)
+	} else {
+		c.b.Fill(inner, ' ', c.p.fg("text"))
+	}
 	if isCmcpTree(v.Root) {
 		c.cmcpWindow(sc, v.Window, v.Root, inner)
 		return
@@ -452,6 +456,9 @@ func (c *composer) paint(win string, n *ui.Node, r Rect) string {
 		}
 		return s
 	case "label":
+		if s, ok := c.mudletLabel(n, r); ok {
+			return s
+		}
 		s := str(n, "text", "label")
 		align, _ := n.Props["align"].(string)
 		x := r.X
@@ -470,6 +477,9 @@ func (c *composer) paint(win string, n *ui.Node, r Rect) string {
 		put(0, s, st)
 		return s
 	case "console", "textport", "log":
+		if n.Widget == "console" && c.mudletConsole(n, r) {
+			return n.Widget
+		}
 		lines := listText(n.Props["lines"])
 		if n.Widget == "log" {
 			lines = listText(n.Props["rows"])

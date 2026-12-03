@@ -1,6 +1,8 @@
-# Mudlet's C++ functions: inventory and phase 1
+# Mudlet's C++ functions: inventory, phase 1 and phase 2
 
-Status: phase 1 implemented 2026-12-02 (lang/lua/mudlet); owner review pending
+Status: phase 1 implemented 2026-12-02; phase 2 (Mudlet's windows: miniconsoles, labels, gauges,
+user windows, Geyser) implemented 2026-12-02 (lang/lua/mudlet, ui/qss, front/tui); the mapper is
+designed below, not implemented; owner review pending
 
 Rulings R5 and R6 (01-decisions.md) shape this: Mudlet's own Lua library runs unmodified, loaded at
 run time from the `mudlet-lua` library (waypointmu-libs, pinned to the `Mudlet-4.22.0` release tag),
@@ -16,11 +18,14 @@ The inventory is generated from Mudlet 4.22.0's `TLuaInterpreter::initLuaGlobals
 `toNativeSeparators`, which Mudlet installs separately, and the tables it sets (`mudlet`, `atcp`,
 `channel102`, `color_table`'s ANSI entries) are provided too and not counted.
 
-- **phase 1**: implemented now (output, the line cursor, temp triggers, aliases and timers, events,
+- **phase 1**: implemented (output, the line cursor, temp triggers, aliases and timers, events,
   GMCP, identity and time, files through vfs).
+- **phase 2**: implemented (Mudlet's windows: miniconsoles, labels, user windows, buffers, command
+  lines, scroll boxes, text edits, borders, fonts and window sizes, links and popups; see "Phase 2:
+  Mudlet's windows").
 - **later**: planned; a stub raises `<name>: not supported yet in WaypointMU (Mudlet compatibility
-  phase 1)`. UI (miniconsoles, labels, gauges, windows), the mapper, media, HTTP and sessions,
-  permanent trees and packages, speech, MMCP.
+  phase 2)`. The mapper, media, HTTP and sessions, permanent trees and packages, key bindings,
+  speech, MMCP.
 - **never**: not offered; a stub raises `<name>: not available in WaypointMU (<reason>)`. Running
   programs (`spawn`), Mudlet internals, Discord.
 
@@ -108,6 +113,139 @@ Not fixable without changing gopher-lua: `pairs` visits keys in another order, s
 among equal candidates by iteration order (`closestColor` on colours with the same RGB) can pick a
 different, equally close name.
 
+## Phase 2: Mudlet's windows
+
+Mudlet keeps its windows in a registry on the Host (TWindowRegistry) and draws them with Qt. The
+layer keeps the same registry as a model (`lang/lua/mudlet/windows.go`) and shows it through the
+world's window manager (`uisync.go`), the one window manager per world that JS's `wpmu.ui` uses
+too (13-ui-api.md). Mudlet's own Lua (GUIUtils, Geyser, Adjustable.Container) runs on top
+unmodified.
+
+### The mapping
+
+| Mudlet | Model (lang/lua/mudlet) | Widget tree (ui, ui/wm) |
+|---|---|---|
+| the main window's elements | `mwin` with parent "" | one float window `mudlet` (0,0, 100% x 100%, no snapping) whose root is a `layer`: transparent, children placed at their px (`layout.dir = "abs"`, `x/y/w/h` in px) |
+| `setBorderTop/Right/Bottom/Left`, `setBorderSizes`, `setBorderColor` | borders, border colour | the layer's `inset` ({top, right, bottom, left} px) and `bg`; front ends shrink the game text by it |
+| `createMiniConsole` (and a user window's or buffer's text) | a `console` model: lines of cells, cursor, selection, format (the main console's type) | `console` node: `lines` as lists of runs (the last 200), `bg`, `size`, `font`, `follow`, `scrollbar` |
+| `echo`/`cecho`/`decho`/`hecho`/`insertText`/... to a window | the window's console model; every phase-1 output, selection and format function takes the window name | node replaced after the call |
+| `createLabel`, `echo(label, html)` | label: HTML, stylesheet, background colour, image, callbacks, tooltip | `label` node: `text` (plain), `runs` (lines of styled runs from the HTML), `html`, `style` (the stylesheet subset), `hover` (the `:hover` rule), `align`/`valign`, `image`, `tip`, `cursor`; `on.click/dblclick/release/move/wheel/hover/leave` |
+| `setLabelClickCallback` and the six other callbacks | the Lua function per event | a node event's action (`callback = "label:<name>:<event>"`); `Layer.UIEvent` calls the function with Mudlet's mouse table (`x, y, globalX, globalY, button, buttons`, wheel deltas) |
+| `setLabelStyleSheet`, `setBackgroundColor`, `setBackgroundImage` | the sheet text | `ui/qss.Parse`: `style` = plain values for cell renderers plus `css`, the same subset as standard CSS for the GUI |
+| `openUserWindow` | a user window: a console plus elements, dock area, title | its own window `mudlet:<name>`: docked (right unless asked) or, after `moveWindow`, floating; root a layer whose first child is its console |
+| `createScrollBox` | a container | `scroll` node with `layout.dir = "abs"` children |
+| `createCommandLine` | text, action, colours, sheet | `cmdline` node; `submit` runs `setCmdLineAction`'s function, else sends the text as typed input |
+| `createTextEdit` | text, read-only, placeholder | `editor` node; `change` updates the text |
+| `createBuffer` | a console never shown | nothing |
+| `moveWindow`, `resizeWindow`, `hideWindow`, `showWindow`, `raiseWindow`, `lowerWindow`, `setWindow` | position, size, hidden, z, parent | node layout (`hidden`), child order (z), the parent's layer |
+| `getMainWindowSize`, `calcFontSize`, `getColumnCount`, `getRowCount`, `getMainConsoleWidth` | `Options.WindowSize`, `Options.FontMetrics` | wpmu: cells x 8 x 16 px; the GUI passes real sizes |
+| `sysWindowResizeEvent(w, h)` | `Layer.Resized()` (the host calls it on a resize) and border changes | Geyser re-lays itself out from it |
+| `echoLink`, `insertLink`, `setLink`, `echoPopup`, `insertPopup`, `setPopup` | the text with link `mudlet:<n>`; commands (code or functions) and hints kept by the layer | `Span.Link` / a run's `link`; the host calls `Layer.ActivateLink(href, entry)` |
+
+Geyser's own classes need nothing more: `Geyser.Container`, `HBox`, `VBox` compute px and call
+`moveWindow`/`resizeWindow`; `Geyser.Label` is `createLabel` plus `echo`, `setStyleSheet`, the
+callbacks; `Geyser.Gauge` is three labels (back, front sized to the value, text);
+`Geyser.MiniConsole`, `Geyser.UserWindow`, `Geyser.CommandLine`, `Geyser.ScrollBox`,
+`Geyser.TextEdit` and `Adjustable.Container` (labels for its title bar, menus and resize handles)
+run as written. Adjustable.Container's menu texts come from Mudlet's `translations/lua/mudlet-lua.json`
+(4.22.0, unmodified), which the library now ships; the layer shows the library's `translations/`
+folder read-only at `/translations`, where `loadTranslations`' first candidate (`../translations/lua`)
+finds it.
+
+The trees are rebuilt after every call that changed a window (one 0-delay task per batch) and
+compared with what was sent: a changed element is one `replace` patch, a new, removed or reordered
+element replaces the layer. `SyncUI` does it at once.
+
+### What the front ends draw
+
+The CSS subset `ui/qss` honours: `background-color`/`background` (colours, `rgba()`, `#aarrggbb` in
+Qt's order, `transparent`, the SVG names, `qlineargradient`/`qradialgradient` stops), `color`,
+`border`, `border-width/-style/-color/-radius`, `font-size` (pt, px), `font-family`, `font-weight`,
+`font-style`, `font`, `text-decoration`, `qproperty-alignment`/`text-align`, `padding`, `margin`,
+`background-image`/`border-image`/`image` (`url()`); selectors for the widget itself (`QLabel`,
+`QWidget`, `QFrame`, `*` or none) and their `:hover`. Everything else is dropped, never passed on.
+Label HTML: `b strong i em u s strike del font(color size face) span/div/p(style, align) center br
+h1-h6 a(href) img(alt) tr td pre` and entities; other tags keep their text.
+
+| Element | WaypointMU Client (CSS subset) | wpmu (cells) |
+|---|---|---|
+| main layer | an absolutely positioned overlay on the output pane; elements at their px | a borderless window drawn over the game text; only cells an element paints cover it |
+| borders | the output pane inset by the px | the text area shrinks by whole cells (px / 8 or 16, rounded); the margin in the border colour |
+| label background | `style.css` as given (gradients, alpha) | the colour blended over black by its alpha (alpha 0 transparent); a gradient shows its first stop |
+| label border | CSS border and radius | box drawing on labels of at least 3 x 3 cells (rounded with a radius, double for double, heavy at 3 px and more); smaller labels drop it to keep the text |
+| label text | runs with colours, sizes, fonts, links | runs with colours, bold, italic, underline, strike; sizes and fonts ignored (every font is the cell); text over a label below it keeps that label's background |
+| alignment | as given | horizontal from `align`/the HTML, vertical middle by default (QLabel's) |
+| images (`border-image`, `setBackgroundImage`, `setMovie`) | the image (first frame of a movie) | `[file.png]` dimmed where no text covers it; real images later, when the display probe allows (kitty, iTerm2, sixel) |
+| hover (`:hover`, `setLabelOnEnter/Leave`) | yes | no (the terminal reports no hover) |
+| clicks | mouse | mouse click when the terminal reports it; the label is also a focus target (Tab, Alt-; hints, Enter) |
+| miniconsole | its runs, its background, its font size | runs on its background, wrapped at the box, the last lines that fit |
+| gauge | three labels as above | the front label's width rounds to whole cells (8 px) |
+| user window | a docked or floating panel with its title | a docked edge region, or a float after `moveWindow` |
+| padding, margins, cursors, tooltips | yes | ignored (tooltips: the label's `tip`, shown by focus) |
+
+### Approximations (all of them)
+
+- **Positions in cells.** Front ends that draw cells round px to cells (8 x 16 px each): elements
+  closer than a cell can overlap or leave a gap of one cell.
+- **Fonts.** `calcFontSize` answers the cell size for every font and size unless the host passes
+  `Options.FontMetrics`; `getAvailableFonts` lists a few monospace names; `setFont`/`setFontSize`
+  are kept and sent (`font`, `size` props) for the GUI.
+- **Window size.** `setMainWindowSize` is accepted and does nothing (the terminal or the OS window
+  decides); `getMousePosition` answers 0, 0; `hasFocus` answers true.
+- **Wrapping.** A console's lines are not re-wrapped in the buffer at `setWindowWrap`: they wrap
+  when drawn, at the box edge. `getLines`, line numbers and selections therefore count logical
+  lines, where Mudlet counts wrapped ones. `wrapLine` does nothing.
+- **Scrolling.** `scrollTo`/`getScroll`, the scroll bars and `enable/disableScrolling` are kept and
+  sent as props; wpmu always shows the last lines.
+- **Layouts and toolbars.** `saveWindowLayout`/`loadWindowLayout` answer true without saving (the
+  window manager keeps the arrangement); `showToolBar`/`hideToolBar`/`setButtonStyleSheet` are
+  accepted (button trees are later work, with the permanent trees).
+- **Application styles.** `setAppStyleSheet`/`setProfileStyleSheet` are kept, not applied.
+- **Movies.** `setMovie` shows the file as the label's image; the movie controls answer true.
+  `getImageSize` answers nil and a message (the engine decodes no images).
+- **Clipboard.** `getClipboardText`/`setClipboardText` use a per-world text, not the OS clipboard.
+- **Mouse events and command-line menus** (`addMouseEvent`, `addCommandLineMenuEvent`) are kept;
+  the context menus they would add are front-end work.
+- **Hover** has no terminal form; the GUI receives `hover` styles and `hover`/`leave` events.
+- **Insert with a newline** now splits the line (Mudlet 4.22's #8945 behaviour) everywhere except
+  in the line a trigger is processing, where a newline still shows as a space.
+- **clearWindow** restarts a console's line numbers at 0, as Mudlet's does.
+
+### Ownership, and what package handling needs
+
+Every window records the script or package whose call created it (`Runtime.CurrentOwner`: the name
+a script was loaded under, or the owner its handler was registered with). `Layer.RemoveOwned(owner)`
+deletes everything that owner made (a user window or scroll box takes its children with it) and
+`Layer.Owners()` lists who owns what; `Runtime.Unload` calls it through `lua.OwnerUnloader`. The
+window-manager windows themselves belong to the layer (`Options.UIOwner`, "mudlet:<world>"), so a
+package never needs window-manager grants to draw.
+
+For the package manager that follows (install, uninstall, enable, disable, reload; .mpackage, .zip
+and .xml; modules run in place):
+
+- A package's scripts, triggers, aliases, timers, key bindings and event handlers must run with
+  the package as their owner (a name like `pkg:<name>` given to `LoadString`/`LoadFile`, and kept
+  on every handler they register), so uninstall and disable are `RemoveOwned` plus the same for the
+  temp triggers, timers and handlers (phase 1 records the world, not yet the owner, on those: that
+  is the first change package handling needs).
+- Disable must also hide what a package shows without losing it; re-enable re-runs the package
+  (Mudlet re-runs its scripts), so removing on disable and rebuilding on enable is the honest form.
+- `sysUninstall`, `sysUninstallPackage`, `sysInstall`, `sysInstallPackage` and `sysLoadEvent` are
+  raised around those steps (07, section 4).
+- Packages read their own files from `getMudletHomeDir()/<package>/` (Geyser images, fonts): the
+  installer unpacks there, and a module that runs in place needs its folder mounted read-only
+  under `/profile/<module>` (a second vfs mount) so its paths resolve.
+- Window names are global in Mudlet: two packages creating `"chat"` share it. We keep that (the
+  second creator gets Mudlet's "already exists" answer); the first creator stays the owner.
+
+### Not done in phase 2
+
+The main console's own background (`setBackgroundColor("main", ...)` is kept and not drawn by
+wpmu), `setTextFormat`'s blinking, a link's hint shown on hover, keyboard focus moving into a
+miniconsole's command line, and images on the cell grid. Spec failures left: two in UI_spec (a
+nested-trigger capture group that needs Mudlet's self-test profile triggers; `creplaceLine` then
+`cecho` in a trigger, a phase-1 main-console detail).
+
 ## Compatibility suite
 
 Mudlet's own specs (`src/mudlet-lua/tests`, unmodified, 24 files) run against the vendored library
@@ -116,7 +254,7 @@ on our wrappers: `go test ./lang/lua/mudlet -run TestSpecs -v`. A small busted-c
 is recorded in `testdata/spec-results.txt`; any change fails until reviewed and re-recorded with
 `-update`.
 
-Phase-1 spec files (2026-12-02): **288 pass, 34 fail, 8 pending** of 330.
+Phase-1 spec files: **313 pass, 9 fail, 8 pending** of 330 (phase 1 alone: 288, 34, 8).
 
 | Spec file | Pass | Fail | Pending | Why the failures fail |
 |---|---|---|---|---|
@@ -124,9 +262,9 @@ Phase-1 spec files (2026-12-02): **288 pass, 34 fail, 8 pending** of 330.
 | DateTime | 2 | 0 | 0 | |
 | DebugTools | 5 | 4 | 0 | expect busted's own `core.lua` in the stack trace and its frame depth |
 | GMCP | 14 | 0 | 0 | |
-| GUIUtils | 74 | 23 | 1 | 21 need labels, buffers or `clearWindow` (UI: later); 2 are `closestColor` ties (iteration order, above) |
+| GUIUtils | 95 | 2 | 1 | 2 are `closestColor` ties (iteration order, above); before phase 2: 74 / 23 |
 | IDManager | 15 | 0 | 7 | (the 7 pending are pending in Mudlet too) |
-| InsertTextNewline | 3 | 5 | 0 | need miniconsoles (later) |
+| InsertTextNewline | 7 | 1 | 0 | `creplaceLine` then `cecho` inside a trigger (main console detail); before phase 2: 3 / 5 |
 | Miscallaneous | 4 | 0 | 0 | |
 | MudletBusted | 1 | 1 | 0 | expects the home path to contain "mudlet"; ours is `/profile` (design) |
 | Other | 44 | 0 | 0 | |
@@ -135,14 +273,93 @@ Phase-1 spec files (2026-12-02): **288 pass, 34 fail, 8 pending** of 330.
 | TableUtils | 64 | 0 | 0 | |
 | Trigger | 3 | 0 | 0 | |
 
-The other ten files test later work (Geyser widgets, UI, mapper, DB, key bindings, text edit,
-OSC): 36 pass, 216 fail, all on later stubs or what they lead to. GeyserStyleSheet already passes
-all 26.
+Phase-2 spec files (Mudlet's windows and Geyser), before and after phase 2:
+
+| Spec file | Before (pass / fail) | After (pass / fail) | What still fails |
+|---|---|---|---|
+| UI | 6 / 55 | 59 / 2 | a nested-trigger capture group that needs Mudlet's self-test profile; `creplaceLine` then `cecho` in a trigger |
+| GeyserLabel | 0 / 6 | 6 / 0 | |
+| GeyserButton | 0 / 11 | 11 / 0 | |
+| GeyserAdjustableContainer | 0 / 6 | 6 / 0 | |
+| GeyserStyleSheet | 26 / 0 | 26 / 0 | |
+| TextEdit | 1 / 32 | 33 / 0 | |
+| TBufferOSC | 0 / 3 | 3 / 0 | |
+| **phase 2 total** | **33 / 113** | **144 / 2** | |
+
+The other files test later work: DB 3 / 71 (the database), KeyBinds 0 / 10 (key bindings),
+Mapper 0 / 22 (the mapper, designed below). Across all 24 files: 460 pass, 114 fail, 8 pending
+(phase 1 alone: 324 pass, 250 fail).
+
+## The mapper (design; not implemented)
+
+Mudlet's mapper is about 150 C++ functions (`TLuaInterpreterMapper.cpp`) over a room/area model
+(TRoomDB, TRoom, TArea), a path finder (Boost A* with weights and locks), the 2D map widget and the
+map file. Its Lua side (Mudlet's `Mapper` script support, the generic mapper package) runs
+unmodified on top, as Geyser does.
+
+### Model (Go, engine side: a new `mapper` package, loop-owned)
+
+- `Room`: id (int), area, name, x/y/z, environment, weight, locked, symbol and its colour, exits
+  (the 12 directions: n ne e se s sw w nw up down in out, to a room id or -1), special exits
+  (command -> room, each with its own lock and weight), stubs, exit locks, exit weights, door
+  states per direction (0-3), user data (string -> string), highlight (colours, radius), hash
+  (`setRoomIDbyHash`).
+- `Area`: id, name, user data, z-levels, a bounding box kept up to date, the custom exit lines and
+  labels (map labels: text or image, position, size, colours, on top or below).
+- `Map`: rooms by id, areas by id and by name, environments -> colours (`setCustomEnvColor`), the
+  player's room (`centerview`), map user data, the next free id.
+- Persistence: our own JSON (gzip) in the world's `/profile/map/` through vfs, written on
+  `saveMap` and on a change after a quiet period; `loadMap` reads it or, best effort, Mudlet's
+  binary `.dat` (QDataStream v20+; a reader is a contained task) and its JSON export
+  (`exportJsonMap`/`importJsonMap`, Mudlet 4.15+), which is the safe interchange format.
+
+### Paths and walking
+
+- `getPath(from, to)` runs Dijkstra (A* with the grid distance as heuristic when coordinates are
+  real) over exits and special exits, skipping locked rooms and locked exits, cost = the exit's
+  weight or the target room's weight. It fills the globals Mudlet fills: `speedWalkDir`,
+  `speedWalkPath`, `speedWalkWeight`, and returns true/false plus the cost.
+- `speedwalk(dirs, backwards, delay, show)` is Mudlet's Lua (it sends through `send`); the C++
+  `gotoRoom(id)` computes the path then raises `doSpeedWalk` as Mudlet does, so a package's own
+  walker (the generic mapper's) takes over. `getPathWithTags`/`centerview` likewise.
+
+### Events
+
+`sysMapDownloadEvent`, `mapOpenEvent`, `sysManualLocationSetEvent` (set by clicking a room),
+`sysMapAreaChanged`, `sysMapWindowMousePressEvent`, `sysUserWindowResizeEvent` for a docked map,
+plus the map widget's custom menu entries (`addMapMenu`, `addMapEvent`) raised as the events they
+name.
+
+### The map widget
+
+A `map` node (the catalogue already has it: `rooms`, `links`, `here`, `zoom`) fed from the model
+for the area around the player: rooms as {id, x, y, z, symbol, colour, env}, links per exit with
+door and lock state, labels, the current room. The engine sends only the visible z-level of the
+current area (bounded, so a 20,000-room map never travels whole); a pan or zoom from a head asks
+for another window of it.
+
+| | WaypointMU Client | wpmu |
+|---|---|---|
+| rooms | squares in the environment colour, symbols, highlights | one cell per room, the symbol or `·`, the environment colour; the player's room reversed |
+| exits | lines, doors, stubs, custom lines | box drawing between rooms two cells apart (`─ │ ╱ ╲`), `+` for doors, `↑↓` marks for up/down |
+| labels | text and images | text labels; image labels as their name |
+| interaction | click to select or walk, menus, zoom, drag | arrow keys pan, Enter on a room raises `sysManualLocationSetEvent`, `+`/`-` zoom by cell spacing |
+
+`createMapper`/`openMapWidget`/`Geyser.Mapper` place it: in the main layer at the given px, or in
+its own docked window.
+
+### Order of work
+
+1. The model, persistence and the getters/setters (roughly 120 of the ~150 functions are plain
+   reads and writes); the Mapper spec's 22 cases mostly test these.
+2. `getPath`, `gotoRoom`, locks and weights.
+3. The map node and both renderers.
+4. Mudlet `.dat` import.
 
 ## Inventory
 
 <!-- inventory:begin -->
-588 functions: 77 phase 1, 478 later, 33 never.
+588 functions: 77 phase 1, 140 phase 2, 338 later, 33 never.
 
 | Function | Mudlet source | Status | Client API it maps to |
 |---|---|---|---|
@@ -223,15 +440,153 @@ all 26.
 | `tempTimer` | MudletObjects | phase 1 | lua.World.Schedule (core.Loop.After) |
 | `tempTrigger` | MudletObjects | phase 1 | Mudlet temp trigger list in the Lua stage (trigger.Registry Lua Matcher) |
 | `windowType` | UI | phase 1 | "main" only (consoles and labels later) |
+| `addCommandLineMenuEvent` | UI | phase 2 | cmdline node; submit -> Layer.UIEvent (action or Send) |
+| `addMouseEvent` | UI | phase 2 | per-world mouse event table (context menus: front ends) |
+| `calcFontSize` | UI | phase 2 | Options.FontMetrics / WindowSize (the cell on terminals) |
+| `clearTextEdit` | UI | phase 2 | editor node (text edit model) |
+| `clearUserWindow` | UI | phase 2 | ui/wm window mudlet:<name> (dock or float) with a console node |
+| `clearVisitedLinks` | UI | phase 2 | label node props: ui/qss style subset, runs, tip |
+| `clearWindow` | UI | phase 2 | window console model -> console node (lines as runs) |
+| `closeUserWindow` | core | phase 2 | ui/wm window mudlet:<name> (dock or float) with a console node |
+| `createBuffer` | UI | phase 2 | Mudlet window model -> ui/wm window mudlet (layer, px abs layout) |
+| `createCommandLine` | UI | phase 2 | cmdline node; submit -> Layer.UIEvent (action or Send) |
+| `createLabel` | UI | phase 2 | Mudlet window model -> ui/wm window mudlet (layer, px abs layout) |
+| `createMiniConsole` | UI | phase 2 | Mudlet window model -> ui/wm window mudlet (layer, px abs layout) |
+| `createScrollBox` | UI | phase 2 | Mudlet window model -> ui/wm window mudlet (layer, px abs layout) |
+| `createTextEdit` | UI | phase 2 | editor node (text edit model) |
+| `deleteCommandLine` | UI | phase 2 | cmdline node; submit -> Layer.UIEvent (action or Send) |
+| `deleteLabel` | UI | phase 2 | Mudlet window model -> ui/wm window mudlet (layer, px abs layout) |
+| `deleteMiniConsole` | UI | phase 2 | Mudlet window model -> ui/wm window mudlet (layer, px abs layout) |
+| `deleteScrollBox` | UI | phase 2 | Mudlet window model -> ui/wm window mudlet (layer, px abs layout) |
+| `deleteTextEdit` | UI | phase 2 | editor node (text edit model) |
+| `disableClickthrough` | UI | phase 2 | label node props: ui/qss style subset, runs, tip |
+| `disableCommandLine` | UI | phase 2 | cmdline node; submit -> Layer.UIEvent (action or Send) |
+| `disableHorizontalScrollBar` | UI | phase 2 | window console model -> console node (lines as runs) |
+| `disableScrollBar` | UI | phase 2 | window console model -> console node (lines as runs) |
+| `disableScrolling` | UI | phase 2 | window console model -> console node (lines as runs) |
+| `disableTimeStamps` | UI | phase 2 | window console model -> console node (lines as runs) |
+| `echoLink` | UI | phase 2 | Span.Link mudlet:<n> -> Layer.ActivateLink |
+| `echoPopup` | UI | phase 2 | Span.Link mudlet:<n> -> Layer.ActivateLink |
+| `echoUserWindow` | UI | phase 2 | ui/wm window mudlet:<name> (dock or float) with a console node |
+| `enableClickthrough` | UI | phase 2 | label node props: ui/qss style subset, runs, tip |
+| `enableCommandLine` | UI | phase 2 | cmdline node; submit -> Layer.UIEvent (action or Send) |
+| `enableHorizontalScrollBar` | UI | phase 2 | window console model -> console node (lines as runs) |
+| `enableScrollBar` | UI | phase 2 | window console model -> console node (lines as runs) |
+| `enableScrolling` | UI | phase 2 | window console model -> console node (lines as runs) |
+| `enableTimeStamps` | UI | phase 2 | window console model -> console node (lines as runs) |
+| `getAvailableFonts` | UI | phase 2 | Options.FontMetrics / WindowSize (the cell on terminals) |
+| `getBackgroundColor` | UI | phase 2 | node style bg / image |
+| `getBorderBottom` | UI | phase 2 | layer node inset / bg (front ends reserve the margin) |
+| `getBorderColor` | UI | phase 2 | layer node inset / bg (front ends reserve the margin) |
+| `getBorderLeft` | UI | phase 2 | layer node inset / bg (front ends reserve the margin) |
+| `getBorderRight` | UI | phase 2 | layer node inset / bg (front ends reserve the margin) |
+| `getBorderSizes` | UI | phase 2 | layer node inset / bg (front ends reserve the margin) |
+| `getBorderTop` | UI | phase 2 | layer node inset / bg (front ends reserve the margin) |
+| `getClipboardText` | UI | phase 2 | per-world clipboard text (the OS clipboard is the front end's) |
+| `getColumnCount` | UI | phase 2 | Options.FontMetrics / WindowSize (the cell on terminals) |
+| `getFont` | UI | phase 2 | Options.FontMetrics / WindowSize (the cell on terminals) |
+| `getFontSize` | UI | phase 2 | Options.FontMetrics / WindowSize (the cell on terminals) |
+| `getImageSize` | UI | phase 2 | nil + message: the engine decodes no images (front ends do) |
+| `getLabelSizeHint` | UI | phase 2 | label node props: ui/qss style subset, runs, tip |
+| `getLabelStyleSheet` | UI | phase 2 | label node props: ui/qss style subset, runs, tip |
+| `getMainConsoleWidth` | UI | phase 2 | Options.FontMetrics / WindowSize (the cell on terminals) |
+| `getMouseEvents` | UI | phase 2 | per-world mouse event table (context menus: front ends) |
+| `getMousePosition` | UI | phase 2 | accepted; approximated (14, UI: approximations) |
+| `getProfileTabNumber` | UI | phase 2 | accepted; approximated (14, UI: approximations) |
+| `getRowCount` | UI | phase 2 | Options.FontMetrics / WindowSize (the cell on terminals) |
+| `getScroll` | UI | phase 2 | window console model -> console node (lines as runs) |
+| `getTextEditText` | UI | phase 2 | editor node (text edit model) |
+| `getTextFormat` | UI | phase 2 | window console model -> console node (lines as runs) |
+| `getUserWindowSize` | UI | phase 2 | ui/wm window mudlet:<name> (dock or float) with a console node |
+| `getWindowWrap` | UI | phase 2 | window console model -> console node (lines as runs) |
+| `hasFocus` | UI | phase 2 | accepted; approximated (14, UI: approximations) |
+| `hideToolBar` | UI | phase 2 | accepted; approximated (14, UI: approximations) |
+| `hideWindow` | UI | phase 2 | Mudlet window model -> ui/wm window mudlet (layer, px abs layout) |
+| `insertLink` | UI | phase 2 | Span.Link mudlet:<n> -> Layer.ActivateLink |
+| `insertPopup` | UI | phase 2 | Span.Link mudlet:<n> -> Layer.ActivateLink |
+| `isAnsiBgColor` | UI | phase 2 | window console model -> console node (lines as runs) |
+| `isAnsiFgColor` | UI | phase 2 | window console model -> console node (lines as runs) |
+| `loadWindowLayout` | UI | phase 2 | accepted; approximated (14, UI: approximations) |
+| `lowerWindow` | UI | phase 2 | Mudlet window model -> ui/wm window mudlet (layer, px abs layout) |
+| `moveWindow` | UI | phase 2 | Mudlet window model -> ui/wm window mudlet (layer, px abs layout) |
+| `openUserWindow` | UI | phase 2 | ui/wm window mudlet:<name> (dock or float) with a console node |
+| `pasteWindow` | UI | phase 2 | window console model -> console node (lines as runs) |
+| `pauseMovie` | UI | phase 2 | label image (first frame); movie controls accepted |
+| `raiseWindow` | UI | phase 2 | Mudlet window model -> ui/wm window mudlet (layer, px abs layout) |
+| `removeCommandLineMenuEvent` | UI | phase 2 | cmdline node; submit -> Layer.UIEvent (action or Send) |
+| `removeMouseEvent` | UI | phase 2 | per-world mouse event table (context menus: front ends) |
+| `resetBackgroundImage` | UI | phase 2 | node style bg / image |
+| `resetCmdLineAction` | UI | phase 2 | cmdline node; submit -> Layer.UIEvent (action or Send) |
+| `resetLinkStyle` | UI | phase 2 | label node props: ui/qss style subset, runs, tip |
+| `resizeWindow` | UI | phase 2 | Mudlet window model -> ui/wm window mudlet (layer, px abs layout) |
+| `saveWindowLayout` | UI | phase 2 | accepted; approximated (14, UI: approximations) |
+| `scaleMovie` | UI | phase 2 | label image (first frame); movie controls accepted |
+| `scrollingActive` | UI | phase 2 | window console model -> console node (lines as runs) |
+| `scrollTo` | UI | phase 2 | window console model -> console node (lines as runs) |
+| `selectCmdLineText` | UI | phase 2 | cmdline node; submit -> Layer.UIEvent (action or Send) |
+| `setAppStyleSheet` | UI | phase 2 | accepted; approximated (14, UI: approximations) |
+| `setBackgroundColor` | UI | phase 2 | node style bg / image |
+| `setBackgroundImage` | UI | phase 2 | node style bg / image |
+| `setBorderBottom` | UI | phase 2 | layer node inset / bg (front ends reserve the margin) |
+| `setBorderColor` | UI | phase 2 | layer node inset / bg (front ends reserve the margin) |
+| `setBorderLeft` | UI | phase 2 | layer node inset / bg (front ends reserve the margin) |
+| `setBorderRight` | UI | phase 2 | layer node inset / bg (front ends reserve the margin) |
+| `setBorderSizes` | UI | phase 2 | layer node inset / bg (front ends reserve the margin) |
+| `setBorderTop` | UI | phase 2 | layer node inset / bg (front ends reserve the margin) |
+| `setButtonStyleSheet` | UI | phase 2 | accepted; approximated (14, UI: approximations) |
+| `setClipboardText` | UI | phase 2 | per-world clipboard text (the OS clipboard is the front end's) |
+| `setCmdLineAction` | UI | phase 2 | cmdline node; submit -> Layer.UIEvent (action or Send) |
+| `setCmdLineStyleSheet` | UI | phase 2 | cmdline node; submit -> Layer.UIEvent (action or Send) |
+| `setCommandBackgroundColor` | UI | phase 2 | cmdline node; submit -> Layer.UIEvent (action or Send) |
+| `setCommandForegroundColor` | UI | phase 2 | cmdline node; submit -> Layer.UIEvent (action or Send) |
+| `setFont` | UI | phase 2 | Options.FontMetrics / WindowSize (the cell on terminals) |
+| `setFontSize` | UI | phase 2 | Options.FontMetrics / WindowSize (the cell on terminals) |
+| `setLabelClickCallback` | UI | phase 2 | label node On -> ui.Event -> Layer.UIEvent |
+| `setLabelCursor` | UI | phase 2 | accepted; approximated (14, UI: approximations) |
+| `setLabelCustomCursor` | UI | phase 2 | accepted; approximated (14, UI: approximations) |
+| `setLabelDoubleClickCallback` | UI | phase 2 | label node On -> ui.Event -> Layer.UIEvent |
+| `setLabelMoveCallback` | UI | phase 2 | label node On -> ui.Event -> Layer.UIEvent |
+| `setLabelOnEnter` | UI | phase 2 | label node On -> ui.Event -> Layer.UIEvent |
+| `setLabelOnLeave` | UI | phase 2 | label node On -> ui.Event -> Layer.UIEvent |
+| `setLabelReleaseCallback` | UI | phase 2 | label node On -> ui.Event -> Layer.UIEvent |
+| `setLabelStyleSheet` | UI | phase 2 | label node props: ui/qss style subset, runs, tip |
+| `setLabelToolTip` | UI | phase 2 | label node props: ui/qss style subset, runs, tip |
+| `setLabelWheelCallback` | UI | phase 2 | label node On -> ui.Event -> Layer.UIEvent |
+| `setLink` | UI | phase 2 | Span.Link mudlet:<n> -> Layer.ActivateLink |
+| `setLinkStyle` | UI | phase 2 | label node props: ui/qss style subset, runs, tip |
+| `setMainWindowSize` | UI | phase 2 | accepted; approximated (14, UI: approximations) |
+| `setMiniConsoleFontSize` | UI | phase 2 | Options.FontMetrics / WindowSize (the cell on terminals) |
+| `setMovie` | UI | phase 2 | label image (first frame); movie controls accepted |
+| `setMovieFrame` | UI | phase 2 | label image (first frame); movie controls accepted |
+| `setMovieSpeed` | UI | phase 2 | label image (first frame); movie controls accepted |
+| `setPopup` | UI | phase 2 | Span.Link mudlet:<n> -> Layer.ActivateLink |
+| `setProfileStyleSheet` | UI | phase 2 | accepted; approximated (14, UI: approximations) |
+| `setTextEditFont` | UI | phase 2 | editor node (text edit model) |
+| `setTextEditFontSize` | UI | phase 2 | editor node (text edit model) |
+| `setTextEditPlaceholder` | UI | phase 2 | editor node (text edit model) |
+| `setTextEditReadOnly` | UI | phase 2 | editor node (text edit model) |
+| `setTextEditStyleSheet` | UI | phase 2 | editor node (text edit model) |
+| `setTextEditTabMovesFocus` | UI | phase 2 | editor node (text edit model) |
+| `setTextEditText` | UI | phase 2 | editor node (text edit model) |
+| `setTextFormat` | UI | phase 2 | window console model -> console node (lines as runs) |
+| `setUserWindowStyleSheet` | UI | phase 2 | ui/wm window mudlet:<name> (dock or float) with a console node |
+| `setUserWindowTitle` | UI | phase 2 | ui/wm window mudlet:<name> (dock or float) with a console node |
+| `setWindow` | UI | phase 2 | Mudlet window model -> ui/wm window mudlet (layer, px abs layout) |
+| `setWindowWrap` | UI | phase 2 | window console model -> console node (lines as runs) |
+| `setWindowWrapHangingIndent` | UI | phase 2 | window console model -> console node (lines as runs) |
+| `setWindowWrapIndent` | UI | phase 2 | window console model -> console node (lines as runs) |
+| `showToolBar` | UI | phase 2 | accepted; approximated (14, UI: approximations) |
+| `showWindow` | UI | phase 2 | Mudlet window model -> ui/wm window mudlet (layer, px abs layout) |
+| `startMovie` | UI | phase 2 | label image (first frame); movie controls accepted |
+| `timeStampsEnabled` | UI | phase 2 | window console model -> console node (lines as runs) |
+| `wrapLine` | UI | phase 2 | accepted; approximated (14, UI: approximations) |
 | `addAreaName` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `addCmdLineBlacklist` | core | later | head input |
 | `addCmdLineSuggestion` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
-| `addCommandLineMenuEvent` | UI | later | ui.Trees widgets (04) / display caps |
 | `addCustomLine` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `addFileWatch` | core | later | vfs watch |
 | `addMapEvent` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `addMapMenu` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `addMouseEvent` | UI | later | ui.Trees widgets (04) / display caps |
 | `addRoom` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `addSpecialExit` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `addSupportedTelnetOption` | core | later | net telnet options |
@@ -243,7 +598,6 @@ all 26.
 | `appendCmdLine` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `appendLog` | core | later | session log |
 | `auditAreas` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `calcFontSize` | UI | later | ui.Trees widgets (04) / display caps |
 | `centerview` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `clearAreaUserData` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `clearAreaUserDataItem` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -259,66 +613,35 @@ all 26.
 | `clearRoomUserData` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `clearRoomUserDataItem` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `clearSpecialExits` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `clearTextEdit` | UI | later | ui.Trees widgets (04) / display caps |
-| `clearUserWindow` | UI | later | ui.Trees widgets (04) / display caps |
-| `clearVisitedLinks` | UI | later | ui.Trees widgets (04) / display caps |
-| `clearWindow` | UI | later | ui.Trees widgets (04) / display caps |
 | `closeAllMapViews` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `closeMapView` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `closeMapWidget` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `closeProfile` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
-| `closeUserWindow` | core | later | ui.Trees |
 | `connectExitStub` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `connectToServer` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
-| `createBuffer` | UI | later | ui.Trees widgets (04) / display caps |
-| `createCommandLine` | UI | later | ui.Trees widgets (04) / display caps |
-| `createLabel` | UI | later | ui.Trees widgets (04) / display caps |
 | `createMapImageLabel` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `createMapLabel` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `createMapper` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `createMapView` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `createMiniConsole` | UI | later | ui.Trees widgets (04) / display caps |
 | `createRoomID` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `createScrollBox` | UI | later | ui.Trees widgets (04) / display caps |
-| `createTextEdit` | UI | later | ui.Trees widgets (04) / display caps |
 | `customHTTP` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `cut` | core | later | console clipboard |
 | `deleteArea` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `deleteCommandLine` | UI | later | ui.Trees widgets (04) / display caps |
 | `deleteHTTP` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
-| `deleteLabel` | UI | later | ui.Trees widgets (04) / display caps |
 | `deleteMap` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `deleteMapLabel` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `deleteMiniConsole` | UI | later | ui.Trees widgets (04) / display caps |
 | `deleteRoom` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `deleteScrollBox` | UI | later | ui.Trees widgets (04) / display caps |
-| `deleteTextEdit` | UI | later | ui.Trees widgets (04) / display caps |
 | `denyCurrentSend` | core | later | send boundary (AtSend) |
-| `disableClickthrough` | UI | later | ui.Trees widgets (04) / display caps |
-| `disableCommandLine` | UI | later | ui.Trees widgets (04) / display caps |
-| `disableHorizontalScrollBar` | UI | later | ui.Trees widgets (04) / display caps |
 | `disableKey` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `disableMapInfo` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `disableModuleSync` | core | later | pkg.Manager |
 | `disableScript` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
-| `disableScrollBar` | UI | later | ui.Trees widgets (04) / display caps |
-| `disableScrolling` | UI | later | ui.Trees widgets (04) / display caps |
-| `disableTimeStamps` | UI | later | ui.Trees widgets (04) / display caps |
 | `disconnect` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `downloadFile` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
-| `echoLink` | UI | later | ui.Trees widgets (04) / display caps |
-| `echoPopup` | UI | later | ui.Trees widgets (04) / display caps |
-| `echoUserWindow` | UI | later | ui.Trees widgets (04) / display caps |
-| `enableClickthrough` | UI | later | ui.Trees widgets (04) / display caps |
-| `enableCommandLine` | UI | later | ui.Trees widgets (04) / display caps |
-| `enableHorizontalScrollBar` | UI | later | ui.Trees widgets (04) / display caps |
 | `enableKey` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `enableMapInfo` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `enableModuleSync` | core | later | pkg.Manager |
 | `enableScript` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
-| `enableScrollBar` | UI | later | ui.Trees widgets (04) / display caps |
-| `enableScrolling` | UI | later | ui.Trees widgets (04) / display caps |
-| `enableTimeStamps` | UI | later | ui.Trees widgets (04) / display caps |
 | `exportAreaImage` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `feedTelnet` | core | later | session input path |
 | `findItems` | core | later | permanent trees |
@@ -332,20 +655,10 @@ all 26.
 | `getAreaTable` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getAreaTableSwap` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getAreaUserData` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `getAvailableFonts` | UI | later | ui.Trees widgets (04) / display caps |
-| `getBackgroundColor` | UI | later | ui.Trees widgets (04) / display caps |
-| `getBorderBottom` | UI | later | ui.Trees widgets (04) / display caps |
-| `getBorderColor` | UI | later | ui.Trees widgets (04) / display caps |
-| `getBorderLeft` | UI | later | ui.Trees widgets (04) / display caps |
-| `getBorderRight` | UI | later | ui.Trees widgets (04) / display caps |
-| `getBorderSizes` | UI | later | ui.Trees widgets (04) / display caps |
-| `getBorderTop` | UI | later | ui.Trees widgets (04) / display caps |
 | `getButtonState` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `getCharacterName` | core | later | world.Book |
-| `getClipboardText` | UI | later | ui.Trees widgets (04) / display caps |
 | `getCmdLine` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `getCollisionLocationsInArea` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `getColumnCount` | UI | later | ui.Trees widgets (04) / display caps |
 | `getCommandSeparator` | core | later | world settings |
 | `getConfig` | core | later | preferences |
 | `getConnectionInfo` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
@@ -359,20 +672,14 @@ all 26.
 | `getExitStubs1` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getExitStubsNames` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getExitWeights` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `getFont` | UI | later | ui.Trees widgets (04) / display caps |
-| `getFontSize` | UI | later | ui.Trees widgets (04) / display caps |
 | `getGridMode` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getHiddenRooms` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getHTTP` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
-| `getImageSize` | UI | later | ui.Trees widgets (04) / display caps |
 | `getIrcChannels` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `getIrcConnectedHost` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `getIrcNick` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `getIrcServer` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `getKeyCode` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
-| `getLabelSizeHint` | UI | later | ui.Trees widgets (04) / display caps |
-| `getLabelStyleSheet` | UI | later | ui.Trees widgets (04) / display caps |
-| `getMainConsoleWidth` | UI | later | ui.Trees widgets (04) / display caps |
 | `getMapBackgroundColor` | core | later | mapper |
 | `getMapEvents` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getMapInfo` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -390,8 +697,6 @@ all 26.
 | `getModulePriority` | core | later | pkg.Manager |
 | `getModules` | core | later | pkg.Manager |
 | `getModuleSync` | core | later | pkg.Manager |
-| `getMouseEvents` | UI | later | ui.Trees widgets (04) / display caps |
-| `getMousePosition` | UI | later | ui.Trees widgets (04) / display caps |
 | `getMudletInfo` | core | later | engine info |
 | `getNetworkLatency` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `getPackageInfo` | core | later | pkg.Manager |
@@ -407,7 +712,6 @@ all 26.
 | `getProfileInformation` | core | later | world.Book |
 | `getProfiles` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `getProfileStats` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
-| `getProfileTabNumber` | UI | later | ui.Trees widgets (04) / display caps |
 | `getRoomArea` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getRoomAreaName` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getRoomBorderColor` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -427,38 +731,25 @@ all 26.
 | `getRoomUserData` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getRoomUserDataKeys` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getRoomWeight` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `getRowCount` | UI | later | ui.Trees widgets (04) / display caps |
 | `getSaveCommandHistory` | core | later | head input history |
 | `getScript` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
-| `getScroll` | UI | later | ui.Trees widgets (04) / display caps |
 | `getServerEncoding` | core | later | session encoding |
 | `getServerEncodingsList` | core | later | session encoding |
 | `getSpecialExits` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getSpecialExitsSwap` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getStopWatchBrokenDownTime` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `getStopWatches` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
-| `getTextEditText` | UI | later | ui.Trees widgets (04) / display caps |
-| `getTextFormat` | UI | later | ui.Trees widgets (04) / display caps |
 | `getTimestamp` | core | later | line timestamps (line.Buffer) |
-| `getUserWindowSize` | UI | later | ui.Trees widgets (04) / display caps |
-| `getWindowWrap` | UI | later | ui.Trees widgets (04) / display caps |
 | `gotoRoom` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `hasExitLock` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `hasFocus` | UI | later | ui.Trees widgets (04) / display caps |
 | `hasSpecialExitLock` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `hideToolBar` | UI | later | ui.Trees widgets (04) / display caps |
-| `hideWindow` | UI | later | ui.Trees widgets (04) / display caps |
 | `highlightRoom` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `holdingModifiers` | core | later | head keys |
 | `insertHTML` | core | later | HTML spans |
-| `insertLink` | UI | later | ui.Trees widgets (04) / display caps |
-| `insertPopup` | UI | later | ui.Trees widgets (04) / display caps |
 | `installModule` | core | later | pkg.Manager |
 | `installPackage` | core | later | pkg.Manager (gated) |
 | `invokeFileDialog` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `isAncestorsActive` | core | later | permanent trees |
-| `isAnsiBgColor` | UI | later | ui.Trees widgets (04) / display caps |
-| `isAnsiFgColor` | UI | later | ui.Trees widgets (04) / display caps |
 | `killKey` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `killMapInfo` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `loadJsonMap` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -469,11 +760,9 @@ all 26.
 | `loadReplay` | core | later | replays |
 | `loadSoundFile` | Media | later | media.Player |
 | `loadVideoFile` | Media | later | media.Player |
-| `loadWindowLayout` | UI | later | ui.Trees widgets (04) / display caps |
 | `lockExit` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `lockRoom` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `lockSpecialExit` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `lowerWindow` | UI | later | ui.Trees widgets (04) / display caps |
 | `mmcp.allowSnoop` | MMCP | later | none yet (MMCP chat) |
 | `mmcp.call` | MMCP | later | none yet (MMCP chat) |
 | `mmcp.chatAll` | MMCP | later | none yet (MMCP chat) |
@@ -492,14 +781,10 @@ all 26.
 | `mmcp.setGroup` | MMCP | later | none yet (MMCP chat) |
 | `mmcp.setPrivate` | MMCP | later | none yet (MMCP chat) |
 | `mmcp.snoop` | MMCP | later | none yet (MMCP chat) |
-| `moveWindow` | UI | later | ui.Trees widgets (04) / display caps |
 | `openIRC` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `openMapWidget` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `openUrl` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
-| `openUserWindow` | UI | later | ui.Trees widgets (04) / display caps |
 | `openWebPage` | core | later | perm-gated head call |
-| `pasteWindow` | UI | later | ui.Trees widgets (04) / display caps |
-| `pauseMovie` | UI | later | ui.Trees widgets (04) / display caps |
 | `pauseMusic` | Media | later | media.Player |
 | `pauseSounds` | Media | later | media.Player |
 | `pauseVideos` | Media | later | media.Player |
@@ -520,40 +805,28 @@ all 26.
 | `purgeMediaCache` | Media | later | media.Player |
 | `putHTTP` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `raiseGlobalEvent` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
-| `raiseWindow` | UI | later | ui.Trees widgets (04) / display caps |
 | `receiveMSP` | Media | later | media.Player |
 | `reconnect` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `registerMapInfo` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `reloadModule` | core | later | pkg.Manager |
 | `removeCmdLineBlacklist` | core | later | head input |
 | `removeCmdLineSuggestion` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
-| `removeCommandLineMenuEvent` | UI | later | ui.Trees widgets (04) / display caps |
 | `removeCustomLine` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `removeFileWatch` | core | later | vfs watch |
 | `removeMapEvent` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `removeMapMenu` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `removeMouseEvent` | UI | later | ui.Trees widgets (04) / display caps |
 | `removeSpecialExit` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `removeWordFromDictionary` | core | later | spell check (none yet) |
-| `resetBackgroundImage` | UI | later | ui.Trees widgets (04) / display caps |
-| `resetCmdLineAction` | UI | later | ui.Trees widgets (04) / display caps |
-| `resetLinkStyle` | UI | later | ui.Trees widgets (04) / display caps |
 | `resetRoomArea` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `resizeWindow` | UI | later | ui.Trees widgets (04) / display caps |
 | `restartIrc` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `roomExists` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `roomLocked` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `saveJsonMap` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `saveMap` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `saveProfile` | core | later | world.Book |
-| `saveWindowLayout` | UI | later | ui.Trees widgets (04) / display caps |
-| `scaleMovie` | UI | later | ui.Trees widgets (04) / display caps |
-| `scrollingActive` | UI | later | ui.Trees widgets (04) / display caps |
-| `scrollTo` | UI | later | ui.Trees widgets (04) / display caps |
 | `searchAreaUserData` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `searchRoom` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `searchRoomUserData` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `selectCmdLineText` | UI | later | ui.Trees widgets (04) / display caps |
 | `sendATCP` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `sendCmdLine` | core | later | head input |
 | `sendIrc` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
@@ -561,24 +834,9 @@ all 26.
 | `sendSocket` | core | later | session raw send |
 | `sendTelnetChannel102` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `setActiveProfile` | UI | later | ui.Trees widgets (04) / display caps |
-| `setAppStyleSheet` | UI | later | ui.Trees widgets (04) / display caps |
 | `setAreaName` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `setAreaUserData` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `setBackgroundColor` | UI | later | ui.Trees widgets (04) / display caps |
-| `setBackgroundImage` | UI | later | ui.Trees widgets (04) / display caps |
-| `setBorderBottom` | UI | later | ui.Trees widgets (04) / display caps |
-| `setBorderColor` | UI | later | ui.Trees widgets (04) / display caps |
-| `setBorderLeft` | UI | later | ui.Trees widgets (04) / display caps |
-| `setBorderRight` | UI | later | ui.Trees widgets (04) / display caps |
-| `setBorderSizes` | UI | later | ui.Trees widgets (04) / display caps |
-| `setBorderTop` | UI | later | ui.Trees widgets (04) / display caps |
 | `setButtonState` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
-| `setButtonStyleSheet` | UI | later | ui.Trees widgets (04) / display caps |
-| `setClipboardText` | UI | later | ui.Trees widgets (04) / display caps |
-| `setCmdLineAction` | UI | later | ui.Trees widgets (04) / display caps |
-| `setCmdLineStyleSheet` | UI | later | ui.Trees widgets (04) / display caps |
-| `setCommandBackgroundColor` | UI | later | ui.Trees widgets (04) / display caps |
-| `setCommandForegroundColor` | UI | later | ui.Trees widgets (04) / display caps |
 | `setConfig` | core | later | preferences |
 | `setConsoleBufferSize` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `setCustomEnvColor` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -588,42 +846,20 @@ all 26.
 | `setExitStub` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `setExitWeight` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `setExitWeightFilter` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `setFont` | UI | later | ui.Trees widgets (04) / display caps |
-| `setFontSize` | UI | later | ui.Trees widgets (04) / display caps |
 | `setGridMode` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `setIrcChannels` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `setIrcNick` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `setIrcServer` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
-| `setLabelClickCallback` | UI | later | ui.Trees widgets (04) / display caps |
-| `setLabelCursor` | UI | later | ui.Trees widgets (04) / display caps |
-| `setLabelCustomCursor` | UI | later | ui.Trees widgets (04) / display caps |
-| `setLabelDoubleClickCallback` | UI | later | ui.Trees widgets (04) / display caps |
-| `setLabelMoveCallback` | UI | later | ui.Trees widgets (04) / display caps |
-| `setLabelOnEnter` | UI | later | ui.Trees widgets (04) / display caps |
-| `setLabelOnLeave` | UI | later | ui.Trees widgets (04) / display caps |
-| `setLabelReleaseCallback` | UI | later | ui.Trees widgets (04) / display caps |
-| `setLabelStyleSheet` | UI | later | ui.Trees widgets (04) / display caps |
-| `setLabelToolTip` | UI | later | ui.Trees widgets (04) / display caps |
-| `setLabelWheelCallback` | UI | later | ui.Trees widgets (04) / display caps |
-| `setLink` | UI | later | ui.Trees widgets (04) / display caps |
-| `setLinkStyle` | UI | later | ui.Trees widgets (04) / display caps |
-| `setMainWindowSize` | UI | later | ui.Trees widgets (04) / display caps |
 | `setMapBackgroundColor` | core | later | mapper |
 | `setMapPerspective` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `setMapRoomExitsColor` | core | later | mapper |
 | `setMapUserData` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `setMapWindowTitle` | UI | later | ui.Trees widgets (04) / display caps |
 | `setMapZoom` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `setMiniConsoleFontSize` | UI | later | ui.Trees widgets (04) / display caps |
 | `setModuleInfo` | core | later | pkg.Manager |
 | `setModulePriority` | core | later | pkg.Manager |
-| `setMovie` | UI | later | ui.Trees widgets (04) / display caps |
-| `setMovieFrame` | UI | later | ui.Trees widgets (04) / display caps |
-| `setMovieSpeed` | UI | later | ui.Trees widgets (04) / display caps |
 | `setPackageInfo` | core | later | pkg.Manager |
-| `setPopup` | UI | later | ui.Trees widgets (04) / display caps |
 | `setProfileInformation` | core | later | world.Book |
-| `setProfileStyleSheet` | UI | later | ui.Trees widgets (04) / display caps |
 | `setRoomArea` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `setRoomBorderColor` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `setRoomBorderThickness` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -641,29 +877,12 @@ all 26.
 | `setServerEncoding` | core | later | session encoding |
 | `setStopWatchName` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `setStopWatchPersistence` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
-| `setTextEditFont` | UI | later | ui.Trees widgets (04) / display caps |
-| `setTextEditFontSize` | UI | later | ui.Trees widgets (04) / display caps |
-| `setTextEditPlaceholder` | UI | later | ui.Trees widgets (04) / display caps |
-| `setTextEditReadOnly` | UI | later | ui.Trees widgets (04) / display caps |
-| `setTextEditStyleSheet` | UI | later | ui.Trees widgets (04) / display caps |
-| `setTextEditTabMovesFocus` | UI | later | ui.Trees widgets (04) / display caps |
-| `setTextEditText` | UI | later | ui.Trees widgets (04) / display caps |
-| `setTextFormat` | UI | later | ui.Trees widgets (04) / display caps |
 | `setTriggerStayOpen` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
-| `setUserWindowStyleSheet` | UI | later | ui.Trees widgets (04) / display caps |
-| `setUserWindowTitle` | UI | later | ui.Trees widgets (04) / display caps |
-| `setWindow` | UI | later | ui.Trees widgets (04) / display caps |
-| `setWindowWrap` | UI | later | ui.Trees widgets (04) / display caps |
-| `setWindowWrapHangingIndent` | UI | later | ui.Trees widgets (04) / display caps |
-| `setWindowWrapIndent` | UI | later | ui.Trees widgets (04) / display caps |
 | `shiftMapPerspective` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `showNotification` | core | later | head notify (perm-gated) |
-| `showToolBar` | UI | later | ui.Trees widgets (04) / display caps |
-| `showWindow` | UI | later | ui.Trees widgets (04) / display caps |
 | `spellCheckWord` | core | later | spell check (none yet) |
 | `spellSuggestWord` | core | later | spell check (none yet) |
 | `startLogging` | core | later | session log |
-| `startMovie` | UI | later | ui.Trees widgets (04) / display caps |
 | `stopMusic` | Media | later | media.Player |
 | `stopSounds` | Media | later | media.Player |
 | `stopVideos` | Media | later | media.Player |
@@ -673,7 +892,6 @@ all 26.
 | `tempColorTrigger` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `tempComplexRegexTrigger` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `tempKey` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
-| `timeStampsEnabled` | UI | later | ui.Trees widgets (04) / display caps |
 | `ttsClearQueue` | TextToSpeech | later | none yet (OS speech, gated) |
 | `ttsGetCurrentLine` | TextToSpeech | later | none yet (OS speech, gated) |
 | `ttsGetCurrentVoice` | TextToSpeech | later | none yet (OS speech, gated) |
@@ -700,7 +918,6 @@ all 26.
 | `unzipAsync` | core | later | vfs on a worker |
 | `updateMap` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `wait` | core | later | core.Async (yields the coroutine) |
-| `wrapLine` | UI | later | ui.Trees widgets (04) / display caps |
 | `closeMudlet` | core | never | quits the whole application: not a script's call |
 | `getDiscordDetail` | Discord | never | no Discord integration planned |
 | `getDiscordLargeIcon` | Discord | never | no Discord integration planned |
