@@ -313,7 +313,13 @@ func (m *Layer) nodeOf(w *mwin) *ui.Node {
 	case kMini, kUser:
 		n.Widget = "console"
 		c := w.con
-		n.Props["lines"] = consoleLines(c)
+		lines, times := consoleLines(c)
+		n.Props["lines"] = lines
+		if c.stamps {
+			// each logical line's arrival time, drawn before it (enableTimeStamps)
+			n.Props["stamps"] = true
+			n.Props["times"] = times
+		}
 		n.Props["wrap"] = true
 		n.Props["follow"] = c.scroll < 0
 		bg := m.consoleBg(w)

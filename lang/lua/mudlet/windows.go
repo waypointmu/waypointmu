@@ -811,7 +811,7 @@ func (m *Layer) installWindows() {
 			us = "solid"
 		}
 		t.RawSetString("underlineStyle", glua.LString(us))
-		t.RawSetString("blinking", glua.LString("none"))
+		t.RawSetString("blinking", glua.LString(nz(f.blink, "none")))
 		t.RawSetString("alternateFont", glua.LNumber(0))
 		rgbT := func(v [3]uint8) *glua.LTable {
 			tt := L.CreateTable(3, 0)
@@ -828,30 +828,28 @@ func (m *Layer) installWindows() {
 	})
 	ansiTest := func(fn string, bg bool) {
 		m.fn(fn, func(L *glua.LState) int {
+			// Mudlet: the main console's selection only; 0 is the default colour, then
+			// light black, black, light red, red ... light white, white (odd numbers light)
 			n := intArg(L, fn, 1, "ANSI color")
-			c := m.main
-			if L.GetTop() > 1 {
-				if c = m.consoleNamed(L.CheckString(2)); c == nil {
-					return notFound(L, L.CheckString(2))
-				}
-			}
-			ch := c.selectionStartChar()
+			ch := m.main.selectionStartChar()
 			if ch == nil {
-				return warn(L, false, "current selection invalid in window '%s'", nz(c.name, "main"))
+				return warn(L, false, "current selection invalid in window 'main'")
 			}
-			f := ch.f
-			if n < -2 || n > 16 {
+			if n < 0 || n > 16 {
 				return warn(L, false, "ANSI color %d out of range (0 to 16)", n)
 			}
-			col := f.fg
+			got, want := rgbOf(ch.f.fg, defaultFg), defaultFg
 			if bg {
-				col = f.bg
+				got, want = rgbOf(ch.f.bg, defaultBg), defaultBg
 			}
-			if n == -1 || n == -2 {
-				L.Push(glua.LBool(col == nil))
-				return 1
+			if n > 0 {
+				base := (n - 1) / 2
+				if n%2 == 1 {
+					base += 8
+				}
+				want = ansi16[base]
 			}
-			L.Push(glua.LBool(col != nil && !col.IsTrueColor() && int(col.Index()) == n))
+			L.Push(glua.LBool(got == want))
 			return 1
 		})
 	}

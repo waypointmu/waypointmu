@@ -15,6 +15,7 @@ type format struct {
 	fg, bg                                             *proto.Color
 	bold, italic, underline, strike, overline, reverse bool
 	link                                               string
+	blink                                              string // "", "slow" or "fast"
 }
 
 type cell struct {

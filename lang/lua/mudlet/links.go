@@ -320,37 +320,67 @@ func (m *Layer) installLinks() {
 	set("setPopup", "popup", true)
 	// setTextFormat(window, bgR, bgG, bgB, fgR, fgG, fgB, bold, underline, italics[, strikeout[, overline[, reverse]]])
 	m.fn("setTextFormat", func(L *glua.LState) int {
-		win := L.OptString(1, "")
+		win := winName(L, "setTextFormat", 1)
+		n := L.GetTop()
 		var v [6]int
+		parts := []string{"red background", "green background", "blue background", "red foreground", "green foreground", "blue foreground"}
 		for i := range 6 {
 			f, ok := numberOf(L.Get(2 + i))
 			if !ok {
-				L.RaiseError("setTextFormat: bad argument #%d type (colour component as number expected, got %s!)", 2+i, L.Get(2+i).Type().String())
+				L.RaiseError("setTextFormat: bad argument #%d type (%s color component as number expected, got %s!)", 2+i, parts[i], L.Get(2+i).Type().String())
 			}
 			v[i] = int(min(max(f+0.5, 0), 255))
 		}
-		flag := func(i int, need bool) bool {
+		flag := func(i int, what string, optional bool) bool {
 			switch x := L.Get(i).(type) {
 			case glua.LBool:
 				return bool(x)
 			case glua.LNumber:
 				return x != 0
-			case *glua.LNilType:
-				if !need {
-					return false
-				}
 			}
-			L.RaiseError("setTextFormat: bad argument #%d type (format as boolean or number expected, got %s!)", i, L.Get(i).Type().String())
+			req := "expected"
+			if optional {
+				req = "is optional"
+			}
+			L.RaiseError("setTextFormat: bad argument #%d type (%s format as boolean or number {true/non-zero to enable} %s, got %s!)", i, what, req, L.Get(i).Type().String())
 			return false
 		}
-		bold, under, ital := flag(8, true), flag(9, true), flag(10, true)
-		strike, over, rev := flag(11, false), flag(12, false), flag(13, false)
+		bold, under, ital := flag(8, "bold", false), flag(9, "underline", false), flag(10, "italic", false)
+		var strike, over, rev bool
+		if n > 10 {
+			strike = flag(11, "strikeout", true)
+		}
+		if n > 11 {
+			over = flag(12, "overline", true)
+		}
+		if n > 12 {
+			rev = flag(13, "reverse", true)
+		}
+		blink := ""
+		if n > 13 {
+			var mode string
+			switch x := L.Get(14).(type) {
+			case glua.LString:
+				mode = string(x)
+			case glua.LNumber:
+				mode = x.String()
+			default:
+				L.RaiseError("setTextFormat: bad argument #14 type (blink mode as string {\"none\"/\"slow\"/\"fast\"} is optional, got %s!)", L.Get(14).Type().String())
+			}
+			switch mode {
+			case "none":
+			case "slow", "fast":
+				blink = mode
+			default:
+				return warn(L, false, "blink mode must be \"none\", \"slow\" or \"fast\", got \"%s\"", mode)
+			}
+		}
 		c := m.consoleNamed(win)
 		if c == nil {
-			return notFound(L, win)
+			return warn(L, true, "window '%s' does not exist", win)
 		}
 		bg, fg := proto.RGB(uint8(v[0]), uint8(v[1]), uint8(v[2])), proto.RGB(uint8(v[3]), uint8(v[4]), uint8(v[5]))
-		c.cur = format{fg: &fg, bg: &bg, bold: bold, underline: under, italic: ital, strike: strike, overline: over, reverse: rev}
+		c.cur = format{fg: &fg, bg: &bg, bold: bold, underline: under, italic: ital, strike: strike, overline: over, reverse: rev, blink: blink}
 		return pushTrue(L)
 	})
 }
