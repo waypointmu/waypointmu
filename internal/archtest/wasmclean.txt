@@ -53,3 +53,4 @@ skip ./front/gui     the desktop window; the browser gets its own front end
 skip ./cmd/wpmupkg   a desktop command-line tool
 skip ./speech/apple  the macOS recognizer (cgo, Objective-C), compiled only with wpmu_speech; a web build never sets that tag
 skip ./emoji/gen     a development tool that regenerates the emoji table
+clean ./devtools

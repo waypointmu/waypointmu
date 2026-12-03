@@ -13,6 +13,7 @@ import (
 	"errors"
 	"io"
 	"sync"
+	"sync/atomic"
 )
 
 // Command and option bytes.
@@ -211,6 +212,10 @@ type Machine struct {
 	sb    []byte
 	txt   []byte
 	z     *inflater // the MCCP2 stream being inflated, nil when the stream is raw
+
+	tap     atomic.Pointer[tapBox] // developer tools; nil = nothing extra is done
+	holding bool                   // under wmu: writes made while a chunk is scanned wait for it
+	held    []heldOut              // under wmu
 }
 
 // NewMachine creates a machine writing to w. If handlers is nil the globally
@@ -288,15 +293,118 @@ func (m *Machine) emitEv(e Event) {
 	}
 }
 
-func (m *Machine) write(b []byte) error {
+func (m *Machine) write(b []byte) error { return m.writeTap(b, false) }
+
+// writeTap writes b; data marks application data, which the tap is told is secret while the server
+// echoes (WILL ECHO: a password is being typed).
+func (m *Machine) writeTap(b []byte, data bool) error {
+	t := m.tap.Load()
+	secret := false
+	if t != nil && data {
+		secret = m.enabled(OptEcho, Them)
+	}
 	m.wmu.Lock()
 	defer m.wmu.Unlock()
 	_, err := m.w.Write(b)
+	if t != nil && err == nil {
+		if m.holding {
+			m.held = append(m.held, heldOut{append([]byte(nil), b...), secret})
+		} else {
+			t.t.Out(b, secret)
+		}
+	}
 	return err
 }
 
 // WriteData sends application data, escaping IAC.
-func (m *Machine) WriteData(p []byte) error { return m.write(Escape(p)) }
+func (m *Machine) WriteData(p []byte) error { return m.writeTap(Escape(p), true) }
+
+// Tap observes a connection's bytes for developer tools (docs/design/17-devtools.md). Calls come
+// from the reader goroutine (In, Compress) and from writers (Out); an implementation must not block
+// and must copy what it keeps.
+type Tap interface {
+	// In is server data as the scanner sees it, after MCCP inflation; wire is how many bytes were
+	// read off the connection for it (it differs while the stream is compressed).
+	In(p []byte, wire int, compressed bool)
+	// Out is bytes written to the server. secret is set for application data written while the
+	// server echoes (a password prompt): the tap must not record its content.
+	Out(p []byte, secret bool)
+	// Compress reports the MCCP stream starting (on) or ending.
+	Compress(on bool)
+}
+
+type tapBox struct{ t Tap }
+
+type heldOut struct {
+	b      []byte
+	secret bool
+}
+
+// SetTap installs t (nil removes it). Without a tap the machine does nothing extra.
+func (m *Machine) SetTap(t Tap) {
+	if t == nil {
+		m.tap.Store(nil)
+		return
+	}
+	m.tap.Store(&tapBox{t})
+}
+
+// OptionState is one option's negotiated state.
+type OptionState struct {
+	Opt  byte
+	Name string // handler name, "" when no handler
+	Us   bool   // enabled on our side (we WILL)
+	Them bool   // enabled on the server's side (it WILLs)
+}
+
+// States lists every option enabled on either side or served by a handler.
+func (m *Machine) States() []OptionState {
+	m.smu.Lock()
+	defer m.smu.Unlock()
+	var out []OptionState
+	for i := range 256 {
+		st := m.states[i]
+		h := m.handlers[byte(i)]
+		if st.us != qYes && st.them != qYes && h == nil {
+			continue
+		}
+		o := OptionState{Opt: byte(i), Us: st.us == qYes, Them: st.them == qYes}
+		if h != nil {
+			o.Name = h.Name()
+		}
+		out = append(out, o)
+	}
+	return out
+}
+
+// scanTapped runs scan and tells the tap what was scanned before any reply written meanwhile, so
+// a timeline reads request before reply. wire < 0 means "as many bytes as were scanned".
+func (m *Machine) scanTapped(p []byte, wire int, compressed bool) ([]byte, error) {
+	b := m.tap.Load()
+	if b == nil {
+		return m.scan(p)
+	}
+	m.wmu.Lock()
+	m.holding = true
+	m.wmu.Unlock()
+	rest, err := m.scan(p)
+	n := len(p) - len(rest)
+	if wire < 0 {
+		wire = n
+	}
+	b.t.In(p[:n], wire, compressed)
+	if m.compress && !compressed {
+		b.t.Compress(true)
+	}
+	m.wmu.Lock()
+	held := m.held
+	m.held, m.holding = nil, false
+	for _, h := range held {
+		b.t.Out(h.b, h.secret)
+	}
+	m.wmu.Unlock()
+	return rest, err
+}
 
 // WriteRaw sends bytes unmodified.
 func (m *Machine) WriteRaw(p []byte) error { return m.write(p) }
@@ -484,7 +592,7 @@ func (m *Machine) Feed(p []byte, emit func(Event)) error {
 		if m.z != nil {
 			out, rest, done, err := m.z.feed(p)
 			if len(out) > 0 {
-				if _, perr := m.scan(out); perr != nil {
+				if _, perr := m.scanTapped(out, len(p)-len(rest), true); perr != nil {
 					return perr
 				}
 				m.compress = false // no nested compression
@@ -496,10 +604,13 @@ func (m *Machine) Feed(p []byte, emit func(Event)) error {
 				return nil
 			}
 			m.z = nil // the compressed stream ended: the raw stream resumes
+			if b := m.tap.Load(); b != nil {
+				b.t.Compress(false)
+			}
 			p = rest
 			continue
 		}
-		rest, err := m.scan(p)
+		rest, err := m.scanTapped(p, -1, false)
 		if err != nil {
 			return err
 		}

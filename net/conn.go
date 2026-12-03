@@ -57,6 +57,8 @@ type Options struct {
 	Without []byte
 	// Raw disables the telnet layer (plain byte stream, no negotiation).
 	Raw bool
+	// Tap, when set, observes the connection's bytes for developer tools (telnet.Tap).
+	Tap telnet.Tap
 }
 
 // Conn is one server connection: transport + telnet machine + charset.
@@ -95,6 +97,9 @@ func newConn(rwc io.ReadWriteCloser, o Options) *Conn {
 	}
 	c := &Conn{rwc: rwc, env: env, events: make(chan Event, 256), raw: o.Raw}
 	c.m = telnet.NewMachine(rwc, env, handlers(o))
+	if o.Tap != nil {
+		c.m.SetTap(o.Tap)
+	}
 	return c
 }
 
@@ -333,3 +338,9 @@ func (c *Conn) Resume() {
 
 // ErrClosed is returned for a connection that has ended.
 var ErrClosed = errors.New("net: connection closed")
+
+// SetTap installs or removes (nil) a developer-tools tap; safe from any goroutine.
+func (c *Conn) SetTap(t telnet.Tap) { c.m.SetTap(t) }
+
+// OptionStates lists the telnet options' negotiated states.
+func (c *Conn) OptionStates() []telnet.OptionState { return c.m.States() }

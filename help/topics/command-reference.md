@@ -128,6 +128,7 @@ Type `/help` and a command's name, such as `/help /def`, to go straight to its p
 * [[/lua]]: run and load Lua
 * [[/js and /loadjs]]: run and load JavaScript
 * [[/scripts]]: the scripts and packages that are loaded
+* [[/devtools]]: the Developer Tools: console, protocol inspector, events
 * [[/package]]: install, update and remove packages
 * [[/mudletrepo]]: get Mudlet packages from the Mudlet repository
 * [[/extensions]]: the built-in extensions
