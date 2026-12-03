@@ -439,17 +439,21 @@ Mudlet UIs get their own caps, higher than a game package's, in `core.ScriptLimi
 
 | Setting | Default | Counts |
 |---|---|---|
-| `mudlet_max_windows` | 500 | labels, miniconsoles, gauges' labels, user windows, buffers, command lines, scroll boxes, text edits |
+| `mudlet_max_windows` | 1000 | labels, miniconsoles, gauges' labels, user windows, buffers, command lines, scroll boxes, text edits |
 | `mudlet_max_nodes` | 5000 | the windows plus Geyser's objects that are not windows (containers, boxes) and toolbar buttons |
 | `mudlet_ui_rate` | 20000 a second | changes to Mudlet windows |
 
 A call over a limit fails with a Lua error naming it and the setting ("createLabel: this world has
-500 Mudlet windows (mudlet_max_windows); /worldset ev mudlet_max_windows=1000 to raise it");
+1000 Mudlet windows (mudlet_max_windows); /worldset ev mudlet_max_windows=2000 to raise it");
 `script_breach_max` hits within `script_breach_window` (3 in 60 s) turn the world's Mudlet scripts
 off with a notice until `/lua_reload`. The rate default is 20000, not the 2000 first suggested: a
 Geyser UI's start-up (Adjustable.Container and its labels) makes thousands of changes in one call,
 and Mudlet's own spec files went over 2000. Popular UIs measured in the live check: EMCOChat 15-16
-windows, GUIFlex 39, achaea-fancy-gui 36, ThresholdUI 3.
+windows, GUIFlex 39, achaea-fancy-gui 36, ThresholdUI 3. The window default was raised from 500
+to 1000 (owner ruling), and `mudlet_ui_rate` is not counted while a package installs, loads (its
+scripts run) or runs its `sysLoadEvent`, at start or later: a package builds its whole UI then,
+which is not the runaway the rate stops (the window and node caps still apply). Counting resumes
+with a fresh second afterwards (`Layer.uiRateExempt`, limits.go).
 
 ### Not done
 
@@ -685,7 +689,7 @@ its own docked window.
 ## Inventory
 
 <!-- inventory:begin -->
-663 functions: 83 phase 1, 186 phase 2, 21 with packages, 340 later, 33 never.
+663 functions: 91 phase 1, 186 phase 2, 23 with packages, 330 later, 33 never.
 
 | Function | Mudlet source | Status | Client API it maps to |
 |---|---|---|---|
@@ -720,10 +724,15 @@ its own docked window.
 | `getLineNumber` | UI | phase 1 | console cursor |
 | `getLines` | UI | phase 1 | console buffer (last BufferLines lines) |
 | `getMainWindowSize` | UI | phase 1 | Options.WindowSize: cells x cell size (8 x 16 when unknown) |
+| `getMapBackgroundColor` | core | phase 1 | mapper settings of a profile with no map (mapempty.go; the mapper is not built) |
+| `getMapInfo` | Mapper | phase 1 | answers for a profile with no map (mapempty.go; the mapper is not built) |
+| `getMapRoomExitsColor` | core | phase 1 | mapper settings of a profile with no map (mapempty.go; the mapper is not built) |
 | `getMudletHomeDir` | core | phase 1 | "/profile": the world's vfs.FS (Options.Home) |
 | `getMudletVersion` | core | phase 1 | the pinned Mudlet release (4.22.0) |
 | `getOS` | core | phase 1 | runtime.GOOS |
+| `getPlayerRoom` | Mapper | phase 1 | answers for a profile with no map (mapempty.go; the mapper is not built) |
 | `getProfileName` | core | phase 1 | world name |
+| `getRooms` | Mapper | phase 1 | answers for a profile with no map (mapempty.go; the mapper is not built) |
 | `getSelection` | UI | phase 1 | console selection |
 | `getStopWatchTime` | MudletObjects | phase 1 | core.Clock |
 | `getTime` | core | phase 1 | core.Clock |
@@ -755,6 +764,8 @@ its own docked window.
 | `setConfig` | core | phase 1 | world settings (lua.SettingsHost, wpmu.settings): scriptvar_mudlet_<key>; showSentText is %kecho (config.go) |
 | `setFgColor` | UI | phase 1 | proto.Span Fg on the console model -> LineEdit.Spans / Host.Echo |
 | `setItalics` | UI | phase 1 | proto.Span I |
+| `setMapBackgroundColor` | core | phase 1 | mapper settings of a profile with no map (mapempty.go; the mapper is not built) |
+| `setMapRoomExitsColor` | core | phase 1 | mapper settings of a profile with no map (mapempty.go; the mapper is not built) |
 | `setMergeTables` | core | phase 1 | gmcp merge keys (gmcp.State's Mudlet merge rule) |
 | `setOverline` | UI | phase 1 | console format (no span flag: not shown) |
 | `setReverse` | UI | phase 1 | proto.Span Rev |
@@ -966,6 +977,7 @@ its own docked window.
 | `getButtonState` | MudletObjects | packages | permanent items (items.go), owned by their package |
 | `getModuleInfo` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
 | `getModulePath` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
+| `getModulePriority` | core | packages | pkg/mpkg Record.Priority, Manager.SetPriority |
 | `getModules` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
 | `getPackageInfo` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
 | `getPackages` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
@@ -975,6 +987,7 @@ its own docked window.
 | `reloadModule` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
 | `setButtonState` | MudletObjects | packages | permanent items (items.go), owned by their package |
 | `setModuleInfo` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
+| `setModulePriority` | core | packages | pkg/mpkg Record.Priority, Manager.SetPriority |
 | `setPackageInfo` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
 | `setTriggerStayOpen` | MudletObjects | packages | permanent items (items.go), owned by their package |
 | `tempKey` | MudletObjects | packages | permanent items (items.go), owned by their package |
@@ -1066,15 +1079,12 @@ its own docked window.
 | `getIrcNick` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `getIrcServer` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `getKeyCode` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
-| `getMapBackgroundColor` | core | later | mapper |
 | `getMapEnvironmentKit` | Mapper | later | with the native mapper |
 | `getMapEnvironmentKits` | Mapper | later | with the native mapper |
 | `getMapEvents` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `getMapInfo` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getMapLabel` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getMapLabels` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getMapMenus` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `getMapRoomExitsColor` | core | later | mapper |
 | `getMapSelection` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getMapUserData` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getMapViewIds` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -1083,7 +1093,6 @@ its own docked window.
 | `getMapWindowTitle` | Mapper | later | with the native mapper |
 | `getMapZoom` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getMediaListener` | Media | later | media.Player |
-| `getModulePriority` | core | later | pkg.Manager |
 | `getModuleSync` | core | later | pkg.Manager |
 | `getMudletInfo` | core | later | engine info |
 | `getNetworkLatency` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
@@ -1091,7 +1100,6 @@ its own docked window.
 | `getPausedMusic` | Media | later | media.Player |
 | `getPausedSounds` | Media | later | media.Player |
 | `getPausedVideos` | Media | later | media.Player |
-| `getPlayerRoom` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getPlayingMusic` | Media | later | media.Player |
 | `getPlayingSounds` | Media | later | media.Player |
 | `getPlayingVideos` | Media | later | media.Player |
@@ -1111,7 +1119,6 @@ its own docked window.
 | `getRoomHidden` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getRoomIDbyHash` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getRoomName` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `getRooms` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getRoomsByPosition` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getRoomsByPosition1` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getRoomUserData` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -1236,15 +1243,12 @@ its own docked window.
 | `setIrcChannels` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `setIrcNick` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `setIrcServer` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
-| `setMapBackgroundColor` | core | later | mapper |
 | `setMapEnvironmentKit` | Mapper | later | with the native mapper |
 | `setMapPerspective` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `setMapRoomExitsColor` | core | later | mapper |
 | `setMapUserData` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `setMapWindowTitle` | UI | later | ui.Trees widgets (04) / display caps |
 | `setMapZoom` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `setMediaListener` | Media | later | media.Player |
-| `setModulePriority` | core | later | pkg.Manager |
 | `setProfileInformation` | core | later | world.Book |
 | `setRoomArea` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `setRoomBorderColor` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |

@@ -284,11 +284,13 @@ func (m *Layer) Install(r *lua.Runtime) error {
 	m.err = nil
 	m.flushOutput()
 	if m.opts.Packages != nil {
+		end := m.uiRateExempt() // the packages loading and their sysLoadEvent (limits.go)
 		m.attaching = true
 		m.opts.Packages.Attach(m.opts.World, m)
 		m.attaching = false
 		// as Mudlet does once its profile's packages are loaded
 		m.raise(m.opts.World, "sysLoadEvent")
+		end()
 	}
 	return nil
 }

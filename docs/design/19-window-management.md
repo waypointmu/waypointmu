@@ -389,7 +389,7 @@ Permissions (06 names; new ones marked):
 | Limit | Default (setting) | On breach |
 |---|---|---|
 | Windows, nodes, bindings per package | 32 / 5,000 / 200 (13, `ui/wm` `DefaultLimits`) | call fails |
-| Mudlet windows, nodes, change rate | 500 / 5,000 / 20,000 a second (`mudlet_max_windows`, `mudlet_max_nodes`, `mudlet_ui_rate`, 14) | Lua error naming the setting |
+| Mudlet windows, nodes, change rate | 1,000 / 5,000 / 20,000 a second (the rate not counted while a package loads) (`mudlet_max_windows`, `mudlet_max_nodes`, `mudlet_ui_rate`, 14) | Lua error naming the setting |
 | Placement and visibility calls (show, hide, dock, resize, move, float) | 20 a second per package (`ui_layout_rate`, new) | coalesced: the last state wins; one notice |
 | Docked panels shown per package | 4 (`ui_max_docks`, new) | further ones become tabs |
 | Attention | 1 per panel per 2 s; urgent 1 per package per 10 s | dropped |

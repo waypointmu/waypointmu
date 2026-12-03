@@ -49,6 +49,7 @@ func (m *Layer) LoadMudlet(rec mpkg.Record, a *mpkg.Archive, install bool) error
 	if !m.ok() {
 		return ErrNotInstalled
 	}
+	defer m.uiRateExempt()() // loading, its install events and its sysLoadEvent (limits.go)
 	owner, world := rec.Owner(), m.opts.World
 	m.removeOwnedAll(owner)
 	if m.pkgDirs == nil {
@@ -107,7 +108,9 @@ func (m *Layer) LoadWPK(rec mpkg.Record, src []byte) error {
 	if rec.Lang != "lua" {
 		return fmt.Errorf("%s is a %s package; only Lua world packages run from /package so far", rec.Name, rec.Lang)
 	}
+	end := m.uiRateExempt()
 	err := m.r.Run(m.env, rec.Owner(), "@"+rec.Name+"/"+rec.Entry, string(src))
+	end()
 	m.emit()
 	return err
 }
