@@ -1,0 +1,273 @@
+# Developer Tools
+
+Status: design 2026-12-03 (owner: design and implement). Phase 1 is implemented in the engine, wpmu and the
+WaypointMU Client (see "Phase 1 as built" at the end).
+
+A browser has DevTools; a MU* client needs them more. Scripts in three languages run against live game
+traffic, packages from strangers hook into everything, and the protocol underneath (telnet options, GMCP,
+MSDP, MCCP, CMCP) is invisible until it goes wrong. Mudlet offers a Central Debug Console and an error
+console: a scrolling list of trigger matches and Lua errors. Ours is modelled on a web browser's
+DevTools and goes further: a console that evaluates in any of the three languages and shows real object
+trees, a protocol inspector that shows every byte and decodes every option, the window tree, the
+scripts and their hit counts, the event bus, storage and performance.
+
+It builds on 03-go-client-api.md (event bus, heads, perm), 05-forwarding.md (ext.head), 13-ui-api.md
+(windows, workspaces) and 16-standard-library.md (cross-language calls, the four Lua layers).
+
+## What the user gets
+
+| Panel | Like the browser's | Shows |
+|---|---|---|
+| **Console** | Console | per world: pick TF, Lua or JS, evaluate in that world's live VM; results as expandable object trees; script errors with stack traces and `file:line` links; warnings and log lines with levels; filter by text, level and source; *preserve log* across reconnects |
+| **Network** | Network | the telnet stream both ways with timestamps; raw bytes (hex and text) and a decoded view; the IAC negotiation timeline (WILL/WONT/DO/DONT with option names); subnegotiations decoded (GMCP, MSDP, MSSP, ATCP, MXP, TTYPE, NAWS, CHARSET, NEW-ENVIRON, EOR, GA, MCCP start and stop); GMCP and other OOB payloads as JSON trees; CMCP traffic marked; filters; pause; export as a replayable capture |
+| **Elements** | Elements | the native window tree (`ui/wm`: window manager, screens, windows, elements) like the DOM inspector: hovering a node highlights it in the client; live properties and bindings; which package or script owns each node |
+| **Sources** | Sources | loaded packages and the resolved load order per world (16, 2.6), their files, and every trigger, alias, timer and key with hit count and last fire; enable and disable in place |
+| **Events** | (none; Performance's event log) | the event bus: engine events (`session.*`, `gmcp.*`, `telnet.option` ...), Mudlet `sys*` names, custom `raiseEvent`s, with payloads as trees and the handlers that ran |
+| **Storage** | Application | per package: `wpmu.store` key/value, `localStorage`, `db:` / SQLite tables; read, edit, delete |
+| **Performance** | Performance / Memory | time per trigger and per script call, budget overruns, UI rate limits hit, VM heap per world (Lua, QuickJS), events per second |
+
+Later phases add **breakpoints and stepping** for Lua and JS and **remote DevTools** for a headless
+wpmu over ext.head (see Phases).
+
+## Where it opens
+
+**WaypointMU Client.** Tools menu > Developer Tools, Cmd+Alt+I (Ctrl+Alt+I) and F12. It opens its own OS
+window, as the Help window does: the same executable started as a second process
+(`--window=devtools`), talking to the main window over a private unix socket (`helpwin.go` is the
+pattern). The window is tabbed (Console, Network, Elements, Sources, Events, Storage, Performance), in
+the WaypointMU glass theme, and remembers its size and position. A world picker in the toolbar picks the
+session every panel looks at ("all worlds" for Network and Events). Closing the main window closes it.
+
+**wpmu.** `/devtools` opens a full-screen workspace (13-ui-api.md, fullscreen surface; the TF input line
+stays, so the user types into the console from there). `/devtools net`, `/devtools console`,
+`/devtools events` (and the other panel names) open on that panel. Everything is keyboard-driven:
+
+| Key | Does |
+|---|---|
+| F1 ... F7, Tab / Shift-Tab | switch panel |
+| Up / Down, PgUp / PgDn, Home / End | move the selection, scroll |
+| Enter / Right, Left | expand, collapse a tree row (an object result, a GMCP payload, a frame's bytes) |
+| `/` | filter (the input line edits the filter; Enter applies) |
+| Space | pause / resume recording (Network, Events) |
+| `c` | clear the panel |
+| `x` | export a capture (Network) |
+| `l` | Console: cycle the language (TF, Lua, JS) |
+| Esc or F12 | close; the game screen comes back as it was |
+
+The input line goes to the Console while DevTools is open on it: what the user types is evaluated in
+the chosen language for the chosen world, not sent to the game. `/devtools eval lua <code>` (and `tf`,
+`js`) evaluates without opening the workspace and prints the object tree in the game window.
+
+**Capability tiers.** wpmu has no pointer hover, so Elements selects with the keyboard and highlights by
+drawing a frame on the game screen when F2 peeks at it; `wpmu --headless` has no DevTools of its own (it
+is reached remotely, a later phase); a `wpmu_nojs` build hides JS in the language picker; a build without
+Lua hides Lua.
+
+## Architecture
+
+```
+ WaypointMU Client                           wpmu
+ main process            devtools window     (one process)
+ engine + devtools.Hub <--socket--> React    engine + devtools.Hub --> workspace panels (TUI)
+        ^   ^   ^                                   ^   ^   ^
+        |   |   +-- Console: Hub.Eval(lang, world, code) -> client's evaluators (on its loop)
+        |   +------ Events: the client's buses report every raise to Hub.Event
+        +---------- Network: net.Options.Tap -> telnet.Machine tap -> Hub (per-session decoder)
+
+ later: a remote head <--ext.head feature "devtools"--> the same Hub messages
+```
+
+### The tap in Go
+
+The engine owns one `devtools.Hub` per client process (package `waypointmu/devtools`, an engine-layer
+package: it imports `net/telnet` and the protocol decoders, never a language or a front end).
+
+- **Zero cost when nothing is attached.** The telnet machine holds its tap in an atomic pointer; with
+  no tap it does nothing extra. With a tap, the hub's first check is one atomic load: frames are decoded
+  and stored only while a DevTools view is attached (or recording was turned on with
+  `/devtools record on`, or the GUI's *Record from connect* setting). The current option states are
+  read from the machine when a view attaches, so Network shows them even when recording started late.
+- **Bounded ring buffers.** Network keeps the last 20,000 frames or 16 MiB, whichever comes first;
+  Events and Console keep 5,000 entries each. The oldest go first; a panel shows "older entries
+  dropped" where the ring wrapped.
+- **Where bytes are seen.** Incoming bytes are tapped as the scanner sees them (after MCCP inflation),
+  with the wire byte count beside them, so the compression ratio is shown; outgoing bytes at the one
+  `write` every send goes through. A reply the machine writes while it is scanning a chunk is held
+  until that chunk is recorded, so the timeline reads request before reply.
+- **Decoding** is done by the hub, not the telnet machine: one stateful decoder per direction per
+  session turns the stream into frames (text runs, commands, negotiations, subnegotiations), so
+  sequences split across reads decode whole. The machine stays as it was.
+
+A frame (JSON on every transport):
+
+```json
+{"seq": 812, "t": 1764787200123, "session": "Evennia", "dir": "in",
+ "kind": "sb", "opt": 201, "optName": "GMCP", "proto": "gmcp",
+ "name": "Char.Vitals", "value": {"hp": 92, "maxhp": 100},
+ "raw": "//rJQ2hhci5WaXRhbHMgeyJocCI6OTJ9//A=", "wire": 41}
+```
+
+`kind` is `text`, `cmd` (GA, EOR, NOP, AYT ...), `neg` (`cmd` WILL/WONT/DO/DONT and the option),
+`sb`, `mccp` (`on`/`off`) or `note` (connect, disconnect, recording gaps). `raw` is the exact bytes of
+the frame (base64 in JSON); `wire` is set on compressed input. `cmcp: true` marks GMCP `Cobra.*`
+traffic.
+
+| Option | Decoded as |
+|---|---|
+| GMCP (201) | package name and JSON value (raw text kept when it is not valid JSON) |
+| MSDP (69) | variables to values, tables to objects, arrays to lists |
+| MSSP (70) | variable to value, repeated values to a list |
+| ATCP (200) | package name and text |
+| TTYPE (24) | `IS` name / `SEND` |
+| NAWS (31) | `{cols, rows}` |
+| CHARSET (42) | REQUEST (the offered list), ACCEPTED, REJECTED, TTABLE-* |
+| NEW-ENVIRON (39) | IS / SEND / INFO with the VAR and USERVAR pairs |
+| MCCP2 (86) | compression start; the stream end is a `mccp off` frame |
+| MXP (91) | MXP start |
+| EOR (25), GA | a prompt mark |
+| any other | the option name from IANA's telnet registry and the bytes |
+
+### The hub's interface
+
+```go
+package devtools
+
+func NewHub(o Options) *Hub
+
+// Network
+func (h *Hub) Session(name string) *SessionTap      // a telnet.Tap for net.Options.Tap
+func (t *SessionTap) SetStates(f func() []telnet.OptionState)
+func (t *SessionTap) Note(text string)              // connect, disconnect
+
+// Events and Console
+func (h *Hub) Event(session, name, source string, args ...any)
+func (h *Hub) Log(e LogEntry)                       // script errors, warnings, info
+
+// Console evaluation: each client registers its evaluators; they run on its loop.
+func (h *Hub) RegisterEval(lang string, fn Evaluator)
+func (h *Hub) Eval(lang, session, code string) Result
+
+// Views
+func (h *Hub) Attach(fn func(Msg)) (detach func())  // starts recording while any view is attached
+func (h *Hub) Snapshot(session string) Snapshot      // rings plus option states, for a new view
+func (h *Hub) SetRecording(always bool)
+func (h *Hub) Clear(panel string)
+func (h *Hub) Export(w io.Writer, session string) error // the capture format below
+```
+
+Every message a view receives is a `devtools.Msg` (`{"t":"net"|"event"|"log"|"eval"|"clear"|"state", ...}`),
+the same JSON in process, over the GUI's socket and, later, over ext.head. A view never gets Go pointers
+into the engine.
+
+### Console evaluation and object trees
+
+`Hub.Eval` calls the evaluator the client registered for the language; the client runs it on its engine
+loop (`Engine.Do`) as the **user's own principal** (`perm.User`), never a package's, under the ordinary
+call budget (so `while true do end` is stopped by the watchdog, not the client).
+
+| Language | Evaluates | Result |
+|---|---|---|
+| Lua | in the world's Lua state, in the persistent console environment `/lua` uses; tried first as `return <code>` (an expression), then as statements | every returned value as a tree |
+| JS | in the world's console realm (the one `/js` uses), as global code; the value of the last expression | the value as a tree; a promise is shown as `Promise` |
+| TF | a TF command line, as typed; `= expr` evaluates an expression (`$[expr]`) | the expression's value, or the command's return value |
+
+A value tree (`devtools.Value`) is `{type, text, children, more}`: Lua tables and JS objects and arrays
+become children with keys, functions show where they were defined (`console:3`, `pkg/init.lua:12`),
+cycles show as `[circular]`. Trees are built eagerly to depth 4 and 200 children per level; deeper
+levels and longer lists are marked `more` (lazy expansion through handles is a later phase).
+
+Errors carry `message` and `stack` (`[{func, file, line}]`), parsed from gopher-lua's traceback and
+QuickJS's `Error.stack`. Script errors raised anywhere (a trigger, a timer, a package load) reach the
+Console the same way: each client's log hooks for Lua and JS call `Hub.Log` with the level, the owner
+(package or script) and the stack. A `file:line` link opens Sources at that line (phase 2); in phase 1
+it is shown, and in the GUI copied on click.
+
+### Events
+
+The engine's event catalogue (03, event) is raised by several buses today: lang/js's `EventBus`, the
+Lua runtime's `FireEventFor`, TF hooks. Each client reports every raise to `Hub.Event` with the name,
+the source (`engine`, `lua`, `js`, `tf`, `mudlet`) and the arguments; the view shows the payload as a
+tree. When the engine gets its single bus (03, event), the report moves into it and the clients'
+calls go.
+
+### Captures you can replay
+
+Export writes the Network ring for a session (or all sessions) as a **capture**: zstd-compressed NDJSON,
+file name `<world>-<yyyymmdd-hhmmss>.wpcap.zst` (R2: zstd for our own formats). The first line is a
+header:
+
+```json
+{"format": "wpmu-capture", "version": 1, "client": "WaypointMU 0.1.0", "created": "2026-12-03T10:00:00Z",
+ "sessions": ["Evennia"], "redacted": true}
+```
+
+then one frame per line, exactly as above. `devtools.ReadCapture` reads one; `devtools.Replay` writes
+a session's incoming frames back as a byte stream (MCCP start frames dropped, so the replayed stream is
+plain) with their timing, optionally scaled, to any `io.Writer`. `devtools.ReplayServer` serves that to
+one TCP client: point either client at it and the game session plays again. This is how the Mudlet
+package corpus gets recorded fixtures: connect, play, export, and the capture becomes a test input that
+needs no live game.
+
+### Secrets never reach the tap
+
+The rule from history and logging stands: **lines typed while the game has echo off are never
+recorded.**
+
+- Outgoing application data written while the server has ECHO on (WILL ECHO: a password prompt) is
+  recorded as a frame with `redacted: true`, the length, and no bytes or text.
+- Outgoing lines that carry a password by their shape (`connect <name> <password>` and its short
+  forms, `@password`, `@newpassword`, the same patterns as the input history) keep the command and the
+  name; the password is replaced by `•••`.
+- Outgoing GMCP whose JSON has a key containing `pass` (Char.Login's `password`) has that value
+  replaced by `"•••"`; `raw` is re-encoded from the redacted value.
+- The redaction happens in the hub before the frame is stored, so it is in no ring, view or capture.
+  Captures say `"redacted": true` in the header.
+
+### Security
+
+- DevTools is for the local user. Evaluating code runs with the user's own principal. A package cannot
+  open DevTools, read its rings or register an evaluator; there is no `wpmu.devtools` script API.
+- The GUI's DevTools socket is a unix socket in the user's temp folder, mode 0600, and the window
+  process is started by the main process with the socket path; the first connection is the only one
+  accepted.
+- Remotely (a later phase) DevTools data travels over ext.head only to a head whose device role is
+  Admin or Local (05, Security), under feature `devtools`, which an engine offers only when
+  `devtools=remote` is set. Viewer and Operator heads never get it: the stream shows everything the user
+  types (bar the redactions) and evaluation is code execution.
+
+## Remote DevTools over ext.head (later phase)
+
+Feature `devtools` adds four messages; the payloads are the hub's `Msg` unchanged:
+
+| t | Dir | Fields |
+|---|---|---|
+| `devtools.attach` | to engine | `panels` (list), `session` (optional); answered with `devtools.snapshot` |
+| `devtools.msg` | to head | one `Msg` |
+| `devtools.eval` | to engine | `reqId`, `lang`, `session`, `code`; answered with `devtools.result` {reqId, result} |
+| `devtools.detach` | to engine | - |
+
+A WaypointMU Client attached to `wpmu --headless` opens its DevTools window on the remote engine this
+way; wpmu's `/devtools` does the same for a session that is `world@host`.
+
+## Phases
+
+| Phase | Delivers |
+|---|---|
+| **1 (built)** | the tap and hub; Console (eval in TF, Lua, JS with object trees and errors with stacks, script errors and warnings); Network (both directions, IAC decode, subnegotiation decoders, GMCP and OOB JSON trees, filter, pause, export of a replayable capture); Events; the other panels as placeholders that say what is coming; `/devtools` in wpmu; Tools > Developer Tools in the WaypointMU Client; help topic |
+| 2 | Elements (window tree from `ui/wm`, hover highlight, live properties, owner); Sources (load order, files, triggers/aliases/timers/keys with hit counts and last fire, enable and disable); `file:line` links open Sources |
+| 3 | Storage (store, localStorage, db: per package, editable); Performance (per-trigger and per-script time, budget overruns, UI rate limits, heap per VM) |
+| 4 | Breakpoints and stepping: Lua through gopher-lua's debug hooks (line hook per call, paused on the loop with the game held), JS through QuickJS's debugger interface or a source-instrumenting fallback; watch expressions; lazy object expansion through handles |
+| 5 | Remote DevTools over ext.head (above) |
+
+## Phase 1 as built
+
+- **Engine** (`waypointmu/devtools`, `net/telnet` tap, `net.Options.Tap`, `lang/lua` and `lang/js`
+  inspectors): the hub, rings, decoders, redaction, value trees, captures with `ReadCapture`, `Replay`
+  and `ReplayServer`. Tests cover split sequences, every decoder, redaction, MCCP, ring bounds, the
+  zero-cost path and a capture replayed through a real `net.Conn`.
+- **wpmu**: `/devtools [console|net|events|elements|sources|storage|perf]`,
+  `/devtools eval <lang> <code>`, `/devtools record on|off`, `/devtools export [file]`; a full-screen
+  panel set drawn on wpmu's surface with the keys above.
+- **WaypointMU Client**: Tools menu (macOS menu bar and the in-page menu bar on Windows and Linux) >
+  Developer Tools, Cmd/Ctrl+Alt+I and F12; the DevTools window with Console, Network and Events working
+  and the other panels as placeholders.

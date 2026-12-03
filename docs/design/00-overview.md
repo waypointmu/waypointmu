@@ -52,6 +52,9 @@ Dependencies only point down. The core never imports a language or a front end, 
 | 10-mxp-pueblo.md | MXP and Pueblo |
 | 11-package-repository.md | Package repository, workspace API, object editor |
 | 12-squatclient-reuse.md | Reusing squatClient in the WaypointMU Client |
+| 13-ui-api.md | UI API: window manager, screens, windows, workspaces |
+| 16-standard-library.md | The standard library, Mudlet 5.1.2, cross-language calls |
+| 17-devtools.md | Developer Tools: console, protocol inspector, events, captures |
 
 ## Names
 
