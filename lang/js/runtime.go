@@ -19,6 +19,7 @@ import (
 	"github.com/itsnotyoutoday/waypointmu/fetch"
 	"github.com/itsnotyoutoday/waypointmu/gmcp"
 	"github.com/itsnotyoutoday/waypointmu/perm"
+	"github.com/itsnotyoutoday/waypointmu/pkg/itemtree"
 	"github.com/itsnotyoutoday/waypointmu/store"
 	"github.com/itsnotyoutoday/waypointmu/trigger"
 	"github.com/itsnotyoutoday/waypointmu/ui"
@@ -58,7 +59,9 @@ type Options struct {
 
 	Triggers *trigger.Registry
 	GMCP     *gmcp.State
-	CMCP     *cmcp.Hub // the CMCP core of each world's connection (wpmu.cmcp.*); nil = none
+	// Items is a world's persistent item tree (pkg/itemtree; wpmu.items); nil = none.
+	Items func(world string) *itemtree.Tree
+	CMCP  *cmcp.Hub // the CMCP core of each world's connection (wpmu.cmcp.*); nil = none
 	// LocalStorageQuota is a package's localStorage quota in a world, in bytes (0 or nil =
 	// DefaultLocalStorageQuota, 5 MiB). Over it, setItem throws QuotaExceededError.
 	LocalStorageQuota func(world string) int

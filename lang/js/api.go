@@ -60,6 +60,13 @@ var API = []APIEntry{
 	{"timer.every", Sync, []string{"ms", "fn"}},
 	{"timer.cancel", Sync, []string{"handle"}},
 
+	{"items.add", Sync, []string{"kind", "spec"}},
+	{"items.get", Sync, []string{"kind", "id"}},
+	{"items.find", Sync, []string{"kind", "name", "opts"}},
+	{"items.ancestors", Sync, []string{"kind", "id"}},
+	{"items.enable", Sync, []string{"kind", "id", "on"}},
+	{"items.remove", Sync, []string{"kind", "id"}},
+
 	{"triggers.add", Sync, []string{"spec"}},
 	{"triggers.remove", Sync, []string{"handle"}},
 	{"triggers.enable", Sync, []string{"handle", "on"}},

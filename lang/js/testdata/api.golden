@@ -1,4 +1,4 @@
-api 7
+api 8
 sync clipboard.set(text)
 sync cmcp.close(reason)
 async cmcp.cmd(verb, args, opts)
@@ -37,6 +37,12 @@ sync gmcp.supports.add(entry)
 sync gmcp.supports.remove(entry)
 sync gmcp.tree()
 stub head.on()
+sync items.add(kind, spec)
+sync items.ancestors(kind, id)
+sync items.enable(kind, id, on)
+sync items.find(kind, name, opts)
+sync items.get(kind, id)
+sync items.remove(kind, id)
 sync line.gag()
 sync line.replace(text)
 sync line.text()
