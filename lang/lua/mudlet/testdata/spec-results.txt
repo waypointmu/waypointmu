@@ -4632,60 +4632,60 @@ fail	Networking_spec.lua	connectToServer validates its arguments without connect
 fail	Networking_spec.lua	connectToServer validates its arguments without connecting rejects a port below 1
 fail	Networking_spec.lua	connectToServer validates its arguments without connecting raises a Lua error when the save flag is not a boolean, and saves nothing
 fail	Networking_spec.lua	getConnectionInfo returns a host/port/connected triple returns a string, a number and a boolean
-fail	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request downloadFile raises a Lua error when the local filename is missing
-fail	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request downloadFile raises a Lua error when the url is missing
-fail	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request downloadFile returns nil for an invalid url without downloading
-fail	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request getHTTP raises a Lua error when the url is missing
-fail	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request getHTTP returns nil for an invalid url without issuing a request
-fail	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request getHTTP raises a Lua error when headers is not a table
-fail	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request getHTTP raises a Lua error when a header value is not a string
-fail	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request getHTTP blames the value, naming its header, when only the value is wrong
-fail	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request getHTTP blames the name when a header name is not a string
-fail	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request getHTTP blames the name, not the value, when both are wrong
-fail	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request deleteHTTP raises a Lua error when the url is missing
-fail	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request deleteHTTP returns nil for an invalid url without issuing a request
-fail	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request deleteHTTP raises a Lua error when headers is not a table
-fail	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request deleteHTTP raises a Lua error when a header value is not a string
-fail	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request postHTTP raises a Lua error when the data argument is missing
-fail	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request postHTTP raises a Lua error when the url is missing
-fail	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request postHTTP returns nil for an invalid url without issuing a request
-fail	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request postHTTP raises a Lua error when headers is not a table
-fail	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request putHTTP raises a Lua error when the data argument is missing
-fail	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request putHTTP raises a Lua error when the url is missing
-fail	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request putHTTP returns nil for an invalid url without issuing a request
-fail	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request putHTTP raises a Lua error when headers is not a table
-fail	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request the optional file argument returns nil and a message when the file cannot be read
-fail	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request a url that is not http or https is refused by downloadFile, unless it is a local file
-fail	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request a url that is not http or https is refused by downloadFile for a file url naming another host
-fail	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request a url that is not http or https is refused by downloadFile for a file url whose path names a share
-fail	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request a url that is not http or https still lets downloadFile copy a local file given as a plain path
-fail	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request a url that is not http or https still lets downloadFile copy a local file given as a file://localhost url
-fail	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request a url that is not http or https still lets downloadFile copy a local file given as a file://LOCALHOST url
-fail	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request a url that is not http or https is refused by getHTTP
-fail	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request a url that is not http or https is refused by postHTTP, putHTTP, deleteHTTP and customHTTP
-fail	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request a url that is not http or https is refused for a local path, which would otherwise be read as a file: url
-fail	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request customHTTP raises a Lua error when the method is missing
-fail	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request customHTTP raises a Lua error when the data argument is missing
-fail	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request customHTTP raises a Lua error when the url is missing
-fail	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request customHTTP reports the real type of a non-table headers argument
-fail	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request customHTTP reports the real type of a non-string file argument
-pending	Networking_spec.lua	Downloads and HTTP verbs against the local fixture server downloadFile writes the fixture to disk and reports it in sysDownloadDone
-pending	Networking_spec.lua	Downloads and HTTP verbs against the local fixture server downloadFile reports the download's progress while it runs
-pending	Networking_spec.lua	Downloads and HTTP verbs against the local fixture server downloadFile raises sysDownloadError and writes no file when the url 404s
-pending	Networking_spec.lua	Downloads and HTTP verbs against the local fixture server downloadFile raises sysDownloadError naming the local file when it cannot be written
-pending	Networking_spec.lua	Downloads and HTTP verbs against the local fixture server getHTTP delivers the fixture's body in sysGetHttpDone
-pending	Networking_spec.lua	Downloads and HTTP verbs against the local fixture server getHTTP sends the custom headers it was given
-pending	Networking_spec.lua	Downloads and HTTP verbs against the local fixture server getHTTP raises sysGetHttpError for a url that 404s
-pending	Networking_spec.lua	Downloads and HTTP verbs against the local fixture server postHTTP sends its data and headers, and reports the reply in sysPostHttpDone
-pending	Networking_spec.lua	Downloads and HTTP verbs against the local fixture server postHTTP sends a file's contents in place of the data argument
-pending	Networking_spec.lua	Downloads and HTTP verbs against the local fixture server postHTTP accepts a nil data argument when a file is supplied
-pending	Networking_spec.lua	Downloads and HTTP verbs against the local fixture server postHTTP raises sysPostHttpError when the endpoint refuses the verb
-pending	Networking_spec.lua	Downloads and HTTP verbs against the local fixture server putHTTP sends its data with the PUT verb and reports sysPutHttpDone
-pending	Networking_spec.lua	Downloads and HTTP verbs against the local fixture server putHTTP raises sysPutHttpError when the endpoint refuses the verb
-pending	Networking_spec.lua	Downloads and HTTP verbs against the local fixture server deleteHTTP sends the DELETE verb and reports sysDeleteHttpDone
-pending	Networking_spec.lua	Downloads and HTTP verbs against the local fixture server deleteHTTP raises sysDeleteHttpError when the endpoint refuses the verb
-pending	Networking_spec.lua	Downloads and HTTP verbs against the local fixture server customHTTP sends the verb it was given and echoes it back in sysCustomHttpDone
-pending	Networking_spec.lua	Downloads and HTTP verbs against the local fixture server customHTTP raises sysCustomHttpError naming the verb when the endpoint refuses it
+pass	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request downloadFile raises a Lua error when the local filename is missing
+pass	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request downloadFile raises a Lua error when the url is missing
+pass	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request downloadFile returns nil for an invalid url without downloading
+pass	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request getHTTP raises a Lua error when the url is missing
+pass	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request getHTTP returns nil for an invalid url without issuing a request
+pass	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request getHTTP raises a Lua error when headers is not a table
+pass	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request getHTTP raises a Lua error when a header value is not a string
+pass	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request getHTTP blames the value, naming its header, when only the value is wrong
+pass	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request getHTTP blames the name when a header name is not a string
+pass	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request getHTTP blames the name, not the value, when both are wrong
+pass	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request deleteHTTP raises a Lua error when the url is missing
+pass	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request deleteHTTP returns nil for an invalid url without issuing a request
+pass	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request deleteHTTP raises a Lua error when headers is not a table
+pass	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request deleteHTTP raises a Lua error when a header value is not a string
+pass	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request postHTTP raises a Lua error when the data argument is missing
+pass	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request postHTTP raises a Lua error when the url is missing
+pass	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request postHTTP returns nil for an invalid url without issuing a request
+pass	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request postHTTP raises a Lua error when headers is not a table
+pass	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request putHTTP raises a Lua error when the data argument is missing
+pass	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request putHTTP raises a Lua error when the url is missing
+pass	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request putHTTP returns nil for an invalid url without issuing a request
+pass	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request putHTTP raises a Lua error when headers is not a table
+pass	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request the optional file argument returns nil and a message when the file cannot be read
+pass	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request a url that is not http or https is refused by downloadFile, unless it is a local file
+pass	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request a url that is not http or https is refused by downloadFile for a file url naming another host
+pass	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request a url that is not http or https is refused by downloadFile for a file url whose path names a share
+pass	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request a url that is not http or https still lets downloadFile copy a local file given as a plain path
+pass	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request a url that is not http or https still lets downloadFile copy a local file given as a file://localhost url
+pass	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request a url that is not http or https still lets downloadFile copy a local file given as a file://LOCALHOST url
+pass	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request a url that is not http or https is refused by getHTTP
+pass	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request a url that is not http or https is refused by postHTTP, putHTTP, deleteHTTP and customHTTP
+pass	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request a url that is not http or https is refused for a local path, which would otherwise be read as a file: url
+pass	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request customHTTP raises a Lua error when the method is missing
+pass	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request customHTTP raises a Lua error when the data argument is missing
+pass	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request customHTTP raises a Lua error when the url is missing
+pass	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request customHTTP reports the real type of a non-table headers argument
+pass	Networking_spec.lua	HTTP and download functions validate arguments before issuing a request customHTTP reports the real type of a non-string file argument
+pass	Networking_spec.lua	Downloads and HTTP verbs against the local fixture server downloadFile writes the fixture to disk and reports it in sysDownloadDone
+pass	Networking_spec.lua	Downloads and HTTP verbs against the local fixture server downloadFile reports the download's progress while it runs
+pass	Networking_spec.lua	Downloads and HTTP verbs against the local fixture server downloadFile raises sysDownloadError and writes no file when the url 404s
+pass	Networking_spec.lua	Downloads and HTTP verbs against the local fixture server downloadFile raises sysDownloadError naming the local file when it cannot be written
+pass	Networking_spec.lua	Downloads and HTTP verbs against the local fixture server getHTTP delivers the fixture's body in sysGetHttpDone
+pass	Networking_spec.lua	Downloads and HTTP verbs against the local fixture server getHTTP sends the custom headers it was given
+pass	Networking_spec.lua	Downloads and HTTP verbs against the local fixture server getHTTP raises sysGetHttpError for a url that 404s
+pass	Networking_spec.lua	Downloads and HTTP verbs against the local fixture server postHTTP sends its data and headers, and reports the reply in sysPostHttpDone
+pass	Networking_spec.lua	Downloads and HTTP verbs against the local fixture server postHTTP sends a file's contents in place of the data argument
+pass	Networking_spec.lua	Downloads and HTTP verbs against the local fixture server postHTTP accepts a nil data argument when a file is supplied
+pass	Networking_spec.lua	Downloads and HTTP verbs against the local fixture server postHTTP raises sysPostHttpError when the endpoint refuses the verb
+pass	Networking_spec.lua	Downloads and HTTP verbs against the local fixture server putHTTP sends its data with the PUT verb and reports sysPutHttpDone
+pass	Networking_spec.lua	Downloads and HTTP verbs against the local fixture server putHTTP raises sysPutHttpError when the endpoint refuses the verb
+pass	Networking_spec.lua	Downloads and HTTP verbs against the local fixture server deleteHTTP sends the DELETE verb and reports sysDeleteHttpDone
+pass	Networking_spec.lua	Downloads and HTTP verbs against the local fixture server deleteHTTP raises sysDeleteHttpError when the endpoint refuses the verb
+pass	Networking_spec.lua	Downloads and HTTP verbs against the local fixture server customHTTP sends the verb it was given and echoes it back in sysCustomHttpDone
+pass	Networking_spec.lua	Downloads and HTTP verbs against the local fixture server customHTTP raises sysCustomHttpError naming the verb when the endpoint refuses it
 fail	Networking_spec.lua	openUrl validates its argument without launching anything raises a Lua error when the url is missing
 fail	Networking_spec.lua	openUrl validates its argument without launching anything raises a Lua error when the url is not a string
 fail	Networking_spec.lua	MMCP chat commands report the absence of a session chatAll returns nil with no peers
@@ -5403,7 +5403,7 @@ fail	Package_spec.lua	Tests the functionality of verboseModuleInstall says which
 fail	Package_spec.lua	Tests the functionality of installPackageFromUrl downloads the package, installs it and tidies the download away
 fail	Package_spec.lua	Tests the functionality of installPackageFromUrl names the file, not the whole path, in the announcement
 fail	Package_spec.lua	Tests the functionality of installPackageFromUrl installs a download that finishes while the profile is being saved
-fail	Package_spec.lua	Tests the functionality of installPackageFromUrl reports a download that failed and installs nothing
+pass	Package_spec.lua	Tests the functionality of installPackageFromUrl reports a download that failed and installs nothing
 pass	Package_spec.lua	Tests the functionality of installPackageFromUrl still installs its own download when another one finishes first
 pass	Package_spec.lua	Tests the functionality of installPackageFromUrl still reports its own failure when another download fails first
 pass	Package_spec.lua	Tests the functionality of installPackageFromUrl says why a download was refused, and installs nothing later
@@ -6259,7 +6259,7 @@ fail	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality 
 pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.deepcopy nested independence should copy a chain without a cycle too long to copy by recursing
 pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.deepcopy nested independence should set the metatable after the fields, so a read-only __newindex never fires
 pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.deepcopy nested independence should copy a table after a script removes the debug library
-fail	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.deepcopy nested independence should copy a table with a protected metatable
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.deepcopy nested independence should copy a table with a protected metatable
 pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.deepcopy nested independence should copy a table shared without a cycle once for each place it is reached
 pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of spairs on an empty table should iterate zero times over an empty table
 pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of listAdd should append an item to the end of the list
