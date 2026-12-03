@@ -173,7 +173,7 @@ Both clients use these.
 | `proxy_host`, `proxy_port` | (none), 23 | No effect; see [[Connecting through a proxy]]. |
 | `binary_eol`, `telopt`, `snarf` | | No effect. |
 | `mccp`, `gmcp`, `msdp`, `atcp`, `option102` | on | Allow those telnet options. No effect: the clients decide which game protocols to use ([[Telnet and game protocols]]). |
-| `ssl_ca_dir`, `ssl_ca_file`, `ssl_continue`, `ssl_depth`, `ssl_insecure`, `ssl_verbose` | | Certificate checking. No effect: see [[Connecting to a game]]. |
+| `ssl_ca_dir`, `ssl_ca_file`, `ssl_continue`, `ssl_depth`, `ssl_insecure`, `ssl_verbose` | | Certificate checking. No effect: the clients check certificates per world, with `/worldset world tls=verify\|pin\|insecure` ([[Connecting to a game]], "Certificates"). |
 | `tfhost` | | No effect. |
 
 ## Logs, time and mail
