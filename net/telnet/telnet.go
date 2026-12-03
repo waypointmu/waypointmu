@@ -216,6 +216,7 @@ type Machine struct {
 	tap     atomic.Pointer[tapBox] // developer tools; nil = nothing extra is done
 	holding bool                   // under wmu: writes made while a chunk is scanned wait for it
 	held    []heldOut              // under wmu
+	ts      *tapScan               // reader goroutine: the chunk being scanned with a tap
 }
 
 // NewMachine creates a machine writing to w. If handlers is nil the globally
@@ -377,33 +378,70 @@ func (m *Machine) States() []OptionState {
 	return out
 }
 
-// scanTapped runs scan and tells the tap what was scanned before any reply written meanwhile, so
-// a timeline reads request before reply. wire < 0 means "as many bytes as were scanned".
+// scanTapped runs scan, telling the tap what was scanned up to each negotiation or
+// subnegotiation before the reply the machine writes for it, so a timeline reads request before
+// reply. wire < 0 means "as many bytes as were scanned".
 func (m *Machine) scanTapped(p []byte, wire int, compressed bool) ([]byte, error) {
 	b := m.tap.Load()
 	if b == nil {
 		return m.scan(p)
 	}
+	m.ts = &tapScan{b: b, p: p, wire: wire, compressed: compressed}
 	m.wmu.Lock()
 	m.holding = true
 	m.wmu.Unlock()
 	rest, err := m.scan(p)
-	n := len(p) - len(rest)
-	if wire < 0 {
-		wire = n
-	}
-	b.t.In(p[:n], wire, compressed)
+	m.tapTo(len(p) - len(rest))
 	if m.compress && !compressed {
 		b.t.Compress(true)
 	}
 	m.wmu.Lock()
+	m.flushHeld(b)
+	m.holding = false
+	m.wmu.Unlock()
+	m.ts = nil
+	return rest, err
+}
+
+// tapScan is the chunk scanTapped is scanning.
+type tapScan struct {
+	b          *tapBox
+	p          []byte
+	from       int
+	wire       int
+	compressed bool
+}
+
+// tapTo tells the tap the scanned bytes up to p[to].
+func (m *Machine) tapTo(to int) {
+	ts := m.ts
+	if ts == nil || to <= ts.from {
+		return
+	}
+	w := to - ts.from
+	if ts.compressed || ts.wire >= 0 {
+		w, ts.wire = max(ts.wire, 0), 0 // the chunk's wire count goes with its first piece
+	}
+	ts.b.t.In(ts.p[ts.from:to], w, ts.compressed)
+	ts.from = to
+}
+
+// tapReplies hands the tap what was written while the last sequence was handled.
+func (m *Machine) tapReplies() {
+	if m.ts == nil {
+		return
+	}
+	m.wmu.Lock()
+	m.flushHeld(m.ts.b)
+	m.wmu.Unlock()
+}
+
+func (m *Machine) flushHeld(b *tapBox) {
 	held := m.held
-	m.held, m.holding = nil, false
+	m.held = nil
 	for _, h := range held {
 		b.t.Out(h.b, h.secret)
 	}
-	m.wmu.Unlock()
-	return rest, err
 }
 
 // WriteRaw sends bytes unmodified.
@@ -668,7 +706,9 @@ func (m *Machine) scan(p []byte) ([]byte, error) {
 		case psNeg:
 			m.ps = psData
 			m.flushText()
+			m.tapTo(i + 1)
 			m.negotiate(m.cmd, c)
+			m.tapReplies()
 		case psSB:
 			m.sbOpt, m.sb, m.ps = c, nil, psSBDat
 		case psSBDat:
@@ -687,7 +727,9 @@ func (m *Machine) scan(p []byte) ([]byte, error) {
 				data := m.sb
 				m.sb = nil
 				m.flushText()
+				m.tapTo(i + 1)
 				m.subneg(m.sbOpt, data)
+				m.tapReplies()
 				if m.compress {
 					return p[i+1:], nil
 				}

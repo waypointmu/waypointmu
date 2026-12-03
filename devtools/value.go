@@ -164,8 +164,11 @@ func ParseLuaStack(tb string) []StackFrame {
 			continue
 		}
 		n, _ := strconv.Atoi(m[2])
-		fn := strings.Trim(m[3], "'<>")
-		out = append(out, StackFrame{Func: fn, File: strings.TrimSpace(m[1]), Line: n})
+		fn := strings.Trim(m[3], "'")
+		if strings.HasPrefix(fn, "<") {
+			fn = "(anonymous)"
+		}
+		out = append(out, StackFrame{Func: fn, File: strings.TrimLeft(strings.TrimSpace(m[1]), "=@"), Line: n})
 	}
 	return out
 }

@@ -81,7 +81,7 @@ func (r *Runtime) Inspect(world, code string) devtools.Result {
 func luaErrText(err error) string {
 	var ae *glua.ApiError
 	if errors.As(err, &ae) && ae.Object != nil {
-		return ae.Object.String()
+		return strings.TrimLeft(strings.TrimSpace(ae.Object.String()), "=")
 	}
 	s := err.Error()
 	if i := strings.Index(s, "\nstack traceback:"); i >= 0 {

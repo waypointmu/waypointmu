@@ -400,6 +400,69 @@ UserWindow| Window, surface window (GUI)
   
 Mudlet's own Geyser Lua runs unchanged (R5); its C++-side calls create these objects.
 
+## Panel focus: the standard for every panel
+
+Status: owner standard, 2026-12-03. It applies to every panel a front end shows beside the world's
+output: docked windows, DevTools (17-devtools.md), the object editor, a CMCP screen's focusable
+parts, extensions' panels. wpmu implements it first (DevTools is its first focusable panel); the
+WaypointMU Client follows the same rules, with the mouse.
+
+**One ring.** The world's input and every focusable panel form a ring in screen order: the world
+first, then the panels left to right, top to bottom. Exactly one place has focus.
+
+**Keys.** No function keys: on Macs and most laptops they sit behind Fn. The keys avoid what TF
+already binds (almost every plain Ctrl letter, many Esc and Meta sequences, and a `^X` family:
+`^X^R`, `^X^V`, `^X^?`, `^X[`, `^X]`, `^X{`, `^X}`, and in kb-emacs.tf `^X^B`, `^X^D`, `^X1`,
+`^X2`, `^Xk`) and what terminal multiplexers take (tmux `^B`, screen `^A`):
+
+| Key | Does |
+|---|---|
+| Ctrl-O | next place in the ring ("other"); TF binds nothing to `^O`, nor do tmux or screen |
+| `^X o` / `^X O` | next / previous (emacs style, inside TF's `^X` family) |
+| `^X` then an arrow | move the focus in that direction |
+| `^X 0` | close the focused panel (the world's own pane never closes) |
+| `^X ^X` | back to the world's input |
+| `^X ?` | a number badge in the top-left corner of every panel, the world included; a plain digit then jumps there; Esc or any other key hides them; they go after about two seconds |
+| `^X 1` ... `^X 9` | jump to that panel directly (see the known limitation below) |
+| `^X f` | focus mode on or off (below) |
+| `^X z` | zoom: the focused panel takes the whole output area until pressed again |
+| mouse click | focuses the panel under it, where the terminal reports the mouse |
+
+Not bound by default: Alt+arrows (macOS terminals send Esc-b and Esc-f for Option+Left and Right,
+TF's word movement), `^W` (TF's delete-word), `^B` and `^A`. Every key above is an ordinary TF
+binding to `/focus` (`next`, `prev`, `left`, `right`, `up`, `down`, `close`, `world`, `badges`,
+`mode`, `zoom` or a number), made invisibly (`/def -i`, so `/list` does not show them) before the
+library loads, so the library and the user's files can move any of them with `/bind`. Raw mode
+clears IEXTEN, so the terminal's DISCARD character (`^O` on macOS and the BSDs) is off and Ctrl-O
+reaches the client.
+
+Known limitation (owner decision): tf-lib's optional kb-emacs.tf (not loaded by default; users opt
+in with `/load kb-emacs.tf`) binds `^X1` and `^X2` to /visual off and on. Whichever file loads last
+wins, so users of that layout either rebind with `/bind` or use `^X ?` and the digit, which always
+works.
+
+**Focus shows three ways.**
+
+- The focused panel's border and title take the accent colour (green); the others are dimmed.
+  16-colour and monochrome terminals mark the title with reverse video and a `▶` marker.
+- The status line ends with the focus while panels are open: `[World mygame]`, `[DevTools › Network]`.
+- The input line follows the focus. A focused panel that takes input (the DevTools Console) gets
+  the typed lines, and the prompt names the target (`lua@mygame›`). A focused panel without input
+  (Network) uses single keys (`/` filters, Space pauses, `c` clears) while the input line is empty,
+  and a typed line becomes its filter (`filter›`). Esc, Ctrl-O or `^X ^X` gives the input back to
+  the world; lines typed with the world focused go to the game as always.
+
+**Focus mode** (`^X f`; the `%focus_mode` variable, kept like any `/set`; the WaypointMU Client's
+preference *Highlight the focused panel*): the focused panel also gets a faint tint of the accent
+green. 24-bit terminals get a subtle tinted background, 256-colour terminals the nearest dim shade,
+16-colour and monochrome terminals only the border and title. The WaypointMU Client draws the same
+as a soft glow around the focused panel.
+
+**Docked panels split the output.** A panel docked on the right (DevTools) takes about 45% of the
+width; the world's text keeps the rest, and its wrap width and NAWS follow the narrower pane as for
+any docked panel. Below 72 columns a docked panel covers the output area instead; zoom does the same
+on demand.
+
 ## Open questions
 
 ### LCARS fonts

@@ -17,7 +17,7 @@ Open the Developer Tools: a console that runs TF, Lua or JavaScript in a world's
 /devtools export [file]
 ```
 
-`panel` is `console`, `net` (the protocol inspector), `events`, `elements`, `sources`, `storage` or `perf`. In the WaypointMU Client, Tools > Developer Tools, Cmd+Alt+I (Ctrl+Alt+I on Windows and Linux) and F12 open the same tools in a window of their own.
+`panel` is `console`, `net` (the protocol inspector), `events`, `elements`, `sources`, `storage` or `perf`. The tools open as a panel on the right of the game's text and take the focus; `/devtools close` (or Ctrl-X 0 while the panel has focus) closes it. In the WaypointMU Client, Tools > Developer Tools and Cmd+Alt+I (Ctrl+Alt+I on Windows and Linux) open the same panel; drag its left edge to resize it, and its pop-out button moves it into a window of its own.
 
 ## Examples
 
@@ -53,21 +53,25 @@ Save the session for a bug report, or to play it back in a test:
 * **Events** lists the events raised for scripts, from the client (connections, GMCP, telnet options, windows) and from scripts themselves, with their values.
 * **Elements**, **Sources**, **Storage** and **Performance** are coming: the window tree with what each piece belongs to; loaded packages, their files, triggers, aliases, timers and keys with how often each fired; each package's stored data; and where time goes.
 
-## Keys in wpmu
+## Keys
+
+Ctrl-O moves the focus between the game and the tools, and Ctrl-X 0 closes them: see [[Moving between panels]]. While the tools have the focus:
 
 | Key | Does |
 |---|---|
-| F1 to F7, Tab | switch panel |
+| Tab, Shift-Tab | next or previous panel |
 | Up, Down, PgUp, PgDn | move, scroll |
-| Enter, Right, Left | open or close a tree row |
-| / | filter |
-| Space | pause or resume recording |
+| Enter on an empty line, Right, Left | open or close a tree row |
+| a line and Enter | Console: run it; Network and Events: filter by it |
+| :lua, :js, :tf | Console: choose the language |
+| :world name, :clear | Console: choose the world; clear the console |
+| Space | pause or resume following new entries |
 | c | clear the panel |
 | x | export (Network) |
-| l | change the console's language |
-| Esc, F12 | close |
+| w | next world (Network, Events) |
+| Esc | back to the game's input; the tools stay open |
 
-While the Console is open, what you type on the input line is run in the chosen language for the chosen world instead of going to the game.
+While the Console has the focus, what you type is run in the chosen language for the chosen world instead of going to the game, and the prompt shows where it goes (`lua@mygame›`).
 
 ## Details
 
@@ -78,4 +82,4 @@ While the Console is open, what you type on the input line is run in the chosen 
 
 ## See also
 
-[[/lua]], [[/js and /loadjs]], [[Lua scripting]], [[JavaScript scripting]], [[/scripts]], [[Security and permissions]]
+[[Moving between panels]], [[/lua]], [[/js and /loadjs]], [[Lua scripting]], [[JavaScript scripting]], [[/scripts]], [[Security and permissions]]

@@ -31,37 +31,49 @@ wpmu over ext.head (see Phases).
 
 ## Where it opens
 
-**WaypointMU Client.** Tools menu > Developer Tools, Cmd+Alt+I (Ctrl+Alt+I) and F12. It opens its own OS
-window, as the Help window does: the same executable started as a second process
-(`--window=devtools`), talking to the main window over a private unix socket (`helpwin.go` is the
-pattern). The window is tabbed (Console, Network, Elements, Sources, Events, Storage, Performance), in
-the WaypointMU glass theme, and remembers its size and position. A world picker in the toolbar picks the
-session every panel looks at ("all worlds" for Network and Events). Closing the main window closes it.
+DevTools is a **panel docked on the right**, like a browser's, in both front ends (owner, 2026-12-03).
+It is an ordinary panel of the window manager's dock surface (13-ui-api.md) and follows the panel
+focus standard there (Ctrl-O, `^X` keys, focus shown by the accent border, the status line and the
+prompt).
 
-**wpmu.** `/devtools` opens a full-screen workspace (13-ui-api.md, fullscreen surface; the TF input line
-stays, so the user types into the console from there). `/devtools net`, `/devtools console`,
-`/devtools events` (and the other panel names) open on that panel. Everything is keyboard-driven:
+**WaypointMU Client.** Tools menu > Developer Tools, Cmd+Alt+I (Ctrl+Alt+I), or F12 where the
+keyboard has one. The panel docks on the right of the world's output and is resized by dragging its
+left edge (the width is remembered). It is tabbed (Console, Network, Events, Elements, Sources,
+Storage, Performance), in the WaypointMU glass theme. A world picker in the toolbar picks the
+session the panels look at. A **pop-out** button moves it into its own OS window, as the Help window
+works: the same executable started as a second process (`--window=devtools`), talking to the main
+window over a private unix socket (`helpwin.go` is the pattern), with the same panels; closing that
+window docks DevTools again. Clicking a panel focuses it; focus mode's glow and the `^X ?` badges
+match wpmu's.
+
+**wpmu.** `/devtools` opens the panel docked on the right of the world's output (about 45% of the
+width; below 72 columns, or zoomed with `^X z`, it covers the output area). `/devtools net`,
+`/devtools console`, `/devtools events` (and the other panel names) open on that panel. Opening
+focuses it; Ctrl-O, Esc or `^X ^X` gives the input back to the world, `^X 0` closes it. Keys while
+it has focus:
 
 | Key | Does |
 |---|---|
-| F1 ... F7, Tab / Shift-Tab | switch panel |
+| Tab / Shift-Tab | next / previous DevTools panel |
 | Up / Down, PgUp / PgDn, Home / End | move the selection, scroll |
-| Enter / Right, Left | expand, collapse a tree row (an object result, a GMCP payload, a frame's bytes) |
-| `/` | filter (the input line edits the filter; Enter applies) |
-| Space | pause / resume recording (Network, Events) |
+| Enter on an empty line, Right, Left | open, close a tree row (an object result, a GMCP payload, a frame's bytes) |
+| a typed line + Enter | Console: evaluate it; Network and Events: the filter |
+| `:lua`, `:js`, `:tf`, `:world name`, `:clear` | Console: choose the language or the world, clear |
+| Space | pause / resume following (Network, Events) |
 | `c` | clear the panel |
 | `x` | export a capture (Network) |
-| `l` | Console: cycle the language (TF, Lua, JS) |
-| Esc or F12 | close; the game screen comes back as it was |
+| `w` | next world (Network, Events) |
+| Esc | back to the world's input (the panel stays open) |
 
-The input line goes to the Console while DevTools is open on it: what the user types is evaluated in
-the chosen language for the chosen world, not sent to the game. `/devtools eval lua <code>` (and `tf`,
-`js`) evaluates without opening the workspace and prints the object tree in the game window.
+What the user types while the Console has focus is evaluated in the chosen language for the chosen
+world, never sent to the game; the prompt shows the target (`lua@mygame›`). `/devtools eval lua
+<code>` (and `tf`, `js`) evaluates without opening the panel and prints the object tree in the game
+window.
 
-**Capability tiers.** wpmu has no pointer hover, so Elements selects with the keyboard and highlights by
-drawing a frame on the game screen when F2 peeks at it; `wpmu --headless` has no DevTools of its own (it
-is reached remotely, a later phase); a `wpmu_nojs` build hides JS in the language picker; a build without
-Lua hides Lua.
+**Capability tiers.** wpmu has no pointer hover, so Elements will select with the keyboard and
+highlight by outlining on the game pane; `wpmu --headless` has no DevTools of its own (it is reached
+remotely, a later phase); a `wpmu_nojs` build hides JS in the language picker. 16-colour and
+monochrome terminals mark focus with reverse video and `▶` on the title.
 
 ## Architecture
 

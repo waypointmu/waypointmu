@@ -150,6 +150,46 @@ type TreeLine struct {
 	Leaf  bool
 }
 
+// Preview is a closed node's one-line look inside, as a browser console shows a collapsed
+// object: {hp: 92, maxhp: 100, effects: […]} (at most about 80 characters).
+func Preview(v Value) string {
+	if len(v.Children) == 0 {
+		return v.Text
+	}
+	arr := v.Type == "array" || (v.Type == "table" && strings.HasPrefix(v.Text, "table ["))
+	var b strings.Builder
+	open, end := "{", "}"
+	if arr {
+		open, end = "[", "]"
+	}
+	b.WriteString(open)
+	for i, c := range v.Children {
+		if i > 0 {
+			b.WriteString(", ")
+		}
+		if b.Len() > 70 {
+			b.WriteString("…")
+			break
+		}
+		if !arr {
+			b.WriteString(c.Key + ": ")
+		}
+		switch {
+		case len(c.Value.Children) > 0 || c.Value.More > 0:
+			b.WriteString("{…}")
+		case len(c.Value.Text) > 30:
+			b.WriteString(c.Value.Text[:30] + "…")
+		default:
+			b.WriteString(c.Value.Text)
+		}
+	}
+	if v.More > 0 {
+		b.WriteString(", …")
+	}
+	b.WriteString(end)
+	return b.String()
+}
+
 // Flatten lists the rows of tree v that are visible when the paths in open are expanded; root is
 // the root row's path. The root itself is always listed.
 func Flatten(v Value, key, root string, open map[string]bool) []TreeLine {

@@ -97,7 +97,13 @@ func (r *Realm) Inspect(src string) devtools.Result {
 		return res
 	}
 	if reply.Error != nil {
-		res.Error = &devtools.ScriptError{Message: reply.Error.Message, Stack: devtools.ParseJSStack(reply.Error.Stack)}
+		var stack []devtools.StackFrame
+		for _, f := range devtools.ParseJSStack(reply.Error.Stack) {
+			if f.File != "<eval>" { // the Console helper itself
+				stack = append(stack, f)
+			}
+		}
+		res.Error = &devtools.ScriptError{Message: reply.Error.Message, Stack: stack}
 		return res
 	}
 	if reply.Value != nil {
