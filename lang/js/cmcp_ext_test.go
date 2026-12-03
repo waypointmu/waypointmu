@@ -14,12 +14,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/itsnotyoutoday/waypointmu/cmcp"
 	"github.com/itsnotyoutoday/waypointmu/display"
 	"github.com/itsnotyoutoday/waypointmu/gmcp"
+	"github.com/itsnotyoutoday/waypointmu/ui"
 )
 
-// The cmcp-0.2 client extension (waypointmu-libs/cmcp-0.2, ruling R6) is pinned in
-// testdata/libs/cmcp-0.2 as built; the cmcp conformance/v2 vectors in testdata/cmcp-v2.
+// The cmcp-0.2 extension (waypointmu-libs/cmcp-0.2, ruling R6: the CMCP 0.2 presentation over the
+// engine's CMCP core) is pinned in testdata/libs/cmcp-0.2 as built.
 
 func readTestdata(t *testing.T, p ...string) string {
 	t.Helper()
@@ -28,34 +30,6 @@ func readTestdata(t *testing.T, p ...string) string {
 		t.Fatal(err)
 	}
 	return string(b)
-}
-
-// TestCMCP02Conformance runs every conformance/v2 vector through the extension's model in QuickJS.
-func TestCMCP02Conformance(t *testing.T) {
-	g := newRig(t, nil)
-	var vec strings.Builder
-	vec.WriteString("export const V = {")
-	for _, n := range []string{"handshake", "definitions", "scopes", "contexts", "presentation", "levels"} {
-		vec.WriteString(n + ": " + readTestdata(t, "cmcp-v2", n+".json") + ",\n")
-	}
-	vec.WriteString("};\n")
-	_, err := g.load("nexus", "conformance", map[string]string{
-		"main.js":     readTestdata(t, "cmcp-v2", "harness.js"),
-		"cmcp-0.2.js": readTestdata(t, "libs", "cmcp-0.2", "cmcp-0.2.js"),
-		"vectors.js":  vec.String(),
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	r, ok := g.bus.find("conformance")
-	if !ok {
-		t.Fatalf("no result; logs %v", g.logs)
-	}
-	checks, fails := r.args[0].(float64), r.args[1].(float64)
-	t.Logf("cmcp conformance/v2: %v checks, %v failed", checks, fails)
-	if checks < 122 || fails != 0 { // 122: every model check of validate_v2.py (the rest are schema checks)
-		t.Fatalf("%v of %v checks failed:\n%v", fails, checks, r.args[2])
-	}
 }
 
 type gmcpSent struct{ pkg, data string }
@@ -95,12 +69,12 @@ const cmcpDemoDefs = `{"format":1,"id":"demo","version":"1.0.0",
  "context_types":{"console":{"scope":"ship","layout":"demo/helm","presentation":["screen"]}},
  "layouts":[{"id":"demo"}]}`
 
-const cmcpDemoPack = `{"format":1,"id":"demo","version":"1.0.0","screens":{"helm":{"title":"HELM","root":
- {"widget":"label","layout":{"dir":"column"},"children":[
+const cmcpDemoPack = `{"format":1,"id":"demo","version":"1.0.0","needs":{"proto":2},"screens":{"helm":{"title":"HELM","root":
+ {"widget":"label","layout":{"dir":"col"},"children":[
   {"id":"hdg","widget":"label","bind":{"text":"'HDG ' + fmt(@Ship.Nav:heading, 0)"}},
   {"id":"turn","widget":"button","props":{"text":"COME ABOUT"},
    "on":{"click":[{"set":"ui.want","to":"=clamp(@Ship.Nav:heading + 180, 0, 359)"},
-                  {"cmd":"helm","args":{"heading":"=$ui.want"}}]}}]}}}}`
+                  {"cmd":"helm.turn","args":{"heading":"=$ui.want"}}]}}]}}}}`
 
 // chunks sends a document inline as base64 parts (CMCP-0.2.md 10.2).
 func chunks(g *gmcp.State, session, pkg, sha string, doc []byte, parts int) {
@@ -110,25 +84,41 @@ func chunks(g *gmcp.State, session, pkg, sha string, doc []byte, parts int) {
 	n := (len(b64) + step - 1) / step
 	for i := range n {
 		end := min((i+1)*step, len(b64))
-		msg, _ := json.Marshal(map[string]any{"sha256": sha, "part": i + 1, "parts": n, "data": b64[i*step : end]})
+		msg, _ := json.Marshal(map[string]any{"id": "demo", "version": "1.0.0", "sha256": sha, "part": i + 1, "parts": n, "data": b64[i*step : end]})
 		_, _ = g.Feed(session, append([]byte(pkg+" "), msg...))
 	}
 }
 
-// TestCMCP02Session plays a whole 0.2 session against the extension loaded from its library dir:
-// gate, handshake, inline definition and pack, scope, context, live data into a native binding,
-// a click running the pack's actions and the command and reply.
+// TestCMCP02Session plays a whole 0.2 session: the engine's CMCP core (package cmcp, attached to the
+// GMCP layer) speaks the protocol (gate, handshake, inline definition and pack, scope, context, live
+// data, resync), and the extension loaded from its library dir presents it: the pack screen in the
+// window manager, live data into a native binding, a click running the pack's actions, the command
+// through wpmu.cmcp.cmd with its echo, and the reply.
 func TestCMCP02Session(t *testing.T) {
 	sent := &sentLog{}
 	gs := gmcp.New(gmcp.Options{Sender: sent})
+	hub := cmcp.NewHub()
 	u := newUIRigWith(t, func(o *Options) {
 		o.GMCP = gs
+		o.CMCP = hub
 		o.Display = func(string) display.Caps { return display.Caps{Frontend: display.GUI} }
 	})
 	const sess = "s-fs"
+	core := cmcp.New(cmcp.Options{World: sess, Host: "game.example", Config: cmcp.FrontConfig(cmcp.FrontGUI, "WaypointMU", "1.0.0", ""),
+		Loop: u.loop, Trees: u.trees})
+	detach := cmcp.Attach(gs, sess, core)
+	defer detach()
+	hub.Set(sess, core)
+	var debug []string
+	core.Listen(func(e cmcp.Event) {
+		if e.Kind == cmcp.Debug {
+			debug = append(debug, e.Text)
+		}
+	})
 	if err := gs.Enable(sess); err != nil {
 		t.Fatal(err)
 	}
+	core.Option(true)
 	sent.got = nil
 	feed := func(pkg string, v any) {
 		t.Helper()
@@ -147,7 +137,7 @@ func TestCMCP02Session(t *testing.T) {
 		t.Fatalf("load: %v %v (logs %v)", done, lerr, u.logs)
 	}
 	if !strings.Contains(strings.Join(gs.Supports(sess), ","), "Cobra 2") {
-		t.Fatalf("gate not declared: %v", gs.Supports(sess))
+		t.Fatalf("gate not held: %v", gs.Supports(sess))
 	}
 
 	defs := []byte(cmcpDemoDefs)
@@ -156,22 +146,22 @@ func TestCMCP02Session(t *testing.T) {
 	if h := sent.take(t, "Cobra.Hello"); h["proto"] != 2.0 || h["client"].(map[string]any)["kind"] != "gui" {
 		t.Fatalf("hello %v", h)
 	}
-	if g := sent.take(t, "Cobra.Defs.Get"); g["sha256"] != dsha {
+	pack := []byte(cmcpDemoPack)
+	psha := hexSHA(pack)
+	feed("Cobra.Welcome", map[string]any{"proto": 2, "session": "s1",
+		"commands": []any{map[string]any{"name": "helm.turn", "consoles": []string{"helm"}, "mutating": true, "text": "helm {heading}",
+			"args": map[string]any{"heading": map[string]any{"type": "int", "min": 0, "max": 359, "required": true}}}},
+		"packs": []any{map[string]any{"id": "demo", "kind": "layout", "version": "1.0.0", "sha256": psha, "size": len(pack), "inline": true}}})
+	if g := sent.take(t, "Cobra.Defs.Get"); g["sha256"] != dsha { // asked once the session is up
 		t.Fatalf("defs get %v", g)
 	}
 	chunks(gs, sess, "Cobra.Defs.Data", dsha, defs, 3)
 	u.loop.RunUntilIdle()
 	sent.take(t, "Cobra.Defs.Have")
 
-	pack := []byte(cmcpDemoPack)
-	psha := hexSHA(pack)
-	feed("Cobra.Welcome", map[string]any{"proto": 2, "session": "s1",
-		"commands": []any{map[string]any{"name": "helm", "consoles": []string{"helm"}, "mutating": true, "text": "helm {heading}",
-			"args": map[string]any{"heading": map[string]any{"type": "int", "min": 0, "max": 359, "required": true}}}},
-		"packs": []any{map[string]any{"id": "demo", "kind": "layout", "version": "1.0.0", "sha256": psha, "size": len(pack), "inline": true}}})
 	feed("Cobra.Scope", map[string]any{"rev": 1, "scope": "ship", "owner": map[string]any{"id": "ss-a", "epoch": 1}})
 	feed("Cobra.Context", map[string]any{"rev": 2, "op": "push", "context": map[string]any{
-		"key": "console:helm", "ctx": 1, "type": "console", "id": "helm", "commands": []string{"helm"}, "subscribe": []any{map[string]any{"pkg": "Ship.Nav"}}}})
+		"key": "console:helm", "ctx": 1, "type": "console", "id": "helm", "commands": []string{"helm.turn"}, "subscribe": []any{map[string]any{"pkg": "Ship.Nav"}}}})
 	if g := sent.take(t, "Cobra.Pack.Get"); g["sha256"] != psha {
 		t.Fatalf("pack get %v", g)
 	}
@@ -184,7 +174,18 @@ func TestCMCP02Session(t *testing.T) {
 	feed("Ship.Nav", map[string]any{"seq": 1, "owner": "ss-a", "epoch": 1, "full": true, "d": map[string]any{"heading": 42}})
 	hdg, tree := u.findNode("fs", "c2.hdg")
 	if hdg == nil || hdg.Props["text"] != "HDG 42" {
-		t.Fatalf("bound label: %+v (logs %v)", hdg, u.logs)
+		var ids []string
+		for _, tr := range u.trees.Snapshot("s-fs").Trees {
+			var walk func(n *ui.Node)
+			walk = func(n *ui.Node) {
+				ids = append(ids, string(n.ID))
+				for _, c := range n.Children {
+					walk(c)
+				}
+			}
+			walk(tr.Root)
+		}
+		t.Fatalf("bound label: %+v (logs %v) nodes %v debug %v", hdg, u.logs, ids, debug)
 	}
 	feed("Ship.Nav", map[string]any{"seq": 2, "owner": "ss-a", "epoch": 1, "d": map[string]any{"heading": 45}})
 	if hdg, _ = u.findNode("fs", "c2.hdg"); hdg.Props["text"] != "HDG 45" {
@@ -199,7 +200,7 @@ func TestCMCP02Session(t *testing.T) {
 	}
 	u.loop.RunUntilIdle()
 	c := sent.take(t, "Cobra.Cmd")
-	if c["cmd"] != "helm" || c["args"].(map[string]any)["heading"] != 225.0 || c["epoch"] != 1.0 {
+	if c["cmd"] != "helm.turn" || c["args"].(map[string]any)["heading"] != 225.0 || c["epoch"] != 1.0 {
 		t.Fatalf("cmd %v", c)
 	}
 	if e, ok := u.bus.find("cmcp.echo"); !ok || e.args[0] != "helm 225" {
@@ -216,41 +217,5 @@ func TestCMCP02Session(t *testing.T) {
 	feed("Cobra.Context", map[string]any{"rev": 3, "op": "pop", "key": "console:helm", "ctx": 1})
 	if n, _ := u.findNode("fs", "c2.hdg"); n != nil {
 		t.Fatal("popped context still shown")
-	}
-}
-
-// TestCMCP02HelloBytes: on a terminal the extension's Cobra.Hello is byte for byte what wpmu's
-// built-in Go client sends (the CMCP Go SDK's member order, empty members left out, the host
-// application as the client), because gmcp.send keeps the script's own JSON.
-func TestCMCP02HelloBytes(t *testing.T) {
-	sent := &sentLog{}
-	gs := gmcp.New(gmcp.Options{Sender: sent})
-	u := newUIRigWith(t, func(o *Options) {
-		o.GMCP = gs
-		o.Display = func(string) display.Caps {
-			c := display.Caps{Frontend: display.TUI}
-			c.Client.Name, c.Client.Version = "wpmu", "9.9.9"
-			return c
-		}
-	})
-	const sess = "s-fs"
-	if err := gs.Enable(sess); err != nil {
-		t.Fatal(err)
-	}
-	u.rs.o.WM("fs")
-	var lerr error
-	u.rs.World("fs").LoadExtension("cmcp-0.2", func(_ *Realm, err error) { lerr = err })
-	u.loop.RunUntilIdle()
-	if lerr != nil {
-		t.Fatal(lerr)
-	}
-	sent.got = nil
-	_, _ = gs.Feed(sess, []byte(`Cobra.Server {"proto":[2],"server":"test"}`))
-	u.loop.RunUntilIdle()
-	want := `{"proto":2,"client":{"name":"wpmu","version":"9.9.9","kind":"tty"},"max":65536,` +
-		`"render":{"kind":"cell","fps":4,"surfaces":["screen","panel"]},"themes":["plain","tng","klingon","romulan","ferengi"],` +
-		`"theme":"plain","packs":{"formats":[1],"inline":true,"https":true}}`
-	if len(sent.got) != 1 || sent.got[0].pkg != "Cobra.Hello" || sent.got[0].data != want {
-		t.Fatalf("sent %q\nwant Cobra.Hello %s", sent.got, want)
 	}
 }

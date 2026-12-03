@@ -1,6 +1,6 @@
 # WaypointMU project structure
 
-Status: **frozen** by [ADR-0001](adr/0001-waypointmu-architecture.md), 2026-12-02. Changing anything on this page (adding, removing, merging or moving a package, or changing an import rule) needs a new ADR that supersedes the relevant part of ADR-0001. Adding files inside an existing package does not.
+Status: **frozen** by [ADR-0001](adr/0001-waypointmu-architecture.md), 2026-12-02; amended by [ADR-0002](adr/0002-cmcp-core-in-the-engine.md) (the `cmcp` package, rule 8). Changing anything on this page (adding, removing, merging or moving a package, or changing an import rule) needs a new ADR that supersedes the relevant part of ADR-0001. Adding files inside an existing package does not.
 
 This page replaces the frozen `docs/STRUCTURE.md` of squatClientDaemon, whose copy also lives in squatClient. Both repositories are being retired.
 
@@ -8,12 +8,12 @@ This page replaces the frozen `docs/STRUCTURE.md` of squatClientDaemon, whose co
 
 | Repository | What it is | Depends on |
 |---|---|---|
-| `github.com/itsnotyoutoday/waypointmu` (this one) | The engine module: one Go module, every engine package, the language bindings, the front-end layers, built-in extensions | gtfparser, cmcp (sdks/go, protocol types only) |
+| `github.com/itsnotyoutoday/waypointmu` (this one) | The engine module: one Go module, every engine package, the language bindings, the front-end layers | gtfparser, cmcp (sdks/go: protocol types and rules) |
 | `waypointmu-client` | The WaypointMU Client: Wails v2 desktop app, React frontend | waypointmu (`front/gui`) |
 | `wpmu` (formerly gtf) | The TinyFugue-compatible terminal client and `wpmu --headless` | waypointmu (`front/tui`) |
 | `waypointmu-packages` | The package registry: one signed `manifest.json` that points at owner-hosted packages | nothing |
 | `gtfparser` | The TinyFugue interpreter (its own `scripts/difftest.py` tests it against real tf); the overhaul's compatibility gate is wpmu's `make compat` against gtf@`dc4b40a` | nothing |
-| `cmcp` | CMCP specifications and SDKs; no client logic | nothing |
+| `cmcp` | CMCP specifications, conformance vectors and the Go SDK whose protocol rules the engine's `cmcp` package runs | nothing |
 
 Retiring: `squatClientDaemon` and `squatClient` (bug fixes only until the WaypointMU Client and wpmu reach parity; see `docs/design/12-squatclient-reuse.md`).
 
@@ -34,6 +34,7 @@ Every package below exists (with a `doc.go`) from the first commit. Paths are re
 | `session` | One game connection: input, output, prompts, capture, per-world settings. |
 | `trigger` | Trigger, alias, timer and key dispatch across TF, Lua and JS. |
 | `gmcp` | GMCP state, merge, change events, send, `Cobra.*` routing, `Core.Supports`. |
+| `cmcp` | The CMCP protocol core, one per game connection (ADR-0002, ruling R7): handshake, editions, scopes, contexts, subscriptions, live data, content transfers and their checks, commands, `Sound.*`; built on the cmcp Go SDK; read by scripts through `wpmu.cmcp.*`. |
 | `display` | Display capabilities, `wpmu.supports`, terminal detection results. |
 | `ui` | The widget tree and workspaces. |
 | `media` | Sound and media: Client.Media, MSP, MXP/Pueblo sound, CMCP `Sound.*`. |
@@ -65,7 +66,7 @@ Every package below exists (with a `doc.go`) from the first commit. Paths are re
 
 | Path | What it is |
 |---|---|
-| `ext/cmcp-0.2` | The CMCP 0.2 interpreter: TypeScript, bundled with esbuild, embedded with `go:embed`. The first QuickJS module. |
+| `cmcp-0.2` (waypointmu-libs) | The CMCP 0.2 presentation over the `cmcp` core: TypeScript, bundled with esbuild, installed as a script library (ruling R6, never embedded). The first QuickJS module. |
 | `ext/<name>` | Further built-in extensions, each a QuickJS package with a manifest. |
 | `internal/archtest` | The import-direction test that enforces this page. |
 | `internal/...` | Test utilities (`fakemush`, `tftest`) and other private helpers. |
@@ -101,7 +102,7 @@ Further rules, kept by review until the archtest grows checks for them:
 5. Inside the engine, `core` imports no other engine package; `event` and `timer` import only `core`.
 6. Loop-owned packages hold no mutexes; only `core`, `net` readers and writers, `fetch` workers and `swp` transport use synchronisation primitives.
 7. Nothing outside `perm` decides a permission; nothing outside `vfs` opens a user or package file on a script's behalf.
-8. CMCP client logic is never written in Go: it lives in `ext/cmcp-0.2` (until it passes the CMCP 2 tests, wpmu keeps gtf's native 0.2 client in its own repo).
+8. CMCP protocol logic lives in one place, the engine's `cmcp` package (ADR-0002): no front end, binding or script applies a protocol rule; scripts read and act through `wpmu.cmcp.*`. CMCP presentation (layout packs to widgets) lives in the `cmcp-0.2` library and in the front ends.
 9. No Mudlet (GPL-2.0) source is copied; Mudlet compatibility matches documented behaviour.
 
 ## Build tags

@@ -103,10 +103,11 @@ Everything lives in the `waypointmu` module; the language and front-end layers a
 | waypointmu/front/tui | widget tree to 24-bit cells | gtf internal/ui, cmcpui, layout | wpmu |
 | waypointmu/net | telnet options, conn, TLS handoff, ANSI to spans, MSDP | gtf internal/net (base) + sCD telnet, conn, msdp, ansi | waypointmu |
 | waypointmu/swp | squatter wire protocol, pairing, scrollback, test MUD | sCD pkg/wire, auth, proto + gtf additions | waypointmu, wpmu |
-| ext/cmcp-0.2 | built-in client extension in TypeScript: CMCP 0.2 negotiation, scopes, contexts, merge-patched data, packs, layout packs to the widget tree, verbs | new; replaces gtf client/cmcp*.go and sCD engine/cmcp*.go, which are not merged | WaypointMU Client, wpmu (a library from waypointmu-libs, runs in QuickJS) |
+| waypointmu/cmcp | the CMCP protocol core, one per connection (R7): handshake, editions, scopes, contexts, subscriptions, merge-patched data, transfers and their checks, commands, `Sound.*` | moved from gtf client/cmcp*.go over the cmcp Go SDK (sCD engine/cmcp*.go is not carried over) | every front end; scripts through `wpmu.cmcp.*` |
+| cmcp-0.2 (waypointmu-libs) | the CMCP 0.2 presentation in TypeScript: definitions and layout packs to the widget tree, bindings, pack actions | new | WaypointMU Client, wpmu (a library from waypointmu-libs, runs in QuickJS) |
 | cmcp sdk (separate repo) | spec, schemas and Go types for servers and tests; no client logic | cmcp repo | servers, tests |
 
-**Decided: one Go module, `waypointmu`, with these as sub-packages.** One tag to release and no cross-module version skew. Go links only the packages a binary imports. wpmu links `lang/js` by default; a `wpmu_nojs` build leaves QuickJS out and speaks no CMCP. gtf's native CMCP 0.2 client stays until the built-in `cmcp-0.2` JS extension passes the same tests in wpmu, then it is deleted; the binary size is measured and reported, not gated. An import test keeps dependencies pointing down, as gtf's archtest does now. gtfparser and the cmcp SDK stay separate repos, since they have other users. A package can still be split into its own module later without changing its API.
+**Decided: one Go module, `waypointmu`, with these as sub-packages.** One tag to release and no cross-module version skew. Go links only the packages a binary imports. wpmu links `lang/js` by default; a `wpmu_nojs` build leaves QuickJS out and speaks no CMCP. the CMCP protocol core is the engine's `cmcp` package (R7), and wpmu's built-in Go 0.2 screens stay beside the `cmcp-0.2` presentation over it; the binary size is measured and reported, not gated. An import test keeps dependencies pointing down, as gtf's archtest does now. gtfparser and the cmcp SDK stay separate repos, since they have other users. A package can still be split into its own module later without changing its API.
 
 ## Every line takes one route through the engine
 
@@ -258,37 +259,40 @@ Mudlet has 798 global Lua functions in one shared state per profile. A recount o
 | UI | TSX layouts, gfx scenes | free labels and miniconsoles, Qt stylesheet subset, Geyser; mapper: data API (rooms, areas, exits) early, the map widget later |
 | Packages | - | .mpackage, XML, muddler, config.lua, install events |
 
-## CMCP: 0.3 for new games, 0.2 through a built-in QuickJS extension
+## CMCP: 0.3 for new games, 0.2 through a built-in QuickJS extension, one protocol core in the engine
 
 The spec in `cmcp/spec/CMCP-0.2.md` says the current edition is 0.2 (alpha) and stays below 1.0 until the design stops moving. The wire still says `Cobra 2` until a planned rename. So the JavaScript edition is 0.3.
 
 Two rules change: chapter 10 says clients run no game code, and section 11.x reserves a future "scripted themes" tier for jailed remote Lua. 0.3 replaces both with sandboxed JavaScript packages that draw through the widget tree, delivered as source, hashed and consented.
 
-### How 0.2 keeps working: the `cmcp-0.2` extension
+### How 0.2 keeps working: the engine's CMCP core and the `cmcp-0.2` presentation
 
-The 0.2 JSON format (definitions, layout packs, merge-patched data) is not interpreted by Go code any more. It is interpreted by **`cmcp-0.2`**, a standard client extension written in TypeScript and run in QuickJS, shipped inside every WaypointMU build: the client's first QuickJS module, converting the JSON into design elements. It uses only the public `wpmu.*` API, no private hooks, so it doubles as the proof that QuickJS and the Client API are enough to build a full game interface. When games have moved to 0.3, 0.2 is retired by removing one extension; the engine does not change.
+The CMCP protocol of every edition is handled by one Go core in the engine, `waypointmu/cmcp` (owner ruling R7): one per connection, on the loop, built on the CMCP Go SDK's rules. It holds the gate, does the handshake and edition negotiation, scopes, epochs, contexts and subscriptions, merge-patched data with seq checks and resync, the definition and pack transfers with sha256, signatures, origin pinning, consent and the cache, and the commands with their ids, catalogue, argument and rate checks and replies. Scripts read it through `wpmu.cmcp.*` and never apply a protocol rule.
 
-Flow: Game (Cobra.* over GMCP) -> waypointmu/gmcp (routes Cobra.*) -> cmcp-0.2 (built-in QuickJS extension) -> widget tree (`wpmu.ui`) -> GUI / TUI. A click goes back the other way: widget event, the extension checks it against the verbs the server listed, then sends `Cobra.Cmd` with `wpmu.gmcp.send` (as 0.2 part 8 defines; the verb's typed form stays available to the player). Widget bindings are registered with `wpmu.ui.bind`, so live data updates widgets without calling into JavaScript for each value.
+The 0.2 JSON presentation (definitions and layout packs to design elements) is **`cmcp-0.2`**, a standard client extension written in TypeScript and run in QuickJS: the client's first QuickJS module. It uses only the public `wpmu.*` API, no private hooks, so it doubles as the proof that QuickJS and the Client API are enough to build a full game interface. When games have moved to 0.3, 0.2 is retired by removing one extension and the 0.2 edition from the core.
+
+Flow: Game (Cobra.* over GMCP) -> waypointmu/gmcp (claims) -> waypointmu/cmcp (the protocol core; documents to the `cmcp` data root) -> cmcp-0.2 (presentation, QuickJS) -> widget tree (`wpmu.ui`) -> GUI / TUI. A click goes back the other way: widget event, the extension runs the pack's actions and sends a verb with `wpmu.cmcp.cmd`, the core checks it against the catalogue, its arguments and the rate and sends `Cobra.Cmd` (as 0.2 part 8 defines; the verb's typed form stays available to the player). Widget bindings are registered with `wpmu.ui.bind`, so live data updates widgets without calling into JavaScript for each value.
 
 | Part of 0.2 | Done by |
 |---|---|
-| Negotiation | extension: `Cobra.Hello` after `Cobra.Server`; the host adds `Cobra 2` to `Core.Supports.Set` while the extension is enabled for the world |
-| Scopes, owners, epochs | extension state, one instance per world runtime |
-| Context stack, subscriptions | extension, sending `Cobra.*` through `wpmu.gmcp.send` |
-| Live data | extension: snapshot, RFC 7386 merge patches, `seq` and stale-owner checks |
-| Packs | extension decides what to fetch; the host does the work: `wpmu.fetch` (https, size caps) and a cache keyed by sha256 |
-| Layout packs | extension maps 0.2 widgets, `props`, `bind` and `on` onto widget-standard nodes with `wpmu.ui` |
+| Negotiation | engine core: holds `Cobra 2` in `Core.Supports.Set`, `Cobra.Hello` after `Cobra.Server`, `Cobra.Welcome` |
+| Scopes, owners, epochs | engine core, one per connection |
+| Context stack, subscriptions | engine core, sending `Cobra.*` through the gmcp layer |
+| Live data | engine core: snapshot, RFC 7386 merge patches, `seq` and stale-owner checks, resync; documents to the `cmcp` data root |
+| Definitions and packs | engine core: fetch (inline or the announced route), sha256, signature, origin pinning, consent, cache |
+| Commands | engine core: ids, catalogue, args and rate checks, `Cobra.Cmd`, replies |
+| Layout packs | cmcp-0.2 (or wpmu's built-in Go screens) maps 0.2 widgets, `props`, `bind` and `on` onto widget-standard nodes |
 | Bindings | registered with `wpmu.ui.bind`; the host re-evaluates them on data change |
-| Clicks | widget event, verb check, `Cobra.Cmd` through `wpmu.gmcp.send` |
-| Themes, art, sound | 0.2 theme packs to theme tokens; sprites to image widgets; `Sound.*` to `wpmu.media` |
+| Clicks | widget event, the pack's actions in the presentation, verbs through `wpmu.cmcp.cmd` |
+| Themes, art, sound | 0.2 theme packs (verified by the core) to theme tokens; sprites to image widgets; `Sound.*` routed by the core to the media layer |
 
-How it ships (ruling R6): TypeScript source in waypointmu-libs (`cmcp-0.2/`), bundled with esbuild (`make cmcp-0.2`) and installed next to the binary as a script library; never embedded. It loads as a built-in client extension in each world's QuickJS runtime, with only the permissions it needs: `Cobra.*` GMCP, fetching the game's pack URLs, its cache, the UI. It can be switched off per world like any extension. It is also listed in the package registry so it can update between client releases (see 11).
+How it ships (ruling R6): TypeScript source in waypointmu-libs (`cmcp-0.2/`), bundled with esbuild (`make cmcp-0.2`) and installed next to the binary as a script library; never embedded. It loads as a built-in client extension in each world's QuickJS runtime, with only the permissions it needs: `gmcp:Cobra` (for `wpmu.cmcp.cmd`) and the UI. It can be switched off per world like any extension. It is also listed in the package registry so it can update between client releases (see 11).
 
-The switch-over:
-1. The WaypointMU Client gets 0.2 only through the extension. squatClient's Go and TypeScript 0.2 controller is not carried over.
-2. wpmu keeps gtf's native Go 0.2 client until the extension passes the same tests: the existing CMCP 2 live tests against the test game, plus side-by-side screens in the GUI and the terminal.
-3. Then gtf's native 0.2 code is deleted. No CMCP logic is written or merged in Go.
-4. The cmcp repo keeps the spec, schemas and Go types for servers and tests; client-side logic lives only in the extension.
+The switch-over (R7):
+1. The protocol code of wpmu's native Go 0.2 client moved into the engine (`waypointmu/cmcp`); cmcp-0.2's TypeScript protocol code is deleted. The engine core is the only CMCP protocol code.
+2. The WaypointMU Client presents 0.2 through cmcp-0.2 over the core. squatClient's Go and TypeScript 0.2 controller is not carried over.
+3. wpmu presents through cmcp-0.2 (default) or its built-in Go screens, both over the same core; its parity test holds them equal to each other and to the goldens recorded before the move.
+4. The cmcp repo keeps the spec, schemas, conformance vectors and the Go SDK the core builds on.
 
 A `wpmu_nojs` build has no QuickJS, so it speaks no CMCP.
 
@@ -297,7 +301,7 @@ A `wpmu_nojs` build has no QuickJS, so it speaks no CMCP.
 1. **Fixes already made** (done): frame loop stops when idle; folder watchers stat-only; status sent only on change; /localecho negotiates TELNET ECHO; "Show what I type" follows %kecho.
 2. **TF compatibility gate** (done): the compatibility gate in wpmu (`make compat`, `scripts/compat.py`, `testdata/compat`): wpmu must print exactly what **gtf at commit `dc4b40a`** (gtf when the overhaul started) printed for every case, apart from the documented `testdata/compat/deviations.txt`. That baseline is the owner's ruling; stock TinyFugue is not the gate. gtfparser's own `scripts/difftest.py` against real tf stays gtfparser's internal test; it runs in CI (`.github/workflows/compat.yml`).
 3. **ADR and housekeeping**: ADR-0001 supersedes the frozen STRUCTURE.md. Delete gtfparser-tflib (done), add the repos to go.work, align the cmcp SDK version, rename gtf to wpmu.
-4. **Leaf packages**: TF library, swp, net (gtf's telnet as the base). The two Go CMCP controllers are not merged: they are replaced by the cmcp-0.2 extension.
+4. **Leaf packages**: TF library, swp, net (gtf's telnet as the base). The two Go CMCP controllers are not merged: gtf's protocol part becomes the engine's `cmcp` core (R7), the presentation is the cmcp-0.2 extension.
 5. **waypointmu core**: build the engine from gtf/wpmu's code (ruling R1), taking from squatClientDaemon only the features wpmu lacks, then the Client API: one trigger dispatch, GMCP layer, files, store, permissions.
 6. **lang/tf and lang/lua on the API**, before any JavaScript.
 7. **MXP and Pueblo in the first release**: in the engine's line pipeline. Wave 1: text styling, links, entities and the Pueblo handshake. Wave 2: images, sound, frames and gauges. See 10.
@@ -305,7 +309,7 @@ A `wpmu_nojs` build has no QuickJS, so it speaks no CMCP.
 9. **gtf onto waypointmu, becoming wpmu, plus --headless** (risk): gtf runs everything on one goroutine; sCD's engine uses locks and an event bus. Adopt shared pieces first.
 10. **Retire squatClientDaemon and squatClient**: the WaypointMU Client replaces squatClient, reusing the parts 12 picks out; tf-squatterd and the real-TinyFugue bridge go with the daemon.
 11. **lang/js, Security tab, manifests**: QuickJS behind our interface, bytecode cache.
-12. **cmcp-0.2 extension**: CMCP 0.2 JSON interpreted in QuickJS; passes the CMCP 2 live tests and side-by-side screens, then gtf's native Go 0.2 is deleted.
+12. **cmcp-0.2 extension and the engine core**: the CMCP protocol in `waypointmu/cmcp` (R7), CMCP 0.2 presented in QuickJS over it; held equal to wpmu's built-in Go screens by the parity test.
 13. **CMCP 0.3**: JavaScript packages on the widget tree.
 14. **Package registry and object editor extension** (see 11).
 15. **Mudlet compatibility**: Lua environment, modules, mpackage loader, Geyser, mapper.
@@ -340,6 +344,6 @@ PCRE2 verbs ((*SKIP), (*PRUNE), (*COMMIT), (*ACCEPT), (*THEN)) and callouts fit 
 | Squatter name | kept everywhere, including SWP and its `gtf.*`/`ext.gtf` wire names (N1) |
 | Hash pins and signatures | pins per game origin (host:port), package id and version; grants stay per world; signatures as in 06 (C11) |
 | Formats and database | zstd for our own formats, `.wpk` packages; SQLite only (R2, R3) |
-| CMCP 0.2 | through the cmcp-0.2 QuickJS extension (R4) |
+| CMCP 0.2 | the engine's protocol core (R7), presented by the cmcp-0.2 QuickJS extension (R4) |
 | Licence | GPL-3.0-or-later |
 | Everything else | every conflict and open question has a ruling in 01-decisions.md |

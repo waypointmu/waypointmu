@@ -95,8 +95,6 @@ var API = []APIEntry{
 	{"log.warn", Sync, []string{"text"}},
 	{"log.error", Sync, []string{"text"}},
 
-	{"cmcp.on", Stub, nil},
-	{"cmcp.cmd", Stub, nil},
 	{"cmcp.views.register", Stub, nil},
 	{"head.on", Stub, nil},
 	{"media.play", Stub, nil},
@@ -155,6 +153,7 @@ const put = (path, fn) => { const ps = path.split("."); let o = wpmu; for (let i
 		}
 		fmt.Fprintf(&b, "put(%q, %s(%q));\n", e.Path, mk, e.Path)
 	}
+	b.WriteString(localStoragePrelude)
 	b.WriteString(`{ const f = host("front", "[]"); if (f !== undefined && f !== null && f !== "") Object.defineProperty(wpmu, "front", { value: dec(f), enumerable: true }); }
 Object.defineProperty(globalThis, "wpmu", { value: wpmu, writable: false, enumerable: false });
 globalThis.__wpmu_fire = (id, args) => { const f = cbs.get(id); if (!f) return undefined; const r = f(...JSON.parse(args)); return r === undefined ? undefined : JSON.stringify(r); };

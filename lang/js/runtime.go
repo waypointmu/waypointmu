@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/itsnotyoutoday/waypointmu/cmcp"
 	"github.com/itsnotyoutoday/waypointmu/core"
 	"github.com/itsnotyoutoday/waypointmu/display"
 	"github.com/itsnotyoutoday/waypointmu/fetch"
@@ -57,9 +58,13 @@ type Options struct {
 
 	Triggers *trigger.Registry
 	GMCP     *gmcp.State
-	UI       *ui.Trees
-	Perm     *perm.Manager
-	Events   EventBus // nil = a bus local to this binding
+	CMCP     *cmcp.Hub // the CMCP core of each world's connection (wpmu.cmcp.*); nil = none
+	// LocalStorageQuota is a package's localStorage quota in a world, in bytes (0 or nil =
+	// DefaultLocalStorageQuota, 5 MiB). Over it, setItem throws QuotaExceededError.
+	LocalStorageQuota func(world string) int
+	UI                *ui.Trees
+	Perm              *perm.Manager
+	Events            EventBus // nil = a bus local to this binding
 	// Front is the front end scripts run under, wpmu.front: "gui" (the WaypointMU Client) or
 	// "tui" (wpmu); "" leaves it undefined.
 	Front   string
@@ -201,6 +206,7 @@ type Realm struct {
 	trees     map[string]bool
 	callbacks map[string]int // ui callback id -> JS callback
 
+	ls         *localStore              // localStorage's copy, loaded on first use (api_storage.go)
 	wmSubs     []int                    // JS callbacks for window manager events
 	workspaces map[string]*ui.Workspace // by tree
 	wsSubs     map[string]int           // workspace tree -> JS callback for its events

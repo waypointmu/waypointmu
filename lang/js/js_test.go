@@ -333,7 +333,7 @@ func TestRawUIMountBindCallback(t *testing.T) {
 func TestStubsThrowClearly(t *testing.T) {
 	g := newRig(t, nil)
 	g.mustLoad("w", "stub", `export function start() {
-  try { wpmu.cmcp.cmd("x"); } catch (e) { wpmu.events.raise("err", e.message); }
+  try { wpmu.media.play("x"); } catch (e) { wpmu.events.raise("err", e.message); }
 }`)
 	if r, ok := g.bus.find("err"); !ok || !strings.Contains(r.args[0].(string), "not implemented yet") {
 		t.Fatalf("%v %v", r, ok)
