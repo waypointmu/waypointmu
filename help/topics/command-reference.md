@@ -94,6 +94,8 @@ Type `/help` and a command's name, such as `/help /def`, to go straight to its p
 * [[/status_add and the status commands]]: change the status line
 * [[/dokey]]: perform an editing key's action from a script
 * [[/beep]]: ring the bell
+* [[/emoji]]: find emoji and their shortcodes
+* [[/speech]]: turn the microphone on or off for speech to text
 
 ## Processes and system
 
