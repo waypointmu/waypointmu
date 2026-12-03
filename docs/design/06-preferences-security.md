@@ -114,6 +114,7 @@ wpmu and the WaypointMU Client share one folder, `~/.wpmu`, the way two programs
 | `~/.wpmu/libs/`, `~/.wpmu/libs.lock` | both | the downloaded script libraries (tf-lib, cmcp-0.2, wpmu-ui, mudlet-lua), signed releases checked against the registry |
 | `~/.wpmu/state.json` | both | **the ledger**: each library's decision (installed, declined, ask), update preference, last check and last offer (section `shared`), and what one client remembers (sections `tui`, `gui`); read into `%wpstate_*` variables at start, written only by Go (`/lib`, `/wpstate`) under a lock (08, "Startup: TF is the boot layer"). Replaces `libs.declined`, `libs.upgrade-declined` and wpmu's `update-state.json`, migrated once |
 | `~/.wpmu/cache/` | both | download, fetch and compiled-script caches |
+| `~/.wpmu/diagnostics/` | both | the diagnostics log: `gui-YYYYMMDD.log`, `tui-YYYYMMDD.log`, redacted, kept 14 days and under 50 MB; `/set diaglog`, `/diaglog` (20-bug-reports.md) |
 | `~/.wpmu/cmcp/` | both | CMCP definitions and packs kept per game |
 | `~/.wpmu/lua/`, `~/.wpmu/js/` | both | the person's Lua and JavaScript scripts (`/loadlua`, `/loadjs`) |
 | `~/.wpmu/worlds.tf` | both | **the world list**, in TinyFugue's `/saveworld` format (below) |
