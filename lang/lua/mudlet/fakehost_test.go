@@ -37,6 +37,7 @@ type fakeHost struct {
 	queue  []*sched
 	seq    int
 	conf   *fakeConf // settings and the input line (fakehost_conf_test.go)
+	sess   fakeSession // the game session (fakesession_test.go)
 }
 
 func newFakeHost() *fakeHost {
@@ -60,6 +61,9 @@ func (h *fakeHost) ReadScript(name string) ([]byte, error) { return nil, errors.
 func (h *fakeHost) ListScripts() ([]string, error)         { return nil, nil }
 func (h *fakeHost) RunTF(world, line string) error         { return nil }
 func (h *fakeHost) SendGMCP(_ string, pkg, data string) error {
+	if !h.sess.connected {
+		return errNotConnected
+	}
 	h.gmcp = append(h.gmcp, strings.TrimSpace(pkg+" "+data))
 	return nil
 }
@@ -143,6 +147,7 @@ func newTestLayerWith(t testing.TB, testMode bool, layer func(o *Options, home s
 		f(&lo)
 	}
 	rt := lua.New(h, lo)
+	h.sess.rt = rt
 	t.Cleanup(rt.Close)
 	o := Options{World: "w", Dir: testLib, Home: home, TestMode: testMode, Pump: h.advance}
 	if layer != nil {

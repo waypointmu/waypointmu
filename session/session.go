@@ -114,11 +114,15 @@ func (m *Manager) Connect(world string) (*Session, error) {
 	if m.closed {
 		return nil, errors.New("session: manager closed")
 	}
-	if old := m.byWorld[world]; old != nil && old.state < Closing {
+	old := m.byWorld[world]
+	if old != nil && old.state < Closing {
 		return nil, ErrExists
 	}
 	m.seq++
 	s := &Session{m: m, id: ID(fmt.Sprintf("s%d", m.seq)), world: world, src: core.Source(m.nextSrc.Add(1))}
+	if old != nil {
+		s.charset = old.charset // a charset chosen before (offline, or last time) carries over
+	}
 	m.byID[s.id] = s
 	m.byWorld[world] = s
 	m.order = append(m.order, s)
@@ -234,6 +238,9 @@ type Session struct {
 	pump   *Pump
 	w      *Writer
 	cancel context.CancelFunc
+
+	charset string        // chosen with SetCharset (kept for the next connection)
+	loop    *net.Loopback // what Feed parses with while offline
 }
 
 func (s *Session) ID() ID              { return s.id }
@@ -257,6 +264,9 @@ func (s *Session) setState(st State, reason string) {
 
 func (s *Session) attach(c Conn) {
 	s.conn = c
+	if cc, ok := c.(charsetConn); ok && s.charset != "" {
+		_ = cc.SetCharset(s.charset) // the charset chosen while offline carries over
+	}
 	s.w = NewWriter(s.m.o.SendQueueCap, func(err error) {
 		s.m.l.Post(s.src, func() { s.Disconnect("write failed: " + err.Error()) })
 	})

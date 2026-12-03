@@ -13,6 +13,7 @@ import (
 
 	"github.com/itsnotyoutoday/waypointmu/core"
 	"github.com/itsnotyoutoday/waypointmu/lang/lua"
+	"github.com/itsnotyoutoday/waypointmu/line"
 	"github.com/itsnotyoutoday/waypointmu/perm"
 	"github.com/itsnotyoutoday/waypointmu/pkg/itemtree"
 	"github.com/itsnotyoutoday/waypointmu/swp/proto"
@@ -183,6 +184,9 @@ type Layer struct {
 	lim         limiter                      // UI limits (limits.go)
 	maps        mapSettings                  // the map settings of a profile with no map (mapempty.go)
 	conf        confState                    // getConfig, setConfig, command lines (config.go, cmdline.go)
+
+	ansi     *line.Decoder // feedTriggers' ANSI decoder (session.go)
+	feedPend []proto.Span  // the unfinished line feedTriggers left, waiting for the next feed
 }
 
 // New returns a Layer; Runtime.Use installs it.
@@ -234,6 +238,7 @@ func (m *Layer) Install(r *lua.Runtime) error {
 	m.watches = core.NewStopWatches(r.Clock().Now)
 	m.mergeKeys = map[string]bool{"Char.Status": true}
 	m.gmcpOn = false
+	m.ansi, m.feedPend = nil, nil
 	m.env = nil
 	if err := CheckDir(m.opts.Dir); err != nil {
 		m.err = err
@@ -268,6 +273,7 @@ func (m *Layer) Install(r *lua.Runtime) error {
 	m.installZip()
 	m.installMapEmpty()
 	m.installModulePriority()
+	m.installSession()
 	m.installStubs()
 	src, err := fs.ReadFile(dirFS{lib}, "lua/LuaGlobal.lua")
 	if err != nil {
@@ -406,6 +412,15 @@ func (m *Layer) Line(world string, le *lua.LineEdit) {
 		}
 		le.After = append(le.After, spansOf(cells))
 		yy = e + 1
+	}
+	m.openLine()
+}
+
+// openLine leaves an empty line open at the end of the main console once a game line is complete,
+// as TBuffer does: getLastLineNumber is that line, and an echo starts there.
+func (m *Layer) openLine() {
+	if last := m.main.lines[len(m.main.lines)-1]; last.shown || len(last.cells) > 0 {
+		m.main.newLine()
 	}
 }
 

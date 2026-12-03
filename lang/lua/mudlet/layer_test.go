@@ -202,6 +202,7 @@ func TestGMCP(t *testing.T) {
 	if got := eval(t, rt, m, `table.concat(got, ",")`).String(); got != want {
 		t.Errorf("events %q\nwant   %q", got, want)
 	}
+	h.sess.connected = true
 	run(t, rt, m, `sendGMCP("Core.Supports.Add [\"Room 1\"]")`)
 	if strings.Join(h.gmcp, ";") != `Core.Supports.Add ["Room 1"]` {
 		t.Errorf("gmcp sent %q", h.gmcp)

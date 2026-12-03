@@ -40,7 +40,18 @@ func (m *Layer) installEvents() {
 		return 0
 	})
 	m.fn("sendGMCP", func(L *glua.LState) int {
-		msg := L.CheckString(1)
+		if t := L.Get(1).Type(); t != glua.LTString && t != glua.LTNumber {
+			L.RaiseError("sendGMCP: bad argument #1 type (message as string expected, got %s!)", t.String())
+		}
+		msg := L.ToString(1)
+		if L.GetTop() > 1 {
+			if t := L.Get(2).Type(); t != glua.LTString && t != glua.LTNumber {
+				L.RaiseError("sendGMCP: bad argument #2 type (what as string is optional, got %s!)", t.String())
+			}
+			if what := L.ToString(2); what != "" {
+				msg += " " + what
+			}
+		}
 		pkg, data, _ := strings.Cut(msg, " ")
 		gs, ok := m.r.Host().(GMCPSender)
 		if !ok {

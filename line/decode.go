@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // Setting is a protocol switch: auto negotiates, on forces, off refuses.
@@ -250,34 +251,24 @@ func (d *Decoder) run(s string, depth int) {
 	}
 }
 
-// escape handles ESC sequences: SGR, MXP line modes; everything else is dropped.
+// escape handles an ESC sequence at s[i] and returns where the text resumes, the way Mudlet's
+// TBuffer reads them (ECMA-48): a CSI is applied when it is SGR ('m'), an MXP line mode ('z') or a
+// cursor forward ('C', as spaces); every other CSI, a private one ('<', '=', '>' or '?' first), one
+// with intermediate bytes, OSC, DCS, SOS, PM and APC strings (to BEL or ST), character set
+// designations (ESC ( B) and ESC 7, 8, c and \ are consumed. A byte that cannot continue a
+// sequence (a line end, another ESC, a multibyte character) is never swallowed: it is read as
+// usual. After an ESC Mudlet does not know, the next byte is text. A sequence the line leaves
+// open ends with it.
 func (d *Decoder) escape(s string, i int) int {
 	if i+1 >= len(s) {
-		return i + 1
+		return len(s)
 	}
-	switch s[i+1] {
-	case '[':
-		j := i + 2
-		for j < len(s) && (s[j] < 0x40 || s[j] > 0x7e) {
-			j++
-		}
-		if j >= len(s) {
-			return len(s)
-		}
-		params := s[i+2 : j]
-		switch s[j] {
-		case 'm':
-			d.sgr(params)
-		case 'z':
-			if d.mxpOn {
-				n, err := strconv.Atoi(params)
-				if err == nil {
-					d.setMode(n)
-				}
-			}
-		}
-		return j + 1
-	case ']': // OSC: up to BEL or ST
+	ch := s[i+1]
+	switch {
+	case ch == '[':
+		return d.csi(s, i+2)
+	case ch == ']', ch == 'P', ch == 'X', ch == '^', ch == '_':
+		// OSC, DCS, SOS, PM, APC: up to BEL or ST (ESC \), else the end of the line
 		for j := i + 2; j < len(s); j++ {
 			if s[j] == 0x07 {
 				return j + 1
@@ -287,8 +278,73 @@ func (d *Decoder) escape(s string, i int) int {
 			}
 		}
 		return len(s)
+	case ch == '(', ch == ')', ch == '*', ch == '+':
+		// a character set designation: the next byte names the set when it can be a final byte
+		if j := i + 2; j < len(s) && s[j] >= 0x30 && s[j] <= 0x7e {
+			return j + 1
+		}
+		return i + 2
+	case ch == '7', ch == '8', ch == 'c', ch == '\\':
+		return i + 2
 	}
-	return i + 2
+	return i + 1 // a stray ESC: the byte after it is text
+}
+
+// maxCSI is the longest parameter string a CSI is acted on with (Mudlet's MAX_CSI_SEQUENCE_LENGTH).
+const maxCSI = 4096
+
+// csi handles a CSI sequence whose parameter string starts at s[p].
+func (d *Decoder) csi(s string, p int) int {
+	j := p
+	for j < len(s) && s[j]&0xf0 == 0x30 { // parameter bytes 0-9:;<=>?
+		j++
+	}
+	params := j
+	for j < len(s) && (s[j]&0xf0 == 0x20 || s[j]&0xf0 == 0x30) { // intermediate bytes, and parameters after them
+		j++
+	}
+	intermediate := j != params
+	if j >= len(s) {
+		return len(s) // open at the end of the line: ends with it
+	}
+	final := s[j] >= 0x40 && s[j] <= 0x7e
+	end := j
+	if final {
+		end = j + 1
+	}
+	// private, intermediate, cut short, or far longer than any real one (TBuffer's 4096-byte cap):
+	// consumed, not acted on
+	if s[p] >= 0x3c && s[p] <= 0x3f || intermediate || !final || j-p >= maxCSI {
+		return end
+	}
+	arg := s[p:j]
+	switch s[j] {
+	case 'm':
+		d.sgr(arg)
+	case 'z':
+		if d.mxpOn {
+			if n, err := strconv.Atoi(arg); err == nil {
+				d.setMode(n)
+			}
+		}
+	case 'C':
+		// cursor forward: spaces in the background colour (both colours), up to column 1000
+		n, err := strconv.Atoi(arg)
+		if err == nil && n > 0 {
+			width := 0
+			for _, sp := range d.cur {
+				width += utf8.RuneCountInString(sp.Text)
+			}
+			if room := 1000 - 1 - width; n > room {
+				n = max(room, 0)
+			}
+			saved := d.st
+			d.st.fg = d.st.bg
+			d.text(strings.Repeat(" ", n))
+			d.st = saved
+		}
+	}
+	return end
 }
 
 func (d *Decoder) setMode(n int) {

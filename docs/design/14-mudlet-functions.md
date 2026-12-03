@@ -520,6 +520,22 @@ sound triggers' sounds; button style sheets and icons; JS and TF `.wpk` entries;
 empty and return, so a UI with a map in one of its boxes (GUIFlex) still builds the rest of its
 layout; the mapper's data calls still raise.
 
+### The session functions
+
+`getServerEncoding`, `getServerEncodingsList`, `setServerEncoding`, `feedTelnet`, `disconnect`,
+`getCharacterName` and `getNetworkLatency` are thin wrappers over the session capability (03,
+"Charset, offline feed, latency"). Differences from Mudlet: `setServerEncoding` does not write the
+profile's `encoding` file (the charset a script sets is kept for the session's next connection;
+the world's own setting is the persistent one); a nested `feedTelnet` is parsed where it is called
+but its depth guard counts feeds, not packets; on a live connection a charset change made by a
+handler applies from the next read the reader decodes (the reader runs ahead of the loop), while
+fed data follows it line by line as Mudlet does; network latency is measured from a write to the
+next read, without Mudlet's event-loop stall check. `feedTriggers` now transcodes into the server
+encoding, decodes like game text (TBuffer's escape handling via `line.Decoder`) and leaves text
+after its last newline waiting for the next feed; the main console keeps an open empty line after a
+game line, as TBuffer does. Left: OSC 8 link settings (`config=`: styles, visibility, selection),
+`loadReplay`, `getConfig`, `getConsoleBufferSize` (other groups).
+
 ## Compatibility suite
 
 Mudlet's own specs (`src/mudlet-lua/tests` of the pinned release, unmodified, with their
@@ -745,7 +761,7 @@ its own docked window.
 ## Inventory
 
 <!-- inventory:begin -->
-663 functions: 91 phase 1, 190 phase 2, 45 with packages, 304 later, 33 never.
+663 functions: 91 phase 1, 197 phase 2, 45 with packages, 297 later, 33 never.
 
 | Function | Mudlet source | Status | Client API it maps to |
 |---|---|---|---|
@@ -767,7 +783,7 @@ its own docked window.
 | `errorc` | core | phase 1 | lua.Output.Log |
 | `exists` | MudletObjects | phase 1 | temp trigger/alias/timer tables |
 | `expandAlias` | core | phase 1 | Mudlet aliases, else lua.World.Send |
-| `feedTriggers` | core | phase 1 | the Lua stage's line path, then Host.Echo |
+| `feedTriggers` | core | phase 1 | net.Charset encode/decode (session charset), line.Decoder (ANSI), the Lua stage's line path, then Host.Echo |
 | `getBgColor` | UI | phase 1 | console cell format (palette -> RGB) |
 | `getColumnNumber` | UI | phase 1 | console cursor |
 | `getCommandSeparator` | core | phase 1 | world setting mudlet_command_separator (lua.SettingsHost), default ;; (expandAlias and typed lines split on it) |
@@ -873,6 +889,7 @@ its own docked window.
 | `disableScrollBar` | UI | phase 2 | window console model -> console node (lines as runs) |
 | `disableScrolling` | UI | phase 2 | window console model -> console node (lines as runs) |
 | `disableTimeStamps` | UI | phase 2 | window console model -> console node (lines as runs) |
+| `disconnect` | Networking | phase 2 | lua.SessionHost.Disconnect (session.Session.Disconnect) |
 | `echoLink` | UI | phase 2 | Span.Link mudlet:<n> -> Layer.ActivateLink |
 | `echoPopup` | UI | phase 2 | Span.Link mudlet:<n> -> Layer.ActivateLink |
 | `echoUserWindow` | UI | phase 2 | ui/wm window mudlet:<name> (dock or float) with a console node |
@@ -883,6 +900,7 @@ its own docked window.
 | `enableScrollBar` | UI | phase 2 | window console model -> console node (lines as runs) |
 | `enableScrolling` | UI | phase 2 | window console model -> console node (lines as runs) |
 | `enableTimeStamps` | UI | phase 2 | window console model -> console node (lines as runs) |
+| `feedTelnet` | core | phase 2 | lua.SessionHost.Feed (session.Session.Feed: net.Loopback through the line path), telnet.ParseCodes |
 | `getAvailableFonts` | UI | phase 2 | Options.FontMetrics / WindowSize (the cell on terminals) |
 | `getBackgroundColor` | UI | phase 2 | node style bg / image |
 | `getBorderBottom` | UI | phase 2 | layer node inset / bg (front ends reserve the margin) |
@@ -891,6 +909,7 @@ its own docked window.
 | `getBorderRight` | UI | phase 2 | layer node inset / bg (front ends reserve the margin) |
 | `getBorderSizes` | UI | phase 2 | layer node inset / bg (front ends reserve the margin) |
 | `getBorderTop` | UI | phase 2 | layer node inset / bg (front ends reserve the margin) |
+| `getCharacterName` | core | phase 2 | lua.SessionHost.CharacterName (the world's character) |
 | `getClipboardText` | UI | phase 2 | the system clipboard (Options.Clipboard: Wails in the GUI, the OS clipboard or OSC 52 in wpmu) |
 | `getCmdLine` | MudletObjects | phase 2 | head.InputLine (lua.InputHost; wpmu.input), named lines: cmdline nodes (cmdline.go) |
 | `getCmdLineStyleSheet` | UI | phase 2 | the Mudlet window model (windows.go) |
@@ -910,11 +929,14 @@ its own docked window.
 | `getMainConsoleWidth` | UI | phase 2 | Options.FontMetrics / WindowSize (the cell on terminals) |
 | `getMouseEvents` | UI | phase 2 | per-world mouse event table (context menus: front ends) |
 | `getMousePosition` | UI | phase 2 | accepted; approximated (14, UI: approximations) |
+| `getNetworkLatency` | Networking | phase 2 | lua.SessionHost.Latency (net.Conn.Latency, session.Session.Latency) |
 | `getProfileTabNumber` | UI | phase 2 | accepted; approximated (14, UI: approximations) |
 | `getRowCount` | UI | phase 2 | Options.FontMetrics / WindowSize (the cell on terminals) |
 | `getSaveCommandHistory` | core | phase 2 | per command line flag in the layer; the commandLineHistorySaveSize setting |
 | `getScroll` | UI | phase 2 | window console model -> console node (lines as runs) |
 | `getScrollBarVisible` | UI | phase 2 | the Mudlet window model (windows.go) |
+| `getServerEncoding` | core | phase 2 | lua.SessionHost.Charset (session.Session.Charset) |
+| `getServerEncodingsList` | core | phase 2 | net.Charsets (session.Charsets) |
 | `getTextEditText` | UI | phase 2 | editor node (text edit model) |
 | `getTextFormat` | UI | phase 2 | window console model -> console node (lines as runs) |
 | `getTimestamp` | core | phase 2 | console model line arrival times -> console node times |
@@ -1006,6 +1028,7 @@ its own docked window.
 | `setPopup` | UI | phase 2 | Span.Link mudlet:<n> -> Layer.ActivateLink |
 | `setProfileStyleSheet` | UI | phase 2 | accepted; approximated (14, UI: approximations) |
 | `setSaveCommandHistory` | core | phase 2 | per command line flag in the layer; the commandLineHistorySaveSize setting |
+| `setServerEncoding` | core | phase 2 | lua.SessionHost.SetCharset (session.Session.SetCharset, net.Conn.SetCharset) |
 | `setSvgRotation` | UI | phase 2 | label image props imgRotate, imgShear, imgTint: drawn by the GUI, ignored by terminals (windows5.go) |
 | `setSvgShear` | UI | phase 2 | label image props imgRotate, imgShear, imgTint: drawn by the GUI, ignored by terminals (windows5.go) |
 | `setSvgTint` | UI | phase 2 | label image props imgRotate, imgShear, imgTint: drawn by the GUI, ignored by terminals (windows5.go) |
@@ -1120,12 +1143,10 @@ its own docked window.
 | `denyCurrentSend` | core | later | send boundary (AtSend) |
 | `disableMapInfo` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `disableModuleSync` | core | later | pkg.Manager |
-| `disconnect` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `downloadFile` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `enableMapInfo` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `enableModuleSync` | core | later | pkg.Manager |
 | `exportAreaImage` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `feedTelnet` | core | later | session input path |
 | `getAllAreaUserData` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getAllMapUserData` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getAllRoomEntrances` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -1137,7 +1158,6 @@ its own docked window.
 | `getAreaTable` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getAreaTableSwap` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getAreaUserData` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `getCharacterName` | core | later | world.Book |
 | `getCollisionLocationsInArea` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getConnectionInfo` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `getCustomLines` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -1172,7 +1192,6 @@ its own docked window.
 | `getMediaListener` | Media | later | media.Player |
 | `getModuleSync` | core | later | pkg.Manager |
 | `getMudletInfo` | core | later | engine info |
-| `getNetworkLatency` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `getPath` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getPausedMusic` | Media | later | media.Player |
 | `getPausedSounds` | Media | later | media.Player |
@@ -1200,8 +1219,6 @@ its own docked window.
 | `getRoomUserData` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getRoomUserDataKeys` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getRoomWeight` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `getServerEncoding` | core | later | session encoding |
-| `getServerEncodingsList` | core | later | session encoding |
 | `getSpecialExits` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getSpecialExitsSwap` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `gotoRoom` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -1321,7 +1338,6 @@ its own docked window.
 | `setRoomName` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `setRoomUserData` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `setRoomWeight` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `setServerEncoding` | core | later | session encoding |
 | `shiftMapPerspective` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `showMapMenuItem` | Mapper | later | with the native mapper |
 | `showNotification` | core | later | head notify (perm-gated) |

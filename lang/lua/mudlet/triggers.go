@@ -204,7 +204,19 @@ func (m *Layer) installTriggers() {
 			L.RaiseError("feedTriggers stopped to prevent a crash: %s (or another trigger it feeds) is stuck in an endless loop - the text being fed keeps re-matching a trigger and "+
 				"firing it again and again. Change the trigger's pattern or the fed text so they don't match each other.", who)
 		}
-		m.feed(text, m.world())
+		utf8 := true
+		if L.GetTop() > 1 {
+			v, ok := L.Get(2).(glua.LBool)
+			if !ok {
+				L.RaiseError("feedTriggers: bad argument #2 type (Utf8Encoded as boolean is optional, got %s!)", L.Get(2).Type().String())
+			}
+			utf8 = bool(v)
+		}
+		data, refused := m.feedBytes(text, utf8)
+		if refused != "" {
+			return warn(L, false, "%s", refused)
+		}
+		m.feed(data, m.world())
 		L.Push(glua.LTrue)
 		return 1
 	})
@@ -261,16 +273,41 @@ func (m *Layer) cleanup() {
 	m.freeKilledKeys()
 }
 
-// feed is feedTriggers: the text is processed as if the game sent it, line by line, through the
-// Mudlet triggers, and shown. A leading newline ends the current line, as from the game.
-func (m *Layer) feed(text, world string) {
+// feed is feedTriggers: data, in the server encoding, is decoded as game text is (the charset,
+// then ANSI with TBuffer's colour state carried between feeds) and processed line by line through
+// the Mudlet triggers, and shown. An escape sequence the data leaves open ends with it; text after
+// the last newline waits for the next feed to finish its line, unless a CR ends the data (it
+// flushes the line, as cTelnet's posting timer does). A leading newline ends the current line.
+func (m *Layer) feed(data []byte, world string) {
+	dec := m.charset().NewDecoder()
+	text := string(dec.Decode(data)) + string(dec.Flush())
+	flush := strings.HasSuffix(text, "\r")
 	text = strings.ReplaceAll(text, "\r", "")
 	parts := strings.Split(text, "\n")
+	ad := m.ansiDecoder()
 	for i, p := range parts {
-		if p == "" && (i == 0 || i == len(parts)-1) {
+		last := i == len(parts)-1
+		var spans []proto.Span
+		if p != "" {
+			for _, l := range ad.Decode(p).Lines {
+				spans = append(spans, SpansOfLine(l)...)
+			}
+		}
+		pend := m.feedPend
+		if pend != nil {
+			spans = append(pend, spans...)
+			m.feedPend = nil
+		}
+		if last && !flush {
+			if len(spans) > 0 {
+				m.feedPend = spans
+			}
 			continue
 		}
-		_, _ = m.commit([]proto.Span{{S: p}}, false, world)
+		if p == "" && pend == nil && (i == 0 || last) {
+			continue
+		}
+		_, _ = m.commit(spans, false, world)
 	}
 	m.emit()
 }

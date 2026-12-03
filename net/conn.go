@@ -4,6 +4,7 @@
 package net
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -69,7 +70,9 @@ type Conn struct {
 	events chan Event
 	raw    bool
 
-	carry []byte // an incomplete multibyte sequence from the last read
+	dec    *TextDecoder // the text decoder for the charset in force (reader goroutine, or Loopback.Feed)
+	sink   func(Event)  // where events go: the channel, or a Loopback's callback
+	byLine bool         // Text is handed over a line at a time (Loopback)
 
 	runMu   sync.Mutex    // guards running, exited and started
 	running bool          // the reader goroutine is alive
@@ -77,6 +80,11 @@ type Conn struct {
 	started bool          // the initial negotiation offers have been sent
 	pausing atomic.Bool   // Pause asked the reader to stop
 	closing atomic.Bool
+
+	// network latency (Mudlet's networkLatencyTime): sentAt is when the write being timed was made
+	// (UnixNano, 0 when none is), latency the last measured reply time in ns
+	sentAt  atomic.Int64
+	latency atomic.Int64
 
 	closeOnce sync.Once
 	wmu       sync.Mutex
@@ -96,6 +104,7 @@ func newConn(rwc io.ReadWriteCloser, o Options) *Conn {
 		env = telnet.NewEnv()
 	}
 	c := &Conn{rwc: rwc, env: env, events: make(chan Event, 256), raw: o.Raw}
+	c.sink = func(e Event) { c.events <- e }
 	c.m = telnet.NewMachine(rwc, env, handlers(o))
 	if o.Tap != nil {
 		c.m.SetTap(o.Tap)
@@ -153,16 +162,60 @@ func (c *Conn) Events() <-chan Event { return c.events }
 func (c *Conn) Env() *telnet.Env { return c.env }
 
 func (c *Conn) emit(e telnet.Event) {
+	if t, ok := e.(telnet.Text); ok && c.byLine {
+		// one event per line, each decoded when it is handed over: a handler that changes the
+		// charset on a line changes how the rest of the read decodes (Loopback)
+		data := t.Data
+		for len(data) > 0 {
+			n := bytes.IndexByte(data, '\n') + 1
+			if n == 0 {
+				n = len(data)
+			}
+			if out := c.decodeText(data[:n]); len(out) > 0 {
+				c.sink(telnet.Text{Data: out})
+			}
+			data = data[n:]
+		}
+		return
+	}
 	if t, ok := e.(telnet.Text); ok {
-		u := c.env.Snapshot().UTF8
-		var out []byte
-		out, c.carry = decode(u, c.carry, t.Data)
+		out := c.decodeText(t.Data)
 		if len(out) == 0 {
 			return
 		}
 		e = telnet.Text{Data: out}
+	} else if _, ok := e.(telnet.Prompt); ok && c.dec != nil && c.dec.Pending() {
+		// GA/EOR ends the prompt: a character it cuts short cannot be finished by what follows
+		c.sink(telnet.Text{Data: c.dec.Flush()})
 	}
-	c.events <- e
+	c.sink(e)
+}
+
+// decodeText decodes text with the charset in force now. When the charset has changed since the
+// last text, a character the old one left incomplete is ended as U+FFFD first: its bytes are
+// never paired with bytes in the new charset.
+func (c *Conn) decodeText(data []byte) []byte {
+	var pre []byte
+	if cs := EnvCharset(c.env); c.dec == nil || c.dec.cs != cs {
+		if c.dec != nil {
+			pre = c.dec.Flush()
+		}
+		c.dec = cs.NewDecoder()
+	}
+	c.dec.Latin1Fallback = !c.env.Snapshot().StrictCharset
+	out := c.dec.Decode(data)
+	if len(pre) > 0 {
+		out = append(pre, out...)
+	}
+	return out
+}
+
+// pendingText is the incomplete character the decoder holds (a handoff carries it over).
+func (c *Conn) pendingText() []byte {
+	if c.dec == nil {
+		return nil
+	}
+	return append([]byte(nil), c.dec.carry...)
 }
 
 func isTimeout(err error) bool {
@@ -185,6 +238,9 @@ func (c *Conn) run(exited chan struct{}) {
 	for {
 		n, rerr := c.rwc.Read(buf)
 		if n > 0 {
+			if at := c.sentAt.Swap(0); at != 0 {
+				c.latency.Store(time.Now().UnixNano() - at)
+			}
 			if c.raw {
 				c.emit(telnet.Text{Data: append([]byte(nil), buf[:n]...)})
 			} else if ferr := c.m.Feed(buf[:n], c.emit); ferr != nil {
@@ -226,7 +282,8 @@ func (c *Conn) SendLine(s string) error {
 
 // Write sends text unmodified except for charset encoding and IAC escaping.
 func (c *Conn) Write(s string) error {
-	b := encode(c.env.Snapshot().UTF8, s)
+	b := c.charset().EncodeLossy(s)
+	c.sentAt.CompareAndSwap(0, time.Now().UnixNano()) // time the reply (Latency)
 	if c.raw {
 		_, err := c.rwc.Write(b)
 		return err
@@ -344,3 +401,8 @@ func (c *Conn) SetTap(t telnet.Tap) { c.m.SetTap(t) }
 
 // OptionStates lists the telnet options' negotiated states.
 func (c *Conn) OptionStates() []telnet.OptionState { return c.m.States() }
+
+// Latency is how long the game took to answer the last timed write: the time from a write made
+// while none was being timed to the next data read (Mudlet's getNetworkLatency). 0 before any
+// measurement. Safe from any goroutine.
+func (c *Conn) Latency() time.Duration { return time.Duration(c.latency.Load()) }

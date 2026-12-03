@@ -993,6 +993,14 @@ L1 names are **proposed** spellings; where a binding already exists its current 
   wrapping at its own width), `max` (the line cap) and the new `stamps`/`times` props
   (03, "ui"), which `wpmu.ui.mount` gives Lua and JS too. TF has no console widget; its `/visual`
   output keeps its own wrap, so no TF surface is proposed.
+- The session group is thin wrappers over the session capability (03, "session: charset, offline
+  feed, latency"): `getServerEncoding`, `getServerEncodingsList`, `setServerEncoding` over
+  `Session.Charset`/`SetCharset` and `net.Charsets`; `feedTelnet` over `Session.Feed` (a
+  `net.Loopback` through the client's own line path) with `telnet.ParseCodes`; `disconnect` over
+  `Session.Disconnect`; `getCharacterName` and `getNetworkLatency` over the session's world and
+  `net.Conn.Latency`. They reach the client through `lua.SessionHost`, the same interface behind
+  `wpmu.session` in Lua and (as `js.SessionHost`) in JS. `feedTriggers` transcodes with
+  `net.Charset` and decodes with `line.Decoder`, as game text is.
 
 ---
 
