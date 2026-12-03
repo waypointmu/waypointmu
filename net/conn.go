@@ -69,7 +69,8 @@ type Conn struct {
 	events chan Event
 	raw    bool
 
-	carry []byte // an incomplete multibyte sequence from the last read
+	dec  *TextDecoder // the text decoder for the charset in force (reader goroutine, or Loopback.Feed)
+	sink func(Event)  // where events go: the channel, or a Loopback's callback
 
 	runMu   sync.Mutex    // guards running, exited and started
 	running bool          // the reader goroutine is alive
@@ -96,6 +97,7 @@ func newConn(rwc io.ReadWriteCloser, o Options) *Conn {
 		env = telnet.NewEnv()
 	}
 	c := &Conn{rwc: rwc, env: env, events: make(chan Event, 256), raw: o.Raw}
+	c.sink = func(e Event) { c.events <- e }
 	c.m = telnet.NewMachine(rwc, env, handlers(o))
 	if o.Tap != nil {
 		c.m.SetTap(o.Tap)
@@ -154,15 +156,40 @@ func (c *Conn) Env() *telnet.Env { return c.env }
 
 func (c *Conn) emit(e telnet.Event) {
 	if t, ok := e.(telnet.Text); ok {
-		u := c.env.Snapshot().UTF8
-		var out []byte
-		out, c.carry = decode(u, c.carry, t.Data)
+		out := c.decodeText(t.Data)
 		if len(out) == 0 {
 			return
 		}
 		e = telnet.Text{Data: out}
 	}
-	c.events <- e
+	c.sink(e)
+}
+
+// decodeText decodes text with the charset in force now. When the charset has changed since the
+// last text, a character the old one left incomplete is ended as U+FFFD first: its bytes are
+// never paired with bytes in the new charset.
+func (c *Conn) decodeText(data []byte) []byte {
+	var pre []byte
+	if cs := EnvCharset(c.env); c.dec == nil || c.dec.cs != cs {
+		if c.dec != nil {
+			pre = c.dec.Flush()
+		}
+		c.dec = cs.NewDecoder()
+	}
+	c.dec.Latin1Fallback = !c.env.Snapshot().StrictCharset
+	out := c.dec.Decode(data)
+	if len(pre) > 0 {
+		out = append(pre, out...)
+	}
+	return out
+}
+
+// pendingText is the incomplete character the decoder holds (a handoff carries it over).
+func (c *Conn) pendingText() []byte {
+	if c.dec == nil {
+		return nil
+	}
+	return append([]byte(nil), c.dec.carry...)
 }
 
 func isTimeout(err error) bool {
@@ -226,7 +253,7 @@ func (c *Conn) SendLine(s string) error {
 
 // Write sends text unmodified except for charset encoding and IAC escaping.
 func (c *Conn) Write(s string) error {
-	b := encode(c.env.Snapshot().UTF8, s)
+	b := c.charset().EncodeLossy(s)
 	if c.raw {
 		_, err := c.rwc.Write(b)
 		return err

@@ -46,6 +46,7 @@ type EnvState struct {
 	Cols    int    `json:"cols"`
 	Rows    int    `json:"rows"`
 	TLS     bool   `json:"tls,omitempty"`
+	Strict  bool   `json:"strict,omitempty"` // EnvInfo.StrictCharset
 }
 
 // HandoffState is everything about a live connection except the socket (and
@@ -151,8 +152,8 @@ func (c *Conn) Export() (st HandoffState, tlsState []byte, f *os.File, err error
 	}
 	e := c.env.Snapshot()
 	st = HandoffState{
-		V: HandoffStateVersion, Telnet: c.m.Snapshot(), Carry: append([]byte(nil), c.carry...),
-		Env: EnvState{UTF8: e.UTF8, Charset: e.Charset, Cols: e.Cols, Rows: e.Rows, TLS: e.TLS},
+		V: HandoffStateVersion, Telnet: c.m.Snapshot(), Carry: c.pendingText(),
+		Env: EnvState{UTF8: e.UTF8, Charset: e.Charset, Cols: e.Cols, Rows: e.Rows, TLS: e.TLS, Strict: e.StrictCharset},
 	}
 	return st, tlsState, f, nil
 }
@@ -228,6 +229,7 @@ func Adopt(st HandoffState, tlsState []byte, f *os.File, o Options, tlsCfg *tls.
 	}
 	env.Do(func(e *telnet.EnvInfo) {
 		e.UTF8, e.Charset, e.Cols, e.Rows, e.TLS = st.Env.UTF8, st.Env.Charset, st.Env.Cols, st.Env.Rows, st.Env.TLS
+		e.StrictCharset = st.Env.Strict
 	})
 	o.Env = env
 	c := newConn(rwc, o)
@@ -235,7 +237,10 @@ func Adopt(st HandoffState, tlsState []byte, f *os.File, o Options, tlsCfg *tls.
 		nc.Close()
 		return nil, err
 	}
-	c.carry = append([]byte(nil), st.Carry...)
+	if len(st.Carry) > 0 {
+		c.dec = EnvCharset(env).NewDecoder()
+		c.dec.carry = append([]byte(nil), st.Carry...)
+	}
 	c.started = true // the offers were made by the old process
 	return c, nil
 }

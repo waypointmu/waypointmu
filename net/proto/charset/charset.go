@@ -30,16 +30,40 @@ func (*H) Policy() telnet.Policy {
 }
 func (*H) OnNegotiate(s *telnet.Session, side telnet.Side, on bool) {}
 
-// Choose picks a charset from a server offer.
-func Choose(offer []string) string {
-	for _, want := range []string{"UTF-8", "ISO-8859-1", "US-ASCII"} {
-		for _, o := range offer {
-			if strings.EqualFold(o, want) {
-				return o
-			}
+// Lookup maps a charset name a server offers onto the canonical name of a charset the connection
+// can decode ("" when it cannot). The net package sets it (it owns the charsets); nil knows only
+// UTF-8, ISO-8859-1 and US-ASCII.
+var Lookup func(name string) string
+
+func lookup(name string) string {
+	if Lookup != nil {
+		return Lookup(name)
+	}
+	for _, k := range []string{"UTF-8", "ISO-8859-1", "US-ASCII"} {
+		if strings.EqualFold(name, k) {
+			return k
 		}
 	}
 	return ""
+}
+
+// Choose picks a charset from a server offer, as Mudlet does (RFC 2066 leaves the choice to the
+// client): the charset in use when it is on offer, else the first one offered that the connection
+// can decode. It returns the name as offered (for the ACCEPTED reply) and its canonical name.
+func Choose(offer []string, current string) (offered, canonical string) {
+	for _, o := range offer {
+		c := lookup(o)
+		if c == "" {
+			continue
+		}
+		if offered == "" {
+			offered, canonical = o, c
+		}
+		if strings.EqualFold(c, current) {
+			return o, c
+		}
+	}
+	return offered, canonical
 }
 
 func (*H) OnSubneg(s *telnet.Session, data []byte) bool {
@@ -58,21 +82,13 @@ func (*H) OnSubneg(s *telnet.Session, data []byte) bool {
 		}
 		sep := rest[0]
 		offer := strings.Split(string(rest[1:]), string(sep))
-		c := Choose(offer)
+		c, name := Choose(offer, s.Env().Snapshot().Charset)
 		if c == "" {
 			s.Subneg(telnet.OptCharset, []byte{rejected})
 			return true
 		}
 		s.Subneg(telnet.OptCharset, append([]byte{accepted}, c...))
-		name := "ISO-8859-1"
-		s.Env().Do(func(e *telnet.EnvInfo) {
-			if strings.EqualFold(c, "UTF-8") {
-				e.UTF8, e.Charset = true, "UTF-8"
-				name = "UTF-8"
-			} else {
-				e.UTF8, e.Charset = false, "ISO-8859-1"
-			}
-		})
+		s.Env().Do(func(e *telnet.EnvInfo) { e.Charset, e.UTF8 = name, name == "UTF-8" })
 		// tell the client: what the input bar offers (emoji) depends on it (docs/design/18, A1)
 		s.Emit(telnet.Message{Proto: "charset", Name: name})
 	}

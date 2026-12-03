@@ -148,12 +148,15 @@ type EnvInfo struct {
 	ClientName string // advertised first in TTYPE cycling
 	ClientVer  string
 	Cols, Rows int
-	UTF8       bool
-	Charset    string // "UTF-8" or "ISO-8859-1"
-	Color256   bool
-	TrueColor  bool
-	TLS        bool
-	Extra      map[string]string
+	UTF8       bool   // Charset is UTF-8
+	Charset    string // the charset's canonical name (net.Charsets: "UTF-8", "ISO-8859-1", "CP437", ...)
+	// StrictCharset: the charset was chosen at run time (net.Conn.SetCharset), so bytes that are
+	// not valid in it are U+FFFD; otherwise UTF-8 reads such a byte as Latin-1.
+	StrictCharset bool
+	Color256      bool
+	TrueColor     bool
+	TLS           bool
+	Extra         map[string]string
 }
 
 // Env is a shared, lock-protected EnvInfo.
