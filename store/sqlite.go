@@ -29,9 +29,18 @@ func Open(path string) (DB, error) {
 	return &sqlDB{db}, nil
 }
 
-func (s *sqlDB) Exec(q string, args ...any) (Result, error) { return s.db.Exec(q, args...) }
-func (s *sqlDB) Query(q string, args ...any) (*Rows, error) { return s.db.Query(q, args...) }
-func (s *sqlDB) Close() error                               { return s.db.Close() }
+// Exec and Query report SQLite's own message for a failed statement (Error).
+func (s *sqlDB) Exec(q string, args ...any) (Result, error) {
+	r, err := s.db.Exec(q, args...)
+	return r, sqlError(err)
+}
+
+func (s *sqlDB) Query(q string, args ...any) (*Rows, error) {
+	r, err := s.db.Query(q, args...)
+	return r, sqlError(err)
+}
+
+func (s *sqlDB) Close() error { return s.db.Close() }
 
 type sqlKV struct {
 	s     *sqlDB
