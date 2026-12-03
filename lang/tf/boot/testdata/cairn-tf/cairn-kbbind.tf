@@ -5,24 +5,41 @@
 ;;;; /bind in your own startup file, which loads after this one. They use only keys TinyFugue's own
 ;;;; library leaves free, and no function keys.
 ;;;;
-;;;; Loaded by cairn-tf after tf-lib's stdlib.tf (TF's own kbbind.tf) and before the user's
-;;;; startup files, so it takes only keys TF leaves free and the user's files win.
+;;;; Loaded by cairn-tf (stdlib.wpmu-tui.tf) after tf-lib's stdlib.tf (TF's own kbbind.tf) and
+;;;; before the user's startup files, so it takes only keys TF leaves free and the user's files win.
+;;;; The program has built-in fallbacks for a few of these (Esc Esc, and ^X^X, ^Xx, ^Xw and ^O when
+;;;; this file is not loaded); these bindings take those keys over when it is.
 ;;;;
 ;;;; Overlaps with TinyFugue's optional keymaps (neither is loaded by default; if you /load one
 ;;;; after this file, its bindings win):
-;;;;   kb-emacs.tf binds ^X1 and ^X2 (/visual off and on): ^X? and then the digit still reach
+;;;;   kb-emacs.tf binds ^X1 and ^X2 (/visual off and on): ^X/ and then the digit still reach
 ;;;;     every panel.
-;;;;   kbregion.tf binds ^X^X (exchange point and mark): ^Xw goes to the world's input as well.
+;;;;   kbregion.tf binds ^X^X (exchange point and mark) and ^Xx (cut the region): Esc Esc still
+;;;;     goes back to the world's input.
 
+;;; next and previous: ^Xn and ^Xp, with ^O and ^Xo (next) and ^XO (previous) as alternatives
+/def -b'^Xn'     = /winnav next
+/def -b'^Xp'     = /winnav prev
 /def -b'^O'      = /winnav next
 /def -b'^Xo'     = /winnav next
 /def -b'^XO'     = /winnav prev
-/def -b'^X0'     = /winnav close
+
+;;; back to the world's input
+/def -b'^Xx'     = /winnav world
 /def -b'^X^X'    = /winnav world
-/def -i -b'^Xw' = /winnav world
-/def -b'^X?'     = /winnav hints
+
+/def -b'^X0'     = /winnav close
+/def -b'^X/'     = /winnav numbers
+/def -b'^X?'     = /winnav numbers
 /def -b'^Xf'     = /winnav focus toggle
 /def -b'^Xz'     = /winnav zoom
+/def -b'^Xw'     = /winnav mode
+/def -b'^Xm'     = /winnav menu
+
+;;; resize the focused panel a step at a time
+/def -b'^X-'     = /winnav resize -step
+/def -b'^X+'     = /winnav resize +step
+/def -b'^X='     = /winnav resize +step
 
 /def -b'^X^[[A'  = /winnav up
 /def -b'^X^[[B'  = /winnav down

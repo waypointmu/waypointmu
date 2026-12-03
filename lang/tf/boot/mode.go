@@ -99,7 +99,7 @@ func (m Mode) Banner() []string {
 		var what string
 		switch {
 		case m.Safe:
-			what = "safe mode: no libraries, no startup files, no extensions; only the saved worlds are loaded"
+			what = "no libraries, no startup files, no extensions; only the saved worlds are loaded"
 		default:
 			var p []string
 			if m.NoStdlib {

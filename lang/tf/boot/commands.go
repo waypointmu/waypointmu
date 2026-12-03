@@ -283,7 +283,7 @@ func (b *Boot) cmdState(args string) {
 			if cur != v.Value {
 				note = "  (this session: " + cur + ")"
 			}
-			b.h.Echo(fmt.Sprintf("%% %-38s %-7s %s = %s%s", v.Name, v.Section, strings.Join(v.Path, "."), v.Value, note))
+			b.h.Echo(fmt.Sprintf("%% %s = %s  [%s]%s", v.Name, v.Value, v.Section, note))
 		}
 		b.h.Echo("% " + b.led.Path())
 	case "get":

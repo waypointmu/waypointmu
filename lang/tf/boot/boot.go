@@ -525,7 +525,11 @@ func (b *Boot) offer(needs []pkg.Need, macro string) {
 					}
 					b.setLib(m.Need.ID, func(l *ledger.Lib) { l.Decision, l.DeclinedRange = ledger.Declined, rng })
 				}
-				b.h.Echo("% Not downloaded; `/lib install " + got + "` fetches them later.")
+				them := "them"
+				if len(miss) == 1 {
+					them = "it"
+				}
+				b.h.Echo("% Not downloaded; `/lib install " + got + "` fetches " + them + " later.")
 				b.end(boot, macro, "declined "+got)
 				return
 			}
@@ -744,7 +748,7 @@ func newer(a, b string) bool {
 	}
 	vb, err := pkg.ParseVersion(b)
 	if err != nil {
-		return b == ""
+		return false // an unknown installed version (a development or bundled copy) is never "older"
 	}
 	return va.Compare(vb) > 0
 }
