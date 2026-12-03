@@ -91,14 +91,16 @@ func (m *Layer) installBase() {
 		return 1
 	})
 
-	// debug: getinfo, traceback and getlocal only.
+	// debug: getinfo, traceback, getlocal and getmetatable always (Mudlet's library uses them);
+	// the reflection functions only while lua_debug_reflection is on (reflect.go).
 	glua.OpenDebug(L)
 	g := m.r.RawGlobals()
 	if full, ok := g.RawGetString("debug").(*glua.LTable); ok {
 		d := L.NewTable()
-		for _, k := range []string{"getinfo", "traceback", "getlocal"} {
+		for _, k := range []string{"getinfo", "traceback", "getlocal", "getmetatable"} {
 			d.RawSetString(k, full.RawGetString(k))
 		}
+		m.debugReflection(d, full)
 		d.RawSetString("traceback", L.NewFunction(traceback))
 		// gopher-lua's getinfo has no short_src; Lua 5.1's has, and Mudlet's code and specs build
 		// "file:line: " prefixes from it.

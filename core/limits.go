@@ -40,13 +40,18 @@ type ScriptLimits struct {
 	BreachMax    int      `json:"script_breach_max,omitempty"`
 	BreachWindow Duration `json:"script_breach_window,omitempty"`
 	// MudletMaxWindows: Mudlet windows (labels, miniconsoles, gauges, user windows, command lines...)
-	// a world may have at once (default 500).
+	// a world may have at once (default 1000).
 	MudletMaxWindows int `json:"mudlet_max_windows,omitempty"`
 	// MudletMaxNodes: UI elements a world's Mudlet windows may hold in all, Geyser's containers and
-	// toolbar buttons included (default 5000).
+	// toolbar buttons included (default 5000; the windows count too).
 	MudletMaxNodes int `json:"mudlet_max_nodes,omitempty"`
 	// MudletUIRate: changes to Mudlet windows per second (default 20000); calls over it fail.
 	MudletUIRate int `json:"mudlet_ui_rate,omitempty"`
+	// LuaDebugReflection allows the Mudlet layer's debug reflection functions (debug.getupvalue,
+	// setupvalue, setlocal, getfenv, setfenv, setmetatable, getregistry, sethook, gethook): they
+	// read and change other functions' captured variables in the world's shared Lua state, across
+	// packages (docs/design/06-preferences-security.md). Default off.
+	LuaDebugReflection Switch `json:"lua_debug_reflection,omitempty"`
 }
 
 // DefaultScriptLimits returns the owner-approved defaults.
@@ -62,9 +67,10 @@ func DefaultScriptLimits() ScriptLimits {
 		SendRate:           50,
 		BreachMax:          3,
 		BreachWindow:       Duration(60 * time.Second),
-		MudletMaxWindows:   500,
+		MudletMaxWindows:   1000,
 		MudletMaxNodes:     5000,
 		MudletUIRate:       20000,
+		LuaDebugReflection: SwitchOff,
 	}
 }
 
@@ -109,6 +115,9 @@ func (l ScriptLimits) Merge(o ScriptLimits) ScriptLimits {
 	}
 	if o.MudletUIRate != 0 {
 		l.MudletUIRate = o.MudletUIRate
+	}
+	if o.LuaDebugReflection != 0 {
+		l.LuaDebugReflection = o.LuaDebugReflection
 	}
 	return l
 }
@@ -230,6 +239,12 @@ func (l *ScriptLimits) Set(name, value string) error {
 		return count(func(n int64) { l.MudletMaxNodes = int(min(n, math.MaxInt32)) })
 	case "mudlet_ui_rate":
 		return count(func(n int64) { l.MudletUIRate = int(min(n, math.MaxInt32)) })
+	case "lua_debug_reflection":
+		sw, err := ParseSwitch(value)
+		if err == nil {
+			l.LuaDebugReflection = sw
+		}
+		return err
 	}
 	return fmt.Errorf("unknown script limit %q", name)
 }
@@ -239,7 +254,7 @@ var ScriptLimitNames = []string{
 	"script_soft_deadline", "script_deadline", "script_alias_deadline", "script_load_deadline",
 	"script_memory", "script_memory_ext", "lua_max_instructions", "script_send_rate",
 	"script_breach_max", "script_breach_window",
-	"mudlet_max_windows", "mudlet_max_nodes", "mudlet_ui_rate",
+	"mudlet_max_windows", "mudlet_max_nodes", "mudlet_ui_rate", "lua_debug_reflection",
 }
 
 // Get formats one setting as Set accepts it.
@@ -271,6 +286,8 @@ func (l ScriptLimits) Get(name string) (string, bool) {
 		return strconv.Itoa(l.MudletMaxNodes), true
 	case "mudlet_ui_rate":
 		return strconv.Itoa(l.MudletUIRate), true
+	case "lua_debug_reflection":
+		return l.LuaDebugReflection.String(), true
 	}
 	return "", false
 }
@@ -355,6 +372,53 @@ func (s Size) MarshalText() ([]byte, error) { return []byte(s.String()), nil }
 
 func (s *Size) UnmarshalText(b []byte) error {
 	v, err := ParseSize(string(b))
+	if err == nil {
+		*s = v
+	}
+	return err
+}
+
+// Switch is an on/off setting that can also be unset (zero: inherit in Merge, the default in
+// WithDefaults). It reads and writes "on" and "off" (TF's flags: 1/0, true/false, yes/no too).
+type Switch int8
+
+// The values of a Switch.
+const (
+	SwitchInherit Switch = iota
+	SwitchOff
+	SwitchOn
+)
+
+// On reports whether the switch is on.
+func (s Switch) On() bool { return s == SwitchOn }
+
+// ParseSwitch reads on/off ("" is inherit).
+func ParseSwitch(v string) (Switch, error) {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "":
+		return SwitchInherit, nil
+	case "on", "1", "true", "yes":
+		return SwitchOn, nil
+	case "off", "0", "false", "no":
+		return SwitchOff, nil
+	}
+	return 0, fmt.Errorf("%q is not on or off", v)
+}
+
+func (s Switch) String() string {
+	switch s {
+	case SwitchOn:
+		return "on"
+	case SwitchOff:
+		return "off"
+	}
+	return ""
+}
+
+func (s Switch) MarshalText() ([]byte, error) { return []byte(s.String()), nil }
+
+func (s *Switch) UnmarshalText(b []byte) error {
+	v, err := ParseSwitch(string(b))
 	if err == nil {
 		*s = v
 	}

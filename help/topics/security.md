@@ -67,9 +67,10 @@ Every call into Lua or JavaScript (a trigger, a handler, a timer tick, loading a
 | `lua_max_instructions` | 50000000 | Lua instructions in one call |
 | `script_breach_max` | 3 | hard breaches before a JavaScript script is switched off... |
 | `script_breach_window` | 60s | ...within this time |
-| `mudlet_max_windows` | 500 | Mudlet windows a world may have |
+| `mudlet_max_windows` | 1000 | Mudlet windows a world may have |
 | `mudlet_max_nodes` | 5000 | elements in a world's Mudlet windows |
-| `mudlet_ui_rate` | 20000 | changes to Mudlet windows per second |
+| `mudlet_ui_rate` | 20000 | changes to Mudlet windows per second (not counted while a package installs or loads) |
+| `lua_debug_reflection` | off | Mudlet Lua's debug reflection functions (`debug.getupvalue`, `setupvalue`, `setlocal`, `getfenv`, `setfenv`, `setmetatable`): with them one package can read and change another's variables in the world's shared Lua state. Turn on only for a package you trust that needs them |
 
 Times are written like `250ms`, `2s` or `1m` (a bare number is milliseconds); sizes like `64M` or `1G`.
 

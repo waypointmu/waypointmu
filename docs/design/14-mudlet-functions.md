@@ -499,17 +499,21 @@ Mudlet UIs get their own caps, higher than a game package's, in `core.ScriptLimi
 
 | Setting | Default | Counts |
 |---|---|---|
-| `mudlet_max_windows` | 500 | labels, miniconsoles, gauges' labels, user windows, buffers, command lines, scroll boxes, text edits |
+| `mudlet_max_windows` | 1000 | labels, miniconsoles, gauges' labels, user windows, buffers, command lines, scroll boxes, text edits |
 | `mudlet_max_nodes` | 5000 | the windows plus Geyser's objects that are not windows (containers, boxes) and toolbar buttons |
 | `mudlet_ui_rate` | 20000 a second | changes to Mudlet windows |
 
 A call over a limit fails with a Lua error naming it and the setting ("createLabel: this world has
-500 Mudlet windows (mudlet_max_windows); /worldset ev mudlet_max_windows=1000 to raise it");
+1000 Mudlet windows (mudlet_max_windows); /worldset ev mudlet_max_windows=2000 to raise it");
 `script_breach_max` hits within `script_breach_window` (3 in 60 s) turn the world's Mudlet scripts
 off with a notice until `/lua_reload`. The rate default is 20000, not the 2000 first suggested: a
 Geyser UI's start-up (Adjustable.Container and its labels) makes thousands of changes in one call,
 and Mudlet's own spec files went over 2000. Popular UIs measured in the live check: EMCOChat 15-16
-windows, GUIFlex 39, achaea-fancy-gui 36, ThresholdUI 3.
+windows, GUIFlex 39, achaea-fancy-gui 36, ThresholdUI 3. The window default was raised from 500
+to 1000 (owner ruling), and `mudlet_ui_rate` is not counted while a package installs, loads (its
+scripts run) or runs its `sysLoadEvent`, at start or later: a package builds its whole UI then,
+which is not the runaway the rate stops (the window and node caps still apply). Counting resumes
+with a fresh second afterwards (`Layer.uiRateExempt`, limits.go).
 
 ### Not done
 

@@ -158,6 +158,9 @@ func runSpecFile(t testing.TB, file string) []specResult {
 		o.Limits = func() UILimits {
 			l := UILimitsFrom(core.ScriptLimits{})
 			l.Rate = math.MaxInt32
+			// Mudlet's own specs read and set upvalues (debug.getupvalue, setupvalue): their test
+			// profile has the reflection functions, so the harness turns lua_debug_reflection on
+			l.DebugReflection = true
 			return l
 		}
 	}

@@ -23,13 +23,15 @@ type UILimits struct {
 	Rate         int // changes per second
 	BreachMax    int
 	BreachWindow time.Duration
+	// DebugReflection allows debug's reflection functions (lua_debug_reflection; reflect.go).
+	DebugReflection bool
 }
 
 // UILimitsFrom takes the Mudlet UI limits out of a world's script limits.
 func UILimitsFrom(l core.ScriptLimits) UILimits {
 	l = l.WithDefaults()
 	return UILimits{MaxWindows: l.MudletMaxWindows, MaxNodes: l.MudletMaxNodes, Rate: l.MudletUIRate,
-		BreachMax: l.BreachMax, BreachWindow: time.Duration(l.BreachWindow)}
+		BreachMax: l.BreachMax, BreachWindow: time.Duration(l.BreachWindow), DebugReflection: l.LuaDebugReflection.On()}
 }
 
 type limiter struct {
@@ -37,6 +39,27 @@ type limiter struct {
 	changes  int
 	breaches []float64
 	off      bool
+	exempt   int // > 0: a package is loading or running its sysLoadEvent; mudlet_ui_rate is not counted
+}
+
+// uiRateExempt stops counting mudlet_ui_rate until the returned function is called: while a
+// package installs, loads (its scripts run) or runs its sysLoadEvent, it builds its whole UI at
+// once, which is not the runaway the rate is there to stop (owner ruling). Windows and elements
+// still count against mudlet_max_windows and mudlet_max_nodes. Counting resumes with a fresh
+// one-second window.
+func (m *Layer) uiRateExempt() func() {
+	m.lim.exempt++
+	done := false
+	return func() {
+		if done {
+			return
+		}
+		done = true
+		m.lim.exempt--
+		if m.lim.exempt == 0 {
+			m.lim.second, m.lim.changes = m.r.Now(), 0
+		}
+	}
 }
 
 func (m *Layer) limits() UILimits {
@@ -127,7 +150,7 @@ func (m *Layer) checkWindowLimit(fname string) {
 
 // uiChange counts one change to the windows against mudlet_ui_rate.
 func (m *Layer) uiChange() {
-	if !m.r.Running() {
+	if !m.r.Running() || m.lim.exempt > 0 {
 		return
 	}
 	now := m.r.Now()
