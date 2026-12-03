@@ -56,8 +56,10 @@ type mwin struct {
 	clickthrough bool
 	tip          string
 	cursor       string
-	image        string // setBackgroundImage / setMovie
-	movie        bool   // image came from setMovie
+	image        string      // a console's setBackgroundImage
+	raster       *labelImage // a label's image in its content slot (labelimg.go)
+	svg          *labelImage // a label's SVG layer
+	mov          *labelMovie // a label's movie, kept once set
 	// accessibility (Mudlet 5.x): the name a screen reader says (setLabelAccessibleName; ""
 	// falls back to the text, then the tooltip), the role forced by setLabelAccessibleRole
 	// ("button", "text", or "" to decide by the click callbacks) and the live region
@@ -65,11 +67,11 @@ type mwin struct {
 	accName, accRole, live string
 	// SVG transforms of the label's image (setSvgRotation, setSvgShear, setSvgTint): drawn by
 	// the GUI, ignored by terminals
-	svgRot    float64
-	svgShear  [2]float64
-	svgTint   *qss.Color
-	cbs       map[string]*glua.LFunction // click, dblclick, release, move, wheel, enter, leave
-	linkStyle [2]string
+	svgRot   float64
+	svgShear [2]float64
+	svgTint  *qss.Color
+	cbs      map[string]*glua.LFunction // click, dblclick, release, move, wheel, enter, leave
+	links    qss.LinkStyler             // setLinkStyle (labelfns.go)
 
 	// consoles and the rest
 	bg         *qss.Color // setBackgroundColor
@@ -117,6 +119,7 @@ type winState struct {
 	mainFont  string
 	mainSize  int
 	mainBg    *qss.Color
+	mainImage string // setBackgroundImage on the main console (kept, not drawn)
 	toolbars  map[string]bool
 	dirty     bool
 	resized   [2]int // the last main window size raised as sysWindowResizeEvent
@@ -903,111 +906,6 @@ func (m *Layer) installWindows() {
 		}
 		return 4
 	})
-	m.fn("setBackgroundImage", func(L *glua.LState) int {
-		name := L.CheckString(1)
-		path := L.OptString(2, "")
-		w := m.win(name)
-		if isMain(name) {
-			m.markDirty()
-			return pushTrue(L)
-		}
-		if w == nil {
-			return notFound(L, name)
-		}
-		w.image = path
-		m.markDirty()
-		return pushTrue(L)
-	})
-	m.fn("resetBackgroundImage", func(L *glua.LState) int {
-		name := L.OptString(1, "")
-		if w := m.win(name); w != nil {
-			w.image, w.movie = "", false
-			m.markDirty()
-		} else if !isMain(name) {
-			return notFound(L, name)
-		}
-		return pushTrue(L)
-	})
-	// Animated images on labels show their first frame (the image); the movie controls answer
-	// true and change nothing else.
-	m.fn("setMovie", func(L *glua.LState) int {
-		name := L.CheckString(1)
-		w := m.win(name)
-		if w == nil || w.kind != kLabel {
-			return warn(L, false, "label '%s' not found", name)
-		}
-		w.image, w.movie = L.CheckString(2), true
-		m.markDirty()
-		return pushTrue(L)
-	})
-	for _, fn := range []string{"startMovie", "pauseMovie", "setMovieSpeed", "scaleMovie", "setMovieFrame"} {
-		fn := fn
-		m.fn(fn, func(L *glua.LState) int {
-			name := L.CheckString(1)
-			w := m.win(name)
-			if w == nil || w.kind != kLabel || w.image == "" {
-				return warn(L, false, "no movie for label '%s'", name)
-			}
-			return pushTrue(L)
-		})
-	}
-	m.fn("getImageSize", func(L *glua.LState) int {
-		// the engine does not decode images; front ends do
-		return warn(L, false, "getImageSize: image sizes are not known to WaypointMU's engine")
-	})
-
-	// ------------------------------------------------------------ labels
-	m.fn("setLabelStyleSheet", func(L *glua.LState) int {
-		name := strArg(L, "setLabelStyleSheet", 1, "label name")
-		sheet := strArg(L, "setLabelStyleSheet", 2, "stylesheet")
-		if name == "" {
-			return warn(L, false, "a label cannot have an empty string as its name")
-		}
-		w := m.win(name)
-		if w == nil || w.kind != kLabel {
-			return warn(L, false, "label name '%s' not found", name)
-		}
-		w.sheet, w.parsed = sheet, qss.Parse(sheet)
-		m.markDirty()
-		return pushTrue(L)
-	})
-	m.fn("getLabelStyleSheet", func(L *glua.LState) int {
-		name := L.CheckString(1)
-		w := m.win(name)
-		if w == nil || w.kind != kLabel {
-			return warn(L, false, "label '%s' not found", name)
-		}
-		L.Push(glua.LString(w.sheet))
-		return 1
-	})
-	m.fn("getLabelText", func(L *glua.LState) int {
-		name := L.CheckString(1)
-		w := m.win(name)
-		if w == nil || w.kind != kLabel {
-			return warn(L, false, "label '%s' not found", name)
-		}
-		L.Push(glua.LString(w.html))
-		return 1
-	})
-	m.fn("getLabelSizeHint", func(L *glua.LState) int {
-		name := L.CheckString(1)
-		w := m.win(name)
-		if w == nil || w.kind != kLabel {
-			return warn(L, false, "label '%s' not found", name)
-		}
-		cw, ch := m.fontMetrics(w.fontSize, w.font)
-		cols, rows := 0, max(len(w.rich.Lines), 1)
-		for _, l := range w.rich.Lines {
-			n := 0
-			for _, r := range l {
-				n += len([]rune(r.Text))
-			}
-			cols = max(cols, n)
-		}
-		L.Push(glua.LNumber(cols * cw))
-		L.Push(glua.LNumber(rows * ch))
-		return 2
-	})
 	for fn := range labelCallbacks {
 		fn := fn
 		m.fn(fn, func(L *glua.LState) int {
@@ -1035,85 +933,6 @@ func (m *Layer) installWindows() {
 			return pushTrue(L)
 		})
 	}
-	m.fn("setLabelToolTip", func(L *glua.LState) int {
-		name := L.CheckString(1)
-		w := m.win(name)
-		if w == nil || w.kind != kLabel {
-			return warn(L, false, "label '%s' not found", name)
-		}
-		w.tip = L.OptString(2, "")
-		m.markDirty()
-		return pushTrue(L)
-	})
-	m.fn("resetLabelToolTip", func(L *glua.LState) int {
-		if w := m.win(L.CheckString(1)); w != nil {
-			w.tip = ""
-			m.markDirty()
-		}
-		return pushTrue(L)
-	})
-	m.fn("getLabelToolTip", func(L *glua.LState) int {
-		w := m.win(L.CheckString(1))
-		if w == nil {
-			return notFound(L, L.CheckString(1))
-		}
-		L.Push(glua.LString(w.tip))
-		return 1
-	})
-	m.fn("setLabelCursor", func(L *glua.LState) int {
-		name := L.CheckString(1)
-		w := m.win(name)
-		if w == nil || w.kind != kLabel {
-			return warn(L, false, "label '%s' not found", name)
-		}
-		w.cursor = L.ToStringMeta(L.Get(2)).String()
-		return pushTrue(L)
-	})
-	m.fn("setLabelCustomCursor", func(L *glua.LState) int {
-		name := L.CheckString(1)
-		w := m.win(name)
-		if w == nil || w.kind != kLabel {
-			return warn(L, false, "label '%s' not found", name)
-		}
-		w.cursor = "custom"
-		return pushTrue(L)
-	})
-	clk := func(fn string, on bool) {
-		m.fn(fn, func(L *glua.LState) int {
-			name := L.CheckString(1)
-			w := m.win(name)
-			if w == nil || w.kind != kLabel {
-				return warn(L, false, "label '%s' not found", name)
-			}
-			w.clickthrough = on
-			m.markDirty()
-			return pushTrue(L)
-		})
-	}
-	clk("enableClickthrough", true)
-	clk("disableClickthrough", false)
-	m.fn("setLinkStyle", func(L *glua.LState) int {
-		w := m.win(L.CheckString(1))
-		if w == nil || w.kind != kLabel {
-			return warn(L, false, "label '%s' not found", L.CheckString(1))
-		}
-		w.linkStyle = [2]string{L.OptString(2, ""), L.OptString(3, "")}
-		return pushTrue(L)
-	})
-	for _, fn := range []string{"resetLinkStyle", "clearVisitedLinks"} {
-		fn := fn
-		m.fn(fn, func(L *glua.LState) int {
-			w := m.win(L.CheckString(1))
-			if w == nil || w.kind != kLabel {
-				return warn(L, false, "label '%s' not found", L.CheckString(1))
-			}
-			if fn == "resetLinkStyle" {
-				w.linkStyle = [2]string{}
-			}
-			return pushTrue(L)
-		})
-	}
-
 	// ------------------------------------------------------------ user windows
 	m.fn("setUserWindowTitle", func(L *glua.LState) int {
 		name := L.CheckString(1)

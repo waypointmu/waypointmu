@@ -107,9 +107,9 @@ func (m *Layer) installWindows5() {
 		switch {
 		case w.labelActsAsButton():
 			role = "button"
-		case w.movie:
+		case w.mov != nil && w.mov.shown:
 			role = "animation"
-		case w.image != "":
+		case w.raster != nil || w.svg != nil:
 			role = "graphic"
 		}
 		L.Push(glua.LString(role))

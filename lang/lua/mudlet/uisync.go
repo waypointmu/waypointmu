@@ -265,7 +265,7 @@ func (m *Layer) nodeOf(w *mwin) *ui.Node {
 			valign = "middle" // QLabel centres text vertically
 		}
 		n.Props["valign"] = valign
-		if img := w.image; img != "" {
+		if img := w.shownImage(); img != "" {
 			n.Props["image"] = img
 		} else if st.Image != "" {
 			n.Props["image"] = st.Image
@@ -412,12 +412,6 @@ func sameRun(a, b qss.Run) bool {
 		a.Strike == b.Strike && a.Link == b.Link
 }
 
-// setLabelText is echo(label, text): the label shows the text as Qt rich text.
-func (m *Layer) setLabelText(w *mwin, html string) {
-	w.html = html
-	w.rich = qss.ParseHTML(html)
-	m.markDirty()
-}
 
 // UIEvent delivers a widget event from the window manager to the Mudlet window it belongs to
 // (the host routes events of the layer's UIOwner here). Label events call the label's callback
