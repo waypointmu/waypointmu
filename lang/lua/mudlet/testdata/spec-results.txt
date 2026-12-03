@@ -283,7 +283,7 @@ pass	ConsoleEdges_spec.lua	Console edges editing the line a trigger matched keep
 pass	ConsoleEdges_spec.lua	Console edges editing the line a trigger matched keeps later capture groups aligned after replace() shortens an earlier named group
 pass	ConsoleEdges_spec.lua	Console edges insertLink() inside a trigger takes the current format only when asked to
 pass	ConsoleEdges_spec.lua	Console edges setTextFormat() on the main window sets the format the main console echoes with
-fail	ConsoleEdges_spec.lua	Console edges setTextFormat() on the main window reports a window it cannot find
+pass	ConsoleEdges_spec.lua	Console edges setTextFormat() on the main window reports a window it cannot find
 pass	ConsoleEdges_spec.lua	Console edges setLabelCustomCursor() sets a cursor image it can load
 fail	ConsoleEdges_spec.lua	Console edges setLabelCustomCursor() reports an empty label name
 fail	ConsoleEdges_spec.lua	Console edges setLabelCustomCursor() reports an empty cursor location
@@ -7010,8 +7010,8 @@ pass	UI_spec.lua	Tests UI functions label callback functions accept nil setLabel
 pass	UI_spec.lua	Tests UI functions label callback functions accept nil setLabelOnEnter accepts nil to clear callback
 pass	UI_spec.lua	Tests UI functions label callback functions accept nil setLabelOnLeave accepts nil to clear callback
 pass	UI_spec.lua	Tests UI functions label callback functions accept nil setLabelReleaseCallback accepts nil to clear callback
-fail	UI_spec.lua	Tests UI functions Tests isAnsiFgColor/isAnsiBgColor error handling isAnsiFgColor returns nil and a message for an out of range color code
-fail	UI_spec.lua	Tests UI functions Tests isAnsiFgColor/isAnsiBgColor error handling isAnsiBgColor returns nil and a message for an out of range color code
+pass	UI_spec.lua	Tests UI functions Tests isAnsiFgColor/isAnsiBgColor error handling isAnsiFgColor returns nil and a message for an out of range color code
+pass	UI_spec.lua	Tests UI functions Tests isAnsiFgColor/isAnsiBgColor error handling isAnsiBgColor returns nil and a message for an out of range color code
 pass	UI_spec.lua	Tests UI functions Tests isAnsiFgColor/isAnsiBgColor error handling isAnsiFgColor returns a boolean for a valid color code
 pass	UI_spec.lua	Tests UI functions Tests isAnsiFgColor/isAnsiBgColor error handling isAnsiBgColor returns a boolean for a valid color code
 pass	UI_spec.lua	Tests UI functions Tests enableScrolling/disableScrolling error handling enableScrolling returns nil and a message for the main window
@@ -7309,14 +7309,14 @@ fail	UI_spec.lua	Window and label state command line menu events and visibility 
 pass	UI_spec.lua	Window and label state setTextFormat sets the colours and attributes of following output
 pass	UI_spec.lua	Window and label state setTextFormat clamps colour components above 255
 pass	UI_spec.lua	Window and label state setTextFormat sets the optional strikeout, overline and reverse attributes
-fail	UI_spec.lua	Window and label state setTextFormat accepts an optional blink mode and reports it back
-fail	UI_spec.lua	Window and label state setTextFormat rejects an unknown blink mode
+pass	UI_spec.lua	Window and label state setTextFormat accepts an optional blink mode and reports it back
+pass	UI_spec.lua	Window and label state setTextFormat rejects an unknown blink mode
 pass	UI_spec.lua	Window and label state setTextFormat takes numbers as well as booleans for the attribute flags
 pass	UI_spec.lua	Window and label state setTextFormat hard-errors on a non-number colour component
 pass	UI_spec.lua	Window and label state setTextFormat hard-errors on a non-boolean attribute
 pass	UI_spec.lua	Window and label state setTextFormat hard-errors on a non-boolean optional attribute
-fail	UI_spec.lua	Window and label state setTextFormat hard-errors on a blink mode that is not a string
-fail	UI_spec.lua	Window and label state setTextFormat returns false and a message for an unknown window
+pass	UI_spec.lua	Window and label state setTextFormat hard-errors on a blink mode that is not a string
+pass	UI_spec.lua	Window and label state setTextFormat returns false and a message for an unknown window
 fail	UI_spec.lua	Window and label state command line colours setCommandForegroundColor and setCommandBackgroundColor accept a console
 fail	UI_spec.lua	Window and label state command line colours both reject a colour component outside 0-255
 fail	UI_spec.lua	Window and label state command line colours both report an unknown window
@@ -7597,7 +7597,7 @@ pass	UI_spec.lua	Colour getters and setTextFormat by window name take the main c
 fail	UI_spec.lua	Colour getters and setTextFormat by window name isAnsiFgColor and isAnsiBgColor answer for the main console's selection, not a mini console's
 fail	UI_spec.lua	Colour getters and setTextFormat by window name isAnsiFgColor and isAnsiBgColor match no palette entry for an RGB colour outside it
 pass	UI_spec.lua	Colour getters and setTextFormat by window name isAnsiFgColor and isAnsiBgColor refuse a selection past its line's end before the colour number
-fail	UI_spec.lua	Colour getters and setTextFormat by window name setTextFormat checks its arguments before it looks for the window
+pass	UI_spec.lua	Colour getters and setTextFormat by window name setTextFormat checks its arguments before it looks for the window
 fail	UI_spec.lua	isAnsiFgColor and isAnsiBgColor over the whole palette answers for every ANSI foreground colour, light variants first
 fail	UI_spec.lua	isAnsiFgColor and isAnsiBgColor over the whole palette answers for every ANSI background colour, light variants first
 fail	UI_spec.lua	isAnsiFgColor and isAnsiBgColor over the whole palette does not confuse a foreground colour with the background behind it
