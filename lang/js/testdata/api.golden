@@ -1,4 +1,4 @@
-api 3
+api 4
 stub cmcp.cmd()
 stub cmcp.on()
 stub cmcp.views.register()
@@ -43,6 +43,7 @@ async store.kv.get(key)
 async store.kv.keys(prefix)
 async store.kv.set(key, value)
 sync supports(name)
+sync tf.eval(code)
 sync timer.after(ms, fn)
 sync timer.cancel(handle)
 sync timer.every(ms, fn)

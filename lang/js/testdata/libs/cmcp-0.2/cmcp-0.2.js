@@ -519,6 +519,8 @@ var Core = class {
     // verb -> recent send times (ms)
     this.resyncAt = /* @__PURE__ */ new Map();
     this.defsRef = null;
+    // -- the definition (5.2)
+    this.defsAsked = "";
     this.model = new Model(info2.surfaces);
     this.now = now;
     this.model.onResync = (pkg, have) => this.resync(pkg, have);
@@ -658,11 +660,12 @@ var Core = class {
     for (const vs of this.commandParts.values()) for (const v of vs) this.catalogue.set(v.name, v);
     this.commandsComplete = this.commandParts.size >= this.commandPartsTotal;
   }
-  // -- the definition (5.2)
   announceDefs(ref) {
     const acts = this.model.onServerDef(ref);
     this.defsRef = ref;
     if (acts[0] === "need_defs") {
+      if (this.defsAsked === ref.sha256) return acts;
+      this.defsAsked = ref.sha256;
       this.send("Cobra.Defs.Get", { id: ref.id, version: ref.version, sha256: ref.sha256 });
     } else if (this.model.defsSha !== ref.sha256) {
       const doc = this.model.cached.get(ref.sha256);
@@ -1107,10 +1110,18 @@ function clientInfo(display) {
   return ci;
 }
 function start() {
+  let claimData = () => {
+  };
   const c = new Core(clientInfo(wpmu.display()), {
-    changed: () => view.render(),
+    changed: () => {
+      claimData();
+      view.render();
+    },
     data: () => view.publishData(),
-    notice: (t) => wpmu.events.raise("cmcp.notice", t),
+    notice: (t) => {
+      wpmu.log.info("cmcp: " + t);
+      wpmu.events.raise("cmcp.notice", t);
+    },
     event: (e) => {
       if (e.type === "alert" && typeof e.level === "string") {
         try {
@@ -1138,7 +1149,7 @@ function start() {
       wpmu.log.warn("cmcp-0.2: cannot receive " + pkg + ": " + String(e));
     }
   };
-  const claimData = () => {
+  claimData = () => {
     for (const pkg of Object.keys(c.model.defs?.packages ?? {})) {
       const top = [...claimed].some((p) => pkg === p || pkg.startsWith(p + "."));
       if (top || pending.has(pkg)) continue;

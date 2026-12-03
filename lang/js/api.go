@@ -89,6 +89,8 @@ var API = []APIEntry{
 	{"perm.has", Sync, []string{"cap"}},
 	{"perm.request", Async, []string{"cap", "why"}},
 
+	{"tf.eval", Sync, []string{"code"}},
+
 	{"log.info", Sync, []string{"text"}},
 	{"log.warn", Sync, []string{"text"}},
 	{"log.error", Sync, []string{"text"}},
@@ -502,6 +504,20 @@ func init() {
 		},
 		"perm.has": func(r *Realm, a args) (any, error) {
 			return r.check(perm.Capability(a.str(0))) == nil, nil
+		},
+		"tf.eval": func(r *Realm, a args) (any, error) {
+			// Runs one line of TinyFugue as if typed in the realm's world (docs/design/08-tf-split.md,
+			// wpmu.tf.eval): the host's TF hook, or an error when the host has no TF.
+			// TF can do anything the player can type, so only the player's own scripts (perm.User:
+			// the console, files the player loads) may run it; packages and extensions may not.
+			if r.owner.Kind != perm.User {
+				return nil, fmt.Errorf("%w: tf.eval is only for the player's own scripts", errPermission)
+			}
+			f := r.rt.rs.o.TF
+			if f == nil {
+				return nil, errors.New("TF is not available")
+			}
+			return nil, f(r.rt.world, a.str(0))
 		},
 		"log.info":  func(r *Realm, a args) (any, error) { r.rt.rs.logf("info", r.id, "%s", a.str(0)); return nil, nil },
 		"log.warn":  func(r *Realm, a args) (any, error) { r.rt.rs.logf("warn", r.id, "%s", a.str(0)); return nil, nil },

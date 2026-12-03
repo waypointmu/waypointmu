@@ -376,3 +376,30 @@ func TestRealmEval(t *testing.T) {
 		t.Fatal("a TypeError was not reported")
 	}
 }
+
+func TestTFEval(t *testing.T) {
+	var got []string
+	g := newRig(t, func(o *Options) {
+		o.TF = func(world, code string) error { got = append(got, world+": "+code); return nil }
+	})
+	load := func(kind perm.Kind) *Realm {
+		var realm *Realm
+		g.rs.World("w").Load(perm.Principal{Kind: kind, ID: "p", World: "w"}, Package{Files: map[string]string{"p.js": "export function start() {}"}, Entry: "p.js"}, func(r *Realm, err error) {
+			if err != nil {
+				t.Fatal(err)
+			}
+			realm = r
+		})
+		g.loop.RunUntilIdle()
+		return realm
+	}
+	if err := load(perm.User).Eval("wpmu.tf.eval('/echo hi')"); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0] != "w: /echo hi" {
+		t.Fatalf("got %v", got)
+	}
+	if err := load(perm.WorldPkg).Eval("wpmu.tf.eval('/echo no')"); err == nil {
+		t.Fatal("a world package ran TF")
+	}
+}

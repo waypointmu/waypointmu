@@ -65,6 +65,8 @@ type Options struct {
 	Storage  func(p perm.Principal) (Storage, error)
 	Fetch    func(p perm.Principal) *fetch.Client
 	Log      func(level, pkg, text string)
+	// TF runs one line of TinyFugue in a world (wpmu.tf.eval); nil when the host has no TF.
+	TF func(world, code string) error
 
 	// WM returns a world's window manager (the object-oriented UI API, docs/design/13-ui-api.md).
 	WM func(world string) *wm.WM
