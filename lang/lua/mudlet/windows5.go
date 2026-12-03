@@ -236,43 +236,6 @@ func (m *Layer) installWindows5() {
 	reset("resetSvgTransform", func(w *mwin) { w.svgRot, w.svgShear, w.svgTint = 0, [2]float64{}, nil })
 
 	// ------------------------------------------------------------ scrolling by lines
-	// scrollUp / scrollDown([window,] [lines]): through scrollTo's range check, from the end when
-	// the window follows new lines.
-	scrollBy := func(up bool) glua.LGFunction {
-		return func(L *glua.LState) int {
-			name, at := "main", 1
-			if L.Get(1).Type() == glua.LTString {
-				name, at = L.CheckString(1), 2
-			}
-			lines := 1.0
-			if n, ok := numberOf(L.Get(at)); ok {
-				lines = n
-			}
-			c := m.consoleNamed(name)
-			if c == nil {
-				L.Push(glua.LNil)
-				L.Push(glua.LString("window does not exist"))
-				return 2
-			}
-			last := float64(c.last())
-			from := last
-			if c.scroll >= 0 {
-				from = float64(c.scroll)
-			}
-			to := min(from+lines, last)
-			if up {
-				to = max(from-lines, 0)
-			}
-			scrollTo := m.env.RawGetString("scrollTo")
-			L.Push(scrollTo)
-			L.Push(glua.LString(name))
-			L.Push(glua.LNumber(to))
-			L.Call(2, 0)
-			return 0
-		}
-	}
-	m.fn("scrollUp", scrollBy(true))
-	m.fn("scrollDown", scrollBy(false))
 }
 
 // colorByName looks a name up in color_table (Mudlet's colour names, the ANSI ones included).

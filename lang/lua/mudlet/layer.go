@@ -214,7 +214,7 @@ func (m *Layer) Install(r *lua.Runtime) error {
 	m.flushPending = false // a flush the old state scheduled is dropped by its generation
 	m.closeUI()
 	m.links, m.nextLink = nil, 0
-	m.main = newConsole("main", m.opts.BufferLines)
+	m.main = m.newConsole("main", "")
 	m.gameY = -1
 	m.trigs, m.aliases, m.nextTrig, m.nextAlias, m.depth = nil, nil, 0, 0, 0
 	m.aliasDepth, m.trigDepth, m.aliasStopped, m.feedStopped, m.curTrig = 0, 0, false, false, ""
@@ -252,6 +252,7 @@ func (m *Layer) Install(r *lua.Runtime) error {
 	m.installConfig()    // config.go
 	m.installCmdLines()  // cmdline.go
 	m.installEnvColors() // envcolors.go
+	m.installConsole()
 	m.installTestMode()
 	m.installCommands()
 	m.installLinks()
@@ -361,38 +362,74 @@ func (m *Layer) world() string {
 // ---------------------------------------------------------------- lines
 
 // Line implements lua.Extension: the game line enters the main console as its last line, the
-// Mudlet triggers run over it (they may restyle, replace, gag or echo onto it), and lines echoed
-// after it while they ran are handed back to be shown after it.
+// Mudlet triggers run over it (they may restyle, replace, gag or echo onto it; an echo goes on the
+// end of the line, line feeds and all, as in Mudlet's trigger mode), then the line is wrapped at the
+// console's width as TBuffer::commitLineData does. The host gets the logical line back, and the
+// logical lines the triggers' echoes started after it.
 func (m *Layer) Line(world string, le *lua.LineEdit) {
 	if !m.ok() {
 		return
 	}
 	m.flushOutput()
+	c := m.main
 	before := spansKey(le.Spans)
-	y := m.pushLine(le.Spans, le.Prompt)
-	prev := m.gameY
-	m.gameY = y
-	m.processLine(y, world)
-	m.gameY = prev
-	l := m.main.line(y)
-	if l != nil {
-		l.shown = true
-		if l.gagged {
-			le.Gag = true
-		} else if sp := spansOf(l.cells); spansKey(sp) != before {
+	y, gone := m.commit(le.Spans, le.Prompt, world)
+	end := y - 1
+	if gone {
+		le.Gag = true // deleteLine took the line
+	} else {
+		var cells []cell
+		cells, end = c.logicalLine(y)
+		for yy := y; yy <= end; yy++ {
+			c.lines[yy].shown = true
+		}
+		if sp := spansOf(cells); spansKey(sp) != before {
 			le.Spans, le.Modified = sp, true
 		}
 	}
-	for yy := y + 1; yy <= m.main.last(); yy++ {
-		ln := m.main.line(yy)
-		if ln.shown || (yy == m.main.last() && len(ln.cells) == 0) {
+	for yy := end + 1; yy < len(c.lines); {
+		cells, e := c.logicalLine(yy)
+		if c.lines[yy].shown || (e == c.last() && len(cells) == 0) {
+			yy = e + 1
 			continue
 		}
-		ln.shown = true
-		if !ln.gagged {
-			le.After = append(le.After, spansOf(ln.cells))
+		for k := yy; k <= e; k++ {
+			c.lines[k].shown = true
 		}
+		le.After = append(le.After, spansOf(cells))
+		yy = e + 1
 	}
+}
+
+// commit is TBuffer::commitLine for a line received (from the game or feedTriggers): the line goes
+// in as the buffer's last line, the Mudlet triggers run over it, and it is wrapped at the console's
+// width from wherever the triggers left it. A finished line leaves an empty line below it for what
+// comes next. It returns the line's number, and whether a trigger deleted it (the number is then
+// where it was).
+func (m *Layer) commit(spans []proto.Span, prompt bool, world string) (int, bool) {
+	c := m.main
+	y := m.pushLine(spans, prompt)
+	prev, prevPass, prevGone := m.gameY, c.passLine, c.passGone
+	m.gameY, c.passLine, c.passGone = y, y, false
+	m.processLine(y, world)
+	y, gone := c.passLine, c.passGone
+	m.gameY, c.passLine, c.passGone = prev, prevPass, prevGone
+	if len(c.lines) == 0 {
+		c.appendEmptyLine()
+	}
+	at := min(y, c.last())
+	if l := c.line(at); at != c.last() || len(l.cells) == 0 || !fitsUnwrapped(l.runes(), c.wrapAt()-clampIndent(c.indent[0], c.wrapAt())) {
+		c.wrapLine(at, c.wrapAt(), c.indent[0], c.indent[1])
+	}
+	if last := c.tail(); len(last.cells) == 0 && last.wrapped() {
+		last.time = stampNone
+	}
+	if last := c.tail(); len(last.cells) > 0 || last.shown {
+		n := len(c.lines) + 1
+		c.newLine()
+		y -= n - len(c.lines) // a trim moved every line up
+	}
+	return max(y, 0), gone
 }
 
 func spansKey(sp []proto.Span) string {
@@ -412,41 +449,66 @@ func colorKey(c *proto.Color) string {
 
 // pushLine adds a line from the game (or feedTriggers) as the buffer's last line.
 func (m *Layer) pushLine(spans []proto.Span, prompt bool) int {
-	last := m.main.lines[len(m.main.lines)-1]
+	c := m.main
+	last := c.tail()
 	if last.shown || len(last.cells) > 0 {
-		last = m.main.newLine()
+		last = c.newLine()
 	}
 	last.cells = cellsFromSpans(spans)
 	last.prompt = prompt
-	return m.main.last()
+	last.time = c.nowMs()
+	last.gap = 0
+	return c.last()
 }
 
-// echoMain writes text to the main console the way Mudlet's echo does (at the end of the buffer,
-// "\n" starting a new line). Outside line processing a line already shown cannot grow, so text
-// that would continue it starts a new line instead (differs from Mudlet, documented).
+// echoMain writes text to the main console the way Mudlet's echo does. While a game line's
+// triggers run it goes on the end of the last line, line feeds and all, for the wrap after the
+// triggers to break; otherwise at the end of the buffer, wrapped. Outside line processing a line
+// already shown cannot grow, so text that would continue it starts a new line instead (differs
+// from Mudlet, documented).
 func (m *Layer) echoMain(text string) {
-	c := m.main
-	if last := c.lines[len(c.lines)-1]; last.shown && !strings.HasPrefix(text, "\n") {
-		c.newLine()
-	}
-	c.appendText(text)
+	m.echoCells(m.main, cellsOf(strings.ReplaceAll(text, "\r", ""), m.main.cur))
 	m.emit()
 }
 
-// emit shows the lines that are complete and not yet shown; outside line processing a trailing
-// unfinished line is shown once the current call returns (a 0-delay flush on the loop).
+// echoCells writes cells at the end of a console as echo does; on the main console as echoMain
+// describes.
+func (m *Layer) echoCells(c *console, cells []cell) {
+	if c != m.main {
+		c.appendCells(cells)
+		return
+	}
+	if m.inPass(c) {
+		last := c.tail()
+		c.insertInLine(point{len(last.cells), c.last()}, cells)
+		return
+	}
+	if last := c.tail(); last.shown && (len(cells) == 0 || cells[0].r != '\n') {
+		c.newLine()
+	}
+	c.appendCells(cells)
+}
+
+// emit shows the logical lines that are complete and not yet shown; outside line processing a
+// trailing unfinished line is shown once the current call returns (a 0-delay flush on the loop).
 func (m *Layer) emit() {
 	if m.gameY >= 0 {
 		return // Line hands them back when the game line's processing ends
 	}
 	c := m.main
-	for y := c.base; y < c.last(); y++ {
-		l := c.line(y)
-		if !l.shown {
-			m.show(l)
+	open := false
+	for y := 0; y < len(c.lines); {
+		cells, end := c.logicalLine(y)
+		if end >= c.last() {
+			open = !c.lines[y].shown && len(cells) > 0
+			break
 		}
+		if !c.lines[y].shown {
+			m.show(c, y, end, cells)
+		}
+		y = end + 1
 	}
-	if last := c.lines[len(c.lines)-1]; !last.shown && len(last.cells) > 0 && !m.flushPending {
+	if open && !m.flushPending {
 		m.flushPending = true
 		gen := m.gen
 		m.r.Host().Schedule(0, func() {
@@ -458,26 +520,27 @@ func (m *Layer) emit() {
 	}
 }
 
-// flushOutput shows every line not shown yet, including an unfinished last one.
+// flushOutput shows every logical line not shown yet, including an unfinished last one.
 func (m *Layer) flushOutput() {
 	if m.main == nil || m.gameY >= 0 {
 		return
 	}
 	c := m.main
-	for y := c.base; y <= c.last(); y++ {
-		l := c.line(y)
-		if !l.shown && (y < c.last() || len(l.cells) > 0) {
-			m.show(l)
+	for y := 0; y < len(c.lines); {
+		cells, end := c.logicalLine(y)
+		if !c.lines[y].shown && (end < c.last() || len(cells) > 0) {
+			m.show(c, y, end, cells)
 		}
+		y = end + 1
 	}
 }
 
-func (m *Layer) show(l *mline) {
-	l.shown = true
-	if l.gagged {
-		return
+// show hands the logical line made of lines y to end to the host.
+func (m *Layer) show(c *console, y, end int, cells []cell) {
+	for k := y; k <= end; k++ {
+		c.lines[k].shown = true
 	}
-	sp := spansOf(l.cells)
+	sp := spansOf(cells)
 	if len(sp) == 0 {
 		sp = []proto.Span{{S: ""}}
 	}

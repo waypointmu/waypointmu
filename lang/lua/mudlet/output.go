@@ -5,6 +5,7 @@ package mudlet
 import (
 	"regexp"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/itsnotyoutoday/waypointmu/swp/proto"
 	glua "github.com/yuin/gopher-lua"
@@ -41,61 +42,118 @@ func mudletArgErrors(name string, f glua.LGFunction) glua.LGFunction {
 	}
 }
 
-// windowArg implements Mudlet's optional leading window name: when the call has more than n
-// arguments the first one names the console ("main", a miniconsole, a user window or a buffer).
-// A missing window answers nil, `window "name" not found`, as Mudlet does. It returns the console
-// and the index of the first argument after the window. A window's console is shown through the
-// window manager after the call (markDirty).
-func (m *Layer) windowArg(L *glua.LState, n int) (*console, int, bool) {
-	if L.GetTop() > n {
-		name := L.Get(1)
-		if name == glua.LNil {
-			return m.main, 2, true
-		}
-		s := L.ToStringMeta(name).String()
-		if c := m.consoleNamed(s); c != nil {
-			if c != m.main {
-				m.markDirty()
-			}
-			return c, 2, true
-		}
-		L.Push(glua.LNil)
-		L.Push(glua.LString("window \"" + s + "\" not found"))
-		return nil, 0, false
+// winName is Mudlet's WINDOW_NAME: argument pos as a window name, "" when it is missing or nil;
+// anything but a string or number raises.
+func winName(L *glua.LState, fn string, pos int) string {
+	if L.GetTop() < pos || L.Get(pos) == glua.LNil {
+		return ""
 	}
-	return m.main, 1, true
+	switch v := L.Get(pos).(type) {
+	case glua.LString:
+		return string(v)
+	case glua.LNumber:
+		return v.String()
+	}
+	L.RaiseError("%s: bad argument #%d type (window name as string expected, got %s)!", fn, pos, L.Get(pos).Type().String())
+	return ""
 }
+
+// optString is getVerifiedString with isOptional: a string (or number), else raises
+// "... as string is optional, got ...".
+func optString(L *glua.LState, fn string, pos int, what string) string {
+	switch v := L.Get(pos).(type) {
+	case glua.LString:
+		return string(v)
+	case glua.LNumber:
+		return v.String()
+	}
+	L.RaiseError("%s: bad argument #%d type (%s as string is optional, got %s!)", fn, pos, what, L.Get(pos).Type().String())
+	return ""
+}
+
+// boolArg is getVerifiedBool.
+func boolArg(L *glua.LState, fn string, pos int, what string) bool {
+	v, ok := L.Get(pos).(glua.LBool)
+	if !ok {
+		L.RaiseError("%s: bad argument #%d type (%s as boolean expected, got %s!)", fn, pos, what, L.Get(pos).Type().String())
+	}
+	return bool(v)
+}
+
+// unsupported is windowNotFoundOrUnsupported: a window of a kind the function cannot use is named
+// by its kind.
+func (m *Layer) unsupported(L *glua.LState, name string) int {
+	if name == "main" {
+		return warn(L, false, "window \"main\" is of type \"main\", which this function cannot use")
+	}
+	if w := m.win(name); w != nil && !isMain(name) {
+		return warn(L, false, "window \"%s\" is of type \"%s\", which this function cannot use", name, w.kind)
+	}
+	return notFound(L, name)
+}
+
+// wrote shows a console's change: the main console's new lines go to the host, a window's
+// console is synced with the window manager.
+func (m *Layer) wrote(c *console) {
+	if c == m.main {
+		m.emit()
+	} else {
+		m.markDirty()
+	}
+}
+
+// inPass reports whether c is the main console with a game line's triggers running.
+func (m *Layer) inPass(c *console) bool { return c == m.main && m.gameY >= 0 }
 
 func (m *Layer) installOutput() {
 	m.fn("echo", func(L *glua.LState) int {
-		if L.GetTop() > 1 {
-			if lw := m.win(L.ToStringMeta(L.Get(1)).String()); lw != nil && lw.kind == kLabel {
-				m.setLabelText(lw, L.CheckString(2))
-				return pushTrue(L)
-			}
+		n := L.GetTop()
+		s := 1
+		if n > 1 {
+			optString(L, "echo", 1, "console name")
+			s = 2
 		}
-		c, s, ok := m.windowArg(L, 1)
-		if !ok {
-			if L.GetTop() > 1 {
-				L.Pop(2)
-				return warn(L, false, "console/label '%s' does not exist", L.ToStringMeta(L.Get(1)).String())
-			}
-			return 2
+		text := strArg(L, "echo", s, "text to display")
+		name := ""
+		if n > 1 {
+			name = L.ToStringMeta(L.Get(1)).String()
 		}
-		text := L.CheckString(s)
-		if c == m.main {
+		if isMain(name) {
 			m.echoMain(text)
-		} else {
-			c.appendText(text)
+			return pushTrue(L)
 		}
-		return pushTrue(L)
+		if w := m.win(name); w != nil && w.con != nil {
+			w.con.appendText(text)
+			m.markDirty()
+			return pushTrue(L)
+		}
+		if lw := m.win(name); lw != nil && lw.kind == kLabel {
+			m.setLabelText(lw, text)
+			return pushTrue(L)
+		}
+		return warn(L, false, "console/label '%s' does not exist", name)
 	})
 	m.fn("insertText", func(L *glua.LState) int {
-		c, s, ok := m.windowArg(L, 1)
-		if !ok {
-			return 2
+		name, s := "", 1
+		if L.GetTop() > 1 {
+			name, s = winName(L, "insertText", 1), 2
 		}
-		c.insertText(L.CheckString(s), c == m.main && m.gameY >= 0)
+		text := strArg(L, "insertText", s, "text")
+		c := m.consoleNamed(name)
+		if c == nil {
+			return m.unsupported(L, name)
+		}
+		if m.inPass(c) {
+			m.shiftCaptures(c.cursor.x, utf8.RuneCountInString(text))
+		}
+		c.insertText(text, m.inPass(c))
+		m.wrote(c)
+		return pushTrue(L)
+	})
+	m.fn("insertHTML", func(L *glua.LState) int {
+		text := strArg(L, "insertHTML", 1, "sendText")
+		m.main.insertText(text, m.inPass(m.main))
+		m.wrote(m.main)
 		return 0
 	})
 	m.fn("print", func(L *glua.LState) int {
@@ -107,106 +165,163 @@ func (m *Layer) installOutput() {
 		return 0
 	})
 
-	// Colours: setFgColor([window,] r, g, b), setBgColor([window,] r, g, b[, a]).
-	color := func(name string, bg bool) {
-		m.fn(name, func(L *glua.LState) int {
-			c, s := m.main, 1
-			if L.Get(1).Type() == glua.LTString {
-				var ok bool
-				if c, s, ok = m.windowArg(L, 0); !ok {
-					return 2
-				}
-			}
-			r, g, b := intArg(L, name, s, "red value 0-255"), intArg(L, name, s+1, "green value 0-255"), intArg(L, name, s+2, "blue value 0-255")
-			col := proto.RGB(clamp8(r), clamp8(g), clamp8(b))
-			if bg {
-				c.cur.bg = &col
-				c.apply(func(f *format) { f.bg = &col })
-			} else {
-				c.cur.fg = &col
-				c.apply(func(f *format) { f.fg = &col })
-			}
-			L.Push(glua.LTrue)
-			return 1
-		})
-	}
-	color("setFgColor", false)
-	color("setBgColor", true)
-	flag := func(name string, set func(*format, bool)) {
-		m.fn(name, func(L *glua.LState) int {
-			c, s, ok := m.windowArg(L, 1)
-			if !ok {
-				return 2
-			}
-			on := L.ToBool(s)
-			set(&c.cur, on)
-			c.apply(func(f *format) { set(f, on) })
-			L.Push(glua.LTrue)
-			return 1
-		})
-	}
-	flag("setBold", func(f *format, on bool) { f.bold = on })
-	flag("setItalics", func(f *format, on bool) { f.italic = on })
-	flag("setUnderline", func(f *format, on bool) { f.underline = on })
-	flag("setStrikeOut", func(f *format, on bool) { f.strike = on })
-	flag("setOverline", func(f *format, on bool) { f.overline = on })
-	flag("setReverse", func(f *format, on bool) { f.reverse = on })
-	m.fn("resetFormat", func(L *glua.LState) int {
-		c, _, ok := m.windowArg(L, 0)
-		if !ok {
-			return 2
+	// Colours: setFgColor([window,] r, g, b), setBgColor([window,] r, g, b[, a]). The current
+	// format takes the colour and so does the selection.
+	inRange := func(v int) bool { return v >= 0 && v <= 255 }
+	m.fn("setFgColor", func(L *glua.LState) int {
+		name, s := "", 1
+		if L.GetTop() > 3 {
+			name, s = winName(L, "setFgColor", 1), 2
 		}
-		c.cur = format{}
-		L.Push(glua.LTrue)
-		return 1
+		var v [3]int
+		for i, what := range []string{"red", "green", "blue"} {
+			v[i] = intArg(L, "setFgColor", s+i, what+" component value")
+			if !inRange(v[i]) {
+				return warn(L, false, "%s value %d needs to be between 0-255", what, v[i])
+			}
+		}
+		c := m.consoleNamed(name)
+		if c == nil {
+			return notFound(L, name)
+		}
+		col := proto.RGB(uint8(v[0]), uint8(v[1]), uint8(v[2]))
+		c.cur.fg = &col
+		if c.apply(func(f *format) { f.fg = &col }) {
+			m.wrote(c)
+		}
+		return pushTrue(L)
 	})
-	m.fn("deselect", func(L *glua.LState) int {
-		c, _, ok := m.windowArg(L, 0)
-		if !ok {
-			return 2
+	m.fn("setBgColor", func(L *glua.LState) int {
+		name, s := "", 1
+		_, isNum := numberOf(L.Get(1))
+		switch {
+		case L.Get(1).Type() == glua.LTString && !isNum:
+			name, s = winName(L, "setBgColor", 1), 2
+			if _, ok := numberOf(L.Get(2)); !ok {
+				L.RaiseError("setBgColor: bad argument #2 type (red value 0-255 as number expected, got %s!)", L.Get(2).Type().String())
+			}
+		case isNum:
+		default:
+			L.RaiseError("setBgColor: bad argument #1 type (window name as string, or red value 0-255 as number expected, got %s!)", L.Get(1).Type().String())
+		}
+		f, _ := numberOf(L.Get(s))
+		r := int(f)
+		if !inRange(r) {
+			return warn(L, false, "red value %d needs to be between 0-255", r)
+		}
+		g := intArg(L, "setBgColor", s+1, "green value 0-255")
+		if !inRange(g) {
+			return warn(L, false, "green value %d needs to be between 0-255", g)
+		}
+		b := intArg(L, "setBgColor", s+2, "blue value 0-255")
+		if !inRange(b) {
+			return warn(L, false, "blue value %d needs to be between 0-255", b)
+		}
+		if L.GetTop() > s+2 {
+			if a := intArg(L, "setBgColor", s+3, "alpha value 0-255"); !inRange(a) {
+				return warn(L, false, "alpha value %d needs to be between 0-255", a)
+			}
+		}
+		c := m.consoleNamed(name)
+		if c == nil {
+			return notFound(L, name)
+		}
+		col := proto.RGB(uint8(r), uint8(g), uint8(b))
+		c.cur.bg = &col
+		if c.apply(func(f *format) { f.bg = &col }) {
+			m.wrote(c)
+		}
+		return pushTrue(L)
+	})
+	flag := func(name, what string, set func(*format, bool)) {
+		m.fn(name, func(L *glua.LState) int {
+			win, s := "", 1
+			if L.GetTop() > 1 {
+				win, s = winName(L, name, 1), 2
+			}
+			on := boolArg(L, name, s, "enable "+what+" attribute")
+			c := m.consoleNamed(win)
+			if c == nil {
+				return notFound(L, win)
+			}
+			set(&c.cur, on)
+			if c.apply(func(f *format) { set(f, on) }) {
+				m.wrote(c)
+			}
+			return pushTrue(L)
+		})
+	}
+	flag("setBold", "bold", func(f *format, on bool) { f.bold = on })
+	flag("setItalics", "italics", func(f *format, on bool) { f.italic = on })
+	flag("setUnderline", "underline", func(f *format, on bool) { f.underline = on })
+	flag("setStrikeOut", "strikeout", func(f *format, on bool) { f.strike = on })
+	flag("setOverline", "overline", func(f *format, on bool) { f.overline = on })
+	flag("setReverse", "reverse", func(f *format, on bool) { f.reverse = on })
+	m.fn("resetFormat", func(L *glua.LState) int {
+		name := winName(L, "resetFormat", 1)
+		c := m.consoleNamed(name)
+		if c == nil {
+			return notFound(L, name)
 		}
 		c.deselect()
-		L.Push(glua.LTrue)
-		return 1
+		c.cur = format{}
+		return pushTrue(L)
+	})
+	m.fn("deselect", func(L *glua.LState) int {
+		name := winName(L, "deselect", 1)
+		c := m.consoleNamed(name)
+		if c == nil {
+			return notFound(L, name)
+		}
+		c.deselect()
+		return pushTrue(L)
 	})
 	m.fn("selectString", func(L *glua.LState) int {
-		c, s, ok := m.windowArg(L, 2)
-		if !ok {
-			return 2
+		name, s := "", 1
+		if L.GetTop() > 2 {
+			name, s = winName(L, "selectString", 1), 2
 		}
-		L.Push(glua.LNumber(c.selectString(L.CheckString(s), L.CheckInt(s+1))))
+		text := strArg(L, "selectString", s, "text to select")
+		n := intArg(L, "selectString", s+1, "match count {1 for first}")
+		c := m.consoleNamed(name)
+		if c == nil {
+			return notFound(L, name)
+		}
+		L.Push(glua.LNumber(c.selectString(text, n)))
 		return 1
 	})
 	m.fn("selectSection", func(L *glua.LState) int {
-		c, s, ok := m.windowArg(L, 2)
-		if !ok {
-			return 2
+		name, s := "", 1
+		if L.GetTop() > 2 {
+			name, s = winName(L, "selectSection", 1), 2
 		}
-		L.Push(glua.LBool(c.selectSection(L.CheckInt(s), L.CheckInt(s+1))))
+		from := intArg(L, "selectSection", s, "from position")
+		n := intArg(L, "selectSection", s+1, "length")
+		c := m.consoleNamed(name)
+		if c == nil {
+			return notFound(L, name)
+		}
+		L.Push(glua.LBool(c.selectSection(from, n)))
 		return 1
 	})
 	m.fn("selectCurrentLine", func(L *glua.LState) int {
-		c, _, ok := m.windowArg(L, 0)
-		if !ok {
-			return 2
+		name := winName(L, "selectCurrentLine", 1)
+		c := m.consoleNamed(name)
+		if c == nil {
+			return notFound(L, name)
 		}
 		c.selectCurrentLine()
-		L.Push(glua.LTrue)
-		return 1
+		return 0
 	})
 	m.fn("getSelection", func(L *glua.LState) int {
-		c, _, ok := m.windowArg(L, 0)
-		if !ok {
-			return 2
+		name := winName(L, "getSelection", 1)
+		c := m.consoleNamed(name)
+		if c == nil {
+			return notFound(L, name)
 		}
 		text, start, n, ok := c.selection()
 		if !ok {
-			if c.line(c.cursor.y) == nil {
-				L.Push(glua.LNil)
-				L.Push(glua.LString("the selection is no longer valid"))
-				return 2
-			}
-			text, start, n = "", 0, 0 // nothing selected: Mudlet answers "", 0, 0
+			return warn(L, false, "the selection is no longer valid")
 		}
 		L.Push(glua.LString(text))
 		L.Push(glua.LNumber(start))
@@ -214,45 +329,61 @@ func (m *Layer) installOutput() {
 		return 3
 	})
 	m.fn("replace", func(L *glua.LState) int {
-		c, s := m.main, 1
-		if L.GetTop() >= 2 && L.Get(2).Type() == glua.LTString {
-			var ok bool
-			if c, s, ok = m.windowArg(L, 0); !ok {
-				return 2
+		n := L.GetTop()
+		name, s := "", 1
+		if n > 1 {
+			name, s = winName(L, "replace", 1), 2
+		}
+		text := strArg(L, "replace", s, "with")
+		keep := n > 2 && L.ToBool(s+1)
+		c := m.consoleNamed(name)
+		if c == nil {
+			return m.unsupported(L, name)
+		}
+		if m.inPass(c) {
+			if n := utf8.RuneCountInString(text); c.selB == c.selE {
+				m.shiftCaptures(c.selB.x, n)
+			} else {
+				m.replaceCaptures(c.selB.x, c.selE.x-c.selB.x, n)
 			}
 		}
-		text := L.CheckString(s)
-		keep := L.OptBool(s+1, false)
-		if !c.replace(text, keep) {
-			L.Push(glua.LNil)
-			L.Push(glua.LString("replace: nothing is selected to be replaced. Did selectString return -1?"))
-			return 2
-		}
-		L.Push(glua.LTrue)
-		return 1
+		c.replace(text, keep)
+		m.wrote(c)
+		return pushTrue(L)
 	})
 	m.fn("deleteLine", func(L *glua.LState) int {
-		c, _, ok := m.windowArg(L, 0)
-		if !ok {
-			return 2
+		name := winName(L, "deleteLine", 1)
+		c := m.consoleNamed(name)
+		if c == nil {
+			return notFound(L, name)
 		}
-		if l := c.line(c.cursor.y); l != nil {
-			l.gagged = true
-			l.cells = nil
+		if c.deleteLine(c.cursor.y) && c != m.main {
+			m.markDirty()
 		}
-		c.deselect()
-		L.Push(glua.LTrue)
-		return 1
+		return pushTrue(L)
 	})
 	m.fn("getCurrentLine", func(L *glua.LState) int {
-		c, _, ok := m.windowArg(L, 0)
-		if !ok {
+		name, flagPos := "", 1
+		if L.Get(1).Type() != glua.LTBool {
+			name, flagPos = winName(L, "getCurrentLine", 1), 2
+		}
+		full := false
+		if L.GetTop() >= flagPos && L.Get(flagPos) != glua.LNil {
+			full = boolArg(L, "getCurrentLine", flagPos, "enableFullErrorReporting {default = false}")
+		}
+		c := m.consoleNamed(name)
+		if c == nil {
+			if full {
+				return notFound(L, name)
+			}
+			L.Push(glua.LString("ERROR: mini console does not exist"))
+			L.Push(glua.LString("window \"" + name + "\" not found"))
 			return 2
 		}
 		if l := c.line(c.cursor.y); l != nil {
 			L.Push(glua.LString(l.text()))
 		} else {
-			L.Push(glua.LString(""))
+			L.Push(glua.LString("ERROR: invalid line number"))
 		}
 		return 1
 	})
@@ -261,26 +392,38 @@ func (m *Layer) installOutput() {
 		L.Push(glua.LBool(l != nil && l.prompt))
 		return 1
 	})
-	num := func(name string, f func(c *console) int) {
+	num := func(name string, missing bool, f func(c *console) int) {
 		m.fn(name, func(L *glua.LState) int {
-			c, _, ok := m.windowArg(L, 0)
-			if !ok {
-				return 2
+			win := winName(L, name, 1)
+			c := m.consoleNamed(win)
+			if c == nil {
+				if missing {
+					L.Push(glua.LNumber(-1))
+					return 1
+				}
+				return notFound(L, win)
 			}
 			L.Push(glua.LNumber(f(c)))
 			return 1
 		})
 	}
-	num("getLineNumber", func(c *console) int { return c.cursor.y })
-	num("getColumnNumber", func(c *console) int { return c.cursor.x })
-	num("getLastLineNumber", func(c *console) int { return c.last() })
-	num("getLineCount", func(c *console) int { return c.last() })
+	num("getLineNumber", false, func(c *console) int { return c.cursor.y })
+	num("getColumnNumber", false, func(c *console) int { return c.cursor.x })
+	num("getLastLineNumber", true, func(c *console) int { return c.last() })
+	num("getLineCount", false, func(c *console) int { return c.last() })
 	m.fn("getLines", func(L *glua.LState) int {
-		c, s, ok := m.windowArg(L, 2)
-		if !ok {
-			return 2
+		n := L.GetTop()
+		name, s := "", 1
+		if n > 2 {
+			name, s = optString(L, "getLines", 1, "mini console, user window or buffer name {may be omitted for the \"main\" console}"), 2
 		}
-		lines := c.getLines(L.CheckInt(s), L.CheckInt(s+1))
+		from := intArg(L, "getLines", s, "start line")
+		to := intArg(L, "getLines", s+1, "end line")
+		c := m.consoleNamed(name)
+		if c == nil {
+			return warn(L, false, "mini console, user window or buffer '%s' not found", name)
+		}
+		lines := c.getLines(from, to)
 		t := L.CreateTable(len(lines), 0)
 		for i, l := range lines {
 			t.RawSetInt(i+1, glua.LString(l))
@@ -289,43 +432,45 @@ func (m *Layer) installOutput() {
 		return 1
 	})
 	m.fn("moveCursor", func(L *glua.LState) int {
-		c, s, ok := m.windowArg(L, 2)
-		if !ok {
-			return 2
+		name, s := "", 1
+		if L.GetTop() > 2 {
+			name, s = winName(L, "moveCursor", 1), 2
 		}
-		L.Push(glua.LBool(c.moveCursor(L.CheckInt(s), L.CheckInt(s+1))))
+		x := intArg(L, "moveCursor", s, "x")
+		y := intArg(L, "moveCursor", s+1, "y")
+		c := m.consoleNamed(name)
+		if c == nil {
+			return notFound(L, name)
+		}
+		L.Push(glua.LBool(c.moveCursor(x, y)))
 		return 1
 	})
 	m.fn("moveCursorEnd", func(L *glua.LState) int {
-		c, _, ok := m.windowArg(L, 0)
-		if !ok {
-			return 2
+		name := winName(L, "moveCursorEnd", 1)
+		c := m.consoleNamed(name)
+		if c == nil {
+			return notFound(L, name)
 		}
 		c.moveCursorEnd()
-		L.Push(glua.LTrue)
-		return 1
+		return 0
 	})
 	rgb := func(name string, bg bool) {
 		m.fn(name, func(L *glua.LState) int {
-			c, _, ok := m.windowArg(L, 0)
-			if !ok {
-				return 2
+			win := "main"
+			if L.GetTop() > 0 {
+				win = optString(L, name, 1, "window name")
 			}
-			// Mudlet 5.x (TConsoleModel::selectionStartChar): the character the selection starts
-			// at, which is the buffer's first character once deselected; nothing when there is
-			// no such character.
-			l, x := c.line(c.base), 0
-			if c.hasSel {
-				l, x = c.line(c.selB.y), c.selB.x
+			c := m.consoleNamed(win)
+			if c == nil {
+				return notFound(L, win)
 			}
-			var v [3]uint8
-			switch {
-			case l == nil || x < 0 || x >= len(l.cells):
+			ch := c.selectionStartChar()
+			if ch == nil {
 				return 0
-			case bg:
-				v = rgbOf(l.cells[x].f.bg, defaultBg)
-			default:
-				v = rgbOf(l.cells[x].f.fg, defaultFg)
+			}
+			v := rgbOf(ch.f.fg, defaultFg)
+			if bg {
+				v = rgbOf(ch.f.bg, defaultBg)
 			}
 			L.Push(glua.LNumber(v[0]))
 			L.Push(glua.LNumber(v[1]))
@@ -336,17 +481,16 @@ func (m *Layer) installOutput() {
 	rgb("getFgColor", false)
 	rgb("getBgColor", true)
 	m.fn("copy", func(L *glua.LState) int {
-		c, _, ok := m.windowArg(L, 0)
-		if !ok {
-			return 2
+		name := winName(L, "copy", 1)
+		c := m.consoleNamed(name)
+		if c == nil {
+			return notFound(L, name)
 		}
-		if l, b, e, ok := c.selected(); ok {
-			m.clipboard = append([]cell(nil), l.cells[b:e]...)
-		}
-		L.Push(glua.LTrue)
-		return 1
+		m.clipboard = c.copyInto(c.selB, c.selE)
+		return 0
 	})
-	// cut([window]) is copy, then the selection removed (Mudlet 5.x takes the window).
+	// cut([window]): copy, then the selection removed. Any argument but a string means the main
+	// console (cut long ignored its arguments).
 	m.fn("cut", func(L *glua.LState) int {
 		name := ""
 		if L.Get(1).Type() == glua.LTString {
@@ -354,49 +498,58 @@ func (m *Layer) installOutput() {
 		}
 		c := m.consoleNamed(name)
 		if c == nil {
-			return notFound(L, nz(name, "main"))
+			return notFound(L, name)
 		}
-		if l, b, e, ok := c.selected(); ok {
-			m.clipboard = append([]cell(nil), l.cells[b:e]...)
-			l.cells = append(l.cells[:b], l.cells[e:]...)
-			c.deselect()
-			if c == m.main {
-				m.emit()
-			} else {
-				m.markDirty()
-			}
-		}
-		L.Push(glua.LTrue)
-		return 1
+		m.clipboard = c.copyInto(c.selB, c.selE)
+		c.replaceInLine(c.selB, c.selE, "", c.cur)
+		m.wrote(c)
+		return pushTrue(L)
 	})
 	m.fn("paste", func(L *glua.LState) int {
-		c, _, ok := m.windowArg(L, 0)
-		if !ok {
-			return 2
+		name := winName(L, "paste", 1)
+		c := m.consoleNamed(name)
+		if c == nil {
+			return notFound(L, name)
 		}
-		if l := c.line(c.cursor.y); l != nil {
-			x := min(max(c.cursor.x, 0), len(l.cells))
-			l.cells = append(l.cells[:x], append(append([]cell(nil), m.clipboard...), l.cells[x:]...)...)
-		}
-		L.Push(glua.LTrue)
-		return 1
+		m.pasteInto(c)
+		return 0
 	})
 	m.fn("appendBuffer", func(L *glua.LState) int {
-		c, _, ok := m.windowArg(L, 0)
-		if !ok {
-			return 2
+		name := winName(L, "appendBuffer", 1)
+		c := m.consoleNamed(name)
+		if c == nil {
+			return notFound(L, name)
 		}
-		if c == m.main && c.lines[len(c.lines)-1].shown {
+		m.appendClipboard(c)
+		return 0
+	})
+}
+
+// pasteInto is Host::pasteClipboardInto: in place when the cursor is above the last line, else
+// appended as appendBuffer does.
+func (m *Layer) pasteInto(c *console) {
+	if c.last() > c.cursor.y {
+		c.paste(c.cursor, m.clipboard)
+		m.wrote(c)
+		return
+	}
+	m.appendClipboard(c)
+}
+
+// appendClipboard is TBuffer::appendBuffer into c. On the main console outside a game line a line
+// already shown cannot grow, so the clipboard starts a line of its own (as echoMain does).
+func (m *Layer) appendClipboard(c *console) {
+	if c == m.main && !m.inPass(c) {
+		if last := c.tail(); last.shown {
 			c.newLine()
 		}
-		last := c.lines[len(c.lines)-1]
-		last.cells = append(last.cells, m.clipboard...)
-		if c == m.main {
-			m.emit()
-		}
-		L.Push(glua.LTrue)
-		return 1
-	})
+	}
+	if m.inPass(c) {
+		c.insertInLine(point{len(c.tail().cells), c.last()}, append(append([]cell(nil), m.clipboard...), cell{'\n', format{}}))
+	} else {
+		c.appendBuffer(m.clipboard)
+	}
+	m.wrote(c)
 }
 
 func clamp8(v int) uint8 { return uint8(min(max(v, 0), 255)) }

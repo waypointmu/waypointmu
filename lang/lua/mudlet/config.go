@@ -320,11 +320,6 @@ func isOn(v string) bool {
 	return false
 }
 
-// availableFonts are the fonts getAvailableFonts lists.
-func (m *Layer) availableFonts() []string {
-	return []string{"Bitstream Vera Sans Mono", "Ubuntu Mono", "Noto Color Emoji", "monospace", m.ws.mainFont}
-}
-
 func (m *Layer) installConfig() {
 	m.fn("getConfig", func(L *glua.LState) int {
 		key := strArg(L, "getConfig", 1, "key")

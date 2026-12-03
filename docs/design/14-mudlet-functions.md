@@ -685,7 +685,7 @@ its own docked window.
 ## Inventory
 
 <!-- inventory:begin -->
-663 functions: 83 phase 1, 186 phase 2, 21 with packages, 340 later, 33 never.
+663 functions: 91 phase 1, 190 phase 2, 23 with packages, 326 later, 33 never.
 
 | Function | Mudlet source | Status | Client API it maps to |
 |---|---|---|---|
@@ -720,10 +720,15 @@ its own docked window.
 | `getLineNumber` | UI | phase 1 | console cursor |
 | `getLines` | UI | phase 1 | console buffer (last BufferLines lines) |
 | `getMainWindowSize` | UI | phase 1 | Options.WindowSize: cells x cell size (8 x 16 when unknown) |
+| `getMapBackgroundColor` | core | phase 1 | mapper settings of a profile with no map (mapempty.go; the mapper is not built) |
+| `getMapInfo` | Mapper | phase 1 | answers for a profile with no map (mapempty.go; the mapper is not built) |
+| `getMapRoomExitsColor` | core | phase 1 | mapper settings of a profile with no map (mapempty.go; the mapper is not built) |
 | `getMudletHomeDir` | core | phase 1 | "/profile": the world's vfs.FS (Options.Home) |
 | `getMudletVersion` | core | phase 1 | the pinned Mudlet release (4.22.0) |
 | `getOS` | core | phase 1 | runtime.GOOS |
+| `getPlayerRoom` | Mapper | phase 1 | answers for a profile with no map (mapempty.go; the mapper is not built) |
 | `getProfileName` | core | phase 1 | world name |
+| `getRooms` | Mapper | phase 1 | answers for a profile with no map (mapempty.go; the mapper is not built) |
 | `getSelection` | UI | phase 1 | console selection |
 | `getStopWatchTime` | MudletObjects | phase 1 | core.Clock |
 | `getTime` | core | phase 1 | core.Clock |
@@ -755,6 +760,8 @@ its own docked window.
 | `setConfig` | core | phase 1 | world settings (lua.SettingsHost, wpmu.settings): scriptvar_mudlet_<key>; showSentText is %kecho (config.go) |
 | `setFgColor` | UI | phase 1 | proto.Span Fg on the console model -> LineEdit.Spans / Host.Echo |
 | `setItalics` | UI | phase 1 | proto.Span I |
+| `setMapBackgroundColor` | core | phase 1 | mapper settings of a profile with no map (mapempty.go; the mapper is not built) |
+| `setMapRoomExitsColor` | core | phase 1 | mapper settings of a profile with no map (mapempty.go; the mapper is not built) |
 | `setMergeTables` | core | phase 1 | gmcp merge keys (gmcp.State's Mudlet merge rule) |
 | `setOverline` | UI | phase 1 | console format (no span flag: not shown) |
 | `setReverse` | UI | phase 1 | proto.Span Rev |
@@ -828,6 +835,7 @@ its own docked window.
 | `getCmdLine` | MudletObjects | phase 2 | head.InputLine (lua.InputHost; wpmu.input), named lines: cmdline nodes (cmdline.go) |
 | `getCmdLineStyleSheet` | UI | phase 2 | the Mudlet window model (windows.go) |
 | `getColumnCount` | UI | phase 2 | Options.FontMetrics / WindowSize (the cell on terminals) |
+| `getConsoleBufferSize` | MudletObjects | phase 2 | console model line limit and batch -> console node max |
 | `getCustomEnvColorTable` | Mapper | phase 2 | the console palette's 16 ANSI colours as environments 257-272, a fresh profile's (envcolors.go); the mapper's own later |
 | `getFont` | UI | phase 2 | Options.FontMetrics / WindowSize (the cell on terminals) |
 | `getFontSize` | UI | phase 2 | Options.FontMetrics / WindowSize (the cell on terminals) |
@@ -849,6 +857,7 @@ its own docked window.
 | `getScrollBarVisible` | UI | phase 2 | the Mudlet window model (windows.go) |
 | `getTextEditText` | UI | phase 2 | editor node (text edit model) |
 | `getTextFormat` | UI | phase 2 | window console model -> console node (lines as runs) |
+| `getTimestamp` | core | phase 2 | console model line arrival times -> console node times |
 | `getUserWindowSize` | UI | phase 2 | ui/wm window mudlet:<name> (dock or float) with a console node |
 | `getUserWindowStyleSheet` | UI | phase 2 | the Mudlet window model (windows.go) |
 | `getUserWindowTitle` | UI | phase 2 | the Mudlet window model (windows.go) |
@@ -857,6 +866,7 @@ its own docked window.
 | `hasFocus` | UI | phase 2 | accepted; approximated (14, UI: approximations) |
 | `hideToolBar` | UI | phase 2 | accepted; approximated (14, UI: approximations) |
 | `hideWindow` | UI | phase 2 | Mudlet window model -> ui/wm window mudlet (layer, px abs layout) |
+| `insertHTML` | core | phase 2 | the main console model: inserted at the cursor as text (Mudlet inserts it unparsed) |
 | `insertLink` | UI | phase 2 | Span.Link mudlet:<n> -> Layer.ActivateLink |
 | `insertPopup` | UI | phase 2 | Span.Link mudlet:<n> -> Layer.ActivateLink |
 | `isAnsiBgColor` | UI | phase 2 | window console model -> console node (lines as runs) |
@@ -909,6 +919,7 @@ its own docked window.
 | `setCommandPinned` | UI | phase 2 | addon commands: wm.CommandSet on the toolbar, menu and command palette; perm.UICommands per scope (commands.go) |
 | `setCommandPulse` | UI | phase 2 | addon commands: wm.CommandSet on the toolbar, menu and command palette; perm.UICommands per scope (commands.go) |
 | `setCommandTooltip` | UI | phase 2 | addon commands: wm.CommandSet on the toolbar, menu and command palette; perm.UICommands per scope (commands.go) |
+| `setConsoleBufferSize` | MudletObjects | phase 2 | console model line limit and batch -> console node max |
 | `setFont` | UI | phase 2 | Options.FontMetrics / WindowSize (the cell on terminals) |
 | `setFontSize` | UI | phase 2 | Options.FontMetrics / WindowSize (the cell on terminals) |
 | `setLabelAccessibleName` | UI | phase 2 | element props label, role, live: what screen readers say (windows5.go) |
@@ -958,7 +969,7 @@ its own docked window.
 | `timeStampsEnabled` | UI | phase 2 | window console model -> console node (lines as runs) |
 | `windowType` | UI | phase 2 | the Mudlet window registry: main, label, miniconsole, userwindow, buffer, commandline, scrollbox, textedit |
 | `windowVisible` | UI | phase 2 | the Mudlet window model (windows.go) |
-| `wrapLine` | UI | phase 2 | accepted; approximated (14, UI: approximations) |
+| `wrapLine` | UI | phase 2 | console model wrap (wrap.go, TBuffer::wrapLine); front ends get logical lines |
 | `disableKey` | MudletObjects | packages | permanent items (items.go), owned by their package |
 | `disableScript` | MudletObjects | packages | permanent items (items.go), owned by their package |
 | `enableKey` | MudletObjects | packages | permanent items (items.go), owned by their package |
@@ -966,6 +977,7 @@ its own docked window.
 | `getButtonState` | MudletObjects | packages | permanent items (items.go), owned by their package |
 | `getModuleInfo` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
 | `getModulePath` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
+| `getModulePriority` | core | packages | pkg/mpkg Record.Priority, Manager.SetPriority |
 | `getModules` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
 | `getPackageInfo` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
 | `getPackages` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
@@ -975,6 +987,7 @@ its own docked window.
 | `reloadModule` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
 | `setButtonState` | MudletObjects | packages | permanent items (items.go), owned by their package |
 | `setModuleInfo` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
+| `setModulePriority` | core | packages | pkg/mpkg Record.Priority, Manager.SetPriority |
 | `setPackageInfo` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
 | `setTriggerStayOpen` | MudletObjects | packages | permanent items (items.go), owned by their package |
 | `tempKey` | MudletObjects | packages | permanent items (items.go), owned by their package |
@@ -1048,7 +1061,6 @@ its own docked window.
 | `getCharacterName` | core | later | world.Book |
 | `getCollisionLocationsInArea` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getConnectionInfo` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
-| `getConsoleBufferSize` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `getCustomLines` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getCustomLines1` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getDictionaryWordList` | core | later | spell check (none yet) |
@@ -1066,15 +1078,12 @@ its own docked window.
 | `getIrcNick` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `getIrcServer` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `getKeyCode` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
-| `getMapBackgroundColor` | core | later | mapper |
 | `getMapEnvironmentKit` | Mapper | later | with the native mapper |
 | `getMapEnvironmentKits` | Mapper | later | with the native mapper |
 | `getMapEvents` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `getMapInfo` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getMapLabel` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getMapLabels` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getMapMenus` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `getMapRoomExitsColor` | core | later | mapper |
 | `getMapSelection` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getMapUserData` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getMapViewIds` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -1083,7 +1092,6 @@ its own docked window.
 | `getMapWindowTitle` | Mapper | later | with the native mapper |
 | `getMapZoom` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getMediaListener` | Media | later | media.Player |
-| `getModulePriority` | core | later | pkg.Manager |
 | `getModuleSync` | core | later | pkg.Manager |
 | `getMudletInfo` | core | later | engine info |
 | `getNetworkLatency` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
@@ -1091,7 +1099,6 @@ its own docked window.
 | `getPausedMusic` | Media | later | media.Player |
 | `getPausedSounds` | Media | later | media.Player |
 | `getPausedVideos` | Media | later | media.Player |
-| `getPlayerRoom` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getPlayingMusic` | Media | later | media.Player |
 | `getPlayingSounds` | Media | later | media.Player |
 | `getPlayingVideos` | Media | later | media.Player |
@@ -1111,7 +1118,6 @@ its own docked window.
 | `getRoomHidden` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getRoomIDbyHash` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getRoomName` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `getRooms` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getRoomsByPosition` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getRoomsByPosition1` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getRoomUserData` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -1124,14 +1130,12 @@ its own docked window.
 | `getSpecialExitsSwap` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getStopWatchBrokenDownTime` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `getStopWatches` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
-| `getTimestamp` | core | later | line timestamps (line.Buffer) |
 | `gotoRoom` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `hasExitLock` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `hasSpecialExitLock` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `hideMapMenuItem` | Mapper | later | with the native mapper |
 | `highlightRoom` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `holdingModifiers` | core | later | head keys |
-| `insertHTML` | core | later | HTML spans |
 | `invokeFileDialog` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `isAncestorsActive` | core | later | permanent trees |
 | `killMapInfo` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -1224,7 +1228,6 @@ its own docked window.
 | `setAreaGraphPosition` | Mapper | later | with the native mapper |
 | `setAreaName` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `setAreaUserData` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `setConsoleBufferSize` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `setCustomEnvColor` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `setDefaultAreaVisible` | core | later | mapper |
 | `setDoor` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -1236,15 +1239,12 @@ its own docked window.
 | `setIrcChannels` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `setIrcNick` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `setIrcServer` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
-| `setMapBackgroundColor` | core | later | mapper |
 | `setMapEnvironmentKit` | Mapper | later | with the native mapper |
 | `setMapPerspective` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `setMapRoomExitsColor` | core | later | mapper |
 | `setMapUserData` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `setMapWindowTitle` | UI | later | ui.Trees widgets (04) / display caps |
 | `setMapZoom` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `setMediaListener` | Media | later | media.Player |
-| `setModulePriority` | core | later | pkg.Manager |
 | `setProfileInformation` | core | later | world.Book |
 | `setRoomArea` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `setRoomBorderColor` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |

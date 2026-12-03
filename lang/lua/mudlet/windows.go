@@ -201,7 +201,7 @@ func (m *Layer) newWin(name, kind, parent string, x, y, w, h int) *mwin {
 		scrollbar: kind == kUser, scrolling: true, scrollTo: -1, enabled: true, fillBg: true, cbs: map[string]*glua.LFunction{}}
 	switch kind {
 	case kMini, kUser, kBuffer:
-		win.con = newConsole(name, m.opts.BufferLines)
+		win.con = m.newConsole(name, kind)
 		win.wrap = 100
 	case kCmdLine:
 		win.cmdSheet = bornCmdSheet // TCommandLine gives every command line but the main one this sheet
@@ -773,83 +773,6 @@ func (m *Layer) installWindows() {
 		L.Push(glua.LNumber(ch))
 		return 2
 	})
-	fontSize := func(fn string) {
-		m.fn(fn, func(L *glua.LState) int {
-			name, s := "", 1
-			if L.GetTop() > 1 {
-				name, s = L.CheckString(1), 2
-			}
-			size := intArg(L, fn, s, "font size")
-			if size <= 0 {
-				return warn(L, false, "font size must be greater than zero, got %d", size)
-			}
-			if isMain(name) {
-				m.ws.mainSize = size
-				return pushTrue(L)
-			}
-			w := m.win(name)
-			if w == nil {
-				return notFound(L, name)
-			}
-			w.fontSize = size
-			m.markDirty()
-			return pushTrue(L)
-		})
-	}
-	fontSize("setFontSize")
-	fontSize("setMiniConsoleFontSize")
-	m.fn("getFontSize", func(L *glua.LState) int {
-		name := L.OptString(1, "")
-		if isMain(name) {
-			L.Push(glua.LNumber(m.ws.mainSize))
-			return 1
-		}
-		w := m.win(name)
-		if w == nil {
-			return notFound(L, name)
-		}
-		sz := w.fontSize
-		if sz == 0 {
-			sz = m.ws.mainSize
-		}
-		L.Push(glua.LNumber(sz))
-		return 1
-	})
-	m.fn("setFont", func(L *glua.LState) int {
-		name, s := "", 1
-		if L.GetTop() > 1 {
-			name, s = L.CheckString(1), 2
-		}
-		font := L.CheckString(s)
-		if isMain(name) {
-			m.ws.mainFont = font
-			return pushTrue(L)
-		}
-		w := m.win(name)
-		if w == nil {
-			return notFound(L, name)
-		}
-		w.font = font
-		m.markDirty()
-		return pushTrue(L)
-	})
-	m.fn("getFont", func(L *glua.LState) int {
-		name := L.OptString(1, "")
-		if isMain(name) {
-			L.Push(glua.LString(m.ws.mainFont))
-			return 1
-		}
-		w := m.win(name)
-		if w == nil {
-			return notFound(L, name)
-		}
-		f := w.font
-		if f == "" {
-			f = m.ws.mainFont
-		}
-		L.Push(glua.LString(f))
-		return 1
-	})
 	m.fn("getAvailableFonts", func(L *glua.LState) int {
 		t := L.NewTable()
 		for _, f := range m.availableFonts() {
@@ -859,221 +782,8 @@ func (m *Layer) installWindows() {
 		return 1
 	})
 
-	// ------------------------------------------------------------ console content
-	m.fn("clearWindow", func(L *glua.LState) int {
-		name := L.OptString(1, "")
-		c := m.consoleNamed(name)
-		if c == nil {
-			return notFound(L, name)
-		}
-		c.clear()
-		if c != m.main {
-			m.markDirty()
-		}
-		return pushTrue(L)
-	})
-	m.fn("clearUserWindow", func(L *glua.LState) int {
-		name := L.OptString(1, "")
-		c := m.consoleNamed(name)
-		if c == nil {
-			return notFound(L, name)
-		}
-		c.clear()
-		m.markDirty()
-		return pushTrue(L)
-	})
-	m.fn("echoUserWindow", func(L *glua.LState) int {
-		name := L.CheckString(1)
-		c := m.consoleNamed(name)
-		if c == nil || c == m.main {
-			return notFound(L, name)
-		}
-		c.appendText(L.CheckString(2))
-		m.markDirty()
-		return pushTrue(L)
-	})
-	m.fn("setWindowWrap", func(L *glua.LState) int {
-		name, s := "", 1
-		if L.GetTop() > 1 {
-			name, s = L.CheckString(1), 2
-		}
-		at := intArg(L, "setWindowWrap", s, "wrapAt")
-		c := m.consoleNamed(name)
-		if c == nil {
-			return notFound(L, name)
-		}
-		if at < 1 {
-			return warn(L, false, "wrapAt must be greater than zero, got %d", at)
-		}
-		c.wrap = at
-		m.markDirty()
-		return pushTrue(L)
-	})
-	m.fn("getWindowWrap", func(L *glua.LState) int {
-		name := L.OptString(1, "")
-		c := m.consoleNamed(name)
-		if c == nil {
-			return notFound(L, name)
-		}
-		L.Push(glua.LNumber(c.wrapAt()))
-		return 1
-	})
-	indent := func(fn string, i int) {
-		m.fn(fn, func(L *glua.LState) int {
-			name, s := "", 1
-			if L.GetTop() > 1 {
-				name, s = L.CheckString(1), 2
-			}
-			n := intArg(L, fn, s, "wrapTo")
-			c := m.consoleNamed(name)
-			if c == nil {
-				return notFound(L, name)
-			}
-			c.indent[i] = n
-			return pushTrue(L)
-		})
-	}
-	indent("setWindowWrapIndent", 0)
-	indent("setWindowWrapHangingIndent", 1)
-	m.fn("wrapLine", func(L *glua.LState) int {
-		// lines wrap when they are drawn; nothing to re-wrap in the buffer
-		return pushTrue(L)
-	})
-	toggle := func(fn string, set func(w *mwin, c *console)) {
-		m.fn(fn, func(L *glua.LState) int {
-			name := L.OptString(1, "")
-			if isMain(name) {
-				set(nil, m.main)
-				return pushTrue(L)
-			}
-			w := m.win(name)
-			if w == nil {
-				return notFound(L, name)
-			}
-			set(w, w.con)
-			m.markDirty()
-			return pushTrue(L)
-		})
-	}
-	toggle("enableScrollBar", func(w *mwin, c *console) {
-		if w != nil {
-			w.scrollbar = true
-		}
-	})
-	toggle("disableScrollBar", func(w *mwin, c *console) {
-		if w != nil {
-			w.scrollbar = false
-		}
-	})
-	toggle("enableHorizontalScrollBar", func(w *mwin, c *console) {
-		if w != nil {
-			w.hscroll = true
-		}
-	})
-	toggle("disableHorizontalScrollBar", func(w *mwin, c *console) {
-		if w != nil {
-			w.hscroll = false
-		}
-	})
-	toggle("enableScrolling", func(w *mwin, c *console) {
-		if w != nil {
-			w.scrolling = true
-		}
-	})
-	toggle("disableScrolling", func(w *mwin, c *console) {
-		if w != nil {
-			w.scrolling = false
-		}
-	})
-	toggle("enableTimeStamps", func(w *mwin, c *console) {
-		if c != nil {
-			c.stamps = true
-		}
-	})
-	toggle("disableTimeStamps", func(w *mwin, c *console) {
-		if c != nil {
-			c.stamps = false
-		}
-	})
-	m.fn("getScrollBarVisible", func(L *glua.LState) int {
-		name := L.OptString(1, "")
-		w := m.win(name)
-		if isMain(name) {
-			return pushTrue(L)
-		}
-		if w == nil {
-			return notFound(L, name)
-		}
-		L.Push(glua.LBool(w.scrollbar))
-		return 1
-	})
-	m.fn("scrollingActive", func(L *glua.LState) int {
-		name := L.OptString(1, "")
-		if isMain(name) {
-			return pushTrue(L)
-		}
-		w := m.win(name)
-		if w == nil {
-			return notFound(L, name)
-		}
-		L.Push(glua.LBool(w.scrolling))
-		return 1
-	})
-	m.fn("timeStampsEnabled", func(L *glua.LState) int {
-		c := m.consoleNamed(L.OptString(1, ""))
-		if c == nil {
-			return notFound(L, L.OptString(1, ""))
-		}
-		L.Push(glua.LBool(c.stamps))
-		return 1
-	})
-	m.fn("scrollTo", func(L *glua.LState) int {
-		name, s := "", 1
-		if L.Get(1).Type() == glua.LTString {
-			name, s = L.CheckString(1), 2
-		}
-		c := m.consoleNamed(name)
-		if c == nil {
-			return notFound(L, name)
-		}
-		if L.Get(s) == glua.LNil {
-			c.scroll = -1
-		} else {
-			c.scroll = max(intArg(L, "scrollTo", s, "line"), 0)
-		}
-		if c != m.main {
-			m.markDirty()
-		}
-		return 0 // Mudlet 5.x returns nothing
-	})
-	m.fn("getScroll", func(L *glua.LState) int {
-		name := L.OptString(1, "")
-		c := m.consoleNamed(name)
-		if c == nil {
-			return notFound(L, name)
-		}
-		at := c.scroll
-		if at < 0 {
-			at = c.last()
-		}
-		L.Push(glua.LNumber(at))
-		return 1
-	})
-	m.fn("pasteWindow", func(L *glua.LState) int {
-		name := L.OptString(1, "")
-		c := m.consoleNamed(name)
-		if c == nil {
-			return notFound(L, name)
-		}
-		last := c.lines[len(c.lines)-1]
-		last.cells = append(last.cells, m.clipboard...)
-		if c == m.main {
-			m.emit()
-		} else {
-			m.markDirty()
-		}
-		return pushTrue(L)
-	})
+	// ------------------------------------------------------------ console content (clearWindow,
+	// wrap, timestamps, scrolling: console_lua.go)
 	m.fn("getTextFormat", func(L *glua.LState) int {
 		name := L.OptString(1, "")
 		shown := name
@@ -1125,10 +835,11 @@ func (m *Layer) installWindows() {
 					return notFound(L, L.CheckString(2))
 				}
 			}
-			f, code := c.textAttributes()
-			if code != 0 {
+			ch := c.selectionStartChar()
+			if ch == nil {
 				return warn(L, false, "current selection invalid in window '%s'", nz(c.name, "main"))
 			}
+			f := ch.f
 			if n < -2 || n > 16 {
 				return warn(L, false, "ANSI color %d out of range (0 to 16)", n)
 			}
