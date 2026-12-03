@@ -282,10 +282,10 @@ fail	KeyBinds_spec.lua	Tests keybind-related functions Tests the functionality o
 fail	KeyBinds_spec.lua	Tests keybind-related functions Tests the functionality of getKeyCode should return nil and error message for non-existent keybind name
 fail	KeyBinds_spec.lua	Tests keybind-related functions Tests the functionality of getKeyCode should return nil and error message for non-existent keybind ID
 fail	KeyBinds_spec.lua	Tests keybind-related functions Tests the functionality of getKeyCode should return nil and error message for invalid ID (negative number)
-fail	KeyBinds_spec.lua	Tests keybind-related functions Tests the functionality of getKeyCode should raise an error if called with no arguments
-fail	KeyBinds_spec.lua	Tests keybind-related functions Tests the functionality of getKeyCode should raise an error if called with a boolean argument
-fail	KeyBinds_spec.lua	Tests keybind-related functions Tests the functionality of getKeyCode should raise an error if called with a table argument
-fail	KeyBinds_spec.lua	Tests keybind-related functions Tests the functionality of getKeyCode should raise an error if called with a nil argument
+pass	KeyBinds_spec.lua	Tests keybind-related functions Tests the functionality of getKeyCode should raise an error if called with no arguments
+pass	KeyBinds_spec.lua	Tests keybind-related functions Tests the functionality of getKeyCode should raise an error if called with a boolean argument
+pass	KeyBinds_spec.lua	Tests keybind-related functions Tests the functionality of getKeyCode should raise an error if called with a table argument
+pass	KeyBinds_spec.lua	Tests keybind-related functions Tests the functionality of getKeyCode should raise an error if called with a nil argument
 fail	KeyBinds_spec.lua	Tests keybind-related functions Tests the functionality of getKeyCode should work with keybinds that have no modifiers
 fail	KeyBinds_spec.lua	Tests keybind-related functions Tests the functionality of getKeyCode should work with keybinds that have multiple modifiers
 fail	Mapper_spec.lua	Tests custom map event and menu functions Tests addMapEvent and getMapEvents should add a top-level map event

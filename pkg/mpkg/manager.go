@@ -1,0 +1,1032 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package mpkg
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"net/url"
+	"os"
+	"path"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/itsnotyoutoday/waypointmu/core"
+	"github.com/itsnotyoutoday/waypointmu/fetch"
+	"github.com/itsnotyoutoday/waypointmu/perm"
+	"github.com/itsnotyoutoday/waypointmu/pkg"
+)
+
+// Target is a world's runtime as the manager sees it: the Mudlet layer of its Lua state (lang/lua/
+// mudlet implements it). Every method runs on the engine loop.
+type Target interface {
+	// Mudlet reports whether the world runs Mudlet mode (Mudlet packages need it).
+	Mudlet() bool
+	// LoadMudlet runs a Mudlet package: its triggers, aliases, timers, keys, buttons, scripts and
+	// variables become the runtime's, owned by rec.Owner(), with rec.Path shown to its scripts at
+	// /profile/<name>. install raises sysInstallPackage and sysInstall once it is loaded.
+	LoadMudlet(rec Record, a *Archive, install bool) error
+	// LoadWPK runs a .wpk world package's entry file (src) under rec.Owner().
+	LoadWPK(rec Record, src []byte) error
+	// Unload removes everything rec.Owner() made. uninstall raises sysUninstallPackage and
+	// sysUninstall first, so the package can clean up.
+	Unload(rec Record, uninstall bool)
+	// Owned counts what owner still has in the runtime, by kind (triggers, windows...).
+	Owned(owner string) map[string]int
+}
+
+// Consent is a question put to the player before something is installed.
+type Consent struct {
+	World  string
+	Title  string   // "Install the Mudlet package \"echo\"?"
+	Lines  []string // where it came from, size, sha256, version, author, what it holds
+	Warn   string   // the trust warning ("not signed"), "" when there is none
+	Kind   string   // KindMudlet or KindWPK
+	Name   string
+	Source string
+	SHA256 string
+	Size   int64
+	// Offer is set for a game's Client.GUI offer.
+	Offer bool
+}
+
+// Asker shows a Consent and answers on the loop, once.
+type Asker interface {
+	Confirm(c Consent, answer func(yes bool))
+}
+
+// Options configure a Manager.
+type Options struct {
+	// DataDir is the data folder (~/.wpmu): the per-world package lists are under
+	// <DataDir>/packages/<world>/, .wpk files under <DataDir>/packages/<world>/wpk/<id>/.
+	DataDir string
+	// MudletHome is a world's Mudlet folder, what scripts see as /profile (default
+	// <DataDir>/mudlet/<world>); installed Mudlet packages go in its packages/<name>/.
+	MudletHome func(world string) string
+	// Loop runs downloads and unpacking on its workers; nil runs them inline (tests).
+	Loop *core.Loop
+	// Fetch is the download client (Mudlet's repository, URLs, the registry).
+	Fetch func() *fetch.Client
+	// Target is a world's runtime, creating it if the client does that lazily; nil when the world
+	// cannot run packages now.
+	Target func(world string) Target
+	// Asker asks for consent; nil: the text prompt of Commands (/package yes, /package no).
+	Asker Asker
+	// Output shows a notice in a world ("" the client's own screen).
+	Output func(world, text string)
+	// PushPolicy is a world's setting for packages a game offers (default Never).
+	PushPolicy func(world string) perm.PushPolicy
+	// Registry: the WaypointMU registry for .wpk packages (defaults: pkg's).
+	RegistryURL  string
+	RegistryKeys []pkg.Key
+	API          int
+	// RepoIndexURL and RepoFileURL override Mudlet's repository (tests).
+	RepoIndexURL string
+	RepoFileURL  string
+	RepoIconURL  string
+	// Now is the clock (default time.Now).
+	Now func() time.Time
+}
+
+// Manager installs, links, enables, disables, reloads, updates and uninstalls a client's
+// packages, per world: Mudlet's (.mpackage, .zip, .xml) and our signed .wpk. It is loop-owned.
+type Manager struct {
+	o      Options
+	idx    map[string]*worldIndex
+	loaded map[string]map[string]bool // world -> package names loaded into its runtime now
+	repo   map[string]*repoCache      // world -> Mudlet repository index
+	busy   map[string]bool            // world/name being installed
+	cmds   *Commands
+}
+
+// NewManager makes a Manager.
+func NewManager(o Options) *Manager {
+	if o.Now == nil {
+		o.Now = time.Now
+	}
+	return &Manager{o: o, idx: map[string]*worldIndex{}, loaded: map[string]map[string]bool{}, repo: map[string]*repoCache{},
+		busy: map[string]bool{}}
+}
+
+// SetAsker replaces the consent prompt (the GUI's dialog).
+func (m *Manager) SetAsker(a Asker) { m.o.Asker = a }
+
+func (m *Manager) logf(world, format string, a ...any) {
+	if m.o.Output != nil {
+		m.o.Output(world, fmt.Sprintf(format, a...))
+	}
+}
+
+func (m *Manager) asker() Asker {
+	if m.o.Asker != nil {
+		return m.o.Asker
+	}
+	return m.Commands()
+}
+
+// run does work off the loop (a worker) and done on it.
+func run[T any](m *Manager, work func(ctx context.Context) (T, error), done func(T, error)) {
+	if m.o.Loop == nil {
+		v, err := work(context.Background())
+		done(v, err)
+		return
+	}
+	core.AsyncKind(m.o.Loop, core.KindNetwork, 0, work, done)
+}
+
+// List is a world's packages, oldest first.
+func (m *Manager) List(world string) []Record {
+	var out []Record
+	for _, r := range m.index(world).Packages {
+		out = append(out, *r)
+	}
+	return out
+}
+
+// Get returns one of a world's packages.
+func (m *Manager) Get(world, name string) (Record, bool) {
+	if r := m.index(world).find(name); r != nil {
+		return *r, true
+	}
+	return Record{}, false
+}
+
+func (m *Manager) target(world string) Target {
+	if m.o.Target == nil {
+		return nil
+	}
+	return m.o.Target(world)
+}
+
+func (m *Manager) markLoaded(world, name string, on bool) {
+	k := SafeWorld(world)
+	if m.loaded[k] == nil {
+		m.loaded[k] = map[string]bool{}
+	}
+	if on {
+		m.loaded[k][strings.ToLower(name)] = true
+	} else {
+		delete(m.loaded[k], strings.ToLower(name))
+	}
+}
+
+func (m *Manager) isLoaded(world, name string) bool {
+	return m.loaded[SafeWorld(world)][strings.ToLower(name)]
+}
+
+// Attach loads a world's enabled packages into its runtime: the client (or the Mudlet layer, each
+// time it is installed on a new Lua state) calls it when the world's runtime starts.
+func (m *Manager) Attach(world string, t Target) {
+	m.loaded[SafeWorld(world)] = map[string]bool{}
+	for _, r := range m.index(world).Packages {
+		if !r.Enabled {
+			continue
+		}
+		if err := m.load(world, t, *r, false); err != nil {
+			m.logf(world, "%% package %s: %v", r.Name, err)
+		}
+	}
+}
+
+// Detach forgets what was loaded into a world's runtime (it stopped).
+func (m *Manager) Detach(world string) { delete(m.loaded, SafeWorld(world)) }
+
+// load runs an installed package in t.
+func (m *Manager) load(world string, t Target, r Record, install bool) error {
+	if t == nil {
+		return errNoRuntime(world, r.Kind)
+	}
+	switch r.Kind {
+	case KindMudlet:
+		if !t.Mudlet() {
+			return errNoRuntime(world, r.Kind)
+		}
+		a, err := ReadFolder(r.Path)
+		if err != nil {
+			return err
+		}
+		if err := t.LoadMudlet(r, a, install); err != nil {
+			return err
+		}
+	case KindWPK:
+		src, err := os.ReadFile(filepath.Join(r.Path, filepath.FromSlash(r.Entry)))
+		if err != nil {
+			return err
+		}
+		if err := t.LoadWPK(r, src); err != nil {
+			return err
+		}
+	default:
+		return fmt.Errorf("unknown package kind %q", r.Kind)
+	}
+	m.markLoaded(world, r.Name, true)
+	return nil
+}
+
+func errNoRuntime(world, kind string) error {
+	if kind == KindMudlet {
+		return fmt.Errorf("%s does not run Mudlet mode, so the package waits; /worldset %s lua_mode=mudlet turns it on", world, world)
+	}
+	return fmt.Errorf("%s has no script runtime now; the package runs when it starts", world)
+}
+
+// Done reports the outcome of an operation that may wait for a download or a prompt.
+type Done func(msg string, err error)
+
+func (d Done) call(msg string, err error) {
+	if d != nil {
+		d(msg, err)
+	}
+}
+
+// ---------------------------------------------------------------- install
+
+// Request is what to install and how it arrived.
+type Request struct {
+	World  string
+	Arg    string // a repository name, a file or a URL
+	Origin string // OriginFile..., "" to decide from Arg
+	By     string // who asked ("" the player; a package or script name for installPackage())
+	// Version and SHA256 pin a game's offer.
+	Version string
+	SHA256  string
+}
+
+// Install installs a package from a repository name, a file or a URL. Mudlet packages are shown
+// to the player for consent first (they carry no signature); .wpk packages must match the
+// registry's signed release.
+func (m *Manager) Install(q Request, done Done) {
+	arg := strings.TrimSpace(q.Arg)
+	if arg == "" {
+		done.call("", errors.New("install what? A repository name, a file or a URL"))
+		return
+	}
+	arg = expandHome(arg)
+	switch {
+	case isURL(arg):
+		m.installURL(q, arg, done)
+	case fileExists(arg):
+		m.installFile(q, arg, done)
+	default:
+		m.installByName(q, arg, done)
+	}
+}
+
+func isURL(s string) bool {
+	l := strings.ToLower(s)
+	return strings.HasPrefix(l, "https://") || strings.HasPrefix(l, "http://")
+}
+
+func fileExists(p string) bool {
+	st, err := os.Stat(p)
+	return err == nil && !st.IsDir()
+}
+
+func expandHome(p string) string {
+	if strings.HasPrefix(p, "~/") {
+		if h, err := os.UserHomeDir(); err == nil {
+			return filepath.Join(h, p[2:])
+		}
+	}
+	return p
+}
+
+type blob struct {
+	name string
+	data []byte
+	sum  string
+}
+
+func sumOf(b []byte) string { s := sha256.Sum256(b); return hex.EncodeToString(s[:]) }
+
+func (m *Manager) installFile(q Request, p string, done Done) {
+	abs, _ := filepath.Abs(p)
+	if q.Origin == "" {
+		q.Origin = OriginFile
+	}
+	run(m, func(context.Context) (blob, error) {
+		b, err := os.ReadFile(abs)
+		if err != nil {
+			return blob{}, err
+		}
+		return blob{name: filepath.Base(abs), data: b, sum: sumOf(b)}, nil
+	}, func(b blob, err error) {
+		if err != nil {
+			done.call("", err)
+			return
+		}
+		m.installBlob(q, abs, b, done)
+	})
+}
+
+func (m *Manager) installURL(q Request, u string, done Done) {
+	if q.Origin == "" {
+		q.Origin = OriginURL
+	}
+	pu, err := url.Parse(u)
+	if err != nil {
+		done.call("", err)
+		return
+	}
+	name, _ := url.PathUnescape(path.Base(pu.Path))
+	m.download(u, q.SHA256, func(b []byte, err error) {
+		if err != nil {
+			done.call("", fmt.Errorf("download %s: %w", u, err))
+			return
+		}
+		m.installBlob(q, u, blob{name: name, data: b, sum: sumOf(b)}, done)
+	})
+}
+
+// download fetches u (sha256-checked when sum is given) on a worker.
+func (m *Manager) download(u, sum string, done func([]byte, error)) {
+	if m.o.Fetch == nil {
+		done(nil, errors.New("this client cannot download"))
+		return
+	}
+	cl := m.o.Fetch()
+	run(m, func(ctx context.Context) ([]byte, error) {
+		res, err := cl.Get(ctx, u, fetch.Options{SHA256: sum, MaxSize: MaxArchive})
+		return res.Body, err
+	}, done)
+}
+
+func (m *Manager) installByName(q Request, name string, done Done) {
+	// the WaypointMU registry first (signed), then Mudlet's repository
+	m.resolveRegistry(q.World, name, func(rel *wpkRelease, err error) {
+		if err == nil && rel != nil {
+			m.installRelease(q, rel, done)
+			return
+		}
+		m.RepoIndex(q.World, false, func(ix *RepoIndex, rerr error) {
+			if rerr != nil {
+				if err != nil {
+					done.call("", fmt.Errorf("%q is not a file, and the repositories could not be read: %v; %v", name, err, rerr))
+				} else {
+					done.call("", fmt.Errorf("%q is not a file, and Mudlet's repository could not be read: %v", name, rerr))
+				}
+				return
+			}
+			e, ok := ix.Find(name)
+			if !ok {
+				done.call("", fmt.Errorf("no package %q: not a file, not in the WaypointMU registry, not in Mudlet's repository (/mudletrepo search %s)", name, name))
+				return
+			}
+			m.installRepoEntry(q, e, done)
+		})
+	})
+}
+
+// installRepoEntry downloads one of Mudlet's repository packages and installs it.
+func (m *Manager) installRepoEntry(q Request, e RepoEntry, done Done) {
+	q.Origin = OriginRepo
+	u := m.repoFileURL(e.Filename)
+	m.download(u, "", func(b []byte, err error) {
+		if err != nil {
+			done.call("", fmt.Errorf("download %s: %w", u, err))
+			return
+		}
+		q.Version = e.Version
+		m.installBlob(q, u, blob{name: e.Filename, data: b, sum: sumOf(b)}, done)
+	})
+}
+
+// installBlob decides by content: a .wpk, or a Mudlet package.
+func (m *Manager) installBlob(q Request, source string, b blob, done Done) {
+	if strings.HasSuffix(strings.ToLower(b.name), ".wpk") || isZstd(b.data) {
+		m.installWPKBlob(q, source, b, done)
+		return
+	}
+	run(m, func(context.Context) (*Archive, error) { return ReadArchive(b.name, b.data) }, func(a *Archive, err error) {
+		if err != nil {
+			done.call("", fmt.Errorf("%s: %w", b.name, err))
+			return
+		}
+		m.installArchive(q, source, b, a, done)
+	})
+}
+
+func isZstd(b []byte) bool {
+	return len(b) >= 4 && b[0] == 0x28 && b[1] == 0xb5 && b[2] == 0x2f && b[3] == 0xfd
+}
+
+// describe lists what a Mudlet package holds, for the consent prompt and /package info.
+func describe(a *Archive) string {
+	c := map[string]int{}
+	for _, d := range a.Docs {
+		for k, v := range d.Count() {
+			c[k] += v
+		}
+	}
+	var parts []string
+	for _, k := range []string{KindTrigger, KindAlias, KindTimer, KindScript, KindKey, KindAction, "variable"} {
+		if c[k] > 0 {
+			n := k + "s"
+			if k == KindAlias {
+				n = "aliases"
+			}
+			parts = append(parts, fmt.Sprintf("%d %s", c[k], n))
+		}
+	}
+	if len(parts) == 0 {
+		return "nothing but files"
+	}
+	return strings.Join(parts, ", ")
+}
+
+// MudletWarning is the trust notice shown before any Mudlet package is installed.
+const MudletWarning = "Mudlet packages are not signed: nobody has checked who made this one or what it does. " +
+	"It will run Lua in this world (triggers, aliases, timers, scripts) and may send commands to the game. " +
+	"It can read and write only its own folder unless you grant more. Install it only if you trust where it came from."
+
+func (m *Manager) installArchive(q Request, source string, b blob, a *Archive, done Done) {
+	world := q.World
+	ix := m.index(world)
+	old := ix.find(a.Name)
+	if old != nil && q.Origin != OriginGame && !q.upgrade() {
+		done.call("", fmt.Errorf("a package called %q is already installed in %s; /package uninstall %s first, or /package update %s", a.Name, world, a.Name, a.Name))
+		return
+	}
+	if m.busy[world+"\x00"+strings.ToLower(a.Name)] {
+		done.call("", fmt.Errorf("%q is still being installed", a.Name))
+		return
+	}
+	c := Consent{World: world, Kind: KindMudlet, Name: a.Name, Source: source, SHA256: b.sum, Size: int64(len(b.data)),
+		Title: fmt.Sprintf("Install the Mudlet package %q in %s?", a.Name, world), Warn: MudletWarning, Offer: q.Origin == OriginGame}
+	from := map[string]string{OriginFile: "a file on this computer", OriginURL: "a web address you gave", OriginRepo: "Mudlet's public package repository (not checked by WaypointMU)",
+		OriginGame: "the game you are connected to (Client.GUI)", OriginScript: "a script's installPackage() call"}[q.Origin]
+	if from != "" {
+		c.Lines = append(c.Lines, "From: "+from)
+	}
+	c.Lines = append(c.Lines, "Source: "+source)
+	if q.By != "" {
+		c.Lines = append(c.Lines, "Asked for by: "+q.By)
+	}
+	c.Lines = append(c.Lines, fmt.Sprintf("Size: %d bytes, sha256 %s", len(b.data), b.sum))
+	for _, k := range []string{"title", "version", "author"} {
+		if v := strings.TrimSpace(a.Info[k]); v != "" {
+			c.Lines = append(c.Lines, strings.ToUpper(k[:1])+k[1:]+": "+firstLine(v))
+		}
+	}
+	c.Lines = append(c.Lines, "Holds: "+describe(a))
+	if deps := strings.TrimSpace(a.Info["dependencies"]); deps != "" {
+		c.Lines = append(c.Lines, "Depends on (not installed automatically): "+deps)
+	}
+	if old != nil {
+		c.Lines = append(c.Lines, fmt.Sprintf("Replaces the installed version %s", nz(old.Version, "(unknown)")))
+	}
+	m.asker().Confirm(c, func(yes bool) {
+		if !yes {
+			if q.Origin == OriginGame {
+				ix.Declined = append(ix.Declined, q.Arg+"\x00"+q.Version)
+				_ = m.save(world)
+			}
+			done.call("", fmt.Errorf("not installed: %s was declined", a.Name))
+			return
+		}
+		m.commitMudlet(q, source, b, a, done)
+	})
+}
+
+func (q Request) upgrade() bool { return q.Origin == "update" }
+
+func nz(s, d string) string {
+	if strings.TrimSpace(s) == "" {
+		return d
+	}
+	return s
+}
+
+func firstLine(s string) string {
+	s, _, _ = strings.Cut(strings.TrimSpace(s), "\n")
+	if len(s) > 160 {
+		s = s[:157] + "..."
+	}
+	return s
+}
+
+// commitMudlet unpacks and runs a Mudlet package the player agreed to; an installed one of the
+// same name is replaced, and put back if the new one cannot be unpacked or loaded.
+func (m *Manager) commitMudlet(q Request, source string, b blob, a *Archive, done Done) {
+	world, key := q.World, q.World+"\x00"+strings.ToLower(a.Name)
+	ix := m.index(world)
+	old := ix.find(a.Name)
+	t := m.target(world)
+	dir := m.mudletDir(world, a.Name)
+	backup := dir + ".previous"
+	if old != nil {
+		if old.Linked {
+			done.call("", fmt.Errorf("%s is linked to %s; /package uninstall %s first", a.Name, old.Path, a.Name))
+			return
+		}
+		if t != nil && m.isLoaded(world, old.Name) {
+			t.Unload(*old, true)
+			m.markLoaded(world, old.Name, false)
+		}
+	}
+	m.busy[key] = true
+	run(m, func(context.Context) (struct{}, error) {
+		_ = os.RemoveAll(backup)
+		if old != nil {
+			if err := os.Rename(dir, backup); err != nil && !os.IsNotExist(err) {
+				return struct{}{}, err
+			}
+		} else if _, err := os.Stat(dir); err == nil {
+			// a folder of that name that no installed package owns: left over, cleared
+			if err := os.RemoveAll(dir); err != nil {
+				return struct{}{}, err
+			}
+		}
+		if err := a.Unpack(dir); err != nil {
+			_ = os.RemoveAll(dir)
+			if old != nil {
+				_ = os.Rename(backup, dir)
+			}
+			return struct{}{}, err
+		}
+		return struct{}{}, nil
+	}, func(_ struct{}, err error) {
+		delete(m.busy, key)
+		if err != nil {
+			m.restore(world, old)
+			done.call("", fmt.Errorf("could not unpack %s: %w", a.Name, err))
+			return
+		}
+		ver := nz(a.Info["version"], q.Version)
+		rec := &Record{Name: a.Name, Kind: KindMudlet, Path: dir, Source: source, Origin: q.Origin, SHA256: b.sum, Version: ver,
+			Enabled: true, Info: a.Info, Installed: m.o.Now().UTC()}
+		if old != nil {
+			rec.Grants, rec.Origin = old.Grants, nz(map[bool]string{true: old.Origin}[q.Origin == "update"], q.Origin)
+		}
+		ix.put(rec)
+		if err := m.save(world); err != nil {
+			m.logf(world, "%% packages: saving the list: %v", err)
+		}
+		msg := fmt.Sprintf("%% Installed the Mudlet package %s%s in %s (%s).", a.Name, verText(ver), world, describe(a))
+		if a.ConfigErr != nil {
+			msg += fmt.Sprintf(" Its config.lua could not be read (%v), so it is installed under its file's name.", a.ConfigErr)
+		}
+		if t == nil || !t.Mudlet() {
+			_ = os.RemoveAll(backup)
+			done.call(msg+" "+errNoRuntime(world, KindMudlet).Error()+".", nil)
+			return
+		}
+		if err := t.LoadMudlet(*rec, a, true); err != nil {
+			if old != nil {
+				// the new version does not load: the old one comes back
+				t.Unload(*rec, false)
+				_ = os.RemoveAll(dir)
+				_ = os.Rename(backup, dir)
+				ix.put(old)
+				_ = m.save(world)
+				m.restore(world, old)
+				done.call("", fmt.Errorf("the new %s did not load (%v); the installed version was put back", a.Name, err))
+				return
+			}
+			m.markLoaded(world, rec.Name, true)
+			done.call(msg, fmt.Errorf("parts of %s did not work: %v", a.Name, err))
+			return
+		}
+		_ = os.RemoveAll(backup)
+		m.markLoaded(world, rec.Name, true)
+		done.call(msg, nil)
+	})
+}
+
+func verText(v string) string {
+	if v == "" {
+		return ""
+	}
+	return " " + v
+}
+
+// restore reloads a package that an upgrade unloaded.
+func (m *Manager) restore(world string, old *Record) {
+	if old == nil || !old.Enabled {
+		return
+	}
+	if t := m.target(world); t != nil {
+		if err := m.load(world, t, *old, false); err != nil {
+			m.logf(world, "%% package %s: %v", old.Name, err)
+		}
+	}
+}
+
+// ---------------------------------------------------------------- link
+
+// Link runs a folder (or a .xml file) in place, as Mudlet runs a module: nothing is copied, and
+// reload reads it again, so edits are picked up.
+func (m *Manager) Link(world, p string, done Done) {
+	p = expandHome(strings.TrimSpace(p))
+	abs, err := filepath.Abs(p)
+	if err != nil {
+		done.call("", err)
+		return
+	}
+	a, err := ReadFolder(abs)
+	if err != nil {
+		done.call("", err)
+		return
+	}
+	ix := m.index(world)
+	if old := ix.find(a.Name); old != nil {
+		done.call("", fmt.Errorf("a package called %q is already in %s (%s); /package uninstall %s first", a.Name, world, old.Path, a.Name))
+		return
+	}
+	c := Consent{World: world, Kind: KindMudlet, Name: a.Name, Source: abs, Title: fmt.Sprintf("Link the Mudlet package %q in %s?", a.Name, world),
+		Warn: MudletWarning, Lines: []string{"From: a folder on this computer, run in place (not copied)", "Source: " + abs, "Holds: " + describe(a)}}
+	m.asker().Confirm(c, func(yes bool) {
+		if !yes {
+			done.call("", fmt.Errorf("not linked: %s was declined", a.Name))
+			return
+		}
+		rec := &Record{Name: a.Name, Kind: KindMudlet, Linked: true, Path: abs, Source: abs, Origin: OriginLink,
+			Version: a.Info["version"], Enabled: true, Info: a.Info, Installed: m.o.Now().UTC()}
+		ix.put(rec)
+		if err := m.save(world); err != nil {
+			m.logf(world, "%% packages: saving the list: %v", err)
+		}
+		msg := fmt.Sprintf("%% Linked %s from %s in %s (%s); /package reload %s picks up edits.", a.Name, abs, world, describe(a), a.Name)
+		t := m.target(world)
+		if t == nil || !t.Mudlet() {
+			done.call(msg+" "+errNoRuntime(world, KindMudlet).Error()+".", nil)
+			return
+		}
+		err := t.LoadMudlet(*rec, a, true)
+		m.markLoaded(world, rec.Name, true)
+		done.call(msg, err)
+	})
+}
+
+// ---------------------------------------------------------------- enable, disable, reload, uninstall
+
+func (m *Manager) need(world, name string) (*Record, error) {
+	r := m.index(world).find(name)
+	if r == nil {
+		return nil, fmt.Errorf("no package %q in %s (/package list)", name, world)
+	}
+	return r, nil
+}
+
+// Enable runs a disabled package again (its scripts run again, as in Mudlet).
+func (m *Manager) Enable(world, name string) (string, error) {
+	r, err := m.need(world, name)
+	if err != nil {
+		return "", err
+	}
+	if r.Enabled && m.isLoaded(world, r.Name) {
+		return fmt.Sprintf("%% %s is already enabled.", r.Name), nil
+	}
+	r.Enabled = true
+	if err := m.save(world); err != nil {
+		return "", err
+	}
+	if err := m.load(world, m.target(world), *r, false); err != nil {
+		return fmt.Sprintf("%% %s is enabled.", r.Name), err
+	}
+	return fmt.Sprintf("%% %s is enabled and running.", r.Name), nil
+}
+
+// Disable removes everything a package made and keeps it installed.
+func (m *Manager) Disable(world, name string) (string, error) {
+	r, err := m.need(world, name)
+	if err != nil {
+		return "", err
+	}
+	r.Enabled = false
+	if err := m.save(world); err != nil {
+		return "", err
+	}
+	if t := m.target(world); t != nil {
+		t.Unload(*r, false)
+	}
+	m.markLoaded(world, r.Name, false)
+	return fmt.Sprintf("%% %s is disabled: its triggers, aliases, timers, keys, buttons, windows and handlers are gone; /package enable %s brings them back.", r.Name, r.Name), nil
+}
+
+// Reload unloads a package and runs it again from its files (a linked package's edits).
+func (m *Manager) Reload(world, name string) (string, error) {
+	r, err := m.need(world, name)
+	if err != nil {
+		return "", err
+	}
+	if !r.Enabled {
+		return "", fmt.Errorf("%s is disabled; /package enable %s", r.Name, r.Name)
+	}
+	t := m.target(world)
+	if t != nil {
+		t.Unload(*r, false)
+	}
+	m.markLoaded(world, r.Name, false)
+	if r.Linked && r.Kind == KindMudlet {
+		if a, err := ReadFolder(r.Path); err == nil && a.Info != nil {
+			r.Info, r.Version = a.Info, a.Info["version"]
+			_ = m.save(world)
+		}
+	}
+	if err := m.load(world, t, *r, false); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%% %s reloaded from %s.", r.Name, r.Path), nil
+}
+
+// Uninstall raises the package's uninstall events, removes everything it made and, for an
+// installed (not linked) package, its folder.
+func (m *Manager) Uninstall(world, name string, done Done) {
+	r, err := m.need(world, name)
+	if err != nil {
+		done.call("", err)
+		return
+	}
+	rec := *r
+	if t := m.target(world); t != nil {
+		t.Unload(rec, true)
+	}
+	m.markLoaded(world, rec.Name, false)
+	m.index(world).remove(rec.Name)
+	if err := m.save(world); err != nil {
+		done.call("", err)
+		return
+	}
+	left := ""
+	if t := m.target(world); t != nil {
+		left = ownedText(t.Owned(rec.Owner()))
+	}
+	if rec.Linked {
+		msg := fmt.Sprintf("%% Uninstalled %s (linked: %s was left as it is).", rec.Name, rec.Path)
+		done.call(msg+left, nil)
+		return
+	}
+	dir := rec.Path
+	run(m, func(context.Context) (struct{}, error) { return struct{}{}, os.RemoveAll(dir) }, func(_ struct{}, err error) {
+		if err != nil {
+			done.call("", fmt.Errorf("%s is uninstalled, but its folder %s could not be removed: %w", rec.Name, dir, err))
+			return
+		}
+		done.call(fmt.Sprintf("%% Uninstalled %s and removed %s.", rec.Name, dir)+left, nil)
+	})
+}
+
+func ownedText(c map[string]int) string {
+	n := 0
+	var parts []string
+	for _, k := range sortedKeys(c) {
+		if c[k] > 0 {
+			n += c[k]
+			parts = append(parts, fmt.Sprintf("%d %s", c[k], k))
+		}
+	}
+	if n == 0 {
+		return " Nothing it made is left."
+	}
+	return " Still left: " + strings.Join(parts, ", ") + "."
+}
+
+func sortedKeys(c map[string]int) []string {
+	var ks []string
+	for k := range c {
+		ks = append(ks, k)
+	}
+	sort.Strings(ks)
+	return ks
+}
+
+// Owned is what a package (installed or not) still has in the world's runtime.
+func (m *Manager) Owned(world, name string) map[string]int {
+	if t := m.target(world); t != nil {
+		return t.Owned(OwnerOf(name))
+	}
+	return nil
+}
+
+// Grant gives a package a file capability beyond its own folder (fs:read:<path> or
+// fs:write:<path>, a path under /profile).
+func (m *Manager) Grant(world, name, capability string) (string, error) {
+	r, err := m.need(world, name)
+	if err != nil {
+		return "", err
+	}
+	c := perm.Capability(capability)
+	s := string(c)
+	if !strings.HasPrefix(s, "fs:read:/profile") && !strings.HasPrefix(s, "fs:write:/profile") {
+		return "", fmt.Errorf("grant fs:read:<path> or fs:write:<path>, with a path under /profile")
+	}
+	for _, g := range r.Grants {
+		if g == s {
+			return fmt.Sprintf("%% %s already has %s.", r.Name, s), nil
+		}
+	}
+	r.Grants = append(r.Grants, s)
+	return fmt.Sprintf("%% %s may now use %s.", r.Name, s), m.save(world)
+}
+
+// Revoke takes a grant back.
+func (m *Manager) Revoke(world, name, capability string) (string, error) {
+	r, err := m.need(world, name)
+	if err != nil {
+		return "", err
+	}
+	out := r.Grants[:0]
+	found := false
+	for _, g := range r.Grants {
+		if g == capability {
+			found = true
+			continue
+		}
+		out = append(out, g)
+	}
+	r.Grants = out
+	if !found {
+		return "", fmt.Errorf("%s has no grant %s", r.Name, capability)
+	}
+	return fmt.Sprintf("%% %s no longer has %s.", r.Name, capability), m.save(world)
+}
+
+// Access decides whether a package's script may use a /profile path: its own folder
+// (/profile/<name>, /profile/packages/<name>) always, anything else with a grant.
+func (m *Manager) Access(world, name, p string, write bool) error {
+	r := m.index(world).find(name)
+	if r == nil {
+		return fmt.Errorf("package %s is not installed", name)
+	}
+	want := perm.FSRead(p)
+	if write {
+		want = perm.FSWrite(p)
+	}
+	for _, g := range r.Grants {
+		if perm.Covers(perm.Capability(g), want) {
+			return nil
+		}
+	}
+	return fmt.Errorf("package %s may use only its own folder (/profile/%s); %s needs a grant: /package grant %s %s",
+		name, name, p, name, want)
+}
+
+// ---------------------------------------------------------------- update
+
+// Update brings one package (or every package of the world) up to date: Mudlet repository
+// packages to the repository's newer version, .wpk packages to the registry's newest release,
+// file installs from their file when it changed, linked packages reloaded.
+func (m *Manager) Update(world, name string, done Done) {
+	var recs []Record
+	if name != "" {
+		r, err := m.need(world, name)
+		if err != nil {
+			done.call("", err)
+			return
+		}
+		recs = []Record{*r}
+	} else {
+		recs = m.List(world)
+	}
+	if len(recs) == 0 {
+		done.call("% No packages to update in "+world+".", nil)
+		return
+	}
+	var step func(i int)
+	step = func(i int) {
+		if i >= len(recs) {
+			return
+		}
+		r := recs[i]
+		next := func(msg string, err error) {
+			done.call(msg, err)
+			step(i + 1)
+		}
+		m.updateOne(world, r, next)
+	}
+	step(0)
+}
+
+func (m *Manager) updateOne(world string, r Record, done Done) {
+	q := Request{World: world, Origin: "update", Arg: r.Source}
+	switch {
+	case r.Linked:
+		msg, err := m.Reload(world, r.Name)
+		done(msg, err)
+	case r.Kind == KindWPK:
+		m.updateWPK(world, r, done)
+	case r.Origin == OriginRepo:
+		m.RepoIndex(world, true, func(ix *RepoIndex, err error) {
+			if err != nil {
+				done("", err)
+				return
+			}
+			e, ok := ix.Find(r.Name)
+			if !ok {
+				done("", fmt.Errorf("%s is no longer in Mudlet's repository", r.Name))
+				return
+			}
+			if e.Version == r.Version {
+				done(fmt.Sprintf("%% %s %s is the repository's newest.", r.Name, r.Version), nil)
+				return
+			}
+			m.installRepoEntry(q, e, done)
+		})
+	case r.Origin == OriginFile && fileExists(r.Source):
+		b, err := os.ReadFile(r.Source)
+		if err != nil {
+			done("", err)
+			return
+		}
+		if sumOf(b) == r.SHA256 {
+			done(fmt.Sprintf("%% %s: %s has not changed.", r.Name, r.Source), nil)
+			return
+		}
+		m.installBlob(q, r.Source, blob{name: filepath.Base(r.Source), data: b, sum: sumOf(b)}, done)
+	case r.Origin == OriginURL || r.Origin == OriginGame || r.Origin == OriginScript:
+		if !isURL(r.Source) {
+			done(fmt.Sprintf("%% %s: nothing to update from.", r.Name), nil)
+			return
+		}
+		m.download(r.Source, "", func(b []byte, err error) {
+			if err != nil {
+				done("", err)
+				return
+			}
+			if sumOf(b) == r.SHA256 {
+				done(fmt.Sprintf("%% %s: %s has not changed.", r.Name, r.Source), nil)
+				return
+			}
+			pu, _ := url.Parse(r.Source)
+			m.installBlob(q, r.Source, blob{name: path.Base(pu.Path), data: b, sum: sumOf(b)}, done)
+		})
+	default:
+		done(fmt.Sprintf("%% %s: nothing to update from (%s).", r.Name, r.Source), nil)
+	}
+}
+
+// ---------------------------------------------------------------- game offers (Client.GUI)
+
+// GameOffer is a game's Client.GUI message: the package it offers its players.
+type GameOffer struct {
+	Version string
+	URL     string
+	SHA256  string // ours, optional
+}
+
+// Offer handles a game's Client.GUI offer under the world's setting: Never (the default) drops
+// it with one notice, Ask asks, Automatic installs. The same version again does nothing.
+func (m *Manager) Offer(world string, o GameOffer) {
+	pol := perm.PushNever
+	if m.o.PushPolicy != nil {
+		pol = m.o.PushPolicy(world)
+	}
+	ix := m.index(world)
+	for _, r := range ix.Packages {
+		if r.Origin == OriginGame && r.Source == o.URL && r.Version == o.Version {
+			return
+		}
+	}
+	for _, d := range ix.Declined {
+		if d == o.URL+"\x00"+o.Version {
+			return
+		}
+	}
+	switch pol {
+	case perm.PushNever:
+		if !ix.PushNoticed {
+			ix.PushNoticed = true
+			_ = m.save(world)
+			m.logf(world, "%% This game offers a Mudlet interface (%s, version %s). Packages a game offers are off (Never); "+
+				"/set mudlet_push=ask (or the Security settings) lets it ask you.", o.URL, nz(o.Version, "?"))
+		}
+		return
+	}
+	if !isURL(o.URL) {
+		m.logf(world, "%% The game offered a Mudlet package at %q, which is not a web address; ignored.", o.URL)
+		return
+	}
+	q := Request{World: world, Arg: o.URL, Origin: OriginGame, Version: o.Version, SHA256: o.SHA256, By: "the game"}
+	done := func(msg string, err error) {
+		if err != nil {
+			m.logf(world, "%% The game's Mudlet package: %v", err)
+			return
+		}
+		m.logf(world, "%s", msg)
+	}
+	if pol == perm.PushAutomatic {
+		m.download(o.URL, o.SHA256, func(b []byte, err error) {
+			if err != nil {
+				done("", err)
+				return
+			}
+			pu, _ := url.Parse(o.URL)
+			bl := blob{name: path.Base(pu.Path), data: b, sum: sumOf(b)}
+			run(m, func(context.Context) (*Archive, error) { return ReadArchive(bl.name, bl.data) }, func(a *Archive, err error) {
+				if err != nil {
+					done("", err)
+					return
+				}
+				m.commitMudlet(q, o.URL, bl, a, done)
+			})
+		})
+		return
+	}
+	m.installURL(q, o.URL, done)
+}

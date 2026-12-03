@@ -25,12 +25,24 @@ const transPrefix = "/translations"
 
 var errOutside = errors.New("path outside the Mudlet home (" + HomeDir + ")")
 
-func (m *Layer) resolve(p string) (vfs.FS, string, error) {
+// resolve finds a path for reading; resolveW for writing. A package's scripts are held to their
+// own folder unless the player granted more (checkAccess).
+func (m *Layer) resolve(p string) (vfs.FS, string, error) { return m.resolveFor(p, false) }
+
+func (m *Layer) resolveW(p string) (vfs.FS, string, error) { return m.resolveFor(p, true) }
+
+func (m *Layer) resolveFor(p string, write bool) (vfs.FS, string, error) {
 	p = strings.ReplaceAll(p, "\\", "/")
 	if !strings.HasPrefix(p, "/") {
 		p = HomeDir + "/" + p
 	}
 	p = path.Clean(p)
+	if err := m.checkAccess(p, write); err != nil {
+		return nil, "", err
+	}
+	if f, rel, ok := m.pkgMount(p); ok {
+		return f, rel, nil
+	}
 	switch {
 	case p == HomeDir || strings.HasPrefix(p, HomeDir+"/"):
 		if m.opts.Home == nil {
@@ -177,7 +189,7 @@ func (m *Layer) installFiles() {
 
 	io := L.NewTable()
 	open := func(L *glua.LState, p, mode string) (*glua.LUserData, string) {
-		f, rel, err := m.resolve(p)
+		f, rel, err := m.resolveFor(p, strings.ContainsAny(mode, "wa+"))
 		if err != nil {
 			return nil, errText(p, err)
 		}
@@ -285,7 +297,7 @@ func (m *Layer) installFiles() {
 	if osT != nil {
 		osT.RawSetString("remove", L.NewFunction(func(L *glua.LState) int {
 			p := L.CheckString(1)
-			f, rel, err := m.resolve(p)
+			f, rel, err := m.resolveW(p)
 			if err == nil {
 				err = f.Remove(rel)
 			}
@@ -293,11 +305,11 @@ func (m *Layer) installFiles() {
 		}))
 		osT.RawSetString("rename", L.NewFunction(func(L *glua.LState) int {
 			a, b := L.CheckString(1), L.CheckString(2)
-			fa, ra, err := m.resolve(a)
+			fa, ra, err := m.resolveW(a)
 			if err == nil {
 				var fb vfs.FS
 				var rb string
-				if fb, rb, err = m.resolve(b); err == nil {
+				if fb, rb, err = m.resolveW(b); err == nil {
 					if fa != fb {
 						err = vfs.ErrCrossMount
 					} else {
@@ -350,7 +362,7 @@ func (m *Layer) installFiles() {
 	}))
 	lfs.RawSetString("mkdir", L.NewFunction(func(L *glua.LState) int {
 		p := L.CheckString(1)
-		f, rel, err := m.resolve(p)
+		f, rel, err := m.resolveW(p)
 		if err == nil {
 			err = f.Mkdir(rel)
 		}
@@ -358,7 +370,7 @@ func (m *Layer) installFiles() {
 	}))
 	lfs.RawSetString("rmdir", L.NewFunction(func(L *glua.LState) int {
 		p := L.CheckString(1)
-		f, rel, err := m.resolve(p)
+		f, rel, err := m.resolveW(p)
 		if err == nil {
 			err = f.Remove(rel)
 		}
@@ -366,7 +378,7 @@ func (m *Layer) installFiles() {
 	}))
 	lfs.RawSetString("touch", L.NewFunction(func(L *glua.LState) int {
 		p := L.CheckString(1)
-		f, rel, err := m.resolve(p)
+		f, rel, err := m.resolveW(p)
 		if err == nil {
 			if _, serr := f.Stat(rel); serr != nil {
 				err = f.WriteFile(rel, nil)

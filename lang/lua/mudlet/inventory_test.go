@@ -25,9 +25,9 @@ func TestInventoryStatus(t *testing.T) {
 		}
 		seen[f.name] = true
 		switch {
-		case (f.status == phase1 || f.status == phase2) && m.stubs[f.name]:
+		case (f.status == phase1 || f.status == phase2 || f.status == pkgs) && m.stubs[f.name]:
 			t.Errorf("%s is %s but only stubbed", f.name, f.status)
-		case f.status != phase1 && f.status != phase2 && !m.stubs[f.name]:
+		case f.status != phase1 && f.status != phase2 && f.status != pkgs && !m.stubs[f.name]:
 			t.Errorf("%s is %s but the layer implements it: mark it phase 2", f.name, f.status)
 		}
 	}
@@ -83,9 +83,9 @@ func inventoryTable() string {
 		}
 		return strings.ToLower(rows[a].name) < strings.ToLower(rows[b].name)
 	})
-	p1, p2, lt, nv := inventoryCounts()
+	p1, p2, pk, lt, nv := inventoryCounts()
 	var b strings.Builder
-	fmt.Fprintf(&b, "%d functions: %d phase 1, %d phase 2, %d later, %d never.\n\n", len(rows), p1, p2, lt, nv)
+	fmt.Fprintf(&b, "%d functions: %d phase 1, %d phase 2, %d with packages, %d later, %d never.\n\n", len(rows), p1, p2, pk, lt, nv)
 	b.WriteString("| Function | Mudlet source | Status | Client API it maps to |\n|---|---|---|---|\n")
 	for _, f := range rows {
 		fmt.Fprintf(&b, "| `%s` | %s | %s | %s |\n", f.name, f.source, f.status, strings.ReplaceAll(f.api, "|", "\\|"))

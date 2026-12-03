@@ -27,6 +27,8 @@ type WPKManifest struct {
 	Version string    `json:"version"`
 	Kind    string    `json:"kind"` // library, extension, world-package
 	Lang    string    `json:"lang,omitempty"`
+	Title   string    `json:"title,omitempty"`
+	Entry   string    `json:"entry,omitempty"` // world-package: the file to run (lua, js or tf)
 	Licence string    `json:"licence,omitempty"`
 	Source  *Source   `json:"source,omitempty"`
 	Files   []WPKFile `json:"files"`

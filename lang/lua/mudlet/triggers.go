@@ -34,9 +34,10 @@ type trig struct {
 	code    *glua.LFunction
 	enabled bool
 	removed bool
-	expire  int // fires left (expireAfter); 0 = unlimited
-	skip    int // tempLineTrigger: lines to skip before firing
-	howMany int // tempLineTrigger: lines to fire on
+	expire  int    // fires left (expireAfter); 0 = unlimited
+	skip    int    // tempLineTrigger: lines to skip before firing
+	howMany int    // tempLineTrigger: lines to fire on
+	owner   string // the script or package that made it
 }
 
 // codeArg reads a function or a string of Lua code (compiled in the shared environment).
@@ -75,7 +76,7 @@ func compileMudletRegex(L *glua.LState, pat string) *pcre.Regexp {
 
 func (m *Layer) addTrig(t *trig) int {
 	m.nextTrig++
-	t.id, t.name, t.enabled = m.nextTrig, strconv.Itoa(m.nextTrig), true
+	t.id, t.name, t.enabled, t.owner = m.nextTrig, strconv.Itoa(m.nextTrig), true, m.owner()
 	m.trigs = append(m.trigs, t)
 	return t.id
 }
@@ -111,7 +112,7 @@ func (m *Layer) installTriggers() {
 		p := L.CheckString(1)
 		t := &trig{kind: pRegex, pattern: p, re: compileMudletRegex(L, p), code: m.codeArg(L, 2, "tempAlias"), enabled: true}
 		m.nextAlias++
-		t.id, t.name = m.nextAlias, strconv.Itoa(m.nextAlias)
+		t.id, t.name, t.owner = m.nextAlias, strconv.Itoa(m.nextAlias), m.owner()
 		m.aliases = append(m.aliases, t)
 		L.Push(glua.LNumber(t.id))
 		return 1
@@ -141,6 +142,13 @@ func (m *Layer) installTriggers() {
 				if !t.removed && t.name == id {
 					t.enabled, found = on, true
 				}
+			}
+			kind := "trigger"
+			if strings.HasSuffix(name, "Alias") {
+				kind = "alias"
+			}
+			if m.setPermEnabled(kind, id, on) {
+				found = true
 			}
 			L.Push(glua.LBool(found))
 			return 1
@@ -258,6 +266,7 @@ func (m *Layer) processLine(y int, world string) {
 		m.depth--
 		m.cleanup()
 	}()
+	m.processPerm(l, text, world)
 	for _, t := range snap {
 		if t.removed || !t.enabled {
 			continue
@@ -369,7 +378,7 @@ func (m *Layer) fire(t *trig, c *capture, world, what string) {
 			t.removed = true
 		}
 	}
-	_, _ = m.r.Call(lua.CallHandler, "mudlet "+what+" "+t.name, world, t.code)
+	_, _ = m.r.Call(lua.CallHandler, nz(t.owner, "mudlet "+what+" "+t.name), world, t.code)
 }
 
 // runAliases is AliasUnit::processDataStream: command is set, every enabled alias whose pattern
@@ -378,7 +387,7 @@ func (m *Layer) runAliases(text, world string) bool {
 	m.env.RawSetString("command", glua.LString(text))
 	snap := append([]*trig(nil), m.aliases...)
 	m.depth++
-	matched := false
+	matched := m.runPermAliases(text, world)
 	for _, a := range snap {
 		if a.removed || !a.enabled {
 			continue
@@ -419,9 +428,13 @@ func (m *Layer) countItems(id, kind string, activeOnly bool) (int, bool) {
 			}
 		}
 	case "keybind", "key", "button", "script":
-		// no permanent items yet (phase 1): none exist
 	default:
 		return 0, false
 	}
+	m.permNamed(kind, id, func(p *pitem) {
+		if !activeOnly || p.active() {
+			n++
+		}
+	})
 	return n, true
 }

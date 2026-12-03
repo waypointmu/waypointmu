@@ -111,6 +111,7 @@ func (m *Layer) SyncUI() {
 		r.Children = append([]*ui.Node{con}, r.Children...)
 		m.syncWindow(id, spec, r)
 	}
+	m.syncToolbars(want)
 	for id := range m.us.trees {
 		if !want[id] {
 			_ = w.Op(m.uiOwner(), id, "close", nil)
@@ -427,6 +428,13 @@ func (m *Layer) UIEvent(e ui.Event) bool {
 		return false
 	}
 	name, ev := rest[:i], rest[i+1:]
+	if kind == "button" {
+		world := e.Session
+		if world == "" {
+			world = m.opts.World
+		}
+		return m.buttonEvent(name, world)
+	}
 	w := m.win(name)
 	if w == nil || w.kind != kind {
 		return false
@@ -441,11 +449,11 @@ func (m *Layer) UIEvent(e ui.Event) bool {
 		if f == nil {
 			return true
 		}
-		_, _ = m.r.Call(lua.CallHandler, "mudlet label "+name, world, f, m.mouseEvent(e, ev))
+		_, _ = m.r.Call(lua.CallHandler, nz(w.owner, "mudlet label "+name), world, f, m.mouseEvent(e, ev))
 	case kCmdLine:
 		text, _ := e.Value.(string)
 		if w.action != nil {
-			_, _ = m.r.Call(lua.CallHandler, "mudlet command line "+name, world, w.action, glua.LString(text))
+			_, _ = m.r.Call(lua.CallHandler, nz(w.owner, "mudlet command line "+name), world, w.action, glua.LString(text))
 		} else {
 			_ = m.r.Host().Send(world, text)
 		}

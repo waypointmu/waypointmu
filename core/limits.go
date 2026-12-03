@@ -39,6 +39,14 @@ type ScriptLimits struct {
 	// BreachMax hard breaches within BreachWindow disable the package (defaults 3 and 60 s).
 	BreachMax    int      `json:"script_breach_max,omitempty"`
 	BreachWindow Duration `json:"script_breach_window,omitempty"`
+	// MudletMaxWindows: Mudlet windows (labels, miniconsoles, gauges, user windows, command lines...)
+	// a world may have at once (default 500).
+	MudletMaxWindows int `json:"mudlet_max_windows,omitempty"`
+	// MudletMaxNodes: UI elements a world's Mudlet windows may hold in all, Geyser's containers and
+	// toolbar buttons included (default 5000).
+	MudletMaxNodes int `json:"mudlet_max_nodes,omitempty"`
+	// MudletUIRate: changes to Mudlet windows per second (default 20000); calls over it fail.
+	MudletUIRate int `json:"mudlet_ui_rate,omitempty"`
 }
 
 // DefaultScriptLimits returns the owner-approved defaults.
@@ -54,6 +62,9 @@ func DefaultScriptLimits() ScriptLimits {
 		SendRate:           50,
 		BreachMax:          3,
 		BreachWindow:       Duration(60 * time.Second),
+		MudletMaxWindows:   500,
+		MudletMaxNodes:     5000,
+		MudletUIRate:       20000,
 	}
 }
 
@@ -89,6 +100,15 @@ func (l ScriptLimits) Merge(o ScriptLimits) ScriptLimits {
 	}
 	if o.BreachWindow != 0 {
 		l.BreachWindow = o.BreachWindow
+	}
+	if o.MudletMaxWindows != 0 {
+		l.MudletMaxWindows = o.MudletMaxWindows
+	}
+	if o.MudletMaxNodes != 0 {
+		l.MudletMaxNodes = o.MudletMaxNodes
+	}
+	if o.MudletUIRate != 0 {
+		l.MudletUIRate = o.MudletUIRate
 	}
 	return l
 }
@@ -135,6 +155,9 @@ func (l ScriptLimits) Validate() error {
 	}
 	if time.Duration(l.BreachWindow) < minWindow {
 		return fmt.Errorf("script_breach_window must be at least %v", minWindow)
+	}
+	if l.MudletMaxWindows < 1 || l.MudletMaxNodes < 1 || l.MudletUIRate < 1 {
+		return errors.New("mudlet_max_windows, mudlet_max_nodes and mudlet_ui_rate must be at least 1")
 	}
 	return nil
 }
@@ -201,6 +224,12 @@ func (l *ScriptLimits) Set(name, value string) error {
 		return count(func(n int64) { l.SendRate = int(min(n, math.MaxInt32)) })
 	case "script_breach_max":
 		return count(func(n int64) { l.BreachMax = int(min(n, math.MaxInt32)) })
+	case "mudlet_max_windows":
+		return count(func(n int64) { l.MudletMaxWindows = int(min(n, math.MaxInt32)) })
+	case "mudlet_max_nodes":
+		return count(func(n int64) { l.MudletMaxNodes = int(min(n, math.MaxInt32)) })
+	case "mudlet_ui_rate":
+		return count(func(n int64) { l.MudletUIRate = int(min(n, math.MaxInt32)) })
 	}
 	return fmt.Errorf("unknown script limit %q", name)
 }
@@ -210,6 +239,7 @@ var ScriptLimitNames = []string{
 	"script_soft_deadline", "script_deadline", "script_alias_deadline", "script_load_deadline",
 	"script_memory", "script_memory_ext", "lua_max_instructions", "script_send_rate",
 	"script_breach_max", "script_breach_window",
+	"mudlet_max_windows", "mudlet_max_nodes", "mudlet_ui_rate",
 }
 
 // Get formats one setting as Set accepts it.
@@ -235,6 +265,12 @@ func (l ScriptLimits) Get(name string) (string, bool) {
 		return strconv.Itoa(l.SendRate), true
 	case "script_breach_max":
 		return strconv.Itoa(l.BreachMax), true
+	case "mudlet_max_windows":
+		return strconv.Itoa(l.MudletMaxWindows), true
+	case "mudlet_max_nodes":
+		return strconv.Itoa(l.MudletMaxNodes), true
+	case "mudlet_ui_rate":
+		return strconv.Itoa(l.MudletUIRate), true
 	}
 	return "", false
 }

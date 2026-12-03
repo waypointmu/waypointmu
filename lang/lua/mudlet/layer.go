@@ -67,6 +67,22 @@ type Options struct {
 	// UIOwner owns the window-manager windows the layer opens (default "mudlet:<world>"). The
 	// Mudlet windows inside them are owned by the scripts that made them (RemoveOwned).
 	UIOwner ui.Owner
+	// Packages is the package manager (pkg/mpkg): installPackage, getPackages and the rest, a
+	// game's Client.GUI offer, and the packages loaded each time the layer is installed. Nil: no
+	// packages (those functions raise an error).
+	Packages PackageHost
+	// Clipboard is the system clipboard (getClipboardText, setClipboardText). Nil: a clipboard
+	// of the layer's own.
+	Clipboard Clipboard
+	// LayoutFile is where saveWindowLayout keeps the user windows' places (the world's
+	// window-layout.json); "" keeps none.
+	LayoutFile string
+	// Limits are the Mudlet UI limits (windows, elements, changes per second); nil or zero
+	// values take the defaults (core.ScriptLimits).
+	Limits func() UILimits
+	// Breach reports a limit hit (the client counts breaches: three in a minute turns the
+	// world's scripts off).
+	Breach func(what string)
 }
 
 // CheckDir reports whether dir holds the mudlet-lua library.
@@ -109,7 +125,7 @@ type Layer struct {
 	caps      *capture // the last match, for selectCaptureGroup
 	timers    map[int]*mtimer
 	nextTimer int
-	handlers  map[string][]glua.LValue // C-level anonymous handlers: event -> function or function name
+	handlers  map[string][]handler // C-level handlers: event -> function or function name, with owner
 	watches   map[int]*stopwatch
 	nextWatch int
 
@@ -118,12 +134,23 @@ type Layer struct {
 	clipboard []cell
 	null      *glua.LUserData // yajl.null
 	stubs     map[string]bool // inventory functions answered by a stub
+	// clipNoticed: the "no system clipboard" notice was logged
+	clipNoticed bool
 
 	links    map[int]*mlink // echoLink and popups (links.go)
 	nextLink int
 
 	ws winState // Mudlet's windows (windows.go)
 	us uiSync   // their projection onto the window manager (uisync.go)
+
+	items       items                        // packages' permanent items (items.go)
+	tkeys       []*tkey                      // tempKey bindings
+	nextKey     int                          //
+	luaHandlers map[string][]glua.LNumber    // owner -> Lua-level handler ids (packages.go)
+	pkgDirs     map[string]vfs.FS            // package name -> its folder, at /profile/<name>
+	pkgInfo     map[string]map[string]string // setPackageInfo
+	layout      map[string]winPlace          // saved user window places (layout.go)
+	lim         limiter                      // UI limits (limits.go)
 }
 
 // New returns a Layer; Runtime.Use installs it.
@@ -163,7 +190,11 @@ func (m *Layer) Install(r *lua.Runtime) error {
 	m.gameY = -1
 	m.trigs, m.aliases, m.nextTrig, m.nextAlias, m.depth = nil, nil, 0, 0, 0
 	m.timers, m.nextTimer = map[int]*mtimer{}, 0
-	m.handlers = map[string][]glua.LValue{}
+	m.handlers = map[string][]handler{}
+	m.stopItems()
+	m.items, m.tkeys, m.nextKey, m.luaHandlers, m.pkgDirs = items{}, nil, 0, nil, map[string]vfs.FS{}
+	m.lim = limiter{}
+	m.loadLayout()
 	m.watches, m.nextWatch = map[int]*stopwatch{}, 0
 	m.mergeKeys = map[string]bool{"Char.Status": true}
 	m.gmcpOn = false
@@ -188,6 +219,8 @@ func (m *Layer) Install(r *lua.Runtime) error {
 	m.installSystem()
 	m.installWindows()
 	m.installLinks()
+	m.installPackages()
+	m.installLimits()
 	m.installStubs()
 	src, err := fs.ReadFile(dirFS{lib}, "lua/LuaGlobal.lua")
 	if err != nil {
@@ -200,13 +233,26 @@ func (m *Layer) Install(r *lua.Runtime) error {
 		return m.err
 	}
 	m.colorTable()
+	m.ownLuaHandlers()
 	if err := r.Run(m.env, "mudlet-overlay", "=mudlet-overlay", overlay); err != nil {
+		m.err = fmt.Errorf("mudlet: loading the overlay: %w", err)
+		return m.err
+	}
+	if err := r.Run(m.env, "mudlet-overlay", "=mudlet-limits", limitsOverlay); err != nil {
 		m.err = fmt.Errorf("mudlet: loading the overlay: %w", err)
 		return m.err
 	}
 	m.err = nil
 	m.flushOutput()
+	if m.opts.Packages != nil {
+		m.opts.Packages.Attach(m.opts.World, m)
+	}
 	return nil
+}
+
+// stopItems stops the permanent timers (Close, Reload).
+func (m *Layer) stopItems() {
+	walkAll(m.items.timers, func(p *pitem) { p.stop() })
 }
 
 // colorTable adds the ANSI colours to color_table, as Host does after loading the Lua library
@@ -238,6 +284,13 @@ func (m *Layer) colorTable() {
 
 // Close implements lua.Extension.
 func (m *Layer) Close() {
+	if m.env != nil && m.err == nil {
+		m.saveLayout()
+	}
+	if m.opts.Packages != nil {
+		m.opts.Packages.Detach(m.opts.World)
+	}
+	m.stopItems()
 	m.gen++
 	m.closeUI()
 	for _, t := range m.timers {
@@ -424,6 +477,9 @@ func (m *Layer) Event(world, name string, payload any) {
 			m.raise(world, "sysProtocolEnabled", glua.LString("GMCP"))
 		}
 		m.setGMCP(world, pkg, data)
+		if strings.EqualFold(pkg, "Client.GUI") {
+			m.clientGUI(data)
+		}
 	}
 	m.flushOutput()
 }

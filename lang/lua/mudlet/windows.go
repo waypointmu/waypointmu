@@ -119,8 +119,13 @@ func isMain(name string) bool { return name == "" || strings.EqualFold(name, "ma
 // owner is the script or package the running call belongs to.
 func (m *Layer) owner() string { return m.r.CurrentOwner() }
 
+// createFn names the function that creates a window of each kind (limit errors).
+var createFn = map[string]string{kLabel: "createLabel", kMini: "createMiniConsole", kUser: "openUserWindow", kBuffer: "createBuffer",
+	kCmdLine: "createCommandLine", kScroll: "createScrollBox", kTextEdit: "createTextEdit"}
+
 // markDirty asks for the window manager to be brought up to date after the current call.
 func (m *Layer) markDirty() {
+	m.uiChange()
 	if m.ws.dirty {
 		return
 	}
@@ -161,6 +166,7 @@ func (m *Layer) newWin(name, kind, parent string, x, y, w, h int) *mwin {
 	if isMain(parent) {
 		parent = ""
 	}
+	m.checkWindowLimit(createFn[kind])
 	m.ws.z++
 	win := &mwin{name: name, kind: kind, parent: parent, owner: m.owner(), x: x, y: y, w: w, h: h, z: m.ws.z,
 		scrollbar: kind == kUser, scrolling: true, scrollTo: -1, enabled: true, fillBg: true, cbs: map[string]*glua.LFunction{}}
@@ -440,6 +446,9 @@ func (m *Layer) installWindows() {
 		w.dock = area
 		if area == "" {
 			w.dock = "right"
+		}
+		if L.GetTop() < 2 || L.ToBool(2) || L.Get(2) == glua.LNil {
+			m.restorePlace(w) // where saveWindowLayout last saw it
 		}
 		return pushTrue(L)
 	})
@@ -1644,11 +1653,28 @@ func (m *Layer) installWindows() {
 		return pushTrue(L)
 	})
 	m.fn("getClipboardText", func(L *glua.LState) int {
+		if cb := m.opts.Clipboard; cb != nil {
+			s, ok := cb.ClipboardText()
+			if !ok {
+				m.clipboardNotice()
+			}
+			L.Push(glua.LString(s))
+			return 1
+		}
 		L.Push(glua.LString(m.ws.clipboard))
 		return 1
 	})
 	m.fn("setClipboardText", func(L *glua.LState) int {
-		m.ws.clipboard = L.CheckString(1)
+		s := L.CheckString(1)
+		if cb := m.opts.Clipboard; cb != nil {
+			if err := cb.SetClipboardText(s); err != nil {
+				m.clipboardNotice()
+				L.Push(glua.LFalse)
+				return 1
+			}
+			return pushTrue(L)
+		}
+		m.ws.clipboard = s
 		return pushTrue(L)
 	})
 	m.fn("hasFocus", func(L *glua.LState) int {
@@ -1664,8 +1690,19 @@ func (m *Layer) installWindows() {
 		L.Push(glua.LNumber(1))
 		return 1
 	})
-	m.fn("saveWindowLayout", func(L *glua.LState) int { return pushTrue(L) })
-	m.fn("loadWindowLayout", func(L *glua.LState) int { return pushTrue(L) })
+	m.fn("saveWindowLayout", func(L *glua.LState) int {
+		if err := m.saveLayout(); err != nil {
+			L.Push(glua.LFalse)
+			L.Push(glua.LString(err.Error()))
+			return 2
+		}
+		return pushTrue(L)
+	})
+	m.fn("loadWindowLayout", func(L *glua.LState) int {
+		m.loadLayout()
+		m.applyLayout()
+		return pushTrue(L)
+	})
 	m.fn("addMouseEvent", func(L *glua.LState) int {
 		uniq, ev := L.CheckString(1), L.CheckString(2)
 		if _, ok := m.ws.mouseEvts[uniq]; ok {

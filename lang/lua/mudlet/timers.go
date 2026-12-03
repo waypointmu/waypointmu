@@ -21,6 +21,7 @@ type mtimer struct {
 	due     float64 // runtime clock seconds when it fires next
 	cancel  func()
 	world   string
+	owner   string
 }
 
 // minRepeat keeps a repeating zero-second timer from spinning the loop.
@@ -40,7 +41,7 @@ func (m *Layer) installTimers() {
 		repeat := L.OptBool(3, false)
 		m.nextTimer++
 		t := &mtimer{id: m.nextTimer, name: strconv.Itoa(m.nextTimer), code: code, repeat: repeat, enabled: true,
-			every: time.Duration(secs * float64(time.Second)), world: m.world()}
+			every: time.Duration(secs * float64(time.Second)), world: m.world(), owner: m.owner()}
 		if repeat && t.every < minRepeat {
 			t.every = minRepeat
 		}
@@ -81,6 +82,9 @@ func (m *Layer) installTimers() {
 						}
 					}
 				}
+			}
+			if m.setPermEnabled("timer", id, on) {
+				found = true
 			}
 			L.Push(glua.LBool(found))
 			return 1
@@ -123,7 +127,7 @@ func (m *Layer) fireTimer(t *mtimer, gen int) {
 	} else {
 		delete(m.timers, t.id)
 	}
-	_, _ = m.r.Call(lua.CallHandler, "mudlet timer "+t.name, t.world, t.code)
+	_, _ = m.r.Call(lua.CallHandler, nz(t.owner, "mudlet timer "+t.name), t.world, t.code)
 	m.emit()
 }
 

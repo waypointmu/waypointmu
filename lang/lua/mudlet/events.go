@@ -21,7 +21,7 @@ func (m *Layer) installEvents() {
 		default:
 			L.ArgError(2, "function or function name expected")
 		}
-		m.handlers[ev] = append(m.handlers[ev], f)
+		m.addHandler(ev, f, m.owner(), nil)
 		L.Push(glua.LTrue)
 		return 1
 	})
@@ -69,17 +69,20 @@ func (m *Layer) installEvents() {
 // runs as its own call; an error in one is reported and the others still run.
 func (m *Layer) raiseEvent(world string, args []glua.LValue) {
 	name := args[0].String()
-	run := func(list []glua.LValue) {
+	run := func(list []handler) {
 		for _, h := range list {
-			fn := m.resolveHandler(h)
+			if h.script != nil && (h.script.removed || !h.script.active()) {
+				continue
+			}
+			fn := m.resolveHandler(h.fn)
 			if fn == nil {
 				continue
 			}
-			_, _ = m.r.Call(lua.CallHandler, "mudlet event "+name, world, fn, args...)
+			_, _ = m.r.Call(lua.CallHandler, nz(h.owner, "mudlet event "+name), world, fn, args...)
 		}
 	}
-	run(append([]glua.LValue(nil), m.handlers[name]...))
-	run(append([]glua.LValue(nil), m.handlers["*"]...))
+	run(append([]handler(nil), m.handlers[name]...))
+	run(append([]handler(nil), m.handlers["*"]...))
 	m.emit()
 }
 

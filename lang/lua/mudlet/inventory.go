@@ -14,6 +14,7 @@ type status int
 const (
 	phase1 status = iota // implemented as a wrapper over the Client API
 	phase2               // implemented in phase 2 (UI: windows, labels, miniconsoles, Geyser's base)
+	pkgs                 // implemented with package handling (permanent items, keys, buttons, pkg/mpkg)
 	later                // planned: a stub that raises "not supported yet"
 	never                // not offered: a stub that raises "not available"
 )
@@ -24,6 +25,8 @@ func (s status) String() string {
 		return "phase 1"
 	case phase2:
 		return "phase 2"
+	case pkgs:
+		return "packages"
 	case later:
 		return "later"
 	}
@@ -39,13 +42,15 @@ type fn struct {
 }
 
 // Inventory counts by status.
-func inventoryCounts() (p1, p2, lt, nv int) {
+func inventoryCounts() (p1, p2, pk, lt, nv int) {
 	for _, f := range inventory {
 		switch f.status {
 		case phase1:
 			p1++
 		case phase2:
 			p2++
+		case pkgs:
+			pk++
 		case later:
 			lt++
 		default:
@@ -67,7 +72,7 @@ func (m *Layer) installStubs() {
 		if rest, ok := strings.CutPrefix(f.name, "mmcp."); ok {
 			tbl, name = mmcp, rest
 		}
-		if f.status == phase1 || f.status == phase2 {
+		if f.status == phase1 || f.status == phase2 || f.status == pkgs {
 			continue
 		}
 		if _, ok := tbl.RawGetString(name).(*glua.LFunction); ok {
