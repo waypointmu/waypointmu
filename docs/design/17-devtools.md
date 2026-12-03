@@ -273,13 +273,25 @@ way; wpmu's `/devtools` does the same for a session that is `world@host`.
 
 ## Phase 1 as built
 
-- **Engine** (`waypointmu/devtools`, `net/telnet` tap, `net.Options.Tap`, `lang/lua` and `lang/js`
-  inspectors): the hub, rings, decoders, redaction, value trees, captures with `ReadCapture`, `Replay`
-  and `ReplayServer`. Tests cover split sequences, every decoder, redaction, MCCP, ring bounds, the
-  zero-cost path and a capture replayed through a real `net.Conn`.
-- **wpmu**: `/devtools [console|net|events|elements|sources|storage|perf]`,
-  `/devtools eval <lang> <code>`, `/devtools record on|off`, `/devtools export [file]`; a full-screen
-  panel set drawn on wpmu's surface with the keys above.
-- **WaypointMU Client**: Tools menu (macOS menu bar and the in-page menu bar on Windows and Linux) >
-  Developer Tools, Cmd/Ctrl+Alt+I and F12; the DevTools window with Console, Network and Events working
-  and the other panels as placeholders.
+- **Engine** (`waypointmu/devtools`; the `net/telnet` tap with `net.Options.Tap`; `lang/lua`
+  `Runtime.Inspect` and `lang/js` `Realm.Inspect`; `wpmu.ui.focus` in both, APIVersion 6): the hub,
+  rings, decoders, redaction, value trees, captures with `ReadCapture`, `Replay` and `ReplayServer`.
+  Replies the machine writes while it handles a negotiation are handed to the tap right after the
+  sequence that caused them, so the timeline reads request, reply. Tests cover split sequences,
+  every decoder, redaction, MCCP, ring bounds, the zero-cost path and a capture replayed through a
+  real `net.Conn`.
+- **wpmu**: `/devtools [console|net|events|elements|sources|storage|perf|close]`,
+  `/devtools eval <lang> <code>`, `/devtools record on|off`, `/devtools export [file]`; the panel
+  docked on the right of the output with the keys above; `/winnav` and the focus model of
+  13-ui-api.md (status-line focus, prompt that names the target, focus mode, `^X ?` badges, mouse
+  click). The keys are cairn-tf's `cairn-kbbind.tf`; wpmu's tests load it from a pinned copy.
+- **WaypointMU Client**: Tools > Developer Tools (Cmd/Ctrl+Alt+I, F12), the docked, resizable panel
+  with Console (TF/Lua/JS, object trees, stacks, history), Network (timeline, option states, detail
+  tree and hex dump, filter, pause, clear, export through a save dialog, record-always), Events,
+  placeholders for the rest; the pop-out window (`devtoolswin.go`) and back; `/winnav` in its engine
+  and View menu items for the same actions; Ctrl-O and Ctrl-X chords run TF's bindings from any
+  panel.
+- **Not yet**: cairn-tf's release and its loading at startup (the TF bootstrap library work); the
+  GUI's preference checkbox for focus mode (it is kept per window, toggled with `^X f` or View >
+  Focus Mode); remote DevTools.
+
