@@ -30,9 +30,9 @@ export interface InputAPI {
   completions(): { suggest: string[]; block: string[] };
 }
 
-/** The world's settings: its /worldset values, then the client's preferences (TF variables) of
- * that name. A script reads every one; it changes only its own, named "scriptvar_..." (kept with
- * the world's settings), and the preference kecho. Values are printable text without %, $ or \,
+/** The world's settings: its /worldset values, then the client's preference kecho (a TF
+ * variable; no other TF variable is readable). A script reads every one; it changes only its
+ * own, named "scriptvar_..." (kept with the world's settings), and the preference kecho. Values are printable text without %, $ or \,
  * at most 4096 bytes; a refused change throws. Every call throws "settings are not available in
  * this client" when the client has none. */
 export interface SettingsAPI {

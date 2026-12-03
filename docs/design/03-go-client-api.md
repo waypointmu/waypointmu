@@ -272,7 +272,7 @@ What a script may read and change of its world's settings (`world/scriptsettings
 package world
 
 // ScriptSettings are a client's settings as scripts reach them: the world's /worldset values, then
-// the client's preferences (TF variables) of that name. Loop-owned.
+// the client's preferences in ScriptPrefs (TF variables). Loop-owned.
 type ScriptSettings interface {
 	Setting(world, name string) (value string, ok bool)
 	SetSetting(world, name, value string) error // must refuse what CheckScriptWrite refuses
@@ -281,7 +281,7 @@ type ScriptSettings interface {
 }
 
 const ScriptSettingPrefix = "scriptvar_" // the names scripts own
-var ScriptPrefs = map[string]bool{"kecho": true} // the preferences scripts may change
+var ScriptPrefs = map[string]bool{"kecho": true} // the preferences scripts may read and change
 var ErrScriptDenied error
 
 func ScriptCanWrite(name string) bool
@@ -289,7 +289,9 @@ func CheckScriptWrite(name, value string) error // name allowed and value safe
 func CheckScriptValue(value string) error       // <= 4096 bytes, printable, no % $ \
 ```
 
-- **Read everything, write little.** A script reads every setting of its world. It changes only
+- **Read the world's settings, write little.** A script reads every `/worldset` value of its
+  world and the preferences in `ScriptPrefs`, never another TF variable (one may hold anything, a
+  password included). It changes only
   its own names (`scriptvar_...`, never a script limit even if one is named so later), kept as
   `/worldset` values of the world and saved in worldsets.tf (wpmu) or the client's own file (the
   WaypointMU Client), and the preferences in `ScriptPrefs` (`kecho`: whether typed lines are

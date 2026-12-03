@@ -14,7 +14,8 @@ import (
 // settings").
 //
 // A script reads every setting of its world: the world's /worldset values, then the client's
-// preferences of that name (TF variables). It changes only
+// preferences in ScriptPrefs (TF variables; no other TF variable, as one may hold anything, a
+// password included). It changes only
 //
 //   - its own namespace, names starting with ScriptSettingPrefix ("scriptvar_"), kept as /worldset
 //     values of the world (saved with the others in worldsets.tf), and
@@ -33,7 +34,7 @@ const ScriptSettingPrefix = "scriptvar_"
 // MaxScriptValue is the longest value a script may store in a setting, in bytes.
 const MaxScriptValue = 4096
 
-// ScriptPrefs are the client preferences (TF variables) a script may change.
+// ScriptPrefs are the client preferences (TF variables) a script may read and change.
 var ScriptPrefs = map[string]bool{"kecho": true}
 
 // ErrScriptDenied is returned (wrapped) for a setting a script may not change.
@@ -75,7 +76,7 @@ func CheckScriptValue(value string) error {
 }
 
 // ScriptSettings are a client's settings as scripts reach them (wpmu.settings in Lua and JS):
-// the world's /worldset values, then the client's preferences (TF variables) of that name. The
+// the world's /worldset values, then the client's preferences in ScriptPrefs (TF variables). The
 // Lua binding (lua.SettingsHost) and the JS binding (js.Options.Settings) take the same value.
 // Every method runs on the engine loop.
 type ScriptSettings interface {

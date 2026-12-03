@@ -10,11 +10,12 @@ import (
 )
 
 // SettingsHost is the optional part of the Host behind wpmu.settings: the world's settings
-// (world.ScriptSettings: its /worldset values, then the client's preferences of that name, which
-// are TF variables). Scripts read every one and change only those world.ScriptCanWrite allows
-// (their own "scriptvar_" names and world.ScriptPrefs); the runtime checks that before calling
-// SetSetting or UnsetSetting, and the host checks again. A host without it gives scripts a
-// wpmu.settings that answers nil and "settings are not available in this client".
+// (world.ScriptSettings: its /worldset values, then the client's preferences in
+// world.ScriptPrefs, which are TF variables). Scripts read every one and change only those
+// world.ScriptCanWrite allows (their own "scriptvar_" names and world.ScriptPrefs); the runtime
+// checks that before calling SetSetting or UnsetSetting, and the host checks again. A host
+// without it gives scripts a wpmu.settings that answers nil and "settings are not available in
+// this client".
 type SettingsHost interface {
 	world.ScriptSettings
 }
