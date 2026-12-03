@@ -1,0 +1,881 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Package wm is the window manager behind the object-oriented UI API
+// (docs/design/13-ui-api.md). One WM per world holds the screens, the windows with their
+// surfaces, z-order and focus, the always-present console, the theme and the heads that render
+// the world. Window contents are ui trees; everything performance-sensitive (placement,
+// bindings, theme resolution) is here in Go so every language and every head shares it. The JS
+// classes of the wpmu-ui library are thin handles over it.
+//
+// A WM is loop-owned (docs/design/02-concurrency.md): call it only on the engine loop.
+package wm
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+	"sort"
+	"strings"
+
+	"github.com/itsnotyoutoday/waypointmu/ui"
+)
+
+// Surface is how a window is presented. A head that cannot show one falls back along
+// window -> float -> dock -> tile.
+type Surface string
+
+// Surfaces.
+const (
+	Tile       Surface = "tile"
+	Dock       Surface = "dock"
+	Float      Surface = "float"
+	Tab        Surface = "tab"
+	Overlay    Surface = "overlay"
+	Fullscreen Surface = "fullscreen"
+	OSWindow   Surface = "window" // a separate OS window: client extensions only
+)
+
+// ConsoleID is the console window: the game text, always present, never removable.
+const ConsoleID = "console"
+
+// Errors.
+var (
+	ErrNotYours  = errors.New("wm: that element belongs to another package")
+	ErrNoWindow  = errors.New("wm: no such window")
+	ErrNoScreen  = errors.New("wm: no such screen")
+	ErrConsole   = errors.New("wm: the console cannot be closed, minimised or covered by a package")
+	ErrLimit     = errors.New("wm: package limit reached")
+	ErrGameOSWin = errors.New("wm: only client extensions may open OS windows (surface \"window\")")
+)
+
+// Kind is who an owner is: the engine (or the player), a game package or a client extension.
+type Kind int
+
+// Owner kinds.
+const (
+	Engine Kind = iota
+	Game
+	Extension
+)
+
+// KindOf reports an owner's kind from its prefix: "pkg:" game, "ext:" extension, else engine.
+func KindOf(o ui.Owner) Kind {
+	switch {
+	case strings.HasPrefix(string(o), "ext:"):
+		return Extension
+	case strings.HasPrefix(string(o), "pkg:"):
+		return Game
+	}
+	return Engine
+}
+
+// Size is a width and height as lengths ("28c", "30%", "100%-2c", "20px").
+type Size struct {
+	W string `json:"w,omitempty"`
+	H string `json:"h,omitempty"`
+}
+
+// Point is a float position.
+type Point struct {
+	X string `json:"x,omitempty"`
+	Y string `json:"y,omitempty"`
+}
+
+// WindowSpec describes a window (13, WindowOptions).
+type WindowSpec struct {
+	ID          string                `json:"id,omitempty"`
+	Title       string                `json:"title,omitempty"`
+	Surface     Surface               `json:"surface,omitempty"`
+	Dock        string                `json:"dock,omitempty"` // left | right | top | bottom
+	TabGroup    string                `json:"tabGroup,omitempty"`
+	Size        Size                  `json:"size,omitzero"`
+	Min         Size                  `json:"min,omitzero"`
+	Max         Size                  `json:"max,omitzero"`
+	At          *Point                `json:"at,omitempty"`
+	Resizable   *bool                 `json:"resizable,omitempty"`
+	Closable    *bool                 `json:"closable,omitempty"`
+	Minimisable *bool                 `json:"minimisable,omitempty"`
+	Snap        *bool                 `json:"snap,omitempty"`
+	Role        string                `json:"role,omitempty"`
+	Label       string                `json:"label,omitempty"`
+	Variants    map[string]WindowSpec `json:"variants,omitempty"`
+}
+
+// Window is one window.
+type Window struct {
+	Spec      WindowSpec
+	Owner     ui.Owner
+	Tree      string // its ui tree
+	Screen    string
+	Z         int
+	Minimised bool
+	Maximised bool
+	seq       int // creation order: docks claim edges in it
+}
+
+// Screen is a named arrangement (a space): optional frame chrome and a tiling root.
+type Screen struct {
+	Name    string
+	Owner   ui.Owner
+	Frame   string   // the frame's ui tree, "" for none
+	TileDir string   // "row" | "column"
+	Tile    []string // window ids in the tiling root
+}
+
+// HeadInfo is one display rendering the world.
+type HeadInfo struct {
+	ID       string                    `json:"id"`
+	Front    string                    `json:"front"` // gui | tui | reader | headless
+	W        float64                   `json:"w"`     // size in cells
+	H        float64                   `json:"h"`
+	Current  string                    `json:"screen"`
+	Focus    string                    `json:"focus,omitempty"`
+	Supports func(feature string) bool `json:"-"` // display.Supports, for variants
+}
+
+// Event is something scripts may follow: a screen switch, focus, theme change, head change or
+// a window change.
+type Event struct {
+	Kind   string `json:"kind"` // screen | focus | theme | head | window
+	Head   string `json:"head,omitempty"`
+	Screen string `json:"screen,omitempty"`
+	Window string `json:"window,omitempty"`
+	Theme  string `json:"theme,omitempty"`
+	State  string `json:"state,omitempty"`
+	Sound  string `json:"sound,omitempty"` // a theme sound to play (the alert sound on red alert)
+	Detail string `json:"detail,omitempty"`
+}
+
+// Limits are per package (13, "Games vs extensions").
+type Limits struct {
+	Windows  int
+	Nodes    int
+	Bindings int
+}
+
+// DefaultLimits are the design's defaults.
+var DefaultLimits = Limits{Windows: 32, Nodes: 5000, Bindings: 200}
+
+// Options configures a WM.
+type Options struct {
+	Trees   *ui.Trees
+	Session string
+	Limits  Limits
+	// CanAll reports whether an owner holds the ui:all grant (find and change other packages'
+	// elements). Nil means nobody but the engine.
+	CanAll func(ui.Owner) bool
+	// Events receives WM events, on the loop.
+	Events func(Event)
+}
+
+// WM is one world's window manager.
+type WM struct {
+	o        Options
+	windows  map[string]*Window
+	screens  map[string]*Screen
+	order    []string // screen creation order
+	current  string   // the screen shown to heads that have not chosen their own
+	heads    map[string]*HeadInfo
+	z, seq   int
+	themes   map[string]*Theme
+	theme    string
+	player   string // the player's theme choice; wins over a package's
+	state    string
+	data     map[ui.Owner]map[string]ui.Value
+	bindings map[ui.Owner]int
+}
+
+// New returns a WM with the console window and a "main" screen.
+func New(o Options) (*WM, error) {
+	if o.Trees == nil {
+		return nil, errors.New("wm: Options.Trees is required")
+	}
+	if o.Limits == (Limits{}) {
+		o.Limits = DefaultLimits
+	}
+	w := &WM{o: o, windows: map[string]*Window{}, screens: map[string]*Screen{}, heads: map[string]*HeadInfo{},
+		themes: map[string]*Theme{}, data: map[ui.Owner]map[string]ui.Value{}, bindings: map[ui.Owner]int{}, state: "normal"}
+	for _, t := range []*Theme{LCARS(), Plain()} {
+		w.themes[t.Name] = t
+	}
+	w.theme = "plain"
+	w.screens["main"] = &Screen{Name: "main", Owner: "engine", TileDir: "column"}
+	w.order = append(w.order, "main")
+	w.current = "main"
+	no := false
+	console := &ui.Node{ID: "console", Widget: "console", Props: map[string]ui.Value{"cmdline": true}}
+	tree, err := o.Trees.Mount("engine", o.Session, ui.Surface{Kind: string(Tile), Title: "Console"}, console)
+	if err != nil {
+		return nil, err
+	}
+	w.windows[ConsoleID] = &Window{Spec: WindowSpec{ID: ConsoleID, Title: "Console", Surface: Tile, Closable: &no, Minimisable: &no},
+		Owner: "engine", Tree: tree, Screen: "", seq: 0}
+	if err := w.publishTheme(); err != nil {
+		return nil, err
+	}
+	return w, nil
+}
+
+func (w *WM) emit(e Event) {
+	if w.o.Events != nil {
+		w.o.Events(e)
+	}
+}
+
+// Console returns the console window.
+func (w *WM) Console() *Window { return w.windows[ConsoleID] }
+
+// mayTouch reports whether owner may change a window or screen owned by other.
+func (w *WM) mayTouch(owner, other ui.Owner) bool {
+	return owner == other || KindOf(owner) == Engine || (w.o.CanAll != nil && w.o.CanAll(owner))
+}
+
+// --- screens ---
+
+// Screen creates or returns a screen.
+func (w *WM) Screen(owner ui.Owner, name string) (*Screen, error) {
+	if name == "" {
+		return nil, errors.New("wm: a screen needs a name")
+	}
+	if s, ok := w.screens[name]; ok {
+		return s, nil
+	}
+	s := &Screen{Name: name, Owner: owner, TileDir: "column"}
+	w.screens[name] = s
+	w.order = append(w.order, name)
+	return s, nil
+}
+
+// Screens lists the screens in creation order.
+func (w *WM) Screens() []*Screen {
+	out := make([]*Screen, 0, len(w.order))
+	for _, n := range w.order {
+		out = append(out, w.screens[n])
+	}
+	return out
+}
+
+// SetFrame sets a screen's frame (LCARS chrome, a plain border); nil removes it.
+func (w *WM) SetFrame(owner ui.Owner, screen string, root *ui.Node) (string, error) {
+	s, ok := w.screens[screen]
+	if !ok {
+		return "", ErrNoScreen
+	}
+	if !w.mayTouch(owner, s.Owner) && s.Owner != "engine" {
+		return "", ErrNotYours
+	}
+	if s.Frame != "" {
+		_ = w.o.Trees.Unmount(s.Frame)
+		s.Frame = ""
+	}
+	if root == nil {
+		return "", nil
+	}
+	if err := w.ConvertTree(owner, root); err != nil {
+		return "", err
+	}
+	if err := w.checkNodes(owner, countNodes(root)); err != nil {
+		return "", err
+	}
+	tree, err := w.o.Trees.Mount(owner, w.o.Session, ui.Surface{Kind: "frame", Title: screen}, root)
+	if err != nil {
+		return "", err
+	}
+	s.Frame = tree
+	return tree, nil
+}
+
+// Tile sets a screen's tiling root.
+func (w *WM) Tile(owner ui.Owner, screen, dir string, ids []string) error {
+	s, ok := w.screens[screen]
+	if !ok {
+		return ErrNoScreen
+	}
+	if dir != "row" && dir != "column" {
+		return fmt.Errorf("wm: tile direction %q: row or column", dir)
+	}
+	for _, id := range ids {
+		win, ok := w.windows[id]
+		if !ok {
+			return fmt.Errorf("%w: %s", ErrNoWindow, id)
+		}
+		if id != ConsoleID && !w.mayTouch(owner, win.Owner) {
+			return ErrNotYours
+		}
+	}
+	for _, id := range ids {
+		if win := w.windows[id]; id != ConsoleID {
+			win.Screen = screen
+			win.Spec.Surface = Tile
+		}
+	}
+	s.TileDir, s.Tile = dir, slices.Clone(ids)
+	return nil
+}
+
+// Show switches the visible screen for one head, or for every head when head is "".
+func (w *WM) Show(head, screen string) error {
+	if _, ok := w.screens[screen]; !ok {
+		return ErrNoScreen
+	}
+	if head == "" {
+		w.current = screen
+		for _, h := range w.heads {
+			h.Current = screen
+		}
+	} else {
+		h, ok := w.heads[head]
+		if !ok {
+			return fmt.Errorf("wm: no head %q", head)
+		}
+		h.Current = screen
+	}
+	w.emit(Event{Kind: "screen", Head: head, Screen: screen})
+	return nil
+}
+
+// Current is the screen shown to heads that have not chosen their own.
+func (w *WM) Current() string { return w.current }
+
+// --- windows ---
+
+// OpenWindow mounts root as a new window on the current screen.
+func (w *WM) OpenWindow(owner ui.Owner, spec WindowSpec, root *ui.Node) (*Window, error) {
+	if spec.Surface == "" {
+		spec.Surface = Tile
+	}
+	switch spec.Surface {
+	case Tile, Dock, Float, Tab, Overlay, Fullscreen:
+	case OSWindow:
+		if KindOf(owner) == Game {
+			return nil, ErrGameOSWin
+		}
+	default:
+		return nil, fmt.Errorf("wm: unknown surface %q", spec.Surface)
+	}
+	if spec.Surface == Dock {
+		switch spec.Dock {
+		case "":
+			spec.Dock = "right"
+		case "left", "right", "top", "bottom":
+		default:
+			return nil, fmt.Errorf("wm: dock edge %q", spec.Dock)
+		}
+	}
+	if spec.ID == "" {
+		w.seq++
+		spec.ID = fmt.Sprintf("win%d", w.seq)
+	}
+	if spec.ID == ConsoleID {
+		return nil, errors.New("wm: \"console\" is reserved")
+	}
+	if old, ok := w.windows[spec.ID]; ok {
+		if old.Owner != owner {
+			return nil, fmt.Errorf("wm: window id %q is taken", spec.ID)
+		}
+		_ = w.close(old)
+	}
+	if KindOf(owner) != Engine && w.count(owner) >= w.o.Limits.Windows {
+		return nil, fmt.Errorf("%w: %d windows", ErrLimit, w.o.Limits.Windows)
+	}
+	if root == nil {
+		root = &ui.Node{ID: "root", Widget: "stack"}
+	}
+	if err := w.ConvertTree(owner, root); err != nil {
+		return nil, err
+	}
+	if err := w.checkNodes(owner, countNodes(root)); err != nil {
+		return nil, err
+	}
+	if err := w.checkBinds(owner, countBinds(root)); err != nil {
+		return nil, err
+	}
+	tree, err := w.o.Trees.Mount(owner, w.o.Session, ui.Surface{Kind: string(spec.Surface), Dock: spec.Dock, Title: spec.Title}, root)
+	if err != nil {
+		return nil, err
+	}
+	w.bindings[owner] += countBinds(root)
+	w.z++
+	w.seq++
+	win := &Window{Spec: spec, Owner: owner, Tree: tree, Screen: w.current, Z: w.z, seq: w.seq}
+	w.windows[spec.ID] = win
+	w.emit(Event{Kind: "window", Window: spec.ID, Detail: "open"})
+	return win, nil
+}
+
+func (w *WM) count(owner ui.Owner) int {
+	n := 0
+	for _, win := range w.windows {
+		if win.Owner == owner {
+			n++
+		}
+	}
+	return n
+}
+
+// Window returns a window owner may see: its own, the console, or any with the ui:all grant.
+func (w *WM) Window(owner ui.Owner, id string) (*Window, error) {
+	win, ok := w.windows[id]
+	if !ok {
+		return nil, ErrNoWindow
+	}
+	if id != ConsoleID && !w.mayTouch(owner, win.Owner) {
+		return nil, ErrNotYours
+	}
+	return win, nil
+}
+
+// Windows lists the windows owner may see, in z order.
+func (w *WM) Windows(owner ui.Owner) []*Window {
+	var out []*Window
+	for id, win := range w.windows {
+		if id == ConsoleID || w.mayTouch(owner, win.Owner) {
+			out = append(out, win)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Z < out[j].Z })
+	return out
+}
+
+// Op applies a window operation: close, minimise, restore, maximise, raise, dock (arg edge),
+// float (arg Point or nil), tab (arg other window id), surface (arg Surface), title (arg string).
+func (w *WM) Op(owner ui.Owner, id, op string, arg any) error {
+	win, err := w.Window(owner, id)
+	if err != nil {
+		return err
+	}
+	console := id == ConsoleID
+	if console && KindOf(owner) != Engine {
+		switch op {
+		case "close", "minimise":
+			return ErrConsole
+		case "surface":
+			if s, _ := arg.(Surface); s == Float || s == Overlay || s == Fullscreen || s == OSWindow {
+				return ErrConsole
+			}
+		}
+	}
+	switch op {
+	case "close":
+		if win.Spec.Closable != nil && !*win.Spec.Closable {
+			return fmt.Errorf("wm: window %s is not closable", id)
+		}
+		return w.close(win)
+	case "minimise":
+		if win.Spec.Minimisable != nil && !*win.Spec.Minimisable {
+			return fmt.Errorf("wm: window %s is not minimisable", id)
+		}
+		win.Minimised = true
+	case "restore":
+		win.Minimised, win.Maximised = false, false
+	case "maximise":
+		win.Minimised, win.Maximised = false, true
+		w.raise(win)
+	case "raise":
+		w.raise(win)
+	case "dock":
+		edge, _ := arg.(string)
+		switch edge {
+		case "left", "right", "top", "bottom":
+		default:
+			return fmt.Errorf("wm: dock edge %q", edge)
+		}
+		win.Spec.Surface, win.Spec.Dock = Dock, edge
+	case "float":
+		win.Spec.Surface = Float
+		if p, ok := arg.(*Point); ok && p != nil {
+			win.Spec.At = p
+		}
+		w.raise(win)
+	case "tab":
+		other, _ := arg.(string)
+		o, err := w.Window(owner, other)
+		if err != nil {
+			return err
+		}
+		if o.Spec.TabGroup == "" {
+			o.Spec.TabGroup = "tabs:" + o.Spec.ID
+		}
+		win.Spec.TabGroup = o.Spec.TabGroup
+		win.Spec.Surface, win.Spec.Dock, win.Spec.Size = o.Spec.Surface, o.Spec.Dock, o.Spec.Size
+		win.Screen = o.Screen
+		w.raise(win)
+	case "surface":
+		s, _ := arg.(Surface)
+		if s == OSWindow && KindOf(owner) == Game {
+			return ErrGameOSWin
+		}
+		win.Spec.Surface = s
+	case "title":
+		t, _ := arg.(string)
+		win.Spec.Title = t
+	case "spec":
+		sp, ok := arg.(WindowSpec)
+		if !ok {
+			return errors.New("wm: spec op needs a WindowSpec")
+		}
+		sp.ID = win.Spec.ID
+		if sp.Surface == OSWindow && KindOf(owner) == Game {
+			return ErrGameOSWin
+		}
+		if console && KindOf(owner) != Engine {
+			sp.Surface, sp.Closable, sp.Minimisable = win.Spec.Surface, win.Spec.Closable, win.Spec.Minimisable
+		}
+		win.Spec = sp
+	default:
+		return fmt.Errorf("wm: unknown window operation %q", op)
+	}
+	w.emit(Event{Kind: "window", Window: id, Detail: op})
+	return nil
+}
+
+func (w *WM) raise(win *Window) {
+	w.z++
+	win.Z = w.z
+}
+
+func (w *WM) close(win *Window) error {
+	delete(w.windows, win.Spec.ID)
+	for _, s := range w.screens {
+		s.Tile = slices.DeleteFunc(s.Tile, func(id string) bool { return id == win.Spec.ID })
+	}
+	for _, h := range w.heads {
+		if h.Focus == win.Spec.ID {
+			h.Focus = ""
+		}
+	}
+	if tr, ok := w.o.Trees.Tree(win.Tree); ok {
+		w.bindings[win.Owner] -= countBinds(tr.Root)
+	}
+	w.emit(Event{Kind: "window", Window: win.Spec.ID, Detail: "close"})
+	return w.o.Trees.Unmount(win.Tree)
+}
+
+// Focus focuses a window for one head ("" = every head) and raises it.
+func (w *WM) Focus(owner ui.Owner, head, id string) error {
+	win, err := w.Window(owner, id)
+	if err != nil {
+		return err
+	}
+	w.raise(win)
+	for hid, h := range w.heads {
+		if head == "" || hid == head {
+			h.Focus = id
+		}
+	}
+	w.emit(Event{Kind: "focus", Head: head, Window: id})
+	return nil
+}
+
+// --- trees: patches and bindings with the package limits ---
+
+// Patch applies patches to one of owner's trees, within the node and binding limits.
+func (w *WM) Patch(owner ui.Owner, tree string, ps []ui.Patch) error {
+	o, _, _, ok := w.o.Trees.TreeInfo(tree)
+	if !ok {
+		return ui.ErrNoTree
+	}
+	if !w.mayTouch(owner, o) {
+		return ErrNotYours
+	}
+	add, binds := 0, 0
+	for i, p := range ps {
+		if p.Sub != nil {
+			if err := w.ConvertTree(o, p.Sub); err != nil {
+				return err
+			}
+		}
+		if p.Op == ui.OpBind {
+			if s, _ := p.Value.(string); s != "" {
+				path, err := w.SourcePath(o, s)
+				if err != nil {
+					return err
+				}
+				ps[i].Value = path
+			}
+		}
+		if p.Sub != nil {
+			add += countNodes(p.Sub)
+			binds += countBinds(p.Sub)
+		}
+		if p.Op == ui.OpBind {
+			if s, _ := p.Value.(string); s != "" {
+				binds++
+			}
+		}
+	}
+	if err := w.checkNodes(o, add); err != nil {
+		return err
+	}
+	if err := w.checkBinds(o, binds); err != nil {
+		return err
+	}
+	if err := w.o.Trees.Apply(tree, ps); err != nil {
+		return err
+	}
+	w.bindings[o] += binds
+	return nil
+}
+
+// Bind binds a node's prop to a source ("gmcp:Char.Vitals.hp", "data:ops.target", "var:x",
+// "cmcp:Space.Damage.Stat:hull.cur") or to a computed expression ("=hp / maxhp * 100"), whose
+// names may be given sources in scope.
+func (w *WM) Bind(owner ui.Owner, tree string, node ui.NodeID, prop, source string, scope map[string]string) error {
+	path, err := w.SourcePath(owner, source)
+	if err != nil {
+		return err
+	}
+	var ps []ui.Patch
+	if len(scope) > 0 {
+		sc := map[string]ui.Value{}
+		for k, s := range scope {
+			p, err := w.SourcePath(owner, s)
+			if err != nil {
+				return err
+			}
+			sc[k] = p
+		}
+		ps = append(ps, ui.Patch{Op: ui.OpSetProp, Node: node, Prop: "scope", Value: sc})
+	}
+	ps = append(ps, ui.Patch{Op: ui.OpBind, Node: node, Prop: prop, Value: path})
+	return w.Patch(owner, tree, ps)
+}
+
+func (w *WM) checkNodes(owner ui.Owner, add int) error {
+	if KindOf(owner) == Engine || add == 0 {
+		return nil
+	}
+	n := 0
+	for _, win := range w.windows {
+		if win.Owner == owner {
+			n += w.o.Trees.NodeCount(win.Tree)
+		}
+	}
+	for _, s := range w.screens {
+		if s.Frame != "" && s.Owner == owner {
+			n += w.o.Trees.NodeCount(s.Frame)
+		}
+	}
+	if n+add > w.o.Limits.Nodes {
+		return fmt.Errorf("%w: %d nodes", ErrLimit, w.o.Limits.Nodes)
+	}
+	return nil
+}
+
+func (w *WM) checkBinds(owner ui.Owner, add int) error {
+	if KindOf(owner) == Engine || add == 0 {
+		return nil
+	}
+	if w.bindings[owner]+add > w.o.Limits.Bindings {
+		return fmt.Errorf("%w: %d bindings", ErrLimit, w.o.Limits.Bindings)
+	}
+	return nil
+}
+
+func countNodes(n *ui.Node) int {
+	if n == nil {
+		return 0
+	}
+	c := 1
+	for _, k := range n.Children {
+		c += countNodes(k)
+	}
+	return c
+}
+
+func countBinds(n *ui.Node) int {
+	if n == nil {
+		return 0
+	}
+	c := len(n.Bind)
+	for _, k := range n.Children {
+		c += countBinds(k)
+	}
+	return c
+}
+
+// --- heads ---
+
+// AttachHead adds or updates a display. A new head starts on the current screen.
+func (w *WM) AttachHead(h HeadInfo) {
+	if old, ok := w.heads[h.ID]; ok {
+		if h.Current == "" {
+			h.Current = old.Current
+		}
+		if h.Focus == "" {
+			h.Focus = old.Focus
+		}
+	}
+	if h.Current == "" {
+		h.Current = w.current
+	}
+	hc := h
+	w.heads[h.ID] = &hc
+	w.emit(Event{Kind: "head", Head: h.ID, Detail: "attach"})
+}
+
+// DetachHead removes a display.
+func (w *WM) DetachHead(id string) {
+	if _, ok := w.heads[id]; ok {
+		delete(w.heads, id)
+		w.emit(Event{Kind: "head", Head: id, Detail: "detach"})
+	}
+}
+
+// Heads lists the displays in id order.
+func (w *WM) Heads() []HeadInfo {
+	ids := make([]string, 0, len(w.heads))
+	for id := range w.heads {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	out := make([]HeadInfo, 0, len(ids))
+	for _, id := range ids {
+		out = append(out, *w.heads[id])
+	}
+	return out
+}
+
+// --- package data ---
+
+// DataRoot is the ui data root that holds a package's data ("data:" sources).
+func DataRoot(owner ui.Owner) string {
+	var b strings.Builder
+	b.WriteString("data~")
+	for _, r := range string(owner) {
+		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '_' || r == '-' {
+			b.WriteRune(r)
+		} else {
+			b.WriteByte('-')
+		}
+	}
+	return b.String()
+}
+
+// DataSet sets path (dotted) in owner's package data; bindings to it update natively.
+func (w *WM) DataSet(owner ui.Owner, path string, v ui.Value) error {
+	if path == "" {
+		return errors.New("wm: data path is empty")
+	}
+	root := w.data[owner]
+	if root == nil {
+		root = map[string]ui.Value{}
+		w.data[owner] = root
+	}
+	keys := strings.Split(path, ".")
+	m := root
+	for _, k := range keys[:len(keys)-1] {
+		next, ok := m[k].(map[string]ui.Value)
+		if !ok {
+			next = map[string]ui.Value{}
+			m[k] = next
+		}
+		m = next
+	}
+	m[keys[len(keys)-1]] = v
+	return w.o.Trees.SetData(owner, w.o.Session, DataRoot(owner), root)
+}
+
+// DataGet reads path from owner's package data.
+func (w *WM) DataGet(owner ui.Owner, path string) (ui.Value, bool) {
+	p, err := ui.ParsePath("@" + DataRoot(owner) + "." + path)
+	if err != nil {
+		return nil, false
+	}
+	v, ok := w.o.Trees.Data(w.o.Session, DataRoot(owner))
+	if !ok {
+		return nil, false
+	}
+	return p.Eval(v)
+}
+
+// SourcePath turns a source string into a ui binding: "gmcp:A.B" -> "@gmcp.A.B",
+// "data:x.y" -> "@data~<owner>.x.y", "var:x" -> "@var.x", "cmcp:Pkg.Name:f" -> "@cmcp.Pkg.Name:f",
+// "=expr" stays a computed binding. A plain "@root.path" is accepted as is.
+func (w *WM) SourcePath(owner ui.Owner, source string) (string, error) {
+	switch {
+	case strings.HasPrefix(source, "="), strings.HasPrefix(source, "@"):
+		return source, nil
+	case strings.HasPrefix(source, "gmcp:"):
+		return "@gmcp." + strings.TrimPrefix(source, "gmcp:"), nil
+	case strings.HasPrefix(source, "data:"):
+		return "@" + DataRoot(owner) + "." + strings.TrimPrefix(source, "data:"), nil
+	case strings.HasPrefix(source, "var:"):
+		return "@var." + strings.TrimPrefix(source, "var:"), nil
+	case strings.HasPrefix(source, "cmcp:"):
+		return "@cmcp." + strings.TrimPrefix(source, "cmcp:"), nil
+	}
+	return "", fmt.Errorf("wm: source %q: use gmcp:, data:, var:, cmcp: or a computed expression", source)
+}
+
+// CloseOwner closes every window and frame an owner holds (its package unloaded) and drops its
+// package data.
+func (w *WM) CloseOwner(owner ui.Owner) {
+	for _, win := range w.Windows(owner) {
+		if win.Owner == owner {
+			_ = w.close(win)
+		}
+	}
+	for _, s := range w.screens {
+		if s.Owner == owner && s.Frame != "" {
+			_ = w.o.Trees.Unmount(s.Frame)
+			s.Frame = ""
+		}
+	}
+	delete(w.data, owner)
+	delete(w.bindings, owner)
+}
+
+// ConvertTree rewrites a tree's sources for owner before it is mounted or inserted: bindings
+// ("gmcp:x" -> "@gmcp.x", "data:x" -> the package's data root), the names of a node's "scope"
+// prop, and verb args in actions.
+func (w *WM) ConvertTree(owner ui.Owner, n *ui.Node) error {
+	if n == nil {
+		return nil
+	}
+	for prop, src := range n.Bind {
+		p, err := w.SourcePath(owner, src)
+		if err != nil {
+			return err
+		}
+		n.Bind[prop] = p
+	}
+	if sc, ok := n.Props["scope"].(map[string]ui.Value); ok {
+		for k, v := range sc {
+			if s, ok := v.(string); ok {
+				p, err := w.SourcePath(owner, s)
+				if err != nil {
+					return err
+				}
+				sc[k] = p
+			}
+		}
+	}
+	for ev, a := range n.On {
+		for k, v := range a.Args {
+			if s, ok := v.(string); ok && isSource(s) {
+				p, err := w.SourcePath(owner, s)
+				if err != nil {
+					return err
+				}
+				a.Args[k] = p
+			}
+		}
+		n.On[ev] = a
+	}
+	for _, c := range n.Children {
+		if err := w.ConvertTree(owner, c); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func isSource(s string) bool {
+	for _, p := range []string{"gmcp:", "data:", "var:", "cmcp:"} {
+		if strings.HasPrefix(s, p) {
+			return true
+		}
+	}
+	return false
+}

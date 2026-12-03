@@ -103,7 +103,6 @@ var API = []APIEntry{
 	{"commands.add", Stub, nil},
 	{"pkg.info", Stub, nil},
 	{"pkg.asset", Stub, nil},
-	{"ui.workspace", Stub, nil},
 	{"ui.notice", Stub, nil},
 }
 

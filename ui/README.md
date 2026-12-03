@@ -24,3 +24,12 @@ The widget tree model (docs/design/04-widget-display-standard.md, 03-go-client-a
 - Script APIs: `wpmu.ui.*` in lang/lua and lang/js, and `ws.*` workspace handles (dialogs returning promises / yielding).
 - `wpmu.supports("widget.*")` answers per head (display package), `show_if` expressions, `a11y` handling, `KeySuspender` for TF while a workspace has focus.
 - Opening a workspace on the first head that attaches (today it is refused when headless).
+
+## Computed bindings and the window manager
+
+A binding that starts with `=` is a computed value (`expr.go`): CMCP's small expression language,
+evaluated natively after path bindings on every data change. Names resolve to the node's `scope`
+prop (name -> data path), its own props, its `vars`, then each ancestor's `vars`. A command action's
+`{name}` placeholders are filled at the press from its args (data paths read then) and from the
+event's value (a selected row). `ui/wm` is the window manager behind the object-oriented UI API
+(docs/design/13-ui-api.md).

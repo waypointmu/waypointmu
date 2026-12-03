@@ -21,6 +21,7 @@ import (
 	"github.com/itsnotyoutoday/waypointmu/store"
 	"github.com/itsnotyoutoday/waypointmu/trigger"
 	"github.com/itsnotyoutoday/waypointmu/ui"
+	"github.com/itsnotyoutoday/waypointmu/ui/wm"
 	"github.com/itsnotyoutoday/waypointmu/vfs"
 )
 
@@ -64,6 +65,13 @@ type Options struct {
 	Storage  func(p perm.Principal) (Storage, error)
 	Fetch    func(p perm.Principal) *fetch.Client
 	Log      func(level, pkg, text string)
+
+	// WM returns a world's window manager (the object-oriented UI API, docs/design/13-ui-api.md).
+	WM func(world string) *wm.WM
+	// Libraries returns an installed script library's files by id (ruling R6: libraries are never
+	// compiled into a binary). The wpmu-ui library (wpmu-ui.js) provides the public wpmu.ui API;
+	// without it wpmu.ui has only its internal primitives.
+	Libraries func(id string) (fs.FS, bool)
 }
 
 // Runtimes is the JS binding: one runtime per world, one realm per package (decision C5). It is
@@ -181,6 +189,10 @@ type Realm struct {
 	nextSub   int
 	trees     map[string]bool
 	callbacks map[string]int // ui callback id -> JS callback
+
+	wmSubs     []int                    // JS callbacks for window manager events
+	workspaces map[string]*ui.Workspace // by tree
+	wsSubs     map[string]int           // workspace tree -> JS callback for its events
 }
 
 // Owner is the realm's principal.
@@ -321,7 +333,7 @@ func (rt *Runtime) start(owner perm.Principal, p Package, src string, bc []byte)
 	}
 	r := &Realm{rt: rt, owner: owner, id: id, vm: v, files: p.Files, entry: p.Entry,
 		timers: map[int]core.TimerID{}, defs: map[int]trigger.ID{}, subs: map[int]func(){},
-		trees: map[string]bool{}, callbacks: map[string]int{}}
+		trees: map[string]bool{}, callbacks: map[string]int{}, workspaces: map[string]*ui.Workspace{}, wsSubs: map[string]int{}}
 	if err := r.install(); err != nil {
 		v.Close()
 		return nil, err
@@ -330,6 +342,9 @@ func (rt *Runtime) start(owner perm.Principal, p Package, src string, bc []byte)
 	v.Loader(r.normalize, r.loadModule)
 	rt.realms[id] = r
 	err = r.call(callLoad, "load", func() error {
+		if err := r.loadLibraries(); err != nil {
+			return err
+		}
 		if bc == nil {
 			c, err := v.Compile(src, p.Entry)
 			if err != nil {
@@ -418,8 +433,17 @@ func (r *Realm) teardown() {
 		for t := range r.trees {
 			_ = rs.o.UI.Unmount(t)
 		}
+		for _, w := range r.workspaces {
+			_ = w.Close()
+		}
 	}
 	r.trees = map[string]bool{}
+	r.workspaces = map[string]*ui.Workspace{}
+	r.wsSubs = map[string]int{}
+	r.wmSubs = nil
+	if m := r.wm(); m != nil {
+		m.CloseOwner(r.uiOwner())
+	}
 }
 
 type callKind int
@@ -552,11 +576,69 @@ func (rs *Runtimes) HandleUIEvent(world string, owner ui.Owner, e ui.Event) {
 	if r == nil {
 		return
 	}
+	if e.Callback == "" && strings.HasPrefix(e.Name, "workspace.") {
+		if cb, ok := r.wsSubs[e.Tree]; ok {
+			_, _ = r.fire(callHandler, e.Name, cb, map[string]any{"tree": e.Tree, "name": e.Name, "value": e.Value})
+		}
+		if e.Name == "workspace.closed" {
+			delete(r.workspaces, e.Tree)
+			delete(r.wsSubs, e.Tree)
+		}
+		return
+	}
 	cb, ok := r.callbacks[e.Callback]
 	if !ok {
 		return
 	}
 	_, _ = r.fire(callHandler, "ui "+e.Name, cb, map[string]any{"tree": e.Tree, "node": e.Node, "name": e.Name, "value": e.Value, "args": e.Args})
+}
+
+// WMEvent delivers a window manager event to every realm of the world that follows them. The
+// engine sets it as the world's wm.Options.Events.
+func (rs *Runtimes) WMEvent(world string, e wm.Event) {
+	rt := rs.worlds[world]
+	if rt == nil {
+		return
+	}
+	ids := make([]string, 0, len(rt.realms))
+	for id := range rt.realms {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	for _, id := range ids {
+		r := rt.realms[id]
+		for _, cb := range r.wmSubs {
+			_, _ = r.fire(callHandler, "wm "+e.Kind, cb, e)
+		}
+	}
+}
+
+// loadLibraries evaluates the installed script libraries a realm gets (wpmu-ui), from disk.
+func (r *Realm) loadLibraries() error {
+	get := r.rt.rs.o.Libraries
+	if get == nil {
+		return nil
+	}
+	fsys, ok := get("wpmu-ui")
+	if !ok {
+		return nil
+	}
+	src, err := fs.ReadFile(fsys, "wpmu-ui.js")
+	if err != nil {
+		return fmt.Errorf("js: library wpmu-ui: %w", err)
+	}
+	bc, err := r.vm.Compile(string(src), "wpmu-ui.js")
+	if err != nil {
+		return fmt.Errorf("js: library wpmu-ui: %w", err)
+	}
+	return r.vm.RunModule(bc)
+}
+
+func (r *Realm) wm() *wm.WM {
+	if r.rt.rs.o.WM == nil {
+		return nil
+	}
+	return r.rt.rs.o.WM(r.rt.world)
 }
 
 // localBus is the EventBus used when the engine provides none.

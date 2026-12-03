@@ -1,0 +1,24 @@
+ File  Object
+▸ DESCRIBE                A tall door of [ansi(hy,brass)] stands here.
+  LOCK                    It is [if(hasflag(me,open),open,closed)].
+  ON_OPEN
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ #12 Brass Door │ saved │ F1 Help  Alt-; links

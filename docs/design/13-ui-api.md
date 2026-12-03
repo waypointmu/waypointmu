@@ -1,6 +1,6 @@
 # WaypointMU UI API
 
-Status: approved 2026-12-02 (owner: design and implement)
+Status: approved 2026-12-02 (owner: design and implement); implemented 2026-12-02 (see "Implementation notes" at the end)
 
 A window manager you script in objects.
 
@@ -413,3 +413,30 @@ Proposed: only extensions may open separate OS windows. Should a trusted game ev
 ### Per-head screens
 
 Proposed: each head chooses its own current screen. Should a game be able to force one screen on every head (e.g. a red-alert takeover)?
+
+## Implementation notes
+
+Implemented in waypointmu `ui` (computed bindings, verb args, catalogue entries frame/elbow/band/radar/scene),
+`ui/wm` (the window manager: screens, windows, surfaces and fallback, docking, tiling via the layout
+solver, floats with snapping, overlays, fullscreen, tab groups, z-order, focus per head, variants,
+themes with LCARS and red alert, package data, limits, a cell-text render for tests) and `lang/js`
+(the internal `ui._raw.wm.*` and `ui._raw.workspace.*` primitives, library loading). The classes are
+the `wpmu-ui` script library in waypointmu-libs, loaded from disk (R6); `lang/js/types/wpmu-ui.d.ts`
+declares them. Where the implementation settled what the sketch left open:
+
+- `Element.on` is chainable (returns the element, as Example 1 uses it) and `off(ev, fn)` removes a
+  listener; `wm.on` and `Workspace.on` return an `Off` function.
+- Computed names resolve to the `vars` given to `computed(expr, vars)`, then the element's own props,
+  then the `vars` of its ancestors (a Frame's bound vars). Example 2's fill is therefore written
+  `computed("value < max / 4 ? 'alert' : 'primary'")` over the gauge's own bound value and max.
+- Frame `top`/`bottom` entries are templates (`"CORE {core}%"`) filled from the frame's vars by the
+  renderer; a whole prop can still be bound to a computed value.
+- List `item` is a field name for bound items (the engine shows it; no JavaScript per row) and
+  `verbFor` is a template filled from the selected row (`"look {id}"`), sent through the same
+  command path as typed input. A function `item` works only for static items.
+- Grid `cols` takes a track list; its count sets the columns (per-track sizes are later work).
+- A style value that is computed or a source binds the widget's prop of that name (`fill`, `color`).
+- Event `head` is not filled yet: `ui.Trees.Emit` does not carry the head id.
+- `animate()` records the transition in the node's `anim` prop for renderers; front ends do not run it yet.
+- The patch-rate cap is not enforced yet; window, node and binding limits are.
+- The library is compiled per realm on load; caching its bytecode like package modules is later work.

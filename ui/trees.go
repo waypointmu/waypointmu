@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"sort"
 	"strconv"
+	"strings"
 )
 
 // Errors.
@@ -64,6 +65,7 @@ type Trees struct {
 	next  int
 	subs  map[int]func(Update)
 	subN  int
+	exprs map[string]*Expr // parsed computed bindings, by source
 }
 
 // NewTrees returns an empty model.
@@ -154,7 +156,7 @@ func (t *Trees) Apply(tree string, ps []Patch) error {
 		}
 		if p.Op == OpBind {
 			if s, _ := p.Value.(string); s != "" {
-				if _, err := ParsePath(s); err != nil {
+				if err := checkBinding(s); err != nil {
 					return err
 				}
 			}
@@ -221,41 +223,135 @@ func (t *Trees) Data(session, root string) (Value, bool) {
 }
 
 // rebind evaluates the bound props of ts (only those under root, or all when root is ""),
-// writes changed values into ts.Root and returns the set_prop patches for them.
+// writes changed values into ts.Root and returns the set_prop patches for them. Path bindings
+// are evaluated first, then computed ones ("=expr"), so a computed value sees this update's data.
 func (t *Trees) rebind(ts *TreeSnapshot, root string) []Patch {
 	var out []Patch
-	walk(ts.Root, nil, func(n, _ *Node) bool {
-		props := make([]string, 0, len(n.Bind))
-		for prop := range n.Bind {
-			props = append(props, prop)
+	set := func(n *Node, prop string, v Value) {
+		old, had := n.Props[prop]
+		if (v == nil && !had) || (had && reflect.DeepEqual(old, v)) {
+			return
 		}
-		sort.Strings(props)
-		for _, prop := range props {
-			path, err := ParsePath(n.Bind[prop])
+		if v == nil {
+			delete(n.Props, prop)
+		} else {
+			if n.Props == nil {
+				n.Props = map[string]Value{}
+			}
+			n.Props[prop] = cloneValue(v)
+		}
+		out = append(out, Patch{Op: OpSetProp, Tree: ts.ID, Node: n.ID, Prop: prop, Value: cloneValue(v)})
+	}
+	walk(ts.Root, nil, func(n, _ *Node) bool {
+		for _, prop := range sortedBinds(n) {
+			src := n.Bind[prop]
+			if strings.HasPrefix(src, "=") {
+				continue
+			}
+			path, err := ParsePath(src)
 			if err != nil || (root != "" && path.Root != root) {
 				continue
 			}
-			var v Value
-			if d, ok := t.data[ts.Session][path.Root]; ok {
-				v, _ = path.Eval(d.v)
-			}
-			old, had := n.Props[prop]
-			if (v == nil && !had) || (had && reflect.DeepEqual(old, v)) {
-				continue
-			}
-			if v == nil {
-				delete(n.Props, prop)
-			} else {
-				if n.Props == nil {
-					n.Props = map[string]Value{}
-				}
-				n.Props[prop] = cloneValue(v)
-			}
-			out = append(out, Patch{Op: OpSetProp, Tree: ts.ID, Node: n.ID, Prop: prop, Value: cloneValue(v)})
+			set(n, prop, t.evalPath(ts.Session, path))
 		}
 		return true
 	})
+	var visit func(n *Node, anc []*Node)
+	visit = func(n *Node, anc []*Node) {
+		for _, prop := range sortedBinds(n) {
+			src := n.Bind[prop]
+			if !strings.HasPrefix(src, "=") {
+				continue
+			}
+			e, err := t.expr(src[1:])
+			if err != nil {
+				continue
+			}
+			set(n, prop, e.Eval(t.scope(ts.Session, n, anc)))
+		}
+		anc = append(anc, n)
+		for _, c := range n.Children {
+			visit(c, anc)
+		}
+	}
+	visit(ts.Root, nil)
 	return out
+}
+
+func sortedBinds(n *Node) []string {
+	props := make([]string, 0, len(n.Bind))
+	for prop := range n.Bind {
+		props = append(props, prop)
+	}
+	sort.Strings(props)
+	return props
+}
+
+func (t *Trees) evalPath(session string, path Path) Value {
+	if d, ok := t.data[session][path.Root]; ok {
+		v, _ := path.Eval(d.v)
+		return v
+	}
+	return nil
+}
+
+// expr parses (and caches) a computed binding's expression.
+func (t *Trees) expr(src string) (*Expr, error) {
+	if e, ok := t.exprs[src]; ok {
+		return e, nil
+	}
+	e, err := ParseExpr(src)
+	if err != nil {
+		return nil, err
+	}
+	if t.exprs == nil {
+		t.exprs = map[string]*Expr{}
+	}
+	t.exprs[src] = e
+	return e, nil
+}
+
+// scope resolves a computed binding's names: the node's "scope" prop (name -> data path), its own
+// props, its "vars" prop, then each ancestor's "vars", nearest first.
+func (t *Trees) scope(session string, n *Node, anc []*Node) func(string) (Value, bool) {
+	return func(name string) (Value, bool) {
+		if sc, ok := n.Props["scope"].(map[string]Value); ok {
+			if s, ok := sc[name].(string); ok {
+				if p, err := ParsePath(s); err == nil {
+					return t.evalPath(session, p), true
+				}
+				return s, true
+			} else if v, ok := sc[name]; ok {
+				return v, true
+			}
+		}
+		if v, ok := n.Props[name]; ok {
+			return v, true
+		}
+		if vars, ok := n.Props["vars"].(map[string]Value); ok {
+			if v, ok := vars[name]; ok {
+				return v, true
+			}
+		}
+		for i := len(anc) - 1; i >= 0; i-- {
+			if vars, ok := anc[i].Props["vars"].(map[string]Value); ok {
+				if v, ok := vars[name]; ok {
+					return v, true
+				}
+			}
+		}
+		return nil, false
+	}
+}
+
+// checkBinding validates a binding: a data path, or "=" and an expression.
+func checkBinding(s string) error {
+	if e, ok := strings.CutPrefix(s, "="); ok {
+		_, err := ParseExpr(e)
+		return err
+	}
+	_, err := ParsePath(s)
+	return err
 }
 
 // Snapshot returns an immutable copy of a session's trees ("" = every session).
@@ -314,12 +410,68 @@ func (t *Trees) Emit(tree string, node NodeID, ev string, v Value) error {
 		return nil
 	}
 	if a.Command != "" && t.opt.Commands != nil {
-		t.opt.Commands.RunCommand(ts.Session, ts.Owner, a.Command, a.Args)
+		cmd, args := t.expandVerb(ts.Session, a.Command, a.Args)
+		if m, ok := nv.(map[string]Value); ok { // a row picked from a list fills the rest ({id})
+			for k, v := range m {
+				cmd = strings.ReplaceAll(cmd, "{"+k+"}", Format(v))
+			}
+		}
+		t.opt.Commands.RunCommand(ts.Session, ts.Owner, cmd, args)
 	}
 	if a.Callback != "" && t.opt.Events != nil {
 		t.opt.Events.Callback(ts.Owner, Event{Tree: tree, Node: node, Name: ev, Value: nv, Session: ts.Session, Callback: a.Callback, Args: a.Args})
 	}
 	return nil
+}
+
+// expandVerb fills a command's {name} placeholders from its args. An arg that is a data path
+// ("@data~pkg-ops.target") is read from the session's data at the moment of the press.
+func (t *Trees) expandVerb(session, cmd string, args map[string]Value) (string, map[string]Value) {
+	if len(args) == 0 {
+		return cmd, args
+	}
+	res := make(map[string]Value, len(args))
+	for k, v := range args {
+		if s, ok := v.(string); ok && strings.HasPrefix(s, "@") {
+			if p, err := ParsePath(s); err == nil {
+				v = t.evalPath(session, p)
+			}
+		}
+		res[k] = v
+		cmd = strings.ReplaceAll(cmd, "{"+k+"}", Format(v))
+	}
+	return cmd, res
+}
+
+// TreeInfo reports a tree's owner, session and surface.
+func (t *Trees) TreeInfo(tree string) (owner Owner, session string, s Surface, ok bool) {
+	ts, ok := t.trees[tree]
+	if !ok {
+		return "", "", Surface{}, false
+	}
+	return ts.Owner, ts.Session, ts.Surface, true
+}
+
+// NodeCount reports how many nodes a tree has (0 for an unknown tree).
+func (t *Trees) NodeCount(tree string) int {
+	ts, ok := t.trees[tree]
+	if !ok {
+		return 0
+	}
+	n := 0
+	walk(ts.Root, nil, func(*Node, *Node) bool { n++; return true })
+	return n
+}
+
+// Tree returns a copy of one tree.
+func (t *Trees) Tree(tree string) (TreeSnapshot, bool) {
+	ts, ok := t.trees[tree]
+	if !ok {
+		return TreeSnapshot{}, false
+	}
+	c := *ts
+	c.Root = ts.Root.Clone()
+	return c, true
 }
 
 func validateTree(root *Node) error {

@@ -32,3 +32,19 @@ The QuickJS binding: `Runtimes` (one per engine) -> `Runtime` (one per world) ->
 - `trigger.WatchdogGuard` should leave JS calls to this binding (it enforces its own per-realm limits).
 - Rollback after errors following an upgrade, `Cobra.Pkg.Error` reports, source maps (09 4.4).
 - Per-world rather than per-realm memory accounting if the engine is replaced by one with contexts.
+
+## The UI API (docs/design/13-ui-api.md)
+
+`Options.WM(world)` gives the world's window manager (`ui/wm`) and `Options.Libraries(id)` an
+installed script library's files. At load, a realm evaluates the `wpmu-ui` library (`wpmu-ui.js`,
+from waypointmu-libs, ruling R6: never compiled into a binary), which installs the public classes on
+`wpmu.ui` (`wm`, `Stack`, `Gauge`, `Window`, `themes`, `workspace`, ...). They are thin handles over
+the internal primitives `ui._raw.wm.*` (windows, screens, frames, tiling, patches with the package
+limits, bindings with `gmcp:`/`data:`/`var:`/`cmcp:` sources and computed values, package data,
+themes and states, WM events) and `ui._raw.workspace.*`. The engine sets `wm.Options.Events` to
+`Runtimes.WMEvent` and its `ui.EventSink` to `Runtimes.HandleUIEvent`.
+
+`testdata/libs/wpmu-ui/wpmu-ui.js` is a pinned copy of the built library
+(waypointmu-libs: `make ui`, then copy `wpmu-ui/files/wpmu-ui.js`). `ui_api_test.go` runs the
+design's three worked examples through it and checks their terminal form against
+`testdata/ui/*.txt` (`go test -run TestUI -update` rewrites them).

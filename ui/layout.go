@@ -538,3 +538,13 @@ func (s *solver) flow(kids []*Node, row bool, pl Layout, x, y, w, h float64) (bo
 	}
 	return fits && total <= main+1e-9, nil
 }
+
+// Cells resolves a single length against a parent size in cells, along the horizontal or the
+// vertical axis (pixels convert with the nominal cell size). fr and auto resolve to 0: they only
+// mean something among siblings, which Solve handles.
+func (l Length) Cells(parent float64, horizontal bool) float64 {
+	if horizontal {
+		return l.cells(parent, Nominal.CellW, 8)
+	}
+	return l.cells(parent, Nominal.CellH, 16)
+}

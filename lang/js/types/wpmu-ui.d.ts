@@ -1,106 +1,274 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Declarations for the WaypointMU UI API (docs/design/13-ui-api.md). Sketch: types used here but
-// not yet declared (Style, LayoutProps, Events, Variants, the *Props types, Theme specs) are filled
-// in when lang/js implements the API; the shape is guarded by the APIVersion test.
+// @waypointmu/api — ui.d.ts: the object-oriented WaypointMU UI API (docs/design/13-ui-api.md),
+// as implemented by the wpmu-ui library (waypointmu-libs/wpmu-ui) over the Go window manager
+// (waypointmu/ui/wm). Everything lives under wpmu.ui. Shape changes bump core.APIVersion.
 
-// @waypointmu/api — ui.d.ts (sketch). Everything lives under wpmu.ui.
+export type Off = () => void;
 
-export interface WM {                       // one per world, shared by every head
-  readonly console: Window;                 // the game text; always present, never removable
-  readonly theme: Theme;
-  setTheme(t: Theme | string): void;        // "lcars", "plain", or a theme a package registered
-  screen(name: string, build?: (s: Screen) => void): Screen;   // create or get
-  show(screen: Screen | string): void;      // switch the visible screen (like a space)
-  readonly current: Screen;
-  window(opts: WindowOptions, ...children: Child[]): Window;  // a window on the current screen
-  find<T extends Element = Element>(id: string): T | undefined;
-  readonly heads: readonly HeadInfo[];      // displays rendering this world
-  on(ev: "head" | "screen" | "theme" | "focus", fn: (e: WMEvent) => void): Off;
-  batch(fn: () => void): void;              // explicit batch; every handler is already one
+/** A length: a number of cells, or "12c", "20px", "30%", "1fr", "auto", "100%-2c". */
+export type Length = number | string;
+export interface Size { w?: Length; h?: Length }
+
+/** Theme roles: elements use roles, never raw colours. */
+export type Role = "primary" | "secondary" | "tertiary" | "quaternary" | "accent" | "alert" | "info" | "text" | "background";
+
+/** A data source: "gmcp:Char.Vitals.hp", "data:ops.target", "var:target", "cmcp:Space.Damage.Stat:hull.cur". */
+export type SourceString = string;
+export type Source = SourceString | Computed;
+
+/** Style uses theme roles. A Computed or source value binds the widget's own prop of that name (fill, color). */
+export interface Style {
+  fill?: Role | Computed | SourceString;
+  color?: Role | Computed | SourceString;
+  weight?: "normal" | "bold";
+  italic?: boolean;
+  border?: "none" | "line" | "rounded" | "double" | "heavy";
+  [token: string]: unknown;
 }
 
-export interface Screen {                   // a named arrangement (CMCP "screen", a desktop/space)
+export interface LayoutProps {
+  size?: Size; min?: Size; max?: Size;
+  grow?: number;               // a share of free space (like "1fr")
+  gap?: Length; pad?: Length;
+  overflow?: "scroll" | "clip" | "wrap";
+  collapse?: boolean;          // hides first when space is short
+  order?: number;
+}
+
+/** Per-display overrides, chosen by the engine: front ends (gui, tui, reader, headless), size
+ * classes (narrow: under 100 cells, wide: 160 or more) and supports() names (e.g. "image"). */
+export type Variants<P> = { gui?: P; tui?: P; reader?: P; headless?: P; narrow?: P; wide?: P; [feature: string]: P | undefined };
+
+export interface UIEvent<V = unknown> {
+  type: string;            // press, change, select, pick, submit, toggle, resize, key, link, close
+  target: Element | Window | null;
+  value: V;
+  contact?: unknown;       // pick on a Radar
+  item?: unknown;          // select on a List/Tree/Table
+  head?: string;
+  stopPropagation(): void;
+}
+
+export interface Events {
+  press: UIEvent; change: UIEvent; select: UIEvent; pick: UIEvent; submit: UIEvent<string>;
+  toggle: UIEvent<boolean>; resize: UIEvent; key: UIEvent<string>; link: UIEvent<string>; close: UIEvent<null>;
+}
+
+export interface CommonProps extends LayoutProps {
+  id?: string;
+  visible?: boolean; enabled?: boolean; label?: string; role?: string; tooltip?: string;
+  style?: Style;
+  layout?: LayoutProps;
+  variants?: Variants<Record<string, unknown>>;
+}
+
+/** The shared base of everything inside a window. */
+export class Element {
+  readonly id: string;
+  readonly kind: string;      // "gauge", "label", ...
+  readonly widget: string;    // the engine catalogue widget
+  readonly parent: Container | null;
+  visible: boolean; enabled: boolean; label: string; role: string; tooltip: string; style: Style;
+  // widget props (present where the widget has them)
+  text: unknown; value: unknown; max: number; items: unknown[]; fill: string; color: string;
+  placeholder: string; contacts: unknown[]; lines: string[]; src: string; alt: string;
+  /** Several props in one patch. */
+  set(props: Record<string, unknown>): this;
+  /** Live data, evaluated natively when the data changes; read-only from JS until unbind. */
+  bind(prop: string, source: Source): this;
+  unbind(prop: string): this;
+  /** Listens (chainable); events bubble to containers, the window and the WindowManager. */
+  on<E extends keyof Events>(ev: E, fn: (e: Events[E]) => void): this;
+  off<E extends keyof Events>(ev: E, fn: (e: Events[E]) => void): this;
+  variants(v: Variants<Record<string, unknown>>): this;
+  /** A transition the renderer runs; no JavaScript per frame. */
+  animate(prop: string, to: unknown, ms: number, ease?: "linear" | "ease" | "ease-in" | "ease-out"): this;
+  dispose(): void;
+}
+
+export type Child = Element | string | null | undefined | false;
+
+export class Container extends Element {
+  readonly children: readonly Element[];
+  add(...c: Child[]): this;
+  insert(i: number, c: Child): this;
+  remove(c: Element): this;
+  clear(): this;
+  find<T extends Element = Element>(id: string): T | undefined;
+}
+
+export class ConsoleElement extends Element {
+  append(line: string): this;
+  clear(): this;
+}
+
+// --- props ---
+
+export interface StackProps extends CommonProps { dir?: "row" | "column" }
+/** cols: a track list ("1fr 1fr 2fr", its count sets the columns) or a number. */
+export interface GridProps extends CommonProps { cols?: string | number }
+export interface SplitProps extends CommonProps { dir?: "row" | "column"; ratio?: number; resizable?: boolean }
+export interface TabsProps extends CommonProps { selected?: number | string }
+export interface NavItem { label: string; show: string }
+/** top/bottom entries are templates: {name} reads the frame's vars (bind("vars", "gmcp:Ship.Info")). */
+export interface FrameProps extends CommonProps {
+  elbows?: ("tl" | "tr" | "bl" | "br")[];
+  top?: string[]; bottom?: string[];
+  nav?: NavItem[];
+  log?: boolean;              // the LOG - EXPAND/SHRINK pill
+}
+export interface ConsoleProps extends CommonProps { scrollback?: number; wrap?: boolean; font?: string; cmdline?: boolean }
+export interface LabelProps extends CommonProps { text?: Source | string; align?: "left" | "center" | "right" }
+export interface GaugeProps extends CommonProps { value?: number | Computed; max?: number | Computed; text?: string; vertical?: boolean; fill?: Role }
+export interface ButtonProps extends CommonProps { text: string; verb?: Verb; role?: Role; key?: string }
+export interface InputProps extends CommonProps { value?: string; placeholder?: string; secret?: boolean }
+/** item: a field name the engine shows for each row (bound items) or a function (static items).
+ * verbFor: a template filled from the selected row ("look {id}"), sent as player input. */
+export interface ListProps<T = unknown> extends CommonProps { title?: string; items?: T[]; item?: string | ((it: T) => string); verbFor?: string; selectable?: boolean }
+export interface TreeProps<T = unknown> extends CommonProps { items?: T[]; item?: string | ((it: T) => string) }
+export interface TableProps<T = unknown> extends CommonProps { items?: T[]; columns?: string[] }
+export interface MapProps extends CommonProps { zoom?: number }
+export interface RadarProps extends CommonProps { rings?: number; kind?: "dish" | "square"; range?: number; heading?: number }
+export interface ImageProps extends CommonProps { src: string; alt: string; fit?: "contain" | "cover" }
+export interface SceneProps extends CommonProps { layers?: unknown[]; entities?: unknown; alt?: string }
+export interface EditorProps extends CommonProps { value?: string; language?: string; readonly?: boolean; wrap?: boolean; tabsize?: number }
+export interface MenuItem { label: string; key?: string; command?: string; sep?: boolean }
+export interface Menu { label: string; items: MenuItem[] }
+export interface StatusSegment { id?: string; text: string; align?: "left" | "right"; tone?: string }
+export interface ElbowProps extends CommonProps { corner?: "tl" | "tr" | "bl" | "br"; color?: Role; text?: string; thickness?: number }
+export interface BandProps extends CommonProps { text?: string; segments?: string[]; color?: Role; edge?: "top" | "bottom" }
+
+// --- composition and widgets ---
+
+export function Stack(props?: StackProps, ...c: Child[]): Container;
+export function Grid(props?: GridProps, ...c: Child[]): Container;
+export function Split(props: SplitProps, a: Child, b: Child): Container;
+export function Tabs(props?: TabsProps, ...pages: Child[]): Container;
+export function Frame(props?: FrameProps, ...c: Child[]): Container;
+export function Console(p?: ConsoleProps): ConsoleElement;
+export function Label(p?: LabelProps): Element;
+export function Gauge(p?: GaugeProps): Element;
+export function Button(p: ButtonProps): Element;
+export function Input(p?: InputProps): Element;
+export function List<T>(p?: ListProps<T>): Element;
+export function Tree<T>(p?: TreeProps<T>): Element;
+export function Table<T>(p?: TableProps<T>): Element;
+export function Map(p?: MapProps): Element;
+export function Radar(p?: RadarProps): Element;
+export function Image(p: ImageProps): Element;
+export function Scene(p: SceneProps): Element;
+export function Editor(p?: EditorProps): Element;
+export function Menubar(menus: Menu[]): Element;
+export function Statusbar(segments: StatusSegment[]): Element;
+export function Elbow(p?: ElbowProps): Element;
+export function Band(p?: BandProps): Element;
+
+// --- data and verbs ---
+
+/** CMCP's small expression language, evaluated natively: arithmetic, comparisons, ?:, && || !,
+ * string joining with +, and min max round floor ceil abs pct str upper lower len. Names resolve
+ * to vars given here, then the element's own props, then the vars of its frame and ancestors. */
+export class Computed { readonly expr: string; readonly vars: Record<string, SourceString> }
+export function computed(expr: string, vars?: Record<string, SourceString>): Computed;
+/** A command sent as player input when pressed: {name} reads args at the moment of the press. */
+export class Verb { readonly template: string; readonly args: Record<string, unknown> }
+export function verb(template: string, args?: Record<string, SourceString | string | number>): Verb;
+export const data: { set(path: string, v: unknown): void; get(path: string): unknown };
+/** Sends every queued change now (one batch per tree). Handlers flush on their own. */
+export function flush(): void;
+
+// --- windows, screens, the window manager ---
+
+export type Surface = "tile" | "dock" | "float" | "tab" | "overlay" | "fullscreen" | "window";
+export interface WindowOptions {
+  id?: string; title?: string;
+  surface?: Surface;                    // a display that cannot show it falls back: window → float → dock → tile
+  dock?: "left" | "right" | "top" | "bottom"; tabGroup?: string;
+  size?: Size; min?: Size; max?: Size; at?: { x: Length; y: Length };
+  resizable?: boolean; closable?: boolean; minimisable?: boolean; snap?: boolean;
+  role?: string; label?: string;
+  variants?: Variants<Partial<WindowOptions>>;
+}
+
+export class Window extends Container {
+  readonly windowId: string;
+  title: string; surface: Surface; readonly z: number;
+  minimise(): void; restore(): void; maximise(): void; raise(): void; close(): void;
+  focus(head?: string): void;
+  dockTo(edge: "left" | "right" | "top" | "bottom"): void;
+  float(at?: { x: Length; y: Length }): void;
+  tabWith(other: Window): void;
+}
+
+export class Screen {
   readonly name: string;
-  frame: Frame | null;                      // optional chrome around it (LCARS frame, plain border)
-  tile(dir: "row" | "column", ...windows: Window[]): this;   // tiling root
+  frame: Container | null;
+  tile(dir: "row" | "column", ...windows: Window[]): this;
   readonly windows: readonly Window[];
   dispose(): void;
 }
 
-export type Surface = "tile" | "dock" | "float" | "tab" | "overlay" | "fullscreen" | "window";
-export interface WindowOptions {
-  id?: string; title?: string; surface?: Surface;       // falls back along tile → dock → screen
-  dock?: "left" | "right" | "top" | "bottom"; tabGroup?: string;
-  size?: Size; min?: Size; max?: Size; at?: { x: Length; y: Length };  // float position
-  resizable?: boolean; closable?: boolean; minimisable?: boolean; snap?: boolean;
-  role?: AriaRole; label?: string; variants?: Variants<WindowOptions>;
-}
-export interface Window extends Container {
-  title: string; surface: Surface; z: number;
-  minimise(): void; restore(): void; maximise(): void; close(): void;
-  focus(): void; raise(): void; dockTo(edge: "left" | "right" | "top" | "bottom"): void;
-  float(at?: { x: Length; y: Length }): void; tabWith(other: Window): void;
-}
+export interface HeadInfo { id: string; front: "gui" | "tui" | "reader" | "headless"; w: number; h: number; screen: string; focus?: string }
+export interface WMEvent { kind: "screen" | "focus" | "theme" | "head" | "window"; head?: string; screen?: string; window?: string; theme?: string; state?: string; sound?: string; detail?: string }
 
-export type Length = number | `${number}c` | `${number}px` | `${number}%` | `${number}fr` | "auto" | string; // "100%-20px"
-export interface Size { w?: Length; h?: Length }
-
-export interface Element {                  // the shared base
-  readonly id: string; readonly kind: string; readonly parent: Container | null;
-  visible: boolean; enabled: boolean; label: string; role: AriaRole; tooltip: string;
-  style: Style;                             // theme tokens, never raw CSS
-  layout: LayoutProps;                      // size, min, grow, pad, gap, align, overflow
-  bind<K extends keyof this & string>(prop: K, source: Source): this;    // live data, evaluated natively
-  unbind(prop: string): this;
-  on<E extends keyof Events>(ev: E, fn: (e: Events[E]) => void): Off;   // bubbles to parents
-  set(props: Partial<this>): this;          // several props in one patch
-  variants(v: Variants<Partial<this>>): this;  // per-head adaptations, chosen by the engine
-  animate(prop: string, to: unknown, ms: number, ease?: Ease): this;    // runs in the renderer
-  dispose(): void;                          // unmount + free; also on package unload
+export class WindowManager {
+  readonly console: Window;
+  readonly theme: Theme;
+  setTheme(t: Theme | string): void;
+  screen(name: string, build?: (s: Screen) => void): Screen;
+  show(screen: Screen | string, head?: string): void;
+  readonly current: Screen;
+  window(opts: WindowOptions, ...children: Child[]): Window;
+  find<T = Element>(id: string): T | undefined;
+  readonly heads: readonly HeadInfo[];
+  on(ev: "screen" | "focus" | "theme" | "head" | "window" | keyof Events, fn: (e: UIEvent<WMEvent> | UIEvent) => void): Off;
+  batch(fn: () => void): void;
 }
-export interface Container extends Element {
-  readonly children: readonly Element[];
-  add(...c: Child[]): this; insert(i: number, c: Child): this; remove(c: Element): this; clear(): this;
+export const wm: WindowManager;
+
+// --- themes ---
+
+export interface ThemeSpec {
+  name: string;
+  roles?: Partial<Record<Role, string>>;
+  fonts?: Partial<Record<"display" | "text" | "mono", string>>;
+  shapes?: Partial<Record<"button" | "bar" | "elbow" | "panel", string>>;
+  sounds?: Partial<Record<"press" | "alert" | "chirp" | "deny", string>>;
+  states?: Record<string, Partial<Record<Role, string>>>;
+  inset?: [number, number, number, number];
 }
 
-// composition
-export function Stack(props: StackProps, ...c: Child[]): Container;   // dir row|column, gap, align
-export function Grid(props: GridProps, ...c: Child[]): Container;     // cols/rows tracks, areas
-export function Split(props: SplitProps, a: Child, b: Child): Container; // draggable divider
-export function Tabs(props: TabsProps, ...pages: Tab[]): Container;
-export function Frame(props: FrameProps, ...c: Child[]): Container;   // themed chrome (LCARS elbows, bars, nav)
-
-// widgets (all extend Element)
-export function Console(p?: ConsoleProps): Console;   // scrollback text, echo/cecho-style spans, links
-export function Label(p?: LabelProps): Element;       // text or rich spans, wraps
-export function Gauge(p?: GaugeProps): Element;       // value/min/max, thresholds, vertical
-export function Button(p?: ButtonProps): Element;     // text, verb, pill shape from the theme
-export function Input(p?: InputProps): Input;
-export function List<T>(p: ListProps<T>): Element;    // virtualised, keyboard selectable
-export function Tree<T>(p: TreeProps<T>): Element;
-export function Table<T>(p: TableProps<T>): Element;
-export function Map(p?: MapProps): Element;           // rooms/areas from the mapper data
-export function Radar(p?: RadarProps): Element;       // contacts on rings (dish or square)
-export function Image(p: ImageProps): Element;        // sprite/art by package resource id, alt text required
-export function Scene(p: SceneProps): Element;        // sprite scene: layers, entities, tweens (gfx)
-export function Editor(p?: EditorProps): Editor;      // code/text editing with syntax spans
-export function Menubar(p: MenuItem[]): Element; export function Statusbar(p: StatusSegment[]): Element;
-export function Elbow(p: ElbowProps): Element; export function Band(p: BandProps): Element; // LCARS shapes
-
-// data and verbs
-export type Source = string | Computed;             // "gmcp:Char.Vitals.hp", "data:radar.contacts", "var:target"
-export function computed(expr: string): Computed;   // "hp / maxhp * 100", "alert == 'red' ? 'alert' : 'primary'"
-export function verb(template: string, args?: Record<string, Source>): Verb;  // "scan {target}"
-export const data: { set(path: string, v: unknown): void; get(path: string): unknown };
-
-// themes
-export interface Theme {
-  readonly name: string; readonly roles: Record<Role, Color>; readonly fonts: Record<"display" | "text" | "mono", Font>;
-  readonly shapes: Record<"button" | "bar" | "elbow" | "panel", ShapeStyle>;
-  readonly sounds: Record<"press" | "alert" | "chirp" | "deny", SoundRef | null>;
-  states: Record<string, Partial<Record<Role, Color>>>;   // "normal", "red", "yellow"
-  state: string;                                          // switch: wm.theme.state = "red"
-  extend(over: Partial<ThemeSpec>): Theme;
+export class Theme {
+  readonly name: string;
+  readonly roles: Record<Role, string>;        // resolved for the current state
+  readonly fonts: Record<string, string>;
+  readonly shapes: Record<string, string>;
+  readonly sounds: Record<string, string>;
+  readonly states: Record<string, Partial<Record<Role, string>>>;
+  /** Setting it swaps the palette everywhere at once and plays the theme's alert sound (red alert). */
+  state: string;
+  extend(over: Partial<ThemeSpec> & { name?: string }): Theme;
 }
-export type Role = "primary" | "secondary" | "tertiary" | "quaternary" | "accent" | "alert" | "info" | "text" | "background";
 export const themes: { lcars: Theme; plain: Theme; register(t: ThemeSpec): Theme };
+
+// --- workspaces (11) ---
+
+export interface PaneSpec { id?: string; size?: Length; element?: Element; dir?: "row" | "column"; children?: PaneSpec[] }
+export interface WorkspaceSpec { id?: string; title: string; menus?: Menu[]; panes: PaneSpec; status?: Element | StatusSegment[] }
+export class Workspace {
+  readonly tree: string;
+  on(ev: "command" | "key" | "change" | "resize" | "closed", fn: (e: { type: string; value: unknown; command?: string }) => void): Off;
+  find<T extends Element = Element>(id: string): T | undefined;
+  status(id: string, text: string): void;
+  title: string;
+  enable(command: string, on: boolean): void;
+  focus(pane: string): void;
+  prompt(label: string, def?: string): Promise<string | null>;
+  confirm(text: string): Promise<boolean>;
+  close(): void;
+}
+/** Full screen in wpmu (F2 peeks at the game), a window or tab in the GUI. */
+export function workspace(spec: WorkspaceSpec): Workspace;
+
+/** Builds objects from a plain object tree ({ window: {...}, children: [...] }) and returns the root. */
+export function from(tree: Record<string, unknown>): Element | Window;
