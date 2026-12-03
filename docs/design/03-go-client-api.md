@@ -718,12 +718,71 @@ type KV interface {
 
 func Open(path string) (DB, error)
 
+// QueryAll reads every row: column names, and values (int64, float64, string, []byte or nil).
+func QueryAll(db DB, query string, args ...any) (cols []string, rows [][]any, err error)
+// Async.Query is QueryAll on a store worker (with Get, Set, Delete, Keys, Exec).
+
+// Conn is one connection to one database file, for scripts that drive SQL themselves
+// (Mudlet's luasql.sqlite3, the native wpmu.db): statements run in order on the one connection,
+// a transaction spans calls (BEGIN/COMMIT are SQL), several cursors may be open at once, and it
+// reports SQLite's own row counts, row ids and messages.
+type Conn struct{ /* ... */ }
+
+type ConnOptions struct {
+	ReadOnly     bool          // mode=ro; the file must exist
+	BusyTimeout  time.Duration // wait for another connection's lock (0: "database is locked" at once)
+	ResetCursors bool          // a new cursor holds no lock until its first Next (LuaSQL's driver)
+}
+
+const Memory = ":memory:" // OpenConn's private in-memory database
+
+func OpenConn(path string, o ConnOptions) (*Conn, error) // rollback journal, not WAL
+func (c *Conn) Run(query string, args ...any) (*Cursor, error) // first statement only; nil Cursor for a statement without columns
+func (c *Conn) Exec(script string) error                      // every statement (sqlite3_exec): "COMMIT;BEGIN"
+func (c *Conn) Changes() (int64, error)                       // sqlite3_changes
+func (c *Conn) LastInsertID() (int64, error)                  // sqlite3_last_insert_rowid
+func (c *Conn) Close() error                                  // closes its cursors; rolls back an open transaction
+
+type Cursor struct{ /* ... */ }
+func (k *Cursor) Columns() []string
+func (k *Cursor) DeclTypes() ([]string, error) // sqlite3_column_decltype ("" for an expression)
+func (k *Cursor) Next() (bool, error)          // false at the end: the cursor is then finished
+func (k *Cursor) Row() []any                   // int64, float64, string, []byte or nil
+func (k *Cursor) Close() error
+
+// Error is SQLite's own message (sqlite3_errmsg, "no such table: x") and extended result code;
+// Conn and DB return it for a failed statement.
+type Error struct{ Code int; Msg string }
+
+func FirstStatement(query string) string // up to the end of the first complete statement
+const Version = "3.x.y"                 // the SQLite library's version
+
 // Build tags (SQLite is the only backend; there is no DuckDB):
 //   (none)        modernc.org/sqlite, pure Go
-//   wpmu_nodb     Open returns ErrNoDB; KV falls back to a JSON file
+//   wpmu_nodb     Open and OpenConn return ErrNoDB; KV falls back to a JSON file
 ```
 
-Store and database calls never run on the loop: Lua's `db:` and `wpmu.store` are synchronous to the script (a worker runs them while the Lua coroutine yields); JS's `wpmu.store` and `wpmu.db` return promises. A package's own store needs no grant for a world package; an extension declares `store` in its manifest.
+Store and database calls never run on the loop: Lua's `db:` and `wpmu.store` are synchronous to the script (a worker runs them while the Lua coroutine yields); JS's `wpmu.store` and `wpmu.db` return promises. A package's own store needs no grant for a world package; an extension declares `store` in its manifest. **Phase 1 exception:** the Mudlet layer's `luasql.sqlite3` and native Lua's `wpmu.db` call `Conn` on the loop, as the layer's file calls do (14, "Phase 1 behaviour"), so a busy timeout there is capped (1 s).
+
+**Safety (every store connection, `Open` and `OpenConn`).** Scripts write the SQL, so the store confines it to its own file on a driver of its own (`store/safe.go`; a connection hook, so it holds for every physical connection `database/sql` opens):
+
+- SQLite's authorizer refuses `ATTACH` of any file (only `ATTACH ''` and `':memory:'`, a temporary or in-memory database, stay; plain `VACUUM` attaches one itself), which also refuses `VACUUM INTO 'file'` (SQLite attaches its target to write it); the functions `load_extension` and `fts3_tokenizer`; and the pragmas `temp_store_directory`, `data_store_directory` and `writable_schema`;
+- SQLite's defensive mode is on;
+- the file name reaches SQLite as a `file:` URI path with `%`, `?` and `#` escaped, so a name cannot add URI parameters (`?mode=`, `vfs=`, `immutable=`);
+- modernc.org/sqlite is built without extension loading; the authorizer refuses it again in case.
+
+The folder a script's database lives in is the caller's choice and must already be confined (vfs `Real` of a checked path, or a folder of the owner's own); `OpenConn` itself opens the path it is given.
+
+**Scripts' databases.** Three surfaces over the same capability:
+
+| Surface | What a script names | Where the file is |
+|---|---|---|
+| Native Lua `wpmu.db.open(name)` → `db:query(sql, ...)` (rows keyed by column, and the column names), `db:exec(sql, ...)` (rows changed, last rowid), `db:rows(sql, ...)` (iterator), `db:script(sql)` (every statement), `db:close()` | a name: letters, digits, `_ - .`, not starting with `.` (`lua.ValidDBName`), or `:memory:` | the host's choice through the optional `lua.DBHost.OpenDB(world, owner, name) (*store.Conn, error)`: one folder per world and owner; without a DBHost, `wpmu.db.open` answers `nil, "databases are not available in this client"` |
+| JS `wpmu.store.db.query(sql, ...args)` → `Promise<rows>` (objects keyed by column), `wpmu.store.db.exec(sql, ...args)` → `Promise<{changes, lastId}>` (`types/wpmu-cmcp.d.ts`, `StoreDB`) | nothing: the package's own `store.sqlite` (with its KV table) | `<storage root>/<world>/<kind>-<id>/store.sqlite` (lang/js `Stores`) |
+| Mudlet `luasql.sqlite3`: `env:connect(path)` (14, "luasql.sqlite3") | a path in the Mudlet file area, as `io.open` takes | the player's own scripts: that path in `/profile` (Mudlet's `Database_<name>.db`); a package's `/profile/Database_<name>.db`: `<world's Mudlet area>/.databases/<package>/` |
+| TF (proposed, not built) | `/db open <name>`, `/db exec <name> <sql>`, `/db query <name> <sql>` printing rows; `db(name, sql)` returning the first column of the first row | as native Lua's, owner `user` |
+
+**One file per database, not one per world** (chosen 2026-12-03 with luasql, as the owner asked, with the reasons below; answers doc 16's open question 12 unless the owner overrides it; 16, 3.3): each name or connect path is its own SQLite file in the owner's namespace. Mudlet's `db:` and LuaSQL need it: a database is a file a script can test with `io.exists` and delete with `os.remove` (Mudlet's own DB_spec does both), two databases may both have a sheet called `people` (one shared file would have to rewrite table names inside arbitrary script SQL, which cannot be done reliably and would be a way round the rules), each connection has its own transaction and locks, and `VACUUM`, `sqlite_master` and `PRAGMA table_info` see one database. Packages are separated by folder instead of by table prefix, and nothing needs `ATTACH`, which therefore stays refused.
 
 ## fetch: https with a sha256 cache
 
