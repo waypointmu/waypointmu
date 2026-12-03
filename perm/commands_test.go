@@ -21,6 +21,10 @@ func TestCommandDecision(t *testing.T) {
 	if ScopeUser.Default() != Allow || ScopeInstalled.Default() != Ask || ScopeWorld.Default() != Ask {
 		t.Error("defaults")
 	}
+	if ScopeOf(Principal{Kind: User}) != ScopeUser || ScopeOf(Principal{Kind: WorldPkg, Pushed: true}) != ScopeWorld ||
+		ScopeOf(Principal{Kind: Extension}) != ScopeInstalled || ScopeOf(Principal{Kind: WorldPkg}) != ScopeInstalled {
+		t.Error("ScopeOf")
+	}
 	if ScopeWorld.Setting() != "commands_world" {
 		t.Error(ScopeWorld.Setting())
 	}

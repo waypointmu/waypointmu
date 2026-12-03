@@ -104,7 +104,7 @@ The 68 new entry points by area (full list in Appendix A):
 | Mapper | 10 | environment kits (`get/setMapEnvironmentKit`, `getMapEnvironmentKits`), area graph layout (`getAreaGraph`, `setAreaGraphPosition`, `resetAreaGraphLayout`), map menu visibility (`hide/showMapMenuItem`, `getHiddenMapMenuItems`), `getMapWidgetGeometry` | with the native mapper (later) |
 | Media | 3 | `setMediaListener`, `getMediaListener`, `updateSounds` | with media (later) |
 | Script control | 3 | `waitForEvent`, `pumpEvents` (test-only per Mudlet), `rearmLazyGlobals` (test-only: lazy `matches`/`line`) | `waitForEvent` as a coroutine yield on the engine loop; the other two for the spec runner |
-| Speech to text | 19 | the `stt` table (init, start, stop, models, vocabulary, sensitivity...) | clean stubs; real support is being designed separately (owner, 2026-12-03) and will be wired to them |
+| Speech to text | 19 | the `stt` table (init, start, stop, models, vocabulary, sensitivity...) | over `speech.Manager` (`mudlet.STT`, doc 18); inventory stubs where speech to text is not built in |
 
 ### 1.2 The Lua library
 
@@ -266,8 +266,10 @@ new common `live` prop), the 7 SVG transforms (label image props the GUI draws; 
 them), the 9 addon commands (section 4.8), and `waitForEvent`, `pumpEvents`, `rearmLazyGlobals` in
 Mudlet's test mode only, as Mudlet has them (a world's script never blocks the loop; test mode is
 the spec harness). **Stubs**: the 11 mapper entry points (with the native mapper), the 3 media ones
-(the whole media group is still stubbed), and the 19 `stt` functions (speech to text is being
-designed separately; the stubs are wired then). Appendix B: the 54 changed signatures were checked
+(the whole media group is still stubbed). The 19 `stt` functions have inventory stubs; the
+speech-to-text work (18-input-emoji-speech.md) landed on main alongside this upgrade and fills the
+`stt` table over `speech.Manager` (`mudlet.STT`, an extension installed after the layer), so the
+stubs answer only where speech to text is not built in. Appendix B: the 54 changed signatures were checked
 against 5.1.2's bodies; most already matched (setters returning `true`, fractional borders,
 `calcFontSize`'s two values, optional windows); changed were `scrollTo` (returns nothing),
 `getFgColor`/`getBgColor` (the selection start, nothing when none), `isAnsiFg/BgColor` (refusals),
@@ -282,7 +284,7 @@ the harness runs each test as its own call, and the budget now confirms a breach
 of allocation). 64 MiB stays the limit. What remains: the metric is process-wide, so two worlds
 allocating at once still share it (the harness runs spec files one at a time for that reason).
 
-**Results** (7,678 tests in 108 files): **3,058 pass, 4,382 fail, 5 errors, 233 pending**; phase 2
+**Results** (7,678 tests in 108 files): **3,063 pass, 4,377 fail, 5 errors, 233 pending**; phase 2
 (the areas the upgrade claims: consoles, wrapping, windows, UI, labels, Geyser) 1,639 / 864 / 37.
 No test that passed at 4.22 and still exists regresses. Per file, with the causes of what still
 fails: 14-mudlet-functions.md, "Compatibility suite". Not reached in this pass: the rest of U6 (the
@@ -946,7 +948,7 @@ L1 names are **proposed** spellings; where a binding already exists its current 
 | Files (`io`, `lfs`, `getMudletHomeDir`, `loadRawFile`) | ~8 | `wpmu.fs` (vfs) | Go hooks | yes |
 | HTTP, sockets, IRC | 18 | `/fetch`; `wpmu.fetch`, `wpmu.net` | later | fetch (GET) yes |
 | MMCP (`mmcp.*`, 25) | 25 | `/chat`; `wpmu.chat` | later | no (7 missing even as stubs) |
-| Text to speech (`tts*`) / speech to text (`stt.*`) | 19 / 19 | `/speak`; `wpmu.speech` / designed separately | later / stubs, wired when speech to text lands | no |
+| Text to speech (`tts*`) / speech to text (`stt.*`) | 19 / 19 | `/speak`; `wpmu.speech` / `wpmu.speech` (doc 18) | later / `mudlet.STT` over `speech.Manager` | tts no; stt yes (doc 18) |
 | Stopwatches, time | ~17 | clock in L1, the rest L2 | Go hooks | yes |
 | Clipboard | 2 | `wpmu.clipboard` | Go hooks | yes |
 | Profile, modules, packages | ~25 | pkg (Go, not script API) | Go hooks | yes (pkg/mpkg) |
@@ -1127,7 +1129,7 @@ client's toolbar and command palette (13-ui-api.md's Menubar items and verbs), f
   **scope**, each `allow`, `ask` or `deny`: the user's own scripts (`commands_user`, default allow),
   packages and extensions the user installed (`commands_installed`, default ask, once at install or
   first use), packages a world or game delivered, CMCP-delivered included (`commands_world`, default
-  ask). A Deny policy always wins; an Ask answer is remembered like other grants. While the user has
+  ask; `perm.ScopeOf` reads `Principal.Pushed`). A Deny policy always wins; an Ask answer is remembered like other grants. While the user has
   not answered, the command exists but is hidden. The settings are in **Preferences > Scripting**
   in the GUI, beside the script limits, and in wpmu with `/set commands_installed=ask` (every world)
   or `/worldset <world> commands_world=deny` (one world). Details: 06-preferences-security.md, "Addon
@@ -1243,8 +1245,8 @@ Decided 2026-12-03:
    the UI framework (2.13).
 4. **May the implementer read Mudlet's source?** Yes, as a point of reference, preferring our own
    design (2.11).
-9. **Speech to text** (`stt`): clean stubs for now; real support is being designed separately and
-   will be wired to them.
+9. **Speech to text** (`stt`): stubs in the inventory; the real support is doc 18's (`mudlet.STT` over
+   `speech.Manager`), which fills the `stt` table where it is built in.
 10. **Addon commands**: real, on the toolbar and command palette, gated per scope, settings in
     Preferences > Scripting and `/set`/`/worldset` (4.8).
 - Also: the object model and shared custom fields (2.15), thin libraries with rich query and batch

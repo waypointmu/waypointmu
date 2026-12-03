@@ -129,6 +129,18 @@ func (s CommandScope) String() string { return [...]string{"user", "installed", 
 // Setting is the scope's setting name (/set, /worldset, Preferences > Scripting).
 func (s CommandScope) Setting() string { return "commands_" + s.String() }
 
+// ScopeOf is the command scope of a principal: the user's own scripts, a package the game or
+// world delivered (Principal.Pushed, and the game itself), or one the user installed.
+func ScopeOf(p Principal) CommandScope {
+	switch {
+	case p.Kind == User:
+		return ScopeUser
+	case p.Kind == Game || p.Pushed:
+		return ScopeWorld
+	}
+	return ScopeInstalled
+}
+
 // Default is the scope's decision when its setting is not set.
 func (s CommandScope) Default() Decision {
 	if s == ScopeUser {

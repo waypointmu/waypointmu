@@ -33,8 +33,8 @@ are provided too and not counted.
   Mudlet's windows").
 - **later**: planned; a stub raises `<name>: not supported yet in WaypointMU`. The mapper (with
   5.x's environment kits, area graph and map menu items), media, HTTP and sessions, speech (text
-  to speech, and the `stt` table: speech to text is designed separately and its stubs will be
-  wired then), MMCP.
+  to speech; the `stt` table's stubs answer where speech to text is not built in, doc 18's
+  `mudlet.STT` fills it where it is), MMCP.
 - **never**: not offered; a stub raises `<name>: not available in WaypointMU (<reason>)`. Running
   programs (`spawn`), Mudlet internals, Discord.
 
@@ -452,8 +452,8 @@ consents to every install and without the UI change rate (its clock does not mov
 recorded in `testdata/spec-results.txt`; any change fails until reviewed and re-recorded with
 `-update`.
 
-**Mudlet 5.1.2 (2026-12-03): 7,678 tests in 108 files: 3,058 pass, 4,382 fail, 5 errors, 233
-pending.** By area: phase 1 1,233 / 1,216 / 8; phase 2 (windows, consoles by name, wrapping,
+**Mudlet 5.1.2 (2026-12-03): 7,678 tests in 108 files: 3,063 pass, 4,377 fail, 5 errors, 233
+pending.** By area: phase 1 1,238 / 1,211 / 8; phase 2 (windows, consoles by name, wrapping,
 labels, Geyser) **1,639 / 864 / 37**; packages 60 / 404 / 8; areas not built yet (mapper, db,
 MXP/MSP/telnet, networking, media, speech to text, Discord, spawn) 126 / 1,903 / 180.
 
@@ -481,7 +481,7 @@ Phase 1:
 | DebugTools | 5 | 19 | 4 | 0 | assertion (3); /mudlet-lua/tests/DebugTools_spec.lua:25: Function was never called wi (1) |
 | EnableDisableByName |  | 0 | 6 | 0 | stub: permSubstringTrigger (2); stub: permAlias (1); stub: permTimer (1) |
 | GMCP | 14 | 25 | 4 | 0 | stub: disconnect (3); stub: feedTelnet (1) |
-| GUIUtils | 95 | 324 | 46 | 0 | assertion (35); bad argument #3 to selectString (number expected, got string) (1); /mudlet-lua/tests/GUIUtils_spec.lua:1631: decho2cecho("<255,0,0>red<0, (1) |
+| GUIUtils | 95 | 329 | 41 | 0 | assertion (32); bad argument #3 to selectString (number expected, got string) (1); /mudlet-lua/tests/GUIUtils_spec.lua:1631: decho2cecho("<255,0,0>red<0, (1) |
 | HostApi |  | 7 | 7 | 0 | stub: getConfig (3); assertion (2); /mudlet-lua/tests/HostApi_spec.lua:158: miniconsole name 'hostSpecDock (1) |
 | IDManager | 15 | 127 | 5 | 0 | assertion (5) |
 | InsertTextNewline | 7 | 8 | 2 | 0 | assertion (1); /mudlet-lua/tests/InsertTextNewline_spec.lua:270: Line with 'REPLACED' (1) |
@@ -521,7 +521,7 @@ Phase 2 (the areas this upgrade claims):
 | GeyserButton | 11 | 31 | 0 | 0 |  |
 | GeyserColor |  | 29 | 0 | 0 |  |
 | GeyserCommandLine |  | 14 | 9 | 2 | stub: printCmdLine (6); assertion (2); stub: appendCmdLine (1) |
-| GeyserContainer |  | 123 | 4 | 7 | assertion (3); table: 0x5535440b63c0 (1) |
+| GeyserContainer |  | 123 | 4 | 7 | assertion (3); a table compared by identity (1) |
 | GeyserGauge |  | 61 | 29 | 0 | assertion (26); /mudlet-lua/tests/GeyserGauge_spec.lua:612: vertical gauge (1); /mudlet-lua/tests/GeyserGauge_spec.lua:672: (number) 6 (1) |
 | GeyserHBox |  | 26 | 2 | 0 | assertion (1); /mudlet-lua/tests/GeyserHBox_spec.lua:270: delete blew up (1) |
 | GeyserLabel | 6 | 308 | 33 | 6 | assertion (30); /mudlet-lua/tests/GeyserLabel_spec.lua:583: decho (1); /mudlet-lua/tests/GeyserLabel_spec.lua:826: Geyser.Label:echo(): could (1) |
@@ -1247,25 +1247,25 @@ its own docked window.
 | `stopMusic` | Media | later | media.Player |
 | `stopSounds` | Media | later | media.Player |
 | `stopVideos` | Media | later | media.Player |
-| `stt.available` | SpeechToText | later | speech to text (designed separately) |
-| `stt.cancel` | SpeechToText | later | speech to text (designed separately) |
-| `stt.close` | SpeechToText | later | speech to text (designed separately) |
-| `stt.getInfo` | SpeechToText | later | speech to text (designed separately) |
-| `stt.getLibraryPath` | SpeechToText | later | speech to text (designed separately) |
-| `stt.getModelPath` | SpeechToText | later | speech to text (designed separately) |
-| `stt.getPlatformKey` | SpeechToText | later | speech to text (designed separately) |
-| `stt.init` | SpeechToText | later | speech to text (designed separately) |
-| `stt.initialized` | SpeechToText | later | speech to text (designed separately) |
-| `stt.listening` | SpeechToText | later | speech to text (designed separately) |
-| `stt.listModels` | SpeechToText | later | speech to text (designed separately) |
-| `stt.reloadLibrary` | SpeechToText | later | speech to text (designed separately) |
-| `stt.setSensitivity` | SpeechToText | later | speech to text (designed separately) |
-| `stt.setSilenceTimeout` | SpeechToText | later | speech to text (designed separately) |
-| `stt.setVocabulary` | SpeechToText | later | speech to text (designed separately) |
-| `stt.start` | SpeechToText | later | speech to text (designed separately) |
-| `stt.stop` | SpeechToText | later | speech to text (designed separately) |
-| `stt.toggle` | SpeechToText | later | speech to text (designed separately) |
-| `stt.unloadLibrary` | SpeechToText | later | speech to text (designed separately) |
+| `stt.available` | SpeechToText | later | speech.Manager through mudlet.STT (stt.go, doc 18); these stubs answer without it |
+| `stt.cancel` | SpeechToText | later | speech.Manager through mudlet.STT (stt.go, doc 18); these stubs answer without it |
+| `stt.close` | SpeechToText | later | speech.Manager through mudlet.STT (stt.go, doc 18); these stubs answer without it |
+| `stt.getInfo` | SpeechToText | later | speech.Manager through mudlet.STT (stt.go, doc 18); these stubs answer without it |
+| `stt.getLibraryPath` | SpeechToText | later | speech.Manager through mudlet.STT (stt.go, doc 18); these stubs answer without it |
+| `stt.getModelPath` | SpeechToText | later | speech.Manager through mudlet.STT (stt.go, doc 18); these stubs answer without it |
+| `stt.getPlatformKey` | SpeechToText | later | speech.Manager through mudlet.STT (stt.go, doc 18); these stubs answer without it |
+| `stt.init` | SpeechToText | later | speech.Manager through mudlet.STT (stt.go, doc 18); these stubs answer without it |
+| `stt.initialized` | SpeechToText | later | speech.Manager through mudlet.STT (stt.go, doc 18); these stubs answer without it |
+| `stt.listening` | SpeechToText | later | speech.Manager through mudlet.STT (stt.go, doc 18); these stubs answer without it |
+| `stt.listModels` | SpeechToText | later | speech.Manager through mudlet.STT (stt.go, doc 18); these stubs answer without it |
+| `stt.reloadLibrary` | SpeechToText | later | speech.Manager through mudlet.STT (stt.go, doc 18); these stubs answer without it |
+| `stt.setSensitivity` | SpeechToText | later | speech.Manager through mudlet.STT (stt.go, doc 18); these stubs answer without it |
+| `stt.setSilenceTimeout` | SpeechToText | later | speech.Manager through mudlet.STT (stt.go, doc 18); these stubs answer without it |
+| `stt.setVocabulary` | SpeechToText | later | speech.Manager through mudlet.STT (stt.go, doc 18); these stubs answer without it |
+| `stt.start` | SpeechToText | later | speech.Manager through mudlet.STT (stt.go, doc 18); these stubs answer without it |
+| `stt.stop` | SpeechToText | later | speech.Manager through mudlet.STT (stt.go, doc 18); these stubs answer without it |
+| `stt.toggle` | SpeechToText | later | speech.Manager through mudlet.STT (stt.go, doc 18); these stubs answer without it |
+| `stt.unloadLibrary` | SpeechToText | later | speech.Manager through mudlet.STT (stt.go, doc 18); these stubs answer without it |
 | `tempAnsiColorTrigger` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `tempButton` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `tempButtonToolbar` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
