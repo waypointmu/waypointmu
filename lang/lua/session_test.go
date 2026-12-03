@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package lua
+
+import (
+	"errors"
+	"testing"
+
+	"github.com/itsnotyoutoday/waypointmu/net"
+)
+
+// sessHost is the fake host with a game session (wpmu.session).
+type sessHost struct {
+	*fakeHost
+	charset string
+	fed     []string
+	dc      int
+	online  bool
+}
+
+func (h *sessHost) Charset(string) string { return h.charset }
+func (h *sessHost) SetCharset(_, name string) error {
+	cs, err := net.LookupCharset(name)
+	if err != nil {
+		return err
+	}
+	h.charset = cs.Name()
+	return nil
+}
+func (h *sessHost) Disconnect(string) error { h.dc++; return nil }
+func (h *sessHost) Feed(_ string, data []byte) error {
+	if h.online {
+		return ErrFeedConnected
+	}
+	h.fed = append(h.fed, string(data))
+	return nil
+}
+
+func TestSessionTable(t *testing.T) {
+	h := &sessHost{fakeHost: newFakeHost(), charset: "UTF-8"}
+	r := New(h, Options{Clock: h.fakeHost})
+	h.rt = r
+	t.Cleanup(r.Close)
+	mustLoad(t, r, `
+		local s = wpmu.session
+		results = {}
+		table.insert(results, s.charset())
+		table.insert(results, tostring(s.setCharset("cp437")))
+		table.insert(results, s.charset())
+		local ok, err = s.setCharset("klingon")
+		table.insert(results, tostring(ok) .. ":" .. tostring(err ~= nil))
+		table.insert(results, tostring(#s.charsets() > 40) .. ":" .. s.charsets()[1])
+		table.insert(results, tostring(s.feed("<T_IAC><T_GA>", true)))
+		table.insert(results, tostring(s.disconnect()))
+		wpmu.echo(table.concat(results, "|"), "w")
+	`)
+	want := "UTF-8|true|CP437|nil:true|true:ASCII|true|true"
+	if len(h.echoes) != 1 || h.echoes[0][0].S != want {
+		t.Errorf("got  %v\nwant %s", h.echoes, want)
+	}
+	if len(h.fed) != 1 || h.fed[0] != "\xff\xf9" || h.dc != 1 {
+		t.Errorf("fed %q dc %d", h.fed, h.dc)
+	}
+	h.online = true
+	if err := h.Feed("w", nil); !errors.Is(err, ErrFeedConnected) {
+		t.Error(err)
+	}
+}

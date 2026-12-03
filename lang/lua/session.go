@@ -1,0 +1,114 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package lua
+
+import (
+	"errors"
+
+	"github.com/itsnotyoutoday/waypointmu/net"
+	"github.com/itsnotyoutoday/waypointmu/net/telnet"
+	glua "github.com/yuin/gopher-lua"
+)
+
+// SessionHost is the optional part of the Host behind wpmu.session (and Mudlet's
+// getServerEncoding, setServerEncoding, disconnect and feedTelnet): the world's game session
+// (session.Session, or a client's own). A host without it gives scripts a wpmu.session whose calls
+// answer nil and "no session". Every method runs on the engine loop.
+type SessionHost interface {
+	// Charset is the session's charset, a canonical net.Charsets name ("UTF-8", "CP437").
+	Charset(world string) string
+	// SetCharset changes it now (net.Conn.SetCharset), and for the next connection;
+	// net.ErrUnknownCharset for a name net.LookupCharset does not know.
+	SetCharset(world, name string) error
+	// Disconnect closes the world's connection (nil when it is not connected).
+	Disconnect(world string) error
+	// Feed parses data as if the game had sent it (net.Loopback through the session's normal line
+	// path: telnet, charset, lines, triggers); ErrFeedConnected while the world is connected.
+	Feed(world string, data []byte) error
+}
+
+// ErrFeedConnected is what SessionHost.Feed returns (wrapped, or session.ErrConnected's text) while
+// the world is connected: fed data would be mixed into the game's own stream.
+var ErrFeedConnected = errors.New("the world is connected")
+
+// ErrNoSession is returned when the host has no SessionHost.
+var ErrNoSession = errors.New("no session")
+
+// SessionHostOf is the host's SessionHost, or nil.
+func (r *Runtime) SessionHostOf() SessionHost {
+	sh, _ := r.host.(SessionHost)
+	return sh
+}
+
+// sessionTable is wpmu.session.
+func (r *Runtime) sessionTable(L *glua.LState) *glua.LTable {
+	t := L.CreateTable(0, 6)
+	fn := func(name string, f glua.LGFunction) { t.RawSetString(name, L.NewFunction(f)) }
+	world := func() string { return r.cur.world }
+	ok := func(L *glua.LState, err error) int {
+		if err != nil {
+			L.Push(glua.LNil)
+			L.Push(glua.LString(err.Error()))
+			return 2
+		}
+		L.Push(glua.LTrue)
+		return 1
+	}
+	fn("charset", func(L *glua.LState) int {
+		sh := r.SessionHostOf()
+		if sh == nil {
+			return ok(L, ErrNoSession)
+		}
+		L.Push(glua.LString(sh.Charset(world())))
+		return 1
+	})
+	fn("charsets", func(L *glua.LState) int {
+		names := net.Charsets()
+		lt := L.CreateTable(len(names), 0)
+		for _, n := range names {
+			lt.Append(glua.LString(n))
+		}
+		L.Push(lt)
+		return 1
+	})
+	fn("setCharset", func(L *glua.LState) int {
+		name := L.CheckString(1)
+		if !r.cur.live {
+			L.Push(glua.LFalse) // side effects are off for replayed lines
+			return 1
+		}
+		sh := r.SessionHostOf()
+		if sh == nil {
+			return ok(L, ErrNoSession)
+		}
+		return ok(L, sh.SetCharset(world(), name))
+	})
+	fn("disconnect", func(L *glua.LState) int {
+		if !r.cur.live {
+			L.Push(glua.LFalse) // side effects are off for replayed lines
+			return 1
+		}
+		sh := r.SessionHostOf()
+		if sh == nil {
+			return ok(L, ErrNoSession)
+		}
+		return ok(L, sh.Disconnect(world()))
+	})
+	// feed(data [, codes]): codes turns "<T_IAC>"-style names into bytes (telnet.ParseCodes)
+	fn("feed", func(L *glua.LState) int {
+		data := []byte(L.CheckString(1))
+		if L.OptBool(2, false) {
+			data = telnet.ParseCodes(data)
+		}
+		if !r.cur.live {
+			L.Push(glua.LFalse) // side effects are off for replayed lines
+			return 1
+		}
+		sh := r.SessionHostOf()
+		if sh == nil {
+			return ok(L, ErrNoSession)
+		}
+		return ok(L, sh.Feed(world(), data))
+	})
+	return t
+}
