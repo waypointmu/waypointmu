@@ -58,7 +58,7 @@ pass	AddonCommand_spec.lua	addon commands the pulse refuses a colour carrying it
 pass	AddonCommand_spec.lua	addon commands the pulse refuses an interval that would restyle on every pass of the event loop
 pass	AddonCommand_spec.lua	addon commands the pulse refuses a command that has no button to colour
 fail	Alias_spec.lua	Alias processing captures across a multi-byte character keeps collecting captures past a multi-byte character
-fail	Alias_spec.lua	Alias processing captures across a multi-byte character finds the same matches around a multi-byte character as around a plain one
+pass	Alias_spec.lua	Alias processing captures across a multi-byte character finds the same matches around a multi-byte character as around a plain one
 fail	Alias_spec.lua	Alias processing a pattern starting with (*NO_JIT) still matches
 fail	Alias_spec.lua	Alias processing runaway recursion stops an alias that keeps expanding into itself
 fail	Alias_spec.lua	Alias processing runaway recursion stops an alias that expands into itself more than once per run
@@ -510,10 +510,10 @@ fail	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests 
 fail	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests when a line is wrapped carries the colour of the text over the break
 fail	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests when a line is wrapped gives a continued line no timestamp of its own
 fail	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests how a line arriving from the game is wrapped wraps a line that fits the width but not the width less the indent
-fail	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests how a line arriving from the game is wrapped leaves a line that fits the width less the indent alone
+pass	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests how a line arriving from the game is wrapped leaves a line that fits the width less the indent alone
 fail	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests how a line arriving from the game is wrapped wraps a line one column wider than the width
 fail	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests how a line arriving from the game is wrapped wraps a line a trigger's echo() made too long
-fail	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests how a line arriving from the game is wrapped leaves no blank line after a line a trigger fed in
+pass	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests how a line arriving from the game is wrapped leaves no blank line after a line a trigger fed in
 fail	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests that a buffer keeps the wrap it is given keeps its wrap width and indents when its colours are refreshed
 pass	CursorShapes_spec.lua	Tests CursorShapes.lua Tests the contract of mudlet.cursor Should give every shape a value the C++ label layer accepts
 fail	CursorShapes_spec.lua	Tests CursorShapes.lua Tests the contract of mudlet.cursor Should be refused for a shape outside the range the C++ layer knows
@@ -1122,9 +1122,9 @@ pass	GMCP_spec.lua	tests the functionality of the gmod module Tests the function
 pass	GMCP_spec.lua	tests the functionality of the gmod module Tests the functionality of gmod.printModules Should include an enabled module in its output
 pass	GMCP_spec.lua	tests the functionality of the gmod module Tests the functionality of gmod.printModules Should not include a module in its output if it is disabled
 pass	GMCP_spec.lua	tests the functionality of the gmod module Tests the functionality of gmod.printModules Should only print a specific user's enabled modules when called with a user
-fail	GMCP_spec.lua	Tests the argument and disconnected contract of sendGMCP names the offending value's real type when the message is not a string
-fail	GMCP_spec.lua	Tests the argument and disconnected contract of sendGMCP names the real type when the optional second argument is not a string
-fail	GMCP_spec.lua	Tests the argument and disconnected contract of sendGMCP returns nil and an explanatory message while disconnected
+pass	GMCP_spec.lua	Tests the argument and disconnected contract of sendGMCP names the offending value's real type when the message is not a string
+pass	GMCP_spec.lua	Tests the argument and disconnected contract of sendGMCP names the real type when the optional second argument is not a string
+pass	GMCP_spec.lua	Tests the argument and disconnected contract of sendGMCP returns nil and an explanatory message while disconnected
 pass	GMCP_spec.lua	Tests the functionality of gmod.print Should write the tracker prefixed message to the main console
 pass	GMCP_spec.lua	Tests the functionality of gmod.print Should colour the prefix yellow and the message white
 pass	GMCP_spec.lua	Tests the functionality of gmod.reenableModules Should send nothing while the gmcp table is still empty
@@ -1135,7 +1135,7 @@ pass	GMCP_spec.lua	Tests the functionality of __gmcp_merge_gmcp_sub_tables Shoul
 pass	GMCP_spec.lua	Tests the functionality of __gmcp_merge_gmcp_sub_tables Should leave the sub table alone when nothing is staged
 pass	GMCP_spec.lua	Tests the functionality of __gmcp_merge_gmcp_sub_tables Should raise rather than silently drop data when the sub table is missing
 pass	GMCP_spec.lua	Tests the functionality of __gmcp_merge_gmcp_sub_tables Should replace the sub table with a payload that is not an object
-fail	GMCP_spec.lua	Tests the functionality of __gmcp_merge_gmcp_sub_tables Should leave no staging key behind when a merge key arrives as a scalar
+pass	GMCP_spec.lua	Tests the functionality of __gmcp_merge_gmcp_sub_tables Should leave no staging key behind when a merge key arrives as a scalar
 pass	GMCP_spec.lua	Tests the functionality of __gmcp_merge_gmcp_sub_tables Should merge nested tables by replacing them wholesale
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of ansi2decho Should have loaded the function successfully
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of ansi2decho Should convert simple single ANSI sequences correctly
@@ -1410,7 +1410,7 @@ pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the coloured link and popup echoes Should insert links with each of the three colour syntaxes
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the coloured link and popup echoes Should echo popups with each of the three colour syntaxes
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the coloured link and popup echoes Should insert popups with each of the three colour syntaxes
-fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of cfeedTriggers, dfeedTriggers and hfeedTriggers Should feed cecho coloured text through the trigger engine
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of cfeedTriggers, dfeedTriggers and hfeedTriggers Should feed cecho coloured text through the trigger engine
 fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of cfeedTriggers, dfeedTriggers and hfeedTriggers Should feed decho coloured text through the trigger engine
 fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of cfeedTriggers, dfeedTriggers and hfeedTriggers Should feed hecho coloured text through the trigger engine
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of cfeedTriggers, dfeedTriggers and hfeedTriggers Should error when not given a string
@@ -2939,15 +2939,15 @@ fail	LuaApiContracts_spec.lua	Tests the functionality of tempAnsiColorTrigger re
 fail	LuaApiContracts_spec.lua	Tests the functionality of tempAnsiColorTrigger raises on arguments it cannot make sense of, naming the one at fault
 fail	LuaApiContracts_spec.lua	Tests the functionality of tempAnsiColorTrigger builds nothing when it refuses
 fail	LuaApiContracts_spec.lua	Tests the functionality of tempAnsiColorTrigger accepts a background-only match, which is the one -1 that is allowed
-fail	LuaApiContracts_spec.lua	Tests what feedTriggers will and will not carry refuses text the game's encoding cannot carry instead of mangling it
-fail	LuaApiContracts_spec.lua	Tests what feedTriggers will and will not carry transcodes into the game's encoding when it can
-fail	LuaApiContracts_spec.lua	Tests what feedTriggers will and will not carry takes bytes already in the game's encoding when told they are not UTF-8
-fail	LuaApiContracts_spec.lua	Tests what feedTriggers will and will not carry passes UTF-8 straight through when that is the game's encoding
-fail	LuaApiContracts_spec.lua	Tests what feedTriggers will and will not carry does not finish one feed's unfinished escape sequence with the next feed
-fail	LuaApiContracts_spec.lua	Tests what feedTriggers will and will not carry does not finish a nested feed's unfinished escape sequence with the text after it
-fail	LuaApiContracts_spec.lua	Tests what feedTriggers will and will not carry does not pair one feed's unfinished double byte character with the next feed
-fail	LuaApiContracts_spec.lua	Tests what feedTriggers will and will not carry carries the text after an embedded NUL
-fail	LuaApiContracts_spec.lua	Tests what feedTriggers will and will not carry drops an embedded NUL from text it transcodes or takes pre-encoded
+pass	LuaApiContracts_spec.lua	Tests what feedTriggers will and will not carry refuses text the game's encoding cannot carry instead of mangling it
+pass	LuaApiContracts_spec.lua	Tests what feedTriggers will and will not carry transcodes into the game's encoding when it can
+pass	LuaApiContracts_spec.lua	Tests what feedTriggers will and will not carry takes bytes already in the game's encoding when told they are not UTF-8
+pass	LuaApiContracts_spec.lua	Tests what feedTriggers will and will not carry passes UTF-8 straight through when that is the game's encoding
+pass	LuaApiContracts_spec.lua	Tests what feedTriggers will and will not carry does not finish one feed's unfinished escape sequence with the next feed
+pass	LuaApiContracts_spec.lua	Tests what feedTriggers will and will not carry does not finish a nested feed's unfinished escape sequence with the text after it
+pass	LuaApiContracts_spec.lua	Tests what feedTriggers will and will not carry does not pair one feed's unfinished double byte character with the next feed
+pass	LuaApiContracts_spec.lua	Tests what feedTriggers will and will not carry carries the text after an embedded NUL
+pass	LuaApiContracts_spec.lua	Tests what feedTriggers will and will not carry drops an embedded NUL from text it transcodes or takes pre-encoded
 fail	LuaApiContracts_spec.lua	Tests what feedTriggers will and will not carry takes a CR LF line ending as one line ending
 fail	LuaApiContracts_spec.lua	Tests what feedTriggers will and will not carry keeps a blank line that arrives as CR LF CR LF
 fail	LuaApiContracts_spec.lua	Tests what feedTriggers will and will not carry drops a carriage return part way through the text
@@ -3008,10 +3008,10 @@ fail	LuaApiContracts_spec.lua	Tests the functionality of alert takes a duration 
 fail	LuaApiContracts_spec.lua	Tests the functionality of alert refuses a NaN duration such as 0/0
 fail	LuaApiContracts_spec.lua	Tests the functionality of alert takes no duration at all
 fail	LuaApiContracts_spec.lua	Tests the functionality of alert raises when the duration is not a number
-fail	LuaApiContracts_spec.lua	Tests feedTelnet's marker escapes answers the marker table version for an empty string, and feeds nothing
-fail	LuaApiContracts_spec.lua	Tests feedTelnet's marker escapes feeds the data after an embedded NUL
-fail	LuaApiContracts_spec.lua	Tests feedTelnet's marker escapes feeds a lone NUL rather than answering the table version
-fail	LuaApiContracts_spec.lua	Tests feedTelnet's marker escapes reads doubled angle brackets as literal ones rather than as a marker
+pass	LuaApiContracts_spec.lua	Tests feedTelnet's marker escapes answers the marker table version for an empty string, and feeds nothing
+pass	LuaApiContracts_spec.lua	Tests feedTelnet's marker escapes feeds the data after an embedded NUL
+pass	LuaApiContracts_spec.lua	Tests feedTelnet's marker escapes feeds a lone NUL rather than answering the table version
+pass	LuaApiContracts_spec.lua	Tests feedTelnet's marker escapes reads doubled angle brackets as literal ones rather than as a marker
 fail	LuaApiContracts_spec.lua	Tests the parent argument of the perm*Trigger family permRegexTrigger refuses a parent that does not exist and creates nothing
 fail	LuaApiContracts_spec.lua	Tests the parent argument of the perm*Trigger family permBeginOfLineStringTrigger refuses a parent that does not exist and creates nothing
 fail	LuaApiContracts_spec.lua	Tests the parent argument of the perm*Trigger family permExactMatchTrigger refuses a parent that does not exist and creates nothing
@@ -3033,7 +3033,7 @@ fail	LuaApiContracts_spec.lua	Tests createLabel's flag arguments raises when cli
 fail	LuaApiContracts_spec.lua	Tests createLabel's flag arguments takes clickthrough as either a boolean or a number
 fail	LuaApiContracts_spec.lua	Tests the raised errors for a wrongly typed argument raises for a module name that is not a string
 fail	LuaApiContracts_spec.lua	Tests the raised errors for a wrongly typed argument raises for text to expand that is not a string
-fail	LuaApiContracts_spec.lua	Tests the raised errors for a wrongly typed argument raises for an encoding that is not a string
+pass	LuaApiContracts_spec.lua	Tests the raised errors for a wrongly typed argument raises for an encoding that is not a string
 fail	LuaApiContracts_spec.lua	Tests the raised errors for a wrongly typed argument raises for a saveProfile file name that is not a string
 pass	LuaApiContracts_spec.lua	Tests that the window functions refuse a window that does not exist cecho answers nil and why, leaving the main console alone
 pass	LuaApiContracts_spec.lua	Tests that the window functions refuse a window that does not exist decho answers nil and why, leaving the main console alone
@@ -3383,13 +3383,13 @@ fail	MXP_spec.lua	Tests MXP handling Tests the frames MXP asks for leaves a user
 fail	MXP_spec.lua	Tests MXP handling Tests the frames MXP asks for stops at twenty frames
 fail	MXP_spec.lua	Tests MXP handling Tests the frames MXP asks for nests a frame opened inside a redirect in the frame it was redirected to
 pass	MainConsoleEcho_spec.lua	Tests echo() to the main console answers true, and nothing else, by every name of the main console
-fail	MainConsoleEcho_spec.lua	Tests echo() to the main console raises a Lua error for text that is not a string
+pass	MainConsoleEcho_spec.lua	Tests echo() to the main console raises a Lua error for text that is not a string
 pass	MainConsoleEcho_spec.lua	Tests echo() to the main console reports a console that does not exist
-fail	MainConsoleEcho_spec.lua	Tests echo() to the main console drops carriage returns, so \r\n ends a line and a lone \r vanishes
+pass	MainConsoleEcho_spec.lua	Tests echo() to the main console drops carriage returns, so \r\n ends a line and a lone \r vanishes
 pass	MainConsoleEcho_spec.lua	Tests echo() to the main console leaves a line without a line feed open for the next echo
 pass	MainConsoleEcho_spec.lua	Tests echo() to the main console appends at the end of the buffer wherever the cursor is
-fail	MainConsoleEcho_spec.lua	Tests echo() to the main console puts text after a prompt the server ended with IAC GA on a line of its own
-fail	MainConsoleEcho_spec.lua	Tests echo() to the main console from inside a trigger adds to the line the trigger runs on, rather than after it
+pass	MainConsoleEcho_spec.lua	Tests echo() to the main console puts text after a prompt the server ended with IAC GA on a line of its own
+pass	MainConsoleEcho_spec.lua	Tests echo() to the main console from inside a trigger adds to the line the trigger runs on, rather than after it
 pass	MainConsoleEcho_spec.lua	Tests echo() to the main console from inside a trigger still answers true
 fail	MapEnvironmentKit_spec.lua	Tests setMapEnvironmentKit, getMapEnvironmentKit and getMapEnvironmentKits guesses a kit from an environment's colour until one is named
 fail	MapEnvironmentKit_spec.lua	Tests setMapEnvironmentKit, getMapEnvironmentKit and getMapEnvironmentKits follows the environment's colour when it changes
@@ -4280,8 +4280,8 @@ pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Te
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getTime returns a table of the parts when not asked for a string
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getTime returns the same date in both forms
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getProcessID returns this process's own id
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getServerEncodingsList lists ASCII first and then every encoding Mudlet can be switched to
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getServerEncodingsList names every encoding in the form setServerEncoding accepts
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getServerEncodingsList lists ASCII first and then every encoding Mudlet can be switched to
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getServerEncodingsList names every encoding in the form setServerEncoding accepts
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getMudletInfo returns nothing and reports the encodings on the main console
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getWindowsCodepage only answers on Windows
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getCharacterName returns nil+msg while no character name is set
@@ -4405,17 +4405,17 @@ fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Te
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of insertHTML inserts the text at the cursor
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of insertHTML inserts the markup verbatim without interpreting it
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of insertHTML takes no window name, inserting its first argument into the main console
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of echo raises a Lua error when called with no arguments
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of echo raises a Lua error for a console name that is not a string
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of echo raises a Lua error for text that is not a string
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of echo raises a Lua error when called with no arguments
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of echo raises a Lua error for a console name that is not a string
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of echo raises a Lua error for text that is not a string
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of echo writes to the main console and answers true, named or not
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of echo writes to a miniconsole and answers true
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of echo answers nil and a message for a console that does not exist
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of setMergeTables raises a Lua error when a module is not a string
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of setMergeTables raises a Lua error naming the argument that is wrong
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of setMergeTables returns nothing for any number of modules, including none
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of setMergeTables merges the keys it was given into an incoming GMCP table
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of setMergeTables leaves a module it was not given to be replaced wholesale
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of setMergeTables merges the keys it was given into an incoming GMCP table
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of setMergeTables leaves a module it was not given to be replaced wholesale
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of send raises a Lua error when called with no arguments
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of send raises a Lua error when whether to show the command is not a boolean
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of send shows the command on the main console, unless told not to
@@ -4547,7 +4547,7 @@ fail	MudletObjectsApi_spec.lua	Mudlet object API edges exists and isActive isAct
 pass	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempBeginOfLineTrigger runs string code and stops after its expiration count
 pass	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempBeginOfLineTrigger rejects a non-string, non-function body
 pass	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempExactMatchTrigger runs string code and stops after its expiration count
-fail	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempPromptTrigger runs string code on a line the server ended with IAC GA
+pass	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempPromptTrigger runs string code on a line the server ended with IAC GA
 fail	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators the expiring creators refuse a count below one and build nothing
 fail	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators the expiring creators reject an expiration count that is not a number
 pass	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempLineTrigger rejects a non-string, non-function body
@@ -4616,16 +4616,16 @@ fail	MxpParsing_spec.lua	Tests the MXP line modes a game switches between does n
 fail	MxpParsing_spec.lua	Tests the MXP line modes a game switches between opens a reset line with Force MXP on, as an open line switch does
 fail	MxpParsing_spec.lua	Tests the MXP line modes a game switches between goes back to the line's own mode after a temp secure tag
 fail	MxpParsing_spec.lua	Tests the MXP line modes a game switches between ignores a mode switch that carries no number
-fail	Networking_spec.lua	Networking send functions honour their disconnected/offline contracts sendMSDP raises a Lua error when called with no arguments
-fail	Networking_spec.lua	Networking send functions honour their disconnected/offline contracts sendMSDP raises a Lua error when a value argument is not a string
+pass	Networking_spec.lua	Networking send functions honour their disconnected/offline contracts sendMSDP raises a Lua error when called with no arguments
+pass	Networking_spec.lua	Networking send functions honour their disconnected/offline contracts sendMSDP raises a Lua error when a value argument is not a string
 fail	Networking_spec.lua	Networking send functions honour their disconnected/offline contracts sendMSDP returns nil and a message while disconnected
 fail	Networking_spec.lua	Networking send functions honour their disconnected/offline contracts sendATCP names the offending value's real type when the message is not a string
 fail	Networking_spec.lua	Networking send functions honour their disconnected/offline contracts sendATCP names the real type when the optional second argument is not a string
 fail	Networking_spec.lua	Networking send functions honour their disconnected/offline contracts sendATCP returns nil and a message while disconnected
-fail	Networking_spec.lua	Networking send functions honour their disconnected/offline contracts sendTelnetChannel102 raises a Lua error when the payload is not a string
+pass	Networking_spec.lua	Networking send functions honour their disconnected/offline contracts sendTelnetChannel102 raises a Lua error when the payload is not a string
 fail	Networking_spec.lua	Networking send functions honour their disconnected/offline contracts sendTelnetChannel102 returns nil when the payload is not exactly two bytes
 fail	Networking_spec.lua	Networking send functions honour their disconnected/offline contracts sendTelnetChannel102 returns nil when subchannel 102 has not been enabled by the server
-fail	Networking_spec.lua	Networking send functions honour their disconnected/offline contracts sendSocket raises a Lua error when the data is not a string
+pass	Networking_spec.lua	Networking send functions honour their disconnected/offline contracts sendSocket raises a Lua error when the data is not a string
 fail	Networking_spec.lua	Networking send functions honour their disconnected/offline contracts sendSocket returns nil and a message when the socket cannot accept the data
 pass	Networking_spec.lua	connectToServer validates its arguments without connecting raises a Lua error when the url is missing
 fail	Networking_spec.lua	connectToServer validates its arguments without connecting rejects an out-of-range port and returns nil plus a message
@@ -5212,8 +5212,8 @@ pass	Other_spec.lua	Tests the script API Tests the functionality of speedwalktim
 pass	Other_spec.lua	Tests the script API Tests the functionality of deleteFull Should delete the line it runs on
 pass	Other_spec.lua	Tests the script API Tests the functionality of deleteFull Should arm one line trigger covering just the next line
 pass	Other_spec.lua	Tests the script API Tests the functionality of deleteFull Should return nothing
-fail	Other_spec.lua	Tests the script API Tests the functionality of deleteFull Should gag a prompt that arrives on the next line
-fail	Other_spec.lua	Tests the script API Tests the functionality of deleteFull Should leave a next line that is not a prompt, and gag nothing after it
+pass	Other_spec.lua	Tests the script API Tests the functionality of deleteFull Should gag a prompt that arrives on the next line
+pass	Other_spec.lua	Tests the script API Tests the functionality of deleteFull Should leave a next line that is not a prompt, and gag nothing after it
 pass	Other_spec.lua	Tests the script API Tests the functionality of deleteFull Should ask the isPrompt() in effect when the next line arrives
 pass	Other_spec.lua	Tests the script API Tests the functionality of condenseMapLoad Should delete the map loading block and return the time it took
 pass	Other_spec.lua	Tests the script API Tests the functionality of condenseMapLoad Should refuse to condense when the user must see an alert
@@ -5746,25 +5746,25 @@ fail	STT_spec.lua	stt bridge safe when nothing is set up unloads the engine libr
 fail	STT_spec.lua	stt bridge installation paths reports where models and the engine library belong
 fail	STT_spec.lua	stt bridge installation paths lists installed models without needing the engine library
 fail	STT_spec.lua	stt bridge installation paths names this platform with the key an installer would download by
-fail	ServerEncoding_spec.lua	Tests decoding game text in Mudlet's own code pages gives CP437 the accented Latin letters it puts above ASCII
-fail	ServerEncoding_spec.lua	Tests decoding game text in Mudlet's own code pages gives CP437 its currency signs and box drawing and Greek
-fail	ServerEncoding_spec.lua	Tests decoding game text in Mudlet's own code pages does not read CP437 through the Medievia table
-fail	ServerEncoding_spec.lua	Tests decoding game text in Mudlet's own code pages gives the Medievia code page its private use glyphs
-fail	ServerEncoding_spec.lua	Tests decoding game text in Mudlet's own code pages gives CP667 the Polish letters that set it apart from CP437
-fail	ServerEncoding_spec.lua	Tests decoding game text in Mudlet's own code pages gives CP737 Greek where CP437 has accented Latin
-fail	ServerEncoding_spec.lua	Tests decoding game text in Mudlet's own code pages gives CP869 its own Greek and the euro sign
-fail	ServerEncoding_spec.lua	Tests decoding game text in Mudlet's own code pages gives CP869 the upsilon with diaeresis rather than a second psi
-fail	ServerEncoding_spec.lua	Tests decoding game text in Mudlet's own code pages shows a byte its code page leaves undefined as the replacement character
-fail	ServerEncoding_spec.lua	Tests decoding game text that arrives split or already in UTF-8 passes UTF-8 through untouched
-fail	ServerEncoding_spec.lua	Tests decoding game text that arrives split or already in UTF-8 carries an incomplete character over to the next packet
-fail	ServerEncoding_spec.lua	Tests transcoding text out into the game server encoding carries a character CP437 has out and back unchanged
-fail	ServerEncoding_spec.lua	Tests transcoding text out into the game server encoding carries a character the Medievia code page has out and back unchanged
-fail	ServerEncoding_spec.lua	Tests transcoding text out into the game server encoding carries a character CP869 has out and back unchanged
-fail	ServerEncoding_spec.lua	Tests transcoding text out into the game server encoding refuses a character the game server encoding has no room for
-fail	ServerEncoding_spec.lua	Tests the functionality of getServerEncodingsList offers ASCII along with Mudlet's own code pages and Qt's encodings
-fail	ServerEncoding_spec.lua	Tests the functionality of setServerEncoding refuses an encoding it does not have
-fail	ServerEncoding_spec.lua	Tests the functionality of setServerEncoding names the encodings it does have when refusing one
-fail	ServerEncoding_spec.lua	Tests the functionality of setServerEncoding takes ASCII as the way to turn transcoding off
+pass	ServerEncoding_spec.lua	Tests decoding game text in Mudlet's own code pages gives CP437 the accented Latin letters it puts above ASCII
+pass	ServerEncoding_spec.lua	Tests decoding game text in Mudlet's own code pages gives CP437 its currency signs and box drawing and Greek
+pass	ServerEncoding_spec.lua	Tests decoding game text in Mudlet's own code pages does not read CP437 through the Medievia table
+pass	ServerEncoding_spec.lua	Tests decoding game text in Mudlet's own code pages gives the Medievia code page its private use glyphs
+pass	ServerEncoding_spec.lua	Tests decoding game text in Mudlet's own code pages gives CP667 the Polish letters that set it apart from CP437
+pass	ServerEncoding_spec.lua	Tests decoding game text in Mudlet's own code pages gives CP737 Greek where CP437 has accented Latin
+pass	ServerEncoding_spec.lua	Tests decoding game text in Mudlet's own code pages gives CP869 its own Greek and the euro sign
+pass	ServerEncoding_spec.lua	Tests decoding game text in Mudlet's own code pages gives CP869 the upsilon with diaeresis rather than a second psi
+pass	ServerEncoding_spec.lua	Tests decoding game text in Mudlet's own code pages shows a byte its code page leaves undefined as the replacement character
+pass	ServerEncoding_spec.lua	Tests decoding game text that arrives split or already in UTF-8 passes UTF-8 through untouched
+pass	ServerEncoding_spec.lua	Tests decoding game text that arrives split or already in UTF-8 carries an incomplete character over to the next packet
+pass	ServerEncoding_spec.lua	Tests transcoding text out into the game server encoding carries a character CP437 has out and back unchanged
+pass	ServerEncoding_spec.lua	Tests transcoding text out into the game server encoding carries a character the Medievia code page has out and back unchanged
+pass	ServerEncoding_spec.lua	Tests transcoding text out into the game server encoding carries a character CP869 has out and back unchanged
+pass	ServerEncoding_spec.lua	Tests transcoding text out into the game server encoding refuses a character the game server encoding has no room for
+pass	ServerEncoding_spec.lua	Tests the functionality of getServerEncodingsList offers ASCII along with Mudlet's own code pages and Qt's encodings
+pass	ServerEncoding_spec.lua	Tests the functionality of setServerEncoding refuses an encoding it does not have
+pass	ServerEncoding_spec.lua	Tests the functionality of setServerEncoding names the encodings it does have when refusing one
+pass	ServerEncoding_spec.lua	Tests the functionality of setServerEncoding takes ASCII as the way to turn transcoding off
 fail	ServerWrap_spec.lua	Tests undoing the game's own line wrapping leaves a wrapped line and its continuation apart by default
 fail	ServerWrap_spec.lua	Tests undoing the game's own line wrapping joins a wrapped line onto its continuation
 fail	ServerWrap_spec.lua	Tests undoing the game's own line wrapping does not swallow a prompt into the full-width line above it
@@ -5949,182 +5949,182 @@ fail	SubConsoleGeometry_spec.lua	Sub-console geometry sysUserWindowResizeEvent r
 pass	SubConsoleGeometry_spec.lua	Sub-console geometry a docked user window opened after another was deleted gets the height the deleted one had
 fail	SubConsoleGeometry_spec.lua	Sub-console geometry getUserWindowSize refuses a name no user window has
 pass	SubConsoleGeometry_spec.lua	Sub-console geometry getUserWindowSize answers the main window's size for the main window
-fail	TBufferEncoding_spec.lua	Tests the single byte encoding tables gives byte 0x86 the character its own code page assigns to it
-fail	TBufferEncoding_spec.lua	Tests the single byte encoding tables uses Mudlet's own table for the code page that has one
-fail	TBufferEncoding_spec.lua	Tests the single byte encoding tables leaves the ASCII half of a code page alone
-fail	TBufferEncoding_spec.lua	Tests decoding when no encoding is in use replaces every byte that has its top bit set
-fail	TBufferEncoding_spec.lua	Tests ISO 8859-1 decoding maps each byte onto the Latin-1 character of the same value
-fail	TBufferEncoding_spec.lua	Tests UTF-8 decoding of malformed sequences still decodes the well-formed sequences of every length
-fail	TBufferEncoding_spec.lua	Tests UTF-8 decoding of malformed sequences still decodes the smallest code point of every length
-fail	TBufferEncoding_spec.lua	Tests UTF-8 decoding of malformed sequences refuses an overlong encoding of an ASCII character
-fail	TBufferEncoding_spec.lua	Tests UTF-8 decoding of malformed sequences refuses a UTF-16 surrogate
-fail	TBufferEncoding_spec.lua	Tests UTF-8 decoding of malformed sequences accepts the code points either side of the surrogates
-fail	TBufferEncoding_spec.lua	Tests UTF-8 decoding of malformed sequences refuses a code point past U+10FFFF
-fail	TBufferEncoding_spec.lua	Tests UTF-8 decoding of malformed sequences accepts U+10FFFF itself
-fail	TBufferEncoding_spec.lua	Tests UTF-8 decoding of malformed sequences refuses the five and six byte forms UTF-8 no longer has
-fail	TBufferEncoding_spec.lua	Tests UTF-8 decoding of malformed sequences keeps a byte order mark as the character it encodes
-fail	TBufferEncoding_spec.lua	Tests GBK decoding decodes each of the areas the encoding is divided into
-fail	TBufferEncoding_spec.lua	Tests GBK decoding decodes a pair sitting between ASCII bytes without disturbing them
-fail	TBufferEncoding_spec.lua	Tests GBK decoding rejects a lead byte the encoding has no meaning for
-fail	TBufferEncoding_spec.lua	Tests GBK decoding rejects the second byte the areas carve out of their own range
-fail	TBufferEncoding_spec.lua	Tests GBK decoding keeps an ASCII byte that cannot be the second byte of a pair
-fail	TBufferEncoding_spec.lua	Tests GBK decoding refuses the four byte sequences that only GB18030 defines
+pass	TBufferEncoding_spec.lua	Tests the single byte encoding tables gives byte 0x86 the character its own code page assigns to it
+pass	TBufferEncoding_spec.lua	Tests the single byte encoding tables uses Mudlet's own table for the code page that has one
+pass	TBufferEncoding_spec.lua	Tests the single byte encoding tables leaves the ASCII half of a code page alone
+pass	TBufferEncoding_spec.lua	Tests decoding when no encoding is in use replaces every byte that has its top bit set
+pass	TBufferEncoding_spec.lua	Tests ISO 8859-1 decoding maps each byte onto the Latin-1 character of the same value
+pass	TBufferEncoding_spec.lua	Tests UTF-8 decoding of malformed sequences still decodes the well-formed sequences of every length
+pass	TBufferEncoding_spec.lua	Tests UTF-8 decoding of malformed sequences still decodes the smallest code point of every length
+pass	TBufferEncoding_spec.lua	Tests UTF-8 decoding of malformed sequences refuses an overlong encoding of an ASCII character
+pass	TBufferEncoding_spec.lua	Tests UTF-8 decoding of malformed sequences refuses a UTF-16 surrogate
+pass	TBufferEncoding_spec.lua	Tests UTF-8 decoding of malformed sequences accepts the code points either side of the surrogates
+pass	TBufferEncoding_spec.lua	Tests UTF-8 decoding of malformed sequences refuses a code point past U+10FFFF
+pass	TBufferEncoding_spec.lua	Tests UTF-8 decoding of malformed sequences accepts U+10FFFF itself
+pass	TBufferEncoding_spec.lua	Tests UTF-8 decoding of malformed sequences refuses the five and six byte forms UTF-8 no longer has
+pass	TBufferEncoding_spec.lua	Tests UTF-8 decoding of malformed sequences keeps a byte order mark as the character it encodes
+pass	TBufferEncoding_spec.lua	Tests GBK decoding decodes each of the areas the encoding is divided into
+pass	TBufferEncoding_spec.lua	Tests GBK decoding decodes a pair sitting between ASCII bytes without disturbing them
+pass	TBufferEncoding_spec.lua	Tests GBK decoding rejects a lead byte the encoding has no meaning for
+pass	TBufferEncoding_spec.lua	Tests GBK decoding rejects the second byte the areas carve out of their own range
+pass	TBufferEncoding_spec.lua	Tests GBK decoding keeps an ASCII byte that cannot be the second byte of a pair
+pass	TBufferEncoding_spec.lua	Tests GBK decoding refuses the four byte sequences that only GB18030 defines
 pending	TBufferEncoding_spec.lua	Tests GB18030 decoding decodes a four byte sequence into a character outside the BMP
-fail	TBufferEncoding_spec.lua	Tests GB18030 decoding decodes a four byte sequence that lands inside the BMP
-fail	TBufferEncoding_spec.lua	Tests GB18030 decoding rejects a four byte sequence whose lead byte is out of range
-fail	TBufferEncoding_spec.lua	Tests GB18030 decoding still decodes the two byte sequences GBK shares with it
-fail	TBufferEncoding_spec.lua	Tests GB18030 decoding rejects a lead byte the encoding has no meaning for
-fail	TBufferEncoding_spec.lua	Tests Big5 decoding decodes second bytes from both of the ranges Big5 uses
-fail	TBufferEncoding_spec.lua	Tests Big5 decoding rejects a second byte from the gap between those two ranges
-fail	TBufferEncoding_spec.lua	Tests Big5 decoding rejects a second byte below the lower range
-fail	TBufferEncoding_spec.lua	Tests Big5 decoding rejects a lead byte the encoding has no meaning for
-fail	TBufferEncoding_spec.lua	Tests Big5 decoding decodes the same bytes when the HKSCS superset is selected
-fail	TBufferEncoding_spec.lua	Tests Big5 decoding keeps the format of the text after a character outside the BMP
-fail	TBufferEncoding_spec.lua	Tests EUC-KR decoding decodes two byte Hangul
-fail	TBufferEncoding_spec.lua	Tests EUC-KR decoding takes bytes below 0x7F as ASCII and rejects 0x7F itself
-fail	TBufferEncoding_spec.lua	Tests EUC-KR decoding rejects a lead byte below the two byte range
-fail	TBufferEncoding_spec.lua	Tests EUC-KR decoding rejects a pair whose second byte is out of range
-fail	TBufferEncoding_spec.lua	Tests changing from one double byte encoding to another decodes with the encoding most recently selected
-fail	TBufferEncoding_spec.lua	Tests changing from one double byte encoding to another does not pair a byte from the old encoding with one in the new when the game changes it
-fail	TBufferEncoding_spec.lua	Tests changing from one double byte encoding to another does not pair a byte from the old encoding with one in the new when the request has no IAC SE
-fail	TBufferEncoding_spec.lua	Tests changing from one double byte encoding to another acts on a CHARSET request after a trigger on the text ahead of it feeds more
-fail	TBufferEncoding_spec.lua	Tests changing from one double byte encoding to another does not pair a byte from the old encoding with one in the new when a script's protocol handler changes it
+pass	TBufferEncoding_spec.lua	Tests GB18030 decoding decodes a four byte sequence that lands inside the BMP
+pass	TBufferEncoding_spec.lua	Tests GB18030 decoding rejects a four byte sequence whose lead byte is out of range
+pass	TBufferEncoding_spec.lua	Tests GB18030 decoding still decodes the two byte sequences GBK shares with it
+pass	TBufferEncoding_spec.lua	Tests GB18030 decoding rejects a lead byte the encoding has no meaning for
+pass	TBufferEncoding_spec.lua	Tests Big5 decoding decodes second bytes from both of the ranges Big5 uses
+pass	TBufferEncoding_spec.lua	Tests Big5 decoding rejects a second byte from the gap between those two ranges
+pass	TBufferEncoding_spec.lua	Tests Big5 decoding rejects a second byte below the lower range
+pass	TBufferEncoding_spec.lua	Tests Big5 decoding rejects a lead byte the encoding has no meaning for
+pass	TBufferEncoding_spec.lua	Tests Big5 decoding decodes the same bytes when the HKSCS superset is selected
+pass	TBufferEncoding_spec.lua	Tests Big5 decoding keeps the format of the text after a character outside the BMP
+pass	TBufferEncoding_spec.lua	Tests EUC-KR decoding decodes two byte Hangul
+pass	TBufferEncoding_spec.lua	Tests EUC-KR decoding takes bytes below 0x7F as ASCII and rejects 0x7F itself
+pass	TBufferEncoding_spec.lua	Tests EUC-KR decoding rejects a lead byte below the two byte range
+pass	TBufferEncoding_spec.lua	Tests EUC-KR decoding rejects a pair whose second byte is out of range
+pass	TBufferEncoding_spec.lua	Tests changing from one double byte encoding to another decodes with the encoding most recently selected
+pass	TBufferEncoding_spec.lua	Tests changing from one double byte encoding to another does not pair a byte from the old encoding with one in the new when the game changes it
+pass	TBufferEncoding_spec.lua	Tests changing from one double byte encoding to another does not pair a byte from the old encoding with one in the new when the request has no IAC SE
+pass	TBufferEncoding_spec.lua	Tests changing from one double byte encoding to another acts on a CHARSET request after a trigger on the text ahead of it feeds more
+pass	TBufferEncoding_spec.lua	Tests changing from one double byte encoding to another does not pair a byte from the old encoding with one in the new when a script's protocol handler changes it
 fail	TBufferEncoding_spec.lua	Tests changing from one double byte encoding to another does not pair a byte from the old encoding with one in the new when a replay changes it
-fail	TBufferEncoding_spec.lua	Tests a UTF-8 sequence cut short by a byte that cannot continue it keeps the ASCII byte that cuts a sequence short
-fail	TBufferEncoding_spec.lua	Tests a UTF-8 sequence cut short by a byte that cannot continue it decodes a character whose lead byte cuts a sequence short
-fail	TBufferEncoding_spec.lua	Tests a UTF-8 sequence cut short by a byte that cannot continue it keeps a line ending that cuts a sequence short
-fail	TBufferEncoding_spec.lua	Tests a UTF-8 sequence cut short by a byte that cannot continue it still acts on an escape sequence that cuts a sequence short
-fail	TBufferEncoding_spec.lua	Tests a UTF-8 sequence cut short by a byte that cannot continue it still commits a prompt that a sequence is cut short by
-fail	TBufferEncoding_spec.lua	Tests a double byte character cut short by a byte that cannot be its second keeps a line ending that arrives with the lead byte
-fail	TBufferEncoding_spec.lua	Tests a double byte character cut short by a byte that cannot be its second keeps a line ending that arrives in the next read
-fail	TBufferEncoding_spec.lua	Tests a double byte character cut short by a byte that cannot be its second still acts on a colour code that arrives in the next read
-fail	TBufferEncoding_spec.lua	Tests a double byte character cut short by a byte that cannot be its second keeps a line ending that cuts a GB18030 four byte sequence short at its last byte
-fail	TBufferEncoding_spec.lua	Tests a double byte character cut short by a byte that cannot be its second commits a line that ends on the first two bytes of a GB18030 four byte sequence
-fail	TBufferEncoding_spec.lua	Tests UTF-8 locally fed text that ends part way through a sequence marks the unfinished sequence at the end of the text
-fail	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout does not pair a byte held over from the old encoding with one in the new
-fail	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout decodes characters held over from the old encoding in that encoding
-fail	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout decodes characters held over from the old encoding when the encoding is turned off
-fail	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout keeps a colour code split across an encoding change
-fail	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout keeps a colour code split across an encoding change that local text notices first
-fail	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout keeps a hyperlink split across an encoding change
-fail	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout breaks an ASCII line at the flush marker
-fail	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout keeps a two byte UTF-8 character the marker lands inside
-fail	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout keeps a three byte UTF-8 character the marker lands inside
-fail	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout keeps a four byte UTF-8 character two markers land inside
-fail	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout keeps a Big5 character, and the byte after it, when the marker lands inside
-fail	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout keeps a GB18030 four byte character the marker lands inside
-fail	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout keeps a GBK character, and the byte after it, when the marker lands inside
-fail	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout keeps a GB18030 character the marker lands after its first byte
-fail	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout keeps an EUC-KR character the marker lands inside
-fail	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout keeps an ANSI colour sequence the marker lands inside
-fail	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout keeps an ANSI colour sequence the marker lands right after its escape
-fail	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout keeps a character set designation the marker lands inside
-fail	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout keeps an operating system command the marker lands right after its escape
-fail	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout keeps a private CSI sequence the marker lands inside
-fail	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout keeps an APC string sequence the marker lands inside
-fail	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout keeps the game's held lead byte while a script feeds text during the pause
-fail	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout commits the text ahead of an operating system command the marker lands inside
-fail	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout commits the text ahead of an operating system command that reaches the length cap at the marker
-fail	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout fires a prompt trigger once, at the pause, wherever in the command the marker lands
+pass	TBufferEncoding_spec.lua	Tests a UTF-8 sequence cut short by a byte that cannot continue it keeps the ASCII byte that cuts a sequence short
+pass	TBufferEncoding_spec.lua	Tests a UTF-8 sequence cut short by a byte that cannot continue it decodes a character whose lead byte cuts a sequence short
+pass	TBufferEncoding_spec.lua	Tests a UTF-8 sequence cut short by a byte that cannot continue it keeps a line ending that cuts a sequence short
+pass	TBufferEncoding_spec.lua	Tests a UTF-8 sequence cut short by a byte that cannot continue it still acts on an escape sequence that cuts a sequence short
+pass	TBufferEncoding_spec.lua	Tests a UTF-8 sequence cut short by a byte that cannot continue it still commits a prompt that a sequence is cut short by
+pass	TBufferEncoding_spec.lua	Tests a double byte character cut short by a byte that cannot be its second keeps a line ending that arrives with the lead byte
+pass	TBufferEncoding_spec.lua	Tests a double byte character cut short by a byte that cannot be its second keeps a line ending that arrives in the next read
+pass	TBufferEncoding_spec.lua	Tests a double byte character cut short by a byte that cannot be its second still acts on a colour code that arrives in the next read
+pass	TBufferEncoding_spec.lua	Tests a double byte character cut short by a byte that cannot be its second keeps a line ending that cuts a GB18030 four byte sequence short at its last byte
+pass	TBufferEncoding_spec.lua	Tests a double byte character cut short by a byte that cannot be its second commits a line that ends on the first two bytes of a GB18030 four byte sequence
+pass	TBufferEncoding_spec.lua	Tests UTF-8 locally fed text that ends part way through a sequence marks the unfinished sequence at the end of the text
+pass	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout does not pair a byte held over from the old encoding with one in the new
+pass	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout decodes characters held over from the old encoding in that encoding
+pass	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout decodes characters held over from the old encoding when the encoding is turned off
+pass	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout keeps a colour code split across an encoding change
+pass	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout keeps a colour code split across an encoding change that local text notices first
+pass	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout keeps a hyperlink split across an encoding change
+pass	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout breaks an ASCII line at the flush marker
+pass	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout keeps a two byte UTF-8 character the marker lands inside
+pass	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout keeps a three byte UTF-8 character the marker lands inside
+pass	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout keeps a four byte UTF-8 character two markers land inside
+pass	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout keeps a Big5 character, and the byte after it, when the marker lands inside
+pass	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout keeps a GB18030 four byte character the marker lands inside
+pass	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout keeps a GBK character, and the byte after it, when the marker lands inside
+pass	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout keeps a GB18030 character the marker lands after its first byte
+pass	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout keeps an EUC-KR character the marker lands inside
+pass	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout keeps an ANSI colour sequence the marker lands inside
+pass	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout keeps an ANSI colour sequence the marker lands right after its escape
+pass	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout keeps a character set designation the marker lands inside
+pass	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout keeps an operating system command the marker lands right after its escape
+pass	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout keeps a private CSI sequence the marker lands inside
+pass	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout keeps an APC string sequence the marker lands inside
+pass	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout keeps the game's held lead byte while a script feeds text during the pause
+pass	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout commits the text ahead of an operating system command the marker lands inside
+pass	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout commits the text ahead of an operating system command that reaches the length cap at the marker
+pass	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout fires a prompt trigger once, at the pause, wherever in the command the marker lands
 fail	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout keeps the rest of an operating system command it commits the text ahead of
 fail	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout does not split a link at a marker that lands in its closing sequence
 fail	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout adds no blank line for a marker with no text ahead of a sequence
 fail	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout adds no line for the marker when blank lines are replaced with a space
 fail	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout adds no line for an empty carriage return fed to the triggers when blank lines are replaced with a space
-fail	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout spends a held character set designation on the byte after the pause
-fail	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout keeps the held escape when locally fed text arrives during the pause
-fail	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout takes a carriage return in locally fed text as data, not as a marker
-fail	TBufferEncoding_spec.lua	Tests changing the encoding from a trigger decodes the rest of the packet with the encoding a re-entering trigger set
-fail	TBufferEncoding_spec.lua	Tests the bulk copy of plain text runs copies every printable character through unchanged
-fail	TBufferEncoding_spec.lua	Tests the bulk copy of plain text runs ends a run at a byte the code page has a character for
-fail	TBufferEncoding_spec.lua	Tests the bulk copy of plain text runs ends a run at the first byte of a UTF-8 sequence
-fail	TBufferEncoding_spec.lua	Tests the bulk copy of plain text runs ends a run at the one 7-bit byte EUC-KR rejects
-fail	TBufferEncoding_spec.lua	Tests the bulk copy of plain text runs ends a run at a line feed
-fail	TBufferEncoding_spec.lua	Tests the bulk copy of plain text runs ends a run at the other bytes that end a line just as the byte by byte decoder does
-fail	TBufferEncoding_spec.lua	Tests the bulk copy of plain text runs ends a run at a carriage return just as the byte by byte decoder does
-fail	TBufferEncoding_spec.lua	Tests the bulk copy of plain text runs carries a control character that is plain text along with the run
-fail	TBufferEncoding_spec.lua	Tests the bulk copy of plain text runs starts a format change on the character right after its sequence
-fail	TBufferEncoding_spec.lua	Tests a double-byte character restyled between its bytes decodes it whole in BIG5
-fail	TBufferEncoding_spec.lua	Tests a double-byte character restyled between its bytes decodes it whole in BIG5-HKSCS
-fail	TBufferEncoding_spec.lua	Tests a double-byte character restyled between its bytes decodes it whole in GBK
-fail	TBufferEncoding_spec.lua	Tests a double-byte character restyled between its bytes decodes it whole in GB18030
-fail	TBufferEncoding_spec.lua	Tests a double-byte character restyled between its bytes decodes it whole in EUC-KR
-fail	TBufferEncoding_spec.lua	Tests a double-byte character restyled between its bytes decodes it whole in SHIFT_JIS
-fail	TBufferEncoding_spec.lua	Tests a double-byte character restyled between its bytes decodes it whole in EUC-JP
-fail	TBufferEncoding_spec.lua	Tests a double-byte character restyled between its bytes lets a trigger match the whole character
-fail	TBufferEncoding_spec.lua	Tests a double-byte character restyled between its bytes reports the left half's colour and gives what follows the right half's
-fail	TBufferEncoding_spec.lua	Tests a double-byte character restyled between its bytes ends the character at a control sequence that is not SGR
-fail	TBufferEncoding_spec.lua	Tests a double-byte character restyled between its bytes ends the character at a control sequence ending in m that is not SGR
-fail	TBufferEncoding_spec.lua	Tests a double-byte character restyled between its bytes ends the character at the end of the line
-fail	TBufferEncoding_spec.lua	Tests a double-byte character restyled between its bytes ends the character at a byte that cannot be its trail
+pass	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout spends a held character set designation on the byte after the pause
+pass	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout keeps the held escape when locally fed text arrives during the pause
+pass	TBufferEncoding_spec.lua	Tests a character whose bytes are split by the posting timeout takes a carriage return in locally fed text as data, not as a marker
+pass	TBufferEncoding_spec.lua	Tests changing the encoding from a trigger decodes the rest of the packet with the encoding a re-entering trigger set
+pass	TBufferEncoding_spec.lua	Tests the bulk copy of plain text runs copies every printable character through unchanged
+pass	TBufferEncoding_spec.lua	Tests the bulk copy of plain text runs ends a run at a byte the code page has a character for
+pass	TBufferEncoding_spec.lua	Tests the bulk copy of plain text runs ends a run at the first byte of a UTF-8 sequence
+pass	TBufferEncoding_spec.lua	Tests the bulk copy of plain text runs ends a run at the one 7-bit byte EUC-KR rejects
+pass	TBufferEncoding_spec.lua	Tests the bulk copy of plain text runs ends a run at a line feed
+pass	TBufferEncoding_spec.lua	Tests the bulk copy of plain text runs ends a run at the other bytes that end a line just as the byte by byte decoder does
+pass	TBufferEncoding_spec.lua	Tests the bulk copy of plain text runs ends a run at a carriage return just as the byte by byte decoder does
+pass	TBufferEncoding_spec.lua	Tests the bulk copy of plain text runs carries a control character that is plain text along with the run
+pass	TBufferEncoding_spec.lua	Tests the bulk copy of plain text runs starts a format change on the character right after its sequence
+pass	TBufferEncoding_spec.lua	Tests a double-byte character restyled between its bytes decodes it whole in BIG5
+pass	TBufferEncoding_spec.lua	Tests a double-byte character restyled between its bytes decodes it whole in BIG5-HKSCS
+pass	TBufferEncoding_spec.lua	Tests a double-byte character restyled between its bytes decodes it whole in GBK
+pass	TBufferEncoding_spec.lua	Tests a double-byte character restyled between its bytes decodes it whole in GB18030
+pass	TBufferEncoding_spec.lua	Tests a double-byte character restyled between its bytes decodes it whole in EUC-KR
+pass	TBufferEncoding_spec.lua	Tests a double-byte character restyled between its bytes decodes it whole in SHIFT_JIS
+pass	TBufferEncoding_spec.lua	Tests a double-byte character restyled between its bytes decodes it whole in EUC-JP
+pass	TBufferEncoding_spec.lua	Tests a double-byte character restyled between its bytes lets a trigger match the whole character
+pass	TBufferEncoding_spec.lua	Tests a double-byte character restyled between its bytes reports the left half's colour and gives what follows the right half's
+pass	TBufferEncoding_spec.lua	Tests a double-byte character restyled between its bytes ends the character at a control sequence that is not SGR
+pass	TBufferEncoding_spec.lua	Tests a double-byte character restyled between its bytes ends the character at a control sequence ending in m that is not SGR
+pass	TBufferEncoding_spec.lua	Tests a double-byte character restyled between its bytes ends the character at the end of the line
+pass	TBufferEncoding_spec.lua	Tests a double-byte character restyled between its bytes ends the character at a byte that cannot be its trail
 fail	TBufferEncoding_spec.lua	Tests a subnegotiation in a game that ends prompts with IAC GA keeps the line ahead of a prompt the subnegotiation precedes
 fail	TBufferEncoding_spec.lua	Tests a subnegotiation in a game that ends prompts with IAC GA drops the line feed that opens a prompt the subnegotiation splits
 fail	TBufferEncoding_spec.lua	Tests a subnegotiation in a game that ends prompts with IAC GA keeps the lines around a prompt an encoding change splits
 pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests the protection against buffer underflow in OSC sequences should handle OSC sequences at buffer start without crashing
 pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests the protection against buffer underflow in OSC sequences should handle multiple OSC sequences safely
 pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests the protection against buffer underflow in OSC sequences should handle edge case escape sequences
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests ANSI string sequence handling (DCS, SOS, PM, APC) should swallow an APC sequence terminated by ST
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests ANSI string sequence handling (DCS, SOS, PM, APC) should swallow a DCS sequence terminated by ST
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests ANSI string sequence handling (DCS, SOS, PM, APC) should swallow PM and SOS sequences terminated by ST
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests ANSI string sequence handling (DCS, SOS, PM, APC) should swallow an APC sequence terminated by BEL
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests ANSI string sequence handling (DCS, SOS, PM, APC) should end an APC sequence a local feed leaves open with that feed
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests ANSI string sequence handling (DCS, SOS, PM, APC) should swallow an APC sequence terminated by ST
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests ANSI string sequence handling (DCS, SOS, PM, APC) should swallow a DCS sequence terminated by ST
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests ANSI string sequence handling (DCS, SOS, PM, APC) should swallow PM and SOS sequences terminated by ST
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests ANSI string sequence handling (DCS, SOS, PM, APC) should swallow an APC sequence terminated by BEL
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests ANSI string sequence handling (DCS, SOS, PM, APC) should end an APC sequence a local feed leaves open with that feed
 fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests ANSI string sequence handling (DCS, SOS, PM, APC) should decode an OSC sequence in the feed after one that left an APC sequence open
 fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests ANSI string sequence handling (DCS, SOS, PM, APC) should decode an OSC 8 link whose opener or closer is split between packets
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests ANSI string sequence handling (DCS, SOS, PM, APC) should not read the rest of a feed, or a later one, inside a sequence a nested feed left open
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests ANSI string sequence handling (DCS, SOS, PM, APC) should still render OSC 8 hyperlink text
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests ANSI string sequence handling (DCS, SOS, PM, APC) should still consume OSC color sequences
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests ANSI string sequence handling (DCS, SOS, PM, APC) should not treat text after an unhandled two-byte escape as a sequence
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests escape sequences that Mudlet does not handle should consume the two-byte escapes it recognises
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests escape sequences that Mudlet does not handle should keep the byte of a two-byte escape it does not recognise
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests escape sequences that Mudlet does not handle should consume a character set designation
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests escape sequences that Mudlet does not handle should not let a CSI introducer name a character set and start a CSI
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests escape sequences that Mudlet does not handle should not let an APC introducer name a character set and start a string sequence
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests escape sequences that Mudlet does not handle should restart the sequence when an escape follows a designation
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests escape sequences that Mudlet does not handle should keep the letter after a stray escape
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests escape sequences that Mudlet does not handle should keep the digit after a stray escape
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests escape sequences that Mudlet does not handle should keep the text after several stray escapes
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests escape sequences that Mudlet does not handle should keep a run of punctuation after a stray escape
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests escape sequences that Mudlet does not handle should keep a space after a stray escape
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests escape sequences that Mudlet does not handle should keep a multibyte character that follows a stray escape
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests escape sequences that Mudlet does not handle should keep a multibyte character that cannot name a character set
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests escape sequences that Mudlet does not handle should keep a line break that follows a stray escape
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests escape sequences that Mudlet does not handle should keep a line break that cannot name a character set
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests escape sequences that Mudlet does not handle should not apply a trailing escape to the next local feed
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests escape sequences that Mudlet does not handle should not apply a trailing designation to the next local feed
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests escape sequences that Mudlet does not handle should not eat a multibyte character starting the next local feed
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests escape sequences that Mudlet does not handle should keep an 8-bit character that follows a stray escape
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should consume a private DEC sequence that hides the cursor
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should consume a private DEC sequence with a multi-digit parameter
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should consume a reserved sequence introduced by '<'
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should not leak a private sequence a local feed leaves open
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should still consume a digit-initial SGR sequence
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should still consume an SGR sequence with no parameters
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should consume a reserved byte that appears after the first parameter
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should consume a reserved byte in the middle of a parameter
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should consume every reserved byte appearing after the first parameter
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should still apply the usable parameters around a reserved byte
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should not swallow the escape that ends a sequence with no final byte
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests ANSI string sequence handling (DCS, SOS, PM, APC) should not read the rest of a feed, or a later one, inside a sequence a nested feed left open
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests ANSI string sequence handling (DCS, SOS, PM, APC) should still render OSC 8 hyperlink text
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests ANSI string sequence handling (DCS, SOS, PM, APC) should still consume OSC color sequences
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests ANSI string sequence handling (DCS, SOS, PM, APC) should not treat text after an unhandled two-byte escape as a sequence
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests escape sequences that Mudlet does not handle should consume the two-byte escapes it recognises
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests escape sequences that Mudlet does not handle should keep the byte of a two-byte escape it does not recognise
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests escape sequences that Mudlet does not handle should consume a character set designation
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests escape sequences that Mudlet does not handle should not let a CSI introducer name a character set and start a CSI
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests escape sequences that Mudlet does not handle should not let an APC introducer name a character set and start a string sequence
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests escape sequences that Mudlet does not handle should restart the sequence when an escape follows a designation
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests escape sequences that Mudlet does not handle should keep the letter after a stray escape
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests escape sequences that Mudlet does not handle should keep the digit after a stray escape
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests escape sequences that Mudlet does not handle should keep the text after several stray escapes
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests escape sequences that Mudlet does not handle should keep a run of punctuation after a stray escape
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests escape sequences that Mudlet does not handle should keep a space after a stray escape
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests escape sequences that Mudlet does not handle should keep a multibyte character that follows a stray escape
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests escape sequences that Mudlet does not handle should keep a multibyte character that cannot name a character set
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests escape sequences that Mudlet does not handle should keep a line break that follows a stray escape
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests escape sequences that Mudlet does not handle should keep a line break that cannot name a character set
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests escape sequences that Mudlet does not handle should not apply a trailing escape to the next local feed
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests escape sequences that Mudlet does not handle should not apply a trailing designation to the next local feed
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests escape sequences that Mudlet does not handle should not eat a multibyte character starting the next local feed
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests escape sequences that Mudlet does not handle should keep an 8-bit character that follows a stray escape
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should consume a private DEC sequence that hides the cursor
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should consume a private DEC sequence with a multi-digit parameter
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should consume a reserved sequence introduced by '<'
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should not leak a private sequence a local feed leaves open
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should still consume a digit-initial SGR sequence
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should still consume an SGR sequence with no parameters
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should consume a reserved byte that appears after the first parameter
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should consume a reserved byte in the middle of a parameter
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should consume every reserved byte appearing after the first parameter
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should still apply the usable parameters around a reserved byte
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should not swallow the escape that ends a sequence with no final byte
 pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should not swallow the newline that ends a sequence with no final byte
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should not swallow the character that ends a sequence with no final byte
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should consume a private sequence with an intermediate byte
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should leave the byte that cuts a private sequence short
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should apply nothing from a parameter a reserved byte has broken
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should apply nothing from a colour index a reserved byte has broken
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should consume a sequence with an intermediate byte
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should consume an intermediate byte that is the last byte of the data
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should consume a sequence with parameter bytes after its intermediate byte
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should not act on a sequence with an intermediate byte
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should not act on the rest of a sequence with an intermediate byte split between packets
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should apply an SGR sequence split between packets
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should leave the byte that cuts a sequence with an intermediate byte short
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should still act on a parameter string one byte under the length cap
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should discard a parameter string that is exactly the length cap
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should keep the line ending after a sequence it discards for its length
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests the CUF cursor forward sequence should move forward by the requested number of spaces
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests the CUF cursor forward sequence should keep its spaces on a line longer than the wrap width
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests the CUF cursor forward sequence should not move further than 1000 columns
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests the CUF cursor forward sequence should stop at the right margin over a run of moves
-fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests the CUF cursor forward sequence should not move further than 1000 columns when the wrap is wider
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should not swallow the character that ends a sequence with no final byte
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should consume a private sequence with an intermediate byte
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should leave the byte that cuts a private sequence short
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should apply nothing from a parameter a reserved byte has broken
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should apply nothing from a colour index a reserved byte has broken
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should consume a sequence with an intermediate byte
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should consume an intermediate byte that is the last byte of the data
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should consume a sequence with parameter bytes after its intermediate byte
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should not act on a sequence with an intermediate byte
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should not act on the rest of a sequence with an intermediate byte split between packets
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should apply an SGR sequence split between packets
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should leave the byte that cuts a sequence with an intermediate byte short
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should still act on a parameter string one byte under the length cap
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should discard a parameter string that is exactly the length cap
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests private/reserved CSI sequences should keep the line ending after a sequence it discards for its length
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests the CUF cursor forward sequence should move forward by the requested number of spaces
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests the CUF cursor forward sequence should keep its spaces on a line longer than the wrap width
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests the CUF cursor forward sequence should not move further than 1000 columns
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests the CUF cursor forward sequence should stop at the right margin over a run of moves
+pass	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests the CUF cursor forward sequence should not move further than 1000 columns when the wrap is wider
 fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests the OSC 8 documentation helper phrase writes the worked examples into the main console
 fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests the OSC 8 documentation helper phrase writes them into main whichever window they were asked for in
 fail	TBufferOSC_spec.lua	Tests TBuffer OSC sequence handling Tests OSC 8 hyperlink visibility expiry reveals a link that was written concealed once its delay is up
@@ -6284,10 +6284,10 @@ fail	Telnet_spec.lua	Tests SGR default colour handling brightens a colour set in
 fail	Telnet_spec.lua	Tests SGR default colour handling applies a foreground reset that arrives while bold is active
 fail	Telnet_spec.lua	Tests SGR default colour handling treats a foreground reset and bold in one sequence like separate ones
 fail	Telnet_spec.lua	Tests SGR default colour handling clears a 256 colour foreground on a reset
-fail	Telnet_spec.lua	Tests SGR default colour handling sets a truecolour foreground and background from one sequence
+pass	Telnet_spec.lua	Tests SGR default colour handling sets a truecolour foreground and background from one sequence
 fail	Telnet_spec.lua	Tests SGR default colour handling reads colon separated and semicolon separated colours in one sequence
-fail	Telnet_spec.lua	Tests SGR default colour handling keeps a colour correct past the twelfth parameter of a sequence
-fail	Telnet_spec.lua	Tests SGR default colour handling keeps a colour correct past the inline length of a parameter string
+pass	Telnet_spec.lua	Tests SGR default colour handling keeps a colour correct past the twelfth parameter of a sequence
+pass	Telnet_spec.lua	Tests SGR default colour handling keeps a colour correct past the inline length of a parameter string
 fail	Telnet_spec.lua	Tests SGR default colour handling treats a parameterless SGR sequence as a full reset
 fail	Telnet_spec.lua	Tests SGR default colour handling restores the default background and keeps it through a later bold
 fail	Telnet_spec.lua	Tests SGR default colour handling renders a real game's compatibility screen header in the default colour
@@ -6301,8 +6301,8 @@ fail	Telnet_spec.lua	Tests the rest of the SGR decoder maps SGR 40 to 47 onto th
 fail	Telnet_spec.lua	Tests the rest of the SGR decoder maps SGR 100 to 107 onto the profile's light background colours
 fail	Telnet_spec.lua	Tests the rest of the SGR decoder maps the first sixteen indexed foreground colours onto the ANSI palette
 fail	Telnet_spec.lua	Tests the rest of the SGR decoder maps the first sixteen indexed background colours onto the ANSI palette
-fail	Telnet_spec.lua	Tests the rest of the SGR decoder maps the indexed greyscale ramp onto its shades of grey
-fail	Telnet_spec.lua	Tests the rest of the SGR decoder maps the indexed colour cube onto a background colour
+pass	Telnet_spec.lua	Tests the rest of the SGR decoder maps the indexed greyscale ramp onto its shades of grey
+pass	Telnet_spec.lua	Tests the rest of the SGR decoder maps the indexed colour cube onto a background colour
 fail	Telnet_spec.lua	Tests the rest of the SGR decoder fills the missing components of a truncated truecolour foreground with zero
 fail	Telnet_spec.lua	Tests the rest of the SGR decoder fills the missing components of a truncated truecolour background with zero
 fail	Telnet_spec.lua	Tests the rest of the SGR decoder treats an indexed colour with no index at all as index zero
@@ -6312,14 +6312,14 @@ fail	Telnet_spec.lua	Tests the rest of the SGR decoder still applies the codes a
 fail	Telnet_spec.lua	Tests the rest of the SGR decoder steps over the arguments of an unhandled colour type and resumes after them
 fail	Telnet_spec.lua	Tests the rest of the SGR decoder leaves the colour alone when its type is missing, zero or empty
 fail	Telnet_spec.lua	Tests the rest of the SGR decoder applies the parameters around a colour whose type is empty, zero, unreadable or not rendered
-fail	Telnet_spec.lua	Tests the rest of the SGR decoder carries a sequence with an intermediate byte over to the next read
+pass	Telnet_spec.lua	Tests the rest of the SGR decoder carries a sequence with an intermediate byte over to the next read
 fail	Telnet_spec.lua	Tests the rest of the SGR decoder ignores a sub-parameter colour type Mudlet does not render
 fail	Telnet_spec.lua	Tests the rest of the SGR decoder reads the sub-parameter form of the italics code
-fail	Telnet_spec.lua	Tests the rest of the SGR decoder treats a missing underline sub-parameter as underline off
+pass	Telnet_spec.lua	Tests the rest of the SGR decoder treats a missing underline sub-parameter as underline off
 fail	Telnet_spec.lua	Tests the rest of the SGR decoder ignores a sub-parameter string whose leading code has no sub-parameter form
 fail	Telnet_spec.lua	Tests the rest of the SGR decoder ignores a single code it has no handler for and keeps the text after it
 fail	Telnet_spec.lua	Tests telnet subnegotiation handling drops an oversized subnegotiation until IAC SE and resumes after it
-fail	Telnet_spec.lua	Tests MCCP decompression does not restart MCCP2 compression from inside data it has just decompressed
+pass	Telnet_spec.lua	Tests MCCP decompression does not restart MCCP2 compression from inside data it has just decompressed
 fail	Telnet_spec.lua	Tests MCCP decompression does not restart MCCP1 compression from inside data it has just decompressed
 fail	Telnet_spec.lua	Tests MSDP subnegotiation handling keeps a value carrying a control code, as the byte the game sent
 fail	Telnet_spec.lua	Tests MSDP subnegotiation handling does not read a backslash in a value as an escape sequence
@@ -6361,7 +6361,7 @@ fail	Telnet_spec.lua	Tests MSDP subnegotiation handling keeps the old value and 
 fail	Telnet_spec.lua	Tests GMCP decode failures raises no events for a GMCP message whose JSON cannot be decoded
 fail	Telnet_spec.lua	Tests how a GMCP message is split into name and data gives a message that carries no data an empty table of its own
 fail	Telnet_spec.lua	Tests how a GMCP message is split into name and data takes a newline as the separator when no space comes before it
-fail	Telnet_spec.lua	Tests how a GMCP message is split into name and data reads a payload the game spread over several lines
+pass	Telnet_spec.lua	Tests how a GMCP message is split into name and data reads a payload the game spread over several lines
 fail	Telnet_spec.lua	Tests how a GMCP message is split into name and data keeps an escape character a game left raw inside a string
 pending	Telnet_spec.lua	Tests how a GMCP message is split into name and data reads a payload that is a bare number
 fail	Telnet_spec.lua	Tests the Client.GUI package offer acts on a Client.GUI offer sent as raw telnet rather than JSON (#7704)
@@ -6395,7 +6395,7 @@ fail	Telnet_spec.lua	Tests telnet option negotiation rejects the options that wo
 fail	Telnet_spec.lua	Tests telnet option negotiation acts on a negotiation whose bytes are split across two packets
 fail	Telnet_spec.lua	Tests telnet option negotiation carries a subnegotiation split across two packets over to the next one
 fail	Telnet_spec.lua	Tests telnet option negotiation keeps reading MSSP variables past one that arrives without a value (#4233)
-fail	Telnet_spec.lua	Tests telnet option negotiation displays nothing for the commands it answers on the wire
+pass	Telnet_spec.lua	Tests telnet option negotiation displays nothing for the commands it answers on the wire
 fail	Telnet_spec.lua	Tests telnet option negotiation hands the payload of a channel 102 subnegotiation to Lua as two numbers
 fail	Telnet_spec.lua	Tests telnet option negotiation switches the MXP processor on for the rest of the connection
 fail	Telnet_spec.lua	Tests telnet option negotiation switches the MXP processor on from a subnegotiation, in open mode
@@ -6405,7 +6405,7 @@ fail	Telnet_spec.lua	Tests telnet option negotiation takes a protocol down on WI
 fail	Telnet_spec.lua	Tests telnet option negotiation takes a protocol down on DO once the profile has it switched off
 fail	Telnet_spec.lua	Tests telnet option negotiation takes up ATCP only while the profile has GMCP switched off
 fail	Telnet_spec.lua	Tests telnet option negotiation recovers a subnegotiation that runs into the next command without its IAC SE
-fail	Telnet_spec.lua	Tests MCCP compressed streams shows the text a server sends once it switches to MCCP v2
+pass	Telnet_spec.lua	Tests MCCP compressed streams shows the text a server sends once it switches to MCCP v2
 fail	Telnet_spec.lua	Tests MCCP compressed streams warns and falls back to plain text when the compressed stream is broken
 fail	Telnet_spec.lua	Tests MCCP compressed streams decompresses a second stream once the first has ended
 fail	Telnet_spec.lua	Tests MCCP compressed streams warns when a stream that started in an earlier read turns out to be broken
@@ -6425,10 +6425,10 @@ fail	Telnet_spec.lua	Tests CHARSET negotiation ignores a request once the server
 fail	Telnet_spec.lua	Tests CHARSET negotiation ignores a request once the server has said it WONT do CHARSET
 fail	Telnet_spec.lua	Tests the encodings Mudlet carries its own tables for reads an out-of-band message in the encoding the game is using
 fail	Telnet_spec.lua	Tests the encodings Mudlet carries its own tables for reads an out-of-band message as UTF-8 while the game encoding is ASCII
-fail	Telnet_spec.lua	Tests the encodings Mudlet carries its own tables for sends a character the encoding has and refuses one it does not
+pass	Telnet_spec.lua	Tests the encodings Mudlet carries its own tables for sends a character the encoding has and refuses one it does not
 fail	Telnet_spec.lua	Tests the encodings Mudlet carries its own tables for uses its own table for an encoding Qt spells differently
-fail	Telnet_spec.lua	Tests the encodings Mudlet carries its own tables for carries the accented letters of CP437
-fail	Telnet_spec.lua	Tests the encodings Mudlet carries its own tables for carries the lower case Greek letters of CP737
+pending	Telnet_spec.lua	Tests the encodings Mudlet carries its own tables for carries the accented letters of CP437
+pending	Telnet_spec.lua	Tests the encodings Mudlet carries its own tables for carries the lower case Greek letters of CP737
 fail	Telnet_spec.lua	Tests MXP line modes acts only on the formatting tags while the line is open
 fail	Telnet_spec.lua	Tests MXP line modes acts on every tag while the line is secure
 fail	Telnet_spec.lua	Tests MXP line modes falls back to the default mode at the end of the line
@@ -6615,13 +6615,13 @@ fail	Trigger_spec.lua	Trigger processing feedTriggers contract gives the calling
 fail	Trigger_spec.lua	Trigger processing feedTriggers contract gives a multiline trigger back its multimatches after a nested feed (#10796)
 pass	Trigger_spec.lua	Trigger processing feedTriggers contract stops a trigger that feeds itself more than one matching line
 fail	Trigger_spec.lua	Trigger processing feedTriggers contract still lets another trigger on the same line feed after a runaway is stopped
-fail	Trigger_spec.lua	Trigger processing feedTriggers contract scrolls the main console to the lines it feeds from text the game's UTF-8 encoding can carry
-fail	Trigger_spec.lua	Trigger processing feedTriggers contract scrolls the main console to the lines it feeds from text transcoded to the game's encoding
-fail	Trigger_spec.lua	Trigger processing feedTriggers contract scrolls the main console to the lines it feeds from text for an ASCII game
-fail	Trigger_spec.lua	Trigger processing feedTriggers contract scrolls the main console to the lines it feeds from text already in the game's encoding
+pass	Trigger_spec.lua	Trigger processing feedTriggers contract scrolls the main console to the lines it feeds from text the game's UTF-8 encoding can carry
+pass	Trigger_spec.lua	Trigger processing feedTriggers contract scrolls the main console to the lines it feeds from text transcoded to the game's encoding
+pass	Trigger_spec.lua	Trigger processing feedTriggers contract scrolls the main console to the lines it feeds from text for an ASCII game
+pass	Trigger_spec.lua	Trigger processing feedTriggers contract scrolls the main console to the lines it feeds from text already in the game's encoding
 fail	Trigger_spec.lua	Trigger processing feedTriggers contract scrolls the main console to the lines it feeds from text a trigger feeds, once the pass that fired the trigger ends
 fail	Trigger_spec.lua	Trigger processing feedTriggers contract scrolls the main console to the lines it feeds from text a trigger feeds, once the game data that fired the trigger is handled
-fail	Trigger_spec.lua	Trigger processing feedTriggers contract scrolls the main console to the lines it feeds unless it has been scrolled back up
+pass	Trigger_spec.lua	Trigger processing feedTriggers contract scrolls the main console to the lines it feeds unless it has been scrolled back up
 pass	Trigger_spec.lua	Trigger processing temporary trigger creation and firing tempTrigger fires on a substring match
 pass	Trigger_spec.lua	Trigger processing temporary trigger creation and firing tempExactMatchTrigger fires only on an exact whole-line match
 pass	Trigger_spec.lua	Trigger processing temporary trigger creation and firing tempBeginOfLineTrigger matches at the start of a line only
@@ -6745,12 +6745,12 @@ pass	Trigger_spec.lua	Trigger processing prompt triggers and isPrompt tempPrompt
 fail	Trigger_spec.lua	Trigger processing prompt triggers and isPrompt permPromptTrigger creates a trigger and returns its id
 pass	Trigger_spec.lua	Trigger processing prompt triggers and isPrompt tempPromptTrigger rejects a non-string, non-function body
 fail	Trigger_spec.lua	Trigger processing prompt triggers and isPrompt tempPromptTrigger rejects an expiration count below one
-fail	Trigger_spec.lua	Trigger processing prompt triggers and isPrompt tempPromptTrigger fires on a line the server ended with IAC GA
+pass	Trigger_spec.lua	Trigger processing prompt triggers and isPrompt tempPromptTrigger fires on a line the server ended with IAC GA
 fail	Trigger_spec.lua	Trigger processing prompt triggers and isPrompt isPrompt stays true after a prompt trigger gags the line it matched
 fail	Trigger_spec.lua	Trigger processing prompt triggers and isPrompt isPrompt stays true after a prompt trigger clears the main window
 fail	Trigger_spec.lua	Trigger processing prompt triggers and isPrompt isPrompt stays true after a prompt trigger on the first line clears the main window
 fail	Trigger_spec.lua	Trigger processing prompt triggers and isPrompt isPrompt stays false after an ordinary trigger gags the line it matched
-fail	Trigger_spec.lua	Trigger processing prompt triggers and isPrompt tempPromptTrigger stops firing once its expiration count is used up
+pass	Trigger_spec.lua	Trigger processing prompt triggers and isPrompt tempPromptTrigger stops firing once its expiration count is used up
 pass	Trigger_spec.lua	Trigger processing deferred deletion does not let an expired trigger fire again from a nested feed
 pending	Trigger_spec.lua	Trigger processing deferred deletion does not let an expiring trigger fire again from its own nested feed
 fail	Trigger_spec.lua	Trigger processing deferred deletion does not let enableTrigger revive a trigger that is waiting to be freed
@@ -7040,23 +7040,23 @@ pass	UI_spec.lua	Tests UI functions text attribute setters reflected in getTextF
 pass	UI_spec.lua	Tests UI functions text attribute setters reflected in getTextFormat toggles the reverse flag on echoed text
 pass	UI_spec.lua	Tests UI functions text attribute setters reflected in getTextFormat toggles the strikeout flag on echoed text
 pass	UI_spec.lua	Tests UI functions text attribute setters reflected in getTextFormat resetFormat clears attributes for subsequent output
-fail	UI_spec.lua	Tests UI functions getTextFormat underline styles reports that 4:0 leaves the text without an underline
-fail	UI_spec.lua	Tests UI functions getTextFormat underline styles reports that 4:1 is a single underline
-fail	UI_spec.lua	Tests UI functions getTextFormat underline styles reports that 4:2 falls back to a single underline
+pass	UI_spec.lua	Tests UI functions getTextFormat underline styles reports that 4:0 leaves the text without an underline
+pass	UI_spec.lua	Tests UI functions getTextFormat underline styles reports that 4:1 is a single underline
+pass	UI_spec.lua	Tests UI functions getTextFormat underline styles reports that 4:2 falls back to a single underline
 fail	UI_spec.lua	Tests UI functions getTextFormat underline styles reports that 4:3 is a curly underline
 fail	UI_spec.lua	Tests UI functions getTextFormat underline styles reports that 4:4 is a dotted underline
 fail	UI_spec.lua	Tests UI functions getTextFormat underline styles reports that 4:5 is a dashed underline
-fail	UI_spec.lua	Tests UI functions getTextFormat underline styles reports that 4:0 after a curly underline turns the underline off
+pass	UI_spec.lua	Tests UI functions getTextFormat underline styles reports that 4:0 after a curly underline turns the underline off
 fail	UI_spec.lua	Tests UI functions getTextFormat underline styles reports that 4:4 after a curly underline replaces it with a dotted one
 fail	UI_spec.lua	Tests UI functions getTextFormat underline styles reports that 4:5 after a curly underline replaces it with a dashed one
 fail	UI_spec.lua	Tests UI functions getTextFormat underline styles reports that an out-of-range 4:6 after a curly underline turns the underline off
-fail	UI_spec.lua	Tests UI functions getTextFormat underline styles reports that the plain SGR 4 is still a solid underline
-fail	UI_spec.lua	Tests UI functions getTextFormat underline styles reports no style at all on text the game never underlined
-fail	UI_spec.lua	Tests UI functions getTextFormat underline styles reports that a plain SGR 4 after a curly underline is a solid one
-fail	UI_spec.lua	Tests UI functions getTextFormat underline styles reports that a plain SGR 4 after a dotted underline is a solid one
-fail	UI_spec.lua	Tests UI functions getTextFormat underline styles reports that a plain SGR 4 after a dashed underline is a solid one
+pass	UI_spec.lua	Tests UI functions getTextFormat underline styles reports that the plain SGR 4 is still a solid underline
+pass	UI_spec.lua	Tests UI functions getTextFormat underline styles reports no style at all on text the game never underlined
+pass	UI_spec.lua	Tests UI functions getTextFormat underline styles reports that a plain SGR 4 after a curly underline is a solid one
+pass	UI_spec.lua	Tests UI functions getTextFormat underline styles reports that a plain SGR 4 after a dotted underline is a solid one
+pass	UI_spec.lua	Tests UI functions getTextFormat underline styles reports that a plain SGR 4 after a dashed underline is a solid one
 fail	UI_spec.lua	Tests UI functions getTextFormat underline styles reports that a curly underline cleared by 4:0 does not come back
-fail	UI_spec.lua	Tests UI functions getTextFormat underline styles reports that a curly underline cleared by 4:6 does not come back
+pass	UI_spec.lua	Tests UI functions getTextFormat underline styles reports that a curly underline cleared by 4:6 does not come back
 fail	UI_spec.lua	Tests UI functions getTextFormat underline styles reports the style that wins on screen when a hyperlink adds a second one
 pass	UI_spec.lua	Tests UI functions echoLink, insertLink, setLink and popups echoLink writes its visible text to the line and returns true
 pass	UI_spec.lua	Tests UI functions echoLink, insertLink, setLink and popups insertLink inserts its visible text and returns true
@@ -7595,7 +7595,7 @@ pass	UI_spec.lua	Colour getters and setTextFormat by window name refuse a window
 pass	UI_spec.lua	Colour getters and setTextFormat by window name setTextFormat changes what is written next and leaves what is there alone
 pass	UI_spec.lua	Colour getters and setTextFormat by window name take the main console by name, by an empty name and when it is left out
 fail	UI_spec.lua	Colour getters and setTextFormat by window name isAnsiFgColor and isAnsiBgColor answer for the main console's selection, not a mini console's
-fail	UI_spec.lua	Colour getters and setTextFormat by window name isAnsiFgColor and isAnsiBgColor match no palette entry for an RGB colour outside it
+pass	UI_spec.lua	Colour getters and setTextFormat by window name isAnsiFgColor and isAnsiBgColor match no palette entry for an RGB colour outside it
 pass	UI_spec.lua	Colour getters and setTextFormat by window name isAnsiFgColor and isAnsiBgColor refuse a selection past its line's end before the colour number
 fail	UI_spec.lua	Colour getters and setTextFormat by window name setTextFormat checks its arguments before it looks for the window
 fail	UI_spec.lua	isAnsiFgColor and isAnsiBgColor over the whole palette answers for every ANSI foreground colour, light variants first

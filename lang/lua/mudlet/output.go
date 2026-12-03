@@ -41,6 +41,17 @@ func (m *Layer) windowArg(L *glua.LState, n int) (*console, int, bool) {
 
 func (m *Layer) installOutput() {
 	m.fn("echo", func(L *glua.LState) int {
+		// the argument checks come first, as Mudlet's (checkStringArg)
+		if L.GetTop() > 1 {
+			switch L.Get(1).(type) {
+			case glua.LString, glua.LNumber, *glua.LNilType:
+			default:
+				L.RaiseError("echo: bad argument #1 type (console name as string is optional, got %s!)", L.Get(1).Type().String())
+			}
+			strArg(L, "echo", 2, "text to display")
+		} else {
+			strArg(L, "echo", 1, "text to display")
+		}
 		if L.GetTop() > 1 {
 			if lw := m.win(L.ToStringMeta(L.Get(1)).String()); lw != nil && lw.kind == kLabel {
 				m.setLabelText(lw, L.CheckString(2))

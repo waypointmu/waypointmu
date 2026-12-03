@@ -662,7 +662,7 @@ its own docked window.
 ## Inventory
 
 <!-- inventory:begin -->
-663 functions: 80 phase 1, 173 phase 2, 21 with packages, 356 later, 33 never.
+663 functions: 80 phase 1, 178 phase 2, 21 with packages, 351 later, 33 never.
 
 | Function | Mudlet source | Status | Client API it maps to |
 |---|---|---|---|
@@ -684,7 +684,7 @@ its own docked window.
 | `errorc` | core | phase 1 | lua.Output.Log |
 | `exists` | MudletObjects | phase 1 | temp trigger/alias/timer tables |
 | `expandAlias` | core | phase 1 | Mudlet aliases, else lua.World.Send |
-| `feedTriggers` | core | phase 1 | the Lua stage's line path, then Host.Echo |
+| `feedTriggers` | core | phase 1 | net.Charset encode/decode (session charset), line.Decoder (ANSI), the Lua stage's line path, then Host.Echo |
 | `getBgColor` | UI | phase 1 | console cell format (palette -> RGB) |
 | `getColumnNumber` | UI | phase 1 | console cursor |
 | `getCurrentLine` | UI | phase 1 | console line text |
@@ -773,6 +773,7 @@ its own docked window.
 | `disableScrollBar` | UI | phase 2 | window console model -> console node (lines as runs) |
 | `disableScrolling` | UI | phase 2 | window console model -> console node (lines as runs) |
 | `disableTimeStamps` | UI | phase 2 | window console model -> console node (lines as runs) |
+| `disconnect` | Networking | phase 2 | lua.SessionHost.Disconnect (session.Session.Disconnect) |
 | `echoLink` | UI | phase 2 | Span.Link mudlet:<n> -> Layer.ActivateLink |
 | `echoPopup` | UI | phase 2 | Span.Link mudlet:<n> -> Layer.ActivateLink |
 | `echoUserWindow` | UI | phase 2 | ui/wm window mudlet:<name> (dock or float) with a console node |
@@ -783,6 +784,7 @@ its own docked window.
 | `enableScrollBar` | UI | phase 2 | window console model -> console node (lines as runs) |
 | `enableScrolling` | UI | phase 2 | window console model -> console node (lines as runs) |
 | `enableTimeStamps` | UI | phase 2 | window console model -> console node (lines as runs) |
+| `feedTelnet` | core | phase 2 | lua.SessionHost.Feed (session.Session.Feed: net.Loopback through the line path), telnet.ParseCodes |
 | `getAvailableFonts` | UI | phase 2 | Options.FontMetrics / WindowSize (the cell on terminals) |
 | `getBackgroundColor` | UI | phase 2 | node style bg / image |
 | `getBorderBottom` | UI | phase 2 | layer node inset / bg (front ends reserve the margin) |
@@ -811,6 +813,8 @@ its own docked window.
 | `getRowCount` | UI | phase 2 | Options.FontMetrics / WindowSize (the cell on terminals) |
 | `getScroll` | UI | phase 2 | window console model -> console node (lines as runs) |
 | `getScrollBarVisible` | UI | phase 2 | the Mudlet window model (windows.go) |
+| `getServerEncoding` | core | phase 2 | lua.SessionHost.Charset (session.Session.Charset) |
+| `getServerEncodingsList` | core | phase 2 | net.Charsets (session.Charsets) |
 | `getTextEditText` | UI | phase 2 | editor node (text edit model) |
 | `getTextFormat` | UI | phase 2 | window console model -> console node (lines as runs) |
 | `getUserWindowSize` | UI | phase 2 | ui/wm window mudlet:<name> (dock or float) with a console node |
@@ -895,6 +899,7 @@ its own docked window.
 | `setMovieSpeed` | UI | phase 2 | label image (first frame); movie controls accepted |
 | `setPopup` | UI | phase 2 | Span.Link mudlet:<n> -> Layer.ActivateLink |
 | `setProfileStyleSheet` | UI | phase 2 | accepted; approximated (14, UI: approximations) |
+| `setServerEncoding` | core | phase 2 | lua.SessionHost.SetCharset (session.Session.SetCharset, net.Conn.SetCharset) |
 | `setSvgRotation` | UI | phase 2 | label image props imgRotate, imgShear, imgTint: drawn by the GUI, ignored by terminals (windows5.go) |
 | `setSvgShear` | UI | phase 2 | label image props imgRotate, imgShear, imgTint: drawn by the GUI, ignored by terminals (windows5.go) |
 | `setSvgTint` | UI | phase 2 | label image props imgRotate, imgShear, imgTint: drawn by the GUI, ignored by terminals (windows5.go) |
@@ -993,12 +998,10 @@ its own docked window.
 | `denyCurrentSend` | core | later | send boundary (AtSend) |
 | `disableMapInfo` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `disableModuleSync` | core | later | pkg.Manager |
-| `disconnect` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `downloadFile` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `enableMapInfo` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `enableModuleSync` | core | later | pkg.Manager |
 | `exportAreaImage` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `feedTelnet` | core | later | session input path |
 | `findItems` | core | later | permanent trees |
 | `getAllAreaUserData` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getAllMapUserData` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -1089,8 +1092,6 @@ its own docked window.
 | `getRoomWeight` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getSaveCommandHistory` | core | later | head input history |
 | `getScript` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
-| `getServerEncoding` | core | later | session encoding |
-| `getServerEncodingsList` | core | later | session encoding |
 | `getSpecialExits` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getSpecialExitsSwap` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getStopWatchBrokenDownTime` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
@@ -1235,7 +1236,6 @@ its own docked window.
 | `setRoomWeight` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `setSaveCommandHistory` | core | later | head input history |
 | `setScript` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
-| `setServerEncoding` | core | later | session encoding |
 | `setStopWatchName` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `setStopWatchPersistence` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `shiftMapPerspective` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |

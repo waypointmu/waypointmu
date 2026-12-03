@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/itsnotyoutoday/waypointmu/lang/lua"
+	"github.com/itsnotyoutoday/waypointmu/line"
 	"github.com/itsnotyoutoday/waypointmu/perm"
 	"github.com/itsnotyoutoday/waypointmu/swp/proto"
 	"github.com/itsnotyoutoday/waypointmu/ui"
@@ -176,6 +177,9 @@ type Layer struct {
 	pkgInfo     map[string]map[string]string // setPackageInfo
 	layout      map[string]winPlace          // saved user window places (layout.go)
 	lim         limiter                      // UI limits (limits.go)
+
+	ansi     *line.Decoder // feedTriggers' ANSI decoder (session.go)
+	feedPend []proto.Span  // the unfinished line feedTriggers left, waiting for the next feed
 }
 
 // New returns a Layer; Runtime.Use installs it.
@@ -226,6 +230,7 @@ func (m *Layer) Install(r *lua.Runtime) error {
 	m.watches, m.nextWatch = map[int]*stopwatch{}, 0
 	m.mergeKeys = map[string]bool{"Char.Status": true}
 	m.gmcpOn = false
+	m.ansi, m.feedPend = nil, nil
 	m.env = nil
 	if err := CheckDir(m.opts.Dir); err != nil {
 		m.err = err
@@ -252,6 +257,7 @@ func (m *Layer) Install(r *lua.Runtime) error {
 	m.installLinks()
 	m.installPackages()
 	m.installLimits()
+	m.installSession()
 	m.installStubs()
 	src, err := fs.ReadFile(dirFS{lib}, "lua/LuaGlobal.lua")
 	if err != nil {
@@ -385,6 +391,15 @@ func (m *Layer) Line(world string, le *lua.LineEdit) {
 			le.After = append(le.After, spansOf(ln.cells))
 		}
 	}
+	m.openLine()
+}
+
+// openLine leaves an empty line open at the end of the main console once a game line is complete,
+// as TBuffer does: getLastLineNumber is that line, and an echo starts there.
+func (m *Layer) openLine() {
+	if last := m.main.lines[len(m.main.lines)-1]; last.shown || len(last.cells) > 0 {
+		m.main.newLine()
+	}
 }
 
 func spansKey(sp []proto.Span) string {
@@ -418,6 +433,7 @@ func (m *Layer) pushLine(spans []proto.Span, prompt bool) int {
 // that would continue it starts a new line instead (differs from Mudlet, documented).
 func (m *Layer) echoMain(text string) {
 	c := m.main
+	text = strings.ReplaceAll(text, "\r", "") // TBuffer drops carriage returns
 	if last := c.lines[len(c.lines)-1]; last.shown && !strings.HasPrefix(text, "\n") {
 		c.newLine()
 	}
