@@ -430,6 +430,9 @@ func describe(a *Archive) string {
 			if k == KindAlias {
 				n = "aliases"
 			}
+			if c[k] == 1 {
+				n = k
+			}
 			parts = append(parts, fmt.Sprintf("%d %s", c[k], n))
 		}
 	}
