@@ -60,6 +60,8 @@ type Style struct {
 	Image    string     // background-image / border-image / image url()
 	Padding  [4]float64 // px: top right bottom left
 	Margin   [4]float64
+	MinW     float64 // min-width, px (Qt grows a widget to it)
+	MinH     float64 // min-height, px
 	CSS      map[string]string // the same subset as standard CSS, for the GUI
 }
 
@@ -347,6 +349,13 @@ func (st *Style) apply(k, v string) {
 			st.Padding[i] = Px(v)
 		} else {
 			st.Margin[i] = Px(v)
+		}
+		st.CSS[k] = fmtPx(Px(v))
+	case "min-width", "min-height":
+		if k == "min-width" {
+			st.MinW = Px(v)
+		} else {
+			st.MinH = Px(v)
 		}
 		st.CSS[k] = fmtPx(Px(v))
 	}

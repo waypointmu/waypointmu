@@ -248,6 +248,12 @@ func (st Style) Merge(over Style) Style {
 	if over.Padding != [4]float64{} {
 		out.Padding = over.Padding
 	}
+	if over.MinW != 0 {
+		out.MinW = over.MinW
+	}
+	if over.MinH != 0 {
+		out.MinH = over.MinH
+	}
 	if len(over.CSS) > 0 {
 		css := map[string]string{}
 		for k, v := range st.CSS {

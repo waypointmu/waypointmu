@@ -509,6 +509,7 @@ func (m *Layer) installWindows() {
 		if L.GetTop() < 2 || L.ToBool(2) || L.Get(2) == glua.LNil {
 			m.restorePlace(w) // where saveWindowLayout last saw it
 		}
+		m.userWindowResized(w)
 		return pushTrue(L)
 	})
 
@@ -599,7 +600,11 @@ func (m *Layer) installWindows() {
 		if w == nil || w.kind == kBuffer {
 			return notFound(L, name)
 		}
+		resized := w.w != int(wd) || w.h != int(ht)
 		w.w, w.h = int(wd), int(ht)
+		if w.kind == kUser && resized {
+			m.userWindowResized(w)
+		}
 		m.markDirty()
 		return pushTrue(L)
 	})
@@ -622,7 +627,7 @@ func (m *Layer) installWindows() {
 	vis("hideWindow", true)
 	vis("showWindow", false)
 	m.fn("windowVisible", func(L *glua.LState) int {
-		name := L.CheckString(1)
+		name := strArg(L, "windowVisible", 1, "window name")
 		if isMain(name) {
 			return pushTrue(L)
 		}
@@ -630,7 +635,7 @@ func (m *Layer) installWindows() {
 		if w == nil {
 			return notFound(L, name)
 		}
-		L.Push(glua.LBool(!w.hidden && w.kind != kBuffer))
+		L.Push(glua.LBool(m.shown(w)))
 		return 1
 	})
 	zop := func(fn string, top bool) {
@@ -685,18 +690,30 @@ func (m *Layer) installWindows() {
 		return pushTrue(L)
 	})
 	m.fn("getWindowGeometry", func(L *glua.LState) int {
-		name := L.CheckString(1)
+		name := strArg(L, "getWindowGeometry", 1, "window name")
+		if isMain(name) && m.win(name) == nil {
+			ww, hh := m.mainSize()
+			for _, v := range []int{0, 0, ww, hh} {
+				L.Push(glua.LNumber(v))
+			}
+			return 4
+		}
 		w := m.win(name)
 		if w == nil {
 			return notFound(L, name)
 		}
-		for _, v := range []int{w.x, w.y, w.w, w.h} {
+		wd, ht := w.w, w.h
+		if w.kind == kLabel {
+			// a min-width or min-height in the sheet grows the widget (Qt's style)
+			wd, ht = max(wd, int(w.parsed.Normal.MinW)), max(ht, int(w.parsed.Normal.MinH))
+		}
+		for _, v := range []int{w.x, w.y, wd, ht} {
 			L.Push(glua.LNumber(v))
 		}
 		return 4
 	})
 	m.fn("getUserWindowSize", func(L *glua.LState) int {
-		name := L.OptString(1, "")
+		name := winName(L, "getUserWindowSize", 1)
 		if isMain(name) {
 			ww, hh := m.mainSize()
 			L.Push(glua.LNumber(ww))
@@ -1048,8 +1065,37 @@ func (m *Layer) installWindows() {
 		w.sheet = L.CheckString(2)
 		w.parsed = qss.Parse(w.sheet)
 	})
-	teSet("setTextEditFont", func(L *glua.LState, w *mwin) { w.font = L.CheckString(2) })
-	teSet("setTextEditFontSize", func(L *glua.LState, w *mwin) { w.fontSize = intArg(L, "setTextEditFontSize", 2, "font size") })
+	m.fn("setTextEditFont", func(L *glua.LState) int {
+		strArg(L, "setTextEditFont", 1, "text edit name")
+		font := strArg(L, "setTextEditFont", 2, "font name")
+		if strings.ContainsRune(font, 0) {
+			return warn(L, false, "font name must not contain a NUL character")
+		}
+		w := te(L, "setTextEditFont")
+		if w == nil {
+			return teNotFound(L)
+		}
+		w.font = font
+		m.markDirty()
+		return pushTrue(L)
+	})
+	m.fn("setTextEditFontSize", func(L *glua.LState) int {
+		strArg(L, "setTextEditFontSize", 1, "text edit name")
+		size := intArg(L, "setTextEditFontSize", 2, "font size")
+		if size <= 0 {
+			return warn(L, false, "size cannot be 0 or negative")
+		}
+		if size > 1000 {
+			return warn(L, false, "size %d is too large, it cannot be more than 1000", size)
+		}
+		w := te(L, "setTextEditFontSize")
+		if w == nil {
+			return teNotFound(L)
+		}
+		w.fontSize = size
+		m.markDirty()
+		return pushTrue(L)
+	})
 	teSet("setTextEditTabMovesFocus", func(L *glua.LState, w *mwin) { w.tabFocus = L.ToBool(2) })
 
 	// ------------------------------------------------------------ borders
@@ -1288,3 +1334,24 @@ func (m *Layer) Borders() [4]int { return m.ws.borders }
 // IsWindowID reports whether a window-manager window id is one of the layer's (the main layer or
 // a user window), for hosts that draw only Mudlet's windows.
 func IsWindowID(id string) bool { return id == mainWinID || strings.HasPrefix(id, "mudlet:") }
+
+// shown is QWidget::isVisible: the window and every window it sits in are shown (a buffer
+// never is).
+func (m *Layer) shown(w *mwin) bool {
+	for depth := 0; w != nil && depth < 64; depth++ {
+		if w.hidden || w.kind == kBuffer {
+			return false
+		}
+		if w.parent == "" {
+			return true
+		}
+		w = m.win(w.parent)
+	}
+	return w == nil
+}
+
+// userWindowResized raises sysUserWindowResizeEvent(width, height, name) as a user window's
+// dock does when it takes a size (opened, resized), with the size getUserWindowSize answers.
+func (m *Layer) userWindowResized(w *mwin) {
+	m.raise(m.world(), "sysUserWindowResizeEvent", glua.LNumber(w.w), glua.LNumber(w.h), glua.LString(w.name))
+}
