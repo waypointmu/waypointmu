@@ -31,7 +31,7 @@ An installed extension was checked when it was downloaded: it is a signed releas
 
 An extension is on unless you switch it off. A world's own switch wins over the global one; `-g` (or running the command with no world) sets the global one. The list shows each extension's version, whether it is on and running in this world, where it was loaded from, whether it is signed, and the permissions it holds there.
 
-The switches are kept in `~/.wpmu/extensions.json`, which both clients read. In the WaypointMU Client the Extensions tab of Preferences does not change them yet; whether a world draws CMCP consoles is set in Preferences, Game interfaces, and in the world editor (**CMCP version**).
+The switches are kept in `~/.wpmu/extensions.json`, which both clients read. In the WaypointMU Client, Preferences, Extensions shows the same switches; whether a world draws CMCP consoles is set in Preferences, Game interfaces, and in the world editor (**CMCP version**).
 
 In wpmu, `enable_builtin_cmcp2` chooses who draws a world's CMCP screens: the `cmcp-0.2` extension (the default) or screens built into wpmu. See [[CMCP settings]].
 
