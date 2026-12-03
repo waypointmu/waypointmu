@@ -53,12 +53,12 @@ func TestDisplayRecord(t *testing.T) {
 
 func TestURLFor(t *testing.T) {
 	for in, want := range map[string]string{
-		"example.org":   "wss://example.org:10328/tfsp",
-		"example.org:9": "wss://example.org:9/tfsp",
-		"[::1]":         "wss://[::1]:10328/tfsp",
-		"[::1]:7":       "wss://[::1]:7/tfsp",
+		"example.org":    "wss://example.org:10328/tfsp",
+		"example.org:9":  "wss://example.org:9/tfsp",
+		"[::1]":          "wss://[::1]:10328/tfsp",
+		"[::1]:7":        "wss://[::1]:7/tfsp",
 		"wss://x:1/tfsp": "wss://x:1/tfsp",
-		" 127.0.0.1:4 ": "wss://127.0.0.1:4/tfsp",
+		" 127.0.0.1:4 ":  "wss://127.0.0.1:4/tfsp",
 	} {
 		if got, err := URLFor(in, false); err != nil || got != want {
 			t.Errorf("URLFor(%q) = %q %v, want %q", in, got, err, want)
