@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/itsnotyoutoday/waypointmu/core"
 	"github.com/itsnotyoutoday/waypointmu/ledger"
 	"github.com/itsnotyoutoday/waypointmu/pkg"
 )
@@ -91,7 +92,7 @@ type Config struct {
 	Mode        Mode
 	Host        Host
 	Legacy      Legacy
-	Now         func() time.Time
+	Now         func() time.Time // the clock (default core.RealClock); a client passes its loop clock's Now
 	CheckEvery  time.Duration // the library update check (default 24h)
 	Timeout     time.Duration // registry requests at start (default 15s)
 }
@@ -119,7 +120,7 @@ type Boot struct {
 // files when the ledger does not exist yet, and reads the ledger into %wpstate_* (step 1).
 func New(in *gtfparser.Interp, cfg Config) *Boot {
 	if cfg.Now == nil {
-		cfg.Now = time.Now
+		cfg.Now = core.RealClock{}.Now
 	}
 	if cfg.CheckEvery == 0 {
 		cfg.CheckEvery = 24 * time.Hour
