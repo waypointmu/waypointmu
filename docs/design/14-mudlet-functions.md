@@ -103,6 +103,29 @@ The library is never compiled in (R6). Tests use a pinned copy in `lang/lua/mudl
 - **Identity**: `getMudletVersion()` reports 5.1.2, the pinned release (the tag we test against
   is the honest answer); `getOS()` the real
   OS; `getMainWindowSize()` cells times cell size.
+- **Profile settings** (`getConfig`, `setConfig`; config.go) over the world's settings
+  (`world.ScriptSettings`, 03 "Script settings"). Every 5.1.2 key keeps Mudlet's type, default,
+  checks and messages. `showSentText` is the client's `%kecho` ("never" is kecho off; "always"
+  and "script" kecho on, the mode kept beside it); `logDirectory` is `/profile/log` (read-only).
+  Every other key belongs to a part we do not have (the mapper's drawing, IRC, the editor, telnet
+  options the engine negotiates itself): it answers Mudlet's default and keeps what a script sets,
+  per world, as the world setting `scriptvar_mudlet_<key>` (saved), so setConfig then getConfig
+  round-trips; changing it changes nothing else. The five experiments are kept the same way.
+  **Differs:** `ircPassword` is not stored (getConfig answers "", setConfig refuses: a credential,
+  and there is no IRC client); `mapSymbolFont` and `editorFont` accept the fonts
+  `getAvailableFonts` lists and never warn about missing glyphs; a value with `%`, `$`, `\` or a
+  line break is refused (settings are read back through TF's loader); `%kecho` is one setting for
+  every world, so `showSentText` set in one world shows in all.
+- **Command lines** (cmdline.go): "main" (or "") is the world's input line in the front end
+  (`head.InputLine`, 03 "The input line"), the one `wpmu.input` reaches: wpmu's terminal input
+  line, the WaypointMU Client's input box; a `createCommandLine` name is that `cmdline` node's text;
+  a mini console's name is the command line `enableCommandLine` gave it. Suggestions and the
+  blacklist are the input line's `head.Completions`. **Differs:** a sub command line's text is
+  what scripts set (typing in it is seen on submit only); a mini console's own command line is
+  kept by the layer but not drawn yet; `getSaveCommandHistory`/`setSaveCommandHistory` keep the
+  flag per command line without a per-line history file. `getCommandSeparator` is the world
+  setting `mudlet_command_separator` (default `;;`); `expandAlias` and typed lines split on it as
+  Mudlet's `Host::send` does.
 
 ### gopher-lua differences the layer works around
 
@@ -662,7 +685,7 @@ its own docked window.
 ## Inventory
 
 <!-- inventory:begin -->
-663 functions: 81 phase 1, 173 phase 2, 21 with packages, 355 later, 33 never.
+663 functions: 83 phase 1, 186 phase 2, 21 with packages, 340 later, 33 never.
 
 | Function | Mudlet source | Status | Client API it maps to |
 |---|---|---|---|
@@ -687,6 +710,8 @@ its own docked window.
 | `feedTriggers` | core | phase 1 | the Lua stage's line path, then Host.Echo |
 | `getBgColor` | UI | phase 1 | console cell format (palette -> RGB) |
 | `getColumnNumber` | UI | phase 1 | console cursor |
+| `getCommandSeparator` | core | phase 1 | world setting mudlet_command_separator (lua.SettingsHost), default ;; (expandAlias and typed lines split on it) |
+| `getConfig` | core | phase 1 | world settings (lua.SettingsHost, wpmu.settings): scriptvar_mudlet_<key>; showSentText is %kecho (config.go) |
 | `getCurrentLine` | UI | phase 1 | console line text |
 | `getEpoch` | core | phase 1 | core.Clock |
 | `getFgColor` | UI | phase 1 | console cell format (palette -> RGB) |
@@ -727,6 +752,7 @@ its own docked window.
 | `sendGMCP` | Networking | phase 1 | lua.Host GMCPSender.SendGMCP (session GMCP out) |
 | `setBgColor` | UI | phase 1 | proto.Span Bg on the console model -> LineEdit.Spans / Host.Echo |
 | `setBold` | UI | phase 1 | proto.Span B |
+| `setConfig` | core | phase 1 | world settings (lua.SettingsHost, wpmu.settings): scriptvar_mudlet_<key>; showSentText is %kecho (config.go) |
 | `setFgColor` | UI | phase 1 | proto.Span Fg on the console model -> LineEdit.Spans / Host.Echo |
 | `setItalics` | UI | phase 1 | proto.Span I |
 | `setMergeTables` | core | phase 1 | gmcp merge keys (gmcp.State's Mudlet merge rule) |
@@ -747,10 +773,16 @@ its own docked window.
 | `tempTrigger` | MudletObjects | phase 1 | Mudlet temp trigger list in the Lua stage (trigger.Registry Lua Matcher) |
 | `unzipAsync` | core | phase 1 | vfs.ExtractZip (sysUnzipDone/sysUnzipError raised after the call) |
 | `waitForEvent` | core | phase 1 | Mudlet's test mode only, as in Mudlet: Options.TestMode and Options.Pump (testmode.go) |
+| `addCmdLineBlacklist` | core | phase 2 | head.Completions of the input line (wpmu.input.block) |
+| `addCmdLineSuggestion` | MudletObjects | phase 2 | head.Completions of the input line (wpmu.input.suggest) |
 | `addCommand` | UI | phase 2 | addon commands: wm.CommandSet on the toolbar, menu and command palette; perm.UICommands per scope (commands.go) |
-| `addCommandLineMenuEvent` | UI | phase 2 | cmdline node; submit -> Layer.UIEvent (action or Send) |
+| `addCommandLineMenuEvent` | UI | phase 2 | command line context menu items (winState.cmdMenu, cmdline.go) |
 | `addMouseEvent` | UI | phase 2 | per-world mouse event table (context menus: front ends) |
+| `appendCmdLine` | MudletObjects | phase 2 | head.InputLine (lua.InputHost; wpmu.input), named lines: cmdline nodes (cmdline.go) |
 | `calcFontSize` | UI | phase 2 | Options.FontMetrics / WindowSize (the cell on terminals) |
+| `clearCmdLine` | MudletObjects | phase 2 | head.InputLine (lua.InputHost; wpmu.input), named lines: cmdline nodes (cmdline.go) |
+| `clearCmdLineBlacklist` | core | phase 2 | head.Completions of the input line (wpmu.input.clearBlocks) |
+| `clearCmdLineSuggestions` | MudletObjects | phase 2 | head.Completions of the input line (wpmu.input.clearSuggestions) |
 | `clearTextEdit` | UI | phase 2 | editor node (text edit model) |
 | `clearUserWindow` | UI | phase 2 | ui/wm window mudlet:<name> (dock or float) with a console node |
 | `clearVisitedLinks` | UI | phase 2 | label node props: ui/qss style subset, runs, tip |
@@ -769,7 +801,7 @@ its own docked window.
 | `deleteTextEdit` | UI | phase 2 | editor node (text edit model) |
 | `disableClickthrough` | UI | phase 2 | label node props: ui/qss style subset, runs, tip |
 | `disableCommand` | UI | phase 2 | addon commands: wm.CommandSet on the toolbar, menu and command palette; perm.UICommands per scope (commands.go) |
-| `disableCommandLine` | UI | phase 2 | cmdline node; submit -> Layer.UIEvent (action or Send) |
+| `disableCommandLine` | UI | phase 2 | cmdline node, or a mini console's own command line (cmdline.go) |
 | `disableHorizontalScrollBar` | UI | phase 2 | window console model -> console node (lines as runs) |
 | `disableScrollBar` | UI | phase 2 | window console model -> console node (lines as runs) |
 | `disableScrolling` | UI | phase 2 | window console model -> console node (lines as runs) |
@@ -779,7 +811,7 @@ its own docked window.
 | `echoUserWindow` | UI | phase 2 | ui/wm window mudlet:<name> (dock or float) with a console node |
 | `enableClickthrough` | UI | phase 2 | label node props: ui/qss style subset, runs, tip |
 | `enableCommand` | UI | phase 2 | addon commands: wm.CommandSet on the toolbar, menu and command palette; perm.UICommands per scope (commands.go) |
-| `enableCommandLine` | UI | phase 2 | cmdline node; submit -> Layer.UIEvent (action or Send) |
+| `enableCommandLine` | UI | phase 2 | cmdline node, or a mini console's own command line (cmdline.go) |
 | `enableHorizontalScrollBar` | UI | phase 2 | window console model -> console node (lines as runs) |
 | `enableScrollBar` | UI | phase 2 | window console model -> console node (lines as runs) |
 | `enableScrolling` | UI | phase 2 | window console model -> console node (lines as runs) |
@@ -793,8 +825,10 @@ its own docked window.
 | `getBorderSizes` | UI | phase 2 | layer node inset / bg (front ends reserve the margin) |
 | `getBorderTop` | UI | phase 2 | layer node inset / bg (front ends reserve the margin) |
 | `getClipboardText` | UI | phase 2 | the system clipboard (Options.Clipboard: Wails in the GUI, the OS clipboard or OSC 52 in wpmu) |
+| `getCmdLine` | MudletObjects | phase 2 | head.InputLine (lua.InputHost; wpmu.input), named lines: cmdline nodes (cmdline.go) |
 | `getCmdLineStyleSheet` | UI | phase 2 | the Mudlet window model (windows.go) |
 | `getColumnCount` | UI | phase 2 | Options.FontMetrics / WindowSize (the cell on terminals) |
+| `getCustomEnvColorTable` | Mapper | phase 2 | the console palette's 16 ANSI colours as environments 257-272, a fresh profile's (envcolors.go); the mapper's own later |
 | `getFont` | UI | phase 2 | Options.FontMetrics / WindowSize (the cell on terminals) |
 | `getFontSize` | UI | phase 2 | Options.FontMetrics / WindowSize (the cell on terminals) |
 | `getImageSize` | UI | phase 2 | nil + message: the engine decodes no images (front ends do) |
@@ -810,6 +844,7 @@ its own docked window.
 | `getMousePosition` | UI | phase 2 | accepted; approximated (14, UI: approximations) |
 | `getProfileTabNumber` | UI | phase 2 | accepted; approximated (14, UI: approximations) |
 | `getRowCount` | UI | phase 2 | Options.FontMetrics / WindowSize (the cell on terminals) |
+| `getSaveCommandHistory` | core | phase 2 | per command line flag in the layer; the commandLineHistorySaveSize setting |
 | `getScroll` | UI | phase 2 | window console model -> console node (lines as runs) |
 | `getScrollBarVisible` | UI | phase 2 | the Mudlet window model (windows.go) |
 | `getTextEditText` | UI | phase 2 | editor node (text edit model) |
@@ -832,9 +867,12 @@ its own docked window.
 | `openUserWindow` | UI | phase 2 | ui/wm window mudlet:<name> (dock or float) with a console node |
 | `pasteWindow` | UI | phase 2 | window console model -> console node (lines as runs) |
 | `pauseMovie` | UI | phase 2 | label image (first frame); movie controls accepted |
+| `printCmdLine` | MudletObjects | phase 2 | head.InputLine (lua.InputHost; wpmu.input), named lines: cmdline nodes (cmdline.go) |
 | `raiseWindow` | UI | phase 2 | Mudlet window model -> ui/wm window mudlet (layer, px abs layout) |
+| `removeCmdLineBlacklist` | core | phase 2 | head.Completions of the input line (wpmu.input.unblock) |
+| `removeCmdLineSuggestion` | MudletObjects | phase 2 | head.Completions of the input line (wpmu.input.unsuggest) |
 | `removeCommand` | UI | phase 2 | addon commands: wm.CommandSet on the toolbar, menu and command palette; perm.UICommands per scope (commands.go) |
-| `removeCommandLineMenuEvent` | UI | phase 2 | cmdline node; submit -> Layer.UIEvent (action or Send) |
+| `removeCommandLineMenuEvent` | UI | phase 2 | command line context menu items (winState.cmdMenu, cmdline.go) |
 | `removeMouseEvent` | UI | phase 2 | per-world mouse event table (context menus: front ends) |
 | `resetBackgroundImage` | UI | phase 2 | node style bg / image |
 | `resetCmdLineAction` | UI | phase 2 | cmdline node; submit -> Layer.UIEvent (action or Send) |
@@ -850,7 +888,7 @@ its own docked window.
 | `scrollingActive` | UI | phase 2 | window console model -> console node (lines as runs) |
 | `scrollTo` | UI | phase 2 | window console model -> console node (lines as runs) |
 | `scrollUp` | UI | phase 2 | console scroll position, through scrollTo (windows5.go) |
-| `selectCmdLineText` | UI | phase 2 | cmdline node; submit -> Layer.UIEvent (action or Send) |
+| `selectCmdLineText` | UI | phase 2 | head.InputLine (lua.InputHost; wpmu.input), named lines: cmdline nodes (cmdline.go) |
 | `setAppStyleSheet` | UI | phase 2 | accepted; approximated (14, UI: approximations) |
 | `setBackgroundColor` | UI | phase 2 | node style bg / image |
 | `setBackgroundImage` | UI | phase 2 | node style bg / image |
@@ -896,6 +934,7 @@ its own docked window.
 | `setMovieSpeed` | UI | phase 2 | label image (first frame); movie controls accepted |
 | `setPopup` | UI | phase 2 | Span.Link mudlet:<n> -> Layer.ActivateLink |
 | `setProfileStyleSheet` | UI | phase 2 | accepted; approximated (14, UI: approximations) |
+| `setSaveCommandHistory` | core | phase 2 | per command line flag in the layer; the commandLineHistorySaveSize setting |
 | `setSvgRotation` | UI | phase 2 | label image props imgRotate, imgShear, imgTint: drawn by the GUI, ignored by terminals (windows5.go) |
 | `setSvgShear` | UI | phase 2 | label image props imgRotate, imgShear, imgTint: drawn by the GUI, ignored by terminals (windows5.go) |
 | `setSvgTint` | UI | phase 2 | label image props imgRotate, imgShear, imgTint: drawn by the GUI, ignored by terminals (windows5.go) |
@@ -942,8 +981,6 @@ its own docked window.
 | `uninstallModule` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
 | `uninstallPackage` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
 | `addAreaName` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `addCmdLineBlacklist` | core | later | head input |
-| `addCmdLineSuggestion` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `addCustomLine` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `addFileWatch` | core | later | vfs watch |
 | `addMapEvent` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -956,15 +993,11 @@ its own docked window.
 | `alert` | core | later | head notify |
 | `ancestors` | core | later | permanent trees |
 | `announce` | core | later | screen reader (head) |
-| `appendCmdLine` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `appendLog` | core | later | session log |
 | `auditAreas` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `centerview` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `clearAreaUserData` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `clearAreaUserDataItem` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `clearCmdLine` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
-| `clearCmdLineBlacklist` | core | later | head input |
-| `clearCmdLineSuggestions` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `clearMapSelection` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `clearMapUserData` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `clearMapUserDataItem` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -1013,13 +1046,9 @@ its own docked window.
 | `getAreaTableSwap` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getAreaUserData` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getCharacterName` | core | later | world.Book |
-| `getCmdLine` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `getCollisionLocationsInArea` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `getCommandSeparator` | core | later | world settings |
-| `getConfig` | core | later | preferences |
 | `getConnectionInfo` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `getConsoleBufferSize` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
-| `getCustomEnvColorTable` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getCustomLines` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getCustomLines1` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getDictionaryWordList` | core | later | spell check (none yet) |
@@ -1088,7 +1117,6 @@ its own docked window.
 | `getRoomUserData` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getRoomUserDataKeys` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getRoomWeight` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `getSaveCommandHistory` | core | later | head input history |
 | `getScript` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `getServerEncoding` | core | later | session encoding |
 | `getServerEncodingsList` | core | later | session encoding |
@@ -1163,15 +1191,12 @@ its own docked window.
 | `playSoundFile` | Media | later | media.Player |
 | `playVideoFile` | Media | later | media.Player |
 | `postHTTP` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
-| `printCmdLine` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `purgeMediaCache` | Media | later | media.Player |
 | `putHTTP` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `raiseGlobalEvent` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `receiveMSP` | Media | later | media.Player |
 | `reconnect` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `registerMapInfo` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `removeCmdLineBlacklist` | core | later | head input |
-| `removeCmdLineSuggestion` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `removeCustomLine` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `removeFileWatch` | core | later | vfs watch |
 | `removeMapEvent` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -1199,7 +1224,6 @@ its own docked window.
 | `setAreaGraphPosition` | Mapper | later | with the native mapper |
 | `setAreaName` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `setAreaUserData` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `setConfig` | core | later | preferences |
 | `setConsoleBufferSize` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `setCustomEnvColor` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `setDefaultAreaVisible` | core | later | mapper |
@@ -1234,7 +1258,6 @@ its own docked window.
 | `setRoomName` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `setRoomUserData` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `setRoomWeight` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `setSaveCommandHistory` | core | later | head input history |
 | `setScript` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `setServerEncoding` | core | later | session encoding |
 | `setStopWatchName` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |

@@ -36,6 +36,7 @@ type fakeHost struct {
 	logs   []string
 	queue  []*sched
 	seq    int
+	conf   *fakeConf // settings and the input line (fakehost_conf_test.go)
 }
 
 func newFakeHost() *fakeHost {

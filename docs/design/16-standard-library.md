@@ -952,7 +952,7 @@ L1 names are **proposed** spellings; where a binding already exists its current 
 | Stopwatches, time | ~17 | clock in L1, the rest L2 | Go hooks | yes |
 | Clipboard | 2 | `wpmu.clipboard` | Go hooks | yes |
 | Profile, modules, packages | ~25 | pkg (Go, not script API) | Go hooks | yes (pkg/mpkg) |
-| Config, command line, history | ~15 | `wpmu.input` | Go hooks | partly |
+| Config, command line, history (`getConfig`/`setConfig` thin over `world.ScriptSettings`; `printCmdLine`, `getCmdLine`, `appendCmdLine`, `clearCmdLine`, `selectCmdLineText`, the suggestion and blacklist functions thin over `head.InputLine` for "main"; `getCommandSeparator` over the world setting `mudlet_command_separator`) | ~22 | `wpmu.settings`, `wpmu.input`; TF `/worldset`, `/set` | Go hooks | **yes** (history saving per command line kept in the layer) |
 | Discord, `spawn`, `closeMudlet`, process and memory stats, spell check | ~32 | none | "never" stubs | stubs |
 
 ### 3.2 Mudlet's Lua library modules (the lib)

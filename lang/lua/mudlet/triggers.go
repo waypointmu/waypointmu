@@ -211,11 +211,14 @@ func (m *Layer) installTriggers() {
 	m.fn("expandAlias", func(L *glua.LState) int {
 		text := L.CheckString(1)
 		world := m.world()
-		if !m.runAliases(text, world) {
-			if err := m.r.Host().Send(world, text); err != nil {
-				L.Push(glua.LNil)
-				L.Push(glua.LString(err.Error()))
-				return 2
+		// Host::send: split on the command separator (cmdline.go), each part to the aliases
+		for _, cmd := range m.splitCommands(text) {
+			if !m.runAliases(cmd, world) {
+				if err := m.r.Host().Send(world, cmd); err != nil {
+					L.Push(glua.LNil)
+					L.Push(glua.LString(err.Error()))
+					return 2
+				}
 			}
 		}
 		L.Push(glua.LTrue)
