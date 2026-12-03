@@ -45,11 +45,11 @@ func (h *confFakeHost) SettingNames(w string) []string {
 	}
 	return out
 }
-func (h *confFakeHost) InputLine() head.InputLine              { return h }
-func (h *confFakeHost) InputText(w string) string              { return h.text[w] }
-func (h *confFakeHost) SetInputText(w, s string)               { h.text[w] = s }
-func (h *confFakeHost) AppendInputText(w, s string)            { h.text[w] += s }
-func (h *confFakeHost) SelectInputText(string)                 { h.sel = true }
+func (h *confFakeHost) InputLine() head.InputLine            { return h }
+func (h *confFakeHost) InputText(w string) string            { return h.text[w] }
+func (h *confFakeHost) SetInputText(w, s string)             { h.text[w] = s }
+func (h *confFakeHost) AppendInputText(w, s string)          { h.text[w] += s }
+func (h *confFakeHost) SelectInputText(string)               { h.sel = true }
 func (h *confFakeHost) Completions(string) *head.Completions { return &h.comp }
 
 func newConfRT(t *testing.T) (*Runtime, *confFakeHost) {

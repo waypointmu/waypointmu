@@ -345,6 +345,32 @@ it is disabled or uninstalled. Shortcuts: a command cannot take a shortcut anoth
 
 Every limit is a setting: the WaypointMU Client stores the global values and a per-world override (Preferences > Advanced > Script limits; an empty field inherits); wpmu sets them with `/set` in its rc file. In code they are `core.ScriptLimits`: defaults, then the global settings, then the world's override (`Merge`), checked by `Validate`. Lua's per-call budgets (instruction count, wall clock, heap growth) are derived from them.
 
+### Lua debug and reflection functions
+
+**"Allow Lua debug and reflection functions"** (`lua_debug_reflection`, Preferences > Scripting,
+default **off**; global, with a per-world override: `/set lua_debug_reflection=on`, `/worldset
+<world> lua_debug_reflection=on`, the Client's per-world script limits). It is a field of
+`core.ScriptLimits` (`LuaDebugReflection`, an on/off `core.Switch`), so scripts can never change
+it (world.IsScriptLimit).
+
+**The risk.** Every Mudlet package of a world runs in one shared Lua state (Mudlet's model). With
+`debug.getupvalue` / `debug.setupvalue` a package reads and changes the variables another
+package's functions captured (a stored password, an access token, a "this command is allowed"
+flag); `debug.setlocal` changes a running caller's locals; `debug.getfenv` / `debug.setfenv`
+reach and replace any function's environment past the sandboxed `getfenv` / `setfenv`;
+`debug.setmetatable` changes the metatable of every string, number or function in the state. In
+short, one package can rewrite another's behaviour and read its secrets. The sandbox itself (files,
+no bytecode, no processes) still holds: these functions reach only the Lua state.
+
+**What is gated** (lang/lua/mudlet reflect.go): `debug.getupvalue`, `setupvalue`, `setlocal`,
+`getfenv`, `setfenv`, `setmetatable`; while off each raises an error naming the setting. Lua 5.1's
+`debug.getregistry`, `sethook`, `gethook`, `upvalueid`, `upvaluejoin` do not exist in gopher-lua:
+they raise the same error while off, and "not available in WaypointMU's Lua" while on. **Always
+there**, because Mudlet's own library uses them: `debug.getinfo`, `debug.traceback`,
+`debug.getlocal` (read only), `debug.getmetatable` (TableUtils reads raw metatables). Native Lua
+(not Mudlet mode) has no `debug` library at all. Mudlet's spec harness runs with the setting on, as
+Mudlet's test profile has these functions.
+
 ## Signatures: hashes pinned from day one, keys trusted on first use
 
 CMCP 0.2 already defines the format (cmcp spec 8.8 and 10.1): `sig {alg:"ed25519", key, sig}`, the signature over the 32 raw bytes of the package's SHA-256. The same format signs every kind of package and extension, with three trust levels. (The registry, 11, uses the same `{alg, key, sig}` shape for detached signatures over the exact bytes of `manifest.json` and owner manifests.)
