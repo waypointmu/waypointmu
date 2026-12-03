@@ -24,9 +24,43 @@ In wpmu, press Tab after a colon and two or more letters:
 * One match (or a complete name) is replaced by the emoji.
 * Several matches are completed as far as they agree; press Tab again to list them.
 
+## Typed emoticons
+
+Turn on "emojitype" and the faces you type become emoji when you type the space after them:
+
+| You type | You get |
+|---|---|
+| `:)` or `:-)` | 🙂 |
+| `:(` or `:-(` | 🙁 |
+| `:D` or `:-D` | 😄 |
+| `;)` or `;-)` | 😉 |
+| `:P`, `:-P` or `:p` | 😛 |
+| `:O` or `:o` | 😮 |
+| `:/` | 😕 |
+| `:'(` | 😢 |
+| `:*` | 😘 |
+| `<3` | ❤️ |
+| `</3` | 💔 |
+
+And a straight face, colon and bar, gives 😐.
+
+* A face is converted only when it stands alone, with a space or the edge of the line on each side: `x:)` stays as it is.
+* Never at the very start of a line (where `:` and `;` start a pose on many games), and never in a line that starts with `/`.
+* Press Backspace straight after a conversion to get your face back.
+* Only what you type is converted, when you type the space: pasted text, scripts, macros and the line you send are left alone.
+
+It is off unless you turn it on:
+
+| Client | Everywhere | One world |
+|---|---|---|
+| WaypointMU Client | Preferences, Input & editor, "Turn typed emoticons into emoji" | the world's settings |
+| wpmu | `/set emojitype=on` | `/worldset <world> emojitype=on` |
+
 ## The picker
 
-The smiley button at the end of the WaypointMU Client's input bar opens the picker:
+In wpmu, press **Ctrl+X** then **e** (or type `/emoji pick`) to open a small picker above the input line. Type to search, use the arrow keys to move, Tab and Shift+Tab to change category, Enter to put the emoji at the cursor, and Escape to close it. The first category, Recent, holds what you picked this session. To use another key, bind `/emoji pick` to it with [[/bind]]; a binding of your own for Ctrl+X e takes that key over.
+
+The smiley button at the end of the WaypointMU Client's input bar opens its picker:
 
 * a search box (names, shortcodes and keywords: "party", "cat", "heart");
 * the categories, and a row of the emoji you used recently;

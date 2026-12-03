@@ -13,6 +13,7 @@ Finds emoji and their shortcodes, so you can type them in a world.
 ```
 /emoji [search words]
 /emoji -c <category>
+/emoji pick
 ```
 
 ## Options
@@ -20,6 +21,7 @@ Finds emoji and their shortcodes, so you can type them in a world.
 | Option | Meaning |
 |---|---|
 | `-c <category>` | list one category (the start of its name is enough: `-c food`) |
+| `pick` | open the emoji picker (wpmu: the same as Ctrl+X e) |
 
 ## Examples
 

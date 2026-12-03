@@ -98,15 +98,45 @@ literal text. When the game negotiates UTF-8 later, the button turns on.
 - **`/emoji <search>`** lists matching emoji with their shortcodes and names; `/emoji` alone lists the
   categories; `/emoji -c <category>` lists one category. It is local output and works in any world, but
   says so when the current world is not UTF-8.
+- **The picker (owner addition).** `^X e` opens a small panel over the bottom of the output: a search
+  line, a category row ("Recent" and gemoji's nine categories, Tab and Shift+Tab), a grid of emoji
+  (arrows move), the selection's shortcode and name, and a key line. Enter inserts the emoji at the
+  input cursor, Escape closes it; it never sends. It has the keyboard while open and is drawn with the
+  accent border of a focused panel (13-ui-api's panel standard, which the DevTools work defines; until
+  that lands it uses bright cyan box drawing). It is also `/emoji pick`, so it can be bound to any key;
+  `^X e` itself is free in TinyFugue (tf-lib's optional kb-emacs.tf binds only `^X^B`, `^X^D`, `^X1`,
+  `^X2` and `^Xk`; kbbind.tf binds `^X^R`, `^X^V`, `^X^?` and `^X[ ] { }`). wpmu reads `^X e` before
+  TinyFugue does unless a TinyFugue binding claims exactly `^X e`, and hands a lone `^X` followed by
+  anything else to TinyFugue unchanged, so the library's `^X` bindings keep working. The grid draws an
+  emoji's first character (a terminal cell holds one); Enter inserts the whole sequence. Recent picks
+  are kept for the session. In a non-UTF-8 world the panel opens with the reason and inserts nothing.
 - The terminal shows the emoji if it can (`wpmu.supports("text.emoji")`); the conversion does not
   depend on that, only on the world's charset.
 
-### A5. Settings
+### A5. Typed emoticons (owner addition)
+
+With `emojitype` on (off by default), a typed emoticon becomes an emoji when you type the space
+after it: `:)` 🙂, `:-)` 🙂, `:(` 🙁, `:D` 😄, `;)` 😉, `:P` 😛, `:O` 😮, `:|` 😐, `:/` 😕, `:'(` 😢,
+`:*` 😘, `<3` ❤️, `</3` 💔 (the table is `emoji.Emoticons`). Safety rules:
+
+- only when the emoticon stands alone: whitespace or the line's edge on both sides;
+- never in a line that starts with the command character (`/`);
+- never at the very start of the line (`:` starts a pose and `;` a semipose on MUSH-likes);
+- Backspace right after a conversion restores what you typed (as Slack does);
+- only keystrokes in the input bar: a paste, a script, a macro, history and the send path never
+  convert. The conversion happens on the space you type, never on Enter, so a line is never changed
+  as it is sent and every conversion can be undone.
+
+wpmu: `/set emojitype=on`, `/worldset <world> emojitype=on`. The WaypointMU Client: the preference
+"Turn typed emoticons into emoji" (`emojiType`, off) and the world override `emojiType`.
+
+### A6. Settings
 
 | Setting | WaypointMU Client | wpmu | Default |
 |---|---|---|---|
 | Emoji shortcodes and picker (global) | Preferences > Input & editor > Command line: "Emoji shortcodes and picker" (`emoji`) | `/set emoji=on` | on |
 | Per world | world editor and the per-world overrides (`overrides.emoji`: on, off, "" follows the global) | `/worldset <world> emoji=off` | follows global |
+| Typed emoticons (A5) | "Turn typed emoticons into emoji" (`emojiType`), world override `emojiType` | `/set emojitype=on`, `/worldset <world> emojitype=on` | off |
 
 The effective value is the world override, else the global setting; then the charset rule of A1
 applies on top (a world set to "on" that is latin1 still gets no emoji).
@@ -248,7 +278,7 @@ built.
 | macOS 13+ | Apple Speech: `SFSpeechRecognizer` with `requiresOnDeviceRecognition = YES`, audio from `AVAudioEngine`, vocabulary as `contextualStrings` | in-process (cgo + Objective-C, `speech/apple`), in the WaypointMU Client | **phase 1** |
 | Windows 10+ | `Windows.Media.SpeechRecognition` (on-device dictation; continuous recognition session), through a small WinRT shim | in-process, WaypointMU Client | designed, stub ("not available on this platform yet") |
 | Linux | a downloadable model: whisper.cpp (MIT) or Vosk (Apache-2.0) as a shared library plus a model, fetched like our libraries (R6: never compiled in; a signed download from waypointmu-libs, after the user agrees to the download and its size) | in-process via `dlopen`, or a helper process | designed, stub |
-| wpmu (terminal), every OS | the same downloadable model, or a small native helper (`wpmu-listen`) that a terminal process can own its permissions through | helper process speaking JSON lines on stdin/stdout | designed, stub |
+| wpmu (terminal) | none: **speech to text is not supported in wpmu** (owner ruling, 2026-12-03). It links no backend and no `speech/native`; `wpmu.speech` reports unavailable and Mudlet's `stt` gives the not-available answers | | never |
 | Web (15-web.md) | none: the web build leaves speech out | | never in that build |
 
 **Why not the WebView's Web Speech API.** WKWebView exposes `webkitSpeechRecognition` only on recent
@@ -260,9 +290,8 @@ on-device model, so the GUI uses the native backend.
 
 **macOS and the responsible process.** macOS attributes the microphone and speech permissions to the
 responsible process: the app bundle when you open WaypointMU.app, but the terminal when you run a
-binary from a shell. That is why phase 1 captures in the WaypointMU Client (a bundle) and wpmu waits
-for the helper: a helper bundle (`wpmu-listen.app`) gives a terminal program its own permission
-prompt.
+binary from a shell. Capture therefore lives in the WaypointMU Client (a bundle); the Apple backend
+refuses, with an explanation, in a process whose Info.plist lacks the usage descriptions.
 
 ### B4. The build tag `wpmu_speech` (owner ruling)
 
@@ -273,15 +302,14 @@ Speech to text is an **opt-in compile-time option**, so that the web build (15-w
   fetching is compiled. The `speech` package itself (states, the Manager, the API types) is still
   there, so every language binding compiles unchanged: `Availability()` reports
   `Compiled=false, Why="speech to text is not available in this build"`, the display record says
-  `Speech: "none"`, `wpmu.supports("input.speech")` is false, every start fails with that message,
+  `Speech` empty, `wpmu.supports("input.speech")` is false, every start fails with that message,
   Mudlet's `stt.available()` is false and its calls return the not-supported answers. Both clients
   hide the mic button and the hotkey.
 - **With** the tag: `speech/native` registers the platform's backend (Apple on darwin with cgo; the
   others report "not available on this platform yet" until their phase).
 - **Who opts in**: the WaypointMU Client's `make build`, `make dev` and the installers pass
-  `-tags wpmu_speech`; wpmu's `make build` and release scripts pass it too (wpmu has no backend yet,
-  but the release build is the one users get). `go build ./...`, `go test ./...` and the web profile
-  leave it out.
+  `-tags wpmu_speech`. wpmu does not (speech is GUI-only). `go build ./...`, `go test ./...` and the
+  web profile leave it out.
 - A test builds the engine without the tag and with `wpmu_nolua`, and checks the degradation
   (`speech/build_test.go`, `internal/archtest`).
 
@@ -340,18 +368,18 @@ its results, so a Mudlet package and the input bar never both act on one phrase.
 
 ### B8. wpmu
 
-`/speech` exists in every build and answers honestly: "speech to text is not available in this
-build" without the tag, "not available on this platform yet" with it until the helper or model phase.
-The status line field and `wpmu.supports("input.speech")` follow `Availability()`.
+Speech to text is **not supported in wpmu** (owner ruling). `/speech` says "Speech to text is not
+available in wpmu; it works in the WaypointMU Client"; `wpmu.speech.available()` is false with that
+reason; Mudlet's `stt` table answers as a client without an engine does (`available()` false, `start()`
+nil and the reason, `sysSTTError` raised); `wpmu.supports("input.speech")` is false.
 
 ## Phases
 
 | Phase | Emoji | Speech |
 |---|---|---|
-| **1 (this change)** | data and `emoji` package; the GUI popup, closing-colon conversion and picker (search, categories, recents, skin tones); wpmu Tab completion and `/emoji`; settings; help | `speech` package, build tag, `speech:listen` capability; Apple backend; GUI mic button, hotkey, indicator, consent, routes; `wpmu.speech` in Lua; Mudlet `stt` wrappers; `/speech` status in both clients; help |
+| **1 (this change)** | data and `emoji` package; the GUI popup, closing-colon conversion and picker (search, categories, recents, skin tones); typed emoticons (both clients, off by default); wpmu Tab completion, `/emoji` and the `^X e` picker; settings; help | `speech` package, build tag, `speech:listen` capability; Apple backend; GUI mic button, hotkey, indicator, consent, routes; `wpmu.speech` in Lua; Mudlet `stt` wrappers; `/speech` in both clients (wpmu: not supported); help |
 | 2 | | `wpmu.speech` in JS and TF's `speech_result` macro; Windows backend |
 | 3 | | downloadable whisper.cpp or Vosk models (consent, signed, waypointmu-libs), Linux; `stt.listModels`/`getModelPath` real |
-| 4 | | wpmu: `wpmu-listen` helper (macOS bundle, Windows, Linux) |
 
 ## Decisions for the owner
 
@@ -365,3 +393,5 @@ The status line field and `wpmu.supports("input.speech")` follow `Availability()
 6. Default hotkey F8, hold to talk.
 7. The engine does utterance endpointing itself, so `sensitivityTuning` is true on Apple (Mudlet's
    Apple backend says false).
+8. Typed emoticons convert on the space after them, never on Enter (A5), so every conversion can be
+   undone with Backspace and no line changes as it is sent.

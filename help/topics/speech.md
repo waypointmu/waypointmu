@@ -14,7 +14,7 @@ Say a command instead of typing it. The WaypointMU Client listens to your microp
 |---|---|
 | WaypointMU Client on macOS 13 or later | yes, with the language's on-device speech model (see below) |
 | WaypointMU Client on Windows and Linux | not yet |
-| wpmu (the terminal client) | not yet; `/speech` says so |
+| wpmu (the terminal client) | no: speech to text is only in the WaypointMU Client |
 
 Builds made without speech support say "speech to text is not available in this build" and show no microphone button.
 
