@@ -154,11 +154,23 @@ func runSpecFile(t testing.TB, file string) []specResult {
 			return l
 		}
 	}
-	rt, m, _ := newTestLayerWith(t, true, layer, func(o *lua.Options) {
+	port := ""
+	if httpFixtureSpecs[filepath.Base(file)] {
+		port = startHTTPFixture(t)
+	}
+	base := layer
+	layer = func(o *Options, home string) {
+		base(o, home)
+		if port != "" {
+			o.TestEnv = map[string]string{"MUDLET_TEST_HTTP_PORT": port}
+		}
+	}
+	rt, m, h := newTestLayerWith(t, true, layer, func(o *lua.Options) {
 		o.Watchdog = loop.Watchdog()
 		lim := core.CallLimits{Hard: timeout}
 		o.Limits = lua.Limits{Handler: lim, Alias: lim, Load: lim}
 	})
+	h.net = newFakeNet(loop)
 	preloadBusted(t, rt, m)
 	runner, err := os.ReadFile("testdata/runner.lua")
 	if err != nil {

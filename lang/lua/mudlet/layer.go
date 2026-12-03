@@ -89,6 +89,9 @@ type Options struct {
 	// MUDLET_TEST_MODE, and waitForEvent, pumpEvents and rearmLazyGlobals work (with Pump).
 	// Never set for a world.
 	TestMode bool
+	// TestEnv is more of the environment os.getenv sees in test mode (the spec harness's
+	// MUDLET_TEST_HTTP_PORT). Never set for a world.
+	TestEnv map[string]string
 	// CommandPermission decides whether owner (a package, or "" for the user's own scripts) may
 	// add addon commands (perm.UICommands, the commands_user / commands_installed /
 	// commands_world settings): perm.Allow, perm.Deny, or perm.Ask, when the host asks the user

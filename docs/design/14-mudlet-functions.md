@@ -685,21 +685,24 @@ its own docked window.
 ## Inventory
 
 <!-- inventory:begin -->
-663 functions: 91 phase 1, 190 phase 2, 23 with packages, 326 later, 33 never.
+663 functions: 97 phase 1, 190 phase 2, 23 with packages, 320 later, 33 never.
 
 | Function | Mudlet source | Status | Client API it maps to |
 |---|---|---|---|
 | `appendBuffer` | UI | phase 1 | console clipboard -> Host.Echo |
 | `copy` | UI | phase 1 | console clipboard |
 | `createStopWatch` | MudletObjects | phase 1 | runtime clock (core.Clock) |
+| `customHTTP` | Networking | phase 1 | lua.Runtime.HTTP -> HTTPHost (fetch.Gate: net:<host> asked once per host, https/world http rule, size cap); sysCustomHttpDone/Error raised after |
 | `cut` | core | phase 1 | console clipboard: copy, then the selection removed |
 | `debugc` | core | phase 1 | lua.Output.Log |
+| `deleteHTTP` | Networking | phase 1 | lua.Runtime.HTTP -> HTTPHost (fetch.Gate: net:<host> asked once per host, https/world http rule, size cap); sysDeleteHttpDone/Error raised after |
 | `deleteLine` | UI | phase 1 | LineEdit.Gag -> trigger.Cursor.Gag |
 | `deleteStopWatch` | MudletObjects | phase 1 | core.Clock |
 | `deselect` | UI | phase 1 | console selection |
 | `disableAlias` | MudletObjects | phase 1 | same |
 | `disableTimer` | MudletObjects | phase 1 | Schedule / cancel |
 | `disableTrigger` | MudletObjects | phase 1 | same (temp items by id) |
+| `downloadFile` | Networking | phase 1 | lua.Runtime.HTTP (fetch.Gate) into a /profile path (vfs, folder rule); a local file is copied through the sandbox; sysDownloadDone/Error, sysDownloadFileProgress |
 | `echo` | core | phase 1 | Host.Echo (lua.Output) via the main console model; during a line, lua.LineEdit |
 | `enableAlias` | MudletObjects | phase 1 | same |
 | `enableTimer` | MudletObjects | phase 1 | Schedule / cancel |
@@ -715,6 +718,7 @@ its own docked window.
 | `getCurrentLine` | UI | phase 1 | console line text |
 | `getEpoch` | core | phase 1 | core.Clock |
 | `getFgColor` | UI | phase 1 | console cell format (palette -> RGB) |
+| `getHTTP` | Networking | phase 1 | lua.Runtime.HTTP -> HTTPHost (fetch.Gate: net:<host> asked once per host, https/world http rule, size cap); sysGetHttpDone/Error raised after |
 | `getLastLineNumber` | UI | phase 1 | console buffer |
 | `getLineCount` | UI | phase 1 | console buffer |
 | `getLineNumber` | UI | phase 1 | console cursor |
@@ -741,7 +745,9 @@ its own docked window.
 | `moveCursor` | UI | phase 1 | console cursor |
 | `moveCursorEnd` | UI | phase 1 | console cursor |
 | `paste` | UI | phase 1 | console clipboard |
+| `postHTTP` | Networking | phase 1 | lua.Runtime.HTTP -> HTTPHost (fetch.Gate: net:<host> asked once per host, https/world http rule, size cap); sysPostHttpDone/Error raised after |
 | `pumpEvents` | core | phase 1 | Mudlet's test mode only, as in Mudlet: Options.TestMode and Options.Pump (testmode.go) |
+| `putHTTP` | Networking | phase 1 | lua.Runtime.HTTP -> HTTPHost (fetch.Gate: net:<host> asked once per host, https/world http rule, size cap); sysPutHttpDone/Error raised after |
 | `raiseEvent` | MudletObjects | phase 1 | event dispatch in the world's state (event.Bus later, for other languages) |
 | `rearmLazyGlobals` | core | phase 1 | Mudlet's test mode only, as in Mudlet: Options.TestMode and Options.Pump (testmode.go) |
 | `registerAnonymousEventHandler` | core | phase 1 | C-level handler table; Mudlet's Other.lua keeps the Lua handler lists |
@@ -1031,9 +1037,7 @@ its own docked window.
 | `createMapper` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `createMapView` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `createRoomID` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `customHTTP` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `deleteArea` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `deleteHTTP` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `deleteMap` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `deleteMapLabel` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `deleteRoom` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -1041,7 +1045,6 @@ its own docked window.
 | `disableMapInfo` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `disableModuleSync` | core | later | pkg.Manager |
 | `disconnect` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
-| `downloadFile` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `enableMapInfo` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `enableModuleSync` | core | later | pkg.Manager |
 | `exportAreaImage` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -1072,7 +1075,6 @@ its own docked window.
 | `getGridMode` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getHiddenMapMenuItems` | Mapper | later | with the native mapper |
 | `getHiddenRooms` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `getHTTP` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `getIrcChannels` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `getIrcConnectedHost` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `getIrcNick` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
@@ -1194,9 +1196,7 @@ its own docked window.
 | `playMusicFile` | Media | later | media.Player |
 | `playSoundFile` | Media | later | media.Player |
 | `playVideoFile` | Media | later | media.Player |
-| `postHTTP` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `purgeMediaCache` | Media | later | media.Player |
-| `putHTTP` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `raiseGlobalEvent` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `receiveMSP` | Media | later | media.Player |
 | `reconnect` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |

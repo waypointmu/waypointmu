@@ -151,6 +151,7 @@ func (m *Layer) installBase() {
 	m.installJSON()
 	m.installUTF8()
 	m.installRex()
+	m.installHTTP() // http.go
 
 	osT, _ := env.RawGetString("os").(*glua.LTable)
 	if osT != nil {
@@ -162,6 +163,10 @@ func (m *Layer) installBase() {
 			// scripts see no environment; Mudlet's specs see test mode (Options.TestMode)
 			if m.opts.TestMode && L.OptString(1, "") == "MUDLET_TEST_MODE" {
 				L.Push(glua.LString("1"))
+				return 1
+			}
+			if v, ok := m.opts.TestEnv[L.OptString(1, "")]; ok && m.opts.TestMode {
+				L.Push(glua.LString(v))
 				return 1
 			}
 			L.Push(glua.LNil)

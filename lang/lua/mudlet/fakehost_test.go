@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/itsnotyoutoday/waypointmu/fetch"
 	"github.com/itsnotyoutoday/waypointmu/lang/lua"
 	"github.com/itsnotyoutoday/waypointmu/swp/proto"
 	"github.com/itsnotyoutoday/waypointmu/vfs"
@@ -37,6 +38,7 @@ type fakeHost struct {
 	queue  []*sched
 	seq    int
 	conf   *fakeConf // settings and the input line (fakehost_conf_test.go)
+	net    *fakeNet  // HTTP (httpfixture_test.go); nil: every request fails as unavailable
 }
 
 func newFakeHost() *fakeHost {
@@ -57,6 +59,15 @@ func (h *fakeHost) Schedule(d time.Duration, fn func()) func() {
 	return func() { s.dead = true }
 }
 func (h *fakeHost) ReadScript(name string) ([]byte, error) { return nil, errors.New("no scripts") }
+
+// HTTP implements lang/lua.HTTPHost over the harness's network (fakeNet).
+func (h *fakeHost) HTTP(world, owner string, req fetch.Request, progress func(fetch.Progress), done func(fetch.Response, error)) {
+	if h.net == nil {
+		h.Schedule(0, func() { done(fetch.Response{URL: req.URL}, fetch.ErrUnavailable) })
+		return
+	}
+	h.net.do(world, owner, req, progress, done)
+}
 func (h *fakeHost) ListScripts() ([]string, error)         { return nil, nil }
 func (h *fakeHost) RunTF(world, line string) error         { return nil }
 func (h *fakeHost) SendGMCP(_ string, pkg, data string) error {
@@ -88,6 +99,9 @@ func (h *fakeHost) advance(d time.Duration) {
 		s.fn()
 	}
 	h.clock.t = end
+	if h.net != nil {
+		h.net.drain(d)
+	}
 }
 
 // echoed returns the plain text of every echoed line.
