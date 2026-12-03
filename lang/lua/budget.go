@@ -2,6 +2,7 @@ package lua
 
 import (
 	"context"
+	"runtime"
 	"runtime/metrics"
 	"sync/atomic"
 	"time"
@@ -22,6 +23,7 @@ type budget struct {
 	max     int64
 	heapMax int64
 	heap0   uint64
+	suspect uint64 // heap size from which the next check confirms with a collection
 	done    chan struct{}
 	closed  atomic.Bool             // done has been closed (close exactly once, from any goroutine)
 	err     atomic.Pointer[errHold] // first trip reason; written by the loop or the watchdog goroutine
@@ -37,8 +39,30 @@ func newBudget(o Options) *budget {
 	if o.MaxHeapGrowth > 0 {
 		b.sample = []metrics.Sample{{Name: "/memory/classes/heap/objects:bytes"}}
 		b.heap0 = b.heapBytes()
+		b.suspect = b.heap0 + uint64(o.MaxHeapGrowth)
 	}
 	return b
+}
+
+// overHeap reports whether the call has grown the heap past its limit. The heap metric is the
+// whole process's and counts garbage not yet collected, so a heap over the limit is confirmed
+// with a collection first: only live growth trips the budget. Without that, a script that churns
+// garbage (Mudlet 5.1.2's table.deepcopy of a 30,000-node chain) or another world allocating at
+// the same time tripped a call that keeps little. After a collection that clears the call, the
+// next confirmation waits for another limit's worth of growth, so a busy allocator pays for at
+// most one collection per limit allocated.
+func (b *budget) overHeap() bool {
+	h := b.heapBytes()
+	if h <= b.suspect {
+		return false
+	}
+	runtime.GC()
+	h = b.heapBytes()
+	if h > b.heap0 && int64(h-b.heap0) > b.heapMax {
+		return true
+	}
+	b.suspect = h + uint64(b.heapMax)
+	return false
 }
 
 func (b *budget) heapBytes() uint64 {
@@ -80,7 +104,7 @@ func (b *budget) Done() <-chan struct{} {
 	if b.max > 0 && n > b.max {
 		b.trip(ErrBudget)
 	} else if b.heapMax > 0 && n&0xFFFF == 0 {
-		if h := b.heapBytes(); h > b.heap0 && int64(h-b.heap0) > b.heapMax {
+		if b.overHeap() {
 			b.trip(ErrMemory)
 		}
 	}
