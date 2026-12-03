@@ -76,6 +76,8 @@ type Options struct {
 	// TF runs one line of TinyFugue in a world (wpmu.tf.eval); nil when the host has no TF.
 	TF func(world, code string) error
 
+	// Focus moves the panel focus as the client's /winnav does (wpmu.ui.focus); nil = no panels.
+	Focus func(world, op, arg string) (any, error)
 	// WM returns a world's window manager (the object-oriented UI API, docs/design/13-ui-api.md).
 	WM func(world string) *wm.WM
 	// Libraries returns an installed script library's files by id (ruling R6: libraries are never

@@ -1,6 +1,6 @@
 ---
 title: Moving between panels
-topics: panels, panel focus, /focus, focus, focus mode, ctrl-o, ^O
+topics: panel focus, moving between panels, /winnav, winnav, focus mode, ctrl-o, ^O
 section: Start here
 order: 60
 ---
@@ -38,7 +38,7 @@ Ctrl-O           (back in the Developer Tools)
 Move a key, like any binding:
 
 ```
-/bind ^X^O = /focus next
+/bind ^X^O = /winnav next
 ```
 
 ## Details
@@ -47,13 +47,31 @@ Move a key, like any binding:
 * A panel that takes typed lines (the console) gets what you type while it has the focus. A panel that does not (the protocol inspector) answers single keys instead, as its last line lists, and a typed line becomes its filter. Esc gives the input back to the world.
 * Ctrl-X ? puts a number in the top-left corner of every panel for about two seconds. Press a digit to go there; Esc or any other key hides the numbers.
 * Focus mode (Ctrl-X f, or `/set focus_mode=on`) gives the panel with focus a faint green tint. On a terminal with fewer colours only its border and title change.
-* These keys are ordinary key bindings to `/focus` (`next`, `prev`, `left`, `right`, `up`, `down`, `close`, `world`, `badges`, `mode`, `zoom` or a number), so `/bind` moves them. They are made before your own files load, so your bindings win.
+* These keys run `/winnav` (below), just as a binding would, and a `/bind` of the same key replaces one: your binding always wins. `/winnav keys` lists them as the `/bind` lines that would make them. In a world in Mudlet mode, a Mudlet key binding on the same key wins too.
+* Scripts do the same with `wpmu.ui.focus("next")` in Lua and JavaScript (any `/winnav` word, with its argument second). The WaypointMU Client has the same actions in its Window menu.
+
+## /winnav
+
+```
+/winnav next | prev
+/winnav left | right | up | down
+/winnav goto n|name
+/winnav close [panel]
+/winnav world
+/winnav focus [on|off|toggle]
+/winnav hints
+/winnav zoom
+/winnav list
+/winnav keys
+```
+
+`goto` takes a number (1 is the world) or a panel's name or title, such as `devtools`. `list` shows every panel with its number and marks the one with the focus. A move that cannot happen (no panel in that direction) beeps and returns 0.
 * Ctrl-O works in terminals that would otherwise discard output with it: the client turns that terminal feature off while it runs.
 * Option+Left and Option+Right are not used: many Mac terminals send them as Esc b and Esc f, which move by words on the input line.
 
 ## Compatibility
 
-Not part of TinyFugue. The keys avoid every key TinyFugue's own library binds by default. Its optional `kb-emacs.tf`, which you load yourself, binds Ctrl-X 1 and Ctrl-X 2 to `/visual off` and `/visual on`: whichever is loaded last wins. If you use it, rebind with `/bind`, or use Ctrl-X ? and the digit, which always works.
+Not part of TinyFugue. The keys avoid every key TinyFugue's own library binds by default. Its optional `kb-emacs.tf`, which you load yourself, binds Ctrl-X 1 and Ctrl-X 2 to `/visual off` and `/visual on`: its bindings win over these keys. If you use it, rebind with `/bind ^X1 = /winnav goto 1`, or use Ctrl-X ? and the digit, which always works.
 
 ## See also
 

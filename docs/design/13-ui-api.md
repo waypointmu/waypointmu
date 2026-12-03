@@ -429,17 +429,45 @@ already binds (almost every plain Ctrl letter, many Esc and Meta sequences, and 
 | mouse click | focuses the panel under it, where the terminal reports the mouse |
 
 Not bound by default: Alt+arrows (macOS terminals send Esc-b and Esc-f for Option+Left and Right,
-TF's word movement), `^W` (TF's delete-word), `^B` and `^A`. Every key above is an ordinary TF
-binding to `/focus` (`next`, `prev`, `left`, `right`, `up`, `down`, `close`, `world`, `badges`,
-`mode`, `zoom` or a number), made invisibly (`/def -i`, so `/list` does not show them) before the
-library loads, so the library and the user's files can move any of them with `/bind`. Raw mode
-clears IEXTEN, so the terminal's DISCARD character (`^O` on macOS and the BSDs) is off and Ctrl-O
-reaches the client.
+TF's word movement), `^W` (TF's delete-word), `^B` and `^A`. Raw mode clears IEXTEN, so the
+terminal's DISCARD character (`^O` on macOS and the BSDs) is off and Ctrl-O reaches the client.
+
+**One command, `/winnav`.** Every key above is an ordinary TF binding to `/winnav` (owner,
+2026-12-03), so users rebind or script it (`/bind ^X1 = /winnav goto 1`). The name collides with no
+TF command and no tf-lib macro.
+
+| Command | Does |
+|---|---|
+| `/winnav next`, `/winnav prev` | next / previous place in the ring |
+| `/winnav left`, `right`, `up`, `down` | the panel in that direction |
+| `/winnav goto <n\|name>` | a place by number (1 is the world) or by id or title (`devtools`) |
+| `/winnav close [panel]` | close the focused panel, or the one named |
+| `/winnav world` | back to the world's input |
+| `/winnav focus [on\|off\|toggle]` | focus mode (`%focus_mode`) |
+| `/winnav hints` | the number badges |
+| `/winnav zoom` | zoom the focused panel |
+| `/winnav list` | the places with their numbers, ids and titles, `*` on the focused one |
+| `/winnav keys` | the default keys as the `/bind` lines that would make them, and which the user has replaced |
+
+The defaults (`^O` next, `^X o` next, `^X O` prev, `^X 0` close, `^X ^X` world, `^X ?` hints, `^X f`
+focus toggle, `^X z` zoom, `^X` arrows, `^X 1`..`^X 9` goto) act exactly as bindings to `/winnav`,
+but are built into the client rather than made as TF macros: a macro takes a macro number, and every
+number after it would shift in TF's own output (`/list`, `% 797: once (2)` in the compatibility
+goldens), which the gate forbids. Precedence keeps them ordinary: a TF binding of the same sequence
+(`/bind ^O = ...`, or a library such as kb-emacs.tf) always wins, and so does a Mudlet key binding
+in a Mudlet-mode world; `^X` is held until the next key shows whether it completes one of these, and
+is otherwise handed to TF with that key, so TF's own `^X` bindings run as before.
+
+Scripts get the same operations through the Client API: `wpmu.ui.focus(op, arg)` in Lua and JS
+(`op` is one of the `/winnav` words; it returns the place that has focus, or for `"list"` the list).
+The WaypointMU Client puts them in its Window menu (Next Panel, Previous Panel, Back to World,
+Close Panel, Show Panel Numbers, Focus Mode).
 
 Known limitation (owner decision): tf-lib's optional kb-emacs.tf (not loaded by default; users opt
-in with `/load kb-emacs.tf`) binds `^X1` and `^X2` to /visual off and on. Whichever file loads last
-wins, so users of that layout either rebind with `/bind` or use `^X ?` and the digit, which always
-works.
+in with `/load kb-emacs.tf`) binds `^X1` and `^X2` to /visual off and on. A TF binding wins over
+the built-in key, so with that file loaded `^X 1` and `^X 2` are /visual again; users of that layout
+either rebind with `/bind` (for example `/bind ^X1 = /winnav goto 1`, which then wins in turn) or use
+`^X ?` and the digit, which always works.
 
 **Focus shows three ways.**
 

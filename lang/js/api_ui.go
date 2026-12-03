@@ -15,6 +15,7 @@ import (
 // The window manager primitives under the public UI API (docs/design/13-ui-api.md). They are
 // internal (ui._raw.*): the wpmu-ui library builds wpmu.ui's classes on them.
 var uiAPI = []APIEntry{
+	{"ui.focus", Sync, []string{"op", "arg"}},
 	{"ui._raw.catalogue", Sync, nil},
 	{"ui._raw.wm.info", Sync, nil},
 	{"ui._raw.wm.window", Sync, []string{"spec", "root"}},
@@ -41,6 +42,14 @@ var uiAPI = []APIEntry{
 func init() {
 	API = append(API, uiAPI...)
 	fns := map[string]syncFn{
+		"ui.focus": func(r *Realm, a args) (any, error) {
+			// wpmu.ui.focus(op, arg): the client's /winnav (docs/design/13-ui-api.md, "Panel focus")
+			f := r.rt.rs.o.Focus
+			if f == nil {
+				return nil, errors.New("panel focus is not available in this client")
+			}
+			return f(r.rt.world, a.str(0), a.str(1))
+		},
 		"ui._raw.catalogue": func(*Realm, args) (any, error) {
 			out := map[string][]string{}
 			for _, name := range ui.WidgetNames() {
