@@ -355,3 +355,24 @@ func TestLoadUsesTheBytecodeCache(t *testing.T) {
 		t.Fatal("cached bytecode did not run")
 	}
 }
+
+func TestRealmEval(t *testing.T) {
+	g := newRig(t, nil)
+	var realm *Realm
+	g.rs.World("w").Load(perm.Principal{Kind: perm.User, ID: "console", World: "w"}, Package{Files: map[string]string{"c.js": "export function start() {}"}, Entry: "c.js"}, func(r *Realm, err error) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		realm = r
+	})
+	g.loop.RunUntilIdle()
+	if realm == nil {
+		t.Fatal("no realm")
+	}
+	if err := realm.Eval("globalThis.x = 40 + 2; wpmu.log.info('x=' + x)"); err != nil {
+		t.Fatal(err)
+	}
+	if err := realm.Eval("globalThis.x.y.z = 1"); err == nil {
+		t.Fatal("a TypeError was not reported")
+	}
+}

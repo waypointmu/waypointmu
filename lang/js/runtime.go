@@ -164,6 +164,12 @@ func (rs *Runtimes) Close() {
 	}
 }
 
+// Eval runs global (non-module) code in the realm under the handler call limits, as a console
+// does: the code sees the realm's globals and wpmu.*. Errors are returned (and logged).
+func (r *Realm) Eval(src string) error {
+	return r.call(callHandler, "eval", func() error { return r.vm.Eval(src) })
+}
+
 // Realm is one package's isolated JavaScript.
 type Realm struct {
 	rt       *Runtime
