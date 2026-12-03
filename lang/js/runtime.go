@@ -1,0 +1,593 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package js
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"path"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/itsnotyoutoday/waypointmu/core"
+	"github.com/itsnotyoutoday/waypointmu/display"
+	"github.com/itsnotyoutoday/waypointmu/fetch"
+	"github.com/itsnotyoutoday/waypointmu/gmcp"
+	"github.com/itsnotyoutoday/waypointmu/perm"
+	"github.com/itsnotyoutoday/waypointmu/store"
+	"github.com/itsnotyoutoday/waypointmu/trigger"
+	"github.com/itsnotyoutoday/waypointmu/ui"
+	"github.com/itsnotyoutoday/waypointmu/vfs"
+)
+
+// Errors a realm reports.
+var (
+	ErrInterrupted = errors.New("js: call interrupted at its hard limit")
+	ErrDisabled    = errors.New("js: package disabled after repeated limit breaches")
+	ErrClosed      = errors.New("js: realm closed")
+)
+
+// EventBus carries engine and custom events (event.Bus once the event package has one). Calls
+// happen on the loop.
+type EventBus interface {
+	Subscribe(session, name string, fn func(args ...any)) (cancel func())
+	Raise(session, name string, args ...any)
+}
+
+// Storage is a package's private storage: its vfs folder, key/value store and SQLite database.
+// Any field may be nil (that part is unavailable).
+type Storage struct {
+	FS vfs.FS
+	KV store.KV
+	DB store.DB
+}
+
+// Options wires the binding to the engine. Only Loop is required; every other service may be nil,
+// and the wpmu.* calls that need it then fail with a clear error.
+type Options struct {
+	Loop   *core.Loop
+	Src    core.Source                          // the Source the binding posts with
+	Limits func(world string) core.ScriptLimits // global merged with the world's override; nil = defaults
+	Cache  *Cache                               // nil = no bytecode cache
+
+	Triggers *trigger.Registry
+	GMCP     *gmcp.State
+	UI       *ui.Trees
+	Perm     *perm.Manager
+	Events   EventBus // nil = a bus local to this binding
+	Session  func(world string) string
+	Display  func(world string) display.Caps
+	Storage  func(p perm.Principal) (Storage, error)
+	Fetch    func(p perm.Principal) *fetch.Client
+	Log      func(level, pkg, text string)
+}
+
+// Runtimes is the JS binding: one runtime per world, one realm per package (decision C5). It is
+// loop-owned: call it only on the engine loop.
+//
+// modernc.org/quickjs gives one context per runtime, so each realm is its own QuickJS runtime.
+// Realms are therefore fully isolated, and script_memory is enforced exactly per realm.
+type Runtimes struct {
+	o      Options
+	eng    engine
+	worlds map[string]*Runtime
+	bus    EventBus
+}
+
+// New returns the binding. In a wpmu_nojs build it returns ErrUnavailable.
+func New(o Options) (*Runtimes, error) {
+	if !Available {
+		return nil, ErrUnavailable
+	}
+	if o.Loop == nil {
+		return nil, errors.New("js: Options.Loop is required")
+	}
+	rs := &Runtimes{o: o, eng: defaultEngine(), worlds: map[string]*Runtime{}, bus: o.Events}
+	if rs.bus == nil {
+		rs.bus = newLocalBus()
+	}
+	if o.Triggers != nil {
+		if err := o.Triggers.RegisterMatcher(Matcher{}); err != nil {
+			return nil, err
+		}
+	}
+	return rs, nil
+}
+
+func (rs *Runtimes) limits(world string) core.ScriptLimits {
+	if rs.o.Limits != nil {
+		return rs.o.Limits(world).WithDefaults()
+	}
+	return core.DefaultScriptLimits()
+}
+
+func (rs *Runtimes) logf(level, pkg, format string, a ...any) {
+	if rs.o.Log != nil {
+		rs.o.Log(level, pkg, fmt.Sprintf(format, a...))
+	}
+}
+
+// Runtime is one world's JavaScript: its package realms.
+type Runtime struct {
+	rs     *Runtimes
+	world  string
+	realms map[string]*Realm
+}
+
+// World returns the runtime of a world, creating it.
+func (rs *Runtimes) World(name string) *Runtime {
+	rt := rs.worlds[name]
+	if rt == nil {
+		rt = &Runtime{rs: rs, world: name, realms: map[string]*Realm{}}
+		rs.worlds[name] = rt
+	}
+	return rt
+}
+
+// Realm returns a loaded package's realm.
+func (rt *Runtime) Realm(id string) (*Realm, bool) { r, ok := rt.realms[id]; return r, ok }
+
+// Close closes every realm of the world.
+func (rt *Runtime) Close() {
+	ids := make([]string, 0, len(rt.realms))
+	for id := range rt.realms {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	for _, id := range ids {
+		rt.realms[id].Close()
+	}
+	delete(rt.rs.worlds, rt.world)
+}
+
+// Close closes every runtime.
+func (rs *Runtimes) Close() {
+	names := make([]string, 0, len(rs.worlds))
+	for n := range rs.worlds {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	for _, n := range names {
+		rs.worlds[n].Close()
+	}
+}
+
+// Realm is one package's isolated JavaScript.
+type Realm struct {
+	rt       *Runtime
+	owner    perm.Principal
+	id       string
+	vm       vm
+	files    map[string]string // module sources by path inside the package
+	entry    string
+	closed   bool
+	off      bool // disabled after breaches
+	compiled []byte
+
+	depth    int
+	cur      *trigger.Context
+	breaches []time.Time
+
+	nextAsync int
+	timers    map[int]core.TimerID
+	nextTimer int
+	defs      map[int]trigger.ID
+	nextDef   int
+	subs      map[int]func()
+	nextSub   int
+	trees     map[string]bool
+	callbacks map[string]int // ui callback id -> JS callback
+}
+
+// Owner is the realm's principal.
+func (r *Realm) Owner() perm.Principal { return r.owner }
+
+// ID is the package id.
+func (r *Realm) ID() string { return r.id }
+
+// Disabled reports whether the realm was switched off after repeated breaches.
+func (r *Realm) Disabled() bool { return r.off }
+
+func (r *Realm) session() string {
+	if r.rt.rs.o.Session != nil {
+		return r.rt.rs.o.Session(r.rt.world)
+	}
+	return r.rt.world
+}
+
+// Package is a package's module sources (path inside the package -> source) and its entry path.
+type Package struct {
+	Files map[string]string
+	Entry string
+}
+
+// MaxPackageSource caps the sources ReadPackage reads (09: 16 MiB unpacked).
+const MaxPackageSource = 16 << 20
+
+// ReadPackage reads every .js and .mjs file of a package directory. It does file I/O: run it off
+// the loop (LoadFS does).
+func ReadPackage(fsys fs.FS, entry string) (Package, error) {
+	p := Package{Files: map[string]string{}, Entry: path.Clean(entry)}
+	total := 0
+	err := fs.WalkDir(fsys, ".", func(name string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		if ext := path.Ext(name); ext != ".js" && ext != ".mjs" {
+			return nil
+		}
+		b, err := fs.ReadFile(fsys, name)
+		if err != nil {
+			return err
+		}
+		if total += len(b); total > MaxPackageSource {
+			return fmt.Errorf("js: package sources exceed %d bytes", MaxPackageSource)
+		}
+		p.Files[name] = string(b)
+		return nil
+	})
+	if err != nil {
+		return p, err
+	}
+	if _, ok := p.Files[p.Entry]; !ok {
+		return p, fmt.Errorf("js: entry module %q not found", entry)
+	}
+	return p, nil
+}
+
+// entryTail exposes the entry module's start and stop to the binding. A module-scope name is
+// visible to code appended to the same module, so `export function start` works without touching
+// the module namespace (09 4.1, entry module shape).
+const entryTail = "\n;globalThis.__wpmu_entry = { start: typeof start === \"function\" ? start : undefined, stop: typeof stop === \"function\" ? stop : undefined };\n"
+
+// LoadFS reads a package from fsys off the loop, then loads it (see Load).
+func (rt *Runtime) LoadFS(owner perm.Principal, fsys fs.FS, entry string, done func(*Realm, error)) {
+	rs := rt.rs
+	core.AsyncKind(rs.o.Loop, core.KindStore, rs.o.Src, func(context.Context) (Package, error) {
+		return ReadPackage(fsys, entry)
+	}, func(p Package, err error) {
+		if err != nil {
+			done(nil, err)
+			return
+		}
+		rt.Load(owner, p, done)
+	})
+}
+
+// Load starts a package in its own realm: the entry module is compiled (or taken from the
+// bytecode cache) and evaluated, then start(ctx) is called, all under the load deadline. Sources
+// only: bytecode from a package or the network is never loaded. done runs on the loop.
+func (rt *Runtime) Load(owner perm.Principal, p Package, done func(*Realm, error)) {
+	rs := rt.rs
+	src := p.Files[p.Entry] + entryTail
+	key := SourceHash(src)
+	finish := func(bc []byte, hit bool) {
+		r, err := rt.start(owner, p, src, bc)
+		if err == nil && !hit && rs.o.Cache != nil {
+			compiled := r.compiled
+			core.AsyncKind(rs.o.Loop, core.KindStore, rs.o.Src, func(context.Context) (struct{}, error) {
+				return struct{}{}, rs.o.Cache.Put(key, compiled)
+			}, func(_ struct{}, err error) {
+				if err != nil {
+					rs.logf("warn", owner.ID, "bytecode cache write failed: %v", err)
+				}
+			})
+		}
+		done(r, err)
+	}
+	if rs.o.Cache == nil {
+		finish(nil, false)
+		return
+	}
+	core.AsyncKind(rs.o.Loop, core.KindStore, rs.o.Src, func(context.Context) ([]byte, error) {
+		bc, ok := rs.o.Cache.Get(key)
+		if !ok {
+			return nil, nil
+		}
+		_ = rs.o.Cache.Touch()
+		return bc, nil
+	}, func(bc []byte, _ error) { finish(bc, bc != nil) })
+}
+
+// Evict removes unused cache generations off the loop (call at startup).
+func (rs *Runtimes) Evict(done func([]string, error)) {
+	if rs.o.Cache == nil {
+		done(nil, nil)
+		return
+	}
+	core.AsyncKind(rs.o.Loop, core.KindStore, rs.o.Src, func(context.Context) ([]string, error) {
+		return rs.o.Cache.Evict()
+	}, done)
+}
+
+func (rt *Runtime) start(owner perm.Principal, p Package, src string, bc []byte) (*Realm, error) {
+	rs := rt.rs
+	id := owner.ID
+	if old := rt.realms[id]; old != nil {
+		old.Close()
+	}
+	v, err := rs.eng.newVM()
+	if err != nil {
+		return nil, err
+	}
+	lim := rs.limits(rt.world)
+	mem := int64(lim.Memory)
+	if owner.Kind == perm.Extension {
+		mem = int64(lim.MemoryExt)
+	}
+	r := &Realm{rt: rt, owner: owner, id: id, vm: v, files: p.Files, entry: p.Entry,
+		timers: map[int]core.TimerID{}, defs: map[int]trigger.ID{}, subs: map[int]func(){},
+		trees: map[string]bool{}, callbacks: map[string]int{}}
+	if err := r.install(); err != nil {
+		v.Close()
+		return nil, err
+	}
+	v.SetMemoryLimit(mem)
+	v.Loader(r.normalize, r.loadModule)
+	rt.realms[id] = r
+	err = r.call(callLoad, "load", func() error {
+		if bc == nil {
+			c, err := v.Compile(src, p.Entry)
+			if err != nil {
+				return err
+			}
+			bc = c
+		}
+		r.compiled = bc
+		if err := v.RunModule(bc); err != nil {
+			return err
+		}
+		ctx, _ := json.Marshal(map[string]any{"world": rt.world, "session": r.session(), "edition": "0.3",
+			"pkg": map[string]string{"id": owner.ID}})
+		_, err := v.Call("__wpmu_start", string(ctx))
+		return err
+	})
+	if err != nil {
+		r.Close()
+		return nil, err
+	}
+	return r, nil
+}
+
+// normalize resolves import specifiers: only relative paths inside the package (09 4.3).
+func (r *Realm) normalize(base, name string) (string, error) {
+	if !strings.HasPrefix(name, "./") && !strings.HasPrefix(name, "../") {
+		return "", fmt.Errorf("js: %s: import %q: only relative imports inside the package are allowed", r.id, name)
+	}
+	if base == "" || strings.HasPrefix(base, "<") {
+		base = r.entry
+	}
+	p := path.Clean(path.Join(path.Dir(base), name))
+	if p == ".." || strings.HasPrefix(p, "../") || path.IsAbs(p) {
+		return "", fmt.Errorf("js: %s: import %q leaves the package", r.id, name)
+	}
+	return p, nil
+}
+
+func (r *Realm) loadModule(name string) (string, error) {
+	s, ok := r.files[name]
+	if !ok {
+		return "", fmt.Errorf("js: %s: module %q not found in the package", r.id, name)
+	}
+	return s, nil
+}
+
+// Close stops the package: stop(reason) if exported, then its timers, triggers, subscriptions and
+// trees are removed and the realm is destroyed.
+func (r *Realm) Close() { r.close("stop") }
+
+func (r *Realm) close(reason string) {
+	if r.closed {
+		return
+	}
+	if !r.off {
+		_ = r.call(callHandler, "stop", func() error {
+			_, err := r.vm.Call("__wpmu_stop", reason)
+			return err
+		})
+	}
+	r.teardown()
+	r.closed = true
+	_ = r.vm.Close()
+	if r.rt.realms[r.id] == r {
+		delete(r.rt.realms, r.id)
+	}
+}
+
+func (r *Realm) teardown() {
+	rs := r.rt.rs
+	for _, id := range r.timers {
+		rs.o.Loop.Stop(id)
+	}
+	r.timers = map[int]core.TimerID{}
+	if rs.o.Triggers != nil {
+		for _, id := range r.defs {
+			rs.o.Triggers.Remove(id)
+		}
+	}
+	r.defs = map[int]trigger.ID{}
+	for _, cancel := range r.subs {
+		cancel()
+	}
+	r.subs = map[int]func(){}
+	if rs.o.UI != nil {
+		for t := range r.trees {
+			_ = rs.o.UI.Unmount(t)
+		}
+	}
+	r.trees = map[string]bool{}
+}
+
+type callKind int
+
+const (
+	callHandler callKind = iota
+	callAlias
+	callLoad
+)
+
+// call runs fn (which calls into JavaScript) under the realm's call limits, then drains promise
+// jobs inside the same budget. Nested calls (JS -> Go -> JS) share the outer call's budget.
+func (r *Realm) call(kind callKind, name string, fn func() error) error {
+	if r.closed {
+		return ErrClosed
+	}
+	if r.off {
+		return ErrDisabled
+	}
+	if r.depth > 0 {
+		return fn()
+	}
+	rs := r.rt.rs
+	cl := rs.limits(r.rt.world).CallLimits()
+	lim := cl.Handler
+	switch kind {
+	case callAlias:
+		lim = cl.Alias
+	case callLoad:
+		lim = cl.Load
+	}
+	r.depth++
+	c := rs.o.Loop.Watchdog().Begin(r.id+": "+name, lim, r.vm.Interrupt, nil)
+	err := fn()
+	if err == nil {
+		err = r.vm.Jobs()
+	}
+	interrupted := c.End()
+	r.depth--
+	switch {
+	case interrupted:
+		err = fmt.Errorf("js: %s: %s: %w", r.id, name, ErrInterrupted)
+		r.breach()
+	case err != nil && strings.Contains(err.Error(), "out of memory"):
+		err = fmt.Errorf("js: %s: %s: out of memory (script_memory): %w", r.id, name, err)
+		r.breach()
+	case err != nil:
+		err = fmt.Errorf("js: %s: %s: %w", r.id, name, err)
+	}
+	if err != nil {
+		rs.logf("error", r.id, "%v", err)
+	}
+	return err
+}
+
+// breach counts a hard breach; BreachMax within BreachWindow disables the package (C7).
+func (r *Realm) breach() {
+	rs := r.rt.rs
+	lim := rs.limits(r.rt.world)
+	now := rs.o.Loop.Clock().Now()
+	win := time.Duration(lim.BreachWindow)
+	keep := r.breaches[:0]
+	for _, t := range r.breaches {
+		if now.Sub(t) < win {
+			keep = append(keep, t)
+		}
+	}
+	r.breaches = append(keep, now)
+	if len(r.breaches) >= lim.BreachMax && !r.off {
+		r.off = true
+		r.teardown()
+		rs.logf("error", r.id, "package disabled after %d hard breaches within %v", len(r.breaches), win)
+	}
+}
+
+// Fire calls a JS callback by id with JSON-encodable arguments and returns its JSON result ("" for
+// undefined).
+func (r *Realm) fire(kind callKind, name string, cb int, args ...any) (string, error) {
+	if args == nil {
+		args = []any{}
+	}
+	b, err := json.Marshal(args)
+	if err != nil {
+		return "", err
+	}
+	var out string
+	err = r.call(kind, name, func() error {
+		v, err := r.vm.Call("__wpmu_fire", cb, string(b))
+		if s, ok := v.(string); ok {
+			out = s
+		}
+		return err
+	})
+	return out, err
+}
+
+// settle resolves or rejects a pending promise.
+func (r *Realm) settle(id int, v any, err error) {
+	if r.closed || r.off {
+		return
+	}
+	var b []byte
+	if err == nil {
+		b, err = json.Marshal(v)
+	}
+	ok, payload := err == nil, string(b)
+	if !ok {
+		name := "Error"
+		if errors.Is(err, errPermission) {
+			name = "PermissionError"
+		}
+		p, _ := json.Marshal(map[string]string{"name": name, "message": err.Error()})
+		payload = string(p)
+	}
+	_ = r.call(callHandler, "promise", func() error {
+		_, err := r.vm.Call("__wpmu_settle", id, ok, payload)
+		return err
+	})
+}
+
+// HandleUIEvent delivers a ui callback event to the realm that owns it (ui.EventSink's
+// implementation calls it for owners "pkg:<id>" and "ext:<id>").
+func (rs *Runtimes) HandleUIEvent(world string, owner ui.Owner, e ui.Event) {
+	rt := rs.worlds[world]
+	if rt == nil {
+		return
+	}
+	id := strings.TrimPrefix(strings.TrimPrefix(string(owner), "pkg:"), "ext:")
+	r := rt.realms[id]
+	if r == nil {
+		return
+	}
+	cb, ok := r.callbacks[e.Callback]
+	if !ok {
+		return
+	}
+	_, _ = r.fire(callHandler, "ui "+e.Name, cb, map[string]any{"tree": e.Tree, "node": e.Node, "name": e.Name, "value": e.Value, "args": e.Args})
+}
+
+// localBus is the EventBus used when the engine provides none.
+type localBus struct {
+	subs map[string]map[int]func(args ...any)
+	n    int
+}
+
+func newLocalBus() *localBus { return &localBus{subs: map[string]map[int]func(args ...any){}} }
+
+func (b *localBus) Subscribe(session, name string, fn func(args ...any)) func() {
+	k := session + "\x00" + name
+	if b.subs[k] == nil {
+		b.subs[k] = map[int]func(args ...any){}
+	}
+	b.n++
+	id := b.n
+	b.subs[k][id] = fn
+	return func() { delete(b.subs[k], id) }
+}
+
+func (b *localBus) Raise(session, name string, args ...any) {
+	m := b.subs[session+"\x00"+name]
+	ids := make([]int, 0, len(m))
+	for id := range m {
+		ids = append(ids, id)
+	}
+	sort.Ints(ids)
+	for _, id := range ids {
+		if fn := m[id]; fn != nil {
+			fn(args...)
+		}
+	}
+}

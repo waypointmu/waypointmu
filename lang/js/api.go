@@ -1,0 +1,827 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package js
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/url"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/itsnotyoutoday/waypointmu/core"
+	"github.com/itsnotyoutoday/waypointmu/display"
+	"github.com/itsnotyoutoday/waypointmu/fetch"
+	"github.com/itsnotyoutoday/waypointmu/perm"
+	"github.com/itsnotyoutoday/waypointmu/store"
+	"github.com/itsnotyoutoday/waypointmu/trigger"
+	"github.com/itsnotyoutoday/waypointmu/ui"
+)
+
+var errPermission = errors.New("permission denied")
+
+// APIKind is how a wpmu.* function returns.
+type APIKind string
+
+const (
+	Sync  APIKind = "sync"  // returns a value or throws
+	Async APIKind = "async" // returns a promise, settled on the loop
+	Stub  APIKind = "stub"  // not implemented yet: throws
+)
+
+// APIEntry is one function of the JS wpmu.* API. The table is the single source of the API's
+// shape: the prelude is generated from it and the API-shape golden test serialises it.
+type APIEntry struct {
+	Path   string // "gmcp.get"
+	Kind   APIKind
+	Params []string
+}
+
+// API is the JS API (09 4.3), as far as the Go services exist today. ui._raw is internal and
+// unstable: the public UI API will be built on it.
+var API = []APIEntry{
+	{"display", Sync, nil},
+	{"supports", Sync, []string{"name"}},
+
+	{"gmcp.get", Sync, []string{"path"}},
+	{"gmcp.tree", Sync, nil},
+	{"gmcp.on", Sync, []string{"pkg", "fn"}},
+	{"gmcp.send", Sync, []string{"pkg", "data"}},
+	{"gmcp.supports.add", Sync, []string{"entry"}},
+	{"gmcp.supports.remove", Sync, []string{"entry"}},
+
+	{"events.on", Sync, []string{"name", "fn"}},
+	{"events.off", Sync, []string{"handle"}},
+	{"events.raise", Sync, []string{"name", "...args"}},
+
+	{"timer.after", Sync, []string{"ms", "fn"}},
+	{"timer.every", Sync, []string{"ms", "fn"}},
+	{"timer.cancel", Sync, []string{"handle"}},
+
+	{"triggers.add", Sync, []string{"spec"}},
+	{"triggers.remove", Sync, []string{"handle"}},
+	{"triggers.enable", Sync, []string{"handle", "on"}},
+	{"line.text", Sync, nil},
+	{"line.gag", Sync, nil},
+	{"line.replace", Sync, []string{"text"}},
+
+	{"ui._raw.mount", Sync, []string{"surface", "root"}},
+	{"ui._raw.patch", Sync, []string{"tree", "ops"}},
+	{"ui._raw.bind", Sync, []string{"tree", "node", "prop", "path"}},
+	{"ui._raw.setData", Sync, []string{"root", "value"}},
+	{"ui._raw.unmount", Sync, []string{"tree"}},
+	{"ui._raw.callback", Sync, []string{"fn"}},
+
+	{"store.kv.get", Async, []string{"key"}},
+	{"store.kv.set", Async, []string{"key", "value"}},
+	{"store.kv.delete", Async, []string{"key"}},
+	{"store.kv.keys", Async, []string{"prefix"}},
+	{"store.db.query", Async, []string{"sql", "...args"}},
+	{"store.db.exec", Async, []string{"sql", "...args"}},
+	{"fs.read", Async, []string{"path"}},
+	{"fs.write", Async, []string{"path", "text"}},
+	{"fs.list", Async, []string{"path"}},
+	{"fs.remove", Async, []string{"path"}},
+	{"fetch", Async, []string{"url", "opts"}},
+
+	{"perm.has", Sync, []string{"cap"}},
+	{"perm.request", Async, []string{"cap", "why"}},
+
+	{"log.info", Sync, []string{"text"}},
+	{"log.warn", Sync, []string{"text"}},
+	{"log.error", Sync, []string{"text"}},
+
+	{"cmcp.on", Stub, nil},
+	{"cmcp.cmd", Stub, nil},
+	{"cmcp.views.register", Stub, nil},
+	{"head.on", Stub, nil},
+	{"media.play", Stub, nil},
+	{"session.send", Stub, nil},
+	{"session.capture", Stub, nil},
+	{"commands.add", Stub, nil},
+	{"pkg.info", Stub, nil},
+	{"pkg.asset", Stub, nil},
+	{"ui.workspace", Stub, nil},
+	{"ui.notice", Stub, nil},
+}
+
+// APIShape is the API's shape as text: the API version and one line per function. The golden
+// test compares it with testdata/api.golden.
+func APIShape() string {
+	es := append([]APIEntry(nil), API...)
+	sort.Slice(es, func(i, j int) bool { return es[i].Path < es[j].Path })
+	var b strings.Builder
+	fmt.Fprintf(&b, "api %d\n", core.APIVersion)
+	for _, e := range es {
+		fmt.Fprintf(&b, "%s %s(%s)\n", e.Kind, e.Path, strings.Join(e.Params, ", "))
+	}
+	b.WriteString("globals: setTimeout setInterval clearTimeout clearInterval queueMicrotask console\n")
+	return b.String()
+}
+
+// prelude builds wpmu from the table. Functions passed as arguments (also inside objects) become
+// {"$cb": id} and are called back with __wpmu_fire. Internal names start with __wpmu.
+func prelude() string {
+	var b strings.Builder
+	b.WriteString(`(() => {
+const host = globalThis.__wpmu_host, asyncHost = globalThis.__wpmu_async;
+const cbs = new Map(); let cbn = 0; const pending = new Map();
+const enc = (v) => {
+  if (typeof v === "function") { const id = ++cbn; cbs.set(id, v); return { $cb: id }; }
+  if (Array.isArray(v)) return v.map(enc);
+  if (v && typeof v === "object") { const o = {}; for (const k of Object.keys(v)) o[k] = enc(v[k]); return o; }
+  return v;
+};
+const dec = (s) => (s === undefined || s === null || s === "") ? undefined : JSON.parse(s);
+const sync = (name) => (...a) => dec(host(name, JSON.stringify(enc(a))));
+const later = (name) => (...a) => new Promise((resolve, reject) => {
+  const id = asyncHost(name, JSON.stringify(enc(a)));
+  pending.set(id, { resolve, reject });
+});
+const stub = (name) => () => { throw new Error("wpmu." + name + " is not implemented yet"); };
+const wpmu = {};
+const put = (path, fn) => { const ps = path.split("."); let o = wpmu; for (let i = 0; i < ps.length - 1; i++) o = o[ps[i]] = o[ps[i]] || {}; o[ps[ps.length - 1]] = fn; };
+`)
+	for _, e := range API {
+		mk := "sync"
+		switch e.Kind {
+		case Async:
+			mk = "later"
+		case Stub:
+			mk = "stub"
+		}
+		fmt.Fprintf(&b, "put(%q, %s(%q));\n", e.Path, mk, e.Path)
+	}
+	b.WriteString(`Object.defineProperty(globalThis, "wpmu", { value: wpmu, writable: false, enumerable: false });
+globalThis.__wpmu_fire = (id, args) => { const f = cbs.get(id); if (!f) return undefined; const r = f(...JSON.parse(args)); return r === undefined ? undefined : JSON.stringify(r); };
+globalThis.__wpmu_drop = (id) => { cbs.delete(id); };
+globalThis.__wpmu_settle = (id, ok, payload) => {
+  const p = pending.get(id); if (!p) return; pending.delete(id);
+  if (ok) { p.resolve(dec(payload)); return; }
+  const e = JSON.parse(payload); const err = new Error(e.message); err.name = e.name; p.reject(err);
+};
+globalThis.__wpmu_start = (ctx) => { const m = globalThis.__wpmu_entry; if (m && m.start) { const r = m.start(JSON.parse(ctx)); if (r && typeof r.then === "function") r.then(undefined, (e) => wpmu.log.error(String(e))); } };
+globalThis.__wpmu_stop = (reason) => { const m = globalThis.__wpmu_entry; if (m && m.stop) m.stop(reason); };
+globalThis.setTimeout = (fn, ms) => wpmu.timer.after(ms || 0, fn);
+globalThis.setInterval = (fn, ms) => wpmu.timer.every(ms || 0, fn);
+globalThis.clearTimeout = globalThis.clearInterval = (h) => { if (h !== undefined) wpmu.timer.cancel(h); };
+globalThis.queueMicrotask = (fn) => { Promise.resolve().then(fn); };
+const str = (a) => a.map((x) => typeof x === "string" ? x : JSON.stringify(x)).join(" ");
+globalThis.console = { log: (...a) => wpmu.log.info(str(a)), info: (...a) => wpmu.log.info(str(a)), warn: (...a) => wpmu.log.warn(str(a)), error: (...a) => wpmu.log.error(str(a)) };
+})();
+`)
+	return b.String()
+}
+
+type args []json.RawMessage
+
+func (a args) str(i int) string {
+	var s string
+	if i < len(a) {
+		_ = json.Unmarshal(a[i], &s)
+	}
+	return s
+}
+
+func (a args) num(i int) float64 {
+	var f float64
+	if i < len(a) {
+		_ = json.Unmarshal(a[i], &f)
+	}
+	return f
+}
+
+func (a args) bool(i int) bool {
+	var v bool
+	if i < len(a) {
+		_ = json.Unmarshal(a[i], &v)
+	}
+	return v
+}
+
+func (a args) any(i int) any {
+	var v any
+	if i < len(a) {
+		_ = json.Unmarshal(a[i], &v)
+	}
+	return v
+}
+
+// cb reads a {"$cb": id} callback argument.
+func (a args) cb(i int) (int, error) {
+	var c struct {
+		CB int `json:"$cb"`
+	}
+	if i >= len(a) || json.Unmarshal(a[i], &c) != nil || c.CB == 0 {
+		return 0, fmt.Errorf("argument %d must be a function", i+1)
+	}
+	return c.CB, nil
+}
+
+type syncFn func(r *Realm, a args) (any, error)
+type asyncFn func(r *Realm, a args, done func(any, error))
+
+var syncFns map[string]syncFn
+var asyncFns map[string]asyncFn
+
+// install registers the host functions and evaluates the prelude.
+func (r *Realm) install() error {
+	if err := r.vm.Host("__wpmu_host", func(in []any) (any, error) {
+		name, a, err := r.decodeCall(in)
+		if err != nil {
+			return nil, err
+		}
+		fn := syncFns[name]
+		if fn == nil {
+			return nil, fmt.Errorf("wpmu.%s is not a sync function", name)
+		}
+		v, err := fn(r, a)
+		if err != nil {
+			return nil, fmt.Errorf("wpmu.%s: %w", name, err)
+		}
+		if v == nil {
+			return "", nil
+		}
+		b, err := json.Marshal(v)
+		return string(b), err
+	}); err != nil {
+		return err
+	}
+	if err := r.vm.Host("__wpmu_async", func(in []any) (any, error) {
+		name, a, err := r.decodeCall(in)
+		if err != nil {
+			return nil, err
+		}
+		fn := asyncFns[name]
+		if fn == nil {
+			return nil, fmt.Errorf("wpmu.%s is not an async function", name)
+		}
+		r.nextAsync++
+		id := r.nextAsync
+		// Settle on a later loop turn, never inside the call that created the promise.
+		fn(r, a, func(v any, err error) {
+			r.rt.rs.o.Loop.Post(r.rt.rs.o.Src, func() { r.settle(id, v, err) })
+		})
+		return id, nil
+	}); err != nil {
+		return err
+	}
+	return r.vm.Eval(prelude())
+}
+
+func (r *Realm) decodeCall(in []any) (string, args, error) {
+	if len(in) != 2 {
+		return "", nil, errors.New("wpmu: bad host call")
+	}
+	name, _ := in[0].(string)
+	js, _ := in[1].(string)
+	var a args
+	if err := json.Unmarshal([]byte(js), &a); err != nil {
+		return "", nil, err
+	}
+	return name, a, nil
+}
+
+// check asks perm whether the realm may use c. A nil perm manager allows everything.
+func (r *Realm) check(c perm.Capability) error {
+	pm := r.rt.rs.o.Perm
+	if pm == nil {
+		return nil
+	}
+	p := r.owner
+	if p.World == "" {
+		p.World = r.rt.world
+	}
+	switch pm.Check(p, c) {
+	case perm.Allow:
+		return nil
+	case perm.Ask:
+		return fmt.Errorf("%w: %s needs a grant (wpmu.perm.request)", errPermission, c)
+	}
+	return fmt.Errorf("%w: %s", errPermission, c)
+}
+
+func (r *Realm) storage() (Storage, error) {
+	if r.rt.rs.o.Storage == nil {
+		return Storage{}, errors.New("storage is not available")
+	}
+	return r.rt.rs.o.Storage(r.owner)
+}
+
+// Limits on what a package may hold (09 4.4).
+const (
+	MinTimer      = 10 * time.Millisecond
+	MaxTimers     = 256
+	MaxTreesPerPk = 16
+)
+
+func init() {
+	syncFns = map[string]syncFn{
+		"display": func(r *Realm, _ args) (any, error) {
+			if r.rt.rs.o.Display == nil {
+				return display.Caps{}, nil
+			}
+			return r.rt.rs.o.Display(r.rt.world), nil
+		},
+		"supports": func(r *Realm, a args) (any, error) {
+			var c display.Caps
+			if r.rt.rs.o.Display != nil {
+				c = r.rt.rs.o.Display(r.rt.world)
+			}
+			return c.Supports(a.str(0), display.SupportOptions{JS: true, Session: true}).String(), nil
+		},
+		"gmcp.get": func(r *Realm, a args) (any, error) {
+			g := r.rt.rs.o.GMCP
+			if g == nil {
+				return nil, nil
+			}
+			raw, ok := g.Get(r.session(), a.str(0))
+			if !ok {
+				return nil, nil
+			}
+			var v any
+			return v, json.Unmarshal(raw, &v)
+		},
+		"gmcp.tree": func(r *Realm, _ args) (any, error) {
+			if g := r.rt.rs.o.GMCP; g != nil {
+				return g.Tree(r.session()), nil
+			}
+			return map[string]any{}, nil
+		},
+		"gmcp.on": func(r *Realm, a args) (any, error) {
+			return r.subscribe("gmcp."+a.str(0), a, 1)
+		},
+		"gmcp.send": func(r *Realm, a args) (any, error) {
+			pkg := a.str(0)
+			if err := r.check(perm.GMCP(pkg)); err != nil {
+				return nil, err
+			}
+			g := r.rt.rs.o.GMCP
+			if g == nil {
+				return nil, errors.New("GMCP is not available")
+			}
+			return nil, g.Send(r.session(), pkg, a.any(1))
+		},
+		"gmcp.supports.add": func(r *Realm, a args) (any, error) {
+			if err := r.check(perm.GMCPSupports); err != nil {
+				return nil, err
+			}
+			g := r.rt.rs.o.GMCP
+			if g == nil {
+				return nil, errors.New("GMCP is not available")
+			}
+			return nil, g.AddSupportsAs(r.session(), "js:"+r.id, a.str(0))
+		},
+		"gmcp.supports.remove": func(r *Realm, a args) (any, error) {
+			g := r.rt.rs.o.GMCP
+			if g == nil {
+				return nil, errors.New("GMCP is not available")
+			}
+			return nil, g.RemoveSupportsAs(r.session(), "js:"+r.id, a.str(0))
+		},
+		"events.on":  func(r *Realm, a args) (any, error) { return r.subscribe(a.str(0), a, 1) },
+		"events.off": func(r *Realm, a args) (any, error) { r.unsubscribe(int(a.num(0))); return nil, nil },
+		"events.raise": func(r *Realm, a args) (any, error) {
+			rest := make([]any, 0, len(a))
+			for i := 1; i < len(a); i++ {
+				rest = append(rest, a.any(i))
+			}
+			r.rt.rs.bus.Raise(r.session(), a.str(0), rest...)
+			return nil, nil
+		},
+		"timer.after":  func(r *Realm, a args) (any, error) { return r.timer(a, false) },
+		"timer.every":  func(r *Realm, a args) (any, error) { return r.timer(a, true) },
+		"timer.cancel": func(r *Realm, a args) (any, error) { r.cancelTimer(int(a.num(0))); return nil, nil },
+		"triggers.add": func(r *Realm, a args) (any, error) { return r.addTrigger(a) },
+		"triggers.remove": func(r *Realm, a args) (any, error) {
+			h := int(a.num(0))
+			if id, ok := r.defs[h]; ok && r.rt.rs.o.Triggers != nil {
+				r.rt.rs.o.Triggers.Remove(id)
+			}
+			delete(r.defs, h)
+			return nil, nil
+		},
+		"triggers.enable": func(r *Realm, a args) (any, error) {
+			id, ok := r.defs[int(a.num(0))]
+			if !ok || r.rt.rs.o.Triggers == nil {
+				return nil, errors.New("no such trigger")
+			}
+			return nil, r.rt.rs.o.Triggers.Enable(id, a.bool(1))
+		},
+		"line.text": func(r *Realm, _ args) (any, error) {
+			if r.cur == nil {
+				return nil, errors.New("no current line (only inside a trigger handler)")
+			}
+			if r.cur.Input != nil {
+				return *r.cur.Input, nil
+			}
+			return r.cur.Cursor.Text(), nil
+		},
+		"line.gag": func(r *Realm, _ args) (any, error) {
+			if r.cur == nil || r.cur.Cursor == nil {
+				return nil, errors.New("no current line (only inside a line trigger handler)")
+			}
+			r.cur.Cursor.Gag()
+			return nil, nil
+		},
+		"line.replace": func(r *Realm, a args) (any, error) {
+			if r.cur == nil {
+				return nil, errors.New("no current line (only inside a trigger handler)")
+			}
+			if r.cur.Input != nil {
+				*r.cur.Input = a.str(0)
+				return nil, nil
+			}
+			r.cur.Cursor.Replace(a.str(0))
+			return nil, nil
+		},
+		"ui._raw.mount": func(r *Realm, a args) (any, error) {
+			t := r.rt.rs.o.UI
+			if t == nil {
+				return nil, errors.New("ui is not available")
+			}
+			if len(r.trees) >= MaxTreesPerPk {
+				return nil, fmt.Errorf("a package may hold %d trees", MaxTreesPerPk)
+			}
+			var s ui.Surface
+			var root ui.Node
+			if len(a) < 2 || json.Unmarshal(a[0], &s) != nil || json.Unmarshal(a[1], &root) != nil {
+				return nil, errors.New("mount(surface, root): bad arguments")
+			}
+			id, err := t.Mount(r.uiOwner(), r.session(), s, &root)
+			if err == nil {
+				r.trees[id] = true
+			}
+			return id, err
+		},
+		"ui._raw.patch": func(r *Realm, a args) (any, error) {
+			tree, err := r.ownTree(a.str(0))
+			if err != nil {
+				return nil, err
+			}
+			var ps []ui.Patch
+			if len(a) < 2 || json.Unmarshal(a[1], &ps) != nil {
+				return nil, errors.New("patch(tree, ops): ops must be an array of patches")
+			}
+			for i := range ps {
+				ps[i].Tree = tree
+			}
+			return nil, r.rt.rs.o.UI.Apply(tree, ps)
+		},
+		"ui._raw.bind": func(r *Realm, a args) (any, error) {
+			tree, err := r.ownTree(a.str(0))
+			if err != nil {
+				return nil, err
+			}
+			return nil, r.rt.rs.o.UI.Bind(tree, ui.NodeID(a.str(1)), a.str(2), a.str(3))
+		},
+		"ui._raw.setData": func(r *Realm, a args) (any, error) {
+			t := r.rt.rs.o.UI
+			if t == nil {
+				return nil, errors.New("ui is not available")
+			}
+			return nil, t.SetData(r.uiOwner(), r.session(), a.str(0), a.any(1))
+		},
+		"ui._raw.unmount": func(r *Realm, a args) (any, error) {
+			tree, err := r.ownTree(a.str(0))
+			if err != nil {
+				return nil, err
+			}
+			delete(r.trees, tree)
+			return nil, r.rt.rs.o.UI.Unmount(tree)
+		},
+		"ui._raw.callback": func(r *Realm, a args) (any, error) {
+			cb, err := a.cb(0)
+			if err != nil {
+				return nil, err
+			}
+			id := fmt.Sprintf("js%d", cb)
+			r.callbacks[id] = cb
+			return id, nil
+		},
+		"perm.has": func(r *Realm, a args) (any, error) {
+			return r.check(perm.Capability(a.str(0))) == nil, nil
+		},
+		"log.info":  func(r *Realm, a args) (any, error) { r.rt.rs.logf("info", r.id, "%s", a.str(0)); return nil, nil },
+		"log.warn":  func(r *Realm, a args) (any, error) { r.rt.rs.logf("warn", r.id, "%s", a.str(0)); return nil, nil },
+		"log.error": func(r *Realm, a args) (any, error) { r.rt.rs.logf("error", r.id, "%s", a.str(0)); return nil, nil },
+	}
+
+	kv := func(r *Realm, done func(any, error)) (store.Async, store.KV, bool) {
+		s, err := r.storage()
+		if err == nil && s.KV == nil {
+			err = errors.New("key/value store is not available")
+		}
+		if err != nil {
+			done(nil, err)
+			return store.Async{}, nil, false
+		}
+		return store.Async{Loop: r.rt.rs.o.Loop, Src: r.rt.rs.o.Src}, s.KV, true
+	}
+	db := func(r *Realm, done func(any, error)) (store.Async, store.DB, bool) {
+		s, err := r.storage()
+		if err == nil && s.DB == nil {
+			err = errors.New("database is not available (wpmu_nodb build or no grant)")
+		}
+		if err != nil {
+			done(nil, err)
+			return store.Async{}, nil, false
+		}
+		return store.Async{Loop: r.rt.rs.o.Loop, Src: r.rt.rs.o.Src}, s.DB, true
+	}
+	sqlArgs := func(a args) []any {
+		var out []any
+		for i := 1; i < len(a); i++ {
+			out = append(out, a.any(i))
+		}
+		return out
+	}
+	files := func(r *Realm, done func(any, error)) (Storage, bool) {
+		s, err := r.storage()
+		if err == nil && s.FS == nil {
+			err = errors.New("files are not available")
+		}
+		if err != nil {
+			done(nil, err)
+			return s, false
+		}
+		return s, true
+	}
+	asyncFns = map[string]asyncFn{
+		"store.kv.get": func(r *Realm, a args, done func(any, error)) {
+			if as, k, ok := kv(r, done); ok {
+				as.Get(k, a.str(0), func(b []byte, found bool, err error) {
+					if err != nil || !found {
+						done(nil, err)
+						return
+					}
+					var v any
+					if json.Unmarshal(b, &v) != nil {
+						v = string(b)
+					}
+					done(v, nil)
+				})
+			}
+		},
+		"store.kv.set": func(r *Realm, a args, done func(any, error)) {
+			if as, k, ok := kv(r, done); ok {
+				b := []byte(a[1])
+				as.Set(k, a.str(0), b, func(err error) { done(nil, err) })
+			}
+		},
+		"store.kv.delete": func(r *Realm, a args, done func(any, error)) {
+			if as, k, ok := kv(r, done); ok {
+				as.Delete(k, a.str(0), func(err error) { done(nil, err) })
+			}
+		},
+		"store.kv.keys": func(r *Realm, a args, done func(any, error)) {
+			if as, k, ok := kv(r, done); ok {
+				as.Keys(k, a.str(0), func(ks []string, err error) { done(ks, err) })
+			}
+		},
+		"store.db.query": func(r *Realm, a args, done func(any, error)) {
+			if as, d, ok := db(r, done); ok {
+				as.Exec(d, a.str(0), sqlArgs(a), func(res store.Result, err error) { done(res, err) })
+			}
+		},
+		"store.db.exec": func(r *Realm, a args, done func(any, error)) {
+			if as, d, ok := db(r, done); ok {
+				as.Exec(d, a.str(0), sqlArgs(a), func(res store.Result, err error) { done(res, err) })
+			}
+		},
+		"fs.read": func(r *Realm, a args, done func(any, error)) {
+			if s, ok := files(r, done); ok {
+				store.Run(store.Async{Loop: r.rt.rs.o.Loop, Src: r.rt.rs.o.Src}, func() (string, error) {
+					b, err := s.FS.ReadFile(a.str(0))
+					return string(b), err
+				}, func(v string, err error) { done(v, err) })
+			}
+		},
+		"fs.write": func(r *Realm, a args, done func(any, error)) {
+			if s, ok := files(r, done); ok {
+				store.Run(store.Async{Loop: r.rt.rs.o.Loop, Src: r.rt.rs.o.Src}, func() (struct{}, error) {
+					return struct{}{}, s.FS.WriteFile(a.str(0), []byte(a.str(1)))
+				}, func(_ struct{}, err error) { done(nil, err) })
+			}
+		},
+		"fs.list": func(r *Realm, a args, done func(any, error)) {
+			if s, ok := files(r, done); ok {
+				store.Run(store.Async{Loop: r.rt.rs.o.Loop, Src: r.rt.rs.o.Src}, func() ([]string, error) {
+					es, err := s.FS.ReadDir(a.str(0))
+					names := make([]string, 0, len(es))
+					for _, e := range es {
+						n := e.Name()
+						if e.IsDir() {
+							n += "/"
+						}
+						names = append(names, n)
+					}
+					return names, err
+				}, func(v []string, err error) { done(v, err) })
+			}
+		},
+		"fs.remove": func(r *Realm, a args, done func(any, error)) {
+			if s, ok := files(r, done); ok {
+				store.Run(store.Async{Loop: r.rt.rs.o.Loop, Src: r.rt.rs.o.Src}, func() (struct{}, error) {
+					return struct{}{}, s.FS.Remove(a.str(0))
+				}, func(_ struct{}, err error) { done(nil, err) })
+			}
+		},
+		"fetch": func(r *Realm, a args, done func(any, error)) {
+			raw := a.str(0)
+			u, err := url.Parse(raw)
+			if err != nil {
+				done(nil, err)
+				return
+			}
+			if err := r.check(perm.Net(u.Hostname())); err != nil {
+				done(nil, err)
+				return
+			}
+			if r.rt.rs.o.Fetch == nil {
+				done(nil, errors.New("fetch is not available"))
+				return
+			}
+			c := r.rt.rs.o.Fetch(r.owner)
+			var o struct {
+				SHA256  string `json:"sha256"`
+				MaxSize int64  `json:"maxSize"`
+			}
+			if len(a) > 1 {
+				_ = json.Unmarshal(a[1], &o)
+			}
+			c.Async(r.rt.rs.o.Loop, r.rt.rs.o.Src, raw, fetch.Options{SHA256: o.SHA256, MaxSize: o.MaxSize},
+				func(res fetch.Result, err error) {
+					if err != nil {
+						done(nil, err)
+						return
+					}
+					done(map[string]any{"text": string(res.Body), "sha256": res.SHA256, "fromCache": res.FromCache}, nil)
+				})
+		},
+		"perm.request": func(r *Realm, a args, done func(any, error)) {
+			pm := r.rt.rs.o.Perm
+			if pm == nil {
+				done(true, nil)
+				return
+			}
+			p := r.owner
+			if p.World == "" {
+				p.World = r.rt.world
+			}
+			pm.Request(p, perm.Capability(a.str(0)), a.str(1), func(ok bool) { done(ok, nil) })
+		},
+	}
+}
+
+func (r *Realm) uiOwner() ui.Owner {
+	if r.owner.Kind == perm.Extension {
+		return ui.Owner("ext:" + r.id)
+	}
+	return ui.Owner("pkg:" + r.id)
+}
+
+func (r *Realm) ownTree(tree string) (string, error) {
+	if r.rt.rs.o.UI == nil {
+		return "", errors.New("ui is not available")
+	}
+	if !r.trees[tree] {
+		return "", fmt.Errorf("tree %q is not this package's", tree)
+	}
+	return tree, nil
+}
+
+func (r *Realm) subscribe(name string, a args, at int) (any, error) {
+	cb, err := a.cb(at)
+	if err != nil {
+		return nil, err
+	}
+	cancel := r.rt.rs.bus.Subscribe(r.session(), name, func(ev ...any) {
+		_, _ = r.fire(callHandler, "event "+name, cb, ev...)
+	})
+	r.nextSub++
+	h := r.nextSub
+	r.subs[h] = cancel
+	return h, nil
+}
+
+func (r *Realm) unsubscribe(h int) {
+	if c, ok := r.subs[h]; ok {
+		c()
+		delete(r.subs, h)
+	}
+}
+
+func (r *Realm) timer(a args, repeat bool) (any, error) {
+	cb, err := a.cb(1)
+	if err != nil {
+		return nil, err
+	}
+	if len(r.timers) >= MaxTimers {
+		return nil, fmt.Errorf("a package may hold %d timers", MaxTimers)
+	}
+	d := time.Duration(a.num(0) * float64(time.Millisecond))
+	if d < MinTimer {
+		d = MinTimer
+	}
+	r.nextTimer++
+	h := r.nextTimer
+	loop := r.rt.rs.o.Loop
+	fire := func() {
+		if !repeat {
+			delete(r.timers, h)
+		}
+		_, _ = r.fire(callHandler, "timer", cb)
+	}
+	if repeat {
+		r.timers[h] = loop.Every(d, fire)
+	} else {
+		r.timers[h] = loop.After(d, fire)
+	}
+	return h, nil
+}
+
+func (r *Realm) cancelTimer(h int) {
+	if id, ok := r.timers[h]; ok {
+		r.rt.rs.o.Loop.Stop(id)
+		delete(r.timers, h)
+	}
+}
+
+// addTrigger handles triggers.add({pattern, style, kind, fn, name, group, priority, shots}).
+func (r *Realm) addTrigger(a args) (any, error) {
+	reg := r.rt.rs.o.Triggers
+	if reg == nil {
+		return nil, errors.New("triggers are not available")
+	}
+	var spec struct {
+		Pattern  string `json:"pattern"`
+		Style    string `json:"style"`
+		Kind     string `json:"kind"`
+		Name     string `json:"name"`
+		Group    string `json:"group"`
+		Priority int    `json:"priority"`
+		Shots    int    `json:"shots"`
+		Nocase   bool   `json:"nocase"`
+		Fn       struct {
+			CB int `json:"$cb"`
+		} `json:"fn"`
+	}
+	if len(a) < 1 || json.Unmarshal(a[0], &spec) != nil || spec.Fn.CB == 0 {
+		return nil, errors.New("add({pattern, fn, ...}): pattern and fn are required")
+	}
+	kind := trigger.Line
+	ck := callHandler
+	switch spec.Kind {
+	case "", "line":
+	case "prompt":
+		kind = trigger.Prompt
+	case "alias":
+		kind, ck = trigger.Alias, callAlias
+	default:
+		return nil, fmt.Errorf("unknown trigger kind %q", spec.Kind)
+	}
+	style := spec.Style
+	if style == "" {
+		style = "regex"
+	}
+	var fl trigger.Flags
+	if spec.Nocase {
+		fl |= trigger.CaseInsensitive
+	}
+	cb := spec.Fn.CB
+	name := spec.Name
+	d := trigger.Def{
+		Owner: trigger.Principal("js:" + r.id), Kind: kind, World: r.rt.world, Name: name, Group: spec.Group,
+		Priority: spec.Priority, Shots: spec.Shots, Enabled: true,
+		Pattern: trigger.Pattern{Lang: trigger.LangJS, Style: style, Source: spec.Pattern, Flags: fl},
+		Handler: func(c *trigger.Context) {
+			prev := r.cur
+			r.cur = c
+			defer func() { r.cur = prev }()
+			line := ""
+			if c.Input != nil {
+				line = *c.Input
+			} else if c.Cursor != nil {
+				line = c.Cursor.Text()
+			}
+			res, err := r.fire(ck, "trigger "+name, cb, map[string]any{"line": line, "groups": c.Match.Groups, "named": c.Match.Named})
+			if err == nil && c.Input != nil && res != "" {
+				var s string
+				if json.Unmarshal([]byte(res), &s) == nil {
+					*c.Input = s
+				}
+			}
+		},
+	}
+	id, err := reg.Add(d)
+	if err != nil {
+		return nil, err
+	}
+	r.nextDef++
+	h := r.nextDef
+	r.defs[h] = id
+	return h, nil
+}
