@@ -473,8 +473,7 @@ func (m *Layer) installPackages() {
 				return 1
 			}
 		}
-		L.Push(glua.LNil)
-		return 1
+		return warn(L, false, "module doesn't exist")
 	})
 
 	// keys, scripts and buttons by name

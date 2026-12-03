@@ -510,13 +510,14 @@ its own docked window.
 ## Inventory
 
 <!-- inventory:begin -->
-663 functions: 79 phase 1, 164 phase 2, 21 with packages, 366 later, 33 never.
+663 functions: 80 phase 1, 164 phase 2, 21 with packages, 365 later, 33 never.
 
 | Function | Mudlet source | Status | Client API it maps to |
 |---|---|---|---|
 | `appendBuffer` | UI | phase 1 | console clipboard -> Host.Echo |
 | `copy` | UI | phase 1 | console clipboard |
 | `createStopWatch` | MudletObjects | phase 1 | runtime clock (core.Clock) |
+| `cut` | core | phase 1 | console clipboard: copy, then the selection removed |
 | `debugc` | core | phase 1 | lua.Output.Log |
 | `deleteLine` | UI | phase 1 | LineEdit.Gag -> trigger.Cursor.Gag |
 | `deleteStopWatch` | MudletObjects | phase 1 | core.Clock |
@@ -824,7 +825,6 @@ its own docked window.
 | `createMapView` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `createRoomID` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `customHTTP` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
-| `cut` | core | later | console clipboard |
 | `deleteArea` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `deleteHTTP` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `deleteMap` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |

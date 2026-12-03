@@ -401,17 +401,17 @@ fail	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functi
 fail	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name checks the arguments before it looks for the console
 fail	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with a sub-console's name of a mini console shows and hides that console's scroll bars
 pass	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with a sub-console's name of a mini console turns that console's scrolling off and on
-fail	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with a sub-console's name of a mini console reports and moves that console's scroll position
+pass	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with a sub-console's name of a mini console reports and moves that console's scroll position
 pass	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with a sub-console's name of a mini console lands scrollTo on the line it is given, from the end and back to back
 fail	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with a sub-console's name of a mini console keeps scrolling from the line it shows after the buffer trims lines away above it
 fail	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with a sub-console's name of a user window shows and hides that console's scroll bars
 pass	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with a sub-console's name of a user window turns that console's scrolling off and on
-fail	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with a sub-console's name of a user window reports and moves that console's scroll position
+pass	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with a sub-console's name of a user window reports and moves that console's scroll position
 pass	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with a sub-console's name of a user window lands scrollTo on the line it is given, from the end and back to back
 fail	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with a sub-console's name of a user window keeps scrolling from the line it shows after the buffer trims lines away above it
 fail	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with a sub-console's name of a buffer shows and hides that console's scroll bars
 fail	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with a sub-console's name of a buffer will not turn that console's scrolling off or on
-fail	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with a sub-console's name of a buffer reports and moves that console's scroll position
+pass	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with a sub-console's name of a buffer reports and moves that console's scroll position
 fail	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with a sub-console's name of a buffer stays at the end of that console when told to scroll back
 fail	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with the main console takes "" for the main console
 fail	ConsoleScrollByName_spec.lua	Tests that the scroll bar and scrolling functions find their console by name with the main console takes "main" for the main console
@@ -3059,11 +3059,11 @@ pass	LuaApiContracts_spec.lua	Tests that the window functions refuse a window th
 pass	LuaApiContracts_spec.lua	Tests that the window functions refuse a window that does not exist setHexBgColor answers nil and why, leaving the main console alone
 pass	LuaApiContracts_spec.lua	Tests that the window functions refuse a window that does not exist clearUserWindow answers nil and why, leaving the main console alone
 fail	LuaApiContracts_spec.lua	Tests that the window functions refuse a window that does not exist closeUserWindow answers nil and why, leaving the main console alone
-fail	LuaApiContracts_spec.lua	Tests that the window functions refuse a window that does not exist cut answers nil and why, leaving the main console alone
+pass	LuaApiContracts_spec.lua	Tests that the window functions refuse a window that does not exist cut answers nil and why, leaving the main console alone
 fail	LuaApiContracts_spec.lua	Tests that the window functions refuse a window that does not exist enableClickthrough and disableClickthrough answer nil and why
 fail	LuaApiContracts_spec.lua	Tests that the window functions refuse a window that does not exist hideWindow, moveWindow and resizeWindow name the main console as one they cannot use
-fail	LuaApiContracts_spec.lua	Tests that cut works on the window it is given cuts the selection in that window and leaves the main console alone
-fail	LuaApiContracts_spec.lua	Tests that cut works on the window it is given still cuts from the main console when given something other than a window name
+pass	LuaApiContracts_spec.lua	Tests that cut works on the window it is given cuts the selection in that window and leaves the main console alone
+pass	LuaApiContracts_spec.lua	Tests that cut works on the window it is given still cuts from the main console when given something other than a window name
 fail	LuaApiContracts_spec.lua	Tests that closeUserWindow answers what it did answers true for a window it closes
 fail	LuaApiContracts_spec.lua	Tests that closeUserWindow answers what it did names a label as a window it cannot close
 fail	LuaApiContracts_spec.lua	Tests that gagLine works on the window it is given deletes the line in that window and leaves the main console alone
@@ -4268,7 +4268,7 @@ fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Te
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getTimestamp should return nil+msg for an out-of-range line number
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getTimestamp should return nil+msg for an out-of-range line number in a miniconsole
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getSubsystemMemoryStats counts the main console's buffer lines
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getModulePath should return nil+msg for a module that does not exist
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getModulePath should return nil+msg for a module that does not exist
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getModulePriority should return nil+msg for a module that does not exist
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getCommandSeparator returns the separator the profile splits commands on
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getCommandSeparator returns the separator that actually splits a command
@@ -7584,19 +7584,19 @@ pass	UI_spec.lua	A user window driven from Lua is emptied by clearUserWindow
 pass	UI_spec.lua	A user window driven from Lua is hidden by closeUserWindow and comes back with showWindow
 fail	UI_spec.lua	closeUserWindow on things that are not user windows hides a miniconsole, which is the other kind of console it knows
 pass	UI_spec.lua	closeUserWindow on things that are not user windows is deaf to a label, which hideWindow would have hidden
-fail	UI_spec.lua	Colour getters on a console with nothing in it getFgColor answers with nothing at all until a line has been echoed
-fail	UI_spec.lua	Colour getters on a console with nothing in it getBgColor answers with nothing at all until a line has been echoed
-fail	UI_spec.lua	Colour getters on a console with nothing in it both answer with nothing once the line they were pointed at is cleared away
+pass	UI_spec.lua	Colour getters on a console with nothing in it getFgColor answers with nothing at all until a line has been echoed
+pass	UI_spec.lua	Colour getters on a console with nothing in it getBgColor answers with nothing at all until a line has been echoed
+pass	UI_spec.lua	Colour getters on a console with nothing in it both answer with nothing once the line they were pointed at is cleared away
 pass	UI_spec.lua	Colour getters and setTextFormat by window name read the first character of a selection at the start of a line
 pass	UI_spec.lua	Colour getters and setTextFormat by window name read the first character of a selection that starts mid-line
-fail	UI_spec.lua	Colour getters and setTextFormat by window name read the start of the buffer rather than the cursor when nothing is selected
-fail	UI_spec.lua	Colour getters and setTextFormat by window name answer nothing for a selection that starts past the end of its line
+pass	UI_spec.lua	Colour getters and setTextFormat by window name read the start of the buffer rather than the cursor when nothing is selected
+pass	UI_spec.lua	Colour getters and setTextFormat by window name answer nothing for a selection that starts past the end of its line
 pass	UI_spec.lua	Colour getters and setTextFormat by window name refuse a window that does not exist
 pass	UI_spec.lua	Colour getters and setTextFormat by window name setTextFormat changes what is written next and leaves what is there alone
 pass	UI_spec.lua	Colour getters and setTextFormat by window name take the main console by name, by an empty name and when it is left out
 fail	UI_spec.lua	Colour getters and setTextFormat by window name isAnsiFgColor and isAnsiBgColor answer for the main console's selection, not a mini console's
 fail	UI_spec.lua	Colour getters and setTextFormat by window name isAnsiFgColor and isAnsiBgColor match no palette entry for an RGB colour outside it
-fail	UI_spec.lua	Colour getters and setTextFormat by window name isAnsiFgColor and isAnsiBgColor refuse a selection past its line's end before the colour number
+pass	UI_spec.lua	Colour getters and setTextFormat by window name isAnsiFgColor and isAnsiBgColor refuse a selection past its line's end before the colour number
 fail	UI_spec.lua	Colour getters and setTextFormat by window name setTextFormat checks its arguments before it looks for the window
 fail	UI_spec.lua	isAnsiFgColor and isAnsiBgColor over the whole palette answers for every ANSI foreground colour, light variants first
 fail	UI_spec.lua	isAnsiFgColor and isAnsiBgColor over the whole palette answers for every ANSI background colour, light variants first

@@ -284,18 +284,17 @@ func (m *Layer) installOutput() {
 			if !ok {
 				return 2
 			}
-			l := c.line(c.cursor.y)
-			x := c.cursor.x
+			// Mudlet 5.x (TConsoleModel::selectionStartChar): the character the selection starts
+			// at, which is the buffer's first character once deselected; nothing when there is
+			// no such character.
+			l, x := c.line(c.base), 0
 			if c.hasSel {
 				l, x = c.line(c.selB.y), c.selB.x
 			}
 			var v [3]uint8
 			switch {
-			case l == nil || x >= len(l.cells):
-				v = defaultFg
-				if bg {
-					v = defaultBg
-				}
+			case l == nil || x < 0 || x >= len(l.cells):
+				return 0
 			case bg:
 				v = rgbOf(l.cells[x].f.bg, defaultBg)
 			default:
@@ -316,6 +315,29 @@ func (m *Layer) installOutput() {
 		}
 		if l, b, e, ok := c.selected(); ok {
 			m.clipboard = append([]cell(nil), l.cells[b:e]...)
+		}
+		L.Push(glua.LTrue)
+		return 1
+	})
+	// cut([window]) is copy, then the selection removed (Mudlet 5.x takes the window).
+	m.fn("cut", func(L *glua.LState) int {
+		name := ""
+		if L.Get(1).Type() == glua.LTString {
+			name = L.CheckString(1)
+		}
+		c := m.consoleNamed(name)
+		if c == nil {
+			return notFound(L, nz(name, "main"))
+		}
+		if l, b, e, ok := c.selected(); ok {
+			m.clipboard = append([]cell(nil), l.cells[b:e]...)
+			l.cells = append(l.cells[:b], l.cells[e:]...)
+			c.deselect()
+			if c == m.main {
+				m.emit()
+			} else {
+				m.markDirty()
+			}
 		}
 		L.Push(glua.LTrue)
 		return 1

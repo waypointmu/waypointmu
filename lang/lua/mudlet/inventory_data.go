@@ -58,7 +58,7 @@ var inventory = []fn{
 	{"raiseEvent", "MudletObjects", phase1, "event dispatch in the world's state (event.Bus later, for other languages)"},
 	{"deleteLine", "UI", phase1, "LineEdit.Gag -> trigger.Cursor.Gag"},
 	{"copy", "UI", phase1, "console clipboard"},
-	{"cut", "core", later, "console clipboard"},
+	{"cut", "core", phase1, "console clipboard: copy, then the selection removed"},
 	{"paste", "UI", phase1, "console clipboard"},
 	{"pasteWindow", "UI", phase2, "window console model -> console node (lines as runs)"},
 	{"debugc", "core", phase1, "lua.Output.Log"},

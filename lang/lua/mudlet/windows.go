@@ -1038,7 +1038,7 @@ func (m *Layer) installWindows() {
 		if c != m.main {
 			m.markDirty()
 		}
-		return pushTrue(L)
+		return 0 // Mudlet 5.x returns nothing
 	})
 	m.fn("getScroll", func(L *glua.LState) int {
 		name := L.OptString(1, "")
@@ -1121,8 +1121,10 @@ func (m *Layer) installWindows() {
 			}
 			f, code := c.textAttributes()
 			if code != 0 {
-				L.Push(glua.LFalse)
-				return 1
+				return warn(L, false, "current selection invalid in window '%s'", nz(c.name, "main"))
+			}
+			if n < -2 || n > 16 {
+				return warn(L, false, "ANSI color %d out of range (0 to 16)", n)
 			}
 			col := f.fg
 			if bg {
