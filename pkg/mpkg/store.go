@@ -50,6 +50,8 @@ type Record struct {
 	// Grants are the file capabilities beyond its own folder the player gave it
 	// (fs:read:/profile/x, fs:write:/profile/x; 06 "Permissions").
 	Grants []string `json:"grants,omitempty"`
+	// Priority is a module's priority (Mudlet's setModulePriority), 0 unless set.
+	Priority int `json:"priority,omitempty"`
 }
 
 // Owner is the name everything the package makes is owned by in the world's runtime.

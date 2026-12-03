@@ -176,6 +176,7 @@ type Layer struct {
 	pkgInfo     map[string]map[string]string // setPackageInfo
 	layout      map[string]winPlace          // saved user window places (layout.go)
 	lim         limiter                      // UI limits (limits.go)
+	maps        mapSettings                  // the map settings of a profile with no map (mapempty.go)
 	conf        confState                    // getConfig, setConfig, command lines (config.go, cmdline.go)
 }
 
@@ -257,6 +258,8 @@ func (m *Layer) Install(r *lua.Runtime) error {
 	m.installPackages()
 	m.installLimits()
 	m.installZip()
+	m.installMapEmpty()
+	m.installModulePriority()
 	m.installStubs()
 	src, err := fs.ReadFile(dirFS{lib}, "lua/LuaGlobal.lua")
 	if err != nil {

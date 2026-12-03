@@ -678,6 +678,17 @@ func (m *Manager) need(world, name string) (*Record, error) {
 	return r, nil
 }
 
+// SetPriority records a package's module priority (Mudlet's setModulePriority) in the world's
+// package index.
+func (m *Manager) SetPriority(world, name string, p int) error {
+	r, err := m.need(world, name)
+	if err != nil {
+		return err
+	}
+	r.Priority = p
+	return m.save(world)
+}
+
 // Enable runs a disabled package again (its scripts run again, as in Mudlet).
 func (m *Manager) Enable(world, name string) (string, error) {
 	r, err := m.need(world, name)
