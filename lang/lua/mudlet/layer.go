@@ -176,6 +176,7 @@ type Layer struct {
 	pkgInfo     map[string]map[string]string // setPackageInfo
 	layout      map[string]winPlace          // saved user window places (layout.go)
 	lim         limiter                      // UI limits (limits.go)
+	conf        confState                    // getConfig, setConfig, command lines (config.go, cmdline.go)
 }
 
 // New returns a Layer; Runtime.Use installs it.
@@ -247,6 +248,8 @@ func (m *Layer) Install(r *lua.Runtime) error {
 	m.installSystem()
 	m.installWindows()
 	m.installWindows5()
+	m.installConfig()   // config.go
+	m.installCmdLines() // cmdline.go
 	m.installTestMode()
 	m.installCommands()
 	m.installLinks()
@@ -482,7 +485,21 @@ func (m *Layer) Input(world, text string) bool {
 	if !m.ok() {
 		return false
 	}
-	return m.runAliases(text, world)
+	parts := m.splitCommands(text)
+	if len(parts) == 1 && parts[0] == text {
+		return m.runAliases(text, world)
+	}
+	// a line with the command separator in it (Host::send): each part to the aliases, the rest
+	// sent as it is; the line is handled here
+	if len(parts) == 0 { // only separators: a blank command, as Mudlet sends
+		_ = m.r.Host().Send(world, "")
+	}
+	for _, cmd := range parts {
+		if !m.runAliases(cmd, world) {
+			_ = m.r.Host().Send(world, cmd)
+		}
+	}
+	return true
 }
 
 // Event implements lua.Extension.

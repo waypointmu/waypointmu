@@ -203,6 +203,8 @@ func (m *Layer) newWin(name, kind, parent string, x, y, w, h int) *mwin {
 	case kMini, kUser, kBuffer:
 		win.con = newConsole(name, m.opts.BufferLines)
 		win.wrap = 100
+	case kCmdLine:
+		win.cmdSheet = bornCmdSheet // TCommandLine gives every command line but the main one this sheet
 	}
 	m.ws.wins[name] = win
 	m.markDirty()
@@ -850,7 +852,7 @@ func (m *Layer) installWindows() {
 	})
 	m.fn("getAvailableFonts", func(L *glua.LState) int {
 		t := L.NewTable()
-		for _, f := range []string{"Bitstream Vera Sans Mono", "Ubuntu Mono", "Noto Color Emoji", "monospace", m.ws.mainFont} {
+		for _, f := range m.availableFonts() {
 			t.RawSetString(f, glua.LTrue)
 		}
 		L.Push(t)
@@ -1450,20 +1452,7 @@ func (m *Layer) installWindows() {
 		}
 		return nil
 	}
-	cmdToggle := func(fn string, on bool) {
-		m.fn(fn, func(L *glua.LState) int {
-			name := L.CheckString(1)
-			w := m.win(name)
-			if w == nil || w.con == nil && w.kind != kCmdLine {
-				return notFound(L, name)
-			}
-			w.enabled = on
-			m.markDirty()
-			return pushTrue(L)
-		})
-	}
-	cmdToggle("enableCommandLine", true)
-	cmdToggle("disableCommandLine", false)
+	// enableCommandLine, disableCommandLine: cmdline.go
 	m.fn("setCmdLineAction", func(L *glua.LState) int {
 		name := L.CheckString(1)
 		f, ok := L.Get(2).(*glua.LFunction)
@@ -1504,19 +1493,12 @@ func (m *Layer) installWindows() {
 		if w != nil {
 			w.cmdSheet = sheet
 			m.markDirty()
+		} else {
+			m.conf.mainSheet = sheet
 		}
 		return pushTrue(L)
 	})
-	m.fn("getCmdLineStyleSheet", func(L *glua.LState) int {
-		name := L.OptString(1, "main")
-		w := cmdline(name)
-		if w == nil {
-			L.Push(glua.LString(""))
-			return 1
-		}
-		L.Push(glua.LString(w.cmdSheet))
-		return 1
-	})
+	// getCmdLineStyleSheet: cmdline.go
 	cmdColor := func(fn string, bg bool) {
 		m.fn(fn, func(L *glua.LState) int {
 			name, s := "main", 1
@@ -1544,37 +1526,7 @@ func (m *Layer) installWindows() {
 	}
 	cmdColor("setCommandBackgroundColor", true)
 	cmdColor("setCommandForegroundColor", false)
-	m.fn("selectCmdLineText", func(L *glua.LState) int {
-		name := L.OptString(1, "main")
-		if cmdline(name) == nil && !isMain(name) {
-			return warn(L, false, "command line name '%s' not found", name)
-		}
-		return pushTrue(L)
-	})
-	m.fn("addCommandLineMenuEvent", func(L *glua.LState) int {
-		name, s := "main", 1
-		if L.GetTop() >= 3 {
-			name, s = L.CheckString(1), 2
-		}
-		label, event := L.CheckString(s), L.CheckString(s+1)
-		if m.ws.cmdMenu[name] == nil {
-			m.ws.cmdMenu[name] = map[string]string{}
-		}
-		m.ws.cmdMenu[name][label] = event
-		return pushTrue(L)
-	})
-	m.fn("removeCommandLineMenuEvent", func(L *glua.LState) int {
-		name, s := "main", 1
-		if L.GetTop() >= 2 {
-			name, s = L.CheckString(1), 2
-		}
-		label := L.CheckString(s)
-		if _, ok := m.ws.cmdMenu[name][label]; !ok {
-			return warn(L, false, "menu item '%s' not found", label)
-		}
-		delete(m.ws.cmdMenu[name], label)
-		return pushTrue(L)
-	})
+	// selectCmdLineText, addCommandLineMenuEvent, removeCommandLineMenuEvent: cmdline.go
 
 	// ------------------------------------------------------------ text edits
 	te := func(L *glua.LState, fn string) *mwin {

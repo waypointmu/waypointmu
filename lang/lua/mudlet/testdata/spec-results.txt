@@ -149,41 +149,41 @@ fail	BeforeMapWidget_spec.lua	Tests the map functions that wait for a mapper in 
 fail	BeforeMapWidget_spec.lua	Tests the map functions that wait for a mapper in a profile without one refuses the map selection
 fail	CommandLine_spec.lua	Tests the functionality of the main command line while the server asks for hidden input keeps a left-over command in the command line while the game asks for hidden input
 fail	CommandLine_spec.lua	Tests the functionality of the main command line while the server asks for hidden input does not leave the password behind when the prompt ends
-fail	CommandLine_spec.lua	Tests the functionality of the main command line writers with no prompt open printCmdLine, appendCmdLine, selectCmdLineText and clearCmdLine reach the main command line
-fail	CommandLine_spec.lua	Tests the functionality of the main command line writers with no prompt open treats a lone argument as the text for the main command line
-fail	CommandLine_spec.lua	Tests the functionality of addCmdLineSuggestion, removeCmdLineSuggestion, addCmdLineBlacklist and removeCmdLineBlacklist addCmdLineSuggestion takes a lone argument as the word for the main command line
-fail	CommandLine_spec.lua	Tests the functionality of addCmdLineSuggestion, removeCmdLineSuggestion, addCmdLineBlacklist and removeCmdLineBlacklist addCmdLineSuggestion takes the first of two arguments as the command line name
-fail	CommandLine_spec.lua	Tests the functionality of addCmdLineSuggestion, removeCmdLineSuggestion, addCmdLineBlacklist and removeCmdLineBlacklist addCmdLineSuggestion raises a Lua error when the command line name is not a string
-fail	CommandLine_spec.lua	Tests the functionality of addCmdLineSuggestion, removeCmdLineSuggestion, addCmdLineBlacklist and removeCmdLineBlacklist removeCmdLineSuggestion takes a lone argument as the word for the main command line
-fail	CommandLine_spec.lua	Tests the functionality of addCmdLineSuggestion, removeCmdLineSuggestion, addCmdLineBlacklist and removeCmdLineBlacklist removeCmdLineSuggestion takes the first of two arguments as the command line name
-fail	CommandLine_spec.lua	Tests the functionality of addCmdLineSuggestion, removeCmdLineSuggestion, addCmdLineBlacklist and removeCmdLineBlacklist removeCmdLineSuggestion raises a Lua error when the command line name is not a string
-fail	CommandLine_spec.lua	Tests the functionality of addCmdLineSuggestion, removeCmdLineSuggestion, addCmdLineBlacklist and removeCmdLineBlacklist addCmdLineBlacklist takes a lone argument as the word for the main command line
-fail	CommandLine_spec.lua	Tests the functionality of addCmdLineSuggestion, removeCmdLineSuggestion, addCmdLineBlacklist and removeCmdLineBlacklist addCmdLineBlacklist takes the first of two arguments as the command line name
-fail	CommandLine_spec.lua	Tests the functionality of addCmdLineSuggestion, removeCmdLineSuggestion, addCmdLineBlacklist and removeCmdLineBlacklist addCmdLineBlacklist raises a Lua error when the command line name is not a string
-fail	CommandLine_spec.lua	Tests the functionality of addCmdLineSuggestion, removeCmdLineSuggestion, addCmdLineBlacklist and removeCmdLineBlacklist removeCmdLineBlacklist takes a lone argument as the word for the main command line
-fail	CommandLine_spec.lua	Tests the functionality of addCmdLineSuggestion, removeCmdLineSuggestion, addCmdLineBlacklist and removeCmdLineBlacklist removeCmdLineBlacklist takes the first of two arguments as the command line name
-fail	CommandLine_spec.lua	Tests the functionality of addCmdLineSuggestion, removeCmdLineSuggestion, addCmdLineBlacklist and removeCmdLineBlacklist removeCmdLineBlacklist raises a Lua error when the command line name is not a string
-fail	CommandLine_spec.lua	Tests the functionality of addCmdLineSuggestion, removeCmdLineSuggestion, addCmdLineBlacklist and removeCmdLineBlacklist clearCmdLineSuggestions takes a lone argument as the command line name, unlike its add and remove siblings
-fail	CommandLine_spec.lua	Tests the functionality of addCmdLineSuggestion, removeCmdLineSuggestion, addCmdLineBlacklist and removeCmdLineBlacklist clearCmdLineBlacklist takes a lone argument as the command line name, unlike its add and remove siblings
-fail	CommandLine_spec.lua	Tests that the command line functions find their command line by name refuses a name that is no window at all
-fail	CommandLine_spec.lua	Tests that the command line functions find their command line by name with the name of another kind of window refuses every command line function for a label
-fail	CommandLine_spec.lua	Tests that the command line functions find their command line by name with the name of another kind of window refuses every command line function for a scroll box
-fail	CommandLine_spec.lua	Tests that the command line functions find their command line by name with the name of another kind of window refuses every command line function for a text edit
-fail	CommandLine_spec.lua	Tests that the command line functions find their command line by name with the name of another kind of window refuses a mini console that has no command line of its own
-fail	CommandLine_spec.lua	Tests that the command line functions find their command line by name with the name of another kind of window reaches a mini console's own command line by the mini console's name
-fail	CommandLine_spec.lua	Tests that the command line functions find their command line by name takes an empty name, like "main", for the main command line
-fail	CommandLine_spec.lua	Tests that the command line functions find their command line by name leaves the main command line alone when given another one's name
-fail	CommandLine_spec.lua	Tests that the command line functions find their command line by name printCmdLine raises a bad argument #2 ahead of an unknown command line
-fail	CommandLine_spec.lua	Tests that the command line functions find their command line by name appendCmdLine raises a bad argument #2 ahead of an unknown command line
-fail	CommandLine_spec.lua	Tests that the command line functions find their command line by name addCmdLineSuggestion raises a bad argument #2 ahead of an unknown command line
-fail	CommandLine_spec.lua	Tests that the command line functions find their command line by name removeCmdLineSuggestion raises a bad argument #2 ahead of an unknown command line
-fail	CommandLine_spec.lua	Tests that the command line functions find their command line by name addCmdLineBlacklist raises a bad argument #2 ahead of an unknown command line
-fail	CommandLine_spec.lua	Tests that the command line functions find their command line by name removeCmdLineBlacklist raises a bad argument #2 ahead of an unknown command line
-fail	CommandLine_spec.lua	Tests that the command line functions find their command line by name addCommandLineMenuEvent raises a bad argument #2 ahead of an unknown command line
-fail	CommandLine_spec.lua	Tests that the command line functions find their command line by name addCommandLineMenuEvent raises a bad argument #3 ahead of an unknown command line
-fail	CommandLine_spec.lua	Tests that the command line functions find their command line by name removeCommandLineMenuEvent raises a bad argument #2 ahead of an unknown command line
-fail	CommandLine_spec.lua	Tests that the command line functions find their command line by name setSaveCommandHistory raises a bad argument #2 ahead of an unknown command line
-fail	CommandLine_spec.lua	Tests that the command line functions find their command line by name reports history saving turned off for the profile ahead of an unknown command line
+pass	CommandLine_spec.lua	Tests the functionality of the main command line writers with no prompt open printCmdLine, appendCmdLine, selectCmdLineText and clearCmdLine reach the main command line
+pass	CommandLine_spec.lua	Tests the functionality of the main command line writers with no prompt open treats a lone argument as the text for the main command line
+pass	CommandLine_spec.lua	Tests the functionality of addCmdLineSuggestion, removeCmdLineSuggestion, addCmdLineBlacklist and removeCmdLineBlacklist addCmdLineSuggestion takes a lone argument as the word for the main command line
+pass	CommandLine_spec.lua	Tests the functionality of addCmdLineSuggestion, removeCmdLineSuggestion, addCmdLineBlacklist and removeCmdLineBlacklist addCmdLineSuggestion takes the first of two arguments as the command line name
+pass	CommandLine_spec.lua	Tests the functionality of addCmdLineSuggestion, removeCmdLineSuggestion, addCmdLineBlacklist and removeCmdLineBlacklist addCmdLineSuggestion raises a Lua error when the command line name is not a string
+pass	CommandLine_spec.lua	Tests the functionality of addCmdLineSuggestion, removeCmdLineSuggestion, addCmdLineBlacklist and removeCmdLineBlacklist removeCmdLineSuggestion takes a lone argument as the word for the main command line
+pass	CommandLine_spec.lua	Tests the functionality of addCmdLineSuggestion, removeCmdLineSuggestion, addCmdLineBlacklist and removeCmdLineBlacklist removeCmdLineSuggestion takes the first of two arguments as the command line name
+pass	CommandLine_spec.lua	Tests the functionality of addCmdLineSuggestion, removeCmdLineSuggestion, addCmdLineBlacklist and removeCmdLineBlacklist removeCmdLineSuggestion raises a Lua error when the command line name is not a string
+pass	CommandLine_spec.lua	Tests the functionality of addCmdLineSuggestion, removeCmdLineSuggestion, addCmdLineBlacklist and removeCmdLineBlacklist addCmdLineBlacklist takes a lone argument as the word for the main command line
+pass	CommandLine_spec.lua	Tests the functionality of addCmdLineSuggestion, removeCmdLineSuggestion, addCmdLineBlacklist and removeCmdLineBlacklist addCmdLineBlacklist takes the first of two arguments as the command line name
+pass	CommandLine_spec.lua	Tests the functionality of addCmdLineSuggestion, removeCmdLineSuggestion, addCmdLineBlacklist and removeCmdLineBlacklist addCmdLineBlacklist raises a Lua error when the command line name is not a string
+pass	CommandLine_spec.lua	Tests the functionality of addCmdLineSuggestion, removeCmdLineSuggestion, addCmdLineBlacklist and removeCmdLineBlacklist removeCmdLineBlacklist takes a lone argument as the word for the main command line
+pass	CommandLine_spec.lua	Tests the functionality of addCmdLineSuggestion, removeCmdLineSuggestion, addCmdLineBlacklist and removeCmdLineBlacklist removeCmdLineBlacklist takes the first of two arguments as the command line name
+pass	CommandLine_spec.lua	Tests the functionality of addCmdLineSuggestion, removeCmdLineSuggestion, addCmdLineBlacklist and removeCmdLineBlacklist removeCmdLineBlacklist raises a Lua error when the command line name is not a string
+pass	CommandLine_spec.lua	Tests the functionality of addCmdLineSuggestion, removeCmdLineSuggestion, addCmdLineBlacklist and removeCmdLineBlacklist clearCmdLineSuggestions takes a lone argument as the command line name, unlike its add and remove siblings
+pass	CommandLine_spec.lua	Tests the functionality of addCmdLineSuggestion, removeCmdLineSuggestion, addCmdLineBlacklist and removeCmdLineBlacklist clearCmdLineBlacklist takes a lone argument as the command line name, unlike its add and remove siblings
+pass	CommandLine_spec.lua	Tests that the command line functions find their command line by name refuses a name that is no window at all
+pass	CommandLine_spec.lua	Tests that the command line functions find their command line by name with the name of another kind of window refuses every command line function for a label
+pass	CommandLine_spec.lua	Tests that the command line functions find their command line by name with the name of another kind of window refuses every command line function for a scroll box
+pass	CommandLine_spec.lua	Tests that the command line functions find their command line by name with the name of another kind of window refuses every command line function for a text edit
+pass	CommandLine_spec.lua	Tests that the command line functions find their command line by name with the name of another kind of window refuses a mini console that has no command line of its own
+pass	CommandLine_spec.lua	Tests that the command line functions find their command line by name with the name of another kind of window reaches a mini console's own command line by the mini console's name
+pass	CommandLine_spec.lua	Tests that the command line functions find their command line by name takes an empty name, like "main", for the main command line
+pass	CommandLine_spec.lua	Tests that the command line functions find their command line by name leaves the main command line alone when given another one's name
+pass	CommandLine_spec.lua	Tests that the command line functions find their command line by name printCmdLine raises a bad argument #2 ahead of an unknown command line
+pass	CommandLine_spec.lua	Tests that the command line functions find their command line by name appendCmdLine raises a bad argument #2 ahead of an unknown command line
+pass	CommandLine_spec.lua	Tests that the command line functions find their command line by name addCmdLineSuggestion raises a bad argument #2 ahead of an unknown command line
+pass	CommandLine_spec.lua	Tests that the command line functions find their command line by name removeCmdLineSuggestion raises a bad argument #2 ahead of an unknown command line
+pass	CommandLine_spec.lua	Tests that the command line functions find their command line by name addCmdLineBlacklist raises a bad argument #2 ahead of an unknown command line
+pass	CommandLine_spec.lua	Tests that the command line functions find their command line by name removeCmdLineBlacklist raises a bad argument #2 ahead of an unknown command line
+pass	CommandLine_spec.lua	Tests that the command line functions find their command line by name addCommandLineMenuEvent raises a bad argument #2 ahead of an unknown command line
+pass	CommandLine_spec.lua	Tests that the command line functions find their command line by name addCommandLineMenuEvent raises a bad argument #3 ahead of an unknown command line
+pass	CommandLine_spec.lua	Tests that the command line functions find their command line by name removeCommandLineMenuEvent raises a bad argument #2 ahead of an unknown command line
+pass	CommandLine_spec.lua	Tests that the command line functions find their command line by name setSaveCommandHistory raises a bad argument #2 ahead of an unknown command line
+pass	CommandLine_spec.lua	Tests that the command line functions find their command line by name reports history saving turned off for the profile ahead of an unknown command line
 fail	ConsoleClearByName_spec.lua	Tests that clearWindow() finds its console by name checks its argument before it looks for the console
 pass	ConsoleClearByName_spec.lua	Tests that clearWindow() finds its console by name refuses and clears nothing for a name that is no window at all
 fail	ConsoleClearByName_spec.lua	Tests that clearWindow() finds its console by name with the name of another kind of window refuses and clears nothing for a label
@@ -339,7 +339,7 @@ fail	ConsoleFontsByName_spec.lua	Tests that the font functions find their consol
 fail	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name with the main console sets the profile's font by "main", keeping its size
 pass	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name with the main console takes no name for the main console
 fail	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name with the main console takes the largest size it allows for the main console and refuses one past it
-fail	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name with the main console refuses the main console's command line
+pass	ConsoleFontsByName_spec.lua	Tests that the font functions find their console by name with the main console refuses the main console's command line
 pass	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name refuses a name that is no window at all
 fail	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with the name of another kind of window refuses every link and text function for a label
 fail	ConsoleLinksByName_spec.lua	Tests that the link and text functions find their console by name with the name of another kind of window refuses every link and text function for a scroll box
@@ -1823,25 +1823,25 @@ pass	GeyserCommandLine_spec.lua	Tests functionality of Geyser.CommandLine Geyser
 pass	GeyserCommandLine_spec.lua	Tests functionality of Geyser.CommandLine Geyser.CommandLine:new/new2 resolves percentages against its container
 pass	GeyserCommandLine_spec.lua	Tests functionality of Geyser.CommandLine Geyser.CommandLine:new/new2 new2 marks the command line as using add2
 pass	GeyserCommandLine_spec.lua	Tests functionality of Geyser.CommandLine Geyser.CommandLine:new/new2 keeps a new command line of a hidden add2 container hidden
-fail	GeyserCommandLine_spec.lua	Tests functionality of Geyser.CommandLine Geyser.CommandLine:print/append/getText/clear prints text into the command line
-fail	GeyserCommandLine_spec.lua	Tests functionality of Geyser.CommandLine Geyser.CommandLine:print/append/getText/clear replaces what was there on the next print
-fail	GeyserCommandLine_spec.lua	Tests functionality of Geyser.CommandLine Geyser.CommandLine:print/append/getText/clear appends to the text already in the command line
-fail	GeyserCommandLine_spec.lua	Tests functionality of Geyser.CommandLine Geyser.CommandLine:print/append/getText/clear appends into an empty command line
-fail	GeyserCommandLine_spec.lua	Tests functionality of Geyser.CommandLine Geyser.CommandLine:print/append/getText/clear clears the command line
-fail	GeyserCommandLine_spec.lua	Tests functionality of Geyser.CommandLine Geyser.CommandLine:selectText reports success
+pass	GeyserCommandLine_spec.lua	Tests functionality of Geyser.CommandLine Geyser.CommandLine:print/append/getText/clear prints text into the command line
+pass	GeyserCommandLine_spec.lua	Tests functionality of Geyser.CommandLine Geyser.CommandLine:print/append/getText/clear replaces what was there on the next print
+pass	GeyserCommandLine_spec.lua	Tests functionality of Geyser.CommandLine Geyser.CommandLine:print/append/getText/clear appends to the text already in the command line
+pass	GeyserCommandLine_spec.lua	Tests functionality of Geyser.CommandLine Geyser.CommandLine:print/append/getText/clear appends into an empty command line
+pass	GeyserCommandLine_spec.lua	Tests functionality of Geyser.CommandLine Geyser.CommandLine:print/append/getText/clear clears the command line
+pass	GeyserCommandLine_spec.lua	Tests functionality of Geyser.CommandLine Geyser.CommandLine:selectText reports success
 pending	GeyserCommandLine_spec.lua	Tests functionality of Geyser.CommandLine Geyser.CommandLine:selectText selects every character - the selection itself is not readable from Lua and needs a getCmdLineSelection getter
 pass	GeyserCommandLine_spec.lua	Tests functionality of Geyser.CommandLine Geyser.CommandLine:setStyleSheet reuses the remembered stylesheet when called without one
-fail	GeyserCommandLine_spec.lua	Tests functionality of Geyser.CommandLine Geyser.CommandLine:setStyleSheet puts the stylesheet on the widget, not only on the Geyser object
+pass	GeyserCommandLine_spec.lua	Tests functionality of Geyser.CommandLine Geyser.CommandLine:setStyleSheet puts the stylesheet on the widget, not only on the Geyser object
 pass	GeyserCommandLine_spec.lua	Tests functionality of Geyser.CommandLine Geyser.CommandLine:setStyleSheet reapplies the remembered stylesheet to the widget when called without one
 pass	GeyserCommandLine_spec.lua	Tests functionality of Geyser.CommandLine Geyser.CommandLine:setStyleSheet applies a stylesheet given as a constraint to the new widget
-fail	GeyserCommandLine_spec.lua	Tests functionality of Geyser.CommandLine Geyser.CommandLine:setStyleSheet takes the widget's stylesheet away with the widget
+pass	GeyserCommandLine_spec.lua	Tests functionality of Geyser.CommandLine Geyser.CommandLine:setStyleSheet takes the widget's stylesheet away with the widget
 pass	GeyserCommandLine_spec.lua	Tests functionality of Geyser.CommandLine Geyser.CommandLine:setAction/resetAction remembers the action and its arguments, and forgets them again
 pending	GeyserCommandLine_spec.lua	Tests functionality of Geyser.CommandLine Geyser.CommandLine:setAction runs the action when the command line sends its text - no Lua API submits input to a command line, so this needs a functional test
 pass	GeyserCommandLine_spec.lua	Tests functionality of Geyser.CommandLine Geyser.CommandLine geometry and visibility moves and resizes the widget
 pass	GeyserCommandLine_spec.lua	Tests functionality of Geyser.CommandLine Geyser.CommandLine geometry and visibility hides and shows the widget
 pass	GeyserCommandLine_spec.lua	Tests functionality of Geyser.CommandLine Geyser.CommandLine geometry and visibility follows its container when the container moves
 pass	GeyserCommandLine_spec.lua	Tests functionality of Geyser.CommandLine Geyser.CommandLine error paths raises on a constraint it cannot parse, leaving no widget behind
-fail	GeyserCommandLine_spec.lua	Tests functionality of Geyser.CommandLine Geyser.CommandLine error paths raises when printing something that is not text, leaving the text alone
+pass	GeyserCommandLine_spec.lua	Tests functionality of Geyser.CommandLine Geyser.CommandLine error paths raises when printing something that is not text, leaving the text alone
 pass	GeyserCommandLine_spec.lua	Tests functionality of Geyser.CommandLine Geyser.CommandLine:type_delete deletes the widget with the object
 pass	GeyserContainer_spec.lua	Tests functionality of Geyser.Container Geyser.Container:new/new2 generates a name and defaults the type to container
 pass	GeyserContainer_spec.lua	Tests functionality of Geyser.Container Geyser.Container:new/new2 creates a Label at the pixels its fractional geometry rounds to
@@ -2492,14 +2492,14 @@ fail	GeyserMiniConsole_spec.lua	Tests functionality of Geyser.MiniConsole Geyser
 pass	GeyserMiniConsole_spec.lua	Tests functionality of Geyser.MiniConsole Geyser.MiniConsole:setFontSize/getFont reads the font family back out of Mudlet
 pass	GeyserMiniConsole_spec.lua	Tests functionality of Geyser.MiniConsole Geyser.MiniConsole:clear empties the console
 pass	GeyserMiniConsole_spec.lua	Tests functionality of Geyser.MiniConsole Geyser.MiniConsole:type_delete deletes the widget with the object
-fail	GeyserMiniConsole_spec.lua	Tests functionality of Geyser.MiniConsole Geyser.MiniConsole command line enableCommandLine creates a command line the console can read back
-fail	GeyserMiniConsole_spec.lua	Tests functionality of Geyser.MiniConsole Geyser.MiniConsole command line printCmd replaces the command line contents
-fail	GeyserMiniConsole_spec.lua	Tests functionality of Geyser.MiniConsole Geyser.MiniConsole command line appendCmd adds to what is already there
-fail	GeyserMiniConsole_spec.lua	Tests functionality of Geyser.MiniConsole Geyser.MiniConsole command line clearCmd empties the command line
-fail	GeyserMiniConsole_spec.lua	Tests functionality of Geyser.MiniConsole Geyser.MiniConsole command line selectCmdLinetext reports success after selecting the typed text
-fail	GeyserMiniConsole_spec.lua	Tests functionality of Geyser.MiniConsole Geyser.MiniConsole command line selectCmdLinetext accepts the console's own command line
+pass	GeyserMiniConsole_spec.lua	Tests functionality of Geyser.MiniConsole Geyser.MiniConsole command line enableCommandLine creates a command line the console can read back
+pass	GeyserMiniConsole_spec.lua	Tests functionality of Geyser.MiniConsole Geyser.MiniConsole command line printCmd replaces the command line contents
+pass	GeyserMiniConsole_spec.lua	Tests functionality of Geyser.MiniConsole Geyser.MiniConsole command line appendCmd adds to what is already there
+pass	GeyserMiniConsole_spec.lua	Tests functionality of Geyser.MiniConsole Geyser.MiniConsole command line clearCmd empties the command line
+pass	GeyserMiniConsole_spec.lua	Tests functionality of Geyser.MiniConsole Geyser.MiniConsole command line selectCmdLinetext reports success after selecting the typed text
+pass	GeyserMiniConsole_spec.lua	Tests functionality of Geyser.MiniConsole Geyser.MiniConsole command line selectCmdLinetext accepts the console's own command line
 pass	GeyserMiniConsole_spec.lua	Tests functionality of Geyser.MiniConsole Geyser.MiniConsole command line setCmdLineStyleSheet applies the sheet and remembers it
-fail	GeyserMiniConsole_spec.lua	Tests functionality of Geyser.MiniConsole Geyser.MiniConsole command line disableCommandLine hides the command line without discarding what is typed
+pass	GeyserMiniConsole_spec.lua	Tests functionality of Geyser.MiniConsole Geyser.MiniConsole command line disableCommandLine hides the command line without discarding what is typed
 pending	GeyserMiniConsole_spec.lua	Tests functionality of Geyser.MiniConsole Geyser.MiniConsole command line a command line action running on a real return keypress needs GUI automation
 pass	GeyserMiniConsole_spec.lua	Tests functionality of Geyser.MiniConsole Geyser.MiniConsole command line setCmdAction registers the function with the console's command line
 pass	GeyserMiniConsole_spec.lua	Tests functionality of Geyser.MiniConsole Geyser.MiniConsole command line setCmdAction replaces the action rather than adding a second one
@@ -2733,7 +2733,7 @@ pass	GeyserWindow_spec.lua	Tests functionality of Geyser.Window Geyser.Window:se
 pass	GeyserWindow_spec.lua	Tests functionality of Geyser.Window Geyser.Window:setTextFormat/setBold/setUnderline/setItalics sets both colours and all attributes at once
 pass	GeyserWindow_spec.lua	Tests functionality of Geyser.Window Geyser.Window:paste pastes a selection copied from another console
 fail	HostApi_spec.lua	showSentText 'always' shows a command even when the script asked for it not to be
-fail	HostApi_spec.lua	showSentText 'never' hides a command even when the script asked for it to be shown
+pass	HostApi_spec.lua	showSentText 'never' hides a command even when the script asked for it to be shown
 fail	HostApi_spec.lua	setFontSize on the main console changes the size getFontSize reports, and says so with sysSettingChanged
 pass	HostApi_spec.lua	setFontSize on the main console raises no event when the size does not change
 pass	HostApi_spec.lua	openUserWindow docks at the top or bottom by short or long name, in any case
@@ -3134,36 +3134,36 @@ pass	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the globals LuaGloba
 pass	LuaGlobal_spec.lua	Tests LuaGlobal.lua functions Tests the globals LuaGlobal.lua seeds Should record where the Lua library was loaded from
 fail	LuaGlobal_spec.lua	lfs directory objects raise an error when close is called without the object
 fail	LuaGlobal_spec.lua	lfs directory objects still close and stop iterating
-fail	MSP_spec.lua	Tests the sound and music MSP asks for plays the file a SOUND tag names and reports it as a sound
-fail	MSP_spec.lua	Tests the sound and music MSP asks for plays the file a MUSIC tag names as music
-fail	MSP_spec.lua	Tests the sound and music MSP asks for reports the type attribute as the media tag, lowercased
-fail	MSP_spec.lua	Tests the sound and music MSP asks for reports a MUSIC tag's type as the media tag, lowercased
-fail	MSP_spec.lua	Tests the sound and music MSP asks for plays every pass of a music loop count
-fail	MSP_spec.lua	Tests the sound and music MSP asks for leaves music that is already playing alone, by default and for C=1, until C=0 asks for a restart
-fail	MSP_spec.lua	Tests the sound and music MSP asks for reads the attributes given by position rather than by name
-fail	MSP_spec.lua	Tests the sound and music MSP asks for matches a file name with a wildcard in it against the media directory
-fail	MSP_spec.lua	Tests the sound and music MSP asks for matches a single character wildcard as well
-fail	MSP_spec.lua	Tests the sound and music MSP asks for adds .wav to a sound whose name has no extension
-fail	MSP_spec.lua	Tests the sound and music MSP asks for looks for .mid instead when the request is for music
-fail	MSP_spec.lua	Tests the sound and music MSP asks for refuses a file name that climbs out of the media directory
-fail	MSP_spec.lua	Tests the sound and music MSP asks for refuses a file name given as an absolute path
-fail	MSP_spec.lua	Tests the sound and music MSP asks for does nothing for a tag that names no file at all
-fail	MSP_spec.lua	Tests the sound and music MSP asks for plays every pass of a finite loop count
-fail	MSP_spec.lua	Tests the sound and music MSP asks for stops the sound it is playing when the file name is Off
-fail	MSP_spec.lua	Tests the sound and music MSP asks for stops the music it is playing when the file name is Off
-fail	MSP_spec.lua	Tests the sound and music MSP asks for stops only what an Off names when it names a type
-fail	MSP_spec.lua	Tests the sound and music MSP asks for refuses a request that does not outrank what is already playing
-fail	MSP_spec.lua	Tests the sound and music MSP asks for lets a request with a higher priority take over
-fail	MSP_spec.lua	Tests the sound and music MSP asks for brings a priority above the maximum down to it
-fail	MSP_spec.lua	Tests the sound and music MSP asks for plays nothing while the profile has MSP turned off
-fail	MSP_spec.lua	Tests the sound and music MSP asks for keeps what the game started out of the Lua queries
-fail	MSP_spec.lua	Tests the sound and music MSP asks for plays what a !!SOUND or !!MUSIC subnegotiation names, with its type as the tag
-fail	MSP_spec.lua	Tests the sound and music MSP asks for plays every pass of the L= loop count a subnegotiation gives
-fail	MSP_spec.lua	Tests the sound and music MSP asks for refuses a subnegotiation whose P= does not outrank what is already playing
-fail	MSP_spec.lua	Tests the sound and music MSP asks for restarts music already playing only when the subnegotiation gives C=0
-fail	MSP_spec.lua	Tests the sound and music MSP asks for stops the sound a !!SOUND(Off) subnegotiation names
-fail	MSP_spec.lua	Tests the sound and music MSP asks for refuses a !!SOUND subnegotiation whose options do not parse
-fail	MSP_spec.lua	Tests the sound and music MSP asks for takes the url an Off request carries as where later requests fetch from
+pending	MSP_spec.lua	Tests the sound and music MSP asks for plays the file a SOUND tag names and reports it as a sound
+pending	MSP_spec.lua	Tests the sound and music MSP asks for plays the file a MUSIC tag names as music
+pending	MSP_spec.lua	Tests the sound and music MSP asks for reports the type attribute as the media tag, lowercased
+pending	MSP_spec.lua	Tests the sound and music MSP asks for reports a MUSIC tag's type as the media tag, lowercased
+pending	MSP_spec.lua	Tests the sound and music MSP asks for plays every pass of a music loop count
+pending	MSP_spec.lua	Tests the sound and music MSP asks for leaves music that is already playing alone, by default and for C=1, until C=0 asks for a restart
+pending	MSP_spec.lua	Tests the sound and music MSP asks for reads the attributes given by position rather than by name
+pending	MSP_spec.lua	Tests the sound and music MSP asks for matches a file name with a wildcard in it against the media directory
+pending	MSP_spec.lua	Tests the sound and music MSP asks for matches a single character wildcard as well
+pending	MSP_spec.lua	Tests the sound and music MSP asks for adds .wav to a sound whose name has no extension
+pending	MSP_spec.lua	Tests the sound and music MSP asks for looks for .mid instead when the request is for music
+pending	MSP_spec.lua	Tests the sound and music MSP asks for refuses a file name that climbs out of the media directory
+pending	MSP_spec.lua	Tests the sound and music MSP asks for refuses a file name given as an absolute path
+pending	MSP_spec.lua	Tests the sound and music MSP asks for does nothing for a tag that names no file at all
+pending	MSP_spec.lua	Tests the sound and music MSP asks for plays every pass of a finite loop count
+pending	MSP_spec.lua	Tests the sound and music MSP asks for stops the sound it is playing when the file name is Off
+pending	MSP_spec.lua	Tests the sound and music MSP asks for stops the music it is playing when the file name is Off
+pending	MSP_spec.lua	Tests the sound and music MSP asks for stops only what an Off names when it names a type
+pending	MSP_spec.lua	Tests the sound and music MSP asks for refuses a request that does not outrank what is already playing
+pending	MSP_spec.lua	Tests the sound and music MSP asks for lets a request with a higher priority take over
+pending	MSP_spec.lua	Tests the sound and music MSP asks for brings a priority above the maximum down to it
+pending	MSP_spec.lua	Tests the sound and music MSP asks for plays nothing while the profile has MSP turned off
+pending	MSP_spec.lua	Tests the sound and music MSP asks for keeps what the game started out of the Lua queries
+pending	MSP_spec.lua	Tests the sound and music MSP asks for plays what a !!SOUND or !!MUSIC subnegotiation names, with its type as the tag
+pending	MSP_spec.lua	Tests the sound and music MSP asks for plays every pass of the L= loop count a subnegotiation gives
+pending	MSP_spec.lua	Tests the sound and music MSP asks for refuses a subnegotiation whose P= does not outrank what is already playing
+pending	MSP_spec.lua	Tests the sound and music MSP asks for restarts music already playing only when the subnegotiation gives C=0
+pending	MSP_spec.lua	Tests the sound and music MSP asks for stops the sound a !!SOUND(Off) subnegotiation names
+pending	MSP_spec.lua	Tests the sound and music MSP asks for refuses a !!SOUND subnegotiation whose options do not parse
+pending	MSP_spec.lua	Tests the sound and music MSP asks for takes the url an Off request carries as where later requests fetch from
 fail	MXPLinks_spec.lua	Tests the Lua an MXP link runs given "x]]..os.exit()..[[" sends a SEND href as it was given
 fail	MXPLinks_spec.lua	Tests the Lua an MXP link runs given "x]]..os.exit()..[[" sends the text a bare SEND wraps as it was given
 fail	MXPLinks_spec.lua	Tests the Lua an MXP link runs given "x]]..os.exit()..[[" fills &text; in a SEND href with the text as it was given
@@ -3289,7 +3289,7 @@ fail	MXPLinks_spec.lua	Tests the Lua an MXP link runs Tests the address a bare A
 fail	MXPLinks_spec.lua	Tests the Lua an MXP link runs Tests the address a bare A takes from its text leaves an A href with no &text; as it was after a bare A
 fail	MXPLinks_spec.lua	Tests the Lua an MXP link runs Tests the address a bare A takes from its text keeps its text when an A with no address is nested in it
 fail	MXPTags_spec.lua	Tests the tags MXP handles Tests the styling MXP puts on text colours the text a COLOR tag opens
-fail	MXPTags_spec.lua	Tests the tags MXP handles Tests the styling MXP puts on text takes the colour back off at the closing tag
+pass	MXPTags_spec.lua	Tests the tags MXP handles Tests the styling MXP puts on text takes the colour back off at the closing tag
 fail	MXPTags_spec.lua	Tests the tags MXP handles Tests the styling MXP puts on text colours the background a COLOR tag names
 fail	MXPTags_spec.lua	Tests the tags MXP handles Tests the styling MXP puts on text reads the two colours by position as well
 fail	MXPTags_spec.lua	Tests the tags MXP handles Tests the styling MXP puts on text reads a colour name the way Qt does, not the way a script would
@@ -3302,7 +3302,7 @@ fail	MXPTags_spec.lua	Tests the tags MXP handles Tests the styling MXP puts on t
 fail	MXPTags_spec.lua	Tests the tags MXP handles Tests the styling MXP puts on text marks the text an S tag wraps as struck out
 fail	MXPTags_spec.lua	Tests the tags MXP handles Tests the styling MXP puts on text takes the spelled-out names for the same four styles
 fail	MXPTags_spec.lua	Tests the tags MXP handles Tests the styling MXP puts on text keeps a style the game left open running into the next line
-fail	MXPTags_spec.lua	Tests the tags MXP handles Tests the styling MXP puts on text takes a heading tag out of the line without styling it
+pass	MXPTags_spec.lua	Tests the tags MXP handles Tests the styling MXP puts on text takes a heading tag out of the line without styling it
 fail	MXPTags_spec.lua	Tests the tags MXP handles Tests the styling MXP puts on text swallows an IMAGE tag and joins the text around it
 fail	MXPTags_spec.lua	Tests the tags MXP handles Tests the styling MXP puts on text breaks the line where a BR tag is
 fail	MXPTags_spec.lua	Tests the tags MXP handles Tests the commands a SEND tag carries turns the href into a command that sends it
@@ -3314,7 +3314,7 @@ fail	MXPTags_spec.lua	Tests the tags MXP handles Tests the links an A tag makes 
 fail	MXPTags_spec.lua	Tests the tags MXP handles Tests the links an A tag makes opens the address in the browser when clicked
 fail	MXPTags_spec.lua	Tests the tags MXP handles Tests the links an A tag makes takes the address as the first word when it is not named
 fail	MXPTags_spec.lua	Tests the tags MXP handles Tests the links an A tag makes makes a link of the text itself when the tag has no attributes
-fail	MXPTags_spec.lua	Tests the tags MXP handles Tests the links an A tag makes shows the tag as text when it names no address
+pass	MXPTags_spec.lua	Tests the tags MXP handles Tests the links an A tag makes shows the tag as text when it names no address
 fail	MXPTags_spec.lua	Tests the tags MXP handles Tests the links an A tag makes keeps the address "https://example.com/]]..os.exit()--" inside its quotes
 fail	MXPTags_spec.lua	Tests the tags MXP handles Tests the links an A tag makes keeps the address "https://example.com/]=]..os.exit()--" inside its quotes
 fail	MXPTags_spec.lua	Tests the tags MXP handles Tests the links an A tag makes keeps the address "https://example.com/]==]..os.exit()..[==[" inside its quotes
@@ -3326,7 +3326,7 @@ fail	MXPTags_spec.lua	Tests the tags MXP handles Tests the EXPIRE tag takes an E
 fail	MXPTags_spec.lua	Tests the tags MXP handles Tests the EXPIRE tag retires the links tagged with the name it gives, and only those
 fail	MXPTags_spec.lua	Tests the tags MXP handles Tests the EXPIRE tag leaves a link in another group working when it retires a group
 fail	MXPTags_spec.lua	Tests the tags MXP handles Tests the EXPIRE tag reads the name from a NAME attribute as well
-fail	MXPTags_spec.lua	Tests the tags MXP handles Tests the EXPIRE tag shows an EXPIRE that names nothing as text
+pass	MXPTags_spec.lua	Tests the tags MXP handles Tests the EXPIRE tag shows an EXPIRE that names nothing as text
 fail	MXPTags_spec.lua	Tests the tags MXP handles Tests the VAR tag shows the value a VAR tag wraps without the tags
 fail	MXPTags_spec.lua	Tests the tags MXP handles Tests the VAR tag shows the value of a VAR that is being deleted too
 fail	MXPTags_spec.lua	Tests the tags MXP handles Tests the VAR tag shows the value of a VAR that has no name
@@ -3352,7 +3352,7 @@ fail	MXP_spec.lua	Tests MXP handling Tests the text an MXP line is displayed as 
 fail	MXP_spec.lua	Tests MXP handling Tests the text an MXP line is displayed as draws a horizontal rule as wide as the window wraps
 fail	MXP_spec.lua	Tests MXP handling Tests the text an MXP line is displayed as shows a tag an escape sequence cut short as the text it was
 fail	MXP_spec.lua	Tests MXP handling Tests an MXP colour name the client does not know colours the text when it knows the name
-fail	MXP_spec.lua	Tests MXP handling Tests an MXP colour name the client does not know leaves the text the colour it had when it does not know the name
+pass	MXP_spec.lua	Tests MXP handling Tests an MXP colour name the client does not know leaves the text the colour it had when it does not know the name
 fail	MXP_spec.lua	Tests MXP handling Tests an MXP colour name the client does not know does not turn the text black for a colour trigger to match
 fail	MXP_spec.lua	Tests MXP handling Tests output redirected into an MXP frame gives the frame a console of its own
 fail	MXP_spec.lua	Tests MXP handling Tests output redirected into an MXP frame puts the redirected text in the frame and not in the main window
@@ -3366,7 +3366,7 @@ fail	MXP_spec.lua	Tests MXP handling Tests the frames MXP asks for takes the col
 fail	MXP_spec.lua	Tests MXP handling Tests the frames MXP asks for takes rows instead when the frame is along the bottom
 fail	MXP_spec.lua	Tests MXP handling Tests the frames MXP asks for reads a size given in characters as characters
 fail	MXP_spec.lua	Tests MXP handling Tests the frames MXP asks for makes a width given in characters hold that many columns on a proportional font
-fail	MXP_spec.lua	Tests MXP handling Tests the frames MXP asks for leaves a frame that is already open at the size it has
+pass	MXP_spec.lua	Tests MXP handling Tests the frames MXP asks for leaves a frame that is already open at the size it has
 fail	MXP_spec.lua	Tests MXP handling Tests the frames MXP asks for gives an external frame a console without taking main window space
 fail	MXP_spec.lua	Tests MXP handling Tests the frames MXP asks for docks a frame into another as a tab and closes it with its parent
 fail	MXP_spec.lua	Tests MXP handling Tests the frames MXP asks for takes no main window space for a frame placed at a position
@@ -3375,9 +3375,9 @@ fail	MXP_spec.lua	Tests MXP handling Tests the frames MXP asks for closes one ta
 fail	MXP_spec.lua	Tests MXP handling Tests the frames MXP asks for brings the first tab to the front of a frame that already has one nested in it
 fail	MXP_spec.lua	Tests MXP handling Tests the frames MXP asks for shows the tag as text when the frame it names is not there
 fail	MXP_spec.lua	Tests MXP handling Tests the frames MXP asks for says nothing when asked to close a frame that is not there
-fail	MXP_spec.lua	Tests MXP handling Tests the frames MXP asks for refuses a name that is not a plain word
-fail	MXP_spec.lua	Tests MXP handling Tests the frames MXP asks for refuses a frame named like a mini console a script made
-fail	MXP_spec.lua	Tests MXP handling Tests the frames MXP asks for refuses a frame named like a user window a script made
+pass	MXP_spec.lua	Tests MXP handling Tests the frames MXP asks for refuses a name that is not a plain word
+pass	MXP_spec.lua	Tests MXP handling Tests the frames MXP asks for refuses a frame named like a mini console a script made
+pass	MXP_spec.lua	Tests MXP handling Tests the frames MXP asks for refuses a frame named like a user window a script made
 fail	MXP_spec.lua	Tests MXP handling Tests the frames MXP asks for leaves a mini console a script made in a frame's place when the frame closes
 fail	MXP_spec.lua	Tests MXP handling Tests the frames MXP asks for leaves a user window a script made in a frame's place when the frame closes
 fail	MXP_spec.lua	Tests MXP handling Tests the frames MXP asks for stops at twenty frames
@@ -3422,19 +3422,19 @@ fail	MapFileAudit_spec.lua	Tests the audit of a damaged binary map file Tests ar
 fail	MapFileAudit_spec.lua	Tests the audit of a damaged binary map file Tests what a sound map keeps through a save and load lists each room that leads into a room once, whichever kind of exit it uses
 fail	MapFileAudit_spec.lua	Tests the audit of a damaged binary map file Tests what a sound map keeps through a save and load keeps a room's exit stubs and exit locks
 fail	MapFileAudit_spec.lua	Tests the audit of a damaged binary map file Tests what a sound map keeps through a save and load drops a duplicated exit stub or exit lock that the file holds
-fail	MapStyle_spec.lua	Tests the modern 3D mapper's style through setConfig and getConfig names the style in use
-fail	MapStyle_spec.lua	Tests the modern 3D mapper's style through setConfig and getConfig starts a profile on the tiles style
-fail	MapStyle_spec.lua	Tests the modern 3D mapper's style through setConfig and getConfig sets a style that exists
-fail	MapStyle_spec.lua	Tests the modern 3D mapper's style through setConfig and getConfig switches between the tiles and blueprint styles
-fail	MapStyle_spec.lua	Tests the modern 3D mapper's style through setConfig and getConfig switches to the terminal style and back from either of the others
-fail	MapStyle_spec.lua	Tests the modern 3D mapper's style through setConfig and getConfig switches to the transit style and back from each of the others
-fail	MapStyle_spec.lua	Tests the modern 3D mapper's style through setConfig and getConfig switches to the hologram style and back from each of the others
-fail	MapStyle_spec.lua	Tests the modern 3D mapper's style through setConfig and getConfig switches to the inkwash style and back from each of the others
-fail	MapStyle_spec.lua	Tests the modern 3D mapper's style through setConfig and getConfig switches to the diorama style and back from each of the others
-fail	MapStyle_spec.lua	Tests the modern 3D mapper's style through setConfig and getConfig refuses a style that does not exist, naming the ones that do, and keeps the one in use
-fail	MapStyle_spec.lua	Tests the modern 3D mapper's style through setConfig and getConfig matches style names exactly
-fail	MapStyle_spec.lua	Tests the modern 3D mapper's style through setConfig and getConfig is listed among every setting getConfig() reports
-fail	MapStyle_spec.lua	Tests the modern 3D mapper's style through setConfig and getConfig keeps the style while the map widget closes and opens
+pass	MapStyle_spec.lua	Tests the modern 3D mapper's style through setConfig and getConfig names the style in use
+pass	MapStyle_spec.lua	Tests the modern 3D mapper's style through setConfig and getConfig starts a profile on the tiles style
+pass	MapStyle_spec.lua	Tests the modern 3D mapper's style through setConfig and getConfig sets a style that exists
+pass	MapStyle_spec.lua	Tests the modern 3D mapper's style through setConfig and getConfig switches between the tiles and blueprint styles
+pass	MapStyle_spec.lua	Tests the modern 3D mapper's style through setConfig and getConfig switches to the terminal style and back from either of the others
+pass	MapStyle_spec.lua	Tests the modern 3D mapper's style through setConfig and getConfig switches to the transit style and back from each of the others
+pass	MapStyle_spec.lua	Tests the modern 3D mapper's style through setConfig and getConfig switches to the hologram style and back from each of the others
+pass	MapStyle_spec.lua	Tests the modern 3D mapper's style through setConfig and getConfig switches to the inkwash style and back from each of the others
+pass	MapStyle_spec.lua	Tests the modern 3D mapper's style through setConfig and getConfig switches to the diorama style and back from each of the others
+pass	MapStyle_spec.lua	Tests the modern 3D mapper's style through setConfig and getConfig refuses a style that does not exist, naming the ones that do, and keeps the one in use
+pass	MapStyle_spec.lua	Tests the modern 3D mapper's style through setConfig and getConfig matches style names exactly
+pass	MapStyle_spec.lua	Tests the modern 3D mapper's style through setConfig and getConfig is listed among every setting getConfig() reports
+pass	MapStyle_spec.lua	Tests the modern 3D mapper's style through setConfig and getConfig keeps the style while the map widget closes and opens
 fail	MapStyle_spec.lua	Tests the modern 3D mapper's style through setConfig and getConfig saves the terminal style with the profile
 fail	MapStyle_spec.lua	Tests the modern 3D mapper's style through setConfig and getConfig saves the transit style with the profile
 fail	MapStyle_spec.lua	Tests the modern 3D mapper's style through setConfig and getConfig saves the hologram style with the profile
@@ -3852,10 +3852,10 @@ fail	Mapper_spec.lua	Tests the open and closed states of the map widget stops se
 fail	Mapper_spec.lua	Tests the open and closed states of the map widget makes the map window getters agree with setMapWindowTitle
 fail	Mapper_spec.lua	Tests the open and closed states of the map widget hands the widget back on reopen
 fail	Mapper_spec.lua	Tests the open and closed states of the map widget reopens from every docking position
-fail	Mapper_spec.lua	Tests the open and closed states of the map widget docks the map at a usable size in each docking area
-fail	Mapper_spec.lua	Tests the open and closed states of the map widget docks the map at a usable size where other docks were
-fail	Mapper_spec.lua	Tests the open and closed states of the map widget docks the map at a usable size along the top where it was squeezed before
-fail	Mapper_spec.lua	Tests the open and closed states of the map widget docks the map at a usable size when moved and hidden before it was laid out
+pending	Mapper_spec.lua	Tests the open and closed states of the map widget docks the map at a usable size in each docking area
+pending	Mapper_spec.lua	Tests the open and closed states of the map widget docks the map at a usable size where other docks were
+pending	Mapper_spec.lua	Tests the open and closed states of the map widget docks the map at a usable size along the top where it was squeezed before
+pending	Mapper_spec.lua	Tests the open and closed states of the map widget docks the map at a usable size when moved and hidden before it was laid out
 error	Mapper_spec.lua	Tests the open and closed states of the map widget docks the map at a usable size with a saved window layout (describe body)
 fail	Mapper_spec.lua	Tests the open and closed states of the map widget lets moveMapWidget and resizeMapWidget reopen a closed widget
 pending	Mapper_spec.lua	Tests the open and closed states of the map widget the map dock's title bar close button leaves the map window functions reporting no map window - needs GUI automation
@@ -4006,8 +4006,8 @@ fail	Mapper_spec.lua	Tests saveJsonMap and loadJsonMap Tests pathfinding in a ma
 fail	Mapper_spec.lua	Tests saveJsonMap and loadJsonMap Tests environments 257 to 272 in a map read by loadJsonMap keeps the profile's colours rather than the ones the file holds
 fail	Mapper_spec.lua	Tests saveJsonMap and loadJsonMap Tests environments 257 to 272 in a map read by loadJsonMap keeps the profile's colours when the file has no custom environment colours
 fail	Mapper_spec.lua	Tests the profile colour set behind setCustomEnvColor holds each of the sixteen colours where a wiped map picks it up again
-fail	Mapper_spec.lua	Tests the app-wide mapper options in getConfig and setConfig round-trips showUpperLowerLevels
-fail	Mapper_spec.lua	Tests the app-wide mapper options in getConfig and setConfig round-trips mapStitchAreas, which is on unless turned off
+pass	Mapper_spec.lua	Tests the app-wide mapper options in getConfig and setConfig round-trips showUpperLowerLevels
+pass	Mapper_spec.lua	Tests the app-wide mapper options in getConfig and setConfig round-trips mapStitchAreas, which is on unless turned off
 fail	Mapper_spec.lua	Tests closing another profile that opened a map widget survives the main window being activated again after the close
 fail	Mapper_spec.lua	Tests hiding the mapper's built-in context menu items should list nothing as hidden to begin with
 fail	Mapper_spec.lua	Tests hiding the mapper's built-in context menu items should list hidden items in alphabetical order
@@ -4270,8 +4270,8 @@ fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Te
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getSubsystemMemoryStats counts the main console's buffer lines
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getModulePath should return nil+msg for a module that does not exist
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getModulePriority should return nil+msg for a module that does not exist
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getCommandSeparator returns the separator the profile splits commands on
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getCommandSeparator returns the separator that actually splits a command
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getCommandSeparator returns the separator the profile splits commands on
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getCommandSeparator returns the separator that actually splits a command
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getEpoch gives the seconds since the epoch, whatever the local time zone
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getTime raises a Lua error when the first argument is not a boolean
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getTime raises a Lua error when the format is not a string
@@ -4302,14 +4302,14 @@ fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Te
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile description accessors Tests the functionality of clearProfileInformation refuses a profile that does not exist
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile description accessors Tests the functionality of clearProfileInformation refuses a game Mudlet ships with that has no profile of its own
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile description accessors Tests the functionality of clearProfileInformation puts back the description a bundled game ships with
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the command history saving accessors Tests the functionality of getSaveCommandHistory returns nil+msg for a command line that does not exist
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the command history saving accessors Tests the functionality of getSaveCommandHistory answers for the main command line when not told which one
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the command history saving accessors Tests the functionality of setSaveCommandHistory raises a Lua error when the argument is neither a name nor a boolean
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the command history saving accessors Tests the functionality of setSaveCommandHistory turns saving on when told which command line, or none at all, but not whether to
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the command history saving accessors Tests the functionality of setSaveCommandHistory turns saving on for the command line it is named, and no other
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the command history saving accessors Tests the functionality of setSaveCommandHistory returns nil+msg for a command line that does not exist
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the command history saving accessors Tests the functionality of setSaveCommandHistory round-trips through getSaveCommandHistory
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the command history saving accessors Tests the functionality of setSaveCommandHistory is refused, and the getter reports off, while the profile has history saving turned off
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the command history saving accessors Tests the functionality of getSaveCommandHistory returns nil+msg for a command line that does not exist
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the command history saving accessors Tests the functionality of getSaveCommandHistory answers for the main command line when not told which one
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the command history saving accessors Tests the functionality of setSaveCommandHistory raises a Lua error when the argument is neither a name nor a boolean
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the command history saving accessors Tests the functionality of setSaveCommandHistory turns saving on when told which command line, or none at all, but not whether to
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the command history saving accessors Tests the functionality of setSaveCommandHistory turns saving on for the command line it is named, and no other
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the command history saving accessors Tests the functionality of setSaveCommandHistory returns nil+msg for a command line that does not exist
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the command history saving accessors Tests the functionality of setSaveCommandHistory round-trips through getSaveCommandHistory
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the command history saving accessors Tests the functionality of setSaveCommandHistory is refused, and the getter reports off, while the profile has history saving turned off
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the command history saving accessors Tests that the command line settings reach the profile's profile.ini gives each command line its own history file and writes the mapping out within one pass of the event loop
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the command history saving accessors Tests that the command line settings reach the profile's profile.ini writes a changed history saving setting out with the end of session save
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the command history saving accessors Tests that an end of session save writes the command line histories writes the main command line's history file out again
@@ -4488,9 +4488,9 @@ fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Te
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functions whose effect needs a desktop or a person Tests the functionality of holdingModifiers raises a Lua error when the modifier is not a number
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functions whose effect needs a desktop or a person Tests the functionality of showHandlerError raises a Lua error when called with no arguments
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functions whose effect needs a desktop or a person Tests the functionality of showHandlerError raises a Lua error when given no error message
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functions whose effect needs a desktop or a person Tests the functionality of clearCmdLineBlacklist returns nil+msg for a command line that does not exist
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functions whose effect needs a desktop or a person Tests the functionality of clearCmdLineBlacklist returns nothing for the main command line
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functions whose effect needs a desktop or a person Tests the functionality of clearCmdLineBlacklist still reads the command line name when something trails it
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functions whose effect needs a desktop or a person Tests the functionality of clearCmdLineBlacklist returns nil+msg for a command line that does not exist
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functions whose effect needs a desktop or a person Tests the functionality of clearCmdLineBlacklist returns nothing for the main command line
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functions whose effect needs a desktop or a person Tests the functionality of clearCmdLineBlacklist still reads the command line name when something trails it
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functions whose effect needs a desktop or a person Tests the functionality of showUnzipProgress says it does nothing, having been removed
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category The Miscallaneous specs clean up after themselves leaves no file or folder of its own behind
 fail	MoveCursorPastEnd_spec.lua	moveCursor() past the end of a line on a mini console is accepted and leaves the line unchanged
@@ -4582,7 +4582,7 @@ fail	MudletObjectsApi_spec.lua	Mudlet object API edges stopwatch argument handli
 fail	MudletObjectsApi_spec.lua	Mudlet object API edges stopwatch argument handling resetStopWatch resolves a stopwatch by name
 pass	MudletObjectsApi_spec.lua	Mudlet object API edges stopwatch argument handling stopStopWatch reports an unknown numeric id
 pass	MudletObjectsApi_spec.lua	Mudlet object API edges stopwatch argument handling setStopWatchName rejects a non-string new name
-fail	MudletObjectsApi_spec.lua	Mudlet object API edges command line names an empty command line name addresses the main command line
+pass	MudletObjectsApi_spec.lua	Mudlet object API edges command line names an empty command line name addresses the main command line
 fail	MxpParsing_spec.lua	Tests how MXP reads the tags a game sends Tests reading a tag's attributes reads tag and attribute names in any case
 fail	MxpParsing_spec.lua	Tests how MXP reads the tags a game sends Tests reading a tag's attributes keeps the spaces inside a single-quoted value
 fail	MxpParsing_spec.lua	Tests how MXP reads the tags a game sends Tests reading a tag's attributes does not end the tag at a > inside a quoted value
@@ -5004,55 +5004,55 @@ error	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family the ex
 fail	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family the empty name finds nothing when every stopwatch has a name
 fail	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family the empty name reaches the one unnamed stopwatch
 fail	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family getStopWatches reports name, running, persistent and elapsed time for each stopwatch
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips returns a table of the current configuration when called with no arguments
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips answers true from the table form when every key was applied
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips names each refused key from the table form and still applies the rest
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips returns a table of the current configuration when called with no arguments
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips answers true from the table form when every key was applied
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips names each refused key from the table form and still applies the rest
 fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips raises for a key of the wrong type from the table form, as the scalar form does
 fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips hands back an applied key's warning from the table form, even when another key failed
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips answers true when handed back a getConfig() snapshot
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips names a getConfig()-only key asked for at another value from the table form
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips names the key from the table form when only the value asked for contains it
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips is not stopped by a script's getConfig() that raises
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips names an unknown experiment from the table form
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips includes the IRC and the CHARSET/NEW-ENVIRON keys in the table
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips restores the IRC server settings from a getConfig() snapshot
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips round-trips every boolean configuration option
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips round-trips the showSentText enum without losing the mode
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips round-trips the 2D map room symbol font
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips round-trips the 2D map room symbol scaling factor
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips round-trips the only-use-selected symbol font flag
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips answers true when handed back a getConfig() snapshot
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips names a getConfig()-only key asked for at another value from the table form
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips names the key from the table form when only the value asked for contains it
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips is not stopped by a script's getConfig() that raises
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips names an unknown experiment from the table form
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips includes the IRC and the CHARSET/NEW-ENVIRON keys in the table
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips restores the IRC server settings from a getConfig() snapshot
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips round-trips every boolean configuration option
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips round-trips the showSentText enum without losing the mode
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips round-trips the 2D map room symbol font
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips round-trips the 2D map room symbol scaling factor
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips round-trips the only-use-selected symbol font flag
 fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips warns when the chosen symbol font cannot draw a symbol the map uses
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips round-trips the string enum options
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips the map keys with the mapper open round-trips mapExitSize
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips round-trips the string enum options
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips the map keys with the mapper open round-trips mapExitSize
 fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips the map keys with the mapper open shows and hides a map info contributor by name
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips the map keys with the mapper open mapInfoColor round-trips a colour with and without its alpha
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips the map keys with the mapper open mapInfoColor refuses anything that is not a table
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips the map keys with the mapper open mapInfoColor names the component that is missing
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips the map keys with the mapper open mapInfoColor names the component that is out of range
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips refuses a mapSymbolFont that is only whitespace
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips the map keys with the mapper open mapInfoColor round-trips a colour with and without its alpha
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips the map keys with the mapper open mapInfoColor refuses anything that is not a table
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips the map keys with the mapper open mapInfoColor names the component that is missing
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips the map keys with the mapper open mapInfoColor names the component that is out of range
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips refuses a mapSymbolFont that is only whitespace
 pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips errors on a wrongly typed value for a boolean option
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips rejects an invalid string for an enum option
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips starts mapperButton on default each session and keeps the last good mode on a bad value
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips round-trips commandLineHistorySaveSize (numeric option)
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips refuses a commandLineHistorySaveSize below 0 or above 1000000
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips round-trips mapRoomSize in the unit setConfig takes
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips refuses a mapRoomSize below 1
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips validates the undoServerWrapWidth range when the option exists
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips round-trips a mapExitSize that is not a whole number
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips rejects an invalid string for an enum option
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips starts mapperButton on default each session and keeps the last good mode on a bad value
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips round-trips commandLineHistorySaveSize (numeric option)
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips refuses a commandLineHistorySaveSize below 0 or above 1000000
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips round-trips mapRoomSize in the unit setConfig takes
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips refuses a mapRoomSize below 1
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips validates the undoServerWrapWidth range when the option exists
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips round-trips a mapExitSize that is not a whole number
 fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips rejects a mapExitSize that is not a finite number of at least 1
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips returns nil and a message for an unknown key
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips setConfig returns nil and a message for an unknown key
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips getConfig and setConfig reject an empty key
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips setConfig applies a table of options in one call
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips getConfig returns a keyed table when given a list of keys
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips keeps enableCHARSET the exact inverse of specialForceCharsetNegotiationOff
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips keeps enableNEWENVIRON the exact inverse of forceNewEnvironNegotiationOff
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips takes showSentText as a boolean, which is the legacy spelling of two of the modes
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips refuses a showSentText mode it does not have, and leaves the mode alone
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips names blankLinesBehaviour and what it accepts when refusing a value, and changes nothing
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips names controlCharacterHandling and what it accepts when refusing a value, and changes nothing
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips names ambiguousEAsianWidthCharacters and what it accepts when refusing a value, and changes nothing
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips names caretShortcut and what it accepts when refusing a value, and changes nothing
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips returns nil and a message for an unknown key
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips setConfig returns nil and a message for an unknown key
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips getConfig and setConfig reject an empty key
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips setConfig applies a table of options in one call
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips getConfig returns a keyed table when given a list of keys
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips keeps enableCHARSET the exact inverse of specialForceCharsetNegotiationOff
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips keeps enableNEWENVIRON the exact inverse of forceNewEnvironNegotiationOff
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips takes showSentText as a boolean, which is the legacy spelling of two of the modes
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips refuses a showSentText mode it does not have, and leaves the mode alone
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips names blankLinesBehaviour and what it accepts when refusing a value, and changes nothing
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips names controlCharacterHandling and what it accepts when refusing a value, and changes nothing
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips names ambiguousEAsianWidthCharacters and what it accepts when refusing a value, and changes nothing
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips names caretShortcut and what it accepts when refusing a value, and changes nothing
 fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips sysSettingChanged raises once when muteMediaAPI changes, and not when it is set to what it holds
 fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips sysSettingChanged raises once when muteMediaGame changes, and not when it is set to what it holds
 fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips sysSettingChanged raises once when compactInputLine changes, and not when it is set to what it holds
@@ -5062,17 +5062,17 @@ fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig roun
 fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips sysSettingChanged raises once when accessibleLabels changes, and not when it is set to what it holds
 fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips sysSettingChanged raises once when announceIncomingText changes, and not when it is set to what it holds
 fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips sysSettingChanged lets a handler write the opposite value back without looping
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips experiment keys lists the experiments this build knows
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips experiment keys reports an unknown experiment as off rather than refusing to read it
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips experiment keys refuses to enable an experiment that is not on the list
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips experiment keys lists the experiments this build knows
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips experiment keys reports an unknown experiment as off rather than refusing to read it
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips experiment keys refuses to enable an experiment that is not on the list
 fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips experiment keys lets at most one experiment in a group be active at a time
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips experiment keys lists the experiments sorted, so a group's members sit together
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips experiment keys lets experiments outside a shared group be on together
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips IRC keys answers every IRC key with the documented type
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips IRC keys round-trips the IRC connection settings
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips IRC keys round-trips a space separated channel list
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips IRC keys refuses a port outside 1 to 65535 and keeps the stored one
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips IRC keys refuses an empty host or nick name and keeps the stored one
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips experiment keys lists the experiments sorted, so a group's members sit together
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips experiment keys lets experiments outside a shared group be on together
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips IRC keys answers every IRC key with the documented type
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips IRC keys round-trips the IRC connection settings
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips IRC keys round-trips a space separated channel list
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips IRC keys refuses a port outside 1 to 65535 and keeps the stored one
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips IRC keys refuses an empty host or nick name and keeps the stored one
 fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips IRC keys refuses a host name holding a space or a line break and keeps the stored one
 fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips IRC keys refuses a channel list with a name that is not a channel
 fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips IRC keys reads past a stored channel name no writer takes any more
@@ -6452,7 +6452,7 @@ fail	Telnet_spec.lua	MXP auto-detection from the mode switch escape does not joi
 fail	Telnet_spec.lua	MXP auto-detection from the mode switch escape ignores a mode number MXP does not define
 fail	Telnet_spec.lua	MXP auto-detection from the mode switch escape ignores an escape that is not a control sequence introducer
 fail	Telnet_spec.lua	MXP auto-detection from the mode switch escape ignores SGR sequences and a bracket that is not part of an escape
-fail	Telnet_spec.lua	MXP auto-detection from the mode switch escape does not join a read to one from before a connection
+pending	Telnet_spec.lua	MXP auto-detection from the mode switch escape does not join a read to one from before a connection
 fail	Telnet_spec.lua	MXP re-initialisation of a forced processor re-locks it secure from a switch split between two reads
 fail	Telnet_spec.lua	MXP re-initialisation of a forced processor re-locks it secure from a switch in a prompt
 fail	Telnet_spec.lua	MXP re-initialisation of a forced processor re-locks it secure from a switch split between a read and a prompt
@@ -6894,10 +6894,10 @@ fail	Trigger_spec.lua	Trigger processing capture globals a script may never read
 fail	Trigger_spec.lua	Trigger processing capture globals a script may never read the handlers once the metatable is handed out come off the globals metatable at the next line
 pass	Trigger_spec.lua	Trigger processing capture globals a script may never read the handlers once the metatable is handed out stay off when that metatable is put back on the globals table
 pass	Trigger_spec.lua	Trigger processing capture globals a script may never read the handlers once the metatable is handed out leave a handler a package put there alone
-fail	Trigger_spec.lua	Trigger processing capture globals a script may never read the lazyCaptureGlobals setting is on by default
+pass	Trigger_spec.lua	Trigger processing capture globals a script may never read the lazyCaptureGlobals setting is on by default
 fail	Trigger_spec.lua	Trigger processing capture globals a script may never read the lazyCaptureGlobals setting sets matches, multimatches and line up front when switched off
-fail	Trigger_spec.lua	Trigger processing capture globals a script may never read the lazyCaptureGlobals setting takes Mudlet's handlers off the globals metatable when switched off
-fail	Trigger_spec.lua	Trigger processing capture globals a script may never read the lazyCaptureGlobals setting hands a fire what it is owed when switched off during it
+pass	Trigger_spec.lua	Trigger processing capture globals a script may never read the lazyCaptureGlobals setting takes Mudlet's handlers off the globals metatable when switched off
+pass	Trigger_spec.lua	Trigger processing capture globals a script may never read the lazyCaptureGlobals setting hands a fire what it is owed when switched off during it
 fail	Trigger_spec.lua	Trigger processing capture globals a script may never read the lazyCaptureGlobals setting leaves them out again once switched back on
 pass	Trigger_spec.lua	Trigger processing capture globals a script may never read a metatable a script put on the globals table and kept hands a fire its matches after the script changes it mid-fire
 pass	Trigger_spec.lua	Trigger processing capture globals a script may never read a metatable a script put on the globals table and kept hands a script the line after it changes the metatable between lines
@@ -7300,12 +7300,12 @@ pass	UI_spec.lua	Window and label state mouse events addMouseEvent refuses a nam
 pass	UI_spec.lua	Window and label state mouse events removeMouseEvent drops the entry
 pass	UI_spec.lua	Window and label state mouse events removeMouseEvent refuses an event that is not registered
 pass	UI_spec.lua	Window and label state command line menu events and visibility a menu event added to the main command line can be removed again
-fail	UI_spec.lua	Window and label state command line menu events and visibility removing a menu event twice reports nil and a message
+pass	UI_spec.lua	Window and label state command line menu events and visibility removing a menu event twice reports nil and a message
 pass	UI_spec.lua	Window and label state command line menu events and visibility a menu event can be added to a named command line
-fail	UI_spec.lua	Window and label state command line menu events and visibility addCommandLineMenuEvent reports an unknown command line
+pass	UI_spec.lua	Window and label state command line menu events and visibility addCommandLineMenuEvent reports an unknown command line
 fail	UI_spec.lua	Window and label state command line menu events and visibility disableCommandLine hides a command line and enableCommandLine shows it
-fail	UI_spec.lua	Window and label state command line menu events and visibility the main command line cannot be enabled or disabled
-fail	UI_spec.lua	Window and label state command line menu events and visibility enableCommandLine reports an unknown command line
+pass	UI_spec.lua	Window and label state command line menu events and visibility the main command line cannot be enabled or disabled
+pass	UI_spec.lua	Window and label state command line menu events and visibility enableCommandLine reports an unknown command line
 pass	UI_spec.lua	Window and label state setTextFormat sets the colours and attributes of following output
 pass	UI_spec.lua	Window and label state setTextFormat clamps colour components above 255
 pass	UI_spec.lua	Window and label state setTextFormat sets the optional strikeout, overline and reverse attributes
@@ -7364,10 +7364,10 @@ fail	UI_spec.lua	Widget state getters getUserWindowStyleSheet rejects an empty n
 pass	UI_spec.lua	Widget state getters getUserWindowStyleSheet errors when called without a name
 pass	UI_spec.lua	Widget state getters getCmdLineStyleSheet returns the stylesheet set on a created command line
 pass	UI_spec.lua	Widget state getters getCmdLineStyleSheet round-trips an updated stylesheet
-fail	UI_spec.lua	Widget state getters getCmdLineStyleSheet defaults to the main command line when given no name or nil
-fail	UI_spec.lua	Widget state getters getCmdLineStyleSheet does not give a command line the style sheet of a deleted one it shares a name with
+pass	UI_spec.lua	Widget state getters getCmdLineStyleSheet defaults to the main command line when given no name or nil
+pass	UI_spec.lua	Widget state getters getCmdLineStyleSheet does not give a command line the style sheet of a deleted one it shares a name with
 fail	UI_spec.lua	Widget state getters getCmdLineStyleSheet reports the style sheet a mini console's command line is born with
-fail	UI_spec.lua	Widget state getters getCmdLineStyleSheet returns nil and a message naming an unknown command line
+pass	UI_spec.lua	Widget state getters getCmdLineStyleSheet returns nil and a message naming an unknown command line
 pass	UI_spec.lua	Widget state getters getLabelToolTip returns the tooltip set by setLabelToolTip
 pass	UI_spec.lua	Widget state getters getLabelToolTip keeps the text when a display duration is given
 pass	UI_spec.lua	Widget state getters getLabelToolTip round-trips a multi-byte tooltip unchanged
@@ -7403,18 +7403,18 @@ fail	UI_spec.lua	Widget state getters map widget getters getMapWindowTitle repor
 fail	UI_spec.lua	Widget state getters map widget getters getMapWidgetGeometry reflects resizeMapWidget
 fail	UI_spec.lua	Widget state getters map widget getters getMapWidgetGeometry reflects moveMapWidget
 fail	UI_spec.lua	Widget state getters map widget getters getMapWidgetGeometry returns exactly four values
-fail	UI_spec.lua	Command line argument handling addCmdLineSuggestion reports its missing argument as #1
-fail	UI_spec.lua	Command line argument handling appendCmdLine reports its missing argument as #1
-fail	UI_spec.lua	Command line argument handling removeCmdLineSuggestion reports its missing argument as #1
-fail	UI_spec.lua	Command line argument handling printCmdLine reports its missing argument as #1
+pass	UI_spec.lua	Command line argument handling addCmdLineSuggestion reports its missing argument as #1
+pass	UI_spec.lua	Command line argument handling appendCmdLine reports its missing argument as #1
+pass	UI_spec.lua	Command line argument handling removeCmdLineSuggestion reports its missing argument as #1
+pass	UI_spec.lua	Command line argument handling printCmdLine reports its missing argument as #1
 pass	UI_spec.lua	Command line argument handling setCmdLineStyleSheet reports its missing argument as #1
-fail	UI_spec.lua	Command line argument handling addCmdLineBlacklist reports its missing argument as #1
-fail	UI_spec.lua	Command line argument handling removeCmdLineBlacklist reports its missing argument as #1
-fail	UI_spec.lua	Command line argument handling printCmdLine with no arguments does not print unrelated stack data
-fail	UI_spec.lua	Command line argument handling appendCmdLine with no arguments does not append unrelated stack data
-fail	UI_spec.lua	Command line argument handling setCmdLineStyleSheet with no arguments does not apply unrelated stack data
-fail	UI_spec.lua	Command line argument handling selectCmdLineText returns true for the main command line
-fail	UI_spec.lua	Command line argument handling selectCmdLineText returns true for a named command line
+pass	UI_spec.lua	Command line argument handling addCmdLineBlacklist reports its missing argument as #1
+pass	UI_spec.lua	Command line argument handling removeCmdLineBlacklist reports its missing argument as #1
+pass	UI_spec.lua	Command line argument handling printCmdLine with no arguments does not print unrelated stack data
+pass	UI_spec.lua	Command line argument handling appendCmdLine with no arguments does not append unrelated stack data
+pass	UI_spec.lua	Command line argument handling setCmdLineStyleSheet with no arguments does not apply unrelated stack data
+pass	UI_spec.lua	Command line argument handling selectCmdLineText returns true for the main command line
+pass	UI_spec.lua	Command line argument handling selectCmdLineText returns true for a named command line
 pass	UI_spec.lua	Command line argument handling selectCmdLineText returns nil and a message naming an unknown command line
 fail	UI_spec.lua	Label movies setMovie returns true and registers the gif with the profile
 fail	UI_spec.lua	Label movies setMovie takes the label's text away
@@ -7544,11 +7544,11 @@ pass	UI_spec.lua	Command line actions and suggestions resetCmdLineAction returns
 pass	UI_spec.lua	Command line actions and suggestions resetCmdLineAction returns nil and a message naming a command line that is not there
 fail	UI_spec.lua	Command line actions and suggestions resetCmdLineAction returns nil and a message for an empty command line name
 fail	UI_spec.lua	Command line actions and suggestions resetCmdLineAction hard-errors on a non-string command line name
-fail	UI_spec.lua	Command line actions and suggestions clearCmdLineSuggestions returns nothing at all for the main command line
-fail	UI_spec.lua	Command line actions and suggestions clearCmdLineSuggestions returns nothing at all for a named command line
-fail	UI_spec.lua	Command line actions and suggestions clearCmdLineSuggestions returns nil and a message naming a command line that is not there
-fail	UI_spec.lua	Command line actions and suggestions clearCmdLineSuggestions still reads the command line name when something trails it
-fail	UI_spec.lua	Command line actions and suggestions clearCmdLineSuggestions hard-errors on a non-string command line name
+pass	UI_spec.lua	Command line actions and suggestions clearCmdLineSuggestions returns nothing at all for the main command line
+pass	UI_spec.lua	Command line actions and suggestions clearCmdLineSuggestions returns nothing at all for a named command line
+pass	UI_spec.lua	Command line actions and suggestions clearCmdLineSuggestions returns nil and a message naming a command line that is not there
+pass	UI_spec.lua	Command line actions and suggestions clearCmdLineSuggestions still reads the command line name when something trails it
+pass	UI_spec.lua	Command line actions and suggestions clearCmdLineSuggestions hard-errors on a non-string command line name
 pending	UI_spec.lua	Command line actions and suggestions clearCmdLineSuggestions checking that the suggestion list is really empty
 pass	UI_spec.lua	setPopup returns true for matching command and hint tables
 pass	UI_spec.lua	setPopup accepts one extra hint for the popup's own title
@@ -7576,9 +7576,9 @@ pass	UI_spec.lua	sysWindowOverflowEvent says nothing while the console is still 
 fail	UI_spec.lua	sysWindowOverflowEvent names the console and how many lines are past the bottom of it
 fail	UI_spec.lua	sysWindowOverflowEvent goes quiet again when the console is allowed to scroll once more
 pass	UI_spec.lua	sysWindowOverflowEvent never fires for the main window, which cannot be told to stop scrolling
-fail	UI_spec.lua	A user window driven from Lua takes a command line of its own that the command line functions then drive
-fail	UI_spec.lua	A user window driven from Lua leaves the main command line alone while it has one of its own
-fail	UI_spec.lua	A user window driven from Lua holds a miniconsole that can take a command line of its own
+pass	UI_spec.lua	A user window driven from Lua takes a command line of its own that the command line functions then drive
+pass	UI_spec.lua	A user window driven from Lua leaves the main command line alone while it has one of its own
+pass	UI_spec.lua	A user window driven from Lua holds a miniconsole that can take a command line of its own
 fail	UI_spec.lua	A user window driven from Lua announces sysWindowOverflowEvent when it is not allowed to scroll
 pass	UI_spec.lua	A user window driven from Lua is emptied by clearUserWindow
 pass	UI_spec.lua	A user window driven from Lua is hidden by closeUserWindow and comes back with showWindow
@@ -7650,11 +7650,11 @@ fail	WrapIndentBounds_spec.lua	Wrap indents with a negative value leaves the pre
 pass	WrapWidth_spec.lua	Tests wrapping of lines that hold wide characters keeps a line of wide characters that fits the width whole
 fail	WrapWidth_spec.lua	Tests wrapping of lines that hold wide characters breaks a line of wide characters at the wrap column
 pass	WrapWidth_spec.lua	Tests wrapping of lines that hold wide characters splits a short line of wide characters at a line feed inserted into it
-fail	zz_Mapper3DView_spec.lua	Tests the modern 3D mapper surviving context rebuilds floats, redocks and switches back to the classic view
+pass	zz_Mapper3DView_spec.lua	Tests the modern 3D mapper surviving context rebuilds floats, redocks and switches back to the classic view
 fail	zz_Mapper3DView_spec.lua	Tests the 3D map perspective functions with the modern 3D view showing both are accepted while the modern 3D view shows, and refused for the classic view
 fail	zz_Mapper3DView_spec.lua	Tests the 3D map perspective functions with the modern 3D view showing setMapZoom keeps its contract while the modern 3D view shows
 fail	zz_Mapper3DView_spec.lua	Tests the 3D map perspective functions with the modern 3D view showing paints rooms with a symbol, a highlight and a border, in and out of grid mode
-fail	zz_Mapper3DView_spec.lua	Tests show3dMapView with the mapper hidden reads back the mode the hidden mapper will reopen in
+pass	zz_Mapper3DView_spec.lua	Tests show3dMapView with the mapper hidden reads back the mode the hidden mapper will reopen in
 fail	zz_Mapper3DView_spec.lua	Tests the blueprint style on an area spread over several levels paints a multi-level area in blueprint and switches back to tiles
 fail	zz_MapperAreaGraph_spec.lua	Tests the area graph and its world layout has an area per area and a link per pair of areas joined by exits
 fail	zz_MapperAreaGraph_spec.lua	Tests the area graph and its world layout lays the same map out the same way every time
