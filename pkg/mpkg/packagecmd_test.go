@@ -82,6 +82,7 @@ func TestParsePackageArgs(t *testing.T) {
 		{in: "-w", err: "-w needs a value"},
 		{in: "-z", err: "unknown option"},
 		{in: "frobnicate x", err: "unknown subcommand"},
+		{in: "-r den -e foo", err: "managed on the relay itself"},
 	} {
 		got, err := parsePackageArgs(c.in)
 		if c.err != "" {
@@ -295,7 +296,7 @@ func TestPackageClientWide(t *testing.T) {
 // extHost is a client's extensions.
 type extHost struct{ switched []string }
 
-func (e *extHost) Extensions(string) []ExtInfo         { return []ExtInfo{{ID: "cmcp-0.2", Global: true}} }
+func (e *extHost) Extensions(string) []ExtInfo          { return []ExtInfo{{ID: "cmcp-0.2", Global: true}} }
 func (e *extHost) ReloadExtension(string, string) error { return nil }
 func (e *extHost) ExtensionSwitched(w, id string, on bool) {
 	e.switched = append(e.switched, w+"/"+id+map[bool]string{true: "+", false: "-"}[on])

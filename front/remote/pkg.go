@@ -2,42 +2,25 @@
 
 package remote
 
-// pkg.go: the ext.head feature pkg, package management over the link (docs/design/05-forwarding.md,
-// "Packages over the link"). A world attached from another engine runs its scripts there (ruling
-// R7: scripts run where the session is held), so its packages must be installed there too: a
-// display asks the engine with pkg.req (list, info, install, enable, disable, reload, uninstall,
-// update, repo, repoicon), the engine's package manager (pkg/mpkg) does the work for that world
-// and answers pkg.res. An install's consent question goes to the display that asked (pkg.ask,
-// answered with pkg.answer); a file dropped on the display travels first, in pkg.put chunks
-// (size-capped, sha256-checked). Every display hears pkg.changed when a world's packages change,
-// whoever changed them (a display, or /package typed on the engine).
-//
-// The library (docs/design/25 5.3, phase D): one library of packages per engine, activated per
-// world or client-wide. pkg.req gains library, activate, deactivate, order, suspend, resume,
-// needs, grants, revoke, settings, scope, autoadd and exclude. Adopting a package another world's
-// game delivered, and running one client-wide, are decided by the rendering client (it shows the
-// adoption notice, PkgLibItem.Notice, and the client-level prompt); the engine only carries out
-// what it is asked. pkg.changed carries library: true when the library or a client-wide
-// activation changed.
-//
-// Permissions (PkgRole): reading is for every role; changing one world's packages (and uploads
-// and answers) needs operator; anything client-wide on the engine (a client-wide activation or
-// its excluded worlds, scope to global, installing into the library or client-wide, uninstalling
-// everywhere, suspending, auto-add rules, the needs override for every world) needs admin (D9).
+// pkg.go: the ext.head feature pkg: what a relay's own packages are, READ-ONLY for displays
+// (docs/design/25 5.3, owner 2026-12-04). Packages and scripts of an attached world always run in
+// the rendering client, installed into that computer's library (its own /package and Package
+// Manager). A relay runs only packages installed on the relay itself, managed there (its own
+// terminal, wpmu's /package typed on it). A display may read what a relay runs for a world
+// (pkg.req list, info, library, grants, needs, scope, autoadd without changes, repo, repoicon;
+// answered pkg.res, shown "Runs on <relay>: manage it there"); every operation that would change
+// anything (install, enable, disable, reload, uninstall, update, activate, deactivate, order,
+// suspend, resume, setting needs, revoke, settings, scope, autoadd, exclude), pkg.put and
+// pkg.answer are refused with that message, whatever the display's link role. There is no way to
+// push code or packages to a relay from a display. Every display hears pkg.changed when a world's
+// packages on the relay change (library: true when its library did), so read-only views refresh.
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
-
-	"time"
 
 	"github.com/itsnotyoutoday/waypointmu/head"
 	"github.com/itsnotyoutoday/waypointmu/pkg/mpkg"
@@ -72,119 +55,60 @@ const (
 	PkgRepoOp    = "repo"
 	PkgRepoIcon  = "repoicon"
 
-	// the library and activations (25 5.3)
-	PkgLibrary    = "library"    // the engine's library, with each entry's state (Session optional)
-	PkgActivate   = "activate"   // Name in the session's world (Version: a library version), or Global
-	PkgDeactivate = "deactivate" // Name in the session's world, or Global
-	PkgOrder      = "order"      // Name to position Pos (1 = first) of the world's order
-	PkgSuspend    = "suspend"    // Name off everywhere, activations kept
+	// the library (25 5.3): reads, Session optional for library, scope, autoadd and Global needs
+	PkgLibrary  = "library"  // the relay's library, with each entry's state in the session's world
+	PkgNeeds    = "needs"    // Name's runtime needs override (the world's, or Global every world's)
+	PkgGrants   = "grants"   // Name's grants in the world (every package's without Name)
+	PkgSettings = "settings" // not available yet (package settings)
+	PkgScope    = "scope"    // Name's scope
+	PkgAutoAdd  = "autoadd"  // Name's auto-add rule
+
+	// changes, recognised only to be refused with RelayRefusal: a relay's packages are managed on
+	// the relay (install, enable, disable, reload, uninstall and update above are refused too)
+	PkgActivate   = "activate"
+	PkgDeactivate = "deactivate"
+	PkgOrder      = "order"
+	PkgSuspend    = "suspend"
 	PkgResume     = "resume"
-	PkgNeeds      = "needs"    // read; with Needs or Reset set: for the world, or Global for every world
-	PkgGrants     = "grants"   // Name's grants in the world
-	PkgRevoke     = "revoke"   // Capability from Name in the world
-	PkgSettings   = "settings" // not available yet (package settings)
-	PkgScope      = "scope"    // Name to Scope (global needs Approved: the display showed the prompt)
-	PkgAutoAdd    = "autoadd"  // read; SetRule: Rule (nil off); Exclude: the session's world out of it
-	PkgExclude    = "exclude"  // the session's world out of (Include: back into) Name's client-wide activation
+	PkgRevoke     = "revoke"
+	PkgExclude    = "exclude"
 )
 
-// PkgRole is the role a request needs (D9), ok false for an unknown operation. It is decided
-// from the request alone, before the engine's loop sees it.
-func PkgRole(q PkgReq) (head.Role, bool) {
+// PkgReadOnly reports whether an operation only reads; known is false for an unknown operation.
+// The others would change a relay's packages and are refused (RelayRefusal).
+func PkgReadOnly(q PkgReq) (readOnly, known bool) {
 	switch q.Op {
-	case PkgList, PkgInfo, PkgRepoOp, PkgRepoIcon, PkgLibrary, PkgGrants:
-		return head.Viewer, true
-	case PkgEnable, PkgDisable, PkgReload, PkgUpdate, PkgOrder, PkgRevoke:
-		return head.Operator, true
-	case PkgInstall:
-		if q.Global || q.LibraryOnly {
-			return head.Admin, true
-		}
-		return head.Operator, true
-	case PkgUninstall:
-		if q.Everywhere {
-			return head.Admin, true
-		}
-		return head.Operator, true
-	case PkgActivate, PkgDeactivate, PkgExclude:
-		if q.Global {
-			return head.Admin, true
-		}
-		return head.Operator, true
-	case PkgSuspend, PkgResume:
-		return head.Admin, true
-	case PkgNeeds:
-		switch {
-		case len(q.Needs) == 0 && !q.Reset:
-			return head.Viewer, true
-		case q.Global:
-			return head.Admin, true
-		}
-		return head.Operator, true
-	case PkgSettings:
-		switch {
-		case q.Settings == nil:
-			return head.Viewer, true
-		case q.Global:
-			return head.Admin, true
-		}
-		return head.Operator, true
-	case PkgScope:
-		if q.Scope == mpkg.ScopeWorld {
-			return head.Operator, true
-		}
-		return head.Admin, true
-	case PkgAutoAdd:
-		switch {
-		case q.SetRule:
-			return head.Admin, true
-		case q.Exclude != nil:
-			return head.Operator, true
-		}
-		return head.Viewer, true
+	case PkgList, PkgInfo, PkgRepoOp, PkgRepoIcon, PkgLibrary, PkgGrants, PkgNeeds, PkgSettings, PkgScope, PkgAutoAdd:
+		return true, true
+	case PkgInstall, PkgEnable, PkgDisable, PkgReload, PkgUpdate, PkgOrder, PkgRevoke, PkgUninstall,
+		PkgActivate, PkgDeactivate, PkgExclude, PkgSuspend, PkgResume:
+		return false, true
 	}
-	return head.Viewer, false
+	return false, false
 }
 
-// pkgNeedsWorld reports whether a request acts on (or reads) one world, so its Session must name
-// one; the others may leave it out.
+// pkgNeedsWorld reports whether a read names one world, so its Session must name one.
 func pkgNeedsWorld(q PkgReq) bool {
 	switch q.Op {
-	case PkgLibrary, PkgSuspend, PkgResume, PkgScope:
+	case PkgLibrary, PkgScope, PkgAutoAdd:
 		return false
-	case PkgAutoAdd:
-		return q.Exclude != nil
-	case PkgActivate, PkgDeactivate, PkgNeeds, PkgSettings:
+	case PkgNeeds, PkgSettings:
 		return !q.Global
-	case PkgUninstall:
-		return !q.Everywhere
-	case PkgInstall:
-		return !q.Global && !q.LibraryOnly
 	}
 	return true
 }
 
-func roleName(r head.Role) string {
-	switch r {
-	case head.Viewer:
-		return "viewer"
-	case head.Operator:
-		return "operator"
+// RelayRefusal is the answer to a display that asks a relay to change its packages.
+func RelayRefusal(relay string) string {
+	if strings.TrimSpace(relay) == "" {
+		relay = "the relay"
 	}
-	return "admin"
+	return "Runs on " + relay + ": manage it there"
 }
 
-// pkgForbidden is the error for a request above the display's role.
-func pkgForbidden(have, need head.Role, op string) string {
-	if need == head.Admin {
-		return "this device is attached as " + roleName(have) + ": " + op + " changes packages for the whole engine (every world), which needs admin"
-	}
-	return "this device is paired as a viewer: " + op + " needs operator"
-}
+// ErrRelayPackages is a refusal as an error (the head side, before anything is sent).
+var ErrRelayPackages = errors.New(RelayRefusal(""))
 
-// Upload limits: a dropped package file travels in chunks of at most MaxPkgChunk bytes (under the
-// engine's 1 MiB frame cap once base64), at most MaxPkgUpload bytes in all, and a display has at
-// most two uploads open at once.
 const (
 	MaxPkgChunk   = 512 << 10
 	MaxPkgUpload  = 16 << 20
@@ -201,45 +125,16 @@ type PkgReq struct {
 	Upload  string `json:"upload,omitempty"`  // install: a finished pkg.put upload (a dropped file)
 	Refresh bool   `json:"refresh,omitempty"`
 
-	// Global: client-wide (activate, deactivate, exclude, needs, settings; install: into the
-	// library and activated client-wide).
+	// Global: needs reads the override for every world, not the session's world's.
 	Global bool `json:"global,omitempty"`
-	// LibraryOnly: install into the library without activating it anywhere.
-	LibraryOnly bool `json:"libraryOnly,omitempty"`
-	// Version: activate this library version (a version key; "" the newest).
-	Version string `json:"version,omitempty"`
-	// Pos: order's new position, 1 = first.
-	Pos int `json:"pos,omitempty"`
-	// Needs: needs' new override (mpkg.NeedsOverride); Reset clears it.
-	Needs json.RawMessage `json:"needs,omitempty"`
-	Reset bool            `json:"reset,omitempty"`
-	// Capability: revoke's grant.
-	Capability string `json:"capability,omitempty"`
-	// Settings: settings' new values (not available yet).
-	Settings map[string]string `json:"settings,omitempty"`
-	// Scope: scope's new scope; Approved says the display showed the client-level prompt (25 7.2)
-	// and the user accepted (scope global, activate Global, install Global).
-	Scope    string `json:"scope,omitempty"`
-	Approved bool   `json:"approved,omitempty"`
-	// SetRule: autoadd sets Rule (nil: off). Exclude: autoadd excludes the session's world from the
-	// rule (false: includes it again).
-	SetRule bool              `json:"setRule,omitempty"`
-	Rule    *mpkg.AutoAddRule `json:"rule,omitempty"`
-	Exclude *bool             `json:"exclude,omitempty"`
-	// Include: exclude takes the world back into the client-wide activation.
-	Include bool `json:"include,omitempty"`
-	// Everywhere: uninstall from every world and the library (D8); Keep keeps each world's data.
-	Everywhere bool `json:"everywhere,omitempty"`
-	Keep       bool `json:"keep,omitempty"`
 }
 
-// PkgLibItem is a library entry as a display lists it: with the state of the session's world and
-// the adoption notice the display shows before adding it there (D3; "" none).
+// PkgLibItem is a relay's library entry as a display lists it (read-only), with its state in the
+// session's world.
 type PkgLibItem struct {
 	mpkg.LibraryItem
 	Here    string `json:"here,omitempty"`    // its activation state in the session's world
 	HereWhy string `json:"hereWhy,omitempty"` // why it waits or failed
-	Notice  string `json:"notice,omitempty"`
 }
 
 // PkgReqMsg is pkg.req on the wire.
@@ -292,10 +187,10 @@ type PkgRes struct {
 	Have     int64          `json:"have,omitempty"` // pkg.put: bytes received so far
 
 	Library []PkgLibItem      `json:"library,omitempty"` // library
-	Needs   json.RawMessage   `json:"needs,omitempty"`   // needs: the override now
+	Needs   json.RawMessage   `json:"needs,omitempty"`   // needs: the override
 	Grants  []string          `json:"grants,omitempty"`  // grants
-	Rule    *mpkg.AutoAddRule `json:"rule,omitempty"`    // autoadd: the rule now
-	Scope   string            `json:"scope,omitempty"`   // scope: the scope now
+	Rule    *mpkg.AutoAddRule `json:"rule,omitempty"`    // autoadd: the rule
+	Scope   string            `json:"scope,omitempty"`   // scope: the scope
 }
 
 // PkgResMsg is pkg.res on the wire.
@@ -368,20 +263,16 @@ type PkgChangedMsg struct {
 
 // ---- the engine side ----
 
-// PkgCall is one pkg.req from a display, as the engine's PkgHost serves it (on the loop).
+// PkgCall is one read-only pkg.req from a display, as the engine's PkgHost serves it (on the loop).
 type PkgCall struct {
 	Head     head.ID
 	HeadName string
 	Req      PkgReq
-	File     []byte // install: the uploaded file
-	FileName string
 	reply    func(PkgRes)
-	progress func(string)
-	ask      func(PkgAsk) bool
 }
 
-// PkgHost is an engine's package manager served to its displays. Every method and callback runs
-// on the engine loop.
+// PkgHost is an engine's package manager shown read-only to its displays. Every method and
+// callback runs on the engine loop.
 type PkgHost struct {
 	// Manager is the engine's package manager (required).
 	Manager func() *mpkg.Manager
@@ -392,22 +283,23 @@ type PkgHost struct {
 	Session func(world string) string
 	// Hub returns the engine's hub (pkg.changed goes to every head).
 	Hub func() *head.Hub
-	// TempDir is where a dropped file is written while it installs (default os.TempDir()).
+	// Relay is the engine's name as displays know it, for "Runs on <relay>: manage it there"
+	// ("" the relay).
+	Relay func() string
+	// TempDir and Notice are no longer used: displays do not install on the engine (25 5.3).
 	TempDir func() string
-	// Notice shows a line in the world on the engine ("" when unset).
-	Notice func(world, text string)
-
-	asks map[int]*pkgAsk
-	next int
+	Notice  func(world, text string)
 }
 
-type pkgAsk struct {
-	head   head.ID
-	answer func(bool)
+func (h *PkgHost) relayName() string {
+	if h != nil && h.Relay != nil {
+		return h.Relay()
+	}
+	return ""
 }
 
-// Changed tells every display that world's packages changed (the engine's own /package calls it
-// too, so displays and the engine's terminal share one package state).
+// Changed tells every display that world's packages on the engine changed (the engine's own
+// /package calls it), so read-only views refresh.
 func (h *PkgHost) Changed(world string) {
 	if h.Hub == nil {
 		return
@@ -451,17 +343,6 @@ func (h *PkgHost) Serve(c *PkgCall) {
 		fail(fmt.Errorf("no world %q on this engine", c.Req.Session))
 		return
 	}
-	res := func(msg string, err error) PkgRes {
-		r := PkgRes{World: world, Msg: msg}
-		if err != nil {
-			r.Err = err.Error()
-		}
-		return r
-	}
-	changed := func(msg string, err error) {
-		c.reply(res(msg, err))
-		h.Changed(world)
-	}
 	switch c.Req.Op {
 	case PkgList:
 		r := PkgRes{World: world, Packages: []PkgRecord{}}
@@ -476,36 +357,7 @@ func (h *PkgHost) Serve(c *PkgCall) {
 			return
 		}
 		c.reply(PkgRes{World: world, Packages: []PkgRecord{{Record: rec, Running: running(m.Owned(world, rec.Name))}}})
-	case PkgEnable:
-		changed(m.Enable(world, c.Req.Name))
-	case PkgDisable:
-		changed(m.Disable(world, c.Req.Name))
-	case PkgReload:
-		changed(m.Reload(world, c.Req.Name))
-	case PkgUninstall:
-		name := c.Req.Name
-		m.Uninstall(world, name, func(msg string, err error) {
-			r := res(msg, err)
-			r.Left = running(m.Owned(world, name))
-			c.reply(r)
-			h.Changed(world)
-		})
-	case PkgUpdate:
-		if strings.TrimSpace(c.Req.Name) == "" {
-			fail(errors.New("update which package?"))
-			return
-		}
-		once := false
-		m.Update(world, c.Req.Name, func(msg string, err error) {
-			if !once {
-				once = true
-				changed(msg, err)
-			}
-		})
-	case PkgInstall:
-		h.install(c, m, world)
-	case PkgLibrary, PkgActivate, PkgDeactivate, PkgOrder, PkgSuspend, PkgResume, PkgNeeds, PkgGrants, PkgRevoke,
-		PkgSettings, PkgScope, PkgAutoAdd, PkgExclude:
+	case PkgLibrary, PkgNeeds, PkgGrants, PkgSettings, PkgScope, PkgAutoAdd:
 		h.serveLibrary(c, m, world)
 	case PkgRepoOp:
 		m.RepoIndex(world, c.Req.Refresh, func(ix *mpkg.RepoIndex, err error) {
@@ -556,136 +408,8 @@ func running(owned map[string]int) map[string]int {
 	return out
 }
 
-func (h *PkgHost) install(c *PkgCall, m *mpkg.Manager, world string) {
-	by := "a display attached to this engine"
-	if c.HeadName != "" {
-		by = c.HeadName + " (attached)"
-	}
-	q := mpkg.Request{World: world, Arg: c.Req.Arg, Origin: c.Req.Origin, By: by, Asker: hostAsker{h, c},
-		LibraryOnly: c.Req.LibraryOnly || c.Req.Global}
-	where := world
-	if q.LibraryOnly {
-		where = "the engine's library"
-	}
-	var cleanup func()
-	if c.File != nil {
-		dir, err := os.MkdirTemp(h.tempDir(), "wpmu-dropped-")
-		if err != nil {
-			c.reply(PkgRes{World: world, Err: err.Error()})
-			return
-		}
-		cleanup = func() { _ = os.RemoveAll(dir) }
-		p := filepath.Join(dir, c.FileName)
-		if err := os.WriteFile(p, c.File, 0o600); err != nil {
-			cleanup()
-			c.reply(PkgRes{World: world, Err: err.Error()})
-			return
-		}
-		q.Arg, q.Origin = p, mpkg.OriginFile
-	}
-	if strings.TrimSpace(q.Arg) == "" {
-		c.reply(PkgRes{World: world, Err: "install what? A repository name, a URL or a file"})
-		return
-	}
-	if h.Notice != nil {
-		h.Notice(world, "% "+by+" asked to install "+nzName(c.FileName, c.Req.Arg)+" in "+where+".")
-	}
-	c.progress("installing on the engine in " + where)
-	m.Install(q, func(msg string, err error) {
-		if err == nil && c.Req.Global {
-			if id := m.InstalledID(q.Arg); id == "" {
-				err = errors.New("installed into the library, but which package it is could not be told; activate it client-wide from the library")
-			} else if err = globalOn(m, id, c.Req.Approved); err == nil {
-				msg += " " + id + " is active client-wide."
-			}
-		}
-		if cleanup != nil {
-			cleanup()
-		}
-		r := PkgRes{World: world, Msg: msg}
-		if err != nil {
-			r.Err = err.Error()
-		}
-		c.reply(r)
-		if q.LibraryOnly {
-			h.LibraryChanged()
-		}
-		if world != "" {
-			h.Changed(world)
-		}
-	})
-}
-
-func nzName(a, b string) string {
-	if a != "" {
-		return a
-	}
-	return b
-}
-
-func (h *PkgHost) tempDir() string {
-	if h.TempDir != nil {
-		if d := h.TempDir(); d != "" {
-			_ = os.MkdirAll(d, 0o700)
-			return d
-		}
-	}
-	return os.TempDir()
-}
-
-// hostAsker sends an install's consent question to the display that asked for it.
-type hostAsker struct {
-	h *PkgHost
-	c *PkgCall
-}
-
-func (a hostAsker) Confirm(con mpkg.Consent, answer func(bool)) {
-	h := a.h
-	if h.asks == nil {
-		h.asks = map[int]*pkgAsk{}
-	}
-	h.next++
-	id := h.next
-	q := PkgAsk{Ask: id, Session: a.c.Req.Session, World: con.World, Title: con.Title, Warn: con.Warn,
-		Lines: append([]string{}, con.Lines...), Kind: con.Kind, Name: con.Name, Source: con.Source, SHA256: con.SHA256,
-		Size: con.Size, Offer: con.Offer}
-	h.asks[id] = &pkgAsk{head: a.c.Head, answer: answer}
-	if !a.c.ask(q) {
-		delete(h.asks, id)
-		answer(false)
-	}
-}
-
-// Answer answers a consent question; only the display it was put to may answer it.
-func (h *PkgHost) Answer(from head.ID, ask int, yes bool) {
-	q := h.asks[ask]
-	if q == nil || q.head != from {
-		return
-	}
-	delete(h.asks, ask)
-	q.answer(yes)
-}
-
-// Gone declines the questions put to a display that left.
-func (h *PkgHost) Gone(id head.ID) {
-	for k, q := range h.asks {
-		if q.head == id {
-			delete(h.asks, k)
-			q.answer(false)
-		}
-	}
-}
-
-// ---- the server's part: decoding, roles, uploads ----
-
-type pkgUpload struct {
-	name, sum string
-	size      int64
-	buf       []byte
-	done      bool
-}
-
-// handlePkg serves pkg.* frames from p (on p's reader goroutine).
+// handlePkg serves pkg.* frames from p (on p's reader goroutine): reads are served, everything
+// else is refused (25 5.3: a relay's packages are managed on the relay).
 func (s *Server) handlePkg(r *Head, p wire.Peer, t, reqID string, raw []byte) (bool, error) {
 	switch t {
 	case TPkgReq, TPkgPut, TPkgAnswer:
@@ -695,153 +419,45 @@ func (s *Server) handlePkg(r *Head, p wire.Peer, t, reqID string, raw []byte) (b
 	if !r.Has(FeatPkg) || s.Pkg == nil {
 		return true, unagreed(t)
 	}
-	op := RoleOf(p) >= head.Operator
-	switch t {
-	case TPkgAnswer:
-		var m PkgAnswerMsg
-		if json.Unmarshal(raw, &m) != nil || m.Ask <= 0 {
-			return true, bad(t)
-		}
-		if !op {
-			return true, wire.Errf(proto.ErrForbidden, "this device is paired as a viewer: installing packages needs operator")
-		}
-		s.Post(func() { s.Pkg.Answer(r.id, m.Ask, m.Yes) })
-		return true, nil
-	case TPkgPut:
-		if !op {
-			return true, wire.Errf(proto.ErrForbidden, "this device is paired as a viewer: installing packages needs operator")
-		}
-		var m PkgPutMsg
-		if json.Unmarshal(raw, &m) != nil || m.Upload == "" || len(m.Upload) > 64 {
-			return true, bad(t)
-		}
-		have, err := s.putChunk(p, m)
-		if err != nil {
-			return true, err
-		}
-		p.Send(PkgResMsg{V: proto.Version, T: TPkgRes, ReqID: reqID, PkgRes: PkgRes{Upload: m.Upload, Have: have}})
-		return true, nil
+	refuse := wire.Errf(proto.ErrForbidden, RelayRefusal(s.Pkg.relayName()))
+	if t != TPkgReq {
+		return true, refuse
 	}
 	var m PkgReqMsg
 	if json.Unmarshal(raw, &m) != nil || len(m.Session) > 256 || len(m.Name) > 256 || len(m.Arg) > 4096 {
 		return true, bad(t)
 	}
-	need, known := PkgRole(m.PkgReq)
-	if !known || (m.Session == "" && pkgNeedsWorld(m.PkgReq)) || len(m.Version) > 256 || len(m.Capability) > 1024 ||
-		len(m.Needs) > 64<<10 || len(m.Settings) > 256 || (m.Rule != nil && len(m.Rule.GameTypes) > 64) {
+	readOnly, known := PkgReadOnly(m.PkgReq)
+	if !known {
 		return true, bad(t)
 	}
-	if have := RoleOf(p); have < need {
-		return true, wire.Errf(proto.ErrForbidden, pkgForbidden(have, need, m.Op))
+	if !readOnly || m.Upload != "" {
+		return true, refuse
+	}
+	if m.Session == "" && pkgNeedsWorld(m.PkgReq) {
+		return true, bad(t)
 	}
 	call := &PkgCall{Head: r.id, HeadName: p.DeviceName(), Req: m.PkgReq}
 	if s.Name != nil {
 		call.HeadName = s.Name(p)
 	}
-	if m.Upload != "" {
-		if m.Op != PkgInstall {
-			return true, bad(t)
-		}
-		u := s.takeUpload(p, m.Upload)
-		if u == nil {
-			return true, wire.Errf(proto.ErrBadRequest, "pkg.req: no finished upload "+m.Upload)
-		}
-		call.File, call.FileName = u.buf, u.name
-	}
 	call.reply = func(res PkgRes) {
 		p.Send(PkgResMsg{V: proto.Version, T: TPkgRes, ReqID: reqID, PkgRes: res})
-	}
-	call.progress = func(text string) {
-		p.Send(PkgProgressMsg{V: proto.Version, T: TPkgProgress, PkgProgress: PkgProgress{Session: m.Session, Text: text}})
-	}
-	call.ask = func(q PkgAsk) bool {
-		return p.Send(PkgAskMsg{V: proto.Version, T: TPkgAsk, PkgAsk: q})
 	}
 	s.Post(func() { s.Pkg.Serve(call) })
 	return true, nil
 }
 
-// putChunk adds one chunk to p's upload.
-func (s *Server) putChunk(p wire.Peer, m PkgPutMsg) (int64, error) {
-	name := filepath.Base(filepath.Clean(strings.ReplaceAll(m.Name, "\\", "/")))
-	l := strings.ToLower(name)
-	if name == "." || name == "/" || (!mpkg.IsArchiveName(l) && !strings.HasSuffix(l, ".wpk")) {
-		return 0, wire.Errf(proto.ErrBadRequest, m.Name+" is not a package file (.mpackage, .zip, .xml or .wpk)")
-	}
-	if m.Size <= 0 || m.Size > MaxPkgUpload {
-		return 0, wire.Errf(proto.ErrBadRequest, fmt.Sprintf("%s is too large to send (%d bytes; at most %d)", name, m.Size, MaxPkgUpload))
-	}
-	data, err := base64.StdEncoding.DecodeString(m.Data)
-	if err != nil || len(data) > MaxPkgChunk {
-		return 0, wire.Errf(proto.ErrBadRequest, "pkg.put: a bad chunk")
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.uploads == nil {
-		s.uploads = map[uint64]map[string]*pkgUpload{}
-	}
-	ups := s.uploads[p.ID()]
-	if ups == nil {
-		ups = map[string]*pkgUpload{}
-		s.uploads[p.ID()] = ups
-	}
-	u := ups[m.Upload]
-	if u == nil {
-		if m.Offset != 0 {
-			return 0, wire.Errf(proto.ErrBadRequest, "pkg.put: an upload starts at offset 0")
-		}
-		open := 0
-		for _, x := range ups {
-			if !x.done {
-				open++
-			}
-		}
-		if open >= maxPkgUploads || len(ups) >= 2*maxPkgUploads {
-			return 0, wire.Errf(proto.ErrRateLimited, "pkg.put: too many uploads at once")
-		}
-		u = &pkgUpload{name: name, sum: strings.ToLower(m.SHA256), size: m.Size}
-		ups[m.Upload] = u
-	}
-	fail := func(msg string) (int64, error) {
-		delete(ups, m.Upload)
-		return 0, wire.Errf(proto.ErrBadRequest, "pkg.put: "+msg)
-	}
-	if u.done || m.Offset != int64(len(u.buf)) || m.Size != u.size || int64(len(u.buf)+len(data)) > u.size {
-		return fail("chunk out of order")
-	}
-	u.buf = append(u.buf, data...)
-	if m.Last {
-		if int64(len(u.buf)) != u.size {
-			return fail(fmt.Sprintf("%s arrived short (%d of %d bytes)", name, len(u.buf), u.size))
-		}
-		sum := sha256.Sum256(u.buf)
-		if hex.EncodeToString(sum[:]) != u.sum {
-			return fail(name + " did not arrive whole (sha256 differs)")
-		}
-		u.done = true
-	}
-	return int64(len(u.buf)), nil
-}
-
-func (s *Server) takeUpload(p wire.Peer, id string) *pkgUpload {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	u := s.uploads[p.ID()][id]
-	if u == nil || !u.done {
-		return nil
-	}
-	delete(s.uploads[p.ID()], id)
-	return u
-}
-
 // ---- the head side ----
 
-// Package runs a package operation on the engine for one of its sessions and waits for the answer
-// (an install waits for its consent question too; ctx bounds the wait). An answer with an error
-// returns it as well.
+// Package reads a relay's packages for one of its sessions (or its library) and waits for the
+// answer. A request that would change them is refused here, before anything is sent: a relay's
+// packages are managed on the relay (25 5.3). An answer with an error returns it as well.
 func (l *Link) Package(ctx context.Context, req PkgReq) (PkgRes, error) {
-	need, _ := PkgRole(req)
-	c, err := l.pkgClient(need, req.Op)
+	if ro, _ := PkgReadOnly(req); !ro || req.Upload != "" {
+		return PkgRes{}, ErrRelayPackages
+	}
+	c, err := l.pkgClient()
 	if err != nil {
 		return PkgRes{}, err
 	}
@@ -859,61 +475,23 @@ func (l *Link) Package(ctx context.Context, req PkgReq) (PkgRes, error) {
 	return res, nil
 }
 
-// PackageUpload sends a dropped package file to the engine and returns the upload's id for an
-// install (PkgReq.Upload).
-func (l *Link) PackageUpload(ctx context.Context, name string, data []byte) (string, error) {
-	if len(data) == 0 {
-		return "", errors.New(name + " is empty")
-	}
-	if len(data) > MaxPkgUpload {
-		return "", fmt.Errorf("%s is too large to send to the engine (%d bytes; at most %d)", name, len(data), MaxPkgUpload)
-	}
-	c, err := l.pkgClient(head.Operator, PkgInstall)
-	if err != nil {
-		return "", err
-	}
-	sum := sha256.Sum256(data)
-	id := fmt.Sprintf("u%d", time.Now().UnixNano())
-	for off := 0; off < len(data); off += MaxPkgChunk {
-		end := min(off+MaxPkgChunk, len(data))
-		m := PkgPutMsg{Upload: id, Name: name, Size: int64(len(data)), SHA256: hex.EncodeToString(sum[:]), Offset: int64(off),
-			Data: base64.StdEncoding.EncodeToString(data[off:end]), Last: end == len(data)}
-		v, err := c.RawRequest(ctx, TPkgPut, fields(m))
-		if err != nil {
-			return "", err
-		}
-		if _, err := pkgRes(v); err != nil {
-			return "", err
-		}
-	}
-	return id, nil
+// PackageUpload is refused: a display does not install packages on a relay (25 5.3).
+func (l *Link) PackageUpload(context.Context, string, []byte) (string, error) {
+	return "", ErrRelayPackages
 }
 
-// AnswerPackage answers a consent question the engine put to this display (pkg.ask).
-func (l *Link) AnswerPackage(ask int, yes bool) {
-	if l.Has(FeatPkg) {
-		l.raw(TPkgAnswer, PkgAnswerMsg{Ask: ask, Yes: yes})
-	}
-}
+// AnswerPackage does nothing: a relay puts no install questions to displays any more.
+func (l *Link) AnswerPackage(int, bool) {}
 
-func (l *Link) pkgClient(need head.Role, op string) (*wire.Client, error) {
+func (l *Link) pkgClient() (*wire.Client, error) {
 	l.mu.Lock()
-	c, agreed, role := l.c, l.agreed, l.info.Role
+	c, agreed := l.c, l.agreed
 	l.mu.Unlock()
-	have := head.Admin
-	switch role {
-	case wire.RoleViewer:
-		have = head.Viewer
-	case wire.RoleOperator:
-		have = head.Operator
-	}
 	switch {
 	case c == nil:
 		return nil, errors.New("not connected to the engine")
 	case !containsStr(agreed, FeatPkg):
-		return nil, errors.New("the engine does not manage packages for attached displays (update it to a newer wpmu)")
-	case have < need:
-		return nil, errors.New(pkgForbidden(have, need, op))
+		return nil, errors.New("the engine does not show its packages to attached displays (update it to a newer wpmu)")
 	}
 	return c, nil
 }

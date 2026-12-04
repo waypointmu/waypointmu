@@ -14,18 +14,19 @@ import (
 	"github.com/itsnotyoutoday/waypointmu/session"
 )
 
-// /package (docs/design/25 6.1, phase D), the same in wpmu, the WaypointMU Client's input line and,
-// as pkg.req operations, over ext.head. Packages live in one library per machine and run where
-// they are activated: in worlds (-w <world> -e|-d, the current world when -w is left out) or
-// client-wide (-g -e|-d). The older spellings keep working: enable/disable <name> are -e/-d in
-// the current world, install/link/reload/update/grant/revoke/info as before.
+// /package (docs/design/25 6.1, phase D), the same in wpmu and the WaypointMU Client's input line.
+// Packages live in one library per machine and run where they are activated: in worlds (-w
+// <world> -e|-d, the current world when -w is left out) or client-wide (-g -e|-d). The older
+// spellings keep working: enable/disable <name> are -e/-d in the current world, install/link/
+// reload/update/grant/revoke/info as before.
 //
 // Decisions (25 section 9) that shape it: there is no "every world" activation (D2); a package
 // reaches every world, or the worlds of some game types, by its auto-add rule (/package autoadd).
 // Adding a package another world's game delivered shows that notice first (D3). Uninstalling a
 // package other worlds also run asks "here only, or everywhere?" (D8; a script's uninstall acts
-// in its own world only). Whoever types /package is the user and may do all of it; over ext.head
-// the relay checks the attached display's role (front/remote, pkg.req).
+// in its own world only). Whoever types /package is the user and may do all of it. It always acts
+// on this computer, for attached (relayed) worlds too (25 5.3, owner revision): a relay's own
+// packages are managed on the relay, and displays only read them (front/remote, pkg.req).
 
 // ClientWideWarning is the client-level prompt's warning (25 7.2), shown before a package runs
 // client-wide.
@@ -123,6 +124,8 @@ func parsePackageArgs(args string) (pkgArgs, error) {
 			a.excl, err = val(&i, t)
 		case "-i":
 			a.incl, err = val(&i, t)
+		case "-r":
+			return a, errors.New("-r: a relay's packages are managed on the relay itself (its own /package); here /package acts on this computer, attached worlds included")
 		case "-a":
 			return a, errors.New("-a (every world) is gone: give the package an auto-add rule instead, /package autoadd <pkg> all")
 		default:

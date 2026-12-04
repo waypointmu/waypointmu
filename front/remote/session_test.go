@@ -85,7 +85,7 @@ func TestRouteTyped(t *testing.T) {
 		{"/send hi", ToRelay},
 		{"/lua print(1)", ToRelay},
 		{"/set foo=1", ToRelay},
-		{"/package list", ToRelay},
+		{"/package list", Here},
 		{"", ToRelay},
 		{"/", ToRelay},
 	} {

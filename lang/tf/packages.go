@@ -25,7 +25,7 @@ type Extensioner interface {
 
 func (h *Host) attachPackages(in *gtfparser.Interp) {
 	if p, ok := h.c.(Packager); ok {
-		in.RegisterCommand("package", func(in *gtfparser.Interp, args string) gtfparser.Value {
+		pkgCmd := func(in *gtfparser.Interp, args string) gtfparser.Value {
 			c := p.Packages()
 			if c == nil {
 				in.Echo("% /package: packages are not available in this client")
@@ -33,7 +33,9 @@ func (h *Host) attachPackages(in *gtfparser.Interp) {
 			}
 			c.Package(h.commandWorld(), args)
 			return gtfparser.Int(1)
-		})
+		}
+		in.RegisterCommand("package", pkgCmd)
+		in.RegisterCommand("pkg", pkgCmd) // 06's spelling (docs/design/25 6.1)
 		in.RegisterCommand("mudletrepo", func(in *gtfparser.Interp, args string) gtfparser.Value {
 			c := p.Packages()
 			if c == nil {

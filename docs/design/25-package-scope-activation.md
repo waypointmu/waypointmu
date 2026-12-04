@@ -779,17 +779,21 @@ menus with the world name" and lists menu items beside commands, each with Remov
 
 ## 6. Commands
 
-### 6.1 `/package`, the same in wpmu, the GUI's input line and over ext.head
+### 6.1 `/package`, the same in wpmu and the GUI's input line (built, phase D)
+
+Always on this computer's library, attached worlds included (5.3); a relay's own packages are
+managed on the relay, and `-r` is refused with a pointer there.
 
 ```
-/package [list] [-g | -w <world> | -a | -l]     list: client-wide, one world (default: current), every-world
-                                                 activations, or the whole library
+/package [list] [-g | -w <world> | -l]          list: client-wide, one world (default: current), or the
+                                                 whole library (also with no world in front)
 /package -w <world> -e <pkg>                     activate in a world (current world when -w is left out)
 /package -w <world> -d <pkg>                     deactivate in a world (its data there is kept)
 /package -g -e <pkg>   /   /package -g -d <pkg>  activate / deactivate client-wide (global packages)
-/package -a -e <pkg>   /   /package -a -d <pkg>  activate / deactivate in every world (world packages)
-/package -g -x <world> <pkg>   /  -g -i <world>  exclude a world from (include it in) a global or
-                                                 every-world activation
+/package -g -x <world> <pkg>   /  -g -i <world>  exclude a world from (include it in) a client-wide
+                                                 activation; without -g, from the package's auto-add rule
+/package autoadd <pkg> [off|all|<type>[,<type>...]] [-x <world> | -i <world>]
+                                                 the auto-add rule (D2, 1.1a; no -a: every world is a rule)
 /package install <name|file|url> [-w <world> | -g | -n]
                                                  install into the library, then activate: in the
                                                  current world for a world package, client-wide for a
@@ -799,18 +803,26 @@ menus with the world name" and lists menu items beside commands, each with Remov
 /package info <pkg> [-w <world>]                 scope, activations, runtime (its auto-require list and
                                                  where each item resolves, its require path), grants,
                                                  menus and commands, settings, files
-/package update [<pkg>]   /   pin <pkg> [<version>]   /   rollback <pkg>
+/package update [<pkg>]   /   pin <pkg> [<version>|off]   /   rollback <pkg>
 /package suspend <pkg>    /   resume <pkg>       off everywhere, keeping activations
-/package uninstall <pkg> [-k]                    deactivate everywhere and remove from the library;
-                                                 -k keeps each world's data
+/package uninstall <pkg> [-k] [here|everywhere] here: out of this world; everywhere: every world and
+                                                 the library (-k keeps each world's data); neither,
+                                                 while other worlds run it: asks (D8)
 /package scope <pkg> global|world                change scope where the manifest allows (7.2 prompt)
 /package needs <pkg> [-w <world>] [<module>=<impl> | mudlet | isolate | reset]
                                                  without an argument: its needs, auto-require list and
                                                  merged load position in the world
 /package grants [<pkg>] [-w <world>]   /   grant|revoke <pkg> [-w <world>] <capability>
 /package settings <pkg> [-w <world>] [<key>=<value> ...]
-/package yes | no                                answer the question waiting in this world
+/package yes | no | here | everywhere            answer the question waiting in this world
 ```
+
+As built (phase D): `-e` of a library package not yet in the world shows the install prompt's
+warning for a Mudlet package and, for a package another world's game delivered, the adoption notice
+(D3) before adding it; `-g -e` asks the client-level prompt (7.2) once per package; `autoadd` lists
+the worlds it adds to now and asks once; `settings` says package settings are not available yet
+(phase H); `needs` stores the override (`{"mode": "mudlet"|"isolate", "lua": {module: impl}}`) for
+the resolver of phase G; `rollback` needs the earlier version still in the library and pins there.
 
 Compatibility: today's `/package enable <name>` and `disable <name>` keep working and mean
 `-w <current> -e` and `-d`; `/package uninstall <name>` typed in a world where other worlds also
