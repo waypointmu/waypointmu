@@ -629,8 +629,8 @@ with consent; 11 "Libraries") are split in two by `pkg.Need.OnDemand`:
 |---|---|---|
 | `cairn-tf` | start | the first start (wpmu before its screen, the Client's Libraries dialog) |
 | `tf-lib` | start | at start, by cairn-tf (`lib_missing()`, `/lib offer missing`) |
-| `cmcp-0.2` | on demand | when a game first offers CMCP 0.2 (or a world with CMCP on connects); until then CMCP games work without it (wpmu's built-in screens, plain text in the Client) |
-| `wpmu-ui` | on demand | when JavaScript first runs (`/js`, `/loadjs`, a JS package): it is the `wpmu.ui` class library over the engine's primitives. The cmcp-0.2 presentation uses only `wpmu.ui._raw`, so it does not need it, and nothing in either client's core needs it at every start |
+| `cmcp-0.2` | installed as a package (owner, 2026-12-04) | never offered by a game's offer: CMCP 0.2 is a package the user installs (Package Manager, `/package install cmcp-0.2`, or the registry), activated per world or by an auto-add rule (1.1a). **Until it is installed and active for a world, the client does not negotiate CMCP 0.2 with that world**: it does not advertise it and the game sees a plain client (both clients; wpmu's built-in Go screens are its presentation once the package is active). Installing it installs its dependencies; from the next connection (or a re-negotiation where the protocol allows) the world negotiates CMCP 0.2 |
+| `wpmu-ui` | dependency | the `wpmu.ui` class library for scripts that draw windows. Installed **as a dependency** of a package that declares it (`needs`), never offered on a bare `/js` or `/loadjs`. A user script that imports it while it is missing gets an error offering `/lib install wpmu-ui`. The built-in GUI panels (Object Editor and the rest) are React in the Client, not QuickJS, and never need it; cmcp-0.2 uses only `wpmu.ui._raw` |
 | `mudlet-lua` | on demand | when a Mudlet package is installed and chooses it (below), or a world whose packages need it loads without it |
 
 **Start.** lang/tf/boot offers start needs only: `lib_missing()` and `/lib offer missing` leave
