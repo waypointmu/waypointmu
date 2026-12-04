@@ -516,7 +516,7 @@ pass	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests 
 pass	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests how a line arriving from the game is wrapped leaves no blank line after a line a trigger fed in
 pass	ConsoleWrap_spec.lua	Tests how a console wraps the lines it is given Tests that a buffer keeps the wrap it is given keeps its wrap width and indents when its colours are refreshed
 pass	CursorShapes_spec.lua	Tests CursorShapes.lua Tests the contract of mudlet.cursor Should give every shape a value the C++ label layer accepts
-fail	CursorShapes_spec.lua	Tests CursorShapes.lua Tests the contract of mudlet.cursor Should be refused for a shape outside the range the C++ layer knows
+pass	CursorShapes_spec.lua	Tests CursorShapes.lua Tests the contract of mudlet.cursor Should be refused for a shape outside the range the C++ layer knows
 pass	CursorShapes_spec.lua	Tests CursorShapes.lua Tests the contract of mudlet.cursor Should accept every shape by its name as well as by its number
 pass	CursorShapes_spec.lua	Tests CursorShapes.lua Tests the contract of mudlet.cursor Should not give two names the same shape
 pass	CursorShapes_spec.lua	Tests CursorShapes.lua Tests the contract of mudlet.cursor Should reset through the value resetLabelCursor asks the C++ layer for
@@ -1544,9 +1544,9 @@ pass	GeyserAdjustableContainer_spec.lua	Tests functionality of Adjustable.Contai
 pass	GeyserAdjustableContainer_spec.lua	Tests functionality of Adjustable.Container Adjustable.Container widget state titles itself after its name again after resetTitle
 pass	GeyserAdjustableContainer_spec.lua	Tests functionality of Adjustable.Container Adjustable.Container widget state deletes the container and its backdrop label
 pass	GeyserAdjustableContainer_spec.lua	Tests functionality of Adjustable.Container Adjustable.Container widget state takes its right click menu labels and its registration with it
-fail	GeyserAdjustableContainer_spec.lua	Tests functionality of Adjustable.Container Adjustable.Container widget state leaves the menu labels of a same named container that replaced it
+pass	GeyserAdjustableContainer_spec.lua	Tests functionality of Adjustable.Container Adjustable.Container widget state leaves the menu labels of a same named container that replaced it
 pass	GeyserAdjustableContainer_spec.lua	Tests functionality of Adjustable.Container Adjustable.Container widget state takes the attach labels its attach menu left out with it
-fail	GeyserAdjustableContainer_spec.lua	Tests functionality of Adjustable.Container Adjustable.Container widget state takes the menu labels of a container inside a user window with it
+pass	GeyserAdjustableContainer_spec.lua	Tests functionality of Adjustable.Container Adjustable.Container widget state takes the menu labels of a container inside a user window with it
 pass	GeyserAdjustableContainer_spec.lua	Tests functionality of Adjustable.Container Adjustable.Container widget state takes its autosave handler with it
 pass	GeyserAdjustableContainer_spec.lua	Tests functionality of Adjustable.Container Adjustable.Container widget state leaves another adjustable container's registration alone
 pass	GeyserAdjustableContainer_spec.lua	Tests functionality of Adjustable.Container Tests the functionality of Adjustable.Container:attachToBorder/detach reserves the left border up to the widget's rounded edge
@@ -1588,7 +1588,7 @@ pass	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse han
 pass	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onMove hands a connected container the size the drag just applied
 pass	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onMove keeps a widened anchor and its follower on the right while a container holds the left
 pass	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onMove reports the pixels its widget was placed at in both reposition events
-fail	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onMove raises AdjustableContainerReposition while the drag is in progress
+pass	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onMove raises AdjustableContainerReposition while the drag is in progress
 pass	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onClickL locks an unlocked container and hides its buttons
 pass	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onClickL unlocks a locked one and gives the buttons back
 pass	GeyserAdjustableContainer_spec.lua	Tests the Adjustable.Container mouse handlers Adjustable.Container:onClickMin minimizes an open container down to its title bar
@@ -1731,9 +1731,9 @@ pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, pers
 pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:hideObj keeps the border it gave back when an attach to another one is refused while hidden
 pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:hideObj reserves nothing for a container deleted while hidden
 pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:hideObj connects to a border whose only container is hidden
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:hideObj is followed once shown by a container that connected while it was hidden
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:hideObj is followed once shown by a container that connected while it was hidden
 pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:hideObj keeps the size it was given while hidden and hands it to the containers connected to it
-fail	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:hideObj still leads the containers connected to it after being hidden and shown
+pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:hideObj still leads the containers connected to it after being hidden and shown
 pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:hideObj lets a container on another border close up the gap while the one it follows is hidden
 pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:hideObj lets a container on another border close up to the containers left on the border it follows
 pass	GeyserAdjustableContainer_spec.lua	Tests Adjustable.Container borders, persistence and menu items Adjustable.Container:hideObj lines a container up with the window's edge when it connects to a border whose containers are hidden
@@ -2088,7 +2088,7 @@ pass	GeyserHBox_spec.lua	Tests functionality of Geyser.HBox Geyser.HBox:remove h
 pass	GeyserHBox_spec.lua	Tests functionality of Geyser.HBox Geyser.HBox:remove deletes a box that still holds children
 pass	GeyserHBox_spec.lua	Tests functionality of Geyser.HBox Geyser.HBox:remove does not lay the row out again for each child it deletes
 pass	GeyserHBox_spec.lua	Tests functionality of Geyser.HBox Geyser.HBox:remove re-splits the row when a nested box of its own is deleted
-fail	GeyserHBox_spec.lua	Tests functionality of Geyser.HBox Geyser.HBox:remove stops deferring the row when a child's delete raises
+pass	GeyserHBox_spec.lua	Tests functionality of Geyser.HBox Geyser.HBox:remove stops deferring the row when a child's delete raises
 pass	GeyserHBox_spec.lua	Tests functionality of Geyser.HBox Geyser.HBox:remove re-splits the row a half finished delete left behind
 pass	GeyserHBox_spec.lua	Tests functionality of Geyser.HBox Geyser.HBox:reposition drags the row along when the box moves
 pass	GeyserHBox_spec.lua	Tests functionality of Geyser.HBox Geyser.HBox:reposition re-splits the row when the box is resized
@@ -2102,14 +2102,14 @@ pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label Tests that decho/h
 pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label Tests that decho/hecho/cecho preserve font size preserves bold formatting when using decho()
 pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label Tests that decho/hecho/cecho preserve font size preserves alignment when using hecho()
 pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label Tests that decho/hecho/cecho preserve font size wraps each echo in the markup the current format asks for
-fail	GeyserLabel_spec.lua	Tests functionality of Geyser.Label Tests SVG transform functions Tests getLabelSizeHint with an SVG background should report the document size of the SVG
-fail	GeyserLabel_spec.lua	Tests functionality of Geyser.Label Tests SVG transform functions Tests getLabelSizeHint with an SVG background should add the border and the padding a stylesheet asks for
+pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label Tests SVG transform functions Tests getLabelSizeHint with an SVG background should report the document size of the SVG
+pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label Tests SVG transform functions Tests getLabelSizeHint with an SVG background should add the border and the padding a stylesheet asks for
 pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label Tests SVG transform functions Tests getLabelSizeHint with an SVG background should leave the hint of a label with text to that text
 pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label Tests SVG transform functions Tests setSvgTint should accept RGB values
 pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label Tests SVG transform functions Tests setSvgTint should accept color string
 pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label Tests SVG transform functions Tests setSvgTint should accept a Mudlet color name
 pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label Tests SVG transform functions Tests setSvgTint should accept an SVG color name
-fail	GeyserLabel_spec.lua	Tests functionality of Geyser.Label Tests SVG transform functions Tests setSvgTint should accept a Mudlet color name regardless of case
+pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label Tests SVG transform functions Tests setSvgTint should accept a Mudlet color name regardless of case
 pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label Tests SVG transform functions Tests setSvgTint should accept a CamelCase Mudlet color name QColor does not know
 pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label Tests SVG transform functions Tests setSvgTint should return nil for invalid color string
 pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label Tests SVG transform functions Tests setSvgTint should return nil for out-of-range RGB
@@ -2130,7 +2130,7 @@ pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label Tests SVG transfor
 pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label Tests SVG transform functions Tests resetSvgShear should return nil for non-existent label
 pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label Tests SVG transform functions Tests resetSvgTransform should succeed on existing label
 pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label Tests SVG transform functions Tests resetSvgTransform should return nil for non-existent label
-fail	GeyserLabel_spec.lua	Tests functionality of Geyser.Label Tests SVG transform functions Tests the Geyser.Label SVG wrappers should report the document size through the empty div a Geyser label carries
+pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label Tests SVG transform functions Tests the Geyser.Label SVG wrappers should report the document size through the empty div a Geyser label carries
 pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label Tests SVG transform functions Tests the Geyser.Label SVG wrappers should hand back what the global setSvgTint returned
 pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label Tests SVG transform functions Tests the Geyser.Label SVG wrappers should hand back what the global setSvgRotation returned
 pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label Tests SVG transform functions Tests the Geyser.Label SVG wrappers should hand back what the global setSvgShear returned
@@ -2152,7 +2152,7 @@ pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyse
 pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyser.Label:echo/rawEcho/decho/hecho/cecho and Geyser.Label:clear rawEcho writes the markup through untouched
 pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyser.Label:echo/rawEcho/decho/hecho/cecho and Geyser.Label:clear clear empties the label
 pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyser.Label:echo/rawEcho/decho/hecho/cecho and Geyser.Label:clear decho, hecho and cecho put their colours into the markup
-fail	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyser.Label:echo/rawEcho/decho/hecho/cecho and Geyser.Label:clear decho, hecho and cecho refuse a label whose widget is gone, and keep the message it showed
+pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyser.Label:echo/rawEcho/decho/hecho/cecho and Geyser.Label:clear decho, hecho and cecho refuse a label whose widget is gone, and keep the message it showed
 pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyser.Label format setters turns bold, italics, underline and strikethrough into markup
 pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyser.Label format setters takes the markup away again
 pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyser.Label format setters sets the font size in the markup
@@ -2202,7 +2202,7 @@ pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyse
 pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyser.Label format setters on a decho, hecho or cecho message replays through the flavour that put the message up last
 pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyser.Label format setters on a decho, hecho or cecho message stays empty when a setter follows clear
 pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyser.Label format setters on a decho, hecho or cecho message shows the same string given to echo explicitly as plain text
-fail	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyser.Label format setters on a decho, hecho or cecho message reports through debugc when a setter cannot show a hecho message again
+pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyser.Label format setters on a decho, hecho or cecho message reports through debugc when a setter cannot show a hecho message again
 pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyser.Label format setters on a decho, hecho or cecho message does not replay the flavour before a call that raised on the same string
 pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyser.Label format setters on a decho, hecho or cecho message records the message echo was given when its format raises
 pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyser.Label format setters on a decho, hecho or cecho message shows a message a script put on the label itself as it was given
@@ -2259,30 +2259,30 @@ pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyse
 pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyser.Label:type_delete forgets the scroll labels its children's container deleted
 pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyser.Label clickthrough and cursor enableClickthrough and disableClickthrough track the flag on the object
 pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyser.Label clickthrough and cursor setCursor stores the shape as a name whichever form it was given
-fail	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyser.Label clickthrough and cursor setCursor refuses a shape name or number that does not exist and keeps the one it had
+pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyser.Label clickthrough and cursor setCursor refuses a shape name or number that does not exist and keeps the one it had
 pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyser.Label clickthrough and cursor resetCursor puts the shape back to the default
 pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyser.Label clickthrough and cursor setCustomCursor passes the image and hotspot on and remembers it
 pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyser.Label:setBackgroundImage puts the image on the label without touching its stylesheet
-fail	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyser.Label:setBackgroundImage an empty path takes the image away
-fail	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyser.Label:setBackgroundImage a path that cannot be loaded leaves the image in place
+pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyser.Label:setBackgroundImage an empty path takes the image away
+pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyser.Label:setBackgroundImage a path that cannot be loaded leaves the image in place
 pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyser.Label:setBackgroundImage setTiledBackgroundImage goes through the stylesheet instead
-fail	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyser.Label:setBackgroundImage resetBackgroundImage takes a tiled image away, and only the image
+pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyser.Label:setBackgroundImage resetBackgroundImage takes a tiled image away, and only the image
 pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyser.Label:setBackgroundImage resetBackgroundImage leaves an image inside a rule of the stylesheet alone
-fail	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyser.Label:setBackgroundImage resetBackgroundImage passes over comments and quoted text in the stylesheet
-fail	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyser.Label:setBackgroundImage resetBackgroundImage takes the image away whatever case its property is written in
+pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyser.Label:setBackgroundImage resetBackgroundImage passes over comments and quoted text in the stylesheet
+pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyser.Label:setBackgroundImage resetBackgroundImage takes the image away whatever case its property is written in
 pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyser.Label:setBackgroundImage resetBackgroundImage leaves a selector that names background-image alone
 pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyser.Label:setBackgroundImage Geyser.Label:resetBackgroundImage takes a tiled image away for good
 pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyser.Label:setBackgroundImage Geyser.Label:resetBackgroundImage keeps the rest of the stylesheet it remembers
-fail	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyser.Label:setBackgroundImage Geyser.Label:resetBackgroundImage does not remember the colour the label's stylesheet was given
-fail	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyser.Label:setBackgroundImage Geyser.Label:resetBackgroundImage answers nil and a message for a deleted label
+pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyser.Label:setBackgroundImage Geyser.Label:resetBackgroundImage does not remember the colour the label's stylesheet was given
+pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyser.Label:setBackgroundImage Geyser.Label:resetBackgroundImage answers nil and a message for a deleted label
 pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyser.Label:setBackgroundImage Geyser.Label:resetBackgroundImage does not apply the stylesheet it remembers to the label
-fail	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyser.Label:setBackgroundImage Geyser.Label:resetBackgroundImage takes from the stylesheet it remembers what resetBackgroundImage takes from the label's
+pass	GeyserLabel_spec.lua	Tests functionality of Geyser.Label widget state Geyser.Label:setBackgroundImage Geyser.Label:resetBackgroundImage takes from the stylesheet it remembers what resetBackgroundImage takes from the label's
 pass	GeyserLabel_spec.lua	Tests Geyser.Label movies, callbacks and nesting Geyser.Label movie wrappers setMovie puts the GIF on the label
-fail	GeyserLabel_spec.lua	Tests Geyser.Label movies, callbacks and nesting Geyser.Label movie wrappers setMovie reports a file that is not a movie
+pass	GeyserLabel_spec.lua	Tests Geyser.Label movies, callbacks and nesting Geyser.Label movie wrappers setMovie reports a file that is not a movie
 pass	GeyserLabel_spec.lua	Tests Geyser.Label movies, callbacks and nesting Geyser.Label movie wrappers startMovie and pauseMovie drive the movie that was set
-fail	GeyserLabel_spec.lua	Tests Geyser.Label movies, callbacks and nesting Geyser.Label movie wrappers the movie functions all refuse a label with no movie on it
-fail	GeyserLabel_spec.lua	Tests Geyser.Label movies, callbacks and nesting Geyser.Label movie wrappers setMovieSpeed takes a percentage and refuses anything else
-fail	GeyserLabel_spec.lua	Tests Geyser.Label movies, callbacks and nesting Geyser.Label movie wrappers setMovieFrame reports whether the frame could be reached
+pass	GeyserLabel_spec.lua	Tests Geyser.Label movies, callbacks and nesting Geyser.Label movie wrappers the movie functions all refuse a label with no movie on it
+pass	GeyserLabel_spec.lua	Tests Geyser.Label movies, callbacks and nesting Geyser.Label movie wrappers setMovieSpeed takes a percentage and refuses anything else
+pass	GeyserLabel_spec.lua	Tests Geyser.Label movies, callbacks and nesting Geyser.Label movie wrappers setMovieFrame reports whether the frame could be reached
 pending	GeyserLabel_spec.lua	Tests Geyser.Label movies, callbacks and nesting Geyser.Label movie wrappers the movie following the label's size needs a getter for the scaled size
 pass	GeyserLabel_spec.lua	Tests Geyser.Label movies, callbacks and nesting Geyser.Label movie wrappers scaleMovie turns scaling on unless it is explicitly told false
 pass	GeyserLabel_spec.lua	Tests Geyser.Label movies, callbacks and nesting Geyser.Label movie wrappers scaleMovie treats anything that is not false as a yes
@@ -2349,22 +2349,22 @@ pass	GeyserLabel_spec.lua	Tests Geyser.Label font, link style and tooltip Geyser
 pass	GeyserLabel_spec.lua	Tests Geyser.Label font, link style and tooltip Geyser.Label:setLinkStyle/resetLinkStyle/clearVisitedLinks underlines links unless it is told not to
 pass	GeyserLabel_spec.lua	Tests Geyser.Label font, link style and tooltip Geyser.Label:setLinkStyle/resetLinkStyle/clearVisitedLinks reaches the label without raising
 pass	GeyserLabel_spec.lua	Tests Geyser.Label font, link style and tooltip Geyser.Label:setLinkStyle/resetLinkStyle/clearVisitedLinks stays quiet about a label that is no longer there
-fail	GeyserLabel_spec.lua	Tests Geyser.Label font, link style and tooltip Geyser.Label:setLinkStyle/resetLinkStyle/clearVisitedLinks colours an anchor whichever whitespace follows its tag name
-fail	GeyserLabel_spec.lua	Tests Geyser.Label font, link style and tooltip Geyser.Label:setLinkStyle/resetLinkStyle/clearVisitedLinks leaves a Lua command link holding quotes intact, and resetLinkStyle takes the colour away again
+pass	GeyserLabel_spec.lua	Tests Geyser.Label font, link style and tooltip Geyser.Label:setLinkStyle/resetLinkStyle/clearVisitedLinks colours an anchor whichever whitespace follows its tag name
+pass	GeyserLabel_spec.lua	Tests Geyser.Label font, link style and tooltip Geyser.Label:setLinkStyle/resetLinkStyle/clearVisitedLinks leaves a Lua command link holding quotes intact, and resetLinkStyle takes the colour away again
 pass	GeyserLabel_spec.lua	Tests Geyser.Label font, link style and tooltip Geyser.Label:setLinkStyle/resetLinkStyle/clearVisitedLinks does not grow a text that is styled again
 pass	GeyserLabel_spec.lua	Tests Geyser.Label font, link style and tooltip Geyser.Label:setLinkStyle/resetLinkStyle/clearVisitedLinks takes away the styling of a text that was styled again, even one added to
-fail	GeyserLabel_spec.lua	Tests Geyser.Label font, link style and tooltip Geyser.Label:setLinkStyle/resetLinkStyle/clearVisitedLinks styles the links a label already shows
+pass	GeyserLabel_spec.lua	Tests Geyser.Label font, link style and tooltip Geyser.Label:setLinkStyle/resetLinkStyle/clearVisitedLinks styles the links a label already shows
 pass	GeyserLabel_spec.lua	Tests Geyser.Label font, link style and tooltip Geyser.Label:setLinkStyle/resetLinkStyle/clearVisitedLinks keeps a link color the script wrote itself when resetLinkStyle takes the label's one away
 pass	GeyserLabel_spec.lua	Tests Geyser.Label font, link style and tooltip Geyser.Label:setLinkStyle/resetLinkStyle/clearVisitedLinks keeps a link color the script wrote itself that matches a link color the label no longer uses
-fail	GeyserLabel_spec.lua	Tests Geyser.Label font, link style and tooltip Geyser.Label:setLinkStyle/resetLinkStyle/clearVisitedLinks styles over a link's own style and gives it back on resetLinkStyle
-fail	GeyserLabel_spec.lua	Tests Geyser.Label font, link style and tooltip Geyser.Label:setLinkStyle/resetLinkStyle/clearVisitedLinks replaces a link's own style without leaving a space behind
+pass	GeyserLabel_spec.lua	Tests Geyser.Label font, link style and tooltip Geyser.Label:setLinkStyle/resetLinkStyle/clearVisitedLinks styles over a link's own style and gives it back on resetLinkStyle
+pass	GeyserLabel_spec.lua	Tests Geyser.Label font, link style and tooltip Geyser.Label:setLinkStyle/resetLinkStyle/clearVisitedLinks replaces a link's own style without leaving a space behind
 pass	GeyserLabel_spec.lua	Tests Geyser.Label font, link style and tooltip Geyser.Label:setLinkStyle/resetLinkStyle/clearVisitedLinks keeps a link color the script wrote itself on a link the label did not style
 pass	GeyserLabel_spec.lua	Tests Geyser.Label font, link style and tooltip Geyser.Label:setLinkStyle/resetLinkStyle/clearVisitedLinks keeps a link color the script wrote itself after a picture took the place of the text
-fail	GeyserLabel_spec.lua	Tests Geyser.Label font, link style and tooltip Geyser.Label:setLinkStyle/resetLinkStyle/clearVisitedLinks does not take a data-style attribute for the link's style
-fail	GeyserLabel_spec.lua	Tests Geyser.Label font, link style and tooltip Geyser.Label:setLinkStyle/resetLinkStyle/clearVisitedLinks gives links read back in another order back as they were written
-fail	GeyserLabel_spec.lua	Tests Geyser.Label font, link style and tooltip Geyser.Label:setLinkStyle/resetLinkStyle/clearVisitedLinks replaces a link's own style written straight after the href
-fail	GeyserLabel_spec.lua	Tests Geyser.Label font, link style and tooltip Geyser.Label:setLinkStyle/resetLinkStyle/clearVisitedLinks replaces every style a link has of its own
-fail	GeyserLabel_spec.lua	Tests Geyser.Label font, link style and tooltip Geyser.Label:setLinkStyle/resetLinkStyle/clearVisitedLinks does not take a style= inside a value it cannot read for the link's style
+pass	GeyserLabel_spec.lua	Tests Geyser.Label font, link style and tooltip Geyser.Label:setLinkStyle/resetLinkStyle/clearVisitedLinks does not take a data-style attribute for the link's style
+pass	GeyserLabel_spec.lua	Tests Geyser.Label font, link style and tooltip Geyser.Label:setLinkStyle/resetLinkStyle/clearVisitedLinks gives links read back in another order back as they were written
+pass	GeyserLabel_spec.lua	Tests Geyser.Label font, link style and tooltip Geyser.Label:setLinkStyle/resetLinkStyle/clearVisitedLinks replaces a link's own style written straight after the href
+pass	GeyserLabel_spec.lua	Tests Geyser.Label font, link style and tooltip Geyser.Label:setLinkStyle/resetLinkStyle/clearVisitedLinks replaces every style a link has of its own
+pass	GeyserLabel_spec.lua	Tests Geyser.Label font, link style and tooltip Geyser.Label:setLinkStyle/resetLinkStyle/clearVisitedLinks does not take a style= inside a value it cannot read for the link's style
 pass	GeyserLabel_spec.lua	Tests Geyser.Label font, link style and tooltip Geyser.Label:setLinkStyle/resetLinkStyle/clearVisitedLinks gives a link split by whitespace back as it was written
 pass	GeyserLabel_spec.lua	Tests Geyser.Label font, link style and tooltip Geyser.Label:setLinkStyle/resetLinkStyle/clearVisitedLinks does not let a quote in a link color write attributes into the links
 pending	GeyserLabel_spec.lua	Tests Geyser.Label font, link style and tooltip Geyser.Label:setLinkStyle/resetLinkStyle/clearVisitedLinks Geyser.Label:setLinkStyle reporting whether the styling reached the label - the three wrappers discard the nil and error message their global answers with, and Mudlet has no link style getter
@@ -2439,7 +2439,7 @@ pass	GeyserLabel_spec.lua	Tests Geyser.Label right click menus Geyser.Label:onRi
 pass	GeyserLabel_spec.lua	Tests Geyser.Label nests and menus inside a Geyser.ScrollBox opens a right click menu
 pass	GeyserLabel_spec.lua	Tests Geyser.Label nests and menus inside a Geyser.ScrollBox displays a nest
 pass	GeyserLabel_spec.lua	Tests Geyser.Label nests and menus inside a Geyser.ScrollBox does not ask getUserWindowSize about the scroll box
-fail	GeyserLabel_spec.lua	Tests a Geyser.Label right click menu in a user window deleted behind Geyser's back does not ask getUserWindowSize about the window that is gone
+pass	GeyserLabel_spec.lua	Tests a Geyser.Label right click menu in a user window deleted behind Geyser's back does not ask getUserWindowSize about the window that is gone
 pass	GeyserLabel_spec.lua	Tests the typeface a label's colour leaves it with is the same for a Geyser.Label with no colour of its own as for one with a colour
 pass	GeyserLabel_spec.lua	Tests the typeface a label's colour leaves it with is the same for a label set to the default colour as for one set to another
 pass	GeyserMapper_spec.lua	Tests functionality of Geyser.Mapper Geyser.Mapper:new/new2 registers a mapper that has no addressable widget of its own
@@ -2650,7 +2650,7 @@ pass	GeyserUserWindow_spec.lua	Tests functionality of Geyser.UserWindow Geyser.U
 pass	GeyserUserWindow_spec.lua	Tests functionality of Geyser.UserWindow Geyser.UserWindow children creates children inside the user window, sized against its usable area
 pass	GeyserUserWindow_spec.lua	Tests functionality of Geyser.UserWindow Geyser.UserWindow children holds a command line of its own
 pass	GeyserUserWindow_spec.lua	Tests functionality of Geyser.UserWindow Geyser.UserWindow children holds a scroll box, which becomes a parent window inside it
-fail	GeyserUserWindow_spec.lua	Tests functionality of Geyser.UserWindow Geyser.UserWindow children deletes its children with itself
+pass	GeyserUserWindow_spec.lua	Tests functionality of Geyser.UserWindow Geyser.UserWindow children deletes its children with itself
 pass	GeyserUserWindow_spec.lua	Tests functionality of Geyser.UserWindow Geyser.UserWindow echo echoes into the console the user window contains
 pass	GeyserUserWindow_spec.lua	Tests functionality of Geyser.UserWindow Geyser.UserWindow:hide/show hides and shows the dock
 pass	GeyserUserWindow_spec.lua	Tests functionality of Geyser.UserWindow Geyser.UserWindow:hide/show hides the children in it along with the dock
@@ -2674,16 +2674,16 @@ pass	GeyserUserWindow_spec.lua	Tests functionality of Geyser.UserWindow Geyser.U
 pass	GeyserUserWindow_spec.lua	Tests functionality of Geyser.UserWindow Geyser.UserWindow:setDockPosition clears the flag the window put on itself, not the one its container put there
 pending	GeyserUserWindow_spec.lua	Tests functionality of Geyser.UserWindow Geyser.UserWindow:setDockPosition docking the window against the edge it names - which edge a user window ended up docked to, and whether it docks by itself when dragged, are not readable from Lua
 pending	GeyserUserWindow_spec.lua	Tests functionality of Geyser.UserWindow Geyser.UserWindow restoreLayout reopens the window where it was last left
-fail	GeyserUserWindow_spec.lua	Tests functionality of Geyser.UserWindow Geyser.UserWindow:delete closes the dock and unregisters the user window
-fail	GeyserUserWindow_spec.lua	Tests functionality of Geyser.UserWindow Geyser.UserWindow:delete takes its dock widget with it, so nothing stale answers for the name
+pass	GeyserUserWindow_spec.lua	Tests functionality of Geyser.UserWindow Geyser.UserWindow:delete closes the dock and unregisters the user window
+pass	GeyserUserWindow_spec.lua	Tests functionality of Geyser.UserWindow Geyser.UserWindow:delete takes its dock widget with it, so nothing stale answers for the name
 pass	GeyserUserWindow_spec.lua	Tests functionality of Geyser.UserWindow Geyser.UserWindow root container cleanup removes the root container it created
 pass	GeyserUserWindow_spec.lua	Tests functionality of Geyser.UserWindow Geyser.UserWindow root container cleanup leaves nothing behind over repeated create and delete cycles
 pass	GeyserUserWindow_spec.lua	Tests functionality of Geyser.UserWindow Geyser.UserWindow root container cleanup leaves a root container that still holds something else
 pass	GeyserUserWindow_spec.lua	Tests functionality of Geyser.UserWindow Geyser.UserWindow root container cleanup does not ask about the deleted user window in a layout pass
-fail	GeyserUserWindow_spec.lua	Tests functionality of Geyser.UserWindow Geyser.UserWindow root container cleanup does not ask about a user window deleted behind Geyser's back
+pass	GeyserUserWindow_spec.lua	Tests functionality of Geyser.UserWindow Geyser.UserWindow root container cleanup does not ask about a user window deleted behind Geyser's back
 pass	GeyserUserWindow_spec.lua	Tests functionality of Geyser.UserWindow Geyser.UserWindow root container cleanup leaves an Adjustable.Container in it as it was when asked for percentages
 pass	GeyserUserWindow_spec.lua	Tests functionality of Geyser.UserWindow Geyser.UserWindow root container cleanup removes the root container even after the user window was moved out of it
-fail	GeyserUserWindow_spec.lua	Tests functionality of Geyser.UserWindow Geyser.UserWindow root container cleanup comes apart cleanly when the root container is the one deleted
+pass	GeyserUserWindow_spec.lua	Tests functionality of Geyser.UserWindow Geyser.UserWindow root container cleanup comes apart cleanly when the root container is the one deleted
 pass	GeyserUserWindow_spec.lua	Tests Geyser.UserWindow:set_uwconstr resolves percentages against the main window
 pass	GeyserUserWindow_spec.lua	Tests Geyser.UserWindow:set_uwconstr resolves pixels as pixels
 pass	GeyserUserWindow_spec.lua	Tests Geyser.UserWindow:set_uwconstr is undone by resetWindow, which sizes the window against itself again
@@ -5602,14 +5602,14 @@ pass	ParentWindowChildren_spec.lua	Tests elements created into a named parent wi
 pass	ParentWindowChildren_spec.lua	Tests elements created into a named parent window a parent window name that matches nothing refuses a label the same way, as it always has
 fail	ParentWindowChildren_spec.lua	Tests elements created into a named parent window a parent window name that matches nothing refuses to create a map, which can only go in a user window
 pass	ParentWindowChildren_spec.lua	Tests elements created into a named parent window a parent window name that matches nothing refuses when the parent and element names are given the wrong way round
-fail	ParentWindowChildren_spec.lua	Tests elements created into a named parent window a parent window name that matches nothing refuses a parent window that existed and has since been deleted
+pass	ParentWindowChildren_spec.lua	Tests elements created into a named parent window a parent window name that matches nothing refuses a parent window that existed and has since been deleted
 pass	ParentWindowChildren_spec.lua	Tests elements created into a named parent window a parent window name that matches nothing refuses a name that is registered but cannot hold anything
 pass	ParentWindowChildren_spec.lua	Tests elements created into a named parent window a parent window name that matches nothing refuses before moving an element that already exists under that name
 pass	ParentWindowChildren_spec.lua	Tests elements created into a named parent window a parent window name that does match still creates into the main console
 pass	ParentWindowChildren_spec.lua	Tests elements created into a named parent window a parent window name that does match takes the main console spelled in any case, as setWindow does
-fail	ParentWindowChildren_spec.lua	Tests elements created into a named parent window a parent window name that does match still creates into a user window, and the elements are really inside it
-fail	ParentWindowChildren_spec.lua	Tests elements created into a named parent window a parent window name that does match still creates into a scroll box, and the elements are really inside it
-fail	ParentWindowChildren_spec.lua	Tests elements created into a named parent window deleting a user window frees the window's own name at once
+pass	ParentWindowChildren_spec.lua	Tests elements created into a named parent window a parent window name that does match still creates into a user window, and the elements are really inside it
+pass	ParentWindowChildren_spec.lua	Tests elements created into a named parent window a parent window name that does match still creates into a scroll box, and the elements are really inside it
+pass	ParentWindowChildren_spec.lua	Tests elements created into a named parent window deleting a user window frees the window's own name at once
 pass	ParentWindowChildren_spec.lua	Tests elements created into a named parent window the wrappers that create these elements createConsole reports and returns a refusal instead of creating nothing quietly
 pass	ParentWindowChildren_spec.lua	Tests elements created into a named parent window the wrappers that create these elements createConsole still creates a console on the main console
 pass	ParentWindowChildren_spec.lua	Tests elements created into a named parent window the wrappers that create these elements Geyser.ScrollBox says so rather than handing back an object with no widget
@@ -5949,9 +5949,9 @@ pass	SubConsoleGeometry_spec.lua	Sub-console geometry the height a miniconsole i
 pass	SubConsoleGeometry_spec.lua	Sub-console geometry the height a miniconsole is painted at is the same as soon as it is created as it is after a resize
 pass	SubConsoleGeometry_spec.lua	Sub-console geometry the height a miniconsole is painted at still has a row to draw in when it is barely over one row tall
 pass	SubConsoleGeometry_spec.lua	Sub-console geometry the height a miniconsole is painted at keeps its rows when it is created with a command line
-fail	SubConsoleGeometry_spec.lua	Sub-console geometry sysUserWindowResizeEvent reports the size the window really is, as it is created
+pass	SubConsoleGeometry_spec.lua	Sub-console geometry sysUserWindowResizeEvent reports the size the window really is, as it is created
 pass	SubConsoleGeometry_spec.lua	Sub-console geometry a docked user window opened after another was deleted gets the height the deleted one had
-fail	SubConsoleGeometry_spec.lua	Sub-console geometry getUserWindowSize refuses a name no user window has
+pass	SubConsoleGeometry_spec.lua	Sub-console geometry getUserWindowSize refuses a name no user window has
 pass	SubConsoleGeometry_spec.lua	Sub-console geometry getUserWindowSize answers the main window's size for the main window
 pass	TBufferEncoding_spec.lua	Tests the single byte encoding tables gives byte 0x86 the character its own code page assigns to it
 pass	TBufferEncoding_spec.lua	Tests the single byte encoding tables uses Mudlet's own table for the code page that has one
@@ -6476,7 +6476,7 @@ pass	TextEditSelection_spec.lua	Tests selection against lines it does not fit Te
 pass	TextEditSelection_spec.lua	Tests selection against lines it does not fit Tests getSelection after the cursor moves drops the selection when its line is deleted
 pass	TextEditSelection_spec.lua	Tests selection against lines it does not fit Tests attributes applied to part of a line bolds only the selected columns
 pass	TextEditSelection_spec.lua	Tests selection against lines it does not fit Tests attributes applied to part of a line bolds the last character when the selection reaches the end of the line
-fail	TextEditSelection_spec.lua	Tests sysWindowOverflowEvent raises the event only once the lines no longer fit
+pass	TextEditSelection_spec.lua	Tests sysWindowOverflowEvent raises the event only once the lines no longer fit
 pass	TextEditSelection_spec.lua	Tests sysWindowOverflowEvent stays quiet while the window can scroll
 pass	TextEdit_spec.lua	Tests TextEdit widget functions Tests createTextEdit and deleteTextEdit Should create a text edit
 pass	TextEdit_spec.lua	Tests TextEdit widget functions Tests createTextEdit and deleteTextEdit Should identify a text edit with windowType
@@ -6493,9 +6493,9 @@ pass	TextEdit_spec.lua	Tests TextEdit widget functions Tests property functions 
 pass	TextEdit_spec.lua	Tests TextEdit widget functions Tests property functions Should set stylesheet
 pass	TextEdit_spec.lua	Tests TextEdit widget functions Tests property functions Should set font
 pass	TextEdit_spec.lua	Tests TextEdit widget functions Tests property functions Should pass a font the database does not list through to Qt
-fail	TextEdit_spec.lua	Tests TextEdit widget functions Tests property functions Should refuse a font name with a NUL in it
+pass	TextEdit_spec.lua	Tests TextEdit widget functions Tests property functions Should refuse a font name with a NUL in it
 pass	TextEdit_spec.lua	Tests TextEdit widget functions Tests property functions Should set font size
-fail	TextEdit_spec.lua	Tests TextEdit widget functions Tests property functions Should refuse a font size it cannot show
+pass	TextEdit_spec.lua	Tests TextEdit widget functions Tests property functions Should refuse a font size it cannot show
 pass	TextEdit_spec.lua	Tests TextEdit widget functions Tests property functions Should set tab moves focus
 pass	TextEdit_spec.lua	Tests TextEdit widget functions Tests error handling Should fail getTextEditText with non-existent text edit
 pass	TextEdit_spec.lua	Tests TextEdit widget functions Tests error handling Should fail setTextEditText with non-existent text edit
@@ -7027,11 +7027,11 @@ pending	UI_spec.lua	Tests UI functions Test BaseUI.updateVitals needs the base U
 pending	UI_spec.lua	Tests UI functions Test the starter UI standing aside for a game's own interface needs the base UI package installed
 pending	UI_spec.lua	Tests UI functions Test the starter UI's introduction needs the base UI package installed
 pending	UI_spec.lua	Tests UI functions Test the starter UI's background picture needs the base UI package installed
-fail	UI_spec.lua	Tests UI functions tempButtonToolbar and tempButton return values tempButtonToolbar returns the created toolbar's ID
-fail	UI_spec.lua	Tests UI functions tempButtonToolbar and tempButton return values tempButton returns the created button's ID
-fail	UI_spec.lua	Tests UI functions tempButtonToolbar and tempButton return values tempButtonToolbar answers nil and a message for a name already taken
-fail	UI_spec.lua	Tests UI functions tempButtonToolbar and tempButton return values tempButton answers nil and a message for a missing toolbar or a name already taken
-fail	UI_spec.lua	Tests UI functions tempButtonToolbar and tempButton return values showing a button toolbar again does not stack another copy of its buttons
+pass	UI_spec.lua	Tests UI functions tempButtonToolbar and tempButton return values tempButtonToolbar returns the created toolbar's ID
+pass	UI_spec.lua	Tests UI functions tempButtonToolbar and tempButton return values tempButton returns the created button's ID
+pass	UI_spec.lua	Tests UI functions tempButtonToolbar and tempButton return values tempButtonToolbar answers nil and a message for a name already taken
+pass	UI_spec.lua	Tests UI functions tempButtonToolbar and tempButton return values tempButton answers nil and a message for a missing toolbar or a name already taken
+pass	UI_spec.lua	Tests UI functions tempButtonToolbar and tempButton return values showing a button toolbar again does not stack another copy of its buttons
 pass	UI_spec.lua	Tests UI functions echo family colour readback via getTextFormat decho reports the exact foreground and background it was given
 pass	UI_spec.lua	Tests UI functions echo family colour readback via getTextFormat decho reports distinct colours for adjacent runs
 pass	UI_spec.lua	Tests UI functions echo family colour readback via getTextFormat cecho <red> resolves to pure red
@@ -7100,12 +7100,12 @@ pass	UI_spec.lua	Tests UI functions window primitive contracts createLabel hard-
 pass	UI_spec.lua	Tests UI functions window primitive contracts createLabel then windowType reports label, delete clears it
 pass	UI_spec.lua	Tests UI functions window primitive contracts clearWindow empties a console
 pass	UI_spec.lua	Tests UI functions window primitive contracts setBackgroundColor round-trips through getBackgroundColor
-fail	UI_spec.lua	Tests UI functions window primitive contracts setBackgroundColor rejects an out of range component
+pass	UI_spec.lua	Tests UI functions window primitive contracts setBackgroundColor rejects an out of range component
 pass	UI_spec.lua	Tests UI functions window primitive contracts setBackgroundColor reports an unknown window
-fail	UI_spec.lua	Tests UI functions window primitive contracts setBackgroundColor says why it refuses a window it has no colour for, rather than that it is not there
-fail	UI_spec.lua	Tests UI functions window primitive contracts getBackgroundColor says why it cannot read a window it has no colour for, rather than that it is not there
+pass	UI_spec.lua	Tests UI functions window primitive contracts setBackgroundColor says why it refuses a window it has no colour for, rather than that it is not there
+pass	UI_spec.lua	Tests UI functions window primitive contracts getBackgroundColor says why it cannot read a window it has no colour for, rather than that it is not there
 fail	UI_spec.lua	Tests UI functions window primitive contracts setBackgroundColor names every kind of widget a shared name belongs to
-fail	UI_spec.lua	Tests UI functions window primitive contracts getBackgroundColor reports an unknown window
+pass	UI_spec.lua	Tests UI functions window primitive contracts getBackgroundColor reports an unknown window
 pass	UI_spec.lua	Tests UI functions window primitive contracts setMiniConsoleFontSize and setFontSize reject sizes of zero or less
 pass	UI_spec.lua	Tests UI functions window primitive contracts getCurrentLine returns the legacy error string for an unknown window
 pass	UI_spec.lua	Tests UI functions unknown-window contracts getLineCount returns nil and a not-found message for an unknown window
@@ -7148,25 +7148,25 @@ pass	UI_spec.lua	Window state getters getWindowGeometry reflects moveWindow on a
 pass	UI_spec.lua	Window state getters getWindowGeometry reflects resizeWindow on a miniconsole
 pass	UI_spec.lua	Window state getters getWindowGeometry reflects resizeWindow on a user window
 pass	UI_spec.lua	Window state getters getWindowGeometry returns nil and a message naming an unknown window
-fail	UI_spec.lua	Window state getters getWindowGeometry returns the main window's geometry under both of its names
+pass	UI_spec.lua	Window state getters getWindowGeometry returns the main window's geometry under both of its names
 pass	UI_spec.lua	Window state getters getWindowGeometry errors when called without a window name
 pass	UI_spec.lua	Window state getters windowVisible reflects hideWindow then showWindow on a label
 pass	UI_spec.lua	Window state getters windowVisible reflects hideWindow then showWindow on a miniconsole
 pass	UI_spec.lua	Window state getters windowVisible reflects hideWindow then showWindow on a scroll box
 pass	UI_spec.lua	Window state getters windowVisible reflects hideWindow then showWindow on a command line
 pass	UI_spec.lua	Window state getters windowVisible reflects hideWindow then showWindow on a user window
-fail	UI_spec.lua	Window state getters windowVisible reports a child hidden by its user window as not visible
+pass	UI_spec.lua	Window state getters windowVisible reports a child hidden by its user window as not visible
 pass	UI_spec.lua	Window state getters windowVisible returns nil and a message naming an unknown window
 pass	UI_spec.lua	Window state getters windowVisible reports the main window as visible under both of its names
 pass	UI_spec.lua	Window state getters windowVisible errors when called without a window name
 pass	UI_spec.lua	Window state getters getLabelText returns text set on a label via echo
 pass	UI_spec.lua	Window state getters getLabelText round-trips updated label text
-fail	UI_spec.lua	Window state getters getLabelText returns nil and a message naming an unknown label
-fail	UI_spec.lua	Window state getters getLabelText returns nil and a message for every kind of window that is not a label
+pass	UI_spec.lua	Window state getters getLabelText returns nil and a message naming an unknown label
+pass	UI_spec.lua	Window state getters getLabelText returns nil and a message for every kind of window that is not a label
 pass	UI_spec.lua	Window state getters getLabelText reads a label that sits inside a user window
-fail	UI_spec.lua	Window state getters getLabelText reports text a style sheet gives the label
-fail	UI_spec.lua	Window state getters getLabelText reports links in the colour setLinkStyle gave them
-fail	UI_spec.lua	Window state getters getLabelText reports no text once a background image replaces it
+pass	UI_spec.lua	Window state getters getLabelText reports text a style sheet gives the label
+pass	UI_spec.lua	Window state getters getLabelText reports links in the colour setLinkStyle gave them
+pass	UI_spec.lua	Window state getters getLabelText reports no text once a background image replaces it
 pass	UI_spec.lua	Window state getters getLabelText errors when called without a label name
 pass	UI_spec.lua	Window and label state creation, containment and type of window elements a label created in a user window is positioned inside that window
 pass	UI_spec.lua	Window and label state creation, containment and type of window elements a miniconsole created in a user window is positioned inside that window
@@ -7208,24 +7208,24 @@ pass	UI_spec.lua	Window and label state label text readback echoUserWindow sets 
 pass	UI_spec.lua	Window and label state label text readback echoUserWindow appends a line to a miniconsole
 pass	UI_spec.lua	Window and label state label text readback clearUserWindow empties a miniconsole
 pass	UI_spec.lua	Window and label state label appearance setters setLabelStyleSheet round-trips through getLabelStyleSheet
-fail	UI_spec.lua	Window and label state label appearance setters getLabelStyleSheet reports an unknown label
+pass	UI_spec.lua	Window and label state label appearance setters getLabelStyleSheet reports an unknown label
 pass	UI_spec.lua	Window and label state label appearance setters setLabelStyleSheet reports an unknown label
-fail	UI_spec.lua	Window and label state label appearance setters setLabelToolTip accepts a label and reports an unknown one
-fail	UI_spec.lua	Window and label state label appearance setters setLabelCursor accepts a cursor shape and reports an unknown label
+pass	UI_spec.lua	Window and label state label appearance setters setLabelToolTip accepts a label and reports an unknown one
+pass	UI_spec.lua	Window and label state label appearance setters setLabelCursor accepts a cursor shape and reports an unknown label
 pass	UI_spec.lua	Window and label state label appearance setters getLabelSizeHint reports a positive size for a label with text
-fail	UI_spec.lua	Window and label state label appearance setters getLabelSizeHint rejects an empty name and an unknown label
+pass	UI_spec.lua	Window and label state label appearance setters getLabelSizeHint rejects an empty name and an unknown label
 pass	UI_spec.lua	Window and label state label appearance setters setBackgroundColor and getBackgroundColor work on a label
 pass	UI_spec.lua	Window and label state label appearance setters setLinkStyle succeeds on a label and reports an unknown one
 pass	UI_spec.lua	Window and label state label appearance setters resetLinkStyle succeeds on a label and reports an unknown one
 pass	UI_spec.lua	Window and label state label appearance setters clearVisitedLinks succeeds on a label and reports an unknown one
 pass	UI_spec.lua	Window and label state label background colour against the stylesheet survives a stylesheet that carries no background of its own
 pass	UI_spec.lua	Window and label state label background colour against the stylesheet keeps a fully transparent background transparent across a stylesheet
-fail	UI_spec.lua	Window and label state label background colour against the stylesheet lets a background in the stylesheet be overridden afterwards
+pass	UI_spec.lua	Window and label state label background colour against the stylesheet lets a background in the stylesheet be overridden afterwards
 pass	UI_spec.lua	Window and label state label background colour against the stylesheet keeps reporting the colour that was set, not one a stylesheet brought
 pass	UI_spec.lua	Window and label state label background colour against the stylesheet survives resetLinkStyle
-fail	UI_spec.lua	Window and label state label background colour against the stylesheet leaves selection-background-color alone
-fail	UI_spec.lua	Window and label state label background colour against the stylesheet starts a label asked not to fill its background on the same grey
-fail	UI_spec.lua	Window and label state label background colour against the stylesheet starts a label that fills its background on the default grey
+pass	UI_spec.lua	Window and label state label background colour against the stylesheet leaves selection-background-color alone
+pass	UI_spec.lua	Window and label state label background colour against the stylesheet starts a label asked not to fill its background on the same grey
+pass	UI_spec.lua	Window and label state label background colour against the stylesheet starts a label that fills its background on the default grey
 pass	UI_spec.lua	Window and label state label callback setters setLabelClickCallback accepts a function
 pass	UI_spec.lua	Window and label state label callback setters setLabelClickCallback accepts extra arguments for the callback
 pass	UI_spec.lua	Window and label state label callback setters setLabelClickCallback accepts a function name as a string
@@ -7273,12 +7273,12 @@ pass	UI_spec.lua	Window and label state border sizes and colour setBorderSizes w
 pass	UI_spec.lua	Window and label state border sizes and colour setBorderSizes with two arguments takes height then width
 pass	UI_spec.lua	Window and label state border sizes and colour setBorderSizes with three arguments takes top, width, bottom
 pass	UI_spec.lua	Window and label state border sizes and colour setBorderSizes with four arguments takes top, right, bottom, left
-fail	UI_spec.lua	Window and label state border sizes and colour setBorderSizes with no arguments leaves the borders alone
+pass	UI_spec.lua	Window and label state border sizes and colour setBorderSizes with no arguments leaves the borders alone
 pass	UI_spec.lua	Window and label state border sizes and colour setBorderTop hard-errors on a non-number
 pass	UI_spec.lua	Window and label state border sizes and colour setBorderSizes hard-errors on a non-number even after an out of range argument
-fail	UI_spec.lua	Window and label state border sizes and colour every border setter refuses a size beyond the Profile Preferences range and leaves the borders alone
-fail	UI_spec.lua	Window and label state border sizes and colour the border setters take a negative size the Profile Preferences offer, up to its limits
-fail	UI_spec.lua	Window and label state border sizes and colour setBorderColor round-trips through getBorderColor
+pass	UI_spec.lua	Window and label state border sizes and colour every border setter refuses a size beyond the Profile Preferences range and leaves the borders alone
+pass	UI_spec.lua	Window and label state border sizes and colour the border setters take a negative size the Profile Preferences offer, up to its limits
+pass	UI_spec.lua	Window and label state border sizes and colour setBorderColor round-trips through getBorderColor
 pass	UI_spec.lua	Window and label state timestamps a new miniconsole has timestamps off, and they can be turned on and off
 pass	UI_spec.lua	Window and label state timestamps enableTimeStamps refuses when timestamps are already on
 pass	UI_spec.lua	Window and label state timestamps disableTimeStamps refuses when timestamps are already off
@@ -7328,22 +7328,22 @@ fail	UI_spec.lua	Window and label state main console colours setBackgroundColor 
 fail	UI_spec.lua	Window and label state main console colours setCommandForegroundColor and setCommandBackgroundColor colour the next echoed command
 fail	UI_spec.lua	Window and label state main console colours all three reject a colour component outside 0-255 without a window name
 fail	UI_spec.lua	Window and label state command echo on the main console is written in the colours setCommandForegroundColor and setCommandBackgroundColor set
-fail	UI_spec.lua	Window and label state getImageSize returns the size of a bundled image
-fail	UI_spec.lua	Window and label state getImageSize rejects an empty location
-fail	UI_spec.lua	Window and label state getImageSize reports a location it cannot read
+pass	UI_spec.lua	Window and label state getImageSize returns the size of a bundled image
+pass	UI_spec.lua	Window and label state getImageSize rejects an empty location
+pass	UI_spec.lua	Window and label state getImageSize reports a location it cannot read
 pass	UI_spec.lua	Window and label state setWindow reparenting moves an element into a user window at the given position
 pass	UI_spec.lua	Window and label state setWindow reparenting moves an element into a scroll box, which is a parent window as much as a user window is
 pass	UI_spec.lua	Window and label state setWindow reparenting moves an element back to the main window
 pass	UI_spec.lua	Window and label state setWindow reparenting leaves a reparented element hidden when asked not to show it
-fail	UI_spec.lua	Window and label state setWindow reparenting defaults to the origin and to showing the element
+pass	UI_spec.lua	Window and label state setWindow reparenting defaults to the origin and to showing the element
 pass	UI_spec.lua	Window and label state setWindow reparenting reports an element it cannot find
 pass	UI_spec.lua	Window and label state setWindow reparenting reports a parent window it cannot find
-fail	UI_spec.lua	Window and label state setWindow reparenting refuses to move a scroll box into itself or into one of its own children
+pass	UI_spec.lua	Window and label state setWindow reparenting refuses to move a scroll box into itself or into one of its own children
 fail	UI_spec.lua	Window and label state setWindow reparenting refuses to move the map out of its floating/dockable window, or to put anything into it (#6510)
 pass	UI_spec.lua	Window and label state user window title and stylesheet setUserWindowTitle accepts a title and reports an unknown window
-fail	UI_spec.lua	Window and label state user window title and stylesheet setUserWindowStyleSheet accepts a stylesheet and reports an unknown window
+pass	UI_spec.lua	Window and label state user window title and stylesheet setUserWindowStyleSheet accepts a stylesheet and reports an unknown window
 pass	UI_spec.lua	Window and label state stacking and buffer transfer raiseWindow and lowerWindow accept an element they know
-fail	UI_spec.lua	Window and label state stacking and buffer transfer raiseWindow and lowerWindow return false for an unknown element
+pass	UI_spec.lua	Window and label state stacking and buffer transfer raiseWindow and lowerWindow return false for an unknown element
 pass	UI_spec.lua	Window and label state stacking and buffer transfer pasteWindow places the copied selection into another console
 pass	UI_spec.lua	Window and label state stacking and buffer transfer pasteWindow hard-errors on a non-string window name
 pass	UI_spec.lua	Window and label state stacking and buffer transfer deleteTextEdit reports a text edit it cannot find
@@ -7352,19 +7352,19 @@ pass	UI_spec.lua	Widget state getters getUserWindowTitle returns the title set b
 pass	UI_spec.lua	Widget state getters getUserWindowTitle round-trips an updated title
 pass	UI_spec.lua	Widget state getters getUserWindowTitle reports the generated default title after resetUserWindowTitle
 pass	UI_spec.lua	Widget state getters getUserWindowTitle reports a new user window's name as its title
-fail	UI_spec.lua	Widget state getters getUserWindowTitle reports the title a style sheet gives a floating user window
-fail	UI_spec.lua	Widget state getters getUserWindowTitle does not give a user window the title of a deleted one it shares a name with
+pass	UI_spec.lua	Widget state getters getUserWindowTitle reports the title a style sheet gives a floating user window
+pass	UI_spec.lua	Widget state getters getUserWindowTitle does not give a user window the title of a deleted one it shares a name with
 pass	UI_spec.lua	Widget state getters getUserWindowTitle returns nil and a message naming an unknown user window
-fail	UI_spec.lua	Widget state getters getUserWindowTitle says a miniconsole of that name is not a user window
-fail	UI_spec.lua	Widget state getters getUserWindowTitle rejects an empty name the way setUserWindowTitle does
+pass	UI_spec.lua	Widget state getters getUserWindowTitle says a miniconsole of that name is not a user window
+pass	UI_spec.lua	Widget state getters getUserWindowTitle rejects an empty name the way setUserWindowTitle does
 pass	UI_spec.lua	Widget state getters getUserWindowTitle errors when called without a name
 pass	UI_spec.lua	Widget state getters getUserWindowStyleSheet returns the stylesheet set by setUserWindowStyleSheet
 pass	UI_spec.lua	Widget state getters getUserWindowStyleSheet round-trips an updated stylesheet
 pass	UI_spec.lua	Widget state getters getUserWindowStyleSheet reports an empty stylesheet once it is cleared
-fail	UI_spec.lua	Widget state getters getUserWindowStyleSheet does not give a user window the style sheet of a deleted one it shares a name with
-fail	UI_spec.lua	Widget state getters getUserWindowStyleSheet reports the profile style sheet on user windows opened before and after it is set
-fail	UI_spec.lua	Widget state getters getUserWindowStyleSheet returns nil and a message naming an unknown user window
-fail	UI_spec.lua	Widget state getters getUserWindowStyleSheet rejects an empty name the way setUserWindowStyleSheet does
+pass	UI_spec.lua	Widget state getters getUserWindowStyleSheet does not give a user window the style sheet of a deleted one it shares a name with
+pass	UI_spec.lua	Widget state getters getUserWindowStyleSheet reports the profile style sheet on user windows opened before and after it is set
+pass	UI_spec.lua	Widget state getters getUserWindowStyleSheet returns nil and a message naming an unknown user window
+pass	UI_spec.lua	Widget state getters getUserWindowStyleSheet rejects an empty name the way setUserWindowStyleSheet does
 pass	UI_spec.lua	Widget state getters getUserWindowStyleSheet errors when called without a name
 pass	UI_spec.lua	Widget state getters getCmdLineStyleSheet returns the stylesheet set on a created command line
 pass	UI_spec.lua	Widget state getters getCmdLineStyleSheet round-trips an updated stylesheet
@@ -7376,8 +7376,8 @@ pass	UI_spec.lua	Widget state getters getLabelToolTip returns the tooltip set by
 pass	UI_spec.lua	Widget state getters getLabelToolTip keeps the text when a display duration is given
 pass	UI_spec.lua	Widget state getters getLabelToolTip round-trips a multi-byte tooltip unchanged
 pass	UI_spec.lua	Widget state getters getLabelToolTip reports an empty tooltip after resetLabelToolTip
-fail	UI_spec.lua	Widget state getters getLabelToolTip returns nil and a message naming an unknown label
-fail	UI_spec.lua	Widget state getters getLabelToolTip rejects an empty name the way setLabelToolTip does
+pass	UI_spec.lua	Widget state getters getLabelToolTip returns nil and a message naming an unknown label
+pass	UI_spec.lua	Widget state getters getLabelToolTip rejects an empty name the way setLabelToolTip does
 pass	UI_spec.lua	Widget state getters getLabelToolTip errors when called without a label name
 pass	UI_spec.lua	Widget state getters setLabelAccessibleName/getLabelAccessibleName names the label after the text it shows until a name is set
 pass	UI_spec.lua	Widget state getters setLabelAccessibleName/getLabelAccessibleName returns the name set by setLabelAccessibleName
@@ -7385,7 +7385,7 @@ pass	UI_spec.lua	Widget state getters setLabelAccessibleName/getLabelAccessibleN
 pass	UI_spec.lua	Widget state getters setLabelAccessibleName/getLabelAccessibleName returns nil and a message naming an unknown label
 pass	UI_spec.lua	Widget state getters setLabelAccessibleName/getLabelAccessibleName errors when called without a name to set
 pass	UI_spec.lua	Widget state getters setLabelAccessibleName/getLabelAccessibleName falls back to the tooltip for a label with no text
-fail	UI_spec.lua	Widget state getters setLabelAccessibleRole/getLabelAccessibleRole is text until the label has a click or release callback
+pass	UI_spec.lua	Widget state getters setLabelAccessibleRole/getLabelAccessibleRole is text until the label has a click or release callback
 pass	UI_spec.lua	Widget state getters setLabelAccessibleRole/getLabelAccessibleRole takes the role it is given over the callbacks until it is cleared
 pass	UI_spec.lua	Widget state getters setLabelAccessibleRole/getLabelAccessibleRole returns nil and a message for an empty label name
 pass	UI_spec.lua	Widget state getters setLabelAccessibleRole/getLabelAccessibleRole returns nil and a message for a role it does not know
@@ -7420,59 +7420,59 @@ pass	UI_spec.lua	Command line argument handling setCmdLineStyleSheet with no arg
 pass	UI_spec.lua	Command line argument handling selectCmdLineText returns true for the main command line
 pass	UI_spec.lua	Command line argument handling selectCmdLineText returns true for a named command line
 pass	UI_spec.lua	Command line argument handling selectCmdLineText returns nil and a message naming an unknown command line
-fail	UI_spec.lua	Label movies setMovie returns true and registers the gif with the profile
-fail	UI_spec.lua	Label movies setMovie takes the label's text away
+pass	UI_spec.lua	Label movies setMovie returns true and registers the gif with the profile
+pass	UI_spec.lua	Label movies setMovie takes the label's text away
 pass	UI_spec.lua	Label movies setMovie reuses the same movie when called twice on one label
-fail	UI_spec.lua	Label movies setMovie deleting the label unregisters its gif again
-fail	UI_spec.lua	Label movies setMovie returns nil and a message for a file that is not a movie
-fail	UI_spec.lua	Label movies setMovie returns nil and a message for a file that is not there
-fail	UI_spec.lua	Label movies setMovie a refused movie leaves no gif registered
+pass	UI_spec.lua	Label movies setMovie deleting the label unregisters its gif again
+pass	UI_spec.lua	Label movies setMovie returns nil and a message for a file that is not a movie
+pass	UI_spec.lua	Label movies setMovie returns nil and a message for a file that is not there
+pass	UI_spec.lua	Label movies setMovie a refused movie leaves no gif registered
 pending	UI_spec.lua	Label movies setMovie checking that the movie the label kept is the one that works
-fail	UI_spec.lua	Label movies setMovie a refused movie leaves the label without a movie to drive
+pass	UI_spec.lua	Label movies setMovie a refused movie leaves the label without a movie to drive
 pass	UI_spec.lua	Label movies setMovie hard-errors when the movie path is missing
 pass	UI_spec.lua	Label movies setMovie hard-errors on a non-string movie path
-fail	UI_spec.lua	Label movies start, pause and the other movie functions pauseMovie stops the gif counting as active
-fail	UI_spec.lua	Label movies start, pause and the other movie functions startMovie makes a paused gif count as active again
+pass	UI_spec.lua	Label movies start, pause and the other movie functions pauseMovie stops the gif counting as active
+pass	UI_spec.lua	Label movies start, pause and the other movie functions startMovie makes a paused gif count as active again
 pass	UI_spec.lua	Label movies start, pause and the other movie functions startMovie on an already running movie leaves it active
 pass	UI_spec.lua	Label movies start, pause and the other movie functions setMovieSpeed returns true and does not stop the movie
-fail	UI_spec.lua	Label movies start, pause and the other movie functions setMovieSpeed hard-errors on a non-number speed
-fail	UI_spec.lua	Label movies start, pause and the other movie functions setMovieFrame answers whether the frame could be jumped to
-fail	UI_spec.lua	Label movies start, pause and the other movie functions setMovieFrame hard-errors on a non-number frame
+pass	UI_spec.lua	Label movies start, pause and the other movie functions setMovieSpeed hard-errors on a non-number speed
+pass	UI_spec.lua	Label movies start, pause and the other movie functions setMovieFrame answers whether the frame could be jumped to
+pass	UI_spec.lua	Label movies start, pause and the other movie functions setMovieFrame hard-errors on a non-number frame
 pass	UI_spec.lua	Label movies start, pause and the other movie functions scaleMovie returns true with, without and against its optional argument
-fail	UI_spec.lua	Label movies start, pause and the other movie functions scaleMovie hard-errors on a non-boolean second argument
+pass	UI_spec.lua	Label movies start, pause and the other movie functions scaleMovie hard-errors on a non-boolean second argument
 pass	UI_spec.lua	Label movies start, pause and the other movie functions setMovie hard-errors on a label name that is no string
-fail	UI_spec.lua	Label movies start, pause and the other movie functions setMovie returns nil and a message for an empty label name
-fail	UI_spec.lua	Label movies start, pause and the other movie functions setMovie returns nil and a message naming an unknown label
+pass	UI_spec.lua	Label movies start, pause and the other movie functions setMovie returns nil and a message for an empty label name
+pass	UI_spec.lua	Label movies start, pause and the other movie functions setMovie returns nil and a message naming an unknown label
 pass	UI_spec.lua	Label movies start, pause and the other movie functions startMovie hard-errors on a label name that is no string
-fail	UI_spec.lua	Label movies start, pause and the other movie functions startMovie returns nil and a message for an empty label name
-fail	UI_spec.lua	Label movies start, pause and the other movie functions startMovie returns nil and a message naming an unknown label
+pass	UI_spec.lua	Label movies start, pause and the other movie functions startMovie returns nil and a message for an empty label name
+pass	UI_spec.lua	Label movies start, pause and the other movie functions startMovie returns nil and a message naming an unknown label
 pass	UI_spec.lua	Label movies start, pause and the other movie functions pauseMovie hard-errors on a label name that is no string
-fail	UI_spec.lua	Label movies start, pause and the other movie functions pauseMovie returns nil and a message for an empty label name
-fail	UI_spec.lua	Label movies start, pause and the other movie functions pauseMovie returns nil and a message naming an unknown label
+pass	UI_spec.lua	Label movies start, pause and the other movie functions pauseMovie returns nil and a message for an empty label name
+pass	UI_spec.lua	Label movies start, pause and the other movie functions pauseMovie returns nil and a message naming an unknown label
 pass	UI_spec.lua	Label movies start, pause and the other movie functions scaleMovie hard-errors on a label name that is no string
-fail	UI_spec.lua	Label movies start, pause and the other movie functions scaleMovie returns nil and a message for an empty label name
-fail	UI_spec.lua	Label movies start, pause and the other movie functions scaleMovie returns nil and a message naming an unknown label
+pass	UI_spec.lua	Label movies start, pause and the other movie functions scaleMovie returns nil and a message for an empty label name
+pass	UI_spec.lua	Label movies start, pause and the other movie functions scaleMovie returns nil and a message naming an unknown label
 pass	UI_spec.lua	Label movies start, pause and the other movie functions setMovieSpeed hard-errors on a label name that is no string
-fail	UI_spec.lua	Label movies start, pause and the other movie functions setMovieSpeed returns nil and a message for an empty label name
-fail	UI_spec.lua	Label movies start, pause and the other movie functions setMovieSpeed returns nil and a message naming an unknown label
+pass	UI_spec.lua	Label movies start, pause and the other movie functions setMovieSpeed returns nil and a message for an empty label name
+pass	UI_spec.lua	Label movies start, pause and the other movie functions setMovieSpeed returns nil and a message naming an unknown label
 pass	UI_spec.lua	Label movies start, pause and the other movie functions setMovieFrame hard-errors on a label name that is no string
-fail	UI_spec.lua	Label movies start, pause and the other movie functions setMovieFrame returns nil and a message for an empty label name
-fail	UI_spec.lua	Label movies start, pause and the other movie functions setMovieFrame returns nil and a message naming an unknown label
-fail	UI_spec.lua	Label movies start, pause and the other movie functions startMovie returns nil and a message for a label with no movie
-fail	UI_spec.lua	Label movies start, pause and the other movie functions pauseMovie returns nil and a message for a label with no movie
-fail	UI_spec.lua	Label movies start, pause and the other movie functions scaleMovie returns nil and a message for a label with no movie
-fail	UI_spec.lua	Label movies start, pause and the other movie functions setMovieSpeed returns nil and a message for a label with no movie
-fail	UI_spec.lua	Label movies start, pause and the other movie functions setMovieFrame returns nil and a message for a label with no movie
-fail	UI_spec.lua	Label movies start, pause and the other movie functions text echoed onto a label leaves the movie functions nothing to drive
-fail	UI_spec.lua	Label movies start, pause and the other movie functions setMovieSpeed reports an unknown label before a bad second argument
-fail	UI_spec.lua	Label movies start, pause and the other movie functions setMovieSpeed reports a missing movie before a bad second argument
-fail	UI_spec.lua	Label movies start, pause and the other movie functions setMovieFrame reports an unknown label before a bad second argument
-fail	UI_spec.lua	Label movies start, pause and the other movie functions setMovieFrame reports a missing movie before a bad second argument
-fail	UI_spec.lua	Label movies start, pause and the other movie functions scaleMovie reports an unknown label before a bad second argument
-fail	UI_spec.lua	Label movies start, pause and the other movie functions scaleMovie reports a missing movie before a bad second argument
-fail	UI_spec.lua	Label movies start, pause and the other movie functions with the name of another kind of window refuses every movie function for a scroll box
-fail	UI_spec.lua	Label movies start, pause and the other movie functions with the name of another kind of window refuses every movie function for a command line
-fail	UI_spec.lua	Label movies start, pause and the other movie functions with the name of another kind of window refuses every movie function for a text edit
+pass	UI_spec.lua	Label movies start, pause and the other movie functions setMovieFrame returns nil and a message for an empty label name
+pass	UI_spec.lua	Label movies start, pause and the other movie functions setMovieFrame returns nil and a message naming an unknown label
+pass	UI_spec.lua	Label movies start, pause and the other movie functions startMovie returns nil and a message for a label with no movie
+pass	UI_spec.lua	Label movies start, pause and the other movie functions pauseMovie returns nil and a message for a label with no movie
+pass	UI_spec.lua	Label movies start, pause and the other movie functions scaleMovie returns nil and a message for a label with no movie
+pass	UI_spec.lua	Label movies start, pause and the other movie functions setMovieSpeed returns nil and a message for a label with no movie
+pass	UI_spec.lua	Label movies start, pause and the other movie functions setMovieFrame returns nil and a message for a label with no movie
+pass	UI_spec.lua	Label movies start, pause and the other movie functions text echoed onto a label leaves the movie functions nothing to drive
+pass	UI_spec.lua	Label movies start, pause and the other movie functions setMovieSpeed reports an unknown label before a bad second argument
+pass	UI_spec.lua	Label movies start, pause and the other movie functions setMovieSpeed reports a missing movie before a bad second argument
+pass	UI_spec.lua	Label movies start, pause and the other movie functions setMovieFrame reports an unknown label before a bad second argument
+pass	UI_spec.lua	Label movies start, pause and the other movie functions setMovieFrame reports a missing movie before a bad second argument
+pass	UI_spec.lua	Label movies start, pause and the other movie functions scaleMovie reports an unknown label before a bad second argument
+pass	UI_spec.lua	Label movies start, pause and the other movie functions scaleMovie reports a missing movie before a bad second argument
+pass	UI_spec.lua	Label movies start, pause and the other movie functions with the name of another kind of window refuses every movie function for a scroll box
+pass	UI_spec.lua	Label movies start, pause and the other movie functions with the name of another kind of window refuses every movie function for a command line
+pass	UI_spec.lua	Label movies start, pause and the other movie functions with the name of another kind of window refuses every movie function for a text edit
 pass	UI_spec.lua	Console buffer size getConsoleBufferSize reports two numbers for the main console
 pass	UI_spec.lua	Console buffer size setConsoleBufferSize round-trips through getConsoleBufferSize
 pass	UI_spec.lua	Console buffer size setConsoleBufferSize round-trips on the main console too
@@ -7497,40 +7497,40 @@ pending	UI_spec.lua	Main window size and saved layout a bigger main window is re
 pending	UI_spec.lua	Main window size and saved layout a main window that loses width is reported at the width it has
 pending	UI_spec.lua	Main window size and saved layout the main window can be put back the size it was
 error	UI_spec.lua	Main window size and saved layout saveWindowLayout and loadWindowLayout (describe body)
-fail	UI_spec.lua	Application and profile style sheets setAppStyleSheet returns true and raises sysAppStyleSheetChange with the tag and profile
-fail	UI_spec.lua	Application and profile style sheets setAppStyleSheet raises the event with an empty tag when none is given
-fail	UI_spec.lua	Application and profile style sheets setAppStyleSheet accepts an empty style sheet and still announces the change
+pass	UI_spec.lua	Application and profile style sheets setAppStyleSheet returns true and raises sysAppStyleSheetChange with the tag and profile
+pass	UI_spec.lua	Application and profile style sheets setAppStyleSheet raises the event with an empty tag when none is given
+pass	UI_spec.lua	Application and profile style sheets setAppStyleSheet accepts an empty style sheet and still announces the change
 pass	UI_spec.lua	Application and profile style sheets setAppStyleSheet hard-errors on a non-string style sheet
-fail	UI_spec.lua	Application and profile style sheets setAppStyleSheet hard-errors on a non-string tag
+pass	UI_spec.lua	Application and profile style sheets setAppStyleSheet hard-errors on a non-string tag
 pass	UI_spec.lua	Application and profile style sheets setAppStyleSheet a rejected call raises no event
 pass	UI_spec.lua	Application and profile style sheets setProfileStyleSheet returns true for a style sheet and for an empty one
 pass	UI_spec.lua	Application and profile style sheets setProfileStyleSheet raises no sysAppStyleSheetChange - it is per profile, not per application
 pass	UI_spec.lua	Application and profile style sheets setProfileStyleSheet hard-errors on a non-string style sheet
 pending	UI_spec.lua	Application and profile style sheets setProfileStyleSheet verifying what the profile style sheet actually paints
 pass	UI_spec.lua	Toolbar buttons setButtonState and getButtonState round-trips a button state by name
-fail	UI_spec.lua	Toolbar buttons setButtonState and getButtonState setButtonState answers false when the state was already what was asked for
-fail	UI_spec.lua	Toolbar buttons setButtonState and getButtonState both refuse an item ID that is no button
-fail	UI_spec.lua	Toolbar buttons setButtonState and getButtonState getButtonState with no arguments answers the console's own button state
-fail	UI_spec.lua	Toolbar buttons setButtonState and getButtonState both refuse a button that is not a push-down one
-fail	UI_spec.lua	Toolbar buttons setButtonState and getButtonState round-trips a button state by ID
-fail	UI_spec.lua	Toolbar buttons setButtonState and getButtonState both refuse a button that is not a push-down one when it is given by ID
-fail	UI_spec.lua	Toolbar buttons setButtonState and getButtonState both refuse a name that is no button at all
-fail	UI_spec.lua	Toolbar buttons setButtonState and getButtonState both refuse an empty button name
-fail	UI_spec.lua	Toolbar buttons setButtonState and getButtonState both refuse a negative item ID
-fail	UI_spec.lua	Toolbar buttons setButtonState and getButtonState setButtonState hard-errors when the state is not a boolean
+pass	UI_spec.lua	Toolbar buttons setButtonState and getButtonState setButtonState answers false when the state was already what was asked for
+pass	UI_spec.lua	Toolbar buttons setButtonState and getButtonState both refuse an item ID that is no button
+pass	UI_spec.lua	Toolbar buttons setButtonState and getButtonState getButtonState with no arguments answers the console's own button state
+pass	UI_spec.lua	Toolbar buttons setButtonState and getButtonState both refuse a button that is not a push-down one
+pass	UI_spec.lua	Toolbar buttons setButtonState and getButtonState round-trips a button state by ID
+pass	UI_spec.lua	Toolbar buttons setButtonState and getButtonState both refuse a button that is not a push-down one when it is given by ID
+pass	UI_spec.lua	Toolbar buttons setButtonState and getButtonState both refuse a name that is no button at all
+pass	UI_spec.lua	Toolbar buttons setButtonState and getButtonState both refuse an empty button name
+pass	UI_spec.lua	Toolbar buttons setButtonState and getButtonState both refuse a negative item ID
+pass	UI_spec.lua	Toolbar buttons setButtonState and getButtonState setButtonState hard-errors when the state is not a boolean
 pass	UI_spec.lua	Toolbar buttons setButtonState and getButtonState both hard-error when the button is given as neither a name nor an ID
 pass	UI_spec.lua	Toolbar buttons setButtonStyleSheet returns true for an existing button
 pass	UI_spec.lua	Toolbar buttons setButtonStyleSheet styles a button that is not a push-down one too
-fail	UI_spec.lua	Toolbar buttons setButtonStyleSheet returns nil and a message naming a button that is not there
-fail	UI_spec.lua	Toolbar buttons setButtonStyleSheet hard-errors on a non-string name
-fail	UI_spec.lua	Toolbar buttons setButtonStyleSheet hard-errors on a non-string style sheet
+pass	UI_spec.lua	Toolbar buttons setButtonStyleSheet returns nil and a message naming a button that is not there
+pass	UI_spec.lua	Toolbar buttons setButtonStyleSheet hard-errors on a non-string name
+pass	UI_spec.lua	Toolbar buttons setButtonStyleSheet hard-errors on a non-string style sheet
 pending	UI_spec.lua	Toolbar buttons setButtonStyleSheet verifying what the button style sheet actually paints
-fail	UI_spec.lua	Toolbar buttons showToolBar and hideToolBar hideToolBar deactivates the toolbar and showToolBar activates it again
+pass	UI_spec.lua	Toolbar buttons showToolBar and hideToolBar hideToolBar deactivates the toolbar and showToolBar activates it again
 pass	UI_spec.lua	Toolbar buttons showToolBar and hideToolBar hiding and showing repeatedly ends up where it started
-fail	UI_spec.lua	Toolbar buttons showToolBar and hideToolBar a name that is no toolbar is refused
-fail	UI_spec.lua	Toolbar buttons showToolBar and hideToolBar a floating toolbar is refused by name rather than reported missing
-fail	UI_spec.lua	Toolbar buttons showToolBar and hideToolBar a packaged toolbar answers to its own name, leaving the package alone
-fail	UI_spec.lua	Toolbar buttons showToolBar and hideToolBar the name of the package a toolbar came in still moves it
+pass	UI_spec.lua	Toolbar buttons showToolBar and hideToolBar a name that is no toolbar is refused
+pass	UI_spec.lua	Toolbar buttons showToolBar and hideToolBar a floating toolbar is refused by name rather than reported missing
+pass	UI_spec.lua	Toolbar buttons showToolBar and hideToolBar a packaged toolbar answers to its own name, leaving the package alone
+pass	UI_spec.lua	Toolbar buttons showToolBar and hideToolBar the name of the package a toolbar came in still moves it
 pass	UI_spec.lua	Toolbar buttons showToolBar and hideToolBar both hard-error on a non-string toolbar name
 pending	UI_spec.lua	Toolbar buttons showToolBar and hideToolBar verifying that the toolbar is really on screen
 pass	UI_spec.lua	Command line actions and suggestions setCmdLineAction returns true for a command line that exists
@@ -7565,7 +7565,7 @@ pass	UI_spec.lua	setPopup returns nil and a message naming a window that is not 
 fail	UI_spec.lua	setPopup a refused call lets go of the functions it read
 pass	UI_spec.lua	setPopup names the window before it counts the tables
 pending	UI_spec.lua	setPopup opening the popup menu and picking an entry
-fail	UI_spec.lua	Labels inside a user window the label really is inside the user window, not the main window
+pass	UI_spec.lua	Labels inside a user window the label really is inside the user window, not the main window
 pass	UI_spec.lua	Labels inside a user window a parent window name that matches nothing is refused
 pass	UI_spec.lua	Labels inside a user window the main window is still a parent name it takes
 pass	UI_spec.lua	Labels inside a user window echo puts text on a label that lives in a user window
@@ -7573,20 +7573,20 @@ pass	UI_spec.lua	Labels inside a user window resizeWindow and moveWindow work on
 pass	UI_spec.lua	Labels inside a user window hideWindow and showWindow work on it
 pass	UI_spec.lua	Labels inside a user window takes the fill background flag as a number as well as a boolean
 pass	UI_spec.lua	Labels inside a user window takes the optional clickthrough flag
-fail	UI_spec.lua	Labels inside a user window hard-errors on a non-boolean, non-number fill background flag
-fail	UI_spec.lua	Labels inside a user window hard-errors on a non-boolean, non-number clickthrough flag
+pass	UI_spec.lua	Labels inside a user window hard-errors on a non-boolean, non-number fill background flag
+pass	UI_spec.lua	Labels inside a user window hard-errors on a non-boolean, non-number clickthrough flag
 pass	UI_spec.lua	Labels inside a user window hard-errors on a non-number label width
 pass	UI_spec.lua	sysWindowOverflowEvent says nothing while the console is still allowed to scroll
-fail	UI_spec.lua	sysWindowOverflowEvent names the console and how many lines are past the bottom of it
-fail	UI_spec.lua	sysWindowOverflowEvent goes quiet again when the console is allowed to scroll once more
+pass	UI_spec.lua	sysWindowOverflowEvent names the console and how many lines are past the bottom of it
+pass	UI_spec.lua	sysWindowOverflowEvent goes quiet again when the console is allowed to scroll once more
 pass	UI_spec.lua	sysWindowOverflowEvent never fires for the main window, which cannot be told to stop scrolling
 pass	UI_spec.lua	A user window driven from Lua takes a command line of its own that the command line functions then drive
 pass	UI_spec.lua	A user window driven from Lua leaves the main command line alone while it has one of its own
 pass	UI_spec.lua	A user window driven from Lua holds a miniconsole that can take a command line of its own
-fail	UI_spec.lua	A user window driven from Lua announces sysWindowOverflowEvent when it is not allowed to scroll
+pass	UI_spec.lua	A user window driven from Lua announces sysWindowOverflowEvent when it is not allowed to scroll
 pass	UI_spec.lua	A user window driven from Lua is emptied by clearUserWindow
 pass	UI_spec.lua	A user window driven from Lua is hidden by closeUserWindow and comes back with showWindow
-fail	UI_spec.lua	closeUserWindow on things that are not user windows hides a miniconsole, which is the other kind of console it knows
+pass	UI_spec.lua	closeUserWindow on things that are not user windows hides a miniconsole, which is the other kind of console it knows
 pass	UI_spec.lua	closeUserWindow on things that are not user windows is deaf to a label, which hideWindow would have hidden
 pass	UI_spec.lua	Colour getters on a console with nothing in it getFgColor answers with nothing at all until a line has been echoed
 pass	UI_spec.lua	Colour getters on a console with nothing in it getBgColor answers with nothing at all until a line has been echoed
@@ -7608,23 +7608,23 @@ pass	UI_spec.lua	isAnsiFgColor and isAnsiBgColor over the whole palette does not
 pass	UI_spec.lua	Selecting on lines a selection cannot be made over selectString answers -1 on an empty line
 pass	UI_spec.lua	Selecting on lines a selection cannot be made over selectSection refuses a negative start
 pass	UI_spec.lua	insertLink with a line break in it splits the line it was inserted into at the break
-fail	UI_spec.lua	Argument checks on the user window functions openUserWindow hard-errors on every argument it cannot use
-fail	UI_spec.lua	Argument checks on the user window functions setUserWindowTitle hard-errors on a name or title that is not text
-fail	UI_spec.lua	Argument checks on the user window functions setUserWindowStyleSheet hard-errors on a name or stylesheet that is not text
-fail	UI_spec.lua	Argument checks on the user window functions setWindow and wrapLine hard-error on a name that is not text
-fail	UI_spec.lua	Argument checks on the user window functions resetBackgroundImage only resets a full window background on the main console
-fail	UI_spec.lua	Argument checks on the user window functions resetBackgroundImage refuses a console name nothing answers to
+pass	UI_spec.lua	Argument checks on the user window functions openUserWindow hard-errors on every argument it cannot use
+pass	UI_spec.lua	Argument checks on the user window functions setUserWindowTitle hard-errors on a name or title that is not text
+pass	UI_spec.lua	Argument checks on the user window functions setUserWindowStyleSheet hard-errors on a name or stylesheet that is not text
+pass	UI_spec.lua	Argument checks on the user window functions setWindow and wrapLine hard-error on a name that is not text
+pass	UI_spec.lua	Argument checks on the user window functions resetBackgroundImage only resets a full window background on the main console
+pass	UI_spec.lua	Argument checks on the user window functions resetBackgroundImage refuses a console name nothing answers to
 pass	UI_spec.lua	calcFontSize on the main window measures the main window when given no name at all
 pass	UI_spec.lua	calcFontSize on the main window gives the same answer for the main window by name
 pass	UI_spec.lua	calcFontSize on the main window answers nil and why for a console name nothing is registered under
 fail	UI_spec.lua	calcFontSize on the main window measures a miniconsole separately from the main window
-fail	UI_spec.lua	openUserWindow docking areas refuses an area it does not know, naming the ones it does
+pass	UI_spec.lua	openUserWindow docking areas refuses an area it does not know, naming the ones it does
 pending	UI_spec.lua	Tests the gui-drop package's image drops needs the gui-drop package installed
 pass	WindowGeometry_spec.lua	getWindowGeometry of a hidden window follows a label as it is moved and resized
 pass	WindowGeometry_spec.lua	getWindowGeometry of a hidden window follows a miniconsole as it is moved and resized
 pass	WindowGeometry_spec.lua	getWindowGeometry of a hidden window follows a scroll box as it is moved and resized
 pass	WindowGeometry_spec.lua	getWindowGeometry of a hidden window follows a floating user window as it is resized
-fail	WindowGeometry_spec.lua	getWindowGeometry of a hidden window follows a label a style sheet gives a minimum size
+pass	WindowGeometry_spec.lua	getWindowGeometry of a hidden window follows a label a style sheet gives a minimum size
 pass	WindowGeometry_spec.lua	getWindowGeometry of a window in a hidden scroll box is where each kind of window was created
 pass	WindowGeometry_spec.lua	getWindowGeometry of a window in a hidden scroll box is where setWindow put it
 fail	WindowGeometry_spec.lua	getWindowGeometry follows a docked user window as the main window lays its dock area out again
@@ -7633,16 +7633,16 @@ pass	WindowGeometry_spec.lua	getWindowGeometry forgets a deleted label
 fail	WindowSize_spec.lua	window sizes getMainWindowSize follows the command line as it grows with its text
 fail	WindowSize_spec.lua	window sizes getMainWindowSize follows a button bar shown along its top
 fail	WindowSize_spec.lua	window sizes getRowCount gives up the rows a button bar made along the top takes
-fail	WindowSize_spec.lua	window sizes getUserWindowSize follows a floating user window as it is resized
+pass	WindowSize_spec.lua	window sizes getUserWindowSize follows a floating user window as it is resized
 pass	WindowSize_spec.lua	window sizes getUserWindowSize refuses a name with no user window
 pass	WindowVisible_spec.lua	windowVisible follows a label as it is hidden and shown
-fail	WindowVisible_spec.lua	windowVisible of a window inside another follows the scroll box it is in
-fail	WindowVisible_spec.lua	windowVisible of a window inside another follows the user window it is in
+pass	WindowVisible_spec.lua	windowVisible of a window inside another follows the scroll box it is in
+pass	WindowVisible_spec.lua	windowVisible of a window inside another follows the user window it is in
 pass	WindowVisible_spec.lua	windowVisible of a window inside another stays hidden when it was hidden itself and its parent is shown
-fail	WindowVisible_spec.lua	windowVisible of a window inside another follows setWindow into a hidden scroll box and back out
+pass	WindowVisible_spec.lua	windowVisible of a window inside another follows setWindow into a hidden scroll box and back out
 pass	WindowVisible_spec.lua	windowVisible of a window inside another is hidden by setWindow when it is not asked to show
-fail	WindowVisible_spec.lua	windowVisible of a window inside another follows a scroll box moved by setWindow into a hidden one
-fail	WindowVisible_spec.lua	windowVisible of a window inside another follows a scroll box holding a command line, a text edit and another scroll box
+pass	WindowVisible_spec.lua	windowVisible of a window inside another follows a scroll box moved by setWindow into a hidden one
+pass	WindowVisible_spec.lua	windowVisible of a window inside another follows a scroll box holding a command line, a text edit and another scroll box
 fail	WindowVisible_spec.lua	windowVisible of a window inside another of an MXP frame is visible once opened
 fail	WindowVisible_spec.lua	windowVisible of a window inside another of an MXP frame follows the tab that is showing
 fail	WindowVisible_spec.lua	windowVisible follows the next window of a name that is released
