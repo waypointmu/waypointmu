@@ -85,7 +85,7 @@ TTYPE/MTTS and GMCP `Core.Hello` are not signals: the game asks for TTYPE and th
 
 Exposure: the client's SessionInfo (`gameType`, `gameFamily`, `gameTypeName`, `gameTypeSource`, `gameTypeConfidence`, `gameTypeDetected`), the `gametype` event (Lua `wpmu.events`, DevTools `session.gametype`), Lua `wpmu.session.game_type()`/`set_game_type()`, JS `wpmu.session.gameType()`/`setGameType()` (API version 13), TF `/gametype`, `gametype()`, `gametype_info()` (`lang/tf.RegisterGameType`). Modules stay keyed by family in the client (`frontend/src/lib/modules.ts`: the Object Editor for `mush`).
 
-Recorded data in the tests: the local Evennia test game's MSSP (CODEBASE=Evennia, FAMILY=Evennia); its banner does not name Evennia. CobraMUSH is covered by a recorded-shape `Cobra.Server` and CODEBASE/version() strings; the owner's CobraMUSH worlds were not contacted.
+Recorded data in the tests: the local Evennia test game (127.0.0.1:4101: MSSP CODEBASE=Evennia, FAMILY=Evennia; its banner does not name Evennia) and a local CobraMUSH (127.0.0.1:4201: no MSSP; the banner " CobraMUSH + Frontier Space"; version() "CobraMUSH v1.0-ALPHA [modernizations/lattice]"). Live runs: wpmu detected the Evennia game as evennia (mssp, 0.95) and the CobraMUSH as cobramush (banner, 0.7). Cobra.Server is covered by its spec shape. The owner.s remote CobraMUSH worlds were not contacted.
 
 ## 3. Decisions for the owner
 

@@ -21,6 +21,32 @@ var evenniaBanner = []string{
 	" Returning?  connect <name> <password>",
 }
 
+// cobraBanner is a local CobraMUSH's welcome screen (127.0.0.1:4201, recorded 2026-12-04): it
+// offers no MSSP; the first line names the server. cobraVersion is its answer to the probe.
+var cobraBanner = []string{
+	" CobraMUSH + Frontier Space",
+	"=======================================================================",
+	"  Login Commands:",
+	"    connect guest",
+}
+
+const cobraVersion = "WPMU-GT1:CobraMUSH v1.0-ALPHA [modernizations/lattice]"
+
+func TestGameTypeFromRecordedCobraMUSH(t *testing.T) {
+	d := NewDetector("", "")
+	for _, l := range cobraBanner {
+		d.Line(l)
+	}
+	if g := d.Result(); g.Type != "cobramush" || g.Source != GameSourceBanner || g.Family != "mush" {
+		t.Fatalf("banner: %+v", g)
+	}
+	p := NewDetector("", "")
+	p.Probe()
+	if ch, gag := p.Line(cobraVersion); !ch || !gag || p.Result().Type != "cobramush" || p.Result().Confidence != confProbe {
+		t.Fatalf("probe: %+v", p.Result())
+	}
+}
+
 func TestGameTypeFromRecordedMSSP(t *testing.T) {
 	d := NewDetector("", "")
 	for _, l := range evenniaBanner {
