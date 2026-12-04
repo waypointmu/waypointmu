@@ -25,9 +25,18 @@ Client's Package Manager and World manager.
   worlds). World-scoped packages get World reach implicitly, **can never request Client reach**, and
   ask for Outside reach at first use. Global packages declare Client and Outside reach in their
   manifest, approved at install in a separate, explicit prompt (section 3, appendix A).
+- **World-scoped menus** (owner, 2026-12-04): a world package may **add** menu items, shown only
+  while its world is the selected tab, under **Tools > <world name>** (one submenu per package) or
+  an optional top-level menu for that world. Append-only: it never removes, renames, reorders or
+  rewrites anything it did not add. New World capability `ui:menu`, decided by the same per-scope
+  `commands_*` policy as addon commands; app-wide menus stay Client reach (`ui:client`) (3.6, 5.4).
 - **Runtime needs** per package (16 2.5): shown and overridden on the package's page, resolved per
   world into `runtime.lock.json`, conflicts across packages active in one world shown before
   activation (section 4).
+- **Auto-require and require path** (owner, 2026-12-04): a manifest's `autorequire` lists the
+  library modules and the package's own files that load before its code; `require_path` is its own
+  folder first, then the libraries it declares, read-only. Each world's resolver merges every
+  active package's list into one load order for the shared Lua state (4.4).
 - **UI**: an app-wide Package Manager with a details page per package; a Packages section per world
   in the World manager; attached worlds routed to the host's package manager (section 5).
 - **Commands**: `/package -w <world> -e|-d <pkg>`, `-g` for global, `-a` for every world, plus the
@@ -241,6 +250,7 @@ Existing strings keep their meaning; the new ones fill the Client and Outside ro
 | `gmcp:supports` | World | yes | ask (unchanged) | per world |
 | `store`, `media`, `fetch:game-packs` | World | yes | implicit | own store; media declared |
 | `ui:commands` | World for a world package (its commands show while its world is in front), Client for a global one (app-wide) | yes | `commands_installed` / `commands_world` policy | `commands_installed` policy |
+| `ui:menu` | World: append items under Tools > <world> or its world's own top-level menu, shown only while its world is in front (3.6) | **new** | the same `commands_installed` / `commands_world` policy (one answer covers commands and menus) | app-wide menus are `ui:client` |
 | `ui:focus` | World (its own panels) | yes | user trust: manifest + `focus_installed`; game trust: never (unchanged) | manifest + policy |
 | `ui:workspace` | World (a workspace over its own world) | yes | ask | declared |
 | `session:connect:<host>` | World | **new** | connect its own world to another address (Mudlet `connectToServer` with a different host): ask **every time**, never remembered; autologin never sent to a host other than the world's own | declared |
@@ -272,7 +282,7 @@ Existing strings keep their meaning; the new ones fill the Client and Outside ro
 A world package's own world is its sandbox, so nearly everything there is implicit. Four things in
 the world still ask, because they spend the user's attention or their account rather than the
 world's state: `gmcp:supports` (changing what the game sends), `ui:workspace` (taking the whole
-screen), addon commands under their per-scope policy, and `session:connect:<host>` (moving the
+screen), addon commands and world menus (`ui:commands`, `ui:menu`) under their per-scope policy, and `session:connect:<host>` (moving the
 world to another server). `packages:install` asks because it adds code.
 
 ### 3.4 Mudlet's API, by reach
@@ -283,7 +293,8 @@ Mudlet's C++ groups (16 3.1) mapped:
 |---|---|
 | Output and cursor, temp and permanent triggers/aliases/timers, item tree, events (`raiseEvent`), GMCP/MSDP/ATCP, windows and widgets, accessibility, SVG, links, popups, mapper, media, stopwatches, command line, history, `getConfig`/`setConfig` of script settings, profile name, `saveProfile`, logging | World, implicit |
 | `tempKey` and permanent keys | World: active while its world is in front (Mudlet keys are per profile) |
-| `addCommand` family | World, `commands_installed` or `commands_world` |
+| `addCommand` family | World, `commands_installed` or `commands_world`; a command with a menu path (`addCommand` surfaces `menu`) becomes a `ui:menu` item under Tools > <world> > <package>, the toolbar surface stays `ui:commands` |
+| `addMenu`, `addMenuItem`-style helpers of popular packages, `tempButtonToolbar` menus | World: `ui:menu` items in its world's submenu (or the world's own top-level menu) |
 | Files: `io`, `lfs`, `getMudletHomeDir`, `loadRawFile`, `downloadFile` targets | World inside `/profile` (the world's shared Mudlet area, 03 "Engine.Files") and the package's overlay; Outside (`fs:`) beyond |
 | HTTP (`getHTTP` ... `downloadFile`) | World for the origin host (06: "media and downloads from its own origin"); Outside `net:<host>` for others |
 | `connectToServer`, `reconnect`, `disconnect` | World; `session:connect:<host>` when the host differs |
@@ -317,7 +328,10 @@ Mudlet's C++ groups (16 3.1) mapped:
   `focus_user|installed` (`FocusDecision`), `ui_place` (`ui/wm` placement policy for game owners),
   `mudlet_push` (`PushPolicy`), the kill switch (`ScriptsOff`). Addon commands of a world package
   carry their world and are shown only while that world is in front (new in `wm.CommandSet`; today
-  they are app-wide).
+  they are app-wide). `ui:menu` is decided by the same `commands_*` policy through a generalised
+  `CommandDecision` (the capability becomes a parameter; `UICommands` and `UIMenu` share the scope
+  settings and one remembered answer per package and world, so the user is asked once for "this
+  package wants to add commands and menu items").
 - **`lua_debug_reflection`** keeps its keys and values (`on`, `off`, global and per world) and gains
   `ask`: `off` denies every package, `on` allows every package of that world (today's behaviour),
   `ask` makes it the per-package grant `lua:reflect`, asked at the first gated call and remembered
@@ -330,6 +344,45 @@ Mudlet's C++ groups (16 3.1) mapped:
   world's targets; a call naming another world (`send(text, "Other")`, `wpmu.session` of another
   world, a UI path outside its subtree) is refused at the port, before `perm` is asked. `perm` is
   the second line and the place prompts come from.
+
+### 3.6 World-scoped menus (owner, 2026-12-04)
+
+A world package may add menu items. They exist only for its world: the menu bar shows them while
+that world is the selected tab and hides them when another tab is selected.
+
+- **Where.** The standard place is **Tools > <world name>**, a submenu that groups that world's
+  package items **per package** (Tools > Achaea > GUIFlex > ...). A package may instead ask for a
+  **top-level menu for its world** (`wpmu.ui.menu.add{top = "Achaea tools", ...}`), placed after
+  the app's own menus (before Help), shown only while its world is in front; it is still
+  append-only, and its title is prefixed with the world when the user turns on "label world menus"
+  (default: the menu title is the package's, the hover text names package and world).
+- **Append-only.** A package can add items, separators and submenus to **its own** part and can
+  change or remove only items it added. It can never remove, rename, reorder, disable, check or
+  rewrite the host app's menus, another package's items, or a global extension's items; there is no
+  API that names them. Items are appended in the order the package adds them; packages within a
+  world's submenu follow the world's package order (5.2).
+- **Reach and policy.** `ui:menu` is World reach, decided by the per-scope addon-command policy:
+  `commands_user` (allow), `commands_installed` (ask), `commands_world` (ask; game-delivered
+  packages). One answer covers a package's commands and menu items in that world. While the user
+  has not answered, the items exist but are hidden, as for commands. Denied, they are removed and
+  the package is told so in the log.
+- **Client extensions** keep app-wide menus (anywhere in the menu bar, always shown) under
+  `ui:client`, also append-only toward the host app's and other packages' items.
+- **Shortcuts.** A world menu item may carry a shortcut only if it does not shadow an app shortcut,
+  a global extension's shortcut, another command's shortcut, or a TF `/bind` in effect; a clash is
+  refused at `add` with the reason (the item is added without the shortcut). Shortcuts of world
+  items work only while the world is in front.
+- **Spoofing.** Every item shows its owner: in the GUI a package's items sit under a submenu with
+  the package's title (no item of a world package appears directly in an app menu), and the item's
+  tooltip and the status bar name "package <title> in world <name>"; a package cannot use the
+  titles of the app's own menus (File, Edit, View, Window, Tools, Help, the World menu) for a
+  top-level menu, nor titles reserved for the security UI ("Preferences", "Security",
+  "Permissions", "Package Manager", "Install..."). The user can hide any package's items by
+  right-click > Remove (as for commands), and `/command remove` covers menu items too.
+- **Engine side.** `wm.CommandSet` (16 4.8) already holds commands with a menu path and surfaces;
+  world menus are its `menu` surface with the owner's world recorded, plus the top-level request.
+  Front ends draw Tools > <world> from the focused world's set. wpmu (no menu bar) lists them in the
+  command palette under the world and package, and in `/commands`.
 
 ---
 
@@ -370,6 +423,75 @@ implementation for the world when all accept it, (b) run P isolated in its own L
 cancel. "Activate in every world" runs the dry resolution in each world and lists the worlds where
 it conflicts, activating only where it resolves unless the user picks a resolution per world.
 Deactivating never conflicts but may relax a choice; the dialog says so.
+
+### 4.4 Auto-require and the require path (owner, 2026-12-04)
+
+16 designs the world's runtime manifest as an **auto-require list plus a require search path**
+(2.2: `package.path` is the include path, load order is link order; 2.6: the chosen
+implementation's folder first on the path). Doc 25 makes that per package and gives it a manifest
+field:
+
+```json
+"autorequire": [
+  "mudlet-compat/abi",          // a library module (16 2.5 names)
+  "cairn", "cairn.ui",          // our standard library
+  "mudlet:Geyser",              // Mudlet's real module (the mudlet-lua library)
+  "lib/util.lua",               // the package's own file
+  "widgets/"                    // the package's own directory: its .lua files in name order
+],
+"require_path": ["./", "lib/", "cairn", "mudlet-lua"]
+```
+
+- **`autorequire`** is an ordered list of what must be loaded **before the package's own entry
+  code**: library modules (by the names of 16 2.5; a module's implementation is still chosen by
+  `needs` and the resolver, so `Geyser` here means "whichever Geyser this world resolved", and
+  `mudlet:Geyser` insists on Mudlet's, which is a `needs` constraint as well), and the package's own
+  files or directories (relative paths, inside its folder). It is the per-package form of Mudlet's
+  behaviour that a package's script items run when it loads.
+- **`require_path`** is where the package's own `require "x"` looks: **its own folder first**
+  (`./` and any subfolders it lists), then the libraries it declares (`needs` and `autorequire`
+  entries; named, not paths). Nothing else: no absolute paths, no `..`, no other package's folder,
+  no `/profile` of another world. Reaching outside the package's folder is allowed **only
+  read-only, into installed libraries it declares** (the `mudlet-lua` library folder, filtered to
+  the chosen files as 16 2.6 says; cairn; `mudlet-compat`). The vfs enforces it; a `require` that
+  finds nothing reports the path it searched.
+- **Defaults.** A `.wpk` Lua package with no `autorequire` gets `["cairn"]` when it needs cairn, or
+  nothing; a Mudlet package gets the defaults below.
+
+**The world's merged load order.** The world has one shared Lua state (16 2.6), so its resolver
+merges every active package's `autorequire` into **one load order**: `mudlet-compat/abi`; the
+library modules, once each, from their chosen implementation, in 16 2.6's order (Mudlet's
+`LuaGlobal.lua` order; an all-Mudlet world runs Mudlet's own `LuaGlobal.lua`); then per package,
+**dependencies first, then the world order** (5.2), each package's own `autorequire` files then its
+entry code; then the user's scripts. A module already loaded is not loaded again (like `require`).
+`runtime.lock.json` records the merged list (`load`, 16 2.6) and, per package, its own list and
+where each item resolved. **Conflicts** are found by the activation's dry run (4.3): a module two
+packages want from different implementations (`mudlet:Geyser` against `wpmu:Geyser`), an
+`autorequire` naming a library that is not installed (the download is offered, R6), a file that
+does not exist in the package, or a cycle through dependencies. An isolated package (16 2.6 (b))
+resolves its list in its own state.
+
+**Mudlet `.mpackage` contents.** A Mudlet package has no manifest; pkg/mpkg synthesises the list on
+install: its **script items**, in the order of the package's item tree (Mudlet runs a package's
+scripts top to bottom when it loads), become the package's own `autorequire` entries (as item
+references, `items:<path>`, not files); the **Mudlet library's own autorun** (`LuaGlobal.lua` and
+what it loads) is the library part, chosen module by module by `needs` (the default `any`, 16 2.5);
+files the package ships beside its XML (`Resources/`, Lua files it `dofile`s from
+`getMudletHomeDir()`) stay reachable through `/profile/<name>/` (1.4) as Mudlet expects, not
+through `require_path`. Triggers, aliases, timers and keys are registered, not run, so they are not
+in the list.
+
+**JS packages.** The same field drives ES modules: `autorequire` lists modules imported for their
+effect before the entry module (`"cairn"`, `"cairn.ui"`, the package's own `"lib/setup.js"`), and
+`require_path` is the import resolution: a bare specifier (`import {Gauge} from "cairn.ui"`)
+resolves to a declared library, a relative one (`./lib/x.js`) inside the package folder; nothing
+else resolves. JS realms of one world share UI objects, not module instances (16 2.15), so JS lists
+are resolved per realm and conflicts are only "library not installed" and "file missing".
+
+**Where it shows.** The Runtime tab (5.1) lists the package's `autorequire` items with what each
+resolved to in the selected world (module and implementation, or file), the merged position in the
+world's load order, and the `require_path`; `/package info` and `/package needs <pkg>` print the
+same (6.1).
 
 ---
 
@@ -424,6 +546,11 @@ windows, stacked on narrow ones and in screen-reader mode):
 |  GUIUtils           mudlet|wpmu    Mudlet's 5.1.2   GUIFlex in this world needs Mudlet's |
 |  [Use Mudlet's library for this package] [Override a module...] [Run isolated]            |
 |  [Reset to the package's own needs]                                                       |
+|  Auto-require (loads before its code)        resolved here              load position    |
+|   1 cairn                                    cairn 1.0.0 (library)      3 of 41          |
+|   2 Geyser                                   ours 1.0.0                 9 of 41          |
+|   3 lib/util.lua                             own file                   27 of 41         |
+|  Require path: ./  lib/  cairn (read-only)  mudlet-lua[DB.lua] (read-only)               |
 |------------------------------------------------------------------------------------------|
 | PERMISSIONS                                                                               |
 |  Has in every world it runs in: its world's session, triggers, GMCP, panels, storage      |
@@ -507,6 +634,29 @@ global package) needs **admin**, because it reaches every world and every displa
 Consent questions still go to the display that asked (05); the client-level prompt of 7.2 is shown
 there, naming the host. `pkg.changed` gains `library: true` when the library itself changed.
 
+### 5.4 World menus
+
+```
+ File  Edit  View  World  Tools  Window  Help              [ Achaea | Nexus | Dune ]   <- Achaea in front
+               +--------------------------+
+               | Command palette...  ^K   |
+               | Package Manager...       |   (the app's own items: untouchable)
+               | ------------------------ |
+               | Achaea                 > +--------------------------+
+               +--------------------------| GUIFlex                > +-------------------+
+                                          | generic-map            > | Show map     ^M   |
+                                          +--------------------------| Find room...      |
+                                                                     | ----------------- |
+                                                                     | Map settings...   |
+                                                                     +-------------------+
+   hover: "generic-map (package) in world Achaea"
+```
+
+With Nexus in front, Tools shows "Nexus >" with Nexus's packages instead; a world with no package
+items shows no submenu. A world package's optional top-level menu appears between Tools and
+Window while its world is in front. Preferences > Scripting > Addon commands gains "label world
+menus with the world name" and lists menu items beside commands, each with Remove.
+
 ---
 
 ## 6. Commands
@@ -528,13 +678,17 @@ there, naming the host. `pkg.changed` gains `library: true` when the library its
                                                  global one; -n installs without activating
 /package link <folder|file> [-w <world> | -g]    a linked library entry, activated likewise
 /package order [-w <world>] <pkg> <n|first|last|before <p>|after <p>>
-/package info <pkg> [-w <world>]                 scope, activations, runtime, grants, settings, files
+/package info <pkg> [-w <world>]                 scope, activations, runtime (its auto-require list and
+                                                 where each item resolves, its require path), grants,
+                                                 menus and commands, settings, files
 /package update [<pkg>]   /   pin <pkg> [<version>]   /   rollback <pkg>
 /package suspend <pkg>    /   resume <pkg>       off everywhere, keeping activations
 /package uninstall <pkg> [-k]                    deactivate everywhere and remove from the library;
                                                  -k keeps each world's data
 /package scope <pkg> global|world                change scope where the manifest allows (7.2 prompt)
-/package needs <pkg> [-w <world>] <module>=<impl> | mudlet | isolate | reset
+/package needs <pkg> [-w <world>] [<module>=<impl> | mudlet | isolate | reset]
+                                                 without an argument: its needs, auto-require list and
+                                                 merged load position in the world
 /package grants [<pkg>] [-w <world>]   /   grant|revoke <pkg> [-w <world>] <capability>
 /package settings <pkg> [-w <world>] [<key>=<value> ...]
 /package yes | no                                answer the question waiting in this world
@@ -556,6 +710,7 @@ of `/package link`. 06's `/pkg` spelling stays an alias of `/package`.
 | reorder own world | `/package order` | Mudlet `setModulePriority`; `wpmu.packages.order(id, n)` | same | World, implicit (its own world's order) |
 | deactivate in own world | `/package -d` | Mudlet `uninstallPackage(name)` (deactivates here only); `wpmu.packages.deactivate(id)` | same | World, implicit |
 | library, other worlds, global activations | `/package -l`, `-g`, `-w` | `wpmu.packages.library()`, `.activate(id, {world=..., global=true})` | same | `packages:manage` (global packages only) |
+| add a world menu item | (TF is the user: `/command add -m "Tools/..."`) | `wpmu.ui.menu.add{path = "Find room", fn = f, shortcut = "Ctrl+Shift+F", top = nil}`; Mudlet `addCommand` with a menu surface and package menu helpers map onto it | `wpmu.ui.menu.add({path, onClick, shortcut, top})`, `.remove(id)`, `.update(id, {...})` (its own items only) | `ui:menu`, `commands_*` policy |
 | grants | `/package grants` | `wpmu.perm.has(cap)`, `wpmu.perm.request(cap)` (own) | same (exist) | own grants only; others' never |
 
 TF commands typed or run by the user's TF are the user's (TF has no package principal); a TF
@@ -577,6 +732,9 @@ mirroring the subcommands.
 | `raiseGlobalEvent` | `events:global` asked; without it the event stays in its world; a granted one delivers data only, the receivers run with their own principals (16 5.4) |
 | registering a global key, a menubar entry, an OS window | Client capabilities: denied; Mudlet keys are world keys by construction |
 | addon commands | tagged with the world; shown only while the world is in front; per-scope policy as today |
+| menus: removing, renaming or reordering the app's or another package's items; putting an item straight into File or Help | no API names anything it did not add; items go only under Tools > <world> > <package> or its world's own top-level menu (3.6) |
+| menus: spoofing ("Install update...", "Security...", a top-level "File") | items always sit under the package's titled submenu and name package and world on hover; reserved titles refused (3.6) |
+| menus: a shortcut that shadows an app or other shortcut | refused at `add`; world shortcuts act only while the world is in front |
 | reading the world list, other worlds' scrollback, connecting other worlds | no API reaches them from a world context |
 | calling a global extension's export that does client-wide things | `call:<pkg>/<name>` asked; the extension runs with its own principal and must itself be written not to act for callers it does not trust (no privilege borrowing, 16 5.4); the export's visibility `public` is required |
 | editing its own manifest or library files to widen scope | the library is read-only to scripts and verified at load; a changed hash marks the entry broken |
@@ -670,9 +828,11 @@ A restricted TF profile for packages (a command allowlist in gtfparser) is possi
 | **E. GUI** | app-wide Package Manager with the details page (5.1), World manager Packages section (5.2), the host source selector (5.3), the client-level prompt (7.2), wpmu's text version of the prompt | 1.5 weeks |
 | **F. Scope and the port** | manifest `scope` (string or list), scope changes, global principals from activation, the context port's world check (lands with 24 P2), exclusions at the port, world-tagged addon commands | 1 week (after 24 P2) |
 | **G. Runtime on the page** | the Runtime section, dry resolution on activation, per-world selector; needs override moved to the library entry. Depends on 16 P3 (the resolver, 2 weeks there) | 3 days on top of 16 P3 |
+| **I. World menus** | `ui:menu`, the generalised scope decision, world-tagged menu surface in `wm.CommandSet`, Tools > <world> and the top-level option in the GUI, wpmu palette listing, reserved titles and shortcut checks, `wpmu.ui.menu` in Lua and JS, Mudlet menu mapping, tests of the 7.1 menu rows | 4 days |
+| **J. Auto-require** | manifest `autorequire` and `require_path`, the read-only library view in vfs, synthesis for Mudlet packages from script items, the merge into the world's load order and `runtime.lock.json`, JS import resolution, conflicts in the dry run, Runtime tab and `/package info`/`needs` output. Builds on 16 P3 | 1 week |
 | **H. Package settings** | manifest `settings`, storage per world/global, `wpmu.pkg.settings`, the Settings section and `/package settings` | 3 days |
 
-About 7 weeks in all beyond 16 P3 and 24 P2. A and B can start at once and are independent of the
+About 9 weeks in all beyond 16 P3 and 24 P2. A and B can start at once and are independent of the
 context work; F needs 24 P2's `MainPort`; until then the world check is done in the bindings, as
 the per-world grants are today. Every phase keeps `make compat` (78/2/0), the Mudlet spec results
 and the corpus unchanged.
@@ -701,8 +861,11 @@ and the corpus unchanged.
    world while others use it): deactivate here (proposed for scripts), ask the user (proposed for
    the command), or uninstall everywhere.
 9. **Client-wide changes over ext.head need admin** (proposed) or operator.
-10. **Addon commands of world packages shown only while their world is in front** (proposed), or
-    app-wide as today with the world named on the button.
+10. **Commands and menu items of world packages shown only while their world is in front**
+    (owner, 2026-12-04, for menus: decided; proposed for toolbar commands too), or toolbar
+    commands app-wide as today with the world named on the button.
+11. **World menus' top-level option**: offered (as 3.6), or Tools > <world> only.
+12. **`autorequire` of directories** (load every `.lua` in name order): keep, or files only.
 
 ---
 
@@ -716,6 +879,8 @@ packages, "U" the user's own scripts only. Section names are 03's unless noted.
 |---|---|---|---|---|
 | Engine services | `Engine.Worlds`, `Sessions`, `Heads`, `Perm`, `Packages` | N (no handle) | C via the APIs below | - |
 | Client commands | `Commands.Add` (`wpmu.commands.add`), `LinkMenu` (`wpmu.menu.add`) | W ask (world-tagged) | C | `ui:commands` |
+| world menus | `wpmu.ui.menu.add/update/remove`, Mudlet `addCommand` menu surface: Tools > <world> > <package>, or its world's top-level menu; append-only | W ask (`commands_*`) | app-wide: C | `ui:menu`; app-wide `ui:client` |
+| require and auto-require | `require` within its folder and declared libraries, read-only; `autorequire` (4.4); JS `import` likewise | W | own context | - |
 | world: the book | `world.Book` list, add, edit; TF `/addworld`, `/world`, `/listworlds`; Lua/JS `wpmu.worlds` | N | C | `worlds:read`, `worlds:connect` |
 | world: script settings | `world.ScriptSettings`; Mudlet `getConfig`/`setConfig`; `/worldset` of script keys | W | per world | `session:*` |
 | world: security settings | limits, `mudlet_push`, `commands_*`, `ui_place`, `lua_debug_reflection`, TLS, routes | N | N | - |
@@ -745,7 +910,7 @@ packages, "U" the user's own scripts only. Section names are 03's unless noted.
 | ui: world panels | `ui.Trees` own subtree, `wpmu.ui`, Mudlet labels, miniconsoles, user windows, gauges, Geyser, cairn.ui | W (`ui_place` for game trust) | per world | `ui:world` |
 | ui: focus | take keyboard focus for its panel | W ask (user trust); N (game trust) | declared + policy | `ui:focus` |
 | ui: workspace | `ui:workspace` (11) | W ask | declared | `ui:workspace` |
-| ui: app-wide | menubar, toolbar, status bar, panes outside a world, app windows, other packages' elements | N | C | `ui:client`, `ui:window`, `ui:all` |
+| ui: app-wide | menubar (anywhere, always shown), toolbar, status bar, panes outside a world, app windows, other packages' elements | N | C | `ui:client`, `ui:window`, `ui:all` |
 | images and style sheets | `ui/img`, `ui/qss`, Mudlet `setBackgroundImage`, `setMovie` | W (own files) | own | - |
 | input line | `head.InputLine` own world: Mudlet `printCmdLine`, `getCmdLine`, `appendCmdLine`, suggestions | W | per world | - |
 | history | own world's command history | W | per world | - |
