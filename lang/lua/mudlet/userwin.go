@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	glua "github.com/yuin/gopher-lua"
+	glua "github.com/itsnotyoutoday/gopher-lua"
 )
 
 // User windows, reparenting and stacking with Mudlet 5.1.2's arguments, answers and messages
@@ -115,6 +115,8 @@ func (m *Layer) installUserWindows() {
 			}
 			if load {
 				m.restorePlace(w) // where saveWindowLayout last saw it
+			} else {
+				m.dropProfileEntry(name) // layout.go
 			}
 			m.userWindowResized(w)
 			if m.win(name) != w {

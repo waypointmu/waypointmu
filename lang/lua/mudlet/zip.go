@@ -8,8 +8,8 @@ import (
 	"path"
 	"strings"
 
+	glua "github.com/itsnotyoutoday/gopher-lua"
 	"github.com/itsnotyoutoday/waypointmu/vfs"
-	glua "github.com/yuin/gopher-lua"
 )
 
 // The zip global: Mudlet loads lua-zip (brimworks) and LuaGlobal.lua's unzip walks it. Ours has

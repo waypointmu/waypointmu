@@ -7,9 +7,9 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	glua "github.com/itsnotyoutoday/gopher-lua"
 	"github.com/itsnotyoutoday/waypointmu/lang/lua"
 	"github.com/itsnotyoutoday/waypointmu/swp/proto"
-	glua "github.com/yuin/gopher-lua"
 )
 
 // Links and popups (echoLink, insertLink, setLink, echoPopup, insertPopup, setPopup): the text

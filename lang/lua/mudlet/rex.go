@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"strings"
 
+	glua "github.com/itsnotyoutoday/gopher-lua"
 	"github.com/itsnotyoutoday/gtfparser/pcre"
-	glua "github.com/yuin/gopher-lua"
 )
 
 // rex: lrexlib's rex_pcre2 interface (Mudlet loads it as rex) on gtfparser/pcre. Unmatched

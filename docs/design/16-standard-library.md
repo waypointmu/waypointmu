@@ -149,8 +149,8 @@ will change behaviour:
   1 MB chunks and rejects entries that climb out of the destination. Our `zip` shim must answer
   one of the two shapes; `lfs.attributes` must report directories under `/profile`.
 - `LuaGlobal.lua`'s GMCP merge takes a non-table payload for a merge key as is.
-- `DB.lua` (+948 lines) still sits on `luasql.sqlite3`, which we do not provide (DB spec 3/71
-  today). See 3.3: we provide a `luasql.sqlite3` shim over `store`.
+- `DB.lua` (+948 lines) still sits on `luasql.sqlite3`; we provide it since 2026-12-03 as a thin
+  shim over `store.Conn` (3.3), and Mudlet's DB.lua runs on it (DB_spec 415 of 417).
 - `Other.lua`: new `pending.disarm`, `installPackageFromUrl`, translation loading, `getConfig` and
   `setConfig` wrappers; `table.load` no longer defaults to `_G`.
 - `StringUtils.lua` gains `utf` helpers and `f` (interpolation) rework; `TableUtils.lua` gains

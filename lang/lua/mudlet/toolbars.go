@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"math"
 
+	glua "github.com/itsnotyoutoday/gopher-lua"
 	"github.com/itsnotyoutoday/waypointmu/pkg/itemtree"
-	glua "github.com/yuin/gopher-lua"
 )
 
 // Button toolbars made from Lua and the button functions, as Mudlet 5.1.2's ActionUnit and

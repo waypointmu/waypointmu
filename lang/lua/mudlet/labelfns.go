@@ -6,8 +6,8 @@ import (
 	"regexp"
 	"strconv"
 
+	glua "github.com/itsnotyoutoday/gopher-lua"
 	"github.com/itsnotyoutoday/waypointmu/ui/qss"
-	glua "github.com/yuin/gopher-lua"
 )
 
 // Label state with Mudlet 5.1.2's answers and messages (TLuaInterpreterUI.cpp, TMainConsole.cpp,

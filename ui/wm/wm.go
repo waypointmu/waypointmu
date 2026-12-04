@@ -40,12 +40,14 @@ const ConsoleID = "console"
 
 // Errors.
 var (
-	ErrNotYours  = errors.New("wm: that element belongs to another package")
-	ErrNoWindow  = errors.New("wm: no such window")
-	ErrNoScreen  = errors.New("wm: no such screen")
-	ErrConsole   = errors.New("wm: the console cannot be closed, minimised or covered by a package")
-	ErrLimit     = errors.New("wm: package limit reached")
-	ErrGameOSWin = errors.New("wm: only client extensions may open OS windows (surface \"window\")")
+	ErrNotYours   = errors.New("wm: that element belongs to another package")
+	ErrNoWindow   = errors.New("wm: no such window")
+	ErrNoScreen   = errors.New("wm: no such screen")
+	ErrConsole    = errors.New("wm: the console cannot be closed, minimised or covered by a package")
+	ErrLimit      = errors.New("wm: package limit reached")
+	ErrGameOSWin  = errors.New("wm: only client extensions may open OS windows (surface \"window\")")
+	ErrNoFocus    = errors.New("wm: taking the focus needs the ui:focus permission (game packages never have it)")
+	ErrUserHidden = errors.New("wm: the user hid this panel; requestShow() asks them to show it")
 )
 
 // Kind is who an owner is: the engine (or the player), a game package or a client extension.
@@ -99,6 +101,12 @@ type WindowSpec struct {
 	Role        string                `json:"role,omitempty"`
 	Label       string                `json:"label,omitempty"`
 	Variants    map[string]WindowSpec `json:"variants,omitempty"`
+	// Window management (19-window-management.md §7.4).
+	Focus       FocusKind `json:"focus,omitempty"`       // input | keys | none; "" = keys
+	Cycle       *bool     `json:"cycle,omitempty"`       // stop in ^X n / ^X p; nil = the owner kind's default
+	HideOnClose bool      `json:"hideOnClose,omitempty"` // closable: "hide"
+	Attention   string    `json:"attention,omitempty"`   // "activity": new content flags it while unfocused
+	Hints       []string  `json:"hints,omitempty"`       // key hints for the hint bar while focused
 }
 
 // Window is one window.
@@ -110,7 +118,8 @@ type Window struct {
 	Z         int
 	Minimised bool
 	Maximised bool
-	seq       int // creation order: docks claim edges in it
+	Hidden    bool // hidden by its owner (win.hide()); the user's hiding is in each head's profile
+	seq       int  // creation order: docks claim edges in it
 }
 
 // Screen is a named arrangement (a space): optional frame chrome and a tiling root.
@@ -144,6 +153,9 @@ type Event struct {
 	State  string `json:"state,omitempty"`
 	Sound  string `json:"sound,omitempty"` // a theme sound to play (the alert sound on red alert)
 	Detail string `json:"detail,omitempty"`
+	ByUser bool   `json:"byUser,omitempty"` // panel events: the user did it
+	Level  string `json:"level,omitempty"`  // panel attention
+	Key    string `json:"key,omitempty"`    // panel events: the panel's key
 }
 
 // Limits are per package (13, "Games vs extensions").
@@ -166,7 +178,27 @@ type Options struct {
 	CanAll func(ui.Owner) bool
 	// Events receives WM events, on the loop.
 	Events func(Event)
+	// Policy is the world's placement policy for a game owner (ui_place; 19 §5.3). Nil: allow.
+	Policy func(owner string) Policy
+	// Budget bounds game proposals; zero fields take DefaultBudget's.
+	Budget Budget
+	// NoSmallHeads turns off the small-head collapses (19 §4.4).
+	NoSmallHeads bool
+	// CanFocus reports whether an owner holds ui:focus (19 §5.3). Nil: the engine and extensions
+	// with it in their manifest are the host's business; games never.
+	CanFocus func(ui.Owner) bool
+	// FocusPolicy, when set, decides a focus request from an extension or from the user's own
+	// scripts (owner UserScripts) by the ui:focus permission (19 §3.1, §5.3): PolicyAllow focuses
+	// now, PolicyDeny refuses with ErrNoFocus, PolicyAsk flags the panel for attention and focuses
+	// it if the host later calls granted(true) (on the loop). Games never reach it. It takes
+	// precedence over CanFocus for those owners.
+	FocusPolicy func(owner ui.Owner, granted func(bool)) Policy
 }
+
+// UserScripts is the owner the user's own scripts take the focus as: an engine-kind owner, so it
+// may touch any window, but one a host can still refuse through FocusPolicy (ui:focus is implicit
+// for the user's scripts, and revocable).
+const UserScripts ui.Owner = "user"
 
 // WM is one world's window manager.
 type WM struct {
@@ -183,7 +215,9 @@ type WM struct {
 	state    string
 	data     map[ui.Owner]map[string]ui.Value
 	bindings map[ui.Owner]int
-	cmds     *CommandSet // addon commands (commands.go), made on first use
+	cmds     *CommandSet         // addon commands (commands.go), made on first use
+	profiles map[string]*Profile // per head: the user's layout (19 §6)
+	attn     *Attention
 }
 
 // New returns a WM with the console window and a "main" screen.
@@ -195,7 +229,8 @@ func New(o Options) (*WM, error) {
 		o.Limits = DefaultLimits
 	}
 	w := &WM{o: o, windows: map[string]*Window{}, screens: map[string]*Screen{}, heads: map[string]*HeadInfo{},
-		themes: map[string]*Theme{}, data: map[ui.Owner]map[string]ui.Value{}, bindings: map[ui.Owner]int{}, state: "normal"}
+		themes: map[string]*Theme{}, data: map[ui.Owner]map[string]ui.Value{}, bindings: map[ui.Owner]int{}, state: "normal",
+		profiles: map[string]*Profile{}, attn: NewAttention(nil)}
 	for _, t := range []*Theme{LCARS(), Plain()} {
 		w.themes[t.Name] = t
 	}
@@ -401,6 +436,7 @@ func (w *WM) OpenWindow(owner ui.Owner, spec WindowSpec, root *ui.Node) (*Window
 	win := &Window{Spec: spec, Owner: owner, Tree: tree, Screen: w.current, Z: w.z, seq: w.seq}
 	w.windows[spec.ID] = win
 	w.emit(Event{Kind: "window", Window: spec.ID, Detail: "open"})
+	w.emit(Event{Kind: "panel", Window: spec.ID, Key: w.PanelKey(win), Detail: "open"})
 	return win, nil
 }
 
@@ -457,6 +493,15 @@ func (w *WM) Op(owner ui.Owner, id, op string, arg any) error {
 		}
 	}
 	switch op {
+	case "hide":
+		win.Hidden = true
+		w.emit(Event{Kind: "panel", Window: id, Key: w.PanelKey(win), Detail: "hide"})
+	case "show":
+		if w.HiddenByUser(win) {
+			return ErrUserHidden
+		}
+		win.Hidden, win.Minimised = false, false
+		w.emit(Event{Kind: "panel", Window: id, Key: w.PanelKey(win), Detail: "show"})
 	case "close":
 		if win.Spec.Closable != nil && !*win.Spec.Closable {
 			return fmt.Errorf("wm: window %s is not closable", id)
@@ -549,15 +594,48 @@ func (w *WM) close(win *Window) error {
 		w.bindings[win.Owner] -= countBinds(tr.Root)
 	}
 	w.emit(Event{Kind: "window", Window: win.Spec.ID, Detail: "close"})
+	w.emit(Event{Kind: "panel", Window: win.Spec.ID, Key: w.PanelKey(win), Detail: "close"})
+	w.attn.Clear(w.PanelKey(win))
 	return w.o.Trees.Unmount(win.Tree)
 }
 
-// Focus focuses a window for one head ("" = every head) and raises it.
+// Focus focuses a window for one head ("" = every head) and raises it. A game may never take
+// the focus, and an extension or script only with ui:focus (19 §3.1); the engine always may.
 func (w *WM) Focus(owner ui.Owner, head, id string) error {
 	win, err := w.Window(owner, id)
 	if err != nil {
 		return err
 	}
+	if w.o.FocusPolicy != nil && (KindOf(owner) == Extension || owner == UserScripts) {
+		answered := false
+		switch w.o.FocusPolicy(owner, func(ok bool) {
+			answered = true
+			if cur, open := w.windows[id]; ok && open && cur == win {
+				w.focusWindow(win, head)
+			}
+		}) {
+		case PolicyAllow:
+			w.focusWindow(win, head)
+			return nil
+		case PolicyAsk:
+			// waiting for the user's answer: the panel asks for attention meanwhile (19 §3.4)
+			if key := w.PanelKey(win); !answered && w.attn.Raise(key, string(win.Owner), AttnRequest, "wants the focus") {
+				w.emit(Event{Kind: "panel", Window: id, Key: key, Detail: "attention", Level: AttnRequest})
+			}
+			return nil
+		}
+		return ErrNoFocus
+	}
+	if !w.mayFocus(owner) {
+		return ErrNoFocus
+	}
+	w.focusWindow(win, head)
+	return nil
+}
+
+func (w *WM) focusWindow(win *Window, head string) {
+	id := win.Spec.ID
+	w.attn.Clear(w.PanelKey(win))
 	w.raise(win)
 	for hid, h := range w.heads {
 		if head == "" || hid == head {
@@ -565,7 +643,6 @@ func (w *WM) Focus(owner ui.Owner, head, id string) error {
 		}
 	}
 	w.emit(Event{Kind: "focus", Head: head, Window: id})
-	return nil
 }
 
 // --- trees: patches and bindings with the package limits ---

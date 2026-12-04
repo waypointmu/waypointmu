@@ -1,0 +1,69 @@
+# The synthetic game session the package corpus (corpus_test.go) replays into every package.
+# One step per line: "connect"; "line <text>"; "prompt <text>"; "ansi <text>" (\e is ESC: SGR
+# colours); "gmcp <Package> <json>"; "input <command>" (typed, through the aliases); "advance
+# <duration>" (the fake clock: timers fire); "resize <w> <h>" (the main window, px).
+# Written for the corpus, not recorded from a game: IRE-style and Aardwolf-style GMCP, plain,
+# prompt and coloured lines, channel text.
+connect
+gmcp Core.Supports.Set ["Char 1", "Char.Skills 1", "Char.Items 1", "Comm.Channel 1", "Room 1", "IRE.Rift 1"]
+gmcp Char.Name {"name": "Tester", "fullname": "Tester the Bold"}
+gmcp Char.StatusVars {"name": "Name", "level": "Level", "class": "Class", "city": "City"}
+gmcp Char.Status {"name": "Tester", "fullname": "Tester the Bold", "age": "21", "race": "Human", "specialisation": "", "level": "42 (17%)", "xp": "17%", "class": "Monk", "city": "Ashtan (1)", "house": "(none)", "order": "(none)", "boundcredits": "0", "unboundcredits": "3", "lessons": "120", "explorerrank": "an Itinerant", "mayancrowns": "0", "boundmayancrowns": "0", "gold": "1520", "bank": "8000", "unread_news": "2", "unread_msgs": "0", "target": "None", "gender": "male"}
+gmcp Char.Vitals {"hp": "4200", "maxhp": "5000", "mp": "3100", "maxmp": "4000", "ep": "18000", "maxep": "20000", "wp": "15000", "maxwp": "16000", "nl": "17", "bal": "1", "eq": "1", "string": "H:4200/5000 M:3100/4000 E:18000/20000 W:15000/16000 NL:17/100", "charstats": ["Bleed: 0", "Rage: 0"]}
+gmcp Char.Afflictions.List []
+gmcp Char.Defences.List [{"name": "deafness", "desc": "You are deaf."}]
+gmcp Char.Items.List {"location": "inv", "items": [{"id": "1234", "name": "a steel longsword", "icon": "weapon", "attrib": "lw"}, {"id": "1235", "name": "a leather pack", "icon": "container", "attrib": "c"}]}
+gmcp Comm.Channel.List [{"name": "newbie", "caption": "Newbie", "command": "newbie"}, {"name": "market", "caption": "Market", "command": "market"}, {"name": "ct", "caption": "City", "command": "ct"}]
+gmcp Comm.Channel.Players [{"name": "Bob", "channels": ["Newbie", "Market"]}, {"name": "Alice"}]
+gmcp Room.Info {"num": 12345, "name": "The town square", "area": "Ashtan", "environment": "Urban", "coords": "45,0,0,0", "map": "www.achaea.com/irex/maps/clientmap.php?map=45&building=0&level=0 10 10", "exits": {"n": 12346, "s": 12344, "e": 12347}, "details": ["shop", "bank"]}
+gmcp Room.Players [{"name": "Bob", "fullname": "Bob the Baker"}]
+gmcp char.base {"name": "Tester", "class": "Warrior", "subclass": "Soldier", "race": "Human", "clan": "", "pretitle": "", "perlevel": 1000, "tier": 0, "remorts": 1, "redos": 0}
+gmcp char.vitals {"hp": 900, "mana": 450, "moves": 700}
+gmcp char.maxstats {"maxhp": 1000, "maxmana": 500, "maxmoves": 800}
+gmcp char.status {"level": 42, "tnl": 650, "state": 3, "pos": "Standing", "enemy": "", "enemypct": 0}
+gmcp room.info {"num": 32418, "name": "The Grand City of Aylor", "zone": "aylor", "terrain": "city", "details": "", "exits": {"n": 32419, "s": 32417}, "coord": {"id": 0, "x": 30, "y": 19, "cont": 0}}
+line Welcome back to the realm, Tester.
+ansi \e[1;37mThe town square.\e[0m
+line A wide square paved with grey stone opens up around a bubbling fountain.
+ansi \e[33mA golden fountain\e[0m bubbles merrily here. \e[1;31mA fierce red dragon\e[0m glares at you.
+ansi You see exits leading \e[1;36mnorth\e[0m, \e[1;36meast\e[0m and \e[1;36msouth\e[0m.
+prompt 4200h, 3100m, 18000e, 15000w ex-
+advance 1s
+input look
+line You glance around.
+ansi \e[0;33m(Market): Bob says, "Selling swords, cheap!"\e[0m
+gmcp Comm.Channel.Start "market"
+gmcp Comm.Channel.Text {"channel": "market", "talker": "Bob", "text": "\u001b[0;33m(Market): Bob says, \"Selling swords, cheap!\"\u001b[0;37m"}
+gmcp Comm.Channel.End "market"
+ansi \e[1;35mAlice tells you, "Meet me at the docks."\e[0m
+gmcp Comm.Channel.Text {"channel": "tell Alice", "talker": "Alice", "text": "\u001b[1;35mAlice tells you, \"Meet me at the docks.\"\u001b[0;37m"}
+ansi \e[38;5;208mAn orange glow\e[0m surrounds the \e[38;2;120;200;255mcrystal\e[0m.
+prompt 4200h, 3100m, 18000e, 15000w ex-
+advance 1s
+input n
+gmcp Room.Info {"num": 12346, "name": "A tree-lined avenue", "area": "Ashtan", "environment": "Road", "coords": "45,0,1,0", "map": "www.achaea.com/irex/maps/clientmap.php?map=45&building=0&level=0 10 9", "exits": {"s": 12345, "n": 12348}, "details": []}
+ansi \e[1;37mA tree-lined avenue.\e[0m
+line Tall oaks line both sides of the avenue.
+line You see exits leading north and south.
+gmcp Char.Vitals {"hp": "3800", "maxhp": "5000", "mp": "3100", "maxmp": "4000", "ep": "17800", "maxep": "20000", "wp": "15000", "maxwp": "16000", "nl": "17", "bal": "0", "eq": "1", "string": "H:3800/5000 M:3100/4000 E:17800/20000 W:15000/16000 NL:17/100", "charstats": ["Bleed: 0", "Rage: 12"]}
+ansi \e[31mA goblin slashes you with a rusty dagger.\e[0m
+line You have recovered balance on all limbs.
+gmcp Char.Afflictions.Add {"name": "paralysis", "cure": "eat bloodroot", "desc": "You are paralysed."}
+ansi \e[32mYou feel better.\e[0m
+gmcp Char.Afflictions.Remove ["paralysis"]
+gmcp char.vitals {"hp": 850, "mana": 440, "moves": 690}
+prompt 3800h, 3100m, 17800e, 15000w e-
+advance 2s
+gmcp Comm.Channel.Text {"channel": "newbie", "talker": "Carol", "text": "\u001b[1;32m(Newbie): Carol says, \"How do I find the bank?\"\u001b[0;37m"}
+ansi \e[1;32m(Newbie): Carol says, "How do I find the bank?"\e[0m
+line Your experience increases.
+gmcp Char.Status {"level": "42 (18%)", "xp": "18%", "gold": "1550"}
+gmcp IRE.Rift.List [{"name": "bloodroot", "amount": "40", "desc": "bloodroot"}]
+resize 1280 720
+prompt 3800h, 3100m, 17800e, 15000w ex-
+input score
+line You are Tester the Bold, a level 42 Monk.
+advance 30s
+line The sun rises over the horizon.
+prompt 5000h, 4000m, 20000e, 16000w ex-
+advance 60s

@@ -6,9 +6,9 @@ import (
 	"io"
 	"reflect"
 
-	glua "github.com/yuin/gopher-lua"
-	"github.com/yuin/gopher-lua/ast"
-	"github.com/yuin/gopher-lua/parse"
+	glua "github.com/itsnotyoutoday/gopher-lua"
+	"github.com/itsnotyoutoday/gopher-lua/ast"
+	"github.com/itsnotyoutoday/gopher-lua/parse"
 )
 
 // Load compiles a chunk like LState.Load, working around a gopher-lua v1.1.2 compiler fault: a

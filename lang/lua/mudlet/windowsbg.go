@@ -5,8 +5,8 @@ package mudlet
 import (
 	"fmt"
 
+	glua "github.com/itsnotyoutoday/gopher-lua"
 	"github.com/itsnotyoutoday/waypointmu/ui/qss"
-	glua "github.com/yuin/gopher-lua"
 )
 
 // Background colours of windows (setBackgroundColor, getBackgroundColor) as Mudlet 5.1.2 answers
@@ -132,4 +132,3 @@ func (m *Layer) installWindowBg() {
 		return 4
 	})
 }
-

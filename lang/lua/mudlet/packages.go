@@ -11,12 +11,12 @@ import (
 	"strconv"
 	"strings"
 
+	glua "github.com/itsnotyoutoday/gopher-lua"
 	"github.com/itsnotyoutoday/waypointmu/lang/lua"
 	"github.com/itsnotyoutoday/waypointmu/pkg/mpkg"
 	"github.com/itsnotyoutoday/waypointmu/ui"
 	"github.com/itsnotyoutoday/waypointmu/ui/wm"
 	"github.com/itsnotyoutoday/waypointmu/vfs"
-	glua "github.com/yuin/gopher-lua"
 )
 
 // Packages: the layer is the runtime the package manager (pkg/mpkg) loads Mudlet packages into

@@ -3,8 +3,8 @@ package lua
 import (
 	"maps"
 
+	glua "github.com/itsnotyoutoday/gopher-lua"
 	"github.com/itsnotyoutoday/waypointmu/ui/img"
-	glua "github.com/yuin/gopher-lua"
 )
 
 // wpmu.ui: windows and panels a script opens on demand. The runtime only keeps them as data (the variable
@@ -49,7 +49,8 @@ func orNil(m map[string]any) any {
 
 func (r *Runtime) uiTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 	t := L.NewTable()
-	t.RawSetString("focus", L.NewFunction(r.luaFocus)) // focus.go
+	t.RawSetString("focus", L.NewFunction(r.luaFocus))   // focus.go
+	t.RawSetString("panels", L.NewFunction(r.luaPanels)) // hints.go
 	// wpmu.ui.imageInfo(data): an image's bytes described (ui/img): {format, width, height,
 	// frames}, or nil and a message for bytes that are no image
 	t.RawSetString("imageInfo", L.NewFunction(func(L *glua.LState) int {
@@ -67,7 +68,7 @@ func (r *Runtime) uiTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 		L.Push(out)
 		return 1
 	}))
-	put :=func(kind string, defaults map[string]any) glua.LGFunction {
+	put := func(kind string, defaults map[string]any) glua.LGFunction {
 		return func(L *glua.LState) int {
 			v, err := fromLua(L.CheckTable(1))
 			if err != nil {

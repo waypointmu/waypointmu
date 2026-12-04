@@ -9,11 +9,11 @@ import (
 	"strconv"
 	"strings"
 
+	glua "github.com/itsnotyoutoday/gopher-lua"
 	"github.com/itsnotyoutoday/waypointmu/lang/lua"
 	"github.com/itsnotyoutoday/waypointmu/ui"
 	"github.com/itsnotyoutoday/waypointmu/ui/qss"
 	"github.com/itsnotyoutoday/waypointmu/ui/wm"
-	glua "github.com/yuin/gopher-lua"
 )
 
 // How Mudlet's windows reach the window manager (docs/design/14 "UI"):
@@ -77,6 +77,7 @@ func (m *Layer) SyncUI() {
 	}
 	if m.us.wm != w {
 		m.us = uiSync{wm: w, trees: map[string]string{}, last: map[string]map[string]string{}, order: map[string][]string{}}
+		m.mergeLayoutFile(w) // layout.go
 	}
 	want := map[string]bool{}
 	// the main layer, when anything is on it or borders are set
@@ -411,7 +412,6 @@ func sameRun(a, b qss.Run) bool {
 	return eq(a.Fg, b.Fg) && eq(a.Bg, b.Bg) && a.Bold == b.Bold && a.Italic == b.Italic && a.Under == b.Under &&
 		a.Strike == b.Strike && a.Link == b.Link
 }
-
 
 // UIEvent delivers a widget event from the window manager to the Mudlet window it belongs to
 // (the host routes events of the layer's UIOwner here). Label events call the label's callback

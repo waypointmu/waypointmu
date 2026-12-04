@@ -1,0 +1,292 @@
+{
+ "schema": 1,
+ "mudlet": "5.1.2",
+ "packages": [
+  {
+   "name": "GUIFlex",
+   "version": "1.2",
+   "kind": "ui",
+   "url": "https://raw.githubusercontent.com/Mudlet/mudlet-package-repository/17e110f1b27696307cb46064ee0bf448532b1b51/packages/GUIFlex.mpackage",
+   "sha256": "f44c863b8530ec5298d08d94c6fcf3e3d8614de7074f3a7a9457010ebcb31d41",
+   "licence": "none stated"
+  },
+  {
+   "name": "MDK",
+   "version": "2.10.0",
+   "kind": "ui-library",
+   "url": "https://raw.githubusercontent.com/Mudlet/mudlet-package-repository/17e110f1b27696307cb46064ee0bf448532b1b51/packages/MDK.mpackage",
+   "sha256": "8feba03cd1f2adc5e09d60c024601c30b8e746a8096bc243a029553884cd8c75",
+   "licence": "MIT (LICENSE.lua)",
+   "drive": [
+    "MDKExample.exampleFText()",
+    "MDKExample.exampleEMCO()",
+    "MDKExample.EMCO:cecho(\"Guild\", \"<green>[guild]<reset> hello\\n\") MDKExample.EMCO:switchTab(\"Local\")",
+    "corpusSUG = require(\"MDK.sug\"):new({name = \"corpusSUG\", x = 0, y = \"-60px\", width = \"30%\", height = 20, updateTime = 250, currentVariable = \"gmcp.Char.Vitals.hp\", maxVariable = \"gmcp.Char.Vitals.maxhp\", textTemplate = \"HP: |c / |m\"}) corpusSUG:start()",
+    "corpusTG = require(\"MDK.textgauge\"):new({width = 30}) echo(corpusTG:setValue(40, 100) .. \"\\n\")",
+    "corpusTimer = require(\"MDK.timergauge\"):new({name = \"corpusTimer\", x = \"30%\", y = \"-60px\", width = \"30%\", height = 20, time = 10}) corpusTimer:start()",
+    "corpusLog = require(\"MDK.loggingconsole\"):new({name = \"corpusLog\", x = \"60%\", y = 0, width = \"40%\", height = \"30%\", fileName = \"corpus.log\"}) corpusLog:cecho(\"<yellow>logged<reset>\\n\")",
+    "corpusChyron = require(\"MDK.chyron\"):new({name = \"corpusChyron\", x = 0, y = \"-20px\", width = \"100%\", height = 20, text = \"news ticker\"}) corpusChyron:start()"
+   ]
+  },
+  {
+   "name": "EMCOChat",
+   "version": "2.9.0",
+   "kind": "ui",
+   "url": "https://raw.githubusercontent.com/Mudlet/mudlet-package-repository/17e110f1b27696307cb46064ee0bf448532b1b51/packages/EMCOChat.mpackage",
+   "sha256": "d139ae466aeb2e554d8d3da719dbb5d1cdf40b694bfd4343e1eb0dc0e52adf86",
+   "licence": "MIT (emco.lua header); package itself none stated"
+  },
+  {
+   "name": "AchaeaChatTabs",
+   "version": "1.3.3",
+   "kind": "ui",
+   "url": "https://raw.githubusercontent.com/Mudlet/mudlet-package-repository/17e110f1b27696307cb46064ee0bf448532b1b51/packages/AchaeaChatTabs.mpackage",
+   "sha256": "521ab47b1116b335b4c2ad185ed233881f65f0797931c0d654b922dcb358b859",
+   "licence": "MIT (bundled EMCO header); package itself none stated"
+  },
+  {
+   "name": "LusterniaChatTabs",
+   "version": "2.1.0",
+   "kind": "ui",
+   "url": "https://raw.githubusercontent.com/Mudlet/mudlet-package-repository/17e110f1b27696307cb46064ee0bf448532b1b51/packages/LusterniaChatTabs.mpackage",
+   "sha256": "82698598d09db49c5ad277bd299b2fb59d6072956d21385e4b28b36b0362c769",
+   "licence": "MIT (bundled EMCO header); package itself none stated"
+  },
+  {
+   "name": "ThresholdUI",
+   "version": "4.6.1",
+   "kind": "ui",
+   "url": "https://raw.githubusercontent.com/Mudlet/mudlet-package-repository/17e110f1b27696307cb46064ee0bf448532b1b51/packages/ThresholdUI.mpackage",
+   "sha256": "baf2553918029833f4779d4056ae5e591254cf613add6595054b521e0a9be725",
+   "licence": "0BSD (README)"
+  },
+  {
+   "name": "achaea-fancy-gui",
+   "version": "1",
+   "kind": "ui",
+   "url": "https://raw.githubusercontent.com/Mudlet/mudlet-package-repository/17e110f1b27696307cb46064ee0bf448532b1b51/packages/achaea-fancy-gui.mpackage",
+   "sha256": "7bd47d63854ffe196abb18728f0e8df36ffdc46839a20cfdfeec437767841a0d",
+   "licence": "none stated"
+  },
+  {
+   "name": "lusternia-fancy-gui",
+   "version": "1",
+   "kind": "ui",
+   "url": "https://raw.githubusercontent.com/Mudlet/mudlet-package-repository/17e110f1b27696307cb46064ee0bf448532b1b51/packages/lusternia-fancy-gui.mpackage",
+   "sha256": "ad7ad3c3c6c17582f4ad141dddaf65c15cd3d4581c4a8df08b323c3de469b5fa",
+   "licence": "none stated"
+  },
+  {
+   "name": "MedUI",
+   "version": "2.1.0",
+   "kind": "ui",
+   "url": "https://raw.githubusercontent.com/Mudlet/mudlet-package-repository/17e110f1b27696307cb46064ee0bf448532b1b51/packages/MedUI.mpackage",
+   "sha256": "2dc48ac4b16541c298230e996e2c18082b48942f9a7f54557b89f032c0277e22",
+   "licence": "none stated (bundles MDK, MIT)"
+  },
+  {
+   "name": "merentha-ui",
+   "version": "2.9.10",
+   "kind": "ui",
+   "url": "https://raw.githubusercontent.com/Mudlet/mudlet-package-repository/17e110f1b27696307cb46064ee0bf448532b1b51/packages/merentha-ui.mpackage",
+   "sha256": "7cff4cf4f077d32dd41547698235aa3fb52368b433a09b96d2ee5b9124e00b51",
+   "licence": "none stated (bundles CSSMan, public domain)"
+  },
+  {
+   "name": "akayan-ui",
+   "version": "1",
+   "kind": "ui",
+   "url": "https://raw.githubusercontent.com/Mudlet/mudlet-package-repository/17e110f1b27696307cb46064ee0bf448532b1b51/packages/akayan-ui.mpackage",
+   "sha256": "f08347030df031766bad75fd85e5b2e789aa1af64519bfeda02810d0a6158699",
+   "licence": "none stated"
+  },
+  {
+   "name": "ROTD_GUI",
+   "version": "2.505112026",
+   "kind": "ui",
+   "url": "https://raw.githubusercontent.com/Mudlet/mudlet-package-repository/17e110f1b27696307cb46064ee0bf448532b1b51/packages/ROTD_GUI.mpackage",
+   "sha256": "3a596ab7711d59b38ff5e36bf953827bf42ecfc232ba8ad3e5319e9e1f9da5be",
+   "licence": "none stated (one bundled component says MIT)"
+  },
+  {
+   "name": "materia-magica-gui",
+   "version": "1",
+   "kind": "ui",
+   "url": "https://raw.githubusercontent.com/Mudlet/mudlet-package-repository/17e110f1b27696307cb46064ee0bf448532b1b51/packages/materia-magica-gui.mpackage",
+   "sha256": "440f7e3a862602349353dc4d727a08470f0f30e3ff8fe516077e0a8889c59c3c",
+   "licence": "none stated",
+   "note": "upstream file is broken: its package.xml is a gzip'd tar (MMGui.xml.tar), not XML"
+  },
+  {
+   "name": "Sunder_Dashboard",
+   "version": "1.2.0",
+   "kind": "ui",
+   "url": "https://raw.githubusercontent.com/Mudlet/mudlet-package-repository/17e110f1b27696307cb46064ee0bf448532b1b51/packages/Sunder_Dashboard.mpackage",
+   "sha256": "fb2e816788e17ca5f9dfebffbfec298cdd9a047b7bbea20e9cafb6b67723aa69",
+   "licence": "none stated",
+   "note": "depends on Sunder (not in the corpus)"
+  },
+  {
+   "name": "gauges-a-collection-of-styled-progress-bars",
+   "version": "1",
+   "kind": "ui",
+   "url": "https://raw.githubusercontent.com/Mudlet/mudlet-package-repository/17e110f1b27696307cb46064ee0bf448532b1b51/packages/guages-a-collection-of-styled-progress-bars.mpackage",
+   "sha256": "5902317ce8a194503618e4e0408f67203d73379212e7b1d297ad26a1974aa00e",
+   "licence": "none stated",
+   "note": "upstream file is broken: its package.xml is Lua source, not XML"
+  },
+  {
+   "name": "adjustable-tabwindows",
+   "version": "1",
+   "kind": "ui",
+   "url": "https://raw.githubusercontent.com/Mudlet/mudlet-package-repository/17e110f1b27696307cb46064ee0bf448532b1b51/packages/adjustable-tabwindows.mpackage",
+   "sha256": "f2646630992ceaee0e42dc52673b9aaa403234cadec8be9e9ce232c2f2065fc7",
+   "licence": "none stated (bundles CSSMan, public domain)"
+  },
+  {
+   "name": "mag-mudlet-aardwolf-gui",
+   "version": "1",
+   "kind": "ui",
+   "url": "https://raw.githubusercontent.com/Mudlet/mudlet-package-repository/17e110f1b27696307cb46064ee0bf448532b1b51/packages/mag-mudlet-aardwolf-gui.mpackage",
+   "sha256": "9976543d79aec251ca57112771418079377cfd4de17076ae5e1711dda6cb32cd",
+   "licence": "none stated"
+  },
+  {
+   "name": "retromud-gui",
+   "version": "0.0.7",
+   "kind": "ui",
+   "url": "https://raw.githubusercontent.com/Mudlet/mudlet-package-repository/17e110f1b27696307cb46064ee0bf448532b1b51/packages/retromud-gui.mpackage",
+   "sha256": "40b98e28351fa19bc4ab20d821e75907d03ae3b81a899717d1ef235f1ea4c1e7",
+   "licence": "none stated",
+   "note": "depends on retromud-mapper (not in the corpus)"
+  },
+  {
+   "name": "Highlighter",
+   "version": "1.7.0",
+   "kind": "triggers",
+   "url": "https://raw.githubusercontent.com/Mudlet/mudlet-package-repository/17e110f1b27696307cb46064ee0bf448532b1b51/packages/Highlighter.mpackage",
+   "sha256": "a4a4fe931f331a95db740c265c113f9469da79bd395061fce9609b592bd6ef3d",
+   "licence": "0BSD (README)"
+  },
+  {
+   "name": "demonhighlighter",
+   "version": "1.3.1",
+   "kind": "triggers",
+   "url": "https://raw.githubusercontent.com/Mudlet/mudlet-package-repository/17e110f1b27696307cb46064ee0bf448532b1b51/packages/demonhighlighter.mpackage",
+   "sha256": "5f269df24f0bb84a2f66e1f72c3a290caae67bcf2314e1e376e3846b1e409055",
+   "licence": "none stated"
+  },
+  {
+   "name": "Chatter",
+   "version": "2.5.0",
+   "kind": "triggers",
+   "url": "https://raw.githubusercontent.com/Mudlet/mudlet-package-repository/17e110f1b27696307cb46064ee0bf448532b1b51/packages/Chatter.mpackage",
+   "sha256": "bd56d1e0af2588f278b11af4f5597555474ffd19ae701e10fb142f662430bdd3",
+   "licence": "0BSD (README)"
+  },
+  {
+   "name": "ChannelHistory",
+   "version": "1.0.0",
+   "kind": "triggers",
+   "url": "https://raw.githubusercontent.com/Mudlet/mudlet-package-repository/17e110f1b27696307cb46064ee0bf448532b1b51/packages/ChannelHistory.mpackage",
+   "sha256": "66d3c00db240283d57e6ac60ed88b2ab5db72edc69fef46556f271da223b7f88",
+   "licence": "none stated"
+  },
+  {
+   "name": "speedWalkRecorder",
+   "version": "2.3",
+   "kind": "aliases",
+   "url": "https://raw.githubusercontent.com/Mudlet/mudlet-package-repository/17e110f1b27696307cb46064ee0bf448532b1b51/packages/speedWalkRecorder.mpackage",
+   "sha256": "e99b93216a9cdd3612800cade4ca548a6e65652bbf1a445cbadc4839c5bf46ea",
+   "licence": "none stated"
+  },
+  {
+   "name": "demonnicAutoWalker",
+   "version": "3.5",
+   "kind": "triggers",
+   "url": "https://raw.githubusercontent.com/Mudlet/mudlet-package-repository/17e110f1b27696307cb46064ee0bf448532b1b51/packages/demonnicAutoWalker.mpackage",
+   "sha256": "9c2004ad4159999b26cd3208b497a99f9a606c587544d36f2be5396993546b2d",
+   "licence": "MIT (in the package)"
+  },
+  {
+   "name": "clickable-urls",
+   "version": "1",
+   "kind": "triggers",
+   "url": "https://raw.githubusercontent.com/Mudlet/mudlet-package-repository/17e110f1b27696307cb46064ee0bf448532b1b51/packages/clickable-urls.mpackage",
+   "sha256": "a15dce8de7b703e6f5dd6d1925935586a7267ba235b6aa26ef6158129a65ef12",
+   "licence": "none stated"
+  },
+  {
+   "name": "Achaean System",
+   "version": "2.0.183",
+   "kind": "triggers",
+   "url": "https://raw.githubusercontent.com/Mudlet/mudlet-package-repository/17e110f1b27696307cb46064ee0bf448532b1b51/packages/Achaean%20System.mpackage",
+   "sha256": "9f8565f5dc2ce1e4b24e34db18f43be80b2782d877850200ccfb7484b5dd17a4",
+   "licence": "none stated"
+  },
+  {
+   "name": "arkadia",
+   "version": "4.115",
+   "kind": "triggers",
+   "url": "https://raw.githubusercontent.com/Mudlet/mudlet-package-repository/17e110f1b27696307cb46064ee0bf448532b1b51/packages/arkadia.mpackage",
+   "sha256": "b70059faa616bfe9649c21de28b2245738106cc4c46c2f7a06eca57d4daa2fe2",
+   "licence": "none stated"
+  },
+  {
+   "name": "simple-mapper",
+   "version": "2.1",
+   "kind": "mapper",
+   "url": "https://raw.githubusercontent.com/Mudlet/mudlet-package-repository/17e110f1b27696307cb46064ee0bf448532b1b51/packages/simple-mapper.mpackage",
+   "sha256": "173491545533530d098650d03ec9da7fb68482cdb8679c82531dea73639ca708",
+   "licence": "none stated"
+  },
+  {
+   "name": "REPLet",
+   "version": "1.1.1",
+   "kind": "ui",
+   "url": "https://raw.githubusercontent.com/Mudlet/mudlet-package-repository/17e110f1b27696307cb46064ee0bf448532b1b51/packages/REPLet.mpackage",
+   "sha256": "b80dcd0ec80ad8d23bde931ed2b1126a17b7cad34a51d52b782b777a1be5ab0f",
+   "licence": "none stated"
+  },
+  {
+   "name": "delay-scrolling",
+   "version": "1.1",
+   "kind": "triggers",
+   "url": "https://raw.githubusercontent.com/Mudlet/mudlet-package-repository/17e110f1b27696307cb46064ee0bf448532b1b51/packages/delay-scrolling.mpackage",
+   "sha256": "a682a2225ffd7014eb603ea653da5b1e1cc18aa5f9c885eb3ca5079e6b34c2b3",
+   "licence": "none stated"
+  },
+  {
+   "name": "generic_mapper",
+   "version": "",
+   "kind": "mapper",
+   "url": "https://raw.githubusercontent.com/Mudlet/Mudlet/f1ea3859175d4600d69c5ad427dbf420c1515e71/src/packages/generic_mapper/generic_mapper.mpackage",
+   "sha256": "2baea129d97fd9113c87c1569c4c375ac259bbee43c368643bf75e8c9bb12053",
+   "licence": "GPL-2.0-or-later (Mudlet's default package, Mudlet repository)"
+  },
+  {
+   "name": "gui-drop",
+   "version": "",
+   "kind": "ui",
+   "url": "https://raw.githubusercontent.com/Mudlet/Mudlet/f1ea3859175d4600d69c5ad427dbf420c1515e71/src/packages/gui-drop/gui-drop.mpackage",
+   "sha256": "b1a09dbc7c37e5c3f11e44e5c03ffe31008eae973b88155f983300808ff4709b",
+   "licence": "GPL-2.0-or-later (Mudlet's default package, Mudlet repository)"
+  },
+  {
+   "name": "mudlet-base-ui",
+   "version": "",
+   "kind": "ui",
+   "url": "https://raw.githubusercontent.com/Mudlet/Mudlet/f1ea3859175d4600d69c5ad427dbf420c1515e71/src/packages/mudlet-base-ui/mudlet-base-ui.mpackage",
+   "sha256": "a0a2432b07062502373afae120597c01be3e6234b7373d26a01832df699c1df6",
+   "licence": "GPL-2.0-or-later (Mudlet's default package, Mudlet repository)"
+  },
+  {
+   "name": "mudlet-tutorial",
+   "version": "",
+   "kind": "ui",
+   "url": "https://raw.githubusercontent.com/Mudlet/Mudlet/f1ea3859175d4600d69c5ad427dbf420c1515e71/src/packages/mudlet-tutorial/mudlet-tutorial.mpackage",
+   "sha256": "d19b2012a8e7c9eb344e488cc01c4fc3c20a348097efe3c3085a582e4767997c",
+   "licence": "GPL-2.0-or-later (Mudlet's default package, Mudlet repository)"
+  }
+ ]
+}

@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"time"
 
+	glua "github.com/itsnotyoutoday/gopher-lua"
 	"github.com/itsnotyoutoday/waypointmu/lang/lua"
-	glua "github.com/yuin/gopher-lua"
 )
 
 // mtimer is a temp timer (tempTimer) on the engine loop's timers (lua.Host.Schedule).

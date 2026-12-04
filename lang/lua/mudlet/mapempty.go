@@ -5,7 +5,7 @@ package mudlet
 import (
 	"fmt"
 
-	glua "github.com/yuin/gopher-lua"
+	glua "github.com/itsnotyoutoday/gopher-lua"
 )
 
 // The mapper is not built yet (14, "The mapper"). A profile with no map still answers these as

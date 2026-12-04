@@ -53,6 +53,10 @@ const (
 	// UICommands lets a script add named commands to the client's toolbar, menu and command
 	// palette (addon commands). Who may is a setting per scope (CommandScope).
 	UICommands Capability = "ui:commands"
+	// UIFocus lets a script or extension take the keyboard focus for one of its panels (19 §3.1,
+	// §5.3). An extension needs it in its manifest; who then may is a setting per scope, as for
+	// UICommands (focus_user, focus_installed). Game packages never have it.
+	UIFocus Capability = "ui:focus"
 )
 
 func FSRead(path string) Capability  { return Capability("fs:read:" + path) }
@@ -153,29 +157,78 @@ func (s CommandScope) Default() Decision {
 // earlier answer (a remembered or once grant, or a deny this session) when there is one. A
 // Deny policy wins over grants; Allow needs none.
 func (m *Manager) CommandDecision(p Principal, scope CommandScope, policy Decision) Decision {
+	return m.scopedDecision(p, UICommands, policy)
+}
+
+// RequestCommands decides for p as CommandDecision does, asking through the Asker on Ask (done
+// runs on the loop).
+func (m *Manager) RequestCommands(p Principal, scope CommandScope, policy Decision, why string, done func(granted bool)) {
+	m.requestScoped(p, UICommands, m.CommandDecision(p, scope, policy), why, done)
+}
+
+// FocusSetting is the scope's ui:focus setting name: focus_user or focus_installed. The world
+// scope has none: a package the game delivered never takes the focus.
+func (s CommandScope) FocusSetting() string { return "focus_" + s.String() }
+
+// FocusDefault is the scope's ui:focus decision when its setting is not set: the user's own
+// scripts allow, installed extensions ask, the world scope never.
+func (s CommandScope) FocusDefault() Decision {
+	switch s {
+	case ScopeUser:
+		return Allow
+	case ScopeInstalled:
+		return Ask
+	}
+	return Deny
+}
+
+// FocusDecision is the decision for taking the keyboard focus (UIFocus, 19 §3.1). The game, a
+// package it delivered and anything else in the world scope never may; an extension or package
+// only when its manifest declares ui:focus (declared); then the scope's policy decides as for
+// addon commands, Ask taking an earlier answer when there is one.
+func (m *Manager) FocusDecision(p Principal, policy Decision, declared bool) Decision {
+	switch {
+	case ScopeOf(p) == ScopeWorld:
+		return Deny
+	case p.Kind != User && (!declared || m.ScriptsOff(p.World)):
+		return Deny
+	}
+	return m.scopedDecision(p, UIFocus, policy)
+}
+
+// RequestFocus decides as FocusDecision does, asking through the Asker on Ask (done runs on the
+// loop).
+func (m *Manager) RequestFocus(p Principal, policy Decision, declared bool, why string, done func(granted bool)) {
+	m.requestScoped(p, UIFocus, m.FocusDecision(p, policy, declared), why, done)
+}
+
+// scopedDecision is a per-scope policy's decision for c: Allow and Deny stand; Ask takes an
+// earlier answer for p (a remembered or once grant, or a deny this session) when there is one.
+// The user's own scripts are not remembered per package, so they are asked every session.
+func (m *Manager) scopedDecision(p Principal, c Capability, policy Decision) Decision {
 	switch policy {
 	case Allow, Deny:
 		return policy
 	}
 	if p.Kind == User {
-		return Ask // the user's own scripts are not remembered per package: ask every session
+		return Ask
 	}
-	k := m.keyFor(p, UICommands)
-	if slices.Contains(m.denied[k], UICommands) {
+	k := m.keyFor(p, c)
+	if slices.Contains(m.denied[k], c) {
 		return Deny
 	}
 	for _, g := range m.grants[k] {
-		if Covers(g.Cap, UICommands) {
+		if Covers(g.Cap, c) {
 			return Allow
 		}
 	}
 	return Ask
 }
 
-// RequestCommands decides for p as CommandDecision does, asking through the Asker on Ask (done
-// runs on the loop).
-func (m *Manager) RequestCommands(p Principal, scope CommandScope, policy Decision, why string, done func(granted bool)) {
-	switch m.CommandDecision(p, scope, policy) {
+// requestScoped carries out decision d for c, asking through the Asker on Ask and remembering
+// the answer as Request does (the user's own scripts are answered for this call only).
+func (m *Manager) requestScoped(p Principal, c Capability, d Decision, why string, done func(granted bool)) {
+	switch d {
 	case Allow:
 		done(true)
 		return
@@ -187,21 +240,21 @@ func (m *Manager) RequestCommands(p Principal, scope CommandScope, policy Decisi
 		done(false)
 		return
 	}
-	m.o.Asker.Ask(Question{Principal: p, Cap: UICommands, Why: why}, func(a Answer) {
+	m.o.Asker.Ask(Question{Principal: p, Cap: c, Why: why}, func(a Answer) {
 		if p.Kind == User {
 			done(a != DenyAnswer)
 			return
 		}
 		switch a {
 		case AllowOnce:
-			_ = m.Grant(p, UICommands, false)
+			_ = m.Grant(p, c, false)
 			done(true)
 		case AllowAlways:
-			_ = m.Grant(p, UICommands, true)
+			_ = m.Grant(p, c, true)
 			done(true)
 		default:
-			k := m.keyFor(p, UICommands)
-			m.denied[k] = append(m.denied[k], UICommands)
+			k := m.keyFor(p, c)
+			m.denied[k] = append(m.denied[k], c)
 			done(false)
 		}
 	})
