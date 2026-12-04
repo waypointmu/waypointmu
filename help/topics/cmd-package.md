@@ -1,6 +1,6 @@
 ---
 title: /package
-topics: /package
+topics: /package, /pkg
 section: Commands
 order: 100
 ---
