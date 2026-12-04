@@ -1,6 +1,6 @@
 fail	AFreshProfile_spec.lua	Tests the environment colours a profile starts out with starts environments 257 to 272 out as the profile's ANSI colours
-fail	Actions_spec.lua	Floating toolbars made from Lua tempButtonToolbar makes a floating toolbar that tempButton can add to
-fail	Actions_spec.lua	Floating toolbars made from Lua hideToolBar refuses it as floating rather than missing
+pass	Actions_spec.lua	Floating toolbars made from Lua tempButtonToolbar makes a floating toolbar that tempButton can add to
+pass	Actions_spec.lua	Floating toolbars made from Lua hideToolBar refuses it as floating rather than missing
 pass	Actions_spec.lua	Floating toolbars made from Lua setButtonStyleSheet restyles a button on it
 pass	Actions_spec.lua	Packaged toolbar layouts installs every item, whether it is switched on or not
 pass	Actions_spec.lua	Packaged toolbar layouts reads each push-down button's saved state from the XML, whatever it sits in
@@ -285,13 +285,13 @@ pass	ConsoleEdges_spec.lua	Console edges insertLink() inside a trigger takes the
 pass	ConsoleEdges_spec.lua	Console edges setTextFormat() on the main window sets the format the main console echoes with
 pass	ConsoleEdges_spec.lua	Console edges setTextFormat() on the main window reports a window it cannot find
 pass	ConsoleEdges_spec.lua	Console edges setLabelCustomCursor() sets a cursor image it can load
-fail	ConsoleEdges_spec.lua	Console edges setLabelCustomCursor() reports an empty label name
-fail	ConsoleEdges_spec.lua	Console edges setLabelCustomCursor() reports an empty cursor location
-fail	ConsoleEdges_spec.lua	Console edges setLabelCustomCursor() reports a cursor image it cannot load
-fail	ConsoleEdges_spec.lua	Console edges setLabelCustomCursor() reports a label it cannot find
-fail	ConsoleEdges_spec.lua	Console edges setUserWindowTitle() refuses an empty window name
-fail	ConsoleEdges_spec.lua	Console edges setUserWindowTitle() refuses a miniconsole, which has no title bar
-fail	ConsoleEdges_spec.lua	Console edges elements other than labels are found by name by raiseWindow() and lowerWindow()
+pass	ConsoleEdges_spec.lua	Console edges setLabelCustomCursor() reports an empty label name
+pass	ConsoleEdges_spec.lua	Console edges setLabelCustomCursor() reports an empty cursor location
+pass	ConsoleEdges_spec.lua	Console edges setLabelCustomCursor() reports a cursor image it cannot load
+pass	ConsoleEdges_spec.lua	Console edges setLabelCustomCursor() reports a label it cannot find
+pass	ConsoleEdges_spec.lua	Console edges setUserWindowTitle() refuses an empty window name
+pass	ConsoleEdges_spec.lua	Console edges setUserWindowTitle() refuses a miniconsole, which has no title bar
+pass	ConsoleEdges_spec.lua	Console edges elements other than labels are found by name by raiseWindow() and lowerWindow()
 pass	ConsoleEdges_spec.lua	Console edges elements other than labels are found by name by setWindow()
 fail	ConsoleEdges_spec.lua	Console edges refuses names it cannot use an empty name for a command line or a text edit
 fail	ConsoleEdges_spec.lua	Console edges refuses names it cannot use a command line or a text edit that already exists
@@ -307,7 +307,7 @@ pass	ConsoleEdges_spec.lua	Console edges refuses names it cannot use a right-cli
 pass	ConsoleEdges_spec.lua	Console edges refuses names it cannot use a buffer over a name a label already has
 pass	ConsoleEdges_spec.lua	Console edges refuses names it cannot use a label over the name of a mini console deleted with its command line
 pass	ConsoleEdges_spec.lua	Console edges refuses names it cannot use an empty name to delete a miniconsole or a label
-fail	ConsoleEdges_spec.lua	Console edges refuses names it cannot use a missing name to delete, and raises an event for each it deletes
+pass	ConsoleEdges_spec.lua	Console edges refuses names it cannot use a missing name to delete, and raises an event for each it deletes
 pass	ConsoleEdges_spec.lua	Console edges getLines() with a range reaching outside the buffer returns only the lines that exist
 pass	ConsoleEdges_spec.lua	Console edges getLines() with a range reaching outside the buffer copes with the extremes of the int range
 pass	ConsoleEdges_spec.lua	Console edges getLines() with a range reaching outside the buffer reads a reversed range downward from its first line
@@ -1235,8 +1235,8 @@ pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getLabelFormat Should read stylesheets with odd spacing, case, comments and quoting the way it always has
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getLabelFormat Should return a fresh table each time, so changing one leaves the next call alone
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getLabelFormat Should follow the stylesheet as it changes, and tell labels apart
-fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getLabelFormat Should refuse a label that does not exist, or a window that is not a label
-fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getLabelFormat Should refuse a label deleted after it was read, and read it afresh once recreated
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getLabelFormat Should refuse a label that does not exist, or a window that is not a label
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getLabelFormat Should refuse a label deleted after it was read, and read it afresh once recreated
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getLabelFormat its cache of what it read Should forget a label once it is deleted, by whatever type of name it was read
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getLabelFormat its cache of what it read Should forget a name it is asked about once that is no label
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of getLabelFormat Should name itself when given a name that is not a string
@@ -1347,7 +1347,7 @@ pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of the gauge tooltip and clickthrough helpers Should error for an unknown gauge
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of setGaugeWindow Should reparent every label of the gauge and record the new position
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of setGaugeWindow Should error for an unknown gauge
-fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of setGaugeWindow Should name itself when given a position that is not a number
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of setGaugeWindow Should name itself when given a position that is not a number
 fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of setGaugeWindow Should name itself for a bad window name, show flag or out of range position
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of setGaugeWindow Should accept a window name given as a number, as setWindow does
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the custom gauge family Tests the functionality of setGaugeWindow Should answer nil and a message, and keep its position, for a window that does not exist
@@ -1459,8 +1459,8 @@ pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of scrollUp and scrollDown Should move a single line for a count that is not a number
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of scrollUp and scrollDown Should return nothing when it scrolls
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of scrollUp and scrollDown Should report an unknown window rather than raising
-fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of setLabelCursor and resetLabelCursor Should map a cursor name to the id the C++ layer wants
-fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of setLabelCursor and resetLabelCursor Should refuse a bad label before an unknown cursor name, as it does before an unknown number
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of setLabelCursor and resetLabelCursor Should map a cursor name to the id the C++ layer wants
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of setLabelCursor and resetLabelCursor Should refuse a bad label before an unknown cursor name, as it does before an unknown number
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of setLabelCursor and resetLabelCursor Should take a shape number given as a string as that number
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of setLabelCursor and resetLabelCursor Should reset the cursor by asking for shape -1
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of setLabelCursor and resetLabelCursor Should report an unknown label
@@ -1505,8 +1505,8 @@ pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet
 fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setCmdLineAction Should say the main command line's action cannot be changed, rather than that it is not there
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of setBackgroundImage Should accept each mode name a console supports
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of setBackgroundImage Should accept the numeric mode the names map onto
-fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of setBackgroundImage Should map the cover mode name, which only the full window accepts
-fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of setBackgroundImage Should pass an unknown mode name through so the C++ side rejects it
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of setBackgroundImage Should map the cover mode name, which only the full window accepts
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of setBackgroundImage Should pass an unknown mode name through so the C++ side rejects it
 pending	GenericMapperEditGate_spec.lua	Tests that the generic mapper only edits the map while mapping needs the generic mapper installed
 pending	GenericMapperEditGate_spec.lua	Tests the generic mapper edit gate spec's cleanup leaves the mapper's own functions and the global echoLink in place for later specs
 pending	GenericMapperLabels_spec.lua	Tests the generic mapper's area label listing needs the generic mapper installed
@@ -2737,12 +2737,12 @@ pass	HostApi_spec.lua	showSentText 'never' hides a command even when the script 
 pass	HostApi_spec.lua	setFontSize on the main console changes the size getFontSize reports, and says so with sysSettingChanged
 pass	HostApi_spec.lua	setFontSize on the main console raises no event when the size does not change
 pass	HostApi_spec.lua	openUserWindow docks at the top or bottom by short or long name, in any case
-fail	HostApi_spec.lua	openUserWindow refuses an empty name
+pass	HostApi_spec.lua	openUserWindow refuses an empty name
 pass	HostApi_spec.lua	openUserWindow refuses the name of a mini console, which is no user window
 pass	HostApi_spec.lua	openUserWindow refuses the name of a buffer
 pass	HostApi_spec.lua	openUserWindow opens a user window under the name of a deleted mini console
 pass	HostApi_spec.lua	openUserWindow shows a closed user window again, keeping what it holds
-fail	HostApi_spec.lua	openUserWindow opens a fresh user window under the name of a deleted one
+pass	HostApi_spec.lua	openUserWindow opens a fresh user window under the name of a deleted one
 fail	HostApi_spec.lua	openUserWindow still refuses the name of a mini console inside a deleted user window
 fail	HostApi_spec.lua	openUserWindow refuses the name of an MXP frame until the frame closes
 pass	HostApi_spec.lua	openUserWindow opens a user window called main
@@ -2974,22 +2974,22 @@ pass	LuaApiContracts_spec.lua	Tests that functions sharing an implementation ref
 fail	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name loadRawFile names itself
 pass	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name resetLabelToolTip names itself
 pass	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name resetUserWindowTitle names itself
-fail	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name cechoPopup names itself
-fail	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name dechoPopup names itself
-fail	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name hechoPopup names itself
-fail	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name cinsertPopup names itself
-fail	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name dinsertPopup names itself
-fail	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name hinsertPopup names itself
-fail	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name cechoPopup given a window names itself
-fail	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name cechoLink without a window names itself
-fail	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name cechoLink formatted, without a window names itself
-fail	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name cechoLink given a window names itself
-fail	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name dechoLink names itself
-fail	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name hechoLink names itself
-fail	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name cinsertLink names itself
-fail	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name dinsertLink formatted, without a window names itself
-fail	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name hinsertLink given a window names itself
-fail	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name cechoPopup formatted, without a window names itself
+pass	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name cechoPopup names itself
+pass	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name dechoPopup names itself
+pass	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name hechoPopup names itself
+pass	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name cinsertPopup names itself
+pass	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name dinsertPopup names itself
+pass	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name hinsertPopup names itself
+pass	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name cechoPopup given a window names itself
+pass	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name cechoLink without a window names itself
+pass	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name cechoLink formatted, without a window names itself
+pass	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name cechoLink given a window names itself
+pass	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name dechoLink names itself
+pass	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name hechoLink names itself
+pass	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name cinsertLink names itself
+pass	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name dinsertLink formatted, without a window names itself
+pass	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name hinsertLink given a window names itself
+pass	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name cechoPopup formatted, without a window names itself
 fail	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name cechoPopup with a bad command, without a window names itself
 fail	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name cechoPopup with a bad hint, without a window names itself
 fail	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name dinsertPopup with a bad command, given a window names itself
@@ -3028,9 +3028,9 @@ pass	LuaApiContracts_spec.lua	Tests the parent argument of the perm*Trigger fami
 pass	LuaApiContracts_spec.lua	Tests the parent argument of the perm*Trigger family permKey refuses a parent that does not exist and creates nothing
 pass	LuaApiContracts_spec.lua	Tests the stopwatch lookup by name names the stopwatch it could not find
 pass	LuaApiContracts_spec.lua	Tests the stopwatch lookup by name reads a number given as a string as a name, not as an ID
-fail	LuaApiContracts_spec.lua	Tests createLabel's flag arguments raises when fillBackground is neither a boolean nor a number
-fail	LuaApiContracts_spec.lua	Tests createLabel's flag arguments raises when clickthrough is neither a boolean nor a number
-fail	LuaApiContracts_spec.lua	Tests createLabel's flag arguments takes clickthrough as either a boolean or a number
+pass	LuaApiContracts_spec.lua	Tests createLabel's flag arguments raises when fillBackground is neither a boolean nor a number
+pass	LuaApiContracts_spec.lua	Tests createLabel's flag arguments raises when clickthrough is neither a boolean nor a number
+pass	LuaApiContracts_spec.lua	Tests createLabel's flag arguments takes clickthrough as either a boolean or a number
 pass	LuaApiContracts_spec.lua	Tests the raised errors for a wrongly typed argument raises for a module name that is not a string
 fail	LuaApiContracts_spec.lua	Tests the raised errors for a wrongly typed argument raises for text to expand that is not a string
 pass	LuaApiContracts_spec.lua	Tests the raised errors for a wrongly typed argument raises for an encoding that is not a string
@@ -3058,14 +3058,14 @@ pass	LuaApiContracts_spec.lua	Tests that the window functions refuse a window th
 pass	LuaApiContracts_spec.lua	Tests that the window functions refuse a window that does not exist setHexFgColor answers nil and why, leaving the main console alone
 pass	LuaApiContracts_spec.lua	Tests that the window functions refuse a window that does not exist setHexBgColor answers nil and why, leaving the main console alone
 pass	LuaApiContracts_spec.lua	Tests that the window functions refuse a window that does not exist clearUserWindow answers nil and why, leaving the main console alone
-fail	LuaApiContracts_spec.lua	Tests that the window functions refuse a window that does not exist closeUserWindow answers nil and why, leaving the main console alone
+pass	LuaApiContracts_spec.lua	Tests that the window functions refuse a window that does not exist closeUserWindow answers nil and why, leaving the main console alone
 pass	LuaApiContracts_spec.lua	Tests that the window functions refuse a window that does not exist cut answers nil and why, leaving the main console alone
-fail	LuaApiContracts_spec.lua	Tests that the window functions refuse a window that does not exist enableClickthrough and disableClickthrough answer nil and why
+pass	LuaApiContracts_spec.lua	Tests that the window functions refuse a window that does not exist enableClickthrough and disableClickthrough answer nil and why
 fail	LuaApiContracts_spec.lua	Tests that the window functions refuse a window that does not exist hideWindow, moveWindow and resizeWindow name the main console as one they cannot use
 pass	LuaApiContracts_spec.lua	Tests that cut works on the window it is given cuts the selection in that window and leaves the main console alone
 pass	LuaApiContracts_spec.lua	Tests that cut works on the window it is given still cuts from the main console when given something other than a window name
-fail	LuaApiContracts_spec.lua	Tests that closeUserWindow answers what it did answers true for a window it closes
-fail	LuaApiContracts_spec.lua	Tests that closeUserWindow answers what it did names a label as a window it cannot close
+pass	LuaApiContracts_spec.lua	Tests that closeUserWindow answers what it did answers true for a window it closes
+pass	LuaApiContracts_spec.lua	Tests that closeUserWindow answers what it did names a label as a window it cannot close
 pass	LuaApiContracts_spec.lua	Tests that gagLine works on the window it is given deletes the line in that window and leaves the main console alone
 pass	LuaApiContracts_spec.lua	Tests that the window functions answer true for a window that exists cecho answers true
 pass	LuaApiContracts_spec.lua	Tests that the window functions answer true for a window that exists decho answers true
@@ -4261,7 +4261,7 @@ pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Te
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getTimestamp should return a string for a valid line number
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getTimestamp should read the main console by an empty name or main
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getTimestamp should read the first line of a console as line 0
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getTimestamp gives a line the local time it arrived at, as hh:mm:ss.zzz and a space
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getTimestamp gives a line the local time it arrived at, as hh:mm:ss.zzz and a space
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getTimestamp gives the line the game has not written to yet no timestamp
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getTimestamp gives each of two lines read in turn its own time
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getTimestamp should return nil+msg for a negative line number
@@ -4444,7 +4444,7 @@ pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Te
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of isAncestorsActive follows the state of a nested item's parent group
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of isAncestorsActive follows the state of a nested alias's parent group
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of isAncestorsActive follows the state of a nested script's parent group
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of isAncestorsActive follows whether the toolbar a button sits on is shown
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of isAncestorsActive follows whether the toolbar a button sits on is shown
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of isAncestorsActive returns nil+msg for an item of any type that does not exist
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of ancestors raises a Lua error when called with no arguments
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of ancestors raises a Lua error when given no item type
@@ -4458,7 +4458,7 @@ pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Te
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of ancestors names the group a permanent alias sits in
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of ancestors names the group a permanent keybind sits in
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of ancestors names the group a permanent script sits in
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of ancestors names the toolbar a button sits on
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of ancestors names the toolbar a button sits on
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of ancestors calls an offset timer's parent an item, not a group
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of ancestors returns nil+msg for an item of any other type that does not exist
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of ancestors is case insensitive about the item type
@@ -4570,8 +4570,8 @@ fail	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creator
 fail	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempColorTrigger background 16 matches SGR 47 and not SGR 107
 fail	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempColorTrigger background 0 matches the default background only
 fail	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempColorTrigger foreground 0 matches the default foreground only
-fail	MudletObjectsApi_spec.lua	Mudlet object API edges tempButtonToolbar and tempButton refusals tempButton creates nothing on a toolbar that does not exist
-fail	MudletObjectsApi_spec.lua	Mudlet object API edges tempButtonToolbar and tempButton refusals tempButtonToolbar and tempButton refuse a name already in use
+pass	MudletObjectsApi_spec.lua	Mudlet object API edges tempButtonToolbar and tempButton refusals tempButton creates nothing on a toolbar that does not exist
+pass	MudletObjectsApi_spec.lua	Mudlet object API edges tempButtonToolbar and tempButton refusals tempButtonToolbar and tempButton refuse a name already in use
 pass	MudletObjectsApi_spec.lua	Mudlet object API edges tempButtonToolbar and tempButton refusals reject non-string names
 fail	MudletObjectsApi_spec.lua	Mudlet object API edges raiseEvent argument types passes a function argument through to the handler as a callable
 fail	MudletObjectsApi_spec.lua	Mudlet object API edges raiseEvent argument types rejects an argument of a type an event cannot carry
