@@ -194,6 +194,7 @@ type LineResult struct {
 var (
 	ErrBudget  = errors.New("lua: instruction budget exceeded")
 	ErrTimeout = errors.New("lua: wall-clock timeout exceeded")
+	ErrStopped = errors.New("lua: stopped by the user")
 	ErrMemory  = errors.New("lua: heap growth limit exceeded")
 	ErrClosed  = errors.New("lua: runtime closed")
 )

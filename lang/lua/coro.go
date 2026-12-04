@@ -5,10 +5,12 @@ package lua
 import (
 	"errors"
 	"fmt"
+	"sync/atomic"
 	"time"
 
 	glua "github.com/itsnotyoutoday/gopher-lua"
 	"github.com/itsnotyoutoday/waypointmu/core"
+	"github.com/itsnotyoutoday/waypointmu/debug"
 )
 
 // Every call the engine makes into Lua (a trigger, alias, key, timer, event handler, a script or
@@ -297,8 +299,23 @@ func (r *Runtime) run(s *coState, fn *glua.LFunction, args []glua.LValue, nret i
 	ret = glua.LNil
 	b := newBudget(r.opts)
 	if r.opts.Watchdog != nil {
-		wc := r.opts.Watchdog.Begin("lua:"+s.owner, s.lim, func() { b.trip(ErrTimeout) }, nil)
+		var hold atomic.Pointer[core.Call]
+		wc := r.opts.Watchdog.BeginIn(debugContext(s.world), "lua:"+s.owner, s.lim, func() {
+			// only Stop can come before Begin has returned: a hard limit is much later
+			if c := hold.Load(); c == nil || c.Stopped() {
+				b.trip(ErrStopped)
+			} else {
+				b.trip(ErrTimeout)
+			}
+		}, nil)
+		hold.Store(wc)
 		defer wc.End()
+	}
+	if a := r.dbg; a != nil {
+		a.ensureHook()
+		if a.trace.On(debug.TraceEngine) {
+			defer a.engineCall(s)()
+		}
 	}
 	prev, prevRunning, prevCo, prevL := r.cur, r.running, r.co, r.curL
 	r.cur = callCtx{world: s.world, live: s.live, owner: s.owner}

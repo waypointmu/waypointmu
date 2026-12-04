@@ -19,6 +19,11 @@ import (
 // first as an expression ("return <code>") and then as statements; every returned value comes back
 // as an object tree. Errors carry the stack. Runs on the engine loop.
 func (r *Runtime) Inspect(world, code string) devtools.Result {
+	return r.inspectEnv(world, code, nil, "=console")
+}
+
+// inspectEnv is Inspect with the code's environment env (nil: the console's) and chunk name.
+func (r *Runtime) inspectEnv(world, code string, env *glua.LTable, chunk string) devtools.Result {
 	res := devtools.Result{}
 	if r.closed {
 		res.Error = &devtools.ScriptError{Message: ErrClosed.Error()}
@@ -27,9 +32,9 @@ func (r *Runtime) Inspect(world, code string) devtools.Result {
 	if r.console == nil {
 		r.console = r.newEnv("console", "")
 	}
-	fn, err := Load(r.L, strings.NewReader("return "+code), "=console")
+	fn, err := Load(r.L, strings.NewReader("return "+code), chunk)
 	if err != nil {
-		fn, err = Load(r.L, strings.NewReader(code), "=console")
+		fn, err = Load(r.L, strings.NewReader(code), chunk)
 	}
 	if err != nil {
 		res.Error = &devtools.ScriptError{Message: err.Error()}
@@ -37,6 +42,9 @@ func (r *Runtime) Inspect(world, code string) devtools.Result {
 	}
 	fn.Env = r.console.env
 	if env := r.scriptEnv(); env != nil {
+		fn.Env = env
+	}
+	if env != nil {
 		fn.Env = env
 	}
 	var stack string

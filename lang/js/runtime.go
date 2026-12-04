@@ -15,6 +15,7 @@ import (
 
 	"github.com/itsnotyoutoday/waypointmu/cmcp"
 	"github.com/itsnotyoutoday/waypointmu/core"
+	"github.com/itsnotyoutoday/waypointmu/debug"
 	"github.com/itsnotyoutoday/waypointmu/display"
 	"github.com/itsnotyoutoday/waypointmu/fetch"
 	"github.com/itsnotyoutoday/waypointmu/gmcp"
@@ -160,6 +161,7 @@ type Runtime struct {
 	rs     *Runtimes
 	world  string
 	realms map[string]*Realm
+	dbg    *DebugAgent // the debugger's agent (debug.go), nil when none
 }
 
 // World returns the runtime of a world, creating it.
@@ -217,6 +219,8 @@ type Realm struct {
 	closed   bool
 	off      bool // disabled after breaches
 	compiled []byte
+	dbgFn    string // the debugger's probe function in this realm ("" = not instrumented)
+	dbgDirty bool   // loaded with instrumentation: its bytecode is not cached
 
 	depth    int
 	cur      *trigger.Context
@@ -340,7 +344,7 @@ func (rt *Runtime) Load(owner perm.Principal, p Package, done func(*Realm, error
 	key := SourceHash(src)
 	finish := func(bc []byte, hit bool) {
 		r, err := rt.start(owner, p, src, bc)
-		if err == nil && !hit && rs.o.Cache != nil {
+		if err == nil && !hit && rs.o.Cache != nil && !r.dbgDirty {
 			compiled := r.compiled
 			core.AsyncKind(rs.o.Loop, core.KindStore, rs.o.Src, func(context.Context) (struct{}, error) {
 				return struct{}{}, rs.o.Cache.Put(key, compiled)
@@ -401,6 +405,21 @@ func (rt *Runtime) start(owner perm.Principal, p Package, src string, bc []byte)
 	}
 	v.SetMemoryLimit(mem)
 	v.Loader(r.normalize, r.loadModule)
+	if a := rt.dbg; a != nil {
+		r.dbgFn = dbgHostName()
+		if err := v.Host(r.dbgFn, func(in []any) (any, error) {
+			if a := rt.dbg; a != nil {
+				a.probeHit(id, in)
+			}
+			return "", nil
+		}); err != nil {
+			v.Close()
+			return nil, err
+		}
+		if s, changed := a.instrument(id, p.Entry, src, r.dbgFn); changed {
+			src, bc, r.dbgDirty = s, nil, true
+		}
+	}
 	rt.realms[id] = r
 	err = r.call(callLoad, "load", func() error {
 		if err := r.loadLibraries(); err != nil {
@@ -448,6 +467,11 @@ func (r *Realm) loadModule(name string) (string, error) {
 	s, ok := r.files[name]
 	if !ok {
 		return "", fmt.Errorf("js: %s: module %q not found in the package", r.id, name)
+	}
+	if a := r.rt.dbg; a != nil && r.dbgFn != "" {
+		if i, changed := a.instrument(r.id, name, s, r.dbgFn); changed {
+			s, r.dbgDirty = i, true
+		}
 	}
 	return s, nil
 }
@@ -541,7 +565,12 @@ func (r *Realm) call(kind callKind, name string, fn func() error) error {
 		lim = cl.Load
 	}
 	r.depth++
-	c := rs.o.Loop.Watchdog().Begin(r.id+": "+name, lim, r.vm.Interrupt, nil)
+	if a := r.rt.dbg; a != nil {
+		if end := a.traceCall(r.id, name); end != nil {
+			defer end()
+		}
+	}
+	c := rs.o.Loop.Watchdog().BeginIn(debug.ContextID(r.rt.world), "js:"+r.id+": "+name, lim, r.vm.Interrupt, nil)
 	err := fn()
 	if err == nil {
 		err = r.vm.Jobs()
@@ -549,6 +578,8 @@ func (r *Realm) call(kind callKind, name string, fn func() error) error {
 	interrupted := c.End()
 	r.depth--
 	switch {
+	case c.Stopped():
+		err = fmt.Errorf("js: %s: %s: stopped by the user", r.id, name)
 	case interrupted:
 		err = fmt.Errorf("js: %s: %s: %w", r.id, name, ErrInterrupted)
 		r.breach()

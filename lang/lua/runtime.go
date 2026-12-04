@@ -64,6 +64,8 @@ type Runtime struct {
 	units   []unit
 	plugins []PluginInfo
 	exts    []Extension
+
+	dbg *DebugAgent // the debugger's agent (debug.go), nil when none
 }
 
 // New creates a Runtime. host must not be nil.
@@ -117,6 +119,7 @@ func (r *Runtime) teardown() {
 	r.rules = nil
 	r.dbs.closeAll() // db.go
 	if r.L != nil {
+		sources.drop(r.L)
 		r.L.Close()
 	}
 }

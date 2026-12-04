@@ -3,6 +3,7 @@
 package lua
 
 import (
+	"bytes"
 	"io"
 	"math"
 	"reflect"
@@ -32,7 +33,12 @@ import (
 // a local as soon as its value is computed, so "c, d = nil, c" leaves d nil. Such a statement
 // becomes do local t1, t2 = <right side>; a, b = t1, t2 end.
 func Load(L *glua.LState, r io.Reader, name string) (*glua.LFunction, error) {
-	chunk, err := parse.Parse(r, name)
+	src, err := io.ReadAll(r)
+	if err != nil {
+		return nil, &glua.ApiError{Type: glua.ApiErrorSyntax, Object: glua.LString(err.Error()), Cause: err}
+	}
+	sources.put(L, name, src) // the debugger's Sources (debug.go)
+	chunk, err := parse.Parse(bytes.NewReader(src), name)
 	if err != nil {
 		return nil, &glua.ApiError{Type: glua.ApiErrorSyntax, Object: glua.LString(err.Error()), Cause: err}
 	}
