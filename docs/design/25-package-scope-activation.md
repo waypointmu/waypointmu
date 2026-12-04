@@ -152,6 +152,10 @@ support them as a second home for Mudlet packages:
   act on the **world in front**, like a Mudlet window whose profile changes. On a focus change the
   state receives Mudlet's `sysProfileFocusChangeEvent`, and `gmcp`/`msdp` are swapped to that world's
   tables. With no world in front, those calls fail softly (`nil, "no world in front"`).
+- **Only with client-level permission** (owner, 2026-12-04). A world-scoped Mudlet package is
+  restricted to its world: it cannot see, listen to or send to any other world, whatever it asks
+  for. Everything below applies only to a Mudlet package the user has explicitly run client-wide and
+  approved in the client-level prompt (7.2); without that approval it is a world package.
 - **Events from every world.** Triggers, aliases and keys of a client-wide package match in every
   world (not only the one in front); handlers see the world through `getProfileName()` and a new
   `wpmu.mudlet.world()` returning the matching world, and `send` inside a trigger handler goes to
@@ -241,8 +245,13 @@ second world entry for the same game (same host:port) receives its own delivery 
 library copy when the hash matches. **Adopting** a game package (owner, 2026-12-04, D3): yes, from the
 **world/connection editor** of the other world. Its Packages section (5.2) may add **any** library
 entry, including a package another world's game delivered; that is non-standard, so the list marks
-such entries "delivered by <game>" and adding one shows a notice ("This package was sent by
-Nexus for Nexus; it may not work here") before the world's normal install prompt. The activation is
+such entries "delivered by the game of world <W>" and adding one shows a notice ("This package
+was delivered by the game of world <W> for that game; it may not work here") before the world's
+normal install prompt. **Where it is managed** (owner, 2026-12-04): this is a choice in the
+**rendering client** (the GUI or wpmu the user is looking at), in its world/connection editor. For a
+world attached from a relay, the rendering client makes the choice and sends it to the relay as a
+`pkg.req` `activate` (5.3); the relay only carries it out and never offers or decides adoption by
+itself. The activation is
 a fresh user activation in that world: trust `user` for the new world (the user chose it), the
 library copy is shared (same hash), and it is no longer removed when its origin world drops it while
 another world uses it.
