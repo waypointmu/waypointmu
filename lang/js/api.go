@@ -111,7 +111,6 @@ var API = []APIEntry{
 	{"head.on", Stub, nil},
 	{"media.play", Stub, nil},
 	{"session.send", Stub, nil},
-	{"session.capture", Stub, nil},
 	{"commands.add", Stub, nil},
 	{"pkg.info", Stub, nil},
 	{"pkg.asset", Stub, nil},

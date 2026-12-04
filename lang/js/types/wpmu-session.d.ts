@@ -53,4 +53,24 @@ export interface SessionAPI {
   setGameType(type: string): void;
   /** Seconds the game took to answer the last timed send; 0 before any measurement. */
   latency(): number;
+  /**
+   * A quiet read: send the commands bracketed by SQUATCAP-<token>-BEGIN/END marker lines and
+   * resolve with the plain text of the game lines between the markers. Those lines are not shown,
+   * not run through triggers and not kept in history. Captures on one session run one at a time,
+   * in order. Needs session:capture (implicit for a world package in its own world). Rejects on
+   * timeout, a closed session, or a command with a newline or control character.
+   */
+  capture(cmds: string | string[], opts?: CaptureOptions): Promise<string[]>;
+}
+
+/** Options of wpmu.session.capture. */
+export interface CaptureOptions {
+  /** Milliseconds to wait for the END marker once the capture has started (default 10000). */
+  timeout?: number;
+  /** A regular expression (Go syntax): only matching lines are captured; others display as usual. */
+  accept?: string;
+  /** Also show the captured lines (debugging). Marker lines are never shown. */
+  visible?: boolean;
+  /** The marker command template, "%s" standing for the token (default "think %s"). */
+  marker?: string;
 }

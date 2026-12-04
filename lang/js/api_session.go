@@ -3,9 +3,13 @@
 package js
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
+
+	"github.com/itsnotyoutoday/waypointmu/line"
+	"github.com/itsnotyoutoday/waypointmu/perm"
 
 	"github.com/itsnotyoutoday/waypointmu/net"
 	"github.com/itsnotyoutoday/waypointmu/net/telnet"
@@ -34,6 +38,44 @@ var sessionAPI = []APIEntry{
 	{"session.latency", Sync, nil},
 	{"session.gameType", Sync, nil},
 	{"session.setGameType", Sync, []string{"type"}},
+	{"session.capture", Async, []string{"cmds", "opts"}},
+}
+
+// CaptureHost is the optional part of a SessionHost behind wpmu.session.capture: a quiet read on
+// the world's session (session.Capturer; on a session held by a relay, the relay's, over SWP's
+// capture.run). done runs exactly once; the realm has checked perm "session:capture" already.
+type CaptureHost interface {
+	Capture(world string, cmds []string, o session.CaptureOptions, done func([]line.Line, error))
+}
+
+// captureOpts reads wpmu.session.capture's options: {timeout (ms), accept, visible, marker}.
+func captureOpts(raw json.RawMessage) (session.CaptureOptions, error) {
+	var o struct {
+		Timeout float64 `json:"timeout"`
+		Accept  string  `json:"accept"`
+		Visible bool    `json:"visible"`
+		Marker  string  `json:"marker"`
+	}
+	if len(raw) > 0 && string(raw) != "null" {
+		if err := json.Unmarshal(raw, &o); err != nil {
+			return session.CaptureOptions{}, fmt.Errorf("capture: options: %v", err)
+		}
+	}
+	return session.CaptureOptions{Timeout: time.Duration(o.Timeout * float64(time.Millisecond)), Accept: o.Accept,
+		Visible: o.Visible, Marker: o.Marker}, nil
+}
+
+// captureCmds reads the commands: one string or an array of strings.
+func captureCmds(raw json.RawMessage) ([]string, error) {
+	var one string
+	if json.Unmarshal(raw, &one) == nil {
+		return []string{one}, nil
+	}
+	var many []string
+	if err := json.Unmarshal(raw, &many); err != nil {
+		return nil, errors.New("capture: a command or an array of commands expected")
+	}
+	return many, nil
 }
 
 // GameTypeHost is the optional part of a SessionHost behind wpmu.session.gameType and
@@ -145,5 +187,47 @@ func init() {
 	}
 	for k, v := range fns {
 		syncFns[k] = v
+	}
+	// capture(cmds, {timeout, accept, visible, marker}) -> Promise<string[]>: the lines between the
+	// markers (docs/design/03, "Capture: quiet reads").
+	asyncFns["session.capture"] = func(r *Realm, a args, done func(any, error)) {
+		if err := r.check(perm.SessionCapture); err != nil {
+			done(nil, err)
+			return
+		}
+		var raw0, raw1 json.RawMessage
+		if len(a) > 0 {
+			raw0 = a[0]
+		}
+		if len(a) > 1 {
+			raw1 = a[1]
+		}
+		cmds, err := captureCmds(raw0)
+		if err != nil {
+			done(nil, err)
+			return
+		}
+		o, err := captureOpts(raw1)
+		if err != nil {
+			done(nil, err)
+			return
+		}
+		h, err := host(r)
+		if err != nil {
+			done(nil, err)
+			return
+		}
+		ch, ok := h.(CaptureHost)
+		if !ok {
+			done(nil, errors.New("capture is not available in this client"))
+			return
+		}
+		ch.Capture(r.rt.world, cmds, o, func(ls []line.Line, err error) {
+			if err != nil {
+				done(nil, err)
+				return
+			}
+			done(session.CaptureTexts(ls), nil)
+		})
 	}
 }

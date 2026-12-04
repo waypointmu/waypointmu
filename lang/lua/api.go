@@ -168,14 +168,14 @@ func (r *Runtime) buildAPI(so *scriptEnv) *glua.LTable {
 	sq.RawSetString("clipboard", r.clipboardTable(L, so)) // focus.go
 	sq.RawSetString("hints", r.hintsTable(L))             // hints.go
 	sq.RawSetString("regex", r.regexTable(L))
-	sq.RawSetString("speech", r.speechTable(L, so)) // speech.go
-	sq.RawSetString("http", r.httpTable(L, so))     // http.go
-	sq.RawSetString("input", r.inputTable(L))       // input.go
-	sq.RawSetString("settings", r.settingsTable(L)) // settings.go
-	sq.RawSetString("pkg", r.pkgTable(L, so))       // pkgsettings.go
-	sq.RawSetString("items", r.itemsTable(L))       // items.go
-	sq.RawSetString("session", r.sessionTable(L))   // session.go
-	sq.RawSetString("db", r.dbTable(L, so))         // db.go
+	sq.RawSetString("speech", r.speechTable(L, so))   // speech.go
+	sq.RawSetString("http", r.httpTable(L, so))       // http.go
+	sq.RawSetString("input", r.inputTable(L))         // input.go
+	sq.RawSetString("settings", r.settingsTable(L))   // settings.go
+	sq.RawSetString("pkg", r.pkgTable(L, so))         // pkgsettings.go
+	sq.RawSetString("items", r.itemsTable(L))         // items.go
+	sq.RawSetString("session", r.sessionTable(L, so)) // session.go
+	sq.RawSetString("db", r.dbTable(L, so))           // db.go
 	return sq
 }
 

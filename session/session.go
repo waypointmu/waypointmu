@@ -8,9 +8,11 @@ import (
 	"fmt"
 	"sort"
 	"sync/atomic"
+	"time"
 
 	"github.com/itsnotyoutoday/waypointmu/core"
 	"github.com/itsnotyoutoday/waypointmu/gmcp"
+	"github.com/itsnotyoutoday/waypointmu/line"
 	"github.com/itsnotyoutoday/waypointmu/net"
 	"github.com/itsnotyoutoday/waypointmu/net/telnet"
 )
@@ -241,7 +243,39 @@ type Session struct {
 
 	charset string        // chosen with SetCharset (kept for the next connection)
 	loop    *net.Loopback // what Feed parses with while offline
+	capt    *Capturer     // quiet reads (capture.go), made on first use
 }
+
+// Captures is the session's capture machinery: its line pipeline calls Offer for every complete
+// game line before triggers, display and history. Call it on the loop.
+func (s *Session) Captures() *Capturer {
+	if s.capt == nil {
+		s.capt = NewCapturer(CapturerOptions{
+			Send: s.Send,
+			After: func(d time.Duration, fn func()) func() {
+				id := s.m.l.After(d, fn)
+				return func() { s.m.l.Stop(id) }
+			},
+		})
+		if s.state == Closed {
+			s.capt.End()
+		}
+	}
+	return s.capt
+}
+
+// Capture runs cmds as a quiet read (capture.go) and calls done on the loop with the lines between
+// the markers. The caller checks perm "session:capture" for any principal other than the user.
+func (s *Session) Capture(cmds []string, o CaptureOptions, done func([]line.Line, error)) {
+	if s.state != Connected {
+		done(nil, ErrNotConnected)
+		return
+	}
+	s.Captures().Capture(cmds, o, done)
+}
+
+// SetCaptureMarker sets the marker template for a game type that has no think ("" the default).
+func (s *Session) SetCaptureMarker(template string) error { return s.Captures().SetMarker(template) }
 
 func (s *Session) ID() ID              { return s.id }
 func (s *Session) World() string       { return s.world }
@@ -429,4 +463,7 @@ func (s *Session) end(reason string) {
 		s.conn.Close()
 	}
 	s.setState(Closed, reason)
+	if s.capt != nil {
+		s.capt.End()
+	}
 }

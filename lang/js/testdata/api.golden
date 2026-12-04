@@ -1,4 +1,4 @@
-api 15
+api 16
 sync clipboard.set(text)
 sync cmcp.close(reason)
 async cmcp.cmd(verb, args, opts)
@@ -77,7 +77,7 @@ sync pkg.settings.on(fn)
 sync pkg.settings.reset(key)
 sync pkg.settings.schema()
 sync pkg.settings.set(key, value)
-stub session.capture()
+async session.capture(cmds, opts)
 sync session.character()
 sync session.charset()
 sync session.charsets()
