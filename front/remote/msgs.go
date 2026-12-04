@@ -36,7 +36,7 @@ const (
 
 // AllFeatures is every feature this package implements, in the order 05 lists them.
 var AllFeatures = []string{FeatDisplay, FeatModel, FeatLayout, FeatStatus, FeatNotify, FeatKeys, FeatAct,
-	FeatTelnet, FeatResync, FeatView, FeatLines, FeatWM, FeatMedia, FeatDevtools, FeatPkg}
+	FeatTelnet, FeatResync, FeatView, FeatLines, FeatWM, FeatMedia, FeatDevtools, FeatPkg, FeatSession}
 
 // Message types.
 const (

@@ -11,7 +11,7 @@ Find the symptom, then try the steps in order. When something is still wrong, [[
 ## The client says TinyFugue compatibility is limited
 
 The TinyFugue library (tf-lib) is not installed, so the commands it defines (`/alias`, `/tick`, `/grep`, the world shortcuts) are
-missing. Download it: `wpmu --fetch-libs` from a shell, or **Help > Libraries** or `/fetch_libs` in the WaypointMU Client. See
+missing. Download it: `wpmu --fetch-libs` from a shell, or **Tools > Libraries** or `/fetch_libs` in the WaypointMU Client. See
 [[Libraries]].
 
 wpmu also checks the installed libraries at every start. A message that a library's file "no longer matches" means it was changed or

@@ -55,7 +55,7 @@ Once a day the clients also look, in the background, for newer versions within t
 |---|---|
 | either client | type `/lib install <id>`, or `/lib offer missing` to see them first ([[/lib]]) |
 | wpmu | from a shell: `wpmu --fetch-libs` (add `--yes` to skip the question, for scripts and headless use) |
-| the WaypointMU Client | **Help > Libraries**, or type [[/fetch_libs]] |
+| the WaypointMU Client | **Tools > Libraries**, or type [[/fetch_libs]] |
 
 `wpmu --libs` lists each library wpmu needs and the folder it is used from, or why it cannot be used.
 

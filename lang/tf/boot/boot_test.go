@@ -149,6 +149,9 @@ func TestFullBootOrder(t *testing.T) {
 	if r.in.FindMacro("wpmu_front_boot") == nil || len(r.h.qs) != 0 || !r.b.Finished() {
 		t.Fatal("tui entry point not used, or a question was asked")
 	}
+	if r.in.FindMacro("lconnect") == nil || r.in.FindMacro("rconnect") == nil {
+		t.Fatal("cairn-connect.tf not loaded: /lconnect and /rconnect missing")
+	}
 	if r.in.Var("wpmu_bootmode") != "normal" {
 		t.Fatalf("wpmu_bootmode = %q", r.in.Var("wpmu_bootmode"))
 	}

@@ -209,6 +209,10 @@ type Server struct {
 	// Pkg serves the pkg feature (package management for the engine's worlds); nil: the feature
 	// is not offered.
 	Pkg *PkgHost
+	// Reconnect serves feature session: connect an ended session's world again, as TinyFugue's
+	// /connect of that world would, and return the session the new connection is. It is called on
+	// a goroutine of its own and may wait for the engine. nil: the feature is not offered.
+	Reconnect func(p wire.Peer, session string) (proto.SessionInfo, error)
 
 	mu      sync.Mutex
 	peers   map[uint64]*Head
@@ -243,6 +247,9 @@ func (s *Server) served() []string {
 	}
 	if s.Pkg == nil { // no package host: package management is not offered
 		f = slices.DeleteFunc(slices.Clone(f), func(x string) bool { return x == FeatPkg })
+	}
+	if s.Reconnect == nil { // the engine cannot reconnect a world for a display
+		f = slices.DeleteFunc(slices.Clone(f), func(x string) bool { return x == FeatSession })
 	}
 	return f
 }
@@ -327,6 +334,9 @@ func (s *Server) HandleReq(p wire.Peer, t, reqID string, raw []byte) (handled bo
 		return false, nil
 	}
 	if ok, err := s.handlePkg(r, p, t, reqID, raw); ok {
+		return true, err
+	}
+	if ok, err := s.handleSession(r, p, t, reqID, raw); ok {
 		return true, err
 	}
 	switch t {
