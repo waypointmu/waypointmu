@@ -38,7 +38,24 @@ func (m *Layer) newConsole(name, kind string) *console {
 			m.raise(m.world(), "sysBufferShrinkEvent", glua.LString(event), glua.LNumber(n))
 		}
 	}
+	if kind == kMini || kind == kUser {
+		c.onAppend = func(lines int) { m.overflowCheck(name, lines) }
+	}
 	return c
+}
+
+// overflowCheck is TConsole::handleLinesOverflowEvent: a miniconsole or user window that may
+// not scroll raises sysWindowOverflowEvent(name, lines past its bottom) once its lines outgrow
+// its rows.
+func (m *Layer) overflowCheck(name string, lines int) {
+	w := m.win(name)
+	if w == nil || w.scrolling || !m.ok() {
+		return
+	}
+	_, ch := m.fontMetrics(w.fontSize, w.font)
+	if spare := w.h/max(ch, 1) - lines; spare < 0 {
+		m.raise(m.world(), "sysWindowOverflowEvent", glua.LString(name), glua.LNumber(-spare))
+	}
 }
 
 // noWrap is TBuffer's own wrap width (99999999), what a console has until it is given one.
