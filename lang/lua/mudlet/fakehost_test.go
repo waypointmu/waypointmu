@@ -163,7 +163,9 @@ func newTestLayerWith(t testing.TB, testMode bool, layer func(o *Options, home s
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = home.Close() })
-	lo := lua.Options{Clock: h.clock, MaxInstructions: -1}
+	// no instruction or heap-growth budget: the specs measure Mudlet compatibility, and Mudlet has
+	// neither (a heap check sampled near its limit made big-table specs flaky)
+	lo := lua.Options{Clock: h.clock, MaxInstructions: -1, MaxHeapGrowth: -1}
 	for _, f := range tune {
 		f(&lo)
 	}

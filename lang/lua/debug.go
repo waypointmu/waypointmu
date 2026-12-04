@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	glua "github.com/itsnotyoutoday/gopher-lua"
@@ -33,6 +34,12 @@ func (r *Runtime) Closed() bool { return r.closed }
 // debugContext is the execution context of a world's scripts ("" is the global state, the user's).
 func debugContext(world string) string { return debug.ContextID(world) }
 
+// keepSources turns on with the first debugger agent in the process: from then on chunks keep
+// their text for Sources. A process with no debugger keeps none (memory, and the heap-growth
+// heuristic of calls, stay as before); a client that wants every source makes its debugger
+// server and agents at startup, before scripts load.
+var keepSources atomic.Bool
+
 // sources keeps every chunk's text by state and chunk name, for the debugger's Sources.
 var sources = &sourceReg{m: map[*glua.Global]map[string]string{}}
 
@@ -42,7 +49,7 @@ type sourceReg struct {
 }
 
 func (s *sourceReg) put(L *glua.LState, name string, src []byte) {
-	if L == nil || L.G == nil || name == "=wpmu" || name == "=debugger" {
+	if L == nil || L.G == nil || name == "=wpmu" || name == "=debugger" || !keepSources.Load() {
 		return
 	}
 	s.mu.Lock()
@@ -109,6 +116,7 @@ type pausedRun struct {
 func NewDebugAgent(r *Runtime, ctx string, srv *debug.Server) *DebugAgent {
 	a := &DebugAgent{r: r, srv: srv, ctx: ctx, now: time.Now, hits: debug.Hits{}}
 	r.dbg = a
+	keepSources.Store(true)
 	srv.Register(a)
 	return a
 }
