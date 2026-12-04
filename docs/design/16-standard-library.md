@@ -4,7 +4,7 @@ Status: design, rewritten 2026-12-03 around the owner's four-layer model; the re
 built (2026-12-04, 2.6a); owner rulings of
 2026-12-03 folded in (the standard library is **cairn**, in Lua, JS and TF; addon commands are real
 and gated per scope; the object model; the source-reading rule). **The Mudlet 5.1.2 upgrade (P0) is
-implemented** (2026-12-03; results in 1.6 and in 14-mudlet-functions.md, "Compatibility suite").
+implemented** (2026-12-03; results in 1.6 and in 14-mudlet-functions.md, "Compatibility suite"). **The native window model (P1) is implemented** (2026-12-04; as built in 4.9).
 R5 in 01-decisions.md carries the wording of 2.12, as amended by the owner. Everything after
 section 1 that is not marked implemented is design.
 
@@ -1307,6 +1307,52 @@ client's toolbar and command palette (13-ui-api.md's Menubar items and verbs), f
 - **Not done**: Mudlet's own reserved shortcuts and clashes with key bindings (AddonCommand_spec's
   remaining 10), icons by theme name.
 
+### 4.9 As built: the native window model (P1, 2026-12-04)
+
+P1 is implemented in waypointmu `ui` and `ui/wm` (branch `native-window-model-p1`), with thin
+bindings in `lang/lua` and `lang/js` and the Mudlet layer's naming in `lang/lua/mudlet`. About
+3,200 lines of Go plus 1,250 of tests (4.7 estimated 4,700 with the chat widget and TF `/ui`, not in P1). Where the build settled what 4.1 to 4.7, 2.14 and 2.15 left open:
+
+| Piece | Where | As built |
+|---|---|---|
+| Element kinds table | `ui/wm/kinds.go` | 18 kinds: container, hbox, vbox, label, button, console, gauge, input, editor, scroll, window, adjustable, dialog, map, list, tree, diff, image. Each has typed props with defaults, events, its Geyser class and Mudlet `windowType` name (`KindOfElement` accepts all three spellings) and the catalogue widget it renders as; common props: `x`, `y`, `width`, `height` (constraints), `hidden`, `stretch`, `vstretch`, `hPolicy`, `vPolicy`, `class`, `style`, `tip`, `label`, `role`, `live`, `enabled`, `menu`. A test checks every prop a kind sends is one its widget takes. `wpmu.ui.el.kinds()` gives the table to scripts (cairn builds its classes from it). The chat kind is left to P13 (`cairn.chat`) |
+| Constraint grammar | `ui/constraint.go` | `ui.ParseConstraint`: numbers and bare strings are px, `c`, `%`, sums with spaces, a leading minus from the far edge (for a width or height: ends that far before the parent's far edge, added to the solver), Geyser's negative percentages as the equivalent positive (`"-20%"` is 80%), `auto` and `Nfr`. Constraints are stored normalised and passed through to the nodes, so each head solves them at its own size; `HeadInfo` gained `CellW`/`CellH` (0: 8x16) |
+| Element registry | `ui/wm/elements.go` | `WM.Elements()`: one namespace per world; create (names auto `label1`), set, get, props (with defaults and computed values), delete (cascading, children first), move and reorder, raise and lower, hide cascading, owner checks as for windows (`ui:all` and the engine see everything), the node limit per package; a package's elements go with `WM.CloseOwner` |
+| Rendering | `ui/wm/render.go` | a window element is a WM window of its own (`el:<name>`); an owner's main-area elements share one layer window (`elmain:<owner>`), as Mudlet's main-window labels share `mudlet`; trees rebuilt per change (once per batch) and patched where they differ. Events offered only while something listens (a label does not look clickable otherwise) |
+| hbox/vbox | `render.go` | children laid along the box with `fr` = stretch factor; `hPolicy`/`vPolicy` `fixed` keeps the child's own width/height (Geyser's rule); the solver is the existing `ui.Solve` |
+| Gauge fill and text | `ui/wm/widgets.go` | `frac` computed; orientation horizontal, vertical, goofy, batty as fill direction `ltr`, `btt`, `rtl`, `ttb`; text with `{value}`, `{max}`, `{min}`, `{pct}`; front and back styles; `Elements.Gauge` gives the fill box per head and a terminal bar (eighth blocks where Unicode has them) |
+| Buttons, menus | `widgets.go` | two-state buttons (a click flips `state`, down text and style); right-click menus on every kind, ids from the label path, a pick raises `menu` with the id |
+| Docking, tabs, floating | `ui/wm/windows.go` | `Elements.Window(name, op)`: dock, float, tab (join another window element's group), untab, minimise, restore, close (the user's close hides the element and raises `close`), raise, lower |
+| Adjustable lock styles | `windows.go` | standard and full: no chrome; border: edges only; light: the title only; locked = not movable, not resizable (`WindowSpec.Movable`, `WindowSpec.Chrome`, new; front ends draw them as they adopt them); attach and detach events; the adjustable's own menu (lock, minimise, attach to a border or float, lock style) on its window, run by Go |
+| Hit-testing, z-order | `ui/wm/gesture.go` | `WM.HitTest(head, x, y)`: windows topmost first, layer windows transparent where empty, corners over edges, a dock's divider over its body, the node and element under the point, clickthrough skipped; `Elements.At` in px |
+| Resize and drag | `gesture.go` | `WM.BeginDrag`: a float's title moves it, its edges and corners resize it (12 x 3 minimum), a dock's divider sets its depth (the world's 20-column floor holds), a docked title drags to another edge or out to float; every step applies to the head's profile live, `Cancel` restores it exactly, `End` keeps it; the element hears `move` and `resize` |
+| Layout save and restore | `ui/wm/savelayout.go` | an owner's proposals (constraints, surface, dock, tab group, lock, minimised, hidden, stretch, parent and order) as a versioned `SavedLayout`; `Snapshot`/`Restore` (one batch, optionally creating what is missing), `SaveLayout`/`LoadLayout` by name through `wm.Options.Layouts` (the host gives the package's store; memory without one); `autoSave` adjustables keep the owner's `default` layout. The user's placements stay in the head profiles, which owners never write (19 Appendix D) |
+| Query and batch | `ui/wm/query.go` | `Find` by name (wildcards), kind, owner, parent, within, and a selector (`kind`, `#name`, `.class`, `[prop=value]`, `[prop!=value]`, `[prop]`, descendant and `>`; fields match too); `Tree` with effective props, fields and the solved layout; `Children`, `Ancestors`, `Layout`, `At`; `Batch` and `Update`: one patch per window and one change event per element |
+| Change events, shared fields | `elements.go`, `ui/wm/fields.go` | `change` events carry the props and fields that changed and who changed them (`by`: the owner, or empty for the user at a head); a write of a name that is no prop is a shared field on the Go object; nested paths write in place; element references as `{"$el": name}`; `_` names refused (wrapper-private); writer and language kept per field; 64 KiB per element (decision 13 as proposed) |
+| Mudlet registry naming | `ui/wm/provided.go`, `lang/lua/mudlet/wpmunames.go` | the Mudlet layer claims its windows' names in the world's registry and answers for them as a `wm.Provider`; a `wpmu.ui` element cannot take a Mudlet window's name and Mudlet's creators refuse a name a `wpmu.ui` element holds ("a WaypointMU gauge with the name 'hp' already exists"); queries see Mudlet's windows with kind, owner, parent, props and geometry; their props change only through Mudlet's functions (the Geyser adapter, P5, makes them native); shared fields work on them. Mudlet's spec results are unchanged |
+| Generated bindings | `ui/wm/api.go`, `lang/lua/uiel.go`, `lang/js/api_uiel.go` | one op table (`wm.APIOps`, 27 functions); Lua's and JS's `wpmu.ui.el.*` are generated from it (Lua in snake_case; Lua field paths count from 1). Handlers run on the next loop turn, never inside the call that changed something; a script's or realm's subscriptions go when it unloads. **Under `wpmu.ui.el`, not `wpmu.ui`**: Lua's `wpmu.ui` already has `window`, `update`, `get` and `close` with other meanings. APIVersion 16 |
+
+Not built in P1 (later or elsewhere): TF `/ui` and `ui_*` (P7, over the same op table); the wrapper
+machinery with identity maps and live proxies (P2: the Go side it needs, fields with paths and
+references, is here); writes to Mudlet's windows through `wpmu.ui.el` (P5); per-head pixel getters for
+the Geyser adapter use `Layout` (the GUI head first, else the first head, else a nominal 1600 x 896
+display: open question 8 answered that way for now). **Hosts must wire**: `lua.Runtime.SetWM` for
+native Lua (JS already has `Options.WM`), `HeadInfo.CellW`/`CellH` from each display, and
+`wm.Options.Layouts` to persist saved layouts; front ends should draw `WindowSpec.Chrome` and honour
+`Movable`, and may call `HitTest`/`BeginDrag` instead of their own hit-testing.
+
+**What the JS cairn.ui and the Object Editor need from P1.** The JS cairn.ui (P2) is a class per
+kind over `wpmu.ui.el`: constructors call `create`, getters and setters `get`/`set` (unknown names
+become shared fields), `on`, `batch`, `delete`; the wrappers' identity map keys on the element name,
+which is the Go object's identity. The Object Editor extension needs: the **tree** kind (attribute
+tree, `select` and `toggle` events, `find`/`tree` to read selection state back), the **editor** kind
+(the attribute's code; `change` keeps the text in Go so a save reads it without a round trip), the
+**dialog** kind and the overlay surface (prompts, confirmations; z-order and hit-testing keep them
+on top), the **diff** kind (before and after a save), right-click **menus** on tree rows, and for
+the **lock editor** a form built from label, input, list and button elements, read and written as
+one `update` batch; `saveLayout`/`loadLayout` keep its pane sizes. Its panes can stay a workspace
+(13, Example 3) and use these kinds inside it.
+
 ---
 
 ## 5. Cross-language calls
@@ -1412,7 +1458,7 @@ Rough sizes in working days of one engineer with Claude.
 | Phase | Content | Size | Depends on |
 |---|---|---|---|
 | **P0 Mudlet 5.1.2** (**done** 2026-12-03, 1.6) | U1 to U5 of 1.5: `mudlet-lua` 5.1.2 package, inventory +75 (the 7 missing `mmcp` stubs included), return shapes, the 5.x hooks, runner timeouts and fixtures, the four whole-file aborts fixed, 5.1.2 baseline recorded; addon commands (4.8) | done | |
-| **P1 Native window model** | element kinds table, constraint grammar, hbox/vbox stretch, gauge fill and text, docking/tabs/floating, resize and drag, hit-testing, z-order, adjustable lock styles, layout save and restore, the query and batch API, change events and shared custom fields (2.14, 2.15), the Mudlet window registry naming into `wpmu.ui` (one namespace per world), generated bindings. Re-sized for the thin-library rule: about 4,700 lines of Go (4.7) | 3.5 to 4.5 weeks | |
+| **P1 Native window model** (**done** 2026-12-04, 4.9) | element kinds table, constraint grammar, hbox/vbox stretch, gauge fill and text, docking/tabs/floating, resize and drag, hit-testing, z-order, adjustable lock styles, layout save and restore, the query and batch API, change events and shared custom fields (2.14, 2.15), the Mudlet window registry naming into `wpmu.ui` (one namespace per world), generated bindings. Re-sized for the thin-library rule: about 4,700 lines of Go (4.7) | 3.5 to 4.5 weeks | |
 | **P2 cairn core, Lua and JS together** | the wrapper machinery in both VMs (ID maps, proxies, `_` fields, lifetime errors), `cairn.ui` in Lua **and** JS with one shared test suite (about 300 to 500 lines each), the Lua helpers JS lacks no counterpart for, `wpmu-ui` renamed to the JS cairn with an alias for one release | 2 to 2.5 weeks | P1 |
 | **P3 Resolver** (**resolver built** 2026-12-04, 2.6a) | `needs.lua` in `.wpk` manifests (11), install-record `needs` and `isolated` (pkg/mpkg `Record`), the resolver and `runtime.lock.json`, conflict offers, isolated states with the event bridge, package-manager reasons and overrides, Preferences explorer, `/lib`. Built: manifest `needs.lua`/`deps`, the resolver, the lock, the resolved load order, dry runs with offers, the layer loading the resolved modules. Left: isolated states at run time with the bridge, the UI and `/lib` (25 G) | 2 weeks | |
 | **P4 Verification harness** | two-state harness, fake head and clock, tree and state comparison, coverage hook, fuzzer for Geyser, corpus tooling, surface diff, `compat.json` | 5 to 6 weeks (in parallel with P5) | P0, P1 |
