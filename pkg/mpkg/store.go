@@ -5,10 +5,10 @@ package mpkg
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"time"
 )
@@ -30,7 +30,11 @@ const (
 	OriginLink     = "link"        // a folder or .xml run in place
 )
 
-// Record is one installed or linked package of a world.
+// Record is one package activated (or deactivated) in a world, as the world's runtime and the
+// commands see it: the activation joined with the library version it runs (docs/design/25 1.1).
+// The Target interface is keyed by activation: every Record handed to it names its world
+// (World), its package (Name) and its library version (LibKey); Key returns the pair that
+// identifies the activation.
 type Record struct {
 	Name    string `json:"name"`
 	Kind    string `json:"kind"`
@@ -43,7 +47,8 @@ type Record struct {
 	Signer  string `json:"signer,omitempty"` // .wpk: the registry key that signed it
 	Lang    string `json:"lang,omitempty"`   // .wpk: lua, js or tf
 	Entry   string `json:"entry,omitempty"`  // .wpk: the file to run
-	Enabled bool   `json:"enabled"`
+	// Enabled: the activation is active in its world (false: deactivated, its data kept).
+	Enabled bool `json:"enabled"`
 	// Info is config.lua's fields (Mudlet) or the .wpk manifest's (title, licence...).
 	Info      map[string]string `json:"info,omitempty"`
 	Installed time.Time         `json:"installed"`
@@ -52,6 +57,33 @@ type Record struct {
 	Grants []string `json:"grants,omitempty"`
 	// Priority is a module's priority (Mudlet's setModulePriority), 0 unless set.
 	Priority int `json:"priority,omitempty"`
+
+	// World is the activation's world (as the client names it).
+	World string `json:"world,omitempty"`
+	// LibKey is the library version it runs (library/<id>/<LibKey>/).
+	LibKey string `json:"lib_version,omitempty"`
+	// Scope is the library entry's scope; Trust the activation's (TrustUser for a game package
+	// adopted into another world, D3).
+	Scope string `json:"scope,omitempty"`
+	Trust string `json:"trust,omitempty"`
+	// AdoptedFrom are the worlds whose game delivered the package, when it was added to this
+	// world from the library (D3).
+	AdoptedFrom []string `json:"adopted_from,omitempty"`
+	// Needs is a per-world runtime override (rare, 25 4.1).
+	Needs json.RawMessage `json:"needs,omitempty"`
+	// Breached: switched off in this world after script limit breaches (25 1.2).
+	Breached bool `json:"breached,omitempty"`
+}
+
+// ActivationKey identifies an activation: a package in a world ("" global, EveryWorld).
+type ActivationKey struct {
+	World string // SafeWorld key
+	ID    string // lower case
+}
+
+// Key is the record's activation.
+func (r Record) Key() ActivationKey {
+	return ActivationKey{World: SafeWorld(r.World), ID: strings.ToLower(r.Name)}
 }
 
 // Owner is the name everything the package makes is owned by in the world's runtime.
@@ -68,14 +100,18 @@ func (r Record) Title() string {
 	return r.Name
 }
 
-// worldIndex is one world's packages.
+// worldIndex is one world's packages in memory: its activations, each joined with its library
+// version into a Record, in the world's order.
 type worldIndex struct {
-	Schema   int       `json:"schema"`
-	Packages []*Record `json:"packages"`
+	Schema   int
+	Packages []*Record
 	// Declined are game offers (url + version) the player refused, so a game cannot nag.
-	Declined []string `json:"declined,omitempty"`
+	Declined []string
 	// PushNoticed: the "this game offers a Mudlet interface" notice was shown.
-	PushNoticed bool `json:"push_noticed,omitempty"`
+	PushNoticed bool
+	// migErr is set when the world's schema 1 index could not be migrated: the world runs from
+	// its old index, read-only (25 1.5).
+	migErr error
 }
 
 func (ix *worldIndex) find(name string) *Record {
@@ -97,10 +133,50 @@ func (ix *worldIndex) remove(name string) {
 	ix.Packages = out
 }
 
+// put adds a record at the end of the world's order, or replaces one of the same name in its
+// place (an upgrade keeps the package's position, 25 1.1 "Order").
 func (ix *worldIndex) put(r *Record) {
-	ix.remove(r.Name)
+	for i, x := range ix.Packages {
+		if strings.EqualFold(x.Name, r.Name) {
+			ix.Packages[i] = r
+			return
+		}
+	}
 	ix.Packages = append(ix.Packages, r)
-	sort.SliceStable(ix.Packages, func(i, j int) bool { return ix.Packages[i].Installed.Before(ix.Packages[j].Installed) })
+}
+
+// IndexSchema is the version of <data>/packages/<world>/index.json this build writes.
+const IndexSchema = 2
+
+// worldActivation is one activation in index.json schema 2, in the world's order.
+type worldActivation struct {
+	ID      string `json:"id"`
+	Kind    string `json:"kind"`
+	Version string `json:"version"` // the library version key
+	State   string `json:"state"`   // StateActive, StateInactive
+	// Trust is set when it differs from user (game, official).
+	Trust string `json:"trust,omitempty"`
+	// Origin and Source are how it came to this world (a game offer, a file...).
+	Origin string `json:"origin,omitempty"`
+	Source string `json:"source,omitempty"`
+	// Data is the world's writable copy of a Mudlet package (today's MudletHome/packages/<name>;
+	// the copy-on-write view of 25 1.4 replaces it in phase C).
+	Data        string          `json:"data,omitempty"`
+	Grants      []string        `json:"grants,omitempty"`
+	Priority    int             `json:"priority,omitempty"`
+	Installed   time.Time       `json:"installed"`
+	AdoptedFrom []string        `json:"adopted_from,omitempty"`
+	Needs       json.RawMessage `json:"needs,omitempty"`
+	Breached    bool            `json:"breached,omitempty"`
+}
+
+// diskIndex is index.json: schema 2 (activations), or schema 1 (packages) before migration.
+type diskIndex struct {
+	Schema      int                `json:"schema"`
+	Activations []*worldActivation `json:"activations"`
+	Packages    []*Record          `json:"packages,omitempty"`
+	Declined    []string           `json:"declined,omitempty"`
+	PushNoticed bool               `json:"push_noticed,omitempty"`
 }
 
 // SafeWorld is a world's folder name: lower case letters, digits, - _ and ., others as _ (the
@@ -130,34 +206,93 @@ func (m *Manager) index(world string) *worldIndex {
 	if ix, ok := m.idx[key]; ok {
 		return ix
 	}
-	ix := &worldIndex{Schema: 1}
-	if b, err := os.ReadFile(m.indexPath(world)); err == nil {
-		if err := json.Unmarshal(b, ix); err != nil {
-			m.logf(world, "%% packages: %s is unreadable (%v); starting an empty list", m.indexPath(world), err)
-			ix = &worldIndex{Schema: 1}
-		}
-	} else if !errors.Is(err, fs.ErrNotExist) {
-		m.logf(world, "%% packages: %v", err)
+	m.migrateExtensions()
+	ix := &worldIndex{Schema: IndexSchema}
+	d, err := readIndex(m.indexPath(world))
+	switch {
+	case err == nil && d.Schema < IndexSchema:
+		ix = m.migrateWorld(world)
+	case err == nil:
+		ix = m.fromDisk(world, d)
+	case errors.Is(err, fs.ErrNotExist):
+	default:
+		m.logf(world, "%% packages: %s is unreadable (%v); starting an empty list", m.indexPath(world), err)
 	}
 	m.idx[key] = ix
 	return ix
 }
 
+func readIndex(p string) (*diskIndex, error) {
+	b, err := os.ReadFile(p)
+	if err != nil {
+		return nil, err
+	}
+	d := &diskIndex{}
+	if err := json.Unmarshal(b, d); err != nil {
+		return nil, err
+	}
+	if d.Schema == 0 {
+		d.Schema = 1
+	}
+	return d, nil
+}
+
+// fromDisk joins a schema 2 index with the library.
+func (m *Manager) fromDisk(world string, d *diskIndex) *worldIndex {
+	ix := &worldIndex{Schema: IndexSchema, Declined: d.Declined, PushNoticed: d.PushNoticed}
+	for _, a := range d.Activations {
+		ix.Packages = append(ix.Packages, m.recordOf(world, a))
+	}
+	return ix
+}
+
+// recordOf joins an activation with its library version.
+func (m *Manager) recordOf(world string, a *worldActivation) *Record {
+	r := &Record{Name: a.ID, Kind: a.Kind, World: world, LibKey: a.Version, Enabled: a.State == StateActive, Trust: a.Trust,
+		Origin: a.Origin, Source: a.Source, Grants: a.Grants, Priority: a.Priority, Installed: a.Installed,
+		AdoptedFrom: a.AdoptedFrom, Needs: a.Needs, Breached: a.Breached}
+	if e, ok := m.lib.Entry(a.ID); ok {
+		r.Kind, r.Scope = nz(r.Kind, e.Kind), e.Scope
+		if v := e.Version(a.Version); v != nil {
+			r.Version, r.SHA256, r.Signer, r.Lang, r.Entry, r.Info, r.Linked, r.Path = v.Version, v.SHA256, v.Signer, v.Lang, v.Entry, v.Info, v.Linked, v.Path
+			r.Source, r.Origin = nz(r.Source, v.Source), nz(r.Origin, v.Origin)
+		}
+	}
+	if r.Kind == KindMudlet && !r.Linked && a.Data != "" {
+		r.Path = a.Data
+	}
+	if r.Trust == "" {
+		r.Trust = TrustUser
+	}
+	return r
+}
+
+// toDisk is a world's index as schema 2.
+func toDisk(ix *worldIndex) *diskIndex {
+	d := &diskIndex{Schema: IndexSchema, Activations: []*worldActivation{}, Declined: ix.Declined, PushNoticed: ix.PushNoticed}
+	for _, r := range ix.Packages {
+		a := &worldActivation{ID: r.Name, Kind: r.Kind, Version: r.LibKey, State: StateInactive, Origin: r.Origin, Source: r.Source,
+			Grants: r.Grants, Priority: r.Priority, Installed: r.Installed, AdoptedFrom: r.AdoptedFrom, Needs: r.Needs, Breached: r.Breached}
+		if r.Enabled {
+			a.State = StateActive
+		}
+		if r.Trust != TrustUser {
+			a.Trust = r.Trust
+		}
+		if r.Kind == KindMudlet && !r.Linked {
+			a.Data = r.Path
+		}
+		d.Activations = append(d.Activations, a)
+	}
+	return d
+}
+
 func (m *Manager) save(world string) error {
 	ix := m.index(world)
-	b, err := json.MarshalIndent(ix, "", "  ")
-	if err != nil {
-		return err
+	if ix.migErr != nil {
+		return fmt.Errorf("%s's package list could not be moved to the library (%v), so it is read-only until that is fixed", world, ix.migErr)
 	}
-	p := m.indexPath(world)
-	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-		return err
-	}
-	tmp := p + ".tmp"
-	if err := os.WriteFile(tmp, append(b, '\n'), 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, p)
+	return writeJSON(m.indexPath(world), toDisk(ix))
 }
 
 // mudletDir is where an installed Mudlet package's files go: <world's Mudlet home>/packages/<name>.

@@ -8,10 +8,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"path"
-	"path/filepath"
 	"strings"
+	"time"
 
 	"archive/tar"
 
@@ -175,8 +174,8 @@ func readWPKManifest(data []byte) (pkg.WPKManifest, error) {
 	return man, nil
 }
 
-// commitWPK unpacks a verified .wpk world package into <data>/packages/<world>/wpk/<id> and runs
-// its entry.
+// commitWPK puts a verified .wpk world package into the library (<data>/packages/library/<id>/
+// <version>/, shared by every world that runs the same release) and runs its entry in the world.
 func (m *Manager) commitWPK(q Request, wr *wpkRelease, data []byte, done Done) {
 	world := q.World
 	id := wr.entry.ID
@@ -190,35 +189,57 @@ func (m *Manager) commitWPK(q Request, wr *wpkRelease, data []byte, done Done) {
 		done.call("", fmt.Errorf("a Mudlet package called %q is already installed in %s", id, world))
 		return
 	}
-	dir := m.wpkDir(world, id)
 	t := m.target(world)
 	if old != nil && t != nil {
 		t.Unload(*old, true)
 		m.markLoaded(world, id, false)
 	}
-	run(m, func(context.Context) (pkg.WPKManifest, error) { return pkg.Unpack(data, dir) }, func(man pkg.WPKManifest, err error) {
+	dataDir := m.o.DataDir
+	run(m, func(context.Context) (LibVersion, error) {
+		var man pkg.WPKManifest
+		fill := func(dir string) error {
+			var err error
+			if man, err = pkg.Unpack(data, dir); err != nil {
+				return err
+			}
+			if man.ID != id || man.Kind != "world-package" || man.Entry == "" {
+				return fmt.Errorf("%s: the .wpk says %s %s (%s, entry %q): not a world package", id, man.ID, man.Version, man.Kind, man.Entry)
+			}
+			return nil
+		}
+		// the version fields are the registry's; Entry and Lang are filled from the manifest below
+		peek, err := readWPKManifest(data)
+		if err != nil {
+			return LibVersion{}, err
+		}
+		if peek.ID != id || peek.Kind != "world-package" || peek.Entry == "" {
+			return LibVersion{}, fmt.Errorf("%s: the .wpk says %s %s (%s, entry %q): not a world package", id, peek.ID, peek.Version, peek.Kind, peek.Entry)
+		}
+		lang := strings.ToLower(nz(peek.Lang, wr.entry.Lang))
+		return OpenLibrary(dataDir).Add(NewCopy{ID: id, Kind: KindWPK, Scope: ScopeWorld, Trust: TrustUser, Fill: fill,
+			Version: LibVersion{Version: peek.Version, SHA256: wr.rel.SHA256, Source: wr.rel.URL, Origin: OriginRegistry, Signer: wr.signer,
+				Lang: lang, Entry: peek.Entry, Installed: time.Now().UTC(),
+				Info: map[string]string{"title": nz(peek.Title, wr.entry.Title), "summary": wr.entry.Summary, "licence": peek.Licence}}})
+	}, func(v LibVersion, err error) {
 		if err != nil {
 			m.restore(world, old)
 			done.call("", err)
 			return
 		}
-		if man.ID != id || man.Kind != "world-package" || man.Entry == "" {
-			_ = os.RemoveAll(dir)
-			done.call("", fmt.Errorf("%s: the .wpk says %s %s (%s, entry %q): not a world package", id, man.ID, man.Version, man.Kind, man.Entry))
-			return
-		}
-		lang := strings.ToLower(nz(man.Lang, wr.entry.Lang))
-		rec := &Record{Name: id, Kind: KindWPK, Path: dir, Source: wr.rel.URL, Origin: OriginRegistry, SHA256: wr.rel.SHA256,
-			Version: man.Version, Signer: wr.signer, Lang: lang, Entry: man.Entry, Enabled: true,
-			Info: map[string]string{"title": nz(man.Title, wr.entry.Title), "summary": wr.entry.Summary, "licence": man.Licence}, Installed: m.o.Now().UTC()}
+		rec := &Record{Name: id, Kind: KindWPK, Path: v.Path, Source: wr.rel.URL, Origin: OriginRegistry, SHA256: v.SHA256,
+			Version: v.Version, Signer: v.Signer, Lang: v.Lang, Entry: v.Entry, Enabled: true, Info: v.Info, Installed: m.o.Now().UTC(),
+			World: world, LibKey: v.Key, Scope: ScopeWorld, Trust: TrustUser}
 		if old != nil {
-			rec.Grants = old.Grants
+			rec.Grants, rec.Priority, rec.Needs = old.Grants, old.Priority, old.Needs
 		}
 		ix.put(rec)
 		if err := m.save(world); err != nil {
 			m.logf(world, "%% packages: saving the list: %v", err)
 		}
-		msg := fmt.Sprintf("%% Installed %s %s in %s (signed by %s, sha256 checked) into %s.", id, man.Version, world, wr.signer, dir)
+		if old != nil && old.LibKey != v.Key {
+			m.gcVersion(id, old.LibKey)
+		}
+		msg := fmt.Sprintf("%% Installed %s %s in %s (signed by %s, sha256 checked) into %s.", id, v.Version, world, wr.signer, v.Path)
 		if err := m.load(world, t, *rec, true); err != nil {
 			done.call(msg, err)
 			return
@@ -240,5 +261,3 @@ func (m *Manager) updateWPK(world string, r Record, done Done) {
 		m.installRelease(Request{World: world, Origin: "update"}, wr, done)
 	})
 }
-
-var _ = filepath.Join

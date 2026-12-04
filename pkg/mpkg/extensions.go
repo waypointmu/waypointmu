@@ -4,13 +4,12 @@ package mpkg
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 )
 
 // Client extensions (cmcp-0.2, wpmu-ui and any extension in the library folders) are switched on
@@ -45,47 +44,86 @@ type ExtHost interface {
 	ExtensionSwitched(world, id string, on bool)
 }
 
-// ExtSwitches are the on/off switches and development folders.
+// ExtSwitches are the on/off switches and development folders. Since the library (docs/design/25
+// 1.5) they are stored as activations (activations.json: a global activation per extension, an
+// every-world one for world-scoped built-ins such as cmcp-0.2, a world's "off" as an exclusion and
+// a world's "on" over a global "off" as an inclusion) and development folders as linked library
+// entries; the maps below are the same view of them as before, and extensions.json is migrated
+// once (MigrateExtensions).
 type ExtSwitches struct {
-	path   string
-	Global map[string]bool            `json:"global"`
-	Worlds map[string]map[string]bool `json:"worlds"`
-	DevDir map[string]string          `json:"dev,omitempty"`
+	dataDir string
+	Global  map[string]bool            `json:"global"`
+	Worlds  map[string]map[string]bool `json:"worlds"`
+	DevDir  map[string]string          `json:"dev,omitempty"`
 }
 
-// LoadExtSwitches reads <dataDir>/extensions.json (missing: everything on).
+// LoadExtSwitches reads the switches of a data folder (none: everything on), migrating
+// extensions.json first when it is still there.
 func LoadExtSwitches(dataDir string) *ExtSwitches {
-	s := &ExtSwitches{path: filepath.Join(dataDir, "extensions.json")}
-	if b, err := os.ReadFile(s.path); err == nil {
-		_ = json.Unmarshal(b, s)
-	} else if !errors.Is(err, fs.ErrNotExist) {
-		_ = err
+	_ = MigrateExtensions(dataDir)
+	s := &ExtSwitches{dataDir: dataDir, Global: map[string]bool{}, Worlds: map[string]map[string]bool{}, DevDir: map[string]string{}}
+	acts := OpenActivations(dataDir)
+	for _, place := range []string{"", EveryWorld} {
+		for _, a := range acts.List(place) {
+			s.Global[a.ID] = a.State == StateActive
+			for _, w := range a.Excluded {
+				s.world(w)[a.ID] = false
+			}
+			for _, w := range a.Included {
+				s.world(w)[a.ID] = true
+			}
+		}
 	}
-	if s.Global == nil {
-		s.Global = map[string]bool{}
-	}
-	if s.Worlds == nil {
-		s.Worlds = map[string]map[string]bool{}
-	}
-	if s.DevDir == nil {
-		s.DevDir = map[string]string{}
+	for _, e := range OpenLibrary(dataDir).Entries() {
+		if e.Kind != KindExtension {
+			continue
+		}
+		for _, v := range e.Versions {
+			if v.Linked {
+				s.DevDir[e.ID] = v.Path
+			}
+		}
 	}
 	return s
 }
 
-func (s *ExtSwitches) save() error {
-	b, err := json.MarshalIndent(s, "", "  ")
-	if err != nil {
-		return err
+func (s *ExtSwitches) world(k string) map[string]bool {
+	if s.Worlds[k] == nil {
+		s.Worlds[k] = map[string]bool{}
 	}
-	if err := os.MkdirAll(filepath.Dir(s.path), 0o755); err != nil {
-		return err
-	}
-	tmp := s.path + ".tmp"
-	if err := os.WriteFile(tmp, append(b, '\n'), 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, s.path)
+	return s.Worlds[k]
+}
+
+// save writes id's switches as its activation (other activations are left as they are).
+func (s *ExtSwitches) save(id string) error {
+	lib := OpenLibrary(s.dataDir)
+	return OpenActivations(s.dataDir).Mutate(func(f *activationsFile) error {
+		place := extensionPlace(lib, id)
+		a := f.find(place, id)
+		if a == nil {
+			a = f.put(place, id)
+			if a.Activated.IsZero() {
+				a.Activated = time.Now().UTC()
+			}
+		}
+		a.State = StateActive
+		if !s.GlobalOn(id) {
+			a.State = StateInactive
+		}
+		a.Excluded, a.Included = nil, nil
+		for w, sw := range s.Worlds {
+			if v, ok := sw[id]; ok {
+				if v {
+					a.Included = addKey(a.Included, w)
+				} else {
+					a.Excluded = addKey(a.Excluded, w)
+				}
+			}
+		}
+		sort.Strings(a.Excluded)
+		sort.Strings(a.Included)
+		return nil
+	})
 }
 
 // Enabled reports whether an extension runs in a world: the world's override, else the global
@@ -125,39 +163,51 @@ func (s *ExtSwitches) Set(world, id string, on bool) error {
 	if world == "" {
 		s.Global[id] = on
 	} else {
-		k := SafeWorld(world)
-		if s.Worlds[k] == nil {
-			s.Worlds[k] = map[string]bool{}
-		}
-		s.Worlds[k][id] = on
+		s.world(SafeWorld(world))[id] = on
 	}
-	return s.save()
+	return s.save(id)
 }
 
 // Clear removes a world's override (it follows the global switch again).
 func (s *ExtSwitches) Clear(world, id string) error {
 	delete(s.Worlds[SafeWorld(world)], id)
-	return s.save()
+	return s.save(id)
 }
 
 // Dev is the development folder an extension loads from ("" the installed copy).
 func (s *ExtSwitches) Dev(id string) string { return s.DevDir[id] }
 
-// SetDev loads an extension from a folder ("" back to the installed copy).
+// SetDev loads an extension from a folder ("" back to the installed copy): a linked library
+// entry of kind extension.
 func (s *ExtSwitches) SetDev(id, dir string) error {
-	if dir == "" {
+	lib := OpenLibrary(s.dataDir)
+	if old := s.DevDir[id]; old != "" || dir == "" {
+		if e, ok := lib.Entry(id); ok && e.Kind == KindExtension {
+			for _, v := range e.Versions {
+				if v.Linked {
+					if err := lib.RemoveVersion(id, v.Key); err != nil {
+						return err
+					}
+				}
+			}
+		}
 		delete(s.DevDir, id)
-	} else {
-		abs, err := filepath.Abs(expandHome(dir))
-		if err != nil {
-			return err
-		}
-		if st, err := os.Stat(abs); err != nil || !st.IsDir() {
-			return fmt.Errorf("%s is not a folder", dir)
-		}
-		s.DevDir[id] = abs
 	}
-	return s.save()
+	if dir == "" {
+		return nil
+	}
+	abs, err := filepath.Abs(expandHome(dir))
+	if err != nil {
+		return err
+	}
+	if st, err := os.Stat(abs); err != nil || !st.IsDir() {
+		return fmt.Errorf("%s is not a folder", dir)
+	}
+	if _, err := lib.AddLinked(id, KindExtension, abs, LibVersion{Origin: OriginLink, Source: abs, Installed: time.Now().UTC()}); err != nil {
+		return err
+	}
+	s.DevDir[id] = abs
+	return nil
 }
 
 // ExtensionsUsage is /extensions' help line.

@@ -97,6 +97,12 @@ type Options struct {
 	RepoIconURL  string
 	// Now is the clock (default time.Now).
 	Now func() time.Time
+	// Stopped reports whether a world's scripts are off (the kill switch, /scripts off): its
+	// activations show as stopped (25 1.2). nil: never.
+	Stopped func(world string) bool
+	// GameType is a world's game type (session/gametype.go: its setting, or what detection found;
+	// "" or "auto" while unknown), for the auto-add rules (25 1.1a). nil: unknown.
+	GameType func(world string) string
 }
 
 // Manager installs, links, enables, disables, reloads, updates and uninstalls a client's
@@ -108,6 +114,12 @@ type Manager struct {
 	repo   map[string]*repoCache      // world -> Mudlet repository index
 	busy   map[string]bool            // world/name being installed
 	cmds   *Commands
+
+	lib         *Library     // library.json and the copies
+	acts        *Activations // activations.json
+	extMigrated bool
+	failed      map[ActivationKey]error // the last load's error, per activation
+	verified    map[string]error        // id/version key -> the library copy's check, once per run
 }
 
 // NewManager makes a Manager.
@@ -116,8 +128,15 @@ func NewManager(o Options) *Manager {
 		o.Now = time.Now
 	}
 	return &Manager{o: o, idx: map[string]*worldIndex{}, loaded: map[string]map[string]bool{}, repo: map[string]*repoCache{},
-		busy: map[string]bool{}}
+		busy: map[string]bool{}, lib: OpenLibrary(o.DataDir), acts: OpenActivations(o.DataDir),
+		failed: map[ActivationKey]error{}, verified: map[string]error{}}
 }
+
+// Library is the manager's library (library.json).
+func (m *Manager) Library() *Library { return m.lib }
+
+// Activations is activations.json (global activations).
+func (m *Manager) Activations() *Activations { return m.acts }
 
 // SetAsker replaces the consent prompt (the GUI's dialog).
 func (m *Manager) SetAsker(a Asker) { m.o.Asker = a }
@@ -222,8 +241,9 @@ func (m *Manager) isLoaded(world, name string) bool {
 // time it is installed on a new Lua state) calls it when the world's runtime starts.
 func (m *Manager) Attach(world string, t Target) {
 	m.loaded[SafeWorld(world)] = map[string]bool{}
+	m.applyAutoAdd(world, m.gameType(world))
 	for _, r := range m.index(world).Packages {
-		if !r.Enabled {
+		if !r.Enabled || r.Breached || m.suspended(r.Name) {
 			continue
 		}
 		if err := m.load(world, t, *r, false); err != nil {
@@ -237,8 +257,28 @@ func (m *Manager) Detach(world string) { delete(m.loaded, SafeWorld(world)) }
 
 // load runs an installed package in t.
 func (m *Manager) load(world string, t Target, r Record, install bool) error {
+	err := m.load1(world, t, r, install)
+	k := ActivationKey{World: SafeWorld(world), ID: strings.ToLower(r.Name)}
+	if err != nil && t != nil && !(r.Kind == KindMudlet && !t.Mudlet()) {
+		m.failed[k] = err
+	} else {
+		delete(m.failed, k)
+	}
+	return err
+}
+
+func (m *Manager) load1(world string, t Target, r Record, install bool) error {
 	if t == nil {
 		return errNoRuntime(world, r.Kind)
+	}
+	if r.World == "" {
+		r.World = world
+	}
+	if m.suspended(r.Name) {
+		return fmt.Errorf("%s is suspended everywhere; /package resume %s", r.Name, r.Name)
+	}
+	if err := m.verify(r); err != nil {
+		return err
 	}
 	switch r.Kind {
 	case KindMudlet:
@@ -575,81 +615,112 @@ func (m *Manager) commitMudlet(q Request, source string, b blob, a *Archive, don
 		}
 	}
 	m.busy[key] = true
-	run(m, func(context.Context) (struct{}, error) {
-		_ = os.RemoveAll(backup)
-		if old != nil {
-			if err := os.Rename(dir, backup); err != nil && !os.IsNotExist(err) {
-				return struct{}{}, err
-			}
-		} else if _, err := os.Stat(dir); err == nil {
-			// a folder of that name that no installed package owns: left over, cleared
-			if err := os.RemoveAll(dir); err != nil {
-				return struct{}{}, err
-			}
+	trust := TrustUser
+	var originWorlds []string
+	if q.Origin == OriginGame || (old != nil && q.upgrade() && old.Origin == OriginGame) {
+		trust, originWorlds = TrustGame, []string{SafeWorld(world)}
+	}
+	dataDir := m.o.DataDir
+	run(m, func(context.Context) (LibVersion, error) {
+		// the library's verified copy (25 1.1, D1); a copy with this sha256 is shared
+		v, err := OpenLibrary(dataDir).Add(NewCopy{ID: a.Name, Kind: KindMudlet, Scope: ScopeWorld, Scopes: []string{ScopeWorld, ScopeGlobal},
+			Trust: trust, Fill: a.Unpack, Version: LibVersion{Version: nz(a.Info["version"], q.Version), SHA256: b.sum, Source: source,
+				Origin: q.Origin, Info: a.Info, Installed: time.Now().UTC(), OriginWorlds: originWorlds}})
+		if err != nil {
+			return v, err
 		}
-		if err := a.Unpack(dir); err != nil {
-			_ = os.RemoveAll(dir)
-			if old != nil {
-				_ = os.Rename(backup, dir)
-			}
-			return struct{}{}, err
-		}
-		return struct{}{}, nil
-	}, func(_ struct{}, err error) {
+		return v, unpackWorking(dir, backup, old != nil, a)
+	}, func(lv LibVersion, err error) {
 		delete(m.busy, key)
 		if err != nil {
 			m.restore(world, old)
 			done.call("", fmt.Errorf("could not unpack %s: %w", a.Name, err))
 			return
 		}
-		ver := nz(a.Info["version"], q.Version)
-		rec := &Record{Name: a.Name, Kind: KindMudlet, Path: dir, Source: source, Origin: q.Origin, SHA256: b.sum, Version: ver,
-			Enabled: true, Info: a.Info, Installed: m.o.Now().UTC()}
-		if old != nil {
-			rec.Grants, rec.Origin = old.Grants, nz(map[bool]string{true: old.Origin}[q.Origin == "update"], q.Origin)
-		}
-		msg := fmt.Sprintf("%% Installed the Mudlet package %s%s in %s (%s).", a.Name, verText(ver), world, describe(a))
-		if a.ConfigErr != nil {
-			msg += fmt.Sprintf(" Its config.lua could not be read (%v), so it is installed under its file's name.", a.ConfigErr)
-		}
-		// listed (disabled) first, so the world's Lua dialect follows it; a Mudlet layer that
-		// starts now loads the other enabled packages (Attach) and this one runs as installed below
-		rec.Enabled = false
-		ix.put(rec)
-		if t == nil || !t.Mudlet() {
-			if t = m.toMudlet(world, t); t != nil && t.Mudlet() {
-				msg += fmt.Sprintf(" %s now runs Mudlet mode (lua_mode=mudlet) for it.", world)
-			}
-		}
-		rec.Enabled = true
-		if err := m.save(world); err != nil {
-			m.logf(world, "%% packages: saving the list: %v", err)
-		}
-		if t == nil || !t.Mudlet() {
-			_ = os.RemoveAll(backup)
-			done.call(msg+" "+errNoRuntime(world, KindMudlet).Error()+".", nil)
-			return
-		}
-		if err := t.LoadMudlet(*rec, a, true); err != nil {
-			if old != nil {
-				// the new version does not load: the old one comes back
-				t.Unload(*rec, false)
-				_ = os.RemoveAll(dir)
-				_ = os.Rename(backup, dir)
-				ix.put(old)
-				_ = m.save(world)
-				m.restore(world, old)
-				done.call("", fmt.Errorf("the new %s did not load (%v); the installed version was put back", a.Name, err))
-				return
-			}
-			m.markLoaded(world, rec.Name, true)
-			done.call(msg, fmt.Errorf("parts of %s did not work: %v", a.Name, err))
-			return
-		}
-		_ = os.RemoveAll(backup)
-		m.markLoaded(world, rec.Name, true)
-		done.call(msg, nil)
+		m.finishMudlet(q, source, b, a, lv, trust, old, t, dir, backup, done)
 	})
+}
+
+// unpackWorking writes the world's writable copy of a Mudlet package (its folder in the world's
+// Mudlet area, which scripts see as /profile/<name>; phase C replaces it by a view over the
+// library copy), keeping the previous one as backup while an upgrade runs.
+func unpackWorking(dir, backup string, upgrade bool, a *Archive) error {
+	_ = os.RemoveAll(backup)
+	if upgrade {
+		if err := os.Rename(dir, backup); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+	} else if _, err := os.Stat(dir); err == nil {
+		// a folder of that name that no installed package owns: left over, cleared
+		if err := os.RemoveAll(dir); err != nil {
+			return err
+		}
+	}
+	if err := a.Unpack(dir); err != nil {
+		_ = os.RemoveAll(dir)
+		if upgrade {
+			_ = os.Rename(backup, dir)
+		}
+		return err
+	}
+	return nil
+}
+
+func (m *Manager) finishMudlet(q Request, source string, b blob, a *Archive, lv LibVersion, trust string, old *Record, t Target, dir, backup string, done Done) {
+	world := q.World
+	ix := m.index(world)
+	ver := nz(a.Info["version"], q.Version)
+	rec := &Record{Name: a.Name, Kind: KindMudlet, Path: dir, Source: source, Origin: q.Origin, SHA256: b.sum, Version: ver,
+		Enabled: true, Info: a.Info, Installed: m.o.Now().UTC(), World: world, LibKey: lv.Key, Scope: ScopeWorld, Trust: trust}
+	if old != nil {
+		rec.Grants, rec.Origin = old.Grants, nz(map[bool]string{true: old.Origin}[q.Origin == "update"], q.Origin)
+		rec.Priority, rec.Needs = old.Priority, old.Needs
+	}
+	msg := fmt.Sprintf("%% Installed the Mudlet package %s%s in %s (%s).", a.Name, verText(ver), world, describe(a))
+	if a.ConfigErr != nil {
+		msg += fmt.Sprintf(" Its config.lua could not be read (%v), so it is installed under its file's name.", a.ConfigErr)
+	}
+	// listed (disabled) first, so the world's Lua dialect follows it; a Mudlet layer that
+	// starts now loads the other enabled packages (Attach) and this one runs as installed below
+	rec.Enabled = false
+	ix.put(rec)
+	if t == nil || !t.Mudlet() {
+		if t = m.toMudlet(world, t); t != nil && t.Mudlet() {
+			msg += fmt.Sprintf(" %s now runs Mudlet mode (lua_mode=mudlet) for it.", world)
+		}
+	}
+	rec.Enabled = true
+	if err := m.save(world); err != nil {
+		m.logf(world, "%% packages: saving the list: %v", err)
+	}
+	if old != nil && old.LibKey != lv.Key {
+		m.gcVersion(old.Name, old.LibKey)
+	}
+	if t == nil || !t.Mudlet() {
+		_ = os.RemoveAll(backup)
+		done.call(msg+" "+errNoRuntime(world, KindMudlet).Error()+".", nil)
+		return
+	}
+	if err := t.LoadMudlet(*rec, a, true); err != nil {
+		if old != nil {
+			// the new version does not load: the old one comes back
+			t.Unload(*rec, false)
+			_ = os.RemoveAll(dir)
+			_ = os.Rename(backup, dir)
+			ix.put(old)
+			_ = m.save(world)
+			m.gcVersion(a.Name, lv.Key)
+			m.restore(world, old)
+			done.call("", fmt.Errorf("the new %s did not load (%v); the installed version was put back", a.Name, err))
+			return
+		}
+		m.markLoaded(world, rec.Name, true)
+		done.call(msg, fmt.Errorf("parts of %s did not work: %v", a.Name, err))
+		return
+	}
+	_ = os.RemoveAll(backup)
+	m.markLoaded(world, rec.Name, true)
+	done.call(msg, nil)
 }
 
 func verText(v string) string {
@@ -699,8 +770,15 @@ func (m *Manager) Link(world, p string, done Done) {
 			done.call("", fmt.Errorf("not linked: %s was declined", a.Name))
 			return
 		}
+		lv, err := m.lib.AddLinked(a.Name, KindMudlet, abs, LibVersion{Version: a.Info["version"], Source: abs, Origin: OriginLink,
+			Info: a.Info, Installed: m.o.Now().UTC()})
+		if err != nil {
+			done.call("", err)
+			return
+		}
 		rec := &Record{Name: a.Name, Kind: KindMudlet, Linked: true, Path: abs, Source: abs, Origin: OriginLink,
-			Version: a.Info["version"], Enabled: true, Info: a.Info, Installed: m.o.Now().UTC()}
+			Version: a.Info["version"], Enabled: true, Info: a.Info, Installed: m.o.Now().UTC(),
+			World: world, LibKey: lv.Key, Scope: ScopeWorld, Trust: TrustUser}
 		// the world's runtime first: one that starts now loads the packages already listed
 		// (Attach), and must not load this one too before LoadMudlet runs it as installed
 		t := m.target(world)
@@ -716,7 +794,7 @@ func (m *Manager) Link(world, p string, done Done) {
 			done.call(msg+" "+errNoRuntime(world, KindMudlet).Error()+".", nil)
 			return
 		}
-		err := t.LoadMudlet(*rec, a, true)
+		err = t.LoadMudlet(*rec, a, true)
 		m.markLoaded(world, rec.Name, true)
 		done.call(msg, err)
 	})
@@ -811,6 +889,7 @@ func (m *Manager) Reload(world, name string) (string, error) {
 		if a, err := ReadFolder(r.Path); err == nil && a.Info != nil {
 			r.Info, r.Version = a.Info, a.Info["version"]
 			_ = m.save(world)
+			_ = m.lib.UpdateLinked(r.Name, r.LibKey, r.Version, r.Info)
 		}
 	}
 	if err := m.load(world, t, *r, false); err != nil {
@@ -832,8 +911,8 @@ func (m *Manager) Uninstall(world, name string, done Done) {
 		t.Unload(rec, true)
 	}
 	m.markLoaded(world, rec.Name, false)
-	m.index(world).remove(rec.Name)
-	if err := m.save(world); err != nil {
+	delete(m.failed, rec.Key())
+	if err := m.dropActivation(world, rec); err != nil {
 		done.call("", err)
 		return
 	}
@@ -847,6 +926,15 @@ func (m *Manager) Uninstall(world, name string, done Done) {
 		return
 	}
 	dir := rec.Path
+	if rec.Kind != KindMudlet {
+		// its files are the library's: gone with the activation when no other world uses them
+		if _, err := os.Stat(dir); err == nil {
+			done.call(fmt.Sprintf("%% Uninstalled %s from %s (its library copy %s stays: another world uses it).", rec.Name, world, dir)+left, nil)
+			return
+		}
+		done.call(fmt.Sprintf("%% Uninstalled %s and removed %s.", rec.Name, dir)+left, nil)
+		return
+	}
 	run(m, func(context.Context) (struct{}, error) { return struct{}{}, os.RemoveAll(dir) }, func(_ struct{}, err error) {
 		if err != nil {
 			done.call("", fmt.Errorf("%s is uninstalled, but its folder %s could not be removed: %w", rec.Name, dir, err))
