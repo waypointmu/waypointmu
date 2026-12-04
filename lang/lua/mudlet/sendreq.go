@@ -7,6 +7,7 @@ import (
 
 	glua "github.com/itsnotyoutoday/gopher-lua"
 	"github.com/itsnotyoutoday/waypointmu/net"
+	"github.com/itsnotyoutoday/waypointmu/swp/proto"
 )
 
 // What Mudlet's Host::send and cTelnet::sendData do around every command the layer sends (send,
@@ -22,6 +23,9 @@ type sendState struct {
 	allow     bool // Host::mAllowToSendCommand for the command being dispatched
 	depth     int  // sysDataSendRequest dispatches in progress
 	encWarned bool // the encoding warning was posted since the encoding last changed
+	// the profile's command colours (setCommandForegroundColor/BackgroundColor with no window);
+	// nil: Mudlet's defaults, 113,113,0 on black
+	cmdFg, cmdBg *[3]uint8
 }
 
 // hostSend is Host::send: echo, split, aliases (unless dontExpand), sendData.
@@ -34,7 +38,19 @@ func (m *Layer) hostSend(world, cmd string, wantPrint, dontExpand bool) {
 		show = wantPrint
 	}
 	if show {
-		m.echoMain(cmd + "\n")
+		// TConsoleModel::printCommand: the command in the profile's command colours
+		fg, bg := [3]uint8{113, 113, 0}, [3]uint8{0, 0, 0}
+		if m.send.cmdFg != nil {
+			fg = *m.send.cmdFg
+		}
+		if m.send.cmdBg != nil {
+			bg = *m.send.cmdBg
+		}
+		f := m.main.cur
+		fc, bc := proto.RGB(fg[0], fg[1], fg[2]), proto.RGB(bg[0], bg[1], bg[2])
+		f.fg, f.bg = &fc, &bc
+		m.echoCells(m.main, cellsOf(cmd+"\n", f))
+		m.emit()
 	}
 	parts := m.splitCommands(cmd)
 	if len(parts) == 1 && parts[0] == "" {

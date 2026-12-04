@@ -829,30 +829,39 @@ func (m *Layer) installWindows() {
 		return nil
 	}
 	// enableCommandLine, disableCommandLine: cmdline.go
+	const mainAction = "the main command line's action cannot be changed, use an alias to act on what is typed there"
 	m.fn("setCmdLineAction", func(L *glua.LState) int {
-		name := L.CheckString(1)
+		name := strArg(L, "setCmdLineAction", 1, "command line name")
+		if name == "" {
+			return warn(L, false, "command line name cannot be an empty string")
+		}
 		f, ok := L.Get(2).(*glua.LFunction)
 		if !ok {
-			L.RaiseError("setCmdLineAction: bad argument #2 type (function expected, got %s!)", L.Get(2).Type().String())
+			L.RaiseError("setCmdLineAction: bad argument #2 type (function expected, got %s!)", typeName(L, 2))
 		}
 		w := cmdline(name)
-		if w == nil && !isMain(name) {
+		if w == nil {
+			if isMain(name) {
+				return warn(L, false, mainAction)
+			}
 			return warn(L, false, "command line name '%s' not found", name)
 		}
-		if w != nil {
-			w.action = f
-		}
+		w.action = f
 		return pushTrue(L)
 	})
 	m.fn("resetCmdLineAction", func(L *glua.LState) int {
-		name := L.CheckString(1)
+		name := strArg(L, "resetCmdLineAction", 1, "command line name")
+		if name == "" {
+			return warn(L, false, "command line name cannot be an empty string")
+		}
 		w := cmdline(name)
-		if w == nil && !isMain(name) {
+		if w == nil {
+			if isMain(name) {
+				return warn(L, false, mainAction)
+			}
 			return warn(L, false, "command line name '%s' not found", name)
 		}
-		if w != nil {
-			w.action = nil
-		}
+		w.action = nil
 		return pushTrue(L)
 	})
 	m.fn("setCmdLineStyleSheet", func(L *glua.LState) int {
@@ -877,26 +886,50 @@ func (m *Layer) installWindows() {
 	// getCmdLineStyleSheet: cmdline.go
 	cmdColor := func(fn string, bg bool) {
 		m.fn(fn, func(L *glua.LState) int {
+			// TLuaInterpreter::setCommand{Fore,Back}groundColor: each component checked in turn
 			name, s := "main", 1
 			if L.Get(1).Type() == glua.LTString {
-				name, s = L.CheckString(1), 2
+				name, s = L.ToString(1), 2
+			} else if _, ok := L.Get(1).(glua.LNumber); !ok {
+				L.RaiseError("%s: bad argument #1 type (window name as string, or red value 0-255 as number expected, got %s!)", fn, typeName(L, 1))
 			}
-			c, bad, ok := colorArg(L, fn, s)
-			if !ok {
-				return warn(L, false, "invalid color value %d, 0-255 expected", bad)
+			var v [4]int
+			v[3] = 255
+			for i, what := range []string{"red", "green", "blue", "alpha"} {
+				if i == 3 && L.GetTop() < s+3 {
+					break
+				}
+				v[i] = intArg(L, fn, s+i, what+" value 0-255")
+				if v[i] < 0 || v[i] > 255 {
+					return warn(L, false, "%s value %d needs to be between 0-255", what, v[i])
+				}
+			}
+			c := qss.Color{R: uint8(v[0]), G: uint8(v[1]), B: uint8(v[2]), A: uint8(v[3])}
+			if isMain(name) {
+				// the profile's command colours: an echoed command is drawn in them (sendreq.go)
+				rgb := [3]uint8{c.R, c.G, c.B}
+				if bg {
+					m.send.cmdBg = &rgb
+				} else {
+					m.send.cmdFg = &rgb
+				}
+				return pushTrue(L)
 			}
 			w := cmdline(name)
-			if w == nil && !isMain(name) {
-				return warn(L, false, "command line name '%s' not found", name)
-			}
-			if w != nil {
-				if bg {
-					w.cmdBg = &c
-				} else {
-					w.cmdFg = &c
+			if w == nil {
+				if cw := m.win(name); cw != nil && cw.con != nil {
+					w = cw
 				}
-				m.markDirty()
 			}
+			if w == nil {
+				return warn(L, false, "window/label '%s' not found", name)
+			}
+			if bg {
+				w.cmdBg = &c
+			} else {
+				w.cmdFg = &c
+			}
+			m.markDirty()
 			return pushTrue(L)
 		})
 	}

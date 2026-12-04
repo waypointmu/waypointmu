@@ -603,6 +603,34 @@ func (m *Layer) fixStringLib() {
 				continue
 			}
 			v := L.Get(ai)
+			// C's printf writes inf, -inf and nan (INF... for E, F, G); Go's would be +Inf
+			spelled := false
+			if n, isNum := v.(glua.LNumber); isNum && strings.IndexByte("eEfFgG", f[i]) >= 0 {
+				if fv := float64(n); math.IsInf(fv, 0) || math.IsNaN(fv) {
+					word := "inf"
+					switch {
+					case math.IsNaN(fv):
+						word = "nan"
+					case fv < 0:
+						word = "-inf"
+					}
+					if f[i] < 'a' {
+						word = strings.ToUpper(word)
+					}
+					fb := []byte(args[0].(glua.LString))
+					fb[i] = 's'
+					// a precision does not shorten inf or nan: widen it (same length, so the
+					// positions of the later conversions stay put)
+					for k := i - 1; k >= 0 && fb[k] != '%'; k-- {
+						if fb[k] >= '0' && fb[k] <= '9' && strings.LastIndexByte(string(fb[:k+1]), '.') > strings.LastIndexByte(string(fb[:k+1]), '%') {
+							fb[k] = '9'
+						}
+					}
+					args[0] = glua.LString(fb)
+					v = glua.LString(word)
+					spelled = true
+				}
+			}
 			if f[i] == 'q' {
 				// Lua 5.1's %q: \0 as \000, a line break as a backslash-newline, \r as \r
 				fb := []byte(args[0].(glua.LString))
@@ -610,7 +638,7 @@ func (m *Layer) fixStringLib() {
 				args[0] = glua.LString(fb)
 				v = glua.LString(quote51(L.ToStringMeta(v).String()))
 			}
-			if s, isStr := v.(glua.LString); isStr && strings.IndexByte("dixXoceEfgGu", f[i]) >= 0 {
+			if s, isStr := v.(glua.LString); isStr && !spelled && strings.IndexByte("dixXoceEfgGu", f[i]) >= 0 {
 				if n, err := strconv.ParseFloat(strings.TrimSpace(string(s)), 64); err == nil {
 					v = glua.LNumber(n)
 				}

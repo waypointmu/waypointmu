@@ -162,7 +162,7 @@ func (m *Layer) installUserWindows() {
 		}
 		w.title = title
 		if title == "" {
-			w.title = name
+			w.title = m.userWindowTitle(name)
 		}
 		m.markDirty()
 		return pushTrue(L)
@@ -302,4 +302,10 @@ func (m *Layer) installUserWindows() {
 	}
 	zop("raiseWindow", true)
 	zop("lowerWindow", false)
+}
+
+// userWindowTitle is the title Mudlet gives a user window's dock (TMainConsole::setUserWindowTitle
+// with no text): "User window - <profile> - <name>".
+func (m *Layer) userWindowTitle(name string) string {
+	return "User window - " + m.opts.Profile + " - " + name
 }
