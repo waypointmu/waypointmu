@@ -432,6 +432,11 @@ run in the lane with user trust.
 - **wait()/sleep.** Coroutines suspended by `wait`/`sleep` are resumed by the lane's own timers;
   coroutines suspended on a request to main are resumed by the reply message. Nothing in a lane
   blocks its loop.
+  The primitive exists already (03, "Suspending a script"; 16, 5.5): every Lua entry point runs on
+  a coroutine, `lua.Runtime.Suspend` yields it on any awaitable and `Suspension.Resume` resumes it
+  on the loop, with cancellation, `script_max_waits*` limits and `async_only`-style refusals where
+  the stack cannot yield. A lane reuses it unchanged: a request to main is one more awaitable,
+  its reply posted to the lane calls `Resume`.
 - **Watchdog and limits.** One watchdog for the process; budgets per call unchanged (C7: 100 ms soft,
   1 s hard, 5 s aliases and loads, memory per runtime). New per lane: a stopwatch of the lane's
   busy time (`core.StopWatches`), shown in DevTools and `wpmu.stats`, and the lane's queue age. The
