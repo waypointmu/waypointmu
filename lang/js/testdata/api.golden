@@ -1,4 +1,4 @@
-api 13
+api 14
 sync clipboard.set(text)
 sync cmcp.close(reason)
 async cmcp.cmd(verb, args, opts)
@@ -142,6 +142,10 @@ sync ui._raw.workspace.call(tree, method, ...args)
 sync ui._raw.workspace.open(spec, fn)
 sync ui.focus(op, arg)
 async ui.imageInfo(path)
+sync ui.menu.add(spec)
+sync ui.menu.list()
+sync ui.menu.remove(id)
+sync ui.menu.update(id, patch)
 stub ui.notice()
 sync ui.panels()
 globals: setTimeout setInterval clearTimeout clearInterval queueMicrotask console

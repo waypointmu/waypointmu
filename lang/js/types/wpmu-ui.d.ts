@@ -281,3 +281,35 @@ export interface ImageInfo { format: "png" | "jpeg" | "gif" | "svg"; width: numb
 /** Describes an image in the script's own files (wpmu.fs): its format, size in px (an SVG's
  * document size) and frame count (a GIF's frames; 1 for a still image). */
 export function imageInfo(path: string): Promise<ImageInfo>;
+
+// --- menus (docs/design/25-package-scope-activation.md 3.6) ---
+
+/** One menu item a package adds. A world package's items go under Tools > <world> > <package>
+ * (or, with top, its world's own top-level menu, after the app's menus and before Help) and are
+ * shown, and their shortcuts work, only while the world is in front; a client-level extension's
+ * are app menus (ui:client). Append-only: a package names only items it added. */
+export interface MenuItemSpec {
+  /** "Map/Show map": submenus, then the item's name. A separator's path is the menu it goes in. */
+  path: string;
+  onClick?: () => void;
+  /** Refused (the item is added without it, notice says why) when it shadows an app shortcut, an
+   * app-wide command's, another command's or a key binding in effect. */
+  shortcut?: string;
+  /** The world's own top-level menu; not a title of the app's menus or the security UI. */
+  top?: string;
+  tooltip?: string;
+  icon?: string;
+  checked?: boolean;
+  separator?: boolean;
+}
+export interface MenuItem { id: number; name: string; menuPath?: string; top?: string; shortcut?: string; checked?: boolean; enabled: boolean; pending?: boolean; separator?: boolean; world?: string }
+export namespace menu {
+  /** Throws when the package may not add menu items (the commands_* policy says deny) or the spec is
+   * refused (a reserved title, another package's top menu). While the user has not answered the
+   * item exists but is hidden (pending). */
+  function add(spec: MenuItemSpec): { id: number; notice: string };
+  function update(id: number, patch: { name?: string; tooltip?: string; icon?: string; checked?: boolean; enabled?: boolean; shortcut?: string }): { ok: true; notice: string };
+  function remove(id: number): boolean;
+  /** Its own items, pending ones included. */
+  function list(): MenuItem[];
+}

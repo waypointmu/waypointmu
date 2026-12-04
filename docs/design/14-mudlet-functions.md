@@ -353,6 +353,11 @@ h1-h6 a(href) img(alt) tr td pre` and entities; other tags keep their text.
 - **Addon commands** (`addCommand` and 8 more): real, over the world's `wm.CommandSet` (toolbar,
   menu, command palette), each command owned by the package that added it, gated by
   `perm.UICommands` per scope (06, "Addon commands"). Activating one raises `sysCommandClicked`.
+  They are the world's (25 3.6): the menu surface is a world menu item under Tools > <world> >
+  <package>, the toolbar button a world button, both shown only while the world is in front.
+  Inside the world Mudlet's shared model stands (any script may change any command, 25 3.1); a key
+  another command holds is refused naming it, as Mudlet does; one held outside the world (the
+  app's, an app-wide command's) is dropped with a warning.
 - **Test mode.** `pumpEvents` and `rearmLazyGlobals` work only in Mudlet's test mode, as in
   Mudlet: `Options.TestMode` (os.getenv sees `MUDLET_TEST_MODE`) and `Options.Pump`, set by the
   spec harness only; there `wait` and `waitForEvent` advance the harness's clock too. A world's

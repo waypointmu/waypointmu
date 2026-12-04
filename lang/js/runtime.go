@@ -100,6 +100,11 @@ type Options struct {
 	// compiled into a binary). The wpmu-ui library (wpmu-ui.js) provides the public wpmu.ui API;
 	// without it wpmu.ui has only its internal primitives.
 	Libraries func(id string) (fs.FS, bool)
+	// MenuTarget is where a package's wpmu.ui.menu items go and whether it may add them (25 3.6):
+	// its world's commands under the commands_* policy (ui:menu), or the app-wide set for a
+	// client-level extension (ui:client). Nil: a world package's go to its world's window manager
+	// with the policy's default, and extensions have no app menus.
+	MenuTarget func(world string, p perm.Principal) (wm.MenuTarget, bool)
 }
 
 // Runtimes is the JS binding: one runtime per world, one realm per package (decision C5). It is
@@ -257,6 +262,7 @@ type Realm struct {
 	wmSubs     []int                    // JS callbacks for window manager events
 	workspaces map[string]*ui.Workspace // by tree
 	wsSubs     map[string]int           // workspace tree -> JS callback for its events
+	menus      []menuItem               // wpmu.ui.menu items it added (api_menu.go)
 }
 
 // Owner is the realm's principal.
@@ -543,6 +549,7 @@ func (r *Realm) teardown() {
 		}
 	}
 	r.trees = map[string]bool{}
+	r.removeMenus()
 	r.workspaces = map[string]*ui.Workspace{}
 	r.wsSubs = map[string]int{}
 	r.wmSubs = nil

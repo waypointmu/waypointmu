@@ -66,6 +66,8 @@ type Runtime struct {
 	exts    []Extension
 
 	dbg *DebugAgent // the debugger's agent (debug.go), nil when none
+
+	menus []menuRef // wpmu.ui.menu items scripts added (menu.go)
 }
 
 // New creates a Runtime. host must not be nil.
@@ -116,6 +118,7 @@ func (r *Runtime) teardown() {
 	}
 	r.timers = map[int]*timerRec{}
 	r.dropWaits(func(*coState) bool { return true })
+	r.removeMenus("") // menu.go: the functions they run are gone with the state
 	r.rules = nil
 	r.dbs.closeAll() // db.go
 	if r.L != nil {
@@ -277,6 +280,7 @@ func (r *Runtime) Unload(name string) {
 	r.units = kept
 	r.removeOwner(name)
 	r.closeUIOwned(name)
+	r.removeMenus(name)
 	for _, e := range r.exts {
 		if ou, ok := e.(OwnerUnloader); ok {
 			ou.UnloadOwner(name)

@@ -18,6 +18,16 @@ import (
 // head shows them and the user can see whose they are and remove them. Whether a script may add
 // one is Options.CommandPermission (perm.UICommands, per scope). Activating a command raises
 // sysCommandClicked with its id, as Mudlet does.
+//
+// World menus (docs/design/25-package-scope-activation.md 3.4, 3.6): the set is the world's, so a
+// command with the menu surface is a ui:menu item under Tools > <world> > <package> and its toolbar
+// button a world button, both shown only while the world is in front; one answer of the
+// commands_* policy covers both. Inside the world Mudlet's shared model stands (25 3.1: any
+// script of the profile may change or remove any of its commands, as in Mudlet, and Mudlet's specs
+// rely on it); nothing here reaches the app's menus or another world's. A shortcut another
+// command already holds is refused, naming the holder, as Mudlet does; one held outside the world
+// (the app's, an app-wide command's, a key binding) is dropped with a warning and the command is
+// still added.
 
 // commandSet is the world's addon commands: the window manager's, else the layer's own.
 func (m *Layer) commandSet() *wm.CommandSet {
@@ -28,6 +38,7 @@ func (m *Layer) commandSet() *wm.CommandSet {
 	}
 	if m.ownCmds == nil {
 		m.ownCmds = wm.NewCommandSet(nil, func(_ ui.Owner, e ui.Event) { m.UIEvent(e) })
+		m.ownCmds.SetWorld(m.opts.World)
 	}
 	return m.ownCmds
 }
@@ -149,9 +160,17 @@ func (m *Layer) installCommands() {
 		}
 		c.Pending = decision == perm.Ask
 		set = m.commandSet()
-		n, err := set.Add(c)
+		if sc, err := wm.ParseShortcut(c.Shortcut); err == nil && sc != "" {
+			if why := set.HeldInSet(sc); why != "" { // Mudlet refuses a key a command of the profile holds
+				return warn(L, false, "%s", why)
+			}
+		}
+		n, notice, err := set.Append(c)
 		if err != nil {
 			return warn(L, false, "%s", err.Error())
+		}
+		if notice != "" {
+			m.r.Logf(lua.LogWarn, "mudlet", "addCommand: %s", notice)
 		}
 		id = n
 		L.Push(glua.LNumber(id))
