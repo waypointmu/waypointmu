@@ -20,6 +20,7 @@ func TestWrapRejoinsLogicalLines(t *testing.T) {
 		{"日本語のテキストです", 10, 0, 0, []string{"日本語のテ", "キストです"}},
 	} {
 		c := newConsole("t", 0)
+		c.now = func() int64 { return 1_700_000_000_000 } // a clock, as a layer gives its consoles
 		c.wrap, c.indent = tc.width, [2]int{tc.ind, tc.hg}
 		c.appendText(tc.text + "\n")
 		got := c.getLines(0, c.last())

@@ -133,7 +133,7 @@ func (c *console) nowMs() int64 {
 	if c.now != nil {
 		return c.now()
 	}
-	return time.Now().UnixMilli()
+	return 0 // a console made outside a layer (unit tests) has no clock
 }
 
 // setBufferSize is TBuffer::setBufferSize: at least 100 lines; a batch as big as the limit

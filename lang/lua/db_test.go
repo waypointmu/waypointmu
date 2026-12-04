@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//go:build !wpmu_nodb
+//go:build !wpmu_nodb && !(js && wasm)
 
 package lua
 
