@@ -5,6 +5,7 @@ package lua
 import (
 	"io"
 	"reflect"
+	"strconv"
 
 	glua "github.com/yuin/gopher-lua"
 	"github.com/yuin/gopher-lua/ast"
@@ -21,6 +22,11 @@ import (
 // It also coerces a numeric for's start, limit and step from numeric strings, as Lua 5.1's
 // FORPREP does and gopher-lua's does not (Mudlet's speedwalk loops "for i = 1, count" with a
 // count captured as a string): each non-constant one becomes (e + 0).
+//
+// And a multiple assignment whose right side reads a variable the left side assigns (a, b = b,
+// a + b) is evaluated in full before anything is assigned, as Lua does: gopher-lua v1.1.2 assigns
+// a local as soon as its value is computed, so "c, d = nil, c" leaves d nil. Such a statement
+// becomes do local t1, t2 = <right side>; a, b = t1, t2 end.
 func Load(L *glua.LState, r io.Reader, name string) (*glua.LFunction, error) {
 	chunk, err := parse.Parse(r, name)
 	if err != nil {
@@ -35,6 +41,7 @@ func Load(L *glua.LState, r io.Reader, name string) (*glua.LFunction, error) {
 }
 
 var (
+	stmtSliceType  = reflect.TypeOf([]ast.Stmt(nil))
 	genericForType = reflect.TypeOf(&ast.GenericForStmt{})
 	numberForType  = reflect.TypeOf(&ast.NumberForStmt{})
 )
@@ -69,6 +76,13 @@ func padGenericFor(v reflect.Value) {
 		for i := 0; i < v.Len(); i++ {
 			padGenericFor(v.Index(i))
 		}
+		if v.Type() == stmtSliceType {
+			for i := 0; i < v.Len(); i++ {
+				if st, ok := v.Index(i).Interface().(*ast.AssignStmt); ok && assignReadsTarget(st) {
+					v.Index(i).Set(reflect.ValueOf(splitAssign(st)))
+				}
+			}
+		}
 	case reflect.Struct:
 		for i := 0; i < v.NumField(); i++ {
 			if v.Type().Field(i).IsExported() {
@@ -88,4 +102,79 @@ func endsInMulti(exprs []ast.Expr) bool {
 		return true
 	}
 	return false
+}
+
+// assignReadsTarget: a multiple assignment where a name it assigns is read on the right side, or
+// in another target's expression.
+func assignReadsTarget(st *ast.AssignStmt) bool {
+	if len(st.Lhs) < 2 {
+		return false
+	}
+	names := map[string]bool{}
+	for _, e := range st.Lhs {
+		if id, ok := e.(*ast.IdentExpr); ok {
+			names[id.Value] = true
+		}
+	}
+	if len(names) == 0 {
+		return false
+	}
+	found := false
+	var walk func(v reflect.Value)
+	walk = func(v reflect.Value) {
+		if found {
+			return
+		}
+		switch v.Kind() {
+		case reflect.Interface, reflect.Pointer:
+			if v.IsNil() {
+				return
+			}
+			if id, ok := v.Interface().(*ast.IdentExpr); ok && names[id.Value] {
+				found = true
+				return
+			}
+			walk(v.Elem())
+		case reflect.Slice:
+			for i := 0; i < v.Len(); i++ {
+				walk(v.Index(i))
+			}
+		case reflect.Struct:
+			for i := 0; i < v.NumField(); i++ {
+				if v.Type().Field(i).IsExported() {
+					walk(v.Field(i))
+				}
+			}
+		}
+	}
+	for _, e := range st.Rhs {
+		walk(reflect.ValueOf(e))
+	}
+	for _, e := range st.Lhs {
+		if _, ok := e.(*ast.IdentExpr); !ok {
+			walk(reflect.ValueOf(e))
+		}
+	}
+	return found
+}
+
+// splitAssign is do local t1, t2, ... = <rhs>; <lhs> = t1, t2, ... end (one temporary per target).
+func splitAssign(st *ast.AssignStmt) ast.Stmt {
+	temps := make([]string, len(st.Lhs))
+	refs := make([]ast.Expr, len(st.Lhs))
+	for i := range st.Lhs {
+		temps[i] = "(assign " + strconv.Itoa(i+1) + ")" // not a name Lua code can spell
+		id := &ast.IdentExpr{Value: temps[i]}
+		id.SetLine(st.Line())
+		id.SetLastLine(st.LastLine())
+		refs[i] = id
+	}
+	local := &ast.LocalAssignStmt{Names: temps, Exprs: st.Rhs}
+	assign := &ast.AssignStmt{Lhs: st.Lhs, Rhs: refs}
+	do := &ast.DoBlockStmt{Stmts: []ast.Stmt{local, assign}}
+	for _, s := range []ast.Stmt{local, assign, do} {
+		s.SetLine(st.Line())
+		s.SetLastLine(st.LastLine())
+	}
+	return do
 }

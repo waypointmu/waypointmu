@@ -187,6 +187,8 @@ untouched. Found while running the specs; each has a test.
 | `string.format("%x", "255")` formats the string | converts it | Mudlet env's `string.format` converts numeric strings |
 | `loadstring(s)` names the chunk `=(loadstring)` | the source itself | Mudlet env's `loadstring` |
 | `debug.traceback` adds its own frame, another layout | one line per level from the caller | Mudlet env's `debug.traceback` |
+| a multiple assignment assigns a local as soon as its value is computed (`a, b = b, a + b` gives 2, 4; `c, d = nil, c` leaves `d` nil) | every value is computed first | `lua.Load` rewrites such a statement through temporaries (all Lua loading in lang/lua) |
+| compile errors read `<chunk> line:1(column:7) near 'x':   syntax error` | `[string "chunk"]:1: unexpected symbol near 'x'` | `lua.SyntaxError51` for the Mudlet env's `loadstring` and Mudlet's own compiles (tempTimer: "unable to compile ..., reason: Lua syntax error:[string "Timer: N"]:..."); "expected" vs "unexpected symbol" is inferred from the text before the token |
 
 Not fixable without changing gopher-lua: `pairs` visits keys in another order, so code that picks
 among equal candidates by iteration order (`closestColor` on colours with the same RGB) can pick a
@@ -812,7 +814,7 @@ its own docked window.
 ## Inventory
 
 <!-- inventory:begin -->
-663 functions: 97 phase 1, 197 phase 2, 45 with packages, 291 later, 33 never.
+663 functions: 99 phase 1, 197 phase 2, 45 with packages, 289 later, 33 never.
 
 | Function | Mudlet source | Status | Client API it maps to |
 |---|---|---|---|
@@ -825,6 +827,7 @@ its own docked window.
 | `deleteHTTP` | Networking | phase 1 | lua.Runtime.HTTP -> HTTPHost (fetch.Gate: net:<host> asked once per host, https/world http rule, size cap); sysDeleteHttpDone/Error raised after |
 | `deleteLine` | UI | phase 1 | LineEdit.Gag -> trigger.Cursor.Gag |
 | `deleteStopWatch` | MudletObjects | phase 1 | core.Clock |
+| `denyCurrentSend` | core | phase 1 | sysDataSendRequest around every layer send, then lua.World.Send (sendreq.go) |
 | `deselect` | UI | phase 1 | console selection |
 | `disableAlias` | MudletObjects | phase 1 | same |
 | `disableTimer` | MudletObjects | phase 1 | Schedule / cancel |
@@ -886,7 +889,8 @@ its own docked window.
 | `selectCurrentLine` | UI | phase 1 | console selection |
 | `selectSection` | UI | phase 1 | console selection |
 | `selectString` | UI | phase 1 | console selection on the line being dispatched (trigger.Context Cursor) |
-| `send` | core | phase 1 | lua.World.Send (session send, bypasses aliases) |
+| `send` | core | phase 1 | lua.World.Send (session send, bypasses aliases); echo by showSentText on the main console, sysDataSendRequest (sendreq.go) |
+| `sendCmdLine` | core | phase 1 | head.InputLine (lua.InputHost; wpmu.input): sets the main command line (cmdline.go) |
 | `sendGMCP` | Networking | phase 1 | lua.Host GMCPSender.SendGMCP (session GMCP out) |
 | `setBgColor` | UI | phase 1 | proto.Span Bg on the console model -> LineEdit.Spans / Host.Echo |
 | `setBold` | UI | phase 1 | proto.Span B |
@@ -1195,7 +1199,6 @@ its own docked window.
 | `deleteMap` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `deleteMapLabel` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `deleteRoom` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `denyCurrentSend` | core | later | send boundary (AtSend) |
 | `disableMapInfo` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `disableModuleSync` | core | later | pkg.Manager |
 | `enableMapInfo` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -1350,7 +1353,6 @@ its own docked window.
 | `searchRoom` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `searchRoomUserData` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `sendATCP` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
-| `sendCmdLine` | core | later | head input |
 | `sendIrc` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `sendMSDP` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `sendSocket` | core | later | session raw send |

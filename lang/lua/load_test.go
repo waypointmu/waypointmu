@@ -64,3 +64,28 @@ return cmp({"a"}, {"b"}), c`
 		t.Error("syntax error not reported")
 	}
 }
+
+func TestLoadMultipleAssignment(t *testing.T) {
+	src := `
+local a, b = 1, 2
+a, b = b, a + b
+local c, d = 1, 2
+c, d = nil, c
+local t, k = {}, 1
+t[k], k = "x", 2
+local p, q = 1, 2
+local function swap() p, q = q, p end
+swap()
+return a .. b .. tostring(c) .. d .. t[1] .. k .. p .. q`
+	L := glua.NewState()
+	defer L.Close()
+	fn, err := Load(L, strings.NewReader(src), "=test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	L.Push(fn)
+	L.Call(0, 1)
+	if got := L.Get(-1).String(); got != "23nil1x221" {
+		t.Errorf("got %s, want 23nil1x221", got)
+	}
+}
