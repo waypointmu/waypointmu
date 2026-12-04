@@ -15,7 +15,18 @@ func init() {
 		p("role", S),     // accessibility role
 		p("enabled", B),
 		p("anim", O), // renderer-run transitions: {prop: {to, ms, ease}}
+		// the element's right-click menu (docs/design/16-standard-library.md 4.1): items
+		// {label, id, items, enabled, checked}; a pick raises "menu" with the item's id
+		p("menu", L),
 	)
+	// gauge (16 4.1): the window model computes the filled fraction and the fill direction
+	// (horizontal ltr, vertical btt, goofy rtl, batty ttb) and passes the front and back styles
+	if g, ok := catalogue["gauge"]; ok {
+		g.Props = append(g.Props, p("min", N), p("frac", N), PropSpec{Name: "dir", Kind: S, Enum: []string{"ltr", "rtl", "btt", "ttb"}},
+			p("front", O), p("back", O))
+		g.Events = append(g.Events, "click")
+		catalogue["gauge"] = g
+	}
 	// Themed chrome around a screen: elbows, top and bottom bands, a nav column, the LOG pill.
 	def(WidgetSpec{Name: "frame", Group: "container", Container: true, Props: []PropSpec{
 		p("elbows", L), p("top", L), p("bottom", L), p("nav", L), p("log", B), p("expanded", B), p("current", S),

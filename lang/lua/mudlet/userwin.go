@@ -106,6 +106,9 @@ func (m *Layer) installUserWindows() {
 			}
 			m.markDirty()
 		default:
+			if msg := m.nativeRefusal(name); msg != "" {
+				return warn(L, false, "%s", msg)
+			}
 			w = m.newWin(name, kUser, "", 0, 0, 320, 240)
 			w.title = name
 			w.uwSheet = m.ws.profSheet

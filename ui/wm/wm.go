@@ -85,16 +85,20 @@ type Point struct {
 
 // WindowSpec describes a window (13, WindowOptions).
 type WindowSpec struct {
-	ID          string                `json:"id,omitempty"`
-	Title       string                `json:"title,omitempty"`
-	Surface     Surface               `json:"surface,omitempty"`
-	Dock        string                `json:"dock,omitempty"` // left | right | top | bottom
-	TabGroup    string                `json:"tabGroup,omitempty"`
-	Size        Size                  `json:"size,omitzero"`
-	Min         Size                  `json:"min,omitzero"`
-	Max         Size                  `json:"max,omitzero"`
-	At          *Point                `json:"at,omitempty"`
-	Resizable   *bool                 `json:"resizable,omitempty"`
+	ID        string  `json:"id,omitempty"`
+	Title     string  `json:"title,omitempty"`
+	Surface   Surface `json:"surface,omitempty"`
+	Dock      string  `json:"dock,omitempty"` // left | right | top | bottom
+	TabGroup  string  `json:"tabGroup,omitempty"`
+	Size      Size    `json:"size,omitzero"`
+	Min       Size    `json:"min,omitzero"`
+	Max       Size    `json:"max,omitzero"`
+	At        *Point  `json:"at,omitempty"`
+	Resizable *bool   `json:"resizable,omitempty"`
+	Movable   *bool   `json:"movable,omitempty"` // nil: yes (an adjustable's lock clears it)
+	// Chrome is what a front end draws around the window: "" title and edges, "border" edges
+	// only, "title" the title only, "none" nothing (an adjustable's lock styles, 16 4.1).
+	Chrome      string                `json:"chrome,omitempty"`
 	Closable    *bool                 `json:"closable,omitempty"`
 	Minimisable *bool                 `json:"minimisable,omitempty"`
 	Snap        *bool                 `json:"snap,omitempty"`
@@ -140,6 +144,10 @@ type HeadInfo struct {
 	Current  string                    `json:"screen"`
 	Focus    string                    `json:"focus,omitempty"`
 	Supports func(feature string) bool `json:"-"` // display.Supports, for variants
+	// CellW and CellH are the head's cell size in px (a terminal's reported cell size, the
+	// GUI's font metrics); 0 means the nominal 8 x 16. The window model solves px with them.
+	CellW float64 `json:"cellW,omitempty"`
+	CellH float64 `json:"cellH,omitempty"`
 }
 
 // Event is something scripts may follow: a screen switch, focus, theme change, head change or
@@ -193,6 +201,8 @@ type Options struct {
 	// it if the host later calls granted(true) (on the loop). Games never reach it. It takes
 	// precedence over CanFocus for those owners.
 	FocusPolicy func(owner ui.Owner, granted func(bool)) Policy
+	// Layouts keeps owners' saved element layouts (savelayout.go); nil keeps them in memory.
+	Layouts LayoutStore
 }
 
 // UserScripts is the owner the user's own scripts take the focus as: an engine-kind owner, so it
@@ -202,22 +212,24 @@ const UserScripts ui.Owner = "user"
 
 // WM is one world's window manager.
 type WM struct {
-	o        Options
-	windows  map[string]*Window
-	screens  map[string]*Screen
-	order    []string // screen creation order
-	current  string   // the screen shown to heads that have not chosen their own
-	heads    map[string]*HeadInfo
-	z, seq   int
-	themes   map[string]*Theme
-	theme    string
-	player   string // the player's theme choice; wins over a package's
-	state    string
-	data     map[ui.Owner]map[string]ui.Value
-	bindings map[ui.Owner]int
-	cmds     *CommandSet         // addon commands (commands.go), made on first use
-	profiles map[string]*Profile // per head: the user's layout (19 §6)
-	attn     *Attention
+	o          Options
+	windows    map[string]*Window
+	screens    map[string]*Screen
+	order      []string // screen creation order
+	current    string   // the screen shown to heads that have not chosen their own
+	heads      map[string]*HeadInfo
+	z, seq     int
+	themes     map[string]*Theme
+	theme      string
+	player     string // the player's theme choice; wins over a package's
+	state      string
+	data       map[ui.Owner]map[string]ui.Value
+	bindings   map[ui.Owner]int
+	cmds       *CommandSet         // addon commands (commands.go), made on first use
+	profiles   map[string]*Profile // per head: the user's layout (19 §6)
+	attn       *Attention
+	els        *Elements  // the window model's elements (elements.go), made on first use
+	memLayouts memLayouts // owners' saved layouts when Options.Layouts is nil
 }
 
 // New returns a WM with the console window and a "main" screen.
@@ -255,6 +267,9 @@ func New(o Options) (*WM, error) {
 func (w *WM) emit(e Event) {
 	if w.o.Events != nil {
 		w.o.Events(e)
+	}
+	if w.els != nil {
+		w.els.wmEvent(e) // window elements follow what happens to their windows
 	}
 }
 
@@ -889,6 +904,9 @@ func (w *WM) SourcePath(owner ui.Owner, source string) (string, error) {
 // CloseOwner closes every window and frame an owner holds (its package unloaded) and drops its
 // package data.
 func (w *WM) CloseOwner(owner ui.Owner) {
+	if w.els != nil {
+		w.els.DeleteOwner(owner) // its elements (and the windows they were shown in) first
+	}
 	for _, win := range w.Windows(owner) {
 		if win.Owner == owner {
 			_ = w.close(win)

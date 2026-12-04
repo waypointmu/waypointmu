@@ -65,8 +65,9 @@ type Trees struct {
 	next      int
 	subs      map[int]func(Update)
 	subN      int
-	exprs     map[string]*Expr     // parsed computed bindings, by source
-	cmcpExprs map[string]*CMCPExpr // parsed CMCP-dialect bindings ("=cmcp:..."), by source
+	exprs     map[string]*Expr              // parsed computed bindings, by source
+	cmcpExprs map[string]*CMCPExpr          // parsed CMCP-dialect bindings ("=cmcp:..."), by source
+	handlers  map[string]func(Owner, Event) // callback id prefix -> the model that handles it
 }
 
 // NewTrees returns an empty model.
@@ -77,6 +78,20 @@ func NewTrees(opt Options) *Trees {
 
 // Sink is the event sink scripts' callbacks go to (Options.Events; nil when none).
 func (t *Trees) Sink() EventSink { return t.opt.Events }
+
+// Handle sends the callbacks whose id starts with prefix to fn instead of the EventSink: a model
+// that renders its own objects as trees (the window model's elements, "el:") hears its own events
+// whatever language its subscribers are in. fn nil removes it. Called on the loop.
+func (t *Trees) Handle(prefix string, fn func(owner Owner, e Event)) {
+	if t.handlers == nil {
+		t.handlers = map[string]func(Owner, Event){}
+	}
+	if fn == nil {
+		delete(t.handlers, prefix)
+		return
+	}
+	t.handlers[prefix] = fn
+}
 
 // Subscribe registers fn for every update, in order, on the loop. It returns a cancel func.
 func (t *Trees) Subscribe(fn func(Update)) (cancel func()) {
@@ -473,6 +488,14 @@ func (t *Trees) Emit(tree string, node NodeID, ev string, v Value) error {
 			}
 		}
 		t.opt.Commands.RunCommand(ts.Session, ts.Owner, cmd, args)
+	}
+	if a.Callback != "" {
+		for prefix, fn := range t.handlers {
+			if strings.HasPrefix(a.Callback, prefix) {
+				fn(ts.Owner, Event{Tree: tree, Node: node, Name: ev, Value: nv, Session: ts.Session, Callback: a.Callback, Args: a.Args})
+				return nil
+			}
+		}
 	}
 	if a.Callback != "" && t.opt.Events != nil {
 		t.opt.Events.Callback(ts.Owner, Event{Tree: tree, Node: node, Name: ev, Value: nv, Session: ts.Session, Callback: a.Callback, Args: a.Args})

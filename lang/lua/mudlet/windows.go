@@ -212,12 +212,14 @@ func (m *Layer) newWin(name, kind, parent string, x, y, w, h int) *mwin {
 		win.cmdSheet = bornCmdSheet // TCommandLine gives every command line but the main one this sheet
 	}
 	m.ws.wins[name] = win
+	m.claimed(win) // in the world's one element namespace (wpmunames.go)
 	m.markDirty()
 	return win
 }
 
 // deleteWin removes a window and whatever it holds (a user window's or scroll box's children).
 func (m *Layer) deleteWin(w *mwin) {
+	m.released(w.name)
 	delete(m.ws.wins, w.name)
 	for _, c := range m.ws.wins {
 		if c.parent == w.name {
@@ -375,6 +377,9 @@ func (m *Layer) installWindows() {
 				return warn(L, true, "%s", otherKindHolds(old, name))
 			}
 		}
+		if msg := m.nativeRefusal(name); msg != "" {
+			return warn(L, true, "%s", msg)
+		}
 		m.newWin(name, kMini, parent, x, y, w, h)
 		return pushTrue(L)
 	})
@@ -428,6 +433,9 @@ func (m *Layer) installWindows() {
 			}
 			return warn(L, true, "a scroll box, command line or text edit with the name '%s' already exists", name)
 		}
+		if msg := m.nativeRefusal(name); msg != "" {
+			return warn(L, true, "%s", msg)
+		}
 		lw := m.newWin(name, kLabel, parent, x, y, w, h)
 		lw.fillBg, lw.clickthrough = fill, through
 		return pushTrue(L)
@@ -467,6 +475,9 @@ func (m *Layer) installWindows() {
 				}
 				return warn(L, true, "%s", otherKindHolds(old, name))
 			}
+			if msg := m.nativeRefusal(name); msg != "" {
+				return warn(L, true, "%s", msg)
+			}
 			m.newWin(name, kind, parent, x, y, w, h)
 			return pushTrue(L)
 		})
@@ -484,6 +495,9 @@ func (m *Layer) installWindows() {
 				return warn(L, true, "a miniconsole/userwindow with the name '%s' already exists", name)
 			}
 			return warn(L, true, "%s", otherKindHolds(old, name))
+		}
+		if msg := m.nativeRefusal(name); msg != "" {
+			return warn(L, true, "%s", msg)
 		}
 		w := m.newWin(name, kBuffer, "", 0, 0, 0, 0)
 		w.hidden = true

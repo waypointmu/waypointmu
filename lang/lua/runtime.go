@@ -127,6 +127,7 @@ func (r *Runtime) teardown() {
 	r.dropWaits(func(*coState) bool { return true })
 	r.removeMenus("")      // menu.go: the functions they run are gone with the state
 	r.removePkgWatches("") // pkgsettings.go: likewise
+	r.removeElSubs("")     // uiel.go: likewise
 	r.rules = nil
 	r.dbs.closeAll() // db.go
 	if r.L != nil {
@@ -293,6 +294,7 @@ func (r *Runtime) Unload(name string) {
 	r.closeUIOwned(name)
 	r.removeMenus(name)
 	r.removePkgWatches(name)
+	r.removeElSubs(name)
 	for _, e := range r.exts {
 		if ou, ok := e.(OwnerUnloader); ok {
 			ou.UnloadOwner(name)

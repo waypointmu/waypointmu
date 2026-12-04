@@ -51,6 +51,7 @@ func (m *Layer) uiOwner() ui.Owner {
 
 // closeUI closes the windows the layer opened (Close, Reload).
 func (m *Layer) closeUI() {
+	m.releaseAll()
 	if m.us.wm != nil {
 		for id := range m.us.trees {
 			_ = m.us.wm.Op(m.uiOwner(), id, "close", nil)

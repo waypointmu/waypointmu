@@ -116,6 +116,10 @@ func cloneLayout(l Layout) Layout {
 	return c
 }
 
+// Norm converts v to its JSON shape (numbers to float64, typed slices and maps to []any and
+// map[string]any), as props and data are kept.
+func Norm(v Value) (Value, error) { return normValue(v) }
+
 // normValue converts v to its JSON shape (numbers to float64, typed slices and maps to
 // []any and map[string]any) so values compare and serialise the same everywhere.
 func normValue(v Value) (Value, error) {

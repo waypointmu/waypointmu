@@ -340,9 +340,15 @@ func (s *solver) placeAbs(c *Node, px0, py0, pw, ph float64) error {
 	w, h := pw-x, ph-y
 	if !ls[2].IsZero() && !ls[2].Auto {
 		w = s.hx(ls[2], pw)
+		if ls[2].FromEnd { // "-20px": ends that far before the parent's far edge (Geyser)
+			w = pw - x + w
+		}
 	}
 	if !ls[3].IsZero() && !ls[3].Auto {
 		h = s.vy(ls[3], ph)
+		if ls[3].FromEnd {
+			h = ph - y + h
+		}
 	}
 	w, h = s.clamp(l, w, h, pw, ph)
 	return s.place(c, px0+x, py0+y, w, h)
