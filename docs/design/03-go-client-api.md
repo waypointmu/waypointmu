@@ -1532,7 +1532,7 @@ func (Info) Animated() bool
 
 Script names: `wpmu.ui.imageInfo(data)` in Lua (the image's bytes; answers `{format, width,
 height, frames}` or nil and a message) and `wpmu.ui.imageInfo(path)` in JS (a path in the
-script's own files, `wpmu.fs`; a promise of `ImageInfo`, `types/wpmu-ui.d.ts`). TF has no images.
+script's own files, `wpmu.fs`; a promise of `ImageInfo`, `types/wpmu-ui.d.ts`; APIVersion 10). TF has no images.
 
 `ui/qss` edits Qt style sheets and label rich text as text, so a sheet stays what its author wrote
 except for the declaration changed: `WithBackgroundColor(sheet, c)` writes or replaces
