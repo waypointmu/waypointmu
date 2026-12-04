@@ -117,7 +117,8 @@ type Runtimes struct {
 	eng    engine
 	worlds map[string]*Runtime
 	bus    EventBus
-	g      *fetch.Gate // wpmu.http (gate)
+	g      *fetch.Gate    // wpmu.http (gate)
+	cs     *core.Contexts // execution contexts (context.go); nil: none
 }
 
 // gate is the binding's fetch.Gate: net:<host> asked once per host, the request on a worker.
@@ -166,7 +167,8 @@ type Runtime struct {
 	rs     *Runtimes
 	world  string
 	realms map[string]*Realm
-	dbg    *DebugAgent // the debugger's agent (debug.go), nil when none
+	dbg    *DebugAgent   // the debugger's agent (debug.go), nil when none
+	ctx    *core.Context // the world's execution context (context.go), nil when none
 }
 
 // World returns the runtime of a world, creating it.
@@ -174,6 +176,7 @@ func (rs *Runtimes) World(name string) *Runtime {
 	rt := rs.worlds[name]
 	if rt == nil {
 		rt = &Runtime{rs: rs, world: name, realms: map[string]*Realm{}}
+		rs.openContext(rt)
 		rs.worlds[name] = rt
 	}
 	return rt
@@ -209,6 +212,7 @@ func (rt *Runtime) Close() {
 		rt.realms[id].Close()
 	}
 	delete(rt.rs.worlds, rt.world)
+	rt.releaseContext()
 }
 
 // Close closes every runtime.
@@ -575,6 +579,7 @@ func (r *Realm) call(kind callKind, name string, fn func() error) error {
 	if r.off {
 		return ErrDisabled
 	}
+	defer r.rt.enter().Exit()
 	if r.depth > 0 {
 		return fn()
 	}

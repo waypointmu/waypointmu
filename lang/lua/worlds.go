@@ -18,6 +18,9 @@ type Worlds struct {
 	m        map[string]*Runtime
 	global   core.ScriptLimits            // the user's settings (zero fields: defaults)
 	override map[string]core.ScriptLimits // per-world overrides (zero fields: inherit)
+
+	cs       *core.Contexts // execution contexts (context.go); nil: none
+	confined func(world, owner string) bool
 }
 
 // NewWorlds returns an empty set. host gives the Host for a world's runtime; opts apply to all.
@@ -63,6 +66,7 @@ func (w *Worlds) Get(world string) *Runtime {
 	o := w.opts
 	o.Script = w.Limits(world)
 	r := New(w.host(world), o)
+	w.openContext(world, r)
 	w.m[world] = r
 	return r
 }
@@ -87,6 +91,7 @@ func (w *Worlds) Names() []string {
 func (w *Worlds) Close(world string) {
 	if r, ok := w.m[world]; ok {
 		r.Close()
+		w.releaseContext(r)
 		delete(w.m, world)
 	}
 }

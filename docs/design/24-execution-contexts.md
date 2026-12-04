@@ -2,8 +2,8 @@
 
 Status: design approved by the owner 2026-12-03 (it replaces the design study "World lanes",
 formerly `24-world-lanes.md`). It amends 02-concurrency.md ("One loop per process"), 16 section
-5.2 ("All three languages run on the engine loop") and 17-devtools.md (phases 4 and 5). Phase P1
-is being built; P2 and P3 follow, each landed and reported before the next.
+5.2 ("All three languages run on the engine loop") and 17-devtools.md (phases 4 and 5). P1 is
+built; P2's engine side is built (section 6.1, as built); P3 follows.
 
 **The model, as in a web browser.** The engine's main loop becomes the *browser process*: it runs
 **no script code**. It owns the sessions (sockets, telnet, MCCP, MXP and ANSI decoding, GMCP and
@@ -441,6 +441,78 @@ for that world, Console evaluation on the host, the host's contexts and breakpoi
 | **P1** | `waypointmu/debug` (protocol, router, registry, breakpoints, logpoints, tracing, stop-script); the gopher-lua hook with `HookYield`; the gtfparser hook (new gtfparser version); JS engine-boundary tracing and source instrumentation for logpoints; `Watchdog.Running` and `Call.Stop`; ext.head feature `devtools` and the client-side routing; DevTools context list, Sources with gutter, paused view, trace view, stop button, in both clients; remote Network, Events and Console for a host's worlds. All on today's single loop: Lua pauses where suspendable, everything else logs (3.4). Instruments of 2.8 | protocol unit tests; remote DevTools end to end (a headless wpmu host plus an attached client engine, against the Evennia test game); TF trace; stop-script; logpoints; permissions (a game package cannot debug); compat 78/2/0; `-race` on touched packages; Mudlet spec not regressed |
 | **P2** | `core.Context`, `ContextHandle`, `MainPort`, the message types, mirrors, `ctxcheck`. Re-plumb wpmu's `internal/client` and the GUI's engine so every engine <-> script call goes through context boundaries (the line pipeline of 2.1, the TF Host as posts, sends, UI patches, queries), **still on one goroutine** (`contexts=inline`): behaviour identical | compat 78/2/0; all tests; corpus unchanged |
 | **P3** | Contexts on their own goroutines, one kind at a time: **world contexts** first, then **global extensions**, then **TF**; each kind behind a setting (`contexts_threads=world,ext,tf`) until measured. Blocking breakpoints everywhere (the debugger pump); restart and safe mode (2.7) | compat in both modes; `-race -tags ctxcheck`; deadlock tests with a fake clock; the measurements of 2.8 for each kind. If a kind proves too risky, stop and report with measurements and a recommendation |
+
+### 6.1 P2 as built (engine, 2026-12-04)
+
+Built in the engine (`waypointmu`), all inline (`contexts=inline`): every context shares the main
+loop's goroutine and its work runs where it is called, so behaviour is unchanged.
+
+- **`core.Contexts`** (`core/context.go`): main's registry. `Open(kind, name)` / `Release`
+  (reference-counted: a world's Lua state and JS realms share one world context), `Get`, `World`,
+  `List`, `Watch`, `Handle` (main's handle: post only), `Current`. Kinds `tf`, `extension`,
+  `user`, `world` with ranks 0, 1, 1, 2; ids as the debug protocol's (`debug.ContextID` now
+  delegates to `core.ContextID`). Each context posts under its own `Source` (from
+  `ContextSourceBase`), so its posts keep their order. `ContextsThreads` is refused with
+  `ErrThreadsNotBuilt`.
+- **`core.Context`**: `Enter().Exit()` around every call into an interpreter (nesting-aware; sets
+  `Loop.CurrentContext`), `Run`, `Post`, `Dispatch` (inline: run now; threads: post), `Handle(target)`
+  for synchronous waits, granted only towards a higher rank. Accounting for 2.8: runs, busy time,
+  longest run, posts, longest queue age (`State()`, a frozen `ContextState`, readable anywhere).
+- **`ContextHandle.Query` / `Call`**: deadlines 50 ms / 100 ms (`ContextsOptions`); main's handle
+  answers `ErrContextWait`; a lower or equal rank is refused; inline, `fn` runs at once (the
+  deadline is checked before it starts); across loops (P3) it goes through `Loop.Do` with the
+  deadline (`ErrQueryTimeout`).
+- **`core.MainPort`** (`core/mainport.go`), each context's only way to main: `Post`, `Send(world,
+  fn)`, `PostTo(id, fn)`, `Request(fn, reply)` (5 s deadline, `ErrRequestTimeout`, exactly one
+  reply), `Handle(id)`, and `Do`, which always answers `ErrContextWait`. **The world check**:
+  `CheckWorld(world)` / `CheckContext(id)` refuse, for a world context, any world but its own
+  (`""` and the same name ignoring case, or `ContextsOptions.SameWorld`) with `ErrOtherWorld`;
+  world A to world B's context is refused. Inline, the port delivers synchronously, so effects keep
+  today's order.
+- **Mirrors** (`core/mirror.go`): `Mirror[T]` (publish a frozen value, load anywhere, version) and
+  `WorldMirrors` of `WorldState` (world, seq, connected, prompt, frozen GMCP, last input and
+  receive times).
+- **The line pipeline of 2.1** (`core/lineseq.go`): `LineSequencer` with `LineStages` (`PreMatch`
+  on main, `TF` in the TF context, `World` in the world context on a hit, `Commit` on main). A
+  world's next line starts only after the previous one committed; worlds interleave; stages
+  answer through `done` (inline answers loop rather than recurse; a 100,000-line burst runs flat);
+  per-world `LineStats` (lines, hits, latency, wait behind earlier lines). The messages `Line`,
+  `TFVerdict`, `Dispatch`, `Final`, `Committed` are the stages of one `LineJob`; TF's and the
+  world's verdicts are carried in the client's own types (`LineJob.TF`, `LineJob.Final`).
+- **`ctxcheck`** (`-tags ctxcheck`, `core/ctxcheck*.go`): `Context.Enter` from a context into a
+  context of the same or a lower rank panics; `Loop.Do` from inside a context on that loop answers
+  `ErrContextWait`; `core.Owned` (`Own`, `CheckOwner`) panics when another context uses an owned
+  value (the Lua runtime checks it at every call).
+- **Bindings**: `lua.Worlds.SetContexts(cs, confined)` gives each world's runtime its world context
+  (`user` for world `""`), opened with the runtime and released when it closes;
+  `lua.Runtime.SetContext`. Every Lua run (including resumed waits) is entered in the context.
+  `wpmu.send`, `wpmu.echo` and `wpmu.tf` naming a world go through the port's world check for
+  owners `confined(world, owner)` says are confined (answering `nil, err`); nil confines no one, so
+  user scripts loaded into a world's state keep reaching other worlds (doc 25 F supplies
+  `confined` from activations). `js.Runtimes.SetContexts(cs)`: each world's realms run in the
+  same world context (a realm names no other world, so the JS binding has nothing to check).
+  `debug.Options.Contexts` lets the debugger report a context running from its accounting.
+- **Cost**: `Context.Run` inline is about 160 ns per call, no allocation (Apple M4,
+  `BenchmarkContextRun`); a runtime without contexts pays one nil check per call.
+
+**Not yet done for P2** (it lives in the clients, which import the engine by tag): wpmu's
+`internal/client` and the GUI's `internal/engine` still call TF, Lua and JS directly. To finish
+P2 they open the TF context and call `SetContexts`, run `processLine` through a `LineSequencer`
+(TF's `ProcessText`/`CheckWatch` as the `TF` stage, `DispatchLine` as the `World` stage, display as
+`Commit`), publish `WorldState` per world, route TF's `Host` callbacks through TF's port, pass
+`debug.Options.Contexts`, and give each global extension its own `ext:` context (today a global
+extension runs in the context of the runtime that loads it). `make compat` 78/2/0 is checked then.
+
+**What P3 still needs.** `ContextsThreads`: a loop and goroutine per context, one kind at a time
+behind `contexts_threads=world,ext,tf`; `Open` to start the context's loop, `Release` to stop it;
+the port's posting paths and `Request` deadline (written, exercised only by tests until then);
+`Query` across loops (written, through `Loop.Do`); ctxcheck's `Loop.Do` rule for a context on its
+own goroutine (today it sees only contexts on the same loop); the debugger pump and blocking
+breakpoints everywhere (3.4); restart and safe mode (2.7) with `recover` per context step; the
+match-only published matcher set for pre-matching (`PreMatch` is a hook; inline clients may answer
+hit always); frozen GMCP by structural sharing; UI subtree ownership with `UIPatch`es and the
+port's UI-path check; deadlock tests with a fake clock, `-race -tags ctxcheck`, and the
+measurements S1 to S5 per kind.
 
 ---
 

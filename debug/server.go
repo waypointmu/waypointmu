@@ -44,6 +44,9 @@ type Options struct {
 	Hub *devtools.Hub
 	// Watchdog serves Debugger.stopScript (may be nil).
 	Watchdog *core.Watchdog
+	// Contexts is the engine's execution contexts (24 P2), whose accounting says which context
+	// is running now (may be nil: the watchdog's calls in flight say it).
+	Contexts *core.Contexts
 	// Policy is the host's devtools_remote setting, read at each Connect (nil: off).
 	Policy func() Policy
 	// MaxTrace bounds one trace (default 50000 events).
@@ -265,6 +268,11 @@ func (s *Server) contextInfo(ctx string) ContextInfo {
 	s.mu.Unlock()
 	if ci.State == StateIdle && s.o.Watchdog != nil && len(s.o.Watchdog.Running(ctx)) > 0 {
 		ci.State = StateRunning
+	}
+	if ci.State == StateIdle && s.o.Contexts != nil {
+		if c, ok := s.o.Contexts.Get(ctx); ok && c.State().Running {
+			ci.State = StateRunning
+		}
 	}
 	return ci
 }

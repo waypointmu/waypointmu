@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"strings"
 
+	"github.com/itsnotyoutoday/waypointmu/core"
 	"github.com/itsnotyoutoday/waypointmu/devtools"
 )
 
@@ -58,16 +59,17 @@ const (
 	StateStopped = "stopped"
 )
 
-// ContextID is the id of a world's context.
+// ContextID is the id of a world's context ("user" for world "", the user's global scripts): the
+// ids of core.Contexts.
 func ContextID(world string) string {
 	if world == "" {
-		return "user"
+		return core.ContextID(core.KindUser, "")
 	}
-	return "world:" + world
+	return core.ContextID(core.KindWorld, world)
 }
 
 // ExtensionContextID is the id of a global extension's context.
-func ExtensionContextID(pkg string) string { return "ext:" + pkg }
+func ExtensionContextID(pkg string) string { return core.ContextID(core.KindExtension, pkg) }
 
 // ParseContextID splits a context id into its kind and name.
 func ParseContextID(id string) (kind, name string) {

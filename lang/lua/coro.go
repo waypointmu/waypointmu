@@ -297,6 +297,7 @@ func (r *Runtime) release(th *glua.LState) {
 // watchdog, and handles how it stops: finished, failed, or waiting.
 func (r *Runtime) run(s *coState, fn *glua.LFunction, args []glua.LValue, nret int) (ret glua.LValue, err error) {
 	ret = glua.LNil
+	defer r.enterContext().Exit()
 	b := newBudget(r.opts)
 	if r.opts.Watchdog != nil {
 		var hold atomic.Pointer[core.Call]

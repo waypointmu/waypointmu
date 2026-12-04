@@ -51,7 +51,11 @@ func (r *Runtime) buildAPI(so *scriptEnv) *glua.LTable {
 		if !r.cur.live {
 			return suppressed(L)
 		}
-		if err := r.host.Send(worldArg(L, 2), text); err != nil {
+		w := worldArg(L, 2)
+		if err := r.checkTarget(w); err != nil {
+			return fail(L, err)
+		}
+		if err := r.host.Send(w, text); err != nil {
 			return fail(L, err)
 		}
 		L.Push(glua.LTrue)
@@ -65,7 +69,11 @@ func (r *Runtime) buildAPI(so *scriptEnv) *glua.LTable {
 		if !r.cur.live {
 			return suppressed(L)
 		}
-		r.host.Echo(worldArg(L, 2), spans)
+		w := worldArg(L, 2)
+		if err := r.checkTarget(w); err != nil {
+			return fail(L, err)
+		}
+		r.host.Echo(w, spans)
 		L.Push(glua.LTrue)
 		return 1
 	})
@@ -106,7 +114,11 @@ func (r *Runtime) buildAPI(so *scriptEnv) *glua.LTable {
 		if !r.cur.live {
 			return suppressed(L)
 		}
-		if err := r.host.RunTF(worldArg(L, 2), code); err != nil {
+		w := worldArg(L, 2)
+		if err := r.checkTarget(w); err != nil {
+			return fail(L, err)
+		}
+		if err := r.host.RunTF(w, code); err != nil {
 			return fail(L, err)
 		}
 		L.Push(glua.LTrue)

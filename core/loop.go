@@ -6,6 +6,7 @@ import (
 	"container/heap"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"sync"
 	"sync/atomic"
@@ -63,6 +64,8 @@ type Loop struct {
 
 	workers *workerPools
 	watch   *Watchdog
+
+	cur *Context // the context running on the loop now (Context.Enter); only the loop goroutine touches it
 }
 
 // NewLoop starts nothing; Run does (worker pools start here, unless InlineWorkers).
@@ -102,6 +105,10 @@ func (l *Loop) Clock() Clock { return l.clock }
 // Watchdog returns the loop's call watchdog.
 func (l *Loop) Watchdog() *Watchdog { return l.watch }
 
+// CurrentContext is the execution context running on the loop now (nil: none, main itself). Call
+// it on the loop goroutine.
+func (l *Loop) CurrentContext() *Context { return l.cur }
+
 // OnLoop reports whether the caller is the loop goroutine.
 func (l *Loop) OnLoop() bool {
 	o := l.owner.Load()
@@ -130,8 +137,14 @@ func (l *Loop) signal() {
 
 // Do runs fn on the loop and waits for it, or for ctx. Called on the loop, it runs fn inline.
 // If ctx ends before fn has started, fn is skipped; once started it runs to completion.
+//
+// With -tags ctxcheck, Do on the loop from inside a context (a context waiting on main) returns
+// ErrContextWait (24 section 2.4).
 func (l *Loop) Do(ctx context.Context, fn func()) error {
 	if l.OnLoop() {
+		if CtxCheck && l.cur != nil {
+			return fmt.Errorf("%w: %s called Loop.Do", ErrContextWait, l.cur.id)
+		}
 		fn()
 		return nil
 	}

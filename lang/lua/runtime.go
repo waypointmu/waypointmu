@@ -68,6 +68,11 @@ type Runtime struct {
 	dbg *DebugAgent // the debugger's agent (debug.go), nil when none
 
 	menus []menuRef // wpmu.ui.menu items scripts added (menu.go)
+
+	// the execution context (context.go); nil without one
+	ctx      *core.Context
+	confined func(owner string) bool
+	owned    core.Owned
 }
 
 // New creates a Runtime. host must not be nil.
