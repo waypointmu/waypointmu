@@ -140,6 +140,10 @@ type HeadInfo struct {
 	Current  string                    `json:"screen"`
 	Focus    string                    `json:"focus,omitempty"`
 	Supports func(feature string) bool `json:"-"` // display.Supports, for variants
+	// CellW and CellH are the head's cell size in px (a terminal's reported cell size, the
+	// GUI's font metrics); 0 means the nominal 8 x 16. The window model solves px with them.
+	CellW float64 `json:"cellW,omitempty"`
+	CellH float64 `json:"cellH,omitempty"`
 }
 
 // Event is something scripts may follow: a screen switch, focus, theme change, head change or
@@ -218,6 +222,7 @@ type WM struct {
 	cmds     *CommandSet         // addon commands (commands.go), made on first use
 	profiles map[string]*Profile // per head: the user's layout (19 §6)
 	attn     *Attention
+	els      *Elements // the window model's elements (elements.go), made on first use
 }
 
 // New returns a WM with the console window and a "main" screen.
@@ -889,6 +894,9 @@ func (w *WM) SourcePath(owner ui.Owner, source string) (string, error) {
 // CloseOwner closes every window and frame an owner holds (its package unloaded) and drops its
 // package data.
 func (w *WM) CloseOwner(owner ui.Owner) {
+	if w.els != nil {
+		w.els.DeleteOwner(owner) // its elements (and the windows they were shown in) first
+	}
 	for _, win := range w.Windows(owner) {
 		if win.Owner == owner {
 			_ = w.close(win)
