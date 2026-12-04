@@ -60,9 +60,9 @@ pass	AddonCommand_spec.lua	addon commands the pulse refuses a command that has n
 fail	Alias_spec.lua	Alias processing captures across a multi-byte character keeps collecting captures past a multi-byte character
 pass	Alias_spec.lua	Alias processing captures across a multi-byte character finds the same matches around a multi-byte character as around a plain one
 fail	Alias_spec.lua	Alias processing a pattern starting with (*NO_JIT) still matches
-fail	Alias_spec.lua	Alias processing runaway recursion stops an alias that keeps expanding into itself
-fail	Alias_spec.lua	Alias processing runaway recursion stops an alias that expands into itself more than once per run
-fail	Alias_spec.lua	Alias processing runaway recursion still sends what another alias on the same command expands after a runaway is stopped
+pass	Alias_spec.lua	Alias processing runaway recursion stops an alias that keeps expanding into itself
+pass	Alias_spec.lua	Alias processing runaway recursion stops an alias that expands into itself more than once per run
+pass	Alias_spec.lua	Alias processing runaway recursion still sends what another alias on the same command expands after a runaway is stopped
 pass	Alias_spec.lua	Alias processing runaway recursion stops an alias whose command matches itself
 pass	Alias_spec.lua	Alias processing nested processing should not crash when inner alias kills itself during nested expandAlias
 pass	Alias_spec.lua	Alias processing nested processing should handle double-nested alias processing with cleanup
@@ -92,7 +92,7 @@ pass	Alias_spec.lua	Alias processing state across a nested expandAlias command a
 pass	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() gives a trigger with a script of text that an alias fed the command the trigger expanded
 fail	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() gives the exit weight filter that an alias's getPath() runs the command it expanded
 pass	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() leaves an alias that fed a trigger with a command field the last command expanded
-fail	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() leaves a handler of the send an alias's expandAlias() makes the last command expanded
+pass	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() leaves a handler of the send an alias's expandAlias() makes the last command expanded
 fail	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() gives an alias with a script of text its own command back
 fail	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() gives an event handler that an alias raises after its own expansion the alias's command
 fail	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() gives an alias with a command field, run by an alias's expansion, the last command expanded
@@ -106,8 +106,8 @@ pass	Alias_spec.lua	Alias processing state across a nested expandAlias command a
 fail	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() gives a multi-line trigger that an alias fed the command the trigger expanded
 fail	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() gives an expiring multi-line trigger that an alias fed the command the trigger expanded
 pass	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() leaves command holding what a script an alias set off set it to after expanding
-fail	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() leaves command holding the last command expanded after an alias's empty expansion
-fail	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() leaves command holding what an alias set it to before an empty expansion
+pass	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() leaves command holding the last command expanded after an alias's empty expansion
+pass	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() leaves command holding what an alias set it to before an empty expansion
 fail	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() leaves command holding the last command expanded once the alias pass is over
 pass	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() leaves command holding the last of several commands an alias expanded
 pass	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() leaves command holding the alias's own command when the alias expands that last
@@ -1886,7 +1886,7 @@ pass	GeyserContainer_spec.lua	Tests functionality of Geyser.Container Geyser.cal
 pass	GeyserContainer_spec.lua	Tests functionality of Geyser.Container Geyser.calc_constraints/set_constraints lays an added element out through Geyser.set_constraints
 pass	GeyserContainer_spec.lua	Tests functionality of Geyser.Container Geyser.calc_constraints/set_constraints resolves percentages through two levels of nesting
 pass	GeyserContainer_spec.lua	Tests functionality of Geyser.Container Geyser.calc_constraints/set_constraints resolves a percentage that takes no share of its container
-fail	GeyserContainer_spec.lua	Tests functionality of Geyser.Container Geyser.calc_constraints/set_constraints gives a size of 0%-0 as 0, not -0
+pass	GeyserContainer_spec.lua	Tests functionality of Geyser.Container Geyser.calc_constraints/set_constraints gives a size of 0%-0 as 0, not -0
 pass	GeyserContainer_spec.lua	Tests functionality of Geyser.Container Geyser.calc_constraints/set_constraints when a window is laid out again keeps the getters of a window whose constraints have not changed
 pass	GeyserContainer_spec.lua	Tests functionality of Geyser.Container Geyser.calc_constraints/set_constraints when a window is laid out again re-resolves a constraint assigned to the window directly
 pass	GeyserContainer_spec.lua	Tests functionality of Geyser.Container Geyser.calc_constraints/set_constraints when a window is laid out again rewrites a number constraint as pixels every time
@@ -4573,8 +4573,8 @@ fail	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creator
 pass	MudletObjectsApi_spec.lua	Mudlet object API edges tempButtonToolbar and tempButton refusals tempButton creates nothing on a toolbar that does not exist
 pass	MudletObjectsApi_spec.lua	Mudlet object API edges tempButtonToolbar and tempButton refusals tempButtonToolbar and tempButton refuse a name already in use
 pass	MudletObjectsApi_spec.lua	Mudlet object API edges tempButtonToolbar and tempButton refusals reject non-string names
-fail	MudletObjectsApi_spec.lua	Mudlet object API edges raiseEvent argument types passes a function argument through to the handler as a callable
-fail	MudletObjectsApi_spec.lua	Mudlet object API edges raiseEvent argument types rejects an argument of a type an event cannot carry
+pass	MudletObjectsApi_spec.lua	Mudlet object API edges raiseEvent argument types passes a function argument through to the handler as a callable
+pass	MudletObjectsApi_spec.lua	Mudlet object API edges raiseEvent argument types rejects an argument of a type an event cannot carry
 pass	MudletObjectsApi_spec.lua	Mudlet object API edges stopwatch argument handling each stopwatch function rejects a first argument that is neither number nor string
 pass	MudletObjectsApi_spec.lua	Mudlet object API edges stopwatch argument handling functions resolving a name report one that does not exist
 pass	MudletObjectsApi_spec.lua	Mudlet object API edges stopwatch argument handling getStopWatchTime of an empty name reports that there is no unnamed stopwatch
@@ -4686,8 +4686,8 @@ pass	Networking_spec.lua	Downloads and HTTP verbs against the local fixture serv
 pass	Networking_spec.lua	Downloads and HTTP verbs against the local fixture server deleteHTTP raises sysDeleteHttpError when the endpoint refuses the verb
 pass	Networking_spec.lua	Downloads and HTTP verbs against the local fixture server customHTTP sends the verb it was given and echoes it back in sysCustomHttpDone
 pass	Networking_spec.lua	Downloads and HTTP verbs against the local fixture server customHTTP raises sysCustomHttpError naming the verb when the endpoint refuses it
-fail	Networking_spec.lua	openUrl validates its argument without launching anything raises a Lua error when the url is missing
-fail	Networking_spec.lua	openUrl validates its argument without launching anything raises a Lua error when the url is not a string
+pass	Networking_spec.lua	openUrl validates its argument without launching anything raises a Lua error when the url is missing
+pass	Networking_spec.lua	openUrl validates its argument without launching anything raises a Lua error when the url is not a string
 fail	Networking_spec.lua	MMCP chat commands report the absence of a session chatAll returns nil with no peers
 fail	Networking_spec.lua	MMCP chat commands report the absence of a session emoteAll returns nil with no peers
 fail	Networking_spec.lua	MMCP chat commands report the absence of a session chatGroup returns nil with no peers
@@ -5993,7 +5993,7 @@ pass	TBufferEncoding_spec.lua	Tests changing from one double byte encoding to an
 pass	TBufferEncoding_spec.lua	Tests changing from one double byte encoding to another does not pair a byte from the old encoding with one in the new when the request has no IAC SE
 pass	TBufferEncoding_spec.lua	Tests changing from one double byte encoding to another acts on a CHARSET request after a trigger on the text ahead of it feeds more
 pass	TBufferEncoding_spec.lua	Tests changing from one double byte encoding to another does not pair a byte from the old encoding with one in the new when a script's protocol handler changes it
-fail	TBufferEncoding_spec.lua	Tests changing from one double byte encoding to another does not pair a byte from the old encoding with one in the new when a replay changes it
+pass	TBufferEncoding_spec.lua	Tests changing from one double byte encoding to another does not pair a byte from the old encoding with one in the new when a replay changes it
 pass	TBufferEncoding_spec.lua	Tests a UTF-8 sequence cut short by a byte that cannot continue it keeps the ASCII byte that cuts a sequence short
 pass	TBufferEncoding_spec.lua	Tests a UTF-8 sequence cut short by a byte that cannot continue it decodes a character whose lead byte cuts a sequence short
 pass	TBufferEncoding_spec.lua	Tests a UTF-8 sequence cut short by a byte that cannot continue it keeps a line ending that cuts a sequence short
@@ -6643,11 +6643,11 @@ fail	Trigger_spec.lua	Trigger processing a fire that runs no script still hands 
 fail	Trigger_spec.lua	Trigger processing a fire that runs no script still hands the captures of every line of a multiline match to a filter child
 fail	Trigger_spec.lua	Trigger processing a fire that runs no script leaves the matches table as the last script left it
 pass	Trigger_spec.lua	Trigger processing temporary trigger argument validation tempTrigger rejects a non-string, non-function body
-fail	Trigger_spec.lua	Trigger processing temporary trigger argument validation tempTrigger rejects an expiration count below one
-fail	Trigger_spec.lua	Trigger processing temporary trigger argument validation tempTrigger rejects a non-number, non-nil expiration count
+pass	Trigger_spec.lua	Trigger processing temporary trigger argument validation tempTrigger rejects an expiration count below one
+pass	Trigger_spec.lua	Trigger processing temporary trigger argument validation tempTrigger rejects a non-number, non-nil expiration count
 pass	Trigger_spec.lua	Trigger processing temporary trigger argument validation tempRegexTrigger rejects a non-string, non-function body
 pass	Trigger_spec.lua	Trigger processing temporary trigger argument validation tempExactMatchTrigger rejects a non-string, non-function body
-fail	Trigger_spec.lua	Trigger processing temporary trigger argument validation tempBeginOfLineTrigger rejects a non-number, non-nil expiration count
+pass	Trigger_spec.lua	Trigger processing temporary trigger argument validation tempBeginOfLineTrigger rejects a non-number, non-nil expiration count
 pass	Trigger_spec.lua	Trigger processing temporary trigger expiration a trigger with expiration count N fires exactly N times
 pass	Trigger_spec.lua	Trigger processing temporary trigger expiration expires on schedule when fed by a call that has arguments on the Lua stack
 fail	Trigger_spec.lua	Trigger processing temporary trigger expiration renews the expiry count while the script returns true
@@ -6710,8 +6710,8 @@ fail	Trigger_spec.lua	Trigger processing colour pattern triggers matches the col
 fail	Trigger_spec.lua	Trigger processing colour pattern triggers never fires when both colours are set to ignore
 fail	Trigger_spec.lua	Trigger processing colour pattern triggers switches off a trigger whose colour pattern names no ANSI colour
 fail	Trigger_spec.lua	Trigger processing colour pattern triggers can be a condition of a multiline trigger
-fail	Trigger_spec.lua	Trigger processing patterns that fail to compile refuses a perl pattern that fails to compile
-fail	Trigger_spec.lua	Trigger processing patterns that fail to compile refuses a perl pattern that fails to compile from tempRegexTrigger given a function
+pass	Trigger_spec.lua	Trigger processing patterns that fail to compile refuses a perl pattern that fails to compile
+pass	Trigger_spec.lua	Trigger processing patterns that fail to compile refuses a perl pattern that fails to compile from tempRegexTrigger given a function
 pass	Trigger_spec.lua	Trigger processing patterns that fail to compile refuses a perl pattern that fails to compile from permRegexTrigger
 fail	Trigger_spec.lua	Trigger processing patterns that fail to compile judges a pattern with a newline in it as the trigger will compile it
 pass	Trigger_spec.lua	Trigger processing patterns that fail to compile accepts a perl pattern that needs UTF-8 mode
@@ -6753,7 +6753,7 @@ pass	Trigger_spec.lua	Trigger processing prompt triggers and isPrompt tempPrompt
 fail	Trigger_spec.lua	Trigger processing prompt triggers and isPrompt isPrompt stays true after a prompt trigger gags the line it matched
 fail	Trigger_spec.lua	Trigger processing prompt triggers and isPrompt isPrompt stays true after a prompt trigger clears the main window
 fail	Trigger_spec.lua	Trigger processing prompt triggers and isPrompt isPrompt stays true after a prompt trigger on the first line clears the main window
-fail	Trigger_spec.lua	Trigger processing prompt triggers and isPrompt isPrompt stays false after an ordinary trigger gags the line it matched
+pass	Trigger_spec.lua	Trigger processing prompt triggers and isPrompt isPrompt stays false after an ordinary trigger gags the line it matched
 pass	Trigger_spec.lua	Trigger processing prompt triggers and isPrompt tempPromptTrigger stops firing once its expiration count is used up
 pass	Trigger_spec.lua	Trigger processing deferred deletion does not let an expired trigger fire again from a nested feed
 pending	Trigger_spec.lua	Trigger processing deferred deletion does not let an expiring trigger fire again from its own nested feed
@@ -6795,7 +6795,7 @@ pass	Trigger_spec.lua	Trigger processing trigger kinds that only a package can c
 pass	Trigger_spec.lua	Trigger processing trigger kinds that only a package can carry completes a multiline trigger through a line spacer
 fail	Trigger_spec.lua	Trigger processing trigger kinds that only a package can carry keeps a named capture with its own pattern past patterns that have none
 pass	Trigger_spec.lua	Trigger processing trigger kinds that only a package can carry sends the command a trigger carries
-fail	Trigger_spec.lua	Trigger processing trigger kinds that only a package can carry hands its captures to what its command sets off, though it has no script
+pass	Trigger_spec.lua	Trigger processing trigger kinds that only a package can carry hands its captures to what its command sets off, though it has no script
 fail	Trigger_spec.lua	Trigger processing trigger kinds that only a package can carry keeps its own matches when its command expands into an alias
 fail	Trigger_spec.lua	Trigger processing trigger kinds that only a package can carry keeps its capture positions right when its command's alias edits the line
 pass	Trigger_spec.lua	Trigger processing trigger kinds that only a package can carry filter parents passes a start of line match on as just the matched text
