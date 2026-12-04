@@ -714,8 +714,8 @@ below Connection:
 **Packages and scripts of a world always run in the rendering client**, the GUI or wpmu the user
 is looking at, including a world attached from a relay (`@host/world`, 05). The relay holds the
 game connection and its scrollback; it does not run the user's packages for that world. This
-replaces the earlier rule (R7 as applied by GUI commit d092c8b, "packages of an attached world are
-its host's"), which the owner rejected: installing GUIFlex for a relayed world must install it on
+replaces the earlier rule (GUI commit d092c8b, "packages of an attached world are its host's",
+which stretched R7, a rule about the CMCP protocol core, to packages), which the owner rejected: installing GUIFlex for a relayed world must install it on
 this computer, not on the relay.
 
 - **The attached world gets a local runtime.** The rendering client keeps, per attached world, a
@@ -730,9 +730,10 @@ this computer, not on the relay.
   @relay`, so it is distinct from a direct connection to the same game unless the user links them).
   Dialogs say "Installs on this computer for world <name>".
 - **Several displays.** Each rendering client attached to one relayed world runs its own packages.
-  Automatic sends from two displays can double up (two auto-healers); a display's packages send
-  only while that display holds the world's input focus lease (05 "input owner"), otherwise their
-  sends are dropped with a once-per-session notice. Display-only work (gauges, maps, windows) runs on
+  Automatic sends from two displays can double up (two auto-healers); automatic sends (from triggers,
+  timers, events: not from what the user typed) go out only from the session's **primary head**
+  (05 "Focus for scripts", the NAWS head) or the holder of a takeover lock (05 "Takeover"); on other
+  displays they are dropped with a once-per-session notice naming the primary display. Display-only work (gauges, maps, windows) runs on
   every display.
 - **Relay packages: advanced, opt-in.** A package may run on the relay only when it is explicitly
   installed there as a **relay package** (for unattended work: logging, auto-responders while no
