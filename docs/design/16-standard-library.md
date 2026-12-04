@@ -1,6 +1,7 @@
 # The standard library: four layers, Mudlet 5.1.2, the native window model, cross-language calls
 
-Status: design, rewritten 2026-12-03 around the owner's four-layer model; owner rulings of
+Status: design, rewritten 2026-12-03 around the owner's four-layer model; the resolver (P3) is
+built (2026-12-04, 2.6a); owner rulings of
 2026-12-03 folded in (the standard library is **cairn**, in Lua, JS and TF; addon commands are real
 and gated per scope; the object model; the source-reading rule). **The Mudlet 5.1.2 upgrade (P0) is
 implemented** (2026-12-03; results in 1.6 and in 14-mudlet-functions.md, "Compatibility suite").
@@ -619,6 +620,84 @@ containers) cannot be isolated from it, which the explorer says when the user tr
 Why per world and not per package by default: Mudlet packages in one Mudlet profile (our world) share one Lua state and
 glue together through globals, so they must agree on one Geyser. Isolation is the exception the
 resolver offers, not the rule.
+
+#### 2.6a The resolver, as built (P3, 2026-12-04)
+
+Code: `pkg/resolve` (the resolution itself, pure: no files, no worlds), `pkg/mpkg/runtime.go`
+(participants, environment, `runtime.lock.json`, load order, dry runs), `lang/lua/mudlet/modules.go`
+(the layer loads the resolved modules).
+
+- **Participants.** Every Lua package active in the world (Mudlet packages and `.wpk` packages
+  with `lang: "lua"`; enabled, not breached, not suspended), in world order, then the player's
+  scripts (`user`, accepting anything and constraining nothing). JS realms resolve their own imports
+  (25 4.4) and TF has no modules, so neither takes part.
+- **Needs, most specific last** (25 4.1): the package's own (a `.wpk` manifest's `needs.lua`, now a
+  field of `pkg.WPKManifest` with `deps`, copied onto the library version as `needs_lua` and `deps`
+  at install; a Mudlet package's default: `mudlet-compat/abi` `>=5.1.2` and `any` for every module),
+  then the library entry's override, then the world's (`NeedsOverride`: `mode` `mudlet` or `wpmu`
+  sets every module, `isolate` isolates, `lua` entries set single modules). Short versions are
+  allowed in ranges (`>=5.1` is `>=5.1.0`).
+- **Modules resolved.** As soon as one participant needs the Mudlet layer (a Mudlet package, or
+  `needs.lua` naming the abi or a Mudlet module), **all 14 modules** of LuaGlobal.lua's list are
+  resolved (Inspect included), each from its chosen implementation: Mudlet's modules call one
+  another, so a state never holds part of the library. A module a participant does not list does not
+  constrain it. `resolve.ModuleFiles` maps each module to its files under `mudlet-lua/lua/`; a test
+  checks it against the pinned LuaGlobal.lua, file for file and in order.
+- **Defaults (2.9).** Ours is *present* when the `mudlet-compat` library is installed (libs.lock)
+  and holds `lib/<Module>.lua`, and *verified* when `mpkg.VerifiedModules` marks it (against
+  `mpkg.VerifiedAgainst`, 5.1.2). Where both are accepted: ours when present and verified against the
+  targeted Mudlet version (the chosen abi level), else Mudlet's, with the reason ("Mudlet's: ours is
+  not built yet", "... partial at 5.1.2", "... verified against Mudlet 5.1.2, the packages target
+  5.2.0", "Mudlet's: GUIFlex requires it", "ours, verified against Mudlet 5.1.2"). `lua_force_mudlet`
+  arrives through `mpkg.Options.ForceMudlet` (the client reads the world setting).
+- **Today** nothing of ours is built (`mudlet-compat` does not exist, `VerifiedModules` is empty),
+  so every module resolves to Mudlet's, `lua_global` is true, and every world boots Mudlet's own
+  LuaGlobal.lua exactly as before P3. A package that accepts **only ours** for a module waits, with
+  "X requires WaypointMU's own Geyser, which is not built yet (Mudlet's is the only one; /package
+  needs X mudlet)"; the world's other packages still run. When a chosen module is Mudlet's and
+  mudlet-lua is not installed the state says `download_mudlet` (mpkg's `EnsureLua` offers it, 25
+  4.5).
+- **Admission, first come.** Packages are admitted in load order (dependencies first, then world
+  order); one that cannot join the resolution of the packages before it (no implementation all
+  accept, ours missing, the abi, a refused pair, a missing cairn, a hard dependency that is not
+  active or waits, a dependency cycle) **waits**, with the reason, and the rest resolve. So the
+  package installed or activated later is the one that waits, as the dry run at activation would have
+  said. An isolated package resolves alone, into its own state. `.wpk` `deps` are hard; Mudlet's
+  `config.lua` `dependencies` only order the load (Mudlet shows them and does not enforce them), a
+  missing one is a note in the lock.
+- **The lock.** `<data>/packages/<world>/runtime.lock.json`: `schema`, `inputs` (sha256 of the
+  participants with their resolved needs and of the environment), `states` (per state: `id`,
+  `isolated`, `mudlet` (whether a package needs the layer), `abi`, `modules`
+  (`"Geyser": "mudlet@5.1.2"`), `reasons`, `by` (the packages that constrained each module, for `/lib
+  why`), `lua_global`, `path` (`mudlet-lua@5.1.2`, or `mudlet-lua@5.1.2[StringUtils,...]` when mixed,
+  `mudlet-compat/lib@x`, `cairn@x`), `load`, `packages`, `download_mudlet`), `waiting` (package,
+  reason, conflict) and `notes`. It is resolved again only when `inputs` changes (kept in memory
+  too), and not written for a world with no Lua package.
+- **Loading.** `Manager.Attach` loads the shared state's Lua packages in the resolved order (in the
+  places the world order gives Lua packages; JS and TF packages keep theirs) and skips the waiting
+  ones; every other load (`Enable`, install, link, activation, update) checks the resolution too, and
+  `ActivationState` shows `waiting` with the reason. The Mudlet layer asks its package host
+  (`ModulePlanner`, the Manager's `LuaRuntime`; or `Options.Modules`) for the shared state: all
+  Mudlet's, LuaGlobal.lua runs unchanged; mixed, LuaGlobal.lua still runs (its preamble and order are
+  Mudlet's) but each file of a module resolved to ours is replaced by `mudlet-compat/lib/<Module>.lua`,
+  run once at the module's first file, chunk `@/mudlet-compat/lib/<Module>.lua`. Mudlet's files are
+  never changed.
+- **Dry runs** (nothing applied, nothing written): `Manager.DryActivate(world, id)` and
+  `Manager.DryNeeds(world, id, override, oneWorld)` return `resolve.Dry`: whether it joins, the
+  conflicts, the offers left (`isolate` when it resolves alone, `cancel`), and the changes to the
+  other packages' modules ("Geyser: wpmu@1.0.0 to mudlet@5.1.2 for GUIFlex"). Doc 25 phase G puts
+  them in the activation dialog and the Runtime section.
+- **What changed for users.** Nothing while nothing of ours is built, with two exceptions: a Mudlet
+  package switched to WaypointMU's own library (`/package needs X wpmu`) now waits in every world,
+  also one another package already runs Mudlet mode in (it used to run there on Mudlet's library,
+  against the install message); Lua packages load dependencies first.
+- **Not in P3 yet:** isolated states at run time (an isolated package is resolved and recorded in
+  its own state, but loads into the world's shared state until the isolated-state runtime and its
+  event bridge exist); the package-manager reasons and overrides, the Preferences explorer and
+  `/lib show|why` (the lock holds what they show; 25 phase G); the conflict dialog (G); the
+  compatibility table `compat.json` with refused pairs (P4; `resolve.Env.Refused` takes it); the
+  filtered read-only view of mudlet-lua for packages' own `dofile`s (25 phase J); global packages'
+  locks (25 4.2); the `mudlet-compat` library itself (P5, P9).
 
 ### 2.7 What the user sees
 
@@ -1335,7 +1414,7 @@ Rough sizes in working days of one engineer with Claude.
 | **P0 Mudlet 5.1.2** (**done** 2026-12-03, 1.6) | U1 to U5 of 1.5: `mudlet-lua` 5.1.2 package, inventory +75 (the 7 missing `mmcp` stubs included), return shapes, the 5.x hooks, runner timeouts and fixtures, the four whole-file aborts fixed, 5.1.2 baseline recorded; addon commands (4.8) | done | |
 | **P1 Native window model** | element kinds table, constraint grammar, hbox/vbox stretch, gauge fill and text, docking/tabs/floating, resize and drag, hit-testing, z-order, adjustable lock styles, layout save and restore, the query and batch API, change events and shared custom fields (2.14, 2.15), the Mudlet window registry naming into `wpmu.ui` (one namespace per world), generated bindings. Re-sized for the thin-library rule: about 4,700 lines of Go (4.7) | 3.5 to 4.5 weeks | |
 | **P2 cairn core, Lua and JS together** | the wrapper machinery in both VMs (ID maps, proxies, `_` fields, lifetime errors), `cairn.ui` in Lua **and** JS with one shared test suite (about 300 to 500 lines each), the Lua helpers JS lacks no counterpart for, `wpmu-ui` renamed to the JS cairn with an alias for one release | 2 to 2.5 weeks | P1 |
-| **P3 Resolver** | `needs.lua` in `.wpk` manifests (11), install-record `needs` and `isolated` (pkg/mpkg `Record`), the resolver and `runtime.lock.json`, conflict offers, isolated states with the event bridge, package-manager reasons and overrides, Preferences explorer, `/lib` | 2 weeks | |
+| **P3 Resolver** (**resolver built** 2026-12-04, 2.6a) | `needs.lua` in `.wpk` manifests (11), install-record `needs` and `isolated` (pkg/mpkg `Record`), the resolver and `runtime.lock.json`, conflict offers, isolated states with the event bridge, package-manager reasons and overrides, Preferences explorer, `/lib`. Built: manifest `needs.lua`/`deps`, the resolver, the lock, the resolved load order, dry runs with offers, the layer loading the resolved modules. Left: isolated states at run time with the bridge, the UI and `/lib` (25 G) | 2 weeks | |
 | **P4 Verification harness** | two-state harness, fake head and clock, tree and state comparison, coverage hook, fuzzer for Geyser, corpus tooling, surface diff, `compat.json` | 5 to 6 weeks (in parallel with P5) | P0, P1 |
 | **P5 Geyser adapter** | spec writer's behaviour specs and probes; implementer's adapter over cairn.ui (Mudlet's source allowed as a reference, 2.11); iterate to ✅ against 5.1.2 | 3 to 4 weeks | P2, P4 |
 | **P6 Native text** | `wpmu.text` colour tags (and the GUIUtils adapter's cecho family), colour strip/convert, fuzzy, wrap, text tables; TF `/cecho` | 1.5 weeks | |

@@ -80,6 +80,10 @@ type LibVersion struct {
 	// Settings are the settings the version's manifest declares (25 5.1, phase H; settings.go),
 	// checked at install.
 	Settings []pkg.SettingSpec `json:"settings,omitempty"`
+	// NeedsLua and Deps are a .wpk manifest's needs.lua and deps (16 2.5): the package's own
+	// runtime needs, which the resolver reads (runtime.go).
+	NeedsLua map[string]string `json:"needs_lua,omitempty"`
+	Deps     map[string]string `json:"deps,omitempty"`
 }
 
 // LibEntry is one package in the library.

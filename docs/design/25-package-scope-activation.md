@@ -554,6 +554,10 @@ places them in the library model and the UI.
 | a per-world override (rare: "isolate it in Achaea only") | the world's activation (`index.json`) | that world |
 | `lua_force_mudlet` (16 2.7) | the world's settings | that world, all packages |
 
+As built (16 P3, 2026-12-04; 16 2.6a): `pkg/mpkg/runtime.go` applies the three in this order (the
+package's own, the library entry's, the world's); `lua_force_mudlet` comes in through
+`Options.ForceMudlet`.
+
 ### 4.2 Per module, per world
 
 The resolver runs per world over that world's **active** packages and the user's scripts, as 16
@@ -577,6 +581,13 @@ implementation for the world when all accept it, (b) run P isolated in its own L
 cancel. "Activate in every world" runs the dry resolution in each world and lists the worlds where
 it conflicts, activating only where it resolves unless the user picks a resolution per world.
 Deactivating never conflicts but may relax a choice; the dialog says so.
+
+As built (16 P3; 16 2.6a): the dry resolution is `Manager.DryActivate(world, id)` and, for an
+override, `Manager.DryNeeds(world, id, override, oneWorld)`, returning `resolve.Dry` (joins or not,
+conflicts, offers `isolate`/`cancel`, changes to the others' modules); nothing is applied. A world
+whose packages conflict anyway (an override set without the dialog, an upgrade) resolves first come:
+the package later in load order waits with the reason (`ActivationState`), the others run. Phase G
+puts the dry run in the dialogs.
 
 ### 4.4 Auto-require and the require path (owner, 2026-12-04)
 
@@ -720,8 +731,9 @@ takes `wpmu` as well), so it holds in every world and across upgrades; a world o
 (`index.json`) still wins, and `/package needs <pkg> mudlet|wpmu` changes it later. Choosing
 Mudlet's library is the consent to download it (the question names it, its size and licence), so
 it is fetched then. A second Mudlet package in a world whose others run on Mudlet's library joins
-them without a question (one shared Lua state). Until the resolver (16 P3) chooses per module,
-`LuaLibrary(world)` decides the world's state: Mudlet's when any Mudlet package runs on it (chosen,
+them without a question (one shared Lua state). The resolver (16 P3, built; 16 2.6a) chooses per module
+inside a Mudlet-mode state; `LuaLibrary(world)` still decides whether the world's state is Mudlet
+mode at all: Mudlet's when any Mudlet package runs on it (chosen,
 or undecided, the default while nothing of ours is verified), native when every one chose ours;
 `WantsMudlet` follows it. `EnsureLua(world)` offers mudlet-lua (boot.Offer) when the world needs it
 and it is missing: the client calls it where it used to say "mudlet-lua is not installed".

@@ -17,6 +17,7 @@ import (
 	"github.com/itsnotyoutoday/waypointmu/line"
 	"github.com/itsnotyoutoday/waypointmu/perm"
 	"github.com/itsnotyoutoday/waypointmu/pkg/itemtree"
+	"github.com/itsnotyoutoday/waypointmu/pkg/resolve"
 	"github.com/itsnotyoutoday/waypointmu/swp/proto"
 	"github.com/itsnotyoutoday/waypointmu/ui"
 	"github.com/itsnotyoutoday/waypointmu/ui/wm"
@@ -116,6 +117,10 @@ type Options struct {
 	// Pump advances the host by d, running the timers and events due (test mode: the spec
 	// harness's clock). Nil: pumpEvents and waitForEvent answer that they need test mode.
 	Pump func(d time.Duration)
+	// Modules is the world's runtime resolution (16 2.6, modules.go): the shared state whose
+	// modules the layer loads, and the mudlet-compat folder ours come from. Nil asks Packages
+	// (ModulePlanner); without either, Mudlet's library boots whole.
+	Modules func() (*resolve.State, string)
 }
 
 // CheckDir reports whether dir holds the mudlet-lua library.
@@ -320,7 +325,7 @@ func (m *Layer) Install(r *lua.Runtime) error {
 		return m.err
 	}
 	m.env.RawSetString("luaGlobalPath", glua.LString(libPrefix+"/lua"))
-	if err := r.Run(m.env, "mudlet-lua", "@"+libPrefix+"/lua/LuaGlobal.lua", string(src)); err != nil {
+	if err := m.runLibrary(r, string(src)); err != nil { // modules.go: the resolved modules
 		m.err = fmt.Errorf("mudlet: loading Mudlet's Lua library: %w", err)
 		return m.err
 	}

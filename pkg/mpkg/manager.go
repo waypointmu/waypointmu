@@ -20,6 +20,7 @@ import (
 	"github.com/itsnotyoutoday/waypointmu/fetch"
 	"github.com/itsnotyoutoday/waypointmu/perm"
 	"github.com/itsnotyoutoday/waypointmu/pkg"
+	"github.com/itsnotyoutoday/waypointmu/pkg/resolve"
 )
 
 // Target is a world's runtime as the manager sees it: the Mudlet layer of its Lua state (lang/lua/
@@ -121,6 +122,10 @@ type Options struct {
 	// Extensions is the client's extensions (cmcp-0.2, wpmu-ui, ...), which it runs itself:
 	// /package -g -e|-d and -x switch them as /extensions does. nil: no extensions.
 	Extensions ExtHost
+	// ForceMudlet is a world's lua_force_mudlet setting (16 2.7): module names, or "all", that
+	// resolve to Mudlet's real module whatever the compatibility table says (runtime.go). nil:
+	// none.
+	ForceMudlet func(world string) string
 }
 
 // Manager installs, links, enables, disables, reloads, updates and uninstalls a client's
@@ -143,6 +148,9 @@ type Manager struct {
 	settings map[string]*settingsCache // settings.go: values files read, by path
 	watches  []settingWatch            // settings.go: OnSettingChange
 	watchN   int
+
+	// locks are the worlds' runtime resolutions (runtime.go).
+	locks map[string]*resolve.Lock
 }
 
 // NewManager makes a Manager.
@@ -258,8 +266,21 @@ func (m *Manager) isLoaded(world, name string) bool {
 func (m *Manager) Attach(world string, t Target) {
 	m.loaded[SafeWorld(world)] = map[string]bool{}
 	m.applyAutoAdd(world, m.gameType(world))
-	for _, r := range m.index(world).Packages {
+	list := m.index(world).Packages
+	// the world's resolution (16 2.6): Lua packages in its load order; one that cannot join it
+	// (a conflict, our module missing, a dependency) waits with the reason (ActivationState)
+	lock, err := m.Runtime(world)
+	if err != nil {
+		m.logf(world, "%% packages: %v", err)
+	}
+	if lock != nil {
+		list = attachOrder(list, lock)
+	}
+	for _, r := range list {
 		if !r.Enabled || r.Breached || m.suspended(r.Name) {
+			continue
+		}
+		if lock != nil && luaParticipant(r) && lock.WaitingFor(r.Name) != "" {
 			continue
 		}
 		if err := m.load(world, t, *r, false); err != nil {
@@ -273,8 +294,13 @@ func (m *Manager) Detach(world string) { delete(m.loaded, SafeWorld(world)) }
 
 // load runs an installed package in t.
 func (m *Manager) load(world string, t Target, r Record, install bool) error {
-	err := m.load1(world, t, r, install)
 	k := ActivationKey{World: SafeWorld(world), ID: strings.ToLower(r.Name)}
+	if why := m.resolverWaits(world, &r); why != "" {
+		// not a failure: it waits until the resolution can take it (ActivationState says why)
+		delete(m.failed, k)
+		return fmt.Errorf("%s waits: %s", r.Name, why)
+	}
+	err := m.load1(world, t, r, install)
 	if err != nil && t != nil && !(r.Kind == KindMudlet && !t.Mudlet()) {
 		m.failed[k] = err
 	} else {
@@ -776,6 +802,13 @@ func (m *Manager) finishMudlet2(q Request, a *Archive, lv LibVersion, old *Recor
 		done.call(msg+" "+errNoRuntime(world, KindMudlet).Error()+".", nil)
 		return
 	}
+	if why := m.resolverWaits(world, rec); why != "" {
+		// it cannot join the world's resolution (runtime.go): installed and enabled, waiting
+		_ = os.RemoveAll(backup)
+		retire()
+		done.call(msg+" It waits: "+why+".", nil)
+		return
+	}
 	if err := t.LoadMudlet(*rec, a, true); err != nil {
 		if old != nil {
 			// the new version does not load: the old one comes back
@@ -894,6 +927,10 @@ func (m *Manager) Link(world, p string, done Done) {
 		msg := fmt.Sprintf("%% Linked %s from %s in %s (%s); /package reload %s picks up edits.", a.Name, abs, world, describe(a), a.Name)
 		if t == nil || !t.Mudlet() {
 			done.call(msg+" "+errNoRuntime(world, KindMudlet).Error()+".", nil)
+			return
+		}
+		if why := m.resolverWaits(world, rec); why != "" {
+			done.call(msg+" It waits: "+why+".", nil)
 			return
 		}
 		err = t.LoadMudlet(*rec, a, true)

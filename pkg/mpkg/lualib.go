@@ -14,9 +14,10 @@ package mpkg
 // licence. Without a person to ask, the recommendation (Mudlet's) is recorded and nothing is
 // downloaded; the library is offered when a world that needs it loads (EnsureLua).
 //
-// Until the resolver (16 P3) runs per module, a world's Lua state is either Mudlet's library or
-// native: a world runs Mudlet's when any of its Mudlet packages runs on it (chosen, or undecided:
-// the default while no module of ours is verified, 16 2.9), and native when every one chose ours.
+// Whether a world's Lua state is Mudlet mode at all is decided here: a world runs Mudlet mode when
+// any of its Mudlet packages runs on Mudlet's library (chosen, or undecided: the default while no
+// module of ours is verified, 16 2.9), and native when every one chose ours. Inside a Mudlet-mode
+// state the resolver (runtime.go, 16 P3) chooses each module's implementation.
 
 import (
 	"encoding/json"

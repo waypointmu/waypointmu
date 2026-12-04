@@ -151,6 +151,14 @@ func (m *Manager) installWPKBlob(q Request, source string, b blob, done Done) {
 	})
 }
 
+// manifestLua is a manifest's needs.lua (nil when it has none).
+func manifestLua(man pkg.WPKManifest) map[string]string {
+	if man.Needs == nil {
+		return nil
+	}
+	return man.Needs.Lua
+}
+
 func readWPKManifest(data []byte) (pkg.WPKManifest, error) {
 	var man pkg.WPKManifest
 	zr, err := zstd.NewReader(bytes.NewReader(data))
@@ -204,6 +212,7 @@ func (m *Manager) commitWPK(q Request, wr *wpkRelease, data []byte, done Done) {
 			return OpenLibrary(m.o.DataDir).Add(NewCopy{ID: id, Kind: KindWPK, Scope: scope, Scopes: scopes, Trust: TrustUser, Fill: fill,
 				Version: LibVersion{Version: peek.Version, SHA256: wr.rel.SHA256, Source: wr.rel.URL, Origin: OriginRegistry, Signer: wr.signer,
 					Lang: strings.ToLower(nz(peek.Lang, wr.entry.Lang)), Entry: peek.Entry, Installed: time.Now().UTC(), Settings: settings,
+					NeedsLua: manifestLua(peek), Deps: peek.Deps,
 					Info: map[string]string{"title": nz(peek.Title, wr.entry.Title), "summary": wr.entry.Summary, "licence": peek.Licence}}})
 		}, done)
 		return
@@ -257,7 +266,7 @@ func (m *Manager) commitWPK(q Request, wr *wpkRelease, data []byte, done Done) {
 		lang := strings.ToLower(nz(peek.Lang, wr.entry.Lang))
 		return OpenLibrary(dataDir).Add(NewCopy{ID: id, Kind: KindWPK, Scope: ScopeWorld, Scopes: scopes, Trust: TrustUser, Fill: fill,
 			Version: LibVersion{Version: peek.Version, SHA256: wr.rel.SHA256, Source: wr.rel.URL, Origin: OriginRegistry, Signer: wr.signer,
-				Lang: lang, Entry: peek.Entry, Installed: time.Now().UTC(), Settings: settings,
+				Lang: lang, Entry: peek.Entry, Installed: time.Now().UTC(), Settings: settings, NeedsLua: manifestLua(peek), Deps: peek.Deps,
 				Info: map[string]string{"title": nz(peek.Title, wr.entry.Title), "summary": wr.entry.Summary, "licence": peek.Licence}}})
 	}, func(v LibVersion, err error) {
 		if err != nil {

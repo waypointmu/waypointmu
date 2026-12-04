@@ -39,6 +39,20 @@ type WPKManifest struct {
 	// Scope is where the package may run (scope.go; 25 2.1): a world-package defaults to world,
 	// an extension to global.
 	Scope Scopes `json:"scope,omitempty"`
+	// Needs are the release's runtime needs (11 "manifest.json"; needs.lua: 16 2.5).
+	Needs *WPKNeeds `json:"needs,omitempty"`
+	// Deps are the packages it depends on, id -> version range (11; flat resolution).
+	Deps map[string]string `json:"deps,omitempty"`
+}
+
+// WPKNeeds are a manifest's needs. Lua maps a library module (mudlet-compat/abi, cairn,
+// cairn.ui, or a Mudlet library module such as Geyser or DB) to the implementations the package
+// accepts: wpmu, mudlet, any or a list (mudlet|wpmu), optionally @<version range>; for
+// mudlet-compat/abi and cairn a version range (16 2.5). pkg/resolve reads it.
+type WPKNeeds struct {
+	Engine   string            `json:"engine,omitempty"`
+	Features []string          `json:"features,omitempty"`
+	Lua      map[string]string `json:"lua,omitempty"`
 }
 
 // WPKFile is one file of a .wpk.

@@ -691,6 +691,9 @@ func (m *Manager) ActivationState(world, id string) (state, why string) {
 	if err := m.failed[r.Key()]; err != nil {
 		return ActFailed, err.Error()
 	}
+	if why := m.runtimeWaiting(world, r.Name); why != "" && luaParticipant(r) {
+		return ActWaiting, why
+	}
 	if t := m.target(world); t == nil || (r.Kind == KindMudlet && !t.Mudlet()) {
 		return ActWaiting, errNoRuntime(world, r.Kind).Error()
 	}
