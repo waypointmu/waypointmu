@@ -754,9 +754,10 @@ motion (04 rule 6) makes docking and float moves instant.
 
 | Topic | Rule |
 |---|---|
-| Where layouts live | with the **head**, not the engine: a WaypointMU Client attached to `wpmu --headless` keeps the layout in its own `~/.wpmu/panel-layouts/<world@host>.json` and `state.json`; a headless engine has none |
-| How the engine learns it | new ext.head feature `wm`: `wm.profile` (head → engine at attach and on profile switch: the placement list), `wm.place` (head → engine: one panel's new placement), `wm.focus` (head → engine: focus moved), `wm.arrange` (engine → head: that head's resolved arrangement, the existing per-head Layout). `wm.Arrange(head)` applies that head's profile |
+| Where layouts live | (revised 2026-12-03, owner design D) on the **host**, per display per world, keyed by the display's identity (its paired device id): the host's `panel-layouts/<world>.json` gets one front key per display, `head:<device>`, beside `tui` and `gui`. The display needs no store of its own for remote worlds, a terminal display gets persistence too, and the same device finds its layout again on its next attach |
+| How the engine learns it | ext.head feature `wm` (05, "Window management over the link"): `wm.place` (head → engine: the user's move), `wm.focus` (head → engine: focus moved), `wm.nav` (head → engine: a `/winnav` step resolved on the host for that head), `head.layout` (engine → head: that head's resolved arrangement) and `wm.panels` (engine → head: the panel list with states, badges, attention and the head's focus). `wm.Arrange(head)` applies that head's profile. `wm.profile` (a display sending its own saved list) was dropped: the host keeps the profile |
 | Focus | per head; scripts' `panel.focus` events carry the head id; `requestFocus()` targets the session's primary head (the NAWS head, 05) |
+| Keys | a display that handles `^X` itself moves its own ring and reports it; a window key that arrives as `head.key` acts on that head's layout, never the host terminal's |
 | Proposals, attention | shared model: every head sees them and resolves them against its own profile |
 | Roles | a viewer may change its own layout and focus (presentation only) but cannot close or hide for others; hiding is per head anyway; layout changes never need the session lock |
 | Old peers (no `wm` feature) | get the proposal-only arrangement |
@@ -841,12 +842,12 @@ Phases 1–3 make wpmu complete; 6 can start after 1.
 | `ui:focus` (5.3) | from `extension.json`, gated by `focus_user` / `focus_installed` (allow, ask, deny); games never. waypointmu v0.0.56; wpmu (no prompt yet: ask answers no) and the WaypointMU Client wire `wm.PermFocus` | landed |
 | wpmu `auto` hint bar | only while a panel or mode is open (11.3, decision 11) | landed, decided |
 | WaypointMU Client, second round | docks around the output (sides full height) and floats as free boxes; dividers and float edges drag in pixels (saved as cells or fractions; Esc cancels, double-click resets an edge to 25%); title drags with drop targets (each edge, centre to float, another title to join its tabs); Pop Out for any panel (a second window on the model stream, closing it docks the panel again); attention marks (`•` `◆`, urgent in the alert colour) and `^X a`; `ui_place` in Preferences > Security > Game panels, pending panels listed with Show, Always for this package (`uiPlaceAllow` on the saved world) and Not now; `^X m` on world panels; hint settings in `state.json` (`gui.hints`); script-made placements saved like the player's | landed |
+| Remote heads (section 9, phase 7) | waypointmu `ui/wm/headops.go` (`HeadOp`, `PanelViews`, `HeadRing`, `HeadFocus`, `WindowKey`, per-display `head:<device>` profile fronts), `front/remote` feature `wm` (`wm.panels`, `wm.place`, `wm.focus`, `wm.nav`); wpmu keeps each display's layout per world under its device id and runs a display's `^X` keys on its own ring; the WaypointMU Client sends its panel moves and focus for attached worlds and shows the engine's panel list (attention, badges) for them. Old peers still get the proposal-only arrangement | landed |
 
 ### 11.5 Still to do
 
 | Item | Notes |
 |---|---|
-| Remote heads (ext.head `wm`, section 9) | pending, out of scope for now: old peers get the proposal-only arrangement, as specified |
 | GUI | a panel's own menu in `^X m` (the layout does not carry a window's `menu`); Layout save/load/export/import in the GUI menu (only Reset This Panel today); "Not now" lasts the run only; native macOS Window-menu items for Pop Out and Attention |
 | wpmu | `requestFocus()` deferral while typing; a permission prompt (ask answers no today, for `ui:focus` as for other capabilities); the WaypointMU Client does not raise the `PANEL_*` hooks |
 | Help | the WaypointMU Client's own help topic for the window model (the shared "Moving between panels" covers both) |

@@ -8,13 +8,16 @@ import (
 	"slices"
 	"strconv"
 	"sync"
+	"sync/atomic"
 
 	"github.com/itsnotyoutoday/waypointmu/front/gui"
 	"github.com/itsnotyoutoday/waypointmu/head"
 	"github.com/itsnotyoutoday/waypointmu/line"
+	"github.com/itsnotyoutoday/waypointmu/media"
 	"github.com/itsnotyoutoday/waypointmu/swp/proto"
 	"github.com/itsnotyoutoday/waypointmu/swp/wire"
 	"github.com/itsnotyoutoday/waypointmu/ui"
+	"github.com/itsnotyoutoday/waypointmu/ui/wm"
 )
 
 // Head is a peer that agreed ext.head, as a head.Head on the engine's hub. Deliver runs on the
@@ -24,7 +27,15 @@ type Head struct {
 	id    head.ID
 	p     wire.Peer
 	feats []string
+	sound atomic.Bool // its display record says it plays sound (media.cue)
+
+	mu      sync.Mutex
+	display json.RawMessage // the last head.display, as received (Export)
+	view    string          // the last head.view session (Export)
 }
+
+// SetSound records whether the head's display plays sound (from its head.display).
+func (r *Head) SetSound(on bool) { r.sound.Store(on) }
 
 // NewHead returns the head for peer p with the agreed features.
 func NewHead(id head.ID, p wire.Peer, agreed []string) *Head {
@@ -106,6 +117,24 @@ func (r *Head) Deliver(batch []head.Message) error {
 		case gui.Layout:
 			if r.Has(FeatLayout) {
 				frame = LayoutMsg{V: proto.Version, T: TLayout, Layout: p}
+			}
+		case Panels:
+			if r.Has(FeatWM) {
+				if p.Panels == nil {
+					p.Panels = []wm.PanelView{}
+				}
+				frame = PanelsMsg{V: proto.Version, T: TPanels, Panels: p}
+			}
+		case media.Cue:
+			// only to a head that agreed media and whose display plays sound
+			if r.Has(FeatMedia) && r.sound.Load() {
+				f := MediaCueMsg{V: proto.Version, T: TMediaCue, Cue: p}
+				if at := p.At; !at.IsZero() {
+					f.Ts = at.UnixMilli()
+				} else if !m.At.IsZero() {
+					f.Ts = m.At.UnixMilli()
+				}
+				frame = f
 			}
 		case gui.Event:
 			keep := m.Class == head.State
@@ -287,7 +316,11 @@ func (s *Server) Handle(p wire.Peer, t string, raw []byte) (handled bool, err er
 		if json.Unmarshal(raw, &m) != nil {
 			return true, bad(t)
 		}
+		r.mu.Lock()
+		r.display = slices.Clone(raw)
+		r.mu.Unlock()
 		caps := m.Caps()
+		r.SetSound(caps.Sound)
 		s.Post(func() {
 			s.Hub().SetDisplay(r.id, caps)
 			s.Hub().Input(head.Input{Head: r.id, Kind: head.Caps, Caps: &caps})
@@ -301,13 +334,19 @@ func (s *Server) Handle(p wire.Peer, t string, raw []byte) (handled bool, err er
 		if json.Unmarshal(raw, &m) != nil {
 			return true, bad(t)
 		}
+		r.mu.Lock()
+		r.view = m.Session
+		r.mu.Unlock()
 		s.Post(func() {
 			s.Hub().SetView(r.id, m.Session)
 			s.Hub().Input(head.Input{Head: r.id, Session: m.Session, Kind: head.Focus})
 		})
 		return true, nil
 	}
-	in, ok, err := decodeInput(r, p, t, raw)
+	in, ok, err := decodeWindow(r, p, t, raw)
+	if !ok {
+		in, ok, err = decodeInput(r, p, t, raw)
+	}
 	if !ok {
 		return false, nil
 	}

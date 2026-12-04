@@ -71,7 +71,20 @@ const (
 	Focus
 	WorkspaceCmd
 	Telnet // Data is a bool: true asks the game to stop echoing (DONT ECHO, /localecho on)
+	Window // Data is a WindowOp: the head's own layout and focus (ext.head wm)
 )
+
+// WindowOp is a head's window-management input for one world (Input.Session): Kind "place" (the
+// user moved a panel: Op dock, float, tab, untab, hide, show, reset, depth, cycle, accept),
+// "focus" (Window focused; "" or "world" is the world) or "nav" (a /winnav step: Op next, prev,
+// left, right, up, down, goto, world, attention). It changes only that head's layout and focus
+// (wm.WM.HeadOp).
+type WindowOp struct {
+	Kind   string `json:"kind"`
+	Window string `json:"window,omitempty"`
+	Op     string `json:"op,omitempty"`
+	Arg    string `json:"arg,omitempty"`
+}
 
 // Input is what heads post back.
 type Input struct {

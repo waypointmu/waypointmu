@@ -11,10 +11,14 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 )
 
 // Open returns ErrNoDB: this build has no database.
 func Open(path string) (DB, error) { return nil, ErrNoDB }
+
+// OpenBusy returns ErrNoDB: this build has no database.
+func OpenBusy(path string, busy time.Duration) (DB, error) { return nil, ErrNoDB }
 
 // KVOf returns ErrNoDB: this build has no database.
 func KVOf(db DB) (KV, error) { return nil, ErrNoDB }

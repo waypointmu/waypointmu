@@ -7,20 +7,26 @@ package store
 import (
 	"database/sql"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
+	"time"
 )
 
 type sqlDB struct{ db *sql.DB }
 
 // Open opens (creating if needed) the SQLite database at path, under the store's safety rules
 // (safe.go).
-func Open(path string) (DB, error) {
+func Open(path string) (DB, error) { return OpenBusy(path, 5*time.Second) }
+
+// OpenBusy is Open with how long a statement waits for a file another connection has locked
+// before it fails with SQLITE_BUSY.
+func OpenBusy(path string, busy time.Duration) (DB, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, err
 	}
-	db := openSQL(fileDSN(path, "_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)"))
+	db := openSQL(fileDSN(path, fmt.Sprintf("_pragma=busy_timeout(%d)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)", busy.Milliseconds())))
 	db.SetMaxOpenConns(1) // one writer per file; calls are serialised on the store pool anyway
 	if err := db.Ping(); err != nil {
 		db.Close()

@@ -177,6 +177,20 @@ func ProfileNames(path string) []string {
 	return append([]string{DefaultProfile}, out...)
 }
 
+// HeadFront is the front key of a remote display's lists: one per display, keyed by its paired
+// device id (docs/design/19 §9, 05 "Window management over the link").
+func HeadFront(device string) string { return "head:" + SafeName(device) }
+
+// ValidFront reports whether a front key is one a layouts file may hold: "tui", "gui" or a
+// display's HeadFront.
+func ValidFront(front string) bool {
+	if front == "tui" || front == "gui" {
+		return true
+	}
+	d, ok := strings.CutPrefix(front, "head:")
+	return ok && d != "" && SafeName(d) == d && len(d) <= 128
+}
+
 // ValidateLayouts checks an imported document: the version, known edges, slots with tabs, sane
 // fractions. Unknown keys are kept (they may belong to panels that appear later).
 func ValidateLayouts(b []byte) (*LayoutFile, error) {
@@ -196,7 +210,7 @@ func ValidateLayouts(b []byte) (*LayoutFile, error) {
 			return nil, fmt.Errorf("bad profile name %q", name)
 		}
 		for front, p := range fronts {
-			if front != "tui" && front != "gui" {
+			if !ValidFront(front) {
 				return nil, fmt.Errorf("profile %s: unknown front %q", name, front)
 			}
 			if p == nil {
