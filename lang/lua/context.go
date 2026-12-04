@@ -3,6 +3,7 @@
 package lua
 
 import (
+	"errors"
 	"strings"
 
 	"github.com/itsnotyoutoday/waypointmu/core"
@@ -16,9 +17,10 @@ import (
 // SetContext makes c the context the runtime's calls run in (nil: none). confined says which
 // script owners (a package, plugin or script name) are confined to the context's world: a send,
 // echo or wpmu.tf naming another world is refused for them at the port (core.ErrOtherWorld),
-// before perm is asked (docs/design/25 3.5). Nil confines no one, so a world's user scripts keep
-// reaching other worlds until their own context is theirs (doc 25 phase F decides who is
-// confined).
+// before perm is asked (docs/design/25 3.5), and wpmu.tf is refused to them outright (TF could
+// name any world). Nil confines no one. The clients pass mpkg.Confined (doc 25 phase F): every
+// package in a world context is confined, the user's own scripts never are. Exclusions
+// (core.ContextsOptions.Excluded) apply to every owner, confined or not.
 func (r *Runtime) SetContext(c *core.Context, confined func(owner string) bool) {
 	r.ctx = c
 	r.confined = confined
@@ -40,9 +42,17 @@ func (r *Runtime) enterContext() core.ContextEntry {
 	return r.ctx.Enter()
 }
 
-// checkTarget is the port's world check for the running call's owner naming world.
+// checkTarget is the port's world check for the running call's owner naming world: a world the
+// owner's activation excludes is refused to everyone (core.ErrExcludedWorld; 25 7.4), another
+// world to a confined owner (core.ErrOtherWorld; 25 3.5, 7.1).
 func (r *Runtime) checkTarget(world string) error {
-	if r.ctx == nil || r.confined == nil || !r.confined(r.cur.owner) {
+	if r.ctx == nil {
+		return nil
+	}
+	if err := r.ctx.Port().CheckExcluded(r.cur.owner, world); err != nil {
+		return err
+	}
+	if !r.isConfined() {
 		return nil
 	}
 	err := r.ctx.Port().CheckWorld(world)
@@ -82,4 +92,23 @@ func (w *Worlds) releaseContext(r *Runtime) {
 	if w.cs != nil && r.ctx != nil {
 		w.cs.Release(r.ctx)
 	}
+}
+
+// isConfined reports whether the running call's owner is confined to the context's world (the
+// confined hook of SetContext): a world-scoped package, never the user's own scripts.
+func (r *Runtime) isConfined() bool {
+	return r.ctx != nil && r.confined != nil && r.confined(r.cur.owner)
+}
+
+// errTFConfined: TF has the user's whole power (/send -w to any world, /sh), so a confined owner
+// may not run it at all (tf:eval is Client reach, never a world package's; 25 3.2, 7.1).
+var errTFConfined = errors.New("wpmu.tf is only for your own scripts: a package confined to its world may not run TF")
+
+// excludedCall reports whether a call of owner acting for world must not run: world is excluded
+// from the owner's activation, so its events are not delivered to it (25 7.4).
+func (r *Runtime) excludedCall(owner, world string) error {
+	if r.ctx == nil || world == "" {
+		return nil
+	}
+	return r.ctx.Port().CheckExcluded(owner, world)
 }

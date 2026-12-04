@@ -275,15 +275,41 @@ func TestPackageClientWide(t *testing.T) {
 	if out := r.run("W", "-g -i Dune theme"); !strings.Contains(out, "included again") {
 		t.Errorf("include: %s", out)
 	}
-	if out := r.run("W", "scope theme world"); !strings.Contains(out, "client-wide") {
+	// a scope change is a re-activation (25 2.1): to world, the client-wide activation goes
+	// (with its exclusions) and -w adds it to a world
+	if out := r.run("W", "scope theme world -w Dune"); !strings.Contains(out, "runs in worlds now (no longer client-wide)") || !strings.Contains(out, "active in Dune") {
 		t.Errorf("narrowed while active: %s", out)
 	}
-	r.run("W", "-g -d theme")
+	if _, ok := r.m.Activations().Get("", "theme"); ok {
+		t.Error("client-wide activation kept")
+	}
+	if e, _ := r.m.Library().Entry("theme"); e.Scope != ScopeWorld || !e.GlobalApproved.IsZero() {
+		t.Errorf("entry %+v", e)
+	}
+	if st, _ := r.m.ActivationState("Dune", "theme"); st == ActExcluded {
+		t.Error("Dune still excluded")
+	}
 	if out := r.run("W", "scope theme world"); !strings.Contains(out, "runs in worlds now") {
 		t.Errorf("scope world: %s", out)
 	}
-	if out := r.run("W", "scope theme global"); !strings.Contains(out, "may run client-wide") {
+	// to global: asked again (narrowing dropped the approval), then it leaves its worlds
+	n = len(r.ask.got)
+	if out := r.run("W", "scope theme global"); !strings.Contains(out, "runs client-wide now") || !strings.Contains(out, "stopped in Dune, W") {
 		t.Errorf("scope global: %s", out)
+	}
+	if len(r.ask.got) != n+1 {
+		t.Error("not asked")
+	}
+	for _, w := range []string{"W", "Dune"} {
+		if rec, ok := r.m.Get(w, "theme"); !ok || rec.Enabled {
+			t.Errorf("%s: %+v %v", w, rec, ok)
+		}
+	}
+	if a, ok := r.m.Activations().Get("", "theme"); !ok || a.State != StateActive {
+		t.Errorf("global %+v %v", a, ok)
+	}
+	if out := r.run("W", "scope theme global"); !strings.Contains(out, "already runs client-wide") {
+		t.Errorf("again: %s", out)
 	}
 	if out := r.run("W", "scope theme"); !strings.Contains(out, "global scope") {
 		t.Errorf("scope: %s", out)

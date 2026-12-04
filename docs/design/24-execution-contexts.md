@@ -489,8 +489,11 @@ loop's goroutine and its work runs where it is called, so behaviour is unchanged
   `wpmu.send`, `wpmu.echo` and `wpmu.tf` naming a world go through the port's world check for
   owners `confined(world, owner)` says are confined (answering `nil, err`); nil confines no one, so
   user scripts loaded into a world's state keep reaching other worlds (doc 25 F supplies
-  `confined` from activations). `js.Runtimes.SetContexts(cs)`: each world's realms run in the
-  same world context (a realm names no other world, so the JS binding has nothing to check).
+  `confined` from activations: `mpkg.Confined`, and refuses `wpmu.tf` to confined owners
+  outright). `js.Runtimes.SetContexts(cs)`: each world's realms run in the same world context (a
+  realm names no other world, so the JS binding has nothing to check but exclusions).
+  `ContextsOptions.Excluded` and `MainPort.CheckExcluded` (doc 25 F): a world excluded from a
+  package's activation is refused to it at the port, in every context.
   `debug.Options.Contexts` lets the debugger report a context running from its accounting.
 - **Cost**: `Context.Run` inline is about 160 ns per call, no allocation (Apple M4,
   `BenchmarkContextRun`); a runtime without contexts pays one nil check per call.

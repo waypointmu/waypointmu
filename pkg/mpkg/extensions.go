@@ -10,6 +10,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/itsnotyoutoday/waypointmu/pkg"
 )
 
 // Client extensions (cmcp-0.2, wpmu-ui and any extension in the library folders) are switched on
@@ -351,6 +353,18 @@ type ExtManifest struct {
 	Permissions []string `json:"permissions"`
 	// Settings are its declared settings (pkg.ParseSettings; 25 phase H).
 	Settings json.RawMessage `json:"settings,omitempty"`
+	// Scope is where it may run (25 2.1): an extension defaults to global; "world" or a list
+	// naming world lets the user run a jailed copy per world instead.
+	Scope pkg.Scopes `json:"scope,omitempty"`
+}
+
+// Scopes are the scopes the extension may take, the default first ("global" when it says
+// nothing). An invalid value counts as the default.
+func (m ExtManifest) Scopes() []string {
+	if m.Scope.Check() != nil {
+		return []string{ScopeGlobal}
+	}
+	return m.Scope.Norm(ScopeGlobal)
 }
 
 // Declares reports whether the manifest lists permission c (say "ui:focus").

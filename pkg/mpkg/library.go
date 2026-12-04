@@ -309,6 +309,14 @@ func (l *Library) Add(c NewCopy) (LibVersion, error) {
 		if e == nil {
 			e = &LibEntry{ID: c.ID, Kind: c.Kind, Scope: nz(c.Scope, ScopeWorld), Scopes: c.Scopes, Trust: nz(c.Trust, TrustUser), Origin: c.Version.Origin}
 			f.Packages = append(f.Packages, e)
+		} else if c.Scopes != nil {
+			// the new version's manifest says where it may run (25 2.1); one that no longer runs
+			// with the chosen scope moves to its default, and a move to global waits for the
+			// client-level approval (7.4: an update widening reach blocks until approved)
+			e.Scopes = append([]string(nil), c.Scopes...)
+			if !e.AllowsScope(e.Scope) {
+				e.Scope, e.GlobalApproved = c.Scopes[0], time.Time{}
+			}
 		}
 		if c.Version.SHA256 != "" {
 			for _, v := range e.Versions {

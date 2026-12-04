@@ -583,6 +583,9 @@ func (r *Realm) call(kind callKind, name string, fn func() error) error {
 	if r.off {
 		return ErrDisabled
 	}
+	if err := r.excluded(); err != nil {
+		return err // the world is excluded from the package's activation: nothing is delivered (context.go)
+	}
 	defer r.rt.enter().Exit()
 	if r.depth > 0 {
 		return fn()

@@ -404,7 +404,11 @@ func (c *Commands) Package(world, args string) {
 		if !ok {
 			return
 		}
-		c.scope(world, id, strings.ToLower(a.arg(1)), done)
+		var in []string
+		if a.world != "" {
+			in = []string{target}
+		}
+		c.scope(world, id, strings.ToLower(a.arg(1)), in, done)
 	case "needs":
 		id, ok := needPkg(0)
 		if !ok {
@@ -721,8 +725,10 @@ func (c *Commands) linkGlobal(from, src string, done Done) {
 	c.setGlobal(from, a.Name, true, done)
 }
 
-// scope changes a package's scope (25 2.1): to global behind the client-level prompt.
-func (c *Commands) scope(from, id, to string, done Done) {
+// scope changes a package's scope (25 2.1), as a re-activation (Manager.Rescope): to global
+// behind the client-level prompt, it leaves its worlds and runs client-wide; to world, it leaves
+// its client-wide activation and is added to the -w world when one is given.
+func (c *Commands) scope(from, id, to string, worlds []string, done Done) {
 	e, ok := c.m.lib.Entry(id)
 	if !ok {
 		done("", fmt.Errorf("no package %q in your library", id))
@@ -732,14 +738,9 @@ func (c *Commands) scope(from, id, to string, done Done) {
 	case "":
 		done(fmt.Sprintf("%% %s runs with %s scope (it may take: %s).", e.ID, e.Scope, strings.Join(scopesOf(e), ", ")), nil)
 	case ScopeWorld:
-		if err := c.m.SetScope(e.ID, ScopeWorld, false); err != nil {
-			done("", err)
-			return
-		}
-		c.m.libraryChanged()
-		done(fmt.Sprintf("%% %s runs in worlds now: /package -w <world> -e %s adds it to one.", e.ID, e.ID), nil)
+		c.m.Rescope(e.ID, ScopeWorld, false, worlds, done)
 	case ScopeGlobal, "client", "client-wide":
-		if e.Scope == ScopeGlobal && !e.GlobalApproved.IsZero() {
+		if a, ok := c.m.acts.Get("", e.ID); ok && a.State == StateActive && e.Scope == ScopeGlobal && !e.GlobalApproved.IsZero() {
 			done(fmt.Sprintf("%% %s already runs client-wide.", e.ID), nil)
 			return
 		}
@@ -748,8 +749,7 @@ func (c *Commands) scope(from, id, to string, done Done) {
 				done("", err)
 				return
 			}
-			c.m.libraryChanged()
-			done(fmt.Sprintf("%% %s may run client-wide now: /package -g -e %s.", e.ID, e.ID), nil)
+			c.m.Rescope(e.ID, ScopeGlobal, true, nil, done)
 		})
 	default:
 		done("", fmt.Errorf("scope is global or world, not %q", to))

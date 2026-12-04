@@ -268,3 +268,31 @@ func BenchmarkContextRun(b *testing.B) {
 		c.Run(f)
 	}
 }
+
+// Exclusions are enforced at the port for every context and owner (docs/design/25 7.4): the hook
+// decides; without one nothing is excluded.
+func TestMainPortExcluded(t *testing.T) {
+	l := NewLoop(LoopOptions{Workers: InlineWorkers})
+	t.Cleanup(func() { _ = l.Close() })
+	cs, err := NewContexts(l, ContextsOptions{Excluded: func(owner, world string) bool {
+		return owner == "pkg:theme" && world == "Dune"
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []*Context{cs.Open(KindUser, ""), cs.Open(KindExtension, "theme"), cs.Open(KindWorld, "Achaea")} {
+		p := c.Port()
+		if err := p.CheckExcluded("pkg:theme", "Dune"); !errors.Is(err, ErrExcludedWorld) {
+			t.Errorf("%s: %v", c.ID(), err)
+		}
+		for _, ok := range [][2]string{{"pkg:theme", "Achaea"}, {"pkg:other", "Dune"}, {"", "Dune"}, {"pkg:theme", ""}} {
+			if err := p.CheckExcluded(ok[0], ok[1]); err != nil {
+				t.Errorf("%s %v: %v", c.ID(), ok, err)
+			}
+		}
+	}
+	plain, _, _ := newTestContexts(t)
+	if err := plain.Open(KindUser, "").Port().CheckExcluded("pkg:theme", "Dune"); err != nil {
+		t.Errorf("no hook: %v", err)
+	}
+}

@@ -195,6 +195,9 @@ func (r *Runtime) start(s *coState, fn *glua.LFunction, nret int, args ...glua.L
 	if r.closed {
 		return glua.LNil, ErrClosed
 	}
+	if err := r.excludedCall(s.owner, s.world); err != nil {
+		return glua.LNil, err // the world's events are not delivered to it (context.go)
+	}
 	if r.running {
 		return r.nestedCall(s.owner, s.world, s.live, fn, nret, args...)
 	}

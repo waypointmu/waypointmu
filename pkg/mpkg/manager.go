@@ -138,6 +138,7 @@ type Manager struct {
 	extMigrated bool
 	failed      map[ActivationKey]error // the last load's error, per activation
 	verified    map[string]error        // id/version key -> the library copy's check, once per run
+	shared      *sharedSnapshot         // the global and every-world activations for the port (reach.go)
 
 	settings map[string]*settingsCache // settings.go: values files read, by path
 	watches  []settingWatch            // settings.go: OnSettingChange
@@ -151,7 +152,7 @@ func NewManager(o Options) *Manager {
 	}
 	return &Manager{o: o, idx: map[string]*worldIndex{}, loaded: map[string]map[string]bool{}, repo: map[string]*repoCache{},
 		busy: map[string]bool{}, lib: OpenLibrary(o.DataDir), acts: OpenActivations(o.DataDir),
-		failed: map[ActivationKey]error{}, verified: map[string]error{}}
+		failed: map[ActivationKey]error{}, verified: map[string]error{}, shared: &sharedSnapshot{}}
 }
 
 // Library is the manager's library (library.json).

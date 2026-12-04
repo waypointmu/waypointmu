@@ -114,6 +114,9 @@ func (r *Runtime) buildAPI(so *scriptEnv) *glua.LTable {
 		if !r.cur.live {
 			return suppressed(L)
 		}
+		if r.isConfined() {
+			return fail(L, errTFConfined)
+		}
 		w := worldArg(L, 2)
 		if err := r.checkTarget(w); err != nil {
 			return fail(L, err)

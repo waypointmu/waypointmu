@@ -196,8 +196,12 @@ func (m *Manager) commitWPK(q Request, wr *wpkRelease, data []byte, done Done) {
 			if err != nil {
 				return LibVersion{}, fmt.Errorf("%s %s: %w; refused", id, peek.Version, err)
 			}
+			scope, scopes, err := manifestScopes(peek)
+			if err != nil {
+				return LibVersion{}, err
+			}
 			fill := func(dir string) error { _, err := pkg.Unpack(data, dir); return err }
-			return OpenLibrary(m.o.DataDir).Add(NewCopy{ID: id, Kind: KindWPK, Scope: ScopeWorld, Trust: TrustUser, Fill: fill,
+			return OpenLibrary(m.o.DataDir).Add(NewCopy{ID: id, Kind: KindWPK, Scope: scope, Scopes: scopes, Trust: TrustUser, Fill: fill,
 				Version: LibVersion{Version: peek.Version, SHA256: wr.rel.SHA256, Source: wr.rel.URL, Origin: OriginRegistry, Signer: wr.signer,
 					Lang: strings.ToLower(nz(peek.Lang, wr.entry.Lang)), Entry: peek.Entry, Installed: time.Now().UTC(), Settings: settings,
 					Info: map[string]string{"title": nz(peek.Title, wr.entry.Title), "summary": wr.entry.Summary, "licence": peek.Licence}}})
@@ -241,8 +245,17 @@ func (m *Manager) commitWPK(q Request, wr *wpkRelease, data []byte, done Done) {
 		if err != nil {
 			return LibVersion{}, fmt.Errorf("%s %s: %w; refused", id, peek.Version, err)
 		}
+		// installed into a world: the manifest must allow world scope (25 2.1); one that runs
+		// client-wide only goes into the library and is run client-wide from there
+		_, scopes, err := manifestScopes(peek)
+		if err != nil {
+			return LibVersion{}, err
+		}
+		if !hasKey(scopes, ScopeWorld) {
+			return LibVersion{}, fmt.Errorf("%s runs client-wide only (its manifest's scope is %s): add it to your library and run it client-wide (/package -g -e %s)", id, strings.Join(scopes, ", "), id)
+		}
 		lang := strings.ToLower(nz(peek.Lang, wr.entry.Lang))
-		return OpenLibrary(dataDir).Add(NewCopy{ID: id, Kind: KindWPK, Scope: ScopeWorld, Trust: TrustUser, Fill: fill,
+		return OpenLibrary(dataDir).Add(NewCopy{ID: id, Kind: KindWPK, Scope: ScopeWorld, Scopes: scopes, Trust: TrustUser, Fill: fill,
 			Version: LibVersion{Version: peek.Version, SHA256: wr.rel.SHA256, Source: wr.rel.URL, Origin: OriginRegistry, Signer: wr.signer,
 				Lang: lang, Entry: peek.Entry, Installed: time.Now().UTC(), Settings: settings,
 				Info: map[string]string{"title": nz(peek.Title, wr.entry.Title), "summary": wr.entry.Summary, "licence": peek.Licence}}})

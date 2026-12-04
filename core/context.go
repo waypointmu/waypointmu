@@ -99,6 +99,8 @@ var (
 	// ErrOtherWorld: a world context named another world (24 section 2.4; 25 section 3.5). A
 	// world context reaches its own world only.
 	ErrOtherWorld = errors.New("core: a world context reaches only its own world")
+	// ErrExcludedWorld: a package named a world the user excluded it from (25 sections 1.1, 7.4).
+	ErrExcludedWorld = errors.New("core: the package is excluded from that world")
 	// ErrThreadsNotBuilt: ContextsThreads is phase P3.
 	ErrThreadsNotBuilt = errors.New("core: contexts on their own goroutines are not built yet (24 phase P3)")
 )
@@ -133,6 +135,11 @@ type ContextsOptions struct {
 	// SameWorld reports whether a world named by a script is the context's own world (a world
 	// id and its display name, say). Default: equal ignoring case.
 	SameWorld func(own, named string) bool
+	// Excluded reports whether owner (a package's runtime owner, "pkg:<id>") is excluded from
+	// world by its client-wide or every-world activation (25 sections 1.1, 7.4): the port refuses
+	// it every target naming that world (MainPort.CheckExcluded) and the runtimes do not deliver
+	// that world's events to it. It may be called from any context's goroutine. Nil: none.
+	Excluded func(owner, world string) bool
 }
 
 // Contexts is main's registry of execution contexts. Its methods may be called from any

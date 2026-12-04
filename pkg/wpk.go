@@ -35,6 +35,10 @@ type WPKManifest struct {
 	// Settings are the package's declared settings (settings.go, ParseSettings), checked at
 	// install.
 	Settings json.RawMessage `json:"settings,omitempty"`
+
+	// Scope is where the package may run (scope.go; 25 2.1): a world-package defaults to world,
+	// an extension to global.
+	Scope Scopes `json:"scope,omitempty"`
 }
 
 // WPKFile is one file of a .wpk.

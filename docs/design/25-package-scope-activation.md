@@ -265,6 +265,19 @@ client-wide" (world to global, widening: the client-level prompt of 7.2). Only s
 lists are offered; a package's code written for one scope cannot be assumed to work in the other.
 The chosen scope is stored on the library entry.
 
+Built (phase F): `pkg.Scopes` reads `scope` as a string or a list (`Check`, `Norm`, `Default`,
+`Has`); `pkg.WPKManifest.Scope` and `mpkg.ExtManifest.Scope` (`Scopes()`, default global) carry it.
+A `.wpk` world package's scope is read at install (`manifestScopes`, default world) and stored on
+the library entry (`Scope`, `Scopes`); one whose manifest does not list `world` is refused when
+installed into a world ("runs client-wide only") and goes into the library with `-n`. A new
+version's list replaces the entry's; when it no longer allows the chosen scope the entry moves to
+its default and loses its client-level approval, so a move to global waits for the 7.2 prompt
+(7.4). `Manager.Rescope(id, scope, approved, worlds, done)` is the re-activation: to global it
+needs the approval (or an earlier one), stops the package in every world it was active in (data
+kept) and activates it client-wide; to world it drops the client-wide activation with its
+exclusions, sets world scope (the approval is cleared) and activates it in `worlds`. `/package
+scope <pkg> global|world [-w <world>]` calls it (global behind the client-level prompt).
+
 ### 2.2 The trust axis
 
 | Trust | Who delivered it | Effects |
@@ -428,6 +441,48 @@ Mudlet's C++ groups (16 3.1) mapped:
   world's targets; a call naming another world (`send(text, "Other")`, `wpmu.session` of another
   world, a UI path outside its subtree) is refused at the port, before `perm` is asked. `perm` is
   the second line and the place prompts come from.
+
+**Built (phase F, engine): scope at the port.** The owner's rule is enforced structurally: a
+world-scoped package, Mudlet ones included, is strictly confined to its own world (no seeing,
+listening to or sending to another world, and no way to ask); only a package the user made
+client-wide and approved reaches other worlds, never one excluded from its activation.
+
+- **Who is confined** (`mpkg.Confined(world, owner)`, also `Manager.Confined`): every package
+  (`pkg:<id>`) running in a world context, because a world context runs only world activations; the
+  user's own scripts never; nothing in the global (`user`) context. It is the `confined` hook of
+  `lua.Worlds.SetContexts`: `wpmu.send`, `wpmu.echo` and `wpmu.tf` of a confined owner naming
+  another world answer `nil, err` (`core.ErrOtherWorld`), from its scripts, handlers and Mudlet
+  triggers alike, and `wpmu.tf` is refused to it outright (TF could `/send -w` anywhere; `tf:eval` is
+  Client reach). Mudlet's own `send`, `sendGMCP` and the rest only ever name the package's world.
+  JS needs no hook: no function of the realm API takes a world, and `wpmu.tf.eval` is the user's.
+- **Principals from the activation** (`Manager.Principal(world, owner)`): a package in a world
+  context is `perm.WorldPkg` with that world (Hash, Pushed from its activation); in the global
+  context one the user made client-wide and approved, with a client-wide activation in force, is
+  `perm.Extension` with World `""` (Hash: signer, else sha256); any other package stays a
+  `WorldPkg` (so Client capabilities are denied, 3.5); anything else is `perm.User`. It replaces the
+  clients' own `scriptPrincipal`/`commandPrincipal`/`speechPrincipal`.
+- **Exclusions at the port** (`Manager.Excluded(owner, world)`, used as
+  `core.ContextsOptions.Excluded`; `MainPort.CheckExcluded`, `core.ErrExcludedWorld`): a world
+  excluded from a package's client-wide or every-world activation in force is refused to that
+  package in every context: Lua targets naming it fail, Lua calls acting for it (events, triggers,
+  timers) are not run, and a JS realm of the package in that world is refused every call, its load
+  included. It reads a snapshot of `activations.json`, read again when the file changes, so it is
+  safe from any context's goroutine. The world is matched as the script names it (the client's
+  world name; a display name that differs is not recognised, see `ContextsOptions.SameWorld`).
+- **World-tagged addon commands**: built in phase I (3.6, `wm.Command.World`, the world's set,
+  `wm.Menus`); nothing was left for F in the engine.
+- **Tests** (7.1 rows the port enforces): `pkg/scope_test.go`, `pkg/mpkg/reach_test.go`,
+  `core` `TestMainPortExcluded`, `lang/lua/scope_test.go` (native), `lang/lua/mudlet/scope_test.go`
+  (a Mudlet package's script and trigger), `lang/js/scope_test.go`.
+- **What the clients call to turn it on** (wpmu `internal/client`, the GUI's `internal/engine`;
+  nothing changes until they do): `cs, _ := core.NewContexts(loop, core.ContextsOptions{Excluded:
+  pm.Excluded})` with their `*mpkg.Manager`; `luaWorlds.SetContexts(cs, mpkg.Confined)` and
+  `jsRuntimes.SetContexts(cs)` before the first world runtime is made (earlier runtimes keep running
+  without a context until closed); `pm.Principal(world, owner)` wherever they build a principal
+  for a runtime owner; `pm.Rescope` behind the GUI's "Run client-wide" (after the 7.2 prompt) and
+  "Run in worlds instead". Client-wide `.wpk` and Mudlet packages still have no runtime of their
+  own (phase K); when they get one, it opens the global context, so they are unconfined and
+  subject to exclusions by the same hooks.
 
 ### 3.6 World-scoped menus (owner, 2026-12-04)
 

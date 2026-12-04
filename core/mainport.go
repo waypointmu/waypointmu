@@ -37,6 +37,18 @@ func (p *MainPort) CheckWorld(world string) error {
 	return fmt.Errorf("%w (%s may not reach %q)", ErrOtherWorld, c.id, world)
 }
 
+// CheckExcluded reports whether owner (a package's runtime owner) may name world as a target or
+// receive its events: not when the user excluded the world from the package's activation
+// (ContextsOptions.Excluded; 25 sections 1.1, 7.4), whatever context it runs in. The error wraps
+// ErrExcludedWorld.
+func (p *MainPort) CheckExcluded(owner, world string) error {
+	ex := p.c.cs.o.Excluded
+	if ex == nil || owner == "" || world == "" || !ex(owner, world) {
+		return nil
+	}
+	return fmt.Errorf("%w (%s may not reach %q)", ErrExcludedWorld, owner, world)
+}
+
 // CheckContext reports whether the context may post to the context with id: a world context may
 // not reach another world's context (24 section 2.4: world A to world B is not possible; route
 // through a global extension).
