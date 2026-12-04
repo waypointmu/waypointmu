@@ -320,7 +320,7 @@ A `wpmu_nojs` build has no QuickJS, so it speaks no CMCP.
 11. **lang/js, Security tab, manifests**: QuickJS behind our interface, bytecode cache.
 12. **cmcp-0.2 extension and the engine core**: the CMCP protocol in `waypointmu/cmcp` (R7), CMCP 0.2 presented in QuickJS over it; held equal to wpmu's built-in Go screens by the parity test.
 13. **CMCP 0.3**: JavaScript packages on the widget tree.
-14. **Package registry and object editor extension** (see 11).
+14. **Package registry and object editor extension** (see 11; plan of 2026-12-04: capture (done) → 16 P1 → 16 P2 → the editor port as a QuickJS extension on the JS cairn, installed on demand).
 15. **Mudlet compatibility**: Lua environment, modules, mpackage loader, Geyser, mapper.
 
 ### Database: SQLite only

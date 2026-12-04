@@ -472,10 +472,92 @@ squatClientDaemon's Go object code (with its 888-line live-game test) stays the 
 ```
 
 - **Kind**: client extension, `lang: "js"`, registry id `object-editor`, its own repo `wpmu-object-editor`.
-- **Shipped with** the WaypointMU Client (embedded, same coexistence rule as cmcp-0.2) and installable in wpmu with `/pkg install object-editor`.
+- **Shipped with** (superseded 2026-12-04, see below: never embedded; installed from the registry on demand in both clients) ~~the WaypointMU Client (embedded, same coexistence rule as cmcp-0.2) and installable in wpmu with `/pkg install object-editor`~~.
 - **Opened by** `/objedit <object>` (registered with `wpmu.commands.add`; not `/edit`, which is TinyFugue's macro editor), the context menu on a dbref link (`wpmu.menu.add("dbref", ...)`), or the GUI's Tools menu.
 - **Permissions** are scoped to the session it was opened on; opening it on another world asks once per world.
 - **Remote sessions**: when the session is held by `wpmu --headless`, the capture runs in the holding engine, requested over SWP (`capture.run`, 05).
+
+### Example 2 as planned 2026-12-04
+
+Owner intent (2026-12-04): the object editor is a QuickJS extension that runs in **both** clients (wpmu and the WaypointMU Client), not built-in React. By R5/R6 it is never compiled into either binary: it is installed from the registry on demand, the first time the user opens the editor on a MUSH-family world (or ahead of that with `/pkg install object-editor`). It is built on the JS **cairn** (`cairn.ui`, 16 section 4.3), which it declares as a dependency; `wpmu-ui` becomes the JS cairn in 16 P2 (with an alias for one release), so the editor never depends on `wpmu-ui` by that name. This replaces the "Shipped with" bullet above (no embedding) and doc 25's note that the Object Editor stays React.
+
+**Sequence:** step 1 (capture, done) → 16 P1 (native window model) → 16 P2 (cairn core, `cairn.ui` in Lua and JS) → the editor port (steps 2 to 9 below; step 2 can run beside P1).
+
+#### What exists (inventory, 2026-12-04)
+
+| Piece | Where | Size | Moves to |
+|---|---|---|---|
+| Capture | squatClientDaemon `pkg/engine/capture.go` | 368 | **done**: `session.Capturer` (step 1) |
+| Object operations | sCD `pkg/engine/mushobj.go` 361 (FetchObject, FetchAttr, SaveAttr with read-back), `mushobj_ctl.go` 170 (ResolveObject, Controls, AttrInfo), `mushobj_escapes.go` 78, `mushobj_props.go` 566 (FetchDetails, ListFlags, ListPowers), `mushobj_props_mut.go` 373 (SetFlag, SetPower, SetAttrFlag, Rename, Chown, SetParent, SetZone, SetLock, SetHome, SetDestination, Move), `mushobj_props_attr.go` 331 (SetLockFlag, TestLock, SetAttrLock, AttrChown, RenameAttr, DeleteAttr, SetWarnings, WCheck, Examine), `mushobj_props_search.go` 203 (SearchRooms, Nearby) | 2,080 (about 1,500 of logic) | extension, TypeScript `ops/` |
+| Their tests | `mushobj_test.go` 274, `mushobj_ctl_test.go` 153, `mushobj_props_test.go` 731, `mushobj_props_game_test.go` 888, `capture_sim_test.go` 339 | 2,385 (about 1,230 are two fake games) | scenarios become the extension's tests over a Go fake MUSH (step 3) |
+| Wails bindings | squatClient `internal/app/edit.go` 134, `edit2.go` 83, `props.go` 506 (+ 430 lines of tests): one `EditX(sessionID, ...)` per operation, 12 s (props 20 s) timeouts | 723 | retire (the extension calls its own `ops/`) |
+| React UI | `frontend/src/components/editor/*` (EditorWorkspace 184, WorldTabs 66, ObjectTabs 154, roving 18, AttrList 313, AttrEditor 363, AttrMenu 272, AttrActionDialog 136, DetailsPane 734, OverviewHeader 259, PropWidgets 242, LockEditor 204, PickDialog 128, PlaceDialog 395, RawExamine 94, SearchPanel 111, EditorDialogs 233, SideBySide 53), `components/codeeditor/*` (CodeMirror 6 wrapper, 494) | about 4,400 | rewritten as one cairn.ui workspace |
+| Stores | `state/editorStore.ts` 972 (Zustand: per-session workspace of open objects, attribute buffers with original/text/mode/dirty/conflict, save outcomes saved/conflict/rejected/mismatch/readonly), `state/detailsStore.ts` 416 | 1,388 | logic ports to the extension's model (no React) |
+| Pure TS | `lib/mushcode/` (tokenize 261, balance 155, format 159, highlight 40, functions 12 + `functions.generated.json` 501 names), `lib/softcode.ts` 116, `lib/editor/` (command 26, diff 89, escapes 53, fuzzy 36, props 211, refs 109, search 58, serialize 49, validate 27) | about 1,400 | moves as is (`persist.ts` 76 swaps localStorage for `wpmu.store`; `view.ts` 81 is replaced by the extension's open logic) |
+| Frontend tests (vitest) | mushcode tokenize/balance/format 553, editor lib/store 663, editor UI/details/overview 1,337, codeeditor 276, others 122 | 2,951 | the lib and store tests move; UI tests are rewritten against the workspace model |
+
+The React editor is byte-identical in squatClient and waypointmu-client; in waypointmu-client every `edit*` call already answers "not yet" (`frontend/src/api/wails.ts`, `editUnavailable`), so the GUI has no object editor until step 8. Entry points today: View > Object Editor, Cmd/Ctrl-E, a tab-bar button and `/edit` (squatClient's; the extension uses `/objedit`, since `/edit` is TinyFugue's).
+
+Facts that shape the port: every parser in `mushobj*.go` reads plain text (only `Examine` shows colour, as a viewing aid), so `wpmu.session.capture`'s plain lines are enough; reads use per-call prefixed lines (`<marker> SQUATCAP-<hex>-<TAG>:<expr>`, fields split by `^|^`, records by `~|~`/`~:~`), which the capture collects like any line between the markers; nothing branches on the game type: differences are handled by trying commands in turn and by failure-pattern wording.
+
+#### What the editor needs from the engine and cairn.ui (for 16 P1 and P2)
+
+| Need | cairn.ui class (JS, P2) | `wpmu.ui` element (Go, P1) | Today |
+|---|---|---|---|
+| The editor's own full-screen surface: menus, key map, status line, panes | `Workspace` (`menus`, `keymap`, `status`, `title`, `enable`, `focus`, `close`, events `command`, `key`, `resize`, `closed`) | `workspace`, `menubar`, `statusbar` | `ui.Workspace` exists; JS reaches it through `wpmu-ui` (status, title, enable, focus, close, prompt, confirm); Lua has none |
+| Panes: attribute list, editor, details; resizable | `Split`, `HBox`/`VBox` with stretch | `split` (ratio, resize), hbox/vbox | split exists; P1 adds stretch and constraints |
+| Object tabs (open, close, reorder, Cmd-1..9) and world tabs | `Tabs` (`select`, `close`, `move` events) | `tabs` | painted; not switchable in the GUI renderer |
+| Attribute list with filter, keyboard navigation, flags shown per row, context menu | `List` (filter, virtual rows, `menu` per item) or `Table` | `list`, `table`, `menu` | painted in wpmu; placeholder in the GUI |
+| Code editor: MUSH grammar highlighting, brace matching, diagnostics (unbalanced brackets), completion of the 501 functions, undo per buffer, find, read-only for locked attributes, Ctrl-S save event, selection, a "code / %r lines" view switch | `Editor` (`value`, `grammar`, `diagnostics`, `completions`, `readonly`, `wrap`, `selection`, events `change`, `cursor`, `save`, `complete`) | `editor` with a **grammar engine** (token rules, 04 section 3b) run natively in each front end, plus the **selection API** P1 lists | props declared; no grammar engine anywhere; wpmu draws it read-only; the GUI shows a placeholder |
+| Compare and conflict view (theirs / mine) | `Diff` (`mode` side/unified) | `diff` | unified in wpmu; placeholder in the GUI |
+| Dialogs: rename/delete/chown confirmation, pick owner/parent/zone, place (move, home, destination) with room search, lock editor with Test, unsaved-on-close, quick-open (Cmd-P), search all attributes | `Dialog` with form fields, `prompt`, `confirm`, `pick` | `dialog` with `input`, `select`, `toggle`, `button`, `list` | `ui.Workspace.Dialog`/`Pick` in Go but not reachable from JS or Lua |
+| Details: identity, flags and powers as chips with a combobox over the game's catalogue, locks, parent chain, contents, warnings | `Label`, `KV`, `Badge`, `Select` (combobox), `Button` | `label`, `kv`, `badge`, `select`, `button` | painted in wpmu; partly in the GUI renderer |
+| Raw examine | `MiniConsole` (plain text; colour later if capture returns spans) | `console` | exists |
+| Screen-reader announcements | `announce` on the workspace | `notice` / live region | 04 has live regions; not wired |
+
+Engine gaps outside the widgets: **manifest `deps` is not read by any code** (`pkg/libs.go` resolves only `kind: "library"` needs), and the registry has no `kind: "extension"` install path yet (step 7).
+
+#### Where it lives
+
+`waypointmu-libs/object-editor/`, beside `cmcp-0.2` (the other first-party JS extension): `extension.json`, `src/` (TypeScript), `files/object-editor.js` built with `make object-editor`, `owner.json` signed with the registry key, released as `object-editor-<version>.wpk` with `make release`. This follows the libs repo's convention and waypointmu-packages' README ("Planned next: object-editor") instead of the separate `wpmu-object-editor` repo named in the manifest example above. The registry (`waypointmu-packages/manifest.json`) lists it with `kind: "extension"`.
+
+```json
+{
+  "id": "object-editor", "version": "1.0.0", "kind": "extension", "lang": "js",
+  "entry": "object-editor.js",
+  "title": "MUSH object editor",
+  "needs": { "api": 15, "features": ["ui.workspace", "widget.editor", "editor.syntax", "widget.diff", "session.capture"] },
+  "deps": { "cairn": "^1.0" },
+  "games": { "family": ["mush"] },
+  "permissions": ["session:capture", "ui:workspace", "store"],
+  "licence": "GPL-3.0-or-later"
+}
+```
+
+`session:send` is dropped from the list: every read and save goes through `capture` (squatClient's did the same), and a capture sends commands, so `session:capture` is the grant that matters; its wording in `perm.reach` ("see and change the lines this world shows") should say it also sends commands quietly (a one-line change in step 2).
+
+#### Install path
+
+1. A MUSH-family world is in front (game type `family = "mush"`, 26) and the user runs `/objedit [object]`, picks Tools > Object Editor (GUI) or presses Cmd/Ctrl-E (GUI).
+2. Those entry points are the only editor code in a binary: a small built-in command and menu item each client registers that says "the object editor is not installed: install it?" once, then runs `pkg` install of `object-editor` from the registry (signed `owner.json`, R6 key pinning), resolving `deps` (`cairn`) on demand into `<Home>/libs/`.
+3. Once installed the extension registers `/objedit` itself (`wpmu.commands.add`) and the built-in stub steps aside; later opens load it directly. It activates for the world it was opened on (25: client extension, permissions per world).
+4. On a relay-held world (`world@host`), its `wpmu.session.capture` goes to the holding engine over SWP (`capture.run`, step 2).
+
+#### Steps
+
+| Step | What | Size | Needs |
+|---|---|---|---|
+| 1 | **Capture** in the engine (done 2026-12-04, branch `object-editor-step1`): `session.Capturer` (markers, FIFO, timeout, late markers swallowed, accept, visible, marker template), `Session.Capture`, `wpmu.session.capture` in JS and Lua, remote capture (`capture.run`/`capture.result`, `Server.Capture`, `Link.Capture`); tests with a fake MUSH; API version 15 | 1,100 lines with tests | - |
+| 2 | **Clients wire capture**: in wpmu's and the WaypointMU Client's line pipelines, `Offer` every complete game line before triggers, display, logs and history; `CaptureHost` for JS and Lua over the world's Capturer (or `Link.Capture` for relay worlds), with the perm check; `Server.Capture` on headless wpmu with the device's world visibility; the marker from the game type (`SetMarker`); `perm` wording. One live test per client against the test MUSH. Needs an engine tag | 2 to 3 days | 1 |
+| 3 | **16 P1**: the native window model (16 section 6), plus what this table asks of it: the `editor` grammar engine (token rules, run natively: CodeMirror 6 in the GUI, a cell highlighter in wpmu), editor selection, list filter and virtual rows, tabs `select`/`close`/`move`, dialog forms, the workspace surface drawn by **both** front ends (wpmu draws workspace trees locally, with multi-line editing in the `editor` widget; the GUI's `NodeView` gains real tabs, list, table, editor, diff, dialog, menubar, statusbar) | P1's 3.5 to 4.5 weeks, plus about 1.5 weeks for the editor-specific parts and front-end rendering | 1 |
+| 4 | **16 P2**: cairn core and `cairn.ui` in Lua and JS (wpmu-ui becomes the JS cairn with an alias), including the classes in the table above (Workspace, Split, Tabs, List, Table, Editor, Diff, Dialog, KV, Badge, Select, MiniConsole); JS and Lua reach `Dialog`, `Pick`, `SetPane`, `Patch`, `SetMenus`; manifest `deps` resolved by `pkg` | P2's 2 to 2.5 weeks, plus 3 days for `deps` | 3 |
+| 5 | **Extension skeleton and tests**: `waypointmu-libs/object-editor` (manifest, build, release target); a Go test harness that loads the built JS into `lang/js` with a fake MUSH behind `CaptureHost`, porting sCD's two fake games (`pgame`, `sim`) as fixtures; the pure TS libraries (`lib/mushcode`, `lib/editor`, `lib/softcode.ts`) and their vitest suites move unchanged | 3 to 4 days | 1 (can run beside 3) |
+| 6 | **Object operations in TypeScript** (`ops/`): the `probe` reader, every operation in the inventory with the same commands, escapes, failure patterns and read-back compare; each sCD scenario test passes against the fake games | 1.5 weeks (about 1,500 lines TS, 2,000 of tests) | 5 |
+| 7 | **Install on demand**: registry `kind: "extension"` install with `deps`, the built-in `/objedit` and Tools menu stub in both clients, activation per world, `wpmupkg` and the registry entry | 3 days | 4 |
+| 8 | **The UI as one cairn.ui workspace**: model ported from `editorStore`/`detailsStore` (buffers, conflict, save outcomes, drafts in `wpmu.store`), panes, tabs, attribute list, editor with the MUSH grammar (from `tokenize.ts`), diagnostics (from `balance.ts`), completions (the function list), details, lock editor, pick and place dialogs, search, quick-open, compare, raw examine; narrow-terminal layout (drops the details pane below 100 columns) | 2.5 to 3 weeks (about 2,500 lines TS) | 4, 6 |
+| 9 | **Release and retire**: `object-editor` 1.0.0 released and listed; live test against the test MUSH in both clients; remove the React editor from waypointmu-client (`components/editor`, `components/codeeditor` unless reused by the `editor` widget renderer, the two stores, `lib/editor`, `lib/mushcode`, the `edit*` stubs); squatClientDaemon's `mushobj*.go` stay the reference until step 6 passes, then retire with sCD | 3 days | 7, 8 |
+
+Total after step 1: about 6 to 7 weeks of editor-specific work (steps 2 and 5 to 9, plus the editor parts of 3 and 4) on top of 16 P1 and P2 themselves.
 
 ## Applied to the other documents
 
