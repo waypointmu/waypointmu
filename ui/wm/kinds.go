@@ -60,6 +60,7 @@ var commonElementProps = []PropSpec{
 	{Name: "vstretch", Type: ui.KindNumber, Widget: "-", Default: 1.0, Doc: "share of a vbox's free space (v_stretch_factor)"},
 	{Name: "hPolicy", Type: ui.KindString, Enum: []string{"expand", "fixed"}, Widget: "-", Default: "expand", Doc: "in an hbox: fixed keeps its width"},
 	{Name: "vPolicy", Type: ui.KindString, Enum: []string{"expand", "fixed"}, Widget: "-", Default: "expand", Doc: "in a vbox: fixed keeps its height"},
+	{Name: "class", Type: ui.KindString, Widget: "-", Doc: "space-separated classes, for selectors (\"label.hp\")"},
 	{Name: "style", Type: ui.KindObject, Doc: "theme tokens and the ui/qss style value"},
 	{Name: "tip", Type: ui.KindString, Doc: "tooltip"},
 	{Name: "label", Type: ui.KindString, Doc: "accessible name"},

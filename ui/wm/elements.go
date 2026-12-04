@@ -39,6 +39,7 @@ type Element struct {
 	Z      int // stacking among siblings
 	spec   *KindSpec
 	seq    int
+	fields map[string]FieldInfo // shared custom fields (fields.go)
 }
 
 // ElementEvent is what subscribers hear: an element's own event (click, submit, select, menu
@@ -198,22 +199,52 @@ func (e *Elements) count(owner ui.Owner) int {
 	return n
 }
 
-// Set changes properties. A nil value goes back to the kind's default.
+// Set changes properties. A nil value goes back to the kind's default. A name that is no
+// property of the kind is a shared custom field (fields.go), as a wrapper's write of an unknown
+// field is (16 2.15).
 func (e *Elements) Set(owner ui.Owner, name string, props map[string]ui.Value) error {
 	el, err := e.el(owner, name)
 	if err != nil {
 		return err
 	}
 	checked := map[string]ui.Value{}
+	fields := map[string]ui.Value{}
 	for pn, v := range props {
+		if _, ok := el.spec.Prop(pn); !ok {
+			if err := checkFieldName(el, pn); err != nil {
+				return err
+			}
+			fields[pn] = v
+			continue
+		}
 		nv, err := el.spec.check(pn, v)
 		if err != nil {
 			return err
 		}
 		checked[pn] = nv
 	}
-	e.apply(el, checked, owner)
-	return nil
+	if len(fields) == 0 {
+		e.apply(el, checked, owner)
+		return nil
+	}
+	return e.Batch(func() error {
+		e.apply(el, checked, owner)
+		for _, f := range sortedKeys(fields) {
+			if err := e.SetField(owner, name, f, nil, fields[f], ""); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func sortedKeys[V any](m map[string]V) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
 }
 
 // apply writes checked props and raises one change event for those that changed.
