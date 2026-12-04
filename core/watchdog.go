@@ -4,6 +4,7 @@ package core
 
 import (
 	"log/slog"
+	"sort"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -36,10 +37,14 @@ func newWatchdog(c Clock, log *slog.Logger) *Watchdog {
 
 // Call is one timed call. End it when the call returns.
 type Call struct {
-	w    *Watchdog
-	name string
-	soft atomic.Bool
-	hard atomic.Bool
+	w         *Watchdog
+	name      string
+	ctx       string
+	started   time.Time
+	interrupt func()
+	soft      atomic.Bool
+	hard      atomic.Bool
+	stopped   atomic.Bool
 
 	// mu orders End against the overrun callbacks: once End returns, interrupt is never called,
 	// so an interrupt aimed at this call cannot land on the runtime's next call.
@@ -53,7 +58,13 @@ type Call struct {
 // overrun, and never after End has returned; it must be quick and must not call End. onSoft, if not
 // nil, is called once on a soft overrun, after the overrun is logged.
 func (w *Watchdog) Begin(name string, lim CallLimits, interrupt func(), onSoft func()) *Call {
-	c := &Call{w: w, name: name}
+	return w.BeginIn("", name, lim, interrupt, onSoft)
+}
+
+// BeginIn is Begin for a call made in an execution context ("tf", "world:Achaea", "ext:id";
+// docs/design/24-execution-contexts.md): Running finds it there and Stop can interrupt it.
+func (w *Watchdog) BeginIn(ctx, name string, lim CallLimits, interrupt func(), onSoft func()) *Call {
+	c := &Call{w: w, name: name, ctx: ctx, started: w.clock.Now(), interrupt: interrupt}
 	w.mu.Lock()
 	if w.closed {
 		w.mu.Unlock()
@@ -108,6 +119,49 @@ func (c *Call) End() (interrupted bool) {
 	delete(c.w.calls, c)
 	c.w.mu.Unlock()
 	return c.hard.Load()
+}
+
+// Stop interrupts the call now, as a hard overrun would ("Stop this script", 24 section 3.7). It is
+// safe from any goroutine and reports whether the call was still running and could be
+// interrupted. Stopped then reports true, so the runtime can name the cause.
+func (c *Call) Stop() bool {
+	if c == nil {
+		return false
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.ended || c.interrupt == nil || !c.stopped.CompareAndSwap(false, true) {
+		return false
+	}
+	c.w.log.Info("script call stopped by the user", "call", c.name, "ctx", c.ctx)
+	c.interrupt() // under mu: End cannot return while it runs
+	return true
+}
+
+// Stopped reports whether Stop interrupted the call.
+func (c *Call) Stopped() bool { return c != nil && c.stopped.Load() }
+
+// Name is the call's name ("lua:pkg/foo").
+func (c *Call) Name() string { return c.name }
+
+// Ctx is the execution context the call runs in ("" when not given).
+func (c *Call) Ctx() string { return c.ctx }
+
+// Started is when the call began.
+func (c *Call) Started() time.Time { return c.started }
+
+// Running lists the calls in flight in the context ctx ("" = all), oldest first.
+func (w *Watchdog) Running(ctx string) []*Call {
+	w.mu.Lock()
+	out := make([]*Call, 0, len(w.calls))
+	for c := range w.calls {
+		if ctx == "" || c.ctx == ctx {
+			out = append(out, c)
+		}
+	}
+	w.mu.Unlock()
+	sort.Slice(out, func(i, j int) bool { return out[i].started.Before(out[j].started) })
+	return out
 }
 
 // SoftOverrun reports whether the call ran over its soft limit.
