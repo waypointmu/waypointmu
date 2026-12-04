@@ -4,7 +4,6 @@ package mpkg
 
 import (
 	"fmt"
-	"os"
 	"sort"
 	"strings"
 )
@@ -156,18 +155,15 @@ func (m *Manager) UseVersion(world, id, key string) (string, error) {
 	m.markLoaded(world, r.Name, false)
 	r.LibKey, r.Version, r.SHA256, r.Signer, r.Lang, r.Entry, r.Info, r.Linked = v.Key, v.Version, v.SHA256, v.Signer, v.Lang, v.Entry, v.Info, v.Linked
 	r.Source = nz(v.Source, r.Source)
+	r.Path = v.Path // a Mudlet package runs from its library copy through the world's view (25 1.4)
 	if e.Kind == KindMudlet && !v.Linked {
-		dir := m.mudletDir(world, e.ID)
-		if err := removeTree(dir); err != nil {
-			return "", err
+		// switching versions starts the world's view clean, as an upgrade does (Mudlet replaces
+		// the package folder); the previous data stays beside it as the backup
+		dir := m.DataDir(world, e.ID)
+		if err := freshData(dir, dir+".previous", true); err != nil {
+			return "", fmt.Errorf("resetting %s's data in %s: %w", e.ID, world, err)
 		}
-		if err := copyTree(v.Path, dir); err != nil {
-			_ = os.RemoveAll(dir)
-			return "", fmt.Errorf("copying %s %s into %s: %w", e.ID, nz(v.Version, key), world, err)
-		}
-		r.Path = dir
-	} else {
-		r.Path = v.Path
+		r.Data = dir
 	}
 	if err := m.save(world); err != nil {
 		return "", err

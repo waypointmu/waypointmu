@@ -216,7 +216,7 @@ func TestPackageUninstallHereOrEverywhere(t *testing.T) {
 	// everywhere, keeping each world's data
 	install(t, r.m, "W", src)
 	install(t, r.m, "V", src)
-	_ = os.WriteFile(filepath.Join(r.m.mudletDir("V", "pack"), "mine.txt"), []byte("x"), 0o644)
+	_ = os.WriteFile(filepath.Join(r.m.DataDir("V", "pack"), "mine.txt"), []byte("x"), 0o644)
 	r.run("W", "uninstall pack -k")
 	out = r.run("W", "everywhere")
 	if !strings.Contains(out, "everywhere") || !strings.Contains(out, "data was kept") {
@@ -225,7 +225,7 @@ func TestPackageUninstallHereOrEverywhere(t *testing.T) {
 	if len(r.m.List("W"))+len(r.m.List("V")) != 0 {
 		t.Error("left in a world")
 	}
-	if _, err := os.Stat(filepath.Join(r.m.mudletDir("V", "pack"), "mine.txt")); err != nil {
+	if _, err := os.Stat(filepath.Join(r.m.DataDir("V", "pack"), "mine.txt")); err != nil {
 		t.Errorf("data not kept: %v", err)
 	}
 	// typed in a world that does not run it while another does: refused, with the way to do it
