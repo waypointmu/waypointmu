@@ -76,7 +76,7 @@ t[k], k = "x", 2
 local p, q = 1, 2
 local function swap() p, q = q, p end
 swap()
-return a .. b .. tostring(c) .. d .. t[1] .. k .. p .. q`
+return a .. b .. tostring(c) .. d .. t[1] .. k .. p .. q .. tostring(1e999 == 1/0 and -1e999 == -1/0)`
 	L := glua.NewState()
 	defer L.Close()
 	fn, err := Load(L, strings.NewReader(src), "=test")
@@ -85,7 +85,7 @@ return a .. b .. tostring(c) .. d .. t[1] .. k .. p .. q`
 	}
 	L.Push(fn)
 	L.Call(0, 1)
-	if got := L.Get(-1).String(); got != "23nil1x221" {
+	if got := L.Get(-1).String(); got != "23nil1x221true" {
 		t.Errorf("got %s, want 23nil1x221", got)
 	}
 }

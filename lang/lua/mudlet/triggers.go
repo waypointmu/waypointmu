@@ -75,6 +75,19 @@ func compileMudletRegex(L *glua.LState, pat string) *pcre.Regexp {
 	return re
 }
 
+// perlRegex compiles a trigger pattern, or answers Mudlet's perlRegexCompileError message.
+func perlRegex(pat string) (*pcre.Regexp, string) {
+	re, err := pcre.Compile(strings.ReplaceAll(pat, "\n", ""), pcre.Options{UTF: true})
+	if err == nil {
+		return re, ""
+	}
+	msg, off := err.Error(), "0"
+	if i := strings.LastIndex(msg, " at offset "); i >= 0 {
+		msg, off = msg[:i], msg[i+len(" at offset "):]
+	}
+	return nil, fmt.Sprintf("regex pattern \"%s\" failed to compile at offset %s: %s", pat, off, msg)
+}
+
 func (m *Layer) addTrig(t *trig) int {
 	m.nextTrig++
 	t.id, t.name, t.enabled, t.owner = m.nextTrig, strconv.Itoa(m.nextTrig), true, m.owner()
@@ -86,10 +99,22 @@ func (m *Layer) installTriggers() {
 	pat := func(name string, kind int) {
 		m.fn(name, func(L *glua.LState) int {
 			p := L.CheckString(1)
-			t := &trig{kind: kind, pattern: p, code: m.codeArg(L, 2, name), expire: expireArg(L, 3)}
-			if kind == pRegex {
-				t.re = compileMudletRegex(L, p)
+			// Mudlet: an expiry below 1 is refused (nil and why), a non-number raises
+			if v, ok := numberOf(L.Get(3)); ok && L.Get(3).Type() != glua.LTNil {
+				if int(v) < 1 {
+					return warn(L, false, "trigger expiration count must be nil or greater than zero, got %d", int(v))
+				}
+			} else if L.Get(3) != glua.LNil {
+				L.RaiseError("%s: bad argument #3 value (trigger expiration count must be nil or a number, got %s!)", name, typeName(L, 3))
 			}
+			var re *pcre.Regexp
+			if kind == pRegex {
+				var msg string
+				if re, msg = perlRegex(p); re == nil {
+					return warn(L, false, "%s", msg)
+				}
+			}
+			t := &trig{kind: kind, pattern: p, re: re, code: m.codeArg(L, 2, name), expire: expireArg(L, 3)}
 			L.Push(glua.LNumber(m.addTrig(t)))
 			return 1
 		})
@@ -187,7 +212,7 @@ func (m *Layer) installTriggers() {
 		return 1
 	})
 	m.fn("feedTriggers", func(L *glua.LState) int {
-		text := L.CheckString(1)
+		text := strArg(L, "feedTriggers", 1, "imitation game server text")
 		// A self-feeding trigger nests one level per re-match: stop it with a catchable error
 		// before it runs the call stack out (TriggerUnit::scmMaxProcessingDepth).
 		if m.feedStopped {

@@ -26,15 +26,18 @@ func (m *Layer) installEvents() {
 		return 1
 	})
 	m.fn("raiseEvent", func(L *glua.LState) int {
+		// every argument is vetted first, as Mudlet does
+		for i := 1; i <= L.GetTop(); i++ {
+			switch v := L.Get(i).(type) {
+			case glua.LString, glua.LNumber, glua.LBool, *glua.LNilType, *glua.LTable, *glua.LFunction:
+			default:
+				L.RaiseError("raiseEvent: bad argument #%d type (string, number, boolean, table, function, or nil expected, got a %s!)", i, v.Type().String())
+			}
+		}
 		args := make([]glua.LValue, 0, L.GetTop())
 		args = append(args, glua.LString(L.CheckString(1)))
 		for i := 2; i <= L.GetTop(); i++ {
-			switch v := L.Get(i).(type) {
-			case glua.LString, glua.LNumber, glua.LBool, *glua.LNilType, *glua.LTable:
-				args = append(args, v)
-			default:
-				L.ArgError(i, "string, number, boolean, table or nil expected, got "+v.Type().String())
-			}
+			args = append(args, L.Get(i))
 		}
 		m.raiseEvent(m.world(), args)
 		return 0

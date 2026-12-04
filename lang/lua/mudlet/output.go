@@ -4,6 +4,7 @@ package mudlet
 
 import (
 	"regexp"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -17,6 +18,10 @@ func (m *Layer) fn(name string, f glua.LGFunction) {
 }
 
 // argErrRE is gopher-lua's argument error (L.CheckString and friends, L.ArgError).
+var noValueRE = regexp.MustCompile(`bad argument #(\d+) type \([^\n]*got (nil)!?\)`)
+
+var wherePrefixRE = regexp.MustCompile(`^[^\n]*?:\d+: `)
+
 var argErrRE = regexp.MustCompile(`bad argument #(\d+) to [^ ]+ \((.*)\)$`)
 
 // mudletArgErrors gives a wrapper's argument errors Mudlet's form: gopher-lua's "bad argument #1
@@ -24,15 +29,28 @@ var argErrRE = regexp.MustCompile(`bad argument #(\d+) to [^ ]+ \((.*)\)$`)
 // nil!)", the form Mudlet's own checks raise and its specs look for.
 func mudletArgErrors(name string, f glua.LGFunction) glua.LGFunction {
 	return func(L *glua.LState) int {
+		top := L.GetTop()
 		defer func() {
 			if r := recover(); r != nil {
 				if ae, ok := r.(*glua.ApiError); ok {
 					if s, ok := ae.Object.(glua.LString); ok {
-						if loc := argErrRE.FindStringSubmatchIndex(string(s)); loc != nil {
-							msg := string(s)
-							ae.Object = glua.LString(msg[:loc[0]] + name + ": bad argument #" + msg[loc[2]:loc[3]] +
-								" type (" + msg[loc[4]:loc[5]] + "!)")
+						msg := string(s)
+						// luaL_typename past the top is "no value", not "nil"
+						if loc := noValueRE.FindStringSubmatchIndex(msg); loc != nil {
+							if n, _ := strconv.Atoi(msg[loc[2]:loc[3]]); n > top {
+								msg = msg[:loc[4]] + "no value" + msg[loc[5]:]
+							}
 						}
+						if loc := argErrRE.FindStringSubmatchIndex(msg); loc != nil {
+							msg = msg[:loc[0]] + name + ": bad argument #" + msg[loc[2]:loc[3]] +
+								" type (" + msg[loc[4]:loc[5]] + "!)"
+						}
+						// a C function's lua_error carries no position (luaL_where of a C
+						// function is empty): drop the one gopher-lua's RaiseError put in front
+						if loc := wherePrefixRE.FindStringIndex(msg); loc != nil && strings.HasPrefix(msg[loc[1]:], name) {
+							msg = msg[loc[1]:]
+						}
+						ae.Object = glua.LString(msg)
 					}
 				}
 				panic(r)
@@ -287,7 +305,11 @@ func (m *Layer) installOutput() {
 		if c == nil {
 			return notFound(L, name)
 		}
-		L.Push(glua.LNumber(c.selectString(text, n)))
+		pos := c.selectString(text, n)
+		if pos >= 0 {
+			pos = c.u16Of(c.cursor.y, pos) // UTF-16 columns (utf16pos.go)
+		}
+		L.Push(glua.LNumber(pos))
 		return 1
 	})
 	m.fn("selectSection", func(L *glua.LState) int {
@@ -300,6 +322,14 @@ func (m *Layer) installOutput() {
 		c := m.consoleNamed(name)
 		if c == nil {
 			return notFound(L, name)
+		}
+		if from >= 0 && n >= 0 {
+			y := c.cursor.y
+			b, e := c.runeOf(y, from), c.runeOf(y, from+n)
+			if n > 0 && e == b { // part of one character's pair: that character
+				e = b + 1
+			}
+			from, n = b, e-b
 		}
 		L.Push(glua.LBool(c.selectSection(from, n)))
 		return 1
@@ -323,9 +353,11 @@ func (m *Layer) installOutput() {
 		if !ok {
 			return warn(L, false, "the selection is no longer valid")
 		}
+		y := c.selB.y
+		ub := c.u16Of(y, start)
 		L.Push(glua.LString(text))
-		L.Push(glua.LNumber(start))
-		L.Push(glua.LNumber(n))
+		L.Push(glua.LNumber(ub))
+		L.Push(glua.LNumber(c.u16Of(y, start+n) - ub))
 		return 3
 	})
 	m.fn("replace", func(L *glua.LState) int {
@@ -408,7 +440,7 @@ func (m *Layer) installOutput() {
 		})
 	}
 	num("getLineNumber", false, func(c *console) int { return c.cursor.y })
-	num("getColumnNumber", false, func(c *console) int { return c.cursor.x })
+	num("getColumnNumber", false, func(c *console) int { return c.u16Of(c.cursor.y, c.cursor.x) })
 	num("getLastLineNumber", true, func(c *console) int { return c.last() })
 	num("getLineCount", false, func(c *console) int { return c.last() })
 	m.fn("getLines", func(L *glua.LState) int {
@@ -441,6 +473,9 @@ func (m *Layer) installOutput() {
 		c := m.consoleNamed(name)
 		if c == nil {
 			return notFound(L, name)
+		}
+		if x > 0 {
+			x = c.runeOf(y, x)
 		}
 		L.Push(glua.LBool(c.moveCursor(x, y)))
 		return 1

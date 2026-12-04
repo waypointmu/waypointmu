@@ -155,6 +155,9 @@ func runSpecFile(t testing.TB, file string) []specResult {
 				return target
 			}})
 		o.Packages = pm
+		// Mudlet runs its specs in the "Mudlet self-test" profile (DebugTools.lua leaves errorc
+		// global only there, for the specs to spy on)
+		o.Profile = "Mudlet self-test"
 		o.Limits = func() UILimits {
 			l := UILimitsFrom(core.ScriptLimits{})
 			l.Rate = math.MaxInt32

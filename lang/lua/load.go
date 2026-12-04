@@ -4,8 +4,10 @@ package lua
 
 import (
 	"io"
+	"math"
 	"reflect"
 	"strconv"
+	"strings"
 
 	glua "github.com/itsnotyoutoday/gopher-lua"
 	"github.com/itsnotyoutoday/gopher-lua/ast"
@@ -22,6 +24,8 @@ import (
 // It also coerces a numeric for's start, limit and step from numeric strings, as Lua 5.1's
 // FORPREP does and gopher-lua's does not (Mudlet's speedwalk loops "for i = 1, count" with a
 // count captured as a string): each non-constant one becomes (e + 0).
+//
+// A number literal too big for a double (1e999) is infinity, as in Lua 5.1 (gopher-lua reads NaN).
 //
 // And a multiple assignment whose right side reads a variable the left side assigns (a, b = b,
 // a + b) is evaluated in full before anything is assigned, as Lua does: gopher-lua v1.1.2 assigns
@@ -60,6 +64,18 @@ func padGenericFor(v reflect.Value) {
 	case reflect.Interface, reflect.Pointer:
 		if v.IsNil() {
 			return
+		}
+		if v.Kind() == reflect.Interface && v.CanSet() {
+			if ne, ok := v.Interface().(*ast.NumberExpr); ok && overflows(ne.Value) {
+				// a literal too big for a double is infinity, as strtod reads it (gopher-lua
+				// makes it NaN): 1/0
+				one, zero := &ast.NumberExpr{Value: "1"}, &ast.NumberExpr{Value: "0"}
+				div := &ast.ArithmeticOpExpr{Operator: "/", Lhs: one, Rhs: zero}
+				div.SetLine(ne.Line())
+				div.SetLastLine(ne.LastLine())
+				v.Set(reflect.ValueOf(div))
+				return
+			}
 		}
 		if v.Type() == genericForType {
 			st := v.Interface().(*ast.GenericForStmt)
@@ -177,4 +193,13 @@ func splitAssign(st *ast.AssignStmt) ast.Stmt {
 		s.SetLastLine(st.LastLine())
 	}
 	return do
+}
+
+// overflows: a decimal literal beyond the largest double.
+func overflows(lit string) bool {
+	if strings.ContainsAny(lit, "xX") {
+		return false
+	}
+	f, err := strconv.ParseFloat(lit, 64)
+	return err != nil && math.IsInf(f, 0)
 }

@@ -3,6 +3,7 @@
 package mudlet
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"runtime"
@@ -71,6 +72,17 @@ func (m *Layer) installBase() {
 				L.Push(L.Get(i))
 			}
 			L.Call(top, 1)
+			// a decimal too big for an int64 is still a number to strtod (gopher-lua answers nil)
+			if L.Get(-1) == glua.LNil && top >= 1 && (L.Get(2) == glua.LNil || L.Get(2) == glua.LNumber(10)) {
+				if str, ok := L.Get(1).(glua.LString); ok {
+					if f, err := strconv.ParseFloat(strings.TrimSpace(string(str)), 64); err == nil || errors.Is(err, strconv.ErrRange) {
+						if !strings.ContainsAny(string(str), "_xXpP") {
+							L.Pop(1)
+							L.Push(glua.LNumber(f))
+						}
+					}
+				}
+			}
 			// "-0" is negative zero, as strtod reads it (gopher-lua drops the sign)
 			if n, ok := L.Get(-1).(glua.LNumber); ok && n == 0 && top >= 1 && L.Get(2) == glua.LNil {
 				if str, ok := L.Get(1).(glua.LString); ok && strings.HasPrefix(strings.TrimSpace(string(str)), "-") {

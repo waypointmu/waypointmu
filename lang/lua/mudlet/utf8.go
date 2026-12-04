@@ -39,14 +39,22 @@ func (m *Layer) installUTF8() {
 		return 1
 	})
 	set("sub", func(L *glua.LState) int {
-		r := runes(L, 1)
-		i := max(pos(L.OptInt(2, 1), len(r)), 1)
-		j := min(pos(L.OptInt(3, -1), len(r)), len(r))
+		// characters as luautf8 steps over them: each starts at a byte that is not a
+		// continuation byte, so the bytes come back as they were, valid UTF-8 or not
+		str := L.CheckString(1)
+		starts := charStarts(str)
+		n := len(starts)
+		i := max(pos(L.OptInt(2, 1), n), 1)
+		j := min(pos(L.OptInt(3, -1), n), n)
 		if i > j {
 			L.Push(glua.LString(""))
 			return 1
 		}
-		L.Push(glua.LString(string(r[i-1 : j])))
+		end := len(str)
+		if j < n {
+			end = starts[j]
+		}
+		L.Push(glua.LString(str[starts[i-1]:end]))
 		return 1
 	})
 	set("char", func(L *glua.LState) int {
@@ -142,4 +150,17 @@ func (m *Layer) installUTF8() {
 			loaded.RawSetString("lua-utf8", u)
 		}
 	}
+}
+
+// charStarts are the byte offsets where luautf8 sees a character start: the first byte, and every
+// byte that is not a continuation byte (10xxxxxx), so stray continuation bytes fold into the
+// character before them.
+func charStarts(s string) []int {
+	out := make([]int, 0, len(s))
+	for i := 0; i < len(s); i++ {
+		if i == 0 || s[i]&0xC0 != 0x80 {
+			out = append(out, i)
+		}
+	}
+	return out
 }

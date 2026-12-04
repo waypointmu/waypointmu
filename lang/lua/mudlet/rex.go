@@ -372,6 +372,7 @@ func (m *Layer) installRex() {
 	})
 	rex.RawSetString("fullinfo", rex.RawGetString("flags"))
 	m.env.RawSetString("rex", rex)
+	m.env.RawSetString("rex_pcre", rex) // the older binding's name, as Mudlet binds it (#8599)
 	if p, ok := m.env.RawGetString("package").(*glua.LTable); ok {
 		if loaded, ok := p.RawGetString("loaded").(*glua.LTable); ok {
 			loaded.RawSetString("rex_pcre2", rex)
