@@ -817,11 +817,17 @@ its own docked window.
 ## Inventory
 
 <!-- inventory:begin -->
-663 functions: 99 phase 1, 197 phase 2, 45 with packages, 289 later, 33 never.
+663 functions: 131 phase 1, 197 phase 2, 45 with packages, 263 later, 27 never.
 
 | Function | Mudlet source | Status | Client API it maps to |
 |---|---|---|---|
+| `addFileWatch` | core | phase 1 | sandboxed paths (vfs) looked at every 250 ms on lua.World.Schedule; sysPathChanged (filewatch.go) |
+| `addWordToDictionary` | core | phase 1 | user dictionary in /profile/profile.dic (vfs); no system dictionary: Mudlet's no-dictionary answer (dictionary.go) |
+| `alert` | core | phase 1 | arguments checked; no attention hook yet (misc.go) |
+| `announce` | core | phase 1 | arguments checked; no screen-reader hook yet (misc.go) |
 | `appendBuffer` | UI | phase 1 | console clipboard -> Host.Echo |
+| `appendLog` | core | phase 1 | main console lines appended to /profile/log/<time>.txt\|.html through the world's vfs.FS (logging.go) |
+| `clearProfileInformation` | core | phase 1 | /profile/description in the world's vfs folder; this world only (profile.go) |
 | `copy` | UI | phase 1 | console clipboard |
 | `createStopWatch` | MudletObjects | phase 1 | runtime clock (core.Clock) |
 | `customHTTP` | Networking | phase 1 | lua.Runtime.HTTP -> HTTPHost (fetch.Gate: net:<host> asked once per host, https/world http rule, size cap); sysCustomHttpDone/Error raised after |
@@ -829,6 +835,7 @@ its own docked window.
 | `debugc` | core | phase 1 | lua.Output.Log |
 | `deleteHTTP` | Networking | phase 1 | lua.Runtime.HTTP -> HTTPHost (fetch.Gate: net:<host> asked once per host, https/world http rule, size cap); sysDeleteHttpDone/Error raised after |
 | `deleteLine` | UI | phase 1 | LineEdit.Gag -> trigger.Cursor.Gag |
+| `deleteMap` | Mapper | phase 1 | the always-empty map: true, as Mudlet answers for a profile with no map data (misc.go) |
 | `deleteStopWatch` | MudletObjects | phase 1 | core.Clock |
 | `denyCurrentSend` | core | phase 1 | sysDataSendRequest around every layer send, then lua.World.Send (sendreq.go) |
 | `deselect` | UI | phase 1 | console selection |
@@ -849,6 +856,7 @@ its own docked window.
 | `getCommandSeparator` | core | phase 1 | world setting mudlet_command_separator (lua.SettingsHost), default ;; (expandAlias and typed lines split on it) |
 | `getConfig` | core | phase 1 | world settings (lua.SettingsHost, wpmu.settings): scriptvar_mudlet_<key>; showSentText is %kecho (config.go) |
 | `getCurrentLine` | UI | phase 1 | console line text |
+| `getDictionaryWordList` | core | phase 1 | user dictionary in /profile/profile.dic (vfs); no system dictionary: Mudlet's no-dictionary answer (dictionary.go) |
 | `getEpoch` | core | phase 1 | core.Clock |
 | `getFgColor` | UI | phase 1 | console cell format (palette -> RGB) |
 | `getHTTP` | Networking | phase 1 | lua.Runtime.HTTP -> HTTPHost (fetch.Gate: net:<host> asked once per host, https/world http rule, size cap); sysGetHttpDone/Error raised after |
@@ -861,32 +869,48 @@ its own docked window.
 | `getMapInfo` | Mapper | phase 1 | answers for a profile with no map (mapempty.go; the mapper is not built) |
 | `getMapRoomExitsColor` | core | phase 1 | mapper settings of a profile with no map (mapempty.go; the mapper is not built) |
 | `getMudletHomeDir` | core | phase 1 | "/profile": the world's vfs.FS (Options.Home) |
+| `getMudletInfo` | core | phase 1 | the encodings on the main console, as Mudlet (misc.go) |
 | `getMudletVersion` | core | phase 1 | the pinned Mudlet release (4.22.0) |
 | `getOS` | core | phase 1 | runtime.GOOS |
 | `getPlayerRoom` | Mapper | phase 1 | answers for a profile with no map (mapempty.go; the mapper is not built) |
+| `getProcessID` | core | phase 1 | os.Getpid (misc.go) |
+| `getProfileInformation` | core | phase 1 | /profile/description in the world's vfs folder; this world only (profile.go) |
 | `getProfileName` | core | phase 1 | world name |
+| `getProfiles` | MudletObjects | phase 1 | /profile/description in the world's vfs folder; this world only (profile.go) |
 | `getRooms` | Mapper | phase 1 | answers for a profile with no map (mapempty.go; the mapper is not built) |
 | `getSelection` | UI | phase 1 | console selection |
 | `getStopWatchTime` | MudletObjects | phase 1 | core.Clock |
+| `getSubsystemMemoryStats` | MudletObjects | phase 1 | not registered, as in a Mudlet build without USE_MEMORY_TRACKING |
 | `getTime` | core | phase 1 | core.Clock |
+| `getWindowsCodepage` | core | phase 1 | Mudlet's non-Windows answer (misc.go) |
+| `holdingModifiers` | core | phase 1 | no keyboard state in the engine: no modifier held (misc.go) |
 | `insertText` | UI | phase 1 | main console model; shown through Host.Echo / LineEdit |
+| `invokeFileDialog` | MudletObjects | phase 1 | no dialog (paths stay in the sandbox): "" as for a cancelled one (misc.go) |
 | `isActive` | MudletObjects | phase 1 | temp trigger/alias/timer tables |
 | `isPrompt` | MudletObjects | phase 1 | trigger.Prompt dispatch (proto.Line.Prompt) |
 | `killAlias` | MudletObjects | phase 1 | same |
 | `killTimer` | MudletObjects | phase 1 | cancel from Schedule |
 | `killTrigger` | MudletObjects | phase 1 | same |
+| `loadRawFile` | core | phase 1 | session.CheckReplay/ReadReplayChunk, records fed through lua.SessionHost.Feed on lua.World.Schedule (replay.go) |
+| `loadReplay` | core | phase 1 | session.CheckReplay/ReadReplayChunk, records fed through lua.SessionHost.Feed on lua.World.Schedule (replay.go) |
 | `moveCursor` | UI | phase 1 | console cursor |
 | `moveCursorEnd` | UI | phase 1 | console cursor |
+| `openUrl` | Networking | phase 1 | never opens anything (security): false (misc.go) |
+| `openWebPage` | core | phase 1 | never opens anything (security): false (misc.go) |
 | `paste` | UI | phase 1 | console clipboard |
 | `postHTTP` | Networking | phase 1 | lua.Runtime.HTTP -> HTTPHost (fetch.Gate: net:<host> asked once per host, https/world http rule, size cap); sysPostHttpDone/Error raised after |
 | `pumpEvents` | core | phase 1 | Mudlet's test mode only, as in Mudlet: Options.TestMode and Options.Pump (testmode.go) |
 | `putHTTP` | Networking | phase 1 | lua.Runtime.HTTP -> HTTPHost (fetch.Gate: net:<host> asked once per host, https/world http rule, size cap); sysPutHttpDone/Error raised after |
 | `raiseEvent` | MudletObjects | phase 1 | event dispatch in the world's state (event.Bus later, for other languages) |
+| `raiseGlobalEvent` | MudletObjects | phase 1 | lua.GlobalEventHost: the client fires lua.GlobalEventName on the other worlds' runtimes (misc.go) |
 | `rearmLazyGlobals` | core | phase 1 | Mudlet's test mode only, as in Mudlet: Options.TestMode and Options.Pump (testmode.go) |
 | `registerAnonymousEventHandler` | core | phase 1 | C-level handler table; Mudlet's Other.lua keeps the Lua handler lists |
 | `remainingTime` | MudletObjects | phase 1 | runtime clock (core.Clock) |
+| `removeFileWatch` | core | phase 1 | sandboxed paths (vfs) looked at every 250 ms on lua.World.Schedule; sysPathChanged (filewatch.go) |
+| `removeWordFromDictionary` | core | phase 1 | user dictionary in /profile/profile.dic (vfs); no system dictionary: Mudlet's no-dictionary answer (dictionary.go) |
 | `replace` | UI | phase 1 | LineEdit.Spans -> SpanCursor.SetSpans (trigger.Cursor.Replace for text-only heads) |
 | `resetFormat` | UI | phase 1 | console format |
+| `resetProfileIcon` | MudletObjects | phase 1 | /profile/profileicon in the world's vfs folder (misc.go) |
 | `resetStopWatch` | MudletObjects | phase 1 | core.Clock |
 | `selectCaptureGroup` | UI | phase 1 | console selection from the last match's group positions |
 | `selectCurrentLine` | UI | phase 1 | console selection |
@@ -904,10 +928,17 @@ its own docked window.
 | `setMapRoomExitsColor` | core | phase 1 | mapper settings of a profile with no map (mapempty.go; the mapper is not built) |
 | `setMergeTables` | core | phase 1 | gmcp merge keys (gmcp.State's Mudlet merge rule) |
 | `setOverline` | UI | phase 1 | console format (no span flag: not shown) |
+| `setProfileIcon` | MudletObjects | phase 1 | /profile/profileicon in the world's vfs folder, the source read through the sandbox (misc.go) |
+| `setProfileInformation` | core | phase 1 | /profile/description in the world's vfs folder; this world only (profile.go) |
 | `setReverse` | UI | phase 1 | proto.Span Rev |
 | `setStrikeOut` | UI | phase 1 | proto.Span St |
 | `setUnderline` | UI | phase 1 | proto.Span U |
 | `showHandlerError` | core | phase 1 | lua.Output.Log |
+| `showNotification` | core | phase 1 | lua.Output.Notify (misc.go) |
+| `showUnzipProgress` | core | phase 1 | Mudlet's "removed command" answer (misc.go) |
+| `spellCheckWord` | core | phase 1 | user dictionary in /profile/profile.dic (vfs); no system dictionary: Mudlet's no-dictionary answer (dictionary.go) |
+| `spellSuggestWord` | core | phase 1 | user dictionary in /profile/profile.dic (vfs); no system dictionary: Mudlet's no-dictionary answer (dictionary.go) |
+| `startLogging` | core | phase 1 | main console lines appended to /profile/log/<time>.txt\|.html through the world's vfs.FS (logging.go) |
 | `startStopWatch` | MudletObjects | phase 1 | core.Clock |
 | `stopStopWatch` | MudletObjects | phase 1 | core.Clock |
 | `tempAlias` | MudletObjects | phase 1 | Lua stage at the send boundary (trigger.Registry.AtSend -> lua.Extension.Input) |
@@ -919,6 +950,7 @@ its own docked window.
 | `tempTimer` | MudletObjects | phase 1 | lua.World.Schedule (core.Loop.After) |
 | `tempTrigger` | MudletObjects | phase 1 | Mudlet temp trigger list in the Lua stage (trigger.Registry Lua Matcher) |
 | `unzipAsync` | core | phase 1 | vfs.ExtractZip (sysUnzipDone/sysUnzipError raised after the call) |
+| `wait` | core | phase 1 | test mode: advances the test clock (Options.Pump); else sleeps at most 1 s on the loop (misc.go) |
 | `waitForEvent` | core | phase 1 | Mudlet's test mode only, as in Mudlet: Options.TestMode and Options.Pump (testmode.go) |
 | `addCmdLineBlacklist` | core | phase 2 | head.Completions of the input line (wpmu.input.block) |
 | `addCmdLineSuggestion` | MudletObjects | phase 2 | head.Completions of the input line (wpmu.input.suggest) |
@@ -1164,16 +1196,11 @@ its own docked window.
 | `uninstallPackage` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
 | `addAreaName` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `addCustomLine` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `addFileWatch` | core | later | vfs watch |
 | `addMapEvent` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `addMapMenu` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `addRoom` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `addSpecialExit` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `addSupportedTelnetOption` | core | later | net telnet options |
-| `addWordToDictionary` | core | later | spell check (none yet) |
-| `alert` | core | later | head notify |
-| `announce` | core | later | screen reader (head) |
-| `appendLog` | core | later | session log |
 | `auditAreas` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `centerview` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `clearAreaUserData` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -1181,7 +1208,6 @@ its own docked window.
 | `clearMapSelection` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `clearMapUserData` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `clearMapUserDataItem` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `clearProfileInformation` | core | later | world.Book |
 | `clearRoomBorderColor` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `clearRoomBorderThickness` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `clearRoomUserData` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -1199,7 +1225,6 @@ its own docked window.
 | `createMapView` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `createRoomID` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `deleteArea` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `deleteMap` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `deleteMapLabel` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `deleteRoom` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `disableMapInfo` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -1222,7 +1247,6 @@ its own docked window.
 | `getConnectionInfo` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `getCustomLines` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getCustomLines1` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `getDictionaryWordList` | core | later | spell check (none yet) |
 | `getDoors` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getExitStubs` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getExitStubs1` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -1250,7 +1274,6 @@ its own docked window.
 | `getMapZoom` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getMediaListener` | Media | later | media.Player |
 | `getModuleSync` | core | later | pkg.Manager |
-| `getMudletInfo` | core | later | engine info |
 | `getPath` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getPausedMusic` | Media | later | media.Player |
 | `getPausedSounds` | Media | later | media.Player |
@@ -1258,8 +1281,6 @@ its own docked window.
 | `getPlayingMusic` | Media | later | media.Player |
 | `getPlayingSounds` | Media | later | media.Player |
 | `getPlayingVideos` | Media | later | media.Player |
-| `getProfileInformation` | core | later | world.Book |
-| `getProfiles` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `getRoomArea` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getRoomAreaName` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getRoomBorderColor` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -1285,15 +1306,11 @@ its own docked window.
 | `hasSpecialExitLock` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `hideMapMenuItem` | Mapper | later | with the native mapper |
 | `highlightRoom` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `holdingModifiers` | core | later | head keys |
-| `invokeFileDialog` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `killMapInfo` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `loadJsonMap` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `loadMap` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `loadMusicFile` | Media | later | media.Player |
 | `loadProfile` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
-| `loadRawFile` | core | later | replays |
-| `loadReplay` | core | later | replays |
 | `loadSoundFile` | Media | later | media.Player |
 | `loadVideoFile` | Media | later | media.Player |
 | `lockExit` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -1326,8 +1343,6 @@ its own docked window.
 | `mmcp.stopServer` | MMCP | later | none yet (MMCP chat) |
 | `openIRC` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `openMapWidget` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `openUrl` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
-| `openWebPage` | core | later | perm-gated head call |
 | `pauseMusic` | Media | later | media.Player |
 | `pauseSounds` | Media | later | media.Player |
 | `pauseVideos` | Media | later | media.Player |
@@ -1335,16 +1350,13 @@ its own docked window.
 | `playSoundFile` | Media | later | media.Player |
 | `playVideoFile` | Media | later | media.Player |
 | `purgeMediaCache` | Media | later | media.Player |
-| `raiseGlobalEvent` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `receiveMSP` | Media | later | media.Player |
 | `reconnect` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
 | `registerMapInfo` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `removeCustomLine` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `removeFileWatch` | core | later | vfs watch |
 | `removeMapEvent` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `removeMapMenu` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `removeSpecialExit` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `removeWordFromDictionary` | core | later | spell check (none yet) |
 | `resetAreaGraphLayout` | Mapper | later | with the native mapper |
 | `resetRoomArea` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `restartIrc` | Networking | later | session (connect, protocols) / fetch + perm net grant on a worker |
@@ -1381,7 +1393,6 @@ its own docked window.
 | `setMapWindowTitle` | UI | later | ui.Trees widgets (04) / display caps |
 | `setMapZoom` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `setMediaListener` | Media | later | media.Player |
-| `setProfileInformation` | core | later | world.Book |
 | `setRoomArea` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `setRoomBorderColor` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `setRoomBorderThickness` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -1396,10 +1407,6 @@ its own docked window.
 | `setRoomWeight` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `shiftMapPerspective` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `showMapMenuItem` | Mapper | later | with the native mapper |
-| `showNotification` | core | later | head notify (perm-gated) |
-| `spellCheckWord` | core | later | spell check (none yet) |
-| `spellSuggestWord` | core | later | spell check (none yet) |
-| `startLogging` | core | later | session log |
 | `stopMusic` | Media | later | media.Player |
 | `stopSounds` | Media | later | media.Player |
 | `stopVideos` | Media | later | media.Player |
@@ -1450,7 +1457,6 @@ its own docked window.
 | `unsetRoomCharColor` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `updateMap` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `updateSounds` | Media | later | media.Player |
-| `wait` | core | later | core.Async (yields the coroutine) |
 | `closeMudlet` | core | never | quits the whole application: not a script's call |
 | `getDiscordDetail` | Discord | never | no Discord integration planned |
 | `getDiscordLargeIcon` | Discord | never | no Discord integration planned |
@@ -1460,14 +1466,10 @@ its own docked window.
 | `getDiscordSmallIconText` | Discord | never | no Discord integration planned |
 | `getDiscordState` | Discord | never | no Discord integration planned |
 | `getDiscordTimeStamps` | Discord | never | no Discord integration planned |
-| `getProcessID` | core | never | host process id: not exposed to scripts |
 | `getProcessMemoryUsage` | MudletObjects | never | host process memory: not exposed to scripts |
-| `getSubsystemMemoryStats` | MudletObjects | never | Mudlet internals |
-| `getWindowsCodepage` | core | never | Windows console code page: no meaning here |
 | `handleWindowResizeEvent` | core | never | internal stub in Mudlet |
 | `resetDiscordData` | Discord | never | no Discord integration planned |
 | `resetProfile` | core | never | Mudlet-internal profile reset |
-| `resetProfileIcon` | MudletObjects | never | Mudlet's profile chooser |
 | `setDiscordApplicationID` | Discord | never | no Discord integration planned |
 | `setDiscordDetail` | Discord | never | no Discord integration planned |
 | `setDiscordElapsedStartTime` | Discord | never | no Discord integration planned |
@@ -1480,8 +1482,6 @@ its own docked window.
 | `setDiscordSmallIcon` | Discord | never | no Discord integration planned |
 | `setDiscordSmallIconText` | Discord | never | no Discord integration planned |
 | `setDiscordState` | Discord | never | no Discord integration planned |
-| `setProfileIcon` | MudletObjects | never | Mudlet's profile chooser |
-| `showUnzipProgress` | core | never | internal to Mudlet's package installer |
 | `spawn` | core | never | runs a program: never for scripts (07: no shell) |
 | `usingMudletsDiscordID` | Discord | never | no Discord integration planned |
 <!-- inventory:end -->

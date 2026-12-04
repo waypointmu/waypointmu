@@ -476,7 +476,14 @@ func (m *Layer) installSystem() {
 	})
 	m.fn("getTime", func(L *glua.LState) int {
 		t := m.r.Clock().Now()
-		if L.ToBool(1) {
+		asString := false
+		if L.GetTop() > 0 {
+			asString = boolArg(L, "getTime", 1, "return as string")
+			if L.GetTop() > 1 {
+				strArg(L, "getTime", 2, "custom time format")
+			}
+		}
+		if asString {
 			L.Push(glua.LString(qtTime(t, L.OptString(2, "yyyy.MM.dd hh:mm:ss.zzz"))))
 			return 1
 		}
@@ -489,7 +496,9 @@ func (m *Layer) installSystem() {
 		return 1
 	})
 	m.fn("showHandlerError", func(L *glua.LState) int {
-		m.r.Logf(lua.LogError, "mudlet", "error in event handler for %s: %s", L.CheckString(1), L.OptString(2, ""))
+		ev := strArg(L, "showHandlerError", 1, "event name")
+		msg := strArg(L, "showHandlerError", 2, "error message")
+		m.r.Logf(lua.LogError, "mudlet", "error in event handler for %s: %s", ev, msg)
 		return 0
 	})
 	m.fn("debugc", func(L *glua.LState) int {

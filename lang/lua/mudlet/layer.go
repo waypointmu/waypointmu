@@ -153,10 +153,15 @@ type Layer struct {
 	aliasDepth, trigDepth     int
 	aliasStopped, feedStopped bool
 	curTrig                   string
-	waits                     []*eventWait   // waitForEvent calls in progress (test mode)
-	send                      sendState      // sysDataSendRequest and the encoding warning (sendreq.go)
-	ownCmds                   *wm.CommandSet // addon commands when there is no window manager
-	caps                      *capture       // the last match, for selectCaptureGroup
+	waits                     []*eventWait          // waitForEvent calls in progress (test mode)
+	send                      sendState             // sysDataSendRequest and the encoding warning (sendreq.go)
+	replay                    replayState           // loadReplay in progress (replay.go)
+	logging                   logState              // startLogging (logging.go)
+	online                    bool                  // between the connect and disconnect events
+	dict                      []string              // the user dictionary, once read (dictionary.go)
+	fwatches                  map[string]*fileWatch // addFileWatch (filewatch.go)
+	ownCmds                   *wm.CommandSet        // addon commands when there is no window manager
+	caps                      *capture              // the last match, for selectCaptureGroup
 	timers                    map[int]*mtimer
 	nextTimer                 int
 	handlers                  map[string][]handler // C-level handlers: event -> function or function name, with owner
@@ -272,6 +277,12 @@ func (m *Layer) Install(r *lua.Runtime) error {
 	m.installConsole()
 	m.installTestMode()
 	m.installSend()
+	m.installReplay()
+	m.installLogging()
+	m.installProfileData()
+	m.installDictionary()
+	m.installMisc()
+	m.installFileWatch()
 	m.installCommands()
 	m.installLinks()
 	m.installPackages()
@@ -367,6 +378,9 @@ func (m *Layer) Close() {
 		}
 	}
 	m.timers = map[int]*mtimer{}
+	m.replayEnd("")
+	m.stopLog()
+	m.stopWatches()
 	m.sqls.closeAll()
 	if d, ok := m.lib.(*vfs.Dir); ok {
 		_ = d.Close()
@@ -400,14 +414,16 @@ func (m *Layer) Line(world string, le *lua.LineEdit) {
 	before := spansKey(le.Spans)
 	y, gone := m.commit(le.Spans, le.Prompt, world)
 	end := y - 1
-	if gone {
-		le.Gag = true // deleteLine took the line
+	if gone || y >= len(c.lines) { // deleteLine took the line, or a trigger cleared the window
+		le.Gag = gone
+		end = min(end, len(c.lines)-1)
 	} else {
 		var cells []cell
 		cells, end = c.logicalLine(y)
 		for yy := y; yy <= end; yy++ {
 			c.lines[yy].shown = true
 		}
+		m.logLine(cells)
 		if sp := spansOf(cells); spansKey(sp) != before {
 			le.Spans, le.Modified = sp, true
 		}
@@ -421,6 +437,7 @@ func (m *Layer) Line(world string, le *lua.LineEdit) {
 		for k := yy; k <= e; k++ {
 			c.lines[k].shown = true
 		}
+		m.logLine(cells)
 		le.After = append(le.After, spansOf(cells))
 		yy = e + 1
 	}
@@ -571,9 +588,10 @@ func (m *Layer) flushOutput() {
 
 // show hands the logical line made of lines y to end to the host.
 func (m *Layer) show(c *console, y, end int, cells []cell) {
-	for k := y; k <= end; k++ {
+	for k := max(y, 0); k <= end && k < len(c.lines); k++ { // a trigger may have cleared the window
 		c.lines[k].shown = true
 	}
+	m.logLine(cells)
 	sp := spansOf(cells)
 	if len(sp) == 0 {
 		sp = []proto.Span{{S: ""}}
@@ -615,9 +633,14 @@ func (m *Layer) Event(world, name string, payload any) {
 	}
 	switch name {
 	case "connect":
-		m.gmcpOn = false
+		m.gmcpOn, m.online = false, true
 		m.raise(world, "sysConnectionEvent")
+	case lua.GlobalEventName:
+		if ev, ok := payload.(lua.GlobalEvent); ok {
+			m.globalEvent(world, ev)
+		}
 	case "disconnect":
+		m.online = false
 		m.raise(world, "sysDisconnectionEvent")
 	case "gmcp":
 		var pkg string

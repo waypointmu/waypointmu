@@ -18,6 +18,7 @@ import (
 // starts with the main console's wrap and indents. A trim raises sysBufferShrinkEvent.
 func (m *Layer) newConsole(name, kind string) *console {
 	c := newConsole(name, m.opts.BufferLines)
+	c.now = func() int64 { return m.r.Clock().Now().UnixMilli() } // the runtime's clock, as os.time reads
 	switch kind {
 	case "":
 		c.wrap = 100
