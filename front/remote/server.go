@@ -230,7 +230,7 @@ func (s *Server) served() []string {
 	if s.Features != nil {
 		f = s.Features
 	}
-	if s.Debug == nil {
+	if s.Debug == nil || s.Debug() == nil { // no debugger, or the host's devtools_remote is off
 		f = slices.DeleteFunc(slices.Clone(f), func(x string) bool { return x == FeatDevtools })
 	}
 	return f
