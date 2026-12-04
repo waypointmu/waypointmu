@@ -559,6 +559,19 @@ func (l *Link) ext(c *wire.Client, e wire.Ext) {
 		}
 	case TResync:
 		l.resync(c)
+	case TPanels:
+		var m PanelsMsg
+		if json.Unmarshal(e.Raw, &m) == nil && m.Session != "" {
+			l.deliver(head.Message{Class: head.State, Session: m.Session, Key: "panels", Payload: m.Panels})
+		}
+	case TMediaCue:
+		var m MediaCueMsg
+		if json.Unmarshal(e.Raw, &m) == nil && m.Op != "" {
+			if m.Ts > 0 {
+				m.At = time.UnixMilli(m.Ts)
+			}
+			l.deliver(head.Message{Class: head.Cue, Session: m.Session, At: m.At, Payload: m.Cue})
+		}
 	}
 }
 
@@ -735,6 +748,12 @@ func (l *Link) Input(in head.Input) {
 	case head.Focus:
 		if l.Has(FeatView) {
 			l.raw(TView, ViewMsg{Session: in.Session})
+		}
+	case head.Window:
+		if op, ok := in.Data.(head.WindowOp); ok && l.Has(FeatWM) {
+			if t, f := windowFrame(in.Session, op); t != "" {
+				l.raw(t, f)
+			}
 		}
 	case head.Resize, head.Caps:
 		if in.Caps == nil {

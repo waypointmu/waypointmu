@@ -30,6 +30,8 @@ type Caps struct {
 	Rows     int
 	UTF8     bool
 	Reader   bool // a screen reader is active
+	// Sound: the head plays sound, so a CMCP Sound.* cue reaches it (05 "Media cues"). The GUI does.
+	Sound bool
 
 	Term     Term
 	Mux      string // "none", "tmux" or "screen"

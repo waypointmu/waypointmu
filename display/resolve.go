@@ -243,7 +243,7 @@ func ResolveTerminal(in TerminalInput) Caps {
 
 // GUICaps is the record of a GUI head of the given size in cells.
 func GUICaps(cols, rows int, reader bool) Caps {
-	return Caps{Frontend: GUI, Depth: Depth24, Cols: cols, Rows: rows, UTF8: true, Reader: reader,
+	return Caps{Frontend: GUI, Depth: Depth24, Cols: cols, Rows: rows, UTF8: true, Reader: reader, Sound: true,
 		Mux: "none", Images: "native", Mouse: "native", Links: "native", Workspace: "window",
 		Glyphs:   Glyphs{Box: true, Blocks: true, Braille: true, Octants: true},
 		Features: Features{Sync: true, Focus: true, Paste: true},

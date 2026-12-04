@@ -36,7 +36,7 @@ const (
 
 // AllFeatures is every feature this package implements, in the order 05 lists them.
 var AllFeatures = []string{FeatDisplay, FeatModel, FeatLayout, FeatStatus, FeatNotify, FeatKeys, FeatAct,
-	FeatTelnet, FeatResync, FeatView, FeatLines}
+	FeatTelnet, FeatResync, FeatView, FeatLines, FeatWM, FeatMedia}
 
 // Message types.
 const (
@@ -188,6 +188,7 @@ type DisplayMsg struct {
 	Rows         int    `json:"rows"`
 	Unicode      bool   `json:"unicode,omitempty"`
 	ScreenReader bool   `json:"screenreader,omitempty"`
+	Sound        bool   `json:"sound,omitempty"` // it plays sound: media.cue reaches it
 	Mouse        string `json:"mouse,omitempty"`
 	Images       string `json:"images,omitempty"`
 	Links        string `json:"links,omitempty"`
@@ -244,7 +245,7 @@ func clampCells(n int) int { return max(10, min(n, MaxCells)) }
 // DisplayOf is the record a head sends for caps.
 func DisplayOf(c display.Caps) DisplayMsg {
 	d := DisplayMsg{V: proto.Version, T: TDisplay, Front: string(c.Frontend), Cols: c.Cols, Rows: c.Rows,
-		Unicode: c.UTF8, ScreenReader: c.Reader, Mouse: c.Mouse, Images: c.Images, Links: c.Links, Workspace: c.Workspace}
+		Unicode: c.UTF8, ScreenReader: c.Reader, Sound: c.Sound, Mouse: c.Mouse, Images: c.Images, Links: c.Links, Workspace: c.Workspace}
 	switch c.Depth {
 	case display.Depth24:
 		d.Color = 24
@@ -261,9 +262,11 @@ func DisplayOf(c display.Caps) DisplayMsg {
 func (d DisplayMsg) Caps() display.Caps {
 	cols, rows := clampCells(d.Cols), clampCells(d.Rows)
 	if d.Front == string(display.GUI) {
-		return display.GUICaps(cols, rows, d.ScreenReader)
+		c := display.GUICaps(cols, rows, d.ScreenReader)
+		c.Sound = d.Sound
+		return c
 	}
-	c := display.Caps{Frontend: display.TUI, Cols: cols, Rows: rows, UTF8: d.Unicode, Reader: d.ScreenReader,
+	c := display.Caps{Frontend: display.TUI, Cols: cols, Rows: rows, UTF8: d.Unicode, Reader: d.ScreenReader, Sound: d.Sound,
 		Depth: display.Depth16, Mouse: "off", Images: "none", Links: "none", Workspace: "none"}
 	switch d.Color {
 	case 24:
