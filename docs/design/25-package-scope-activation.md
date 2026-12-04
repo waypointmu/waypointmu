@@ -709,31 +709,41 @@ below Connection:
   resolution (4.3) and the world's prompts.
 - The section is also what the world's tab menu "Packages..." opens.
 
-### 5.3 Attached worlds (relay)
+### 5.3 Attached worlds (relay) (owner, 2026-12-04: rendering client hosts packages)
 
-A world attached from another engine (`@host/world`, 05) runs its scripts there (R7), so its
-Packages section and the Package Manager's view of it talk to **the host's** package manager
-through ext.head `pkg`:
+**Packages and scripts of a world always run in the rendering client**, the GUI or wpmu the user
+is looking at, including a world attached from a relay (`@host/world`, 05). The relay holds the
+game connection and its scrollback; it does not run the user's packages for that world. This
+replaces the earlier rule (R7 as applied by GUI commit d092c8b, "packages of an attached world are
+its host's"), which the owner rejected: installing GUIFlex for a relayed world must install it on
+this computer, not on the relay.
 
-```
-+- World manager > @den/Achaea ------------------------------------------------------------+
-| PACKAGES IN THIS WORLD   (on host "den": they run there)            you are: operator    |
-|   1  GUIFlex        3.1      Mudlet   running                               [^][v]         |
-|   2  generic-map    1.2.0    JS       running                               [^][v]         |
-|   [Add from den's library...]  [Install on den...]                                       |
-|   Client-wide extensions on den acting here: notes-ext  (admin only to change)            |
-+------------------------------------------------------------------------------------------+
-```
-
-The Package Manager gets a source selector, "This computer" or "Host den", listing that engine's
-library. New `pkg.req` operations: `library` (list the library), `activate`, `deactivate`, `order`,
-`suspend`, `resume`, `needs` (read and set overrides; dry resolution result in `pkg.res`), `grants`,
-`revoke`, `settings`, `scope`. Rights: reading for every role (as today); activating, deactivating,
-ordering, installing, needs, settings and revoking for a world: operator; **anything client-wide
-on the host** (global activation, scope changes to global, the host's exclusions, installing a
-global package) needs **admin**, because it reaches every world and every display of that host (D9, decided: admin link permission).
-Consent questions still go to the display that asked (05); the client-level prompt of 7.2 is shown
-there, naming the host. `pkg.changed` gains `library: true` when the library itself changed.
+- **The attached world gets a local runtime.** The rendering client keeps, per attached world, a
+  local script context (Lua state in the world's dialect, JS realm, packages, triggers, aliases,
+  timers, keys, GMCP/MSDP tables) fed by the relay's stream: game lines, prompts, GMCP/MSDP/CMCP
+  arrive over the link and run through local triggers exactly as for a direct connection; `send`,
+  `sendGMCP` and typed commands go to the relay as the world's input. Gags, substitutions and
+  echoes are local display effects (the relay's scrollback keeps the raw game text).
+- **Packages install here.** The Package Manager, the Mudlet repository browser, Install from
+  file/URL, drops and `/package` typed in an attached world act on this computer's library and
+  this computer's activation for that world (the world's key is its relay identity, `host:port
+  @relay`, so it is distinct from a direct connection to the same game unless the user links them).
+  Dialogs say "Installs on this computer for world <name>".
+- **Several displays.** Each rendering client attached to one relayed world runs its own packages.
+  Automatic sends from two displays can double up (two auto-healers); a display's packages send
+  only while that display holds the world's input focus lease (05 "input owner"), otherwise their
+  sends are dropped with a once-per-session notice. Display-only work (gauges, maps, windows) runs on
+  every display.
+- **Relay packages: advanced, opt-in.** A package may run on the relay only when it is explicitly
+  installed there as a **relay package** (for unattended work: logging, auto-responders while no
+  display is attached). That is a separate, non-standard path: `/package -r <relay> ...` or the
+  Package Manager's "Relay packages" section, admin link role required (D9), never the default
+  and never chosen implicitly for an attached world. The `pkg.req` operations over ext.head
+  (`library`, `activate`, `deactivate`, `order`, `suspend`, `resume`, `needs`, `grants`, `revoke`,
+  `settings`, `scope`, `autoadd`) serve only this path. Consent questions go to the display that asked.
+- **Migration.** Packages earlier builds installed on a relay for an attached world are listed in the
+  Package Manager under that relay's "Relay packages" with **Move to this computer** (installs here,
+  then deactivates on the relay); the earlier "Move to host" action is removed.
 
 ### 5.4 World menus
 
