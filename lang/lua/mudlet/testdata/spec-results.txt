@@ -1871,7 +1871,7 @@ pass	GeyserContainer_spec.lua	Tests functionality of Geyser.Container Geyser.cal
 pass	GeyserContainer_spec.lua	Tests functionality of Geyser.Container Geyser.calc_constraints/set_constraints raises an error on a constraint it cannot parse
 pass	GeyserContainer_spec.lua	Tests functionality of Geyser.Container Geyser.calc_constraints/set_constraints names the element, dimension and value of every constraint it cannot parse
 pass	GeyserContainer_spec.lua	Tests functionality of Geyser.Container Geyser.calc_constraints/set_constraints names a constraint that was left out when an element is added
-fail	GeyserContainer_spec.lua	Tests functionality of Geyser.Container Geyser.calc_constraints/set_constraints refuses a character constraint when it cannot read the element's font size
+pending	GeyserContainer_spec.lua	Tests functionality of Geyser.Container Geyser.calc_constraints/set_constraints refuses a character constraint when it cannot read the element's font size
 pass	GeyserContainer_spec.lua	Tests functionality of Geyser.Container Geyser.calc_constraints/set_constraints reads the font size once to lay out a character constraint
 pass	GeyserContainer_spec.lua	Tests functionality of Geyser.Container Geyser.calc_constraints/set_constraints compiles the constraints of a numeric move once
 pass	GeyserContainer_spec.lua	Tests functionality of Geyser.Container Geyser.calc_constraints/set_constraints leaves a box it refused an element for to its other children
@@ -6618,7 +6618,7 @@ pass	Trigger_spec.lua	Trigger processing feedTriggers contract raises an error w
 fail	Trigger_spec.lua	Trigger processing feedTriggers contract gives the calling trigger back its own captures after a nested feed (#10796)
 fail	Trigger_spec.lua	Trigger processing feedTriggers contract gives a multiline trigger back its multimatches after a nested feed (#10796)
 pass	Trigger_spec.lua	Trigger processing feedTriggers contract stops a trigger that feeds itself more than one matching line
-fail	Trigger_spec.lua	Trigger processing feedTriggers contract still lets another trigger on the same line feed after a runaway is stopped
+pass	Trigger_spec.lua	Trigger processing feedTriggers contract still lets another trigger on the same line feed after a runaway is stopped
 pass	Trigger_spec.lua	Trigger processing feedTriggers contract scrolls the main console to the lines it feeds from text the game's UTF-8 encoding can carry
 pass	Trigger_spec.lua	Trigger processing feedTriggers contract scrolls the main console to the lines it feeds from text transcoded to the game's encoding
 pass	Trigger_spec.lua	Trigger processing feedTriggers contract scrolls the main console to the lines it feeds from text for an ASCII game
