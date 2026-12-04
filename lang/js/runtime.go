@@ -478,8 +478,16 @@ func (rt *Runtime) start(owner perm.Principal, p Package, src string, bc []byte)
 	return r, nil
 }
 
-// normalize resolves import specifiers: only relative paths inside the package (09 4.3).
+// normalize resolves import specifiers: only relative paths inside the package (09 4.3), and
+// "wpmu-ui", the wpmu.ui class library, when it is installed (missing: an error naming the
+// command that installs it; 25 4.5: it is never offered on a bare script).
 func (r *Realm) normalize(base, name string) (string, error) {
+	if name == uiLibraryID {
+		if !r.uiLibrary() {
+			return "", fmt.Errorf("js: %s: import %q: %s", r.id, name, uiLibraryMissing)
+		}
+		return uiLibraryModule, nil
+	}
 	if !strings.HasPrefix(name, "./") && !strings.HasPrefix(name, "../") {
 		return "", fmt.Errorf("js: %s: import %q: only relative imports inside the package are allowed", r.id, name)
 	}
@@ -494,6 +502,9 @@ func (r *Realm) normalize(base, name string) (string, error) {
 }
 
 func (r *Realm) loadModule(name string) (string, error) {
+	if name == uiLibraryModule {
+		return uiLibrarySource(), nil
+	}
 	s, ok := r.files[name]
 	if !ok {
 		return "", fmt.Errorf("js: %s: module %q not found in the package", r.id, name)
@@ -761,9 +772,14 @@ func (r *Realm) loadLibraries() error {
 	if get == nil {
 		return nil
 	}
-	fsys, ok := get("wpmu-ui")
+	fsys, ok := get(uiLibraryID)
 	if !ok {
-		return nil
+		// the classes say what is missing when a script reaches for them (25 4.5)
+		bc, err := r.vm.Compile(uiLibraryShim(), "<wpmu-ui missing>")
+		if err != nil {
+			return fmt.Errorf("js: library wpmu-ui: %w", err)
+		}
+		return r.vm.RunModule(bc)
 	}
 	src, err := fs.ReadFile(fsys, "wpmu-ui.js")
 	if err != nil {

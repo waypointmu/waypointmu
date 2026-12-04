@@ -334,10 +334,11 @@ func TestMigrateExtensions(t *testing.T) {
 	if a, ok := OpenActivations(l.data).Get("", "theme"); !ok || a.State != StateActive {
 		t.Errorf("theme: %+v", a)
 	}
-	// a fresh data folder: no file, everything on, nothing migrated
+	// a fresh data folder: no file, nothing migrated; extensions on, except cmcp-0.2, a package
+	// the user activates (25 4.5)
 	fresh := t.TempDir()
-	if s := LoadExtSwitches(fresh); !s.Enabled("W", "cmcp-0.2") {
-		t.Error("fresh: off")
+	if s := LoadExtSwitches(fresh); !s.Enabled("W", "wpmu-ui") || s.Enabled("W", "cmcp-0.2") {
+		t.Errorf("fresh: wpmu-ui %v, cmcp-0.2 %v", s.Enabled("W", "wpmu-ui"), s.Enabled("W", "cmcp-0.2"))
 	}
 	if _, err := os.Stat(filepath.Join(fresh, "packages", "activations.json")); !os.IsNotExist(err) {
 		t.Error("fresh: activations.json written without a change")

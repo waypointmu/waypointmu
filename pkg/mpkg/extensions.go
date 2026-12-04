@@ -129,25 +129,23 @@ func (s *ExtSwitches) save(id string) error {
 }
 
 // Enabled reports whether an extension runs in a world: the world's override, else the global
-// switch, else on.
+// switch, else on (off for a package the user activates, such as cmcp-0.2: cmcppkg.go).
 func (s *ExtSwitches) Enabled(world, id string) bool {
 	if w, ok := s.Worlds[SafeWorld(world)]; ok && world != "" {
 		if v, ok := w[id]; ok {
 			return v
 		}
 	}
-	if v, ok := s.Global[id]; ok {
-		return v
-	}
-	return true
+	return s.GlobalOn(id)
 }
 
-// GlobalOn is the global switch (on unless turned off).
+// GlobalOn is the global switch (on unless turned off; off until activated for a package the
+// user activates, ActivatedByUser).
 func (s *ExtSwitches) GlobalOn(id string) bool {
 	if v, ok := s.Global[id]; ok {
 		return v
 	}
-	return true
+	return !ActivatedByUser(id)
 }
 
 // Override is a world's own switch, nil when it follows the global one.
@@ -356,6 +354,11 @@ type ExtManifest struct {
 	// Scope is where it may run (25 2.1): an extension defaults to global; "world" or a list
 	// naming world lets the user run a jailed copy per world instead.
 	Scope pkg.Scopes `json:"scope,omitempty"`
+	// Needs.Libs are the script libraries it depends on (25 4.5: wpmu-ui is installed only as
+	// such a dependency); installing it with /package install installs them too.
+	Needs struct {
+		Libs []string `json:"libs,omitempty"`
+	} `json:"needs"`
 }
 
 // Scopes are the scopes the extension may take, the default first ("global" when it says
