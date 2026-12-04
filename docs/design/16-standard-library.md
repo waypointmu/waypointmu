@@ -291,6 +291,33 @@ fails: 14-mudlet-functions.md, "Compatibility suite". Not reached in this pass: 
 console-model, wrapping and command-line details the new console specs pin down, about 860 tests
 in claimed areas), the corpus and equivalence work (P4).
 
+**The spec-fix pass (U6, 2026-12-04; waypointmu v0.0.57 to v0.0.64).** The owner's review of the
+numbers above asked for at least 95% in every claimed area, with each remaining failure a
+deliberate, documented difference. Two steps:
+
+1. The functions the specs leaned on, each a thin hook over a generic Client API added first
+   (section 3 records which): the session group (charsets, an offline feed, disconnect, latency),
+   profile settings (`world.ScriptSettings`), command lines (`head.InputLine`, real in both
+   clients), the console buffer model (buffer size, timestamps, Mudlet's wrapped view), the item
+   tree (`pkg/itemtree`: perm* items, findItems, toolbars and buttons), colour and AND/multi-line
+   trigger conditions and engine stats (`trigger`), HTTP over `fetch.Gate`, luasql.sqlite3 over
+   `store.Conn` (DB.lua runs: DB 415 of 417), zip extraction, image sizes; plus Lua 5.1's
+   pattern matcher and two gopher-lua fixes in our fork (the and/or-into-a-local miscompile, the
+   upvalues of a caught error), now pinned by commit (`github.com/itsnotyoutoday/gopher-lua`).
+2. The behaviour differences, file by file (consoles, labels and windows, Geyser, GUIUtils, the
+   Miscellaneous and Other stubs, error-message shapes, UTF-16 columns, Host::send's echo and
+   `sysDataSendRequest`).
+
+**Results** (7,682 tests in 108 files): **5,406 pass, 1,985 fail, 4 errors, 287 pending** (from
+3,063 / 4,377 / 5 / 233). Phase 1 **2,700 / 151 / 27 (94.7%)**, phase 2 **2,378 / 122 / 40
+(95.1%)**, packages 181 / 271 / 20, not built 147 / 1,445 / 200. No test that passed before
+fails now. Per file, the files still under 95% with their reasons, and the full list of deliberate
+differences (security rules, the multi-head design, gopher-lua limits): 14-mudlet-functions.md,
+"Compatibility suite". Owner rulings applied on the way: Lua debug reflection behind
+`lua_debug_reflection` (off by default), `mudlet_max_windows` 1000 by default with the UI rate not
+counted while a package installs or loads, luasql.sqlite3 with one file per database in its
+owner's namespace.
+
 ---
 
 ## 2. The four layers
