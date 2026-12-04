@@ -221,18 +221,15 @@ func (m *Layer) installTriggers() {
 		return 1
 	})
 	m.fn("expandAlias", func(L *glua.LState) int {
-		text := L.CheckString(1)
-		world := m.world()
-		// Host::send: split on the command separator (cmdline.go), each part to the aliases
-		for _, cmd := range m.splitCommands(text) {
-			if !m.runAliases(cmd, world) {
-				if err := m.r.Host().Send(world, cmd); err != nil {
-					L.Push(glua.LNil)
-					L.Push(glua.LString(err.Error()))
-					return 2
-				}
-			}
+		if L.Get(1).Type() != glua.LTString && L.Get(1).Type() != glua.LTNumber {
+			L.RaiseError("expandAlias: bad argument #1 type (text to parse as string expected, got %s!)", typeName(L, 1))
 		}
+		want := true
+		if L.GetTop() > 1 {
+			want = boolArg(L, "expandAlias", 2, "print")
+		}
+		// Host::send: echo, the command separator, each part to the aliases (sendreq.go)
+		m.hostSend(m.world(), L.ToString(1), want, false)
 		L.Push(glua.LTrue)
 		return 1
 	})
@@ -517,7 +514,7 @@ func (m *Layer) countItems(id, kind string, activeOnly bool) (int, bool) {
 		}
 	case "timer":
 		for _, t := range m.timers {
-			if t.name == id && (!activeOnly || t.enabled) {
+			if t.name == id && !t.killed && (!activeOnly || t.enabled) {
 				n++
 			}
 		}

@@ -4,6 +4,7 @@ package mudlet
 
 import (
 	"fmt"
+	"math"
 	"runtime"
 	"strconv"
 	"strings"
@@ -42,6 +43,13 @@ func (m *Layer) installBase() {
 			L.Push(glua.LString(src))
 			L.Push(glua.LString(name))
 			L.Call(2, 2)
+			if L.Get(-2) == glua.LNil {
+				// Lua 5.1's wording and chunk name: [string "..."]:1: ... near '...'
+				if _, err := lua.Load(L, strings.NewReader(src), name); err != nil {
+					L.Pop(1)
+					L.Push(glua.LString(lua.SyntaxError51(src, name, err)))
+				}
+			}
 			return 2
 		}))
 	}
@@ -63,8 +71,19 @@ func (m *Layer) installBase() {
 				L.Push(L.Get(i))
 			}
 			L.Call(top, 1)
+			// "-0" is negative zero, as strtod reads it (gopher-lua drops the sign)
+			if n, ok := L.Get(-1).(glua.LNumber); ok && n == 0 && top >= 1 && L.Get(2) == glua.LNil {
+				if str, ok := L.Get(1).(glua.LString); ok && strings.HasPrefix(strings.TrimSpace(string(str)), "-") {
+					L.Pop(1)
+					L.Push(glua.LNumber(math.Copysign(0, -1)))
+				}
+			}
 			return 1
 		}))
+	}
+	// math.huge is HUGE_VAL, infinity (gopher-lua has the largest finite double)
+	if mt, ok := env.RawGetString("math").(*glua.LTable); ok {
+		mt.RawSetString("huge", glua.LNumber(math.Inf(1)))
 	}
 
 	env.RawSetString("SESSION", glua.LNumber(1))
@@ -74,13 +93,13 @@ func (m *Layer) installBase() {
 	env.RawSetString("channel102", L.NewTable())
 	mud := L.NewTable()
 	tr := L.NewTable()
-	dirs := L.NewTable()
-	for _, d := range []string{"north", "n", "east", "e", "south", "s", "west", "w", "northeast", "ne", "southeast", "se",
-		"southwest", "sw", "northwest", "nw", "in", "i", "out", "o", "up", "u", "down", "d"} {
-		dirs.RawSetString(d, glua.LString(d))
-	}
+	// setupLanguageData: the interface language's table maps each direction to its translation
+	// (English here). Mudlet stores "e" under "s" (then "s" again), so "e" is absent: kept.
 	lang := L.NewTable()
-	lang.RawSetString("directions", dirs)
+	for _, d := range []string{"north", "n", "east", "south", "s", "west", "w", "northeast", "ne", "southeast", "se",
+		"southwest", "sw", "northwest", "nw", "in", "i", "out", "o", "up", "u", "down", "d"} {
+		lang.RawSetString(d, glua.LString(d))
+	}
 	tr.RawSetString("en_US", lang)
 	tr.RawSetString("interfacelanguage", glua.LString("en_US"))
 	mud.RawSetString("translations", tr)
@@ -390,8 +409,12 @@ func (m *Layer) installSystem() {
 			t.RawSetString("major", glua.LNumber(maj))
 			t.RawSetString("minor", glua.LNumber(min))
 			t.RawSetString("revision", glua.LNumber(rev))
+			t.RawSetString("build", glua.LString(""))
 			L.Push(t)
 			return 1
+		}
+		if L.GetTop() > 1 {
+			L.RaiseError("getMudletVersion: only takes one (optional) argument: \"major\", \"minor\", \"revision\", \"build\", \"string\" or \"table\".")
 		}
 		what := strings.ToLower(strings.TrimSpace(L.CheckString(1)))
 		switch {
@@ -412,7 +435,7 @@ func (m *Layer) installSystem() {
 			L.Push(glua.LNil)
 			return 4
 		default:
-			L.RaiseError("getMudletVersion: takes one (optional) argument:\n   \"major\", \"minor\", \"revision\", \"build\", \"string\" or \"table\".")
+			L.RaiseError("getMudletVersion: takes one (optional) argument: \"major\", \"minor\", \"revision\", \"build\", \"string\" or \"table\".")
 		}
 		return 1
 	})
@@ -465,16 +488,6 @@ func (m *Layer) installSystem() {
 		L.Push(tb)
 		return 1
 	})
-	m.fn("send", func(L *glua.LState) int {
-		text := L.CheckString(1)
-		if err := m.r.Host().Send(m.world(), text); err != nil {
-			L.Push(glua.LNil)
-			L.Push(glua.LString(err.Error()))
-			return 2
-		}
-		L.Push(glua.LTrue)
-		return 1
-	})
 	m.fn("showHandlerError", func(L *glua.LState) int {
 		m.r.Logf(lua.LogError, "mudlet", "error in event handler for %s: %s", L.CheckString(1), L.OptString(2, ""))
 		return 0
@@ -487,6 +500,27 @@ func (m *Layer) installSystem() {
 		m.r.Logf(lua.LogError, "mudlet", "%s", L.ToStringMeta(L.Get(1)).String())
 		return 0
 	})
+}
+
+// quote51 is lstrlib's addquoted.
+func quote51(s string) string {
+	var b strings.Builder
+	b.WriteByte('"')
+	for i := 0; i < len(s); i++ {
+		switch c := s[i]; c {
+		case '"', '\\', '\n':
+			b.WriteByte('\\')
+			b.WriteByte(c)
+		case '\r':
+			b.WriteString("\\r")
+		case 0:
+			b.WriteString("\\000")
+		default:
+			b.WriteByte(c)
+		}
+	}
+	b.WriteByte('"')
+	return b.String()
 }
 
 // qtTime formats t with the Qt date/time tokens getTime accepts (yyyy yy MM M dd d hh h mm m ss s
@@ -548,6 +582,13 @@ func (m *Layer) fixStringLib() {
 				continue
 			}
 			v := L.Get(ai)
+			if f[i] == 'q' {
+				// Lua 5.1's %q: \0 as \000, a line break as a backslash-newline, \r as \r
+				fb := []byte(args[0].(glua.LString))
+				fb[i] = 's'
+				args[0] = glua.LString(fb)
+				v = glua.LString(quote51(L.ToStringMeta(v).String()))
+			}
 			if s, isStr := v.(glua.LString); isStr && strings.IndexByte("dixXoceEfgGu", f[i]) >= 0 {
 				if n, err := strconv.ParseFloat(strings.TrimSpace(string(s)), 64); err == nil {
 					v = glua.LNumber(n)

@@ -154,6 +154,7 @@ type Layer struct {
 	aliasStopped, feedStopped bool
 	curTrig                   string
 	waits                     []*eventWait   // waitForEvent calls in progress (test mode)
+	send                      sendState      // sysDataSendRequest and the encoding warning (sendreq.go)
 	ownCmds                   *wm.CommandSet // addon commands when there is no window manager
 	caps                      *capture       // the last match, for selectCaptureGroup
 	timers                    map[int]*mtimer
@@ -270,6 +271,7 @@ func (m *Layer) Install(r *lua.Runtime) error {
 	m.installEnvColors() // envcolors.go
 	m.installConsole()
 	m.installTestMode()
+	m.installSend()
 	m.installCommands()
 	m.installLinks()
 	m.installPackages()
@@ -587,16 +589,20 @@ func (m *Layer) Input(world, text string) bool {
 	}
 	parts := m.splitCommands(text)
 	if len(parts) == 1 && parts[0] == text {
-		return m.runAliases(text, world)
+		if m.runAliases(text, world) {
+			return true
+		}
+		// no alias took it: the engine sends it, unless a sysDataSendRequest handler denies it
+		return !m.sendRequest(world, text)
 	}
 	// a line with the command separator in it (Host::send): each part to the aliases, the rest
 	// sent as it is; the line is handled here
 	if len(parts) == 0 { // only separators: a blank command, as Mudlet sends
-		_ = m.r.Host().Send(world, "")
+		m.sendData(world, "")
 	}
 	for _, cmd := range parts {
 		if !m.runAliases(cmd, world) {
-			_ = m.r.Host().Send(world, cmd)
+			m.sendData(world, cmd)
 		}
 	}
 	return true

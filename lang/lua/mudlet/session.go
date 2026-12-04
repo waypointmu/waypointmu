@@ -101,6 +101,7 @@ func (m *Layer) installSession() {
 		if err := sh.SetCharset(m.world(), name); err != nil {
 			return warn(L, false, "%s", err)
 		}
+		m.send.encWarned = false // cTelnet::setEncoding re-arms the warning
 		return pushTrue(L)
 	})
 	m.fn("getCharacterName", func(L *glua.LState) int {

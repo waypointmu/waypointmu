@@ -214,6 +214,15 @@ func (m *Layer) installCmdLines() {
 			return do(L, t)
 		})
 	}
+	// sendCmdLine is Host::sendCmdLine: the main command line's text (despite the name, nothing
+	// goes to the game)
+	m.fn("sendCmdLine", func(L *glua.LState) int {
+		s := strArg(L, "sendCmdLine", 1, "command")
+		if t, ok := m.cmdLineNamed("main"); ok {
+			t.set(s)
+		}
+		return pushTrue(L)
+	})
 	nameFn("getCmdLine", func(L *glua.LState, t cmdTarget) int {
 		L.Push(glua.LString(t.text()))
 		return 1

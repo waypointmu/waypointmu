@@ -313,7 +313,9 @@ func (m *Layer) temps(kind string) []tempItem {
 		}
 	case itemtree.KindTimer:
 		for _, t := range m.timers {
-			out = append(out, tempItem{t.id, t.name, t.enabled})
+			if !t.killed {
+				out = append(out, tempItem{t.id, t.name, t.enabled})
+			}
 		}
 	case itemtree.KindKey:
 		for _, k := range m.tkeys {

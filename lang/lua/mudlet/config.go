@@ -116,12 +116,17 @@ var cfgKeys = map[string]cfgKey{
 	"fixUnnecessaryLinebreaks":   boolKey(false),
 	"inputLineStrictUnixEndings": boolKey(false),
 	"ircChannels": {kind: cfgStr, def: "#mudlet", check: func(_ *Layer, v string) string {
-		chans := strings.Fields(v)
+		var chans []string
+		for _, c := range strings.Split(v, " ") { // QString::split(' ', SkipEmptyParts)
+			if c != "" {
+				chans = append(chans, c)
+			}
+		}
 		if len(chans) == 0 {
 			return "no (valid) channel names provided"
 		}
 		for _, c := range chans {
-			if !strings.ContainsAny(c[:1], "#&+!") || strings.Contains(c, ",") {
+			if !strings.ContainsAny(c[:1], "#&+!") || strings.ContainsAny(c, ", \t\r\n") {
 				return fmt.Sprintf("channel name \"%s\" must start with #, &, + or ! and hold no space or comma", c)
 			}
 		}
@@ -358,7 +363,7 @@ func (m *Layer) installConfig() {
 			if group, ok := strings.CutSuffix(key, ".active"); ok {
 				for _, e := range mudletExperiments {
 					if strings.HasPrefix(e, group+".") && cfgBoolOf(m.cfgValue(e)) {
-						L.Push(glua.LString(e))
+						L.Push(glua.LString(strings.TrimPrefix(e, group+".")))
 						return 1
 					}
 				}
@@ -493,9 +498,24 @@ func (m *Layer) installConfig() {
 				_ = m.cfgWrite("editorFontFollowsDisplay", "false")
 			}
 		}
+		if settingEvents[key] {
+			before := m.cfgValue(key)
+			if r := store(key, v); r != 1 || before == v {
+				return r
+			}
+			// Host::raiseSettingChangedEvent: after the change, with the new value
+			m.raise(m.world(), "sysSettingChanged", glua.LString(key), glua.LBool(cfgBoolOf(v)))
+			return 1
+		}
 		return store(key, v)
 	})
 }
+
+// settingEvents are the setConfig keys whose change Mudlet's Host reports with sysSettingChanged
+// (Host::raiseSettingChangedEvent, changeSetting).
+var settingEvents = map[string]bool{"muteMediaAPI": true, "muteMediaGame": true, "compactInputLine": true,
+	"mapperPanelVisible": true, "enableClosedCaption": true, "advertiseScreenReader": true,
+	"accessibleLabels": true, "announceIncomingText": true}
 
 // boolArgCfg is getVerifiedBool for setConfig's value.
 func boolArgCfg(L *glua.LState, fn string, n int) bool {

@@ -576,7 +576,7 @@ func (m *Layer) runItem(p *pitem, world string) {
 func (m *Layer) sendCommand(cmd, world string) {
 	for _, line := range strings.Split(cmd, "\n") {
 		if !m.runAliases(line, world) {
-			_ = m.r.Host().Send(world, line)
+			m.sendData(world, line)
 		}
 	}
 }
@@ -1146,7 +1146,7 @@ func (m *Layer) ownedCounts(owner string) map[string]int {
 		}
 	}
 	for _, t := range m.timers {
-		if t.owner == owner {
+		if t.owner == owner && !t.killed {
 			c["temp timers"]++
 		}
 	}
