@@ -842,12 +842,12 @@ Phases 1–3 make wpmu complete; 6 can start after 1.
 | `ui:focus` (5.3) | from `extension.json`, gated by `focus_user` / `focus_installed` (allow, ask, deny); games never. waypointmu v0.0.56; wpmu (no prompt yet: ask answers no) and the WaypointMU Client wire `wm.PermFocus` | landed |
 | wpmu `auto` hint bar | only while a panel or mode is open (11.3, decision 11) | landed, decided |
 | WaypointMU Client, second round | docks around the output (sides full height) and floats as free boxes; dividers and float edges drag in pixels (saved as cells or fractions; Esc cancels, double-click resets an edge to 25%); title drags with drop targets (each edge, centre to float, another title to join its tabs); Pop Out for any panel (a second window on the model stream, closing it docks the panel again); attention marks (`•` `◆`, urgent in the alert colour) and `^X a`; `ui_place` in Preferences > Security > Game panels, pending panels listed with Show, Always for this package (`uiPlaceAllow` on the saved world) and Not now; `^X m` on world panels; hint settings in `state.json` (`gui.hints`); script-made placements saved like the player's | landed |
+| Remote heads (section 9, phase 7) | waypointmu `ui/wm/headops.go` (`HeadOp`, `PanelViews`, `HeadRing`, `HeadFocus`, `WindowKey`, per-display `head:<device>` profile fronts), `front/remote` feature `wm` (`wm.panels`, `wm.place`, `wm.focus`, `wm.nav`); wpmu keeps each display's layout per world under its device id and runs a display's `^X` keys on its own ring; the WaypointMU Client sends its panel moves and focus for attached worlds and shows the engine's panel list (attention, badges) for them. Old peers still get the proposal-only arrangement | landed |
 
 ### 11.5 Still to do
 
 | Item | Notes |
 |---|---|
-| Remote heads (ext.head `wm`, section 9) | pending, out of scope for now: old peers get the proposal-only arrangement, as specified |
 | GUI | a panel's own menu in `^X m` (the layout does not carry a window's `menu`); Layout save/load/export/import in the GUI menu (only Reset This Panel today); "Not now" lasts the run only; native macOS Window-menu items for Pop Out and Attention |
 | wpmu | `requestFocus()` deferral while typing; a permission prompt (ask answers no today, for `ui:focus` as for other capabilities); the WaypointMU Client does not raise the `PANEL_*` hooks |
 | Help | the WaypointMU Client's own help topic for the window model (the shared "Moving between panels" covers both) |

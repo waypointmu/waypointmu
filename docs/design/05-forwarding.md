@@ -141,7 +141,7 @@ Each display keeps **its own** panel layout and focus: a big GUI and an 80x24 te
 | to engine | `wm.focus` | `{session, window}`: the user focused a panel (`""` or `world`: the world) |
 | to engine | `wm.nav` | `{session, op, arg}`: a `/winnav` step resolved on the host for this head: `next`, `prev`, `left`, `right`, `up`, `down`, `goto N`, `world`, `attention` |
 
-- **Profiles** persist on the host per display per world, keyed by the display's **identity** (its paired device id, not the connection id), in the host's `panel-layouts/<world>.json` under the front key `head:<device>`; they are saved 2 s after a change like the local profile and loaded when that device's head attaches again. The display needs no layout store of its own for remote worlds.
+- **Profiles** persist on the host per display per world, keyed by the display's **identity** (its paired device id, not the connection id), in the host's `panel-layouts/<world>.json` under the front key `head:<device>`; they are saved at each change (as the WaypointMU Client saves its own) and loaded when that device's head attaches again, on any connection. The display needs no layout store of its own for remote worlds.
 - **Keys.** A display that handles `^X` itself (the WaypointMU Client) moves focus in its own ring and reports `wm.focus`/`wm.place`; a key a display does not handle arrives as `head.key`, and a window key there (`^O`, `^X` + `n p o O arrows 0-9 a`) acts on **that head's** layout through the same path as `wm.nav`, never on the host terminal's.
 - **Attention and badges** are part of `wm.panels`, so they work remotely; a panel's attention clears when that head focuses it.
 - **Roles.** A viewer may change its own layout and focus (presentation only); `accept` needs operator.
@@ -149,7 +149,7 @@ Each display keeps **its own** panel layout and focus: a big GUI and an 80x24 te
 
 ### Media cues: only to displays that play sound (built)
 
-Feature `media`: the host relays each CMCP `Sound.*` request (and wm theme sounds) as `media.cue` `{session, op, event, id, category, volume, loops, tag, ts}` to every head that agreed `media` **and** whose `head.display` says `sound:true`; others never get it. Cues are the Cue class: never replayed, dropped when older than 2 s. A display plays an event from its own sound pack or recipe. Fetching sound files from the host by hash (`media.get`) is still to do.
+Feature `media`: the host relays each CMCP `Sound.*` request (and wm theme sounds) as `media.cue` `{session, op, event, id, category, pack, volume, loops, tag, ts}` to every head that agreed `media` **and** whose `head.display` says `sound:true`; others never get it. Cues are the Cue class: never replayed, dropped when older than 2 s. A display plays an event from its own sound pack or recipe. Fetching sound files from the host by hash (`media.get`) is still to do.
 
 ## Several heads at once
 
