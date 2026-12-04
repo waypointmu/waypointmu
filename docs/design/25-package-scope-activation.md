@@ -699,6 +699,24 @@ with consent; 11 "Libraries") are split in two by `pkg.Need.OnDemand`:
 | `wpmu-ui` | dependency | the `wpmu.ui` class library for scripts that draw windows. Installed **as a dependency** of a package that declares it (`needs`), never offered on a bare `/js` or `/loadjs`. A user script that imports it while it is missing gets an error offering `/lib install wpmu-ui`. The built-in GUI panels (Object Editor and the rest) are React in the Client, not QuickJS, and never need it; cmcp-0.2 uses only `wpmu.ui._raw` |
 | `mudlet-lua` | on demand | when a Mudlet package is installed and chooses it (below), or a world whose packages need it loads without it |
 
+**CMCP 0.2 as a package, as built** (pkg/mpkg `cmcppkg.go`). cmcp-0.2's activation is its
+every-world activation in `activations.json` (the "all worlds" rule, with excluded and included
+worlds); unlike the other extensions it is **off until the user activates it** (`ActivatedByUser`:
+no record means off). `CmcpActive(data, world, installed)` is the clients' gate: they hold
+"Cobra 2" in Core.Supports, make the CMCP core and draw screens (the extension, or wpmu's built-in
+Go screens) only when it is true; switching it on for a connected world sends Core.Supports.Add
+(CMCP 0.2 3.1 allows a late declaration), off sends Core.Supports.Remove. `/package install
+cmcp-0.2` installs it through the client's library store (asking with version, size and licence,
+even after an earlier "not now"), then the libraries its `extension.json` lists in `needs.libs`,
+then activates it in the world it was typed in (`-g`: every world; `-n`: install only);
+`/package -e|-d cmcp-0.2` and `/package autoadd cmcp-0.2 all|off` switch it. **Migration**
+(`MigrateCmcpPackage`, once per data folder, at the client's start): when cmcp-0.2 is installed
+and has no activation (it ran by default), an "all worlds" activation is written; worlds switched
+off stay excluded; without it installed nothing is written. **The hint**: a world whose game type
+is CobraMUSH (`GameMayOfferCmcp`; a game never reveals CMCP to a client that has not declared it)
+and that does not have cmcp-0.2 active gets one line, once per world (`HintOnce`,
+`packages/hints.json`, shared by both clients): `CmcpHint`.
+
 **Start.** lang/tf/boot offers start needs only: `lib_missing()` and `/lib offer missing` leave
 on-demand libraries out, so cairn-tf's unchanged entry point asks about tf-lib alone. `/lib list`
 still lists every library (an on-demand one that is missing shows "offered when first needed"),

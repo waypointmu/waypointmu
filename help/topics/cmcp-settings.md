@@ -59,7 +59,7 @@ The protocol is the engine's either way; `enable_builtin_cmcp2` only decides who
 * `false` (the default): the cmcp-0.2 extension, a library wpmu downloads on first run or with `wpmu --fetch-libs` ([[Libraries]]). For that world, while CMCP is on, it is allowed to send the game's console commands. Scripts must be on for that world.
 * `true`: the screens built into wpmu.
 
-`/set enable_builtin_cmcp2=true` chooses for every world; `/worldset <world> enable_builtin_cmcp2=true` (or `=false`) chooses for one world and wins over `/set`. When cmcp-0.2 is not installed, a connection uses the built-in screens and says so in one line. The older setting `cmcp_client=native` or `=js` is still read, with a notice, and a saved `/worldset` line is rewritten in the new form.
+`/set enable_builtin_cmcp2=true` chooses for every world; `/worldset <world> enable_builtin_cmcp2=true` (or `=false`) chooses for one world and wins over `/set`. Either way, CMCP runs only in a world where the cmcp-0.2 package is installed and active ([[CMCP console protocol]]); the built-in screens are not a stand-in for a missing cmcp-0.2. The older setting `cmcp_client=native` or `=js` is still read, with a notice, and a saved `/worldset` line is rewritten in the new form.
 
 ## Reduced motion and fewer colours
 

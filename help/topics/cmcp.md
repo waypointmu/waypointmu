@@ -31,7 +31,7 @@ To turn CMCP off:
 
 `/set cmcp=off` works in the WaypointMU Client too, because both clients read the same variable.
 
-When cmcp-0.2 is not installed, the WaypointMU Client says so once for that world and the game stays text only; wpmu says so and uses its built-in screens instead. `/fetch_libs` (or Help, Libraries in the desktop app) downloads it. The extension runs as a script, so switching scripts off for a world with `/scripts off` also stops its consoles.
+CMCP 0.2 is a package you install: `/package install cmcp-0.2` downloads it (asking first) and turns it on for the world you type it in (`-g`: every world). Until it is installed and active for a world, neither client tells that game it speaks CMCP, so the game sends no consoles and is shown as text; a world whose game is CobraMUSH says so once. `/package -e cmcp-0.2` and `/package -d cmcp-0.2` turn it on and off for a world, at once on a connected one; `/package autoadd cmcp-0.2 all` (or `off`) for every world. Anyone who had cmcp-0.2 before keeps it in every world where it ran. The extension runs as a script, so switching scripts off for a world with `/scripts off` also stops its consoles.
 
 ## What you see
 

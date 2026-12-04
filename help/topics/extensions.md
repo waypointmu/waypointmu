@@ -15,7 +15,7 @@ An **extension** adds a feature to the client itself, for every world, rather th
 | `cmcp-0.2` | the CMCP 0.2 console client: draws a game's CMCP consoles (gauges, radar, buttons) above the text; see [[CMCP console protocol]] |
 | `wpmu-ui` | the widget toolkit that CMCP screens and scripts draw with (`wpmu.ui` in JavaScript) |
 
-Both are the same in wpmu and the WaypointMU Client. When an extension is missing, the feature is missing: without `cmcp-0.2` a game that draws consoles stays text only, and the client says so once. `/fetch_libs` in the WaypointMU Client, or `wpmu --fetch-libs`, downloads what is missing (see [[/fetch_libs]]).
+Both are the same in wpmu and the WaypointMU Client. When an extension is missing, the feature is missing: without `cmcp-0.2` a game that draws consoles stays text only. `cmcp-0.2` is off until you turn it on: `/package install cmcp-0.2` installs it and turns it on for the world. `/fetch_libs` in the WaypointMU Client, or `wpmu --fetch-libs`, downloads what is missing (see [[/fetch_libs]]).
 
 An installed extension was checked when it was downloaded: it is a signed release from the WaypointMU registry, and its checksum is recorded and checked again at every start.
 
