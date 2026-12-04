@@ -85,6 +85,7 @@ Scripts can raise events of their own to talk to each other.
 | `wpmu.timer.after(ms, fn)` | once, after `ms` milliseconds |
 | `wpmu.timer.every(ms, fn)` | repeatedly |
 | `wpmu.timer.cancel(handle)` | stop one |
+| `wpmu.sleep(ms)` | **async**: settles after `ms` milliseconds; `await` it to pause ([[Waiting in scripts]]) |
 
 `setTimeout`, `setInterval` and their `clear` partners are the same timers. The shortest is 10 ms; a script may have 256.
 

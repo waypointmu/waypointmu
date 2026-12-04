@@ -20,15 +20,15 @@ import (
 //     /profile/profileicon here (vfs); the source is read through the sandbox like any io.open.
 //   - raiseGlobalEvent: to the other worlds' Lua through lua.GlobalEventHost (none: nowhere).
 //   - wait: Mudlet blocks its thread; here the engine loop may not block, so wait advances the
-//     test clock in test mode and otherwise sleeps at most waitCap.
+//     test clock in test mode and otherwise suspends the script's coroutine (lua.Runtime.Suspend):
+//     the loop runs on, and a loop timer resumes the script after ms. Where the script cannot be
+//     suspended (pcall, a metamethod, a nested call) it is a Lua error, never a sleep.
 //   - showNotification: the host's Notify. alert and announce check their arguments as Mudlet does;
 //     there is no attention or screen-reader hook yet, so they do nothing more.
 //   - openWebPage / openUrl: a script never opens anything (security rule); false.
 //   - invokeFileDialog: no dialog (scripts may not choose paths outside the sandbox); "".
 //   - holdingModifiers: no keyboard state reaches the engine: no modifier is held.
 //   - getProcessID, getWindowsCodepage, getMudletInfo, showUnzipProgress: Mudlet's answers.
-
-const waitCap = time.Second
 
 func (m *Layer) installMisc() {
 	m.fn("setProfileIcon", func(L *glua.LState) int {
@@ -100,8 +100,8 @@ func (m *Layer) installMisc() {
 			m.opts.Pump(d)
 			return 0
 		}
-		time.Sleep(min(d, waitCap))
-		return 0
+		_, n := m.r.Suspend(L, lua.SuspendSpec{Fn: "wait", Timeout: d})
+		return n
 	})
 
 	m.fn("showNotification", func(L *glua.LState) int {

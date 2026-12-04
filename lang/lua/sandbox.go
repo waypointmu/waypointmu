@@ -86,7 +86,25 @@ func (r *Runtime) newState() *glua.LState {
 	r.libs["string"] = str
 	r.libs["table"] = g.RawGetString("table").(*glua.LTable)
 	r.libs["math"] = g.RawGetString("math").(*glua.LTable)
-	r.libs["coroutine"] = g.RawGetString("coroutine").(*glua.LTable)
+	// coroutine: a script runs on a coroutine of the engine's (coro.go) that it must not see:
+	// at its top level coroutine.running() is nil and coroutine.yield fails, as on Lua's main
+	// thread.
+	co := g.RawGetString("coroutine").(*glua.LTable)
+	origYield, origRunning := co.RawGetString("yield").(*glua.LFunction), co.RawGetString("running").(*glua.LFunction)
+	co.RawSetString("yield", L.NewFunction(func(L *glua.LState) int {
+		if r.co != nil && L == r.co.th {
+			L.RaiseError("attempt to yield from outside a coroutine")
+		}
+		return origYield.GFunction(L)
+	}))
+	co.RawSetString("running", L.NewFunction(func(L *glua.LState) int {
+		if r.co != nil && L == r.co.th {
+			L.Push(glua.LNil)
+			return 1
+		}
+		return origRunning.GFunction(L)
+	}))
+	r.libs["coroutine"] = co
 
 	// os: only time/date/clock/difftime, driven by the Host clock.
 	osOrig := g.RawGetString("os").(*glua.LTable)

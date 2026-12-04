@@ -88,6 +88,7 @@ func (r *Runtime) remove(id int) bool {
 
 // removeOwner unregisters everything a script registered.
 func (r *Runtime) removeOwner(name string) {
+	r.dropWaits(func(s *coState) bool { return s.owner == name })
 	kept := r.rules[:0:0]
 	for _, ru := range r.rules {
 		if ru.owner == name {

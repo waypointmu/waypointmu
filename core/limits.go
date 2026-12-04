@@ -47,6 +47,14 @@ type ScriptLimits struct {
 	MudletMaxNodes int `json:"mudlet_max_nodes,omitempty"`
 	// MudletUIRate: changes to Mudlet windows per second (default 20000); calls over it fail.
 	MudletUIRate int `json:"mudlet_ui_rate,omitempty"`
+	// MaxWaits: scripts that may be waiting at once in a world (Mudlet's wait, wpmu.sleep in Lua and
+	// JavaScript; default 256). A wait over it is a script error.
+	MaxWaits int `json:"script_max_waits,omitempty"`
+	// MaxWaitsPackage: scripts of one package (or the player's own) that may be waiting at once in
+	// a world (default 64).
+	MaxWaitsPackage int `json:"script_max_waits_package,omitempty"`
+	// MaxWaitTime: how long one script run may wait in all, its waits added up (default 1 hour).
+	MaxWaitTime Duration `json:"script_max_wait_time,omitempty"`
 	// LuaDebugReflection allows the Mudlet layer's debug reflection functions (debug.getupvalue,
 	// setupvalue, setlocal, getfenv, setfenv, setmetatable, getregistry, sethook, gethook): they
 	// read and change other functions' captured variables in the world's shared Lua state, across
@@ -70,6 +78,9 @@ func DefaultScriptLimits() ScriptLimits {
 		MudletMaxWindows:   1000,
 		MudletMaxNodes:     5000,
 		MudletUIRate:       20000,
+		MaxWaits:           256,
+		MaxWaitsPackage:    64,
+		MaxWaitTime:        Duration(time.Hour),
 		LuaDebugReflection: SwitchOff,
 	}
 }
@@ -115,6 +126,15 @@ func (l ScriptLimits) Merge(o ScriptLimits) ScriptLimits {
 	}
 	if o.MudletUIRate != 0 {
 		l.MudletUIRate = o.MudletUIRate
+	}
+	if o.MaxWaits != 0 {
+		l.MaxWaits = o.MaxWaits
+	}
+	if o.MaxWaitsPackage != 0 {
+		l.MaxWaitsPackage = o.MaxWaitsPackage
+	}
+	if o.MaxWaitTime != 0 {
+		l.MaxWaitTime = o.MaxWaitTime
 	}
 	if o.LuaDebugReflection != 0 {
 		l.LuaDebugReflection = o.LuaDebugReflection
@@ -167,6 +187,12 @@ func (l ScriptLimits) Validate() error {
 	}
 	if l.MudletMaxWindows < 1 || l.MudletMaxNodes < 1 || l.MudletUIRate < 1 {
 		return errors.New("mudlet_max_windows, mudlet_max_nodes and mudlet_ui_rate must be at least 1")
+	}
+	if l.MaxWaits < 1 || l.MaxWaitsPackage < 1 {
+		return errors.New("script_max_waits and script_max_waits_package must be at least 1")
+	}
+	if time.Duration(l.MaxWaitTime) < minDeadline {
+		return fmt.Errorf("script_max_wait_time must be at least %v", minDeadline)
 	}
 	return nil
 }
@@ -223,6 +249,12 @@ func (l *ScriptLimits) Set(name, value string) error {
 		return dur(&l.LoadDeadline)
 	case "script_breach_window":
 		return dur(&l.BreachWindow)
+	case "script_max_wait_time":
+		return dur(&l.MaxWaitTime)
+	case "script_max_waits":
+		return count(func(n int64) { l.MaxWaits = int(min(n, math.MaxInt32)) })
+	case "script_max_waits_package":
+		return count(func(n int64) { l.MaxWaitsPackage = int(min(n, math.MaxInt32)) })
 	case "script_memory":
 		return size(&l.Memory)
 	case "script_memory_ext":
@@ -255,6 +287,7 @@ var ScriptLimitNames = []string{
 	"script_memory", "script_memory_ext", "lua_max_instructions", "script_send_rate",
 	"script_breach_max", "script_breach_window",
 	"mudlet_max_windows", "mudlet_max_nodes", "mudlet_ui_rate", "lua_debug_reflection",
+	"script_max_waits", "script_max_waits_package", "script_max_wait_time",
 }
 
 // Get formats one setting as Set accepts it.
@@ -270,6 +303,12 @@ func (l ScriptLimits) Get(name string) (string, bool) {
 		return l.LoadDeadline.String(), true
 	case "script_breach_window":
 		return l.BreachWindow.String(), true
+	case "script_max_wait_time":
+		return l.MaxWaitTime.String(), true
+	case "script_max_waits":
+		return strconv.Itoa(l.MaxWaits), true
+	case "script_max_waits_package":
+		return strconv.Itoa(l.MaxWaitsPackage), true
 	case "script_memory":
 		return l.Memory.String(), true
 	case "script_memory_ext":

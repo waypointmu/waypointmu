@@ -69,7 +69,7 @@ func HTTPResponseTable(L *glua.LState, resp fetch.Response, body bool) *glua.LTa
 // table HTTPResponseTable builds (any status, 404 included), err a message when no response
 // arrived (refused scheme, permission denied, network error, size cap).
 func (r *Runtime) httpTable(L *glua.LState, so *scriptEnv) *glua.LTable {
-	t := L.CreateTable(0, 1)
+	t := L.CreateTable(0, 2)
 	t.RawSetString("request", L.NewFunction(func(L *glua.LState) int {
 		req := fetch.Request{URL: L.CheckString(1)}
 		var cb *glua.LFunction
@@ -77,26 +77,7 @@ func (r *Runtime) httpTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 		case *glua.LFunction:
 			cb = v
 		case *glua.LTable:
-			req.Method = luaOptString(L, v, "method")
-			req.Body = []byte(luaOptString(L, v, "body"))
-			if n, ok := v.RawGetString("maxSize").(glua.LNumber); ok {
-				req.MaxSize = int64(n)
-			}
-			switch hs := v.RawGetString("headers").(type) {
-			case *glua.LTable:
-				req.Header = map[string]string{}
-				hs.ForEach(func(k, v glua.LValue) {
-					ks, ok1 := k.(glua.LString)
-					vs, ok2 := v.(glua.LString)
-					if !ok1 || !ok2 {
-						L.ArgError(2, "headers: names and values must be strings")
-					}
-					req.Header[string(ks)] = string(vs)
-				})
-			case *glua.LNilType:
-			default:
-				L.ArgError(2, "headers must be a table")
-			}
+			httpOpts(L, v, &req)
 			cb = L.OptFunction(3, nil)
 		case *glua.LNilType:
 			cb = L.OptFunction(3, nil)
@@ -121,7 +102,59 @@ func (r *Runtime) httpTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 		L.Push(glua.LTrue)
 		return 1
 	}))
+	// fetch(url, opts) is request's synchronous form: the script is suspended (coro.go) until the
+	// response arrives and fetch returns it (response, err as request's callback gets them). Only
+	// where a script can wait: not under pcall, in a nested call or a trigger condition.
+	t.RawSetString("fetch", L.NewFunction(func(L *glua.LState) int {
+		req := fetch.Request{URL: L.CheckString(1)}
+		switch v := L.Get(2).(type) {
+		case *glua.LTable:
+			httpOpts(L, v, &req)
+		case *glua.LNilType:
+		default:
+			L.ArgError(2, "options table expected")
+		}
+		if !r.cur.live {
+			L.Push(glua.LNil)
+			L.Push(glua.LString("wpmu.http.fetch: not while replaying"))
+			return 2
+		}
+		world, owner := r.cur.world, so.name
+		w, n := r.Suspend(L, SuspendSpec{Fn: "wpmu.http.fetch", Timeout: NoTimeout})
+		r.HTTP(world, owner, req, nil, func(resp fetch.Response, err error) {
+			vals := []glua.LValue{HTTPResponseTable(r.L, resp, true)}
+			if err != nil {
+				vals = append(vals, glua.LString(err.Error()))
+			}
+			w.Resume(vals...)
+		})
+		return n
+	}))
 	return t
+}
+
+// httpOpts reads request options: method, headers, body, maxSize.
+func httpOpts(L *glua.LState, v *glua.LTable, req *fetch.Request) {
+	req.Method = luaOptString(L, v, "method")
+	req.Body = []byte(luaOptString(L, v, "body"))
+	if n, ok := v.RawGetString("maxSize").(glua.LNumber); ok {
+		req.MaxSize = int64(n)
+	}
+	switch hs := v.RawGetString("headers").(type) {
+	case *glua.LTable:
+		req.Header = map[string]string{}
+		hs.ForEach(func(k, v glua.LValue) {
+			ks, ok1 := k.(glua.LString)
+			vs, ok2 := v.(glua.LString)
+			if !ok1 || !ok2 {
+				L.ArgError(2, "headers: names and values must be strings")
+			}
+			req.Header[string(ks)] = string(vs)
+		})
+	case *glua.LNilType:
+	default:
+		L.ArgError(2, "headers must be a table")
+	}
 }
 
 func luaOptString(L *glua.LState, t *glua.LTable, k string) string {

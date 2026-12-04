@@ -187,7 +187,7 @@ Every setting is a TF variable set with `/set` or a command. Real TinyFugue name
 | Packages may send raw commands | `pkg_raw_send` | on (off = catalogue verbs only) | new |
 | Max Mudlet package size | `pkg_max_size` | 20M (JS packages and extensions: 4 MiB compressed, 16 MiB unpacked) | new |
 | Package sources and updates | `pkg_sources`, `pkg_autoupdate` | wpmu; ask | new |
-| Script limits | `script_soft_deadline`, `script_deadline`, `script_alias_deadline`, `script_load_deadline`, `script_memory`, `script_memory_ext`, `lua_max_instructions`, `script_send_rate`, `script_breach_max`, `script_breach_window` | 100ms, 1000 ms, 5s, 5s, 64M, 128M, 50000000, 50, 3, 60s (sizes take K/M/G; a plain duration number is milliseconds; values below the minimums are refused with a % message) | new |
+| Script limits | `script_soft_deadline`, `script_deadline`, `script_alias_deadline`, `script_load_deadline`, `script_memory`, `script_memory_ext`, `lua_max_instructions`, `script_send_rate`, `script_breach_max`, `script_breach_window`, `script_max_waits`, `script_max_waits_package`, `script_max_wait_time` | 100ms, 1000 ms, 5s, 5s, 64M, 128M, 50000000, 50, 3, 60s, 256, 64, 1h (sizes take K/M/G; a plain duration number is milliseconds; values below the minimums are refused with a % message) | new |
 | Motion | `motion` (`cmcp_motion` stays as an alias) | full | new |
 | Screen reader | `screenreader` | off | new |
 | Packages | `/pkg search\|info\|install\|update\|remove\|list\|pin\|rollback\|disable [-w world]` | (commands) | new |

@@ -9,7 +9,7 @@ package mudlet
 
 var inventory = []fn{
 	{"showUnzipProgress", "core", phase1, "Mudlet's \"removed command\" answer (misc.go)"},
-	{"wait", "core", phase1, "test mode: advances the test clock (Options.Pump); else sleeps at most 1 s on the loop (misc.go)"},
+	{"wait", "core", phase1, "suspends the script's coroutine; a loop timer resumes it (lua.Runtime.Suspend; misc.go); test mode: advances the test clock (Options.Pump)"},
 	{"expandAlias", "core", phase1, "Mudlet aliases, else lua.World.Send"},
 	{"echo", "core", phase1, "Host.Echo (lua.Output) via the main console model; during a line, lua.LineEdit"},
 	{"selectString", "UI", phase1, "console selection on the line being dispatched (trigger.Context Cursor)"},
@@ -650,7 +650,7 @@ var inventory = []fn{
 	{"setMediaListener", "Media", later, "media.Player"},
 	{"getMediaListener", "Media", later, "media.Player"},
 	{"updateSounds", "Media", later, "media.Player"},
-	{"waitForEvent", "core", phase1, "Mudlet's test mode only, as in Mudlet: Options.TestMode and Options.Pump (testmode.go)"},
+	{"waitForEvent", "core", phase1, "test mode as in Mudlet (Options.Pump); outside it suspends the script until the event or the timeout, an extension (testmode.go)"},
 	{"pumpEvents", "core", phase1, "Mudlet's test mode only, as in Mudlet: Options.TestMode and Options.Pump (testmode.go)"},
 	{"rearmLazyGlobals", "core", phase1, "Mudlet's test mode only, as in Mudlet: Options.TestMode and Options.Pump (testmode.go)"},
 	{"stt.available", "SpeechToText", later, "speech.Manager through mudlet.STT (stt.go, doc 18); these stubs answer without it"},

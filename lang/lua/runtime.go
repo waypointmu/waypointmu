@@ -41,6 +41,15 @@ type Runtime struct {
 	nested  int // calls nested inside the running one (nestedCall)
 	started time.Time
 
+	// coroutines (coro.go)
+	co        *coState                 // the script run in progress (nil outside a call)
+	curL      *glua.LState             // the state the running call executes on (State)
+	pool      []*glua.LState           // finished coroutines kept for reuse
+	waits     map[*Suspension]struct{} // scripts waiting
+	pend      *Suspension              // the wait the running script is yielding for
+	pendDelay time.Duration
+	tramp     *glua.LFunction // runs a Go function as a coroutine's body
+
 	base map[string]glua.LValue
 	libs map[string]*glua.LTable
 
@@ -84,6 +93,8 @@ func New(host Host, opts Options) *Runtime {
 func (r *Runtime) reset() {
 	r.started = r.clock.Now()
 	r.L = r.newState()
+	r.pool = nil
+	r.tramp = nil
 	r.rules = nil
 	r.dbs.closeAll() // db.go
 	r.timers = map[int]*timerRec{}
@@ -102,6 +113,7 @@ func (r *Runtime) teardown() {
 		}
 	}
 	r.timers = map[int]*timerRec{}
+	r.dropWaits(func(*coState) bool { return true })
 	r.rules = nil
 	r.dbs.closeAll() // db.go
 	if r.L != nil {
@@ -157,58 +169,35 @@ func (r *Runtime) logf(level LogLevel, owner, format string, a ...any) {
 	r.host.Log(level, owner, fmt.Sprintf(format, a...))
 }
 
-// call runs fn under a fresh budget with panic recovery. Runs on the engine loop.
-// Errors are logged through Host.Log and returned. At most one result is
-// returned (nret 0 or 1).
+// call runs fn as a script run (a coroutine; coro.go) under a fresh budget with panic recovery.
+// Runs on the engine loop. Errors are logged through Host.Log and returned. At most one result is
+// returned (nret 0 or 1); a script that is waiting when the call returns answers nil.
 func (r *Runtime) call(lim core.CallLimits, owner, world string, live bool, fn *glua.LFunction, nret int, args ...glua.LValue) (ret glua.LValue, err error) {
+	return r.start(&coState{owner: owner, world: world, live: live, lim: lim}, fn, nret, args...)
+}
+
+// start runs fn on a coroutine for s, or nests it in the call already running.
+func (r *Runtime) start(s *coState, fn *glua.LFunction, nret int, args ...glua.LValue) (glua.LValue, error) {
 	if r.closed {
 		return glua.LNil, ErrClosed
 	}
 	if r.running {
-		return r.nestedCall(owner, world, live, fn, nret, args...)
+		return r.nestedCall(s.owner, s.world, s.live, fn, nret, args...)
 	}
-	b := newBudget(r.opts)
-	if r.opts.Watchdog != nil {
-		wc := r.opts.Watchdog.Begin("lua:"+owner, lim, func() { b.trip(ErrTimeout) }, nil)
-		defer wc.End()
-	}
-	prev, prevRunning := r.cur, r.running
-	r.cur = callCtx{world: world, live: live, owner: owner}
-	r.running = true
-	L := r.L
-	L.SetContext(b)
-	top := L.GetTop()
-	defer func() {
-		if rec := recover(); rec != nil {
-			err = fmt.Errorf("lua: panic: %v", rec)
-			ret = glua.LNil
+	if fn.IsG {
+		// a coroutine's body must be a Lua function: a small one calls the Go function
+		if r.tramp == nil {
+			t, err := Load(r.L, strings.NewReader("local f = ... return f(select(2, ...))"), "=wpmu")
+			if err != nil {
+				return glua.LNil, err
+			}
+			r.tramp = t
 		}
-		if te := b.tripped(); te != nil {
-			err = fmt.Errorf("%s: %w", owner, te)
-			ret = glua.LNil
-		}
-		L.RemoveContext()
-		b.stop()
-		if L.GetTop() > top {
-			L.SetTop(top)
-		}
-		r.cur, r.running = prev, prevRunning
-		if err != nil {
-			r.logf(LogError, owner, "%v", err)
-		}
-	}()
-	L.Push(fn)
-	for _, a := range args {
-		L.Push(a)
+		args = append([]glua.LValue{fn}, args...)
+		fn = r.tramp
 	}
-	if err = L.PCall(len(args), nret, nil); err != nil {
-		return glua.LNil, err
-	}
-	ret = glua.LNil
-	if nret > 0 {
-		ret = L.Get(-1)
-	}
-	return ret, nil
+	s.th = r.thread()
+	return r.run(s, fn, args, nret)
 }
 
 // runChunk compiles and runs src in a new environment named name.
@@ -347,15 +336,16 @@ func (r *Runtime) nestedCall(owner, world string, live bool, fn *glua.LFunction,
 	}
 	r.nested++
 	defer func() { r.nested-- }()
-	prev := r.cur
+	prev, prevL := r.cur, r.curL
 	r.cur = callCtx{world: world, live: live, owner: owner}
 	L := r.L
+	r.curL = L
 	top := L.GetTop()
 	defer func() {
 		if L.GetTop() > top+nret {
 			L.SetTop(top + nret)
 		}
-		r.cur = prev
+		r.cur, r.curL = prev, prevL
 	}()
 	L.Push(fn)
 	for _, a := range args {

@@ -371,7 +371,8 @@ func (m *Layer) matchPattern(p *pitem, i int, pt mpkg.Pattern, l *mline, haystac
 		if fn == nil {
 			return nil
 		}
-		v, err := m.r.Call(lua.CallHandler, p.owner, world, fn)
+		v, err := m.r.CallWith(lua.CallOpts{Kind: lua.CallHandler, Owner: p.owner, World: world, Alive: m.alive,
+			NoSuspend: "in a Lua trigger condition, which must answer at once"}, fn)
 		if err != nil || !glua.LVAsBool(v) {
 			return nil
 		}
@@ -600,7 +601,8 @@ func (m *Layer) firePerm(p *pitem, caps []*capture, world string) bool {
 func (m *Layer) runItem(p *pitem, world string) bool {
 	renew := false
 	if p.code != nil {
-		v, err := m.r.Call(lua.CallHandler, p.owner, world, p.code)
+		v, err := m.r.CallWith(lua.CallOpts{Kind: lua.CallHandler, Owner: p.owner, World: world,
+			Alive: func() bool { return m.alive() && !p.removed }}, p.code)
 		renew = err == nil && v == glua.LTrue
 	}
 	if cmd := p.it.Command; cmd != "" {
@@ -900,7 +902,7 @@ func (m *Layer) Key(code, mods int) bool {
 			continue
 		}
 		took = true
-		_, _ = m.r.Call(lua.CallHandler, nz(k.owner, "mudlet key"), m.opts.World, k.fn)
+		_, _ = m.call(lua.CallHandler, nz(k.owner, "mudlet key"), m.opts.World, k.fn)
 	}
 	if took {
 		m.emit()
@@ -1014,7 +1016,7 @@ func (m *Layer) runScripts(ps []*pitem, world string) []string {
 			return
 		}
 		if p.code != nil {
-			if _, err := m.r.Call(lua.CallLoad, p.owner, world, p.code); err != nil {
+			if _, err := m.call(lua.CallLoad, p.owner, world, p.code); err != nil {
 				errs = append(errs, fmt.Sprintf("script %q: %v", p.it.Name, err))
 			}
 		}

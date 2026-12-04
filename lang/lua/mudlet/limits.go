@@ -119,7 +119,7 @@ func (m *Layer) limitHit(fname, msg string) {
 			}
 		})
 	}
-	m.L.RaiseError("%s: %s", fname, msg)
+	m.r.State().RaiseError("%s: %s", fname, msg)
 }
 
 func (m *Layer) limitWhere() string {
@@ -135,7 +135,7 @@ func (m *Layer) checkWindowLimit(fname string) {
 		return
 	}
 	if m.lim.off {
-		m.L.RaiseError("%s: Mudlet scripts in %s are off after repeated limit breaches", fname, m.opts.World)
+		m.r.State().RaiseError("%s: Mudlet scripts in %s are off after repeated limit breaches", fname, m.opts.World)
 	}
 	lim := m.limits()
 	if n := len(m.ws.wins); n >= lim.MaxWindows {
@@ -163,7 +163,7 @@ func (m *Layer) uiChange() {
 		m.limitHit("Mudlet UI", fmt.Sprintf("more than %d changes to Mudlet windows in a second (mudlet_ui_rate); /worldset %s mudlet_ui_rate=%d to raise it",
 			lim.Rate, m.limitWhere(), lim.Rate*2))
 	} else if m.lim.changes > lim.Rate+1 {
-		m.L.RaiseError("Mudlet UI: over mudlet_ui_rate (%d changes a second)", lim.Rate)
+		m.r.State().RaiseError("Mudlet UI: over mudlet_ui_rate (%d changes a second)", lim.Rate)
 	}
 }
 

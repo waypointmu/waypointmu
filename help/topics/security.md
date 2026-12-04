@@ -70,6 +70,9 @@ Every call into Lua or JavaScript (a trigger, a handler, a timer tick, loading a
 | `mudlet_max_windows` | 1000 | Mudlet windows a world may have |
 | `mudlet_max_nodes` | 5000 | elements in a world's Mudlet windows |
 | `mudlet_ui_rate` | 20000 | changes to Mudlet windows per second (not counted while a package installs or loads) |
+| `script_max_waits` | 256 | scripts paused at once in a world ([[Waiting in scripts]]) |
+| `script_max_waits_package` | 64 | scripts of one package paused at once |
+| `script_max_wait_time` | 1h | how long one run of a script may pause in all |
 | `lua_debug_reflection` | off | Mudlet Lua's debug reflection functions (`debug.getupvalue`, `setupvalue`, `setlocal`, `getfenv`, `setfenv`, `setmetatable`): with them one package can read and change another's variables in the world's shared Lua state. Turn on only for a package you trust that needs them |
 
 Times are written like `250ms`, `2s` or `1m` (a bare number is milliseconds); sizes like `64M` or `1G`.

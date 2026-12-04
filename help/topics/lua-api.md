@@ -108,6 +108,8 @@ wpmu.cancel(id)
 
 `every` and the delay of `after` are seconds; the shortest is 0.05. Without `count` a timer repeats until cancelled. A script may have 512 timers at once. A tick that fails is logged and the timer keeps going. Timers end when the script is reloaded.
 
+`wpmu.sleep(ms)` pauses the running script for `ms` milliseconds and then carries on, without holding up anything else ([[Waiting in scripts]]).
+
 ## Variables: wpmu.var
 
 | call | does |
@@ -157,6 +159,8 @@ wpmu.http.request("https://example.com/api", {method = "POST",
 ```
 
 The call returns `true` at once; the function runs later with a table `{status, reason, url, headers, cookies, body}` (for a 404 too), or with a message as its second value when no answer arrived. Only `https` works, plain `http` only for a game on your own computer that you allowed for development. Your own scripts may reach any host; a package needs the `net:<host>` permission, and you are asked the first time it reaches a host.
+
+`wpmu.http.fetch(url [, opts])` is the same request written straight through: the script pauses until the answer arrives, and `fetch` returns the table (and the message when no answer arrived) ([[Waiting in scripts]]).
 
 ## The sandbox
 

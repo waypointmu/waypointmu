@@ -196,7 +196,7 @@ func (m *Layer) ownLuaHandlers() {
 					for i := range cargs {
 						cargs[i] = L.Get(i + 1)
 					}
-					v, _ := m.r.Call(lua.CallHandler, owner, m.world(), fn, cargs...)
+					v, _ := m.call(lua.CallHandler, owner, m.world(), fn, cargs...)
 					L.Push(v)
 					return 1
 				})
@@ -242,13 +242,13 @@ type ownedHandler struct {
 func (m *Layer) raiseOwned(owner, event string, args ...glua.LValue) {
 	for _, h := range append([]ownedHandler(nil), m.luaOwned[owner]...) {
 		if h.event == event {
-			_, _ = m.r.Call(lua.CallHandler, owner, m.opts.World, h.fn, append([]glua.LValue{glua.LString(event)}, args...)...)
+			_, _ = m.call(lua.CallHandler, owner, m.opts.World, h.fn, append([]glua.LValue{glua.LString(event)}, args...)...)
 		}
 	}
 	for _, h := range append([]handler(nil), m.handlers[event]...) {
 		if h.owner == owner {
 			if fn := m.resolveHandler(h.fn); fn != nil {
-				_, _ = m.r.Call(lua.CallHandler, owner, m.opts.World, fn, glua.LString(event))
+				_, _ = m.call(lua.CallHandler, owner, m.opts.World, fn, glua.LString(event))
 			}
 		}
 	}
@@ -268,7 +268,7 @@ func (m *Layer) killLuaHandlers(owner string) {
 		return
 	}
 	for _, id := range ids {
-		_, _ = m.r.Call(lua.CallHandler, "mudlet", m.opts.World, kill, id)
+		_, _ = m.call(lua.CallHandler, "mudlet", m.opts.World, kill, id)
 	}
 }
 
@@ -691,7 +691,7 @@ func (m *Layer) buttonEvent(id, world string) bool {
 		}
 	}
 	if hit.code != nil {
-		_, _ = m.r.Call(lua.CallHandler, hit.owner, world, hit.code)
+		_, _ = m.call(lua.CallHandler, hit.owner, world, hit.code)
 	}
 	if cmd != "" {
 		m.sendCommand(cmd, world)

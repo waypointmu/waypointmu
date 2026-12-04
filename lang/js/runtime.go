@@ -224,6 +224,7 @@ type Realm struct {
 
 	nextAsync int
 	timers    map[int]core.TimerID
+	sleeps    map[int]core.TimerID // wpmu.sleep promises pending (api.go)
 	nextTimer int
 	defs      map[int]trigger.ID
 	nextDef   int
@@ -392,7 +393,7 @@ func (rt *Runtime) start(owner perm.Principal, p Package, src string, bc []byte)
 		mem = int64(lim.MemoryExt)
 	}
 	r := &Realm{rt: rt, owner: owner, id: id, vm: v, files: p.Files, entry: p.Entry,
-		timers: map[int]core.TimerID{}, defs: map[int]trigger.ID{}, subs: map[int]func(){},
+		timers: map[int]core.TimerID{}, sleeps: map[int]core.TimerID{}, defs: map[int]trigger.ID{}, subs: map[int]func(){},
 		trees: map[string]bool{}, callbacks: map[string]int{}, workspaces: map[string]*ui.Workspace{}, wsSubs: map[string]int{}}
 	if err := r.install(); err != nil {
 		v.Close()
@@ -479,6 +480,10 @@ func (r *Realm) teardown() {
 		rs.o.Loop.Stop(id)
 	}
 	r.timers = map[int]core.TimerID{}
+	for _, id := range r.sleeps {
+		rs.o.Loop.Stop(id) // never settled: the realm is gone
+	}
+	r.sleeps = map[int]core.TimerID{}
 	if rs.o.Triggers != nil {
 		for _, id := range r.defs {
 			rs.o.Triggers.Remove(id)

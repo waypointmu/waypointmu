@@ -689,7 +689,7 @@ func (m *Layer) fire(t *trig, c *capture, world, what string) {
 	renew := false
 	if t.code != nil {
 		run := func() {
-			v, err := m.r.Call(lua.CallHandler, nz(t.owner, "mudlet "+what+" "+t.name), world, t.code)
+			v, err := m.call(lua.CallHandler, nz(t.owner, "mudlet "+what+" "+t.name), world, t.code)
 			renew = err == nil && v == glua.LTrue
 		}
 		if what == "alias" {

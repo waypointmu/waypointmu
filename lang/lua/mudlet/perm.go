@@ -543,7 +543,7 @@ func (m *Layer) runScriptBody(it *itemtree.Item) string {
 	if fn == nil {
 		return ""
 	}
-	if _, err := m.r.Call(lua.CallLoad, runOwner(nz(it.Owner, m.owner())), m.world(), fn); err != nil {
+	if _, err := m.call(lua.CallLoad, runOwner(nz(it.Owner, m.owner())), m.world(), fn); err != nil {
 		return errorText(err)
 	}
 	return ""

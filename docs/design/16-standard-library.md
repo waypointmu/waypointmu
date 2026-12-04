@@ -1291,6 +1291,31 @@ raised in Lua and JS, `0` with `%{error}` set in TF.
   system call). It can read `ctx.caller` (principal and package id) to make its own decisions.
 - Calls are logged at debug level with both principals; a denied call is logged at info.
 
+### 5.5 Waiting
+
+A script that waits never holds the engine loop: every world, script, input and display goes on.
+One primitive serves every language (03, "Suspending a script"):
+
+| | Wait for a delay | Wait for something else |
+|---|---|---|
+| Lua (Mudlet) | `wait(ms)`: yields the script's coroutine, a loop timer resumes it | `waitForEvent(name, ms)` (outside test mode an extension: Mudlet refuses it there) |
+| Lua (wpmu) | `wpmu.sleep(ms)` | `wpmu.http.fetch(url, opts)` (yields until the response) |
+| JS | `await wpmu.sleep(ms)` (a promise a loop timer resolves) | `await` any async call |
+| TF | none: `/repeat` and timers already run later (no change to TF compatibility) | `/hook`, triggers |
+
+- Every Lua entry point runs as a coroutine, so `wait` yields; the run resumes with its locals,
+  and for Mudlet with the trigger's `matches`, `line` and `command` (14, "wait and waitForEvent").
+- Where a coroutine cannot yield (`pcall`, metamethods, iterators, sort comparators, gsub
+  functions, nested calls, a script's own coroutines, a Lua trigger condition) the wait is a Lua
+  error that says so, never a sleep on the loop.
+- Waits count per world and per package (`script_max_waits` 256, `script_max_waits_package` 64;
+  JS's pending sleeps count the same) and per run (`script_max_wait_time` 1 h, Lua); each
+  resumption has its own budget and watchdog. A package disabled or uninstalled, a script
+  reloaded, a world closed or reloaded drops its waiting runs: never resumed, collected.
+- A cross-language call (5.2) is a nested call: the callee cannot wait inside it. A callee that
+  needs to wait is called with `call_async` / `callAsync`.
+- World lanes (24) will reuse the same primitive to await a message from another lane.
+
 ---
 
 ## 6. Phases

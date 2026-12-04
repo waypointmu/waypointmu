@@ -93,7 +93,7 @@ func (m *Layer) raiseEvent(world string, args []glua.LValue) {
 			if fn == nil {
 				continue
 			}
-			_, _ = m.r.Call(lua.CallHandler, nz(h.owner, "mudlet event "+name), world, fn, args...)
+			_, _ = m.call(lua.CallHandler, nz(h.owner, "mudlet event "+name), world, fn, args...)
 		}
 	}
 	run(append([]handler(nil), m.handlers[name]...))
@@ -153,7 +153,7 @@ func (m *Layer) setGMCP(world, pkg string, data []byte) {
 		} else if merge {
 			cur.RawSetString("__needMerge", v)
 			if fn, ok := m.env.RawGetString("__gmcp_merge_gmcp_sub_tables").(*glua.LFunction); ok {
-				_, _ = m.r.Call(lua.CallHandler, "GMCP merge", world, fn, cur, glua.LString(leaf))
+				_, _ = m.call(lua.CallHandler, "GMCP merge", world, fn, cur, glua.LString(leaf))
 			}
 		} else {
 			cur.RawSetString(leaf, v)

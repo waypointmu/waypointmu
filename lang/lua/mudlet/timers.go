@@ -161,7 +161,7 @@ func (m *Layer) fireTimer(t *mtimer, gen int) {
 	} else {
 		delete(m.timers, t.id)
 	}
-	_, _ = m.r.Call(lua.CallHandler, nz(t.owner, "mudlet timer "+t.name), t.world, t.code)
+	_, _ = m.call(lua.CallHandler, nz(t.owner, "mudlet timer "+t.name), t.world, t.code)
 	m.emit()
 }
 

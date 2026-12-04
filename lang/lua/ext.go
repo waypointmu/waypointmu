@@ -155,6 +155,27 @@ func (r *Runtime) Call(kind CallKind, owner, world string, fn *glua.LFunction, a
 	return r.call(r.limits(kind), owner, world, true, fn, 1, args...)
 }
 
+// CallOpts are the options of CallWith.
+type CallOpts struct {
+	Kind  CallKind
+	Owner string
+	World string
+	// Alive, if set, is asked before a suspended run resumes (coro.go): false drops it, as when
+	// the trigger, timer or key whose script it is was deleted.
+	Alive func() bool
+	// NoSuspend, if set, is why the call must answer at once (a Lua trigger condition): wait and
+	// the other suspending calls raise an error naming it.
+	NoSuspend string
+}
+
+// CallWith is Call with options. A run that suspends (wait) returns nil at once; the rest of it
+// runs when it is resumed.
+func (r *Runtime) CallWith(o CallOpts, fn *glua.LFunction, args ...glua.LValue) (glua.LValue, error) {
+	s := &coState{owner: o.Owner, world: o.World, live: true, lim: r.limits(o.Kind), alive: o.Alive,
+		noWait: o.NoSuspend != "", why: o.NoSuspend}
+	return r.start(s, fn, 1, args...)
+}
+
 // Run compiles src as chunk and runs it in env under the load limits.
 func (r *Runtime) Run(env *glua.LTable, owner, chunk, src string) error {
 	if r.closed {

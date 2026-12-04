@@ -2,6 +2,7 @@ package lua
 
 import (
 	"fmt"
+	"time"
 
 	glua "github.com/itsnotyoutoday/gopher-lua"
 )
@@ -136,6 +137,16 @@ func (r *Runtime) buildAPI(so *scriptEnv) *glua.LTable {
 	fn("alias", func(L *glua.LState) int { return r.apiPattern(L, so, kAlias) })
 	fn("timer", func(L *glua.LState) int { return r.apiTimer(L, so, false) })
 	fn("after", func(L *glua.LState) int { return r.apiTimer(L, so, true) })
+	// sleep(ms) suspends the script for ms milliseconds without holding the engine (coro.go);
+	// JavaScript's await wpmu.sleep(ms) is the same.
+	fn("sleep", func(L *glua.LState) int {
+		ms := float64(L.CheckNumber(1))
+		if ms != ms {
+			L.ArgError(1, "milliseconds expected")
+		}
+		_, n := r.Suspend(L, SuspendSpec{Fn: "wpmu.sleep", Timeout: time.Duration(max(ms, 0) * float64(time.Millisecond))})
+		return n
+	})
 
 	sq.RawSetString("var", r.varTable(L))
 	sq.RawSetString("ui", r.uiTable(L, so))

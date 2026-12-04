@@ -70,12 +70,12 @@ func (m *Layer) ActivateLink(href string, entry int) bool {
 	}
 	switch c := l.cmds[entry].(type) {
 	case *glua.LFunction:
-		_, _ = m.r.Call(lua.CallHandler, "mudlet link", m.opts.World, c)
+		_, _ = m.call(lua.CallHandler, "mudlet link", m.opts.World, c)
 	case glua.LString:
 		fn, err := m.L.Load(strings.NewReader(string(c)), "=link")
 		if err == nil {
 			fn.Env = m.env
-			_, _ = m.r.Call(lua.CallHandler, "mudlet link", m.opts.World, fn)
+			_, _ = m.call(lua.CallHandler, "mudlet link", m.opts.World, fn)
 		} else {
 			m.r.Logf(lua.LogError, "mudlet", "link: %v", err)
 		}

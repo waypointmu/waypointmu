@@ -43,7 +43,7 @@ Keeps per-world settings that a world definition has no room for, such as script
 
 | Setting | Meaning |
 |---|---|
-| `script_soft_deadline`, `script_deadline`, `script_alias_deadline`, `script_load_deadline`, `script_memory`, `script_memory_ext`, `lua_max_instructions`, `script_send_rate`, `script_breach_max`, `script_breach_window` | this world's script limits, in place of the values set with `/set` ([[Security and permissions]]) |
+| `script_soft_deadline`, `script_deadline`, `script_alias_deadline`, `script_load_deadline`, `script_memory`, `script_memory_ext`, `lua_max_instructions`, `script_send_rate`, `script_breach_max`, `script_breach_window`, `script_max_waits`, `script_max_waits_package`, `script_max_wait_time` | this world's script limits, in place of the values set with `/set` ([[Security and permissions]]) |
 | `lua_mode` | `native` (the default) or `mudlet`: run this world's Lua as Mudlet scripts ([[Mudlet compatibility]]) |
 | `enable_builtin_cmcp2` | `true` or `false`: which CMCP screens this world uses ([[CMCP settings]]) |
 | `tls` | the TLS certificate check: `verify` (the default), `pin` (trust on first use) or `insecure` ([[Connecting to a game]], "Certificates"). `pin` after a refused certificate pins the certificate you were shown; `verify`, `insecure` or `-r` forget the pin. |

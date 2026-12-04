@@ -221,8 +221,7 @@ The library is never compiled in (R6). Tests use a pinned copy in `lang/lua/mudl
   answer), no IRC client, and command-line history files are not written. `openWebPage` and
   `openUrl` never open anything (false), `invokeFileDialog` answers "" (no dialog may choose a path
   outside the sandbox), `holdingModifiers` sees no keyboard, `alert` and `announce` only check
-  their arguments (no attention or screen-reader hook yet), `wait` advances the test clock in test
-  mode and otherwise sleeps at most 1 s on the loop. `raiseGlobalEvent` reaches other worlds only
+  their arguments (no attention or screen-reader hook yet). `raiseGlobalEvent` reaches other worlds only
   through `lua.GlobalEventHost`, which no client implements yet.
 - **Columns**: positions a script sees (`selectString`, `selectSection`, `getSelection`,
   `moveCursor`, `getColumnNumber`) count UTF-16 units, as Mudlet's QString buffers do: an emoji is
@@ -354,9 +353,23 @@ h1-h6 a(href) img(alt) tr td pre` and entities; other tags keep their text.
 - **Addon commands** (`addCommand` and 8 more): real, over the world's `wm.CommandSet` (toolbar,
   menu, command palette), each command owned by the package that added it, gated by
   `perm.UICommands` per scope (06, "Addon commands"). Activating one raises `sysCommandClicked`.
-- **Test mode.** `waitForEvent`, `pumpEvents` and `rearmLazyGlobals` work only in Mudlet's test
-  mode, as in Mudlet: `Options.TestMode` (os.getenv sees `MUDLET_TEST_MODE`) and `Options.Pump`, set
-  by the spec harness only. A world's script never blocks the loop.
+- **Test mode.** `pumpEvents` and `rearmLazyGlobals` work only in Mudlet's test mode, as in
+  Mudlet: `Options.TestMode` (os.getenv sees `MUDLET_TEST_MODE`) and `Options.Pump`, set by the
+  spec harness only; there `wait` and `waitForEvent` advance the harness's clock too. A world's
+  script never blocks the loop.
+- **wait and waitForEvent (deliberate difference).** Mudlet's `wait(ms)` blocks Mudlet's whole
+  thread. Here it suspends only the calling script: every trigger, alias, key, timer, event
+  handler, package load and console call runs on a coroutine, `wait` yields it, and a loop timer
+  resumes it (`lua.Runtime.Suspend`, 03 "Suspending a script", 16 "Waiting"). So other lines,
+  scripts and worlds run while a script waits, and a trigger that waits has already returned
+  (its return value, such as a filter's, is not used). The script gets back the `matches`,
+  `multimatches`, `line` and `command` it fired with and the cursor on its line (found again if
+  still in the buffer). Where the coroutine cannot yield (under `pcall`, a metamethod, an
+  iterator, a sort comparator, gsub's function, a handler another script's `raiseEvent` called, a
+  coroutine of the script's own, a Lua trigger condition) `wait` is a Lua error, `wait() can't be
+  used here: ...`, never a block. `waitForEvent` outside test mode, which Mudlet refuses, suspends
+  the same way until the event or its timeout (an extension). Limits `script_max_waits`,
+  `script_max_waits_package`, `script_max_wait_time` (06).
 
 ### Approximations (all of them)
 
@@ -1099,8 +1112,8 @@ its own docked window.
 | `tempTimer` | MudletObjects | phase 1 | lua.World.Schedule (core.Loop.After) |
 | `tempTrigger` | MudletObjects | phase 1 | Mudlet temp trigger list in the Lua stage (trigger.Registry Lua Matcher) |
 | `unzipAsync` | core | phase 1 | vfs.ExtractZip (sysUnzipDone/sysUnzipError raised after the call) |
-| `wait` | core | phase 1 | test mode: advances the test clock (Options.Pump); else sleeps at most 1 s on the loop (misc.go) |
-| `waitForEvent` | core | phase 1 | Mudlet's test mode only, as in Mudlet: Options.TestMode and Options.Pump (testmode.go) |
+| `wait` | core | phase 1 | suspends the script's coroutine; a loop timer resumes it (lua.Runtime.Suspend; misc.go); test mode: advances the test clock (Options.Pump) |
+| `waitForEvent` | core | phase 1 | test mode as in Mudlet (Options.Pump); outside it suspends the script until the event or the timeout, an extension (testmode.go) |
 | `addCmdLineBlacklist` | core | phase 2 | head.Completions of the input line (wpmu.input.block) |
 | `addCmdLineSuggestion` | MudletObjects | phase 2 | head.Completions of the input line (wpmu.input.suggest) |
 | `addCommand` | UI | phase 2 | addon commands: wm.CommandSet on the toolbar, menu and command palette; perm.UICommands per scope (commands.go) |

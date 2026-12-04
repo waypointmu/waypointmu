@@ -1039,6 +1039,60 @@ func (t *Timers) Remaining(id ID) (time.Duration, bool)
 
 TF's `/repeat` and `/at` keep gtfparser's own scheduler semantics, driven by the loop's clock (`NextDue`/`RunDue` as today).
 
+### Suspending a script
+
+The engine loop never sleeps for a script (02-concurrency.md). A script call that has to wait for
+something (a delay, an event, a worker's result, later a message from another world lane, 24)
+suspends instead, and the loop resumes it when that completes. This is one engine primitive, not a
+per-function special case; `wait` is only its first user.
+
+```go
+package lua // lang/lua coro.go
+
+// Every engine call into Lua (triggers, aliases, keys, timers, event handlers, package load code,
+// the console) runs as the body of a coroutine (a small pool of finished ones is reused).
+func (r *Runtime) Suspend(L *glua.LState, spec SuspendSpec) (*Suspension, int) // return the int
+type SuspendSpec struct {
+	Fn            string         // the Lua function, for its errors
+	Timeout       time.Duration  // resume on its own after this; NoTimeout: never
+	TimeoutValues []glua.LValue  // what the call returns then
+	OnEnd         func()         // once: resumed, timed out or cancelled (drop the work started)
+}
+func (s *Suspension) Resume(vals ...glua.LValue) // on the loop (a worker posts first); a later turn
+func (r *Runtime) CallWith(o CallOpts, fn *glua.LFunction, args ...glua.LValue) (glua.LValue, error)
+type CallOpts struct {
+	Kind         CallKind
+	Owner, World string
+	Alive        func() bool // asked before a resume: false drops the run
+	NoSuspend    string      // the call needs its answer at once: suspending is an error naming this
+}
+type WaitHook interface{ SuspendScript() (before, after func()) } // an extension's per-run state
+```
+
+- **Awaitables.** A Go function starts the work, calls `Suspend` and returns its result; whatever
+  completes the work calls `Resume` with the values the suspended call returns. A timer (`wait`,
+  `wpmu.sleep`), an event (`waitForEvent` outside test mode), a worker result (`wpmu.http.fetch`
+  over `Runtime.HTTP`); the same shape serves cross-lane messages later.
+- **Where it may not yield**: under `pcall`, a metamethod, a generic-for iterator, a sort
+  comparator or gsub's function (gopher-lua fork: `LState.CanYield`, as Lua 5.1 refuses the same),
+  in a call nested inside another script's call, in a coroutine the script made, in a `NoSuspend`
+  call (a Lua trigger condition). There the call raises `<fn>() can't be used here: ...`. The
+  script's own coroutine is invisible to it: `coroutine.running()` is nil at its top level and
+  `coroutine.yield` fails there, as on Lua's main thread.
+- **Cancellation**: a suspended run is never resumed (its `OnEnd` runs, the coroutine is collected)
+  when its owner is unloaded or reloaded (a package disabled or uninstalled), the runtime reloads or
+  closes (the world goes), `Alive` says no (Mudlet: the world's scripts turned off after breaches;
+  a permanent item deleted).
+- **Limits** (`core.ScriptLimits`): `script_max_waits` suspended runs per world,
+  `script_max_waits_package` per owner, `script_max_wait_time` suspended in all by one run. Each
+  resumption runs under a fresh instruction and heap budget and the watchdog, like a call.
+- **A suspended call answers nil** to its caller at once (a trigger's return value is not used).
+- **Which calls may suspend**: in Lua, `wait`, `waitForEvent` (outside test mode), `wpmu.sleep`,
+  `wpmu.http.fetch`. Everything else that completes later stays **async only** (a callback or an
+  event): `wpmu.http.request`, Mudlet's `getHTTP` family and `sysGetHttpDone`, `wpmu.call_async`,
+  the store calls. In JS every async call is a promise (`await` it): `wpmu.sleep`, `store.*`,
+  `http.request`, `cmcp.cmd`. TF has no suspension: `/repeat`, `/at` and timers run later.
+
 ## media
 
 ```go

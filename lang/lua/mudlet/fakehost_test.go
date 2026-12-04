@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/itsnotyoutoday/waypointmu/core"
 	"github.com/itsnotyoutoday/waypointmu/fetch"
 	"github.com/itsnotyoutoday/waypointmu/lang/lua"
 	"github.com/itsnotyoutoday/waypointmu/swp/proto"
@@ -40,6 +41,8 @@ type fakeHost struct {
 	conf   *fakeConf   // settings and the input line (fakehost_conf_test.go)
 	sess   fakeSession // the game session (fakesession_test.go)
 	net    *fakeNet    // HTTP (httpfixture_test.go); nil: every request fails as unavailable
+	// loop, if set, schedules on a real engine loop instead of the fake clock (wait_test.go)
+	loop *core.Loop
 }
 
 func newFakeHost() *fakeHost {
@@ -54,6 +57,10 @@ func (h *fakeHost) Log(level lua.LogLevel, plugin, text string) {
 func (h *fakeHost) Send(_ string, text string) error { h.sent = append(h.sent, text); return nil }
 func (h *fakeHost) WorldName(w string) string        { return w }
 func (h *fakeHost) Schedule(d time.Duration, fn func()) func() {
+	if h.loop != nil {
+		id := h.loop.After(d, fn)
+		return func() { h.loop.Stop(id) }
+	}
 	h.seq++
 	s := &sched{at: h.clock.t.Add(d), seq: h.seq, fn: fn}
 	h.queue = append(h.queue, s)

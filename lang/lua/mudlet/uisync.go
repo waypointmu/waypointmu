@@ -459,11 +459,11 @@ func (m *Layer) UIEvent(e ui.Event) bool {
 		if f == nil {
 			return true
 		}
-		_, _ = m.r.Call(lua.CallHandler, nz(w.owner, "mudlet label "+name), world, f, m.mouseEvent(e, ev))
+		_, _ = m.call(lua.CallHandler, nz(w.owner, "mudlet label "+name), world, f, m.mouseEvent(e, ev))
 	case kCmdLine:
 		text, _ := e.Value.(string)
 		if w.action != nil {
-			_, _ = m.r.Call(lua.CallHandler, nz(w.owner, "mudlet command line "+name), world, w.action, glua.LString(text))
+			_, _ = m.call(lua.CallHandler, nz(w.owner, "mudlet command line "+name), world, w.action, glua.LString(text))
 		} else {
 			_ = m.r.Host().Send(world, text)
 		}

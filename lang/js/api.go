@@ -61,6 +61,7 @@ var API = []APIEntry{
 	{"timer.after", Sync, []string{"ms", "fn"}},
 	{"timer.every", Sync, []string{"ms", "fn"}},
 	{"timer.cancel", Sync, []string{"handle"}},
+	{"sleep", Async, []string{"ms"}},
 
 	{"items.add", Sync, []string{"kind", "spec"}},
 	{"items.get", Sync, []string{"kind", "id"}},
@@ -615,6 +616,11 @@ func init() {
 		return s, true
 	}
 	asyncFns = map[string]asyncFn{
+		"sleep": func(r *Realm, a args, done func(any, error)) {
+			if err := r.sleep(a.num(0), done); err != nil {
+				done(nil, err)
+			}
+		},
 		"store.kv.get": func(r *Realm, a args, done func(any, error)) {
 			if as, k, ok := kv(r, done); ok {
 				as.Get(k, a.str(0), func(b []byte, found bool, err error) {
@@ -867,6 +873,35 @@ func (r *Realm) timer(a args, repeat bool) (any, error) {
 		r.timers[h] = loop.After(d, fire)
 	}
 	return h, nil
+}
+
+// sleep is wpmu.sleep(ms): a promise a loop timer resolves after ms, so `await wpmu.sleep(ms)`
+// waits without holding the engine (Lua's wait and wpmu.sleep suspend a coroutine instead; lang/lua
+// coro.go). The pending sleeps count against script_max_waits_package for the package and
+// script_max_waits for the world; a realm that closes drops its sleeps unsettled.
+func (r *Realm) sleep(ms float64, done func(any, error)) error {
+	lim := r.rt.rs.limits(r.rt.world)
+	if len(r.sleeps) >= lim.MaxWaitsPackage {
+		return fmt.Errorf("%d sleeps of this package are already pending (script_max_waits_package)", len(r.sleeps))
+	}
+	n := 0
+	for _, o := range r.rt.realms {
+		n += len(o.sleeps)
+	}
+	if n >= lim.MaxWaits {
+		return fmt.Errorf("%d sleeps are already pending in this world (script_max_waits)", n)
+	}
+	if ms != ms || ms < 0 {
+		ms = 0
+	}
+	d := time.Duration(min(ms, float64(24*time.Hour/time.Millisecond)) * float64(time.Millisecond))
+	r.nextTimer++
+	h := r.nextTimer
+	r.sleeps[h] = r.rt.rs.o.Loop.After(d, func() {
+		delete(r.sleeps, h)
+		done(nil, nil)
+	})
+	return nil
 }
 
 func (r *Realm) cancelTimer(h int) {
