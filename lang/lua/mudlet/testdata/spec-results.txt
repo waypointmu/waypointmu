@@ -5305,7 +5305,7 @@ pass	Package_spec.lua	Tests the module accessors Tests the functionality of setM
 pass	Package_spec.lua	Tests the module accessors Tests the functionality of setModuleInfo round-trips a value through getModuleInfo
 fail	Package_spec.lua	Tests the module accessors Tests the functionality of setModuleInfo returns nil+msg for a module that is not installed
 fail	Package_spec.lua	Tests the module accessors Tests the functionality of setModuleInfo returns nil+msg for the name the module is installed under
-fail	Package_spec.lua	Tests the module accessors Tests the functionality of setModuleInfo accepts the name the module is installed under for a module with no config.lua
+pass	Package_spec.lua	Tests the module accessors Tests the functionality of setModuleInfo accepts the name the module is installed under for a module with no config.lua
 fail	Package_spec.lua	Tests the module accessors Tests the functionality of setModuleInfo accepts the name the module is installed under in place of the one its config.lua wrote
 pass	Package_spec.lua	Tests the module accessors Tests the functionality of setModuleInfo lets a module's own script describe it while the module is being read in
 fail	Package_spec.lua	Tests the module accessors Tests the functionality of getModulePath returns the file the module was installed from
@@ -5356,12 +5356,12 @@ fail	Package_spec.lua	Tests installing one name as both a package and a module r
 fail	Package_spec.lua	Tests installing one name as both a package and a module refuses a package over a module whose XML stopped part-way through
 fail	Package_spec.lua	Tests installing one name as both a package and a module refuses a package over a module that installed no items at all
 fail	Package_spec.lua	Tests installing one name as both a package and a module refuses a module whose config.lua renames it onto an installed package
-fail	Package_spec.lua	Tests installing one name as both a package and a module refuses a package whose config.lua renames it onto an installed module
-fail	Package_spec.lua	Tests installing one name as both a package and a module lets a module whose config.lua renames it past a package under its file name
-fail	Package_spec.lua	Tests installing one name as both a package and a module lets a package whose config.lua renames it past a module under its file name
+pass	Package_spec.lua	Tests installing one name as both a package and a module refuses a package whose config.lua renames it onto an installed module
+pass	Package_spec.lua	Tests installing one name as both a package and a module lets a module whose config.lua renames it past a package under its file name
+pass	Package_spec.lua	Tests installing one name as both a package and a module lets a package whose config.lua renames it past a module under its file name
 fail	Package_spec.lua	Tests installing one name as both a package and a module takes an updated archive up when it reloads a module whose config.lua renames it
 fail	Package_spec.lua	Tests installing one name as both a package and a module answers true when it reloads a module from an archive that now installs under another name
-fail	Package_spec.lua	Tests installing one name as both a package and a module neither installs nor deletes what a folder called <name>.mudlet-installing holds
+pass	Package_spec.lua	Tests installing one name as both a package and a module neither installs nor deletes what a folder called <name>.mudlet-installing holds
 fail	Package_spec.lua	Tests installing one name as both a package and a module refuses a module whose config.lua renames it onto an installed module
 fail	Package_spec.lua	Tests installing one name as both a package and a module takes the folder a refused install unpacked away with it
 fail	Package_spec.lua	Tests installing one name as both a package and a module leaves a folder already using the name in a config.lua alone
@@ -5391,34 +5391,34 @@ fail	Package_spec.lua	Tests installing an archive whose config.lua will not run 
 fail	Package_spec.lua	Tests installing an archive whose config.lua will not run says the same of a config.lua that never finishes
 fail	Package_spec.lua	Tests installing an archive whose config.lua will not run does not say it again on every module sync
 fail	Package_spec.lua	Tests installing an archive whose config.lua will not run says so when the name its config.lua asks for trims away to nothing
-fail	Package_spec.lua	Tests installing an archive whose config.lua will not run refuses a name that trims down to a step out of the profile
+pass	Package_spec.lua	Tests installing an archive whose config.lua will not run refuses a name that trims down to a step out of the profile
 pass	Package_spec.lua	Tests installing an archive whose config.lua leaves its globals in an awkward state installs under the name its config.lua asks for and keeps its details
-fail	Package_spec.lua	Tests the functionality of verbosePackageInstall installs the package and says so on the main console
+pass	Package_spec.lua	Tests the functionality of verbosePackageInstall installs the package and says so on the main console
 fail	Package_spec.lua	Tests the functionality of verbosePackageInstall says why an install failed
 pass	Package_spec.lua	Tests the functionality of verbosePackageInstall names the file, not the whole path, when the install fails
-fail	Package_spec.lua	Tests the functionality of verbosePackageInstall says which parts of a package are not working
-fail	Package_spec.lua	Tests the functionality of verboseModuleInstall installs the module and says so on the main console
+pass	Package_spec.lua	Tests the functionality of verbosePackageInstall says which parts of a package are not working
+pass	Package_spec.lua	Tests the functionality of verboseModuleInstall installs the module and says so on the main console
 fail	Package_spec.lua	Tests the functionality of verboseModuleInstall says why an install failed
-fail	Package_spec.lua	Tests the functionality of verboseModuleInstall says which parts of a module are not working
-fail	Package_spec.lua	Tests the functionality of installPackageFromUrl downloads the package, installs it and tidies the download away
-fail	Package_spec.lua	Tests the functionality of installPackageFromUrl names the file, not the whole path, in the announcement
-fail	Package_spec.lua	Tests the functionality of installPackageFromUrl installs a download that finishes while the profile is being saved
+pass	Package_spec.lua	Tests the functionality of verboseModuleInstall says which parts of a module are not working
+pass	Package_spec.lua	Tests the functionality of installPackageFromUrl downloads the package, installs it and tidies the download away
+pass	Package_spec.lua	Tests the functionality of installPackageFromUrl names the file, not the whole path, in the announcement
+pass	Package_spec.lua	Tests the functionality of installPackageFromUrl installs a download that finishes while the profile is being saved
 pass	Package_spec.lua	Tests the functionality of installPackageFromUrl reports a download that failed and installs nothing
 pass	Package_spec.lua	Tests the functionality of installPackageFromUrl still installs its own download when another one finishes first
 pass	Package_spec.lua	Tests the functionality of installPackageFromUrl still reports its own failure when another download fails first
 pass	Package_spec.lua	Tests the functionality of installPackageFromUrl says why a download was refused, and installs nothing later
-fail	Package_spec.lua	Tests the functionality of installPackageFromUrl says why the real downloadFile() refused a download, and installs nothing later
+pass	Package_spec.lua	Tests the functionality of installPackageFromUrl says why the real downloadFile() refused a download, and installs nothing later
 pass	Package_spec.lua	Tests the functionality of installPackageFromUrl shows a refusal reason holding markup as it is
 pass	Package_spec.lua	Tests the functionality of installPackageFromUrl leaves nothing waiting for a download that raised an error
 pass	Package_spec.lua	Tests the functionality of installPackageFromUrl is used up and tidies the download away even when the install raises
 pass	Package_spec.lua	Tests the functionality of installPackageFromUrl lets a retry through once the pending download has made no progress for a while
 pass	Package_spec.lua	Tests the functionality of installPackageFromUrl lets the package being installed download its own file again
-fail	Package_spec.lua	Tests the functionality of installPackageFromUrl has verbosePackageInstall() of a URL announce the download, not an install
-fail	Package_spec.lua	Tests the functionality of installPackageFromUrl has verbosePackageInstall() of a refused URL report it once
+pass	Package_spec.lua	Tests the functionality of installPackageFromUrl has verbosePackageInstall() of a URL announce the download, not an install
+pass	Package_spec.lua	Tests the functionality of installPackageFromUrl has verbosePackageInstall() of a refused URL report it once
 pass	Package_spec.lua	Tests the functionality of installPackageFromUrl refuses a second download of a file that is still being downloaded
-fail	Package_spec.lua	Tests the functionality of packageDrop hands a dropped package file to the installer
-fail	Package_spec.lua	Tests the functionality of packageDrop hands on every kind of file Mudlet installs
-fail	Package_spec.lua	Tests the functionality of packageDrop ignores a file whose type Mudlet does not install
+pass	Package_spec.lua	Tests the functionality of packageDrop hands a dropped package file to the installer
+pass	Package_spec.lua	Tests the functionality of packageDrop hands on every kind of file Mudlet installs
+pass	Package_spec.lua	Tests the functionality of packageDrop ignores a file whose type Mudlet does not install
 pass	Package_spec.lua	Tests the functionality of packageUrlDrop hands a dropped package URL to the downloader
 pass	Package_spec.lua	Tests the functionality of packageUrlDrop ignores a URL whose scheme it does not handle
 pass	Package_spec.lua	Tests the functionality of packageUrlDrop does not download a URL that is not a package file
@@ -5449,24 +5449,24 @@ fail	Package_spec.lua	Tests opening a profile whose script fails as it loads nam
 fail	Package_spec.lua	Tests opening a profile whose script fails as it loads runs a failing body of a module loaded before the profile's scripts only once
 fail	Package_spec.lua	Tests opening a profile whose script fails as it loads names them again after a reset, leaving out those fixed or disabled since
 fail	Package_spec.lua	Tests opening a profile whose script fails as it loads names a package's script when a module has the package's name too
-fail	Package_spec.lua	Tests installing a package archive whose scripts stop with an error installs it, and the script with nothing wrong with it runs
-fail	Package_spec.lua	Tests installing a package archive whose scripts stop with an error names each script that stopped, in the order the package lists them
-fail	Package_spec.lua	Tests installing a package archive whose scripts stop with an error gives the error text back exactly as the script produced it
-fail	Package_spec.lua	Tests installing a module whose scripts stop with an error tells installModule() what is not working, and keeps it off the console
+pass	Package_spec.lua	Tests installing a package archive whose scripts stop with an error installs it, and the script with nothing wrong with it runs
+pass	Package_spec.lua	Tests installing a package archive whose scripts stop with an error names each script that stopped, in the order the package lists them
+pass	Package_spec.lua	Tests installing a package archive whose scripts stop with an error gives the error text back exactly as the script produced it
+pass	Package_spec.lua	Tests installing a module whose scripts stop with an error tells installModule() what is not working, and keeps it off the console
 fail	Package_spec.lua	Tests installing a module whose scripts stop with an error keeps quiet when a module sync reinstalls it, but still says so on the event
 fail	Package_spec.lua	Tests installing a map file as if it were a package leaves the profile's own map alone
 fail	Package_spec.lua	Tests uninstalling a package named after one of the profile's own folders leaves the profile's media folder alone for a package called media
 fail	Package_spec.lua	Tests uninstalling a package named after one of the profile's own folders leaves the profile's log folder alone for a package called log
 fail	Package_spec.lua	Tests uninstalling a package named after one of the profile's own folders leaves the profile's map folder alone for a package called map
 fail	Package_spec.lua	Tests uninstalling a package named after one of the profile's own folders leaves the profile's current folder alone for a package called current
-fail	Package_spec.lua	Tests uninstalling a package named after one of the profile's own folders leaves the profile's log folder alone for a package called LOG
-fail	Package_spec.lua	Tests installing an archive named after one of the profile's own folders refuses a config.lua that asks for the media folder while the profile has none yet
-fail	Package_spec.lua	Tests installing an archive named after one of the profile's own folders refuses a config.lua that asks for the media folder once the profile has one
+pending	Package_spec.lua	Tests uninstalling a package named after one of the profile's own folders leaves the profile's log folder alone for a package called LOG
+pass	Package_spec.lua	Tests installing an archive named after one of the profile's own folders refuses a config.lua that asks for the media folder while the profile has none yet
+pass	Package_spec.lua	Tests installing an archive named after one of the profile's own folders refuses a config.lua that asks for the media folder once the profile has one
 fail	Package_spec.lua	Tests installing an archive named after one of the profile's own folders refuses an archive called media whose config.lua keeps that name, without unpacking into the media folder
-fail	Package_spec.lua	Tests installing an archive named after one of the profile's own folders unpacks an archive whose file is called media beside the profile's media folder
-fail	Package_spec.lua	Tests installing an archive named after one of the profile's own folders refuses an archive called log with no config.lua, leaving the profile's log folder as it was
-fail	Package_spec.lua	Tests installing an archive named after one of the profile's own folders refuses an archive called map with no config.lua, leaving the profile's map folder as it was
-fail	Package_spec.lua	Tests installing an archive named after one of the profile's own folders refuses an archive called current with no config.lua, leaving the profile's current folder as it was
+pass	Package_spec.lua	Tests installing an archive named after one of the profile's own folders unpacks an archive whose file is called media beside the profile's media folder
+pass	Package_spec.lua	Tests installing an archive named after one of the profile's own folders refuses an archive called log with no config.lua, leaving the profile's log folder as it was
+pass	Package_spec.lua	Tests installing an archive named after one of the profile's own folders refuses an archive called map with no config.lua, leaving the profile's map folder as it was
+pass	Package_spec.lua	Tests installing an archive named after one of the profile's own folders refuses an archive called current with no config.lua, leaving the profile's current folder as it was
 fail	Package_spec.lua	Tests installing an archive named after one of the profile's own folders leaves the staging folder of an install still unpacking to it when another install of that name starts
 fail	Package_spec.lua	Tests installing an archive named after one of the profile's own folders keeps the profile's log folder when it syncs a module from an archive called log
 fail	Package_spec.lua	Tests exporting the profile to a file with saveProfile writes a package document holding every kind of item
@@ -5528,7 +5528,7 @@ fail	Package_spec.lua	Tests installing a module whose XML cannot be read still a
 fail	Package_spec.lua	Tests installing a module whose XML cannot be read still raises the detailed install event when a sysInstall handler reloads the module
 fail	Package_spec.lua	Tests installing a module whose XML cannot be read does not announce a module whose XML broke before anything was read in
 fail	Package_spec.lua	Tests installing a module whose XML cannot be read does not announce a module that was uninstalled before its install events were raised
-pass	Package_spec.lua	Tests installing a module whose XML cannot be read does not announce a package that was uninstalled before its install events were raised
+fail	Package_spec.lua	Tests installing a module whose XML cannot be read does not announce a package that was uninstalled before its install events were raised
 pass	Package_spec.lua	Tests installing a module whose XML cannot be read does not raise the detailed install event for a package a sysInstall handler took away
 fail	Package_spec.lua	Tests installing a module whose XML cannot be read says so for a bare XML module too
 pending	Package_spec.lua	Tests uninstalling the gui-drop package leaves a container shown that was shown again right after something was added to it while hidden
