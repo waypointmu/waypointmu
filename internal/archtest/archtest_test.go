@@ -19,6 +19,10 @@ const mod = "github.com/itsnotyoutoday/waypointmu/"
 func TestImportDirections(t *testing.T) {
 	root := filepath.Join("..", "..")
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		// Hidden directories (.git, .claude worktrees) and testdata hold no engine packages.
+		if err == nil && d.IsDir() && path != root && (strings.HasPrefix(d.Name(), ".") || d.Name() == "testdata") {
+			return filepath.SkipDir
+		}
 		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") {
 			return err
 		}
