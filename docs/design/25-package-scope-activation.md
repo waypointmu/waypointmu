@@ -735,16 +735,23 @@ this computer, not on the relay.
   (05 "Focus for scripts", the NAWS head) or the holder of a takeover lock (05 "Takeover"); on other
   displays they are dropped with a once-per-session notice naming the primary display. Display-only work (gauges, maps, windows) runs on
   every display.
-- **Relay packages: advanced, opt-in.** A package may run on the relay only when it is explicitly
-  installed there as a **relay package** (for unattended work: logging, auto-responders while no
-  display is attached). That is a separate, non-standard path: `/package -r <relay> ...` or the
-  Package Manager's "Relay packages" section, admin link role required (D9), never the default
-  and never chosen implicitly for an attached world. The `pkg.req` operations over ext.head
-  (`library`, `activate`, `deactivate`, `order`, `suspend`, `resume`, `needs`, `grants`, `revoke`,
-  `settings`, `scope`, `autoadd`) serve only this path. Consent questions go to the display that asked.
-- **Migration.** Packages earlier builds installed on a relay for an attached world are listed in the
-  Package Manager under that relay's "Relay packages" with **Move to this computer** (installs here,
-  then deactivates on the relay); the earlier "Move to host" action is removed.
+- **Relay packages are managed on the relay, never from a rendering client** (owner,
+  2026-12-04). A package that should run on the relay (unattended work: logging, auto-responders
+  while no display is attached) is installed and managed **on the relay itself**: its own terminal,
+  `wpmu` commands run there, or its own config. A rendering client never installs, activates,
+  removes or configures packages on a relay, whatever its link role. Over ext.head a display may
+  only **read** what the relay runs for a world (`pkg.req library` / `list`, shown read-only as
+  "Runs on <relay>: manage it there"); every mutating `pkg.req` operation is refused with that
+  message.
+- **No pushing code to a relay.** Shipping script code from a display to run on the relay (a
+  `wpmu.relay.code(...)` closure or similar) is **not provided**: it would make every display link
+  a remote-code-execution channel into the machine holding all sessions. If unattended relay logic
+  is ever needed beyond packages installed on the relay, it is designed separately (signed, installed
+  by the relay's own owner, reviewed against 06), not as a link feature.
+- **Migration.** Packages earlier builds installed on a relay for an attached world are listed
+  read-only under that relay ("Runs on <relay>"), with **Install on this computer** (installs a
+  local copy from its source: Mudlet repository, URL, registry) and a note that removing it from the
+  relay is done on the relay. The earlier "Move to host" action is removed.
 
 ### 5.4 World menus
 
