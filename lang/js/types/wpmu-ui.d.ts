@@ -273,3 +273,11 @@ export function workspace(spec: WorkspaceSpec): Workspace;
 
 /** Builds objects from a plain object tree ({ window: {...}, children: [...] }) and returns the root. */
 export function from(tree: Record<string, unknown>): Element | Window;
+
+// --- images ---
+
+/** What an image is, read from its header (ui/img): no pixels are decoded. */
+export interface ImageInfo { format: "png" | "jpeg" | "gif" | "svg"; width: number; height: number; frames: number }
+/** Describes an image in the script's own files (wpmu.fs): its format, size in px (an SVG's
+ * document size) and frame count (a GIF's frames; 1 for a still image). */
+export function imageInfo(path: string): Promise<ImageInfo>;

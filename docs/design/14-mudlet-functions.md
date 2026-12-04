@@ -304,7 +304,17 @@ h1-h6 a(href) img(alt) tr td pre` and entities; other tags keep their text.
   kept and sent (`font`, `size` props) for the GUI and raise sysFontChangeEvent (and
   sysSettingChanged "main window font" for the main console) as Mudlet does.
 - **Window size.** `setMainWindowSize` is accepted and does nothing (the terminal or the OS window
-  decides); `getMousePosition` answers 0, 0; `hasFocus` answers true.
+  decides, and a session can have several heads of different sizes); `getMousePosition` answers
+  0, 0; `hasFocus` answers true. So the main window never shrinks for a growing command line or a
+  toolbar along its top (WindowSize_spec), and the specs that resize the window to test a layout
+  (three in GeyserAdjustableContainer_spec) find it unchanged. A docked user window keeps the size
+  it was given rather than a share of its dock area (WindowGeometry_spec): the window manager lays
+  docks out per head.
+- **Text metrics.** Label size hints of text and `calcFontSize` per window font size use the cell
+  (or `Options.FontMetrics`); Qt's font metrics for HTML are not known to the engine. Image sizes
+  are known exactly (`ui/img`).
+- **Borders.** Any size Mudlet's preferences take is kept (+-1,000,000 px, negative ones too);
+  front ends reserve only the positive part (`Layer.Borders`).
 - **Wrapping.** The console model wraps as Mudlet's TBuffer does (`wrap.go`: getWrapInfo and
   wrapLine, the ASCII UAX #14 breaks, East Asian wide characters two columns, wrap and hanging
   indents held to half the width), at the width Mudlet's API was given (`setWindowWrap`; the main
@@ -334,11 +344,21 @@ h1-h6 a(href) img(alt) tr td pre` and entities; other tags keep their text.
   player dragged is saved where it is) and the toolbars' shown state to
   `<data>/mudlet/<world>/window-layout.json`, also when the world's Mudlet state stops;
   `openUserWindow(name)` (unless its `restoreLayout` argument is false) and `loadWindowLayout` put
-  a saved window back. `setButtonStyleSheet` is accepted and not applied (toolbars are drawn as
-  plain buttons, see "Packages").
-- **Application styles.** `setAppStyleSheet`/`setProfileStyleSheet` are kept, not applied.
-- **Movies.** `setMovie` shows the file as the label's image; the movie controls answer true.
-  `getImageSize` answers nil and a message (the engine decodes no images).
+  a saved window back. `setButtonStyleSheet` stores the sheet on the button item (saved with it);
+  toolbars are drawn as plain buttons (see "Packages"). `tempButtonToolbar`/`tempButton` add
+  button items to the world's item tree as Mudlet's ActionUnit does (kept, as Mudlet keeps them).
+- **Application styles.** `setAppStyleSheet` is kept, not applied, and raises
+  `sysAppStyleSheetChange(tag, profile)` in this world only; `setProfileStyleSheet` becomes every
+  user window's sheet (`getUserWindowStyleSheet`), not drawn.
+- **Images and movies.** Images are read through the file area (or `Options.Resources` for
+  `":/"`) and described by `ui/img`: `getImageSize`, an SVG's document size in `getLabelSizeHint`,
+  `setBackgroundImage` refusing a path it cannot load. `setMovie` takes GIFs only (QMovie's other
+  formats are refused); the label keeps its movie's frames, speed and running state, which the
+  movie functions drive and `getProfileStats().gifs` counts; front ends show the GIF (wpmu its
+  name). The engine decodes no pixels.
+- **One window per name.** Mudlet lets a scroll box, a text edit and a command line share a name;
+  this layer keeps one window per name (see "Mudlet 5.x additions"), so the specs that create such
+  a pair (UI_spec 2, WindowVisible_spec 1) fail at the second creation.
 - **Clipboard.** `getClipboardText`/`setClipboardText` use the system clipboard through
   `Options.Clipboard` (owner ruling): the WaypointMU Client's is Wails' clipboard; wpmu's is the OS
   clipboard (pbcopy/pbpaste on macOS; wl-copy/wl-paste, xclip or xsel on Linux; the Windows

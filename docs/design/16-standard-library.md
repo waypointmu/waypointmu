@@ -1015,6 +1015,20 @@ L1 names are **proposed** spellings; where a binding already exists its current 
   `net.Conn.Latency`. They reach the client through `lua.SessionHost`, the same interface behind
   `wpmu.session` in Lua and (as `js.SessionHost`) in JS. `feedTriggers` transcodes with
   `net.Charset` and decodes with `line.Decoder`, as game text is.
+- Label images and movies are thin hooks over `ui/img` (03, "ui": images): `getImageSize`,
+  `getLabelSizeHint` (an SVG's document size, a raster's or GIF's size, plus the sheet's border and
+  padding from `ui/qss`), `setBackgroundImage`, `setMovie` and the five movie functions read the file
+  through the layer's file area (or `Options.Resources` for Mudlet's `":/"` resources) and describe it
+  with `img.Read`/`img.Movie`; `wpmu.ui.imageInfo` gives Lua (bytes) and JS (a path in the
+  script's files) the same reader. TF has no images; none proposed.
+- Label style-sheet and link editing is `ui/qss`'s: `setBackgroundColor` on a label writes
+  `qss.WithBackgroundColor` into the sheet, `resetBackgroundImage` applies
+  `qss.WithoutBackgroundImage`, `setLinkStyle`/`resetLinkStyle`/`clearVisitedLinks` drive a
+  `qss.LinkStyler` that writes the colours into the label's anchors (the `html` prop front ends draw).
+- `tempButtonToolbar`, `tempButton`, `get/setButtonState`, `setButtonStyleSheet` and
+  `show/hideToolBar` are hooks over the world's item tree (`pkg/itemtree`, kind `button`: `Add`,
+  `Active`, `CSS`), the tree `wpmu.items` gives Lua and JS; the toolbars it holds are the docked
+  toolbar windows packages already show. TF: `/def`-style buttons are out of scope; none proposed.
 
 ---
 

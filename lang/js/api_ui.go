@@ -9,7 +9,9 @@ import (
 	"sort"
 
 	"github.com/itsnotyoutoday/waypointmu/perm"
+	"github.com/itsnotyoutoday/waypointmu/store"
 	"github.com/itsnotyoutoday/waypointmu/ui"
+	"github.com/itsnotyoutoday/waypointmu/ui/img"
 	"github.com/itsnotyoutoday/waypointmu/ui/wm"
 )
 
@@ -17,6 +19,7 @@ import (
 // internal (ui._raw.*): the wpmu-ui library builds wpmu.ui's classes on them.
 var uiAPI = []APIEntry{
 	{"ui.focus", Sync, []string{"op", "arg"}},
+	{"ui.imageInfo", Async, []string{"path"}},
 	{"clipboard.set", Sync, []string{"text"}},
 	{"ui._raw.catalogue", Sync, nil},
 	{"ui._raw.wm.info", Sync, nil},
@@ -371,6 +374,31 @@ func init() {
 	}
 	for k, v := range fns {
 		syncFns[k] = v
+	}
+	// wpmu.ui.imageInfo(path): an image in the script's own files described (ui/img): format,
+	// width, height and frames, without decoding its pixels
+	asyncFns["ui.imageInfo"] = func(r *Realm, a args, done func(any, error)) {
+		s, err := r.storage()
+		if err == nil && s.FS == nil {
+			err = errors.New("files are not available")
+		}
+		if err != nil {
+			done(nil, err)
+			return
+		}
+		store.Run(store.Async{Loop: r.rt.rs.o.Loop, Src: r.rt.rs.o.Src}, func() (img.Info, error) {
+			b, err := s.FS.ReadFile(a.str(0))
+			if err != nil {
+				return img.Info{}, err
+			}
+			return img.Read(b)
+		}, func(i img.Info, err error) {
+			if err != nil {
+				done(nil, err)
+				return
+			}
+			done(map[string]any{"format": i.Format, "width": i.Width, "height": i.Height, "frames": i.Frames}, nil)
+		})
 	}
 }
 

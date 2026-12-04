@@ -29,3 +29,13 @@ wpmu.ui.update("who", {title = "Who (2)"})
 		t.Fatalf("left over: %v", v)
 	}
 }
+
+func TestUIImageInfo(t *testing.T) {
+	r, _ := newRT(t, Options{})
+	mustLoad(t, r, `
+local i = wpmu.ui.imageInfo('<svg xmlns="http://www.w3.org/2000/svg" width="30" height="12"/>')
+assert(i.format == "svg" and i.width == 30 and i.height == 12 and i.frames == 1)
+local none, err = wpmu.ui.imageInfo("not an image")
+assert(none == nil and type(err) == "string")
+`)
+}

@@ -1510,6 +1510,44 @@ its console model (setConsoleBufferSize, enableTimeStamps); Lua and JS set them 
 
 Script names: `wpmu.ui.mount`, `wpmu.ui.apply`, `wpmu.ui.unmount`, `wpmu.ui.bind` and `wpmu.ui.setData`. The built-in `cmcp-0.2` extension, the client's first QuickJS module, turns 0.2 layout packs into nodes with these calls and keeps its merge-patched data in a `cmcp` data tree, so live values update widgets without a JS call per value.
 
+### Images and style sheets (ui/img, ui/qss)
+
+`ui/img` describes an image from its bytes without decoding its pixels, for anything that has to
+lay out around an image before a front end draws it. It never opens a file: callers pass bytes they
+were allowed to read (a script's files, a package's, the Mudlet layer's file area).
+
+```go
+package img
+
+type Info struct {
+	Format        string // "png", "jpeg", "gif", "svg"
+	Width, Height int    // px; an SVG's document size (width/height in px, pt, in, cm, mm; else its viewBox)
+	Frames        int    // a GIF's frame count; 1 for a still image
+}
+
+func Read(data []byte) (Info, error)  // ErrUnknown for bytes that are no PNG, JPEG, GIF or SVG
+func Movie(data []byte) (Info, error) // a GIF only (what a label can play)
+func (Info) Animated() bool
+```
+
+Script names: `wpmu.ui.imageInfo(data)` in Lua (the image's bytes; answers `{format, width,
+height, frames}` or nil and a message) and `wpmu.ui.imageInfo(path)` in JS (a path in the
+script's own files, `wpmu.fs`; a promise of `ImageInfo`, `types/wpmu-ui.d.ts`). TF has no images.
+
+`ui/qss` edits Qt style sheets and label rich text as text, so a sheet stays what its author wrote
+except for the declaration changed: `WithBackgroundColor(sheet, c)` writes or replaces
+`background-color` (never `selection-background-color`), `WithoutBackgroundImage(sheet)` takes the
+`background-image` declarations outside any rule out (case-insensitively, past comments, quotes and
+parentheses), and a `LinkStyler` writes a link colour, a visited colour and underlining into every
+`<a href>` of the text a label shows, remembering what it wrote so text read back and shown again,
+or a reset, gives the author's anchors back. `qss.Style` also reads `min-width`/`min-height` (`MinW`,
+`MinH`). The Mudlet layer's label functions are thin hooks over these (16, section 3.3); they are
+Go-only for now (the GUI's own labels take CSS directly).
+
+The Mudlet layer reads Mudlet's built-in resources (`":/icons/mudlet.png"` and the like) from
+`mudlet.Options.Resources`, a read-only `vfs.FS` the client points at the resources folder the
+mudlet-lua library package ships (`waypointmu-libs`); without it such paths name nothing.
+
 ### Workspaces
 
 A workspace is a full-screen tool environment a script opens beside the game: menu bar, panes, status bar, dialogs, its own key map. It is described once and each front end draws it its own way (04 has the rendering rules; 11 the API walk-through and the object editor).
