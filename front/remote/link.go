@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/itsnotyoutoday/waypointmu/debug"
 	"github.com/itsnotyoutoday/waypointmu/display"
 	"github.com/itsnotyoutoday/waypointmu/front/gui"
 	"github.com/itsnotyoutoday/waypointmu/head"
@@ -78,6 +79,9 @@ type LinkConfig struct {
 	// AutoReconnect makes a lost link connect again by itself, with backoff (1 s doubling to 30 s).
 	// Off, the link stays unreachable until Resume or Connect.
 	AutoReconnect bool
+	// OnDevtools receives the engine's debug protocol answers and events (feature devtools), on the
+	// link's goroutine; it must not block.
+	OnDevtools func(debug.Message)
 	// Now is the clock (tests).
 	Now func() time.Time
 }
@@ -559,6 +563,8 @@ func (l *Link) ext(c *wire.Client, e wire.Ext) {
 		}
 	case TResync:
 		l.resync(c)
+	case TDevtoolsRes, TDevtoolsEvt:
+		l.devtoolsIn(e.Raw)
 	case TPanels:
 		var m PanelsMsg
 		if json.Unmarshal(e.Raw, &m) == nil && m.Session != "" {

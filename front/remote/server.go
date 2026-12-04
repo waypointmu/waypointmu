@@ -10,6 +10,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/itsnotyoutoday/waypointmu/debug"
 	"github.com/itsnotyoutoday/waypointmu/front/gui"
 	"github.com/itsnotyoutoday/waypointmu/head"
 	"github.com/itsnotyoutoday/waypointmu/line"
@@ -194,6 +195,11 @@ type Server struct {
 	// DetachAll detaches p from every session it is attached to (required for resync): the head
 	// then re-attaches each from the last seq it holds. Called on p's reader goroutine.
 	DetachAll func(p wire.Peer)
+	// Debug returns the engine's debug server; nil (or a nil result) and feature devtools is not
+	// served (24-execution-contexts.md section 3.5).
+	Debug func() *debug.Server
+	dt    dtState
+
 	// Name is the head's name for people: the device's name by default.
 	Name func(p wire.Peer) string
 
@@ -220,10 +226,14 @@ func RoleOf(p wire.Peer) head.Role {
 }
 
 func (s *Server) served() []string {
+	f := AllFeatures
 	if s.Features != nil {
-		return s.Features
+		f = s.Features
 	}
-	return AllFeatures
+	if s.Debug == nil {
+		f = slices.DeleteFunc(slices.Clone(f), func(x string) bool { return x == FeatDevtools })
+	}
+	return f
 }
 
 // Welcome negotiates the extension for p: ok is false (and nothing changes) when p did not offer
@@ -279,6 +289,7 @@ func (s *Server) Left(p wire.Peer, reason string) {
 	r := s.peers[p.ID()]
 	delete(s.peers, p.ID())
 	s.mu.Unlock()
+	s.devtoolsLeft(p)
 	if r == nil {
 		return
 	}
@@ -293,6 +304,8 @@ func (s *Server) Handle(p wire.Peer, t string, raw []byte) (handled bool, err er
 		return false, nil
 	}
 	switch t {
+	case TDevtoolsCmd:
+		return true, s.devtools(p, r, raw)
 	case TResynced:
 		if s.DetachAll != nil {
 			s.DetachAll(p)

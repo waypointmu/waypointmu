@@ -101,7 +101,7 @@ func TestRemoteGUIHeadFollowsTheModel(t *testing.T) {
 	if err := l.Connect(ctx5(t)); err != nil {
 		t.Fatal(err)
 	}
-	if in := l.Info(); in.State != StateAttached || len(in.Features) != len(AllFeatures) || in.HeadID == "" || in.Role != "operator" {
+	if in := l.Info(); in.State != StateAttached || len(in.Features) != len(AllFeatures)-1 || in.HeadID == "" || in.Role != "operator" {
 		t.Fatalf("info %+v", in)
 	}
 	eventually(t, "the snapshot drawn", func() bool {
