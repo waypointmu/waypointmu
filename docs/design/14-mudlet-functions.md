@@ -174,6 +174,34 @@ The library is never compiled in (R6). Tests use a pinned copy in `lang/lua/mudl
   setting `mudlet_command_separator` (default `;;`); `expandAlias` and typed lines split on it as
   Mudlet's `Host::send` does.
 
+- **Sending** (sendreq.go): `send`, `sendAll`, `expandAlias` and an item's command go the way
+  Mudlet's Host::send does: the command is shown on the main console by `showSentText` ("always"
+  even for `send(cmd, false)`), split on the command separator, offered to `sysDataSendRequest`
+  (a handler stops it with `denyCurrentSend`, whose deny binds to the command being dispatched),
+  checked once per encoding against the session's charset (Mudlet's "unlikely to understand"
+  warning), then sent. A typed line no alias took is offered to `sysDataSendRequest` too.
+  **Differs:** `send` answers true even when the host refused the send (as Mudlet does offline).
+- **Timers**: `tempTimer` checks the delay as Mudlet does (under a day once rounded to whole
+  milliseconds), compiles a code string as TTimer does (`unable to compile "...", reason: Lua syntax
+  error:[string "Timer: N"]:1: ...`, -1); `killTimer` leaves the stopped timer findable until the
+  next cleanup (a timer firing), as TimerUnit does.
+- **Profile, logs, replays, dictionary, file watches** (profile.go, logging.go, replay.go,
+  dictionary.go, filewatch.go, misc.go): all inside the world's Mudlet file area (`/profile`):
+  `description`, `profileicon`, `profile.dic`, `log/<time>.txt|.html`; replays and watched paths
+  through the sandbox. **Differs (sandbox / multi-world):** a world's scripts see their own profile
+  only (`getProfiles` lists it alone; another name "does not exist"), so the specs that open or
+  close a second profile, or read Mudlet's application folder, cannot run; there is no game
+  catalogue (no bundled blurb), no system dictionary (Mudlet's "no main dictionaries found"
+  answer), no IRC client, and command-line history files are not written. `openWebPage` and
+  `openUrl` never open anything (false), `invokeFileDialog` answers "" (no dialog may choose a path
+  outside the sandbox), `holdingModifiers` sees no keyboard, `alert` and `announce` only check
+  their arguments (no attention or screen-reader hook yet), `wait` advances the test clock in test
+  mode and otherwise sleeps at most 1 s on the loop. `raiseGlobalEvent` reaches other worlds only
+  through `lua.GlobalEventHost`, which no client implements yet.
+- **Columns**: positions a script sees (`selectString`, `selectSection`, `getSelection`,
+  `moveCursor`, `getColumnNumber`) count UTF-16 units, as Mudlet's QString buffers do: an emoji is
+  two (utf16pos.go).
+
 ### gopher-lua differences the layer works around
 
 Mudlet's code and luassert both hit these; fixing them in our loader keeps the vendored files
@@ -190,6 +218,10 @@ untouched. Found while running the specs; each has a test.
 | `string.format("%x", "255")` formats the string | converts it | Mudlet env's `string.format` converts numeric strings |
 | `loadstring(s)` names the chunk `=(loadstring)` | the source itself | Mudlet env's `loadstring` |
 | `debug.traceback` adds its own frame, another layout | one line per level from the caller | Mudlet env's `debug.traceback` |
+| a number literal beyond the largest double (`1e999`) is NaN; `math.huge` is the largest finite double; `tonumber` of a decimal past int64 is nil, of `"-0"` is +0 | infinity, infinity, the number, -0 | `lua.Load` reads such a literal as `1/0`; Mudlet env's `math.huge` and `tonumber` |
+| `string.format("%q")` writes `\x00`-style escapes | `\000`, a backslash-newline, `\r` | Mudlet env's `string.format` quotes as lstrlib's addquoted |
+| a Go function's `RaiseError` prefixes the caller's position | a C function's `lua_error` has none | the layer's wrappers drop it when the message starts with the function's name, and say "no value" for a missing argument |
+| `#t` counts an array part that explicit numeric keys of a constructor grew (`#{"a", "b", [7] = "x"}` is 7) | 2 (the 7 goes to the hash part) | not fixable in the layer: needs the fork's table (DB_spec's two `[N] is not a position` cases) |
 | a multiple assignment assigns a local as soon as its value is computed (`a, b = b, a + b` gives 2, 4; `c, d = nil, c` leaves `d` nil) | every value is computed first | `lua.Load` rewrites such a statement through temporaries (all Lua loading in lang/lua) |
 | compile errors read `<chunk> line:1(column:7) near 'x':   syntax error` | `[string "chunk"]:1: unexpected symbol near 'x'` | `lua.SyntaxError51` for the Mudlet env's `loadstring` and Mudlet's own compiles (tempTimer: "unable to compile ..., reason: Lua syntax error:[string "Timer: N"]:..."); "expected" vs "unexpected symbol" is inferred from the text before the token |
 

@@ -1032,6 +1032,14 @@ L1 names are **proposed** spellings; where a binding already exists its current 
 
 ---
 
+- Thin wrappers added by the m512-core work: `send`/`expandAlias` (Host::send: echo by showSentText
+  on the layer's main console, `sysDataSendRequest` with `denyCurrentSend`, the encoding warning by
+  `net.Charset.Encode`, then `lua.World.Send`); `loadReplay`/`loadRawFile` over
+  `session.CheckReplay`/`ReadReplayChunk` and `lua.SessionHost.Feed`; `raiseGlobalEvent` over
+  `lua.GlobalEventHost`; `startLogging`/`appendLog`, the profile description, the user dictionary,
+  `setProfileIcon` and file watches over the world's vfs folder (`/profile`); `showNotification`
+  over `lua.Output.Notify`; `utf8.find/match/gmatch/gsub` over `lua.InstallUTF8Patterns`.
+
 ## 4. The native window model in Geyser's vocabulary
 
 Three levels: the element kinds in Go (L1), **cairn.ui** in Lua and JS (L2), and the

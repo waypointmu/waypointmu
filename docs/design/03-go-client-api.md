@@ -428,6 +428,55 @@ TF (proposed, not built): `/charset [name]` shows or sets the foreground world's
 `charset()` and `latency()`. `/dc` already disconnects and the world's charset setting already
 applies at connect; TF behaviour is unchanged.
 
+### Replays
+
+A recorded session in Mudlet's `.dat` replay format (QDataStream, big-endian records: the delay in
+milliseconds, 4 bytes or the 8-byte shape Mudlet wrote for a while, then a 4-byte length and the
+bytes the game sent) is checked and read record by record; a player feeds each record through the
+session's normal path (`Session.Feed`: telnet, charset, lines, triggers) after its delay.
+
+```go
+// session
+const ReplayMaxChunk = 100000
+type ReplayChunk struct{ Delay time.Duration; Data []byte; Next int }
+func CheckReplay(data []byte) (ok, wide bool)                      // every record reads whole; a zeroed file is none
+func ReadReplayChunk(data []byte, off int, wide bool) (ReplayChunk, bool) // bad header: true
+```
+
+Used by the Mudlet layer's `loadReplay`/`loadRawFile` (records fed through `lua.SessionHost.Feed`
+on `lua.World.Schedule`). Not yet exposed to native Lua, JS or TF (proposed: `wpmu.session.replay(path)`
+reading through the script's vfs, and TF `/replay file`).
+
+### Events between worlds
+
+```go
+// lang/lua
+type GlobalEventHost interface{ RaiseGlobalEvent(from string, ev GlobalEvent) } // optional on lua.Host
+type GlobalEvent struct{ From, Name string; Args []any }                         // args: string, float64, bool, nil
+const GlobalEventName = "global"
+func (r *Runtime) GlobalEvents() GlobalEventHost
+```
+
+The client delivers a `GlobalEvent` to every other world's runtime with
+`FireEventFor(world, GlobalEventName, ev, true)`; the sender does not receive it. The Mudlet
+layer's `raiseGlobalEvent` raises it and turns a received one into the Mudlet event (its arguments,
+then the sending profile's name). Not yet implemented by wpmu or the WaypointMU Client (until then
+a global event reaches no other world), nor exposed to native Lua or JS (proposed:
+`wpmu.raise_global(name, ...)` and `wpmu.on("global", fn)`; JS likewise). Which worlds may receive
+another world's events is an owner decision (see doc 14, raiseGlobalEvent).
+
+### Lua 5.1 compatibility helpers (lang/lua)
+
+```go
+func InstallLua51Patterns(L *glua.LState, st *glua.LTable) // string.find/match/gmatch/gsub: Lua 5.1's matcher over bytes
+func InstallUTF8Patterns(L *glua.LState, t *glua.LTable)   // the same over characters (lua-utf8: positions count characters, Unicode classes)
+func SyntaxError51(src, chunk string, err error) string    // a Load error in Lua 5.1's form: [string "chunk"]:1: ... near '...'
+func ChunkID51(source string) string                       // luaO_chunkid
+```
+
+`Load` also evaluates a multiple assignment fully before assigning (gopher-lua assigns a local as
+soon as its value is computed) and reads a decimal literal beyond the largest double as infinity.
+
 ### Capture: quiet reads
 
 Capture sends commands to the game and diverts their answer from display, triggers and history. It generalises squatClientDaemon's `engine/capture.go`: the commands are bracketed by `think SQUATCAP-<token>-BEGIN` / `-END` marker lines, captures queue FIFO per session, and a timeout ends one that never sees its END. The engine stays game-neutral: what the commands are (examine, `&ATTR`, `@set`) is up to the caller (for example the object editor extension, see 11).
