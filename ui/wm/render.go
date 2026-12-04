@@ -139,6 +139,21 @@ func (e *Elements) windowRoot(el *Element) *ui.Node {
 	if bg, ok := el.Props["bg"].(string); ok {
 		n.Props["bg"] = bg
 	}
+	// its menu: the owner's items, then an adjustable's own (lock, minimise, attach, styles)
+	var menu []ui.Value
+	if own, ok := el.Props["menu"].([]ui.Value); ok {
+		menu = append(menu, own...)
+	}
+	if adj := e.AdjustableMenu(el); adj != nil {
+		if len(menu) > 0 {
+			menu = append(menu, map[string]ui.Value{"separator": true})
+		}
+		menu = append(menu, adj...)
+	}
+	if len(menu) > 0 {
+		n.Props["menu"] = menu
+		n.On = map[string]ui.Action{"menu": {Callback: "el:" + el.Name + ":menu"}}
+	}
 	for _, c := range e.byZ(el.Kids) {
 		n.Children = append(n.Children, e.node(c, ""))
 	}

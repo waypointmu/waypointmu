@@ -638,6 +638,10 @@ func (e *Elements) HeadEvent(name, event string, value ui.Value, head string) {
 	if h, ok := headHooks[el.Kind]; ok && h(e, el, event, value) {
 		return
 	}
+	if id, ok := value.(string); ok && event == "menu" && el.spec.Window && strings.HasPrefix(id, "win:") {
+		e.windowMenuPick(el, id)
+		return
+	}
 	switch {
 	case event == "change" && el.spec.AcceptsEvent("change"):
 		if _, ok := el.spec.Prop("value"); ok {

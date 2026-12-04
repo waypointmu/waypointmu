@@ -85,16 +85,20 @@ type Point struct {
 
 // WindowSpec describes a window (13, WindowOptions).
 type WindowSpec struct {
-	ID          string                `json:"id,omitempty"`
-	Title       string                `json:"title,omitempty"`
-	Surface     Surface               `json:"surface,omitempty"`
-	Dock        string                `json:"dock,omitempty"` // left | right | top | bottom
-	TabGroup    string                `json:"tabGroup,omitempty"`
-	Size        Size                  `json:"size,omitzero"`
-	Min         Size                  `json:"min,omitzero"`
-	Max         Size                  `json:"max,omitzero"`
-	At          *Point                `json:"at,omitempty"`
-	Resizable   *bool                 `json:"resizable,omitempty"`
+	ID        string  `json:"id,omitempty"`
+	Title     string  `json:"title,omitempty"`
+	Surface   Surface `json:"surface,omitempty"`
+	Dock      string  `json:"dock,omitempty"` // left | right | top | bottom
+	TabGroup  string  `json:"tabGroup,omitempty"`
+	Size      Size    `json:"size,omitzero"`
+	Min       Size    `json:"min,omitzero"`
+	Max       Size    `json:"max,omitzero"`
+	At        *Point  `json:"at,omitempty"`
+	Resizable *bool   `json:"resizable,omitempty"`
+	Movable   *bool   `json:"movable,omitempty"` // nil: yes (an adjustable's lock clears it)
+	// Chrome is what a front end draws around the window: "" title and edges, "border" edges
+	// only, "title" the title only, "none" nothing (an adjustable's lock styles, 16 4.1).
+	Chrome      string                `json:"chrome,omitempty"`
 	Closable    *bool                 `json:"closable,omitempty"`
 	Minimisable *bool                 `json:"minimisable,omitempty"`
 	Snap        *bool                 `json:"snap,omitempty"`
@@ -260,6 +264,9 @@ func New(o Options) (*WM, error) {
 func (w *WM) emit(e Event) {
 	if w.o.Events != nil {
 		w.o.Events(e)
+	}
+	if w.els != nil {
+		w.els.wmEvent(e) // window elements follow what happens to their windows
 	}
 }
 
