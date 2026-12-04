@@ -271,5 +271,11 @@ func (k *KindSpec) check(name string, v ui.Value) (ui.Value, error) {
 	if !ok {
 		return nil, fmt.Errorf("wm: %s: want %s, got %T", name, p.TypeName, v)
 	}
+	if f, ok := propValidators[name]; ok {
+		return f(nv)
+	}
 	return nv, nil
 }
+
+// propValidators check the shape of a structured prop (a menu's items) after its type.
+var propValidators = map[string]func(ui.Value) (ui.Value, error){}

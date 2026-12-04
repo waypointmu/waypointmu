@@ -261,3 +261,76 @@ func TestWindowElements(t *testing.T) {
 		t.Fatalf("adjustable floats at its x, y: %+v", win.Spec)
 	}
 }
+
+func TestGaugeFillAndText(t *testing.T) {
+	w, _, _, _ := newWM(t)
+	w.AttachHead(HeadInfo{ID: "tui", Front: "tui", W: 80, H: 24})
+	e := w.Elements()
+	mustEl(t, e, game, "gauge", "hp", "", map[string]ui.Value{"x": 0, "y": 0, "width": "10c", "height": "1c",
+		"value": 45, "max": 60, "min": 0, "text": "HP {value}/{max} ({pct}%)"})
+	if v, _ := e.Prop(game, "hp", "frac"); v != 0.75 {
+		t.Fatalf("frac: %v", v)
+	}
+	n := treeNode(t, w, mainWinFor(game), "e:hp")
+	if n.Props["frac"] != 0.75 || n.Props["dir"] != "ltr" || n.Props["orient"] != "h" || n.Props["text"] != "HP 45/60 (75%)" {
+		t.Fatalf("gauge node: %+v", n.Props)
+	}
+	gv, err := e.Gauge(game, "hp", "tui")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gv.Fill.Cols != 8 || gv.Fill.W != 60 || len(gv.Bar) != 1 || gv.Bar[0] != "███████▌  " {
+		t.Fatalf("gauge view: %+v %q", gv.Fill, gv.Bar)
+	}
+	e.Set(game, "hp", map[string]ui.Value{"orientation": "goofy", "value": 30})
+	gv, _ = e.Gauge(game, "hp", "tui")
+	if gv.Dir != "rtl" || gv.Fill.Col != 5 || gv.Bar[0] != "     █████" {
+		t.Fatalf("goofy: %+v %q", gv.Fill, gv.Bar)
+	}
+	if b := GaugeBar(0.5, 2, 4, "btt"); b[0] != "  " || b[2] != "██" || b[3] != "██" {
+		t.Fatalf("vertical bar: %q", b)
+	}
+	if e.Set(game, "hp", map[string]ui.Value{"frac": 1}) == nil {
+		t.Fatal("frac written")
+	}
+}
+
+func TestToggleButtonAndMenus(t *testing.T) {
+	w, trees, _, _ := newWM(t)
+	e := w.Elements()
+	mustEl(t, e, game, "button", "b", "", map[string]ui.Value{"text": "Off", "toggle": true, "downText": "On"})
+	var evs []ElementEvent
+	e.On(game, "t", "b", "*", func(ev ElementEvent) { evs = append(evs, ev) })
+	tree := w.windows[mainWinFor(game)].Tree
+	if err := trees.Emit(tree, "e:b", "click", nil); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := e.Prop(game, "b", "state"); v != "down" || treeNode(t, w, mainWinFor(game), "e:b").Props["text"] != "On" {
+		t.Fatalf("after a click: state %v", v)
+	}
+	if len(evs) != 2 || evs[0].Name != "change" || evs[1].Name != "click" || evs[1].Value != "down" {
+		t.Fatalf("toggle events: %+v", evs)
+	}
+	if err := e.Set(game, "b", map[string]ui.Value{"menu": []ui.Value{map[string]ui.Value{"label": "x"}, "bad"}}); err == nil {
+		t.Fatal("a bad menu item was accepted")
+	}
+	mustEl(t, e, game, "label", "l", "", map[string]ui.Value{"menu": []ui.Value{
+		map[string]ui.Value{"label": "Copy"},
+		map[string]ui.Value{"label": "More", "items": []ui.Value{map[string]ui.Value{"label": "Clear", "id": "clr"}, map[string]ui.Value{"label": "Save"}}},
+	}})
+	m, _ := e.Prop(game, "l", "menu")
+	items := m.([]ui.Value)
+	if items[0].(map[string]ui.Value)["id"] != "Copy" || items[1].(map[string]ui.Value)["items"].([]ui.Value)[1].(map[string]ui.Value)["id"] != "More/Save" {
+		t.Fatalf("menu ids: %+v", items)
+	}
+	n := treeNode(t, w, mainWinFor(game), "e:l")
+	if n.On["menu"].Callback == "" || n.Props["menu"] == nil {
+		t.Fatalf("a label with a menu offers it: %+v", n)
+	}
+	var picked ui.Value
+	e.On(game, "t", "l", "menu", func(ev ElementEvent) { picked = ev.Value })
+	trees.Emit(tree, "e:l", "menu", "More/Save")
+	if picked != "More/Save" {
+		t.Fatalf("picked %v", picked)
+	}
+}
