@@ -526,7 +526,7 @@ Engine gaps outside the widgets: **manifest `deps` is not read by any code** (`p
   "id": "object-editor", "version": "1.0.0", "kind": "extension", "lang": "js",
   "entry": "object-editor.js",
   "title": "MUSH object editor",
-  "needs": { "api": 15, "features": ["ui.workspace", "widget.editor", "editor.syntax", "widget.diff", "session.capture"] },
+  "needs": { "api": 16, "features": ["ui.workspace", "widget.editor", "editor.syntax", "widget.diff", "session.capture"] },
   "deps": { "cairn": "^1.0" },
   "games": { "family": ["mush"] },
   "permissions": ["session:capture", "ui:workspace", "store"],
@@ -547,7 +547,7 @@ Engine gaps outside the widgets: **manifest `deps` is not read by any code** (`p
 
 | Step | What | Size | Needs |
 |---|---|---|---|
-| 1 | **Capture** in the engine (done 2026-12-04, branch `object-editor-step1`): `session.Capturer` (markers, FIFO, timeout, late markers swallowed, accept, visible, marker template), `Session.Capture`, `wpmu.session.capture` in JS and Lua, remote capture (`capture.run`/`capture.result`, `Server.Capture`, `Link.Capture`); tests with a fake MUSH; API version 15 | 1,100 lines with tests | - |
+| 1 | **Capture** in the engine (done 2026-12-04, branch `object-editor-step1`): `session.Capturer` (markers, FIFO, timeout, late markers swallowed, accept, visible, marker template), `Session.Capture`, `wpmu.session.capture` in JS and Lua, remote capture (`capture.run`/`capture.result`, `Server.Capture`, `Link.Capture`); tests with a fake MUSH; API version 16 | 1,100 lines with tests | - |
 | 2 | **Clients wire capture**: in wpmu's and the WaypointMU Client's line pipelines, `Offer` every complete game line before triggers, display, logs and history; `CaptureHost` for JS and Lua over the world's Capturer (or `Link.Capture` for relay worlds), with the perm check; `Server.Capture` on headless wpmu with the device's world visibility; the marker from the game type (`SetMarker`); `perm` wording. One live test per client against the test MUSH. Needs an engine tag | 2 to 3 days | 1 |
 | 3 | **16 P1**: the native window model (16 section 6), plus what this table asks of it: the `editor` grammar engine (token rules, run natively: CodeMirror 6 in the GUI, a cell highlighter in wpmu), editor selection, list filter and virtual rows, tabs `select`/`close`/`move`, dialog forms, the workspace surface drawn by **both** front ends (wpmu draws workspace trees locally, with multi-line editing in the `editor` widget; the GUI's `NodeView` gains real tabs, list, table, editor, diff, dialog, menubar, statusbar) | P1's 3.5 to 4.5 weeks, plus about 1.5 weeks for the editor-specific parts and front-end rendering | 1 |
 | 4 | **16 P2**: cairn core and `cairn.ui` in Lua and JS (wpmu-ui becomes the JS cairn with an alias), including the classes in the table above (Workspace, Split, Tabs, List, Table, Editor, Diff, Dialog, KV, Badge, Select, MiniConsole); JS and Lua reach `Dialog`, `Pick`, `SetPane`, `Patch`, `SetMenus`; manifest `deps` resolved by `pkg` | P2's 2 to 2.5 weeks, plus 3 days for `deps` | 3 |
