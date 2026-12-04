@@ -10,7 +10,7 @@ import (
 // knownEvents are the names wpmu.on accepts.
 var knownEvents = map[string]bool{
 	"line": true, "prompt": true, "connect": true, "disconnect": true,
-	"gmcp": true, "input": true, "timer": true,
+	"gmcp": true, "input": true, "timer": true, "gametype": true,
 }
 
 // buildAPI constructs the `wpmu` API table (alias `squat`) for one script environment.

@@ -8,12 +8,20 @@ import (
 
 	"github.com/itsnotyoutoday/waypointmu/net"
 	"github.com/itsnotyoutoday/waypointmu/perm"
+	"github.com/itsnotyoutoday/waypointmu/session"
 )
 
 type jsSessHost struct {
 	charset string
 	fed     []string
 	dc      int
+	gt      *session.Detector
+}
+
+func (h *jsSessHost) GameType(string) session.GameType { return h.gt.Result() }
+func (h *jsSessHost) SetGameType(_, t string) error {
+	_, err := h.gt.SetOverride(t, session.GameSourceUser)
+	return err
 }
 
 func (h *jsSessHost) Charset(string) string { return h.charset }
@@ -33,7 +41,8 @@ func (h *jsSessHost) Feed(_ string, data []byte) error {
 }
 
 func TestSessionAPI(t *testing.T) {
-	h := &jsSessHost{charset: "UTF-8"}
+	h := &jsSessHost{charset: "UTF-8", gt: session.NewDetector("", "")}
+	h.gt.GMCP("Cobra.Server", `{"server":"CobraMUSH"}`)
 	g := newRig(t, func(o *Options) { o.Sessions = h })
 	var realm *Realm
 	g.rs.World("w").Load(perm.Principal{Kind: perm.User, ID: "p", World: "w"}, Package{Files: map[string]string{"p.js": "export function start() {}"}, Entry: "p.js"}, func(r *Realm, err error) {
@@ -56,6 +65,14 @@ func TestSessionAPI(t *testing.T) {
 		wpmu.session.disconnect();
 		if (wpmu.session.character() !== undefined) throw new Error("character");
 		if (wpmu.session.latency() !== 1) throw new Error("latency");
+		let g = wpmu.session.gameType();
+		if (g.type !== "cobramush" || g.family !== "mush" || g.source !== "gmcp") throw new Error("gameType " + JSON.stringify(g));
+		wpmu.session.setGameType("evennia");
+		g = wpmu.session.gameType();
+		if (g.type !== "evennia" || g.source !== "user" || g.detected !== "cobramush") throw new Error("set " + JSON.stringify(g));
+		let bad = false;
+		try { wpmu.session.setGameType("klingon"); } catch (e) { bad = true; }
+		if (!bad) throw new Error("unknown game type taken");
 	`)
 	if err != nil {
 		t.Fatal(err)

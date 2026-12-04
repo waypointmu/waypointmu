@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/itsnotyoutoday/waypointmu/core"
+	"github.com/itsnotyoutoday/waypointmu/session"
 )
 
 // Settings holds the per-world overrides (/worldset), keyed by lower-case world name. They are
@@ -30,6 +31,10 @@ var nameRE = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]*$`)
 // ValidSettingName reports whether n can be a /worldset variable name.
 func ValidSettingName(n string) bool { return nameRE.MatchString(n) }
 
+// GameTypeSetting is the per-world game type override (/worldset game_type=cobramush; "" or auto
+// detects): session.Detector's world source. worlds.json keeps it as the world's gameType.
+const GameTypeSetting = "game_type"
+
 // Set sets one override. Script limits are checked with core's parser; other names are free-form
 // values the owning feature reads (localEcho, soundMuted, cmcp, devHttp, layout, via, gameType...).
 func (b *Book) Set(world, name, value string) error {
@@ -38,6 +43,9 @@ func (b *Book) Set(world, name, value string) error {
 	}
 	if !ValidSettingName(name) {
 		return fmt.Errorf("%w: setting name %q", ErrInvalid, name)
+	}
+	if strings.EqualFold(name, GameTypeSetting) && !session.ValidGameType(strings.ToLower(strings.TrimSpace(value))) {
+		return fmt.Errorf("%w: unknown game type %q (known: %s)", ErrInvalid, value, session.GameTypeNames())
 	}
 	if IsScriptLimit(name) {
 		var l core.ScriptLimits

@@ -1,4 +1,4 @@
-api 12
+api 13
 sync clipboard.set(text)
 sync cmcp.close(reason)
 async cmcp.cmd(verb, args, opts)
@@ -76,9 +76,11 @@ sync session.charset()
 sync session.charsets()
 sync session.disconnect()
 sync session.feed(data, opts)
+sync session.gameType()
 sync session.latency()
 stub session.send()
 sync session.setCharset(name)
+sync session.setGameType(type)
 sync settings.get(name)
 sync settings.list()
 sync settings.set(name, value)

@@ -232,3 +232,19 @@ func TestPerWorldScriptLimits(t *testing.T) {
 		t.Fatal("another world changed")
 	}
 }
+
+func TestGameTypeSetting(t *testing.T) {
+	b := NewBook(Options{})
+	if err := b.Set("Typhon", GameTypeSetting, "cobramush"); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.Set("Typhon", GameTypeSetting, "auto"); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.Set("Typhon", GameTypeSetting, "klingon"); err == nil {
+		t.Fatal("unknown game type taken")
+	}
+	if v, _ := b.Setting("Typhon", GameTypeSetting); v != "auto" {
+		t.Fatalf("kept %q", v)
+	}
+}

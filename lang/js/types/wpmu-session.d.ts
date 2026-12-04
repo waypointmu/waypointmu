@@ -1,12 +1,32 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // @waypointmu/api — session.d.ts: wpmu.session.*, the world's game session as a script reaches it
 // (docs/design/03-go-client-api.md, session: charset and offline feed; lang/js api_session.go).
-// Shape changes bump core.APIVersion (8).
+// Shape changes bump core.APIVersion (13).
 
 /** Options of wpmu.session.feed. */
 export interface FeedOptions {
   /** Turn "<T_IAC>"-style names into the bytes they name ("<<" is "<", ">>" is ">"). */
   codes?: boolean;
+}
+
+/** The connection's game type (wpmu.session.gameType()). */
+export interface GameTypeInfo {
+  /** "pennmush", "cobramush", "tinymux", "evennia", "circlemud", "lambdamoo", ... "other"; "" until known. */
+  type: string;
+  /** "mush" for the MU* family (the Object Editor and mushcode tools); "" when unknown or other. */
+  family: string;
+  /** The kind's name for menus ("CobraMUSH"). */
+  name: string;
+  /** world or user (an override), mssp, gmcp, probe, banner or hint (detection). */
+  source: string;
+  /** 0..1; 1 for an override. */
+  confidence: number;
+  /** What decided it ("MSSP CODEBASE=PennMUSH 1.8.8p0"). */
+  signal: string;
+  /** What detection found, also while an override is in force. */
+  detected: string;
+  detectedSource: string;
+  detectedConfidence: number;
 }
 
 /** wpmu.session: the script's world's game session. Every call throws "no session" in a client without one. */
@@ -27,6 +47,10 @@ export interface SessionAPI {
   feed(data: string | number[], opts?: FeedOptions): void;
   /** The world's login character, or undefined when none is set. */
   character(): string | undefined;
+  /** The game type: the world's or player's choice, else what detection found. */
+  gameType(): GameTypeInfo;
+  /** Choose the game type for this connection; "" or "auto" lets detection decide again. */
+  setGameType(type: string): void;
   /** Seconds the game took to answer the last timed send; 0 before any measurement. */
   latency(): number;
 }

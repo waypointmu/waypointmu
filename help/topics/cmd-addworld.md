@@ -32,6 +32,7 @@ Defines a world: a name for a game's address, with an optional character and pas
 /addworld Cave cave.example.org 4201
 /addworld -Ttiny Hub bob swordfish hub.example.org 4000
 /addworld -x Secure secure.example.org 4443
+/addworld Typhon typhon.example.org 1701 game_type=cobramush
 /listworlds -c Hub
 ```
 
@@ -60,6 +61,7 @@ The last line shows how the world was stored:
 * `-e` and `-s` are stored and saved, but neither client uses them yet.
 * A world you add lasts for this session. [[/saveworld]] writes the worlds to your world file, which both clients read at start (see [[Worlds]]). In the WaypointMU Client you usually define worlds in the world manager (Ctrl-O), which saves them for you.
 * Passwords are kept in plain text in a world file. When a file you load defines a password and other people can read the file, you get a warning.
+* **wpmu settings.** In wpmu, words of the form `name=value` after the address are per-world settings, as [[/worldset]] sets them (`game_type=cobramush`, `lua_mode=mudlet`, `tls=pin`, script limits): the world is defined first, then the settings are saved. Only the setting names wpmu knows are taken this way, so a macro file name with `=` in it still works. TinyFugue has no such words.
 * `/addworld` is a library macro that calls the `addworld()` function ([[World and connection functions]]). It returns 1 on success and 0 on failure.
 
 ## Compatibility
@@ -68,4 +70,4 @@ TinyFugue-compatible. The world's macro file, `-e` and `-s` are kept but not use
 
 ## See also
 
-[[/connect]], [[/world]], [[/listworlds]], [[/saveworld]], [[/worldset]], [[Worlds]], [[Connecting to a game]], [[Hooks]]
+[[/connect]], [[/world]], [[/listworlds]], [[/saveworld]], [[/worldset]], [[Game type]], [[Worlds]], [[Connecting to a game]], [[Hooks]]

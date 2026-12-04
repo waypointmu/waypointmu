@@ -76,6 +76,7 @@ Type `/help` and a command's name, such as `/help /def`, to go straight to its p
 * [[/listworlds]]: list defined worlds
 * [[/listsockets]]: list open connections
 * [[/worldset]]: per-world settings
+* [[Game type]]: show or choose what kind of game a world is (`/gametype`)
 * [[/telnet]]: connect to any host and port, telnet style
 * [[Connecting through a proxy]]: reach a game through a proxy server
 * [[/reply and /retry]]: old trigger switch, and retrying a failed connection

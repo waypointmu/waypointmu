@@ -76,6 +76,8 @@ below says so, and each category page explains the details.
 | `gethostname()` | the computer's name | [[System functions]] |
 | `getopts()` | parse options given to a macro | [[Option parsing with getopts()]] |
 | `getpid()` | the process number | [[System functions]] |
+| `gametype()` | the kind of game a world is | [[Game type]] |
+| `gametype_info()` | where the game type came from, and how sure | [[Game type]] |
 | `gmcp()` | send a GMCP message (wpmu) | [[Protocol functions]] |
 | `gmcp_get()` | read a GMCP value (wpmu) | [[Protocol functions]] |
 | `gmcp_has()` | whether GMCP data has arrived (wpmu) | [[Protocol functions]] |

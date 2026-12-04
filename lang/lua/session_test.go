@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/itsnotyoutoday/waypointmu/net"
+	"github.com/itsnotyoutoday/waypointmu/session"
 )
 
 // sessHost is the fake host with a game session (wpmu.session).
@@ -17,6 +18,13 @@ type sessHost struct {
 	fed     []string
 	dc      int
 	online  bool
+	gt      *session.Detector
+}
+
+func (h *sessHost) GameType(string) session.GameType { return h.gt.Result() }
+func (h *sessHost) SetGameType(_, t string) error {
+	_, err := h.gt.SetOverride(t, session.GameSourceUser)
+	return err
 }
 
 func (h *sessHost) Charset(string) string { return h.charset }
@@ -68,5 +76,28 @@ func TestSessionTable(t *testing.T) {
 	h.online = true
 	if err := h.Feed("w", nil); !errors.Is(err, ErrFeedConnected) {
 		t.Error(err)
+	}
+}
+
+func TestSessionGameType(t *testing.T) {
+	h := &sessHost{fakeHost: newFakeHost(), charset: "UTF-8", gt: session.NewDetector("", "")}
+	h.gt.MSSP("CODEBASE", "PennMUSH 1.8.8p0")
+	r := New(h, Options{Clock: h.fakeHost})
+	h.rt = r
+	t.Cleanup(r.Close)
+	mustLoad(t, r, `
+		local s = wpmu.session
+		local g = s.game_type()
+		local out = g.type .. ":" .. g.family .. ":" .. g.source
+		out = out .. "|" .. tostring(s.set_game_type("cobramush"))
+		g = s.game_type()
+		out = out .. "|" .. g.type .. ":" .. g.source .. ":" .. g.detected .. ":" .. g.confidence
+		local ok, err = s.set_game_type("klingon")
+		out = out .. "|" .. tostring(ok) .. ":" .. tostring(err ~= nil)
+		wpmu.echo(out, "w")
+	`)
+	want := "pennmush:mush:mssp|true|cobramush:user:pennmush:1|nil:true"
+	if len(h.echoes) != 1 || h.echoes[0][0].S != want {
+		t.Errorf("got  %v\nwant %s", h.echoes, want)
 	}
 }

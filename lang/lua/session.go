@@ -9,6 +9,7 @@ import (
 	glua "github.com/itsnotyoutoday/gopher-lua"
 	"github.com/itsnotyoutoday/waypointmu/net"
 	"github.com/itsnotyoutoday/waypointmu/net/telnet"
+	"github.com/itsnotyoutoday/waypointmu/session"
 )
 
 // SessionHost is the optional part of the Host behind wpmu.session (charset, set_charset, charsets,
@@ -32,6 +33,13 @@ type SessionHost interface {
 	// Latency is how long the game took to answer the last timed write (net.Conn.Latency); 0
 	// before any measurement.
 	Latency(world string) time.Duration
+}
+
+// GameTypeHost is the optional part of a SessionHost behind wpmu.session.game_type and
+// set_game_type: the connection's game type (session.Detector).
+type GameTypeHost interface {
+	GameType(world string) session.GameType
+	SetGameType(world, gameType string) error
 }
 
 // ErrFeedConnected is what SessionHost.Feed returns (wrapped, or session.ErrConnected's text) while
@@ -112,6 +120,28 @@ func (r *Runtime) sessionTable(L *glua.LState) *glua.LTable {
 		}
 		L.Push(glua.LNil)
 		return 1
+	})
+	// game_type() -> {type, family, name, source, confidence, signal, detected, ...}
+	fn("game_type", func(L *glua.LState) int {
+		g, _ := r.SessionHostOf().(GameTypeHost)
+		if g == nil {
+			return ok(L, ErrNoSession)
+		}
+		L.Push(toLua(L, g.GameType(world()).Fields()))
+		return 1
+	})
+	// set_game_type(type): "" or "auto" lets detection decide again (this connection only)
+	fn("set_game_type", func(L *glua.LState) int {
+		t := L.CheckString(1)
+		if !r.cur.live {
+			L.Push(glua.LFalse)
+			return 1
+		}
+		g, _ := r.SessionHostOf().(GameTypeHost)
+		if g == nil {
+			return ok(L, ErrNoSession)
+		}
+		return ok(L, g.SetGameType(world(), t))
 	})
 	fn("latency", func(L *glua.LState) int {
 		sh := r.SessionHostOf()

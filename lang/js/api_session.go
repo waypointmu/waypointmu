@@ -9,6 +9,7 @@ import (
 
 	"github.com/itsnotyoutoday/waypointmu/net"
 	"github.com/itsnotyoutoday/waypointmu/net/telnet"
+	"github.com/itsnotyoutoday/waypointmu/session"
 )
 
 // SessionHost reaches a world's game session for wpmu.session.charset, setCharset, charsets,
@@ -31,6 +32,15 @@ var sessionAPI = []APIEntry{
 	{"session.feed", Sync, []string{"data", "opts"}},
 	{"session.character", Sync, nil},
 	{"session.latency", Sync, nil},
+	{"session.gameType", Sync, nil},
+	{"session.setGameType", Sync, []string{"type"}},
+}
+
+// GameTypeHost is the optional part of a SessionHost behind wpmu.session.gameType and
+// setGameType: the connection's game type (session.Detector). The same shape as lang/lua's.
+type GameTypeHost interface {
+	GameType(world string) session.GameType
+	SetGameType(world, gameType string) error
 }
 
 var errNoSession = errors.New("no session")
@@ -74,6 +84,28 @@ func init() {
 				return nil, err
 			}
 			return h.Latency(r.rt.world).Seconds(), nil
+		},
+		"session.gameType": func(r *Realm, a args) (any, error) {
+			h, err := host(r)
+			if err != nil {
+				return nil, err
+			}
+			g, ok := h.(GameTypeHost)
+			if !ok {
+				return nil, errNoSession
+			}
+			return g.GameType(r.rt.world).Fields(), nil
+		},
+		"session.setGameType": func(r *Realm, a args) (any, error) {
+			h, err := host(r)
+			if err != nil {
+				return nil, err
+			}
+			g, ok := h.(GameTypeHost)
+			if !ok {
+				return nil, errNoSession
+			}
+			return nil, g.SetGameType(r.rt.world, a.str(0))
 		},
 		"session.charsets": func(r *Realm, a args) (any, error) { return net.Charsets(), nil },
 		"session.disconnect": func(r *Realm, a args) (any, error) {
