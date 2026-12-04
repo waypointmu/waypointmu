@@ -5250,7 +5250,7 @@ pending	Package_spec.lua	Tests the functionality of installPackage installs a fo
 fail	Package_spec.lua	Tests the functionality of installPackage clears away a folder a crashed install was unpacking into, and only that
 fail	Package_spec.lua	Tests the functionality of installPackage leaves a package's folder alone when the package is named like a folder an install unpacks into
 fail	Package_spec.lua	Tests the functionality of installPackage refuses an archive named after a folder the profile keeps its own data in
-fail	Package_spec.lua	Tests the functionality of installPackage leaves a folder named after the archive alone when config.lua installs it under another name
+pass	Package_spec.lua	Tests the functionality of installPackage leaves a folder named after the archive alone when config.lua installs it under another name
 fail	Package_spec.lua	Tests the functionality of installPackage leaves alone a folder called after the package with .mudlet-installing on the end
 fail	Package_spec.lua	Tests the functionality of installPackage leaves a folder that was already in the profile alone when the unpacking fails
 fail	Package_spec.lua	Tests the functionality of installPackage refuses an archive whose entries would be written outside its own folder
@@ -5314,15 +5314,15 @@ pass	Package_spec.lua	Tests the module accessors Tests the functionality of getM
 pass	Package_spec.lua	Tests the module accessors Tests the functionality of setModulePriority raises a Lua error when the priority is missing
 pass	Package_spec.lua	Tests the module accessors Tests the functionality of setModulePriority returns nil+msg for a module that is not installed
 pass	Package_spec.lua	Tests the module accessors Tests the functionality of setModulePriority returns no values and is read back by getModulePriority
-fail	Package_spec.lua	Tests the module accessors Tests the functionality of enableModuleSync raises a Lua error when called with no arguments
-fail	Package_spec.lua	Tests the module accessors Tests the functionality of enableModuleSync returns nil+msg for an empty module name
-fail	Package_spec.lua	Tests the module accessors Tests the functionality of enableModuleSync returns nil+msg for a module that is not installed
-fail	Package_spec.lua	Tests the module accessors Tests the functionality of enableModuleSync turns syncing on for an installed module
-fail	Package_spec.lua	Tests the module accessors Tests the functionality of disableModuleSync returns nil+msg for a module that is not installed
-fail	Package_spec.lua	Tests the module accessors Tests the functionality of disableModuleSync turns syncing back off
-fail	Package_spec.lua	Tests the module accessors Tests the functionality of getModuleSync raises a Lua error when called with no arguments
-fail	Package_spec.lua	Tests the module accessors Tests the functionality of getModuleSync returns nil+msg for a module that is not installed
-fail	Package_spec.lua	Tests the module accessors Tests the functionality of getModuleSync is false for a module that nobody has turned syncing on for
+pass	Package_spec.lua	Tests the module accessors Tests the functionality of enableModuleSync raises a Lua error when called with no arguments
+pass	Package_spec.lua	Tests the module accessors Tests the functionality of enableModuleSync returns nil+msg for an empty module name
+pass	Package_spec.lua	Tests the module accessors Tests the functionality of enableModuleSync returns nil+msg for a module that is not installed
+pass	Package_spec.lua	Tests the module accessors Tests the functionality of enableModuleSync turns syncing on for an installed module
+pass	Package_spec.lua	Tests the module accessors Tests the functionality of disableModuleSync returns nil+msg for a module that is not installed
+pass	Package_spec.lua	Tests the module accessors Tests the functionality of disableModuleSync turns syncing back off
+pass	Package_spec.lua	Tests the module accessors Tests the functionality of getModuleSync raises a Lua error when called with no arguments
+pass	Package_spec.lua	Tests the module accessors Tests the functionality of getModuleSync returns nil+msg for a module that is not installed
+pass	Package_spec.lua	Tests the module accessors Tests the functionality of getModuleSync is false for a module that nobody has turned syncing on for
 fail	Package_spec.lua	Tests the module accessors Tests saving a profile that has a module to write writes the synced module out again
 fail	Package_spec.lua	Tests the module accessors Tests saving a profile that has a module to write skips a module whose XML never loaded, while writing one that did (#8696)
 fail	Package_spec.lua	Tests installing a package whose scripts hold encoded control characters decodes a U+FFFC followed by a control picture back into the control character
@@ -5337,7 +5337,7 @@ fail	Package_spec.lua	Tests the functionality of reloadModule with the fixture m
 fail	Package_spec.lua	Tests the functionality of reloadModule with the fixture module installed says so on the console when a reload put off by a save fails afterwards
 fail	Package_spec.lua	Tests the functionality of reloadModule with the fixture module installed returns why when the module's XML could not be imported
 fail	Package_spec.lua	Tests the functionality of reloadModule with the fixture module installed re-reads the module's info from its config.lua
-fail	Package_spec.lua	Tests the functionality of reloadModule with the fixture module installed keeps the module's priority and sync setting
+pass	Package_spec.lua	Tests the functionality of reloadModule with the fixture module installed keeps the module's priority and sync setting
 fail	Package_spec.lua	Tests the functionality of reloadModule returns true and what went wrong for a module whose scripts do not work
 fail	Package_spec.lua	Tests the functionality of reloadModule says on the console what went wrong in a module whose reload was put off by a save
 pass	Package_spec.lua	Tests reading the priority of a module that has been uninstalled stops answering for it, even though the priority it was given is remembered

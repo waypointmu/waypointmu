@@ -117,13 +117,37 @@ func TestMigrateWorlds(t *testing.T) {
 		by[r.Name] = r
 	}
 	pack := by["pack"]
-	if pack.LibKey != "1.0" || pack.Path != filepath.Join(l.data, "mudlet", "achaea", "packages", "pack") || !pack.Enabled || pack.Priority != 3 ||
+	if pack.LibKey != "1.0" || pack.Path != filepath.Join(l.data, "packages", "library", "pack", "1.0") || pack.Data != m.DataDir("Achaea", "pack") ||
+		!pack.Enabled || pack.Priority != 3 ||
 		len(pack.Grants) != 1 || pack.Source != l.src || pack.Origin != OriginFile || pack.Trust != TrustUser || pack.World != "Achaea" {
 		t.Fatalf("pack: %+v", pack)
 	}
-	if b, _ := os.ReadFile(filepath.Join(pack.Path, "settings.txt")); string(b) != "written by the package" {
+	// what the package wrote in its old folder is the writes of its view; the files that equal
+	// the library copy are not copied; the old folder is kept as .pre-library
+	if b, _ := os.ReadFile(filepath.Join(pack.Data, "settings.txt")); string(b) != "written by the package" {
 		t.Error("the world's data was lost")
 	}
+	if _, err := os.Stat(filepath.Join(pack.Data, "pack.xml")); !os.IsNotExist(err) {
+		t.Errorf("an unchanged file was copied into the world's data: %v", err)
+	}
+	oldPack := filepath.Join(l.data, "mudlet", "achaea", "packages", "pack")
+	if _, err := os.Stat(oldPack); !os.IsNotExist(err) {
+		t.Error("the old Mudlet folder is still in place")
+	}
+	if b, _ := os.ReadFile(filepath.Join(oldPack+PreLibrary, "settings.txt")); string(b) != "written by the package" {
+		t.Error("the old Mudlet folder was not kept as .pre-library")
+	}
+	v, err := OpenView(pack)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := v.ReadFile("settings.txt"); string(b) != "written by the package" {
+		t.Error("the view does not show the package's own write")
+	}
+	if _, err := v.Stat("pack.xml"); err != nil {
+		t.Errorf("the view does not show the library copy: %v", err)
+	}
+	v.(interface{ Close() error }).Close()
 	e, _ := m.Library().Entry("pack")
 	if len(e.Versions) != 1 || e.Versions[0].Snapshot {
 		t.Fatalf("pack in the library: %+v", e.Versions)

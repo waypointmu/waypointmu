@@ -976,7 +976,7 @@ its own docked window.
 ## Inventory
 
 <!-- inventory:begin -->
-663 functions: 134 phase 1, 194 phase 2, 50 with packages, 258 later, 27 never.
+663 functions: 134 phase 1, 194 phase 2, 53 with packages, 255 later, 27 never.
 
 | Function | Mudlet source | Status | Client API it maps to |
 |---|---|---|---|
@@ -1311,8 +1311,10 @@ its own docked window.
 | `adjustStopWatch` | MudletObjects | packages | core.StopWatches |
 | `ancestors` | core | packages | pkg/itemtree Tree (the profile's and packages' item trees): Get, Item.Ancestors |
 | `disableKey` | MudletObjects | packages | permanent items (items.go), owned by their package |
+| `disableModuleSync` | core | packages | pkg/mpkg Manager.SetModuleSync, ModuleSync, SaveModule (docs/design/25 1.4) |
 | `disableScript` | MudletObjects | packages | permanent items (items.go), owned by their package |
 | `enableKey` | MudletObjects | packages | permanent items (items.go), owned by their package |
+| `enableModuleSync` | core | packages | pkg/mpkg Manager.SetModuleSync, ModuleSync, SaveModule (docs/design/25 1.4) |
 | `enableScript` | MudletObjects | packages | permanent items (items.go), owned by their package |
 | `findItems` | core | packages | pkg/itemtree Tree (the profile's and packages' item trees): Find |
 | `getButtonState` | MudletObjects | packages | permanent items (items.go), owned by their package |
@@ -1321,6 +1323,7 @@ its own docked window.
 | `getModulePath` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
 | `getModulePriority` | core | packages | pkg/mpkg Record.Priority, Manager.SetPriority |
 | `getModules` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
+| `getModuleSync` | core | packages | pkg/mpkg Manager.SetModuleSync, ModuleSync, SaveModule (docs/design/25 1.4) |
 | `getPackageInfo` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
 | `getPackages` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
 | `getProfileStats` | MudletObjects | packages | trigger.ProfileStats (the stats capability; JS and Lua wpmu.stats()): pkg/itemtree Walk and the temp items |
@@ -1392,9 +1395,7 @@ its own docked window.
 | `deleteMapLabel` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `deleteRoom` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `disableMapInfo` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `disableModuleSync` | core | later | pkg.Manager |
 | `enableMapInfo` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
-| `enableModuleSync` | core | later | pkg.Manager |
 | `exportAreaImage` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getAllAreaUserData` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getAllMapUserData` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
@@ -1437,7 +1438,6 @@ its own docked window.
 | `getMapWindowTitle` | Mapper | later | with the native mapper |
 | `getMapZoom` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getMediaListener` | Media | later | media.Player |
-| `getModuleSync` | core | later | pkg.Manager |
 | `getPath` | Mapper | later | store: mapper data API (Q-LUA6); map widget later |
 | `getPausedMusic` | Media | later | media.Player |
 | `getPausedSounds` | Media | later | media.Player |

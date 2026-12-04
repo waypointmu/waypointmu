@@ -280,6 +280,7 @@ func (m *Manager) load1(world string, t Target, r Record, install bool) error {
 	if err := m.verify(r); err != nil {
 		return err
 	}
+	m.ensureData(&r)
 	switch r.Kind {
 	case KindMudlet:
 		if !t.Mudlet() {
@@ -595,14 +596,17 @@ func firstLine(s string) string {
 	return s
 }
 
-// commitMudlet unpacks and runs a Mudlet package the player agreed to; an installed one of the
-// same name is replaced, and put back if the new one cannot be unpacked or loaded.
+// commitMudlet puts a Mudlet package the player agreed to into the library and runs it in the
+// world; an installed one of the same name is replaced, and put back if the new one cannot be
+// unpacked or loaded. The world sees the library copy through its view (25 1.4): what an earlier
+// version wrote there is set aside while the upgrade runs and dropped once it worked, as Mudlet
+// removes a package's folder when it upgrades it.
 func (m *Manager) commitMudlet(q Request, source string, b blob, a *Archive, done Done) {
 	world, key := q.World, q.World+"\x00"+strings.ToLower(a.Name)
 	ix := m.index(world)
 	old := ix.find(a.Name)
 	t := m.target(world)
-	dir := m.mudletDir(world, a.Name)
+	dir := m.DataDir(world, a.Name)
 	backup := dir + ".previous"
 	if old != nil {
 		if old.Linked {
@@ -629,10 +633,13 @@ func (m *Manager) commitMudlet(q Request, source string, b blob, a *Archive, don
 		if err != nil {
 			return v, err
 		}
-		return v, unpackWorking(dir, backup, old != nil, a)
+		return v, freshData(dir, backup, old != nil)
 	}, func(lv LibVersion, err error) {
 		delete(m.busy, key)
 		if err != nil {
+			if old != nil {
+				putBackData(dir, backup)
+			}
 			m.restore(world, old)
 			done.call("", fmt.Errorf("could not unpack %s: %w", a.Name, err))
 			return
@@ -641,36 +648,33 @@ func (m *Manager) commitMudlet(q Request, source string, b blob, a *Archive, don
 	})
 }
 
-// unpackWorking writes the world's writable copy of a Mudlet package (its folder in the world's
-// Mudlet area, which scripts see as /profile/<name>; phase C replaces it by a view over the
-// library copy), keeping the previous one as backup while an upgrade runs.
-func unpackWorking(dir, backup string, upgrade bool, a *Archive) error {
+// freshData readies a world's data folder for a package being installed: on an upgrade the old
+// one is kept as backup until the new version runs; a folder left over without a package (kept
+// by "uninstall everywhere, keep data") is the package's data again.
+func freshData(dir, backup string, upgrade bool) error {
 	_ = os.RemoveAll(backup)
 	if upgrade {
 		if err := os.Rename(dir, backup); err != nil && !os.IsNotExist(err) {
 			return err
 		}
-	} else if _, err := os.Stat(dir); err == nil {
-		// a folder of that name that no installed package owns: left over, cleared
-		if err := os.RemoveAll(dir); err != nil {
-			return err
-		}
 	}
-	if err := a.Unpack(dir); err != nil {
-		_ = os.RemoveAll(dir)
-		if upgrade {
-			_ = os.Rename(backup, dir)
-		}
-		return err
+	return os.MkdirAll(dir, 0o700)
+}
+
+// putBackData undoes freshData after a failed upgrade.
+func putBackData(dir, backup string) {
+	if _, err := os.Stat(backup); err != nil {
+		return
 	}
-	return nil
+	_ = os.RemoveAll(dir)
+	_ = os.Rename(backup, dir)
 }
 
 func (m *Manager) finishMudlet(q Request, source string, b blob, a *Archive, lv LibVersion, trust string, old *Record, t Target, dir, backup string, done Done) {
 	world := q.World
 	ix := m.index(world)
 	ver := nz(a.Info["version"], q.Version)
-	rec := &Record{Name: a.Name, Kind: KindMudlet, Path: dir, Source: source, Origin: q.Origin, SHA256: b.sum, Version: ver,
+	rec := &Record{Name: a.Name, Kind: KindMudlet, Path: lv.Path, Data: dir, Source: source, Origin: q.Origin, SHA256: b.sum, Version: ver,
 		Enabled: true, Info: a.Info, Installed: m.o.Now().UTC(), World: world, LibKey: lv.Key, Scope: ScopeWorld, Trust: trust}
 	if old != nil {
 		rec.Grants, rec.Origin = old.Grants, nz(map[bool]string{true: old.Origin}[q.Origin == "update"], q.Origin)
@@ -696,8 +700,15 @@ func (m *Manager) finishMudlet(q Request, source string, b blob, a *Archive, lv 
 	if old != nil && old.LibKey != lv.Key {
 		m.gcVersion(old.Name, old.LibKey)
 	}
+	retire := func() {
+		if old != nil && old.legacy != "" {
+			// the upgrade replaces what the world's old folder held, as Mudlet's upgrade does
+			m.retireLegacy(world, old.Name, old.legacy)
+		}
+	}
 	if t == nil || !t.Mudlet() {
 		_ = os.RemoveAll(backup)
+		retire()
 		done.call(msg+" "+errNoRuntime(world, KindMudlet).Error()+".", nil)
 		return
 	}
@@ -705,8 +716,7 @@ func (m *Manager) finishMudlet(q Request, source string, b blob, a *Archive, lv 
 		if old != nil {
 			// the new version does not load: the old one comes back
 			t.Unload(*rec, false)
-			_ = os.RemoveAll(dir)
-			_ = os.Rename(backup, dir)
+			putBackData(dir, backup)
 			ix.put(old)
 			_ = m.save(world)
 			m.gcVersion(a.Name, lv.Key)
@@ -719,6 +729,7 @@ func (m *Manager) finishMudlet(q Request, source string, b blob, a *Archive, lv 
 		return
 	}
 	_ = os.RemoveAll(backup)
+	retire()
 	m.markLoaded(world, rec.Name, true)
 	done.call(msg, nil)
 }
@@ -779,6 +790,7 @@ func (m *Manager) Link(world, p string, done Done) {
 		rec := &Record{Name: a.Name, Kind: KindMudlet, Linked: true, Path: abs, Source: abs, Origin: OriginLink,
 			Version: a.Info["version"], Enabled: true, Info: a.Info, Installed: m.o.Now().UTC(),
 			World: world, LibKey: lv.Key, Scope: ScopeWorld, Trust: TrustUser}
+		m.ensureData(rec)
 		// the world's runtime first: one that starts now loads the packages already listed
 		// (Attach), and must not load this one too before LoadMudlet runs it as installed
 		t := m.target(world)
@@ -920,27 +932,33 @@ func (m *Manager) Uninstall(world, name string, done Done) {
 	if t := m.target(world); t != nil {
 		left = ownedText(t.Owned(rec.Owner()))
 	}
-	if rec.Linked {
-		msg := fmt.Sprintf("%% Uninstalled %s (linked: %s was left as it is).", rec.Name, rec.Path)
-		done.call(msg+left, nil)
-		return
+	// the world's data goes with it (25 1.3, D8 "here only"); the library copy stays while another
+	// world or activation uses it (dropActivation); a linked package's folder is the player's
+	dirs := []string{rec.Data}
+	if rec.legacy != "" {
+		dirs = append(dirs, rec.legacy)
 	}
-	dir := rec.Path
-	if rec.Kind != KindMudlet {
-		// its files are the library's: gone with the activation when no other world uses them
-		if _, err := os.Stat(dir); err == nil {
-			done.call(fmt.Sprintf("%% Uninstalled %s from %s (its library copy %s stays: another world uses it).", rec.Name, world, dir)+left, nil)
-			return
+	run(m, func(context.Context) (struct{}, error) {
+		var errs []error
+		for _, d := range dirs {
+			if d != "" {
+				errs = append(errs, os.RemoveAll(d))
+			}
 		}
-		done.call(fmt.Sprintf("%% Uninstalled %s and removed %s.", rec.Name, dir)+left, nil)
-		return
-	}
-	run(m, func(context.Context) (struct{}, error) { return struct{}{}, os.RemoveAll(dir) }, func(_ struct{}, err error) {
+		return struct{}{}, errors.Join(errs...)
+	}, func(_ struct{}, err error) {
 		if err != nil {
-			done.call("", fmt.Errorf("%s is uninstalled, but its folder %s could not be removed: %w", rec.Name, dir, err))
+			done.call("", fmt.Errorf("%s is uninstalled, but its data in %s could not be removed: %w", rec.Name, world, err))
 			return
 		}
-		done.call(fmt.Sprintf("%% Uninstalled %s and removed %s.", rec.Name, dir)+left, nil)
+		msg := fmt.Sprintf("%% Uninstalled %s from %s and removed its data there.", rec.Name, world)
+		switch {
+		case rec.Linked:
+			msg = fmt.Sprintf("%% Uninstalled %s (linked: %s was left as it is).", rec.Name, rec.Path)
+		case fileExists(rec.Path):
+			msg += fmt.Sprintf(" Its library copy %s stays: another world uses it.", rec.Path)
+		}
+		done.call(msg+left, nil)
 	})
 }
 

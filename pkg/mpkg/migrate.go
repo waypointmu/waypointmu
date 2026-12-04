@@ -46,6 +46,7 @@ func (m *Manager) migrateWorld(world string) *worldIndex {
 	for _, old := range d.Packages {
 		r := *old
 		r.World = world
+		r.Data = m.DataDir(world, r.Name)
 		if err := m.migrateRecord(world, &r); err != nil {
 			// this package's files are gone or unreadable: it stays listed, broken, so the
 			// player sees it and can uninstall it; the rest of the world migrates
@@ -88,6 +89,9 @@ func (m *Manager) readOnlyIndex(world string, d *diskIndex, err error) *worldInd
 			if c.Origin == OriginGame {
 				c.Trust = TrustGame
 			}
+			if c.Kind == KindMudlet && !c.Linked {
+				c.legacy = c.Path // runs from its old folder, as before
+			}
 			ix.Packages = append(ix.Packages, &c)
 		}
 	}
@@ -126,6 +130,8 @@ func (m *Manager) migrateRecord(world string, r *Record) error {
 				r.LibKey = v.Key
 				if r.Kind == KindWPK {
 					r.Path = v.Path
+				} else {
+					r.legacy = r.Path // moved into the view next (migrateLegacy)
 				}
 				return nil
 			}
@@ -150,9 +156,11 @@ func (m *Manager) migrateRecord(world string, r *Record) error {
 	r.LibKey = v.Key
 	if r.Kind == KindWPK {
 		r.Path = v.Path
+	} else {
+		// what it wrote in its folder becomes the writes of its view over the library copy
+		// (migrateLegacy, right after this; 25 1.4)
+		r.legacy = r.Path
 	}
-	// a Mudlet package keeps running from its folder in the world's Mudlet area, which holds
-	// what it wrote there (the world's data; phase C makes it a view over the library copy)
 	return nil
 }
 

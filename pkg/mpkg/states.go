@@ -322,18 +322,9 @@ func (m *Manager) addActivation(world string, e LibEntry, v *LibVersion, origin 
 	default:
 		rec.AdoptedFrom = append([]string(nil), v.OriginWorlds...)
 	}
-	if e.Kind == KindMudlet && !v.Linked {
-		// the world's writable copy (phase C: a view over the library copy)
-		dir := m.mudletDir(world, e.ID)
-		if err := removeTree(dir); err != nil {
-			return nil, err
-		}
-		if err := copyTree(v.Path, dir); err != nil {
-			_ = os.RemoveAll(dir)
-			return nil, fmt.Errorf("copying %s into %s: %w", e.ID, world, err)
-		}
-		rec.Path = dir
-	}
+	// the world's data folder: for a Mudlet package, the writes of its view over the library copy
+	// (25 1.4); data kept from an earlier activation is the package's again
+	m.ensureData(rec)
 	m.index(world).put(rec)
 	if err := m.save(world); err != nil {
 		return nil, err
@@ -377,8 +368,11 @@ func (m *Manager) UninstallEverywhere(id string, keepData bool, done Done) {
 			return
 		}
 		worlds = append(worlds, rec.World)
-		if !keepData && rec.Kind == KindMudlet && !rec.Linked && rec.Path != "" {
-			dirs = append(dirs, rec.Path)
+		if !keepData {
+			dirs = append(dirs, rec.Data)
+			if rec.legacy != "" {
+				dirs = append(dirs, rec.legacy)
+			}
 		}
 	}
 	_ = m.acts.Mutate(func(f *activationsFile) error {
@@ -398,7 +392,9 @@ func (m *Manager) UninstallEverywhere(id string, keepData bool, done Done) {
 	run(m, func(context.Context) (struct{}, error) {
 		var errs []error
 		for _, d := range dirs {
-			errs = append(errs, os.RemoveAll(d))
+			if d != "" {
+				errs = append(errs, os.RemoveAll(d))
+			}
 		}
 		return struct{}{}, errors.Join(errs...)
 	}, func(_ struct{}, err error) {
@@ -595,6 +591,9 @@ func (m *Manager) ActivateGlobal(id string) error {
 	}
 	if e.Suspended {
 		return fmt.Errorf("%s is suspended everywhere; resume it first", e.ID)
+	}
+	if err := os.MkdirAll(m.GlobalDataDir(e.ID), 0o700); err != nil {
+		return fmt.Errorf("%s's data folder: %w", e.ID, err)
 	}
 	return m.acts.Mutate(func(f *activationsFile) error {
 		a := f.put("", e.ID)

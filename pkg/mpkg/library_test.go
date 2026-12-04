@@ -78,11 +78,11 @@ func TestLibraryDedupeAndSchema2(t *testing.T) {
 	var d diskIndex
 	readJSON(t, m.indexPath("W"), &d)
 	if d.Schema != 2 || len(d.Activations) != 1 || d.Activations[0].Version != "1.0" || d.Activations[0].State != StateActive ||
-		d.Activations[0].Data != m.mudletDir("W", "pack") || len(d.Packages) != 0 {
+		d.Activations[0].Data != "" || len(d.Packages) != 0 {
 		t.Fatalf("index schema 2: %+v", d)
 	}
 	r, _ := m.Get("V", "pack")
-	if r.LibKey != "1.0" || r.World != "V" || r.Trust != TrustUser || r.Path != m.mudletDir("V", "pack") || ft.loaded["pack"] != 2 { // one fake runtime for both worlds
+	if r.LibKey != "1.0" || r.World != "V" || r.Trust != TrustUser || r.Path != v.Path || r.Data != m.DataDir("V", "pack") || ft.loaded["pack"] != 2 { // one fake runtime for both worlds
 		t.Fatalf("record: %+v", r)
 	}
 	if got := m.LibraryState("pack"); got != LibActive {
@@ -252,11 +252,14 @@ func TestAdoptGamePackage(t *testing.T) {
 		t.Fatalf("activate: %q %v", *msg, *gotErr)
 	}
 	a, _ := m.Get("Achaea", "nexus-ui")
-	if a.Trust != TrustUser || !hasKey(a.AdoptedFrom, "nexus") || a.LibKey != r.LibKey || a.Path != m.mudletDir("Achaea", "nexus-ui") {
+	if a.Trust != TrustUser || !hasKey(a.AdoptedFrom, "nexus") || a.LibKey != r.LibKey || a.Data != m.DataDir("Achaea", "nexus-ui") {
 		t.Fatalf("adopted: %+v", a)
 	}
 	if _, err := os.Stat(filepath.Join(a.Path, "ui.xml")); err != nil {
-		t.Errorf("world copy: %v", err)
+		t.Errorf("library copy: %v", err)
+	}
+	if st, err := os.Stat(a.Data); err != nil || !st.IsDir() {
+		t.Errorf("world data folder: %v", err)
 	}
 	// the origin world drops it: the copy stays for Achaea
 	m.Uninstall("Nexus", "nexus-ui", done)
@@ -274,7 +277,7 @@ func TestUninstallEverywhere(t *testing.T) {
 	src := writePack(t, "pack", "1")
 	install(t, m, "W", src)
 	install(t, m, "V", src)
-	_ = os.WriteFile(filepath.Join(m.mudletDir("W", "pack"), "settings.txt"), []byte("mine"), 0o644)
+	_ = os.WriteFile(filepath.Join(m.DataDir("W", "pack"), "settings.txt"), []byte("mine"), 0o644)
 	done, msg, gotErr := finish(t)
 	m.UninstallEverywhere("pack", true, done)
 	if *gotErr != nil || !strings.Contains(*msg, "everywhere") || !strings.Contains(*msg, "data was kept") {
@@ -286,12 +289,12 @@ func TestUninstallEverywhere(t *testing.T) {
 	if _, ok := m.Library().Entry("pack"); ok {
 		t.Error("library entry left")
 	}
-	if b, _ := os.ReadFile(filepath.Join(m.mudletDir("W", "pack"), "settings.txt")); string(b) != "mine" {
+	if b, _ := os.ReadFile(filepath.Join(m.DataDir("W", "pack"), "settings.txt")); string(b) != "mine" {
 		t.Error("world data not kept")
 	}
 	install(t, m, "W", src)
 	m.UninstallEverywhere("pack", false, done)
-	if _, err := os.Stat(m.mudletDir("W", "pack")); !os.IsNotExist(err) {
+	if _, err := os.Stat(m.DataDir("W", "pack")); !os.IsNotExist(err) {
 		t.Errorf("world data left: %v", err)
 	}
 }
@@ -314,6 +317,9 @@ func TestScopeAndGlobalActivation(t *testing.T) {
 	}
 	if err := m.ActivateGlobal("theme"); err != nil {
 		t.Fatal(err)
+	}
+	if st, err := os.Stat(m.GlobalDataDir("theme")); err != nil || !st.IsDir() || m.GlobalDataDir("theme") != filepath.Join(m.o.DataDir, "packages", "global", "theme") {
+		t.Errorf("global data folder: %v", err)
 	}
 	if err := m.SetGlobalExcluded("theme", "Dune", true); err != nil {
 		t.Fatal(err)

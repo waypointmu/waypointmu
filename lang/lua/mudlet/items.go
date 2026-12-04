@@ -1109,7 +1109,9 @@ func (m *Layer) touched(p *pitem) {
 		if !m.items.saveQueued {
 			m.queueProfileSave()
 		}
+		return
 	}
+	m.moduleTouched(p.owner)
 }
 
 // ---------------------------------------------------------------- removal

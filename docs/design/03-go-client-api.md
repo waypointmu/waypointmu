@@ -858,6 +858,15 @@ var ErrEscape = errors.New("vfs: path leaves the folder") // "..", absolute, sym
 
 Lua's `io`, `os.remove`, `os.rename`, `lfs` and `table.save/load` (synchronous: they run on a worker while the Lua coroutine yields), JS's `wpmu.fs` (asynchronous, promises), and TF's file commands for packages all go through an FS. The user's own scripts (the `user` principal) get their home folder. Mudlet packages share the world's writable `/profile` plus read-only resources of their own; native packages and extensions get private folders.
 
+A Mudlet package's own folder, `/profile/<name>/`, is a `vfs.Overlay` (25 1.4): a copy-on-write view
+of its read-only library copy (`<data>/packages/library/<id>/<version>/`) whose writes go to the
+world's data folder (`<data>/packages/<world>/data/<id>/`). Reads fall through to the library copy;
+a file of the library copy is copied up when appended to; a deletion of a library file is a
+whiteout (`.wh.<name>`, and `.wh..wh..opq` for a folder removed and made again, as OCI layers
+record them; names starting with `.wh.` are refused to scripts). Removing the world's data folder
+("reset this world's data", `mpkg.Manager.ResetData`) gives the package its own files back.
+`RealWrite` hands a database driver a writable host path (the file copied up first).
+
 ## store: SQLite only
 
 ```go

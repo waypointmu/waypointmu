@@ -523,7 +523,12 @@ func (m *Layer) dbFile(src string, readOnly bool) (string, error) {
 			_ = f.Mkdir(dir)
 		}
 	}
-	p, err := f.Real(rel)
+	real := f.Real
+	if !readOnly {
+		// a package's view hands out its own writable file (copied up from the library copy)
+		real = func(n string) (string, error) { return vfs.RealForWrite(f, n) }
+	}
+	p, err := real(rel)
 	if err != nil {
 		return "", errors.New(errText(src, err))
 	}

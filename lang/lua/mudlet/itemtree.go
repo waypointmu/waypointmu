@@ -215,6 +215,9 @@ func (m *Layer) treeChanged(c itemtree.Change) {
 	if m.items.dirty && !m.items.saveQueued {
 		m.queueProfileSave()
 	}
+	if it.Owner != itemtree.OwnerProfile {
+		m.moduleTouched(it.Owner)
+	}
 }
 
 func withoutP(l []*pitem, p *pitem) []*pitem {

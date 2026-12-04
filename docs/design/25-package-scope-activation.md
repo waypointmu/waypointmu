@@ -167,6 +167,18 @@ one `.xml` shared by several profiles) falls out naturally: a linked module acti
 worlds is one file; its item edits are saved back to that file only when module sync is on, as in
 Mudlet.
 
+Built (phase C): `vfs.Overlay` (whiteouts as OCI marker files, 03 "vfs"), `mpkg.OpenView`,
+`Manager.ResetData`, `DataDir`/`GlobalDataDir`, and `SetModuleSync`/`ModuleSync`/`SaveModule`
+behind Mudlet's `enableModuleSync`, `disableModuleSync` and `getModuleSync` (a synced module's edits
+are written back after the autosave delay and the other worlds running it with sync on load it
+again). An upgrade starts the world's view clean, as Mudlet's upgrade replaces the package's folder;
+the old data is kept until the new version loads. The old per-world folders
+(`MudletHome/packages/<name>`, schema 1 and phase B's interim copies) are moved into the view at
+the first start: files that differ from the library copy become the view's writes, library files
+the folder no longer had become whiteouts, and the folder is kept as `*.pre-library`; a folder that
+cannot be moved keeps the package running from it and is tried again at the next start.
+`/profile/packages/<name>/` names the same view as `/profile/<name>/`.
+
 ### 1.6 Client-wide Mudlet packages (owner, 2026-12-04, D5)
 
 Mudlet has packages that act as extensions of the whole client rather than of one game. We

@@ -201,8 +201,11 @@ func TestManagerLifecycle(t *testing.T) {
 	if !ok || r.Origin != OriginFile || !r.Enabled || r.SHA256 == "" || ft.loaded["pack"] != 1 {
 		t.Fatalf("record: %+v %v", r, ft.loaded)
 	}
-	if _, err := os.Stat(filepath.Join(m.mudletDir("W", "pack"), "pack.xml")); err != nil {
+	if _, err := os.Stat(filepath.Join(r.Path, "pack.xml")); err != nil {
 		t.Errorf("not unpacked: %v", err)
+	}
+	if st, err := os.Stat(m.DataDir("W", "pack")); err != nil || !st.IsDir() {
+		t.Errorf("no data folder: %v", err)
 	}
 	// a second install of the same name is refused
 	m.Install(Request{World: "W", Arg: src}, func(s string, err error) { gotErr = err })
@@ -227,7 +230,7 @@ func TestManagerLifecycle(t *testing.T) {
 	if gotErr != nil || !strings.Contains(msg, "Nothing it made is left") {
 		t.Errorf("uninstall: %q %v", msg, gotErr)
 	}
-	if _, err := os.Stat(m.mudletDir("W", "pack")); !os.IsNotExist(err) {
+	if _, err := os.Stat(m.DataDir("W", "pack")); !os.IsNotExist(err) {
 		t.Errorf("folder left: %v", err)
 	}
 	if strings.Join(ft.events, ",") != "install pack,uninstall pack" {

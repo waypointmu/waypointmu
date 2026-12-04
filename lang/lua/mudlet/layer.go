@@ -194,16 +194,19 @@ type Layer struct {
 	ws winState // Mudlet's windows (windows.go)
 	us uiSync   // their projection onto the window manager (uisync.go)
 
-	items       items                        // the permanent items (items.go, itemtree.go)
-	tkeys       []*tkey                      // tempKey bindings
-	nextKey     int                          //
-	luaHandlers map[string][]glua.LNumber    // owner -> Lua-level handler ids (packages.go)
-	pkgDirs     map[string]vfs.FS            // package name -> its folder, at /profile/<name>
-	pkgInfo     map[string]map[string]string // setPackageInfo
-	layout      map[string]winPlace          // saved user window places (layout.go)
-	lim         limiter                      // UI limits (limits.go)
-	maps        mapSettings                  // the map settings of a profile with no map (mapempty.go)
-	conf        confState                    // getConfig, setConfig, command lines (config.go, cmdline.go)
+	items         items                     // the permanent items (items.go, itemtree.go)
+	tkeys         []*tkey                   // tempKey bindings
+	nextKey       int                       //
+	luaHandlers   map[string][]glua.LNumber // owner -> Lua-level handler ids (packages.go)
+	pkgDirs       map[string]vfs.FS         // package name -> its folder, at /profile/<name>
+	pkgLoading    int                       // a package is being loaded or unloaded (not an edit; modsync.go)
+	modDirty      map[string]bool           // synced modules edited since their last save
+	modSaveQueued bool
+	pkgInfo       map[string]map[string]string // setPackageInfo
+	layout        map[string]winPlace          // saved user window places (layout.go)
+	lim           limiter                      // UI limits (limits.go)
+	maps          mapSettings                  // the map settings of a profile with no map (mapempty.go)
+	conf          confState                    // getConfig, setConfig, command lines (config.go, cmdline.go)
 
 	ansi     *line.Decoder // feedTriggers' ANSI decoder (session.go)
 	feedPend []proto.Span  // the unfinished line feedTriggers left, waiting for the next feed
@@ -308,6 +311,7 @@ func (m *Layer) Install(r *lua.Runtime) error {
 	m.installLuaSQL() // luasql.go: before LuaGlobal.lua, which DB.lua reads it in
 	m.installMapEmpty()
 	m.installModulePriority()
+	m.installModuleSync()
 	m.installSession()
 	m.installStubs()
 	src, err := fs.ReadFile(dirFS{lib}, "lua/LuaGlobal.lua")

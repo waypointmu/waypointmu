@@ -73,6 +73,19 @@ type Record struct {
 	Needs json.RawMessage `json:"needs,omitempty"`
 	// Breached: switched off in this world after script limit breaches (25 1.2).
 	Breached bool `json:"breached,omitempty"`
+	// Data is the package's per-world writable data, <data>/packages/<world>/data/<id>/ (25 1.3).
+	// For an installed (not linked) Mudlet package it is the upper folder of the copy-on-write
+	// view its scripts see as /profile/<name>/ over the library copy at Path (25 1.4).
+	Data string `json:"data_dir,omitempty"`
+	// ModuleSync: Mudlet's module sync is on for this linked module in this world
+	// (enableModuleSync): its item edits are saved back to its file, and the other worlds that run
+	// it with sync on load it again (25 1.4).
+	ModuleSync bool `json:"module_sync,omitempty"`
+
+	// legacy is the world's own copy of a Mudlet package from before the overlay
+	// (MudletHome/packages/<name>) while it has not been moved into the overlay yet; the package
+	// runs from it until then (Path is legacy).
+	legacy string
 }
 
 // ActivationKey identifies an activation: a package in a world ("" global, EveryWorld).
@@ -159,9 +172,11 @@ type worldActivation struct {
 	// Origin and Source are how it came to this world (a game offer, a file...).
 	Origin string `json:"origin,omitempty"`
 	Source string `json:"source,omitempty"`
-	// Data is the world's writable copy of a Mudlet package (today's MudletHome/packages/<name>;
-	// the copy-on-write view of 25 1.4 replaces it in phase C).
+	// Data was the world's own copy of a Mudlet package (MudletHome/packages/<name>) before the
+	// copy-on-write view of 25 1.4; it is set only while that folder has not been moved into the
+	// view (migrateLegacyData), and the package runs from it until then.
 	Data        string          `json:"data,omitempty"`
+	ModuleSync  bool            `json:"module_sync,omitempty"`
 	Grants      []string        `json:"grants,omitempty"`
 	Priority    int             `json:"priority,omitempty"`
 	Installed   time.Time       `json:"installed"`
@@ -218,6 +233,7 @@ func (m *Manager) index(world string) *worldIndex {
 	default:
 		m.logf(world, "%% packages: %s is unreadable (%v); starting an empty list", m.indexPath(world), err)
 	}
+	m.migrateLegacy(world, ix)
 	m.idx[key] = ix
 	return ix
 }
@@ -250,7 +266,7 @@ func (m *Manager) fromDisk(world string, d *diskIndex) *worldIndex {
 func (m *Manager) recordOf(world string, a *worldActivation) *Record {
 	r := &Record{Name: a.ID, Kind: a.Kind, World: world, LibKey: a.Version, Enabled: a.State == StateActive, Trust: a.Trust,
 		Origin: a.Origin, Source: a.Source, Grants: a.Grants, Priority: a.Priority, Installed: a.Installed,
-		AdoptedFrom: a.AdoptedFrom, Needs: a.Needs, Breached: a.Breached}
+		AdoptedFrom: a.AdoptedFrom, Needs: a.Needs, Breached: a.Breached, ModuleSync: a.ModuleSync, Data: m.DataDir(world, a.ID)}
 	if e, ok := m.lib.Entry(a.ID); ok {
 		r.Kind, r.Scope = nz(r.Kind, e.Kind), e.Scope
 		if v := e.Version(a.Version); v != nil {
@@ -259,7 +275,7 @@ func (m *Manager) recordOf(world string, a *worldActivation) *Record {
 		}
 	}
 	if r.Kind == KindMudlet && !r.Linked && a.Data != "" {
-		r.Path = a.Data
+		r.Path, r.legacy = a.Data, a.Data
 	}
 	if r.Trust == "" {
 		r.Trust = TrustUser
@@ -272,7 +288,8 @@ func toDisk(ix *worldIndex) *diskIndex {
 	d := &diskIndex{Schema: IndexSchema, Activations: []*worldActivation{}, Declined: ix.Declined, PushNoticed: ix.PushNoticed}
 	for _, r := range ix.Packages {
 		a := &worldActivation{ID: r.Name, Kind: r.Kind, Version: r.LibKey, State: StateInactive, Origin: r.Origin, Source: r.Source,
-			Grants: r.Grants, Priority: r.Priority, Installed: r.Installed, AdoptedFrom: r.AdoptedFrom, Needs: r.Needs, Breached: r.Breached}
+			Grants: r.Grants, Priority: r.Priority, Installed: r.Installed, AdoptedFrom: r.AdoptedFrom, Needs: r.Needs, Breached: r.Breached,
+			ModuleSync: r.ModuleSync}
 		if r.Enabled {
 			a.State = StateActive
 		}
@@ -280,7 +297,7 @@ func toDisk(ix *worldIndex) *diskIndex {
 			a.Trust = r.Trust
 		}
 		if r.Kind == KindMudlet && !r.Linked {
-			a.Data = r.Path
+			a.Data = r.legacy
 		}
 		d.Activations = append(d.Activations, a)
 	}
@@ -295,14 +312,36 @@ func (m *Manager) save(world string) error {
 	return writeJSON(m.indexPath(world), toDisk(ix))
 }
 
-// mudletDir is where an installed Mudlet package's files go: <world's Mudlet home>/packages/<name>.
-func (m *Manager) mudletDir(world, name string) string {
-	return filepath.Join(m.mudletHome(world), "packages", name)
+// DataDir is a package's per-world data folder, <data>/packages/<world>/data/<id>/ (25 1.3): for
+// an installed Mudlet package, the writes of the view its scripts see as /profile/<name>/ (1.4).
+func (m *Manager) DataDir(world, id string) string {
+	return filepath.Join(m.o.DataDir, "packages", SafeWorld(world), "data", id)
+}
+
+// GlobalDataDir is a global package's own data folder, <data>/packages/global/<id>/ (25 1.3).
+func (m *Manager) GlobalDataDir(id string) string {
+	return filepath.Join(m.o.DataDir, "packages", "global", id)
+}
+
+// ensureData makes a world activation's data folder.
+func (m *Manager) ensureData(r *Record) {
+	if r.Data == "" {
+		r.Data = m.DataDir(r.World, r.Name)
+	}
+	if err := os.MkdirAll(r.Data, 0o700); err != nil {
+		m.logf(r.World, "%% packages: making %s's data folder %s: %v", r.Name, r.Data, err)
+	}
 }
 
 // wpkDir is where an installed .wpk's files go: <data>/packages/<world>/wpk/<id>.
 func (m *Manager) wpkDir(world, id string) string {
 	return filepath.Join(m.o.DataDir, "packages", SafeWorld(world), "wpk", id)
+}
+
+// legacyMudletDir is where a Mudlet package's files went before the library and the view of 25
+// 1.4: <world's Mudlet home>/packages/<name>. Only the migration reads it (migrateLegacyData).
+func (m *Manager) legacyMudletDir(world, name string) string {
+	return filepath.Join(m.mudletHome(world), "packages", name)
 }
 
 func (m *Manager) mudletHome(world string) string {

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"path"
 	"sort"
 	"strconv"
@@ -51,15 +52,26 @@ func (m *Layer) LoadMudlet(rec mpkg.Record, a *mpkg.Archive, install bool) error
 	}
 	defer m.uiRateExempt()() // loading, its install events and its sysLoadEvent (limits.go)
 	owner, world := rec.Owner(), m.opts.World
+	m.pkgLoading++
+	loading := true
+	done := func() {
+		if loading {
+			loading = false
+			m.pkgLoading--
+		}
+	}
+	defer done()
 	m.removeOwnedAll(owner)
 	if m.pkgDirs == nil {
 		m.pkgDirs = map[string]vfs.FS{}
 	}
-	if dir := rec.Path; dir != "" && !strings.HasSuffix(strings.ToLower(dir), ".xml") {
-		d, err := vfs.NewDir(dir, vfs.Options{})
-		if err != nil {
-			return fmt.Errorf("%s: %w", rec.Name, err)
-		}
+	// /profile/<name>: for an installed package, the world's copy-on-write view over its
+	// library copy (its writes are this world's alone, docs/design/25 1.4); a linked one's folder
+	d, err := mpkg.OpenView(rec)
+	if err != nil {
+		return fmt.Errorf("%s: %w", rec.Name, err)
+	}
+	if d != nil {
 		m.pkgDirs[rec.Name] = d
 	}
 	var errs []string
@@ -84,6 +96,7 @@ func (m *Layer) LoadMudlet(rec mpkg.Record, a *mpkg.Archive, install bool) error
 	errs = append(errs, m.runScripts(scripts, world)...)
 	m.armTimers(timers)
 	m.markDirty()
+	done() // what its install events change is the package's own doing
 	if install {
 		m.raise(world, "sysInstall", glua.LString(rec.Name))
 		// a sysInstall handler can have taken the package away again: then it is not announced
@@ -127,8 +140,10 @@ func (m *Layer) Unload(rec mpkg.Record, uninstall bool) {
 		m.raise(m.opts.World, "sysUninstall", glua.LString(rec.Name))
 		m.raise(m.opts.World, "sysUninstallPackage", glua.LString(rec.Name))
 	}
+	m.pkgLoading++
 	m.r.Unload(rec.Owner()) // the runtime's rules, then UnloadOwner here
 	m.removeOwnedAll(rec.Owner())
+	m.pkgLoading--
 	m.emit()
 }
 
@@ -147,7 +162,7 @@ func (m *Layer) removeOwnedAll(owner string) {
 	}
 	m.removeOwnedItems(owner)
 	if name, ok := strings.CutPrefix(owner, "pkg:"); ok {
-		if d, ok := m.pkgDirs[name].(*vfs.Dir); ok {
+		if d, ok := m.pkgDirs[name].(io.Closer); ok {
 			_ = d.Close()
 		}
 		delete(m.pkgDirs, name)
@@ -321,13 +336,19 @@ func (m *Layer) checkAccess(p string, write bool) error {
 	return fmt.Errorf("package %s may use only its own folder (/profile/%s)", name, name)
 }
 
-// pkgMount resolves /profile/<name>/... to a package's own folder.
+// pkgMount resolves /profile/<name>/... (and /profile/packages/<name>/..., where builds before
+// the library kept a package's files) to a package's own folder.
 func (m *Layer) pkgMount(p string) (vfs.FS, string, bool) {
 	rest, ok := strings.CutPrefix(p, HomeDir+"/")
 	if !ok || len(m.pkgDirs) == 0 {
 		return nil, "", false
 	}
 	first, sub, _ := strings.Cut(rest, "/")
+	if first == "packages" && sub != "" {
+		if f, s2, ok := m.pkgMount(HomeDir + "/" + sub); ok {
+			return f, s2, true
+		}
+	}
 	d, ok := m.pkgDirs[first]
 	if !ok {
 		return nil, "", false
