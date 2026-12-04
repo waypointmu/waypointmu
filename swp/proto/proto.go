@@ -15,6 +15,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -124,12 +125,40 @@ type Span struct {
 	Blink bool   `json:"blink,omitempty"`
 	Rev   bool   `json:"rev,omitempty"`
 	Link  string `json:"link,omitempty"`
+	// Optional members added for WaypointMU (docs/design/23-persistent-scrollback.md): a peer that
+	// does not know them ignores them and keeps today's meaning of the fields above (Link is still
+	// set: the URL of a URL link, else the first command).
+	Ov   bool     `json:"ov,omitempty"`   // overline
+	Hid  bool     `json:"hid,omitempty"`  // concealed text
+	Lk   *LinkRef `json:"lk,omitempty"`   // the whole link (MXP, Pueblo, OSC 8, script): kind, every command, hints
+	Tags string   `json:"tags,omitempty"` // space-separated span tags ("tf:hilite", "mxp:h1", "hr")
+}
+
+// LinkRef is a whole link. Activating one never runs code: a send link is input at the send
+// boundary, a prompt link fills the input line, a URL opens after confirmation.
+type LinkRef struct {
+	Kind   string   `json:"k"` // "send", "prompt" or "url"
+	URL    string   `json:"url,omitempty"`
+	Hrefs  []string `json:"hrefs,omitempty"` // every command; more than one makes a menu
+	Hints  []string `json:"hints,omitempty"` // menu labels, one per href
+	Hint   string   `json:"hint,omitempty"`  // tooltip
+	Expire string   `json:"expire,omitempty"`
+	Source string   `json:"src,omitempty"` // "mxp", "pueblo", "osc8" or "script"
+}
+
+func linkEq(a, b *LinkRef) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return a.Kind == b.Kind && a.URL == b.URL && a.Hint == b.Hint && a.Expire == b.Expire && a.Source == b.Source &&
+		slices.Equal(a.Hrefs, b.Hrefs) && slices.Equal(a.Hints, b.Hints)
 }
 
 // SameStyle reports whether a and b differ only in text.
 func (a Span) SameStyle(b Span) bool {
 	return colorEq(a.Fg, b.Fg) && colorEq(a.Bg, b.Bg) && a.B == b.B && a.Dim == b.Dim &&
-		a.I == b.I && a.U == b.U && a.St == b.St && a.Blink == b.Blink && a.Rev == b.Rev && a.Link == b.Link
+		a.I == b.I && a.U == b.U && a.St == b.St && a.Blink == b.Blink && a.Rev == b.Rev && a.Link == b.Link &&
+		a.Ov == b.Ov && a.Hid == b.Hid && a.Tags == b.Tags && linkEq(a.Lk, b.Lk)
 }
 
 func colorEq(a, b *Color) bool {

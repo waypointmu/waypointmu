@@ -78,7 +78,7 @@ Draft keys: CON concurrency (02), API Go Client API (03), WID widget standard (0
 | R2b | Bytecode cache | cache entries are zstd-compressed, keyed by source sha256 and engine version | smaller cache, fast decompress | C03, API |
 | R2c (override) | Logs and archives | scrollback archives, headless session logs and diagnostics segments use zstd (`.ndjson.zst`); diagnostics export is `.tar.zst` | R2 | FWD, SUR, API |
 | R3 (override) | Database | SQLite only (`modernc.org/sqlite`); DuckDB, the `wpmu_duckdb` tag and any analytics API are removed; `wpmu_nodb` stays | owner ruling R3 | API, PLAN, LUA |
-| Q-FWD1 | Disk logs on headless wpmu | opt-in (off by default), per-session `.ndjson.zst` | replay survives a crash when wanted | FWD |
+| Q-FWD1 (superseded) | Disk logs on headless wpmu | replaced by the persistent buffer (23): SQLite `buffer.sqlite`, zstd per record, on by default, bounded; `/scrollback export` writes NDJSON | owner: SQLite for storage, zstd for compression; history must survive /restart | FWD, SCB |
 
 ## Forwarding and heads
 

@@ -28,6 +28,10 @@ type Head struct {
 	p     wire.Peer
 	feats []string
 	sound atomic.Bool // its display record says it plays sound (media.cue)
+
+	mu      sync.Mutex
+	display json.RawMessage // the last head.display, as received (Export)
+	view    string          // the last head.view session (Export)
 }
 
 // SetSound records whether the head's display plays sound (from its head.display).
@@ -312,6 +316,9 @@ func (s *Server) Handle(p wire.Peer, t string, raw []byte) (handled bool, err er
 		if json.Unmarshal(raw, &m) != nil {
 			return true, bad(t)
 		}
+		r.mu.Lock()
+		r.display = slices.Clone(raw)
+		r.mu.Unlock()
 		caps := m.Caps()
 		r.SetSound(caps.Sound)
 		s.Post(func() {
@@ -327,6 +334,9 @@ func (s *Server) Handle(p wire.Peer, t string, raw []byte) (handled bool, err er
 		if json.Unmarshal(raw, &m) != nil {
 			return true, bad(t)
 		}
+		r.mu.Lock()
+		r.view = m.Session
+		r.mu.Unlock()
 		s.Post(func() {
 			s.Hub().SetView(r.id, m.Session)
 			s.Hub().Input(head.Input{Head: r.id, Session: m.Session, Kind: head.Focus})

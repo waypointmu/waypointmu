@@ -57,6 +57,7 @@ Dependencies only point down. The core never imports a language or a front end, 
 | 17-devtools.md | Developer Tools: console, protocol inspector, events, captures |
 | 21-package-corpus.md | The Mudlet package corpus: real packages installed, loaded and played; what breaks |
 | 22-common-presentation-format.md | One presentation source for GUI and terminal: cairn layout files, frame ops, the Studio's real TUI preview |
+| 23-persistent-scrollback.md | Persistent scrollback: every world's lines as objects in SQLite (zstd), surviving /restart, re-attach, crash and restart |
 
 ## Names
 

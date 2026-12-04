@@ -181,7 +181,7 @@ Shared input stays the default. For the cases where one person must type alone (
 
 **Reconnect.** Unchanged algorithm from PROTOCOL.md 5.1 for entries (`attach` with `since`, `backlog` in chunks of 500, live entries buffered across the seam, `gap` when the ring lost them). After `backlog.done` the head also receives the current `model.snapshot`, `state` and `session.state`, so it is whole without replaying model history.
 
-**Disk logs on headless wpmu.** Opt-in, off by default: headless wpmu can write a per-session log as zstd-compressed NDJSON (`.ndjson.zst`), so the seq ring survives a crash and replay can continue from disk. Scrollback archives use the same format.
+**Disk history.** Superseded by 23-persistent-scrollback.md: every world's lines are objects in one SQLite file (zstd-compressed records, batched crash-safe appends, bounded), written by wpmu interactive and headless alike; it survives a crash, `/restart` and (with `%scrollback_restore`) a normal start. `/scrollback export` still writes NDJSON.
 
 ### How a slow head is handled
 
@@ -321,7 +321,7 @@ welcome {"v":1,"t":"welcome", ...,
 | ext.head | Everything on this page, per agreed feature |
 | Wire break ever needed | SWP v2 with its own `v`; the server keeps serving v1 for two releases |
 
-**Restart carry.** gtf's `/restart` carries connections today (Quiesce, Export, Adopt). The hub's per-head state (outbox, resync position, agreed features, lock, display record, workspace focus) joins `ClientState`, so heads survive a restart without replay.
+**Restart carry.** wpmu's `/restart` carries connections (Quiesce, Export, Adopt). As built: `remote.Server.Export`/`Adopt` carry each `ext.head` peer's agreed features, display record and view; the new process attaches it to its hub, which queues a full model snapshot (the outbox is not carried: the snapshot replaces it, and SWP text continues by seq). Lock and workspace focus join when those features are built.
 
 ## ext.head v1 as built
 
@@ -352,7 +352,7 @@ Existing messages keep their fields from PROTOCOL.md and SWP-GTF.md; only additi
 | t | Direction | Addition |
 |---|---|---|
 | `hello` / `welcome` | both | `ext.head` as above |
-| `line` | to head | `skip:true` (filtered out for this head), `author` unchanged |
+| `line` | to head | `skip:true` (filtered out for this head), `author` unchanged; spans may carry `lk` (the whole link: `k` send\|prompt\|url, `url`, `hrefs`, `hints`, `hint`, `expire`, `src`), `ov`, `hid`, `tags` (23); `link` is still set for older peers |
 | `session.state` | to head | `remoteEcho` also changes after `telnet.echo`; `lock` holder |
 | `attached` | to head | `modelRev`: the rev the snapshot after `backlog.done` will carry |
 | `gtf.presence` | to head | `lock`, `front` (gui or tui) per head |
