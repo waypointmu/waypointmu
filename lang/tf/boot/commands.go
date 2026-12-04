@@ -225,6 +225,9 @@ func (b *Boot) list() {
 		where := slash(dir)
 		if !ok {
 			where = "(" + st + ")"
+			if n.OnDemand {
+				where = "(" + st + "; offered when first needed)"
+			}
 		}
 		if ver == "" {
 			ver = "-"
@@ -377,7 +380,9 @@ func (b *Boot) migrate() {
 	var ch []change
 	if lg.Declined != "" {
 		if _, err := os.Stat(lg.Declined); err == nil {
-			for _, n := range b.cfg.Needs {
+			// the old first-run "not now" was about start-up: an on-demand library is still
+			// offered when its feature first needs it
+			for _, n := range pkg.StartNeeds(b.cfg.Needs) {
 				ch = append(ch, change{ledger.Shared, []string{"lib", n.ID, "decision"}, ledger.Declined})
 			}
 		}

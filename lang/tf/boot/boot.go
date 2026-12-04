@@ -108,10 +108,12 @@ type Boot struct {
 	mode Mode
 
 	started  bool
-	entry    string          // the entry point loaded ("" the fixed order)
-	pending  int             // questions and downloads started during boot
-	steps    map[string]bool // /wpmu_boot steps that ran
-	finished bool            // StepDone ran
+	entry    string                    // the entry point loaded ("" the fixed order)
+	pending  int                       // questions and downloads started during boot
+	steps    map[string]bool           // /wpmu_boot steps that ran
+	offers   map[string][]func(string) // on-demand offers in flight, by library id (ondemand.go)
+	told     map[string]bool           // on-demand libraries already reported this session
+	finished bool                      // StepDone ran
 	nextQ    int
 	vars     map[string]string // wpstate_ variables as last read from the ledger
 	polled   time.Time
@@ -130,7 +132,7 @@ func New(in *gtfparser.Interp, cfg Config) *Boot {
 	if cfg.Timeout == 0 {
 		cfg.Timeout = 15 * time.Second
 	}
-	b := &Boot{cfg: cfg, in: in, h: cfg.Host, led: cfg.Ledger, mode: cfg.Mode, steps: map[string]bool{}, vars: map[string]string{}, readonly: map[string]string{}}
+	b := &Boot{cfg: cfg, in: in, h: cfg.Host, led: cfg.Ledger, mode: cfg.Mode, steps: map[string]bool{}, offers: map[string][]func(string){}, told: map[string]bool{}, vars: map[string]string{}, readonly: map[string]string{}}
 	_ = in.EnableHookEvents(HookBootDone, HookWorldReady)
 	b.migrate()
 	b.register()
@@ -405,10 +407,12 @@ func (b *Boot) declined(n pkg.Need) bool {
 	return true
 }
 
-// missing are the needs not usable now and not declined.
+// missing are the start needs (not pkg.Need.OnDemand) not usable now and not declined: what
+// lib_missing() and /lib offer missing name. An on-demand library is offered by the feature that
+// needs it, when it does (Offer, ondemand.go), never at start.
 func (b *Boot) missing() []pkg.Need {
 	var out []pkg.Need
-	for _, n := range b.cfg.Needs {
+	for _, n := range pkg.StartNeeds(b.cfg.Needs) {
 		if s := b.state(n.ID); s != "ok" && !b.declined(n) {
 			out = append(out, n)
 		}

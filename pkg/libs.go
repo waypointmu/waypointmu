@@ -37,6 +37,22 @@ var DefaultRegistryKeys = []Key{
 type Need struct {
 	ID    string
 	Range string // e.g. "^5.0.8"
+	// OnDemand marks a library only a feature needs (the CMCP 0.2 presentation, the JS UI
+	// library, Mudlet's Lua library): it is never offered at start, only when that feature is
+	// first used (lang/tf/boot's Offer, pkg/mpkg's Libraries). The rest are start needs: what the
+	// client cannot boot without (tf-lib, cairn-tf).
+	OnDemand bool
+}
+
+// StartNeeds are the needs offered at start (not OnDemand).
+func StartNeeds(needs []Need) []Need {
+	var out []Need
+	for _, n := range needs {
+		if !n.OnDemand {
+			out = append(out, n)
+		}
+	}
+	return out
 }
 
 // Libs finds, installs and checks libraries.
