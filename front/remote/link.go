@@ -50,6 +50,9 @@ const (
 	KeySession = "session" // proto.SessionInfo: a session's state
 	KeyRemoved = "removed" // Removed: a session was dismissed
 	KeyGap     = "gap"     // Gap: replay could not cover what the head missed
+	// KeyReplay marks an Entry that came from an attach's or a resync's backlog rather than live
+	// (the game sent it while this head was not getting it); other entries carry no key.
+	KeyReplay = "replay"
 )
 
 // LinkConfig configures a Link.
@@ -125,6 +128,7 @@ type Link struct {
 	suspended bool
 	closed    bool
 	agreed    []string
+	focus     map[string]ScriptFocus // head.scripts per session (scripts.go)
 	retry     *time.Timer
 	backoff   time.Duration
 
@@ -249,6 +253,7 @@ func (l *Link) Connect(ctx context.Context) error {
 	l.c = c
 	l.backoff = 0
 	l.agreed = slices.Clone(w.Features)
+	clear(l.focus) // a new connection tells it again
 	l.info.Fingerprint, l.info.Server, l.info.DeviceID, l.info.HeadID, l.info.Role = l.cfg.Fingerprint, c.ServerName(), c.DeviceID(), w.ID, c.Role()
 	l.info.Features = l.agreed
 	if l.info.Features == nil {
@@ -451,6 +456,7 @@ func (l *Link) pump(c *wire.Client) {
 					p = *en.Msdp
 				}
 				if m, ok := l.entryMsg(e.Session, en.Seq(), p); ok {
+					m.Key = KeyReplay // replayed, not live: Local runs it for display effects only
 					ms = append(ms, m)
 				}
 			}
@@ -566,6 +572,8 @@ func (l *Link) ext(c *wire.Client, e wire.Ext) {
 		}
 	case TResync:
 		l.resync(c)
+	case TScripts:
+		l.scriptsIn(e.Raw)
 	case TDevtoolsRes, TDevtoolsEvt:
 		l.devtoolsIn(e.Raw)
 	case TPanels:
@@ -730,6 +738,30 @@ func (l *Link) SendSecret(session, text string) {
 			l.note(session, "not sent: "+err.Error())
 		}
 	})
+}
+
+// SendGMCP sends a GMCP message to a session's game (a script's sendGMCP): data is the message's
+// JSON ("" for none). It fails at once when input cannot go out or data is not JSON; the send
+// itself is queued like a line.
+func (l *Link) SendGMCP(session, pkg, data string) error {
+	if why := l.usable(session); why != "" {
+		return errors.New(why)
+	}
+	var v any
+	if data = strings.TrimSpace(data); data != "" {
+		if !json.Valid([]byte(data)) {
+			return fmt.Errorf("GMCP %s: the data is not JSON", pkg)
+		}
+		v = json.RawMessage(data)
+	}
+	l.queue(func(c *wire.Client) {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := c.SendGmcp(ctx, session, pkg, v); err != nil {
+			l.note(session, "GMCP not sent: "+err.Error())
+		}
+	})
+	return nil
 }
 
 // Input sends a head's input: a front end's head.Head can take Link.Input as its input function

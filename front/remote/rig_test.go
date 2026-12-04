@@ -38,6 +38,8 @@ type engine struct {
 	inputs   []head.Input
 	snap     ui.Snapshot
 	resyncs  int
+	// extra, if set, sees ext frames ext.head does not handle (gmcp.send in local_test.go)
+	extra func(p wire.Peer, t, reqID string, raw []byte) bool
 }
 
 type fsession struct {
@@ -197,7 +199,13 @@ func (e *engine) WelcomeExt(p wire.Peer) (map[string]any, []string) {
 	return nil, nil
 }
 func (e *engine) HandleExt(p wire.Peer, t, reqID string, raw []byte) (bool, error) {
-	return e.srv.HandleReq(p, t, reqID, raw)
+	if ok, err := e.srv.HandleReq(p, t, reqID, raw); ok || err != nil {
+		return ok, err
+	}
+	if e.extra != nil && e.extra(p, t, reqID, raw) {
+		return true, nil
+	}
+	return false, nil
 }
 
 // ---- the SWP server ----

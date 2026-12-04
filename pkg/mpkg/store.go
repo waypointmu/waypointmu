@@ -195,8 +195,17 @@ type diskIndex struct {
 }
 
 // SafeWorld is a world's folder name: lower case letters, digits, - _ and ., others as _ (the
-// same mapping wpmu uses for ~/.wpmu/mudlet/<world>).
+// same mapping wpmu uses for ~/.wpmu/mudlet/<world>). An attached world's key ("host:port @relay",
+// RelayWorld) is "@<relay>+<host>+<port>" (relayworld.go), apart from every plain name.
 func SafeWorld(world string) string {
+	if host, port, relay, ok := ParseRelayWorld(world); ok {
+		return safeRelayWorld(host, port, relay)
+	}
+	return safePart(world)
+}
+
+// safePart is SafeWorld's mapping of a plain name.
+func safePart(world string) string {
 	safe := strings.Map(func(r rune) rune {
 		switch {
 		case r >= 'a' && r <= 'z', r >= '0' && r <= '9', r == '-', r == '_', r == '.':

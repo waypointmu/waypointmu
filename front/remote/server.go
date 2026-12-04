@@ -31,8 +31,9 @@ type Head struct {
 	sound atomic.Bool // its display record says it plays sound (media.cue)
 
 	mu      sync.Mutex
-	display json.RawMessage // the last head.display, as received (Export)
-	view    string          // the last head.view session (Export)
+	display json.RawMessage        // the last head.display, as received (Export)
+	view    string                 // the last head.view session (Export)
+	focus   map[string]ScriptFocus // the last head.scripts sent, per session
 }
 
 // SetSound records whether the head's display plays sound (from its head.display).
@@ -213,6 +214,15 @@ type Server struct {
 	// /connect of that world would, and return the session the new connection is. It is called on
 	// a goroutine of its own and may wait for the engine. nil: the feature is not offered.
 	Reconnect func(p wire.Peer, session string) (proto.SessionInfo, error)
+	// Sessions lists the engine's session ids, on the loop; it serves feature scripts (head.scripts:
+	// whose automatic sends go out, scripts.go). nil: the feature is not offered.
+	Sessions func() []string
+	// Primary is a session's primary head (05 "Focus for scripts": the head whose size the game is
+	// told), on the loop; "" falls back to the hub's (head.Hub.Primary). nil: the hub's.
+	Primary func(session string) head.ID
+	// Locked is the head holding a session's takeover lock (05 "Takeover"), "" for none; nil: the
+	// engine has no locks.
+	Locked func(session string) head.ID
 
 	mu    sync.Mutex
 	peers map[uint64]*Head
@@ -249,6 +259,9 @@ func (s *Server) served() []string {
 	}
 	if s.Reconnect == nil { // the engine cannot reconnect a world for a display
 		f = slices.DeleteFunc(slices.Clone(f), func(x string) bool { return x == FeatSession })
+	}
+	if s.Sessions == nil { // no session list: whose automatic sends go out is not told
+		f = slices.DeleteFunc(slices.Clone(f), func(x string) bool { return x == FeatScripts })
 	}
 	return f
 }
@@ -288,6 +301,7 @@ func (s *Server) Welcome(p wire.Peer) (Welcome, bool) {
 		s.mu.Unlock()
 		if cur == r { // not gone already
 			_ = s.Hub().Attach(r, info)
+			s.scriptsNow()
 		}
 	})
 	return Welcome{V: Version, ServerV: Version, ID: string(id), Features: agreed, Limits: DefaultLimits}, true
@@ -312,6 +326,9 @@ func (s *Server) Left(p wire.Peer, reason string) {
 	}
 	s.Post(func() {
 		s.Hub().Detach(r.id, reason)
+		if s.Sessions != nil {
+			s.scriptsNow()
+		}
 	})
 }
 
@@ -384,6 +401,9 @@ func (s *Server) HandleReq(p wire.Peer, t, reqID string, raw []byte) (handled bo
 		s.Post(func() {
 			s.Hub().SetView(r.id, m.Session)
 			s.Hub().Input(head.Input{Head: r.id, Session: m.Session, Kind: head.Focus})
+			if s.Sessions != nil {
+				s.scriptsNow()
+			}
 		})
 		return true, nil
 	}

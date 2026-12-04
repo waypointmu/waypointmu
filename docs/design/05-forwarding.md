@@ -172,6 +172,30 @@ Every operation that would change anything (`install`, `enable`, `disable`, `rel
 the display's link role; the head side (`Link.Package`, `PackageUpload`) refuses them before sending.
 There is no way to push packages or code to a relay from a display.
 
+### Attached worlds' scripts run on the display: `Local` and ext.head `scripts` (built)
+
+25 5.3 (owner, 2026-12-04) supersedes "packages of an attached world are its host's" above: an
+attached world's packages and scripts run in the rendering client. front/remote `Local` is the
+Link's sink: it keeps each attached session's world key (`host:port @relay`, `mpkg.RelayWorld`;
+its folder is `@<relay>+<host>+<port>`, apart from every directly connected world), runs game
+lines, prompts and GMCP/MSDP entries through the client's own pipeline (`LocalRunner`: the one a
+direct connection uses) on the scripts' loop, and hands the front end's head what the scripts leave
+(gagged lines are not shown, substitutions and added lines are; echoes and the relay's notices pass
+unchanged). Entries from an attach's or a resync's backlog carry the key `replay` and run with
+`live` false: display effects only. Scripts' `send`/`sendGMCP` go to `Local.Send`/`SendGMCP`, which
+send over the link as the world's input; sends inside `Local.Typed` (the client's alias pass over
+what the user typed) and `SendTyped` always go out.
+
+Every other send is automatic and goes out only while this display holds the session's scripts
+focus. Feature `scripts`: the engine sends `head.scripts {session, auto, lock, by}` to each head
+when it changes (head attached or left, a `head.view`, or `Server.ScriptsChanged` from the engine
+on a NAWS or lock change). The focus is the takeover lock's holder (`Server.Locked`), else the
+primary head (`Server.Primary`, default `Hub.Primary`), else the first head of role operator or
+better, so one display alone runs its background worlds. `auto` says this head is it, `by` names
+it. On other displays automatic sends are dropped with one notice per session naming `by`;
+display-only work (gauges, maps, windows) runs everywhere. An engine without the feature (older,
+or no `Server.Sessions`) is treated as `auto` for every session, as before.
+
 ### Relays: what a typed line acts on, connecting there, reconnecting (built)
 
 People call an engine a display is attached to a **relay** (the WaypointMU Client's Relays dialog; wpmu's `/attach`). A world held by a relay runs its scripts there (R7), but the person typing in its tab sits at this computer, and some commands are plainly about this computer. The rule, kept in one table (`front/remote` `RouteTyped`, `LocalCommands`):

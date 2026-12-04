@@ -45,3 +45,20 @@ Security: `wss://` with the engine's certificate pinned by fingerprint (trust on
 stored: read `Info().Fingerprint`, confirm and keep it); plain `ws://` only to a loopback host and only
 with `InsecureLoopback`. The device key signs the challenge and never leaves the head; the pairing
 code is sent once. Passwords go with `SendSecret` (SWP `noEcho`: never recorded, echoed or logged).
+
+## Attached worlds' scripts run here (Local)
+
+```go
+x := remote.NewLocal(remote.LocalConfig{Relay: "Nexus", Sink: myHead, Runner: myPipeline,
+    Post: func(f func()) { loop.Post(src, f) }})
+l := remote.NewLink(remote.LinkConfig{..., Sink: x})
+x.SetLink(l)
+// the world's lua.Host: Send -> x.Send(world, text), SendGMCP -> x.SendGMCP(world, pkg, data)
+// typed input: x.Typed(world, func() { runAliases(world, text) }), then x.SendTyped(world, rest)
+```
+
+`Runner.Line(world, l, live)` and `Runner.Data(world, gmcpOrMsdp, live)` are the client's own
+direct-connection pipeline; the world is `mpkg.RelayWorld(host, port, relay)` ("host:port @relay"),
+also the key of its package activation on this computer. Automatic sends follow `head.scripts`
+(feature `scripts`): an engine serves it when `Server.Sessions` is set, with `Server.Primary` and
+`Server.Locked` for its NAWS head and takeover lock, and `Server.ScriptsChanged()` when they change.
