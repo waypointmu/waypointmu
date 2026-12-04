@@ -11,6 +11,7 @@ import (
 	"github.com/itsnotyoutoday/gtfparser"
 	"github.com/itsnotyoutoday/waypointmu/ledger"
 	"github.com/itsnotyoutoday/waypointmu/pkg"
+	"github.com/itsnotyoutoday/waypointmu/pkg/mpkg"
 )
 
 // clientNeeds are a client's needs as wpmu and the Client declare them: only tf-lib and cairn-tf
@@ -186,3 +187,6 @@ func TestStartNeeds(t *testing.T) {
 		t.Fatal(ids)
 	}
 }
+
+// The boot is the library store pkg/mpkg asks (Options.Libraries).
+var _ mpkg.Libraries = (*Boot)(nil)

@@ -50,6 +50,10 @@ func (c *Commands) Confirm(con Consent, answer func(bool)) {
 	for _, l := range con.Lines {
 		c.say(con.World, "%   "+l)
 	}
+	if con.Yes != "" || con.No != "" {
+		c.say(con.World, "% Type /package yes: "+con.Yes+"; or /package no: "+con.No+".")
+		return
+	}
 	c.say(con.World, "% Type /package yes to go ahead, or /package no.")
 }
 

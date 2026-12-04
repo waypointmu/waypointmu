@@ -17,7 +17,7 @@ keeps its own licence and can be updated without a new release of the clients.
 | cairn-tf | WaypointMU's own TF library: the start-up of both clients ([[How the clients start]]) and wpmu's panel keys | GPL-3.0-or-later (WaypointMU's) |
 | tf-lib | TinyFugue's standard library: the `.tf` files that define many everyday commands (`/alias`, `/tick`, `/grep`, the world shortcuts, the key bindings...) | TinyFugue's own licence, the GNU GPL |
 | cmcp-0.2 | the CMCP console client that draws a game's ship consoles: [[CMCP console protocol]] | GPL-3.0-or-later (WaypointMU's) |
-| wpmu-ui | `wpmu.ui`, the toolkit JavaScript scripts and the cmcp-0.2 consoles draw their windows and widgets with | GPL-3.0-or-later (WaypointMU's) |
+| wpmu-ui | `wpmu.ui`, the toolkit your JavaScript scripts draw their windows and widgets with | GPL-3.0-or-later (WaypointMU's) |
 | mudlet-lua | Mudlet's Lua library, for worlds that run Mudlet scripts: [[Mudlet compatibility]] | Mudlet's, the GNU GPL version 2 or later (a few files MIT) |
 
 tf-lib and mudlet-lua are the original projects' files, unchanged, with their own copyright notices: see
@@ -25,17 +25,34 @@ tf-lib and mudlet-lua are the original projects' files, unchanged, with their ow
 
 ## The first run
 
-When a library is missing, the client offers to download it the first time it starts. It lists each library with its version, size,
-licence and the address it comes from, and asks before it downloads anything. This is a notice and your consent to the download, not
-a licence agreement: you do not have to accept any terms to run the program.
+At start the client asks only for what it needs to start: cairn-tf, the library the start-up is written in, and tf-lib. The others
+are asked for when something first needs them (below). Each question lists the library with its version, size, licence and the
+address it comes from, and nothing is downloaded before you say yes. This is a notice and your consent to the download, not a
+licence agreement: you do not have to accept any terms to run the program.
 
-First comes cairn-tf, the library the start-up is written in:
+First comes cairn-tf:
 
 * wpmu asks in the terminal, before its screen opens: `Download now? [Y/n]`.
 * The WaypointMU Client shows its **Libraries** dialog: **Download** or **Not now**.
 
-cairn-tf then asks about the others from inside the client: wpmu with a line answered by one key (`y`, `n`, Enter), the WaypointMU
+cairn-tf then asks about tf-lib from inside the client: wpmu with a line answered by one key (`y`, `n`, Enter), the WaypointMU
 Client with a dialog.
+
+## When a feature first needs a library
+
+| library | asked for when |
+|---|---|
+| cmcp-0.2 | a game first offers CMCP 0.2 screens. Until it is installed the game still works: in wpmu its built-in console screens, in the WaypointMU Client plain text |
+| wpmu-ui | JavaScript first runs (`/js`, `/loadjs`, a JavaScript package). Until it is installed, `wpmu.ui` has only its basic parts |
+| mudlet-lua | you install a Mudlet package (a `.mpackage`, `.zip` or `.xml` file, or one from Mudlet's repository). The client asks which Lua library the package should run on: **Mudlet's own** (the download, with its size and licence; recommended for Mudlet packages) or **WaypointMU's own** (cairn and mudlet-compat). While WaypointMU's own cannot run Mudlet packages yet, the question says so; a package set to it stays installed and waits. The choice is kept with the package, for every world it runs in. A world whose packages need Mudlet's library and do not have it asks again when it loads |
+
+A no is remembered like the others (`/lib install <id>` downloads it later; `/lib decide <id> ask` lets the client ask again).
+
+## Headless and without a terminal
+
+`wpmu --headless` asks nothing. It needs tf-lib before it starts (`wpmu --fetch-libs --yes` downloads it); the libraries above are
+never downloaded by a headless run: the feature that wanted one falls back as below and names the library once, with the command
+that installs it. A Mudlet package installed there is set to Mudlet's library, the recommendation, without downloading it.
 
 Every library is signed. Before one is installed, its signature is checked against the WaypointMU registry and its SHA-256 checksum
 against the one the registry lists; a library that fails either check is not installed. Libraries go into `libs/` in the data folder
@@ -54,7 +71,7 @@ Once a day the clients also look, in the background, for newer versions within t
 | client | how |
 |---|---|
 | either client | type `/lib install <id>`, or `/lib offer missing` to see them first ([[/lib]]) |
-| wpmu | from a shell: `wpmu --fetch-libs` (add `--yes` to skip the question, for scripts and headless use) |
+| wpmu | from a shell: `wpmu --fetch-libs` for what it needs to start, `wpmu --fetch-libs <id>...` or `--all` for others (add `--yes` to skip the question, for scripts and headless use) |
 | the WaypointMU Client | **Tools > Libraries**, or type [[/fetch_libs]] |
 
 `wpmu --libs` lists each library wpmu needs and the folder it is used from, or why it cannot be used.
@@ -77,7 +94,7 @@ install it, the old one is not used. A no is remembered for that range of versio
 | cairn-tf | the client starts in TinyFugue's order (tf-lib, your startup files, the world file), without the panel keys, and asks about no other library: use `/lib` or `--fetch-libs` |
 | tf-lib | the client starts and says that TinyFugue compatibility is limited. The language and all built-in commands work; the commands the library defines (`/alias`, `/tick`, `/grep`, `/addtiny` and the rest of the Library section) and its key bindings are missing |
 | cmcp-0.2 | games that draw CMCP consoles stay text only in the WaypointMU Client; wpmu uses its own built-in console screens instead and says so in one line |
-| wpmu-ui | JavaScript has no `wpmu.ui`, so the cmcp-0.2 consoles and JavaScript windows are not drawn |
+| wpmu-ui | JavaScript has no `wpmu.ui` classes, so JavaScript windows are not drawn (the cmcp-0.2 consoles do not need it) |
 | mudlet-lua | Mudlet compatibility stays off: a world set to Mudlet mode says so once and its Lua runs as ordinary WaypointMU Lua |
 
 ## Using a copy somewhere else

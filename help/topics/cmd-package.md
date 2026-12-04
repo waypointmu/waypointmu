@@ -26,7 +26,7 @@ Install packages into your package library and choose where they run: in one wor
 /package uninstall name [-k] [here|everywhere]
 /package scope name [global|world]
 /package autoadd name [off|all|types] [-x|-i world]
-/package needs name [-w world] [module=impl|mudlet|isolate|reset]
+/package needs name [-w world] [module=impl|mudlet|wpmu|isolate|reset]
 /package grants [name]
 /package grant|revoke name capability
 /package enable|disable|reload name
@@ -57,7 +57,7 @@ A package is installed once into your **library** and runs where you **activate*
 | `uninstall` | Take a package out of the world. If other worlds also run it you are asked: `here` (this world only) or `everywhere` (every world and your library; `-k` keeps each world's data). Also `remove`, `rm`. |
 | `scope` | Show or change whether a package runs in worlds or client-wide. |
 | `autoadd` | A rule that adds the package to worlds for you: `all`, or game types such as `mush` or `pennmush,cobramush`. `-x world` keeps a world out of the rule, `-i` lets it back in. `off` removes the rule. |
-| `needs` | Show or change which library modules the package uses: `Geyser=mudlet`, `mudlet` (Mudlet's own library for everything), `isolate`, or `reset`. `-w` changes one world only. |
+| `needs` | Show or change which library modules the package uses: `Geyser=mudlet`, `mudlet` (Mudlet's own library for everything), `wpmu` (WaypointMU's own libraries for everything; a Mudlet package asks which when it is installed, see [[Libraries]]), `isolate`, or `reset`. `-w` changes one world only. |
 | `grants`, `grant`, `revoke` | List, give or take back a package's access to a folder outside its own (`fs:read:` or `fs:write:`). |
 | `enable`, `disable`, `reload` | The older spellings of `-e` and `-d`, and running a package again from its files. |
 | `yes`, `no`, `here`, `everywhere` | Answer the question a command is waiting on. |

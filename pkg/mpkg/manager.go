@@ -53,6 +53,11 @@ type Consent struct {
 	Size   int64
 	// Offer is set for a game's Client.GUI offer.
 	Offer bool
+	// Question is what is asked when it is not an install ("" an install; QuestionLuaLibrary).
+	Question string
+	// Yes and No say what each answer does when it is not "install" and "don't install"
+	// (QuestionLuaLibrary: Mudlet's library, WaypointMU's own).
+	Yes, No string
 }
 
 // Asker shows a Consent and answers on the loop, once.
@@ -87,6 +92,10 @@ type Options struct {
 	// chose native Lua for that world. It reports whether the world runs Mudlet mode now. nil: the
 	// package waits until the player turns Mudlet mode on.
 	MudletMode func(world string) bool
+	// Libraries is the client's script libraries (lualib.go): installing a Mudlet package asks
+	// which Lua library it runs on and fetches Mudlet's with consent; EnsureLua offers it when a
+	// world needs it. nil: not asked; every Mudlet package runs on Mudlet's library when present.
+	Libraries Libraries
 	// Registry: the WaypointMU registry for .wpk packages (defaults: pkg's).
 	RegistryURL  string
 	RegistryKeys []pkg.Key
@@ -199,17 +208,10 @@ func (m *Manager) Get(world, name string) (Record, bool) {
 	return Record{}, false
 }
 
-// WantsMudlet reports whether a world has a Mudlet package installed (enabled or not): its Lua
-// runs Mudlet mode unless the player chose native for it (Options.MudletMode, and the clients'
-// lua_mode default).
-func (m *Manager) WantsMudlet(world string) bool {
-	for _, r := range m.index(world).Packages {
-		if r.Kind == KindMudlet {
-			return true
-		}
-	}
-	return false
-}
+// WantsMudlet reports whether a world has a Mudlet package installed (enabled or not) that runs on
+// Mudlet's Lua library (LuaLibrary: chosen, or undecided): its Lua runs Mudlet mode unless the
+// player chose native for it (Options.MudletMode, and the clients' lua_mode default).
+func (m *Manager) WantsMudlet(world string) bool { return m.LuaLibrary(world) == LuaMudlet }
 
 // toMudlet asks the client to run world's Lua in Mudlet mode (Options.MudletMode) when t does not
 // run it, and returns the world's target afterwards.
@@ -719,6 +721,32 @@ func (m *Manager) finishMudlet(q Request, source string, b blob, a *Archive, lv 
 	// starts now loads the other enabled packages (Attach) and this one runs as installed below
 	rec.Enabled = false
 	ix.put(rec)
+	// which Lua library it runs on, asked once per package (lualib.go); Mudlet's is fetched now
+	// when chosen, so the world can switch to it below
+	m.chooseLua(q, rec, func(note string) {
+		if note != "" {
+			msg += " " + note
+		}
+		m.finishMudlet2(q, a, lv, old, t, dir, backup, rec, msg, done)
+	})
+}
+
+func (m *Manager) finishMudlet2(q Request, a *Archive, lv LibVersion, old *Record, t Target, dir, backup string, rec *Record, msg string, done Done) {
+	world := q.World
+	ix := m.index(world)
+	if _, unverified := CleanRoom(); len(unverified) > 0 && m.PackageLua(*rec) == LuaWPMU && (t == nil || !t.Mudlet()) {
+		// our own library cannot run it yet (lualib.go): installed and enabled, waiting
+		rec.Enabled = true
+		if err := m.save(world); err != nil {
+			m.logf(world, "%% packages: saving the list: %v", err)
+		}
+		if old != nil && old.LibKey != lv.Key {
+			m.gcVersion(old.Name, old.LibKey)
+		}
+		_ = os.RemoveAll(backup)
+		done.call(msg+fmt.Sprintf(" It runs on WaypointMU's own libraries, which cannot run it yet (%s are not yet verified), so it waits; /package needs %s mudlet runs it on Mudlet's library.", strings.Join(unverified, ", "), rec.Name), nil)
+		return
+	}
 	if t == nil || !t.Mudlet() {
 		if t = m.toMudlet(world, t); t != nil && t.Mudlet() {
 			msg += fmt.Sprintf(" %s now runs Mudlet mode (lua_mode=mudlet) for it.", world)

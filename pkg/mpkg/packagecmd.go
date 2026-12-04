@@ -900,7 +900,8 @@ func (c *Commands) order(from, world string, pos []string, done Done) {
 
 // NeedsOverride is the override /package needs and pkg.req needs write (16 2.5, 25 4.1):
 // a module's implementation (wpmu, mudlet, any, mudlet|wpmu, optionally @<range>) per Lua module,
-// or a mode for every module: "mudlet" (Mudlet's own library for this package) or "isolate" (its
+// or a mode for every module: "mudlet" (Mudlet's own library for this package), "wpmu"
+// (WaypointMU's own, cairn and mudlet-compat; lualib.go) or "isolate" (its
 // own copy of every module, shared with no other package).
 type NeedsOverride struct {
 	Mode string            `json:"mode,omitempty"`
@@ -945,7 +946,7 @@ func ApplyNeeds(old json.RawMessage, args []string) (json.RawMessage, error) {
 		switch l := strings.ToLower(a); {
 		case l == "reset":
 			n = NeedsOverride{}
-		case l == "mudlet" || l == "isolate":
+		case l == LuaMudlet || l == LuaWPMU || l == "isolate":
 			n.Mode = l
 		case strings.Contains(a, "="):
 			k, v, _ := strings.Cut(a, "=")
@@ -965,7 +966,7 @@ func ApplyNeeds(old json.RawMessage, args []string) (json.RawMessage, error) {
 			}
 			n.Lua[k] = v
 		default:
-			return nil, fmt.Errorf("%q: give <module>=<implementation>, mudlet, isolate or reset", a)
+			return nil, fmt.Errorf("%q: give <module>=<implementation>, mudlet, wpmu, isolate or reset", a)
 		}
 	}
 	if n.Mode == "" && len(n.Lua) == 0 {

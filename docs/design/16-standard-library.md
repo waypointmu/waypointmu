@@ -551,6 +551,9 @@ packages' needs** into one load order.
    while `Geyser` is verified only against 5.1.2) gets Mudlet's real module for that module
    automatically. An empty intersection is a conflict. When Mudlet's real module is chosen and the
    `mudlet-lua` library is not installed, the package manager offers to download it (R6 consent).
+   mudlet-lua is never offered at start: it is an on-demand library, asked for when a Mudlet
+   package is installed (which library it runs on, Mudlet's recommended) or a world that needs it
+   loads (25 4.5).
 4. **Cross-module check**: some implementation pairs are known not to work together (Mudlet's real
    modules call each other's internals in places). `mudlet-compat` ships a small compatibility table,
    tested by running Mudlet's specs on each mixed pair; a resolution that hits a refused pair is a

@@ -620,6 +620,65 @@ resolved to in the selected world (module and implementation, or file), the merg
 world's load order, and the `require_path`; `/package info` and `/package needs <pkg>` print the
 same (6.1).
 
+### 4.5 Libraries on demand (owner, 2026-12-04; implemented)
+
+Script libraries (R6: never in a binary, verified by registry signature and sha256, installed only
+with consent; 11 "Libraries") are split in two by `pkg.Need.OnDemand`:
+
+| Library | Kind | Asked for |
+|---|---|---|
+| `cairn-tf` | start | the first start (wpmu before its screen, the Client's Libraries dialog) |
+| `tf-lib` | start | at start, by cairn-tf (`lib_missing()`, `/lib offer missing`) |
+| `cmcp-0.2` | on demand | when a game first offers CMCP 0.2 (or a world with CMCP on connects); until then CMCP games work without it (wpmu's built-in screens, plain text in the Client) |
+| `wpmu-ui` | on demand | when JavaScript first runs (`/js`, `/loadjs`, a JS package): it is the `wpmu.ui` class library over the engine's primitives. The cmcp-0.2 presentation uses only `wpmu.ui._raw`, so it does not need it, and nothing in either client's core needs it at every start |
+| `mudlet-lua` | on demand | when a Mudlet package is installed and chooses it (below), or a world whose packages need it loads without it |
+
+**Start.** lang/tf/boot offers start needs only: `lib_missing()` and `/lib offer missing` leave
+on-demand libraries out, so cairn-tf's unchanged entry point asks about tf-lib alone. `/lib list`
+still lists every library (an on-demand one that is missing shows "offered when first needed"),
+the daily update check covers the installed ones, and `/lib install <id>` installs any. The old
+first-run "not now" file (`libs.declined`) migrates as a decline of the start needs only.
+
+**On demand.** A feature asks `boot.Offer(id, why, done)`: usable already, `ok`; declined in the
+ledger, `declined` (named once per session with `/lib install <id>`); otherwise one question,
+"<why> Download <id> now?", with the version, size, licence and source, shared by concurrent asks.
+Yes installs (`boot.Fetch`: verified, recorded in `libs.lock` and the ledger, `Host.Installed`), no
+records the decline in the shared ledger. Offline: `offline`, asked again the next time it is needed.
+
+**Mudlet packages: which Lua library (16 2.5, 2.6, 4.1 above).** Installing a Mudlet package
+(`.mpackage`, `.zip`, `.xml`, Mudlet's repository, a game's offer once accepted) asks, after the
+install consent, which library it runs on (pkg/mpkg `lualib.go`, `Consent.Question` =
+`lua-library`):
+
+> The package "X" was written for Mudlet. Which Lua library should it run on?
+> Mudlet's library: Use Mudlet's own Lua library (download mudlet-lua 5.1.2, 289 KiB, GPL-2.0;
+> recommended for Mudlet packages).
+> WaypointMU's own: Use WaypointMU's own libraries (cairn and mudlet-compat). It cannot run this
+> package yet: 13 of Mudlet's 13 library modules (...) are not yet verified against Mudlet 5.1.2,
+> so the package stays installed but does not run until you switch it to Mudlet's library
+> (/package needs X mudlet).
+
+The honesty line comes from the compatibility table (16 2.9; `mpkg.VerifiedModules`, empty until
+16 P4/P5/P9 mark modules ✅). The answer is stored as the package's needs in its **library entry**
+(`{"mode":"mudlet"}` or `{"mode":"wpmu"}`, the `mode` of phase D's `NeedsOverride`, which now
+takes `wpmu` as well), so it holds in every world and across upgrades; a world override
+(`index.json`) still wins, and `/package needs <pkg> mudlet|wpmu` changes it later. Choosing
+Mudlet's library is the consent to download it (the question names it, its size and licence), so
+it is fetched then. A second Mudlet package in a world whose others run on Mudlet's library joins
+them without a question (one shared Lua state). Until the resolver (16 P3) chooses per module,
+`LuaLibrary(world)` decides the world's state: Mudlet's when any Mudlet package runs on it (chosen,
+or undecided, the default while nothing of ours is verified), native when every one chose ours;
+`WantsMudlet` follows it. `EnsureLua(world)` offers mudlet-lua (boot.Offer) when the world needs it
+and it is missing: the client calls it where it used to say "mudlet-lua is not installed".
+
+**Without a person** (wpmu `--headless`, no terminal; `boot.Config.Interactive` false): nothing is
+asked and nothing on demand is downloaded. Start needs keep the existing policy (headless wpmu
+refuses to start without tf-lib and names `wpmu --fetch-libs --yes`; `/lib offer` reports
+"skipped"). `boot.Offer` answers `deferred` and names the library once per session with the
+command that installs it; the feature falls back. A Mudlet package installed with no one to ask
+(no display asked for it, no asker) records the recommendation, Mudlet's library, without
+downloading it. On a relay the questions are the relay's own (5.3: its packages are managed there).
+
 ---
 
 ## 5. UI
