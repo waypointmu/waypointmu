@@ -15,6 +15,7 @@ import (
 type Commands struct {
 	m       *Manager
 	pending map[string]*pending // world -> the question waiting for an answer
+	choice  map[string]*choice  // world -> an uninstall waiting for "here" or "everywhere" (D8)
 }
 
 type pending struct {
@@ -25,7 +26,7 @@ type pending struct {
 // Commands returns the manager's command set.
 func (m *Manager) Commands() *Commands {
 	if m.cmds == nil {
-		m.cmds = &Commands{m: m, pending: map[string]*pending{}}
+		m.cmds = &Commands{m: m, pending: map[string]*pending{}, choice: map[string]*choice{}}
 	}
 	return m.cmds
 }
@@ -33,7 +34,7 @@ func (m *Manager) Commands() *Commands {
 func (c *Commands) say(world, s string) { c.m.logf(world, "%s", s) }
 
 // PackageUsage is /package's help line.
-const PackageUsage = "% /package list | install <repo-name|file|url> | link <folder|file> | enable|disable|reload|uninstall|info <name> | update [name] | grant|revoke <name> <fs:read:path|fs:write:path> | yes | no"
+const PackageUsage = "% /package [list] [-w <world> | -g | -l] | [-w <world>] -e|-d <pkg> | -g -e|-d <pkg> | -g -x|-i <world> <pkg> | install <name|file|url> [-w <world> | -g | -n] | link <folder|file> [-w <world> | -g] | order <pkg> <n|first|last|before <p>|after <p>> | info <pkg> | update [<pkg>] | pin <pkg> [<version>|off] | rollback <pkg> | suspend|resume <pkg> | uninstall <pkg> [-k] [here|everywhere] | scope <pkg> global|world | needs <pkg> [...] | grants [<pkg>] | grant|revoke <pkg> <capability> | settings <pkg> | autoadd <pkg> [off|all|<type>,...] | enable|disable|reload <pkg> | yes | no"
 
 // Confirm implements Asker as a text prompt.
 func (c *Commands) Confirm(con Consent, answer func(bool)) {
@@ -49,7 +50,7 @@ func (c *Commands) Confirm(con Consent, answer func(bool)) {
 	for _, l := range con.Lines {
 		c.say(con.World, "%   "+l)
 	}
-	c.say(con.World, "% Type /package yes to install it, or /package no.")
+	c.say(con.World, "% Type /package yes to go ahead, or /package no.")
 }
 
 // Pending reports the question waiting in a world, if any.
@@ -105,144 +106,7 @@ func unquote(s string) string {
 	return s
 }
 
-// Package runs "/package <args>" for world.
-func (c *Commands) Package(world, args string) {
-	sub, rest := splitName(args)
-	if world == "" && sub != "" && sub != "help" {
-		c.say("", "% /package works on a world: run it in a world's window (packages are per world).")
-		return
-	}
-	done := c.report(world)
-	switch strings.ToLower(sub) {
-	case "", "list", "ls":
-		c.list(world)
-	case "install", "add":
-		if rest == "" {
-			c.say(world, PackageUsage)
-			return
-		}
-		c.m.Install(Request{World: world, Arg: unquote(rest)}, done)
-	case "link":
-		if rest == "" {
-			c.say(world, PackageUsage)
-			return
-		}
-		c.m.Link(world, unquote(rest), done)
-	case "enable":
-		done(c.m.Enable(world, unquote(rest)))
-	case "disable":
-		done(c.m.Disable(world, unquote(rest)))
-	case "reload":
-		done(c.m.Reload(world, unquote(rest)))
-	case "uninstall", "remove", "rm":
-		c.m.Uninstall(world, unquote(rest), done)
-	case "info":
-		c.info(world, unquote(rest))
-	case "update", "upgrade":
-		c.m.Update(world, unquote(rest), done)
-	case "grant", "revoke":
-		name, cp := splitName(rest)
-		if name == "" || cp == "" {
-			c.say(world, PackageUsage)
-			return
-		}
-		if strings.EqualFold(sub, "grant") {
-			done(c.m.Grant(world, name, cp))
-		} else {
-			done(c.m.Revoke(world, name, cp))
-		}
-	case "yes", "y":
-		if !c.Answer(world, true) {
-			c.say(world, "% Nothing is waiting for an answer.")
-		}
-	case "no", "n":
-		if !c.Answer(world, false) {
-			c.say(world, "% Nothing is waiting for an answer.")
-		}
-	default:
-		c.say(world, PackageUsage)
-	}
-}
-
-func (c *Commands) list(world string) {
-	recs := c.m.List(world)
-	if len(recs) == 0 {
-		c.say(world, "% No packages in "+world+". /package install <name|file|url>, /mudletrepo to browse Mudlet's repository.")
-		return
-	}
-	c.say(world, fmt.Sprintf("%% Packages in %s:", world))
-	for _, r := range recs {
-		state := "enabled"
-		if !r.Enabled {
-			state = "disabled"
-		} else if !c.m.isLoaded(world, r.Name) {
-			state = "enabled, not running"
-		}
-		how := r.Origin
-		if r.Linked {
-			how = "linked " + r.Path
-		}
-		c.say(world, fmt.Sprintf("%%   %-24s %-8s %-7s %s (%s)", r.Name, nz(r.Version, "-"), r.Kind, state, how))
-	}
-}
-
-func (c *Commands) info(world, name string) {
-	if name == "" {
-		c.say(world, PackageUsage)
-		return
-	}
-	r, ok := c.m.Get(world, name)
-	if !ok {
-		left := ownedText(c.m.Owned(world, name))
-		c.say(world, fmt.Sprintf("%% %s is not installed in %s.%s", name, world, left))
-		return
-	}
-	c.say(world, fmt.Sprintf("%% %s (%s package)", r.Name, r.Kind))
-	add := func(k, v string) {
-		if strings.TrimSpace(v) != "" {
-			c.say(world, fmt.Sprintf("%%   %-10s %s", k+":", v))
-		}
-	}
-	add("title", firstLine(r.Info["title"]))
-	add("version", r.Version)
-	add("author", firstLine(r.Info["author"]))
-	add("from", r.Origin+" "+r.Source)
-	add("folder", r.Path)
-	add("sha256", r.SHA256)
-	add("signed by", r.Signer)
-	if r.Kind == KindMudlet && r.Signer == "" {
-		add("trust", "unsigned (Mudlet packages carry no signature)")
-	}
-	state := "enabled"
-	if !r.Enabled {
-		state = "disabled"
-	}
-	add("state", state)
-	add("installed", r.Installed.Format("2006-01-02 15:04"))
-	add("grants", strings.Join(r.Grants, ", "))
-	add("depends", r.Info["dependencies"])
-	if r.Origin == OriginRepo {
-		add("page", SiteURL(r.Name))
-	}
-	owned := c.m.Owned(world, r.Name)
-	var parts []string
-	for _, k := range sortedKeys(owned) {
-		if owned[k] > 0 {
-			parts = append(parts, fmt.Sprintf("%d %s", owned[k], k))
-		}
-	}
-	add("running", strings.Join(parts, ", "))
-	if d := strings.TrimSpace(r.Info["description"]); d != "" {
-		c.say(world, "%   description:")
-		for i, l := range strings.Split(d, "\n") {
-			if i >= 12 {
-				c.say(world, "%     ...")
-				break
-			}
-			c.say(world, "%     "+l)
-		}
-	}
-}
+// Package, its parser and its subcommands are in packagecmd.go.
 
 // MudletRepoUsage is /mudletrepo's help line.
 const MudletRepoUsage = "% /mudletrepo [list] | search <words> | info <name> | install <name> | refresh"

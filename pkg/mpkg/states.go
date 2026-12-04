@@ -173,6 +173,9 @@ func (m *Manager) AutoAddFor(world, gameType string) []string {
 	return out
 }
 
+// GameType is a world's game type as the client reports it ("" unknown).
+func (m *Manager) GameType(world string) string { return m.gameType(world) }
+
 func (m *Manager) gameType(world string) string {
 	if m.o.GameType == nil {
 		return ""
