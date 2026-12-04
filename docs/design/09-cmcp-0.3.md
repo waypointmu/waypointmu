@@ -94,6 +94,17 @@ Surfaces wpmu announces: `screen, panel` today; `screen, panel, dock, overlay` o
 
 `Hello.scripts` is new: `api` is the JS API version the client offers (part 4.3), `lang` is always `["js"]` in 0.3, `max_pkg` the largest archive it accepts, `cache` the script packages it already holds (at most 16). `render` describes the richest attached head, as in 0.2 4.5; a headless wpmu with no heads still runs packages, so the server **MUST NOT** withhold script packages because `render` is absent.
 
+### The host and its displays
+
+A host (wpmu with `squatter=on`, or `wpmu --headless`) negotiates for the displays attached to it, exactly as 0.2 part 4.5 now describes as built (05, "What the game sees"): `kind:"squatter"`, `render`, `widgets`, `audio`, `themes` and `input` the union of the displays (richest render class wins), `peers` one entry per display with the host's own terminal as `local`, a re-Hello on every attach and detach (and only when the announcement changed), and with no display attached the class `%headless_display` names (default `gui`), so the game sends full content before the first display arrives. The engine's CMCP core (`cmcp.HostConfig`, `Session.SetConfig`) computes it; wpmu feeds it the hub's heads. Script packages and the cmcp-0.2 extension run on the host; displays get the widget trees and degrade them per 0.2 part 11.4.
+
+Two **proposals** for 0.3, both additive and neither sent yet (cmcp `spec/V2-ALIGNMENT.md` part 6):
+
+| Proposal | What | Why |
+|---|---|---|
+| Per-display notes in `Hello.peers` | a peer entry may add `render` `{kind, surfaces}`, `audio` `{play}`, `size` `{cols, rows}` (rounded to tens), `reader`, `primary` | the union says *some* display can draw a viewscreen; the notes say which, so a game can send a big viewscreen only when a GUI is present, or a text summary when a screen-reader display is attached. Hints for presentation only, never identity: ids stay opaque |
+| `Cobra.Peers {rev, peers[]}` | client to server, no answer, only when the server listed `peers` in `Welcome.features`; sent instead of a re-Hello when **only** `peers` changed; at most one a second | a phone attaching and detaching should not cost a full Welcome with the command catalogue. When the union changes, the host still re-Hellos |
+
 ## 3. The script package
 
 ### Archive
@@ -538,6 +549,7 @@ Every 0.2 message keeps its fields and rules. Listed: what 0.3 adds or changes. 
 | `Core.Supports.Set` | C->S | token `Cobra 0.3`; may be listed with `Cobra 0.2` (servers also accept the old `Cobra 2`) |
 | `Cobra.Server` | S->C | `proto` is an array of edition strings, with integer `2` meaning 0.2: `["0.3",2]` |
 | `Cobra.Hello` | C->S | `proto` `"0.3"`; new `scripts` `{api, lang, max_pkg, cache[{id,version,sha256}]}`; `render` describes the richest attached head and may be absent while packages still run |
+| `Cobra.Hello.peers` | C->S | proposed: each entry may add `render`, `audio`, `size`, `reader`, `primary` ("The host and its displays") |
 | `Cobra.Welcome` | S->C | `proto` `"0.3"`; `packs` entries of `kind:"script"` with `start` `auto\|context` and `needs {proto, api}`; `layout` kind not used |
 | `Cobra.Layout` | S->C | `layout` names a view `<package>/<view>` |
 | definition `contextTypes` | content | `view` replaces the layout reference |
@@ -551,6 +563,7 @@ Every 0.2 message keeps its fields and rules. Listed: what 0.3 adds or changes. 
 | `Cobra.Pkg.State` | C->S | `id`, `version`, `sha256`, `state` `loaded\|started\|stopped\|failed\|refused\|disabled`, `reason`, `text?` | sent on every change. Reasons: `user`, `overrun`, `error`, `upgrade`, `rolled_back`, `hash_mismatch`, `needs`, `limits`, `signature`, `policy` (JS packages switched off). Lets the game fall back to text |
 | `Cobra.Pkg.Error` | C->S | `id`, `version`, `message`, `stack[{file,line,col,fn}]`, `count`, `t` | only if the player allows; package paths only; one per distinct message per 10 s |
 | `Cobra.Pkg.Msg` | both | `id` (package), `type`, `data` | a private channel between a game and its own package, outside the data plane: one-off replies, bulk data on request. 64 KiB, 20 a second each way; unknown package ids ignored |
+| `Cobra.Peers` | C->S | `rev`, `peers` [as `Hello.peers`] | proposed: only when `Welcome.features` lists `peers`; replaces a re-Hello when only the displays changed; no answer; at most 1 a second |
 | `Cobra.Pkg.Stop` | S->C | `id`, `reason` | the game asks the client to stop a package (e.g. before announcing a fix); the client stops it with reason `server` and answers `Cobra.Pkg.State` |
 
 ### New error codes

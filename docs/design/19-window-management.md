@@ -754,9 +754,10 @@ motion (04 rule 6) makes docking and float moves instant.
 
 | Topic | Rule |
 |---|---|
-| Where layouts live | with the **head**, not the engine: a WaypointMU Client attached to `wpmu --headless` keeps the layout in its own `~/.wpmu/panel-layouts/<world@host>.json` and `state.json`; a headless engine has none |
-| How the engine learns it | new ext.head feature `wm`: `wm.profile` (head → engine at attach and on profile switch: the placement list), `wm.place` (head → engine: one panel's new placement), `wm.focus` (head → engine: focus moved), `wm.arrange` (engine → head: that head's resolved arrangement, the existing per-head Layout). `wm.Arrange(head)` applies that head's profile |
+| Where layouts live | (revised 2026-12-03, owner design D) on the **host**, per display per world, keyed by the display's identity (its paired device id): the host's `panel-layouts/<world>.json` gets one front key per display, `head:<device>`, beside `tui` and `gui`. The display needs no store of its own for remote worlds, a terminal display gets persistence too, and the same device finds its layout again on its next attach |
+| How the engine learns it | ext.head feature `wm` (05, "Window management over the link"): `wm.place` (head → engine: the user's move), `wm.focus` (head → engine: focus moved), `wm.nav` (head → engine: a `/winnav` step resolved on the host for that head), `head.layout` (engine → head: that head's resolved arrangement) and `wm.panels` (engine → head: the panel list with states, badges, attention and the head's focus). `wm.Arrange(head)` applies that head's profile. `wm.profile` (a display sending its own saved list) was dropped: the host keeps the profile |
 | Focus | per head; scripts' `panel.focus` events carry the head id; `requestFocus()` targets the session's primary head (the NAWS head, 05) |
+| Keys | a display that handles `^X` itself moves its own ring and reports it; a window key that arrives as `head.key` acts on that head's layout, never the host terminal's |
 | Proposals, attention | shared model: every head sees them and resolves them against its own profile |
 | Roles | a viewer may change its own layout and focus (presentation only) but cannot close or hide for others; hiding is per head anyway; layout changes never need the session lock |
 | Old peers (no `wm` feature) | get the proposal-only arrangement |

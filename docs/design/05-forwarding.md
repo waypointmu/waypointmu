@@ -92,6 +92,65 @@ Kept from today's `squatter_naws`, generalised to heads. The local terminal is n
 - No candidates: keep the last size sent; a brand-new session uses 80x24.
 - Clamp 10..1000, 300 ms debounce, viewers excluded, unchanged sizes not re-sent: all as today.
 
+## What the game sees: one host, many displays
+
+The host (wpmu with `squatter=on`, or `wpmu --headless`) holds the single game connection, so the game only ever sees the host. If the host described itself as its own terminal, a GUI attached on the far side would get a terminal's content. So the host describes **the displays it serves**, through both of the game's channels: CMCP's `Cobra.Hello` (renegotiable) and telnet's one-shot TTYPE/MTTS (fixed at connect). Plain GMCP needs nothing: it is consumed on the host by scripts and packages, and the displays get the results (raw GMCP still reaches each display's DevTools as SWP `gmcp` entries).
+
+### CMCP: the union of the displays (built)
+
+The CMCP core and the game's presentation (the cmcp-0.2 extension, 0.3 script packages) stay on the host; displays receive widget trees and each draws or degrades them by its own capabilities and the levels of CMCP 0.2 part 11.4. The host's `Cobra.Hello` follows CMCP 0.2 part 4.5 as built here (`cmcp.HostConfig`, `Session.SetConfig`):
+
+| Hello | From |
+|---|---|
+| `client.kind` | `squatter` whenever the host serves displays or is configured to (headless, or `squatter=on`); a plain wpmu stays `tty` |
+| `render` | the richest display present, the host's own terminal included: `gpu` over `cell`; `surfaces` the union |
+| `widgets`, `audio`, `themes`, `input` | the union over the displays |
+| `peers` | one `{id, kind, role, widgets}` per display: `local` for the host's own terminal (role admin), the hub's head id for a remote one |
+| no display attached | the class `%headless_display` names (default `gui`), with `peers:[]`, so content exists before the first attach; `headless` announces no renderer and no audio |
+
+A display counts once its `head.display` record arrived. Attach, detach and a changed record recompute the Hello; the core sends a re-Hello only when it differs (`SetConfig` compares the whole announcement), and the game answers with a fresh `Cobra.Welcome` while contexts, subscriptions and seq carry on. Per display, what a front end announces is: GUI `gui`, `gpu`, surfaces `screen panel dock float`, the optional widgets the GUI draws natively, audio when it plays sound; terminal `tty`, `cell`, surfaces `screen panel`, no optional widgets, no audio.
+
+0.3 adds two proposals (09, "The host and its displays"): per-display notes in `Hello.peers` and a light `Cobra.Peers` notice instead of a full re-Hello.
+
+### Telnet: a ceiling at connect, down-conversion per display (built)
+
+TTYPE and MTTS are answered once, when the game asks, and there is no portable way to re-announce them. So a host advertises a **ceiling**: the most any display may need. Each display then down-converts the same line for itself; lines travel as spans with RGB or palette colours (above), a GUI draws 24-bit, a terminal display quantises to its own depth (`display.Quantizer`, OKLab nearest: 24-bit to 256 to 16), and glyphs fall back by the display's `Glyphs`.
+
+| `squatter_caps` | TTYPE / MTTS the game is told |
+|---|---|
+| `ceiling` (default for a host) | `XTERM-256COLOR`; MTTS ANSI, VT100, UTF-8, 256 colours, truecolor (and SSL on TLS). Mouse reporting is **not** claimed: a game's mouse sequences cannot be down-converted for a display that has none |
+| `host` | the host's own terminal, as a plain wpmu (`$TERM`, `$COLORTERM`, the probed depth). A headless host has no terminal and falls back to `tui` |
+| `gui` | what the GUI needs: as `ceiling` |
+| `tui` | a conservative terminal: 256 colours, UTF-8, no truecolor |
+
+Use a lower setting for a game that misbehaves with a richer terminal (some send 24-bit colour no matter what and look wrong on 16-colour displays either way; some switch to a different line layout for "XTERM"). The setting applies at connect; a game that asks for TTYPE again later (a renegotiation it starts) gets the current answer. wpmu never re-requests on its own. A plain wpmu (squatter off, not headless) keeps today's answers.
+
+### Whose size the game is told, as built
+
+`squatter_naws` takes `active` (default), `local`, `min` and `max`; `primary`, `smallest` and `largest` are accepted as aliases of `active`, `min` and `max`. Verified against the code: candidates are the host's own terminal and every peer of role operator or better that agreed ext.gtf `naws`, attached the session and sent a `resize` (the WaypointMU Client and wpmu's `/attach` send one with each size change). **Headless**, the host has no terminal: its nominal 80 columns count only while no display is a candidate, so `min` with one 200-column GUI tells the game 200, not 80. Rows: today the game is told the host's rows with the chosen width (80x24 headless); "rows follow columns" above is still to do.
+
+### Window management over the link: ext.head `wm` (built)
+
+Each display keeps **its own** panel layout and focus: a big GUI and an 80x24 terminal cannot share one. The engine's window managers already resolve per head (19 §1.6); the `wm` feature carries it.
+
+| Direction | Message | What |
+|---|---|---|
+| to head | `head.layout` | that head's arrangement of one world (unchanged; now resolved from its own profile) |
+| to head | `wm.panels` | `{session, focus, panels[]}`: the world's panels as this head has them (`window`, `key`, `owner`, `title`, `number` badge, `state` shown/hidden/pending/minimised, `pinned`, `hiddenByUser`, `edge`, `float`, `attention`, `attentionText`, `count`, `since`) and the window this head has focused; State class, key `panels` |
+| to engine | `wm.place` | `{session, window, op, arg}`: the user's move: `dock` (edge), `float` (`x,y,w,h` fractions), `tab` (other window), `untab`, `hide`, `show`, `reset`, `depth` (cells), `cycle` (on/off), `accept` (window = an owner: show its pending panels) |
+| to engine | `wm.focus` | `{session, window}`: the user focused a panel (`""` or `world`: the world) |
+| to engine | `wm.nav` | `{session, op, arg}`: a `/winnav` step resolved on the host for this head: `next`, `prev`, `left`, `right`, `up`, `down`, `goto N`, `world`, `attention` |
+
+- **Profiles** persist on the host per display per world, keyed by the display's **identity** (its paired device id, not the connection id), in the host's `panel-layouts/<world>.json` under the front key `head:<device>`; they are saved 2 s after a change like the local profile and loaded when that device's head attaches again. The display needs no layout store of its own for remote worlds.
+- **Keys.** A display that handles `^X` itself (the WaypointMU Client) moves focus in its own ring and reports `wm.focus`/`wm.place`; a key a display does not handle arrives as `head.key`, and a window key there (`^O`, `^X` + `n p o O arrows 0-9 a`) acts on **that head's** layout through the same path as `wm.nav`, never on the host terminal's.
+- **Attention and badges** are part of `wm.panels`, so they work remotely; a panel's attention clears when that head focuses it.
+- **Roles.** A viewer may change its own layout and focus (presentation only); `accept` needs operator.
+- Old peers (no `wm`) get the proposal-only arrangement, as before.
+
+### Media cues: only to displays that play sound (built)
+
+Feature `media`: the host relays each CMCP `Sound.*` request (and wm theme sounds) as `media.cue` `{session, op, event, id, category, volume, loops, tag, ts}` to every head that agreed `media` **and** whose `head.display` says `sound:true`; others never get it. Cues are the Cue class: never replayed, dropped when older than 2 s. A display plays an event from its own sound pack or recipe. Fetching sound files from the host by hash (`media.get`) is still to do.
+
 ## Several heads at once
 
 gtf's model from SWP-GTF stays: every head has its own input line, its own current session (view) and its own size. Nobody's view moves anyone else's. Whoever sends, sends; every echo carries its `author`.
@@ -274,7 +333,7 @@ The extension lives in `front/remote` (it encodes the hub's messages, so it sits
 | `remote.Head` | A `head.Head`: `Deliver` encodes what the hub gives it. `ui.Snapshot` is `model.snapshot`, `ui.Update` is `model.patch` (its `seq` is the tree's rev; a head that sees a gap asks `model.get`), `gui.Layout` is `head.layout`, `gui.Event` is `head.event` (`keep` for the State class) |
 | `remote.Link` | The head side: dials with TLS and a pinned fingerprint (trust on first use when none is stored), the device key and a one-time pairing code; attaches every session from the last seq it holds; delivers everything to a local `head.Head` with the payloads the engine posts in process (`line.Line` for SWP entries, `ui.Snapshot`, `ui.Update`, `gui.Layout`, `gui.Event`). `Link.Input` takes a `head.Input`, so a front end's head is wired to a remote engine by passing it as the head's input function |
 
-**Features built:** `display`, `model`, `layout`, `status`, `notify`, `keys`, `act`, `telnet`, `resync`, `view`, `lines`. Three are additions to the list above: `layout` (window-manager arrangements per head, `head.layout`), `view` (`head.view` {session}: the session the head looks at, for NAWS and `wpmu.display()`) and `lines` (`head.lines`: output for an engine that posts lines to its hub instead of serving SWP entries; wpmu serves entries, so it does not use it). `head.cmd` {session, name, args} carries the window's non-typed requests (`gui.Command`) under feature `act`. Status rows and notices travel as `head.event` {session, key, keep, name, data} rather than separate `status` and `notify` messages: the engine already names them for its in-process heads.
+**Features built:** `display`, `model`, `layout`, `status`, `notify`, `keys`, `act`, `telnet`, `resync`, `view`, `lines`, `wm` and `media` (both above, "What the game sees"). Three are additions to the list above: `layout` (window-manager arrangements per head, `head.layout`), `view` (`head.view` {session}: the session the head looks at, for NAWS and `wpmu.display()`) and `lines` (`head.lines`: output for an engine that posts lines to its hub instead of serving SWP entries; wpmu serves entries, so it does not use it). `head.cmd` {session, name, args} carries the window's non-typed requests (`gui.Command`) under feature `act`. Status rows and notices travel as `head.event` {session, key, keep, name, data} rather than separate `status` and `notify` messages: the engine already names them for its in-process heads.
 
 **Resync, as built.** The hub's per-head outbox resyncs a head's model and state from its snapshot (`Hub.Resync`). SWP entries are resynced on the wire: when an armed peer's queue fills, everything queued is dropped, `head.resync` {reason} is queued alone and every further frame is dropped; the head answers `head.resynced`, the engine detaches it from every session and lets frames through again, and the head re-attaches each session with `since` = the last seq it holds. Because nothing reaches the head between `head.resync` and its own attaches, its de-duplication floor never passes an entry it lost; replay comes from the ring with the PROTOCOL.md 5.1 seam. Plain peers are still dropped.
 
@@ -282,7 +341,7 @@ The extension lives in `front/remote` (it encodes the hub's messages, so it sits
 
 **In wpmu.** `wpmu --headless` with `squatter=on` serves ext.head: a peer that offers it is a `remote.Head` on wpmu's hub (a plain or ext.gtf-only peer is served as before). The hub forwards the widget trees (snapshot on attach and resync, then every `ui.Update`) and each world's window-manager arrangement for that head, once its `head.display` has attached it to every world's window manager at its size. Headless, `wpmu.display()` answers for the primary remote head, or before any has attached for `%headless_display` (`gui` by default, so a CMCP game's screens exist for the first window), and cmcp-0.2 keeps its own view (wpmu does not take the screen over with `cmcp.host`), so its screens are widget trees in window-manager windows that every head draws. An interactive wpmu is a head of another with `/attach host[:port] [code]`, `/attach suspend|resume|status` and `/detach`; the engine's sessions appear as `world@host` worlds (text only: their CMCP screens are drawn by the WaypointMU Client). The end-to-end test is wpmu's `TestHeadlessAttachLive` against the Evennia test game.
 
-**Not built yet:** `media`, `zstd`, `lock`, `workspace`, `capture`, `head.prompt`/`head.answer`, `head.display.all`, the world allow-list per device, and the script hooks beyond the Go interface.
+**Not built yet:** `media.get`, `zstd`, `lock`, `workspace`, `capture`, `head.prompt`/`head.answer`, `head.display.all`, the world allow-list per device, and the script hooks beyond the Go interface.
 
 ## Message catalogue
 
@@ -304,12 +363,16 @@ Existing messages keep their fields from PROTOCOL.md and SWP-GTF.md; only additi
 | t | Dir | Feature | Fields |
 |---|---|---|---|
 | `head.display` | to engine | display | `front` gui\|tui, `color` 16\|256\|24, `cols`, `rows`, `px` {w,h}, `cell` {w,h}, `images` kitty\|sixel\|none, `mouse`, `links`, `unicode`, `sound`, `screenreader`, `workspace` window\|altscreen\|none |
+| `wm.panels` | to head | wm | `session`, `focus`, `panels` [{`window`, `key`, `owner`, `title`, `number`, `state`, `pinned`, `hiddenByUser`, `edge`, `float`, `attention`, `attentionText`, `count`, `since`}] |
+| `wm.place` | to engine | wm | `session`, `window`, `op` dock\|float\|tab\|untab\|hide\|show\|reset\|depth\|cycle\|accept, `arg` |
+| `wm.focus` | to engine | wm | `session`, `window` (`""` or `world`: the world) |
+| `wm.nav` | to engine | wm | `session`, `op` next\|prev\|left\|right\|up\|down\|goto\|world\|attention, `arg` |
 | `head.display.all` | to head | display | `heads`: [{`id`, `display`}], sent on change; lets a GUI show what other heads can do |
 | `model.snapshot` | to head | model | `session`, `rev`, `tree` (widget standard, including workspace surfaces), `variant` (per-head overlay, optional) |
 | `model.patch` | to head | model | `session`, `base`, `rev`, `ops` (JSON Merge Patch on nodes by id) |
 | `model.get` | to engine | model | `session`; answered with `model.snapshot` |
 | `status` | to head | status | `session`, `rows`: [{`id`, `spans`}], `rev` |
-| `media.cue` | to head | media | `session`, `ts`, `op` play\|stop\|pause\|update, `id`, `pack`, `sha256`, `volume`, `loops`, `tag`; the head fetches the file from the engine by hash |
+| `media.cue` | to head | media | `session`, `ts`, `op` play\|stop\|pause\|update, `event`, `id`, `category`, `pack`, `sha256`, `volume`, `loops`, `tag`; sent only to heads whose `head.display` has `sound`. As built the head plays `event` from its own sound pack or recipe; fetching the file from the engine by hash (`media.get`) is to do |
 | `media.get` | to engine | media | `sha256`; answered with the bytes in chunks (zstd binary with `zstd`, base64 otherwise). Media always comes from the engine by hash; heads never fetch the game's URLs |
 | `notify` | to head | notify | `session`, `title`, `body`, `level` info\|alert, `keep` (retain as an entry) |
 | `head.key` | to engine | keys | `session`, `key` (wpmu key name, e.g. `F5`, `^X`), `mods` |
