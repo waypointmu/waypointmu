@@ -4,6 +4,7 @@ package wm
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/itsnotyoutoday/waypointmu/ui"
@@ -199,3 +200,74 @@ func TestUserCloseHidesTheElement(t *testing.T) {
 		t.Fatalf("shown again: %+v", win)
 	}
 }
+
+func TestLayoutSaveAndRestore(t *testing.T) {
+	w, _, _, _ := newWM(t)
+	e := w.Elements()
+	mustEl(t, e, game, "adjustable", "adj", "", map[string]ui.Value{"x": "10c", "y": "5c", "width": "30c", "height": "10c", "autoSave": false})
+	mustEl(t, e, game, "vbox", "box", "adj", nil)
+	mustEl(t, e, game, "gauge", "hp", "box", map[string]ui.Value{"vstretch": 2})
+	mustEl(t, e, game, "gauge", "mp", "box", nil)
+	if err := e.SaveLayout(game, "combat", nil); err != nil {
+		t.Fatal(err)
+	}
+	e.Window(game, "adj", "dock", "left")
+	e.Window(game, "adj", "lock", nil)
+	e.Set(game, "hp", map[string]ui.Value{"vstretch": nil})
+	e.Move(game, "mp", "box", 0)
+	var changes int
+	e.On(game, "t", "", "change", func(ElementEvent) { changes++ })
+	applied, ok, err := e.LoadLayout(game, "combat", false)
+	if err != nil || !ok || len(applied) != 4 {
+		t.Fatalf("load: %v %v %v", applied, ok, err)
+	}
+	if s := w.windows[elWinID("adj")].Spec; s.Surface != Float || s.At.X != "10c" || *s.Movable != true {
+		t.Fatalf("restored window: %+v", s)
+	}
+	if v, _ := e.Prop(game, "hp", "vstretch"); v != 2.0 {
+		t.Fatalf("restored vstretch: %v", v)
+	}
+	if kids, _ := e.Children(game, "box"); !slices.Equal(kids, []string{"hp", "mp"}) {
+		t.Fatalf("restored order: %v", kids)
+	}
+	if _, ok, _ := e.LoadLayout(game, "nosuch", false); ok {
+		t.Fatal("a missing layout loaded")
+	}
+	// restoring with create makes what is missing
+	l, _ := e.Snapshot(game, nil)
+	w.CloseOwner(game)
+	if _, err := e.Restore(game, l, true); err != nil {
+		t.Fatal(err)
+	}
+	if k, ok := e.Exists("mp"); !ok || k != "gauge" {
+		t.Fatal("restore with create did not make mp")
+	}
+	if p, _ := e.Ancestors(game, "mp"); !slices.Equal(p, []string{"box", "adj"}) {
+		t.Fatalf("mp's parents: %v", p)
+	}
+	// another package cannot restore into these
+	if _, err := e.Restore("pkg:other", l, false); err == nil {
+		t.Fatal("another package restored into game's elements")
+	}
+}
+
+func TestAdjustableAutoSave(t *testing.T) {
+	w, _, _, _ := newWM(t)
+	e := w.Elements()
+	mustEl(t, e, game, "adjustable", "a", "", map[string]ui.Value{"x": 0, "y": 0, "width": 100, "height": 100})
+	e.Window(game, "a", "minimise", nil)
+	b, ok, _ := w.layouts().LoadLayout(game, "default")
+	if !ok || !bytesContain(b, `"minimised":true`) {
+		t.Fatalf("auto-saved: %s", b)
+	}
+	e.Window(game, "a", "restore", nil)
+	e.Set(game, "a", map[string]ui.Value{"x": 50})
+	if _, _, err := e.LoadLayout(game, "", false); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := e.Prop(game, "a", "x"); v != "50px" {
+		t.Fatalf("the last change was saved: %v", v)
+	}
+}
+
+func bytesContain(b []byte, s string) bool { return strings.Contains(string(b), s) }

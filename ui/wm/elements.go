@@ -75,6 +75,7 @@ type Elements struct {
 	pending []ElementEvent
 	dirty   bool
 	rs      renderState
+	saveFor map[ui.Owner]bool // owners whose autoSave elements changed since the last render
 }
 
 // Elements returns the world's element registry, made on first use.
@@ -237,6 +238,12 @@ func (e *Elements) apply(el *Element, props map[string]ui.Value, by ui.Owner) {
 		return
 	}
 	sort.Strings(changed)
+	if el.Kind == "adjustable" && e.value(el, "autoSave") == true && slices.ContainsFunc(changed, func(p string) bool { return slices.Contains(layoutProps, p) }) {
+		if e.saveFor == nil {
+			e.saveFor = map[ui.Owner]bool{}
+		}
+		e.saveFor[el.Owner] = true
+	}
 	e.changed()
 	e.emit(ElementEvent{Name: "change", Element: el.Name, Kind: el.Kind, Props: changed, By: by})
 }

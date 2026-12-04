@@ -201,6 +201,8 @@ type Options struct {
 	// it if the host later calls granted(true) (on the loop). Games never reach it. It takes
 	// precedence over CanFocus for those owners.
 	FocusPolicy func(owner ui.Owner, granted func(bool)) Policy
+	// Layouts keeps owners' saved element layouts (savelayout.go); nil keeps them in memory.
+	Layouts LayoutStore
 }
 
 // UserScripts is the owner the user's own scripts take the focus as: an engine-kind owner, so it
@@ -210,23 +212,24 @@ const UserScripts ui.Owner = "user"
 
 // WM is one world's window manager.
 type WM struct {
-	o        Options
-	windows  map[string]*Window
-	screens  map[string]*Screen
-	order    []string // screen creation order
-	current  string   // the screen shown to heads that have not chosen their own
-	heads    map[string]*HeadInfo
-	z, seq   int
-	themes   map[string]*Theme
-	theme    string
-	player   string // the player's theme choice; wins over a package's
-	state    string
-	data     map[ui.Owner]map[string]ui.Value
-	bindings map[ui.Owner]int
-	cmds     *CommandSet         // addon commands (commands.go), made on first use
-	profiles map[string]*Profile // per head: the user's layout (19 §6)
-	attn     *Attention
-	els      *Elements // the window model's elements (elements.go), made on first use
+	o          Options
+	windows    map[string]*Window
+	screens    map[string]*Screen
+	order      []string // screen creation order
+	current    string   // the screen shown to heads that have not chosen their own
+	heads      map[string]*HeadInfo
+	z, seq     int
+	themes     map[string]*Theme
+	theme      string
+	player     string // the player's theme choice; wins over a package's
+	state      string
+	data       map[ui.Owner]map[string]ui.Value
+	bindings   map[ui.Owner]int
+	cmds       *CommandSet         // addon commands (commands.go), made on first use
+	profiles   map[string]*Profile // per head: the user's layout (19 §6)
+	attn       *Attention
+	els        *Elements  // the window model's elements (elements.go), made on first use
+	memLayouts memLayouts // owners' saved layouts when Options.Layouts is nil
 }
 
 // New returns a WM with the console window and a "main" screen.

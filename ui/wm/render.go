@@ -80,6 +80,7 @@ func (e *Elements) render() {
 			delete(e.rs.order, id)
 		}
 	}
+	e.autoSave()
 }
 
 // windowSpec is a window element's WM window.
