@@ -731,8 +731,7 @@ library. New `pkg.req` operations: `library` (list the library), `activate`, `de
 `revoke`, `settings`, `scope`. Rights: reading for every role (as today); activating, deactivating,
 ordering, installing, needs, settings and revoking for a world: operator; **anything client-wide
 on the host** (global activation, scope changes to global, the host's exclusions, installing a
-global package) needs **admin**, because it reaches every world and every display of that host (D9: proposed;
-the owner asked for the question again in plain words, so admin-only stands until answered).
+global package) needs **admin**, because it reaches every world and every display of that host (D9, decided: admin link permission).
 Consent questions still go to the display that asked (05); the client-level prompt of 7.2 is shown
 there, naming the host. `pkg.changed` gains `library: true` when the library itself changed.
 
@@ -954,7 +953,7 @@ and the corpus unchanged.
 | D6 | TF packages | **Client-wide behind the strongest prompt, never from a game**; a restricted TF set may come later |
 | D7 | `speech:speak` | **Setting `speech_packages`, default allow** for user-installed packages; game packages ask |
 | D8 | Uninstall from one world | **Scripts deactivate in their own world; the command asks "here only, or everywhere?"** |
-| D9 | Client-wide changes over ext.head | **Asked again** in plainer words; admin only until answered (5.3) |
+| D9 | Client-wide changes over ext.head | **Admin link permission required** (owner, 2026-12-04): a rendering client changing client-wide packages or settings on a relay must be attached with the admin role; operators manage per-world packages only (5.3) |
 | D10 | Toolbar commands of world packages | **Shown only while their world is in front**, like menus |
 | D11 | World package's own top-level menu | **Kept**, behind `ui:menu`, append-only, only while its world is in front |
 | D12 | `autorequire` of directories | **Files and directories**, with the indexed, compile-once autoloader of 4.4 |
