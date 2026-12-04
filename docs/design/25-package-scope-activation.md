@@ -1,0 +1,796 @@
+# 25. Packages: scope, activation, runtime and permissions
+
+Status: **design for the owner's review** (2026-12-04). Nothing here is built. It completes the
+package manager against what 06, 11, 16 and 24 already specify, and answers the owner's question
+whether the Client API should be split into capabilities jailed to one world versus the whole
+client. It amends 06 ("Permissions", "Packages" rows of the Preferences table), 11 ("manifest.json"),
+16 (2.5 to 2.7: where `needs` overrides live) and 24 (1.2: the `scope` field), and changes the code
+in `perm`, `pkg/mpkg`, `front/remote` (ext.head `pkg`), wpmu's `/package` and the WaypointMU
+Client's Package Manager and World manager.
+
+**Short version.**
+
+- **Install once, activate where wanted.** A package is installed into one **library** per machine.
+  It runs only where it is **activated**: globally (client scope) or in a list of worlds (world
+  scope), in an order per world. Today's per-world installs become library entries plus
+  activations; nothing is lost (section 1).
+- **Scope is declared, trust is separate.** `manifest.json` `scope: "global" | "world"` (24 1.2).
+  Mudlet packages and everything a game delivers are world-scoped; JS and Lua extensions default to
+  global. Who delivered a package (the user, or a game) is a second, independent axis that changes
+  defaults and prompts but never widens reach (section 2).
+- **Three reaches.** Every Client API function is classed **World** (its own world's session,
+  triggers, GMCP/CMCP, panels, scrollback, storage, files), **Client** (other worlds, the world
+  list, app-wide UI, settings, the package manager, other packages) or **Outside** (network hosts,
+  files outside its area, clipboard, notifications, processes, speech, reflection, events to other
+  worlds). World-scoped packages get World reach implicitly, **can never request Client reach**, and
+  ask for Outside reach at first use. Global packages declare Client and Outside reach in their
+  manifest, approved at install in a separate, explicit prompt (section 3, appendix A).
+- **Runtime needs** per package (16 2.5): shown and overridden on the package's page, resolved per
+  world into `runtime.lock.json`, conflicts across packages active in one world shown before
+  activation (section 4).
+- **UI**: an app-wide Package Manager with a details page per package; a Packages section per world
+  in the World manager; attached worlds routed to the host's package manager (section 5).
+- **Commands**: `/package -w <world> -e|-d <pkg>`, `-g` for global, `-a` for every world, plus the
+  existing subcommands, the same in wpmu, the GUI and over ext.head; API equivalents (section 6).
+- Security review (7), migration and phases (8, about 7 weeks in all), open decisions (9).
+
+---
+
+## 1. The model
+
+### 1.1 Library, activation, scope
+
+```
+                 LIBRARY (one per machine: ~/.wpmu/packages/library/)
+  +--------------------------------------------------------------------------------+
+  | id            kind     scope   versions        origin      trust     suspended  |
+  | generic-map   wpk      world   1.2.0           registry    user      no         |
+  | GUIFlex       mudlet   world   3.1 (sha 9f..)  mudlet-repo user      no         |
+  | notes-ext     wpk      global  0.4.1           registry    user      no         |
+  | cmcp-0.2      wpk      world   0.2.7           builtin     official  no         |
+  | nexus-ui      wpk      world   2.1.0           game Nexus  game      no         |
+  +--------------------------------------------------------------------------------+
+          |                         |                               |
+          | activations             | activation                    | activation
+          v                         v                               v
+  WORLD "Achaea"  order:      CLIENT (global)                 WORLD "Nexus"
+   1 GUIFlex                   notes-ext  (excluded: Nexus)    1 nexus-ui   (game-delivered)
+   2 generic-map                                               2 generic-map
+   * cmcp-0.2 (every world)                                    * cmcp-0.2   (every world)
+```
+
+- **Library.** One copy of each installed package version, verified once (hash, signature, size
+  caps, schema), stored read-only: `<data>/packages/library/<id>/<version>/` with
+  `<data>/packages/library.json` listing the entries. A linked package (a folder the user develops
+  in) is a library entry whose files stay in the user's folder.
+- **Activation.** A record "package P runs in place X": X is `global` (client scope, one execution
+  context, 24 1.1) or a world (world scope, P loads into that world's context). A world-scoped
+  package may also be activated for **every world** (`*`), with per-world exclusions; this is how
+  the built-in `cmcp-0.2` runs today and how a user runs a generic mapper everywhere. Each copy is
+  still jailed to its own world. A global package may have **excluded worlds**: worlds it may not
+  act on (today's per-world extension switch, `extensions.json`).
+- **Order.** Each world keeps the order of its activations. The resolver (16 2.6) still orders by
+  dependencies first; the world order breaks ties (today: install order, Mudlet's module priority).
+- **Per-world data** stays with the world, never in the library: a Mudlet package's writable copy
+  of its folder (1.4), its databases (16 3.3), its item-tree edits, its store and KV, its grants and
+  its settings values.
+
+### 1.2 States
+
+Library-level (the package, everywhere):
+
+| State | Meaning | Shown as |
+|---|---|---|
+| installed | in the library, verified, active nowhere | "Installed, not active" |
+| active | at least one activation | "Active: Achaea, Nexus" or "Active: client-wide" |
+| suspended | the user switched it off everywhere without losing its activations (`/package suspend`), or the registry pulled it, or its key was revoked (06 "Revocation") | "Suspended (by you)", "Pulled by the registry" |
+| broken | the library copy fails verification (files changed on disk, missing) or cannot be read | "Broken: files changed since install; Repair" |
+| update available | a newer version is in its source; pinned versions say so | badge |
+
+Activation-level (the package in one world, or global):
+
+| State | Meaning | Leaves by |
+|---|---|---|
+| running | loaded in the context | deactivate, suspend, kill switch |
+| waiting | activated but not loadable yet: the world's Lua runs native and the user chose native (Mudlet mode off), a runtime module needs downloading (`mudlet-lua`, R6 consent), a dependency is not active, or a consent question is open | the cause clears |
+| failed | the last load raised an error (shown with the error and file:line) | reload, update, deactivate |
+| breached | switched off after `script_breach_max` hard limit breaches (06 "Limits"); per activation, so the same package keeps running in other worlds | Re-enable |
+| stopped | the world's or the global kill switch (`/scripts off`) | `/scripts on`, reconnect |
+| excluded | (global packages) this world is on its exclusion list | include again |
+
+"Disabled" in today's wording splits in two: **deactivate** (this world no longer runs it; its
+data in that world is kept) and **suspend** (every activation off, kept for later).
+
+### 1.3 Files
+
+| Path | What |
+|---|---|
+| `<data>/packages/library.json` | the library index: one entry per package id with its versions, kind, scope, origin, trust, signer, needs override, suspended flag, pinned version |
+| `<data>/packages/library/<id>/<version>/` | the verified files, read-only for scripts |
+| `<data>/packages/activations.json` | global activations and their excluded worlds; "every world" activations and their exclusions |
+| `<data>/packages/<world>/index.json` | the world's activations in order, each with its per-world needs override (rare) and state; schema 2 of today's file |
+| `<data>/packages/<world>/runtime.lock.json` | the world's resolution (16 2.6), unchanged |
+| `<data>/packages/<world>/data/<id>/` | the package's per-world writable data (1.4) |
+| `<data>/packages/global/<id>/` | a global package's own data and its `runtime.lock.json` (Lua) |
+
+Grants stay in `grants.tf` and `client-grants.json` (06), keyed by world, package and signer.
+
+### 1.4 Mudlet packages: one library copy, a writable view per world
+
+Mudlet copies a package into `<profile>/<name>/` and many packages write there (settings files,
+downloaded plugins, caches), reading their own files through `getMudletHomeDir().."/<name>/..."`.
+With one library copy, each world sees `/profile/<name>/` as an **overlay**: reads fall through to
+the library copy, writes go to `<data>/packages/<world>/data/<name>/`, deletions are recorded as
+whiteouts. A package therefore behaves exactly as under Mudlet in every world, and two worlds
+running one package never see each other's writes. "Reset this world's data" removes the overlay.
+This is a vfs feature (03 "vfs"), sized in section 8. Mudlet's module sync (`enableModuleSync`,
+one `.xml` shared by several profiles) falls out naturally: a linked module active in several
+worlds is one file; its item edits are saved back to that file only when module sync is on, as in
+Mudlet.
+
+### 1.5 What maps from today (migration)
+
+| Today | Becomes |
+|---|---|
+| `<data>/packages/<world>/index.json` record, enabled | a library entry (deduplicated by sha256; same name with different hashes keeps both versions) and an activation in that world, at the same position |
+| the same record, disabled | the library entry, **not active** in that world; its per-world data kept |
+| the package folder `MudletHome(world)/packages/<name>/` | the original archive's files go to the library; files that differ from the archive (written by the package) become that world's overlay (1.4) |
+| `Record.Grants` (`fs:` grants) | grants keyed by world, as today |
+| `Record.Priority` | the world order |
+| `Record.Linked` | a linked library entry; the link's folder stays where it is |
+| game offers (`OriginGame`), `Declined`, `PushNoticed` | library entries with trust `game`, active only in that world; the per-world offer state stays in the world index |
+| `extensions.json` `global[id]=true` | a global activation; `worlds[w][id]=false` an exclusion; `worlds[w][id]=true` with global off: see below |
+| `extensions.json` dev folders | linked library entries |
+| extensions installed as libraries (`~/.wpmu/libs/<id>/`, `libs.lock`) | **stay where they are**: libraries (R6) keep their own store and lock; the library index refers to them by path, kind `lib`, so they show in the Package Manager without moving bytes |
+| built-in `cmcp-0.2` (one realm per world, switched per world) | world scope, trust official, activated for every world with exclusions |
+
+An extension that today is off globally but on in one world (`worlds[w][id]=true`) becomes, for a
+global-only extension, a global activation that excludes every other world; for an extension that
+declares world scope too, a world activation in `w`.
+
+Migration runs once, on the first start of a build with the library; it writes the new files,
+leaves every old file and folder in place, renamed `*.pre-library`, and logs each move. A world
+whose migration fails keeps running from its old index (read-only) and says so in the Package
+Manager. Both clients run the same code (pkg/mpkg), so the first one to start migrates; the other
+waits on the file lock already used for the ledger (06).
+
+---
+
+## 2. Scope and trust
+
+### 2.1 The manifest field
+
+`manifest.json` (11) and an extension's `extension.json` carry:
+
+```json
+"scope": "world"                // or "global", or ["global", "world"]: both, the first is the default
+```
+
+| Package | Default scope | May the user change it? |
+|---|---|---|
+| Mudlet package (`.mpackage`, `.zip`, `.xml`) | **world**, always: Mudlet's API is a profile's API (`send`, the main console, `gmcp`, `getMudletHomeDir`); a Mudlet profile is one game | no. What Mudlet packages do across profiles (`raiseGlobalEvent`, reading another profile's folder) are Outside grants (3.4), not client scope. "Activate in every world" covers "I want it everywhere" |
+| Game-delivered (CMCP 0.3 `.wpk`, CMCP 0.2 packs, Client.GUI Mudlet packages) | **world**, always; a game package declaring `global` is refused (24 1.2) | no; and it is active only in the world that delivered it (2.3) |
+| `.wpk` `kind: "world-package"` | world | to global only if its manifest lists `global` |
+| `.wpk` `kind: "extension"` (JS or Lua) | **global** | to world only if its manifest lists `world`; then each world gets its own jailed copy with world reach only |
+| `.wpk` with `lang: "tf"` | **global** (TF is one interpreter for every world, 24 1.1) | no; see 7.5: a TF package has the user's full power |
+| The user's own scripts (`~/.wpmu/lua`, `~/.wpmu/js`, a world's script folder, `/lua`) | not packages; principal `perm.User` | - |
+
+**Changing scope** is a re-activation, not an edit of the package: the Package Manager offers
+"Run in worlds instead" (global to world, narrowing; no prompt beyond the world's own) or "Run
+client-wide" (world to global, widening: the client-level prompt of 7.2). Only scopes the manifest
+lists are offered; a package's code written for one scope cannot be assumed to work in the other.
+The chosen scope is stored on the library entry.
+
+### 2.2 The trust axis
+
+| Trust | Who delivered it | Effects |
+|---|---|---|
+| **official** | ships with WaypointMU or signed with an official key (06 "Signatures", level 3) | no install prompt; still classed by scope like any package |
+| **user** | the user installed it: file, URL, registry, Mudlet repository, link, or a script the user's package ran (`installPackage`, with the user's consent) | install = consent for world reach (06); Outside reach asks at first use; client reach (global scope) approved in the client-level prompt |
+| **game** | a game sent it (CMCP 0.3, 0.2 packs, Client.GUI) | world scope only, in the delivering world only; never `process`, `speech:listen`, `ui:focus` (existing rules, `perm.Principal.Pushed`); addon commands under `commands_world`; panel placement under `ui_place` (19 5.3) |
+
+Trust never widens reach: a game package has at most world reach plus asked Outside grants; a user
+world package the same; only a global package has client reach. `perm.ScopeOf` (user, installed,
+world: the per-scope addon-command and focus settings) is the trust axis in code and keeps its
+names.
+
+### 2.3 Game-delivered packages and the library
+
+A game-delivered package is stored in the library like any other (one verified copy, hash-pinned
+per origin host:port, 06), but its activation is owned by the delivering world: it cannot be
+activated elsewhere, and it is removed from the library when no world of its origin uses it. A
+second world entry for the same game (same host:port) receives its own delivery and shares the
+library copy when the hash matches. **Adopting** a game package (making it a user package that the
+user can activate in other worlds) is an open decision (9.3); proposed: offered, as a fresh user
+install with the install prompt, keeping trust `game` for prompts and limits.
+
+---
+
+## 3. Capabilities: world reach, client reach, outside reach
+
+### 3.1 The question, and the answer
+
+The owner asked whether the Client API should be split into capabilities jailed to one world
+versus the whole client, "some Mudlet packages are client-changing like our JS extensions; others
+are constrained to a world". **Yes**, and the split is by **reach**, not by language or package
+format:
+
+| Reach | What | World-scoped package | Global package |
+|---|---|---|---|
+| **World** | its own world: session, input line, triggers, aliases, timers, keys while the world is in front, GMCP/CMCP, MXP, its panels and windows inside the world's area, its scrollback and logs, its own store, KV and files, its world's map, sound, the world's script-visible settings | implicit for its own world; a few ask (3.3) | per world it acts on: `session:*`, `gmcp:*` granted per world (existing rule), every world when `worlds:all` |
+| **Client** | other worlds, connect and disconnect them, the world list, app-wide UI (menus, toolbar, global keys, app windows, workspaces over every world), client settings, the package manager, other packages' internals, the TF interpreter | **never**: not implicit, not askable, refused at install if declared | declared in the manifest, approved at install in the client-level prompt (7.2); undeclared ones are denied, not asked |
+| **Outside** | beyond the client: network hosts, files outside its area, clipboard, notifications, processes, speech, debug reflection, events to other worlds' scripts, calls into a global package's exports | asks at first use (06), remembered per world | declared in the manifest and approved at install, or asked at first use when not declared |
+| **Never** | the debug protocol (24 3.8), credentials and the world editor's login fields, security settings (script limits, push policies, `commands_*`, `ui_place`, grants), `process` for any world package | never | never (security settings and credentials); `process` only declared and re-approved at every install |
+
+The jail is the world, not the package: inside one world, packages share Mudlet's model (one Lua
+state, shared globals, one item tree; `disableTrigger("x")` reaches another package's trigger).
+That is what Mudlet does and what the corpus relies on. Isolation inside a world exists where 16
+designs it (isolated states, 2.6; reflection gating, 06), not as a general rule.
+
+### 3.2 Capability strings, old and new
+
+Existing strings keep their meaning; the new ones fill the Client and Outside rows. `perm` gains a
+`Reach(c)` classification; the table is its source of truth.
+
+| Capability | Reach | Exists | World package | Global package |
+|---|---|---|---|---|
+| `ui:world` | World | yes | implicit | per world, with `session:*` |
+| `session:send` | World | yes | implicit | per world |
+| `session:capture` | World | yes | implicit (06 says so; `perm.implicit` lacks it today: fix) | per world |
+| `gmcp:<pkg>` | World | yes | implicit | per world |
+| `gmcp:supports` | World | yes | ask (unchanged) | per world |
+| `store`, `media`, `fetch:game-packs` | World | yes | implicit | own store; media declared |
+| `ui:commands` | World for a world package (its commands show while its world is in front), Client for a global one (app-wide) | yes | `commands_installed` / `commands_world` policy | `commands_installed` policy |
+| `ui:focus` | World (its own panels) | yes | user trust: manifest + `focus_installed`; game trust: never (unchanged) | manifest + policy |
+| `ui:workspace` | World (a workspace over its own world) | yes | ask | declared |
+| `session:connect:<host>` | World | **new** | connect its own world to another address (Mudlet `connectToServer` with a different host): ask **every time**, never remembered; autologin never sent to a host other than the world's own | declared |
+| `packages:install` | World | **new** | Mudlet `installPackage`, `installModule` from a script: the install prompt, as a user install into the library, activated in this world | declared |
+| `worlds:read` | Client | **new** | never | the world list, each world's status, focus |
+| `worlds:all` | Client | yes | never (today it could be asked and granted: fix) | act in every world |
+| `worlds:connect` | Client | **new** | never | connect, disconnect, add, open other worlds |
+| `ui:client` | Client | yes | never (fix as above) | menus, toolbar, status bar, panes outside a world |
+| `ui:window` | Client | **new** | never | app-level OS windows (13 "Games vs extensions") |
+| `keys:global` | Client | **new** | never | key bindings active in every world |
+| `settings:client` | Client | **new** | never | read and write client settings other than security settings |
+| `packages:manage` | Client | **new** | never | the package manager API: list the library, install, activate, deactivate |
+| `ui:all` | Client | (13, not in perm) | never | find and change other packages' UI elements |
+| `tf:eval` | Client | (user only today, `lang/js`) | never | declared; implies `process` (TF has `/sh`), so it is approved like `process` |
+| `net:<host>` | Outside | yes | ask | declared or ask |
+| `fs:read:<dir>`, `fs:write:<dir>` | Outside | yes | ask | declared or ask |
+| `clipboard:write` | Outside | yes (06) | ask (game trust today) | declared |
+| `clipboard:read` | Outside | **new** | ask (Mudlet `getClipboardText`) | declared |
+| `notify` | Outside | yes | ask | declared |
+| `speech:listen` | Outside | yes | ask; game trust never | declared |
+| `speech:speak` | Outside | **new** | ask, or allowed by a setting `speech_packages` (9.7) | declared |
+| `events:global` | Outside | **new** | ask: send events to scripts in the user's other worlds (Mudlet `raiseGlobalEvent`); receiving them needs nothing | declared |
+| `call:<pkg>/<name>` | Outside | yes (16 5.4) | ask | declared |
+| `lua:reflect` | Outside | **new** (today the setting `lua_debug_reflection`) | per the setting (3.5) | per the setting |
+| `process` | Outside | yes | never | declared, re-approved at every install |
+
+### 3.3 World reach that still asks
+
+A world package's own world is its sandbox, so nearly everything there is implicit. Four things in
+the world still ask, because they spend the user's attention or their account rather than the
+world's state: `gmcp:supports` (changing what the game sends), `ui:workspace` (taking the whole
+screen), addon commands under their per-scope policy, and `session:connect:<host>` (moving the
+world to another server). `packages:install` asks because it adds code.
+
+### 3.4 Mudlet's API, by reach
+
+Mudlet's C++ groups (16 3.1) mapped:
+
+| Mudlet group | Reach for a Mudlet package |
+|---|---|
+| Output and cursor, temp and permanent triggers/aliases/timers, item tree, events (`raiseEvent`), GMCP/MSDP/ATCP, windows and widgets, accessibility, SVG, links, popups, mapper, media, stopwatches, command line, history, `getConfig`/`setConfig` of script settings, profile name, `saveProfile`, logging | World, implicit |
+| `tempKey` and permanent keys | World: active while its world is in front (Mudlet keys are per profile) |
+| `addCommand` family | World, `commands_installed` or `commands_world` |
+| Files: `io`, `lfs`, `getMudletHomeDir`, `loadRawFile`, `downloadFile` targets | World inside `/profile` (the world's shared Mudlet area, 03 "Engine.Files") and the package's overlay; Outside (`fs:`) beyond |
+| HTTP (`getHTTP` ... `downloadFile`) | World for the origin host (06: "media and downloads from its own origin"); Outside `net:<host>` for others |
+| `connectToServer`, `reconnect`, `disconnect` | World; `session:connect:<host>` when the host differs |
+| `raiseGlobalEvent` | Outside, `events:global` |
+| `getClipboardText` / `setClipboardText` | Outside, `clipboard:read` / `clipboard:write`. Mudlet's `copy`/`paste` (its internal line clipboard) stay World |
+| `showNotification`, `alert` with OS attention | Outside `notify` (window attention inside the client is World) |
+| `tts*`, `stt.*` | Outside, `speech:speak`, `speech:listen` |
+| `installPackage`, `uninstallPackage`, `installModule`, `getPackages`, `getModules`, `setModulePriority` | World: list and order its world's packages; `packages:install` for installs; uninstalling only deactivates in this world (the library is the user's) |
+| `openUrl`, `openWebPage` | World: the Links setting's confirm (06 "Links") |
+| `spawn`, `closeMudlet`, Discord, process and memory stats | Never (stubs, unchanged) |
+| `os.execute`, `io.popen` | Never for world packages (06) |
+| `debug.getupvalue` and the other gated reflection functions | Outside `lua:reflect` (3.5) |
+| `getProfileStats`, `getMudletVersion`, `getOS`, display queries | World, implicit |
+
+### 3.5 Mapping onto today's perm, without breaking it
+
+- **Kinds stay.** `perm.WorldPkg` is now "a package running with world scope" (a Mudlet package, a
+  game package, a world copy of an extension); `perm.Extension` is "a package running with global
+  scope". The principal's kind comes from the **activation**, not the file format. `Principal.World`
+  is the activation's world (world scope) or `""` (global; session-scoped grants are still keyed
+  per world, as `keyFor` does today). `Principal.Pushed` stays the game-trust flag.
+- **New: `perm.Reach(c) Reach`** (World, Client, Outside, Never) and in `Manager.Check`: a
+  `WorldPkg` asking for a Client capability gets **Deny**, never Ask; `Grant` refuses to record one
+  (as it already refuses `process`). Loaded grants (`Load`) that would give a world package Client
+  reach are dropped with a log line. This closes today's gap where `worlds:all` or `ui:client` fell
+  through to Ask for a world package.
+- **Extensions**: unchanged: what the approved manifest lists is allowed (`SetManifest`), anything
+  else asks; new: an undeclared **Client** capability is denied rather than asked (a global package
+  must say up front that it reaches the client).
+- **Per-scope policies** stay as they are: `commands_user|installed|world` (`CommandDecision`),
+  `focus_user|installed` (`FocusDecision`), `ui_place` (`ui/wm` placement policy for game owners),
+  `mudlet_push` (`PushPolicy`), the kill switch (`ScriptsOff`). Addon commands of a world package
+  carry their world and are shown only while that world is in front (new in `wm.CommandSet`; today
+  they are app-wide).
+- **`lua_debug_reflection`** keeps its keys and values (`on`, `off`, global and per world) and gains
+  `ask`: `off` denies every package, `on` allows every package of that world (today's behaviour),
+  `ask` makes it the per-package grant `lua:reflect`, asked at the first gated call and remembered
+  per world. The gated functions (lang/lua/mudlet `reflect.go`) learn the calling package from the
+  running item's owner, which the Mudlet layer already tracks for items and scripts.
+- **Grants keyed per world** stay (06: "Always allow in this world"). New prompt choice for user
+  packages active in several worlds: "Allow in every world where it is active", stored with world
+  `*` (9.4).
+- **Enforcement is structural first**: a world context's `MainPort` (24 2.4) carries only its own
+  world's targets; a call naming another world (`send(text, "Other")`, `wpmu.session` of another
+  world, a UI path outside its subtree) is refused at the port, before `perm` is asked. `perm` is
+  the second line and the place prompts come from.
+
+---
+
+## 4. Runtime needs per package
+
+16 2.5 to 2.9 define the needs, the resolver and the verified-equivalence defaults. This section
+places them in the library model and the UI.
+
+### 4.1 Where needs live
+
+| Needs | Stored | Applies |
+|---|---|---|
+| the package's own (`manifest.json` `needs.lua`; for a Mudlet package the default: `abi` at the installed level, `any` per module) | the library copy | everywhere |
+| the user's override ("Use Mudlet's Geyser for this package") | the **library entry** (`needs` in `library.json`; 16 put it in the world record, which no longer holds packages) | every world it is active in |
+| a per-world override (rare: "isolate it in Achaea only") | the world's activation (`index.json`) | that world |
+| `lua_force_mudlet` (16 2.7) | the world's settings | that world, all packages |
+
+### 4.2 Per module, per world
+
+The resolver runs per world over that world's **active** packages and the user's scripts, as 16
+2.6 specifies; `runtime.lock.json` stays per world. For each module the package page shows what the
+package accepts, what the world resolved and **why** (the compatibility table's reason, 16 2.9):
+"ours, verified against Mudlet 5.1.2", "Mudlet's: ours is partial at 5.1.2", "Mudlet's: GUIFlex
+in this world requires it". The resolution can differ between worlds, so the Runtime section has a
+world selector.
+
+Global Lua packages each run in their own context (24 1.1) and resolve alone, into
+`<data>/packages/global/<id>/runtime.lock.json`; they may need cairn modules but not
+`mudlet-compat/abi` (there is no profile in a global context): a global package declaring Mudlet
+needs is refused at activation with that reason.
+
+### 4.3 Conflicts across packages in one world
+
+Activation is where conflicts surface: activating P in world W runs a **dry resolution** of W with
+P added. If it resolves, the dialog shows the changes it causes to other packages' modules ("DB for
+GUIFlex: ours to Mudlet's") and applies on confirm; if not, it offers 16's choices: (a) one
+implementation for the world when all accept it, (b) run P isolated in its own Lua state, (c)
+cancel. "Activate in every world" runs the dry resolution in each world and lists the worlds where
+it conflicts, activating only where it resolves unless the user picks a resolution per world.
+Deactivating never conflicts but may relax a choice; the dialog says so.
+
+---
+
+## 5. UI
+
+### 5.1 The Package Manager (app-wide)
+
+Today the GUI's Package Manager is per world (`Package Manager · Achaea`) and lists that world's
+records. It becomes **app-wide**, opened from the menu, from a world's Packages section (with that
+world preselected as a filter) or by `/package` in the GUI.
+
+```
++- Package Manager -------------------------------------------------------------------------+
+| [Search packages...]   Show: (All) Client-wide  World: [Achaea v]  Updates(2)  Problems(1)  |
+|------------------------------------------------------------------------------------------|
+| Name                Version  Scope    Active in                    State                  |
+|> GUIFlex            3.1      world    Achaea                       running                |
+|  generic-map        1.2.0    world    Achaea, Nexus                running   update 1.3.0 |
+|  notes-ext          0.4.1    CLIENT   client-wide (not Nexus)      running                |
+|  cmcp-0.2  [built-in] 0.2.7  world    every world (not Dune)       running                |
+|  nexus-ui  [game]   2.1.0    world    Nexus (delivered by it)      running                |
+|  old-chat           0.9      world    -                            installed, not active  |
+|  strict-ui          1.0      world    Achaea                       failed: init.lua:12    |
+|------------------------------------------------------------------------------------------|
+| [Install from file...] [Install from URL...] [Registry...] [Mudlet repository...] [Link...] |
++------------------------------------------------------------------------------------------+
+```
+
+Selecting a package opens its **details page** (same window, back arrow; sections as tabs on wide
+windows, stacked on narrow ones and in screen-reader mode):
+
+```
++- Package Manager > generic-map ----------------------------------------------------------+
+| < Back   generic-map 1.2.0   "A mapper for any MUD"   by mapfolk   signed (registry)      |
+|  [Overview] [Activation] [Runtime] [Permissions] [Settings] [Files]                       |
+|------------------------------------------------------------------------------------------|
+| ACTIVATION                                                                                |
+|  Scope: World  (one jailed copy per world)        [Run client-wide...] (not offered:     |
+|                                                   its manifest lists world only)          |
+|  [ ] Every world, including new ones                                                     |
+|  Worlds:   [x] Achaea     running     position 2 of 3   [Move up] [Move down]            |
+|            [x] Nexus      running     position 1 of 2                                    |
+|            [ ] Dune       -                                                              |
+|            [ ] Discworld  -                                                              |
+|  [Suspend everywhere]                                                                     |
+|------------------------------------------------------------------------------------------|
+| RUNTIME  in world [Achaea v]                                                              |
+|  Module             accepts        resolved here    why                                  |
+|  mudlet-compat/abi  >=5.1          5.1.2-1          highest installed in range           |
+|  Geyser             any            ours 1.0.0       verified against Mudlet 5.1.2        |
+|  DB                 any            Mudlet's 5.1.2   ours is partial at 5.1.2             |
+|  GUIUtils           mudlet|wpmu    Mudlet's 5.1.2   GUIFlex in this world needs Mudlet's |
+|  [Use Mudlet's library for this package] [Override a module...] [Run isolated]            |
+|  [Reset to the package's own needs]                                                       |
+|------------------------------------------------------------------------------------------|
+| PERMISSIONS                                                                               |
+|  Has in every world it runs in: its world's session, triggers, GMCP, panels, storage      |
+|  Granted:  net:tiles.mapfolk.example   Achaea   since 2026-12-01   [Revoke]              |
+|            notify                      Nexus    since 2026-12-03   [Revoke]              |
+|  Denied this session: clipboard:read (Achaea)                       [Forget]              |
+|  May never have: other worlds, client menus, settings, running programs                   |
+|------------------------------------------------------------------------------------------|
+| SETTINGS  for [Achaea v]   (from its manifest)                                            |
+|  Room size         [ 3 ]   Show exits   [x]        [Reset to defaults]                    |
+|------------------------------------------------------------------------------------------|
+| OVERVIEW  From: WaypointMU registry  Installed 2026-11-30  sha256 9f2c...  Signer key ... |
+|           Update: 1.3.0 available (needs nothing new) [Update] [Pin 1.2.0] [Roll back]    |
+| FILES     Library: ~/.wpmu/packages/library/generic-map/1.2.0  (412 KB) [Open folder]     |
+|           Achaea data: 38 KB [Open] [Reset]   Nexus data: 2 KB [Open] [Reset]             |
+|  [Uninstall...]  (deactivates it in Achaea and Nexus first; their data is kept unless     |
+|                   you tick "also delete its data in every world")                         |
++------------------------------------------------------------------------------------------+
+```
+
+For a **global** package the Activation section shows one switch ("Run client-wide") and an
+"Except in these worlds" list, the Permissions section lists its **client-level** capabilities
+first, under the heading "This extension can act on your whole client", with the date approved.
+
+**Package settings.** A `.wpk` manifest gains an optional `settings` list
+(`{key, type: bool|int|string|choice, default, label, help, choices, perWorld}`); values are stored
+per world (world packages) or globally, readable by the package (`wpmu.pkg.settings()`), writable by
+the user from this page or `/package settings`. A Mudlet package has no schema: the section says
+"This package keeps its settings itself" and links its Files.
+
+### 5.2 The World manager's Packages section
+
+The World manager's editor (today: Name, Group, Host, Port, ... Notes) gains a **Packages** section
+below Connection:
+
+```
++- World manager > Achaea ------------------------------------------------------------------+
+| ...  Host [achaea.com]  Port [23]  ...                                                     |
+| PACKAGES IN THIS WORLD                                    Mudlet mode: on (needed by 2)    |
+|   #  Package        Version  Kind     State         Runtime                               |
+|   1  GUIFlex        3.1      Mudlet   running       Geyser: Mudlet's                [^][v]  |
+|   2  generic-map    1.2.0    JS       running                                       [^][v]  |
+|   3  strict-ui      1.0      Mudlet   failed        isolated                        [^][v]  |
+|      [Deactivate] [Details...]                                                            |
+|   Every world:  cmcp-0.2 0.2.7  running          [Exclude this world]                     |
+|   Client-wide extensions acting here:  notes-ext 0.4.1   [Exclude this world]              |
+|   [Add a package...]  (from your library, or install a new one into this world)          |
++------------------------------------------------------------------------------------------+
+```
+
+- Order is drag or the arrow buttons (keyboard: select, Alt+Up/Down); it is the world's tie-break
+  order after dependencies (16 2.6). Changing it reloads the world's scripts after a confirm.
+- "Add a package..." lists library entries not active here (with their scope; global ones are not
+  offered here, they are in the extension row) and the install buttons; picking one runs the dry
+  resolution (4.3) and the world's prompts.
+- The section is also what the world's tab menu "Packages..." opens.
+
+### 5.3 Attached worlds (relay)
+
+A world attached from another engine (`@host/world`, 05) runs its scripts there (R7), so its
+Packages section and the Package Manager's view of it talk to **the host's** package manager
+through ext.head `pkg`:
+
+```
++- World manager > @den/Achaea ------------------------------------------------------------+
+| PACKAGES IN THIS WORLD   (on host "den": they run there)            you are: operator    |
+|   1  GUIFlex        3.1      Mudlet   running                               [^][v]         |
+|   2  generic-map    1.2.0    JS       running                               [^][v]         |
+|   [Add from den's library...]  [Install on den...]                                       |
+|   Client-wide extensions on den acting here: notes-ext  (admin only to change)            |
++------------------------------------------------------------------------------------------+
+```
+
+The Package Manager gets a source selector, "This computer" or "Host den", listing that engine's
+library. New `pkg.req` operations: `library` (list the library), `activate`, `deactivate`, `order`,
+`suspend`, `resume`, `needs` (read and set overrides; dry resolution result in `pkg.res`), `grants`,
+`revoke`, `settings`, `scope`. Rights: reading for every role (as today); activating, deactivating,
+ordering, installing, needs, settings and revoking for a world: operator; **anything client-wide
+on the host** (global activation, scope changes to global, the host's exclusions, installing a
+global package) needs **admin**, because it reaches every world and every display of that host.
+Consent questions still go to the display that asked (05); the client-level prompt of 7.2 is shown
+there, naming the host. `pkg.changed` gains `library: true` when the library itself changed.
+
+---
+
+## 6. Commands
+
+### 6.1 `/package`, the same in wpmu, the GUI's input line and over ext.head
+
+```
+/package [list] [-g | -w <world> | -a | -l]     list: client-wide, one world (default: current), every-world
+                                                 activations, or the whole library
+/package -w <world> -e <pkg>                     activate in a world (current world when -w is left out)
+/package -w <world> -d <pkg>                     deactivate in a world (its data there is kept)
+/package -g -e <pkg>   /   /package -g -d <pkg>  activate / deactivate client-wide (global packages)
+/package -a -e <pkg>   /   /package -a -d <pkg>  activate / deactivate in every world (world packages)
+/package -g -x <world> <pkg>   /  -g -i <world>  exclude a world from (include it in) a global or
+                                                 every-world activation
+/package install <name|file|url> [-w <world> | -g | -n]
+                                                 install into the library, then activate: in the
+                                                 current world for a world package, client-wide for a
+                                                 global one; -n installs without activating
+/package link <folder|file> [-w <world> | -g]    a linked library entry, activated likewise
+/package order [-w <world>] <pkg> <n|first|last|before <p>|after <p>>
+/package info <pkg> [-w <world>]                 scope, activations, runtime, grants, settings, files
+/package update [<pkg>]   /   pin <pkg> [<version>]   /   rollback <pkg>
+/package suspend <pkg>    /   resume <pkg>       off everywhere, keeping activations
+/package uninstall <pkg> [-k]                    deactivate everywhere and remove from the library;
+                                                 -k keeps each world's data
+/package scope <pkg> global|world                change scope where the manifest allows (7.2 prompt)
+/package needs <pkg> [-w <world>] <module>=<impl> | mudlet | isolate | reset
+/package grants [<pkg>] [-w <world>]   /   grant|revoke <pkg> [-w <world>] <capability>
+/package settings <pkg> [-w <world>] [<key>=<value> ...]
+/package yes | no                                answer the question waiting in this world
+```
+
+Compatibility: today's `/package enable <name>` and `disable <name>` keep working and mean
+`-w <current> -e` and `-d`; `/package uninstall <name>` typed in a world where other worlds also
+run the package asks "deactivate here only, or uninstall everywhere?". `/extensions on|off <id>
+[-g]` becomes an alias of `/package -g -e|-d` and `-x` (with a one-line notice), `/extensions dev`
+of `/package link`. 06's `/pkg` spelling stays an alias of `/package`.
+
+### 6.2 API equivalents
+
+| Operation | TF | Lua (native and Mudlet layer) | JS | Needs |
+|---|---|---|---|---|
+| list own world's packages | `/package list` (TF is the user) | `wpmu.packages.list()`; Mudlet `getPackages()`, `getModules()` | `wpmu.packages.list()` | World (own world), implicit |
+| own package's info and settings | - | `wpmu.pkg.info()`, `wpmu.pkg.settings()` | `wpmu.pkg.info()` (exists), `wpmu.pkg.settings()` | implicit |
+| install into own world | `/package install` | Mudlet `installPackage(url)`, `installModule(path)`; `wpmu.packages.install(src)` | `wpmu.packages.install(src)` | `packages:install` (prompt) |
+| reorder own world | `/package order` | Mudlet `setModulePriority`; `wpmu.packages.order(id, n)` | same | World, implicit (its own world's order) |
+| deactivate in own world | `/package -d` | Mudlet `uninstallPackage(name)` (deactivates here only); `wpmu.packages.deactivate(id)` | same | World, implicit |
+| library, other worlds, global activations | `/package -l`, `-g`, `-w` | `wpmu.packages.library()`, `.activate(id, {world=..., global=true})` | same | `packages:manage` (global packages only) |
+| grants | `/package grants` | `wpmu.perm.has(cap)`, `wpmu.perm.request(cap)` (own) | same (exist) | own grants only; others' never |
+
+TF commands typed or run by the user's TF are the user's (TF has no package principal); a TF
+package is global with full power (7.5). The GUI calls the engine's methods
+(`packages`, `packageAction`, `packageInstall`, `packageLink` today) with the new operations
+mirroring the subcommands.
+
+---
+
+## 7. Security review
+
+### 7.1 A world package that tries to act client-wide
+
+| Attempt | Stopped by |
+|---|---|
+| a world package's manifest declares `worlds:all`, `ui:client` or another Client capability | **install**: refused with "a world package cannot reach the whole client; ask its author for an extension"; for registry packages also refused by the registry's CI (11) |
+| `wpmu.perm.request("worlds:all")` at runtime | `perm.Check`: Deny without a prompt (3.5); logged once |
+| `send(text, "OtherWorld")`, `wpmu.session` or `wpmu.gmcp` naming another world, a UI path outside its world's subtree | the world context's `MainPort` (24 2.4) refuses before perm is asked |
+| `raiseGlobalEvent` | `events:global` asked; without it the event stays in its world; a granted one delivers data only, the receivers run with their own principals (16 5.4) |
+| registering a global key, a menubar entry, an OS window | Client capabilities: denied; Mudlet keys are world keys by construction |
+| addon commands | tagged with the world; shown only while the world is in front; per-scope policy as today |
+| reading the world list, other worlds' scrollback, connecting other worlds | no API reaches them from a world context |
+| calling a global extension's export that does client-wide things | `call:<pkg>/<name>` asked; the extension runs with its own principal and must itself be written not to act for callers it does not trust (no privilege borrowing, 16 5.4); the export's visibility `public` is required |
+| editing its own manifest or library files to widen scope | the library is read-only to scripts and verified at load; a changed hash marks the entry broken |
+| `wpmu.tf.eval` | Client (`tf:eval`), never for world packages (today it is already user-only) |
+| debug protocol, reflection into other packages | Never (24 3.8); `lua:reflect` per 3.5 |
+| loaded grants (hand-edited `grants.tf`) giving a world package a Client capability | dropped at `Load` with a log line |
+
+Tests to add: one per row, for Lua (native and Mudlet mode) and JS, in `perm`, `lang/lua`,
+`lang/js` and the context port; plus a corpus run showing no regression in the Mudlet package
+corpus (21).
+
+### 7.2 Making a client-level extension's power explicit
+
+A global package (and any change of a package to global scope, and an update adding a Client
+capability) gets its **own prompt**, visually different from the world-package install prompt
+(warning colour, no default button, the Install button enabled only after the user ticks the
+acknowledgement):
+
+```
++- Install a CLIENT EXTENSION -------------------------------------------------------------+
+|  notes-ext 0.4.1  by notesfolk                       signed, key seen before (2026-10)   |
+|                                                                                          |
+|  This is not a package for one game. It runs once for your whole client and can:        |
+|    - see and act in EVERY world you play, including what you type there    (worlds:all) |
+|    - add menus and toolbar buttons to the whole window                     (ui:client)   |
+|    - connect to notes.example                                              (net:...)    |
+|  It cannot: run programs, read your passwords, change security settings.                 |
+|                                                                                          |
+|  Install it for one world instead?  Its manifest allows that.   [Install for a world...] |
+|                                                                                          |
+|  [ ] I understand this extension can read and act in all my worlds.                      |
+|                                              [Cancel]   [Install client-wide]            |
++------------------------------------------------------------------------------------------+
+```
+
+- Wording names each Client capability in plain words first and the capability string second;
+  the list is generated from `perm.Reach` and a wording table, so a new capability cannot appear
+  without a sentence.
+- `process` and `tf:eval` add a separate line in the alert colour ("It can run programs on this
+  computer"), and are asked again at every install and update (06).
+- Unsigned or development (linked) global packages add "Nobody has checked this code" and are
+  offered only when developer mode is on (06 Extensions).
+- wpmu shows the same text as `%` lines and asks for the word `yes` typed in full, not one key.
+- Over ext.head, the prompt goes to the display that asked and names the host ("on host den, for
+  every world it holds").
+
+### 7.3 Mudlet packages that want things beyond their world
+
+| What the package does | Outcome |
+|---|---|
+| `io.popen`, `os.execute` (listing a folder, opening a browser, playing a sound with a player program) | **refused** with an error naming the setting-free reason, logged once; the layer's notes point to the in-sandbox way (`lfs.dir`, `openUrl`, `playSoundFile`). No grant exists for world packages |
+| read another profile's files (`getMudletHomeDir().."/../OtherProfile/..."`) | the path escapes `/profile`; refused unless an `fs:read:` grant names that folder; the prompt says "files of your world Dune" when the folder is another world's area |
+| Arkadia's `/profile/plugins` (loads plugin Lua from its profile folder, downloads plugins) | **allowed**: `/profile` is the world's own Mudlet area; the downloads ask `net:<host>` once (github.com, codeload.github.com); the loaded code runs as the package that loaded it |
+| `raiseGlobalEvent` to coordinate several characters | `events:global`, asked once per world |
+| `connectToServer` to another host | `session:connect:<host>`, asked each time; the world's autologin is not sent |
+| `installPackage(url)` of a dependency | the install prompt, as a user install; the new package is active in this world only |
+| `getClipboardText` | `clipboard:read` asked |
+| `setConfig` of a security setting, `closeMudlet`, `spawn`, Discord | refused (Never) |
+| `debug.setupvalue` and friends | per `lua_debug_reflection` (off, ask, on), 3.5 |
+
+### 7.4 Other risks
+
+- **One package, many worlds.** Copies share nothing (separate contexts, per-world data, per-world
+  grants unless the user chose "every world"). A compromise in one world does not move to another
+  except through granted `events:global` or a global extension's exports.
+- **Library tampering.** The library is verified at load against its recorded hashes; a mismatch
+  marks the entry broken and loads nothing from it.
+- **Update widening reach.** An update that adds a Client capability, or changes `scope` from world
+  to global, blocks until approved in the 7.2 prompt; one that adds an Outside capability to a
+  world package just asks at first use (06).
+- **Exclusions.** A global extension's excluded world is enforced at the port: messages naming
+  that world are refused and its events are not delivered.
+
+### 7.5 TF packages
+
+TF has no sandbox: one interpreter, `/sh`, `/quote !`, `/send -w` to any world, every hook. A TF
+package (`.wpk` with `lang: "tf"`) therefore is global and has the user's power. Proposed: install
+it only through the 7.2 prompt with the `process` line ("It can run programs"), never from a game.
+A restricted TF profile for packages (a command allowlist in gtfparser) is possible later (9.6).
+
+---
+
+## 8. Migration and phases
+
+| Phase | Work | Size |
+|---|---|---|
+| **A. perm reach** | `perm.Reach`, the new capability constants and wording table, Deny for Client capabilities of world packages in `Check`, `Grant`, `Load`; `session:capture` implicit; `lua_debug_reflection=ask` and `lua:reflect`; tests of 7.1 rows for perm | 3 days |
+| **B. Library and activations** (pkg/mpkg) | `library.json`, `activations.json`, world index schema 2, the states of 1.2, migration of 1.5 with `*.pre-library` backups, dedupe by hash, games' offers, `extensions.json` mapping; the Target interface keyed by activation; suspend; every-world activations | 1.5 weeks |
+| **C. Overlay** (vfs) | `/profile/<name>/` as a copy-on-write view over the library copy (1.4), whiteouts, "reset this world's data", module sync | 1 week |
+| **D. Commands and ext.head** | `/package` flags and subcommands of 6.1 with the compatibility aliases; `pkg.req` operations and rights of 5.3; help topics regenerated | 1 week |
+| **E. GUI** | app-wide Package Manager with the details page (5.1), World manager Packages section (5.2), the host source selector (5.3), the client-level prompt (7.2), wpmu's text version of the prompt | 1.5 weeks |
+| **F. Scope and the port** | manifest `scope` (string or list), scope changes, global principals from activation, the context port's world check (lands with 24 P2), exclusions at the port, world-tagged addon commands | 1 week (after 24 P2) |
+| **G. Runtime on the page** | the Runtime section, dry resolution on activation, per-world selector; needs override moved to the library entry. Depends on 16 P3 (the resolver, 2 weeks there) | 3 days on top of 16 P3 |
+| **H. Package settings** | manifest `settings`, storage per world/global, `wpmu.pkg.settings`, the Settings section and `/package settings` | 3 days |
+
+About 7 weeks in all beyond 16 P3 and 24 P2. A and B can start at once and are independent of the
+context work; F needs 24 P2's `MainPort`; until then the world check is done in the bindings, as
+the per-world grants are today. Every phase keeps `make compat` (78/2/0), the Mudlet spec results
+and the corpus unchanged.
+
+---
+
+## 9. Open decisions for the owner
+
+1. **Library layout.** One verified copy per version with per-world overlays (proposed), or keep a
+   full copy per world (simpler, no overlay work, but updates and verification per world, and
+   "install once" only in the UI).
+2. **Every-world activation (`-a`)** for world packages, with exclusions (proposed, needed anyway
+   for `cmcp-0.2`), or only explicit world lists.
+3. **Adopting a game-delivered package** so the user can activate it in other worlds: offered as a
+   fresh user install (proposed), or never.
+4. **Grants for a package active in several worlds**: per world as today, plus an "every world
+   where it is active" choice (proposed), or per world only.
+5. **Mudlet packages are always world-scoped** (proposed), with cross-profile needs as Outside
+   grants; or allow a global Mudlet mode later (a Lua state with a "current world" that moves with
+   focus, as some Mudlet multi-profile setups assume).
+6. **TF packages**: global with full user power behind the strongest prompt (proposed), never
+   installable at all, or a restricted TF command set for packages.
+7. **`speech:speak`**: asked like other Outside capabilities, or allowed for user-installed
+   packages by a setting `speech_packages` (default allow), since speaking is like playing sound.
+8. **Uninstall from a world's view** (`/package uninstall` or Mudlet `uninstallPackage` in one
+   world while others use it): deactivate here (proposed for scripts), ask the user (proposed for
+   the command), or uninstall everywhere.
+9. **Client-wide changes over ext.head need admin** (proposed) or operator.
+10. **Addon commands of world packages shown only while their world is in front** (proposed), or
+    app-wide as today with the world named on the button.
+
+---
+
+## Appendix A. Every Client API area, by reach
+
+"W" world reach (implicit for a world package in its own world unless marked ask), "C" client
+reach (global packages only, declared), "O" outside reach (ask or declared), "N" never for
+packages, "U" the user's own scripts only. Section names are 03's unless noted.
+
+| Area | Functions (Go / TF / Lua / JS) | World package | Global package | Capability |
+|---|---|---|---|---|
+| Engine services | `Engine.Worlds`, `Sessions`, `Heads`, `Perm`, `Packages` | N (no handle) | C via the APIs below | - |
+| Client commands | `Commands.Add` (`wpmu.commands.add`), `LinkMenu` (`wpmu.menu.add`) | W ask (world-tagged) | C | `ui:commands` |
+| world: the book | `world.Book` list, add, edit; TF `/addworld`, `/world`, `/listworlds`; Lua/JS `wpmu.worlds` | N | C | `worlds:read`, `worlds:connect` |
+| world: script settings | `world.ScriptSettings`; Mudlet `getConfig`/`setConfig`; `/worldset` of script keys | W | per world | `session:*` |
+| world: security settings | limits, `mudlet_push`, `commands_*`, `ui_place`, `lua_debug_reflection`, TLS, routes | N | N | - |
+| session: own world | `send`, `echo`, `Session.Charset`, `Feed`, `Disconnect`, latency; TF `/send`; Mudlet `send`, `sendAll`, `feedTriggers`, `disconnect`, `reconnect` | W | per world | `session:send` |
+| session: capture | `Session.Capture` | W | per world | `session:capture` |
+| session: another address | Mudlet `connectToServer(host, port)` | W ask each time | declared | `session:connect:<host>` |
+| session: other worlds | `/send -w`, `/connect`, `/dc` of other worlds, `wpmu.session(world)` | N | C | `worlds:all`, `worlds:connect` |
+| line and pipeline | `line.*`, gag, replace, substitute, cursor (Mudlet `selectString`, `replace`, `deleteLine`...) | W | per world | `session:capture` |
+| triggers, aliases, timers | `trigger.Registry`, `wpmu.trigger/alias/timer`, Mudlet `temp*`, `perm*`, item tree (`wpmu.items`, pkg/itemtree) | W | own context; per world for world lines | - |
+| keys | Mudlet `tempKey`, permanent keys (world in front) | W | - | - |
+| keys: global | key bindings in every world | N | C | `keys:global` |
+| gmcp | `gmcp.State`, `sendGMCP`, `wpmu.gmcp`, events | W | per world | `gmcp:<pkg>` |
+| gmcp: Core.Supports | `gmcp:supports` | W ask | per world | `gmcp:supports` |
+| CMCP 0.2 / 0.3 | packs, `cmcp.views.register` | W (game trust) | per world | - |
+| MXP, Pueblo (10) | entity reads, MXP links | W | per world | - |
+| event bus | `wpmu.on`, `wpmu.emit`, Mudlet `raiseEvent` | W (own world) | own context | - |
+| events to other worlds | Mudlet `raiseGlobalEvent`, cross-world `emit` | O | O | `events:global` |
+| vfs: own files | `Engine.Files`, `wpmu.fs`, Mudlet `io`, `lfs`, `/profile`, overlay | W | own folder | - |
+| vfs: elsewhere | paths outside its area, other worlds' areas | O | O | `fs:read:`, `fs:write:` |
+| store, KV, db | `Engine.Store`, `KV`, `wpmu.store`, `wpmu.db`, `luasql.sqlite3`, `db:` | W | own | `store` |
+| fetch, http | `Engine.Fetch`, `wpmu.fetch`, `wpmu.http.request`, Mudlet `getHTTP`..., `downloadFile` | W (origin host), O other hosts | O | `net:<host>` |
+| net: sockets, MMCP (later) | `wpmu.net`, `mmcp.*` | O | O | `net:<host>` (listening: open, 9) |
+| timers, suspension | `timer`, `wpmu.timer`, `sleep`, Mudlet `tempTimer`, `wait` | W | own | - |
+| stopwatches | `core.StopWatches`, Mudlet `createStopWatch`... | W | own | - |
+| media | `media.Player`, `wpmu.media.play`, Mudlet `playSoundFile`, MSP, Client.Media | W | declared | `media` |
+| display | `display.Registry`, `wpmu.display()` | W (read) | read | - |
+| ui: world panels | `ui.Trees` own subtree, `wpmu.ui`, Mudlet labels, miniconsoles, user windows, gauges, Geyser, cairn.ui | W (`ui_place` for game trust) | per world | `ui:world` |
+| ui: focus | take keyboard focus for its panel | W ask (user trust); N (game trust) | declared + policy | `ui:focus` |
+| ui: workspace | `ui:workspace` (11) | W ask | declared | `ui:workspace` |
+| ui: app-wide | menubar, toolbar, status bar, panes outside a world, app windows, other packages' elements | N | C | `ui:client`, `ui:window`, `ui:all` |
+| images and style sheets | `ui/img`, `ui/qss`, Mudlet `setBackgroundImage`, `setMovie` | W (own files) | own | - |
+| input line | `head.InputLine` own world: Mudlet `printCmdLine`, `getCmdLine`, `appendCmdLine`, suggestions | W | per world | - |
+| history | own world's command history | W | per world | - |
+| scrollback (23) | own world's lines, search, `getLines` | W | per world | - |
+| scrollback of other worlds | - | N | C | `worlds:all` |
+| logging | Mudlet `startLogging`, `appendLog` | W (own folder) | own | - |
+| map (14) | `wpmu.map`, Mudlet mapper functions | W | per world | - |
+| accessibility | `announce`, live regions, element roles | W | per world | - |
+| notifications | Mudlet `showNotification`, `wpmu.notify` | O | O | `notify` |
+| clipboard | `wpmu.clipboard`, Mudlet `getClipboardText`, `setClipboardText` | O | O | `clipboard:read`, `clipboard:write` |
+| speech (18) | `tts*`, `wpmu.speech.speak`; `stt.*`, `speech.Manager` | O (listen: N for game trust) | O | `speech:speak`, `speech:listen` |
+| processes | `os.execute`, `io.popen`, `spawn` | N | O declared, re-approved each install | `process` |
+| reflection | `debug.getupvalue`, `setupvalue`, `setlocal`, `getfenv`, `setfenv`, `setmetatable` | per `lua_debug_reflection` | same | `lua:reflect` |
+| cross-language calls (16 5) | `wpmu.call`, exports `self`/`world`/`public` | W (`world` exports in its world) | own exports | `call:<pkg>/<name>` for extensions' exports (O) |
+| TF from scripts | `wpmu.tf.eval`, `wpmu.tf.var` | N | C (implies `process`) | `tf:eval` |
+| packages: own world | Mudlet `getPackages`, `getModules`, `setModulePriority`, `uninstallPackage` (here), `wpmu.packages.list` | W | - | - |
+| packages: install | Mudlet `installPackage`, `installModule`, `wpmu.packages.install` | W ask | declared | `packages:install` |
+| packages: library and other worlds | `wpmu.packages.library`, `.activate` | N | C | `packages:manage` |
+| perm: own grants | `wpmu.perm.has`, `wpmu.perm.request` | W | own | - |
+| perm: others' grants, policies | - | N | N | - |
+| settings: client | Preferences values other than security | N | C | `settings:client` |
+| heads (05) | attached displays, roles, forwarding | N | N (user and engine only) | - |
+| swp, ext.head | the link protocol | N | N | - |
+| debug protocol, DevTools (24 3) | `debug.Server` | N | N | - |
+| credentials | keychain, login fields | N | N | - |
+| Mudlet never-stubs | `closeMudlet`, Discord, process and memory stats, spell check | N | N | - |
+
+### TF commands
+
+TF code is the user's (rc files, tf-lib, cairn-tf, typed commands): principal `perm.User`, every
+command allowed, as in TinyFugue. The table matters for TF **packages** (7.5) and for which TF
+commands a world-scoped script could reach through `tf:eval` (none: N).
+
+| TF commands | Reach |
+|---|---|
+| `/send`, `/echo`, `/def`, `/trig`, `/hook`, `/repeat`, `/gag`, `/hilite`, `/substitute`, `/recall`, `/log` on the current world | W |
+| `/send -w`, `/world`, `/fg`, `/connect`, `/dc`, `/addworld`, `/unworld`, `/saveworld`, `/listworlds`, `/bind` (global keys), `/set` (client variables), `/visual`, `/status_*` | C |
+| `/sh`, `/quote !`, `/sys`, `/load` of any path, `/save` | O (process, files) |
+| `/package`, `/grant`, `/revoke`, `/scripts`, `/worldset` of security keys | N for packages; the user's |
+
+---
+
+Sources read: 03 (Engine, perm, capability strings), 06 (security, permissions, grants, addon
+commands, reflection), 11 (manifest), 13 (games vs extensions), 16 (2.1, 2.5 to 2.9, 3.1 to 3.3,
+5.4), 19 (`ui_place`), 24 (1.2, 2.4, 3.8), 05 (ext.head `pkg`); code: `perm/perm.go`, `perm/file.go`,
+`pkg/mpkg` (`store.go` Record and world index, `manager.go` Target and Options, `commands.go`,
+`extensions.go` ExtSwitches and ExtManifest), `front/remote/pkg.go`, `lang/js/api.go` (`tf.eval`
+user-only), waypointmu-client `PackageDialogs.tsx` and `WorldManager.tsx`, help `cmd-package.md`.

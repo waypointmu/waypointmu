@@ -59,6 +59,7 @@ Dependencies only point down. The core never imports a language or a front end, 
 | 22-common-presentation-format.md | One presentation source for GUI and terminal: cairn layout files, frame ops, the Studio's real TUI preview |
 | 23-persistent-scrollback.md | Persistent scrollback: every world's lines as objects in SQLite (zstd), surviving /restart, re-attach, crash and restart |
 | 24-execution-contexts.md | Execution contexts and the debug protocol: the main loop runs no script; TF, each global extension and each world's packages run in their own context (own goroutine from P3) and talk by messages; line order, one-way bounded waiting, restart; a CDP-like debug protocol (breakpoints, logpoints, stepping, tracing, stop-script) in process, over the GUI socket and ext.head; interpreter hooks; phases P1 to P3 |
+| 25-package-scope-activation.md | Packages: install once into a library, activate globally or per world (with order); scope and trust; the Client API split into world, client and outside reach with perm mapping; runtime needs per package; Package Manager and World manager UI, attached worlds; /package -w/-g/-a -e/-d; security review; phases (design for review) |
 
 ## Names
 
