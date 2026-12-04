@@ -29,6 +29,8 @@ Install packages into your package library and choose where they run: in one wor
 /package needs name [-w world] [module=impl|mudlet|wpmu|isolate|reset]
 /package grants [name]
 /package grant|revoke name capability
+/package settings name [-w world | -g] [key [value] | key=value ...]
+/package settings name [-w world | -g] reset [key]
 /package enable|disable|reload name
 /package yes|no|here|everywhere
 ```
@@ -59,6 +61,7 @@ A package is installed once into your **library** and runs where you **activate*
 | `autoadd` | A rule that adds the package to worlds for you: `all`, or game types such as `mush` or `pennmush,cobramush`. `-x world` keeps a world out of the rule, `-i` lets it back in. `off` removes the rule. |
 | `needs` | Show or change which library modules the package uses: `Geyser=mudlet`, `mudlet` (Mudlet's own library for everything), `wpmu` (WaypointMU's own libraries for everything; a Mudlet package asks which when it is installed, see [[Libraries]]), `isolate`, or `reset`. `-w` changes one world only. |
 | `grants`, `grant`, `revoke` | List, give or take back a package's access to a folder outside its own (`fs:read:` or `fs:write:`). |
+| `settings` | A WaypointMU package's own settings, as it declares them: with no more words, each setting with its value, type and range; `key` shows one value, `key value` (or `key=value`, several at once) changes it, `reset` puts one or all back to the default. A world package's settings belong to the world (`-w` picks another); a client-wide package's to the whole client, except any it keeps per world. A secret (an API token, say) is never shown, only whether it is set. Mudlet packages keep their settings themselves. |
 | `enable`, `disable`, `reload` | The older spellings of `-e` and `-d`, and running a package again from its files. |
 | `yes`, `no`, `here`, `everywhere` | Answer the question a command is waiting on. |
 
@@ -70,6 +73,7 @@ A package is installed once into your **library** and runs where you **activate*
 /package -w Nexus -e echo
 /package autoadd echo mush
 /package -g -x Dune notes
+/package settings generic-map room_size 5
 /package uninstall echo
 /package here
 ```
@@ -83,7 +87,7 @@ Names with spaces go in quotes: `/package info "My Gui"`.
 * WaypointMU packages are installed only when the registry's signed list names that exact release.
 * A package's scripts may read and write only its own folder unless you grant more.
 * Mudlet packages run in Mudlet mode; a world switches to it when you add one, unless you chose native Lua for that world.
-* Package settings are not available yet.
+* Package settings are checked against what the package declares: a number outside its range, a word that is not one of its choices or a colour that is not `#rrggbb` is refused. They are kept with the world's data, so they go when the package's data in that world goes (uninstalling it there; `everywhere -k` keeps them).
 * In wpmu, typing or pasting the path of a package file on the input line offers to install it.
 
 ## Compatibility

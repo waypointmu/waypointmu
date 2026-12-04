@@ -4,12 +4,14 @@ package remote
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/itsnotyoutoday/waypointmu/pkg"
 	"github.com/itsnotyoutoday/waypointmu/pkg/mpkg"
 	"github.com/itsnotyoutoday/waypointmu/swp/proto"
 	"github.com/itsnotyoutoday/waypointmu/swp/wire"
@@ -91,8 +93,8 @@ func TestRelayPackagesAreReadOnly(t *testing.T) {
 		if _, err := l.Package(ctx, PkgReq{Session: "s1", Op: PkgNeeds, Name: "relaypkg"}); err != nil {
 			t.Errorf("%s needs: %v", role, err)
 		}
-		if _, err := l.Package(ctx, PkgReq{Op: PkgSettings, Name: "relaypkg", Global: true}); err == nil || !strings.Contains(err.Error(), "not available") {
-			t.Errorf("%s settings: %v", role, err)
+		if res, err := l.Package(ctx, PkgReq{Op: PkgSettings, Name: "relaypkg", Global: true}); err != nil || res.Settings == nil || res.Settings.Note != mpkg.NoSettingsNote {
+			t.Errorf("%s settings: %+v %v", role, res, err)
 		}
 		// no role changes anything: refused on the link, and by the relay to a display that
 		// speaks the protocol directly
@@ -144,5 +146,63 @@ func TestRelayPackagesAreReadOnly(t *testing.T) {
 			}
 		}
 		return false
+	})
+}
+
+// TestRelaySettingsRead: a display reads a relay package's settings (schema and values in force)
+// but never its secrets, and cannot change them (25 phase H, 5.3).
+func TestRelaySettingsRead(t *testing.T) {
+	r, _, m := pkgRig(t)
+	r.e.srv.Pkg.Relay = func() string { return "den" }
+	r.e.on(func() {
+		specs, err := pkg.ParseSettings(json.RawMessage(`[{"key": "size", "type": "int", "default": 3},
+		  {"key": "token", "type": "string", "secret": true}]`))
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		if _, err := m.Library().Add(mpkg.NewCopy{ID: "mapper", Kind: mpkg.KindWPK, Version: mpkg.LibVersion{Version: "1", SHA256: "aa", Settings: specs},
+			Fill: func(d string) error { return os.MkdirAll(d, 0o755) }}); err != nil {
+			t.Error(err)
+		}
+		if _, err := m.SetSetting("World", "mapper", "size", 5.0); err != nil {
+			t.Error(err)
+		}
+		if _, err := m.SetSetting("World", "mapper", "token", "hunter2"); err != nil {
+			t.Error(err)
+		}
+	})
+	l := r.link(t, &recorder{}, wire.RoleAdmin, nil)
+	if err := l.Connect(ctx5(t)); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	res, err := l.Package(ctx, PkgReq{Session: "s1", Op: PkgSettings, Name: "mapper"})
+	if err != nil || res.Settings == nil || len(res.Settings.Fields) != 2 {
+		t.Fatalf("settings: %+v %v", res, err)
+	}
+	if f := res.Settings.Fields[0]; f.Key != "size" || f.Value != 5.0 || !f.IsSet {
+		t.Errorf("size: %+v", f)
+	}
+	if f := res.Settings.Fields[1]; !f.Secret || !f.IsSet || f.Value != nil {
+		t.Errorf("token: %+v", f)
+	}
+	if b, _ := json.Marshal(res); strings.Contains(string(b), "hunter2") {
+		t.Errorf("a secret crossed ext.head: %s", b)
+	}
+	// a display that speaks the protocol directly cannot set one: unknown change ops are malformed,
+	// and settings itself only reads
+	l.mu.Lock()
+	c := l.c
+	l.mu.Unlock()
+	var pe *wire.ProtoError
+	if _, err := c.RawRequest(ctx, TPkgReq, fields(PkgReqMsg{PkgReq: PkgReq{Session: "s1", Op: "setsetting", Name: "mapper"}})); !errors.As(err, &pe) {
+		t.Errorf("set over ext.head: %v", err)
+	}
+	r.e.on(func() {
+		if v, _, _ := m.Setting("World", "mapper", "size"); v != int64(5) {
+			t.Errorf("relay value changed: %v", v)
+		}
 	})
 }

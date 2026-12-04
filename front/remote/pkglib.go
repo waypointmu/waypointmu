@@ -71,7 +71,17 @@ func (h *PkgHost) serveLibrary(c *PkgCall, m *mpkg.Manager, world string) {
 		}
 		reply(nil)
 	case PkgSettings:
-		reply(mpkg.ErrNoSettings)
+		// the schema with the values in force (Global: a client-wide package's own); secrets are
+		// masked in the view, so they never leave the relay
+		w := world
+		if q.Global {
+			w = ""
+		}
+		v, err := m.Settings(w, e.ID)
+		if err == nil {
+			res.Settings = &v
+		}
+		reply(err)
 	case PkgScope:
 		res.Scope = e.Scope
 		reply(nil)

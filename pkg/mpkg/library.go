@@ -77,6 +77,9 @@ type LibVersion struct {
 	// Snapshot: migrated from a world's package folder because the original archive was not
 	// at hand (25 1.5), so the copy holds what the folder held then.
 	Snapshot bool `json:"snapshot,omitempty"`
+	// Settings are the settings the version's manifest declares (25 5.1, phase H; settings.go),
+	// checked at install.
+	Settings []pkg.SettingSpec `json:"settings,omitempty"`
 }
 
 // LibEntry is one package in the library.

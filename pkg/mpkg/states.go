@@ -372,7 +372,7 @@ func (m *Manager) UninstallEverywhere(id string, keepData bool, done Done) {
 		}
 		worlds = append(worlds, rec.World)
 		if !keepData {
-			dirs = append(dirs, rec.Data)
+			dirs = append(dirs, rec.Data, m.settingsPath(rec.World, rec.Name))
 			if rec.legacy != "" {
 				dirs = append(dirs, rec.legacy)
 			}
@@ -385,6 +385,9 @@ func (m *Manager) UninstallEverywhere(id string, keepData bool, done Done) {
 		}
 		return nil
 	})
+	if !keepData {
+		dirs = append(dirs, m.settingsPath("", e.ID)) // its client-wide settings values
+	}
 	for _, v := range e.Versions {
 		if err := m.lib.RemoveVersion(e.ID, v.Key); err != nil {
 			done.call("", err)

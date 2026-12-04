@@ -34,7 +34,7 @@ func (m *Manager) Commands() *Commands {
 func (c *Commands) say(world, s string) { c.m.logf(world, "%s", s) }
 
 // PackageUsage is /package's help line.
-const PackageUsage = "% /package [list] [-w <world> | -g | -l] | [-w <world>] -e|-d <pkg> | -g -e|-d <pkg> | -g -x|-i <world> <pkg> | install <name|file|url> [-w <world> | -g | -n] | link <folder|file> [-w <world> | -g] | order <pkg> <n|first|last|before <p>|after <p>> | info <pkg> | update [<pkg>] | pin <pkg> [<version>|off] | rollback <pkg> | suspend|resume <pkg> | uninstall <pkg> [-k] [here|everywhere] | scope <pkg> global|world | needs <pkg> [...] | grants [<pkg>] | grant|revoke <pkg> <capability> | settings <pkg> | autoadd <pkg> [off|all|<type>,...] | enable|disable|reload <pkg> | yes | no"
+const PackageUsage = "% /package [list] [-w <world> | -g | -l] | [-w <world>] -e|-d <pkg> | -g -e|-d <pkg> | -g -x|-i <world> <pkg> | install <name|file|url> [-w <world> | -g | -n] | link <folder|file> [-w <world> | -g] | order <pkg> <n|first|last|before <p>|after <p>> | info <pkg> | update [<pkg>] | pin <pkg> [<version>|off] | rollback <pkg> | suspend|resume <pkg> | uninstall <pkg> [-k] [here|everywhere] | scope <pkg> global|world | needs <pkg> [...] | grants [<pkg>] | grant|revoke <pkg> <capability> | settings <pkg> [<key> [<value>] | <key>=<value> ... | reset [<key>]] | autoadd <pkg> [off|all|<type>,...] | enable|disable|reload <pkg> | yes | no"
 
 // Confirm implements Asker as a text prompt.
 func (c *Commands) Confirm(con Consent, answer func(bool)) {

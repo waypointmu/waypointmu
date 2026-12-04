@@ -431,10 +431,15 @@ func (c *Commands) Package(world, args string) {
 			done(c.m.Revoke(target, id, cp))
 		}
 	case "settings":
-		if _, ok := needPkg(0); !ok {
+		id, ok := needPkg(0)
+		if !ok {
 			return
 		}
-		done("", ErrNoSettings)
+		w := target
+		if a.global {
+			w = ""
+		}
+		c.settings(world, w, id, a.pos[1:]) // settingscmd.go
 	case "autoadd":
 		id, ok := needPkg(0)
 		if !ok {
@@ -458,9 +463,6 @@ func (c *Commands) Package(world, args string) {
 		c.say(world, PackageUsage)
 	}
 }
-
-// ErrNoSettings answers /package settings until packages declare settings (25 phase H).
-var ErrNoSettings = errors.New("package settings are not available yet: packages cannot declare settings in this version")
 
 // InstalledID is the library id an install of src made (the newest entry whose version came
 // from src, or whose id is src), "" when it cannot be told.
@@ -1380,6 +1382,7 @@ func (c *Commands) info(from, world, name string) {
 		if len(e.Needs) > 0 {
 			add("needs", NeedsText(e.Needs))
 		}
+		add("settings", c.settingsSummary(world, e))
 	} else {
 		c.say(from, fmt.Sprintf("%% %s (%s package)", r.Name, r.Kind))
 	}

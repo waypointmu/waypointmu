@@ -349,6 +349,8 @@ type ExtManifest struct {
 	Title       string   `json:"title"`
 	Summary     string   `json:"summary"`
 	Permissions []string `json:"permissions"`
+	// Settings are its declared settings (pkg.ParseSettings; 25 phase H).
+	Settings json.RawMessage `json:"settings,omitempty"`
 }
 
 // Declares reports whether the manifest lists permission c (say "ui:focus").

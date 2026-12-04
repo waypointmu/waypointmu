@@ -32,6 +32,9 @@ type WPKManifest struct {
 	Licence string    `json:"licence,omitempty"`
 	Source  *Source   `json:"source,omitempty"`
 	Files   []WPKFile `json:"files"`
+	// Settings are the package's declared settings (settings.go, ParseSettings), checked at
+	// install.
+	Settings json.RawMessage `json:"settings,omitempty"`
 }
 
 // WPKFile is one file of a .wpk.

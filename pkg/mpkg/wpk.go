@@ -192,10 +192,14 @@ func (m *Manager) commitWPK(q Request, wr *wpkRelease, data []byte, done Done) {
 			if peek.ID != id || peek.Kind != "world-package" || peek.Entry == "" {
 				return LibVersion{}, fmt.Errorf("%s: the .wpk says %s %s (%s, entry %q): not a world package", id, peek.ID, peek.Version, peek.Kind, peek.Entry)
 			}
+			settings, err := pkg.ParseSettings(peek.Settings)
+			if err != nil {
+				return LibVersion{}, fmt.Errorf("%s %s: %w; refused", id, peek.Version, err)
+			}
 			fill := func(dir string) error { _, err := pkg.Unpack(data, dir); return err }
 			return OpenLibrary(m.o.DataDir).Add(NewCopy{ID: id, Kind: KindWPK, Scope: ScopeWorld, Trust: TrustUser, Fill: fill,
 				Version: LibVersion{Version: peek.Version, SHA256: wr.rel.SHA256, Source: wr.rel.URL, Origin: OriginRegistry, Signer: wr.signer,
-					Lang: strings.ToLower(nz(peek.Lang, wr.entry.Lang)), Entry: peek.Entry, Installed: time.Now().UTC(),
+					Lang: strings.ToLower(nz(peek.Lang, wr.entry.Lang)), Entry: peek.Entry, Installed: time.Now().UTC(), Settings: settings,
 					Info: map[string]string{"title": nz(peek.Title, wr.entry.Title), "summary": wr.entry.Summary, "licence": peek.Licence}}})
 		}, done)
 		return
@@ -232,10 +236,15 @@ func (m *Manager) commitWPK(q Request, wr *wpkRelease, data []byte, done Done) {
 		if peek.ID != id || peek.Kind != "world-package" || peek.Entry == "" {
 			return LibVersion{}, fmt.Errorf("%s: the .wpk says %s %s (%s, entry %q): not a world package", id, peek.ID, peek.Version, peek.Kind, peek.Entry)
 		}
+		// a declared settings schema must pass before anything is written (25 phase H)
+		settings, err := pkg.ParseSettings(peek.Settings)
+		if err != nil {
+			return LibVersion{}, fmt.Errorf("%s %s: %w; refused", id, peek.Version, err)
+		}
 		lang := strings.ToLower(nz(peek.Lang, wr.entry.Lang))
 		return OpenLibrary(dataDir).Add(NewCopy{ID: id, Kind: KindWPK, Scope: ScopeWorld, Trust: TrustUser, Fill: fill,
 			Version: LibVersion{Version: peek.Version, SHA256: wr.rel.SHA256, Source: wr.rel.URL, Origin: OriginRegistry, Signer: wr.signer,
-				Lang: lang, Entry: peek.Entry, Installed: time.Now().UTC(),
+				Lang: lang, Entry: peek.Entry, Installed: time.Now().UTC(), Settings: settings,
 				Info: map[string]string{"title": nz(peek.Title, wr.entry.Title), "summary": wr.entry.Summary, "licence": peek.Licence}}})
 	}, func(v LibVersion, err error) {
 		if err != nil {
