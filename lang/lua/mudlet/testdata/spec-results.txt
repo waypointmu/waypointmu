@@ -1,4 +1,4 @@
-fail	AFreshProfile_spec.lua	Tests the environment colours a profile starts out with starts environments 257 to 272 out as the profile's ANSI colours
+pass	AFreshProfile_spec.lua	Tests the environment colours a profile starts out with starts environments 257 to 272 out as the profile's ANSI colours
 pass	Actions_spec.lua	Floating toolbars made from Lua tempButtonToolbar makes a floating toolbar that tempButton can add to
 pass	Actions_spec.lua	Floating toolbars made from Lua hideToolBar refuses it as floating rather than missing
 pass	Actions_spec.lua	Floating toolbars made from Lua setButtonStyleSheet restyles a button on it
@@ -988,7 +988,7 @@ pass	DebugTools_spec.lua	Tests DebugTools.lua functions Tests the functionality 
 pass	DebugTools_spec.lua	Tests DebugTools.lua functions Tests the functionality of printDebug should NOT include a stacktrace when called without stackTrace true
 fail	DebugTools_spec.lua	Tests DebugTools.lua functions Tests the functionality of printError should pass msg on to error with additional information
 fail	DebugTools_spec.lua	Tests DebugTools.lua functions Tests the functionality of printError should include a stacktrace when called with stackTrace true
-fail	DebugTools_spec.lua	Tests DebugTools.lua functions Tests the functionality of printError should NOT include a stacktrace when called without stackTrace true
+pass	DebugTools_spec.lua	Tests DebugTools.lua functions Tests the functionality of printError should NOT include a stacktrace when called without stackTrace true
 pass	DebugTools_spec.lua	Tests DebugTools.lua functions Tests the functionality of printError should raise an error when haltExecution is set to true
 pass	DebugTools_spec.lua	Tests DebugTools.lua functions Tests the functionality of printError should include a stacktrace when stackTrace and haltExecution are set to true
 pass	DebugTools_spec.lua	Tests DebugTools.lua functions Tests the functionality of printError should NOT include a stacktrace when stackTrace and haltExecution are set to true
@@ -1189,11 +1189,11 @@ pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of copy2decho on a long line of many colours and multibyte characters Should copy every character with its own colours
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of copy2decho on a long line of many colours and multibyte characters Should copy every character as HTML, closing each colour's span and escaping as it goes
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of copy2decho on a long line of many colours and multibyte characters Should copy a substring from the far end of the line
-fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of copy2decho on a line with characters beyond the BMP Should copy every character of a match that follows one
-fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of copy2decho on a line with characters beyond the BMP Should copy the whole line
-fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of copy2decho on a line with characters beyond the BMP Should copy a match that starts with one
-fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of copy2decho on a line with characters beyond the BMP Should copy a later instance of a match that follows one
-fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of copy2decho on a line with characters beyond the BMP Should copy from the main window
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of copy2decho on a line with characters beyond the BMP Should copy every character of a match that follows one
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of copy2decho on a line with characters beyond the BMP Should copy the whole line
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of copy2decho on a line with characters beyond the BMP Should copy a match that starts with one
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of copy2decho on a line with characters beyond the BMP Should copy a later instance of a match that follows one
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of copy2decho on a line with characters beyond the BMP Should copy from the main window
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of copy2decho given text that is not a plain UTF-8 string Should copy a number the way selectString() finds it
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of copy2decho given text that is not a plain UTF-8 string Should copy all of what selectString() matched for malformed UTF-8
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of copy2html Should wrap the line in a span carrying its foreground and background
@@ -1269,7 +1269,7 @@ pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the exact output of the colour string converters converts cecho strings
 fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the exact output of the colour string converters converts decho strings
 fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the exact output of the colour string converters converts hecho strings
-fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the exact output of the colour string converters converts ANSI strings
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the exact output of the colour string converters converts ANSI strings
 fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the exact output of the colour string converters drops a string sequence too long to match by backtracking
 fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the exact output of the colour string converters raises the same error for a reset tag ANSI has no code for
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests that closestColor follows changes to color_table answers as a scan of color_table does, before and after it changes
@@ -1394,7 +1394,7 @@ pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the format and selection state that cecho, decho and hecho work from Should go back to the default format at a reset in each of the three syntaxes
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the format and selection state that cecho, decho and hecho work from Should write coloured text into a buffer
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the format and selection state that cecho, decho and hecho work from Should insert each coloured piece after the one before it
-fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the format and selection state that cecho, decho and hecho work from Should insert each piece after one that is not ASCII
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the format and selection state that cecho, decho and hecho work from Should insert each piece after one that is not ASCII
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the format and selection state that cecho, decho and hecho work from Should insert each piece after bytes that are not valid UTF-8
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the format and selection state that cecho, decho and hecho work from Should answer nil and a message for an insert into a window that does not exist
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the format and selection state that cecho, decho and hecho work from Should answer true, as echo does
@@ -1424,7 +1424,7 @@ pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of prefix and suffix Should not recolour the current selection when prefixing
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of prefix and suffix Should not recolour the current selection when suffixing
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of prefix and suffix Should not repaint the background of the current selection either
-fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of prefix and suffix Should put text after the last character of a line holding an emoji
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of prefix and suffix Should put text after the last character of a line holding an emoji
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of prefix and suffix Should suffix onto an empty line
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of prefix and suffix Should still colour what it adds when something is selected
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of moveCursorDown Should move the cursor down one line by default
@@ -1467,42 +1467,42 @@ pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of setLabelCursor and resetLabelCursor Should error when resetLabelCursor is not given a string
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setLabelClickCallback, setLabelDoubleClickCallback, setLabelReleaseCallback, setLabelMoveCallback, setLabelWheelCallback, setLabelOnEnter and setLabelOnLeave setLabelClickCallback accepts a function, a function name and nil
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setLabelClickCallback, setLabelDoubleClickCallback, setLabelReleaseCallback, setLabelMoveCallback, setLabelWheelCallback, setLabelOnEnter and setLabelOnLeave setLabelClickCallback refuses a value that is none of those
-fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setLabelClickCallback, setLabelDoubleClickCallback, setLabelReleaseCallback, setLabelMoveCallback, setLabelWheelCallback, setLabelOnEnter and setLabelOnLeave setLabelClickCallback reports why a string that does not compile was refused
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setLabelClickCallback, setLabelDoubleClickCallback, setLabelReleaseCallback, setLabelMoveCallback, setLabelWheelCallback, setLabelOnEnter and setLabelOnLeave setLabelClickCallback reports why a string that does not compile was refused
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setLabelClickCallback, setLabelDoubleClickCallback, setLabelReleaseCallback, setLabelMoveCallback, setLabelWheelCallback, setLabelOnEnter and setLabelOnLeave setLabelClickCallback reports a label it cannot find and rejects an empty name
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setLabelClickCallback, setLabelDoubleClickCallback, setLabelReleaseCallback, setLabelMoveCallback, setLabelWheelCallback, setLabelOnEnter and setLabelOnLeave setLabelDoubleClickCallback accepts a function, a function name and nil
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setLabelClickCallback, setLabelDoubleClickCallback, setLabelReleaseCallback, setLabelMoveCallback, setLabelWheelCallback, setLabelOnEnter and setLabelOnLeave setLabelDoubleClickCallback refuses a value that is none of those
-fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setLabelClickCallback, setLabelDoubleClickCallback, setLabelReleaseCallback, setLabelMoveCallback, setLabelWheelCallback, setLabelOnEnter and setLabelOnLeave setLabelDoubleClickCallback reports why a string that does not compile was refused
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setLabelClickCallback, setLabelDoubleClickCallback, setLabelReleaseCallback, setLabelMoveCallback, setLabelWheelCallback, setLabelOnEnter and setLabelOnLeave setLabelDoubleClickCallback reports why a string that does not compile was refused
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setLabelClickCallback, setLabelDoubleClickCallback, setLabelReleaseCallback, setLabelMoveCallback, setLabelWheelCallback, setLabelOnEnter and setLabelOnLeave setLabelDoubleClickCallback reports a label it cannot find and rejects an empty name
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setLabelClickCallback, setLabelDoubleClickCallback, setLabelReleaseCallback, setLabelMoveCallback, setLabelWheelCallback, setLabelOnEnter and setLabelOnLeave setLabelReleaseCallback accepts a function, a function name and nil
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setLabelClickCallback, setLabelDoubleClickCallback, setLabelReleaseCallback, setLabelMoveCallback, setLabelWheelCallback, setLabelOnEnter and setLabelOnLeave setLabelReleaseCallback refuses a value that is none of those
-fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setLabelClickCallback, setLabelDoubleClickCallback, setLabelReleaseCallback, setLabelMoveCallback, setLabelWheelCallback, setLabelOnEnter and setLabelOnLeave setLabelReleaseCallback reports why a string that does not compile was refused
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setLabelClickCallback, setLabelDoubleClickCallback, setLabelReleaseCallback, setLabelMoveCallback, setLabelWheelCallback, setLabelOnEnter and setLabelOnLeave setLabelReleaseCallback reports why a string that does not compile was refused
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setLabelClickCallback, setLabelDoubleClickCallback, setLabelReleaseCallback, setLabelMoveCallback, setLabelWheelCallback, setLabelOnEnter and setLabelOnLeave setLabelReleaseCallback reports a label it cannot find and rejects an empty name
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setLabelClickCallback, setLabelDoubleClickCallback, setLabelReleaseCallback, setLabelMoveCallback, setLabelWheelCallback, setLabelOnEnter and setLabelOnLeave setLabelMoveCallback accepts a function, a function name and nil
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setLabelClickCallback, setLabelDoubleClickCallback, setLabelReleaseCallback, setLabelMoveCallback, setLabelWheelCallback, setLabelOnEnter and setLabelOnLeave setLabelMoveCallback refuses a value that is none of those
-fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setLabelClickCallback, setLabelDoubleClickCallback, setLabelReleaseCallback, setLabelMoveCallback, setLabelWheelCallback, setLabelOnEnter and setLabelOnLeave setLabelMoveCallback reports why a string that does not compile was refused
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setLabelClickCallback, setLabelDoubleClickCallback, setLabelReleaseCallback, setLabelMoveCallback, setLabelWheelCallback, setLabelOnEnter and setLabelOnLeave setLabelMoveCallback reports why a string that does not compile was refused
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setLabelClickCallback, setLabelDoubleClickCallback, setLabelReleaseCallback, setLabelMoveCallback, setLabelWheelCallback, setLabelOnEnter and setLabelOnLeave setLabelMoveCallback reports a label it cannot find and rejects an empty name
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setLabelClickCallback, setLabelDoubleClickCallback, setLabelReleaseCallback, setLabelMoveCallback, setLabelWheelCallback, setLabelOnEnter and setLabelOnLeave setLabelWheelCallback accepts a function, a function name and nil
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setLabelClickCallback, setLabelDoubleClickCallback, setLabelReleaseCallback, setLabelMoveCallback, setLabelWheelCallback, setLabelOnEnter and setLabelOnLeave setLabelWheelCallback refuses a value that is none of those
-fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setLabelClickCallback, setLabelDoubleClickCallback, setLabelReleaseCallback, setLabelMoveCallback, setLabelWheelCallback, setLabelOnEnter and setLabelOnLeave setLabelWheelCallback reports why a string that does not compile was refused
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setLabelClickCallback, setLabelDoubleClickCallback, setLabelReleaseCallback, setLabelMoveCallback, setLabelWheelCallback, setLabelOnEnter and setLabelOnLeave setLabelWheelCallback reports why a string that does not compile was refused
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setLabelClickCallback, setLabelDoubleClickCallback, setLabelReleaseCallback, setLabelMoveCallback, setLabelWheelCallback, setLabelOnEnter and setLabelOnLeave setLabelWheelCallback reports a label it cannot find and rejects an empty name
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setLabelClickCallback, setLabelDoubleClickCallback, setLabelReleaseCallback, setLabelMoveCallback, setLabelWheelCallback, setLabelOnEnter and setLabelOnLeave setLabelOnEnter accepts a function, a function name and nil
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setLabelClickCallback, setLabelDoubleClickCallback, setLabelReleaseCallback, setLabelMoveCallback, setLabelWheelCallback, setLabelOnEnter and setLabelOnLeave setLabelOnEnter refuses a value that is none of those
-fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setLabelClickCallback, setLabelDoubleClickCallback, setLabelReleaseCallback, setLabelMoveCallback, setLabelWheelCallback, setLabelOnEnter and setLabelOnLeave setLabelOnEnter reports why a string that does not compile was refused
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setLabelClickCallback, setLabelDoubleClickCallback, setLabelReleaseCallback, setLabelMoveCallback, setLabelWheelCallback, setLabelOnEnter and setLabelOnLeave setLabelOnEnter reports why a string that does not compile was refused
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setLabelClickCallback, setLabelDoubleClickCallback, setLabelReleaseCallback, setLabelMoveCallback, setLabelWheelCallback, setLabelOnEnter and setLabelOnLeave setLabelOnEnter reports a label it cannot find and rejects an empty name
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setLabelClickCallback, setLabelDoubleClickCallback, setLabelReleaseCallback, setLabelMoveCallback, setLabelWheelCallback, setLabelOnEnter and setLabelOnLeave setLabelOnLeave accepts a function, a function name and nil
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setLabelClickCallback, setLabelDoubleClickCallback, setLabelReleaseCallback, setLabelMoveCallback, setLabelWheelCallback, setLabelOnEnter and setLabelOnLeave setLabelOnLeave refuses a value that is none of those
-fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setLabelClickCallback, setLabelDoubleClickCallback, setLabelReleaseCallback, setLabelMoveCallback, setLabelWheelCallback, setLabelOnEnter and setLabelOnLeave setLabelOnLeave reports why a string that does not compile was refused
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setLabelClickCallback, setLabelDoubleClickCallback, setLabelReleaseCallback, setLabelMoveCallback, setLabelWheelCallback, setLabelOnEnter and setLabelOnLeave setLabelOnLeave reports why a string that does not compile was refused
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setLabelClickCallback, setLabelDoubleClickCallback, setLabelReleaseCallback, setLabelMoveCallback, setLabelWheelCallback, setLabelOnEnter and setLabelOnLeave setLabelOnLeave reports a label it cannot find and rejects an empty name
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setCmdLineAction Should accept a function
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setCmdLineAction Should accept a function name as a string
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setCmdLineAction Should accept extra arguments alongside the action
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setCmdLineAction Should refuse nil where the label callbacks take it as a request to clear
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setCmdLineAction Should refuse a value that is neither function, string nor nil
-fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setCmdLineAction Should report why a string that does not compile was refused
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setCmdLineAction Should report why a string that does not compile was refused
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setCmdLineAction Should report a command line it cannot find
-fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setCmdLineAction Should reject an empty command line name
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setCmdLineAction Should reject an empty command line name
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setCmdLineAction Should have resetCmdLineAction as the way to take the action back
-fail	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setCmdLineAction Should say the main command line's action cannot be changed, rather than that it is not there
+pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of the shared callback setter wrapper Tests the functionality of setCmdLineAction Should say the main command line's action cannot be changed, rather than that it is not there
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of setBackgroundImage Should accept each mode name a console supports
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of setBackgroundImage Should accept the numeric mode the names map onto
 pass	GUIUtils_spec.lua	Tests the GUI utilities as far as possible without mudlet Tests the functionality of setBackgroundImage Should map the cover mode name, which only the full window accepts
@@ -2732,7 +2732,7 @@ pass	GeyserWindow_spec.lua	Tests functionality of Geyser.Window Geyser.Window:se
 pass	GeyserWindow_spec.lua	Tests functionality of Geyser.Window Geyser.Window:setTextFormat/setBold/setUnderline/setItalics turns bold, italics and underline on and off again
 pass	GeyserWindow_spec.lua	Tests functionality of Geyser.Window Geyser.Window:setTextFormat/setBold/setUnderline/setItalics sets both colours and all attributes at once
 pass	GeyserWindow_spec.lua	Tests functionality of Geyser.Window Geyser.Window:paste pastes a selection copied from another console
-fail	HostApi_spec.lua	showSentText 'always' shows a command even when the script asked for it not to be
+pass	HostApi_spec.lua	showSentText 'always' shows a command even when the script asked for it not to be
 pass	HostApi_spec.lua	showSentText 'never' hides a command even when the script asked for it to be shown
 pass	HostApi_spec.lua	setFontSize on the main console changes the size getFontSize reports, and says so with sysSettingChanged
 pass	HostApi_spec.lua	setFontSize on the main console raises no event when the size does not change
@@ -2765,8 +2765,8 @@ pass	IDManager_spec.lua	Tests the functionality of IDMgr Test the event mgr func
 pass	IDManager_spec.lua	Tests the functionality of IDMgr Test the event mgr functionality Should raise an error if the handlerName is missing or wrong type
 pass	IDManager_spec.lua	Tests the functionality of IDMgr Test the event mgr functionality Should raise an error if the userName is missing or wrong type
 pass	IDManager_spec.lua	Tests the functionality of IDMgr Test the event mgr functionality Should consume and pass along the modified error message on error
-fail	IDManager_spec.lua	Tests the functionality of IDMgr Tests the timer functionality Tests registering, stopping and deleting named timers Should keep the running timer when the new code does not compile
-fail	IDManager_spec.lua	Tests the functionality of IDMgr Tests the timer functionality Tests registering, stopping and deleting named timers Should report code that does not compile as it is, even when it quotes tempTimer
+pass	IDManager_spec.lua	Tests the functionality of IDMgr Tests the timer functionality Tests registering, stopping and deleting named timers Should keep the running timer when the new code does not compile
+pass	IDManager_spec.lua	Tests the functionality of IDMgr Tests the timer functionality Tests registering, stopping and deleting named timers Should report code that does not compile as it is, even when it quotes tempTimer
 pass	IDManager_spec.lua	Tests the functionality of IDMgr Tests the timer functionality Tests registering, stopping and deleting named timers Should register a named timer and list it as active
 pass	IDManager_spec.lua	Tests the functionality of IDMgr Tests the timer functionality Tests registering, stopping and deleting named timers Should reset a named timer when it is registered a second time
 pass	IDManager_spec.lua	Tests the functionality of IDMgr Tests the timer functionality Tests registering, stopping and deleting named timers Should stop a named timer while leaving it registered
@@ -2787,10 +2787,10 @@ pass	IDManager_spec.lua	Tests the functionality of IDMgr Tests the timer functio
 pass	IDManager_spec.lua	Tests the functionality of IDMgr Tests the named trigger functionality Should register a named trigger that fires on its substring
 pass	IDManager_spec.lua	Tests the functionality of IDMgr Tests the named trigger functionality Should stop a named trigger from firing
 pass	IDManager_spec.lua	Tests the functionality of IDMgr Tests the named trigger functionality Should resume a stopped named trigger
-fail	IDManager_spec.lua	Tests the functionality of IDMgr Tests the named trigger functionality Should keep the working trigger when registerNamedTrigger refuses the new expiry
-fail	IDManager_spec.lua	Tests the functionality of IDMgr Tests the named trigger functionality Should keep the working trigger when registerNamedRegexTrigger refuses the new expiry
+pass	IDManager_spec.lua	Tests the functionality of IDMgr Tests the named trigger functionality Should keep the working trigger when registerNamedTrigger refuses the new expiry
+pass	IDManager_spec.lua	Tests the functionality of IDMgr Tests the named trigger functionality Should keep the working trigger when registerNamedRegexTrigger refuses the new expiry
 pass	IDManager_spec.lua	Tests the functionality of IDMgr Tests the named trigger functionality Should register a regex named trigger and list it
-fail	IDManager_spec.lua	Tests the functionality of IDMgr Tests the named trigger functionality Should refuse a regex named trigger whose pattern does not compile
+pass	IDManager_spec.lua	Tests the functionality of IDMgr Tests the named trigger functionality Should refuse a regex named trigger whose pattern does not compile
 pass	IDManager_spec.lua	Tests the functionality of IDMgr Tests the named trigger functionality Should keep a working regex named trigger when a re-registration's pattern does not compile
 pass	IDManager_spec.lua	Tests the functionality of IDMgr Tests the named trigger functionality Should list registered named triggers, mixing substring and regex types
 pass	IDManager_spec.lua	Tests the functionality of IDMgr Tests the named trigger functionality Should list a name held by both a substring and a regex trigger only once
@@ -2927,7 +2927,7 @@ pass	KeyBinds_spec.lua	key codes read from a package keeps a key code inside Qt'
 pass	KeyBinds_spec.lua	a key binding on a key Mudlet itself uses is still made, and says nothing on the main console
 pass	LuaApiContracts_spec.lua	Tests the legacy ANSI colour numbering gives isAnsiFgColor a distinct number for each foreground colour
 pass	LuaApiContracts_spec.lua	Tests the legacy ANSI colour numbering gives isAnsiBgColor a distinct number for each background colour
-fail	LuaApiContracts_spec.lua	Tests the legacy ANSI colour numbering raises rather than guessing when the colour number is not a number
+pass	LuaApiContracts_spec.lua	Tests the legacy ANSI colour numbering raises rather than guessing when the colour number is not a number
 fail	LuaApiContracts_spec.lua	Tests the functionality of tempColorTrigger matches the colour its number names and no other
 fail	LuaApiContracts_spec.lua	Tests the functionality of tempColorTrigger refuses to ignore both colours at once, since that would match everything
 fail	LuaApiContracts_spec.lua	Tests the functionality of tempColorTrigger refuses an expiry count that would expire the trigger before it ever fires
@@ -2954,16 +2954,16 @@ pass	LuaApiContracts_spec.lua	Tests what feedTriggers will and will not carry dr
 pass	LuaApiContracts_spec.lua	Tests what feedTriggers will and will not carry keeps a carriage return that ends the text
 pass	LuaApiContracts_spec.lua	Tests what feedTriggers will and will not carry takes a CR LF line ending as one in text it transcodes or takes pre-encoded
 pass	LuaApiContracts_spec.lua	Tests what feedTriggers will and will not carry raises on arguments it cannot make sense of
-fail	LuaApiContracts_spec.lua	Tests the shape of the feeding functions' bad-argument errors feedTriggers refuses a missing argument on one line, in the shape the rest of the API uses
-fail	LuaApiContracts_spec.lua	Tests the shape of the feeding functions' bad-argument errors feedTelnet refuses a missing argument on one line, in the shape the rest of the API uses
+pass	LuaApiContracts_spec.lua	Tests the shape of the feeding functions' bad-argument errors feedTriggers refuses a missing argument on one line, in the shape the rest of the API uses
+pass	LuaApiContracts_spec.lua	Tests the shape of the feeding functions' bad-argument errors feedTelnet refuses a missing argument on one line, in the shape the rest of the API uses
 fail	LuaApiContracts_spec.lua	Tests that the other bad-argument refusals stay on one line deleteArea refuses on one line
 fail	LuaApiContracts_spec.lua	Tests that the other bad-argument refusals stay on one line getRoomAreaName refuses on one line
 fail	LuaApiContracts_spec.lua	Tests that the other bad-argument refusals stay on one line setAreaName refuses on one line
 fail	LuaApiContracts_spec.lua	Tests that the other bad-argument refusals stay on one line setRoomArea's room refuses on one line
-fail	LuaApiContracts_spec.lua	Tests that the other bad-argument refusals stay on one line raiseEvent refuses on one line
-fail	LuaApiContracts_spec.lua	Tests that the other bad-argument refusals stay on one line raiseGlobalEvent refuses on one line
-fail	LuaApiContracts_spec.lua	Tests that the other bad-argument refusals stay on one line getMudletVersion's option refuses on one line
-fail	LuaApiContracts_spec.lua	Tests that the other bad-argument refusals stay on one line getMudletVersion's argument count refuses on one line
+pass	LuaApiContracts_spec.lua	Tests that the other bad-argument refusals stay on one line raiseEvent refuses on one line
+pass	LuaApiContracts_spec.lua	Tests that the other bad-argument refusals stay on one line raiseGlobalEvent refuses on one line
+pass	LuaApiContracts_spec.lua	Tests that the other bad-argument refusals stay on one line getMudletVersion's option refuses on one line
+pass	LuaApiContracts_spec.lua	Tests that the other bad-argument refusals stay on one line getMudletVersion's argument count refuses on one line
 fail	LuaApiContracts_spec.lua	Tests that the other bad-argument refusals stay on one line setRoomArea's area refuses on one line
 fail	LuaApiContracts_spec.lua	Tests that the other bad-argument refusals stay on one line loadMap's missing map file is reported on one line
 fail	LuaApiContracts_spec.lua	Tests that raiseEvent lets go of what it was handed when it refuses keeps nothing in the registry when an earlier argument is refused
@@ -2971,7 +2971,7 @@ fail	LuaApiContracts_spec.lua	Tests that functions sharing an implementation ref
 pass	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name setMiniConsoleFontSize with a bad size names itself
 pass	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name setCommandBackgroundColor names itself
 pass	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name setCommandForegroundColor names itself
-fail	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name loadRawFile names itself
+pass	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name loadRawFile names itself
 pass	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name resetLabelToolTip names itself
 pass	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name resetUserWindowTitle names itself
 pass	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name cechoPopup names itself
@@ -2990,24 +2990,24 @@ pass	LuaApiContracts_spec.lua	Tests that functions sharing an implementation ref
 pass	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name dinsertLink formatted, without a window names itself
 pass	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name hinsertLink given a window names itself
 pass	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name cechoPopup formatted, without a window names itself
-fail	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name cechoPopup with a bad command, without a window names itself
-fail	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name cechoPopup with a bad hint, without a window names itself
-fail	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name dinsertPopup with a bad command, given a window names itself
+pass	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name cechoPopup with a bad command, without a window names itself
+pass	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name cechoPopup with a bad hint, without a window names itself
+pass	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name dinsertPopup with a bad command, given a window names itself
 pass	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name cechoPopup short of arguments names itself
 pass	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name cechoLink with a bad fourth argument names itself
-fail	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name loadReplay names itself
+pass	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name loadReplay names itself
 pass	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name setFontSize names itself
 pass	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name setMiniConsoleFontSize with a bad window name names itself
 pass	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name setHexFgColor names itself
 pass	LuaApiContracts_spec.lua	Tests that functions sharing an implementation refuse under their own name setHexBgColor names itself
-fail	LuaApiContracts_spec.lua	Tests announce and showNotification names every processing style announce accepts when refusing one
-fail	LuaApiContracts_spec.lua	Tests announce and showNotification accepts every processing style it lists
-fail	LuaApiContracts_spec.lua	Tests announce and showNotification raises when there is nothing to announce
-fail	LuaApiContracts_spec.lua	Tests announce and showNotification takes a title on its own, a message with it, and an expiry with both
-fail	LuaApiContracts_spec.lua	Tests the functionality of alert takes a duration of zero but refuses one below it
-fail	LuaApiContracts_spec.lua	Tests the functionality of alert refuses a NaN duration such as 0/0
-fail	LuaApiContracts_spec.lua	Tests the functionality of alert takes no duration at all
-fail	LuaApiContracts_spec.lua	Tests the functionality of alert raises when the duration is not a number
+pass	LuaApiContracts_spec.lua	Tests announce and showNotification names every processing style announce accepts when refusing one
+pass	LuaApiContracts_spec.lua	Tests announce and showNotification accepts every processing style it lists
+pass	LuaApiContracts_spec.lua	Tests announce and showNotification raises when there is nothing to announce
+pass	LuaApiContracts_spec.lua	Tests announce and showNotification takes a title on its own, a message with it, and an expiry with both
+pass	LuaApiContracts_spec.lua	Tests the functionality of alert takes a duration of zero but refuses one below it
+pass	LuaApiContracts_spec.lua	Tests the functionality of alert refuses a NaN duration such as 0/0
+pass	LuaApiContracts_spec.lua	Tests the functionality of alert takes no duration at all
+pass	LuaApiContracts_spec.lua	Tests the functionality of alert raises when the duration is not a number
 pass	LuaApiContracts_spec.lua	Tests feedTelnet's marker escapes answers the marker table version for an empty string, and feeds nothing
 pass	LuaApiContracts_spec.lua	Tests feedTelnet's marker escapes feeds the data after an embedded NUL
 pass	LuaApiContracts_spec.lua	Tests feedTelnet's marker escapes feeds a lone NUL rather than answering the table version
@@ -3032,7 +3032,7 @@ pass	LuaApiContracts_spec.lua	Tests createLabel's flag arguments raises when fil
 pass	LuaApiContracts_spec.lua	Tests createLabel's flag arguments raises when clickthrough is neither a boolean nor a number
 pass	LuaApiContracts_spec.lua	Tests createLabel's flag arguments takes clickthrough as either a boolean or a number
 pass	LuaApiContracts_spec.lua	Tests the raised errors for a wrongly typed argument raises for a module name that is not a string
-fail	LuaApiContracts_spec.lua	Tests the raised errors for a wrongly typed argument raises for text to expand that is not a string
+pass	LuaApiContracts_spec.lua	Tests the raised errors for a wrongly typed argument raises for text to expand that is not a string
 pass	LuaApiContracts_spec.lua	Tests the raised errors for a wrongly typed argument raises for an encoding that is not a string
 pass	LuaApiContracts_spec.lua	Tests the raised errors for a wrongly typed argument raises for a saveProfile file name that is not a string
 pass	LuaApiContracts_spec.lua	Tests that the window functions refuse a window that does not exist cecho answers nil and why, leaving the main console alone
@@ -4267,39 +4267,39 @@ fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Te
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getTimestamp should return nil+msg for a negative line number
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getTimestamp should return nil+msg for an out-of-range line number
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getTimestamp should return nil+msg for an out-of-range line number in a miniconsole
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getSubsystemMemoryStats counts the main console's buffer lines
+pending	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getSubsystemMemoryStats counts the main console's buffer lines
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getModulePath should return nil+msg for a module that does not exist
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getModulePriority should return nil+msg for a module that does not exist
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getCommandSeparator returns the separator the profile splits commands on
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getCommandSeparator returns the separator that actually splits a command
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getEpoch gives the seconds since the epoch, whatever the local time zone
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getTime raises a Lua error when the first argument is not a boolean
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getTime raises a Lua error when the first argument is not a boolean
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getTime raises a Lua error when the format is not a string
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getTime returns the time as a string in the documented default format
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getTime honours a custom format
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getTime returns a table of the parts when not asked for a string
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getTime returns the same date in both forms
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getProcessID returns this process's own id
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getProcessID returns this process's own id
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getServerEncodingsList lists ASCII first and then every encoding Mudlet can be switched to
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getServerEncodingsList names every encoding in the form setServerEncoding accepts
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getMudletInfo returns nothing and reports the encodings on the main console
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getWindowsCodepage only answers on Windows
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getMudletInfo returns nothing and reports the encodings on the main console
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getWindowsCodepage only answers on Windows
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getCharacterName returns nil+msg while no character name is set
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile description accessors Tests the functionality of getProfileInformation raises a Lua error when the profile name is not a string
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile description accessors Tests the functionality of getProfileInformation returns nil+msg for an empty profile name
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile description accessors Tests the functionality of getProfileInformation returns nil+msg for a profile that does not exist
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile description accessors Tests the functionality of getProfileInformation returns a string for this profile
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile description accessors Tests the functionality of getProfileInformation raises a Lua error when the profile name is not a string
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile description accessors Tests the functionality of getProfileInformation returns nil+msg for an empty profile name
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile description accessors Tests the functionality of getProfileInformation returns nil+msg for a profile that does not exist
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile description accessors Tests the functionality of getProfileInformation returns a string for this profile
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile description accessors Tests the functionality of getProfileInformation gives the description a bundled game ships with when none is saved
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile description accessors Tests the functionality of setProfileInformation raises a Lua error when called with no arguments
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile description accessors Tests the functionality of setProfileInformation raises a Lua error when the two argument form has no text
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile description accessors Tests the functionality of setProfileInformation round-trips a description through getProfileInformation
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile description accessors Tests the functionality of setProfileInformation round-trips a description named by profile
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile description accessors Tests the functionality of setProfileInformation matches the profile whatever case it is named in
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile description accessors Tests the functionality of setProfileInformation is what getProfiles reports as the description
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile description accessors Tests the functionality of setProfileInformation refuses a profile that does not exist
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile description accessors Tests the functionality of setProfileInformation raises a Lua error when called with no arguments
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile description accessors Tests the functionality of setProfileInformation raises a Lua error when the two argument form has no text
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile description accessors Tests the functionality of setProfileInformation round-trips a description through getProfileInformation
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile description accessors Tests the functionality of setProfileInformation round-trips a description named by profile
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile description accessors Tests the functionality of setProfileInformation matches the profile whatever case it is named in
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile description accessors Tests the functionality of setProfileInformation is what getProfiles reports as the description
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile description accessors Tests the functionality of setProfileInformation refuses a profile that does not exist
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile description accessors Tests the functionality of setProfileInformation refuses a game Mudlet ships with that has no profile of its own
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile description accessors Tests the functionality of clearProfileInformation raises a Lua error when the profile name is not a string
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile description accessors Tests the functionality of clearProfileInformation refuses a profile that does not exist
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile description accessors Tests the functionality of clearProfileInformation raises a Lua error when the profile name is not a string
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile description accessors Tests the functionality of clearProfileInformation refuses a profile that does not exist
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile description accessors Tests the functionality of clearProfileInformation refuses a game Mudlet ships with that has no profile of its own
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile description accessors Tests the functionality of clearProfileInformation puts back the description a bundled game ships with
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the command history saving accessors Tests the functionality of getSaveCommandHistory returns nil+msg for a command line that does not exist
@@ -4323,45 +4323,45 @@ pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Te
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of saveProfile writes the application-wide settings to Mudlet.ini as well
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of saveProfile raises for a folder that is not a string
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of saveProfile reports a folder that is not a string ahead of a file name that is not one either
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the logging functions Tests the functionality of startLogging raises a Lua error when called with no arguments
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the logging functions Tests the functionality of startLogging starts and stops logging, reporting the file it uses
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the logging functions Tests the functionality of startLogging reports, rather than repeats, a state it is already in
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the logging functions Tests the functionality of logging in plain text writes each received line on a line of its own
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the logging functions Tests the functionality of appendLog raises a Lua error when called with no arguments
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the logging functions Tests the functionality of appendLog writes the text into the log file
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the logging functions Tests the functionality of appendLog writes nothing while logging is off
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the logging functions Tests the functionality of logging in HTML wraps the session in a document naming the console font
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the logging functions Tests the functionality of startLogging raises a Lua error when called with no arguments
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the logging functions Tests the functionality of startLogging starts and stops logging, reporting the file it uses
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the logging functions Tests the functionality of startLogging reports, rather than repeats, a state it is already in
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the logging functions Tests the functionality of logging in plain text writes each received line on a line of its own
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the logging functions Tests the functionality of appendLog raises a Lua error when called with no arguments
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the logging functions Tests the functionality of appendLog writes the text into the log file
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the logging functions Tests the functionality of appendLog writes nothing while logging is off
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the logging functions Tests the functionality of logging in HTML wraps the session in a document naming the console font
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the logging functions Tests the functionality of logging in HTML marks the text up with the colours and attributes it carries
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the logging functions Tests the functionality of logging in HTML gives text with a transparent background the console's colour (#10592)
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the logging functions Tests what the deferred logging of received lines writes out keeps a line the window was cleared after
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the logging functions Tests what the deferred logging of received lines writes out keeps a line the window was cleared after
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the logging functions Tests what the deferred logging of received lines writes out keeps a line whose own trigger cleared the window
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the logging functions Tests what the deferred logging of received lines writes out leaves out a line its trigger gagged with deleteLine
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the logging functions Tests what the deferred logging of received lines writes out keeps the pending line when a trigger deletes an older one (#9429)
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the logging functions Tests what the deferred logging of received lines writes out leaves out a line its trigger gagged with deleteLine
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the logging functions Tests what the deferred logging of received lines writes out keeps the pending line when a trigger deletes an older one (#9429)
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the logging functions Tests what the deferred logging of received lines writes out does not replay the last line of one session into the next
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the file watching functions Tests the functionality of addFileWatch raises a Lua error when called with no arguments
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the file watching functions Tests the functionality of addFileWatch returns nil+msg for a path that is not there
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the file watching functions Tests the functionality of removeFileWatch raises a Lua error when called with no arguments
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the file watching functions Tests the functionality of removeFileWatch returns false for a path nobody is watching
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the file watching functions Tests watching a file for changes watches a file that is there, and stops when told to
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the file watching functions Tests watching a file for changes raises sysPathChanged until the watch is removed
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the dictionary functions Tests the functionality of addWordToDictionary raises a Lua error when called with no arguments
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the dictionary functions Tests the functionality of addWordToDictionary adds a word that getDictionaryWordList then lists
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the dictionary functions Tests the functionality of addWordToDictionary returns nil+msg for a word that is already there
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the dictionary functions Tests the functionality of addWordToDictionary returns nil+msg for a word the dictionary file cannot carry
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the dictionary functions Tests the functionality of addWordToDictionary still takes the everyday words a dictionary is for
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the dictionary functions Tests the functionality of removeWordFromDictionary raises a Lua error when called with no arguments
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the dictionary functions Tests the functionality of removeWordFromDictionary takes the word back out of the list
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the dictionary functions Tests the functionality of removeWordFromDictionary returns nil+msg for a word that was never added
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the dictionary functions Tests the functionality of removeWordFromDictionary says why a word that cannot be stored is not there
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the dictionary functions Tests the functionality of getDictionaryWordList returns the words sorted
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the dictionary functions Tests the functionality of spellCheckWord raises a Lua error when called with no arguments
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the dictionary functions Tests the functionality of spellCheckWord raises a Lua error when the dictionary choice is not a boolean
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the dictionary functions Tests the functionality of spellCheckWord knows a word that was added to the profile dictionary, and not one that was not
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the dictionary functions Tests the functionality of spellCheckWord answers from the system dictionary, or says it has none
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the dictionary functions Tests the functionality of spellSuggestWord raises a Lua error when called with no arguments
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the dictionary functions Tests the functionality of spellSuggestWord raises a Lua error when the dictionary choice is not a boolean
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the dictionary functions Tests the functionality of spellSuggestWord suggests a word the profile dictionary knows
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the dictionary functions Tests the functionality of spellSuggestWord returns a table from the system dictionary, or says it has none
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the file watching functions Tests the functionality of addFileWatch raises a Lua error when called with no arguments
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the file watching functions Tests the functionality of addFileWatch returns nil+msg for a path that is not there
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the file watching functions Tests the functionality of removeFileWatch raises a Lua error when called with no arguments
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the file watching functions Tests the functionality of removeFileWatch returns false for a path nobody is watching
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the file watching functions Tests watching a file for changes watches a file that is there, and stops when told to
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the file watching functions Tests watching a file for changes raises sysPathChanged until the watch is removed
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the dictionary functions Tests the functionality of addWordToDictionary raises a Lua error when called with no arguments
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the dictionary functions Tests the functionality of addWordToDictionary adds a word that getDictionaryWordList then lists
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the dictionary functions Tests the functionality of addWordToDictionary returns nil+msg for a word that is already there
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the dictionary functions Tests the functionality of addWordToDictionary returns nil+msg for a word the dictionary file cannot carry
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the dictionary functions Tests the functionality of addWordToDictionary still takes the everyday words a dictionary is for
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the dictionary functions Tests the functionality of removeWordFromDictionary raises a Lua error when called with no arguments
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the dictionary functions Tests the functionality of removeWordFromDictionary takes the word back out of the list
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the dictionary functions Tests the functionality of removeWordFromDictionary returns nil+msg for a word that was never added
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the dictionary functions Tests the functionality of removeWordFromDictionary says why a word that cannot be stored is not there
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the dictionary functions Tests the functionality of getDictionaryWordList returns the words sorted
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the dictionary functions Tests the functionality of spellCheckWord raises a Lua error when called with no arguments
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the dictionary functions Tests the functionality of spellCheckWord raises a Lua error when the dictionary choice is not a boolean
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the dictionary functions Tests the functionality of spellCheckWord knows a word that was added to the profile dictionary, and not one that was not
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the dictionary functions Tests the functionality of spellCheckWord answers from the system dictionary, or says it has none
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the dictionary functions Tests the functionality of spellSuggestWord raises a Lua error when called with no arguments
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the dictionary functions Tests the functionality of spellSuggestWord raises a Lua error when the dictionary choice is not a boolean
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the dictionary functions Tests the functionality of spellSuggestWord suggests a word the profile dictionary knows
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the dictionary functions Tests the functionality of spellSuggestWord returns a table from the system dictionary, or says it has none
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of unzipAsync raises a Lua error when called with no arguments
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of unzipAsync raises a Lua error when given no place to extract to
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of unzipAsync extracts the archive and raises sysUnzipDone
@@ -4375,23 +4375,23 @@ pending	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of unzipAsync unpacks a nested file whose folders have no entries of their own
 pending	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of unzipAsync unpacks into an extract location reached through a symbolic link
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of unzipAsync survives the profile that asked for it closing before the extraction reports back
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of loadReplay raises a Lua error when called with no arguments
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of loadReplay returns nil+msg for a blank file name
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of loadReplay returns nil+msg for a file that is not there
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of loadReplay returns nil+msg for a file that is not a replay
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of loadReplay returns nil+msg for a chunk with a negative length
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of loadReplay returns nil+msg for a file of nothing but zero bytes
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of loadReplay plays the recorded bytes back into the main console
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of loadReplay plays back a replay written with the eight byte delay
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of loadReplay plays on past a chunk with no bytes in it
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of loadReplay plays back an eight byte delay replay with no first delay and an empty chunk
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of loadReplay plays back an eight byte delay replay that is too short to read with four byte delays
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of loadReplay loads a replay after refusing a file too short to be one
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of loadReplay acts on telnet negotiation that was recorded with the text
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of loadReplay refuses a second replay while one is still running
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of loadReplay ends a replay at a chunk whose length turned negative after loading
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of loadReplay ends a replay at a chunk that grew too long for the buffer after loading
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of loadReplay ends a replay at a chunk whose delay turned negative after loading
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of loadReplay raises a Lua error when called with no arguments
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of loadReplay returns nil+msg for a blank file name
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of loadReplay returns nil+msg for a file that is not there
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of loadReplay returns nil+msg for a file that is not a replay
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of loadReplay returns nil+msg for a chunk with a negative length
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of loadReplay returns nil+msg for a file of nothing but zero bytes
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of loadReplay plays the recorded bytes back into the main console
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of loadReplay plays back a replay written with the eight byte delay
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of loadReplay plays on past a chunk with no bytes in it
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of loadReplay plays back an eight byte delay replay with no first delay and an empty chunk
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of loadReplay plays back an eight byte delay replay that is too short to read with four byte delays
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of loadReplay loads a replay after refusing a file too short to be one
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of loadReplay acts on telnet negotiation that was recorded with the text
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of loadReplay refuses a second replay while one is still running
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of loadReplay ends a replay at a chunk whose length turned negative after loading
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of loadReplay ends a replay at a chunk that grew too long for the buffer after loading
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of loadReplay ends a replay at a chunk whose delay turned negative after loading
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of findItems raises a Lua error when called with no arguments
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of findItems raises a Lua error when given no item type
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of findItems returns nil+msg for an item type it does not know
@@ -4417,24 +4417,24 @@ pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Te
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of setMergeTables merges the keys it was given into an incoming GMCP table
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of setMergeTables leaves a module it was not given to be replaced wholesale
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of send raises a Lua error when called with no arguments
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of send raises a Lua error when whether to show the command is not a boolean
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of send shows the command on the main console, unless told not to
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of denyCurrentSend returns nil and a message outside a send request handler
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of denyCurrentSend stops the command its send request handler is processing, and only that one
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of denyCurrentSend lets a one-shot handler named by string deny one command and go
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of denyCurrentSend keeps the deny of a send made by a handler to that send
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of denyCurrentSend outside a send request handler does not stop the next command
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of denyCurrentSend outside a send request handler does not stop the first command of a sendAll
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of denyCurrentSend outside a send request handler does not stop the command after a trigger that sent nothing
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of denyCurrentSend outside a send request handler does not stop the command after an alias that sent nothing
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of denyCurrentSend outside a send request handler does not stop a send from the alias that raised it
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of denyCurrentSend outside a send request handler does not stop the command after the command separator
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of denyCurrentSend outside a send request handler does not stop the send of an outer alias that expanded the denying one
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of denyCurrentSend in a send request handler that expands an alias sends the alias's replacement and stops the original, denying first
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of denyCurrentSend in a send request handler that expands an alias sends the alias's replacement and stops the original, denying last
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of denyCurrentSend in a send request handler that expands an alias still stops the command when the alias sends nothing
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of denyCurrentSend in a send request handler that expands an alias stops the command when the alias denies it
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of denyCurrentSend in a send request handler that expands an alias stops the command when the alias leaves the deny to a nested alias
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of send raises a Lua error when whether to show the command is not a boolean
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of send shows the command on the main console, unless told not to
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of denyCurrentSend returns nil and a message outside a send request handler
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of denyCurrentSend stops the command its send request handler is processing, and only that one
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of denyCurrentSend lets a one-shot handler named by string deny one command and go
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of denyCurrentSend keeps the deny of a send made by a handler to that send
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of denyCurrentSend outside a send request handler does not stop the next command
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of denyCurrentSend outside a send request handler does not stop the first command of a sendAll
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of denyCurrentSend outside a send request handler does not stop the command after a trigger that sent nothing
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of denyCurrentSend outside a send request handler does not stop the command after an alias that sent nothing
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of denyCurrentSend outside a send request handler does not stop a send from the alias that raised it
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of denyCurrentSend outside a send request handler does not stop the command after the command separator
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of denyCurrentSend outside a send request handler does not stop the send of an outer alias that expanded the denying one
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of denyCurrentSend in a send request handler that expands an alias sends the alias's replacement and stops the original, denying first
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of denyCurrentSend in a send request handler that expands an alias sends the alias's replacement and stops the original, denying last
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of denyCurrentSend in a send request handler that expands an alias still stops the command when the alias sends nothing
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of denyCurrentSend in a send request handler that expands an alias stops the command when the alias denies it
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of denyCurrentSend in a send request handler that expands an alias stops the command when the alias leaves the deny to a nested alias
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of isAncestorsActive raises a Lua error when called with no arguments
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of isAncestorsActive raises a Lua error when given no item type
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of isAncestorsActive returns nil+msg for a negative item ID
@@ -4462,36 +4462,36 @@ pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Te
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of ancestors calls an offset timer's parent an item, not a group
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of ancestors returns nil+msg for an item of any other type that does not exist
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of ancestors is case insensitive about the item type
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getProfiles lists this profile as loaded, with what it was set up with
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getProfiles lists this profile as loaded, with what it was set up with
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getProfiles lists a profile that is not loaded
 error	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests a profile torn down while its script spins the event loop (describe body)
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getProfileStats reports a count for every kind of item
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of getProfileStats counts a temporary item that has just been created
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile icon functions Tests the functionality of setProfileIcon raises a Lua error when called with no arguments
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile icon functions Tests the functionality of setProfileIcon returns nil+msg for a blank path
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile icon functions Tests the functionality of setProfileIcon returns nil+msg for a file that is not there
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile icon functions Tests the functionality of setProfileIcon copies the icon into the profile
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile icon functions Tests the functionality of resetProfileIcon takes the icon back out of the profile
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile icon functions Tests the functionality of resetProfileIcon is happy to be asked when there is no icon to remove
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of raiseGlobalEvent raises a Lua error when called with no arguments
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of raiseGlobalEvent raises a Lua error for a first argument it cannot carry
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of raiseGlobalEvent raises a Lua error for a later argument it cannot carry
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of raiseGlobalEvent does not deliver the event back to the profile that sent it
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of wait raises a Lua error when called with no arguments
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of wait raises a Lua error when the delay is not a number
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of wait returns nothing and blocks for at least as long as it was asked to
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functions whose effect needs a desktop or a person Tests the functionality of openWebPage raises a Lua error, rather than opening anything, when given no URL
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functions whose effect needs a desktop or a person Tests the functionality of showNotification raises a Lua error when called with no arguments
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functions whose effect needs a desktop or a person Tests the functionality of showNotification raises a Lua error when the expiry time is not a number
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functions whose effect needs a desktop or a person Tests the functionality of invokeFileDialog raises a Lua error, rather than opening a dialog, when not told what to ask for
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functions whose effect needs a desktop or a person Tests the functionality of invokeFileDialog raises a Lua error when given no title
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functions whose effect needs a desktop or a person Tests the functionality of holdingModifiers raises a Lua error when the modifier is not a number
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile icon functions Tests the functionality of setProfileIcon raises a Lua error when called with no arguments
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile icon functions Tests the functionality of setProfileIcon returns nil+msg for a blank path
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile icon functions Tests the functionality of setProfileIcon returns nil+msg for a file that is not there
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile icon functions Tests the functionality of setProfileIcon copies the icon into the profile
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile icon functions Tests the functionality of resetProfileIcon takes the icon back out of the profile
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the profile icon functions Tests the functionality of resetProfileIcon is happy to be asked when there is no icon to remove
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of raiseGlobalEvent raises a Lua error when called with no arguments
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of raiseGlobalEvent raises a Lua error for a first argument it cannot carry
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of raiseGlobalEvent raises a Lua error for a later argument it cannot carry
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of raiseGlobalEvent does not deliver the event back to the profile that sent it
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of wait raises a Lua error when called with no arguments
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of wait raises a Lua error when the delay is not a number
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functionality of wait returns nothing and blocks for at least as long as it was asked to
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functions whose effect needs a desktop or a person Tests the functionality of openWebPage raises a Lua error, rather than opening anything, when given no URL
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functions whose effect needs a desktop or a person Tests the functionality of showNotification raises a Lua error when called with no arguments
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functions whose effect needs a desktop or a person Tests the functionality of showNotification raises a Lua error when the expiry time is not a number
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functions whose effect needs a desktop or a person Tests the functionality of invokeFileDialog raises a Lua error, rather than opening a dialog, when not told what to ask for
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functions whose effect needs a desktop or a person Tests the functionality of invokeFileDialog raises a Lua error when given no title
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functions whose effect needs a desktop or a person Tests the functionality of holdingModifiers raises a Lua error when the modifier is not a number
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functions whose effect needs a desktop or a person Tests the functionality of showHandlerError raises a Lua error when called with no arguments
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functions whose effect needs a desktop or a person Tests the functionality of showHandlerError raises a Lua error when given no error message
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functions whose effect needs a desktop or a person Tests the functionality of showHandlerError raises a Lua error when given no error message
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functions whose effect needs a desktop or a person Tests the functionality of clearCmdLineBlacklist returns nil+msg for a command line that does not exist
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functions whose effect needs a desktop or a person Tests the functionality of clearCmdLineBlacklist returns nothing for the main command line
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functions whose effect needs a desktop or a person Tests the functionality of clearCmdLineBlacklist still reads the command line name when something trails it
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functions whose effect needs a desktop or a person Tests the functionality of showUnzipProgress says it does nothing, having been removed
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functions whose effect needs a desktop or a person Tests the functionality of showUnzipProgress says it does nothing, having been removed
 fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category The Miscallaneous specs clean up after themselves leaves no file or folder of its own behind
 pass	MoveCursorPastEnd_spec.lua	moveCursor() past the end of a line on a mini console is accepted and leaves the line unchanged
 pass	MoveCursorPastEnd_spec.lua	moveCursor() past the end of a line on a mini console inside the line leaves it unchanged
@@ -4870,7 +4870,7 @@ pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of sendAll
 pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of sendAll should pass along a final boolean argument of false to all sends
 pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of sendAll should pass along a final boolean argument of true to all sends
 pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of sendAll schedules a tempTimer per command instead of sending when the first argument is a delay
-fail	Other_spec.lua	Tests Other.lua functions Tests the functionality of sendCmdLine sets the command line text and returns true
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of sendCmdLine sets the command line text and returns true
 pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of sendCmdLine errors when given no argument
 pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of sendCmdLine errors when the argument is not a string
 pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of permGroup dispatches to the correct underlying function with the documented defaults uses permTimer(name, parent, 0, '') for timers
@@ -4919,17 +4919,17 @@ pass	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raise
 pass	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raises over its whole life stops a running delayed walk before a walk with no delay
 pass	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raises over its whole life raises sysSpeedwalkResumed before the steps the resumed walk takes
 pass	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raises over its whole life lets a sysSpeedwalkStarted handler stop a walk before its first step
-fail	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raises over its whole life lets a sysDataSendRequest handler stop a walk with no delay part way
+pass	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raises over its whole life lets a sysDataSendRequest handler stop a walk with no delay part way
 pass	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raises over its whole life hands over from a walk with no delay to one a sysSpeedwalkStarted handler starts
-fail	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raises over its whole life hands over from a walk with no delay to one a sysDataSendRequest handler starts
+pass	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raises over its whole life hands over from a walk with no delay to one a sysDataSendRequest handler starts
 pass	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raises over its whole life starts no walk of its own once a sysSpeedwalkStopped handler has run a walk with no delay
 pass	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raises over its whole life refuses a resume from a sysSpeedwalkStarted handler, as the walk is not paused
-fail	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raises over its whole life pauses a delayed walk from a sysDataSendRequest handler during its first step
+pass	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raises over its whole life pauses a delayed walk from a sysDataSendRequest handler during its first step
 pass	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raises over its whole life takes one step when a sysSpeedwalkStarted handler pauses and resumes a delayed walk
 pass	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raises over its whole life takes one step when a sysSpeedwalkPaused handler resumes a walk its sysSpeedwalkStarted handler paused
-fail	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raises over its whole life refuses to pause a walk while its last step is being sent
+pass	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raises over its whole life refuses to pause a walk while its last step is being sent
 pass	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raises over its whole life takes a delay given as a string holding a number
-fail	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raises over its whole life checks the delay as tempTimer does, once rounded to whole milliseconds
+pass	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raises over its whole life checks the delay as tempTimer does, once rounded to whole milliseconds
 pass	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raises over its whole life ends a walk whose step send() refuses, so the next walk can be paused and resumed
 pass	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raises over its whole life stops the running walk before speedwalktimer starts another
 pass	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raises over its whole life refuses a speedwalktimer delay it cannot wait, without starting a walk
@@ -4937,17 +4937,17 @@ pass	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raise
 pass	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raises over its whole life stops a running delayed walk before starting another
 pass	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raises over its whole life starts no walk of its own once a sysSpeedwalkStopped handler has started one
 pass	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raises over its whole life hands over to a walk a sysSpeedwalkStarted handler starts
-fail	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raises over its whole life hands over to a walk a sysDataSendRequest handler starts during the last step
-fail	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raises over its whole life pauses a delayed walk from a sysDataSendRequest handler during a later step
-fail	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raises over its whole life refuses to pause a delayed walk while its last step is being sent
-fail	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raises over its whole life keeps one timer chain when a sysDataSendRequest handler pauses and resumes during a step
+pass	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raises over its whole life hands over to a walk a sysDataSendRequest handler starts during the last step
+pass	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raises over its whole life pauses a delayed walk from a sysDataSendRequest handler during a later step
+pass	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raises over its whole life refuses to pause a delayed walk while its last step is being sent
+pass	Other_spec.lua	Tests Other.lua functions Tests the events a speedwalk raises over its whole life keeps one timer chain when a sysDataSendRequest handler pauses and resumes during a step
 pass	Other_spec.lua	Tests Other.lua functions Tests the interface language Mudlet publishes names a language, and one the directions table was built under
-fail	Other_spec.lua	Tests Other.lua functions Tests the interface language Mudlet publishes is the language translateTable falls back to when none is given
+pass	Other_spec.lua	Tests Other.lua functions Tests the interface language Mudlet publishes is the language translateTable falls back to when none is given
 pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of getMudletVersion answers each documented style with the piece of the version it names
 pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of getMudletVersion returns the four parts in order when asked for a table
 pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of getMudletVersion reads the style however it is cased and spaced
 pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of getMudletVersion lists the styles it has when refusing one it does not
-fail	Other_spec.lua	Tests Other.lua functions Tests the functionality of getMudletVersion says so separately when given more than the one argument it takes
+pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of getMudletVersion says so separately when given more than the one argument it takes
 pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of mudletOlderThan tests the comparisons
 pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of _comp compares two numbers the same as ==
 pass	Other_spec.lua	Tests Other.lua functions Tests the functionality of _comp compares two strings the same as ==
@@ -5011,7 +5011,7 @@ pass	Other_spec.lua	Tests Other.lua functions Tests the stopwatch family getStop
 pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips returns a table of the current configuration when called with no arguments
 pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips answers true from the table form when every key was applied
 pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips names each refused key from the table form and still applies the rest
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips raises for a key of the wrong type from the table form, as the scalar form does
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips raises for a key of the wrong type from the table form, as the scalar form does
 fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips hands back an applied key's warning from the table form, even when another key failed
 pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips answers true when handed back a getConfig() snapshot
 pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips names a getConfig()-only key asked for at another value from the table form
@@ -5043,7 +5043,7 @@ pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig roun
 pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips refuses a mapRoomSize below 1
 pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips validates the undoServerWrapWidth range when the option exists
 pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips round-trips a mapExitSize that is not a whole number
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips rejects a mapExitSize that is not a finite number of at least 1
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips rejects a mapExitSize that is not a finite number of at least 1
 pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips returns nil and a message for an unknown key
 pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips setConfig returns nil and a message for an unknown key
 pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips getConfig and setConfig reject an empty key
@@ -5057,19 +5057,19 @@ pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig roun
 pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips names controlCharacterHandling and what it accepts when refusing a value, and changes nothing
 pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips names ambiguousEAsianWidthCharacters and what it accepts when refusing a value, and changes nothing
 pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips names caretShortcut and what it accepts when refusing a value, and changes nothing
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips sysSettingChanged raises once when muteMediaAPI changes, and not when it is set to what it holds
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips sysSettingChanged raises once when muteMediaGame changes, and not when it is set to what it holds
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips sysSettingChanged raises once when compactInputLine changes, and not when it is set to what it holds
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips sysSettingChanged raises once when mapperPanelVisible changes, and not when it is set to what it holds
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips sysSettingChanged raises once when enableClosedCaption changes, and not when it is set to what it holds
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips sysSettingChanged raises once when advertiseScreenReader changes, and not when it is set to what it holds
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips sysSettingChanged raises once when accessibleLabels changes, and not when it is set to what it holds
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips sysSettingChanged raises once when announceIncomingText changes, and not when it is set to what it holds
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips sysSettingChanged lets a handler write the opposite value back without looping
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips sysSettingChanged raises once when muteMediaAPI changes, and not when it is set to what it holds
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips sysSettingChanged raises once when muteMediaGame changes, and not when it is set to what it holds
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips sysSettingChanged raises once when compactInputLine changes, and not when it is set to what it holds
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips sysSettingChanged raises once when mapperPanelVisible changes, and not when it is set to what it holds
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips sysSettingChanged raises once when enableClosedCaption changes, and not when it is set to what it holds
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips sysSettingChanged raises once when advertiseScreenReader changes, and not when it is set to what it holds
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips sysSettingChanged raises once when accessibleLabels changes, and not when it is set to what it holds
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips sysSettingChanged raises once when announceIncomingText changes, and not when it is set to what it holds
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips sysSettingChanged lets a handler write the opposite value back without looping
 pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips experiment keys lists the experiments this build knows
 pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips experiment keys reports an unknown experiment as off rather than refusing to read it
 pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips experiment keys refuses to enable an experiment that is not on the list
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips experiment keys lets at most one experiment in a group be active at a time
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips experiment keys lets at most one experiment in a group be active at a time
 pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips experiment keys lists the experiments sorted, so a group's members sit together
 pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips experiment keys lets experiments outside a shared group be on together
 pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips IRC keys answers every IRC key with the documented type
@@ -5078,7 +5078,7 @@ pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig roun
 pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips IRC keys refuses a port outside 1 to 65535 and keeps the stored one
 pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips IRC keys refuses an empty host or nick name and keeps the stored one
 fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips IRC keys refuses a host name holding a space or a line break and keeps the stored one
-fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips IRC keys refuses a channel list with a name that is not a channel
+pass	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips IRC keys refuses a channel list with a name that is not a channel
 fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips IRC keys reads past a stored channel name no writer takes any more
 fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips IRC keys keeps a stored channel with the ! prefix and takes a new one
 fail	Other_spec.lua	Tests Other.lua functions Tests getConfig and setConfig round-trips IRC keys reads the default host in place of a stored one no writer takes any more
@@ -5098,7 +5098,7 @@ pass	Other_spec.lua	Tests Other.lua functions Tests table.save and table.load ro
 pass	Other_spec.lua	Tests Other.lua functions Tests table.save and table.load round-trips should bring back boolean keys and leave out keys and values it cannot write
 pass	Other_spec.lua	Tests Other.lua functions Tests table.save and table.load round-trips should leave the file as it was when saving fails part way through
 pass	Other_spec.lua	Tests Other.lua functions Tests table.save and table.load round-trips should leave the file as it was when joining what it serialised fails
-fail	Other_spec.lua	Tests Other.lua functions Tests table.save and table.load round-trips should bring back infinities and NaN
+pass	Other_spec.lua	Tests Other.lua functions Tests table.save and table.load round-trips should bring back infinities and NaN
 fail	Other_spec.lua	Tests Other.lua functions Tests table.save and table.load round-trips should keep the sign of zero and of the infinities, whichever is written first
 pass	Other_spec.lua	Tests Other.lua functions Tests table.save and table.load round-trips should keep members named after a Lua library, at any depth
 pass	Other_spec.lua	Tests Other.lua functions Tests table.save and table.load round-trips should save the globals table without the Lua libraries
@@ -5108,7 +5108,7 @@ pass	Other_spec.lua	Tests Other.lua functions Tests table.save and table.load ro
 pending	Other_spec.lua	Tests Other.lua functions Tests table.save and table.load round-trips should report a write or a close that fails
 fail	Other_spec.lua	Tests Other.lua functions Tests table.save and table.load round-trips should leave out coroutine and userdata keys and values
 pass	Other_spec.lua	Tests Other.lua functions Tests table.save and table.load round-trips should keep fractional numeric keys apart from the integer ones and keep every digit
-fail	Other_spec.lua	Tests Other.lua functions Tests table.save and table.load round-trips should bring back every byte of a string key or value
+pass	Other_spec.lua	Tests Other.lua functions Tests table.save and table.load round-trips should bring back every byte of a string key or value
 pass	Other_spec.lua	Tests Other.lua functions Tests saveVars should report whether it could write the store
 pass	Other_spec.lua	Tests Other.lua functions Tests remember, saveVars and loadVars should leave the file as it was, and say so, when nothing was remembered
 pass	Other_spec.lua	Tests Other.lua functions Tests remember, saveVars and loadVars should leave the file as it was when the remembered variable was still nil
@@ -5119,11 +5119,11 @@ pass	Other_spec.lua	Tests Other.lua functions Tests remember, saveVars and loadV
 pass	Other_spec.lua	Tests the timer API Tests the functionality of tempTimer errors when called without a delay
 pass	Other_spec.lua	Tests the timer API Tests the functionality of tempTimer errors when the delay is not a number
 pass	Other_spec.lua	Tests the timer API Tests the functionality of tempTimer errors when the body is neither a string nor a function
-fail	Other_spec.lua	Tests the timer API Tests the functionality of tempTimer returns -1 and a message when the code does not compile
+pass	Other_spec.lua	Tests the timer API Tests the functionality of tempTimer returns -1 and a message when the code does not compile
 pass	Other_spec.lua	Tests the timer API Tests the functionality of tempTimer permTimer gives the reason a body does not compile as plain text
 pass	Other_spec.lua	Tests the timer API Tests the functionality of tempTimer errors for a negative delay
-fail	Other_spec.lua	Tests the timer API Tests the functionality of tempTimer errors for a delay of a day or more, which wraps around to zero
-fail	Other_spec.lua	Tests the timer API Tests the functionality of tempTimer errors for a delay that only rounds up onto the day
+pass	Other_spec.lua	Tests the timer API Tests the functionality of tempTimer errors for a delay of a day or more, which wraps around to zero
+pass	Other_spec.lua	Tests the timer API Tests the functionality of tempTimer errors for a delay that only rounds up onto the day
 pass	Other_spec.lua	Tests the timer API Tests the functionality of tempTimer fires a code-string body in the global environment
 pass	Other_spec.lua	Tests the timer API Tests the functionality of tempTimer counts down a code-string timer from the moment it is made
 pass	Other_spec.lua	Tests the timer API Tests the functionality of tempTimer fires a function body
@@ -5138,7 +5138,7 @@ pass	Other_spec.lua	Tests the timer API Tests the functionality of killTimer ret
 pass	Other_spec.lua	Tests the timer API Tests the functionality of killTimer returns false for a permanent timer, which cannot be killed
 pass	Other_spec.lua	Tests the timer API Tests the functionality of killTimer finds a temporary timer behind a same-named permanent one
 fail	Other_spec.lua	Tests the timer API Tests the functionality of killTimer with temporary timers inside a package leaves them to their package, under their name or the id they were made with
-fail	Other_spec.lua	Tests the timer API Tests the functionality of killTimer returns false the second time, as the timer is already dead
+pass	Other_spec.lua	Tests the timer API Tests the functionality of killTimer returns false the second time, as the timer is already dead
 pass	Other_spec.lua	Tests the timer API Tests the functionality of killTimer returns false for a one-shot timer that has already fired
 pass	Other_spec.lua	Tests the timer API Tests the functionality of killTimer stops a pending timer from ever firing and deactivates it
 pass	Other_spec.lua	Tests the timer API Tests the functionality of killTimer stops a repeating timer
@@ -5669,7 +5669,7 @@ pass	Regex_spec.lua	PCRE regex cases with tempRegexTrigger fixed text a match ha
 pass	Regex_spec.lua	PCRE regex cases with tempRegexTrigger fixed text a match has to contain places every capture of a multibyte match, in whichever order they are read
 pass	Regex_spec.lua	PCRE regex cases with tempRegexTrigger fixed text a match has to contain fires among enough triggers for lines to be filtered by their text
 pass	Regex_spec.lua	PCRE regex cases with tempRegexTrigger leaves the main console's borders as it found them
-fail	Regex_spec.lua	the bundled PCRE binding is reachable under the old rex_pcre name (#8599)
+pass	Regex_spec.lua	the bundled PCRE binding is reachable under the old rex_pcre name (#8599)
 pass	ReversedSelection_spec.lua	Selections running backwards refuses a negative length
 pass	ReversedSelection_spec.lua	Selections running backwards leaves the selection already in force alone when it refuses one
 pass	ReversedSelection_spec.lua	Selections running backwards refuses a length that overflows past the end of the line
@@ -5815,8 +5815,8 @@ pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionalit
 pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of string.cut should return a string of length maxLen if it is given a string longer than that
 pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of string.cut should return an empty string when asked for no characters at all
 pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of string.cut should count characters rather than bytes, never splitting a multi-byte one
-fail	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of string.cut should keep valid multi-byte characters whole in a string that is not valid UTF-8
-fail	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of string.cut should count each stray continuation byte as one character
+pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of string.cut should keep valid multi-byte characters whole in a string that is not valid UTF-8
+pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of string.cut should count each stray continuation byte as one character
 pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of string.cut should not need the utf8 library
 pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of string.enclose should return [[]] is empty string is given
 pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of string.enclose should return the string str wrapped in [[]]
@@ -5879,7 +5879,7 @@ pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionalit
 pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of f should evaluate more complex expressions/functions in interpolation
 pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of f should be able to handle two or more interpolations in a single string
 pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of f should error when passed in anything but a string
-fail	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of f should raise the compile error of an expression that is not valid Lua
+pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of f should raise the compile error of an expression that is not valid Lua
 pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of f should interpolate a global and render a missing name as nil
 pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of f should read the current value of a name each time the same string is used
 pass	StringUtils_spec.lua	Tests StringUtils.lua functions Tests the functionality of f should give a nested f the locals in scope where it runs
@@ -6169,7 +6169,7 @@ pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality 
 pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.n_collect should keep the first occurrence of each value, in list order
 pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.n_collect should only collect values for which func returns exactly true
 pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.n_collect should tell apart values of different types that print alike
-fail	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.n_collect should treat numbers that compare equal as duplicates
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.n_collect should treat numbers that compare equal as duplicates
 pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.n_collect should keep every NaN, as NaN never equals itself
 pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.n_collect should compare tables, functions and userdata by identity
 pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.n_collect should treat tables an __eq metamethod calls equal as duplicates
@@ -7078,10 +7078,10 @@ pass	UI_spec.lua	Tests UI functions insertText, replace and deleteLine effects i
 pass	UI_spec.lua	Tests UI functions insertText, replace and deleteLine effects replace swaps the current selection
 pass	UI_spec.lua	Tests UI functions insertText, replace and deleteLine effects deleteLine removes the cursor's line
 pass	UI_spec.lua	Tests UI functions replaceAll on the main console replaces every occurrence on the cursor's line
-fail	UI_spec.lua	Tests UI functions replaceAll on the main console replaces the right characters when the line contains non-ASCII
-fail	UI_spec.lua	Tests UI functions replaceAll on the main console replaces the right characters after a three-byte character
-fail	UI_spec.lua	Tests UI functions replaceAll on the main console replaces the right characters after a character beyond the BMP
-fail	UI_spec.lua	Tests UI functions replaceAll on the main console matches a pattern class against characters, not bytes
+pass	UI_spec.lua	Tests UI functions replaceAll on the main console replaces the right characters when the line contains non-ASCII
+pass	UI_spec.lua	Tests UI functions replaceAll on the main console replaces the right characters after a three-byte character
+pass	UI_spec.lua	Tests UI functions replaceAll on the main console replaces the right characters after a character beyond the BMP
+pass	UI_spec.lua	Tests UI functions replaceAll on the main console matches a pattern class against characters, not bytes
 fail	UI_spec.lua	Tests UI functions replaceAll on the main console terminates when the replacement still matches the pattern
 fail	UI_spec.lua	Tests UI functions replaceAll on the main console terminates on a pattern that can match the empty string
 fail	UI_spec.lua	Tests UI functions replaceAll on the main console terminates when the search string is empty
@@ -7231,7 +7231,7 @@ pass	UI_spec.lua	Window and label state label callback setters setLabelClickCall
 pass	UI_spec.lua	Window and label state label callback setters setLabelClickCallback accepts a function name as a string
 pass	UI_spec.lua	Window and label state label callback setters setLabelClickCallback hard-errors on a value that is neither function, string nor nil
 pass	UI_spec.lua	Window and label state label callback setters setLabelClickCallback reports why a string that does not compile was refused
-fail	UI_spec.lua	Window and label state label callback setters setLabelClickCallback keeps a leading = or @ of the string in its compile error
+pass	UI_spec.lua	Window and label state label callback setters setLabelClickCallback keeps a leading = or @ of the string in its compile error
 pass	UI_spec.lua	Window and label state label callback setters setLabelClickCallback rejects an empty label name
 pass	UI_spec.lua	Window and label state label callback setters setLabelClickCallback reports an unknown label
 pass	UI_spec.lua	Window and label state label callback setters setLabelDoubleClickCallback reports an unknown label
@@ -7321,13 +7321,13 @@ pass	UI_spec.lua	Window and label state setTextFormat hard-errors on a non-boole
 pass	UI_spec.lua	Window and label state setTextFormat hard-errors on a non-boolean optional attribute
 pass	UI_spec.lua	Window and label state setTextFormat hard-errors on a blink mode that is not a string
 pass	UI_spec.lua	Window and label state setTextFormat returns false and a message for an unknown window
-fail	UI_spec.lua	Window and label state command line colours setCommandForegroundColor and setCommandBackgroundColor accept a console
-fail	UI_spec.lua	Window and label state command line colours both reject a colour component outside 0-255
-fail	UI_spec.lua	Window and label state command line colours both report an unknown window
+pass	UI_spec.lua	Window and label state command line colours setCommandForegroundColor and setCommandBackgroundColor accept a console
+pass	UI_spec.lua	Window and label state command line colours both reject a colour component outside 0-255
+pass	UI_spec.lua	Window and label state command line colours both report an unknown window
 fail	UI_spec.lua	Window and label state main console colours setBackgroundColor moves the console's background and what is echoed next
-fail	UI_spec.lua	Window and label state main console colours setCommandForegroundColor and setCommandBackgroundColor colour the next echoed command
-fail	UI_spec.lua	Window and label state main console colours all three reject a colour component outside 0-255 without a window name
-fail	UI_spec.lua	Window and label state command echo on the main console is written in the colours setCommandForegroundColor and setCommandBackgroundColor set
+pass	UI_spec.lua	Window and label state main console colours setCommandForegroundColor and setCommandBackgroundColor colour the next echoed command
+pass	UI_spec.lua	Window and label state main console colours all three reject a colour component outside 0-255 without a window name
+pass	UI_spec.lua	Window and label state command echo on the main console is written in the colours setCommandForegroundColor and setCommandBackgroundColor set
 pass	UI_spec.lua	Window and label state getImageSize returns the size of a bundled image
 pass	UI_spec.lua	Window and label state getImageSize rejects an empty location
 pass	UI_spec.lua	Window and label state getImageSize reports a location it cannot read
@@ -7536,8 +7536,8 @@ pending	UI_spec.lua	Toolbar buttons showToolBar and hideToolBar verifying that t
 pass	UI_spec.lua	Command line actions and suggestions setCmdLineAction returns true for a command line that exists
 pass	UI_spec.lua	Command line actions and suggestions setCmdLineAction replacing an action returns true again
 pass	UI_spec.lua	Command line actions and suggestions setCmdLineAction returns nil and a message naming a command line that is not there
-fail	UI_spec.lua	Command line actions and suggestions setCmdLineAction refuses the main command line, which takes no action
-fail	UI_spec.lua	Command line actions and suggestions setCmdLineAction returns nil and a message for an empty command line name
+pass	UI_spec.lua	Command line actions and suggestions setCmdLineAction refuses the main command line, which takes no action
+pass	UI_spec.lua	Command line actions and suggestions setCmdLineAction returns nil and a message for an empty command line name
 pass	UI_spec.lua	Command line actions and suggestions setCmdLineAction hard-errors on a non-string command line name
 pass	UI_spec.lua	Command line actions and suggestions setCmdLineAction takes the action as the name of a function to call, not only as a function
 pass	UI_spec.lua	Command line actions and suggestions setCmdLineAction hard-errors when the action is neither a function nor a string
@@ -7546,7 +7546,7 @@ pending	UI_spec.lua	Command line actions and suggestions setCmdLineAction the ac
 pass	UI_spec.lua	Command line actions and suggestions resetCmdLineAction returns true after an action was set
 pass	UI_spec.lua	Command line actions and suggestions resetCmdLineAction returns true even when no action was ever set
 pass	UI_spec.lua	Command line actions and suggestions resetCmdLineAction returns nil and a message naming a command line that is not there
-fail	UI_spec.lua	Command line actions and suggestions resetCmdLineAction returns nil and a message for an empty command line name
+pass	UI_spec.lua	Command line actions and suggestions resetCmdLineAction returns nil and a message for an empty command line name
 pass	UI_spec.lua	Command line actions and suggestions resetCmdLineAction hard-errors on a non-string command line name
 pass	UI_spec.lua	Command line actions and suggestions clearCmdLineSuggestions returns nothing at all for the main command line
 pass	UI_spec.lua	Command line actions and suggestions clearCmdLineSuggestions returns nothing at all for a named command line
