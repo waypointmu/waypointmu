@@ -279,9 +279,8 @@ such entries "delivered by the game of world <W>" and adding one shows a notice 
 was delivered by the game of world <W> for that game; it may not work here") before the world's
 normal install prompt. **Where it is managed** (owner, 2026-12-04): this is a choice in the
 **rendering client** (the GUI or wpmu the user is looking at), in its world/connection editor. For a
-world attached from a relay, the rendering client makes the choice and sends it to the relay as a
-`pkg.req` `activate` (5.3); the relay only carries it out and never offers or decides adoption by
-itself. The activation is
+world attached from a relay the activation is this computer's too, since packages run in the
+rendering client (5.3); nothing is sent to the relay. The activation is
 a fresh user activation in that world: trust `user` for the new world (the user chose it), the
 library copy is shared (same hash), and it is no longer removed when its origin world drops it while
 another world uses it.
