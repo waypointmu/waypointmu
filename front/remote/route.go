@@ -28,8 +28,10 @@ const (
 
 // localCommands are the client-level commands: they act on this computer or this client's window,
 // never on the relay a world is attached from. Everything else that starts with "/" is a world or
-// script command and goes to the relay with the world's other input. /package and /mudletrepo are
-// neither: a client sends them to the relay's package manager (ext.head pkg).
+// script command and goes to the relay with the world's other input. /package, /mudletrepo and
+// /extensions act on this computer's library for the attached world too (docs/design/25 5.3: an
+// attached world's packages run in the rendering client; a relay's own packages are managed on
+// the relay).
 var localCommands = map[string]bool{
 	// connections this computer opens (on itself, or on a relay with /connect -r), its world list
 	"connect": true, "addworld": true, "unworld": true, "listworlds": true, "saveworld": true,
@@ -42,6 +44,8 @@ var localCommands = map[string]bool{
 	"copy": true, "speech": true, "bugreport": true, "diaglog": true,
 	// libraries, boot questions and the client's state
 	"lib": true, "fetch_libs": true, "wpstate": true, "wpask": true, "wpmu_boot": true,
+	// packages: this computer's library, attached worlds included (25 5.3)
+	"package": true, "pkg": true, "mudletrepo": true, "extensions": true,
 	// relays (wpmu's /attach)
 	"attach": true, "detach": true,
 }

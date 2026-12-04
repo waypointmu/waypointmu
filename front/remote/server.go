@@ -214,9 +214,8 @@ type Server struct {
 	// a goroutine of its own and may wait for the engine. nil: the feature is not offered.
 	Reconnect func(p wire.Peer, session string) (proto.SessionInfo, error)
 
-	mu      sync.Mutex
-	peers   map[uint64]*Head
-	uploads map[uint64]map[string]*pkgUpload // peer -> pkg.put uploads
+	mu    sync.Mutex
+	peers map[uint64]*Head
 }
 
 // HeadID is the hub id of a peer's head: its connection id (05: "7").
@@ -306,16 +305,12 @@ func (s *Server) Left(p wire.Peer, reason string) {
 	s.mu.Lock()
 	r := s.peers[p.ID()]
 	delete(s.peers, p.ID())
-	delete(s.uploads, p.ID())
 	s.mu.Unlock()
 	s.devtoolsLeft(p)
 	if r == nil {
 		return
 	}
 	s.Post(func() {
-		if s.Pkg != nil {
-			s.Pkg.Gone(r.id) // its open consent questions are declined
-		}
 		s.Hub().Detach(r.id, reason)
 	})
 }

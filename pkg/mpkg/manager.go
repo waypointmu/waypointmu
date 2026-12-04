@@ -103,6 +103,15 @@ type Options struct {
 	// GameType is a world's game type (session/gametype.go: its setting, or what detection found;
 	// "" or "auto" while unknown), for the auto-add rules (25 1.1a). nil: unknown.
 	GameType func(world string) string
+	// Worlds are the client's worlds by name (the world list), for /package -w checks and the
+	// worlds an auto-add rule adds to now. nil: the worlds with a package list.
+	Worlds func() []string
+	// LibraryChanged is called when the library or a client-wide activation changed (not one
+	// world's list: Output's notices cover those), so attached displays read it again.
+	LibraryChanged func()
+	// Extensions is the client's extensions (cmcp-0.2, wpmu-ui, ...), which it runs itself:
+	// /package -g -e|-d and -x switch them as /extensions does. nil: no extensions.
+	Extensions ExtHost
 }
 
 // Manager installs, links, enables, disables, reloads, updates and uninstalls a client's
@@ -338,6 +347,17 @@ type Request struct {
 	// Asker asks this request's consent instead of the manager's (a display attached from
 	// another machine asked for the install, so the question goes to that display).
 	Asker Asker
+	// LibraryOnly installs into the library without activating it anywhere (/package install -n,
+	// docs/design/25 6.1); World is then only where notices go.
+	LibraryOnly bool
+}
+
+// where is the place an install goes, for its consent question.
+func (q Request) where() string {
+	if q.LibraryOnly || q.World == "" {
+		return "your package library"
+	}
+	return q.World
 }
 
 // Install installs a package from a repository name, a file or a URL. Mudlet packages are shown
@@ -534,6 +554,9 @@ func (m *Manager) installArchive(q Request, source string, b blob, a *Archive, d
 	world := q.World
 	ix := m.index(world)
 	old := ix.find(a.Name)
+	if q.LibraryOnly {
+		old = nil
+	}
 	if old != nil && q.Origin != OriginGame && !q.upgrade() {
 		done.call("", fmt.Errorf("a package called %q is already installed in %s; /package uninstall %s first, or /package update %s", a.Name, world, a.Name, a.Name))
 		return
@@ -543,7 +566,7 @@ func (m *Manager) installArchive(q Request, source string, b blob, a *Archive, d
 		return
 	}
 	c := Consent{World: world, Kind: KindMudlet, Name: a.Name, Source: source, SHA256: b.sum, Size: int64(len(b.data)),
-		Title: fmt.Sprintf("Install the Mudlet package %q in %s?", a.Name, world), Warn: MudletWarning, Offer: q.Origin == OriginGame}
+		Title: fmt.Sprintf("Install the Mudlet package %q in %s?", a.Name, q.where()), Warn: MudletWarning, Offer: q.Origin == OriginGame}
 	from := map[string]string{OriginFile: "a file on this computer", OriginURL: "a web address you gave", OriginRepo: "Mudlet's public package repository (not checked by WaypointMU)",
 		OriginGame: "the game you are connected to (Client.GUI)", OriginScript: "a script's installPackage() call"}[q.Origin]
 	if from != "" {
@@ -603,6 +626,14 @@ func firstLine(s string) string {
 // removes a package's folder when it upgrades it.
 func (m *Manager) commitMudlet(q Request, source string, b blob, a *Archive, done Done) {
 	world, key := q.World, q.World+"\x00"+strings.ToLower(a.Name)
+	if q.LibraryOnly {
+		m.libraryOnly(q, KindMudlet, a.Name, func() (LibVersion, error) {
+			return OpenLibrary(m.o.DataDir).Add(NewCopy{ID: a.Name, Kind: KindMudlet, Scope: ScopeWorld, Scopes: []string{ScopeWorld, ScopeGlobal},
+				Trust: TrustUser, Fill: a.Unpack, Version: LibVersion{Version: nz(a.Info["version"], q.Version), SHA256: b.sum, Source: source,
+					Origin: q.Origin, Info: a.Info, Installed: time.Now().UTC()}})
+		}, done)
+		return
+	}
 	ix := m.index(world)
 	old := ix.find(a.Name)
 	t := m.target(world)
@@ -732,6 +763,32 @@ func (m *Manager) finishMudlet(q Request, source string, b blob, a *Archive, lv 
 	retire()
 	m.markLoaded(world, rec.Name, true)
 	done.call(msg, nil)
+}
+
+// libraryOnly runs add (a library Add) on a worker and reports, activating nothing.
+func (m *Manager) libraryOnly(q Request, kind, id string, add func() (LibVersion, error), done Done) {
+	key := "\x00library\x00" + strings.ToLower(id)
+	if m.busy[key] {
+		done.call("", fmt.Errorf("%q is still being installed", id))
+		return
+	}
+	m.busy[key] = true
+	run(m, func(context.Context) (LibVersion, error) { return add() }, func(v LibVersion, err error) {
+		delete(m.busy, key)
+		if err != nil {
+			done.call("", fmt.Errorf("could not add %s to the library: %w", id, err))
+			return
+		}
+		m.libraryChanged()
+		done.call(fmt.Sprintf("%% Installed %s%s into your package library (not active anywhere); /package -e %s adds it to a world.", id, verText(v.Version), id), nil)
+	})
+}
+
+// libraryChanged tells the client the library itself changed (pkg.changed library: true).
+func (m *Manager) libraryChanged() {
+	if m.o.LibraryChanged != nil {
+		m.o.LibraryChanged()
+	}
 }
 
 func verText(v string) string {
@@ -1095,6 +1152,10 @@ func (m *Manager) Update(world, name string, done Done) {
 
 func (m *Manager) updateOne(world string, r Record, done Done) {
 	q := Request{World: world, Origin: "update", Arg: r.Source}
+	if e, ok := m.lib.Entry(r.Name); ok && e.Pinned != "" && !r.Linked {
+		done(fmt.Sprintf("%% %s is pinned to %s; /package pin %s off lets it update.", r.Name, e.Pinned, r.Name), nil)
+		return
+	}
 	switch {
 	case r.Linked:
 		msg, err := m.Reload(world, r.Name)

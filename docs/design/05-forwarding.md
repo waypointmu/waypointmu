@@ -151,28 +151,33 @@ Each display keeps **its own** panel layout and focus: a big GUI and an 80x24 te
 
 Feature `media`: the host relays each CMCP `Sound.*` request (and wm theme sounds) as `media.cue` `{session, op, event, id, category, pack, volume, loops, tag, ts}` to every head that agreed `media` **and** whose `head.display` says `sound:true`; others never get it. Cues are the Cue class: never replayed, dropped when older than 2 s. A display plays an event from its own sound pack or recipe. Fetching sound files from the host by hash (`media.get`) is still to do.
 
-### Packages over the link: ext.head `pkg` (built)
+### Packages over the link: ext.head `pkg` (built; read-only since 25 5.3)
 
-Scripts run where the session is held (R7), so an attached world's packages must be installed on the engine that holds it: a package installed on the display's own machine for an attached world never runs. Feature `pkg` (front/remote `PkgHost`, served only when the engine sets `Server.Pkg`) carries every package operation to the engine's package manager (pkg/mpkg) for that world:
+An attached world's packages and scripts run in the rendering client and are installed into that
+computer's library (25 5.3, owner 2026-12-04); `/package`, `/mudletrepo` and `/extensions` typed in
+an attached world act on this computer (`RouteTyped`). A relay runs only packages installed on the
+relay itself, managed there (its own terminal, wpmu's `/package`). Feature `pkg` (front/remote
+`PkgHost`, served only when the engine sets `Server.Pkg`) lets a display **read** what the relay runs,
+shown as "Runs on <relay>: manage it there":
 
 | Message | Direction | Payload |
 |---|---|---|
-| `pkg.req` (with `id`) | to the engine | `{session, op, name, arg, origin, upload, refresh}`; `op` is `list`, `info`, `install`, `enable`, `disable`, `reload`, `uninstall`, `update`, `repo` (Mudlet's repository index), `repoicon` |
-| `pkg.res` (`reqId`) | to the head | `{world, msg, error, packages[] (records with what each has running), repo, icon, left, upload, have}` |
-| `pkg.put` (with `id`) | to the engine | one chunk of a dropped file: `{upload, name, size, sha256, offset, data (base64), last}`, in order, at most 512 KiB a chunk and 16 MiB a file, two open uploads a display; the last chunk must make `size` bytes with that `sha256`; answered `pkg.res {upload, have}` |
-| `pkg.ask` | to the head that asked | an install's consent question (the fields the local dialog shows) |
-| `pkg.answer` | to the engine | `{ask, yes}`; only the display that was asked may answer; a display that leaves declines its open questions |
-| `pkg.progress` | to the head that asked | `{session, text}` |
-| `pkg.changed` | to every head | `{session, world}`: a world's packages changed, by a display or by `/package` typed on the engine (one package state) |
+| `pkg.req` (with `id`) | to the engine | `{session, op, name, refresh, global}`; reads: `list`, `info`, `library` (the relay's library with each entry's state in the session's world; session optional), `grants`, `needs`, `settings` (not available yet), `scope`, `autoadd`, `repo`, `repoicon` |
+| `pkg.res` (`reqId`) | to the head | `{world, msg, error, packages[], library[], grants, needs, rule, scope, repo, icon}` |
+| `pkg.changed` | to every head | `{session, world, library}`: the relay's packages for a world changed (by its own `/package`), or with `library: true` its library |
 
-Rights: `list`, `info`, `repo` and `repoicon` are for every role; every other `op`, `pkg.put` and `pkg.answer` need operator (a viewer gets `forbidden`). An install's question goes to the display that asked for it rather than to the engine's terminal (the exception to "prompts go to the local or an admin head" below): it is that person's own request. A dropped file is written to a temporary folder on the engine, installed as a file and removed. A Mudlet package installed, linked or enabled in a world whose Lua runs native turns Mudlet mode on for that world unless the player chose native (`mpkg.Options.MudletMode`), on the engine and in the clients alike.
+Every operation that would change anything (`install`, `enable`, `disable`, `reload`, `uninstall`,
+`update`, `activate`, `deactivate`, `order`, `suspend`, `resume`, `revoke`, `exclude`), and the older
+`pkg.put` and `pkg.answer`, is refused `forbidden` with "Runs on <relay>: manage it there", whatever
+the display's link role; the head side (`Link.Package`, `PackageUpload`) refuses them before sending.
+There is no way to push packages or code to a relay from a display.
 
 ### Relays: what a typed line acts on, connecting there, reconnecting (built)
 
 People call an engine a display is attached to a **relay** (the WaypointMU Client's Relays dialog; wpmu's `/attach`). A world held by a relay runs its scripts there (R7), but the person typing in its tab sits at this computer, and some commands are plainly about this computer. The rule, kept in one table (`front/remote` `RouteTyped`, `LocalCommands`):
 
-- **Client-level commands run here, whatever tab they are typed in.** `/connect` (it opens a world here, or on a relay with `-r`), the world list (`/addworld`, `/unworld`, `/listworlds`, `/saveworld`, `/renameworld`, `/worldset`, `/addtiny`), the program (`/quit`, `/exit`, `/restart`, `/suspend`, `/version`, `/features`, `/sh`, `/lcd`), the window and its tools (`/devtools`, `/winnav`, `/hints`, `/emoji`, `/help`, `/shortcuts`, `/copy`, `/speech`, `/bugreport`, `/diaglog`), libraries and the client's state (`/lib`, `/fetch_libs`, `/wpstate`, `/wpask`, `/wpmu_boot`), and `/attach`, `/detach`. `/@name` counts as `/name`.
-- **Everything else typed in a relay's world goes to the relay** with the world's other input: game text, `/send`, `/def`, `/set`, `/trigger`, `/lua`, `/js`. `/package` and `/mudletrepo` go to the relay's package manager (`pkg`, above).
+- **Client-level commands run here, whatever tab they are typed in.** `/connect` (it opens a world here, or on a relay with `-r`), the world list (`/addworld`, `/unworld`, `/listworlds`, `/saveworld`, `/renameworld`, `/worldset`, `/addtiny`), packages (`/package`, `/pkg`, `/mudletrepo`, `/extensions`), the program (`/quit`, `/exit`, `/restart`, `/suspend`, `/version`, `/features`, `/sh`, `/lcd`), the window and its tools (`/devtools`, `/winnav`, `/hints`, `/emoji`, `/help`, `/shortcuts`, `/copy`, `/speech`, `/bugreport`, `/diaglog`), libraries and the client's state (`/lib`, `/fetch_libs`, `/wpstate`, `/wpask`, `/wpmu_boot`), and `/attach`, `/detach`. `/@name` counts as `/name`.
+- **Everything else typed in a relay's world goes to the relay** with the world's other input: game text, `/send`, `/def`, `/set`, `/trigger`, `/lua`, `/js`. `/package`, `/mudletrepo` and `/extensions` are client-level too: they act on this computer's library, attached worlds included (25 5.3).
 - **wpmu** runs every command typed in an attached world itself, as TinyFugue does (its TF semantics do not change); only game text goes to the relay. The rule holds there as it is.
 
 **Connecting on a relay** is part of `/connect` (`lang/tf` `WrapConnect`, used by both clients): `-r [relay]` opens the world on a relay (its address is sent when the world is defined here, otherwise it names the relay's own world), `-L` opens it here. After `-r` the next word is the relay when it names a paired relay (a relay beats a host or world of the same name; `-r --` or a quoted word forces the host reading); otherwise the relay used last, else the default relay, else the only paired relay; with several and none chosen, or none paired, `/connect` says so. A plain `/connect` follows the default ("Open new worlds on" in the WaypointMU Client, `%connect_via` in wpmu: this computer unless set). TinyFugue's `-l -q -x -f -b` keep their meaning, and a `/connect` with no relay involved is TinyFugue's builtin, untouched. The last relay used is kept in `state.json` (section `gui`, or `tui` for wpmu). cairn-tf defines `/lconnect` (`/connect -L`) and `/rconnect` (`/connect -r`).

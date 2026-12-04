@@ -108,7 +108,7 @@ func (m *Manager) installRelease(q Request, wr *wpkRelease, done Done) {
 				}
 				q.Version = wr.rel.Version
 				c := Consent{World: q.World, Kind: KindMudlet, Name: a.Name, Source: wr.rel.URL, SHA256: wr.rel.SHA256, Size: int64(len(b)),
-					Title: fmt.Sprintf("Install %q %s from the WaypointMU registry in %s?", a.Name, wr.rel.Version, q.World),
+					Title: fmt.Sprintf("Install %q %s from the WaypointMU registry in %s?", a.Name, wr.rel.Version, q.where()),
 					Lines: []string{"Signed by: " + wr.signer + " (checked against the registry)", "Source: " + wr.rel.URL,
 						"sha256: " + wr.rel.SHA256 + " (matches the signed release)", "Holds: " + describe(a)}}
 				m.askerFor(q.Asker).Confirm(c, func(yes bool) {
@@ -181,6 +181,23 @@ func (m *Manager) commitWPK(q Request, wr *wpkRelease, data []byte, done Done) {
 	id := wr.entry.ID
 	if err := CheckName(id); err != nil {
 		done.call("", err)
+		return
+	}
+	if q.LibraryOnly {
+		m.libraryOnly(q, KindWPK, id, func() (LibVersion, error) {
+			peek, err := readWPKManifest(data)
+			if err != nil {
+				return LibVersion{}, err
+			}
+			if peek.ID != id || peek.Kind != "world-package" || peek.Entry == "" {
+				return LibVersion{}, fmt.Errorf("%s: the .wpk says %s %s (%s, entry %q): not a world package", id, peek.ID, peek.Version, peek.Kind, peek.Entry)
+			}
+			fill := func(dir string) error { _, err := pkg.Unpack(data, dir); return err }
+			return OpenLibrary(m.o.DataDir).Add(NewCopy{ID: id, Kind: KindWPK, Scope: ScopeWorld, Trust: TrustUser, Fill: fill,
+				Version: LibVersion{Version: peek.Version, SHA256: wr.rel.SHA256, Source: wr.rel.URL, Origin: OriginRegistry, Signer: wr.signer,
+					Lang: strings.ToLower(nz(peek.Lang, wr.entry.Lang)), Entry: peek.Entry, Installed: time.Now().UTC(),
+					Info: map[string]string{"title": nz(peek.Title, wr.entry.Title), "summary": wr.entry.Summary, "licence": peek.Licence}}})
+		}, done)
 		return
 	}
 	ix := m.index(world)
