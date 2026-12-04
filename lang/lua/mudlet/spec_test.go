@@ -208,8 +208,9 @@ func runSpecFile(t testing.TB, file string) []specResult {
 	planFn, _ := m.env.RawGetString("__planSpec").(*glua.LFunction)
 	resFn, _ := m.env.RawGetString("__results").(*glua.LFunction)
 	recFn, _ := m.env.RawGetString("__record").(*glua.LFunction)
-	if planFn == nil || resFn == nil || recFn == nil {
-		t.Fatal("runner did not define __planSpec, __results and __record")
+	abortFn, _ := m.env.RawGetString("__abortTest").(*glua.LFunction)
+	if planFn == nil || resFn == nil || recFn == nil || abortFn == nil {
+		t.Fatal("runner did not define __planSpec, __results, __record and __abortTest")
 	}
 	ret, err := rt.Call(lua.CallLoad, "spec", "w", planFn, glua.LString(src), glua.LString(chunk))
 	if err != nil {
@@ -236,6 +237,10 @@ func runSpecFile(t testing.TB, file string) []specResult {
 		if st.RawGetString("test") == glua.LTrue {
 			status = "fail"
 		}
+		// a step stopped part way (a timeout, a limit no pcall catches) skipped its test's
+		// after_each blocks and snapshot revert: run them, or what the test changed (a
+		// before_each's replacement of a global, a stub) leaks into every test after it
+		_, _ = rt.Call(lua.CallHandler, "spec", "w", abortFn)
 		_, _ = rt.Call(lua.CallHandler, "spec", "w", recFn, glua.LString(name), glua.LString(status), glua.LString(msg))
 	}
 	ret, err = rt.Call(lua.CallHandler, "spec", "w", resFn)

@@ -84,6 +84,12 @@ local function record(name, status, err)
   table.insert(results, { name = name, status = status, err = err and tostring(err) or nil })
 end
 
+-- unwind is the clean-up of the test running now: its finally() callbacks, the after_each chain
+-- and the snapshot revert. The harness calls it through __abortTest when it had to stop the test
+-- (a timeout), so a test cut off half way still restores what its before_each changed, as busted
+-- runs after_each for a test that errored, and the tests after it start from the same state.
+local unwind
+
 -- runIt runs one test: the before_each chain, the test, the after_each chain, inside a luassert
 -- snapshot. A block whose setup failed fails its tests without running them.
 local function runIt(b, child)
@@ -98,6 +104,13 @@ local function runIt(b, child)
   end
   local snap = assert:snapshot()
   finals = {}
+  unwind = function()
+    unwind = nil
+    __inTest = false
+    for _, f in ipairs(finals) do pcall(f) end
+    for _, f in ipairs(chain(b, "after_each", false)) do pcall(f) end
+    snap:revert()
+  end
   local ok, err = true, nil
   for _, f in ipairs(chain(b, "before_each", true)) do
     ok, err = xpcall(f, trace)
@@ -115,6 +128,7 @@ local function runIt(b, child)
     end)
     __inTest = false
   end
+  unwind = nil
   -- busted runs a test's finally() callbacks as the test ends, before the after_each blocks
   for _, f in ipairs(finals) do pcall(f) end
   for _, f in ipairs(chain(b, "after_each", false)) do
@@ -156,7 +170,7 @@ end
 
 -- __planSpec(source, chunkname): load one spec file, collect its tree and return the steps
 -- ({name, fn, test}); __results() returns what the steps recorded, __record(name, status, err)
--- records a step the harness had to abort (a timeout).
+-- records a step the harness had to abort (a timeout), after __abortTest() has cleaned up after it.
 function __planSpec(src, chunk)
   local steps = {}
   local fn, err = loadstring(src, chunk)
@@ -173,3 +187,9 @@ end
 function __results() return results end
 
 function __record(name, status, err) record(name, status, err) end
+
+-- __abortTest() runs the clean-up of a test the harness stopped (unwind); nothing when no test
+-- was cut off.
+function __abortTest()
+  if unwind then unwind() end
+end
