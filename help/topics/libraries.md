@@ -42,8 +42,8 @@ Client with a dialog.
 
 | library | asked for when |
 |---|---|
-| cmcp-0.2 | a game first offers CMCP 0.2 screens. Until it is installed the game still works: in wpmu its built-in console screens, in the WaypointMU Client plain text |
-| wpmu-ui | JavaScript first runs (`/js`, `/loadjs`, a JavaScript package). Until it is installed, `wpmu.ui` has only its basic parts |
+| cmcp-0.2 | never by a game: it is a package you install, `/package install cmcp-0.2` (see [[CMCP console protocol]]). Until it is installed and active for a world, the client does not tell that game it speaks CMCP, so the game is shown as text. A world whose game is CobraMUSH says once that it may support CMCP |
+| wpmu-ui | never on its own: it is installed with a package that needs it. A script that uses `wpmu.ui`'s classes without it gets an error naming `/lib install wpmu-ui` |
 | mudlet-lua | you install a Mudlet package (a `.mpackage`, `.zip` or `.xml` file, or one from Mudlet's repository). The client asks which Lua library the package should run on: **Mudlet's own** (the download, with its size and licence; recommended for Mudlet packages) or **WaypointMU's own** (cairn and mudlet-compat). While WaypointMU's own cannot run Mudlet packages yet, the question says so; a package set to it stays installed and waits. The choice is kept with the package, for every world it runs in. A world whose packages need Mudlet's library and do not have it asks again when it loads |
 
 A no is remembered like the others (`/lib install <id>` downloads it later; `/lib decide <id> ask` lets the client ask again).
@@ -93,8 +93,8 @@ install it, the old one is not used. A no is remembered for that range of versio
 |---|---|
 | cairn-tf | the client starts in TinyFugue's order (tf-lib, your startup files, the world file), without the panel keys, and asks about no other library: use `/lib` or `--fetch-libs` |
 | tf-lib | the client starts and says that TinyFugue compatibility is limited. The language and all built-in commands work; the commands the library defines (`/alias`, `/tick`, `/grep`, `/addtiny` and the rest of the Library section) and its key bindings are missing |
-| cmcp-0.2 | games that draw CMCP consoles stay text only in the WaypointMU Client; wpmu uses its own built-in console screens instead and says so in one line |
-| wpmu-ui | JavaScript has no `wpmu.ui` classes, so JavaScript windows are not drawn (the cmcp-0.2 consoles do not need it) |
+| cmcp-0.2 | games that draw CMCP consoles stay text only, in both clients (wpmu's built-in console screens draw only for a world where cmcp-0.2 is active) |
+| wpmu-ui | JavaScript has no `wpmu.ui` classes: using one is an error that names `/lib install wpmu-ui` (the cmcp-0.2 consoles do not need it) |
 | mudlet-lua | Mudlet compatibility stays off: a world set to Mudlet mode says so once and its Lua runs as ordinary WaypointMU Lua |
 
 ## Using a copy somewhere else
