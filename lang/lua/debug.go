@@ -114,7 +114,7 @@ type pausedRun struct {
 // NewDebugAgent attaches a debugger agent for context ctx (debug.ContextID(world)) to r and
 // registers it with srv. Close detaches it.
 func NewDebugAgent(r *Runtime, ctx string, srv *debug.Server) *DebugAgent {
-	a := &DebugAgent{r: r, srv: srv, ctx: ctx, now: time.Now, hits: debug.Hits{}}
+	a := &DebugAgent{r: r, srv: srv, ctx: ctx, now: srv.Now, hits: debug.Hits{}}
 	r.dbg = a
 	keepSources.Store(true)
 	srv.Register(a)

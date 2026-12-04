@@ -48,7 +48,8 @@ type Options struct {
 	Policy func() Policy
 	// MaxTrace bounds one trace (default 50000 events).
 	MaxTrace int
-	// Now is the clock (nil: time.Now).
+	// Now is the clock (nil: core.RealClock). Agents read time through Server.Now, so loop-owned
+	// bindings never call time.Now (docs/design/02-concurrency.md, rule 1).
 	Now func() time.Time
 }
 
@@ -79,11 +80,14 @@ func NewServer(o Options) *Server {
 		o.MaxTrace = 50000
 	}
 	if o.Now == nil {
-		o.Now = time.Now
+		o.Now = core.RealClock{}.Now
 	}
 	return &Server{o: o, agents: map[string][]Agent{}, watches: map[string][]string{},
 		paused: map[string]*PausedParams{}, sessions: map[*Session]struct{}{}}
 }
+
+// Now is the server's clock (Options.Now): the time source of every agent. Safe from any goroutine.
+func (s *Server) Now() time.Time { return s.o.Now() }
 
 // Hub is the server's DevTools hub (nil when none).
 func (s *Server) Hub() *devtools.Hub { return s.o.Hub }

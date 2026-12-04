@@ -33,7 +33,7 @@ type DebugAgent struct {
 
 // NewDebugAgent makes the TF agent for in and registers it with srv; Close unregisters it.
 func NewDebugAgent(in *gtfparser.Interp, srv *debug.Server) *DebugAgent {
-	a := &DebugAgent{in: in, srv: srv, now: time.Now, hits: debug.Hits{}}
+	a := &DebugAgent{in: in, srv: srv, now: srv.Now, hits: debug.Hits{}}
 	srv.Register(a)
 	return a
 }

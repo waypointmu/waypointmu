@@ -46,7 +46,7 @@ type DebugAgent struct {
 
 // NewDebugAgent attaches a debugger agent for context ctx to a world's JS runtime.
 func NewDebugAgent(rt *Runtime, ctx string, srv *debug.Server) *DebugAgent {
-	a := &DebugAgent{rt: rt, srv: srv, ctx: ctx, now: time.Now, hits: debug.Hits{}, placed: map[string]map[string]map[int]string{}}
+	a := &DebugAgent{rt: rt, srv: srv, ctx: ctx, now: srv.Now, hits: debug.Hits{}, placed: map[string]map[string]map[int]string{}}
 	rt.dbg = a
 	srv.Register(a)
 	return a
