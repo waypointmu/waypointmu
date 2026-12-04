@@ -1248,6 +1248,10 @@ used from a Mudlet Lua trigger; a TF macro asking a Lua mapper for a path).
 
 ### 5.2 Where it runs
 
+> Amended by [24-execution-contexts.md](24-execution-contexts.md): from its phase P3 the three
+> languages run in execution contexts (TF, one per global extension, one per world), each on its
+> own goroutine; calls between contexts follow its section 2.4. Until then, as below.
+
 All three languages run on the engine loop, so a synchronous call is a **nested call** into
 another runtime on the same goroutine: no locks, no scheduling. Limits: nesting depth 8 (A calls B
 calls A counts); the callee runs under **its own** runtime's budget and watchdog (100 ms warn, 1 s
@@ -1314,7 +1318,8 @@ One primitive serves every language (03, "Suspending a script"):
   reloaded, a world closed or reloaded drops its waiting runs: never resumed, collected.
 - A cross-language call (5.2) is a nested call: the callee cannot wait inside it. A callee that
   needs to wait is called with `call_async` / `callAsync`.
-- World lanes (24) will reuse the same primitive to await a message from another lane.
+- Execution contexts (24-execution-contexts.md) reuse the same primitive to await a reply from
+  another context; in P1 a Lua breakpoint pauses a script by suspending it the same way.
 
 ---
 

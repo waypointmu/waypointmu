@@ -2,6 +2,11 @@
 
 Status: approved 2026-12-02
 
+> Amended by [24-execution-contexts.md](24-execution-contexts.md) (approved 2026-12-03): the main
+> loop becomes the browser process and runs no script code; TF, each global extension and each
+> world's packages run in execution contexts with their own loop (own goroutine from its phase P3),
+> talking by messages, with bounded one-way waiting. The rules below hold inside every loop.
+
 ## One engine loop owns everything scripts can see
 
 gtf's actor model is the better design, and the WaypointMU engine (module `waypointmu`) adopts it: one loop goroutine per process owns worlds, sessions, the TF interpreter, every Lua and QuickJS runtime, GMCP state, the widget tree and all timers. Everything else (socket readers, writers, heads, workers) talks to it only by posting. squatClientDaemon's mutexes, event bus and second script lock go away. Three weaknesses of gtf's current Runner are fixed on the way in.
@@ -171,6 +176,10 @@ Every entry into a language (a trigger, alias, event handler, timer callback, pa
 Real TF has no CPU clock and the compatibility gate forbids adding one. squatClientDaemon's Lua needed 0.5 to 10 s under load, so a 100 ms hard stop would break real packages. Every limit can be overridden per world.
 
 ### How each runtime stops
+
+The user can also stop a running call on purpose ("Stop this script", 24 section 3.7): the
+watchdog's registry of calls in flight is asked for the context's call, and its interrupt fires as
+a hard overrun's would.
 
 - **TF:** no deadline; only its own `max_iter` and `max_recur` limits, as real TF. `Interp.Interrupt` (safe from any goroutine) stays for the user's own stop.
 - **Lua:** gopher-lua runs with a context whose deadline is the call's; the instruction and heap budget from `pkg/lua/budget.go` carries over.

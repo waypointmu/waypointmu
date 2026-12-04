@@ -360,6 +360,12 @@ Existing messages keep their fields from PROTOCOL.md and SWP-GTF.md; only additi
 
 ### New in ext.head v1
 
+Feature `devtools` (24-execution-contexts.md section 3.5, 17): `devtools.cmd` (head to engine),
+`devtools.res` and `devtools.evt` (engine to head) carry the debug protocol's JSON unchanged,
+including the Network, Events and Console streams. Offered only when the host's
+`devtools_remote` is `admin` (Local and Admin heads) or `operator` (Operator heads too); Viewer
+heads never.
+
 | t | Dir | Feature | Fields |
 |---|---|---|---|
 | `head.display` | to engine | display | `front` gui\|tui, `color` 16\|256\|24, `cols`, `rows`, `px` {w,h}, `cell` {w,h}, `images` kitty\|sixel\|none, `mouse`, `links`, `unicode`, `sound`, `screenreader`, `workspace` window\|altscreen\|none |

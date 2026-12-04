@@ -257,6 +257,11 @@ recorded.**
 
 ## Remote DevTools over ext.head (later phase)
 
+> Superseded by [24-execution-contexts.md](24-execution-contexts.md) section 3: DevTools is a
+> client of the debug protocol; ext.head carries it as feature `devtools` (`devtools.cmd`,
+> `devtools.res`, `devtools.evt`); the Network, Events and Console streams are its `Stream`
+> domain; the four messages below were the earlier sketch.
+
 Feature `devtools` adds four messages; the payloads are the hub's `Msg` unchanged:
 
 | t | Dir | Fields |
@@ -276,7 +281,7 @@ way; wpmu's `/devtools` does the same for a session that is `world@host`.
 | **1 (built)** | the tap and hub; Console (eval in TF, Lua, JS with object trees and errors with stacks, script errors and warnings); Network (both directions, IAC decode, subnegotiation decoders, GMCP and OOB JSON trees, filter, pause, export of a replayable capture); Events; the other panels as placeholders that say what is coming; `/devtools` in wpmu; Tools > Developer Tools in the WaypointMU Client; help topic |
 | 2 | Elements (window tree from `ui/wm`, hover highlight, live properties, owner); Sources (load order, files, triggers/aliases/timers/keys with hit counts and last fire, enable and disable); `file:line` links open Sources |
 | 3 | Storage (store, localStorage, db: per package, editable); Performance (per-trigger and per-script time, budget overruns, UI rate limits, heap per VM) |
-| 4 | Breakpoints and stepping: Lua through gopher-lua's debug hooks (line hook per call, paused on the loop with the game held), JS through QuickJS's debugger interface or a source-instrumenting fallback; watch expressions; lazy object expansion through handles |
+| 4 (now 24's P1 to P3) | Breakpoints and stepping: Lua through gopher-lua's debug hooks (line hook per call, paused on the loop with the game held), JS through QuickJS's debugger interface or a source-instrumenting fallback; watch expressions; lazy object expansion through handles |
 | 5 | Remote DevTools over ext.head (above) |
 
 ## Phase 1 as built

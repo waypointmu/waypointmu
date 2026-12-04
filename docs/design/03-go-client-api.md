@@ -1041,6 +1041,10 @@ TF's `/repeat` and `/at` keep gtfparser's own scheduler semantics, driven by the
 
 ### Suspending a script
 
+The same suspension serves a Lua breakpoint in phase P1 of 24-execution-contexts.md (the
+debugger hook yields the script's coroutine at an instruction boundary), and replies between
+execution contexts.
+
 The engine loop never sleeps for a script (02-concurrency.md). A script call that has to wait for
 something (a delay, an event, a worker's result, later a message from another world lane, 24)
 suspends instead, and the loop resumes it when that completes. This is one engine primitive, not a
