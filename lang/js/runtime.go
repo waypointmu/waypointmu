@@ -174,6 +174,22 @@ func (rs *Runtimes) World(name string) *Runtime {
 	return rt
 }
 
+// Lookup returns a world's runtime without creating it.
+func (rs *Runtimes) Lookup(name string) (*Runtime, bool) {
+	rt, ok := rs.worlds[name]
+	return rt, ok
+}
+
+// Names lists the worlds that have a runtime, sorted.
+func (rs *Runtimes) Names() []string {
+	out := make([]string, 0, len(rs.worlds))
+	for n := range rs.worlds {
+		out = append(out, n)
+	}
+	sort.Strings(out)
+	return out
+}
+
 // Realm returns a loaded package's realm.
 func (rt *Runtime) Realm(id string) (*Realm, bool) { r, ok := rt.realms[id]; return r, ok }
 

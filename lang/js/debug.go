@@ -60,6 +60,9 @@ func (a *DebugAgent) Close() {
 	a.srv.Unregister(a)
 }
 
+// Runtime is the runtime the agent debugs.
+func (a *DebugAgent) Runtime() *Runtime { return a.rt }
+
 // ScriptID is the debugger's id of a realm's file.
 func ScriptID(realm, file string) string { return "js:" + realm + "/" + file }
 

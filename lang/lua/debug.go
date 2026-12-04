@@ -24,6 +24,12 @@ import (
 // anywhere else is reported as a logpoint with wouldPause. Other scripts of the world keep running
 // while one is paused. Everything runs on the engine loop.
 
+// Runtime is the runtime the agent debugs.
+func (a *DebugAgent) Runtime() *Runtime { return a.r }
+
+// Closed reports whether the runtime was closed.
+func (r *Runtime) Closed() bool { return r.closed }
+
 // debugContext is the execution context of a world's scripts ("" is the global state, the user's).
 func debugContext(world string) string { return debug.ContextID(world) }
 
