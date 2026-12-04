@@ -482,23 +482,35 @@ soon as its value is computed) and reads a decimal literal beyond the largest do
 Capture sends commands to the game and diverts their answer from display, triggers and history. It generalises squatClientDaemon's `engine/capture.go`: the commands are bracketed by `think SQUATCAP-<token>-BEGIN` / `-END` marker lines, captures queue FIFO per session, and a timeout ends one that never sees its END. The engine stays game-neutral: what the commands are (examine, `&ATTR`, `@set`) is up to the caller (for example the object editor extension, see 11).
 
 ```go
-// Capture runs cmds and delivers the lines between the markers. done runs on the loop.
-// Requires perm "session:capture" for any principal other than the user.
+package session
+
+// Capturer is one session's capture machinery (session/capture.go), safe from any goroutine.
+func NewCapturer(o CapturerOptions) *Capturer // o.Send: one line, no echo/scripts/history; o.After: timeouts on the loop
+func (c *Capturer) Capture(cmds []string, o CaptureOptions, done func([]line.Line, error))
+func (c *Capturer) Offer(l line.Line) bool // the line pipeline, before triggers: true = diverted
+func (c *Capturer) SetMarker(template string) error
+func (c *Capturer) End()   // the session ended: running and queued captures fail
+func (c *Capturer) Reset() // a new connection
+
+// Session.Capture is the same on an engine session.Session; Captures() is its Capturer, for the
+// pipeline's Offer. The caller checks perm "session:capture" for any principal other than the user.
 func (s *Session) Capture(cmds []string, o CaptureOptions, done func([]line.Line, error))
+func (s *Session) Captures() *Capturer
+func (s *Session) SetCaptureMarker(template string) error
 
 type CaptureOptions struct {
-	Timeout time.Duration // default 10 s; ErrTimeout, lines so far are dropped
-	Accept  string        // optional pattern (regexp, gtfparser/pcre): only matching lines are kept
+	Timeout time.Duration // default 10 s, at most 5 min; ErrCaptureTimeout, lines so far are dropped
+	Accept  string        // optional regular expression (Go syntax) over the plain text: only matching lines are kept, others display
 	Visible bool          // also show the captured lines (debugging); default false
-	Marker  string        // marker command template; default "think %s" (the session's game type may override it)
+	Marker  string        // marker command template, %s = token; default the Capturer's, else "think %s"
+	Token   string        // tests only
 }
-
-// SetCaptureMarker sets the marker template for a game type that has no `think`.
-func (s *Session) SetCaptureMarker(template string)
+// errors: ErrCaptureTimeout, ErrCaptureEnded, ErrCaptureInput (a newline or control character, a bad pattern)
 ```
 
-- On a session held by `wpmu --headless`, `Capture` runs in the holding engine: the attached client sends a `capture.run` request over SWP (see 05) and receives the lines in the reply.
-- Script name: `wpmu.session.capture(cmds, {timeout, accept, visible})` returns a promise of line texts in JS; in Lua it is synchronous to the script (the coroutine yields). `wpmu.session.current()` returns the session the script's view belongs to.
+- On a session held by `wpmu --headless`, the capture runs in the holding engine: the attached client calls `remote.Link.Capture`, which sends `capture.run` over SWP (05) and returns the lines from `capture.result`.
+- Script name: `wpmu.session.capture(cmds, {timeout, accept, visible, marker})` (`cmds` one string or an array; `timeout` in ms) returns a promise of line texts in JS, behind the optional `CaptureHost` of `js.SessionHost`; in Lua it suspends the script and returns the lines, or nil and an error (`lua.CaptureHost`, which checks the owner's `session:capture`). `wpmu.session.current()` returns the session the script's view belongs to (not built yet).
+- Each client wires it (11, object editor step 2): its line pipeline calls `Offer` for every complete game line before triggers, display, logging and history, and implements `CaptureHost` over the world's Capturer or, for a relay world, `Link.Capture`.
 - gtf's `gtflib/gtf/squatcap.tf` stays in wpmu's TF library: it gags marker blocks produced by a different client on the same character.
 
 ## line: spans, the pipeline and the cursor

@@ -400,7 +400,7 @@ The extension lives in `front/remote` (it encodes the hub's messages, so it sits
 
 **In wpmu.** `wpmu --headless` with `squatter=on` serves ext.head: a peer that offers it is a `remote.Head` on wpmu's hub (a plain or ext.gtf-only peer is served as before). The hub forwards the widget trees (snapshot on attach and resync, then every `ui.Update`) and each world's window-manager arrangement for that head, once its `head.display` has attached it to every world's window manager at its size. Headless, `wpmu.display()` answers for the primary remote head, or before any has attached for `%headless_display` (`gui` by default, so a CMCP game's screens exist for the first window), and cmcp-0.2 keeps its own view (wpmu does not take the screen over with `cmcp.host`), so its screens are widget trees in window-manager windows that every head draws. An interactive wpmu is a head of another with `/attach host[:port] [code]`, `/attach suspend|resume|status` and `/detach`; the engine's sessions appear as `world@host` worlds (text only: their CMCP screens are drawn by the WaypointMU Client). The end-to-end test is wpmu's `TestHeadlessAttachLive` against the Evennia test game.
 
-**Not built yet:** `media.get`, `zstd`, `lock`, `workspace`, `capture`, `head.prompt`/`head.answer`, `head.display.all`, the world allow-list per device, and the script hooks beyond the Go interface.
+**Not built yet:** `media.get`, `zstd`, `lock`, `workspace`, `head.prompt`/`head.answer`, `head.display.all`, the world allow-list per device, and the script hooks beyond the Go interface.
 
 ## Message catalogue
 
@@ -444,8 +444,8 @@ heads never.
 | `head.act` | to engine | act | `session`, `rev`, `node` (widget id), `action`, `value` (for inputs and sliders) |
 | `head.ws` | to engine | workspace | `session`, `workspace` (id), `op` command\|key\|dialog\|focus\|close, `cmd`, `key`, `dialog` (id), `button`, `values` |
 | `telnet.echo` | to engine | telnet | `session`, `local` (true = DONT ECHO, false = DO ECHO) |
-| `capture.run` | to engine | capture | `reqId`, `session`, `cmds` [string], `timeout` (ms, max 30000), `accept` (pattern, optional) |
-| `capture.result` | to head | capture | `reqId`, `lines` [string] or `error` (`timeout`, `forbidden`, `no_session`) |
+| `capture.run` | to engine | capture | `id`, `session`, `cmds` [string, at most 256], `timeout` (ms, max 30000, default 10000), `accept` (Go regular expression, optional), `marker` (marker command template, optional) |
+| `capture.result` | to head | capture | `reqId`, `lines` [string] or `error` (`timeout`, `forbidden`, `no_session`, `bad_request`, `internal`) and `message` |
 | `head.resync` | to head | resync | `session`, `from` (first seq to be replayed), `reason` overflow\|filter |
 | `head.echo` | to head | notify | `session`, `spans`; not retained, never replayed |
 | `head.lock` | to engine | lock | `session`, `on`; reply `head.locked` {session, holder} |
@@ -454,6 +454,8 @@ heads never.
 New error codes: `locked`, `stale_rev` (a `head.act` or `model.patch` base no longer current), `policy_denied` (reserved by SWP-GTF, now emitted).
 
 **Remote capture.** When an extension in the WaypointMU Client (for example the object editor, 11) calls `wpmu.session.capture` on a session held by `wpmu --headless`, the client's engine checks the extension's `session:capture` grant locally, then sends `capture.run`; the holding engine runs `Session.Capture` with the same marker rules and returns the captured lines in `capture.result`. Captured lines are not entries: they are never retained, replayed, or shown to other heads.
+
+As built (2026-12-04, `front/remote/capture.go`): feature `capture` is offered when the engine sets `Server.Capture` (called on the loop; the engine answers `remote.ErrCaptureForbidden` for a session hidden from the device and `session.ErrCaptureEnded` for one it does not hold); a viewer device is answered `forbidden` without asking the engine; `Link.Capture(ctx, session, cmds, opts)` returns the lines or an error wrapping the session package's capture errors, and `remote.ErrNoCapture` from an engine older than the feature. A remote capture never shows its lines (`visible` is not sent). wpmu's and the WaypointMU Client's wiring (the held session's `session.Capturer` behind `Server.Capture`, and `Link.Capture` behind the scripts' capture for a relay world) is step 2 of 11's object editor plan.
 
 ## Refactor steps from today's code
 

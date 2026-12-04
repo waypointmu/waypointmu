@@ -15,6 +15,7 @@ import (
 	"github.com/itsnotyoutoday/waypointmu/head"
 	"github.com/itsnotyoutoday/waypointmu/line"
 	"github.com/itsnotyoutoday/waypointmu/media"
+	"github.com/itsnotyoutoday/waypointmu/session"
 	"github.com/itsnotyoutoday/waypointmu/swp/proto"
 	"github.com/itsnotyoutoday/waypointmu/swp/wire"
 	"github.com/itsnotyoutoday/waypointmu/ui"
@@ -214,6 +215,12 @@ type Server struct {
 	// /connect of that world would, and return the session the new connection is. It is called on
 	// a goroutine of its own and may wait for the engine. nil: the feature is not offered.
 	Reconnect func(p wire.Peer, session string) (proto.SessionInfo, error)
+	// Capture serves feature capture (capture.go): a quiet read on a session the engine holds,
+	// for an attached client's extension (session.Capturer). It is called on the loop for an
+	// operator or admin device; it answers ErrCaptureForbidden for a session hidden from the
+	// device, session.ErrCaptureEnded for one it does not hold, and calls done exactly once with
+	// the lines' plain text. nil: the feature is not offered.
+	Capture func(p wire.Peer, session string, cmds []string, o session.CaptureOptions, done func([]string, error))
 	// Sessions lists the engine's session ids, on the loop; it serves feature scripts (head.scripts:
 	// whose automatic sends go out, scripts.go). nil: the feature is not offered.
 	Sessions func() []string
@@ -259,6 +266,9 @@ func (s *Server) served() []string {
 	}
 	if s.Reconnect == nil { // the engine cannot reconnect a world for a display
 		f = slices.DeleteFunc(slices.Clone(f), func(x string) bool { return x == FeatSession })
+	}
+	if s.Capture == nil { // the engine cannot run quiet reads for a display
+		f = slices.DeleteFunc(slices.Clone(f), func(x string) bool { return x == FeatCapture })
 	}
 	if s.Sessions == nil { // no session list: whose automatic sends go out is not told
 		f = slices.DeleteFunc(slices.Clone(f), func(x string) bool { return x == FeatScripts })
@@ -349,6 +359,9 @@ func (s *Server) HandleReq(p wire.Peer, t, reqID string, raw []byte) (handled bo
 		return true, err
 	}
 	if ok, err := s.handleSession(r, p, t, reqID, raw); ok {
+		return true, err
+	}
+	if ok, err := s.handleCapture(r, p, t, reqID, raw); ok {
 		return true, err
 	}
 	switch t {
