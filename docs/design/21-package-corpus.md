@@ -61,6 +61,21 @@ their game's own lines or GMCP).
 | of which caused by us | 14: EMCOChat, AchaeaChatTabs, LusterniaChatTabs, ThresholdUI, Highlighter, Chatter, MedUI, ROTD_GUI, Achaean System, arkadia, delay-scrolling, gui-drop, mudlet-base-ui, mudlet-tutorial |
 | of which not ours | 5: lusternia-fancy-gui (its own code), akayan-ui and adjustable-tabwindows (undeclared dependencies), materia-magica-gui and gauges-a-collection (files broken upstream) |
 
+**Re-run after the Mudlet 5.1.2 spec-fix pass (2026-12-04, waypointmu v0.0.64):**
+
+| | Packages |
+|---|---|
+| works | 14: EMCOChat, ThresholdUI, Sunder_Dashboard, mag-mudlet-aardwolf-gui, Highlighter, demonhighlighter, Chatter, ChannelHistory, speedWalkRecorder, demonnicAutoWalker, clickable-urls, REPLet, delay-scrolling, generic_mapper |
+| works with warnings | 8: GUIFlex, MDK, AchaeaChatTabs, LusterniaChatTabs, achaea-fancy-gui, merentha-ui, retromud-gui, simple-mapper |
+| broken | 12, of which caused by us 7 |
+
+What still stops the seven of ours: MedUI and mudlet-tutorial (the mapper: `loadMap`,
+`disableMapInfo`), mudlet-base-ui (`getConnectionInfo`, a stub), Achaean System (IRE's mmp
+mapper script, not ours; then a replay error in its balances script), ROTD_GUI (`io.popen`,
+refused by the sandbox by design), gui-drop (`debug.getupvalue`, off unless the player allows Lua
+debug and reflection functions, by owner ruling), arkadia (`/profile/plugins`, held for the owner).
+The five not ours are unchanged.
+
 - **Installation**: every well-formed package installed through `pkg/mpkg`; the two failures are
   files broken upstream (below). No `pkg/mpkg` bug was found, so no fix was needed there.
 - **Layout**: no package produced a layout error at either head, and the window manager hid no
