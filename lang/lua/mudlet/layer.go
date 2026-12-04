@@ -156,6 +156,7 @@ type Layer struct {
 	aliasDepth, trigDepth     int
 	aliasStopped, feedStopped bool
 	curTrig                   string
+	ts                        trigState             // colour/complex triggers (trigcolor.go, complex.go)
 	waits                     []*eventWait          // waitForEvent calls in progress (test mode)
 	send                      sendState             // sysDataSendRequest and the encoding warning (sendreq.go)
 	replay                    replayState           // loadReplay in progress (replay.go)

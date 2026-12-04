@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	glua "github.com/itsnotyoutoday/gopher-lua"
+	"github.com/itsnotyoutoday/waypointmu/trigger"
 )
 
 type ruleKind int
@@ -31,6 +32,12 @@ type rule struct {
 	gag    bool
 	style  styleMask
 	region string // "line" (default) or "match"
+
+	// trigger conditions beyond a text pattern (conds.go)
+	color *trigger.ColorCond // the first condition is a colour condition (re is nil)
+	all   []ruleCond         // an AND trigger's other conditions
+	and   *trigger.And       // its partial matches
+	fl    trigger.FireLength // lines it keeps firing on after a match
 
 	removed bool
 }

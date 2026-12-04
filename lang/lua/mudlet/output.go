@@ -580,7 +580,7 @@ func (m *Layer) appendClipboard(c *console) {
 		}
 	}
 	if m.inPass(c) {
-		c.insertInLine(point{len(c.tail().cells), c.last()}, append(append([]cell(nil), m.clipboard...), cell{'\n', format{}}))
+		c.insertInLine(point{len(c.tail().cells), c.last()}, append(append([]cell(nil), m.clipboard...), cell{r: '\n', f: format{}}))
 	} else {
 		c.appendBuffer(m.clipboard)
 	}

@@ -676,6 +676,65 @@ Head input -> gtfparser (/cmd runs in TF) -> TF SEND hooks (plain text) -> Send 
 
 Only the last three steps are new; everything before the send boundary is gtf's path today. With only TF loaded (wpmu's default) the order collapses to TF alone, which is what the 99% compatibility gate measures. While a workspace has focus in wpmu, keys go to the workspace and TF key bindings are suspended (see `KeySuspender`).
 
+### Colour conditions, multi-condition triggers, stats (implemented)
+
+Language-neutral matching code in `trigger` that every matcher uses; each language keeps its own
+dispatch rules around it.
+
+```go
+// color.go: a condition on the colours of the line's characters (Mudlet's colour triggers)
+type ColorMode uint8 // ColorIgnore, ColorDefault, ColorExact
+type ColorSel struct{ Mode ColorMode; Color line.Color }
+type ColorCond struct{ Fg, Bg ColorSel }       // not both ignored (ErrColorIgnored)
+func ColorSelANSI(n int) (ColorSel, error)      // Mudlet's numbers: -1 ignore, -2 default, 0-255
+func ParseColorCond(s string) (ColorCond, error) // "fg:2,bg:default"; ColorCond.String writes it
+type CellColor struct{ Fg, Bg line.Color }
+type ColorCursor interface{ Cursor; Colors() []CellColor } // optional: a cursor's colours
+type Palette func(c line.Color, bg bool) uint32 // compare by appearance (nil: by identity)
+func (c ColorCond) Runs(cells []CellColor, pal Palette) [][2]int // [begin, end) runs of matching cells
+
+// and.go: AND / multi-line triggers and fire length (TTrigger::match's mIsMultiline, TMatchState)
+type Captures struct{ Groups []string; Named [][2]string }
+type And struct{ Conditions, Delta int; Spacer func(i int) (int, bool) } // bounded to MaxAndPartials
+func (a *And) Line(test func(i int) (Captures, bool)) [][]Captures // the matches this line completed
+type FireLength struct{ Lines int }             // Matched(), Next() bool, SetOpen(n)
+
+// stats.go: the stats capability (Mudlet's getProfileStats)
+type Stats struct{ Total, Temp, Active, Patterns, ActivePatterns int }
+type ProfileStats struct{ Triggers, Aliases, Timers, Keys, Scripts Stats }
+func (r *Registry) Stats(world, lang string) ProfileStats
+```
+
+`Pattern.Style` "color" carries a `ColorCond` in its text form; `Def.Multi` (the other conditions,
+`Delta`, fire length `Lines`) is interpreted by the matcher with `And` and `FireLength`;
+`Match.Multi` carries an AND match's captures per condition and `Match.Open` marks a fire-length
+fire.
+
+- **JS** (`wpmu.triggers.add`, types/wpmu-triggers.d.ts): `color: {fg, bg}` instead of `pattern`;
+  `and: [{pattern, style, nocase} | {color}]`, `delta`, `fireLength`; the handler's event has
+  `all` (each condition's groups) and `open`. Colours come from a `ColorCursor`, or from the
+  clients' span cursors (`Spans()`), and compare by identity. `wpmu.stats()` counts the world's JS
+  definitions and timers (`Registry.Stats(world, "js")`). API version 8.
+- **Native Lua** (`wpmu.trigger`): `color = {fg = 2, bg = "default"}` (or `"fg:2,bg:default"`)
+  instead of `match`; `all = {pattern | {match, regex, icase} | {color}}`, `delta`, `lines`; the
+  match table has `m.all` (each condition's match table) and `m.open`. `wpmu.stats()` counts the
+  world's rules and timers (`Runtime.Stats`).
+- **Mudlet layer**: `tempColorTrigger`, `tempAnsiColorTrigger`, `tempComplexRegexTrigger` and the
+  colour and AND patterns of package triggers run on `ColorCond` (with the main console's palette,
+  against the colours the characters had when the trigger pass began) and `And`;
+  `getProfileStats` fills `ProfileStats` from the layer's items.
+- **TF (proposal, not built)**: TF compatibility stays untouched; an extension option on `/def`
+  could add colour conditions (`-Cfg:2,bg:default`, a `ColorCond` in text form, matched before
+  `-t`) and an AND list (`-A'pattern2'`... with `-D<delta>`, `-L<lines>`), and `/stats` would print
+  `ProfileStats` for the world. Both only apply when given, so no existing TF script changes.
+- **Lua error handling**: a caught error closes only the upvalues of the frames it unwinds, at the
+  time of the error (Lua 5.1's behaviour); fixed in the gopher-lua fork, v1.1.4 (before it a pcall
+  inside a running function cut its closures off from its locals, and under xpcall a failed
+  call's stored closures read cleared registers). lang/lua's upvalues_test.go guards it.
+- **`lua.Runtime.CallDepth()`** tells an extension which call a Go function was called from (the
+  Mudlet layer uses it to tell an alias script's own `expandAlias` from one a script it set off
+  makes).
+
 ## gmcp: merged state, events, send
 
 ```go

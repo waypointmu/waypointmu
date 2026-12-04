@@ -9,6 +9,7 @@ import (
 	"math"
 	"net/url"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -71,6 +72,7 @@ var API = []APIEntry{
 	{"triggers.add", Sync, []string{"spec"}},
 	{"triggers.remove", Sync, []string{"handle"}},
 	{"triggers.enable", Sync, []string{"handle", "on"}},
+	{"stats", Sync, nil},
 	{"line.text", Sync, nil},
 	{"line.gag", Sync, nil},
 	{"line.replace", Sync, []string{"text"}},
@@ -438,6 +440,14 @@ func init() {
 				return nil, errors.New("no such trigger")
 			}
 			return nil, r.rt.rs.o.Triggers.Enable(id, a.bool(1))
+		},
+		"stats": func(r *Realm, _ args) (any, error) {
+			// the world's JS definitions and timers in the engine's Registry (trigger.ProfileStats)
+			if r.rt.rs.o.Triggers == nil {
+				return statsJSON(trigger.ProfileStats{}), nil
+			}
+			ps := r.rt.rs.o.Triggers.Stats(r.rt.world, trigger.LangJS)
+			return statsJSON(ps), nil
 		},
 		"line.text": func(r *Realm, _ args) (any, error) {
 			if r.cur == nil {
@@ -907,12 +917,17 @@ func (r *Realm) addTrigger(a args) (any, error) {
 	if spec.Nocase {
 		fl |= trigger.CaseInsensitive
 	}
+	pat := trigger.Pattern{Lang: trigger.LangJS, Style: style, Source: spec.Pattern, Flags: fl}
+	multi, err := triggerConds(a[0], kind, &pat)
+	if err != nil {
+		return nil, err
+	}
 	cb := spec.Fn.CB
 	name := spec.Name
 	d := trigger.Def{
 		Owner: trigger.Principal("js:" + r.id), Kind: kind, World: r.rt.world, Name: name, Group: spec.Group,
 		Priority: spec.Priority, Shots: spec.Shots, Enabled: true,
-		Pattern: trigger.Pattern{Lang: trigger.LangJS, Style: style, Source: spec.Pattern, Flags: fl},
+		Pattern: pat, Multi: multi,
 		Handler: func(c *trigger.Context) {
 			prev := r.cur
 			r.cur = c
@@ -923,7 +938,14 @@ func (r *Realm) addTrigger(a args) (any, error) {
 			} else if c.Cursor != nil {
 				line = c.Cursor.Text()
 			}
-			res, err := r.fire(ck, "trigger "+name, cb, map[string]any{"line": line, "groups": c.Match.Groups, "named": c.Match.Named})
+			ev := map[string]any{"line": line, "groups": c.Match.Groups, "named": c.Match.Named}
+			if c.Match.Multi != nil {
+				ev["all"] = c.Match.Multi
+			}
+			if c.Match.Open {
+				ev["open"] = true
+			}
+			res, err := r.fire(ck, "trigger "+name, cb, ev)
 			if err == nil && c.Input != nil && res != "" {
 				var s string
 				if json.Unmarshal([]byte(res), &s) == nil {
@@ -940,4 +962,125 @@ func (r *Realm) addTrigger(a args) (any, error) {
 	h := r.nextDef
 	r.defs[h] = id
 	return h, nil
+}
+
+// triggerConds reads a trigger spec's colour and multi-condition options (trigger package, and.go
+// and color.go): color ({fg, bg} or "fg:..,bg:.."; instead of pattern), and (the other conditions
+// of an AND trigger: {pattern, style, nocase} or {color}), delta (lines after the first condition's
+// line the rest may match on) and fireLength (lines the trigger keeps firing on after a match).
+func triggerConds(raw json.RawMessage, kind trigger.Kind, pat *trigger.Pattern) (*trigger.Multi, error) {
+	var spec struct {
+		Color      json.RawMessage   `json:"color"`
+		And        []json.RawMessage `json:"and"`
+		Delta      int               `json:"delta"`
+		FireLength int               `json:"fireLength"`
+	}
+	if err := json.Unmarshal(raw, &spec); err != nil {
+		return nil, fmt.Errorf("add: %v", err)
+	}
+	lineKind := kind == trigger.Line || kind == trigger.Prompt
+	if !lineKind && (len(spec.Color) > 0 || len(spec.And) > 0 || spec.Delta != 0 || spec.FireLength != 0) {
+		return nil, errors.New("add: color, and, delta and fireLength are for line and prompt triggers")
+	}
+	if len(spec.Color) > 0 && string(spec.Color) != "null" {
+		if pat.Source != "" {
+			return nil, errors.New("add: give pattern or color, not both (put the other in and)")
+		}
+		c, err := jsColorCond(spec.Color)
+		if err != nil {
+			return nil, err
+		}
+		pat.Style, pat.Source = "color", c.String()
+	} else if pat.Source == "" {
+		return nil, errors.New("add({pattern, fn, ...}): pattern and fn are required")
+	}
+	if spec.Delta < 0 || spec.FireLength < 0 {
+		return nil, errors.New("add: delta and fireLength must not be negative")
+	}
+	if len(spec.And) > 64 {
+		return nil, errors.New("add: and has more than 64 conditions")
+	}
+	if len(spec.And) == 0 && spec.FireLength == 0 {
+		return nil, nil
+	}
+	m := &trigger.Multi{Delta: spec.Delta, Lines: spec.FireLength}
+	for _, c := range spec.And {
+		var cs struct {
+			Pattern string          `json:"pattern"`
+			Style   string          `json:"style"`
+			Nocase  bool            `json:"nocase"`
+			Color   json.RawMessage `json:"color"`
+		}
+		if err := json.Unmarshal(c, &cs); err != nil {
+			return nil, fmt.Errorf("add: and: %v", err)
+		}
+		p := trigger.Pattern{Lang: trigger.LangJS, Style: cs.Style, Source: cs.Pattern}
+		if p.Style == "" {
+			p.Style = "regex"
+		}
+		if cs.Nocase {
+			p.Flags |= trigger.CaseInsensitive
+		}
+		if len(cs.Color) > 0 && string(cs.Color) != "null" {
+			cc, err := jsColorCond(cs.Color)
+			if err != nil {
+				return nil, err
+			}
+			p.Style, p.Source = "color", cc.String()
+		} else if p.Source == "" {
+			return nil, errors.New("add: every condition of and needs a pattern or a color")
+		}
+		if _, err := (Matcher{}).Compile(p); err != nil {
+			return nil, fmt.Errorf("add: and: %v", err)
+		}
+		m.Patterns = append(m.Patterns, p)
+	}
+	return m, nil
+}
+
+// statsJSON is the object wpmu.stats() returns: per kind {total, temp, active}, and for triggers
+// patterns {total, active}.
+func statsJSON(ps trigger.ProfileStats) map[string]any {
+	row := func(s trigger.Stats) map[string]any {
+		return map[string]any{"total": s.Total, "temp": s.Temp, "active": s.Active}
+	}
+	tr := row(ps.Triggers)
+	tr["patterns"] = map[string]any{"total": ps.Triggers.Patterns, "active": ps.Triggers.ActivePatterns}
+	return map[string]any{"triggers": tr, "aliases": row(ps.Aliases), "timers": row(ps.Timers),
+		"keys": row(ps.Keys), "scripts": row(ps.Scripts)}
+}
+
+// jsColorCond reads {fg, bg} (each null, "ignore", "default", 0-255 or "#rrggbb") or the text form.
+func jsColorCond(raw json.RawMessage) (trigger.ColorCond, error) {
+	var s string
+	if json.Unmarshal(raw, &s) == nil {
+		return trigger.ParseColorCond(s)
+	}
+	var sides struct {
+		Fg any `json:"fg"`
+		Bg any `json:"bg"`
+	}
+	if err := json.Unmarshal(raw, &sides); err != nil {
+		return trigger.ColorCond{}, errors.New("add: color must be {fg, bg} or \"fg:..,bg:..\"")
+	}
+	side := func(v any) (trigger.ColorSel, error) {
+		switch x := v.(type) {
+		case nil:
+			return trigger.ColorSel{}, nil
+		case float64:
+			return trigger.ParseColorSel(strconv.FormatFloat(x, 'f', -1, 64))
+		case string:
+			return trigger.ParseColorSel(x)
+		}
+		return trigger.ColorSel{}, errors.New("add: a colour is null, \"ignore\", \"default\", 0-255 or \"#rrggbb\"")
+	}
+	var c trigger.ColorCond
+	var err error
+	if c.Fg, err = side(sides.Fg); err != nil {
+		return c, err
+	}
+	if c.Bg, err = side(sides.Bg); err != nil {
+		return c, err
+	}
+	return c, c.Valid()
 }

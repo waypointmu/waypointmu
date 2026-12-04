@@ -22,6 +22,7 @@ const (
 	pExact
 	pLine   // tempLineTrigger
 	pPrompt // tempPromptTrigger
+	pItem   // a full trigger item (tempColorTrigger, tempAnsiColorTrigger, tempComplexRegexTrigger): trig.p
 )
 
 // trig is a temp trigger or a temp alias. Phase 1 has no permanent (package) trees yet: temp
@@ -39,6 +40,10 @@ type trig struct {
 	skip    int    // tempLineTrigger: lines to skip before firing
 	howMany int    // tempLineTrigger: lines to fire on
 	owner   string // the script or package that made it
+	p       *pitem // pItem: the trigger item (patterns, AND state, filter, highlight), complex.go
+	keep    int    // lines it stays open for after a fire (setTriggerStayOpen)
+	chain   int    // same-line creation lineage and generation (samelines.go)
+	gen     int
 }
 
 // codeArg reads a function or a string of Lua code (compiled in the shared environment).
@@ -58,26 +63,52 @@ func (m *Layer) codeArg(L *glua.LState, i int, fname string) *glua.LFunction {
 	return nil
 }
 
-func expireArg(L *glua.LState, i int) int {
-	if L.GetTop() >= i {
-		if n, ok := L.Get(i).(glua.LNumber); ok && n > 0 {
-			return int(n)
+// scriptCode is an item's code: a function as given, or a string compiled in the shared
+// environment. A string that does not compile still makes the item, switched off, as Mudlet makes
+// it to be seen and repaired (the error is logged); ok is false then. An empty string is no code.
+func (m *Layer) scriptCode(v glua.LValue, fname string) (*glua.LFunction, bool) {
+	switch c := v.(type) {
+	case *glua.LFunction:
+		return c, true
+	case glua.LString, glua.LNumber:
+		src := glua.LVAsString(c)
+		if strings.TrimSpace(src) == "" {
+			return nil, true
 		}
+		fn, err := lua.Load(m.L, strings.NewReader(src), "="+fname)
+		if err != nil {
+			m.r.Logf(lua.LogError, "mudlet", "%s: the script does not compile: %v", fname, err)
+			return nil, false
+		}
+		fn.Env = m.env
+		return fn, true
 	}
-	return 0
+	return nil, true
 }
 
-func compileMudletRegex(L *glua.LState, pat string) *pcre.Regexp {
-	re, err := pcre.Compile(pat, pcre.Options{UTF: true})
-	if err != nil {
-		L.RaiseError("invalid regular expression %q: %s", pat, err.Error())
+// regexErrorText is perlRegexCompileError's message for err.
+func regexErrorText(pattern string, err error) string {
+	msg, offset := err.Error(), "0"
+	if i := strings.LastIndex(msg, " at offset "); i >= 0 {
+		msg, offset = msg[:i], msg[i+len(" at offset "):]
 	}
-	return re
+	return fmt.Sprintf("regex pattern \"%s\" failed to compile at offset %s: %s", pattern, offset, msg)
+}
+
+// compileTriggerRegex is a trigger's regex (newlines removed, as TTrigger::setRegexCodeList does);
+// msg is Mudlet's refusal when it does not compile.
+func compileTriggerRegex(pattern string) (*pcre.Regexp, string) {
+	p := strings.ReplaceAll(pattern, "\n", "")
+	re, err := pcre.Compile(stripNoJIT(p), pcre.Options{UTF: true, UCP: true})
+	if err != nil {
+		return nil, regexErrorText(p, err)
+	}
+	return re, ""
 }
 
 // perlRegex compiles a trigger pattern, or answers Mudlet's perlRegexCompileError message.
 func perlRegex(pat string) (*pcre.Regexp, string) {
-	re, err := pcre.Compile(strings.ReplaceAll(pat, "\n", ""), pcre.Options{UTF: true})
+	re, err := pcre.Compile(strings.ReplaceAll(pat, "\n", ""), pcre.Options{UTF: true, UCP: true})
 	if err == nil {
 		return re, ""
 	}
@@ -92,51 +123,85 @@ func (m *Layer) addTrig(t *trig) int {
 	m.nextTrig++
 	t.id, t.name, t.enabled, t.owner = m.nextTrig, strconv.Itoa(m.nextTrig), true, m.owner()
 	m.trigs = append(m.trigs, t)
+	if m.trigDepth > 0 {
+		m.addedWhileProcessing(t) // samelines.go
+	}
 	return t.id
 }
 
 func (m *Layer) installTriggers() {
-	pat := func(name string, kind int) {
+	m.installComplexTriggers()
+	const expiryWarn = "trigger expiration count must be nil or greater than zero, got %d"
+	const expiryType = "trigger expiration count must be nil or a number"
+	codeType := func(L *glua.LState, fname string, i int) {
+		if !isStringOrFunc(L.Get(i)) {
+			L.RaiseError("%s: bad argument #%d type (code to run as a string or a function expected, got %s!)", fname, i, L.Get(i).Type().String())
+		}
+	}
+	// TLuaInterpreter::tempTrigger, tempRegexTrigger, tempBeginOfLineTrigger, tempExactMatchTrigger
+	pat := func(name string, kind int, what string) {
 		m.fn(name, func(L *glua.LState) int {
-			p := L.CheckString(1)
-			// Mudlet: an expiry below 1 is refused (nil and why), a non-number raises
-			if v, ok := numberOf(L.Get(3)); ok && L.Get(3).Type() != glua.LTNil {
-				if int(v) < 1 {
-					return warn(L, false, "trigger expiration count must be nil or greater than zero, got %d", int(v))
-				}
-			} else if L.Get(3) != glua.LNil {
-				L.RaiseError("%s: bad argument #3 value (trigger expiration count must be nil or a number, got %s!)", name, typeName(L, 3))
+			p := checkString(L, name, 1, what)
+			expire, ret, ok := expiryArg(L, name, 3, expiryWarn, expiryType)
+			if !ok {
+				return ret
 			}
-			var re *pcre.Regexp
+			codeType(L, name, 2)
+			t := &trig{kind: kind, pattern: p, expire: max(expire, 0)}
 			if kind == pRegex {
-				var msg string
-				if re, msg = perlRegex(p); re == nil {
+				re, msg := compileTriggerRegex(p)
+				if msg != "" {
 					return warn(L, false, "%s", msg)
 				}
+				t.re = re
 			}
-			t := &trig{kind: kind, pattern: p, re: re, code: m.codeArg(L, 2, name), expire: expireArg(L, 3)}
-			L.Push(glua.LNumber(m.addTrig(t)))
+			code, compiled := m.scriptCode(L.Get(2), name)
+			t.code = code
+			id := m.addTrig(t)
+			t.enabled = compiled
+			L.Push(glua.LNumber(id))
 			return 1
 		})
 	}
-	pat("tempTrigger", pSubstring)
-	pat("tempRegexTrigger", pRegex)
-	pat("tempBeginOfLineTrigger", pBegin)
-	pat("tempExactMatchTrigger", pExact)
+	pat("tempTrigger", pSubstring, "substring pattern")
+	pat("tempRegexTrigger", pRegex, "regex pattern")
+	pat("tempBeginOfLineTrigger", pBegin, "pattern")
+	pat("tempExactMatchTrigger", pExact, "exact match pattern")
 	m.fn("tempLineTrigger", func(L *glua.LState) int {
-		from, howMany := L.CheckInt(1), L.CheckInt(2)
-		t := &trig{kind: pLine, skip: max(from-1, 0), howMany: max(howMany, 1), code: m.codeArg(L, 3, "tempLineTrigger")}
-		L.Push(glua.LNumber(m.addTrig(t)))
+		from := intArg(L, "tempLineTrigger", 1, "line to start matching from")
+		howMany := intArg(L, "tempLineTrigger", 2, "how many lines to match for")
+		codeType(L, "tempLineTrigger", 3)
+		code, compiled := m.scriptCode(L.Get(3), "tempLineTrigger")
+		t := &trig{kind: pLine, skip: max(from, 0), howMany: max(howMany, 1), code: code}
+		id := m.addTrig(t)
+		t.enabled = compiled
+		L.Push(glua.LNumber(id))
 		return 1
 	})
 	m.fn("tempPromptTrigger", func(L *glua.LState) int {
-		t := &trig{kind: pPrompt, code: m.codeArg(L, 1, "tempPromptTrigger"), expire: expireArg(L, 2)}
-		L.Push(glua.LNumber(m.addTrig(t)))
+		expire, ret, ok := expiryArg(L, "tempPromptTrigger", 2, expiryWarn, expiryType)
+		if !ok {
+			return ret
+		}
+		codeType(L, "tempPromptTrigger", 1)
+		code, compiled := m.scriptCode(L.Get(1), "tempPromptTrigger")
+		t := &trig{kind: pPrompt, code: code, expire: max(expire, 0)}
+		id := m.addTrig(t)
+		t.enabled = compiled
+		L.Push(glua.LNumber(id))
 		return 1
 	})
 	m.fn("tempAlias", func(L *glua.LState) int {
-		p := L.CheckString(1)
-		t := &trig{kind: pRegex, pattern: p, re: compileMudletRegex(L, p), code: m.codeArg(L, 2, "tempAlias"), enabled: true}
+		p := checkString(L, "tempAlias", 1, "regex-type pattern")
+		if !isStringOrFunc(L.Get(2)) {
+			L.RaiseError("tempAlias: bad argument #2 type (lua script as string or function expected, got %s!)", L.Get(2).Type().String())
+		}
+		re, err := pcre.Compile(stripNoJIT(p), pcre.Options{UTF: true, UCP: true})
+		if err != nil {
+			return warn(L, false, "%s", regexErrorText(p, err))
+		}
+		code, compiled := m.scriptCode(L.Get(2), "tempAlias")
+		t := &trig{kind: pRegex, pattern: p, re: re, code: code, enabled: compiled}
 		m.nextAlias++
 		t.id, t.name, t.owner = m.nextAlias, strconv.Itoa(m.nextAlias), m.owner()
 		m.aliases = append(m.aliases, t)
@@ -149,9 +214,18 @@ func (m *Layer) installTriggers() {
 			for _, t := range list() {
 				if !t.removed && t.name == id {
 					t.removed = true
-					m.cleanup()
 					L.Push(glua.LTrue)
 					return 1
+				}
+			}
+			// a trigger named by tempComplexRegexTrigger is also found by the ID it returned
+			if n, err := strconv.Atoi(id); err == nil {
+				for _, t := range list() {
+					if !t.removed && t.id == n && t.name != id {
+						t.removed = true
+						L.Push(glua.LTrue)
+						return 1
+					}
 				}
 			}
 			L.Push(glua.LFalse)
@@ -188,17 +262,25 @@ func (m *Layer) installTriggers() {
 	m.fn("selectCaptureGroup", func(L *glua.LState) int {
 		var p [2]int
 		ok := false
+		capText := ""
 		switch v := L.Get(1).(type) {
 		case glua.LNumber:
 			if i := int(v) - 1; i >= 0 && m.caps != nil && i < len(m.caps.pos) {
 				p, ok = m.caps.pos[i], true
+				if i < len(m.caps.groups) {
+					capText = m.caps.groups[i]
+				}
 			}
 		case glua.LString:
 			if m.caps != nil {
 				p, ok = m.caps.npos[string(v)]
+				capText = m.caps.named[string(v)]
 			}
 		default:
 			L.RaiseError("selectCaptureGroup: bad argument #1 type (capture group as number or capture group name as string expected, got %s!)", L.Get(1).Type().String())
+		}
+		if ok {
+			p = m.selectSpan(m.caps, p, capText) // trigpos.go
 		}
 		if !ok || p[1] <= 0 {
 			L.Push(glua.LNumber(-1))
@@ -249,12 +331,44 @@ func (m *Layer) installTriggers() {
 		if L.Get(1).Type() != glua.LTString && L.Get(1).Type() != glua.LTNumber {
 			L.RaiseError("expandAlias: bad argument #1 type (text to parse as string expected, got %s!)", typeName(L, 1))
 		}
+		// expandAlias("command", nil) behaves like expandAlias("command")
 		want := true
-		if L.GetTop() > 1 {
-			want = boolArg(L, "expandAlias", 2, "print")
+		if v := L.Get(2); L.GetTop() > 1 && v != glua.LNil {
+			b, ok := v.(glua.LBool)
+			if !ok {
+				L.RaiseError("expandAlias: bad argument #2 type (echo as boolean is optional, got %s!)", v.Type().String())
+			}
+			want = bool(b)
 		}
+		text := L.ToString(1)
+		// the pass sets command and the captures for its own scripts: the caller gets its
+		// captures back, and an alias script its command too (anywhere else command keeps what
+		// was expanded, as packages read it as the last command)
+		outer := m.saveDispatch()
+		var frame *aliasFrame
+		if n := len(m.ts.aliasFrames); n > 0 {
+			if f := m.ts.aliasFrames[n-1]; f.depth == m.r.CallDepth() {
+				frame = f // called by the alias script itself, not by a script it set off
+			}
+		}
+		defer func() {
+			m.env.RawSetString("matches", outer.matches)
+			m.env.RawSetString("multimatches", outer.multimatches)
+			m.caps = outer.caps
+			switch {
+			case frame != nil && text != "":
+				// the alias script sees its own command again; once it ends, command holds
+				// the last command expanded, unless the script set it itself (runAliasScript)
+				frame.last = m.env.RawGetString("command")
+				frame.restored, frame.seq = outer.command, m.ts.passes
+				m.env.RawSetString("command", outer.command)
+			case frame != nil && m.env.RawGetString("command") != frame.restored:
+				// an empty expansion runs no pass; the script set command since: that stays
+				frame.last = nil
+			}
+		}()
 		// Host::send: echo, the command separator, each part to the aliases (sendreq.go)
-		m.hostSend(m.world(), L.ToString(1), want, false)
+		m.hostSend(m.world(), text, want, false)
 		L.Push(glua.LTrue)
 		return 1
 	})
@@ -305,6 +419,8 @@ func (m *Layer) feed(data []byte, world string) {
 	text := string(dec.Decode(data)) + string(dec.Flush())
 	flush := strings.HasSuffix(text, "\r")
 	text = strings.ReplaceAll(text, "\r", "")
+	m.ts.feeding++
+	defer func() { m.ts.feeding-- }()
 	parts := strings.Split(text, "\n")
 	ad := m.ansiDecoder()
 	for i, p := range parts {
@@ -326,25 +442,92 @@ func (m *Layer) feed(data []byte, world string) {
 			}
 			continue
 		}
-		if p == "" && pend == nil && (i == 0 || last) {
-			continue
+		if p == "" && pend == nil {
+			if last {
+				continue
+			}
+			// a leading newline ends the line being received: an empty one is processed as the
+			// empty line it is (Mudlet matches it as "\n"), one already shown or holding text
+			// was processed when it arrived
+			if t := m.main.tail(); i == 0 && (len(t.cells) > 0 || t.shown) {
+				continue
+			}
 		}
 		_, _ = m.commit(spans, false, world)
+	}
+	if m.depth == 0 {
+		m.emptyCaptureGlobals() // the lines of one feed are one dispatch
 	}
 	m.emit()
 }
 
+// dispatchState is what a nested trigger or alias pass hands back to the fire that started it
+// (a feedTriggers or expandAlias inside a trigger's or alias's script): the capture globals, the
+// selectCaptureGroup captures and, for a trigger pass, the line and the cursor.
+type dispatchState struct {
+	line, command, matches, multimatches glua.LValue
+	caps                                 *capture
+	cursor                               point
+	cursorLine                           *mline // the cursor's line, found again after lines above it go
+	selB, selE                           point
+}
+
+func (m *Layer) saveDispatch() dispatchState {
+	c := m.main
+	return dispatchState{line: m.env.RawGetString("line"), command: m.env.RawGetString("command"),
+		matches: m.env.RawGetString("matches"), multimatches: m.env.RawGetString("multimatches"),
+		caps: m.caps, cursor: c.cursor, cursorLine: c.line(c.cursor.y), selB: c.selB, selE: c.selE}
+}
+
+// restoreDispatch puts back what a nested pass replaced; command only for an alias pass (a fed
+// line does not park it: what a fed trigger's script set stays).
+func (m *Layer) restoreDispatch(s dispatchState, trigPass bool) {
+	m.env.RawSetString("matches", s.matches)
+	m.env.RawSetString("multimatches", s.multimatches)
+	m.caps = s.caps
+	if trigPass {
+		m.env.RawSetString("line", s.line)
+		c := m.main
+		if y := c.indexOf(s.cursorLine, s.cursor.y); y >= 0 {
+			d := y - s.cursor.y
+			c.cursor = point{s.cursor.x, y}
+			c.selB, c.selE = point{s.selB.x, s.selB.y + d}, point{s.selE.x, s.selE.y + d}
+		}
+		return
+	}
+	m.env.RawSetString("command", s.command)
+}
+
 // processLine runs the Mudlet triggers over buffer line y (the line being received).
+//
+// Every pattern matches the line as it arrived; a regex sees it with the newline Mudlet's
+// Host::runTriggers matches it with (a pattern may anchor on it), the line variable does not. A
+// pass nested in a fire (feedTriggers from a script) gives that fire its globals, captures and
+// cursor back when it ends.
 func (m *Layer) processLine(y int, world string) {
 	l := m.main.line(y)
 	if l == nil {
 		return
 	}
+	nested := m.depth > 0
+	var outer dispatchState
+	if nested {
+		outer = m.saveDispatch()
+	}
 	text := l.text()
+	haystack := text + "\n"
+	stopTracking := l.trackEdits() // trigpos.go
+	prevPassLine, prevPassY := m.ts.passLine, m.ts.passY
+	m.ts.passLine, m.ts.passY = l, y
+	defer func() {
+		stopTracking()
+		m.ts.passLine, m.ts.passY = prevPassLine, prevPassY
+	}()
 	m.main.cursor = point{0, y}
 	m.main.deselect()
 	m.env.RawSetString("line", glua.LString(text))
 	snap := append([]*trig(nil), m.trigs...)
+	firstAdded := len(m.ts.same.added)
 	m.depth++
 	m.trigDepth++
 	defer func() {
@@ -353,53 +536,84 @@ func (m *Layer) processLine(y int, world string) {
 		if m.trigDepth <= 1 {
 			m.feedStopped = false
 		}
+		if m.trigDepth == 0 {
+			m.endSameLines()
+		}
+		if nested {
+			m.restoreDispatch(outer, true)
+		} else if m.depth == 0 && m.ts.feeding == 0 {
+			m.emptyCaptureGlobals()
+		}
 		m.cleanup()
 	}()
-	m.processPerm(l, text, world)
-	for _, t := range snap {
+	m.processPerm(l, haystack, world)
+	run := func(t *trig) {
 		if t.removed || !t.enabled {
-			continue
+			return
 		}
-		var c *capture
-		switch t.kind {
-		case pSubstring:
-			i := strings.Index(text, t.pattern)
-			if i < 0 {
-				continue
-			}
-			c = plainCapture(text, i, t.pattern)
-		case pBegin:
-			if !strings.HasPrefix(text, t.pattern) {
-				continue
-			}
-			c = plainCapture(text, 0, t.pattern)
-		case pExact:
-			if text != t.pattern {
-				continue
-			}
-			c = plainCapture(text, 0, t.pattern)
-		case pRegex:
-			if c = regexCapture(t.re, text); c == nil {
-				continue
-			}
-		case pPrompt:
-			if !l.prompt {
-				continue
-			}
-			c = plainCapture(text, 0, text)
-		case pLine:
-			if t.skip > 0 {
-				t.skip--
-				continue
-			}
-			c = plainCapture(text, 0, text)
-			t.howMany--
-			if t.howMany <= 0 {
-				t.removed = true
-			}
+		if t.kind == pItem {
+			m.inLineage(t, func() { m.runTempItem(t, l, haystack, world) })
+			return
 		}
-		m.fire(t, c, world, "trigger")
+		c, ok := t.match(l, text, haystack)
+		if !ok {
+			// held open by setTriggerStayOpen: fires on the lines that follow
+			if t.keep > 0 {
+				t.keep--
+				m.inLineage(t, func() { m.fire(t, nil, world, "trigger") })
+			}
+			return
+		}
+		sets := m.ts.stayOpenSets
+		m.inLineage(t, func() { m.fire(t, c, world, "trigger") })
+		if m.ts.stayOpenSets == sets {
+			t.keep = 0 // a match closes it again unless its script kept it open
+		}
 	}
+	for _, t := range snap {
+		run(t)
+	}
+	// then the triggers created during this pass (and its nested ones), as they come
+	m.offerAdded(firstAdded, run)
+}
+
+// match tests a simple temp trigger against the line: its captures (nil for a line or prompt
+// trigger, which capture nothing) and whether it fires.
+func (t *trig) match(l *mline, text, haystack string) (*capture, bool) {
+	switch t.kind {
+	case pSubstring:
+		i := strings.Index(text, t.pattern)
+		if i < 0 || t.pattern == "" {
+			return nil, false
+		}
+		return plainCapture(text, i, t.pattern), true
+	case pBegin:
+		if t.pattern == "" || !strings.HasPrefix(text, t.pattern) {
+			return nil, false
+		}
+		return plainCapture(text, 0, t.pattern), true
+	case pExact:
+		if text != t.pattern {
+			return nil, false
+		}
+		return plainCapture(text, 0, t.pattern), true
+	case pRegex:
+		c := regexCapture(t.re, haystack)
+		return c, c != nil
+	case pPrompt:
+		return nil, l.prompt
+	case pLine:
+		if t.skip > 0 {
+			t.skip--
+			return nil, false
+		}
+		t.howMany--
+		if t.howMany <= 0 {
+			t.removed = true
+		}
+		return nil, true
+	}
+	return nil, false
 }
 
 // capture is what a pattern matched: the groups in order (whole match first), as Mudlet's
@@ -409,6 +623,7 @@ type capture struct {
 	pos    [][2]int // character begin and length of each group
 	named  map[string]string
 	npos   map[string][2]int
+	runs   bool // a colour pattern's runs: every entry is a match of its own (no whole match first)
 }
 
 func plainCapture(text string, at int, s string) *capture {
@@ -447,32 +662,48 @@ func regexCapture(re *pcre.Regexp, text string) *capture {
 	return c
 }
 
-// fire sets matches (1-based: the whole match, then the groups; named groups by name) and runs
-// the item's code.
+// fire runs a temp item's code. A fire with captures (c) sets matches (1-based: the whole match,
+// then the groups; named groups by name); one without (a line or prompt trigger), or one with no
+// code to run, leaves matches as it was, as Mudlet hands Lua nothing then. multimatches belongs
+// to multi-line fires only. An expiring item counts down unless its code returned true.
 func (m *Layer) fire(t *trig, c *capture, world, what string) {
-	L := m.L
-	mt := L.CreateTable(len(c.groups), len(c.named))
-	for i, g := range c.groups {
-		mt.RawSetInt(i+1, glua.LString(g))
+	if c != nil && t.code != nil {
+		L := m.L
+		mt := L.CreateTable(len(c.groups), len(c.named))
+		for i, g := range c.groups {
+			mt.RawSetInt(i+1, glua.LString(g))
+		}
+		for k, v := range c.named {
+			mt.RawSetString(k, glua.LString(v))
+		}
+		m.env.RawSetString("matches", mt)
 	}
-	for k, v := range c.named {
-		mt.RawSetString(k, glua.LString(v))
+	if c != nil {
+		m.caps = m.capsNow(c) // trigpos.go
 	}
-	m.env.RawSetString("matches", mt)
-	m.env.RawSetString("multimatches", glua.LNil)
-	m.caps = c
 	if what == "trigger" {
 		prev := m.curTrig
 		m.curTrig = t.name
 		defer func() { m.curTrig = prev }()
 	}
-	if t.expire > 0 {
+	renew := false
+	if t.code != nil {
+		run := func() {
+			v, err := m.r.Call(lua.CallHandler, nz(t.owner, "mudlet "+what+" "+t.name), world, t.code)
+			renew = err == nil && v == glua.LTrue
+		}
+		if what == "alias" {
+			m.runAliasScript(run)
+		} else {
+			run()
+		}
+	}
+	if t.expire > 0 && !renew {
 		t.expire--
 		if t.expire == 0 {
 			t.removed = true
 		}
 	}
-	_, _ = m.r.Call(lua.CallHandler, nz(t.owner, "mudlet "+what+" "+t.name), world, t.code)
 }
 
 // runAliases is AliasUnit::processDataStream: command is set, every enabled alias whose pattern
@@ -494,6 +725,7 @@ func (m *Layer) runAliases(text, world string) bool {
 		return false
 	}
 	m.env.RawSetString("command", glua.LString(text))
+	m.ts.passes++
 	snap := append([]*trig(nil), m.aliases...)
 	m.depth++
 	m.aliasDepth++
@@ -505,7 +737,8 @@ func (m *Layer) runAliases(text, world string) bool {
 	}()
 	matched := m.runPermAliases(text, world)
 	for _, a := range snap {
-		if a.removed || !a.enabled {
+		// an empty pattern would match every command typed: it never fires
+		if a.removed || !a.enabled || a.pattern == "" {
 			continue
 		}
 		c := regexCapture(a.re, text)
@@ -513,9 +746,13 @@ func (m *Layer) runAliases(text, world string) bool {
 			continue
 		}
 		matched = true
+		m.env.RawSetString("command", glua.LString(text)) // every alias of the pass sees its command
 		m.fire(a, c, world, "alias")
 	}
 	m.depth--
+	if m.depth == 0 {
+		m.emptyCaptureGlobals()
+	}
 	m.cleanup()
 	m.emit()
 	return matched
@@ -553,4 +790,27 @@ func (m *Layer) countItems(id, kind string, activeOnly bool) (int, bool) {
 		}
 	})
 	return n, true
+}
+
+// stripNoJIT drops a leading (*NO_JIT): it only tells PCRE2 not to JIT-compile, and the engine's
+// matcher has no JIT to turn off.
+func stripNoJIT(p string) string {
+	for strings.HasPrefix(p, "(*NO_JIT)") {
+		p = p[len("(*NO_JIT)"):]
+	}
+	return p
+}
+
+// indexOf finds line l in the buffer, looking first where it was (y) and then above it, as a
+// nested pass may have deleted lines above it; -1 when it is gone.
+func (c *console) indexOf(l *mline, y int) int {
+	if l == nil {
+		return -1
+	}
+	for i := min(y, len(c.lines)-1); i >= 0 && i >= y-1000; i-- {
+		if c.lines[i] == l {
+			return i
+		}
+	}
+	return -1
 }

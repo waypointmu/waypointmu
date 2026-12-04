@@ -59,7 +59,7 @@ pass	AddonCommand_spec.lua	addon commands the pulse refuses an interval that wou
 pass	AddonCommand_spec.lua	addon commands the pulse refuses a command that has no button to colour
 fail	Alias_spec.lua	Alias processing captures across a multi-byte character keeps collecting captures past a multi-byte character
 pass	Alias_spec.lua	Alias processing captures across a multi-byte character finds the same matches around a multi-byte character as around a plain one
-fail	Alias_spec.lua	Alias processing a pattern starting with (*NO_JIT) still matches
+pass	Alias_spec.lua	Alias processing a pattern starting with (*NO_JIT) still matches
 pass	Alias_spec.lua	Alias processing runaway recursion stops an alias that keeps expanding into itself
 pass	Alias_spec.lua	Alias processing runaway recursion stops an alias that expands into itself more than once per run
 pass	Alias_spec.lua	Alias processing runaway recursion still sends what another alias on the same command expands after a runaway is stopped
@@ -67,22 +67,22 @@ pass	Alias_spec.lua	Alias processing runaway recursion stops an alias whose comm
 pass	Alias_spec.lua	Alias processing nested processing should not crash when inner alias kills itself during nested expandAlias
 pass	Alias_spec.lua	Alias processing nested processing should handle double-nested alias processing with cleanup
 pass	Alias_spec.lua	Alias processing nested processing should handle multiple aliases being killed in nested processing
-fail	Alias_spec.lua	Alias processing expandAlias with nothing in the echo argument takes a nil where the echo flag goes and still sends the command (#1298)
-fail	Alias_spec.lua	Alias processing expandAlias with nothing in the echo argument echoes the command for a nil echo flag just as it does with none (#10749)
-fail	Alias_spec.lua	Alias processing expandAlias with nothing in the echo argument still refuses an echo flag that is neither a boolean nor nil
-fail	Alias_spec.lua	Alias processing state across a nested expandAlias gives the outer alias back its matches and command
-fail	Alias_spec.lua	Alias processing state across a nested expandAlias gives the calling trigger back its matches
-fail	Alias_spec.lua	Alias processing state across a nested expandAlias gives an alias that feeds the triggers back its matches
+pass	Alias_spec.lua	Alias processing expandAlias with nothing in the echo argument takes a nil where the echo flag goes and still sends the command (#1298)
+pass	Alias_spec.lua	Alias processing expandAlias with nothing in the echo argument echoes the command for a nil echo flag just as it does with none (#10749)
+pass	Alias_spec.lua	Alias processing expandAlias with nothing in the echo argument still refuses an echo flag that is neither a boolean nor nil
+pass	Alias_spec.lua	Alias processing state across a nested expandAlias gives the outer alias back its matches and command
+pass	Alias_spec.lua	Alias processing state across a nested expandAlias gives the calling trigger back its matches
+pass	Alias_spec.lua	Alias processing state across a nested expandAlias gives an alias that feeds the triggers back its matches
 pass	Alias_spec.lua	Alias processing state across a nested expandAlias leaves an alias that feeds the triggers the command a fed trigger's script set
-fail	Alias_spec.lua	Alias processing state across a nested expandAlias leaves the caller's command alone when the nested command matches nothing
-fail	Alias_spec.lua	Alias processing state across a nested expandAlias hands every level of a three deep nesting its own state back
-fail	Alias_spec.lua	Alias processing state across a nested expandAlias gives back the very matches table the caller was holding
-fail	Alias_spec.lua	Alias processing state across a nested expandAlias still gives a command's own aliases the command that was sent
-fail	Alias_spec.lua	Alias processing state across a nested expandAlias gives the caller its state back when the nested alias errors
+pass	Alias_spec.lua	Alias processing state across a nested expandAlias leaves the caller's command alone when the nested command matches nothing
+pass	Alias_spec.lua	Alias processing state across a nested expandAlias hands every level of a three deep nesting its own state back
+pass	Alias_spec.lua	Alias processing state across a nested expandAlias gives back the very matches table the caller was holding
+pass	Alias_spec.lua	Alias processing state across a nested expandAlias still gives a command's own aliases the command that was sent
+pass	Alias_spec.lua	Alias processing state across a nested expandAlias gives the caller its state back when the nested alias errors
 fail	Alias_spec.lua	Alias processing state across a nested expandAlias gives an alias whose command expands into another alias its own matches back (#10797)
-fail	Alias_spec.lua	Alias processing state across a nested expandAlias gives a multiline trigger back its multimatches
-fail	Alias_spec.lua	Alias processing state across a nested expandAlias with a metatable on the globals table reads the globals without running an __index
-fail	Alias_spec.lua	Alias processing state across a nested expandAlias with a metatable on the globals table hands the dispatch its command without running a __newindex
+pass	Alias_spec.lua	Alias processing state across a nested expandAlias gives a multiline trigger back its multimatches
+pass	Alias_spec.lua	Alias processing state across a nested expandAlias with a metatable on the globals table reads the globals without running an __index
+pass	Alias_spec.lua	Alias processing state across a nested expandAlias with a metatable on the globals table hands the dispatch its command without running a __newindex
 pass	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() leaves command holding what an event handler expanded
 pass	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() leaves command holding what a timer expanded
 pass	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() leaves command holding what a trigger expanded, and the trigger its matches
@@ -93,22 +93,22 @@ pass	Alias_spec.lua	Alias processing state across a nested expandAlias command a
 fail	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() gives the exit weight filter that an alias's getPath() runs the command it expanded
 pass	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() leaves an alias that fed a trigger with a command field the last command expanded
 pass	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() leaves a handler of the send an alias's expandAlias() makes the last command expanded
-fail	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() gives an alias with a script of text its own command back
-fail	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() gives an event handler that an alias raises after its own expansion the alias's command
+pass	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() gives an alias with a script of text its own command back
+pass	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() gives an event handler that an alias raises after its own expansion the alias's command
 fail	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() gives an alias with a command field, run by an alias's expansion, the last command expanded
 pass	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() leaves command holding what a nested alias set it to after its own expansion
 pass	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() leaves command holding what a nested alias set it to, even when that is the outer alias's command
 pass	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() leaves command holding what an alias set it to after an empty expansion it made with another value
 pass	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() gives a script an alias compiles the last command expanded
-fail	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() gives an alias its own command back from an expansion of several commands
+pass	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() gives an alias its own command back from an expansion of several commands
 pass	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() gives an expiring trigger with a function script that an alias fed the command the trigger expanded
 pass	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() gives an expiring trigger with a script of text that an alias fed the command the trigger expanded
-fail	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() gives a multi-line trigger that an alias fed the command the trigger expanded
-fail	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() gives an expiring multi-line trigger that an alias fed the command the trigger expanded
+pass	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() gives a multi-line trigger that an alias fed the command the trigger expanded
+pass	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() gives an expiring multi-line trigger that an alias fed the command the trigger expanded
 pass	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() leaves command holding what a script an alias set off set it to after expanding
 pass	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() leaves command holding the last command expanded after an alias's empty expansion
 pass	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() leaves command holding what an alias set it to before an empty expansion
-fail	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() leaves command holding the last command expanded once the alias pass is over
+pass	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() leaves command holding the last command expanded once the alias pass is over
 pass	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() leaves command holding the last of several commands an alias expanded
 pass	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() leaves command holding the alias's own command when the alias expands that last
 pass	Alias_spec.lua	Alias processing state across a nested expandAlias command around expandAlias() leaves command holding the last command expanded when an alias sets it to the value it holds
@@ -121,17 +121,17 @@ pass	Alias_spec.lua	Alias processing alias captures puts a named group's capture
 fail	Alias_spec.lua	Alias processing alias captures gives a child alias the command and its captures when its parent does not match
 pass	Alias_spec.lua	Alias processing alias captures leaves out a named group that took no part in the match
 pass	Alias_spec.lua	Alias processing alias captures gives an empty string for a group that matched no characters
-fail	Alias_spec.lua	Alias processing alias captures refuses a pattern that fails to compile
+pass	Alias_spec.lua	Alias processing alias captures refuses a pattern that fails to compile
 pass	Alias_spec.lua	Alias processing alias captures accepts a pattern that needs UTF-8 mode
 pass	Alias_spec.lua	Alias processing alias captures refuses a pattern that fails to compile from permAlias
 pass	Alias_spec.lua	Alias processing alias captures does not fire an alias from a package whose pattern failed to compile
-fail	Alias_spec.lua	Alias processing alias captures does not fire an alias whose script failed to compile
-fail	Alias_spec.lua	Alias processing alias captures does not fire an alias with an empty pattern
+pass	Alias_spec.lua	Alias processing alias captures does not fire an alias whose script failed to compile
+pass	Alias_spec.lua	Alias processing alias captures does not fire an alias with an empty pattern
 pass	Alias_spec.lua	Alias processing permAlias argument validation errors when the lua code (argument 4) is not a string
 pass	Alias_spec.lua	Alias processing permAlias argument validation errors when the regex pattern (argument 3) is missing
 pass	Alias_spec.lua	Alias processing permAlias argument validation errors when the alias name (argument 1) is missing
 pass	Alias_spec.lua	Alias processing killAlias, enable/disable and isActive for aliases killAlias returns true for a temporary alias and false for a missing one
-fail	Alias_spec.lua	Alias processing killAlias, enable/disable and isActive for aliases killAlias returns false the second time, as the alias is already dead
+pass	Alias_spec.lua	Alias processing killAlias, enable/disable and isActive for aliases killAlias returns false the second time, as the alias is already dead
 pass	Alias_spec.lua	Alias processing killAlias, enable/disable and isActive for aliases does not count an alias its own script has just killed
 pass	Alias_spec.lua	Alias processing killAlias, enable/disable and isActive for aliases killAlias returns false the second time inside the alias's own script
 pass	Alias_spec.lua	Alias processing killAlias, enable/disable and isActive for aliases killAlias returns false for a permanent alias (they cannot be killed)
@@ -2928,17 +2928,17 @@ pass	KeyBinds_spec.lua	a key binding on a key Mudlet itself uses is still made, 
 pass	LuaApiContracts_spec.lua	Tests the legacy ANSI colour numbering gives isAnsiFgColor a distinct number for each foreground colour
 pass	LuaApiContracts_spec.lua	Tests the legacy ANSI colour numbering gives isAnsiBgColor a distinct number for each background colour
 pass	LuaApiContracts_spec.lua	Tests the legacy ANSI colour numbering raises rather than guessing when the colour number is not a number
-fail	LuaApiContracts_spec.lua	Tests the functionality of tempColorTrigger matches the colour its number names and no other
-fail	LuaApiContracts_spec.lua	Tests the functionality of tempColorTrigger refuses to ignore both colours at once, since that would match everything
-fail	LuaApiContracts_spec.lua	Tests the functionality of tempColorTrigger refuses an expiry count that would expire the trigger before it ever fires
-fail	LuaApiContracts_spec.lua	Tests the functionality of tempColorTrigger raises on arguments it cannot make sense of, naming the one at fault
-fail	LuaApiContracts_spec.lua	Tests the functionality of tempColorTrigger builds nothing when it refuses
-fail	LuaApiContracts_spec.lua	Tests the functionality of tempAnsiColorTrigger names both sentinel colours when refusing one outside the range
-fail	LuaApiContracts_spec.lua	Tests the functionality of tempAnsiColorTrigger tells the two ways of ignoring everything apart
-fail	LuaApiContracts_spec.lua	Tests the functionality of tempAnsiColorTrigger refuses an expiry count that would expire the trigger before it ever fires
-fail	LuaApiContracts_spec.lua	Tests the functionality of tempAnsiColorTrigger raises on arguments it cannot make sense of, naming the one at fault
-fail	LuaApiContracts_spec.lua	Tests the functionality of tempAnsiColorTrigger builds nothing when it refuses
-fail	LuaApiContracts_spec.lua	Tests the functionality of tempAnsiColorTrigger accepts a background-only match, which is the one -1 that is allowed
+pass	LuaApiContracts_spec.lua	Tests the functionality of tempColorTrigger matches the colour its number names and no other
+pass	LuaApiContracts_spec.lua	Tests the functionality of tempColorTrigger refuses to ignore both colours at once, since that would match everything
+pass	LuaApiContracts_spec.lua	Tests the functionality of tempColorTrigger refuses an expiry count that would expire the trigger before it ever fires
+pass	LuaApiContracts_spec.lua	Tests the functionality of tempColorTrigger raises on arguments it cannot make sense of, naming the one at fault
+pass	LuaApiContracts_spec.lua	Tests the functionality of tempColorTrigger builds nothing when it refuses
+pass	LuaApiContracts_spec.lua	Tests the functionality of tempAnsiColorTrigger names both sentinel colours when refusing one outside the range
+pass	LuaApiContracts_spec.lua	Tests the functionality of tempAnsiColorTrigger tells the two ways of ignoring everything apart
+pass	LuaApiContracts_spec.lua	Tests the functionality of tempAnsiColorTrigger refuses an expiry count that would expire the trigger before it ever fires
+pass	LuaApiContracts_spec.lua	Tests the functionality of tempAnsiColorTrigger raises on arguments it cannot make sense of, naming the one at fault
+pass	LuaApiContracts_spec.lua	Tests the functionality of tempAnsiColorTrigger builds nothing when it refuses
+pass	LuaApiContracts_spec.lua	Tests the functionality of tempAnsiColorTrigger accepts a background-only match, which is the one -1 that is allowed
 pass	LuaApiContracts_spec.lua	Tests what feedTriggers will and will not carry refuses text the game's encoding cannot carry instead of mangling it
 pass	LuaApiContracts_spec.lua	Tests what feedTriggers will and will not carry transcodes into the game's encoding when it can
 pass	LuaApiContracts_spec.lua	Tests what feedTriggers will and will not carry takes bytes already in the game's encoding when told they are not UTF-8
@@ -3353,7 +3353,7 @@ fail	MXP_spec.lua	Tests MXP handling Tests the text an MXP line is displayed as 
 fail	MXP_spec.lua	Tests MXP handling Tests the text an MXP line is displayed as shows a tag an escape sequence cut short as the text it was
 fail	MXP_spec.lua	Tests MXP handling Tests an MXP colour name the client does not know colours the text when it knows the name
 pass	MXP_spec.lua	Tests MXP handling Tests an MXP colour name the client does not know leaves the text the colour it had when it does not know the name
-fail	MXP_spec.lua	Tests MXP handling Tests an MXP colour name the client does not know does not turn the text black for a colour trigger to match
+pass	MXP_spec.lua	Tests MXP handling Tests an MXP colour name the client does not know does not turn the text black for a colour trigger to match
 fail	MXP_spec.lua	Tests MXP handling Tests output redirected into an MXP frame gives the frame a console of its own
 fail	MXP_spec.lua	Tests MXP handling Tests output redirected into an MXP frame puts the redirected text in the frame and not in the main window
 fail	MXP_spec.lua	Tests MXP handling Tests output redirected into an MXP frame keeps a line break inside the redirect in the frame too
@@ -4548,28 +4548,28 @@ pass	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creator
 pass	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempBeginOfLineTrigger rejects a non-string, non-function body
 pass	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempExactMatchTrigger runs string code and stops after its expiration count
 pass	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempPromptTrigger runs string code on a line the server ended with IAC GA
-fail	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators the expiring creators refuse a count below one and build nothing
-fail	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators the expiring creators reject an expiration count that is not a number
+pass	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators the expiring creators refuse a count below one and build nothing
+pass	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators the expiring creators reject an expiration count that is not a number
 pass	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempLineTrigger rejects a non-string, non-function body
-fail	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators the pattern-taking creators reject a non-string pattern
-fail	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempColorTrigger background 1 matches SGR 100 and not SGR 40
-fail	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempColorTrigger background 2 matches SGR 40 and not SGR 100
-fail	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempColorTrigger background 3 matches SGR 101 and not SGR 41
-fail	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempColorTrigger background 4 matches SGR 41 and not SGR 101
-fail	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempColorTrigger background 5 matches SGR 102 and not SGR 42
-fail	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempColorTrigger background 6 matches SGR 42 and not SGR 102
-fail	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempColorTrigger background 7 matches SGR 103 and not SGR 43
-fail	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempColorTrigger background 8 matches SGR 43 and not SGR 103
-fail	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempColorTrigger background 9 matches SGR 104 and not SGR 44
-fail	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempColorTrigger background 10 matches SGR 44 and not SGR 104
-fail	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempColorTrigger background 11 matches SGR 105 and not SGR 45
-fail	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempColorTrigger background 12 matches SGR 45 and not SGR 105
-fail	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempColorTrigger background 13 matches SGR 106 and not SGR 46
-fail	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempColorTrigger background 14 matches SGR 46 and not SGR 106
-fail	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempColorTrigger background 15 matches SGR 107 and not SGR 47
-fail	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempColorTrigger background 16 matches SGR 47 and not SGR 107
-fail	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempColorTrigger background 0 matches the default background only
-fail	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempColorTrigger foreground 0 matches the default foreground only
+pass	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators the pattern-taking creators reject a non-string pattern
+pass	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempColorTrigger background 1 matches SGR 100 and not SGR 40
+pass	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempColorTrigger background 2 matches SGR 40 and not SGR 100
+pass	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempColorTrigger background 3 matches SGR 101 and not SGR 41
+pass	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempColorTrigger background 4 matches SGR 41 and not SGR 101
+pass	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempColorTrigger background 5 matches SGR 102 and not SGR 42
+pass	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempColorTrigger background 6 matches SGR 42 and not SGR 102
+pass	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempColorTrigger background 7 matches SGR 103 and not SGR 43
+pass	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempColorTrigger background 8 matches SGR 43 and not SGR 103
+pass	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempColorTrigger background 9 matches SGR 104 and not SGR 44
+pass	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempColorTrigger background 10 matches SGR 44 and not SGR 104
+pass	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempColorTrigger background 11 matches SGR 105 and not SGR 45
+pass	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempColorTrigger background 12 matches SGR 45 and not SGR 105
+pass	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempColorTrigger background 13 matches SGR 106 and not SGR 46
+pass	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempColorTrigger background 14 matches SGR 46 and not SGR 106
+pass	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempColorTrigger background 15 matches SGR 107 and not SGR 47
+pass	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempColorTrigger background 16 matches SGR 47 and not SGR 107
+pass	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempColorTrigger background 0 matches the default background only
+pass	MudletObjectsApi_spec.lua	Mudlet object API edges temporary trigger creators tempColorTrigger foreground 0 matches the default foreground only
 pass	MudletObjectsApi_spec.lua	Mudlet object API edges tempButtonToolbar and tempButton refusals tempButton creates nothing on a toolbar that does not exist
 pass	MudletObjectsApi_spec.lua	Mudlet object API edges tempButtonToolbar and tempButton refusals tempButtonToolbar and tempButton refuse a name already in use
 pass	MudletObjectsApi_spec.lua	Mudlet object API edges tempButtonToolbar and tempButton refusals reject non-string names
@@ -5633,11 +5633,11 @@ pass	Regex_spec.lua	PCRE regex cases with tempRegexTrigger matches case-insensit
 pass	Regex_spec.lua	PCRE regex cases with tempRegexTrigger uses non-greedy capture to stop at first delimiter
 pass	Regex_spec.lua	PCRE regex cases with tempRegexTrigger selectCaptureGroup selects correct position for named groups when captured text appears earlier in line
 pass	Regex_spec.lua	PCRE regex cases with tempRegexTrigger named capture groups are accessible by name in matches table
-fail	Regex_spec.lua	PCRE regex cases with tempRegexTrigger matches a multibyte line right through to its end anchor
-fail	Regex_spec.lua	PCRE regex cases with tempRegexTrigger selectCaptureGroup lands on the right characters after multibyte text
+pass	Regex_spec.lua	PCRE regex cases with tempRegexTrigger matches a multibyte line right through to its end anchor
+pass	Regex_spec.lua	PCRE regex cases with tempRegexTrigger selectCaptureGroup lands on the right characters after multibyte text
 pass	Regex_spec.lua	PCRE regex cases with tempRegexTrigger selectCaptureGroup lands on a named group asked for after a later one
 pass	Regex_spec.lua	PCRE regex cases with tempRegexTrigger selectCaptureGroup by name selects the right text
-fail	Regex_spec.lua	PCRE regex cases with tempRegexTrigger selectCaptureGroup after replace() changed that group's length selects the shorter replacement of a numbered group
+pass	Regex_spec.lua	PCRE regex cases with tempRegexTrigger selectCaptureGroup after replace() changed that group's length selects the shorter replacement of a numbered group
 pass	Regex_spec.lua	PCRE regex cases with tempRegexTrigger selectCaptureGroup after replace() changed that group's length selects the longer replacement of a numbered group
 pass	Regex_spec.lua	PCRE regex cases with tempRegexTrigger selectCaptureGroup after replace() changed that group's length selects the replacement of a named group
 pass	Regex_spec.lua	PCRE regex cases with tempRegexTrigger selectCaptureGroup after replace() changed that group's length selects the replacement of a group holding multi-byte text
@@ -6255,7 +6255,7 @@ pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality 
 pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.deepcopy nested independence should copy each table in a cycle once, keeping references between siblings
 pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.deepcopy nested independence should copy a grid of rooms linked both ways once per room
 pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.deepcopy nested independence should keep the metatables in a cycle and leave the original as it was
-fail	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.deepcopy nested independence should copy a doubly linked list too long to copy by recursing
+pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.deepcopy nested independence should copy a doubly linked list too long to copy by recursing
 pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.deepcopy nested independence should copy a chain without a cycle too long to copy by recursing
 pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.deepcopy nested independence should set the metatable after the fields, so a read-only __newindex never fires
 pass	TableUtils_spec.lua	Tests TableUtils.lua functions Tests the functionality of table.deepcopy nested independence should copy a table after a script removes the debug library
@@ -6546,48 +6546,48 @@ pending	TriggerFlood_spec.lua	trigger matching under a flood captures a burst ta
 pending	TriggerFlood_spec.lua	trigger matching under a flood captures a burst takes from the prescan does not hand a trigger the captures of a burst an earlier trigger fed in the meantime
 pending	TriggerFlood_spec.lua	trigger matching under a flood captures a burst takes from the prescan captures the line it was given after an earlier trigger rewrote it
 pending	TriggerFlood_spec.lua	trigger matching under a flood captures a burst takes from the prescan captures with triggers an earlier trigger killed or created on the same line
-fail	TriggerFlood_spec.lua	trigger matching under a flood reports on the pool in the profile statistics whether it is on or off
+pass	TriggerFlood_spec.lua	trigger matching under a flood reports on the pool in the profile statistics whether it is on or off
 pending	TriggerFlood_spec.lua	trigger matching under a flood reports lines matched with the pool and a sample matched without it
 pending	TriggerFlood_spec.lua	trigger matching under a flood triggers that mix a regex with other pattern kinds fires the same way whether the lines trickle in or arrive at once
-fail	Trigger_spec.lua	Trigger processing a pattern starting with (*NO_JIT) still matches
+pass	Trigger_spec.lua	Trigger processing a pattern starting with (*NO_JIT) still matches
 pass	Trigger_spec.lua	Trigger processing nested processing should not crash when inner trigger kills itself during nested feedTriggers
 pass	Trigger_spec.lua	Trigger processing nested processing should handle double-nested trigger processing with cleanup
 pass	Trigger_spec.lua	Trigger processing nested processing should handle multiple triggers being killed in nested processing
-fail	Trigger_spec.lua	Trigger processing color trigger original-color matching should match original colors after an earlier trigger recolors the line
-fail	Trigger_spec.lua	Trigger processing color trigger original-color matching should match original colors when the color trigger runs before the recoloring one
-fail	Trigger_spec.lua	Trigger processing color trigger original-color matching should capture the whole line when every character shares one color
-fail	Trigger_spec.lua	Trigger processing color trigger original-color matching should capture only the colored run on a line of mixed colors
-fail	Trigger_spec.lua	Trigger processing color trigger original-color matching should not match a line that is uniformly a different color
-fail	Trigger_spec.lua	Trigger processing color trigger original-color matching re-reads a line's colors after a trigger inserts text into it
-fail	Trigger_spec.lua	Trigger processing color trigger original-color matching judges a line's colors from the snapshot, not from a recolored buffer
-fail	Trigger_spec.lua	Trigger processing color trigger original-color matching should keep the outer line's original colors across a nested feedTriggers
-fail	Trigger_spec.lua	Trigger processing color trigger original-color matching judges a nested line's colors on its own, not on the outer line's
-fail	Trigger_spec.lua	Trigger processing color trigger original-color matching judges the outer line's colors on its own after a nested feedTriggers
-fail	Trigger_spec.lua	Trigger processing color trigger original-color matching should capture only the colored run when a line varies by background alone
+pass	Trigger_spec.lua	Trigger processing color trigger original-color matching should match original colors after an earlier trigger recolors the line
+pass	Trigger_spec.lua	Trigger processing color trigger original-color matching should match original colors when the color trigger runs before the recoloring one
+pass	Trigger_spec.lua	Trigger processing color trigger original-color matching should capture the whole line when every character shares one color
+pass	Trigger_spec.lua	Trigger processing color trigger original-color matching should capture only the colored run on a line of mixed colors
+pass	Trigger_spec.lua	Trigger processing color trigger original-color matching should not match a line that is uniformly a different color
+pass	Trigger_spec.lua	Trigger processing color trigger original-color matching re-reads a line's colors after a trigger inserts text into it
+pass	Trigger_spec.lua	Trigger processing color trigger original-color matching judges a line's colors from the snapshot, not from a recolored buffer
+pass	Trigger_spec.lua	Trigger processing color trigger original-color matching should keep the outer line's original colors across a nested feedTriggers
+pass	Trigger_spec.lua	Trigger processing color trigger original-color matching judges a nested line's colors on its own, not on the outer line's
+pass	Trigger_spec.lua	Trigger processing color trigger original-color matching judges the outer line's colors on its own after a nested feedTriggers
+pass	Trigger_spec.lua	Trigger processing color trigger original-color matching should capture only the colored run when a line varies by background alone
 pass	Trigger_spec.lua	Trigger processing color trigger original-color matching should still match later triggers against the outer line after a nested feedTriggers
-fail	Trigger_spec.lua	Trigger processing color trigger original-color matching should leave the outer line selectable after a nested feedTriggers
-fail	Trigger_spec.lua	Trigger processing color trigger original-color matching should restore the line variable after a nested feedTriggers
-fail	Trigger_spec.lua	Trigger processing color trigger original-color matching should keep captures selectable after an insert across a nested feedTriggers
-fail	Trigger_spec.lua	Trigger processing color trigger original-color matching should match original colors at their new offsets after text is inserted
-fail	Trigger_spec.lua	Trigger processing color trigger original-color matching should match original colors at their new offsets after part of the line is deleted
-fail	Trigger_spec.lua	Trigger processing color trigger original-color matching should keep the original colors of a recolored run after text is inserted
-fail	Trigger_spec.lua	Trigger processing color trigger original-color matching should keep the original colors of a recolored run after part of the line is deleted
-fail	Trigger_spec.lua	Trigger processing color trigger original-color matching should keep the original colors of a recolored run after part of the line is replaced
-fail	Trigger_spec.lua	Trigger processing color trigger original-color matching should keep the original colors of a recolored run after the start of the line is replaced
+pass	Trigger_spec.lua	Trigger processing color trigger original-color matching should leave the outer line selectable after a nested feedTriggers
+pass	Trigger_spec.lua	Trigger processing color trigger original-color matching should restore the line variable after a nested feedTriggers
+pass	Trigger_spec.lua	Trigger processing color trigger original-color matching should keep captures selectable after an insert across a nested feedTriggers
+pass	Trigger_spec.lua	Trigger processing color trigger original-color matching should match original colors at their new offsets after text is inserted
+pass	Trigger_spec.lua	Trigger processing color trigger original-color matching should match original colors at their new offsets after part of the line is deleted
+pass	Trigger_spec.lua	Trigger processing color trigger original-color matching should keep the original colors of a recolored run after text is inserted
+pass	Trigger_spec.lua	Trigger processing color trigger original-color matching should keep the original colors of a recolored run after part of the line is deleted
+pass	Trigger_spec.lua	Trigger processing color trigger original-color matching should keep the original colors of a recolored run after part of the line is replaced
+pass	Trigger_spec.lua	Trigger processing color trigger original-color matching should keep the original colors of a recolored run after the start of the line is replaced
 fail	Trigger_spec.lua	Trigger processing color trigger original-color matching should match colors an earlier trigger pushed past the line's original end
 fail	Trigger_spec.lua	Trigger processing color trigger original-color matching should match colors pasted onto a line an earlier trigger lengthened
-fail	Trigger_spec.lua	Trigger processing color trigger original-color matching should keep the outer line's original colors when a nested pass recolors it
-fail	Trigger_spec.lua	Trigger processing color trigger original-color matching should keep the original colors when a trigger wraps the line being processed
-fail	Trigger_spec.lua	Trigger processing color trigger original-color matching should still match after an earlier trigger deletes a line above the one being processed
-fail	Trigger_spec.lua	Trigger processing color trigger original-color matching should match the original colors of a recolored line after a line above it is deleted
+pass	Trigger_spec.lua	Trigger processing color trigger original-color matching should keep the outer line's original colors when a nested pass recolors it
+pass	Trigger_spec.lua	Trigger processing color trigger original-color matching should keep the original colors when a trigger wraps the line being processed
+pass	Trigger_spec.lua	Trigger processing color trigger original-color matching should still match after an earlier trigger deletes a line above the one being processed
+pass	Trigger_spec.lua	Trigger processing color trigger original-color matching should match the original colors of a recolored line after a line above it is deleted
 fail	Trigger_spec.lua	Trigger processing color trigger original-color matching should still match after the buffer trims its oldest lines during the pass
-fail	Trigger_spec.lua	Trigger processing color trigger original-color matching should still match after a trigger in a nested pass deletes a line above
-fail	Trigger_spec.lua	Trigger processing color trigger original-color matching should still match the line being processed after an earlier trigger deletes it
-fail	Trigger_spec.lua	Trigger processing color trigger original-color matching should still match the line being processed after an earlier trigger clears the window
-fail	Trigger_spec.lua	Trigger processing color trigger original-color matching should match each line once when a trigger feeds a red line and then deletes a line above
-fail	Trigger_spec.lua	Trigger processing color trigger original-color matching should match each line once when a trigger deletes the line being processed and then feeds a red line
-fail	Trigger_spec.lua	Trigger processing color trigger original-color matching should match part of a line in several colours after a line above it is deleted
-fail	Trigger_spec.lua	Trigger processing color trigger original-color matching should match after a trigger rewraps a line above into more lines
+pass	Trigger_spec.lua	Trigger processing color trigger original-color matching should still match after a trigger in a nested pass deletes a line above
+pass	Trigger_spec.lua	Trigger processing color trigger original-color matching should still match the line being processed after an earlier trigger deletes it
+pass	Trigger_spec.lua	Trigger processing color trigger original-color matching should still match the line being processed after an earlier trigger clears the window
+pass	Trigger_spec.lua	Trigger processing color trigger original-color matching should match each line once when a trigger feeds a red line and then deletes a line above
+pass	Trigger_spec.lua	Trigger processing color trigger original-color matching should match each line once when a trigger deletes the line being processed and then feeds a red line
+pass	Trigger_spec.lua	Trigger processing color trigger original-color matching should match part of a line in several colours after a line above it is deleted
+pass	Trigger_spec.lua	Trigger processing color trigger original-color matching should match after a trigger rewraps a line above into more lines
 pass	Trigger_spec.lua	Trigger processing color trigger original-color matching should wrap the line being processed after a trigger feeds a line and deletes one above
 fail	Trigger_spec.lua	Trigger processing color trigger original-color matching should highlight the line being processed after a line above it is deleted, by a colour trigger
 fail	Trigger_spec.lua	Trigger processing color trigger original-color matching should highlight the line being processed after a line above it is deleted, by a regex trigger
@@ -6597,17 +6597,17 @@ fail	Trigger_spec.lua	Trigger processing color trigger original-color matching s
 fail	Trigger_spec.lua	Trigger processing color trigger original-color matching should match original colors past the indent when a trigger wraps the line and then inserts text
 fail	Trigger_spec.lua	Trigger processing color trigger original-color matching should match original colors past the indent when a trigger wraps the recolored line
 fail	Trigger_spec.lua	Trigger processing color trigger original-color matching should match original colors past the indent when a trigger wraps the recolored line and then inserts text
-fail	Trigger_spec.lua	Trigger processing color trigger original-color matching should not match colors at the old line number after a trigger wraps the line above
-fail	Trigger_spec.lua	Trigger processing color trigger original-color matching should not match colors at the old line number after a trigger wraps the line above of a recolored line
-fail	Trigger_spec.lua	Trigger processing color trigger original-color matching should not match colors at the old line number after a trigger wraps the line above of a recolored line and then inserts text
-fail	Trigger_spec.lua	Trigger processing color trigger original-color matching should match the colors of a line a trigger rewraps from the unsplit line above it
-fail	Trigger_spec.lua	Trigger processing color trigger original-color matching should not match colors at the old line number after a nested trigger pass wraps the line above
-fail	Trigger_spec.lua	Trigger processing tempAnsiColorTrigger callbacks should fire a function callback when the expiry argument is omitted
-fail	Trigger_spec.lua	Trigger processing tempAnsiColorTrigger callbacks should match on background colour alone when the foreground is ignored
-fail	Trigger_spec.lua	Trigger processing tempAnsiColorTrigger callbacks should still reject ignoring the foreground when the background is omitted
-fail	Trigger_spec.lua	Trigger processing default-colour trigger matching matches the console's default foreground and not an explicit one
-fail	Trigger_spec.lua	Trigger processing default-colour trigger matching matches the console's default background and not an explicit one
-fail	Trigger_spec.lua	Trigger processing default-colour trigger matching reads the console's background live rather than the copy cached at creation
+pass	Trigger_spec.lua	Trigger processing color trigger original-color matching should not match colors at the old line number after a trigger wraps the line above
+pass	Trigger_spec.lua	Trigger processing color trigger original-color matching should not match colors at the old line number after a trigger wraps the line above of a recolored line
+pass	Trigger_spec.lua	Trigger processing color trigger original-color matching should not match colors at the old line number after a trigger wraps the line above of a recolored line and then inserts text
+pass	Trigger_spec.lua	Trigger processing color trigger original-color matching should match the colors of a line a trigger rewraps from the unsplit line above it
+pass	Trigger_spec.lua	Trigger processing color trigger original-color matching should not match colors at the old line number after a nested trigger pass wraps the line above
+pass	Trigger_spec.lua	Trigger processing tempAnsiColorTrigger callbacks should fire a function callback when the expiry argument is omitted
+pass	Trigger_spec.lua	Trigger processing tempAnsiColorTrigger callbacks should match on background colour alone when the foreground is ignored
+pass	Trigger_spec.lua	Trigger processing tempAnsiColorTrigger callbacks should still reject ignoring the foreground when the background is omitted
+pass	Trigger_spec.lua	Trigger processing default-colour trigger matching matches the console's default foreground and not an explicit one
+pass	Trigger_spec.lua	Trigger processing default-colour trigger matching matches the console's default background and not an explicit one
+pass	Trigger_spec.lua	Trigger processing default-colour trigger matching reads the console's background live rather than the copy cached at creation
 pass	Trigger_spec.lua	Trigger processing feedTelnet contract raises an error when the data argument is not a string
 fail	Trigger_spec.lua	Trigger processing feedTelnet contract runs against a profile that reports no connection
 pass	Trigger_spec.lua	Trigger processing feedTelnet contract injects server data for the telnet parser to decode
@@ -6615,8 +6615,8 @@ pass	Trigger_spec.lua	Trigger processing feedTelnet contract treats a line ended
 fail	Trigger_spec.lua	Trigger processing feedTelnet contract stops honouring IAC GA once the profile forces GA off
 fail	Trigger_spec.lua	Trigger processing feedTelnet contract refuses to inject while the socket is not unconnected
 pass	Trigger_spec.lua	Trigger processing feedTriggers contract raises an error when the data argument is not a string
-fail	Trigger_spec.lua	Trigger processing feedTriggers contract gives the calling trigger back its own captures after a nested feed (#10796)
-fail	Trigger_spec.lua	Trigger processing feedTriggers contract gives a multiline trigger back its multimatches after a nested feed (#10796)
+pass	Trigger_spec.lua	Trigger processing feedTriggers contract gives the calling trigger back its own captures after a nested feed (#10796)
+pass	Trigger_spec.lua	Trigger processing feedTriggers contract gives a multiline trigger back its multimatches after a nested feed (#10796)
 pass	Trigger_spec.lua	Trigger processing feedTriggers contract stops a trigger that feeds itself more than one matching line
 pass	Trigger_spec.lua	Trigger processing feedTriggers contract still lets another trigger on the same line feed after a runaway is stopped
 pass	Trigger_spec.lua	Trigger processing feedTriggers contract scrolls the main console to the lines it feeds from text the game's UTF-8 encoding can carry
@@ -6630,18 +6630,18 @@ pass	Trigger_spec.lua	Trigger processing temporary trigger creation and firing t
 pass	Trigger_spec.lua	Trigger processing temporary trigger creation and firing tempExactMatchTrigger fires only on an exact whole-line match
 pass	Trigger_spec.lua	Trigger processing temporary trigger creation and firing tempBeginOfLineTrigger matches at the start of a line only
 pass	Trigger_spec.lua	Trigger processing temporary trigger creation and firing tempRegexTrigger accepts a string body and fires on a regex match
-fail	Trigger_spec.lua	Trigger processing temporary trigger creation and firing hands the matchers a line that still ends in its newline
+pass	Trigger_spec.lua	Trigger processing temporary trigger creation and firing hands the matchers a line that still ends in its newline
 pass	Trigger_spec.lua	Trigger processing temporary trigger creation and firing tempLineTrigger fires for lines inside its window
 pass	Trigger_spec.lua	Trigger processing temporary trigger creation and firing tempLineTrigger requires numeric line arguments
 pass	Trigger_spec.lua	Trigger processing substring pattern matching matches substrings of every shape that occur in the line
 pass	Trigger_spec.lua	Trigger processing substring pattern matching does not match text the line only appears to contain
 pass	Trigger_spec.lua	Trigger processing substring pattern matching fires regex, start of line and exact match triggers only where they match
 fail	Trigger_spec.lua	Trigger processing substring pattern matching matches a capture the filtering parent carried over from an earlier line
-fail	Trigger_spec.lua	Trigger processing the matches table between fires is handed on unchanged to a trigger that captures nothing
+pass	Trigger_spec.lua	Trigger processing the matches table between fires is handed on unchanged to a trigger that captures nothing
 pass	Trigger_spec.lua	Trigger processing the matches table between fires is a plain empty table after a fire, whatever a script did to the last one
 fail	Trigger_spec.lua	Trigger processing a fire that runs no script still hands its capture to a filter child
 fail	Trigger_spec.lua	Trigger processing a fire that runs no script still hands the captures of every line of a multiline match to a filter child
-fail	Trigger_spec.lua	Trigger processing a fire that runs no script leaves the matches table as the last script left it
+pass	Trigger_spec.lua	Trigger processing a fire that runs no script leaves the matches table as the last script left it
 pass	Trigger_spec.lua	Trigger processing temporary trigger argument validation tempTrigger rejects a non-string, non-function body
 pass	Trigger_spec.lua	Trigger processing temporary trigger argument validation tempTrigger rejects an expiration count below one
 pass	Trigger_spec.lua	Trigger processing temporary trigger argument validation tempTrigger rejects a non-number, non-nil expiration count
@@ -6650,24 +6650,24 @@ pass	Trigger_spec.lua	Trigger processing temporary trigger argument validation t
 pass	Trigger_spec.lua	Trigger processing temporary trigger argument validation tempBeginOfLineTrigger rejects a non-number, non-nil expiration count
 pass	Trigger_spec.lua	Trigger processing temporary trigger expiration a trigger with expiration count N fires exactly N times
 pass	Trigger_spec.lua	Trigger processing temporary trigger expiration expires on schedule when fed by a call that has arguments on the Lua stack
-fail	Trigger_spec.lua	Trigger processing temporary trigger expiration renews the expiry count while the script returns true
-fail	Trigger_spec.lua	Trigger processing temporary trigger expiration renews the expiry count of a function body that returns true
-fail	Trigger_spec.lua	Trigger processing temporary trigger expiration renews an expiring multi-line trigger while its script returns true
-fail	Trigger_spec.lua	Trigger processing temporary trigger expiration hands an expiring multi-line trigger's script the lines it matched
+pass	Trigger_spec.lua	Trigger processing temporary trigger expiration renews the expiry count while the script returns true
+pass	Trigger_spec.lua	Trigger processing temporary trigger expiration renews the expiry count of a function body that returns true
+pass	Trigger_spec.lua	Trigger processing temporary trigger expiration renews an expiring multi-line trigger while its script returns true
+pass	Trigger_spec.lua	Trigger processing temporary trigger expiration hands an expiring multi-line trigger's script the lines it matched
 pass	Trigger_spec.lua	Trigger processing temporary trigger expiration with a script that raises an error still expires a script body
 pass	Trigger_spec.lua	Trigger processing temporary trigger expiration with a script that raises an error still expires a function body
-fail	Trigger_spec.lua	Trigger processing temporary trigger expiration with a script that raises an error still expires a multi-line script
-fail	Trigger_spec.lua	Trigger processing temporary trigger expiration with a script that raises an error keeps firing a multi-line trigger that never expires
-fail	Trigger_spec.lua	Trigger processing temporary trigger expiration renews the expiry count of a two-condition multiline trigger while its script returns true
-fail	Trigger_spec.lua	Trigger processing temporary trigger expiration expires a multiline trigger after its expiry count
-fail	Trigger_spec.lua	Trigger processing tempColorTrigger legacy colour remap remaps its colour arguments and matches the remapped SGR colours
-fail	Trigger_spec.lua	Trigger processing tempColorTrigger legacy colour remap never matches a foreground code the colour table has no colour for
-fail	Trigger_spec.lua	Trigger processing tempColorTrigger legacy colour remap rejects ignoring both foreground and background
+pass	Trigger_spec.lua	Trigger processing temporary trigger expiration with a script that raises an error still expires a multi-line script
+pass	Trigger_spec.lua	Trigger processing temporary trigger expiration with a script that raises an error keeps firing a multi-line trigger that never expires
+pass	Trigger_spec.lua	Trigger processing temporary trigger expiration renews the expiry count of a two-condition multiline trigger while its script returns true
+pass	Trigger_spec.lua	Trigger processing temporary trigger expiration expires a multiline trigger after its expiry count
+pass	Trigger_spec.lua	Trigger processing tempColorTrigger legacy colour remap remaps its colour arguments and matches the remapped SGR colours
+pass	Trigger_spec.lua	Trigger processing tempColorTrigger legacy colour remap never matches a foreground code the colour table has no colour for
+pass	Trigger_spec.lua	Trigger processing tempColorTrigger legacy colour remap rejects ignoring both foreground and background
 pass	Trigger_spec.lua	Trigger processing tempColorTrigger legacy colour remap rejects a non-string, non-function body
-fail	Trigger_spec.lua	Trigger processing tempComplexRegexTrigger creates a firing perl regex trigger
-fail	Trigger_spec.lua	Trigger processing tempComplexRegexTrigger keeps collecting captures past a multi-byte character
-fail	Trigger_spec.lua	Trigger processing tempComplexRegexTrigger finds the same matches around a multi-byte character as around a plain one
-fail	Trigger_spec.lua	Trigger processing tempComplexRegexTrigger reports the text and the position of every match-all capture
+pass	Trigger_spec.lua	Trigger processing tempComplexRegexTrigger creates a firing perl regex trigger
+pass	Trigger_spec.lua	Trigger processing tempComplexRegexTrigger keeps collecting captures past a multi-byte character
+pass	Trigger_spec.lua	Trigger processing tempComplexRegexTrigger finds the same matches around a multi-byte character as around a plain one
+pass	Trigger_spec.lua	Trigger processing tempComplexRegexTrigger reports the text and the position of every match-all capture
 fail	Trigger_spec.lua	Trigger processing tempComplexRegexTrigger finds what a retry after an empty match finds at the same offset
 fail	Trigger_spec.lua	Trigger processing tempComplexRegexTrigger costs under sixteen times as much for eight times the line with (\S+)
 fail	Trigger_spec.lua	Trigger processing tempComplexRegexTrigger costs under sixteen times as much for eight times the line with (\w*)
@@ -6675,49 +6675,49 @@ pass	Trigger_spec.lua	Trigger processing tempComplexRegexTrigger rejects a non-s
 pass	Trigger_spec.lua	Trigger processing tempComplexRegexTrigger rejects a non-number multiline flag (argument 4)
 pass	Trigger_spec.lua	Trigger processing tempComplexRegexTrigger rejects a non-number filter flag (argument 7)
 pass	Trigger_spec.lua	Trigger processing tempComplexRegexTrigger rejects a non-number match-all flag (argument 8)
-fail	Trigger_spec.lua	Trigger processing highlighting triggers recolours the whole match when the pattern has no capture groups
-fail	Trigger_spec.lua	Trigger processing highlighting triggers recolours only the capture groups when the pattern has them
-fail	Trigger_spec.lua	Trigger processing highlighting triggers recolours the match of a trigger with no script to run
-fail	Trigger_spec.lua	Trigger processing highlighting triggers after an earlier trigger edited the line highlights and selects a later trigger's capture where it now is when the earlier one lengthens it
-fail	Trigger_spec.lua	Trigger processing highlighting triggers after an earlier trigger edited the line highlights and selects a later trigger's capture where it now is when the earlier one shortens it
-fail	Trigger_spec.lua	Trigger processing highlighting triggers after an earlier trigger edited the line highlights and selects a later trigger's capture where it now is when the earlier one inserts text in front
-fail	Trigger_spec.lua	Trigger processing highlighting triggers after an earlier trigger edited the line highlights and selects a later trigger's capture where it now is when the earlier one deletes text in front
-fail	Trigger_spec.lua	Trigger processing highlighting triggers after an earlier trigger edited the line replaces a later trigger's capture where it now is
-fail	Trigger_spec.lua	Trigger processing highlighting triggers after an earlier trigger edited the line selects a later trigger's named capture where it now is
-fail	Trigger_spec.lua	Trigger processing highlighting triggers after an earlier trigger edited the line highlights and selects all of a later trigger's capture that an earlier one lengthened
-fail	Trigger_spec.lua	Trigger processing highlighting triggers after an earlier trigger edited the line highlights and selects all of a later trigger's capture that an earlier one shortened
-fail	Trigger_spec.lua	Trigger processing highlighting triggers recolours the groups of every match when match all finds differing group counts
-fail	Trigger_spec.lua	Trigger processing highlighting triggers with a match that runs to the end of the line highlights 'Fox Plaza' of 'Town Center: Fox Plaza' for (?<=: )([\w\s\']+)
-fail	Trigger_spec.lua	Trigger processing highlighting triggers with a match that runs to the end of the line highlights 'Fox Plaza|' of 'Town Center: Fox Plaza.' for (?<=: )([\w\s\']+)
-fail	Trigger_spec.lua	Trigger processing highlighting triggers with a match that runs to the end of the line highlights 'Fox Plaza |' of 'Town Center: Fox Plaza (here)' for (?<=: )([\w\s\']+)
-fail	Trigger_spec.lua	Trigger processing highlighting triggers with a match that runs to the end of the line highlights 'Fox Plaza' of 'Town Center: Fox Plaza' for : ([\w\s\']+)
-fail	Trigger_spec.lua	Trigger processing highlighting triggers with a match that runs to the end of the line highlights 'Fox Plaza' of 'Town Center: Fox Plaza' for (?<=: )([\w\s\']+)$
-fail	Trigger_spec.lua	Trigger processing highlighting triggers with a match that runs to the end of the line highlights 'hello ok' of 'hello ok' for ^([^(]+)
-fail	Trigger_spec.lua	Trigger processing highlighting triggers with a match that runs to the end of the line highlights 'hello ok |' of 'hello ok (x)' for ^([^(]+)
-fail	Trigger_spec.lua	Trigger processing highlighting triggers with a match that runs to the end of the line highlights ': north' of 'Exits: north' for : [^(]+
-fail	Trigger_spec.lua	Trigger processing highlighting triggers with a match that runs to the end of the line highlights 'Fox Plaza' of 'Town Center: Fox Plaza' for (Fox Plaza)$
-fail	Trigger_spec.lua	Trigger processing highlighting triggers with a match that runs to the end of the line highlights 'Fox ☺ Pläza' of 'Café ☺: Fox ☺ Pläza' for : ([^(]+)
-fail	Trigger_spec.lua	Trigger processing highlighting triggers with a match that runs to the end of the line highlights 'Fox 😀 Plaza' of 'Rue 😀: Fox 😀 Plaza' for : ([^(]+)
-fail	Trigger_spec.lua	Trigger processing highlighting triggers with a match that runs to the end of the line highlights every match of a match all pattern, the last one ending the line
-fail	Trigger_spec.lua	Trigger processing highlighting triggers with a match that runs to the end of the line highlights the other groups, and nothing for a group that captured only the newline
+pass	Trigger_spec.lua	Trigger processing highlighting triggers recolours the whole match when the pattern has no capture groups
+pass	Trigger_spec.lua	Trigger processing highlighting triggers recolours only the capture groups when the pattern has them
+pass	Trigger_spec.lua	Trigger processing highlighting triggers recolours the match of a trigger with no script to run
+pass	Trigger_spec.lua	Trigger processing highlighting triggers after an earlier trigger edited the line highlights and selects a later trigger's capture where it now is when the earlier one lengthens it
+pass	Trigger_spec.lua	Trigger processing highlighting triggers after an earlier trigger edited the line highlights and selects a later trigger's capture where it now is when the earlier one shortens it
+pass	Trigger_spec.lua	Trigger processing highlighting triggers after an earlier trigger edited the line highlights and selects a later trigger's capture where it now is when the earlier one inserts text in front
+pass	Trigger_spec.lua	Trigger processing highlighting triggers after an earlier trigger edited the line highlights and selects a later trigger's capture where it now is when the earlier one deletes text in front
+pass	Trigger_spec.lua	Trigger processing highlighting triggers after an earlier trigger edited the line replaces a later trigger's capture where it now is
+pass	Trigger_spec.lua	Trigger processing highlighting triggers after an earlier trigger edited the line selects a later trigger's named capture where it now is
+pass	Trigger_spec.lua	Trigger processing highlighting triggers after an earlier trigger edited the line highlights and selects all of a later trigger's capture that an earlier one lengthened
+pass	Trigger_spec.lua	Trigger processing highlighting triggers after an earlier trigger edited the line highlights and selects all of a later trigger's capture that an earlier one shortened
+pass	Trigger_spec.lua	Trigger processing highlighting triggers recolours the groups of every match when match all finds differing group counts
+pass	Trigger_spec.lua	Trigger processing highlighting triggers with a match that runs to the end of the line highlights 'Fox Plaza' of 'Town Center: Fox Plaza' for (?<=: )([\w\s\']+)
+pass	Trigger_spec.lua	Trigger processing highlighting triggers with a match that runs to the end of the line highlights 'Fox Plaza|' of 'Town Center: Fox Plaza.' for (?<=: )([\w\s\']+)
+pass	Trigger_spec.lua	Trigger processing highlighting triggers with a match that runs to the end of the line highlights 'Fox Plaza |' of 'Town Center: Fox Plaza (here)' for (?<=: )([\w\s\']+)
+pass	Trigger_spec.lua	Trigger processing highlighting triggers with a match that runs to the end of the line highlights 'Fox Plaza' of 'Town Center: Fox Plaza' for : ([\w\s\']+)
+pass	Trigger_spec.lua	Trigger processing highlighting triggers with a match that runs to the end of the line highlights 'Fox Plaza' of 'Town Center: Fox Plaza' for (?<=: )([\w\s\']+)$
+pass	Trigger_spec.lua	Trigger processing highlighting triggers with a match that runs to the end of the line highlights 'hello ok' of 'hello ok' for ^([^(]+)
+pass	Trigger_spec.lua	Trigger processing highlighting triggers with a match that runs to the end of the line highlights 'hello ok |' of 'hello ok (x)' for ^([^(]+)
+pass	Trigger_spec.lua	Trigger processing highlighting triggers with a match that runs to the end of the line highlights ': north' of 'Exits: north' for : [^(]+
+pass	Trigger_spec.lua	Trigger processing highlighting triggers with a match that runs to the end of the line highlights 'Fox Plaza' of 'Town Center: Fox Plaza' for (Fox Plaza)$
+pass	Trigger_spec.lua	Trigger processing highlighting triggers with a match that runs to the end of the line highlights 'Fox ☺ Pläza' of 'Café ☺: Fox ☺ Pläza' for : ([^(]+)
+pass	Trigger_spec.lua	Trigger processing highlighting triggers with a match that runs to the end of the line highlights 'Fox 😀 Plaza' of 'Rue 😀: Fox 😀 Plaza' for : ([^(]+)
+pass	Trigger_spec.lua	Trigger processing highlighting triggers with a match that runs to the end of the line highlights every match of a match all pattern, the last one ending the line
+pass	Trigger_spec.lua	Trigger processing highlighting triggers with a match that runs to the end of the line highlights the other groups, and nothing for a group that captured only the newline
 fail	Trigger_spec.lua	Trigger processing highlighting triggers with a match that runs to the end of the line leaves text an earlier trigger echoed onto the end of the line alone
-fail	Trigger_spec.lua	Trigger processing highlighting triggers with a match that runs to the end of the line highlights all of the capture after an earlier trigger shortened the line in front of it
+pass	Trigger_spec.lua	Trigger processing highlighting triggers with a match that runs to the end of the line highlights all of the capture after an earlier trigger shortened the line in front of it
 fail	Trigger_spec.lua	Trigger processing match-all filter triggers hands over the groups of every match when a later match reports more groups than the first
 fail	Trigger_spec.lua	Trigger processing match-all filter triggers hands over the groups of every match when the first match reports the most groups
 fail	Trigger_spec.lua	Trigger processing match-all filter triggers hands over the group of each alternative
 fail	Trigger_spec.lua	Trigger processing match-all filter triggers hands over every whole match when the pattern has no groups
-fail	Trigger_spec.lua	Trigger processing colour pattern triggers matches the coloured run and highlights only that run
-fail	Trigger_spec.lua	Trigger processing colour pattern triggers never fires when both colours are set to ignore
-fail	Trigger_spec.lua	Trigger processing colour pattern triggers switches off a trigger whose colour pattern names no ANSI colour
-fail	Trigger_spec.lua	Trigger processing colour pattern triggers can be a condition of a multiline trigger
+pass	Trigger_spec.lua	Trigger processing colour pattern triggers matches the coloured run and highlights only that run
+pass	Trigger_spec.lua	Trigger processing colour pattern triggers never fires when both colours are set to ignore
+pass	Trigger_spec.lua	Trigger processing colour pattern triggers switches off a trigger whose colour pattern names no ANSI colour
+pass	Trigger_spec.lua	Trigger processing colour pattern triggers can be a condition of a multiline trigger
 pass	Trigger_spec.lua	Trigger processing patterns that fail to compile refuses a perl pattern that fails to compile
 pass	Trigger_spec.lua	Trigger processing patterns that fail to compile refuses a perl pattern that fails to compile from tempRegexTrigger given a function
 pass	Trigger_spec.lua	Trigger processing patterns that fail to compile refuses a perl pattern that fails to compile from permRegexTrigger
 fail	Trigger_spec.lua	Trigger processing patterns that fail to compile judges a pattern with a newline in it as the trigger will compile it
 pass	Trigger_spec.lua	Trigger processing patterns that fail to compile accepts a perl pattern that needs UTF-8 mode
 pass	Trigger_spec.lua	Trigger processing patterns that fail to compile does not fire a trigger from a package whose perl pattern failed to compile
-fail	Trigger_spec.lua	Trigger processing patterns that fail to compile refuses a perl pattern that fails to compile from tempComplexRegexTrigger, keeping the patterns it had
-fail	Trigger_spec.lua	Trigger processing sound triggers runs its script even when the sound file is missing
+pass	Trigger_spec.lua	Trigger processing patterns that fail to compile refuses a perl pattern that fails to compile from tempComplexRegexTrigger, keeping the patterns it had
+pass	Trigger_spec.lua	Trigger processing sound triggers runs its script even when the sound file is missing
 pass	Trigger_spec.lua	Trigger processing permanent triggers permRegexTrigger creates a firing trigger from a pattern table
 pass	Trigger_spec.lua	Trigger processing permanent triggers permSubstringTrigger creates a firing trigger
 pass	Trigger_spec.lua	Trigger processing permanent triggers permBeginOfLineStringTrigger creates a firing trigger
@@ -6733,9 +6733,9 @@ pass	Trigger_spec.lua	Trigger processing enable, disable, isActive and exists fo
 pass	Trigger_spec.lua	Trigger processing enable, disable, isActive and exists for triggers isActive reflects a trigger's enabled state
 pass	Trigger_spec.lua	Trigger processing enable, disable, isActive and exists for triggers isActive rejects an invalid item type
 pass	Trigger_spec.lua	Trigger processing enable, disable, isActive and exists for triggers isActive rejects a negative numeric ID
-fail	Trigger_spec.lua	Trigger processing enable, disable, isActive and exists for triggers exists round-trips a temporary trigger by ID
+pass	Trigger_spec.lua	Trigger processing enable, disable, isActive and exists for triggers exists round-trips a temporary trigger by ID
 pass	Trigger_spec.lua	Trigger processing enable, disable, isActive and exists for triggers killTrigger returns false for a name that does not exist
-fail	Trigger_spec.lua	Trigger processing enable, disable, isActive and exists for triggers killTrigger returns false the second time, as the trigger is already dead
+pass	Trigger_spec.lua	Trigger processing enable, disable, isActive and exists for triggers killTrigger returns false the second time, as the trigger is already dead
 pass	Trigger_spec.lua	Trigger processing enable, disable, isActive and exists for triggers a trigger killed earlier in a line's pass does not fire on that line
 pass	Trigger_spec.lua	Trigger processing enable, disable, isActive and exists for triggers killTrigger returns false for a trigger that has used up its last firing
 pass	Trigger_spec.lua	Trigger processing enable, disable, isActive and exists for triggers killTrigger returns false the second time inside the trigger's own script
@@ -6743,12 +6743,12 @@ pass	Trigger_spec.lua	Trigger processing enable, disable, isActive and exists fo
 pass	Trigger_spec.lua	Trigger processing enable/disable with duplicate trigger names toggles every trigger sharing the same name, not just the first
 pass	Trigger_spec.lua	Trigger processing setTriggerStayOpen requires a numeric number-of-lines argument
 pass	Trigger_spec.lua	Trigger processing setTriggerStayOpen accepts a window name and a line count without error
-fail	Trigger_spec.lua	Trigger processing setTriggerStayOpen fires a trigger on the following lines without a match
+pass	Trigger_spec.lua	Trigger processing setTriggerStayOpen fires a trigger on the following lines without a match
 pass	Trigger_spec.lua	Trigger processing prompt triggers and isPrompt isPrompt reports false when the cursor is not on a prompt line
 pass	Trigger_spec.lua	Trigger processing prompt triggers and isPrompt tempPromptTrigger creates a trigger from a function body
 pass	Trigger_spec.lua	Trigger processing prompt triggers and isPrompt permPromptTrigger creates a trigger and returns its id
 pass	Trigger_spec.lua	Trigger processing prompt triggers and isPrompt tempPromptTrigger rejects a non-string, non-function body
-fail	Trigger_spec.lua	Trigger processing prompt triggers and isPrompt tempPromptTrigger rejects an expiration count below one
+pass	Trigger_spec.lua	Trigger processing prompt triggers and isPrompt tempPromptTrigger rejects an expiration count below one
 pass	Trigger_spec.lua	Trigger processing prompt triggers and isPrompt tempPromptTrigger fires on a line the server ended with IAC GA
 fail	Trigger_spec.lua	Trigger processing prompt triggers and isPrompt isPrompt stays true after a prompt trigger gags the line it matched
 fail	Trigger_spec.lua	Trigger processing prompt triggers and isPrompt isPrompt stays true after a prompt trigger clears the main window
@@ -6757,32 +6757,32 @@ pass	Trigger_spec.lua	Trigger processing prompt triggers and isPrompt isPrompt s
 pass	Trigger_spec.lua	Trigger processing prompt triggers and isPrompt tempPromptTrigger stops firing once its expiration count is used up
 pass	Trigger_spec.lua	Trigger processing deferred deletion does not let an expired trigger fire again from a nested feed
 pending	Trigger_spec.lua	Trigger processing deferred deletion does not let an expiring trigger fire again from its own nested feed
-fail	Trigger_spec.lua	Trigger processing deferred deletion does not let enableTrigger revive a trigger that is waiting to be freed
-fail	Trigger_spec.lua	Trigger processing deferred deletion keeps a same-named permanent trigger in the lookup table
+pass	Trigger_spec.lua	Trigger processing deferred deletion does not let enableTrigger revive a trigger that is waiting to be freed
+pass	Trigger_spec.lua	Trigger processing deferred deletion keeps a same-named permanent trigger in the lookup table
 pass	Trigger_spec.lua	Trigger processing deferred deletion does not count a killed temporary item as existing while it waits to be freed
 pass	Trigger_spec.lua	Trigger processing deferred deletion still counts the live items alongside a killed one waiting to be freed
-fail	Trigger_spec.lua	Trigger processing deferred deletion still counts a live trigger that shares its name with a killed one
+pass	Trigger_spec.lua	Trigger processing deferred deletion still counts a live trigger that shares its name with a killed one
 fail	Trigger_spec.lua	Trigger processing deferred deletion does not count the children of a killed temporary item either
 pass	Trigger_spec.lua	Trigger processing deferred deletion does not count a trigger its own script has just killed
 pass	Trigger_spec.lua	Trigger processing deferred deletion agrees with isActive() about a one-shot timer that has fired
-fail	Trigger_spec.lua	Trigger processing deferred deletion does not let a new trigger inherit the patterns of a killed one with the same name
-fail	Trigger_spec.lua	Trigger processing multiline trigger state fires once with the captures from both of its lines
-fail	Trigger_spec.lua	Trigger processing multiline trigger state drops a state whose line delta has run out
+pass	Trigger_spec.lua	Trigger processing deferred deletion does not let a new trigger inherit the patterns of a killed one with the same name
+pass	Trigger_spec.lua	Trigger processing multiline trigger state fires once with the captures from both of its lines
+pass	Trigger_spec.lua	Trigger processing multiline trigger state drops a state whose line delta has run out
 fail	Trigger_spec.lua	Trigger processing multiline trigger state passes a filtering trigger's captures to its children
-fail	Trigger_spec.lua	Trigger processing multiline trigger state fires a state created and completed inside a nested feed exactly once
-fail	Trigger_spec.lua	Trigger processing multiline trigger state fires both states that complete on the same line
-fail	Trigger_spec.lua	Trigger processing multiline trigger state keeps firing for the length set by fireLength
-fail	Trigger_spec.lua	Trigger processing multiline trigger state carries each line's named captures into multimatches
-fail	Trigger_spec.lua	Trigger processing multiline trigger state carries named captures into multimatches when the trigger has an expiry count
-fail	Trigger_spec.lua	Trigger processing multiline trigger state gives a Lua function body multimatches
-fail	Trigger_spec.lua	Trigger processing multiline trigger state gives a Lua function body multimatches with an expiry count
-fail	Trigger_spec.lua	Trigger processing multiline trigger state does not hand a multiline function body's captures to a later trigger
-fail	Trigger_spec.lua	Trigger processing colour trigger children of a filter parent fires a top-level colour trigger on the colour it was given
+pass	Trigger_spec.lua	Trigger processing multiline trigger state fires a state created and completed inside a nested feed exactly once
+pass	Trigger_spec.lua	Trigger processing multiline trigger state fires both states that complete on the same line
+pass	Trigger_spec.lua	Trigger processing multiline trigger state keeps firing for the length set by fireLength
+pass	Trigger_spec.lua	Trigger processing multiline trigger state carries each line's named captures into multimatches
+pass	Trigger_spec.lua	Trigger processing multiline trigger state carries named captures into multimatches when the trigger has an expiry count
+pass	Trigger_spec.lua	Trigger processing multiline trigger state gives a Lua function body multimatches
+pass	Trigger_spec.lua	Trigger processing multiline trigger state gives a Lua function body multimatches with an expiry count
+pass	Trigger_spec.lua	Trigger processing multiline trigger state does not hand a multiline function body's captures to a later trigger
+pass	Trigger_spec.lua	Trigger processing colour trigger children of a filter parent fires a top-level colour trigger on the colour it was given
 pass	Trigger_spec.lua	Trigger processing colour trigger children of a filter parent fires a colour child on a filter parent's yellow capture
 fail	Trigger_spec.lua	Trigger processing colour trigger children of a filter parent scans only the parent's capture, not the whole line
 pass	Trigger_spec.lua	Trigger processing colour trigger children of a filter parent scans no further than the end of the parent's capture
 pass	Trigger_spec.lua	Trigger processing colour trigger children of a filter parent scans no further than the end of the parent's capture for a child inside a folder
-fail	Trigger_spec.lua	Trigger processing colour trigger children of a filter parent offers a perl child the whole of a multibyte capture
+pass	Trigger_spec.lua	Trigger processing colour trigger children of a filter parent offers a perl child the whole of a multibyte capture
 pass	Trigger_spec.lua	Trigger processing colour trigger children of a filter parent hands a colour parent's children its line after lines above it are deleted
 fail	Trigger_spec.lua	Trigger processing colour trigger children of a filter parent selects a text child's capture of a colour parent where it is after an earlier edit
 fail	Trigger_spec.lua	Trigger processing colour trigger children of a filter parent scans a colour child's window of a text parent where it is after an earlier edit
@@ -6793,7 +6793,7 @@ pass	Trigger_spec.lua	Trigger processing trigger kinds that only a package can c
 pass	Trigger_spec.lua	Trigger processing trigger kinds that only a package can carry recolours a start of line match and ignores the same text later on
 pass	Trigger_spec.lua	Trigger processing trigger kinds that only a package can carry fires a lua code condition only while it returns true
 pass	Trigger_spec.lua	Trigger processing trigger kinds that only a package can carry completes a multiline trigger through a line spacer
-fail	Trigger_spec.lua	Trigger processing trigger kinds that only a package can carry keeps a named capture with its own pattern past patterns that have none
+pass	Trigger_spec.lua	Trigger processing trigger kinds that only a package can carry keeps a named capture with its own pattern past patterns that have none
 pass	Trigger_spec.lua	Trigger processing trigger kinds that only a package can carry sends the command a trigger carries
 pass	Trigger_spec.lua	Trigger processing trigger kinds that only a package can carry hands its captures to what its command sets off, though it has no script
 fail	Trigger_spec.lua	Trigger processing trigger kinds that only a package can carry keeps its own matches when its command expands into an alias
@@ -6803,69 +6803,69 @@ pass	Trigger_spec.lua	Trigger processing trigger kinds that only a package can c
 pass	Trigger_spec.lua	Trigger processing trigger kinds that only a package can carry filter parents passes a substring match on as just the matched text
 fail	Trigger_spec.lua	Trigger processing trigger kinds that only a package can carry filter parents lets a child highlight a capture that runs to the end of the line
 pass	Trigger_spec.lua	Trigger processing trigger kinds that only a package can carry filter parents passes every coloured run on as its own capture
-fail	Trigger_spec.lua	Trigger processing trigger kinds that only a package can carry filter parents passes a completed multiline state's captures on
+pass	Trigger_spec.lua	Trigger processing trigger kinds that only a package can carry filter parents passes a completed multiline state's captures on
 fail	Trigger_spec.lua	Trigger processing trigger kinds that only a package can carry completes a multiline trigger through start of line, exact, lua and substring conditions
 pass	Trigger_spec.lua	Trigger processing trigger kinds that only a package can carry completes a multiline trigger on a prompt
 pass	Trigger_spec.lua	Trigger processing temporary triggers made before a package is installed fire after the package's triggers, in the order they were made
-fail	Trigger_spec.lua	Trigger processing triggers created while a line is being processed lets a temp trigger created in a trigger match the current line
-fail	Trigger_spec.lua	Trigger processing triggers created while a line is being processed offers a new trigger the current line after the existing ones
-fail	Trigger_spec.lua	Trigger processing triggers created while a line is being processed lets a chain of creations all match the current line
-fail	Trigger_spec.lua	Trigger processing triggers created while a line is being processed spends a single shot on the line that created it
-fail	Trigger_spec.lua	Trigger processing triggers created while a line is being processed starts a mid-pass line trigger on the current line
-fail	Trigger_spec.lua	Trigger processing triggers created while a line is being processed matches both the nested line and the outer one
-fail	Trigger_spec.lua	Trigger processing triggers created while a line is being processed leaves a finite creation chain alone
+pass	Trigger_spec.lua	Trigger processing triggers created while a line is being processed lets a temp trigger created in a trigger match the current line
+pass	Trigger_spec.lua	Trigger processing triggers created while a line is being processed offers a new trigger the current line after the existing ones
+pass	Trigger_spec.lua	Trigger processing triggers created while a line is being processed lets a chain of creations all match the current line
+pass	Trigger_spec.lua	Trigger processing triggers created while a line is being processed spends a single shot on the line that created it
+pass	Trigger_spec.lua	Trigger processing triggers created while a line is being processed starts a mid-pass line trigger on the current line
+pass	Trigger_spec.lua	Trigger processing triggers created while a line is being processed matches both the nested line and the outer one
+pass	Trigger_spec.lua	Trigger processing triggers created while a line is being processed leaves a finite creation chain alone
 pass	Trigger_spec.lua	Trigger processing triggers created while a line is being processed does not stop a batch of unrelated creations
 pass	Trigger_spec.lua	Trigger processing triggers created while a line is being processed keeps both sets when two scripts arm past the budget between them
-fail	Trigger_spec.lua	Trigger processing triggers created while a line is being processed does not stop a batch armed by a trigger created on the same line
+pass	Trigger_spec.lua	Trigger processing triggers created while a line is being processed does not stop a batch armed by a trigger created on the same line
 pass	Trigger_spec.lua	Trigger processing triggers created while a line is being processed does not stop a batch of permanent creations
-fail	Trigger_spec.lua	Trigger processing triggers created while a line is being processed leaves a chain of exactly the budget's length alone
+pass	Trigger_spec.lua	Trigger processing triggers created while a line is being processed leaves a chain of exactly the budget's length alone
 pass	Trigger_spec.lua	Trigger processing triggers created while a line is being processed starts fresh chains for a trigger that outlived its line
 pass	Trigger_spec.lua	Trigger processing triggers created while a line is being processed does not stop a batch armed inside a nested pass
-fail	Trigger_spec.lua	Trigger processing triggers created while a line is being processed names the trigger in the abort report
-fail	Trigger_spec.lua	Trigger processing triggers created while a line is being processed reports a second runaway within the throttle window only once
-fail	Trigger_spec.lua	Trigger processing triggers created while a line is being processed stops a trigger that re-creates itself
-fail	Trigger_spec.lua	Trigger processing triggers created while a line is being processed charges each line its own budget
+pass	Trigger_spec.lua	Trigger processing triggers created while a line is being processed names the trigger in the abort report
+pass	Trigger_spec.lua	Trigger processing triggers created while a line is being processed reports a second runaway within the throttle window only once
+pass	Trigger_spec.lua	Trigger processing triggers created while a line is being processed stops a trigger that re-creates itself
+pass	Trigger_spec.lua	Trigger processing triggers created while a line is being processed charges each line its own budget
 fail	Trigger_spec.lua	Trigger processing triggers created while a line is being processed stops a permanent trigger that re-creates itself without deleting it
-fail	Trigger_spec.lua	Trigger processing triggers created while a line is being processed spares triggers another script armed on the same line
-fail	Trigger_spec.lua	Trigger processing triggers created while a line is being processed stops a runaway that crosses into a nested pass whole
+pass	Trigger_spec.lua	Trigger processing triggers created while a line is being processed spares triggers another script armed on the same line
+pass	Trigger_spec.lua	Trigger processing triggers created while a line is being processed stops a runaway that crosses into a nested pass whole
 fail	Trigger_spec.lua	Trigger processing triggers created while a line is being processed counts a folder child's creations against its root
 fail	Trigger_spec.lua	Trigger processing triggers created while a line is being processed counts a filter chain child's creations against its root
-fail	Trigger_spec.lua	Trigger processing triggers created while a line is being processed leaves the outer line's own triggers alone when a nested pass aborts
-fail	Trigger_spec.lua	Trigger processing triggers created while a line is being processed stops a runaway driven by server text
-fail	Trigger_spec.lua	Trigger processing capture table identity should hand each fire its own capture tables
+pass	Trigger_spec.lua	Trigger processing triggers created while a line is being processed leaves the outer line's own triggers alone when a nested pass aborts
+pass	Trigger_spec.lua	Trigger processing triggers created while a line is being processed stops a runaway driven by server text
+pass	Trigger_spec.lua	Trigger processing capture table identity should hand each fire its own capture tables
 fail	Trigger_spec.lua	Trigger processing a pass a finaliser starts while the capture tables are built keeps a multiline trigger's captures when a finaliser expands an alias
 fail	Trigger_spec.lua	Trigger processing a pass a finaliser starts while the capture tables are built keeps a single-line trigger's captures when a finaliser expands an alias
 fail	Trigger_spec.lua	Trigger processing a pass a finaliser starts while the capture tables are built turns away a line a finaliser feeds the triggers while the capture tables are built
 fail	Trigger_spec.lua	Trigger processing a pass a finaliser starts while the capture tables are built still expands aliases once the capture tables are built
 fail	Trigger_spec.lua	Trigger processing capture globals a script may never read leaves them out of the globals table until a script reads them
-fail	Trigger_spec.lua	Trigger processing capture globals a script may never read answers rawget() for them
-fail	Trigger_spec.lua	Trigger processing capture globals a script may never read hands a fire its own tables however few of the fires before it looked
-fail	Trigger_spec.lua	Trigger processing capture globals a script may never read reads as empty tables between dispatches
-fail	Trigger_spec.lua	Trigger processing capture globals a script may never read lets a script put a value of its own in place for the rest of its fire
-fail	Trigger_spec.lua	Trigger processing capture globals a script may never read lets a script clear them before it has read them
-fail	Trigger_spec.lua	Trigger processing capture globals a script may never read lets a script clear them after it has read them
-fail	Trigger_spec.lua	Trigger processing capture globals a script may never read keeps what a script rawset over a global it had not read yet
+pass	Trigger_spec.lua	Trigger processing capture globals a script may never read answers rawget() for them
+pass	Trigger_spec.lua	Trigger processing capture globals a script may never read hands a fire its own tables however few of the fires before it looked
+pass	Trigger_spec.lua	Trigger processing capture globals a script may never read reads as empty tables between dispatches
+pass	Trigger_spec.lua	Trigger processing capture globals a script may never read lets a script put a value of its own in place for the rest of its fire
+pass	Trigger_spec.lua	Trigger processing capture globals a script may never read lets a script clear them before it has read them
+pass	Trigger_spec.lua	Trigger processing capture globals a script may never read lets a script clear them after it has read them
+pass	Trigger_spec.lua	Trigger processing capture globals a script may never read keeps what a script rawset over a global it had not read yet
 pass	Trigger_spec.lua	Trigger processing capture globals a script may never read hands a fire its captures over a matches its feeding script rawset
-fail	Trigger_spec.lua	Trigger processing capture globals a script may never read hands a multiline fire its captures over a multimatches its feeding script rawset
+pass	Trigger_spec.lua	Trigger processing capture globals a script may never read hands a multiline fire its captures over a multimatches its feeding script rawset
 pass	Trigger_spec.lua	Trigger processing capture globals a script may never read builds a matches table that behaves like any other
-fail	Trigger_spec.lua	Trigger processing capture globals a script may never read answers f() for them
-fail	Trigger_spec.lua	Trigger processing capture globals a script may never read hands a multiline trigger its multimatches and matches together
-fail	Trigger_spec.lua	Trigger processing capture globals a script may never read leaves a multiline trigger's multimatches alone when the script never reads it
-fail	Trigger_spec.lua	Trigger processing capture globals a script may never read hands a multiline trigger with an expiry count its multimatches
-fail	Trigger_spec.lua	Trigger processing capture globals a script may never read hands a single-line fire the multimatches a script left in place
-fail	Trigger_spec.lua	Trigger processing capture globals a script may never read hands a fire a multimatches no event handler is still holding
-fail	Trigger_spec.lua	Trigger processing capture globals a script may never read hands the next fire another multimatches when a fire kept its own after an alias pass
-fail	Trigger_spec.lua	Trigger processing capture globals a script may never read hands a fire back its captures after an alias pass it started
-fail	Trigger_spec.lua	Trigger processing capture globals a script may never read hands a multiline fire back its multimatches after an alias pass it started
-fail	Trigger_spec.lua	Trigger processing capture globals a script may never read hands a fire back its captures after a trigger pass it started (#10796)
-fail	Trigger_spec.lua	Trigger processing capture globals a script may never read stays consistent after a script raises
+pass	Trigger_spec.lua	Trigger processing capture globals a script may never read answers f() for them
+pass	Trigger_spec.lua	Trigger processing capture globals a script may never read hands a multiline trigger its multimatches and matches together
+pass	Trigger_spec.lua	Trigger processing capture globals a script may never read leaves a multiline trigger's multimatches alone when the script never reads it
+pass	Trigger_spec.lua	Trigger processing capture globals a script may never read hands a multiline trigger with an expiry count its multimatches
+pass	Trigger_spec.lua	Trigger processing capture globals a script may never read hands a single-line fire the multimatches a script left in place
+pass	Trigger_spec.lua	Trigger processing capture globals a script may never read hands a fire a multimatches no event handler is still holding
+pass	Trigger_spec.lua	Trigger processing capture globals a script may never read hands the next fire another multimatches when a fire kept its own after an alias pass
+pass	Trigger_spec.lua	Trigger processing capture globals a script may never read hands a fire back its captures after an alias pass it started
+pass	Trigger_spec.lua	Trigger processing capture globals a script may never read hands a multiline fire back its multimatches after an alias pass it started
+pass	Trigger_spec.lua	Trigger processing capture globals a script may never read hands a fire back its captures after a trigger pass it started (#10796)
+pass	Trigger_spec.lua	Trigger processing capture globals a script may never read stays consistent after a script raises
 pass	Trigger_spec.lua	Trigger processing capture globals a script may never read keeps line for after the pass
 pass	Trigger_spec.lua	Trigger processing capture globals a script may never read lets a script put its own line in place until the next one arrives
-fail	Trigger_spec.lua	Trigger processing capture globals a script may never read puts line back after a nested pass whether or not anything had read it
-fail	Trigger_spec.lua	Trigger processing capture globals a script may never read answers a sandbox that falls back on the globals table
-fail	Trigger_spec.lua	Trigger processing capture globals a script may never read hands a coroutine resumed later whatever is in place by then
+pass	Trigger_spec.lua	Trigger processing capture globals a script may never read puts line back after a nested pass whether or not anything had read it
+pass	Trigger_spec.lua	Trigger processing capture globals a script may never read answers a sandbox that falls back on the globals table
+pass	Trigger_spec.lua	Trigger processing capture globals a script may never read hands a coroutine resumed later whatever is in place by then
 pass	Trigger_spec.lua	Trigger processing capture globals a script may never read answers only for the globals table, not for a table handed its metatable
-fail	Trigger_spec.lua	Trigger processing capture globals a script may never read does not let a table handed its metatable take a name from the globals table
+pass	Trigger_spec.lua	Trigger processing capture globals a script may never read does not let a table handed its metatable take a name from the globals table
 fail	Trigger_spec.lua	Trigger processing capture globals a script may never read refuses a write through a userdata handed its metatable
 fail	Trigger_spec.lua	Trigger processing capture globals a script may never read follows the thread to another globals table
 fail	Trigger_spec.lua	Trigger processing capture globals a script may never read hands a fire back its captures after an alias pass under another globals table
@@ -6879,27 +6879,27 @@ fail	Trigger_spec.lua	Trigger processing capture globals a script may never read
 fail	Trigger_spec.lua	Trigger processing capture globals a script may never read read by a finaliser keeps the line a finaliser assigned while it was being built
 fail	Trigger_spec.lua	Trigger processing capture globals a script may never read read by a finaliser keeps a line a finaliser had another string encoded under
 fail	Trigger_spec.lua	Trigger processing capture globals a script may never read read by a finaliser keeps a line past the scratch buffer cap a finaliser had another string encoded under
-fail	Trigger_spec.lua	Trigger processing capture globals a script may never read under a metatable that polices the globals table never asks it for a name Mudlet sets - replaced before the line
-fail	Trigger_spec.lua	Trigger processing capture globals a script may never read under a metatable that polices the globals table never asks it for a name Mudlet sets - replaced between two fires on a line
-fail	Trigger_spec.lua	Trigger processing capture globals a script may never read under a metatable that polices the globals table never asks it for a name Mudlet sets - changed in place before the line
-fail	Trigger_spec.lua	Trigger processing capture globals a script may never read under a metatable that polices the globals table never asks it for a name Mudlet sets - changed in place between two fires on a line
-fail	Trigger_spec.lua	Trigger processing capture globals a script may never read under a metatable that polices the globals table never asks it for a name Mudlet sets - changed in place through the debug library before the line
-fail	Trigger_spec.lua	Trigger processing capture globals a script may never read under a metatable that polices the globals table never asks it for a name Mudlet sets - changed in place through the debug library between two fires on a line
-fail	Trigger_spec.lua	Trigger processing capture globals a script may never read under a metatable that polices the globals table never asks it for a name Mudlet sets - taken off the globals table altogether
-fail	Trigger_spec.lua	Trigger processing capture globals a script may never read under a metatable that polices the globals table never asks it for a name Mudlet sets - put in place through the debug library
-fail	Trigger_spec.lua	Trigger processing capture globals a script may never read under a metatable that polices the globals table never asks it for a name Mudlet sets - changed in place through what getmetatable() handed out before the line
-fail	Trigger_spec.lua	Trigger processing capture globals a script may never read under a metatable that polices the globals table never asks it for a name Mudlet sets - changed in place through what debug.getmetatable() handed out before the line
-fail	Trigger_spec.lua	Trigger processing capture globals a script may never read under a metatable that polices the globals table never asks it for a name Mudlet sets - changed in place through a table that shares it
-fail	Trigger_spec.lua	Trigger processing capture globals a script may never read under a metatable that polices the globals table never asks it for a name Mudlet sets - replaced by one keeping only Mudlet's __newindex
-fail	Trigger_spec.lua	Trigger processing capture globals a script may never read under a metatable that polices the globals table never tells it of a name Mudlet sets - replaced by one keeping only Mudlet's __index
-fail	Trigger_spec.lua	Trigger processing capture globals a script may never read a metatable the globals table is given and then changed keeps answering after the script takes Mudlet's __index off it
+pass	Trigger_spec.lua	Trigger processing capture globals a script may never read under a metatable that polices the globals table never asks it for a name Mudlet sets - replaced before the line
+pass	Trigger_spec.lua	Trigger processing capture globals a script may never read under a metatable that polices the globals table never asks it for a name Mudlet sets - replaced between two fires on a line
+pass	Trigger_spec.lua	Trigger processing capture globals a script may never read under a metatable that polices the globals table never asks it for a name Mudlet sets - changed in place before the line
+pass	Trigger_spec.lua	Trigger processing capture globals a script may never read under a metatable that polices the globals table never asks it for a name Mudlet sets - changed in place between two fires on a line
+pass	Trigger_spec.lua	Trigger processing capture globals a script may never read under a metatable that polices the globals table never asks it for a name Mudlet sets - changed in place through the debug library before the line
+pass	Trigger_spec.lua	Trigger processing capture globals a script may never read under a metatable that polices the globals table never asks it for a name Mudlet sets - changed in place through the debug library between two fires on a line
+pass	Trigger_spec.lua	Trigger processing capture globals a script may never read under a metatable that polices the globals table never asks it for a name Mudlet sets - taken off the globals table altogether
+pass	Trigger_spec.lua	Trigger processing capture globals a script may never read under a metatable that polices the globals table never asks it for a name Mudlet sets - put in place through the debug library
+pass	Trigger_spec.lua	Trigger processing capture globals a script may never read under a metatable that polices the globals table never asks it for a name Mudlet sets - changed in place through what getmetatable() handed out before the line
+pass	Trigger_spec.lua	Trigger processing capture globals a script may never read under a metatable that polices the globals table never asks it for a name Mudlet sets - changed in place through what debug.getmetatable() handed out before the line
+pass	Trigger_spec.lua	Trigger processing capture globals a script may never read under a metatable that polices the globals table never asks it for a name Mudlet sets - changed in place through a table that shares it
+pass	Trigger_spec.lua	Trigger processing capture globals a script may never read under a metatable that polices the globals table never asks it for a name Mudlet sets - replaced by one keeping only Mudlet's __newindex
+pass	Trigger_spec.lua	Trigger processing capture globals a script may never read under a metatable that polices the globals table never tells it of a name Mudlet sets - replaced by one keeping only Mudlet's __index
+pass	Trigger_spec.lua	Trigger processing capture globals a script may never read a metatable the globals table is given and then changed keeps answering after the script takes Mudlet's __index off it
 pass	Trigger_spec.lua	Trigger processing capture globals a script may never read a metatable the globals table is given and then changed hands a script its captures after the metatable gets a strict __index
 fail	Trigger_spec.lua	Trigger processing capture globals a script may never read a metatable the globals table is given and then changed still leaves them out when the metatable is only copied
 fail	Trigger_spec.lua	Trigger processing capture globals a script may never read the handlers once the metatable is handed out come off the globals metatable at the next line
 pass	Trigger_spec.lua	Trigger processing capture globals a script may never read the handlers once the metatable is handed out stay off when that metatable is put back on the globals table
 pass	Trigger_spec.lua	Trigger processing capture globals a script may never read the handlers once the metatable is handed out leave a handler a package put there alone
 pass	Trigger_spec.lua	Trigger processing capture globals a script may never read the lazyCaptureGlobals setting is on by default
-fail	Trigger_spec.lua	Trigger processing capture globals a script may never read the lazyCaptureGlobals setting sets matches, multimatches and line up front when switched off
+pass	Trigger_spec.lua	Trigger processing capture globals a script may never read the lazyCaptureGlobals setting sets matches, multimatches and line up front when switched off
 pass	Trigger_spec.lua	Trigger processing capture globals a script may never read the lazyCaptureGlobals setting takes Mudlet's handlers off the globals metatable when switched off
 pass	Trigger_spec.lua	Trigger processing capture globals a script may never read the lazyCaptureGlobals setting hands a fire what it is owed when switched off during it
 fail	Trigger_spec.lua	Trigger processing capture globals a script may never read the lazyCaptureGlobals setting leaves them out again once switched back on
@@ -6916,10 +6916,10 @@ pass	Trigger_spec.lua	Trigger processing large plain-text trigger sets hands a s
 pass	Trigger_spec.lua	Trigger processing large plain-text trigger sets still fires exact match and begin of line triggers
 pass	Trigger_spec.lua	Trigger processing large plain-text trigger sets still fires a regex trigger
 pass	Trigger_spec.lua	Trigger processing large plain-text trigger sets still fires a line trigger on lines that match nothing
-fail	Trigger_spec.lua	Trigger processing large plain-text trigger sets keeps a stay-open trigger firing on lines it does not match
-fail	Trigger_spec.lua	Trigger processing large plain-text trigger sets offers the current line to a trigger created while it is processing
+pass	Trigger_spec.lua	Trigger processing large plain-text trigger sets keeps a stay-open trigger firing on lines it does not match
+pass	Trigger_spec.lua	Trigger processing large plain-text trigger sets offers the current line to a trigger created while it is processing
 pass	Trigger_spec.lua	Trigger processing large plain-text trigger sets fires triggers in creation order wherever their text sits
-fail	Trigger_spec.lua	Trigger processing large plain-text trigger sets still fires a colour trigger
+pass	Trigger_spec.lua	Trigger processing large plain-text trigger sets still fires a colour trigger
 pass	Trigger_spec.lua	Trigger processing large plain-text trigger sets keeps the outer line's remaining triggers across a nested feed
 fail	Trigger_spec.lua	Trigger processing large plain-text trigger sets fires a trigger opened by an earlier trigger on that same line
 pass	Trigger_spec.lua	Trigger processing large plain-text trigger sets keeps offering the right triggers after some are killed
@@ -6930,17 +6930,17 @@ pass	Trigger_spec.lua	Trigger processing large plain-text trigger sets fires a s
 pass	Trigger_spec.lua	Trigger processing large plain-text trigger sets does not offer a short pattern a line without it
 pass	Trigger_spec.lua	Trigger processing large plain-text trigger sets reaches triggers of several pattern lengths on one line
 pass	Trigger_spec.lua	Trigger processing large plain-text trigger sets keeps creation order after killings have left gaps
-fail	Trigger_spec.lua	Trigger processing large plain-text trigger sets stay-open windows set from a script keeps firing a trigger a script holds open on every line
-fail	Trigger_spec.lua	Trigger processing large plain-text trigger sets stay-open windows set from a script files a trigger back into the index once its window closes
-fail	Trigger_spec.lua	Trigger processing large plain-text trigger sets stay-open windows set from a script keeps firing a regex trigger opened between lines
+pass	Trigger_spec.lua	Trigger processing large plain-text trigger sets stay-open windows set from a script keeps firing a trigger a script holds open on every line
+pass	Trigger_spec.lua	Trigger processing large plain-text trigger sets stay-open windows set from a script files a trigger back into the index once its window closes
+pass	Trigger_spec.lua	Trigger processing large plain-text trigger sets stay-open windows set from a script keeps firing a regex trigger opened between lines
 fail	Trigger_spec.lua	Trigger processing large plain-text trigger sets stay-open windows set from a script fires a regex trigger opened by an earlier trigger on the same line
-fail	Trigger_spec.lua	Trigger processing large plain-text trigger sets stay-open windows set from a script keeps firing a color trigger opened between lines
+pass	Trigger_spec.lua	Trigger processing large plain-text trigger sets stay-open windows set from a script keeps firing a color trigger opened between lines
 pass	Trigger_spec.lua	Trigger processing echo from a trigger joins the trigger's line after a nested feedTriggers
 fail	Trigger_spec.lua	Trigger processing triggers ruled out from a copy of their pattern leaves the pinned filters alone when a trigger creates another trigger
 pass	Trigger_spec.lua	Trigger processing triggers ruled out from a copy of their pattern fires a regex whose brace is the brace itself and not a quantifier
-fail	Trigger_spec.lua	Trigger processing triggers ruled out from a copy of their pattern fires a trigger that an earlier one on the line held open
-fail	Trigger_spec.lua	Trigger processing triggers ruled out from a copy of their pattern fires a trigger that its own match in a nested feed held open
-fail	Trigger_spec.lua	Trigger processing triggers ruled out from a copy of their pattern keeps a trigger firing through the lines its own match held open
+pass	Trigger_spec.lua	Trigger processing triggers ruled out from a copy of their pattern fires a trigger that an earlier one on the line held open
+pass	Trigger_spec.lua	Trigger processing triggers ruled out from a copy of their pattern fires a trigger that its own match in a nested feed held open
+pass	Trigger_spec.lua	Trigger processing triggers ruled out from a copy of their pattern keeps a trigger firing through the lines its own match held open
 fail	Trigger_spec.lua	Trigger processing triggers ruled out from a copy of their pattern judges a color trigger afresh once an earlier trigger has edited the line
 pass	UI_spec.lua	Tests UI functions Test the functionality of copy2decho Should copy colored English text
 fail	UI_spec.lua	Tests UI functions Test the functionality of copy2decho Should copy text with background transparency

@@ -1,4 +1,4 @@
-api 10
+api 11
 sync clipboard.set(text)
 sync cmcp.close(reason)
 async cmcp.cmd(verb, args, opts)
@@ -83,6 +83,7 @@ sync settings.get(name)
 sync settings.list()
 sync settings.set(name, value)
 sync settings.unset(name)
+sync stats()
 sync store._ls.clear()
 sync store._ls.load()
 sync store._ls.remove(key)

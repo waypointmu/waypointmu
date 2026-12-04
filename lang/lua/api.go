@@ -112,6 +112,12 @@ func (r *Runtime) buildAPI(so *scriptEnv) *glua.LTable {
 		return 1
 	})
 	fn("remove", r.apiRemove)
+	// wpmu.stats(): counts of this world's native triggers, aliases, timers and handlers
+	// (trigger.ProfileStats, conds.go)
+	fn("stats", func(L *glua.LState) int {
+		L.Push(statsToLua(L, r.Stats()))
+		return 1
+	})
 	fn("cancel", r.apiRemove)
 
 	fn("on", func(L *glua.LState) int {
@@ -164,10 +170,20 @@ func (r *Runtime) apiPattern(L *glua.LState, so *scriptEnv, kind ruleKind) int {
 		what = "alias"
 	}
 	pat, ok := t.RawGetString("match").(glua.LString)
-	if !ok || pat == "" {
+	// a trigger may match on colour instead of text (conds.go)
+	colorOnly := kind == kTrigger && t.RawGetString("color") != glua.LNil && t.RawGetString("match") == glua.LNil
+	if (!ok || pat == "") && !colorOnly {
 		L.ArgError(1, what+": match must be a non-empty string")
 	}
+	if kind == kTrigger && ok && t.RawGetString("color") != glua.LNil {
+		L.ArgError(1, "trigger: give match or color, not both (put the other in all)")
+	}
 	ru := &rule{kind: kind, owner: so.name}
+	if kind == kTrigger {
+		if err := r.triggerConds(t, ru); err != nil {
+			L.ArgError(1, "trigger: "+err.Error())
+		}
+	}
 	if f := t.RawGetString("fn"); f != glua.LNil {
 		fv, ok := f.(*glua.LFunction)
 		if !ok {
@@ -178,11 +194,14 @@ func (r *Runtime) apiPattern(L *glua.LState, so *scriptEnv, kind ruleKind) int {
 	if kind == kAlias && ru.fn == nil {
 		L.ArgError(1, "alias: fn is required")
 	}
-	re, err := r.compilePattern(string(pat), boolField(t, "regex"), boolField(t, "icase"))
-	if err != nil {
-		L.ArgError(1, what+": "+err.Error())
+	var err error
+	if !colorOnly {
+		re, err := r.compilePattern(string(pat), boolField(t, "regex"), boolField(t, "icase"))
+		if err != nil {
+			L.ArgError(1, what+": "+err.Error())
+		}
+		ru.re = re
 	}
-	ru.re = re
 	if w, ok := t.RawGetString("world").(glua.LString); ok {
 		ru.world = string(w)
 	}

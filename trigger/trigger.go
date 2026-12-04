@@ -57,16 +57,17 @@ const (
 // Pattern is opaque to the engine: the Matcher of Pattern.Lang compiles it.
 type Pattern struct {
 	Lang   string // "tf" | "lua" | "js"
-	Style  string // tf: glob regexp simple substr; lua: substring regex begin exact lua colour spacer prompt; js: regex substr exact
-	Source string
+	Style  string // tf: glob regexp simple substr; lua: substring regex begin exact lua colour spacer prompt; js: regex substr exact begin color
+	Source string // the pattern; for a colour condition ColorCond.String's form ("fg:2,bg:default")
 	Flags  Flags
 }
 
-// Multi carries Mudlet's AND / multi-line trigger settings (nil for TF and JS). The Lua matcher
-// interprets it; the Registry only stores it.
+// Multi carries the multi-condition settings of a trigger (nil for TF): the other conditions of an
+// AND trigger, the line delta and the fire length. The language's matcher interprets it with And
+// and FireLength (and.go); the Registry only stores it.
 type Multi struct {
-	Patterns []Pattern // the other patterns of an AND trigger
-	Delta    int       // line delta within which all must match
+	Patterns []Pattern // the other conditions of an AND trigger, after Def.Pattern
+	Delta    int       // line delta: lines after the first condition's line the rest may match on
 	Lines    int       // fire length: lines kept open after a match (Mudlet "fire length")
 }
 
@@ -120,7 +121,8 @@ type Match struct {
 	Groups []string // whole match first
 	Named  map[string]string
 	Spans  [][2]int   // byte offsets of each group
-	Multi  [][]string // Mudlet multimatches
+	Multi  [][]string // an AND trigger's captures, one list per condition (Mudlet multimatches)
+	Open   bool       // fired on a line its conditions did not match, held open by Multi.Lines
 }
 
 // Context is one dispatch: a line, a typed line or a key. Matchers fill Match and call Fire.

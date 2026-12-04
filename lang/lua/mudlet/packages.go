@@ -539,6 +539,20 @@ func (m *Layer) installPackages() {
 		name := L.CheckString(1)
 		n := L.CheckInt(2)
 		found := m.permNamed("trigger", name, func(p *pitem) { p.keep = n })
+		// temp triggers too (TriggerUnit::setTriggerStayOpen looks every trigger up by name);
+		// a fire that sets it keeps what it set (stayOpenSets)
+		m.ts.stayOpenSets++
+		for _, t := range m.trigs {
+			if t.removed || t.name != name {
+				continue
+			}
+			found = true
+			if t.p != nil {
+				t.p.keep = n
+			} else {
+				t.keep = n
+			}
+		}
 		L.Push(glua.LBool(found))
 		return 1
 	})

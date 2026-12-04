@@ -394,7 +394,7 @@ func (m *Layer) installPerm() {
 			})
 			if typ == itemtree.PatRegex {
 				for _, p := range pats {
-					if _, err := pcre.Compile(p.Text, pcre.Options{UTF: true}); err != nil {
+					if _, err := pcre.Compile(p.Text, pcre.Options{UTF: true, UCP: true}); err != nil {
 						return mxWarn(L, fmt.Sprintf("invalid regular expression '%s': %v", p.Text, err))
 					}
 				}
@@ -435,7 +435,7 @@ func (m *Layer) installPerm() {
 		regex := mxStr(L, fn, 3, "regexp pattern")
 		code := luaCodeArg(L, fn, 4)
 		if regex != "" {
-			if _, err := pcre.Compile(regex, pcre.Options{UTF: true}); err != nil {
+			if _, err := pcre.Compile(regex, pcre.Options{UTF: true, UCP: true}); err != nil {
 				return mxWarn(L, fmt.Sprintf("invalid regular expression '%s': %v", regex, err))
 			}
 		}
@@ -805,60 +805,7 @@ func (m *Layer) installProfile() {
 	// getProfileStats: how many items of each kind there are, how many are temporary and how many
 	// are switched on (the trigger match pool and the test-mode trigger index figures are
 	// Mudlet's own machinery and are not reported).
-	m.fn("getProfileStats", func(L *glua.LState) int {
-		out := L.NewTable()
-		unit := func(key, kind string) *glua.LTable {
-			total, active, patterns, activePatterns := 0, 0, 0, 0
-			m.items.tree.Walk(kind, func(it *itemtree.Item) {
-				total++
-				patterns += len(it.Patterns)
-				if p := rt(it); p != nil && p.shown() && p.ancestorsOn() {
-					active++
-					activePatterns += len(it.Patterns)
-				}
-			})
-			temp := 0
-			switch kind {
-			case itemtree.KindKey:
-				temp = len(m.tkeys) // killed keys count until they are freed
-			case itemtree.KindTrigger:
-				temp = len(m.trigs)
-			case itemtree.KindAlias:
-				temp = len(m.aliases)
-			default:
-				temp = len(m.temps(kind))
-			}
-			for _, t := range m.temps(kind) {
-				if t.active {
-					active++
-				}
-			}
-			t := L.NewTable()
-			t.RawSetString("total", glua.LNumber(total+temp))
-			t.RawSetString("temp", glua.LNumber(temp))
-			t.RawSetString("active", glua.LNumber(active))
-			if kind == itemtree.KindTrigger {
-				pt := L.NewTable()
-				pt.RawSetString("total", glua.LNumber(patterns))
-				pt.RawSetString("active", glua.LNumber(activePatterns))
-				t.RawSetString("patterns", pt)
-			}
-			out.RawSetString(key, t)
-			return t
-		}
-		unit("triggers", itemtree.KindTrigger)
-		unit("aliases", itemtree.KindAlias)
-		unit("timers", itemtree.KindTimer)
-		unit("keys", itemtree.KindKey)
-		unit("scripts", itemtree.KindScript)
-		g := L.NewTable()
-		gifTotal, gifActive := m.gifStats() // the labels' movies (labelimg.go)
-		g.RawSetString("total", glua.LNumber(gifTotal))
-		g.RawSetString("active", glua.LNumber(gifActive))
-		out.RawSetString("gifs", g)
-		L.Push(out)
-		return 1
-	})
+	m.fn("getProfileStats", m.luaProfileStats) // complex.go: the stats capability
 
 	// saveProfile([folder[, name]]): the player's items as a Mudlet profile document, by default
 	// in /profile/current under the time, as Mudlet names its saves. Paths are the Mudlet file

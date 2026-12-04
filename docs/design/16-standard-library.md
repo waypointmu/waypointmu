@@ -1029,6 +1029,12 @@ L1 names are **proposed** spellings; where a binding already exists its current 
   `show/hideToolBar` are hooks over the world's item tree (`pkg/itemtree`, kind `button`: `Add`,
   `Active`, `CSS`), the tree `wpmu.items` gives Lua and JS; the toolbars it holds are the docked
   toolbar windows packages already show. TF: `/def`-style buttons are out of scope; none proposed.
+- Colour and multi-condition triggers are native (`trigger.ColorCond`, `trigger.And`,
+  `trigger.FireLength`; JS `wpmu.triggers.add({color, and, delta, fireLength})`, Lua
+  `wpmu.trigger{color, all, delta, lines}`). The abi hooks `tempColorTrigger`,
+  `tempAnsiColorTrigger` and `tempComplexRegexTrigger` are thin wrappers that build a layer trigger
+  item over them; package triggers' colour and AND patterns use the same code. `getProfileStats`
+  is a thin wrapper over the stats capability (`trigger.ProfileStats`; JS and Lua `wpmu.stats()`).
 
 ---
 

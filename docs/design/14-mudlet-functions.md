@@ -83,9 +83,35 @@ The library is never compiled in (R6). Tests use a pinned copy in `lang/lua/mudl
   aliases** keep Mudlet's order (after the permanent tree, which phase 1 does not have yet), its
   `expireAfter` counts, its deferred cleanup while processing is nested (`feedTriggers` inside a
   trigger, `expandAlias` inside an alias), and its globals: `line`, `command`, `matches` (whole match
-  first, named groups by name, trailing optional groups absent), `multimatches` (nil: no multi-line
-  triggers yet). Every matching alias fires and the line is consumed, as AliasUnit does. Typed lines
-  reach them at the send boundary after TF (C14); `/` lines never do.
+  first, named groups by name, trailing optional groups absent), `multimatches` (each condition's
+  captures, named ones by name, for the fire of a multi-line trigger only). Every matching alias
+  fires and the line is consumed, as AliasUnit does. Typed lines reach them at the send boundary
+  after TF (C14); `/` lines never do.
+- **Colour and complex triggers** (`tempColorTrigger` with its legacy numbers,
+  `tempAnsiColorTrigger`, `tempComplexRegexTrigger` with AND/multi-line, line delta, fire length,
+  filter, match-all and highlight) are trigger items like a package's, on the engine's
+  `trigger.ColorCond` and `trigger.And` (03, "Colour conditions"). `feedTriggers` decodes ANSI SGR
+  through the engine's line decoder. Colour patterns compare what the colours look like on the main
+  console's palette, against the colours each character had before a trigger of the pass recoloured
+  it. **Differs:** sound triggers (argument 11) play nothing; `getProfileStats` reports no parallel
+  prescan (no `prescanWorkers`, so TriggerFlood_spec is pending), its `matchPool` is zero and `gifs`
+  empty.
+- **The trigger pass** follows TriggerUnit: trigger and alias regexes compile as Mudlet's do
+  (PCRE2 UTF and UCP, so `\w`, `\d`, `\s` and `\b` are Unicode-aware); a regex sees the line
+  with its trailing newline; triggers made mid-pass are offered the line after the existing
+  ones, with the same-line runaway budget (1000 generations, the abort report at most every
+  10 s); captures are moved past earlier
+  triggers' edits of the line (and past text the fire's own script inserts in front of them);
+  nested `feedTriggers`/`expandAlias` give the caller its captures, line, cursor and (alias
+  scripts) command back, and `command` ends holding the last command expanded; `matches` and
+  `multimatches` are empty tables between dispatches (one `feedTriggers` is one dispatch); killed
+  items are freed after the line; a fed text's trailing newline leaves an empty last line, which a
+  leading newline of the next feed processes as the empty line it is. **Differs:** after an empty
+  match-all match the engine's PCRE steps one character
+  on instead of retrying non-empty at the same offset (PCRE2_NOTEMPTY_ATSTART is not offered); the
+  "lazy capture globals" machinery that leaves `matches`/`multimatches` out of the globals table
+  and polices a script's globals metatable is not built (the observable values are approximated as
+  above); `getProfileStats` has no test-mode filter counters (`rootFilterEpoch` and friends).
 - **Timers** (`tempTimer`, repeating, `killTimer`, `enableTimer`, `disableTimer`, `remainingTime`)
   run on the engine loop through `lua.World.Schedule`; stopwatches on the runtime clock.
 - **Events**: Mudlet's Other.lua keeps the handler lists; the C-level `raiseEvent` calls the
@@ -869,7 +895,7 @@ its own docked window.
 ## Inventory
 
 <!-- inventory:begin -->
-663 functions: 131 phase 1, 194 phase 2, 50 with packages, 261 later, 27 never.
+663 functions: 134 phase 1, 194 phase 2, 50 with packages, 258 later, 27 never.
 
 | Function | Mudlet source | Status | Client API it maps to |
 |---|---|---|---|
@@ -994,7 +1020,10 @@ its own docked window.
 | `startStopWatch` | MudletObjects | phase 1 | core.Clock |
 | `stopStopWatch` | MudletObjects | phase 1 | core.Clock |
 | `tempAlias` | MudletObjects | phase 1 | Lua stage at the send boundary (trigger.Registry.AtSend -> lua.Extension.Input) |
+| `tempAnsiColorTrigger` | MudletObjects | phase 1 | trigger.ColorCond (colour runs by appearance) on the layer's trigger items |
 | `tempBeginOfLineTrigger` | MudletObjects | phase 1 | same |
+| `tempColorTrigger` | MudletObjects | phase 1 | trigger.ColorCond (colour runs by appearance) on the layer's trigger items |
+| `tempComplexRegexTrigger` | MudletObjects | phase 1 | trigger.And (multi-condition), trigger.FireLength, trigger.ColorCond on the layer's trigger items |
 | `tempExactMatchTrigger` | MudletObjects | phase 1 | same |
 | `tempLineTrigger` | MudletObjects | phase 1 | same |
 | `tempPromptTrigger` | MudletObjects | phase 1 | same (proto.Line.Prompt) |
@@ -1213,7 +1242,7 @@ its own docked window.
 | `getModules` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
 | `getPackageInfo` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
 | `getPackages` | core | packages | pkg/mpkg Manager (installs ask the player; modules are linked packages) |
-| `getProfileStats` | MudletObjects | packages | pkg/itemtree Tree (the profile's and packages' item trees): Walk (item counts) |
+| `getProfileStats` | MudletObjects | packages | trigger.ProfileStats (the stats capability; JS and Lua wpmu.stats()): pkg/itemtree Walk and the temp items |
 | `getScript` | MudletObjects | packages | pkg/itemtree Tree (the profile's and packages' item trees): Find |
 | `getStopWatchBrokenDownTime` | MudletObjects | packages | core.StopWatches |
 | `getStopWatches` | MudletObjects | packages | core.StopWatches |
@@ -1483,9 +1512,6 @@ its own docked window.
 | `stt.stop` | SpeechToText | later | speech.Manager through mudlet.STT (stt.go, doc 18); these stubs answer without it |
 | `stt.toggle` | SpeechToText | later | speech.Manager through mudlet.STT (stt.go, doc 18); these stubs answer without it |
 | `stt.unloadLibrary` | SpeechToText | later | speech.Manager through mudlet.STT (stt.go, doc 18); these stubs answer without it |
-| `tempAnsiColorTrigger` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
-| `tempColorTrigger` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
-| `tempComplexRegexTrigger` | MudletObjects | later | trigger.Registry Mudlet trees, keys, buttons; pkg.Manager |
 | `ttsClearQueue` | TextToSpeech | later | none yet (OS speech, gated) |
 | `ttsGetCurrentLine` | TextToSpeech | later | none yet (OS speech, gated) |
 | `ttsGetCurrentVoice` | TextToSpeech | later | none yet (OS speech, gated) |

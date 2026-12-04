@@ -248,7 +248,7 @@ func (c *console) wrapLine(start, maxWidth, indentSize, hangingSize int) int {
 					n = indent
 				}
 				for range n {
-					cells = append(cells, cell{' ', src[pos].f})
+					cells = append(cells, cell{r: ' ', f: src[pos].f})
 				}
 			}
 			if end := min(w.last, len(src)); pos < end {

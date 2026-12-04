@@ -21,6 +21,9 @@ type format struct {
 type cell struct {
 	r rune
 	f format
+	// pre: the colours (fg, bg) the character had before a script first recoloured it, which
+	// colour triggers match (trigcolor.go); nil when it was never recoloured.
+	pre *[2]*proto.Color
 }
 
 // Mudlet's line time stamps (TBuffer::timeBuffer): a line that starts no logical line of its own
@@ -39,9 +42,10 @@ const maxEcho = 1000000
 type mline struct {
 	cells  []cell
 	prompt bool
-	shown  bool  // the main console: already handed to the host
-	time   int64 // arrival time in ms, stampNone or stampWrapped
-	gap    int   // spaces wrapping dropped before this line (or the wrap indent a first segment got)
+	shown  bool        // the main console: already handed to the host
+	time   int64       // arrival time in ms, stampNone or stampWrapped
+	gap    int         // spaces wrapping dropped before this line (or the wrap indent a first segment got)
+	edits  *[]lineEdit // while a trigger pass runs over the line: its edits, in order (trigpos.go)
 }
 
 // wrapped reports whether the line continues the one above (a wrap broke them).
@@ -245,7 +249,7 @@ func (c *console) trim() {
 func cellsOf(s string, f format) []cell {
 	out := make([]cell, 0, len(s))
 	for _, r := range s {
-		out = append(out, cell{r, f})
+		out = append(out, cell{r: r, f: f})
 	}
 	return out
 }
@@ -376,9 +380,10 @@ func (c *console) insertInLine(p point, cells []cell) bool {
 		return false
 	}
 	for len(l.cells) < p.x {
-		l.cells = append(l.cells, cell{' ', c.cur})
+		l.cells = append(l.cells, cell{r: ' ', f: c.cur})
 	}
 	l.cells = append(l.cells[:p.x], append(append([]cell(nil), cells...), l.cells[p.x:]...)...)
+	l.noteEdit(p.x, 0, len(cells))
 	return true
 }
 
@@ -565,7 +570,12 @@ func (c *console) apply(fn func(*format)) bool {
 			x2 = min(e.x, len(l.cells))
 		}
 		for x := x1; x < x2; x++ {
-			fn(&l.cells[x].f)
+			ce := &l.cells[x]
+			if ce.pre == nil {
+				pre := [2]*proto.Color{ce.f.fg, ce.f.bg}
+				ce.pre = &pre
+			}
+			fn(&ce.f)
 		}
 	}
 	return true
@@ -596,7 +606,16 @@ func (c *console) replaceInLine(b, e point, text string, f format) bool {
 		}
 		l.cells = append(l.cells[:x], l.cells[xe:]...)
 	}
-	c.insertInLine(b, cellsOf(text, f))
+	ins := cellsOf(text, f)
+	// one replacement on one line is one edit for the trigger pass (trigpos.go)
+	l := c.lines[b.y]
+	ed := l.edits
+	l.edits = nil
+	c.insertInLine(b, ins)
+	l.edits = ed
+	if b.y == e.y {
+		l.noteEdit(b.x, e.x-b.x, min(len(ins), maxEcho))
+	}
 	return true
 }
 
@@ -717,7 +736,7 @@ func (c *console) paste(p point, clip []cell) {
 // clipboard ends the line.
 func (c *console) appendBuffer(clip []cell) {
 	if len(clip) == 0 {
-		c.appendCells([]cell{{'\n', format{}}})
+		c.appendCells([]cell{{r: '\n', f: format{}}})
 		return
 	}
 	c.appendFormatted(clip)
@@ -746,7 +765,7 @@ func (c *console) logicalLine(y int) ([]cell, int) {
 			f = cells[0].f
 		}
 		for range next.gap {
-			out = append(out, cell{' ', f})
+			out = append(out, cell{r: ' ', f: f})
 		}
 		out = append(out, cells...)
 	}
@@ -764,14 +783,22 @@ func leadingSpaces(cells []cell) int {
 // spansOf converts cells to wire spans (adjacent cells of one format merge).
 func spansOf(cells []cell) []proto.Span {
 	var out []proto.Span
+	var text []rune // the current span's text, set once the span is complete (linear in the line)
 	for _, ch := range cells {
-		sp := proto.Span{S: string(ch.r), Fg: ch.f.fg, Bg: ch.f.bg, B: ch.f.bold, I: ch.f.italic, U: ch.f.underline,
+		sp := proto.Span{Fg: ch.f.fg, Bg: ch.f.bg, B: ch.f.bold, I: ch.f.italic, U: ch.f.underline,
 			St: ch.f.strike, Rev: ch.f.reverse, Link: ch.f.link}
 		if n := len(out); n > 0 && out[n-1].SameStyle(sp) {
-			out[n-1].S += sp.S
-		} else {
-			out = append(out, sp)
+			text = append(text, ch.r)
+			continue
 		}
+		if n := len(out); n > 0 {
+			out[n-1].S = string(text)
+		}
+		text = append(text[:0], ch.r)
+		out = append(out, sp)
+	}
+	if n := len(out); n > 0 {
+		out[n-1].S = string(text)
 	}
 	return out
 }

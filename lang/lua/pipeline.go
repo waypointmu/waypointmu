@@ -77,36 +77,6 @@ func (r *Runtime) OnLine(world string, line proto.Line, live bool) LineResult {
 	return LineResult{Gag: st.gag, Spans: st.spans, Modified: st.modified, After: st.after}
 }
 
-func (r *Runtime) runTrigger(ru *rule, world string, prompt, live bool, st *lineState) {
-	idx := ru.re.index(st.text)
-	if idx == nil {
-		return
-	}
-	if ru.gag {
-		st.gag = true
-	}
-	if !ru.style.empty() {
-		from, to := 0, len(st.text)
-		if ru.region == "match" {
-			from, to = idx[0], idx[1]
-		}
-		st.setSpans(styleRange(st.spans, ru.style, from, to))
-	}
-	if ru.fn == nil || !live {
-		return
-	}
-	L := r.L
-	m := matchTable(L, ru.re, st.text, idx, world, live)
-	m.RawSetString("spans", spansToLua(L, st.spans))
-	m.RawSetString("prompt", glua.LBool(prompt))
-	m.RawSetString("gagged", glua.LBool(st.earlier || st.gag))
-	ret, err := r.call(r.opts.Limits.Handler, ru.owner, world, live, ru.fn, 1, m)
-	if err != nil {
-		return
-	}
-	r.absorb(ru.owner, ret, st)
-}
-
 func (r *Runtime) runLineHandler(ru *rule, world string, prompt, live bool, st *lineState) {
 	L := r.L
 	if st.tbl == nil {

@@ -17,6 +17,7 @@ import (
 	"github.com/itsnotyoutoday/waypointmu/pkg/itemtree"
 	"github.com/itsnotyoutoday/waypointmu/pkg/mpkg"
 	"github.com/itsnotyoutoday/waypointmu/swp/proto"
+	"github.com/itsnotyoutoday/waypointmu/trigger"
 )
 
 // Permanent items: the player's own trees and the ones each Mudlet package brings
@@ -45,7 +46,8 @@ type pitem struct {
 	luas []*glua.LFunction // per pattern (Lua code patterns)
 	cols [][2]int          // per pattern (colour patterns): fg, bg; -1 ignore, -2 default
 	keep int               // lines the chain stays open (mKeepFiring)
-	ml   []*mlState        // AND triggers: partial matches
+	and  *trigger.And      // AND triggers: the engine's multi-condition state (partial matches)
+	exp  int               // temp triggers: fires left before it expires (0: none)
 	fg   *proto.Color      // colorizer
 	bg   *proto.Color      //
 	re   *pcre.Regexp      // aliases
@@ -53,14 +55,6 @@ type pitem struct {
 	due  float64           // timers: when it fires next
 	push bool              // buttons: pushed down
 	hnd  []string          // scripts: events registered
-}
-
-// mlState is one partial match of an AND (multi-line) trigger.
-type mlState struct {
-	next  int        // the pattern to match next
-	lines int        // lines since the last condition matched
-	skip  int        // line spacer: lines still to skip
-	caps  [][]string // each condition's captures
 }
 
 // items is the world's tree and the layer's mirror of it.
@@ -196,7 +190,7 @@ func (m *Layer) compileItem(p *pitem, errs *[]string) {
 		for i, pt := range it.Patterns {
 			switch pt.Type {
 			case mpkg.PatRegex:
-				re, err := pcre.Compile(pt.Text, pcre.Options{UTF: true})
+				re, err := pcre.Compile(stripNoJIT(pt.Text), pcre.Options{UTF: true, UCP: true})
 				if err != nil {
 					fail(`Error: in item %d, perl regex "%s" failed to compile, reason: "%v".`, i+1, pt.Text, err)
 				}
@@ -220,7 +214,7 @@ func (m *Layer) compileItem(p *pitem, errs *[]string) {
 		}
 	case mpkg.KindAlias:
 		if it.Regex != "" {
-			re, err := pcre.Compile(it.Regex, pcre.Options{UTF: true})
+			re, err := pcre.Compile(stripNoJIT(it.Regex), pcre.Options{UTF: true, UCP: true})
 			if err != nil {
 				fail(`Error: in "Pattern:", faulty regular expression, reason: "%v".`, err)
 			}
@@ -245,11 +239,39 @@ func (m *Layer) matchTrigger(p *pitem, l *mline, text, world string, isCapture b
 	if !p.on() {
 		return false
 	}
+	if isCapture && text == "" {
+		return false
+	}
 	it := p.it
-	met := false
+	met, renew := false, false
 	var caps []*capture
+	// filter passes its children only what it matched: each capture's groups, else its whole match
+	filter := func(gs []string) {
+		if len(gs) > 1 {
+			gs = gs[1:]
+		}
+		for _, g := range gs {
+			if g == "" {
+				continue
+			}
+			for _, ch := range p.children {
+				m.matchTrigger(ch, l, g, world, true)
+			}
+		}
+	}
 	if it.Multiline && len(it.Patterns) > 0 {
-		met = m.matchAnd(p, l, text, world)
+		for _, done := range m.matchAnd(p, l, text, world) {
+			met = true
+			p.keep = it.StayOpen
+			if m.fireMulti(p, done, world) {
+				renew = true
+			}
+			if it.Filter {
+				for _, c := range done {
+					filter(c.Groups)
+				}
+			}
+		}
 	} else {
 		for i, pt := range it.Patterns {
 			c := m.matchPattern(p, i, pt, l, text, world)
@@ -259,43 +281,48 @@ func (m *Layer) matchTrigger(p *pitem, l *mline, text, world string, isCapture b
 			caps = c
 			met = true
 			p.keep = it.StayOpen
-			m.firePerm(p, c, nil, world)
+			renew = m.firePerm(p, c, world)
+			if it.Filter {
+				for _, c := range caps {
+					filter(c.groups)
+				}
+			}
 			break
 		}
 	}
-	if !it.Filter {
-		if met || len(it.Patterns) == 0 {
-			for _, c := range p.children {
-				m.matchTrigger(c, l, text, world, isCapture)
-			}
-		}
-	} else if met {
-		// a filter passes its children only what it matched (its groups, else the whole match)
-		for _, c := range caps {
-			gs := c.groups
-			if len(gs) > 1 {
-				gs = gs[1:]
-			}
-			for _, g := range gs {
-				for _, ch := range p.children {
-					m.matchTrigger(ch, l, g, world, true)
-				}
-			}
+	if !it.Filter && (met || len(it.Patterns) == 0) {
+		for _, c := range p.children {
+			m.matchTrigger(c, l, text, world, isCapture)
 		}
 	}
 	if p.keep > 0 && !met {
 		p.keep--
+		if len(p.children) == 0 {
+			m.runItem(p, world)
+		}
 		for _, c := range p.children {
 			m.matchTrigger(c, l, text, world, isCapture)
 		}
 		return true
+	}
+	// an expiring temp trigger counts down on each fire unless its script asked for one more
+	// by returning true (TTrigger::execute, mExpiryCount)
+	if met && p.exp > 0 && !renew {
+		p.exp--
+		if p.exp == 0 {
+			p.removed = true
+		}
 	}
 	return met
 }
 
 // matchPattern tests pattern i against the line; the captures of each match (one, or all of them
 // with the /g option), nil when it does not match.
-func (m *Layer) matchPattern(p *pitem, i int, pt mpkg.Pattern, l *mline, text, world string) []*capture {
+//
+// A line arrives with the newline Host::runTriggers matches it with: regex patterns see it (a
+// pattern may anchor on it), the others compare the line without it.
+func (m *Layer) matchPattern(p *pitem, i int, pt mpkg.Pattern, l *mline, haystack, world string) []*capture {
+	text := strings.TrimSuffix(haystack, "\n")
 	switch pt.Type {
 	case mpkg.PatSubstring:
 		if pt.Text == "" {
@@ -330,13 +357,13 @@ func (m *Layer) matchPattern(p *pitem, i int, pt mpkg.Pattern, l *mline, text, w
 		if re == nil {
 			return nil
 		}
-		c := regexCapture(re, text)
+		c := regexCapture(re, haystack)
 		if c == nil {
 			return nil
 		}
 		out := []*capture{c}
 		if p.it.PerlG {
-			out = append(out, regexAll(re, text)...)
+			out = append(out, regexAll(re, haystack)...)
 		}
 		return out
 	case mpkg.PatLua:
@@ -365,6 +392,16 @@ func (m *Layer) matchPattern(p *pitem, i int, pt mpkg.Pattern, l *mline, text, w
 // regexAll is the /g option: the captures of every match after the first.
 func regexAll(re *pcre.Regexp, text string) []*capture {
 	var out []*capture
+	// character positions, counted on from the last one so a long line costs linear time (#10869)
+	lastB, lastR := 0, 0
+	runeAt := func(b int) int {
+		if b < lastB {
+			lastB, lastR = 0, 0
+		}
+		lastR += utf8.RuneCountInString(text[lastB:b])
+		lastB = b
+		return lastR
+	}
 	idx := re.Match(text, 0, false)
 	for idx != nil {
 		end := idx[1]
@@ -388,7 +425,7 @@ func regexAll(re *pcre.Regexp, text string) []*capture {
 			}
 			s := text[idx[g]:idx[g+1]]
 			c.groups = append(c.groups, s)
-			c.pos = append(c.pos, [2]int{utf8.RuneCountInString(text[:idx[g]]), utf8.RuneCountInString(s)})
+			c.pos = append(c.pos, [2]int{runeAt(idx[g]), utf8.RuneCountInString(s)})
 		}
 		out = append(out, c)
 	}
@@ -397,155 +434,150 @@ func regexAll(re *pcre.Regexp, text string) []*capture {
 
 // colorCaptures finds the runs of the line whose colours match (fg, bg: an ANSI number, -1
 // ignore, -2 the default colour).
+//
+// The matching is the engine's generic colour condition (trigger.ColorCond.Runs) over the colours
+// the line's characters had when the trigger pass began, compared by appearance (palette). All the
+// runs are one capture list, as TTrigger::match_color_pattern hands them to the script.
 func colorCaptures(l *mline, text string, want [2]int) []*capture {
-	if want[0] == -1 && want[1] == -1 {
+	cond, err := colorCond(want[0], want[1])
+	if err != nil {
 		return nil
 	}
-	ok := func(c *proto.Color, w int) bool {
-		switch {
-		case w == -1:
-			return true
-		case w == -2:
-			return c == nil
-		case c == nil:
-			return false
-		case c.IsTrueColor():
-			p := proto.Palette(uint8(w))
-			return rgbOf(c, defaultFg) == rgbOf(&p, defaultFg)
-		}
-		return int(c.Index()) == w
+	cols := l.passColors()
+	// a filter parent hands a child its capture: the child scans no further than its length
+	if n := utf8.RuneCountInString(text); n < len(cols) {
+		cols = cols[:n]
 	}
 	var out []*capture
-	runes := []rune(text)
-	start := -1
-	flush := func(end int) {
-		if start >= 0 && end > start && end <= len(runes) {
-			s := string(runes[start:end])
-			out = append(out, &capture{groups: []string{s}, pos: [][2]int{{start, end - start}}})
+	for _, r := range cond.Runs(cols, palette) {
+		s := make([]rune, 0, r[1]-r[0])
+		for _, ce := range l.cells[r[0]:r[1]] {
+			s = append(s, ce.r)
 		}
-		start = -1
+		// every run is a capture of its own (a filter passes each on); matches gets them all
+		out = append(out, &capture{groups: []string{string(s)}, pos: [][2]int{{r[0], r[1] - r[0]}}, runs: true})
 	}
-	for x, ce := range l.cells {
-		if ok(ce.f.fg, want[0]) && ok(ce.f.bg, want[1]) {
-			if start < 0 {
-				start = x
-			}
-			continue
-		}
-		flush(x)
-	}
-	flush(len(l.cells))
 	return out
 }
 
 // matchAnd is an AND trigger: every pattern must match, in order, each within Delta lines of the
-// one before (a line spacer pattern skips its number of lines).
-func (m *Layer) matchAnd(p *pitem, l *mline, text, world string) bool {
+// first (a line spacer pattern skips its number of lines). The state is the engine's generic
+// multi-condition matcher (trigger.And); it returns the matches this line completed, each with
+// one capture list per condition (multimatches).
+func (m *Layer) matchAnd(p *pitem, l *mline, text, world string) [][]trigger.Captures {
 	it := p.it
-	delta := max(it.Delta, 0)
-	var keep []*mlState
-	fired := false
-	try := func(st *mlState) bool {
-		// advance st as far as this line allows; true when it is complete
-		for st.next < len(it.Patterns) {
-			pt := it.Patterns[st.next]
-			if pt.Type == mpkg.PatLineSpacer {
-				n, _ := strconv.Atoi(strings.TrimSpace(pt.Text))
-				st.skip = n
-				st.next++
-				continue
+	if p.and == nil || p.and.Conditions != len(it.Patterns) {
+		pats := it.Patterns
+		p.and = &trigger.And{Conditions: len(pats), Delta: max(it.Delta, 0), Spacer: func(i int) (int, bool) {
+			if pats[i].Type != mpkg.PatLineSpacer {
+				return 0, false
 			}
-			if st.skip > 0 {
-				st.skip--
-				return false
-			}
-			c := m.matchPattern(p, st.next, pt, l, text, world)
-			if len(c) == 0 {
-				return false
-			}
-			st.caps = append(st.caps, c[0].groups)
-			st.next++
-			st.lines = 0
-			if st.next < len(it.Patterns) && it.Patterns[st.next].Type != mpkg.PatLineSpacer {
-				return false // the next condition is tested on a later line
+			n, _ := strconv.Atoi(strings.TrimSpace(pats[i].Text))
+			return n, true
+		}}
+	}
+	return p.and.Line(func(i int) (trigger.Captures, bool) {
+		cs := m.matchPattern(p, i, it.Patterns[i], l, text, world)
+		if len(cs) == 0 {
+			return trigger.Captures{}, false
+		}
+		var out trigger.Captures
+		for _, c := range cs {
+			out.Groups = append(out.Groups, c.groups...)
+			for _, k := range sortedKeys(c.named) {
+				out.Named = append(out.Named, [2]string{k, c.named[k]})
 			}
 		}
-		return true
-	}
-	for _, st := range p.ml {
-		st.lines++
-		if try(st) {
-			m.fireAnd(p, st, world)
-			fired = true
-			continue
-		}
-		if st.lines <= delta || st.skip > 0 {
-			keep = append(keep, st)
-		}
-	}
-	st := &mlState{}
-	if try(st) {
-		m.fireAnd(p, st, world)
-		fired = true
-	} else if st.next > 0 {
-		keep = append(keep, st)
-	}
-	if len(keep) > 64 {
-		keep = keep[len(keep)-64:]
-	}
-	p.ml = keep
-	return fired
+		return out, true
+	})
 }
 
-func (m *Layer) fireAnd(p *pitem, st *mlState, world string) {
-	p.keep = p.it.StayOpen
-	var last *capture
-	if n := len(st.caps); n > 0 {
-		last = &capture{groups: st.caps[n-1]}
-	} else {
-		last = &capture{groups: []string{""}}
+func sortedKeys(m map[string]string) []string {
+	ks := make([]string, 0, len(m))
+	for k := range m {
+		ks = append(ks, k)
 	}
-	m.firePerm(p, []*capture{last}, st.caps, world)
+	sort.Strings(ks)
+	return ks
 }
 
-// firePerm sets matches (and multimatches), highlights a colorizer's matches, runs the script and
-// sends the command.
-func (m *Layer) firePerm(p *pitem, caps []*capture, multi [][]string, world string) {
+// fireMulti runs a completed AND match: multimatches holds each condition's captures (named ones
+// by name); matches is left as it was, as Mudlet leaves it for a multi-line fire. It reports
+// whether the script asked to be renewed.
+func (m *Layer) fireMulti(p *pitem, done []trigger.Captures, world string) bool {
 	L := m.L
-	mt := L.NewTable()
-	n := 0
-	for _, c := range caps {
-		for _, g := range c.groups {
-			n++
-			mt.RawSetInt(n, glua.LString(g))
+	mm := L.CreateTable(len(done), 0)
+	for i, c := range done {
+		t := L.CreateTable(len(c.Groups), len(c.Named))
+		for j, g := range c.Groups {
+			t.RawSetInt(j+1, glua.LString(g))
 		}
+		for _, kv := range c.Named {
+			t.RawSetString(kv[0], glua.LString(kv[1]))
+		}
+		mm.RawSetInt(i+1, t)
+	}
+	prev := m.env.RawGetString("multimatches")
+	m.env.RawSetString("multimatches", mm)
+	renew := m.runItem(p, world)
+	// the captures belong to this fire only: a later single-line trigger must not see them
+	if m.env.RawGetString("multimatches") == mm {
+		m.env.RawSetString("multimatches", prev)
+	}
+	return renew
+}
+
+// firePerm sets matches, highlights a colorizer's matches, runs the script and sends the command.
+// Every match of a /g pattern adds its groups to the one capture list (TTrigger::processRegexMatch);
+// a colorizer recolours the groups, or the whole match when the pattern has none, and every run of
+// a colour pattern. It reports whether the script asked to be renewed (returned true).
+func (m *Layer) firePerm(p *pitem, caps []*capture, world string) bool {
+	L := m.L
+	all := &capture{}
+	for _, c := range caps {
+		all.groups = append(all.groups, c.groups...)
+		all.pos = append(all.pos, c.pos...)
 		for k, v := range c.named {
+			if all.named == nil {
+				all.named, all.npos = map[string]string{}, map[string][2]int{}
+			}
+			all.named[k] = v
+			all.npos[k] = c.npos[k]
+		}
+	}
+	// a fire with nothing to run hands Lua nothing: matches stays as it was
+	if p.code != nil || p.it.Command != "" {
+		mt := L.CreateTable(len(all.groups), len(all.named))
+		for i, g := range all.groups {
+			mt.RawSetInt(i+1, glua.LString(g))
+		}
+		for k, v := range all.named {
 			mt.RawSetString(k, glua.LString(v))
 		}
+		m.env.RawSetString("matches", mt)
 	}
-	m.env.RawSetString("matches", mt)
-	if multi != nil {
-		mm := L.NewTable()
-		for i, gs := range multi {
-			t := L.NewTable()
-			for j, g := range gs {
-				t.RawSetInt(j+1, glua.LString(g))
-			}
-			mm.RawSetInt(i+1, t)
-		}
-		m.env.RawSetString("multimatches", mm)
-	} else {
-		m.env.RawSetString("multimatches", glua.LNil)
-	}
-	if len(caps) > 0 {
-		m.caps = caps[0]
-	}
+	m.caps = m.capsNow(all) // trigpos.go
 	if p.it.Colorizer && (p.fg != nil || p.bg != nil) {
+		// highlights go on the line the pass runs over, wherever a script left the cursor
+		cur := m.main.cursor
+		if m.ts.passLine != nil {
+			m.main.cursor.y = m.ts.passY
+		}
 		for _, c := range caps {
-			if len(c.pos) == 0 {
-				continue
+			c = m.capsNow(c)
+			pos, groups := c.pos, c.groups
+			if !c.runs && len(pos) > 1 {
+				pos, groups = pos[1:], groups[1:]
 			}
-			if m.main.selectSection(c.pos[0][0], c.pos[0][1]) {
+			for j, ps := range pos {
+				g := ""
+				if j < len(groups) {
+					g = groups[j]
+				}
+				ps = m.selectSpan(c, ps, g) // trigpos.go
+				if ps[1] <= 0 || !m.main.selectSection(ps[0], ps[1]) {
+					continue
+				}
 				fg, bg := p.fg, p.bg
 				m.main.apply(func(f *format) {
 					if fg != nil {
@@ -558,19 +590,23 @@ func (m *Layer) firePerm(p *pitem, caps []*capture, multi [][]string, world stri
 			}
 		}
 		m.main.deselect()
+		m.main.cursor = cur
 	}
-	m.runItem(p, world)
+	return m.runItem(p, world)
 }
 
 // runItem runs an item's script, then sends its command (through the aliases, as Mudlet's
-// Host::send does).
-func (m *Layer) runItem(p *pitem, world string) {
+// Host::send does). It reports whether the script returned true.
+func (m *Layer) runItem(p *pitem, world string) bool {
+	renew := false
 	if p.code != nil {
-		_, _ = m.r.Call(lua.CallHandler, p.owner, world, p.code)
+		v, err := m.r.Call(lua.CallHandler, p.owner, world, p.code)
+		renew = err == nil && v == glua.LTrue
 	}
 	if cmd := p.it.Command; cmd != "" {
 		m.sendCommand(cmd, world)
 	}
+	return renew
 }
 
 func (m *Layer) sendCommand(cmd, world string) {
@@ -605,7 +641,7 @@ func (m *Layer) runPermAliases(text, world string) bool {
 					}
 					m.env.RawSetString("matches", mt)
 					m.caps = c
-					m.runItem(p, world)
+					m.runAliasScript(func() { m.runItem(p, world) })
 				}
 			}
 			if hit || p.re == nil {

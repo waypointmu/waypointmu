@@ -101,6 +101,16 @@ func (r *Runtime) Live() bool { return r.cur.live }
 // Running reports whether a Lua call is in progress.
 func (r *Runtime) Running() bool { return r.running }
 
+// CallDepth is how deep the running call is: 0 outside any call, 1 in a call from the engine, one
+// more for each call nested inside it (a script calling back into Lua through the host). An
+// extension uses it to tell which call a Go function was called from.
+func (r *Runtime) CallDepth() int {
+	if !r.running {
+		return 0
+	}
+	return 1 + r.nested
+}
+
 // Logf reports a message through Host.Log.
 func (r *Runtime) Logf(level LogLevel, owner, format string, a ...any) {
 	r.logf(level, owner, format, a...)
