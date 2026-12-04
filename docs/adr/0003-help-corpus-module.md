@@ -1,6 +1,6 @@
 # ADR-0003: the help both clients show is a module of its own in this repository
 
-- Status: accepted, 2026-12-03
+- Status: accepted, 2026-12-03; where the topics live superseded by ADR-0004
 - Deciders: the owner ("we should really be making all the help files our own")
 - Amends: in ADR-0001 and `docs/STRUCTURE.md`, "this repository is one Go module": it now also holds the help module, which is not an
   engine package and imports nothing from the engine

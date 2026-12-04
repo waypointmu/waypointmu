@@ -5,24 +5,132 @@ package help
 
 import (
 	"io/fs"
+	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
 )
 
-func TestSharedTopicsParseAndEveryLinkResolves(t *testing.T) {
-	ix, err := Shared()
+// contentDir is the help package's files folder (topics/ and tf-manual-topics.txt): $WAYPOINTMU_HELP_DIR, else the waypointmu-libs
+// checkout beside this repository. The content tests are skipped without it: the topics are not part of this module.
+func contentDir(t *testing.T) string {
+	t.Helper()
+	d := os.Getenv("WAYPOINTMU_HELP_DIR")
+	if d == "" {
+		d = filepath.Join("..", "..", "waypointmu-libs", "help", "files")
+	}
+	if st, err := os.Stat(filepath.Join(d, "topics")); err != nil || !st.IsDir() {
+		t.Skip("the help package is not here: set WAYPOINTMU_HELP_DIR to waypointmu-libs/help/files")
+	}
+	return d
+}
+
+// clients are the ways the content is parsed: everything, and each client's view.
+var clients = []Client{{}, {Name: ClientWpmu}, {Name: ClientGUI}}
+
+// content parses the help package for cl, with the client topics accepted as link targets.
+func content(t *testing.T, cl Client) *Index {
+	t.Helper()
+	ix, err := ParseFor(cl, os.DirFS(contentDir(t)))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(ix.Topics) < 100 {
-		t.Fatalf("only %d topics", len(ix.Topics))
+	ix.External = ClientTopics
+	return ix
+}
+
+func TestSharedTopicsParseAndEveryLinkResolves(t *testing.T) {
+	for _, cl := range clients {
+		ix := content(t, cl)
+		if len(ix.Topics) < 100 {
+			t.Fatalf("%s: only %d topics", cl.Name, len(ix.Topics))
+		}
+		if errs := ix.Validate(); len(errs) > 0 {
+			t.Fatalf("%s:\n%s", cl.Name, strings.Join(errs, "\n"))
+		}
+		checkNames(t, ix)
 	}
-	if errs := ix.Validate(); len(errs) > 0 {
-		t.Fatal(strings.Join(errs, "\n"))
+}
+
+// Each client's view holds only its topics and its inline blocks.
+func TestFrontEndContentDoesNotLeak(t *testing.T) {
+	for _, cl := range clients[1:] {
+		ix := content(t, cl)
+		for _, tp := range ix.Topics {
+			if tp.Only != "" && tp.Only != cl.FrontEnd() {
+				t.Errorf("%s: %s is only for %s", cl.Name, tp.File, tp.Only)
+			}
+			if strings.Contains(tp.Body, "<!--") {
+				t.Errorf("%s: %s keeps a front-end marker", cl.Name, tp.File)
+			}
+		}
 	}
+	tui, gui := content(t, clients[1]), content(t, clients[2])
+	if m, ok := tui.Lookup("help-main"); !ok || m.Only != FrontEndTUI {
+		t.Error("wpmu has no contents page")
+	}
+	if _, ok := gui.Lookup("help-main"); ok {
+		t.Error("the terminal contents page reached the WaypointMU Client")
+	}
+	if n, ok := gui.Lookup("newbie"); !ok || n.File != "intro" {
+		t.Errorf("the WaypointMU Client's newbie is the welcome page: %v", n)
+	}
+}
+
+// Every page of every topic fits a 24-line terminal, and every "(continued in /help x2)" name opens that page.
+func TestTerminalPagesFitAndTheirNamesResolve(t *testing.T) {
+	ix := content(t, clients[1])
+	total := 0
+	for _, tp := range ix.Topics {
+		if tp.NoHelp {
+			continue
+		}
+		pages := ix.Pages(tp, PageWidth, 0)
+		total += len(pages)
+		for _, p := range pages {
+			if len(p.Lines) > PageHeight {
+				t.Errorf("%s page %d: %d lines", tp.File, p.N, len(p.Lines))
+			}
+			for _, l := range p.Lines {
+				if len([]rune(l)) > PageWidth && strings.ContainsRune(strings.TrimSpace(l), ' ') { // (a long address cannot be broken)
+					t.Errorf("%s page %d: a line of %d columns: %q", tp.File, p.N, len([]rune(l)), l)
+				}
+			}
+			name := ix.PageName(tp, p.N)
+			if got, n, ok := ix.LookupPage(name); !ok || got != tp || n != p.N {
+				t.Errorf("/help %s does not open page %d of %s", name, p.N, tp.File)
+			}
+			if p.N < p.Of && !strings.HasSuffix(p.Lines[len(p.Lines)-1], "(continued in /help "+ix.PageName(tp, p.N+1)+")") {
+				t.Errorf("%s page %d ends %q", tp.File, p.N, p.Lines[len(p.Lines)-1])
+			}
+		}
+	}
+	t.Logf("%d topics, %d terminal pages", len(ix.Topics), total)
+	for _, k := range []string{"help-main", "newbie"} {
+		tp, _ := ix.Lookup(k)
+		if n := len(ix.Pages(tp, PageWidth, 0)); n != 1 && k == "help-main" {
+			t.Errorf("/help is %d pages", n)
+		}
+	}
+	for kind := range IndexPages {
+		p, ok := ix.TerminalPage(kind, PageWidth, 0)
+		if !ok || len(p.Lines) > PageHeight {
+			t.Errorf("/help %s: %v %d lines", kind, ok, len(p.Lines))
+		}
+		for n := 2; n <= p.Of; n++ {
+			if q, ok := ix.TerminalPage(kind+strconv.Itoa(n), PageWidth, 0); !ok || q.N != n {
+				t.Errorf("/help %s%d", kind, n)
+			}
+		}
+	}
+}
+
+func checkNames(t *testing.T, ix *Index) {
+	t.Helper()
 	for _, tp := range ix.Topics {
 		if got, ok := ix.Lookup(tp.Title); !ok || got != tp {
 			t.Errorf("%s: not found by its title %q", tp.File, tp.Title)
@@ -39,9 +147,9 @@ func TestSharedTopicsParseAndEveryLinkResolves(t *testing.T) {
 	}
 }
 
-// The topics folder holds topics only: everything in it is embedded and copied into the desktop client.
+// The topics folder holds topics only: the package is installed and read as it is.
 func TestTopicsFolderHoldsOnlyTopics(t *testing.T) {
-	ents, err := fs.ReadDir(Files(), "topics")
+	ents, err := fs.ReadDir(os.DirFS(contentDir(t)), "topics")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,10 +180,7 @@ var forbidden = []struct {
 var urlRe = regexp.MustCompile(`https?://[^\s)>\]]+`)
 
 func TestSharedTopicsAvoidForbiddenText(t *testing.T) {
-	ix, err := Shared()
-	if err != nil {
-		t.Fatal(err)
-	}
+	ix := content(t, Client{})
 	for _, tp := range ix.Topics {
 		body := urlRe.ReplaceAllString(tp.Body, " ")
 		for i, line := range strings.Split(body, "\n") {
@@ -90,7 +195,7 @@ func TestSharedTopicsAvoidForbiddenText(t *testing.T) {
 
 // Code blocks stay under 72 columns: the terminal does not re-wrap them.
 func TestSharedTopicsCodeBlocksAreNarrow(t *testing.T) {
-	ix, _ := Shared()
+	ix := content(t, Client{})
 	for _, tp := range ix.Topics {
 		in := false
 		for i, l := range strings.Split(tp.Body, "\n") {
@@ -106,22 +211,24 @@ func TestSharedTopicsCodeBlocksAreNarrow(t *testing.T) {
 }
 
 func TestEveryTFManualTopicHasOneOfOurs(t *testing.T) {
-	ix, err := Shared()
+	names, err := TFManualNames(os.DirFS(contentDir(t)))
 	if err != nil {
 		t.Fatal(err)
 	}
-	names := TFManualNames()
 	if len(names) < 500 {
 		t.Fatalf("%d names", len(names))
 	}
-	for _, n := range names {
-		if _, ok := ix.Lookup(n); ok {
-			continue
+	for _, cl := range clients {
+		ix := content(t, cl)
+		for _, n := range names {
+			if _, ok := ix.Lookup(n); ok {
+				continue
+			}
+			if slices.Contains(ClientTopics, strings.ToLower(n)) {
+				continue
+			}
+			t.Errorf("%s: TinyFugue manual topic %q has no topic here", cl.Name, n)
 		}
-		if slices.Contains(ClientTopics, strings.ToLower(n)) {
-			continue
-		}
-		t.Errorf("TinyFugue manual topic %q has no topic here", n)
 	}
 }
 

@@ -83,12 +83,40 @@ func (ix *Index) inline(s string) string {
 // RenderText renders a topic's Markdown as plain text lines for a terminal of the given width. Everything is indented two columns; code blocks
 // and tables are not re-wrapped.
 func (ix *Index) RenderText(t *Topic, width int) []string {
+	out, _ := ix.renderBody(t.Body, width)
+	return out
+}
+
+// Break marks: how good a place the start of a rendered line is to begin a new page.
+const (
+	breakNo      = 0 // inside a paragraph, a table or a code block
+	breakBlock   = 1 // the first line of a paragraph, list item, table or code block
+	breakHeading = 2 // a heading
+)
+
+// renderBody renders Markdown as RenderText does and also returns, per line, its break mark.
+func (ix *Index) renderBody(body string, width int) ([]string, []int) {
 	if width < 40 {
 		width = 40
 	}
 	var out []string
-	add := func(s string) { out = append(out, s) }
-	inCode := false
+	var marks []int
+	mark := breakNo
+	afterHeading := false // a heading stays with the block under it
+	add := func(s string) {
+		out = append(out, s)
+		if s == "" {
+			marks = append(marks, breakNo)
+			return
+		}
+		if afterHeading && mark != breakHeading {
+			mark = breakNo
+		}
+		afterHeading = mark == breakHeading
+		marks = append(marks, mark)
+		mark = breakNo
+	}
+	inCode, afterCode := false, false
 	var para []string
 	flush := func(indent, hang string) {
 		if len(para) == 0 {
@@ -99,18 +127,31 @@ func (ix *Index) RenderText(t *Topic, width int) []string {
 		}
 		para = nil
 	}
-	lines := strings.Split(t.Body, "\n")
+	lines := strings.Split(body, "\n")
 	for i := 0; i < len(lines); i++ {
 		l := strings.TrimRight(lines[i], " \t")
 		trim := strings.TrimSpace(l)
 		if strings.HasPrefix(trim, "```") {
 			flush("  ", "  ")
 			inCode = !inCode
+			if inCode && !afterCode {
+				mark = breakBlock // (a code block right after another, such as an example's output, stays with it)
+			}
+			afterCode = !inCode
 			continue
 		}
 		if inCode {
 			add("    " + l)
 			continue
+		}
+		if _, ok := blockMarker(l); ok {
+			continue
+		}
+		if trim != "" {
+			afterCode = false
+		}
+		if len(para) == 0 && trim != "" && mark == breakNo {
+			mark = breakBlock
 		}
 		switch {
 		case trim == "":
@@ -120,6 +161,7 @@ func (ix *Index) RenderText(t *Topic, width int) []string {
 			}
 		case strings.HasPrefix(trim, "# "):
 			flush("  ", "  ")
+			mark = breakHeading
 			add(ix.inline(strings.TrimPrefix(trim, "# ")))
 			add("")
 		case strings.HasPrefix(trim, "## "), strings.HasPrefix(trim, "### "):
@@ -127,6 +169,7 @@ func (ix *Index) RenderText(t *Topic, width int) []string {
 			if len(out) > 0 && out[len(out)-1] != "" {
 				add("")
 			}
+			mark = breakHeading
 			add("  " + ix.inline(strings.TrimLeft(trim, "# ")))
 			add("")
 		case strings.HasPrefix(trim, "|"):
@@ -154,6 +197,7 @@ func (ix *Index) RenderText(t *Topic, width int) []string {
 			}
 		case isBullet(trim):
 			flush("  ", "  ")
+			mark = breakBlock
 			marker, text := splitBullet(trim)
 			ind := "  " + strings.Repeat(" ", (len(l)-len(strings.TrimLeft(l, " ")))/2*2)
 			para = []string{text}
@@ -165,8 +209,9 @@ func (ix *Index) RenderText(t *Topic, width int) []string {
 	flush("  ", "  ")
 	for len(out) > 0 && out[len(out)-1] == "" {
 		out = out[:len(out)-1]
+		marks = marks[:len(marks)-1]
 	}
-	return out
+	return out, marks
 }
 
 func isBullet(s string) bool {
@@ -189,12 +234,26 @@ func splitBullet(s string) (marker, text string) {
 }
 
 func splitRow(s string) []string {
-	s = strings.Trim(s, "|")
-	parts := strings.Split(s, "|")
-	for i := range parts {
-		parts[i] = strings.TrimSpace(parts[i])
+	s = strings.TrimSpace(s)
+	s = strings.TrimPrefix(s, "|")
+	if strings.HasSuffix(s, "|") && !strings.HasSuffix(s, `\|`) {
+		s = s[:len(s)-1]
 	}
-	return parts
+	var parts []string
+	var cur strings.Builder
+	for i := 0; i < len(s); i++ {
+		switch {
+		case s[i] == '\\' && i+1 < len(s) && s[i+1] == '|':
+			cur.WriteByte('|')
+			i++
+		case s[i] == '|':
+			parts = append(parts, strings.TrimSpace(cur.String()))
+			cur.Reset()
+		default:
+			cur.WriteByte(s[i])
+		}
+	}
+	return append(parts, strings.TrimSpace(cur.String()))
 }
 
 func isSeparatorRow(cells []string) bool {
@@ -235,14 +294,33 @@ func renderTable(rows [][]string, width int) []string {
 	}
 	var out []string
 	if total-2 > width && n == 2 {
-		// a two-column table too wide for the window: the left cell on its own line, the right one wrapped under it
+		// a two-column table too wide for the window: the left cell, then the right one wrapped beside it (under it when the left
+		// cell is long)
+		w1 := 0
 		for ri, r := range rows {
 			if ri == 0 && len(rows) > 1 {
 				continue
 			}
-			out = append(out, r[0])
-			if len(r) > 1 && r[1] != "" {
-				out = append(out, wrap(r[1], width-4, "    ", "    ")...)
+			if l := utf8.RuneCountInString(r[0]); l <= 22 {
+				w1 = max(w1, l)
+			}
+		}
+		pad := strings.Repeat(" ", w1+2)
+		for ri, r := range rows {
+			if ri == 0 && len(rows) > 1 {
+				continue
+			}
+			right := ""
+			if len(r) > 1 {
+				right = r[1]
+			}
+			if l := utf8.RuneCountInString(r[0]); l <= w1 {
+				out = append(out, wrap(right, width-w1-2, r[0]+strings.Repeat(" ", w1+2-l), pad)...)
+				continue
+			}
+			out = append(out, wrap(r[0], width, "", "  ")...)
+			if right != "" {
+				out = append(out, wrap(right, width-w1-2, pad, pad)...)
 			}
 		}
 		return out

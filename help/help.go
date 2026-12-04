@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Rick Bird
 
-// Package help is WaypointMU's own documentation: one Markdown file per topic, written once and shown by both clients. wpmu renders the
-// files as plain text for /help and turns them into GitHub wiki pages; the WaypointMU Client converts the same files into its help window.
+// Package help is the code of WaypointMU's documentation: it reads the help package's topics (one Markdown file per topic), filters them
+// for one client (its front end and version), looks names up, searches, renders them as text and as terminal pages, and makes wiki pages.
+// The topics themselves are not here: they are the "help" library package of waypointmu-libs, installed beside the other libraries, so
+// the help changes without a client release and nothing of it is compiled into a binary. A client parses the installed package's files
+// together with a few topics of its own:
 //
-// The shared topics are embedded here (Files) and released as their own module, github.com/itsnotyoutoday/waypointmu/help, tagged
-// help/vX.Y.Z, so the help can change without an engine release. A client parses them together with a few topics of its own:
-//
-//	ix, err := help.Parse(help.Files(), clientTopics)
+//	ix, err := help.ParseFor(help.Client{Name: help.ClientWpmu, Version: v}, os.DirFS(helpDir), clientTopics)
 //
 // A topic file starts with a small front matter block and then plain Markdown:
 //
@@ -21,11 +21,10 @@
 //	...
 //
 // Links to other topics are written [[Macros]] or [[how macros work|Macros]] (text first, then the target: a title, a file name or any
-// name in topics:). See README.md in this directory for the authoring rules.
+// name in topics:). The help package's README states the authoring rules; this module's README the design.
 package help
 
 import (
-	"embed"
 	"fmt"
 	"io/fs"
 	"path"
@@ -33,29 +32,27 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"sync"
 )
 
-//go:embed topics
-var topicFS embed.FS
+// TFManualFile is the file of the help package (beside its topics folder) that lists TinyFugue's manual topic names.
+const TFManualFile = "tf-manual-topics.txt"
 
-//go:embed tf-manual-topics.txt
-var tfManualTopics string
-
-// TFManualNames lists every topic name of TinyFugue's manual (names only, from tf-manual-topics.txt). Each finds one of our topics, or is
-// one of ClientTopics, which each client answers: /help answers everything it answered when it fell back to that manual.
-func TFManualNames() []string {
+// TFManualNames lists every topic name of TinyFugue's manual (names only, from the help package's tf-manual-topics.txt in fsys). Each
+// finds one of our topics, or is one of ClientTopics, which each client answers: /help answers everything it answered when it fell back to
+// that manual.
+func TFManualNames(fsys fs.FS) ([]string, error) {
+	b, err := fs.ReadFile(fsys, TFManualFile)
+	if err != nil {
+		return nil, err
+	}
 	var out []string
-	for l := range strings.SplitSeq(tfManualTopics, "\n") {
+	for l := range strings.SplitSeq(string(b), "\n") {
 		if l = strings.TrimSpace(l); l != "" && !strings.HasPrefix(l, "#") {
 			out = append(out, l)
 		}
 	}
-	return out
+	return out, nil
 }
-
-// Files is the shared topics: a file system holding topics/*.md.
-func Files() fs.FS { return topicFS }
 
 // ClientTopics are names the shared topics link to that each client provides with a topic of its own (its overview, its keys, how to
 // install it). The shared topics may link to them; Parse with the client's topics must resolve them (Validate reports any that do not).
@@ -63,16 +60,25 @@ var ClientTopics = []string{"client", "keys", "install"}
 
 // Topic is one documentation page.
 type Topic struct {
-	File    string   // the file name without .md; also a name the topic answers to
-	Title   string   // the page title (wiki page name, heading, /help name)
-	Names   []string // every name /help answers to (lower case): topics:, the file name and the title
-	Section string   // the group in /help topics and the wiki sidebar
-	Order   int      // position within the section (then by title)
-	NoHelp  bool     // wiki only: not shown by /help (front matter: help: no)
-	NoWiki  bool     // /help only: not published to the wiki (front matter: wiki: no)
-	Source  int      // which file system passed to Parse it came from (0 = the first)
-	Body    string   // the Markdown after the front matter
+	File    string            // the file name without .md; also a name the topic answers to
+	Title   string            // the page title (wiki page name, heading, /help name)
+	Names   []string          // every name /help answers to (lower case): topics:, the file name and the title
+	Section string            // the group in /help topics and the wiki sidebar
+	Order   int               // position within the section (then by title)
+	NoHelp  bool              // wiki only: not shown by /help (front matter: help: no)
+	NoWiki  bool              // /help only: not published to the wiki (front matter: wiki: no)
+	Only    string            // "" for both front ends, else FrontEndTUI or FrontEndGUI (front matter: only: tui|gui)
+	Since   map[string]string // client name -> the first version of it the topic is for (front matter: since: wpmu 0.0.3)
+	Until   map[string]string // client name -> the version of it that no longer has what the topic describes (until: wpmu 0.2.0)
+	Source  int               // which file system passed to Parse it came from (0 = the first)
+	Body    string            // the Markdown after the front matter (ParseFor keeps only its front end's inline blocks)
 }
+
+// The front ends a topic or part of one may be limited to: wpmu, the terminal ("tui"), and the WaypointMU Client ("gui").
+const (
+	FrontEndTUI = "tui"
+	FrontEndGUI = "gui"
+)
 
 // Index is the set of topics with name lookup.
 type Index struct {
@@ -105,10 +111,21 @@ func (ix *Index) Names() []string {
 	return out
 }
 
-// Parse builds an Index from file systems each holding topics/*.md, in order: normally the shared topics (Files) and then the client's own.
-// A name used by two topics is an error, except that a topic in a later file system replaces one with the same file name in an earlier one
-// (a client may override a shared topic outright).
-func Parse(fsyss ...fs.FS) (*Index, error) {
+// Parse builds an Index of every topic, for every front end and version (ParseFor with a zero Client): what the checks of all topics use.
+func Parse(fsyss ...fs.FS) (*Index, error) { return ParseFor(Client{}, fsyss...) }
+
+// ParseFor builds the Index one client shows from file systems each holding topics/*.md, in order: normally the help package's topics
+// and then the client's own. Topics marked only: for the other front end are left out, and so are topics outside the client's version
+// (since:/until:); the bodies keep only this front end's inline blocks (FilterBody). A zero Client keeps everything.
+//
+// A name used by two topics is an error, with two exceptions: a topic in a later file system replaces one with the same file name in an
+// earlier one (a client may override a shared topic outright), and a topic marked only: may take a name of a topic for both front ends,
+// which then answers to it everywhere else (wpmu's short "newbie" page, while the WaypointMU Client's "newbie" is the welcome page).
+func ParseFor(cl Client, fsyss ...fs.FS) (*Index, error) {
+	frontEnd := cl.FrontEnd()
+	if cl.Name != "" && frontEnd == "" {
+		return nil, fmt.Errorf("unknown client %q", cl.Name)
+	}
 	ix := &Index{byName: map[string]*Topic{}}
 	byFile := map[string]*Topic{}
 	for src, fsys := range fsyss {
@@ -129,6 +146,12 @@ func Parse(fsyss ...fs.FS) (*Index, error) {
 				return nil, fmt.Errorf("%s: %w", e.Name(), err)
 			}
 			t.Source = src
+			if frontEnd != "" {
+				if t.Only != "" && t.Only != frontEnd || !cl.Shows(t) {
+					continue
+				}
+				t.Body = FilterBody(t.Body, frontEnd)
+			}
 			if old, ok := byFile[t.File]; ok {
 				if old.Source == src {
 					return nil, fmt.Errorf("%s: two files of the same name", e.Name())
@@ -144,12 +167,17 @@ func Parse(fsyss ...fs.FS) (*Index, error) {
 			ix.Topics = append(ix.Topics, t)
 		}
 	}
-	for _, t := range ix.Topics {
-		for _, n := range t.Names {
-			if old, dup := ix.byName[n]; dup && old != t {
-				return nil, fmt.Errorf("%s: the name %q is also used by %s", t.File+".md", n, old.File)
+	for _, only := range []bool{false, true} { // topics for both front ends first; one marked only: may then take their names
+		for _, t := range ix.Topics {
+			if (t.Only != "") != only {
+				continue
 			}
-			ix.byName[n] = t
+			for _, n := range t.Names {
+				if old, dup := ix.byName[n]; dup && old != t && (old.Only != "") == only {
+					return nil, fmt.Errorf("%s: the name %q is also used by %s", t.File+".md", n, old.File)
+				}
+				ix.byName[n] = t
+			}
 		}
 	}
 	sort.SliceStable(ix.Topics, func(i, j int) bool {
@@ -220,6 +248,22 @@ func parseTopic(file, src string) (*Topic, error) {
 			}
 		case "help":
 			t.NoHelp = isNo(v)
+		case "since", "until":
+			vs, err := parseVersions(v)
+			if err != nil {
+				return nil, fmt.Errorf("%s: %w", k, err)
+			}
+			if k == "since" {
+				t.Since = vs
+			} else {
+				t.Until = vs
+			}
+		case "only":
+			v = strings.ToLower(v)
+			if v != FrontEndTUI && v != FrontEndGUI {
+				return nil, fmt.Errorf("only: %q is not tui or gui", v)
+			}
+			t.Only = v
 		case "wiki":
 			t.NoWiki = isNo(v)
 		default:
@@ -251,23 +295,6 @@ func isNo(v string) bool {
 
 func contains(l []string, s string) bool {
 	return slices.Contains(l, s)
-}
-
-var (
-	sharedOnce sync.Once
-	sharedIx   *Index
-	sharedErr  error
-)
-
-// Shared is the index of the shared topics alone, with ClientTopics accepted as link targets.
-func Shared() (*Index, error) {
-	sharedOnce.Do(func() {
-		sharedIx, sharedErr = Parse(topicFS)
-		if sharedIx != nil {
-			sharedIx.External = ClientTopics
-		}
-	})
-	return sharedIx, sharedErr
 }
 
 // CanonicalName is the name /help prints for a link to the topic: its first topics: name, else the file name.
@@ -311,6 +338,9 @@ func (ix *Index) Validate() []string {
 		}
 		if !strings.HasPrefix(strings.TrimSpace(t.Body), "# ") {
 			out = append(out, t.File+": a topic starts with its # heading")
+		}
+		if err := checkBlocks(t.Body); err != "" {
+			out = append(out, t.File+": "+err)
 		}
 		for _, l := range Links(t.Body) {
 			if _, ok := ix.Lookup(l.Target); ok {

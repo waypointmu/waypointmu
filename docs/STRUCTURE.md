@@ -1,6 +1,6 @@
 # WaypointMU project structure
 
-Status: **frozen** by [ADR-0001](adr/0001-waypointmu-architecture.md), 2026-12-02; amended by [ADR-0002](adr/0002-cmcp-core-in-the-engine.md) (the `cmcp` package, rule 8) and [ADR-0003](adr/0003-help-corpus-module.md) (the help module). Changing anything on this page (adding, removing, merging or moving a package, or changing an import rule) needs a new ADR that supersedes the relevant part of ADR-0001. Adding files inside an existing package does not.
+Status: **frozen** by [ADR-0001](adr/0001-waypointmu-architecture.md), 2026-12-02; amended by [ADR-0002](adr/0002-cmcp-core-in-the-engine.md) (the `cmcp` package, rule 8) and [ADR-0003](adr/0003-help-corpus-module.md) (the help module), [ADR-0004](adr/0004-help-content-is-a-package.md) (its content is a library package). Changing anything on this page (adding, removing, merging or moving a package, or changing an import rule) needs a new ADR that supersedes the relevant part of ADR-0001. Adding files inside an existing package does not.
 
 This page replaces the frozen `docs/STRUCTURE.md` of squatClientDaemon, whose copy also lives in squatClient. Both repositories are being retired.
 
@@ -8,7 +8,7 @@ This page replaces the frozen `docs/STRUCTURE.md` of squatClientDaemon, whose co
 
 | Repository | What it is | Depends on |
 |---|---|---|
-| `github.com/itsnotyoutoday/waypointmu` (this one) | The engine module: one Go module, every engine package, the language bindings, the front-end layers. Also, in `help/`, the separate module `github.com/itsnotyoutoday/waypointmu/help` (tags `help/vX.Y.Z`): the help topics both clients show (ADR-0003) | gtfparser, cmcp (sdks/go: protocol types and rules); the help module depends on nothing |
+| `github.com/itsnotyoutoday/waypointmu` (this one) | The engine module: one Go module, every engine package, the language bindings, the front-end layers. Also, in `help/`, the separate module `github.com/itsnotyoutoday/waypointmu/help` (tags `help/vX.Y.Z`): the code of the help both clients show: parser, front-end and version filter, renderer, terminal pages, wiki (ADR-0003); the topics are the `help` library of waypointmu-libs (ADR-0004) | gtfparser, cmcp (sdks/go: protocol types and rules); the help module depends on nothing |
 | `waypointmu-client` | The WaypointMU Client: Wails v2 desktop app, React frontend | waypointmu (`front/gui`) |
 | `wpmu` (formerly gtf) | The TinyFugue-compatible terminal client and `wpmu --headless` | waypointmu (`front/tui`) |
 | `waypointmu-packages` | The package registry: one signed `manifest.json` that points at owner-hosted packages | nothing |
