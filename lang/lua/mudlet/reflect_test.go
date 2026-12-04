@@ -7,7 +7,52 @@ import (
 	"testing"
 
 	"github.com/itsnotyoutoday/waypointmu/core"
+	"github.com/itsnotyoutoday/waypointmu/perm"
 )
+
+// lua_debug_reflection=ask: the gated functions follow Options.ReflectPermission for the
+// running package (perm.LuaReflect); without one, ask is off.
+func TestDebugReflectionAsk(t *testing.T) {
+	rt, m, _ := newTestLayer(t)
+	var l core.ScriptLimits
+	if err := l.Set("lua_debug_reflection", "ask"); err != nil {
+		t.Fatal(err)
+	}
+	lim := UILimitsFrom(l)
+	if lim.DebugReflection || !lim.DebugReflectionAsk {
+		t.Fatalf("limits %+v", lim)
+	}
+	m.opts.Limits = func() UILimits { return lim }
+	run(t, rt, m, `
+		local secret = "s3cret"
+		function peek() return secret end
+		local ok, err = pcall(debug.getupvalue, peek, 1)
+		assert(not ok and err:find("lua_debug_reflection", 1, true), tostring(err))
+	`)
+	decision := perm.Ask
+	var owners []string
+	m.opts.ReflectPermission = func(owner string, _ func(bool)) perm.Decision {
+		owners = append(owners, owner)
+		return decision
+	}
+	run(t, rt, m, `
+		local ok, err = pcall(debug.getupvalue, peek, 1)
+		assert(not ok and err:find("lua:reflect", 1, true), tostring(err))
+	`)
+	decision = perm.Deny
+	run(t, rt, m, `
+		local ok, err = pcall(debug.getupvalue, peek, 1)
+		assert(not ok and err:find("was refused", 1, true), tostring(err))
+	`)
+	decision = perm.Allow
+	run(t, rt, m, `
+		local name, value = debug.getupvalue(peek, 1)
+		assert(name == "secret" and value == "s3cret", tostring(name))
+	`)
+	if len(owners) != 3 {
+		t.Errorf("asked %d times", len(owners))
+	}
+}
 
 // The reflection functions raise while lua_debug_reflection is off and work while it is on; what
 // Mudlet's library needs works either way.

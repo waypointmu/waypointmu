@@ -64,19 +64,33 @@ func FSWrite(path string) Capability { return Capability("fs:write:" + path) }
 func Net(host string) Capability     { return Capability("net:" + strings.ToLower(host)) }
 func GMCP(pkg string) Capability     { return Capability("gmcp:" + pkg) }
 
-// sessionScoped capabilities are granted per world even for extensions.
+// sessionScoped capabilities are granted per world even for extensions (lua:reflect is
+// remembered per world too, 25 3.5).
 func sessionScoped(c Capability) bool {
 	s := string(c)
-	return strings.HasPrefix(s, "session:") || strings.HasPrefix(s, "gmcp:")
+	return strings.HasPrefix(s, "session:") || strings.HasPrefix(s, "gmcp:") || c == LuaReflect
+}
+
+// askEveryTime capabilities are never remembered, not even for the session: moving a world's
+// connection to another host (25 3.2).
+func askEveryTime(c Capability) bool { return strings.HasPrefix(string(c), "session:connect:") }
+
+// commandCap folds ui:menu into ui:commands: one answer covers a package's commands and menu
+// items in a world (25 3.5, 3.6).
+func commandCap(c Capability) Capability {
+	if c == UIMenu {
+		return UICommands
+	}
+	return c
 }
 
 // Covers reports whether a granted capability covers a wanted one: equal, or a gmcp package
 // covering its sub-packages, or a file path covering what is under it (write covers read).
 func Covers(granted, want Capability) bool {
-	g, w := string(granted), string(want)
-	if g == w {
+	if commandCap(granted) == commandCap(want) {
 		return true
 	}
+	g, w := string(granted), string(want)
 	switch {
 	case strings.HasPrefix(g, "gmcp:") && strings.HasPrefix(w, "gmcp:") && g != string(GMCPSupports) && w != string(GMCPSupports):
 		return strings.HasPrefix(w, g+".")
@@ -155,15 +169,39 @@ func (s CommandScope) Default() Decision {
 
 // CommandDecision is the decision for adding a command: the scope's policy, and for Ask an
 // earlier answer (a remembered or once grant, or a deny this session) when there is one. A
-// Deny policy wins over grants; Allow needs none.
+// Deny policy wins over grants; Allow needs none. It is ScopeDecision for UICommands.
 func (m *Manager) CommandDecision(p Principal, scope CommandScope, policy Decision) Decision {
-	return m.scopedDecision(p, UICommands, policy)
+	return m.ScopeDecision(p, UICommands, policy)
 }
 
 // RequestCommands decides for p as CommandDecision does, asking through the Asker on Ask (done
 // runs on the loop).
 func (m *Manager) RequestCommands(p Principal, scope CommandScope, policy Decision, why string, done func(granted bool)) {
-	m.requestScoped(p, UICommands, m.CommandDecision(p, scope, policy), why, done)
+	m.RequestScope(p, UICommands, policy, why, done)
+}
+
+// ScopeDecision is the per-scope decision (the commands_user|installed|world policy of
+// ScopeOf(p), passed in as policy) for a capability that policy governs: UICommands (addon
+// commands) or UIMenu (world menus, 25 3.6). Both share one remembered answer per package and
+// world. The policy's Allow and Deny stand; Ask takes an earlier answer when there is one.
+func (m *Manager) ScopeDecision(p Principal, c Capability, policy Decision) Decision {
+	return m.scopedDecision(p, commandCap(c), policy)
+}
+
+// RequestScope decides as ScopeDecision does, asking through the Asker on Ask (done runs on the
+// loop). The question carries c; the answer is remembered for UICommands and UIMenu together.
+func (m *Manager) RequestScope(p Principal, c Capability, policy Decision, why string, done func(granted bool)) {
+	m.requestScoped(p, c, m.ScopeDecision(p, c, policy), why, done)
+}
+
+// MenuDecision is ScopeDecision for UIMenu.
+func (m *Manager) MenuDecision(p Principal, policy Decision) Decision {
+	return m.ScopeDecision(p, UIMenu, policy)
+}
+
+// RequestMenu is RequestScope for UIMenu.
+func (m *Manager) RequestMenu(p Principal, policy Decision, why string, done func(granted bool)) {
+	m.RequestScope(p, UIMenu, policy, why, done)
 }
 
 // FocusSetting is the scope's ui:focus setting name: focus_user or focus_installed. The world
@@ -213,14 +251,11 @@ func (m *Manager) scopedDecision(p Principal, c Capability, policy Decision) Dec
 	if p.Kind == User {
 		return Ask
 	}
-	k := m.keyFor(p, c)
-	if slices.Contains(m.denied[k], c) {
+	if m.deniedNow(p, c) {
 		return Deny
 	}
-	for _, g := range m.grants[k] {
-		if Covers(g.Cap, c) {
-			return Allow
-		}
+	if m.granted(p, c) {
+		return Allow
 	}
 	return Ask
 }
@@ -245,19 +280,27 @@ func (m *Manager) requestScoped(p Principal, c Capability, d Decision, why strin
 			done(a != DenyAnswer)
 			return
 		}
-		switch a {
-		case AllowOnce:
-			_ = m.Grant(p, c, false)
-			done(true)
-		case AllowAlways:
-			_ = m.Grant(p, c, true)
-			done(true)
-		default:
-			k := m.keyFor(p, c)
-			m.denied[k] = append(m.denied[k], c)
-			done(false)
-		}
+		m.answer(p, commandCap(c), a, done)
 	})
+}
+
+// answer records a prompt's answer for c and reports it.
+func (m *Manager) answer(p Principal, c Capability, a Answer, done func(bool)) {
+	switch a {
+	case AllowOnce, AllowAlways, AllowEveryWorld:
+		if !askEveryTime(c) {
+			if a == AllowEveryWorld {
+				_ = m.GrantEveryWorld(p, c)
+			} else {
+				_ = m.Grant(p, c, a == AllowAlways)
+			}
+		}
+		done(true)
+	default:
+		k := m.keyFor(p, c)
+		m.denied[k] = append(m.denied[k], c)
+		done(false)
+	}
 }
 
 type PushPolicy int
@@ -299,7 +342,14 @@ const (
 	AllowOnce   Answer = iota // this session only
 	AllowAlways               // remembered (in this world for per-world capabilities)
 	DenyAnswer                // remembered for this session only, so a package cannot nag
+	// AllowEveryWorld is remembered for every world where the package is active (25 3.5, D4):
+	// stored with world "*". Offered for user packages active in several worlds; a
+	// game-delivered package gets AllowAlways in its world instead.
+	AllowEveryWorld
 )
+
+// EveryWorld is the world key of a grant for every world where the package is active (D4).
+const EveryWorld = "*"
 
 // Question is what an Asker shows: world, package, signer or "unsigned", and the capability.
 type Question struct {
@@ -316,6 +366,9 @@ type Asker interface {
 type Options struct {
 	Clock core.Clock // core.RealClock{} by default
 	Asker Asker      // nil: every Ask is answered Deny
+	// Logf receives one line per refused Client-reach request of a package and per grant
+	// dropped at Load (each line once). Nil: not logged.
+	Logf func(format string, args ...any)
 }
 
 type key struct{ world, subject, key string }
@@ -330,6 +383,9 @@ type Manager struct {
 	pushGlobal PushPolicy
 	offWorld   map[string]bool
 	offAll     bool
+	speakWorld map[string]Decision // speech_packages per world
+	speakAll   Decision            // speech_packages global (Allow by default, D7)
+	logged     map[string]bool     // log lines already written
 }
 
 func NewManager(o Options) *Manager {
@@ -339,6 +395,7 @@ func NewManager(o Options) *Manager {
 	return &Manager{
 		o: o, grants: map[key][]Grant{}, denied: map[key][]Capability{}, manifests: map[key][]Capability{},
 		pushWorld: map[string]PushPolicy{}, offWorld: map[string]bool{},
+		speakWorld: map[string]Decision{}, speakAll: Allow, logged: map[string]bool{},
 	}
 }
 
@@ -350,13 +407,49 @@ func (m *Manager) keyFor(p Principal, c Capability) key {
 	return key{w, p.ID, p.Hash}
 }
 
-// implicit lists what a world package gets without asking.
+// implicit lists what a world package gets without asking in its own world.
 func implicit(c Capability) bool {
 	switch c {
-	case UIWorld, Store, Media, FetchGamePacks, SessionSend:
+	case UIWorld, Store, Media, FetchGamePacks, SessionSend, SessionCapture:
 		return true
 	}
 	return strings.HasPrefix(string(c), "gmcp:") && c != GMCPSupports
+}
+
+// logOnce writes a log line the first time its text is seen.
+func (m *Manager) logOnce(format string, args ...any) {
+	if m.o.Logf == nil {
+		return
+	}
+	line := fmt.Sprintf(format, args...)
+	if m.logged[line] {
+		return
+	}
+	m.logged[line] = true
+	m.o.Logf("%s", line)
+}
+
+// deniedNow reports a deny answered this session for c (for ui:menu, ui:commands).
+func (m *Manager) deniedNow(p Principal, c Capability) bool {
+	c = commandCap(c)
+	return slices.Contains(m.denied[m.keyFor(p, c)], c)
+}
+
+// granted reports a grant covering c in p's world, or for every world where p is active.
+func (m *Manager) granted(p Principal, c Capability) bool {
+	k := m.keyFor(p, c)
+	keys := []key{k}
+	if k.world != "" && k.world != EveryWorld {
+		keys = append(keys, key{EveryWorld, k.subject, k.key})
+	}
+	for _, kk := range keys {
+		for _, g := range m.grants[kk] {
+			if Covers(g.Cap, c) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // Check decides without asking.
@@ -377,11 +470,22 @@ func (m *Manager) Check(p Principal, c Capability) Decision {
 		if c == Process {
 			return Deny // never granted to a world package (06)
 		}
+		if CrossWorld(c) {
+			// confined to its world: never implicit, askable or grantable; loaded grants are
+			// ignored (25 1.6, 3.5)
+			m.logOnce("perm: %s in %s asked for %s; a world package cannot reach the whole client", p.ID, p.World, c)
+			return Deny
+		}
 		if c == SpeechListen && p.Pushed {
 			return Deny // a game-delivered package never listens (18, B2)
 		}
 		if implicit(c) {
 			return Allow
+		}
+		if c == SpeechSpeak && !p.Pushed {
+			if d := m.SpeechPackages(p.World); d != Ask {
+				return d
+			}
 		}
 	case Extension:
 		for _, mc := range m.manifests[key{"", p.ID, p.Hash}] {
@@ -389,15 +493,22 @@ func (m *Manager) Check(p Principal, c Capability) Decision {
 				return Allow
 			}
 		}
+		if c == SpeechSpeak && !p.Pushed {
+			if d := m.SpeechPackages(p.World); d != Ask {
+				return d
+			}
+		}
 	}
-	k := m.keyFor(p, c)
-	if slices.Contains(m.denied[k], c) {
+	if m.deniedNow(p, c) {
 		return Deny
 	}
-	for _, g := range m.grants[k] {
-		if Covers(g.Cap, c) {
-			return Allow
-		}
+	if m.granted(p, c) {
+		return Allow
+	}
+	if p.Kind == Extension && c.Reach() == ReachClient {
+		// a global package declares its Client reach up front; undeclared, it is not asked
+		m.logOnce("perm: extension %s asked for %s, which its manifest does not declare", p.ID, c)
+		return Deny
 	}
 	return Ask
 }
@@ -416,34 +527,52 @@ func (m *Manager) Request(p Principal, c Capability, why string, done func(grant
 		done(false)
 		return
 	}
-	m.o.Asker.Ask(Question{Principal: p, Cap: c, Why: why}, func(a Answer) {
-		switch a {
-		case AllowOnce:
-			m.Grant(p, c, false)
-			done(true)
-		case AllowAlways:
-			m.Grant(p, c, true)
-			done(true)
-		default:
-			k := m.keyFor(p, c)
-			m.denied[k] = append(m.denied[k], c)
-			done(false)
-		}
-	})
+	m.o.Asker.Ask(Question{Principal: p, Cap: c, Why: why}, func(a Answer) { m.answer(p, c, a, done) })
 }
 
 // Grant records a grant; remember=false lasts for this session only.
 func (m *Manager) Grant(p Principal, c Capability, remember bool) error {
-	if p.Kind == User || p.Kind == Game {
-		return fmt.Errorf("perm: %v needs no grants", p.Kind)
+	if err := m.grantable(p, c); err != nil {
+		return err
 	}
-	if c == Process && p.Kind == WorldPkg {
-		return fmt.Errorf("perm: process is never granted to a world package")
-	}
-	if c == SpeechListen && p.Kind == WorldPkg && p.Pushed {
-		return fmt.Errorf("perm: speech:listen is never granted to a package the game delivered")
+	return m.grant(m.keyFor(p, c), p, c, remember)
+}
+
+// GrantEveryWorld records a remembered grant for every world where p is active (world "*",
+// 25 3.5, D4). A game-delivered package is active only in its own world: it gets a grant there.
+// Capabilities not kept per world (an extension's) are granted as Grant does.
+func (m *Manager) GrantEveryWorld(p Principal, c Capability) error {
+	if err := m.grantable(p, c); err != nil {
+		return err
 	}
 	k := m.keyFor(p, c)
+	if k.world != "" && !p.Pushed {
+		m.denied[k] = removeCap(m.denied[k], c)
+		k.world = EveryWorld
+	}
+	return m.grant(k, p, c, true)
+}
+
+// grantable refuses what is never granted: anything to the user or the game, process and
+// Client reach to a world package, speech:listen to a game-delivered package, and
+// session:connect:<host> (asked every time).
+func (m *Manager) grantable(p Principal, c Capability) error {
+	switch {
+	case p.Kind == User || p.Kind == Game:
+		return fmt.Errorf("perm: %v needs no grants", p.Kind)
+	case c == Process && p.Kind == WorldPkg:
+		return fmt.Errorf("perm: process is never granted to a world package")
+	case CrossWorld(c) && p.Kind == WorldPkg:
+		return fmt.Errorf("perm: %s is never granted to a world package: %w", c, ErrWorldClientReach)
+	case c == SpeechListen && p.Kind == WorldPkg && p.Pushed:
+		return fmt.Errorf("perm: speech:listen is never granted to a package the game delivered")
+	case askEveryTime(c):
+		return fmt.Errorf("perm: %s is asked every time, never granted", c)
+	}
+	return nil
+}
+
+func (m *Manager) grant(k key, p Principal, c Capability, remember bool) error {
 	m.denied[k] = removeCap(m.denied[k], c)
 	for i, g := range m.grants[k] {
 		if g.Cap == c {
@@ -455,23 +584,34 @@ func (m *Manager) Grant(p Principal, c Capability, remember bool) error {
 	return nil
 }
 
-// Revoke removes a grant; the next call needing it asks again.
+// Revoke removes a grant: p's grant in its world, else its grant for every world where it is
+// active. The next call needing it asks again.
 func (m *Manager) Revoke(p Principal, c Capability) error {
 	k := m.keyFor(p, c)
-	gs := m.grants[k]
-	for i, g := range gs {
-		if g.Cap == c {
-			m.grants[k] = append(gs[:i:i], gs[i+1:]...)
-			return nil
+	keys := []key{k}
+	if k.world != "" && k.world != EveryWorld {
+		keys = append(keys, key{EveryWorld, k.subject, k.key})
+	}
+	for _, k := range keys {
+		gs := m.grants[k]
+		for i, g := range gs {
+			if g.Cap == c {
+				m.grants[k] = append(gs[:i:i], gs[i+1:]...)
+				return nil
+			}
 		}
 	}
 	return fmt.Errorf("perm: no grant %s for %s", c, p.ID)
 }
 
-// Grants lists p's grants in its world and its world-independent ones, sorted by capability.
+// Grants lists p's grants in its world, those for every world where it is active, and its
+// world-independent ones, sorted by capability.
 func (m *Manager) Grants(p Principal) []Grant {
 	var out []Grant
 	out = append(out, m.grants[key{p.World, p.ID, p.Hash}]...)
+	if p.World != "" && p.World != EveryWorld {
+		out = append(out, m.grants[key{EveryWorld, p.ID, p.Hash}]...)
+	}
 	if p.World != "" {
 		out = append(out, m.grants[key{"", p.ID, p.Hash}]...)
 	}
@@ -548,13 +688,47 @@ func (m *Manager) Remembered() []Grant {
 	return out
 }
 
-// Load adds remembered grants (from a file).
+// Load adds remembered grants (from a file). A Client capability granted in a world (or for
+// every world) can only be a world package's, which never has Client reach: it is dropped and
+// logged once (25 3.5; an extension's Client grants are kept with world ""). So is a remembered
+// session:connect:<host>, which is asked every time.
 func (m *Manager) Load(gs []Grant) {
 	for _, g := range gs {
+		if g.World != "" && CrossWorld(g.Cap) {
+			m.logOnce("perm: dropped the grant %s for %s in %s: a world package cannot reach the whole client", g.Cap, g.Subject, g.World)
+			continue
+		}
+		if askEveryTime(g.Cap) {
+			m.logOnce("perm: dropped the grant %s for %s: it is asked every time", g.Cap, g.Subject)
+			continue
+		}
 		k := key{g.World, g.Subject, g.Key}
 		g.Remember = true
 		m.grants[k] = append(m.grants[k], g)
 	}
+}
+
+// SetSpeechPackages sets speech_packages (allow | ask | deny): whether packages the user
+// installed may speak (speech:speak) without asking (D7). world "" is the global setting;
+// game-delivered packages always ask.
+func (m *Manager) SetSpeechPackages(world string, d Decision) {
+	if world == "" {
+		m.speakAll = d
+	} else {
+		m.speakWorld[world] = d
+	}
+}
+
+// ClearSpeechPackages removes a world's speech_packages override.
+func (m *Manager) ClearSpeechPackages(world string) { delete(m.speakWorld, world) }
+
+// SpeechPackages is speech_packages for world: its override, else the global setting (allow
+// unless changed).
+func (m *Manager) SpeechPackages(world string) Decision {
+	if d, ok := m.speakWorld[world]; ok {
+		return d
+	}
+	return m.speakAll
 }
 
 func removeCap(cs []Capability, c Capability) []Capability {
