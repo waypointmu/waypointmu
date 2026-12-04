@@ -84,6 +84,36 @@ Client's Package Manager and World manager.
   of its folder (1.4), its databases (16 3.3), its item-tree edits, its store and KV, its grants and
   its settings values.
 
+### 1.1a Auto-add rules (owner, 2026-12-04, D2)
+
+A package in the library may carry an **auto-add rule**, a setting on its library entry, so a
+package like a mapper does not have to be added world by world:
+
+| Rule | Effect |
+|---|---|
+| off (default) | added only where the user adds it |
+| all worlds | added to every world, existing and new |
+| game types `[cobramush, pennmush, ...]` | added to every world whose game type (26: the world's setting, or detection when it is Auto) is one of the listed kinds; a family (`mush`) matches all its kinds |
+
+- Each world gets its **own world-scoped activation**, confined to that world exactly as one added by
+  hand (no cross-world reach; a rule is a shortcut for adding, not a widening of scope).
+- **New worlds** get matching packages when created; a world whose game type is only known after
+  connecting gets them when detection settles (the activation is `waiting` until then and the world's
+  scripts load the package without a reconnect). A world whose type later changes away from the rule
+  keeps the package until the user removes it (no silent removal of a running package).
+- **Removing** an auto-added package from one world records an exclusion for that world, so the rule
+  never adds it there again; "Include again" clears it.
+- **Prompts.** Turning a rule on lists the worlds it will add the package to and asks once for the
+  install-time consent (world reach) for all of them; Outside grants still ask per world (or "every
+  world where it is active", D4).
+- **Manifest hint.** A manifest may suggest a rule (`"suggest_auto_add": {"game_types": ["mush"]}`);
+  the install dialog pre-fills it, unticked. Game-delivered packages never carry a rule.
+- Stored in `library.json` on the entry (`auto_add: {all: bool, game_types: [...], excluded:
+  [world...]}`); the World manager's Packages section shows such activations as "added by rule"
+  with "Remove from this world".
+- Commands: `/package autoadd <pkg> off|all|<type>[,<type>...]` (6.1).
+- The built-in `cmcp-0.2` is simply a package with the rule "all worlds".
+
 ### 1.2 States
 
 Library-level (the package, everywhere):
@@ -917,7 +947,7 @@ and the corpus unchanged.
 | # | Question | Decision |
 |---|---|---|
 | D1 | Library layout | **One verified copy per version, a writable view per world** (1.1, 1.4) |
-| D2 | "Active in every world" for world packages | **Asked again** (the owner found the question unclear). Until answered: activations are stored per world, the storage accepts a `*` key so the built-in `cmcp-0.2` keeps working, and no `-a` or "every world" control is shown to users |
+| D2 | "Active in every world" for world packages | **An auto-add rule per package**: off, all worlds, or by game type (CobraMUSH, PennMUSH, a family...), each world getting its own confined copy (1.1a) |
 | D3 | Adopting a game-delivered package elsewhere | **Yes, from the world/connection editor**: any library package may be added to any world, non-standard ones with a notice (2.3) |
 | D4 | Grants for a package active in several worlds | **Both**: per world (default in the prompt) and "every world where it is active" |
 | D5 | Mudlet packages world-only, or client-wide too | **Client-wide supported** for Mudlet packages that extend the whole client (1.6); game-delivered ones stay world-only |
