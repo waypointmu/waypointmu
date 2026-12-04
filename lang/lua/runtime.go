@@ -67,7 +67,9 @@ type Runtime struct {
 
 	dbg *DebugAgent // the debugger's agent (debug.go), nil when none
 
-	menus []menuRef // wpmu.ui.menu items scripts added (menu.go)
+	menus      []menuRef  // wpmu.ui.menu items scripts added (menu.go)
+	pkgWatches []pkgWatch // wpmu.pkg.settings.on handlers (pkgsettings.go)
+	pkgWatchN  int
 
 	// the execution context (context.go); nil without one
 	ctx      *core.Context
@@ -123,7 +125,8 @@ func (r *Runtime) teardown() {
 	}
 	r.timers = map[int]*timerRec{}
 	r.dropWaits(func(*coState) bool { return true })
-	r.removeMenus("") // menu.go: the functions they run are gone with the state
+	r.removeMenus("")      // menu.go: the functions they run are gone with the state
+	r.removePkgWatches("") // pkgsettings.go: likewise
 	r.rules = nil
 	r.dbs.closeAll() // db.go
 	if r.L != nil {
@@ -286,6 +289,7 @@ func (r *Runtime) Unload(name string) {
 	r.removeOwner(name)
 	r.closeUIOwned(name)
 	r.removeMenus(name)
+	r.removePkgWatches(name)
 	for _, e := range r.exts {
 		if ou, ok := e.(OwnerUnloader); ok {
 			ou.UnloadOwner(name)

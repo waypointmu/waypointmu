@@ -59,7 +59,7 @@ const (
 	PkgLibrary  = "library"  // the relay's library, with each entry's state in the session's world
 	PkgNeeds    = "needs"    // Name's runtime needs override (the world's, or Global every world's)
 	PkgGrants   = "grants"   // Name's grants in the world (every package's without Name)
-	PkgSettings = "settings" // not available yet (package settings)
+	PkgSettings = "settings" // Name's settings in the world (Global: client-wide), secrets masked
 	PkgScope    = "scope"    // Name's scope
 	PkgAutoAdd  = "autoadd"  // Name's auto-add rule
 
@@ -191,6 +191,8 @@ type PkgRes struct {
 	Grants  []string          `json:"grants,omitempty"`  // grants
 	Rule    *mpkg.AutoAddRule `json:"rule,omitempty"`    // autoadd: the rule
 	Scope   string            `json:"scope,omitempty"`   // scope: the scope
+
+	Settings *mpkg.SettingsView `json:"settings,omitempty"` // settings: schema and values, secrets masked
 }
 
 // PkgResMsg is pkg.res on the wire.

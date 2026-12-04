@@ -39,6 +39,34 @@ type PackageHost interface {
 
 var _ mpkg.Target = (*Layer)(nil)
 
+// PkgSettingsSource is the optional part of PackageHost behind wpmu.pkg.settings
+// (*mpkg.Manager implements it; docs/design/25 phase H).
+type PkgSettingsSource interface {
+	PackageSettings(world, owner string) (*mpkg.PackageSettings, bool)
+}
+
+var (
+	_ lua.PkgSettings     = (*mpkg.PackageSettings)(nil)
+	_ lua.PkgSettingsHost = (*Layer)(nil)
+)
+
+// PkgSettings implements lua.PkgSettingsHost: a package's own settings in the layer's world,
+// from the package manager.
+func (m *Layer) PkgSettings(world, owner string) (lua.PkgSettings, bool) {
+	src, ok := m.opts.Packages.(PkgSettingsSource)
+	if !ok {
+		return nil, false
+	}
+	if world == "" {
+		world = m.opts.World
+	}
+	ps, ok := src.PackageSettings(world, owner)
+	if !ok || ps == nil {
+		return nil, false
+	}
+	return ps, true
+}
+
 // Mudlet implements mpkg.Target: the layer runs when Mudlet's library loaded.
 func (m *Layer) Mudlet() bool { return m.ok() }
 

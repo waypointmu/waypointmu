@@ -767,6 +767,42 @@ per world (world packages) or globally, readable by the package (`wpmu.pkg.setti
 the user from this page or `/package settings`. A Mudlet package has no schema: the section says
 "This package keeps its settings itself" and links its Files.
 
+As built (phase H):
+
+- **Schema** (`pkg.SettingSpec`, `pkg/settings.go`): `{key, type, default, label, help, choices, min,
+  max, secret, perWorld}`; types `bool`, `int`, `number`, `string`, `choice` (alias `enum`) and
+  `colour` (alias `color`, stored `#rrggbb`). Keys start with a letter (letters, digits, `_ . -`, at
+  most 64, unique in any case); at most 64 settings, 100 choices each; `min`/`max` only on numbers;
+  a missing default is the type's zero (the first choice; the nearest bound when 0 is out of range).
+  The `.wpk` manifest carries it as `settings`; it is checked at install (`commitWPK`, both the
+  activating and the `-n` path) and a package whose schema fails is refused before anything is
+  written. The checked schema is kept on the library version (`LibVersion.settings`); an extension
+  whose version has none is read from its `extension.json` `settings`. `perWorld` matters to a
+  client-wide package only. `choices`/`perWorld` follow this section's spelling; `type: choice`
+  replaces the earlier `choice` list name.
+- **Storage** (`pkg/mpkg/settings.go`): only values that were set, beside the per-world data and
+  never in the library copy: `<data>/packages/<world>/data/<id>.settings.json` for a world package
+  (and a client-wide package's `perWorld` settings), `<data>/packages/global/<id>.settings.json` for a
+  client-wide package's own; mode 0600. A stored value a newer schema refuses reads as the default
+  and is kept. Uninstalling here removes the world's file with its data; `everywhere` removes every
+  world's and the global file unless `-k`.
+- **Engine API**: `Manager.Settings(world, id)` is the Settings section's data (`SettingsView`:
+  id, kind, scope, fields with schema, value in force, `isSet`, where it is kept; a Mudlet package
+  gets `note` "This package keeps its settings itself (its files)." and no fields); secrets are
+  masked there (no value, no default). `SetSetting` (a script's or JSON value), `SetSettingText` (as
+  typed), `ResetSettings`, `SettingValues` (secrets included: the package's own read) and
+  `OnSettingChange`. `Manager.PackageSettings(world, "pkg:<id>")` is the handle the bindings take.
+- **Scripts**: `wpmu.pkg.settings()` (all values), `.get(key)`, `.set(key, value)` (checked against
+  the schema), `.reset([key])`, `.schema()`, `.on(fn(key, value))` / `.off(id)` in Lua
+  (`lang/lua/pkgsettings.go`; the host or an extension implements `PkgSettingsHost`, and the Mudlet
+  layer does when its `Options.Packages` is the Manager) and JS (`lang/js/api_pkgsettings.go`,
+  `Options.PkgSettings`; core.APIVersion 15). The package is the script's own environment
+  (`pkg:<id>`) or, in Mudlet mode's shared environment, the running call's owner. Change handlers
+  run after the change on the loop (never inside it), for the user's changes and the package's own,
+  and stop when the package unloads. A secret is the package's to read.
+- **Mudlet packages** get no settings: no sidecar schema is defined (the section's note stands).
+- `/package settings` and ext.head's `settings` read: see 6.1 and 5.3.
+
 ### 5.2 The World manager's Packages section
 
 The World manager's editor (today: Name, Group, Host, Port, ... Notes) gains a **Packages** section
@@ -828,6 +864,10 @@ this computer, not on the relay.
   only **read** what the relay runs for a world (`pkg.req library` / `list`, shown read-only as
   "Runs on <relay>: manage it there"); every mutating `pkg.req` operation is refused with that
   message.
+  As built (phase H): `pkg.req settings` (Name; Session for a world, or `global`) answers `settings`,
+  the same `SettingsView` the Settings section draws: schema and values in force, secrets masked
+  (neither value nor default sent), so a secret never leaves the relay; a Mudlet package answers its
+  note. Setting a value over ext.head is not an operation.
 - **No pushing code to a relay.** Shipping script code from a display to run on the relay (a
   `wpmu.relay.code(...)` closure or similar) is **not provided**: it would make every display link
   a remote-code-execution channel into the machine holding all sessions. If unattended relay logic
@@ -899,16 +939,25 @@ managed on the relay, and `-r` is refused with a pointer there.
                                                  without an argument: its needs, auto-require list and
                                                  merged load position in the world
 /package grants [<pkg>] [-w <world>]   /   grant|revoke <pkg> [-w <world>] <capability>
-/package settings <pkg> [-w <world>] [<key>=<value> ...]
+/package settings <pkg> [-w <world> | -g] [<key> [<value>] | <key>=<value> ... | reset [<key> ...]]
 /package yes | no | here | everywhere            answer the question waiting in this world
 ```
 
 As built (phase D): `-e` of a library package not yet in the world shows the install prompt's
 warning for a Mudlet package and, for a package another world's game delivered, the adoption notice
 (D3) before adding it; `-g -e` asks the client-level prompt (7.2) once per package; `autoadd` lists
-the worlds it adds to now and asks once; `settings` says package settings are not available yet
-(phase H); `needs` stores the override (`{"mode": "mudlet"|"isolate", "lua": {module: impl}}`) for
+the worlds it adds to now and asks once; `settings` was a stub until phase H; `needs` stores the override (`{"mode": "mudlet"|"isolate", "lua": {module: impl}}`) for
 the resolver of phase G; `rollback` needs the earlier version still in the library and pins there.
+
+As built (phase H): `/package settings <pkg>` lists each declared setting with its value in force
+(`(default)` when none is stored), type, range or choices and label; `<key>` shows one value; `<key>
+<value>` or `<key>=<value> ...` sets (checked against the schema; the first refusal stops the
+rest); `reset [<key> ...]` puts values back to their defaults (a setting called `reset` is set with
+`reset=<value>`). A world package's values are the world's (`-w`, else the world typed in; none
+asks "which world?"); a client-wide package's are the client's, `-g` showing only those. A secret
+is listed and read as "(secret: set, not shown)" or "(secret: not set)", and setting one does not
+echo it (what was typed may still be in the input history). A Mudlet package answers that it keeps
+its settings itself; one with no schema, that it declares none. `/package info` lists the keys.
 
 Compatibility: today's `/package enable <name>` and `disable <name>` keep working and mean
 `-w <current> -e` and `-d`; `/package uninstall <name>` typed in a world where other worlds also

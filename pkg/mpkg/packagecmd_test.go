@@ -448,7 +448,7 @@ func TestPackageOrderNeedsPinSuspend(t *testing.T) {
 	if out := r.run("W", "grants b"); !strings.Contains(out, "no grants") {
 		t.Errorf("grants b: %s", out)
 	}
-	if out := r.run("W", "settings a"); !strings.Contains(out, "not available yet") {
+	if out := r.run("W", "settings a"); !strings.Contains(out, "keeps its settings itself") {
 		t.Errorf("settings: %s", out)
 	}
 	if out := r.run("W", "info a"); !strings.Contains(out, "scope:") || !strings.Contains(out, "in W:") || !strings.Contains(out, "grants:") {

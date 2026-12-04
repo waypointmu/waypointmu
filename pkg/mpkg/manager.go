@@ -138,6 +138,10 @@ type Manager struct {
 	extMigrated bool
 	failed      map[ActivationKey]error // the last load's error, per activation
 	verified    map[string]error        // id/version key -> the library copy's check, once per run
+
+	settings map[string]*settingsCache // settings.go: values files read, by path
+	watches  []settingWatch            // settings.go: OnSettingChange
+	watchN   int
 }
 
 // NewManager makes a Manager.
@@ -1019,7 +1023,7 @@ func (m *Manager) Uninstall(world, name string, done Done) {
 	}
 	// the world's data goes with it (25 1.3, D8 "here only"); the library copy stays while another
 	// world or activation uses it (dropActivation); a linked package's folder is the player's
-	dirs := []string{rec.Data}
+	dirs := []string{rec.Data, m.settingsPath(world, rec.Name)} // its settings values there go too
 	if rec.legacy != "" {
 		dirs = append(dirs, rec.legacy)
 	}

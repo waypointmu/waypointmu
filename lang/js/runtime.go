@@ -105,6 +105,10 @@ type Options struct {
 	// client-level extension (ui:client). Nil: a world package's go to its world's window manager
 	// with the policy's default, and extensions have no app menus.
 	MenuTarget func(world string, p perm.Principal) (wm.MenuTarget, bool)
+	// PkgSettings is a package's own settings in a world (wpmu.pkg.settings, 25 phase H): the
+	// client's package manager (pkg/mpkg Manager.PackageSettings with "pkg:"+p.ID, or p.ID).
+	// Nil: wpmu.pkg.settings throws "not available".
+	PkgSettings func(world string, p perm.Principal) (PkgSettings, bool)
 }
 
 // Runtimes is the JS binding: one runtime per world, one realm per package (decision C5). It is
