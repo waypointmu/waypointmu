@@ -76,6 +76,26 @@ Esc Esc always brings you back to the game's input line, and a line starting wit
 
 The prompt in the console shows where a line goes (`lua@mygame›`); the game's input line at the bottom dims while the tools have the focus.
 
+## Debugging
+
+Every script runs in an *execution context*: `tf` (all of TF), `user` (your own global Lua and JavaScript) and `world:<name>` (a world's packages). The Sources panel lists them with their state, the chosen context's scripts, your breakpoints, a paused script's stack and watches, and the source with a gutter: `●` a breakpoint, `◆` a logpoint, `▶` where a script is paused. In the panel, Enter picks a context, script or frame; `b` toggles a breakpoint on the selected line; `c` continue, `n` next line, `s` step into, `o` step out; `x` stops the script; `t` traces calls into the game window.
+
+| Command | Does |
+|---|---|
+| `/devtools contexts` | the contexts and whether they are idle, running or paused |
+| `/devtools scripts [ctx]` | the scripts a breakpoint can name (`lua:…`, `js:…`, `tf:macro/<name>`) |
+| `/devtools break <script>:<line> [if <cond>]` | a breakpoint; for a TF macro the number is its statement (`tf:macro/heal:2`) |
+| `/devtools break -m <macro>`, `-c <command>`, `-f <function>` | break on a TF macro, every run of a TF command, or a Lua function by name |
+| `/devtools log <target> <message>` | a logpoint: prints the message instead of stopping; `{expr}` in Lua and JS, `%var` and `%{expr}` in TF |
+| `/devtools breaks`, `/devtools unbreak [id]` | list; remove (all without an id) |
+| `/devtools cont`, `step`, `next`, `out` | go on from a pause |
+| `/devtools stop [ctx]` | end a paused script; Ctrl-\ stops a script that is running and holding the client |
+| `/devtools trace on [kinds]`, `/devtools trace off` | trace TF macros and commands, Lua and JavaScript calls (`tf.macro,tf.command,lua.call,js.call,engine.call`) |
+
+For now a breakpoint stops only a Lua script, and only where it could `wait()`: not inside `pcall`, an iterator or a function the client calls back. Elsewhere, and always in TF and JavaScript, it prints `[would pause]` with the values it would have shown. While a Lua script is paused the rest of the world goes on. A JavaScript breakpoint restarts its package to take effect.
+
+A WaypointMU Client attached to this wpmu can debug its worlds remotely when you allow it: `/set devtools_remote=admin` lets heads paired as admin, `operator` operators too; `off` (the default) nobody.
+
 ## Details
 
 * Nothing is recorded until the tools are open, so they cost nothing when closed. `/devtools record on` records from now on even while they are closed (so a connection's first negotiation is kept); `/devtools record off` goes back to recording only while they are open. The protocol inspector keeps the last 20,000 entries.
