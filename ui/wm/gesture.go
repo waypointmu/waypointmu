@@ -62,8 +62,8 @@ func (w *WM) HitTest(head string, x, y float64) ([]Hit, error) {
 		hit.Nodes = w.nodesAt(win, h, b, x, y)
 		if len(hit.Nodes) > 0 {
 			hit.Node = hit.Nodes[0]
-			if name, ok := strings.CutPrefix(string(hit.Node), "e:"); ok {
-				hit.Element = name
+			if w.els != nil {
+				hit.Element, _ = w.els.nodeElement(hit.Window, hit.Node)
 			}
 		}
 		if p.Spec.Role == "layer" {
@@ -199,13 +199,13 @@ func (e *Elements) At(owner ui.Owner, head string, px, py float64) ([]string, er
 	var out []string
 	for _, hit := range hits {
 		for _, n := range hit.Nodes {
-			name, ok := strings.CutPrefix(string(n), "e:")
+			name, ok := e.nodeElement(hit.Window, n)
 			if el := e.els[name]; ok && el != nil && e.w.mayTouch(owner, el.Owner) {
 				out = append(out, name)
 			}
 		}
 		// a window element after its contents
-		if name, ok := strings.CutPrefix(hit.Window, "el:"); ok && e.els[name] != nil && e.w.mayTouch(owner, e.els[name].Owner) {
+		if name, ok := e.windowElement(hit.Window); ok && e.w.mayTouch(owner, e.els[name].Owner) {
 			out = append(out, name)
 		}
 	}

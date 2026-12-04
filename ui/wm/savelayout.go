@@ -71,13 +71,13 @@ func (e *Elements) Snapshot(owner ui.Owner, names []string) (SavedLayout, error)
 	out := SavedLayout{Version: 1, Elements: map[string]SavedElement{}}
 	if names == nil {
 		for n, el := range e.els {
-			if el.Owner == owner {
+			if el.Owner == owner && el.Provider == "" {
 				names = append(names, n)
 			}
 		}
 	}
 	for _, n := range names {
-		el, err := e.el(owner, n)
+		el, err := e.native(owner, n)
 		if err != nil {
 			return SavedLayout{}, err
 		}
@@ -142,6 +142,9 @@ func (e *Elements) Restore(owner ui.Owner, l SavedLayout, create bool) ([]string
 			}
 			if !e.w.mayTouch(owner, el.Owner) {
 				return ErrNotYours
+			}
+			if el.Provider != "" {
+				continue
 			}
 			props := map[string]ui.Value{}
 			for _, p := range layoutProps {

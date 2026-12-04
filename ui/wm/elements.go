@@ -40,6 +40,9 @@ type Element struct {
 	spec   *KindSpec
 	seq    int
 	fields map[string]FieldInfo // shared custom fields (fields.go)
+	// Provider is the model that holds it when that is not the window model ("mudlet": a
+	// window of Mudlet's registry, provided.go); its props come from there.
+	Provider string
 }
 
 // ElementEvent is what subscribers hear: an element's own event (click, submit, select, menu
@@ -65,18 +68,19 @@ type elSub struct {
 
 // Elements is a world's element registry. Get it with WM.Elements.
 type Elements struct {
-	w       *WM
-	els     map[string]*Element
-	roots   []string
-	seq, z  int
-	counts  map[string]int // auto names per kind
-	subs    map[int]*elSub
-	subN    int
-	depth   int
-	pending []ElementEvent
-	dirty   bool
-	rs      renderState
-	saveFor map[ui.Owner]bool // owners whose autoSave elements changed since the last render
+	w         *WM
+	els       map[string]*Element
+	roots     []string
+	seq, z    int
+	counts    map[string]int // auto names per kind
+	subs      map[int]*elSub
+	subN      int
+	depth     int
+	pending   []ElementEvent
+	dirty     bool
+	rs        renderState
+	saveFor   map[ui.Owner]bool // owners whose autoSave elements changed since the last render
+	providers map[string]Provider
 }
 
 // Elements returns the world's element registry, made on first use.
@@ -154,7 +158,7 @@ func (e *Elements) Create(owner ui.Owner, kind, name, parent string, props map[s
 		if k.Window {
 			return nil, fmt.Errorf("wm: a %s is a window of its own and has no parent", k.Name)
 		}
-		p, err := e.el(owner, parent)
+		p, err := e.native(owner, parent)
 		if err != nil {
 			return nil, err
 		}
@@ -192,7 +196,7 @@ func (e *Elements) Create(owner ui.Owner, kind, name, parent string, props map[s
 func (e *Elements) count(owner ui.Owner) int {
 	n := 0
 	for _, el := range e.els {
-		if el.Owner == owner {
+		if el.Owner == owner && el.Provider == "" {
 			n++
 		}
 	}
@@ -210,7 +214,9 @@ func (e *Elements) Set(owner ui.Owner, name string, props map[string]ui.Value) e
 	checked := map[string]ui.Value{}
 	fields := map[string]ui.Value{}
 	for pn, v := range props {
-		if _, ok := el.spec.Prop(pn); !ok {
+		if _, ok := el.spec.Prop(pn); ok && el.Provider != "" {
+			return fmt.Errorf("%w (%q is a %s)", ErrProvided, name, el.Kind)
+		} else if !ok {
 			if err := checkFieldName(el, pn); err != nil {
 				return err
 			}
@@ -292,6 +298,9 @@ func (e *Elements) Prop(owner ui.Owner, name, prop string) (ui.Value, error) {
 }
 
 func (e *Elements) value(el *Element, prop string) ui.Value {
+	if el.Provider != "" {
+		return e.providedProps(el)[prop]
+	}
 	if c, ok := computed[el.Kind]; ok {
 		if v, ok := c(el, prop); ok {
 			return v
@@ -314,6 +323,9 @@ func (e *Elements) Props(owner ui.Owner, name string) (map[string]ui.Value, erro
 }
 
 func (e *Elements) allProps(el *Element) map[string]ui.Value {
+	if el.Provider != "" {
+		return cloneProps(e.providedProps(el))
+	}
 	out := map[string]ui.Value{}
 	for _, p := range commonElementProps {
 		if v := e.value(el, p.Name); v != nil {
@@ -334,7 +346,7 @@ var computed = map[string]func(el *Element, prop string) (ui.Value, bool){}
 // Delete removes an element and everything in it. Subscribers hear "delete" first, children
 // before their parents.
 func (e *Elements) Delete(owner ui.Owner, name string) error {
-	el, err := e.el(owner, name)
+	el, err := e.native(owner, name)
 	if err != nil {
 		return err
 	}
@@ -367,7 +379,7 @@ func (e *Elements) remove(el *Element) {
 func (e *Elements) DeleteOwner(owner ui.Owner) {
 	var names []string
 	for n, el := range e.els {
-		if el.Owner == owner {
+		if el.Owner == owner && el.Provider == "" {
 			names = append(names, n)
 		}
 	}
@@ -387,7 +399,7 @@ func (e *Elements) DeleteOwner(owner ui.Owner) {
 // Move puts an element in another container (parent "" the main area) at index (-1 the end), or
 // reorders it within its own.
 func (e *Elements) Move(owner ui.Owner, name, parent string, index int) error {
-	el, err := e.el(owner, name)
+	el, err := e.native(owner, name)
 	if err != nil {
 		return err
 	}
@@ -395,7 +407,7 @@ func (e *Elements) Move(owner ui.Owner, name, parent string, index int) error {
 		if el.spec.Window {
 			return fmt.Errorf("wm: a %s is a window of its own and has no parent", el.Kind)
 		}
-		p, err := e.el(owner, parent)
+		p, err := e.native(owner, parent)
 		if err != nil {
 			return err
 		}
@@ -437,7 +449,7 @@ func (e *Elements) Raise(owner ui.Owner, name string) error { return e.restack(o
 func (e *Elements) Lower(owner ui.Owner, name string) error { return e.restack(owner, name, false) }
 
 func (e *Elements) restack(owner ui.Owner, name string, up bool) error {
-	el, err := e.el(owner, name)
+	el, err := e.native(owner, name)
 	if err != nil {
 		return err
 	}

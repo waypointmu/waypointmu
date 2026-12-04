@@ -50,6 +50,9 @@ func (e *Elements) render() {
 	mains := map[ui.Owner][]*ui.Node{}
 	var owners []ui.Owner
 	for _, el := range e.byZ(e.roots) {
+		if el.Provider != "" {
+			continue // drawn by the model that holds it
+		}
 		if el.spec.Window {
 			id := elWinID(el.Name)
 			want[id] = true
@@ -473,6 +476,9 @@ func (e *Elements) Layout(owner ui.Owner, name, head string) (Geometry, error) {
 }
 
 func (e *Elements) geometry(el *Element, h *HeadInfo) Geometry {
+	if el.Provider != "" {
+		return e.providedGeometry(el, h)
+	}
 	g := Geometry{Head: h.ID}
 	r := el
 	for r.Parent != "" {

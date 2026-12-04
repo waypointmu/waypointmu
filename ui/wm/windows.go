@@ -82,7 +82,7 @@ func (e *Elements) AdjustableMenu(el *Element) []ui.Value {
 // join its tab group), untab, minimise, restore, lock, unlock, lockStyle (arg the style), raise,
 // lower, close (hides it; the user's close does the same).
 func (e *Elements) Window(owner ui.Owner, name, op string, arg ui.Value) error {
-	el, err := e.el(owner, name)
+	el, err := e.native(owner, name)
 	if err != nil {
 		return err
 	}
