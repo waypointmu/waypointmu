@@ -24,16 +24,19 @@ func (m *Layer) labelNamed(name string) *mwin {
 	return nil
 }
 
-// labelActsAsButton is TLabelModel::actsAsButton: forced by setLabelAccessibleRole, else a label
-// with a click callback that does not pass clicks through.
+// labelActsAsButton is TLabelModel::actsAsButton: never a label that passes clicks through;
+// else forced by setLabelAccessibleRole, else a label with a click or release callback.
 func (w *mwin) labelActsAsButton() bool {
+	if w.clickthrough {
+		return false
+	}
 	switch w.accRole {
 	case "button":
 		return true
 	case "text":
 		return false
 	}
-	return w.cbs["click"] != nil && !w.clickthrough
+	return w.cbs["click"] != nil || w.cbs["release"] != nil
 }
 
 func (m *Layer) installWindows5() {
@@ -107,9 +110,9 @@ func (m *Layer) installWindows5() {
 		switch {
 		case w.labelActsAsButton():
 			role = "button"
-		case w.movie:
+		case w.mov != nil && w.mov.shown:
 			role = "animation"
-		case w.image != "":
+		case w.raster != nil || w.svg != nil:
 			role = "graphic"
 		}
 		L.Push(glua.LString(role))
@@ -238,25 +241,34 @@ func (m *Layer) installWindows5() {
 	// ------------------------------------------------------------ scrolling by lines
 }
 
-// colorByName looks a name up in color_table (Mudlet's colour names, the ANSI ones included).
+// colorByName looks a name up in color_table (Mudlet's colour names, the ANSI ones included)
+// as TLuaInterpreterUI.cpp's colorFromColorTable does: the name lower-cased and without its
+// underscores against every key lower-cased, so "Alice_Blue" finds "AliceBlue".
 func (m *Layer) colorByName(name string) (qss.Color, bool) {
 	ct, ok := m.env.RawGetString("color_table").(*glua.LTable)
 	if !ok {
 		return qss.Color{}, false
 	}
-	t, ok := ct.RawGetString(name).(*glua.LTable)
-	if !ok {
-		return qss.Color{}, false
-	}
-	var v [3]uint8
-	for i := range v {
-		n, ok := t.RawGetInt(i + 1).(glua.LNumber)
-		if !ok || n < 0 || n > 255 {
-			return qss.Color{}, false
+	wanted := strings.ReplaceAll(strings.ToLower(name), "_", "")
+	var found qss.Color
+	ok = false
+	ct.ForEach(func(k, v glua.LValue) {
+		ks, isStr := k.(glua.LString)
+		t, isTab := v.(*glua.LTable)
+		if ok || !isStr || !isTab || strings.ToLower(string(ks)) != wanted {
+			return
 		}
-		v[i] = uint8(n)
-	}
-	return qss.Color{R: v[0], G: v[1], B: v[2], A: 255}, true
+		var c [3]uint8
+		for i := range c {
+			n, isNum := t.RawGetInt(i + 1).(glua.LNumber)
+			if !isNum {
+				return
+			}
+			c[i] = uint8(max(0, min(255, int(n))))
+		}
+		found, ok = qss.Color{R: c[0], G: c[1], B: c[2], A: 255}, true
+	})
+	return found, ok
 }
 
 // checkString is checkStringArg: a string (or a number, as Lua converts it), else Mudlet's

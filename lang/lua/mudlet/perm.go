@@ -852,8 +852,9 @@ func (m *Layer) installProfile() {
 		unit("keys", itemtree.KindKey)
 		unit("scripts", itemtree.KindScript)
 		g := L.NewTable()
-		g.RawSetString("total", glua.LNumber(0))
-		g.RawSetString("active", glua.LNumber(0))
+		gifTotal, gifActive := m.gifStats() // the labels' movies (labelimg.go)
+		g.RawSetString("total", glua.LNumber(gifTotal))
+		g.RawSetString("active", glua.LNumber(gifActive))
 		out.RawSetString("gifs", g)
 		L.Push(out)
 		return 1

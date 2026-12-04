@@ -52,6 +52,9 @@ type Options struct {
 	// Home is the world's Mudlet file area, seen by scripts as /profile (io, lfs, os.remove,
 	// table.save). Nil: file calls fail with an error.
 	Home vfs.FS
+	// Resources are Mudlet's built-in resources, what a script names ":/icons/mudlet.png" and
+	// the like (label images, cursors, getImageSize), read-only. Nil: such paths name nothing.
+	Resources vfs.FS
 	// Profile is what getProfileName returns (default: World).
 	Profile string
 	// BufferLines is how many lines the main console keeps for getLines and the cursor
@@ -271,6 +274,12 @@ func (m *Layer) Install(r *lua.Runtime) error {
 	m.installSystem()
 	m.installWindows()
 	m.installWindows5()
+	m.installLabelImages()
+	m.installLabelFns()
+	m.installWindowBg()
+	m.installUserWindows()
+	m.installToolbars()
+	m.installBorders()
 	m.installConfig()    // config.go
 	m.installCmdLines()  // cmdline.go
 	m.installEnvColors() // envcolors.go

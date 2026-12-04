@@ -187,7 +187,7 @@ func (m *Layer) syncWindow(id string, spec wm.WindowSpec, root *ui.Node) {
 func (m *Layer) layerNode(parent string, main bool) *ui.Node {
 	n := &ui.Node{ID: "layer", Widget: "layer", Layout: ui.Layout{Dir: "abs"}, Props: map[string]ui.Value{}}
 	if main {
-		b := m.ws.borders
+		b := m.Borders()
 		if b != [4]int{} {
 			n.Props["inset"] = map[string]ui.Value{"top": float64(b[0]), "right": float64(b[1]), "bottom": float64(b[2]), "left": float64(b[3])}
 			if m.ws.borderCol.A > 0 {
@@ -266,7 +266,7 @@ func (m *Layer) nodeOf(w *mwin) *ui.Node {
 			valign = "middle" // QLabel centres text vertically
 		}
 		n.Props["valign"] = valign
-		if img := w.image; img != "" {
+		if img := w.shownImage(); img != "" {
 			n.Props["image"] = img
 		} else if st.Image != "" {
 			n.Props["image"] = st.Image
@@ -411,13 +411,6 @@ func sameRun(a, b qss.Run) bool {
 	eq := func(x, y *qss.Color) bool { return (x == nil && y == nil) || (x != nil && y != nil && *x == *y) }
 	return eq(a.Fg, b.Fg) && eq(a.Bg, b.Bg) && a.Bold == b.Bold && a.Italic == b.Italic && a.Under == b.Under &&
 		a.Strike == b.Strike && a.Link == b.Link
-}
-
-// setLabelText is echo(label, text): the label shows the text as Qt rich text.
-func (m *Layer) setLabelText(w *mwin, html string) {
-	w.html = html
-	w.rich = qss.ParseHTML(html)
-	m.markDirty()
 }
 
 // UIEvent delivers a widget event from the window manager to the Mudlet window it belongs to

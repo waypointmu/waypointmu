@@ -115,11 +115,12 @@ local function runIt(b, child)
     end)
     __inTest = false
   end
+  -- busted runs a test's finally() callbacks as the test ends, before the after_each blocks
+  for _, f in ipairs(finals) do pcall(f) end
   for _, f in ipairs(chain(b, "after_each", false)) do
     local aok, aerr = xpcall(f, trace)
     if ok and not aok then ok, err = aok, aerr end
   end
-  for _, f in ipairs(finals) do pcall(f) end
   snap:revert()
   if isPending then record(name, "pending")
   elseif ok then record(name, "pass") else record(name, "fail", err) end

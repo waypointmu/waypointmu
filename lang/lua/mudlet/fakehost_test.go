@@ -163,7 +163,13 @@ func newTestLayerWith(t testing.TB, testMode bool, layer func(o *Options, home s
 	rt := lua.New(h, lo)
 	h.sess.rt = rt
 	t.Cleanup(rt.Close)
-	o := Options{World: "w", Dir: testLib, Home: home, TestMode: testMode, Pump: h.advance}
+	// Mudlet's built-in resources (":/icons/mudlet.png"): a copy of the few the specs name
+	res, err := vfs.NewDir(filepath.Join("testdata", "resources"), vfs.Options{ReadOnly: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = res.Close() })
+	o := Options{World: "w", Dir: testLib, Home: home, Resources: res, TestMode: testMode, Pump: h.advance}
 	if layer != nil {
 		layer(&o, homeDir)
 	}

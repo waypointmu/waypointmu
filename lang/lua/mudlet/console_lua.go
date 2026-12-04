@@ -18,7 +18,10 @@ import (
 // starts with the main console's wrap and indents. A trim raises sysBufferShrinkEvent.
 func (m *Layer) newConsole(name, kind string) *console {
 	c := newConsole(name, m.opts.BufferLines)
-	c.now = func() int64 { return m.r.Clock().Now().UnixMilli() } // the runtime's clock, as os.time reads
+	if m.r != nil {
+		clock := m.r.Clock()
+		c.now = func() int64 { return clock.Now().UnixMilli() } // the runtime's clock (core.Clock), never time.Now
+	}
 	switch kind {
 	case "":
 		c.wrap = 100
@@ -39,7 +42,24 @@ func (m *Layer) newConsole(name, kind string) *console {
 			m.raise(m.world(), "sysBufferShrinkEvent", glua.LString(event), glua.LNumber(n))
 		}
 	}
+	if kind == kMini || kind == kUser {
+		c.onAppend = func(lines int) { m.overflowCheck(name, lines) }
+	}
 	return c
+}
+
+// overflowCheck is TConsole::handleLinesOverflowEvent: a miniconsole or user window that may
+// not scroll raises sysWindowOverflowEvent(name, lines past its bottom) once its lines outgrow
+// its rows.
+func (m *Layer) overflowCheck(name string, lines int) {
+	w := m.win(name)
+	if w == nil || w.scrolling || !m.ok() {
+		return
+	}
+	_, ch := m.fontMetrics(w.fontSize, w.font)
+	if spare := w.h/max(ch, 1) - lines; spare < 0 {
+		m.raise(m.world(), "sysWindowOverflowEvent", glua.LString(name), glua.LNumber(-spare))
+	}
 }
 
 // noWrap is TBuffer's own wrap width (99999999), what a console has until it is given one.

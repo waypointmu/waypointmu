@@ -97,6 +97,8 @@ type console struct {
 	passGone bool
 	// onShrink is told how many lines a trim took from the top (sysBufferShrinkEvent).
 	onShrink func(n int)
+	// onAppend is told the line count after every append (TBuffer's linesAppended).
+	onAppend func(lines int)
 	// now is the clock line arrival times come from.
 	now func() int64
 }
@@ -131,7 +133,7 @@ func (c *console) nowMs() int64 {
 	if c.now != nil {
 		return c.now()
 	}
-	return time.Now().UnixMilli()
+	return 0 // a console made outside a layer (unit tests) has no clock
 }
 
 // setBufferSize is TBuffer::setBufferSize: at least 100 lines; a batch as big as the limit
@@ -308,6 +310,9 @@ func (c *console) appendCells(cells []cell) {
 	c.appendLine(cells)
 	c.wrapAfterAppend(lastBefore, lenBefore)
 	c.trim()
+	if c.onAppend != nil {
+		c.onAppend(len(c.lines))
+	}
 }
 
 func (c *console) wrapAfterAppend(lastBefore, lenBefore int) {
@@ -339,6 +344,9 @@ func (c *console) appendFormatted(cells []cell) {
 	c.appendEmptyLine()
 	c.wrapAfterAppend(lastBefore, lenBefore)
 	c.trim()
+	if c.onAppend != nil {
+		c.onAppend(len(c.lines))
+	}
 }
 
 // endPos is TBuffer::getEndPos: the last line and its last character.
