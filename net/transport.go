@@ -27,10 +27,11 @@ type TCP struct{ Timeout time.Duration }
 
 func (TCP) Name() string { return "tcp" }
 
-// Dial connects.
+// Dial connects to host (a name or a literal address): every address a name resolves to is
+// tried, raced as RFC 8305 says (dialer.go), within Timeout (0: none). When none connects the
+// error is a *DialError listing each attempt; a DialTrace on ctx (WithDialTrace) follows them.
 func (t TCP) Dial(ctx context.Context, host, port string) (net.Conn, error) {
-	d := net.Dialer{Timeout: t.Timeout, KeepAlive: 30 * time.Second}
-	return d.DialContext(ctx, "tcp", net.JoinHostPort(host, port))
+	return dialHost(ctx, host, port, t.Timeout)
 }
 
 // TLS is TCP wrapped in TLS. With Check set, the certificate policy is the check's
@@ -47,7 +48,9 @@ type TLS struct {
 
 func (TLS) Name() string { return "tls" }
 
-// Dial connects and handshakes. The session is made with the vendored,
+// Dial connects as TCP does (every address of host, raced; a DialTrace on ctx follows them),
+// then handshakes with the server name: ServerName, else host, never the address that
+// answered, so SNI and the certificate check (and a per-world pin) are against the name. The session is made with the vendored,
 // migratable crypto/tls (internal/net/tlsmigrate) so that it can be handed to
 // a new process by /restart; a tls.Config it cannot express falls back to the
 // standard library (such a session works but cannot be carried).
@@ -69,8 +72,7 @@ func (t TLS) Dial(ctx context.Context, host, port string) (net.Conn, error) {
 	} else {
 		cfg.InsecureSkipVerify = !t.Verify //nolint:gosec // user-selected
 	}
-	d := &net.Dialer{Timeout: t.Timeout, KeepAlive: 30 * time.Second}
-	raw, err := d.DialContext(ctx, "tcp", net.JoinHostPort(host, port))
+	raw, err := dialHost(ctx, host, port, t.Timeout)
 	if err != nil {
 		return nil, err
 	}
