@@ -3,6 +3,7 @@
 package mudlet
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/itsnotyoutoday/waypointmu/perm"
@@ -75,5 +76,20 @@ func TestAddonCommandPermission(t *testing.T) {
 	pending(false)
 	if len(m.commandSet().List()) != 1 {
 		t.Error("a refused command stayed")
+	}
+}
+
+// TestAddonCommandsWorldMenus (25 3.4, 3.6): addCommand's items belong to the world (shown only
+// while it is in front); a key another command holds is refused naming it, as in Mudlet.
+func TestAddonCommandsWorldMenus(t *testing.T) {
+	rt, m, _ := newTestLayer(t)
+	run(t, rt, m, `id = addCommand{name = "Show map", menuPath = "Map", shortcut = "Ctrl+Alt+M"}
+		t1, t1msg = addCommand{name = "Thief", shortcut = "Ctrl+Alt+M"}`)
+	c, _ := m.commandSet().Get(1)
+	if c.World != "w" || c.Package != "test" || !c.Menu {
+		t.Fatalf("command: %+v", c)
+	}
+	if eval(t, rt, m, "t1").String() != "nil" || !strings.Contains(eval(t, rt, m, "t1msg").String(), `"Show map"`) {
+		t.Errorf("clash: %v %v", eval(t, rt, m, "t1"), eval(t, rt, m, "t1msg"))
 	}
 }

@@ -455,6 +455,21 @@ that world is the selected tab and hides them when another tab is selected.
   world menus are its `menu` surface with the owner's world recorded, plus the top-level request.
   Front ends draw Tools > <world> from the focused world's set. wpmu (no menu bar) lists them in the
   command palette under the world and package, and in `/commands`.
+- **Built (phase I, engine).** `wm.Command` carries `World` (stamped by the world's set),
+  `Top` and `Separator`; `wm.CommandSet.Append` checks reserved titles (`wm.ReservedMenuTitles`),
+  a top menu owned by another package, and shortcuts (a clash, including a prefix of a key
+  sequence, drops the shortcut with a notice); `Update`, `Remove` and `SetShortcut` check the owner;
+  `AddAsked` is the shared ask flow. `wm.Menus` (one per client) holds the app-wide set and every
+  world's (`Attach`), the world in front (`SetFocus`), the app's shortcuts (`SetAppShortcuts`),
+  key bindings (`Bound`), the package order and "label world menus", and gives front ends
+  `Model()` (app menus, Tools > <world> per package, the world's top menus, the toolbar),
+  `Palette(q)`, `Shortcut(keys)` and `Run(world, id)`; its changed callback fires on every change
+  and focus change. Bindings: `wpmu.ui.menu` in Lua (`lua.MenuHost`) and JS
+  (`Options.MenuTarget`), Mudlet `addCommand` (the world's set). Mudlet's `removeCommand` and the
+  setters keep Mudlet's shared model inside the world (3.1; Mudlet's specs rely on it), and a key
+  another command of the world holds is refused outright as Mudlet does; append-only holds toward
+  the app's and other worlds' items, which no Mudlet function names. Drawing them in the GUI and
+  wpmu's palette belong to their repositories.
 
 ---
 
