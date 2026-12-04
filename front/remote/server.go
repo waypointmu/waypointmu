@@ -126,6 +126,10 @@ func (r *Head) Deliver(batch []head.Message) error {
 				}
 				frame = PanelsMsg{V: proto.Version, T: TPanels, Panels: p}
 			}
+		case PkgChanged:
+			if r.Has(FeatPkg) {
+				frame = PkgChangedMsg{V: proto.Version, T: TPkgChanged, PkgChanged: p}
+			}
 		case media.Cue:
 			// only to a head that agreed media and whose display plays sound
 			if r.Has(FeatMedia) && r.sound.Load() {
@@ -202,9 +206,13 @@ type Server struct {
 
 	// Name is the head's name for people: the device's name by default.
 	Name func(p wire.Peer) string
+	// Pkg serves the pkg feature (package management for the engine's worlds); nil: the feature
+	// is not offered.
+	Pkg *PkgHost
 
-	mu    sync.Mutex
-	peers map[uint64]*Head
+	mu      sync.Mutex
+	peers   map[uint64]*Head
+	uploads map[uint64]map[string]*pkgUpload // peer -> pkg.put uploads
 }
 
 // HeadID is the hub id of a peer's head: its connection id (05: "7").
@@ -232,6 +240,9 @@ func (s *Server) served() []string {
 	}
 	if s.Debug == nil || s.Debug() == nil { // no debugger, or the host's devtools_remote is off
 		f = slices.DeleteFunc(slices.Clone(f), func(x string) bool { return x == FeatDevtools })
+	}
+	if s.Pkg == nil { // no package host: package management is not offered
+		f = slices.DeleteFunc(slices.Clone(f), func(x string) bool { return x == FeatPkg })
 	}
 	return f
 }
@@ -288,20 +299,35 @@ func (s *Server) Left(p wire.Peer, reason string) {
 	s.mu.Lock()
 	r := s.peers[p.ID()]
 	delete(s.peers, p.ID())
+	delete(s.uploads, p.ID())
 	s.mu.Unlock()
 	s.devtoolsLeft(p)
 	if r == nil {
 		return
 	}
-	s.Post(func() { s.Hub().Detach(r.id, reason) })
+	s.Post(func() {
+		if s.Pkg != nil {
+			s.Pkg.Gone(r.id) // its open consent questions are declined
+		}
+		s.Hub().Detach(r.id, reason)
+	})
 }
 
 // Handle serves one ext.head frame from p (from HandleExt, on p's reader goroutine). handled is
-// false for frames that are not ext.head's, or when p did not agree the extension.
+// false for frames that are not ext.head's, or when p did not agree the extension. Frames that
+// are answered (pkg.req, pkg.put) need their request id: HandleReq.
 func (s *Server) Handle(p wire.Peer, t string, raw []byte) (handled bool, err error) {
+	return s.HandleReq(p, t, "", raw)
+}
+
+// HandleReq is Handle with the frame's request id (wire.ExtBackend.HandleExt's reqID).
+func (s *Server) HandleReq(p wire.Peer, t, reqID string, raw []byte) (handled bool, err error) {
 	r := s.Head(p)
 	if r == nil {
 		return false, nil
+	}
+	if ok, err := s.handlePkg(r, p, t, reqID, raw); ok {
+		return true, err
 	}
 	switch t {
 	case TDevtoolsCmd:

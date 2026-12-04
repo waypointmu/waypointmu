@@ -112,7 +112,7 @@ func (m *Manager) installRelease(q Request, wr *wpkRelease, done Done) {
 					Title: fmt.Sprintf("Install %q %s from the WaypointMU registry in %s?", a.Name, wr.rel.Version, q.World),
 					Lines: []string{"Signed by: " + wr.signer + " (checked against the registry)", "Source: " + wr.rel.URL,
 						"sha256: " + wr.rel.SHA256 + " (matches the signed release)", "Holds: " + describe(a)}}
-				m.asker().Confirm(c, func(yes bool) {
+				m.askerFor(q.Asker).Confirm(c, func(yes bool) {
 					if !yes {
 						done.call("", fmt.Errorf("not installed: %s was declined", a.Name))
 						return

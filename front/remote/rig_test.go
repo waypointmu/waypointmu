@@ -197,7 +197,7 @@ func (e *engine) WelcomeExt(p wire.Peer) (map[string]any, []string) {
 	return nil, nil
 }
 func (e *engine) HandleExt(p wire.Peer, t, reqID string, raw []byte) (bool, error) {
-	return e.srv.Handle(p, t, raw)
+	return e.srv.HandleReq(p, t, reqID, raw)
 }
 
 // ---- the SWP server ----

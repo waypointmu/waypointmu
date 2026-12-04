@@ -81,6 +81,12 @@ type Options struct {
 	Output func(world, text string)
 	// PushPolicy is a world's setting for packages a game offers (default Never).
 	PushPolicy func(world string) perm.PushPolicy
+	// MudletMode is asked to make a world run Mudlet mode when a Mudlet package is installed,
+	// linked or enabled in it while its Lua runs native: the client restarts the world's Lua state
+	// in Mudlet mode (whose layer loads the world's enabled packages, Attach) unless the player
+	// chose native Lua for that world. It reports whether the world runs Mudlet mode now. nil: the
+	// package waits until the player turns Mudlet mode on.
+	MudletMode func(world string) bool
 	// Registry: the WaypointMU registry for .wpk packages (defaults: pkg's).
 	RegistryURL  string
 	RegistryKeys []pkg.Key
@@ -123,6 +129,15 @@ func (m *Manager) logf(world, format string, a ...any) {
 }
 
 func (m *Manager) asker() Asker {
+	return m.askerFor(nil)
+}
+
+// askerFor is a request's own asker (a display on another machine that asked for the install),
+// else the manager's.
+func (m *Manager) askerFor(a Asker) Asker {
+	if a != nil {
+		return a
+	}
 	if m.o.Asker != nil {
 		return m.o.Asker
 	}
@@ -154,6 +169,30 @@ func (m *Manager) Get(world, name string) (Record, bool) {
 		return *r, true
 	}
 	return Record{}, false
+}
+
+// WantsMudlet reports whether a world has a Mudlet package installed (enabled or not): its Lua
+// runs Mudlet mode unless the player chose native for it (Options.MudletMode, and the clients'
+// lua_mode default).
+func (m *Manager) WantsMudlet(world string) bool {
+	for _, r := range m.index(world).Packages {
+		if r.Kind == KindMudlet {
+			return true
+		}
+	}
+	return false
+}
+
+// toMudlet asks the client to run world's Lua in Mudlet mode (Options.MudletMode) when t does not
+// run it, and returns the world's target afterwards.
+func (m *Manager) toMudlet(world string, t Target) Target {
+	if t != nil && t.Mudlet() || m.o.MudletMode == nil {
+		return t
+	}
+	if !m.o.MudletMode(world) {
+		return t
+	}
+	return m.target(world)
 }
 
 func (m *Manager) target(world string) Target {
@@ -255,6 +294,9 @@ type Request struct {
 	// Version and SHA256 pin a game's offer.
 	Version string
 	SHA256  string
+	// Asker asks this request's consent instead of the manager's (a display attached from
+	// another machine asked for the install, so the question goes to that display).
+	Asker Asker
 }
 
 // Install installs a package from a repository name, a file or a URL. Mudlet packages are shown
@@ -483,7 +525,7 @@ func (m *Manager) installArchive(q Request, source string, b blob, a *Archive, d
 	if old != nil {
 		c.Lines = append(c.Lines, fmt.Sprintf("Replaces the installed version %s", nz(old.Version, "(unknown)")))
 	}
-	m.asker().Confirm(c, func(yes bool) {
+	m.askerFor(q.Asker).Confirm(c, func(yes bool) {
 		if !yes {
 			if q.Origin == OriginGame {
 				ix.Declined = append(ix.Declined, q.Arg+"\x00"+q.Version)
@@ -566,13 +608,22 @@ func (m *Manager) commitMudlet(q Request, source string, b blob, a *Archive, don
 		if old != nil {
 			rec.Grants, rec.Origin = old.Grants, nz(map[bool]string{true: old.Origin}[q.Origin == "update"], q.Origin)
 		}
-		ix.put(rec)
-		if err := m.save(world); err != nil {
-			m.logf(world, "%% packages: saving the list: %v", err)
-		}
 		msg := fmt.Sprintf("%% Installed the Mudlet package %s%s in %s (%s).", a.Name, verText(ver), world, describe(a))
 		if a.ConfigErr != nil {
 			msg += fmt.Sprintf(" Its config.lua could not be read (%v), so it is installed under its file's name.", a.ConfigErr)
+		}
+		// listed (disabled) first, so the world's Lua dialect follows it; a Mudlet layer that
+		// starts now loads the other enabled packages (Attach) and this one runs as installed below
+		rec.Enabled = false
+		ix.put(rec)
+		if t == nil || !t.Mudlet() {
+			if t = m.toMudlet(world, t); t != nil && t.Mudlet() {
+				msg += fmt.Sprintf(" %s now runs Mudlet mode (lua_mode=mudlet) for it.", world)
+			}
+		}
+		rec.Enabled = true
+		if err := m.save(world); err != nil {
+			m.logf(world, "%% packages: saving the list: %v", err)
 		}
 		if t == nil || !t.Mudlet() {
 			_ = os.RemoveAll(backup)
@@ -653,7 +704,10 @@ func (m *Manager) Link(world, p string, done Done) {
 		// the world's runtime first: one that starts now loads the packages already listed
 		// (Attach), and must not load this one too before LoadMudlet runs it as installed
 		t := m.target(world)
+		rec.Enabled = false
 		ix.put(rec)
+		t = m.toMudlet(world, t)
+		rec.Enabled = true
 		if err := m.save(world); err != nil {
 			m.logf(world, "%% packages: saving the list: %v", err)
 		}
@@ -703,6 +757,14 @@ func (m *Manager) Enable(world, name string) (string, error) {
 	t := m.target(world)
 	if r.Enabled && m.isLoaded(world, r.Name) {
 		return fmt.Sprintf("%% %s is enabled and running.", r.Name), nil
+	}
+	if r.Kind == KindMudlet {
+		// a Mudlet layer that starts now loads the world's enabled packages (Attach), so this one
+		// is enabled only after it, and loaded below
+		wasOn := r.Enabled
+		r.Enabled = false
+		t = m.toMudlet(world, t)
+		r.Enabled = wasOn
 	}
 	r.Enabled = true
 	if err := m.save(world); err != nil {

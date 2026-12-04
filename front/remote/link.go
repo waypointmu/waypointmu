@@ -526,6 +526,9 @@ func (l *Link) sessionState(c *wire.Client, s proto.SessionInfo) {
 
 // ext decodes an ext.head frame into the payload an in-process head is posted.
 func (l *Link) ext(c *wire.Client, e wire.Ext) {
+	if l.pkgExt(e) {
+		return
+	}
 	switch e.T {
 	case TModelSnapshot:
 		var m ModelSnapshotMsg
