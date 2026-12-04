@@ -58,6 +58,7 @@ Dependencies only point down. The core never imports a language or a front end, 
 | 21-package-corpus.md | The Mudlet package corpus: real packages installed, loaded and played; what breaks |
 | 22-common-presentation-format.md | One presentation source for GUI and terminal: cairn layout files, frame ops, the Studio's real TUI preview |
 | 23-persistent-scrollback.md | Persistent scrollback: every world's lines as objects in SQLite (zstd), surviving /restart, re-attach, crash and restart |
+| 24-world-lanes.md | World lanes (design study): a main thread for TF and global code, one lane per world for its session and world-scoped packages; the line pipeline, one-way sync, measurement gate |
 
 ## Names
 
