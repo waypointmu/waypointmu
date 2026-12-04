@@ -15,10 +15,10 @@ import (
 	"testing"
 	"time"
 
+	glua "github.com/itsnotyoutoday/gopher-lua"
 	"github.com/itsnotyoutoday/waypointmu/core"
 	"github.com/itsnotyoutoday/waypointmu/lang/lua"
 	"github.com/itsnotyoutoday/waypointmu/pkg/mpkg"
-	glua "github.com/yuin/gopher-lua"
 )
 
 var update = flag.Bool("update", false, "rewrite the golden files (spec results, the inventory doc)")

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	glua "github.com/yuin/gopher-lua"
+	glua "github.com/itsnotyoutoday/gopher-lua"
 )
 
 // callCtx describes the call currently executing in the VM.

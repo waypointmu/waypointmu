@@ -10,8 +10,8 @@ import (
 	"strconv"
 	"strings"
 
+	glua "github.com/itsnotyoutoday/gopher-lua"
 	"github.com/itsnotyoutoday/waypointmu/world"
-	glua "github.com/yuin/gopher-lua"
 )
 
 // getConfig and setConfig (TLuaInterpreter::getConfig / setConfig) over the world's settings

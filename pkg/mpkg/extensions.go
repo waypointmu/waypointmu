@@ -289,3 +289,45 @@ func ExtensionsCommand(s *ExtSwitches, h ExtHost, world, args string, out func(s
 		out(ExtensionsUsage)
 	}
 }
+
+// ExtManifest is what the clients read of an extension's extension.json: its description and the
+// permissions it declares (06 "Permissions"; ui:focus among them, 19 §5.3).
+type ExtManifest struct {
+	ID          string   `json:"id"`
+	Version     string   `json:"version"`
+	Kind        string   `json:"kind"`
+	Title       string   `json:"title"`
+	Summary     string   `json:"summary"`
+	Permissions []string `json:"permissions"`
+}
+
+// Declares reports whether the manifest lists permission c (say "ui:focus").
+func (m ExtManifest) Declares(c string) bool {
+	for _, p := range m.Permissions {
+		if strings.TrimSpace(p) == c {
+			return true
+		}
+	}
+	return false
+}
+
+// ReadExtManifest reads extension.json in dir or, for a waypointmu-libs checkout's <id>/files,
+// in its parent. An installed release has one only when the library ships extension.json among
+// its files (the .wpk's own manifest.json is not kept); without one it declares nothing, so it
+// cannot take the focus.
+func ReadExtManifest(dir string) (ExtManifest, bool) {
+	var m ExtManifest
+	if dir == "" {
+		return m, false
+	}
+	for _, d := range []string{dir, filepath.Dir(dir)} {
+		b, err := os.ReadFile(filepath.Join(d, "extension.json"))
+		if err != nil {
+			continue
+		}
+		if json.Unmarshal(b, &m) == nil {
+			return m, true
+		}
+	}
+	return m, false
+}

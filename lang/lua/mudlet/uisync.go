@@ -9,11 +9,11 @@ import (
 	"strconv"
 	"strings"
 
+	glua "github.com/itsnotyoutoday/gopher-lua"
 	"github.com/itsnotyoutoday/waypointmu/lang/lua"
 	"github.com/itsnotyoutoday/waypointmu/ui"
 	"github.com/itsnotyoutoday/waypointmu/ui/qss"
 	"github.com/itsnotyoutoday/waypointmu/ui/wm"
-	glua "github.com/yuin/gopher-lua"
 )
 
 // How Mudlet's windows reach the window manager (docs/design/14 "UI"):
@@ -77,6 +77,7 @@ func (m *Layer) SyncUI() {
 	}
 	if m.us.wm != w {
 		m.us = uiSync{wm: w, trees: map[string]string{}, last: map[string]map[string]string{}, order: map[string][]string{}}
+		m.mergeLayoutFile(w) // layout.go
 	}
 	want := map[string]bool{}
 	// the main layer, when anything is on it or borders are set

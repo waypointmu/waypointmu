@@ -206,8 +206,13 @@ func (l *Ledger) Update(fn func(root map[string]any)) error {
 }
 
 // lock takes state.json.lock, waiting up to LockWait; a lock older than LockStale is removed.
-func (l *Ledger) lock() (func(), error) {
-	lp := l.path + ".lock"
+func (l *Ledger) lock() (func(), error) { return LockFile(l.path) }
+
+// LockFile takes path+".lock" the way the ledger does (other files written by both clients, such
+// as panel-layouts/<world>.json, use it): it waits up to LockWait and removes a lock older than
+// LockStale. Call the returned function to release it.
+func LockFile(path string) (func(), error) {
+	lp := path + ".lock"
 	if err := os.MkdirAll(filepath.Dir(lp), 0o755); err != nil {
 		return nil, err
 	}

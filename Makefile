@@ -10,7 +10,7 @@ WASM_CLEAN := $(shell awk '$$1=="clean"{print $$2}' $(WASMLIST))
 WASM_STUB  := $(shell awk '$$1=="stub"{print $$2}' $(WASMLIST))
 WASM_STUBTAGS := wpmu_nojs,wpmu_nodb
 
-.PHONY: all build test race vet wasmcheck
+.PHONY: all build test race vet wasmcheck corpus
 
 all: build vet test
 
@@ -37,3 +37,10 @@ wasmcheck:
 	GOOS=js GOARCH=wasm go vet -tags $(WASM_STUBTAGS) $(WASM_STUB)
 	go test -run 'TestWasmClean' ./internal/archtest
 	@echo "wasmcheck: ok"
+
+# corpus: real Mudlet packages installed, loaded and played against (docs/design/21-package-corpus.md).
+# Downloads the list in lang/lua/mudlet/testdata/corpus/packages.json once into a cache outside the
+# repository (MUDLET_CORPUS_CACHE, default <user cache>/waypointmu/mudlet-corpus); results.md,
+# results.json and logs/ go to MUDLET_CORPUS_OUT (default the cache). MUDLET_CORPUS=a,b runs some.
+corpus:
+	go test -tags corpus -run TestCorpus -count=1 -v -timeout 60m ./lang/lua/mudlet

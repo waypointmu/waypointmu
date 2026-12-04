@@ -125,6 +125,7 @@ type Hub struct {
 	logs     []LogEntry
 	sessions map[string]*SessionTap
 	evals    map[string]Evaluator
+	onLog    func(LogEntry) // the diagnostics log's sink (SetLogSink)
 }
 
 // NewHub creates a hub.
@@ -265,8 +266,24 @@ func (h *Hub) Log(e LogEntry) {
 	e.Seq = h.seq
 	h.logs = appendCapped(h.logs, e, h.o.Entries)
 	views := h.viewList()
+	sink := h.onLog
 	h.mu.Unlock()
+	if sink != nil {
+		sink(e)
+	}
 	h.deliver(views, []Msg{{T: "log", Log: &e}})
+}
+
+// SetLogSink hands every Console entry to fn as well (nil: none): the clients' diagnostics log
+// (waypointmu/diaglog) keeps script errors and warnings, with their stacks, on disk. fn is called
+// on the logging goroutine, after the entry is in the ring.
+func (h *Hub) SetLogSink(fn func(LogEntry)) {
+	if h == nil {
+		return
+	}
+	h.mu.Lock()
+	h.onLog = fn
+	h.mu.Unlock()
 }
 
 func appendCapped[T any](s []T, v T, max int) []T {

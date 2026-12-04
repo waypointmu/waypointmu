@@ -2,7 +2,7 @@
 
 package mudlet
 
-import glua "github.com/yuin/gopher-lua"
+import glua "github.com/itsnotyoutoday/gopher-lua"
 
 // Lua's debug reflection functions behind the Scripting setting lua_debug_reflection ("Allow Lua
 // debug and reflection functions"; core.ScriptLimits.LuaDebugReflection: off by default, global

@@ -8,9 +8,9 @@ import (
 	"strconv"
 	"strings"
 
+	glua "github.com/itsnotyoutoday/gopher-lua"
 	"github.com/itsnotyoutoday/waypointmu/ui"
 	"github.com/itsnotyoutoday/waypointmu/ui/qss"
-	glua "github.com/yuin/gopher-lua"
 )
 
 // Mudlet's windows (phase 2, docs/design/14-mudlet-functions.md "UI"): miniconsoles, labels, user
@@ -505,6 +505,8 @@ func (m *Layer) installWindows() {
 		}
 		if L.GetTop() < 2 || L.ToBool(2) || L.Get(2) == glua.LNil {
 			m.restorePlace(w) // where saveWindowLayout last saw it
+		} else {
+			m.dropProfileEntry(name) // layout.go
 		}
 		return pushTrue(L)
 	})
@@ -1412,6 +1414,7 @@ func (m *Layer) installWindows() {
 		return 1
 	})
 	m.fn("saveWindowLayout", func(L *glua.LState) int {
+		m.saveToProfiles() // layout.go
 		if err := m.saveLayout(); err != nil {
 			L.Push(glua.LFalse)
 			L.Push(glua.LString(err.Error()))

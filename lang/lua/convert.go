@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
+	glua "github.com/itsnotyoutoday/gopher-lua"
 	"github.com/itsnotyoutoday/waypointmu/swp/proto"
-	glua "github.com/yuin/gopher-lua"
 )
 
 const maxConvDepth = 32

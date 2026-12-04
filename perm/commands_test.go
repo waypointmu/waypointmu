@@ -47,3 +47,33 @@ func TestCommandDecision(t *testing.T) {
 		t.Error("a denied package is not asked again this session")
 	}
 }
+
+func TestFocusDecision(t *testing.T) {
+	m := NewManager(Options{Asker: &fixedAsker{a: AllowOnce}})
+	ext := Principal{Kind: Extension, ID: "maps", World: "w"}
+	if ScopeUser.FocusDefault() != Allow || ScopeInstalled.FocusDefault() != Ask || ScopeWorld.FocusDefault() != Deny {
+		t.Error("focus defaults")
+	}
+	if ScopeInstalled.FocusSetting() != "focus_installed" {
+		t.Error(ScopeInstalled.FocusSetting())
+	}
+	if m.FocusDecision(Principal{Kind: Game, World: "w"}, Allow, true) != Deny ||
+		m.FocusDecision(Principal{Kind: WorldPkg, ID: "p", World: "w", Pushed: true}, Allow, true) != Deny {
+		t.Error("the game and what it delivered never take the focus")
+	}
+	if m.FocusDecision(ext, Allow, false) != Deny {
+		t.Error("undeclared in the manifest: deny")
+	}
+	if m.FocusDecision(ext, Allow, true) != Allow || m.FocusDecision(Principal{Kind: User}, Allow, false) != Allow {
+		t.Error("allow")
+	}
+	var got bool
+	m.RequestFocus(ext, Ask, true, "", func(ok bool) { got = ok })
+	if !got || m.FocusDecision(ext, Ask, true) != Allow {
+		t.Error("an allowed-once answer holds for the session")
+	}
+	m.SetScriptsOff("w", true)
+	if m.FocusDecision(ext, Allow, true) != Deny {
+		t.Error("scripts off: deny")
+	}
+}

@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	glua "github.com/yuin/gopher-lua"
+	glua "github.com/itsnotyoutoday/gopher-lua"
 
 	"github.com/itsnotyoutoday/waypointmu/devtools"
 )

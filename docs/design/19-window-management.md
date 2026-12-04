@@ -1,7 +1,8 @@
 # Window and panel management
 
-Status: design 2026-12-03 (owner: "really spec it out" before more is built). Nothing new here is
-built yet; "Gaps and plan" lists what exists. The owner revises afterwards.
+Status: design 2026-12-03 (owner: "really spec it out" before more is built); the open decisions
+were settled with the proposed defaults the same day (section 11.3), and implementation is under
+way phase by phase (section 11.4 records what has landed). The owner revises afterwards.
 
 This document says how panels are placed, sized, focused, opened, closed, saved and restored in
 both front ends: wpmu (terminal) and the WaypointMU Client (GUI). It covers panels the user opens
@@ -64,7 +65,7 @@ Head area
 
 | Anchor | Guarantee |
 |---|---|
-| World output | always visible somewhere: never closed, hidden, covered fully or reflowed below a floor. Hard floor (the user can reach it): 20 columns × 3 rows (`ui/wm` today). **Game floor** (proposals and Mudlet borders stop here): the larger of 40 columns or 50% of the width, and the larger of 8 rows or 40% of the height |
+| World output | always visible somewhere: never closed, hidden, covered fully or reflowed below a floor. Hard floor (the user can reach it): 20 columns × 3 rows (`ui/wm` today). **Game floor** (proposals and Mudlet borders stop here): 40 columns and 8 rows (decision 8; settings `ui_game_floor_cols`, `ui_game_floor_rows`) |
 | World input | the bottom bar, full width, always the world's. A panel with its own input draws its own input line inside the panel (section 2.4) |
 | Number 1 | the world is always place 1 in the ring and in the badges |
 
@@ -202,10 +203,26 @@ cancel gives focus back to the world (DevTools' current behaviour).
 | Click in the output | focus to the world |
 | Wheel | scrolls the panel under the pointer; no focus change |
 | Drag (GUI) | dock edges resize; a title drags to a drop zone (edge, slot, tab, float) |
-| Drag (wpmu, mouse reported) | dock dividers resize; no re-docking by drag (use window mode) |
+| Drag (wpmu, mouse reported) | any resizable edge resizes; a title drags to move or re-dock (2.7) |
 
 wpmu asks the terminal for mouse reports only while a panel is shown (`%cmcp_mouse off` turns it
 off, as today).
+
+### 2.7 Resizing and moving with the mouse (owner addition)
+
+| Action | Effect |
+|---|---|
+| Hover over a resizable edge | dock dividers (between the output and a dock, and between slots sharing a side) and every edge and corner of a float highlight in the theme's accent role. In wpmu this needs motion reports (`1003`, any-event): `mouse=auto` asks for them only while panels or popups are on screen and keeps clicks-only otherwise |
+| Pointer shape | where the terminal supports it (kitty, foot, WezTerm, xterm: OSC 22) the pointer becomes the resize arrows (`ew-resize`, `ns-resize`, the corner ones); elsewhere the highlight alone shows it. The GUI uses CSS cursors |
+| Drag an edge | live preview; the hint bar shows the size (`38 cols · 42%`); the hard floor, the game floor and budget, and `min` hold throughout |
+| Double-click a divider | reset that edge to its default depth (the proposal, or 25%) |
+| Esc during a drag | cancel: the layout before the drag comes back exactly |
+| Release | keep: saved like a keyboard resize (the panel is pinned, the profile auto-saves) |
+| Drag a float's title | moves the float |
+| Drag a docked panel's title | re-docks it: drop targets highlight at each edge and a centre "float" target (the mouse form of window mode's `l` `r` `u` `d` `f`); releasing elsewhere cancels |
+
+Hit testing gives corners priority over edges (a corner is the 1-cell square where two edges meet;
+in the GUI a 6 px square), and a dock divider over the panel's body.
 
 ## 3. Opening, closing and attention
 
@@ -384,6 +401,15 @@ Permissions (06 names; new ones marked):
 | `ui:workspace` | full-screen workspaces (exists) | ask | manifest | implicit |
 | `ui:client`, `ui:all` | client chrome; other packages' elements (exist) | never | manifest | implicit |
 
+`ui:focus` as built: an extension's `extension.json` must list it (`mpkg.ReadExtManifest`; a
+release installed from the registry has one only when the library ships `extension.json` among its
+files), and then a setting per scope decides, as for addon commands: `focus_user` (the user's own
+scripts, default `allow`) and `focus_installed` (installed extensions, default `ask`), each
+`allow` | `ask` | `deny`. `ask` goes through the permission prompt (once, always, or no for this
+session) and meanwhile flags the panel for attention; it takes the focus when allowed. Game
+packages, packages a game delivered and the game itself never take the focus, whatever the
+settings say (`perm.FocusDecision`, `wm.Options.FocusPolicy`, `wm.PermFocus`).
+
 ### 5.4 Limits and rates
 
 | Limit | Default (setting) | On breach |
@@ -444,7 +470,16 @@ On Windows: `%APPDATA%\WaypointMU\state.json` and `...\layouts\`. A world's file
 | `saveWindowLayout()` | writes the Mudlet user windows' current placements (as the head shows them) into the active profile (keys `mudlet/<name>`, for the calling head's front end); returns true |
 | `loadWindowLayout()` | re-applies those entries |
 | `openUserWindow(name, restoreLayout)` | the profile entry is used unless `restoreLayout` is false |
-| existing `<data>/mudlet/<world>/window-layout.json` (14) | read once and merged into the profile, then left alone |
+| existing `<data>/mudlet/<world>/window-layout.json` (14) | its docked windows are merged into a head's profile that has no entry for them when the layer first meets the window manager |
+
+As built (`lang/lua/mudlet/layout.go`): `saveWindowLayout()` records each open user window on every
+head through the player's own operations (`UserPlace` dock and depth, or float), so each client
+saves it the way it saves the player's moves; the keys are the windows' panel keys
+(`mudlet/mudlet:<name>`). The file is still written: it stays Mudlet's own record of what a
+profile cannot hold (whether a window shows, the toolbars, the model's pixel sizes), and a head
+without a profile entry falls back to it. `loadWindowLayout()` re-reads the file and then brings
+the model in line with the first head's profile; `openUserWindow(name, false)` drops the window's
+profile entries.
 
 ## 7. Commands and API
 
@@ -670,8 +705,8 @@ show the first few times (default up to 3 times, or until dismissed) and are dis
 `/hints dismiss` or by using the feature they teach (the service sees the command run); dismissed
 ids are kept in `state.json` (`hints.dismissed`) per front end and cleared by `/hints reset`.
 
-**`auto`.** With `%hints=auto` (default) the bar appears when there is something above the
-`windows/world` level to say, or when more than one place is open; with `on` it always shows the
+**`auto`.** With `%hints=auto` (default) the bar appears only while a panel or a mode is open
+(11.3, decision 11): something above the `windows/world` level to say; with `on` it always shows the
 best hint (possibly the generic one); with `off` nothing shows, and only `/hints` brings it back.
 
 **Scripts and packages.** One API in every language:
@@ -772,18 +807,50 @@ motion (04 rule 6) makes docking and float moves instant.
 
 Phases 1–3 make wpmu complete; 6 can start after 1.
 
-### 11.3 Open decisions for the owner
+### 11.3 Decisions (settled 2026-12-03 with the proposed defaults)
 
-1. Default game placement policy: `allow` (proposed) or `ask`.
-2. Tab keys: `^X t` / `^X T` (proposed), since TF owns `^X [` and `^X ]`.
-3. Window-mode digits: 10%..90% depth (as built) or nine saved layout presets.
-4. Storage: `state.json` + `panel-layouts/<world>.json` (proposed) or everything in `state.json`.
-5. Corners: side docks full height (proposed) or top/bottom full width.
-6. Esc Esc timing: the built half-second window; is the lone-Esc delay acceptable for TF users who use Esc as Meta?
-7. Window mode `Tab` to switch the target panel, and `t` to join a tab group: keep these additions?
-8. Game budget: 40% width / 33% height and the 40-column / 8-row game floor.
-9. gtf `/panel` layouts: migrate onto `ui/wm` (proposed, phase 8) or retire.
-10. Hints: a separate short `hints.md` once both front ends implement it (proposed), and the one-time hint count (3 showings, proposed).
+1. Default game placement policy: **`allow`** (per world `ui_place` = `allow` | `ask` | `deny`).
+2. Tab keys: **`^X t` / `^X T`** (TF owns `^X [` and `^X ]`).
+3. Window-mode digits: **10%..90% depth**; saved layouts get their own command (`/winnav layout`).
+4. Storage: **`state.json` plus `~/.wpmu/panel-layouts/<world>.json`**.
+5. Corners: **side docks run full height** (`corners: "ends"` per profile flips it).
+6. Esc Esc: **the half-second wait on a lone Esc is accepted**.
+7. Window mode: **keep `Tab`** (arrange the next panel) **and `t`** (join the neighbouring tab group).
+8. Game budget: **40% of the width, 33% of the height; game floor 40 columns or 8 rows**; both
+   adjustable in settings (`ui_game_width`, `ui_game_height`, `ui_game_floor_cols`,
+   `ui_game_floor_rows`). This replaces 1.3's "larger of 40 columns or 50%" wording.
+9. gtf `/panel` layouts: **migrate onto `ui/wm`** (keep the command and file format).
+10. Hints: **their own short doc later** (`hints.md`); one-time hints are **shown 3 times**.
+11. wpmu's `auto` hint bar: **shown only while a panel or a mode is open** (a dock, a float, DevTools,
+    window mode, a picker); with only the world on screen it hides and gives its row back, even
+    when the service has a world-level hint. `/hints on` shows it always. Kept as built
+    (decided 2026-12-03); 8.4's "hides itself when only the world is open" is this rule.
+
+### 11.4 What has landed
+
+| Phase | Where | State |
+|---|---|---|
+| Engine model | waypointmu `ui/wm` (`place.go`: the edge/slot/tab tree, profiles, proposals and pinning, game budget and floor, per-package dock cap, small-head collapses, `Resolve`; `ring.go`: the ring, badges, directional focus, attention with its rate limits; `panels.go`: panel keys, per-head profiles, `UserPlace`, owner hide/show, `requestShow`, `ui:focus` (games never), `Panels()`; `profiles.go`: `panel-layouts/<world>.json` with per-front writes under the ledger's lock, export, validated import, the 90-day drop), `hints` (the service of 8.5), `wpmu.hints` and `wpmu.ui.panels()` in JS and Lua (API version 8) | landed |
+| Placements carry edge and tabs | waypointmu v0.0.55 (`Placement.Edge`, `Placement.Tabs`) | landed |
+| wpmu | DevTools and gtf `/panel` layouts placed by one resolver (`wmhost.go`; gtf panels are proposals from `-dock`/`-w`/`-h`, two on one edge now share it as slots); one ring; `/winnav` gains `open`, `hide`, `show`, `tab`, `untab`, `reset`, `attention`, `set`, `layout ...` and a panel argument; window mode on any panel (`t`, `Tab`); `^X t` `^X T` `^X a`; the hint bar and `/hints`; one profile per world shared by wpmu's panels and the world's WM (`ui_place` policy, `ui_game_*` budget settings); mouse resize and move (2.7); the emoji picker and the shortcode list take clicks. v0.0.3-beta10 | landed |
+| WaypointMU Client | the world's panels in the ring (game panels skipped by next/prev), grouped by edge with tab strips and title buttons (dock, float, hide), window mode on a panel (moves apply on Enter), the GUI profile in `panel-layouts/` (`PanelPlace`), the hint strip and View > Show Hints, the shortcode popup ranked by the engine's `emoji.Suggest` | landed |
+| cairn-tf | `^X t`, `^X T`, `^X a` in `cairn-kbbind.tf`; Go has the same fallbacks. cairn-tf 0.1.1 (signed release; wpmu's libNeeds `^0.1.1`) | landed |
+| TF hooks | `PANEL_FOCUS <panel> <previous>`, `PANEL_OPEN <panel> <by>`, `PANEL_CLOSE <panel> <by>`, `PANEL_ATTENTION <panel> <level>` (gtfparser v0.0.17, optional events off in compat mode; wpmu raises them, help `lang-hooks`). wpmu v0.0.3-beta11 | landed |
+| wpmu panel menu and badges | `^X m` / `/winnav menu [panel]`: a menu bar for any panel (its own menu first, then Panel, Arrange, Layout, View with hidden and pending panels); display-only panels get dimmed numbers that open their menu. wpmu v0.0.3-beta11 | landed |
+| Mudlet layouts (6.3) | `saveWindowLayout` / `loadWindowLayout` / `openUserWindow(name, false)` on the head profiles; the old file's docks merged. waypointmu v0.0.56 | landed |
+| `ui:focus` (5.3) | from `extension.json`, gated by `focus_user` / `focus_installed` (allow, ask, deny); games never. waypointmu v0.0.56; wpmu (no prompt yet: ask answers no) and the WaypointMU Client wire `wm.PermFocus` | landed |
+| wpmu `auto` hint bar | only while a panel or mode is open (11.3, decision 11) | landed, decided |
+| WaypointMU Client, second round | docks around the output (sides full height) and floats as free boxes; dividers and float edges drag in pixels (saved as cells or fractions; Esc cancels, double-click resets an edge to 25%); title drags with drop targets (each edge, centre to float, another title to join its tabs); Pop Out for any panel (a second window on the model stream, closing it docks the panel again); attention marks (`•` `◆`, urgent in the alert colour) and `^X a`; `ui_place` in Preferences > Security > Game panels, pending panels listed with Show, Always for this package (`uiPlaceAllow` on the saved world) and Not now; `^X m` on world panels; hint settings in `state.json` (`gui.hints`); script-made placements saved like the player's | landed |
+
+### 11.5 Still to do
+
+| Item | Notes |
+|---|---|
+| Remote heads (ext.head `wm`, section 9) | pending, out of scope for now: old peers get the proposal-only arrangement, as specified |
+| GUI | a panel's own menu in `^X m` (the layout does not carry a window's `menu`); Layout save/load/export/import in the GUI menu (only Reset This Panel today); "Not now" lasts the run only; native macOS Window-menu items for Pop Out and Attention |
+| wpmu | `requestFocus()` deferral while typing; a permission prompt (ask answers no today, for `ui:focus` as for other capabilities); the WaypointMU Client does not raise the `PANEL_*` hooks |
+| Help | the WaypointMU Client's own help topic for the window model (the shared "Moving between panels" covers both) |
+| `hints.md` | its own short document (decision 10), once categories settle |
 
 ## Appendix A: `^X` keys and who else uses them
 

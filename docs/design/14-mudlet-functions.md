@@ -183,7 +183,10 @@ untouched. Found while running the specs; each has a test.
 |---|---|---|
 | `for k, v in next, t do` may start from a stale control value and end at once | the missing list entries are nil | `lua.Load` pads a generic for's list with nil (all Lua loading in lang/lua) |
 | numeric `for` with a numeric-string bound errors | FORPREP converts it | `lua.Load` wraps non-constant bounds as `(e + 0)` |
-| a `string.gmatch` iterator called directly needs its state | a closure | Mudlet env's `string.gmatch` returns a closure |
+| a `string.gmatch` iterator called directly needs its state | a closure | Lua 5.1's matcher (below) returns a closure |
+| no frontier pattern (`%f[set]`; Geyser.Gauge reads its margins with it); compile-time errors for an unclosed capture | 5.1's lstrlib matcher | `lang/lua/lpattern.go`: a port of 5.1's `match` for `find`, `match`, `gmatch`, `gsub` (numbers as `gsub` replacements too), installed in the Mudlet env |
+| `tonumber(nil, 16)` answers nil | raises (string expected) | Mudlet env's `tonumber` |
+| `x = A and B`, x an existing local, A falsy and not a plain local or comparison, leaves x unchanged (a miscompile: Glu, ThresholdUI, Highlighter, Chatter) | x becomes A | fixed in the compiler: our fork `github.com/itsnotyoutoday/gopher-lua` v1.1.3 (the jump that ends an and/or expression stores its operand; a jump to the next operand no longer writes the target early); offered upstream |
 | `string.format("%x", "255")` formats the string | converts it | Mudlet env's `string.format` converts numeric strings |
 | `loadstring(s)` names the chunk `=(loadstring)` | the source itself | Mudlet env's `loadstring` |
 | `debug.traceback` adds its own frame, another layout | one line per level from the caller | Mudlet env's `debug.traceback` |

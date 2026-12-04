@@ -5,7 +5,7 @@ package mudlet
 import (
 	"strings"
 
-	glua "github.com/yuin/gopher-lua"
+	glua "github.com/itsnotyoutoday/gopher-lua"
 )
 
 // PrioritySetter is the optional part of PackageHost that keeps a module's priority

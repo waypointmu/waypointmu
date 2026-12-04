@@ -7,8 +7,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	glua "github.com/itsnotyoutoday/gopher-lua"
 	"github.com/itsnotyoutoday/waypointmu/lang/lua"
-	glua "github.com/yuin/gopher-lua"
 )
 
 // utf8: luautf8 (Mudlet's "lua-utf8" module). Its pattern functions (find, match, gmatch, gsub)

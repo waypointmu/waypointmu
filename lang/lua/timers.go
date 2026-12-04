@@ -3,7 +3,7 @@ package lua
 import (
 	"time"
 
-	glua "github.com/yuin/gopher-lua"
+	glua "github.com/itsnotyoutoday/gopher-lua"
 )
 
 // timerRec is one scheduled (possibly repeating) script timer.

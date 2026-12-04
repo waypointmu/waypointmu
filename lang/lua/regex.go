@@ -1,7 +1,7 @@
 package lua
 
 import (
-	glua "github.com/yuin/gopher-lua"
+	glua "github.com/itsnotyoutoday/gopher-lua"
 )
 
 // regexTable builds wpmu.regex. Patterns use PCRE2 syntax (gtfparser/pcre): backreferences,

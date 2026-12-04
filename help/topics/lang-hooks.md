@@ -103,6 +103,18 @@ behaves the same in every client; "both clients" means wpmu and the WaypointMU C
 | SQUAT_PAIR | device, role | a new remote client was paired | none | wpmu only |
 | WPMU_BOOT_DONE | (none) | the start has finished: libraries, startup files, extensions ([[How the clients start]]) | none | both clients |
 | WORLD_READY | world | a world has connected and its scripts are ready | none | both clients |
+| PANEL_FOCUS | panel, previous | the keyboard focus moved to a panel; `world` stands for the world's own input line | none | wpmu |
+| PANEL_OPEN | panel, by | a panel opened, or a hidden one came back; `by` is `user` or `script` | none | wpmu |
+| PANEL_CLOSE | panel, by | a panel closed or was hidden; `by` is `user` or `script` | none | wpmu |
+| PANEL_ATTENTION | panel, level | a panel asked to be looked at instead of taking the focus; `level` is `activity`, `request` or `urgent` | none | wpmu |
+
+A panel is named by its key, the same name `/winnav list` shows: `client/devtools` for the Developer Tools, `user/panel:<name>` for
+a panel made with `/panel`, and the game's or a script's own key for theirs. For example, to note every time you look at the
+Developer Tools:
+
+```
+/def -h"PANEL_FOCUS client/devtools *" dt = /echo DevTools, from %2
+```
 
 `BACKGROUND` is accepted as another name for BGTRIG.
 

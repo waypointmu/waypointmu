@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	glua "github.com/yuin/gopher-lua"
+	glua "github.com/itsnotyoutoday/gopher-lua"
 )
 
 // TestLoadFixesGenericFor: gopher-lua v1.1.2 can leave a stale control value in a generic for

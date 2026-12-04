@@ -3,8 +3,8 @@
 package lua
 
 import (
+	glua "github.com/itsnotyoutoday/gopher-lua"
 	"github.com/itsnotyoutoday/waypointmu/head"
-	glua "github.com/yuin/gopher-lua"
 )
 
 // InputHost is the optional part of the Host behind wpmu.input: the world's input line in the

@@ -7,12 +7,12 @@ import (
 	"fmt"
 	"strings"
 
+	glua "github.com/itsnotyoutoday/gopher-lua"
 	"github.com/itsnotyoutoday/waypointmu/lang/lua"
 	"github.com/itsnotyoutoday/waypointmu/line"
 	"github.com/itsnotyoutoday/waypointmu/net"
 	"github.com/itsnotyoutoday/waypointmu/net/telnet"
 	"github.com/itsnotyoutoday/waypointmu/swp/proto"
-	glua "github.com/yuin/gopher-lua"
 )
 
 // The session functions are thin wrappers over the Client API's session capability

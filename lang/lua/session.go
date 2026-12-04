@@ -6,9 +6,9 @@ import (
 	"errors"
 	"time"
 
+	glua "github.com/itsnotyoutoday/gopher-lua"
 	"github.com/itsnotyoutoday/waypointmu/net"
 	"github.com/itsnotyoutoday/waypointmu/net/telnet"
-	glua "github.com/yuin/gopher-lua"
 )
 
 // SessionHost is the optional part of the Host behind wpmu.session (charset, set_charset, charsets,

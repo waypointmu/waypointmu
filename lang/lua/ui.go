@@ -3,7 +3,7 @@ package lua
 import (
 	"maps"
 
-	glua "github.com/yuin/gopher-lua"
+	glua "github.com/itsnotyoutoday/gopher-lua"
 )
 
 // wpmu.ui: windows and panels a script opens on demand. The runtime only keeps them as data (the variable
@@ -48,7 +48,8 @@ func orNil(m map[string]any) any {
 
 func (r *Runtime) uiTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 	t := L.NewTable()
-	t.RawSetString("focus", L.NewFunction(r.luaFocus)) // focus.go
+	t.RawSetString("focus", L.NewFunction(r.luaFocus))   // focus.go
+	t.RawSetString("panels", L.NewFunction(r.luaPanels)) // hints.go
 	put := func(kind string, defaults map[string]any) glua.LGFunction {
 		return func(L *glua.LState) int {
 			v, err := fromLua(L.CheckTable(1))

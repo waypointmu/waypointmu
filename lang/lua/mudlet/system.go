@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
+	glua "github.com/itsnotyoutoday/gopher-lua"
 	"github.com/itsnotyoutoday/waypointmu/lang/lua"
-	glua "github.com/yuin/gopher-lua"
 )
 
 // installBase sets up what Mudlet's C++ gives the global state before LuaGlobal.lua runs

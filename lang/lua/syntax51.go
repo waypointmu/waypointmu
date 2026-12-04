@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"strings"
 
-	glua "github.com/yuin/gopher-lua"
-	"github.com/yuin/gopher-lua/parse"
+	glua "github.com/itsnotyoutoday/gopher-lua"
+	"github.com/itsnotyoutoday/gopher-lua/parse"
 )
 
 // SyntaxError51 rewrites a compile error from Load (gopher-lua's parser and compiler) in Lua 5.1's

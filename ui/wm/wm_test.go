@@ -131,7 +131,10 @@ func TestFloatsSnapOverlayFullscreenZAndFocus(t *testing.T) {
 	if box(a, "f1").Layer != 1 || box(a, ConsoleID).Layer != 0 {
 		t.Fatal("floats draw over tiles")
 	}
-	if err := w.Focus(game, "", a1.Spec.ID); err != nil {
+	if err := w.Focus(game, "", a1.Spec.ID); !errors.Is(err, ErrNoFocus) {
+		t.Fatalf("a game never takes the focus (19 §3.1): %v", err)
+	}
+	if err := w.Focus("engine", "", a1.Spec.ID); err != nil {
 		t.Fatal(err)
 	}
 	a, _ = w.Arrange("h")

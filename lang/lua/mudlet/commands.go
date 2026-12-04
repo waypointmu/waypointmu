@@ -5,12 +5,12 @@ package mudlet
 import (
 	"strconv"
 
+	glua "github.com/itsnotyoutoday/gopher-lua"
 	"github.com/itsnotyoutoday/waypointmu/lang/lua"
 	"github.com/itsnotyoutoday/waypointmu/perm"
 	"github.com/itsnotyoutoday/waypointmu/ui"
 	"github.com/itsnotyoutoday/waypointmu/ui/qss"
 	"github.com/itsnotyoutoday/waypointmu/ui/wm"
-	glua "github.com/yuin/gopher-lua"
 )
 
 // Addon commands (Mudlet 5.x addCommand and friends): a package's named commands on the client's
