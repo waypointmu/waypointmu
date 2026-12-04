@@ -573,6 +573,7 @@ func (r *Realm) teardown() {
 	r.wsSubs = map[string]int{}
 	r.wmSubs = nil
 	if m := r.wm(); m != nil {
+		m.Elements().OffBy(r.elBy()) // api_uiel.go
 		m.CloseOwner(r.uiOwner())
 	}
 }

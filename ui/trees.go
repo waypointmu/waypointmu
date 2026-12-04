@@ -65,8 +65,8 @@ type Trees struct {
 	next      int
 	subs      map[int]func(Update)
 	subN      int
-	exprs     map[string]*Expr     // parsed computed bindings, by source
-	cmcpExprs map[string]*CMCPExpr // parsed CMCP-dialect bindings ("=cmcp:..."), by source
+	exprs     map[string]*Expr              // parsed computed bindings, by source
+	cmcpExprs map[string]*CMCPExpr          // parsed CMCP-dialect bindings ("=cmcp:..."), by source
 	handlers  map[string]func(Owner, Event) // callback id prefix -> the model that handles it
 }
 

@@ -576,6 +576,16 @@ func (e *Elements) OffBy(by string) {
 	e.changed()
 }
 
+// OffPrefix removes every subscription whose group starts with prefix (a runtime closing).
+func (e *Elements) OffPrefix(prefix string) {
+	for id, s := range e.subs {
+		if strings.HasPrefix(s.by, prefix) {
+			delete(e.subs, id)
+		}
+	}
+	e.changed()
+}
+
 func (e *Elements) listened(name, event string) bool {
 	for _, s := range e.subs {
 		if (s.name == name || s.name == "") && (s.event == event || s.event == "*") {
@@ -642,17 +652,37 @@ func (e *Elements) Batch(fn func() error) error {
 	defer func() {
 		e.depth--
 		if e.depth == 0 {
-			if e.dirty {
-				e.render()
-			}
-			pend := e.pending
-			e.pending = nil
-			for _, ev := range pend {
-				e.deliver(ev)
-			}
+			e.flush()
 		}
 	}()
 	return fn()
+}
+
+// Begin and End bracket a batch for a binding that cannot pass a function in (JS's prelude runs
+// wpmu.ui.el.batch's function between them). End must follow every Begin.
+func (e *Elements) Begin() { e.depth++ }
+
+// End closes a Begin: at the outermost one the windows are patched and the events delivered.
+func (e *Elements) End() {
+	if e.depth == 0 {
+		return
+	}
+	e.depth--
+	if e.depth == 0 {
+		e.flush()
+	}
+}
+
+// flush patches the windows and delivers the events a batch held back.
+func (e *Elements) flush() {
+	if e.dirty {
+		e.render()
+	}
+	pend := e.pending
+	e.pending = nil
+	for _, ev := range pend {
+		e.deliver(ev)
+	}
 }
 
 // changed asks for the windows to be brought up to date (now, or at the end of the batch).

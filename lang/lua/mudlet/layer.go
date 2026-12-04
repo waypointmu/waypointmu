@@ -144,6 +144,7 @@ type Layer struct {
 	// claimedOn is the window manager whose element registry holds the layer's window names
 	// (wpmunames.go), nil before the first
 	claimedOn *wm.WM
+
 	sqls sqlConns // luasql.sqlite3's open connections (luasql.go)
 	r    *lua.Runtime
 	L    *glua.LState
