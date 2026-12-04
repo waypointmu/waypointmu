@@ -4492,7 +4492,7 @@ pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Te
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functions whose effect needs a desktop or a person Tests the functionality of clearCmdLineBlacklist returns nothing for the main command line
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functions whose effect needs a desktop or a person Tests the functionality of clearCmdLineBlacklist still reads the command line name when something trails it
 pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category Tests the functions whose effect needs a desktop or a person Tests the functionality of showUnzipProgress says it does nothing, having been removed
-fail	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category The Miscallaneous specs clean up after themselves leaves no file or folder of its own behind
+pass	Miscallaneous_spec.lua	Tests C++ functions in the Miscallaneous category The Miscallaneous specs clean up after themselves leaves no file or folder of its own behind
 pass	MoveCursorPastEnd_spec.lua	moveCursor() past the end of a line on a mini console is accepted and leaves the line unchanged
 pass	MoveCursorPastEnd_spec.lua	moveCursor() past the end of a line on a mini console inside the line leaves it unchanged
 pass	MoveCursorPastEnd_spec.lua	moveCursor() past the end of a line on a mini console then insertText() pads the line so the text lands at that column
@@ -5637,7 +5637,7 @@ fail	Regex_spec.lua	PCRE regex cases with tempRegexTrigger matches a multibyte l
 fail	Regex_spec.lua	PCRE regex cases with tempRegexTrigger selectCaptureGroup lands on the right characters after multibyte text
 pass	Regex_spec.lua	PCRE regex cases with tempRegexTrigger selectCaptureGroup lands on a named group asked for after a later one
 pass	Regex_spec.lua	PCRE regex cases with tempRegexTrigger selectCaptureGroup by name selects the right text
-pass	Regex_spec.lua	PCRE regex cases with tempRegexTrigger selectCaptureGroup after replace() changed that group's length selects the shorter replacement of a numbered group
+fail	Regex_spec.lua	PCRE regex cases with tempRegexTrigger selectCaptureGroup after replace() changed that group's length selects the shorter replacement of a numbered group
 pass	Regex_spec.lua	PCRE regex cases with tempRegexTrigger selectCaptureGroup after replace() changed that group's length selects the longer replacement of a numbered group
 pass	Regex_spec.lua	PCRE regex cases with tempRegexTrigger selectCaptureGroup after replace() changed that group's length selects the replacement of a named group
 pass	Regex_spec.lua	PCRE regex cases with tempRegexTrigger selectCaptureGroup after replace() changed that group's length selects the replacement of a group holding multi-byte text
