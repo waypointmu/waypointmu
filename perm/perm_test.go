@@ -37,7 +37,7 @@ func TestPolicyTable(t *testing.T) {
 		{game, GMCP("Char.Vitals"), Allow}, {game, Net("x"), Deny}, {game, GMCPSupports, Deny},
 		{pkg, UIWorld, Allow}, {pkg, Store, Allow}, {pkg, Media, Allow}, {pkg, FetchGamePacks, Allow},
 		{pkg, SessionSend, Allow}, {pkg, GMCP("Room.Info"), Allow},
-		{pkg, Net("maps.nexus.example"), Ask}, {pkg, Notify, Ask}, {pkg, UIClient, Ask}, {pkg, FSRead("/x"), Ask},
+		{pkg, Net("maps.nexus.example"), Ask}, {pkg, Notify, Ask}, {pkg, UIClient, Deny}, {pkg, WorldsAll, Deny}, {pkg, SessionCapture, Allow}, {pkg, FSRead("/x"), Ask},
 		{pkg, GMCPSupports, Ask}, {pkg, Process, Deny},
 		{ext, UIWorkspace, Allow}, {ext, SessionCapture, Allow}, {ext, GMCP("Char.Status"), Allow},
 		{ext, GMCP("Room"), Ask}, {ext, Net("x"), Ask}, {ext, Process, Ask},
@@ -98,17 +98,17 @@ func TestRequestAnswers(t *testing.T) {
 		t.Fatal("a denied capability asked again in the same session")
 	}
 	a.reply = AllowAlways
-	m.Request(pkg, UIClient, "", func(g bool) { got = g })
-	if r := m.Remembered(); len(r) != 1 || r[0].Cap != UIClient || !r[0].Since.Equal(t0) {
+	m.Request(pkg, ClipboardRead, "", func(g bool) { got = g })
+	if r := m.Remembered(); len(r) != 1 || r[0].Cap != ClipboardRead || !r[0].Since.Equal(t0) {
 		t.Fatalf("remembered %+v", r)
 	}
 	// a new signer starts with nothing
 	other := pkg
 	other.Hash = "ed25519:NEW"
-	if m.Check(other, UIClient) != Ask {
+	if m.Check(other, ClipboardRead) != Ask {
 		t.Fatal("grant survived a signer change")
 	}
-	if err := m.Revoke(pkg, UIClient); err != nil || m.Check(pkg, UIClient) != Ask {
+	if err := m.Revoke(pkg, ClipboardRead); err != nil || m.Check(pkg, ClipboardRead) != Ask {
 		t.Fatalf("revoke: %v", err)
 	}
 	if NewManager(Options{}).Check(pkg, Notify) != Ask {
@@ -181,7 +181,7 @@ func TestFilesRoundTrip(t *testing.T) {
 	m.Grant(pkg, Net("maps.nexus.example"), true)
 	m.Grant(ext, Notify, true)
 	m.Grant(ext, SessionCapture, true)
-	m.Grant(pkg, UIClient, false) // not remembered: not saved
+	m.Grant(pkg, ClipboardRead, false) // not remembered: not saved
 	want := m.Remembered()
 	if len(want) != 3 {
 		t.Fatalf("remembered %d", len(want))

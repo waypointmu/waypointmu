@@ -25,13 +25,17 @@ type UILimits struct {
 	BreachWindow time.Duration
 	// DebugReflection allows debug's reflection functions (lua_debug_reflection; reflect.go).
 	DebugReflection bool
+	// DebugReflectionAsk makes them a per-package grant (lua_debug_reflection=ask;
+	// Options.ReflectPermission).
+	DebugReflectionAsk bool
 }
 
 // UILimitsFrom takes the Mudlet UI limits out of a world's script limits.
 func UILimitsFrom(l core.ScriptLimits) UILimits {
 	l = l.WithDefaults()
 	return UILimits{MaxWindows: l.MudletMaxWindows, MaxNodes: l.MudletMaxNodes, Rate: l.MudletUIRate,
-		BreachMax: l.BreachMax, BreachWindow: time.Duration(l.BreachWindow), DebugReflection: l.LuaDebugReflection.On()}
+		BreachMax: l.BreachMax, BreachWindow: time.Duration(l.BreachWindow), DebugReflection: l.LuaDebugReflection.On(),
+		DebugReflectionAsk: l.LuaDebugReflection.Ask()}
 }
 
 type limiter struct {

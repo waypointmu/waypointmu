@@ -2,7 +2,10 @@
 
 package mudlet
 
-import glua "github.com/itsnotyoutoday/gopher-lua"
+import (
+	glua "github.com/itsnotyoutoday/gopher-lua"
+	"github.com/itsnotyoutoday/waypointmu/perm"
+)
 
 // Lua's debug reflection functions behind the Scripting setting lua_debug_reflection ("Allow Lua
 // debug and reflection functions"; core.ScriptLimits.LuaDebugReflection: off by default, global
@@ -27,6 +30,35 @@ var reflectionMissing = []string{"getregistry", "sethook", "gethook", "upvalueid
 const debugReflectionOff = "debug.%s is off: it can read and change other scripts' variables in this world's shared Lua state. " +
 	"Allow it with the Scripting setting \"Allow Lua debug and reflection functions\" (lua_debug_reflection: /set lua_debug_reflection=on, " +
 	"or /worldset <world> lua_debug_reflection=on for one world)"
+
+// debugReflectionAsked is the error a gated call raises while lua_debug_reflection is "ask" and
+// the user has not answered for the calling package yet.
+const debugReflectionAsked = "debug.%s: %s may read and change other scripts' variables in this world's shared Lua state only if you allow it; " +
+	"answer the permission prompt (lua:reflect), then call it again"
+
+// debugReflectionDenied is the error while "ask" and the package was refused.
+const debugReflectionDenied = "debug.%s: %s may not use Lua's debug reflection functions in this world (lua:reflect was refused; lua_debug_reflection is ask)"
+
+// reflectionAllowed decides a gated call for the running package, raising the reason when not.
+func (m *Layer) reflectionAllowed(L *glua.LState, k string) {
+	lim := m.limits()
+	if lim.DebugReflection {
+		return
+	}
+	if !lim.DebugReflectionAsk || m.opts.ReflectPermission == nil {
+		L.RaiseError(debugReflectionOff, k)
+	}
+	owner := m.owner()
+	who := nz(owner, "your scripts")
+	switch m.opts.ReflectPermission(owner, func(bool) {}) {
+	case perm.Allow:
+		return
+	case perm.Ask:
+		L.RaiseError(debugReflectionAsked, k, who)
+	default:
+		L.RaiseError(debugReflectionDenied, k, who)
+	}
+}
 
 // rawGetmetatable is Lua 5.1's debug.getmetatable: the metatable itself, never its __metatable
 // field (gopher-lua's debug.getmetatable answers that field, which TableUtils then indexes).
@@ -59,9 +91,7 @@ func (m *Layer) debugReflection(d, full *glua.LTable) {
 			continue
 		}
 		d.RawSetString(k, m.L.NewFunction(func(L *glua.LState) int {
-			if !m.limits().DebugReflection {
-				L.RaiseError(debugReflectionOff, k)
-			}
+			m.reflectionAllowed(L, k)
 			top := L.GetTop()
 			L.Push(fn)
 			for i := 1; i <= top; i++ {
@@ -78,9 +108,7 @@ func (m *Layer) debugReflection(d, full *glua.LTable) {
 	for _, k := range reflectionMissing {
 		k := k
 		d.RawSetString(k, m.L.NewFunction(func(L *glua.LState) int {
-			if !m.limits().DebugReflection {
-				L.RaiseError(debugReflectionOff, k)
-			}
+			m.reflectionAllowed(L, k)
 			L.RaiseError("debug.%s is not available in WaypointMU's Lua (gopher-lua has no %s)", k, k)
 			return 0
 		}))

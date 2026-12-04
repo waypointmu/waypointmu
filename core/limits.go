@@ -58,8 +58,10 @@ type ScriptLimits struct {
 	// LuaDebugReflection allows the Mudlet layer's debug reflection functions (debug.getupvalue,
 	// setupvalue, setlocal, getfenv, setfenv, setmetatable, getregistry, sethook, gethook): they
 	// read and change other functions' captured variables in the world's shared Lua state, across
-	// packages (docs/design/06-preferences-security.md). Default off.
-	LuaDebugReflection Switch `json:"lua_debug_reflection,omitempty"`
+	// packages (docs/design/06-preferences-security.md). Default off; "ask" makes it a
+	// per-package grant (perm.LuaReflect), asked at the first gated call and remembered per world
+	// (docs/design/25-package-scope-activation.md 3.5).
+	LuaDebugReflection Reflection `json:"lua_debug_reflection,omitempty"`
 }
 
 // DefaultScriptLimits returns the owner-approved defaults.
@@ -81,7 +83,7 @@ func DefaultScriptLimits() ScriptLimits {
 		MaxWaits:           256,
 		MaxWaitsPackage:    64,
 		MaxWaitTime:        Duration(time.Hour),
-		LuaDebugReflection: SwitchOff,
+		LuaDebugReflection: ReflectionOff,
 	}
 }
 
@@ -272,7 +274,7 @@ func (l *ScriptLimits) Set(name, value string) error {
 	case "mudlet_ui_rate":
 		return count(func(n int64) { l.MudletUIRate = int(min(n, math.MaxInt32)) })
 	case "lua_debug_reflection":
-		sw, err := ParseSwitch(value)
+		sw, err := ParseReflection(value)
 		if err == nil {
 			l.LuaDebugReflection = sw
 		}
@@ -413,6 +415,53 @@ func (s *Size) UnmarshalText(b []byte) error {
 	v, err := ParseSize(string(b))
 	if err == nil {
 		*s = v
+	}
+	return err
+}
+
+// Reflection is lua_debug_reflection: off, on, or ask, and unset (zero: inherit in Merge, the
+// default in WithDefaults). Off and on have a Switch's values and spellings.
+type Reflection int8
+
+// The values of a Reflection.
+const (
+	ReflectionInherit            = Reflection(SwitchInherit)
+	ReflectionOff                = Reflection(SwitchOff)
+	ReflectionOn                 = Reflection(SwitchOn)
+	ReflectionAsk     Reflection = 3
+)
+
+// On reports whether reflection is allowed for every package (today's "on").
+func (r Reflection) On() bool { return r == ReflectionOn }
+
+// Ask reports whether reflection is a per-package grant.
+func (r Reflection) Ask() bool { return r == ReflectionAsk }
+
+// ParseReflection reads off, on (a Switch's spellings) or ask ("" is inherit).
+func ParseReflection(v string) (Reflection, error) {
+	if strings.EqualFold(strings.TrimSpace(v), "ask") {
+		return ReflectionAsk, nil
+	}
+	sw, err := ParseSwitch(v)
+	if err != nil {
+		return 0, fmt.Errorf("%q is not off, ask or on", v)
+	}
+	return Reflection(sw), nil
+}
+
+func (r Reflection) String() string {
+	if r == ReflectionAsk {
+		return "ask"
+	}
+	return Switch(r).String()
+}
+
+func (r Reflection) MarshalText() ([]byte, error) { return []byte(r.String()), nil }
+
+func (r *Reflection) UnmarshalText(b []byte) error {
+	v, err := ParseReflection(string(b))
+	if err == nil {
+		*r = v
 	}
 	return err
 }

@@ -103,6 +103,12 @@ type Options struct {
 	// commands_world settings): perm.Allow, perm.Deny, or perm.Ask, when the host asks the user
 	// and calls answer later (the command waits, hidden, until then). Nil allows.
 	CommandPermission func(owner string, answer func(granted bool)) perm.Decision
+	// ReflectPermission decides, while lua_debug_reflection is "ask", whether owner (a package,
+	// or "" for the user's own scripts) may use the gated debug reflection functions
+	// (perm.LuaReflect; perm.Manager.ReflectDecision and RequestReflect): perm.Allow, perm.Deny,
+	// or perm.Ask when the host asks the user and calls answer later (the call that asked
+	// fails; the next one after an allow works). Nil: "ask" behaves as "off".
+	ReflectPermission func(owner string, answer func(granted bool)) perm.Decision
 	// Items is the world's item tree (pkg/itemtree): the player's own permanent items and, while
 	// the layer runs, its packages'. Nil: the layer keeps a tree of its own. A host gives one to
 	// share it with the world's other languages (wpmu.items).
