@@ -324,3 +324,56 @@ func TestSessionGMCP(t *testing.T) {
 	waitFor(t, "disabled", func() bool { return ev.has(gmcp.EventDisabled) })
 	l.Do(context.Background(), func() { m.Close() })
 }
+
+// A session renamed while connected keeps its connection: it sends and receives under the new name.
+func TestSessionRenameWhileConnected(t *testing.T) {
+	l, stop := runLoop(t)
+	defer stop()
+	var mu sync.Mutex
+	srvs := map[string]*nettest.Server{}
+	dial := func(ctx context.Context, world string) (Conn, error) {
+		rw, srv := nettest.Pair(t)
+		mu.Lock()
+		srvs[world] = srv
+		mu.Unlock()
+		return net.NewConn(rw, net.Options{}), nil
+	}
+	var r recorder
+	var m *Manager
+	var s *Session
+	l.Do(context.Background(), func() {
+		m = NewManager(l, dial, r.opts())
+		s, _ = m.Connect("old")
+		m.Connect("other")
+	})
+	waitFor(t, "connected", func() bool { mu.Lock(); defer mu.Unlock(); return len(srvs) == 2 && r.has("connected") })
+	waitFor(t, "old connected", func() bool {
+		var st State
+		l.Do(context.Background(), func() { st = s.State() })
+		return st == Connected
+	})
+	mu.Lock()
+	srv := srvs["old"]
+	mu.Unlock()
+	l.Do(context.Background(), func() {
+		if err := m.Rename("old", "other"); !errors.Is(err, ErrExists) {
+			t.Fatalf("rename onto a live session: %v", err)
+		}
+		if err := m.Rename("old", "new"); err != nil {
+			t.Fatal(err)
+		}
+		if got, ok := m.ByWorld("new"); !ok || got != s || s.World() != "new" {
+			t.Fatal("the session did not follow the rename")
+		}
+		if _, ok := m.ByWorld("old"); ok {
+			t.Fatal("the old name kept the session")
+		}
+		if err := s.Send("look"); err != nil {
+			t.Fatal(err)
+		}
+	})
+	srv.Expect([]byte("look\r\n"))
+	srv.Send([]byte("still here\r\n"))
+	waitFor(t, "text", func() bool { return r.has("text:still here") })
+	l.Do(context.Background(), func() { m.Close() })
+}

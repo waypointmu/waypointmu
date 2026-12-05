@@ -740,3 +740,54 @@ func removeCap(cs []Capability, c Capability) []Capability {
 	}
 	return out
 }
+
+// RenameWorld moves everything remembered for world (grants, this session's denials, push,
+// scripts-off and speech overrides) to newName: the world was renamed. Names match as TF matches
+// world names (case-insensitively); grants for every world and world-independent ones stay. The
+// caller saves Remembered afterwards.
+func (m *Manager) RenameWorld(world, newName string) {
+	if world == "" || world == EveryWorld || newName == "" || newName == EveryWorld || world == newName {
+		return
+	}
+	same := func(w string) bool { return w != "" && w != EveryWorld && strings.EqualFold(w, world) }
+	for k, gs := range m.grants {
+		if same(k.world) {
+			delete(m.grants, k)
+			nk := key{newName, k.subject, k.key}
+			for i := range gs {
+				gs[i].World = newName
+			}
+			m.grants[nk] = append(m.grants[nk], gs...)
+		}
+	}
+	for k, cs := range m.denied {
+		if same(k.world) {
+			delete(m.denied, k)
+			m.denied[key{newName, k.subject, k.key}] = cs
+		}
+	}
+	for k, cs := range m.manifests {
+		if same(k.world) {
+			delete(m.manifests, k)
+			m.manifests[key{newName, k.subject, k.key}] = cs
+		}
+	}
+	for w, v := range m.pushWorld {
+		if same(w) {
+			delete(m.pushWorld, w)
+			m.pushWorld[newName] = v
+		}
+	}
+	for w, v := range m.offWorld {
+		if same(w) {
+			delete(m.offWorld, w)
+			m.offWorld[newName] = v
+		}
+	}
+	for w, v := range m.speakWorld {
+		if same(w) {
+			delete(m.speakWorld, w)
+			m.speakWorld[newName] = v
+		}
+	}
+}

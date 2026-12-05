@@ -385,3 +385,16 @@ func TestFormat(t *testing.T) {
 		t.Fatalf("%+v", rows)
 	}
 }
+
+// A renamed session's tap keeps counting and reports the new name.
+func TestHubRenameSession(t *testing.T) {
+	h := devtools.NewHub(devtools.Options{})
+	tap := h.Session("old")
+	h.Rename("old", "new")
+	if h.Session("new") != tap {
+		t.Fatal("tap did not move")
+	}
+	if tap.Info().Name != "new" {
+		t.Fatalf("info %+v", tap.Info())
+	}
+}

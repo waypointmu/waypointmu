@@ -18,7 +18,7 @@ func checkEnter(prev, c *Context) {
 	if prev == nil || prev == c || prev.rank < c.rank {
 		return
 	}
-	panic(fmt.Sprintf("ctxcheck: %s (rank %d) called into %s (rank %d) synchronously", prev.id, prev.rank, c.id, c.rank))
+	panic(fmt.Sprintf("ctxcheck: %s (rank %d) called into %s (rank %d) synchronously", prev.ID(), prev.rank, c.ID(), c.rank))
 }
 
 // Owned records which context owns a value (a runtime, a registry, a store). Embed it, call Own
@@ -49,5 +49,5 @@ func (o *Owned) CheckOwner(l *Loop) {
 	if cur == nil || cur == o.owner || cur.rank < o.owner.rank {
 		return
 	}
-	panic(fmt.Sprintf("ctxcheck: %s used a value owned by %s", cur.id, o.owner.id))
+	panic(fmt.Sprintf("ctxcheck: %s used a value owned by %s", cur.ID(), o.owner.ID()))
 }

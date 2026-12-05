@@ -291,3 +291,52 @@ func TestExclusive(t *testing.T) {
 		t.Fatalf("after the first closed: %+v", r)
 	}
 }
+
+// A world renamed while open keeps its buffer: lines, numbering, input history and marks move to
+// the new name (also lines still queued), a stale buffer under the new name is forgotten, and the
+// rename survives a reopen.
+func TestRename(t *testing.T) {
+	path := filepath.Join(t.TempDir(), File)
+	s := open(t, path, Options{FlushEvery: time.Hour})
+	txt := func(x string) Record { return Record{World: "old", Spans: []line.Span{{Text: x}}} }
+	s.Append(txt("one"))
+	if err := s.Flush(); err != nil {
+		t.Fatal(err)
+	}
+	s.Append(txt("two")) // still queued at the rename
+	s.AddInput("old", "say hi", false)
+	s.SetMark("old", "unread:phone", 2)
+	s.Append(Record{World: "new", Spans: []line.Span{{Text: "stale"}}})
+	s.Flush()
+	if err := s.Rename("old", "new"); err != nil {
+		t.Fatal(err)
+	}
+	if n := s.Append(Record{World: "new", Spans: []line.Span{{Text: "three"}}}); n != 3 {
+		t.Fatalf("numbering after rename: %d", n)
+	}
+	if s.LastSeq("old") != 0 {
+		t.Fatal("the old name kept a numbering")
+	}
+	s.Close()
+	s2 := open(t, path, Options{})
+	got, _ := s2.Tail("new", 10)
+	var texts []string
+	for _, r := range got {
+		texts = append(texts, r.Text())
+	}
+	if !reflect.DeepEqual(texts, []string{"one", "two", "three"}) {
+		t.Fatalf("renamed buffer %q", texts)
+	}
+	if old, _ := s2.Tail("old", 10); len(old) != 0 {
+		t.Fatalf("old name still has %d lines", len(old))
+	}
+	if m, _ := s2.Marks("new"); m["unread:phone"] != 2 {
+		t.Fatalf("marks %v", m)
+	}
+	if ins, _ := s2.Inputs("new", 10); !reflect.DeepEqual(ins, []string{"say hi"}) {
+		t.Fatalf("inputs %q", ins)
+	}
+	if err := s2.Rename("nosuch", "x"); err != nil {
+		t.Fatal(err)
+	}
+}

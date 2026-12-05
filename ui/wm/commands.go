@@ -90,6 +90,18 @@ type CommandSet struct {
 // SetWorld tags the set with its world: every command added from now on carries it.
 func (s *CommandSet) SetWorld(world string) { s.world = world }
 
+// RenameWorld retags a world's set and its commands with the world's new name (the world was
+// renamed while open). An app-wide set is left alone.
+func (s *CommandSet) RenameWorld(newName string) {
+	if s.world == "" {
+		return
+	}
+	s.world = newName
+	for _, c := range s.cmds {
+		c.World = newName
+	}
+}
+
 // World is the world the set belongs to ("" for an app-wide set).
 func (s *CommandSet) World() string { return s.world }
 

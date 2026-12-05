@@ -439,6 +439,23 @@ func (h *Hub) Session(name string) *SessionTap {
 	return t
 }
 
+// Rename moves a session's tap to its new name (the world was renamed while connected): frames
+// from now on carry the new name; those already in the ring keep the old one. A tap the new name
+// had already is replaced.
+func (h *Hub) Rename(name, newName string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	t := h.sessions[name]
+	if t == nil || name == newName {
+		return
+	}
+	delete(h.sessions, name)
+	h.sessions[newName] = t
+	t.mu.Lock()
+	t.name = newName
+	t.mu.Unlock()
+}
+
 // Forget drops a session's tap (its frames stay in the ring).
 func (h *Hub) Forget(name string) {
 	h.mu.Lock()
@@ -489,8 +506,11 @@ func (t *SessionTap) record(dir string, fs []Frame, wire int) {
 		return
 	}
 	now := t.h.now()
+	t.mu.Lock()
+	name := t.name
+	t.mu.Unlock()
 	for i := range fs {
-		fs[i].T, fs[i].Session, fs[i].Dir = now, t.name, dir
+		fs[i].T, fs[i].Session, fs[i].Dir = now, name, dir
 	}
 	if wire > 0 {
 		fs[0].Wire = wire

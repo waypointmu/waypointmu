@@ -66,17 +66,28 @@ func (f *fake) SetPrompt(w, t string)          {}
 func (f *fake) RequestEcho(w string, on bool) {
 	f.rec("echo " + w + " " + map[bool]string{true: "on", false: "off"}[on])
 }
-func (f *fake) WorldEvent(e gtfparser.Event) { f.rec("worldevent " + e.Kind) }
-func (f *fake) Started() time.Time           { return time.Unix(100, 0) }
-func (f *fake) TermSize() (int, int)         { return 80, 24 }
-func (f *fake) WinLines() int                { return 22 }
-func (f *fake) Paused(string) bool           { return false }
-func (f *fake) Held(string) int              { return 0 }
-func (f *fake) ScrollMore(n int) int         { return n }
-func (f *fake) Refilter(string) int          { return 0 }
-func (f *fake) Beep()                        { f.rec("beep") }
-func (f *fake) Suspend() bool                { f.rec("suspend"); return f.suspend }
-func (f *fake) DoKey(op string)              { f.rec("dokey " + op) }
+func (f *fake) WorldEvent(e gtfparser.Event) {
+	f.rec("worldevent " + e.Kind)
+	if e.Kind == "renameworld" { // a client moves its session to the new name
+		if open, ok := f.sessions[e.Args[0]]; ok {
+			delete(f.sessions, e.Args[0])
+			f.sessions[e.Args[1]] = open
+		}
+		if f.fg == e.Args[0] {
+			f.fg = e.Args[1]
+		}
+	}
+}
+func (f *fake) Started() time.Time   { return time.Unix(100, 0) }
+func (f *fake) TermSize() (int, int) { return 80, 24 }
+func (f *fake) WinLines() int        { return 22 }
+func (f *fake) Paused(string) bool   { return false }
+func (f *fake) Held(string) int      { return 0 }
+func (f *fake) ScrollMore(n int) int { return n }
+func (f *fake) Refilter(string) int  { return 0 }
+func (f *fake) Beep()                { f.rec("beep") }
+func (f *fake) Suspend() bool        { f.rec("suspend"); return f.suspend }
+func (f *fake) DoKey(op string)      { f.rec("dokey " + op) }
 
 func newHost(t *testing.T, f *fake) *Host {
 	t.Helper()

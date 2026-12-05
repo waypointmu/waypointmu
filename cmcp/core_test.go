@@ -335,3 +335,29 @@ func TestHubFollowsReconnect(t *testing.T) {
 		t.Fatalf("data events %d, current %p", n, h.Get("w"))
 	}
 }
+
+// A renamed world keeps its core and its listeners.
+func TestHubRenameWorld(t *testing.T) {
+	h := NewHub()
+	var n int
+	cancel := h.Listen("w", func(e Event) {
+		if e.Kind == Data {
+			n++
+		}
+	})
+	r := newRig(t)
+	h.Set("w", r.s)
+	h.RenameWorld("w", "v")
+	if h.Get("w") != nil || h.Get("v") != r.s {
+		t.Fatal("core did not move")
+	}
+	r.nav(1, "ss-a", 1, true, map[string]any{"heading": 1})
+	if n != 1 {
+		t.Fatalf("listener got %d events after the rename", n)
+	}
+	cancel()
+	r.nav(2, "ss-a", 1, false, map[string]any{"heading": 2})
+	if n != 1 {
+		t.Fatal("cancel after a rename did not stop the listener")
+	}
+}

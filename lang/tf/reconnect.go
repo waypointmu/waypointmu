@@ -37,6 +37,30 @@ func (h *Host) remember(w gtfparser.WorldInfo, o gtfparser.ConnectOptions) {
 	h.recent = append(h.recent, key)
 }
 
+// renamed moves what a world last connected with to its new name (the "renameworld" event), so
+// /reconnect finds it under the name it goes by now.
+func (h *Host) renamed(old, newName string) {
+	ok, nk := strings.ToLower(old), strings.ToLower(newName)
+	lc, has := h.last[ok]
+	if !has {
+		return
+	}
+	delete(h.last, ok)
+	lc.w.Name = newName
+	h.last[nk] = lc
+	for i, n := range h.recent {
+		if n == nk && nk != ok {
+			h.recent = append(h.recent[:i], h.recent[i+1:]...)
+			break
+		}
+	}
+	for i, n := range h.recent {
+		if n == ok {
+			h.recent[i] = nk
+		}
+	}
+}
+
 // ErrStillConnected is Reconnect's error for a world whose connection is open (or opening).
 type ErrStillConnected string
 

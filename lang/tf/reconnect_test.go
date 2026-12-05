@@ -114,3 +114,17 @@ func TestReconnectDefinedWorld(t *testing.T) {
 		t.Fatalf("got %q", got)
 	}
 }
+
+// A world renamed while connected reconnects under its new name.
+func TestReconnectAfterRename(t *testing.T) {
+	f := &fake{}
+	h := newHost(t, f)
+	h.in.Exec("/connect 127.0.0.1 4201")
+	h.in.Exec("/renameworld (unnamed1) keeper")
+	end(h, f, "keeper")
+	f.calls = nil
+	h.in.Exec("/reconnect")
+	if got := connects(f); len(got) != 1 || got[0] != "connect keeper 127.0.0.1 4201" {
+		t.Fatalf("reconnect: %q (calls %q)", got, f.calls)
+	}
+}

@@ -91,6 +91,47 @@ func (s *Stores) Open(p perm.Principal) (Storage, error) {
 	return o.s, nil
 }
 
+// RenameWorld moves a world's package storage to the world's new name: the world's open stores
+// are closed (the next call opens them again, at the new place) and its folder renamed. A folder
+// the new name had already (a deleted world's) is kept aside as <folder>.replaced-<n>.
+func (s *Stores) RenameWorld(world, newName string) error {
+	if s == nil || s.Root == "" || world == "" || newName == "" || world == newName {
+		return nil
+	}
+	from := filepath.Join(s.Root, escapeName(world))
+	to := filepath.Join(s.Root, escapeName(newName))
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var errs []error
+	for k, o := range s.open {
+		if filepath.Dir(k) == from {
+			errs = append(errs, o.close())
+			delete(s.open, k)
+		}
+	}
+	if from == to {
+		return errors.Join(errs...)
+	}
+	if _, err := os.Stat(from); err != nil {
+		if os.IsNotExist(err) {
+			return errors.Join(errs...)
+		}
+		return errors.Join(append(errs, err)...)
+	}
+	if _, err := os.Stat(to); err == nil {
+		for n := 1; ; n++ {
+			aside := fmt.Sprintf("%s.replaced-%d", to, n)
+			if _, err := os.Stat(aside); os.IsNotExist(err) {
+				if err := os.Rename(to, aside); err != nil {
+					return errors.Join(append(errs, err)...)
+				}
+				break
+			}
+		}
+	}
+	return errors.Join(append(errs, os.Rename(from, to))...)
+}
+
 // Close closes every store opened; Open fails afterwards.
 func (s *Stores) Close() error {
 	if s == nil {

@@ -101,6 +101,16 @@ func (s *State) sess(id string) *sess {
 // Drop forgets a session (its tree, supports and merge keys).
 func (s *State) Drop(session string) { delete(s.sessions, session) }
 
+// Rename moves a session's GMCP state (its tree, negotiation, supports, merge keys and claims) to
+// newName: clients that key sessions by world name call it when the world is renamed while
+// connected. State newName had is replaced.
+func (s *State) Rename(session, newName string) {
+	if x, ok := s.sessions[session]; ok && session != newName {
+		delete(s.sessions, session)
+		s.sessions[newName] = x
+	}
+}
+
 // AddMergeKeys makes the named packages merge instead of replace on that session (Mudlet's setMergeTables).
 func (s *State) AddMergeKeys(session string, keys ...string) {
 	x := s.sess(session)

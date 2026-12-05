@@ -186,6 +186,31 @@ func (rs *Runtimes) World(name string) *Runtime {
 	return rt
 }
 
+// RenameWorld moves a world's runtime (its realms keep running) to newName: the realms act for
+// the new name from now on. The world's execution context is shared with its Lua state: the client
+// renames it once (core.Contexts.RenameWorld). It reports false when newName has a runtime.
+func (rs *Runtimes) RenameWorld(world, newName string) bool {
+	if world == newName {
+		return true
+	}
+	if _, taken := rs.worlds[newName]; taken {
+		return false
+	}
+	rt, ok := rs.worlds[world]
+	if !ok {
+		return true
+	}
+	delete(rs.worlds, world)
+	rt.world = newName
+	for _, r := range rt.realms {
+		if r.owner.World == world {
+			r.owner.World = newName
+		}
+	}
+	rs.worlds[newName] = rt
+	return true
+}
+
 // Lookup returns a world's runtime without creating it.
 func (rs *Runtimes) Lookup(name string) (*Runtime, bool) {
 	rt, ok := rs.worlds[name]

@@ -132,3 +132,49 @@ func BenchmarkEventContext(b *testing.B) {
 		})
 	}
 }
+
+// A world renamed while its Lua runs keeps its state; its context follows the new name (the port's
+// world check with it), and a confined package may name the new name and not the old one.
+func TestWorldsRename(t *testing.T) {
+	cs := newContexts(t)
+	h := newFakeHost()
+	var hosts []string
+	w := NewWorlds(func(n string) Host { hosts = append(hosts, n); return h }, Options{Clock: h})
+	w.SetContexts(cs, func(world, owner string) bool { return owner == "pkg" })
+	r := w.Get("A")
+	if err := r.LoadString("s", `kept = 42`); err != nil {
+		t.Fatal(err)
+	}
+	w.Get("B")
+	if w.Rename("A", "B") {
+		t.Fatal("renamed onto another world's runtime")
+	}
+	if !w.Rename("A", "C") || !cs.RenameWorld("A", "C") {
+		t.Fatal("rename refused")
+	}
+	if got, ok := w.Lookup("C"); !ok || got != r {
+		t.Fatal("runtime did not move")
+	}
+	if _, ok := w.Lookup("A"); ok {
+		t.Fatal("old name kept the runtime")
+	}
+	if r.Context().ID() != "world:C" || r.Context().World() != "C" {
+		t.Fatalf("context %s", r.Context().ID())
+	}
+	if hosts[len(hosts)-1] != "C" {
+		t.Fatalf("host for %v", hosts)
+	}
+	if err := r.LoadString("t", `wpmu.send("x", "C")`); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.ctx.Port().CheckWorld("C"); err != nil {
+		t.Fatalf("own world after rename: %v", err)
+	}
+	if err := r.ctx.Port().CheckWorld("A"); err == nil {
+		t.Fatal("the old name still counts as the world")
+	}
+	w.CloseAll()
+	if len(cs.List()) != 0 {
+		t.Fatalf("left open: %v", cs.List())
+	}
+}
