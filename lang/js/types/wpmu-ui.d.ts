@@ -313,3 +313,21 @@ export namespace menu {
   /** Its own items, pending ones included. */
   function list(): MenuItem[];
 }
+
+/** A state an element may be in (ui/wm elstate.go): the four a renderer knows. */
+export type ElementState = "hover" | "down" | "focus" | "selected";
+
+/** The "states" prop of an element: each state name maps to the props it overrides while the state
+ * holds (hover, down, focus, selected). A button's own "state" (up or down) is not this prop. */
+export type StatesOverrides = Partial<Record<ElementState, Record<string, unknown>>>;
+
+/** wpmu.ui.el: the window model's named elements (ui/wm/api.go, api_uiel.go). */
+export namespace el {
+  /** Makes the element's prop follow a data source ("gmcp:", "data:", "var:", "cmcp:" or "=expr"). The
+   * bound value is drawn; each change raises a "change" event for the element naming the prop. */
+  function bind(name: string, prop: string, source: string): boolean;
+  /** Marks a state of the element as holding (on true) or not. Its "states" overrides apply while it holds. */
+  function setState(name: string, state: ElementState, on: boolean): boolean;
+  /** Changes props. "states" takes a StatesOverrides map; the state names must be the four above. */
+  function set(name: string, props: Record<string, unknown> & { states?: StatesOverrides }): boolean;
+}

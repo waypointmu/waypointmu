@@ -32,7 +32,8 @@ func TestKindsMatchTheCatalogue(t *testing.T) {
 		}
 		for _, ev := range k.Events {
 			if !w.AcceptsEvent(ev) && ev != "close" && ev != "resize" && ev != "move" && ev != "minimise" &&
-				ev != "restore" && ev != "lock" && ev != "unlock" && ev != "attach" && ev != "detach" && ev != "done" {
+				ev != "restore" && ev != "lock" && ev != "unlock" && ev != "attach" && ev != "detach" && ev != "done" &&
+				ev != "change" && ev != "show" && ev != "hide" { // element events every kind raises (kinds.go defKind)
 				t.Errorf("%s: event %s is not one widget %s raises", k.Name, ev, k.Widget)
 			}
 		}

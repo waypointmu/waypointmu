@@ -7,12 +7,15 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 
+	"github.com/waypointmu/waypointmu/gmcp"
 	"github.com/waypointmu/waypointmu/perm"
 	"github.com/waypointmu/waypointmu/store"
 	"github.com/waypointmu/waypointmu/ui"
 	"github.com/waypointmu/waypointmu/ui/img"
 	"github.com/waypointmu/waypointmu/ui/wm"
+	"github.com/waypointmu/waypointmu/world"
 )
 
 // The window manager primitives under the public UI API (docs/design/13-ui-api.md). They are
@@ -42,11 +45,31 @@ var uiAPI = []APIEntry{
 	{"ui._raw.wm.theme.extend", Sync, []string{"base", "name", "over"}},
 	{"ui._raw.workspace.open", Sync, []string{"spec", "fn"}},
 	{"ui._raw.workspace.call", Sync, []string{"tree", "method", "...args"}},
+	{"gmcp.supportReport", Sync, []string{"pkg", "items"}},
 }
 
 func init() {
 	API = append(API, uiAPI...)
 	fns := map[string]syncFn{
+		"gmcp.supportReport": func(r *Realm, a args) (any, error) {
+			// wpmu.gmcp.supportReport(pkg, items): GNext.Support.Report with the items (gmcp/support.go).
+			// pkg "" is the client as a whole. Gated like gmcp.send: the report is a GMCP send.
+			if err := r.check(perm.GMCP(gmcp.SupportReportPkg)); err != nil {
+				return nil, err
+			}
+			g := r.rt.rs.o.GMCP
+			if g == nil {
+				return nil, errors.New("GMCP is not available")
+			}
+			if len(a) < 2 {
+				return nil, errors.New("supportReport(pkg, items): missing items")
+			}
+			var items []gmcp.SupportItem
+			if err := json.Unmarshal(a[1], &items); err != nil {
+				return nil, fmt.Errorf("supportReport: items: %w", err)
+			}
+			return nil, g.SupportReport(r.session(), a.str(0), items)
+		},
 		"clipboard.set": func(r *Realm, a args) (any, error) {
 			// wpmu.clipboard.set(text): the player's own scripts and extensions; a game's package
 			// needs the player's consent, which it does not have here
@@ -102,7 +125,8 @@ func init() {
 				screens = append(screens, map[string]any{"name": s.Name, "tile": s.Tile, "dir": s.TileDir, "frame": s.Frame})
 			}
 			return map[string]any{"current": m.Current(), "heads": m.Heads(), "windows": wins, "screens": screens,
-				"console": map[string]string{"id": wm.ConsoleID, "tree": m.Console().Tree}}, nil
+				"console":       map[string]string{"id": wm.ConsoleID, "tree": m.Console().Tree},
+				"reducedMotion": r.reducedMotion()}, nil
 		},
 		"ui._raw.wm.window": func(r *Realm, a args) (any, error) {
 			m, err := r.needWM()
@@ -494,3 +518,26 @@ func (s wsSpec) build(r *Realm) (ui.WorkspaceSpec, error) {
 }
 
 var _ = sort.Strings
+
+// reducedMotion is the player's reduced-motion setting for this world (reducedMotion in the
+// world's settings: /worldset reducedMotion=on). Unset, or anything but on, 1, true or yes, is false.
+// TODO: move it to the client's Preferences window once that window has the item; until then it is
+// per-world, as the owner decided.
+func (r *Realm) reducedMotion() bool {
+	return reducedMotionSetting(r.rt.rs.o.Settings, r.rt.world)
+}
+
+func reducedMotionSetting(s world.ScriptSettings, name string) bool {
+	if s == nil {
+		return false
+	}
+	v, ok := s.Setting(name, "reducedMotion")
+	if !ok {
+		return false
+	}
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "on", "1", "true", "yes":
+		return true
+	}
+	return false
+}

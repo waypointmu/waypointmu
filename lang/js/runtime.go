@@ -276,6 +276,7 @@ type Realm struct {
 	dbgFn    string // the debugger's probe function in this realm ("" = not instrumented)
 	dbgDirty bool   // loaded with instrumentation: its bytecode is not cached
 
+	started  time.Time // the monotonic origin of performance.now (api.go)
 	depth    int
 	cur      *trigger.Context
 	breaches []time.Time
@@ -451,7 +452,7 @@ func (rt *Runtime) start(owner perm.Principal, p Package, src string, bc []byte)
 	if owner.Kind == perm.Extension {
 		mem = int64(lim.MemoryExt)
 	}
-	r := &Realm{rt: rt, owner: owner, id: id, vm: v, files: p.Files, entry: p.Entry,
+	r := &Realm{rt: rt, owner: owner, id: id, vm: v, files: p.Files, entry: p.Entry, started: time.Now(),
 		timers: map[int]core.TimerID{}, sleeps: map[int]core.TimerID{}, defs: map[int]trigger.ID{}, subs: map[int]func(){},
 		trees: map[string]bool{}, callbacks: map[string]int{}, workspaces: map[string]*ui.Workspace{}, wsSubs: map[string]int{}}
 	if err := r.install(); err != nil {

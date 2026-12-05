@@ -166,6 +166,7 @@ const put = (path, fn) => { const ps = path.split("."); let o = wpmu; for (let i
 	}
 	b.WriteString(uielPrelude)
 	b.WriteString(localStoragePrelude)
+	b.WriteString(webAPIsPrelude)
 	b.WriteString(`{ const f = host("front", "[]"); if (f !== undefined && f !== null && f !== "") Object.defineProperty(wpmu, "front", { value: dec(f), enumerable: true }); }
 Object.defineProperty(globalThis, "wpmu", { value: wpmu, writable: false, enumerable: false });
 globalThis.__wpmu_fire = (id, args) => { const f = cbs.get(id); if (!f) return undefined; const r = f(...JSON.parse(args)); return r === undefined ? undefined : JSON.stringify(r); };
@@ -180,7 +181,27 @@ globalThis.__wpmu_stop = (reason) => { const m = globalThis.__wpmu_entry; if (m 
 globalThis.setTimeout = (fn, ms) => wpmu.timer.after(ms || 0, fn);
 globalThis.setInterval = (fn, ms) => wpmu.timer.every(ms || 0, fn);
 globalThis.clearTimeout = globalThis.clearInterval = (h) => { if (h !== undefined) wpmu.timer.cancel(h); };
-globalThis.queueMicrotask = (fn) => { Promise.resolve().then(fn); };
+globalThis.queueMicrotask = (fn) => {
+  if (typeof fn !== "function") throw new TypeError("queueMicrotask: callback is not a function");
+  Promise.resolve().then(() => fn()).catch((e) => wpmu.log.error("queueMicrotask: " + String(e)));
+};
+const perfNow = globalThis.__wpmu_now;
+globalThis.performance = { now: () => perfNow() };
+globalThis.structuredClone = (value) => {
+  const fail = (what) => { const e = new Error(what + " could not be cloned."); e.name = "DataCloneError"; throw e; };
+  const clone = (v, depth) => {
+    if (typeof v === "function" || typeof v === "symbol") fail(String(typeof v) + " value");
+    if (v === null || typeof v !== "object") return v;
+    if (depth > 64) fail("object nested deeper than 64 levels (a cycle?)");
+    if (v instanceof Date) return new Date(v.getTime());
+    if (v instanceof Map) { const m = new Map(); for (const [k, x] of v) m.set(clone(k, depth + 1), clone(x, depth + 1)); return m; }
+    if (v instanceof Set) { const s = new Set(); for (const x of v) s.add(clone(x, depth + 1)); return s; }
+    const out = Array.isArray(v) ? new Array(v.length) : {};
+    for (const k of Object.keys(v)) out[k] = clone(v[k], depth + 1);
+    return out;
+  };
+  return clone(value, 0);
+};
 const str = (a) => a.map((x) => typeof x === "string" ? x : JSON.stringify(x)).join(" ");
 globalThis.console = { log: (...a) => wpmu.log.info(str(a)), info: (...a) => wpmu.log.info(str(a)), warn: (...a) => wpmu.log.warn(str(a)), error: (...a) => wpmu.log.error(str(a)) };
 })();
@@ -278,6 +299,12 @@ func (r *Realm) install() error {
 			r.rt.rs.o.Loop.Post(r.rt.rs.o.Src, func() { r.settle(id, v, err) })
 		})
 		return id, nil
+	}); err != nil {
+		return err
+	}
+	// performance.now's clock: milliseconds since the realm started, from Go's monotonic reading.
+	if err := r.vm.Host("__wpmu_now", func([]any) (any, error) {
+		return float64(time.Since(r.started)) / float64(time.Millisecond), nil
 	}); err != nil {
 		return err
 	}

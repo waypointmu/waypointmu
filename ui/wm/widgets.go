@@ -25,11 +25,7 @@ func init() {
 		orient := gaugeOrient(el)
 		n.Props["frac"] = gaugeFrac(el)
 		n.Props["dir"] = gaugeDirs[orient]
-		if orient == "vertical" || orient == "batty" {
-			n.Props["orient"] = "v"
-		} else {
-			n.Props["orient"] = "h"
-		}
+		n.Props["orientation"] = orient // the one name, as kinds.go and ui/catalogue.go have it
 		if t := gaugeText(e, el); t != "" {
 			n.Props["text"] = t
 		}

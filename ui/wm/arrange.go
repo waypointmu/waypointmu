@@ -4,6 +4,7 @@ package wm
 
 import (
 	"fmt"
+	"log"
 	"maps"
 	"math"
 	"slices"
@@ -554,6 +555,10 @@ func applyVariants(h *HeadInfo, root *ui.Node) *ui.Node {
 				for pk, pv := range over {
 					if pk == "visible" {
 						if b, ok := pv.(bool); ok {
+							if !b && n.Widget == "textport" {
+								TextportWarn("ui: textport " + string(n.ID) + ": visible false ignored (SPEC 3.2.13: the textport is always drawn)")
+								continue
+							}
 							n.Layout.Hidden = !b
 						}
 						continue
@@ -567,6 +572,10 @@ func applyVariants(h *HeadInfo, root *ui.Node) *ui.Node {
 			n.Props = maps.Clone(n.Props)
 			delete(n.Props, "variants")
 		}
+		if n.Widget == "textport" && n.Layout.Hidden {
+			TextportWarn("ui: textport " + string(n.ID) + ": hidden layout ignored (SPEC 3.2.13: the textport is always drawn)")
+			n.Layout.Hidden = false
+		}
 		for _, k := range n.Children {
 			visit(k)
 		}
@@ -574,3 +583,7 @@ func applyVariants(h *HeadInfo, root *ui.Node) *ui.Node {
 	visit(c)
 	return c
 }
+
+// TextportWarn receives one warning per attempt to hide a textport (SPEC 3.2.13: the textport is
+// always drawn, so the host draws it anyway). The default writes to the standard log.
+var TextportWarn = func(msg string) { log.Print(msg) }
