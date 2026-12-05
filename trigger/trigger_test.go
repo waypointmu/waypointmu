@@ -386,3 +386,17 @@ func TestWatchdogGuardInterruptsOverrunAndExemptsTF(t *testing.T) {
 		t.Fatal("a 5 s override must allow a 2 s handler")
 	}
 }
+
+// A world's triggers keep firing for it after a rename; another world's do not start to.
+func TestRenameWorldKeepsTriggers(t *testing.T) {
+	var log []string
+	r := newReg(t, &log, Options{})
+	add(t, r, Def{Kind: Line, World: "old", Pattern: Pattern{Lang: LangLua, Source: "hit"}, Handler: rec(&log, "mine")})
+	add(t, r, Def{Kind: Line, World: "other", Pattern: Pattern{Lang: LangLua, Source: "hit"}, Handler: rec(&log, "other")})
+	r.RenameWorld("old", "new")
+	r.DispatchLine(&Context{World: "new", Cursor: &cursor{text: "hit"}})
+	r.DispatchLine(&Context{World: "old", Cursor: &cursor{text: "hit"}})
+	if want := []string{"tf:line", "mine", "tf:line"}; !reflect.DeepEqual(log, want) {
+		t.Fatalf("got %v, want %v", log, want)
+	}
+}
