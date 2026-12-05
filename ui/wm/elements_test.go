@@ -128,8 +128,21 @@ func TestHideDeleteAndEvents(t *testing.T) {
 	if e.Shown("in") || geo(t, e, "in", "").Shown {
 		t.Fatal("a child of a hidden container is shown")
 	}
-	if len(got) != 1 || got[0].Name != "change" || got[0].Element != "box" || !slices.Equal(got[0].Props, []string{"hidden"}) || got[0].By != game {
+	// hiding the box hides the box and the label in it: one hide event each, then the change
+	var changes, hides []ElementEvent
+	for _, ev := range got {
+		switch ev.Name {
+		case "change":
+			changes = append(changes, ev)
+		case "hide":
+			hides = append(hides, ev)
+		}
+	}
+	if len(changes) != 1 || changes[0].Element != "box" || !slices.Equal(changes[0].Props, []string{"hidden"}) || changes[0].By != game {
 		t.Fatalf("change event: %+v", got)
+	}
+	if len(hides) != 2 || hides[0].Element != "box" || hides[1].Element != "in" {
+		t.Fatalf("hide events: %+v", hides)
 	}
 	got = nil
 	err := e.Batch(func() error {
@@ -272,7 +285,7 @@ func TestGaugeFillAndText(t *testing.T) {
 		t.Fatalf("frac: %v", v)
 	}
 	n := treeNode(t, w, mainWinFor(game), "e:hp")
-	if n.Props["frac"] != 0.75 || n.Props["dir"] != "ltr" || n.Props["orient"] != "h" || n.Props["text"] != "HP 45/60 (75%)" {
+	if n.Props["frac"] != 0.75 || n.Props["dir"] != "ltr" || n.Props["orientation"] != "horizontal" || n.Props["text"] != "HP 45/60 (75%)" {
 		t.Fatalf("gauge node: %+v", n.Props)
 	}
 	gv, err := e.Gauge(game, "hp", "tui")

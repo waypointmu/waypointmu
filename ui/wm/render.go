@@ -84,6 +84,7 @@ func (e *Elements) render() {
 		}
 	}
 	e.autoSave()
+	e.visibility()
 }
 
 // windowSpec is a window element's WM window.
@@ -194,6 +195,8 @@ func (e *Elements) node(el *Element, box string) *ui.Node {
 	if h := renderHooks[el.Kind]; h != nil {
 		h(e, el, n)
 	}
+	e.applyStates(el, n)
+	bindNode(el, n)
 	n.Layout = e.layoutOf(el, box)
 	if el.spec.Container {
 		if el.spec.Box != "" {

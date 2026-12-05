@@ -43,6 +43,11 @@ type Element struct {
 	// Provider is the model that holds it when that is not the window model ("mudlet": a
 	// window of Mudlet's registry, provided.go); its props come from there.
 	Provider string
+	// binds are the props bound to data sources (Elements.Bind); the bound values are the
+	// tree node's (the render sends the bind), and last holds each one's last value seen.
+	binds  map[string]string
+	last   map[string]ui.Value
+	states map[string]bool // the element states that hold (elstate.go)
 }
 
 // ElementEvent is what subscribers hear: an element's own event (click, submit, select, menu
@@ -81,6 +86,7 @@ type Elements struct {
 	rs        renderState
 	saveFor   map[ui.Owner]bool // owners whose autoSave elements changed since the last render
 	providers map[string]Provider
+	shown     map[string]bool // last visibility seen per element, for show and hide events
 }
 
 // Elements returns the world's element registry, made on first use.
@@ -89,6 +95,7 @@ func (w *WM) Elements() *Elements {
 		w.els = &Elements{w: w, els: map[string]*Element{}, counts: map[string]int{}, subs: map[int]*elSub{},
 			rs: renderState{trees: map[string]string{}, last: map[string]map[string]string{}, order: map[string][]string{}}}
 		w.o.Trees.Handle("el:", w.els.uiEvent)
+		w.o.Trees.Subscribe(w.els.treeUpdate)
 	}
 	return w.els
 }
@@ -214,6 +221,14 @@ func (e *Elements) Set(owner ui.Owner, name string, props map[string]ui.Value) e
 	checked := map[string]ui.Value{}
 	fields := map[string]ui.Value{}
 	for pn, v := range props {
+		if pn == "states" && !el.ownsState() && v != nil {
+			ov, err := stateOverrides(el, v)
+			if err != nil {
+				return err
+			}
+			checked[pn] = ov
+			continue
+		}
 		if _, ok := el.spec.Prop(pn); ok && el.Provider != "" {
 			return fmt.Errorf("%w (%q is a %s)", ErrProvided, name, el.Kind)
 		} else if !ok {

@@ -68,6 +68,9 @@ var commonElementProps = []PropSpec{
 	{Name: "live", Type: ui.KindString, Enum: []string{"off", "polite", "assertive"}, Doc: "a screen reader announces text changes"},
 	{Name: "enabled", Type: ui.KindBool},
 	{Name: "menu", Type: ui.KindList, Doc: "right-click menu: {{label=, id=, items=}, ...}; a pick raises menu with the id"},
+	// state maps state names (hover, down, focus, selected) to prop overrides while the state holds
+	// (elstate.go); a kind with its own state prop (a button's up/down) keeps that one.
+	{Name: "states", Type: ui.KindObject, Widget: "-", Doc: "state name (hover, down, focus, selected) -> prop overrides while the state holds"},
 }
 
 // mk builds a prop spec.
@@ -97,6 +100,12 @@ func defKind(k KindSpec) {
 			p.TypeName = p.Type.String()
 		}
 	}
+	// every kind raises change, show and hide (AcceptsEvent), so the listing carries them too
+	for _, ev := range []string{"change", "show", "hide"} {
+		if !slices.Contains(k.Events, ev) {
+			k.Events = append(k.Events, ev)
+		}
+	}
 	kinds[k.Name] = &k
 }
 
@@ -123,7 +132,7 @@ func init() {
 		Events: []string{"click", "dblclick", "release", "move", "wheel", "hover", "leave", "menu"}})
 	defKind(KindSpec{Name: "button", Geyser: "Button", Widget: "button",
 		Props: []PropSpec{mk("text", A, dflt("")), mk("toggle", B, model, func(p *PropSpec) { p.Doc = "two-state: a click flips state" }),
-			mk("state", S, oneOf("up", "down"), dflt("up"), model), mk("downText", A, model), mk("downStyle", O, model),
+			mk("state", S, oneOf("up", "down"), dflt("up")), mk("downText", A, model), mk("downStyle", O, model),
 			mk("command", S, model, func(p *PropSpec) { p.Doc = "run as typed input on a click" })},
 		Events: []string{"click", "menu"}})
 	defKind(KindSpec{Name: "console", Geyser: "MiniConsole", Mudlet: "miniconsole", Widget: "console",
@@ -225,7 +234,7 @@ func (k *KindSpec) Prop(name string) (PropSpec, bool) {
 // AcceptsEvent reports whether elements of the kind raise an event. Every kind raises
 // "change" (a property or shared field changed) and "delete".
 func (k *KindSpec) AcceptsEvent(ev string) bool {
-	return ev == "change" || ev == "delete" || slices.Contains(k.Events, ev)
+	return ev == "change" || ev == "delete" || ev == "show" || ev == "hide" || slices.Contains(k.Events, ev)
 }
 
 // check validates and normalises a value for one of the kind's props: constraints to their

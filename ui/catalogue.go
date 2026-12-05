@@ -88,7 +88,7 @@ func init() {
 	def(WidgetSpec{Name: "link", Group: "text", Props: []PropSpec{p("text", S), p("href", S), p("cmd", S)}, Events: []string{"click"}})
 	def(WidgetSpec{Name: "notice", Group: "text", Props: []PropSpec{p("text", S), p("ttl", N)}})
 	// Data
-	def(WidgetSpec{Name: "gauge", Group: "data", Props: []PropSpec{req("value", A), p("max", N), p("text", S), enum("orient", "h", "v"), p("gradient", A), p("fill", A)}})
+	def(WidgetSpec{Name: "gauge", Group: "data", Props: []PropSpec{req("value", A), p("max", N), p("text", S), enum("orientation", "horizontal", "vertical", "goofy", "batty"), p("gradient", A), p("fill", A)}})
 	def(WidgetSpec{Name: "meter", Group: "data", Props: []PropSpec{req("value", A), p("max", N)}})
 	for _, n := range []string{"spark", "graph"} {
 		def(WidgetSpec{Name: n, Group: "data", Props: []PropSpec{req("value", A), p("samples", N), p("min", N), p("max", N)}})
@@ -99,7 +99,7 @@ func init() {
 	def(WidgetSpec{Name: "tree", Group: "data", Props: []PropSpec{p("nodes", L), p("expanded", A)}, Events: []string{"select", "toggle"}})
 	def(WidgetSpec{Name: "kv", Group: "data", Props: []PropSpec{p("rows", A)}})
 	// Input
-	def(WidgetSpec{Name: "button", Group: "input", Props: []PropSpec{req("text", A), p("enabled", B), p("hold_ms", N), p("key", S)}, Events: []string{"click"}})
+	def(WidgetSpec{Name: "button", Group: "input", Props: []PropSpec{req("text", A), p("enabled", B), p("hold_ms", N), p("key", S), enum("state", "up", "down")}, Events: []string{"click"}})
 	def(WidgetSpec{Name: "toggle", Group: "input", Props: []PropSpec{req("text", A), req("value", A)}, Events: []string{"change"}})
 	def(WidgetSpec{Name: "select", Group: "input", Props: []PropSpec{p("options", L), p("value", A)}, Events: []string{"change"}})
 	def(WidgetSpec{Name: "slider", Group: "input", Props: []PropSpec{req("value", A), p("min", N), p("max", N), p("step", N)}, Events: []string{"change"}})
