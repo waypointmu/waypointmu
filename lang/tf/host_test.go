@@ -135,10 +135,14 @@ func TestHookMessageRouting(t *testing.T) {
 	h.HookMessage(gtfparser.HookMessage{Event: "CONFAIL", Class: gtfparser.HookWorld, World: "bg", Text: msg, XSock: true})
 	h.HookMessage(gtfparser.HookMessage{Event: "ACTIVITY", Class: gtfparser.HookWorld, World: "fg", Text: msg})
 	h.HookMessage(gtfparser.HookMessage{Event: "CONNECT", Class: gtfparser.HookWorld, World: "gone", Text: msg})
+	gagged := gtfparser.AttrString{Text: "% gagged", Attr: gtfparser.AttrGag} // /def -ag -hCONFLICT
+	h.HookMessage(gtfparser.HookMessage{Event: "CONFLICT", Text: gagged})
+	h.HookMessage(gtfparser.HookMessage{Event: "CONFAIL", Class: gtfparser.HookWorld, World: "bg", Text: gagged, XSock: true})
 	want := strings.Join([]string{
 		"capturefailed", "world bg: % x", "render", "print (fg): % x", "render", "markalert bg", // not foreground, no visual: also echoed
 		"world fg: % x", "render", // the foreground world: output only
 		"print (fg): % x", "render", // no session: on the foreground screen
+		"capturefailed", // gagged: nothing shown, but a captured command's failure is still a failure
 	}, "|")
 	if got := strings.Join(f.calls, "|"); got != want {
 		t.Fatalf("calls:\n got %s\nwant %s", got, want)

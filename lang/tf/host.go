@@ -95,11 +95,14 @@ func (h *Host) echoLocal(t Target, s gtfparser.AttrString) {
 // HookMessage implements gtfparser.HookDisplayHost: tf's default messages for hook events
 // (connected, closed, activity, ...), placed by class. A message about a world is output in that
 // world (as if the server had sent it); when that world is not the foreground one it is also an
-// alert, so it shows on the status line.
+// alert, so it shows on the status line. A message a hook macro gagged (-ag) is not shown.
 func (h *Host) HookMessage(m gtfparser.HookMessage) {
 	switch m.Event {
 	case "NOMACRO", "LOADFAIL", "CONFAIL", "ICONFAIL": // failures of a captured remote command
 		h.c.CaptureFailed()
+	}
+	if m.Text.Attr&gtfparser.AttrGag != 0 {
+		return // a hook macro gagged the message (tf: /def -ag -hEVENT), as tf-lib and cairn-tf do while they load
 	}
 	switch m.Class {
 	case gtfparser.HookWorld:
