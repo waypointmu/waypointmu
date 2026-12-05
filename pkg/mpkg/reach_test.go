@@ -3,6 +3,7 @@
 package mpkg
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -221,5 +222,96 @@ func TestRescopeRefusals(t *testing.T) {
 	m.Rescope("nothing", ScopeWorld, true, nil, done)
 	if *gotErr == nil {
 		t.Error("unknown package")
+	}
+}
+
+// commitDeclaring installs a .wpk whose manifest declares scope and perms.
+func commitDeclaring(t *testing.T, m *Manager, q Request, id, version string, scope pkg.Scopes, perms ...string) (string, error) {
+	t.Helper()
+	src := t.TempDir()
+	_ = os.WriteFile(filepath.Join(src, "init.lua"), []byte("x = 1"), 0o644)
+	data, _, err := pkg.Pack(src, pkg.WPKManifest{ID: id, Version: version, Kind: "world-package", Lang: "lua", Entry: "init.lua",
+		Scope: scope, Permissions: perms})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wr := &wpkRelease{signer: "k1", rel: pkg.Release{Version: version, URL: "https://x/" + id + ".wpk", SHA256: sumOf(data)}}
+	wr.entry.ID = id
+	done, msg, gotErr := finish(t)
+	m.commitWPK(q, wr, data, done)
+	return *msg, *gotErr
+}
+
+// A world package whose manifest declares a Client capability is refused at install with the
+// clear message (25 7.1), into a world and into the library, and an update that starts declaring
+// one leaves the installed release as it was; one whose default scope is global may declare it.
+func TestWorldPackageDeclaringClientReachRefusedAtInstall(t *testing.T) {
+	m, ft, _ := newTestManager(t, answer(true))
+	_, err := commitDeclaring(t, m, Request{World: "W"}, "grabby", "1.0.0", nil, "net:example.org", "worlds:all")
+	if !errors.Is(err, perm.ErrWorldClientReach) || !strings.Contains(err.Error(), "grabby") || !strings.Contains(err.Error(), "worlds:all") ||
+		!strings.Contains(err.Error(), "a world package cannot reach the whole client; ask its author for an extension") {
+		t.Fatalf("world install: %v", err)
+	}
+	if _, ok := m.Get("W", "grabby"); ok {
+		t.Error("refused package listed in the world")
+	}
+	if _, ok := m.Library().Entry("grabby"); ok {
+		t.Error("refused package left in the library")
+	}
+	if _, err := commitDeclaring(t, m, Request{World: "W", LibraryOnly: true}, "grabby", "1.0.0", pkg.Scopes{"world", "global"}, "ui:client"); !errors.Is(err, perm.ErrWorldClientReach) {
+		t.Fatalf("library-only install: %v", err)
+	}
+	if _, ok := m.Library().Entry("grabby"); ok {
+		t.Error("refused library-only package left in the library")
+	}
+	if _, err := commitDeclaring(t, m, Request{World: "W"}, "runner", "1.0.0", nil, "process"); err == nil || !strings.Contains(err.Error(), "process") {
+		t.Fatalf("process declared: %v", err)
+	}
+	// world capabilities are fine
+	if _, err := commitDeclaring(t, m, Request{World: "W"}, "fine", "1.0.0", nil, "net:example.org", "ui:menu", "session:capture"); err != nil {
+		t.Fatalf("world capabilities refused: %v", err)
+	}
+	// an update whose manifest starts declaring a Client capability is refused; 1.0.0 stays
+	if _, err := commitDeclaring(t, m, Request{World: "W", Origin: "update"}, "fine", "1.1.0", nil, "worlds:all"); !errors.Is(err, perm.ErrWorldClientReach) {
+		t.Fatalf("update: %v", err)
+	}
+	if r, ok := m.Get("W", "fine"); !ok || r.Version != "1.0.0" || ft.loaded["fine"] == 0 {
+		t.Fatalf("after the refused update: %+v %v", r, ft.loaded)
+	}
+	// default scope global: it runs as a client extension, whose Client capabilities are asked
+	if _, err := commitDeclaring(t, m, Request{World: "W", LibraryOnly: true}, "wide", "1.0.0", pkg.Scopes{"global", "world"}, "worlds:all"); err != nil {
+		t.Fatalf("global-default package refused: %v", err)
+	}
+}
+
+// An extension whose extension.json makes it a world package (default scope world) and declares a
+// Client capability is refused by CheckExtManifest and by /extensions dev, which then keeps the
+// development folder it had.
+func TestExtensionManifestReach(t *testing.T) {
+	write := func(manifest string) string {
+		d := t.TempDir()
+		_ = os.WriteFile(filepath.Join(d, "extension.json"), []byte(manifest), 0o644)
+		return d
+	}
+	bad := write(`{"id":"x","scope":"world","permissions":["ui:client"]}`)
+	good := write(`{"id":"x","permissions":["worlds:all","ui:client"]}`)
+	if err := CheckExtManifest("x", bad); !errors.Is(err, perm.ErrWorldClientReach) {
+		t.Fatalf("world-scoped extension: %v", err)
+	}
+	if err := CheckExtManifest("x", good); err != nil {
+		t.Fatalf("global extension: %v", err)
+	}
+	if err := CheckExtManifest("x", t.TempDir()); err != nil {
+		t.Fatalf("no manifest: %v", err)
+	}
+	s := LoadExtSwitches(t.TempDir())
+	if err := s.SetDev("x", good); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetDev("x", bad); !errors.Is(err, perm.ErrWorldClientReach) {
+		t.Fatalf("dev link: %v", err)
+	}
+	if s.Dev("x") != good {
+		t.Errorf("dev folder after a refused link: %q", s.Dev("x"))
 	}
 }

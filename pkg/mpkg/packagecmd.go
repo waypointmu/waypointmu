@@ -1517,6 +1517,10 @@ func (c *Commands) libExtension(from, name string) bool {
 func (c *Commands) installExtension(from, world, id string, activate bool, done Done) {
 	l := c.m.o.Libraries
 	then := func(dir string) {
+		if err := CheckExtManifest(id, dir); err != nil {
+			done("", err)
+			return
+		}
 		c.installNeeds(from, id, dir, func(note string) {
 			if !activate || !ActivatedByUser(id) {
 				msg := "% " + id + " is installed."

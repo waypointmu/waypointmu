@@ -43,6 +43,9 @@ type WPKManifest struct {
 	Needs *WPKNeeds `json:"needs,omitempty"`
 	// Deps are the packages it depends on, id -> version range (11; flat resolution).
 	Deps map[string]string `json:"deps,omitempty"`
+	// Permissions are the capabilities it may later ask for (09, 06 "Permissions"); a world
+	// package may not declare a Client one (perm.CheckManifest, 25 7.1).
+	Permissions []string `json:"permissions,omitempty"`
 }
 
 // WPKNeeds are a manifest's needs. Lua maps a library module (mudlet-compat/abi, cairn,

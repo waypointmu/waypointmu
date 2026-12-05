@@ -180,6 +180,20 @@ func (s *ExtSwitches) Dev(id string) string { return s.DevDir[id] }
 // SetDev loads an extension from a folder ("" back to the installed copy): a linked library
 // entry of kind extension.
 func (s *ExtSwitches) SetDev(id, dir string) error {
+	// the new folder is checked before the old link goes, so a refused one changes nothing
+	var abs string
+	if dir != "" {
+		var err error
+		if abs, err = filepath.Abs(expandHome(dir)); err != nil {
+			return err
+		}
+		if st, err := os.Stat(abs); err != nil || !st.IsDir() {
+			return fmt.Errorf("%s is not a folder", dir)
+		}
+		if err := CheckExtManifest(id, abs); err != nil {
+			return err
+		}
+	}
 	lib := OpenLibrary(s.dataDir)
 	if old := s.DevDir[id]; old != "" || dir == "" {
 		if e, ok := lib.Entry(id); ok && e.Kind == KindExtension {
@@ -195,13 +209,6 @@ func (s *ExtSwitches) SetDev(id, dir string) error {
 	}
 	if dir == "" {
 		return nil
-	}
-	abs, err := filepath.Abs(expandHome(dir))
-	if err != nil {
-		return err
-	}
-	if st, err := os.Stat(abs); err != nil || !st.IsDir() {
-		return fmt.Errorf("%s is not a folder", dir)
 	}
 	if _, err := lib.AddLinked(id, KindExtension, abs, LibVersion{Origin: OriginLink, Source: abs, Installed: time.Now().UTC()}); err != nil {
 		return err

@@ -152,6 +152,39 @@ func manifestScopes(man pkg.WPKManifest) (string, []string, error) {
 	return l[0], l, nil
 }
 
+// CheckReach refuses a package whose manifest declares more than its scope may (25 7.1): one whose
+// default scope (scopes[0]) is world runs as a world package, so it may declare no Client
+// (cross-world) capability and never process; anything else runs as a client extension and may
+// declare anything (its Client capabilities go to the client-level prompt, 7.2). The error wraps
+// perm.ErrWorldClientReach for a Client capability and names the package and the capability.
+func CheckReach(id string, scopes, permissions []string) error {
+	kind := perm.Extension
+	if len(scopes) > 0 && scopes[0] == ScopeWorld {
+		kind = perm.WorldPkg
+	}
+	caps := make([]perm.Capability, 0, len(permissions))
+	for _, p := range permissions {
+		if p = strings.TrimSpace(p); p != "" {
+			caps = append(caps, perm.Capability(p))
+		}
+	}
+	if err := perm.CheckManifest(kind, caps); err != nil {
+		return fmt.Errorf("%s: %w; refused", id, err)
+	}
+	return nil
+}
+
+// CheckExtManifest is CheckReach for the extension in dir, by its extension.json (none: it
+// declares nothing, so nothing is refused). The clients call it before loading an extension;
+// /package install and /extensions dev call it before taking one.
+func CheckExtManifest(id, dir string) error {
+	m, ok := ReadExtManifest(dir)
+	if !ok {
+		return nil
+	}
+	return CheckReach(nz(m.ID, id), m.Scopes(), m.Permissions)
+}
+
 // ---------------------------------------------------------------- scope changes (25 2.1)
 
 // Rescope changes where a package runs. A scope change is a re-activation, never an edit of the

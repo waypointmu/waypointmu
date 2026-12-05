@@ -208,6 +208,9 @@ func (m *Manager) commitWPK(q Request, wr *wpkRelease, data []byte, done Done) {
 			if err != nil {
 				return LibVersion{}, err
 			}
+			if err := CheckReach(id, scopes, peek.Permissions); err != nil {
+				return LibVersion{}, err
+			}
 			fill := func(dir string) error { _, err := pkg.Unpack(data, dir); return err }
 			return OpenLibrary(m.o.DataDir).Add(NewCopy{ID: id, Kind: KindWPK, Scope: scope, Scopes: scopes, Trust: TrustUser, Fill: fill,
 				Version: LibVersion{Version: peek.Version, SHA256: wr.rel.SHA256, Source: wr.rel.URL, Origin: OriginRegistry, Signer: wr.signer,
@@ -258,6 +261,9 @@ func (m *Manager) commitWPK(q Request, wr *wpkRelease, data []byte, done Done) {
 		// client-wide only goes into the library and is run client-wide from there
 		_, scopes, err := manifestScopes(peek)
 		if err != nil {
+			return LibVersion{}, err
+		}
+		if err := CheckReach(id, scopes, peek.Permissions); err != nil {
 			return LibVersion{}, err
 		}
 		if !hasKey(scopes, ScopeWorld) {
