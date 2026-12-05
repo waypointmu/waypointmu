@@ -35,6 +35,11 @@ func ValidSettingName(n string) bool { return nameRE.MatchString(n) }
 // detects): session.Detector's world source. worlds.json keeps it as the world's gameType.
 const GameTypeSetting = "game_type"
 
+// GroupSetting is the world's group (/worldset group=Trek): the group a world is listed under in a
+// World manager, a relay's world book included (docs/design/27). worlds.json keeps it as the
+// world's group; in TF it travels as this setting, outside TF's world file format.
+const GroupSetting = "group"
+
 // Set sets one override. Script limits are checked with core's parser; other names are free-form
 // values the owning feature reads (localEcho, soundMuted, cmcp, devHttp, layout, via, gameType...).
 func (b *Book) Set(world, name, value string) error {

@@ -128,6 +128,8 @@ func (r *Head) Deliver(batch []head.Message) error {
 				}
 				frame = PanelsMsg{V: proto.Version, T: TPanels, Panels: p}
 			}
+		case WorldsChanged, worldsAnswer:
+			frame, _ = r.worldsFrame(p)
 		case PkgChanged:
 			if r.Has(FeatPkg) {
 				frame = PkgChangedMsg{V: proto.Version, T: TPkgChanged, PkgChanged: p}
@@ -211,6 +213,9 @@ type Server struct {
 	// Pkg serves the pkg feature (package management for the engine's worlds); nil: the feature
 	// is not offered.
 	Pkg *PkgHost
+	// Worlds serves feature worlds (worlds.go: the relay's world book, read by every display and
+	// edited by admin displays); nil: the feature is not offered.
+	Worlds *WorldsHost
 	// Reconnect serves feature session: connect an ended session's world again, as TinyFugue's
 	// /connect of that world would, and return the session the new connection is. It is called on
 	// a goroutine of its own and may wait for the engine. nil: the feature is not offered.
@@ -263,6 +268,9 @@ func (s *Server) served() []string {
 	}
 	if s.Pkg == nil { // no package host: package management is not offered
 		f = slices.DeleteFunc(slices.Clone(f), func(x string) bool { return x == FeatPkg })
+	}
+	if s.Worlds == nil || s.Worlds.Book == nil { // no world book to share
+		f = slices.DeleteFunc(slices.Clone(f), func(x string) bool { return x == FeatWorlds })
 	}
 	if s.Reconnect == nil { // the engine cannot reconnect a world for a display
 		f = slices.DeleteFunc(slices.Clone(f), func(x string) bool { return x == FeatSession })
@@ -356,6 +364,9 @@ func (s *Server) HandleReq(p wire.Peer, t, reqID string, raw []byte) (handled bo
 		return false, nil
 	}
 	if ok, err := s.handlePkg(r, p, t, reqID, raw); ok {
+		return true, err
+	}
+	if ok, err := s.handleWorlds(r, p, t, reqID, raw); ok {
 		return true, err
 	}
 	if ok, err := s.handleSession(r, p, t, reqID, raw); ok {

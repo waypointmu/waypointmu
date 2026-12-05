@@ -113,6 +113,22 @@ session id, already) and its World manager entry follows `worlds.changed` (keyed
 `oldName` for a rename). Group and game type travel as world settings (`/worldset <world> group=...,
 game_type=...`) so they stay outside TF's world file format.
 
+### Engine half, as built (2026-12-04)
+
+Feature `worlds` of ext.head (`front/remote/worlds.go`; wire types in `swp/wire/msgs_worlds.go`),
+offered when the engine sets `Server.Worlds` (a `WorldsHost` over the client's `WorldBook`):
+
+| Piece | What it does |
+|---|---|
+| `wire.RelayWorld` | `proto.TFWorld` (no password; `rev` is the record's revision, the base of an edit) + `group`, `gameType`, `session` (the relay's session id while connected) |
+| `worlds.list` -> `worlds.res {list}` | `{worlds, groups (the relay's, in order, empty ones included), rev (the book's), role (the asker's: viewer, operator, admin)}`; any role |
+| `worlds.changed` | `{op put\|delete\|rename, name, oldName, world, created, rev, author}` to every display that agreed the feature, `author` `local` for the relay itself; Reply class (never dropped from a full outbox); `rev` is the book's and counts up by one per change |
+| `worlds.put` / `worlds.rename` / `worlds.delete` -> `worlds.res {change, saved, saveError}` | admin only (`forbidden` otherwise, before the book sees it); `baseRev` is the world's `rev` (0: a new world); refusals `conflict` (data `{current}`), `not_found`, `exists`, `busy`, `bad_request`; a macro file cannot be set; `save` also writes the world file |
+| `WorldBook` (client) | `Worlds()` and `EditWorld(WorldEdit)` on the loop; `EditWorld` reports the change through `WorldsHost.Changed` before it returns, and the answer is posted to the requester's outbox after it |
+| `WorldsHost.Changed` | the client calls it for every change to its book, whatever made it (terminal, script, display) |
+| `Link.Worlds`, `PutWorld`, `RenameWorld`, `DeleteWorld` | the head side; a conflict comes back as `*remote.WorldConflict` with the current record; `ErrNoWorlds` from a relay without the feature |
+| `remote.WorldsChanged` | what a Link delivers to its sink: each change once (the answer and the broadcast both carry it; deduplicated by `rev`), the requester's before its call returns; and op `reset` on every new connection and after a resync: list again |
+
 ## Migration
 
 - Every paired relay today becomes a relay group; its settings move from the relay dialog and Preferences.

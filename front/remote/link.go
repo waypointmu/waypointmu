@@ -134,6 +134,9 @@ type Link struct {
 
 	dmu sync.Mutex // serialises Sink.Deliver
 
+	wmu       sync.Mutex // serialises world changes to the sink (worlds.go)
+	worldsRev uint64     // the book revision of the last world change delivered
+
 	inq  chan func(*wire.Client)
 	stop chan struct{}
 }
@@ -277,6 +280,7 @@ func (l *Link) Connect(ctx context.Context) error {
 		states = append(states, head.Message{Class: head.State, Session: s.ID, Key: KeySession, Payload: s})
 	}
 	l.deliver(states...)
+	l.worldsReset()
 	l.mu.Lock()
 	suspended := l.suspended
 	l.mu.Unlock()
@@ -532,7 +536,7 @@ func (l *Link) sessionState(c *wire.Client, s proto.SessionInfo) {
 
 // ext decodes an ext.head frame into the payload an in-process head is posted.
 func (l *Link) ext(c *wire.Client, e wire.Ext) {
-	if l.pkgExt(e) {
+	if l.pkgExt(e) || l.worldsExt(e) {
 		return
 	}
 	switch e.T {
@@ -613,6 +617,7 @@ func (l *Link) resync(c *wire.Client) {
 	if err := c.RawSend(ctx, TResynced, nil); err != nil {
 		return
 	}
+	l.worldsReset() // a worlds.changed may have been among what the engine dropped
 	for _, id := range ids {
 		_ = c.Attach(ctx, id, since[id], l.cfg.MaxBacklog)
 	}
