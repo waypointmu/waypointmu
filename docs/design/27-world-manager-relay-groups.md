@@ -1,6 +1,6 @@
 # 27. World manager: local groups and relay groups
 
-Status: decided by the owner 2026-12-04; not built yet.
+Status: decided by the owner 2026-12-04; built 2026-12-04 (engine, wpmu, WaypointMU Client, help: see "As built" below).
 
 ## The decision
 
@@ -128,6 +128,35 @@ offered when the engine sets `Server.Worlds` (a `WorldsHost` over the client's `
 | `WorldsHost.Changed` | the client calls it for every change to its book, whatever made it (terminal, script, display) |
 | `Link.Worlds`, `PutWorld`, `RenameWorld`, `DeleteWorld` | the head side; a conflict comes back as `*remote.WorldConflict` with the current record; `ErrNoWorlds` from a relay without the feature |
 | `remote.WorldsChanged` | what a Link delivers to its sink: each change once (the answer and the broadcast both carry it; deduplicated by `rev`), the requester's before its call returns; and op `reset` on every new connection and after a resync: list again |
+
+### wpmu and the WaypointMU Client, as built (2026-12-04)
+
+- **wpmu as relay** (`internal/client/relayworlds.go`) serves its TF world list as the `WorldBook`: every
+  named world but DEFAULT and `(unnamedN)`, with `group` and `game_type` from `/worldset`, sorted by name;
+  `groups` are the groups its worlds name. Every engine world event (`/addworld`, the `/listworlds -g` form,
+  which gains a **Group** field, `/renameworld`, `/unworld`) and a `/worldset group=` or `game_type=` is a
+  `worlds.changed`. A display's edit runs through the same edit path as tf-squatterd's `world.put` (base
+  revision, validation, live rename), sets group and game type, is broadcast once (its own events are quiet
+  meanwhile), prints one audit line on the terminal, and, with `save` or `squatter_world_save`, rewrites only
+  that world's line in the world file (a delete drops it).
+- **The WaypointMU Client.** `internal/attach/worlds.go` keeps each relay's book from `worlds.list` and
+  applies `worlds.changed` (a revision gap or a reset lists again), emits `relay-worlds` and
+  `relay-world-renamed`; `RelayWorlds`, `PutRelayWorld`, `RenameRelayWorld`, `DeleteRelayWorld` (refused
+  before sending when the link role is not admin) and `OpenRelayWorld` (the held session by the book's
+  `session`, else `session.connect` with `ref`) are the App's bindings. The World manager's tree is Local and
+  one group per paired relay (`RelayGroups.tsx`): the relay group's editor has the relay's state, role,
+  certificate, "Open new worlds on", Pair again (`PairSquatter` with `replace`: the relay keeps its id),
+  Reconnect, Forget, and the settings every relay shares (what Preferences' Relays page held); a relay
+  world's editor is the relay's record (admin) or read-only with Connect. A shortcut is a local world with
+  `via` = the relay and `relayWorld` = its name there; `Connect` opens the relay's world, and the App
+  renames shortcuts on `relay-world-renamed`. Removed: `SquattersDialog`, Preferences' Relays page and
+  "Open new worlds on" row, and Quick connect's relay picker (it says where it opens and links to the relay
+  group). Session > Relays..., the tab bar's cloud button and the `squatters` dialog event open the World
+  manager on a relay group (pairing a new one when none is paired). Pairings needed no migration: every
+  paired relay is a group.
+- Deviation: the relay's **name** and **address** change by pairing again (the device key is the device's
+  identity, so a relay that knows it accepts it without a new code); render packages are keyed by
+  `host:port @<relay name>`, so a new name files them anew.
 
 ## Migration
 
