@@ -53,6 +53,15 @@ Everything the engine forwards belongs to one of six classes. The class decides 
 | Ephemeral | `gtf.typing`, `gtf.presence`, `head.echo`, transient notifications | No | **drop** oldest first; presence is re-sent as a snapshot |
 | Replies | answers to a head's own requests (`reqId`), `error`, `head.prompt`, `capture.result` | No | **never dropped**: they bypass the limit; their count is tiny |
 
+### Relay-local output stays local (owner, 2026-12-04; built in wpmu)
+
+A display runs its own scripts on an attached world (see "Attached worlds' scripts run on the display" below), so the engine holding the game connection (the relay) forwards the game's stream and the session's state, and nothing it does for itself:
+
+- **Forwarded:** each game line exactly as the game sent it, taken before the relay's triggers, gags, substitutions, hilites, Lua and JS run: a line the relay gags still reaches the display, and the relay's substitutions, hilites and added lines do not. Prompts as sent, the echoes of what is sent to the game, connection status (`session.state`), GMCP/MSDP and CMCP data.
+- **Not forwarded:** the relay's own client output: its messages and errors (`% ...`), command output, `/recall`, what its TF macros, hooks, Lua and JS print (`/echo` included), what its triggers add to a game line, and the output of a command a display typed (the typed line is echoed; `tf.exec` returns output in its reply). None of it is put in the session's seq ring, so it is not replayed on attach or resync, nor seeded from the persistent scrollback after a restart.
+- **Terminal notes never go:** what the relay prints about its own terminal or UI (mouse, tmux, clipboard, panel and screen keys, pager, visual mode, window size, DevTools and panel tips) is a local-only line (wpmu `termNote`, a private scrollback line), whatever the opt-in below says, and is not stored in the persistent scrollback.
+- **Opt-in:** `squatter_local=on` (default off) forwards the relay's other own text as `system` lines, for a relay whose displays run no scripts of their own.
+
 ### Input, the other direction
 
 | Input | Message | Becomes | Needs |
