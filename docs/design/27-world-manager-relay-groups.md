@@ -48,6 +48,22 @@ it needs the **admin** link role (D9). Operators may connect and disconnect; vie
 right, the relay group's worlds are read-only except for connecting. Regrouping inside a relay group is the
 relay's grouping and needs admin as well.
 
+## One source of truth, edited from both sides (owner, 2026-12-04)
+
+A relay world's definition (name, host, port, type, game type, character, TLS, group) lives on the
+relay. Edits made on the relay's own terminal (wpmu's /addworld, /listworlds -g, renames) and edits made
+in any attached GUI write the same record, with the same permission rules:
+
+- **Relay terminal edits** are pushed to every attached display at once (change events over ext.head):
+  a rename on the relay renames the world's tab and World manager entry in each GUI.
+- **GUI edits** of a relay world are edit requests to the relay (admin link role, D9); the relay applies
+  them to its world book, open session, scrollback and saved world file, then pushes the change to all
+  displays, the requester included.
+- A rename never breaks the GUI's local render packages for that world: they are keyed by the address
+  (`host:port @relay`), not the name.
+- Live rename of a connected world is supported on both sides (the session, scrollback, per-world data and
+  layouts move to the new name without reconnecting).
+
 ## Migration
 
 - Every paired relay today becomes a relay group; its settings move from the relay dialog and Preferences.
