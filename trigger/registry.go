@@ -291,3 +291,21 @@ func (r *Registry) fire(d *Def, c *Context) bool {
 	}
 	return true
 }
+
+// RenameWorld moves the definitions and timers of world to newName (the world was renamed while
+// connected): they keep firing for it. Definitions for every world are unchanged.
+func (r *Registry) RenameWorld(world, newName string) {
+	if world == "" || world == newName {
+		return
+	}
+	for _, d := range r.defs {
+		if d.World == world {
+			d.World = newName
+		}
+	}
+	for _, t := range r.timers {
+		if t.def.World == world {
+			t.def.World = newName
+		}
+	}
+}

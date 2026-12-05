@@ -279,9 +279,17 @@ func (b *Book) Rename(old, newName string) (World, error) {
 }
 
 // Renamed follows a rename the TF interpreter made itself (/renameworld): the Book's entry and
-// its settings move to the new name. Unknown names are ignored.
+// its settings move to the new name. The settings move also when the Book holds no entry for the
+// world (a client that keeps only /worldset values in it). Unknown names are ignored.
 func (b *Book) Renamed(old, newName string) {
 	ok, nk := key(old), key(newName)
+	if s, has := b.sets[ok]; has {
+		s.name = newName
+		if ok != nk {
+			delete(b.sets, ok)
+			b.sets[nk] = s
+		}
+	}
 	w, found := b.worlds[ok]
 	if !found || ok == nk && w.Name == newName {
 		return
@@ -294,10 +302,6 @@ func (b *Book) Renamed(old, newName string) {
 			if x == ok {
 				b.order[i] = nk
 			}
-		}
-		if s, has := b.sets[ok]; has {
-			delete(b.sets, ok)
-			b.sets[nk] = s
 		}
 	}
 }

@@ -34,3 +34,22 @@ func TestClaimSessionReleaseIsItsOwn(t *testing.T) {
 		t.Fatalf("double claim: %v", err)
 	}
 }
+
+// A session renamed while connected keeps its GMCP state and claims.
+func TestRenameKeepsStateAndClaims(t *testing.T) {
+	s := New(Options{})
+	var got []string
+	release, err := s.ClaimSession("w", "Space.Power", func(m Message) { got = append(got, m.Package) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Rename("w", "v")
+	_, _ = s.Feed("v", []byte(`Space.Power {"pct":50}`))
+	if len(got) != 1 {
+		t.Fatalf("claim lost in the rename: %v", got)
+	}
+	release()
+	if _, err := s.ClaimSession("v", "Space.Power", func(Message) {}); err != nil {
+		t.Fatalf("release after rename: %v", err)
+	}
+}

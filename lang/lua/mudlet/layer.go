@@ -703,3 +703,16 @@ func (m *Layer) raise(world, event string, args ...glua.LValue) {
 type dirFS struct{ f vfs.FS }
 
 func (d dirFS) Open(name string) (fs.File, error) { return d.f.Open(name) }
+
+// RenameWorld gives the layer its world's new name (the world was renamed while open): calls,
+// events and its own commands act for the new name from now on; a profile named after the world
+// (the default) is renamed too.
+func (m *Layer) RenameWorld(newName string) {
+	if m.opts.Profile == m.opts.World {
+		m.opts.Profile = newName
+	}
+	m.opts.World = newName
+	if m.ownCmds != nil {
+		m.ownCmds.RenameWorld(newName)
+	}
+}

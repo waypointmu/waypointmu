@@ -131,3 +131,34 @@ func HintOnce(dataDir, hint, world string) bool {
 	}
 	return true
 }
+
+// renameHints moves a world's given hints (hints.json) to its new SafeWorld key.
+func renameHints(dataDir, old, nw string) error {
+	p := hintsFile(dataDir)
+	if _, err := os.Stat(p); err != nil {
+		return nil
+	}
+	unlock, err := ledger.LockFile(p)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	given := map[string][]string{}
+	b, err := os.ReadFile(p)
+	if err != nil {
+		return err
+	}
+	if json.Unmarshal(b, &given) != nil {
+		return nil
+	}
+	changed := false
+	for h, l := range given {
+		if hasKey(l, old) {
+			given[h], changed = renameKey(l, old, nw), true
+		}
+	}
+	if !changed {
+		return nil
+	}
+	return writeJSON(p, given)
+}

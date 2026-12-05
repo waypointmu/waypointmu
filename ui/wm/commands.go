@@ -90,6 +90,18 @@ type CommandSet struct {
 // SetWorld tags the set with its world: every command added from now on carries it.
 func (s *CommandSet) SetWorld(world string) { s.world = world }
 
+// RenameWorld retags a world's set and its commands with the world's new name (the world was
+// renamed while open). An app-wide set is left alone.
+func (s *CommandSet) RenameWorld(newName string) {
+	if s.world == "" {
+		return
+	}
+	s.world = newName
+	for _, c := range s.cmds {
+		c.World = newName
+	}
+}
+
 // World is the world the set belongs to ("" for an app-wide set).
 func (s *CommandSet) World() string { return s.world }
 
@@ -570,6 +582,20 @@ func (s *CommandSet) answer(id int, granted bool, denied func(Command)) {
 var ErrNotAllowed = errors.New("not allowed to add commands or menu items (Preferences > Scripting, or /set commands_user, commands_installed, commands_world)")
 
 // Commands is the world's addon commands.
+// RenameSession gives the window manager its world's new name (the world was renamed while open):
+// trees it mounts and data it sets from now on, and its commands, go by the new name. Move the
+// trees it mounted already with ui.Trees.RenameSession, and its world menus with
+// Menus.RenameWorld.
+func (w *WM) RenameSession(newName string) {
+	w.o.Session = newName
+	if w.cmds != nil {
+		w.cmds.RenameWorld(newName)
+	}
+}
+
+// Session is the world the window manager belongs to.
+func (w *WM) Session() string { return w.o.Session }
+
 func (w *WM) Commands() *CommandSet {
 	if w.cmds == nil {
 		w.cmds = NewCommandSet(func() {

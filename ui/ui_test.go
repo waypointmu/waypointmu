@@ -519,3 +519,41 @@ func TestThemeValidate(t *testing.T) {
 		}
 	}
 }
+
+// A renamed session keeps its trees and data: followers see the trees move to the new name.
+func TestRenameSession(t *testing.T) {
+	tr := NewTrees(Options{})
+	var updates []Update
+	tr.Subscribe(func(u Update) { updates = append(updates, u) })
+	tree, _ := tr.Mount("pkg:a", "old", Surface{Kind: "panel", Dock: "right"}, vitals())
+	tr.Bind(tree, "note", "text", "@gmcp.Char.Vitals.hp")
+	tr.SetData("engine", "old", "gmcp", map[string]Value{"Char": map[string]Value{"Vitals": map[string]Value{"hp": 45}}})
+	keep, _ := tr.Mount("pkg:b", "other", Surface{Kind: "screen"}, &Node{ID: "x", Widget: "textport"})
+	tr.RenameSession("old", "new")
+	if _, s, _, _ := tr.TreeInfo(tree); s != "new" {
+		t.Fatalf("tree session %q", s)
+	}
+	if _, s, _, _ := tr.TreeInfo(keep); s != "other" {
+		t.Fatal("another session's tree moved")
+	}
+	if _, ok := tr.Data("new", "gmcp"); !ok {
+		t.Fatal("data root did not move")
+	}
+	if _, ok := tr.Data("old", "gmcp"); ok {
+		t.Fatal("data root left under the old name")
+	}
+	tr.SetData("engine", "new", "gmcp", map[string]Value{"Char": map[string]Value{"Vitals": map[string]Value{"hp": 7}}})
+	var s Snapshot
+	var err error
+	for _, u := range updates {
+		if s, err = s.Apply(u); err != nil {
+			t.Fatalf("replay seq %d of %s: %v", u.Seq, u.Tree, err)
+		}
+	}
+	if !reflect.DeepEqual(jsonOf(t, s), jsonOf(t, tr.Snapshot(""))) {
+		t.Fatal("a follower's snapshot differs after the rename")
+	}
+	if len(tr.Snapshot("new").Trees) != 1 || len(tr.Snapshot("old").Trees) != 0 {
+		t.Fatal("snapshot by session")
+	}
+}

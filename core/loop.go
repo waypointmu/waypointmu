@@ -143,7 +143,7 @@ func (l *Loop) signal() {
 func (l *Loop) Do(ctx context.Context, fn func()) error {
 	if l.OnLoop() {
 		if CtxCheck && l.cur != nil {
-			return fmt.Errorf("%w: %s called Loop.Do", ErrContextWait, l.cur.id)
+			return fmt.Errorf("%w: %s called Loop.Do", ErrContextWait, l.cur.ID())
 		}
 		fn()
 		return nil

@@ -85,6 +85,26 @@ func NewDir(dir string, o Options) (*Dir, error) {
 	return &Dir{root: r, real: real, o: o}, nil
 }
 
+// Moved points the Dir at its folder's new place (the folder was renamed, as a world's
+// /profile folder is when the world is renamed): the handle is opened again there. Call it where
+// the Dir is used (the loop), with no file operation in progress.
+func (d *Dir) Moved(dir string) error {
+	real, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return err
+	}
+	if real, err = filepath.Abs(real); err != nil {
+		return err
+	}
+	r, err := os.OpenRoot(real)
+	if err != nil {
+		return err
+	}
+	old := d.root
+	d.root, d.real = r, real
+	return old.Close()
+}
+
 // Close releases the folder handle.
 func (d *Dir) Close() error { return d.root.Close() }
 

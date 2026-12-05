@@ -120,6 +120,21 @@ func (m *Menus) Detach(world string) {
 	m.notify()
 }
 
+// RenameWorld moves world's set (and the focus, when it is in front) to its new name.
+func (m *Menus) RenameWorld(world, newName string) {
+	s := m.worlds[world]
+	if s == nil || world == newName {
+		return
+	}
+	delete(m.worlds, world)
+	s.RenameWorld(newName)
+	m.worlds[newName] = s
+	if m.focus == world {
+		m.focus = newName
+	}
+	m.notify()
+}
+
 func (m *Menus) hook(s *CommandSet) {
 	s.taken = m.taken
 	if !m.hooked[s] {

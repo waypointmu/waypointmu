@@ -204,8 +204,9 @@ func (cs *Contexts) Open(kind ContextKind, name string) *Context {
 	c := cs.m[id]
 	created := c == nil
 	if created {
-		c = &Context{cs: cs, id: id, kind: kind, name: name, rank: kind.Rank(), loop: cs.main, src: cs.nextSrc,
+		c = &Context{cs: cs, kind: kind, rank: kind.Rank(), loop: cs.main, src: cs.nextSrc,
 			created: cs.main.Clock().Now()}
+		c.names.Store(&contextNames{id: id, name: name})
 		c.port = &MainPort{c: c}
 		cs.nextSrc++
 		cs.m[id] = c
@@ -232,9 +233,9 @@ func (cs *Contexts) Release(c *Context) {
 	if c.refs > 0 {
 		c.refs--
 	}
-	last := c.refs == 0 && cs.m[c.id] == c
+	last := c.refs == 0 && cs.m[c.ID()] == c
 	if last {
-		delete(cs.m, c.id)
+		delete(cs.m, c.ID())
 		c.closed.Store(true)
 	}
 	watch := cs.watch
@@ -313,9 +314,8 @@ func (cs *Contexts) Current() *Context { return cs.main.cur }
 // from any goroutine.
 type Context struct {
 	cs      *Contexts
-	id      string
+	names   atomic.Pointer[contextNames] // id and name: a world context's change when it is renamed
 	kind    ContextKind
-	name    string
 	rank    Rank
 	loop    *Loop
 	src     Source
@@ -337,18 +337,47 @@ type Context struct {
 }
 
 // ID is the context's id ("world:Achaea").
-func (c *Context) ID() string { return c.id }
+func (c *Context) ID() string { return c.names.Load().id }
+
+// contextNames are a context's id and name, replaced together.
+type contextNames struct{ id, name string }
+
+// RenameWorld renames world's context (the world was renamed while open): its id becomes
+// "world:<newName>" and its World newName, so its port's checks follow the new name. It reports
+// false when world has no open context or newName has one already.
+func (cs *Contexts) RenameWorld(world, newName string) bool {
+	oid, nid := ContextID(KindWorld, world), ContextID(KindWorld, newName)
+	cs.mu.Lock()
+	c := cs.m[oid]
+	_, taken := cs.m[nid]
+	if c == nil || (taken && nid != oid) {
+		cs.mu.Unlock()
+		return false
+	}
+	delete(cs.m, oid)
+	c.names.Store(&contextNames{id: nid, name: newName})
+	cs.m[nid] = c
+	watch := cs.watch
+	cs.mu.Unlock()
+	old := c.State()
+	old.ID, old.Name, old.World = oid, world, world
+	for _, w := range watch {
+		w.fn(old, false)
+		w.fn(c.State(), true)
+	}
+	return true
+}
 
 // Kind is the context's kind.
 func (c *Context) Kind() ContextKind { return c.kind }
 
 // Name is the world (KindWorld) or package id (KindExtension); "" for TF and the user context.
-func (c *Context) Name() string { return c.name }
+func (c *Context) Name() string { return c.names.Load().name }
 
 // World is the context's world ("" unless KindWorld).
 func (c *Context) World() string {
 	if c.kind == KindWorld {
-		return c.name
+		return c.Name()
 	}
 	return ""
 }
@@ -461,7 +490,7 @@ func (c *Context) Handle(target *Context) (ContextHandle, error) {
 		return ContextHandle{}, ErrContextClosed
 	}
 	if target.rank <= c.rank {
-		return ContextHandle{}, fmt.Errorf("%w: %s (rank %d) may not wait on %s (rank %d)", ErrContextWait, c.id, c.rank, target.id, target.rank)
+		return ContextHandle{}, fmt.Errorf("%w: %s (rank %d) may not wait on %s (rank %d)", ErrContextWait, c.ID(), c.rank, target.ID(), target.rank)
 	}
 	return ContextHandle{from: c, to: target}, nil
 }
@@ -487,7 +516,7 @@ type ContextState struct {
 // State is the context's state now.
 func (c *Context) State() ContextState {
 	return ContextState{
-		ID: c.id, Kind: c.kind, Name: c.name, World: c.World(), Rank: c.rank, Inline: c.Inline(),
+		ID: c.ID(), Kind: c.kind, Name: c.Name(), World: c.World(), Rank: c.rank, Inline: c.Inline(),
 		Running: c.running.Load(), Closed: c.closed.Load(), Runs: c.runs.Load(),
 		Busy: time.Duration(c.busy.Load()), MaxRun: time.Duration(c.maxBusy.Load()), Posts: c.posts.Load(),
 		QueueAge: time.Duration(c.queueAge.Load()), Created: c.created,
@@ -541,10 +570,10 @@ func (h ContextHandle) wait(ctx context.Context, fn func(), d time.Duration) err
 		return ErrContextClosed
 	}
 	if h.from == nil {
-		return fmt.Errorf("%w: main never waits on a context (%s)", ErrContextWait, h.to.id)
+		return fmt.Errorf("%w: main never waits on a context (%s)", ErrContextWait, h.to.ID())
 	}
 	if h.to.rank <= h.from.rank {
-		return fmt.Errorf("%w: %s may not wait on %s", ErrContextWait, h.from.id, h.to.id)
+		return fmt.Errorf("%w: %s may not wait on %s", ErrContextWait, h.from.ID(), h.to.ID())
 	}
 	if ctx == nil {
 		ctx = context.Background()

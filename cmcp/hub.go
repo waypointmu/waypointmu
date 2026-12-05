@@ -46,14 +46,37 @@ func (h *Hub) Listen(world string, fn func(Event)) (cancel func()) {
 	id := h.next
 	h.ls[world] = append(h.ls[world], listener{id, fn})
 	return func() {
-		l := h.ls[world]
-		for i := range l {
-			if l[i].id == id {
-				h.ls[world] = append(l[:i:i], l[i+1:]...)
-				return
+		for w, l := range h.ls { // by id: the world may have been renamed since
+			for i := range l {
+				if l[i].id == id {
+					h.ls[w] = append(l[:i:i], l[i+1:]...)
+					return
+				}
 			}
 		}
 	}
+}
+
+// RenameWorld moves the world's core and listeners to its new name (the world was renamed while
+// connected): the core keeps its state and the listeners keep receiving its events.
+func (h *Hub) RenameWorld(world, newName string) {
+	if world == newName {
+		return
+	}
+	if l, ok := h.ls[world]; ok {
+		delete(h.ls, world)
+		h.ls[newName] = append(h.ls[newName], l...)
+	}
+	s := h.cur[world]
+	if s == nil {
+		return
+	}
+	h.stop[world]()
+	delete(h.stop, world)
+	delete(h.cur, world)
+	s.o.World = newName
+	h.cur[newName] = s
+	h.stop[newName] = s.Listen(func(e Event) { h.emit(newName, e) })
 }
 
 func (h *Hub) emit(world string, e Event) {

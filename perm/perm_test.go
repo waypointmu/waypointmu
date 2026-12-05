@@ -222,3 +222,42 @@ func TestFilesRoundTrip(t *testing.T) {
 		t.Fatal("loaded grants not applied")
 	}
 }
+
+// A renamed world keeps its grants, overrides and kill switch; other worlds' and every-world
+// grants are untouched.
+func TestRenameWorld(t *testing.T) {
+	m := newMgr(nil)
+	m.Grant(pkg, ClipboardRead, true)
+	m.Grant(ext, SessionSend, true)
+	m.SetScriptsOff("nexus", true)
+	m.SetMudletPush("Nexus", PushAsk)
+	other := pkg
+	other.World = "else"
+	m.Grant(other, Notify, true)
+	m.RenameWorld("NEXUS", "haven")
+	moved := pkg
+	moved.World = "haven"
+	if m.Check(moved, ClipboardRead) != Deny { // scripts are off in haven now
+		t.Fatal("kill switch did not follow the rename")
+	}
+	m.SetScriptsOff("haven", false)
+	if m.Check(moved, ClipboardRead) != Allow || m.Check(pkg, ClipboardRead) != Ask {
+		t.Fatal("grant did not move")
+	}
+	me := ext
+	me.World = "haven"
+	if m.Check(me, SessionSend) != Allow {
+		t.Fatal("extension's per-world grant did not move")
+	}
+	if m.MudletPush("haven") != PushAsk || m.MudletPush("nexus") != PushNever {
+		t.Fatal("push override did not move")
+	}
+	if m.Check(other, Notify) != Allow {
+		t.Fatal("another world's grant changed")
+	}
+	for _, g := range m.Remembered() {
+		if strings.EqualFold(g.World, "nexus") {
+			t.Fatalf("a remembered grant kept the old name: %+v", g)
+		}
+	}
+}

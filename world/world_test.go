@@ -248,3 +248,21 @@ func TestGameTypeSetting(t *testing.T) {
 		t.Fatalf("kept %q", v)
 	}
 }
+
+// A Book that holds only /worldset values (no world entries) moves them on a rename.
+func TestRenamedMovesSettingsWithoutEntry(t *testing.T) {
+	b := NewBook(Options{})
+	if err := b.Set("Nexus", "game_type", "tinymush"); err != nil {
+		t.Fatal(err)
+	}
+	b.Renamed("nexus", "Haven")
+	if v, ok := b.Setting("haven", "game_type"); !ok || v != "tinymush" {
+		t.Fatalf("setting did not move: %q %v", v, ok)
+	}
+	if _, ok := b.Setting("nexus", "game_type"); ok {
+		t.Fatal("old name kept its setting")
+	}
+	if l := b.Line("Haven"); !strings.Contains(l, "Haven") {
+		t.Fatalf("line keeps the old name: %q", l)
+	}
+}

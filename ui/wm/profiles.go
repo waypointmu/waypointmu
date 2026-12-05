@@ -45,6 +45,43 @@ func LayoutPath(dataDir, world string) string {
 	return filepath.Join(dataDir, LayoutsDir, SafeName(world)+".json")
 }
 
+// RenameLayouts moves a world's layouts file to its new name (the world was renamed), recording
+// the new name in it. A file the new name had already (left by a deleted world) is kept aside as
+// <file>.replaced-<n>. A world without layouts is nothing to move.
+func RenameLayouts(dataDir, world, newName string) error {
+	from, to := LayoutPath(dataDir, world), LayoutPath(dataDir, newName)
+	if _, err := os.Stat(from); err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	if from != to {
+		if _, err := os.Stat(to); err == nil && !sameFile(from, to) {
+			for n := 1; ; n++ {
+				aside := fmt.Sprintf("%s.replaced-%d", to, n)
+				if _, err := os.Stat(aside); os.IsNotExist(err) {
+					if err := os.Rename(to, aside); err != nil {
+						return err
+					}
+					break
+				}
+			}
+		}
+		if err := os.Rename(from, to); err != nil {
+			return err
+		}
+	}
+	return UpdateLayouts(to, newName, func(*LayoutFile) error { return nil })
+}
+
+// sameFile reports whether two paths name one file (a case-only rename on a case-insensitive disk).
+func sameFile(a, b string) bool {
+	x, e1 := os.Stat(a)
+	y, e2 := os.Stat(b)
+	return e1 == nil && e2 == nil && os.SameFile(x, y)
+}
+
 // SafeName keeps letters, digits, '-', '_', '.', '@'; everything else becomes '_'.
 func SafeName(s string) string {
 	var b strings.Builder

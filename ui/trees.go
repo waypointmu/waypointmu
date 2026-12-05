@@ -135,6 +135,44 @@ func (t *Trees) Mount(owner Owner, session string, s Surface, root *Node) (strin
 	return id, nil
 }
 
+// RenameSession moves everything of session (its trees, workspaces and data roots) to newName:
+// the world was renamed while open. Followers see each of its trees unmounted and mounted again
+// under the new name in one update (same tree id, same content), so a head that groups trees by session moves
+// them without losing state the tree holds. Trees already under newName are left alone.
+func (t *Trees) RenameSession(session, newName string) {
+	if session == "" || newName == "" || session == newName {
+		return
+	}
+	if roots, ok := t.data[session]; ok {
+		delete(t.data, session)
+		dst := t.data[newName]
+		if dst == nil {
+			dst = map[string]*dataRoot{}
+			t.data[newName] = dst
+		}
+		for k, v := range roots {
+			dst[k] = v
+		}
+	}
+	for _, w := range t.ws {
+		if w.session == session {
+			w.session = newName
+			w.spec.Session = newName
+		}
+	}
+	for _, id := range t.sortedIDs() {
+		ts := t.trees[id]
+		if ts.Session != session {
+			continue
+		}
+		ts.Session = newName
+		ts.Seq++
+		sc := ts.Surface
+		t.publish(Update{Tree: id, Seq: ts.Seq, Patches: []Patch{{Op: OpUnmount, Tree: id},
+			{Op: OpMount, Tree: id, Sub: ts.Root.Clone(), Surface: &sc, Owner: ts.Owner, Session: newName}}})
+	}
+}
+
 // Unmount removes a tree.
 func (t *Trees) Unmount(tree string) error {
 	ts, ok := t.trees[tree]

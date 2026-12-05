@@ -102,3 +102,34 @@ func (w *Worlds) CloseAll() {
 		w.Close(k)
 	}
 }
+
+// Rename moves world's runtime (its Lua state keeps running: triggers, timers, tables) and its
+// limits override to newName, giving the runtime the Host for the new name. The world's execution
+// context is shared with its JS runtime: the client renames it once (core.Contexts.RenameWorld).
+// It reports false when newName has a runtime of its own.
+func (w *Worlds) Rename(world, newName string) bool {
+	if world == newName {
+		return true
+	}
+	if _, taken := w.m[newName]; taken {
+		return false
+	}
+	if o, ok := w.override[world]; ok {
+		delete(w.override, world)
+		w.override[newName] = o
+	}
+	r, ok := w.m[world]
+	if !ok {
+		return true
+	}
+	delete(w.m, world)
+	w.m[newName] = r
+	r.host = w.host(newName)
+	if f := w.confined; f != nil && r.confined != nil {
+		r.confined = func(owner string) bool { return f(newName, owner) }
+	}
+	if r.cur.world == world {
+		r.cur.world = newName
+	}
+	return true
+}

@@ -13,6 +13,9 @@ type FocusHost struct {
 	Perm *perm.Manager
 	// World is the window manager's world.
 	World string
+	// Name, when set, is the world's name now (it may be renamed while open); World is used
+	// otherwise.
+	Name func() string
 	// Declared reports whether extension id's manifest lists ui:focus (mpkg.ReadExtManifest).
 	Declared func(id string) bool
 	// Setting is a scope's ui:focus setting (focus_user, focus_installed: allow | ask | deny), ""
@@ -26,11 +29,15 @@ type FocusHost struct {
 // deny. Ask goes through the permission prompt and remembers the answer as grants do.
 func PermFocus(h FocusHost) func(ui.Owner, func(bool)) Policy {
 	return func(owner ui.Owner, granted func(bool)) Policy {
-		p := perm.Principal{Kind: perm.User, World: h.World}
+		world := h.World
+		if h.Name != nil {
+			world = h.Name()
+		}
+		p := perm.Principal{Kind: perm.User, World: world}
 		declared := true
 		if KindOf(owner) == Extension {
 			id := string(owner)[len("ext:"):]
-			p = perm.Principal{Kind: perm.Extension, ID: id, World: h.World}
+			p = perm.Principal{Kind: perm.Extension, ID: id, World: world}
 			declared = h.Declared != nil && h.Declared(id)
 		} else if owner != UserScripts {
 			return PolicyAllow

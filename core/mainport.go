@@ -31,10 +31,10 @@ func (p *MainPort) World() string { return p.c.World() }
 // world. The error wraps ErrOtherWorld.
 func (p *MainPort) CheckWorld(world string) error {
 	c := p.c
-	if c.kind != KindWorld || world == "" || world == c.name || c.cs.o.SameWorld(c.name, world) {
+	if name := c.Name(); c.kind != KindWorld || world == "" || world == name || c.cs.o.SameWorld(name, world) {
 		return nil
 	}
-	return fmt.Errorf("%w (%s may not reach %q)", ErrOtherWorld, c.id, world)
+	return fmt.Errorf("%w (%s may not reach %q)", ErrOtherWorld, c.ID(), world)
 }
 
 // CheckExcluded reports whether owner (a package's runtime owner) may name world as a target or
@@ -139,5 +139,5 @@ func (p *MainPort) Handle(id string) (ContextHandle, error) {
 // Do is what a wait on main would be: a context never waits on main, so it is always refused
 // (ErrContextWait). It exists so the rule has a name in the API; use Request.
 func (p *MainPort) Do(context.Context, func()) error {
-	return fmt.Errorf("%w: %s waiting on main; use Request", ErrContextWait, p.c.id)
+	return fmt.Errorf("%w: %s waiting on main; use Request", ErrContextWait, p.c.ID())
 }

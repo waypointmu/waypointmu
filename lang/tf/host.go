@@ -304,6 +304,9 @@ func (h *Host) Help(topic string) { h.c.Help(topic) }
 func (h *Host) Notify(e gtfparser.Event) {
 	switch e.Kind {
 	case "world", "renameworld":
+		if e.Kind == "renameworld" && len(e.Args) >= 2 {
+			h.renamed(e.Args[0], e.Args[1])
+		}
 		h.c.WorldEvent(e)
 		return
 	case "beep":

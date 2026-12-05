@@ -192,6 +192,29 @@ func (m *Manager) SetForeground(id ID) error {
 	return nil
 }
 
+// Rename moves world's sessions to newName (the world was renamed while connected): the
+// connection, its state and its ID stay; World() reports the new name from now on. It fails when
+// newName has a live session of its own. Call it on the loop.
+func (m *Manager) Rename(world, newName string) error {
+	if world == newName {
+		return nil
+	}
+	if o := m.byWorld[newName]; o != nil && o.state < Closing {
+		return ErrExists
+	}
+	delete(m.byWorld, newName)
+	for _, s := range m.order {
+		if s.world == world {
+			s.world = newName
+		}
+	}
+	if s, ok := m.byWorld[world]; ok {
+		delete(m.byWorld, world)
+		m.byWorld[newName] = s
+	}
+	return nil
+}
+
 // Forget removes a closed session from the lists.
 func (m *Manager) Forget(id ID) {
 	s, ok := m.byID[id]

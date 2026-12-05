@@ -179,3 +179,25 @@ func (s *Store) saveLocked() error {
 	}
 	return os.Rename(tmp, s.path)
 }
+
+// Rename moves a world's pin (and the fingerprint its server last offered) to the world's new
+// name and saves the store when there was a pin.
+func (s *Store) Rename(world, newName string) error {
+	ok, nk := key(world), key(newName)
+	if ok == nk {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if fp, has := s.offered[ok]; has {
+		delete(s.offered, ok)
+		s.offered[nk] = fp
+	}
+	p, has := s.pins[ok]
+	if !has {
+		return nil
+	}
+	delete(s.pins, ok)
+	s.pins[nk] = p
+	return s.saveLocked()
+}

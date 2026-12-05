@@ -59,6 +59,7 @@ const (
 	opMark
 	opUnmark
 	opClear
+	opRename
 )
 
 type op struct {
@@ -67,7 +68,7 @@ type op struct {
 	rec   Record
 	text  string
 	n     uint64 // input number or mark position
-	name  string // mark name
+	name  string // mark name; the new name for opRename
 	at    time.Time
 }
 
@@ -347,6 +348,59 @@ func (s *Store) Clear(world string) error {
 	return s.Flush()
 }
 
+// Rename moves world's buffer (lines, input history, marks and numbering) to newName, as when a
+// world is renamed while it is open: lines appended under the old name before the call stay with
+// the buffer, lines appended under newName after it continue its numbering. A buffer newName had
+// already (left by a world of that name that was deleted) is forgotten first. Renaming a world the
+// store does not know is not an error.
+func (s *Store) Rename(world, newName string) error {
+	if world == "" || newName == "" || world == newName {
+		return nil
+	}
+	s.mu.Lock()
+	if s.closed {
+		s.mu.Unlock()
+		return ErrClosed
+	}
+	delete(s.seq, newName)
+	delete(s.inSeq, newName)
+	if n, ok := s.seq[world]; ok {
+		s.seq[newName] = n
+		delete(s.seq, world)
+	}
+	if n, ok := s.inSeq[world]; ok {
+		s.inSeq[newName] = n
+		delete(s.inSeq, world)
+	}
+	s.queue(op{kind: opRename, world: world, name: newName})
+	s.mu.Unlock()
+	return s.Flush()
+}
+
+// renameLocked carries out Rename on the database. On dbmu, inside write's transaction.
+func (s *Store) renameLocked(world, newName string) error {
+	if stale, ok := s.ids[newName]; ok {
+		for _, q := range []string{`DELETE FROM buf_lines WHERE world = ?`, `DELETE FROM buf_input WHERE world = ?`,
+			`DELETE FROM buf_marks WHERE world = ?`, `DELETE FROM buf_worlds WHERE id = ?`} {
+			if _, err := s.db.Exec(q, stale); err != nil {
+				return err
+			}
+		}
+		delete(s.ids, newName)
+		s.reloadBytes()
+	}
+	id, ok := s.ids[world]
+	if !ok {
+		return nil
+	}
+	if _, err := s.db.Exec(`UPDATE buf_worlds SET name = ? WHERE id = ?`, newName, id); err != nil {
+		return err
+	}
+	delete(s.ids, world)
+	s.ids[newName] = id
+	return nil
+}
+
 func (s *Store) writer() {
 	defer close(s.done)
 	t := time.NewTicker(s.o.FlushEvery)
@@ -413,6 +467,16 @@ func (s *Store) write(ops []op) (err error) {
 		if o.kind == opClear {
 			if err := s.clearLocked(o.world); err != nil {
 				return err
+			}
+			continue
+		}
+		if o.kind == opRename {
+			if err := s.renameLocked(o.world, o.name); err != nil {
+				return err
+			}
+			if touched[o.world] {
+				delete(touched, o.world)
+				touched[o.name] = true
 			}
 			continue
 		}
