@@ -64,6 +64,55 @@ in any attached GUI write the same record, with the same permission rules:
 - Live rename of a connected world is supported on both sides (the session, scrollback, per-world data and
   layouts move to the new name without reconnecting).
 
+## Live rename (built, 2026-12-04)
+
+A world is renamed with TF's `/renameworld [old] new`, the World forms (wpmu's `/listworlds -g`, the GUI's
+World manager) or the GUI tab's Rename...; all three end in gtfparser's `RenameWorld`, which keeps the
+connection and fires the `"renameworld"` notification and then the optional hook `WORLD_RENAMED old new`
+(tf has no such hook; it is off unless a WaypointMU client enables it). The client then moves, on the loop
+and before anything else runs, everything kept by the name: its session and screen (the GUI's session id
+is the TF name: the window gets `session-renamed {from, to}` before the session is published under its new
+id, and moves the tab, its lines and its layout data in place), the persistent scrollback
+(`bufstore.Store.Rename`), `/worldset` values (`world.Book.Renamed`), the trigger registry, Lua
+(`lua.Worlds.Rename`; a world in Mudlet mode restarts its Lua under the new name), JS runtimes, realms
+and storage (`js.Runtimes.RenameWorld`, `js.Stores.RenameWorld`), widget trees and window managers
+(`ui.Trees.RenameSession`, `wm.WM.RenameSession`), world menus, the CMCP hub and GMCP state, DevTools
+taps, TLS pins, grants (`perm.Manager.RenameWorld`), packages (`mpkg.Manager.RenameWorld`: the folders
+`packages/<world>/` and `mudlet/<world>/` with index.json, runtime.lock.json, data, settings and .wpk
+files, and the world's keys in activations.json, library.json and hints.json), the scripts' databases,
+saved element layouts and the panel-layouts file. A folder the new name had already (a deleted world's)
+is kept aside as `<name>.replaced-<n>`. Only a name another world has, or an invalid name, is refused.
+Macros defined with `-w<old>` keep naming the old world, as in tf. On a relay, attached displays are
+told the new name with `session.state` (same session id): they stay attached and keep the stream. A
+saved world file line is rewritten with the new name when the form saves it; a typed `/renameworld`
+does not write the file (tf).
+
+The GUI's render packages for a relay world are keyed by the address (`host:port @relay`), so a rename
+on the relay never moves them.
+
+## Next slice: relay world edits over ext.head (design)
+
+One source of truth on the relay; displays read it and send edit requests. New ext.head messages
+(engine `front/remote` client side, wpmu's squatter server side; `wire` types next to `world.changed`):
+
+| Message | Direction | Role | Payload |
+|---|---|---|---|
+| `worlds.list` | display -> relay (request) | any | -> `{worlds: [TFWorld + group, gameType, connected session id], rev}` |
+| `worlds.changed` | relay -> every display | any | `{op: put\|delete\|rename, name, oldName?, world?, rev, author}` (today's `world.changed`, sent to every display, not only peers with the gtf `worlds` feature) |
+| `worlds.put` | display -> relay | admin (D9) | `{world, baseRev, password?}`: add or change; `baseRev` refuses a stale edit (`conflict`, with the current record) |
+| `worlds.rename` | display -> relay | admin | `{name, newName, baseRev, save}` |
+| `worlds.delete` | display -> relay | admin | `{name, baseRev}`; a connected world is refused (`busy`) |
+
+Operators and viewers get `worlds.list` and `worlds.changed` only; an edit request from them is refused
+with `forbidden`. The relay applies an edit as its own terminal would (gtfparser `PutWorld`/`RenameWorld`/
+`DeleteWorld`, then the live rename above, then the world file when `squatter_world_save` is on) and
+answers the requester after the change was broadcast, so every display, the requester included,
+updates from `worlds.changed`. The GUI's relay group in the World manager is the `worlds.list` result
+kept current by `worlds.changed`; its tab for a relay world follows `session.state`'s name (keyed by
+session id, already) and its World manager entry follows `worlds.changed` (keyed by relay + name, with
+`oldName` for a rename). Group and game type travel as world settings (`/worldset <world> group=...,
+game_type=...`) so they stay outside TF's world file format.
+
 ## Migration
 
 - Every paired relay today becomes a relay group; its settings move from the relay dialog and Preferences.
