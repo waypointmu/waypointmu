@@ -130,7 +130,7 @@ var Known = []Capability{
 var wording = map[Capability]string{
 	UIWorld:         "show panels and windows in this world",
 	SessionSend:     "send commands to this world",
-	SessionCapture:  "see and change the lines this world shows",
+	SessionCapture:  "send commands to this world quietly and read the game's replies to them",
 	GMCPSupports:    "change what data the game sends (GMCP Core.Supports)",
 	Store:           "keep its own data",
 	Media:           "play sounds and music",

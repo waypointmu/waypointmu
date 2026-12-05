@@ -534,7 +534,7 @@ Engine gaps outside the widgets: **manifest `deps` is not read by any code** (`p
 }
 ```
 
-`session:send` is dropped from the list: every read and save goes through `capture` (squatClient's did the same), and a capture sends commands, so `session:capture` is the grant that matters; its wording in `perm.reach` ("see and change the lines this world shows") should say it also sends commands quietly (a one-line change in step 2).
+`session:send` is dropped from the list: every read and save goes through `capture` (squatClient's did the same), and a capture sends commands, so `session:capture` is the grant that matters; its wording in `perm.reach` says so: "send commands to this world quietly and read the game's replies to them".
 
 #### Install path
 

@@ -48,6 +48,11 @@ func TestWording(t *testing.T) {
 	if Prompt(WorldsAll) != "see and act in EVERY world you play, including what you type there (worlds:all)" {
 		t.Error(Prompt(WorldsAll))
 	}
+	// a capture sends commands without showing them and reads their answers; it neither sees nor
+	// changes the lines the world shows
+	if Prompt(SessionCapture) != "send commands to this world quietly and read the game's replies to them (session:capture)" {
+		t.Error(Prompt(SessionCapture))
+	}
 	for _, c := range []Capability{Net("a.example"), FSRead("/x"), FSWrite("/x"), SessionConnect("h"), GMCP("Char"), Call("p", "f"), "odd:thing"} {
 		if w := Wording(c); w == "" || strings.HasPrefix(w, "use odd") != (c == "odd:thing") {
 			t.Errorf("Wording(%s) = %q", c, w)
