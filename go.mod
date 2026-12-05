@@ -6,7 +6,7 @@ require (
 	github.com/coder/websocket v1.8.15
 	github.com/itsnotyoutoday/cmcp/sdks/go v0.0.3
 	github.com/itsnotyoutoday/gopher-lua v1.1.3-0.20261205032319-8ad6848e7879
-	github.com/itsnotyoutoday/gtfparser v0.0.18
+	github.com/itsnotyoutoday/gtfparser v0.0.19
 	github.com/klauspost/compress v1.20.5
 	golang.org/x/crypto v0.59.0
 	golang.org/x/sys v0.50.0
