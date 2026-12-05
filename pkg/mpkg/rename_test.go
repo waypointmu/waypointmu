@@ -34,6 +34,7 @@ func TestRenameWorld(t *testing.T) {
 	}
 	_ = m.Library().SetAutoAddExcluded("theme", "Dune", true)
 	m.Attach("Dune", ft)
+	HintOnce(m.o.DataDir, CmcpPackage, "Dune")
 	stale := filepath.Join(m.o.DataDir, "packages", "arrakis")
 	_ = os.MkdirAll(stale, 0o700)
 
@@ -64,6 +65,9 @@ func TestRenameWorld(t *testing.T) {
 	}
 	if _, err := os.Stat(stale + ".replaced-1"); err != nil {
 		t.Errorf("the stale folder was not kept aside: %v", err)
+	}
+	if HintOnce(m.o.DataDir, CmcpPackage, "Arrakis") {
+		t.Error("a hint given before the rename is given again")
 	}
 	// a fresh manager reads it all from disk under the new name
 	m2 := NewManager(Options{DataDir: m.o.DataDir})

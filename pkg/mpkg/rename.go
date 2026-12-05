@@ -16,7 +16,7 @@ import (
 // activations and their grants, runtime.lock.json, the packages' data and settings, .wpk files,
 // the repository cache), its Mudlet folder (MudletHome, what scripts see as /profile), the
 // worlds a global activation excludes or includes and an auto-add rule excludes (activations.json,
-// library.json), and the manager's own state (what is loaded into the running runtime, failed
+// library.json) and the hints given in it (hints.json), and the manager's own state (what is loaded into the running runtime, failed
 // loads, the resolution). The world's runtime keeps running: the client renames its key too.
 //
 // A folder the new name had already (left by a deleted world of that name) is kept aside as
@@ -134,6 +134,7 @@ func (m *Manager) RenameWorld(world, newName string) error {
 			return nil
 		}))
 	}
+	errs = append(errs, renameHints(m.o.DataDir, ok, nk))
 	if m.o.LibraryChanged != nil {
 		m.o.LibraryChanged()
 	}
