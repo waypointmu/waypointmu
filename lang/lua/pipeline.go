@@ -3,8 +3,8 @@ package lua
 import (
 	"encoding/json"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
-	"github.com/itsnotyoutoday/waypointmu/swp/proto"
+	glua "github.com/waypointmu/gopher-lua"
+	"github.com/waypointmu/waypointmu/swp/proto"
 )
 
 // lineState accumulates the effect of the handlers run over one line.

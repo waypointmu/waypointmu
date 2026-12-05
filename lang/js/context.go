@@ -3,8 +3,8 @@
 package js
 
 import (
-	"github.com/itsnotyoutoday/waypointmu/core"
-	"github.com/itsnotyoutoday/waypointmu/perm"
+	"github.com/waypointmu/waypointmu/core"
+	"github.com/waypointmu/waypointmu/perm"
 )
 
 // Execution contexts (docs/design/24-execution-contexts.md, phase P2). With SetContexts each

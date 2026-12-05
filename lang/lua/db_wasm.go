@@ -4,7 +4,7 @@
 
 package lua
 
-import glua "github.com/itsnotyoutoday/gopher-lua"
+import glua "github.com/waypointmu/gopher-lua"
 
 // In a browser build there is no store (modernc.org/sqlite has no js/wasm port; 15-web.md):
 // wpmu.db.open answers nil and why, as it does where the host offers no databases.

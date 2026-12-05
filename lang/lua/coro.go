@@ -8,9 +8,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
-	"github.com/itsnotyoutoday/waypointmu/core"
-	"github.com/itsnotyoutoday/waypointmu/debug"
+	glua "github.com/waypointmu/gopher-lua"
+	"github.com/waypointmu/waypointmu/core"
+	"github.com/waypointmu/waypointmu/debug"
 )
 
 // Every call the engine makes into Lua (a trigger, alias, key, timer, event handler, a script or

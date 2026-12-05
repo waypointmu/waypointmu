@@ -8,8 +8,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/perm"
-	"github.com/itsnotyoutoday/waypointmu/ui/wm"
+	"github.com/waypointmu/waypointmu/perm"
+	"github.com/waypointmu/waypointmu/ui/wm"
 )
 
 // wpmu.ui.menu (docs/design/25-package-scope-activation.md 3.6, 6.2): a package's menu items. A

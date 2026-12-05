@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	gnet "github.com/itsnotyoutoday/waypointmu/net"
-	"github.com/itsnotyoutoday/waypointmu/net/certpin"
+	gnet "github.com/waypointmu/waypointmu/net"
+	"github.com/waypointmu/waypointmu/net/certpin"
 )
 
 // server is a TLS server with httptest's self-signed certificate (valid for 127.0.0.1 and

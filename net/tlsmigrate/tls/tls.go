@@ -22,7 +22,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
-	"github.com/itsnotyoutoday/waypointmu/net/tlsmigrate/tls/internal/godebug"
+	"github.com/waypointmu/waypointmu/net/tlsmigrate/tls/internal/godebug"
 	"net"
 	"os"
 	"strings"

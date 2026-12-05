@@ -8,7 +8,7 @@ import (
 	"encoding/json"
 	"maps"
 
-	"github.com/itsnotyoutoday/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/swp/proto"
 )
 
 // WelcomeExt returns what the server answered for each announced extension in its welcome

@@ -6,7 +6,7 @@ package cmcpcell
 import (
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/front/tui/cmcpcell/layout"
+	"github.com/waypointmu/waypointmu/front/tui/cmcpcell/layout"
 )
 
 // margins returns the rows the theme's frame takes at the top and the bottom of the screen area.

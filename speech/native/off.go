@@ -4,7 +4,7 @@
 
 package native
 
-import "github.com/itsnotyoutoday/waypointmu/speech"
+import "github.com/waypointmu/waypointmu/speech"
 
 // Compiled reports whether this build has the wpmu_speech tag.
 const Compiled = false

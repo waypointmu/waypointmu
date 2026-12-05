@@ -3,9 +3,9 @@
 package cmcp
 
 import (
-	"github.com/itsnotyoutoday/cmcp/sdks/go/msg"
-	"github.com/itsnotyoutoday/cmcp/sdks/go/pack"
-	sdk "github.com/itsnotyoutoday/cmcp/sdks/go/session"
+	"github.com/waypointmu/cmcp/sdks/go/msg"
+	"github.com/waypointmu/cmcp/sdks/go/pack"
+	sdk "github.com/waypointmu/cmcp/sdks/go/session"
 )
 
 // Fronts (display.Caps.Frontend values) FrontConfig knows.

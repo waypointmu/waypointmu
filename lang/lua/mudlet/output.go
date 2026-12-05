@@ -8,8 +8,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
-	"github.com/itsnotyoutoday/waypointmu/swp/proto"
+	glua "github.com/waypointmu/gopher-lua"
+	"github.com/waypointmu/waypointmu/swp/proto"
 )
 
 // fn registers a global in the shared environment.

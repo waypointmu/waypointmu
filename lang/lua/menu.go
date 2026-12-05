@@ -5,9 +5,9 @@ package lua
 import (
 	"strings"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
-	"github.com/itsnotyoutoday/waypointmu/ui"
-	"github.com/itsnotyoutoday/waypointmu/ui/wm"
+	glua "github.com/waypointmu/gopher-lua"
+	"github.com/waypointmu/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui/wm"
 )
 
 // wpmu.ui.menu (docs/design/25-package-scope-activation.md 3.6, 6.2): a script's menu items. A

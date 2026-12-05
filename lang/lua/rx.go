@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/itsnotyoutoday/gtfparser/pcre"
+	"github.com/waypointmu/gtfparser/pcre"
 )
 
 // rx is a compiled PCRE2 pattern (gtfparser/pcre) with the small surface the runtime needs.

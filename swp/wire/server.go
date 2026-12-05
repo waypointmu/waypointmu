@@ -20,8 +20,8 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/itsnotyoutoday/waypointmu/swp/auth"
-	"github.com/itsnotyoutoday/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/swp/auth"
+	"github.com/waypointmu/waypointmu/swp/proto"
 )
 
 // ServerConfig configures a Server. Zero durations/limits take defaults.

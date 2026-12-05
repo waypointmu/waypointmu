@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/core"
-	"github.com/itsnotyoutoday/waypointmu/perm"
+	"github.com/waypointmu/waypointmu/core"
+	"github.com/waypointmu/waypointmu/perm"
 )
 
 // The rows of docs/design/25 7.1 for JS: a realm reaches only its own world by construction. No

@@ -6,10 +6,10 @@ import (
 	"encoding/json"
 	"slices"
 
-	"github.com/itsnotyoutoday/waypointmu/display"
-	"github.com/itsnotyoutoday/waypointmu/front/gui"
-	"github.com/itsnotyoutoday/waypointmu/swp/proto"
-	"github.com/itsnotyoutoday/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/display"
+	"github.com/waypointmu/waypointmu/front/gui"
+	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/ui"
 )
 
 // Extension identity: the key in hello.ext and welcome.ext.

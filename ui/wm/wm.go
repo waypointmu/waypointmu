@@ -17,7 +17,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui"
 )
 
 // Surface is how a window is presented. A head that cannot show one falls back along

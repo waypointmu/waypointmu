@@ -5,8 +5,8 @@ package mudlet
 import (
 	"fmt"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
-	"github.com/itsnotyoutoday/waypointmu/ui/qss"
+	glua "github.com/waypointmu/gopher-lua"
+	"github.com/waypointmu/waypointmu/ui/qss"
 )
 
 // Background colours of windows (setBackgroundColor, getBackgroundColor) as Mudlet 5.1.2 answers

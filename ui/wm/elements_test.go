@@ -7,7 +7,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui"
 )
 
 func mustEl(t *testing.T, e *Elements, owner ui.Owner, kind, name, parent string, props map[string]ui.Value) *Element {

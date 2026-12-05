@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/core"
+	"github.com/waypointmu/waypointmu/core"
 )
 
 type Kind int

@@ -11,8 +11,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/pkg"
-	"github.com/itsnotyoutoday/waypointmu/session"
+	"github.com/waypointmu/waypointmu/pkg"
+	"github.com/waypointmu/waypointmu/session"
 )
 
 // /package (docs/design/25 6.1, phase D), the same in wpmu and the WaypointMU Client's input line.

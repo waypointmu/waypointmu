@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/fetch"
+	"github.com/waypointmu/waypointmu/fetch"
 )
 
 // TestLiveRegistry installs tf-lib from the real registry. It needs the network, so it runs

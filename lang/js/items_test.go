@@ -5,7 +5,7 @@ package js
 import (
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/pkg/itemtree"
+	"github.com/waypointmu/waypointmu/pkg/itemtree"
 )
 
 func TestItemsAPI(t *testing.T) {

@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/cmcp/sdks/go/schema"
-	sdk "github.com/itsnotyoutoday/cmcp/sdks/go/session"
+	"github.com/waypointmu/cmcp/sdks/go/schema"
+	sdk "github.com/waypointmu/cmcp/sdks/go/session"
 )
 
 // hostRig is a host's core (headless: no own screen) handshaken to READY with no display attached.

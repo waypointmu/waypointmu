@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/swp/auth"
-	"github.com/itsnotyoutoday/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/swp/auth"
+	"github.com/waypointmu/waypointmu/swp/proto"
 )
 
 func pubLine(pub ed25519.PublicKey, comment string) string {

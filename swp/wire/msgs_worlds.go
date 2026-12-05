@@ -11,7 +11,7 @@ package wire
 // broadcasts. These sit next to tf-squatterd's world.* messages (msgs_tf.go), which they extend:
 // a world carries its group and game type, and its connected session.
 
-import "github.com/itsnotyoutoday/waypointmu/swp/proto"
+import "github.com/waypointmu/waypointmu/swp/proto"
 
 // The messages.
 const (

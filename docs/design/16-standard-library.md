@@ -304,7 +304,7 @@ deliberate, documented difference. Two steps:
    trigger conditions and engine stats (`trigger`), HTTP over `fetch.Gate`, luasql.sqlite3 over
    `store.Conn` (DB.lua runs: DB 415 of 417), zip extraction, image sizes; plus Lua 5.1's
    pattern matcher and two gopher-lua fixes in our fork (the and/or-into-a-local miscompile, the
-   upvalues of a caught error), now pinned by commit (`github.com/itsnotyoutoday/gopher-lua`).
+   upvalues of a caught error), now pinned by commit (`github.com/waypointmu/gopher-lua`).
 2. The behaviour differences, file by file (consoles, labels and windows, Geyser, GUIUtils, the
    Miscellaneous and Other stubs, error-message shapes, UTF-16 columns, Host::send's echo and
    `sysDataSendRequest`).

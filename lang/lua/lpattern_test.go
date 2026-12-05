@@ -5,7 +5,7 @@ package lua
 import (
 	"testing"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
+	glua "github.com/waypointmu/gopher-lua"
 )
 
 func TestLua51Patterns(t *testing.T) {

@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/pkg"
+	"github.com/waypointmu/waypointmu/pkg"
 )
 
 // Client extensions (cmcp-0.2, wpmu-ui and any extension in the library folders) are switched on

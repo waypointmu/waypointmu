@@ -17,17 +17,17 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/core"
-	"github.com/itsnotyoutoday/waypointmu/front/remote"
-	"github.com/itsnotyoutoday/waypointmu/head"
-	"github.com/itsnotyoutoday/waypointmu/lang/lua"
-	"github.com/itsnotyoutoday/waypointmu/lang/lua/mudlet"
-	"github.com/itsnotyoutoday/waypointmu/line"
-	"github.com/itsnotyoutoday/waypointmu/pkg/mpkg"
-	"github.com/itsnotyoutoday/waypointmu/swp/proto"
-	"github.com/itsnotyoutoday/waypointmu/ui"
-	"github.com/itsnotyoutoday/waypointmu/ui/wm"
-	"github.com/itsnotyoutoday/waypointmu/vfs"
+	"github.com/waypointmu/waypointmu/core"
+	"github.com/waypointmu/waypointmu/front/remote"
+	"github.com/waypointmu/waypointmu/head"
+	"github.com/waypointmu/waypointmu/lang/lua"
+	"github.com/waypointmu/waypointmu/lang/lua/mudlet"
+	"github.com/waypointmu/waypointmu/line"
+	"github.com/waypointmu/waypointmu/pkg/mpkg"
+	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui/wm"
+	"github.com/waypointmu/waypointmu/vfs"
 )
 
 // fakeLink is the relay's side as a Local sees it: what goes out, and the scripts focus.

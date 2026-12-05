@@ -5,8 +5,8 @@ package tui
 import (
 	"fmt"
 
-	"github.com/itsnotyoutoday/waypointmu/ui"
-	"github.com/itsnotyoutoday/waypointmu/ui/wm"
+	"github.com/waypointmu/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui/wm"
 )
 
 // Scene is everything one terminal frame is drawn from: an immutable copy, so the renderer never

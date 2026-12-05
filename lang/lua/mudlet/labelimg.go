@@ -7,9 +7,9 @@ import (
 	"errors"
 	"strings"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
-	"github.com/itsnotyoutoday/waypointmu/ui/img"
-	"github.com/itsnotyoutoday/waypointmu/ui/qss"
+	glua "github.com/waypointmu/gopher-lua"
+	"github.com/waypointmu/waypointmu/ui/img"
+	"github.com/waypointmu/waypointmu/ui/qss"
 )
 
 // Label images and movies as Mudlet 5.1.2's TLabel keeps them: a raster image in the label's

@@ -9,7 +9,7 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/itsnotyoutoday/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/swp/proto"
 )
 
 // Peer is one authenticated client connection as seen by the Backend. All

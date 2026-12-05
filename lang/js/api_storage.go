@@ -7,7 +7,7 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/store"
+	"github.com/waypointmu/waypointmu/store"
 )
 
 // A package's own storage (docs/design/09-cmcp-0.3.md 4.3 and part 5): the standard localStorage

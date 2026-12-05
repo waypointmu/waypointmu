@@ -19,8 +19,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/core"
-	"github.com/itsnotyoutoday/waypointmu/perm"
+	"github.com/waypointmu/waypointmu/core"
+	"github.com/waypointmu/waypointmu/perm"
 )
 
 // State is the recognizer's state, with Mudlet's six names.

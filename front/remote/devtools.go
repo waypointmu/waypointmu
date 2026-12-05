@@ -6,10 +6,10 @@ import (
 	"encoding/json"
 	"sync"
 
-	"github.com/itsnotyoutoday/waypointmu/debug"
-	"github.com/itsnotyoutoday/waypointmu/head"
-	"github.com/itsnotyoutoday/waypointmu/swp/proto"
-	"github.com/itsnotyoutoday/waypointmu/swp/wire"
+	"github.com/waypointmu/waypointmu/debug"
+	"github.com/waypointmu/waypointmu/head"
+	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/swp/wire"
 )
 
 // Remote DevTools (docs/design/24-execution-contexts.md section 3.5): feature "devtools" carries

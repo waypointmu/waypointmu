@@ -8,7 +8,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/itsnotyoutoday/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui"
 )
 
 // The window model's script API, as one table (16 2.14, 4.1: "generated into every binding from

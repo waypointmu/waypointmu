@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/display"
+	"github.com/waypointmu/waypointmu/display"
 )
 
 // Renderer turns Scenes into terminal output. It keeps the last frame and writes only the cells

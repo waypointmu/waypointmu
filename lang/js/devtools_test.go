@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/perm"
+	"github.com/waypointmu/waypointmu/perm"
 )
 
 func TestInspect(t *testing.T) {

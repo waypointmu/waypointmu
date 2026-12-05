@@ -71,14 +71,14 @@ The platform is WaypointMU. Names below are for what we build; text that describ
 | Platform | WaypointMU, "a MU* client" | Squat |
 | Desktop app | WaypointMU Client (new repo `waypointmu-client`; reuses what fits from squatClient) | squatClient, retired with squatClientDaemon |
 | Terminal client | `wpmu`, the TinyFugue-compatible WaypointMU terminal client; headless `wpmu --headless` | gtf; squatterd |
-| Engine module | `github.com/itsnotyoutoday/waypointmu`: `core`, `lang/tf`, `lang/lua`, `lang/js`, `front/gui`, `front/tui`, `net`, `swp`, `store` ... | squatengine |
+| Engine module | `github.com/waypointmu/waypointmu`: `core`, `lang/tf`, `lang/lua`, `lang/js`, `front/gui`, `front/tui`, `net`, `swp`, `store` ... | squatengine |
 | Script global | `wpmu` in Lua and JS (`wpmu.display()`, `wpmu.supports()`) | `squat` |
 | Mudlet shim | `wpmucompat.lua` | squatcompat.lua |
 | Package tooling | TS types `@waypointmu/api`, CLI `wpmupkg` | @squat/api, squatpkg |
 | Build tags | `wpmu_nodb` (SQLite is the only database), `wpmu_nojs` | sqmu_* |
 | rc and data | `~/.tfrc` (as TF) plus `~/.wpmurc`; data in `~/.wpmu/` | .gtfrc, ~/.gtf/ |
 | Client names | `getClientInfo().name` "WaypointMU"; Core.Hello "WaypointMU" and "wpmu" | SquatClient, gtf |
-| Package registry | `github.com/itsnotyoutoday/waypointmu-packages` | - |
+| Package registry | `github.com/waypointmu/waypointmu-packages` | - |
 | Unchanged | gtfparser (the TF interpreter), CMCP, the SWP wire protocol, the squatter feature and its wire names (ruling N1) | - |
 
 ## Today, gtf copies what it cannot import

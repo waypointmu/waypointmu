@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/core"
+	"github.com/waypointmu/waypointmu/core"
 )
 
 func newContexts(t *testing.T) *core.Contexts {

@@ -7,10 +7,10 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/itsnotyoutoday/waypointmu/display"
-	"github.com/itsnotyoutoday/waypointmu/head"
-	"github.com/itsnotyoutoday/waypointmu/line"
-	"github.com/itsnotyoutoday/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/display"
+	"github.com/waypointmu/waypointmu/head"
+	"github.com/waypointmu/waypointmu/line"
+	"github.com/waypointmu/waypointmu/ui"
 )
 
 // Emitter sends one named event to the window. The WaypointMU Client implements it with Wails'

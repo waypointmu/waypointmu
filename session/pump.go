@@ -3,8 +3,8 @@
 package session
 
 import (
-	"github.com/itsnotyoutoday/waypointmu/core"
-	"github.com/itsnotyoutoday/waypointmu/net"
+	"github.com/waypointmu/waypointmu/core"
+	"github.com/waypointmu/waypointmu/net"
 )
 
 // EventSource is what a Pump reads: a connection's event stream (net.Conn satisfies it).

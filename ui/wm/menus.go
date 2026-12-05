@@ -8,7 +8,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui"
 )
 
 // Menus puts the app-wide addon commands and every world's together for a front end (docs/design/

@@ -9,7 +9,7 @@ import (
 	"slices"
 	"sort"
 
-	"github.com/itsnotyoutoday/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui"
 )
 
 // How elements reach the heads: as ui trees in WM windows, rebuilt after each change (once per

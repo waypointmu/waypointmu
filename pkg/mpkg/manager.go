@@ -16,11 +16,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/core"
-	"github.com/itsnotyoutoday/waypointmu/fetch"
-	"github.com/itsnotyoutoday/waypointmu/perm"
-	"github.com/itsnotyoutoday/waypointmu/pkg"
-	"github.com/itsnotyoutoday/waypointmu/pkg/resolve"
+	"github.com/waypointmu/waypointmu/core"
+	"github.com/waypointmu/waypointmu/fetch"
+	"github.com/waypointmu/waypointmu/perm"
+	"github.com/waypointmu/waypointmu/pkg"
+	"github.com/waypointmu/waypointmu/pkg/resolve"
 )
 
 // Target is a world's runtime as the manager sees it: the Mudlet layer of its Lua state (lang/lua/

@@ -16,7 +16,7 @@ graphical help window.
 - **Content**: the `help` library of waypointmu-libs (`help/files/topics/*.md`, `help/files/tf-manual-topics.txt`), released as a
   signed `.wpk` like tf-lib. Installers place it beside the program (`share/waypointmu/libs/help`); otherwise each client offers it at
   first start with its other start libraries and installs it into the shared libraries folder; the library update check updates it.
-- **Code**: `github.com/itsnotyoutoday/waypointmu/help` keeps the parser, the front-end and version filter (`ParseFor`), lookup,
+- **Code**: `github.com/waypointmu/waypointmu/help` keeps the parser, the front-end and version filter (`ParseFor`), lookup,
   search, the text renderer, the terminal pages and the wiki writer, and embeds nothing. A client passes the installed package as an
   `fs.FS`.
 - **Front ends**: a topic may be for one front end (`only: tui|gui`), and part of a topic may be (`<!-- tui -->` ... `<!-- end -->`).

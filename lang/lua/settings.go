@@ -5,8 +5,8 @@ package lua
 import (
 	"sort"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
-	"github.com/itsnotyoutoday/waypointmu/world"
+	glua "github.com/waypointmu/gopher-lua"
+	"github.com/waypointmu/waypointmu/world"
 )
 
 // SettingsHost is the optional part of the Host behind wpmu.settings: the world's settings

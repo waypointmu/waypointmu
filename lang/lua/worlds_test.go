@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/core"
+	"github.com/waypointmu/waypointmu/core"
 )
 
 // Each world gets its own Lua state: a global set by a script in one world is invisible in another.

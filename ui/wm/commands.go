@@ -9,8 +9,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/perm"
-	"github.com/itsnotyoutoday/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/perm"
+	"github.com/waypointmu/waypointmu/ui"
 )
 
 // Addon commands (docs/design/13-ui-api.md "Menubar items and verbs", 16-standard-library.md

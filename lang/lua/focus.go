@@ -5,7 +5,7 @@ package lua
 import (
 	"sync"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
+	glua "github.com/waypointmu/gopher-lua"
 )
 
 // FocusFunc moves the panel focus for a script, as the client's /winnav does (docs/design/13-ui-api.md,

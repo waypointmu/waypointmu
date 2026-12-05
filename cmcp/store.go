@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/itsnotyoutoday/cmcp/sdks/go/fetch"
-	"github.com/itsnotyoutoday/cmcp/sdks/go/msg"
+	"github.com/waypointmu/cmcp/sdks/go/fetch"
+	"github.com/waypointmu/cmcp/sdks/go/msg"
 )
 
 // Store is what every connection of one client shares: the content cache (definitions, layout and

@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/ledger"
-	"github.com/itsnotyoutoday/waypointmu/pkg"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/ledger"
+	"github.com/waypointmu/waypointmu/pkg"
 )
 
 // tfHost is the interpreter's host: output goes to the test log.

@@ -3,9 +3,9 @@
 package mudlet
 
 import (
-	"github.com/itsnotyoutoday/waypointmu/line"
-	"github.com/itsnotyoutoday/waypointmu/swp/proto"
-	"github.com/itsnotyoutoday/waypointmu/trigger"
+	"github.com/waypointmu/waypointmu/line"
+	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/trigger"
 )
 
 // Colour matching for the layer's triggers runs on the engine's generic colour conditions

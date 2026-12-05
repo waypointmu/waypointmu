@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/world"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/world"
 )
 
 func newInterp(t *testing.T) *gtfparser.Interp {

@@ -12,7 +12,7 @@ import (
 
 	"github.com/klauspost/compress/zstd"
 
-	"github.com/itsnotyoutoday/waypointmu/store"
+	"github.com/waypointmu/waypointmu/store"
 )
 
 // File is the buffer's database file name inside the data folder's buffer/ folder.

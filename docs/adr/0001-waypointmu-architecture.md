@@ -20,7 +20,7 @@ The owner decided (2026-12-02) to rebuild around one shared engine, rename the p
 
 ### Names
 
-The platform is **WaypointMU** ("a MU* client"). The desktop app is the **WaypointMU Client** (new repository `waypointmu-client`), replacing squatClient. gtf becomes **wpmu**, the TinyFugue-compatible terminal client; `wpmu --headless` replaces squatterd and tf-squatterd. The engine is the Go module `github.com/itsnotyoutoday/waypointmu`. The script global is `wpmu`. The package registry is `waypointmu-packages`. gtfparser, CMCP, SWP and the "squatter" feature keep their names. Licence: GPL-3.0-or-later.
+The platform is **WaypointMU** ("a MU* client"). The desktop app is the **WaypointMU Client** (new repository `waypointmu-client`), replacing squatClient. gtf becomes **wpmu**, the TinyFugue-compatible terminal client; `wpmu --headless` replaces squatterd and tf-squatterd. The engine is the Go module `github.com/waypointmu/waypointmu`. The script global is `wpmu`. The package registry is `waypointmu-packages`. gtfparser, CMCP, SWP and the "squatter" feature keep their names. Licence: GPL-3.0-or-later.
 
 ### One module, one engine
 

@@ -6,8 +6,8 @@ import (
 	"math"
 	"strconv"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
-	"github.com/itsnotyoutoday/waypointmu/ui/qss"
+	glua "github.com/waypointmu/gopher-lua"
+	"github.com/waypointmu/waypointmu/ui/qss"
 )
 
 // The main window's borders (setBorderTop and friends) as Mudlet 5.1.2 takes them: any size the

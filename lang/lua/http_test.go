@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/core"
-	"github.com/itsnotyoutoday/waypointmu/fetch"
-	"github.com/itsnotyoutoday/waypointmu/perm"
+	"github.com/waypointmu/waypointmu/core"
+	"github.com/waypointmu/waypointmu/fetch"
+	"github.com/waypointmu/waypointmu/perm"
 )
 
 // httpFakeHost implements HTTPHost over a real fetch.Gate: the player's own scripts are the user,

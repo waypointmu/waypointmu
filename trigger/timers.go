@@ -5,7 +5,7 @@ package trigger
 import (
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/core"
+	"github.com/waypointmu/waypointmu/core"
 )
 
 // TimerHost schedules timers on the engine loop; *core.Loop satisfies it.

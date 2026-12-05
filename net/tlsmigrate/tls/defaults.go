@@ -5,7 +5,7 @@
 package tls
 
 import (
-	"github.com/itsnotyoutoday/waypointmu/net/tlsmigrate/tls/internal/godebug"
+	"github.com/waypointmu/waypointmu/net/tlsmigrate/tls/internal/godebug"
 	"slices"
 	_ "unsafe" // for linkname
 )

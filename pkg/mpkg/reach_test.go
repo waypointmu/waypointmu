@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/perm"
-	"github.com/itsnotyoutoday/waypointmu/pkg"
+	"github.com/waypointmu/waypointmu/perm"
+	"github.com/waypointmu/waypointmu/pkg"
 )
 
 // buildScopedWPK packs a world package whose manifest declares scope.

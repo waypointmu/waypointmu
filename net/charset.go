@@ -10,7 +10,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/itsnotyoutoday/waypointmu/net/proto/charset"
+	"github.com/waypointmu/waypointmu/net/proto/charset"
 	"golang.org/x/text/encoding"
 	"golang.org/x/text/encoding/japanese"
 	"golang.org/x/text/encoding/korean"

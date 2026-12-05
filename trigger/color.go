@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/line"
+	"github.com/waypointmu/waypointmu/line"
 )
 
 // Colour conditions: a trigger condition on the colours of the line's characters rather than on

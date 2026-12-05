@@ -5,7 +5,7 @@ package lua
 import (
 	"sort"
 
-	"github.com/itsnotyoutoday/waypointmu/core"
+	"github.com/waypointmu/waypointmu/core"
 )
 
 // Worlds owns one Runtime, and so one Lua state, per world (docs/design/07-lua-mudlet.md,

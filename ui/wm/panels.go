@@ -11,7 +11,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui"
 )
 
 // PanelKey is a window's stable key, <owner>/<id> (19 §1.5): "pkg:nexus-ui/map", "ext:chat/main",

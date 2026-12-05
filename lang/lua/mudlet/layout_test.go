@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/ui/wm"
+	"github.com/waypointmu/waypointmu/ui/wm"
 )
 
 // saveWindowLayout and loadWindowLayout on the per-world panel profile (19 §6.3).

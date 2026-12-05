@@ -155,7 +155,7 @@ Single packages on their own, for where the weight is:
 // waypointmu-web/cmd/wpmu-web/lua.go
 //go:build !wpmu_nolua
 package main
-import "github.com/itsnotyoutoday/waypointmu/lang/lua" // and lang/lua/mudlet
+import "github.com/waypointmu/waypointmu/lang/lua" // and lang/lua/mudlet
 func init() { languages = append(languages, luaBinding) }
 ```
 

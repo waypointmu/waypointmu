@@ -5,9 +5,9 @@ package cmcp
 import (
 	"time"
 
-	sdk "github.com/itsnotyoutoday/cmcp/sdks/go/session"
+	sdk "github.com/waypointmu/cmcp/sdks/go/session"
 
-	"github.com/itsnotyoutoday/waypointmu/media"
+	"github.com/waypointmu/waypointmu/media"
 )
 
 // Cues turns the core's checked sound requests (a Sound event) into the cues a host relays to the

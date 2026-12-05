@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/line"
+	"github.com/waypointmu/waypointmu/line"
 )
 
 func TestColorCondParseAndString(t *testing.T) {

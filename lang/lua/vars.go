@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
+	glua "github.com/waypointmu/gopher-lua"
 )
 
 // The variable store is owned by the Runtime (and through it the engine):

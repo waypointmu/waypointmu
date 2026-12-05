@@ -9,7 +9,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui"
 )
 
 // Shared custom fields (16 2.15): a field written on an element that is not a built-in property

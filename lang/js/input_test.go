@@ -9,8 +9,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/head"
-	"github.com/itsnotyoutoday/waypointmu/world"
+	"github.com/waypointmu/waypointmu/head"
+	"github.com/waypointmu/waypointmu/world"
 )
 
 type jsInput struct {

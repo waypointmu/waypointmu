@@ -5,7 +5,7 @@ package lua
 import (
 	"testing"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
+	glua "github.com/waypointmu/gopher-lua"
 )
 
 // TestAndOrIntoLocal guards the compiler fix in our gopher-lua fork (v1.1.3): an and/or

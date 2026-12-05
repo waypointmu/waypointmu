@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/core"
-	"github.com/itsnotyoutoday/waypointmu/net"
+	"github.com/waypointmu/waypointmu/core"
+	"github.com/waypointmu/waypointmu/net"
 )
 
 // ErrConnected is returned by Feed while the session has a connection (or is opening one): fed

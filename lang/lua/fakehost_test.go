@@ -2,14 +2,14 @@ package lua
 
 import (
 	"fmt"
-	"github.com/itsnotyoutoday/waypointmu/core"
+	"github.com/waypointmu/waypointmu/core"
 	"sort"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/swp/proto"
 )
 
 type sent struct{ world, text string }

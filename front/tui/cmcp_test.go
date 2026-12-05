@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/ui"
-	"github.com/itsnotyoutoday/waypointmu/ui/wm"
+	"github.com/waypointmu/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui/wm"
 )
 
 // drawCmcp paints one cmcp.* node into a w x h buffer with the LCARS (or plain) palette and

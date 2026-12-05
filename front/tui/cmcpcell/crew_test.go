@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/cmcp/sdks/go/pack"
+	"github.com/waypointmu/cmcp/sdks/go/pack"
 )
 
 var updateGolden = flag.Bool("update", false, "rewrite golden files")

@@ -11,17 +11,17 @@ import (
 	"strings"
 	"time"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
-	"github.com/itsnotyoutoday/waypointmu/core"
-	"github.com/itsnotyoutoday/waypointmu/lang/lua"
-	"github.com/itsnotyoutoday/waypointmu/line"
-	"github.com/itsnotyoutoday/waypointmu/perm"
-	"github.com/itsnotyoutoday/waypointmu/pkg/itemtree"
-	"github.com/itsnotyoutoday/waypointmu/pkg/resolve"
-	"github.com/itsnotyoutoday/waypointmu/swp/proto"
-	"github.com/itsnotyoutoday/waypointmu/ui"
-	"github.com/itsnotyoutoday/waypointmu/ui/wm"
-	"github.com/itsnotyoutoday/waypointmu/vfs"
+	glua "github.com/waypointmu/gopher-lua"
+	"github.com/waypointmu/waypointmu/core"
+	"github.com/waypointmu/waypointmu/lang/lua"
+	"github.com/waypointmu/waypointmu/line"
+	"github.com/waypointmu/waypointmu/perm"
+	"github.com/waypointmu/waypointmu/pkg/itemtree"
+	"github.com/waypointmu/waypointmu/pkg/resolve"
+	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui/wm"
+	"github.com/waypointmu/waypointmu/vfs"
 )
 
 // MudletVersion is the Mudlet release the vendored library and this layer are tested against

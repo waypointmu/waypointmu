@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
-	"github.com/itsnotyoutoday/waypointmu/core"
-	"github.com/itsnotyoutoday/waypointmu/lang/lua"
-	"github.com/itsnotyoutoday/waypointmu/pkg/mpkg"
-	"github.com/itsnotyoutoday/waypointmu/swp/proto"
+	glua "github.com/waypointmu/gopher-lua"
+	"github.com/waypointmu/waypointmu/core"
+	"github.com/waypointmu/waypointmu/lang/lua"
+	"github.com/waypointmu/waypointmu/pkg/mpkg"
+	"github.com/waypointmu/waypointmu/swp/proto"
 )
 
 func gameLine(s string) proto.Line { return proto.Line{Spans: []proto.Span{{S: s}}} }

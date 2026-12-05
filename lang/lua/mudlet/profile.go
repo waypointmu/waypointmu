@@ -5,7 +5,7 @@ package mudlet
 import (
 	"strings"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
+	glua "github.com/waypointmu/gopher-lua"
 )
 
 // The profile's own data (getProfileInformation, setProfileInformation, clearProfileInformation,

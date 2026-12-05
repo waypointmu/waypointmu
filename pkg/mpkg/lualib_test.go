@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/pkg"
+	"github.com/waypointmu/waypointmu/pkg"
 )
 
 // fakeLibs is the client's library store: mudlet-lua is 289 KiB, GPL-2.0.

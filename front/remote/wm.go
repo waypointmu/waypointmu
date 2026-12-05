@@ -9,11 +9,11 @@ package remote
 import (
 	"encoding/json"
 
-	"github.com/itsnotyoutoday/waypointmu/head"
-	"github.com/itsnotyoutoday/waypointmu/media"
-	"github.com/itsnotyoutoday/waypointmu/swp/proto"
-	"github.com/itsnotyoutoday/waypointmu/swp/wire"
-	"github.com/itsnotyoutoday/waypointmu/ui/wm"
+	"github.com/waypointmu/waypointmu/head"
+	"github.com/waypointmu/waypointmu/media"
+	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/swp/wire"
+	"github.com/waypointmu/waypointmu/ui/wm"
 )
 
 // The features.

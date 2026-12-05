@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/perm"
+	"github.com/waypointmu/waypointmu/perm"
 )
 
 // TestAddonCommands: addCommand and its setters, the click event, and the permission gate.

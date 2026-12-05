@@ -27,7 +27,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/pkg/resolve"
+	"github.com/waypointmu/waypointmu/pkg/resolve"
 )
 
 // CompatID is WaypointMU's own Mudlet library (16 2.4: mudlet-compat, the abi shims and lib

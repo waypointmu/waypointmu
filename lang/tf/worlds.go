@@ -7,8 +7,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/world"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/world"
 )
 
 // WorldBackend is gtfparser's world database as a world.Backend: the Book drives it with

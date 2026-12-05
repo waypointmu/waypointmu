@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui"
 )
 
 // RenderCells draws a head's arrangement as plain text, one rune per cell: frames, window boxes

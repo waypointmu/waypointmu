@@ -3,8 +3,8 @@
 package mudlet
 
 import (
-	glua "github.com/itsnotyoutoday/gopher-lua"
-	"github.com/itsnotyoutoday/waypointmu/perm"
+	glua "github.com/waypointmu/gopher-lua"
+	"github.com/waypointmu/waypointmu/perm"
 )
 
 // Lua's debug reflection functions behind the Scripting setting lua_debug_reflection ("Allow Lua

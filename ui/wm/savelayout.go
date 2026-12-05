@@ -9,7 +9,7 @@ import (
 	"slices"
 	"sort"
 
-	"github.com/itsnotyoutoday/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui"
 )
 
 // Layout save and restore for the window model (16 4.7; 19 Appendix D): an owner saves where its

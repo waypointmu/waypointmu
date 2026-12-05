@@ -6,11 +6,11 @@ import (
 	"encoding/json"
 	"errors"
 
-	"github.com/itsnotyoutoday/cmcp/sdks/go/msg"
-	sdk "github.com/itsnotyoutoday/cmcp/sdks/go/session"
+	"github.com/waypointmu/cmcp/sdks/go/msg"
+	sdk "github.com/waypointmu/cmcp/sdks/go/session"
 
-	"github.com/itsnotyoutoday/waypointmu/cmcp"
-	"github.com/itsnotyoutoday/waypointmu/perm"
+	"github.com/waypointmu/waypointmu/cmcp"
+	"github.com/waypointmu/waypointmu/perm"
 )
 
 // wpmu.cmcp.* (docs/design/09-cmcp-0.3.md 4.3, api 1 of the CMCP surface): a script reads the

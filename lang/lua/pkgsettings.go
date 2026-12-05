@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
+	glua "github.com/waypointmu/gopher-lua"
 )
 
 // wpmu.pkg.settings (docs/design/25-package-scope-activation.md 5.1, 6.2; phase H): a package's

@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/perm"
-	"github.com/itsnotyoutoday/waypointmu/speech"
+	"github.com/waypointmu/waypointmu/perm"
+	"github.com/waypointmu/waypointmu/speech"
 )
 
 type luaFakeBackend struct {

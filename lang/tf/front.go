@@ -2,7 +2,7 @@
 
 package tf
 
-import "github.com/itsnotyoutoday/gtfparser"
+import "github.com/waypointmu/gtfparser"
 
 // FrontVar is the TinyFugue variable naming the front end: "tui" in wpmu, "gui" in the WaypointMU
 // Client. Stock TinyFugue leaves it unset, so a startup file shared by both clients (~/.wpmurc)

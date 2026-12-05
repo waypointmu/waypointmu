@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/ledger"
+	"github.com/waypointmu/waypointmu/ledger"
 )
 
 // <data>/packages/activations.json (docs/design/25 1.3): the activations that are not one

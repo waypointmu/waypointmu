@@ -6,7 +6,7 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/waypointmu/gtfparser"
 )
 
 // /reconnect is not a TinyFugue command (TF has none); it is the one both WaypointMU clients

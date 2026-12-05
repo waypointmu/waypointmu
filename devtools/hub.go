@@ -9,7 +9,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/net/telnet"
+	"github.com/waypointmu/waypointmu/net/telnet"
 )
 
 // Options configure a Hub. Zero values are usable defaults.

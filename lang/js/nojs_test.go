@@ -8,7 +8,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/core"
+	"github.com/waypointmu/waypointmu/core"
 )
 
 func TestNoJSBuildReportsUnavailable(t *testing.T) {

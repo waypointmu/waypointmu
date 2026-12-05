@@ -9,7 +9,7 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/itsnotyoutoday/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/swp/proto"
 )
 
 // Reload requests (docs/PROTOCOL.md section 2c, docs/RELOAD.md):

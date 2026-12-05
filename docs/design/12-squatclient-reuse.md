@@ -144,7 +144,7 @@ Tests for pure modules (runs, linkify, gfx core, help guards, keymap) move over 
 
 Step 1 runs on the mock engine, so the new repo builds, tests and ships a window before the engine exists. Each later step plugs one more engine feature into an already-working window. squatClient keeps receiving fixes until step 7 lands, then is archived with squatClientDaemon.
 
-The WaypointMU Client lives in a new repository, `github.com/itsnotyoutoday/waypointmu-client`; code is carried over from squatClient, whose repository keeps its history and is archived when the new client reaches parity (01, note on Q-SUR1). The client stays on Wails v2 (2.10.x) for the first release; v3 is revisited after it has a stable release (Q-SUR3).
+The WaypointMU Client lives in a new repository, `github.com/waypointmu/waypointmu-client`; code is carried over from squatClient, whose repository keeps its history and is archived when the new client reaches parity (01, note on Q-SUR1). The client stays on Wails v2 (2.10.x) for the first release; v3 is revisited after it has a stable release (Q-SUR3).
 
 ## User data to migrate on first start
 

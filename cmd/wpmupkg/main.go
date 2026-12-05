@@ -23,7 +23,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/pkg"
+	"github.com/waypointmu/waypointmu/pkg"
 )
 
 // Sig is the detached signature file, the same shape as CMCP 0.2's sig field.

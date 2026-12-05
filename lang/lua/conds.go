@@ -7,10 +7,10 @@ import (
 	"strconv"
 	"unicode/utf8"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
-	wline "github.com/itsnotyoutoday/waypointmu/line"
-	"github.com/itsnotyoutoday/waypointmu/swp/proto"
-	"github.com/itsnotyoutoday/waypointmu/trigger"
+	glua "github.com/waypointmu/gopher-lua"
+	wline "github.com/waypointmu/waypointmu/line"
+	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/trigger"
 )
 
 // Trigger conditions beyond one text pattern, on the engine's generic code (trigger package):

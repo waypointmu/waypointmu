@@ -6,11 +6,11 @@ import (
 	"errors"
 	"time"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
-	wline "github.com/itsnotyoutoday/waypointmu/line"
-	"github.com/itsnotyoutoday/waypointmu/net"
-	"github.com/itsnotyoutoday/waypointmu/net/telnet"
-	"github.com/itsnotyoutoday/waypointmu/session"
+	glua "github.com/waypointmu/gopher-lua"
+	wline "github.com/waypointmu/waypointmu/line"
+	"github.com/waypointmu/waypointmu/net"
+	"github.com/waypointmu/waypointmu/net/telnet"
+	"github.com/waypointmu/waypointmu/session"
 )
 
 // SessionHost is the optional part of the Host behind wpmu.session (charset, set_charset, charsets,

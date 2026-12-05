@@ -23,7 +23,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/line"
+	"github.com/waypointmu/waypointmu/line"
 )
 
 // Capture errors.

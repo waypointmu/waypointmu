@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"maps"
 
-	"github.com/itsnotyoutoday/cmcp/sdks/go/pulse"
-	"github.com/itsnotyoutoday/waypointmu/front/tui/cmcpcell/layout"
+	"github.com/waypointmu/cmcp/sdks/go/pulse"
+	"github.com/waypointmu/waypointmu/front/tui/cmcpcell/layout"
 )
 
 // The red-alert pulse of the cell class (spec 19.3, 6.17): the alert roles r and x (the pill, the

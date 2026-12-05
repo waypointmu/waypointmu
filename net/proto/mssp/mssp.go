@@ -6,7 +6,7 @@
 // emitted as telnet.Message{Proto:"mssp"}.
 package mssp
 
-import "github.com/itsnotyoutoday/waypointmu/net/telnet"
+import "github.com/waypointmu/waypointmu/net/telnet"
 
 func init() { telnet.Register(func() telnet.Handler { return &H{} }) }
 

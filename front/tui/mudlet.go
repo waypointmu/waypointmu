@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/display"
-	"github.com/itsnotyoutoday/waypointmu/ui"
-	"github.com/itsnotyoutoday/waypointmu/ui/qss"
+	"github.com/waypointmu/waypointmu/display"
+	"github.com/waypointmu/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui/qss"
 )
 
 // Mudlet's windows on the cell grid (docs/design/14 "UI", the terminal column):

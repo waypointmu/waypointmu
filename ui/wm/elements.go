@@ -11,7 +11,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/itsnotyoutoday/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui"
 )
 
 // The native window model (docs/design/16-standard-library.md section 4, 2.14, 2.15): named

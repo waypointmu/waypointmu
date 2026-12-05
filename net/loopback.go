@@ -6,7 +6,7 @@ import (
 	"errors"
 	"io"
 
-	"github.com/itsnotyoutoday/waypointmu/net/telnet"
+	"github.com/waypointmu/waypointmu/net/telnet"
 )
 
 // Loopback parses bytes as if a game server had sent them, with no connection: Mudlet's

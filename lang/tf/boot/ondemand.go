@@ -18,8 +18,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/ledger"
-	"github.com/itsnotyoutoday/waypointmu/pkg"
+	"github.com/waypointmu/waypointmu/ledger"
+	"github.com/waypointmu/waypointmu/pkg"
 )
 
 // Results of Offer.

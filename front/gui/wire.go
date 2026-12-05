@@ -5,7 +5,7 @@ package gui
 import (
 	"fmt"
 
-	"github.com/itsnotyoutoday/waypointmu/line"
+	"github.com/waypointmu/waypointmu/line"
 )
 
 // The wire form: what the React front end receives. Every type here marshals to JSON with short,

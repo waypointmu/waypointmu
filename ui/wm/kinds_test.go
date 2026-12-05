@@ -5,7 +5,7 @@ package wm
 import (
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui"
 )
 
 // Every kind renders as a catalogue widget, and every prop it sends is one that widget takes.

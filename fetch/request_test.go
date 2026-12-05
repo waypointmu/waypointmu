@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/core"
-	"github.com/itsnotyoutoday/waypointmu/perm"
+	"github.com/waypointmu/waypointmu/core"
+	"github.com/waypointmu/waypointmu/perm"
 )
 
 func echoServer(t *testing.T, tls bool) *httptest.Server {

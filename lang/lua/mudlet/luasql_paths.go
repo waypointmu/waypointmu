@@ -7,7 +7,7 @@ import (
 	"path"
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/vfs"
+	"github.com/waypointmu/waypointmu/vfs"
 )
 
 // pkgDBDir is where packages' databases live in the world's Mudlet area.

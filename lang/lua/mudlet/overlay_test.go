@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/pkg/mpkg"
+	"github.com/waypointmu/waypointmu/pkg/mpkg"
 )
 
 // A package that writes into its own folder, as many Mudlet packages do: a settings file it

@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/net"
-	"github.com/itsnotyoutoday/waypointmu/session"
+	"github.com/waypointmu/waypointmu/net"
+	"github.com/waypointmu/waypointmu/session"
 )
 
 // sessHost is the fake host with a game session (wpmu.session).

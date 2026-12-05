@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
-	"github.com/itsnotyoutoday/waypointmu/core"
+	glua "github.com/waypointmu/gopher-lua"
+	"github.com/waypointmu/waypointmu/core"
 )
 
 // Mudlet's stopwatches: thin hooks over core.StopWatches on the runtime clock, with

@@ -3,8 +3,8 @@
 package tui
 
 import (
-	"github.com/itsnotyoutoday/waypointmu/ui"
-	"github.com/itsnotyoutoday/waypointmu/ui/wm"
+	"github.com/waypointmu/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui/wm"
 )
 
 // NodeRect is where one widget of a window was drawn, in head cells.

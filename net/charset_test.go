@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/net/telnet"
+	"github.com/waypointmu/waypointmu/net/telnet"
 )
 
 func TestCharsetsList(t *testing.T) {

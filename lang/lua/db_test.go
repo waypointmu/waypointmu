@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/store"
+	"github.com/waypointmu/waypointmu/store"
 )
 
 // dbFakeHost keeps each owner's databases in a folder of its own, as a client does.

@@ -10,8 +10,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/debug"
-	"github.com/itsnotyoutoday/waypointmu/devtools"
+	"github.com/waypointmu/waypointmu/debug"
+	"github.com/waypointmu/waypointmu/devtools"
 )
 
 type jsDbgRec struct {

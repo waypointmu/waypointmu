@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/core"
+	"github.com/waypointmu/waypointmu/core"
 )
 
 // fakeHead records what it is given; gate (when set) holds Deliver until closed.

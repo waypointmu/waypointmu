@@ -6,8 +6,8 @@ import (
 	"encoding/json"
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/core"
-	"github.com/itsnotyoutoday/waypointmu/devtools"
+	"github.com/waypointmu/waypointmu/core"
+	"github.com/waypointmu/waypointmu/devtools"
 )
 
 // Version is the debug protocol's version (Protocol.hello).

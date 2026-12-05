@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/session"
+	"github.com/waypointmu/waypointmu/session"
 )
 
 func TestGameTypeTF(t *testing.T) {

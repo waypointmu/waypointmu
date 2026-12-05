@@ -6,12 +6,12 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/display"
-	"github.com/itsnotyoutoday/waypointmu/front/gui"
-	"github.com/itsnotyoutoday/waypointmu/head"
-	"github.com/itsnotyoutoday/waypointmu/line"
-	"github.com/itsnotyoutoday/waypointmu/swp/wire"
-	"github.com/itsnotyoutoday/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/display"
+	"github.com/waypointmu/waypointmu/front/gui"
+	"github.com/waypointmu/waypointmu/head"
+	"github.com/waypointmu/waypointmu/line"
+	"github.com/waypointmu/waypointmu/swp/wire"
+	"github.com/waypointmu/waypointmu/ui"
 )
 
 // A remote head carried across a restart of the engine (the connection survives, the hub is new)

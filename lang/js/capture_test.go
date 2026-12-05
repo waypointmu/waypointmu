@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/line"
-	"github.com/itsnotyoutoday/waypointmu/perm"
-	"github.com/itsnotyoutoday/waypointmu/session"
+	"github.com/waypointmu/waypointmu/line"
+	"github.com/waypointmu/waypointmu/perm"
+	"github.com/waypointmu/waypointmu/session"
 )
 
 // jsCapHost is a SessionHost with capture over a fake MUSH: think echoes, examine answers.

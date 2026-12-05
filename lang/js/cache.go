@@ -17,7 +17,7 @@ import (
 
 	"github.com/klauspost/compress/zstd"
 
-	"github.com/itsnotyoutoday/waypointmu/core"
+	"github.com/waypointmu/waypointmu/core"
 )
 
 // CacheFormat is the layout version of a cached bytecode file. Bumping it gives every client a
@@ -68,7 +68,7 @@ func NewCache(root string, clock core.Clock) *Cache {
 	if clock == nil {
 		clock = core.RealClock{}
 	}
-	return &Cache{Root: root, Clock: clock, Version: moduleVersion("github.com/itsnotyoutoday/waypointmu"), fp: defaultEngine().fingerprint()}
+	return &Cache{Root: root, Clock: clock, Version: moduleVersion("github.com/waypointmu/waypointmu"), fp: defaultEngine().fingerprint()}
 }
 
 // Fingerprint is the fingerprint this cache reads and writes.

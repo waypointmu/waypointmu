@@ -14,21 +14,21 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/net/telnet"
+	"github.com/waypointmu/waypointmu/net/telnet"
 
 	// Every protocol extension registers itself; adding one is one new
 	// package under internal/net/proto plus one line here.
-	_ "github.com/itsnotyoutoday/waypointmu/net/proto/charset"
-	_ "github.com/itsnotyoutoday/waypointmu/net/proto/eor"
-	_ "github.com/itsnotyoutoday/waypointmu/net/proto/gmcp"
-	_ "github.com/itsnotyoutoday/waypointmu/net/proto/mccp2"
-	_ "github.com/itsnotyoutoday/waypointmu/net/proto/msdp"
-	_ "github.com/itsnotyoutoday/waypointmu/net/proto/mssp"
-	_ "github.com/itsnotyoutoday/waypointmu/net/proto/mxp"
-	_ "github.com/itsnotyoutoday/waypointmu/net/proto/naws"
-	_ "github.com/itsnotyoutoday/waypointmu/net/proto/newenv"
-	_ "github.com/itsnotyoutoday/waypointmu/net/proto/sga"
-	_ "github.com/itsnotyoutoday/waypointmu/net/proto/ttype"
+	_ "github.com/waypointmu/waypointmu/net/proto/charset"
+	_ "github.com/waypointmu/waypointmu/net/proto/eor"
+	_ "github.com/waypointmu/waypointmu/net/proto/gmcp"
+	_ "github.com/waypointmu/waypointmu/net/proto/mccp2"
+	_ "github.com/waypointmu/waypointmu/net/proto/msdp"
+	_ "github.com/waypointmu/waypointmu/net/proto/mssp"
+	_ "github.com/waypointmu/waypointmu/net/proto/mxp"
+	_ "github.com/waypointmu/waypointmu/net/proto/naws"
+	_ "github.com/waypointmu/waypointmu/net/proto/newenv"
+	_ "github.com/waypointmu/waypointmu/net/proto/sga"
+	_ "github.com/waypointmu/waypointmu/net/proto/ttype"
 )
 
 // Event types a Conn yields (aliases of the telnet layer's).

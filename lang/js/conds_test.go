@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/swp/proto"
-	"github.com/itsnotyoutoday/waypointmu/trigger"
+	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/trigger"
 )
 
 // spanCursor is a line cursor with styled spans, as the clients' cursors are.

@@ -9,7 +9,7 @@
 // with Options.Without containing telnet.OptMXP refuses it (mxp=off).
 package mxp
 
-import "github.com/itsnotyoutoday/waypointmu/net/telnet"
+import "github.com/waypointmu/waypointmu/net/telnet"
 
 func init() { telnet.Register(func() telnet.Handler { return New(true) }) }
 

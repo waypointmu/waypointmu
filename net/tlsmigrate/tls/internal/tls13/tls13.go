@@ -7,8 +7,8 @@
 package tls13
 
 import (
-	"github.com/itsnotyoutoday/waypointmu/net/tlsmigrate/tls/internal/byteorder"
-	"github.com/itsnotyoutoday/waypointmu/net/tlsmigrate/tls/internal/hkdf"
+	"github.com/waypointmu/waypointmu/net/tlsmigrate/tls/internal/byteorder"
+	"github.com/waypointmu/waypointmu/net/tlsmigrate/tls/internal/hkdf"
 	gohash "hash"
 )
 

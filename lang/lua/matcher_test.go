@@ -5,7 +5,7 @@ package lua
 import (
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/trigger"
+	"github.com/waypointmu/waypointmu/trigger"
 )
 
 type cursor struct {

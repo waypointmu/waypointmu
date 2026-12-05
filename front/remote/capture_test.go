@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/line"
-	"github.com/itsnotyoutoday/waypointmu/session"
-	"github.com/itsnotyoutoday/waypointmu/swp/wire"
+	"github.com/waypointmu/waypointmu/line"
+	"github.com/waypointmu/waypointmu/session"
+	"github.com/waypointmu/waypointmu/swp/wire"
 )
 
 // A held session's quiet read over the link: the holding engine runs the capture over its own

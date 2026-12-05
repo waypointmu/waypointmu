@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/front/tui/cmcpcell/layout"
+	"github.com/waypointmu/waypointmu/front/tui/cmcpcell/layout"
 )
 
 // Rect is a cell rectangle.

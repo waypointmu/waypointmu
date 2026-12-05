@@ -9,8 +9,8 @@ import (
 	"fmt"
 	"math"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
-	"github.com/itsnotyoutoday/waypointmu/store"
+	glua "github.com/waypointmu/gopher-lua"
+	"github.com/waypointmu/waypointmu/store"
 )
 
 // DBHost is the optional part of the Host behind wpmu.db: SQLite databases a script keeps

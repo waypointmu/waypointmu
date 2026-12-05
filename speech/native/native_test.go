@@ -8,8 +8,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/perm"
-	"github.com/itsnotyoutoday/waypointmu/speech"
+	"github.com/waypointmu/waypointmu/perm"
+	"github.com/waypointmu/waypointmu/speech"
 )
 
 // A build without wpmu_speech has the API and no backend, and says so (docs/design/18, B4).

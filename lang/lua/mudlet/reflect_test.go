@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/core"
-	"github.com/itsnotyoutoday/waypointmu/perm"
+	"github.com/waypointmu/waypointmu/core"
+	"github.com/waypointmu/waypointmu/perm"
 )
 
 // lua_debug_reflection=ask: the gated functions follow Options.ReflectPermission for the

@@ -8,7 +8,7 @@ package wire
 import (
 	"encoding/json"
 
-	"github.com/itsnotyoutoday/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/swp/proto"
 )
 
 // tf-squatterd (TFSP) extension messages; see docs/TF-SQUATTER.md section 6.

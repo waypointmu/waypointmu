@@ -7,7 +7,7 @@ package js
 import (
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui"
 )
 
 func TestWpmuUIElFromJS(t *testing.T) {

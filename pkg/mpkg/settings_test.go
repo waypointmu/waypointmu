@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/pkg"
+	"github.com/waypointmu/waypointmu/pkg"
 )
 
 const mapSettings = `[

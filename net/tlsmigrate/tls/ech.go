@@ -8,7 +8,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"github.com/itsnotyoutoday/waypointmu/net/tlsmigrate/tls/internal/hpke"
+	"github.com/waypointmu/waypointmu/net/tlsmigrate/tls/internal/hpke"
 	"slices"
 	"strings"
 

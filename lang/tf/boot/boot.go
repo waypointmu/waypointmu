@@ -17,11 +17,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/core"
-	"github.com/itsnotyoutoday/waypointmu/diaglog"
-	"github.com/itsnotyoutoday/waypointmu/ledger"
-	"github.com/itsnotyoutoday/waypointmu/pkg"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/core"
+	"github.com/waypointmu/waypointmu/diaglog"
+	"github.com/waypointmu/waypointmu/ledger"
+	"github.com/waypointmu/waypointmu/pkg"
 )
 
 // Boot steps a client implements (Host.Step). "tflib" is the fixed order's own load of tf-lib's

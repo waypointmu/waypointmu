@@ -13,12 +13,12 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/core"
-	"github.com/itsnotyoutoday/waypointmu/perm"
-	"github.com/itsnotyoutoday/waypointmu/store"
-	"github.com/itsnotyoutoday/waypointmu/trigger"
-	"github.com/itsnotyoutoday/waypointmu/ui"
-	"github.com/itsnotyoutoday/waypointmu/vfs"
+	"github.com/waypointmu/waypointmu/core"
+	"github.com/waypointmu/waypointmu/perm"
+	"github.com/waypointmu/waypointmu/store"
+	"github.com/waypointmu/waypointmu/trigger"
+	"github.com/waypointmu/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/vfs"
 )
 
 type raised struct {

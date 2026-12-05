@@ -8,8 +8,8 @@ package lua
 import (
 	"sync"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
-	"github.com/itsnotyoutoday/waypointmu/hints"
+	glua "github.com/waypointmu/gopher-lua"
+	"github.com/waypointmu/waypointmu/hints"
 )
 
 // HintsFunc is the client's hints service: op show (with h), clear (h.ID; "" = all of owner's),

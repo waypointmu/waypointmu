@@ -3,8 +3,8 @@
 package gui
 
 import (
-	"github.com/itsnotyoutoday/waypointmu/ui"
-	"github.com/itsnotyoutoday/waypointmu/ui/wm"
+	"github.com/waypointmu/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui/wm"
 )
 
 // Layout is the window-manager part of the model stream for the GUI head: where each window goes,

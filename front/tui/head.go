@@ -8,9 +8,9 @@ import (
 	"io"
 	"sync"
 
-	"github.com/itsnotyoutoday/waypointmu/display"
-	"github.com/itsnotyoutoday/waypointmu/head"
-	"github.com/itsnotyoutoday/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/display"
+	"github.com/waypointmu/waypointmu/head"
+	"github.com/waypointmu/waypointmu/ui"
 )
 
 // Head is the local terminal as a head.Head: it follows the model stream (a ui.Snapshot, then

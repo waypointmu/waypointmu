@@ -23,7 +23,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/waypointmu/gtfparser"
 )
 
 // RelayWorld is what /connect opens on a relay: a world this client defines (its address is

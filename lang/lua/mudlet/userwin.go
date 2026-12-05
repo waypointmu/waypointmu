@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
+	glua "github.com/waypointmu/gopher-lua"
 )
 
 // User windows, reparenting and stacking with Mudlet 5.1.2's arguments, answers and messages

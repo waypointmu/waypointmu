@@ -5,7 +5,7 @@ package ttype
 import (
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/net/telnet"
+	"github.com/waypointmu/waypointmu/net/telnet"
 )
 
 // The squatter_caps settings: what a host tells the game in TTYPE and MTTS

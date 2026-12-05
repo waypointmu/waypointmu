@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	sdk "github.com/itsnotyoutoday/cmcp/sdks/go/session"
+	sdk "github.com/waypointmu/cmcp/sdks/go/session"
 )
 
 // wire is a fake game connection: what the core sent, in order.

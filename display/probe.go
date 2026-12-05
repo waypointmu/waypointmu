@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/core"
+	"github.com/waypointmu/waypointmu/core"
 )
 
 // ProbeResult is what layer 2 found (04, section 10). Fields stay zero when the terminal did not answer.

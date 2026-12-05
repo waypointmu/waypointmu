@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/perm"
-	"github.com/itsnotyoutoday/waypointmu/store"
+	"github.com/waypointmu/waypointmu/perm"
+	"github.com/waypointmu/waypointmu/store"
 )
 
 // wpmu.store.db: a package's own database; query gives rows keyed by column, exec the counts, and

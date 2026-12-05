@@ -6,7 +6,7 @@ import (
 	"bytes"
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/net/telnet"
+	"github.com/waypointmu/waypointmu/net/telnet"
 )
 
 func run(t *testing.T, h *H, in []byte) (string, []telnet.Message) {

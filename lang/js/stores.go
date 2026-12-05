@@ -10,9 +10,9 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/itsnotyoutoday/waypointmu/perm"
-	"github.com/itsnotyoutoday/waypointmu/store"
-	"github.com/itsnotyoutoday/waypointmu/vfs"
+	"github.com/waypointmu/waypointmu/perm"
+	"github.com/waypointmu/waypointmu/store"
+	"github.com/waypointmu/waypointmu/vfs"
 )
 
 // Stores gives each package its private storage in each world (docs/design/09-cmcp-0.3.md, "A

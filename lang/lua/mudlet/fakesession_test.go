@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/lang/lua"
-	"github.com/itsnotyoutoday/waypointmu/line"
-	"github.com/itsnotyoutoday/waypointmu/net"
-	"github.com/itsnotyoutoday/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/lang/lua"
+	"github.com/waypointmu/waypointmu/line"
+	"github.com/waypointmu/waypointmu/net"
+	"github.com/waypointmu/waypointmu/swp/proto"
 )
 
 // fakeSession is the spec harness's game session: offline, so feedTelnet works, and built on the

@@ -10,11 +10,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/core"
-	"github.com/itsnotyoutoday/waypointmu/gmcp"
-	"github.com/itsnotyoutoday/waypointmu/line"
-	"github.com/itsnotyoutoday/waypointmu/net"
-	"github.com/itsnotyoutoday/waypointmu/net/telnet"
+	"github.com/waypointmu/waypointmu/core"
+	"github.com/waypointmu/waypointmu/gmcp"
+	"github.com/waypointmu/waypointmu/line"
+	"github.com/waypointmu/waypointmu/net"
+	"github.com/waypointmu/waypointmu/net/telnet"
 )
 
 // ID names a session for its lifetime.

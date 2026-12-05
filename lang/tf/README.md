@@ -23,7 +23,7 @@ is the TF reference.
   connecting) prints `% world is still connected; /dc first` and nothing happens. `Host.Reconnect`
   is the same code for a client's own Reconnect button. Attach installs it.
 - `AttrCtx`, `KeyCode`: the interpreter's attribute context and the xterm key-code table.
-- The unmodified TinyFugue library is not here: per ruling R6 it is the `tf-lib` library in github.com/itsnotyoutoday/waypointmu-libs, installed next to the binary or downloaded on first run (package `pkg`), and lang/tf takes its directory.
+- The unmodified TinyFugue library is not here: per ruling R6 it is the `tf-lib` library in github.com/waypointmu/waypointmu-libs, installed next to the binary or downloaded on first run (package `pkg`), and lang/tf takes its directory.
 
 Usage: `h := tf.NewHost(client); in := gtfparser.New(h, ...); h.Attach(in)`. Everything runs on the
 engine loop (core.Loop).

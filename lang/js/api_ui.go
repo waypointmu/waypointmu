@@ -8,11 +8,11 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/itsnotyoutoday/waypointmu/perm"
-	"github.com/itsnotyoutoday/waypointmu/store"
-	"github.com/itsnotyoutoday/waypointmu/ui"
-	"github.com/itsnotyoutoday/waypointmu/ui/img"
-	"github.com/itsnotyoutoday/waypointmu/ui/wm"
+	"github.com/waypointmu/waypointmu/perm"
+	"github.com/waypointmu/waypointmu/store"
+	"github.com/waypointmu/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui/img"
+	"github.com/waypointmu/waypointmu/ui/wm"
 )
 
 // The window manager primitives under the public UI API (docs/design/13-ui-api.md). They are

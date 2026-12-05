@@ -7,7 +7,7 @@
 // agrees to the option and triggers the switch.
 package mccp2
 
-import "github.com/itsnotyoutoday/waypointmu/net/telnet"
+import "github.com/waypointmu/waypointmu/net/telnet"
 
 func init() { telnet.Register(func() telnet.Handler { return &H{} }) }
 

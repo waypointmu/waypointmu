@@ -5,8 +5,8 @@
 package native
 
 import (
-	"github.com/itsnotyoutoday/waypointmu/speech"
-	"github.com/itsnotyoutoday/waypointmu/speech/apple"
+	"github.com/waypointmu/waypointmu/speech"
+	"github.com/waypointmu/waypointmu/speech/apple"
 )
 
 // Compiled reports whether this build has the wpmu_speech tag.

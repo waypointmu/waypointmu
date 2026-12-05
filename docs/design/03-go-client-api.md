@@ -4,7 +4,7 @@ Status: approved 2026-12-02
 
 ## One Go API that TF, Lua, JS and every front end share
 
-Module `github.com/itsnotyoutoday/waypointmu`, the engine of the WaypointMU platform. The root package assembles an `Engine` from small packages that each own one thing. Everything runs on the engine loop from the concurrency model (02); languages and front ends plug in from above and never reach into each other. Imports only point down the map.
+Module `github.com/waypointmu/waypointmu`, the engine of the WaypointMU platform. The root package assembles an `Engine` from small packages that each own one thing. Everything runs on the engine loop from the concurrency model (02); languages and front ends plug in from above and never reach into each other. Imports only point down the map.
 
 ```
 Apps and front ends     WaypointMU Client, wpmu, front/gui, front/tui (each implements head.Head)

@@ -22,7 +22,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/pkg"
+	"github.com/waypointmu/waypointmu/pkg"
 )
 
 // Schema is the version of the lock format.

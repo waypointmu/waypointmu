@@ -9,7 +9,7 @@ import (
 	"crypto/hmac"
 	"crypto/mlkem"
 	"errors"
-	"github.com/itsnotyoutoday/waypointmu/net/tlsmigrate/tls/internal/tls13"
+	"github.com/waypointmu/waypointmu/net/tlsmigrate/tls/internal/tls13"
 	"hash"
 	"io"
 )

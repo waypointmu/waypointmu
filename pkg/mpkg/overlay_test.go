@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/vfs"
+	"github.com/waypointmu/waypointmu/vfs"
 )
 
 func viewOf(t *testing.T, r Record) vfs.FS {

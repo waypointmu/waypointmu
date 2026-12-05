@@ -5,7 +5,7 @@
 // "Package.Name <json>" packets in IAC SB 201 ... IAC SE. It accepts the option, turns incoming
 // packets into telnet.Message{Proto:"gmcp"} events and sends packets. What the client says once
 // GMCP is on (Core.Hello, Core.Supports.Set/Add/Remove) belongs to the engine's GMCP layer,
-// github.com/itsnotyoutoday/waypointmu/gmcp, which sends it through Send when the option turns on.
+// github.com/waypointmu/waypointmu/gmcp, which sends it through Send when the option turns on.
 package gmcp
 
 import (
@@ -13,7 +13,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/net/telnet"
+	"github.com/waypointmu/waypointmu/net/telnet"
 )
 
 func init() { telnet.Register(func() telnet.Handler { return New() }) }

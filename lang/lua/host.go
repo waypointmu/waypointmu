@@ -2,10 +2,10 @@ package lua
 
 import (
 	"errors"
-	"github.com/itsnotyoutoday/waypointmu/core"
+	"github.com/waypointmu/waypointmu/core"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/swp/proto"
 )
 
 // LogLevel classifies a message passed to Host.Log.

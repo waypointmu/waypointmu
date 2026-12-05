@@ -7,8 +7,8 @@ import (
 	"io/fs"
 	"time"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
-	"github.com/itsnotyoutoday/waypointmu/session"
+	glua "github.com/waypointmu/gopher-lua"
+	"github.com/waypointmu/waypointmu/session"
 )
 
 // loadReplay and loadRawFile (cTelnet::loadReplay): a Mudlet replay file from the Mudlet file area

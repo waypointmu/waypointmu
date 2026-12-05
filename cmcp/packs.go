@@ -15,14 +15,14 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/itsnotyoutoday/cmcp/sdks/go/fetch"
-	"github.com/itsnotyoutoday/cmcp/sdks/go/frame"
-	"github.com/itsnotyoutoday/cmcp/sdks/go/msg"
-	"github.com/itsnotyoutoday/cmcp/sdks/go/pack"
-	sdk "github.com/itsnotyoutoday/cmcp/sdks/go/session"
-	"github.com/itsnotyoutoday/cmcp/sdks/go/theme"
+	"github.com/waypointmu/cmcp/sdks/go/fetch"
+	"github.com/waypointmu/cmcp/sdks/go/frame"
+	"github.com/waypointmu/cmcp/sdks/go/msg"
+	"github.com/waypointmu/cmcp/sdks/go/pack"
+	sdk "github.com/waypointmu/cmcp/sdks/go/session"
+	"github.com/waypointmu/cmcp/sdks/go/theme"
 
-	"github.com/itsnotyoutoday/waypointmu/core"
+	"github.com/waypointmu/waypointmu/core"
 )
 
 // srcDownload is the Source downloads post their results with when Options.Src is zero.

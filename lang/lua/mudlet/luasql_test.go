@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/pkg/mpkg"
+	"github.com/waypointmu/waypointmu/pkg/mpkg"
 )
 
 // LuaSQL 2.6.0's sqlite3 driver: objects, return values and messages as ls_sqlite3.c gives them.

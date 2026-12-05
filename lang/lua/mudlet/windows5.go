@@ -6,8 +6,8 @@ import (
 	"math"
 	"strings"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
-	"github.com/itsnotyoutoday/waypointmu/ui/qss"
+	glua "github.com/waypointmu/gopher-lua"
+	"github.com/waypointmu/waypointmu/ui/qss"
 )
 
 // Window functions new in Mudlet 5.x (docs/design/16-standard-library.md, 1.1): label

@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/perm"
-	"github.com/itsnotyoutoday/waypointmu/store"
+	"github.com/waypointmu/waypointmu/perm"
+	"github.com/waypointmu/waypointmu/store"
 )
 
 // localStorage: browser semantics over the package's store, synchronous from the realm's copy, kept

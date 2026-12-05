@@ -8,12 +8,12 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/line"
-	"github.com/itsnotyoutoday/waypointmu/perm"
+	"github.com/waypointmu/waypointmu/line"
+	"github.com/waypointmu/waypointmu/perm"
 
-	"github.com/itsnotyoutoday/waypointmu/net"
-	"github.com/itsnotyoutoday/waypointmu/net/telnet"
-	"github.com/itsnotyoutoday/waypointmu/session"
+	"github.com/waypointmu/waypointmu/net"
+	"github.com/waypointmu/waypointmu/net/telnet"
+	"github.com/waypointmu/waypointmu/session"
 )
 
 // SessionHost reaches a world's game session for wpmu.session.charset, setCharset, charsets,

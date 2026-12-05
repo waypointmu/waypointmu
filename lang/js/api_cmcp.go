@@ -10,9 +10,9 @@ import (
 	"errors"
 	"unicode/utf8"
 
-	"github.com/itsnotyoutoday/waypointmu/gmcp"
-	"github.com/itsnotyoutoday/waypointmu/perm"
-	"github.com/itsnotyoutoday/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/gmcp"
+	"github.com/waypointmu/waypointmu/perm"
+	"github.com/waypointmu/waypointmu/ui"
 )
 
 // Generic services the cmcp-0.2 extension needs (docs/design/09-cmcp-0.3.md, part 7): a per-session

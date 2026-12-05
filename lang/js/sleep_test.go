@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/core"
+	"github.com/waypointmu/waypointmu/core"
 )
 
 // await wpmu.sleep(ms) resolves on a loop timer: the package's other handlers run meanwhile, and

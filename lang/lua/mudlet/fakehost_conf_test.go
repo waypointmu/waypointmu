@@ -6,8 +6,8 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/itsnotyoutoday/waypointmu/head"
-	"github.com/itsnotyoutoday/waypointmu/world"
+	"github.com/waypointmu/waypointmu/head"
+	"github.com/waypointmu/waypointmu/world"
 )
 
 // fakeConf is the fake host's settings and input line, over the real engine types: a world.Book

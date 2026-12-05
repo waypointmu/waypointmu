@@ -17,7 +17,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/fetch"
+	"github.com/waypointmu/waypointmu/fetch"
 )
 
 func TestRanges(t *testing.T) {

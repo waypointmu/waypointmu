@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/head"
-	"github.com/itsnotyoutoday/waypointmu/world"
+	"github.com/waypointmu/waypointmu/head"
+	"github.com/waypointmu/waypointmu/world"
 )
 
 // confFakeHost adds a world.Book's settings, TF-style preferences and an input line.

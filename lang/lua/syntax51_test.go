@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
+	glua "github.com/waypointmu/gopher-lua"
 )
 
 func TestSyntaxError51(t *testing.T) {

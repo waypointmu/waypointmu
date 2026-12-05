@@ -9,9 +9,9 @@ import (
 	"strings"
 	"sync"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
-	"github.com/itsnotyoutoday/waypointmu/ui"
-	"github.com/itsnotyoutoday/waypointmu/ui/wm"
+	glua "github.com/waypointmu/gopher-lua"
+	"github.com/waypointmu/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui/wm"
 )
 
 // wpmu.ui.el: the native window model's elements (docs/design/16-standard-library.md 4.1, 2.14,

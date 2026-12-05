@@ -2,7 +2,7 @@
 
 package tf
 
-import "github.com/itsnotyoutoday/gtfparser"
+import "github.com/waypointmu/gtfparser"
 
 // AttrCtx is the interpreter's attribute context, built from %hiliteattr, %error_attr,
 // %warning_attr and %info_attr. Front ends map the resulting attributes onto their own cells.

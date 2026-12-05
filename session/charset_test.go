@@ -7,8 +7,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/core"
-	"github.com/itsnotyoutoday/waypointmu/net"
+	"github.com/waypointmu/waypointmu/core"
+	"github.com/waypointmu/waypointmu/net"
 )
 
 func TestOfflineFeedAndCharset(t *testing.T) {

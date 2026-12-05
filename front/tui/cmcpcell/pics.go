@@ -5,12 +5,12 @@ package cmcpcell
 
 import (
 	"fmt"
-	"github.com/itsnotyoutoday/cmcp/sdks/go/cellglyph"
+	"github.com/waypointmu/cmcp/sdks/go/cellglyph"
 	"math"
 	"strings"
 
-	"github.com/itsnotyoutoday/cmcp/sdks/go/pack"
-	"github.com/itsnotyoutoday/waypointmu/front/tui/cmcpcell/layout"
+	"github.com/waypointmu/cmcp/sdks/go/pack"
+	"github.com/waypointmu/waypointmu/front/tui/cmcpcell/layout"
 )
 
 func rgbC(r, g, b uint8) layout.Color { return layout.Color{Kind: layout.RGB, R: r, G: g, B: b} }

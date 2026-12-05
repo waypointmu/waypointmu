@@ -9,8 +9,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/itsnotyoutoday/cmcp/sdks/go/pack"
-	"github.com/itsnotyoutoday/waypointmu/front/tui/cmcpcell/layout"
+	"github.com/waypointmu/cmcp/sdks/go/pack"
+	"github.com/waypointmu/waypointmu/front/tui/cmcpcell/layout"
 )
 
 // rowKeysOf lists the keys of the map in prop name, nearest first for contacts.

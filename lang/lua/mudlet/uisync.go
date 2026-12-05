@@ -9,11 +9,11 @@ import (
 	"strconv"
 	"strings"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
-	"github.com/itsnotyoutoday/waypointmu/lang/lua"
-	"github.com/itsnotyoutoday/waypointmu/ui"
-	"github.com/itsnotyoutoday/waypointmu/ui/qss"
-	"github.com/itsnotyoutoday/waypointmu/ui/wm"
+	glua "github.com/waypointmu/gopher-lua"
+	"github.com/waypointmu/waypointmu/lang/lua"
+	"github.com/waypointmu/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui/qss"
+	"github.com/waypointmu/waypointmu/ui/wm"
 )
 
 // How Mudlet's windows reach the window manager (docs/design/14 "UI"):

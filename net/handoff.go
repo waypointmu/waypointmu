@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/net/telnet"
-	"github.com/itsnotyoutoday/waypointmu/net/tlsmigrate"
+	"github.com/waypointmu/waypointmu/net/telnet"
+	"github.com/waypointmu/waypointmu/net/tlsmigrate"
 )
 
 // Handing a live connection to another process (/restart, docs/RESTART.md).

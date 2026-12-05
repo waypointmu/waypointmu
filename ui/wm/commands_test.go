@@ -5,7 +5,7 @@ package wm
 import (
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui"
 )
 
 func TestParseShortcut(t *testing.T) {

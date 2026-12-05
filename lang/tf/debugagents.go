@@ -3,8 +3,8 @@
 package tf
 
 import (
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/debug"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/debug"
 )
 
 // DebugAgents keeps the TF agent (docs/design/24-execution-contexts.md, section 3.6) in step with

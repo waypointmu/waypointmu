@@ -10,8 +10,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/core"
-	"github.com/itsnotyoutoday/waypointmu/devtools"
+	"github.com/waypointmu/waypointmu/core"
+	"github.com/waypointmu/waypointmu/devtools"
 )
 
 // Agent is one language's debugger inside a context (lang/lua, lang/tf, lang/js implement it).

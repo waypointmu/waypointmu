@@ -7,7 +7,7 @@ import (
 	"html"
 	"strings"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
+	glua "github.com/waypointmu/gopher-lua"
 )
 
 // startLogging and appendLog (TConsoleModel::toggleLogging, TBuffer::appendLog): the main

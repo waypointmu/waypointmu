@@ -3,8 +3,8 @@
 package lua
 
 import (
-	"github.com/itsnotyoutoday/waypointmu/swp/proto"
-	"github.com/itsnotyoutoday/waypointmu/trigger"
+	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/trigger"
 )
 
 // Matcher is Lua's stage in the engine's trigger dispatch (waypointmu/trigger, decision C14). Like

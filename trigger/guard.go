@@ -2,7 +2,7 @@
 
 package trigger
 
-import "github.com/itsnotyoutoday/waypointmu/core"
+import "github.com/waypointmu/waypointmu/core"
 
 // Guard runs a handler under its language's call limits. kind is Alias for typed-input handlers
 // (their own deadline) and Handler-class for everything else. It reports whether the call was

@@ -9,9 +9,9 @@ import (
 	"path"
 	"strings"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
-	"github.com/itsnotyoutoday/waypointmu/lang/lua"
-	"github.com/itsnotyoutoday/waypointmu/pkg/mpkg"
+	glua "github.com/waypointmu/gopher-lua"
+	"github.com/waypointmu/waypointmu/lang/lua"
+	"github.com/waypointmu/waypointmu/pkg/mpkg"
 )
 
 // Package files a script names are Mudlet paths: /profile/... (the world's Mudlet file area, as

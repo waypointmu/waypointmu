@@ -13,7 +13,7 @@ import (
 	"crypto/rsa"
 	"errors"
 	"fmt"
-	"github.com/itsnotyoutoday/waypointmu/net/tlsmigrate/tls/internal/fips140tls"
+	"github.com/waypointmu/waypointmu/net/tlsmigrate/tls/internal/fips140tls"
 	"hash"
 	"io"
 )

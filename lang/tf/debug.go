@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/debug"
-	"github.com/itsnotyoutoday/waypointmu/devtools"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/debug"
+	"github.com/waypointmu/waypointmu/devtools"
 )
 
 // DebugAgent is the TF context's debugger (docs/design/24-execution-contexts.md, sections 3 and

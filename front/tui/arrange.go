@@ -22,7 +22,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui"
 )
 
 // cmcpMinTextRows and cmcpMinTextCols are the smallest usable text pane (spec 6.3).

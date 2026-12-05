@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/core"
-	"github.com/itsnotyoutoday/waypointmu/line"
-	"github.com/itsnotyoutoday/waypointmu/net"
+	"github.com/waypointmu/waypointmu/core"
+	"github.com/waypointmu/waypointmu/line"
+	"github.com/waypointmu/waypointmu/net"
 )
 
 // fakeMUSH answers commands the way a MUSH does: think echoes its argument, examine prints an

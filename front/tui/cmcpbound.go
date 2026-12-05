@@ -13,9 +13,9 @@ import (
 	"encoding/json"
 	"maps"
 
-	"github.com/itsnotyoutoday/cmcp/sdks/go/pack"
+	"github.com/waypointmu/cmcp/sdks/go/pack"
 
-	"github.com/itsnotyoutoday/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui"
 )
 
 // CmcpLayout is a node's layout for the cell class (pack.Layout with the cell hint applied).

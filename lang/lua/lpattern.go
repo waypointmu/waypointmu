@@ -8,7 +8,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
+	glua "github.com/waypointmu/gopher-lua"
 )
 
 // Lua 5.1's pattern matching (lstrlib.c), for string.find, string.match, string.gmatch and

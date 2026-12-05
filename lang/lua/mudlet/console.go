@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/swp/proto"
 )
 
 // format is Mudlet's character format (TChar flags and colours). A nil colour is the console's

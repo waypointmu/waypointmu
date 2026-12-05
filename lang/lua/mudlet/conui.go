@@ -5,7 +5,7 @@ package mudlet
 import (
 	"slices"
 
-	"github.com/itsnotyoutoday/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui"
 )
 
 // consoleLines is what a console node shows: its logical lines (wrapped lines joined back, for

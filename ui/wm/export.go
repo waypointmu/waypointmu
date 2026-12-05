@@ -2,7 +2,7 @@
 
 package wm
 
-import "github.com/itsnotyoutoday/waypointmu/ui"
+import "github.com/waypointmu/waypointmu/ui"
 
 // ApplyVariants returns a copy of root with each node's "variants" prop resolved for the head, as
 // Views does. Heads that follow the model stream (front/tui) use it on their own snapshot.

@@ -78,11 +78,11 @@ Side: **stays** in gtfparser untouched; **host** = stays, calls the Client API t
 One struct answers every gtfparser host interface. Compile-time assertions make a missing method a build error instead of a silent "not supported by this client". Each method is a thin call into a waypointmu service; everything runs on `core.Loop`, so there are no locks and no `ExecInCallback`.
 
 ```go
-package tf // github.com/itsnotyoutoday/waypointmu/lang/tf
+package tf // github.com/waypointmu/waypointmu/lang/tf
 
 import (
-	"github.com/itsnotyoutoday/gtfparser"
-	wp "github.com/itsnotyoutoday/waypointmu"
+	"github.com/waypointmu/gtfparser"
+	wp "github.com/waypointmu/waypointmu"
 )
 
 // host is the single gtfparser host, built from gtf's internal/client/hosts.go

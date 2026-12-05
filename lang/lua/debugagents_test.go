@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/debug"
-	"github.com/itsnotyoutoday/waypointmu/devtools"
+	"github.com/waypointmu/waypointmu/debug"
+	"github.com/waypointmu/waypointmu/devtools"
 )
 
 // DebugAgents follows the runtimes: one agent per world, replaced when a world's runtime is, and

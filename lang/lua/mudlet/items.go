@@ -11,13 +11,13 @@ import (
 	"time"
 	"unicode/utf8"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
-	"github.com/itsnotyoutoday/gtfparser/pcre"
-	"github.com/itsnotyoutoday/waypointmu/lang/lua"
-	"github.com/itsnotyoutoday/waypointmu/pkg/itemtree"
-	"github.com/itsnotyoutoday/waypointmu/pkg/mpkg"
-	"github.com/itsnotyoutoday/waypointmu/swp/proto"
-	"github.com/itsnotyoutoday/waypointmu/trigger"
+	glua "github.com/waypointmu/gopher-lua"
+	"github.com/waypointmu/gtfparser/pcre"
+	"github.com/waypointmu/waypointmu/lang/lua"
+	"github.com/waypointmu/waypointmu/pkg/itemtree"
+	"github.com/waypointmu/waypointmu/pkg/mpkg"
+	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/trigger"
 )
 
 // Permanent items: the player's own trees and the ones each Mudlet package brings

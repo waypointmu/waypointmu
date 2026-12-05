@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/pkg"
+	"github.com/waypointmu/waypointmu/pkg"
 )
 
 // /package settings (docs/design/25 6.1, phase H):

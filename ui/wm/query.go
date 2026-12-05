@@ -7,7 +7,7 @@ import (
 	"path"
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui"
 )
 
 // The query and batch API (16 2.14): every call crosses a language boundary, so queries return

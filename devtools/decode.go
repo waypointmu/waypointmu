@@ -10,9 +10,9 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/itsnotyoutoday/waypointmu/net/proto/msdp"
-	"github.com/itsnotyoutoday/waypointmu/net/proto/mssp"
-	"github.com/itsnotyoutoday/waypointmu/net/telnet"
+	"github.com/waypointmu/waypointmu/net/proto/msdp"
+	"github.com/waypointmu/waypointmu/net/proto/mssp"
+	"github.com/waypointmu/waypointmu/net/telnet"
 )
 
 // Frame kinds.

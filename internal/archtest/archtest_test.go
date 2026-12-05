@@ -14,7 +14,7 @@ import (
 	"testing"
 )
 
-const mod = "github.com/itsnotyoutoday/waypointmu/"
+const mod = "github.com/waypointmu/waypointmu/"
 
 func TestImportDirections(t *testing.T) {
 	root := filepath.Join("..", "..")

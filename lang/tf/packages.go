@@ -5,8 +5,8 @@ package tf
 import (
 	"strings"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/pkg/mpkg"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/pkg/mpkg"
 )
 
 // /package, /mudletrepo and /extensions are not TinyFugue commands; both WaypointMU clients add

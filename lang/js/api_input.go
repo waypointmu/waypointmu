@@ -8,8 +8,8 @@ import (
 	"sort"
 	"strconv"
 
-	"github.com/itsnotyoutoday/waypointmu/head"
-	"github.com/itsnotyoutoday/waypointmu/world"
+	"github.com/waypointmu/waypointmu/head"
+	"github.com/waypointmu/waypointmu/world"
 )
 
 // wpmu.input (the world's input line, head.InputLine) and wpmu.settings (the world's settings,

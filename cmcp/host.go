@@ -14,8 +14,8 @@ import (
 	"slices"
 	"sort"
 
-	"github.com/itsnotyoutoday/cmcp/sdks/go/msg"
-	sdk "github.com/itsnotyoutoday/cmcp/sdks/go/session"
+	"github.com/waypointmu/cmcp/sdks/go/msg"
+	sdk "github.com/waypointmu/cmcp/sdks/go/session"
 )
 
 // KindSquatter is Hello.client.kind for a host.

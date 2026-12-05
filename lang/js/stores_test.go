@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/perm"
+	"github.com/waypointmu/waypointmu/perm"
 )
 
 // Stores: localStorage and wpmu.store work through the folder store, each package in each world

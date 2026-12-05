@@ -9,7 +9,7 @@ package charset
 import (
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/net/telnet"
+	"github.com/waypointmu/waypointmu/net/telnet"
 )
 
 func init() { telnet.Register(func() telnet.Handler { return &H{} }) }

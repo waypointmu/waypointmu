@@ -5,7 +5,7 @@ package devtools_test
 import (
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/devtools"
+	"github.com/waypointmu/waypointmu/devtools"
 )
 
 func TestLogSink(t *testing.T) {

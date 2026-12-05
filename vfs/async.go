@@ -6,7 +6,7 @@ import (
 	"context"
 	"io/fs"
 
-	"github.com/itsnotyoutoday/waypointmu/core"
+	"github.com/waypointmu/waypointmu/core"
 )
 
 // Async runs an FS's calls on core's store workers and posts each result back to the loop,

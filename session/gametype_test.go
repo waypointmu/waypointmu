@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/net/proto/mssp"
+	"github.com/waypointmu/waypointmu/net/proto/mssp"
 )
 
 // evenniaMSSP is the MSSP subnegotiation body of the local Evennia test game (127.0.0.1:4101),

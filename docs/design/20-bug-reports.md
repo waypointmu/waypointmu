@@ -107,7 +107,7 @@ again on the way in.
 The destination stays the same, because it works and needs no secrets: **a zip in the Downloads
 folder plus a prefilled GitHub issue form opened in the browser.** The app never posts anything itself,
 never asks for a GitHub token and never embeds one. Each client files to its own repository
-(`itsnotyoutoday/waypointmu-client`, `itsnotyoutoday/wpmu`), both public, with an issue template
+(`waypointmu/waypointmu-client`, `waypointmu/wpmu`), both public, with an issue template
 `.github/ISSUE_TEMPLATE/bug-report.yml` whose field ids match the query parameters. The issue address
 holds only short fields (title, version, OS, the description cut to fit); the attachments stay in the
 zip, which the user drags into the form after looking at it.
@@ -195,7 +195,7 @@ dialog has opened, then logs the path. It is documented in the client's README (
 
 `/bugreport` lists the files and their sizes and prints the text parts; `/bugreport save` writes
 `wpmu-bugreport-<version>-<date>.zip` to the Downloads folder (or the data folder) and prints the
-prefilled issue address for `itsnotyoutoday/wpmu`, then the private-delivery sentence (above).
+prefilled issue address for `waypointmu/wpmu`, then the private-delivery sentence (above).
 `/bugreport save -n` leaves out both optional attachments, the capture and the diagnostics log (the
 zip keeps `report.txt`, `system.txt` and `errors.txt`). A description is optional:
 `/bugreport save <one-line summary>` puts it in the title and `report.txt`.

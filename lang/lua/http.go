@@ -5,8 +5,8 @@ package lua
 import (
 	"sort"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
-	"github.com/itsnotyoutoday/waypointmu/fetch"
+	glua "github.com/waypointmu/gopher-lua"
+	"github.com/waypointmu/waypointmu/fetch"
 )
 
 // HTTPHost is the optional part of the Host behind wpmu.http and Mudlet's getHTTP family

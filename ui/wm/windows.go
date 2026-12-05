@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui"
 )
 
 // Window elements (window, adjustable, dialog): docking, floating, tab groups, minimising, an

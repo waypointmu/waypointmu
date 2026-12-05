@@ -14,10 +14,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/cmcp"
-	"github.com/itsnotyoutoday/waypointmu/display"
-	"github.com/itsnotyoutoday/waypointmu/gmcp"
-	"github.com/itsnotyoutoday/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/cmcp"
+	"github.com/waypointmu/waypointmu/display"
+	"github.com/waypointmu/waypointmu/gmcp"
+	"github.com/waypointmu/waypointmu/ui"
 )
 
 // The cmcp-0.2 extension (waypointmu-libs/cmcp-0.2, ruling R6: the CMCP 0.2 presentation over the

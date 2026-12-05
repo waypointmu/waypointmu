@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
-	"github.com/itsnotyoutoday/waypointmu/pkg/itemtree"
-	"github.com/itsnotyoutoday/waypointmu/pkg/mpkg"
-	"github.com/itsnotyoutoday/waypointmu/vfs"
+	glua "github.com/waypointmu/gopher-lua"
+	"github.com/waypointmu/waypointmu/pkg/itemtree"
+	"github.com/waypointmu/waypointmu/pkg/mpkg"
+	"github.com/waypointmu/waypointmu/vfs"
 )
 
 // The player's permanent items are saved with the profile (/profile/current) and come back in a

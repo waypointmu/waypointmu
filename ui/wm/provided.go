@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui"
 )
 
 // Names another model holds (16 2.3, 4.4): the Mudlet layer keeps its own window registry (the

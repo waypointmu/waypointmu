@@ -9,7 +9,7 @@ import (
 	"slices"
 	"sort"
 
-	"github.com/itsnotyoutoday/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui"
 )
 
 // tileHoldsTextport reports whether one of the named windows shows a tree with a textport.

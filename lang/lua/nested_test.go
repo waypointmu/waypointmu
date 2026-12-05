@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
+	glua "github.com/waypointmu/gopher-lua"
 )
 
 // TestNestedCallRunaway: a Go function that calls back into Lua which calls the Go function again

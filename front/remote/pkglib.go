@@ -11,7 +11,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/pkg/mpkg"
+	"github.com/waypointmu/waypointmu/pkg/mpkg"
 )
 
 // serveLibrary answers library, needs, grants, settings, scope and autoadd reads. world is "" for

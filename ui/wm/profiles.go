@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/ledger"
+	"github.com/waypointmu/waypointmu/ledger"
 )
 
 // LayoutsDir is the folder under the data directory.

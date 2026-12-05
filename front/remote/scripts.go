@@ -18,8 +18,8 @@ import (
 	"encoding/json"
 	"slices"
 
-	"github.com/itsnotyoutoday/waypointmu/head"
-	"github.com/itsnotyoutoday/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/head"
+	"github.com/waypointmu/waypointmu/swp/proto"
 )
 
 // FeatScripts is the feature.

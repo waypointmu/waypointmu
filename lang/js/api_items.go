@@ -8,7 +8,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/pkg/itemtree"
+	"github.com/waypointmu/waypointmu/pkg/itemtree"
 )
 
 // wpmu.items: the world's persistent item tree (pkg/itemtree), the same tree the Lua API and

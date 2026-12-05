@@ -8,8 +8,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/itsnotyoutoday/cmcp/sdks/go/pack"
-	"github.com/itsnotyoutoday/waypointmu/front/tui/cmcpcell/layout"
+	"github.com/waypointmu/cmcp/sdks/go/pack"
+	"github.com/waypointmu/waypointmu/front/tui/cmcpcell/layout"
 )
 
 // Minimum size of the real text pane (spec 6.3: the client MUST keep it usable).

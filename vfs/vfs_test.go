@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/core"
+	"github.com/waypointmu/waypointmu/core"
 )
 
 func newDir(t *testing.T, o Options) (*Dir, string) {

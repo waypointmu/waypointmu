@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/debug"
-	"github.com/itsnotyoutoday/waypointmu/devtools"
+	"github.com/waypointmu/waypointmu/debug"
+	"github.com/waypointmu/waypointmu/devtools"
 )
 
 // The JavaScript debugger (docs/design/24-execution-contexts.md, sections 3 and 4.3).

@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/display"
-	"github.com/itsnotyoutoday/waypointmu/head"
-	"github.com/itsnotyoutoday/waypointmu/media"
-	"github.com/itsnotyoutoday/waypointmu/ui/wm"
+	"github.com/waypointmu/waypointmu/display"
+	"github.com/waypointmu/waypointmu/head"
+	"github.com/waypointmu/waypointmu/media"
+	"github.com/waypointmu/waypointmu/ui/wm"
 )
 
 // headsWithDisplays waits until n remote heads have sent their display records, and returns their

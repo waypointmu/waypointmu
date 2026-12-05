@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/core"
+	"github.com/waypointmu/waypointmu/core"
 )
 
 // Reach is how far a capability takes a package (docs/design/25-package-scope-activation.md, 3.1

@@ -6,13 +6,13 @@ package cmcpcell
 import (
 	"maps"
 
-	"github.com/itsnotyoutoday/cmcp/sdks/go/cellglyph"
+	"github.com/waypointmu/cmcp/sdks/go/cellglyph"
 	"math"
 	"strings"
 
-	"github.com/itsnotyoutoday/cmcp/sdks/go/pack"
-	"github.com/itsnotyoutoday/cmcp/sdks/go/theme"
-	"github.com/itsnotyoutoday/waypointmu/front/tui/cmcpcell/layout"
+	"github.com/waypointmu/cmcp/sdks/go/pack"
+	"github.com/waypointmu/cmcp/sdks/go/theme"
+	"github.com/waypointmu/waypointmu/front/tui/cmcpcell/layout"
 )
 
 // This file interprets the `cell` rendition of a core theme pack (spec 19.8): margin, edge-anchored

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/core"
+	"github.com/waypointmu/waypointmu/core"
 )
 
 var update = flag.Bool("update", false, "rewrite testdata/api.golden (only together with a core.APIVersion bump)")

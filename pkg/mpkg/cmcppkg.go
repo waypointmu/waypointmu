@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/ledger"
+	"github.com/waypointmu/waypointmu/ledger"
 )
 
 // CMCP 0.2 is a package the user installs (docs/design/25 4.5, owner 2026-12-04). It is never

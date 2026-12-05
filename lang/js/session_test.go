@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/net"
-	"github.com/itsnotyoutoday/waypointmu/perm"
-	"github.com/itsnotyoutoday/waypointmu/session"
+	"github.com/waypointmu/waypointmu/net"
+	"github.com/waypointmu/waypointmu/perm"
+	"github.com/waypointmu/waypointmu/session"
 )
 
 type jsSessHost struct {

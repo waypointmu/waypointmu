@@ -317,7 +317,7 @@ packages edited in the Studio get the same preview.
 ### 4.1 Principle: no imitation
 
 The preview must be **the code wpmu runs**, not a lookalike. The WaypointMU Client is Wails (Go
-backend + React front end) and already depends on `github.com/itsnotyoutoday/waypointmu` v0.0.55,
+backend + React front end) and already depends on `github.com/waypointmu/waypointmu` v0.0.55,
 so its Go side can run a **real TUI head** (`front/tui.NewHead(id, w io.Writer, caps, supports)`)
 against the same window manager as the GUI head. Heads are already plural (04: "several
 displays, one state"; 19 section 9 remote heads), so a preview head is just another head with

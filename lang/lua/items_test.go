@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/pkg/itemtree"
+	"github.com/waypointmu/waypointmu/pkg/itemtree"
 )
 
 type itemsFakeHost struct {

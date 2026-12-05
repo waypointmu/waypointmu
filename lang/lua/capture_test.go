@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	wline "github.com/itsnotyoutoday/waypointmu/line"
-	"github.com/itsnotyoutoday/waypointmu/session"
+	wline "github.com/waypointmu/waypointmu/line"
+	"github.com/waypointmu/waypointmu/session"
 )
 
 // capHost is a sessHost with capture over a fake MUSH (think echoes, examine answers).

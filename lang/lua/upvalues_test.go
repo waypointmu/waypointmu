@@ -5,7 +5,7 @@ package lua
 import (
 	"testing"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
+	glua "github.com/waypointmu/gopher-lua"
 )
 
 // An error caught inside a function that keeps running must not cut its closures off from its

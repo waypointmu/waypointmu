@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/line"
+	"github.com/waypointmu/waypointmu/line"
 )
 
 // Kind is what produced a line.

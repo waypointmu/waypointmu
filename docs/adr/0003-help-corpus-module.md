@@ -20,7 +20,7 @@ with the engine design it documents.
 
 ## Decision
 
-The help is `help/` in this repository, a separate Go module, `github.com/itsnotyoutoday/waypointmu/help`, released with tags
+The help is `help/` in this repository, a separate Go module, `github.com/waypointmu/waypointmu/help`, released with tags
 `help/vX.Y.Z`. It holds the shared topics (`topics/*.md`, embedded), the parser, the plain-text renderer, the wiki writer and search. A
 separate module lets the help change without an engine release and lets a client take a new help release without taking a new engine.
 

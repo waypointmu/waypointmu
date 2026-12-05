@@ -21,9 +21,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
-	"github.com/itsnotyoutoday/waypointmu/lang/lua"
-	"github.com/itsnotyoutoday/waypointmu/pkg/resolve"
+	glua "github.com/waypointmu/gopher-lua"
+	"github.com/waypointmu/waypointmu/lang/lua"
+	"github.com/waypointmu/waypointmu/pkg/resolve"
 )
 
 // compatPrefix is where our modules appear in chunk names (errors, the debugger).

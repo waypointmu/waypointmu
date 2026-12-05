@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/session"
+	"github.com/waypointmu/waypointmu/session"
 )
 
 // Activations and their states (docs/design/25 1.1, 1.1a, 1.2, 2.3; decisions D2, D3, D5, D8).

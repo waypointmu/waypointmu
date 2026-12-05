@@ -20,7 +20,7 @@ import (
 	"testing"
 	"time"
 
-	gnet "github.com/itsnotyoutoday/waypointmu/net"
+	gnet "github.com/waypointmu/waypointmu/net"
 )
 
 // localhostAddrs is what "localhost" resolves to here; the tests that need both families skip

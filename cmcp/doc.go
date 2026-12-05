@@ -11,7 +11,7 @@
 // pinning, consent and the cache, Cobra.Cmd ids with the catalogue, argument and rate checks,
 // Cobra.Reply routing, Sound.* routing and the hostile-content limits.
 //
-// The protocol rules themselves are the CMCP Go SDK's (github.com/itsnotyoutoday/cmcp/sdks/go:
+// The protocol rules themselves are the CMCP Go SDK's (github.com/waypointmu/cmcp/sdks/go:
 // session, fetch, pack, theme), proven against the conformance vectors and, through wpmu's parity
 // test, byte for byte against the reference game. This package runs them per session on the engine
 // loop and adds what a client needs around them: the downloads, the consent questions, the cache

@@ -8,8 +8,8 @@ import (
 	"sort"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/core"
-	"github.com/itsnotyoutoday/waypointmu/display"
+	"github.com/waypointmu/waypointmu/core"
+	"github.com/waypointmu/waypointmu/display"
 )
 
 // ID names a head.

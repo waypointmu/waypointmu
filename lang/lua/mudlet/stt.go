@@ -7,10 +7,10 @@ import (
 	"runtime"
 	"time"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
-	"github.com/itsnotyoutoday/waypointmu/lang/lua"
-	"github.com/itsnotyoutoday/waypointmu/perm"
-	"github.com/itsnotyoutoday/waypointmu/speech"
+	glua "github.com/waypointmu/gopher-lua"
+	"github.com/waypointmu/waypointmu/lang/lua"
+	"github.com/waypointmu/waypointmu/perm"
+	"github.com/waypointmu/waypointmu/speech"
 )
 
 // STT is Mudlet 5.x's stt table (speech to text, 19 functions) and its sysSTT* events, as thin

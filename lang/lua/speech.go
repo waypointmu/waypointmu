@@ -5,9 +5,9 @@ package lua
 import (
 	"time"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
-	"github.com/itsnotyoutoday/waypointmu/perm"
-	"github.com/itsnotyoutoday/waypointmu/speech"
+	glua "github.com/waypointmu/gopher-lua"
+	"github.com/waypointmu/waypointmu/perm"
+	"github.com/waypointmu/waypointmu/speech"
 )
 
 // SpeechHost is the optional part of the Host behind wpmu.speech (docs/design/18, B5). A host

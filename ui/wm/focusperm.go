@@ -3,8 +3,8 @@
 package wm
 
 import (
-	"github.com/itsnotyoutoday/waypointmu/perm"
-	"github.com/itsnotyoutoday/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/perm"
+	"github.com/waypointmu/waypointmu/ui"
 )
 
 // FocusHost is what PermFocus needs from a client to decide ui:focus (19 §3.1, §5.3).

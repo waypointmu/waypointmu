@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
+	glua "github.com/waypointmu/gopher-lua"
 )
 
 // ReadConfig runs a package's config.lua the way Mudlet's Host::getPackageConfig does: in a bare

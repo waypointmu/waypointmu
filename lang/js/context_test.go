@@ -7,7 +7,7 @@ package js
 import (
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/core"
+	"github.com/waypointmu/waypointmu/core"
 )
 
 // A world's realms run in the world's context, the one its Lua state uses; it closes with the

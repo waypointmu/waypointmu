@@ -9,9 +9,9 @@ import (
 	"strconv"
 	"strings"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
+	glua "github.com/waypointmu/gopher-lua"
 
-	"github.com/itsnotyoutoday/waypointmu/devtools"
+	"github.com/waypointmu/waypointmu/devtools"
 )
 
 // Inspect evaluates code typed in the Developer Tools Console in the persistent console

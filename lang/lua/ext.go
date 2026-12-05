@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"strings"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
-	"github.com/itsnotyoutoday/waypointmu/core"
-	"github.com/itsnotyoutoday/waypointmu/swp/proto"
+	glua "github.com/waypointmu/gopher-lua"
+	"github.com/waypointmu/waypointmu/core"
+	"github.com/waypointmu/waypointmu/swp/proto"
 )
 
 // Extension is a layer built on a Runtime: the Mudlet compatibility layer (lang/lua/mudlet) is one.

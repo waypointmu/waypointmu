@@ -5,7 +5,7 @@ package tui
 import (
 	"slices"
 
-	"github.com/itsnotyoutoday/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui"
 )
 
 // EventKind is the kind of input event.

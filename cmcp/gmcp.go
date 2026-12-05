@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/gmcp"
+	"github.com/waypointmu/waypointmu/gmcp"
 )
 
 // GateOwner holds the CMCP gate in Core.Supports.

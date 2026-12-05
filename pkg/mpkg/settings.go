@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/pkg"
+	"github.com/waypointmu/waypointmu/pkg"
 )
 
 // Package settings (docs/design/25 5.1 "Package settings", phase H). A package's manifest

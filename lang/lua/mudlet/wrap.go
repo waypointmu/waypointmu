@@ -2,7 +2,7 @@
 
 package mudlet
 
-import "github.com/itsnotyoutoday/waypointmu/emoji"
+import "github.com/waypointmu/waypointmu/emoji"
 
 // Word wrapping in a console buffer, as Mudlet's TBuffer::wrapLine and getWrapInfo do it: a line
 // wider than the wrap width breaks at the last place UAX #14 lets it (a space, after a hyphen, around

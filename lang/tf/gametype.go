@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/session"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/session"
 )
 
 // GameTypeAccess is how the TF game-type command and functions reach a client's connections.

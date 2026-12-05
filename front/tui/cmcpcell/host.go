@@ -11,7 +11,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/front/tui/cmcpcell/layout"
+	"github.com/waypointmu/waypointmu/front/tui/cmcpcell/layout"
 )
 
 // HintKind is the look of the key-hint row: "idle", "focus", "consent" or "notice".

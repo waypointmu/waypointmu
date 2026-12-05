@@ -6,7 +6,7 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/core"
+	"github.com/waypointmu/waypointmu/core"
 )
 
 // Execution contexts (docs/design/24-execution-contexts.md, phase P2). A Runtime given a context

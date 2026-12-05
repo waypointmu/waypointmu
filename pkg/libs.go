@@ -15,7 +15,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/fetch"
+	"github.com/waypointmu/waypointmu/fetch"
 )
 
 // Libraries live outside the binaries (ruling R6): files installed next to the binary
@@ -24,7 +24,7 @@ import (
 // engine loop (a worker or the client's start-up path).
 
 // DefaultRegistryURL is the registry manifest; its signature is at the same URL plus .sig.
-const DefaultRegistryURL = "https://raw.githubusercontent.com/itsnotyoutoday/waypointmu-packages/main/manifest.json"
+const DefaultRegistryURL = "https://raw.githubusercontent.com/waypointmu/waypointmu-packages/main/manifest.json"
 
 // DefaultRegistryKeys are the registry keys pinned in every build: the current key and the
 // next one, so a rotation needs one release of overlap (docs/design/11, Signing and keys).

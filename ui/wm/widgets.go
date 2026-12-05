@@ -8,7 +8,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui"
 )
 
 // Per-kind behaviour of the window model that lives in Go (16 2.14): a gauge's fill and text, a

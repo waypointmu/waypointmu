@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
-	"github.com/itsnotyoutoday/waypointmu/trigger"
+	glua "github.com/waypointmu/gopher-lua"
+	"github.com/waypointmu/waypointmu/trigger"
 )
 
 type ruleKind int

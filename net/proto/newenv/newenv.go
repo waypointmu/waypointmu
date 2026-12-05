@@ -10,8 +10,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/net/proto/ttype"
-	"github.com/itsnotyoutoday/waypointmu/net/telnet"
+	"github.com/waypointmu/waypointmu/net/proto/ttype"
+	"github.com/waypointmu/waypointmu/net/telnet"
 )
 
 func init() { telnet.Register(func() telnet.Handler { return &H{} }) }

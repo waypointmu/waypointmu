@@ -21,9 +21,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/cmcp/sdks/go/msg"
-	"github.com/itsnotyoutoday/cmcp/sdks/go/schema"
-	sdk "github.com/itsnotyoutoday/cmcp/sdks/go/session"
+	"github.com/waypointmu/cmcp/sdks/go/msg"
+	"github.com/waypointmu/cmcp/sdks/go/schema"
+	sdk "github.com/waypointmu/cmcp/sdks/go/session"
 )
 
 func readVectors(t *testing.T, name string) []byte {

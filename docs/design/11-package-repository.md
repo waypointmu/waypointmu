@@ -4,7 +4,7 @@ Status: approved 2026-12-02
 
 ## One signed list of where packages live; owners keep their own
 
-`github.com/itsnotyoutoday/waypointmu-packages` holds a single `manifest.json` at its top: every package, who owns it, the owner's signing key and the URL of the owner's own manifest. We never hold package files. Owners release on their own schedule; the registry changes only when a package is added, moves, rotates its key, or is pulled. The client follows a chain of three checks before anything runs.
+`github.com/waypointmu/waypointmu-packages` holds a single `manifest.json` at its top: every package, who owns it, the owner's signing key and the URL of the owner's own manifest. We never hold package files. Owners release on their own schedule; the registry changes only when a package is added, moves, rotates its key, or is pulled. The client follows a chain of three checks before anything runs.
 
 ```
 manifest.json            -> Owner manifest            -> .wpk or files      -> Permissions     -> Install
@@ -74,13 +74,13 @@ Clients fetch `manifest.json` and its `.sig` from `raw.githubusercontent.com` at
         { "id": "itsnotyoutoday-2026", "ed25519": "Zm9vYmFyLi4u", "since": "2026-12-01" }
       ],
       "source": {
-        "manifest": "https://github.com/itsnotyoutoday/waypointmu/releases/latest/download/cmcp-0.2.owner.json"
+        "manifest": "https://github.com/waypointmu/waypointmu/releases/latest/download/cmcp-0.2.owner.json"
       },
       "builtin": true,
       "games": [],
       "tags": ["cmcp", "ui"],
       "licence": "GPL-3.0-or-later",
-      "homepage": "https://github.com/itsnotyoutoday/waypointmu/tree/main/ext/cmcp-0.2",
+      "homepage": "https://github.com/waypointmu/waypointmu/tree/main/ext/cmcp-0.2",
       "status": "active",
       "yanked": []
     }
@@ -117,7 +117,7 @@ Hosted by the owner, signed with one of the keys the registry pins for that id. 
       "permissions": ["gmcp:Cobra", "gmcp:supports", "fetch:game-packs", "ui:world"],
       "delivery": {
         "type": "wpk",
-        "url": "https://github.com/itsnotyoutoday/waypointmu/releases/download/v0.1.4/cmcp-0.2-0.2.3.wpk",
+        "url": "https://github.com/waypointmu/waypointmu/releases/download/v0.1.4/cmcp-0.2-0.2.3.wpk",
         "sha256": "9f2c...e1a0",
         "size": 182344
       },
@@ -152,7 +152,7 @@ Developer mode (a per-user setting) also allows a `files` source at a branch, re
 ```json
 "delivery": {
   "type": "files",
-  "base": "https://raw.githubusercontent.com/itsnotyoutoday/waypointmu/4be1c9d0a7e2.../ext/cmcp-0.2/dist/",
+  "base": "https://raw.githubusercontent.com/waypointmu/waypointmu/4be1c9d0a7e2.../ext/cmcp-0.2/dist/",
   "files": [
     { "path": "manifest.json", "sha256": "a1b2...", "size": 812 },
     { "path": "main.js",       "sha256": "c3d4...", "size": 141220 },
@@ -256,7 +256,7 @@ Script libraries are never compiled into a binary. They are files installed next
 | `cmcp-0.2` | the CMCP 0.2 interpreter (TypeScript bundled to JS) | our build |
 | `object-editor` | the MUSH object editor extension | our build (later) |
 
-Each is a signed `.wpk` release asset of github.com/itsnotyoutoday/waypointmu-libs with a registry entry of `kind: "library"`, so the normal verify path (registry signature, owner manifest, sha256) installs it.
+Each is a signed `.wpk` release asset of github.com/waypointmu/waypointmu-libs with a registry entry of `kind: "library"`, so the normal verify path (registry signature, owner manifest, sha256) installs it.
 
 **Getting them onto a machine**
 

@@ -12,8 +12,8 @@ import (
 	"net"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/net/certpin"
-	"github.com/itsnotyoutoday/waypointmu/net/tlsmigrate"
+	"github.com/waypointmu/waypointmu/net/certpin"
+	"github.com/waypointmu/waypointmu/net/tlsmigrate"
 )
 
 // Transport opens a byte stream to host:port.

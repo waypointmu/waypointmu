@@ -12,8 +12,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/lang/lua"
-	"github.com/itsnotyoutoday/waypointmu/ui/wm"
+	"github.com/waypointmu/waypointmu/lang/lua"
+	"github.com/waypointmu/waypointmu/ui/wm"
 )
 
 // Clipboard is the system clipboard as the client reaches it (the GUI through Wails, wpmu through

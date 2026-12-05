@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/pkg"
-	"github.com/itsnotyoutoday/waypointmu/pkg/resolve"
+	"github.com/waypointmu/waypointmu/pkg"
+	"github.com/waypointmu/waypointmu/pkg/resolve"
 )
 
 func readLock(t *testing.T, m *Manager, world string) resolve.Lock {

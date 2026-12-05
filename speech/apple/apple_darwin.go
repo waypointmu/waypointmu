@@ -19,7 +19,7 @@ import (
 	"sync"
 	"unsafe"
 
-	"github.com/itsnotyoutoday/waypointmu/speech"
+	"github.com/waypointmu/waypointmu/speech"
 )
 
 // Backend is Apple Speech. Its methods run on the engine loop; macOS calls back on the

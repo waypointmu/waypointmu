@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
-	"github.com/itsnotyoutoday/waypointmu/lang/lua"
+	glua "github.com/waypointmu/gopher-lua"
+	"github.com/waypointmu/waypointmu/lang/lua"
 )
 
 // The rest of Mudlet's miscellaneous functions, each over what the engine has:

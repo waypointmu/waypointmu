@@ -3,11 +3,11 @@ package lua
 import (
 	"errors"
 	"fmt"
-	"github.com/itsnotyoutoday/waypointmu/core"
+	"github.com/waypointmu/waypointmu/core"
 	"strings"
 	"time"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
+	glua "github.com/waypointmu/gopher-lua"
 )
 
 // callCtx describes the call currently executing in the VM.

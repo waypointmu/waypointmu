@@ -7,7 +7,7 @@ import (
 	"slices"
 	"sort"
 
-	"github.com/itsnotyoutoday/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui"
 )
 
 // The element kinds of the native window model (docs/design/16-standard-library.md 4.1), in

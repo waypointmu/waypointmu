@@ -7,7 +7,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui"
 )
 
 // Hit-testing, z-order and mouse drags in Go (16 2.14; 19 2.6, 2.7), so both front ends and every

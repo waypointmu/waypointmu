@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"time"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
-	"github.com/itsnotyoutoday/waypointmu/core"
-	"github.com/itsnotyoutoday/waypointmu/lang/lua"
+	glua "github.com/waypointmu/gopher-lua"
+	"github.com/waypointmu/waypointmu/core"
+	"github.com/waypointmu/waypointmu/lang/lua"
 )
 
 // Mudlet UI limits (core.ScriptLimits: mudlet_max_windows, mudlet_max_nodes, mudlet_ui_rate),

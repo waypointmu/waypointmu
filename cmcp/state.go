@@ -6,8 +6,8 @@ import (
 	"encoding/json"
 	"sort"
 
-	"github.com/itsnotyoutoday/cmcp/sdks/go/msg"
-	sdk "github.com/itsnotyoutoday/cmcp/sdks/go/session"
+	"github.com/waypointmu/cmcp/sdks/go/msg"
+	sdk "github.com/waypointmu/cmcp/sdks/go/session"
 )
 
 // View is the protocol state a script reads through wpmu.cmcp.state() (api 1). It is a copy:

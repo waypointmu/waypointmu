@@ -9,8 +9,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/perm"
-	"github.com/itsnotyoutoday/waypointmu/pkg"
+	"github.com/waypointmu/waypointmu/perm"
+	"github.com/waypointmu/waypointmu/pkg"
 )
 
 // Scope at the port (docs/design/25 2.1, 3.5, 7.1, 7.4; phase F). A package's principal, its

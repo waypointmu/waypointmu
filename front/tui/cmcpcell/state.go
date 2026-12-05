@@ -7,10 +7,10 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/itsnotyoutoday/cmcp/sdks/go/focus"
+	"github.com/waypointmu/cmcp/sdks/go/focus"
 
-	"github.com/itsnotyoutoday/cmcp/sdks/go/pack"
-	"github.com/itsnotyoutoday/waypointmu/front/tui/cmcpcell/layout"
+	"github.com/waypointmu/cmcp/sdks/go/pack"
+	"github.com/waypointmu/waypointmu/front/tui/cmcpcell/layout"
 )
 
 // Key is a normalised key press: "tab", "btab", "up", "down", "left", "right", "enter", "space",

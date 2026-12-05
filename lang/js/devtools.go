@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/itsnotyoutoday/waypointmu/devtools"
+	"github.com/waypointmu/waypointmu/devtools"
 )
 
 // inspectPrelude defines the global the Developer Tools Console calls: it evaluates source as

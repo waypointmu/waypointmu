@@ -13,10 +13,10 @@ import (
 	"strings"
 	"syscall"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
-	"github.com/itsnotyoutoday/waypointmu/fetch"
-	"github.com/itsnotyoutoday/waypointmu/lang/lua"
-	"github.com/itsnotyoutoday/waypointmu/vfs"
+	glua "github.com/waypointmu/gopher-lua"
+	"github.com/waypointmu/waypointmu/fetch"
+	"github.com/waypointmu/waypointmu/lang/lua"
+	"github.com/waypointmu/waypointmu/vfs"
 )
 
 // Mudlet's HTTP functions (TLuaInterpreterNetworking.cpp: getHTTP, postHTTP, putHTTP,

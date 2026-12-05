@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/waypointmu/gtfparser"
 )
 
 // Host is the single gtfparser host: it answers the interpreter's host interfaces, keeps the

@@ -14,8 +14,8 @@ import (
 
 	"archive/tar"
 
-	"github.com/itsnotyoutoday/waypointmu/fetch"
-	"github.com/itsnotyoutoday/waypointmu/pkg"
+	"github.com/waypointmu/waypointmu/fetch"
+	"github.com/waypointmu/waypointmu/pkg"
 	"github.com/klauspost/compress/zstd"
 )
 

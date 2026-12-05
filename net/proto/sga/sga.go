@@ -7,7 +7,7 @@
 // OptionChange{Opt: OptEcho, Side: Them}.
 package sga
 
-import "github.com/itsnotyoutoday/waypointmu/net/telnet"
+import "github.com/waypointmu/waypointmu/net/telnet"
 
 func init() {
 	telnet.Register(func() telnet.Handler { return &sgaH{} })

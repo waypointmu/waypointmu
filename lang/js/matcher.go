@@ -7,11 +7,11 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/itsnotyoutoday/gtfparser/pcre"
+	"github.com/waypointmu/gtfparser/pcre"
 
-	"github.com/itsnotyoutoday/waypointmu/line"
-	"github.com/itsnotyoutoday/waypointmu/swp/proto"
-	"github.com/itsnotyoutoday/waypointmu/trigger"
+	"github.com/waypointmu/waypointmu/line"
+	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/trigger"
 )
 
 // Matcher is the JS stage of the trigger Registry. Styles: "regex" (PCRE2 semantics through

@@ -7,9 +7,9 @@ import (
 	"os"
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/display"
-	"github.com/itsnotyoutoday/waypointmu/ui"
-	"github.com/itsnotyoutoday/waypointmu/ui/wm"
+	"github.com/waypointmu/waypointmu/display"
+	"github.com/waypointmu/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui/wm"
 )
 
 // TestMudletGeyserLayer draws the tree lang/lua/mudlet builds for a small Geyser UI (a gauge, a

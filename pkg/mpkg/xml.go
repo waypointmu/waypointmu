@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/pkg/itemtree"
+	"github.com/waypointmu/waypointmu/pkg/itemtree"
 )
 
 // Trigger pattern types (Mudlet's TTrigger REGEX_* values): pkg/itemtree's.

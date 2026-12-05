@@ -2,11 +2,11 @@
 
 The help both WaypointMU clients show is one body of content, edited in one place and rendered by each front end in its own way:
 
-- **The content** is the `help` library package of [waypointmu-libs](https://github.com/itsnotyoutoday/waypointmu-libs) (`help/files/`:
+- **The content** is the `help` library package of [waypointmu-libs](https://github.com/waypointmu/waypointmu-libs) (`help/files/`:
   `topics/*.md` and `tf-manual-topics.txt`). It is released as a signed `.wpk`, installed like tf-lib (beside the program by the
   installers, else into the shared libraries folder at first start) and updated by the normal library update check. Its README holds
   the authoring rules, the front-end key and the version rules.
-- **This module**, `github.com/itsnotyoutoday/waypointmu/help` (tagged `help/vX.Y.Z`), is the code only: it embeds no topics (ruling R6:
+- **This module**, `github.com/waypointmu/waypointmu/help` (tagged `help/vX.Y.Z`), is the code only: it embeds no topics (ruling R6:
   no library content in a binary). A client hands it the installed package as an `fs.FS`:
 
 ```go

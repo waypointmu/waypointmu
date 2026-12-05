@@ -5,9 +5,9 @@ package mudlet
 import (
 	"strings"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
-	"github.com/itsnotyoutoday/waypointmu/net"
-	"github.com/itsnotyoutoday/waypointmu/swp/proto"
+	glua "github.com/waypointmu/gopher-lua"
+	"github.com/waypointmu/waypointmu/net"
+	"github.com/waypointmu/waypointmu/swp/proto"
 )
 
 // What Mudlet's Host::send and cTelnet::sendData do around every command the layer sends (send,

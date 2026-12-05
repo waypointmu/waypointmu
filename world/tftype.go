@@ -5,7 +5,7 @@ package world
 import (
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/session"
+	"github.com/waypointmu/waypointmu/session"
 )
 
 // TFType is a TF world type (/addworld -T) that tf-lib's stdlib.tf knows: its WORLD and LOGIN

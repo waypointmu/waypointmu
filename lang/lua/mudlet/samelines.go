@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/lang/lua"
+	"github.com/waypointmu/waypointmu/lang/lua"
 )
 
 // Triggers created while a line is being processed (TriggerUnit::registerTrigger,

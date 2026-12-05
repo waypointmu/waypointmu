@@ -12,8 +12,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/core"
-	"github.com/itsnotyoutoday/waypointmu/session"
+	"github.com/waypointmu/waypointmu/core"
+	"github.com/waypointmu/waypointmu/session"
 )
 
 // Settings holds the per-world overrides (/worldset), keyed by lower-case world name. They are

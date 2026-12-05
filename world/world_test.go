@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/core"
+	"github.com/waypointmu/waypointmu/core"
 )
 
 // testdata/worlds.json has the exact shape of a real squatClient worlds.json (keys, order, types,

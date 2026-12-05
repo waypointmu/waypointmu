@@ -8,7 +8,7 @@ This page replaces the frozen `docs/STRUCTURE.md` of squatClientDaemon, whose co
 
 | Repository | What it is | Depends on |
 |---|---|---|
-| `github.com/itsnotyoutoday/waypointmu` (this one) | The engine module: one Go module, every engine package, the language bindings, the front-end layers. Also, in `help/`, the separate module `github.com/itsnotyoutoday/waypointmu/help` (tags `help/vX.Y.Z`): the code of the help both clients show: parser, front-end and version filter, renderer, terminal pages, wiki (ADR-0003); the topics are the `help` library of waypointmu-libs (ADR-0004) | gtfparser, cmcp (sdks/go: protocol types and rules); the help module depends on nothing |
+| `github.com/waypointmu/waypointmu` (this one) | The engine module: one Go module, every engine package, the language bindings, the front-end layers. Also, in `help/`, the separate module `github.com/waypointmu/waypointmu/help` (tags `help/vX.Y.Z`): the code of the help both clients show: parser, front-end and version filter, renderer, terminal pages, wiki (ADR-0003); the topics are the `help` library of waypointmu-libs (ADR-0004) | gtfparser, cmcp (sdks/go: protocol types and rules); the help module depends on nothing |
 | `waypointmu-client` | The WaypointMU Client: Wails v2 desktop app, React frontend | waypointmu (`front/gui`) |
 | `wpmu` (formerly gtf) | The TinyFugue-compatible terminal client and `wpmu --headless` | waypointmu (`front/tui`) |
 | `waypointmu-packages` | The package registry: one signed `manifest.json` that points at owner-hosted packages | nothing |

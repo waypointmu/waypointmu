@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/line"
-	"github.com/itsnotyoutoday/waypointmu/store"
+	"github.com/waypointmu/waypointmu/line"
+	"github.com/waypointmu/waypointmu/store"
 )
 
 // read runs f on the database after writing what is queued (reads see every Append made before

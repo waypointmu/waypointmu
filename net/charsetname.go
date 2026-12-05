@@ -5,7 +5,7 @@ package net
 import (
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/net/telnet"
+	"github.com/waypointmu/waypointmu/net/telnet"
 )
 
 // CharsetIsUTF8 reports whether a world's encoding setting means UTF-8: "", "utf-8" and "utf8"

@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/line"
-	"github.com/itsnotyoutoday/waypointmu/store"
+	"github.com/waypointmu/waypointmu/line"
+	"github.com/waypointmu/waypointmu/store"
 )
 
 func open(t *testing.T, path string, o Options) *Store {

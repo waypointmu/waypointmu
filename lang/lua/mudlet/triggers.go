@@ -8,10 +8,10 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
-	"github.com/itsnotyoutoday/gtfparser/pcre"
-	"github.com/itsnotyoutoday/waypointmu/lang/lua"
-	"github.com/itsnotyoutoday/waypointmu/swp/proto"
+	glua "github.com/waypointmu/gopher-lua"
+	"github.com/waypointmu/gtfparser/pcre"
+	"github.com/waypointmu/waypointmu/lang/lua"
+	"github.com/waypointmu/waypointmu/swp/proto"
 )
 
 // Pattern kinds of Mudlet's temp triggers (TTrigger's REGEX_* values where they exist).

@@ -2,7 +2,7 @@
 
 package js
 
-import "github.com/itsnotyoutoday/waypointmu/debug"
+import "github.com/waypointmu/waypointmu/debug"
 
 // DebugAgents keeps one JS agent per world's JS runtime in step with the runtimes
 // (docs/design/24-execution-contexts.md, section 3.6). Runtimes come and go (a world connects,

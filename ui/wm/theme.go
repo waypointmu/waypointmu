@@ -8,7 +8,7 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/itsnotyoutoday/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui"
 )
 
 // Roles are the colour roles elements use instead of raw colours (13, "Themes are objects").

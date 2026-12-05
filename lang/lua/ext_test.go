@@ -5,9 +5,9 @@ package lua
 import (
 	"testing"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
-	"github.com/itsnotyoutoday/waypointmu/swp/proto"
-	"github.com/itsnotyoutoday/waypointmu/trigger"
+	glua "github.com/waypointmu/gopher-lua"
+	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/trigger"
 )
 
 // styledCursor is a head's cursor that carries spans and takes extra lines.

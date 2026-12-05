@@ -6,9 +6,9 @@ import (
 	"bytes"
 	"strings"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
-	"github.com/itsnotyoutoday/waypointmu/lang/lua"
-	"github.com/itsnotyoutoday/waypointmu/pkg/itemtree"
+	glua "github.com/waypointmu/gopher-lua"
+	"github.com/waypointmu/waypointmu/lang/lua"
+	"github.com/waypointmu/waypointmu/pkg/itemtree"
 )
 
 // Module sync (docs/design/25 1.4): a linked module active in several worlds is one file; with

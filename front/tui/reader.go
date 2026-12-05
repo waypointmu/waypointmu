@@ -6,8 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/display"
-	"github.com/itsnotyoutoday/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/display"
+	"github.com/waypointmu/waypointmu/ui"
 )
 
 var (

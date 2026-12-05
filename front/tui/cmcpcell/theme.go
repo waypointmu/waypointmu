@@ -9,9 +9,9 @@ package cmcpcell
 import (
 	"strings"
 
-	"github.com/itsnotyoutoday/cmcp/sdks/go/theme"
+	"github.com/waypointmu/cmcp/sdks/go/theme"
 
-	"github.com/itsnotyoutoday/waypointmu/front/tui/cmcpcell/layout"
+	"github.com/waypointmu/waypointmu/front/tui/cmcpcell/layout"
 )
 
 // Theme maps the design tokens of spec 6.7 to colours and says how the screen is framed and how

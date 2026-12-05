@@ -5,7 +5,7 @@ package ttype
 import (
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/net/telnet"
+	"github.com/waypointmu/waypointmu/net/telnet"
 )
 
 func TestCeiling(t *testing.T) {

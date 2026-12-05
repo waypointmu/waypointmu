@@ -8,7 +8,7 @@ import (
 	"errors"
 	"path/filepath"
 
-	"github.com/itsnotyoutoday/waypointmu/core"
+	"github.com/waypointmu/waypointmu/core"
 )
 
 // Result and Rows are database/sql's.

@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"strings"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
-	"github.com/itsnotyoutoday/waypointmu/head"
+	glua "github.com/waypointmu/gopher-lua"
+	"github.com/waypointmu/waypointmu/head"
 )
 
 // Mudlet's command lines (TCommandLine) reached by name: "main" (or "") is the world's input line

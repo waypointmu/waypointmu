@@ -17,7 +17,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/itsnotyoutoday/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui"
 )
 
 // cmcpMaxListRows caps how tall a list asks to be: longer ones scroll inside their region.

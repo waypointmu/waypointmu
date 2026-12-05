@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
+	glua "github.com/waypointmu/gopher-lua"
 )
 
 // addFileWatch / removeFileWatch (QFileSystemWatcher): a path in the sandbox (the Mudlet file area

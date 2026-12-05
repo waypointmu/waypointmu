@@ -5,7 +5,7 @@ package tf
 import (
 	"time"
 
-	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/waypointmu/gtfparser"
 )
 
 // Client is what the TF host needs from the program that embeds it (wpmu today). It is a set of

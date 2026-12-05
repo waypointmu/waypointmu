@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
-	"github.com/itsnotyoutoday/waypointmu/lang/lua"
-	"github.com/itsnotyoutoday/waypointmu/pkg/resolve"
+	glua "github.com/waypointmu/gopher-lua"
+	"github.com/waypointmu/waypointmu/lang/lua"
+	"github.com/waypointmu/waypointmu/pkg/resolve"
 )
 
 // The resolver's module table is LuaGlobal.lua's list, file for file and in its order.

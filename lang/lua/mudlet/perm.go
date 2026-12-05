@@ -13,11 +13,11 @@ import (
 	"strings"
 	"time"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
-	"github.com/itsnotyoutoday/gopher-lua/parse"
-	"github.com/itsnotyoutoday/gtfparser/pcre"
-	"github.com/itsnotyoutoday/waypointmu/lang/lua"
-	"github.com/itsnotyoutoday/waypointmu/pkg/itemtree"
+	glua "github.com/waypointmu/gopher-lua"
+	"github.com/waypointmu/gopher-lua/parse"
+	"github.com/waypointmu/gtfparser/pcre"
+	"github.com/waypointmu/waypointmu/lang/lua"
+	"github.com/waypointmu/waypointmu/pkg/itemtree"
 )
 
 // Mudlet's permanent items made from Lua (perm*), and the functions that find and read items in

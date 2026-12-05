@@ -2,13 +2,13 @@ package lua
 
 import (
 	"encoding/json"
-	"github.com/itsnotyoutoday/waypointmu/core"
+	"github.com/waypointmu/waypointmu/core"
 	"reflect"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/swp/proto"
 )
 
 func pc(n uint8) *proto.Color        { c := proto.Palette(n); return &c }

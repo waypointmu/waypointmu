@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"time"
 
-	glua "github.com/itsnotyoutoday/gopher-lua"
+	glua "github.com/waypointmu/gopher-lua"
 )
 
 // knownEvents are the names wpmu.on accepts.
