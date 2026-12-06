@@ -291,23 +291,39 @@ func (m *Manager) isLoaded(world, name string) bool {
 	return m.loaded[SafeWorld(world)][strings.ToLower(name)]
 }
 
-// Attach loads a world's enabled packages into its runtime: the client (or the Mudlet layer, each
-// time it is installed on a new Lua state) calls it when the world's runtime starts.
+// Attach loads a world's enabled packages of t's kind into its runtime: a Lua target (the Mudlet
+// layer, on each new Lua state) loads the Lua packages, a JavaScript target (lang/js, when the world's
+// session opens) the JavaScript ones. A Lua state starts its packages again, so they are reloaded; a
+// JavaScript realm outlives a reconnect, so a package already loaded in the world is left alone.
 func (m *Manager) Attach(world string, t Target) {
-	m.loaded[SafeWorld(world)] = map[string]bool{}
+	js := isJSTarget(t)
+	k := SafeWorld(world)
+	if m.loaded[k] == nil {
+		m.loaded[k] = map[string]bool{}
+	}
+	if !js {
+		m.forgetKind(world, false)
+	}
 	m.applyAutoAdd(world, m.gameType(world))
 	list := m.index(world).Packages
 	// the world's resolution (16 2.6): Lua packages in its load order; one that cannot join it
 	// (a conflict, our module missing, a dependency) waits with the reason (ActivationState)
-	lock, err := m.Runtime(world)
-	if err != nil {
-		m.logf(world, "%% packages: %v", err)
-	}
-	if lock != nil {
-		list = attachOrder(list, lock)
+	var lock *resolve.Lock
+	if !js {
+		l, err := m.Runtime(world)
+		if err != nil {
+			m.logf(world, "%% packages: %v", err)
+		}
+		if l != nil {
+			lock = l
+			list = attachOrder(list, lock)
+		}
 	}
 	for _, r := range list {
-		if !r.Enabled || r.Breached || m.suspended(r.Name) {
+		if !r.Enabled || r.Breached || m.suspended(r.Name) || isJS(*r) != js {
+			continue
+		}
+		if js && m.isLoaded(world, r.Name) {
 			continue
 		}
 		if lock != nil && luaParticipant(r) && lock.WaitingFor(r.Name) != "" {
@@ -317,6 +333,26 @@ func (m *Manager) Attach(world string, t Target) {
 			m.logf(world, "%% package %s: %v", r.Name, err)
 		}
 	}
+}
+
+// forgetKind forgets what is loaded in a world of one kind: its JavaScript packages (js) or the rest.
+func (m *Manager) forgetKind(world string, js bool) {
+	k := SafeWorld(world)
+	ix := m.index(world)
+	for name := range m.loaded[k] {
+		if r := ix.find(name); r == nil || isJS(*r) == js {
+			delete(m.loaded[k], name)
+		}
+	}
+}
+
+// JSRunner is implemented by a Target that runs JavaScript packages (lang/js's package target);
+// Attach loads only the packages of the target's own kind.
+type JSRunner interface{ RunsJS() bool }
+
+func isJSTarget(t Target) bool {
+	r, ok := t.(JSRunner)
+	return ok && r.RunsJS()
 }
 
 // Detach forgets what was loaded into a world's runtime (it stopped).
