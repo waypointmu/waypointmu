@@ -213,6 +213,29 @@ func (r *Runtime) gnextTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 	return t
 }
 
+// NewPackageEnv makes the environment of an installed package that runs in a shared state (the
+// Mudlet layer's, whose scripts share one global table). The package gets a table of its own: its
+// sets stay in it, and a name it does not set reads through to shared. Its gnext is bound to owner,
+// so gnext:subscribe checks owner's <subscribe> list (SetSubscribe) and not the shared state's, and
+// StartPackage finds the package's start(gnext) here.
+func (r *Runtime) NewPackageEnv(owner string, shared *glua.LTable) *glua.LTable {
+	L := r.L
+	so := &scriptEnv{name: owner, modules: map[string]glua.LValue{}, loading: map[string]bool{}}
+	env := L.CreateTable(0, 8)
+	so.env = env
+	meta := L.CreateTable(0, 1)
+	meta.RawSetString("__index", shared)
+	L.SetMetatable(env, meta)
+	env.RawSetString("_G", env)
+	so.gnext = r.gnextTable(L, so)
+	env.RawSetString("gnext", so.gnext)
+	if r.envs == nil {
+		r.envs = map[string]*scriptEnv{}
+	}
+	r.envs[owner] = so
+	return env
+}
+
 // StartPackage calls the entry's start(gnext) once, after its chunk has loaded under the name
 // (3.3.12). world is the world the package runs for. A package without start is not an error.
 // gnext.package.id and gnext.world are set first; gnext.ctx and gnext.pkg are the deprecated

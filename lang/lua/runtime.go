@@ -348,6 +348,7 @@ func (r *Runtime) Unload(name string) {
 	}
 	r.units = kept
 	delete(r.pkgSubs, name) // the package's subscribe list goes with it (SetSubscribe)
+	delete(r.envs, name)    // a package's environment (NewPackageEnv) goes with it
 	r.removeOwner(name)
 	r.closeUIOwned(name)
 	r.removeMenus(name)
