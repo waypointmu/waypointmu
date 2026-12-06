@@ -8,6 +8,11 @@ import (
 	"time"
 )
 
+// heapCheckMask sets how often (every heapCheckMask+1 instructions) the heap is sampled. Growth made
+// after the last sample of a call is not seen, so a shorter interval tightens how far a cap can be
+// overshot, at the cost of more metric reads.
+const heapCheckMask = 0xFFF
+
 // budget is a context.Context handed to gopher-lua via SetContext. The VM
 // polls ctx.Done() once per executed instruction on the main thread, so Done()
 // doubles as the instruction counter. The wall-clock limit is the engine's watchdog
@@ -22,8 +27,8 @@ type budget struct {
 	n       atomic.Int64
 	max     int64
 	heapMax int64
-	heap0   uint64
-	suspect uint64 // heap size from which the next check confirms with a collection
+	heap0   uint64 // heap at the call's start (raw; see newBudget)
+	suspect uint64 // raw heap size from which the next check confirms with a collection
 	done    chan struct{}
 	closed  atomic.Bool             // done has been closed (close exactly once, from any goroutine)
 	err     atomic.Pointer[errHold] // first trip reason; written by the loop or the watchdog goroutine
@@ -37,38 +42,48 @@ type errHold struct{ err error }
 func newBudget(o Options) *budget {
 	b := &budget{max: o.MaxInstructions, heapMax: o.MaxHeapGrowth, done: make(chan struct{})}
 	if o.MaxHeapGrowth > 0 {
-		b.sample = []metrics.Sample{{Name: "/memory/classes/heap/objects:bytes"}}
-		b.heap0 = b.heapBytes()
+		// [0] raw heap objects, garbage included (the trigger); [1] live heap as of the last collection
+		b.sample = []metrics.Sample{{Name: "/memory/classes/heap/objects:bytes"}, {Name: "/gc/heap/live:bytes"}}
+		b.heap0 = b.rawBytes()
 		b.suspect = b.heap0 + uint64(o.MaxHeapGrowth)
 	}
 	return b
 }
 
-// overHeap reports whether the call has grown the heap past its limit. The heap metric is the
-// whole process's and counts garbage not yet collected, so a heap over the limit is confirmed
-// with a collection first: only live growth trips the budget. Without that, a script that churns
-// garbage (Mudlet 5.1.2's table.deepcopy of a 30,000-node chain) or another world allocating at
-// the same time tripped a call that keeps little. After a collection that clears the call, the
-// next confirmation waits for another limit's worth of growth, so a busy allocator pays for at
-// most one collection per limit allocated.
+// overHeap reports whether the call has grown the heap past its limit. The metrics are the whole
+// process's. Garbage is not growth: a raw heap over the trigger is confirmed with a collection, and
+// only the live heap after it counts, so a script that churns garbage (Mudlet 5.1.2's
+// table.deepcopy of a 30,000-node chain) or another world allocating at the same time does not trip
+// the call.
+//
+// The baseline is the raw heap when the call starts, so garbage already waiting then is not counted:
+// a call's growth is under-counted by that garbage. After a confirmation that clears the call, the
+// next one waits for a quarter of the limit more allocation, so a busy allocator pays for one
+// collection per quarter limit allocated. The price is that a call may keep up to a quarter limit
+// more than its cap before it is stopped.
 func (b *budget) overHeap() bool {
-	h := b.heapBytes()
-	if h <= b.suspect {
+	if raw := b.rawBytes(); raw <= b.suspect {
 		return false
 	}
 	runtime.GC()
-	h = b.heapBytes()
-	if h > b.heap0 && int64(h-b.heap0) > b.heapMax {
+	live := b.liveBytes()
+	if live > b.heap0 && int64(live-b.heap0) > b.heapMax {
 		return true
 	}
-	b.suspect = h + uint64(b.heapMax)
+	b.suspect = live + uint64(b.heapMax/4)
 	return false
 }
 
-func (b *budget) heapBytes() uint64 {
+// rawBytes is the heap in objects, garbage included.
+func (b *budget) rawBytes() uint64 { return b.sampleAt(0) }
+
+// liveBytes is the heap as of the last collection (after overHeap's collection, the live heap).
+func (b *budget) liveBytes() uint64 { return b.sampleAt(1) }
+
+func (b *budget) sampleAt(i int) uint64 {
 	metrics.Read(b.sample)
-	if b.sample[0].Value.Kind() == metrics.KindUint64 {
-		return b.sample[0].Value.Uint64()
+	if b.sample[i].Value.Kind() == metrics.KindUint64 {
+		return b.sample[i].Value.Uint64()
 	}
 	return 0
 }
@@ -103,7 +118,7 @@ func (b *budget) Done() <-chan struct{} {
 	n := b.n.Add(1)
 	if b.max > 0 && n > b.max {
 		b.trip(ErrBudget)
-	} else if b.heapMax > 0 && n&0xFFFF == 0 {
+	} else if b.heapMax > 0 && n&heapCheckMask == 0 {
 		if b.overHeap() {
 			b.trip(ErrMemory)
 		}

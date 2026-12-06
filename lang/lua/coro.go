@@ -298,7 +298,9 @@ func (r *Runtime) release(th *glua.LState) {
 func (r *Runtime) run(s *coState, fn *glua.LFunction, args []glua.LValue, nret int) (ret glua.LValue, err error) {
 	ret = glua.LNil
 	defer r.enterContext().Exit()
-	b := newBudget(r.opts)
+	o := r.opts
+	o.MaxHeapGrowth = r.PackageMemory(s.owner) // a package's own cap (SetPackageMemory)
+	b := newBudget(o)
 	if r.opts.Watchdog != nil {
 		var hold atomic.Pointer[core.Call]
 		wc := r.opts.Watchdog.BeginIn(debugContext(s.world), "lua:"+s.owner, s.lim, func() {
