@@ -144,14 +144,22 @@ func (m *Layer) LoadMudlet(rec mpkg.Record, a *mpkg.Archive, install bool) error
 	return nil
 }
 
-// LoadWPK implements mpkg.Target: a Lua .wpk world package's entry runs in the shared Mudlet
-// environment under its owner.
+// LoadWPK implements mpkg.Target: a Lua .wpk world package's entry runs under its owner in an
+// environment of its own, which reads the Mudlet globals through to the shared Mudlet table. Its
+// gnext is its own (bound to the package, with the manifest's <subscribe> list), and start(gnext)
+// runs in the record's world once the entry has loaded.
 func (m *Layer) LoadWPK(rec mpkg.Record, src []byte) error {
 	if rec.Lang != "lua" {
 		return fmt.Errorf("%s is a %s package; only Lua world packages run from /package so far", rec.Name, rec.Lang)
 	}
+	owner := rec.Owner()
+	env := m.r.NewPackageEnv(owner, m.env)
+	m.r.SetSubscribe(owner, rec.Subscribe)
 	end := m.uiRateExempt()
-	err := m.r.Run(m.env, rec.Owner(), "@"+rec.Name+"/"+rec.Entry, string(src))
+	err := m.r.Run(env, owner, "@"+rec.Name+"/"+rec.Entry, string(src))
+	if err == nil {
+		err = m.r.StartPackage(owner, rec.World)
+	}
 	end()
 	m.emit()
 	return err
