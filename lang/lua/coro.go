@@ -373,6 +373,7 @@ func (r *Runtime) run(s *coState, fn *glua.LFunction, args []glua.LValue, nret i
 		}
 		if err != nil {
 			r.logf(LogError, s.owner, "%v", err)
+			r.reportScriptError(s, fn, err) // gnext.go: an installed package's error goes to the server
 		}
 	}()
 	var rets []glua.LValue

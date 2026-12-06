@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
@@ -64,10 +65,11 @@ type Message struct {
 
 // State is loop-owned: GMCP state for every session. It holds no locks and does no I/O itself.
 type State struct {
-	o        Options
-	sessions map[string]*sess
-	global   supports // entries every session advertises (lang bindings, built-ins)
-	claims   map[string]func(Message)
+	o           Options
+	sessions    map[string]*sess
+	global      supports // entries every session advertises (lang bindings, built-ins)
+	claims      map[string]func(Message)
+	scriptErrAt map[string]time.Time // when each callback's script_error was last reported (support.go)
 }
 
 type sess struct {

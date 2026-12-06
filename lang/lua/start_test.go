@@ -95,3 +95,34 @@ end`
 		t.Fatalf("package with no <subscribe> accepted Space.Contacts:\n%s", logs)
 	}
 }
+
+// A package whose start(gnext) raises an error reports it to the server as a script_error support
+// report (3.3.11) under the package's name. A second error from the same callback within the minute
+// sends nothing; the call itself still returns the error.
+func TestScriptErrorReportedForPackage(t *testing.T) {
+	tx := &gnxTx{}
+	gm := gmcp.New(gmcp.Options{Client: "test", Version: "0", Sender: tx})
+	gc := gnext.New(gm, gnext.Options{Clock: core.NewFakeClock(time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC))})
+	if err := gm.Enable("w"); err != nil {
+		t.Fatal(err)
+	}
+	r, h := newRT(t, Options{GNext: &GNextBinding{Client: gc}})
+	if err := r.LoadPackage("pkg:bad", "function start(gnext)\n  error(\"boom\")\nend", nil); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 2; i++ {
+		if err := r.StartPackage("pkg:bad", "w"); err == nil {
+			t.Fatal("start did not return its error")
+		}
+	}
+	var reports []string
+	for _, m := range tx.sent {
+		if strings.HasPrefix(m, "GNext.Support.Report ") {
+			reports = append(reports, m)
+		}
+	}
+	if len(reports) != 1 || !strings.Contains(reports[0], `"reason":"script_error"`) ||
+		!strings.Contains(reports[0], `"kind":"package"`) || !strings.Contains(reports[0], `"package":"bad"`) {
+		t.Fatalf("two errors of one callback sent %d reports: %q\nlogs:\n%s", len(reports), tx.sent, h.logText())
+	}
+}

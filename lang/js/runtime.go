@@ -727,7 +727,33 @@ func (r *Realm) fire(kind callKind, name string, cb int, args ...any) (string, e
 		}
 		return err
 	})
+	if err != nil {
+		r.reportScriptError(cb, err)
+	}
 	return out, err
+}
+
+// reportScriptError sends a callback's error of an installed package to the server as a script_error
+// report (GNext.Support.Report, 3.3.11), at most once per callback per minute (gmcp.State.ScriptError).
+// Interrupts, out-of-memory and the user's stop are the host's limits, not script errors, and are not
+// reported; neither is anything but a package or an extension.
+func (r *Realm) reportScriptError(cb int, err error) {
+	if r.owner.Kind != perm.WorldPkg && r.owner.Kind != perm.Extension {
+		return
+	}
+	g := r.rt.rs.o.GMCP
+	if g == nil || r.closed || r.off {
+		return
+	}
+	msg := err.Error()
+	if errors.Is(err, ErrInterrupted) || errors.Is(err, ErrClosed) || errors.Is(err, ErrDisabled) ||
+		strings.Contains(msg, "out of memory") || strings.Contains(msg, "stopped by the user") {
+		return
+	}
+	now := r.rt.rs.o.Loop.Clock().Now()
+	if _, serr := g.ScriptError(r.session(), r.owner.ID, fmt.Sprintf("cb:%d", cb), now); serr != nil {
+		r.rt.rs.logf("error", r.id, "script_error report: %v", serr)
+	}
 }
 
 // settle resolves or rejects a pending promise.
