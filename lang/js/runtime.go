@@ -19,6 +19,7 @@ import (
 	"github.com/waypointmu/waypointmu/display"
 	"github.com/waypointmu/waypointmu/fetch"
 	"github.com/waypointmu/waypointmu/gmcp"
+	"github.com/waypointmu/waypointmu/gmcp/gnext"
 	"github.com/waypointmu/waypointmu/head"
 	"github.com/waypointmu/waypointmu/perm"
 	"github.com/waypointmu/waypointmu/pkg/itemtree"
@@ -62,6 +63,9 @@ type Options struct {
 
 	Triggers *trigger.Registry
 	GMCP     *gmcp.State
+	// GNext is the GNext core of the engine (gmcp/gnext) behind the gnext global (3.3.12); nil =
+	// gnext.data, gnext.subscribe and gnext.send fail with "GNext is not available".
+	GNext *gnext.Client
 	// Items is a world's persistent item tree (pkg/itemtree; wpmu.items); nil = none.
 	Items func(world string) *itemtree.Tree
 	CMCP  *cmcp.Hub // the CMCP core of each world's connection (wpmu.cmcp.*); nil = none
@@ -292,6 +296,10 @@ type Realm struct {
 	trees     map[string]bool
 	callbacks map[string]int // ui callback id -> JS callback
 
+	declared      []string // the package's <subscribe> list (Package.Subscribe)
+	declaredKnown bool     // whether that list was read (api_gnext.go)
+	gn            gnState  // gnext listeners and timers (api_gnext.go)
+
 	ls         *localStore              // localStorage's copy, loaded on first use (api_storage.go)
 	wmSubs     []int                    // JS callbacks for window manager events
 	workspaces map[string]*ui.Workspace // by tree
@@ -319,6 +327,11 @@ func (r *Realm) session() string {
 type Package struct {
 	Files map[string]string
 	Entry string
+	// Subscribe is the package's <subscribe> list (its manifest's Subscribe, 3.3.3): the only
+	// packages gnext.subscribe accepts. SubscribeKnown says the list was read. A Package without
+	// the manifest (ReadPackage) has it unknown, and gnext.subscribe then refuses every package.
+	Subscribe      []string
+	SubscribeKnown bool
 }
 
 // MaxPackageSource caps the sources ReadPackage reads (09: 16 MiB unpacked).
@@ -360,8 +373,11 @@ func ReadPackage(fsys fs.FS, entry string) (Package, error) {
 // the module namespace (09 4.1, entry module shape).
 const entryTail = "\n;globalThis.__wpmu_entry = { start: typeof start === \"function\" ? start : undefined, stop: typeof stop === \"function\" ? stop : undefined };\n"
 
-// LoadFS reads a package from fsys off the loop, then loads it (see Load).
-func (rt *Runtime) LoadFS(owner perm.Principal, fsys fs.FS, entry string, done func(*Realm, error)) {
+// LoadFS reads a package from fsys off the loop, then loads it (see Load). subscribe is the
+// installed manifest's <subscribe> list (pkg.WPKManifest.Subscribe): the only packages the realm's
+// gnext.subscribe accepts. nil is an empty list, not an unknown one. The list comes from the
+// manifest, never from the script.
+func (rt *Runtime) LoadFS(owner perm.Principal, fsys fs.FS, entry string, subscribe []string, done func(*Realm, error)) {
 	rs := rt.rs
 	core.AsyncKind(rs.o.Loop, core.KindStore, rs.o.Src, func(context.Context) (Package, error) {
 		return ReadPackage(fsys, entry)
@@ -370,6 +386,7 @@ func (rt *Runtime) LoadFS(owner perm.Principal, fsys fs.FS, entry string, done f
 			done(nil, err)
 			return
 		}
+		p.Subscribe, p.SubscribeKnown = append([]string(nil), subscribe...), true
 		rt.Load(owner, p, done)
 	})
 }
@@ -388,11 +405,11 @@ func (rt *Runtime) LoadExtension(id string, done func(*Realm, error)) {
 		done(nil, fmt.Errorf("js: extension %s: library not installed", id))
 		return
 	}
-	rt.LoadFS(perm.Principal{Kind: perm.Extension, ID: id, World: rt.world}, fsys, id+".js", done)
+	rt.LoadFS(perm.Principal{Kind: perm.Extension, ID: id, World: rt.world}, fsys, id+".js", nil, done)
 }
 
 // Load starts a package in its own realm: the entry module is compiled (or taken from the
-// bytecode cache) and evaluated, then start(ctx) is called, all under the load deadline. Sources
+// bytecode cache) and evaluated, then start(gnext) is called, all under the load deadline. Sources
 // only: bytecode from a package or the network is never loaded. done runs on the loop.
 func (rt *Runtime) Load(owner perm.Principal, p Package, done func(*Realm, error)) {
 	rs := rt.rs
@@ -454,7 +471,8 @@ func (rt *Runtime) start(owner perm.Principal, p Package, src string, bc []byte)
 	}
 	r := &Realm{rt: rt, owner: owner, id: id, vm: v, files: p.Files, entry: p.Entry, started: time.Now(),
 		timers: map[int]core.TimerID{}, sleeps: map[int]core.TimerID{}, defs: map[int]trigger.ID{}, subs: map[int]func(){},
-		trees: map[string]bool{}, callbacks: map[string]int{}, workspaces: map[string]*ui.Workspace{}, wsSubs: map[string]int{}}
+		trees: map[string]bool{}, callbacks: map[string]int{}, workspaces: map[string]*ui.Workspace{}, wsSubs: map[string]int{},
+		declared: p.Subscribe, declaredKnown: p.SubscribeKnown}
 	if err := r.install(); err != nil {
 		v.Close()
 		return nil, err
@@ -492,6 +510,8 @@ func (rt *Runtime) start(owner perm.Principal, p Package, src string, bc []byte)
 		if err := v.RunModule(bc); err != nil {
 			return err
 		}
+		// the start context: __wpmu_start puts it on gnext (gnext.package, gnext.world, and the
+		// deprecated gnext.ctx alias)
 		ctx, _ := json.Marshal(map[string]any{"world": rt.world, "session": r.session(), "edition": "0.3",
 			"pkg": map[string]string{"id": owner.ID}})
 		_, err := v.Call("__wpmu_start", string(ctx))
@@ -567,6 +587,7 @@ func (r *Realm) close(reason string) {
 
 func (r *Realm) teardown() {
 	rs := r.rt.rs
+	r.gnTeardown() // api_gnext.go
 	for _, id := range r.timers {
 		rs.o.Loop.Stop(id)
 	}

@@ -167,6 +167,7 @@ const put = (path, fn) => { const ps = path.split("."); let o = wpmu; for (let i
 	b.WriteString(uielPrelude)
 	b.WriteString(localStoragePrelude)
 	b.WriteString(webAPIsPrelude)
+	b.WriteString(gnextPrelude) // api_gnext.go
 	b.WriteString(`{ const f = host("front", "[]"); if (f !== undefined && f !== null && f !== "") Object.defineProperty(wpmu, "front", { value: dec(f), enumerable: true }); }
 Object.defineProperty(globalThis, "wpmu", { value: wpmu, writable: false, enumerable: false });
 globalThis.__wpmu_fire = (id, args) => { const f = cbs.get(id); if (!f) return undefined; const r = f(...JSON.parse(args)); return r === undefined ? undefined : JSON.stringify(r); };
@@ -176,7 +177,20 @@ globalThis.__wpmu_settle = (id, ok, payload) => {
   if (ok) { p.resolve(dec(payload)); return; }
   const e = JSON.parse(payload); const err = new Error(e.message); err.name = e.name; p.reject(err);
 };
-globalThis.__wpmu_start = (ctx) => { const m = globalThis.__wpmu_entry; if (m && m.start) { const r = m.start(JSON.parse(ctx)); if (r && typeof r.then === "function") r.then(undefined, (e) => wpmu.log.error(String(e))); } };
+globalThis.__wpmu_start = (ctx) => {
+  // start(gnext) (3.3.12): gnext carries the realm's package and world. ctx is the deprecated
+  // alias: gnext.ctx has the old fields, and gnext.pkg is ctx.pkg (a start(ctx) package reads ctx.pkg.id).
+  const c = JSON.parse(ctx);
+  const pkg = Object.freeze({ id: c.pkg.id });
+  Object.defineProperties(gnext, {
+    package: { value: pkg, enumerable: true },
+    pkg: { value: pkg, enumerable: true },
+    world: { value: c.world, enumerable: true },
+    ctx: { value: Object.freeze(c), enumerable: true },
+  });
+  const m = globalThis.__wpmu_entry;
+  if (m && m.start) { const r = m.start(gnext); if (r && typeof r.then === "function") r.then(undefined, (e) => wpmu.log.error(String(e))); }
+};
 globalThis.__wpmu_stop = (reason) => { const m = globalThis.__wpmu_entry; if (m && m.stop) m.stop(reason); };
 globalThis.setTimeout = (fn, ms) => wpmu.timer.after(ms || 0, fn);
 globalThis.setInterval = (fn, ms) => wpmu.timer.every(ms || 0, fn);
@@ -306,6 +320,9 @@ func (r *Realm) install() error {
 	if err := r.vm.Host("__wpmu_now", func([]any) (any, error) {
 		return float64(time.Since(r.started)) / float64(time.Millisecond), nil
 	}); err != nil {
+		return err
+	}
+	if err := r.installGNext(); err != nil {
 		return err
 	}
 	return r.vm.Eval(prelude())

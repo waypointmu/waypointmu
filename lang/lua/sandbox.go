@@ -160,6 +160,7 @@ type scriptEnv struct {
 	name    string
 	dir     string // plugin root for require ("" = scripts root)
 	env     *glua.LTable
+	gnext   *glua.LTable // the gnext object (gnext.go)
 	modules map[string]glua.LValue
 	loading map[string]bool
 }
@@ -243,6 +244,8 @@ func (r *Runtime) newEnv(name, dir string) *scriptEnv {
 	api := r.buildAPI(so)
 	env.RawSetString("wpmu", api)
 	env.RawSetString("squat", api) // deprecated alias for scripts written for squatClient; same table
+	so.gnext = r.gnextTable(L, so)
+	env.RawSetString("gnext", so.gnext)
 	return so
 }
 
