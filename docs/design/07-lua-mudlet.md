@@ -51,7 +51,7 @@ All limits can be overridden per world. TF has no wall-clock limit, only its own
 
 ### Binding to the engine
 
-- `lang/lua` implements `waypointmu.Language` with `Name() == "lua"`; `Matcher()` compiles Mudlet's pattern types (substring, regex, begin of line, exact, Lua function, line spacer, colour, prompt) with regexes on `gtfparser/pcre`, never Go's RE2.
+- `lang/lua` implements `waypointmu.Language` with `Name() == "lua"`; `Matcher()` compiles Mudlet's pattern types (substring, regex, begin of line, exact, Lua function, line spacer, colour, prompt) with regexes on `go-pcre`, never Go's RE2.
 - Lines from the game: engine, TF, Lua, JS, as in 03; inside Lua, Mudlet's tree order (section 3). Typed input follows C14: every line goes through gtfparser first; Lua aliases, then JS aliases, run at the send boundary (see Aliases below).
 - Blocking work (HTTP, large db queries, downloads, capture) runs on workers or the loop's async machinery and resumes the Lua coroutine on the loop, or raises Mudlet's events (`sysGetHttpDone`...), never by blocking the state.
 - `os.execute`, `io.popen`, `loadlib`, `require` of C modules: absent for packages; `require` resolves Lua modules inside the package and the world's virtual home.
@@ -180,7 +180,7 @@ Written by us from Mudlet's documented behaviour; Mudlet's source is read only t
 | HTTP and downloads | `downloadFile` 1 `getHTTP` `postHTTP` `putHTTP` `deleteHTTP` `customHTTP` | differs | worker + perm net grant; events sysDownloadDone, sysGetHttpDone... | 2 |
 | Packages and info | `getPackageInfo` 2 `getPackages` 1 `installPackage` `uninstallPackage` `getProfileName` 1 `getConnectionInfo` 1 `getMudletVersion` `getOS` | exact | pkg.Manager; installPackage gated for packages | 2 |
 | Clipboard, URLs | `setClipboardText` 1 `getClipboardText` `openUrl` 3 | differs | perm-gated head calls | 2 |
-| Regex module | `rex.new` `rex.match` `rex.find` `rex.gsub` `rex.gmatch` `rex.split` (no direct calls in samples) | exact | gtfparser/pcre | 2 |
+| Regex module | `rex.new` `rex.match` `rex.find` `rex.gsub` `rex.gmatch` `rex.split` (no direct calls in samples) | exact | go-pcre | 2 |
 | lpeg | `require "lpeg"` (no calls) | unsupported | absent, as in a Mudlet build without it; LuLPeg later | 4 |
 | Shell and native code | `os.execute` `io.popen` `package.loadlib` | unsupported | refused for packages; user scripts keep them only in wpmu | - |
 | Speech, MMCP chat, Discord, IRE composer | `ttsSpeak` family, `chatCall` family, `setDiscord*` | stub | stub until those features exist | 4 |

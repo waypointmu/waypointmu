@@ -7,10 +7,10 @@ import (
 	"strings"
 
 	glua "github.com/waypointmu/gopher-lua"
-	"github.com/waypointmu/gtfparser/pcre"
+	"github.com/waypointmu/go-pcre"
 )
 
-// rex: lrexlib's rex_pcre2 interface (Mudlet loads it as rex) on gtfparser/pcre. Unmatched
+// rex: lrexlib's rex_pcre2 interface (Mudlet loads it as rex) on go-pcre. Unmatched
 // groups come back as false, as lrexlib returns them. Mudlet's own GUIUtils (cecho, decho, hecho)
 // and DateTime use it.
 
@@ -367,7 +367,7 @@ func (m *Layer) installRex() {
 		return 1
 	})
 	set("version", func(L *glua.LState) int {
-		L.Push(glua.LString("10.42 (gtfparser/pcre)"))
+		L.Push(glua.LString("10.42 (go-pcre)"))
 		return 1
 	})
 	rex.RawSetString("fullinfo", rex.RawGetString("flags"))

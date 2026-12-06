@@ -4,7 +4,7 @@ import (
 	glua "github.com/waypointmu/gopher-lua"
 )
 
-// regexTable builds wpmu.regex. Patterns use PCRE2 syntax (gtfparser/pcre): backreferences,
+// regexTable builds wpmu.regex. Patterns use PCRE2 syntax (go-pcre): backreferences,
 // lookaround, atomic groups and possessive quantifiers work, as in Mudlet.
 //
 //	wpmu.regex.match(pattern, text)       -> captures table or nil

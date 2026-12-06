@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/waypointmu/gtfparser/pcre"
+	"github.com/waypointmu/go-pcre"
 
 	"github.com/waypointmu/waypointmu/line"
 	"github.com/waypointmu/waypointmu/swp/proto"
@@ -15,7 +15,7 @@ import (
 )
 
 // Matcher is the JS stage of the trigger Registry. Styles: "regex" (PCRE2 semantics through
-// gtfparser/pcre, close to JS regexes incl. lookaround and named groups), "substr", "exact",
+// go-pcre, close to JS regexes incl. lookaround and named groups), "substr", "exact",
 // "begin", and "color" (a colour condition, trigger.ColorCond's text form, matched on the line's
 // characters' colours by identity). Every matching definition fires, highest Priority first, then
 // in insertion order; the JS stage never stops later stages.

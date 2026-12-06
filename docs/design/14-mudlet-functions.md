@@ -54,7 +54,7 @@ and are not listed; they work as far as the C++ functions under them do.
    the world table), sandboxed `getfenv`/`setfenv`, `dofile`/`loadfile`, `debug` (getinfo,
    traceback, getlocal), `io`, `os.remove`/`os.rename`, `lfs`, `yajl`, `utf8` (lua-utf8: its
    pattern functions are lang/lua's Lua 5.1 matcher over characters, so positions count
-   characters and `%a`, `%l`, ... are Unicode's), `rex` (lrexlib's rex_pcre2 on gtfparser/pcre), then the wrappers and the stubs.
+   characters and `%a`, `%l`, ... are Unicode's), `rex` (lrexlib's rex_pcre2 on go-pcre), then the wrappers and the stubs.
 3. **Mudlet's library**: `lua/LuaGlobal.lua` runs from the library folder with `luaGlobalPath` set
    to `/mudlet-lua/lua`, exactly as Mudlet runs it; its `dofile`s read the folder read-only.
 4. **After loading**, as Mudlet's Host does: the 256 ANSI entries of `color_table`
@@ -1113,7 +1113,7 @@ its own docked window.
 | `tempExactMatchTrigger` | MudletObjects | phase 1 | same |
 | `tempLineTrigger` | MudletObjects | phase 1 | same |
 | `tempPromptTrigger` | MudletObjects | phase 1 | same (proto.Line.Prompt) |
-| `tempRegexTrigger` | MudletObjects | phase 1 | same, PCRE (gtfparser/pcre) |
+| `tempRegexTrigger` | MudletObjects | phase 1 | same, PCRE (go-pcre) |
 | `tempTimer` | MudletObjects | phase 1 | lua.World.Schedule (core.Loop.After) |
 | `tempTrigger` | MudletObjects | phase 1 | Mudlet temp trigger list in the Lua stage (trigger.Registry Lua Matcher) |
 | `unzipAsync` | core | phase 1 | vfs.ExtractZip (sysUnzipDone/sysUnzipError raised after the call) |

@@ -6,10 +6,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/waypointmu/gtfparser/pcre"
+	"github.com/waypointmu/go-pcre"
 )
 
-// rx is a compiled PCRE2 pattern (gtfparser/pcre) with the small surface the runtime needs.
+// rx is a compiled PCRE2 pattern (go-pcre) with the small surface the runtime needs.
 // Lua trigger, alias and wpmu.regex patterns use PCRE syntax, as Mudlet's do: backreferences,
 // lookaround, atomic groups and possessive quantifiers work. Subjects are UTF-8.
 type rx struct {

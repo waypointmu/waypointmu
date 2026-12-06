@@ -126,7 +126,7 @@ func (r *Runtime) snapshot(keep func(*rule) bool) []*rule {
 const maxPatternLen = 4096
 
 // compilePattern builds the matcher for a trigger or alias. Regex patterns use
-// PCRE2 syntax (gtfparser/pcre; unanchored search). Non-regex patterns are globs matching the
+// PCRE2 syntax (go-pcre; unanchored search). Non-regex patterns are globs matching the
 // whole line: * captures any run, ? matches one character, \* and \? are
 // literal.
 func (r *Runtime) compilePattern(pat string, isRegex, icase bool) (*rx, error) {

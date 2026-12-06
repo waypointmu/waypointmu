@@ -19,7 +19,7 @@ The QuickJS binding: `Runtimes` (one per engine) -> `Runtime` (one per world) ->
 | `gmcp.get/tree/on/send/supports.add/remove` | done (gmcp.State; send needs `gmcp:<pkg>`, supports needs `gmcp:supports`) |
 | `events.on/off/raise` | done (the engine's EventBus, or a local bus) |
 | `timer.after/every/cancel`, `setTimeout/setInterval/clear*`, `queueMicrotask` | done (loop timers, min 10 ms, 256 per package) |
-| `triggers.add/remove/enable`, `line.text/gag/replace` | done (JS matcher in trigger.Registry: regex via gtfparser/pcre, substr, exact, begin; aliases at send per C14) |
+| `triggers.add/remove/enable`, `line.text/gag/replace` | done (JS matcher in trigger.Registry: regex via go-pcre, substr, exact, begin; aliases at send per C14) |
 | `store.kv.*`, `store.db.query/exec`, `fs.read/write/list/remove`, `fetch` | done, as promises settled on the loop (store/files workers, network workers; fetch needs `net:<host>`) |
 | `perm.has`, `perm.request` | done |
 | `log.*`, `console.*` | done |

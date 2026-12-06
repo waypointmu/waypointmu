@@ -479,7 +479,7 @@ func TestRegex(t *testing.T) {
 	  assert(wpmu.regex.test("a+b", "caab") and not wpmu.regex.test("^a+b$", "caab"))
 	  assert(wpmu.regex.replace("(\\d+)", "a1b22", "<$1>") == "a<1>b<22>")
 	  assert(not pcall(wpmu.regex.match, "(", "x"))
-	  -- PCRE (gtfparser/pcre): backreferences, lookahead and lookbehind work, as in Mudlet
+	  -- PCRE (go-pcre): backreferences, lookahead and lookbehind work, as in Mudlet
 	  assert(wpmu.regex.test("(a)\\1", "aa") and not wpmu.regex.test("^(a)\\1$", "ab"))
 	  assert(wpmu.regex.match("foo(?=bar)", "foobar")[0] == "foo" and wpmu.regex.match("foo(?=bar)", "foobaz") == nil)
 	  assert(wpmu.regex.match("(?<=\\$)\\d+", "cost $42")[0] == "42")

@@ -51,7 +51,7 @@ Side: **stays** in gtfparser untouched; **host** = stays, calls the Client API t
 | Language: parser, substitution, expressions, values, control flow | interp.go, compile.go, expr.go, value.go, call.go, special\*.go, opts.go | stays | The language itself | high if touched; untouched |
 | Macros and /def, getopts | macro.go, commands.go, glob.go | stays | TF semantics: numbering, options, /list output | high; untouched |
 | Builtin functions | funcs.go, strfuncs.go, timefuncs.go, nativelib\*.go, zbuiltins.go | stays | Pure TF; clock via Interp.Now | low |
-| Triggers and matching | triggers.go, match.go, regex.go, pcre/ | stays | Priorities, fall-through, shots, hilites; Lua reuses pcre/ directly | high: the 99% lives here |
+| Triggers and matching | triggers.go, match.go, regex.go | stays | Priorities, fall-through, shots, hilites; Lua reuses the PCRE engine directly | high: the 99% lives here |
 | Hooks | hooks.go, hooks_fire.go | host | Events come from the engine; lang/tf fires them; client events via v0.0.14 | medium: event timing |
 | World database | worlds.go | stays | Source of truth; world.Book wraps it | medium: field round-trip |
 | Connection commands (/connect /dc /fg /listsockets, is_open) | worlds.go, misc_state.go | host | Commands stay; sockets are session | medium: error wording |
@@ -299,11 +299,11 @@ The refactor is gated against **gtf as it was when the overhaul started**, not s
 
 ## gtfparser's own harness (not the overhaul gate)
 
-gtfparser keeps its own interpreter test against real tf; it guards gtfparser releases, while the overhaul is gated by wpmu's `make compat` above: `scripts/difftest.py` drives real `tf` in a pseudo-terminal and `gtfrun` side by side over `testdata/cases` (68 scripts) and `testdata/cases2`; `testdata/deviations` holds the accepted differences; the golden library table checks the 747 stdlib macros; `pcre/` has its own differential and fuzz suite.
+gtfparser keeps its own interpreter test against real tf; it guards gtfparser releases, while the overhaul is gated by wpmu's `make compat` above: `scripts/difftest.py` drives real `tf` in a pseudo-terminal and `gtfrun` side by side over `testdata/cases` (68 scripts) and `testdata/cases2`; `testdata/deviations` holds the accepted differences; the golden library table checks the 747 stdlib macros; `github.com/waypointmu/go-pcre` has its own differential and fuzz suite.
 
 - **gtfparser's bar:** its results must not regress across gtfparser releases, and agreement stays at least 99%. Every accepted difference has a case in `testdata/deviations` and a row in `docs/deliberate-differences.md`; any new difference fails.
 - **Follow-up, CI:** a GitHub Actions job in gtfparser and in wpmu that runs `difftest.py`, `GTF_TF_LIB=$TF_LIB go test -race .` and `doccheck.py` on every change. No CI runs it today.
-- **Follow-up, oracle (Q-TFS1):** pin stock TinyFugue built from `~/mush/clients/tinyfugue` at `42a33ea^`, the last commit before the squat patches, as a UTF-8 (WIDECHAR) build (`scripts/pcre_build_tfwide.sh`), cached by commit, after confirming its commits past 5.0b8 are bug fixes only; that list is recorded in the harness README. The patched TF never serves as the oracle.
+- **Follow-up, oracle (Q-TFS1):** pin stock TinyFugue built from `~/mush/clients/tinyfugue` at `42a33ea^`, the last commit before the squat patches, as a UTF-8 (WIDECHAR) build (`scripts/pcre_build_tfwide.sh` in the go-pcre repository), cached by commit, after confirming its commits past 5.0b8 are bug fixes only; that list is recorded in the harness README. The patched TF never serves as the oracle.
 
 ### The feel suite (wpmu)
 
