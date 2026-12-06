@@ -70,6 +70,7 @@ type Runtime struct {
 	menus      []menuRef  // wpmu.ui.menu items scripts added (menu.go)
 	pkgWatches []pkgWatch // wpmu.pkg.settings.on handlers (pkgsettings.go)
 	pkgWatchN  int
+	pkgMem     map[string]int64 // per-package heap cap per call, by owner (SetPackageMemory)
 
 	gn   gnState               // the gnext object's listeners and timers (gnext.go)
 	envs map[string]*scriptEnv // the environments of loaded chunks, by name (StartPackage)
@@ -93,6 +94,30 @@ func (r *Runtime) SetScriptLimits(l core.ScriptLimits) {
 	r.opts.MaxHeapGrowth = int64(r.opts.Script.Memory)
 	c := r.opts.Script.CallLimits()
 	r.opts.Limits = Limits{Handler: c.Handler, Alias: c.Alias, Load: c.Load}
+}
+
+// SetPackageMemory sets the heap growth cap, in bytes per call, for the calls made for one package
+// owner ("pkg:<id>"). It replaces the world's MaxHeapGrowth (Script.Memory, default 64 MiB) for
+// that owner's calls only; a negative bytes disables the cap for it; zero removes the override.
+// Runs on the engine loop. The cap is per call, not cumulative: a package that keeps data across
+// calls is bounded only per call.
+func (r *Runtime) SetPackageMemory(owner string, bytes int64) {
+	if bytes == 0 {
+		delete(r.pkgMem, owner)
+		return
+	}
+	if r.pkgMem == nil {
+		r.pkgMem = map[string]int64{}
+	}
+	r.pkgMem[owner] = bytes
+}
+
+// PackageMemory returns the heap cap per call that owner's calls run under.
+func (r *Runtime) PackageMemory(owner string) int64 {
+	if n, ok := r.pkgMem[owner]; ok {
+		return n
+	}
+	return r.opts.MaxHeapGrowth
 }
 
 // ScriptLimits returns the limits the runtime applies.
