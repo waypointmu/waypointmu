@@ -313,19 +313,25 @@ func (r *Runtime) LoadString(name, src string) error {
 	return r.runChunk(name, "", []byte(src))
 }
 
-// LoadPackage loads a package's entry as LoadString does, under the owner name, and records the
-// installed manifest's <subscribe> list (pkg.WPKManifest.Subscribe) for it: gnext:subscribe then
-// accepts only those packages. nil is an empty list: the package subscribes to nothing. The list
-// comes from the manifest, never from the script.
+// LoadPackage loads a package's entry as LoadString does, under the owner name, with the installed
+// manifest's <subscribe> list (SetSubscribe).
 func (r *Runtime) LoadPackage(name, src string, subscribe []string) error {
 	if r.closed {
 		return ErrClosed
 	}
+	r.SetSubscribe(name, subscribe)
+	return r.LoadString(name, src)
+}
+
+// SetSubscribe records the installed manifest's <subscribe> list (pkg.WPKManifest.Subscribe) for
+// owner: gnext:subscribe then accepts only those packages. nil is an empty list: the package
+// subscribes to nothing. The list comes from the manifest, never from the script. Every load path
+// of a package calls it: LoadPackage, and the Mudlet layer's LoadWPK.
+func (r *Runtime) SetSubscribe(owner string, subscribe []string) {
 	if r.pkgSubs == nil {
 		r.pkgSubs = map[string][]string{}
 	}
-	r.pkgSubs[name] = append([]string(nil), subscribe...)
-	return r.LoadString(name, src)
+	r.pkgSubs[owner] = append([]string(nil), subscribe...)
 }
 
 // Unload removes a script loaded with LoadString: its handlers, timers and rules go, and Reload no longer
@@ -341,6 +347,7 @@ func (r *Runtime) Unload(name string) {
 		}
 	}
 	r.units = kept
+	delete(r.pkgSubs, name) // the package's subscribe list goes with it (SetSubscribe)
 	r.removeOwner(name)
 	r.closeUIOwned(name)
 	r.removeMenus(name)
