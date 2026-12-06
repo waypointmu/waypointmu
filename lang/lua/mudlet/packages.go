@@ -788,7 +788,12 @@ func (t nativeTarget) LoadWPK(rec mpkg.Record, src []byte) error {
 	if rec.Lang != "lua" {
 		return fmt.Errorf("%s is a %s package; only Lua world packages run from /package so far", rec.Name, rec.Lang)
 	}
-	return t.rt.LoadString(rec.Owner(), string(src))
+	if err := t.rt.LoadPackage(rec.Owner(), string(src), rec.Subscribe); err != nil {
+		return err
+	}
+	// start(gnext) (3.3.12) runs in the record's world: gnext:subscribe is called there, and it is
+	// refused unless the manifest's <subscribe> list (rec.Subscribe) names the package.
+	return t.rt.StartPackage(rec.Owner(), rec.World)
 }
 func (t nativeTarget) Unload(rec mpkg.Record, _ bool) { t.rt.Unload(rec.Owner()) }
 func (nativeTarget) Owned(string) map[string]int      { return nil }
