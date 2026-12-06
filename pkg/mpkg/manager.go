@@ -81,6 +81,9 @@ type Options struct {
 	// Target is a world's runtime, creating it if the client does that lazily; nil when the world
 	// cannot run packages now.
 	Target func(world string) Target
+	// JS is a world's JavaScript runtime (lang/js: Runtimes.PackageTarget), which runs the .wpk
+	// packages whose lang is js; Target runs the Lua ones. nil: those packages wait for JavaScript.
+	JS func(world string) Target
 	// Asker asks for consent; nil: the text prompt of Commands (/package yes, /package no).
 	Asker Asker
 	// Output shows a notice in a world ("" the client's own screen).
@@ -249,6 +252,29 @@ func (m *Manager) target(world string) Target {
 	return m.o.Target(world)
 }
 
+// jsTarget is a world's JavaScript runtime (Options.JS); nil when there is none.
+func (m *Manager) jsTarget(world string) Target {
+	if m.o.JS == nil {
+		return nil
+	}
+	return m.o.JS(world)
+}
+
+// isJS reports whether r is a .wpk package whose entry is JavaScript.
+func isJS(r Record) bool { return r.Kind == KindWPK && strings.EqualFold(r.Lang, "js") }
+
+// unload removes what rec made from its runtime: a JavaScript package's realm is closed by the
+// world's JavaScript target, every other package by t (the Lua target).
+func (m *Manager) unload(t Target, rec Record, uninstall bool) {
+	if isJS(rec) {
+		if jt := m.jsTarget(rec.World); jt != nil {
+			jt.Unload(rec, uninstall)
+		}
+		return
+	}
+	t.Unload(rec, uninstall)
+}
+
 func (m *Manager) markLoaded(world, name string, on bool) {
 	k := SafeWorld(world)
 	if m.loaded[k] == nil {
@@ -314,7 +340,7 @@ func (m *Manager) load(world string, t Target, r Record, install bool) error {
 }
 
 func (m *Manager) load1(world string, t Target, r Record, install bool) error {
-	if t == nil {
+	if t == nil && !isJS(r) {
 		return errNoRuntime(world, r.Kind)
 	}
 	if r.World == "" {
@@ -344,7 +370,14 @@ func (m *Manager) load1(world string, t Target, r Record, install bool) error {
 		if err != nil {
 			return err
 		}
-		if err := t.LoadWPK(r, src); err != nil {
+		wt := t
+		if isJS(r) {
+			// a JavaScript package runs in its world's JavaScript realms, not the Lua runtime
+			if wt = m.jsTarget(world); wt == nil {
+				return fmt.Errorf("%s is a JavaScript package and %s has no JavaScript runtime", r.Name, world)
+			}
+		}
+		if err := wt.LoadWPK(r, src); err != nil {
 			return err
 		}
 	default:
@@ -682,7 +715,7 @@ func (m *Manager) commitMudlet(q Request, source string, b blob, a *Archive, don
 			return
 		}
 		if t != nil && m.isLoaded(world, old.Name) {
-			t.Unload(*old, true)
+			m.unload(t, *old, true)
 			m.markLoaded(world, old.Name, false)
 		}
 	}
@@ -816,7 +849,7 @@ func (m *Manager) finishMudlet2(q Request, a *Archive, lv LibVersion, old *Recor
 	if err := t.LoadMudlet(*rec, a, true); err != nil {
 		if old != nil {
 			// the new version does not load: the old one comes back
-			t.Unload(*rec, false)
+			m.unload(t, *rec, false)
 			putBackData(dir, backup)
 			ix.put(old)
 			_ = m.save(world)
@@ -1008,7 +1041,7 @@ func (m *Manager) Disable(world, name string) (string, error) {
 		return "", err
 	}
 	if t := m.target(world); t != nil {
-		t.Unload(*r, false)
+		m.unload(t, *r, false)
 	}
 	m.markLoaded(world, r.Name, false)
 	return fmt.Sprintf("%% %s is disabled: its triggers, aliases, timers, keys, buttons, windows and handlers are gone; /package enable %s brings them back.", r.Name, r.Name), nil
@@ -1025,7 +1058,7 @@ func (m *Manager) Reload(world, name string) (string, error) {
 	}
 	t := m.target(world)
 	if t != nil {
-		t.Unload(*r, false)
+		m.unload(t, *r, false)
 	}
 	m.markLoaded(world, r.Name, false)
 	if r.Linked && r.Kind == KindMudlet {
@@ -1051,7 +1084,7 @@ func (m *Manager) Uninstall(world, name string, done Done) {
 	}
 	rec := *r
 	if t := m.target(world); t != nil {
-		t.Unload(rec, true)
+		m.unload(t, rec, true)
 	}
 	m.markLoaded(world, rec.Name, false)
 	delete(m.failed, rec.Key())

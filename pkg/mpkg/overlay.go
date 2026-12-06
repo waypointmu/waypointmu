@@ -236,7 +236,7 @@ func (m *Manager) ResetData(world, name string) (string, error) {
 	t := m.target(world)
 	wasLoaded := t != nil && m.isLoaded(world, r.Name)
 	if wasLoaded {
-		t.Unload(*r, false)
+		m.unload(t, *r, false)
 		m.markLoaded(world, r.Name, false)
 	}
 	if r.Data == "" {

@@ -360,7 +360,7 @@ func (m *Manager) UninstallEverywhere(id string, keepData bool, done Done) {
 		rec := *r
 		if m.isLoaded(rec.World, rec.Name) {
 			if t := m.target(rec.World); t != nil {
-				t.Unload(rec, true)
+				m.unload(t, rec, true)
 			}
 		}
 		m.markLoaded(rec.World, rec.Name, false)
@@ -435,7 +435,7 @@ func (m *Manager) Suspend(id, by string) (string, error) {
 	for _, ix := range m.idx {
 		if r := ix.find(id); r != nil && m.isLoaded(r.World, r.Name) {
 			if t := m.target(r.World); t != nil {
-				t.Unload(*r, false)
+				m.unload(t, *r, false)
 			}
 			m.markLoaded(r.World, r.Name, false)
 			n++
@@ -475,7 +475,7 @@ func (m *Manager) MarkBreached(world, id string) error {
 	r.Breached = true
 	if m.isLoaded(world, r.Name) {
 		if t := m.target(world); t != nil {
-			t.Unload(*r, false)
+			m.unload(t, *r, false)
 		}
 		m.markLoaded(world, r.Name, false)
 	}

@@ -223,7 +223,7 @@ func (m *Manager) commitWPK(q Request, wr *wpkRelease, data []byte, done Done) {
 	}
 	t := m.target(world)
 	if old != nil && t != nil {
-		t.Unload(*old, true)
+		m.unload(t, *old, true)
 		m.markLoaded(world, id, false)
 	}
 	dataDir := m.o.DataDir

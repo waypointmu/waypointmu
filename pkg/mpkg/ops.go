@@ -150,7 +150,7 @@ func (m *Manager) UseVersion(world, id, key string) (string, error) {
 	}
 	t := m.target(world)
 	if m.isLoaded(world, r.Name) && t != nil {
-		t.Unload(*r, false)
+		m.unload(t, *r, false)
 	}
 	m.markLoaded(world, r.Name, false)
 	r.LibKey, r.Version, r.SHA256, r.Signer, r.Lang, r.Entry, r.Info, r.Linked = v.Key, v.Version, v.SHA256, v.Signer, v.Lang, v.Entry, v.Info, v.Linked
