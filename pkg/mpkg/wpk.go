@@ -3,7 +3,6 @@
 package mpkg
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -12,11 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"archive/tar"
-
 	"github.com/waypointmu/waypointmu/fetch"
 	"github.com/waypointmu/waypointmu/pkg"
-	"github.com/klauspost/compress/zstd"
 )
 
 // Our own packages: a .wpk (tar+zstd, manifest.json first) listed in the WaypointMU registry,
@@ -127,7 +123,7 @@ func (m *Manager) installRelease(q Request, wr *wpkRelease, done Done) {
 
 // installWPKBlob installs a .wpk file or download: it must be a release the registry signed.
 func (m *Manager) installWPKBlob(q Request, source string, b blob, done Done) {
-	man, err := readWPKManifest(b.data)
+	man, err := m.readWPK(b.data)
 	if err != nil {
 		done.call("", fmt.Errorf("%s: %w", b.name, err))
 		return
@@ -159,27 +155,26 @@ func manifestLua(man pkg.WPKManifest) map[string]string {
 	return man.Needs.Lua
 }
 
-func readWPKManifest(data []byte) (pkg.WPKManifest, error) {
-	var man pkg.WPKManifest
-	zr, err := zstd.NewReader(bytes.NewReader(data))
-	if err != nil {
-		return man, err
+// host is the client's package.xml profile (Options.Host) with its library check: a library
+// requirement is met when an installed library is in range (3.3.10). The range goes through
+// pkg.LibraryRange, since Libs.Find reads ParseRange, which takes "^1.0.0" but not "^1.0".
+func (m *Manager) host() pkg.Host {
+	h := m.o.Host
+	h.Library = func(l pkg.LibraryRequire) bool {
+		r, err := pkg.LibraryRange(l.Version)
+		if err != nil {
+			return false
+		}
+		_, ok := m.libs().Find(pkg.Need{ID: l.ID, Range: r})
+		return ok
 	}
-	defer zr.Close()
-	tr := tar.NewReader(zr)
-	h, err := tr.Next()
-	if err != nil || h.Name != "manifest.json" {
-		return man, errors.New("not a .wpk (manifest.json must come first)")
-	}
-	b := make([]byte, 0, 4096)
-	buf := bytes.NewBuffer(b)
-	if _, err := buf.ReadFrom(tr); err != nil {
-		return man, err
-	}
-	if err := json.Unmarshal(buf.Bytes(), &man); err != nil {
-		return man, fmt.Errorf("unreadable manifest.json: %w", err)
-	}
-	return man, nil
+	return h
+}
+
+// readWPK reads a .wpk or .gnpk package of either format (manifest.json or package.xml) through
+// pkg.ReadPackage, with the client's host.
+func (m *Manager) readWPK(data []byte) (pkg.WPKManifest, error) {
+	return pkg.ReadPackage(data, m.host())
 }
 
 // commitWPK puts a verified .wpk world package into the library (<data>/packages/library/<id>/
@@ -193,7 +188,7 @@ func (m *Manager) commitWPK(q Request, wr *wpkRelease, data []byte, done Done) {
 	}
 	if q.LibraryOnly {
 		m.libraryOnly(q, KindWPK, id, func() (LibVersion, error) {
-			peek, err := readWPKManifest(data)
+			peek, err := m.readWPK(data)
 			if err != nil {
 				return LibVersion{}, err
 			}
@@ -211,10 +206,10 @@ func (m *Manager) commitWPK(q Request, wr *wpkRelease, data []byte, done Done) {
 			if err := CheckReach(id, scopes, peek.Permissions); err != nil {
 				return LibVersion{}, err
 			}
-			fill := func(dir string) error { _, err := pkg.Unpack(data, dir); return err }
+			fill := func(dir string) error { _, err := pkg.UnpackPackage(data, dir, m.host()); return err }
 			return OpenLibrary(m.o.DataDir).Add(NewCopy{ID: id, Kind: KindWPK, Scope: scope, Scopes: scopes, Trust: TrustUser, Fill: fill,
 				Version: LibVersion{Version: peek.Version, SHA256: wr.rel.SHA256, Source: wr.rel.URL, Origin: OriginRegistry, Signer: wr.signer,
-					Lang: strings.ToLower(nz(peek.Lang, wr.entry.Lang)), Entry: peek.Entry, Installed: time.Now().UTC(), Settings: settings,
+					Lang: strings.ToLower(nz(peek.Lang, wr.entry.Lang)), Entry: peek.Entry, Installed: time.Now().UTC(), Settings: settings, Subscribe: peek.Subscribe,
 					NeedsLua: manifestLua(peek), Deps: peek.Deps,
 					Info: map[string]string{"title": nz(peek.Title, wr.entry.Title), "summary": wr.entry.Summary, "licence": peek.Licence}}})
 		}, done)
@@ -236,7 +231,7 @@ func (m *Manager) commitWPK(q Request, wr *wpkRelease, data []byte, done Done) {
 		var man pkg.WPKManifest
 		fill := func(dir string) error {
 			var err error
-			if man, err = pkg.Unpack(data, dir); err != nil {
+			if man, err = pkg.UnpackPackage(data, dir, m.host()); err != nil {
 				return err
 			}
 			if man.ID != id || man.Kind != "world-package" || man.Entry == "" {
@@ -245,7 +240,7 @@ func (m *Manager) commitWPK(q Request, wr *wpkRelease, data []byte, done Done) {
 			return nil
 		}
 		// the version fields are the registry's; Entry and Lang are filled from the manifest below
-		peek, err := readWPKManifest(data)
+		peek, err := m.readWPK(data)
 		if err != nil {
 			return LibVersion{}, err
 		}
@@ -272,7 +267,7 @@ func (m *Manager) commitWPK(q Request, wr *wpkRelease, data []byte, done Done) {
 		lang := strings.ToLower(nz(peek.Lang, wr.entry.Lang))
 		return OpenLibrary(dataDir).Add(NewCopy{ID: id, Kind: KindWPK, Scope: ScopeWorld, Scopes: scopes, Trust: TrustUser, Fill: fill,
 			Version: LibVersion{Version: peek.Version, SHA256: wr.rel.SHA256, Source: wr.rel.URL, Origin: OriginRegistry, Signer: wr.signer,
-				Lang: lang, Entry: peek.Entry, Installed: time.Now().UTC(), Settings: settings, NeedsLua: manifestLua(peek), Deps: peek.Deps,
+				Lang: lang, Entry: peek.Entry, Installed: time.Now().UTC(), Settings: settings, NeedsLua: manifestLua(peek), Deps: peek.Deps, Subscribe: peek.Subscribe,
 				Info: map[string]string{"title": nz(peek.Title, wr.entry.Title), "summary": wr.entry.Summary, "licence": peek.Licence}}})
 	}, func(v LibVersion, err error) {
 		if err != nil {
@@ -281,7 +276,7 @@ func (m *Manager) commitWPK(q Request, wr *wpkRelease, data []byte, done Done) {
 			return
 		}
 		rec := &Record{Name: id, Kind: KindWPK, Path: v.Path, Source: wr.rel.URL, Origin: OriginRegistry, SHA256: v.SHA256,
-			Version: v.Version, Signer: v.Signer, Lang: v.Lang, Entry: v.Entry, Enabled: true, Info: v.Info, Installed: m.o.Now().UTC(),
+			Version: v.Version, Signer: v.Signer, Lang: v.Lang, Entry: v.Entry, Subscribe: v.Subscribe, Enabled: true, Info: v.Info, Installed: m.o.Now().UTC(),
 			World: world, LibKey: v.Key, Scope: ScopeWorld, Trust: TrustUser}
 		if old != nil {
 			rec.Grants, rec.Priority, rec.Needs = old.Grants, old.Priority, old.Needs

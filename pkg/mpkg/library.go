@@ -84,6 +84,9 @@ type LibVersion struct {
 	// runtime needs, which the resolver reads (runtime.go).
 	NeedsLua map[string]string `json:"needs_lua,omitempty"`
 	Deps     map[string]string `json:"deps,omitempty"`
+	// Subscribe is the manifest's <subscribe> list (pkg.WPKManifest.Subscribe): the packages the
+	// package's gnext may subscribe to. Read from the installed manifest only.
+	Subscribe []string `json:"subscribe,omitempty"`
 }
 
 // LibEntry is one package in the library.
