@@ -71,6 +71,12 @@ type Runtime struct {
 	pkgWatches []pkgWatch // wpmu.pkg.settings.on handlers (pkgsettings.go)
 	pkgWatchN  int
 
+	gn   gnState               // the gnext object's listeners and timers (gnext.go)
+	envs map[string]*scriptEnv // the environments of loaded chunks, by name (StartPackage)
+	// pkgSubs is the installed manifest's <subscribe> list per package owner (LoadPackage); it is
+	// what gnext:subscribe checks first.
+	pkgSubs map[string][]string
+
 	// the execution context (context.go); nil without one
 	ctx      *core.Context
 	confined func(owner string) bool
@@ -110,6 +116,8 @@ func (r *Runtime) reset() {
 	r.dbs.closeAll() // db.go
 	r.timers = map[int]*timerRec{}
 	r.regexes = map[string]*rx{}
+	r.gnReset() // gnext.go
+	r.envs = map[string]*scriptEnv{}
 	r.console = nil
 	r.plugins = nil
 	r.gen++
@@ -229,6 +237,9 @@ func (r *Runtime) runChunk(name, dir string, src []byte) error {
 }
 
 func (r *Runtime) runIn(so *scriptEnv, chunk, src string) error {
+	if r.envs != nil {
+		r.envs[so.name] = so // StartPackage (gnext.go)
+	}
 	if strings.HasPrefix(src, "\x1b") {
 		err := fmt.Errorf("%s: %w", so.name, errBinaryChunk)
 		r.logf(LogError, so.name, "%v", err)
@@ -275,6 +286,21 @@ func (r *Runtime) LoadString(name, src string) error {
 	}
 	r.addUnit(unit{kind: "string", name: name, src: src})
 	return r.runChunk(name, "", []byte(src))
+}
+
+// LoadPackage loads a package's entry as LoadString does, under the owner name, and records the
+// installed manifest's <subscribe> list (pkg.WPKManifest.Subscribe) for it: gnext:subscribe then
+// accepts only those packages. nil is an empty list: the package subscribes to nothing. The list
+// comes from the manifest, never from the script.
+func (r *Runtime) LoadPackage(name, src string, subscribe []string) error {
+	if r.closed {
+		return ErrClosed
+	}
+	if r.pkgSubs == nil {
+		r.pkgSubs = map[string][]string{}
+	}
+	r.pkgSubs[name] = append([]string(nil), subscribe...)
+	return r.LoadString(name, src)
 }
 
 // Unload removes a script loaded with LoadString: its handlers, timers and rules go, and Reload no longer

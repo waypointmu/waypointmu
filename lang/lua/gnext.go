@@ -1,0 +1,379 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package lua
+
+// gnext.go: the gnext object of the script contract (GMCP+ 3.3.12), the same object the JavaScript
+// realm has. Lua calls it with colons: gnext:on("data", pkg, fn). Its calls go to the GNext core
+// (gmcp/gnext) on the world's session, and its timers use the host's clock. The rules that matter
+// here: a package subscribes only to the packages its <subscribe> list declares (refused with every
+// call when the list is not known); a timer below 50 ms is refused; a listener whose callback fails
+// three times within ten seconds is disabled, and the failure is logged, not raised.
+
+import (
+	"fmt"
+	"math"
+	"strings"
+	"time"
+
+	glua "github.com/waypointmu/gopher-lua"
+	"github.com/waypointmu/waypointmu/gmcp/gnext"
+)
+
+const (
+	gnextMinTimer  = 50 * time.Millisecond // gnext.timer refuses less (3.3.12)
+	gnextErrMax    = 3                     // errors in the window that disable a callback (rule 4)
+	gnextErrWindow = 10 * time.Second
+)
+
+// GNextBinding is what the gnext object reaches (Options.GNext).
+type GNextBinding struct {
+	// Client is the engine's GNext core. Nil: the calls fail with "GNext is not available".
+	Client *gnext.Client
+	// Session maps a world to its GNext session. Nil: the world's own name.
+	Session func(world string) string
+	// Declared returns the <subscribe> list of the package owner ("pkg:<id>" or the script name), and
+	// whether the runtime can see it. Nil or not known: gnext.subscribe refuses every package.
+	Declared func(owner string) ([]string, bool)
+}
+
+// gnState is the runtime's gnext listeners and timers. Handles are unique across both.
+type gnState struct {
+	n      int
+	subs   map[int]func()      // data and event listeners: their cancel
+	timers map[int]func()      // gnext:timer timers not yet fired: their cancel
+	errs   map[int][]time.Time // callback errors within the window, by handle
+}
+
+// gnextTable builds the gnext object for one script environment (owner so.name).
+func (r *Runtime) gnextTable(L *glua.LState, so *scriptEnv) *glua.LTable {
+	t := L.CreateTable(0, 8)
+	fn := func(name string, f glua.LGFunction) { t.RawSetString(name, L.NewFunction(f)) }
+
+	// data(pkg): the snapshot of a subscribed package, or nil.
+	fn("data", func(L *glua.LState) int {
+		c := r.gnClient(L)
+		v, ok := c.Doc(r.gnSession(r.cur.world), L.CheckString(2))
+		if !ok {
+			L.Push(glua.LNil)
+			return 1
+		}
+		L.Push(toLua(L, v))
+		return 1
+	})
+
+	// on(kind, ...): "data" with a package and fn(doc, patch), or "event" with a type and fn(ev).
+	fn("on", func(L *glua.LState) int {
+		c := r.gnClient(L)
+		kind := L.CheckString(2)
+		world := r.cur.world
+		session := r.gnSession(world)
+		switch kind {
+		case "data":
+			pkg, f := L.CheckString(3), L.CheckFunction(4)
+			h := r.gnHandle()
+			cancel := c.OnData(session, pkg, func(doc any) {
+				r.gnFire(h, so.name, world, f, toLua(r.L, doc), glua.LNil)
+			})
+			r.gn.subs[h] = cancel
+			L.Push(glua.LNumber(h))
+		case "event":
+			typ, f := L.CheckString(3), L.CheckFunction(4)
+			if typ == "*" {
+				typ = ""
+			}
+			h := r.gnHandle()
+			cancel := c.OnEvent(session, typ, func(ev gnext.Event) {
+				r.gnFire(h, so.name, world, f, toLua(r.L, gnEventValue(ev)))
+			})
+			r.gn.subs[h] = cancel
+			L.Push(glua.LNumber(h))
+		default:
+			L.ArgError(2, fmt.Sprintf(`kind must be "data" or "event", not %q`, kind))
+		}
+		return 1
+	})
+
+	// off(handle): removes a listener or a timer.
+	fn("off", func(L *glua.LState) int {
+		r.gnOff(L.CheckInt(2))
+		return 0
+	})
+
+	// subscribe(pkg, opts) and unsubscribe(pkg): only the packages the <subscribe> list names.
+	fn("subscribe", func(L *glua.LState) int {
+		pkg := L.CheckString(2)
+		r.gnMustDeclare(L, so.name, pkg)
+		req := gnext.SubReq{Pkg: pkg}
+		if t, ok := L.Get(3).(*glua.LTable); ok {
+			if v := t.RawGetString("rate_ms"); v != glua.LNil {
+				n, ok := v.(glua.LNumber)
+				if !ok || float64(n) != math.Trunc(float64(n)) {
+					L.ArgError(3, "rate_ms must be a whole number of milliseconds")
+				}
+				req.RateMS = int(n)
+			}
+		}
+		if err := r.gnClient(L).Subscribe(r.gnSession(r.cur.world), req); err != nil {
+			L.RaiseError("gnext:subscribe: %v", err)
+		}
+		return 0
+	})
+	fn("unsubscribe", func(L *glua.LState) int {
+		pkg := L.CheckString(2)
+		r.gnMustDeclare(L, so.name, pkg)
+		if err := r.gnClient(L).Unsubscribe(r.gnSession(r.cur.world), pkg); err != nil {
+			L.RaiseError("gnext:unsubscribe: %v", err)
+		}
+		return 0
+	})
+
+	// send(verb, args, fn): a player's verb; fn(reply) gets the GNext.Cmd.Reply. Returns the id.
+	fn("send", func(L *glua.LState) int {
+		c := r.gnClient(L)
+		verb := L.CheckString(2)
+		var args map[string]any
+		if v := L.Get(3); v != glua.LNil {
+			t, ok := v.(*glua.LTable)
+			if !ok {
+				L.ArgError(3, "args must be a table")
+			}
+			x, err := fromLua(t)
+			if err != nil {
+				L.ArgError(3, err.Error())
+			}
+			m, ok := x.(map[string]any)
+			if !ok {
+				if n, isArr := x.([]any); !isArr || len(n) != 0 {
+					L.ArgError(3, "args must be a table with named keys")
+				}
+				m = map[string]any{}
+			}
+			args = m
+		}
+		var f *glua.LFunction
+		if v := L.Get(4); v != glua.LNil {
+			f = L.CheckFunction(4)
+		}
+		world := r.cur.world
+		id, err := c.Command(r.gnSession(world), verb, args, gnext.CmdOpts{}, func(rep gnext.Reply, derr error) {
+			if f == nil || r.closed {
+				return
+			}
+			_, _ = r.call(r.opts.Limits.Handler, so.name, world, true, f, 0, toLua(r.L, gnReplyValue(rep, derr)))
+		})
+		if err != nil {
+			L.RaiseError("gnext:send: %v", err)
+		}
+		L.Push(glua.LNumber(id))
+		return 1
+	})
+
+	// timer(ms, fn): fn once after ms, at least 50.
+	fn("timer", func(L *glua.LState) int {
+		ms := float64(L.CheckNumber(2))
+		f := L.CheckFunction(3)
+		if !(ms >= float64(gnextMinTimer/time.Millisecond)) {
+			L.RaiseError("gnext:timer: %v ms is below the 50 ms minimum", ms)
+		}
+		if len(r.gn.timers) >= r.opts.MaxTimers {
+			L.RaiseError("gnext:timer: a runtime may hold %d timers", r.opts.MaxTimers)
+		}
+		world := r.cur.world
+		h := r.gnHandle()
+		gen := r.gen
+		r.gn.timers[h] = r.host.Schedule(time.Duration(ms*float64(time.Millisecond)), func() {
+			delete(r.gn.timers, h)
+			if r.closed || r.gen != gen {
+				return
+			}
+			_, _ = r.call(r.opts.Limits.Handler, so.name, world, true, f, 0)
+		})
+		L.Push(glua.LNumber(h))
+		return 1
+	})
+
+	// log(level, text): the client's log, under the package's name.
+	fn("log", func(L *glua.LState) int {
+		level := L.CheckString(2)
+		text := L.CheckString(3)
+		lvl := LogInfo
+		switch level {
+		case "info":
+		case "warn":
+			lvl = LogWarn
+		case "error":
+			lvl = LogError
+		default:
+			L.ArgError(2, fmt.Sprintf(`level must be "info", "warn" or "error", not %q`, level))
+		}
+		r.logf(lvl, so.name, "%s", text)
+		return 0
+	})
+	return t
+}
+
+// StartPackage calls the entry's start(gnext) once, after its chunk has loaded under the name
+// (3.3.12). world is the world the package runs for. A package without start is not an error.
+// gnext.package.id and gnext.world are set first; gnext.ctx and gnext.pkg are the deprecated
+// start(ctx) fields (the same as the JavaScript realm's). The owner's package id is the name
+// without its "pkg:" prefix.
+func (r *Runtime) StartPackage(name, world string) error {
+	if r.closed {
+		return ErrClosed
+	}
+	so, ok := r.envs[name]
+	if !ok {
+		return fmt.Errorf("lua: %s is not loaded", name)
+	}
+	f, ok := so.env.RawGetString("start").(*glua.LFunction)
+	if !ok {
+		return nil
+	}
+	r.gnextStart(so, world)
+	_, err := r.call(r.opts.Limits.Load, name, world, true, f, 0, so.gnext)
+	return err
+}
+
+// gnextStart puts the start context on the environment's gnext object: package {id}, world, and
+// the deprecated ctx alias {world, session, edition, pkg}; pkg is the same table as package.
+func (r *Runtime) gnextStart(so *scriptEnv, world string) {
+	L := r.L
+	id := strings.TrimPrefix(so.name, "pkg:")
+	pkg := L.NewTable()
+	pkg.RawSetString("id", glua.LString(id))
+	ctx := L.NewTable()
+	ctx.RawSetString("world", glua.LString(world))
+	ctx.RawSetString("session", glua.LString(r.gnSession(world)))
+	ctx.RawSetString("edition", glua.LString("0.3"))
+	ctx.RawSetString("pkg", pkg)
+	so.gnext.RawSetString("package", pkg)
+	so.gnext.RawSetString("pkg", pkg)
+	so.gnext.RawSetString("world", glua.LString(world))
+	so.gnext.RawSetString("ctx", ctx)
+}
+
+// gnReset cancels the runtime's gnext listeners and timers (reset and Close).
+func (r *Runtime) gnReset() {
+	for _, cancel := range r.gn.subs {
+		cancel()
+	}
+	for _, cancel := range r.gn.timers {
+		cancel()
+	}
+	r.gn = gnState{}
+}
+
+func (r *Runtime) gnHandle() int {
+	r.gn.n++
+	if r.gn.subs == nil {
+		r.gn.subs = map[int]func(){}
+		r.gn.timers = map[int]func(){}
+		r.gn.errs = map[int][]time.Time{}
+	}
+	return r.gn.n
+}
+
+// gnFire runs a listener's callback. An error is logged by the call; three within the window
+// disable the listener (3.3.12 rule 4).
+func (r *Runtime) gnFire(h int, owner, world string, f *glua.LFunction, args ...glua.LValue) {
+	if r.closed {
+		return
+	}
+	gen := r.gen
+	_, err := r.call(r.opts.Limits.Handler, owner, world, true, f, 0, args...)
+	if err == nil || r.closed || r.gen != gen {
+		return
+	}
+	now := r.clock.Now()
+	keep := r.gn.errs[h][:0]
+	for _, t := range r.gn.errs[h] {
+		if now.Sub(t) < gnextErrWindow {
+			keep = append(keep, t)
+		}
+	}
+	r.gn.errs[h] = append(keep, now)
+	if len(r.gn.errs[h]) < gnextErrMax {
+		return
+	}
+	r.gnOff(h)
+	r.logf(LogError, owner, "gnext: listener %d disabled after %d errors within %v", h, gnextErrMax, gnextErrWindow)
+}
+
+func (r *Runtime) gnOff(h int) {
+	if cancel, ok := r.gn.subs[h]; ok {
+		cancel()
+		delete(r.gn.subs, h)
+		delete(r.gn.errs, h)
+	}
+	if cancel, ok := r.gn.timers[h]; ok {
+		cancel()
+		delete(r.gn.timers, h)
+	}
+}
+
+// gnClient returns the GNext core, or raises that it is not available.
+func (r *Runtime) gnClient(L *glua.LState) *gnext.Client {
+	if r.opts.GNext == nil || r.opts.GNext.Client == nil {
+		L.RaiseError("gnext: GNext is not available")
+	}
+	return r.opts.GNext.Client
+}
+
+func (r *Runtime) gnSession(world string) string {
+	if r.opts.GNext != nil && r.opts.GNext.Session != nil {
+		return r.opts.GNext.Session(world)
+	}
+	return world
+}
+
+// gnMustDeclare raises unless the owner's <subscribe> list names pkg (3.3.12 rule 3). The list
+// is the installed manifest's (LoadPackage); the host's Options.GNext.Declared answers for an owner
+// that was not loaded with one.
+func (r *Runtime) gnMustDeclare(L *glua.LState, owner, pkg string) {
+	list, known := r.pkgSubs[owner]
+	if !known && r.opts.GNext != nil && r.opts.GNext.Declared != nil {
+		list, known = r.opts.GNext.Declared(owner)
+	}
+	if !known {
+		L.RaiseError("gnext: %s: refused: the package's <subscribe> list is not available to the runtime (not_subscribable)", pkg)
+	}
+	for _, p := range list {
+		if p == pkg {
+			return
+		}
+	}
+	L.RaiseError("gnext: %s is not in this package's <subscribe> list (not_subscribable)", pkg)
+}
+
+// gnEventValue is the ev a gnext:on("event") listener gets: type, level, text, data and t.
+func gnEventValue(ev gnext.Event) map[string]any {
+	m := map[string]any{"type": ev.Type, "level": ev.Level, "text": ev.Text}
+	if len(ev.Data) > 0 {
+		m["data"] = ev.Data
+	}
+	if ev.T != nil {
+		m["t"] = *ev.T
+	}
+	return m
+}
+
+// gnReplyValue is the reply a send's callback gets: the GNext.Cmd.Reply, or the error that ended it.
+func gnReplyValue(rep gnext.Reply, err error) map[string]any {
+	if err != nil {
+		return map[string]any{"id": rep.ID, "ok": false, "err": err.Error()}
+	}
+	m := map[string]any{"id": rep.ID, "ok": rep.OK}
+	if rep.Err != "" {
+		m["err"] = rep.Err
+	}
+	if rep.Hint != "" {
+		m["hint"] = rep.Hint
+	}
+	if rep.HintCmd != "" {
+		m["hint_cmd"] = rep.HintCmd
+	}
+	if len(rep.Result) > 0 {
+		m["result"] = rep.Result // json.RawMessage: toLua decodes it
+	}
+	return m
+}

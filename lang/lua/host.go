@@ -136,6 +136,8 @@ type Options struct {
 	// Front is the front end the scripts run under, wpmu.front: "gui" (the WaypointMU Client) or
 	// "tui" (wpmu); "" leaves wpmu.front nil.
 	Front string
+	// GNext is the GNext binding behind the gnext object (gnext.go); nil = its calls fail.
+	GNext *GNextBinding
 }
 
 func (o Options) withDefaults() Options {
