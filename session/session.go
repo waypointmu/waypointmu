@@ -70,6 +70,10 @@ type Options struct {
 	OnEvent func(s *Session, ev net.Event)
 	// OnState receives each state change, on the loop, with a reason for Closing and Closed.
 	OnState func(s *Session, st State, reason string)
+	// OnOpen, when set, is called on the loop once a session's connection is up (after OnState's
+	// Connected): the world's runtimes start here (the package manager's Attach). It runs for
+	// every open, with or without GMCP.
+	OnOpen func(s *Session)
 	// GMCP, when set, is the engine's GMCP layer: incoming GMCP goes through it (merge, events)
 	// before OnEvent sees the message, the option turning on sends Core.Hello and Core.Supports.Set
 	// through it, and the Manager becomes its Sender. Sessions are keyed by session ID.
@@ -362,6 +366,9 @@ func (s *Session) attach(c Conn) {
 	})
 	s.setState(Connected, "")
 	s.pump = StartPump(s.m.l, s.src, c, s.m.o.InboxCap, s.deliver, s.m.done)
+	if s.m.o.OnOpen != nil {
+		s.m.o.OnOpen(s)
+	}
 }
 
 func (s *Session) deliver(batch []net.Event) {

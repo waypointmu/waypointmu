@@ -18,6 +18,9 @@ type Target struct{ rt *Runtime }
 // PackageTarget is world's JavaScript runtime as a package target (the client's Options.JS).
 func (rs *Runtimes) PackageTarget(world string) mpkg.Target { return Target{rt: rs.World(world)} }
 
+// RunsJS implements mpkg.JSRunner: Attach loads this target's JavaScript packages, not the Lua ones.
+func (Target) RunsJS() bool { return true }
+
 // Mudlet implements mpkg.Target: a JavaScript runtime never runs Mudlet mode.
 func (Target) Mudlet() bool { return false }
 
