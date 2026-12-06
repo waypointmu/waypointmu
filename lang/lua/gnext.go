@@ -10,6 +10,7 @@ package lua
 // three times within ten seconds is disabled, and the failure is logged, not raised.
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"strings"
@@ -271,6 +272,29 @@ func (r *Runtime) gnHandle() int {
 		r.gn.errs = map[int][]time.Time{}
 	}
 	return r.gn.n
+}
+
+// reportScriptError sends a package callback's error to the server as a script_error report
+// (GNext.Support.Report, 3.3.11), at most once per callback per minute (gmcp.State.ScriptError). The
+// callback is keyed by where its function is defined. Budget, timeout, memory and stop trips are the
+// host's limits, not script errors, and are not reported. Only installed packages (pkg:<id>) are.
+func (r *Runtime) reportScriptError(s *coState, fn *glua.LFunction, err error) {
+	id, ok := strings.CutPrefix(s.owner, "pkg:")
+	if !ok || r.opts.GNext == nil || r.opts.GNext.Client == nil {
+		return
+	}
+	for _, trip := range []error{ErrBudget, ErrTimeout, ErrStopped, ErrMemory, ErrClosed, errNotWaiting} {
+		if errors.Is(err, trip) {
+			return
+		}
+	}
+	key := "go"
+	if fn != nil && fn.Proto != nil {
+		key = fmt.Sprintf("%s:%d", fn.Proto.SourceName, fn.Proto.LineDefined)
+	}
+	if _, err := r.opts.GNext.Client.ScriptError(r.gnSession(s.world), id, key, r.clock.Now()); err != nil {
+		r.logf(LogError, s.owner, "gnext: script_error report: %v", err)
+	}
 }
 
 // gnFire runs a listener's callback. An error is logged by the call; three within the window

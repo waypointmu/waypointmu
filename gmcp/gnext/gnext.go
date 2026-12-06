@@ -146,6 +146,13 @@ type session struct {
 	haveEpoch bool
 }
 
+// ScriptError reports a callback's error of package pkg on session as GNext.Support.Report with the
+// script_error reason, at most once per callback per minute (gmcp.State.ScriptError). callback is the
+// realm's key for the callback. The realms call it; the error itself is logged by the realm.
+func (c *Client) ScriptError(session, pkg, callback string, now time.Time) (bool, error) {
+	return c.g.ScriptError(session, pkg, callback, now)
+}
+
 // Attach announces the GNext features on a session and claims GNext.* for it. Call it before the
 // session's GMCP is enabled, or after: gmcp sends Core.Supports.Add when it is on.
 func (c *Client) Attach(session string) error {

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 )
 
 type recSender struct{ got []string }
@@ -63,5 +64,49 @@ func TestSupportReportOmitsPackageAndRefusesBadItems(t *testing.T) {
 	}
 	if len(snd.got) != 0 {
 		t.Fatalf("bad items sent: %q", snd.got)
+	}
+}
+
+// A callback's error goes to the server as one script_error report, and a callback that keeps failing
+// is held to one report a minute: each callback has its own window, and a session that is not
+// enabled sends nothing.
+func TestScriptErrorOncePerCallbackPerMinute(t *testing.T) {
+	snd := &recSender{}
+	s := New(Options{Sender: snd})
+	if err := s.Enable("s1"); err != nil {
+		t.Fatal(err)
+	}
+	snd.got = nil
+	t0 := time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC)
+	sent := func(cb string, at time.Time) bool {
+		t.Helper()
+		ok, err := s.ScriptError("s1", "example-vitals", cb, at)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ok
+	}
+	if !sent("a.lua:3", t0) {
+		t.Fatal("the first error was not reported")
+	}
+	if sent("a.lua:3", t0.Add(30*time.Second)) {
+		t.Fatal("the same callback was reported twice within a minute")
+	}
+	if !sent("a.lua:9", t0.Add(30*time.Second)) {
+		t.Fatal("another callback was held back by the first one's window")
+	}
+	if !sent("a.lua:3", t0.Add(61*time.Second)) {
+		t.Fatal("the callback was not reported again after a minute")
+	}
+	if len(snd.got) != 3 {
+		t.Fatalf("sent %d reports: %q", len(snd.got), snd.got)
+	}
+	for _, want := range []string{"GNext.Support.Report {", `"package":"example-vitals"`, `"kind":"package"`, `"name":"example-vitals"`, `"reason":"script_error"`} {
+		if !strings.Contains(snd.got[0], want) {
+			t.Fatalf("missing %s in %s", want, snd.got[0])
+		}
+	}
+	if _, err := s.ScriptError("s2", "example-vitals", "a.lua:3", t0); !errors.Is(err, ErrNotEnabled) {
+		t.Fatalf("a session that is not enabled: %v", err)
 	}
 }

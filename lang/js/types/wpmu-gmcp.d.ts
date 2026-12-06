@@ -9,7 +9,7 @@ export type SupportKind = "widget" | "frame" | "event" | "library" | "package" |
 /** The reasons a report may give (spec 3.3.11). */
 export type SupportReason =
   | "unsupported_widget" | "unsupported_frame_type" | "unsupported_content" | "missing_library"
-  | "missing_feature" | "abi_mismatch" | "not_implemented" | "denied";
+  | "missing_feature" | "abi_mismatch" | "not_implemented" | "denied" | "script_error";
 
 /** One unsupported item. lang is for a library ("lua" or "js"). */
 export interface SupportItem {
