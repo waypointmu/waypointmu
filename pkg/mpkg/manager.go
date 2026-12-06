@@ -97,6 +97,10 @@ type Options struct {
 	// which Lua library it runs on and fetches Mudlet's with consent; EnsureLua offers it when a
 	// world needs it. nil: not asked; every Mudlet package runs on Mudlet's library when present.
 	Libraries Libraries
+	// Host is the client's profile for package.xml packages (pkg.Host, 3.3.3, 3.3.4): the languages
+	// it runs, its tokens, edition, API and features. Its Library check is set by the Manager from
+	// the installed libraries (m.host). Empty, no package.xml entry runs.
+	Host pkg.Host
 	// Registry: the WaypointMU registry for .wpk packages (defaults: pkg's).
 	RegistryURL  string
 	RegistryKeys []pkg.Key
@@ -532,9 +536,9 @@ func (m *Manager) installRepoEntry(q Request, e RepoEntry, done Done) {
 	})
 }
 
-// installBlob decides by content: a .wpk, or a Mudlet package.
+// installBlob decides by content: a package (.gnpk, .wpk or zstd), or a Mudlet package.
 func (m *Manager) installBlob(q Request, source string, b blob, done Done) {
-	if strings.HasSuffix(strings.ToLower(b.name), ".wpk") || isZstd(b.data) {
+	if pkg.IsPackageName(b.name) || isZstd(b.data) {
 		m.installWPKBlob(q, source, b, done)
 		return
 	}

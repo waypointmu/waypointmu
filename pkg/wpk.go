@@ -46,6 +46,89 @@ type WPKManifest struct {
 	// Permissions are the capabilities it may later ask for (09, 06 "Permissions"); a world
 	// package may not declare a Client one (perm.CheckManifest, 25 7.1).
 	Permissions []string `json:"permissions,omitempty"`
+
+	// The fields below are set by a package.xml archive (packagexml.go, GMCP+ 3.3); a manifest.json
+	// archive leaves them empty. package.xml populates this same model: Entry and Lang are the
+	// entry that ReadPackage selected (3.3.4), Kind is "world-package" or "extension" by scope.
+	Format            string            `json:"format,omitempty"`
+	Publisher         *Publisher        `json:"publisher,omitempty"`
+	Entries           []PackageEntry    `json:"entries,omitempty"`
+	Subscribe         []string          `json:"subscribe,omitempty"`
+	Widgets           string            `json:"widgets,omitempty"`
+	Views             []PackageView     `json:"views,omitempty"`
+	Routes            []PackageRoute    `json:"routes,omitempty"`
+	Sounds            []SoundEvent      `json:"sounds,omitempty"`
+	PermissionReasons map[string]string `json:"permission_reasons,omitempty"`
+	// EntryNotRun is why no entry runs when the package still has layouts (3.3.4: not_implemented
+	// or missing_library). Empty when an entry runs.
+	EntryNotRun string `json:"entry_not_run,omitempty"`
+	// Reports are the non-fatal problems a client shows (3.3.11), such as a sound file that is missing.
+	Reports []string `json:"reports,omitempty"`
+}
+
+// Publisher is package.xml's <publisher> (3.3.3).
+type Publisher struct {
+	Name string `json:"name,omitempty"`
+	Key  string `json:"key,omitempty"`
+}
+
+// PackageEntry is one <entry> of package.xml (3.3.4).
+type PackageEntry struct {
+	Lang      string           `json:"lang"`
+	File      string           `json:"file"`
+	Requires  []string         `json:"requires,omitempty"` // tokens: classes, colour tiers, feature sets (3.2.14)
+	Priority  int              `json:"priority"`
+	Libraries []LibraryRequire `json:"libraries,omitempty"`
+}
+
+// LibraryRequire is a <library> of an entry (3.3.10).
+type LibraryRequire struct {
+	ID       string           `json:"id"`
+	Version  string           `json:"version"` // a semver range, as written
+	Optional bool             `json:"optional,omitempty"`
+	Features []LibraryFeature `json:"features,omitempty"`
+}
+
+// LibraryFeature is a <feature> of a <library> (3.3.10, 3.2.11).
+type LibraryFeature struct {
+	Name     string `json:"name"`
+	Version  string `json:"version,omitempty"`
+	Optional bool   `json:"optional,omitempty"`
+}
+
+// PackageView is a <view> of package.xml (3.3.3): its layout alternatives and the data packages its
+// bindings read (3.2.18).
+type PackageView struct {
+	Name    string          `json:"name"`
+	Kind    string          `json:"kind,omitempty"`
+	Reads   []string        `json:"reads,omitempty"`
+	Layouts []PackageLayout `json:"layouts"`
+}
+
+// PackageLayout is a <layout> alternative of a view (3.3.3).
+type PackageLayout struct {
+	File     string   `json:"file"`
+	Audience string   `json:"audience"` // all or client
+	For      string   `json:"for,omitempty"`
+	Requires []string `json:"requires,omitempty"`
+}
+
+// PackageRoute is a <route> (3.2.18). Region is "main" when the route does not name one.
+type PackageRoute struct {
+	Kind     string `json:"kind"`
+	ID       string `json:"id,omitempty"`
+	View     string `json:"view"`
+	Region   string `json:"region"`
+	Priority int    `json:"priority"`
+}
+
+// SoundEvent is an <event> of sounds/map.xml (3.3.16). Priority and Volume are nil when not given.
+type SoundEvent struct {
+	Name     string   `json:"name"`
+	File     string   `json:"file"`
+	Priority *int     `json:"priority,omitempty"`
+	Volume   *float64 `json:"volume,omitempty"`
+	OnStop   string   `json:"on_stop,omitempty"`
 }
 
 // WPKNeeds are a manifest's needs. Lua maps a library module (mudlet-compat/abi, cairn,

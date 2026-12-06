@@ -313,7 +313,7 @@ func (m *Manager) addActivation(world string, e LibEntry, v *LibVersion, origin 
 		return nil, fmt.Errorf("%s has no version in the library", e.ID)
 	}
 	rec := &Record{Name: e.ID, Kind: e.Kind, Linked: v.Linked, Path: v.Path, Source: v.Source, Origin: nz(origin, v.Origin),
-		SHA256: v.SHA256, Version: v.Version, Signer: v.Signer, Lang: v.Lang, Entry: v.Entry, Enabled: true, Info: v.Info,
+		SHA256: v.SHA256, Version: v.Version, Signer: v.Signer, Lang: v.Lang, Entry: v.Entry, Subscribe: v.Subscribe, Enabled: true, Info: v.Info,
 		Installed: m.o.Now().UTC(), World: world, LibKey: v.Key, Scope: ScopeWorld, Trust: TrustUser}
 	switch {
 	case len(v.OriginWorlds) == 0:

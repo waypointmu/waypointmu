@@ -47,6 +47,9 @@ type Record struct {
 	Signer  string `json:"signer,omitempty"` // .wpk: the registry key that signed it
 	Lang    string `json:"lang,omitempty"`   // .wpk: lua, js or tf
 	Entry   string `json:"entry,omitempty"`  // .wpk: the file to run
+	// Subscribe is the .wpk manifest's <subscribe> list, copied from the library version at
+	// activation: the packages the package's gnext may subscribe to (LoadWPK hands it to the realm).
+	Subscribe []string `json:"subscribe,omitempty"`
 	// Enabled: the activation is active in its world (false: deactivated, its data kept).
 	Enabled bool `json:"enabled"`
 	// Info is config.lua's fields (Mudlet) or the .wpk manifest's (title, licence...).
