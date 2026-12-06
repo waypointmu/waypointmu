@@ -12,7 +12,7 @@ import (
 	"unicode/utf8"
 
 	glua "github.com/waypointmu/gopher-lua"
-	"github.com/waypointmu/gtfparser/pcre"
+	"github.com/waypointmu/go-pcre"
 	"github.com/waypointmu/waypointmu/lang/lua"
 	"github.com/waypointmu/waypointmu/pkg/itemtree"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"

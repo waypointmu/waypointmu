@@ -147,14 +147,14 @@ Route of a game line: Game (telnet bytes) -> net (ANSI -> spans) -> Session (per
 Order:
 1. One Client API in Go: triggers, GMCP, files, store, timers, events, UI tree.
 2. TF onto it: lang/tf built from gtf's internal/client (R1); tfengine.Host deleted, only features gtf lacks are ported.
-3. Lua onto it: pkg/lua's squat.* API (becoming `wpmu.*`), its triggers switched from Go RE2 to gtfparser/pcre.
+3. Lua onto it: pkg/lua's squat.* API (becoming `wpmu.*`), its triggers switched from Go RE2 to go-pcre.
 4. Then QuickJS: third binding; nothing in the core changes.
 
 Modules the Lua side needs:
 
 | Module | Provided by |
 |---|---|
-| rex_pcre2 | gtfparser/pcre; add gsub, gmatch, split and two flags |
+| rex_pcre2 | go-pcre; add gsub, gmatch, split and two flags |
 | io, os files, lfs | our permission-checked file layer: Mudlet packages share a writable `/profile` per world plus read-only resources; native packages get private folders |
 | yajl, gmcp | bindings on the engine's GMCP layer |
 | utf8 | small Go module |
@@ -261,7 +261,7 @@ Mudlet has 798 global Lua functions in one shared state per profile. A recount o
 
 | Area | Have | Missing |
 |---|---|---|
-| Regex | gtfparser/pcre covers every pattern in the samples | rex_pcre2 wrapper; Lua triggers still on RE2 |
+| Regex | go-pcre covers every pattern in the samples | rex_pcre2 wrapper; Lua triggers still on RE2 |
 | Triggers | priorities, fall-through, one-shot, gags, partial hilites, hooks | chains, filters, multi-line, colour, named groups, `matches` |
 | Text | span model | `selectString`/`replace` cursor |
 | GMCP | parsing | merged `gmcp` table, events, `sendGMCP` |
@@ -339,7 +339,7 @@ Every format we define uses zstd (R2, pure Go via klauspost/compress, no cgo): p
 
 ### Regex extras
 
-PCRE2 verbs ((*SKIP), (*PRUNE), (*COMMIT), (*ACCEPT), (*THEN)) and callouts fit gtfparser/pcre's backtracking engine. No sample package needs them yet; they need a gtfparser release.
+PCRE2 verbs ((*SKIP), (*PRUNE), (*COMMIT), (*ACCEPT), (*THEN)) and callouts fit go-pcre's backtracking engine. No sample package needs them yet; they need a gtfparser release.
 
 ## Decisions
 

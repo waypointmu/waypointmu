@@ -23,6 +23,6 @@
 //
 // # Patterns
 //
-// Trigger, alias and wpmu.regex patterns use PCRE2 syntax (gtfparser/pcre), as Mudlet's do:
+// Trigger, alias and wpmu.regex patterns use PCRE2 syntax (go-pcre), as Mudlet's do:
 // backreferences and lookaround work.
 package lua

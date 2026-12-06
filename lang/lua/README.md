@@ -17,7 +17,7 @@ wpmu yet (a later step does that, after sessions and the trigger dispatch exist 
   their own environment inside it.
 - **Limits.** Wall-clock limits come from `core.Watchdog` per kind of call (`Options.Limits`,
   default `core.DefaultLimits`); the instruction budget (now 50 M) and heap ceiling stay.
-- **PCRE.** Trigger, alias and `wpmu.regex` patterns use gtfparser/pcre instead of Go's RE2:
+- **PCRE.** Trigger, alias and `wpmu.regex` patterns use go-pcre instead of Go's RE2:
   backreferences and lookaround work.
 - **Names.** The global is `wpmu`; `squat` is a **deprecated** alias of the same table so
   squatClient scripts keep working. It will be removed in a later release.

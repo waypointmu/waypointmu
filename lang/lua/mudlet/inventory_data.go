@@ -19,7 +19,7 @@ var inventory = []fn{
 	{"setFgColor", "UI", phase1, "proto.Span Fg on the console model -> LineEdit.Spans / Host.Echo"},
 	{"tempTimer", "MudletObjects", phase1, "lua.World.Schedule (core.Loop.After)"},
 	{"tempTrigger", "MudletObjects", phase1, "Mudlet temp trigger list in the Lua stage (trigger.Registry Lua Matcher)"},
-	{"tempRegexTrigger", "MudletObjects", phase1, "same, PCRE (gtfparser/pcre)"},
+	{"tempRegexTrigger", "MudletObjects", phase1, "same, PCRE (go-pcre)"},
 	{"closeMudlet", "core", never, "quits the whole application: not a script's call"},
 	{"loadWindowLayout", "UI", phase2, "user windows' places in <data>/mudlet/<world>/window-layout.json (layout.go)"},
 	{"saveWindowLayout", "UI", phase2, "user windows' places in <data>/mudlet/<world>/window-layout.json (layout.go)"},

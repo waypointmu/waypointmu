@@ -1896,7 +1896,7 @@ It replaces gtf's `internal/archtest` for the code that moves, in the same style
 | sCD pkg/engine cmcp*.go | not ported | replaced by the built-in cmcp-0.2 extension (ext/cmcp-0.2, TypeScript in QuickJS); no CMCP client logic is written or merged in Go |
 | sCD pkg/engine squatter*.go, remote.go | swp, head | tfsquatter.go deleted |
 | sCD pkg/engine host_tf.go, pkg/tfengine/\* | retired; listed features ported | tfengine.Host deleted; only what gtf lacks is ported to lang/tf: the multi-session event bus for GUI heads, /log in the logs directory, /version wording |
-| sCD pkg/engine host_lua.go, layoutlua.go, pkg/lua/\* | lang/lua | mutex and ExecInCallback removed; budgets kept; triggers move to gtfparser/pcre |
+| sCD pkg/engine host_lua.go, layoutlua.go, pkg/lua/\* | lang/lua | mutex and ExecInCallback removed; budgets kept; triggers move to go-pcre |
 | sCD pkg/telnet, conn, msdp, ansi, tlsmigrate | net | gtf internal/net is the base |
 | sCD pkg/wire, proto, auth, scrollback, tlsutil | swp | gtf copies are newer: merge into them |
 | sCD cmd/squatterd, cmd/tf-squatterd, internal/tfbridge | deleted | wpmu --headless replaces them |
