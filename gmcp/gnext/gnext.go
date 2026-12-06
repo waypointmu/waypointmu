@@ -1,0 +1,380 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Package gnext is the GNext protocol core of GMCP+ (SPEC.2.PROTOCOL.md sections 2.2 to 2.4): the
+// handshake, subscriptions and sessions, data with merge patches and optional integrity, events,
+// Player.Place as a data package, and commands.
+//
+// A Client runs on one gmcp.State. Attach announces the GNext features and claims the GNext.*
+// namespace for a session; each subscribed data package is claimed for that session as it is
+// subscribed, so messages reach the Client through gmcp.State.Feed with no change to the gmcp
+// routing. Claims are per session, so CMCP worlds keep their own routing.
+//
+// The Client holds no locks and does no I/O of its own. Every method runs on the engine loop. Tick
+// must be called from the loop: it sends the resyncs that the one-per-second rule deferred, and it
+// expires commands that got no reply within the timeout.
+package gnext
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/waypointmu/waypointmu/core"
+	"github.com/waypointmu/waypointmu/gmcp"
+)
+
+// Edition is the GNext edition this client speaks (SPEC.2 section 2.2.2).
+const Edition = 1
+
+// Wire constants.
+const (
+	DefaultMaxBody    = 16384 // the body size when none is announced (SPEC.2 section 2.1.2)
+	MinRateMS         = 100   // rate_ms bounds (SPEC.2 section 2.3.1)
+	MaxRateMS         = 60000
+	ResyncInterval    = time.Second // one resync per package per second (SPEC.2 section 2.3.2)
+	DefaultCmdTimeout = 10 * time.Second
+
+	maxSafeInt = 1<<53 - 1 // q must stay below 2^53 (SPEC.2 section 2.3.2.1)
+	maxEpoch   = 1<<21 - 1 // epoch must be below 2^21
+	maxSeq     = 1<<32 - 1 // seq runs from 1 to 2^32 - 1
+	maxCmdID   = 1<<32 - 1 // command ids are 1 to 4 294 967 295 (SPEC.2 section 2.4.1)
+
+	// PlacePkg is the data package that carries the player's places (SPEC.2 section 2.3.5).
+	PlacePkg = "Player.Place"
+
+	claimRoot = "GNext"
+	owner     = "gnext"
+)
+
+// Code is a protocol reason code from SPEC.2 Appendix D. Local refusals use the same codes as the
+// server, so a caller handles one set of errors.
+type Code string
+
+// Error implements error.
+func (c Code) Error() string { return string(c) }
+
+// Codes refused locally before anything is sent, or sent back by the server in GNext.Subscribed or
+// GNext.Cmd.Reply.
+const (
+	CodeNotSubscribable Code = "not_subscribable"
+	CodeTooManySubs     Code = "too_many_subs"
+	CodeNoSuchPackage   Code = "no_such_package"
+	CodeUnknownCmd      Code = "unknown_cmd"
+	CodeBadArgs         Code = "bad_args"
+)
+
+// Errors that are not protocol codes.
+var (
+	ErrNotAttached  = errors.New("gnext: session is not attached")
+	ErrNotWelcomed  = errors.New("gnext: no GNext.Core.Welcome on this session yet")
+	ErrBadPackage   = errors.New("gnext: bad package name")
+	ErrBadRate      = errors.New("gnext: rate_ms must be from 100 to 60000")
+	ErrBadArgs      = errors.New("gnext: subscription args are not valid JSON")
+	ErrNeedsLayout  = errors.New("gnext: Player.Place needs GNext.Layout, which this client did not advertise")
+	ErrTooLarge     = errors.New("gnext: body is larger than the server's max_body")
+	ErrBadClass     = errors.New("gnext: unknown presentation class")
+	ErrBadTextMode  = errors.New("gnext: text must be auto or none")
+	ErrTimeout      = errors.New("gnext: no reply to the command before the timeout")
+	ErrSessionReset = errors.New("gnext: the session ended before the reply")
+)
+
+// Options configure a Client.
+type Options struct {
+	Clock      core.Clock // nil: core.RealClock{}
+	Classes    []string   // presentation classes sent in GNext.Core.Client (default ["text"])
+	Widgets    []string   // optional widgets the client implements (core widgets are never listed)
+	MaxBody    int        // announced in GNext.Core.Client when not the default; 0 means the default
+	Layout     bool       // advertise GNext.Layout 1; Player.Place needs it (SPEC.2 section 2.3.5 rule 6)
+	Integrity  bool       // advertise GNext.Integrity 1 (SPEC.2 section 2.3.2.1)
+	CmdTimeout time.Duration
+	// Show receives every notice, and every event no listener takes. The client must show notices
+	// even without a layout (SPEC.2 section 2.3.4).
+	Show func(session string, ev Event)
+	// OnError receives inbound messages the client dropped as malformed, and local faults.
+	OnError func(session string, err error)
+}
+
+// Client is the GNext protocol state of every session on one gmcp.State.
+type Client struct {
+	g        *gmcp.State
+	o        Options
+	sess     map[string]*session
+	nextHook uint64
+}
+
+// New returns a Client on g. It announces nothing and claims nothing until Attach.
+func New(g *gmcp.State, o Options) *Client {
+	if o.Clock == nil {
+		o.Clock = core.RealClock{}
+	}
+	if len(o.Classes) == 0 {
+		o.Classes = []string{"text"}
+	}
+	if o.CmdTimeout <= 0 {
+		o.CmdTimeout = DefaultCmdTimeout
+	}
+	return &Client{g: g, o: o, sess: map[string]*session{}}
+}
+
+// hook is one registered listener; id lets its cancel function find it.
+type hook[T any] struct {
+	id uint64
+	fn func(T)
+}
+
+// session is the GNext state of one connection (SPEC.2 section 2.3.1: a session owns its subscriptions).
+type session struct {
+	features []string
+	release  func() // the GNext.* claim; nil until Attach
+
+	welcome *Welcome
+	active  map[string]SubEntry // the set the last GNext.Subscribed confirmed
+	pending map[string]bool     // requested, not yet answered
+	wanted  map[string]SubReq   // what the player's code asked for; restored on a fresh session
+	claims  map[string]func()   // per-package claims, by package name
+	docs    map[string]*doc
+
+	evs    map[string][]hook[Event] // by event type; "" listens to all
+	data   map[string][]hook[any]   // by package
+	subFns []hook[[]SubEntry]
+
+	cmds      map[uint32]*pendingCmd
+	nextID    uint32
+	epoch     uint64 // the epoch of the last integrity message applied on this session
+	haveEpoch bool
+}
+
+// Attach announces the GNext features on a session and claims GNext.* for it. Call it before the
+// session's GMCP is enabled, or after: gmcp sends Core.Supports.Add when it is on.
+func (c *Client) Attach(session string) error {
+	s := c.get(session)
+	if s.release != nil {
+		return nil
+	}
+	for _, cl := range c.o.Classes {
+		if !slices.Contains([]string{"graphical", "cell", "text"}, cl) {
+			return fmt.Errorf("%w: %q", ErrBadClass, cl)
+		}
+	}
+	feats := []string{"GNext.Core 1", "GNext.Cmd 1", "GNext.Subscribe 1"}
+	if c.o.Layout {
+		feats = append(feats, "GNext.Layout 1")
+	}
+	if c.o.Integrity {
+		feats = append(feats, "GNext.Integrity 1")
+	}
+	if err := c.g.AddSupportsAs(session, owner, feats...); err != nil {
+		return err
+	}
+	rel, err := c.g.ClaimSession(session, claimRoot, func(m gmcp.Message) { c.dispatch(session, m) })
+	if err != nil {
+		_ = c.g.RemoveSupportsAs(session, owner, feats...)
+		return err
+	}
+	s.features, s.release = feats, rel
+	return nil
+}
+
+// Detach ends the GNext state of a session: it ends the session (Reset), releases its claims and
+// withdraws the features. Listeners and wanted subscriptions go with it.
+func (c *Client) Detach(session string) {
+	s := c.sess[session]
+	if s == nil {
+		return
+	}
+	c.Reset(session)
+	if s.release != nil {
+		s.release()
+		_ = c.g.RemoveSupportsAs(session, owner, s.features...)
+	}
+	delete(c.sess, session)
+}
+
+// Reset ends the current session on a connection that went away: pending commands fail with
+// ErrSessionReset, the subscriptions, documents and claims of the session are dropped, and the
+// welcome is forgotten. The wanted subscriptions and the listeners are kept, so the next
+// GNext.Core.Welcome on this session sends the wanted subscriptions again. The engine calls it when
+// GMCP goes off for the session.
+func (c *Client) Reset(session string) {
+	s := c.sess[session]
+	if s == nil {
+		return
+	}
+	ids := sortedIDs(s.cmds)
+	failed := make([]*pendingCmd, 0, len(ids))
+	for _, id := range ids {
+		failed = append(failed, s.cmds[id])
+	}
+	for pkg := range s.claims {
+		s.unclaim(pkg)
+	}
+	s.cmds = map[uint32]*pendingCmd{}
+	s.welcome = nil
+	s.active = map[string]SubEntry{}
+	s.pending = map[string]bool{}
+	s.docs = map[string]*doc{}
+	s.epoch, s.haveEpoch = 0, false
+	for _, p := range failed {
+		p.done(Reply{}, ErrSessionReset)
+	}
+}
+
+// Tick runs the loop's timed work: resyncs owed to the one-per-second rule are sent once the
+// window has passed, and commands past their timeout fail with ErrTimeout.
+func (c *Client) Tick() {
+	now := c.o.Clock.Now()
+	for _, name := range sortedKeys(c.sess) {
+		s := c.sess[name]
+		for _, pkg := range sortedKeys(s.docs) {
+			if d := s.docs[pkg]; d.pending && now.Sub(d.lastReq) >= ResyncInterval {
+				c.sendResync(name, s, pkg, d)
+			}
+		}
+		var expired []*pendingCmd
+		for _, id := range sortedIDs(s.cmds) {
+			if p := s.cmds[id]; !now.Before(p.deadline) {
+				expired = append(expired, p)
+				delete(s.cmds, id)
+			}
+		}
+		for _, p := range expired {
+			p.done(Reply{}, ErrTimeout)
+		}
+	}
+}
+
+// Welcome returns the welcome of a session, when one has arrived.
+func (c *Client) Welcome(session string) (Welcome, bool) {
+	s := c.sess[session]
+	if s == nil || s.welcome == nil {
+		return Welcome{}, false
+	}
+	return *s.welcome, true
+}
+
+// get returns the state of a session, creating it.
+func (c *Client) get(name string) *session {
+	s := c.sess[name]
+	if s == nil {
+		s = &session{
+			active:  map[string]SubEntry{},
+			pending: map[string]bool{},
+			wanted:  map[string]SubReq{},
+			claims:  map[string]func(){},
+			docs:    map[string]*doc{},
+			evs:     map[string][]hook[Event]{},
+			data:    map[string][]hook[any]{},
+			cmds:    map[uint32]*pendingCmd{},
+		}
+		c.sess[name] = s
+	}
+	return s
+}
+
+// live returns the state of an attached session.
+func (c *Client) live(name string) (*session, error) {
+	s := c.sess[name]
+	if s == nil || s.release == nil {
+		return nil, ErrNotAttached
+	}
+	return s, nil
+}
+
+// dispatch routes one message of an attached session.
+func (c *Client) dispatch(session string, m gmcp.Message) {
+	s := c.sess[session]
+	if s == nil {
+		return
+	}
+	if len(m.Package) > len(claimRoot) && strings.EqualFold(m.Package[:len(claimRoot)+1], claimRoot+".") {
+		c.gnextMessage(session, s, m)
+		return
+	}
+	c.dataMessage(session, s, m.Package, m.Data)
+}
+
+func (c *Client) gnextMessage(session string, s *session, m gmcp.Message) {
+	switch strings.ToLower(m.Package) {
+	case "gnext.core.welcome":
+		c.onWelcome(session, s, m.Data)
+	case "gnext.subscribed":
+		c.onSubscribed(session, s, m.Data)
+	case "gnext.event":
+		c.onEvent(session, s, m.Data)
+	case "gnext.cmd.reply":
+		c.onReply(session, s, m.Data)
+	default:
+		// Unknown GNext messages are ignored, as GMCP requires of unknown packages (SPEC.2 section 2.5.3).
+	}
+}
+
+// fail reports a dropped message or a local fault to OnError.
+func (c *Client) fail(session string, err error) {
+	if c.o.OnError != nil {
+		c.o.OnError(session, err)
+	}
+}
+
+// sendJSON encodes v and sends it as pkg, after checking it against the server's max_body.
+func (c *Client) sendJSON(session string, s *session, pkg string, v any) error {
+	b, err := marshal(v)
+	if err != nil {
+		return err
+	}
+	if s.welcome != nil && s.welcome.Limits.MaxBody != nil && len(b) > *s.welcome.Limits.MaxBody {
+		return ErrTooLarge
+	}
+	return c.g.Send(session, pkg, b)
+}
+
+// claim routes one data package of a session to dispatch.
+func (c *Client) claim(session string, s *session, pkg string) error {
+	if _, ok := s.claims[pkg]; ok {
+		return nil
+	}
+	rel, err := c.g.ClaimSession(session, pkg, func(m gmcp.Message) { c.dispatch(session, m) })
+	if err != nil {
+		return err
+	}
+	s.claims[pkg] = rel
+	return nil
+}
+
+// unclaim releases the claim of one data package, and drops its document.
+func (s *session) unclaim(pkg string) {
+	if rel, ok := s.claims[pkg]; ok {
+		rel()
+		delete(s.claims, pkg)
+	}
+	delete(s.docs, pkg)
+}
+
+// addHook appends a listener and returns its id.
+func (c *Client) addHook() uint64 {
+	c.nextHook++
+	return c.nextHook
+}
+
+func removeHook[T any](list []hook[T], id uint64) []hook[T] {
+	return slices.DeleteFunc(list, func(h hook[T]) bool { return h.id == id })
+}
+
+func sortedKeys[V any](m map[string]V) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	slices.Sort(out)
+	return out
+}
+
+func sortedIDs(m map[uint32]*pendingCmd) []uint32 {
+	out := make([]uint32, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	slices.Sort(out)
+	return out
+}

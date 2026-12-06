@@ -12,6 +12,7 @@ import (
 
 	"github.com/waypointmu/waypointmu/core"
 	"github.com/waypointmu/waypointmu/gmcp"
+	"github.com/waypointmu/waypointmu/gmcp/gnext"
 	"github.com/waypointmu/waypointmu/line"
 	"github.com/waypointmu/waypointmu/net"
 	"github.com/waypointmu/waypointmu/net/telnet"
@@ -73,7 +74,13 @@ type Options struct {
 	// before OnEvent sees the message, the option turning on sends Core.Hello and Core.Supports.Set
 	// through it, and the Manager becomes its Sender. Sessions are keyed by session ID.
 	GMCP *gmcp.State
+	// GNext configures the GNext protocol client that runs on GMCP (gmcp/gnext). It is used only
+	// when GMCP is set.
+	GNext gnext.Options
 }
+
+// gnextTick is how often the loop drives the GNext timers (resyncs and command timeouts).
+const gnextTick = 250 * time.Millisecond
 
 // Manager owns every session. It is loop-owned: call its methods on the loop.
 type Manager struct {
@@ -89,6 +96,10 @@ type Manager struct {
 	fg      *Session
 	closed  bool
 	nextSrc atomic.Uint32
+
+	gnext     *GNext // one per GMCP state; nil without GMCP
+	gnextTick core.TimerID
+	wanted    map[string]map[string]gnext.SubReq // by world: the GNext packages the client asked for
 }
 
 // NewManager returns a manager whose sessions dial with dial.
@@ -99,13 +110,20 @@ func NewManager(l *core.Loop, dial DialFunc, o Options) *Manager {
 	if o.SendQueueCap <= 0 {
 		o.SendQueueCap = 1024
 	}
-	m := &Manager{l: l, dial: dial, o: o, done: make(chan struct{}), byID: map[ID]*Session{}, byWorld: map[string]*Session{}}
+	m := &Manager{l: l, dial: dial, o: o, done: make(chan struct{}), byID: map[ID]*Session{}, byWorld: map[string]*Session{},
+		wanted: map[string]map[string]gnext.SubReq{}}
 	m.nextSrc.Store(1 << 20) // away from the small source numbers callers use
 	if o.GMCP != nil {
 		o.GMCP.SetSender(m)
+		m.gnext = &GNext{Client: gnext.New(o.GMCP, o.GNext), m: m}
+		m.gnextTick = l.Every(gnextTick, m.gnext.Tick)
 	}
 	return m
 }
+
+// GNext returns the GNext client of the manager's GMCP layer, or nil when the manager has no GMCP.
+// Its Subscribe and Unsubscribe record the wanted set of the session's world (gnext.go).
+func (m *Manager) GNext() *GNext { return m.gnext }
 
 // ErrExists is returned by Connect when the world already has a live session.
 var ErrExists = errors.New("session: world already connected")
@@ -203,6 +221,10 @@ func (m *Manager) Rename(world, newName string) error {
 		return ErrExists
 	}
 	delete(m.byWorld, newName)
+	if set, ok := m.wanted[world]; ok { // the GNext wanted set follows the world
+		delete(m.wanted, world)
+		m.wanted[newName] = set
+	}
 	for _, s := range m.order {
 		if s.world == world {
 			s.world = newName
@@ -222,6 +244,9 @@ func (m *Manager) Forget(id ID) {
 		return
 	}
 	delete(m.byID, id)
+	if m.gnext != nil {
+		m.gnext.Detach(string(id)) // a no-op when the session already ended
+	}
 	if m.o.GMCP != nil {
 		m.o.GMCP.Drop(string(id))
 	}
@@ -245,6 +270,9 @@ func (m *Manager) Close() {
 		return
 	}
 	m.closed = true
+	if m.gnext != nil {
+		m.l.Stop(m.gnextTick)
+	}
 	for _, s := range m.order {
 		s.Disconnect("client closed")
 	}
@@ -264,9 +292,10 @@ type Session struct {
 	w      *Writer
 	cancel context.CancelFunc
 
-	charset string        // chosen with SetCharset (kept for the next connection)
-	loop    *net.Loopback // what Feed parses with while offline
-	capt    *Capturer     // quiet reads (capture.go), made on first use
+	welcomed bool          // the GNext welcome of this session has been seen (restoreGNext)
+	charset  string        // chosen with SetCharset (kept for the next connection)
+	loop     *net.Loopback // what Feed parses with while offline
+	capt     *Capturer     // quiet reads (capture.go), made on first use
 }
 
 // Captures is the session's capture machinery: its line pipeline calls Offer for every complete
@@ -321,6 +350,10 @@ func (s *Session) setState(st State, reason string) {
 
 func (s *Session) attach(c Conn) {
 	s.conn = c
+	if gn := s.m.gnext; gn != nil {
+		// Refusals by the server leave the wanted set (gnext.go); the listener ends with the session state.
+		gn.OnSubscribed(string(s.id), func(subs []gnext.SubEntry) { s.m.forgetRefused(s.world, subs) })
+	}
 	if cc, ok := c.(charsetConn); ok && s.charset != "" {
 		_ = cc.SetCharset(s.charset) // the charset chosen while offline carries over
 	}
@@ -343,6 +376,9 @@ func (s *Session) deliver(batch []net.Event) {
 			}
 			if g := s.m.o.GMCP; g != nil {
 				g.Disable(string(s.id))
+				if s.m.gnext != nil {
+					s.m.gnext.Detach(string(s.id)) // the session ends: its GNext state goes with it
+				}
 			}
 			if s.m.o.OnEvent != nil {
 				s.m.o.OnEvent(s, ev)
@@ -372,8 +408,17 @@ func (s *Session) gmcpEvent(ev net.Event) {
 			return
 		}
 		if e.On {
+			if gn := s.m.gnext; gn != nil {
+				// Attach before Enable, so the first Core.Supports.Set carries the GNext features.
+				// It fails only on a bad presentation class (a configuration fault) or a GNext.*
+				// claim the session already holds, neither of which a connection can recover from.
+				_ = gn.Attach(id)
+			}
 			_ = g.Enable(id)
 		} else {
+			if gn := s.m.gnext; gn != nil {
+				gn.Reset(id) // GMCP off: the subscriptions end, the session stays attached
+			}
 			g.Disable(id)
 		}
 	case net.Message:
@@ -385,6 +430,7 @@ func (s *Session) gmcpEvent(ev net.Event) {
 			p += " " + e.Raw
 		}
 		_, _ = g.Feed(id, []byte(p)) // a body that does not decode keeps the old value
+		s.restoreGNext()
 	}
 }
 
