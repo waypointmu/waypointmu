@@ -198,6 +198,7 @@ func (e *Elements) node(el *Element, box string) *ui.Node {
 	e.applyStates(el, n)
 	bindNode(el, n)
 	n.Layout = e.layoutOf(el, box)
+	e.drawnInto(el, n)
 	if el.spec.Container {
 		if el.spec.Box != "" {
 			n.Layout.Dir = el.spec.Box
