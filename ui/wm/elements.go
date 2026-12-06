@@ -48,6 +48,11 @@ type Element struct {
 	binds  map[string]string
 	last   map[string]ui.Value
 	states map[string]bool // the element states that hold (elstate.go)
+	// anims are the element's running animations, and drawn holds the values they draw over its
+	// data (anim.go): the animatable properties by drawn name, and "effect" for an effect.
+	anims  []*Anim
+	drawn  map[string]ui.Value
+	effect *Anim // the effect drawn on the element (one at a time)
 }
 
 // ElementEvent is what subscribers hear: an element's own event (click, submit, select, menu
@@ -87,6 +92,12 @@ type Elements struct {
 	saveFor   map[ui.Owner]bool // owners whose autoSave elements changed since the last render
 	providers map[string]Provider
 	shown     map[string]bool // last visibility seen per element, for show and hide events
+	// animation (anim.go): the live animations by handle id, the handle counter, the engine's
+	// clock and whether a frame is armed
+	anims          map[int]*Anim
+	animSeq        int
+	animClock      AnimClock
+	animFrameArmed bool
 }
 
 // Elements returns the world's element registry, made on first use.
@@ -270,6 +281,9 @@ func sortedKeys[V any](m map[string]V) []string {
 
 // apply writes checked props and raises one change event for those that changed.
 func (e *Elements) apply(el *Element, props map[string]ui.Value, by ui.Owner) {
+	for pn := range props {
+		e.dataWins(el, pn) // a data write gives way to any drawn animation of the property at once
+	}
 	var changed []string
 	for pn, v := range props {
 		old, had := el.Props[pn]
@@ -374,6 +388,9 @@ func (e *Elements) remove(el *Element) {
 		if c := e.els[k]; c != nil {
 			e.remove(c)
 		}
+	}
+	for _, a := range slices.Clone(el.anims) {
+		e.retire(a) // an element's animations end with it
 	}
 	e.emit(ElementEvent{Name: "delete", Element: el.Name, Kind: el.Kind})
 	delete(e.els, el.Name)

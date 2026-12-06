@@ -1,4 +1,4 @@
-api 17
+api 18
 sync clipboard.set(text)
 sync cmcp.close(reason)
 async cmcp.cmd(verb, args, opts)
@@ -117,6 +117,12 @@ sync timer.every(ms, fn)
 sync triggers.add(spec)
 sync triggers.enable(handle, on)
 sync triggers.remove(handle)
+sync ui._raw.anim.done(id, fn)
+sync ui._raw.anim.effect(target, name, opts)
+sync ui._raw.anim.pause(id)
+sync ui._raw.anim.resume(id)
+sync ui._raw.anim.stop(id, opts)
+sync ui._raw.anim.tween(target, to, opts)
 sync ui._raw.bind(tree, node, prop, path)
 sync ui._raw.callback(fn)
 sync ui._raw.catalogue()

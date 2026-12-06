@@ -14,7 +14,8 @@ func init() {
 		p("variants", O), // per-head overrides: {tui: {...}, reader: {...}, narrow: {...}, gui: {...}}
 		p("role", S),     // accessibility role
 		p("enabled", B),
-		p("anim", O), // renderer-run transitions: {prop: {to, ms, ease}}
+		p("anim", O),  // renderer-run transitions: {prop: {to, ms, ease}}
+		p("drawn", O), // an animated element's drawn values (ui/wm/anim.go): {opacity, scale, ..., effect: {name, phase, level, static}}
 		// the element's right-click menu (docs/design/16-standard-library.md 4.1): items
 		// {label, id, items, enabled, checked}; a pick raises "menu" with the item's id
 		p("menu", L),
