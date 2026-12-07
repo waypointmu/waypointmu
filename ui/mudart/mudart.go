@@ -33,9 +33,12 @@ const (
 	MaxAnimated   = 256  // moving layers in one frame; the others show the last key
 	MaxStates     = 256
 	MaxFonts      = 16
-	maxTags       = 64
-	maxPath       = 64 << 10 // clip and hit path data
-	maxTime       = 3600000  // milliseconds
+	// What a script defines while it runs (State.Define): fewer and shorter than a file's.
+	MaxDefined     = 64
+	MaxDefinedKeys = 256
+	maxTags        = 64
+	maxPath        = 64 << 10 // clip and hit path data
+	maxTime        = 3600000  // milliseconds
 )
 
 type layer struct {
@@ -80,6 +83,7 @@ type animation struct {
 	keys                   [][]any // [milliseconds, value]
 	repeat                 bool
 	start                  string // "script", "load" or "click"
+	rests                  bool   // some key has no value: the slot's value without this animation
 }
 
 // Font is a font the drawing ships.
@@ -102,6 +106,10 @@ type State struct {
 	// being listed, until {id, stop = true}; one whose start is "click" only once it is listed (a
 	// Hit says which to start).
 	Animations any `json:"animations"`
+	// Define are animations a script made while it runs, in the form of the file's own; one with
+	// the id of a declared one takes its place. A key of only a time ([ms]) stands for the value
+	// the slot has without the animation, so that a tween starts from where the part is.
+	Define any `json:"define"`
 	// Animates: the front end can animate, so an unlisted "load" animation is played, not only
 	// shown at its last key.
 	Animates bool `json:"-"`
@@ -320,7 +328,12 @@ func (d *Doc) readStates(v any) {
 	}
 }
 
-func (d *Doc) readAnimations(v any) {
+func (d *Doc) readAnimations(v any) { d.anims = parseAnimations(v, MaxAnimations, MaxKeys, false) }
+
+// parseAnimations reads a list of animations leniently, at most count of them with keys each.
+// rests allows keys of only a time.
+func parseAnimations(v any, count, keys int, rests bool) []*animation {
+	var out []*animation
 	list, _ := v.([]any)
 	for _, it := range list {
 		a := object(it)
@@ -329,42 +342,54 @@ func (d *Doc) readAnimations(v any) {
 		if x.start != "load" && x.start != "click" {
 			x.start = "script"
 		}
-		keys, _ := a["keys"].([]any)
+		in, _ := a["keys"].([]any)
 		last := 0.0
-		for _, k := range keys {
+		for _, k := range in {
 			pair, _ := k.([]any)
-			if len(pair) != 2 {
+			if len(pair) != 2 && !(rests && len(pair) == 1) {
 				continue
 			}
 			at, ok := pair[0].(float64)
-			switch pair[1].(type) {
-			case string, float64, bool:
-			default:
-				ok = false
+			var value any
+			if len(pair) == 2 {
+				switch pair[1].(type) {
+				case string, float64, bool:
+					value = pair[1]
+				default:
+					ok = false
+				}
 			}
-			if !ok || at < last || at > maxTime || len(x.keys) >= MaxKeys {
+			if !ok || at < last || at > maxTime || len(x.keys) >= keys {
 				continue
 			}
 			last = at
-			x.keys = append(x.keys, []any{at, pair[1]})
+			x.rests = x.rests || value == nil
+			x.keys = append(x.keys, []any{at, value})
 		}
-		if x.id == "" || x.target == "" || !slotName.MatchString(x.slot) || len(x.keys) < 1 || len(x.ease) > 64 || d.animation(x.id) != nil {
+		if x.id == "" || len(x.id) > 256 || x.target == "" || !slotName.MatchString(x.slot) || len(x.keys) < 1 || len(x.ease) > 64 ||
+			slices.ContainsFunc(out, func(o *animation) bool { return o.id == x.id }) {
 			continue
 		}
-		if len(d.anims) >= MaxAnimations {
+		if len(out) >= count {
 			break
 		}
-		d.anims = append(d.anims, x)
+		out = append(out, x)
 	}
+	return out
 }
 
-func (d *Doc) animation(id string) *animation {
+// with are the animations of a frame: the script's own, then the file's that none of them names.
+func (d *Doc) with(define any) []*animation {
+	own := parseAnimations(define, MaxDefined, MaxDefinedKeys, true)
+	if len(own) == 0 {
+		return d.anims
+	}
 	for _, a := range d.anims {
-		if a.id == id {
-			return a
+		if !slices.ContainsFunc(own, func(o *animation) bool { return o.id == a.id }) {
+			own = append(own, a)
 		}
 	}
-	return nil
+	return own
 }
 
 // Fonts are the fonts the drawing ships.
@@ -388,6 +413,7 @@ type Info struct {
 	Tags       []string    `json:"tags"`
 	States     []string    `json:"states"`
 	Animations []Animation `json:"animations"`
+	Define     bool        `json:"define"` // a frame takes the script's own animations (State.Define)
 	Fonts      []Font      `json:"fonts"`
 	Cells      []string    `json:"cells,omitempty"` // the sizes of its character art, "<cols>x<rows>"
 }
@@ -418,7 +444,7 @@ func (d *Doc) Info() Info {
 		states[k] = nil
 	}
 	out := Info{ViewBox: d.viewBox, IDs: sortedKeys(ids), Tags: sortedKeys(tags), States: sortedKeys(states),
-		Animations: []Animation{}, Fonts: append([]Font{}, d.fonts...), Cells: d.cellSizes()}
+		Animations: []Animation{}, Define: true, Fonts: append([]Font{}, d.fonts...), Cells: d.cellSizes()}
 	for _, a := range d.anims {
 		d, _ := a.keys[len(a.keys)-1][0].(float64)
 		out.Animations = append(out.Animations, Animation{a.id, a.target, a.slot, d, a.repeat, a.start})
@@ -540,7 +566,57 @@ func (s *scene) tracks(l *layer) map[string]running {
 			}
 		}
 	}
+	for slot, r := range out {
+		if r.a.rests {
+			r.a = s.resting(l, r.a)
+			out[slot] = r
+		}
+	}
 	return out
+}
+
+// resting is a with its keys of only a time given the value the layer's slot has without any
+// animation.
+func (s *scene) resting(l *layer, a *animation) *animation {
+	still := *s
+	still.running = nil
+	values, _ := still.values(l, false)
+	rest, ok := values[a.slot]
+	if !ok {
+		switch a.slot {
+		case "x", "y", "rotate", "skewX", "skewY":
+			rest = 0.0
+		case "scale", "scaleX", "scaleY", "opacity":
+			rest = 1.0
+		case "visible":
+			rest = l.visible
+		default: // nothing to start from: the first value there is
+			for _, k := range a.keys {
+				if k[1] != nil {
+					rest = k[1]
+					break
+				}
+			}
+		}
+	}
+	out := *a
+	out.rests, out.keys = false, make([][]any, len(a.keys))
+	// numbers move from a number, also where the slot was written as text
+	for _, k := range a.keys {
+		if _, ok := k[1].(float64); ok {
+			if n := number(rest, math.NaN()); !math.IsNaN(n) {
+				rest = n
+			}
+			break
+		}
+	}
+	for i, k := range a.keys {
+		out.keys[i] = k
+		if k[1] == nil {
+			out.keys[i] = []any{k[0], rest}
+		}
+	}
+	return &out
 }
 
 // values are a layer's values: its slots, then the parts, the row, the states in the order they
@@ -913,12 +989,13 @@ func (d *Doc) Frame(s State) (Frame, error) {
 		}
 	}
 	runs, _ := s.Animations.([]any)
+	anims := d.with(s.Define)
 	listed := map[string]bool{}
 	for _, v := range runs {
 		listed[str(object(v)["id"])] = true
 	}
 	// what starts with the drawing runs unless the caller says something about it
-	for _, a := range d.anims {
+	for _, a := range anims {
 		if a.start == "load" && !listed[a.id] {
 			r := running{a: a, last: true}
 			if s.Animates {
@@ -929,11 +1006,12 @@ func (d *Doc) Frame(s State) (Frame, error) {
 	}
 	for _, v := range runs {
 		in := object(v)
-		a := d.animation(str(in["id"]))
-		if a == nil || in["stop"] == true || len(base.running) >= MaxAnimations {
+		id := str(in["id"])
+		i := slices.IndexFunc(anims, func(a *animation) bool { return a.id == id })
+		if i < 0 || in["stop"] == true || len(base.running) >= MaxAnimations+MaxDefined {
 			continue
 		}
-		r := running{a: a, last: true}
+		r := running{a: anims[i], last: true}
 		switch p := in["play"].(type) {
 		case bool:
 			if p {
@@ -1018,7 +1096,7 @@ func (d *Doc) Frame(s State) (Frame, error) {
 		// what a click on it starts
 		var play []string
 		clicked := ""
-		for _, a := range d.anims {
+		for _, a := range anims {
 			if a.start == "click" && slices.Contains(l.targets, a.target) {
 				play = append(play, a.id)
 				if clicked == "" || a.target == l.id {

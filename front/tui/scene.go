@@ -18,6 +18,9 @@ type Scene struct {
 	Frame   *ui.Node  // the screen's frame tree, nil for none
 	Theme   wm.Theme
 	State   string // theme state: "normal", "red", "yellow"
+	// NoArt: the terminal does not show UTF-8, or has fewer than 256 colours, so compiled art's
+	// character grids are not used and a canvas draws its fallback widgets.
+	NoArt bool
 }
 
 // SceneFromWM builds a Scene for one head. Call it on the loop that owns w.

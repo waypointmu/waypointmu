@@ -48,6 +48,34 @@ func TestCellArt(t *testing.T) {
 	}
 }
 
+// A widget anchored to a part stands in that part's cells over the drawing; a terminal without
+// character art draws the children as they are.
+func TestCellArtAnchored(t *testing.T) {
+	var root ui.Node
+	if err := json.Unmarshal([]byte(`{"id":"c","widget":"canvas","props":{"viewBox":[0,0,100,40],"boxes":{"gauge":[50,20,40,10]},
+	  "cells":[{"cols":10,"rows":4,"parts":[{"x":0,"y":0,"lines":[[["HULL"]]]}]}]},
+	  "children":[{"id":"a","widget":"label","layout":{"anchor":"gauge"},"props":{"text":"42%"}},
+	    {"id":"f","widget":"label","props":{"text":"fallback"}}]}`), &root); err != nil {
+		t.Fatal(err)
+	}
+	draw := func(noArt bool) []string {
+		res, err := ui.Solve(&root, 10, 4, ui.Nominal, "tui")
+		if err != nil {
+			t.Fatal(err)
+		}
+		c := &composer{b: NewBuffer(10, 4), noArt: noArt}
+		c.node("w", &root, res, Rect{0, 0, 10, 4})
+		return strings.Split(c.b.String(), "\n")
+	}
+	got := draw(false)
+	if !strings.HasPrefix(got[0], "HULL") || got[2] != "     42%  " || strings.Contains(strings.Join(got, ""), "fallb") {
+		t.Fatalf("%q", got)
+	}
+	if got := strings.Join(draw(true), ""); strings.Contains(got, "HULL") || !strings.Contains(got, "fallback") {
+		t.Fatalf("%q", got)
+	}
+}
+
 // No widget's text reaches the terminal as a control sequence.
 func TestBufferDropsControls(t *testing.T) {
 	b := NewBuffer(20, 1)
