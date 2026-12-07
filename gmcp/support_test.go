@@ -110,3 +110,10 @@ func TestScriptErrorOncePerCallbackPerMinute(t *testing.T) {
 		t.Fatalf("a session that is not enabled: %v", err)
 	}
 }
+
+// With nothing registered a session still announces a list.
+func TestSupportsIsAListWhenEmpty(t *testing.T) {
+	if got := New(Options{}).Supports("w"); got == nil || len(got) != 0 {
+		t.Fatalf("%#v", got)
+	}
+}

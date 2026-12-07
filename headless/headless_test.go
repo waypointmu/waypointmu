@@ -306,7 +306,7 @@ func TestLuaAndJavaScriptBehaveAlike(t *testing.T) {
 		"log info connected", "log info disconnected", "log info saw line1", "log info bad 3", "log info prompt >",
 		"send said there friend", "\nsend said\n", "send swapped", "send look", "log info clicked b", "send clicked", "send rest",
 		"log info event disable", "log info upgrade 1.0.0 2.0.0", "log info storage 2 b nil", "log info event remove",
-		"Core.Supports.Set null\nsend hello again\nsend drop\n", "log info send false", "log info line false", "log info input false",
+		"Core.Supports.Set [\"Char 1\",\"Room 1\",\"Comm 1\",\"Core 1\",\"Group 1\",\"Client.Media 1\"]\nsend hello again\nsend drop\n", "log info send false", "log info line false", "log info input false",
 		"log info command false", "log info gnext false",
 	} {
 		if !strings.Contains(all, want) {

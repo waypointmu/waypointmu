@@ -128,7 +128,7 @@ func (s *State) RemoveSupportsAs(session, owner string, entries ...string) error
 
 // Supports lists what the session advertises: global entries first, then the session's, each once.
 func (s *State) Supports(session string) []string {
-	out := append([]string(nil), s.global.order...)
+	out := append([]string{}, s.global.order...) // never nil: Core.Supports.Set takes a list, not null
 	if x := s.sessions[session]; x != nil {
 		for _, e := range x.supports.order {
 			if !s.global.has(e) {
