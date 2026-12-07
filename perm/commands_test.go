@@ -28,8 +28,11 @@ func TestCommandDecision(t *testing.T) {
 	if ScopeWorld.Setting() != "commands_world" {
 		t.Error(ScopeWorld.Setting())
 	}
-	if m.CommandDecision(pkg, ScopeWorld, Deny) != Deny || m.CommandDecision(pkg, ScopeWorld, Allow) != Allow {
-		t.Error("policy allow/deny must win")
+	if m.CommandDecision(pkg, ScopeWorld, Deny) != Deny {
+		t.Error("policy deny must win")
+	}
+	if m.CommandDecision(pkg, ScopeWorld, Allow) != Allow {
+		t.Error("policy allow must win")
 	}
 	var got []bool
 	m.RequestCommands(pkg, ScopeWorld, Ask, "adds a toolbar button", func(ok bool) { got = append(got, ok) })
