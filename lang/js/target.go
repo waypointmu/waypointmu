@@ -53,9 +53,13 @@ func (t Target) LoadWPK(rec mpkg.Record, _ []byte) error {
 		t.rt.dirs = map[string]string{}
 	}
 	t.rt.dirs[rec.Name] = rec.Path
-	failed := func(_ *Realm, err error) {
+	failed := func(r *Realm, err error) {
+		owed := t.rt.owed[rec.Name]
+		t.rt.settled(rec.Name)
 		if err != nil {
 			t.rt.rs.logf("error", rec.Name, "load: %v", err)
+		} else if owed && r != nil {
+			r.connectionEvent("connect")
 		}
 	}
 	var std *PackageInfo
@@ -65,6 +69,12 @@ func (t Target) LoadWPK(rec mpkg.Record, _ []byte) error {
 		if h.Storage != nil {
 			std.Storage = h.Storage
 		}
+	}
+	if std != nil {
+		if t.rt.loading == nil {
+			t.rt.loading, t.rt.owed = map[string]bool{}, map[string]bool{}
+		}
+		t.rt.loading[rec.Name] = true
 	}
 	if len(rec.Libs) == 0 {
 		t.rt.readThen(os.DirFS(rec.Path), rec.Entry, func(p Package, err error) {
@@ -83,6 +93,7 @@ func (t Target) LoadWPK(rec mpkg.Record, _ []byte) error {
 	}
 	p, err := ReadPackageWithLibraries(rec.Path, rec.Entry, rec.Libs, rec.Subscribe)
 	if err != nil {
+		t.rt.settled(rec.Name)
 		return err
 	}
 	p.Std = std
@@ -93,10 +104,17 @@ func (t Target) LoadWPK(rec mpkg.Record, _ []byte) error {
 // Unload implements mpkg.Target: the package's realm is closed (its timers and listeners go with it).
 func (t Target) Unload(rec mpkg.Record, uninstall bool) {
 	delete(t.rt.dirs, rec.Name)
+	t.rt.settled(rec.Name)
 	if r := t.rt.realms[rec.Name]; r != nil {
 		r.end(uninstall)
 		r.Close()
 	}
+}
+
+// settled forgets that a package is loading.
+func (rt *Runtime) settled(name string) {
+	delete(rt.loading, name)
+	delete(rt.owed, name)
 }
 
 // Owned implements mpkg.Target: a JavaScript realm's items are its own; the counts are not kept.
