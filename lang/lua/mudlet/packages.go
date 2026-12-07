@@ -822,6 +822,6 @@ func (nativeTarget) Owned(string) map[string]int { return nil }
 func loadStd(rt *lua.Runtime, rec mpkg.Record, src []byte) error {
 	h := rec.Std
 	return rt.LoadStd(lua.PackageInfo{ID: rec.Name, Version: rec.Version, World: rec.World, ClientWide: h.ClientWide,
-		Dir: rec.Path, Entry: rec.Entry, Allowed: h.Allowed, Storage: h.Storage, Subscribe: rec.Subscribe,
+		Dir: rec.Path, Entry: rec.Entry, Allowed: h.Allowed, Ask: h.Ask, Storage: h.Storage, Subscribe: rec.Subscribe,
 		Modules: rec.Modules, LastRun: h.LastRun, SetLastRun: h.SetLastRun}, string(src))
 }

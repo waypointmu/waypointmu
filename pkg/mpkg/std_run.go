@@ -232,6 +232,9 @@ func LuaModules(files string, libs []gmcpkg.Library) func(string) ([]byte, error
 type StdHost struct {
 	ClientWide bool
 	Allowed    func(permission string) bool // the standard's names: send, lines, input, ui:commands
+	// Ask puts a declared, unanswered "input" or "ui:commands" to the player in the client's own
+	// prompt. True: allowed, or the question is open (nothing is delivered until a yes).
+	Ask        func(permission string) bool
 	Storage    *gmcpkg.Storage
 	LastRun    func() string // the version that ran last, "" never
 	SetLastRun func(version string)
@@ -250,9 +253,14 @@ func (m *Manager) stdHost(g *gmcpkg.Manager, world string, r gmcpkg.Installed) (
 		ClientWide: world == "" && r.ClientWide,
 		Storage:    st,
 		Allowed: func(permission string) bool {
-			ok, err := g.Allowed(world, id, permission)
-			return err == nil && ok
+			if ok, err := g.Allowed(world, id, permission); err == nil && ok {
+				return true
+			}
+			// a yes for this session only is kept by the client's permission manager
+			pm := m.stdAsks(permission)
+			return pm != nil && pm.Check(m.stdPrincipal(world, id), engineCap(permission)) == perm.Allow
 		},
+		Ask: func(permission string) bool { return m.stdAskUse(world, id, permission) },
 		LastRun: func() string {
 			b, err := os.ReadFile(file)
 			if err != nil {
@@ -271,6 +279,52 @@ func (m *Manager) stdHost(g *gmcpkg.Manager, world string, r gmcpkg.Installed) (
 			}
 		},
 	}, nil
+}
+
+// stdAsks is the client's permission manager when permission is one asked at first use.
+func (m *Manager) stdAsks(permission string) *perm.Manager {
+	if m.o.Perms == nil || permission != "input" && permission != "ui:commands" {
+		return nil
+	}
+	return m.o.Perms()
+}
+
+// stdAskUse asks the player about a permission a package uses for the first time: once at a
+// time, through the client's own prompt, and only for what the package declared (Decide).
+func (m *Manager) stdAskUse(world, id, permission string) bool {
+	pm := m.stdAsks(permission)
+	if pm == nil {
+		return false
+	}
+	p, c := m.stdPrincipal(world, id), engineCap(permission)
+	switch pm.Check(p, c) {
+	case perm.Allow:
+		return true
+	case perm.Deny:
+		return false
+	}
+	k := stdRunKey(world, id) + "\x00" + permission
+	if m.stdPending[k] {
+		return true
+	}
+	why := ""
+	if r, ok := m.stdGet(world, id); ok {
+		for _, d := range r.Permissions {
+			if d.Name == permission {
+				why = d.Reason
+			}
+		}
+	}
+	if m.stdPending == nil {
+		m.stdPending = map[string]bool{}
+	}
+	m.stdPending[k] = true
+	answered, granted := false, false
+	pm.Request(p, c, why, func(ok bool) {
+		delete(m.stdPending, k)
+		answered, granted = true, ok
+	})
+	return !answered || granted
 }
 
 // MaySend reports whether what owner ("pkg:<id>", "ext:<id>") put on screen may send its command
@@ -479,7 +533,7 @@ func engineCap(name string) perm.Capability {
 	case "send":
 		return perm.SessionSend
 	case "lines":
-		return perm.SessionCapture
+		return perm.SessionLines
 	}
 	return perm.Capability(strings.TrimPrefix(name, gmcpkg.EnginePlatform+"/"))
 }
@@ -511,6 +565,16 @@ func (m *Manager) Decide(p perm.Principal, c perm.Capability) (perm.Decision, bo
 	g, err := m.Std()
 	if err != nil {
 		return perm.Deny, true
+	}
+	if c == perm.SessionCapture {
+		// a quiet read sends commands and reads the answers: it takes both of the standard's
+		// permissions, and neither one alone
+		for _, name := range []string{"send", "lines"} {
+			if allow, err := g.Allowed(p.World, p.ID, name); err != nil || !allow {
+				return perm.Deny, true
+			}
+		}
+		return perm.Allow, true
 	}
 	name := gmcpkg.EnginePermission(string(c))
 	if allow, err := g.Allowed(p.World, p.ID, name); err == nil && allow {

@@ -119,7 +119,7 @@ func ReachOf(c Capability) Reach { return c.Reach() }
 // Known lists every capability without a parameter, for wording checks and UIs; parameterised
 // ones (fs:, net:, gmcp:, call:, session:connect:) are covered by Wording's prefixes.
 var Known = []Capability{
-	UIWorld, SessionSend, SessionCapture, GMCPSupports, Store, Media, FetchGamePacks, UICommands, UIMenu,
+	UIWorld, SessionSend, SessionCapture, SessionLines, PlayerInput, GMCPSupports, Store, Media, FetchGamePacks, UICommands, UIMenu,
 	UIFocus, UIWorkspace, PackagesInstall,
 	WorldsRead, WorldsAll, WorldsConnect, UIClient, UIWindow, KeysGlobal, SettingsClient, PackagesManage, UIAll, TFEval,
 	ClipboardWrite, ClipboardRead, Notify, SpeechListen, SpeechSpeak, EventsGlobal, LuaReflect, Process,
@@ -131,6 +131,8 @@ var wording = map[Capability]string{
 	UIWorld:         "show panels and windows in this world",
 	SessionSend:     "send commands to this world",
 	SessionCapture:  "send commands to this world quietly and read the game's replies to them",
+	SessionLines:    "read the text the game sends",
+	PlayerInput:     "see everything you type, passwords included, and change it, drop it or send something else in its place",
 	GMCPSupports:    "change what data the game sends (GMCP Core.Supports)",
 	Store:           "keep its own data",
 	Media:           "play sounds and music",

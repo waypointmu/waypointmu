@@ -330,3 +330,33 @@ end`); err != nil {
 	}
 	t.Fatal("no window", g.logs())
 }
+
+// A first-use "input" puts the question and registers a listener that hears nothing until the
+// answer is yes; a quiet read needs "send" as well as "lines".
+func TestStdInputAskedAtFirstUse(t *testing.T) {
+	g := newStdRig(t)
+	allowed, asks := []string{"lines"}, 0
+	err := g.r.LoadStd(PackageInfo{ID: "demo/ear", Version: "1.0.0", World: "w", Dir: g.dir, Entry: "main.lua",
+		Allowed: func(p string) bool { return slices.Contains(allowed, p) },
+		Ask:     func(p string) bool { asks++; return p == "input" }}, `
+function start(api)
+  api:on("input", function(text) api:log("info", "heard " .. text) end)
+  wpmu.alias({match = "^hi$", fn = function() api:log("info", "alias ran") end})
+  local lines, why = wpmu.session.capture({"look"})
+  api:log("info", "capture " .. tostring(lines) .. " " .. tostring(why))
+end`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if asks == 0 || !strings.Contains(g.logs(), `capture nil demo/ear needs the "send" permission`) {
+		t.Fatalf("asks %d:\n%s", asks, g.logs())
+	}
+	if g.r.OnInput("w", "hi") || strings.Contains(g.logs(), "heard") || strings.Contains(g.logs(), "alias ran") {
+		t.Fatalf("delivered before the answer:\n%s", g.logs())
+	}
+	allowed = []string{"input"}
+	g.r.OnInput("w", "hi")
+	if !strings.Contains(g.logs(), "heard hi") && !strings.Contains(g.logs(), "alias ran") {
+		t.Fatalf("not delivered after the yes:\n%s", g.logs())
+	}
+}

@@ -42,11 +42,15 @@ const (
 	UIWorkspace    Capability = "ui:workspace"
 	SessionCapture Capability = "session:capture"
 	SessionSend    Capability = "session:send"
-	GMCPSupports   Capability = "gmcp:supports"
-	Store          Capability = "store"
-	Process        Capability = "process"
-	Notify         Capability = "notify"
-	Media          Capability = "media"
+	// SessionLines and PlayerInput are the standard's "lines" and "input" (gmcpkg-std part II,
+	// section 3). SessionLines only reads; SessionCapture also sends.
+	SessionLines Capability = "session:lines"
+	PlayerInput  Capability = "input"
+	GMCPSupports Capability = "gmcp:supports"
+	Store        Capability = "store"
+	Process      Capability = "process"
+	Notify       Capability = "notify"
+	Media        Capability = "media"
 	// SpeechListen opens the microphone for speech to text (docs/design/18, B2). The player's own
 	// scripts have it; a world package asks; a game-delivered package is always denied.
 	SpeechListen Capability = "speech:listen"

@@ -21,7 +21,8 @@ type rule struct {
 	id       int
 	seq      int
 	kind     ruleKind
-	event    string // for kEvent
+	event    string   // for kEvent
+	needs    []string // a package's listener for typed lines: delivered only with one of these
 	owner    string
 	fn       *glua.LFunction
 	priority int

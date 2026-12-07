@@ -1030,6 +1030,9 @@ func (r *Realm) addTrigger(a args) (any, error) {
 		Priority: spec.Priority, Shots: spec.Shots, Enabled: true,
 		Pattern: pat, Multi: multi,
 		Handler: func(c *trigger.Context) {
+			if kind == trigger.Alias && !r.may("input") {
+				return
+			}
 			prev := r.cur
 			r.cur = c
 			defer func() { r.cur = prev }()
