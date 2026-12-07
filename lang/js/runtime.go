@@ -87,6 +87,9 @@ type Options struct {
 	TF func(world, code string) error
 	// Sessions reaches the world's game session (wpmu.session.*); nil = those calls fail with "no session".
 	Sessions SessionHost
+	// Send sends a command to a world's game, for a standard package's api.send (lua.Host.Send's
+	// counterpart); nil = api.send fails.
+	Send func(world, text string) error
 
 	// Clipboard writes text to the system clipboard (wpmu.clipboard.set); nil = none.
 	Clipboard func(world, text string) error
@@ -127,6 +130,8 @@ type Runtimes struct {
 	bus    EventBus
 	g      *fetch.Gate    // wpmu.http (gate)
 	cs     *core.Contexts // execution contexts (context.go); nil: none
+	// the typed line a standard package's input or command listener already took (api_core.go)
+	consumed *trigger.Context
 }
 
 // gate is the binding's fetch.Gate: net:<host> asked once per host, the request on a worker.
@@ -298,9 +303,10 @@ type Realm struct {
 	trees     map[string]bool
 	callbacks map[string]int // ui callback id -> JS callback
 
-	declared      []string // the package's <subscribe> list (Package.Subscribe)
-	declaredKnown bool     // whether that list was read (api_gnext.go)
-	gn            gnState  // gnext listeners and timers (api_gnext.go)
+	declared      []string  // the package's <subscribe> list (Package.Subscribe)
+	declaredKnown bool      // whether that list was read (api_gnext.go)
+	gn            gnState   // gnext listeners and timers (api_gnext.go)
+	std           *stdState // a package of the standard (api_core.go), else nil
 
 	ls         *localStore              // localStorage's copy, loaded on first use (api_storage.go)
 	wmSubs     []wm.RawFunc             // for window manager events
@@ -337,6 +343,9 @@ type Package struct {
 	// Libs are the libraries the entry declared: the bare name it imports and the file of Files
 	// it stands for, under LibRoot+name+"/".
 	Libs map[string]string
+	// Std marks a package of the packaging standard (api_core.go): start(api) gets the core API,
+	// it hears the lifecycle events and holds only what the player allows it.
+	Std *PackageInfo
 }
 
 // LibRoot is where a package's libraries sit among its files. The package reaches a library
@@ -387,10 +396,7 @@ const entryTail = "\n;globalThis.__wpmu_entry = { start: typeof start === \"func
 // gnext.subscribe accepts. nil is an empty list, not an unknown one. The list comes from the
 // manifest, never from the script.
 func (rt *Runtime) LoadFS(owner perm.Principal, fsys fs.FS, entry string, subscribe []string, done func(*Realm, error)) {
-	rs := rt.rs
-	core.AsyncKind(rs.o.Loop, core.KindStore, rs.o.Src, func(context.Context) (Package, error) {
-		return ReadPackage(fsys, entry)
-	}, func(p Package, err error) {
+	rt.readThen(fsys, entry, func(p Package, err error) {
 		if err != nil {
 			done(nil, err)
 			return
@@ -398,6 +404,14 @@ func (rt *Runtime) LoadFS(owner perm.Principal, fsys fs.FS, entry string, subscr
 		p.Subscribe, p.SubscribeKnown = append([]string(nil), subscribe...), true
 		rt.Load(owner, p, done)
 	})
+}
+
+// readThen reads a package off the loop and hands it to then on the loop.
+func (rt *Runtime) readThen(fsys fs.FS, entry string, then func(Package, error)) {
+	rs := rt.rs
+	core.AsyncKind(rs.o.Loop, core.KindStore, rs.o.Src, func(context.Context) (Package, error) {
+		return ReadPackage(fsys, entry)
+	}, then)
 }
 
 // LoadExtension starts a client extension that ships as an installed script library (ruling R6:
@@ -482,6 +496,9 @@ func (rt *Runtime) start(owner perm.Principal, p Package, src string, bc []byte)
 		timers: map[int]core.TimerID{}, sleeps: map[int]core.TimerID{}, defs: map[int]trigger.ID{}, subs: map[int]func(){},
 		trees: map[string]bool{}, callbacks: map[string]int{}, workspaces: map[string]*ui.Workspace{}, wsSubs: map[string]wm.RawFunc{},
 		declared: p.Subscribe, declaredKnown: p.SubscribeKnown}
+	if p.Std != nil {
+		r.std = &stdState{PackageInfo: *p.Std, panels: map[string]string{}}
+	}
 	if err := r.install(); err != nil {
 		v.Close()
 		return nil, err
@@ -522,11 +539,16 @@ func (rt *Runtime) start(owner perm.Principal, p Package, src string, bc []byte)
 		// the start context: __wpmu_start puts it on gnext (gnext.package, gnext.world, and the
 		// deprecated gnext.ctx alias)
 		ctx, _ := json.Marshal(map[string]any{"world": rt.world, "session": r.session(), "edition": "0.3",
-			"pkg": map[string]string{"id": owner.ID}})
-		_, err := v.Call("__wpmu_start", string(ctx))
-		return err
+			"pkg": map[string]string{"id": owner.ID}, "std": r.std != nil})
+		if _, err := v.Call("__wpmu_start", string(ctx)); err != nil {
+			return err
+		}
+		return r.startLifecycle()
 	})
 	if err != nil {
+		if r.std != nil {
+			r.std.ended = true // a package that did not start hears no disable
+		}
 		r.Close()
 		return nil, err
 	}
@@ -597,6 +619,7 @@ func (r *Realm) close(reason string) {
 	if r.closed {
 		return
 	}
+	r.end(false) // api_core.go: disable, while it can still run
 	if !r.off {
 		_ = r.call(callHandler, "stop", func() error {
 			_, err := r.vm.Call("__wpmu_stop", reason)

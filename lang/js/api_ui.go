@@ -6,9 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"os"
-	"path/filepath"
 	"time"
 
 	"github.com/waypointmu/waypointmu/gmcp"
@@ -208,18 +205,10 @@ func (h rawRealm) Draws() bool { return h.r.rt.rs.o.Front == "gui" }
 // ReadFile reads a file of the realm's installed package; nothing outside its folder.
 func (h rawRealm) ReadFile(name string) ([]byte, error) {
 	dir := h.r.rt.dirs[h.r.id]
-	if dir == "" {
-		return nil, os.ErrNotExist
+	if h.r.std != nil {
+		dir = h.r.std.Dir
 	}
-	f, err := os.OpenInRoot(dir, filepath.FromSlash(name))
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-	if st, err := f.Stat(); err != nil || !st.Mode().IsRegular() || st.Size() > mudart.MaxBytes {
-		return nil, os.ErrNotExist
-	}
-	return io.ReadAll(io.LimitReader(f, mudart.MaxBytes))
+	return wm.ReadPackageFile(dir, name, mudart.MaxBytes)
 }
 
 // reducedMotion is the player's reduced-motion setting for this world (world.ReducedMotion).

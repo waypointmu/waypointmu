@@ -168,6 +168,7 @@ const put = (path, fn) => { const ps = path.split("."); let o = wpmu; for (let i
 	b.WriteString(localStoragePrelude)
 	b.WriteString(webAPIsPrelude)
 	b.WriteString(gnextPrelude) // api_gnext.go
+	b.WriteString(corePrelude)  // api_core.go
 	// ui._raw.expr.functions: the names of the native expression language (ui.ExprFunctions), a plain list that
 	// cairn reads to choose between a native expression and script for its text filters.
 	if fns, err := json.Marshal(ui.ExprFunctions()); err == nil {
@@ -194,7 +195,7 @@ globalThis.__wpmu_start = (ctx) => {
     ctx: { value: Object.freeze(c), enumerable: true },
   });
   const m = globalThis.__wpmu_entry;
-  if (m && m.start) { const r = m.start(gnext); if (r && typeof r.then === "function") r.then(undefined, (e) => wpmu.log.error(String(e))); }
+  if (m && m.start) { const r = m.start(c.std ? coreApi() : gnext); if (r && typeof r.then === "function") r.then(undefined, (e) => wpmu.log.error(String(e))); }
 };
 globalThis.__wpmu_stop = (reason) => { const m = globalThis.__wpmu_entry; if (m && m.stop) m.stop(reason); };
 globalThis.setTimeout = (fn, ms) => wpmu.timer.after(ms || 0, fn);
@@ -290,6 +291,9 @@ func (r *Realm) install() error {
 		if fn == nil {
 			return nil, fmt.Errorf("wpmu.%s is not a sync function", name)
 		}
+		if err := r.contain(name, a); err != nil {
+			return nil, fmt.Errorf("wpmu.%s: %w", name, err)
+		}
 		v, err := fn(r, a)
 		if err != nil {
 			return nil, fmt.Errorf("wpmu.%s: %w", name, err)
@@ -314,9 +318,14 @@ func (r *Realm) install() error {
 		r.nextAsync++
 		id := r.nextAsync
 		// Settle on a later loop turn, never inside the call that created the promise.
-		fn(r, a, func(v any, err error) {
+		done := func(v any, err error) {
 			r.rt.rs.o.Loop.Post(r.rt.rs.o.Src, func() { r.settle(id, v, err) })
-		})
+		}
+		if err := r.contain(name, a); err != nil {
+			done(nil, fmt.Errorf("wpmu.%s: %w", name, err))
+			return id, nil
+		}
+		fn(r, a, done)
 		return id, nil
 	}); err != nil {
 		return err
@@ -328,6 +337,9 @@ func (r *Realm) install() error {
 		return err
 	}
 	if err := r.installGNext(); err != nil {
+		return err
+	}
+	if err := r.installCore(); err != nil {
 		return err
 	}
 	return r.vm.Eval(prelude())

@@ -132,7 +132,14 @@ func (r *Realm) gnTeardown() {
 	r.gn = gnState{}
 }
 
+// gnAbsent: a package of the standard in a client without GNext reads no data and hears nothing,
+// rather than failing (a portable widget runs without the profile), as in Lua.
+func (r *Realm) gnAbsent() bool { return r.std != nil && r.rt.rs.o.GNext == nil }
+
 func (r *Realm) gnData(a args) (any, error) {
+	if r.gnAbsent() {
+		return nil, nil
+	}
 	c, err := r.gnClient()
 	if err != nil {
 		return nil, err
@@ -145,6 +152,9 @@ func (r *Realm) gnData(a args) (any, error) {
 }
 
 func (r *Realm) gnOn(a args) (any, error) {
+	if r.gnAbsent() {
+		return r.gnHandle(), nil // nothing will arrive
+	}
 	c, err := r.gnClient()
 	if err != nil {
 		return nil, err
@@ -187,6 +197,11 @@ func (r *Realm) gnFire(h, cb int, args ...any) {
 	if _, err := r.fire(callHandler, "gnext listener", cb, args...); err == nil {
 		return
 	}
+	r.gnError(h)
+}
+
+// gnError counts a listener's error: three within the window disable it.
+func (r *Realm) gnError(h int) {
 	if r.closed || r.off {
 		return
 	}
@@ -206,6 +221,7 @@ func (r *Realm) gnFire(h, cb int, args ...any) {
 	}
 	delete(r.gn.subs, h)
 	delete(r.gn.errs, h)
+	r.dropListener(h)
 	r.rt.rs.logf("error", r.id, "gnext: listener %d disabled after %d errors within %v", h, gnextErrMax, gnextErrWindow)
 }
 
@@ -226,6 +242,7 @@ func gnEventValue(ev gnext.Event) map[string]any {
 
 func (r *Realm) gnOff(a args) (any, error) {
 	h := int(a.num(0))
+	r.dropListener(h)
 	if cancel, ok := r.gn.subs[h]; ok {
 		cancel()
 		delete(r.gn.subs, h)
@@ -275,6 +292,18 @@ func (r *Realm) gnUnsubscribe(a args) (any, error) {
 // gnSend sends a player's verb; fn(reply) is called with the reply (or with the error that ended
 // the command). It returns the command id.
 func (r *Realm) gnSend(a args) (any, error) {
+	if !r.may("send") {
+		return nil, r.refusal("send")
+	}
+	if r.gnAbsent() {
+		// without the profile a verb with no arguments is the command it names, so that a layout's
+		// button sends in any client
+		m, err := gnArgs(a.any(1))
+		if _, cbErr := a.cb(2); err != nil || len(m) > 0 || cbErr == nil {
+			return nil, errGNextUnavailable
+		}
+		return 0, r.stdSend(a.str(0))
+	}
 	c, err := r.gnClient()
 	if err != nil {
 		return nil, err

@@ -108,7 +108,7 @@ func (m *Manager) stdStart1(world, id string, t Target) error {
 	rec := m.stdRecord(r, world)
 	rec.Path = loaded.Dir
 	rec.Libs = loaded.Libraries
-	rec.Modules = luaModules(loaded.Dir, loaded.Libraries)
+	rec.Modules = LuaModules(loaded.Dir, loaded.Libraries)
 	if p, ok := loaded.Manifest.Profiles["gmcp-plus"]; ok && p.File != "" {
 		if rec.Subscribe, err = gmcpSubscribe(loaded.Dir, p.File); err != nil {
 			return fmt.Errorf("%s: %w", id, err)
@@ -133,6 +133,9 @@ func (m *Manager) stdStart1(world, id string, t Target) error {
 		}
 		if m.stdIsLoaded(world, id) {
 			return nil // starting the runtime attached it
+		}
+		if rec.Std, err = m.stdHost(g, world, r); err != nil {
+			return err
 		}
 		if err := jt.LoadWPK(rec, nil); err != nil {
 			return err
@@ -177,10 +180,10 @@ func (m *Manager) stdStart1(world, id string, t Target) error {
 	return nil
 }
 
-// luaModules is what require reaches from a package: a library it declared, by the name the
+// LuaModules is what require reaches from a package: a library it declared, by the name the
 // library provides (and name.part for the library's own files), else the package's own files,
 // else, for a library's unprefixed requires, the libraries' files. Nothing outside them.
-func luaModules(files string, libs []gmcpkg.Library) func(string) ([]byte, error) {
+func LuaModules(files string, libs []gmcpkg.Library) func(string) ([]byte, error) {
 	read := func(dir string, names ...string) ([]byte, bool) {
 		for _, n := range names {
 			f, err := os.OpenInRoot(dir, filepath.FromSlash(n))
