@@ -183,6 +183,9 @@ type Runtime struct {
 	realms map[string]*Realm
 	dbg    *DebugAgent   // the debugger's agent (debug.go), nil when none
 	ctx    *core.Context // the world's execution context (context.go), nil when none
+	// packages of the standard still being read or compiled, and those of them the world
+	// connected under meanwhile (ConnectionEvent)
+	loading, owed map[string]bool
 }
 
 // World returns the runtime of a world, creating it.

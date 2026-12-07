@@ -369,11 +369,20 @@ func (r *Realm) corePattern(style, pattern string, fn func(h int, c *trigger.Con
 }
 
 // ConnectionEvent delivers "connect" or "disconnect" to a world's packages of the standard. The
-// client calls it where it raises the same events for Lua.
+// client calls it where it raises the same events for Lua. A package still loading (a client
+// starts them as the world connects) gets "connect" once it has started, as a Lua one, which
+// loads at once, does.
 func (rs *Runtimes) ConnectionEvent(world, event string) {
 	rt := rs.worlds[world]
 	if rt == nil || event != "connect" && event != "disconnect" {
 		return
+	}
+	if event == "connect" {
+		for name := range rt.loading {
+			rt.owed[name] = true
+		}
+	} else {
+		clear(rt.owed)
 	}
 	ids := make([]string, 0, len(rt.realms))
 	for id := range rt.realms {
@@ -381,14 +390,20 @@ func (rs *Runtimes) ConnectionEvent(world, event string) {
 	}
 	sort.Strings(ids)
 	for _, id := range ids {
-		r := rt.realms[id]
-		if r == nil || r.std == nil {
-			continue
+		// one being replaced is about to be closed: its successor is owed the event
+		if r := rt.realms[id]; r != nil && !rt.loading[id] {
+			r.connectionEvent(event)
 		}
-		for _, l := range slices.Clone(r.std.life) {
-			if l.event == event {
-				r.gnFire(l.h, l.cb)
-			}
+	}
+}
+
+func (r *Realm) connectionEvent(event string) {
+	if r.std == nil {
+		return
+	}
+	for _, l := range slices.Clone(r.std.life) {
+		if l.event == event {
+			r.gnFire(l.h, l.cb)
 		}
 	}
 }
