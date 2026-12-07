@@ -374,6 +374,9 @@ func (c *composer) node(win string, n *ui.Node, res ui.LayoutResult, origin Rect
 		}
 		kids = kids[min(max(sel, 0), len(kids)-1):][:1]
 	}
+	if _, ok := cellArt(n, r.W, r.H); ok {
+		kids = nil // the drawing stands in for its fallback widgets
+	}
 	for _, k := range kids {
 		c.node(win, k, res, origin)
 	}
@@ -688,6 +691,13 @@ func (c *composer) paint(win string, n *ui.Node, r Rect) string {
 			x += b.Text(x, r.Y, r.X+r.W-x, " "+s+" ", p.block(role)) + 2
 		}
 	case "image", "sprite", "scene", "canvas":
+		if g, ok := cellArt(n, r.W, r.H); ok {
+			c.drawCellArt(g, r)
+			return str(n, "alt")
+		}
+		if n.Widget == "canvas" && len(n.Children) > 0 {
+			return str(n, "alt") // the fallback widgets are drawn
+		}
 		st := p.fg("secondary")
 		st.Attr |= Dim
 		put(0, "["+str(n, "alt")+"]", st)

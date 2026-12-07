@@ -626,6 +626,7 @@ func rawArtFrame(h RawHost, a rawArgs) (any, error) {
 		_ = json.Unmarshal(a[1], &state)
 	}
 	state.Animates = !h.ReducedMotion()
+	state.Cells = !h.Draws() // a terminal: the drawing's character art too
 	state.Ease = func(name string, t float64) float64 {
 		if fn, err := Ease(name); err == nil {
 			return fn(t)
