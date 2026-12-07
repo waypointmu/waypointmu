@@ -38,9 +38,16 @@ const KindStd = "mudcpk"
 // OriginStdRepo is the origin of a package installed from one of the standard's repositories.
 const OriginStdRepo = "repository"
 
-// StdOptions configure the standard's packages. The zero value is right for both clients.
+// StdOptions configure the standard's packages.
 type StdOptions struct {
 	HTTP gmcpkg.HTTPOptions
+	// Platform is what this host is to a package's targets: "" the engine (a terminal
+	// client), or "waypointmu-client" for the desktop client, which also runs what targets the
+	// engine and takes skins.
+	Platform string
+	// Version is the client's version. A pre-release or build tag is left off: with one, no
+	// version range would match.
+	Version string
 }
 
 func (m *Manager) stdDir() string { return pkg.StdDir(m.o.DataDir) }
@@ -60,6 +67,12 @@ func (m *Manager) stdConfig() (gmcpkg.Config, error) {
 		cfg.Languages = append(cfg.Languages, "tf")
 	}
 	cfg.HTTP, cfg.Now = m.o.Std.HTTP, m.o.Now
+	cfg.Version = pkg.ReleaseVersion(m.o.Std.Version)
+	if p := m.o.Std.Platform; p != "" && p != cfg.Platform {
+		cfg.Layers[cfg.Platform] = pkg.StdPlatformVersion
+		cfg.Platform = p
+		cfg.Accepts = nil // the platform's own: the desktop client takes skins
+	}
 	return cfg, nil
 }
 

@@ -64,7 +64,7 @@ func StartNeeds(needs []Need) []Need {
 // Libs finds, installs and checks libraries.
 type Libs struct {
 	Home    string      // e.g. ~/.wpmu
-	Bundled []string    // directories holding <id>/ copies installed with the binary, searched first
+	Bundled []string    // directories holding <id>/ copies, used in developer mode only
 	Repo    *Repository // nil: ConfiguredRepository(Home)
 	HTTP    gmcpkg.HTTPOptions
 }
@@ -170,10 +170,15 @@ func (l *Libs) saveLock(lf LockFile) error {
 	return os.Rename(tmp, l.lockPath())
 }
 
-// Find locates a library on disk: a bundled copy first (<bundled>/<id>/), then the locked install,
-// if its version satisfies the need. Bundled copies carry no version check beyond existing.
+// Find locates a library on disk: the locked install, if its version satisfies the need. In
+// developer mode a bundled copy (<bundled>/<id>/) comes first; it is not checked, nor its
+// version.
 func (l *Libs) Find(n Need) (Found, bool) {
-	for _, b := range l.Bundled {
+	bundled := l.Bundled
+	if len(bundled) > 0 && !Developer(l.Home) {
+		bundled = nil
+	}
+	for _, b := range bundled {
 		d := filepath.Join(b, n.ID)
 		if st, err := os.Stat(d); err == nil && st.IsDir() {
 			return Found{ID: n.ID, Dir: d, Bundled: true}, true

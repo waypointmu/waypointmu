@@ -4,6 +4,7 @@ package mpkg
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -175,11 +176,20 @@ func (s *ExtSwitches) Clear(world, id string) error {
 }
 
 // Dev is the development folder an extension loads from ("" the installed copy).
-func (s *ExtSwitches) Dev(id string) string { return s.DevDir[id] }
+// Dev is the folder an extension loads from, in developer mode only.
+func (s *ExtSwitches) Dev(id string) string {
+	if !pkg.Developer(s.dataDir) {
+		return ""
+	}
+	return s.DevDir[id]
+}
 
 // SetDev loads an extension from a folder ("" back to the installed copy): a linked library
 // entry of kind extension.
 func (s *ExtSwitches) SetDev(id, dir string) error {
+	if dir != "" && !pkg.Developer(s.dataDir) {
+		return errors.New("loading an extension from a folder needs developer mode (/package developer on)")
+	}
 	// the new folder is checked before the old link goes, so a refused one changes nothing
 	var abs string
 	if dir != "" {

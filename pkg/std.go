@@ -23,6 +23,21 @@ import (
 // release number: a pre-release version (0.1.0-beta9) is in no range, so nothing would fit.
 const StdPlatformVersion = "0.1.0"
 
+// ReleaseVersion is a client's version as targets are matched against it: without "v", a
+// pre-release tag or build metadata (0.1.0-beta9 and v0.1.0-3-gabc1234-dirty are 0.1.0). A
+// version that is no number ("dev") is StdPlatformVersion.
+func ReleaseVersion(v string) string {
+	v = strings.TrimPrefix(strings.TrimSpace(v), "v")
+	if i := strings.IndexAny(v, "-+"); i >= 0 {
+		v = v[:i]
+	}
+	r, err := ParseVersion(v)
+	if err != nil {
+		return StdPlatformVersion
+	}
+	return r.String()
+}
+
 // stdMudletVersion is the Mudlet the engine's compatibility layer stands in for
 // (lang/lua/mudlet.MudletVersion).
 const stdMudletVersion = "5.1.2"

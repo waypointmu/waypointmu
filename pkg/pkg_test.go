@@ -38,6 +38,7 @@ func TestRanges(t *testing.T) {
 }
 
 func TestBundledFirst(t *testing.T) {
+	t.Setenv(DeveloperEnv, "1")
 	b := t.TempDir()
 	os.MkdirAll(filepath.Join(b, "tf-lib"), 0o755)
 	l := &Libs{Home: t.TempDir(), Bundled: []string{b}}
@@ -165,6 +166,40 @@ func TestPlatformVersionIsARelease(t *testing.T) {
 	v, err := ParseVersion(StdPlatformVersion)
 	if err != nil || strings.Contains(StdPlatformVersion, "-") {
 		t.Fatalf("%q %v %v", StdPlatformVersion, v, err)
+	}
+}
+
+func TestReleaseVersion(t *testing.T) {
+	for in, want := range map[string]string{"0.1.0-beta9": "0.1.0", "v1.4.2-3-gabc-dirty": "1.4.2", "2.0.0+build": "2.0.0",
+		"dev": StdPlatformVersion, "": StdPlatformVersion} {
+		if got := ReleaseVersion(in); got != want {
+			t.Errorf("%q: %q, want %q", in, got, want)
+		}
+	}
+}
+
+// Loading from a folder counts only in developer mode.
+func TestOverridesNeedDeveloperMode(t *testing.T) {
+	home := t.TempDir()
+	bundled := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(bundled, "tf-lib"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(DeveloperEnv, "")
+	t.Setenv("WPMU_SCRIPTLIBS", bundled)
+	l := &Libs{Home: home, Bundled: []string{bundled}}
+	if _, ok := l.Find(Need{ID: "tf-lib", Range: "*"}); ok || Override(home, "WPMU_SCRIPTLIBS") != "" {
+		t.Fatal("a folder was used in a normal run")
+	}
+	if n := OverrideNotes(home); len(n) == 0 || !strings.Contains(n[len(n)-1], "ignored") {
+		t.Fatal(n)
+	}
+	t.Setenv(DeveloperEnv, "1")
+	if _, ok := l.Find(Need{ID: "tf-lib", Range: "*"}); !ok || Override(home, "WPMU_SCRIPTLIBS") != bundled {
+		t.Fatal("developer mode does not use the folder")
+	}
+	if n := strings.Join(OverrideNotes(home), "\n"); !strings.Contains(n, "DEVELOPER: $WPMU_SCRIPTLIBS") {
+		t.Fatal(n)
 	}
 }
 

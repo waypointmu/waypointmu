@@ -103,6 +103,9 @@ type Options struct {
 	Global func() Target
 	// TF runs the TF of a package of the standard (lang/tf.PackageRunner).
 	TF TFRunner
+	// Forget takes back a permission the client's own permission manager remembers for a
+	// package (/package revoke). It reports whether there was one. nil: it keeps none.
+	Forget func(world, pkg, capability string) bool
 	// Std configures the packages of the gmcpkg standard (std.go).
 	Std StdOptions
 	// RepoIndexURL and RepoFileURL override Mudlet's repository (tests).
@@ -1277,6 +1280,9 @@ func (m *Manager) Revoke(world, name, capability string) (string, error) {
 		out = append(out, g)
 	}
 	r.Grants = out
+	if !found && m.o.Forget != nil && m.o.Forget(world, r.Name, capability) {
+		return fmt.Sprintf("%% %s no longer has %s.", r.Name, capability), nil
+	}
 	if !found {
 		return "", fmt.Errorf("%s has no grant %s", r.Name, capability)
 	}
