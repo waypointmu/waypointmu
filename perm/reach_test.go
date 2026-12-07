@@ -360,7 +360,10 @@ func TestMenuDecision(t *testing.T) {
 	if !got || ask.asks != 1 {
 		t.Fatal("menu asked")
 	}
-	if m.CommandDecision(p, ScopeInstalled, Ask) != Allow || m.ScopeDecision(p, UIMenu, Ask) != Allow {
+	if m.ScopeDecision(p, UIMenu, Ask) != Allow {
+		t.Error("the menu answer is remembered for menus")
+	}
+	if m.CommandDecision(p, ScopeInstalled, Ask) != Allow {
 		t.Error("one answer covers commands and menus")
 	}
 	if r := m.Remembered(); len(r) != 1 || r[0].Cap != UICommands {
