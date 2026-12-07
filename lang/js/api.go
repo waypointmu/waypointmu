@@ -168,6 +168,11 @@ const put = (path, fn) => { const ps = path.split("."); let o = wpmu; for (let i
 	b.WriteString(localStoragePrelude)
 	b.WriteString(webAPIsPrelude)
 	b.WriteString(gnextPrelude) // api_gnext.go
+	// ui._raw.expr.functions: the names of the native expression language (ui.ExprFunctions), a plain list that
+	// cairn reads to choose between a native expression and script for its text filters.
+	if fns, err := json.Marshal(ui.ExprFunctions()); err == nil {
+		fmt.Fprintf(&b, "put(\"ui._raw.expr\", { functions: Object.freeze(%s) });\n", fns)
+	}
 	b.WriteString(`{ const f = host("front", "[]"); if (f !== undefined && f !== null && f !== "") Object.defineProperty(wpmu, "front", { value: dec(f), enumerable: true }); }
 Object.defineProperty(globalThis, "wpmu", { value: wpmu, writable: false, enumerable: false });
 globalThis.__wpmu_fire = (id, args) => { const f = cbs.get(id); if (!f) return undefined; const r = f(...JSON.parse(args)); return r === undefined ? undefined : JSON.stringify(r); };
