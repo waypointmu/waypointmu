@@ -259,6 +259,20 @@ func (c *Client) Detach(session string) {
 	delete(c.sess, session)
 }
 
+// Suspend ends a connection of a session id that will be used again, as a client keying sessions
+// by world name does: like Detach, but the listeners (a running script's) and the wanted
+// subscriptions are kept for the next Attach.
+func (c *Client) Suspend(session string) {
+	s := c.sess[session]
+	if s == nil || s.release == nil {
+		return
+	}
+	c.Reset(session)
+	s.release()
+	s.release = nil
+	_ = c.g.RemoveSupportsAs(session, owner, s.features...)
+}
+
 // Reset ends the current session on a connection that went away: pending commands fail with
 // ErrSessionReset, the subscriptions, documents and claims of the session are dropped, and the
 // welcome is forgotten. The wanted subscriptions and the listeners are kept, so the next
