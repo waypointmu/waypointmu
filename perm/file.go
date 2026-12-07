@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -24,12 +25,12 @@ func WriteTF(w io.Writer, gs []Grant) error {
 	for _, g := range gs {
 		line := "/grant"
 		if g.World != "" {
-			line += " -w " + g.World
+			line += " -w " + tfWord(g.World)
 		}
 		if !g.Since.IsZero() {
 			line += " -s " + g.Since.UTC().Format(dateFormat)
 		}
-		line += " " + g.Subject + " " + g.Key + " " + string(g.Cap)
+		line += " " + tfWord(g.Subject) + " " + tfWord(g.Key) + " " + tfWord(string(g.Cap))
 		fmt.Fprintln(bw, line)
 	}
 	return bw.Flush()
@@ -46,7 +47,10 @@ func ReadTF(r io.Reader) ([]Grant, error) {
 		if line == "" || strings.HasPrefix(line, ";") {
 			continue
 		}
-		f := strings.Fields(line)
+		f, err := tfWords(line)
+		if err != nil {
+			return nil, fmt.Errorf("perm: grants line %d: %v", n, err)
+		}
 		if f[0] != "/grant" {
 			return nil, fmt.Errorf("perm: grants line %d: not a /grant line", n)
 		}
@@ -74,6 +78,40 @@ func ReadTF(r io.Reader) ([]Grant, error) {
 		out = append(out, g)
 	}
 	return out, sc.Err()
+}
+
+// tfWord quotes a field that would not read back as one word (a world called "My Game", a
+// package with no signer or hash).
+func tfWord(s string) string {
+	if s == "" || strings.ContainsAny(s, " \t\r\n\"\\") {
+		return strconv.Quote(s)
+	}
+	return s
+}
+
+// tfWords splits a line into words, reading what tfWord quoted.
+func tfWords(line string) ([]string, error) {
+	var out []string
+	for line = strings.TrimSpace(line); line != ""; line = strings.TrimSpace(line) {
+		if line[0] == '"' {
+			q, err := strconv.QuotedPrefix(line)
+			if err != nil {
+				return nil, err
+			}
+			w, err := strconv.Unquote(q)
+			if err != nil {
+				return nil, err
+			}
+			out, line = append(out, w), line[len(q):]
+			continue
+		}
+		i := strings.IndexAny(line, " \t")
+		if i < 0 {
+			i = len(line)
+		}
+		out, line = append(out, line[:i]), line[i:]
+	}
+	return out, nil
 }
 
 type jsonFile struct {

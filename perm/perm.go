@@ -369,6 +369,23 @@ type Options struct {
 	// Logf receives one line per refused Client-reach request of a package and per grant
 	// dropped at Load (each line once). Nil: not logged.
 	Logf func(format string, args ...any)
+	// Records, when set, holds the declarations and remembered answers of the packages it
+	// knows (packages of the gmcpkg standard); others are decided here as before.
+	Records Records
+	// Changed is called after the remembered grants kept here changed, so a client can save
+	// them. Nil: not called.
+	Changed func()
+}
+
+// Records keeps some packages' permissions outside this Manager. The hard refusals (process
+// and cross-world reach for a world package, speech:listen for a pushed one, the kill switch)
+// still apply to them.
+type Records interface {
+	// Decide says what p may do with c. handled is false for a package it does not keep.
+	Decide(p Principal, c Capability) (d Decision, handled bool)
+	// Remember keeps the player's yes for c in world (EveryWorld: every world where it is
+	// active). It reports whether it keeps p's answers.
+	Remember(p Principal, c Capability, world string) (handled bool, err error)
 }
 
 type key struct{ world, subject, key string }
@@ -429,6 +446,31 @@ func (m *Manager) logOnce(format string, args ...any) {
 	m.o.Logf("%s", line)
 }
 
+func (m *Manager) changed() {
+	if m.o.Changed != nil {
+		m.o.Changed()
+	}
+}
+
+// elsewhere decides for a package whose permissions Options.Records keeps: what was answered
+// for this session first, then the records.
+func (m *Manager) elsewhere(p Principal, c Capability) (Decision, bool) {
+	if m.o.Records == nil {
+		return 0, false
+	}
+	d, ok := m.o.Records.Decide(p, c)
+	if !ok {
+		return 0, false
+	}
+	switch {
+	case m.deniedNow(p, c):
+		return Deny, true
+	case m.granted(p, c):
+		return Allow, true
+	}
+	return d, true
+}
+
 // deniedNow reports a deny answered this session for c (for ui:menu, ui:commands).
 func (m *Manager) deniedNow(p Principal, c Capability) bool {
 	c = commandCap(c)
@@ -479,6 +521,9 @@ func (m *Manager) Check(p Principal, c Capability) Decision {
 		if c == SpeechListen && p.Pushed {
 			return Deny // a game-delivered package never listens (18, B2)
 		}
+		if d, ok := m.elsewhere(p, c); ok {
+			return d
+		}
 		if implicit(c) {
 			return Allow
 		}
@@ -488,6 +533,9 @@ func (m *Manager) Check(p Principal, c Capability) Decision {
 			}
 		}
 	case Extension:
+		if d, ok := m.elsewhere(p, c); ok {
+			return d
+		}
 		for _, mc := range m.manifests[key{"", p.ID, p.Hash}] {
 			if Covers(mc, c) {
 				return Allow
@@ -574,6 +622,14 @@ func (m *Manager) grantable(p Principal, c Capability) error {
 
 func (m *Manager) grant(k key, p Principal, c Capability, remember bool) error {
 	m.denied[k] = removeCap(m.denied[k], c)
+	if remember && m.o.Records != nil {
+		if ok, err := m.o.Records.Remember(p, c, k.world); ok {
+			return err
+		}
+	}
+	if remember {
+		defer m.changed()
+	}
 	for i, g := range m.grants[k] {
 		if g.Cap == c {
 			m.grants[k][i].Remember = m.grants[k][i].Remember || remember
@@ -597,6 +653,9 @@ func (m *Manager) Revoke(p Principal, c Capability) error {
 		for i, g := range gs {
 			if g.Cap == c {
 				m.grants[k] = append(gs[:i:i], gs[i+1:]...)
+				if g.Remember {
+					m.changed()
+				}
 				return nil
 			}
 		}
