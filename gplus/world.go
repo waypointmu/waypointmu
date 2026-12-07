@@ -262,6 +262,13 @@ func (w *World) report(pkg, kind, name, reason string) {
 	w.pending[pkg] = append(w.pending[pkg], Report{Kind: kind, Name: name, Reason: reason})
 }
 
+// LeftOut reports, once, something of a package the front end could not do, with a code of
+// section 3.2.5 ("EFFECT_DROPPED", "bar.pulse").
+func (w *World) LeftOut(pkg, code, subject string) {
+	w.code(pkg, code, subject)
+	w.flush()
+}
+
 // code is a report code of section 3.2.5.
 func (w *World) code(pkg, code, subject string) {
 	if len(subject) > 200 {
