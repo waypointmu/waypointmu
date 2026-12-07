@@ -44,6 +44,7 @@ type layer struct {
 	box       []float64
 	svg, png  string
 	slots     map[string]any
+	pngBox    []float64 // where the picture goes when it reaches beyond box
 	origin    []float64
 	transform []float64
 	parent    string
@@ -77,6 +78,7 @@ type animation struct {
 	id, target, slot, ease string
 	keys                   [][]any // [milliseconds, value]
 	repeat                 bool
+	start                  string // "script", "load" or "click"
 }
 
 // Font is a font the drawing ships.
@@ -93,10 +95,15 @@ type State struct {
 	Hits  any `json:"hits"`  // id or "tag:<name>" -> {value, name}: the parts that can be clicked
 	// States are the names of the drawing's states that are set, applied in this order.
 	States any `json:"states"`
-	// Animations are those that run, a list of {id, play} or {id, at}; none starts by itself.
-	// play (true, or a number: a new one starts it again) has the front end run it; at samples it
-	// that many milliseconds in; with neither, the last key is shown.
+	// Animations are those that run, a list of {id, play}, {id, at} or {id, stop}. play (true, or
+	// a number: a new one starts it again) has the front end run it; at samples it that many
+	// milliseconds in; with neither, the last key is shown. One whose start is "load" runs without
+	// being listed, until {id, stop = true}; one whose start is "click" only once it is listed (a
+	// Hit says which to start).
 	Animations any `json:"animations"`
+	// Animates: the front end can animate, so an unlisted "load" animation is played, not only
+	// shown at its last key.
+	Animates bool `json:"-"`
 	// Draws is what the caller can show: "full" SVG (the default), "simple" SVG or "pictures".
 	Draws string `json:"draws"`
 	// Ease shapes a sample by an animation's easing name; nil is linear.
@@ -134,6 +141,10 @@ type Level struct {
 	Y       float64   `json:"y"`
 	Rotate  float64   `json:"rotate"`
 	Scale   float64   `json:"scale"`
+	ScaleX  float64   `json:"scaleX"` // multiplies with Scale
+	ScaleY  float64   `json:"scaleY"`
+	SkewX   float64   `json:"skewX"` // degrees
+	SkewY   float64   `json:"skewY"`
 	Origin  []float64 `json:"origin"`
 	Opacity float64   `json:"opacity"`
 	Visible bool      `json:"visible"`
@@ -164,6 +175,8 @@ type Hit struct {
 	// Path is the area's shape, in the part's coordinates, placed by Transform.
 	Path      string `json:"path,omitempty"`
 	Transform string `json:"transform,omitempty"`
+	// Play are the drawing's animations that a click here starts (start "click").
+	Play []string `json:"play,omitempty"`
 }
 
 // Frame is what to draw now.
@@ -231,7 +244,7 @@ func Read(source []byte) (*Doc, error) {
 		}
 		x := &layer{index: i + 1, id: str(l["id"]), box: box, svg: svg, png: png, slots: object(l["slots"]), hasSVG: hasSVG,
 			origin: numbers(l["origin"], 2), transform: numbers(l["transform"], 6), parent: str(l["parent"]),
-			repeated: l["repeat"] == true, clip: numbers(l["clip"], 4), visible: l["visible"] != false}
+			repeated: l["repeat"] == true, clip: numbers(l["clip"], 4), visible: l["visible"] != false, pngBox: numbers(l["png_box"], 4)}
 		if c := object(l["clip"]); c != nil {
 			x.clipPath = bounded(c["path"])
 		}
@@ -305,7 +318,10 @@ func (d *Doc) readAnimations(v any) {
 	for _, it := range list {
 		a := object(it)
 		x := &animation{id: str(a["id"]), target: str(a["target"]), slot: str(a["slot"]), ease: str(a["ease"]),
-			repeat: a["repeat"] == true}
+			repeat: a["repeat"] == true, start: str(a["start"])}
+		if x.start != "load" && x.start != "click" {
+			x.start = "script"
+		}
 		keys, _ := a["keys"].([]any)
 		last := 0.0
 		for _, k := range keys {
@@ -375,6 +391,7 @@ type Animation struct {
 	Slot     string  `json:"slot"`
 	Duration float64 `json:"duration"` // milliseconds
 	Repeat   bool    `json:"repeat"`
+	Start    string  `json:"start"` // "script", "load" or "click"
 }
 
 // Info lists the drawing's names.
@@ -396,7 +413,7 @@ func (d *Doc) Info() Info {
 		Animations: []Animation{}, Fonts: append([]Font{}, d.fonts...)}
 	for _, a := range d.anims {
 		d, _ := a.keys[len(a.keys)-1][0].(float64)
-		out.Animations = append(out.Animations, Animation{a.id, a.target, a.slot, d, a.repeat})
+		out.Animations = append(out.Animations, Animation{a.id, a.target, a.slot, d, a.repeat, a.start})
 	}
 	return out
 }
@@ -626,8 +643,9 @@ type place struct {
 	transform string
 	opacity   float64
 	box       []float64
-	hidden    bool    // at rest, though an animation may show it
-	chain     []Level // with tracks, when something moves it
+	picture   []float64 // png_box moved as box is
+	hidden    bool      // at rest, though an animation may show it
+	chain     []Level   // with tracks, when something moves it
 	tracks    []Track
 }
 
@@ -636,7 +654,8 @@ func matrixText(m []float64) string {
 }
 
 // the slots that move or fade a part and what is inside it
-var placing = map[string]bool{"x": true, "y": true, "rotate": true, "scale": true, "opacity": true, "visible": true}
+var placing = map[string]bool{"x": true, "y": true, "rotate": true, "scale": true, "scaleX": true, "scaleY": true,
+	"skewX": true, "skewY": true, "opacity": true, "visible": true}
 
 // placed says whether a layer shows, its transforms, its opacity and where its box has moved to.
 func placed(l *layer, s *scene) (place, bool) {
@@ -658,7 +677,8 @@ func placed(l *layer, s *scene) (place, bool) {
 			out.hidden = true
 		}
 		level := Level{Matrix: x.transform, X: number(v["x"], 0), Y: number(v["y"], 0), Rotate: number(v["rotate"], 0),
-			Scale: number(v["scale"], 1), Opacity: math.Max(0, math.Min(1, number(v["opacity"], 1))), Visible: shows(shown)}
+			Scale: number(v["scale"], 1), ScaleX: number(v["scaleX"], 1), ScaleY: number(v["scaleY"], 1),
+			SkewX: number(v["skewX"], 0), SkewY: number(v["skewY"], 0), Opacity: math.Max(0, math.Min(1, number(v["opacity"], 1))), Visible: shows(shown)}
 		opacity *= level.Opacity
 		if m := x.transform; m != nil {
 			transforms = append(transforms, matrixText(m))
@@ -685,8 +705,8 @@ func placed(l *layer, s *scene) (place, bool) {
 			transforms = append(transforms, "translate("+text(dx)+" "+text(dy)+")")
 			now = times(now, matrix{1, 0, 0, 1, dx, dy})
 		}
-		turn, scale := level.Rotate, level.Scale
-		if turn == 0 && scale == 1 {
+		turn, sx, sy := level.Rotate, level.Scale*level.ScaleX, level.Scale*level.ScaleY
+		if turn == 0 && sx == 1 && sy == 1 && level.SkewX == 0 && level.SkewY == 0 {
 			continue
 		}
 		steps := []string{"translate(" + text(o[0]) + " " + text(o[1]) + ")"}
@@ -696,9 +716,21 @@ func placed(l *layer, s *scene) (place, bool) {
 			sin, cos := math.Sincos(turn * math.Pi / 180)
 			now = times(now, matrix{cos, sin, -sin, cos, 0, 0})
 		}
-		if scale != 1 {
-			steps = append(steps, "scale("+text(scale)+")")
-			now = times(now, matrix{scale, 0, 0, scale, 0, 0})
+		if k := level.SkewX; k != 0 {
+			steps = append(steps, "skewX("+text(k)+")")
+			now = times(now, matrix{1, 0, math.Tan(k * math.Pi / 180), 1, 0, 0})
+		}
+		if k := level.SkewY; k != 0 {
+			steps = append(steps, "skewY("+text(k)+")")
+			now = times(now, matrix{1, math.Tan(k * math.Pi / 180), 0, 1, 0, 0})
+		}
+		if sx != 1 || sy != 1 {
+			by := text(sx)
+			if sy != sx {
+				by += " " + text(sy)
+			}
+			steps = append(steps, "scale("+by+")")
+			now = times(now, matrix{sx, 0, 0, sy, 0, 0})
 		}
 		steps = append(steps, "translate("+text(-o[0])+" "+text(-o[1])+")")
 		now = times(now, matrix{1, 0, 0, 1, -o[0], -o[1]})
@@ -706,14 +738,20 @@ func placed(l *layer, s *scene) (place, bool) {
 	}
 	// the authored box, moved by the difference between the transforms now and as authored
 	d := times(now, inverse(authored))
-	b := l.box
-	x1, y1, x2, y2 := math.Inf(1), math.Inf(1), math.Inf(-1), math.Inf(-1)
-	for _, c := range [][2]float64{{b[0], b[1]}, {b[0] + b[2], b[1]}, {b[0], b[1] + b[3]}, {b[0] + b[2], b[1] + b[3]}} {
-		px, py := d[0]*c[0]+d[2]*c[1]+d[4], d[1]*c[0]+d[3]*c[1]+d[5]
-		x1, y1, x2, y2 = math.Min(x1, px), math.Min(y1, py), math.Max(x2, px), math.Max(y2, py)
+	moved := func(b []float64) []float64 {
+		x1, y1, x2, y2 := math.Inf(1), math.Inf(1), math.Inf(-1), math.Inf(-1)
+		for _, c := range [][2]float64{{b[0], b[1]}, {b[0] + b[2], b[1]}, {b[0], b[1] + b[3]}, {b[0] + b[2], b[1] + b[3]}} {
+			px, py := d[0]*c[0]+d[2]*c[1]+d[4], d[1]*c[0]+d[3]*c[1]+d[5]
+			x1, y1, x2, y2 = math.Min(x1, px), math.Min(y1, py), math.Max(x2, px), math.Max(y2, py)
+		}
+		return []float64{round(x1), round(y1), round(x2 - x1), round(y2 - y1)}
 	}
 	out.transform, out.opacity = strings.Join(transforms, " "), opacity
-	out.box = []float64{round(x1), round(y1), round(x2 - x1), round(y2 - y1)}
+	out.box = moved(l.box)
+	out.picture = out.box
+	if l.pngBox != nil {
+		out.picture = moved(l.pngBox)
+	}
 	return out, true
 }
 
@@ -779,7 +817,8 @@ func (d *Doc) compose(l *layer, s *scene, w place, draws string, skipped map[str
 		if l.png == "" {
 			return Layer{}, false
 		}
-		return Layer{PNG: l.png, X: w.box[0], Y: w.box[1], W: w.box[2], H: w.box[3]}, true
+		b := w.picture
+		return Layer{PNG: l.png, X: b[0], Y: b[1], W: b[2], H: b[3]}, true
 	}
 	rect := l.clip
 	if rect == nil {
@@ -866,10 +905,24 @@ func (d *Doc) Frame(s State) (Frame, error) {
 		}
 	}
 	runs, _ := s.Animations.([]any)
+	listed := map[string]bool{}
+	for _, v := range runs {
+		listed[str(object(v)["id"])] = true
+	}
+	// what starts with the drawing runs unless the caller says something about it
+	for _, a := range d.anims {
+		if a.start == "load" && !listed[a.id] {
+			r := running{a: a, last: true}
+			if s.Animates {
+				r.play = "load"
+			}
+			base.running = append(base.running, r)
+		}
+	}
 	for _, v := range runs {
 		in := object(v)
 		a := d.animation(str(in["id"]))
-		if a == nil || len(base.running) >= MaxAnimations {
+		if a == nil || in["stop"] == true || len(base.running) >= MaxAnimations {
 			continue
 		}
 		r := running{a: a, last: true}
@@ -947,13 +1000,26 @@ func (d *Doc) Frame(s State) (Frame, error) {
 				ref = name
 			}
 		}
-		switch {
-		case r != nil && l == template:
-			if r.clickable {
-				hit(Hit{Ref: template.id, Key: r.key, Value: r.value, Rows: template.id, Name: h["name"]}, l, w)
+		// what a click on it starts
+		var play []string
+		clicked := ""
+		for _, a := range d.anims {
+			if a.start == "click" && slices.Contains(l.targets, a.target) {
+				play = append(play, a.id)
+				if clicked == "" || a.target == l.id {
+					clicked = a.target
+				}
 			}
+		}
+		if ref == "" {
+			ref = clicked
+		}
+		switch {
+		case r != nil && l == template && r.clickable:
+			hit(Hit{Ref: template.id, Key: r.key, Value: r.value, Rows: template.id, Name: h["name"], Play: play}, l, w)
+		case r != nil && l == template && play == nil:
 		case ref != "":
-			x := Hit{Ref: ref, Key: l.id, Name: h["name"]}
+			x := Hit{Ref: ref, Key: l.id, Name: h["name"], Play: play}
 			if l.id == "" {
 				x.Key = ref
 			}
