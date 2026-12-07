@@ -96,6 +96,8 @@ func (m *Manager) stdPrepare(ctx context.Context, arg string) (stdPlan, error) {
 		return out, err
 	}
 	if IsStdFile(arg) || isURL(arg) {
+		// what it needs may come from the configured repository; without it the file still opens
+		_ = m.connectRepository(ctx)
 		if out.p, err = g.PrepareFiles(ctx, gmcpkg.FileRequest{Paths: []string{arg}, NoActivate: true}); err != nil {
 			return out, err
 		}
