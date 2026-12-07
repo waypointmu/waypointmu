@@ -121,3 +121,29 @@ func Uncertified(t testing.TB, manifest string, files map[string]string) (dir, f
 	}
 	return dir, key.ID()
 }
+
+// DataDir is a client data folder configured to use the repository and trust its root.
+func (r *Repo) DataDir() string {
+	r.t.Helper()
+	dir := r.t.TempDir()
+	b, err := json.Marshal(map[string]any{"location": r.Dir, "roots": []string{r.RootFile}})
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "repository.json"), b, 0o644); err != nil {
+		r.t.Fatal(err)
+	}
+	return dir
+}
+
+// LibAndUser adds a library "greet" for lang, with module and extra files of its own, and a
+// world package whose entry declares and uses it.
+func (r *Repo) LibAndUser(lang, module string, libFiles map[string]string, entry, src string) {
+	r.t.Helper()
+	const targets = `"targets":[{"platform":"waypointmu-engine","versions":"*","sandbox":"enforced"}]`
+	r.Add(`{"format":1,"id":"waypointmu/greet-`+lang+`","kind":"library","version":"1.0.0","title":"Greet",`+targets+`,
+		"provides":[{"id":"greet","lang":"`+lang+`","module":"`+module+`","version":"1.0.0"}]}`, libFiles)
+	r.Add(`{"format":1,"id":"waypointmu/user-`+lang+`","kind":"world","version":"1.0.0","title":"User","scope":"world",`+targets+`,
+		"entries":[{"lang":"`+lang+`","file":"`+entry+`","priority":1,"libraries":[{"id":"greet","version":"^1.0"}]}]}`,
+		map[string]string{entry: src})
+}

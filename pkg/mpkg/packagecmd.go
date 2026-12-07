@@ -402,6 +402,10 @@ func (c *Commands) Package(world, args string) {
 		if !ok || !needWorld() {
 			return
 		}
+		if IsStdID(id) {
+			c.stdAskRollback(world, id, done)
+			return
+		}
 		done(c.m.Rollback(target, id))
 	case "suspend", "resume":
 		id, ok := needPkg(0)

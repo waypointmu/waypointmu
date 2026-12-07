@@ -10,7 +10,9 @@ package mpkg
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -98,15 +100,10 @@ func (m *Manager) stdStart1(world, id string, t Target) error {
 	if !loaded.RunsCode {
 		return fmt.Errorf("%s does not run: %s", id, loaded.Why)
 	}
-	if len(loaded.Libraries) > 0 {
-		var names []string
-		for _, l := range loaded.Libraries {
-			names = append(names, l.Name)
-		}
-		return fmt.Errorf("%s needs the library %s, and the engine cannot give a package a library yet", id, strings.Join(names, ", "))
-	}
 	rec := m.stdRecord(r, world)
 	rec.Path = loaded.Dir
+	rec.Libs = loaded.Libraries
+	rec.Modules = luaModules(loaded.Dir, loaded.Libraries)
 	if p, ok := loaded.Manifest.Profiles["gmcp-plus"]; ok && p.File != "" {
 		if rec.Subscribe, err = gmcpSubscribe(loaded.Dir, p.File); err != nil {
 			return fmt.Errorf("%s: %w", id, err)
@@ -168,6 +165,54 @@ func (m *Manager) stdStart1(world, id string, t Target) error {
 	}
 	m.stdLoaded[stdRunKey(world, id)] = lang
 	return nil
+}
+
+// luaModules is what require reaches from a package: a library it declared, by the name the
+// library provides (and name.part for the library's own files), else the package's own files,
+// else, for a library's unprefixed requires, the libraries' files. Nothing outside them.
+func luaModules(files string, libs []gmcpkg.Library) func(string) ([]byte, error) {
+	read := func(dir string, names ...string) ([]byte, bool) {
+		for _, n := range names {
+			f, err := os.OpenInRoot(dir, filepath.FromSlash(n))
+			if err != nil {
+				continue
+			}
+			b, err := io.ReadAll(io.LimitReader(f, 4<<20))
+			f.Close()
+			if err == nil {
+				return b, true
+			}
+		}
+		return nil, false
+	}
+	return func(name string) ([]byte, error) {
+		rel := strings.ReplaceAll(name, ".", "/")
+		for _, l := range libs {
+			if l.Lang != "lua" {
+				continue
+			}
+			root := path.Dir(l.Module)
+			if name == l.Name {
+				if b, ok := read(l.Dir, l.Module); ok {
+					return b, nil
+				}
+			}
+			if rest, ok := strings.CutPrefix(rel, l.Name+"/"); ok {
+				if b, ok := read(l.Dir, path.Join(root, rest)+".lua", path.Join(root, rest, "init.lua"), rel+".lua", rel+"/init.lua"); ok {
+					return b, nil
+				}
+			}
+		}
+		if b, ok := read(files, rel+".lua", rel+"/init.lua"); ok {
+			return b, nil
+		}
+		for _, l := range libs {
+			if b, ok := read(l.Dir, path.Join(path.Dir(l.Module), rel)+".lua", rel+".lua"); ok && l.Lang == "lua" {
+				return b, nil
+			}
+		}
+		return nil, fmt.Errorf("module %q is not in the package or a library it declares", name)
+	}
 }
 
 func stdWantsMudlet(r gmcpkg.Installed) bool {
@@ -293,6 +338,28 @@ func (m *Manager) StartClientWide() {
 		}
 		if err := m.stdStart("", r.ID, nil); err != nil {
 			m.logf("", "%% package %s: %v", r.ID, err)
+		}
+	}
+}
+
+// stdRecheck stops what may no longer run, after trust changed (a repository no longer
+// trusted or removed, developer mode off) or a version was swapped.
+func (m *Manager) stdRecheck() {
+	g, err := m.Std()
+	if err != nil {
+		return
+	}
+	for k := range m.stdLoaded {
+		world, id, _ := strings.Cut(k, "\x00")
+		l, err := g.Load(world, id)
+		switch {
+		case err != nil:
+			m.stdStop(world, id, false)
+			m.stdFailed[k] = err
+		case !l.RunsCode:
+			m.stdStop(world, id, false)
+			m.stdFailed[k] = fmt.Errorf("stopped: %s", l.Why)
+			m.logf(world, "%% package %s was stopped: %s.", id, l.Why)
 		}
 	}
 }

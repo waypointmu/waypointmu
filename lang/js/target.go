@@ -48,11 +48,20 @@ func (t Target) LoadWPK(rec mpkg.Record, _ []byte) error {
 			owner.Kind = perm.Extension
 		}
 	}
-	t.rt.LoadFS(owner, os.DirFS(rec.Path), rec.Entry, rec.Subscribe, func(_ *Realm, err error) {
+	failed := func(_ *Realm, err error) {
 		if err != nil {
 			t.rt.rs.logf("error", rec.Name, "load: %v", err)
 		}
-	})
+	}
+	if len(rec.Libs) == 0 {
+		t.rt.LoadFS(owner, os.DirFS(rec.Path), rec.Entry, rec.Subscribe, failed)
+		return nil
+	}
+	p, err := withLibs(rec)
+	if err != nil {
+		return err
+	}
+	t.rt.Load(owner, p, failed)
 	return nil
 }
 
@@ -65,3 +74,32 @@ func (t Target) Unload(rec mpkg.Record, _ bool) {
 
 // Owned implements mpkg.Target: a JavaScript realm's items are its own; the counts are not kept.
 func (Target) Owned(string) map[string]int { return nil }
+
+// withLibs reads a package and the libraries its entry declared into one set of files.
+func withLibs(rec mpkg.Record) (Package, error) {
+	p, err := ReadPackage(os.DirFS(rec.Path), rec.Entry)
+	if err != nil {
+		return p, err
+	}
+	for name := range p.Files {
+		if strings.HasPrefix(name, LibRoot) {
+			return p, fmt.Errorf("%s: a package may not have files under %s", rec.Name, LibRoot)
+		}
+	}
+	p.Subscribe, p.SubscribeKnown = append([]string(nil), rec.Subscribe...), true
+	p.Libs = map[string]string{}
+	for _, l := range rec.Libs {
+		if l.Lang != "js" {
+			continue
+		}
+		lib, err := ReadPackage(os.DirFS(l.Dir), l.Module)
+		if err != nil {
+			return p, fmt.Errorf("the library %s: %w", l.Name, err)
+		}
+		for name, src := range lib.Files {
+			p.Files[LibRoot+l.Name+"/"+name] = src
+		}
+		p.Libs[l.Name] = LibRoot + l.Name + "/" + lib.Entry
+	}
+	return p, nil
+}

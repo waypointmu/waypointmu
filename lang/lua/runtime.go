@@ -76,7 +76,8 @@ type Runtime struct {
 	envs map[string]*scriptEnv // the environments of loaded chunks, by name (StartPackage)
 	// pkgSubs is the installed manifest's <subscribe> list per package owner (LoadPackage); it is
 	// what gnext:subscribe checks first.
-	pkgSubs map[string][]string
+	pkgSubs    map[string][]string
+	pkgModules map[string]func(string) ([]byte, error) // SetModules
 
 	// the execution context (context.go); nil without one
 	ctx      *core.Context
@@ -334,6 +335,19 @@ func (r *Runtime) SetSubscribe(owner string, subscribe []string) {
 	r.pkgSubs[owner] = append([]string(nil), subscribe...)
 }
 
+// SetModules makes require in owner's environment read from source and nowhere else (a package:
+// its own files and the libraries it declared). nil removes it.
+func (r *Runtime) SetModules(owner string, source func(name string) ([]byte, error)) {
+	if source == nil {
+		delete(r.pkgModules, owner)
+		return
+	}
+	if r.pkgModules == nil {
+		r.pkgModules = map[string]func(string) ([]byte, error){}
+	}
+	r.pkgModules[owner] = source
+}
+
 // Unload removes a script loaded with LoadString: its handlers, timers and rules go, and Reload no longer
 // re-runs it. Unknown names are ignored.
 func (r *Runtime) Unload(name string) {
@@ -348,7 +362,8 @@ func (r *Runtime) Unload(name string) {
 	}
 	r.units = kept
 	delete(r.pkgSubs, name) // the package's subscribe list goes with it (SetSubscribe)
-	delete(r.envs, name)    // a package's environment (NewPackageEnv) goes with it
+	delete(r.pkgModules, name)
+	delete(r.envs, name) // a package's environment (NewPackageEnv) goes with it
 	r.removeOwner(name)
 	r.closeUIOwned(name)
 	r.removeMenus(name)

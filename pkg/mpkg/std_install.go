@@ -249,6 +249,9 @@ func (m *Manager) stdConsentText(q Request, plan stdPlan, main gmcpkg.Change, fr
 			}
 			add("May ask to %s (%s): %s", engineWording(ask.Name), how, ask.Reason)
 		}
+		if x.Takeover != nil && x.Replaces == "" {
+			warn = append(warn, x.ID+" COMES FROM SOMEONE ELSE than the installed one: it does not get that one's data, settings or permissions.")
+		}
 		switch {
 		case x.NeedsRun:
 			warn = append(warn, x.ID+" runs with FULL access to this computer, in every world: it is not sandboxed.")
@@ -285,6 +288,11 @@ func (m *Manager) stdCommit(q Request, plan stdPlan, main gmcpkg.Change, from st
 	}
 	approve := gmcpkg.Approval{Grant: map[string][]string{}}
 	for _, c := range plan.p.Plan.Changes {
+		// only the certified replacement of a retired package inherits what another had: a
+		// different author's package of the same name starts with nothing
+		if c.Replaces != "" {
+			approve.TakeOver = append(approve.TakeOver, c.ID)
+		}
 		if c.NeedsRun {
 			approve.Run = append(approve.Run, c.ID)
 		}
@@ -299,9 +307,19 @@ func (m *Manager) stdCommit(q Request, plan stdPlan, main gmcpkg.Change, from st
 	}
 	// what the person chose before, which an update would otherwise set again
 	old, had := m.stdGet("", main.ID)
+	// stop what changes, and what uses a library that changes, so it loads the new one
 	running := map[string][]string{}
+	var changed []string
 	for _, c := range plan.p.Plan.Changes {
 		running[c.ID] = m.stdStopAll(c.ID, false)
+		if c.Action != gmcpkg.ActionNew {
+			changed = append(changed, c.ID)
+		}
+	}
+	for _, id := range m.stdDependants(changed) {
+		if _, done := running[id]; !done {
+			running[id] = m.stdStopAll(id, false)
+		}
 	}
 	restart := func() []error {
 		var errs []error
@@ -346,8 +364,16 @@ func (m *Manager) stdCommit(q Request, plan stdPlan, main gmcpkg.Change, from st
 	msg := fmt.Sprintf("%% Installed %s %s.", now.ID, now.Version)
 	errs := restart()
 	if len(errs) > 0 && had && now.Previous != nil {
-		m.stdStopAll(main.ID, false)
+		for id := range running {
+			m.stdStopAll(id, false)
+		}
 		if _, err := g.Revert("", main.ID, false); err == nil {
+			// what the update moved along goes back too
+			for _, id := range changed {
+				if r, ok := m.stdGet("", id); ok && id != main.ID && r.Previous != nil && !slices.ContainsFunc(plan.p.Plan.Changes, func(c gmcpkg.Change) bool { return c.ID == id && c.Version != r.Version }) {
+					_, _ = g.Revert("", id, false)
+				}
+			}
 			m.stdChanged()
 			restart()
 			m.libraryChanged()
@@ -519,4 +545,40 @@ func (m *Manager) activeStdWorlds(id string) []string {
 		return nil
 	}
 	return m.stdActiveIn(r)
+}
+
+// stdDependants are the packages that need any of ids, directly or through another.
+func (m *Manager) stdDependants(ids []string) []string {
+	seen := map[string]bool{}
+	for _, id := range ids {
+		seen[id] = true
+	}
+	var out []string
+	for grew := true; grew; {
+		grew = false
+		for _, r := range m.stdRecords() {
+			if !seen[r.ID] && slices.ContainsFunc(r.Requires, func(l gmcpkg.Lock) bool { return seen[l.ID] }) {
+				seen[r.ID], grew = true, true
+				out = append(out, r.ID)
+			}
+		}
+	}
+	return out
+}
+
+// stdLibrariesOf are the libraries that the packages among recs need.
+func (m *Manager) stdLibrariesOf(recs []Record) []string {
+	var out []string
+	for _, rec := range recs {
+		r, ok := m.stdGet("", rec.Name)
+		if rec.Kind != KindStd || !ok {
+			continue
+		}
+		for _, l := range r.Requires {
+			if dep, ok := m.stdGet(l.World, l.ID); ok && dep.Kind == "library" && !slices.Contains(out, dep.ID) {
+				out = append(out, dep.ID)
+			}
+		}
+	}
+	return out
 }

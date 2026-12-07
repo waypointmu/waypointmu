@@ -393,6 +393,35 @@ func TestStdReplacementOnlyFromTheCertifiedRepository(t *testing.T) {
 func first(a string, _ map[string]string) string             { return a }
 func second(_ string, b map[string]string) map[string]string { return b }
 
+// Code that loses its right to run is stopped at once.
+func TestStdStopsWhatLosesItsRights(t *testing.T) {
+	m, ft, a, repo := stdSetup(t)
+	author, err := gmcpkg.NewKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	man, files := worldPkg("someone/vitals", "1.0.0", "")
+	done, _ := ok(t)
+	m.Install(Request{World: "W", Arg: stdtest.File(t, author, "v.mudcpk", man, files)}, done)
+	repo.Add(worldPkg("waypointmu/other", "1.0.0", ""))
+	if ft.loaded["someone/vitals"] != 1 {
+		t.Fatal(ft.loaded)
+	}
+	g, err := m.Std()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := g.ForgetFileTrust("someone/vitals"); err != nil {
+		t.Fatal(err)
+	}
+	m.stdChanged()
+	m.stdRecheck()
+	if st, why := m.ActivationState("W", "someone/vitals"); ft.loaded["someone/vitals"] != 0 || st != ActFailed || !strings.Contains(why, "stopped") {
+		t.Fatal(ft.loaded, st, why)
+	}
+	_ = a
+}
+
 func TestStdPackageCommands(t *testing.T) {
 	m, ft, _, repo := stdSetup(t)
 	var out []string

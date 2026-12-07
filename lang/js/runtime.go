@@ -273,6 +273,7 @@ type Realm struct {
 	id       string
 	vm       vm
 	files    map[string]string // module sources by path inside the package
+	libs     map[string]string // Package.Libs
 	entry    string
 	closed   bool
 	off      bool // disabled after breaches
@@ -332,7 +333,14 @@ type Package struct {
 	// the manifest (ReadPackage) has it unknown, and gnext.subscribe then refuses every package.
 	Subscribe      []string
 	SubscribeKnown bool
+	// Libs are the libraries the entry declared: the bare name it imports and the file of Files
+	// it stands for, under LibRoot+name+"/".
+	Libs map[string]string
 }
+
+// LibRoot is where a package's libraries sit among its files. The package reaches a library
+// by its name only, and a library its own files only.
+const LibRoot = "_lib/"
 
 // MaxPackageSource caps the sources ReadPackage reads (09: 16 MiB unpacked).
 const MaxPackageSource = 16 << 20
@@ -469,7 +477,7 @@ func (rt *Runtime) start(owner perm.Principal, p Package, src string, bc []byte)
 	if owner.Kind == perm.Extension {
 		mem = int64(lim.MemoryExt)
 	}
-	r := &Realm{rt: rt, owner: owner, id: id, vm: v, files: p.Files, entry: p.Entry, started: time.Now(),
+	r := &Realm{rt: rt, owner: owner, id: id, vm: v, files: p.Files, libs: p.Libs, entry: p.Entry, started: time.Now(),
 		timers: map[int]core.TimerID{}, sleeps: map[int]core.TimerID{}, defs: map[int]trigger.ID{}, subs: map[int]func(){},
 		trees: map[string]bool{}, callbacks: map[string]int{}, workspaces: map[string]*ui.Workspace{}, wsSubs: map[string]int{},
 		declared: p.Subscribe, declaredKnown: p.SubscribeKnown}
@@ -528,6 +536,9 @@ func (rt *Runtime) start(owner perm.Principal, p Package, src string, bc []byte)
 // "wpmu-ui", the wpmu.ui class library, when it is installed (missing: an error naming the
 // command that installs it; 25 4.5: it is never offered on a bare script).
 func (r *Realm) normalize(base, name string) (string, error) {
+	if m, ok := r.libs[name]; ok {
+		return m, nil
+	}
 	if name == uiLibraryID {
 		if !r.uiLibrary() {
 			return "", fmt.Errorf("js: %s: import %q: %s", r.id, name, uiLibraryMissing)
@@ -544,7 +555,21 @@ func (r *Realm) normalize(base, name string) (string, error) {
 	if p == ".." || strings.HasPrefix(p, "../") || path.IsAbs(p) {
 		return "", fmt.Errorf("js: %s: import %q leaves the package", r.id, name)
 	}
+	// a relative import stays inside the library, or inside the package, it is made in
+	if libDir(p) != libDir(path.Clean(base)) {
+		return "", fmt.Errorf("js: %s: import %q leaves the package", r.id, name)
+	}
 	return p, nil
+}
+
+// libDir is the library a file belongs to ("" the package itself).
+func libDir(p string) string {
+	rest, ok := strings.CutPrefix(p, LibRoot)
+	if !ok {
+		return ""
+	}
+	name, _, _ := strings.Cut(rest, "/")
+	return name
 }
 
 func (r *Realm) loadModule(name string) (string, error) {

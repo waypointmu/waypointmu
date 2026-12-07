@@ -195,7 +195,14 @@ func (r *Runtime) requireFn(so *scriptEnv) glua.LGFunction {
 		var data []byte
 		var err error
 		var tried []string
-		for _, cand := range []string{rel + ".lua", rel + "/init.lua"} {
+		candidates := []string{rel + ".lua", rel + "/init.lua"}
+		if source := r.pkgModules[so.name]; source != nil {
+			if data, err = source(name); err != nil {
+				L.RaiseError("require: %s", err.Error())
+			}
+			candidates = nil
+		}
+		for _, cand := range candidates {
 			full := cand
 			if so.dir != "" {
 				full = so.dir + "/" + cand
