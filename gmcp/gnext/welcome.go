@@ -5,6 +5,7 @@ package gnext
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 )
 
 // Welcome is the parsed GNext.Core.Welcome (SPEC.2 section 2.2.2). Optional fields are zero or nil
@@ -54,14 +55,16 @@ type ArgSpec struct {
 
 // PackageOffer is a package the client may offer to install (SPEC.3 section 3.3.9).
 type PackageOffer struct {
-	ID      string `json:"id"`
-	Version string `json:"version"`
-	SHA256  string `json:"sha256,omitempty"`
-	Size    int64  `json:"size,omitempty"`
-	URL     string `json:"url,omitempty"`
+	ID       string `json:"id"`
+	Version  string `json:"version"`
+	Manifest string `json:"manifest_sha256,omitempty"` // the identity of the release
+	SHA256   string `json:"sha256,omitempty"`          // of the archive's bytes
+	Size     int64  `json:"size,omitempty"`
+	URL      string `json:"url,omitempty"`
 }
 
-// Assets say where the server's packages are fetched: origin + base + "/blob/" + sha256.
+// Assets say where the server's packages are fetched: origin + base + "/blob/" + sha256 +
+// ".mudcpk".
 type Assets struct {
 	Origin string `json:"origin"`
 	Base   string `json:"base"`
@@ -69,7 +72,7 @@ type Assets struct {
 
 // BlobURL is the address of a package archive by its hash (SPEC.3 section 3.3.9, base fetch).
 func (a Assets) BlobURL(sha256 string) string {
-	return a.Origin + a.Base + "/blob/" + sha256
+	return a.Origin + a.Base + "/blob/" + sha256 + ".mudcpk"
 }
 
 // onWelcome stores the welcome and answers it with GNext.Core.Client. A welcome on a session with
@@ -90,6 +93,11 @@ func (c *Client) onWelcome(session string, s *session, data json.RawMessage) {
 	if err := c.sendClient(session, s); err != nil {
 		c.fail(session, err)
 	}
+	defer func() {
+		for _, h := range slices.Clone(s.welcomeFns) {
+			h.fn(w)
+		}
+	}()
 	if fresh && len(s.wanted) > 0 {
 		reqs := make([]SubReq, 0, len(s.wanted))
 		for _, k := range sortedKeys(s.wanted) {

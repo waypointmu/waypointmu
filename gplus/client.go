@@ -1,0 +1,507 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package gplus
+
+// Client is the Engine on a connection: GNext for data, commands, places and the game's
+// packages; the package manager for installing them and calling their functions.
+
+import (
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+
+	"github.com/waypointmu/gmcpkg"
+	"github.com/waypointmu/gmcpkg/gmcpplus"
+	"github.com/waypointmu/waypointmu/gmcp"
+	"github.com/waypointmu/waypointmu/gmcp/gnext"
+	"github.com/waypointmu/waypointmu/perm"
+	"github.com/waypointmu/waypointmu/pkg/mpkg"
+)
+
+// ClientOptions configure a Client.
+type ClientOptions struct {
+	// Engine are the engine's options; Host is the Client itself and ignored.
+	Engine Options
+	GNext  *gnext.Client // session.Manager.GNext().Client
+	GMCP   *gmcp.State
+	// Packages installs and runs the game's packages. Nil: offers are refused.
+	Packages *mpkg.Manager
+	// Policy is a world's answer to packages a game offers; nil asks (PushAsk).
+	Policy func(world string) perm.PushPolicy
+	// Asker asks the player about them; nil uses the package manager's.
+	Asker mpkg.Asker
+	// Show puts a line of the client's own in a session's output: what a layout's mutating
+	// command sends, and why one failed.
+	Show func(session, text string)
+	// Call calls a package's exported function; nil uses Packages. ErrNoFunction when there is
+	// none.
+	Call func(world, pkg, fn string, args []any) (any, error)
+	// Sound plays a layout's sound.
+	Sound func(session string, s SoundRef)
+	// Changed says a session's Model is out of date. It runs on the loop; ask for the Model
+	// after it returns.
+	Changed func(session string)
+}
+
+// Client is an Engine wired to the protocol.
+type Client struct {
+	*Engine
+	o     ClientOptions
+	conns map[string]*conn
+}
+
+type conn struct {
+	world, origin string
+	listening     map[string]bool // data packages with a listener
+	offers        []gmcpkg.Offer  // waiting for their turn
+	chunked       map[string]*chunks
+	installing    bool
+	seen          map[string]bool // releases asked about on this connection
+	cancel        []func()
+	assets        *gnext.Assets
+}
+
+type chunks struct {
+	offer gmcpkg.Offer
+	parts [][]byte
+	got   int
+	size  int
+}
+
+// Inline delivery limits (SPEC.3 3.3.9).
+const (
+	maxInline = 128 << 10
+	maxChunks = 256
+)
+
+// GNextOptions fills in what the GNext handshake announces for a front end.
+func GNextOptions(caps Caps, base gnext.Options) gnext.Options {
+	base.Layout, base.Packages = true, true
+	base.Classes = slices.Clone(caps.Classes)
+	base.Widgets = slices.Clone(caps.Widgets)
+	return base
+}
+
+// NewClient returns a Client and gives the script contract its local data.
+func NewClient(o ClientOptions) *Client {
+	c := &Client{o: o, conns: map[string]*conn{}}
+	opts := o.Engine
+	opts.Host = c
+	c.Engine = New(opts)
+	if o.GNext != nil {
+		o.GNext.SetLocal(c)
+	}
+	if o.Packages != nil {
+		o.Packages.OnStarted = c.started
+	}
+	return c
+}
+
+// Attach presents a session. Call it when the connection opens (session.Options.OnOpen), with
+// the address actually connected to.
+func (c *Client) Attach(session, world, host string, port int) (*World, error) {
+	origin, err := gmcpkg.GameOrigin(host, port)
+	if err != nil {
+		return nil, err
+	}
+	c.Detach(session)
+	w := c.Engine.Open(session, world, origin)
+	cn := &conn{world: world, origin: origin, listening: map[string]bool{}, chunked: map[string]*chunks{}, seen: map[string]bool{}}
+	c.conns[session] = cn
+	gn := c.o.GNext
+	cn.cancel = []func(){
+		gn.OnWelcome(session, func(wl gnext.Welcome) { c.welcome(session, cn, w, wl) }),
+		gn.OnData(session, gnext.PlacePkg, func(any) {
+			if p, ok := gn.Places(session); ok {
+				w.SetPlaces(p)
+			}
+		}),
+		gn.OnMessage(session, "GNext.Package.Offer", func(raw json.RawMessage) {
+			var o gnext.PackageOffer
+			if json.Unmarshal(raw, &o) == nil {
+				c.offer(session, cn, []gnext.PackageOffer{o})
+			}
+		}),
+		gn.OnMessage(session, "GNext.Package.Chunk", func(raw json.RawMessage) { c.chunk(session, cn, raw) }),
+	}
+	return w, nil
+}
+
+// Detach ends a session's presentation.
+func (c *Client) Detach(session string) {
+	cn := c.conns[session]
+	if cn == nil {
+		return
+	}
+	for _, f := range cn.cancel {
+		f()
+	}
+	delete(c.conns, session)
+	c.Engine.Close(session)
+}
+
+// SessionOf is the attached session of a world, for the script runtimes' world-to-session
+// mapping (lua.GNextBinding.Session).
+func (c *Client) SessionOf(world string) string {
+	for _, s := range slices.Sorted(maps.Keys(c.conns)) {
+		if c.conns[s].world == world {
+			return s
+		}
+	}
+	return world
+}
+
+func (c *Client) welcome(session string, cn *conn, w *World, wl gnext.Welcome) {
+	cn.assets = wl.Assets
+	if err := c.o.GNext.Subscribe(session, gnext.SubReq{Pkg: gnext.PlacePkg}); err != nil {
+		c.show(session, "% places: "+err.Error())
+	}
+	if c.o.Packages != nil {
+		for _, l := range c.o.Packages.Presented(cn.world) {
+			if !slices.Contains(w.Packages(), l.Manifest.ID) {
+				if err := w.AddPackage(spec(l)); err != nil {
+					c.show(session, "% "+err.Error())
+				}
+			}
+		}
+	}
+	w.Resubscribe()
+	c.offer(session, cn, wl.Packages)
+}
+
+func spec(l gmcpkg.Loaded) PackageSpec {
+	return PackageSpec{ID: l.Manifest.ID, Version: l.Manifest.Version, Dir: l.Dir,
+		Profile: l.Manifest.Profiles[gmcpplus.Profile].File, Skin: l.Manifest.Kind == "skin"}
+}
+
+// started draws again when a JavaScript package finished starting.
+func (c *Client) started(world, _ string) {
+	for s, cn := range c.conns {
+		if cn.world == world {
+			if w, ok := c.Engine.World(s); ok {
+				w.touch()
+			}
+		}
+	}
+}
+
+// ---------------------------------------------------------------- delivery
+
+func (c *Client) offer(session string, cn *conn, offers []gnext.PackageOffer) {
+	for _, o := range offers {
+		key := o.ID + "@" + o.Version + " " + o.Manifest
+		if o.ID == "" || o.Version == "" || o.Manifest == "" || cn.seen[key] || len(cn.seen) >= 256 {
+			if o.ID != "" && o.Manifest == "" {
+				c.state(session, o.ID, o.Version, mpkg.OfferRefused, "denied")
+			}
+			continue
+		}
+		cn.seen[key] = true
+		out := gmcpkg.Offer{ID: o.ID, Version: o.Version, Manifest: o.Manifest, SHA256: o.SHA256, Size: int(o.Size), URL: o.URL}
+		if out.URL == "" && cn.assets != nil && o.SHA256 != "" {
+			out.URL = cn.assets.BlobURL(o.SHA256)
+		}
+		if out.URL == "" {
+			// it comes inline, unless it is installed already
+			if len(cn.chunked) < 16 {
+				cn.chunked[o.ID+"@"+o.Version] = &chunks{offer: out}
+			}
+			if c.o.Packages == nil || !c.installed(cn.world, out) {
+				continue
+			}
+		}
+		cn.offers = append(cn.offers, out)
+	}
+	c.install(session, cn)
+}
+
+func (c *Client) installed(world string, o gmcpkg.Offer) bool {
+	g, err := c.o.Packages.Std()
+	if err != nil {
+		return false
+	}
+	l, err := g.Load(world, o.ID)
+	return err == nil && l.Record.Manifest == o.Manifest
+}
+
+func (c *Client) chunk(session string, cn *conn, raw json.RawMessage) {
+	var m struct {
+		ID      string `json:"id"`
+		Version string `json:"version"`
+		N       int    `json:"n"`
+		Of      int    `json:"of"`
+		Data    string `json:"data"`
+	}
+	if json.Unmarshal(raw, &m) != nil {
+		return
+	}
+	key := m.ID + "@" + m.Version
+	x := cn.chunked[key]
+	if x == nil || m.Of < 1 || m.Of > maxChunks || m.N < 1 || m.N > m.Of {
+		return
+	}
+	if x.parts == nil {
+		x.parts = make([][]byte, m.Of)
+	}
+	b, err := base64.StdEncoding.DecodeString(m.Data)
+	if err != nil || len(x.parts) != m.Of || x.parts[m.N-1] != nil || x.size+len(b) > maxInline || len(b) == 0 {
+		delete(cn.chunked, key)
+		c.state(session, m.ID, m.Version, mpkg.OfferFailed, "limit_exceeded")
+		return
+	}
+	x.parts[m.N-1], x.size = b, x.size+len(b)
+	if x.got++; x.got < m.Of {
+		return
+	}
+	delete(cn.chunked, key)
+	for _, p := range x.parts {
+		x.offer.Data = append(x.offer.Data, p...)
+	}
+	cn.offers = append(cn.offers, x.offer)
+	c.install(session, cn)
+}
+
+// install takes the waiting offers, one batch at a time.
+func (c *Client) install(session string, cn *conn) {
+	if cn.installing || len(cn.offers) == 0 {
+		return
+	}
+	batch := cn.offers
+	cn.offers = nil
+	if c.o.Packages == nil {
+		for _, o := range batch {
+			c.state(session, o.ID, o.Version, mpkg.OfferRefused, "not_implemented")
+		}
+		return
+	}
+	policy := perm.PushAsk
+	if c.o.Policy != nil {
+		policy = c.o.Policy(cn.world)
+	}
+	cn.installing = true
+	c.o.Packages.InstallOffers(cn.world, cn.origin, batch, policy, c.o.Asker, func(results []mpkg.OfferResult) {
+		cn.installing = false
+		if c.conns[session] != cn {
+			return // the connection is gone
+		}
+		w, ok := c.Engine.World(session)
+		if !ok {
+			return
+		}
+		for _, r := range results {
+			if r.Loaded != nil && mpkg.IsGMCPPlus(r.Loaded.Manifest) {
+				if err := w.AddPackage(spec(*r.Loaded)); err != nil {
+					r.State, r.Reason, r.Detail = mpkg.OfferFailed, "not_implemented", err.Error()
+				}
+			}
+			if r.Detail != "" {
+				c.show(session, fmt.Sprintf("%% %s %s: %s", r.ID, r.State, r.Detail))
+			}
+			c.state(session, r.ID, r.Version, r.State, r.Reason)
+		}
+		c.install(session, cn)
+	})
+}
+
+func (c *Client) state(session, id, version, state, reason string) {
+	m := map[string]any{"id": id, "version": version, "state": state}
+	if reason != "" {
+		m["reason"] = reason
+	}
+	_ = c.o.GNext.Send(session, "GNext.Package.State", m)
+}
+
+// ---------------------------------------------------------------- developer mode
+
+// Developer reports whether developer mode is on, for a settings switch.
+func (c *Client) Developer() bool { return c.o.Packages != nil && c.o.Packages.Developer() }
+
+// SetDeveloper is the player's switch. Turning it on shows mpkg.DeveloperWarning through the
+// Asker before anything changes, and offers to run the unsigned packages that were waiting.
+func (c *Client) SetDeveloper(world string, on bool, done func(msg string, err error)) {
+	if c.o.Packages == nil {
+		if done != nil {
+			done("", errors.New("gplus: no package manager"))
+		}
+		return
+	}
+	c.o.Packages.SetDeveloper(world, on, c.o.Asker, done)
+}
+
+// ---------------------------------------------------------------- Host
+
+func (c *Client) show(session, text string) {
+	if c.o.Show != nil {
+		c.o.Show(session, printable(text))
+	}
+}
+
+// printable keeps a server's or a package's text from reaching a terminal as controls.
+func printable(s string) string {
+	s = strings.Map(func(r rune) rune {
+		if r < 0x20 || r >= 0x7f && r < 0xa0 || r >= 0x202a && r <= 0x202e || r >= 0x2066 && r <= 0x2069 {
+			return ' '
+		}
+		return r
+	}, s)
+	if len(s) > 1000 {
+		s = strings.ToValidUTF8(s[:1000], "") + "..."
+	}
+	return s
+}
+
+// Subscribe implements Host.
+func (c *Client) Subscribe(session string, pkgs []string) {
+	cn := c.conns[session]
+	if cn == nil {
+		return
+	}
+	var reqs []gnext.SubReq
+	for _, p := range pkgs {
+		if !cn.listening[p] {
+			cn.listening[p] = true
+			name := p
+			cn.cancel = append(cn.cancel, c.o.GNext.OnData(session, name, func(doc any) {
+				if w, ok := c.Engine.World(session); ok {
+					w.SetData(name, doc)
+				}
+			}))
+		}
+		reqs = append(reqs, gnext.SubReq{Pkg: p})
+		// a document already held (another reader subscribed) is taken at once
+		if doc, ok := c.o.GNext.Doc(session, p); ok {
+			if w, ok := c.Engine.World(session); ok {
+				w.data[p] = doc
+			}
+		}
+	}
+	err := c.o.GNext.Subscribe(session, reqs...)
+	if errors.Is(err, gnext.CodeTooManySubs) {
+		for _, r := range reqs {
+			_ = c.o.GNext.Subscribe(session, r)
+		}
+	}
+}
+
+// Unsubscribe implements Host.
+func (c *Client) Unsubscribe(session string, pkgs []string) {
+	_ = c.o.GNext.Unsubscribe(session, pkgs...) // before a welcome there is nothing to stop
+}
+
+// Command implements Host: GNext.Cmd, echoed when the verb changes the game or the game does
+// not say.
+func (c *Client) Command(session, pkg, verb string, args map[string]any) {
+	wl, _ := c.o.GNext.Welcome(session)
+	var known *gnext.Command
+	for i := range wl.Commands {
+		if wl.Commands[i].Name == verb {
+			known = &wl.Commands[i]
+		}
+	}
+	if known == nil || known.Mutating {
+		line := verb
+		if known != nil && known.Text != "" {
+			line = known.Text
+			for k, v := range args {
+				line = strings.ReplaceAll(line, "{"+k+"}", Text(v))
+			}
+		} else if len(args) > 0 {
+			line += " " + Text(any(args))
+		}
+		c.show(session, "> "+line)
+	}
+	_, err := c.o.GNext.Command(session, verb, args, gnext.CmdOpts{}, func(r gnext.Reply, err error) {
+		switch {
+		case err != nil:
+			c.show(session, fmt.Sprintf("%% %s: %v", verb, err))
+		case !r.OK:
+			c.show(session, "% "+nz(r.Hint, verb+": "+r.Err))
+		}
+	})
+	if err != nil {
+		c.show(session, fmt.Sprintf("%% %s (%s): %v", verb, pkg, err))
+	}
+}
+
+// Sound implements Host.
+func (c *Client) Sound(session string, s SoundRef) {
+	if c.o.Sound != nil {
+		c.o.Sound(session, s)
+	}
+}
+
+// Call implements Host.
+func (c *Client) Call(session, pkg, fn string, args ...any) (any, error) {
+	cn := c.conns[session]
+	if cn == nil {
+		return nil, mpkg.ErrNotRunning
+	}
+	if c.o.Call != nil {
+		return c.o.Call(cn.world, pkg, fn, args)
+	}
+	if c.o.Packages == nil {
+		return nil, mpkg.ErrNotRunning
+	}
+	v, err := c.o.Packages.CallExport(cn.world, pkg, fn, args)
+	if errors.Is(err, mpkg.ErrNoExport) {
+		return nil, ErrNoFunction
+	}
+	return v, err
+}
+
+// Report implements Host: GNext.Support.Report.
+func (c *Client) Report(session, pkg string, items []Report) {
+	if c.o.GMCP == nil {
+		return
+	}
+	if _, ok := c.o.GNext.Welcome(session); !ok {
+		return
+	}
+	for chunk := range slices.Chunk(items, 40) {
+		var out []gmcp.SupportItem
+		for _, i := range chunk {
+			out = append(out, gmcp.SupportItem{Kind: i.Kind, Name: i.Name, Reason: i.Reason})
+		}
+		if err := c.o.GMCP.SupportReport(session, pkg, out); err != nil {
+			c.show(session, "% support report: "+err.Error())
+		}
+	}
+}
+
+// Changed implements Host.
+func (c *Client) Changed(session string) {
+	if c.o.Changed != nil {
+		c.o.Changed(session)
+	}
+}
+
+// ---------------------------------------------------------------- gnext.LocalData
+
+// Publish implements gnext.LocalData.
+func (c *Client) Publish(session, pkg, name string, doc any) error {
+	w, ok := c.Engine.World(session)
+	if !ok {
+		return errors.New("gplus: this session is not presented")
+	}
+	return w.Publish(pkg, name, doc)
+}
+
+// Local implements gnext.LocalData.
+func (c *Client) Local(session, pkg, name string) (any, bool) {
+	if w, ok := c.Engine.World(session); ok {
+		return w.Local(pkg, name)
+	}
+	return nil, false
+}
+
+// OnLocal implements gnext.LocalData.
+func (c *Client) OnLocal(session, pkg, name string, fn func(any)) (cancel func()) {
+	if w, ok := c.Engine.World(session); ok {
+		return w.OnLocal(pkg, name, fn)
+	}
+	return func() {}
+}

@@ -176,32 +176,11 @@ func (c *Commands) stdSource(world string, args []string, done Done) {
 }
 
 func (c *Commands) stdDeveloper(world string, args []string, done Done) {
-	g, err := c.m.Std()
-	if err != nil {
-		done("", err)
-		return
-	}
-	set := func(on bool) {
-		if err := g.SetDeveloper(on); err != nil {
-			done("", err)
-			return
-		}
-		c.m.stdChanged()
-		c.m.stdRecheck()
-		done("% Developer mode is "+map[bool]string{true: "on", false: "off"}[on]+".", nil)
-	}
 	switch strings.ToLower(strings.Join(args, " ")) {
 	case "off":
-		set(false)
+		c.m.SetDeveloper(world, false, nil, done)
 	case "on":
-		c.m.asker().Confirm(Consent{World: world, Kind: KindStd, Name: "developer", Title: "Turn developer mode on?",
-			Warn: "Unsigned package files and folders will be able to run code, without any check of who made them."}, func(ok bool) {
-			if !ok {
-				done("", errors.New("developer mode stays off"))
-				return
-			}
-			set(true)
-		})
+		c.m.SetDeveloper(world, true, nil, done)
 	default:
 		c.say(world, StdUsage)
 	}

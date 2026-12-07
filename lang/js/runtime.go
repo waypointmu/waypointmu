@@ -123,6 +123,10 @@ type Options struct {
 //
 // modernc.org/quickjs gives one context per runtime, so each realm is its own QuickJS runtime.
 // Realms are therefore fully isolated, and script_memory is enforced exactly per realm.
+// SetGNext gives (or takes away) the GNext core behind the gnext global, for a host that has
+// one only for some packages (headless).
+func (rs *Runtimes) SetGNext(c *gnext.Client) { rs.o.GNext = c }
+
 type Runtimes struct {
 	o      Options
 	eng    engine
@@ -392,7 +396,9 @@ func ReadPackage(fsys fs.FS, entry string) (Package, error) {
 // entryTail exposes the entry module's start and stop to the binding. A module-scope name is
 // visible to code appended to the same module, so `export function start` works without touching
 // the module namespace (09 4.1, entry module shape).
-const entryTail = "\n;globalThis.__wpmu_entry = { start: typeof start === \"function\" ? start : undefined, stop: typeof stop === \"function\" ? stop : undefined };\n"
+const entryTail = "\n;globalThis.__wpmu_entry = { start: typeof start === \"function\" ? start : undefined, stop: typeof stop === \"function\" ? stop : undefined, " +
+	// get looks a function up in the module's scope, for the ones a GMCP+ layout names
+	"get: (__wpmu_n) => { if (__wpmu_n in globalThis) return undefined; try { const __wpmu_f = eval(__wpmu_n); return typeof __wpmu_f === \"function\" ? __wpmu_f : undefined; } catch (__wpmu_e) { return undefined; } } };\n"
 
 // LoadFS reads a package from fsys off the loop, then loads it (see Load). subscribe is the
 // installed manifest's <subscribe> list (pkg.WPKManifest.Subscribe): the only packages the realm's

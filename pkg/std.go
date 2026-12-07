@@ -150,7 +150,9 @@ func StdConfig(home string, roots []gmcpkg.Object) gmcpkg.Config {
 		Dir: StdDir(home), Roots: roots, Platform: gmcpkg.EnginePlatform, Version: StdPlatformVersion,
 		// TF is not a sandbox: installing one asks to run it with full access
 		Languages: []string{"lua", "js", "tf"}, Contained: []string{"lua", "js"},
-		Features: []string{"gmcp", "cmcp", "ui.bind", "fetch"},
+		// what a gnext target may ask for: the script API and the GNext parts the engine speaks
+		Features: []string{"gmcp", "cmcp", "ui.bind", "fetch",
+			"gnext-api-1", "GNext.Core", "GNext.Cmd", "GNext.Subscribe", "GNext.Layout", "GNext.Package"},
 		// the host interfaces a library may bind to: cairn-js is built for cairn ABI 18
 		ABI:          map[string]int{"cairn": 18},
 		Capabilities: map[string]string{"protocol:gmcp-plus": "1"},

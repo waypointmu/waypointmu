@@ -106,6 +106,11 @@ func (m *Manager) stdStart1(world, id string, t Target) error {
 		return fmt.Errorf("%s does not run: %s", id, loaded.Why)
 	}
 	rec := m.stdRecord(r, world)
+	rec.Started = func() {
+		if m.OnStarted != nil {
+			m.OnStarted(world, id)
+		}
+	}
 	rec.Path = loaded.Dir
 	rec.Libs = loaded.Libraries
 	rec.Modules = LuaModules(loaded.Dir, loaded.Libraries)

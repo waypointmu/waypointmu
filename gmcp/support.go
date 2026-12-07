@@ -32,7 +32,9 @@ const scriptErrSweep = 256
 
 // SupportReasons are the reasons a report may give (spec 3.3.11, Appendix D of the protocol spec).
 var SupportReasons = []string{"unsupported_widget", "unsupported_frame_type", "unsupported_content",
-	"missing_library", "missing_feature", "abi_mismatch", "not_implemented", "denied", ScriptErrorReason}
+	"missing_library", "missing_feature", "abi_mismatch", "not_implemented", "denied", ScriptErrorReason,
+	"missing_dependency", "missing_function", "unknown_easing", "unsupported_property", "transition_cycle",
+	"limit_exceeded", "unsupported_animation", "missing_theme", "callback_disabled", "publish_loop"}
 
 // SupportItem is one unsupported item: its kind, name and reason, and the language of a library.
 type SupportItem struct {

@@ -102,12 +102,22 @@ func (m *Manager) stdPrepare(ctx context.Context, arg string) (stdPlan, error) {
 			return out, err
 		}
 		// developer mode runs what nothing vouches for, after saying so
-		if ov.Developer && slices.ContainsFunc(out.p.Plan.Changes, func(c gmcpkg.Change) bool {
-			return c.HasCode && !c.Trust.RunsCode() && !c.CanTrustFile
-		}) {
-			out.developer = true
-			if out.p, err = g.PrepareFiles(ctx, gmcpkg.FileRequest{Paths: []string{arg}, NoActivate: true, Unverified: true}); err != nil {
-				return out, err
+		if ov.Developer {
+			unchecked := slices.ContainsFunc(out.p.Plan.Changes, func(c gmcpkg.Change) bool {
+				return c.HasCode && !c.Trust.RunsCode() && !c.CanTrustFile
+			})
+			// the same file again: installed while developer mode was off, it does not run yet
+			if unchecked || len(out.p.Plan.Changes) == 0 {
+				p, err := g.PrepareFiles(ctx, gmcpkg.FileRequest{Paths: []string{arg}, NoActivate: true, Unverified: true})
+				if err != nil {
+					return out, err
+				}
+				if unchecked || slices.ContainsFunc(p.Plan.Changes, func(c gmcpkg.Change) bool {
+					r, ok := m.stdGet("", c.ID)
+					return c.HasCode && ok && !r.Path.RunsCode()
+				}) {
+					out.p, out.developer = p, true
+				}
 			}
 		}
 	} else {

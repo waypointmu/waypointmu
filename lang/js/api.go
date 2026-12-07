@@ -197,6 +197,11 @@ globalThis.__wpmu_start = (ctx) => {
   const m = globalThis.__wpmu_entry;
   if (m && m.start) { const r = m.start(c.std ? coreApi() : gnext); if (r && typeof r.then === "function") r.then(undefined, (e) => wpmu.log.error(String(e))); }
 };
+globalThis.__wpmu_export = (name, args) => {
+  const m = globalThis.__wpmu_entry; const f = m && m.get && m.get(name);
+  if (!f) return "!";
+  const r = f(...JSON.parse(args)); return r === undefined ? "" : JSON.stringify(r);
+};
 globalThis.__wpmu_stop = (reason) => { const m = globalThis.__wpmu_entry; if (m && m.stop) m.stop(reason); };
 globalThis.setTimeout = (fn, ms) => wpmu.timer.after(ms || 0, fn);
 globalThis.setInterval = (fn, ms) => wpmu.timer.every(ms || 0, fn);

@@ -10,6 +10,11 @@
 // it logs reach Options.Report. Nothing is connected: there is no game, no network and no TF, and
 // nothing is written to disk (api.storage is kept in memory for the Host's life).
 //
+// A GMCP+ package also gets the presentation the clients give it (package gplus): GNext is
+// welcomed on the world, GMCP messages feed it (Player.Place and data documents), what the
+// layouts send arrives as Report, Options.Model receives each new Model, and Presented reaches
+// the rest.
+//
 // Everything in and out is a value that marshals to JSON (Spec, Info, Message, Report, the
 // emitted events), so a Host can later live in a child process behind a pipe.
 //
@@ -29,10 +34,13 @@ import (
 	"time"
 
 	"github.com/waypointmu/gmcpkg"
+	"github.com/waypointmu/gmcpkg/gmcpplus"
 	"github.com/waypointmu/waypointmu/core"
 	"github.com/waypointmu/waypointmu/display"
 	"github.com/waypointmu/waypointmu/front/gui"
 	"github.com/waypointmu/waypointmu/gmcp"
+	"github.com/waypointmu/waypointmu/gmcp/gnext"
+	"github.com/waypointmu/waypointmu/gplus"
 	"github.com/waypointmu/waypointmu/head"
 	"github.com/waypointmu/waypointmu/lang/js"
 	"github.com/waypointmu/waypointmu/lang/lua"
@@ -64,6 +72,11 @@ type Options struct {
 	// DataDir is a client's data folder, to load installed packages from (Spec.ID). It is only
 	// read for them.
 	DataDir string
+	// Model receives the presentation of a GMCP+ package each time it changes (package gplus).
+	// It runs on the engine loop and may not call back into the Host.
+	Model func(*gplus.Model)
+	// Presentation is what GMCP+ layouts are chosen for; the zero value is a desktop client.
+	Presentation gplus.Caps
 }
 
 // Report kinds.
@@ -106,6 +119,7 @@ type Info struct {
 	Entry       string   `json:"entry"`
 	Dir         string   `json:"dir"`
 	Permissions []string `json:"permissions"` // what it has
+	GMCPPlus    bool     `json:"gmcp_plus,omitempty"`
 }
 
 // Message types of Handle.
@@ -117,6 +131,7 @@ const (
 	MsgGMCP       = "gmcp"       // Name, Data: a GMCP message from the game
 	MsgConnect    = "connect"    // the world connected
 	MsgDisconnect = "disconnect" // the world disconnected
+	MsgLayout     = "layout"     // Layout: what the player did on a GMCP+ screen or drawing
 )
 
 // Message is one input in message form.
@@ -129,6 +144,7 @@ type Message struct {
 	Rows       int             `json:"rows,omitempty"`
 	Name       string          `json:"name,omitempty"`
 	Data       json.RawMessage `json:"data,omitempty"`
+	Layout     *gplus.Event    `json:"layout,omitempty"`
 }
 
 // ErrClosed is returned after Close.
@@ -152,6 +168,11 @@ type Host struct {
 	jsErr  error
 	loaded *Info
 	stores map[string]*memory
+	// the GMCP+ side, while a GMCP+ package is loaded
+	gnext   *gnext.Client
+	plus    *gplus.Client
+	binding *lua.GNextBinding
+	drawing bool // a Model is on its way
 }
 
 // memory is a package's storage and last run version.
@@ -193,7 +214,8 @@ func New(o Options) (*Host, error) {
 	h.trees = ui.NewTrees(ui.Options{Events: sink(h.uiEvent), Commands: commands(h.command)})
 	h.gm = gmcp.New(gmcp.Options{Client: "headless", Version: "0", Sender: sender{h}, Emitter: emitter{h}})
 	h.gm.RegisterSupports("engine", gmcp.DefaultSupports...) // what the clients announce
-	h.lua = lua.NewWorlds(func(string) lua.Host { return luaHost{h} }, lua.Options{Watchdog: h.loop.Watchdog(), Front: "gui"})
+	h.binding = &lua.GNextBinding{}
+	h.lua = lua.NewWorlds(func(string) lua.Host { return luaHost{h} }, lua.Options{Watchdog: h.loop.Watchdog(), Front: "gui", GNext: h.binding})
 	if err := h.reg.RegisterMatcher(lua.Matcher{Worlds: h.lua}); err != nil {
 		return nil, err
 	}
@@ -309,6 +331,12 @@ func (h *Host) handle(m Message) error {
 		h.gameLine(m.Text, m.Prompt)
 	case MsgGMCP:
 		return h.gmcpIn(m.Name, m.Data)
+	case MsgLayout:
+		w, ok := h.world_()
+		if !ok || m.Layout == nil {
+			return errors.New("headless: no GMCP+ package is presented")
+		}
+		return w.Activate(*m.Layout)
 	case MsgConnect, MsgDisconnect:
 		h.connection(m.Type)
 	default:
@@ -369,7 +397,7 @@ func (h *Host) find(s Spec) (found, error) {
 				return f, err
 			}
 		}
-		if !l.RunsCode {
+		if !l.RunsCode && !mpkg.IsGMCPPlus(l.Manifest) {
 			return f, fmt.Errorf("%s does not run: %s", s.ID, l.Why)
 		}
 		f.manifest, f.dir, f.libs = l.Manifest, l.Dir, l.Libraries
@@ -402,7 +430,7 @@ func (h *Host) find(s Spec) (found, error) {
 			}
 		}
 	}
-	if f.entry == nil {
+	if f.entry == nil && !(mpkg.IsGMCPPlus(f.manifest) && len(f.manifest.Entries) == 0) {
 		return f, fmt.Errorf("%s has no %s entry the engine can run", f.manifest.ID, strings.TrimSpace(s.Lang+" script"))
 	}
 	return f, nil
@@ -420,8 +448,24 @@ func (h *Host) load(s Spec) (Info, error) {
 		store = &memory{kv: map[string]json.RawMessage{}}
 		h.stores[id] = store
 	}
-	info := Info{ID: id, Version: f.manifest.Version, Lang: f.entry.Lang, Entry: f.entry.File, Dir: f.dir,
-		Permissions: append([]string{}, f.allow...)}
+	info := Info{ID: id, Version: f.manifest.Version, Dir: f.dir, Permissions: append([]string{}, f.allow...),
+		GMCPPlus: mpkg.IsGMCPPlus(f.manifest)}
+	if f.entry != nil {
+		info.Lang, info.Entry = f.entry.Lang, f.entry.File
+	}
+	var subscribe []string
+	if info.GMCPPlus {
+		if subscribe, err = gplus.Subscribe(f.dir, f.manifest.Profiles[gmcpplus.Profile].File); err != nil {
+			return Info{}, err
+		}
+		if err := h.present(); err != nil {
+			return Info{}, err
+		}
+		// what a connected game would allow its own package
+		if !slices.Contains(info.Permissions, "send") && s.Allow == nil {
+			info.Permissions = append(info.Permissions, "send")
+		}
+	}
 	h.loaded = &info
 	allowed := func(p string) bool { return slices.Contains(info.Permissions, p) }
 	lastRun := func() string { return store.last }
@@ -436,7 +480,7 @@ func (h *Host) load(s Spec) (Info, error) {
 		rt := h.lua.Get(h.world)
 		rt.SetWM(func(string) *wm.WM { return h.wm })
 		err = rt.LoadStd(lua.PackageInfo{ID: id, Version: info.Version, World: h.world, Dir: f.dir, Entry: info.Entry,
-			Allowed: allowed, Storage: store, Modules: mpkg.LuaModules(f.dir, f.libs),
+			Allowed: allowed, Storage: store, Modules: mpkg.LuaModules(f.dir, f.libs), Subscribe: subscribe,
 			LastRun: lastRun, SetLastRun: setLastRun}, string(src))
 	case "js":
 		if h.js == nil {
@@ -444,7 +488,7 @@ func (h *Host) load(s Spec) (Info, error) {
 			break
 		}
 		var p js.Package
-		if p, err = js.ReadPackageWithLibraries(f.dir, info.Entry, f.libs, nil); err != nil {
+		if p, err = js.ReadPackageWithLibraries(f.dir, info.Entry, f.libs, subscribe); err != nil {
 			break
 		}
 		p.Std = &js.PackageInfo{ID: id, Version: info.Version, World: h.world, Dir: f.dir,
@@ -453,11 +497,111 @@ func (h *Host) load(s Spec) (Info, error) {
 		h.js.World(h.world).Load(perm.Principal{Kind: perm.WorldPkg, ID: id, Hash: "headless"}, p,
 			func(_ *js.Realm, lerr error) { err = lerr })
 	}
+	if err == nil && info.GMCPPlus {
+		if w, ok := h.world_(); ok {
+			err = w.AddPackage(gplus.PackageSpec{ID: id, Version: info.Version, Dir: f.dir,
+				Profile: f.manifest.Profiles[gmcpplus.Profile].File, Skin: f.manifest.Kind == "skin"})
+		}
+	}
 	if err != nil {
 		h.unload(false)
 		return Info{}, err
 	}
 	return info, nil
+}
+
+// present starts the GMCP+ side as a connected game would: GNext welcomed on the world.
+func (h *Host) present() error {
+	caps := h.o.Presentation
+	if len(caps.Classes) == 0 {
+		caps = gplus.Caps{Client: "headless", Surface: gplus.Desktop, Classes: []string{"graphical"}, Cols: h.caps.Cols,
+			Features: append([]string{"animation"}, gplus.BaseFeatures...)}
+	}
+	h.gnext = gnext.New(h.gm, gplus.GNextOptions(caps, gnext.Options{Clock: h.loop.Clock()}))
+	h.plus = gplus.NewClient(gplus.ClientOptions{Engine: gplus.Options{Caps: caps}, GNext: h.gnext, GMCP: h.gm,
+		Call:  h.callExport,
+		Show:  func(_, text string) { h.report(ReportEcho, h.pkg(), "", text) },
+		Sound: func(_ string, s gplus.SoundRef) { h.report(ReportLog, s.Package, "info", "sound "+s.Cue+" "+s.File) },
+		Changed: func(string) {
+			if h.drawing || h.o.Model == nil {
+				return
+			}
+			h.drawing = true
+			h.loop.Post(srcHost, func() {
+				h.drawing = false
+				if w, ok := h.world_(); ok {
+					h.o.Model(w.Model())
+				}
+			})
+		}})
+	if _, err := h.plus.Attach(h.world, h.world, "preview.invalid", 4000); err != nil {
+		return err
+	}
+	if err := h.gnext.Attach(h.world); err != nil {
+		return err
+	}
+	h.gm.Disable(h.world)
+	if err := h.gm.Enable(h.world); err != nil {
+		return err
+	}
+	h.binding.Client = h.gnext
+	if h.js != nil {
+		h.js.SetGNext(h.gnext)
+	}
+	_, err := h.gm.Feed(h.world, []byte(`GNext.Core.Welcome {"edition":1,"limits":{}}`))
+	return err
+}
+
+func (h *Host) callExport(world, pkg, fn string, args []any) (any, error) {
+	var v any
+	var err error
+	switch {
+	case h.loaded == nil || h.loaded.ID != pkg:
+		return nil, mpkg.ErrNotRunning
+	case h.loaded.Lang == "lua":
+		rt, ok := h.lua.Lookup(world)
+		if !ok {
+			return nil, mpkg.ErrNotRunning
+		}
+		if v, err = rt.CallExport("pkg:"+pkg, world, fn, args); errors.Is(err, lua.ErrNoExport) {
+			return nil, gplus.ErrNoFunction
+		}
+	case h.loaded.Lang == "js" && h.js != nil:
+		e, ok := h.js.PackageTarget(world).(mpkg.Exporter)
+		if !ok {
+			return nil, mpkg.ErrNotRunning
+		}
+		if v, err = e.CallExport(world, pkg, fn, args); errors.Is(err, mpkg.ErrNoExport) {
+			return nil, gplus.ErrNoFunction
+		}
+	default:
+		return nil, gplus.ErrNoFunction
+	}
+	return v, err
+}
+
+func (h *Host) world_() (*gplus.World, bool) {
+	if h.plus == nil {
+		return nil, false
+	}
+	return h.plus.World(h.world)
+}
+
+// Presented runs fn with the presentation of the loaded GMCP+ package, on the engine loop: its
+// Model, Activate, the widget catalogue and arrangement calls. fn must not call the Host.
+func (h *Host) Presented(fn func(w *gplus.World)) error {
+	var err error
+	if derr := h.do(func() {
+		w, ok := h.world_()
+		if !ok {
+			err = errors.New("headless: no GMCP+ package is presented")
+			return
+		}
+		fn(w)
+	}); derr != nil {
+		return derr
+	}
+	return err
 }
 
 func (h *Host) unload(removed bool) {
@@ -477,6 +621,14 @@ func (h *Host) unload(removed bool) {
 		}
 	}
 	h.loaded = nil
+	if h.plus != nil {
+		h.plus.Detach(h.world)
+		h.gnext.Detach(h.world)
+		h.plus, h.gnext, h.binding.Client = nil, nil, nil
+		if h.js != nil {
+			h.js.SetGNext(nil)
+		}
+	}
 	if removed {
 		delete(h.stores, id)
 	}
@@ -575,6 +727,17 @@ func (h *Host) show(text string) {
 }
 
 func (h *Host) gmcpIn(name string, data json.RawMessage) error {
+	// a GMCP+ data message may be given as its document alone
+	if h.plus != nil && len(data) > 0 && !strings.HasPrefix(name, "GNext.") {
+		var env map[string]json.RawMessage
+		if json.Unmarshal(data, &env) != nil || env["f"] == nil && env["p"] == nil {
+			if b, err := json.Marshal(map[string]json.RawMessage{"f": data}); err == nil {
+				if name == gnext.PlacePkg || h.subscribed(name) {
+					data = b
+				}
+			}
+		}
+	}
 	p := name
 	if len(data) > 0 {
 		p += " " + string(data)
@@ -590,6 +753,12 @@ func (h *Host) gmcpIn(name string, data json.RawMessage) error {
 		rt.FireEventFor(h.world, "gmcp", proto.GmcpMsg{T: "gmcp", Session: h.world, Package: name, Data: data}, true)
 	}
 	return nil
+}
+
+// subscribed reports whether the presentation asked for a data package.
+func (h *Host) subscribed(name string) bool {
+	w, ok := h.world_()
+	return ok && w.Subscribed(name)
 }
 
 func (h *Host) connection(event string) {

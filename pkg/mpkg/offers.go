@@ -1,0 +1,336 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package mpkg
+
+// Packages a game delivers (gmcpkg document 07 and part V section 4B; GMCP+ SPEC.3 3.3.9),
+// and calls into a running package's exported functions.
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/waypointmu/gmcpkg"
+	"github.com/waypointmu/gmcpkg/gmcpplus"
+	"github.com/waypointmu/waypointmu/perm"
+)
+
+// The outcomes of GNext.Package.State.
+const (
+	OfferRunning = "running"
+	OfferRefused = "refused"
+	OfferFailed  = "failed"
+)
+
+// OfferResult is what became of one offered package.
+type OfferResult struct {
+	ID, Version string
+	State       string // OfferRunning, OfferRefused or OfferFailed
+	Reason      string // a reason code: denied, missing_feature, missing_dependency, ...
+	Detail      string // for the player or the log
+	// Loaded is the installed package when State is OfferRunning, or when its code failed but
+	// its data is there.
+	Loaded *gmcpkg.Loaded
+}
+
+// QuestionTrustGame is the Consent.Question of "may this game's packages run their code".
+const QuestionTrustGame = "trust-game"
+
+type offerPlan struct {
+	p    *gmcpkg.Pending
+	have []gmcpkg.Offer // installed already
+	want []gmcpkg.Offer
+}
+
+// InstallOffers installs and starts what a connected game offers for a world. origin is the
+// host:port actually connected to, never anything the game says. A release already installed
+// is only started; anything new is shown to the player (asker nil: the manager's), unless the
+// policy is PushAutomatic and it needs no more than data. PushNever refuses everything. done
+// runs on the loop, once, with one result per offer.
+func (m *Manager) InstallOffers(world, origin string, offers []gmcpkg.Offer, policy perm.PushPolicy, asker Asker, done func([]OfferResult)) {
+	refuse := func(list []gmcpkg.Offer, state, reason, detail string) []OfferResult {
+		var out []OfferResult
+		for _, o := range list {
+			out = append(out, OfferResult{ID: o.ID, Version: o.Version, State: state, Reason: reason, Detail: detail})
+		}
+		return out
+	}
+	if len(offers) > 64 {
+		offers = offers[:64]
+	}
+	if policy == perm.PushNever {
+		done(refuse(offers, OfferRefused, "denied", "this world does not take the game's packages"))
+		return
+	}
+	g, err := m.Std()
+	if err != nil {
+		done(refuse(offers, OfferFailed, "not_implemented", err.Error()))
+		return
+	}
+	var plan offerPlan
+	var results []OfferResult
+	for _, o := range offers {
+		r, ok := m.stdGet(world, o.ID)
+		// Without asking only what the player already uses here: this game's own installed
+		// release, or a library package switched on in this world. A game cannot switch on
+		// anything else by naming it.
+		mine := r.World == world && world != "" && r.Origin == "game:"+origin
+		using := r.World == "" && r.ActiveIn(world)
+		switch {
+		case ok && r.Manifest == o.Manifest && o.Manifest != "" && (mine || using):
+			results = append(results, m.startOffered(world, o))
+		default:
+			plan.want = append(plan.want, o)
+		}
+	}
+	if len(plan.want) == 0 {
+		done(results)
+		return
+	}
+	key := "\x00offers\x00" + world
+	if m.busy[key] {
+		done(append(results, refuse(plan.want, OfferRefused, "denied", "the game's packages are already being asked about")...))
+		return
+	}
+	m.busy[key] = true
+	finish := func(more []OfferResult) {
+		delete(m.busy, key)
+		done(append(results, more...))
+	}
+	var prepare func(askedTrust bool)
+	prepare = func(askedTrust bool) {
+		run(m, func(ctx context.Context) (*gmcpkg.Pending, error) {
+			return g.PrepareOffers(ctx, world, origin, plan.want)
+		},
+			func(p *gmcpkg.Pending, err error) {
+				if err != nil {
+					finish(refuse(plan.want, OfferRefused, "denied", err.Error()))
+					return
+				}
+				trust := slices.IndexFunc(p.Plan.Changes, func(c gmcpkg.Change) bool { return c.CanTrustGame != "" && c.HasCode })
+				if trust >= 0 && !askedTrust {
+					// a separate question: installing never grants trust by itself
+					c := Consent{World: world, Kind: KindStd, Name: p.Plan.Changes[trust].ID, Offer: true, Question: QuestionTrustGame,
+						Title: fmt.Sprintf("Let the packages %s delivers run their code?", origin),
+						Lines: []string{"The game's packages run sandboxed, in this world.", "No leaves their layouts and data, without their scripts."},
+						Yes:   "trust this game's packages", No: "no scripts"}
+					m.askerFor(asker).Confirm(c, func(yes bool) {
+						if yes {
+							if err := g.TrustGame(origin, true); err != nil {
+								m.logf(world, "%% %v", err)
+							}
+						}
+						prepare(true)
+					})
+					return
+				}
+				m.commitOffers(world, origin, p, plan.want, policy, asker, finish)
+			})
+	}
+	prepare(false)
+}
+
+func (m *Manager) commitOffers(world, origin string, p *gmcpkg.Pending, offers []gmcpkg.Offer, policy perm.PushPolicy, asker Asker, done func([]OfferResult)) {
+	var results []OfferResult
+	refused := map[string]bool{}
+	for _, c := range p.Plan.Changes {
+		if c.Action == gmcpkg.ActionRefused {
+			refused[c.ID] = true
+			reason := "denied"
+			switch {
+			case strings.Contains(c.Error, "needs "):
+				reason = "missing_dependency"
+			case c.Code != "":
+				reason = "missing_feature"
+			}
+			results = append(results, OfferResult{ID: c.ID, Version: c.Version, State: OfferRefused, Reason: reason, Detail: c.Error})
+		}
+	}
+	var pending []gmcpkg.Offer
+	for _, o := range offers {
+		if !refused[o.ID] {
+			pending = append(pending, o)
+		}
+	}
+	decline := func(reason, detail string) {
+		for _, o := range pending {
+			results = append(results, OfferResult{ID: o.ID, Version: o.Version, State: OfferRefused, Reason: reason, Detail: detail})
+		}
+		done(results)
+	}
+	if len(p.Plan.Changes) == 0 { // the world has these very releases already
+		for _, o := range pending {
+			results = append(results, m.startOffered(world, o))
+		}
+		done(results)
+		return
+	}
+	i := slices.IndexFunc(p.Plan.Changes, func(c gmcpkg.Change) bool { return !c.Dependency && c.Action != gmcpkg.ActionRefused })
+	if i < 0 {
+		decline("denied", "nothing can be installed")
+		return
+	}
+	commit := func() {
+		approve := gmcpkg.Approval{Grant: map[string][]string{}}
+		for _, c := range p.Plan.Changes {
+			if c.NeedsRun {
+				approve.Run = append(approve.Run, c.ID)
+			}
+			for _, ask := range c.Permissions {
+				if ask.Name == "send" || ask.Name == "lines" {
+					approve.Grant[c.ID] = append(approve.Grant[c.ID], ask.Name)
+				}
+			}
+			m.stdStop(world, c.ID, false)
+		}
+		_, err := p.Commit(approve)
+		m.stdChanged()
+		if err != nil {
+			decline("denied", err.Error())
+			return
+		}
+		for _, o := range pending {
+			results = append(results, m.startOffered(world, o))
+		}
+		m.libraryChanged()
+		done(results)
+	}
+	main := p.Plan.Changes[i]
+	needs := slices.ContainsFunc(p.Plan.Changes, func(c gmcpkg.Change) bool {
+		return c.NeedsRun || c.HasCode && c.Trust.RunsCode() || len(c.Permissions) > 0 || c.Takeover != nil
+	})
+	if policy == perm.PushAutomatic && !needs {
+		commit()
+		return
+	}
+	con := m.stdConsentText(Request{World: world}, stdPlan{p: p}, main, "game:"+origin)
+	con.Offer = true
+	m.askerFor(asker).Confirm(con, func(yes bool) {
+		if !yes {
+			decline("denied", "declined")
+			return
+		}
+		commit()
+	})
+}
+
+// startOffered switches on and starts an installed release for a world.
+func (m *Manager) startOffered(world string, o gmcpkg.Offer) OfferResult {
+	res := OfferResult{ID: o.ID, Version: o.Version, State: OfferRunning}
+	fail := func(state, reason string, err error) OfferResult {
+		res.State, res.Reason, res.Detail = state, reason, err.Error()
+		return res
+	}
+	g, err := m.Std()
+	if err != nil {
+		return fail(OfferFailed, "not_implemented", err)
+	}
+	r, ok := m.stdGet(world, o.ID)
+	if !ok {
+		return fail(OfferFailed, "missing_dependency", errors.New("it is not installed"))
+	}
+	if a := r.Worlds[world]; r.Disabled || a.Active != nil && !*a.Active {
+		return fail(OfferRefused, "denied", errors.New("you switched it off"))
+	}
+	loaded, err := g.Load(world, o.ID)
+	if err != nil {
+		return fail(OfferFailed, "missing_dependency", err)
+	}
+	res.Loaded = &loaded
+	if r.Kind == "world" && r.World == "" && r.Worlds[world].Active == nil {
+		if err := m.stdChoose(o.ID, world, yes(), ""); err != nil {
+			return fail(OfferFailed, "not_implemented", err)
+		}
+	}
+	if !loaded.RunsCode || r.Entry == nil {
+		res.Detail = loaded.Why // its layouts and data work without its code
+		return res
+	}
+	if err := m.stdStart(world, o.ID, nil); err != nil {
+		return fail(OfferFailed, "script_error", err)
+	}
+	return res
+}
+
+// ErrNoExport is returned by CallExport for a function the entry does not export.
+var ErrNoExport = errors.New("the package exports no such function")
+
+// ErrNotRunning is returned by CallExport while the package's code does not run (yet).
+var ErrNotRunning = errors.New("the package's code is not running")
+
+// Exporter is a Target that can call a function a running package's entry exports, as GMCP+
+// layouts name them.
+type Exporter interface {
+	CallExport(world, id, name string, args []any) (any, error)
+}
+
+// CallExport calls an exported function of a package running in a world.
+func (m *Manager) CallExport(world, id, name string, args []any) (any, error) {
+	var t Target
+	switch m.stdLoaded[stdRunKey(world, id)] {
+	case "lua":
+		t = m.target(world)
+	case "js":
+		t = m.jsTarget(world)
+	}
+	e, ok := t.(Exporter)
+	if !ok {
+		return nil, ErrNotRunning
+	}
+	return e.CallExport(world, id, name, args)
+}
+
+// Presented lists the installed packages a world presents as GMCP+ packages: world packages
+// switched on there, and the skins it can use.
+func (m *Manager) Presented(world string) []gmcpkg.Loaded {
+	g, err := m.Std()
+	if err != nil {
+		return nil
+	}
+	var out []gmcpkg.Loaded
+	for _, r := range m.stdRecords() {
+		if r.Disabled || r.World != "" && r.World != world {
+			continue
+		}
+		if r.Kind != "skin" && !(stdListed(r, world) && r.ActiveIn(world)) {
+			continue
+		}
+		l, err := g.Load(world, r.ID)
+		if err != nil {
+			continue
+		}
+		if IsGMCPPlus(l.Manifest) {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+// IsGMCPPlus reports whether a package may be presented as a GMCP+ package: it has the
+// gmcp-plus profile and a gnext target (SPEC.3 3.3.1).
+func IsGMCPPlus(man gmcpkg.Manifest) bool {
+	_, ok := man.Profiles[gmcpplus.Profile]
+	return ok && slices.ContainsFunc(man.Targets, func(t gmcpkg.Target) bool { return t.Platform == "gnext" })
+}
+
+// SwitchOffered switches a package a game delivered for a world on or off; off, a later offer
+// of it is refused.
+func (m *Manager) SwitchOffered(world, id string, on bool) error {
+	g, err := m.Std()
+	if err != nil {
+		return err
+	}
+	r, ok := m.stdGet(world, id)
+	if !ok || r.World != world || world == "" {
+		return fmt.Errorf("%s is not a package this game delivered", id)
+	}
+	a := r.Worlds[world]
+	a.Active = &on
+	if !on {
+		m.stdStop(world, id, false)
+	}
+	defer m.stdChanged()
+	return g.Activate(world, id, world, a)
+}

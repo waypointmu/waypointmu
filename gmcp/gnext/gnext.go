@@ -15,6 +15,7 @@
 package gnext
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -88,6 +89,7 @@ type Options struct {
 	MaxBody    int        // announced in GNext.Core.Client when not the default; 0 means the default
 	Layout     bool       // advertise GNext.Layout 1; Player.Place needs it (SPEC.2 section 2.3.5 rule 6)
 	Integrity  bool       // advertise GNext.Integrity 1 (SPEC.2 section 2.3.2.1)
+	Packages   bool       // advertise GNext.Package 1: the client takes the game's packages
 	CmdTimeout time.Duration
 	// Show receives every notice, and every event no listener takes. The client must show notices
 	// even without a layout (SPEC.2 section 2.3.4).
@@ -102,6 +104,57 @@ type Client struct {
 	o        Options
 	sess     map[string]*session
 	nextHook uint64
+	local    LocalData
+}
+
+// LocalData is the client-local data of GMCP+ packages (SPEC.3 section 3.2.20), which scripts
+// read and publish through the gnext object. The presentation layer provides it.
+type LocalData interface {
+	// Publish replaces the local data package name of pkg (gnext.publish).
+	Publish(session, pkg, name string, doc any) error
+	// Local reads a local data package of pkg; ok is false when name is not one.
+	Local(session, pkg, name string) (doc any, ok bool)
+	// OnLocal calls fn after it changes.
+	OnLocal(session, pkg, name string, fn func(doc any)) (cancel func())
+}
+
+// SetLocal gives the script contract its local data.
+func (c *Client) SetLocal(l LocalData) { c.local = l }
+
+// Local returns what SetLocal gave, or nil.
+func (c *Client) Local() LocalData { return c.local }
+
+// OnWelcome calls fn with every GNext.Core.Welcome of a session.
+func (c *Client) OnWelcome(session string, fn func(Welcome)) (cancel func()) {
+	s := c.get(session)
+	id := c.addHook()
+	s.welcomeFns = append(s.welcomeFns, hook[Welcome]{id: id, fn: fn})
+	return func() { s.welcomeFns = removeHook(s.welcomeFns, id) }
+}
+
+// OnMessage calls fn for the GNext messages named name that the protocol core does not handle
+// itself, such as "GNext.Package.Offer".
+func (c *Client) OnMessage(session, name string, fn func(json.RawMessage)) (cancel func()) {
+	s := c.get(session)
+	id := c.addHook()
+	key := strings.ToLower(name)
+	if s.msgFns == nil {
+		s.msgFns = map[string][]hook[json.RawMessage]{}
+	}
+	s.msgFns[key] = append(s.msgFns[key], hook[json.RawMessage]{id: id, fn: fn})
+	return func() { s.msgFns[key] = removeHook(s.msgFns[key], id) }
+}
+
+// Send sends a GNext message of a welcomed session, within the server's max_body.
+func (c *Client) Send(session, name string, v any) error {
+	s, err := c.live(session)
+	if err != nil {
+		return err
+	}
+	if s.welcome == nil {
+		return ErrNotWelcomed
+	}
+	return c.sendJSON(session, s, name, v)
 }
 
 // New returns a Client on g. It announces nothing and claims nothing until Attach.
@@ -140,6 +193,9 @@ type session struct {
 	data   map[string][]hook[any]   // by package
 	subFns []hook[[]SubEntry]
 
+	welcomeFns []hook[Welcome]
+	msgFns     map[string][]hook[json.RawMessage]
+
 	cmds      map[uint32]*pendingCmd
 	nextID    uint32
 	epoch     uint64 // the epoch of the last integrity message applied on this session
@@ -171,6 +227,9 @@ func (c *Client) Attach(session string) error {
 	}
 	if c.o.Integrity {
 		feats = append(feats, "GNext.Integrity 1")
+	}
+	if c.o.Packages {
+		feats = append(feats, "GNext.Package 1")
 	}
 	if err := c.g.AddSupportsAs(session, owner, feats...); err != nil {
 		return err
@@ -314,6 +373,9 @@ func (c *Client) gnextMessage(session string, s *session, m gmcp.Message) {
 		c.onReply(session, s, m.Data)
 	default:
 		// Unknown GNext messages are ignored, as GMCP requires of unknown packages (SPEC.2 section 2.5.3).
+		for _, h := range slices.Clone(s.msgFns[strings.ToLower(m.Package)]) {
+			h.fn(m.Data)
+		}
 	}
 }
 

@@ -58,7 +58,11 @@ func (r *Runtime) gnextTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 			return 1
 		}
 		c := r.gnClient(L)
-		v, ok := c.Doc(r.gnSession(r.cur.world), L.CheckString(2))
+		session, name := r.gnSession(r.cur.world), L.CheckString(2)
+		v, ok := c.Doc(session, name)
+		if l := c.Local(); !ok && l != nil {
+			v, ok = l.Local(session, pkgID(so.name), name)
+		}
 		if !ok {
 			L.Push(glua.LNil)
 			return 1
@@ -81,9 +85,12 @@ func (r *Runtime) gnextTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 		case "data":
 			pkg, f := L.CheckString(3), L.CheckFunction(4)
 			h := r.gnHandle(so.name)
-			cancel := c.OnData(session, pkg, func(doc any) {
-				r.gnFire(h, so.name, world, f, toLua(r.L, doc), glua.LNil)
-			})
+			fire := func(doc any) { r.gnFire(h, so.name, world, f, toLua(r.L, doc), glua.LNil) }
+			cancel := c.OnData(session, pkg, fire)
+			if l := c.Local(); l != nil { // client-local and published packages
+				server, local := cancel, l.OnLocal(session, pkgID(so.name), pkg, fire)
+				cancel = func() { server(); local() }
+			}
 			r.gn.subs[h] = cancel
 			L.Push(glua.LNumber(h))
 		case "event":
@@ -101,6 +108,26 @@ func (r *Runtime) gnextTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 			L.ArgError(2, fmt.Sprintf(`kind must be "data" or "event", not %q`, kind))
 		}
 		return 1
+	})
+
+	// publish(pkg, doc): replaces a local data package of this package (3.3.12).
+	fn("publish", func(L *glua.LState) int {
+		if r.gnAbsent(so) {
+			return 0
+		}
+		l := r.gnClient(L).Local()
+		if l == nil {
+			L.RaiseError("gnext:publish: this client keeps no local data")
+		}
+		name := L.CheckString(2)
+		doc, err := fromLua(L.Get(3))
+		if err != nil {
+			L.ArgError(3, err.Error())
+		}
+		if err := l.Publish(r.gnSession(r.cur.world), pkgID(so.name), name, doc); err != nil {
+			L.RaiseError("gnext:publish: %v", err)
+		}
+		return 0
 	})
 
 	// off(handle): removes a listener or a timer.
@@ -302,6 +329,8 @@ func (r *Runtime) gnextStart(so *scriptEnv, world string) {
 	so.gnext.RawSetString("world", glua.LString(world))
 	so.gnext.RawSetString("ctx", ctx)
 }
+
+func pkgID(owner string) string { return strings.TrimPrefix(owner, "pkg:") }
 
 // gnReset cancels the runtime's gnext listeners and timers (reset and Close).
 func (r *Runtime) gnReset() {
