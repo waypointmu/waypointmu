@@ -118,6 +118,13 @@ type LocalData interface {
 	OnLocal(session, pkg, name string, fn func(doc any)) (cancel func())
 }
 
+// TextportControl is optionally provided by LocalData: the presentation raises and lowers the
+// player's real text pane for a package's script (gnext.textport; SPEC.3 3.2.13 rule 4). action
+// is "expand", "shrink", "toggle" or "" to ask; the result is whether the pane is raised.
+type TextportControl interface {
+	Textport(session, pkg, action string) (bool, error)
+}
+
 // SetLocal gives the script contract its local data.
 func (c *Client) SetLocal(l LocalData) { c.local = l }
 

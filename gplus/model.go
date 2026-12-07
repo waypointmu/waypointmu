@@ -69,6 +69,20 @@ type Textport struct {
 	Supplied bool   `json:"supplied"`
 	Anchor   string `json:"anchor,omitempty"` // a part of that screen's drawing
 	Side     string `json:"side,omitempty"`   // the package's hint: "left", "right", "stacked"
+	// Expanded: a screen's script raised the text (SPEC.3 3.2.13 rule 4). The client enlarges the
+	// real text pane over or into what surrounds it, keeping the screen's controls reachable;
+	// output and typing go on. The player's own expand and shrink win.
+	Expanded bool `json:"expanded,omitempty"`
+	// Expand and Shrink are the screen's <transition ref="textport">, nil when it has none. MS is
+	// 0 under reduced motion.
+	Expand *Motion `json:"expand,omitempty"`
+	Shrink *Motion `json:"shrink,omitempty"`
+}
+
+// Motion is how a screen asks the textport to move.
+type Motion struct {
+	MS   int    `json:"ms"`
+	Ease string `json:"ease,omitempty"`
 }
 
 // PlaceRef is a place as the choices file names it.

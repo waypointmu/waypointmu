@@ -518,6 +518,15 @@ func (c *Client) Changed(session string) {
 	}
 }
 
+// Textport implements gnext.TextportControl.
+func (c *Client) Textport(session, pkg, action string) (bool, error) {
+	w, ok := c.Engine.World(session)
+	if !ok {
+		return false, errors.New("gplus: this session is not presented")
+	}
+	return w.Textport(pkg, action)
+}
+
 // ---------------------------------------------------------------- gnext.LocalData
 
 // Publish implements gnext.LocalData.

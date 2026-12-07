@@ -40,6 +40,7 @@ type World struct {
 	queue         []publish // those that wait
 	drawPlace     gnext.Place
 	loadErr       error
+	raised        bool // a script raised the textport
 	// what the game does not serve now (avail.go)
 	refused   map[string]string // data package -> why
 	confirmed map[string]bool   // data packages GNext.Subscribed listed
@@ -221,6 +222,7 @@ func (w *World) Disconnected() {
 	clear(w.reported)
 	clear(w.dismissed)
 	w.forget()
+	w.raised = false
 	w.touch()
 }
 
@@ -649,6 +651,8 @@ func (w *World) Model() *Model {
 		}
 		t.Widget, t.Props, t.Anchor = "vbox", nil, ""
 	}
+	m.Textport.Expanded = w.raised && pr.is != TextOnly
+	m.Textport.Expand, m.Textport.Shrink = b.expand, b.shrink
 	m.Notices = w.notices(pr, m.Widgets)
 	w.targets, w.values = b.targets, b.values
 	for _, c := range b.changes {
@@ -955,6 +959,40 @@ func (w *World) Key(letter string) bool {
 		return w.Activate(ev) == nil
 	}
 	return false
+}
+
+// ---------------------------------------------------------------- the textport
+
+// Raised reports whether a screen's script raised the textport.
+func (w *World) Raised() bool { return w.raised }
+
+// RaiseTextport raises or lowers the textport for a screen (Model.Textport.Expanded). Front ends
+// call it with false when the player lowers the text themselves. It is kept for the session.
+func (w *World) RaiseTextport(on bool) {
+	if w.raised != on {
+		w.raised = on
+		w.touch()
+	}
+}
+
+// Textport implements the script call gnext.textport for a presented package: "expand",
+// "shrink", "toggle", or "" only to ask. It returns whether the textport is raised.
+func (w *World) Textport(pkg, action string) (bool, error) {
+	if w.pack(pkg) == nil {
+		return w.raised, fmt.Errorf("gplus: %s is not presented here", pkg)
+	}
+	switch action {
+	case "":
+	case "expand":
+		w.RaiseTextport(true)
+	case "shrink":
+		w.RaiseTextport(false)
+	case "toggle":
+		w.RaiseTextport(!w.raised)
+	default:
+		return w.raised, fmt.Errorf("gplus: textport takes expand, shrink or toggle, not %q", action)
+	}
+	return w.raised, nil
 }
 
 // ---------------------------------------------------------------- local data

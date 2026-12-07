@@ -130,6 +130,23 @@ func (r *Runtime) gnextTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 		return 0
 	})
 
+	// textport(action): "expand", "shrink", "toggle" or nothing to ask; returns whether the
+	// player's text pane is raised. False where the client has no screen for it.
+	fn("textport", func(L *glua.LState) int {
+		if !r.gnAbsent(so) {
+			if t, ok := r.gnClient(L).Local().(gnext.TextportControl); ok {
+				on, err := t.Textport(r.gnSession(r.cur.world), pkgID(so.name), L.OptString(2, ""))
+				if err != nil {
+					L.RaiseError("gnext:textport: %v", err)
+				}
+				L.Push(glua.LBool(on))
+				return 1
+			}
+		}
+		L.Push(glua.LFalse)
+		return 1
+	})
+
 	// off(handle): removes a listener or a timer.
 	fn("off", func(L *glua.LState) int {
 		r.gnOff(L.CheckInt(2))

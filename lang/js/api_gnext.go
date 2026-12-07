@@ -47,6 +47,7 @@ const gnext = {
   unsubscribe: (pkg) => { gnextCall("unsubscribe", pkg); },
   send: (verb, args, fn) => gnextCall("send", verb, args, fn),
   publish: (pkg, doc) => { gnextCall("publish", pkg, doc === undefined ? null : doc); },
+  textport: (action) => gnextCall("textport", action || "") === true,
   timer: (ms, fn) => gnextCall("timer", ms, fn),
   log: (level, text) => { gnextCall("log", level, text); },
 };
@@ -62,6 +63,7 @@ var gnextFns = map[string]func(r *Realm, a args) (any, error){
 	"unsubscribe": (*Realm).gnUnsubscribe,
 	"send":        (*Realm).gnSend,
 	"publish":     (*Realm).gnPublish,
+	"textport":    (*Realm).gnTextport,
 	"timer":       (*Realm).gnTimer,
 	"log":         (*Realm).gnLog,
 }
@@ -154,6 +156,22 @@ func (r *Realm) gnData(a args) (any, error) {
 		return nil, nil
 	}
 	return v, nil
+}
+
+// gnTextport is gnext.textport: raise or lower the player's text pane (3.2.13 rule 4).
+func (r *Realm) gnTextport(a args) (any, error) {
+	if r.gnAbsent() {
+		return false, nil
+	}
+	c, err := r.gnClient()
+	if err != nil {
+		return nil, err
+	}
+	t, ok := c.Local().(gnext.TextportControl)
+	if !ok {
+		return false, nil
+	}
+	return t.Textport(r.session(), r.id, a.str(0))
 }
 
 // gnPublish is gnext.publish: a local data package of this package (3.3.12).
