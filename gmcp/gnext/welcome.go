@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strconv"
 )
 
 // Welcome is the parsed GNext.Core.Welcome (SPEC.2 section 2.2.2). Optional fields are zero or nil
@@ -75,12 +76,38 @@ func (a Assets) BlobURL(sha256 string) string {
 	return a.Origin + a.Base + "/blob/" + sha256 + ".mudcpk"
 }
 
+// parseWelcome reads a welcome. The edition is a number; the specification's examples write it
+// as a string ("1"), which is read the same.
+func parseWelcome(data json.RawMessage) (Welcome, error) {
+	var in struct {
+		Welcome
+		Edition json.RawMessage `json:"edition"`
+	}
+	if err := json.Unmarshal(data, &in); err != nil {
+		return Welcome{}, err
+	}
+	w := in.Welcome
+	if len(in.Edition) == 0 {
+		return w, nil
+	}
+	var text string
+	if json.Unmarshal(in.Edition, &text) != nil {
+		text = string(in.Edition)
+	}
+	n, err := strconv.Atoi(text)
+	if err != nil {
+		return Welcome{}, fmt.Errorf("bad edition %s", in.Edition)
+	}
+	w.Edition = n
+	return w, nil
+}
+
 // onWelcome stores the welcome and answers it with GNext.Core.Client. A welcome on a session with
 // no earlier welcome is a fresh session, so the wanted subscriptions are sent again; a later welcome
 // (a feature change, SPEC.2 section 2.2.3) replaces the old one and leaves the subscriptions alone.
 func (c *Client) onWelcome(session string, s *session, data json.RawMessage) {
-	var w Welcome
-	if err := json.Unmarshal(data, &w); err != nil {
+	w, err := parseWelcome(data)
+	if err != nil {
 		c.fail(session, fmt.Errorf("gnext: GNext.Core.Welcome: %w", err))
 		return
 	}

@@ -99,12 +99,20 @@ func (m *Manager) InstallOffers(world, origin string, offers []gmcpkg.Offer, pol
 		delete(m.busy, key)
 		done(append(results, more...))
 	}
+	developer := m.Developer()
+	var plain bool // something was fetched over http from this computer (loopback.go)
+	var failed []error
 	var prepare func(askedTrust bool)
 	prepare = func(askedTrust bool) {
 		run(m, func(ctx context.Context) (*gmcpkg.Pending, error) {
-			return g.PrepareOffers(ctx, world, origin, plan.want)
+			offers, used, errs := fetchedHere(ctx, developer, origin, plan.want)
+			plain, failed = used, errs
+			return g.PrepareOffers(ctx, world, origin, offers)
 		},
 			func(p *gmcpkg.Pending, err error) {
+				for _, e := range failed {
+					m.logf(world, "%% %v", e)
+				}
 				if err != nil {
 					finish(refuse(plan.want, OfferRefused, "denied", err.Error()))
 					return
@@ -116,6 +124,9 @@ func (m *Manager) InstallOffers(world, origin string, offers []gmcpkg.Offer, pol
 						Title: fmt.Sprintf("Let the packages %s delivers run their code?", origin),
 						Lines: []string{"The game's packages run sandboxed, in this world.", "No leaves their layouts and data, without their scripts."},
 						Yes:   "trust this game's packages", No: "no scripts"}
+					if plain {
+						c.Lines = append(c.Lines, HTTPNote)
+					}
 					m.askerFor(asker).Confirm(c, func(yes bool) {
 						if yes {
 							if err := g.TrustGame(origin, true); err != nil {
@@ -126,13 +137,13 @@ func (m *Manager) InstallOffers(world, origin string, offers []gmcpkg.Offer, pol
 					})
 					return
 				}
-				m.commitOffers(world, origin, p, plan.want, policy, asker, finish)
+				m.commitOffers(world, origin, p, plan.want, policy, asker, plain, finish)
 			})
 	}
 	prepare(false)
 }
 
-func (m *Manager) commitOffers(world, origin string, p *gmcpkg.Pending, offers []gmcpkg.Offer, policy perm.PushPolicy, asker Asker, done func([]OfferResult)) {
+func (m *Manager) commitOffers(world, origin string, p *gmcpkg.Pending, offers []gmcpkg.Offer, policy perm.PushPolicy, asker Asker, plain bool, done func([]OfferResult)) {
 	var results []OfferResult
 	refused := map[string]bool{}
 	for _, c := range p.Plan.Changes {
@@ -201,12 +212,15 @@ func (m *Manager) commitOffers(world, origin string, p *gmcpkg.Pending, offers [
 	needs := slices.ContainsFunc(p.Plan.Changes, func(c gmcpkg.Change) bool {
 		return c.NeedsRun || c.HasCode && c.Trust.RunsCode() || len(c.Permissions) > 0 || c.Takeover != nil
 	})
-	if policy == perm.PushAutomatic && !needs {
+	if policy == perm.PushAutomatic && !needs && !plain {
 		commit()
 		return
 	}
 	con := m.stdConsentText(Request{World: world}, stdPlan{p: p}, main, "game:"+origin)
 	con.Offer = true
+	if plain {
+		con.Lines = append(con.Lines, HTTPNote)
+	}
 	m.askerFor(asker).Confirm(con, func(yes bool) {
 		if !yes {
 			decline("denied", "declined")

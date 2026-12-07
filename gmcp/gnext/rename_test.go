@@ -58,3 +58,13 @@ func TestSuspendKeepsListeners(t *testing.T) {
 		t.Fatalf("data on the next connection: %v (errors %v)", got, r.errs)
 	}
 }
+
+func TestWelcomeEditionAsAString(t *testing.T) {
+	for body, ok := range map[string]bool{`{"edition":1}`: true, `{"edition":"1"}`: true, `{"edition":"2"}`: false, `{"edition":"x"}`: false, `{}`: false} {
+		r := newRig(t, Options{})
+		r.feed("GNext.Core.Welcome " + body)
+		if _, got := r.c.Welcome("s1"); got != ok {
+			t.Errorf("%s: welcomed %v", body, got)
+		}
+	}
+}
