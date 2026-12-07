@@ -85,7 +85,7 @@ Every handler, callback and promise continuation is one batch: all property sets
 
 **Sources** are strings with a scheme: `gmcp:Char.Vitals.hp` (the merged GMCP tree), `data:ops.target` (package data set with `wpmu.ui.data.set`), `var:target` (TF and Lua variables, read-only), `cmcp:Space.Damage.Stat:hull.cur` (CMCP data paths).
 
-**Computed values** : `computed("hp / maxhp * 100")` uses CMCP's small expression language (arithmetic, comparisons, `?:`, string join, a few functions), evaluated natively. It never runs JavaScript.
+**Computed values** : `computed("hp / maxhp * 100")` uses CMCP's small expression language (arithmetic, comparisons, `?:`, string join, a few functions), evaluated natively. It never runs JavaScript. Functions: `min max round floor ceil abs pct str upper lower len`, and the text formatters `fmt(x, n)` (n decimals, default 0; n = 0 rounds half away from zero; empty for null or empty; non-numbers come back as text), `si(x, 'W')` (`si(6.4e9, 'W')` is `6.4 GW`, `si(150, 'W')` is `150 W`; one decimal, trailing `.0` dropped, up to P), `has(x)` (false for null, `""`, an empty list or map) and `coalesce(a, b, ...)` (first non-null). A script reads the list as `wpmu.ui._raw.expr.functions`.
 
 Any property can be bound: `text`, `value`, `visible`, `style.fill`, a frame's template variables. A bound property is read-only from JS until `unbind`.
 

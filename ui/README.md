@@ -28,7 +28,7 @@ The widget tree model (docs/design/04-widget-display-standard.md, 03-go-client-a
 ## Computed bindings and the window manager
 
 A binding that starts with `=` is a computed value (`expr.go`): CMCP's small expression language,
-evaluated natively after path bindings on every data change. Names resolve to the node's `scope`
+evaluated natively after path bindings on every data change. Functions: `min max round floor ceil abs pct str upper lower len` and `fmt si has coalesce` (`ExprFunctions()` lists them). Names resolve to the node's `scope`
 prop (name -> data path), its own props, its `vars`, then each ancestor's `vars`. A command action's
 `{name}` placeholders are filled at the press from its args (data paths read then) and from the
 event's value (a selected row). `ui/wm` is the window manager behind the object-oriented UI API

@@ -5,6 +5,7 @@ package ui
 import (
 	"fmt"
 	"math"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -13,7 +14,8 @@ import (
 // expression language evaluated natively, never as script code. It has numbers, 'strings',
 // true/false/null, names with dotted access (hp, ship.hull), arithmetic (+ - * / %), string
 // joining with +, comparisons, && || !, ?: and a few functions: min max round floor ceil abs
-// pct(a, b) str upper lower len.
+// pct(a, b) str upper lower len, and the text formatters fmt(x, n) si(x, 'unit') has(x) coalesce(a, b, ...)
+// (see ExprFunctions).
 //
 // A computed binding is written in a node's Bind map as "=" followed by the expression. Names
 // resolve, in order, to the node's "scope" prop (name -> data path, read from the session's
@@ -455,6 +457,10 @@ var exprFuncs = map[string]func([]Value) Value{
 		}
 		return strings.ToLower(Format(a[0]))
 	},
+	"fmt":      fnFmt,
+	"si":       fnSI,
+	"has":      fnHas,
+	"coalesce": fnCoalesce,
 	"len": func(a []Value) Value {
 		if len(a) == 0 {
 			return 0.0
@@ -573,4 +579,108 @@ func Format(v Value) string {
 		return strconv.FormatBool(x)
 	}
 	return fmt.Sprint(v)
+}
+
+// ExprFunctions lists the functions of the native expression language, sorted. A host that lets a script
+// ask which functions exist (cairn reads wpmu.ui._raw.expr.functions) reports this list.
+func ExprFunctions() []string {
+	out := make([]string, 0, len(exprFuncs))
+	for name := range exprFuncs {
+		out = append(out, name)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// finite parses v as a finite number: a number, a numeric string or a bool-free value. Text such as "NaN",
+// "Inf" or "abc" is not a number here, and nor is a bool (it formats as "true"/"false").
+func finite(v Value) (float64, bool) {
+	if _, isBool := v.(bool); isBool {
+		return 0, false
+	}
+	f, ok := num(v)
+	if !ok || math.IsNaN(f) || math.IsInf(f, 0) {
+		return 0, false
+	}
+	return f, true
+}
+
+// fmt(x, n): x with n decimals (default 0, at most 20). n = 0 rounds half away from zero, n > 0 formats as
+// strconv does ('f'). A missing or empty x is "", and anything that is not a number is returned as text.
+func fnFmt(a []Value) Value {
+	if len(a) == 0 || a[0] == nil {
+		return ""
+	}
+	x, ok := finite(a[0])
+	if !ok {
+		return Format(a[0])
+	}
+	n := 0
+	if d, ok := arg(a, 1); ok && d > 0 {
+		n = int(math.Min(d, 20))
+	}
+	if n == 0 {
+		if r := math.Round(x); math.Abs(r) < 9e18 {
+			return strconv.FormatInt(int64(r), 10)
+		}
+	}
+	return strconv.FormatFloat(x, 'f', n, 64)
+}
+
+var siPrefixes = []string{"", "k", "M", "G", "T", "P"}
+
+// si(x, 'unit'): x scaled by powers of 1000 up to P, with one decimal (a trailing .0 dropped), then a space,
+// the prefix and the unit: si(6.4e9, 'W') is "6.4 GW" and si(150, 'W') is "150 W". Not numeric: the text.
+func fnSI(a []Value) Value {
+	if len(a) == 0 || a[0] == nil {
+		return ""
+	}
+	x, ok := finite(a[0])
+	if !ok {
+		return Format(a[0])
+	}
+	unit := ""
+	if len(a) > 1 {
+		unit = Format(a[1])
+	}
+	neg := x < 0
+	x = math.Abs(x)
+	i := 0
+	for x >= 1000 && i < len(siPrefixes)-1 {
+		x /= 1000
+		i++
+	}
+	s := strings.TrimSuffix(strconv.FormatFloat(x, 'f', 1, 64), ".0")
+	if neg {
+		s = "-" + s
+	}
+	return s + " " + siPrefixes[i] + unit
+}
+
+// has(x): false for null, "", an empty list or an empty map; true for everything else (0 and false included).
+func fnHas(a []Value) Value {
+	if len(a) == 0 {
+		return false
+	}
+	switch x := a[0].(type) {
+	case nil:
+		return false
+	case string:
+		return x != ""
+	case []Value:
+		return len(x) > 0
+	case map[string]Value:
+		return len(x) > 0
+	}
+	return true
+}
+
+// coalesce(a, b, ...): the first argument that is not null.
+func fnCoalesce(a []Value) Value {
+	for _, v := range a {
+		if v != nil {
+			return v
+		}
+	}
+	return nil
 }
