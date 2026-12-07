@@ -55,6 +55,7 @@ type Client struct {
 }
 
 type conn struct {
+	session       string // renamed with its world (Rename)
 	world, origin string
 	listening     map[string]bool // data packages with a listener
 	offers        []gmcpkg.Offer  // waiting for their turn
@@ -110,23 +111,23 @@ func (c *Client) Attach(session, world, host string, port int) (*World, error) {
 	}
 	c.Detach(session)
 	w := c.Engine.Open(session, world, origin)
-	cn := &conn{world: world, origin: origin, listening: map[string]bool{}, chunked: map[string]*chunks{}, seen: map[string]bool{}}
+	cn := &conn{session: session, world: world, origin: origin, listening: map[string]bool{}, chunked: map[string]*chunks{}, seen: map[string]bool{}}
 	c.conns[session] = cn
 	gn := c.o.GNext
 	cn.cancel = []func(){
-		gn.OnWelcome(session, func(wl gnext.Welcome) { c.welcome(session, cn, w, wl) }),
+		gn.OnWelcome(session, func(wl gnext.Welcome) { c.welcome(cn.session, cn, w, wl) }),
 		gn.OnData(session, gnext.PlacePkg, func(any) {
-			if p, ok := gn.Places(session); ok {
+			if p, ok := gn.Places(cn.session); ok {
 				w.SetPlaces(p)
 			}
 		}),
 		gn.OnMessage(session, "GNext.Package.Offer", func(raw json.RawMessage) {
 			var o gnext.PackageOffer
 			if json.Unmarshal(raw, &o) == nil {
-				c.offer(session, cn, []gnext.PackageOffer{o})
+				c.offer(cn.session, cn, []gnext.PackageOffer{o})
 			}
 		}),
-		gn.OnMessage(session, "GNext.Package.Chunk", func(raw json.RawMessage) { c.chunk(session, cn, raw) }),
+		gn.OnMessage(session, "GNext.Package.Chunk", func(raw json.RawMessage) { c.chunk(cn.session, cn, raw) }),
 	}
 	return w, nil
 }
@@ -142,6 +143,29 @@ func (c *Client) Detach(session string) {
 	}
 	delete(c.conns, session)
 	c.Engine.Close(session)
+}
+
+// Rename follows a world renamed while the client runs: the session (where the world's name is
+// its id) and its GNext state, the presentation and the choices file. It renames the GMCP
+// layer's session too; calling gmcp.State.Rename as well is harmless.
+func (c *Client) Rename(old, name string) error {
+	if old == name || old == "" || name == "" {
+		return nil
+	}
+	if cn := c.conns[old]; cn != nil {
+		delete(c.conns, old)
+		cn.session = name
+		c.conns[name] = cn
+		if c.o.GNext != nil {
+			c.o.GNext.Rename(old, name)
+		}
+	}
+	for _, cn := range c.conns {
+		if cn.world == old {
+			cn.world = name
+		}
+	}
+	return c.Engine.Rename(old, name)
 }
 
 // SessionOf is the attached session of a world, for the script runtimes' world-to-session
@@ -285,6 +309,7 @@ func (c *Client) install(session string, cn *conn) {
 	cn.installing = true
 	c.o.Packages.InstallOffers(cn.world, cn.origin, batch, policy, c.o.Asker, func(results []mpkg.OfferResult) {
 		cn.installing = false
+		session := cn.session
 		if c.conns[session] != cn {
 			return // the connection is gone
 		}
@@ -366,7 +391,7 @@ func (c *Client) Subscribe(session string, pkgs []string) {
 			cn.listening[p] = true
 			name := p
 			cn.cancel = append(cn.cancel, c.o.GNext.OnData(session, name, func(doc any) {
-				if w, ok := c.Engine.World(session); ok {
+				if w, ok := c.Engine.World(cn.session); ok {
 					w.SetData(name, doc)
 				}
 			}))

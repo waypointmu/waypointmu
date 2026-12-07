@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package gnext
+
+import "testing"
+
+// A renamed session keeps its welcome, its documents, its listeners and its claims.
+func TestRenameMovesTheSession(t *testing.T) {
+	r := newRig(t, Options{})
+	r.welcome(welcomeBody)
+	if err := r.c.Subscribe("s1", SubReq{Pkg: "Char.Vitals"}); err != nil {
+		t.Fatal(err)
+	}
+	var got []any
+	r.c.OnData("s1", "Char.Vitals", func(d any) { got = append(got, d) })
+	r.c.Rename("s1", "renamed")
+	r.c.Rename("s1", "renamed") // harmless when it is gone
+	r.g.Rename("s1", "renamed") // and so is the GMCP layer's own
+	r.subscribedOn("renamed", entry("Char.Vitals"))
+	r.feedOn("renamed", `Char.Vitals {"f":{"hp":7}}`)
+	if len(got) != 1 {
+		t.Fatalf("data after the rename: %v (errors %v)", got, r.errs)
+	}
+	if _, ok := r.c.Welcome("renamed"); !ok {
+		t.Fatal("the welcome was lost")
+	}
+	if _, ok := r.c.Welcome("s1"); ok {
+		t.Fatal("the old id still has a welcome")
+	}
+	if _, ok := r.c.Doc("renamed", "Char.Vitals"); !ok {
+		t.Fatal("no document under the new id")
+	}
+	r.c.Detach("renamed")
+	if err := r.c.Subscribe("renamed", SubReq{Pkg: "Char.Vitals"}); err == nil {
+		t.Fatal("still attached after Detach")
+	}
+}
+
+func (r *rig) subscribedOn(session, entries string) {
+	r.feedOn(session, `GNext.Subscribed {"subs":[`+entries+`]}`)
+}
