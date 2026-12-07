@@ -397,7 +397,8 @@ func (c *Commands) stdLink(from, world, src string, done Done) bool {
 		if err != nil {
 			return stdPlan{}, err
 		}
-		return stdPlan{p: p, developer: true}, checkReserved(ctx, g, p)
+		// a linked developer folder is the one way a waypointmu/ name needs no signature
+		return stdPlan{p: p, developer: true}, nil
 	}, func(p stdPlan, err error) {
 		if err != nil {
 			done("", fmt.Errorf("%w (/package developer on allows folders)", err))
@@ -419,6 +420,14 @@ func (c *Commands) stdAskRollback(from, id string, done Done) {
 	con := Consent{World: from, Kind: KindStd, Name: id,
 		Title: fmt.Sprintf("Go back from %s %s to %s?", id, r.Version, r.Previous.Version),
 		Lines: []string{"It changes in every world that has it, and is pinned there.", "What it saved since the update goes back to what it was then."}}
+	if g, err := c.m.Std(); err == nil {
+		if loss, err := g.RollbackLoss("", id); err == nil && len(loss) > 0 {
+			for i := range loss {
+				loss[i] = nz(loss[i], "client-wide")
+			}
+			con.Lines = append(con.Lines, "Its saved data is replaced (and set aside, not deleted) in: "+strings.Join(loss, ", "))
+		}
+	}
 	c.m.asker().Confirm(con, func(yes bool) {
 		if !yes {
 			done("", fmt.Errorf("%s stays at %s", id, r.Version))
