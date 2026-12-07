@@ -38,6 +38,16 @@ func (t Target) LoadWPK(rec mpkg.Record, _ []byte) error {
 		return fmt.Errorf("%s is a %s package, not JavaScript", rec.Name, rec.Lang)
 	}
 	owner := perm.Principal{Kind: perm.WorldPkg, ID: rec.Name}
+	if rec.Kind == mpkg.KindStd {
+		owner.Hash = rec.Signer
+		if owner.Hash == "" {
+			owner.Hash = "sha256:" + rec.SHA256
+		}
+		// the client-wide context (world "") runs client extensions
+		if rec.World == "" && rec.Scope == mpkg.ScopeGlobal {
+			owner.Kind = perm.Extension
+		}
+	}
 	t.rt.LoadFS(owner, os.DirFS(rec.Path), rec.Entry, rec.Subscribe, func(_ *Realm, err error) {
 		if err != nil {
 			t.rt.rs.logf("error", rec.Name, "load: %v", err)
