@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/waypointmu/gmcpkg"
 	"github.com/waypointmu/waypointmu/perm"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
 )
@@ -30,8 +31,8 @@ func (Target) LoadMudlet(mpkg.Record, *mpkg.Archive, bool) error {
 }
 
 // LoadWPK implements mpkg.Target: the package's realm is loaded with LoadFS from its folder, with
-// the installed manifest's <subscribe> list (gnext.subscribe accepts only those), and start(gnext)
-// runs once it has loaded. LoadFS reads and starts the package off this call, so a failure is
+// the installed manifest's <subscribe> list (gnext.subscribe accepts only those), and start(api)
+// runs once it has loaded (a .wpk without the standard's host gets start(gnext)). LoadFS reads and starts the package off this call, so a failure is
 // reported through the Runtimes' Log (the binding's error path), not returned.
 func (t Target) LoadWPK(rec mpkg.Record, _ []byte) error {
 	if !strings.EqualFold(rec.Lang, "js") {
@@ -57,22 +58,43 @@ func (t Target) LoadWPK(rec mpkg.Record, _ []byte) error {
 			t.rt.rs.logf("error", rec.Name, "load: %v", err)
 		}
 	}
+	var std *PackageInfo
+	if h := rec.Std; h != nil {
+		std = &PackageInfo{ID: rec.Name, Version: rec.Version, World: rec.World, ClientWide: h.ClientWide, Dir: rec.Path,
+			Allowed: h.Allowed, LastRun: h.LastRun, SetLastRun: h.SetLastRun}
+		if h.Storage != nil {
+			std.Storage = h.Storage
+		}
+	}
 	if len(rec.Libs) == 0 {
-		t.rt.LoadFS(owner, os.DirFS(rec.Path), rec.Entry, rec.Subscribe, failed)
+		t.rt.readThen(os.DirFS(rec.Path), rec.Entry, func(p Package, err error) {
+			if t.rt.dirs[rec.Name] != rec.Path {
+				return // switched off again while it was being read
+			}
+			if err != nil {
+				failed(nil, err)
+				return
+			}
+			p.Subscribe, p.SubscribeKnown = append([]string(nil), rec.Subscribe...), true
+			p.Std = std
+			t.rt.Load(owner, p, failed)
+		})
 		return nil
 	}
-	p, err := withLibs(rec)
+	p, err := ReadPackageWithLibraries(rec.Path, rec.Entry, rec.Libs, rec.Subscribe)
 	if err != nil {
 		return err
 	}
+	p.Std = std
 	t.rt.Load(owner, p, failed)
 	return nil
 }
 
 // Unload implements mpkg.Target: the package's realm is closed (its timers and listeners go with it).
-func (t Target) Unload(rec mpkg.Record, _ bool) {
+func (t Target) Unload(rec mpkg.Record, uninstall bool) {
 	delete(t.rt.dirs, rec.Name)
 	if r := t.rt.realms[rec.Name]; r != nil {
+		r.end(uninstall)
 		r.Close()
 	}
 }
@@ -80,20 +102,21 @@ func (t Target) Unload(rec mpkg.Record, _ bool) {
 // Owned implements mpkg.Target: a JavaScript realm's items are its own; the counts are not kept.
 func (Target) Owned(string) map[string]int { return nil }
 
-// withLibs reads a package and the libraries its entry declared into one set of files.
-func withLibs(rec mpkg.Record) (Package, error) {
-	p, err := ReadPackage(os.DirFS(rec.Path), rec.Entry)
+// ReadPackageWithLibraries reads a package folder and the libraries its entry declared into one
+// set of files. It does file I/O.
+func ReadPackageWithLibraries(dir, entry string, libs []gmcpkg.Library, subscribe []string) (Package, error) {
+	p, err := ReadPackage(os.DirFS(dir), entry)
 	if err != nil {
 		return p, err
 	}
 	for name := range p.Files {
 		if strings.HasPrefix(name, LibRoot) {
-			return p, fmt.Errorf("%s: a package may not have files under %s", rec.Name, LibRoot)
+			return p, fmt.Errorf("a package may not have files under %s", LibRoot)
 		}
 	}
-	p.Subscribe, p.SubscribeKnown = append([]string(nil), rec.Subscribe...), true
+	p.Subscribe, p.SubscribeKnown = append([]string(nil), subscribe...), true
 	p.Libs = map[string]string{}
-	for _, l := range rec.Libs {
+	for _, l := range libs {
 		if l.Lang != "js" {
 			continue
 		}

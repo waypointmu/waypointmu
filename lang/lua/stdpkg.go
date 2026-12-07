@@ -10,16 +10,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"math"
-	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
 
 	glua "github.com/waypointmu/gopher-lua"
-	"github.com/waypointmu/waypointmu/ui"
 	"github.com/waypointmu/waypointmu/ui/wm"
 )
 
@@ -60,14 +56,6 @@ type lifeListener struct {
 	event string
 	fn    *glua.LFunction
 }
-
-const (
-	maxPanels  = 4
-	maxPanelW  = 480
-	maxPanelH  = 240
-	maxPanel   = 4096 // bytes of a panel's text
-	maxReadLen = 4 << 20
-)
 
 var commandName = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$`)
 
@@ -536,22 +524,11 @@ func (r *Runtime) coreRule(so *scriptEnv, ru *rule, f *glua.LFunction, args func
 
 // readPackageFile reads a file of the package by its path in it; nothing outside is reachable.
 func readPackageFile(dir, name string) ([]byte, error) {
-	if dir == "" || name == "" || strings.HasPrefix(name, "/") || strings.Contains(name, "\\") {
-		return nil, os.ErrNotExist
-	}
-	f, err := os.OpenInRoot(dir, filepath.FromSlash(name))
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-	if st, err := f.Stat(); err != nil || !st.Mode().IsRegular() || st.Size() > maxReadLen {
-		return nil, os.ErrNotExist
-	}
-	return io.ReadAll(io.LimitReader(f, maxReadLen))
+	return wm.ReadPackageFile(dir, name, wm.MaxPackageRead)
 }
 
-// stdPanel is api.panel{x, y, w, h, text, align}: a small floating window headed with the
-// package's id, its text shown as written. Returns a handle with text(s) and close().
+// stdPanel is api.panel{x, y, w, h, text, align} (wm.OpenPanel). Returns a handle with text(s)
+// and close().
 func (r *Runtime) stdPanel(L *glua.LState, so *scriptEnv, sp *stdPkg, spec *glua.LTable) int {
 	world := r.uiWorld(so)
 	m := r.worldWM(world)
@@ -564,35 +541,17 @@ func (r *Runtime) stdPanel(L *glua.LState, so *scriptEnv, sp *stdPkg, spec *glua
 			delete(sp.panels, id) // closed by the player
 		}
 	}
-	if len(sp.panels) >= maxPanels {
-		L.RaiseError("api.panel: at most %d panels", maxPanels)
+	if len(sp.panels) >= wm.MaxPanels {
+		L.RaiseError("api.panel: at most %d panels", wm.MaxPanels)
 	}
-	num := func(name string, def, limit int) string {
-		v := def
-		if n, ok := spec.RawGetString(name).(glua.LNumber); ok {
-			v = int(n)
-		}
-		return fmt.Sprintf("%dpx", min(max(v, 0), limit))
+	v, err := fromLua(spec)
+	if err != nil {
+		L.RaiseError("api.panel: %s", err.Error())
 	}
-	text := func(s string) string {
-		if len(s) > maxPanel {
-			s = strings.ToValidUTF8(s[:maxPanel], "")
-		}
-		return s
-	}
-	props := map[string]ui.Value{"value": text(""), "wrap": true}
-	if s, ok := spec.RawGetString("text").(glua.LString); ok {
-		props["value"] = text(string(s))
-	}
-	if a, ok := spec.RawGetString("align").(glua.LString); ok && (a == "left" || a == "center" || a == "right") {
-		props["align"] = string(a)
-	}
+	fields, _ := v.(map[string]any)
 	sp.panelN++
 	id := fmt.Sprintf("panel:%s:%d", sp.ID, sp.panelN)
-	w, err := m.OpenWindow(owner, wm.WindowSpec{ID: id, Title: sp.ID, Surface: wm.Float,
-		At:   &wm.Point{X: num("x", 10, 4000), Y: num("y", 10, 4000)},
-		Size: wm.Size{W: num("w", 200, maxPanelW), H: num("h", 60, maxPanelH)}},
-		&ui.Node{ID: "root", Widget: "stack", Children: []*ui.Node{{ID: "text", Widget: "text", Props: props}}})
+	w, err := m.OpenPanel(owner, id, sp.ID, fields)
 	if err != nil {
 		L.RaiseError("api.panel: %s", err.Error())
 	}
@@ -602,7 +561,7 @@ func (r *Runtime) stdPanel(L *glua.LState, so *scriptEnv, sp *stdPkg, spec *glua
 	h.RawSetString("text", L.NewFunction(func(L *glua.LState) int {
 		s := L.ToStringMeta(L.CheckAny(self(L, h) + 1)).String()
 		if sp.panels[id] {
-			if err := m.Patch(owner, w.Tree, []ui.Patch{{Op: ui.OpSetProp, Node: "text", Prop: "value", Value: text(s)}}); err != nil {
+			if err := m.SetPanelText(owner, w.Tree, s); err != nil {
 				delete(sp.panels, id)
 			}
 		}

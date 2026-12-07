@@ -55,7 +55,7 @@ func layer(pkg string) string {
 		return "lang"
 	case strings.HasPrefix(pkg, "front/"):
 		return "front"
-	case strings.HasPrefix(pkg, "internal/"), strings.HasPrefix(pkg, "cmd/"), pkg == ".":
+	case strings.HasPrefix(pkg, "internal/"), strings.HasPrefix(pkg, "cmd/"), pkg == ".", pkg == "headless":
 		return "top"
 	}
 	return "engine"

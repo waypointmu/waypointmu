@@ -49,3 +49,11 @@ themes and states, WM events) and `ui._raw.workspace.*`. The engine sets `wm.Opt
 (waypointmu-libs: `make ui`, then copy `wpmu-ui/files/wpmu-ui.js`). `ui_api_test.go` runs the
 design's three worked examples through it and checks their terminal form against
 `testdata/ui/*.txt` (`go test -run TestUI -update` rewrites them).
+
+## Packages of the standard
+
+A JavaScript entry of a gmcpkg package gets `start(api)`: the standard's core API (part IV), the same
+as Lua's, with its lifecycle events and permissions (`api_core.go`). `api.read` answers a string for a
+UTF-8 file and a `Uint8Array` otherwise. A client sets `Options.Send` (for `api.send`), calls
+`Runtimes.ConnectionEvent` where it raises Lua's `connect` and `disconnect`, and dispatches lines and
+typed input to JavaScript while `Runtimes.Listening(world)`.
