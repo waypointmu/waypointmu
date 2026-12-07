@@ -143,7 +143,8 @@ func (a arrangedWidget) reads() []string {
 
 func defaultEntry(c catWidget) map[string]any {
 	zone := c.w.Zone
-	if !slices.Contains(zones, zone) {
+	// only the player floats a widget over the text: a suggested "float" starts at the side
+	if !slices.Contains(zones, zone) || zone == ZoneFloat {
 		zone = ZoneRight
 	}
 	return map[string]any{"id": c.id, "zone": zone}

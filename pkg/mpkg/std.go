@@ -43,6 +43,8 @@ type StdOptions struct {
 	// client), or "waypointmu-client" for the desktop client, which also runs what targets the
 	// engine and takes skins.
 	Platform string
+	// Skins says a terminal client presents skins (GMCP+ SPEC.3 3.2.19) and takes them too.
+	Skins bool
 	// Version is the client's version. A pre-release or build tag is left off: with one, no
 	// version range would match.
 	Version string
@@ -70,6 +72,11 @@ func (m *Manager) stdConfig() (gmcpkg.Config, error) {
 		cfg.Layers[cfg.Platform] = pkg.StdPlatformVersion
 		cfg.Platform = p
 		cfg.Accepts = nil // the platform's own: the desktop client takes skins
+	} else if m.o.Std.Skins {
+		// the standard's list for the engine, and skins (document 08, section 3B: the host's own
+		// declaration is the authority)
+		cfg.Accepts = []string{"world", "library", "extension", "skin", "doc/client-help", "doc/game-help",
+			"doc/package-help", "doc/how-to", "doc/tutorial"}
 	}
 	return cfg, nil
 }
