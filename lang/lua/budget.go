@@ -13,6 +13,10 @@ import (
 // overshot, at the cost of more metric reads.
 const heapCheckMask = 0xFFF
 
+// heapLook also has the heap sampled this often in a call that takes long: a few instructions can
+// each take seconds (s = s .. s), and thousands of them never come.
+const heapLook = 10 * time.Millisecond
+
 // budget is a context.Context handed to gopher-lua via SetContext. The VM
 // polls ctx.Done() once per executed instruction on the main thread, so Done()
 // doubles as the instruction counter. The wall-clock limit is the engine's watchdog
@@ -33,6 +37,8 @@ type budget struct {
 	closed  atomic.Bool             // done has been closed (close exactly once, from any goroutine)
 	err     atomic.Pointer[errHold] // first trip reason; written by the loop or the watchdog goroutine
 	sample  []metrics.Sample
+	timer   *time.Timer // sets look every heapLook while the heap is limited
+	look    atomic.Bool
 }
 
 // errHold boxes the trip error so it can be published with one atomic compare-and-swap.
@@ -46,6 +52,7 @@ func newBudget(o Options) *budget {
 		b.sample = []metrics.Sample{{Name: "/memory/classes/heap/objects:bytes"}, {Name: "/gc/heap/live:bytes"}}
 		b.heap0 = b.rawBytes()
 		b.suspect = b.heap0 + uint64(o.MaxHeapGrowth)
+		b.timer = time.AfterFunc(heapLook, func() { b.look.Store(true) })
 	}
 	return b
 }
@@ -102,7 +109,12 @@ func (b *budget) tripped() error {
 }
 
 // stop releases any goroutines watching Done().
-func (b *budget) stop() { b.closeDone() }
+func (b *budget) stop() {
+	if b.timer != nil {
+		b.timer.Stop()
+	}
+	b.closeDone()
+}
 
 func (b *budget) closeDone() {
 	if b.closed.CompareAndSwap(false, true) {
@@ -118,8 +130,12 @@ func (b *budget) Done() <-chan struct{} {
 	n := b.n.Add(1)
 	if b.max > 0 && n > b.max {
 		b.trip(ErrBudget)
-	} else if b.heapMax > 0 && n&heapCheckMask == 0 {
-		if b.overHeap() {
+	} else if b.heapMax > 0 {
+		due := b.look.Load() && b.look.CompareAndSwap(true, false)
+		if due {
+			b.timer.Reset(heapLook)
+		}
+		if (due || n&heapCheckMask == 0) && b.overHeap() {
 			b.trip(ErrMemory)
 		}
 	}
