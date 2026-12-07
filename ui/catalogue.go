@@ -115,9 +115,10 @@ func init() {
 	def(WidgetSpec{Name: "image", Group: "graphics", Props: []PropSpec{p("src", A), req("alt", S), p("fit", S), p("animate", B)}})
 	// canvas: drawing ops, or pictures at places (layers {key, x, y, w, h, svg | png} in viewBox
 	// units) with click areas (hits), which raise "hit", and the fonts they use ({family, file}):
-	// how compiled art is shown (ui/mudart)
+	// how compiled art is shown (ui/mudart). cells is its character art, which a terminal draws
+	// instead (the largest size that fits; otherwise the children)
 	def(WidgetSpec{Name: "canvas", Group: "graphics", Container: true, Props: []PropSpec{p("ops", L), p("alt", S),
-		p("viewBox", L), p("layers", L), p("hits", L), p("boxes", A), p("fonts", L)}, Events: []string{"hit"}})
+		p("viewBox", L), p("layers", L), p("hits", L), p("boxes", A), p("fonts", L), p("cells", L)}, Events: []string{"hit"}})
 	def(WidgetSpec{Name: "sprite", Group: "graphics", Props: []PropSpec{p("sprite", A), p("alt", S)}})
 	def(WidgetSpec{Name: "map", Group: "graphics", Props: []PropSpec{p("rooms", A), p("links", A), p("here", A), p("zoom", N)}, Events: []string{"select"}})
 	// Tool widgets (workspaces)

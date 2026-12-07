@@ -42,9 +42,13 @@ type Style struct {
 }
 
 // RuneWidth is the number of cells r takes: 0 for combining marks, 2 for East Asian wide and emoji.
+// Controls and bidirectional format characters take none, so Set and Text drop them: text from a
+// script or a game never reaches the terminal as a control sequence. A tab counts as a space.
 func RuneWidth(r rune) int {
 	switch {
-	case r == 0:
+	case r == '\t':
+		return 1
+	case r < 0x20 || r >= 0x7f && r <= 0x9f || r >= 0x202a && r <= 0x202e || r >= 0x2066 && r <= 0x2069:
 		return 0
 	case r < 0x300:
 		return 1
@@ -131,6 +135,9 @@ func (b *Buffer) Set(x, y int, r rune, st Style) int {
 	}
 	if !b.clip.contains(x, y) {
 		return w
+	}
+	if r == '\t' {
+		r = ' '
 	}
 	if w == 2 && !b.clip.contains(x+1, y) {
 		r, w = ' ', 1

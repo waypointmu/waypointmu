@@ -72,6 +72,7 @@ type Doc struct {
 	states  map[string]map[string]any // name -> target -> slot values
 	anims   []*animation
 	fonts   []Font
+	cells   []cellGrid // character art (cells.go)
 }
 
 type animation struct {
@@ -106,6 +107,9 @@ type State struct {
 	Animates bool `json:"-"`
 	// Draws is what the caller can show: "full" SVG (the default), "simple" SVG or "pictures".
 	Draws string `json:"draws"`
+	// Cells: the caller draws characters (a terminal): the frame also carries the drawing's
+	// character art.
+	Cells bool `json:"-"`
 	// Ease shapes a sample by an animation's easing name; nil is linear.
 	Ease func(name string, t float64) float64 `json:"-"`
 }
@@ -187,6 +191,8 @@ type Frame struct {
 	Boxes   map[string][]float64 `json:"boxes"`
 	Skipped []string             `json:"skipped,omitempty"` // what Draws left out, sorted
 	Fonts   []Font               `json:"fonts,omitempty"`   // not set by Doc.Frame: see Doc.Fonts
+	// Cells is the character art, when State.Cells asked and the changes can be shown in it.
+	Cells []CellGrid `json:"cells,omitempty"`
 }
 
 func bad(format string, a ...any) error { return fmt.Errorf("mudart: "+format, a...) }
@@ -289,6 +295,7 @@ func Read(source []byte) (*Doc, error) {
 	d.readStates(raw["states"])
 	d.readAnimations(raw["animations"])
 	d.readFonts(raw["fonts"])
+	d.readCells(raw["cells"])
 	return d, nil
 }
 
@@ -382,6 +389,7 @@ type Info struct {
 	States     []string    `json:"states"`
 	Animations []Animation `json:"animations"`
 	Fonts      []Font      `json:"fonts"`
+	Cells      []string    `json:"cells,omitempty"` // the sizes of its character art, "<cols>x<rows>"
 }
 
 // Animation is a declared animation.
@@ -410,7 +418,7 @@ func (d *Doc) Info() Info {
 		states[k] = nil
 	}
 	out := Info{ViewBox: d.viewBox, IDs: sortedKeys(ids), Tags: sortedKeys(tags), States: sortedKeys(states),
-		Animations: []Animation{}, Fonts: append([]Font{}, d.fonts...)}
+		Animations: []Animation{}, Fonts: append([]Font{}, d.fonts...), Cells: d.cellSizes()}
 	for _, a := range d.anims {
 		d, _ := a.keys[len(a.keys)-1][0].(float64)
 		out.Animations = append(out.Animations, Animation{a.id, a.target, a.slot, d, a.repeat, a.start})
@@ -941,6 +949,8 @@ func (d *Doc) Frame(s State) (Frame, error) {
 	}
 	skipped := map[string]bool{}
 	size, moving := 0, 0
+	var characters []cellInstance
+	turned := false
 	hit := func(h Hit, l *layer, w place) {
 		h.X, h.Y, h.W, h.H = w.box[0], w.box[1], w.box[2], w.box[3]
 		if l.hitPath != "" {
@@ -978,6 +988,11 @@ func (d *Doc) Frame(s State) (Frame, error) {
 		}
 		if w.hidden {
 			return
+		}
+		if s.Cells && len(d.cells) > 0 {
+			if in, shown, t := instance(l, &sc); shown && len(characters) < MaxLayers {
+				characters, turned = append(characters, in), turned || t
+			}
 		}
 		if l.id != "" && suffix == "" {
 			out.Boxes[l.id] = w.box
@@ -1073,6 +1088,13 @@ func (d *Doc) Frame(s State) (Frame, error) {
 					}
 				}
 			}
+		}
+	}
+	if s.Cells && len(d.cells) > 0 {
+		if turned {
+			skipped["character art (rotation, scale or skew)"] = true
+		} else {
+			out.Cells = d.grids(characters)
 		}
 	}
 	out.Skipped = slices.Sorted(maps.Keys(skipped))
