@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"time"
 
@@ -135,7 +136,9 @@ func withWM(reads bool, params []string, fn func(h RawHost, m *WM, a rawArgs) (a
 // rawActions registers the callbacks a tree names and loads the pictures its canvases show.
 func rawActions(h RawHost, n *ui.Node) {
 	if n.Widget == "canvas" {
-		(&rawPictures{h: h}).layers(n.Props["layers"])
+		r := &rawPictures{h: h}
+		r.layers(n.Props["layers"])
+		r.fonts(n.Props["fonts"])
 	}
 	for ev, act := range n.On {
 		if act.Callback != "" {
@@ -167,6 +170,8 @@ var rawOps = map[string]rawOp{
 	// mudart.frame(source, state): what compiled art draws (ui/mudart), for the canvas widget.
 	// source is the .mudart text or its path in the package.
 	"mudart.frame": {params: []string{"source", "state"}, reads: true, fn: rawArtFrame},
+	// mudart.info(source): the ids, tags, states, animations and fonts a drawing declares.
+	"mudart.info": {params: []string{"source"}, reads: true, fn: rawArtInfo},
 	"catalogue": {reads: true, fn: func(RawHost, rawArgs) (any, error) {
 		out := map[string][]string{}
 		for _, name := range ui.WidgetNames() {
@@ -268,6 +273,9 @@ var rawOps = map[string]rawOp{
 			}
 			if ps[i].Op == ui.OpSetProp && ps[i].Prop == "layers" {
 				pictures.layers(ps[i].Value)
+			}
+			if ps[i].Op == ui.OpSetProp && ps[i].Prop == "fonts" {
+				pictures.fonts(ps[i].Value)
 			}
 		}
 		return nil, m.Patch(h.Owner(), a.str(0), ps)
@@ -539,7 +547,56 @@ func (r *rawPictures) layers(v ui.Value) {
 	}
 }
 
-func rawArtFrame(h RawHost, a rawArgs) (any, error) {
+// Limits on the fonts of one call.
+const (
+	maxArtFont  = 2 << 20
+	maxArtFonts = 6 << 20
+)
+
+// fontType is the media type of a font file, by how it starts; "" for what is no font.
+func fontType(b []byte) string {
+	if len(b) >= 4 {
+		switch string(b[:4]) {
+		case "wOF2":
+			return "font/woff2"
+		case "wOFF":
+			return "font/woff"
+		case "OTTO":
+			return "font/otf"
+		case "\x00\x01\x00\x00", "true":
+			return "font/ttf"
+		}
+	}
+	return ""
+}
+
+// fonts rewrites a canvas's fonts prop, {family, file} in the package, to {family, src} with the
+// bytes. A src a script gave is dropped unless this function could have made it.
+func (r *rawPictures) fonts(v ui.Value) {
+	list, _ := v.([]ui.Value)
+	size := 0
+	for i, it := range list {
+		f, _ := it.(map[string]ui.Value)
+		if f == nil {
+			continue
+		}
+		if src, ok := f["src"].(string); ok && !strings.HasPrefix(src, "data:font/") {
+			delete(f, "src")
+		}
+		path, ok := f["file"].(string)
+		delete(f, "file")
+		if !ok || i >= mudart.MaxFonts {
+			continue
+		}
+		b, err := r.h.ReadFile(path)
+		if t := fontType(b); err == nil && t != "" && len(b) <= maxArtFont && size+len(b) <= maxArtFonts {
+			size += len(b)
+			f["src"] = "data:" + t + ";base64," + base64.StdEncoding.EncodeToString(b)
+		}
+	}
+}
+
+func rawArtDoc(h RawHost, a rawArgs) (*mudart.Doc, error) {
 	source := a.str(0)
 	b := []byte(source)
 	if !strings.HasPrefix(strings.TrimSpace(source), "{") {
@@ -548,7 +605,19 @@ func rawArtFrame(h RawHost, a rawArgs) (any, error) {
 			return nil, fmt.Errorf("mudart: cannot read %s", source)
 		}
 	}
-	d, err := mudart.Read(b)
+	return mudart.Read(b)
+}
+
+func rawArtInfo(h RawHost, a rawArgs) (any, error) {
+	d, err := rawArtDoc(h, a)
+	if err != nil {
+		return nil, err
+	}
+	return d.Info(), nil
+}
+
+func rawArtFrame(h RawHost, a rawArgs) (any, error) {
+	d, err := rawArtDoc(h, a)
 	if err != nil {
 		return nil, err
 	}
@@ -556,9 +625,22 @@ func rawArtFrame(h RawHost, a rawArgs) (any, error) {
 	if len(a) > 1 {
 		_ = json.Unmarshal(a[1], &state)
 	}
+	state.Ease = func(name string, t float64) float64 {
+		if fn, err := Ease(name); err == nil {
+			return fn(t)
+		}
+		return t
+	}
 	f, err := d.Frame(state)
 	if err != nil {
 		return nil, err
+	}
+	f.Fonts = d.Fonts()
+	if h.ReducedMotion() { // the player asked for none: the last keys, at rest
+		f.Layers = slices.DeleteFunc(f.Layers, func(l mudart.Layer) bool { return l.Hidden })
+		for i := range f.Layers {
+			f.Layers[i].Anim = nil
+		}
 	}
 	pictures := rawPictures{h: h}
 	for i := range f.Layers {

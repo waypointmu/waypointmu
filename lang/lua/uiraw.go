@@ -236,7 +236,7 @@ var listKeys = map[string]bool{
 	"options": true, "menus": true, "nodes": true, "links": true, "rooms": true, "times": true,
 	"completions": true, "diagnostics": true, "buttons": true, "ids": true, "status": true,
 	"sizes": true, "only": true, "hints": true, "ops": true, "expanded": true, "layers": true,
-	"hits": true, "viewBox": true,
+	"hits": true, "viewBox": true, "fonts": true, "states": true, "tags": true,
 }
 
 // uiJSON is a Lua value in the shape the primitives read.

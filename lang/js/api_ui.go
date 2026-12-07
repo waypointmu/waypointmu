@@ -50,6 +50,7 @@ var uiAPI = []APIEntry{
 	{"ui._raw.workspace.call", Sync, []string{"tree", "method", "...args"}},
 	{"ui._raw.canvas", Sync, nil},
 	{"ui._raw.mudart.frame", Sync, []string{"source", "state"}},
+	{"ui._raw.mudart.info", Sync, []string{"source"}},
 	{"gmcp.supportReport", Sync, []string{"pkg", "items"}},
 }
 
