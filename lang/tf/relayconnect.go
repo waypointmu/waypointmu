@@ -20,6 +20,7 @@ package tf
 import (
 	"errors"
 	"fmt"
+	"net"
 	"strconv"
 	"strings"
 
@@ -180,7 +181,7 @@ func WrapConnect(in *gtfparser.Interp, r Relays) {
 			}
 			return orig(in, line)
 		}
-		if o.local {
+		if o.local || (!o.relay && loopbackTarget(in, o.args)) {
 			return local()
 		}
 		relay := ""
@@ -224,6 +225,31 @@ func WrapConnect(in *gtfparser.Interp, r Relays) {
 		}
 		return gtfparser.Int(1)
 	})
+}
+
+// loopbackTarget reports whether /connect's arguments name an address of this computer. The default
+// relay does not apply to one: on the relay it would mean the relay's own machine. -r still sends it there.
+func loopbackTarget(in *gtfparser.Interp, args []string) bool {
+	host := ""
+	switch len(args) {
+	case 1:
+		if d, ok := in.World(args[0]); ok {
+			host = d.Host
+		}
+	case 2:
+		host = args[0]
+	}
+	return Loopback(host)
+}
+
+// Loopback reports whether host names this computer itself.
+func Loopback(host string) bool {
+	h := strings.TrimSuffix(strings.ToLower(strings.Trim(strings.TrimSpace(host), "[]")), ".")
+	if h == "localhost" || strings.HasSuffix(h, ".localhost") {
+		return true
+	}
+	ip := net.ParseIP(h)
+	return ip != nil && ip.IsLoopback()
 }
 
 func relayWorld(in *gtfparser.Interp, o relayOpts) (RelayWorld, error) {
