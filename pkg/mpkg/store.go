@@ -87,6 +87,9 @@ type Record struct {
 	// it with sync on load it again (25 1.4).
 	ModuleSync bool `json:"module_sync,omitempty"`
 
+	// Started, when set, is called by a target that loads a package after LoadWPK returned
+	// (JavaScript), once it has started.
+	Started func() `json:"-"`
 	// Modules is the source of what a package of the standard may require in Lua, and Libs the
 	// libraries its entry declared (part III, section 4): nothing outside them is reachable.
 	Modules func(name string) ([]byte, error) `json:"-"`

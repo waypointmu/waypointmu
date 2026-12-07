@@ -128,7 +128,7 @@ func TestHandshakeSendsCoreClientAndParsesWelcome(t *testing.T) {
 	if len(w.Commands) != 1 || w.Commands[0].Name != "item.get" || !w.Commands[0].Args["item"].Required {
 		t.Fatalf("commands = %+v", w.Commands)
 	}
-	if got := w.Assets.BlobURL("abc123"); got != "https://game.example/packs/blob/abc123" {
+	if got := w.Assets.BlobURL("abc123"); got != "https://game.example/packs/blob/abc123.mudcpk" {
 		t.Fatalf("BlobURL = %s", got)
 	}
 	if len(r.errs) != 0 {

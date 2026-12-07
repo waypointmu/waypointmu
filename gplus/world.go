@@ -223,6 +223,9 @@ func (w *World) Resubscribe() {
 	w.sync()
 }
 
+// Subscribed reports whether the engine has asked the game for a data package.
+func (w *World) Subscribed(name string) bool { return w.subs[name] }
+
 // File reads a file of a presented package: a drawing, a font, a picture or a sound.
 func (w *World) File(pkg, name string) ([]byte, error) {
 	p := w.pack(pkg)

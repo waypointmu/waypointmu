@@ -141,6 +141,10 @@ type Options struct {
 // Manager installs, links, enables, disables, reloads, updates and uninstalls a client's
 // packages, per world: Mudlet's (.mpackage, .zip, .xml) and our signed .wpk. It is loop-owned.
 type Manager struct {
+	// OnStarted, when set, hears of a package whose code finished starting after the call that
+	// started it returned (JavaScript).
+	OnStarted func(world, id string)
+
 	o      Options
 	idx    map[string]*worldIndex
 	loaded map[string]map[string]bool // world -> package names loaded into its runtime now

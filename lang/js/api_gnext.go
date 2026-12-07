@@ -46,6 +46,7 @@ const gnext = {
   subscribe: (pkg, opts) => { gnextCall("subscribe", pkg, opts); },
   unsubscribe: (pkg) => { gnextCall("unsubscribe", pkg); },
   send: (verb, args, fn) => gnextCall("send", verb, args, fn),
+  publish: (pkg, doc) => { gnextCall("publish", pkg, doc === undefined ? null : doc); },
   timer: (ms, fn) => gnextCall("timer", ms, fn),
   log: (level, text) => { gnextCall("log", level, text); },
 };
@@ -60,6 +61,7 @@ var gnextFns = map[string]func(r *Realm, a args) (any, error){
 	"subscribe":   (*Realm).gnSubscribe,
 	"unsubscribe": (*Realm).gnUnsubscribe,
 	"send":        (*Realm).gnSend,
+	"publish":     (*Realm).gnPublish,
 	"timer":       (*Realm).gnTimer,
 	"log":         (*Realm).gnLog,
 }
@@ -145,10 +147,35 @@ func (r *Realm) gnData(a args) (any, error) {
 		return nil, err
 	}
 	v, ok := c.Doc(r.session(), a.str(0))
+	if l := c.Local(); !ok && l != nil {
+		v, ok = l.Local(r.session(), r.id, a.str(0))
+	}
 	if !ok {
 		return nil, nil
 	}
 	return v, nil
+}
+
+// gnPublish is gnext.publish: a local data package of this package (3.3.12).
+func (r *Realm) gnPublish(a args) (any, error) {
+	if r.gnAbsent() {
+		return nil, nil
+	}
+	c, err := r.gnClient()
+	if err != nil {
+		return nil, err
+	}
+	l := c.Local()
+	if l == nil {
+		return nil, errors.New("this client keeps no local data")
+	}
+	var doc any
+	if len(a) > 1 {
+		if err := json.Unmarshal(a[1], &doc); err != nil {
+			return nil, err
+		}
+	}
+	return nil, l.Publish(r.session(), r.id, a.str(0), doc)
 }
 
 func (r *Realm) gnOn(a args) (any, error) {
@@ -168,9 +195,14 @@ func (r *Realm) gnOn(a args) (any, error) {
 	case "data":
 		pkg := a.str(1)
 		h := r.gnHandle()
-		cancel := c.OnData(r.session(), pkg, func(doc any) {
+		fire := func(doc any) {
 			r.gnFire(h, cb, doc, nil) // patch: the core passes none to OnData (see the report)
-		})
+		}
+		cancel := c.OnData(r.session(), pkg, fire)
+		if l := c.Local(); l != nil { // client-local and published packages
+			server, local := cancel, l.OnLocal(r.session(), r.id, pkg, fire)
+			cancel = func() { server(); local() }
+		}
 		r.gn.subs[h] = cancel
 		return h, nil
 	case "event":

@@ -15,11 +15,8 @@ package mpkg
 
 import (
 	"encoding/json"
-	"encoding/xml"
 	"errors"
 	"fmt"
-	"io"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -29,6 +26,7 @@ import (
 	"time"
 
 	"github.com/waypointmu/gmcpkg"
+	"github.com/waypointmu/gmcpkg/gmcpplus"
 	"github.com/waypointmu/waypointmu/pkg"
 )
 
@@ -482,30 +480,16 @@ func (m *Manager) stdSpecs(world, id string) ([]pkg.SettingSpec, error) {
 // gmcp.xml (GMCP+ 3.3.3). Everything else in that file is for drawing views, which the package
 // manager does not do.
 func gmcpSubscribe(files, name string) ([]string, error) {
-	f, err := os.OpenInRoot(files, filepath.FromSlash(name))
+	root, err := os.OpenRoot(files)
 	if err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
-			return nil, fmt.Errorf("its GMCP+ file %s is missing", name)
-		}
 		return nil, err
 	}
-	defer f.Close()
-	var doc struct {
-		XMLName   xml.Name `xml:"gmcp"`
-		Subscribe []struct {
-			Pkg string `xml:"pkg,attr"`
-		} `xml:"subscribe"`
+	defer root.Close()
+	set, _, err := gmcpplus.Read(root.FS(), name)
+	if err != nil {
+		return nil, err
 	}
-	if err := xml.NewDecoder(io.LimitReader(f, 2<<20)).Decode(&doc); err != nil {
-		return nil, fmt.Errorf("%s: %w", name, err)
-	}
-	var out []string
-	for _, s := range doc.Subscribe {
-		if s.Pkg != "" {
-			out = append(out, s.Pkg)
-		}
-	}
-	return out, nil
+	return set.GMCP.Subscribe, nil
 }
 
 // MigrationPreview says what copying the earlier packages' choices, settings, data and grants

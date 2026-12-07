@@ -3,8 +3,10 @@
 package js
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
+	"regexp"
 	"strings"
 
 	"github.com/waypointmu/gmcpkg"
@@ -61,6 +63,9 @@ func (t Target) LoadWPK(rec mpkg.Record, _ []byte) error {
 		} else if owed && r != nil {
 			r.connectionEvent("connect")
 		}
+		if err == nil && rec.Started != nil {
+			rec.Started()
+		}
 	}
 	var std *PackageInfo
 	if h := rec.Std; h != nil {
@@ -99,6 +104,39 @@ func (t Target) LoadWPK(rec mpkg.Record, _ []byte) error {
 	p.Std = std
 	t.rt.Load(owner, p, failed)
 	return nil
+}
+
+var reExport = regexp.MustCompile(`^[A-Za-z_$][A-Za-z0-9_$]*$`)
+
+// CallExport implements mpkg.Exporter: a function of the package's entry module.
+func (t Target) CallExport(_, id, name string, args []any) (any, error) {
+	r := t.rt.realms[id]
+	if r == nil || t.rt.loading[id] {
+		return nil, mpkg.ErrNotRunning
+	}
+	if !reExport.MatchString(name) {
+		return nil, mpkg.ErrNoExport
+	}
+	b, err := json.Marshal(args)
+	if err != nil {
+		return nil, err
+	}
+	out := ""
+	if err := r.call(callHandler, "export "+name, func() error {
+		v, err := r.vm.Call("__wpmu_export", name, string(b))
+		out, _ = v.(string)
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	switch out {
+	case "!":
+		return nil, mpkg.ErrNoExport
+	case "":
+		return nil, nil
+	}
+	var res any
+	return res, json.Unmarshal([]byte(out), &res)
 }
 
 // Unload implements mpkg.Target: the package's realm is closed (its timers and listeners go with it).

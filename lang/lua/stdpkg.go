@@ -52,6 +52,8 @@ type stdPkg struct {
 	panels map[string]bool // window ids
 	panelN int
 	ended  bool
+	// exports is the table the entry returned, for the functions layouts name.
+	exports *glua.LTable
 }
 
 type lifeListener struct {
@@ -134,6 +136,7 @@ func (r *Runtime) startStd(so *scriptEnv, sp *stdPkg, src string) error {
 	if err != nil {
 		return err
 	}
+	sp.exports, _ = exports.(*glua.LTable)
 	var start glua.LValue = so.env.RawGetString("start")
 	if t, ok := exports.(*glua.LTable); ok && t.RawGetString("start") != glua.LNil {
 		start = t.RawGetString("start")
@@ -179,6 +182,38 @@ func (r *Runtime) lifecycle(so *scriptEnv, sp *stdPkg, event string, arg any) er
 		}
 	}
 	return nil
+}
+
+// ErrNoExport is returned by CallExport for a function the entry does not export.
+var ErrNoExport = errors.New("lua: no such exported function")
+
+// CallExport calls a function an installed package exports: from the table its entry returned,
+// else a global of its own environment (GMCP+ 3.3.12: the functions a layout names). owner is
+// "pkg:<id>".
+func (r *Runtime) CallExport(owner, world, name string, args []any) (any, error) {
+	so := r.envs[owner]
+	if r.closed || so == nil {
+		return nil, ErrClosed
+	}
+	var f *glua.LFunction
+	if sp := r.std[owner]; sp != nil && sp.exports != nil {
+		f, _ = sp.exports.RawGetString(name).(*glua.LFunction)
+	}
+	if f == nil {
+		f, _ = so.env.RawGetString(name).(*glua.LFunction)
+	}
+	if f == nil {
+		return nil, ErrNoExport
+	}
+	in := make([]glua.LValue, len(args))
+	for i, a := range args {
+		in[i] = toLua(r.L, a)
+	}
+	v, err := r.call(r.opts.Limits.Handler, owner, world, true, f, 1, in...)
+	if err != nil {
+		return nil, err
+	}
+	return fromLua(v)
 }
 
 // EndPackage raises disable, and with removed also remove, for a package of the standard that is

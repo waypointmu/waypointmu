@@ -217,14 +217,17 @@ type Report struct {
 // Event is what the player did.
 type Event struct {
 	// Target is a Node.ID or a Drawing.Target.
-	Target string
+	Target string `json:"target"`
 	// Event is the widget's event ("click", "select", "change", "release"). For a hit of a
 	// drawing it is "click".
-	Event string
-	Ref   string // the part of a drawing that was clicked
-	Key   any    // the chosen row, contact or part
-	Value any    // the widget's value
-	X, Y  *float64
+	Event string `json:"event"`
+	// Ref is the part of a drawing that was clicked: the frame hit's Rows when it has one (a
+	// row of a repeat), else its Ref.
+	Ref   string   `json:"ref,omitempty"`
+	Key   any      `json:"key,omitempty"`   // the chosen row, contact or part
+	Value any      `json:"value,omitempty"` // the widget's value
+	X     *float64 `json:"x,omitempty"`
+	Y     *float64 `json:"y,omitempty"`
 }
 
 func (e *Event) payload() map[string]any {

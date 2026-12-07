@@ -812,6 +812,24 @@ func (t nativeTarget) LoadWPK(rec mpkg.Record, src []byte) error {
 	// refused unless the manifest's <subscribe> list (rec.Subscribe) names the package.
 	return t.rt.StartPackage(rec.Owner(), rec.World)
 }
+// CallExport implements mpkg.Exporter for a world in Mudlet mode.
+func (m *Layer) CallExport(world, id, name string, args []any) (any, error) {
+	return callExport(m.r, world, id, name, args)
+}
+
+// CallExport implements mpkg.Exporter.
+func (t nativeTarget) CallExport(world, id, name string, args []any) (any, error) {
+	return callExport(t.rt, world, id, name, args)
+}
+
+func callExport(rt *lua.Runtime, world, id, name string, args []any) (any, error) {
+	v, err := rt.CallExport("pkg:"+id, world, name, args)
+	if errors.Is(err, lua.ErrNoExport) {
+		return nil, mpkg.ErrNoExport
+	}
+	return v, err
+}
+
 func (t nativeTarget) Unload(rec mpkg.Record, uninstall bool) {
 	t.rt.EndPackage(rec.Owner(), uninstall)
 	t.rt.Unload(rec.Owner())
