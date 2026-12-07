@@ -67,6 +67,7 @@ func (a *asker) Confirm(c mpkg.Consent, answer func(bool)) {
 }
 
 const main = `local start_api
+function raise(action) return start_api:textport(action) end
 function title(data) return "Hull " .. tostring((data["Char.Vitals"] or {}).hp or "?") end
 function start(api)
   start_api = api
@@ -328,5 +329,23 @@ func TestOfferDoesNotEnableLibraryPackages(t *testing.T) {
 	w, _ := r.client.World("s1")
 	if len(r.pm.Running("w")) != 0 || len(w.Packages()) != 0 {
 		t.Fatal("it was switched on without a yes", r.pm.Running("w"), w.Packages(), r.shown)
+	}
+}
+
+// A package's script raises the player's text pane through gnext:textport.
+func TestScriptTextport(t *testing.T) {
+	key, err := gmcpkg.NewKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	archive, sha := release(t, key)
+	r := newRig(t, true, perm.PushAsk)
+	deliver(t, r, archive, sha)
+	w, _ := r.client.World("s1")
+	if _, err := r.pm.CallExport("w", "game/hud", "raise", []any{"expand"}); err != nil {
+		t.Fatal(err, r.lua.logs)
+	}
+	if !w.Raised() {
+		t.Fatal("not raised", r.lua.logs)
 	}
 }

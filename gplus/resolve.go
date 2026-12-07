@@ -52,6 +52,8 @@ type builder struct {
 	changes   []change
 	values    map[string]any
 	static    bool // the install-time check: report, call nothing
+	// how the screens move the textport
+	expand, shrink *Motion
 }
 
 type change struct {
@@ -684,6 +686,34 @@ func slotRegion(list []gmcpplus.Node, depth int) string {
 	return ""
 }
 
+// textportMotion reads a layout's transitions of the textport, which every front end that
+// moves it may follow, and returns how many there were.
+func (b *builder) textportMotion(l *gmcpplus.Layout) int {
+	n := 0
+	for _, t := range l.Transitions {
+		if t.Ref != "textport" {
+			continue
+		}
+		n++
+		m := Motion{MS: 200, Ease: t.Ease}
+		if t.MS != nil {
+			m.MS = max(0, min(*t.MS, gmcpplus.MaxMS))
+		}
+		if b.w.e.caps.ReducedMotion {
+			m.MS = 0
+		}
+		for on := range strings.SplitSeq(t.On, "|") {
+			switch on {
+			case "expand":
+				b.expand = &m
+			case "shrink":
+				b.shrink = &m
+			}
+		}
+	}
+	return n
+}
+
 // decorate adds a layout's drawing, hits, effects, transitions and states to a screen.
 func (b *builder) decorate(l *gmcpplus.Layout, out *Screen, ctx *layoutCtx) {
 	sc := ctx.sc
@@ -737,8 +767,9 @@ func (b *builder) decorate(l *gmcpplus.Layout, out *Screen, ctx *layoutCtx) {
 	for _, h := range l.Hits {
 		known[h.Ref] = true
 	}
+	moves := b.textportMotion(l)
 	animation := caps.has("animation")
-	if !animation && len(l.Animate)+len(l.Transitions)+len(l.States)+len(l.ArtStates)+len(l.Plays) > 0 {
+	if !animation && len(l.Animate)+len(l.Transitions)-moves+len(l.States)+len(l.ArtStates)+len(l.Plays) > 0 {
 		b.w.report(pkg, "feature", "animation", "unsupported_animation")
 		return
 	}
