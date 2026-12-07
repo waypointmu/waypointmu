@@ -2,16 +2,21 @@
 
 // Package mudart reads compiled art (<name>.mudart; gmcpkg standard, document 14) and works out
 // what to draw: layers (complete SVG documents or pictures, each with a rectangle), click areas
-// and the places of the named parts. It draws nothing. It follows cairn's Lua reader and is
-// checked against the same vectors (cairn-lua tests/vectors/mudart).
+// and the places of the named parts, with named states applied. It draws nothing and runs no
+// clock: for a layer that moves it also says how (Layer.Anim), and the front end animates it. It
+// follows cairn's Lua reader and is checked against the same vectors (cairn-lua
+// tests/vectors/mudart). The SVG is passed through as written: whoever draws it sanitises it.
 package mudart
 
 import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"regexp"
+	"slices"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -22,6 +27,15 @@ const (
 	MaxLayers = 2000
 	MaxRows   = 200
 	maxOutput = 16 << 20 // composed SVG of one frame
+
+	MaxAnimations = 64   // declared; later ones are ignored
+	MaxKeys       = 1000 // of one animation
+	MaxAnimated   = 256  // moving layers in one frame; the others show the last key
+	MaxStates     = 256
+	MaxFonts      = 16
+	maxTags       = 64
+	maxPath       = 64 << 10 // clip and hit path data
+	maxTime       = 3600000  // milliseconds
 )
 
 type layer struct {
@@ -36,6 +50,14 @@ type layer struct {
 	repeated  bool
 	clip      []float64
 	visible   bool
+	hasSVG    bool
+	tags      []string
+	targets   []string // the names it is addressed by: its tags as "tag:<name>", then its id
+	clipPath  string
+	mask      string
+	filter    string
+	hitPath   string
+	basic     string
 	chain     []*layer // enclosing parts, outermost first, then itself
 	template  *layer   // the repeated part it belongs to
 }
@@ -46,14 +68,39 @@ type Doc struct {
 	defs    string
 	layers  []*layer
 	byID    map[string]*layer
+	states  map[string]map[string]any // name -> target -> slot values
+	anims   []*animation
+	fonts   []Font
+}
+
+type animation struct {
+	id, target, slot, ease string
+	keys                   [][]any // [milliseconds, value]
+	repeat                 bool
+}
+
+// Font is a font the drawing ships.
+type Font struct {
+	Family string `json:"family"`
+	File   string `json:"file"` // a path in the package
 }
 
 // State is the changes made to a drawing's parts. It is read leniently: a value of the wrong shape
 // is no change.
 type State struct {
-	Parts any `json:"parts"` // id -> attributes
+	Parts any `json:"parts"` // id or "tag:<name>" -> slot values
 	Rows  any `json:"rows"`  // template id -> rows {key, value, self, parts {{ref, attrs}}, clickable}
-	Hits  any `json:"hits"`  // id -> {value, name}: the parts that can be clicked
+	Hits  any `json:"hits"`  // id or "tag:<name>" -> {value, name}: the parts that can be clicked
+	// States are the names of the drawing's states that are set, applied in this order.
+	States any `json:"states"`
+	// Animations are those that run, a list of {id, play} or {id, at}; none starts by itself.
+	// play (true, or a number: a new one starts it again) has the front end run it; at samples it
+	// that many milliseconds in; with neither, the last key is shown.
+	Animations any `json:"animations"`
+	// Draws is what the caller can show: "full" SVG (the default), "simple" SVG or "pictures".
+	Draws string `json:"draws"`
+	// Ease shapes a sample by an animation's easing name; nil is linear.
+	Ease func(name string, t float64) float64 `json:"-"`
 }
 
 // Layer is one picture to show, in drawing units.
@@ -65,6 +112,42 @@ type Layer struct {
 	H   float64 `json:"h"`
 	SVG string  `json:"svg,omitempty"`
 	PNG string  `json:"png,omitempty"` // a path in the package, or what the caller made of it
+	// Hidden: not shown at rest, but an animation of its visibility may show it.
+	Hidden bool  `json:"hidden,omitempty"`
+	Anim   *Anim `json:"anim,omitempty"` // SVG then shows the last keys
+}
+
+// Anim is how a moving layer is drawn by a front end that animates.
+type Anim struct {
+	// SVG is the layer's document with its {{placeholders}} left in, inside <g data-mudart="pos">,
+	// whose transform and opacity come from Chain.
+	SVG    string         `json:"svg"`
+	Values map[string]any `json:"values"`
+	Chain  []Level        `json:"chain"` // outermost part first, the layer itself last
+	Tracks []Track        `json:"tracks"`
+}
+
+// Level is the placing of a part in a layer's chain.
+type Level struct {
+	Matrix  []float64 `json:"matrix,omitempty"`
+	X       float64   `json:"x"`
+	Y       float64   `json:"y"`
+	Rotate  float64   `json:"rotate"`
+	Scale   float64   `json:"scale"`
+	Origin  []float64 `json:"origin"`
+	Opacity float64   `json:"opacity"`
+	Visible bool      `json:"visible"`
+}
+
+// Track is one running animation of a slot of one level of the chain.
+type Track struct {
+	ID     string  `json:"id"`
+	Run    string  `json:"run"` // the clock starts again when this changes
+	At     int     `json:"at"`  // the level in Chain
+	Slot   string  `json:"slot"`
+	Keys   [][]any `json:"keys"`
+	Repeat bool    `json:"repeat,omitempty"`
+	Ease   string  `json:"ease,omitempty"`
 }
 
 // Hit is one click area.
@@ -78,6 +161,9 @@ type Hit struct {
 	Value any     `json:"value,omitempty"`
 	Name  any     `json:"name,omitempty"`
 	Rows  string  `json:"rows,omitempty"`
+	// Path is the area's shape, in the part's coordinates, placed by Transform.
+	Path      string `json:"path,omitempty"`
+	Transform string `json:"transform,omitempty"`
 }
 
 // Frame is what to draw now.
@@ -86,6 +172,8 @@ type Frame struct {
 	Layers  []Layer              `json:"layers"`
 	Hits    []Hit                `json:"hits"`
 	Boxes   map[string][]float64 `json:"boxes"`
+	Skipped []string             `json:"skipped,omitempty"` // what Draws left out, sorted
+	Fonts   []Font               `json:"fonts,omitempty"`   // not set by Doc.Frame: see Doc.Fonts
 }
 
 func bad(format string, a ...any) error { return fmt.Errorf("mudart: "+format, a...) }
@@ -141,9 +229,24 @@ func Read(source []byte) (*Doc, error) {
 		if !hasSVG && !hasPNG {
 			return nil, bad("layer %d has neither svg nor png", i+1)
 		}
-		x := &layer{index: i + 1, id: str(l["id"]), box: box, svg: svg, png: png, slots: object(l["slots"]),
+		x := &layer{index: i + 1, id: str(l["id"]), box: box, svg: svg, png: png, slots: object(l["slots"]), hasSVG: hasSVG,
 			origin: numbers(l["origin"], 2), transform: numbers(l["transform"], 6), parent: str(l["parent"]),
 			repeated: l["repeat"] == true, clip: numbers(l["clip"], 4), visible: l["visible"] != false}
+		if c := object(l["clip"]); c != nil {
+			x.clipPath = bounded(c["path"])
+		}
+		x.mask, x.filter, x.basic = str(l["mask"]), str(l["filter"]), str(l["basic"])
+		x.hitPath = bounded(object(l["hit"])["path"])
+		tags, _ := l["tags"].([]any)
+		for _, t := range tags {
+			if name := str(t); tagName.MatchString(name) && len(x.tags) < maxTags {
+				x.tags = append(x.tags, name)
+				x.targets = append(x.targets, "tag:"+name)
+			}
+		}
+		if x.id != "" {
+			x.targets = append(x.targets, x.id)
+		}
 		d.layers = append(d.layers, x)
 		if x.id != "" && d.byID[x.id] == nil {
 			d.byID[x.id] = x
@@ -170,7 +273,141 @@ func Read(source []byte) (*Doc, error) {
 			}
 		}
 	}
+	d.readStates(raw["states"])
+	d.readAnimations(raw["animations"])
+	d.readFonts(raw["fonts"])
 	return d, nil
+}
+
+var tagName = regexp.MustCompile(`^[A-Za-z0-9._:-]{1,128}$`)
+
+func bounded(v any) string {
+	if s := str(v); len(s) <= maxPath {
+		return s
+	}
+	return ""
+}
+
+// States, animations and fonts are read leniently: what is wrong in one is left out, never the
+// drawing.
+func (d *Doc) readStates(v any) {
+	d.states = map[string]map[string]any{}
+	all := object(v)
+	for _, name := range sortedKeys(all) {
+		if t := object(all[name]); t != nil && len(d.states) < MaxStates {
+			d.states[name] = t
+		}
+	}
+}
+
+func (d *Doc) readAnimations(v any) {
+	list, _ := v.([]any)
+	for _, it := range list {
+		a := object(it)
+		x := &animation{id: str(a["id"]), target: str(a["target"]), slot: str(a["slot"]), ease: str(a["ease"]),
+			repeat: a["repeat"] == true}
+		keys, _ := a["keys"].([]any)
+		last := 0.0
+		for _, k := range keys {
+			pair, _ := k.([]any)
+			if len(pair) != 2 {
+				continue
+			}
+			at, ok := pair[0].(float64)
+			switch pair[1].(type) {
+			case string, float64, bool:
+			default:
+				ok = false
+			}
+			if !ok || at < last || at > maxTime || len(x.keys) >= MaxKeys {
+				continue
+			}
+			last = at
+			x.keys = append(x.keys, []any{at, pair[1]})
+		}
+		if x.id == "" || x.target == "" || !slotName.MatchString(x.slot) || len(x.keys) < 1 || len(x.ease) > 64 || d.animation(x.id) != nil {
+			continue
+		}
+		if len(d.anims) >= MaxAnimations {
+			break
+		}
+		d.anims = append(d.anims, x)
+	}
+}
+
+func (d *Doc) animation(id string) *animation {
+	for _, a := range d.anims {
+		if a.id == id {
+			return a
+		}
+	}
+	return nil
+}
+
+// Fonts are the fonts the drawing ships.
+func (d *Doc) Fonts() []Font { return d.fonts }
+
+func (d *Doc) readFonts(v any) {
+	list, _ := v.([]any)
+	for _, it := range list {
+		f := object(it)
+		x := Font{Family: str(f["family"]), File: str(f["file"])}
+		if x.Family != "" && len(x.Family) <= 128 && x.File != "" && len(d.fonts) < MaxFonts {
+			d.fonts = append(d.fonts, x)
+		}
+	}
+}
+
+// Info is what a drawing offers a script.
+type Info struct {
+	ViewBox    []float64   `json:"viewBox"`
+	IDs        []string    `json:"ids"`
+	Tags       []string    `json:"tags"`
+	States     []string    `json:"states"`
+	Animations []Animation `json:"animations"`
+	Fonts      []Font      `json:"fonts"`
+}
+
+// Animation is a declared animation.
+type Animation struct {
+	ID       string  `json:"id"`
+	Target   string  `json:"target"`
+	Slot     string  `json:"slot"`
+	Duration float64 `json:"duration"` // milliseconds
+	Repeat   bool    `json:"repeat"`
+}
+
+// Info lists the drawing's names.
+func (d *Doc) Info() Info {
+	ids, tags := map[string]any{}, map[string]any{}
+	for _, l := range d.layers {
+		if l.id != "" {
+			ids[l.id] = nil
+		}
+		for _, t := range l.tags {
+			tags[t] = nil
+		}
+	}
+	states := map[string]any{}
+	for k := range d.states {
+		states[k] = nil
+	}
+	out := Info{ViewBox: d.viewBox, IDs: sortedKeys(ids), Tags: sortedKeys(tags), States: sortedKeys(states),
+		Animations: []Animation{}, Fonts: append([]Font{}, d.fonts...)}
+	for _, a := range d.anims {
+		d, _ := a.keys[len(a.keys)-1][0].(float64)
+		out.Animations = append(out.Animations, Animation{a.id, a.target, a.slot, d, a.repeat})
+	}
+	return out
+}
+
+func sortedKeys(m map[string]any) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
 }
 
 // text is a value as it is written into SVG: numbers as %.14g.
@@ -236,63 +473,196 @@ func round(v float64) float64 {
 	return r
 }
 
-var attrs = map[string]bool{"fill": true, "stroke": true, "opacity": true, "text": true, "x": true, "y": true,
-	"rotate": true, "scale": true, "visible": true, "width": true, "height": true}
+var slotName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_.-]{0,63}$`)
 
-type changes map[string]any // part id -> attributes
+type changes map[string]any // part id or "tag:<name>" -> slot values
 
-// values are a layer's values now: its slots, then what was set on the part, then what a row set.
-func values(l *layer, parts, extra changes) (out map[string]any, set map[string]bool) {
+// scene is the changes one layer is drawn with: the script's parts, the row's, the states that
+// are set and the animations that run.
+type scene struct {
+	parts, extra changes
+	states       []map[string]any
+	running      []running
+	ease         func(string, float64) float64
+}
+
+type running struct {
+	a    *animation
+	play string // the run the front end shows; "" when it is sampled here
+	at   float64
+	last bool // sampled at the last key
+}
+
+// each calls fn with what t says for every name the layer is addressed by (tags first, so that
+// what names the part itself wins).
+func (l *layer) each(t map[string]any, fn func(k string, v any)) {
+	for _, name := range l.targets {
+		for k, v := range object(t[name]) {
+			if slotName.MatchString(k) {
+				fn(k, v)
+			}
+		}
+	}
+}
+
+// tracks are the animations that run on a layer, by slot.
+func (s *scene) tracks(l *layer) map[string]running {
+	out := map[string]running{}
+	for _, name := range l.targets {
+		for _, r := range s.running {
+			if r.a.target == name {
+				out[r.a.slot] = r
+			}
+		}
+	}
+	return out
+}
+
+// values are a layer's values: its slots, then the parts, the row, the states in the order they
+// were set, and the animations (one the front end plays is at its last key here, none when
+// played is false). set marks what did not come from the slots.
+func (s *scene) values(l *layer, played bool) (out map[string]any, set map[string]bool) {
 	out, set = map[string]any{}, map[string]bool{}
 	for k, v := range l.slots {
 		out[k] = v
 	}
-	if l.id == "" {
-		return out, set
+	put := func(k string, v any) { out[k], set[k] = v, true }
+	l.each(s.parts, put)
+	l.each(s.extra, put)
+	for _, st := range s.states {
+		l.each(st, put)
 	}
-	for _, t := range []changes{parts, extra} {
-		for k, v := range object(t[l.id]) {
-			if attrs[k] {
-				out[k], set[k] = v, true
-			}
+	for slot, r := range s.tracks(l) {
+		if r.play == "" || played {
+			put(slot, s.sample(r))
 		}
 	}
 	return out, set
 }
 
+// sample is the value an animation gives its slot. Numbers and # colours move between keys;
+// anything else holds a key until the next.
+func (s *scene) sample(r running) any {
+	keys := r.a.keys
+	last := keys[len(keys)-1]
+	end, _ := last[0].(float64)
+	t := r.at
+	if r.play != "" || r.last {
+		return last[1]
+	}
+	if r.a.repeat && end > 0 {
+		t = math.Mod(t, end)
+	}
+	if t >= end {
+		return last[1]
+	}
+	for i := len(keys) - 2; i >= 0; i-- {
+		from, _ := keys[i][0].(float64)
+		to, _ := keys[i+1][0].(float64)
+		if t >= from {
+			f := 1.0
+			if to > from {
+				f = (t - from) / (to - from)
+			}
+			if s.ease != nil && r.a.ease != "" {
+				f = s.ease(r.a.ease, f)
+			}
+			return between(keys[i][1], keys[i+1][1], f)
+		}
+	}
+	return keys[0][1]
+}
+
+var hexColour = regexp.MustCompile(`^#(?:[0-9A-Fa-f]{3,4}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$`)
+
+func rgba(v any) ([4]float64, bool) {
+	var out [4]float64
+	h := str(v)
+	if !hexColour.MatchString(h) {
+		return out, false
+	}
+	h = h[1:]
+	if len(h) < 6 {
+		long := ""
+		for _, c := range h {
+			long += string(c) + string(c)
+		}
+		h = long
+	}
+	if len(h) == 6 {
+		h += "ff"
+	}
+	for i := range out {
+		n, _ := strconv.ParseUint(h[2*i:2*i+2], 16, 8)
+		out[i] = float64(n)
+	}
+	return out, true
+}
+
+func between(a, b any, f float64) any {
+	if x, ok := a.(float64); ok {
+		if y, ok := b.(float64); ok {
+			return round(x + (y-x)*f)
+		}
+	}
+	x, ok1 := rgba(a)
+	y, ok2 := rgba(b)
+	if !ok1 || !ok2 {
+		return a
+	}
+	var c [4]int
+	for i := range c {
+		c[i] = int(math.Max(0, math.Min(255, math.Floor(x[i]+(y[i]-x[i])*f+0.5))))
+	}
+	if c[3] == 255 {
+		return fmt.Sprintf("#%02x%02x%02x", c[0], c[1], c[2])
+	}
+	return fmt.Sprintf("#%02x%02x%02x%02x", c[0], c[1], c[2], c[3])
+}
+
+func shows(v any) bool { return v != false && v != "false" && v != float64(0) }
+
 type place struct {
 	transform string
 	opacity   float64
 	box       []float64
+	hidden    bool    // at rest, though an animation may show it
+	chain     []Level // with tracks, when something moves it
+	tracks    []Track
 }
 
+func matrixText(m []float64) string {
+	return "matrix(" + text(m[0]) + " " + text(m[1]) + " " + text(m[2]) + " " + text(m[3]) + " " + text(m[4]) + " " + text(m[5]) + ")"
+}
+
+// the slots that move or fade a part and what is inside it
+var placing = map[string]bool{"x": true, "y": true, "rotate": true, "scale": true, "opacity": true, "visible": true}
+
 // placed says whether a layer shows, its transforms, its opacity and where its box has moved to.
-func placed(l *layer, parts, extra changes) (place, bool) {
+func placed(l *layer, s *scene) (place, bool) {
 	var transforms []string
+	var out place
 	opacity := 1.0
 	now, authored := identity, identity
-	for _, x := range l.chain {
-		v, _ := values(x, parts, extra)
+	for i, x := range l.chain {
+		tracks := s.tracks(x)
+		v, _ := s.values(x, true)
 		shown, ok := v["visible"]
 		if !ok {
 			shown = x.visible
 		}
-		if shown == false || shown == "false" || shown == float64(0) {
-			return place{}, false
+		if !shows(shown) {
+			if tracks["visible"].play == "" {
+				return place{}, false
+			}
+			out.hidden = true
 		}
-		opacity *= math.Max(0, math.Min(1, number(v["opacity"], 1)))
+		level := Level{Matrix: x.transform, X: number(v["x"], 0), Y: number(v["y"], 0), Rotate: number(v["rotate"], 0),
+			Scale: number(v["scale"], 1), Opacity: math.Max(0, math.Min(1, number(v["opacity"], 1))), Visible: shows(shown)}
+		opacity *= level.Opacity
 		if m := x.transform; m != nil {
-			transforms = append(transforms, "matrix("+text(m[0])+" "+text(m[1])+" "+text(m[2])+" "+text(m[3])+" "+text(m[4])+" "+text(m[5])+")")
+			transforms = append(transforms, matrixText(m))
 			now, authored = times(now, matrix(m)), times(authored, matrix(m))
-		}
-		dx, dy := number(v["x"], 0), number(v["y"], 0)
-		if dx != 0 || dy != 0 {
-			transforms = append(transforms, "translate("+text(dx)+" "+text(dy)+")")
-			now = times(now, matrix{1, 0, 0, 1, dx, dy})
-		}
-		turn, scale := number(v["rotate"], 0), number(v["scale"], 1)
-		if turn == 0 && scale == 1 {
-			continue
 		}
 		o := x.origin
 		if o == nil {
@@ -301,12 +671,30 @@ func placed(l *layer, parts, extra changes) (place, bool) {
 			cx, cy := x.box[0]+x.box[2]/2, x.box[1]+x.box[3]/2
 			o = []float64{back[0]*cx + back[2]*cy + back[4], back[1]*cx + back[3]*cy + back[5]}
 		}
+		level.Origin = o
+		out.chain = append(out.chain, level)
+		for _, slot := range slices.Sorted(maps.Keys(tracks)) {
+			// what is not placing replaces a placeholder, and only in the layer itself
+			if r := tracks[slot]; r.play != "" && (placing[slot] || x == l) {
+				a := r.a
+				out.tracks = append(out.tracks, Track{ID: a.id, Run: r.play, At: i, Slot: slot, Keys: a.keys, Repeat: a.repeat, Ease: a.ease})
+			}
+		}
+		dx, dy := level.X, level.Y
+		if dx != 0 || dy != 0 {
+			transforms = append(transforms, "translate("+text(dx)+" "+text(dy)+")")
+			now = times(now, matrix{1, 0, 0, 1, dx, dy})
+		}
+		turn, scale := level.Rotate, level.Scale
+		if turn == 0 && scale == 1 {
+			continue
+		}
 		steps := []string{"translate(" + text(o[0]) + " " + text(o[1]) + ")"}
 		now = times(now, matrix{1, 0, 0, 1, o[0], o[1]})
 		if turn != 0 {
 			steps = append(steps, "rotate("+text(turn)+")")
-			s, c := math.Sincos(turn * math.Pi / 180)
-			now = times(now, matrix{c, s, -s, c, 0, 0})
+			sin, cos := math.Sincos(turn * math.Pi / 180)
+			now = times(now, matrix{cos, sin, -sin, cos, 0, 0})
 		}
 		if scale != 1 {
 			steps = append(steps, "scale("+text(scale)+")")
@@ -324,26 +712,112 @@ func placed(l *layer, parts, extra changes) (place, bool) {
 		px, py := d[0]*c[0]+d[2]*c[1]+d[4], d[1]*c[0]+d[3]*c[1]+d[5]
 		x1, y1, x2, y2 = math.Min(x1, px), math.Min(y1, py), math.Max(x2, px), math.Max(y2, py)
 	}
-	return place{strings.Join(transforms, " "), opacity, []float64{round(x1), round(y1), round(x2 - x1), round(y2 - y1)}}, true
+	out.transform, out.opacity = strings.Join(transforms, " "), opacity
+	out.box = []float64{round(x1), round(y1), round(x2 - x1), round(y2 - y1)}
+	return out, true
 }
 
-var slot = regexp.MustCompile(`\{\{([A-Za-z_]+)\}\}`)
+var slot = regexp.MustCompile(`\{\{([A-Za-z_][A-Za-z0-9_.-]{0,63})\}\}`)
 
-func (d *Doc) compose(l *layer, parts, extra changes, w place) Layer {
-	if l.png != "" {
-		return Layer{PNG: l.png, X: w.box[0], Y: w.box[1], W: w.box[2], H: w.box[3]}
+var (
+	reference = regexp.MustCompile(`^(?:url\(\s*['"]?#[^'"()\s]+['"]?\s*\)|#?[A-Za-z_][A-Za-z0-9_.:-]*|(?:[a-z-]+\([^()<>]*\)\s*)+)$`)
+	outside   = regexp.MustCompile(`url\(\s*['"]?(?:[^#\s'"]|$)`) // a url() that leaves the document
+	firstID   = regexp.MustCompile(`^<[A-Za-z]+\b[^>]*?\sid\s*=\s*(?:"([^"]*)"|'([^']*)')`)
+)
+
+// effect is a layer's mask or filter: the definition it needs (when written out) and the value of
+// the attribute.
+func effect(kind, v string) (def, value string) {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return "", ""
+	}
+	if !strings.HasPrefix(v, "<") {
+		switch {
+		case !reference.MatchString(v) || outside.MatchString(v):
+			return "", ""
+		case strings.ContainsRune(v, '('):
+			return "", Escape(v)
+		}
+		return "", "url(#" + Escape(strings.TrimPrefix(v, "#")) + ")"
+	}
+	id := "mudart-" + kind
+	open := "<" + kind
+	switch {
+	case strings.HasPrefix(v, open) && len(v) > len(open) && strings.ContainsRune(" \t\r\n>/", rune(v[len(open)])):
+		if m := firstID.FindStringSubmatch(v); m != nil {
+			id = m[1] + m[2]
+		} else {
+			v = open + ` id="` + id + `"` + v[len(open):]
+		}
+	default: // only what goes inside it
+		v = open + ` id="` + id + `">` + v + "</" + kind + ">"
+	}
+	return v, "url(#" + Escape(id) + ")"
+}
+
+// compose writes what a caller that draws `draws` shows for a layer, noting in skipped what it
+// has to leave out; ok is false when there is nothing it can show. template leaves the
+// placeholders in and always makes the group that places the part, for Anim.
+func (d *Doc) compose(l *layer, s *scene, w place, draws string, skipped map[string]bool, template bool) (Layer, bool) {
+	source, has := l.svg, l.hasSVG
+	switch draws {
+	case "pictures":
+		has = false
+		if l.png == "" {
+			skipped["drawing"] = true
+			return Layer{}, false
+		}
+	case "simple":
+		if l.basic != "" {
+			source, has = l.basic, true
+		} else if l.png != "" {
+			has = false
+		}
+	}
+	if !has {
+		if l.png == "" {
+			return Layer{}, false
+		}
+		return Layer{PNG: l.png, X: w.box[0], Y: w.box[1], W: w.box[2], H: w.box[3]}, true
 	}
 	rect := l.clip
 	if rect == nil {
 		rect = d.viewBox
 	}
-	v, set := values(l, parts, extra)
+	v, set := s.values(l, true)
 	used := map[string]bool{}
-	body := slot.ReplaceAllStringFunc(l.svg, func(m string) string {
-		name := m[2 : len(m)-2]
-		used[name] = true
-		return Escape(v[name])
-	})
+	filled := func(markup string) string {
+		return slot.ReplaceAllStringFunc(markup, func(m string) string {
+			name := m[2 : len(m)-2]
+			used[name] = true
+			if template {
+				return m
+			}
+			return Escape(v[name])
+		})
+	}
+	body, defs, clipped := filled(source), "", false
+	if draws == "full" {
+		// on the part, inside what places it: the mask, then the filter around it
+		for _, e := range [][2]string{{"mask", l.mask}, {"filter", l.filter}} {
+			def, value := effect(e[0], e[1])
+			defs += filled(def)
+			if value != "" {
+				body = "<g " + e[0] + `="` + value + `">` + body + "</g>"
+			}
+		}
+		if l.clipPath != "" {
+			clipped = true
+			defs += `<clipPath id="mudart-clip"><path d="` + Escape(l.clipPath) + `"/></clipPath>`
+		}
+	} else if l.basic == "" { // `basic` is the author's own stand-in
+		for what, there := range map[string]bool{"mask": l.mask != "", "filter": l.filter != "", "clip path": l.clipPath != ""} {
+			if there {
+				skipped[what] = true
+			}
+		}
+	}
 	a := ""
 	if w.transform != "" {
 		a += ` transform="` + w.transform + `"`
@@ -357,12 +831,18 @@ func (d *Doc) compose(l *layer, parts, extra changes, w place) Layer {
 			a += " " + name + `="` + Escape(v[name]) + `"`
 		}
 	}
-	if a != "" {
+	switch {
+	case template:
+		body = `<g data-mudart="pos"` + a + ">" + body + "</g>"
+	case a != "":
 		body = "<g" + a + ">" + body + "</g>"
+	}
+	if clipped { // the clip is in drawing units, so it goes outside what moves the part
+		body = `<g clip-path="url(#mudart-clip)">` + body + "</g>"
 	}
 	view := text(rect[0]) + " " + text(rect[1]) + " " + text(rect[2]) + " " + text(rect[3])
 	return Layer{SVG: `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="` + view + `">` +
-		d.defs + body + "</svg>", X: rect[0], Y: rect[1], W: rect[2], H: rect[3]}
+		d.defs + defs + body + "</svg>", X: rect[0], Y: rect[1], W: rect[2], H: rect[3]}, true
 }
 
 type row struct {
@@ -374,48 +854,115 @@ type row struct {
 func (d *Doc) Frame(s State) (Frame, error) {
 	parts, rows, hits := changes(object(s.Parts)), object(s.Rows), object(s.Hits)
 	out := Frame{ViewBox: d.viewBox, Layers: []Layer{}, Hits: []Hit{}, Boxes: map[string][]float64{}}
-	size := 0
-	hit := func(h Hit, w place) {
+	draws := s.Draws
+	if draws != "simple" && draws != "pictures" {
+		draws = "full"
+	}
+	base := scene{parts: parts, ease: s.Ease}
+	names, _ := s.States.([]any)
+	for _, n := range names {
+		if st := d.states[str(n)]; st != nil && len(base.states) < MaxStates {
+			base.states = append(base.states, st)
+		}
+	}
+	runs, _ := s.Animations.([]any)
+	for _, v := range runs {
+		in := object(v)
+		a := d.animation(str(in["id"]))
+		if a == nil || len(base.running) >= MaxAnimations {
+			continue
+		}
+		r := running{a: a, last: true}
+		switch p := in["play"].(type) {
+		case bool:
+			if p {
+				r.play = "on"
+			}
+		case float64:
+			r.play = text(p)
+		}
+		if at, ok := in["at"].(float64); ok && at >= 0 {
+			r.at, r.last = at, false
+		}
+		base.running = append(base.running, r)
+	}
+	skipped := map[string]bool{}
+	size, moving := 0, 0
+	hit := func(h Hit, l *layer, w place) {
 		h.X, h.Y, h.W, h.H = w.box[0], w.box[1], w.box[2], w.box[3]
+		if l.hitPath != "" {
+			if draws == "full" {
+				h.Path, h.Transform = l.hitPath, w.transform
+			} else {
+				skipped["hit path"] = true
+			}
+		}
 		out.Hits = append(out.Hits, h)
 	}
 	draw := func(l *layer, extra changes, suffix string, r *row, template *layer) {
-		w, ok := placed(l, parts, extra)
+		sc := base
+		sc.extra = extra
+		w, ok := placed(l, &sc)
 		if !ok || size > maxOutput {
 			return
 		}
-		item := d.compose(l, parts, extra, w)
-		size += len(item.SVG)
-		item.Key = l.id
-		if item.Key == "" {
-			item.Key = "#" + strconv.Itoa(l.index)
+		key := l.id
+		if key == "" {
+			key = "#" + strconv.Itoa(l.index)
 		}
-		item.Key += suffix
-		out.Layers = append(out.Layers, item)
+		key += suffix
+		if item, ok := d.compose(l, &sc, w, draws, skipped, false); ok {
+			item.Key, item.Hidden = key, w.hidden
+			if len(w.tracks) > 0 && item.SVG != "" && draws == "full" && moving < MaxAnimated {
+				moving++
+				t, _ := d.compose(l, &sc, w, draws, skipped, true)
+				v, _ := sc.values(l, false)
+				item.Anim = &Anim{SVG: t.SVG, Values: v, Chain: w.chain, Tracks: w.tracks}
+				size += len(t.SVG)
+			}
+			size += len(item.SVG)
+			out.Layers = append(out.Layers, item)
+		}
+		if w.hidden {
+			return
+		}
 		if l.id != "" && suffix == "" {
 			out.Boxes[l.id] = w.box
 		}
+		// what the script says about clicking it: by its id, else by the first of its tags
 		var h map[string]any
-		isHit := false
-		if l.id != "" {
-			h, isHit = hits[l.id].(map[string]any)
-			if _, empty := hits[l.id].([]any); empty {
-				isHit = true
+		ref := ""
+		for i := -1; i < len(l.tags) && ref == ""; i++ {
+			name := l.id
+			if i >= 0 {
+				name = "tag:" + l.tags[i]
+			}
+			if name == "" {
+				continue
+			}
+			switch x := hits[name].(type) {
+			case map[string]any:
+				h, ref = x, name
+			case []any: // an empty Lua table
+				ref = name
 			}
 		}
 		switch {
 		case r != nil && l == template:
 			if r.clickable {
-				hit(Hit{Ref: template.id, Key: r.key, Value: r.value, Rows: template.id, Name: h["name"]}, w)
+				hit(Hit{Ref: template.id, Key: r.key, Value: r.value, Rows: template.id, Name: h["name"]}, l, w)
 			}
-		case isHit:
-			x := Hit{Ref: l.id, Key: l.id, Name: h["name"]}
+		case ref != "":
+			x := Hit{Ref: ref, Key: l.id, Name: h["name"]}
+			if l.id == "" {
+				x.Key = ref
+			}
 			if r != nil {
 				x.Key, x.Rows = r.key, template.id
 			} else if v := h["value"]; v != nil && v != false {
 				x.Key = v
 			}
-			hit(x, w)
+			hit(x, l, w)
 		}
 	}
 	for _, l := range d.layers {
@@ -462,6 +1009,7 @@ func (d *Doc) Frame(s State) (Frame, error) {
 			}
 		}
 	}
+	out.Skipped = slices.Sorted(maps.Keys(skipped))
 	if size > maxOutput {
 		return out, errors.New("mudart: the drawing is too large")
 	}

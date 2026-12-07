@@ -257,3 +257,53 @@ end`); err != nil {
 		t.Fatal(g.logs())
 	}
 }
+
+// Compiled art 0.2 through the host functions: states, a played animation, the package's font read
+// for the canvas and nothing outside the package.
+func TestStdMudartStates(t *testing.T) {
+	g := newStdRig(t)
+	art := `{"format":1,"viewBox":[0,0,10,10],"fonts":[{"family":"F","file":"f.woff2"}],
+	  "layers":[{"id":"a","tags":["t"],"box":[0,0,10,10],"svg":"<rect fill=\"{{fill}}\"/>","slots":{"fill":"#000"}}],
+	  "states":{"on":{"tag:t":{"fill":"#f00"}}},
+	  "animations":[{"id":"fade","target":"a","slot":"opacity","keys":[[0,0],[100,1]]}]}`
+	for name, body := range map[string]string{"a.mudart": art, "f.woff2": "wOF2....", "no.woff2": "<html>"} {
+		if err := os.WriteFile(filepath.Join(g.dir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := g.load("demo/art2", nil, `
+function start(api)
+  local raw = wpmu.ui._raw
+  local i = raw.mudart.info("a.mudart")
+  api:log("info", "info " .. i.states[1] .. " " .. i.tags[1] .. " " .. i.animations[1].id)
+  local f = raw.mudart.frame("a.mudart", {states = {"on"}, animations = {{id = "fade", play = 1}}})
+  api:log("info", "frame " .. f.layers[1].svg .. " run " .. f.layers[1].anim.tracks[1].run .. " " .. f.fonts[1].file)
+  api:log("info", "cleared " .. raw.mudart.frame("a.mudart", {states = {}}).layers[1].svg)
+  local fonts = {f.fonts[1], {family = "G", file = "../a.mudart"}, {family = "H", file = "no.woff2"}, {family = "I", src = "http://x/"}}
+  raw.wm.window({id = "art2"}, {id = "c", widget = "canvas", props = {viewBox = f.viewBox, layers = f.layers, fonts = fonts}})
+end`); err != nil {
+		t.Fatal(err, g.logs())
+	}
+	for _, want := range []string{"info on t fade", `fill="#f00"`, "run 1 f.woff2", `cleared <svg`, `fill="#000"`} {
+		if !strings.Contains(g.logs(), want) {
+			t.Errorf("missing %q in:\n%s", want, g.logs())
+		}
+	}
+	for _, w := range g.m.Windows("") {
+		if w.Spec.ID != "art2" {
+			continue
+		}
+		tree, ok := g.trees.Tree(w.Tree)
+		if !ok {
+			t.Fatal("no tree")
+		}
+		b, _ := json.Marshal(tree)
+		out := string(b)
+		if !strings.Contains(out, "data:font/woff2;base64,d09GMi4uLi4=") || strings.Count(out, "data:font/") != 1 ||
+			strings.Contains(out, "http://x/") || strings.Contains(out, "no.woff2") {
+			t.Error(out)
+		}
+		return
+	}
+	t.Fatal("no window")
+}

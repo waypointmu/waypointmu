@@ -82,7 +82,11 @@ func TestSharedVectors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range strings.Fields(string(index)) {
+	more, err := os.ReadFile(filepath.Join(dir, "index-0.2.txt"))
+	if err != nil {
+		t.Log("no 0.2 vectors")
+	}
+	for _, name := range strings.Fields(string(index) + "\n" + string(more)) {
 		b, err := os.ReadFile(filepath.Join(dir, name+".json"))
 		if err != nil {
 			t.Fatal(err)
