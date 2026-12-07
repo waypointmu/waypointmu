@@ -119,3 +119,14 @@ func TestPackageCapCatchesConcatGrowth(t *testing.T) {
 		t.Fatal("string concatenation growth passed the cap")
 	}
 }
+
+// A few instructions that each double a string are stopped for memory at once, long before the
+// wall clock and before the instruction count that samples the heap.
+func TestStringDoublingIsStoppedForMemory(t *testing.T) {
+	r, _ := newRT(t, wall(t, 20*time.Second, Options{MaxInstructions: -1}))
+	r.SetPackageMemory("pkg:double", 16<<20)
+	f, o := pkgCall(t, r, "double", `function run() local s = "x" while true do s = s .. s end end`, "run")
+	if _, err := r.Call(CallHandler, o, "", f); err == nil || !strings.Contains(err.Error(), ErrMemory.Error()) {
+		t.Fatalf("got %v", err)
+	}
+}
