@@ -163,6 +163,8 @@ type scriptEnv struct {
 	gnext   *glua.LTable // the gnext object (gnext.go)
 	modules map[string]glua.LValue
 	loading map[string]bool
+	ui      *luaUI // what it made through wpmu.ui._raw (uiraw.go)
+	gone    bool   // unloaded: its callbacks no longer run
 }
 
 // newEnv creates a fresh environment table: cloned libraries (so a script
@@ -242,6 +244,7 @@ func (r *Runtime) newEnv(name, dir string) *scriptEnv {
 	}))
 	env.RawSetString("require", L.NewFunction(r.requireFn(so)))
 	api := r.buildAPI(so)
+	r.contain(so, api) // stdpkg.go
 	env.RawSetString("wpmu", api)
 	env.RawSetString("squat", api) // deprecated alias for scripts written for squatClient; same table
 	so.gnext = r.gnextTable(L, so)

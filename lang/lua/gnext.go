@@ -43,6 +43,7 @@ type gnState struct {
 	subs   map[int]func()      // data and event listeners: their cancel
 	timers map[int]func()      // gnext:timer timers not yet fired: their cancel
 	errs   map[int][]time.Time // callback errors within the window, by handle
+	owners map[int]string      // who made each handle, so that unloading takes them
 }
 
 // gnextTable builds the gnext object for one script environment (owner so.name).
@@ -52,6 +53,10 @@ func (r *Runtime) gnextTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 
 	// data(pkg): the snapshot of a subscribed package, or nil.
 	fn("data", func(L *glua.LState) int {
+		if r.gnAbsent(so) {
+			L.Push(glua.LNil)
+			return 1
+		}
 		c := r.gnClient(L)
 		v, ok := c.Doc(r.gnSession(r.cur.world), L.CheckString(2))
 		if !ok {
@@ -64,6 +69,10 @@ func (r *Runtime) gnextTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 
 	// on(kind, ...): "data" with a package and fn(doc, patch), or "event" with a type and fn(ev).
 	fn("on", func(L *glua.LState) int {
+		if r.gnAbsent(so) {
+			L.Push(glua.LNumber(r.gnHandle(so.name))) // nothing will arrive
+			return 1
+		}
 		c := r.gnClient(L)
 		kind := L.CheckString(2)
 		world := r.cur.world
@@ -71,7 +80,7 @@ func (r *Runtime) gnextTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 		switch kind {
 		case "data":
 			pkg, f := L.CheckString(3), L.CheckFunction(4)
-			h := r.gnHandle()
+			h := r.gnHandle(so.name)
 			cancel := c.OnData(session, pkg, func(doc any) {
 				r.gnFire(h, so.name, world, f, toLua(r.L, doc), glua.LNil)
 			})
@@ -82,7 +91,7 @@ func (r *Runtime) gnextTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 			if typ == "*" {
 				typ = ""
 			}
-			h := r.gnHandle()
+			h := r.gnHandle(so.name)
 			cancel := c.OnEvent(session, typ, func(ev gnext.Event) {
 				r.gnFire(h, so.name, world, f, toLua(r.L, gnEventValue(ev)))
 			})
@@ -130,6 +139,24 @@ func (r *Runtime) gnextTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 
 	// send(verb, args, fn): a player's verb; fn(reply) gets the GNext.Cmd.Reply. Returns the id.
 	fn("send", func(L *glua.LState) int {
+		if !r.may(so, "send") {
+			L.RaiseError("gnext:send: %s", r.refusal(so, "send").Error())
+		}
+		if r.gnAbsent(so) {
+			// without the profile a verb with no arguments is the command it names, so that a
+			// layout's button sends in any client
+			verb := L.CheckString(2)
+			if t, ok := L.Get(3).(*glua.LTable); L.Get(3) != glua.LNil && (!ok || !emptyTable(t)) || L.Get(4) != glua.LNil {
+				L.RaiseError("gnext:send: GNext is not available")
+			}
+			if r.cur.live {
+				if err := r.stdSend(so, verb); err != nil {
+					L.RaiseError("gnext:send: %s", err.Error())
+				}
+			}
+			L.Push(glua.LNumber(0))
+			return 1
+		}
 		c := r.gnClient(L)
 		verb := L.CheckString(2)
 		var args map[string]any
@@ -180,7 +207,7 @@ func (r *Runtime) gnextTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 			L.RaiseError("gnext:timer: a runtime may hold %d timers", r.opts.MaxTimers)
 		}
 		world := r.cur.world
-		h := r.gnHandle()
+		h := r.gnHandle(so.name)
 		gen := r.gen
 		r.gn.timers[h] = r.host.Schedule(time.Duration(ms*float64(time.Millisecond)), func() {
 			delete(r.gn.timers, h)
@@ -287,14 +314,36 @@ func (r *Runtime) gnReset() {
 	r.gn = gnState{}
 }
 
-func (r *Runtime) gnHandle() int {
+func (r *Runtime) gnHandle(owner string) int {
 	r.gn.n++
 	if r.gn.subs == nil {
 		r.gn.subs = map[int]func(){}
 		r.gn.timers = map[int]func(){}
 		r.gn.errs = map[int][]time.Time{}
+		r.gn.owners = map[int]string{}
 	}
+	r.gn.owners[r.gn.n] = owner
 	return r.gn.n
+}
+
+// gnOffOwner removes an owner's listeners and timers.
+func (r *Runtime) gnOffOwner(owner string) {
+	for h, o := range r.gn.owners {
+		if o == owner {
+			r.gnOff(h)
+		}
+	}
+}
+
+func emptyTable(t *glua.LTable) bool {
+	k, _ := t.Next(glua.LNil)
+	return k == glua.LNil
+}
+
+// gnAbsent: a package of the standard in a client without GNext reads no data and hears nothing,
+// rather than failing (a portable widget runs without the profile).
+func (r *Runtime) gnAbsent(so *scriptEnv) bool {
+	return r.std[so.name] != nil && (r.opts.GNext == nil || r.opts.GNext.Client == nil)
 }
 
 // reportScriptError sends a package callback's error to the server as a script_error report
@@ -331,6 +380,11 @@ func (r *Runtime) gnFire(h int, owner, world string, f *glua.LFunction, args ...
 	if err == nil || r.closed || r.gen != gen {
 		return
 	}
+	r.gnError(h, owner)
+}
+
+// gnError counts a listener's error: three within the window disable it.
+func (r *Runtime) gnError(h int, owner string) {
 	now := r.clock.Now()
 	keep := r.gn.errs[h][:0]
 	for _, t := range r.gn.errs[h] {
@@ -347,6 +401,7 @@ func (r *Runtime) gnFire(h int, owner, world string, f *glua.LFunction, args ...
 }
 
 func (r *Runtime) gnOff(h int) {
+	delete(r.gn.owners, h)
 	if cancel, ok := r.gn.subs[h]; ok {
 		cancel()
 		delete(r.gn.subs, h)

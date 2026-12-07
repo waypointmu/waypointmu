@@ -80,7 +80,7 @@ func ParseLength(s string) (Length, error) {
 		}
 		unit := s[j:k]
 		switch unit {
-		case "c", "px", "%":
+		case "c", "px", "%", "u": // "u" may be written: layouts do ("48u")
 		case "":
 			unit = "u"
 		default:

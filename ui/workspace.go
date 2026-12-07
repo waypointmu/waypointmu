@@ -337,8 +337,13 @@ func (w *Workspace) Close() error {
 }
 
 func (w *Workspace) event(name string, v Value) {
+	e := Event{Tree: w.tree, Node: wsRoot, Name: name, Value: v, Session: w.session}
+	if fn := w.t.wsHandlers[w.session+"\x00"+string(w.owner)]; fn != nil {
+		fn(e)
+		return
+	}
 	if w.t.opt.Events != nil {
-		w.t.opt.Events.Callback(w.owner, Event{Tree: w.tree, Node: wsRoot, Name: name, Value: v, Session: w.session})
+		w.t.opt.Events.Callback(w.owner, e)
 	}
 }
 

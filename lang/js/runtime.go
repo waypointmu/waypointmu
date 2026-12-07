@@ -302,9 +302,9 @@ type Realm struct {
 	gn            gnState  // gnext listeners and timers (api_gnext.go)
 
 	ls         *localStore              // localStorage's copy, loaded on first use (api_storage.go)
-	wmSubs     []int                    // JS callbacks for window manager events
+	wmSubs     []wm.RawFunc             // for window manager events
 	workspaces map[string]*ui.Workspace // by tree
-	wsSubs     map[string]int           // workspace tree -> JS callback for its events
+	wsSubs     map[string]wm.RawFunc    // workspace tree -> for its events
 	menus      []menuItem               // wpmu.ui.menu items it added (api_menu.go)
 }
 
@@ -479,7 +479,7 @@ func (rt *Runtime) start(owner perm.Principal, p Package, src string, bc []byte)
 	}
 	r := &Realm{rt: rt, owner: owner, id: id, vm: v, files: p.Files, libs: p.Libs, entry: p.Entry, started: time.Now(),
 		timers: map[int]core.TimerID{}, sleeps: map[int]core.TimerID{}, defs: map[int]trigger.ID{}, subs: map[int]func(){},
-		trees: map[string]bool{}, callbacks: map[string]int{}, workspaces: map[string]*ui.Workspace{}, wsSubs: map[string]int{},
+		trees: map[string]bool{}, callbacks: map[string]int{}, workspaces: map[string]*ui.Workspace{}, wsSubs: map[string]wm.RawFunc{},
 		declared: p.Subscribe, declaredKnown: p.SubscribeKnown}
 	if err := r.install(); err != nil {
 		v.Close()
@@ -642,7 +642,7 @@ func (r *Realm) teardown() {
 	r.trees = map[string]bool{}
 	r.removeMenus()
 	r.workspaces = map[string]*ui.Workspace{}
-	r.wsSubs = map[string]int{}
+	r.wsSubs = map[string]wm.RawFunc{}
 	r.wmSubs = nil
 	if m := r.wm(); m != nil {
 		m.Elements().OffBy(r.elBy()) // api_uiel.go
@@ -830,7 +830,7 @@ func (rs *Runtimes) HandleUIEvent(world string, owner ui.Owner, e ui.Event) {
 	}
 	if e.Callback == "" && strings.HasPrefix(e.Name, "workspace.") {
 		if cb, ok := r.wsSubs[e.Tree]; ok {
-			_, _ = r.fire(callHandler, e.Name, cb, map[string]any{"tree": e.Tree, "name": e.Name, "value": e.Value})
+			cb(map[string]any{"tree": e.Tree, "name": e.Name, "value": e.Value})
 		}
 		if e.Name == "workspace.closed" {
 			delete(r.workspaces, e.Tree)
@@ -860,7 +860,7 @@ func (rs *Runtimes) WMEvent(world string, e wm.Event) {
 	for _, id := range ids {
 		r := rt.realms[id]
 		for _, cb := range r.wmSubs {
-			_, _ = r.fire(callHandler, "wm "+e.Kind, cb, e)
+			cb(e)
 		}
 	}
 }

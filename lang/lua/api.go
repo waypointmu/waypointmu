@@ -48,6 +48,9 @@ func (r *Runtime) buildAPI(so *scriptEnv) *glua.LTable {
 
 	fn("send", func(L *glua.LState) int {
 		text := L.CheckString(1)
+		if !r.may(so, "send") {
+			return fail(L, r.refusal(so, "send"))
+		}
 		if !r.cur.live {
 			return suppressed(L)
 		}
@@ -114,7 +117,7 @@ func (r *Runtime) buildAPI(so *scriptEnv) *glua.LTable {
 		if !r.cur.live {
 			return suppressed(L)
 		}
-		if r.isConfined() {
+		if r.isConfined() || r.std[so.name] != nil {
 			return fail(L, errTFConfined)
 		}
 		w := worldArg(L, 2)
@@ -140,6 +143,12 @@ func (r *Runtime) buildAPI(so *scriptEnv) *glua.LTable {
 		ev, f := L.CheckString(1), L.CheckFunction(2)
 		if !knownEvents[ev] {
 			L.ArgError(1, fmt.Sprintf("unknown event %q (line, prompt, connect, disconnect, gmcp, input, timer, speech.*)", ev))
+		}
+		switch {
+		case (ev == "line" || ev == "prompt") && !r.may(so, "lines"):
+			L.RaiseError("wpmu.on %s: %s", ev, r.refusal(so, "lines").Error())
+		case ev == "input" && !r.may(so, "input"):
+			L.RaiseError("wpmu.on input: %s", r.refusal(so, "input").Error())
 		}
 		if !r.cur.live {
 			return suppressed(L)
@@ -195,6 +204,9 @@ func (r *Runtime) apiPattern(L *glua.LState, so *scriptEnv, kind ruleKind) int {
 	what := "trigger"
 	if kind == kAlias {
 		what = "alias"
+	}
+	if need := map[ruleKind]string{kTrigger: "lines", kAlias: "input"}[kind]; !r.may(so, need) {
+		L.RaiseError("wpmu.%s: %s", what, r.refusal(so, need).Error())
 	}
 	pat, ok := t.RawGetString("match").(glua.LString)
 	// a trigger may match on colour instead of text (conds.go)

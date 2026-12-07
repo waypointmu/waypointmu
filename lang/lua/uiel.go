@@ -45,6 +45,9 @@ func (r *Runtime) SetWM(fn WMFunc) {
 
 // elOwner is who a script's elements belong to: its package, else the user's scripts.
 func (r *Runtime) elOwner(so *scriptEnv) ui.Owner {
+	if p := r.std[so.name]; p != nil && p.ClientWide {
+		return ui.Owner("ext:" + p.ID)
+	}
 	for _, o := range []string{so.name, r.cur.owner} {
 		if strings.HasPrefix(o, "pkg:") || strings.HasPrefix(o, "ext:") {
 			return ui.Owner(o)
@@ -151,7 +154,7 @@ func (r *Runtime) elTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 			if !ok {
 				return fail("the window model is not available in this client")
 			}
-			world := r.cur.world
+			world := r.uiWorld(so)
 			m := v.(WMFunc)(world)
 			if m == nil {
 				return fail("this world has no window manager")
@@ -204,6 +207,9 @@ func (r *Runtime) elTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 			if !r.cur.live && !op.Reads {
 				L.Push(glua.LFalse)
 				return 1
+			}
+			if o := r.elOwner(so); o != wm.UserScripts && !op.Reads {
+				r.uiState(so).wms[m] = o // its elements go when it is unloaded
 			}
 			res, err := wm.Do(m.Elements(), op, c)
 			if err != nil {

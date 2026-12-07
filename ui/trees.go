@@ -58,16 +58,17 @@ type dataRoot struct {
 // Trees holds every widget tree. It is loop-owned (docs/design/02-concurrency.md): call it
 // only on the loop; followers get immutable Snapshots and Updates.
 type Trees struct {
-	opt       Options
-	trees     map[string]*TreeSnapshot
-	ws        map[string]*Workspace
-	data      map[string]map[string]*dataRoot // session -> root -> data
-	next      int
-	subs      map[int]func(Update)
-	subN      int
-	exprs     map[string]*Expr              // parsed computed bindings, by source
-	cmcpExprs map[string]*CMCPExpr          // parsed CMCP-dialect bindings ("=cmcp:..."), by source
-	handlers  map[string]func(Owner, Event) // callback id prefix -> the model that handles it
+	opt        Options
+	trees      map[string]*TreeSnapshot
+	ws         map[string]*Workspace
+	data       map[string]map[string]*dataRoot // session -> root -> data
+	next       int
+	subs       map[int]func(Update)
+	subN       int
+	exprs      map[string]*Expr              // parsed computed bindings, by source
+	cmcpExprs  map[string]*CMCPExpr          // parsed CMCP-dialect bindings ("=cmcp:..."), by source
+	wsHandlers map[string]func(Event)        // HandleWorkspace
+	handlers   map[string]func(Owner, Event) // callback id prefix -> the model that handles it
 }
 
 // NewTrees returns an empty model.
@@ -91,6 +92,20 @@ func (t *Trees) Handle(prefix string, fn func(owner Owner, e Event)) {
 		return
 	}
 	t.handlers[prefix] = fn
+}
+
+// HandleWorkspace gives the events of the workspaces an owner opened in a session to fn instead
+// of the EventSink (a script binding that follows its own). A nil fn removes it.
+func (t *Trees) HandleWorkspace(session string, owner Owner, fn func(e Event)) {
+	k := session + "\x00" + string(owner)
+	if fn == nil {
+		delete(t.wsHandlers, k)
+		return
+	}
+	if t.wsHandlers == nil {
+		t.wsHandlers = map[string]func(Event){}
+	}
+	t.wsHandlers[k] = fn
 }
 
 // Subscribe registers fn for every update, in order, on the loop. It returns a cancel func.
