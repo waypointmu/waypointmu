@@ -1,0 +1,236 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package gplus
+
+import (
+	"github.com/waypointmu/gmcpkg/gmcpplus"
+	"github.com/waypointmu/waypointmu/gmcp/gnext"
+	"github.com/waypointmu/waypointmu/ui/mudart"
+)
+
+// Presentations of a view (section 3.2.16).
+const (
+	Immersive = "immersive"
+	Widgets   = "widgets"
+	TextOnly  = "text"
+)
+
+// Zones of the player's arrangement (section 3.2.23).
+const (
+	ZoneLeft   = "left"
+	ZoneRight  = "right"
+	ZoneTop    = "top"
+	ZoneBottom = "bottom"
+	ZoneFloat  = "float"
+)
+
+// Regions with a meaning of their own.
+const (
+	RegionMain   = "main"
+	RegionChrome = "chrome"
+)
+
+// Model is everything a front end draws for one connection. It is a snapshot: ids are valid
+// until the next Model.
+type Model struct {
+	Rev    uint64        `json:"rev"`
+	Places []gnext.Place `json:"places"`
+	Place  PlaceRef      `json:"place"` // the place the choices below are for
+	// Presentation is what is drawn now; Chosen what the player asked for (it differs when
+	// that is not offered here); Available what may be chosen here, always with "text".
+	Presentation string   `json:"presentation"`
+	Chosen       string   `json:"chosen"`
+	Available    []string `json:"available"`
+	// Screens: immersive only, the composed screens not drawn inside another one's slot,
+	// chrome first. Usually one.
+	Screens []*Screen `json:"screens,omitempty"`
+	// Widgets are the catalogue widgets shown now, in arrangement order (the order along an
+	// edge). Immersive shows only pinned ones; text shows none.
+	Widgets []*PlacedWidget `json:"widgets,omitempty"`
+	// Extra are the fixed nodes of a widget-set layout, for the client's own flow.
+	Extra []*Node `json:"extra,omitempty"`
+	// Panels is the panel list, drawn in the text presentation (section 3.2.8).
+	Panels []PanelView `json:"panels,omitempty"`
+	// Textport says where the player's real output and input go.
+	Textport Textport `json:"textport"`
+	// Nav lists the views the player may switch to (the main region's package).
+	Nav []NavItem `json:"nav,omitempty"`
+	// Notices are widgets to offer, once, in the client's own words; never opened by itself.
+	Notices []Notice `json:"notices,omitempty"`
+}
+
+// Textport places the player's own text pane, with the input line. The client draws it with
+// its own output and input, applies its textport settings (section 3.2.13), and nothing may
+// cover it but a widget the player floated there.
+type Textport struct {
+	// Node is the id of the "textport" node in Screens. "" with Supplied: no screen has one,
+	// and the client gives the text the main area (widgets and panels around it).
+	Node     string `json:"node,omitempty"`
+	Supplied bool   `json:"supplied"`
+	Anchor   string `json:"anchor,omitempty"` // a part of that screen's drawing
+	Side     string `json:"side,omitempty"`   // the package's hint: "left", "right", "stacked"
+}
+
+// PlaceRef is a place as the choices file names it.
+type PlaceRef struct {
+	Kind  string `json:"kind,omitempty"`
+	ID    string `json:"id,omitempty"`
+	Label string `json:"label,omitempty"`
+}
+
+// Screen is one resolved screen.
+type Screen struct {
+	Region  string  `json:"region"`
+	Package string  `json:"package"`
+	View    string  `json:"view"`
+	ID      string  `json:"id"`
+	Title   string  `json:"title,omitempty"`
+	Nodes   []*Node `json:"nodes"`
+	// Art is the layout's drawing; nodes with an Anchor sit over its named parts.
+	Art    *Drawing          `json:"art,omitempty"`
+	Tokens map[string]string `json:"tokens,omitempty"` // the current palette
+	Edge   []string          `json:"edge,omitempty"`   // tokens marked edge="true"
+	// Effects hold now. Transitions and States are as declared; a client without the
+	// "animation" feature gets none.
+	Effects     []Effect              `json:"effects,omitempty"`
+	Transitions []gmcpplus.Transition `json:"transitions,omitempty"`
+	States      []gmcpplus.StateDecl  `json:"states,omitempty"`
+}
+
+// Node is one widget to draw.
+type Node struct {
+	ID string `json:"id"` // what Activate takes
+	// Widget is what to draw: a core widget (textport, label, bar, gauge, graph, list, table,
+	// button, toggle, slider, log), an optional one the Caps listed, a container (vbox, hbox,
+	// grid, stack), "slot", or "drawing" (a package's widget definition: see Drawing).
+	Widget string `json:"widget"`
+	Asked  string `json:"asked,omitempty"` // what the package wrote, when a fallback stands in
+	// Local is the id the package gave, for effects, transitions and states that name it.
+	Local   string            `json:"local,omitempty"`
+	Anchor  string            `json:"anchor,omitempty"`
+	Props   map[string]any    `json:"props,omitempty"` // resolved; numbers and booleans typed
+	Columns []gmcpplus.Column `json:"columns,omitempty"`
+	Events  []string          `json:"events,omitempty"` // events that do something
+	Key     string            `json:"key,omitempty"`    // the keyboard letter
+	Name    string            `json:"name,omitempty"`   // the accessible name
+	// Children of a container.
+	Children []*Node  `json:"children,omitempty"`
+	Slot     *Screen  `json:"slot,omitempty"`
+	Drawing  *Drawing `json:"drawing,omitempty"`
+}
+
+// Drawing is a .mudart file of the package with what to apply to it. Read the file with
+// World.File, then mudart.Read and Doc.Frame(State), setting State.Draws, Cells and Animates
+// to what the front end does. Report a click on a frame's hit with Activate: Target is
+// Drawing.Target, Ref and Key are the hit's.
+type Drawing struct {
+	Package string       `json:"package"`
+	Art     string       `json:"art"`
+	Target  string       `json:"target"`
+	State   mudart.State `json:"state"`
+	// Hits are the declared controls, for keyboard use and hover looks.
+	Hits []HitInfo `json:"hits,omitempty"`
+}
+
+// HitInfo is a declared control of a drawing.
+type HitInfo struct {
+	Ref       string `json:"ref"`
+	Value     string `json:"value"`
+	Key       string `json:"key,omitempty"`
+	Name      string `json:"name,omitempty"`
+	HoverFill any    `json:"hoverFill,omitempty"`
+	DownScale string `json:"downScale,omitempty"`
+}
+
+// Effect is a standard effect that holds now.
+type Effect struct {
+	Ref    string `json:"ref"` // a node's Local id or a part of the drawing
+	Effect string `json:"effect"`
+	Period int    `json:"period,omitempty"` // milliseconds
+	On     string `json:"on,omitempty"`     // a one-shot on this trigger
+	For    int    `json:"for,omitempty"`
+	Static bool   `json:"static,omitempty"` // reduced motion: shown without movement
+}
+
+// PlacedWidget is a catalogue widget as the player has it.
+type PlacedWidget struct {
+	ID      string `json:"id"` // what the arrangement calls take
+	Package string `json:"package"`
+	Name    string `json:"name"`
+	Zone    string `json:"zone"`
+	// X and Y (floating) and W and H are in the surface's units; 0: the client chooses.
+	X         float64       `json:"x,omitempty"`
+	Y         float64       `json:"y,omitempty"`
+	W         float64       `json:"w,omitempty"`
+	H         float64       `json:"h,omitempty"`
+	Style     string        `json:"style"`
+	Styles    []StyleChoice `json:"styles"`
+	Pinned    bool          `json:"pinned,omitempty"`
+	Collapsed bool          `json:"collapsed,omitempty"`
+	TitleBar  bool          `json:"titlebar"`
+	TextSize  float64       `json:"textSize,omitempty"`
+	Opacity   float64       `json:"opacity,omitempty"`
+	Locked    bool          `json:"locked,omitempty"`
+	Tab       string        `json:"tab,omitempty"`
+	Window    bool          `json:"window,omitempty"`
+	// Content is nil when nothing of it can be drawn: show the name.
+	Content *Node `json:"content,omitempty"`
+}
+
+// StyleChoice is one style a client may offer.
+type StyleChoice struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// PanelView is one panel of the list.
+type PanelView struct {
+	Package string `json:"package"`
+	ID      string `json:"id"`
+	Title   string `json:"title"`
+	Bind    string `json:"bind"`
+	Data    any    `json:"data,omitempty"`
+}
+
+// NavItem is a view of the Nav data package.
+type NavItem struct {
+	Package string `json:"package"`
+	Name    string `json:"name"`
+	Title   string `json:"title"`
+	Active  bool   `json:"active"`
+}
+
+// Notice offers a widget that belongs to this place.
+type Notice struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Package string `json:"package"`
+}
+
+// Report is something the client left out, sent once (sections 3.2.5 and 3.3.11).
+type Report struct {
+	Kind   string `json:"kind"`
+	Name   string `json:"name"`
+	Reason string `json:"reason"`
+}
+
+// Event is what the player did.
+type Event struct {
+	// Target is a Node.ID or a Drawing.Target.
+	Target string
+	// Event is the widget's event ("click", "select", "change", "release"). For a hit of a
+	// drawing it is "click".
+	Event string
+	Ref   string // the part of a drawing that was clicked
+	Key   any    // the chosen row, contact or part
+	Value any    // the widget's value
+	X, Y  *float64
+}
+
+func (e *Event) payload() map[string]any {
+	m := map[string]any{"id": e.Target, "key": e.Key, "value": e.Value}
+	if e.X != nil && e.Y != nil {
+		m["x"], m["y"] = *e.X, *e.Y
+	}
+	return m
+}

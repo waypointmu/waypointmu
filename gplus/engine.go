@@ -1,0 +1,151 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package gplus
+
+import (
+	"slices"
+	"strings"
+
+	"github.com/waypointmu/waypointmu/gmcp/gnext"
+)
+
+// Host is what an Engine needs of the client around it. Client (client.go) is the one on the
+// GNext protocol.
+type Host interface {
+	// Subscribe and Unsubscribe ask the game for data packages (GNext.Subscribe).
+	Subscribe(session string, pkgs []string)
+	Unsubscribe(session string, pkgs []string)
+	// Command sends GNext.Cmd for a layout's action. The player must see what is sent when the
+	// verb is mutating (section 3.1.5).
+	Command(session, pkg, verb string, args map[string]any)
+	Sound(session string, s SoundRef)
+	// Call calls a function the package's entry exports; ErrNoFunction when it has none.
+	Call(session, pkg, fn string, args ...any) (any, error)
+	// Report sends GNext.Support.Report.
+	Report(session, pkg string, items []Report)
+	// Changed says the Model of a session is out of date. It is not repeated until Model is
+	// called. It runs on the loop and must not call back into the World.
+	Changed(session string)
+}
+
+// Options configure an Engine.
+type Options struct {
+	Caps Caps
+	Host Host
+	// DataDir is the client's data folder, where <world>.gndata.json is kept. "" keeps the
+	// player's choices in memory.
+	DataDir string
+	// LayoutMode is the layout_mode setting: the presentation of a place the player has not
+	// chosen for ("immersive", the default, or "widgets").
+	LayoutMode string
+	// Look is the look setting: "" or "auto" follows the place's theme; a name always wins.
+	Look string
+	// Grid is what positions and sizes snap to (0: 8 pixels on a desktop, 1 cell).
+	Grid float64
+}
+
+// Engine serves one front end.
+type Engine struct {
+	o       Options
+	caps    Caps
+	host    Host
+	worlds  map[string]*World
+	choices map[string]*Choices // by world name
+}
+
+// New returns an Engine.
+func New(o Options) *Engine {
+	if o.Caps.Surface == "" {
+		o.Caps.Surface = Desktop
+		if slices.Contains(o.Caps.Classes, "cell") && !slices.Contains(o.Caps.Classes, "graphical") {
+			o.Caps.Surface = Terminal
+		}
+	}
+	if o.LayoutMode != Widgets {
+		o.LayoutMode = Immersive
+	}
+	if o.Grid <= 0 {
+		o.Grid = 8
+		if o.Caps.Surface == Terminal {
+			o.Grid = 1
+		}
+	}
+	return &Engine{o: o, caps: o.Caps, host: o.Host, worlds: map[string]*World{}, choices: map[string]*Choices{}}
+}
+
+// Caps returns what the engine chooses layouts for.
+func (e *Engine) Caps() Caps { return e.caps }
+
+// SetCaps changes it (a resize, a colour setting): every world is drawn again.
+func (e *Engine) SetCaps(c Caps) {
+	if c.Surface == "" {
+		c.Surface = e.caps.Surface
+	}
+	e.caps = c
+	for _, w := range e.worlds {
+		w.changed()
+	}
+}
+
+// SetLook changes the look setting.
+func (e *Engine) SetLook(look string) {
+	e.o.Look = look
+	for _, w := range e.worlds {
+		w.changed()
+	}
+}
+
+// Open makes the World of a connection. world is the client's name for it (the choices file),
+// origin the host:port actually connected to.
+func (e *Engine) Open(session, world, origin string) *World {
+	if w := e.worlds[session]; w != nil && w.name == world {
+		return w
+	}
+	c := e.choices[world]
+	var err error
+	if c == nil {
+		c, err = OpenChoices(ChoicesPath(e.o.DataDir, world), origin)
+		e.choices[world] = c
+	}
+	c.SetGame(origin)
+	w := &World{e: e, session: session, name: world, choices: c, data: map[string]any{}, ui: map[string]map[string]any{},
+		published: map[string]map[string]any{}, shows: map[string]shown{}, subs: map[string]bool{},
+		reported: map[string]bool{}, dismissed: map[string]bool{}, listeners: map[string][]listener{},
+		values: map[string]any{}}
+	w.loadErr = err
+	e.worlds[session] = w
+	return w
+}
+
+// World returns the World of a session.
+func (e *Engine) World(session string) (*World, bool) {
+	w, ok := e.worlds[session]
+	return w, ok
+}
+
+// Close forgets a connection.
+func (e *Engine) Close(session string) {
+	delete(e.worlds, session)
+}
+
+func validData(name string) bool {
+	if name == UIPackage || name == NavPackage || name == PlacePackage || name == "" || len(name) > 64 {
+		return false
+	}
+	for part := range strings.SplitSeq(name, ".") {
+		if part == "" || part[0] < 'A' || part[0] > 'Z' {
+			return false
+		}
+		if strings.ContainsFunc(part[1:], func(r rune) bool { return !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9') }) {
+			return false
+		}
+	}
+	return true
+}
+
+func clonePlaces(p []gnext.Place) []gnext.Place {
+	if p == nil {
+		return []gnext.Place{}
+	}
+	return slices.Clone(p)
+}
