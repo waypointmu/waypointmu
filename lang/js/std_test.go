@@ -112,3 +112,33 @@ func TestStandardJSLibrary(t *testing.T) {
 		t.Fatalf("after the library update: %v %v", g.bus.got, g.logs)
 	}
 }
+
+// A library looks for ui._raw.read as it is imported, before start(api): it reads the files of
+// the package that imports it and nothing else. A script that is no package has none.
+func TestStandardJSLibraryReads(t *testing.T) {
+	g := newRig(t, nil)
+	m := mpkg.NewManager(mpkg.Options{DataDir: t.TempDir(), Asker: yesAsker{}, JS: func(w string) mpkg.Target { return g.rs.PackageTarget(w) }})
+	key, err := gmcpkg.NewKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.Install(mpkg.Request{World: "w", Arg: stdtest.File(t, key, "a.mudcpk",
+		`{"format":1,"id":"me/reads","kind":"world","version":"1.0.0","title":"R","scope":"world",
+		"targets":[{"platform":"waypointmu-engine","versions":"*","sandbox":"enforced"}],
+		"entries":[{"lang":"js","file":"main.js","priority":1}]}`,
+		map[string]string{"data.txt": "mine", "lib.js": `const read = wpmu.ui._raw.read; export default (p) => String(read(p));`,
+			"main.js": `import r from "./lib.js"; export function start() { wpmu.events.raise("read", r("data.txt") + " " + r("../x") + " " + r("/etc/hosts")); }`})},
+		func(msg string, err error) {
+			if err != nil {
+				t.Fatal(msg, err)
+			}
+		})
+	g.loop.RunUntilIdle()
+	if r, ok := g.bus.find("read"); !ok || r.args[0] != "mine null null" {
+		t.Fatalf("read: %v %v", g.bus.got, g.logs)
+	}
+	g.mustLoad("w", "plain", `export function start() { wpmu.events.raise("plain", typeof wpmu.ui._raw.read); }`)
+	if r, ok := g.bus.find("plain"); !ok || r.args[0] != "undefined" {
+		t.Fatalf("a plain script: %v %v", g.bus.got, g.logs)
+	}
+}

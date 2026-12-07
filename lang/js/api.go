@@ -342,6 +342,11 @@ func (r *Realm) install() error {
 	if err := r.installCore(); err != nil {
 		return err
 	}
+	if r.std != nil {
+		if err := r.vm.Eval("globalThis.__wpmu_std = true"); err != nil {
+			return err
+		}
+	}
 	return r.vm.Eval(prelude())
 }
 

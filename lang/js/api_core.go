@@ -84,9 +84,11 @@ const coreApi = () => {
     const id = core("panel", spec);
     return Object.freeze({ text: (s) => { core("panel.text", id, String(s)); }, close: () => { core("panel.close", id); } });
   });
-  put("ui._raw.read", coreRead);
   return api;
 };
+// A library the package imports (cairn) looks for ui._raw.read as it loads, before start: it
+// reads the package's files as api.read does.
+if (globalThis.__wpmu_std) { put("ui._raw.read", coreRead); delete globalThis.__wpmu_std; }
 `
 
 var coreFns = map[string]func(r *Realm, a args) (any, error){
