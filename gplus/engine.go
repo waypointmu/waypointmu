@@ -3,6 +3,10 @@
 package gplus
 
 import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
 	"slices"
 	"strings"
 
@@ -93,6 +97,81 @@ func (e *Engine) SetLook(look string) {
 	for _, w := range e.worlds {
 		w.changed()
 	}
+}
+
+// SetLayoutMode changes the layout_mode setting: Widgets, or anything else for Immersive.
+// Places the player has chosen a view for keep it.
+func (e *Engine) SetLayoutMode(mode string) {
+	if mode != Widgets {
+		mode = Immersive
+	}
+	e.o.LayoutMode = mode
+	for _, w := range e.worlds {
+		w.changed()
+	}
+}
+
+// Rename follows a world renamed by the player, connected or not: its World takes the new name
+// (and the session id, where the world's name was the session id), and its choices file moves.
+// A file already there under the new name is kept aside; the error says where.
+func (e *Engine) Rename(old, name string) error {
+	if old == name || old == "" || name == "" {
+		return nil
+	}
+	if w := e.worlds[old]; w != nil {
+		delete(e.worlds, old)
+		w.session = name
+		e.worlds[name] = w
+	}
+	for _, w := range e.worlds {
+		if w.name == old {
+			w.name = name
+			w.touch()
+		}
+	}
+	from, to := ChoicesPath(e.o.DataDir, old), ChoicesPath(e.o.DataDir, name)
+	c := e.choices[old]
+	delete(e.choices, old)
+	delete(e.choices, name)
+	if c != nil {
+		e.choices[name] = c
+		if c.path != "" {
+			c.path = to
+		}
+	}
+	if from == "" || from == to {
+		return nil
+	}
+	if _, err := os.Lstat(from); err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		return err
+	}
+	var aside error
+	if st, err := os.Lstat(to); err == nil {
+		// on a file system that ignores case the new name may be the same file
+		if src, err := os.Lstat(from); err != nil || !os.SameFile(src, st) {
+			kept := ""
+			for i := 1; i <= 100 && kept == ""; i++ {
+				p := fmt.Sprintf("%s.old-%d", to, i)
+				if _, err := os.Lstat(p); errors.Is(err, fs.ErrNotExist) {
+					kept = p
+				}
+			}
+			if kept == "" {
+				return fmt.Errorf("%s exists; %s was not moved", to, from)
+			}
+			if err := os.Rename(to, kept); err != nil {
+				return err
+			}
+			aside = fmt.Errorf("%s existed already; it is kept as %s", to, kept)
+		}
+	}
+	if err := os.Rename(from, to); err != nil {
+		return err
+	}
+	return aside
 }
 
 // Open makes the World of a connection. world is the client's name for it (the choices file),

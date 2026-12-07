@@ -179,6 +179,7 @@ type hook[T any] struct {
 
 // session is the GNext state of one connection (SPEC.2 section 2.3.1: a session owns its subscriptions).
 type session struct {
+	name     string // its key in Client.sess; the claim handlers read it, so Rename moves them
 	features []string
 	release  func() // the GNext.* claim; nil until Attach
 
@@ -234,7 +235,7 @@ func (c *Client) Attach(session string) error {
 	if err := c.g.AddSupportsAs(session, owner, feats...); err != nil {
 		return err
 	}
-	rel, err := c.g.ClaimSession(session, claimRoot, func(m gmcp.Message) { c.dispatch(session, m) })
+	rel, err := c.g.ClaimSession(session, claimRoot, func(m gmcp.Message) { c.dispatch(s.name, m) })
 	if err != nil {
 		_ = c.g.RemoveSupportsAs(session, owner, feats...)
 		return err
@@ -287,6 +288,21 @@ func (c *Client) Reset(session string) {
 	}
 }
 
+// Rename moves a session to a new id, for clients that key sessions by world name when the
+// world is renamed while connected: its GNext state, listeners and claims, and the GMCP layer's
+// state (gmcp.State.Rename). A listener that remembers the old id must be told by its owner.
+func (c *Client) Rename(old, name string) {
+	s := c.sess[old]
+	if s == nil || old == name {
+		return
+	}
+	c.Detach(name) // state the new id had is replaced
+	c.g.Rename(old, name)
+	delete(c.sess, old)
+	s.name = name
+	c.sess[name] = s
+}
+
 // Tick runs the loop's timed work: resyncs owed to the one-per-second rule are sent once the
 // window has passed, and commands past their timeout fail with ErrTimeout.
 func (c *Client) Tick() {
@@ -325,6 +341,7 @@ func (c *Client) get(name string) *session {
 	s := c.sess[name]
 	if s == nil {
 		s = &session{
+			name:    name,
 			active:  map[string]SubEntry{},
 			pending: map[string]bool{},
 			wanted:  map[string]SubReq{},
@@ -403,7 +420,7 @@ func (c *Client) claim(session string, s *session, pkg string) error {
 	if _, ok := s.claims[pkg]; ok {
 		return nil
 	}
-	rel, err := c.g.ClaimSession(session, pkg, func(m gmcp.Message) { c.dispatch(session, m) })
+	rel, err := c.g.ClaimSession(session, pkg, func(m gmcp.Message) { c.dispatch(s.name, m) })
 	if err != nil {
 		return err
 	}
