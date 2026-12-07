@@ -1,23 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package pkg
+package pkg_test
 
 import (
 	"context"
-	"crypto/ed25519"
-	"crypto/rand"
-	"crypto/sha256"
-	"encoding/base64"
-	"encoding/hex"
-	"encoding/json"
-	"net/http"
-	"net/http/httptest"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
-	"time"
 
-	"github.com/waypointmu/waypointmu/fetch"
+	"github.com/waypointmu/gmcpkg"
+	. "github.com/waypointmu/waypointmu/pkg"
+	"github.com/waypointmu/waypointmu/pkg/stdtest"
 )
 
 func TestRanges(t *testing.T) {
@@ -41,126 +37,6 @@ func TestRanges(t *testing.T) {
 	}
 }
 
-func TestPackUnpackAndTamper(t *testing.T) {
-	src := t.TempDir()
-	os.WriteFile(filepath.Join(src, "stdlib.tf"), []byte("/def x = y\n"), 0o644)
-	os.MkdirAll(filepath.Join(src, "sub"), 0o755)
-	os.WriteFile(filepath.Join(src, "sub", "a.tf"), []byte("a"), 0o644)
-	data, m, err := Pack(src, WPKManifest{ID: "tf-lib", Version: "5.0.8", Kind: "library"})
-	if err != nil || len(m.Files) != 2 {
-		t.Fatal(err, m.Files)
-	}
-	dst := filepath.Join(t.TempDir(), "out")
-	got, err := Unpack(data, dst)
-	if err != nil || got.ID != "tf-lib" {
-		t.Fatal(err)
-	}
-	if b, _ := os.ReadFile(filepath.Join(dst, "sub", "a.tf")); string(b) != "a" {
-		t.Fatal("content")
-	}
-	bad := append([]byte(nil), data...)
-	bad[len(bad)/2] ^= 0xff
-	if _, err := Unpack(bad, filepath.Join(t.TempDir(), "x")); err == nil {
-		t.Fatal("tampered .wpk unpacked")
-	}
-	for _, p := range []string{"../x", "/etc/x", "a/../../x", "c:x", `a\b`, "manifest.json", ""} {
-		if safePath(p) {
-			t.Errorf("safePath(%q) = true", p)
-		}
-	}
-}
-
-type testKey struct {
-	priv ed25519.PrivateKey
-	key  Key
-}
-
-func newKey(id string) testKey {
-	p, k, _ := ed25519.GenerateKey(rand.Reader)
-	return testKey{k, Key{ID: id, Ed25519: base64.StdEncoding.EncodeToString(p)}}
-}
-
-// a registry, owner manifest and .wpk served over TLS
-func serve(t *testing.T, reg, owner testKey, wpk []byte, version string) (*httptest.Server, string) {
-	sum := sha256.Sum256(wpk)
-	files := map[string][]byte{}
-	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		b, ok := files[r.URL.Path]
-		if !ok {
-			http.NotFound(w, r)
-			return
-		}
-		w.Write(b)
-	}))
-	om, _ := json.Marshal(OwnerManifest{ID: "tf-lib", Releases: []Release{{Version: version, URL: srv.URL + "/tf-lib.wpk", SHA256: hex.EncodeToString(sum[:]), Size: int64(len(wpk))}}})
-	e := Entry{ID: "tf-lib", Kind: "library", Lang: "tf", Keys: []Key{owner.key}, Status: "active"}
-	e.Source.Manifest = srv.URL + "/owner.json"
-	rb, _ := json.Marshal(Registry{Schema: 1, Packages: []Entry{e}})
-	files["/manifest.json"] = rb
-	files["/manifest.json.sig"] = Sign(reg.priv, reg.key.ID, rb)
-	files["/owner.json"] = om
-	files["/owner.json.sig"] = Sign(owner.priv, owner.key.ID, om)
-	files["/tf-lib.wpk"] = wpk
-	return srv, srv.URL + "/manifest.json"
-}
-
-func TestResolveInstallLockCheck(t *testing.T) {
-	src := t.TempDir()
-	os.WriteFile(filepath.Join(src, "stdlib.tf"), []byte("/def x = y\n"), 0o644)
-	wpk, _, _ := Pack(src, WPKManifest{ID: "tf-lib", Version: "5.0.8", Kind: "library"})
-	reg, owner := newKey("reg"), newKey("owner")
-	srv, url := serve(t, reg, owner, wpk, "5.0.8")
-	defer srv.Close()
-	home := t.TempDir()
-	l := &Libs{Home: home, Fetch: fetch.New(fetch.Config{HTTP: srv.Client()}), RegistryURL: url, RegistryKeys: []Key{reg.key}}
-	need := Need{ID: "tf-lib", Range: "^5.0.8"}
-	if _, ok := l.Find(need); ok {
-		t.Fatal("found before install")
-	}
-	miss, err := l.Resolve(context.Background(), []Need{need})
-	if err != nil || len(miss) != 1 || miss[0].Release.Version != "5.0.8" {
-		t.Fatal(err, miss)
-	}
-	f, err := l.Install(context.Background(), miss[0])
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got, ok := l.Find(need); !ok || got.Dir != f.Dir {
-		t.Fatal("not found after install")
-	}
-	if p, err := l.Check(); err != nil || len(p) != 0 {
-		t.Fatal(err, p)
-	}
-	// touched but unchanged: accepted
-	later := time.Now().Add(time.Hour)
-	os.Chtimes(filepath.Join(f.Dir, "stdlib.tf"), later, later)
-	if p, _ := l.Check(); len(p) != 0 {
-		t.Fatal("touched file reported", p)
-	}
-	// changed: reported
-	os.WriteFile(filepath.Join(f.Dir, "stdlib.tf"), []byte("/def x = z\n"), 0o644)
-	if p, _ := l.Check(); len(p) != 1 || p[0].Why != "changed" {
-		t.Fatal("change not reported", p)
-	}
-	// a range the installed version does not meet is not found
-	if _, ok := l.Find(Need{ID: "tf-lib", Range: "^6.0.0"}); ok {
-		t.Fatal("range ignored")
-	}
-}
-
-func TestBadSignaturesRefused(t *testing.T) {
-	src := t.TempDir()
-	os.WriteFile(filepath.Join(src, "a.tf"), []byte("a"), 0o644)
-	wpk, _, _ := Pack(src, WPKManifest{ID: "tf-lib", Version: "5.0.8", Kind: "library"})
-	reg, owner, other := newKey("reg"), newKey("owner"), newKey("other")
-	srv, url := serve(t, reg, owner, wpk, "5.0.8")
-	defer srv.Close()
-	l := &Libs{Home: t.TempDir(), Fetch: fetch.New(fetch.Config{HTTP: srv.Client()}), RegistryURL: url, RegistryKeys: []Key{other.key}}
-	if _, err := l.Resolve(context.Background(), []Need{{ID: "tf-lib", Range: "^5.0.0"}}); err == nil {
-		t.Fatal("registry signed by an unpinned key accepted")
-	}
-}
-
 func TestBundledFirst(t *testing.T) {
 	b := t.TempDir()
 	os.MkdirAll(filepath.Join(b, "tf-lib"), 0o755)
@@ -168,5 +44,164 @@ func TestBundledFirst(t *testing.T) {
 	f, ok := l.Find(Need{ID: "tf-lib", Range: "^5.0.8"})
 	if !ok || !f.Bundled {
 		t.Fatal("bundled copy not found")
+	}
+}
+
+const libTarget = `"targets":[{"platform":"waypointmu-engine","versions":"*","sandbox":"none"}]`
+
+func tfLib(version string) (string, map[string]string) {
+	return `{"format":1,"id":"waypointmu/tf-lib","kind":"library","version":"` + version + `","title":"TF library",` + libTarget + `,
+		"provides":[{"id":"tf-lib","lang":"tf","module":"stdlib.tf","version":"` + version + `"}]}`,
+		map[string]string{"stdlib.tf": "/def v = " + version + "\n"}
+}
+
+func TestLibrariesComeFromTheConfiguredRepository(t *testing.T) {
+	ctx := context.Background()
+	repo := stdtest.New(t)
+	m, f := tfLib("5.0.8")
+	repo.Add(m, f)
+	home := t.TempDir()
+	need := Need{ID: "tf-lib", Range: "^5.0.8"}
+
+	l := &Libs{Home: home}
+	if _, err := l.Resolve(ctx, []Need{need}); !errors.Is(err, ErrNoRepository) {
+		t.Fatalf("with nothing configured: %v", err)
+	}
+	// a repository whose root is not trusted is refused
+	l.Repo = &Repository{Location: repo.Dir}
+	if _, err := l.Resolve(ctx, []Need{need}); err == nil {
+		t.Fatal("a repository without a trusted root was used")
+	}
+	l.Repo = &Repository{Location: repo.Dir, Roots: []gmcpkg.Object{repo.Root}}
+	miss, err := l.Resolve(ctx, []Need{need})
+	if err != nil || len(miss) != 1 || miss[0].Release.Version != "5.0.8" || miss[0].Release.Size == 0 {
+		t.Fatalf("resolve: %v %+v", err, miss)
+	}
+	if _, err := l.Resolve(ctx, []Need{{ID: "nothing", Range: "*"}}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("an unknown library: %v", err)
+	}
+	got, err := l.Install(ctx, miss[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(filepath.Join(got.Dir, "stdlib.tf")); err != nil || string(b) != "/def v = 5.0.8\n" {
+		t.Fatalf("installed files: %v %q", err, b)
+	}
+	if found, ok := l.Find(need); !ok || found.Version != "5.0.8" {
+		t.Fatalf("find: %+v %v", found, ok)
+	}
+	if probs, err := l.Check(); err != nil || len(probs) != 0 {
+		t.Fatalf("check: %v %v", err, probs)
+	}
+
+	// an update is offered and installed; the lock follows
+	m, f = tfLib("5.1.0")
+	repo.Add(m, f)
+	newest, err := l.Newest(ctx, []Need{need})
+	if err != nil || len(newest) != 1 || newest[0].Release.Version != "5.1.0" {
+		t.Fatalf("newest: %v %+v", err, newest)
+	}
+	got, err = l.Install(ctx, newest[0])
+	if err != nil || got.Version != "5.1.0" {
+		t.Fatalf("update: %v %+v", err, got)
+	}
+	lf, _ := l.Lock()
+	if lf.Libs["tf-lib"].Version != "5.1.0" {
+		t.Fatalf("lock: %+v", lf.Libs)
+	}
+}
+
+// The repository and its root can be set by a file in the data folder.
+func TestRepositoryFile(t *testing.T) {
+	repo := stdtest.New(t)
+	home := t.TempDir()
+	t.Setenv("WPMU_REPOSITORY", "")
+	t.Setenv("WPMU_REPOSITORY_ROOT", "")
+	body := `{"location":"` + filepath.ToSlash(repo.Dir) + `","roots":["` + filepath.ToSlash(repo.RootFile) + `"]}`
+	if err := os.WriteFile(filepath.Join(home, RepositoryFile), []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r, err := ConfiguredRepository(home)
+	if err != nil || r.Location == "" || len(r.Roots) != 1 {
+		t.Fatalf("%v %+v", err, r)
+	}
+}
+
+// The built-in root is a good chain and reserves the waypointmu/ names; a configured root
+// replaces it, so a test repository can still be used.
+func TestBuiltInRoot(t *testing.T) {
+	if len(DefaultRoots) != 1 {
+		t.Fatal(len(DefaultRoots))
+	}
+	if _, err := gmcpkg.VerifyChain(DefaultRoots[0]); err != nil {
+		t.Fatal(err)
+	}
+	if got := fmt.Sprint(DefaultRoots[0]["reserved_namespaces"]); got != "[waypointmu/*]" {
+		t.Fatal(got)
+	}
+	t.Setenv("WPMU_REPOSITORY", "")
+	t.Setenv("WPMU_REPOSITORY_ROOT", "")
+	r, err := ConfiguredRepository(t.TempDir())
+	if err != nil || r.Location != "" || len(r.Roots) != 1 {
+		t.Fatalf("%v %+v", err, r)
+	}
+	test := stdtest.New(t)
+	t.Setenv("WPMU_REPOSITORY_ROOT", test.RootFile)
+	r, err = ConfiguredRepository(t.TempDir())
+	if err != nil || len(r.Roots) != 1 || fmt.Sprint(r.Roots[0]["keys"]) == fmt.Sprint(DefaultRoots[0]["keys"]) {
+		t.Fatalf("override: %v %+v", err, r)
+	}
+	// a repository certified by another root is not accepted under the built-in one
+	m, f := tfLib("5.0.8")
+	test.Add(m, f)
+	l := &Libs{Home: t.TempDir(), Repo: &Repository{Location: test.Dir, Roots: DefaultRoots}}
+	if _, err := l.Resolve(context.Background(), []Need{{ID: "tf-lib", Range: "*"}}); err == nil {
+		t.Fatal("a test repository was accepted under the real root")
+	}
+}
+
+// A host version with a pre-release tag is in no range, so the engine must not report one.
+func TestPlatformVersionIsARelease(t *testing.T) {
+	v, err := ParseVersion(StdPlatformVersion)
+	if err != nil || strings.Contains(StdPlatformVersion, "-") {
+		t.Fatalf("%q %v %v", StdPlatformVersion, v, err)
+	}
+}
+
+// With $WPMU_STAGING set to a rehearsal folder (repo/ and test-keys/root-1.json), every
+// library the clients need is installed from it, as a first start would.
+func TestStagingRepository(t *testing.T) {
+	dir := os.Getenv("WPMU_STAGING")
+	if dir == "" {
+		t.Skip("set WPMU_STAGING to the rehearsal folder")
+	}
+	t.Setenv("WPMU_REPOSITORY", filepath.Join(dir, "repo"))
+	t.Setenv("WPMU_REPOSITORY_ROOT", filepath.Join(dir, "test-keys", "root-1.json"))
+	l := &Libs{Home: t.TempDir()}
+	ctx := context.Background()
+	needs := []Need{{ID: "tf-lib", Range: "^5.0.8"}, {ID: "cairn-tf", Range: "^0.1.3"}, {ID: "help", Range: ">=0.2.0"},
+		{ID: "cmcp-0.2", Range: "^0.4.0"}, {ID: "wpmu-ui", Range: "^0.1.0"}, {ID: "mudlet-lua", Range: "^5.1.2"}}
+	for _, n := range needs {
+		miss, err := l.Resolve(ctx, []Need{n})
+		if err != nil {
+			t.Fatalf("%s: %v", n.ID, err)
+		}
+		for _, m := range miss {
+			if _, err := l.Install(ctx, m); err != nil {
+				t.Fatalf("%s: %v", n.ID, err)
+			}
+		}
+		f, ok := l.Find(n)
+		if !ok {
+			t.Fatalf("%s is not found after installing it", n.ID)
+		}
+		t.Logf("%s %s in %s", f.ID, f.Version, f.Dir)
+	}
+	// nothing is left to ask about at the next start
+	if miss, err := l.Resolve(ctx, needs); err != nil || len(miss) != 0 {
+		t.Fatalf("a second start: %v %d", err, len(miss))
+	}
+	if probs, err := l.Check(); err != nil || len(probs) != 0 {
+		t.Fatalf("check: %v %v", err, probs)
 	}
 }

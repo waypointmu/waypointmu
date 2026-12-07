@@ -172,7 +172,7 @@ func (b *Boot) installNeeds(needs []pkg.Need, macro string) {
 	boot := !b.finished
 	b.begin()
 	names := ids(needs)
-	b.h.Echo("% Looking up " + names + " in the WaypointMU registry...")
+	b.h.Echo("% Looking up " + names + " in the library repository...")
 	var miss []pkg.Missing
 	var err error
 	b.h.Background(func(ctx context.Context) {
@@ -181,7 +181,7 @@ func (b *Boot) installNeeds(needs []pkg.Need, macro string) {
 		miss, err = b.cfg.Source.Resolve(ctx, needs)
 	}, func() {
 		if err != nil {
-			b.h.Echo("% Cannot reach the library registry: " + err.Error())
+			b.h.Echo("% Cannot reach the library repository: " + err.Error())
 			b.end(boot, macro, "offline "+names)
 			return
 		}

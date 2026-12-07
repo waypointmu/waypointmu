@@ -14,7 +14,6 @@ import (
 
 	"github.com/waypointmu/waypointmu/fetch"
 	"github.com/waypointmu/waypointmu/perm"
-	"github.com/waypointmu/waypointmu/pkg"
 )
 
 func writePack(t *testing.T, name, version string) string {
@@ -440,63 +439,6 @@ func TestAutoAddRules(t *testing.T) {
 	e, _ = m.Library().Entry("mapper")
 	if e.AutoAdd.On() || !hasKey(e.AutoAdd.Excluded, "dune") {
 		t.Errorf("rule off: %+v", e.AutoAdd)
-	}
-}
-
-// buildWPK packs a world package.
-func buildWPK(t *testing.T, id, version string) []byte {
-	t.Helper()
-	src := t.TempDir()
-	_ = os.WriteFile(filepath.Join(src, "init.lua"), []byte("x = 1"), 0o644)
-	data, _, err := pkg.Pack(src, pkg.WPKManifest{ID: id, Version: version, Kind: "world-package", Lang: "lua", Entry: "init.lua"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return data
-}
-
-func TestWPKGoesToTheLibrary(t *testing.T) {
-	m, ft, _ := newTestManager(t, answer(true))
-	data := buildWPK(t, "generic-map", "1.2.0")
-	wr := &wpkRelease{signer: "k1", rel: pkg.Release{Version: "1.2.0", URL: "https://x/generic-map-1.2.0.wpk", SHA256: sumOf(data)}}
-	wr.entry.ID, wr.entry.Title = "generic-map", "Generic map"
-	done, msg, gotErr := finish(t)
-	m.commitWPK(Request{World: "W"}, wr, data, done)
-	if *gotErr != nil {
-		t.Fatalf("%q %v", *msg, *gotErr)
-	}
-	m.commitWPK(Request{World: "V"}, wr, data, done)
-	r, _ := m.Get("W", "generic-map")
-	r2, _ := m.Get("V", "generic-map")
-	want := filepath.Join(m.o.DataDir, "packages", "library", "generic-map", "1.2.0")
-	if r.Path != want || r2.Path != want || r.Entry != "init.lua" || r.Lang != "lua" || r.Signer != "k1" || ft.loaded["generic-map"] == 0 {
-		t.Fatalf("records: %+v %+v", r, r2)
-	}
-	if _, err := os.Stat(m.wpkDir("W", "generic-map")); !os.IsNotExist(err) {
-		t.Error("per-world .wpk folder written")
-	}
-	// a release that is not a world package never reaches the library
-	src := t.TempDir()
-	_ = os.WriteFile(filepath.Join(src, "a.lua"), []byte("x"), 0o644)
-	lib, _, _ := pkg.Pack(src, pkg.WPKManifest{ID: "notes", Version: "1", Kind: "extension", Entry: "a.lua"})
-	wr2 := &wpkRelease{rel: pkg.Release{Version: "1", SHA256: sumOf(lib)}}
-	wr2.entry.ID = "notes"
-	m.commitWPK(Request{World: "W"}, wr2, lib, done)
-	if *gotErr == nil {
-		t.Error("an extension installed as a world package")
-	}
-	if _, ok := m.Library().Entry("notes"); ok {
-		t.Error("refused release left in the library")
-	}
-	// tampering with the shared copy breaks it for both worlds
-	f := filepath.Join(want, "init.lua")
-	_ = os.Chmod(f, 0o644)
-	_ = os.WriteFile(f, []byte("evil()"), 0o644)
-	m2 := NewManager(Options{DataDir: m.o.DataDir})
-	ft2 := &fakeTarget{loaded: map[string]int{}}
-	m2.Attach("V", ft2)
-	if ft2.loaded["generic-map"] != 0 {
-		t.Error("tampered .wpk loaded")
 	}
 }
 

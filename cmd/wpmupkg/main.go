@@ -6,24 +6,21 @@
 //	wpmupkg pub    -key FILE             print the public key of a private key file
 //	wpmupkg sign   -key FILE -id ID PATH write PATH.sig: {"alg":"ed25519","key":ID,"sig":...} over PATH's exact bytes
 //	wpmupkg verify -pub B64 PATH         check PATH against PATH.sig
-//	wpmupkg pack   -id ID -version V -kind KIND [-lang L] [-licence L] [-repo R] [-commit C] -out FILE DIR
-//	                                     pack DIR into a .wpk (tar+zstd, manifest.json first); prints its sha256 and size
+//
+// Packing .wpk is retired. Packages are the gmcpkg standard's .mudcpk, made with the gmcpkg
+// command (github.com/waypointmu/gmcpkg/cmd/gmcpkg: keygen, check, build, pack, repo).
 package main
 
 import (
 	"crypto/ed25519"
 	"crypto/rand"
-	"crypto/sha256"
 	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"os"
 	"strings"
-
-	"github.com/waypointmu/waypointmu/pkg"
 )
 
 // Sig is the detached signature file, the same shape as CMCP 0.2's sig field.
@@ -34,6 +31,8 @@ type Sig struct {
 }
 
 const usage = "usage: wpmupkg keygen|pub|sign|verify (see the package documentation)"
+
+const packRetired = "the .wpk format is retired: make a .mudcpk with the gmcpkg command (gmcpkg check, gmcpkg pack -dir DIR -key KEY -out FILE.mudcpk)"
 
 func main() {
 	if len(os.Args) < 2 {
@@ -47,17 +46,14 @@ func main() {
 }
 
 func run(cmd string, args []string) error {
+	if cmd == "pack" {
+		return errors.New(packRetired)
+	}
 	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
 	id := fs.String("id", "", "key id")
 	out := fs.String("out", "", "private key file to write")
 	keyFile := fs.String("key", "", "private key file")
 	pub := fs.String("pub", "", "public key, base64")
-	version := fs.String("version", "", "package version")
-	kind := fs.String("kind", "", "library, extension or world-package")
-	lang := fs.String("lang", "", "js, lua or tf")
-	licence := fs.String("licence", "", "licence identifier")
-	repo := fs.String("repo", "", "source repository")
-	commit := fs.String("commit", "", "source commit")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -102,23 +98,6 @@ func run(cmd string, args []string) error {
 		}
 		b, _ := json.Marshal(Sig{Alg: "ed25519", Key: *id, Sig: base64.StdEncoding.EncodeToString(ed25519.Sign(k, data))})
 		return os.WriteFile(fs.Arg(0)+".sig", append(b, '\n'), 0o644)
-	case "pack":
-		if *id == "" || *version == "" || *kind == "" || *out == "" || fs.NArg() != 1 {
-			return errors.New("pack needs -id, -version, -kind, -out and one directory")
-		}
-		m := pkg.WPKManifest{ID: *id, Version: *version, Kind: *kind, Lang: *lang, Licence: *licence}
-		if *repo != "" || *commit != "" {
-			m.Source = &pkg.Source{Repo: *repo, Commit: *commit}
-		}
-		data, _, err := pkg.Pack(fs.Arg(0), m)
-		if err != nil {
-			return err
-		}
-		if err := os.WriteFile(*out, data, 0o644); err != nil {
-			return err
-		}
-		sum := sha256.Sum256(data)
-		fmt.Printf("{\"sha256\":%q,\"size\":%d}\n", hex.EncodeToString(sum[:]), len(data))
 	case "verify":
 		if *pub == "" || fs.NArg() != 1 {
 			return errors.New("verify needs -pub and one file")

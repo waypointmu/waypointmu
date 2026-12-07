@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/waypointmu/waypointmu/perm"
-	"github.com/waypointmu/waypointmu/pkg"
 )
 
 // Scope at the port (docs/design/25 2.1, 3.5, 7.1, 7.4; phase F). A package's principal, its
@@ -48,6 +47,9 @@ func (m *Manager) Principal(world, owner string) perm.Principal {
 	id, ok := strings.CutPrefix(owner, "pkg:")
 	if !ok {
 		return perm.Principal{Kind: perm.User, World: world, ID: owner}
+	}
+	if IsStdID(id) {
+		return m.stdPrincipal(world, id)
 	}
 	if world != "" {
 		p := perm.Principal{Kind: perm.WorldPkg, ID: id, World: world}
@@ -100,6 +102,9 @@ func (m *Manager) Excluded(owner, world string) bool {
 	if !ok || id == "" || world == "" {
 		return false
 	}
+	if IsStdID(id) {
+		return m.stdExcluded(id, world)
+	}
 	for _, a := range m.shared.get(m.acts.path)[strings.ToLower(id)] {
 		if inForce(a) && !a.On(world) {
 			return true
@@ -141,16 +146,6 @@ func (s *sharedSnapshot) get(path string) map[string][]SharedActivation {
 }
 
 // ---------------------------------------------------------------- manifest scope (25 2.1)
-
-// manifestScopes is the scope a .wpk world package's manifest declares: the default and the
-// scopes it may take ("world" when it says nothing).
-func manifestScopes(man pkg.WPKManifest) (string, []string, error) {
-	if err := man.Scope.Check(); err != nil {
-		return "", nil, fmt.Errorf("%s: manifest.json: %w", man.ID, err)
-	}
-	l := man.Scope.Norm(ScopeWorld)
-	return l[0], l, nil
-}
 
 // CheckReach refuses a package whose manifest declares more than its scope may (25 7.1): one whose
 // default scope (scopes[0]) is world runs as a world package, so it may declare no Client
@@ -201,6 +196,10 @@ func CheckExtManifest(id, dir string) error {
 // Only scopes the package may take are accepted (its manifest's; for Mudlet packages world or
 // global, D5; game-delivered packages world only). done is called once.
 func (m *Manager) Rescope(id, scope string, approved bool, worlds []string, done Done) {
+	if IsStdID(id) {
+		m.stdRescope(id, scope, approved, worlds, done)
+		return
+	}
 	e, ok := m.lib.Entry(id)
 	if !ok {
 		done.call("", fmt.Errorf("no package %q in the library", id))

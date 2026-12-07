@@ -166,6 +166,9 @@ func (a pkgArgs) arg(i int) string {
 
 // Package runs "/package <args>" for world (the world the command was typed in; "" none).
 func (c *Commands) Package(world, args string) {
+	if c.stdSubcommand(world, tokens(args), c.report(world)) {
+		return
+	}
 	a, err := parsePackageArgs(args)
 	if err != nil {
 		c.say(world, "% /package: "+err.Error())
@@ -248,6 +251,7 @@ func (c *Commands) Package(world, args string) {
 		}
 	case "help":
 		c.say(world, PackageUsage)
+		c.say(world, StdUsage)
 	case "install":
 		src := strings.Join(a.pos, " ")
 		if src == "" {
@@ -265,6 +269,13 @@ func (c *Commands) Package(world, args string) {
 			return
 		}
 		switch {
+		case a.global && (IsStdID(src) || IsStdFile(src)):
+			c.m.Install(Request{World: target, Arg: src, LibraryOnly: true}, func(msg string, err error) {
+				done(msg, err)
+				if err == nil {
+					c.say(world, "% Switch it on client-wide with /package -g -e <namespace/name>.")
+				}
+			})
 		case a.noAct || a.global:
 			q := Request{World: target, Arg: src, LibraryOnly: true}
 			if !a.global {
@@ -294,6 +305,9 @@ func (c *Commands) Package(world, args string) {
 		src := strings.Join(a.pos, " ")
 		if src == "" {
 			c.say(world, PackageUsage)
+			return
+		}
+		if c.stdLink(world, target, expandHome(src), done) {
 			return
 		}
 		if a.global {
@@ -518,6 +532,10 @@ func (c *Commands) runningVersion(world, id string) string {
 // world's game delivered shows that notice first (D3), and a Mudlet package the install
 // prompt's warning, since adding it gives it this world.
 func (c *Commands) activate(world, from, id string, done Done) {
+	if IsStdID(id) {
+		done(c.m.stdEnable(world, id))
+		return
+	}
 	if e, inLib := c.m.lib.Entry(id); (!inLib || e.Kind == KindExtension) && ActivatedByUser(id) && c.extension(from, id) {
 		c.switchExtension(world, id, true, done)
 		return
@@ -600,6 +618,10 @@ func (c *Commands) approveGlobal(from string, e LibEntry, then func(error)) {
 // setGlobal activates or deactivates a package client-wide; a client extension is switched as
 // /extensions does.
 func (c *Commands) setGlobal(from, id string, on bool, done Done) {
+	if IsStdID(id) {
+		c.stdSetGlobal(from, id, on, done)
+		return
+	}
 	e, inLib := c.m.lib.Entry(id)
 	if (!inLib || e.Kind == KindExtension) && c.extension(from, id) {
 		s := LoadExtSwitches(c.m.o.DataDir)
@@ -669,6 +691,21 @@ func (c *Commands) exclude(from, id, worldName string, excluded, globalOnly bool
 		return
 	}
 	verb := map[bool]string{true: "excluded from", false: "included again in"}[excluded]
+	if IsStdID(id) {
+		var err error
+		if r, ok := c.m.stdGet("", id); ok && (r.ClientWide || globalOnly) {
+			err = c.m.stdExclude(id, w, excluded)
+		} else {
+			err = c.m.SetAutoAddExcluded(id, w, excluded)
+		}
+		if err != nil {
+			done("", err)
+			return
+		}
+		c.m.libraryChanged()
+		done(fmt.Sprintf("%% %s is %s %s.", w, verb, id), nil)
+		return
+	}
 	e, inLib := c.m.lib.Entry(id)
 	if (!inLib || e.Kind == KindExtension) && c.extension(from, id) {
 		s := LoadExtSwitches(c.m.o.DataDir)
@@ -744,6 +781,24 @@ func (c *Commands) linkGlobal(from, src string, done Done) {
 // behind the client-level prompt, it leaves its worlds and runs client-wide; to world, it leaves
 // its client-wide activation and is added to the -w world when one is given.
 func (c *Commands) scope(from, id, to string, worlds []string, done Done) {
+	if IsStdID(id) {
+		r, ok := c.m.stdGet("", id)
+		switch {
+		case !ok:
+			done("", fmt.Errorf("no package %q in your library", id))
+		case to == "":
+			scope := ScopeWorld
+			if r.ClientWide {
+				scope = ScopeGlobal
+			}
+			done(fmt.Sprintf("%% %s runs with %s scope (it may take: %s).", id, scope, strings.Join(stdScopes(r), ", ")), nil)
+		case to == ScopeWorld:
+			c.m.stdRescope(id, ScopeWorld, false, worlds, done)
+		default:
+			c.stdSetGlobal(from, id, true, done)
+		}
+		return
+	}
 	e, ok := c.m.lib.Entry(id)
 	if !ok {
 		done("", fmt.Errorf("no package %q in your library", id))
@@ -792,6 +847,10 @@ type choice struct {
 // uninstall removes a package from world ("here"), or everywhere and from the library. Asked
 // with neither while other worlds or a client-wide activation also use it, it asks which (D8).
 func (c *Commands) uninstall(from, world, id, how string, keep bool, done Done) {
+	if IsStdID(id) {
+		c.stdUninstall(from, world, id, how, keep, done)
+		return
+	}
 	e, inLib := c.m.lib.Entry(id)
 	inWorld := false
 	if world != "" {
@@ -1080,6 +1139,9 @@ func (c *Commands) grants(from, world, id string) {
 	}
 	any := false
 	for _, r := range recs {
+		if r.Kind == KindStd {
+			r.Grants, _ = c.m.stdGrantsOf(world, r.Name)
+		}
 		if len(r.Grants) == 0 && id == "" {
 			continue
 		}
@@ -1349,6 +1411,10 @@ func (c *Commands) listLibrary(from string) {
 }
 
 func (c *Commands) info(from, world, name string) {
+	if IsStdID(name) {
+		c.stdInfo(from, world, name)
+		return
+	}
 	e, inLib := c.m.lib.Entry(name)
 	var r Record
 	inWorld := false

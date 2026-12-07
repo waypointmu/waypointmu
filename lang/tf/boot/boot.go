@@ -508,8 +508,8 @@ func (b *Boot) offer(needs []pkg.Need, macro string) {
 		miss, err = b.cfg.Source.Resolve(ctx, needs)
 	}, func() {
 		if err != nil {
-			b.h.Echo("% Cannot reach the library registry (" + err.Error() + "); /lib offer missing asks again.")
-			b.cfg.Diag.Warnf("lib", "", "cannot reach the library registry: %v", err)
+			b.h.Echo("% Cannot reach the library repository (" + err.Error() + "); /lib offer missing asks again.")
+			b.cfg.Diag.Warnf("lib", "", "cannot reach the library repository: %v", err)
 			b.end(boot, macro, "offline "+ids(needs))
 			return
 		}
@@ -522,7 +522,7 @@ func (b *Boot) offer(needs []pkg.Need, macro string) {
 			details = append(details, Describe(m)...)
 			b.setLib(m.Need.ID, func(l *ledger.Lib) { l.LastOffered = b.cfg.Now().Unix() })
 		}
-		details = append(details, "Each is checked against the WaypointMU registry's signature and its sha256 before it is installed in the shared library folder.")
+		details = append(details, "Each is checked against the repository's signatures before it is installed in the shared library folder.")
 		var names []string
 		for _, m := range miss {
 			names = append(names, m.Need.ID)
@@ -653,7 +653,7 @@ func (b *Boot) check(force bool, macro string) {
 	}, func() {
 		if err != nil {
 			if force {
-				b.h.Echo("% Cannot reach the library registry: " + err.Error())
+				b.h.Echo("% Cannot reach the library repository: " + err.Error())
 			}
 			b.cfg.Diag.Warnf("lib", "", "the library update check failed: %v", err)
 			b.callback(macro, strings.Join(b.updates(nil), " "))
@@ -706,7 +706,7 @@ func (b *Boot) update(askFirst bool, only []string, macro string) {
 		got, err = b.cfg.Source.Newest(ctx, have)
 	}, func() {
 		if err != nil {
-			b.h.Echo("% Cannot reach the library registry: " + err.Error())
+			b.h.Echo("% Cannot reach the library repository: " + err.Error())
 			b.cfg.Diag.Warnf("lib", "", "the library update failed: %v", err)
 			b.callback(macro, "offline")
 			return

@@ -216,9 +216,17 @@ func (m *Manager) applyAutoAdd(world, gameType string) []string {
 // keeps what it has (no silent removal).
 func (m *Manager) GameTypeSettled(world, gameType string) []string {
 	added := m.applyAutoAdd(world, gameType)
+	std := m.stdAutoAdd(world, gameType)
 	if _, attached := m.loaded[SafeWorld(world)]; !attached {
-		return added
+		return append(added, std...)
 	}
+	defer func() {
+		for _, id := range std {
+			if err := m.stdStart(world, id, nil); err != nil {
+				m.logf(world, "%% package %s: %v", id, err)
+			}
+		}
+	}()
 	t := m.target(world)
 	for _, id := range added {
 		if r := m.index(world).find(id); r != nil {
@@ -227,7 +235,7 @@ func (m *Manager) GameTypeSettled(world, gameType string) []string {
 			}
 		}
 	}
-	return added
+	return append(added, std...)
 }
 
 // ---------------------------------------------------------------- activate (D3)
@@ -257,6 +265,10 @@ func (m *Manager) AdoptionNotice(world, id string) string {
 // when its origin world drops it. It asks nothing: the client that calls it has shown its own
 // prompt (the install prompt, AdoptionNotice). A package deactivated in the world is enabled again.
 func (m *Manager) Activate(world, id string, o ActivateOptions, done Done) {
+	if IsStdID(id) {
+		done.call(m.stdEnable(world, id))
+		return
+	}
 	e, ok := m.lib.Entry(id)
 	if !ok {
 		done.call("", fmt.Errorf("no package %q in the library", id))
@@ -345,6 +357,10 @@ func (m *Manager) RemoveFromWorld(world, id string, done Done) { m.Uninstall(wor
 // UninstallEverywhere (D8: "everywhere") deactivates a package in every world and client-wide and
 // removes it from the library; keepData keeps each world's data (its Mudlet folder).
 func (m *Manager) UninstallEverywhere(id string, keepData bool, done Done) {
+	if IsStdID(id) {
+		m.stdRemoveEverywhere(id, keepData, done)
+		return
+	}
 	e, ok := m.lib.Entry(id)
 	if !ok {
 		done.call("", fmt.Errorf("no package %q in the library", id))
@@ -425,6 +441,9 @@ func (m *Manager) suspended(id string) bool {
 // Suspend switches a package off everywhere, keeping its activations (25 1.2): by "user",
 // "registry" (pulled) or "revoked" (its signing key was revoked).
 func (m *Manager) Suspend(id, by string) (string, error) {
+	if IsStdID(id) {
+		return m.stdSuspend(id, by)
+	}
 	if err := m.lib.Update(id, func(e *LibEntry) error {
 		e.Suspended, e.SuspendedBy = true, nz(by, "user")
 		return nil
@@ -446,6 +465,9 @@ func (m *Manager) Suspend(id, by string) (string, error) {
 
 // Resume undoes Suspend: worlds whose runtime is attached load it again.
 func (m *Manager) Resume(id string) (string, error) {
+	if IsStdID(id) {
+		return m.stdResume(id)
+	}
 	if err := m.lib.Update(id, func(e *LibEntry) error {
 		e.Suspended, e.SuspendedBy = false, ""
 		return nil
@@ -468,6 +490,11 @@ func (m *Manager) Resume(id string) (string, error) {
 // MarkBreached switches a package off in one world after script limit breaches (25 1.2); the
 // same package keeps running in other worlds.
 func (m *Manager) MarkBreached(world, id string) error {
+	if IsStdID(id) {
+		err := m.stdChoose(id, world, no(), reasonBreached)
+		m.stdStop(world, id, false)
+		return err
+	}
 	r, err := m.need(world, id)
 	if err != nil {
 		return err
@@ -484,6 +511,9 @@ func (m *Manager) MarkBreached(world, id string) error {
 
 // ReEnable clears a breach and runs the package again.
 func (m *Manager) ReEnable(world, id string) (string, error) {
+	if IsStdID(id) {
+		return m.stdEnable(world, id)
+	}
 	r, err := m.need(world, id)
 	if err != nil {
 		return "", err
@@ -500,6 +530,9 @@ func (m *Manager) ReEnable(world, id string) (string, error) {
 
 // Order moves a package to position pos (1 = first) of its world's order.
 func (m *Manager) Order(world, id string, pos int) error {
+	if IsStdID(id) {
+		return m.stdOrderIn(world, id, pos)
+	}
 	ix := m.index(world)
 	r := ix.find(id)
 	if r == nil {
@@ -550,6 +583,9 @@ func allowsScope(e LibEntry, s string) bool {
 // client-level prompt's approval (7.2): approved says the user gave it. A world-scoped Mudlet
 // package stays confined to its world; only an approved global one gets client reach (1.6).
 func (m *Manager) SetScope(id, scope string, approved bool) error {
+	if IsStdID(id) {
+		return m.stdSetClientWide(id, scope == ScopeGlobal, approved)
+	}
 	if scope != ScopeWorld && scope != ScopeGlobal {
 		return fmt.Errorf("scope is world or global, not %q", scope)
 	}
@@ -586,6 +622,9 @@ func (m *Manager) SetScope(id, scope string, approved bool) error {
 // clients run global packages (phase F; client-wide Mudlet packages: phase K), so this records
 // the activation; until a runtime exists it is waiting.
 func (m *Manager) ActivateGlobal(id string) error {
+	if IsStdID(id) {
+		return m.stdActivateGlobal(id)
+	}
 	e, ok := m.lib.Entry(id)
 	if !ok {
 		return fmt.Errorf("no package %q in the library", id)
@@ -613,6 +652,9 @@ func (m *Manager) ActivateGlobal(id string) error {
 
 // DeactivateGlobal switches a client-wide activation off (its exclusions are kept).
 func (m *Manager) DeactivateGlobal(id string) error {
+	if IsStdID(id) {
+		return m.stdDeactivateGlobal(id)
+	}
 	return m.acts.Mutate(func(f *activationsFile) error {
 		if a := f.find("", id); a != nil {
 			a.State = StateInactive
@@ -623,6 +665,9 @@ func (m *Manager) DeactivateGlobal(id string) error {
 
 // SetGlobalExcluded excludes a world from a client-wide activation (or includes it again).
 func (m *Manager) SetGlobalExcluded(id, world string, excluded bool) error {
+	if IsStdID(id) {
+		return m.stdExclude(id, world, excluded)
+	}
 	return m.acts.Mutate(func(f *activationsFile) error {
 		a := f.find("", id)
 		if a == nil {
@@ -643,6 +688,13 @@ func (m *Manager) SetGlobalExcluded(id, world string, excluded bool) error {
 
 // LibraryState is a library entry's state (25 1.2).
 func (m *Manager) LibraryState(id string) string {
+	if IsStdID(id) {
+		r, ok := m.stdGet("", id)
+		if !ok {
+			return ""
+		}
+		return m.stdLibraryState(r)
+	}
 	e, ok := m.lib.Entry(id)
 	if !ok {
 		return ""
@@ -666,6 +718,9 @@ func (m *Manager) LibraryState(id string) string {
 
 // ActivationState is a package's state in world, with the reason for waiting and failed.
 func (m *Manager) ActivationState(world, id string) (state, why string) {
+	if IsStdID(id) {
+		return m.stdState(world, id)
+	}
 	r := m.index(world).find(id)
 	if r == nil {
 		if a, ok := m.acts.Get("", id); ok {
@@ -675,6 +730,9 @@ func (m *Manager) ActivationState(world, id string) (state, why string) {
 			return ActWaiting, "client-wide packages run in the client-level context, not built yet"
 		}
 		return "", ""
+	}
+	if r.Enabled && m.retired(*r) {
+		return ActWaiting, retiredNote(r.Name)
 	}
 	switch {
 	case !r.Enabled:
@@ -712,6 +770,9 @@ type LibraryItem struct {
 func (m *Manager) LibraryItems() []LibraryItem {
 	var out []LibraryItem
 	for _, e := range m.lib.Entries() {
+		if e.ReplacedBy != "" {
+			continue
+		}
 		it := LibraryItem{LibEntry: e, State: m.LibraryState(e.ID), ActiveIn: m.activeIn(e.ID)}
 		if e.Kind == KindLib {
 			it.State = LibInstalled
@@ -721,7 +782,7 @@ func (m *Manager) LibraryItems() []LibraryItem {
 		}
 		out = append(out, it)
 	}
-	return out
+	return append(out, m.stdLibraryItems()...)
 }
 
 func (m *Manager) activeIn(id string) []string {
@@ -826,15 +887,39 @@ func (m *Manager) referenced(id, key string) bool {
 }
 
 // gcVersion removes a library version no world or activation uses any more (a game's package
-// goes when no world of its origin, and no world that adopted it, uses it; 2.3).
+// goes when no world of its origin, and no world that adopted it, uses it; 2.3). While the
+// package is still used, the version installed just before the newest is kept, so that
+// /package rollback has something to go back to.
 func (m *Manager) gcVersion(id, key string) {
 	if key == "" || m.referenced(id, key) {
 		return
 	}
-	if err := m.lib.RemoveVersion(id, key); err != nil {
-		m.logf("", "%% packages: removing %s %s from the library: %v", id, key, err)
+	var drop []string
+	e, ok := m.lib.Entry(id)
+	if !ok {
+		return
 	}
-	delete(m.verified, id+"\x00"+key)
+	vs := m.Versions(id) // oldest first
+	used := false
+	for _, v := range vs {
+		used = used || m.referenced(e.ID, v.Key)
+	}
+	previous := ""
+	if used && len(vs) > 1 {
+		previous = vs[len(vs)-2].Key
+	}
+	for _, v := range vs {
+		// the version just replaced, and an earlier one that was only kept for rollback
+		if (v.Key == key || previous != "" && !v.Linked) && v.Key != previous && !m.referenced(e.ID, v.Key) {
+			drop = append(drop, v.Key)
+		}
+	}
+	for _, k := range drop {
+		if err := m.lib.RemoveVersion(id, k); err != nil {
+			m.logf("", "%% packages: removing %s %s from the library: %v", id, k, err)
+		}
+		delete(m.verified, id+"\x00"+k)
+	}
 }
 
 // dropActivation takes a package out of a world's list (an auto-added one is excluded from its
@@ -848,5 +933,21 @@ func (m *Manager) dropActivation(world string, rec Record) error {
 		_ = m.lib.SetAutoAddExcluded(rec.Name, world, true)
 	}
 	m.gcVersion(rec.Name, rec.LibKey)
+	m.gcUnused(rec.Name)
 	return nil
+}
+
+// gcUnused removes what was kept for rollback once nothing uses the package at all.
+func (m *Manager) gcUnused(id string) {
+	vs := m.Versions(id)
+	for _, v := range vs {
+		if m.referenced(id, v.Key) {
+			return
+		}
+	}
+	for _, v := range vs {
+		if !v.Linked {
+			m.gcVersion(id, v.Key)
+		}
+	}
 }

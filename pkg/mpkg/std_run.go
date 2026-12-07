@@ -1,0 +1,422 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package mpkg
+
+// Running the standard's packages. A Lua entry runs in its world's Lua state and a JavaScript
+// entry in a realm of its own, both confined to the world; a client-wide package runs once, in
+// the client's own context (world ""). A TF entry is a client extension with full access: TF is
+// one interpreter for every world.
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/waypointmu/gmcpkg"
+	"github.com/waypointmu/waypointmu/perm"
+)
+
+// TFRunner runs a package's TF file (lang/tf.PackageRunner): what it defines is tagged with
+// owner and goes again with UnloadTF.
+type TFRunner interface {
+	LoadTF(owner, file string) error
+	UnloadTF(owner string)
+}
+
+var _ gmcpkg.Runner = (*Manager)(nil)
+var _ perm.Records = (*Manager)(nil)
+
+func stdRunKey(world, id string) string { return world + "\x00" + id }
+
+func (m *Manager) stdIsLoaded(world, id string) bool { return m.stdLoaded[stdRunKey(world, id)] != "" }
+
+// Run starts an installed package in a world ("" client-wide); gmcpkg.Runner.
+func (m *Manager) Run(world, id string) error { return m.stdStart(world, id, nil) }
+
+// Stop stops it; gmcpkg.Runner.
+func (m *Manager) Stop(world, id string) error {
+	m.stdStop(world, id, false)
+	return nil
+}
+
+// Running lists the standard's packages running in a world; gmcpkg.Runner.
+func (m *Manager) Running(world string) []string {
+	var out []string
+	for k := range m.stdLoaded {
+		if w, id, _ := strings.Cut(k, "\x00"); w == world {
+			out = append(out, id)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// stdStart runs a package unless it runs already. t is the Lua target when the caller has it.
+// The error is kept as the activation's state.
+func (m *Manager) stdStart(world, id string, t Target) error {
+	if m.stdIsLoaded(world, id) {
+		return nil
+	}
+	err := m.stdStart1(world, id, t)
+	k := stdRunKey(world, id)
+	if err != nil {
+		m.stdFailed[k] = err
+	} else {
+		delete(m.stdFailed, k)
+	}
+	return err
+}
+
+func (m *Manager) stdStart1(world, id string, t Target) error {
+	if m.o.Stopped != nil && m.o.Stopped(world) {
+		return errors.New("scripts are off (/scripts on)")
+	}
+	r, ok := m.stdGet(world, id)
+	if !ok {
+		return fmt.Errorf("%s is not installed", id)
+	}
+	if r.Disabled {
+		return fmt.Errorf("%s is suspended everywhere; /package resume %s", id, id)
+	}
+	if r.Entry == nil {
+		if r.Kind == "world" || r.Kind == "extension" {
+			return fmt.Errorf("%s has no entry this client can run", id)
+		}
+		return nil // content: nothing to run
+	}
+	g, err := m.Std()
+	if err != nil {
+		return err
+	}
+	loaded, err := g.Load(world, id)
+	if err != nil {
+		return err
+	}
+	if !loaded.RunsCode {
+		return fmt.Errorf("%s does not run: %s", id, loaded.Why)
+	}
+	if len(loaded.Libraries) > 0 {
+		var names []string
+		for _, l := range loaded.Libraries {
+			names = append(names, l.Name)
+		}
+		return fmt.Errorf("%s needs the library %s, and the engine cannot give a package a library yet", id, strings.Join(names, ", "))
+	}
+	rec := m.stdRecord(r, world)
+	rec.Path = loaded.Dir
+	if p, ok := loaded.Manifest.Profiles["gmcp-plus"]; ok && p.File != "" {
+		if rec.Subscribe, err = gmcpSubscribe(loaded.Dir, p.File); err != nil {
+			return fmt.Errorf("%s: %w", id, err)
+		}
+	}
+	lang := r.Entry.Lang
+	switch lang {
+	case "tf":
+		if world != "" {
+			return fmt.Errorf("%s is TF, which runs for the whole client: /package -g -e %s", id, id)
+		}
+		if m.o.TF == nil {
+			return errors.New("this client cannot run TF packages")
+		}
+		if err := m.o.TF.LoadTF(rec.Owner(), filepath.Join(loaded.Dir, filepath.FromSlash(r.Entry.File))); err != nil {
+			return err
+		}
+	case "js":
+		jt := m.jsTarget(world)
+		if jt == nil {
+			return fmt.Errorf("%s is a JavaScript package and there is no JavaScript runtime now", id)
+		}
+		if m.stdIsLoaded(world, id) {
+			return nil // starting the runtime attached it
+		}
+		if err := jt.LoadWPK(rec, nil); err != nil {
+			return err
+		}
+	case "lua":
+		src, err := os.ReadFile(filepath.Join(loaded.Dir, filepath.FromSlash(r.Entry.File)))
+		if err != nil {
+			return err
+		}
+		switch {
+		case world == "":
+			if m.o.Global != nil {
+				t = m.o.Global()
+			}
+		case t == nil:
+			t = m.target(world)
+		}
+		// a package written for Mudlet alone needs the world in Mudlet mode
+		if world != "" && stdWantsMudlet(r) {
+			if t = m.toMudlet(world, t); t == nil || !t.Mudlet() {
+				return errNoRuntime(world, KindMudlet)
+			}
+		}
+		if m.stdIsLoaded(world, id) {
+			return nil // starting the runtime attached it
+		}
+		if t == nil {
+			return errNoRuntime(world, KindStd)
+		}
+		if err := t.LoadWPK(rec, src); err != nil {
+			return err
+		}
+	default:
+		return fmt.Errorf("%s: this client does not run %s", id, lang)
+	}
+	m.stdLoaded[stdRunKey(world, id)] = lang
+	return nil
+}
+
+func stdWantsMudlet(r gmcpkg.Installed) bool {
+	mudlet := false
+	for _, t := range r.Targets {
+		switch t.Platform {
+		case gmcpkg.EnginePlatform, "waypointmu-client", "gnext":
+			return false
+		case "mudlet":
+			mudlet = true
+		}
+	}
+	return mudlet
+}
+
+// stdStop removes what a package made from its runtime.
+func (m *Manager) stdStop(world, id string, uninstall bool) {
+	k := stdRunKey(world, id)
+	lang := m.stdLoaded[k]
+	delete(m.stdLoaded, k)
+	delete(m.stdFailed, k)
+	if lang == "" {
+		return
+	}
+	rec := Record{Name: id, Kind: KindStd, World: world, Lang: lang}
+	switch lang {
+	case "tf":
+		if m.o.TF != nil {
+			m.o.TF.UnloadTF(rec.Owner())
+		}
+	case "js":
+		if jt := m.jsTarget(world); jt != nil {
+			jt.Unload(rec, uninstall)
+		}
+	default:
+		var t Target
+		if world == "" {
+			if m.o.Global != nil {
+				t = m.o.Global()
+			}
+		} else {
+			t = m.target(world)
+		}
+		if t != nil {
+			t.Unload(rec, uninstall)
+		}
+	}
+}
+
+// stdRunningIn are the places ("" client-wide) a package runs now.
+func (m *Manager) stdRunningIn(id string) []string {
+	var out []string
+	for k := range m.stdLoaded {
+		if w, i, _ := strings.Cut(k, "\x00"); i == id {
+			out = append(out, w)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+func (m *Manager) stdStopAll(id string, uninstall bool) []string {
+	in := m.stdRunningIn(id)
+	for _, w := range in {
+		m.stdStop(w, id, uninstall)
+	}
+	return in
+}
+
+// stdAttach runs a world's packages of t's language, as Attach does for the others.
+func (m *Manager) stdAttach(world string, t Target) {
+	js := isJSTarget(t)
+	if !js {
+		// a new Lua state: what was loaded into the old one is gone
+		for k, lang := range m.stdLoaded {
+			if w, _, _ := strings.Cut(k, "\x00"); w == world && lang == "lua" {
+				delete(m.stdLoaded, k)
+			}
+		}
+	}
+	if world == "" || len(m.stdRecords()) == 0 {
+		return
+	}
+	m.stdAutoAdd(world, m.gameType(world))
+	g, err := m.Std()
+	if err != nil {
+		m.logf(world, "%% packages: %v", err)
+		return
+	}
+	list, err := g.Autostart(world)
+	if err != nil {
+		m.logf(world, "%% packages: %v", err)
+		return
+	}
+	for _, a := range list {
+		r, ok := m.stdGet(world, a.ID)
+		if !ok || !stdListed(r, world) || r.Entry == nil || (r.Entry.Lang == "js") != js || r.Entry.Lang == "tf" {
+			continue
+		}
+		if a := r.Worlds[world]; a.Reason == reasonBreached {
+			continue
+		}
+		var lt Target
+		if !js {
+			lt = t
+		}
+		if err := m.stdStart(world, r.ID, lt); err != nil {
+			m.logf(world, "%% package %s: %v", r.ID, err)
+		}
+	}
+}
+
+// StartClientWide runs the client-wide packages that are switched on. A client calls it once
+// its scripting is ready; calling it again starts only what is not running.
+func (m *Manager) StartClientWide() {
+	for _, r := range m.stdRecords() {
+		g := stdGlobal(r)
+		if g == nil || !inForce(*g) || r.Disabled || r.Entry == nil || !r.StartsIn("") && !r.Default && len(g.Included) == 0 {
+			continue
+		}
+		if m.o.Stopped != nil && m.o.Stopped("") {
+			return
+		}
+		if err := m.stdStart("", r.ID, nil); err != nil {
+			m.logf("", "%% package %s: %v", r.ID, err)
+		}
+	}
+}
+
+// ---------------------------------------------------------------- permissions
+
+// engineCap is a permission of the standard in the engine's words.
+func engineCap(name string) perm.Capability {
+	switch name {
+	case "send":
+		return perm.SessionSend
+	case "lines":
+		return perm.SessionCapture
+	}
+	return perm.Capability(strings.TrimPrefix(name, gmcpkg.EnginePlatform+"/"))
+}
+
+// stdImplicit is what the engine gives every package in its own world without a declaration
+// (perm's implicit list without send and lines, which the standard asks a package to declare).
+func stdImplicit(c perm.Capability) bool {
+	switch c {
+	case perm.UIWorld, perm.Store, perm.Media, perm.FetchGamePacks:
+		return true
+	}
+	return strings.HasPrefix(string(c), "gmcp:") && c != perm.GMCPSupports
+}
+
+func stdDeclares(r gmcpkg.Installed, c perm.Capability) bool {
+	return slices.ContainsFunc(r.Permissions, func(p gmcpkg.Permission) bool { return perm.Covers(engineCap(p.Name), c) })
+}
+
+// Decide implements perm.Records: a package of the standard may use what it declared and the
+// player allowed.
+func (m *Manager) Decide(p perm.Principal, c perm.Capability) (perm.Decision, bool) {
+	if !IsStdID(p.ID) {
+		return 0, false
+	}
+	r, ok := m.stdGet(p.World, p.ID)
+	if !ok {
+		return perm.Deny, true
+	}
+	g, err := m.Std()
+	if err != nil {
+		return perm.Deny, true
+	}
+	name := gmcpkg.EnginePermission(string(c))
+	if allow, err := g.Allowed(p.World, p.ID, name); err == nil && allow {
+		return perm.Allow, true
+	}
+	grants, err := g.Grants()
+	if err != nil {
+		return perm.Deny, true
+	}
+	for _, x := range grants {
+		if x.ID == p.ID && x.Signer == r.Signer && (x.Where == p.World || x.Where == "*") && !x.Allowed && perm.Covers(engineCap(x.Permission), c) {
+			return perm.Deny, true
+		}
+	}
+	switch {
+	case stdImplicit(c):
+		return perm.Allow, true
+	case stdDeclares(r, c):
+		return perm.Ask, true
+	}
+	return perm.Deny, true
+}
+
+// Remember implements perm.Records: a "yes, always" is kept with the package.
+func (m *Manager) Remember(p perm.Principal, c perm.Capability, world string) (bool, error) {
+	if !IsStdID(p.ID) {
+		return false, nil
+	}
+	g, err := m.Std()
+	if err != nil {
+		return true, err
+	}
+	yes := true
+	defer m.stdChanged()
+	return true, g.SetGrant("", p.ID, world, gmcpkg.EnginePermission(string(c)), &yes)
+}
+
+// StdGrants are the remembered yes answers of the standard's packages, as the clients' list of
+// granted permissions shows them.
+func (m *Manager) StdGrants() []perm.Grant {
+	if len(m.stdRecords()) == 0 {
+		return nil
+	}
+	g, err := m.Std()
+	if err != nil {
+		return nil
+	}
+	all, err := g.Grants()
+	if err != nil {
+		return nil
+	}
+	var out []perm.Grant
+	for _, x := range all {
+		if x.Allowed {
+			out = append(out, perm.Grant{World: x.Where, Subject: x.ID, Key: x.Signer, Cap: engineCap(x.Permission), Remember: true})
+		}
+	}
+	return out
+}
+
+// ForgetGrant takes back one answer of a package of the standard: it is asked again.
+func (m *Manager) ForgetGrant(world, id string, c perm.Capability) error {
+	g, err := m.Std()
+	if err != nil {
+		return err
+	}
+	defer m.stdChanged()
+	return g.SetGrant("", id, world, gmcpkg.EnginePermission(string(c)), nil)
+}
+
+func (m *Manager) stdPrincipal(world, id string) perm.Principal {
+	p := perm.Principal{Kind: perm.WorldPkg, ID: id, World: world}
+	r, ok := m.stdGet(world, id)
+	if !ok {
+		return p
+	}
+	p.Hash = nz(r.Signer, "sha256:"+r.Archive)
+	p.Pushed = strings.HasPrefix(r.Origin, "game:")
+	if world == "" && r.ClientWide {
+		p.Kind = perm.Extension
+	}
+	return p
+}

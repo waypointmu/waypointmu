@@ -13,6 +13,8 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/waypointmu/waypointmu/fetch"
 )
 
 // Mudlet's public package repository: the index Mudlet's package manager reads, and where the
@@ -234,3 +236,5 @@ func (m *Manager) RepoIcon(e RepoEntry, done func([]byte, error)) {
 	}
 	m.download(u, "", done)
 }
+
+func fetchOpts() fetch.Options { return fetch.Options{MaxSize: 8 << 20} }

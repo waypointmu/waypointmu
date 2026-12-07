@@ -11,81 +11,7 @@ import (
 	"time"
 
 	"github.com/waypointmu/waypointmu/perm"
-	"github.com/waypointmu/waypointmu/pkg"
 )
-
-// buildScopedWPK packs a world package whose manifest declares scope.
-func buildScopedWPK(t *testing.T, id, version string, scope pkg.Scopes) []byte {
-	t.Helper()
-	src := t.TempDir()
-	_ = os.WriteFile(filepath.Join(src, "init.lua"), []byte("x = 1"), 0o644)
-	data, _, err := pkg.Pack(src, pkg.WPKManifest{ID: id, Version: version, Kind: "world-package", Lang: "lua", Entry: "init.lua", Scope: scope})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return data
-}
-
-func commitScoped(t *testing.T, m *Manager, q Request, id, version string, scope pkg.Scopes) error {
-	t.Helper()
-	data := buildScopedWPK(t, id, version, scope)
-	wr := &wpkRelease{signer: "k1", rel: pkg.Release{Version: version, URL: "https://x/" + id + ".wpk", SHA256: sumOf(data)}}
-	wr.entry.ID = id
-	done, _, gotErr := finish(t)
-	m.commitWPK(q, wr, data, done)
-	return *gotErr
-}
-
-// The manifest's scope (25 2.1, string or list) is read at install and stored on the library
-// entry; a package that runs client-wide only is not installed into a world.
-func TestManifestScopeAtInstall(t *testing.T) {
-	m, _, _ := newTestManager(t, answer(true))
-	if err := commitScoped(t, m, Request{World: "W"}, "plain", "1", nil); err != nil {
-		t.Fatal(err)
-	}
-	if e, _ := m.Library().Entry("plain"); e.Scope != ScopeWorld || strings.Join(e.Scopes, ",") != "world" {
-		t.Errorf("plain: %q %v", e.Scope, e.Scopes)
-	}
-	if err := commitScoped(t, m, Request{World: "W"}, "both", "1", pkg.Scopes{"global", "world"}); err != nil {
-		t.Fatal(err)
-	}
-	if e, _ := m.Library().Entry("both"); e.Scope != ScopeWorld || strings.Join(e.Scopes, ",") != "global,world" {
-		t.Errorf("both, installed in a world: %q %v", e.Scope, e.Scopes)
-	}
-	err := commitScoped(t, m, Request{World: "W"}, "clientonly", "1", pkg.Scopes{"global"})
-	if err == nil || !strings.Contains(err.Error(), "client-wide only") {
-		t.Fatalf("global-only into a world: %v", err)
-	}
-	if _, ok := m.Get("W", "clientonly"); ok {
-		t.Error("activated in W")
-	}
-	// into the library only: its default scope, still waiting for the client-level approval
-	if err := commitScoped(t, m, Request{LibraryOnly: true}, "clientonly", "1", pkg.Scopes{"global"}); err != nil {
-		t.Fatal(err)
-	}
-	e, _ := m.Library().Entry("clientonly")
-	if e.Scope != ScopeGlobal || !e.GlobalApproved.IsZero() {
-		t.Errorf("library only: %+v", e)
-	}
-	if err := m.ActivateGlobal("clientonly"); err == nil {
-		t.Error("client-wide without approval")
-	}
-	done, _, gotErr := finish(t)
-	m.Activate("W", "clientonly", ActivateOptions{}, done)
-	if *gotErr == nil || !strings.Contains((*gotErr).Error(), "client-wide only") {
-		t.Errorf("activated in a world: %v", *gotErr)
-	}
-	if err := commitScoped(t, m, Request{LibraryOnly: true}, "bad", "1", pkg.Scopes{"everywhere"}); err == nil {
-		t.Error("invalid scope accepted")
-	}
-	// an update that no longer runs in worlds moves to global and waits for approval (7.4)
-	if err := commitScoped(t, m, Request{LibraryOnly: true}, "plain", "2", pkg.Scopes{"global"}); err != nil {
-		t.Fatal(err)
-	}
-	if e, _ := m.Library().Entry("plain"); e.Scope != ScopeGlobal || !e.GlobalApproved.IsZero() || e.AllowsScope(ScopeWorld) {
-		t.Errorf("narrowed update: %+v", e)
-	}
-}
 
 // Confinement and principals come from the activation (25 3.5): a package in a world context is
 // that world's package, confined to it; one the user made client-wide and approved is a global
@@ -222,65 +148,6 @@ func TestRescopeRefusals(t *testing.T) {
 	m.Rescope("nothing", ScopeWorld, true, nil, done)
 	if *gotErr == nil {
 		t.Error("unknown package")
-	}
-}
-
-// commitDeclaring installs a .wpk whose manifest declares scope and perms.
-func commitDeclaring(t *testing.T, m *Manager, q Request, id, version string, scope pkg.Scopes, perms ...string) (string, error) {
-	t.Helper()
-	src := t.TempDir()
-	_ = os.WriteFile(filepath.Join(src, "init.lua"), []byte("x = 1"), 0o644)
-	data, _, err := pkg.Pack(src, pkg.WPKManifest{ID: id, Version: version, Kind: "world-package", Lang: "lua", Entry: "init.lua",
-		Scope: scope, Permissions: perms})
-	if err != nil {
-		t.Fatal(err)
-	}
-	wr := &wpkRelease{signer: "k1", rel: pkg.Release{Version: version, URL: "https://x/" + id + ".wpk", SHA256: sumOf(data)}}
-	wr.entry.ID = id
-	done, msg, gotErr := finish(t)
-	m.commitWPK(q, wr, data, done)
-	return *msg, *gotErr
-}
-
-// A world package whose manifest declares a Client capability is refused at install with the
-// clear message (25 7.1), into a world and into the library, and an update that starts declaring
-// one leaves the installed release as it was; one whose default scope is global may declare it.
-func TestWorldPackageDeclaringClientReachRefusedAtInstall(t *testing.T) {
-	m, ft, _ := newTestManager(t, answer(true))
-	_, err := commitDeclaring(t, m, Request{World: "W"}, "grabby", "1.0.0", nil, "net:example.org", "worlds:all")
-	if !errors.Is(err, perm.ErrWorldClientReach) || !strings.Contains(err.Error(), "grabby") || !strings.Contains(err.Error(), "worlds:all") ||
-		!strings.Contains(err.Error(), "a world package cannot reach the whole client; ask its author for an extension") {
-		t.Fatalf("world install: %v", err)
-	}
-	if _, ok := m.Get("W", "grabby"); ok {
-		t.Error("refused package listed in the world")
-	}
-	if _, ok := m.Library().Entry("grabby"); ok {
-		t.Error("refused package left in the library")
-	}
-	if _, err := commitDeclaring(t, m, Request{World: "W", LibraryOnly: true}, "grabby", "1.0.0", pkg.Scopes{"world", "global"}, "ui:client"); !errors.Is(err, perm.ErrWorldClientReach) {
-		t.Fatalf("library-only install: %v", err)
-	}
-	if _, ok := m.Library().Entry("grabby"); ok {
-		t.Error("refused library-only package left in the library")
-	}
-	if _, err := commitDeclaring(t, m, Request{World: "W"}, "runner", "1.0.0", nil, "process"); err == nil || !strings.Contains(err.Error(), "process") {
-		t.Fatalf("process declared: %v", err)
-	}
-	// world capabilities are fine
-	if _, err := commitDeclaring(t, m, Request{World: "W"}, "fine", "1.0.0", nil, "net:example.org", "ui:menu", "session:capture"); err != nil {
-		t.Fatalf("world capabilities refused: %v", err)
-	}
-	// an update whose manifest starts declaring a Client capability is refused; 1.0.0 stays
-	if _, err := commitDeclaring(t, m, Request{World: "W", Origin: "update"}, "fine", "1.1.0", nil, "worlds:all"); !errors.Is(err, perm.ErrWorldClientReach) {
-		t.Fatalf("update: %v", err)
-	}
-	if r, ok := m.Get("W", "fine"); !ok || r.Version != "1.0.0" || ft.loaded["fine"] == 0 {
-		t.Fatalf("after the refused update: %+v %v", r, ft.loaded)
-	}
-	// default scope global: it runs as a client extension, whose Client capabilities are asked
-	if _, err := commitDeclaring(t, m, Request{World: "W", LibraryOnly: true}, "wide", "1.0.0", pkg.Scopes{"global", "world"}, "worlds:all"); err != nil {
-		t.Fatalf("global-default package refused: %v", err)
 	}
 }
 
