@@ -274,7 +274,7 @@ func (m *Manager) luaConsent(world, name string, mi *pkg.Missing, lookupErr erro
 		Title: fmt.Sprintf("The package %q was written for Mudlet. Which Lua library should it run on?", name)}
 	c.Lines = append(c.Lines, "Mudlet's library: "+mudlet+".")
 	if mi != nil {
-		c.Lines = append(c.Lines, "  from "+mi.Release.URL+"; checked against the WaypointMU registry's signature and its sha256 before it is installed.")
+		c.Lines = append(c.Lines, "  from "+mi.Release.URL+"; checked against the repository's signatures before it is installed.")
 	}
 	if ready, unverified := CleanRoom(); ready {
 		c.Lines = append(c.Lines, "WaypointMU's own: "+ours+"; every Mudlet module is verified against Mudlet 5.1.2.")

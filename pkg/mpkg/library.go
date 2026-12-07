@@ -115,6 +115,9 @@ type LibEntry struct {
 	AutoAdd *AutoAddRule `json:"auto_add,omitempty"`
 	// Path is set for KindLib entries (libs.lock), which are not copied into the library.
 	Path string `json:"path,omitempty"`
+	// ReplacedBy is the package of the standard that took over from this one, installed in a
+	// retired format: the entry and its files stay, and are not listed.
+	ReplacedBy string `json:"replaced_by,omitempty"`
 }
 
 // Version returns the version with key k.

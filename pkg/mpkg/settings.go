@@ -90,9 +90,19 @@ func (m *Manager) settingsPath(place, id string) string {
 
 // settingsSchema is a package's schema as a world runs it: the world's version, else the newest.
 func (m *Manager) settingsSchema(world, id string) (LibEntry, []pkg.SettingSpec, error) {
-	e, ok := m.lib.Entry(id)
+	e, ok := m.libEntry(id)
 	if !ok {
 		return e, nil, fmt.Errorf("no package %q in the library (/package -l)", id)
+	}
+	if e.Kind == KindStd {
+		specs, err := m.stdSpecs(world, e.ID)
+		if err == nil {
+			err = pkg.CheckSettings(specs)
+		}
+		if err != nil {
+			return e, nil, fmt.Errorf("%s: %w", e.ID, err)
+		}
+		return e, specs, nil
 	}
 	var v *LibVersion
 	if world != "" {
@@ -191,6 +201,9 @@ func (m *Manager) value(e LibEntry, s pkg.SettingSpec, world string) (any, bool,
 	place, err := settingPlace(e, s, world)
 	if err != nil {
 		return s.Default, false, err
+	}
+	if e.Kind == KindStd {
+		return m.stdValue(s, e.ID, world)
 	}
 	if raw, ok := m.stored(m.settingsPath(place, e.ID))[s.Key]; ok {
 		if v, err := s.Coerce(raw); err == nil {
@@ -305,14 +318,20 @@ func (m *Manager) setSetting(world, id, key string, conv func(pkg.SettingSpec) (
 	if err != nil {
 		return nil, err
 	}
-	p := m.settingsPath(place, e.ID)
-	values := map[string]any{}
-	for k, x := range m.stored(p) {
-		values[k] = x
-	}
-	values[s.Key] = v
-	if err := m.writeStored(p, values); err != nil {
-		return nil, fmt.Errorf("saving %s's settings: %w", e.ID, err)
+	if e.Kind == KindStd {
+		if err := m.stdStore(world, e.ID, s.Key, v); err != nil {
+			return nil, fmt.Errorf("saving %s's settings: %w", e.ID, err)
+		}
+	} else {
+		p := m.settingsPath(place, e.ID)
+		values := map[string]any{}
+		for k, x := range m.stored(p) {
+			values[k] = x
+		}
+		values[s.Key] = v
+		if err := m.writeStored(p, values); err != nil {
+			return nil, fmt.Errorf("saving %s's settings: %w", e.ID, err)
+		}
 	}
 	m.settingChanged(SettingChange{World: place, ID: e.ID, Key: s.Key, Value: v, Secret: s.Secret})
 	return v, nil
@@ -346,6 +365,19 @@ func (m *Manager) ResetSettings(world, id string, keys ...string) error {
 		place, err := settingPlace(e, s, world)
 		if err != nil {
 			return err
+		}
+		if e.Kind == KindStd {
+			_, set, err := m.stdValue(s, e.ID, world)
+			if err != nil {
+				return err
+			}
+			if set {
+				if err := m.stdStore(world, e.ID, s.Key, nil); err != nil {
+					return err
+				}
+				changes = append(changes, SettingChange{World: place, ID: e.ID, Key: s.Key, Value: s.Default, Secret: s.Secret})
+			}
+			continue
 		}
 		p := m.settingsPath(place, e.ID)
 		values, ok := byPath[p]
@@ -415,7 +447,7 @@ type PackageSettings struct {
 // or its id; ok is false when it is no package in the library.
 func (m *Manager) PackageSettings(world, owner string) (*PackageSettings, bool) {
 	id := strings.TrimPrefix(owner, "pkg:")
-	e, ok := m.lib.Entry(id)
+	e, ok := m.libEntry(id)
 	if !ok || id == "" {
 		return nil, false
 	}

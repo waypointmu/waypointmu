@@ -226,6 +226,9 @@ func seedOverlay(lower, from, upper string) (kept, gone int, err error) {
 // installed Mudlet package, the view's writes and whiteouts, so it sees its own files again), and
 // the package runs again when it was running.
 func (m *Manager) ResetData(world, name string) (string, error) {
+	if IsStdID(name) {
+		return m.stdResetData(world, name)
+	}
 	r, err := m.need(world, name)
 	if err != nil {
 		return "", err

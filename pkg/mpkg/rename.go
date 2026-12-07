@@ -36,6 +36,22 @@ func (m *Manager) RenameWorld(world, newName string) error {
 			return fmt.Errorf("a package is being installed in %s: rename it when that is done", world)
 		}
 	}
+	if len(m.stdRecords()) > 0 {
+		g, err := m.Std()
+		if err != nil {
+			return err
+		}
+		if err := g.RenameWorld(world, newName); err != nil {
+			return fmt.Errorf("moving %s's packages: %w", world, err)
+		}
+		m.stdChanged()
+		for k, lang := range m.stdLoaded {
+			if w, id, _ := strings.Cut(k, "\x00"); w == world {
+				delete(m.stdLoaded, k)
+				m.stdLoaded[stdRunKey(newName, id)] = lang
+			}
+		}
+	}
 	ok, nk := SafeWorld(world), SafeWorld(newName)
 	oldHome, newHome := m.mudletHome(world), m.mudletHome(newName)
 	if ok != nk {

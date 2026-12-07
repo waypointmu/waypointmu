@@ -9,29 +9,35 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
+	"strings"
 	"time"
 
-	"github.com/waypointmu/waypointmu/fetch"
+	"github.com/waypointmu/gmcpkg"
 )
 
 // Libraries live outside the binaries (ruling R6): files installed next to the binary
-// (Bundled directories) or downloaded from the registry into <Home>/libs/<id>/<version>/,
-// recorded in <Home>/libs.lock. This type does file and network I/O: call it off the
-// engine loop (a worker or the client's start-up path).
+// (Bundled directories) or fetched as .mudcpk releases from the configured repository
+// (std.go), checked and kept in the standard's store, copied to <Home>/libs/<id>/<version>/
+// and recorded in <Home>/libs.lock. The clients use that copy (they add a local.tf beside
+// tf-lib, which the store must not hold). A copy an earlier client installed there stays in
+// the lock and in use until a newer one replaces it. This type does file and network I/O: call it off the engine loop (a worker or the
+// client's start-up path).
 
-// DefaultRegistryURL is the registry manifest; its signature is at the same URL plus .sig.
-const DefaultRegistryURL = "https://raw.githubusercontent.com/waypointmu/waypointmu-packages/main/manifest.json"
-
-// DefaultRegistryKeys are the registry keys pinned in every build: the current key and the
-// next one, so a rotation needs one release of overlap (docs/design/11, Signing and keys).
-var DefaultRegistryKeys = []Key{
-	{ID: "registry-2026", Ed25519: "UWSO44+4okDVEt+J5hFfHgiCPk1RI871hebehFo1k0g="},
-	{ID: "registry-next-2027", Ed25519: "8GUAHuCU1ZQOfc2L6gDBdwBAsn7vfZ5Z9ytgFVD2XUo="},
-}
+// LibSource is the name the configured repository is added under, and LibNamespace the
+// namespace its libraries are in.
+const (
+	LibSource    = "waypointmu"
+	LibNamespace = "waypointmu/"
+	// LibOption marks a record of the standard that is one of these libraries, so that the
+	// package manager does not list or run it as a package.
+	LibOption = "lib"
+)
 
 // Need is a library a client requires, with the versions it works with.
 type Need struct {
@@ -57,12 +63,10 @@ func StartNeeds(needs []Need) []Need {
 
 // Libs finds, installs and checks libraries.
 type Libs struct {
-	Home         string   // e.g. ~/.wpmu
-	Bundled      []string // directories holding <id>/ copies installed with the binary, searched first
-	Fetch        *fetch.Client
-	RegistryURL  string // "" = DefaultRegistryURL
-	RegistryKeys []Key  // nil = DefaultRegistryKeys
-	API          int    // this client's API version (0 = no check)
+	Home    string      // e.g. ~/.wpmu
+	Bundled []string    // directories holding <id>/ copies installed with the binary, searched first
+	Repo    *Repository // nil: ConfiguredRepository(Home)
+	HTTP    gmcpkg.HTTPOptions
 }
 
 // LockFile is <Home>/libs.lock.
@@ -71,11 +75,17 @@ type LockFile struct {
 	Libs   map[string]LockEntry `json:"libs"`
 }
 
+// SourceRef records where a release was built from.
+type SourceRef struct {
+	Repo   string `json:"repo,omitempty"`
+	Commit string `json:"commit,omitempty"`
+}
+
 // LockEntry records exactly what is installed.
 type LockEntry struct {
 	Version   string       `json:"version"`
-	SHA256    string       `json:"sha256"` // of the .wpk
-	Source    Source       `json:"source"`
+	SHA256    string       `json:"sha256"` // of the package file
+	Source    SourceRef    `json:"source"`
 	Dir       string       `json:"dir"`
 	Installed time.Time    `json:"installed"`
 	Files     []LockedFile `json:"files"`
@@ -95,14 +105,34 @@ type Found struct {
 	Bundled          bool
 }
 
+// Release is the version of a library the repository offers.
+type Release struct {
+	Version string `json:"version"`
+	URL     string `json:"url"` // the repository it comes from
+	SHA256  string `json:"sha256,omitempty"`
+	Size    int64  `json:"size"`
+	Licence string `json:"licence,omitempty"`
+}
+
+// Entry describes a library.
+type Entry struct {
+	ID      string `json:"id"`
+	Title   string `json:"title"`
+	Licence string `json:"licence,omitempty"`
+}
+
 // Missing is a library to fetch, as shown to the user before downloading.
 type Missing struct {
 	Need    Need
 	Release Release
 	Entry   Entry
+	plan    *gmcpkg.Pending
 }
 
-var ErrNotFound = errors.New("pkg: library not found in the registry")
+var ErrNotFound = errors.New("pkg: library not found in the repository")
+
+// ErrNoRepository means no library repository is configured.
+var ErrNoRepository = errors.New("no library repository is configured (" + RepositoryFile + " in the data folder, or $WPMU_REPOSITORY)")
 
 func (l *Libs) lockPath() string { return filepath.Join(l.Home, "libs.lock") }
 
@@ -168,138 +198,262 @@ func (l *Libs) Find(n Need) (Found, bool) {
 	return Found{ID: n.ID, Version: e.Version, Dir: e.Dir}, true
 }
 
-func (l *Libs) get(ctx context.Context, url, sum string) ([]byte, error) {
-	if l.Fetch == nil {
-		return nil, errors.New("pkg: no fetch client")
-	}
-	res, err := l.Fetch.Get(ctx, url, fetch.Options{SHA256: sum})
-	if err != nil {
-		return nil, err
-	}
-	return res.Body, nil
+// Connect adds the configured repository to the standard's sources under the data folder, if
+// it is not there. ErrNoRepository when none is configured.
+func (l *Libs) Connect(ctx context.Context) error {
+	_, _, err := l.open(ctx)
+	return err
 }
 
-// Registry fetches and verifies the registry manifest.
-func (l *Libs) Registry(ctx context.Context) (Registry, error) {
-	var r Registry
-	u := l.RegistryURL
-	if u == "" {
-		u = DefaultRegistryURL
+// open is the standard's manager with the configured repository added as a source.
+func (l *Libs) open(ctx context.Context) (*gmcpkg.Manager, Repository, error) {
+	var repo Repository
+	if l.Repo != nil {
+		repo = *l.Repo
+	} else {
+		var err error
+		if repo, err = ConfiguredRepository(l.Home); err != nil {
+			return nil, repo, err
+		}
 	}
-	keys := l.RegistryKeys
-	if keys == nil {
-		keys = DefaultRegistryKeys
+	if repo.Location == "" {
+		return nil, repo, ErrNoRepository
 	}
-	body, err := l.get(ctx, u, "")
+	cfg := StdConfig(l.Home, repo.Roots)
+	cfg.HTTP = l.HTTP
+	g, err := gmcpkg.OpenManager(cfg)
 	if err != nil {
-		return r, err
+		return nil, repo, err
 	}
-	sig, err := l.get(ctx, u+".sig", "")
+	sources, err := g.Sources()
 	if err != nil {
-		return r, err
+		return nil, repo, err
 	}
-	if _, err := Verify(keys, body, sig); err != nil {
-		return r, fmt.Errorf("registry: %w", err)
+	i := slices.IndexFunc(sources, func(s gmcpkg.SourceConfig) bool { return s.Name == LibSource })
+	if i >= 0 && sources[i].Location == repo.Location {
+		return g, repo, nil
 	}
-	if err := json.Unmarshal(body, &r); err != nil {
-		return r, fmt.Errorf("registry: %w", err)
+	if i >= 0 {
+		if err := g.RemoveSource(LibSource); err != nil {
+			return nil, repo, err
+		}
 	}
-	return r, nil
+	info, err := g.AddSource(ctx, gmcpkg.SourceConfig{Name: LibSource, Location: repo.Location, Only: []string{LibNamespace + "*"}})
+	if err != nil {
+		return nil, repo, fmt.Errorf("the library repository %s: %w", repo.Location, err)
+	}
+	if !info.Certified {
+		_ = g.RemoveSource(LibSource)
+		return nil, repo, fmt.Errorf("the library repository %s is not certified by a trusted root", repo.Location)
+	}
+	return g, repo, nil
+}
+
+// plan asks the repository what installing a need means. offered is false when it has no such
+// library.
+func (l *Libs) plan(ctx context.Context, g *gmcpkg.Manager, repo Repository, listed []gmcpkg.Listing, n Need) (m Missing, offered bool, err error) {
+	id := LibNamespace + n.ID
+	i := slices.IndexFunc(listed, func(x gmcpkg.Listing) bool { return x.ID == id && x.Source == LibSource })
+	if i < 0 {
+		return Missing{}, false, nil
+	}
+	p, err := g.PrepareInstall(ctx, gmcpkg.Request{ID: id, Version: n.Range, Source: LibSource, NoActivate: true})
+	if err != nil {
+		return Missing{}, true, fmt.Errorf("%s: %w", n.ID, err)
+	}
+	m = Missing{Need: n, Entry: Entry{ID: n.ID, Title: listed[i].Title}, Release: Release{URL: repo.Location}, plan: p}
+	for _, c := range p.Plan.Changes {
+		m.Release.Size += int64(c.Download)
+		if c.ID == id {
+			m.Release.Version, m.Release.Licence, m.Entry.Licence = c.Version, c.License, c.License
+		}
+	}
+	if m.Release.Version == "" { // already in the store, only the lock lacks it
+		r, err := g.Get("", id)
+		if err != nil {
+			return Missing{}, true, err
+		}
+		m.Release.Version = r.Version
+	}
+	return m, true, nil
+}
+
+func (l *Libs) plans(ctx context.Context, needs []Need) ([]Missing, []string, error) {
+	g, repo, err := l.open(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	listed, warnings, err := g.Browse(ctx, gmcpkg.Filter{})
+	if err != nil {
+		return nil, nil, err
+	}
+	if !slices.ContainsFunc(listed, func(x gmcpkg.Listing) bool { return x.Source == LibSource }) && len(warnings) > 0 {
+		return nil, nil, fmt.Errorf("the library repository %s: %s", repo.Location, strings.Join(warnings, "; "))
+	}
+	var out []Missing
+	var absent []string
+	for _, n := range needs {
+		m, offered, err := l.plan(ctx, g, repo, listed, n)
+		if err != nil {
+			return out, absent, err
+		}
+		if !offered {
+			absent = append(absent, n.ID)
+			continue
+		}
+		out = append(out, m)
+	}
+	return out, absent, nil
 }
 
 // Resolve finds the release to install for each need missing on disk.
 func (l *Libs) Resolve(ctx context.Context, needs []Need) ([]Missing, error) {
-	var out []Missing
-	var reg *Registry
+	var want []Need
 	for _, n := range needs {
-		if _, ok := l.Find(n); ok {
-			continue
+		if _, ok := l.Find(n); !ok {
+			want = append(want, n)
 		}
-		if reg == nil {
-			r, err := l.Registry(ctx)
-			if err != nil {
-				return nil, err
-			}
-			reg = &r
-		}
-		m, err := l.resolveOne(ctx, *reg, n)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, m)
+	}
+	if len(want) == 0 {
+		return nil, nil
+	}
+	out, absent, err := l.plans(ctx, want)
+	if err == nil && len(absent) > 0 {
+		err = fmt.Errorf("%w: %s", ErrNotFound, strings.Join(absent, ", "))
+	}
+	if err != nil {
+		return nil, err
 	}
 	return out, nil
 }
 
-func (l *Libs) resolveOne(ctx context.Context, reg Registry, n Need) (Missing, error) {
-	e, ok := reg.Find(n.ID)
-	if !ok || e.Kind != "library" || e.Status == "pulled" {
-		return Missing{}, fmt.Errorf("%w: %s", ErrNotFound, n.ID)
+// Newest resolves the newest release the repository offers within each need's range, installed
+// or not (the update check). A library the repository does not carry is left out.
+func (l *Libs) Newest(ctx context.Context, needs []Need) ([]Missing, error) {
+	if len(needs) == 0 {
+		return nil, nil
 	}
-	body, err := l.get(ctx, e.Source.Manifest, "")
-	if err != nil {
-		return Missing{}, err
-	}
-	sig, err := l.get(ctx, e.Source.Manifest+".sig", "")
-	if err != nil {
-		return Missing{}, err
-	}
-	if _, err := Verify(e.Keys, body, sig); err != nil {
-		return Missing{}, fmt.Errorf("%s owner manifest: %w", n.ID, err)
-	}
-	var om OwnerManifest
-	if err := json.Unmarshal(body, &om); err != nil || om.ID != n.ID {
-		return Missing{}, fmt.Errorf("%s: unreadable owner manifest", n.ID)
-	}
-	r, err := ParseRange(n.Range)
-	if err != nil {
-		return Missing{}, err
-	}
-	rel, _, ok := om.Best(r, e.Yanked, l.API)
-	if !ok {
-		return Missing{}, fmt.Errorf("%s: no release matches %s", n.ID, n.Range)
-	}
-	return Missing{Need: n, Release: rel, Entry: e}, nil
+	out, _, err := l.plans(ctx, needs)
+	return out, err
 }
 
-// Install downloads, verifies and unpacks one resolved library and records it in libs.lock.
+// Install fetches, verifies and installs one resolved library and records it in libs.lock. The
+// caller has asked the person, naming it, its size and its licence; that answer also lets a TF
+// library run with full access.
 func (l *Libs) Install(ctx context.Context, m Missing) (Found, error) {
-	data, err := l.get(ctx, m.Release.URL, m.Release.SHA256)
+	if m.plan == nil {
+		out, _, err := l.plans(ctx, []Need{m.Need})
+		if err != nil {
+			return Found{}, err
+		}
+		if len(out) == 0 {
+			return Found{}, fmt.Errorf("%w: %s", ErrNotFound, m.Need.ID)
+		}
+		m = out[0]
+	}
+	g, _, err := l.open(ctx)
 	if err != nil {
 		return Found{}, err
 	}
-	dir := filepath.Join(l.Home, "libs", m.Need.ID, m.Release.Version)
-	man, err := Unpack(data, dir)
-	if err != nil {
-		return Found{}, err
+	var approve gmcpkg.Approval
+	for _, c := range m.plan.Plan.Changes {
+		approve.Run = append(approve.Run, c.ID)
 	}
-	if man.ID != m.Need.ID || man.Version != m.Release.Version || man.Kind != "library" {
-		os.RemoveAll(dir)
-		return Found{}, fmt.Errorf("%s: package says %s %s (%s)", m.Need.ID, man.ID, man.Version, man.Kind)
+	if _, err := m.plan.Commit(approve); err != nil {
+		if !errors.Is(err, gmcpkg.ErrStale) {
+			return Found{}, fmt.Errorf("%s: %w", m.Need.ID, err)
+		}
+		m.plan = nil
+		return l.Install(ctx, m)
 	}
-	files, err := snapshot(dir, man.Files)
-	if err != nil {
-		return Found{}, err
+	ids := []string{LibNamespace + m.Need.ID}
+	for _, c := range m.plan.Plan.Changes {
+		if !slices.Contains(ids, c.ID) && strings.HasPrefix(c.ID, LibNamespace) {
+			ids = append(ids, c.ID)
+		}
 	}
 	lf, err := l.Lock()
 	if err != nil {
 		return Found{}, err
 	}
-	lf.Libs[m.Need.ID] = LockEntry{Version: m.Release.Version, SHA256: m.Release.SHA256, Source: m.Release.Source, Dir: dir, Installed: time.Now().UTC(), Files: files}
+	var found Found
+	for _, id := range ids {
+		if err := g.SetOption("", id, LibOption, json.RawMessage("true")); err != nil {
+			return Found{}, err
+		}
+		loaded, err := g.Load("", id)
+		if err != nil {
+			return Found{}, err
+		}
+		name := strings.TrimPrefix(id, LibNamespace)
+		if !loaded.RunsCode {
+			return Found{}, fmt.Errorf("%s may not run: %s", name, loaded.Why)
+		}
+		dir := filepath.Join(l.Home, "libs", name, loaded.Record.Version)
+		files, err := copyLibrary(loaded, dir)
+		if err != nil {
+			return Found{}, fmt.Errorf("%s: %w", name, err)
+		}
+		e := LockEntry{Version: loaded.Record.Version, SHA256: loaded.Record.Archive, Dir: dir, Installed: time.Now().UTC(), Files: files}
+		if o := loaded.Manifest.Origin; o != nil {
+			e.Source = SourceRef{Repo: o.Repo, Commit: o.Commit}
+		}
+		lf.Libs[name] = e
+		if name == m.Need.ID {
+			found = Found{ID: name, Version: e.Version, Dir: e.Dir}
+		}
+	}
 	if err := l.saveLock(lf); err != nil {
 		return Found{}, err
 	}
-	return Found{ID: m.Need.ID, Version: m.Release.Version, Dir: dir}, nil
+	return found, nil
 }
 
-func snapshot(dir string, files []WPKFile) ([]LockedFile, error) {
+// copyLibrary writes a verified release's files into dir, replacing what was there, and says
+// what it wrote.
+func copyLibrary(loaded gmcpkg.Loaded, dir string) ([]LockedFile, error) {
+	if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
+		return nil, err
+	}
+	tmp, err := os.MkdirTemp(filepath.Dir(dir), ".new-")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(tmp)
+	for _, f := range loaded.Manifest.Files {
+		from, err := os.OpenInRoot(loaded.Dir, filepath.FromSlash(f.Path))
+		if err != nil {
+			return nil, err
+		}
+		b, err := io.ReadAll(from)
+		from.Close()
+		if err != nil {
+			return nil, err
+		}
+		to := filepath.Join(tmp, filepath.FromSlash(f.Path))
+		if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
+			return nil, err
+		}
+		if err := os.WriteFile(to, b, 0o644); err != nil {
+			return nil, err
+		}
+	}
+	if err := os.Chmod(tmp, 0o755); err != nil {
+		return nil, err
+	}
+	if err := os.RemoveAll(dir); err != nil {
+		return nil, err
+	}
+	if err := os.Rename(tmp, dir); err != nil {
+		return nil, err
+	}
 	var out []LockedFile
-	for _, f := range files {
+	for _, f := range loaded.Manifest.Files {
 		st, err := os.Stat(filepath.Join(dir, filepath.FromSlash(f.Path)))
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, LockedFile{Path: f.Path, Size: st.Size(), ModTime: st.ModTime().UnixNano(), SHA256: f.SHA256})
+		out = append(out, LockedFile{Path: f.Path, Size: st.Size(), ModTime: st.ModTime().UnixNano(), SHA256: f.SHA})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
 	return out, nil
@@ -353,27 +507,6 @@ func (l *Libs) Check() ([]Problem, error) {
 	}
 	if changed {
 		l.saveLock(lf)
-	}
-	return out, nil
-}
-
-// Newest resolves the newest release the registry offers within each need's range, installed or
-// not (the update check). A library the registry does not carry is left out.
-func (l *Libs) Newest(ctx context.Context, needs []Need) ([]Missing, error) {
-	reg, err := l.Registry(ctx)
-	if err != nil {
-		return nil, err
-	}
-	var out []Missing
-	for _, n := range needs {
-		m, err := l.resolveOne(ctx, reg, n)
-		if errors.Is(err, ErrNotFound) {
-			continue
-		}
-		if err != nil {
-			return out, err
-		}
-		out = append(out, m)
 	}
 	return out, nil
 }

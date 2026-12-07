@@ -19,36 +19,6 @@ const mapSettings = `[
   {"key": "token", "type": "string", "secret": true, "label": "API token"}
 ]`
 
-// buildSettingsWPK packs a world package that declares settings.
-func buildSettingsWPK(t *testing.T, id, version, settings string) []byte {
-	t.Helper()
-	src := t.TempDir()
-	_ = os.WriteFile(filepath.Join(src, "init.lua"), []byte("x = 1"), 0o644)
-	data, _, err := pkg.Pack(src, pkg.WPKManifest{ID: id, Version: version, Kind: "world-package", Lang: "lua", Entry: "init.lua",
-		Settings: json.RawMessage(settings)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return data
-}
-
-// installSettingsWPK installs a .wpk that declares settings in each world (as the registry would).
-func installSettingsWPK(t *testing.T, m *Manager, id, settings string, worlds ...string) error {
-	t.Helper()
-	data := buildSettingsWPK(t, id, "1.0.0", settings)
-	wr := &wpkRelease{signer: "k1", rel: pkg.Release{Version: "1.0.0", URL: "https://x/" + id + ".wpk", SHA256: sumOf(data)}}
-	wr.entry.ID = id
-	for _, w := range worlds {
-		done, msg, gotErr := finish(t)
-		m.commitWPK(Request{World: w}, wr, data, done)
-		if *gotErr != nil {
-			return *gotErr
-		}
-		_ = msg
-	}
-	return nil
-}
-
 // addGlobalSettings puts a client-wide package that declares settings in the library.
 func addGlobalSettings(t *testing.T, m *Manager, id, settings string) {
 	t.Helper()
@@ -62,27 +32,6 @@ func addGlobalSettings(t *testing.T, m *Manager, id, settings string) {
 			return os.WriteFile(filepath.Join(d, "init.js"), []byte("x"), 0o644)
 		}}); err != nil {
 		t.Fatal(err)
-	}
-}
-
-func TestSettingsSchemaCheckedAtInstall(t *testing.T) {
-	m, _, _ := newTestManager(t, answer(true))
-	if err := installSettingsWPK(t, m, "generic-map", mapSettings, "W"); err != nil {
-		t.Fatal(err)
-	}
-	e, _ := m.Library().Entry("generic-map")
-	if v := e.Newest(); v == nil || len(v.Settings) != 4 || v.Settings[2].Default != "plain" {
-		t.Fatalf("schema not kept on the library version: %+v", e.Newest())
-	}
-	err := installSettingsWPK(t, m, "broken", `[{"key": "a", "type": "int", "default": "x"}]`, "W")
-	if err == nil || !strings.Contains(err.Error(), "settings.a") || !strings.Contains(err.Error(), "refused") {
-		t.Fatalf("bad schema: %v", err)
-	}
-	if _, ok := m.Library().Entry("broken"); ok {
-		t.Error("a package with a bad schema reached the library")
-	}
-	if _, ok := m.Get("W", "broken"); ok {
-		t.Error("a package with a bad schema was added to the world")
 	}
 }
 

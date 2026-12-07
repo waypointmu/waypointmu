@@ -61,6 +61,9 @@ func (m *Manager) World(name string) (string, bool) {
 
 // Pin keeps a package at a version: /package update leaves it alone ("" unpins).
 func (m *Manager) Pin(id, version string) (string, error) {
+	if IsStdID(id) {
+		return m.stdPin(id, version)
+	}
 	err := m.lib.Update(id, func(e *LibEntry) error {
 		if version != "" {
 			found := false
@@ -88,7 +91,7 @@ func (m *Manager) Pin(id, version string) (string, error) {
 
 // Versions lists a package's library versions, oldest first.
 func (m *Manager) Versions(id string) []LibVersion {
-	e, ok := m.lib.Entry(id)
+	e, ok := m.libEntry(id)
 	if !ok {
 		return nil
 	}
@@ -103,6 +106,9 @@ func (m *Manager) Versions(id string) []LibVersion {
 // Rollback switches world to the library version installed before the one it runs and pins the
 // package there. It needs that version still in the library (another world, or a pin, kept it).
 func (m *Manager) Rollback(world, id string) (string, error) {
+	if IsStdID(id) {
+		return m.stdRollback(id)
+	}
 	r, err := m.need(world, id)
 	if err != nil {
 		return "", err
@@ -179,6 +185,9 @@ func (m *Manager) UseVersion(world, id, key string) (string, error) {
 
 // GrantsOf are the grants a package holds in a world (its fs: grants; 06 "Permissions").
 func (m *Manager) GrantsOf(world, id string) ([]string, error) {
+	if IsStdID(id) {
+		return m.stdGrantsOf(world, id)
+	}
 	r, err := m.need(world, id)
 	if err != nil {
 		return nil, err

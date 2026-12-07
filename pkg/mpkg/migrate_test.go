@@ -184,7 +184,7 @@ func TestMigrateWorlds(t *testing.T) {
 	if lost := by["lost"]; lost.LibKey != "" {
 		t.Errorf("lost: %+v", lost)
 	}
-	if _, err := m.Enable("Achaea", "lost"); err == nil || !strings.Contains(err.Error(), "library copy is missing") {
+	if _, err := m.Enable("Achaea", "lost"); err == nil || !strings.Contains(err.Error(), "retired .wpk format") {
 		t.Errorf("lost enable: %v", err)
 	}
 	// the files: schema 2 index, the old one kept
@@ -208,7 +208,8 @@ func TestMigrateWorlds(t *testing.T) {
 	}
 	// the migrated world runs
 	m.Attach("Achaea", ft)
-	if ft.loaded["pack"] != 1 || ft.loaded["generic-map"] != 1 || ft.loaded["mine"] != 1 || ft.loaded["gone"] != 0 {
+	// (a package from a .wpk is kept and listed, and no longer runs)
+	if ft.loaded["pack"] != 1 || ft.loaded["generic-map"] != 0 || ft.loaded["mine"] != 1 || ft.loaded["gone"] != 0 {
 		t.Errorf("attach: %v", ft.loaded)
 	}
 

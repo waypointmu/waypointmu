@@ -27,6 +27,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/waypointmu/waypointmu/pkg"
 	"github.com/waypointmu/waypointmu/pkg/resolve"
 )
 
@@ -182,7 +183,7 @@ func (m *Manager) participants(world string) []resolve.Participant {
 // VerifiedModules), the other libraries, and lua_force_mudlet.
 func (m *Manager) RuntimeEnv(world string) resolve.Env {
 	env := resolve.Env{ABI: []string{resolve.MudletAPI}, Libs: map[string]string{}, Ours: map[string]resolve.Ours{}}
-	lf, err := m.libs().Lock()
+	lf, err := (&pkg.Libs{Home: m.o.DataDir}).Lock()
 	if err == nil {
 		for id, e := range lf.Libs {
 			env.Libs[id] = e.Version
@@ -223,7 +224,7 @@ func (m *Manager) RuntimeEnv(world string) resolve.Env {
 
 // CompatDir is the installed mudlet-compat library's folder ("" when it is not installed).
 func (m *Manager) CompatDir() string {
-	lf, err := m.libs().Lock()
+	lf, err := (&pkg.Libs{Home: m.o.DataDir}).Lock()
 	if err != nil {
 		return ""
 	}

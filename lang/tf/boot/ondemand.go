@@ -82,13 +82,13 @@ func (b *Boot) Offer(id, why string, done func(result string)) {
 	}
 	b.Lookup(id, func(m pkg.Missing, err error) {
 		if err != nil {
-			b.h.Echo("% Cannot reach the library registry (" + err.Error() + "); " + id + " is offered again when it is needed.")
+			b.h.Echo("% Cannot reach the library repository (" + err.Error() + "); " + id + " is offered again when it is needed.")
 			b.cfg.Diag.Warnf("lib", "", "offering %s: %v", id, err)
 			finish(OfferOffline)
 			return
 		}
 		b.setLib(id, func(l *ledger.Lib) { l.LastOffered = b.cfg.Now().Unix() })
-		details := append(Describe(m), "It is checked against the WaypointMU registry's signature and its sha256 before it is installed in the shared library folder.")
+		details := append(Describe(m), "It is checked against the repository's signatures before it is installed in the shared library folder.")
 		b.ask(Question{Title: "Library", Text: why + " Download " + id + " now?", Details: details, Default: true}, func(yes bool) {
 			if !yes {
 				rng := ""

@@ -1,0 +1,522 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package mpkg
+
+// Installing and updating the standard's packages: the manager prepares a plan off the loop,
+// the player is asked with the same dialog or text prompt as for any package, and the plan is
+// committed with exactly what they agreed to.
+//
+// The waypointmu/* namespace is reserved: such a package is taken only when it is certified
+// under the configured root, by its repository or by its own signature. This matters most for
+// the replacement of a package in a retired format, which inherits the old one's grants,
+// settings and data: only a certified repository may supply it.
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/waypointmu/gmcpkg"
+	"github.com/waypointmu/waypointmu/perm"
+	"github.com/waypointmu/waypointmu/pkg"
+)
+
+// reservedNamespace is the namespace only the configured root vouches for.
+const reservedNamespace = "waypointmu/"
+
+type stdPlan struct {
+	p         *gmcpkg.Pending
+	main      gmcpkg.Change
+	developer bool
+}
+
+func (m *Manager) connectRepository(ctx context.Context) error {
+	err := (&pkg.Libs{Home: m.o.DataDir, HTTP: m.o.Std.HTTP}).Connect(ctx)
+	if errors.Is(err, pkg.ErrNoRepository) {
+		return nil
+	}
+	return err
+}
+
+// certifiedSource reports whether a source's repository is certified under the configured root.
+func certifiedSource(ctx context.Context, g *gmcpkg.Manager, name string) bool {
+	sources, err := g.Sources()
+	if err != nil || name == "" {
+		return false
+	}
+	for _, s := range sources {
+		if s.Name == name {
+			if s.Unverified {
+				return false
+			}
+			info, err := g.InspectSource(ctx, s.Location)
+			return err == nil && info.Certified
+		}
+	}
+	return false
+}
+
+// checkReserved refuses a plan that would put in place a waypointmu/* package nothing the
+// configured root vouches for.
+func checkReserved(ctx context.Context, g *gmcpkg.Manager, p *gmcpkg.Pending) error {
+	for _, c := range p.Plan.Changes {
+		if c.Action == gmcpkg.ActionRefused || !strings.HasPrefix(c.ID, reservedNamespace) {
+			continue
+		}
+		ok := certifiedSource(ctx, g, c.Source)
+		if c.Source == "" {
+			ok = c.Trust == gmcpkg.Sole // an opened file the root's key signed
+		}
+		if c.Replaces != "" {
+			ok = certifiedSource(ctx, g, c.Source)
+			if c.Source == "" { // already installed: it must have come from a certified listing
+				r, err := g.Get("", c.ID)
+				ok = err == nil && r.Listed
+			}
+		}
+		if !ok {
+			return fmt.Errorf("%s is refused: the waypointmu/ names are reserved for packages certified by the root this client trusts", c.ID)
+		}
+	}
+	return nil
+}
+
+// stdPrepare plans an install by name, file or address. It blocks: call it off the loop.
+func (m *Manager) stdPrepare(ctx context.Context, arg string) (stdPlan, error) {
+	var out stdPlan
+	g, err := m.Std()
+	if err != nil {
+		return out, err
+	}
+	ov, err := g.Overview()
+	if err != nil {
+		return out, err
+	}
+	if IsStdFile(arg) || isURL(arg) {
+		if out.p, err = g.PrepareFiles(ctx, gmcpkg.FileRequest{Paths: []string{arg}, NoActivate: true}); err != nil {
+			return out, err
+		}
+		// developer mode runs what nothing vouches for, after saying so
+		if ov.Developer && slices.ContainsFunc(out.p.Plan.Changes, func(c gmcpkg.Change) bool {
+			return c.HasCode && !c.Trust.RunsCode() && !c.CanTrustFile
+		}) {
+			out.developer = true
+			if out.p, err = g.PrepareFiles(ctx, gmcpkg.FileRequest{Paths: []string{arg}, NoActivate: true, Unverified: true}); err != nil {
+				return out, err
+			}
+		}
+	} else {
+		if err := m.connectRepository(ctx); err != nil {
+			return out, err
+		}
+		if out.p, err = g.PrepareInstall(ctx, gmcpkg.Request{ID: arg, NoActivate: true}); err != nil {
+			return out, err
+		}
+	}
+	return out, checkReserved(ctx, g, out.p)
+}
+
+// stdInstall installs a package by name, file or address, asking first.
+func (m *Manager) stdInstall(q Request, arg string, done Done) {
+	if !isURL(arg) && IsStdFile(arg) {
+		abs, err := filepath.Abs(arg)
+		if err != nil {
+			done.call("", err)
+			return
+		}
+		arg = abs
+	}
+	key := "\x00std\x00" + arg
+	if m.busy[key] {
+		done.call("", fmt.Errorf("%s is still being installed", arg))
+		return
+	}
+	m.busy[key] = true
+	finish := Done(func(msg string, err error) {
+		delete(m.busy, key)
+		done.call(msg, err)
+	})
+	run(m, func(ctx context.Context) (stdPlan, error) { return m.stdPrepare(ctx, arg) }, func(p stdPlan, err error) {
+		if err != nil {
+			finish("", fmt.Errorf("%s: %w", arg, err))
+			return
+		}
+		from := ""
+		if IsStdFile(arg) || isURL(arg) {
+			from = arg
+		}
+		m.stdAsk(q, p, from, finish)
+	})
+}
+
+// stdAsk shows a plan and commits it on yes.
+func (m *Manager) stdAsk(q Request, plan stdPlan, from string, done Done) {
+	changes := plan.p.Plan.Changes
+	if !plan.p.Plan.Installable() {
+		for _, c := range changes {
+			if c.Action == gmcpkg.ActionRefused {
+				done.call("", errors.New(nz(c.File, c.ID)+": "+c.Error))
+				return
+			}
+		}
+		// nothing to change: it is installed already
+		id := nz(q.Arg, from)
+		if r, ok := m.stdGet("", id); ok && !q.LibraryOnly && q.World != "" && r.Kind == "world" && !r.ClientWide {
+			done.call(m.stdEnable(q.World, id))
+			return
+		}
+		done.call("% "+id+" is installed already; there is nothing to change.", nil)
+		return
+	}
+	i := slices.IndexFunc(changes, func(c gmcpkg.Change) bool { return !c.Dependency && c.Action != gmcpkg.ActionRefused })
+	if i < 0 {
+		i = len(changes) - 1
+	}
+	main := changes[i]
+	con := m.stdConsentText(q, plan, main, from)
+	m.askerFor(q.Asker).Confirm(con, func(yes bool) {
+		if !yes {
+			done.call("", fmt.Errorf("not installed: %s was declined", main.ID))
+			return
+		}
+		m.stdCommit(q, plan, main, from, done)
+	})
+}
+
+// stdConsentText is the question for a plan, from the manager's own reading of the packages.
+func (m *Manager) stdConsentText(q Request, plan stdPlan, main gmcpkg.Change, from string) Consent {
+	verb := "Install"
+	switch main.Action {
+	case gmcpkg.ActionUpdate:
+		verb = "Update"
+	case gmcpkg.ActionOlder:
+		verb = "Go back to an older"
+	}
+	where := q.where()
+	clientOnly := main.Kind == "extension"
+	switch {
+	case clientOnly:
+		where = "your library (it runs client-wide: switch it on after)"
+	case main.Kind != "world":
+		where = "your library"
+	}
+	if q.upgrade() {
+		where = "every world that has it"
+	}
+	c := Consent{World: q.World, Kind: KindStd, Name: main.ID, Source: nz(from, main.Source), Size: int64(main.Download),
+		Title: fmt.Sprintf("%s %q %s (%s) in %s?", verb, nz(main.Title, main.ID), main.Version, main.ID, where)}
+	add := func(format string, a ...any) { c.Lines = append(c.Lines, fmt.Sprintf(format, a...)) }
+	if from != "" {
+		add("From: %s", from)
+	} else if main.Source != "" {
+		add("From the repository %s", main.Source)
+	}
+	if main.Replaces != "" {
+		add("Replaces the retired-format package; your choices, settings, data and the permissions it also asks for move over")
+	}
+	if main.From != "" {
+		add("Replaces version %s", main.From)
+	}
+	if main.Description != "" {
+		add("%s", firstLine(main.Description))
+	}
+	if main.Publisher != "" {
+		add("Publisher: %s", main.Publisher)
+	}
+	if main.Signer != "" {
+		add("Signed with key %.16s (%s)", main.Signer, main.Trust)
+	} else {
+		add("Not signed (%s)", main.Trust)
+	}
+	if main.License != "" {
+		add("Licence: %s", main.License)
+	}
+	var warn []string
+	for _, x := range plan.p.Plan.Changes {
+		if x.Dependency {
+			add("Also installs %s %s", x.ID, x.Version)
+		}
+		for _, ask := range x.Permissions {
+			how := "asked when it is first used"
+			switch {
+			case ask.Granted:
+				how = "already allowed"
+			case ask.Name == "send" || ask.Name == "lines":
+				how = "allowed by installing"
+			}
+			add("May ask to %s (%s): %s", engineWording(ask.Name), how, ask.Reason)
+		}
+		switch {
+		case x.NeedsRun:
+			warn = append(warn, x.ID+" runs with FULL access to this computer, in every world: it is not sandboxed.")
+		case x.CanTrustFile:
+			warn = append(warn, "Nobody you trust vouches for "+x.ID+": saying yes trusts its author's key for it, and runs its code.")
+			if x.OldSigner != "" {
+				warn = append(warn, "ITS AUTHOR KEY CHANGED since you last trusted it.")
+			}
+		case x.HasCode && !x.Trust.RunsCode():
+			warn = append(warn, x.ID+" is installed but its code will NOT run: nothing vouches for it.")
+		}
+	}
+	if plan.developer {
+		warn = append(warn, "Developer mode: this file is not checked at all.")
+	}
+	for _, w := range plan.p.Plan.Warnings {
+		add("Note: %s", w)
+	}
+	c.Warn = strings.Join(warn, " ")
+	return c
+}
+
+func engineWording(name string) string {
+	return perm.Wording(engineCap(name))
+}
+
+// stdCommit puts an agreed plan in place, switches the package on where it was asked for, and
+// puts the old version back if the new one does not start.
+func (m *Manager) stdCommit(q Request, plan stdPlan, main gmcpkg.Change, from string, done Done) {
+	g, err := m.Std()
+	if err != nil {
+		done.call("", err)
+		return
+	}
+	approve := gmcpkg.Approval{Grant: map[string][]string{}}
+	for _, c := range plan.p.Plan.Changes {
+		if c.NeedsRun {
+			approve.Run = append(approve.Run, c.ID)
+		}
+		if c.CanTrustFile {
+			approve.TrustFile = append(approve.TrustFile, c.ID)
+		}
+		for _, ask := range c.Permissions {
+			if ask.Name == "send" || ask.Name == "lines" {
+				approve.Grant[c.ID] = append(approve.Grant[c.ID], ask.Name)
+			}
+		}
+	}
+	// what the person chose before, which an update would otherwise set again
+	old, had := m.stdGet("", main.ID)
+	running := map[string][]string{}
+	for _, c := range plan.p.Plan.Changes {
+		running[c.ID] = m.stdStopAll(c.ID, false)
+	}
+	restart := func() []error {
+		var errs []error
+		for id, worlds := range running {
+			for _, w := range worlds {
+				if err := m.stdStart(w, id, nil); err != nil {
+					errs = append(errs, fmt.Errorf("%s: %w", id, err))
+				}
+			}
+		}
+		return errs
+	}
+	installed, err := plan.p.Commit(approve)
+	m.stdChanged()
+	if err != nil {
+		restart()
+		done.call("", fmt.Errorf("%s was not installed: %w", main.ID, err))
+		return
+	}
+	for _, r := range installed {
+		if loaded, err := g.Load(r.World, r.ID); err == nil && len(loaded.Manifest.Scopes) > 0 {
+			_ = m.stdSetOption(r.ID, "scopes", loaded.Manifest.Scopes)
+		}
+		switch {
+		case r.ID == main.ID && main.Replaces != "":
+		case r.ID == main.ID && from != "":
+			_ = m.stdSetOption(r.ID, "from", from)
+		case r.ID == main.ID:
+			_ = m.stdSetOption(r.ID, "from", nil)
+		}
+		// a package that may be used either way starts out as a world package
+		if r.ClientWide && r.Kind != "extension" && !(had && old.ID == r.ID && old.ClientWide) {
+			_ = g.SetClientWide(r.ID, false)
+			m.stdChanged()
+		}
+	}
+	now, ok := m.stdGet("", main.ID)
+	if !ok {
+		done.call("", fmt.Errorf("%s was not installed", main.ID))
+		return
+	}
+	msg := fmt.Sprintf("%% Installed %s %s.", now.ID, now.Version)
+	errs := restart()
+	if len(errs) > 0 && had && now.Previous != nil {
+		m.stdStopAll(main.ID, false)
+		if _, err := g.Revert("", main.ID, false); err == nil {
+			m.stdChanged()
+			restart()
+			m.libraryChanged()
+			done.call("", fmt.Errorf("the new %s did not start (%w); the installed version was put back", main.ID, errors.Join(errs...)))
+			return
+		}
+	}
+	m.libraryChanged()
+	switch {
+	case q.upgrade() || main.Replaces != "":
+	case now.Kind == "extension":
+		msg += fmt.Sprintf(" It runs client-wide: /package -g -e %s switches it on.", now.ID)
+	case now.Kind == "world" && !q.LibraryOnly && q.World != "":
+		// the world's choice first, so that a runtime that starts now loads it once
+		if err := m.stdChoose(now.ID, q.World, yes(), ""); err != nil {
+			done.call(msg, err)
+			return
+		}
+		m.libraryChanged()
+		if err := m.stdStart(q.World, now.ID, nil); err != nil {
+			done.call(msg+" It is active in "+q.World+", but: "+err.Error()+".", nil)
+			return
+		}
+		msg += " It is active in " + q.World + "."
+	default:
+		msg += " It is in your library."
+	}
+	done.call(msg, errors.Join(errs...))
+}
+
+// stdUpdate brings a package up to date from where it came.
+func (m *Manager) stdUpdate(world, id string, done Done) {
+	g, r, err := m.stdNeed(id)
+	if err != nil {
+		done.call("", err)
+		return
+	}
+	if r.Linked != "" {
+		done.call(m.stdReload(world, id))
+		return
+	}
+	if r.Pinned {
+		done.call(fmt.Sprintf("%% %s is pinned to %s; /package pin %s off lets it update.", id, r.Version, id), nil)
+		return
+	}
+	from := stdOption[string](r, "from")
+	q := Request{World: world, Origin: "update", Arg: id}
+	run(m, func(ctx context.Context) (stdPlan, error) {
+		var out stdPlan
+		var err error
+		if from != "" {
+			return m.stdPrepare(ctx, from)
+		}
+		if err := m.connectRepository(ctx); err != nil {
+			return out, err
+		}
+		if out.p, err = g.PrepareUpdate(ctx, "", id); err != nil {
+			return out, err
+		}
+		return out, checkReserved(ctx, g, out.p)
+	}, func(p stdPlan, err error) {
+		if err != nil {
+			done.call("", fmt.Errorf("%s: %w", id, err))
+			return
+		}
+		if len(p.p.Plan.Changes) == 0 {
+			done.call(fmt.Sprintf("%% %s %s is the newest.", id, r.Version), nil)
+			return
+		}
+		m.stdAsk(q, p, from, done)
+	})
+}
+
+// ---------------------------------------------------------------- the retired formats
+
+// retiredNote says what to do about a package installed from a .wpk or .gnpk.
+func retiredNote(id string) string {
+	return fmt.Sprintf("%s was installed in the retired .wpk format and no longer runs; /package update %s installs its .mudcpk replacement, keeping your choices, settings and data", id, id)
+}
+
+// retired reports whether a record of the earlier library came from a .wpk or .gnpk.
+func (m *Manager) retired(r Record) bool {
+	if r.Kind != KindWPK {
+		return false
+	}
+	if r.Origin == OriginRegistry {
+		return true
+	}
+	e, ok := m.lib.Entry(r.Name)
+	if !ok {
+		return false
+	}
+	v := e.Version(r.LibKey)
+	return v != nil && v.Origin == OriginRegistry
+}
+
+// replaceRetired installs the replacement of a package in a retired format. The earlier data
+// is first copied into the standard's folder (nothing of it is changed or removed), then the
+// replacement takes over the copy's choices, settings, data, grants and pin. The earlier entry
+// is only marked as replaced, so that it is no longer listed.
+func (m *Manager) replaceRetired(world, name string, done Done) {
+	e, ok := m.lib.Entry(name)
+	if !ok {
+		done.call("", fmt.Errorf("no package %q in your library", name))
+		return
+	}
+	g, err := m.Std()
+	if err != nil {
+		done.call("", err)
+		return
+	}
+	if _, err := m.migrate(false); err != nil {
+		done.call("", fmt.Errorf("%s: copying the earlier data: %w", e.ID, err))
+		return
+	}
+	old := gmcpkg.HostID(gmcpkg.FormatWPK, e.ID)
+	id := gmcpkg.ReplacementID(e.ID)
+	run(m, func(ctx context.Context) (stdPlan, error) {
+		var out stdPlan
+		var err error
+		if err := m.connectRepository(ctx); err != nil {
+			return out, err
+		}
+		if out.p, err = g.PrepareUpdate(ctx, "", old); err != nil {
+			return out, err
+		}
+		if !slices.ContainsFunc(out.p.Plan.Changes, func(c gmcpkg.Change) bool { return c.ID == id && c.Replaces == old }) {
+			return out, fmt.Errorf("no replacement %s could be planned", id)
+		}
+		return out, checkReserved(ctx, g, out.p)
+	}, func(p stdPlan, err error) {
+		if err != nil {
+			done.call("", fmt.Errorf("%s: %w", e.ID, err))
+			return
+		}
+		// a replacement is asked about however little the plan changes
+		i := slices.IndexFunc(p.p.Plan.Changes, func(c gmcpkg.Change) bool { return c.ID == id })
+		main := p.p.Plan.Changes[i]
+		q := Request{World: world, Origin: "update", Arg: id}
+		m.askerFor(nil).Confirm(m.stdConsentText(q, p, main, ""), func(yes bool) {
+			if !yes {
+				done.call("", fmt.Errorf("not replaced: %s was declined", e.ID))
+				return
+			}
+			m.stdCommit(q, p, main, "", func(msg string, err error) {
+				if err != nil {
+					done.call(msg, err)
+					return
+				}
+				if err := m.lib.Update(e.ID, func(x *LibEntry) error { x.ReplacedBy = id; return nil }); err != nil {
+					done.call(msg, err)
+					return
+				}
+				m.libraryChanged()
+				for _, w := range m.activeStdWorlds(id) {
+					if _, attached := m.loaded[SafeWorld(w)]; attached || w == world {
+						_ = m.stdStart(w, id, nil)
+					}
+				}
+				done.call(fmt.Sprintf("%% %s is replaced by %s, with your choices, settings and data.", e.ID, id), nil)
+			})
+		})
+	})
+}
+
+func (m *Manager) activeStdWorlds(id string) []string {
+	r, ok := m.stdGet("", id)
+	if !ok {
+		return nil
+	}
+	return m.stdActiveIn(r)
+}

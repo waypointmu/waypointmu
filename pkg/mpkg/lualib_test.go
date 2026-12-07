@@ -28,7 +28,7 @@ func (f *fakeLibs) Lookup(id string, done func(pkg.Missing, error)) {
 		done(pkg.Missing{}, errors.New("offline"))
 		return
 	}
-	done(pkg.Missing{Need: pkg.Need{ID: id}, Release: pkg.Release{Version: "5.1.2", Size: 289 << 10, Licence: "GPL-2.0", URL: "https://example/mudlet-lua.wpk"}}, nil)
+	done(pkg.Missing{Need: pkg.Need{ID: id}, Release: pkg.Release{Version: "5.1.2", Size: 289 << 10, Licence: "GPL-2.0", URL: "https://example/repo"}}, nil)
 }
 func (f *fakeLibs) Fetch(m pkg.Missing, done func(pkg.Found, error)) {
 	f.fetched = append(f.fetched, m.Need.ID)

@@ -327,6 +327,14 @@ func (m *Manager) save(world string) error {
 // DataDir is a package's per-world data folder, <data>/packages/<world>/data/<id>/ (25 1.3): for
 // an installed Mudlet package, the writes of the view its scripts see as /profile/<name>/ (1.4).
 func (m *Manager) DataDir(world, id string) string {
+	if IsStdID(id) {
+		if g, err := m.Std(); err == nil {
+			if st, err := g.Storage(world, id); err == nil {
+				return st.Dir
+			}
+		}
+		return ""
+	}
 	return filepath.Join(m.o.DataDir, "packages", SafeWorld(world), "data", id)
 }
 

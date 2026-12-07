@@ -19,7 +19,6 @@ import (
 	"github.com/waypointmu/waypointmu/core"
 	"github.com/waypointmu/waypointmu/fetch"
 	"github.com/waypointmu/waypointmu/perm"
-	"github.com/waypointmu/waypointmu/pkg"
 	"github.com/waypointmu/waypointmu/pkg/resolve"
 )
 
@@ -100,14 +99,12 @@ type Options struct {
 	// which Lua library it runs on and fetches Mudlet's with consent; EnsureLua offers it when a
 	// world needs it. nil: not asked; every Mudlet package runs on Mudlet's library when present.
 	Libraries Libraries
-	// Host is the client's profile for package.xml packages (pkg.Host, 3.3.3, 3.3.4): the languages
-	// it runs, its tokens, edition, API and features. Its Library check is set by the Manager from
-	// the installed libraries (m.host). Empty, no package.xml entry runs.
-	Host pkg.Host
-	// Registry: the WaypointMU registry for .wpk packages (defaults: pkg's).
-	RegistryURL  string
-	RegistryKeys []pkg.Key
-	API          int
+	// Global is the client's own Lua runtime (world ""), where client-wide Lua packages run.
+	Global func() Target
+	// TF runs the TF of a package of the standard (lang/tf.PackageRunner).
+	TF TFRunner
+	// Std configures the packages of the gmcpkg standard (std.go).
+	Std StdOptions
 	// RepoIndexURL and RepoFileURL override Mudlet's repository (tests).
 	RepoIndexURL string
 	RepoFileURL  string
@@ -158,6 +155,10 @@ type Manager struct {
 
 	// locks are the worlds' runtime resolutions (runtime.go).
 	locks map[string]*resolve.Lock
+
+	std       stdState          // std.go
+	stdLoaded map[string]string // world\x00id -> the language it runs in (std_run.go)
+	stdFailed map[string]error
 }
 
 // NewManager makes a Manager.
@@ -167,8 +168,12 @@ func NewManager(o Options) *Manager {
 	}
 	return &Manager{o: o, idx: map[string]*worldIndex{}, loaded: map[string]map[string]bool{}, repo: map[string]*repoCache{},
 		busy: map[string]bool{}, lib: OpenLibrary(o.DataDir), acts: OpenActivations(o.DataDir),
-		failed: map[ActivationKey]error{}, verified: map[string]error{}, shared: &sharedSnapshot{}}
+		failed: map[ActivationKey]error{}, verified: map[string]error{}, shared: &sharedSnapshot{},
+		stdLoaded: map[string]string{}, stdFailed: map[string]error{}}
 }
+
+// DataFolder is the client's data folder.
+func (m *Manager) DataFolder() string { return m.o.DataDir }
 
 // Library is the manager's library (library.json).
 func (m *Manager) Library() *Library { return m.lib }
@@ -215,13 +220,29 @@ func run[T any](m *Manager, work func(ctx context.Context) (T, error), done func
 func (m *Manager) List(world string) []Record {
 	var out []Record
 	for _, r := range m.index(world).Packages {
+		if r.Kind == KindWPK && m.replaced(r.Name) {
+			continue
+		}
 		out = append(out, *r)
 	}
-	return out
+	return append(out, m.stdList(world)...)
+}
+
+// replaced reports whether an entry of the earlier library was taken over by a package of the
+// standard.
+func (m *Manager) replaced(id string) bool {
+	e, ok := m.lib.Entry(id)
+	return ok && e.ReplacedBy != ""
 }
 
 // Get returns one of a world's packages.
 func (m *Manager) Get(world, name string) (Record, bool) {
+	if IsStdID(name) {
+		if r, ok := m.stdGet(world, name); ok && stdListed(r, world) {
+			return m.stdRecord(r, world), true
+		}
+		return Record{}, false
+	}
 	if r := m.index(world).find(name); r != nil {
 		return *r, true
 	}
@@ -305,6 +326,7 @@ func (m *Manager) Attach(world string, t Target) {
 		m.forgetKind(world, false)
 	}
 	m.applyAutoAdd(world, m.gameType(world))
+	defer m.stdAttach(world, t)
 	list := m.index(world).Packages
 	// the world's resolution (16 2.6): Lua packages in its load order; one that cannot join it
 	// (a conflict, our module missing, a dependency) waits with the reason (ActivationState)
@@ -356,7 +378,14 @@ func isJSTarget(t Target) bool {
 }
 
 // Detach forgets what was loaded into a world's runtime (it stopped).
-func (m *Manager) Detach(world string) { delete(m.loaded, SafeWorld(world)) }
+func (m *Manager) Detach(world string) {
+	delete(m.loaded, SafeWorld(world))
+	for k := range m.stdLoaded {
+		if w, _, _ := strings.Cut(k, "\x00"); w == world {
+			delete(m.stdLoaded, k)
+		}
+	}
+}
 
 // load runs an installed package in t.
 func (m *Manager) load(world string, t Target, r Record, install bool) error {
@@ -384,6 +413,9 @@ func (m *Manager) load1(world string, t Target, r Record, install bool) error {
 	}
 	if m.suspended(r.Name) {
 		return fmt.Errorf("%s is suspended everywhere; /package resume %s", r.Name, r.Name)
+	}
+	if m.retired(r) {
+		return errors.New(retiredNote(r.Name))
 	}
 	if err := m.verify(r); err != nil {
 		return err
@@ -477,6 +509,13 @@ func (m *Manager) Install(q Request, done Done) {
 	}
 	arg = expandHome(arg)
 	switch {
+	case IsStdFile(arg):
+		m.stdInstall(q, arg, done)
+	case isRetiredFile(arg):
+		done.call("", fmt.Errorf("%s: the .wpk and .gnpk formats are retired; get the package as a .mudcpk", arg))
+	case IsStdID(arg) && !fileExists(arg) && !IsArchiveName(strings.ToLower(arg)):
+		q.Arg = arg
+		m.stdInstall(q, arg, done)
 	case isURL(arg):
 		m.installURL(q, arg, done)
 	case fileExists(arg):
@@ -484,6 +523,11 @@ func (m *Manager) Install(q Request, done Done) {
 	default:
 		m.installByName(q, arg, done)
 	}
+}
+
+func isRetiredFile(s string) bool {
+	l := strings.ToLower(s)
+	return strings.HasSuffix(l, ".wpk") || strings.HasSuffix(l, ".gnpk")
 }
 
 func isURL(s string) bool {
@@ -565,29 +609,20 @@ func (m *Manager) download(u, sum string, done func([]byte, error)) {
 	}, done)
 }
 
+// installByName installs a bare name from Mudlet's repository (the standard's packages are
+// named namespace/name).
 func (m *Manager) installByName(q Request, name string, done Done) {
-	// the WaypointMU registry first (signed), then Mudlet's repository
-	m.resolveRegistry(q.World, name, func(rel *wpkRelease, err error) {
-		if err == nil && rel != nil {
-			m.installRelease(q, rel, done)
+	m.RepoIndex(q.World, false, func(ix *RepoIndex, rerr error) {
+		if rerr != nil {
+			done.call("", fmt.Errorf("%q is not a file, and Mudlet's repository could not be read: %v", name, rerr))
 			return
 		}
-		m.RepoIndex(q.World, false, func(ix *RepoIndex, rerr error) {
-			if rerr != nil {
-				if err != nil {
-					done.call("", fmt.Errorf("%q is not a file, and the repositories could not be read: %v; %v", name, err, rerr))
-				} else {
-					done.call("", fmt.Errorf("%q is not a file, and Mudlet's repository could not be read: %v", name, rerr))
-				}
-				return
-			}
-			e, ok := ix.Find(name)
-			if !ok {
-				done.call("", fmt.Errorf("no package %q: not a file, not in the WaypointMU registry, not in Mudlet's repository (/mudletrepo search %s)", name, name))
-				return
-			}
-			m.installRepoEntry(q, e, done)
-		})
+		e, ok := ix.Find(name)
+		if !ok {
+			done.call("", fmt.Errorf("no package %q: not a file and not in Mudlet's repository (/mudletrepo search %s); other packages are named namespace/name (/package search %s)", name, name, name))
+			return
+		}
+		m.installRepoEntry(q, e, done)
 	})
 }
 
@@ -605,12 +640,8 @@ func (m *Manager) installRepoEntry(q Request, e RepoEntry, done Done) {
 	})
 }
 
-// installBlob decides by content: a package (.gnpk, .wpk or zstd), or a Mudlet package.
+// installBlob installs a downloaded or opened Mudlet package.
 func (m *Manager) installBlob(q Request, source string, b blob, done Done) {
-	if pkg.IsPackageName(b.name) || isZstd(b.data) {
-		m.installWPKBlob(q, source, b, done)
-		return
-	}
 	run(m, func(context.Context) (*Archive, error) { return ReadArchive(b.name, b.data) }, func(a *Archive, err error) {
 		if err != nil {
 			done.call("", fmt.Errorf("%s: %w", b.name, err))
@@ -618,10 +649,6 @@ func (m *Manager) installBlob(q Request, source string, b blob, done Done) {
 		}
 		m.installArchive(q, source, b, a, done)
 	})
-}
-
-func isZstd(b []byte) bool {
-	return len(b) >= 4 && b[0] == 0x28 && b[1] == 0xb5 && b[2] == 0x2f && b[3] == 0xfd
 }
 
 // describe lists what a Mudlet package holds, for the consent prompt and /package info.
@@ -1035,6 +1062,9 @@ func (m *Manager) SetPriority(world, name string, p int) error {
 
 // Enable runs a disabled package again (its scripts run again, as in Mudlet).
 func (m *Manager) Enable(world, name string) (string, error) {
+	if IsStdID(name) {
+		return m.stdEnable(world, name)
+	}
 	r, err := m.need(world, name)
 	if err != nil {
 		return "", err
@@ -1068,6 +1098,9 @@ func (m *Manager) Enable(world, name string) (string, error) {
 
 // Disable removes everything a package made and keeps it installed.
 func (m *Manager) Disable(world, name string) (string, error) {
+	if IsStdID(name) {
+		return m.stdDisable(world, name)
+	}
 	r, err := m.need(world, name)
 	if err != nil {
 		return "", err
@@ -1085,6 +1118,9 @@ func (m *Manager) Disable(world, name string) (string, error) {
 
 // Reload unloads a package and runs it again from its files (a linked package's edits).
 func (m *Manager) Reload(world, name string) (string, error) {
+	if IsStdID(name) {
+		return m.stdReload(world, name)
+	}
 	r, err := m.need(world, name)
 	if err != nil {
 		return "", err
@@ -1113,6 +1149,10 @@ func (m *Manager) Reload(world, name string) (string, error) {
 // Uninstall raises the package's uninstall events, removes everything it made and, for an
 // installed (not linked) package, its folder.
 func (m *Manager) Uninstall(world, name string, done Done) {
+	if IsStdID(name) {
+		m.stdRemoveHere(world, name, done)
+		return
+	}
 	r, err := m.need(world, name)
 	if err != nil {
 		done.call("", err)
@@ -1197,6 +1237,9 @@ func (m *Manager) Owned(world, name string) map[string]int {
 // Grant gives a package a file capability beyond its own folder (fs:read:<path> or
 // fs:write:<path>, a path under /profile).
 func (m *Manager) Grant(world, name, capability string) (string, error) {
+	if IsStdID(name) {
+		return m.stdGrant(world, name, capability, true)
+	}
 	r, err := m.need(world, name)
 	if err != nil {
 		return "", err
@@ -1217,6 +1260,9 @@ func (m *Manager) Grant(world, name, capability string) (string, error) {
 
 // Revoke takes a grant back.
 func (m *Manager) Revoke(world, name, capability string) (string, error) {
+	if IsStdID(name) {
+		return m.stdGrant(world, name, capability, false)
+	}
 	r, err := m.need(world, name)
 	if err != nil {
 		return "", err
@@ -1264,6 +1310,10 @@ func (m *Manager) Access(world, name, p string, write bool) error {
 // file installs from their file when it changed, linked packages reloaded.
 func (m *Manager) Update(world, name string, done Done) {
 	var recs []Record
+	if IsStdID(name) {
+		m.stdUpdate(world, name, done)
+		return
+	}
 	if name != "" {
 		r, err := m.need(world, name)
 		if err != nil {
@@ -1295,6 +1345,14 @@ func (m *Manager) Update(world, name string, done Done) {
 
 func (m *Manager) updateOne(world string, r Record, done Done) {
 	q := Request{World: world, Origin: "update", Arg: r.Source}
+	if r.Kind == KindStd {
+		m.stdUpdate(world, r.Name, done)
+		return
+	}
+	if m.retired(r) {
+		m.replaceRetired(world, r.Name, done)
+		return
+	}
 	if e, ok := m.lib.Entry(r.Name); ok && e.Pinned != "" && !r.Linked {
 		done(fmt.Sprintf("%% %s is pinned to %s; /package pin %s off lets it update.", r.Name, e.Pinned, r.Name), nil)
 		return
@@ -1303,8 +1361,6 @@ func (m *Manager) updateOne(world string, r Record, done Done) {
 	case r.Linked:
 		msg, err := m.Reload(world, r.Name)
 		done(msg, err)
-	case r.Kind == KindWPK:
-		m.updateWPK(world, r, done)
 	case r.Origin == OriginRepo:
 		m.RepoIndex(world, true, func(ix *RepoIndex, err error) {
 			if err != nil {
