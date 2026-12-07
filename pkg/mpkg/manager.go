@@ -83,6 +83,9 @@ type Options struct {
 	// JS is a world's JavaScript runtime (lang/js: Runtimes.PackageTarget), which runs the .wpk
 	// packages whose lang is js; Target runs the Lua ones. nil: those packages wait for JavaScript.
 	JS func(world string) Target
+	// Perms is the client's permission manager, which asks a package's first-use permissions
+	// ("input") in the client's own prompt. Nil: they are never asked, so never given.
+	Perms func() *perm.Manager
 	// Asker asks for consent; nil: the text prompt of Commands (/package yes, /package no).
 	Asker Asker
 	// Output shows a notice in a world ("" the client's own screen).
@@ -159,9 +162,10 @@ type Manager struct {
 	// locks are the worlds' runtime resolutions (runtime.go).
 	locks map[string]*resolve.Lock
 
-	std       stdState          // std.go
-	stdLoaded map[string]string // world\x00id -> the language it runs in (std_run.go)
-	stdFailed map[string]error
+	std        stdState          // std.go
+	stdLoaded  map[string]string // world\x00id -> the language it runs in (std_run.go)
+	stdPending map[string]bool   // first-use questions on screen
+	stdFailed  map[string]error
 }
 
 // NewManager makes a Manager.

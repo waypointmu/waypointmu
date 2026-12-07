@@ -679,6 +679,8 @@ func (r records) Decide(p perm.Principal, c perm.Capability) (perm.Decision, boo
 	switch {
 	case l == nil || p.ID != l.ID || strings.HasPrefix(string(c), "net:"):
 		return perm.Deny, true
+	case c == perm.SessionCapture && !slices.Contains(l.Permissions, "send"):
+		return perm.Deny, true
 	case c == perm.UIWorld || c == perm.Store || c == perm.Media,
 		strings.HasPrefix(string(c), "gmcp:") && c != perm.GMCPSupports,
 		slices.Contains(l.Permissions, gmcpkg.EnginePermission(string(c))):

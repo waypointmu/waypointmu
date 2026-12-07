@@ -113,8 +113,12 @@ func TestStdInstallUpdateRollbackUninstall(t *testing.T) {
 	// permissions: declared and allowed at install, declared and asked, not declared
 	p := m.Principal("W", OwnerOf(id))
 	pm := perm.NewManager(perm.Options{Records: m, Asker: always{}})
-	if d := pm.Check(p, perm.SessionCapture); d != perm.Allow {
+	if d := pm.Check(p, perm.SessionLines); d != perm.Allow {
 		t.Errorf("lines: %v", d)
+	}
+	// a quiet read also sends: "lines" alone does not give it
+	if d := pm.Check(p, perm.SessionCapture); d != perm.Deny {
+		t.Errorf("capture with lines only: %v", d)
 	}
 	if d := pm.Check(p, perm.SessionSend); d != perm.Deny {
 		t.Errorf("send was not declared: %v", d)
@@ -123,7 +127,7 @@ func TestStdInstallUpdateRollbackUninstall(t *testing.T) {
 		t.Errorf("notify: %v", d)
 	}
 	pm.Request(p, perm.Notify, "", func(bool) {})
-	if g, _ := m.GrantsOf("W", id); strings.Join(g, ",") != "session:capture,notify" && strings.Join(g, ",") != "notify,session:capture" {
+	if g, _ := m.GrantsOf("W", id); strings.Join(g, ",") != "session:lines,notify" && strings.Join(g, ",") != "notify,session:lines" {
 		t.Errorf("grants: %v", g)
 	}
 	// kept with the package: another permission manager (a new run) sees it
@@ -461,10 +465,10 @@ func TestStdPackageCommands(t *testing.T) {
 	check("source", "waypointmu")
 	check("list", "waypointmu/vitals", "mudcpk", "running")
 	check("-l", "waypointmu/vitals")
-	check("info waypointmu/vitals", "1.0.0", "session:capture")
+	check("info waypointmu/vitals", "1.0.0", "session:lines")
 	check("settings waypointmu/vitals low 30", "30")
 	check("settings waypointmu/vitals", "low", "30")
-	check("grants waypointmu/vitals", "session:capture")
+	check("grants waypointmu/vitals", "session:lines")
 	check("revoke waypointmu/vitals lines", "no longer has")
 	check("pin waypointmu/vitals", "pinned to 1.0.0")
 	check("pin waypointmu/vitals off", "no longer pinned")
@@ -541,5 +545,73 @@ func TestStdLibraryAlsoForAnUnsandboxedClientIsNotWarned(t *testing.T) {
 	m.Install(Request{World: "W", Arg: "waypointmu/loose"}, done)
 	if q := a.last(); !strings.Contains(q, "FULL access") {
 		t.Fatalf("question:\n%s", q)
+	}
+}
+
+type pendingAsk struct {
+	q  []perm.Question
+	do []func(perm.Answer)
+}
+
+func (p *pendingAsk) Ask(q perm.Question, f func(perm.Answer)) {
+	p.q, p.do = append(p.q, q), append(p.do, f)
+}
+
+// "input" is asked through the client's permission prompt when first used: once at a time, never
+// for what was not declared, and nothing is given without a yes.
+func TestStdInputAsksTheClient(t *testing.T) {
+	m, _, a, repo := stdSetup(t)
+	ask := &pendingAsk{}
+	pm := perm.NewManager(perm.Options{Records: m, Asker: ask})
+	m.o.Perms = func() *perm.Manager { return pm }
+	const id = "waypointmu/ear"
+	man, files := worldPkg(id, "1.0.0", "")
+	man = strings.Replace(man, `{"name":"notify","reason":"warn you"}`, `{"name":"input","reason":"expand your aliases"}`, 1)
+	repo.Add(man, files)
+	done, _ := ok(t)
+	m.Install(Request{World: "W", Arg: id}, done)
+	for _, want := range []string{"read the text the game sends (allowed by installing)", "passwords included", "asked when it is first used"} {
+		if !strings.Contains(a.last(), want) {
+			t.Errorf("the question lacks %q:\n%s", want, a.last())
+		}
+	}
+	g, err := m.Std()
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, _ := m.stdGet("W", id)
+	h, err := m.stdHost(g, "W", r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if h.Allowed("input") || len(ask.q) != 0 {
+		t.Fatalf("before use: %v", ask.q)
+	}
+	if !h.Ask("input") || !h.Ask("input") || len(ask.q) != 1 || h.Allowed("input") {
+		t.Fatalf("asking: %d %v", len(ask.q), h.Allowed("input"))
+	}
+	if q := ask.q[0]; q.Cap != perm.PlayerInput || q.Why != "expand your aliases" || q.Principal.ID != id {
+		t.Fatalf("question: %+v", q)
+	}
+	ask.do[0](perm.AllowOnce)
+	if !h.Allowed("input") {
+		t.Fatal("a yes for this session was not kept")
+	}
+	if h.Ask("ui:commands") || h.Ask("send") || len(ask.q) != 1 {
+		t.Fatal("asked about something not declared")
+	}
+
+	// a new run: a no keeps it refused, a yes-always is remembered with the package
+	pm = perm.NewManager(perm.Options{Records: m, Asker: ask})
+	h.Ask("input")
+	ask.do[1](perm.DenyAnswer)
+	if h.Allowed("input") || h.Ask("input") || len(ask.q) != 2 {
+		t.Fatal("after a no")
+	}
+	pm = perm.NewManager(perm.Options{Records: m, Asker: ask})
+	h.Ask("input")
+	ask.do[2](perm.AllowAlways)
+	if yes, _ := g.Allowed("W", id, "input"); !yes {
+		t.Fatal("not remembered")
 	}
 }

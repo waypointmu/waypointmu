@@ -147,7 +147,7 @@ func (r *Runtime) OnInput(world, text string) (handled bool) {
 		return ru.kind == kAlias || (ru.kind == kEvent && ru.event == "input")
 	})
 	for _, ru := range rules {
-		if ru.removed || (ru.world != "" && !r.worldMatches(ru.world, world)) {
+		if ru.removed || !r.delivers(ru) || (ru.world != "" && !r.worldMatches(ru.world, world)) {
 			continue
 		}
 		L := r.L

@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"math"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -34,7 +35,9 @@ type PackageInfo struct {
 	Entry       string
 	// Allowed reports whether the player allows a permission ("send", "lines", "input",
 	// "ui:commands"); nil allows none.
-	Allowed   func(permission string) bool
+	Allowed func(permission string) bool
+	// Ask puts a permission to the player at first use (mpkg.StdHost.Ask); nil asks nothing.
+	Ask       func(permission string) bool
 	Storage   PackageStorage // nil: api.storage keeps nothing and says so
 	Subscribe []string
 	Modules   func(name string) ([]byte, error)
@@ -64,6 +67,25 @@ var commandName = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$`)
 func (r *Runtime) may(so *scriptEnv, permission string) bool {
 	p := r.std[so.name]
 	return p == nil || p.Allowed != nil && p.Allowed(permission)
+}
+
+// wants reports whether so may listen with a permission: it has it, or the player is being asked
+// now. Nothing is delivered before the yes (rule.needs).
+func (r *Runtime) wants(so *scriptEnv, permission string) bool {
+	if r.may(so, permission) {
+		return true
+	}
+	p := r.std[so.name]
+	return p.Ask != nil && p.Ask(permission)
+}
+
+// delivers reports whether a rule that needs one of its permissions has one of them now.
+func (r *Runtime) delivers(ru *rule) bool {
+	if len(ru.needs) == 0 {
+		return true
+	}
+	so := &scriptEnv{name: ru.owner}
+	return slices.ContainsFunc(ru.needs, func(p string) bool { return r.may(so, p) })
 }
 
 func (r *Runtime) refusal(so *scriptEnv, permission string) error {
@@ -232,8 +254,33 @@ func (r *Runtime) contain(so *scriptEnv, api *glua.LTable) {
 			}))
 		}
 	}
+	// the first use of the input line puts the question; the call itself fails until a yes
+	if t, ok := api.RawGetString("input").(*glua.LTable); ok {
+		defer func() {
+			var names []string
+			t.ForEach(func(k, v glua.LValue) {
+				if _, ok := v.(*glua.LFunction); ok {
+					names = append(names, k.String())
+				}
+			})
+			for _, name := range names {
+				guarded := t.RawGetString(name).(*glua.LFunction)
+				t.RawSetString(name, L.NewFunction(func(L *glua.LState) int {
+					r.wants(so, "input")
+					n := L.GetTop()
+					L.Push(guarded)
+					for i := 1; i <= n; i++ {
+						L.Push(L.Get(i))
+					}
+					L.Call(n, glua.MultRet)
+					return L.GetTop() - n
+				}))
+			}
+		}()
+	}
 	guard("input", nil, "input")
-	guard("items", nil, "send", "lines", "input") // an item can read every line and send
+	guard("items", nil, "send", "lines", "input")          // an item can read every line and send
+	guard("session", []string{"capture"}, "send", "lines") // a quiet read sends commands
 	guard("session", []string{"disconnect", "feed", "set_charset", "set_game_type"}, "")
 }
 
@@ -310,11 +357,11 @@ func (r *Runtime) coreAPI(so *scriptEnv, sp *stdPkg) *glua.LTable {
 			f := L.CheckFunction(at + 1)
 			return handle(L, r.coreRule(so, &rule{kind: kEvent, event: event}, f, func(*glua.LState) []glua.LValue { return nil }, nil))
 		case "input":
-			if !r.may(so, "input") {
+			if !r.wants(so, "input") {
 				L.RaiseError("api.on input: %s", r.refusal(so, "input").Error())
 			}
 			f := L.CheckFunction(at + 1)
-			return handle(L, r.coreRule(so, &rule{kind: kEvent, event: "input"}, f, func(L *glua.LState) []glua.LValue {
+			return handle(L, r.coreRule(so, &rule{kind: kEvent, event: "input", needs: []string{"input"}}, f, func(L *glua.LState) []glua.LValue {
 				t, _ := L.Get(1).(*glua.LTable)
 				if t == nil {
 					return nil
@@ -338,7 +385,7 @@ func (r *Runtime) coreAPI(so *scriptEnv, sp *stdPkg) *glua.LTable {
 				return 1
 			}))
 		case "command":
-			if !r.may(so, "ui:commands") && !r.may(so, "input") {
+			if !r.may(so, "ui:commands") && !r.may(so, "input") && !r.wants(so, "ui:commands") && !r.wants(so, "input") {
 				L.RaiseError("api.on command: %s", r.refusal(so, "ui:commands").Error())
 			}
 			name, f := L.CheckString(at+1), L.CheckFunction(at+2)
@@ -349,7 +396,7 @@ func (r *Runtime) coreAPI(so *scriptEnv, sp *stdPkg) *glua.LTable {
 			if err != nil {
 				L.RaiseError("api.on command: %s", err.Error())
 			}
-			return handle(L, r.coreRule(so, &rule{kind: kAlias, re: re}, f, func(L *glua.LState) []glua.LValue {
+			return handle(L, r.coreRule(so, &rule{kind: kAlias, re: re, needs: []string{"ui:commands", "input"}}, f, func(L *glua.LState) []glua.LValue {
 				rest := glua.LValue(glua.LString(""))
 				if m, ok := L.Get(1).(*glua.LTable); ok {
 					if v := m.RawGetInt(1); v != glua.LNil {

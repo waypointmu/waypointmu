@@ -36,6 +36,8 @@ type PackageInfo struct {
 	// Allowed reports whether the player allows a permission ("send", "lines", "input",
 	// "ui:commands"); nil allows none.
 	Allowed func(permission string) bool
+	// Ask puts a permission to the player at first use (mpkg.StdHost.Ask); nil asks nothing.
+	Ask     func(permission string) bool
 	Storage PackageStorage // nil: api.storage says it is not available
 	// LastRun is the version that ran last ("" never), for the install and upgrade events.
 	LastRun    func() string
@@ -132,6 +134,12 @@ func (r *Realm) may(permission string) bool {
 	return r.std == nil || r.std.Allowed != nil && r.std.Allowed(permission)
 }
 
+// wants reports whether the realm may listen with a permission: it has it, or the player is
+// being asked now. Nothing is delivered before the yes.
+func (r *Realm) wants(permission string) bool {
+	return r.may(permission) || r.std.Ask != nil && r.std.Ask(permission)
+}
+
 func (r *Realm) refusal(permission string) error {
 	return fmt.Errorf("%w: %s needs the %q permission, which it does not have", errPermission, r.id, permission)
 }
@@ -159,10 +167,14 @@ func (r *Realm) contain(name string, a args) error {
 			_ = json.Unmarshal(a[0], &spec)
 		}
 		if spec.Kind == "alias" {
-			return need("input")
+			if !r.wants("input") {
+				return r.refusal("input")
+			}
+			return nil
 		}
 		return need("lines")
 	case strings.HasPrefix(name, "input."):
+		r.wants("input") // the first use puts the question; the call fails until a yes
 		return need("input")
 	case strings.HasPrefix(name, "items."):
 		return need("send", "lines", "input") // an item can read every line and send
@@ -274,7 +286,7 @@ func (r *Realm) coreOn(a args) (any, error) {
 		}
 		return r.coreRule(fire, trigger.Line, trigger.Prompt)
 	case "input":
-		if !r.may("input") {
+		if !r.wants("input") {
 			return nil, r.refusal("input")
 		}
 		cb, err := a.cb(at)
@@ -282,7 +294,7 @@ func (r *Realm) coreOn(a args) (any, error) {
 			return nil, err
 		}
 		return r.coreRule(func(h int, c *trigger.Context) {
-			if c.Input == nil || r.rt.rs.consumed == c {
+			if c.Input == nil || r.rt.rs.consumed == c || !r.may("input") {
 				return
 			}
 			res, err := r.fire(callAlias, "input", cb, *c.Input)
@@ -309,7 +321,7 @@ func (r *Realm) coreOn(a args) (any, error) {
 			r.rt.rs.consumed = c
 		}, trigger.Alias)
 	case "command":
-		if !r.may("ui:commands") && !r.may("input") {
+		if !r.may("ui:commands") && !r.may("input") && !r.wants("ui:commands") && !r.wants("input") {
 			return nil, r.refusal("ui:commands")
 		}
 		name := a.str(1)
@@ -321,7 +333,7 @@ func (r *Realm) coreOn(a args) (any, error) {
 			return nil, err
 		}
 		return r.corePattern("regex", "^"+regexp.QuoteMeta(name)+`(?:\s+(.*))?$`, func(h int, c *trigger.Context) {
-			if c.Input == nil || r.rt.rs.consumed == c {
+			if c.Input == nil || r.rt.rs.consumed == c || !r.may("ui:commands") && !r.may("input") {
 				return
 			}
 			rest := ""

@@ -65,7 +65,7 @@ func (t Target) LoadWPK(rec mpkg.Record, _ []byte) error {
 	var std *PackageInfo
 	if h := rec.Std; h != nil {
 		std = &PackageInfo{ID: rec.Name, Version: rec.Version, World: rec.World, ClientWide: h.ClientWide, Dir: rec.Path,
-			Allowed: h.Allowed, LastRun: h.LastRun, SetLastRun: h.SetLastRun}
+			Allowed: h.Allowed, Ask: h.Ask, LastRun: h.LastRun, SetLastRun: h.SetLastRun}
 		if h.Storage != nil {
 			std.Storage = h.Storage
 		}

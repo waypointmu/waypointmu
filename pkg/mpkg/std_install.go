@@ -246,7 +246,7 @@ func (m *Manager) stdConsentText(q Request, plan stdPlan, main gmcpkg.Change, fr
 			switch {
 			case ask.Granted:
 				how = "already allowed"
-			case ask.Name == "send" || ask.Name == "lines":
+			case ask.Name == "send" || ask.Name == "lines" || ask.Name == "media":
 				how = "allowed by installing"
 			}
 			add("May ask to %s (%s): %s", engineWording(ask.Name), how, ask.Reason)
@@ -277,6 +277,10 @@ func (m *Manager) stdConsentText(q Request, plan stdPlan, main gmcpkg.Change, fr
 }
 
 func engineWording(name string) string {
+	if name == "worlds:all" {
+		// what a package hears of your typing is "input", asked separately
+		return "see and act in EVERY world you play"
+	}
 	return perm.Wording(engineCap(name))
 }
 

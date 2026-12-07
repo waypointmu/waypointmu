@@ -147,13 +147,17 @@ func (r *Runtime) buildAPI(so *scriptEnv) *glua.LTable {
 		switch {
 		case (ev == "line" || ev == "prompt") && !r.may(so, "lines"):
 			L.RaiseError("wpmu.on %s: %s", ev, r.refusal(so, "lines").Error())
-		case ev == "input" && !r.may(so, "input"):
+		case ev == "input" && !r.wants(so, "input"):
 			L.RaiseError("wpmu.on input: %s", r.refusal(so, "input").Error())
 		}
 		if !r.cur.live {
 			return suppressed(L)
 		}
-		id := r.addRule(&rule{kind: kEvent, event: ev, owner: so.name, fn: f, priority: L.OptInt(3, 0)})
+		ru := &rule{kind: kEvent, event: ev, owner: so.name, fn: f, priority: L.OptInt(3, 0)}
+		if ev == "input" && r.std[so.name] != nil {
+			ru.needs = []string{"input"}
+		}
+		id := r.addRule(ru)
 		L.Push(glua.LNumber(id))
 		return 1
 	})
@@ -205,7 +209,11 @@ func (r *Runtime) apiPattern(L *glua.LState, so *scriptEnv, kind ruleKind) int {
 	if kind == kAlias {
 		what = "alias"
 	}
-	if need := map[ruleKind]string{kTrigger: "lines", kAlias: "input"}[kind]; !r.may(so, need) {
+	has := r.may
+	if kind == kAlias {
+		has = r.wants
+	}
+	if need := map[ruleKind]string{kTrigger: "lines", kAlias: "input"}[kind]; !has(so, need) {
 		L.RaiseError("wpmu.%s: %s", what, r.refusal(so, need).Error())
 	}
 	pat, ok := t.RawGetString("match").(glua.LString)
@@ -218,6 +226,9 @@ func (r *Runtime) apiPattern(L *glua.LState, so *scriptEnv, kind ruleKind) int {
 		L.ArgError(1, "trigger: give match or color, not both (put the other in all)")
 	}
 	ru := &rule{kind: kind, owner: so.name}
+	if kind == kAlias && r.std[so.name] != nil {
+		ru.needs = []string{"input"}
+	}
 	if kind == kTrigger {
 		if err := r.triggerConds(t, ru); err != nil {
 			L.ArgError(1, "trigger: "+err.Error())
