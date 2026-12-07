@@ -630,7 +630,8 @@ func fnFmt(a []Value) Value {
 var siPrefixes = []string{"", "k", "M", "G", "T", "P"}
 
 // si(x, 'unit'): x scaled by powers of 1000 up to P, with one decimal (a trailing .0 dropped), then a space,
-// the prefix and the unit: si(6.4e9, 'W') is "6.4 GW" and si(150, 'W') is "150 W". Not numeric: the text.
+// the prefix and the unit: si(6.4e9, 'W') is "6.4 GW" and si(150, 'W') is "150 W". The prefix is chosen after
+// rounding: si(999.96, 'W') is "1 kW". Not numeric: the text.
 func fnSI(a []Value) Value {
 	if len(a) == 0 || a[0] == nil {
 		return ""
@@ -646,11 +647,16 @@ func fnSI(a []Value) Value {
 	neg := x < 0
 	x = math.Abs(x)
 	i := 0
-	for x >= 1000 && i < len(siPrefixes)-1 {
+	s := strconv.FormatFloat(x, 'f', 1, 64)
+	for i < len(siPrefixes)-1 {
+		if r, _ := strconv.ParseFloat(s, 64); r < 1000 {
+			break
+		}
 		x /= 1000
 		i++
+		s = strconv.FormatFloat(x, 'f', 1, 64)
 	}
-	s := strings.TrimSuffix(strconv.FormatFloat(x, 'f', 1, 64), ".0")
+	s = strings.TrimSuffix(s, ".0")
 	if neg {
 		s = "-" + s
 	}
