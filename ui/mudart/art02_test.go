@@ -18,7 +18,7 @@ const art02 = `{"format":1,"viewBox":[0,0,100,50],
   {"id":null,"box":[50,0,10,10],"tags":["zone:hull"],"svg":"<rect/>","hit":{"path":"M50 0h10v10z"},"mask":"<rect fill=\"white\"/>","filter":"blur(2px)"}],
  "states":{"alert":{"tag:zone:hull":{"second":"#cc3333"},"lamp":{"visible":true}}},
  "animations":[
-  {"id":"blink","target":"lamp","slot":"visible","keys":[[0,true],[500,false]],"repeat":true},
+  {"id":"blink","target":"lamp","slot":"visible","keys":[[0,true],[500,false]],"repeat":true,"start":"script"},
   {"id":"slide","target":"panel","slot":"x","keys":[[0,0],[100,10]],"ease":"inQuad"},
   {"id":"grow","target":"lamp","slot":"r","keys":[[0,2],[100,4]]},
   {"id":"bad","target":"lamp","slot":"r","keys":[[5,{}]]},
@@ -98,10 +98,10 @@ func TestInfo(t *testing.T) {
 	}
 	b, _ := json.Marshal(d.Info())
 	want := `{"viewBox":[0,0,100,50],"ids":["lamp","panel"],"tags":["zone:hull"],"states":["alert"],"animations":[` +
-		`{"id":"blink","target":"lamp","slot":"visible","duration":500,"repeat":true},` +
-		`{"id":"slide","target":"panel","slot":"x","duration":100,"repeat":false},` +
-		`{"id":"grow","target":"lamp","slot":"r","duration":100,"repeat":false},` +
-		`{"id":"back","target":"lamp","slot":"r","duration":100,"repeat":false}],"fonts":[{"family":"Antonio","file":"art/a.woff2"}]}`
+		`{"id":"blink","target":"lamp","slot":"visible","duration":500,"repeat":true,"start":"script"},` +
+		`{"id":"slide","target":"panel","slot":"x","duration":100,"repeat":false,"start":"script"},` +
+		`{"id":"grow","target":"lamp","slot":"r","duration":100,"repeat":false,"start":"script"},` +
+		`{"id":"back","target":"lamp","slot":"r","duration":100,"repeat":false,"start":"script"}],"fonts":[{"family":"Antonio","file":"art/a.woff2"}]}`
 	if string(b) != want {
 		t.Errorf("%s", b)
 	}
@@ -142,5 +142,35 @@ func TestHostile(t *testing.T) {
 	out, err := d.Frame(State{})
 	if err != nil || strings.Contains(out.Layers[0].SVG, "evil") {
 		t.Error(err, out.Layers[0].SVG)
+	}
+}
+
+// A "load" animation runs for a front end that animates, until it is stopped; a "click" one only
+// once listed, and its target is clickable. Skew and one-way scale reach a moving layer's chain.
+func TestStartAndSkew(t *testing.T) {
+	d, err := Read([]byte(`{"format":1,"viewBox":[0,0,10,10],"layers":[
+		{"id":"a","box":[0,0,4,4],"svg":"<rect/>","slots":{"scaleX":0}}],
+		"animations":[{"id":"in","target":"a","slot":"skewX","keys":[[0,10],[100,0]],"start":"load"},
+		{"id":"hit","target":"a","slot":"scaleY","keys":[[0,1],[100,2]],"start":"click"}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := d.Frame(State{Animates: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := f.Layers[0].Anim
+	if a == nil || len(a.Tracks) != 1 || a.Tracks[0].ID != "in" || a.Tracks[0].Run != "load" {
+		t.Fatalf("%+v", a)
+	}
+	if l := a.Chain[0]; l.ScaleX != 0 || l.ScaleY != 1 {
+		t.Fatalf("%+v", l)
+	}
+	if len(f.Hits) != 1 || f.Hits[0].Ref != "a" || len(f.Hits[0].Play) != 1 || f.Hits[0].Play[0] != "hit" {
+		t.Fatalf("%+v", f.Hits)
+	}
+	f, _ = d.Frame(State{Animates: true, Animations: []any{map[string]any{"id": "in", "stop": true}}})
+	if f.Layers[0].Anim != nil {
+		t.Fatalf("stopped: %+v", f.Layers[0].Anim)
 	}
 }
