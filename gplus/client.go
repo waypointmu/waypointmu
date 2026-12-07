@@ -116,6 +116,11 @@ func (c *Client) Attach(session, world, host string, port int) (*World, error) {
 	gn := c.o.GNext
 	cn.cancel = []func(){
 		gn.OnWelcome(session, func(wl gnext.Welcome) { c.welcome(cn.session, cn, w, wl) }),
+		gn.OnSubscribed(session, func(subs []gnext.SubEntry) {
+			if w, ok := c.Engine.World(cn.session); ok {
+				w.SetSubscribed(subs)
+			}
+		}),
 		gn.OnData(session, gnext.PlacePkg, func(any) {
 			if p, ok := gn.Places(cn.session); ok {
 				w.SetPlaces(p)
@@ -407,7 +412,11 @@ func (c *Client) Subscribe(session string, pkgs []string) {
 	err := c.o.GNext.Subscribe(session, reqs...)
 	if errors.Is(err, gnext.CodeTooManySubs) {
 		for _, r := range reqs {
-			_ = c.o.GNext.Subscribe(session, r)
+			if err := c.o.GNext.Subscribe(session, r); errors.Is(err, gnext.CodeTooManySubs) {
+				if w, ok := c.Engine.World(session); ok {
+					w.Refuse(r.Pkg, string(gnext.CodeTooManySubs))
+				}
+			}
 		}
 	}
 }
@@ -445,6 +454,11 @@ func (c *Client) Command(session, pkg, verb string, args map[string]any) {
 			c.show(session, fmt.Sprintf("%% %s: %v", verb, err))
 		case !r.OK:
 			c.show(session, "% "+nz(r.Hint, verb+": "+r.Err))
+			if cn := c.conns[session]; cn != nil && r.Err == "not_available" {
+				if w, ok := c.Engine.World(session); ok {
+					w.CommandUnavailable(verb, r.Hint)
+				}
+			}
 		}
 	})
 	if err != nil {

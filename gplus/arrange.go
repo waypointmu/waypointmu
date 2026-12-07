@@ -126,20 +126,11 @@ type arrangedWidget struct {
 // reads are the data packages the widget's nodes bind.
 func (a arrangedWidget) reads() []string {
 	var out []string
-	var value func(v gmcpplus.Value)
-	value = func(v gmcpplus.Value) {
-		if v.Kind == gmcpplus.Bound {
-			out = appendOnce(out, v.Bind.Pkg)
-		}
-		for _, p := range v.Parts {
-			value(p)
-		}
-	}
 	var walk func(list []gmcpplus.Node, depth int)
 	walk = func(list []gmcpplus.Node, depth int) {
 		for _, n := range list {
 			for _, v := range n.Props {
-				value(v)
+				out = bindings(out, v)
 			}
 			if depth < gmcpplus.MaxDepth {
 				walk(n.Children, depth+1)
@@ -245,6 +236,7 @@ func (w *World) placed(b *builder, pr presentation) []*PlacedWidget {
 		if nodes := b.nodes(a.style.Root, ctx, 0); len(nodes) > 0 {
 			p.Content = nodes[0]
 		}
+		p.Unavailable = w.whyAll(a.w.pkg, sc.reads)
 		out = append(out, p)
 	}
 	return out

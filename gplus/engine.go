@@ -190,7 +190,7 @@ func (e *Engine) Open(session, world, origin string) *World {
 	w := &World{e: e, session: session, name: world, choices: c, data: map[string]any{}, ui: map[string]map[string]any{},
 		published: map[string]map[string]any{}, shows: map[string]shown{}, subs: map[string]bool{},
 		reported: map[string]bool{}, dismissed: map[string]bool{}, listeners: map[string][]listener{},
-		values: map[string]any{}}
+		values: map[string]any{}, refused: map[string]string{}, confirmed: map[string]bool{}, blocked: map[string]string{}}
 	w.loadErr = err
 	e.worlds[session] = w
 	return w

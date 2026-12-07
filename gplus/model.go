@@ -90,6 +90,8 @@ type Screen struct {
 	Art    *Drawing          `json:"art,omitempty"`
 	Tokens map[string]string `json:"tokens,omitempty"` // the current palette
 	Edge   []string          `json:"edge,omitempty"`   // tokens marked edge="true"
+	// Unavailable says why, when the game serves none of the data the view reads.
+	Unavailable string `json:"unavailable,omitempty"`
 	// Effects hold now. Transitions and States are as declared; a client without the
 	// "animation" feature gets none.
 	Effects     []Effect              `json:"effects,omitempty"`
@@ -117,6 +119,10 @@ type Node struct {
 	Children []*Node  `json:"children,omitempty"`
 	Slot     *Screen  `json:"slot,omitempty"`
 	Drawing  *Drawing `json:"drawing,omitempty"`
+	// Unavailable says why the game does not serve data this node binds, or its command: draw
+	// it greyed with the reason. Disabled is a control that does nothing now.
+	Unavailable string `json:"unavailable,omitempty"`
+	Disabled    bool   `json:"disabled,omitempty"`
 }
 
 // Drawing is a .mudart file of the package with what to apply to it. Read the file with
@@ -140,6 +146,8 @@ type HitInfo struct {
 	Name      string `json:"name,omitempty"`
 	HoverFill any    `json:"hoverFill,omitempty"`
 	DownScale string `json:"downScale,omitempty"`
+	// Unavailable says why the control's command is not available now.
+	Unavailable string `json:"unavailable,omitempty"`
 }
 
 // Effect is a standard effect that holds now.
@@ -175,6 +183,9 @@ type PlacedWidget struct {
 	Window    bool          `json:"window,omitempty"`
 	// Content is nil when nothing of it can be drawn: show the name.
 	Content *Node `json:"content,omitempty"`
+	// Unavailable says why, when the game serves none of the data the widget reads. The widget
+	// keeps its place.
+	Unavailable string `json:"unavailable,omitempty"`
 }
 
 // StyleChoice is one style a client may offer.
@@ -190,6 +201,8 @@ type PanelView struct {
 	Title   string `json:"title"`
 	Bind    string `json:"bind"`
 	Data    any    `json:"data,omitempty"`
+	// Unavailable says why the game does not serve the data.
+	Unavailable string `json:"unavailable,omitempty"`
 }
 
 // NavItem is a view of the Nav data package.
