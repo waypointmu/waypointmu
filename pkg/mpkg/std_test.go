@@ -393,6 +393,20 @@ func TestStdReplacementOnlyFromTheCertifiedRepository(t *testing.T) {
 func first(a string, _ map[string]string) string             { return a }
 func second(_ string, b map[string]string) map[string]string { return b }
 
+// The manager's Runner.Stop with no world stops a package everywhere, and is harmless.
+func TestStdStopEverywhere(t *testing.T) {
+	m, ft, _, repo := stdSetup(t)
+	repo.Add(worldPkg("waypointmu/vitals", "1.0.0", ""))
+	done, _ := ok(t)
+	m.Install(Request{World: "W", Arg: "waypointmu/vitals"}, done)
+	if err := m.Stop("", "waypointmu/vitals"); err != nil || ft.loaded["waypointmu/vitals"] != 0 || len(m.Running("W")) != 0 {
+		t.Fatal(err, ft.loaded)
+	}
+	if err := m.Stop("", "waypointmu/vitals"); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // Code that loses its right to run is stopped at once.
 func TestStdStopsWhatLosesItsRights(t *testing.T) {
 	m, ft, a, repo := stdSetup(t)

@@ -38,8 +38,13 @@ func (m *Manager) stdIsLoaded(world, id string) bool { return m.stdLoaded[stdRun
 // Run starts an installed package in a world ("" client-wide); gmcpkg.Runner.
 func (m *Manager) Run(world, id string) error { return m.stdStart(world, id, nil) }
 
-// Stop stops it; gmcpkg.Runner.
+// Stop stops it; gmcpkg.Runner, where world "" means everywhere. Stopping what does not run
+// does nothing.
 func (m *Manager) Stop(world, id string) error {
+	if world == "" {
+		m.stdStopAll(id, false)
+		return nil
+	}
 	m.stdStop(world, id, false)
 	return nil
 }
