@@ -5,6 +5,7 @@ package wm
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"regexp"
 	"slices"
@@ -180,13 +181,20 @@ func (e *Elements) Tween(owner ui.Owner, name string, to map[string]ui.Value, op
 	return a, e.begin(a, opts.After)
 }
 
-// Effect plays one of the six standard effects on an element, for opts.MS (or until stopped).
+// Effect plays one of the six standard effects on an element, for opts.MS (or until stopped). The
+// name may also be the id of a node in one of the owner's own trees (a layout's <animate> on an
+// ordinary widget).
 func (e *Elements) Effect(owner ui.Owner, name, effect string, opts EffectOpts) (*Anim, error) {
 	now, err := e.clockNow()
 	if err != nil {
 		return nil, err
 	}
 	el, err := e.el(owner, name)
+	if errors.Is(err, ErrNoElement) {
+		if n := e.plainNode(owner, name); n != nil {
+			el, err = n, nil
+		}
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -203,6 +211,12 @@ func (e *Elements) Effect(owner ui.Owner, name, effect string, opts EffectOpts) 
 		return nil, err
 	}
 	a := &Anim{Owner: owner, Element: name, Effect: effect, el: el, ms: ms(opts.MS), period: ms(opts.Period)}
+	if el.tree != "" {
+		if e.nodes == nil {
+			e.nodes = map[string]*Element{}
+		}
+		e.nodes[el.tree+"\x00"+el.Name] = el
+	}
 	e.newAnim(el, a)
 	a.last = now
 	return a, e.begin(a, opts.After)
@@ -309,8 +323,14 @@ func (e *Elements) Anim(owner ui.Owner, id int) (*Anim, error) {
 // fake clock.
 func (e *Elements) StepAnimations(now time.Time) int {
 	var finished []*Anim
+	all := make([]*Element, 0, len(e.els)+len(e.nodes))
 	for _, name := range sortedKeys(e.els) {
-		el := e.els[name]
+		all = append(all, e.els[name])
+	}
+	for _, key := range sortedKeys(e.nodes) {
+		all = append(all, e.nodes[key])
+	}
+	for _, el := range all {
 		for _, a := range slices.Clone(el.anims) {
 			if a.state != animRunning {
 				continue
@@ -410,6 +430,7 @@ func (e *Elements) retire(a *Anim) {
 	if a.Effect != "" && a.el != nil && a.el.effect == a {
 		a.el.effect = nil
 		delete(a.el.drawn, "effect")
+		a.el.moved = true
 	}
 	if a.el != nil {
 		a.el.anims = slices.DeleteFunc(a.el.anims, func(x *Anim) bool { return x == a })
@@ -546,6 +567,65 @@ func (e *Elements) setDrawn(el *Element, prop string, v ui.Value) {
 		el.drawn = map[string]ui.Value{}
 	}
 	el.drawn[prop] = v
+	el.moved = true
+}
+
+// plainNode is a node of one of owner's own trees, as something an effect can play on.
+func (e *Elements) plainNode(owner ui.Owner, name string) *Element {
+	var find func(n *ui.Node) bool
+	find = func(n *ui.Node) bool {
+		return n != nil && (string(n.ID) == name || slices.ContainsFunc(n.Children, find))
+	}
+	for _, t := range e.w.o.Trees.Snapshot(e.w.o.Session).Trees {
+		if t.Owner != owner || !find(t.Root) {
+			continue
+		}
+		if el := e.nodes[t.ID+"\x00"+name]; el != nil {
+			return el
+		}
+		return &Element{Name: name, Owner: owner, tree: t.ID}
+	}
+	return nil
+}
+
+// drawNodes patches the plain nodes whose effect moved, one batch a tree. A node that has gone
+// (its window closed, its package stopped) ends its effects.
+func (e *Elements) drawNodes() {
+	var gone []*Element
+	patches := map[string][]ui.Patch{}
+	moved := map[string][]*Element{}
+	for _, key := range sortedKeys(e.nodes) {
+		el := e.nodes[key]
+		if el.moved {
+			el.moved = false
+			var v ui.Value
+			if len(el.drawn) > 0 {
+				v = maps.Clone(el.drawn)
+			}
+			patches[el.tree] = append(patches[el.tree], ui.Patch{Op: ui.OpSetProp, Node: ui.NodeID(el.Name), Prop: "drawn", Value: v})
+			moved[el.tree] = append(moved[el.tree], el)
+		}
+		if len(el.anims) == 0 {
+			delete(e.nodes, key)
+		}
+	}
+	for _, tree := range sortedKeys(patches) {
+		if e.w.o.Trees.Apply(tree, patches[tree]) == nil {
+			continue
+		}
+		// one of them has gone: the others still draw
+		for i, p := range patches[tree] {
+			if e.w.o.Trees.Apply(tree, []ui.Patch{p}) != nil {
+				gone = append(gone, moved[tree][i])
+			}
+		}
+	}
+	for _, el := range gone {
+		delete(e.nodes, el.tree+"\x00"+el.Name)
+		for _, a := range slices.Clone(el.anims) {
+			e.retire(a)
+		}
+	}
 }
 
 // dataWins runs when a data write sets a property: a running tween on it stops, and its drawn

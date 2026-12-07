@@ -307,3 +307,26 @@ end`); err != nil {
 	}
 	t.Fatal("no window")
 }
+
+// An installed package's effect plays on an ordinary widget of its own window.
+func TestStdEffectOnAnOrdinaryNode(t *testing.T) {
+	g := newStdRig(t)
+	if err := g.load("demo/fx", nil, `
+function start(api)
+  local raw = wpmu.ui._raw
+  raw.wm.window({id = "fx"}, {id = "lamp", widget = "label", props = {text = "x"}})
+  raw.anim.effect("lamp", "pulse", {period = 1000})
+end`); err != nil {
+		t.Fatal(err, g.logs())
+	}
+	for _, w := range g.m.Windows("") {
+		if w.Spec.ID == "fx" {
+			s, _ := g.trees.Tree(w.Tree)
+			if b, _ := json.Marshal(s.Root); !strings.Contains(string(b), `"effect":{"level":0,"name":"pulse"`) {
+				t.Fatalf("not drawn: %s", b)
+			}
+			return
+		}
+	}
+	t.Fatal("no window", g.logs())
+}

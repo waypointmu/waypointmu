@@ -53,6 +53,10 @@ type Element struct {
 	anims  []*Anim
 	drawn  map[string]ui.Value
 	effect *Anim // the effect drawn on the element (one at a time)
+	// tree is set for a node of a script's own tree that an effect plays on: it is not in the
+	// registry, only in Elements.nodes, and its drawn values are patched into the tree (anim.go).
+	tree  string
+	moved bool
 }
 
 // ElementEvent is what subscribers hear: an element's own event (click, submit, select, menu
@@ -95,6 +99,7 @@ type Elements struct {
 	// animation (anim.go): the live animations by handle id, the handle counter, the engine's
 	// clock and whether a frame is armed
 	anims          map[int]*Anim
+	nodes          map[string]*Element // plain nodes with an effect, by tree and node id
 	animSeq        int
 	animClock      AnimClock
 	animFrameArmed bool
@@ -719,6 +724,7 @@ func (e *Elements) flush() {
 
 // changed asks for the windows to be brought up to date (now, or at the end of the batch).
 func (e *Elements) changed() {
+	e.drawNodes() // anim.go
 	e.dirty = true
 	if e.depth == 0 {
 		e.render()
