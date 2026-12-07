@@ -91,3 +91,22 @@ type ScriptSettings interface {
 	// SettingNames lists world's /worldset names.
 	SettingNames(world string) []string
 }
+
+// ReducedMotion is the player's reduced-motion setting for a world (reducedMotion in the world's
+// settings: /worldset reducedMotion=on). Unset, or anything but on, 1, true or yes, is false.
+// TODO: move it to the client's Preferences window once that window has the item; until then it is
+// per-world, as the owner decided.
+func ReducedMotion(s ScriptSettings, name string) bool {
+	if s == nil {
+		return false
+	}
+	v, ok := s.Setting(name, "reducedMotion")
+	if !ok {
+		return false
+	}
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "on", "1", "true", "yes":
+		return true
+	}
+	return false
+}

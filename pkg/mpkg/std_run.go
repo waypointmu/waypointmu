@@ -138,6 +138,11 @@ func (m *Manager) stdStart1(world, id string, t Target) error {
 			return err
 		}
 	case "lua":
+		if !stdWantsMudlet(r) {
+			if rec.Std, err = m.stdHost(g, world, r); err != nil {
+				return err
+			}
+		}
 		src, err := os.ReadFile(filepath.Join(loaded.Dir, filepath.FromSlash(r.Entry.File)))
 		if err != nil {
 			return err
@@ -218,6 +223,76 @@ func luaModules(files string, libs []gmcpkg.Library) func(string) ([]byte, error
 		}
 		return nil, fmt.Errorf("module %q is not in the package or a library it declares", name)
 	}
+}
+
+// StdHost is what a running package of the standard asks the manager for.
+type StdHost struct {
+	ClientWide bool
+	Allowed    func(permission string) bool // the standard's names: send, lines, input, ui:commands
+	Storage    *gmcpkg.Storage
+	LastRun    func() string // the version that ran last, "" never
+	SetLastRun func(version string)
+}
+
+// lastRunFile, beside a package's storage, keeps the version that ran last.
+const lastRunFile = "last-run"
+
+func (m *Manager) stdHost(g *gmcpkg.Manager, world string, r gmcpkg.Installed) (*StdHost, error) {
+	st, err := g.Storage(world, r.ID)
+	if err != nil {
+		return nil, err
+	}
+	id, file := r.ID, filepath.Join(st.Dir, lastRunFile)
+	return &StdHost{
+		ClientWide: world == "" && r.ClientWide,
+		Storage:    st,
+		Allowed: func(permission string) bool {
+			ok, err := g.Allowed(world, id, permission)
+			return err == nil && ok
+		},
+		LastRun: func() string {
+			b, err := os.ReadFile(file)
+			if err != nil {
+				return ""
+			}
+			return strings.TrimSpace(string(b))
+		},
+		SetLastRun: func(v string) {
+			if v == "" {
+				_ = os.Remove(file)
+				return
+			}
+			// the folder is gone when the package was removed with its data
+			if _, err := os.Stat(st.Dir); err == nil {
+				_ = os.WriteFile(file, []byte(v+"\n"), 0o600)
+			}
+		},
+	}, nil
+}
+
+// MaySend reports whether what owner ("pkg:<id>", "ext:<id>") put on screen may send its command
+// to world when the player uses it: for a package of the standard only with "send". Anyone else's
+// is decided as before. The clients ask it for every command a widget runs.
+func (m *Manager) MaySend(world, owner string) bool {
+	id, ok := strings.CutPrefix(owner, "pkg:")
+	if !ok {
+		if id, ok = strings.CutPrefix(owner, "ext:"); !ok {
+			return true
+		}
+		world = ""
+	}
+	if !IsStdID(id) {
+		return true
+	}
+	if _, ok := m.stdGet(world, id); !ok {
+		return true
+	}
+	g, err := m.Std()
+	if err != nil {
+		return false
+	}
+	allow, err := g.Allowed(world, id, "send")
+	return err == nil && allow
 }
 
 func stdWantsMudlet(r gmcpkg.Installed) bool {

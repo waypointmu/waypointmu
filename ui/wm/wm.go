@@ -228,8 +228,9 @@ type WM struct {
 	cmds       *CommandSet         // addon commands (commands.go), made on first use
 	profiles   map[string]*Profile // per head: the user's layout (19 §6)
 	attn       *Attention
-	els        *Elements  // the window model's elements (elements.go), made on first use
-	memLayouts memLayouts // owners' saved layouts when Options.Layouts is nil
+	els        *Elements     // the window model's elements (elements.go), made on first use
+	memLayouts memLayouts    // owners' saved layouts when Options.Layouts is nil
+	listeners  []*wmListener // Listen
 }
 
 // New returns a WM with the console window and a "main" screen.
@@ -267,6 +268,9 @@ func New(o Options) (*WM, error) {
 func (w *WM) emit(e Event) {
 	if w.o.Events != nil {
 		w.o.Events(e)
+	}
+	for _, l := range slices.Clone(w.listeners) {
+		l.fn(e)
 	}
 	if w.els != nil {
 		w.els.wmEvent(e) // window elements follow what happens to their windows
@@ -901,8 +905,21 @@ func (w *WM) SourcePath(owner ui.Owner, source string) (string, error) {
 	return "", fmt.Errorf("wm: source %q: use gmcp:, data:, var:, cmcp: or a computed expression", source)
 }
 
+// Listen adds a listener for the window manager's events, after Options.Events: a script
+// binding follows them without the client's help.
+func (w *WM) Listen(fn func(Event)) (cancel func()) {
+	l := &wmListener{fn}
+	w.listeners = append(w.listeners, l)
+	return func() { w.listeners = slices.DeleteFunc(w.listeners, func(x *wmListener) bool { return x == l }) }
+}
+
+type wmListener struct{ fn func(Event) }
+
+// Trees is the tree store the windows are mounted in.
+func (w *WM) Trees() *ui.Trees { return w.o.Trees }
+
 // CloseOwner closes every window and frame an owner holds (its package unloaded) and drops its
-// package data.
+// package data, the themes it registered and the screens it made that nothing else is on.
 func (w *WM) CloseOwner(owner ui.Owner) {
 	if w.els != nil {
 		w.els.DeleteOwner(owner) // its elements (and the windows they were shown in) first
@@ -920,9 +937,41 @@ func (w *WM) CloseOwner(owner ui.Owner) {
 	}
 	delete(w.data, owner)
 	delete(w.bindings, owner)
+	if KindOf(owner) != Engine {
+		w.dropOwned(owner)
+	}
 	if w.cmds != nil {
 		w.cmds.RemoveOwner(owner)
 	}
+}
+
+// dropOwned removes the screens and themes an owner made.
+func (w *WM) dropOwned(owner ui.Owner) {
+	for _, name := range slices.Clone(w.order) {
+		s := w.screens[name]
+		if s.Owner != owner {
+			continue
+		}
+		used := false
+		for _, win := range w.windows {
+			used = used || win.Screen == name
+		}
+		if used {
+			continue
+		}
+		delete(w.screens, name)
+		w.order = slices.DeleteFunc(w.order, func(n string) bool { return n == name })
+		for _, h := range w.heads {
+			if h.Current == name {
+				h.Current = "main"
+			}
+		}
+		if w.current == name {
+			w.current = "main"
+			w.emit(Event{Kind: "screen", Screen: "main"})
+		}
+	}
+	w.dropThemes(owner)
 }
 
 // ConvertTree rewrites a tree's sources for owner before it is mounted or inserted: bindings

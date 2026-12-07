@@ -4,8 +4,11 @@ import (
 	"errors"
 	"fmt"
 	"github.com/waypointmu/waypointmu/core"
+	"slices"
 	"strings"
 	"time"
+
+	"github.com/waypointmu/waypointmu/ui"
 
 	glua "github.com/waypointmu/gopher-lua"
 )
@@ -19,9 +22,10 @@ type callCtx struct {
 
 // unit is something Reload re-runs.
 type unit struct {
-	kind string // "string", "file", "plugins"
+	kind string // "string", "file", "plugins", "std"
 	name string
 	src  string
+	std  *PackageInfo // kind "std" (stdpkg.go)
 }
 
 // Runtime is one sandboxed Lua state plus its handler registry: one per world (see Worlds).
@@ -78,6 +82,12 @@ type Runtime struct {
 	// what gnext:subscribe checks first.
 	pkgSubs    map[string][]string
 	pkgModules map[string]func(string) ([]byte, error) // SetModules
+	std        map[string]*stdPkg                      // the standard's packages, by owner (stdpkg.go)
+
+	// what the environments made through wpmu.ui._raw (uiraw.go)
+	uiEnvs      map[*scriptEnv]bool
+	uiTrees     *ui.Trees
+	uiCallbackN int
 
 	// the execution context (context.go); nil without one
 	ctx      *core.Context
@@ -143,6 +153,7 @@ func (r *Runtime) reset() {
 	r.timers = map[int]*timerRec{}
 	r.regexes = map[string]*rx{}
 	r.gnReset() // gnext.go
+	r.std = nil
 	r.envs = map[string]*scriptEnv{}
 	r.console = nil
 	r.plugins = nil
@@ -162,6 +173,12 @@ func (r *Runtime) teardown() {
 	r.removeMenus("")      // menu.go: the functions they run are gone with the state
 	r.removePkgWatches("") // pkgsettings.go: likewise
 	r.removeElSubs("")     // uiel.go: likewise
+	for so := range r.uiEnvs {
+		r.uiClose(so) // uiraw.go
+	}
+	if r.uiTrees != nil {
+		r.uiTrees.Handle(r.uiPrefix(), nil)
+	}
 	r.rules = nil
 	r.dbs.closeAll() // db.go
 	if r.L != nil {
@@ -176,6 +193,7 @@ func (r *Runtime) Close() {
 	if r.closed {
 		return
 	}
+	r.endPackages() // stdpkg.go: disable, while they can still run
 	r.closed = true
 	r.gen++
 	r.closeExts()
@@ -189,6 +207,7 @@ func (r *Runtime) Reload() error {
 	if r.closed {
 		return ErrClosed
 	}
+	r.endPackages()
 	r.closeExts()
 	r.teardown()
 	r.reset()
@@ -196,7 +215,7 @@ func (r *Runtime) Reload() error {
 	if err := r.installExts(); err != nil {
 		errs = append(errs, err)
 	}
-	for _, u := range r.units {
+	for _, u := range slices.Clone(r.units) {
 		var err error
 		switch u.kind {
 		case "string":
@@ -205,6 +224,8 @@ func (r *Runtime) Reload() error {
 			err = r.runFile(u.name)
 		case "plugins":
 			_, err = r.discoverAndLoadPlugins()
+		case "std":
+			err = r.LoadStd(*u.std, u.src)
 		}
 		if err != nil {
 			errs = append(errs, err)
@@ -354,9 +375,15 @@ func (r *Runtime) Unload(name string) {
 	if r.closed {
 		return
 	}
+	r.EndPackage(name, false) // stdpkg.go
+	if so := r.envs[name]; so != nil {
+		r.uiClose(so) // uiraw.go: windows, listeners, elements and data
+	}
+	r.gnOffOwner(name)
+	delete(r.std, name)
 	kept := r.units[:0]
 	for _, u := range r.units {
-		if !(u.kind == "string" && u.name == name) {
+		if !((u.kind == "string" || u.kind == "std") && u.name == name) {
 			kept = append(kept, u)
 		}
 	}

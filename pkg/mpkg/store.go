@@ -91,6 +91,9 @@ type Record struct {
 	// libraries its entry declared (part III, section 4): nothing outside them is reachable.
 	Modules func(name string) ([]byte, error) `json:"-"`
 	Libs    []gmcpkg.Library                  `json:"-"`
+	// Std is set for a Lua package of the standard written for this engine: what its core API
+	// and its permissions need (std_run.go). nil: the older package contract.
+	Std *StdHost `json:"-"`
 
 	// legacy is the world's own copy of a Mudlet package from before the overlay
 	// (MudletHome/packages/<name>) while it has not been moved into the overlay yet; the package

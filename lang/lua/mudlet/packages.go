@@ -152,6 +152,10 @@ func (m *Layer) LoadWPK(rec mpkg.Record, src []byte) error {
 	if rec.Lang != "lua" {
 		return fmt.Errorf("%s is a %s package; only Lua world packages run from /package so far", rec.Name, rec.Lang)
 	}
+	if rec.Std != nil {
+		// a package written for this engine runs as in any world, not in Mudlet's globals
+		return loadStd(m.r, rec, src)
+	}
 	owner := rec.Owner()
 	env := m.r.NewPackageEnv(owner, m.env)
 	m.r.SetSubscribe(owner, rec.Subscribe)
@@ -176,6 +180,7 @@ func (m *Layer) Unload(rec mpkg.Record, uninstall bool) {
 		m.raise(m.opts.World, "sysUninstall", glua.LString(rec.Name))
 		m.raise(m.opts.World, "sysUninstallPackage", glua.LString(rec.Name))
 	}
+	m.r.EndPackage(rec.Owner(), uninstall)
 	m.pkgLoading++
 	m.r.Unload(rec.Owner()) // the runtime's rules, then UnloadOwner here
 	m.removeOwnedAll(rec.Owner())
@@ -796,6 +801,9 @@ func (t nativeTarget) LoadWPK(rec mpkg.Record, src []byte) error {
 	if rec.Lang != "lua" {
 		return fmt.Errorf("%s is a %s package; only Lua world packages run from /package so far", rec.Name, rec.Lang)
 	}
+	if rec.Std != nil {
+		return loadStd(t.rt, rec, src)
+	}
 	t.rt.SetModules(rec.Owner(), rec.Modules)
 	if err := t.rt.LoadPackage(rec.Owner(), string(src), rec.Subscribe); err != nil {
 		return err
@@ -804,5 +812,16 @@ func (t nativeTarget) LoadWPK(rec mpkg.Record, src []byte) error {
 	// refused unless the manifest's <subscribe> list (rec.Subscribe) names the package.
 	return t.rt.StartPackage(rec.Owner(), rec.World)
 }
-func (t nativeTarget) Unload(rec mpkg.Record, _ bool) { t.rt.Unload(rec.Owner()) }
-func (nativeTarget) Owned(string) map[string]int      { return nil }
+func (t nativeTarget) Unload(rec mpkg.Record, uninstall bool) {
+	t.rt.EndPackage(rec.Owner(), uninstall)
+	t.rt.Unload(rec.Owner())
+}
+func (nativeTarget) Owned(string) map[string]int { return nil }
+
+// loadStd runs a package of the standard with its core API (lua.Runtime.LoadStd).
+func loadStd(rt *lua.Runtime, rec mpkg.Record, src []byte) error {
+	h := rec.Std
+	return rt.LoadStd(lua.PackageInfo{ID: rec.Name, Version: rec.Version, World: rec.World, ClientWide: h.ClientWide,
+		Dir: rec.Path, Entry: rec.Entry, Allowed: h.Allowed, Storage: h.Storage, Subscribe: rec.Subscribe,
+		Modules: rec.Modules, LastRun: h.LastRun, SetLastRun: h.SetLastRun}, string(src))
+}

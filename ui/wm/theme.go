@@ -141,6 +141,29 @@ func (w *WM) Register(owner ui.Owner, t Theme) (*Theme, error) {
 	return &t, nil
 }
 
+// dropThemes removes the themes an owner registered; the world goes back to the plain theme if
+// it showed one of them.
+func (w *WM) dropThemes(owner ui.Owner) {
+	gone := false
+	for name, t := range w.themes {
+		if t.Owner != owner {
+			continue
+		}
+		delete(w.themes, name)
+		if w.player == name {
+			w.player, gone = "", true
+		}
+		if w.theme == name {
+			w.theme, gone = "plain", true
+		}
+	}
+	if gone {
+		w.state = "normal"
+		w.emit(Event{Kind: "theme", Theme: w.ThemeName(), State: w.state})
+		_ = w.publishTheme()
+	}
+}
+
 // ThemeByName returns a registered theme.
 func (w *WM) ThemeByName(name string) (*Theme, bool) {
 	t, ok := w.themes[name]

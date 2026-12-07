@@ -105,23 +105,6 @@ func init() {
 			}
 			return m.Panels(owner, head), nil
 		},
-		"ui._raw.wm.attention": func(r *Realm, a args) (any, error) {
-			m, err := r.needWM()
-			if err != nil {
-				return nil, err
-			}
-			if a.str(1) == "clear" {
-				return nil, m.ClearAttention(r.uiOwner(), a.str(0))
-			}
-			return nil, m.Attend(r.uiOwner(), a.str(0), a.str(1), "")
-		},
-		"ui._raw.wm.requestShow": func(r *Realm, a args) (any, error) {
-			m, err := r.needWM()
-			if err != nil {
-				return nil, err
-			}
-			return nil, m.RequestShow(r.uiOwner(), a.str(0))
-		},
 	}
 	for k, f := range fns {
 		syncFns[k] = f

@@ -519,6 +519,7 @@ func (c *composer) paint(win string, n *ui.Node, r Rect) string {
 	case "list", "bar-list", "table":
 		rows, _ := n.Props["rows"].([]ui.Value)
 		cols := listText(n.Props["columns"])
+		keys := columnKeys(n.Props["columns"], cols)
 		y := 0
 		if n.Widget == "table" && len(cols) > 0 {
 			h := p.fg("primary")
@@ -527,7 +528,7 @@ func (c *composer) paint(win string, n *ui.Node, r Rect) string {
 			y++
 		}
 		for _, row := range rows {
-			put(y, rowText(row, cols), text)
+			put(y, rowText(row, keys), text)
 			y++
 		}
 		return n.Widget
@@ -819,6 +820,21 @@ func (c *composer) radar(n *ui.Node, r Rect) {
 	if len(cs) > 0 {
 		b.Text(r.X, r.Y+r.H-1, r.W, ui.Format(float64(len(cs)))+" contacts", p.fg("secondary"))
 	}
+}
+
+// columnKeys are the row fields the columns show: a column {key, title} reads key, any other the
+// text it is headed with.
+func columnKeys(v ui.Value, titles []string) []string {
+	l, _ := v.([]ui.Value)
+	out := append([]string(nil), titles...)
+	for i, it := range l {
+		if m, ok := it.(map[string]ui.Value); ok && i < len(out) {
+			if k, ok := m["key"].(string); ok && k != "" {
+				out[i] = k
+			}
+		}
+	}
+	return out
 }
 
 func rowText(row ui.Value, cols []string) string {

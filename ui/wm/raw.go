@@ -1,0 +1,557 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package wm
+
+// raw.go: the window manager primitives under the UI libraries (wpmu.ui._raw.*, docs/design/
+// 13-ui-api.md), implemented once for every script language. A binding gives the arguments as
+// JSON and implements RawHost: who is calling, and how its functions are kept and called.
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math"
+	"time"
+
+	"github.com/waypointmu/waypointmu/ui"
+)
+
+// RawFunc calls a script's function, on the engine loop. It does nothing once its owner is gone.
+type RawFunc func(args ...any)
+
+// RawHost is the calling script as the primitives see it.
+type RawHost interface {
+	RawWM() *WM          // nil: this client has no window manager
+	RawTrees() *ui.Trees // nil: no ui
+	// Owner owns what is made; ElOwner owns elements and animations; FocusOwner asks for focus.
+	Owner() ui.Owner
+	ElOwner() ui.Owner
+	FocusOwner() ui.Owner
+	Session() string
+	Scope() string // names a workspace that gave no id
+	ReducedMotion() bool
+	Now() time.Time
+	After(d time.Duration, fn func())
+	// Action turns a callback reference written in a node into the action's callback id.
+	Action(ref string) string
+	// Func is argument i as a function.
+	Func(a []json.RawMessage, i int) (RawFunc, error)
+	OnWM(fn RawFunc) // window manager events
+	SetWorkspace(w *ui.Workspace, onEvent RawFunc)
+	Workspace(tree string) (*ui.Workspace, bool)
+}
+
+type rawOp struct {
+	params []string
+	reads  bool // changes nothing
+	fn     func(h RawHost, a rawArgs) (any, error)
+}
+
+type rawArgs []json.RawMessage
+
+func (a rawArgs) str(i int) string {
+	var s string
+	if i < len(a) {
+		_ = json.Unmarshal(a[i], &s)
+	}
+	return s
+}
+
+func (a rawArgs) num(i int) float64 {
+	var n float64
+	if i < len(a) {
+		_ = json.Unmarshal(a[i], &n)
+	}
+	return n
+}
+
+func (a rawArgs) bool(i int) bool {
+	var b bool
+	if i < len(a) {
+		_ = json.Unmarshal(a[i], &b)
+	}
+	return b
+}
+
+func (a rawArgs) any(i int) any {
+	var v any
+	if i < len(a) {
+		_ = json.Unmarshal(a[i], &v)
+	}
+	return v
+}
+
+// RawNames lists the primitives, as dotted names under ui._raw.
+func RawNames() []string {
+	out := make([]string, 0, len(rawOps))
+	for n := range rawOps {
+		out = append(out, n)
+	}
+	return out
+}
+
+// RawParams are a primitive's parameter names, and whether it only reads.
+func RawParams(name string) (params []string, reads bool) {
+	op := rawOps[name]
+	return op.params, op.reads
+}
+
+// RawCall runs the primitive name for h.
+func RawCall(name string, h RawHost, a []json.RawMessage) (any, error) {
+	op, ok := rawOps[name]
+	if !ok {
+		return nil, fmt.Errorf("wm: no primitive %q", name)
+	}
+	return op.fn(h, a)
+}
+
+var errNoWM = errors.New("the window manager is not available")
+
+func rawWM(h RawHost) (*WM, error) {
+	if m := h.RawWM(); m != nil {
+		return m, nil
+	}
+	return nil, errNoWM
+}
+
+// withWM is a primitive that needs the window manager.
+func withWM(reads bool, params []string, fn func(h RawHost, m *WM, a rawArgs) (any, error)) rawOp {
+	return rawOp{params: params, reads: reads, fn: func(h RawHost, a rawArgs) (any, error) {
+		m, err := rawWM(h)
+		if err != nil {
+			return nil, err
+		}
+		return fn(h, m, a)
+	}}
+}
+
+// rawActions registers the callbacks a tree names.
+func rawActions(h RawHost, n *ui.Node) {
+	for ev, act := range n.On {
+		if act.Callback != "" {
+			act.Callback = h.Action(act.Callback)
+			n.On[ev] = act
+		}
+	}
+	for _, c := range n.Children {
+		rawActions(h, c)
+	}
+}
+
+type rawWindowInfo struct {
+	ID        string     `json:"id"`
+	Title     string     `json:"title"`
+	Surface   Surface    `json:"surface"`
+	Dock      string     `json:"dock,omitempty"`
+	Z         int        `json:"z"`
+	Screen    string     `json:"screen"`
+	Tree      string     `json:"tree"`
+	Mine      bool       `json:"mine"`
+	Minimised bool       `json:"minimised"`
+	Spec      WindowSpec `json:"spec"`
+}
+
+var rawOps = map[string]rawOp{
+	"catalogue": {reads: true, fn: func(RawHost, rawArgs) (any, error) {
+		out := map[string][]string{}
+		for _, name := range ui.WidgetNames() {
+			w, _ := ui.Lookup(name)
+			out[name] = append([]string{"menu"}, w.Events...)
+		}
+		return out, nil
+	}},
+	"wm.info": withWM(true, nil, func(h RawHost, m *WM, _ rawArgs) (any, error) {
+		owner := h.Owner()
+		var wins []rawWindowInfo
+		for _, w := range m.Windows(owner) {
+			wins = append(wins, rawWindowInfo{ID: w.Spec.ID, Title: w.Spec.Title, Surface: w.Spec.Surface, Dock: w.Spec.Dock, Z: w.Z,
+				Screen: w.Screen, Tree: w.Tree, Mine: w.Owner == owner, Minimised: w.Minimised, Spec: w.Spec})
+		}
+		var screens []map[string]any
+		for _, s := range m.Screens() {
+			screens = append(screens, map[string]any{"name": s.Name, "tile": s.Tile, "dir": s.TileDir, "frame": s.Frame})
+		}
+		return map[string]any{"current": m.Current(), "heads": m.Heads(), "windows": wins, "screens": screens,
+			"console":       map[string]string{"id": ConsoleID, "tree": m.Console().Tree},
+			"reducedMotion": h.ReducedMotion()}, nil
+	}),
+	"wm.window": withWM(false, []string{"spec", "root"}, func(h RawHost, m *WM, a rawArgs) (any, error) {
+		var spec WindowSpec
+		var root ui.Node
+		if len(a) < 2 || json.Unmarshal(a[0], &spec) != nil || json.Unmarshal(a[1], &root) != nil {
+			return nil, errors.New("window(spec, root): bad arguments")
+		}
+		rawActions(h, &root)
+		w, err := m.OpenWindow(h.Owner(), spec, &root)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]string{"id": w.Spec.ID, "tree": w.Tree}, nil
+	}),
+	"wm.op": withWM(false, []string{"id", "op", "arg"}, func(h RawHost, m *WM, a rawArgs) (any, error) {
+		op := a.str(1)
+		var arg any
+		switch op {
+		case "dock", "tab", "title":
+			arg = a.str(2)
+		case "surface":
+			arg = Surface(a.str(2))
+		case "float":
+			var p Point
+			if len(a) > 2 && json.Unmarshal(a[2], &p) == nil && (p.X != "" || p.Y != "") {
+				arg = &p
+			}
+		case "spec":
+			var sp WindowSpec
+			if len(a) < 3 || json.Unmarshal(a[2], &sp) != nil {
+				return nil, errors.New("op spec: bad spec")
+			}
+			arg = sp
+		}
+		return nil, m.Op(h.Owner(), a.str(0), op, arg)
+	}),
+	"wm.focus": withWM(false, []string{"id", "head"}, func(h RawHost, m *WM, a rawArgs) (any, error) {
+		return nil, m.Focus(h.FocusOwner(), a.str(1), a.str(0))
+	}),
+	"wm.screen": withWM(false, []string{"name"}, func(h RawHost, m *WM, a rawArgs) (any, error) {
+		s, err := m.Screen(h.Owner(), a.str(0))
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"name": s.Name, "frame": s.Frame}, nil
+	}),
+	"wm.tile": withWM(false, []string{"screen", "dir", "ids"}, func(h RawHost, m *WM, a rawArgs) (any, error) {
+		var ids []string
+		if len(a) > 2 {
+			_ = json.Unmarshal(a[2], &ids)
+		}
+		return nil, m.Tile(h.Owner(), a.str(0), a.str(1), ids)
+	}),
+	"wm.frame": withWM(false, []string{"screen", "root"}, func(h RawHost, m *WM, a rawArgs) (any, error) {
+		var root *ui.Node
+		if len(a) > 1 && string(a[1]) != "null" {
+			root = &ui.Node{}
+			if err := json.Unmarshal(a[1], root); err != nil {
+				return nil, err
+			}
+			rawActions(h, root)
+		}
+		return m.SetFrame(h.Owner(), a.str(0), root)
+	}),
+	"wm.show": withWM(false, []string{"screen", "head"}, func(_ RawHost, m *WM, a rawArgs) (any, error) {
+		return nil, m.Show(a.str(1), a.str(0))
+	}),
+	"wm.patch": withWM(false, []string{"tree", "ops"}, func(h RawHost, m *WM, a rawArgs) (any, error) {
+		var ps []ui.Patch
+		if len(a) < 2 || json.Unmarshal(a[1], &ps) != nil {
+			return nil, errors.New("patch(tree, ops): ops must be an array of patches")
+		}
+		for i := range ps {
+			if ps[i].Sub != nil {
+				rawActions(h, ps[i].Sub)
+			}
+		}
+		return nil, m.Patch(h.Owner(), a.str(0), ps)
+	}),
+	"wm.bind": withWM(false, []string{"tree", "node", "prop", "source", "scope"}, func(h RawHost, m *WM, a rawArgs) (any, error) {
+		var scope map[string]string
+		if len(a) > 4 {
+			_ = json.Unmarshal(a[4], &scope)
+		}
+		return nil, m.Bind(h.Owner(), a.str(0), ui.NodeID(a.str(1)), a.str(2), a.str(3), scope)
+	}),
+	"wm.on": {params: []string{"fn"}, fn: func(h RawHost, a rawArgs) (any, error) {
+		fn, err := h.Func(a, 0)
+		if err != nil {
+			return nil, err
+		}
+		h.OnWM(fn)
+		return nil, nil
+	}},
+	"wm.data.set": withWM(false, []string{"path", "value"}, func(h RawHost, m *WM, a rawArgs) (any, error) {
+		return nil, m.DataSet(h.Owner(), a.str(0), a.any(1))
+	}),
+	"wm.data.get": withWM(true, []string{"path"}, func(h RawHost, m *WM, a rawArgs) (any, error) {
+		v, _ := m.DataGet(h.Owner(), a.str(0))
+		return v, nil
+	}),
+	"wm.theme.get": withWM(true, []string{"name"}, func(_ RawHost, m *WM, a rawArgs) (any, error) {
+		name := a.str(0)
+		t, ok := m.Theme(), true
+		if name != "" {
+			t, ok = m.ThemeByName(name)
+		}
+		if !ok {
+			return nil, fmt.Errorf("no theme %q", name)
+		}
+		return map[string]any{"name": t.Name, "state": m.State(), "current": m.ThemeName(), "player": m.PlayerTheme(), "roles": t.Resolved(m.State()),
+			"base": t.Roles, "fonts": t.Fonts, "shapes": t.Shapes, "sounds": t.Sounds, "states": t.States}, nil
+	}),
+	"wm.theme.set": withWM(false, []string{"name"}, func(h RawHost, m *WM, a rawArgs) (any, error) {
+		return nil, m.SetTheme(h.Owner(), a.str(0))
+	}),
+	"wm.theme.state": withWM(false, []string{"state"}, func(_ RawHost, m *WM, a rawArgs) (any, error) {
+		return nil, m.SetState(a.str(0))
+	}),
+	"wm.theme.register": withWM(false, []string{"spec"}, func(h RawHost, m *WM, a rawArgs) (any, error) {
+		var t Theme
+		if len(a) < 1 || json.Unmarshal(a[0], &t) != nil {
+			return nil, errors.New("register(spec): bad theme")
+		}
+		_, err := m.Register(h.Owner(), t)
+		return t.Name, err
+	}),
+	"wm.theme.extend": withWM(false, []string{"base", "name", "over"}, func(h RawHost, m *WM, a rawArgs) (any, error) {
+		base, ok := m.ThemeByName(a.str(0))
+		if !ok {
+			return nil, fmt.Errorf("no theme %q", a.str(0))
+		}
+		var over Theme
+		if len(a) > 2 {
+			_ = json.Unmarshal(a[2], &over)
+		}
+		_, err := m.Register(h.Owner(), *base.Extend(a.str(1), over))
+		return a.str(1), err
+	}),
+	"wm.attention": withWM(false, []string{"id", "level"}, func(h RawHost, m *WM, a rawArgs) (any, error) {
+		if a.str(1) == "clear" {
+			return nil, m.ClearAttention(h.Owner(), a.str(0))
+		}
+		return nil, m.Attend(h.Owner(), a.str(0), a.str(1), "")
+	}),
+	"wm.requestShow": withWM(false, []string{"id"}, func(h RawHost, m *WM, a rawArgs) (any, error) {
+		return nil, m.RequestShow(h.Owner(), a.str(0))
+	}),
+	"workspace.open": {params: []string{"spec", "fn"}, fn: func(h RawHost, a rawArgs) (any, error) {
+		t := h.RawTrees()
+		if t == nil {
+			return nil, errors.New("ui is not available")
+		}
+		var spec rawWorkspace
+		if len(a) < 1 || json.Unmarshal(a[0], &spec) != nil {
+			return nil, errors.New("workspace(spec): bad spec")
+		}
+		fn, err := h.Func(a, 1)
+		if err != nil {
+			return nil, err
+		}
+		ws, err := spec.build(h)
+		if err != nil {
+			return nil, err
+		}
+		w, err := t.OpenWorkspace(h.Owner(), h.Session(), ws)
+		if err != nil {
+			return nil, err
+		}
+		h.SetWorkspace(w, fn)
+		return w.Tree(), nil
+	}},
+	"workspace.call": {params: []string{"tree", "method", "...args"}, fn: func(h RawHost, a rawArgs) (any, error) {
+		w, ok := h.Workspace(a.str(0))
+		if !ok {
+			return nil, fmt.Errorf("no workspace %q", a.str(0))
+		}
+		switch m := a.str(1); m {
+		case "status":
+			return nil, w.SetStatus(a.str(2), a.str(3))
+		case "title":
+			return nil, w.SetTitle(a.str(2))
+		case "enable":
+			return nil, w.Enable(a.str(2), a.bool(3))
+		case "focus":
+			return nil, w.Focus(a.str(2))
+		case "close":
+			return nil, w.Close()
+		case "prompt":
+			fn, err := h.Func(a, 4)
+			if err != nil {
+				return nil, err
+			}
+			return nil, w.Prompt(a.str(2), a.str(3), func(v string, ok bool) { fn(v, ok) })
+		case "confirm":
+			fn, err := h.Func(a, 3)
+			if err != nil {
+				return nil, err
+			}
+			return nil, w.Confirm(a.str(2), func(ok bool) { fn(ok) })
+		default:
+			return nil, fmt.Errorf("workspace has no method %q", m)
+		}
+	}},
+
+	// the renderer-side animation of elements (anim.go; GMCP+ section 3.2.17): a tween and an
+	// effect start and answer a handle id; stop, pause, resume and done act on that id
+	"anim.tween": {params: []string{"target", "to", "opts"}, fn: func(h RawHost, a rawArgs) (any, error) {
+		e, err := rawElements(h)
+		if err != nil {
+			return nil, err
+		}
+		// a missing ms is the default; a loop is a whole number (-1 for ever)
+		var o struct {
+			MS    *float64 `json:"ms"`
+			Ease  string   `json:"ease"`
+			Delay float64  `json:"delay"`
+			Loop  float64  `json:"loop"`
+			Yoyo  bool     `json:"yoyo"`
+		}
+		if len(a) > 2 && string(a[2]) != "null" {
+			if err := json.Unmarshal(a[2], &o); err != nil {
+				return nil, fmt.Errorf("anim.tween: opts: %w", err)
+			}
+		}
+		var to map[string]ui.Value
+		if len(a) < 2 || json.Unmarshal(a[1], &to) != nil {
+			return nil, errors.New("anim.tween(target, to, opts): to must be an object of property values")
+		}
+		if o.Loop != math.Trunc(o.Loop) || math.IsInf(o.Loop, 0) || o.Loop < math.MinInt32 || o.Loop > math.MaxInt32 {
+			return nil, fmt.Errorf("anim.tween: loop is a count, or -1 for ever, not %v", o.Loop)
+		}
+		opts := TweenOpts{MS: DefaultTweenMS, Ease: o.Ease, Delay: o.Delay, Loop: int(o.Loop), Yoyo: o.Yoyo}
+		if o.MS != nil {
+			opts.MS = *o.MS
+		}
+		anim, err := e.Tween(h.ElOwner(), a.str(0), to, opts)
+		if err != nil {
+			return nil, err
+		}
+		return anim.ID, nil
+	}},
+	"anim.effect": {params: []string{"target", "name", "opts"}, fn: func(h RawHost, a rawArgs) (any, error) {
+		e, err := rawElements(h)
+		if err != nil {
+			return nil, err
+		}
+		var o struct {
+			Period *float64 `json:"period"`
+			MS     float64  `json:"ms"`
+		}
+		if len(a) > 2 && string(a[2]) != "null" {
+			if err := json.Unmarshal(a[2], &o); err != nil {
+				return nil, fmt.Errorf("anim.effect: opts: %w", err)
+			}
+		}
+		opts := EffectOpts{Period: DefaultPeriodMS, MS: o.MS}
+		if o.Period != nil {
+			opts.Period = *o.Period
+		}
+		anim, err := e.Effect(h.ElOwner(), a.str(0), a.str(1), opts)
+		if err != nil {
+			return nil, err
+		}
+		return anim.ID, nil
+	}},
+	"anim.stop": {params: []string{"id", "opts"}, fn: func(h RawHost, a rawArgs) (any, error) {
+		e, anim, err := rawAnim(h, a)
+		if err != nil {
+			return nil, err
+		}
+		var o struct {
+			Finish bool `json:"finish"`
+		}
+		if len(a) > 1 {
+			_ = json.Unmarshal(a[1], &o)
+		}
+		return nil, e.Stop(h.ElOwner(), anim, o.Finish)
+	}},
+	"anim.pause": {params: []string{"id"}, fn: func(h RawHost, a rawArgs) (any, error) {
+		e, anim, err := rawAnim(h, a)
+		if err != nil {
+			return nil, err
+		}
+		return nil, e.Pause(h.ElOwner(), anim)
+	}},
+	"anim.resume": {params: []string{"id"}, fn: func(h RawHost, a rawArgs) (any, error) {
+		e, anim, err := rawAnim(h, a)
+		if err != nil {
+			return nil, err
+		}
+		return nil, e.Resume(h.ElOwner(), anim)
+	}},
+	"anim.done": {params: []string{"id", "fn"}, fn: func(h RawHost, a rawArgs) (any, error) {
+		_, anim, err := rawAnim(h, a)
+		if err != nil {
+			return nil, err
+		}
+		fn, err := h.Func(a, 1)
+		if err != nil {
+			return nil, err
+		}
+		after := h.After
+		anim.OnDone(func() { after(0, func() { fn() }) })
+		return nil, nil
+	}},
+}
+
+// rawElements is the element registry with the engine's clock and the caller's reduced-motion
+// setting (the same setting wm.info reports).
+func rawElements(h RawHost) (*Elements, error) {
+	m, err := rawWM(h)
+	if err != nil {
+		return nil, err
+	}
+	e := m.Elements()
+	e.SetAnimClock(AnimClock{Now: h.Now, After: h.After, Reduced: h.ReducedMotion})
+	return e, nil
+}
+
+func rawAnim(h RawHost, a rawArgs) (*Elements, *Anim, error) {
+	e, err := rawElements(h)
+	if err != nil {
+		return nil, nil, err
+	}
+	anim, err := e.Anim(h.ElOwner(), int(a.num(0)))
+	if err != nil {
+		return nil, nil, err
+	}
+	return e, anim, nil
+}
+
+// rawWorkspace is the JSON form of a workspace a library sends.
+type rawWorkspace struct {
+	ID     string             `json:"id"`
+	Title  string             `json:"title"`
+	Menus  []ui.Menu          `json:"menus"`
+	Panes  rawPane            `json:"panes"`
+	Status []ui.StatusSegment `json:"status"`
+	KeyMap map[string]string  `json:"keymap"`
+}
+
+type rawPane struct {
+	ID       string    `json:"id"`
+	Node     *ui.Node  `json:"node"`
+	Dir      string    `json:"dir"`
+	Sizes    []string  `json:"sizes"`
+	Children []rawPane `json:"children"`
+}
+
+func (p rawPane) layout(h RawHost) (ui.PaneLayout, error) {
+	out := ui.PaneLayout{ID: p.ID, Node: p.Node, Dir: p.Dir, Sizes: p.Sizes}
+	if p.Node != nil {
+		rawActions(h, p.Node)
+		if m := h.RawWM(); m != nil {
+			if err := m.ConvertTree(h.Owner(), p.Node); err != nil {
+				return out, err
+			}
+		}
+	}
+	for _, c := range p.Children {
+		l, err := c.layout(h)
+		if err != nil {
+			return out, err
+		}
+		out.Children = append(out.Children, l)
+	}
+	return out, nil
+}
+
+func (s rawWorkspace) build(h RawHost) (ui.WorkspaceSpec, error) {
+	panes, err := s.Panes.layout(h)
+	if err != nil {
+		return ui.WorkspaceSpec{}, err
+	}
+	id := s.ID
+	if id == "" {
+		id = h.Scope() + ":" + s.Title
+	}
+	return ui.WorkspaceSpec{ID: id, Title: s.Title, Session: h.Session(), Menus: s.Menus, Panes: panes, StatusBar: s.Status, KeyMap: s.KeyMap}, nil
+}

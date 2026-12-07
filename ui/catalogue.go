@@ -55,6 +55,11 @@ var commonProps = []PropSpec{
 // Events every node accepts: the context menu (on.menu).
 var commonEvents = []string{"menu"}
 
+// notifyEvents may be named on any node: the UI libraries subscribe every element to a value
+// change, show and hide (cairn). Naming one is no error; a head can raise one only where the
+// widget declares it.
+var notifyEvents = []string{"change", "show", "hide"}
+
 func p(name string, k Kind) PropSpec         { return PropSpec{Name: name, Kind: k} }
 func req(name string, k Kind) PropSpec       { return PropSpec{Name: name, Kind: k, Required: true} }
 func enum(name string, v ...string) PropSpec { return PropSpec{Name: name, Kind: KindString, Enum: v} }
@@ -185,7 +190,7 @@ func validateNode(n *Node) error {
 		return fmt.Errorf("ui: node %s: widget %q takes no children", n.ID, n.Widget)
 	}
 	for ev := range n.On {
-		if !w.AcceptsEvent(ev) {
+		if !w.AcceptsEvent(ev) && !slices.Contains(notifyEvents, ev) {
 			return fmt.Errorf("ui: node %s: widget %q has no event %q", n.ID, n.Widget, ev)
 		}
 	}

@@ -2,6 +2,7 @@ package lua
 
 import (
 	"maps"
+	"slices"
 
 	glua "github.com/waypointmu/gopher-lua"
 	"github.com/waypointmu/waypointmu/ui/img"
@@ -47,12 +48,28 @@ func orNil(m map[string]any) any {
 	return m
 }
 
+// namesSend reports whether a window spec has a button that sends.
+func namesSend(v any) bool {
+	switch x := v.(type) {
+	case map[string]any:
+		for k, e := range x {
+			if k == "send" || namesSend(e) {
+				return true
+			}
+		}
+	case []any:
+		return slices.ContainsFunc(x, namesSend)
+	}
+	return false
+}
+
 func (r *Runtime) uiTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 	t := L.NewTable()
 	t.RawSetString("focus", L.NewFunction(r.luaFocus))   // focus.go
 	t.RawSetString("panels", L.NewFunction(r.luaPanels)) // hints.go
 	t.RawSetString("menu", r.menuTable(L, so))           // menu.go
 	t.RawSetString("el", r.elTable(L, so))               // uiel.go: the native window model
+	t.RawSetString("_raw", r.rawTable(L, so))            // uiraw.go: the primitives under cairn
 	// wpmu.ui.imageInfo(data): an image's bytes described (ui/img): {format, width, height,
 	// frames}, or nil and a message for bytes that are no image
 	t.RawSetString("imageInfo", L.NewFunction(func(L *glua.LState) int {
@@ -77,6 +94,9 @@ func (r *Runtime) uiTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 				L.ArgError(1, err.Error())
 			}
 			spec, _ := v.(map[string]any)
+			if !r.may(so, "send") && namesSend(spec) {
+				L.RaiseError("ui: %s", r.refusal(so, "send").Error())
+			}
 			id, _ := spec["id"].(string)
 			if id == "" || len(id) > 64 {
 				L.ArgError(1, "ui: id (a short string) is required")
@@ -116,6 +136,9 @@ func (r *Runtime) uiTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 			L.ArgError(2, err.Error())
 		}
 		patch, _ := pv.(map[string]any)
+		if !r.may(so, "send") && namesSend(patch) {
+			L.RaiseError("ui: %s", r.refusal(so, "send").Error())
+		}
 		if !r.cur.live {
 			L.Push(glua.LFalse)
 			return 1

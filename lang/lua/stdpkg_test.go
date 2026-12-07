@@ -1,0 +1,217 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package lua
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/waypointmu/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui/wm"
+)
+
+type memStore map[string]json.RawMessage
+
+func (m memStore) Get(k string) (json.RawMessage, error) { return m[k], nil }
+func (m memStore) Set(k string, v json.RawMessage) error {
+	if v == nil {
+		delete(m, k)
+	} else {
+		m[k] = v
+	}
+	return nil
+}
+
+type stdRig struct {
+	t     *testing.T
+	r     *Runtime
+	h     *fakeHost
+	m     *wm.WM
+	trees *ui.Trees
+	store memStore
+	last  string
+	dir   string
+}
+
+func newStdRig(t *testing.T) *stdRig {
+	h := newFakeHost()
+	g := &stdRig{t: t, h: h, r: New(h, Options{Clock: h}), store: memStore{}, dir: t.TempDir()}
+	g.trees = ui.NewTrees(ui.Options{})
+	m, err := wm.New(wm.Options{Trees: g.trees, Session: "w"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g.m = m
+	g.r.SetWM(func(string) *wm.WM { return m })
+	t.Cleanup(g.r.Close)
+	return g
+}
+
+func (g *stdRig) load(id string, allowed []string, src string) error {
+	return g.r.LoadStd(PackageInfo{ID: id, Version: "1.0.0", World: "w", Dir: g.dir, Entry: "main.lua",
+		Allowed: func(p string) bool { return slices.Contains(allowed, p) }, Storage: g.store,
+		LastRun: func() string { return g.last }, SetLastRun: func(v string) { g.last = v }}, src)
+}
+
+func (g *stdRig) logs() string {
+	var b strings.Builder
+	for _, l := range g.h.logs {
+		b.WriteString(l.text + "\n")
+	}
+	return b.String()
+}
+
+// Without "send" nothing a package has reaches the game: the core API, wpmu, gnext and TF.
+func TestStdSendNeedsPermission(t *testing.T) {
+	g := newStdRig(t)
+	err := g.load("demo/quiet", nil, `
+function start(api)
+  local ok, err = pcall(function() api:send("a") end)
+  api:log("info", "api " .. tostring(ok) .. " " .. tostring(err))
+  local r, why = wpmu.send("b")
+  api:log("info", "wpmu " .. tostring(r) .. " " .. tostring(why))
+  api:log("info", "gnext " .. tostring((pcall(function() gnext:send("c") end))))
+  api:log("info", "tf " .. tostring((wpmu.tf("/send d"))))
+  api:log("info", "line " .. tostring((pcall(api.on, "line", function() end))))
+  api:log("info", "input " .. tostring((pcall(wpmu.alias, {match = "x", fn = function() end}))))
+  api:log("info", "panel " .. tostring((pcall(wpmu.ui.window, {id = "p", body = {type = "button", send = "e"}}))))
+end`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(g.h.sends) != 0 || len(g.h.tf) != 0 {
+		t.Fatalf("sent %v %v", g.h.sends, g.h.tf)
+	}
+	for _, want := range []string{"api false", `needs the "send" permission`, "wpmu nil", "gnext false", "tf nil", "line false", "input false", "panel false"} {
+		if !strings.Contains(g.logs(), want) {
+			t.Errorf("missing %q in:\n%s", want, g.logs())
+		}
+	}
+}
+
+func TestStdCoreAPI(t *testing.T) {
+	g := newStdRig(t)
+	if err := os.WriteFile(filepath.Join(g.dir, "data.txt"), []byte("mine"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("/etc/hosts", filepath.Join(g.dir, "out")); err != nil {
+		t.Fatal(err)
+	}
+	src := `
+return { start = function(api)
+  for _, e in ipairs({"install", "upgrade", "enable", "disable", "remove"}) do
+    api:on(e, function() api:log("info", "event " .. e) end)
+  end
+  api.log("info", "read " .. tostring(api.read("data.txt")) .. " " .. tostring(api:read("../x")) .. " " .. tostring(api:read("out")))
+  api.storage.set("n", (api.storage:get("n") or 0) + 1)
+  api:on("command", "hello", function(rest) api:send("said " .. rest) end)
+  api:on("line", function(text) api:log("info", "saw " .. text) end)
+  api:timer(100, function() api:log("info", "tick") end)
+  local p = api:panel({x = 1, y = 2, w = 9000, h = 40, text = "<b>literal"})
+  p.text("changed")
+end }`
+	if err := g.load("demo/core", []string{"send", "lines", "ui:commands"}, src); err != nil {
+		t.Fatal(err)
+	}
+	if got := g.logs(); !strings.Contains(got, "read mine nil nil") || !strings.Contains(got, "event install") || !strings.Contains(got, "event enable") {
+		t.Fatal(got)
+	}
+	if string(g.store["n"]) != "1" || g.last != "1.0.0" {
+		t.Fatalf("storage %s, last %q", g.store["n"], g.last)
+	}
+	if !g.r.OnInput("w", "hello there") {
+		t.Fatal("the command was not taken")
+	}
+	if len(g.h.sends) != 1 || g.h.sends[0] != (sent{"w", "said there"}) {
+		t.Fatalf("sends %v", g.h.sends)
+	}
+	if n := len(g.m.Windows("pkg:demo/core")); n != 2 { // the console and the panel
+		t.Fatalf("%d windows", n)
+	}
+	g.r.EndPackage("pkg:demo/core", true)
+	g.r.Unload("pkg:demo/core")
+	if got := g.logs(); !strings.Contains(got, "event disable") || !strings.Contains(got, "event remove") || g.last != "" {
+		t.Fatal(g.last, got)
+	}
+	if n := len(g.m.Windows("pkg:demo/core")); n != 1 {
+		t.Fatalf("%d windows after unload", n)
+	}
+	if g.r.OnInput("w", "hello again") {
+		t.Fatal("the command outlived the package")
+	}
+	g.h.advance(time.Second)
+	if strings.Contains(g.logs(), "tick") {
+		t.Fatal("the timer outlived the package")
+	}
+}
+
+// The primitives under cairn: a window with a callback, belonging to its package alone and gone
+// with it.
+func TestStdRawWindow(t *testing.T) {
+	g := newStdRig(t)
+	if err := g.load("demo/ui", nil, `
+function start(api)
+  local raw = wpmu.ui._raw
+  local cb = raw.callback(function(e) api:log("info", "clicked " .. e.node) end)
+  raw.wm.on(function(e) api:log("info", "wm " .. e.kind) end)
+  local win = raw.wm.window({id = "mine", title = "Mine"}, {id = "root", widget = "stack", children = {
+    {id = "b", widget = "button", props = {text = "GO"}, on = {click = {callback = cb}, show = {callback = cb}}},
+    {id = "empty", widget = "stack", children = {}},
+    {id = "l", widget = "list", props = {rows = {}, columns = {}}},
+  }})
+  raw.wm.patch(win.tree, {{op = "set_prop", node = "l", prop = "rows", value = {}}})
+  raw.wm.data.set("a.b", 7)
+  raw.wm.screen("extra")
+  raw.wm.theme.extend("plain", "mytheme", {})
+  api:log("info", "data " .. raw.wm.data.get("a.b") .. " windows " .. #raw.wm.info().windows .. " " .. table.concat(raw.expr.functions, ","))
+end`); err != nil {
+		t.Fatal(err, g.logs())
+	}
+	if !strings.Contains(g.logs(), "data 7 windows 2") {
+		t.Fatal(g.logs())
+	}
+	var tree string
+	for _, w := range g.m.Windows("") {
+		if w.Spec.ID == "mine" {
+			tree = w.Tree
+			if w.Owner != "pkg:demo/ui" {
+				t.Fatalf("owner %q", w.Owner)
+			}
+		}
+	}
+	if err := g.trees.Emit(tree, "b", "click", nil); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(g.logs(), "clicked b") {
+		t.Fatal(g.logs())
+	}
+	if err := g.load("demo/other", nil, `
+function start(api)
+  local ok = pcall(wpmu.ui._raw.wm.op, "mine", "close")
+  api:log("info", "other may close: " .. tostring(ok))
+end`); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(g.logs(), "other may close: false") {
+		t.Fatal(g.logs())
+	}
+	g.r.Unload("pkg:demo/ui")
+	if _, ok := g.m.ThemeByName("mytheme"); ok {
+		t.Error("the theme stayed")
+	}
+	for _, s := range g.m.Screens() {
+		if s.Name == "extra" {
+			t.Error("the screen stayed")
+		}
+	}
+	for _, w := range g.m.Windows("") {
+		if w.Spec.ID == "mine" {
+			t.Error("the window stayed")
+		}
+	}
+}
