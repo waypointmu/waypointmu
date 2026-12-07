@@ -99,14 +99,15 @@ type composer struct {
 	p       palette
 	targets []Target
 	reader  bool
-	pillN   int // cmcp pills and tabs drawn so far: the next colour of the rainbow
+	noArt   bool // no character art here (Scene.NoArt)
+	pillN   int  // cmcp pills and tabs drawn so far: the next colour of the rainbow
 }
 
 // Compose draws a Scene into a new buffer and returns it with the focusable targets in drawing
 // order (the keyboard order).
 func Compose(sc Scene) (*Buffer, []Target) {
 	w, h := int(sc.Head.W), int(sc.Head.H)
-	c := &composer{b: NewBuffer(w, h), p: newPalette(sc.Theme, sc.State)}
+	c := &composer{b: NewBuffer(w, h), p: newPalette(sc.Theme, sc.State), noArt: sc.NoArt}
 	if c.p.lcars {
 		c.b.Fill(Rect{0, 0, w, h}, ' ', c.p.withBG(Style{}))
 	}
@@ -374,8 +375,9 @@ func (c *composer) node(win string, n *ui.Node, res ui.LayoutResult, origin Rect
 		}
 		kids = kids[min(max(sel, 0), len(kids)-1):][:1]
 	}
-	if _, ok := cellArt(n, r.W, r.H); ok {
-		kids = nil // the drawing stands in for its fallback widgets
+	if g, ok := c.art(n, r); ok {
+		c.anchored(win, n, g, r) // the drawing stands in for its fallback widgets
+		kids = nil
 	}
 	for _, k := range kids {
 		c.node(win, k, res, origin)
@@ -691,7 +693,7 @@ func (c *composer) paint(win string, n *ui.Node, r Rect) string {
 			x += b.Text(x, r.Y, r.X+r.W-x, " "+s+" ", p.block(role)) + 2
 		}
 	case "image", "sprite", "scene", "canvas":
-		if g, ok := cellArt(n, r.W, r.H); ok {
+		if g, ok := c.art(n, r); ok {
 			c.drawCellArt(g, r)
 			return str(n, "alt")
 		}

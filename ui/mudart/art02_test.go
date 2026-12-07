@@ -101,7 +101,7 @@ func TestInfo(t *testing.T) {
 		`{"id":"blink","target":"lamp","slot":"visible","duration":500,"repeat":true,"start":"script"},` +
 		`{"id":"slide","target":"panel","slot":"x","duration":100,"repeat":false,"start":"script"},` +
 		`{"id":"grow","target":"lamp","slot":"r","duration":100,"repeat":false,"start":"script"},` +
-		`{"id":"back","target":"lamp","slot":"r","duration":100,"repeat":false,"start":"script"}],"fonts":[{"family":"Antonio","file":"art/a.woff2"}]}`
+		`{"id":"back","target":"lamp","slot":"r","duration":100,"repeat":false,"start":"script"}],"define":true,"fonts":[{"family":"Antonio","file":"art/a.woff2"}]}`
 	if string(b) != want {
 		t.Errorf("%s", b)
 	}

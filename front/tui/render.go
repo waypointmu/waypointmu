@@ -59,7 +59,9 @@ func (r *Renderer) redraw() error {
 	if r.caps.Reader {
 		return r.renderReader()
 	}
-	buf, targets := Compose(r.scene)
+	sc := r.scene
+	sc.NoArt = !r.caps.UTF8 || r.caps.Depth < display.Depth256
+	buf, targets := Compose(sc)
 	r.nav.setTargets(targets, r.scene.Arrange.Focus)
 	r.nav.decorate(buf)
 	var sb strings.Builder

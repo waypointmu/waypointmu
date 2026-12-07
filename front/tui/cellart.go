@@ -2,7 +2,11 @@
 
 package tui
 
-import "github.com/waypointmu/waypointmu/ui"
+import (
+	"math"
+
+	"github.com/waypointmu/waypointmu/ui"
+)
 
 // A canvas's "cells" prop is compiled art in characters (ui/mudart CellGrid): sizes, each a list
 // of parts at x, y whose lines are runs, a number of cells left untouched or [text, foreground,
@@ -31,6 +35,65 @@ func cellArt(n *ui.Node, w, h int) (map[string]ui.Value, bool) {
 	return best, best != nil
 }
 
+// art is the grid a canvas shows here, none on a terminal that cannot show character art.
+func (c *composer) art(n *ui.Node, r Rect) (map[string]ui.Value, bool) {
+	if c.noArt {
+		return nil, false
+	}
+	return cellArt(n, r.W, r.H)
+}
+
+// artArea is where a grid is drawn in r: at the top, centred across it.
+func artArea(g map[string]ui.Value, r Rect) Rect {
+	cols, rows := offset(g["cols"]), offset(g["rows"])
+	return Rect{X: r.X + (r.W-cols)/2, Y: r.Y, W: cols, H: rows}
+}
+
+// anchored draws the live widgets of a drawing: a child anchored to a part stands in the cells
+// that part's box covers. The other children are the fallback, which the drawing replaces.
+func (c *composer) anchored(win string, n *ui.Node, g map[string]ui.Value, r Rect) {
+	view, _ := n.Props["viewBox"].([]ui.Value)
+	boxes, _ := n.Props["boxes"].(map[string]ui.Value)
+	if len(view) != 4 || len(boxes) == 0 {
+		return
+	}
+	var v [4]float64
+	for i := range v {
+		v[i], _ = num(view[i])
+	}
+	if !(v[2] > 0 && v[3] > 0) {
+		return
+	}
+	area := artArea(g, r)
+	for _, k := range n.Children {
+		box, _ := boxes[k.Layout.Anchor].([]ui.Value)
+		if k.Layout.Anchor == "" || k.Layout.Hidden || len(box) != 4 {
+			continue
+		}
+		var b [4]float64
+		for i := range b {
+			b[i], _ = num(box[i])
+		}
+		// the cells the box's edges are nearest to, at least one, inside the drawing
+		span := func(from, size, v0, vsize float64, cells int) (int, int) {
+			a := int(math.Round((from - v0) / vsize * float64(cells)))
+			z := int(math.Round((from + size - v0) / vsize * float64(cells)))
+			a = max(0, min(a, cells-1))
+			return a, max(1, min(z, cells)-a)
+		}
+		x, w := span(b[0], b[2], v[0], v[2], area.W)
+		y, h := span(b[1], b[3], v[1], v[3], area.H)
+		at := Rect{X: area.X + x, Y: area.Y + y, W: w, H: h}
+		child := *k
+		child.Layout = ui.Layout{Dir: k.Layout.Dir, Gap: k.Layout.Gap, Pad: k.Layout.Pad}
+		res, err := ui.Solve(&child, float64(at.W), float64(at.H), ui.Nominal, "tui")
+		if err != nil {
+			continue
+		}
+		c.node(win, &child, res, at)
+	}
+}
+
 // offset is a number of cells from a prop, held to what can matter.
 func offset(v ui.Value) int {
 	f, ok := num(v)
@@ -42,8 +105,8 @@ func offset(v ui.Value) int {
 
 // drawCellArt draws a grid at the top of r, centred across it.
 func (c *composer) drawCellArt(g map[string]ui.Value, r Rect) {
-	cols, rows := offset(g["cols"]), offset(g["rows"])
-	area := Rect{X: r.X + (r.W-cols)/2, Y: r.Y, W: cols, H: rows}
+	area := artArea(g, r)
+	cols, rows := area.W, area.H
 	old := c.b.Clip(area.intersect(c.b.clip))
 	defer c.b.Clip(old)
 	right := area.X + area.W
