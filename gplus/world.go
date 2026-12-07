@@ -40,6 +40,10 @@ type World struct {
 	queue         []publish // those that wait
 	drawPlace     gnext.Place
 	loadErr       error
+	// what the game does not serve now (avail.go)
+	refused   map[string]string // data package -> why
+	confirmed map[string]bool   // data packages GNext.Subscribed listed
+	blocked   map[string]string // verb -> why
 }
 
 type shown struct {
@@ -185,6 +189,7 @@ func (w *World) SetPlaces(places []gnext.Place) {
 	w.places = places
 	clear(w.shows)
 	clear(w.dismissed)
+	w.retry()
 	w.changed()
 	w.notifyLocal("", PlacePackage)
 	w.notifyLocal("", NavPackage)
@@ -200,6 +205,7 @@ func (w *World) SetData(name string, doc any) {
 		delete(w.data, name)
 	} else {
 		w.data[name] = doc
+		w.accept(name)
 	}
 	w.touch()
 }
@@ -214,11 +220,19 @@ func (w *World) Disconnected() {
 	clear(w.subs)
 	clear(w.reported)
 	clear(w.dismissed)
+	w.forget()
 	w.touch()
+}
+
+func (w *World) forget() {
+	clear(w.refused)
+	clear(w.confirmed)
+	clear(w.blocked)
 }
 
 // Resubscribe asks again for what is shown (a new session starts with no subscriptions).
 func (w *World) Resubscribe() {
+	w.forget()
 	clear(w.subs)
 	w.sync()
 }
@@ -571,6 +585,8 @@ func (w *World) sync() {
 		if !want[n] {
 			drop = append(drop, n)
 			delete(w.data, n)
+			delete(w.refused, n)
+			delete(w.confirmed, n)
 		}
 	}
 	w.subs = want
@@ -619,7 +635,7 @@ func (w *World) Model() *Model {
 		for _, p := range w.packs {
 			for _, panel := range p.set.GMCP.Panels {
 				m.Panels = append(m.Panels, PanelView{Package: p.id, ID: panel.ID, Title: panel.Title, Bind: panel.Bind,
-					Data: w.data[panel.Bind]})
+					Data: w.data[panel.Bind], Unavailable: w.why(panel.Bind)})
 			}
 		}
 	}
@@ -702,6 +718,7 @@ func (w *World) compose(b *builder, m *Model, pr presentation, nav *pack) {
 		}
 		out := b.screen(l, screen, ctx)
 		out.View = r.view
+		out.Unavailable = w.whyAll(r.pkg, v.Reads)
 		return out
 	}
 	// regions a slot draws are not drawn on their own: build those with slots first
@@ -774,6 +791,10 @@ func (w *World) Activate(ev Event) error {
 	if e.Value == nil {
 		e.Value = tg.value
 	}
+	why, disabled := w.blockedBy(tg.on, ev.Event)
+	if disabled {
+		return unavailable(why)
+	}
 	found := false
 	for _, a := range tg.on {
 		if a.Event == ev.Event {
@@ -783,6 +804,9 @@ func (w *World) Activate(ev Event) error {
 	}
 	if !found {
 		return ErrNoTarget
+	}
+	if why != "" {
+		return unavailable(why)
 	}
 	return nil
 }
@@ -821,10 +845,17 @@ func (w *World) hit(tg *target, sc scope, ev Event, e *Event) error {
 		if tg.def == nil {
 			e.Target = h.Ref
 		}
+		why, disabled := w.blockedBy(h.On, ev.Event)
+		if disabled {
+			return unavailable(why)
+		}
 		for _, a := range h.On {
 			if a.Event == ev.Event {
 				w.run(tg, sc, a, e)
 			}
+		}
+		if why != "" {
+			return unavailable(why)
 		}
 		return nil
 	}
@@ -861,7 +892,7 @@ func (w *World) run(tg *target, sc scope, a gmcpplus.Action, e *Event) {
 		}
 		if failed {
 			w.code(tg.pkg.id, "VALUE_DROPPED", "on.args")
-		} else if w.e.host != nil {
+		} else if w.e.host != nil && w.blocked[a.Cmd] == "" {
 			w.e.host.Command(w.session, tg.pkg.id, a.Cmd, m)
 		}
 	}

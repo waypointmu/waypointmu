@@ -217,6 +217,20 @@ func (b *builder) node(n gmcpplus.Node, ctx *layoutCtx, depth int) []*Node {
 		}
 	}
 	out.ID = b.unique(pkg, ctx.layout, ctx.prefix, n.ID)
+	var bound []string
+	for _, v := range props {
+		bound = bindings(bound, v)
+	}
+	if def != nil {
+		for _, r := range def.Repeats {
+			bound = bindings(bound, r.Rows)
+		}
+	}
+	slices.Sort(bound)
+	out.Unavailable = b.w.whyAny(bound)
+	if why, disabled := b.w.blockedBy(n.On, ""); why != "" {
+		out.Unavailable, out.Disabled = why, disabled
+	}
 	if v, ok := props["key"]; ok {
 		out.Key = Text(sc.eval(v))
 	}
@@ -591,6 +605,7 @@ func (b *builder) hitInfo(sc scope, list []gmcpplus.Hit, into map[string]any) []
 			value = h.Ref
 		}
 		info := HitInfo{Ref: h.Ref, Value: value, Key: h.Key, Name: h.Name, DownScale: h.DownScale}
+		info.Unavailable, _ = b.w.blockedBy(h.On, "click")
 		if h.HoverFill != nil {
 			info.HoverFill = sc.eval(*h.HoverFill)
 		}
