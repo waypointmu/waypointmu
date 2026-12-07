@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/waypointmu/gmcpkg/gmcpplus"
+	"github.com/waypointmu/waypointmu/ui/mudart"
 )
 
 // PackageSpec names an installed (or developed) package to present.
@@ -32,6 +33,25 @@ type pack struct {
 	id   string
 	set  gmcpplus.Set
 	defs map[string]*gmcpplus.Def
+	// chars: which drawings have character art
+	chars map[string]bool
+}
+
+// hasCells reports whether a drawing of the package has character art.
+func (p *pack) hasCells(art string) bool {
+	has, known := p.chars[art]
+	if !known {
+		if b, err := p.file(art); err == nil {
+			if d, err := mudart.Read(b); err == nil {
+				has = len(d.Info().Cells) > 0
+			}
+		}
+		if p.chars == nil {
+			p.chars = map[string]bool{}
+		}
+		p.chars[art] = has
+	}
+	return has
 }
 
 func (p *pack) skin() bool { return p.Skin }

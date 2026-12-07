@@ -152,9 +152,14 @@ func (b *builder) nodes(list []gmcpplus.Node, ctx *layoutCtx, depth int) []*Node
 // pick finds what draws a node: its widget, a fallback, or nothing known.
 func (b *builder) pick(n gmcpplus.Node, props map[string]gmcpplus.Value, ctx *layoutCtx) (name string, def *gmcpplus.Def) {
 	caps := b.w.e.caps
+	// a front end without pixels draws a definition only when its art has characters
+	draws := func(d *gmcpplus.Def) bool {
+		return caps.has("widgetdefs") && d.Art != "" &&
+			(slices.Contains(caps.Classes, "graphical") || ctx.sc.pkg.hasCells(d.Art))
+	}
 	tries := []string{n.W}
 	if d := ctx.sc.pkg.defs[n.W]; d != nil {
-		if caps.has("widgetdefs") && d.Art != "" {
+		if draws(d) {
 			return n.W, d
 		}
 		tries = append(tries, strings.Fields(d.Fallback)...)
@@ -170,7 +175,7 @@ func (b *builder) pick(n gmcpplus.Node, props map[string]gmcpplus.Value, ctx *la
 		if caps.draws(t) {
 			return t, nil
 		}
-		if d := ctx.sc.pkg.defs[t]; d != nil && i > 0 && caps.has("widgetdefs") && d.Art != "" {
+		if d := ctx.sc.pkg.defs[t]; d != nil && i > 0 && draws(d) {
 			return t, d
 		}
 	}
