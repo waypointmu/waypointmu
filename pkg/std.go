@@ -1,0 +1,145 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package pkg
+
+// The engine as a host of the gmcpkg standard (github.com/waypointmu/gmcpkg): the one
+// configuration that the libraries (libs.go) and the package manager (pkg/mpkg) share, and
+// where the library repository and the root it is trusted under are configured.
+
+import (
+	_ "embed"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/waypointmu/gmcpkg"
+)
+
+// StdPlatformVersion is the engine's version as the standard's targets see it. It must be a
+// release number: a pre-release version (0.1.0-beta9) is in no range, so nothing would fit.
+const StdPlatformVersion = "0.1.0"
+
+// stdMudletVersion is the Mudlet the engine's compatibility layer stands in for
+// (lang/lua/mudlet.MudletVersion).
+const stdMudletVersion = "5.1.2"
+
+// rootOne is the first version of the root the clients trust (public; reserves waypointmu/*).
+// A later version is added beside it, oldest first.
+//
+//go:embed roots/1.json
+var rootOne []byte
+
+// DefaultRepository and DefaultRoots are what the clients are built with. Nothing is published
+// yet, so there is no default repository.
+var (
+	DefaultRepository string
+	DefaultRoots      = builtInRoots(rootOne)
+)
+
+func builtInRoots(files ...[]byte) []gmcpkg.Object {
+	var out []gmcpkg.Object
+	for _, b := range files {
+		o, err := gmcpkg.Parse(b)
+		if err != nil {
+			panic("pkg: the built-in root: " + err.Error())
+		}
+		out = append(out, o)
+	}
+	return out
+}
+
+// Repository is where libraries come from and the root chain that certifies it.
+type Repository struct {
+	Location string          // an https address or an absolute folder
+	Roots    []gmcpkg.Object // oldest first
+}
+
+// RepositoryFile is the file in the data folder that overrides the built-in repository:
+//
+//	{"location": "https://... or /a/folder", "roots": ["/path/to/root/1.json"]}
+const RepositoryFile = "repository.json"
+
+// ConfiguredRepository is the repository in force: $WPMU_REPOSITORY and $WPMU_REPOSITORY_ROOT
+// (root files, comma separated, oldest first), else <home>/repository.json, else the built-in
+// one. Whoever can set these decides what code the client trusts, as with any file under the
+// data folder.
+func ConfiguredRepository(home string) (Repository, error) {
+	r := Repository{Location: DefaultRepository, Roots: DefaultRoots}
+	var roots []string
+	var file struct {
+		Location string   `json:"location"`
+		Roots    []string `json:"roots"`
+	}
+	b, err := os.ReadFile(filepath.Join(home, RepositoryFile))
+	switch {
+	case home == "" || errors.Is(err, fs.ErrNotExist):
+	case err != nil:
+		return r, err
+	default:
+		if err := json.Unmarshal(b, &file); err != nil {
+			return r, fmt.Errorf("%s: %w", RepositoryFile, err)
+		}
+	}
+	if v := os.Getenv("WPMU_REPOSITORY"); v != "" {
+		file.Location = v
+	}
+	if v := os.Getenv("WPMU_REPOSITORY_ROOT"); v != "" {
+		file.Roots = strings.Split(v, ",")
+	}
+	if file.Location != "" {
+		r.Location = file.Location
+	}
+	roots = file.Roots
+	if len(roots) > 0 {
+		r.Roots = nil
+		for _, p := range roots {
+			b, err := os.ReadFile(strings.TrimSpace(p))
+			if err != nil {
+				return r, fmt.Errorf("the repository's root: %w", err)
+			}
+			o, err := gmcpkg.Parse(b)
+			if err != nil {
+				return r, fmt.Errorf("the repository's root %s: %w", p, err)
+			}
+			r.Roots = append(r.Roots, o)
+		}
+	}
+	return r, nil
+}
+
+// stdPermissions are the engine's own permissions (gmcpkg docs/parity.md): true means only a
+// client-wide package may have it (perm/reach.go decides the same split).
+func stdPermissions() map[string]bool {
+	out := map[string]bool{}
+	for _, n := range []string{"fetch:game-packs", "ui:world", "ui:window", "ui:focus", "session:connect:", "gmcp:", "store",
+		"speech:listen", "speech:speak", "clipboard:read", "clipboard:write", "call:"} {
+		out[gmcpkg.EnginePlatform+"/"+n] = false
+	}
+	for _, n := range []string{"worlds:read", "worlds:connect", "ui:workspace", "ui:all", "keys:global", "settings:client",
+		"events:global", "tf:eval", "lua:reflect"} {
+		out[gmcpkg.EnginePlatform+"/"+n] = true
+	}
+	return out
+}
+
+// StdDir is the standard's data folder under a client's data folder.
+func StdDir(home string) string { return filepath.Join(home, "gmcpkg") }
+
+// StdConfig is the engine's configuration of the standard under the data folder home.
+func StdConfig(home string, roots []gmcpkg.Object) gmcpkg.Config {
+	return gmcpkg.Config{
+		Dir: StdDir(home), Roots: roots, Platform: gmcpkg.EnginePlatform, Version: StdPlatformVersion,
+		// TF is not a sandbox: installing one asks to run it with full access
+		Languages: []string{"lua", "js", "tf"}, Contained: []string{"lua", "js"},
+		Features: []string{"gmcp", "cmcp", "ui.bind", "fetch"},
+		// the host interfaces a library may bind to: cairn-js is built for cairn ABI 18
+		ABI:          map[string]int{"cairn": 18},
+		Capabilities: map[string]string{"protocol:gmcp-plus": "1"},
+		Layers:       map[string]string{"mudlet": stdMudletVersion},
+		Permissions:  stdPermissions(),
+	}
+}
