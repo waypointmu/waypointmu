@@ -31,8 +31,9 @@ type Node struct {
 
 // Layout is a node's placement (docs/design/04-widget-display-standard.md section 2).
 type Layout struct {
-	Dir      string   `json:"dir,omitempty"` // "row" | "col" | "grid" | "stack" | "abs"
-	X        string   `json:"x,omitempty"`   // with the parent's dir "abs": "50%", "20px", "12c", "100%-2c", "-10c"
+	Dir      string   `json:"dir,omitempty"`    // "row" | "col" | "grid" | "stack" | "abs"
+	Anchor   string   `json:"anchor,omitempty"` // a child of a canvas takes the box of this named part
+	X        string   `json:"x,omitempty"`      // with the parent's dir "abs": "50%", "20px", "12c", "100%-2c", "-10c"
 	Y        string   `json:"y,omitempty"`
 	W        string   `json:"w,omitempty"` // size along both axes for abs children, along the main axis otherwise
 	H        string   `json:"h,omitempty"`

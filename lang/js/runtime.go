@@ -172,6 +172,7 @@ func (rs *Runtimes) logf(level, pkg, format string, a ...any) {
 
 // Runtime is one world's JavaScript: its package realms.
 type Runtime struct {
+	dirs   map[string]string // an installed package's folder, by realm id: the files it may read
 	rs     *Runtimes
 	world  string
 	realms map[string]*Realm

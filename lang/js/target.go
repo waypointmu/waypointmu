@@ -48,6 +48,10 @@ func (t Target) LoadWPK(rec mpkg.Record, _ []byte) error {
 			owner.Kind = perm.Extension
 		}
 	}
+	if t.rt.dirs == nil {
+		t.rt.dirs = map[string]string{}
+	}
+	t.rt.dirs[rec.Name] = rec.Path
 	failed := func(_ *Realm, err error) {
 		if err != nil {
 			t.rt.rs.logf("error", rec.Name, "load: %v", err)
@@ -67,6 +71,7 @@ func (t Target) LoadWPK(rec mpkg.Record, _ []byte) error {
 
 // Unload implements mpkg.Target: the package's realm is closed (its timers and listeners go with it).
 func (t Target) Unload(rec mpkg.Record, _ bool) {
+	delete(t.rt.dirs, rec.Name)
 	if r := t.rt.realms[rec.Name]; r != nil {
 		r.Close()
 	}

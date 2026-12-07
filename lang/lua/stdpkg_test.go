@@ -215,3 +215,45 @@ end`); err != nil {
 		}
 	}
 }
+
+// Compiled art: the engine reads the package's .mudart, the frame goes on a canvas, a click on it
+// reaches the callback; nothing outside the package is read.
+func TestStdMudartCanvas(t *testing.T) {
+	g := newStdRig(t)
+	art := `{"format":1,"viewBox":[0,0,10,10],"layers":[
+	  {"id":"a","box":[0,0,10,10],"svg":"<text fill=\"{{fill}}\">{{text}}</text>","slots":{"fill":"red","text":"x"}},
+	  {"id":"p","box":[0,0,5,5],"png":"p.png"}]}`
+	for name, body := range map[string]string{"a.mudart": art, "p.png": "PNG"} {
+		if err := os.WriteFile(filepath.Join(g.dir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := g.load("demo/art", nil, `
+function start(api)
+  local raw = wpmu.ui._raw
+  local f = raw.mudart.frame("a.mudart", {parts = {a = {text = "<hi>"}}, rows = {}, hits = {a = {value = "v"}}})
+  api:log("info", "draws " .. tostring(raw.canvas()) .. " layers " .. #f.layers .. " " .. f.layers[1].svg .. " " .. f.layers[2].png)
+  api:log("info", "outside " .. tostring((pcall(raw.mudart.frame, "../a.mudart"))))
+  local cb = raw.callback(function(e) api:log("info", "hit " .. e.value.ref) end)
+  local win = raw.wm.window({id = "art"}, {id = "c", widget = "canvas", on = {hit = {callback = cb}},
+    props = {viewBox = f.viewBox, layers = f.layers, hits = f.hits, boxes = f.boxes, alt = "art"}})
+  raw.wm.patch(win.tree, {{op = "set_prop", node = "c", prop = "hits", value = {}}})
+end`); err != nil {
+		t.Fatal(err, g.logs())
+	}
+	for _, want := range []string{"draws false", "layers 2", `<text fill="red">&lt;hi&gt;</text>`, "data:image/png;base64,UE5H", "outside false"} {
+		if !strings.Contains(g.logs(), want) {
+			t.Errorf("missing %q in:\n%s", want, g.logs())
+		}
+	}
+	for _, w := range g.m.Windows("") {
+		if w.Spec.ID == "art" {
+			if err := g.trees.Emit(w.Tree, "c", "hit", map[string]any{"ref": "a"}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if !strings.Contains(g.logs(), "hit a") {
+		t.Fatal(g.logs())
+	}
+}
