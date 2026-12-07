@@ -573,7 +573,11 @@ func (c *composer) paint(win string, n *ui.Node, r Rect) string {
 			b.Text(r.X+1, r.Y, r.W-2, " "+s+" ", st)
 			b.Set(r.X+1+min(TextWidth(s)+2, r.W-2), r.Y, '▌', p.fg(roleOfBlock(st, p)))
 		} else {
-			put(0, "[ "+s+" ]", p.tone(n, "accent"))
+			st := p.tone(n, "accent")
+			if t, _ := n.Props["tone"].(string); t != "" && t != "dim" {
+				st.Attr |= Reverse // a toned button is filled
+			}
+			put(0, "[ "+s+" ]", st)
 		}
 		return s
 	case "toggle":
