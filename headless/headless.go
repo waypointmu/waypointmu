@@ -192,6 +192,7 @@ func New(o Options) (*Host, error) {
 	h.reg = trigger.New(trigger.Options{Timers: h.loop})
 	h.trees = ui.NewTrees(ui.Options{Events: sink(h.uiEvent), Commands: commands(h.command)})
 	h.gm = gmcp.New(gmcp.Options{Client: "headless", Version: "0", Sender: sender{h}, Emitter: emitter{h}})
+	h.gm.RegisterSupports("engine", gmcp.DefaultSupports...) // what the clients announce
 	h.lua = lua.NewWorlds(func(string) lua.Host { return luaHost{h} }, lua.Options{Watchdog: h.loop.Watchdog(), Front: "gui"})
 	if err := h.reg.RegisterMatcher(lua.Matcher{Worlds: h.lua}); err != nil {
 		return nil, err
