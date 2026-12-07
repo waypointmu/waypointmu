@@ -39,3 +39,22 @@ func TestRenameMovesTheSession(t *testing.T) {
 func (r *rig) subscribedOn(session, entries string) {
 	r.feedOn(session, `GNext.Subscribed {"subs":[`+entries+`]}`)
 }
+
+// A suspended session keeps its listeners for the next connection of the same id.
+func TestSuspendKeepsListeners(t *testing.T) {
+	r := newRig(t, Options{})
+	r.welcome(welcomeBody)
+	var got []any
+	r.c.OnData("s1", "Char.Vitals", func(d any) { got = append(got, d) })
+	r.c.Suspend("s1")
+	r.g.Drop("s1")
+	r.enable("s1")
+	r.welcome(welcomeBody)
+	if err := r.c.Subscribe("s1", SubReq{Pkg: "Char.Vitals"}); err != nil {
+		t.Fatal(err)
+	}
+	r.feed(`Char.Vitals {"f":{"hp":1}}`)
+	if len(got) != 1 {
+		t.Fatalf("data on the next connection: %v (errors %v)", got, r.errs)
+	}
+}
