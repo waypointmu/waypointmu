@@ -796,6 +796,7 @@ func (t nativeTarget) LoadWPK(rec mpkg.Record, src []byte) error {
 	if rec.Lang != "lua" {
 		return fmt.Errorf("%s is a %s package; only Lua world packages run from /package so far", rec.Name, rec.Lang)
 	}
+	t.rt.SetModules(rec.Owner(), rec.Modules)
 	if err := t.rt.LoadPackage(rec.Owner(), string(src), rec.Subscribe); err != nil {
 		return err
 	}

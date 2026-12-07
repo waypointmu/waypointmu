@@ -90,3 +90,31 @@ end`})
 		t.Fatalf("started %d times", n)
 	}
 }
+
+// require reaches a declared library by name, the library its own files, and nothing else.
+func TestStandardLuaLibrary(t *testing.T) {
+	t.Setenv("WPMU_REPOSITORY", "")
+	t.Setenv("WPMU_REPOSITORY_ROOT", "")
+	repo := stdtest.New(t)
+	repo.LibAndUser("lua", "greet/init.lua", map[string]string{
+		"greet/init.lua": `local word = require("greet.word") return function() return word end`,
+		"greet/word.lua": `return "hello"`,
+	}, "main.lua", `function start(gnext)
+  local greet = require("greet")
+  local outside = pcall(require, "mine")
+  gnext:log("info", "greeting " .. greet() .. " outside " .. tostring(outside))
+end`)
+	h := newFakeHost()
+	rt := lua.New(h, lua.Options{Clock: h.clock})
+	t.Cleanup(rt.Close)
+	m := mpkg.NewManager(mpkg.Options{DataDir: repo.DataDir(), Asker: yesAsker{}, Target: func(string) mpkg.Target { return TargetFor(rt) }})
+	m.Install(mpkg.Request{World: "w", Arg: "waypointmu/user-lua"}, func(msg string, err error) {
+		if err != nil {
+			t.Fatal(msg, err)
+		}
+	})
+	if logs := strings.Join(h.logs, "\n"); !strings.Contains(logs, "greeting hello outside false") {
+		st, why := m.ActivationState("w", "waypointmu/user-lua")
+		t.Fatalf("%s %s:\n%s", st, why, logs)
+	}
+}

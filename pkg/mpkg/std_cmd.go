@@ -142,6 +142,8 @@ func (c *Commands) stdSource(world string, args []string, done Done) {
 			done("", err)
 			return
 		}
+		c.m.stdChanged()
+		c.m.stdRecheck()
 		done("% Removed "+args[0]+".", nil)
 	case sub == "untrust" && len(args) == 1:
 		off := false
@@ -149,6 +151,8 @@ func (c *Commands) stdSource(world string, args []string, done Done) {
 			done("", err)
 			return
 		}
+		c.m.stdChanged()
+		c.m.stdRecheck()
 		done("% Code from "+args[0]+" no longer runs.", nil)
 	case sub == "trust" && len(args) == 1:
 		name := args[0]
@@ -182,6 +186,8 @@ func (c *Commands) stdDeveloper(world string, args []string, done Done) {
 			done("", err)
 			return
 		}
+		c.m.stdChanged()
+		c.m.stdRecheck()
 		done("% Developer mode is "+map[bool]string{true: "on", false: "off"}[on]+".", nil)
 	}
 	switch strings.ToLower(strings.Join(args, " ")) {
@@ -400,4 +406,24 @@ func (c *Commands) stdLink(from, world, src string, done Done) bool {
 		c.m.stdAsk(Request{World: world}, p, "", done)
 	})
 	return true
+}
+
+// stdAskRollback asks before going back: the older version's code and permissions run again in
+// every world, and its data returns to what it was.
+func (c *Commands) stdAskRollback(from, id string, done Done) {
+	r, ok := c.m.stdGet("", id)
+	if !ok || r.Previous == nil {
+		done(c.m.stdRollback(id)) // its error says why
+		return
+	}
+	con := Consent{World: from, Kind: KindStd, Name: id,
+		Title: fmt.Sprintf("Go back from %s %s to %s?", id, r.Version, r.Previous.Version),
+		Lines: []string{"It changes in every world that has it, and is pinned there.", "What it saved since the update goes back to what it was then."}}
+	c.m.asker().Confirm(con, func(yes bool) {
+		if !yes {
+			done("", fmt.Errorf("%s stays at %s", id, r.Version))
+			return
+		}
+		done(c.m.stdRollback(id))
+	})
 }

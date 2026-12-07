@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/waypointmu/gmcpkg"
 )
 
 // Package kinds.
@@ -84,6 +86,11 @@ type Record struct {
 	// (enableModuleSync): its item edits are saved back to its file, and the other worlds that run
 	// it with sync on load it again (25 1.4).
 	ModuleSync bool `json:"module_sync,omitempty"`
+
+	// Modules is the source of what a package of the standard may require in Lua, and Libs the
+	// libraries its entry declared (part III, section 4): nothing outside them is reachable.
+	Modules func(name string) ([]byte, error) `json:"-"`
+	Libs    []gmcpkg.Library                  `json:"-"`
 
 	// legacy is the world's own copy of a Mudlet package from before the overlay
 	// (MudletHome/packages/<name>) while it has not been moved into the overlay yet; the package

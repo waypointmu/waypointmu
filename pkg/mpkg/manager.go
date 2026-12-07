@@ -1329,6 +1329,16 @@ func (m *Manager) Update(world, name string, done Done) {
 		recs = []Record{*r}
 	} else {
 		recs = m.List(world)
+		// and the libraries those packages use, which no world lists
+		for _, id := range m.stdLibrariesOf(recs) {
+			m.stdUpdate(world, id, func(msg string, err error) {
+				if err != nil {
+					m.logf(world, "%% package %s: %v", id, err)
+				} else if msg != "" {
+					m.logf(world, "%s", msg)
+				}
+			})
+		}
 	}
 	if len(recs) == 0 {
 		done.call("% No packages to update in "+world+".", nil)
