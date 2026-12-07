@@ -515,3 +515,31 @@ func TestMudletRollbackAfterUpdate(t *testing.T) {
 		t.Fatalf("left behind: %d", len(e.Versions))
 	}
 }
+
+// cairn for Lua also names Mudlet, which has no sandbox. Here it runs in the sandbox of each
+// package that requires it, so installing one must not say it has full access. A package that
+// says that of this engine is still told of.
+func TestStdLibraryAlsoForAnUnsandboxedClientIsNotWarned(t *testing.T) {
+	m, _, a, repo := stdSetup(t)
+	repo.Add(`{"format":1,"id":"waypointmu/cairn-lua","kind":"library","version":"1.0.0","title":"cairn",
+		"targets":[{"platform":"waypointmu-engine","versions":"*","sandbox":"enforced"},{"platform":"mudlet","versions":">=5.0","sandbox":"none"}],
+		"provides":[{"id":"cairn","lang":"lua","version":"1.0.0","module":"cairn/init.lua"}]}`, map[string]string{"cairn/init.lua": "return {}"})
+	repo.Add(`{"format":1,"id":"waypointmu/user","kind":"world","version":"1.0.0","title":"User","scope":"world",
+		"targets":[{"platform":"waypointmu-engine","versions":"*","sandbox":"enforced"}],
+		"entries":[{"lang":"lua","file":"main.lua","priority":1,"libraries":[{"id":"cairn","version":"^1.0"}]}]}`,
+		map[string]string{"main.lua": "require('cairn')"})
+	done, _ := ok(t)
+	m.Install(Request{World: "W", Arg: "waypointmu/user"}, done)
+	if q := a.last(); !strings.Contains(q, "Also installs waypointmu/cairn-lua") || strings.Contains(q, "FULL access") {
+		t.Fatalf("question:\n%s", q)
+	}
+
+	repo.Add(`{"format":1,"id":"waypointmu/loose","kind":"world","version":"1.0.0","title":"Loose","scope":"world",
+		"targets":[{"platform":"waypointmu-engine","versions":"*","sandbox":"none"}],
+		"entries":[{"lang":"lua","file":"main.lua","priority":1}]}`, map[string]string{"main.lua": ""})
+	done, _ = ok(t)
+	m.Install(Request{World: "W", Arg: "waypointmu/loose"}, done)
+	if q := a.last(); !strings.Contains(q, "FULL access") {
+		t.Fatalf("question:\n%s", q)
+	}
+}
