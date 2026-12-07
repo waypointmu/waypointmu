@@ -6,4 +6,4 @@ package core
 // the same change as any change to the shape of that API: lang/js's API-shape golden test fails
 // otherwise. It is part of the bytecode cache fingerprint (docs/design/09-cmcp-0.3.md, "Compile
 // and cache"), so cached bytecode never outlives the API it was compiled against.
-const APIVersion = 18
+const APIVersion = 19

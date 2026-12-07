@@ -1,4 +1,4 @@
-api 18
+api 19
 sync clipboard.set(text)
 sync cmcp.close(reason)
 async cmcp.cmd(verb, args, opts)
@@ -125,10 +125,12 @@ sync ui._raw.anim.stop(id, opts)
 sync ui._raw.anim.tween(target, to, opts)
 sync ui._raw.bind(tree, node, prop, path)
 sync ui._raw.callback(fn)
+sync ui._raw.canvas()
 sync ui._raw.catalogue()
 sync ui._raw.cmcpCheck(expr)
 sync ui._raw.cmcpEval(expr, locals)
 sync ui._raw.mount(surface, root)
+sync ui._raw.mudart.frame(source, state)
 sync ui._raw.patch(tree, ops)
 sync ui._raw.setData(root, value)
 sync ui._raw.unmount(tree)

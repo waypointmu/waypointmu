@@ -128,6 +128,16 @@ func (h luaRawHost) Now() time.Time                   { return h.r.clock.Now() }
 func (h luaRawHost) After(d time.Duration, fn func()) { h.r.host.Schedule(d, fn) }
 func (h luaRawHost) Action(ref string) string         { return ref } // _raw.callback gave the id
 
+func (h luaRawHost) Draws() bool { return h.r.opts.Front == "gui" }
+
+func (h luaRawHost) ReadFile(path string) ([]byte, error) {
+	p := h.r.std[h.so.name]
+	if p == nil {
+		return nil, errors.New("only an installed package has files")
+	}
+	return readPackageFile(p.Dir, path)
+}
+
 // uiFunc keeps fn to be called for this environment in this world.
 func (r *Runtime) uiFunc(so *scriptEnv, world string, fn *glua.LFunction) wm.RawFunc {
 	gen := r.gen
@@ -225,7 +235,8 @@ var listKeys = map[string]bool{
 	"children": true, "rows": true, "items": true, "columns": true, "lines": true, "contacts": true,
 	"options": true, "menus": true, "nodes": true, "links": true, "rooms": true, "times": true,
 	"completions": true, "diagnostics": true, "buttons": true, "ids": true, "status": true,
-	"sizes": true, "only": true, "hints": true, "ops": true, "expanded": true,
+	"sizes": true, "only": true, "hints": true, "ops": true, "expanded": true, "layers": true,
+	"hits": true, "viewBox": true,
 }
 
 // uiJSON is a Lua value in the shape the primitives read.
@@ -373,6 +384,19 @@ func (r *Runtime) rawTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 		L.Push(glua.LString(id))
 		return 1
 	}))
+	// read(path): a file of the calling package, so that a library it loads (cairn) reads the
+	// package's layouts and art as api.read does
+	if r.std[so.name] != nil {
+		put("read", L.NewFunction(func(L *glua.LState) int {
+			b, err := luaRawHost{r: r, so: so}.ReadFile(L.CheckString(1))
+			if err != nil {
+				L.Push(glua.LNil)
+				return 1
+			}
+			L.Push(glua.LString(b))
+			return 1
+		}))
+	}
 	fns := L.NewTable()
 	for _, f := range exprFunctions() {
 		fns.Append(glua.LString(f))

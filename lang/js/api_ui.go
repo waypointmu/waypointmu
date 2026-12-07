@@ -6,6 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/waypointmu/waypointmu/gmcp"
@@ -13,6 +16,7 @@ import (
 	"github.com/waypointmu/waypointmu/store"
 	"github.com/waypointmu/waypointmu/ui"
 	"github.com/waypointmu/waypointmu/ui/img"
+	"github.com/waypointmu/waypointmu/ui/mudart"
 	"github.com/waypointmu/waypointmu/ui/wm"
 	"github.com/waypointmu/waypointmu/world"
 )
@@ -44,6 +48,8 @@ var uiAPI = []APIEntry{
 	{"ui._raw.wm.theme.extend", Sync, []string{"base", "name", "over"}},
 	{"ui._raw.workspace.open", Sync, []string{"spec", "fn"}},
 	{"ui._raw.workspace.call", Sync, []string{"tree", "method", "...args"}},
+	{"ui._raw.canvas", Sync, nil},
+	{"ui._raw.mudart.frame", Sync, []string{"source", "state"}},
 	{"gmcp.supportReport", Sync, []string{"pkg", "items"}},
 }
 
@@ -67,7 +73,12 @@ func init() {
 			if err := json.Unmarshal(a[1], &items); err != nil {
 				return nil, fmt.Errorf("supportReport: items: %w", err)
 			}
-			return nil, g.SupportReport(r.session(), a.str(0), items)
+			// advisory: a game without GMCP just does not hear it, and the library carries on
+			err := g.SupportReport(r.session(), a.str(0), items)
+			if errors.Is(err, gmcp.ErrNotEnabled) {
+				err = nil
+			}
+			return nil, err
 		},
 		"clipboard.set": func(r *Realm, a args) (any, error) {
 			// wpmu.clipboard.set(text): the player's own scripts and extensions; a game's package
@@ -189,6 +200,25 @@ func (h rawRealm) SetWorkspace(w *ui.Workspace, onEvent wm.RawFunc) {
 func (h rawRealm) Workspace(tree string) (*ui.Workspace, bool) {
 	w, ok := h.r.workspaces[tree]
 	return w, ok
+}
+
+func (h rawRealm) Draws() bool { return h.r.rt.rs.o.Front == "gui" }
+
+// ReadFile reads a file of the realm's installed package; nothing outside its folder.
+func (h rawRealm) ReadFile(name string) ([]byte, error) {
+	dir := h.r.rt.dirs[h.r.id]
+	if dir == "" {
+		return nil, os.ErrNotExist
+	}
+	f, err := os.OpenInRoot(dir, filepath.FromSlash(name))
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	if st, err := f.Stat(); err != nil || !st.Mode().IsRegular() || st.Size() > mudart.MaxBytes {
+		return nil, os.ErrNotExist
+	}
+	return io.ReadAll(io.LimitReader(f, mudart.MaxBytes))
 }
 
 // reducedMotion is the player's reduced-motion setting for this world (world.ReducedMotion).

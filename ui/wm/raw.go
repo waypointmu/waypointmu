@@ -7,13 +7,16 @@ package wm
 // JSON and implements RawHost: who is calling, and how its functions are kept and called.
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
+	"strings"
 	"time"
 
 	"github.com/waypointmu/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui/mudart"
 )
 
 // RawFunc calls a script's function, on the engine loop. It does nothing once its owner is gone.
@@ -39,6 +42,10 @@ type RawHost interface {
 	OnWM(fn RawFunc) // window manager events
 	SetWorkspace(w *ui.Workspace, onEvent RawFunc)
 	Workspace(tree string) (*ui.Workspace, bool)
+	// Draws reports whether the client shows pictures (SVG, PNG) on a canvas: a terminal does not.
+	Draws() bool
+	// ReadFile reads a file of the calling package by its path in it.
+	ReadFile(path string) ([]byte, error)
 }
 
 type rawOp struct {
@@ -125,8 +132,11 @@ func withWM(reads bool, params []string, fn func(h RawHost, m *WM, a rawArgs) (a
 	}}
 }
 
-// rawActions registers the callbacks a tree names.
+// rawActions registers the callbacks a tree names and loads the pictures its canvases show.
 func rawActions(h RawHost, n *ui.Node) {
+	if n.Widget == "canvas" {
+		(&rawPictures{h: h}).layers(n.Props["layers"])
+	}
 	for ev, act := range n.On {
 		if act.Callback != "" {
 			act.Callback = h.Action(act.Callback)
@@ -152,6 +162,11 @@ type rawWindowInfo struct {
 }
 
 var rawOps = map[string]rawOp{
+	// canvas(): whether a canvas widget with layers shows them here.
+	"canvas": {reads: true, fn: func(h RawHost, _ rawArgs) (any, error) { return h.Draws(), nil }},
+	// mudart.frame(source, state): what compiled art draws (ui/mudart), for the canvas widget.
+	// source is the .mudart text or its path in the package.
+	"mudart.frame": {params: []string{"source", "state"}, reads: true, fn: rawArtFrame},
 	"catalogue": {reads: true, fn: func(RawHost, rawArgs) (any, error) {
 		out := map[string][]string{}
 		for _, name := range ui.WidgetNames() {
@@ -246,9 +261,13 @@ var rawOps = map[string]rawOp{
 		if len(a) < 2 || json.Unmarshal(a[1], &ps) != nil {
 			return nil, errors.New("patch(tree, ops): ops must be an array of patches")
 		}
+		pictures := rawPictures{h: h}
 		for i := range ps {
 			if ps[i].Sub != nil {
 				rawActions(h, ps[i].Sub)
+			}
+			if ps[i].Op == ui.OpSetProp && ps[i].Prop == "layers" {
+				pictures.layers(ps[i].Value)
 			}
 		}
 		return nil, m.Patch(h.Owner(), a.str(0), ps)
@@ -480,6 +499,74 @@ var rawOps = map[string]rawOp{
 		anim.OnDone(func() { after(0, func() { fn() }) })
 		return nil, nil
 	}},
+}
+
+// maxArtPictures bounds the PNG bytes one call carries.
+const maxArtPictures = 8 << 20
+
+// rawPictures turns the PNG files a canvas names into what a front end can show: it cannot read
+// a package's files, so it gets their bytes.
+type rawPictures struct {
+	h    RawHost
+	seen map[string]string
+	size int
+}
+
+func (r *rawPictures) url(path string) string {
+	if u, ok := r.seen[path]; ok {
+		return u
+	}
+	u := ""
+	if b, err := r.h.ReadFile(path); err == nil && r.size+len(b) <= maxArtPictures {
+		r.size += len(b)
+		u = "data:image/png;base64," + base64.StdEncoding.EncodeToString(b)
+	}
+	if r.seen == nil {
+		r.seen = map[string]string{}
+	}
+	r.seen[path] = u
+	return u
+}
+
+// layers rewrites the png paths of a canvas's layers prop.
+func (r *rawPictures) layers(v ui.Value) {
+	list, _ := v.([]ui.Value)
+	for _, it := range list {
+		l, _ := it.(map[string]ui.Value)
+		if p, ok := l["png"].(string); ok && !strings.HasPrefix(p, "data:image/png;") {
+			l["png"] = r.url(p)
+		}
+	}
+}
+
+func rawArtFrame(h RawHost, a rawArgs) (any, error) {
+	source := a.str(0)
+	b := []byte(source)
+	if !strings.HasPrefix(strings.TrimSpace(source), "{") {
+		var err error
+		if b, err = h.ReadFile(source); err != nil {
+			return nil, fmt.Errorf("mudart: cannot read %s", source)
+		}
+	}
+	d, err := mudart.Read(b)
+	if err != nil {
+		return nil, err
+	}
+	var state mudart.State
+	if len(a) > 1 {
+		_ = json.Unmarshal(a[1], &state)
+	}
+	f, err := d.Frame(state)
+	if err != nil {
+		return nil, err
+	}
+	pictures := rawPictures{h: h}
+	for i := range f.Layers {
+		if p := f.Layers[i].PNG; p != "" {
+			f.Layers[i].PNG = pictures.url(p)
+		}
+	}
+	return f, nil
 }
 
 // rawElements is the element registry with the engine's clock and the caller's reduced-motion
