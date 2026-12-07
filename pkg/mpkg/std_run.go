@@ -297,6 +297,30 @@ func (m *Manager) StartClientWide() {
 	}
 }
 
+// ScriptsStopped is the kill switch (/scripts off) for a world, or with "" for the whole
+// client: the packages running outside the Lua state (which the client closes) are stopped,
+// and what was loaded is forgotten, so that it runs again when scripts are on.
+func (m *Manager) ScriptsStopped(world string) {
+	for k, lang := range m.stdLoaded {
+		w, id, _ := strings.Cut(k, "\x00")
+		if world != "" && w != world {
+			continue
+		}
+		if lang == "lua" {
+			delete(m.stdLoaded, k)
+			continue
+		}
+		m.stdStop(w, id, false)
+	}
+	if world == "" {
+		for w := range m.loaded {
+			delete(m.loaded, w)
+		}
+		return
+	}
+	delete(m.loaded, SafeWorld(world))
+}
+
 // ---------------------------------------------------------------- permissions
 
 // engineCap is a permission of the standard in the engine's words.
