@@ -376,3 +376,49 @@ func TestEaseMatchesCairnJS(t *testing.T) {
 		t.Errorf("the vocabulary has %d named easings; the table has %d", len(names), len(ref)-2)
 	}
 }
+
+// An effect plays on a node of the owner's own tree that is no element (a layout's <animate>):
+// it is drawn into the node, stops cleanly, and ends when the node goes. Nobody else's node.
+func TestEffectOnAnOrdinaryNode(t *testing.T) {
+	w, trees, _, _ := newWM(t)
+	e := w.Elements()
+	c := &animClk{now: time.Unix(1000, 0)}
+	e.SetAnimClock(c.clock())
+	tree, err := trees.Mount("pkg:a/b", "s1", ui.Surface{Kind: "window"}, node("root", "box", nil, node("lamp", "label", map[string]ui.Value{"text": "x"})))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fx := func() map[string]ui.Value {
+		s, _ := trees.Tree(tree)
+		d, _ := s.Root.Children[0].Props["drawn"].(map[string]ui.Value)
+		m, _ := d["effect"].(map[string]ui.Value)
+		return m
+	}
+	if _, err := e.Effect("pkg:other/x", "lamp", "pulse", EffectOpts{Period: 1000}); err == nil {
+		t.Fatal("an effect on another package's node")
+	}
+	a, err := e.Effect("pkg:a/b", "lamp", "pulse", EffectOpts{Period: 1000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fx()["name"] != "pulse" {
+		t.Fatal("no first frame", fx())
+	}
+	c.advance(e, 500*time.Millisecond)
+	if got := fx()["level"]; got != 1.0 {
+		t.Fatal("level", got)
+	}
+	if err := e.Stop("pkg:a/b", a, false); err != nil || fx() != nil || len(e.nodes) != 0 {
+		t.Fatal("stopped", err, fx(), len(e.nodes))
+	}
+	a, err = e.Effect("pkg:a/b", "lamp", "blink", EffectOpts{Period: 1000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := trees.Unmount(tree); err != nil {
+		t.Fatal(err)
+	}
+	if n := c.advance(e, 100*time.Millisecond); n != 0 || !a.Done() || len(e.nodes) != 0 {
+		t.Fatal("the effect outlived its node", n, a.Done(), len(e.nodes))
+	}
+}
