@@ -104,7 +104,8 @@ func (a *DebugAgent) SetBreakpoints(bps []debug.Breakpoint) {
 		}
 		if !sameInstrumentation(a.placed[id], a.want(id, r.files)) {
 			a.srv.NotifyLogpoint(a, debug.LogpointParams{Text: "restarting package " + id + " to apply its breakpoints"})
-			if _, err := a.rt.start(r.owner, Package{Files: r.files, Entry: r.entry}, r.files[r.entry]+entryTail, nil); err != nil {
+			src, _ := rootSource(r.files, r.entry)
+			if _, err := a.rt.start(r.owner, Package{Files: r.files, Entry: r.entry}, src, nil); err != nil {
 				a.rt.rs.logf("error", id, "debugger: restart failed: %v", err)
 			}
 		}
