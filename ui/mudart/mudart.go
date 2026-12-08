@@ -10,8 +10,10 @@ package mudart
 
 import (
 	"encoding/json"
+	"encoding/xml"
 	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"math"
 	"regexp"
@@ -64,12 +66,14 @@ type layer struct {
 	basic     string
 	chain     []*layer // enclosing parts, outermost first, then itself
 	template  *layer   // the repeated part it belongs to
+	movable   bool     // it or a part around it has a name, so what places it can change
 }
 
 // Doc is a checked drawing.
 type Doc struct {
 	viewBox []float64
 	defs    string
+	defList []definition // defs taken apart, nil when it cannot be
 	layers  []*layer
 	byID    map[string]*layer
 	states  map[string]map[string]any // name -> target -> slot values
@@ -118,6 +122,10 @@ type State struct {
 	// Cells: the caller draws characters (a terminal): the frame also carries the drawing's
 	// character art.
 	Cells bool `json:"-"`
+	// Place: the caller places layers itself. A layer that can move then keeps the same SVG wherever
+	// it is, with its transform and opacity beside it (Layer.Place), and each layer carries only the
+	// definitions it refers to.
+	Place bool `json:"place"`
 	// Ease shapes a sample by an animation's easing name; nil is linear.
 	Ease func(name string, t float64) float64 `json:"-"`
 }
@@ -134,6 +142,15 @@ type Layer struct {
 	// Hidden: not shown at rest, but an animation of its visibility may show it.
 	Hidden bool  `json:"hidden,omitempty"`
 	Anim   *Anim `json:"anim,omitempty"` // SVG then shows the last keys
+	// Place is set only when State.Place asked: SVG (and Anim.SVG) have an empty
+	// <g data-mudart="pos"> for these.
+	Place *Placement `json:"place,omitempty"`
+}
+
+// Placement is where a layer's <g data-mudart="pos"> is: its transform and opacity attributes.
+type Placement struct {
+	Transform string  `json:"transform,omitempty"`
+	Opacity   float64 `json:"opacity"` // 0 to 1
 }
 
 // Anim is how a moving layer is drawn by a front end that animates.
@@ -294,12 +311,16 @@ func Read(source []byte) (*Doc, error) {
 		}
 		l.chain = chain
 		for _, x := range chain {
+			l.movable = l.movable || len(x.targets) > 0
+		}
+		for _, x := range chain {
 			if x.repeated {
 				l.template = x
 				break
 			}
 		}
 	}
+	d.defList = definitions(d.defs)
 	d.readStates(raw["states"])
 	d.readAnimations(raw["animations"])
 	d.readFonts(raw["fonts"])
@@ -878,10 +899,99 @@ func effect(kind, v string) (def, value string) {
 	return v, "url(#" + Escape(id) + ")"
 }
 
+// definition is one element of a drawing's defs, with the ids it declares.
+type definition struct {
+	text string
+	ids  []string
+}
+
+// definitions takes defs apart into its top elements; nil when it is not elements alone.
+func definitions(defs string) []definition {
+	if defs == "" {
+		return nil
+	}
+	dec := xml.NewDecoder(strings.NewReader(defs))
+	var out []definition
+	var one definition
+	depth, start := 0, int64(0)
+	for {
+		at := dec.InputOffset()
+		t, err := dec.RawToken()
+		if err == io.EOF && depth == 0 {
+			return out
+		}
+		if err != nil {
+			return nil
+		}
+		switch x := t.(type) {
+		case xml.StartElement:
+			if depth == 0 {
+				one, start = definition{}, at
+			}
+			depth++
+			for _, a := range x.Attr {
+				if a.Name.Local == "id" && a.Value != "" {
+					one.ids = append(one.ids, a.Value)
+				}
+			}
+		case xml.EndElement:
+			if depth--; depth < 0 {
+				return nil
+			}
+			if depth == 0 {
+				one.text = defs[start:dec.InputOffset()]
+				out = append(out, one)
+			}
+		case xml.CharData:
+			if depth == 0 && strings.TrimSpace(string(x)) != "" {
+				return nil
+			}
+		}
+	}
+}
+
+// needed is the part of the drawing's defs that markup refers to: what declares no id (a style
+// sheet), what is named as #id, and what those name in turn.
+func (d *Doc) needed(markup string) string {
+	if d.defList == nil {
+		return d.defs
+	}
+	take := make([]bool, len(d.defList))
+	var from strings.Builder
+	from.WriteString(markup)
+	add := func(i int) {
+		take[i] = true
+		from.WriteString(d.defList[i].text)
+	}
+	for i, x := range d.defList {
+		if len(x.ids) == 0 {
+			add(i)
+		}
+	}
+	for again := true; again; {
+		again = false
+		text := from.String()
+		for i, x := range d.defList {
+			if !take[i] && slices.ContainsFunc(x.ids, func(id string) bool { return strings.Contains(text, "#"+id) }) {
+				add(i)
+				again = true
+			}
+		}
+	}
+	var out strings.Builder
+	for i, x := range d.defList {
+		if take[i] {
+			out.WriteString(x.text)
+		}
+	}
+	return out.String()
+}
+
 // compose writes what a caller that draws `draws` shows for a layer, noting in skipped what it
 // has to leave out; ok is false when there is nothing it can show. template leaves the
-// placeholders in and always makes the group that places the part, for Anim.
-func (d *Doc) compose(l *layer, s *scene, w place, draws string, skipped map[string]bool, template bool) (Layer, bool) {
+// placeholders in and always makes the group that places the part, for Anim. With apart
+// (State.Place) a layer that can move leaves its transform and opacity to Layer.Place.
+func (d *Doc) compose(l *layer, s *scene, w place, draws string, skipped map[string]bool, template, apart bool) (Layer, bool) {
 	source, has := l.svg, l.hasSVG
 	switch draws {
 	case "pictures":
@@ -942,11 +1052,16 @@ func (d *Doc) compose(l *layer, s *scene, w place, draws string, skipped map[str
 		}
 	}
 	a := ""
-	if w.transform != "" {
-		a += ` transform="` + w.transform + `"`
-	}
-	if w.opacity < 1 {
-		a += ` opacity="` + text(round(w.opacity)) + `"`
+	var at *Placement
+	if apart && l.movable {
+		at = &Placement{Transform: w.transform, Opacity: round(w.opacity)}
+	} else {
+		if w.transform != "" {
+			a += ` transform="` + w.transform + `"`
+		}
+		if w.opacity < 1 {
+			a += ` opacity="` + text(round(w.opacity)) + `"`
+		}
 	}
 	// a colour set on a part with no placeholder for it is inherited by what states none
 	for _, name := range []string{"fill", "stroke"} {
@@ -955,7 +1070,7 @@ func (d *Doc) compose(l *layer, s *scene, w place, draws string, skipped map[str
 		}
 	}
 	switch {
-	case template:
+	case template || at != nil:
 		body = `<g data-mudart="pos"` + a + ">" + body + "</g>"
 	case a != "":
 		body = "<g" + a + ">" + body + "</g>"
@@ -964,8 +1079,17 @@ func (d *Doc) compose(l *layer, s *scene, w place, draws string, skipped map[str
 		body = `<g clip-path="url(#mudart-clip)">` + body + "</g>"
 	}
 	view := text(rect[0]) + " " + text(rect[1]) + " " + text(rect[2]) + " " + text(rect[3])
+	shared := d.defs
+	if apart && d.defs != "" {
+		refs := defs + body
+		if template { // a placeholder may become a reference while it plays
+			values, _ := s.values(l, false)
+			refs += fmt.Sprint(values, w.tracks)
+		}
+		shared = d.needed(refs)
+	}
 	return Layer{SVG: `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="` + view + `">` +
-		d.defs + defs + body + "</svg>", X: rect[0], Y: rect[1], W: rect[2], H: rect[3]}, true
+		shared + defs + body + "</svg>", X: rect[0], Y: rect[1], W: rect[2], H: rect[3], Place: at}, true
 }
 
 type row struct {
@@ -1052,11 +1176,11 @@ func (d *Doc) Frame(s State) (Frame, error) {
 			key = "#" + strconv.Itoa(l.index)
 		}
 		key += suffix
-		if item, ok := d.compose(l, &sc, w, draws, skipped, false); ok {
+		if item, ok := d.compose(l, &sc, w, draws, skipped, false, s.Place); ok {
 			item.Key, item.Hidden = key, w.hidden
 			if len(w.tracks) > 0 && item.SVG != "" && draws == "full" && moving < MaxAnimated {
 				moving++
-				t, _ := d.compose(l, &sc, w, draws, skipped, true)
+				t, _ := d.compose(l, &sc, w, draws, skipped, true, s.Place)
 				v, _ := sc.values(l, false)
 				item.Anim = &Anim{SVG: t.SVG, Values: v, Chain: w.chain, Tracks: w.tracks}
 				size += len(t.SVG)
