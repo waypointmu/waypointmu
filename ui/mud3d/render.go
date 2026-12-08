@@ -160,24 +160,6 @@ func (r *raster) line(ax, ay, bx, by, w float32, value uint32) {
 	r.poly(q[:], value)
 }
 
-// close fills the gaps one sample wide that splitting faces leaves where their edges meet (the
-// SVG renderers hide them by stroking every face).
-func (r *raster) close() {
-	for y := max(1, r.y0); y < min(r.h-1, r.y1); y++ {
-		i := y*r.w + max(1, r.x0)
-		for end := y*r.w + min(r.w-1, r.x1); i < end; i++ {
-			if r.buf[i] != 0 {
-				continue
-			}
-			if a := r.buf[i-1]; a != 0 && r.buf[i+1] != 0 {
-				r.buf[i] = a
-			} else if a := r.buf[i-r.w]; a != 0 && r.buf[i+r.w] != 0 {
-				r.buf[i] = a
-			}
-		}
-	}
-}
-
 // worker is the memory one drawing needs besides its geometry; reused.
 type worker struct {
 	x, y  []float32
@@ -389,7 +371,6 @@ func rasterise(m *Model, az, el, lod, w, ss int) *geometry {
 			r.line(wk.x[p], wk.y[p], wk.x[q], wk.y[q], max(width, 1), order|mat(line))
 		}
 	}
-	r.close()
 	// the pixels anything was written to
 	if r.x1 > r.x0 && r.y1 > r.y0 {
 		g.box = image.Rect(r.x0/ss, r.y0/ss, (r.x1+ss-1)/ss, (r.y1+ss-1)/ss)
@@ -418,6 +399,26 @@ func pack(c rgb) uint32 {
 	g := uint32(max(0, min(255, c[1]+0.5)))
 	b := uint32(max(0, min(255, c[2]+0.5)))
 	return r | g<<8 | b<<16
+}
+
+// closed is the material at sample i, with the gaps one sample wide that splitting faces leaves
+// where their edges meet filled in (the SVG renderers hide them by stroking every face). Only
+// samples of partly covered pixels are asked about, so it costs next to nothing.
+func (g *geometry) closed(i int) uint32 {
+	v := g.ids[i] & matMask
+	if v != 0 {
+		return v
+	}
+	wide := g.w * g.ss
+	if x := i % wide; x > 0 && x < wide-1 && g.ids[i+1] != 0 {
+		if a := g.ids[i-1] & matMask; a != 0 {
+			return a
+		}
+	}
+	if i >= wide && i+wide < len(g.ids) && g.ids[i+wide] != 0 {
+		return g.ids[i-wide] & matMask
+	}
+	return 0
 }
 
 // paint colours the geometry. v's palette and damage must be ones the model knows (known).
@@ -513,6 +514,10 @@ func paint(m *Model, g *geometry, v View) *image.NRGBA {
 						continue
 					}
 					var r, gr, bl, n uint32
+					if s0 == 0 || s1 == 0 || s2 == 0 || s3 == 0 {
+						i, j := 2*y*wide+2*x, (2*y+1)*wide+2*x
+						s0, s1, s2, s3 = g.closed(i), g.closed(i+1), g.closed(j), g.closed(j+1)
+					}
 					for _, s := range [4]uint32{s0, s1, s2, s3} {
 						if s != 0 {
 							c := table[int(s)*sweeps+sw]
@@ -530,8 +535,9 @@ func paint(m *Model, g *geometry, v View) *image.NRGBA {
 				sw := int(max(0, min(sweeps-1, at>>16)))
 				var r, gr, bl, n uint32
 				for j := range g.ss {
-					for _, s := range g.ids[(y*g.ss+j)*wide+x*g.ss:][:g.ss] {
-						if s &= matMask; s != 0 {
+					at := (y*g.ss+j)*wide + x*g.ss
+					for i := range g.ss {
+						if s := g.closed(at + i); s != 0 {
 							c := table[int(s)*sweeps+sw]
 							r, gr, bl, n = r+c&255, gr+c>>8&255, bl+c>>16, n+1
 						}
