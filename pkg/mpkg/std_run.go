@@ -67,7 +67,7 @@ func (m *Manager) stdStart(world, id string, t Target) error {
 	if m.stdIsLoaded(world, id) {
 		return nil
 	}
-	if r, ok := m.stdGet(world, id); ok && r.Entry != nil && !r.Disabled && m.held(world, id) {
+	if r, ok := m.stdGet(world, id); ok && r.Entry != nil && !r.Disabled && m.held(world, id, t) {
 		return nil // linked.go
 	}
 	err := m.stdStart1(world, id, t)
