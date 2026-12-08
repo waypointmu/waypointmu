@@ -296,12 +296,13 @@ type Realm struct {
 	dbgDirty bool   // loaded with instrumentation: its bytecode is not cached
 	wrapped  bool   // started from reExportRoot: the entry is a module under its own name
 
-	started time.Time // the monotonic origin of performance.now (api.go)
-	depth   int
 	// exportNames, once asked, is what linked packages may call (linked.go)
 	exportNames []string
-	cur         *trigger.Context
-	breaches    []time.Time
+
+	started  time.Time // the monotonic origin of performance.now (api.go)
+	depth    int
+	cur      *trigger.Context
+	breaches []time.Time
 
 	nextAsync int
 	timers    map[int]core.TimerID
