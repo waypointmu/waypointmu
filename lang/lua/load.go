@@ -9,10 +9,12 @@ import (
 	"reflect"
 	"strconv"
 	"strings"
+	"sync"
 
 	glua "github.com/waypointmu/gopher-lua"
 	"github.com/waypointmu/gopher-lua/ast"
 	"github.com/waypointmu/gopher-lua/parse"
+	"github.com/waypointmu/waypointmu/pkg/stdlib"
 )
 
 // Load compiles a chunk like LState.Load, working around a gopher-lua v1.1.2 compiler fault: a
@@ -38,6 +40,18 @@ func Load(L *glua.LState, r io.Reader, name string) (*glua.LFunction, error) {
 		return nil, &glua.ApiError{Type: glua.ApiErrorSyntax, Object: glua.LString(err.Error()), Cause: err}
 	}
 	sources.put(L, name, src) // the debugger's Sources (debug.go)
+	// The client's own cairn is compiled once. A prototype is read only: every environment gets a
+	// function of its own from it, with its own upvalues and tables.
+	module := strings.TrimPrefix(name, "@")
+	built := false
+	if stdlib.Is(module) {
+		if own, ok := stdlib.Lua(module); ok && bytes.Equal(own, src) {
+			built = true
+			if p, ok := builtProtos.Load(module); ok {
+				return L.NewFunctionFromProto(p.(*glua.FunctionProto)), nil
+			}
+		}
+	}
 	chunk, err := parse.Parse(bytes.NewReader(src), name)
 	if err != nil {
 		return nil, &glua.ApiError{Type: glua.ApiErrorSyntax, Object: glua.LString(err.Error()), Cause: err}
@@ -47,8 +61,14 @@ func Load(L *glua.LState, r io.Reader, name string) (*glua.LFunction, error) {
 	if err != nil {
 		return nil, &glua.ApiError{Type: glua.ApiErrorSyntax, Object: glua.LString(err.Error()), Cause: err}
 	}
+	if built {
+		builtProtos.Store(module, proto)
+	}
 	return L.NewFunctionFromProto(proto), nil
 }
+
+// builtProtos are the compiled modules of the client's own cairn, by module name.
+var builtProtos sync.Map
 
 var (
 	stmtSliceType  = reflect.TypeOf([]ast.Stmt(nil))

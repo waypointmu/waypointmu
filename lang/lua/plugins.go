@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	glua "github.com/waypointmu/gopher-lua"
+	"github.com/waypointmu/waypointmu/pkg/stdlib"
 )
 
 // Manifest is the optional plugin.json of a directory plugin.
@@ -213,6 +214,12 @@ func (r *Runtime) requireFn(so *scriptEnv) glua.LGFunction {
 			tried = append(tried, full)
 			if data, err = r.host.ReadScript(full); err == nil {
 				break
+			}
+		}
+		if err != nil && r.pkgModules[so.name] == nil && stdlib.Is(name) {
+			// the player's own scripts: their copy first, else the client's
+			if b, ok := stdlib.Lua(name); ok {
+				data, err = b, nil
 			}
 		}
 		if err != nil {

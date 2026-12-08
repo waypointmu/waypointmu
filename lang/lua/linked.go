@@ -13,6 +13,7 @@ import (
 
 	"github.com/waypointmu/gmcpkg"
 	glua "github.com/waypointmu/gopher-lua"
+	"github.com/waypointmu/waypointmu/pkg/stdlib"
 )
 
 // Linked is what a package's code reaches of the packages it is linked to (mpkg.Linked).
@@ -181,6 +182,9 @@ func (r *Runtime) linkedModule(L *glua.LState, so *scriptEnv, sp *stdPkg, id, pa
 		}
 		if !moduleName.MatchString(name) || strings.Contains(name, "..") {
 			L.RaiseError("require: invalid module name %q", name)
+		}
+		if stdlib.Is(name) {
+			return r.requireFn(so)(L) // one cairn to a package, never the linked package's file
 		}
 		rel := strings.ReplaceAll(name, ".", "/")
 		key := "@" + id + "/" + rel

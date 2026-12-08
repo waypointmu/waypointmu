@@ -19,6 +19,7 @@ import (
 
 	"github.com/waypointmu/gmcpkg"
 	"github.com/waypointmu/waypointmu/perm"
+	"github.com/waypointmu/waypointmu/pkg/stdlib"
 )
 
 // TFRunner runs a package's TF file (lang/tf.PackageRunner): what it defines is tagged with
@@ -194,7 +195,9 @@ func (m *Manager) stdStart1(world, id string, t Target) error {
 
 // LuaModules is what require reaches from a package: a library it declared, by the name the
 // library provides (and name.part for the library's own files), else the package's own files,
-// else, for a library's unprefixed requires, the libraries' files. Nothing outside them.
+// else, for a library's unprefixed requires, the libraries' files. Nothing outside them, except
+// cairn: the client's own (pkg/stdlib) when no library of that name was given to the package,
+// and never a file of the package.
 func LuaModules(files string, libs []gmcpkg.Library) func(string) ([]byte, error) {
 	read := func(dir string, names ...string) ([]byte, bool) {
 		for _, n := range names {
@@ -227,6 +230,15 @@ func LuaModules(files string, libs []gmcpkg.Library) func(string) ([]byte, error
 					return b, nil
 				}
 			}
+		}
+		if stdlib.Is(name) {
+			// one copy for the whole library: a newer one given to the package is not mixed with ours
+			if !slices.ContainsFunc(libs, func(l gmcpkg.Library) bool { return l.Lang == "lua" && l.Name == stdlib.Name }) {
+				if b, ok := stdlib.Lua(name); ok {
+					return b, nil
+				}
+			}
+			return nil, fmt.Errorf("module %q is not in this cairn", name)
 		}
 		if b, ok := read(files, rel+".lua", rel+"/init.lua"); ok {
 			return b, nil
