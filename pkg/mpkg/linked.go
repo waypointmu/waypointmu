@@ -189,8 +189,9 @@ func (m *Manager) SelectLook(world, id string, on bool) error {
 	return m.stdStart(world, id, nil)
 }
 
-// startDeps starts the packages id is linked to, which run before it.
-func (m *Manager) startDeps(world, id string) {
+// startDeps starts the packages id is linked to, which run before it. t is the Lua state of an
+// attach under way, nil otherwise.
+func (m *Manager) startDeps(world, id string, t Target) {
 	for _, dep := range m.linkedDeps(world, id) {
 		r, ok := m.stdGet(world, dep)
 		if !ok || r.Entry == nil || m.stdIsLoaded(world, dep) {
@@ -199,7 +200,7 @@ func (m *Manager) startDeps(world, id string) {
 		if a := r.Worlds[world]; r.Disabled || a.Active != nil && !*a.Active || a.Reason == reasonBreached {
 			continue
 		}
-		if err := m.stdStart(world, dep, nil); err != nil {
+		if err := m.stdStart(world, dep, t); err != nil {
 			m.logf(world, "%% package %s: %v", dep, err) // the dependent's calls to it fail
 		}
 	}
@@ -207,8 +208,8 @@ func (m *Manager) startDeps(world, id string) {
 
 // held reports that a package is not to be started now: a look package that is not selected, or a
 // dependent whose dependency has not finished starting (it is started when that has).
-func (m *Manager) held(world, id string) bool {
-	m.startDeps(world, id) // a look package's dependency runs whether or not its look is chosen
+func (m *Manager) held(world, id string, t Target) bool {
+	m.startDeps(world, id, t) // a look package's dependency runs whether or not its look is chosen
 	if m.isLook(world, id) && !m.selected[stdRunKey(world, id)] {
 		return true
 	}
