@@ -103,6 +103,9 @@ type Screen struct {
 	Art    *Drawing          `json:"art,omitempty"`
 	Tokens map[string]string `json:"tokens,omitempty"` // the current palette
 	Edge   []string          `json:"edge,omitempty"`   // tokens marked edge="true"
+	// Fonts are the packaged files behind the font tokens: a front end loads them for the
+	// screen's widgets. A token naming a family no drawing declares is the front end's own.
+	Fonts []Font `json:"fonts,omitempty"`
 	// Unavailable says why, when the game serves none of the data the view reads.
 	Unavailable string `json:"unavailable,omitempty"`
 	// Effects hold now. Transitions and States are as declared; a client without the
@@ -110,6 +113,14 @@ type Screen struct {
 	Effects     []Effect              `json:"effects,omitempty"`
 	Transitions []gmcpplus.Transition `json:"transitions,omitempty"`
 	States      []gmcpplus.StateDecl  `json:"states,omitempty"`
+}
+
+// Font is a typeface of a package that a screen's font token names. Read File with World.File.
+type Font struct {
+	Token   string `json:"token"` // "font.body" or "font.mono"
+	Family  string `json:"family"`
+	Package string `json:"package"`
+	File    string `json:"file"`
 }
 
 // Node is one widget to draw.
