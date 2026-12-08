@@ -101,7 +101,7 @@ func TestRemoteGUIHeadFollowsTheModel(t *testing.T) {
 	if err := l.Connect(ctx5(t)); err != nil {
 		t.Fatal(err)
 	}
-	if in := l.Info(); in.State != StateAttached || len(in.Features) != len(AllFeatures)-6 || // not devtools, pkg, session, capture, scripts, worlds
+	if in := l.Info(); in.State != StateAttached || len(in.Features) != len(AllFeatures)-7 || // not devtools, pkg, session, capture, scripts, worlds, gplus
 		in.HeadID == "" || in.Role != "operator" {
 		t.Fatalf("info %+v", in)
 	}

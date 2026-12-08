@@ -35,6 +35,7 @@ type Head struct {
 	display json.RawMessage        // the last head.display, as received (Export)
 	view    string                 // the last head.view session (Export)
 	focus   map[string]ScriptFocus // the last head.scripts sent, per session
+	g       ghead                  // feature gplus (gplus.go)
 }
 
 // SetSound records whether the head's display plays sound (from its head.display).
@@ -216,6 +217,9 @@ type Server struct {
 	// Worlds serves feature worlds (worlds.go: the relay's world book, read by every display and
 	// edited by admin displays); nil: the feature is not offered.
 	Worlds *WorldsHost
+	// GPlus serves feature gplus (gplus.go: a game's GMCP+ passed to the rendering clients); nil:
+	// the feature is not offered.
+	GPlus *GPlusHost
 	// Reconnect serves feature session: connect an ended session's world again, as TinyFugue's
 	// /connect of that world would, and return the session the new connection is. It is called on
 	// a goroutine of its own and may wait for the engine. nil: the feature is not offered.
@@ -271,6 +275,9 @@ func (s *Server) served() []string {
 	}
 	if s.Worlds == nil || s.Worlds.Book == nil { // no world book to share
 		f = slices.DeleteFunc(slices.Clone(f), func(x string) bool { return x == FeatWorlds })
+	}
+	if s.GPlus == nil || s.GPlus.Mux == nil { // nothing passes GMCP+ on
+		f = slices.DeleteFunc(slices.Clone(f), func(x string) bool { return x == FeatGPlus })
 	}
 	if s.Reconnect == nil { // the engine cannot reconnect a world for a display
 		f = slices.DeleteFunc(slices.Clone(f), func(x string) bool { return x == FeatSession })
@@ -344,6 +351,9 @@ func (s *Server) Left(p wire.Peer, reason string) {
 	}
 	s.Post(func() {
 		s.Hub().Detach(r.id, reason)
+		if s.GPlus != nil && s.GPlus.Mux != nil {
+			s.GPlus.Mux.LeaveAll(string(r.id))
+		}
 		if s.Sessions != nil {
 			s.scriptsNow()
 		}
@@ -375,6 +385,9 @@ func (s *Server) HandleReq(p wire.Peer, t, reqID string, raw []byte) (handled bo
 	if ok, err := s.handleCapture(r, p, t, reqID, raw); ok {
 		return true, err
 	}
+	if ok, err := s.handleGPlus(r, p, t, reqID, raw); ok {
+		return true, err
+	}
 	switch t {
 	case TDevtoolsCmd:
 		return true, s.devtools(p, r, raw)
@@ -385,7 +398,12 @@ func (s *Server) HandleReq(p wire.Peer, t, reqID string, raw []byte) (handled bo
 		if rs, ok := p.(wire.Resyncable); ok {
 			rs.EndResync()
 		}
-		s.Post(func() { s.Hub().Resync(r.id) })
+		s.Post(func() {
+			s.Hub().Resync(r.id)
+			if r.Has(FeatGPlus) && s.GPlus != nil {
+				s.GPlus.Mux.Rejoin(string(r.id)) // its GMCP+ messages were dropped too
+			}
+		})
 		return true, nil
 	case TModelGet:
 		if !r.Has(FeatModel) {

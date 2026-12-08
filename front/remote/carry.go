@@ -5,8 +5,10 @@ package remote
 import (
 	"encoding/json"
 	"errors"
+	"maps"
 	"slices"
 
+	"github.com/waypointmu/waypointmu/gmcp/gnext/mux"
 	"github.com/waypointmu/waypointmu/head"
 	"github.com/waypointmu/waypointmu/swp/proto"
 	"github.com/waypointmu/waypointmu/swp/wire"
@@ -33,6 +35,8 @@ type headCarry struct {
 	Features []string        `json:"features"`
 	Display  json.RawMessage `json:"display,omitempty"` // the last head.display frame
 	View     string          `json:"view,omitempty"`
+	// GPlus are the sessions whose GMCP+ the head presents (gplus.go).
+	GPlus map[string]mux.Caps `json:"gplus,omitempty"`
 }
 
 // ErrCarryTooNew is Adopt's answer for a state from a newer engine.
@@ -46,7 +50,8 @@ func (s *Server) Export(p wire.Peer) (json.RawMessage, bool) {
 		return nil, false
 	}
 	r.mu.Lock()
-	hc := headCarry{V: headCarryVersion, Features: slices.Clone(r.feats), Display: slices.Clone(r.display), View: r.view}
+	hc := headCarry{V: headCarryVersion, Features: slices.Clone(r.feats), Display: slices.Clone(r.display), View: r.view,
+		GPlus: maps.Clone(r.g.joins)}
 	r.mu.Unlock()
 	b, err := json.Marshal(hc)
 	if err != nil {
@@ -117,6 +122,11 @@ func (s *Server) Adopt(p wire.Peer, data json.RawMessage) error {
 		}
 		if hc.View != "" {
 			hub.Input(head.Input{Head: id, Session: hc.View, Kind: head.Focus})
+		}
+		if r.Has(FeatGPlus) && s.GPlus != nil && RoleOf(p) >= head.Operator {
+			for session, caps := range hc.GPlus {
+				s.gplusJoin(r, p, session, caps)
+			}
 		}
 	})
 	return nil

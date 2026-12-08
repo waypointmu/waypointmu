@@ -411,6 +411,61 @@ The extension lives in `front/remote` (it encodes the hub's messages, so it sits
 
 **Not built yet:** `media.get`, `zstd`, `lock`, `workspace`, `head.prompt`/`head.answer`, `head.display.all`, the world allow-list per device, and the script hooks beyond the Go interface.
 
+## GMCP+ through a relay
+
+Owner, 2026-12-07: a game's packages are not installed on the relay. They pass through it to the
+rendering client, which installs them. Someone at the relay itself may still install there, for
+the relay.
+
+**The relay holds one GNext session and shares it** (`gmcp/gnext/mux`, which imports neither the
+presentation nor the packaging standard). Every attached display that joins is a port. The relay
+never installs, runs or asks about a game's package for a display. A headless relay ignores the
+game's offers and speaks GNext for itself only when its owner installed GMCP+ packages there. An
+interactive wpmu that is also a relay is one more port, with its own consent for its own screen.
+
+**ext.head feature `gplus`** (operator or better; a viewer gets text):
+
+| Frame | Direction | Meaning |
+|---|---|---|
+| `gplus.join {session, caps}` | to engine | this display presents the session; caps: classes, widgets, GNext features, max body |
+| `gplus.leave {session}` | to engine | |
+| `gplus.send {session, pkg, data}` | to engine | `GNext.Subscribe`, `Unsubscribe`, `Resync`, `Cmd`, `Package.State`, `Support.Report`; anything else is dropped |
+| `gplus.fetch {session, pkgId, version, manifest, offset}` | to engine | the relay fetches an offered archive; answered `gplus.blob` in chunks |
+| `gplus.open {session}` | to head | (re)start: drop what was presented and attach |
+| `gplus.msg {session, pkg, data}` | to head | the game's GNext and subscribed data messages |
+| `gplus.close {session, reason}` | to head | no GNext session now |
+
+**Several displays with different capabilities.** The game is told the union of classes, widgets
+and features, and the smallest max body, so it offers what any display can draw; each display picks
+its own layout variants. When a join widens the union the relay withdraws and re-adds
+`GNext.Package`, which makes the game send a new welcome (GMCP+ 2.2.3). Subscriptions are the
+union; a package is unsubscribed when no display wants it. Command ids are rewritten and a reply
+goes only to its sender. A package is reported `running` to the game while any display runs it. A
+command made by the player's action is sent from any display; an automatic one only from the
+display holding the scripts focus.
+
+**Attach, detach, reattach.** The relay keeps, per game session and only as data: the welcome, the
+offers (with inline chunks, 2 MiB), and the current document of each subscribed package (merge
+patches applied; 1 MiB each, 8 MiB in all), places included (`Player.Place` is a data package). A
+joining display gets `open`, the welcome, offers and chunks; its subscriptions are answered from
+the kept documents at once and passed to the game as well. Events and sounds are not kept. A
+display that leaves, suspends or loses its link drops out of the union. Nothing GNext is announced
+for a world until a display (or the relay's own screen) wants it. A new game connection is a new
+session the displays join. A slow display that is resynced is opened again.
+
+While a display is joined, `GNext.*` and the data it subscribed are not put in the scrollback ring.
+
+**Install on the rendering client.** Its own consent, trust, developer mode, store and
+`<world>.gndata.json`, with the world keyed `host:port @relay` (27). It fetches the archive itself;
+an address it cannot reach is fetched by the relay: only the address of an offer the game made on
+that session, https on the game's own host (or http when game and address are both on the relay's
+computer, which needs developer mode on the display), at most 16 MiB. Size, hash and release are
+checked on the display. An offer's "127.0.0.1" is the relay's computer, never the display's, and
+such a game's origin is filed as `<relay>.relay.invalid`, so trust given to a local game does not
+carry to it.
+
+**Older ends.** Without `gplus` on either side the world is text, as before, with no errors.
+
 ## Message catalogue
 
 Existing messages keep their fields from PROTOCOL.md and SWP-GTF.md; only additions are listed for them. Every new message is only sent or accepted when its feature was agreed.

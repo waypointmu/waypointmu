@@ -144,6 +144,9 @@ type Manager struct {
 	// OnStarted, when set, hears of a package whose code finished starting after the call that
 	// started it returned (JavaScript).
 	OnStarted func(world, id string)
+	// OfferFetch, when set, returns how the relay holding a world fetches an offered archive for
+	// this computer (nil: it cannot). Called on the loop for a RelayWorld.
+	OfferFetch func(world string) RelayFetch
 
 	o      Options
 	idx    map[string]*worldIndex

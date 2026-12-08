@@ -25,10 +25,15 @@ package remote
 // Display-only work (gauges, maps, windows) runs on every display.
 
 import (
+	"context"
+	"encoding/json"
 	"errors"
+	"strings"
 	"sync"
 	"time"
 
+	"github.com/waypointmu/gmcpkg"
+	"github.com/waypointmu/waypointmu/gmcp/gnext/mux"
 	"github.com/waypointmu/waypointmu/head"
 	"github.com/waypointmu/waypointmu/line"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
@@ -195,7 +200,19 @@ func (x *Local) run(batch []head.Message) []head.Message {
 					continue
 				}
 			}
+		case GPlusOpen:
+			x.gplus(p.Session, func(g LocalGPlus, w string) { g.GPlusOpen(w) })
+			continue
+		case GPlusData:
+			x.gplus(p.Session, func(g LocalGPlus, w string) { g.GPlusData(w, p.Pkg, p.Data) })
+			continue
+		case GPlusClose:
+			x.gplus(p.Session, func(g LocalGPlus, w string) { g.GPlusClose(w, p.Reason) })
+			continue
 		case proto.GmcpMsg, proto.MsdpMsg:
+			if g, ok := p.(proto.GmcpMsg); ok && strings.HasPrefix(g.Package, "GNext.") && x.GPlus() {
+				break // this display's GNext comes over gplus alone
+			}
 			if m.Class == head.Entry {
 				if w, ok := x.World(m.Session); ok {
 					x.cfg.Runner.Data(w, p, m.Key != KeyReplay)
@@ -218,6 +235,122 @@ func (x *Local) sessionState(s proto.SessionInfo) {
 	if ls, ok := x.cfg.Runner.(LocalSessions); ok && w != "" {
 		ls.Session(w, s)
 	}
+}
+
+// ---- GMCP+ (gplus.go) ----
+
+// LocalGPlus is what a LocalRunner also implements to present an attached world's GMCP+ here
+// (docs/design/05-forwarding.md, "GMCP+ through a relay"). Calls are on the scripts' loop.
+type LocalGPlus interface {
+	// GPlusOpen starts the world's GNext afresh: drop what was presented, attach, and wait for the
+	// welcome that follows.
+	GPlusOpen(world string)
+	// GPlusData is one GNext or data message of the game.
+	GPlusData(world, pkg string, data json.RawMessage)
+	// GPlusClose ends it (the game's GMCP went, the link was lost, the display suspended).
+	GPlusClose(world, reason string)
+}
+
+type gplusLink interface {
+	Has(feature string) bool
+	GPlusJoin(session string, caps mux.Caps)
+	GPlusLeave(session string)
+	GPlusSend(session, pkg string, data []byte) error
+	GPlusFetch(ctx context.Context, session string, o gmcpkg.Offer) ([]byte, bool, error)
+}
+
+func (x *Local) gplusLink() gplusLink {
+	x.mu.Lock()
+	l := x.link
+	x.mu.Unlock()
+	g, _ := l.(gplusLink)
+	return g
+}
+
+// gplus runs fn for the world a session's GMCP+ belongs to now.
+func (x *Local) gplus(session string, fn func(g LocalGPlus, world string)) {
+	g, ok := x.cfg.Runner.(LocalGPlus)
+	if !ok {
+		return
+	}
+	if w, ok := x.World(session); ok {
+		if live, _ := x.Session(w); live == session {
+			fn(g, w)
+		}
+	}
+}
+
+// GPlus reports whether the relay passes GMCP+ on (an older one does not: the world stays text).
+func (x *Local) GPlus() bool {
+	l := x.gplusLink()
+	return l != nil && l.Has(FeatGPlus)
+}
+
+// GPlusJoin asks for a world's GMCP+, saying what this display draws.
+func (x *Local) GPlusJoin(world string, caps mux.Caps) {
+	if l, s := x.gplusLink(), ""; l != nil {
+		if s, _ = x.Session(world); s != "" {
+			l.GPlusJoin(s, caps)
+		}
+	}
+}
+
+// GPlusLeave stops presenting a world's GMCP+.
+func (x *Local) GPlusLeave(world string) {
+	if l := x.gplusLink(); l != nil {
+		if s, ok := x.Session(world); ok {
+			l.GPlusLeave(s)
+		}
+	}
+}
+
+// GPlusSend routes what the GMCP layer of this display sends for a world. handled is false for a
+// message that is not GMCP+'s: it goes the ordinary way. The game's GNext entries in Core.Supports
+// are the relay's to announce. A command goes out as a send does: the player's always, an
+// automatic one only from the display holding the scripts focus.
+func (x *Local) GPlusSend(world, pkg, data string) (handled bool, err error) {
+	if !x.GPlus() {
+		return false, nil
+	}
+	if strings.HasPrefix(pkg, "Core.Supports.") {
+		var entries []string
+		if json.Unmarshal([]byte(data), &entries) != nil || len(entries) == 0 {
+			return false, nil
+		}
+		for _, e := range entries {
+			if !strings.HasPrefix(e, "GNext.") {
+				return false, nil
+			}
+		}
+		return true, nil
+	}
+	if !strings.HasPrefix(pkg, "GNext.") {
+		return false, nil
+	}
+	s, l, typed, err := x.target(world)
+	if err != nil {
+		return true, err
+	}
+	g, ok := l.(gplusLink)
+	if !ok {
+		return false, nil
+	}
+	if pkg == "GNext.Cmd" && !typed && !l.ScriptFocus(s).Auto {
+		x.allowAuto(s, l) // says why, once
+		return true, errors.New("automatic commands go out from the session's primary display")
+	}
+	return true, g.GPlusSend(s, pkg, []byte(data))
+}
+
+// OfferFetch is how this display fetches an offered archive through the relay (for
+// mpkg.Manager.OfferFetch), nil when it cannot. The result may be called off the loop.
+func (x *Local) OfferFetch(world string) mpkg.RelayFetch {
+	l := x.gplusLink()
+	s, ok := x.Session(world)
+	if l == nil || !ok || !l.Has(FeatGPlus) {
+		return nil
+	}
+	return func(ctx context.Context, o gmcpkg.Offer) ([]byte, bool, error) { return l.GPlusFetch(ctx, s, o) }
 }
 
 // Typed runs fn as the handling of what the user typed in world (the local aliases over the typed

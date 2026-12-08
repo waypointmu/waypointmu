@@ -100,12 +100,24 @@ func (m *Manager) InstallOffers(world, origin string, offers []gmcpkg.Offer, pol
 		done(append(results, more...))
 	}
 	developer := m.Developer()
-	var plain bool // something was fetched over http from this computer (loopback.go)
+	_, _, _, relayed := ParseRelayWorld(world)
+	var relay RelayFetch
+	if relayed && m.OfferFetch != nil {
+		relay = m.OfferFetch(world) // on the loop; the fetch itself runs off it
+	}
+	var plain bool // something was fetched over http (loopback.go, relayfetch.go)
 	var failed []error
 	var prepare func(askedTrust bool)
 	prepare = func(askedTrust bool) {
 		run(m, func(ctx context.Context) (*gmcpkg.Pending, error) {
-			offers, used, errs := fetchedHere(ctx, developer, origin, plan.want)
+			var offers []gmcpkg.Offer
+			var used bool
+			var errs []error
+			if relayed {
+				offers, used, errs = fetchedForRelay(ctx, developer, m.o.Std.HTTP.Client, origin, relay, plan.want)
+			} else {
+				offers, used, errs = fetchedHere(ctx, developer, origin, plan.want)
+			}
 			plain, failed = used, errs
 			return g.PrepareOffers(ctx, world, origin, offers)
 		},
@@ -125,7 +137,7 @@ func (m *Manager) InstallOffers(world, origin string, offers []gmcpkg.Offer, pol
 						Lines: []string{"The game's packages run sandboxed, in this world.", "No leaves their layouts and data, without their scripts."},
 						Yes:   "trust this game's packages", No: "no scripts"}
 					if plain {
-						c.Lines = append(c.Lines, HTTPNote)
+						c.Lines = append(c.Lines, plainNote(world))
 					}
 					m.askerFor(asker).Confirm(c, func(yes bool) {
 						if yes {
@@ -219,7 +231,7 @@ func (m *Manager) commitOffers(world, origin string, p *gmcpkg.Pending, offers [
 	con := m.stdConsentText(Request{World: world}, stdPlan{p: p}, main, "game:"+origin)
 	con.Offer = true
 	if plain {
-		con.Lines = append(con.Lines, HTTPNote)
+		con.Lines = append(con.Lines, plainNote(world))
 	}
 	m.askerFor(asker).Confirm(con, func(yes bool) {
 		if !yes {
@@ -228,6 +240,13 @@ func (m *Manager) commitOffers(world, origin string, p *gmcpkg.Pending, offers [
 		}
 		commit()
 	})
+}
+
+func plainNote(world string) string {
+	if _, _, _, relayed := ParseRelayWorld(world); relayed {
+		return RelayNote
+	}
+	return HTTPNote
 }
 
 // startOffered switches on and starts an installed release for a world.
