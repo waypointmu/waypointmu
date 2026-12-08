@@ -941,6 +941,8 @@ this computer, not on the relay.
   (05 "Focus for scripts", the NAWS head) or the holder of a takeover lock (05 "Takeover"); on other
   displays they are dropped with a once-per-session notice naming the primary display. Display-only work (gauges, maps, windows) runs on
   every display.
+- **A game's GMCP+ packages are offered to each rendering client** (owner, 2026-12-07), which
+  asks and installs for itself; the relay only passes the session on (05 "GMCP+ through a relay").
 - **Relay packages are managed on the relay, never from a rendering client** (owner,
   2026-12-04). A package that should run on the relay (unattended work: logging, auto-responders
   while no display is attached) is installed and managed **on the relay itself**: its own terminal,

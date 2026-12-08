@@ -17,6 +17,7 @@ import (
 	"github.com/waypointmu/waypointmu/debug"
 	"github.com/waypointmu/waypointmu/display"
 	"github.com/waypointmu/waypointmu/front/gui"
+	"github.com/waypointmu/waypointmu/gmcp/gnext/mux"
 	"github.com/waypointmu/waypointmu/head"
 	"github.com/waypointmu/waypointmu/line"
 	"github.com/waypointmu/waypointmu/swp/proto"
@@ -129,6 +130,8 @@ type Link struct {
 	closed    bool
 	agreed    []string
 	focus     map[string]ScriptFocus // head.scripts per session (scripts.go)
+	joins     map[string]mux.Caps    // sessions whose GMCP+ this display presents (gplus.go)
+	sent      map[string]bool        // joins sent on this connection
 	retry     *time.Timer
 	backoff   time.Duration
 
@@ -268,6 +271,7 @@ func (l *Link) Connect(ctx context.Context) error {
 		l.sessions[s.ID] = s
 	}
 	clear(l.attached)
+	clear(l.sent)
 	l.mu.Unlock()
 
 	go l.pump(c)
@@ -326,6 +330,7 @@ func (l *Link) attachAll(ctx context.Context) error {
 	after := l.setStateLocked(StateAttached, "", "")
 	l.mu.Unlock()
 	after()
+	l.rejoinGPlus()
 	return first
 }
 
@@ -354,12 +359,22 @@ func (l *Link) Suspend(ctx context.Context) int {
 			}
 		}
 	}
+	var joined []string
+	if containsStr(l.agreed, FeatGPlus) {
+		for s := range l.joins {
+			joined = append(joined, s)
+		}
+	}
 	l.mu.Unlock()
 	if c != nil {
+		for _, s := range joined { // a suspended display holds nothing of the game's GMCP+
+			l.raw(TGPlusLeave, GPlusFrame{Session: s})
+		}
 		for _, id := range ids {
 			_ = c.Detach(ctx, id)
 		}
 	}
+	l.closedGPlus("suspended")
 	after()
 	return len(ids)
 }
@@ -476,6 +491,7 @@ func (l *Link) pump(c *wire.Client) {
 			delete(l.sessions, e.Session)
 			delete(l.attached, e.Session)
 			delete(l.last, e.Session)
+			delete(l.joins, e.Session)
 			l.order = slices.DeleteFunc(l.order, func(id string) bool { return id == e.Session })
 			l.mu.Unlock()
 			l.deliver(head.Message{Class: head.State, Session: e.Session, Key: KeyRemoved, Payload: Removed{Session: e.Session}})
@@ -578,6 +594,8 @@ func (l *Link) ext(c *wire.Client, e wire.Ext) {
 		l.resync(c)
 	case TScripts:
 		l.scriptsIn(e.Raw)
+	case TGPlusOpen, TGPlusMsg, TGPlusClose:
+		l.gplusIn(e.T, e.Raw)
 	case TDevtoolsRes, TDevtoolsEvt:
 		l.devtoolsIn(e.Raw)
 	case TPanels:
@@ -644,6 +662,7 @@ func (l *Link) lost(c *wire.Client, err error) {
 	after := l.setStateLocked(StateUnreachable, ProblemConnectionLost, msg)
 	l.scheduleLocked(ProblemConnectionLost)
 	l.mu.Unlock()
+	l.closedGPlus("the link to the relay was lost")
 	after()
 }
 

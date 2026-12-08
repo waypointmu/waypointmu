@@ -34,6 +34,12 @@ type ClientOptions struct {
 	Policy func(world string) perm.PushPolicy
 	// Asker asks the player about them; nil uses the package manager's.
 	Asker mpkg.Asker
+	// NoOffers says a world's offered packages are not this client's to install: a headless relay
+	// leaves them to its rendering clients, and neither asks nor reports.
+	NoOffers func(world string) bool
+	// PlayerSend runs the sending of a command the presentation made for the player's action, so a
+	// client with a send gate (an attached world) counts it as the player's. Nil runs it directly.
+	PlayerSend func(world string, send func())
 	// Show puts a line of the client's own in a session's output: what a layout's mutating
 	// command sends, and why one failed.
 	Show func(session, text string)
@@ -52,6 +58,9 @@ type Client struct {
 	*Engine
 	o     ClientOptions
 	conns map[string]*conn
+	// asking are the worlds with a batch of offers still out: a connection made meanwhile waits
+	// for its answer instead of being refused.
+	asking map[string]bool
 }
 
 type conn struct {
@@ -90,7 +99,7 @@ func GNextOptions(caps Caps, base gnext.Options) gnext.Options {
 
 // NewClient returns a Client and gives the script contract its local data.
 func NewClient(o ClientOptions) *Client {
-	c := &Client{o: o, conns: map[string]*conn{}}
+	c := &Client{o: o, conns: map[string]*conn{}, asking: map[string]bool{}}
 	opts := o.Engine
 	opts.Host = c
 	c.Engine = New(opts)
@@ -247,6 +256,9 @@ func (c *Client) started(world, _ string) {
 // ---------------------------------------------------------------- delivery
 
 func (c *Client) offer(session string, cn *conn, offers []gnext.PackageOffer) {
+	if c.o.NoOffers != nil && c.o.NoOffers(cn.world) {
+		return
+	}
 	for _, o := range offers {
 		key := o.ID + "@" + o.Version + " " + o.Manifest
 		if o.ID == "" || o.Version == "" || o.Manifest == "" || cn.seen[key] || len(cn.seen) >= 256 {
@@ -322,7 +334,7 @@ func (c *Client) chunk(session string, cn *conn, raw json.RawMessage) {
 
 // install takes the waiting offers, one batch at a time.
 func (c *Client) install(session string, cn *conn) {
-	if cn.installing || len(cn.offers) == 0 {
+	if cn.installing || len(cn.offers) == 0 || c.asking[cn.world] {
 		return
 	}
 	batch := cn.offers
@@ -338,11 +350,20 @@ func (c *Client) install(session string, cn *conn) {
 		policy = c.o.Policy(cn.world)
 	}
 	cn.installing = true
-	c.o.Packages.InstallOffers(cn.world, cn.origin, batch, policy, c.o.Asker, func(results []mpkg.OfferResult) {
+	world := cn.world
+	c.asking[world] = true
+	c.o.Packages.InstallOffers(world, cn.origin, batch, policy, c.o.Asker, func(results []mpkg.OfferResult) {
 		cn.installing = false
+		delete(c.asking, world)
 		session := cn.session
 		if c.conns[session] != cn {
-			return // the connection is gone
+			// the connection is gone; the one that replaced it has been waiting
+			for _, s := range slices.Sorted(maps.Keys(c.conns)) {
+				if n := c.conns[s]; n != nil && n.world == cn.world {
+					c.install(s, n)
+				}
+			}
+			return
 		}
 		w, ok := c.Engine.World(session)
 		if !ok {
@@ -491,7 +512,12 @@ func (c *Client) Command(session, pkg, verb string, args map[string]any) {
 		}
 		c.show(session, "> "+line)
 	}
-	_, err := c.o.GNext.Command(session, verb, args, gnext.CmdOpts{}, func(r gnext.Reply, err error) {
+	var err error
+	send := func(fn func()) { fn() }
+	if cn := c.conns[session]; cn != nil && c.o.PlayerSend != nil {
+		send = func(fn func()) { c.o.PlayerSend(cn.world, fn) }
+	}
+	done := func(r gnext.Reply, err error) {
 		switch {
 		case err != nil:
 			c.show(session, fmt.Sprintf("%% %s: %v", verb, err))
@@ -503,7 +529,8 @@ func (c *Client) Command(session, pkg, verb string, args map[string]any) {
 				}
 			}
 		}
-	})
+	}
+	send(func() { _, err = c.o.GNext.Command(session, verb, args, gnext.CmdOpts{}, done) })
 	if err != nil {
 		c.show(session, fmt.Sprintf("%% %s (%s): %v", verb, pkg, err))
 	}
