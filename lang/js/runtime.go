@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -293,6 +294,7 @@ type Realm struct {
 	compiled []byte
 	dbgFn    string // the debugger's probe function in this realm ("" = not instrumented)
 	dbgDirty bool   // loaded with instrumentation: its bytecode is not cached
+	wrapped  bool   // started from reExportRoot: the entry is a module under its own name
 
 	started  time.Time // the monotonic origin of performance.now (api.go)
 	depth    int
@@ -400,6 +402,33 @@ const entryTail = "\n;globalThis.__wpmu_entry = { start: typeof start === \"func
 	// get looks a function up in the module's scope, for the ones a GMCP+ layout names
 	"get: (__wpmu_n) => { if (__wpmu_n in globalThis) return undefined; try { const __wpmu_f = eval(__wpmu_n); return typeof __wpmu_f === \"function\" ? __wpmu_f : undefined; } catch (__wpmu_e) { return undefined; } } };\n"
 
+// An export list or `export * from` can export a function that has no name in the entry's scope,
+// where entryTail looks: only the module's namespace holds it. Such an entry is loaded under its own
+// name by a root module that imports the namespace (reExportRoot). A module cannot import itself
+// here, as every compiled module has the same name (qjsVM.Compile). A false match (in a comment or a
+// string) costs only the entry's place in the bytecode cache.
+var reExportList = regexp.MustCompile(`\bexport\s*[*{]`)
+
+const (
+	rootImport   = "wpmu:entry" // what reExportRoot imports
+	reExportRoot = `import * as ns from "` + rootImport + `";
+const scope = globalThis.__wpmu_entry;
+const get = (n) => {
+  if (!Object.prototype.hasOwnProperty.call(ns, n)) return scope.get(n);
+  const f = ns[n]; return typeof f === "function" ? f : undefined;
+};
+globalThis.__wpmu_entry = { start: get("start"), stop: get("stop"), get };
+`
+)
+
+// rootSource is the module a package starts from, and whether it is reExportRoot.
+func rootSource(files map[string]string, entry string) (string, bool) {
+	if reExportList.MatchString(files[entry]) {
+		return reExportRoot, true
+	}
+	return files[entry] + entryTail, false
+}
+
 // LoadFS reads a package from fsys off the loop, then loads it (see Load). subscribe is the
 // installed manifest's <subscribe> list (pkg.WPKManifest.Subscribe): the only packages the realm's
 // gnext.subscribe accepts. nil is an empty list, not an unknown one. The list comes from the
@@ -445,7 +474,7 @@ func (rt *Runtime) LoadExtension(id string, done func(*Realm, error)) {
 // only: bytecode from a package or the network is never loaded. done runs on the loop.
 func (rt *Runtime) Load(owner perm.Principal, p Package, done func(*Realm, error)) {
 	rs := rt.rs
-	src := p.Files[p.Entry] + entryTail
+	src, _ := rootSource(p.Files, p.Entry)
 	key := SourceHash(src)
 	finish := func(bc []byte, hit bool) {
 		r, err := rt.start(owner, p, src, bc)
@@ -514,6 +543,7 @@ func (rt *Runtime) start(owner perm.Principal, p Package, src string, bc []byte)
 	}
 	v.SetMemoryLimit(mem)
 	v.Loader(r.normalize, r.loadModule)
+	_, r.wrapped = rootSource(p.Files, p.Entry)
 	if a := rt.dbg; a != nil {
 		r.dbgFn = dbgHostName()
 		if err := v.Host(r.dbgFn, func(in []any) (any, error) {
@@ -525,8 +555,10 @@ func (rt *Runtime) start(owner perm.Principal, p Package, src string, bc []byte)
 			v.Close()
 			return nil, err
 		}
-		if s, changed := a.instrument(id, p.Entry, src, r.dbgFn); changed {
-			src, bc, r.dbgDirty = s, nil, true
+		if !r.wrapped { // else loadModule instruments the entry
+			if s, changed := a.instrument(id, p.Entry, src, r.dbgFn); changed {
+				src, bc, r.dbgDirty = s, nil, true
+			}
 		}
 	}
 	rt.realms[id] = r
@@ -568,6 +600,9 @@ func (rt *Runtime) start(owner perm.Principal, p Package, src string, bc []byte)
 // "wpmu-ui", the wpmu.ui class library, when it is installed (missing: an error naming the
 // command that installs it; 25 4.5: it is never offered on a bare script).
 func (r *Realm) normalize(base, name string) (string, error) {
+	if name == rootImport && r.wrapped {
+		return r.entry, nil
+	}
 	if m, ok := r.libs[name]; ok {
 		return m, nil
 	}
@@ -616,6 +651,9 @@ func (r *Realm) loadModule(name string) (string, error) {
 		if i, changed := a.instrument(r.id, name, s, r.dbgFn); changed {
 			s, r.dbgDirty = i, true
 		}
+	}
+	if r.wrapped && name == r.entry {
+		s += entryTail
 	}
 	return s, nil
 }
