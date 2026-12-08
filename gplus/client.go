@@ -64,6 +64,7 @@ type conn struct {
 	seen          map[string]bool // releases asked about on this connection
 	cancel        []func()
 	assets        *gnext.Assets
+	noCode        map[string]bool // packages whose code the player was told does not run
 }
 
 type chunks struct {
@@ -111,7 +112,7 @@ func (c *Client) Attach(session, world, host string, port int) (*World, error) {
 	}
 	c.Detach(session)
 	w := c.Engine.Open(session, world, origin)
-	cn := &conn{session: session, world: world, origin: origin, listening: map[string]bool{}, chunked: map[string]*chunks{}, seen: map[string]bool{}}
+	cn := &conn{session: session, world: world, origin: origin, listening: map[string]bool{}, noCode: map[string]bool{}, chunked: map[string]*chunks{}, seen: map[string]bool{}}
 	c.conns[session] = cn
 	gn := c.o.GNext
 	cn.cancel = []func(){
@@ -194,12 +195,37 @@ func (c *Client) welcome(session string, cn *conn, w *World, wl gnext.Welcome) {
 			if !slices.Contains(w.Packages(), l.Manifest.ID) {
 				if err := w.AddPackage(spec(l)); err != nil {
 					c.show(session, "% "+err.Error())
+				} else {
+					c.noCode(session, cn, l)
 				}
 			}
 		}
 	}
 	w.Resubscribe()
 	c.offer(session, cn, wl.Packages)
+}
+
+// noCode tells the player, once a connection, that a presented package has code that does not
+// run, which would otherwise show only as empty tables and drawings. It reports whether that is so.
+func (c *Client) noCode(session string, cn *conn, l gmcpkg.Loaded) bool {
+	if l.RunsCode || l.Record.Entry == nil {
+		return false
+	}
+	id := l.Manifest.ID
+	if cn.noCode[id] {
+		return true
+	}
+	cn.noCode[id] = true
+	fix := ""
+	switch {
+	case l.Record.Path.RunsCode(): // held back for another reason, which Why says
+	case l.FromGame:
+		fix = " To fix it, ask the game's staff for a signed copy, and agree to trust it when asked."
+	default:
+		fix = " To fix it, install a signed copy you trust, or for your own unsigned work use /package developer on."
+	}
+	c.show(session, fmt.Sprintf("%% %s: its scripts do not run (%s), so what they fill in (tables, drawings, readouts) stays empty.%s", id, l.Why, fix))
+	return true
 }
 
 func spec(l gmcpkg.Loaded) PackageSpec {
@@ -323,12 +349,15 @@ func (c *Client) install(session string, cn *conn) {
 			return
 		}
 		for _, r := range results {
+			said := false
 			if r.Loaded != nil && mpkg.IsGMCPPlus(r.Loaded.Manifest) {
 				if err := w.AddPackage(spec(*r.Loaded)); err != nil {
 					r.State, r.Reason, r.Detail = mpkg.OfferFailed, "not_implemented", err.Error()
+				} else {
+					said = c.noCode(session, cn, *r.Loaded)
 				}
 			}
-			if r.Detail != "" {
+			if r.Detail != "" && !said {
 				c.show(session, fmt.Sprintf("%% %s %s: %s", r.ID, r.State, r.Detail))
 			}
 			c.state(session, r.ID, r.Version, r.State, r.Reason)
@@ -536,7 +565,7 @@ func (c *Client) Changed(session string) {
 func (c *Client) Textport(session, pkg, action string) (bool, error) {
 	w, ok := c.Engine.World(session)
 	if !ok {
-		return false, errors.New("gplus: this session is not presented")
+		return false, nil
 	}
 	return w.Textport(pkg, action)
 }

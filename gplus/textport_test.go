@@ -31,8 +31,9 @@ func TestScriptRaisesTheTextport(t *testing.T) {
 	if on, err := w.Textport("example/ship", "toggle"); err != nil || on {
 		t.Fatal(on, err)
 	}
-	if _, err := w.Textport("someone/else", "expand"); err == nil {
-		t.Fatal("a package not presented here raised it")
+	// as in a script's start, before its package is presented: nothing happens, nothing is raised
+	if on, err := w.Textport("someone/else", "expand"); err != nil || on || w.Raised() {
+		t.Fatal("a package not presented here:", on, err)
 	}
 	if _, err := w.Textport("example/ship", "hide"); err == nil {
 		t.Fatal("hide was accepted")

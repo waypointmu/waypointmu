@@ -974,11 +974,15 @@ func (w *World) RaiseTextport(on bool) {
 	}
 }
 
-// Textport implements the script call gnext.textport for a presented package: "expand",
-// "shrink", "toggle", or "" only to ask. It returns whether the textport is raised.
+// Textport implements the script call gnext.textport: "expand", "shrink", "toggle", or "" only to
+// ask. It returns whether the textport is raised. For a package that is not presented (yet), as in
+// its start, it does nothing and returns false.
 func (w *World) Textport(pkg, action string) (bool, error) {
+	if !textportAction(action) {
+		return false, fmt.Errorf("gplus: textport takes expand, shrink or toggle, not %q", action)
+	}
 	if w.pack(pkg) == nil {
-		return w.raised, fmt.Errorf("gplus: %s is not presented here", pkg)
+		return false, nil
 	}
 	switch action {
 	case "":
@@ -988,10 +992,12 @@ func (w *World) Textport(pkg, action string) (bool, error) {
 		w.RaiseTextport(false)
 	case "toggle":
 		w.RaiseTextport(!w.raised)
-	default:
-		return w.raised, fmt.Errorf("gplus: textport takes expand, shrink or toggle, not %q", action)
 	}
 	return w.raised, nil
+}
+
+func textportAction(a string) bool {
+	return a == "" || a == "expand" || a == "shrink" || a == "toggle"
 }
 
 // ---------------------------------------------------------------- local data
