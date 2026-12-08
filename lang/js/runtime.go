@@ -543,7 +543,7 @@ func (rt *Runtime) start(owner perm.Principal, p Package, src string, bc []byte)
 	if owner.Kind == perm.Extension {
 		mem = int64(lim.MemoryExt)
 	}
-	r := &Realm{rt: rt, owner: owner, id: id, vm: v, files: p.Files, libs: p.Libs, entry: p.Entry, started: time.Now(),
+	r := &Realm{rt: rt, owner: owner, id: id, vm: v, files: p.Files, libs: p.Libs, entry: p.Entry, started: core.RealClock{}.Now(), // performance.now is real elapsed time, also under a test clock
 		timers: map[int]core.TimerID{}, sleeps: map[int]core.TimerID{}, defs: map[int]trigger.ID{}, subs: map[int]func(){},
 		trees: map[string]bool{}, callbacks: map[string]int{}, workspaces: map[string]*ui.Workspace{}, wsSubs: map[string]wm.RawFunc{},
 		declared: p.Subscribe, declaredKnown: p.SubscribeKnown, listen: p.Listen}

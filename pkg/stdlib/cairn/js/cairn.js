@@ -211,7 +211,7 @@ var CairnUnsupported = class extends CairnError {
 };
 
 // src/version.ts
-var version = "0.9.5";
+var version = "0.9.6";
 var abiVersion = 18;
 var requiresEngine = ">=0.1.0-beta9";
 if (abi.version !== abiVersion) {
@@ -3850,11 +3850,13 @@ function parseGmcpXML(text, opts = {}) {
   const file = (path) => opts.compiledNames ? path.replace(/\.xml$/, ".json") : path;
   const out = { format: 1, kind: "gmcp" };
   const subscribe = [];
+  const listen = [];
   const views = [];
   const panels = [];
   const routes = [];
   for (const c of root.children) {
     if (c.name === "subscribe") subscribe.push(attr(c, "pkg"));
+    else if (c.name === "listen") listen.push(attr(c, "name"));
     else if (c.name === "look") {
       out.look = { id: attr(c, "id") };
       if (attr(c, "title") !== "") out.look.title = attr(c, "title");
@@ -3893,6 +3895,7 @@ function parseGmcpXML(text, opts = {}) {
     }
   }
   if (subscribe.length) out.subscribe = subscribe;
+  if (listen.length) out.listen = listen;
   if (views.length) out.views = views;
   if (panels.length) out.panels = panels;
   if (routes.length) out.routes = routes;

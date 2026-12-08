@@ -64,6 +64,9 @@ func TestLibrariesComeFromTheConfiguredRepository(t *testing.T) {
 	home := t.TempDir()
 	need := Need{ID: "tf-lib", Range: "^5.0.8"}
 
+	built := DefaultRepository
+	DefaultRepository = "" // nothing configured, and no test reaches the network
+	defer func() { DefaultRepository = built }()
 	l := &Libs{Home: home}
 	if _, err := l.Resolve(ctx, []Need{need}); !errors.Is(err, ErrNoRepository) {
 		t.Fatalf("with nothing configured: %v", err)
@@ -143,7 +146,7 @@ func TestBuiltInRoot(t *testing.T) {
 	t.Setenv("WPMU_REPOSITORY", "")
 	t.Setenv("WPMU_REPOSITORY_ROOT", "")
 	r, err := ConfiguredRepository(t.TempDir())
-	if err != nil || r.Location != "" || len(r.Roots) != 1 {
+	if err != nil || r.Location != DefaultRepository || r.Location == "" || len(r.Roots) != 1 {
 		t.Fatalf("%v %+v", err, r)
 	}
 	test := stdtest.New(t)
