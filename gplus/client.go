@@ -133,6 +133,7 @@ func (c *Client) Attach(session, world, host string, port int) (*World, error) {
 	gn := c.o.GNext
 	cn.cancel = []func(){
 		gn.OnWelcome(session, func(wl gnext.Welcome) { c.welcome(cn.session, cn, w, wl) }),
+		gn.OnSilent(session, func() { c.silent(cn.session, cn) }),
 		gn.OnSubscribed(session, func(subs []gnext.SubEntry) {
 			if w, ok := c.Engine.World(cn.session); ok {
 				w.SetSubscribed(subs)
@@ -219,6 +220,15 @@ func (c *Client) welcome(session string, cn *conn, w *World, wl gnext.Welcome) {
 	}
 	w.Resubscribe()
 	c.offer(session, cn, wl.Packages)
+}
+
+// silent says why a world that has a game's screens installed shows none: no welcome came.
+func (c *Client) silent(session string, cn *conn) {
+	if c.o.Packages == nil || !slices.ContainsFunc(c.o.Packages.Presented(cn.world), func(l gmcpkg.Loaded) bool { return l.Manifest.Kind != "skin" }) {
+		return
+	}
+	c.show(session, "% GMCP+: the game has not answered, so its screens are not shown and it was not asked about package updates. "+
+		"The client asks again for a minute; after that, /dc and connect again.")
 }
 
 // noCode tells the player, once a connection, that a presented package has code that does not

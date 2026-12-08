@@ -134,6 +134,8 @@ type session struct {
 	// carried: the connection outlived the relay's restart, so entries added here may be old news
 	// to the game and bring no welcome by themselves
 	carried bool
+	since   time.Time // when Tick first saw no welcome for the displays
+	again   int       // greetings repeated since
 	host    string
 	port    int
 
@@ -237,6 +239,7 @@ func (m *Mux) get(name string) *session {
 // reset forgets what belongs to the game's GNext session.
 func (s *session) reset() {
 	s.client, s.welcome, s.w = "", nil, welcome{}
+	s.since, s.again = time.Time{}, 0
 	s.offers, s.order = map[string]Offer{}, nil
 	s.chunks, s.chunked = map[string][]json.RawMessage{}, 0
 	s.subs, s.docs, s.docSize = nil, map[string]*doc{}, 0
@@ -423,6 +426,31 @@ func (m *Mux) sendClient(name string, s *session) (changed bool) {
 func (m *Mux) askWelcome(name string) {
 	_ = m.o.Send(name, "Core.Supports.Remove", json.RawMessage(`["GNext.Package"]`))
 	_ = m.o.Send(name, "Core.Supports.Add", json.RawMessage(`["GNext.Package 1"]`))
+}
+
+// askAgain is when a game that sent the displays no welcome is asked again, as gnext.Client does.
+var askAgain = []time.Duration{2 * time.Second, 6 * time.Second, 20 * time.Second, time.Minute}
+
+// Tick asks a game again for the welcome the joined displays still wait for: it may have lost the
+// relay's greeting (accepted before the server could read). Call it from the loop.
+func (m *Mux) Tick() {
+	now := m.o.Now()
+	for name, s := range m.sessions {
+		if !s.up || s.welcome != nil || len(s.ports) == 0 || len(s.held) == 0 {
+			continue
+		}
+		if s.since.IsZero() {
+			s.since = now
+			continue
+		}
+		if s.again >= len(askAgain) || now.Sub(s.since) < askAgain[s.again] {
+			continue
+		}
+		s.again++
+		b, _ := json.Marshal(s.held)
+		_ = m.o.Send(name, "Core.Supports.Remove", json.RawMessage(`["GNext.Core"]`))
+		_ = m.o.Send(name, "Core.Supports.Add", b)
+	}
 }
 
 // Join adds a rendering client to a session, or updates its capabilities. A new one is given the
