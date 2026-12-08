@@ -127,8 +127,10 @@ func (d *Doc) readCells(v any) {
 		for _, p := range parts {
 			in := object(p)
 			layer, ok1 := whole(in["layer"], 0, len(d.layers)-1)
-			x, ok2 := whole(in["x"], 0, cols-1)
-			y, ok3 := whole(in["y"], 0, rows-1)
+			// a place before the grid is one: a repeated part drawn about its origin is moved
+			// into it by each row
+			x, ok2 := whole(in["x"], -MaxCellSize, cols-1)
+			y, ok3 := whole(in["y"], -MaxCellSize, rows-1)
 			lines, _ := in["lines"].([]any)
 			if !ok1 || !ok2 || !ok3 {
 				continue
@@ -151,7 +153,9 @@ func (d *Doc) readCells(v any) {
 				}
 				part.lines = append(part.lines, line)
 			}
-			out.parts = append(out.parts, part)
+			if len(part.lines) > 0 {
+				out.parts = append(out.parts, part)
+			}
 		}
 		sort.SliceStable(out.parts, func(i, j int) bool { return out.parts[i].layer < out.parts[j].layer })
 		d.cells = append(d.cells, out)
