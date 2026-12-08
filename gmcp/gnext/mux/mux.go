@@ -12,6 +12,8 @@
 //   - Capabilities: the game is told the union of the ports' presentation classes, widgets and
 //     features, so it offers what any of them can draw; each port picks its own variants.
 //   - Subscriptions: the union. A package is unsubscribed when no port wants it.
+//   - Listened names (GMCP+ 2.3.3): the union is held in Core.Supports. The messages themselves are
+//     ordinary GMCP, which a display gets as it gets any.
 //   - Commands: ids are made unique towards the game; a reply goes only to the port that asked.
 //   - Package state: "running" if any port runs it.
 //   - Late and returning ports: the Mux keeps the welcome, the offers and inline chunks, and the
@@ -34,6 +36,8 @@ import (
 	"time"
 
 	"github.com/waypointmu/cmcp/sdks/go/data"
+	"github.com/waypointmu/waypointmu/gmcp"
+	"github.com/waypointmu/waypointmu/gmcp/gnext"
 )
 
 // LocalPort is the id of the relay's own GNext client.
@@ -69,7 +73,7 @@ type Caps struct {
 var classOrder = []string{"graphical", "cell", "text"}
 
 // Features a port may ask the game for.
-var knownFeatures = []string{"GNext.Core 1", "GNext.Cmd 1", "GNext.Subscribe 1", "GNext.Layout 1",
+var knownFeatures = []string{"GNext 1", "GNext.Cmd 1", "GNext.Subscribe 1", "GNext.Layout 1",
 	"GNext.Integrity 1", "GNext.Package 1", "GNext.Sound 1"}
 
 // Clean drops what is not a known class, feature or sane widget name.
@@ -118,6 +122,8 @@ type Options struct {
 	// Supports holds Core.Supports entries of a session for the Mux (the GMCP layer tells the game
 	// what is new) and reports whether the advertised list changed (required).
 	Supports func(session string, entries []string) (changed bool)
+	// Unsupports lets entries Supports held go, when no display listens any more.
+	Unsupports func(session string, entries []string)
 	// Local delivers a message made by the Mux (not by the game) to the relay's own client.
 	Local func(session, pkg string, data json.RawMessage)
 	Now   func() time.Time
@@ -143,6 +149,7 @@ type session struct {
 	local *port // the relay's own client, once it has said anything
 
 	held    []string // features held through Options.Supports
+	heard   []string // listened entries held through Options.Supports
 	client  string   // the last GNext.Core.Client sent
 	welcome json.RawMessage
 	w       welcome
@@ -166,6 +173,7 @@ type port struct {
 	caps  Caps
 	open  bool            // Open was called and no Close since
 	wants map[string]bool // data packages
+	names []string        // listened names, as Core.Supports entries
 	told  map[string]bool // packages it was told are active
 	cmds  bucket
 	sends bucket
@@ -247,7 +255,7 @@ func (s *session) reset() {
 	s.states, s.sent = map[string]map[string]string{}, map[string]string{}
 	s.resync = map[string]time.Time{}
 	for _, p := range s.ports {
-		p.wants, p.told = map[string]bool{}, map[string]bool{}
+		p.wants, p.told, p.names = map[string]bool{}, map[string]bool{}, nil
 	}
 	if s.local != nil {
 		s.local.wants, s.local.told = map[string]bool{}, map[string]bool{}
@@ -263,6 +271,7 @@ func newPort(id string, p Port, c Caps) *port {
 // out, so that it already names what the joined ports want.
 func (m *Mux) Up(name, host string, portNo int) {
 	s := m.get(name)
+	m.unlisten(name, s)
 	s.reset()
 	s.up, s.carried, s.host, s.port, s.held = true, false, host, portNo, nil
 	for _, p := range s.sorted() {
@@ -289,6 +298,7 @@ func (m *Mux) Down(name, reason string) {
 		return
 	}
 	s.up, s.held = false, nil
+	m.unlisten(name, s)
 	s.reset()
 	for _, p := range s.sorted() {
 		if p.open {
@@ -398,6 +408,61 @@ func (m *Mux) hold(name string, s *session) (added bool) {
 	return m.o.Supports(name, more)
 }
 
+// maxListen bounds the names one display listens for.
+const maxListen = 64
+
+// listen takes what a display's packages listen for now.
+func (m *Mux) listen(name string, s *session, p *port, b json.RawMessage) {
+	var body struct {
+		Names []string `json:"names"`
+	}
+	if json.Unmarshal(b, &body) != nil {
+		return
+	}
+	p.names = nil
+	for _, n := range body.Names {
+		if len(p.names) < maxListen && len(n) <= 128 && gmcp.ValidListen(n) {
+			p.names = append(p.names, gmcp.ListenEntry(n))
+		}
+	}
+	m.relisten(name, s)
+}
+
+// relisten brings Core.Supports into step with what the displays listen for.
+func (m *Mux) relisten(name string, s *session) {
+	if !s.up {
+		return
+	}
+	var want []string
+	for _, p := range s.sorted() {
+		for _, e := range p.names {
+			if !slices.Contains(want, e) {
+				want = append(want, e)
+			}
+		}
+	}
+	has := func(list []string) func(string) bool {
+		return func(e string) bool { return slices.Contains(list, e) }
+	}
+	add := slices.DeleteFunc(slices.Clone(want), has(s.heard))
+	gone := slices.DeleteFunc(slices.Clone(s.heard), has(want))
+	s.heard = want
+	if len(add) > 0 {
+		m.o.Supports(name, add)
+	}
+	if len(gone) > 0 && m.o.Unsupports != nil {
+		m.o.Unsupports(name, gone)
+	}
+}
+
+// unlisten lets all of them go.
+func (m *Mux) unlisten(name string, s *session) {
+	if len(s.heard) > 0 && m.o.Unsupports != nil {
+		m.o.Unsupports(name, s.heard)
+	}
+	s.heard = nil
+}
+
 // sendClient tells the game the ports' capabilities when they changed since it was last told.
 func (m *Mux) sendClient(name string, s *session) (changed bool) {
 	if !s.up || s.welcome == nil {
@@ -448,7 +513,7 @@ func (m *Mux) Tick() {
 		}
 		s.again++
 		b, _ := json.Marshal(s.held)
-		_ = m.o.Send(name, "Core.Supports.Remove", json.RawMessage(`["GNext.Core"]`))
+		_ = m.o.Send(name, "Core.Supports.Remove", json.RawMessage(`["GNext"]`))
 		_ = m.o.Send(name, "Core.Supports.Add", b)
 	}
 }
@@ -469,6 +534,7 @@ func (m *Mux) Join(name, id string, p Port, c Caps) error {
 	n := newPort(id, p, c)
 	if old != nil {
 		m.orphans(name, s, old)
+		n.names = old.names // until it says again
 	}
 	s.ports[id] = n
 	if !s.up {
@@ -524,6 +590,7 @@ func (m *Mux) Leave(name, id string) {
 		return
 	}
 	delete(s.ports, id)
+	m.relisten(name, s)
 	m.orphans(name, s, p)
 	for g, c := range s.cmds {
 		if c.port == id {
@@ -705,6 +772,11 @@ func (m *Mux) Send(name, id, pkg string, b json.RawMessage) error {
 		}
 	}
 	switch pkg {
+	case gnext.RelayListen:
+		if id != LocalPort { // the relay's own client holds its entries itself
+			m.listen(name, s, p, b)
+		}
+		return nil
 	case "GNext.Subscribe":
 		return m.subscribe(name, s, p, b)
 	case "GNext.Unsubscribe":

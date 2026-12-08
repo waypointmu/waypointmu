@@ -72,7 +72,7 @@ const coreRead = (path) => {
 const coreApi = () => {
   const api = Object.create(gnext);
   const def = (k, v) => Object.defineProperty(api, k, { value: v, enumerable: true });
-  def("on", (event, ...rest) => (event === "data" || event === "event") ? gnext.on(event, ...rest) : core("on", event, ...rest));
+  def("on", (event, ...rest) => (event === "data" || event === "gmcp") ? gnext.on(event, ...rest) : core("on", event, ...rest));
   def("off", (handle) => { core("off", handle); });
   def("timer", (ms, fn) => gnext.timer(ms, fn));
   def("log", (level, text) => { gnext.log(level, String(text)); });

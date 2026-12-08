@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Package gnext is the GNext protocol core of GMCP+ (SPEC.2.PROTOCOL.md sections 2.2 to 2.4): the
-// handshake, subscriptions and sessions, data with merge patches and optional integrity, events,
-// Player.Place as a data package, and commands.
+// handshake, subscriptions and sessions, data with merge patches and optional integrity, listening
+// for messages by name, Player.Place as a data package, and commands.
 //
 // A Client runs on one gmcp.State. Attach announces the GNext features and claims the GNext.*
 // namespace for a session; each subscribed data package is claimed for that session as it is
@@ -19,6 +19,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -26,8 +27,12 @@ import (
 	"github.com/waypointmu/waypointmu/gmcp"
 )
 
-// Edition is the GNext edition this client speaks (SPEC.2 section 2.2.2).
-const Edition = 1
+// Revision is the newest revision of the GMCP+ specification this client follows (SPEC.md 1.3):
+// what it announces as "GNext <revision>" (SPEC.2 section 2.2.1).
+const Revision = 1
+
+// Marker is the Core.Supports name that announces GMCP+.
+const Marker = "GNext"
 
 // Wire constants.
 const (
@@ -91,9 +96,9 @@ type Options struct {
 	Integrity  bool       // advertise GNext.Integrity 1 (SPEC.2 section 2.3.2.1)
 	Packages   bool       // advertise GNext.Package 1: the client takes the game's packages
 	CmdTimeout time.Duration
-	// Show receives every notice, and every event no listener takes. The client must show notices
-	// even without a layout (SPEC.2 section 2.3.4).
-	Show func(session string, ev Event)
+	// Show receives the "notice" words of an event of a welcomed session, which a client may show
+	// (SPEC.2 section 2.3.4).
+	Show func(session, notice string)
 	// OnError receives inbound messages the client dropped as malformed, and local faults.
 	OnError func(session string, err error)
 }
@@ -163,7 +168,7 @@ func (c *Client) Renew(session string) error {
 	if _, err := c.live(session); err != nil {
 		return err
 	}
-	return c.g.Announce(session, "GNext.Core")
+	return c.g.Announce(session, Marker)
 }
 
 // greetAgain is Tick's part for a session whose greeting no welcome answered.
@@ -225,7 +230,9 @@ func New(g *gmcp.State, o Options) *Client {
 	if o.CmdTimeout <= 0 {
 		o.CmdTimeout = DefaultCmdTimeout
 	}
-	return &Client{g: g, o: o, sess: map[string]*session{}}
+	c := &Client{g: g, o: o, sess: map[string]*session{}}
+	g.Observe(c.heard)
+	return c
 }
 
 // hook is one registered listener; id lets its cancel function find it.
@@ -247,9 +254,11 @@ type session struct {
 	claims  map[string]func()   // per-package claims, by package name
 	docs    map[string]*doc
 
-	evs    map[string][]hook[Event] // by event type; "" listens to all
-	data   map[string][]hook[any]   // by package
-	subFns []hook[[]SubEntry]
+	gmcpFns []gmcpHook
+	data    map[string][]hook[any] // by package
+	subFns  []hook[[]SubEntry]
+
+	listening []string // the listened names held in Core.Supports, or last told to a relay
 
 	welcomeFns []hook[Welcome]
 	silentFns  []hook[struct{}]
@@ -282,7 +291,7 @@ func (c *Client) Attach(session string) error {
 			return fmt.Errorf("%w: %q", ErrBadClass, cl)
 		}
 	}
-	feats := []string{"GNext.Core 1", "GNext.Cmd 1", "GNext.Subscribe 1"}
+	feats := []string{Marker + " " + strconv.Itoa(Revision), "GNext.Cmd 1", "GNext.Subscribe 1"}
 	if c.o.Layout {
 		feats = append(feats, "GNext.Layout 1")
 	}
@@ -423,7 +432,6 @@ func (c *Client) get(name string) *session {
 			wanted:  map[string]SubReq{},
 			claims:  map[string]func(){},
 			docs:    map[string]*doc{},
-			evs:     map[string][]hook[Event]{},
 			data:    map[string][]hook[any]{},
 			cmds:    map[uint32]*pendingCmd{},
 		}
@@ -460,8 +468,6 @@ func (c *Client) gnextMessage(session string, s *session, m gmcp.Message) {
 		c.onWelcome(session, s, m.Data)
 	case "gnext.subscribed":
 		c.onSubscribed(session, s, m.Data)
-	case "gnext.event":
-		c.onEvent(session, s, m.Data)
 	case "gnext.cmd.reply":
 		c.onReply(session, s, m.Data)
 	default:

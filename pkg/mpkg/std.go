@@ -488,20 +488,20 @@ func (m *Manager) stdSpecs(world, id string) ([]pkg.SettingSpec, error) {
 	return specs, nil
 }
 
-// gmcpSubscribe reads the packages a GMCP+ package asks to subscribe to, from its profile file
-// gmcp.xml (GMCP+ 3.3.3). Everything else in that file is for drawing views, which the package
-// manager does not do.
-func gmcpSubscribe(files, name string) ([]string, error) {
+// gmcpDeclared reads what a GMCP+ package subscribes to and listens for, from its profile file
+// gmcp.xml or gmcp.json (GMCP+ 3.3.3). Everything else in that file is for drawing views, which
+// the package manager does not do.
+func gmcpDeclared(files, name string) (subscribe, listen []string, err error) {
 	root, err := os.OpenRoot(files)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer root.Close()
 	set, _, err := gmcpplus.Read(root.FS(), name)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return set.GMCP.Subscribe, nil
+	return set.GMCP.Subscribe, set.GMCP.Listen, nil
 }
 
 // MigrationPreview says what copying the earlier packages' choices, settings, data and grants

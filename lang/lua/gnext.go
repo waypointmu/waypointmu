@@ -6,10 +6,11 @@ package lua
 // realm has. Lua calls it with colons: gnext:on("data", pkg, fn). Its calls go to the GNext core
 // (gmcp/gnext) on the world's session, and its timers use the host's clock. The rules that matter
 // here: a package subscribes only to the packages its <subscribe> list declares (refused with every
-// call when the list is not known); a timer below 50 ms is refused; a listener whose callback fails
+// call when the list is not known) and listens only for the messages its <listen> list covers; a timer below 50 ms is refused; a listener whose callback fails
 // three times within ten seconds is disabled, and the failure is logged, not raised.
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -41,7 +42,7 @@ type GNextBinding struct {
 // gnState is the runtime's gnext listeners and timers. Handles are unique across both.
 type gnState struct {
 	n      int
-	subs   map[int]func()      // data and event listeners: their cancel
+	subs   map[int]func()      // data and message listeners: their cancel
 	timers map[int]func()      // gnext:timer timers not yet fired: their cancel
 	errs   map[int][]time.Time // callback errors within the window, by handle
 	owners map[int]string      // who made each handle, so that unloading takes them
@@ -72,7 +73,8 @@ func (r *Runtime) gnextTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 		return 1
 	})
 
-	// on(kind, ...): "data" with a package and fn(doc, patch), or "event" with a type and fn(ev).
+	// on(kind, ...): "data" with a package and fn(doc, patch), or "gmcp" with a name and
+	// fn(body, name).
 	fn("on", func(L *glua.LState) int {
 		if r.gnAbsent(so) {
 			L.Push(glua.LNumber(r.gnHandle(so.name))) // nothing will arrive
@@ -94,19 +96,23 @@ func (r *Runtime) gnextTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 			}
 			r.gn.subs[h] = cancel
 			L.Push(glua.LNumber(h))
-		case "event":
-			typ, f := L.CheckString(3), L.CheckFunction(4)
-			if typ == "*" {
-				typ = ""
+		case "gmcp":
+			name, f := L.CheckString(3), L.CheckFunction(4)
+			if !gmcp.Listened(r.pkgListen[so.name], name) {
+				L.RaiseError("gnext: %s: refused: no <listen> of this package covers it", name)
 			}
 			h := r.gnHandle(so.name)
-			cancel := c.OnEvent(session, typ, func(ev gnext.Event) {
-				r.gnFire(h, so.name, world, f, toLua(r.L, gnEventValue(ev)))
+			cancel := c.OnGMCP(session, name, func(msg string, body json.RawMessage) {
+				v := glua.LValue(glua.LNil)
+				if body != nil {
+					v = toLua(r.L, body)
+				}
+				r.gnFire(h, so.name, world, f, v, glua.LString(msg))
 			})
 			r.gn.subs[h] = cancel
 			L.Push(glua.LNumber(h))
 		default:
-			L.ArgError(2, fmt.Sprintf(`kind must be "data" or "event", not %q`, kind))
+			L.ArgError(2, fmt.Sprintf(`kind must be "data" or "gmcp", not %q`, kind))
 		}
 		return 1
 	})
@@ -492,18 +498,6 @@ func (r *Runtime) gnMustDeclare(L *glua.LState, owner, pkg string) {
 		}
 	}
 	L.RaiseError("gnext: %s is not in this package's <subscribe> list (not_subscribable)", pkg)
-}
-
-// gnEventValue is the ev a gnext:on("event") listener gets: type, level, text, data and t.
-func gnEventValue(ev gnext.Event) map[string]any {
-	m := map[string]any{"type": ev.Type, "level": ev.Level, "text": ev.Text}
-	if len(ev.Data) > 0 {
-		m["data"] = ev.Data
-	}
-	if ev.T != nil {
-		m["t"] = *ev.T
-	}
-	return m
 }
 
 // gnReplyValue is the reply a send's callback gets: the GNext.Cmd.Reply, or the error that ended it.

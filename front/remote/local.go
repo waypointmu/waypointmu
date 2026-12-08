@@ -318,7 +318,7 @@ func (x *Local) GPlusSend(world, pkg, data string) (handled bool, err error) {
 			return false, nil
 		}
 		for _, e := range entries {
-			if !strings.HasPrefix(e, "GNext.") {
+			if n, _, _ := strings.Cut(e, " "); n != "GNext" && !strings.HasPrefix(n, "GNext.") {
 				return false, nil
 			}
 		}

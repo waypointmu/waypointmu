@@ -51,6 +51,9 @@ type ClientOptions struct {
 	Links      func(world, pkg string) []string
 	CallLinked func(world, pkg, dependency, fn string, args []any) (any, error)
 	Select     func(world, pkg string, on bool)
+	// Relayed says a session's game connection is a relay's, which then announces what the
+	// packages here listen for. Nil: no session is.
+	Relayed func(session string) bool
 	// Sound plays a layout's sound.
 	Sound func(session string, s SoundRef)
 	// Changed says a session's Model is out of date. It runs on the loop; ask for the Model
@@ -152,6 +155,7 @@ func (c *Client) Attach(session, world, host string, port int) (*World, error) {
 		}),
 		gn.OnMessage(session, "GNext.Package.Chunk", func(raw json.RawMessage) { c.chunk(cn.session, cn, raw) }),
 	}
+	c.listensChanged(session) // before GMCP is on, so the first Core.Supports.Set names them
 	return w, nil
 }
 
@@ -166,6 +170,7 @@ func (c *Client) Detach(session string) {
 	}
 	c.Engine.Close(session) // while the connection is known: it stops a look package's code
 	delete(c.conns, session)
+	c.o.GNext.Unlisten(session, c.relayed(session))
 }
 
 // Rename follows a world renamed while the client runs: the session (where the world's name is
@@ -189,6 +194,38 @@ func (c *Client) Rename(old, name string) error {
 		}
 	}
 	return c.Engine.Rename(old, name)
+}
+
+func (c *Client) relayed(session string) bool { return c.o.Relayed != nil && c.o.Relayed(session) }
+
+// listensChanged tells the game what the packages running on a session listen for (SPEC.2 2.3.3):
+// those installed and active for its world, and those presented in this connection.
+func (c *Client) listensChanged(session string) {
+	cn := c.conns[session]
+	if cn == nil {
+		return
+	}
+	var names, have []string
+	if w, ok := c.Engine.World(session); ok {
+		for _, p := range w.packs {
+			have = append(have, p.id)
+			names = append(names, p.set.GMCP.Listen...)
+		}
+	}
+	if c.o.Packages != nil {
+		for _, l := range c.o.Packages.Presented(cn.world) {
+			if slices.Contains(have, l.Manifest.ID) {
+				continue
+			}
+			s := spec(l)
+			if more, err := Listen(s.Dir, s.Profile); err == nil { // a bad file is said when it is presented
+				names = append(names, more...)
+			}
+		}
+	}
+	if err := c.o.GNext.SetListen(session, names, c.relayed(session)); err != nil {
+		c.show(session, "% GMCP+: "+err.Error())
+	}
 }
 
 // SessionOf is the attached session of a world, for the script runtimes' world-to-session
@@ -334,6 +371,7 @@ func (c *Client) relinkAll() {
 		if w, ok := c.Engine.World(s); ok {
 			w.Relink()
 		}
+		c.listensChanged(s)
 	}
 }
 

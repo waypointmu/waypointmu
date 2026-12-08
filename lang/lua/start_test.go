@@ -61,7 +61,7 @@ func TestSubscribeFromManifestLua(t *testing.T) {
 	if err := gm.Enable("w"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := gm.Feed("w", []byte(`GNext.Core.Welcome {"edition":1,"features":{"GNext.Core":1,"GNext.Cmd":1,"GNext.Subscribe":1},"limits":{"max_body":16384,"max_subs":3}}`)); err != nil {
+	if _, err := gm.Feed("w", []byte(`GNext.Core.Welcome {"edition":1,"features":{"GNext.Cmd":1,"GNext.Subscribe":1},"limits":{"max_body":16384,"max_subs":3}}`)); err != nil {
 		t.Fatal(err)
 	}
 	r, h := newRT(t, Options{GNext: &GNextBinding{Client: gc}})

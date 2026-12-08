@@ -120,6 +120,7 @@ func (w *World) AddPackage(spec PackageSpec) error {
 	w.recheck()
 	w.changed()
 	w.flush()
+	w.listensChanged()
 	return nil
 }
 
@@ -130,6 +131,14 @@ func (w *World) RemovePackage(id string) {
 		delete(w.published, id)
 		w.relink()
 		w.changed()
+		w.listensChanged()
+	}
+}
+
+// listensChanged tells a host that follows it that the packages here changed.
+func (w *World) listensChanged() {
+	if h, ok := w.e.host.(interface{ listensChanged(session string) }); ok {
+		h.listensChanged(w.session)
 	}
 }
 

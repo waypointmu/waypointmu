@@ -4,6 +4,7 @@ package gplus
 
 import (
 	"slices"
+	"strconv"
 
 	"github.com/waypointmu/waypointmu/gmcp/gnext"
 	"github.com/waypointmu/waypointmu/gmcp/gnext/mux"
@@ -14,7 +15,7 @@ import (
 // with; extra names further features it claims ("GNext.Sound 1").
 func RelayCaps(caps Caps, o gnext.Options, extra ...string) mux.Caps {
 	o = GNextOptions(caps, o)
-	features := []string{"GNext.Core 1", "GNext.Cmd 1", "GNext.Subscribe 1", "GNext.Layout 1", "GNext.Package 1"}
+	features := []string{gnext.Marker + " " + strconv.Itoa(gnext.Revision), "GNext.Cmd 1", "GNext.Subscribe 1", "GNext.Layout 1", "GNext.Package 1"}
 	if o.Integrity {
 		features = append(features, "GNext.Integrity 1")
 	}

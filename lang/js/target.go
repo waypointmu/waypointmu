@@ -91,12 +91,14 @@ func (t Target) LoadWPK(rec mpkg.Record, _ []byte) error {
 				return
 			}
 			p.Subscribe, p.SubscribeKnown = append([]string(nil), rec.Subscribe...), true
+			p.Listen = append([]string(nil), rec.Listen...)
 			p.Std = std
 			t.rt.Load(owner, p, failed)
 		})
 		return nil
 	}
 	p, err := ReadPackageWithLibraries(rec.Path, rec.Entry, rec.Libs, rec.Subscribe)
+	p.Listen = append([]string(nil), rec.Listen...)
 	if err != nil {
 		t.rt.settled(rec.Name)
 		return err

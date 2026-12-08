@@ -52,6 +52,8 @@ type Record struct {
 	// Subscribe is the .wpk manifest's <subscribe> list, copied from the library version at
 	// activation: the packages the package's gnext may subscribe to (LoadWPK hands it to the realm).
 	Subscribe []string `json:"subscribe,omitempty"`
+	// Listen is gmcp.xml's <listen> list, read when the package is started.
+	Listen []string `json:"listen,omitempty"`
 	// Enabled: the activation is active in its world (false: deactivated, its data kept).
 	Enabled bool `json:"enabled"`
 	// Info is config.lua's fields (Mudlet) or the .wpk manifest's (title, licence...).

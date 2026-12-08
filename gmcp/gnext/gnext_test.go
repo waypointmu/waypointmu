@@ -30,12 +30,12 @@ type rig struct {
 	g     *gmcp.State
 	c     *Client
 	clk   *core.FakeClock
-	shows []Event
+	shows []string
 	errs  []error
 	hello []string
 }
 
-const welcomeBody = `{"edition":1,"features":{"GNext.Core":1,"GNext.Cmd":1,"GNext.Subscribe":1},` +
+const welcomeBody = `{"edition":1,"features":{"GNext.Cmd":1,"GNext.Subscribe":1},` +
 	`"limits":{"max_body":16384,"max_subs":3,"max_cmd_per_s":5},` +
 	`"commands":[{"name":"item.get","args":{"item":{"type":"id","required":true}},"mutating":true,"text":"get {item}","rate_per_s":2}],` +
 	`"assets":{"origin":"https://game.example","base":"/packs"}}`
@@ -46,7 +46,7 @@ func newRig(t *testing.T, o Options) *rig {
 	r.clk = core.NewFakeClock(time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC))
 	r.g = gmcp.New(gmcp.Options{Client: "test", Version: "0", Sender: r.tx})
 	o.Clock = r.clk
-	o.Show = func(_ string, ev Event) { r.shows = append(r.shows, ev) }
+	o.Show = func(_, notice string) { r.shows = append(r.shows, notice) }
 	o.OnError = func(_ string, err error) { r.errs = append(r.errs, err) }
 	r.c = New(r.g, o)
 	r.enable("s1")
@@ -122,7 +122,7 @@ func TestHandshakeSendsCoreClientAndParsesWelcome(t *testing.T) {
 	if !ok {
 		t.Fatal("no welcome stored")
 	}
-	if w.Features["GNext.Core"] != 1 || *w.Limits.MaxSubs != 3 || *w.Limits.MaxBody != 16384 {
+	if w.Features["GNext.Cmd"] != 1 || *w.Limits.MaxSubs != 3 || *w.Limits.MaxBody != 16384 {
 		t.Fatalf("welcome = %+v", w)
 	}
 	if len(w.Commands) != 1 || w.Commands[0].Name != "item.get" || !w.Commands[0].Args["item"].Required {
@@ -163,7 +163,7 @@ func TestAttachAnnouncesFeaturesAndRejectsBadClass(t *testing.T) {
 	if err := c.Attach("s"); !errors.Is(err, ErrBadClass) {
 		t.Fatalf("bad class: %v", err)
 	}
-	for _, f := range []string{"GNext.Core 1", "GNext.Cmd 1", "GNext.Subscribe 1", "GNext.Layout 1", "GNext.Integrity 1"} {
+	for _, f := range []string{"GNext 1", "GNext.Cmd 1", "GNext.Subscribe 1", "GNext.Layout 1", "GNext.Integrity 1"} {
 		if !slices.Contains(r.g.Supports("s1"), f) {
 			t.Errorf("feature %q not announced: %v", f, r.g.Supports("s1"))
 		}
@@ -514,50 +514,92 @@ func TestIntegrityRejectsBadCounters(t *testing.T) {
 	}
 }
 
-func TestEventsReachListenersByType(t *testing.T) {
+func TestMessagesReachListenersByName(t *testing.T) {
 	r := newRig(t, Options{})
 	r.welcome(welcomeBody)
-	var alerts, all []Event
-	cancelAlert := r.c.OnEvent("s1", "alert", func(e Event) { alerts = append(alerts, e) })
-	r.c.OnEvent("s1", "", func(e Event) { all = append(all, e) })
+	var exact, under []string
+	cancel := r.c.OnGMCP("s1", "Space.Event.Hit", func(n string, b json.RawMessage) { exact = append(exact, n+" "+string(b)) })
+	r.c.OnGMCP("s1", "Space.Event.*", func(n string, b json.RawMessage) { under = append(under, n+" "+string(b)) })
 
-	r.feed(`GNext.Event {"type":"alert","level":"warn","text":"hull breach","data":{"deck":3}}`)
-	r.feed(`GNext.Event {"type":"weather","text":"rain"}`)
-	if len(alerts) != 1 || alerts[0].Level != "warn" || alerts[0].Text != "hull breach" {
-		t.Fatalf("alert listener = %+v", alerts)
+	r.feed(`Space.Event.Hit {"strength":0.4}`)
+	r.feed(`space.event.hit [1]`) // names match without regard to case
+	r.feed(`Space.Event.Alarm`)   // its name alone: no body
+	r.feed(`Space.Event {"a":1}`) // not under the prefix
+	if !slices.Equal(exact, []string{`Space.Event.Hit {"strength":0.4}`, `space.event.hit [1]`}) {
+		t.Fatalf("exact = %q", exact)
 	}
-	if len(all) != 2 {
-		t.Fatalf("all-events listener got %d", len(all))
+	if len(under) != 3 || under[2] != "Space.Event.Alarm " {
+		t.Fatalf("under = %q", under)
 	}
-	// The weather event has a listener (all), so it is not shown as unhandled text.
-	if len(r.shows) != 0 {
-		t.Fatalf("shown = %+v", r.shows)
-	}
-
-	cancelAlert()
-	r.feed(`GNext.Event {"type":"alert","text":"again"}`)
-	if len(alerts) != 1 {
+	cancel()
+	r.feed(`Space.Event.Hit {}`)
+	if len(exact) != 2 {
 		t.Fatal("cancelled listener still called")
 	}
-	r.feed(`GNext.Event {"text":"no type"}`)
-	if len(r.errs) != 1 {
-		t.Fatalf("event without type: errs = %v", r.errs)
+	var any []string
+	r.c.OnGMCP("s1", "*", func(n string, _ json.RawMessage) { any = append(any, n) })
+	for _, p := range []string{`Core.Ping`, `Char.Login.Default {}`, `GNext.Sound.Play {}`, `Char.Vitals {}`} {
+		r.feed(p)
+	}
+	if !slices.Equal(any, []string{"Char.Vitals"}) {
+		t.Fatalf("Core, Char.Login and GNext are never heard: %q", any)
 	}
 }
 
-func TestUnhandledEventsAndNoticesAreShown(t *testing.T) {
+func TestEventNoticesAreShown(t *testing.T) {
 	r := newRig(t, Options{})
+	r.feed(`Space.Event.Hit {"notice":"before the welcome"}`)
 	r.welcome(welcomeBody)
-	var notices []Event
-	r.c.OnEvent("s1", "notice", func(e Event) { notices = append(notices, e) })
-
-	r.feed(`GNext.Event {"type":"weather","text":"rain"}`) // no listener: shown
-	r.feed(`GNext.Event {"type":"notice","text":"saved"}`) // a listener, and always shown
-	if len(r.shows) != 2 || r.shows[0].Type != "weather" || r.shows[1].Type != "notice" {
-		t.Fatalf("shown = %+v", r.shows)
+	r.feed(`Space.Event.Hit {"notice":"The hull is struck."}`)
+	r.feed(`Space.Event.Hit {"strength":1}`)
+	r.feed(`Room.Info {"notice":"not an event"}`)
+	r.feed(`GNext.Event {"type":"notice","text":"the old wrapper"}`)
+	if !slices.Equal(r.shows, []string{"The hull is struck."}) || len(r.errs) != 0 {
+		t.Fatalf("shown = %q, errs = %v", r.shows, r.errs)
 	}
-	if len(notices) != 1 {
-		t.Fatalf("notice listener = %d", len(notices))
+}
+
+func TestListenedNamesAreInCoreSupports(t *testing.T) {
+	r := newRig(t, Options{})
+	set := func(names ...string) {
+		t.Helper()
+		if err := r.c.SetListen("s1", names, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	set("Space.Event.*", "Crew.Event.Hurt", "Core.Ping", "Char.Login.*", "GNext.*")
+	if got := r.one("Core.Supports."); got != `Core.Supports.Add ["Crew.Event.Hurt 1","Space.Event 1"]` {
+		t.Fatal(got)
+	}
+	set("Space.Event.*", "Space.Event") // one entry for both
+	if got := r.one("Core.Supports."); got != `Core.Supports.Remove ["Crew.Event.Hurt"]` {
+		t.Fatal(got)
+	}
+	if err := r.c.Renew("s1"); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.take("Core.Supports."); len(got) != 2 || got[0] != `Core.Supports.Remove ["GNext"]` ||
+		!strings.Contains(got[1], `"GNext 1"`) || !strings.Contains(got[1], `"Space.Event 1"`) {
+		t.Fatalf("greeting again = %q", got)
+	}
+	set()
+	if got := r.one("Core.Supports."); got != `Core.Supports.Remove ["Space.Event"]` {
+		t.Fatal(got)
+	}
+	// a name something else asks for is not withdrawn with the listener
+	_ = r.g.AddSupportsAs("s1", "other", "Cobra 2")
+	r.take("Core.Supports.")
+	set("Cobra.*")
+	set()
+	if got := r.take("Core.Supports."); len(got) != 0 {
+		t.Fatalf("sent %q", got)
+	}
+	// a relayed session tells its relay instead
+	if err := r.c.SetListen("s1", []string{"Space.Event.*"}, true); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.one("GNext.Relay.Listen "); got != `GNext.Relay.Listen {"names":["Space.Event.*"]}` {
+		t.Fatal(got)
 	}
 }
 

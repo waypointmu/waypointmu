@@ -49,8 +49,8 @@ func setup() (*Mux, *rec) {
 }
 
 var (
-	gui  = Caps{Classes: []string{"graphical"}, Widgets: []string{"radar"}, Features: []string{"GNext.Core 1", "GNext.Subscribe 1", "GNext.Package 1"}}
-	term = Caps{Classes: []string{"cell", "text"}, Features: []string{"GNext.Core 1", "GNext.Subscribe 1", "GNext.Package 1"}}
+	gui  = Caps{Classes: []string{"graphical"}, Widgets: []string{"radar"}, Features: []string{"GNext 1", "GNext.Subscribe 1", "GNext.Package 1"}}
+	term = Caps{Classes: []string{"cell", "text"}, Features: []string{"GNext 1", "GNext.Subscribe 1", "GNext.Package 1"}}
 )
 
 func has(t *testing.T, got []string, want string) {
@@ -247,11 +247,48 @@ func TestMissingWelcomeIsAskedAgain(t *testing.T) {
 	r.now = r.now.Add(3 * time.Second)
 	m.Tick()
 	got := r.take()
-	has(t, got, `Core.Supports.Remove ["GNext.Core"]`)
-	has(t, got, `Core.Supports.Add ["GNext.Core 1"`)
+	has(t, got, `Core.Supports.Remove ["GNext"]`)
+	has(t, got, `Core.Supports.Add ["GNext 1"`)
 	m.FromGame("w", "GNext.Core.Welcome", []byte(welcomeMsg))
 	r.take()
 	r.now = r.now.Add(time.Hour)
 	m.Tick()
 	lacks(t, r.take(), "Core.")
+}
+
+func TestDisplaysListen(t *testing.T) {
+	r := &rec{now: time.Unix(1000, 0)}
+	var gone []string
+	m := New(Options{
+		Send:       func(_, pkg string, b json.RawMessage) error { r.game = append(r.game, pkg+" "+string(b)); return nil },
+		Supports:   func(_ string, e []string) bool { r.held = append(r.held, e...); return true },
+		Unsupports: func(_ string, e []string) { gone = append(gone, e...) },
+		Now:        func() time.Time { return r.now },
+	})
+	m.Up("w", "g.example", 4000)
+	for _, id := range []string{"1", "2"} {
+		if err := m.Join("w", id, &disp{}, gui); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r.held, r.game = nil, nil
+	say := func(id, names string) {
+		t.Helper()
+		if err := m.Send("w", id, "GNext.Relay.Listen", json.RawMessage(`{"names":[`+names+`]}`)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	say("1", `"Space.Event.*","Core.Ping","Char.Login.*"`)
+	say("2", `"Space.Event.*","Crew.Event.Hurt"`)
+	if !slices.Equal(r.held, []string{"Space.Event 1", "Crew.Event.Hurt 1"}) || len(r.game) != 0 {
+		t.Fatal(r.held, r.game)
+	}
+	m.Leave("w", "2")
+	if !slices.Equal(gone, []string{"Crew.Event.Hurt 1"}) {
+		t.Fatal(gone)
+	}
+	say("1", ``)
+	if !slices.Equal(gone, []string{"Crew.Event.Hurt 1", "Space.Event 1"}) {
+		t.Fatal(gone)
+	}
 }

@@ -41,7 +41,7 @@ func TestGNextScript(t *testing.T) {
 			t.Fatalf("feed %q: %v", s, err)
 		}
 	}
-	feed(`GNext.Core.Welcome {"edition":1,"features":{"GNext.Core":1,"GNext.Cmd":1,"GNext.Subscribe":1},"limits":{"max_body":16384,"max_subs":3}}`)
+	feed(`GNext.Core.Welcome {"edition":1,"features":{"GNext.Cmd":1,"GNext.Subscribe":1},"limits":{"max_body":16384,"max_subs":3}}`)
 
 	r, h := newRT(t, Options{GNext: &GNextBinding{
 		Client: gc,

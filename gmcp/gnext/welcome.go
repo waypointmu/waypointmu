@@ -111,8 +111,9 @@ func (c *Client) onWelcome(session string, s *session, data json.RawMessage) {
 		c.fail(session, fmt.Errorf("gnext: GNext.Core.Welcome: %w", err))
 		return
 	}
-	if w.Edition != Edition {
-		c.fail(session, fmt.Errorf("gnext: welcome edition %d, this client speaks %d", w.Edition, Edition))
+	// the server uses the lower of the client's revision and its own (SPEC.2 section 2.2.2)
+	if w.Edition < 1 || w.Edition > Revision {
+		c.fail(session, fmt.Errorf("gnext: welcome edition %d, this client speaks %d", w.Edition, Revision))
 		return
 	}
 	fresh := s.welcome == nil

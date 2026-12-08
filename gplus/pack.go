@@ -172,6 +172,15 @@ func Subscribe(dir, profile string) ([]string, error) {
 	return p.set.GMCP.Subscribe, nil
 }
 
+// Listen reads the <listen> list of a package's GMCP+ file, compiled or XML.
+func Listen(dir, profile string) ([]string, error) {
+	p, _, err := loadPack(PackageSpec{Dir: dir, Profile: profile})
+	if err != nil {
+		return nil, err
+	}
+	return p.set.GMCP.Listen, nil
+}
+
 // SoundRef is what a sound action names: the cue, and the package's own file for it when its
 // sound map has one (section 3.3.16).
 type SoundRef struct {
