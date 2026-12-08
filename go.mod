@@ -7,7 +7,7 @@ require (
 	github.com/klauspost/compress v1.20.5
 	github.com/modelcontextprotocol/go-sdk v1.9.0
 	github.com/waypointmu/cmcp/sdks/go v0.0.4
-	github.com/waypointmu/gmcpkg v0.0.0
+	github.com/waypointmu/gmcpkg v0.1.0-beta1
 	github.com/waypointmu/go-pcre v0.1.0
 	github.com/waypointmu/gopher-lua v1.1.3-0.20261205141719-200c4347cf5c
 	github.com/waypointmu/gtfparser v0.0.22
@@ -36,7 +36,3 @@ require (
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.13.1 // indirect
 )
-
-// gmcpkg is private and not published yet: this branch builds against the checkout beside it.
-// Do not push the branch while this line is here.
-replace github.com/waypointmu/gmcpkg => ../gmcpkg

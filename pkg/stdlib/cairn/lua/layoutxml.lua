@@ -818,10 +818,12 @@ function M.parseGmcpXML(text, opts)
     return path
   end
   local out = { format = 1, kind = "gmcp" }
-  local subscribe, views, panels, routes = {}, {}, {}, {}
+  local subscribe, listen, views, panels, routes = {}, {}, {}, {}, {}
   for _, c in ipairs(root.children) do
     if c.name == "subscribe" then
       subscribe[#subscribe + 1] = attr(c, "pkg")
+    elseif c.name == "listen" then
+      listen[#listen + 1] = attr(c, "name")
     elseif c.name == "look" then
       out.look = { id = attr(c, "id") }
       if attr(c, "title") ~= "" then out.look.title = attr(c, "title") end
@@ -871,6 +873,7 @@ function M.parseGmcpXML(text, opts)
     end
   end
   if #subscribe > 0 then out.subscribe = subscribe end
+  if #listen > 0 then out.listen = listen end
   if #views > 0 then out.views = views end
   if #panels > 0 then out.panels = panels end
   if #routes > 0 then out.routes = routes end

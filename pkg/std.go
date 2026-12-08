@@ -49,10 +49,10 @@ const stdMudletVersion = "5.1.2"
 //go:embed roots/1.json
 var rootOne []byte
 
-// DefaultRepository and DefaultRoots are what the clients are built with. Nothing is published
-// yet, so there is no default repository.
+// DefaultRepository and DefaultRoots are what the clients are built with: our signed packages,
+// downloaded from the public waypointmu-packages repository.
 var (
-	DefaultRepository string
+	DefaultRepository = "https://raw.githubusercontent.com/waypointmu/waypointmu-packages/main"
 	DefaultRoots      = builtInRoots(rootOne)
 )
 
