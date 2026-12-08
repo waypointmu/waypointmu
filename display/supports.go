@@ -57,7 +57,7 @@ func (c Caps) Supports(name string, o SupportOptions) Level {
 	}
 	if after, ok := strings.CutPrefix(name, "widget."); ok {
 		w := after
-		if !widgetNames[w] && !strings.HasPrefix(w, "cmcp.") {
+		if !widgetNames[w] {
 			return None
 		}
 		switch {

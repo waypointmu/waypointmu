@@ -110,7 +110,7 @@ func (e *Elements) applyStates(el *Element, n *ui.Node) {
 	}
 }
 
-// Bind makes an element's prop follow a data source ("gmcp:...", "data:...", "var:...", "cmcp:..."
+// Bind makes an element's prop follow a data source ("gmcp:...", "data:...", "var:..."
 // or a computed "=expr"). The bound value is kept by the tree; each change raises a "change"
 // event for the element with the prop named.
 func (e *Elements) Bind(owner ui.Owner, name, prop, source string) error {

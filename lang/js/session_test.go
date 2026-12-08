@@ -42,7 +42,7 @@ func (h *jsSessHost) Feed(_ string, data []byte) error {
 
 func TestSessionAPI(t *testing.T) {
 	h := &jsSessHost{charset: "UTF-8", gt: session.NewDetector("", "")}
-	h.gt.GMCP("Cobra.Server", `{"server":"CobraMUSH"}`)
+	h.gt.MSSP("CODEBASE", "CobraMUSH v1.0.0")
 	g := newRig(t, func(o *Options) { o.Sessions = h })
 	var realm *Realm
 	g.rs.World("w").Load(perm.Principal{Kind: perm.User, ID: "p", World: "w"}, Package{Files: map[string]string{"p.js": "export function start() {}"}, Entry: "p.js"}, func(r *Realm, err error) {
@@ -66,7 +66,7 @@ func TestSessionAPI(t *testing.T) {
 		if (wpmu.session.character() !== undefined) throw new Error("character");
 		if (wpmu.session.latency() !== 1) throw new Error("latency");
 		let g = wpmu.session.gameType();
-		if (g.type !== "cobramush" || g.family !== "mush" || g.source !== "gmcp") throw new Error("gameType " + JSON.stringify(g));
+		if (g.type !== "cobramush" || g.family !== "mush" || g.source !== "mssp") throw new Error("gameType " + JSON.stringify(g));
 		wpmu.session.setGameType("evennia");
 		g = wpmu.session.gameType();
 		if (g.type !== "evennia" || g.source !== "user" || g.detected !== "cobramush") throw new Error("set " + JSON.stringify(g));

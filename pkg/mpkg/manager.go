@@ -129,7 +129,7 @@ type Options struct {
 	// LibraryChanged is called when the library or a client-wide activation changed (not one
 	// world's list: Output's notices cover those), so attached displays read it again.
 	LibraryChanged func()
-	// Extensions is the client's extensions (cmcp-0.2, wpmu-ui, ...), which it runs itself:
+	// Extensions is the client's extensions (wpmu-ui, ...), which it runs itself:
 	// /package -g -e|-d and -x switch them as /extensions does. nil: no extensions.
 	Extensions ExtHost
 	// ForceMudlet is a world's lua_force_mudlet setting (16 2.7): module names, or "all", that

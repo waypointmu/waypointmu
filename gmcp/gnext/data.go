@@ -9,12 +9,12 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/waypointmu/cmcp/sdks/go/data"
+	"github.com/waypointmu/waypointmu/gmcp/gnext/internal/mergepatch"
 )
 
 // doc is the held document of one subscribed package (SPEC.2 section 2.3.2).
 type doc struct {
-	val       any    // the merged document; immutable, as data.MergePatch returns fresh maps
+	val       any    // the merged document; immutable, as mergepatch.MergePatch returns fresh maps
 	have      bool   // a snapshot has been applied
 	last      uint64 // last applied q with integrity on
 	integrity bool   // a q has been seen on this package
@@ -79,7 +79,7 @@ func (c *Client) dataMessage(session string, s *session, pkg string, raw json.Ra
 	if hasF {
 		payload = env.F
 	}
-	val, err := data.Decode(payload)
+	val, err := mergepatch.Decode(payload)
 	if err != nil {
 		c.fail(session, fmt.Errorf("gnext: %s: %w", pkg, err))
 		return
@@ -107,7 +107,7 @@ func (c *Client) applyPlain(session string, s *session, pkg string, d *doc, full
 		c.requestResync(session, s, pkg, d)
 		return
 	}
-	c.store(session, s, pkg, d, data.MergePatch(d.val, val), d.last)
+	c.store(session, s, pkg, d, mergepatch.MergePatch(d.val, val), d.last)
 }
 
 // applyIntegrity is the rule table of SPEC.2 section 2.3.2.1 for a q-counted stream.
@@ -131,7 +131,7 @@ func (c *Client) applyIntegrity(session string, s *session, pkg string, d *doc, 
 	}
 	switch {
 	case q == d.last+1:
-		c.store(session, s, pkg, d, data.MergePatch(d.val, val), q)
+		c.store(session, s, pkg, d, mergepatch.MergePatch(d.val, val), q)
 	case q <= d.last:
 		return // duplicate or old
 	default:

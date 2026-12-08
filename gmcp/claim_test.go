@@ -73,10 +73,10 @@ func TestClaimExact(t *testing.T) {
 			t.Fatal(name, err)
 		}
 	}
-	if _, err := s.ClaimSession("w", "Cobra", h); err != nil {
+	if _, err := s.ClaimSession("w", "Feed", h); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.ClaimExact("w", "Cobra.Screen", h); err != ErrClaimed {
+	if _, err := s.ClaimExact("w", "Feed.Screen", h); err != ErrClaimed {
 		t.Fatal("under a prefix claim:", err)
 	}
 	for _, p := range []string{"Space.Power {}", "Space.Power.Group {}", "Space.Power.Other {}"} {

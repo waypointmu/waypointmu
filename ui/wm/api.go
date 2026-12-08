@@ -148,7 +148,7 @@ var APIOps = []APIOp{
 		}},
 	{Name: "set", Params: []string{"name", "props"}, FnArg: -1, Doc: "change props (names that are no prop are shared fields)",
 		Do: func(c *Call) (any, error) { return true, c.E.Set(c.Owner, c.str(0), c.obj(1)) }},
-	{Name: "bind", Params: []string{"name", "prop", "source"}, FnArg: -1, Doc: "bind a prop to a data source (gmcp:, data:, var:, cmcp: or =expr); the prop follows it and a change raises change",
+	{Name: "bind", Params: []string{"name", "prop", "source"}, FnArg: -1, Doc: "bind a prop to a data source (gmcp:, data:, var: or =expr); the prop follows it and a change raises change",
 		Do: func(c *Call) (any, error) { return true, c.E.Bind(c.Owner, c.str(0), c.str(1), c.str(2)) }},
 	{Name: "setState", Params: []string{"name", "state", "on"}, FnArg: -1, Doc: "mark an element state (hover, down, focus, selected) as holding or not; its states overrides apply while it holds",
 		Do: func(c *Call) (any, error) {

@@ -42,7 +42,7 @@ func ParseConstraint(v any) (Length, error) {
 			return Length{}, fmt.Errorf("ui: bad constraint %q", x)
 		}
 		for i := range l.Terms {
-			if l.Terms[i].Unit == "u" { // a bare number is px (Geyser), not CMCP's abstract unit
+			if l.Terms[i].Unit == "u" { // a bare number is px (Geyser), not the abstract unit
 				l.Terms[i].Unit = "px"
 			}
 		}

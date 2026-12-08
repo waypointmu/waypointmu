@@ -152,7 +152,7 @@ func StdConfig(home string, roots []gmcpkg.Object) gmcpkg.Config {
 		// TF is not a sandbox: installing one asks to run it with full access
 		Languages: []string{"lua", "js", "tf"}, Contained: []string{"lua", "js"},
 		// what a gnext target may ask for: the script API and the GNext parts the engine speaks
-		Features: []string{"gmcp", "cmcp", "ui.bind", "fetch",
+		Features: []string{"gmcp", "ui.bind", "fetch",
 			"gnext-api-1", "GNext.Cmd", "GNext.Subscribe", "GNext.Layout", "GNext.Package",
 			// linked packages (GMCP+ SPEC.3 3.2.25): gplus, mpkg/linked.go and the runtimes
 			"linked"},

@@ -29,7 +29,7 @@ var jsonKnown = map[string]bool{
 
 // jsonSettings are worlds.json keys that are per-world overrides (the same values /worldset sets):
 // bool-typed ones are stored as "on"/"off".
-var jsonSettings = map[string]bool{"soundMuted": true, "localEcho": false, "cmcp": false, "devHttp": true}
+var jsonSettings = map[string]bool{"soundMuted": true, "localEcho": false, "devHttp": true}
 
 // LoadJSON replaces nothing: it adds or updates the worlds in a worlds.json file (Put for each, so a
 // backend sees them), and sets the per-world overrides it carries. Unknown keys are kept and
@@ -258,7 +258,7 @@ func (b *Book) encodeWorld(w World) (json.RawMessage, error) {
 		o.add("gameType", w.GameType)
 	}
 	sets := b.WorldSettings(w.Name)
-	for _, k := range []string{"soundMuted", "localEcho", "cmcp", "devHttp"} {
+	for _, k := range []string{"soundMuted", "localEcho", "devHttp"} {
 		v, ok := sets[k]
 		if !ok {
 			continue

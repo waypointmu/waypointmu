@@ -221,7 +221,7 @@ func (c *Commands) Package(world, args string) {
 		if on {
 			c.activate(target, world, id, done)
 		} else {
-			c.deactivate(target, world, id, done)
+			done(c.m.Deactivate(target, id))
 		}
 		return
 	case (a.excl != "" || a.incl != "") && a.sub != "autoadd":
@@ -259,13 +259,7 @@ func (c *Commands) Package(world, args string) {
 			return
 		}
 		if c.libExtension(world, src) {
-			place := target
-			if a.global {
-				place = ""
-			} else if target == "" && !a.noAct && !needWorld() {
-				return
-			}
-			c.installExtension(world, place, src, !a.noAct, done)
+			c.installExtension(world, src, done)
 			return
 		}
 		switch {
@@ -343,7 +337,7 @@ func (c *Commands) Package(world, args string) {
 		if !needWorld() {
 			return
 		}
-		c.deactivate(target, world, id, done)
+		done(c.m.Deactivate(target, id))
 	case "reload":
 		id, ok := needPkg(0)
 		if !ok || !needWorld() {
@@ -538,10 +532,6 @@ func (c *Commands) runningVersion(world, id string) string {
 func (c *Commands) activate(world, from, id string, done Done) {
 	if IsStdID(id) {
 		done(c.m.stdEnable(world, id))
-		return
-	}
-	if e, inLib := c.m.lib.Entry(id); (!inLib || e.Kind == KindExtension) && ActivatedByUser(id) && c.extension(from, id) {
-		c.switchExtension(world, id, true, done)
 		return
 	}
 	if r, ok := c.m.Get(world, id); ok {
@@ -1198,10 +1188,6 @@ func ParseRule(s string) (*AutoAddRule, error) {
 // it adds the package to now and asks once.
 func (c *Commands) autoAdd(from, id, spec string, done Done) {
 	e, ok := c.m.lib.Entry(id)
-	if (!ok || e.Kind == KindExtension) && ActivatedByUser(id) && c.extension(from, id) {
-		c.extensionRule(from, id, spec, done)
-		return
-	}
 	if !ok {
 		done("", fmt.Errorf("no package %q in your library", id))
 		return
@@ -1537,43 +1523,7 @@ func gameTypeHint() string {
 
 // ---------------------------------------------------------------- packages that are client extensions
 
-// deactivate takes a package out of action in world; a package the user activates that is a
-// client extension (cmcp-0.2) is switched off there.
-func (c *Commands) deactivate(world, from, id string, done Done) {
-	if e, inLib := c.m.lib.Entry(id); (!inLib || e.Kind == KindExtension) && ActivatedByUser(id) && c.extension(from, id) {
-		c.switchExtension(world, id, false, done)
-		return
-	}
-	done(c.m.Deactivate(world, id))
-}
-
-// switchExtension activates (or deactivates) an extension the user activates in one world, or
-// in every world when world is "" (its "all worlds" rule); the client applies it now
-// (ExtensionSwitched: cmcp-0.2 declares CMCP to a connected world with Core.Supports.Add, or
-// withdraws it).
-func (c *Commands) switchExtension(world, id string, on bool, done Done) {
-	s := LoadExtSwitches(c.m.o.DataDir)
-	if err := s.Set(world, id, on); err != nil {
-		done("", err)
-		return
-	}
-	if c.m.o.Extensions != nil {
-		c.m.o.Extensions.ExtensionSwitched(world, id, s.Enabled(world, id))
-	}
-	c.m.libraryChanged()
-	where := "in every world (its auto-add rule is all worlds; /package -x <world> " + id + " leaves one out)"
-	if world != "" {
-		where = "in " + world
-	}
-	state := map[bool]string{true: "active", false: "off"}[on]
-	msg := fmt.Sprintf("%% %s is %s %s.", id, state, where)
-	if on && id == CmcpPackage {
-		msg += " A connected world declares CMCP now; the others when they connect."
-	}
-	done(msg, nil)
-}
-
-// libExtension reports whether name is a client extension shipped as a script library (cmcp-0.2,
+// libExtension reports whether name is a client extension shipped as a script library (such as
 // wpmu-ui): /package install fetches it through the client's library store, not the package
 // registry.
 func (c *Commands) libExtension(from, name string) bool {
@@ -1582,9 +1532,8 @@ func (c *Commands) libExtension(from, name string) bool {
 
 // installExtension installs a client extension that is a script library (asking first, with its
 // version, size and licence; an explicit install asks again even after an earlier "not now"),
-// then the libraries its manifest needs, then activates it: in world, or in every world when
-// world is "" (-g). activate false (-n) installs only.
-func (c *Commands) installExtension(from, world, id string, activate bool, done Done) {
+// then the libraries its manifest needs. Whether it runs is its switch (/extensions).
+func (c *Commands) installExtension(from, id string, done Done) {
 	l := c.m.o.Libraries
 	then := func(dir string) {
 		if err := CheckExtManifest(id, dir); err != nil {
@@ -1592,21 +1541,7 @@ func (c *Commands) installExtension(from, world, id string, activate bool, done 
 			return
 		}
 		c.installNeeds(from, id, dir, func(note string) {
-			if !activate || !ActivatedByUser(id) {
-				msg := "% " + id + " is installed."
-				if ActivatedByUser(id) {
-					msg += " /package -e " + id + " activates it in a world, -g -e in every world."
-				}
-				done(strings.TrimSpace(msg+" "+note), nil)
-				return
-			}
-			c.switchExtension(world, id, true, func(msg string, err error) {
-				if err != nil {
-					done(msg, err)
-					return
-				}
-				done(strings.TrimSpace("% "+id+" is installed. "+strings.TrimPrefix(msg, "% ")+" "+note), nil)
-			})
+			done(strings.TrimSpace("% "+id+" is installed. "+note), nil)
 		})
 	}
 	if l.Usable(id) {
@@ -1626,13 +1561,6 @@ func (c *Commands) installExtension(from, world, id string, activate bool, done 
 		con.Lines = append(con.Lines, fmt.Sprintf("%s %s, %d KiB, %s", id, mi.Release.Version, (mi.Release.Size+1023)/1024, nz(mi.Release.Licence, mi.Entry.Licence)))
 		if mi.Release.URL != "" {
 			con.Lines = append(con.Lines, "From: "+mi.Release.URL)
-		}
-		if activate && ActivatedByUser(id) {
-			w := world
-			if w == "" {
-				w = "every world"
-			}
-			con.Lines = append(con.Lines, "It is activated in "+w+" once installed.")
 		}
 		c.m.asker().Confirm(con, func(yes bool) {
 			if !yes {
@@ -1692,53 +1620,4 @@ func (c *Commands) installNeeds(from, id, dir string, next func(note string)) {
 		})
 	}
 	step(0, nil)
-}
-
-// extensionRule is /package autoadd for an extension the user activates (cmcp-0.2): its rule is
-// "all worlds" (its every-world activation on) or off (only the worlds it was added to by hand).
-func (c *Commands) extensionRule(from, id, spec string, done Done) {
-	s := LoadExtSwitches(c.m.o.DataDir)
-	text := func() string {
-		if s.GlobalOn(id) {
-			if ex := excludedOf(s, id); len(ex) > 0 {
-				return "all worlds (not " + strings.Join(ex, ", ") + ")"
-			}
-			return "all worlds"
-		}
-		return "off"
-	}
-	if strings.TrimSpace(spec) == "" {
-		done(fmt.Sprintf("%% %s's auto-add rule: %s.", id, text()), nil)
-		return
-	}
-	rule, err := ParseRule(spec)
-	if err != nil {
-		done("", err)
-		return
-	}
-	if rule != nil && !rule.All {
-		done("", fmt.Errorf("%s's rule is all worlds or off (game types are not offered for it)", id))
-		return
-	}
-	if err := s.Set("", id, rule != nil); err != nil {
-		done("", err)
-		return
-	}
-	if c.m.o.Extensions != nil {
-		c.m.o.Extensions.ExtensionSwitched("", id, rule != nil)
-	}
-	c.m.libraryChanged()
-	done(fmt.Sprintf("%% %s's auto-add rule: %s.", id, text()), nil)
-}
-
-// excludedOf lists the worlds an extension is switched off in.
-func excludedOf(s *ExtSwitches, id string) []string {
-	var out []string
-	for w, sw := range s.Worlds {
-		if on, ok := sw[id]; ok && !on {
-			out = append(out, w)
-		}
-	}
-	sort.Strings(out)
-	return out
 }

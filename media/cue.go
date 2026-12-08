@@ -5,7 +5,7 @@ package media
 import "time"
 
 // Cue is one sound request a host relays to its displays (docs/design/05-forwarding.md, "Media
-// cues"): a CMCP Sound.* request after the core checked it, or a theme sound. It is posted to the
+// cues"): a game sound the client has checked, or a theme sound. It is posted to the
 // head hub in the Cue class (never replayed, dropped when older than 2 s) and reaches only the
 // displays that play sound.
 type Cue struct {

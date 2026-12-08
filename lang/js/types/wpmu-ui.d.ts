@@ -12,7 +12,7 @@ export interface Size { w?: Length; h?: Length }
 /** Theme roles: elements use roles, never raw colours. */
 export type Role = "primary" | "secondary" | "tertiary" | "quaternary" | "accent" | "alert" | "info" | "text" | "background";
 
-/** A data source: "gmcp:Char.Vitals.hp", "data:ops.target", "var:target", "cmcp:Space.Damage.Stat:hull.cur". */
+/** A data source: "gmcp:Char.Vitals.hp", "data:ops.target", "var:target". */
 export type SourceString = string;
 export type Source = SourceString | Computed;
 
@@ -166,7 +166,7 @@ export function Band(p?: BandProps): Element;
 
 // --- data and verbs ---
 
-/** CMCP's small expression language, evaluated natively: arithmetic, comparisons, ?:, && || !,
+/** A small expression language, evaluated natively: arithmetic, comparisons, ?:, && || !,
  * string joining with +, and min max round floor ceil abs pct str upper lower len. Names resolve
  * to vars given here, then the element's own props, then the vars of its frame and ancestors. */
 export class Computed { readonly expr: string; readonly vars: Record<string, SourceString> }
@@ -323,7 +323,7 @@ export type StatesOverrides = Partial<Record<ElementState, Record<string, unknow
 
 /** wpmu.ui.el: the window model's named elements (ui/wm/api.go, api_uiel.go). */
 export namespace el {
-  /** Makes the element's prop follow a data source ("gmcp:", "data:", "var:", "cmcp:" or "=expr"). The
+  /** Makes the element's prop follow a data source ("gmcp:", "data:", "var:" or "=expr"). The
    * bound value is drawn; each change raises a "change" event for the element naming the prop. */
   function bind(name: string, prop: string, source: string): boolean;
   /** Marks a state of the element as holding (on true) or not. Its "states" overrides apply while it holds. */

@@ -42,7 +42,6 @@ type Frame struct {
 	Raw      []byte `json:"raw,omitempty"`     // exact bytes (incoming: after MCCP inflation)
 	Wire     int    `json:"wire,omitempty"`    // bytes read off the wire for this chunk when compressed
 	On       bool   `json:"on,omitempty"`      // mccp on/off
-	CMCP     bool   `json:"cmcp,omitempty"`    // GMCP Cobra.* traffic
 	Redacted bool   `json:"redacted,omitempty"`
 	Len      int    `json:"len,omitempty"` // redacted frames: the length of what was hidden
 }
@@ -187,7 +186,6 @@ func decodeSB(f *Frame, opt byte, data []byte) {
 				f.Text = strings.ToValidUTF8(body, string(utf8.RuneError))
 			}
 		}
-		f.CMCP = opt == telnet.OptGMCP && strings.HasPrefix(name, "Cobra.")
 	case telnet.OptMSDP:
 		f.Proto = "msdp"
 		m := map[string]any{}

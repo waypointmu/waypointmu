@@ -190,16 +190,9 @@ type legacyExtensions struct {
 	DevDir map[string]string          `json:"dev,omitempty"`
 }
 
-// everyWorldExtensions are the extensions the clients run once per world (world scope): their
-// switches are an every-world activation (25 1.5, built-in cmcp-0.2).
-var everyWorldExtensions = map[string]bool{"cmcp-0.2": true}
-
 // extensionPlace is where an extension's activation is kept: EveryWorld for world-scoped ones,
 // "" (global) for the rest.
 func extensionPlace(lib *Library, id string) string {
-	if everyWorldExtensions[strings.ToLower(id)] {
-		return EveryWorld
-	}
 	if e, ok := lib.Entry(id); ok && e.Kind != KindExtension && e.Kind != KindLib && e.Scope == ScopeWorld {
 		return EveryWorld
 	}

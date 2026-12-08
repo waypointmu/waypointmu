@@ -587,9 +587,9 @@ func TestListenedNamesAreInCoreSupports(t *testing.T) {
 		t.Fatal(got)
 	}
 	// a name something else asks for is not withdrawn with the listener
-	_ = r.g.AddSupportsAs("s1", "other", "Cobra 2")
+	_ = r.g.AddSupportsAs("s1", "other", "Extra 2")
 	r.take("Core.Supports.")
-	set("Cobra.*")
+	set("Extra.*")
 	set()
 	if got := r.take("Core.Supports."); len(got) != 0 {
 		t.Fatalf("sent %q", got)

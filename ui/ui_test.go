@@ -29,7 +29,7 @@ func TestParseLength(t *testing.T) {
 		{in: "100%-20px", cells: 97.5},
 		{in: "50%+2c", cells: 52},
 		{in: "-10c", cells: -10, fromEnd: true},
-		{in: "16", cells: 2}, // CMCP abstract units: 8 per cell wide
+		{in: "16", cells: 2}, // abstract units: 8 per cell wide
 		{in: "12q", bad: true},
 		{in: "%", bad: true},
 		{in: "0fr", bad: true},
@@ -286,14 +286,14 @@ func TestBindings(t *testing.T) {
 	var updates []Update
 	tr.Subscribe(func(u Update) { updates = append(updates, u) })
 	tree, err := tr.Mount("pkg:a", "s1", Surface{Kind: "panel"}, &Node{ID: "g", Widget: "gauge",
-		Bind: map[string]string{"value": "@cmcp.Space.Damage.Stat:hull.cur", "max": "@cmcp.Space.Damage.Stat:hull.max"}})
+		Bind: map[string]string{"value": "@feed.Space.Damage.Stat:hull.cur", "max": "@feed.Space.Damage.Stat:hull.max"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	hull := func(cur, mx float64) Value {
 		return map[string]Value{"Space.Damage.Stat": map[string]Value{"hull": map[string]Value{"cur": cur, "max": mx}}}
 	}
-	if err := tr.SetData("ext:cmcp-0.2", "s1", "cmcp", hull(40, 100)); err != nil {
+	if err := tr.SetData("ext:feed", "s1", "feed", hull(40, 100)); err != nil {
 		t.Fatal(err)
 	}
 	g := tr.Snapshot("s1").Trees[0].Root
@@ -301,27 +301,27 @@ func TestBindings(t *testing.T) {
 		t.Fatalf("bound props %v", g.Props)
 	}
 	n0 := len(updates)
-	if err := tr.SetData("ext:cmcp-0.2", "s1", "cmcp", hull(40, 100)); err != nil {
+	if err := tr.SetData("ext:feed", "s1", "feed", hull(40, 100)); err != nil {
 		t.Fatal(err)
 	}
 	if len(updates) != n0 {
 		t.Fatal("unchanged data produced an update")
 	}
-	if err := tr.SetData("ext:cmcp-0.2", "s1", "cmcp", hull(35, 100)); err != nil {
+	if err := tr.SetData("ext:feed", "s1", "feed", hull(35, 100)); err != nil {
 		t.Fatal(err)
 	}
 	last := updates[len(updates)-1]
 	if len(last.Patches) != 1 || last.Patches[0].Prop != "value" || last.Patches[0].Value != 35.0 {
 		t.Fatalf("want one set_prop of value=35, got %+v", last.Patches)
 	}
-	if err := tr.SetData("pkg:evil", "s1", "cmcp", hull(1, 1)); !errors.Is(err, ErrNotOwner) {
+	if err := tr.SetData("pkg:evil", "s1", "feed", hull(1, 1)); !errors.Is(err, ErrNotOwner) {
 		t.Fatalf("another owner wrote the root: %v", err)
 	}
 	// Data for another session leaves this tree alone; missing data removes the prop.
-	if err := tr.SetData("ext:cmcp-0.2", "s2", "cmcp", hull(1, 1)); err != nil {
+	if err := tr.SetData("ext:feed", "s2", "feed", hull(1, 1)); err != nil {
 		t.Fatal(err)
 	}
-	if err := tr.SetData("ext:cmcp-0.2", "s1", "cmcp", map[string]Value{}); err != nil {
+	if err := tr.SetData("ext:feed", "s1", "feed", map[string]Value{}); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := tr.Snapshot("s1").Trees[0].Root.Props["value"]; ok {
@@ -349,9 +349,6 @@ func TestValidationAndAtomicApply(t *testing.T) {
 		if _, err := tr.Mount("u", "s", Surface{Kind: "screen"}, b); err == nil {
 			t.Errorf("case %d accepted", i)
 		}
-	}
-	if _, err := tr.Mount("u", "s", Surface{Kind: "screen"}, &Node{ID: "r", Widget: "cmcp.radar", Props: map[string]Value{"range": 5}}); err != nil {
-		t.Fatalf("cmcp domain widget refused: %v", err)
 	}
 	tree, _ := tr.Mount("u", "s", Surface{Kind: "screen"}, vitals())
 	before := jsonOf(t, tr.Snapshot("s"))

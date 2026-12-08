@@ -79,7 +79,7 @@ func TestRemoteGUIHeadFollowsTheModel(t *testing.T) {
 	var mountErr error
 	e.on(func() {
 		trees.Subscribe(func(u ui.Update) { e.hub.Post(head.Message{Class: head.Entry, Payload: u, Size: 256}) })
-		treeID, mountErr = trees.Mount("cmcp-0.2", "world", ui.Surface{Kind: "screen"}, &ui.Node{ID: "root", Widget: "box",
+		treeID, mountErr = trees.Mount("tool-ext", "world", ui.Surface{Kind: "screen"}, &ui.Node{ID: "root", Widget: "box",
 			Children: []*ui.Node{{ID: "hp", Widget: "text", Props: map[string]ui.Value{"value": 10.0}}}})
 		e.mu.Lock()
 		e.snap = trees.Snapshot("")

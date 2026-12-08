@@ -106,7 +106,7 @@ func TestDecoders(t *testing.T) {
 		sb(telnet.OptTType, 1),
 		sb(telnet.OptCharset, append([]byte{1}, " UTF-8 ISO-8859-1"...)...),
 		sb(200, []byte("Room.Num 1234")...),
-		sb(telnet.OptGMCP, []byte(`Cobra.Hello {"v":2}`)...),
+		sb(telnet.OptGMCP, []byte(`Feed.Hello {"v":2}`)...),
 		sb(telnet.OptGMCP, []byte(`Core.Ping`)...),
 		{telnet.IAC, telnet.WILL, 123},
 	}, nil)
@@ -129,7 +129,7 @@ func TestDecoders(t *testing.T) {
 	if fs[4].Proto != "atcp" || fs[4].Name != "Room.Num" || fs[4].Text != "1234" {
 		t.Fatalf("atcp %+v", fs[4])
 	}
-	if !fs[5].CMCP || fs[6].Name != "Core.Ping" || fs[6].Value != nil {
+	if fs[6].Name != "Core.Ping" || fs[6].Value != nil {
 		t.Fatalf("gmcp %+v %+v", fs[5], fs[6])
 	}
 	if fs[7].OptName != "OPT-123" {

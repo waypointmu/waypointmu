@@ -23,7 +23,7 @@ type Length struct {
 // Term is one summand of a Length.
 type Term struct {
 	Val  float64
-	Unit string // "c", "px", "%", "u" (CMCP abstract unit)
+	Unit string // "c", "px", "%", "u" (abstract unit)
 }
 
 // IsZero reports an empty length (unset).
@@ -98,28 +98,6 @@ type Metrics struct{ CellW, CellH float64 }
 // Nominal is the default cell size.
 var Nominal = Metrics{CellW: 8, CellH: 16}
 
-// NaturalSize, when set by a terminal renderer, gives the content size in cells of a leaf widget
-// it draws (ok false: unknown, the leaf shares the free space). Solve uses it for the "tui" front
-// only, for leaves with no size and no weight; front/tui sets it for CMCP's widgets.
-var NaturalSize func(n *Node) (w, h int, ok bool)
-
-// natural sets *size to n's natural size along the main axis when the front end knows it.
-func (s *solver) natural(n *Node, row bool, size *float64) bool {
-	if s.front != "tui" || NaturalSize == nil {
-		return false
-	}
-	w, h, ok := NaturalSize(n)
-	if !ok {
-		return false
-	}
-	if row {
-		*size = float64(w)
-	} else {
-		*size = float64(h)
-	}
-	return true
-}
-
 func (m Metrics) norm() Metrics {
 	if m.CellW <= 0 {
 		m.CellW = Nominal.CellW
@@ -132,7 +110,7 @@ func (m Metrics) norm() Metrics {
 
 // cells evaluates the fixed and percentage terms in fractional cells along one axis.
 // parent is the parent's content size in cells; cellPx the pixel size of a cell on that
-// axis; abstract how many CMCP abstract units make a cell (8 wide, 16 tall).
+// axis; abstract how many abstract units make a cell (8 wide, 16 tall).
 func (l Length) cells(parent, cellPx, abstract float64) float64 {
 	var c float64
 	for _, t := range l.Terms {
@@ -298,7 +276,7 @@ func (s *solver) place(n *Node, x, y, w, h float64) error {
 			return err
 		}
 		if !ok && row {
-			// Minimums do not fit in a row: stack into a column (CMCP 6.13).
+			// Minimums do not fit in a row: stack into a column.
 			flags.Reflowed = true
 			ok, err = s.flow(kids, false, l, cx, cy, cw, ch)
 			if err != nil {
@@ -447,10 +425,6 @@ func (s *solver) flow(kids []*Node, row bool, pl Layout, x, y, w, h float64) (bo
 		switch {
 		case sl.Fr > 0:
 			it.fr = sl.Fr
-		case (sl.IsZero() || sl.Auto) && cl.Weight == 0 && len(c.Children) == 0 && s.natural(c, row, &it.size):
-			// a leaf the front end knows the content size of (NaturalSize) takes that size
-			it.size = math.Min(math.Max(it.size, it.min), it.max)
-			it.fixed = true
 		case sl.IsZero() || sl.Auto:
 			it.fr = 1 // auto and unset share the free space (content size is a front-end matter)
 			if cl.Weight > 0 {

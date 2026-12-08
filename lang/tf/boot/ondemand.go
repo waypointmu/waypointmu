@@ -3,9 +3,8 @@
 package boot
 
 // ondemand.go: libraries fetched when a feature first needs them (pkg.Need.OnDemand; ruling R6,
-// docs/design/16 2.6 and 25 4.4). Start-up offers only the start needs (tf-lib, cairn-tf); the CMCP
-// 0.2 presentation is offered when a game first offers CMCP 0.2, the JS UI library when JavaScript
-// first runs, Mudlet's Lua library when a Mudlet package chooses it (pkg/mpkg). Every download is
+// docs/design/16 2.6 and 25 4.4). Start-up offers only the start needs (tf-lib, cairn-tf); the JS UI
+// library is offered when JavaScript first runs, Mudlet's Lua library when a Mudlet package chooses it (pkg/mpkg). Every download is
 // still verified (signature and sha256, pkg.Libs) and installed only with the person's consent.
 //
 // Without a person (headless, no terminal) nothing is asked and nothing on demand is downloaded:
@@ -40,7 +39,7 @@ func (b *Boot) Usable(id string) bool { return b.state(id) == "ok" }
 func (b *Boot) Interactive() bool { return b.cfg.Interactive }
 
 // Offer asks for one library a feature needs now, why being the feature's reason in a sentence
-// ("Valhalla offers CMCP 0.2 screens, which need the cmcp-0.2 library."). It is meant for
+// ("The package needs the wpmu-ui library."). It is meant for
 // on-demand libraries but works for any need. done runs on the engine loop with one of the Offer
 // results; concurrent offers of one library share one question. A "no" is recorded in the ledger
 // (the ledger is shared by both clients), so the feature is not asked about again until

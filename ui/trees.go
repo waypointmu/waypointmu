@@ -38,7 +38,7 @@ type EventSink interface {
 	Callback(owner Owner, e Event)
 }
 
-// CommandRunner runs an action's command as if the player typed it (CMCP's rule).
+// CommandRunner runs an action's command as if the player typed it.
 type CommandRunner interface {
 	RunCommand(session string, owner Owner, command string, args map[string]Value)
 }
@@ -68,7 +68,6 @@ type Trees struct {
 	subs       map[int]func(Update)
 	subN       int
 	exprs      map[string]*Expr              // parsed computed bindings, by source
-	cmcpExprs  map[string]*CMCPExpr          // parsed CMCP-dialect bindings ("=cmcp:..."), by source
 	wsHandlers map[string]func(Event)        // HandleWorkspace
 	handlers   map[string]func(Owner, Event) // callback id prefix -> the model that handles it
 }
@@ -257,7 +256,7 @@ func (t *Trees) Bind(tree string, node NodeID, prop, path string) error {
 	return t.Apply(tree, []Patch{{Op: OpBind, Node: node, Prop: prop, Value: path}})
 }
 
-// SetData publishes a data root ("gmcp", "cmcp", ...) for a session. The first owner to set a
+// SetData publishes a data root ("gmcp", ...) for a session. The first owner to set a
 // root owns it; others get ErrNotOwner. Every bound prop under that root is re-evaluated,
 // with no script call, and changed values go out as set_prop patches.
 func (t *Trees) SetData(owner Owner, session, root string, v Value) error {
@@ -335,18 +334,6 @@ func (t *Trees) rebind(ts *TreeSnapshot, root string) []Patch {
 		for _, prop := range sortedBinds(n) {
 			src := n.Bind[prop]
 			if !strings.HasPrefix(src, "=") {
-				continue
-			}
-			if c, ok := strings.CutPrefix(src, "="+CMCPDialect); ok {
-				e, err := t.cmcpExpr(c)
-				if err != nil {
-					continue
-				}
-				look := t.scope(ts.Session, n, anc)
-				set(n, prop, e.Eval(CMCPEnv{
-					Ref:   func(pkg string) Value { return t.evalPath(ts.Session, Path{Root: "cmcp", Keys: []string{pkg}}) },
-					Local: func(name string) (Value, bool) { return look("$" + name) },
-				}))
 				continue
 			}
 			e, err := t.expr(src[1:])
@@ -441,48 +428,8 @@ func (t *Trees) scope(session string, n *Node, anc []*Node) func(string) (Value,
 	}
 }
 
-// cmcpExpr parses (and caches) a binding in CMCP's expression language.
-func (t *Trees) cmcpExpr(src string) (*CMCPExpr, error) {
-	if e, ok := t.cmcpExprs[src]; ok {
-		return e, nil
-	}
-	e, err := ParseCMCPExpr(src)
-	if err != nil {
-		return nil, err
-	}
-	if t.cmcpExprs == nil {
-		t.cmcpExprs = map[string]*CMCPExpr{}
-	}
-	t.cmcpExprs[src] = e
-	return e, nil
-}
-
-// CMCPDialect marks a computed binding written in CMCP's expression language: "=cmcp:<expr>".
-const CMCPDialect = "cmcp:"
-
-// EvalCMCP evaluates a CMCP expression for a session: refs read its "cmcp" data root and locals
-// come from locals. The cmcp-0.2 extension uses it for action arguments ("=$value.team").
-func (t *Trees) EvalCMCP(session, src string, locals map[string]Value) (Value, error) {
-	e, err := t.cmcpExpr(src)
-	if err != nil {
-		return nil, err
-	}
-	return e.Eval(CMCPEnv{
-		Ref: func(pkg string) Value { return t.evalPath(session, Path{Root: "cmcp", Keys: []string{pkg}}) },
-		Local: func(name string) (Value, bool) {
-			v, ok := locals[name]
-			return v, ok
-		},
-	}), nil
-}
-
-// checkBinding validates a binding: a data path, or "=" and an expression ("=cmcp:" and a CMCP
-// expression).
+// checkBinding validates a binding: a data path, or "=" and an expression.
 func checkBinding(s string) error {
-	if e, ok := strings.CutPrefix(s, "="+CMCPDialect); ok {
-		_, err := ParseCMCPExpr(e)
-		return err
-	}
 	if e, ok := strings.CutPrefix(s, "="); ok {
 		_, err := ParseExpr(e)
 		return err

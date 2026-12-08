@@ -123,9 +123,6 @@ func Matches(f Frame, filter string) bool {
 		return true
 	}
 	hay := strings.ToLower(f.Dir + " " + f.Kind + " " + f.Proto + " " + f.Session + " " + Summary(f))
-	if f.CMCP {
-		hay += " cmcp"
-	}
 	for _, w := range strings.Fields(strings.ToLower(filter)) {
 		if neg, ok := strings.CutPrefix(w, "-"); ok && neg != "" {
 			if strings.Contains(hay, neg) {

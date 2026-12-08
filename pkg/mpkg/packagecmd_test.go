@@ -322,7 +322,7 @@ func TestPackageClientWide(t *testing.T) {
 // extHost is a client's extensions.
 type extHost struct{ switched []string }
 
-func (e *extHost) Extensions(string) []ExtInfo          { return []ExtInfo{{ID: "cmcp-0.2", Global: true}} }
+func (e *extHost) Extensions(string) []ExtInfo          { return []ExtInfo{{ID: "map-ext", Global: true}} }
 func (e *extHost) ReloadExtension(string, string) error { return nil }
 func (e *extHost) ExtensionSwitched(w, id string, on bool) {
 	e.switched = append(e.switched, w+"/"+id+map[bool]string{true: "+", false: "-"}[on])
@@ -332,19 +332,19 @@ func TestPackageClientExtensions(t *testing.T) {
 	r := newCmdRig(t, "W", "Dune")
 	h := &extHost{}
 	r.m.o.Extensions = h
-	if out := r.run("W", "-g -d cmcp-0.2"); !strings.Contains(out, "off client-wide") {
+	if out := r.run("W", "-g -d map-ext"); !strings.Contains(out, "off client-wide") {
 		t.Fatalf("off: %s", out)
 	}
-	if LoadExtSwitches(r.m.o.DataDir).GlobalOn("cmcp-0.2") {
+	if LoadExtSwitches(r.m.o.DataDir).GlobalOn("map-ext") {
 		t.Error("still on")
 	}
-	r.run("W", "-g -e cmcp-0.2")
-	r.run("W", "-g -x Dune cmcp-0.2")
+	r.run("W", "-g -e map-ext")
+	r.run("W", "-g -x Dune map-ext")
 	s := LoadExtSwitches(r.m.o.DataDir)
-	if !s.GlobalOn("cmcp-0.2") || s.Enabled("Dune", "cmcp-0.2") || !s.Enabled("W", "cmcp-0.2") {
+	if !s.GlobalOn("map-ext") || s.Enabled("Dune", "map-ext") || !s.Enabled("W", "map-ext") {
 		t.Errorf("switches: %+v", s)
 	}
-	if strings.Join(h.switched, ",") != "/cmcp-0.2-,/cmcp-0.2+,Dune/cmcp-0.2-" {
+	if strings.Join(h.switched, ",") != "/map-ext-,/map-ext+,Dune/map-ext-" {
 		t.Errorf("switched: %v", h.switched)
 	}
 }

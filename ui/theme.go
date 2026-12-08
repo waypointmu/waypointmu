@@ -8,7 +8,7 @@ import (
 )
 
 // TokenNames are the theme tokens (docs/design/04-widget-display-standard.md section 4):
-// CMCP's set plus the additions. A node's style may override any of them for its subtree.
+// The base set plus the additions. A node's style may override any of them for its subtree.
 var TokenNames = []string{
 	"color.bg", "color.panel", "color.text", "color.dim", "color.accent", "color.accent2",
 	"color.ok", "color.warn", "color.alert", "color.border", "color.focus", "color.link", "color.selection",

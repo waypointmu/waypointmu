@@ -90,9 +90,8 @@ func (s *State) RemoveSupports(session string, entries ...string) error {
 	return s.RemoveSupportsAs(session, "", entries...)
 }
 
-// AddSupportsAs adds entries for one session held by owner. The built-in cmcp-0.2 extension calls
-// AddSupportsAs(session, "cmcp-0.2", "Cobra 2") while it is enabled for that world, and
-// RemoveSupportsAs when it is switched off, so the game sees the gate only then.
+// AddSupportsAs adds entries for one session held by owner: a feature holds its entry while it is
+// on for that world and calls RemoveSupportsAs when it is switched off, so the game sees it only then.
 // When GMCP is on, entries new to the session are sent as one Core.Supports.Add.
 func (s *State) AddSupportsAs(session, owner string, entries ...string) error {
 	x := s.sess(session)

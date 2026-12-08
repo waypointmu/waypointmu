@@ -13,7 +13,7 @@ The engine's GMCP layer (docs/design/03-go-client-api.md, "gmcp"): loop-owned, n
 - `Send` / `SendRaw`: outgoing messages through the `Sender`.
 - Core.Supports: `RegisterSupports(owner, ...)` for entries every session advertises, `AddSupportsAs(session,
   owner, ...)` per session. An entry is advertised while any owner holds it; changes after `Enable` go out
-  as Core.Supports.Add / Remove. The built-in cmcp-0.2 extension holds `"Cobra 2"` per world while enabled.
+  as Core.Supports.Add / Remove.
 - `Claim(prefix, h)`: one handler per namespace (`Cobra`, `Client.GUI`, `Client.Media`), called after the
   update and before the events; claims cannot overlap. `Covers(prefix, pkg)` is also the matching rule for
   the `gmcp:<package>` permission.
@@ -29,5 +29,5 @@ reverse) replaces, where Lua would mix keys. No sample package relies on that.
   re-sending. `DefaultSupports` and `CobraGate` live here.
 - The event bus implements `Emitter`; `lang/lua` exposes the tree as the global `gmcp`, `wpmu.gmcp.*` and
   `sendGMCP`; `lang/js` exposes `wpmu.gmcp.*`; permission checks (`gmcp:<package>`, `gmcp:supports`) in `perm`.
-- `pkg` claims `Client.GUI`, `media` claims `Client.Media`, the cmcp-0.2 extension subscribes to `gmcp.Cobra`.
+- `pkg` claims `Client.GUI`, `media` claims `Client.Media`.
 - MSDP and ATCP into the same tree style (Mudlet keeps an `msdp` table the same way).

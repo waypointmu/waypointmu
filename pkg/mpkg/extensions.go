@@ -15,7 +15,7 @@ import (
 	"github.com/waypointmu/waypointmu/pkg"
 )
 
-// Client extensions (cmcp-0.2, wpmu-ui and any extension in the library folders) are switched on
+// Client extensions (wpmu-ui and any extension in the library folders) are switched on
 // or off globally and per world, and may be loaded from a development folder instead of the
 // installed copy. The switches live in <data>/extensions.json, shared by both clients; the
 // clients start and stop the extensions themselves (ExtHost).
@@ -35,7 +35,7 @@ type ExtInfo struct {
 	Enabled     bool     `json:"enabled"` // in that world (its override, else the global switch)
 	Global      bool     `json:"global"`  // the global switch
 	Override    *bool    `json:"override,omitempty"`
-	Note        string   `json:"note,omitempty"` // e.g. "CMCP is off in this world"
+	Note        string   `json:"note,omitempty"` // something to say about its state in that world
 }
 
 // ExtHost is a client's side of the extensions.
@@ -49,7 +49,7 @@ type ExtHost interface {
 
 // ExtSwitches are the on/off switches and development folders. Since the library (docs/design/25
 // 1.5) they are stored as activations (activations.json: a global activation per extension, an
-// every-world one for world-scoped built-ins such as cmcp-0.2, a world's "off" as an exclusion and
+// every-world one for world-scoped ones, a world's "off" as an exclusion and
 // a world's "on" over a global "off" as an inclusion) and development folders as linked library
 // entries; the maps below are the same view of them as before, and extensions.json is migrated
 // once (MigrateExtensions).
@@ -130,7 +130,7 @@ func (s *ExtSwitches) save(id string) error {
 }
 
 // Enabled reports whether an extension runs in a world: the world's override, else the global
-// switch, else on (off for a package the user activates, such as cmcp-0.2: cmcppkg.go).
+// switch, else on.
 func (s *ExtSwitches) Enabled(world, id string) bool {
 	if w, ok := s.Worlds[SafeWorld(world)]; ok && world != "" {
 		if v, ok := w[id]; ok {
@@ -140,13 +140,12 @@ func (s *ExtSwitches) Enabled(world, id string) bool {
 	return s.GlobalOn(id)
 }
 
-// GlobalOn is the global switch (on unless turned off; off until activated for a package the
-// user activates, ActivatedByUser).
+// GlobalOn is the global switch (on unless turned off).
 func (s *ExtSwitches) GlobalOn(id string) bool {
 	if v, ok := s.Global[id]; ok {
 		return v
 	}
-	return !ActivatedByUser(id)
+	return true
 }
 
 // Override is a world's own switch, nil when it follows the global one.
@@ -312,9 +311,6 @@ func ExtensionsCommand(s *ExtSwitches, h ExtHost, world, args string, out func(s
 			word = "on"
 		}
 		msg := fmt.Sprintf("%% %s is %s %s.", id, word, where)
-		if id == "cmcp-0.2" && !on {
-			msg += " No CMCP screen there until it is on again."
-		}
 		out(msg)
 	case "default":
 		if !need(2) || world == "" {

@@ -81,8 +81,8 @@ func makeLegacy(t *testing.T) *legacy {
 	l.devDir = filepath.Join(tmp, "wpmu-ui-dev")
 	_ = os.MkdirAll(l.devDir, 0o755)
 	ext, _ := json.Marshal(map[string]any{
-		"global": map[string]bool{"notes-ext": false, "cmcp-0.2": true},
-		"worlds": map[string]map[string]bool{"dune": {"cmcp-0.2": false}, "achaea": {"notes-ext": true, "wpmu-ui": false}},
+		"global": map[string]bool{"notes-ext": false, "map-ext": true},
+		"worlds": map[string]map[string]bool{"dune": {"map-ext": false}, "achaea": {"notes-ext": true, "wpmu-ui": false}},
 		"dev":    map[string]string{"wpmu-ui": l.devDir},
 	})
 	writeFile(t, filepath.Join(l.data, "extensions.json"), string(ext))
@@ -284,7 +284,7 @@ func TestMigrateExtensions(t *testing.T) {
 	checks := []struct {
 		world, id string
 		want      bool
-	}{{"Dune", "cmcp-0.2", false}, {"Achaea", "cmcp-0.2", true}, {"", "cmcp-0.2", true}, {"Achaea", "notes-ext", true},
+	}{{"Dune", "map-ext", false}, {"Achaea", "map-ext", true}, {"", "map-ext", true}, {"Achaea", "notes-ext", true},
 		{"Other", "notes-ext", false}, {"", "notes-ext", false}, {"Achaea", "wpmu-ui", false}, {"Dune", "wpmu-ui", true}, {"Dune", "never-seen", true}}
 	for _, c := range checks {
 		if got := s.Enabled(c.world, c.id); got != c.want {
@@ -294,12 +294,12 @@ func TestMigrateExtensions(t *testing.T) {
 	if o := s.Override("Achaea", "notes-ext"); o == nil || !*o {
 		t.Errorf("override: %v", o)
 	}
-	if s.GlobalOn("notes-ext") || !s.GlobalOn("cmcp-0.2") || s.Dev("wpmu-ui") != l.devDir {
-		t.Errorf("global/dev: %v %v %q", s.GlobalOn("notes-ext"), s.GlobalOn("cmcp-0.2"), s.Dev("wpmu-ui"))
+	if s.GlobalOn("notes-ext") || !s.GlobalOn("map-ext") || s.Dev("wpmu-ui") != l.devDir {
+		t.Errorf("global/dev: %v %v %q", s.GlobalOn("notes-ext"), s.GlobalOn("map-ext"), s.Dev("wpmu-ui"))
 	}
 	acts := OpenActivations(l.data)
-	if a, ok := acts.Get(EveryWorld, "cmcp-0.2"); !ok || a.State != StateActive || !hasKey(a.Excluded, "dune") {
-		t.Errorf("cmcp-0.2: %+v", a)
+	if a, ok := acts.Get("", "map-ext"); !ok || a.State != StateActive || !hasKey(a.Excluded, "dune") {
+		t.Errorf("map-ext: %+v", a)
 	}
 	if a, ok := acts.Get("", "notes-ext"); !ok || a.State != StateInactive || !hasKey(a.Included, "achaea") {
 		t.Errorf("notes-ext: %+v", a)
@@ -308,7 +308,7 @@ func TestMigrateExtensions(t *testing.T) {
 		t.Errorf("dev folder: %+v", e)
 	}
 	// changes round-trip through activations.json
-	if err := s.Set("Achaea", "cmcp-0.2", false); err != nil {
+	if err := s.Set("Achaea", "map-ext", false); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Set("", "notes-ext", true); err != nil {
@@ -321,8 +321,8 @@ func TestMigrateExtensions(t *testing.T) {
 		t.Fatal(err)
 	}
 	s2 := LoadExtSwitches(l.data)
-	if s2.Enabled("Achaea", "cmcp-0.2") || !s2.Enabled("Other", "notes-ext") || s2.Override("Achaea", "notes-ext") != nil || s2.Dev("wpmu-ui") != "" {
-		t.Errorf("round trip: %v %v %v %q", s2.Enabled("Achaea", "cmcp-0.2"), s2.Enabled("Other", "notes-ext"), s2.Override("Achaea", "notes-ext"), s2.Dev("wpmu-ui"))
+	if s2.Enabled("Achaea", "map-ext") || !s2.Enabled("Other", "notes-ext") || s2.Override("Achaea", "notes-ext") != nil || s2.Dev("wpmu-ui") != "" {
+		t.Errorf("round trip: %v %v %v %q", s2.Enabled("Achaea", "map-ext"), s2.Enabled("Other", "notes-ext"), s2.Override("Achaea", "notes-ext"), s2.Dev("wpmu-ui"))
 	}
 	if _, ok := OpenLibrary(l.data).Entry("wpmu-ui"); ok {
 		t.Error("dev entry left in the library")
@@ -335,11 +335,10 @@ func TestMigrateExtensions(t *testing.T) {
 	if a, ok := OpenActivations(l.data).Get("", "theme"); !ok || a.State != StateActive {
 		t.Errorf("theme: %+v", a)
 	}
-	// a fresh data folder: no file, nothing migrated; extensions on, except cmcp-0.2, a package
-	// the user activates (25 4.5)
+	// a fresh data folder: no file, nothing migrated; extensions on
 	fresh := t.TempDir()
-	if s := LoadExtSwitches(fresh); !s.Enabled("W", "wpmu-ui") || s.Enabled("W", "cmcp-0.2") {
-		t.Errorf("fresh: wpmu-ui %v, cmcp-0.2 %v", s.Enabled("W", "wpmu-ui"), s.Enabled("W", "cmcp-0.2"))
+	if s := LoadExtSwitches(fresh); !s.Enabled("W", "wpmu-ui") || !s.Enabled("W", "map-ext") {
+		t.Errorf("fresh: wpmu-ui %v, map-ext %v", s.Enabled("W", "wpmu-ui"), s.Enabled("W", "map-ext"))
 	}
 	if _, err := os.Stat(filepath.Join(fresh, "packages", "activations.json")); !os.IsNotExist(err) {
 		t.Error("fresh: activations.json written without a change")
