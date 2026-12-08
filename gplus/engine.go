@@ -286,7 +286,7 @@ func (e *Engine) keep(w *World, name string) error {
 	}
 	w.choices, e.choices[key] = c, c
 	w.touch()
-	if c.chose() {
+	if c.chose() || object(c.doc, keysMember) != nil {
 		if err := c.Save(); err != nil {
 			return err
 		}
