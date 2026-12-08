@@ -25,6 +25,8 @@ import (
 	"github.com/waypointmu/waypointmu/perm"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
 	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui/wm"
 )
 
 type host struct{ logs []string }
@@ -123,6 +125,14 @@ func opened(t *testing.T, b []byte, err error) ([]byte, string) {
 	return b, p.SHA
 }
 
+// noJS takes a JavaScript package and runs nothing: the client has the language, and the tests
+// that run such a package load it in the headless engine.
+type noJS struct{ mpkg.Target }
+
+func (noJS) LoadWPK(mpkg.Record, []byte) error { return nil }
+func (noJS) Unload(mpkg.Record, bool)          {}
+func (noJS) Owned(string) map[string]int       { return nil }
+
 type rig struct {
 	g      *gmcp.State
 	gn     *gnext.Client
@@ -137,19 +147,31 @@ type rig struct {
 
 func newRig(t *testing.T, yes bool, policy perm.PushPolicy) *rig {
 	t.Helper()
-	r := &rig{game: &game{}, asker: &asker{yes: yes}, lua: &host{}, data: t.TempDir()}
+	return newRigIn(t, t.TempDir(), yes, policy)
+}
+
+// newRigIn is newRig over a data folder that is set up already.
+func newRigIn(t *testing.T, data string, yes bool, policy perm.PushPolicy) *rig {
+	t.Helper()
+	r := &rig{game: &game{}, asker: &asker{yes: yes}, lua: &host{}, data: data}
 	r.g = gmcp.New(gmcp.Options{Client: "test", Version: "0", Sender: r.game})
 	caps := gplus.Caps{Client: "test", Classes: []string{"cell"}, Colour: "truecolor", Cols: 100}
 	r.gn = gnext.New(r.g, gplus.GNextOptions(caps, gnext.Options{}))
 	var rt *lua.Runtime
 	pm := mpkg.NewManager(mpkg.Options{DataDir: r.data, Asker: r.asker,
-		Target: func(string) mpkg.Target { return mudlet.TargetFor(rt) }})
+		Target: func(string) mpkg.Target { return mudlet.TargetFor(rt) },
+		JS:     func(string) mpkg.Target { return noJS{} }})
 	r.pm = pm
 	r.client = gplus.NewClient(gplus.ClientOptions{Engine: gplus.Options{Caps: caps, DataDir: r.data}, GNext: r.gn, GMCP: r.g,
 		Packages: pm, Policy: func(string) perm.PushPolicy { return policy },
 		Show: func(_, text string) { r.shown = append(r.shown, text) }})
 	rt = lua.New(r.lua, lua.Options{GNext: &lua.GNextBinding{Client: r.gn, Session: r.client.SessionOf}})
 	t.Cleanup(rt.Close)
+	windows, err := wm.New(wm.Options{Trees: ui.NewTrees(ui.Options{}), Session: "w"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rt.SetWM(func(string) *wm.WM { return windows })
 	if _, err := r.client.Attach("s1", "w", "mud.example.org", 4000); err != nil {
 		t.Fatal(err)
 	}

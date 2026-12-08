@@ -17,6 +17,7 @@ import (
 	"strings"
 
 	"github.com/waypointmu/gmcpkg"
+	"github.com/waypointmu/waypointmu/pkg/stdlib"
 )
 
 // StdPlatformVersion is the engine's version as the standard's targets see it. It must be a
@@ -156,7 +157,9 @@ func StdConfig(home string, roots []gmcpkg.Object) gmcpkg.Config {
 			// linked packages (GMCP+ SPEC.3 3.2.25): gplus, mpkg/linked.go and the runtimes
 			"linked"},
 		// the host interfaces a library may bind to: cairn-js is built for cairn ABI 18
-		ABI:          map[string]int{"cairn": 18},
+		ABI: map[string]int{"cairn": 18},
+		// cairn is part of the client: a requirement it meets downloads nothing
+		BuiltIn:      stdlib.Provides(),
 		Capabilities: map[string]string{"protocol:gmcp-plus": "1"},
 		Layers:       map[string]string{"mudlet": stdMudletVersion},
 		Permissions:  stdPermissions(),

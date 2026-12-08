@@ -24,6 +24,7 @@ import (
 	"github.com/waypointmu/waypointmu/head"
 	"github.com/waypointmu/waypointmu/perm"
 	"github.com/waypointmu/waypointmu/pkg/itemtree"
+	"github.com/waypointmu/waypointmu/pkg/stdlib"
 	"github.com/waypointmu/waypointmu/store"
 	"github.com/waypointmu/waypointmu/trigger"
 	"github.com/waypointmu/waypointmu/ui"
@@ -366,6 +367,10 @@ type Package struct {
 // by its name only, and a library its own files only.
 const LibRoot = "_lib/"
 
+// cairnModule is the client's own cairn (pkg/stdlib), what `import ... from "cairn"` gets unless
+// the package was given a library of that name.
+const cairnModule = "<cairn>"
+
 // MaxPackageSource caps the sources ReadPackage reads (09: 16 MiB unpacked).
 const MaxPackageSource = 16 << 20
 
@@ -614,6 +619,9 @@ func (r *Realm) normalize(base, name string) (string, error) {
 	if m, ok := r.libs[name]; ok {
 		return m, nil
 	}
+	if name == stdlib.Name {
+		return cairnModule, nil
+	}
 	if name == uiLibraryID {
 		if !r.uiLibrary() {
 			return "", fmt.Errorf("js: %s: import %q: %s", r.id, name, uiLibraryMissing)
@@ -656,6 +664,9 @@ func libDir(p string) string {
 func (r *Realm) loadModule(name string) (string, error) {
 	if name == uiLibraryModule {
 		return uiLibrarySource(), nil
+	}
+	if name == cairnModule {
+		return stdlib.JS(), nil
 	}
 	if strings.HasPrefix(name, linkRoot) || strings.HasPrefix(name, linkedRoot) {
 		return r.loadLinked(name)

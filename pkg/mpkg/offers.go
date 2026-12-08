@@ -118,6 +118,11 @@ func (m *Manager) InstallOffers(world, origin string, offers []gmcpkg.Offer, pol
 			} else {
 				offers, used, errs = fetchedHere(ctx, developer, origin, plan.want)
 			}
+			// the libraries an offered package asks for come from the configured repository, as
+			// for any install; without it the offer is still taken as far as it goes
+			if err := m.connectRepository(ctx); err != nil {
+				errs = append(errs, err)
+			}
 			plain, failed = used, errs
 			return g.PrepareOffers(ctx, world, origin, offers)
 		},

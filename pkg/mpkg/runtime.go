@@ -29,6 +29,7 @@ import (
 
 	"github.com/waypointmu/waypointmu/pkg"
 	"github.com/waypointmu/waypointmu/pkg/resolve"
+	"github.com/waypointmu/waypointmu/pkg/stdlib"
 )
 
 // CompatID is WaypointMU's own Mudlet library (16 2.4: mudlet-compat, the abi shims and lib
@@ -194,6 +195,9 @@ func (m *Manager) RuntimeEnv(world string) resolve.Env {
 	}
 	if env.Mudlet == "" && m.o.Libraries != nil && m.o.Libraries.Usable(MudletLuaID) {
 		env.Mudlet = resolve.MudletPin // a bundled copy, which carries no version
+	}
+	if env.Libs[stdlib.Name] == "" {
+		env.Libs[stdlib.Name] = stdlib.Sources["lua"].Version // the client's own
 	}
 	compat := m.CompatDir()
 	for _, mod := range resolve.Modules {
