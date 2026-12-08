@@ -144,12 +144,13 @@ func newestChoices(dataDir, origin string) map[string]any {
 	}
 	var best map[string]any
 	var at time.Time
+	bestChose := false // a file with only widget keys yields to one with choices
 	for _, d := range list {
 		if !d.Type().IsRegular() || !strings.HasSuffix(d.Name(), ChoicesSuffix) {
 			continue
 		}
 		st, err := d.Info()
-		if err != nil || st.Size() > maxChoices || best != nil && !st.ModTime().After(at) {
+		if err != nil || st.Size() > maxChoices || bestChose && !st.ModTime().After(at) {
 			continue
 		}
 		b, err := os.ReadFile(filepath.Join(dataDir, d.Name()))
@@ -157,7 +158,10 @@ func newestChoices(dataDir, origin string) map[string]any {
 			continue
 		}
 		if doc, ok := parseChoices(b); ok && doc["game"] == origin {
-			best, at = doc, st.ModTime()
+			chose := (&Choices{doc: doc}).chose()
+			if best == nil || chose && !bestChose || chose == bestChose && st.ModTime().After(at) {
+				best, at, bestChose = doc, st.ModTime(), chose
+			}
 		}
 	}
 	return best
@@ -166,7 +170,7 @@ func newestChoices(dataDir, origin string) map[string]any {
 // chose reports whether the player has chosen anything.
 func (c *Choices) chose() bool {
 	for k := range c.doc {
-		if k != "format" && k != "game" {
+		if k != "format" && k != "game" && k != keysMember {
 			return true
 		}
 	}
