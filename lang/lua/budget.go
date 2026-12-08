@@ -18,10 +18,12 @@ const heapCheckMask = 0xFFF
 const heapLook = 10 * time.Millisecond
 
 // budget is a context.Context handed to gopher-lua via SetContext. The VM
-// polls ctx.Done() once per executed instruction on the main thread, so Done()
-// doubles as the instruction counter. The wall-clock limit is the engine's watchdog
-// (core.Watchdog), which trips this budget from its own goroutine on a hard overrun; that also
-// covers coroutine threads, whose child contexts derive from this one.
+// polls ctx.Done() once per executed instruction, so Done() doubles as the
+// instruction counter. A coroutine a script makes runs under the context of the
+// thread resuming it (gopher-lua), so its instructions and heap growth count
+// against the running call's budget, whichever call or package made it. The
+// wall-clock limit is the engine's watchdog (core.Watchdog), which trips this
+// budget from its own goroutine on a hard overrun.
 //
 // Not enforced (documented limits): a single long-running Go builtin
 // (a pathological string pattern match, huge string.format width) is not
