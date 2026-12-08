@@ -612,12 +612,20 @@ func (b *builder) hitInfo(sc scope, list []gmcpplus.Hit, into map[string]any) []
 		if value == "" {
 			value = h.Ref
 		}
-		info := HitInfo{Ref: h.Ref, Value: value, Key: h.Key, Name: h.Name, DownScale: h.DownScale}
+		name := h.Name
+		if strings.Contains(name, "{") { // a binding, such as {@prop:text} in a widget definition
+			parse := gmcpplus.ParseValue
+			if sc.props != nil {
+				parse = gmcpplus.ParseDefValue
+			}
+			name = Text(sc.eval(parse(name)))
+		}
+		info := HitInfo{Ref: h.Ref, Value: value, Key: h.Key, Name: name, DownScale: h.DownScale}
 		info.Unavailable, _ = b.w.blockedBy(h.On, "click")
 		if h.HoverFill != nil {
 			info.HoverFill = sc.eval(*h.HoverFill)
 		}
-		into[h.Ref] = map[string]any{"value": value, "name": h.Name}
+		into[h.Ref] = map[string]any{"value": value, "name": name}
 		out = append(out, info)
 	}
 	return out
