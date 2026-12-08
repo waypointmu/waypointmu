@@ -1,0 +1,34 @@
+{
+ "steps": [
+  {"do":"stage","width":1000,"height":750,"pixels":500},
+  {"do":"add","ship":"a","spec":{"model":"models/x.mud3d","x":100,"y":100,"size":200,"heading":30}},
+  {"do":"add","ship":"b","spec":{"model":"models/x.mud3d","x":300,"y":100,"size":100,"palette":"karath","damage":["pod","pod","hull","<bad>"]}},
+  {"do":"add","ship":"c","spec":{"model":"models/y.mud3d","x":500,"y":400,"size":400,"elevation":-20,"lod":9,"step":0}},
+  {"do":"move","ship":"a","x":150,"y":120},
+  {"do":"pan","dx":50,"dy":-10},
+  {"do":"update","ship":"a","changes":{"heading":31}},
+  {"do":"update","ship":"a","changes":{"heading":31}},
+  {"do":"update","ship":"b","changes":{"palette":false,"damage":false}},
+  {"do":"look","x":0,"y":0,"width":500},
+  {"do":"resize","ship":"c","size":50},
+  {"do":"destroy","ship":"b"},
+  {"do":"destroy","ship":"c"},
+  {"do":"close"}
+ ],
+ "expect": [
+  {"boxes":{},"calls":{},"patched":{},"ships":{},"viewBox":[0,0,1000,750]},
+  {"boxes":{"a":[0,25,200,150]},"calls":["load models/x.mud3d"],"patched":["a.heading","a.pixels","s.boxes"],"ships":{"a":{"anchor":"a","heading":30,"model":"models/x.mud3d","pixels":100}},"viewBox":[0,0,1000,750]},
+  {"boxes":{"a":[0,25,200,150],"b":[250,62.5,100,75]},"calls":{},"patched":["b.damage","b.palette","b.pixels","s.boxes"],"ships":{"a":{"anchor":"a","heading":30,"model":"models/x.mud3d","pixels":100},"b":{"anchor":"b","damage":["hull","pod"],"model":"models/x.mud3d","palette":"karath","pixels":50}},"viewBox":[0,0,1000,750]},
+  {"boxes":{"a":[0,25,200,150],"b":[250,62.5,100,75],"c":[300,250,400,300]},"calls":["load models/y.mud3d"],"patched":["c.elevation","c.lod","c.pixels","c.step","s.boxes"],"ships":{"a":{"anchor":"a","heading":30,"model":"models/x.mud3d","pixels":100},"b":{"anchor":"b","damage":["hull","pod"],"model":"models/x.mud3d","palette":"karath","pixels":50},"c":{"anchor":"c","elevation":-20,"lod":3,"model":"models/y.mud3d","pixels":200,"step":1}},"viewBox":[0,0,1000,750]},
+  {"boxes":{"a":[50,45,200,150],"b":[250,62.5,100,75],"c":[300,250,400,300]},"calls":{},"patched":["s.boxes"],"ships":{"a":{"anchor":"a","heading":30,"model":"models/x.mud3d","pixels":100},"b":{"anchor":"b","damage":["hull","pod"],"model":"models/x.mud3d","palette":"karath","pixels":50},"c":{"anchor":"c","elevation":-20,"lod":3,"model":"models/y.mud3d","pixels":200,"step":1}},"viewBox":[0,0,1000,750]},
+  {"boxes":{"a":[50,45,200,150],"b":[250,62.5,100,75],"c":[300,250,400,300]},"calls":{},"patched":["s.viewBox"],"ships":{"a":{"anchor":"a","heading":30,"model":"models/x.mud3d","pixels":100},"b":{"anchor":"b","damage":["hull","pod"],"model":"models/x.mud3d","palette":"karath","pixels":50},"c":{"anchor":"c","elevation":-20,"lod":3,"model":"models/y.mud3d","pixels":200,"step":1}},"viewBox":[50,-10,1000,750]},
+  {"boxes":{"a":[50,45,200,150],"b":[250,62.5,100,75],"c":[300,250,400,300]},"calls":{},"patched":["a.heading"],"ships":{"a":{"anchor":"a","heading":31,"model":"models/x.mud3d","pixels":100},"b":{"anchor":"b","damage":["hull","pod"],"model":"models/x.mud3d","palette":"karath","pixels":50},"c":{"anchor":"c","elevation":-20,"lod":3,"model":"models/y.mud3d","pixels":200,"step":1}},"viewBox":[50,-10,1000,750]},
+  {"boxes":{"a":[50,45,200,150],"b":[250,62.5,100,75],"c":[300,250,400,300]},"calls":{},"patched":{},"ships":{"a":{"anchor":"a","heading":31,"model":"models/x.mud3d","pixels":100},"b":{"anchor":"b","damage":["hull","pod"],"model":"models/x.mud3d","palette":"karath","pixels":50},"c":{"anchor":"c","elevation":-20,"lod":3,"model":"models/y.mud3d","pixels":200,"step":1}},"viewBox":[50,-10,1000,750]},
+  {"boxes":{"a":[50,45,200,150],"b":[250,62.5,100,75],"c":[300,250,400,300]},"calls":{},"patched":["b.damage","b.palette"],"ships":{"a":{"anchor":"a","heading":31,"model":"models/x.mud3d","pixels":100},"b":{"anchor":"b","model":"models/x.mud3d","pixels":50},"c":{"anchor":"c","elevation":-20,"lod":3,"model":"models/y.mud3d","pixels":200,"step":1}},"viewBox":[50,-10,1000,750]},
+  {"boxes":{"a":[50,45,200,150],"b":[250,62.5,100,75],"c":[300,250,400,300]},"calls":{},"patched":["a.pixels","b.pixels","c.pixels","s.viewBox"],"ships":{"a":{"anchor":"a","heading":31,"model":"models/x.mud3d","pixels":200},"b":{"anchor":"b","model":"models/x.mud3d","pixels":100},"c":{"anchor":"c","elevation":-20,"lod":3,"model":"models/y.mud3d","pixels":400,"step":1}},"viewBox":[0,0,500,375]},
+  {"boxes":{"a":[50,45,200,150],"b":[250,62.5,100,75],"c":[475,381.25,50,37.5]},"calls":{},"patched":["c.pixels","s.boxes"],"ships":{"a":{"anchor":"a","heading":31,"model":"models/x.mud3d","pixels":200},"b":{"anchor":"b","model":"models/x.mud3d","pixels":100},"c":{"anchor":"c","elevation":-20,"lod":3,"model":"models/y.mud3d","pixels":50,"step":1}},"viewBox":[0,0,500,375]},
+  {"boxes":{"a":[50,45,200,150],"c":[475,381.25,50,37.5]},"calls":{},"patched":["s.boxes"],"ships":{"a":{"anchor":"a","heading":31,"model":"models/x.mud3d","pixels":200},"c":{"anchor":"c","elevation":-20,"lod":3,"model":"models/y.mud3d","pixels":50,"step":1}},"viewBox":[0,0,500,375]},
+  {"boxes":{"a":[50,45,200,150]},"calls":["unload m2"],"patched":["s.boxes"],"ships":{"a":{"anchor":"a","heading":31,"model":"models/x.mud3d","pixels":200}},"viewBox":[0,0,500,375]},
+  {"boxes":{"a":[50,45,200,150]},"calls":["unload m1"],"patched":{},"ships":{"a":{"anchor":"a","heading":31,"pixels":200}},"viewBox":[0,0,500,375]}
+ ]
+}

@@ -13,6 +13,7 @@ import (
 	"github.com/waypointmu/waypointmu/store"
 	"github.com/waypointmu/waypointmu/ui"
 	"github.com/waypointmu/waypointmu/ui/img"
+	"github.com/waypointmu/waypointmu/ui/mud3d"
 	"github.com/waypointmu/waypointmu/ui/mudart"
 	"github.com/waypointmu/waypointmu/ui/wm"
 	"github.com/waypointmu/waypointmu/world"
@@ -48,6 +49,9 @@ var uiAPI = []APIEntry{
 	{"ui._raw.canvas", Sync, nil},
 	{"ui._raw.mudart.frame", Sync, []string{"source", "state"}},
 	{"ui._raw.mudart.info", Sync, []string{"source"}},
+	{"ui._raw.mud3d.load", Sync, []string{"source"}},
+	{"ui._raw.mud3d.unload", Sync, []string{"id"}},
+	{"ui._raw.mud3d.configure", Sync, []string{"options"}},
 	{"gmcp.supportReport", Sync, []string{"pkg", "items"}},
 }
 
@@ -204,11 +208,21 @@ func (h rawRealm) Draws() bool { return h.r.rt.rs.o.Front == "gui" }
 
 // ReadFile reads a file of the realm's installed package; nothing outside its folder.
 func (h rawRealm) ReadFile(name string) ([]byte, error) {
-	dir := h.r.rt.dirs[h.r.id]
+	return wm.ReadPackageFile(h.PackageDir(), name, mudart.MaxBytes)
+}
+
+func (h rawRealm) PackageDir() string {
 	if h.r.std != nil {
-		dir = h.r.std.Dir
+		return h.r.std.Dir
 	}
-	return wm.ReadPackageFile(dir, name, mudart.MaxBytes)
+	return h.r.rt.dirs[h.r.id]
+}
+
+func (h rawRealm) Models() *mud3d.Holder {
+	if h.r.models == nil {
+		h.r.models = mud3d.Shared.NewHolder(string(h.r.uiOwner()))
+	}
+	return h.r.models
 }
 
 // reducedMotion is the player's reduced-motion setting for this world (world.ReducedMotion).

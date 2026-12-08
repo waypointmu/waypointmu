@@ -12,9 +12,11 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	glua "github.com/waypointmu/gopher-lua"
 	"github.com/waypointmu/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui/mud3d"
 	"github.com/waypointmu/waypointmu/ui/wm"
 	"github.com/waypointmu/waypointmu/world"
 )
@@ -33,6 +35,7 @@ type luaUI struct {
 	workspaces map[string]*ui.Workspace // by tree
 	wsSubs     map[string]wm.RawFunc
 	wsTrees    []func()
+	models     *mud3d.Holder // the 3D models it loaded (ui/wm rawmud3d.go)
 }
 
 type uiCallback struct {
@@ -138,6 +141,21 @@ func (h luaRawHost) ReadFile(path string) ([]byte, error) {
 	return readPackageFile(p.Dir, path)
 }
 
+func (h luaRawHost) PackageDir() string {
+	if p := h.r.std[h.so.name]; p != nil {
+		return p.Dir
+	}
+	return ""
+}
+
+func (h luaRawHost) Models() *mud3d.Holder {
+	u := h.r.uiState(h.so)
+	if u.models == nil {
+		u.models = mud3d.Shared.NewHolder(string(h.r.uiOwner(h.so)))
+	}
+	return u.models
+}
+
 // uiFunc keeps fn to be called for this environment in this world.
 func (r *Runtime) uiFunc(so *scriptEnv, world string, fn *glua.LFunction) wm.RawFunc {
 	gen := r.gen
@@ -214,6 +232,9 @@ func (r *Runtime) uiClose(so *scriptEnv) {
 	}
 	so.ui = nil
 	delete(r.uiEnvs, so)
+	if u.models != nil {
+		defer u.models.Close() // after its windows are gone
+	}
 	for _, cancel := range u.cancels {
 		cancel() // first: closing the windows must not call the script back
 	}
@@ -236,7 +257,7 @@ var listKeys = map[string]bool{
 	"options": true, "menus": true, "nodes": true, "links": true, "rooms": true, "times": true,
 	"completions": true, "diagnostics": true, "buttons": true, "ids": true, "status": true,
 	"sizes": true, "only": true, "hints": true, "ops": true, "expanded": true, "layers": true,
-	"hits": true, "viewBox": true, "fonts": true, "states": true, "tags": true,
+	"hits": true, "viewBox": true, "fonts": true, "states": true, "tags": true, "damage": true,
 }
 
 // uiJSON is a Lua value in the shape the primitives read.
@@ -327,6 +348,8 @@ func (r *Runtime) rawTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 				var v any
 				if fn, ok := L.Get(i).(*glua.LFunction); ok {
 					h.fns[i-1] = fn
+				} else if s, ok := L.Get(i).(glua.LString); ok && name == "mud3d.load" && !utf8.ValidString(string(s)) {
+					v = wm.NewRawBytes([]byte(s)) // a compiled model's content
 				} else {
 					key := ""
 					if i-1 < len(params) {
@@ -352,6 +375,9 @@ func (r *Runtime) rawTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 			}
 			res, err := wm.RawCall(name, h, args)
 			if err != nil {
+				if msg := err.Error(); strings.HasPrefix(msg, "mud3d: ") {
+					L.Error(glua.LString(msg), 0) // the message as it is, as the Host ABI has it
+				}
 				L.RaiseError("%s", err.Error())
 			}
 			if res == nil {

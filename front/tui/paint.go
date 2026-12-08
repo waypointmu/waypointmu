@@ -696,7 +696,7 @@ func (c *composer) paint(win string, n *ui.Node, r Rect) string {
 		for _, s := range segs {
 			x += b.Text(x, r.Y, r.X+r.W-x, " "+s+" ", p.block(role)) + 2
 		}
-	case "image", "sprite", "scene", "canvas":
+	case "image", "sprite", "scene", "canvas", "mud3d":
 		if g, ok := c.art(n, r); ok {
 			c.drawCellArt(g, r)
 			return str(n, "alt")
