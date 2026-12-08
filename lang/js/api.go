@@ -202,6 +202,11 @@ globalThis.__wpmu_export = (name, args) => {
   if (!f) return "!";
   const r = f(...JSON.parse(args)); return r === undefined ? "" : JSON.stringify(r);
 };
+globalThis.__wpmu_names = (declared) => {
+  const m = globalThis.__wpmu_entry; if (!m || !m.get) return "[]";
+  const all = m.names ? m.names() : JSON.parse(declared);
+  return JSON.stringify(all.filter((n) => n !== "start" && m.get(n)));
+};
 globalThis.__wpmu_stop = (reason) => { const m = globalThis.__wpmu_entry; if (m && m.stop) m.stop(reason); };
 globalThis.setTimeout = (fn, ms) => wpmu.timer.after(ms || 0, fn);
 globalThis.setInterval = (fn, ms) => wpmu.timer.every(ms || 0, fn);
@@ -287,6 +292,9 @@ var asyncFns map[string]asyncFn
 
 // install registers the host functions and evaluates the prelude.
 func (r *Realm) install() error {
+	if err := r.installLinked(); err != nil {
+		return err
+	}
 	if err := r.vm.Host("__wpmu_host", func(in []any) (any, error) {
 		name, a, err := r.decodeCall(in)
 		if err != nil {

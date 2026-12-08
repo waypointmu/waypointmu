@@ -181,6 +181,9 @@ var moduleName = regexp.MustCompile(`^[A-Za-z0-9_]+(\.[A-Za-z0-9_-]+)*$`)
 func (r *Runtime) requireFn(so *scriptEnv) glua.LGFunction {
 	return func(L *glua.LState) int {
 		name := L.CheckString(1)
+		if strings.HasPrefix(name, "@") {
+			return r.requireLinked(L, so, name)
+		}
 		if !moduleName.MatchString(name) || strings.Contains(name, "..") {
 			L.RaiseError("require: invalid module name %q", name)
 		}

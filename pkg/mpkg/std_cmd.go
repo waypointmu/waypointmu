@@ -323,6 +323,10 @@ func (c *Commands) stdInfo(from, world, id string) {
 	add("from", origin+" "+source)
 	add("trust", string(r.Path))
 	add("signed by", r.Signer)
+	if len(r.UsesCodeOf) > 0 {
+		base := strings.Join(r.UsesCodeOf, " and ")
+		add("uses code of", base+" (it runs with the rights of "+base+")")
+	}
 	if r.Entry != nil {
 		add("runs", r.Entry.Lang+" "+r.Entry.File)
 	}

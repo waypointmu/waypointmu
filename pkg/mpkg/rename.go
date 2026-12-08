@@ -51,6 +51,14 @@ func (m *Manager) RenameWorld(world, newName string) error {
 				m.stdLoaded[stdRunKey(newName, id)] = lang
 			}
 		}
+		for _, set := range []map[string]bool{m.selected, m.waiting} {
+			for k := range set {
+				if w, id, _ := strings.Cut(k, "\x00"); w == world {
+					delete(set, k)
+					set[stdRunKey(newName, id)] = true
+				}
+			}
+		}
 	}
 	ok, nk := SafeWorld(world), SafeWorld(newName)
 	oldHome, newHome := m.mudletHome(world), m.mudletHome(newName)

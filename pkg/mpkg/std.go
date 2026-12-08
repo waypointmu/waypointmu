@@ -90,6 +90,7 @@ type stdState struct {
 	mod     time.Time
 	size    int64
 	records []gmcpkg.Installed
+	gen     uint64 // of the records: what is cached from them is good while it holds
 }
 
 // Std is the standard's package manager, opened (and its folder made) on first use.
@@ -125,6 +126,9 @@ func (m *Manager) stdRecords() []gmcpkg.Installed {
 	defer m.std.mu.Unlock()
 	st, err := os.Stat(filepath.Join(m.stdDir(), "state.json"))
 	if err != nil {
+		if m.std.read || m.std.records != nil {
+			m.std.gen++
+		}
 		m.std.read, m.std.records = false, nil
 		return nil
 	}
@@ -143,6 +147,7 @@ func (m *Manager) stdRecords() []gmcpkg.Installed {
 	// and so are what Migrate copied from the earlier library, which still lists those itself
 	list = slices.DeleteFunc(list, func(r gmcpkg.Installed) bool { return stdOption[bool](r, pkg.LibOption) || r.Foreign != nil })
 	m.std.read, m.std.mod, m.std.size, m.std.records = true, st.ModTime(), st.Size(), list
+	m.std.gen++
 	return list
 }
 

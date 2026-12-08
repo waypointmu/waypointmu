@@ -826,6 +826,38 @@ func callExport(rt *lua.Runtime, world, id, name string, args []any) (any, error
 	return v, err
 }
 
+// ExportNames implements mpkg.LinkedExporter.
+func (m *Layer) ExportNames(_, id string) ([]string, error) { return exportNames(m.r, id) }
+
+// CallLinkedExport implements mpkg.LinkedExporter.
+func (m *Layer) CallLinkedExport(world, id, name string, args []any) (any, error) {
+	return callLinked(m.r, world, id, name, args)
+}
+
+// ExportNames implements mpkg.LinkedExporter.
+func (t nativeTarget) ExportNames(_, id string) ([]string, error) { return exportNames(t.rt, id) }
+
+// CallLinkedExport implements mpkg.LinkedExporter.
+func (t nativeTarget) CallLinkedExport(world, id, name string, args []any) (any, error) {
+	return callLinked(t.rt, world, id, name, args)
+}
+
+func exportNames(rt *lua.Runtime, id string) ([]string, error) {
+	names, err := rt.ExportNames("pkg:" + id)
+	if errors.Is(err, lua.ErrClosed) {
+		return nil, mpkg.ErrNotRunning
+	}
+	return names, err
+}
+
+func callLinked(rt *lua.Runtime, world, id, name string, args []any) (any, error) {
+	v, err := rt.CallLinked("pkg:"+id, world, name, args)
+	if errors.Is(err, lua.ErrNoExport) {
+		return nil, mpkg.ErrNoExport
+	}
+	return v, err
+}
+
 func (t nativeTarget) Unload(rec mpkg.Record, uninstall bool) {
 	t.rt.EndPackage(rec.Owner(), uninstall)
 	t.rt.Unload(rec.Owner())
@@ -837,5 +869,6 @@ func loadStd(rt *lua.Runtime, rec mpkg.Record, src []byte) error {
 	h := rec.Std
 	return rt.LoadStd(lua.PackageInfo{ID: rec.Name, Version: rec.Version, World: rec.World, ClientWide: h.ClientWide,
 		Dir: rec.Path, Entry: rec.Entry, Allowed: h.Allowed, Ask: h.Ask, Storage: h.Storage, Subscribe: rec.Subscribe,
-		Modules: rec.Modules, LastRun: h.LastRun, SetLastRun: h.SetLastRun}, string(src))
+		Modules: rec.Modules, Linked: h.Linked, Libraries: mpkg.LuaModules("", rec.Libs),
+		LastRun: h.LastRun, SetLastRun: h.SetLastRun}, string(src))
 }

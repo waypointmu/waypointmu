@@ -147,6 +147,13 @@ type Manager struct {
 	// OfferFetch, when set, returns how the relay holding a world fetches an offered archive for
 	// this computer (nil: it cannot). Called on the loop for a RelayWorld.
 	OfferFetch func(world string) RelayFetch
+	// OnRelink, when set, hears that what is linked may have changed: an install, a removal, a
+	// switch, trust or developer mode.
+	OnRelink func()
+	// linked packages (linked.go)
+	links    linkCache
+	selected map[string]bool // look packages in use, by world and id
+	waiting  map[string]bool // dependents waiting for a dependency to start
 
 	o      Options
 	idx    map[string]*worldIndex
@@ -964,8 +971,17 @@ func (m *Manager) libraryOnly(q Request, kind, id string, add func() (LibVersion
 	})
 }
 
+// relinked tells the presentation to ask again what is linked.
+func (m *Manager) relinked() {
+	m.links = linkCache{}
+	if m.OnRelink != nil {
+		m.OnRelink()
+	}
+}
+
 // libraryChanged tells the client the library itself changed (pkg.changed library: true).
 func (m *Manager) libraryChanged() {
+	m.relinked()
 	if m.o.LibraryChanged != nil {
 		m.o.LibraryChanged()
 	}

@@ -222,7 +222,8 @@ func (m *Manager) commitOffers(world, origin string, p *gmcpkg.Pending, offers [
 	}
 	main := p.Plan.Changes[i]
 	needs := slices.ContainsFunc(p.Plan.Changes, func(c gmcpkg.Change) bool {
-		return c.NeedsRun || c.HasCode && c.Trust.RunsCode() || len(c.Permissions) > 0 || c.Takeover != nil
+		return c.NeedsRun || c.HasCode && c.Trust.RunsCode() || len(c.Permissions) > 0 || c.Takeover != nil ||
+			len(c.UsesCodeOf) > 0
 	})
 	if policy == perm.PushAutomatic && !needs && !plain {
 		commit()
@@ -336,6 +337,20 @@ func (m *Manager) Presented(world string) []gmcpkg.Loaded {
 		}
 		if IsGMCPPlus(l.Manifest) {
 			out = append(out, l)
+		}
+	}
+	// a package installed only because one presented here requires it, and is linked to it
+	for i := 0; i < len(out); i++ {
+		if out[i].Manifest.Kind != "world" {
+			continue
+		}
+		for _, dep := range m.linkedDeps(world, out[i].Manifest.ID) {
+			if slices.ContainsFunc(out, func(l gmcpkg.Loaded) bool { return l.Manifest.ID == dep }) {
+				continue
+			}
+			if l, err := g.Load(world, dep); err == nil && IsGMCPPlus(l.Manifest) {
+				out = append(out, l)
+			}
 		}
 	}
 	return out
