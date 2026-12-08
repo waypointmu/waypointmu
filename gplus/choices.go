@@ -2,8 +2,8 @@
 
 package gplus
 
-// The player's choices file, <world>.gndata.json (section 3.2.23). It holds only the player's
-// choices, is written whole to a temporary file and renamed, and everything this client does
+// The player's choices file, <world>.gndata.json (section 3.2.23; <host:port>.gndata.json for a
+// quick connection). It holds only the player's choices, is written whole to a temporary file and renamed, and everything this client does
 // not understand is kept as it was. Only the player's calls write it; no package can.
 
 import (
@@ -17,9 +17,11 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // ChoicesSuffix ends a choices file's name.
@@ -49,6 +51,24 @@ func ChoicesPath(dataDir, world string) string {
 		}
 	}
 	return filepath.Join(dataDir, name+ChoicesSuffix)
+}
+
+// unnamed is TinyFugue's name for the world of "/connect host port".
+var unnamed = regexp.MustCompile(`^\(unnamed\d*\)$`)
+
+// temporary reports a quick connection's throwaway name: TinyFugue's (unnamedN), or the address
+// itself.
+func temporary(world, origin string) bool {
+	return unnamed.MatchString(world) || strings.EqualFold(world, origin)
+}
+
+// choicesKey is what a connection's choices are filed under: the world's name, or the game's
+// address when the name is a throwaway one.
+func choicesKey(world, origin string) string {
+	if origin != "" && temporary(world, origin) {
+		return origin
+	}
+	return world
 }
 
 // Choices is one world's file in memory.
@@ -82,14 +102,9 @@ func OpenChoices(path, game string) (*Choices, error) {
 		c.path = ""
 		return c, err
 	}
-	var doc map[string]any
-	d := json.NewDecoder(bytes.NewReader(b))
-	d.UseNumber()
-	if len(b) <= maxChoices && d.Decode(&doc) == nil && doc != nil {
-		if _, err := d.Token(); err == io.EOF {
-			c.doc = doc
-			return c, nil
-		}
+	if doc, ok := parseChoices(b); ok {
+		c.doc = doc
+		return c, nil
 	}
 	for i := 1; i <= 100; i++ {
 		aside := fmt.Sprintf("%s.damaged-%d", path, i)
@@ -104,6 +119,58 @@ func OpenChoices(path, game string) (*Choices, error) {
 	}
 	c.path = ""
 	return c, fmt.Errorf("%s is damaged", path)
+}
+
+// parseChoices reads a whole file's bytes: one JSON object within the size limit.
+func parseChoices(b []byte) (map[string]any, bool) {
+	var doc map[string]any
+	d := json.NewDecoder(bytes.NewReader(b))
+	d.UseNumber()
+	if len(b) > maxChoices || d.Decode(&doc) != nil || doc == nil {
+		return nil, false
+	}
+	if _, err := d.Token(); err != io.EOF {
+		return nil, false
+	}
+	return doc, true
+}
+
+// newestChoices is the content of the most recently written choices file of a game in dataDir,
+// nil when there is none. Files that cannot be read are left alone.
+func newestChoices(dataDir, origin string) map[string]any {
+	list, err := os.ReadDir(dataDir)
+	if err != nil || origin == "" {
+		return nil
+	}
+	var best map[string]any
+	var at time.Time
+	for _, d := range list {
+		if !d.Type().IsRegular() || !strings.HasSuffix(d.Name(), ChoicesSuffix) {
+			continue
+		}
+		st, err := d.Info()
+		if err != nil || st.Size() > maxChoices || best != nil && !st.ModTime().After(at) {
+			continue
+		}
+		b, err := os.ReadFile(filepath.Join(dataDir, d.Name()))
+		if err != nil {
+			continue
+		}
+		if doc, ok := parseChoices(b); ok && doc["game"] == origin {
+			best, at = doc, st.ModTime()
+		}
+	}
+	return best
+}
+
+// chose reports whether the player has chosen anything.
+func (c *Choices) chose() bool {
+	for k := range c.doc {
+		if k != "format" && k != "game" {
+			return true
+		}
+	}
+	return false
 }
 
 // SetGame records the origin connected to.

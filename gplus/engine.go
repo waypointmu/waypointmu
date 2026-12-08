@@ -3,6 +3,7 @@
 package gplus
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -54,7 +55,7 @@ type Engine struct {
 	caps    Caps
 	host    Host
 	worlds  map[string]*World
-	choices map[string]*Choices // by world name
+	choices map[string]*Choices // by choicesKey: world name, or game address
 	local   map[string]*local   // by session: what outlives its World
 }
 
@@ -182,11 +183,18 @@ func (e *Engine) Rename(old, name string) error {
 			w.local = l
 		}
 	}
+	var quick *World
 	for _, w := range e.worlds {
 		if w.name == old {
+			if temporary(old, w.origin) {
+				quick = w
+			}
 			w.name = name
 			w.touch()
 		}
+	}
+	if quick != nil {
+		return e.keep(quick, name) // the game's file stays for the next quick connection
 	}
 	from, to := ChoicesPath(e.o.DataDir, old), ChoicesPath(e.o.DataDir, name)
 	c := e.choices[old]
@@ -208,23 +216,13 @@ func (e *Engine) Rename(old, name string) error {
 		return err
 	}
 	var aside error
+	// on a file system that ignores case the new name may be the same file
 	if st, err := os.Lstat(to); err == nil {
-		// on a file system that ignores case the new name may be the same file
 		if src, err := os.Lstat(from); err != nil || !os.SameFile(src, st) {
-			kept := ""
-			for i := 1; i <= 100 && kept == ""; i++ {
-				p := fmt.Sprintf("%s.old-%d", to, i)
-				if _, err := os.Lstat(p); errors.Is(err, fs.ErrNotExist) {
-					kept = p
-				}
+			var kept bool
+			if aside, kept = setAside(to); !kept {
+				return aside
 			}
-			if kept == "" {
-				return fmt.Errorf("%s exists; %s was not moved", to, from)
-			}
-			if err := os.Rename(to, kept); err != nil {
-				return err
-			}
-			aside = fmt.Errorf("%s existed already; it is kept as %s", to, kept)
 		}
 	}
 	if err := os.Rename(from, to); err != nil {
@@ -233,20 +231,92 @@ func (e *Engine) Rename(old, name string) error {
 	return aside
 }
 
-// Open makes the World of a connection. world is the client's name for it (the choices file),
-// origin the host:port actually connected to.
+// setAside renames a file out of the way of another one. said tells the player where it went;
+// ok is false when it could not be moved.
+func setAside(path string) (said error, ok bool) {
+	for i := 1; i <= 100; i++ {
+		p := fmt.Sprintf("%s.old-%d", path, i)
+		if _, err := os.Lstat(p); !errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err := os.Rename(path, p); err != nil {
+			return err, false
+		}
+		return fmt.Errorf("%s existed already; it is kept as %s", path, p), true
+	}
+	return fmt.Errorf("%s exists and could not be moved aside", path), false
+}
+
+// KeepAs makes a connected session's choices those of the saved world name, for a quick
+// connection the player saved without renaming it. Later choices are the saved world's. A file
+// already there is kept aside when there is something to put in its place; the error says where.
+func (e *Engine) KeepAs(session, name string) error {
+	w := e.worlds[session]
+	if w == nil || name == "" {
+		return nil
+	}
+	return e.keep(w, name)
+}
+
+func (e *Engine) keep(w *World, name string) error {
+	key := choicesKey(name, w.origin)
+	to := ChoicesPath(e.o.DataDir, key)
+	if w.choices.path == to {
+		e.choices[key] = w.choices
+		return nil
+	}
+	b, err := json.Marshal(w.choices.doc)
+	if err != nil {
+		return err
+	}
+	doc, ok := parseChoices(b)
+	if !ok {
+		return errors.New("the choices could not be copied")
+	}
+	c := &Choices{path: to, doc: doc}
+	var said error
+	if _, err := os.Lstat(to); to != "" && err == nil {
+		if !w.choices.chose() {
+			if c, said = OpenChoices(to, w.origin); said != nil {
+				return said
+			}
+		} else if said, ok = setAside(to); !ok {
+			return said
+		}
+	}
+	w.choices, e.choices[key] = c, c
+	w.touch()
+	if c.chose() {
+		if err := c.Save(); err != nil {
+			return err
+		}
+	}
+	return said
+}
+
+// Open makes the World of a connection. world is the client's name for it, origin the host:port
+// actually connected to. The choices file is the world's, or the game's when world is a quick
+// connection's throwaway name; a file not yet there starts from the newest one of the same game.
 func (e *Engine) Open(session, world, origin string) *World {
 	if w := e.worlds[session]; w != nil && w.name == world {
 		return w
 	}
-	c := e.choices[world]
+	key := choicesKey(world, origin)
+	c := e.choices[key]
 	var err error
 	if c == nil {
-		c, err = OpenChoices(ChoicesPath(e.o.DataDir, world), origin)
-		e.choices[world] = c
+		path := ChoicesPath(e.o.DataDir, key)
+		_, missing := os.Lstat(path)
+		c, err = OpenChoices(path, origin)
+		if path != "" && errors.Is(missing, fs.ErrNotExist) {
+			if doc := newestChoices(e.o.DataDir, origin); doc != nil {
+				c.doc = doc
+			}
+		}
+		e.choices[key] = c
 	}
 	c.SetGame(origin)
-	w := &World{e: e, session: session, name: world, choices: c, data: map[string]any{}, ui: map[string]map[string]any{},
+	w := &World{e: e, session: session, name: world, origin: origin, choices: c, data: map[string]any{}, ui: map[string]map[string]any{},
 		published: map[string]map[string]any{}, shows: map[string]shown{}, subs: map[string]bool{},
 		reported: map[string]bool{}, dismissed: map[string]bool{}, local: e.localFor(session),
 		values: map[string]any{}, refused: map[string]string{}, confirmed: map[string]bool{}, blocked: map[string]string{}}
