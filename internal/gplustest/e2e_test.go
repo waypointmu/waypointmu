@@ -71,6 +71,7 @@ function raise(action) return start_api:textport(action) end
 function title(data) return "Hull " .. tostring((data["Char.Vitals"] or {}).hp or "?") end
 function start(api)
   start_api = api
+  api:log("info", "textport at start " .. tostring(api:textport("expand")))
   api:publish("Mine", { greeting = "hello" })
   api:on("data", "Mine", function(doc) api:log("info", "mine " .. doc.greeting) end)
   api:publish("Mine", { greeting = "again" })
@@ -78,6 +79,13 @@ end
 `
 
 func release(t *testing.T, key gmcpkg.Key) (archive []byte, manifestSHA string) {
+	t.Helper()
+	dir := source(t)
+	b, err := gmcpkg.Pack(dir, key, nil, time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC))
+	return opened(t, b, err)
+}
+
+func source(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
 	files := map[string]string{
@@ -97,7 +105,11 @@ func release(t *testing.T, key gmcpkg.Key) (archive []byte, manifestSHA string) 
 			t.Fatal(err)
 		}
 	}
-	b, err := gmcpkg.Pack(dir, key, nil, time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC))
+	return dir
+}
+
+func opened(t *testing.T, b []byte, err error) ([]byte, string) {
+	t.Helper()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -347,5 +359,24 @@ func TestScriptTextport(t *testing.T) {
 	}
 	if !w.Raised() {
 		t.Fatal("not raised", r.lua.logs)
+	}
+}
+
+// A package whose code does not run says so, once, with what is missing.
+func TestUnsignedPackageSaysItsCodeDoesNotRun(t *testing.T) {
+	b, err := gmcpkg.Build(source(t), gmcpkg.BuildOptions{})
+	archive, sha := opened(t, b, err)
+	r := newRig(t, true, perm.PushAsk)
+	deliver(t, r, archive, sha)
+	r.welcome(t, nil)
+	w, _ := r.client.World("s1")
+	said := 0
+	for _, s := range r.shown {
+		if strings.Contains(s, "game/hud") && strings.Contains(s, "scripts do not run") && strings.Contains(s, "signed copy") {
+			said++
+		}
+	}
+	if len(w.Packages()) != 1 || said != 1 {
+		t.Fatalf("presented %v, shown %q, state %v", w.Packages(), r.shown, r.game.got("GNext.Package.State"))
 	}
 }
