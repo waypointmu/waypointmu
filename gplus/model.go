@@ -137,6 +137,9 @@ type Node struct {
 	// it greyed with the reason. Disabled is a control that does nothing now.
 	Unavailable string `json:"unavailable,omitempty"`
 	Disabled    bool   `json:"disabled,omitempty"`
+	// Binds says what each property that reads something reads (inspect.go); front ends do
+	// not get it.
+	Binds map[string]string `json:"-"`
 }
 
 // Drawing is a .mudart file of the package with what to apply to it. Read the file with

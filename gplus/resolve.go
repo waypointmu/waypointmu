@@ -234,6 +234,7 @@ func (b *builder) node(n gmcpplus.Node, ctx *layoutCtx, depth int) []*Node {
 		}
 	}
 	slices.Sort(bound)
+	out.Binds = describeBinds(props, def)
 	out.Unavailable = b.w.whyAny(bound)
 	if why, disabled := b.w.blockedBy(n.On, ""); why != "" {
 		out.Unavailable, out.Disabled = why, disabled
