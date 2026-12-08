@@ -31,6 +31,10 @@ func (h *Host) attachPackages(in *gtfparser.Interp) {
 				in.Echo("% /package: packages are not available in this client")
 				return gtfparser.Int(0)
 			}
+			if mpkg.NeedsPlayer(args) && !PlayerTyped(h.c, args, "package", "pkg") {
+				in.Echo(mpkg.NotTyped)
+				return gtfparser.Int(0)
+			}
 			c.Package(h.commandWorld(), args)
 			return gtfparser.Int(1)
 		}
@@ -42,12 +46,20 @@ func (h *Host) attachPackages(in *gtfparser.Interp) {
 				in.Echo("% /mudletrepo: packages are not available in this client")
 				return gtfparser.Int(0)
 			}
+			if mpkg.NeedsPlayerRepo(args) && !PlayerTyped(h.c, args, "mudletrepo") {
+				in.Echo(mpkg.NotTyped)
+				return gtfparser.Int(0)
+			}
 			c.MudletRepo(h.commandWorld(), args)
 			return gtfparser.Int(1)
 		})
 	}
 	if e, ok := h.c.(Extensioner); ok {
 		in.RegisterCommand("extensions", func(in *gtfparser.Interp, args string) gtfparser.Value {
+			if mpkg.NeedsPlayerExtensions(args) && !PlayerTyped(h.c, args, "extensions") {
+				in.Echo(mpkg.NotTyped)
+				return gtfparser.Int(0)
+			}
 			e.ExtensionsCommand(h.commandWorld(), strings.TrimSpace(args))
 			return gtfparser.Int(1)
 		})
@@ -63,4 +75,15 @@ func (h *Host) commandWorld() string {
 		return h.in.CurrentWorld()
 	}
 	return ""
+}
+
+// Keyboard is a client that knows the line the player is submitting at the keyboard now: "" for
+// everything else (macros, triggers, hooks, timers, scripts, /dokey newline run by a script).
+type Keyboard interface{ KeyboardLine() string }
+
+// PlayerTyped reports whether the command /<name> args running now is what the player typed. A
+// client that cannot tell never says yes.
+func PlayerTyped(client any, args string, names ...string) bool {
+	k, ok := client.(Keyboard)
+	return ok && mpkg.TypedLine(k.KeyboardLine(), args, names...)
 }
