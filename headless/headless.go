@@ -15,6 +15,12 @@
 // layouts send arrives as Report, Options.Model receives each new Model, and Presented reaches
 // the rest.
 //
+// Linked packages (gmcpkg part III 7.8, GMCP+ SPEC.3 3.2.25) are previewed together: Spec.With
+// names the others, usually the base package of a look package, or the look packages of a base.
+// Source folders link as unsigned local work does in developer mode; installed packages link
+// when gmcpkg says so, and a folder never links with an installed one. A look package's code
+// runs only while its look is selected (a place's theme, or SetLook).
+//
 // Everything in and out is a value that marshals to JSON (Spec, Info, Message, Report, the
 // emitted events), so a Host can later live in a child process behind a pipe.
 //
@@ -77,6 +83,8 @@ type Options struct {
 	Model func(*gplus.Model)
 	// Presentation is what GMCP+ layouts are chosen for; the zero value is a desktop client.
 	Presentation gplus.Caps
+	// Look is the player's look setting: "" or "auto" follows the place's theme.
+	Look string
 }
 
 // Report kinds.
@@ -109,6 +117,8 @@ type Spec struct {
 	// Libraries are the libraries a folder's entry requires, by the name it uses (cairn). An
 	// installed package brings its own; one given here is used instead.
 	Libraries []gmcpkg.Library `json:"libraries,omitempty"`
+	// With are GMCP+ packages presented beside this one (linked.go). Their own With is ignored.
+	With []Spec `json:"with,omitempty"`
 }
 
 // Info describes what was loaded.
@@ -120,6 +130,10 @@ type Info struct {
 	Dir         string   `json:"dir"`
 	Permissions []string `json:"permissions"` // what it has
 	GMCPPlus    bool     `json:"gmcp_plus,omitempty"`
+	// Linked are the packages this one is linked to; Look the look it declares.
+	Linked []string `json:"linked,omitempty"`
+	Look   string   `json:"look,omitempty"`
+	With   []Info   `json:"with,omitempty"`
 }
 
 // Message types of Handle.
@@ -132,6 +146,7 @@ const (
 	MsgConnect    = "connect"    // the world connected
 	MsgDisconnect = "disconnect" // the world disconnected
 	MsgLayout     = "layout"     // Layout: what the player did on a GMCP+ screen or drawing
+	MsgLook       = "look"       // Text: the player's look setting ("auto" follows the place)
 )
 
 // Message is one input in message form.
@@ -167,6 +182,8 @@ type Host struct {
 	js     *js.Runtimes // nil in a build without JavaScript
 	jsErr  error
 	loaded *Info
+	packs  []*loadedPack // the package and those beside it, in the order they were loaded
+	acting string        // the package whose exported function runs now
 	stores map[string]*memory
 	// the GMCP+ side, while a GMCP+ package is loaded
 	gnext   *gnext.Client
@@ -339,6 +356,11 @@ func (h *Host) handle(m Message) error {
 		return w.Activate(*m.Layout)
 	case MsgConnect, MsgDisconnect:
 		h.connection(m.Type)
+	case MsgLook:
+		h.o.Look = m.Text
+		if h.plus != nil {
+			h.plus.SetLook(m.Text)
+		}
 	default:
 		return fmt.Errorf("headless: unknown message %q", m.Type)
 	}
@@ -348,6 +370,9 @@ func (h *Host) handle(m Message) error {
 // ---- loading ----
 
 func (h *Host) pkg() string {
+	if h.acting != "" {
+		return h.acting
+	}
 	if h.loaded == nil {
 		return ""
 	}
@@ -360,6 +385,9 @@ type found struct {
 	entry    *gmcpkg.Entry
 	libs     []gmcpkg.Library
 	allow    []string
+	// installed: found by Spec.ID, with what gmcpkg says it is linked to
+	installed bool
+	links     []gmcpkg.Link
 }
 
 func (h *Host) find(s Spec) (found, error) {
@@ -401,6 +429,7 @@ func (h *Host) find(s Spec) (found, error) {
 			return f, fmt.Errorf("%s does not run: %s", s.ID, l.Why)
 		}
 		f.manifest, f.dir, f.libs = l.Manifest, l.Dir, l.Libraries
+		f.installed, f.links = true, append([]gmcpkg.Link{}, l.Links...)
 		for _, p := range f.manifest.Permissions {
 			if ok, err := g.Allowed(world, s.ID, p.Name); err == nil && ok {
 				f.allow = append(f.allow, p.Name)
@@ -437,39 +466,84 @@ func (h *Host) find(s Spec) (found, error) {
 }
 
 func (h *Host) load(s Spec) (Info, error) {
-	f, err := h.find(s)
+	packs, err := h.findAll(s)
 	if err != nil {
 		return Info{}, err
 	}
 	h.unload(false)
-	id := f.manifest.ID
+	h.packs = packs
+	link(h.world, packs)
+	main := packs[len(packs)-1]
+	for _, p := range packs {
+		if p.main {
+			main = p
+		}
+	}
+	plus := false
+	for _, p := range packs {
+		plus = plus || p.info.GMCPPlus
+	}
+	if plus {
+		if err := h.present(); err != nil {
+			h.unload(false)
+			return Info{}, err
+		}
+	}
+	h.loaded = &main.info
+	// dependencies first, so that a dependent finds them running
+	for _, p := range packs {
+		if !p.look() {
+			if err := h.start(p); err != nil {
+				h.unload(false)
+				return Info{}, err
+			}
+		}
+	}
+	if w, ok := h.world_(); ok {
+		for _, p := range packs {
+			if !p.info.GMCPPlus {
+				continue
+			}
+			if err := w.AddPackage(gplus.PackageSpec{ID: p.info.ID, Version: p.info.Version, Dir: p.f.dir,
+				Profile: p.f.manifest.Profiles[gmcpplus.Profile].File, Skin: p.f.manifest.Kind == "skin"}); err != nil {
+				h.unload(false)
+				return Info{}, err
+			}
+		}
+	}
+	out := main.info
+	for _, p := range packs {
+		if p != main {
+			out.With = append(out.With, p.info)
+		}
+	}
+	return out, nil
+}
+
+// start runs a loaded package's entry, if it has one.
+func (h *Host) start(p *loadedPack) error {
+	if p.running {
+		return nil
+	}
+	info, f := &p.info, p.f
+	id := info.ID
 	store := h.stores[id]
 	if store == nil {
 		store = &memory{kv: map[string]json.RawMessage{}}
 		h.stores[id] = store
 	}
-	info := Info{ID: id, Version: f.manifest.Version, Dir: f.dir, Permissions: append([]string{}, f.allow...),
-		GMCPPlus: mpkg.IsGMCPPlus(f.manifest)}
-	if f.entry != nil {
-		info.Lang, info.Entry = f.entry.Lang, f.entry.File
-	}
 	var subscribe []string
+	var err error
 	if info.GMCPPlus {
 		if subscribe, err = gplus.Subscribe(f.dir, f.manifest.Profiles[gmcpplus.Profile].File); err != nil {
-			return Info{}, err
-		}
-		if err := h.present(); err != nil {
-			return Info{}, err
-		}
-		// what a connected game would allow its own package
-		if !slices.Contains(info.Permissions, "send") && s.Allow == nil {
-			info.Permissions = append(info.Permissions, "send")
+			return err
 		}
 	}
-	h.loaded = &info
-	allowed := func(p string) bool { return slices.Contains(info.Permissions, p) }
+	allowed := func(permission string) bool { return slices.Contains(info.Permissions, permission) }
 	lastRun := func() string { return store.last }
 	setLastRun := func(v string) { store.last = v }
+	linked := headlessLinked{h, p}
+	p.running = true // a call its start makes finds it
 	switch info.Lang {
 	case "lua":
 		var src []byte
@@ -481,33 +555,47 @@ func (h *Host) load(s Spec) (Info, error) {
 		rt.SetWM(func(string) *wm.WM { return h.wm })
 		err = rt.LoadStd(lua.PackageInfo{ID: id, Version: info.Version, World: h.world, Dir: f.dir, Entry: info.Entry,
 			Allowed: allowed, Storage: store, Modules: mpkg.LuaModules(f.dir, f.libs), Subscribe: subscribe,
+			Linked: linked, Libraries: mpkg.LuaModules("", f.libs),
 			LastRun: lastRun, SetLastRun: setLastRun}, string(src))
 	case "js":
 		if h.js == nil {
 			err = h.jsErr
 			break
 		}
-		var p js.Package
-		if p, err = js.ReadPackageWithLibraries(f.dir, info.Entry, f.libs, subscribe); err != nil {
+		var jp js.Package
+		if jp, err = js.ReadPackageWithLibraries(f.dir, info.Entry, f.libs, subscribe); err != nil {
 			break
 		}
-		p.Std = &js.PackageInfo{ID: id, Version: info.Version, World: h.world, Dir: f.dir,
-			Allowed: allowed, Storage: store, LastRun: lastRun, SetLastRun: setLastRun}
+		jp.Std = &js.PackageInfo{ID: id, Version: info.Version, World: h.world, Dir: f.dir,
+			Allowed: allowed, Storage: store, Linked: linked, LastRun: lastRun, SetLastRun: setLastRun}
 		// without a bytecode cache the load is done when Load returns
-		h.js.World(h.world).Load(perm.Principal{Kind: perm.WorldPkg, ID: id, Hash: "headless"}, p,
+		h.js.World(h.world).Load(perm.Principal{Kind: perm.WorldPkg, ID: id, Hash: "headless"}, jp,
 			func(_ *js.Realm, lerr error) { err = lerr })
 	}
-	if err == nil && info.GMCPPlus {
-		if w, ok := h.world_(); ok {
-			err = w.AddPackage(gplus.PackageSpec{ID: id, Version: info.Version, Dir: f.dir,
-				Profile: f.manifest.Profiles[gmcpplus.Profile].File, Skin: f.manifest.Kind == "skin"})
+	if err != nil {
+		p.running = false
+	}
+	return err
+}
+
+// stop ends a package's entry.
+func (h *Host) stop(p *loadedPack, removed bool) {
+	if !p.running {
+		return
+	}
+	p.running = false
+	id := p.info.ID
+	switch p.info.Lang {
+	case "lua":
+		if rt, ok := h.lua.Lookup(h.world); ok {
+			rt.EndPackage("pkg:"+id, removed)
+			rt.Unload("pkg:" + id)
+		}
+	case "js":
+		if h.js != nil {
+			h.js.PackageTarget(h.world).Unload(mpkg.Record{Name: id}, removed)
 		}
 	}
-	if err != nil {
-		h.unload(false)
-		return Info{}, err
-	}
-	return info, nil
 }
 
 // present starts the GMCP+ side as a connected game would: GNext welcomed on the world.
@@ -518,8 +606,9 @@ func (h *Host) present() error {
 			Features: append([]string{"animation"}, gplus.BaseFeatures...)}
 	}
 	h.gnext = gnext.New(h.gm, gplus.GNextOptions(caps, gnext.Options{Clock: h.loop.Clock()}))
-	h.plus = gplus.NewClient(gplus.ClientOptions{Engine: gplus.Options{Caps: caps}, GNext: h.gnext, GMCP: h.gm,
+	h.plus = gplus.NewClient(gplus.ClientOptions{Engine: gplus.Options{Caps: caps, Look: h.o.Look}, GNext: h.gnext, GMCP: h.gm,
 		Call:  h.callExport,
+		Links: h.links, CallLinked: h.callLinked, Select: h.selectLook,
 		Show:  func(_, text string) { h.report(ReportEcho, h.pkg(), "", text) },
 		Sound: func(_ string, s gplus.SoundRef) { h.report(ReportLog, s.Package, "info", "sound "+s.Cue+" "+s.File) },
 		Changed: func(string) {
@@ -555,10 +644,13 @@ func (h *Host) present() error {
 func (h *Host) callExport(world, pkg, fn string, args []any) (any, error) {
 	var v any
 	var err error
-	switch {
-	case h.loaded == nil || h.loaded.ID != pkg:
+	p := h.pack(pkg)
+	if p == nil || !p.running {
 		return nil, mpkg.ErrNotRunning
-	case h.loaded.Lang == "lua":
+	}
+	defer h.act(pkg)()
+	switch {
+	case p.info.Lang == "lua":
 		rt, ok := h.lua.Lookup(world)
 		if !ok {
 			return nil, mpkg.ErrNotRunning
@@ -566,7 +658,7 @@ func (h *Host) callExport(world, pkg, fn string, args []any) (any, error) {
 		if v, err = rt.CallExport("pkg:"+pkg, world, fn, args); errors.Is(err, lua.ErrNoExport) {
 			return nil, gplus.ErrNoFunction
 		}
-	case h.loaded.Lang == "js" && h.js != nil:
+	case p.info.Lang == "js" && h.js != nil:
 		e, ok := h.js.PackageTarget(world).(mpkg.Exporter)
 		if !ok {
 			return nil, mpkg.ErrNotRunning
@@ -605,32 +697,25 @@ func (h *Host) Presented(fn func(w *gplus.World)) error {
 }
 
 func (h *Host) unload(removed bool) {
-	if h.loaded == nil {
+	if h.packs == nil {
 		return
 	}
-	id := h.loaded.ID
-	switch h.loaded.Lang {
-	case "lua":
-		if rt, ok := h.lua.Lookup(h.world); ok {
-			rt.EndPackage("pkg:"+id, removed)
-			rt.Unload("pkg:" + id)
-		}
-	case "js":
-		if h.js != nil {
-			h.js.PackageTarget(h.world).Unload(mpkg.Record{Name: id}, removed)
+	if h.plus != nil {
+		h.plus.Detach(h.world) // stops the look package in use
+	}
+	for _, p := range slices.Backward(h.packs) {
+		h.stop(p, removed)
+		if removed {
+			delete(h.stores, p.info.ID)
 		}
 	}
-	h.loaded = nil
+	h.loaded, h.packs = nil, nil
 	if h.plus != nil {
-		h.plus.Detach(h.world)
 		h.gnext.Detach(h.world)
 		h.plus, h.gnext, h.binding.Client = nil, nil, nil
 		if h.js != nil {
 			h.js.SetGNext(nil)
 		}
-	}
-	if removed {
-		delete(h.stores, id)
 	}
 }
 
@@ -681,11 +766,12 @@ func (h *Host) uiEvent(o ui.Owner, e ui.Event) {
 
 // command is a widget's own command: it needs "send", as in the clients.
 func (h *Host) command(_ string, o ui.Owner, command string, _ map[string]ui.Value) {
-	if h.loaded == nil || !slices.Contains(h.loaded.Permissions, "send") {
+	p := h.pack(strings.TrimPrefix(string(o), "pkg:"))
+	if p == nil || !slices.Contains(p.info.Permissions, "send") {
 		h.report(ReportLog, h.pkg(), "warn", fmt.Sprintf("%s may not send commands (%s): it does not have \"send\"", o, command))
 		return
 	}
-	h.typed(h.pkg(), command)
+	h.typed(p.info.ID, command)
 }
 
 func (h *Host) resize(cols, rows int) {
@@ -839,14 +925,17 @@ func (e emitter) Emit(_, name string, args ...any) {
 	}
 }
 
-// records decides the permissions of the loaded package for wpmu's own calls. The network is
+// records decides the permissions of the loaded packages for wpmu's own calls. The network is
 // never given: a preview reaches nothing.
 type records struct{ h *Host }
 
 func (r records) Decide(p perm.Principal, c perm.Capability) (perm.Decision, bool) {
-	l := r.h.loaded
+	var l *Info
+	if x := r.h.pack(p.ID); x != nil {
+		l = &x.info
+	}
 	switch {
-	case l == nil || p.ID != l.ID || strings.HasPrefix(string(c), "net:"):
+	case l == nil || strings.HasPrefix(string(c), "net:"):
 		return perm.Deny, true
 	case c == perm.SessionCapture && !slices.Contains(l.Permissions, "send"):
 		return perm.Deny, true

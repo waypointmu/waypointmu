@@ -152,7 +152,9 @@ func StdConfig(home string, roots []gmcpkg.Object) gmcpkg.Config {
 		Languages: []string{"lua", "js", "tf"}, Contained: []string{"lua", "js"},
 		// what a gnext target may ask for: the script API and the GNext parts the engine speaks
 		Features: []string{"gmcp", "cmcp", "ui.bind", "fetch",
-			"gnext-api-1", "GNext.Core", "GNext.Cmd", "GNext.Subscribe", "GNext.Layout", "GNext.Package"},
+			"gnext-api-1", "GNext.Core", "GNext.Cmd", "GNext.Subscribe", "GNext.Layout", "GNext.Package",
+			// linked packages (GMCP+ SPEC.3 3.2.25): gplus, mpkg/linked.go and the runtimes
+			"linked"},
 		// the host interfaces a library may bind to: cairn-js is built for cairn ABI 18
 		ABI:          map[string]int{"cairn": 18},
 		Capabilities: map[string]string{"protocol:gmcp-plus": "1"},
