@@ -4,6 +4,8 @@ package gplus
 
 import (
 	"errors"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/waypointmu/gmcpkg/gmcpplus"
@@ -23,7 +25,8 @@ var ErrNoFunction = errors.New("gplus: no such function")
 type scope struct {
 	w      *World
 	pkg    *pack
-	nav    *pack    // whose views Nav and show mean (a skin's: the package in its slot)
+	nav    *pack    // whose views Nav and show mean (an unlinked skin's: the package in its slot)
+	code   *pack    // whose functions a definition names, when it is a dependency's (link.go)
 	reads  []string // the data packages a function is given
 	tokens map[string]string
 	event  *Event
@@ -44,7 +47,7 @@ type defRow struct {
 func (s *scope) data(name string) any {
 	switch name {
 	case UIPackage:
-		return s.w.ui[s.pkg.id]
+		return s.w.ui[s.w.uiOwner(s.pkg.id)]
 	case NavPackage:
 		n := s.nav
 		if n == nil {
@@ -54,7 +57,7 @@ func (s *scope) data(name string) any {
 	case PlacePackage:
 		return s.w.placeDoc()
 	}
-	if d, ok := s.w.published[s.pkg.id][name]; ok {
+	if d, ok := s.w.publishedFor(s.pkg.id, name); ok {
 		return d
 	}
 	return s.w.data[name]
@@ -95,9 +98,10 @@ func (s *scope) snapshot() map[string]any {
 	add(s.reads)
 	add(s.pkg.set.GMCP.Subscribe)
 	add([]string{UIPackage, NavPackage, PlacePackage})
-	for n, d := range s.w.published[s.pkg.id] {
-		out[n] = d
+	for _, dep := range slices.Backward(s.w.deps(s.pkg)) {
+		maps.Copy(out, s.w.published[dep.id])
 	}
+	maps.Copy(out, s.w.published[s.pkg.id])
 	return out
 }
 
@@ -105,11 +109,15 @@ func (s *scope) call(name string, args ...any) (any, bool) {
 	if s.noFn {
 		return nil, false
 	}
-	if s.pkg.skin() { // a skin has no code
+	p := s.pkg
+	if s.code != nil {
+		p = s.code
+	}
+	if p.Skin && len(s.w.deps(p)) == 0 { // a skin has no code
 		s.w.report(s.pkg.id, "feature", "skin_code "+name, "not_implemented")
 		return nil, false
 	}
-	v, err := s.w.e.host.Call(s.w.session, s.pkg.id, name, args...)
+	v, err := s.w.invoke(p, name, args)
 	if err != nil {
 		if errors.Is(err, ErrNoFunction) {
 			s.w.report(s.pkg.id, "feature", name, "missing_function")

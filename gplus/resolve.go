@@ -34,8 +34,9 @@ type target struct {
 	key    string
 	local  string
 	// a drawing
-	hits []gmcpplus.Hit
-	def  *gmcpplus.Def
+	hits  []gmcpplus.Hit
+	def   *gmcpplus.Def
+	owner *pack // whose files and functions the definition uses
 	// the definition's rows, to give a click its row
 	rows  map[string]map[string]*defRow // repeat ref -> key
 	props map[string]any
@@ -54,6 +55,7 @@ type builder struct {
 	static    bool // the install-time check: report, call nothing
 	// how the screens move the textport
 	expand, shrink *Motion
+	finishes       map[string]finish // region \x00 ref of transitions with on-finish
 }
 
 type change struct {
@@ -64,7 +66,7 @@ type change struct {
 }
 
 func (w *World) builder() *builder {
-	return &builder{w: w, ids: map[string]bool{}, targets: map[string]*target{}, values: map[string]any{}}
+	return &builder{w: w, ids: map[string]bool{}, targets: map[string]*target{}, values: map[string]any{}, finishes: map[string]finish{}}
 }
 
 // unique makes an id unique in the model, reporting a repeat the package wrote.
@@ -93,6 +95,8 @@ type layoutCtx struct {
 	show   string // the region show acts on
 	// slots fills a slot with the screen of another region; nil: no slots here
 	slots func(region string) *Screen
+	// tokens carried between linked packages, under and over the layout's own
+	under, over []layer
 }
 
 // switched applies the first <when> or <variant> child that matches (section 3.2.12) and
@@ -151,18 +155,19 @@ func (b *builder) nodes(list []gmcpplus.Node, ctx *layoutCtx, depth int) []*Node
 	return out
 }
 
-// pick finds what draws a node: its widget, a fallback, or nothing known.
-func (b *builder) pick(n gmcpplus.Node, props map[string]gmcpplus.Value, ctx *layoutCtx) (name string, def *gmcpplus.Def) {
+// pick finds what draws a node: its widget, a fallback, or nothing known. owner is the package
+// a definition is from: this one, or a dependency it is linked to.
+func (b *builder) pick(n gmcpplus.Node, props map[string]gmcpplus.Value, ctx *layoutCtx) (name string, def *gmcpplus.Def, owner *pack) {
 	caps := b.w.e.caps
 	// a front end without pixels draws a definition only when its art has characters
-	draws := func(d *gmcpplus.Def) bool {
+	draws := func(d *gmcpplus.Def, from *pack) bool {
 		return caps.has("widgetdefs") && d.Art != "" &&
-			(slices.Contains(caps.Classes, "graphical") || ctx.sc.pkg.hasCells(d.Art))
+			(slices.Contains(caps.Classes, "graphical") || from.hasCells(d.Art))
 	}
 	tries := []string{n.W}
-	if d := ctx.sc.pkg.defs[n.W]; d != nil {
-		if draws(d) {
-			return n.W, d
+	if d, from := b.w.def(ctx.sc.pkg, n.W); d != nil {
+		if draws(d, from) {
+			return n.W, d, from
 		}
 		tries = append(tries, strings.Fields(d.Fallback)...)
 	}
@@ -175,13 +180,13 @@ func (b *builder) pick(n gmcpplus.Node, props map[string]gmcpplus.Value, ctx *la
 			break
 		}
 		if caps.draws(t) {
-			return t, nil
+			return t, nil, nil
 		}
-		if d := ctx.sc.pkg.defs[t]; d != nil && i > 0 && draws(d) {
-			return t, d
+		if d, from := b.w.def(ctx.sc.pkg, t); d != nil && i > 0 && draws(d, from) {
+			return t, d, from
 		}
 	}
-	return "", nil
+	return "", nil, nil
 }
 
 func (b *builder) node(n gmcpplus.Node, ctx *layoutCtx, depth int) []*Node {
@@ -204,7 +209,7 @@ func (b *builder) node(n gmcpplus.Node, ctx *layoutCtx, depth int) []*Node {
 	if v, ok := props["show-if"]; ok && sc.eval(v) != true && Text(sc.eval(v)) != "true" && !b.static {
 		return nil
 	}
-	widget, def := b.pick(n, props, ctx)
+	widget, def, owner := b.pick(n, props, ctx)
 	if widget != n.W || def == nil && !b.w.e.caps.draws(n.W) {
 		b.w.report(pkg, "widget", n.W, "unsupported_widget")
 	}
@@ -267,7 +272,10 @@ func (b *builder) node(n gmcpplus.Node, ctx *layoutCtx, depth int) []*Node {
 				b.w.code(pkg, "PROP_DROPPED", n.W+"."+name)
 			}
 		}
-		out.Drawing = b.drawDef(def, used, out.ID, sc, tg)
+		tg.owner = owner
+		inside := sc
+		inside.code = owner
+		out.Drawing = b.drawDef(def, used, out.ID, inside, tg)
 		tg.on = n.On
 		for _, a := range n.On {
 			out.Events = appendOnce(out.Events, a.Event)
@@ -284,7 +292,7 @@ func (b *builder) node(n gmcpplus.Node, ctx *layoutCtx, depth int) []*Node {
 	out.Props = map[string]any{}
 	declared := props
 	// a package widget drawn by its fallback keeps its defaults
-	if d := sc.pkg.defs[n.W]; d != nil {
+	if d, _ := b.w.def(sc.pkg, n.W); d != nil {
 		for _, p := range d.Props {
 			if p.Default != "" {
 				if _, set := declared[p.Name]; !set {
@@ -380,7 +388,7 @@ func (b *builder) node(n gmcpplus.Node, ctx *layoutCtx, depth int) []*Node {
 	case len(kids) > 0 && !spec.optional:
 		b.w.code(pkg, "CHILDREN_DROPPED", widget)
 	}
-	if fn, ok := declared["on-change"]; ok && !b.static && !sc.pkg.skin() {
+	if fn, ok := declared["on-change"]; ok && !b.static && (!sc.pkg.Skin || len(b.w.deps(sc.pkg)) > 0) {
 		b.watch(sc.pkg.id, Text(fn.Lit), out)
 	}
 	b.targets[out.ID] = tg
@@ -598,7 +606,11 @@ func (b *builder) drawDef(d *gmcpplus.Def, props map[string]any, id string, sc s
 		rows[r.Ref] = list
 		tg.rows[r.Ref] = byKey
 	}
-	out := &Drawing{Package: sc.pkg.id, Art: d.Art, Target: id}
+	from := sc.pkg
+	if sc.code != nil {
+		from = sc.code
+	}
+	out := &Drawing{Package: from.id, Art: d.Art, Target: id}
 	tg.hits = d.Hits
 	out.Hits = b.hitInfo(sc, d.Hits, hits)
 	out.State = mudart.State{Parts: parts, Rows: rows, Hits: hits}
@@ -663,7 +675,8 @@ func tokens(l *gmcpplus.Layout, sc *scope) (map[string]string, []string) {
 // screen resolves one screen of a layout.
 func (b *builder) screen(l *gmcpplus.Layout, s gmcpplus.Screen, ctx *layoutCtx) *Screen {
 	sc := &ctx.sc
-	tok, edge := tokens(l, sc)
+	own, marks := tokens(l, sc)
+	tok, edge := stack(ctx.under, layer{own, marks}, ctx.over)
 	sc.tokens = tok
 	out := &Screen{Region: ctx.region, Package: sc.pkg.id, ID: s.ID, Title: s.Title, Tokens: tok, Edge: edge}
 	// a screen with a slot shows views in the slot's region
@@ -829,6 +842,9 @@ func (b *builder) decorate(l *gmcpplus.Layout, out *Screen, ctx *layoutCtx) {
 	for _, t := range l.Transitions {
 		if !(cycle && t.After != "") && valid(t.Ref, t.Ease, t.MS, t.To, t.From) {
 			out.Transitions = append(out.Transitions, t)
+			if t.OnFinish != "" && !b.static && (!sc.pkg.Skin || len(b.w.deps(sc.pkg)) > 0) {
+				b.finishes[ctx.region+"\x00"+t.Ref] = finish{pkg, t.OnFinish}
+			}
 		}
 	}
 	for _, s := range l.States {

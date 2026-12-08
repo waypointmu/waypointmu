@@ -37,7 +37,7 @@ func (w *World) catalogue() []catWidget {
 	var out []catWidget
 	count := map[string]int{}
 	for _, p := range w.packs {
-		if p.set.Catalogue == nil {
+		if p.set.Catalogue == nil || !w.active(p) {
 			continue
 		}
 		seen := map[string]bool{}
@@ -233,6 +233,10 @@ func (w *World) placed(b *builder, pr presentation) []*PlacedWidget {
 			p.Styles = append(p.Styles, StyleChoice{ID: s.ID, Name: nz(s.Name, s.ID)})
 		}
 		sc := scope{w: w, pkg: a.w.pkg, reads: a.reads()}
+		under, over := w.carried(pr.regions, a.w.pkg, nil)
+		if len(under)+len(over) > 0 {
+			sc.tokens, _ = stack(under, layer{}, over)
+		}
 		ctx := &layoutCtx{sc: sc, layout: a.w.w.ID, prefix: "w:" + a.w.id + "/", region: RegionMain, show: RegionMain}
 		if nodes := b.nodes(a.style.Root, ctx, 0); len(nodes) > 0 {
 			p.Content = nodes[0]
