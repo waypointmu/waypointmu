@@ -879,7 +879,7 @@ func (r *Realm) reportScriptError(cb int, err error) {
 		return
 	}
 	now := r.rt.rs.o.Loop.Clock().Now()
-	if _, serr := g.ScriptError(r.session(), r.owner.ID, fmt.Sprintf("cb:%d", cb), now); serr != nil {
+	if _, serr := g.ScriptError(r.session(), r.owner.ID, fmt.Sprintf("cb:%d", cb), now); serr != nil && !errors.Is(serr, gmcp.ErrNotEnabled) {
 		r.rt.rs.logf("error", r.id, "script_error report: %v", serr)
 	}
 }

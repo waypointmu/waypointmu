@@ -208,9 +208,13 @@ func nodes(m *Model) map[string]*Node {
 
 func TestPlacesRoutesSlotsAndData(t *testing.T) {
 	_, w, h := newWorld(t, guiCaps, "", fixture())
-	// in no place the text view shows the panel list
+	// in no place (not logged in) there is only text: no panels, no widgets, even for a player who
+	// likes widgets (3.2.18 rule 6)
+	w.e.o.LayoutMode = Widgets
 	m := w.Model()
-	if m.Presentation != TextOnly || !m.Textport.Supplied || len(m.Panels) != 1 || h.subscribed() != "Char.Status Char.Vitals" {
+	w.e.o.LayoutMode = Immersive
+	if m.Presentation != TextOnly || !m.Textport.Supplied || len(m.Panels) != 0 || len(m.Widgets) != 0 ||
+		!slices.Equal(m.Available, []string{TextOnly}) || h.subscribed() != "Char.Status" {
 		t.Fatalf("with no place: %+v %s", m, h.subscribed())
 	}
 	w.SetPlaces(aboard)
@@ -685,5 +689,21 @@ func TestFilters(t *testing.T) {
 		if got := filtered(c.in, []string{c.filters}); got != c.want {
 			t.Errorf("%v|%s = %q, want %q", c.in, c.filters, got, c.want)
 		}
+	}
+}
+
+// The panel list belongs to the text view of a place that routes something (3.2.8, 3.2.18 rule 6).
+func TestPanelsOnlyWhereARouteMatches(t *testing.T) {
+	_, w, _ := newWorld(t, guiCaps, "", fixture())
+	w.SetPlaces(aboard)
+	if err := w.SetView(TextOnly); err != nil {
+		t.Fatal(err)
+	}
+	if m := w.Model(); len(m.Panels) != 1 {
+		t.Fatalf("at a console, in text: %d panels", len(m.Panels))
+	}
+	w.SetPlaces([]gnext.Place{{Kind: "nowhere", ID: "x"}})
+	if m := w.Model(); len(m.Panels) != 0 {
+		t.Fatalf("where nothing is routed: %d panels", len(m.Panels))
 	}
 }

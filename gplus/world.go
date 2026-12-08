@@ -560,7 +560,9 @@ func (w *World) presentation() presentation {
 			widgets = true
 		}
 	}
-	widgets = widgets || len(w.offered()) > 0
+	// before the game has said where the player is (not logged in yet) there is only text, also
+	// for widgets that belong everywhere
+	widgets = widgets || len(w.places) > 0 && len(w.offered()) > 0
 	if immersive {
 		pr.available = append(pr.available, Immersive)
 	}
@@ -581,6 +583,23 @@ func (w *World) presentation() presentation {
 		pr.is = TextOnly // widgets are shown only to a player who is in the widgets view
 	}
 	return pr
+}
+
+// panels are the panel lists the text presentation shows: none while no route matches, when only
+// the textport is shown (section 3.2.18 rule 6).
+func (w *World) panels(pr presentation) (out []PanelView) {
+	if pr.is != TextOnly || len(pr.regions) == 0 {
+		return nil
+	}
+	for _, p := range w.packs {
+		if !w.active(p) {
+			continue
+		}
+		for _, panel := range p.set.GMCP.Panels {
+			out = append(out, PanelView{Package: p.id, ID: panel.ID, Title: panel.Title, Bind: panel.Bind})
+		}
+	}
+	return out
 }
 
 // wanted is what should be subscribed: what each package needs while it runs, and what is
@@ -604,13 +623,8 @@ func (w *World) wanted() map[string]bool {
 	pr := w.presentation()
 	switch pr.is {
 	case TextOnly:
-		for _, p := range w.packs {
-			if !w.active(p) {
-				continue
-			}
-			for _, panel := range p.set.GMCP.Panels {
-				add(p, panel.Bind)
-			}
+		for _, panel := range w.panels(pr) {
+			add(w.pack(panel.Package), panel.Bind)
 		}
 	default:
 		for _, r := range pr.regions {
@@ -693,16 +707,9 @@ func (w *World) Model() *Model {
 	if pr.is != TextOnly {
 		m.Widgets = w.placed(b, pr)
 	}
-	if pr.is == TextOnly {
-		for _, p := range w.packs {
-			if !w.active(p) {
-				continue
-			}
-			for _, panel := range p.set.GMCP.Panels {
-				m.Panels = append(m.Panels, PanelView{Package: p.id, ID: panel.ID, Title: panel.Title, Bind: panel.Bind,
-					Data: w.data[panel.Bind], Unavailable: w.why(panel.Bind)})
-			}
-		}
+	for _, panel := range w.panels(pr) {
+		panel.Data, panel.Unavailable = w.data[panel.Bind], w.why(panel.Bind)
+		m.Panels = append(m.Panels, panel)
 	}
 	// the one textport
 	m.Textport = Textport{Supplied: true}
