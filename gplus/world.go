@@ -18,6 +18,7 @@ import (
 type World struct {
 	e             *Engine
 	session, name string
+	origin        string // the host:port connected to
 	packs         []*pack
 	places        []gnext.Place
 	data          map[string]any
