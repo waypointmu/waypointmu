@@ -409,16 +409,30 @@ func (c *Client) Subscribe(session string, pkgs []string) {
 			}
 		}
 	}
-	err := c.o.GNext.Subscribe(session, reqs...)
-	if errors.Is(err, gnext.CodeTooManySubs) {
-		for _, r := range reqs {
-			if err := c.o.GNext.Subscribe(session, r); errors.Is(err, gnext.CodeTooManySubs) {
-				if w, ok := c.Engine.World(session); ok {
-					w.Refuse(r.Pkg, string(gnext.CodeTooManySubs))
-				}
+	if refusedHere(c.o.GNext.Subscribe(session, reqs...)) == "" {
+		return // sent, or nothing can be sent yet (the welcome asks again)
+	}
+	// the request is refused whole: ask one at a time, and say which cannot be had
+	for _, r := range reqs {
+		err := c.o.GNext.Subscribe(session, r)
+		if code := refusedHere(err); code != "" {
+			c.show(session, fmt.Sprintf("%% no data for %s: %v", r.Pkg, err))
+			if w, ok := c.Engine.World(session); ok {
+				w.Refuse(r.Pkg, string(code))
 			}
 		}
 	}
+}
+
+// refusedHere is the protocol code of a subscription the client itself refused, "" for any other
+// result.
+func refusedHere(err error) gnext.Code {
+	for _, code := range []gnext.Code{gnext.CodeTooManySubs, gnext.CodeNotSubscribable} {
+		if errors.Is(err, code) {
+			return code
+		}
+	}
+	return ""
 }
 
 // Unsubscribe implements Host.

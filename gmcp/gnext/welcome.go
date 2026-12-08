@@ -131,7 +131,12 @@ func (c *Client) onWelcome(session string, s *session, data json.RawMessage) {
 			reqs = append(reqs, s.wanted[k])
 		}
 		if err := c.subscribe(session, s, reqs); err != nil {
-			c.fail(session, fmt.Errorf("gnext: restoring subscriptions: %w", err))
+			// one at a time, so that what cannot be had does not keep back the rest
+			for _, r := range reqs {
+				if err := c.subscribe(session, s, []SubReq{r}); err != nil {
+					c.fail(session, fmt.Errorf("gnext: restoring subscriptions: %w", err))
+				}
+			}
 		}
 	}
 }
