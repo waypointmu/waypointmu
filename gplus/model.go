@@ -211,6 +211,9 @@ type PlacedWidget struct {
 	Locked    bool          `json:"locked,omitempty"`
 	Tab       string        `json:"tab,omitempty"`
 	Window    bool          `json:"window,omitempty"`
+	// Tokens is the palette in force for it: what its package and the look in use declare for the
+	// views of this place. A front end colours the widget's frame and ordinary controls by them.
+	Tokens map[string]string `json:"tokens,omitempty"`
 	// Content is nil when nothing of it can be drawn: show the name.
 	Content *Node `json:"content,omitempty"`
 	// Unavailable says why, when the game serves none of the data the widget reads. The widget

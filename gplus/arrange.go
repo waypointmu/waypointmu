@@ -233,10 +233,8 @@ func (w *World) placed(b *builder, pr presentation) []*PlacedWidget {
 			p.Styles = append(p.Styles, StyleChoice{ID: s.ID, Name: nz(s.Name, s.ID)})
 		}
 		sc := scope{w: w, pkg: a.w.pkg, reads: a.reads()}
-		under, over := w.carried(pr.regions, a.w.pkg, nil)
-		if len(under)+len(over) > 0 {
-			sc.tokens, _ = stack(under, layer{}, over)
-		}
+		sc.tokens = w.widgetTokens(pr, a.w.pkg)
+		p.Tokens = sc.tokens
 		ctx := &layoutCtx{sc: sc, layout: a.w.w.ID, prefix: "w:" + a.w.id + "/", region: RegionMain, show: RegionMain}
 		if nodes := b.nodes(a.style.Root, ctx, 0); len(nodes) > 0 {
 			p.Content = nodes[0]
@@ -245,6 +243,50 @@ func (w *World) placed(b *builder, pr presentation) []*PlacedWidget {
 		out = append(out, p)
 	}
 	return out
+}
+
+// widgetTokens is the palette of a catalogue widget of pkg here, so that it looks like the
+// place it is in: what the package declares for the views shown (its chrome, then the main
+// view's widget set or layout), under the chrome of the look in use when that is linked to it.
+func (w *World) widgetTokens(pr presentation, p *pack) map[string]string {
+	var under []layer
+	if l, ok := w.chromeOf(p); ok {
+		under = append(under, l)
+	}
+	for _, region := range []string{RegionChrome, RegionMain} {
+		r, ok := pr.regions[region]
+		if !ok {
+			continue
+		}
+		// the package's own view, or the dependency's view of the same name behind a look's
+		from := r.pkg
+		if from != p && (!slices.Contains(w.deps(from), p) || region != RegionMain) {
+			continue
+		}
+		v, ok := p.view(r.view)
+		if !ok {
+			continue
+		}
+		for _, kind := range []string{"layout", "widgets"} {
+			if a, ok := w.e.caps.choose(v, kind); ok {
+				if l := p.layout(a); l != nil {
+					was := w.drawPlace
+					w.drawPlace = r.place
+					t, edge := tokens(l, &scope{w: w, pkg: p, reads: v.Reads})
+					w.drawPlace = was
+					under = append(under, layer{t, edge})
+				}
+			}
+		}
+	}
+	var over []layer
+	if look := w.look(); look != nil && look != p && slices.Contains(w.deps(look), p) {
+		if l, ok := w.chromeOf(look); ok {
+			over = append(over, l)
+		}
+	}
+	t, _ := stack(under, layer{}, over)
+	return t
 }
 
 func nz(s, or string) string {

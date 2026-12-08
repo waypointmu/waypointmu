@@ -45,7 +45,7 @@ func TestCells(t *testing.T) {
 		b, _ := json.Marshal(frame(s).Cells)
 		return string(b)
 	}
-	want := `[{"cols":10,"rows":4,"parts":[{"x":1,"y":0,"lines":[[["hi","#000000","",6],2,["a[31mbc","","",0]]]}]}]`
+	want := `[{"cols":10,"rows":4,"parts":[{"x":1,"y":0,"lines":[[["hi","#000000","",6],2,["a[31mbc","","",0]]],"layer":1}]}]`
 	if got := cells(`{}`); got != want {
 		t.Fatal(got)
 	}
@@ -61,10 +61,10 @@ func TestCells(t *testing.T) {
 	if got := cells(`{"parts":{"g":{"visible":false}}}`); strings.Contains(got, `"hi"`) {
 		t.Fatal(got)
 	}
-	// what characters cannot show leaves the fallback widgets to it
+	// a turned, scaled or skewed part keeps its drawing and says how it is turned
 	for _, k := range []string{"rotate", "scale", "scaleY", "skewX"} {
 		f := frame(`{"parts":{"g":{"` + k + `":3}}}`)
-		if f.Cells != nil || len(f.Skipped) != 1 {
+		if len(f.Cells) != 1 || len(f.Skipped) != 0 || len(f.Cells[0].Parts[0].Matrix) != 6 {
 			t.Fatal(k, f.Cells, f.Skipped)
 		}
 	}

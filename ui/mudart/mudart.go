@@ -216,7 +216,7 @@ type Frame struct {
 	Boxes   map[string][]float64 `json:"boxes"`
 	Skipped []string             `json:"skipped,omitempty"` // what Draws left out, sorted
 	Fonts   []Font               `json:"fonts,omitempty"`   // not set by Doc.Frame: see Doc.Fonts
-	// Cells is the character art, when State.Cells asked and the changes can be shown in it.
+	// Cells is the character art, when State.Cells asked.
 	Cells []CellGrid `json:"cells,omitempty"`
 }
 
@@ -1152,7 +1152,6 @@ func (d *Doc) Frame(s State) (Frame, error) {
 	skipped := map[string]bool{}
 	size, moving := 0, 0
 	var characters []cellInstance
-	turned := false
 	hit := func(h Hit, l *layer, w place) {
 		h.X, h.Y, h.W, h.H = w.box[0], w.box[1], w.box[2], w.box[3]
 		if l.hitPath != "" {
@@ -1192,8 +1191,8 @@ func (d *Doc) Frame(s State) (Frame, error) {
 			return
 		}
 		if s.Cells && len(d.cells) > 0 {
-			if in, shown, t := instance(l, &sc); shown && len(characters) < MaxLayers {
-				characters, turned = append(characters, in), turned || t
+			if in, shown := instance(l, &sc); shown && len(characters) < MaxLayers {
+				characters = append(characters, in)
 			}
 		}
 		if l.id != "" && suffix == "" {
@@ -1293,11 +1292,7 @@ func (d *Doc) Frame(s State) (Frame, error) {
 		}
 	}
 	if s.Cells && len(d.cells) > 0 {
-		if turned {
-			skipped["character art (rotation, scale or skew)"] = true
-		} else {
-			out.Cells = d.grids(characters)
-		}
+		out.Cells = d.grids(characters)
 	}
 	out.Skipped = slices.Sorted(maps.Keys(skipped))
 	if size > maxOutput {

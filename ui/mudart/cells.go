@@ -10,6 +10,7 @@ package mudart
 import (
 	"fmt"
 	"math"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -59,6 +60,15 @@ type CellPart struct {
 	X     int     `json:"x"`
 	Y     int     `json:"y"`
 	Lines [][]any `json:"lines"`
+	// Matrix, when set, is how the part is turned, scaled, skewed or resized from where the grid
+	// has it, in drawing units. X and Y then do not include its movement: the matrix does. A client
+	// that cannot transform characters draws it as it is.
+	Matrix []float64 `json:"matrix,omitempty"`
+	// Align is the text-anchor of the part's lettering, "middle" or "end"; "" the start. A slot's
+	// text longer or shorter than its run is placed by it.
+	Align string `json:"align,omitempty"`
+	// Layer is the part's index in the drawing, for what a client keeps by part.
+	Layer int `json:"layer"`
 }
 
 // cellText keeps the characters that take a cell of their own and print: no controls (so no
@@ -196,46 +206,75 @@ type cellInstance struct {
 	l      *layer
 	values map[string]any
 	dx, dy float64 // how far it moved from where the grids have it, in drawing units
+	// m is the whole change from the grids' placing, when it is more than a movement.
+	m *matrix
 }
 
-// moved is where the x and y of a part and of those around it have taken its middle, with the
-// values pick gives each.
-func moved(l *layer, pick func(*layer) map[string]any) (float64, float64) {
-	now, authored := identity, identity
+// placing of a part and of those around it with the values pick gives each, in drawing units.
+func placedBy(l *layer, pick func(*layer) map[string]any) matrix {
+	now, fixed := identity, identity
 	for _, x := range l.chain {
 		if m := x.transform; m != nil {
-			now, authored = times(now, matrix(m)), times(authored, matrix(m))
+			now, fixed = times(now, matrix(m)), times(fixed, matrix(m))
 		}
 		v := pick(x)
 		now = times(now, matrix{1, 0, 0, 1, number(v["x"], 0), number(v["y"], 0)})
+		turn, k := number(v["rotate"], 0), number(v["scale"], 1)
+		sx, sy := k*number(v["scaleX"], 1), k*number(v["scaleY"], 1)
+		kx, ky := number(v["skewX"], 0), number(v["skewY"], 0)
+		if turn == 0 && sx == 1 && sy == 1 && kx == 0 && ky == 0 {
+			continue
+		}
+		o := x.origin
+		if o == nil {
+			back := inverse(fixed)
+			cx, cy := x.box[0]+x.box[2]/2, x.box[1]+x.box[3]/2
+			o = []float64{back[0]*cx + back[2]*cy + back[4], back[1]*cx + back[3]*cy + back[5]}
+		}
+		now = times(now, matrix{1, 0, 0, 1, o[0], o[1]})
+		sin, cos := math.Sincos(turn * math.Pi / 180)
+		now = times(now, matrix{cos, sin, -sin, cos, 0, 0})
+		now = times(now, matrix{1, 0, math.Tan(kx * math.Pi / 180), 1, 0, 0})
+		now = times(now, matrix{1, math.Tan(ky * math.Pi / 180), 0, 1, 0, 0})
+		now = times(now, matrix{sx, 0, 0, sy, 0, 0})
+		now = times(now, matrix{1, 0, 0, 1, -o[0], -o[1]})
 	}
-	d := times(now, inverse(authored))
-	cx, cy := l.box[0]+l.box[2]/2, l.box[1]+l.box[3]/2
-	return d[0]*cx + d[2]*cy + d[4], d[1]*cx + d[3]*cy + d[5]
+	return times(now, inverse(fixed))
 }
 
-// instance is how a part that shows is drawn in characters. turned means a rotation, scale or
-// skew was changed, which characters cannot show.
-func instance(l *layer, s *scene) (in cellInstance, shown, turned bool) {
+// instance is how a part that shows is drawn in characters.
+func instance(l *layer, s *scene) (in cellInstance, shown bool) {
 	for _, x := range l.chain {
 		v, _ := s.values(x, true)
 		if number(v["opacity"], 1) <= 0 {
-			return in, false, false
-		}
-		for _, k := range []struct {
-			name string
-			none float64
-		}{{"rotate", 0}, {"scale", 1}, {"scaleX", 1}, {"scaleY", 1}, {"skewX", 0}, {"skewY", 0}} {
-			if number(v[k.name], k.none) != number(x.slots[k.name], k.none) {
-				turned = true
-			}
+			return in, false
 		}
 	}
-	nx, ny := moved(l, func(x *layer) map[string]any { v, _ := s.values(x, true); return v })
-	ox, oy := moved(l, func(x *layer) map[string]any { return x.slots })
 	values, _ := s.values(l, true)
-	return cellInstance{l: l, values: values, dx: nx - ox, dy: ny - oy}, true, turned
+	now := placedBy(l, func(x *layer) map[string]any { v, _ := s.values(x, true); return v })
+	was := placedBy(l, func(x *layer) map[string]any { return x.slots })
+	d := times(now, inverse(was))
+	// a changed width or height, from the part's left and top: bars and meters
+	w, h := 1.0, 1.0
+	if a := number(l.slots["width"], 0); a > 0 {
+		w = math.Max(0, number(values["width"], a)) / a
+	}
+	if a := number(l.slots["height"], 0); a > 0 {
+		h = math.Max(0, number(values["height"], a)) / a
+	}
+	if w != 1 || h != 1 {
+		bx, by := l.box[0], l.box[1]
+		d = times(d, matrix{w, 0, 0, h, bx * (1 - w), by * (1 - h)})
+	}
+	cx, cy := l.box[0]+l.box[2]/2, l.box[1]+l.box[3]/2
+	in = cellInstance{l: l, values: values, dx: d[0]*cx + d[2]*cy + d[4] - cx, dy: d[1]*cx + d[3]*cy + d[5] - cy}
+	if math.Abs(d[0]-1) > 1e-6 || math.Abs(d[3]-1) > 1e-6 || math.Abs(d[1]) > 1e-6 || math.Abs(d[2]) > 1e-6 {
+		in.m = &d
+	}
+	return in, true
 }
+
+var textAnchor = regexp.MustCompile(`text-anchor\s*=\s*["'](middle|end)["']`)
 
 // grids resolves every size for the parts shown. A size that would be too large is left out.
 func (d *Doc) grids(shown []cellInstance) []CellGrid {
@@ -249,12 +288,28 @@ func (d *Doc) grids(shown []cellInstance) []CellGrid {
 		grid := CellGrid{Cols: g.cols, Rows: g.rows, Parts: []CellPart{}}
 		fits := true
 		for _, in := range shown {
+			if len(parts[in.l.index-1]) == 0 {
+				if part, ok := d.speck(in, g); ok && runs < maxCellRuns {
+					runs++
+					grid.Parts = append(grid.Parts, part)
+				}
+				continue
+			}
 			for _, p := range parts[in.l.index-1] {
 				dx := int(math.Round(in.dx * float64(g.cols) / d.viewBox[2]))
 				dy := int(math.Round(in.dy * float64(g.rows) / d.viewBox[3]))
 				// beyond the grid is off it, however far
 				dx, dy = max(-2*MaxCellSize, min(dx, 2*MaxCellSize)), max(-2*MaxCellSize, min(dy, 2*MaxCellSize))
-				part := CellPart{X: p.x + dx, Y: p.y + dy, Lines: make([][]any, 0, len(p.lines))}
+				if in.m != nil {
+					dx, dy = 0, 0
+				}
+				part := CellPart{X: p.x + dx, Y: p.y + dy, Lines: make([][]any, 0, len(p.lines)), Layer: p.layer}
+				if in.m != nil {
+					part.Matrix = in.m[:]
+				}
+				if m := textAnchor.FindStringSubmatch(in.l.svg); m != nil {
+					part.Align = m[1]
+				}
 				for _, line := range p.lines {
 					res := make([]any, 0, len(line))
 					for _, r := range line {
@@ -299,4 +354,51 @@ func (in cellInstance) colour(c string) string {
 		return cellColour(in.values[c[2:len(c)-2]])
 	}
 	return c
+}
+
+var circleRadius = regexp.MustCompile(`<circle\b[^>]*?\sr="([0-9.]+)"`)
+
+// Round reports whether the drawing is built around a large circle (a scope, a dial): a client
+// fitting character art to a room then keeps its proportions.
+func (d *Doc) Round() bool {
+	least := 0.3 * math.Min(d.viewBox[2], d.viewBox[3])
+	for _, l := range d.layers {
+		for _, m := range circleRadius.FindAllStringSubmatch(l.svg, 8) {
+			if r, err := strconv.ParseFloat(m[1], 64); err == nil && r >= least {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+var (
+	shape       = regexp.MustCompile(`<(?:circle|ellipse|rect|polygon|path)\b`)
+	literalFill = regexp.MustCompile(`\sfill="(#[0-9a-fA-F]{3,8})"`)
+)
+
+// speck stands in for a row of data that the grid has no characters for, being smaller than they
+// show: a blip or a body on a chart is then still there, as a dot of its colour.
+func (d *Doc) speck(in cellInstance, g cellGrid) (CellPart, bool) {
+	l := in.l
+	if l.template == nil || !shape.MatchString(l.svg) {
+		return CellPart{}, false
+	}
+	sx, sy := float64(g.cols)/d.viewBox[2], float64(g.rows)/d.viewBox[3]
+	if l.box[2]*sx > 2.5 || l.box[3]*sy > 1.5 || l.box[2] <= 0 {
+		return CellPart{}, false
+	}
+	colour := cellColour(in.values["fill"])
+	if m := literalFill.FindStringSubmatch(l.svg); colour == "" && m != nil {
+		colour = cellColour(m[1])
+	}
+	if colour == "" {
+		return CellPart{}, false
+	}
+	x := (l.box[0] + l.box[2]/2 + in.dx - d.viewBox[0]) * sx
+	y := (l.box[1] + l.box[3]/2 + in.dy - d.viewBox[1]) * sy
+	if !(x >= 0 && y >= 0 && x < float64(g.cols) && y < float64(g.rows)) {
+		return CellPart{}, false
+	}
+	return CellPart{X: int(x), Y: int(y), Layer: l.index - 1, Lines: [][]any{{[]any{"⠶", colour, "", 0}}}}, true
 }
