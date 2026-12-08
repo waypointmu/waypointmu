@@ -7,7 +7,7 @@
 // A Client runs on one gmcp.State. Attach announces the GNext features and claims the GNext.*
 // namespace for a session; each subscribed data package is claimed for that session as it is
 // subscribed, so messages reach the Client through gmcp.State.Feed with no change to the gmcp
-// routing. Claims are per session, so CMCP worlds keep their own routing.
+// routing. Claims are per session.
 //
 // The Client holds no locks and does no I/O of its own. Every method runs on the engine loop. Tick
 // must be called from the loop: it sends the resyncs that the one-per-second rule deferred, and it

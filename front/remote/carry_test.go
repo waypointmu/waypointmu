@@ -51,7 +51,7 @@ func TestAdoptedHeadGetsTheNewModel(t *testing.T) {
 	trees := ui.NewTrees(ui.Options{})
 	var treeID string
 	e2.on(func() {
-		treeID, _ = trees.Mount("cmcp-0.2", "world", ui.Surface{Kind: "screen"}, &ui.Node{ID: "root", Widget: "text"})
+		treeID, _ = trees.Mount("tool-ext", "world", ui.Surface{Kind: "screen"}, &ui.Node{ID: "root", Widget: "text"})
 		e2.mu.Lock()
 		e2.snap = trees.Snapshot("")
 		e2.mu.Unlock()

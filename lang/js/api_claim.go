@@ -12,24 +12,19 @@ import (
 
 	"github.com/waypointmu/waypointmu/gmcp"
 	"github.com/waypointmu/waypointmu/perm"
-	"github.com/waypointmu/waypointmu/ui"
 )
 
-// Generic services the cmcp-0.2 extension needs (docs/design/09-cmcp-0.3.md, part 7): a per-session
-// GMCP namespace claim that delivers each message as it arrives (not merged into the GMCP tree),
-// hashing and base64 decoding for definitions and inline packs, and evaluation of CMCP's
-// expression language for action arguments. None of it is CMCP-specific logic.
-var cmcpAPI = []APIEntry{
+// A per-session GMCP namespace claim that delivers each message as it arrives (not merged into the
+// GMCP tree), and the hashing and base64 decoding a script needs to check what arrived that way.
+var claimAPI = []APIEntry{
 	{"gmcp.claim", Sync, []string{"prefix", "fn"}},
 	{"gmcp.release", Sync, []string{"handle"}},
 	{"crypto.sha256", Sync, []string{"input"}},
 	{"encoding.base64ToText", Sync, []string{"b64"}},
-	{"ui._raw.cmcpEval", Sync, []string{"expr", "locals"}},
-	{"ui._raw.cmcpCheck", Sync, []string{"expr"}},
 }
 
 func init() {
-	API = append(API, cmcpAPI...)
+	API = append(API, claimAPI...)
 	fns := map[string]syncFn{
 		// gmcp.claim(prefix, fn): fn(pkg, data) for every message of this world's session whose
 		// package the prefix covers. Returns a handle for gmcp.release.
@@ -79,28 +74,6 @@ func init() {
 				return nil, errors.New("base64ToText: not UTF-8")
 			}
 			return string(b), nil
-		},
-		// ui._raw.cmcpEval(expr, locals): a CMCP expression (cmcp spec 06 6.8) against this world's
-		// "cmcp" data root and the given locals ({ui, ctx, row, value, index}).
-		"ui._raw.cmcpEval": func(r *Realm, a args) (any, error) {
-			t := r.rt.rs.o.UI
-			if t == nil {
-				return nil, errors.New("ui is not available")
-			}
-			locals, _ := a.any(1).(map[string]any)
-			lv := make(map[string]ui.Value, len(locals))
-			for k, v := range locals {
-				lv[k] = v
-			}
-			return t.EvalCMCP(r.session(), a.str(0), lv)
-		},
-		// ui._raw.cmcpCheck(expr): "" when the expression parses, else the reason (packs are
-		// checked whole at load time).
-		"ui._raw.cmcpCheck": func(_ *Realm, a args) (any, error) {
-			if _, err := ui.ParseCMCPExpr(a.str(0)); err != nil {
-				return err.Error(), nil
-			}
-			return "", nil
 		},
 	}
 	for k, v := range fns {

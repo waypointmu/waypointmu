@@ -23,7 +23,7 @@ import (
 	"strings"
 )
 
-// Sig is the detached signature file, the same shape as CMCP 0.2's sig field.
+// Sig is the detached signature file.
 type Sig struct {
 	Alg string `json:"alg"`
 	Key string `json:"key"`

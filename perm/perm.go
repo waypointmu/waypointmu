@@ -16,7 +16,7 @@ type Kind int
 
 const (
 	User      Kind = iota // the person's own scripts and typed commands
-	WorldPkg              // a package for one world (Mudlet or CMCP JS)
+	WorldPkg              // a package for one world (Mudlet or JS)
 	Extension             // a client extension
 	Game                  // the game itself (GMCP requests)
 )
@@ -143,7 +143,7 @@ type CommandScope int
 const (
 	ScopeUser      CommandScope = iota // the user's own scripts (default allow)
 	ScopeInstalled                     // packages and extensions the user installed (default ask)
-	ScopeWorld                         // packages a world or game delivered, CMCP ones included (default ask)
+	ScopeWorld                         // packages a world or game delivered (default ask)
 )
 
 func (s CommandScope) String() string { return [...]string{"user", "installed", "world"}[s] }

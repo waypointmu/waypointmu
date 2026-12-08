@@ -11,7 +11,7 @@ import (
 // Path is a parsed data path. Grammar (docs/design/03-go-client-api.md, ui.Bind):
 //
 //	@root.a.b.c          walk maps by key, lists by index
-//	@root.Pkg.Name:x.y   CMCP form: "Pkg.Name" is one key (dots included), then x.y
+//	@root.Pkg.Name:x.y   package form: "Pkg.Name" is one key (dots included), then x.y
 //
 // Bindings are paths only. They are evaluated natively, with no script call per value;
 // a richer expression language can be added later without changing the binding API.

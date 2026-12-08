@@ -3,7 +3,6 @@
 package session
 
 import (
-	"encoding/json"
 	"fmt"
 	"regexp"
 	"strconv"
@@ -67,7 +66,6 @@ const (
 	GameSourceWorld  = "world"  // the world's setting (worlds.json gameType, /worldset game_type)
 	GameSourceUser   = "user"   // chosen for this connection (/gametype, the tab's settings)
 	GameSourceMSSP   = "mssp"   // MSSP CODEBASE, FAMILY or NAME
-	GameSourceGMCP   = "gmcp"   // GMCP Cobra.Server's server field
 	GameSourceProbe  = "probe"  // the game's answer to think [version()]
 	GameSourceBanner = "banner" // the welcome text
 	GameSourceHint   = "hint"   // the TF world type (tiny.mush, lp, diku...): a guess
@@ -76,15 +74,14 @@ const (
 // Confidence of each signal, 0..1. A detection replaces the current one only when it is more
 // confident, or as confident and more specific (a kind rather than its family's generic kind).
 const (
-	confOverride   = 1.0
-	confCodebase   = 0.95 // MSSP CODEBASE names the server software
-	confGMCPServer = 0.9  // Cobra.Server {"server": "CobraMUSH"}
-	confProbe      = 0.9  // version() answered with a name
-	confProbeMU    = 0.6  // version() answered, but no name we know: some MU*
-	confBanner     = 0.7  // the welcome screen names the software
-	confFamily     = 0.6  // MSSP FAMILY: the family, not the server
-	confName       = 0.5  // MSSP NAME happens to name the software
-	confHint       = 0.3  // TF world type
+	confOverride = 1.0
+	confCodebase = 0.95 // MSSP CODEBASE names the server software
+	confProbe    = 0.9  // version() answered with a name
+	confProbeMU  = 0.6  // version() answered, but no name we know: some MU*
+	confBanner   = 0.7  // the welcome screen names the software
+	confFamily   = 0.6  // MSSP FAMILY: the family, not the server
+	confName     = 0.5  // MSSP NAME happens to name the software
+	confHint     = 0.3  // TF world type
 )
 
 // GameKindOf returns a kind by type.
@@ -367,21 +364,6 @@ func (d *Detector) MSSP(name, value string) bool {
 		return d.offer(finding{SniffGameType(v), GameSourceMSSP, confName, "MSSP NAME=" + v})
 	}
 	return false
-}
-
-// GMCP looks at one GMCP message the game sent (package name and its JSON text). Cobra.Server
-// names the server software in its "server" field (cmcp spec 20.2). It reports a change.
-func (d *Detector) GMCP(pkg, raw string) bool {
-	if !strings.EqualFold(pkg, "Cobra.Server") || raw == "" {
-		return false
-	}
-	var m struct {
-		Server string `json:"server"`
-	}
-	if json.Unmarshal([]byte(raw), &m) != nil || m.Server == "" {
-		return false
-	}
-	return d.offer(finding{SniffGameType(m.Server), GameSourceGMCP, confGMCPServer, "GMCP Cobra.Server server=" + m.Server})
 }
 
 // ProbeDue reports whether a version probe should be sent now: nothing better than a guess is

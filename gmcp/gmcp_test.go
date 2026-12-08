@@ -261,21 +261,21 @@ func TestEnableSendsHelloAndSupports(t *testing.T) {
 	}
 }
 
-// The Cobra gate is advertised only while the cmcp-0.2 extension holds it for that world.
-func TestCobraGateLifecycle(t *testing.T) {
+// A held entry is advertised only while an owner holds it for that world.
+func TestHeldSupportsLifecycle(t *testing.T) {
 	s, r := newState()
 	s.RegisterSupports("engine", "Char 1")
 	s.Enable("w")
 	r.sent = nil
-	if err := s.AddSupportsAs("w", "cmcp-0.2", "Cobra 2"); err != nil {
+	if err := s.AddSupportsAs("w", "feature", "Extra 2"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AddSupportsAs("w", "other", "Cobra 2"); err != nil { // second holder: nothing new to send
+	if err := s.AddSupportsAs("w", "other", "Extra 2"); err != nil { // second holder: nothing new to send
 		t.Fatal(err)
 	}
-	s.RemoveSupportsAs("w", "cmcp-0.2", "Cobra 2") // still held by "other"
-	s.RemoveSupportsAs("w", "other", "Cobra 2")
-	want := []string{`w Core.Supports.Add ["Cobra 2"]`, `w Core.Supports.Remove ["Cobra"]`}
+	s.RemoveSupportsAs("w", "feature", "Extra 2") // still held by "other"
+	s.RemoveSupportsAs("w", "other", "Extra 2")
+	want := []string{`w Core.Supports.Add ["Extra 2"]`, `w Core.Supports.Remove ["Extra"]`}
 	if !reflect.DeepEqual(r.sent, want) {
 		t.Fatalf("sent %q\nwant %q", r.sent, want)
 	}
@@ -289,12 +289,12 @@ func TestCobraGateLifecycle(t *testing.T) {
 
 func TestSupportsBeforeEnableAreNotSent(t *testing.T) {
 	s, r := newState()
-	s.AddSupportsAs("w", "cmcp-0.2", "Cobra 2")
+	s.AddSupportsAs("w", "feature", "Extra 2")
 	if len(r.sent) != 0 {
 		t.Fatalf("sent before GMCP was negotiated: %q", r.sent)
 	}
 	s.Enable("w")
-	if !strings.Contains(r.sent[1], `"Cobra 2"`) {
+	if !strings.Contains(r.sent[1], `"Extra 2"`) {
 		t.Fatalf("Set lacks the gate: %q", r.sent[1])
 	}
 }
@@ -352,7 +352,7 @@ func TestSendRules(t *testing.T) {
 func TestClaims(t *testing.T) {
 	s, r := newState()
 	var got []Message
-	release, err := s.Claim("Cobra", func(m Message) {
+	release, err := s.Claim("Feed", func(m Message) {
 		got = append(got, m)
 		if v := get(t, s, m.Session, m.Package); v != string(m.Data) {
 			t.Errorf("handler ran before the update: %s vs %s", v, m.Data)
@@ -361,26 +361,26 @@ func TestClaims(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Claim("Cobra.Screen", func(Message) {}); !errors.Is(err, ErrClaimed) {
+	if _, err := s.Claim("Feed.Screen", func(Message) {}); !errors.Is(err, ErrClaimed) {
 		t.Fatalf("overlapping claim: %v", err)
 	}
-	if _, err := s.Claim("Cobra", func(Message) {}); !errors.Is(err, ErrClaimed) {
+	if _, err := s.Claim("Feed", func(Message) {}); !errors.Is(err, ErrClaimed) {
 		t.Fatalf("duplicate claim: %v", err)
 	}
-	if _, err := s.Claim("CobraX", func(Message) {}); err != nil {
-		t.Fatalf("CobraX is a different namespace: %v", err)
+	if _, err := s.Claim("FeedX", func(Message) {}); err != nil {
+		t.Fatalf("FeedX is a different namespace: %v", err)
 	}
-	s.Feed("w", []byte(`Cobra.Server {"proto":[2]}`))
+	s.Feed("w", []byte(`Feed.Server {"n":[2]}`))
 	s.Feed("w", []byte(`Char.Vitals {"hp":1}`))
-	s.Feed("w", []byte(`CobraX.Thing {}`))
-	if len(got) != 1 || got[0].Package != "Cobra.Server" || string(got[0].Data) != `{"proto":[2]}` {
+	s.Feed("w", []byte(`FeedX.Thing {}`))
+	if len(got) != 1 || got[0].Package != "Feed.Server" || string(got[0].Data) != `{"n":[2]}` {
 		t.Fatalf("claimed messages: %+v", got)
 	}
-	if !strings.Contains(strings.Join(r.events, "|"), "gmcp.Cobra.Server") {
+	if !strings.Contains(strings.Join(r.events, "|"), "gmcp.Feed.Server") {
 		t.Fatal("a claimed message must still raise its events")
 	}
 	release()
-	if _, err := s.Claim("Cobra.Screen", func(Message) {}); err != nil {
+	if _, err := s.Claim("Feed.Screen", func(Message) {}); err != nil {
 		t.Fatalf("claim after release: %v", err)
 	}
 }
@@ -390,7 +390,7 @@ func TestCovers(t *testing.T) {
 		p, pkg string
 		want   bool
 	}{
-		{"Cobra", "Cobra", true}, {"Cobra", "Cobra.Screen.Set", true}, {"Cobra", "CobraX", false},
+		{"Feed", "Feed", true}, {"Feed", "Feed.Screen.Set", true}, {"Feed", "FeedX", false},
 		{"Char.Vitals", "Char", false}, {"Char", "Char.Vitals", true},
 	} {
 		if got := Covers(c.p, c.pkg); got != c.want {
@@ -414,23 +414,23 @@ func TestMalformedInput(t *testing.T) {
 func TestClaimSessionIsPerSession(t *testing.T) {
 	s := New(Options{})
 	var a, b []string
-	ra, err := s.ClaimSession("a", "Cobra", func(m Message) { a = append(a, m.Package) })
+	ra, err := s.ClaimSession("a", "Feed", func(m Message) { a = append(a, m.Package) })
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.ClaimSession("b", "Cobra", func(m Message) { b = append(b, m.Package) }); err != nil {
+	if _, err := s.ClaimSession("b", "Feed", func(m Message) { b = append(b, m.Package) }); err != nil {
 		t.Fatalf("another session may claim the same namespace: %v", err)
 	}
-	if _, err := s.ClaimSession("a", "Cobra.Scope", func(Message) {}); err != ErrClaimed {
+	if _, err := s.ClaimSession("a", "Feed.Scope", func(Message) {}); err != ErrClaimed {
 		t.Fatalf("overlap within a session: %v", err)
 	}
-	_, _ = s.Feed("a", []byte(`Cobra.Server {"proto":[2]}`))
-	_, _ = s.Feed("b", []byte(`Cobra.Scope {"rev":1}`))
-	if len(a) != 1 || a[0] != "Cobra.Server" || len(b) != 1 || b[0] != "Cobra.Scope" {
+	_, _ = s.Feed("a", []byte(`Feed.Server {"n":[2]}`))
+	_, _ = s.Feed("b", []byte(`Feed.Scope {"rev":1}`))
+	if len(a) != 1 || a[0] != "Feed.Server" || len(b) != 1 || b[0] != "Feed.Scope" {
 		t.Fatalf("a=%v b=%v", a, b)
 	}
 	ra()
-	_, _ = s.Feed("a", []byte(`Cobra.Server {}`))
+	_, _ = s.Feed("a", []byte(`Feed.Server {}`))
 	if len(a) != 1 {
 		t.Fatalf("released claim still called: %v", a)
 	}

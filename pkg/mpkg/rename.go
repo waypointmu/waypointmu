@@ -158,7 +158,6 @@ func (m *Manager) RenameWorld(world, newName string) error {
 			return nil
 		}))
 	}
-	errs = append(errs, renameHints(m.o.DataDir, ok, nk))
 	if m.o.LibraryChanged != nil {
 		m.o.LibraryChanged()
 	}

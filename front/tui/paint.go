@@ -100,7 +100,6 @@ type composer struct {
 	targets []Target
 	reader  bool
 	noArt   bool // no character art here (Scene.NoArt)
-	pillN   int  // cmcp pills and tabs drawn so far: the next colour of the rainbow
 }
 
 // Compose draws a Scene into a new buffer and returns it with the focusable targets in drawing
@@ -151,10 +150,6 @@ func (c *composer) window(sc Scene, v wm.View) {
 		c.layerInset(v.Root, inner)
 	} else {
 		c.b.Fill(inner, ' ', c.p.fg("text"))
-	}
-	if isCmcpTree(v.Root) {
-		c.cmcpWindow(sc, v.Window, v.Root, inner)
-		return
 	}
 	res, err := solveWindow(v, inner)
 	if err != nil {
@@ -715,10 +710,6 @@ func (c *composer) paint(win string, n *ui.Node, r Rect) string {
 		}
 		put(0, s, p.fg("secondary"))
 		return "map"
-	default:
-		if strings.HasPrefix(n.Widget, "cmcp.") {
-			return c.cmcp(n, r)
-		}
 	}
 	return ""
 }

@@ -37,10 +37,6 @@ var DefaultMergeKeys = []string{"Char.Status"}
 // announced before this layer existed, kept byte for byte). Register them with RegisterSupports.
 var DefaultSupports = []string{"Char 1", "Room 1", "Comm 1", "Core 1", "Group 1", "Client.Media 1"}
 
-// CobraGate is the Core.Supports entry that offers CMCP; the number is the protocol version. The
-// cmcp-0.2 extension (and, until it exists, wpmu's native CMCP 2 client) holds it per world.
-const CobraGate = "Cobra 2"
-
 // Errors.
 var (
 	ErrNotEnabled = errors.New("gmcp: not enabled on this session")

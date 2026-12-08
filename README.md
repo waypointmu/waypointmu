@@ -13,7 +13,6 @@ WaypointMU is a MU* client engine: one Go module that connects to MUDs and MUSHe
 | **WaypointMU Client** (`waypointmu-client`) | The desktop app, replacing squatClient |
 | **waypointmu-packages** | The package registry: one signed manifest listing owner-hosted packages |
 | **gtfparser** | The TinyFugue interpreter and its compatibility test suite |
-| **cmcp** | The CMCP protocol: game-driven client interfaces |
 
 squatClientDaemon and squatClient are being retired in favour of this engine, the WaypointMU Client and `wpmu --headless`.
 
@@ -34,7 +33,7 @@ go build ./...
 go test ./...
 ```
 
-Build tags: `wpmu_nodb` leaves out SQLite storage; `wpmu_nojs` leaves out QuickJS (and with it extensions and CMCP).
+Build tags: `wpmu_nodb` leaves out SQLite storage; `wpmu_nojs` leaves out QuickJS (and with it extensions).
 
 `make wasmcheck` checks that the packages a browser build needs still build for `GOOS=js GOARCH=wasm` ([15 Web](docs/design/15-web.md); the list is `internal/archtest/wasmclean.txt`).
 

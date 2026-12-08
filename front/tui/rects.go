@@ -44,23 +44,6 @@ func WidgetRects(sc Scene, widget string) []NodeRect {
 		if inner.W < 1 || inner.H < 1 {
 			continue
 		}
-		if isCmcpTree(v.Root) { // the CMCP arranger's placement (arrange.go)
-			lay := arrangeCmcp(v.Root, inner, int(sc.Head.H), lcars)
-			if widget == "textport" && lay.hasTxt {
-				if nr := lay.text.intersect(inner); nr.W > 0 && nr.H > 0 {
-					out = append(out, NodeRect{Window: v.Window, Node: lay.node, Rect: nr})
-				}
-				continue
-			}
-			for _, p := range lay.leaves {
-				if p.n.Widget == widget {
-					if nr := p.r.intersect(inner); nr.W > 0 && nr.H > 0 {
-						out = append(out, NodeRect{Window: v.Window, Node: p.n.ID, Rect: nr})
-					}
-				}
-			}
-			continue
-		}
 		res, err := solveWindow(v, inner)
 		if err != nil {
 			continue

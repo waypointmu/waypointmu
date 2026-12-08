@@ -85,16 +85,16 @@ func TestExcludedFromActivations(t *testing.T) {
 	if m.Excluded("pkg:theme", "Dune") {
 		t.Error("included again but still excluded")
 	}
-	// an every-world activation (cmcp-0.2) excludes as well
+	// an every-world activation (a world-scoped extension) excludes as well
 	if err := m.acts.Mutate(func(f *activationsFile) error {
-		a := f.put(EveryWorld, "cmcp-0.2")
+		a := f.put(EveryWorld, "map-ext")
 		a.State, a.Excluded = StateActive, []string{SafeWorld("Dune")}
 		return nil
 	}); err != nil {
 		t.Fatal(err)
 	}
 	touch(t, m.acts.path)
-	if !m.Excluded("pkg:cmcp-0.2", "Dune") || m.Excluded("pkg:cmcp-0.2", "W") {
+	if !m.Excluded("pkg:map-ext", "Dune") || m.Excluded("pkg:map-ext", "W") {
 		t.Error("every-world exclusion")
 	}
 	// narrowing to worlds drops the client-wide activation and its exclusions

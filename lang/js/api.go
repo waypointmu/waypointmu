@@ -107,7 +107,6 @@ var API = []APIEntry{
 	{"log.warn", Sync, []string{"text"}},
 	{"log.error", Sync, []string{"text"}},
 
-	{"cmcp.views.register", Stub, nil},
 	{"head.on", Stub, nil},
 	{"media.play", Stub, nil},
 	{"session.send", Stub, nil},
@@ -469,7 +468,7 @@ func init() {
 				return nil, errors.New("GMCP is not available")
 			}
 			// The script's own JSON goes out as written, so the key order it chose is kept (a
-			// protocol compared byte for byte, such as CMCP); null or no data sends the name alone.
+			// protocol compared byte for byte); null or no data sends the name alone.
 			var data any
 			if len(a) > 1 {
 				if raw := strings.TrimSpace(string(a[1])); raw != "" && raw != "null" {

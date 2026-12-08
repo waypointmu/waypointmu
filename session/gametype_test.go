@@ -137,26 +137,6 @@ func TestGameTypeBannerWindow(t *testing.T) {
 	}
 }
 
-func TestGameTypeCobraServerGMCP(t *testing.T) {
-	d := NewDetector("", "")
-	if d.GMCP("Cobra.Welcome", `{"server":"CobraMUSH"}`) {
-		t.Fatal("only Cobra.Server names the server")
-	}
-	raw := `{"proto":[2],"server":"CobraMUSH","game":"Typhon Accords","def":{"id":"cobramush","version":"2.1.0"}}`
-	if !d.GMCP("Cobra.Server", raw) {
-		t.Fatal("Cobra.Server not read")
-	}
-	if g := d.Result(); g.Type != "cobramush" || g.Family != "mush" || g.Source != GameSourceGMCP {
-		t.Fatalf("got %+v", g)
-	}
-	// an Evennia CMCP game says so
-	e := NewDetector("", "")
-	e.GMCP("Cobra.Server", `{"proto":[2],"server":"Evennia"}`)
-	if e.Result().Type != "evennia" {
-		t.Fatalf("got %+v", e.Result())
-	}
-}
-
 func TestGameTypeOverrideWins(t *testing.T) {
 	d := NewDetector("cobramush", "")
 	d.MSSP("CODEBASE", "PennMUSH 1.8.8p0")

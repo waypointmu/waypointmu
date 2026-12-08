@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"slices"
 	"sort"
-	"strings"
 )
 
 // Kind is the type a prop's value must have.
@@ -36,7 +35,7 @@ type PropSpec struct {
 // WidgetSpec is one entry of the catalogue (docs/design/04-widget-display-standard.md section 3).
 type WidgetSpec struct {
 	Name      string
-	Group     string // "container", "text", "data", "input", "graphics", "tool", "cmcp"
+	Group     string // "container", "text", "data", "input", "graphics", "tool"
 	Container bool   // may have children
 	Props     []PropSpec
 	Events    []string
@@ -137,21 +136,10 @@ func init() {
 	def(WidgetSpec{Name: "dialog", Group: "tool", Container: true, Props: []PropSpec{p("title", S), p("buttons", L)}, Events: []string{"done"}})
 }
 
-// cmcpEvents are the events CMCP 0.2's widget vocabulary declares (cmcp spec 06, section 6.4):
-// selection and buttons, the helm's controls, the team assigner, the sector map and the joystick.
-var cmcpEvents = []string{"click", "change", "select", "assign", "heading", "speed", "warp", "stop",
-	"engage", "course", "dock", "undock", "plot", "release"}
-
-// Lookup returns the spec of a widget. Any "cmcp.<name>" is accepted as CMCP's domain
-// catalogue (section 3, Graphics), whose props CMCP 0.2 defines; the engine passes them through.
+// Lookup returns the spec of a widget.
 func Lookup(widget string) (WidgetSpec, bool) {
-	if w, ok := catalogue[widget]; ok {
-		return w, true
-	}
-	if name, ok := strings.CutPrefix(widget, "cmcp."); ok && name != "" {
-		return WidgetSpec{Name: widget, Group: "cmcp", Events: cmcpEvents}, true
-	}
-	return WidgetSpec{}, false
+	w, ok := catalogue[widget]
+	return w, ok
 }
 
 // Widgets lists the core catalogue's names, sorted.
@@ -187,7 +175,7 @@ func (w WidgetSpec) prop(name string) (PropSpec, bool) {
 }
 
 // validateNode checks a node (not its children) against the catalogue. Unknown props are
-// rejected for core widgets; cmcp.* widgets keep CMCP 0.2's own props.
+// rejected.
 func validateNode(n *Node) error {
 	if n.ID == "" {
 		return fmt.Errorf("ui: node without an id (widget %q)", n.Widget)
@@ -196,16 +184,13 @@ func validateNode(n *Node) error {
 	if !ok {
 		return fmt.Errorf("ui: node %s: unknown widget %q", n.ID, n.Widget)
 	}
-	if !w.Container && len(n.Children) > 0 && w.Group != "cmcp" {
+	if !w.Container && len(n.Children) > 0 {
 		return fmt.Errorf("ui: node %s: widget %q takes no children", n.ID, n.Widget)
 	}
 	for ev := range n.On {
 		if !w.AcceptsEvent(ev) && !slices.Contains(notifyEvents, ev) {
 			return fmt.Errorf("ui: node %s: widget %q has no event %q", n.ID, n.Widget, ev)
 		}
-	}
-	if w.Group == "cmcp" {
-		return nil
 	}
 	for name, v := range n.Props {
 		ps, ok := w.prop(name)

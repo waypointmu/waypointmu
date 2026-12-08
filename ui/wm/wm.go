@@ -726,7 +726,7 @@ func (w *WM) Patch(owner ui.Owner, tree string, ps []ui.Patch) error {
 }
 
 // Bind binds a node's prop to a source ("gmcp:Char.Vitals.hp", "data:ops.target", "var:x",
-// "cmcp:Space.Damage.Stat:hull.cur") or to a computed expression ("=hp / maxhp * 100"), whose
+// "gmcp:Char.Vitals.hp") or to a computed expression ("=hp / maxhp * 100"), whose
 // names may be given sources in scope.
 func (w *WM) Bind(owner ui.Owner, tree string, node ui.NodeID, prop, source string, scope map[string]string) error {
 	path, err := w.SourcePath(owner, source)
@@ -898,7 +898,7 @@ func (w *WM) DataGet(owner ui.Owner, path string) (ui.Value, bool) {
 }
 
 // SourcePath turns a source string into a ui binding: "gmcp:A.B" -> "@gmcp.A.B",
-// "data:x.y" -> "@data~<owner>.x.y", "var:x" -> "@var.x", "cmcp:Pkg.Name:f" -> "@cmcp.Pkg.Name:f",
+// "data:x.y" -> "@data~<owner>.x.y", "var:x" -> "@var.x",
 // "=expr" stays a computed binding. A plain "@root.path" is accepted as is.
 func (w *WM) SourcePath(owner ui.Owner, source string) (string, error) {
 	switch {
@@ -910,10 +910,8 @@ func (w *WM) SourcePath(owner ui.Owner, source string) (string, error) {
 		return "@" + DataRoot(owner) + "." + strings.TrimPrefix(source, "data:"), nil
 	case strings.HasPrefix(source, "var:"):
 		return "@var." + strings.TrimPrefix(source, "var:"), nil
-	case strings.HasPrefix(source, "cmcp:"):
-		return "@cmcp." + strings.TrimPrefix(source, "cmcp:"), nil
 	}
-	return "", fmt.Errorf("wm: source %q: use gmcp:, data:, var:, cmcp: or a computed expression", source)
+	return "", fmt.Errorf("wm: source %q: use gmcp:, data:, var: or a computed expression", source)
 }
 
 // Listen adds a listener for the window manager's events, after Options.Events: a script
@@ -1031,7 +1029,7 @@ func (w *WM) ConvertTree(owner ui.Owner, n *ui.Node) error {
 }
 
 func isSource(s string) bool {
-	for _, p := range []string{"gmcp:", "data:", "var:", "cmcp:"} {
+	for _, p := range []string{"gmcp:", "data:", "var:"} {
 		if strings.HasPrefix(s, p) {
 			return true
 		}

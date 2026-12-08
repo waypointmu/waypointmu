@@ -49,7 +49,7 @@ type LocalRunner interface {
 	// live is false for a replayed line: display effects only (no sends, no side effects).
 	Line(world string, l line.Line, live bool) []line.Line
 	// Data runs an out-of-band message of world, a proto.GmcpMsg or proto.MsdpMsg, through its
-	// GMCP/MSDP tables and events (CMCP arrives as GMCP); live as for Line.
+	// GMCP/MSDP tables and events; live as for Line.
 	Data(world string, msg any, live bool)
 }
 

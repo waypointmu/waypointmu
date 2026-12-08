@@ -349,7 +349,7 @@ func (w *WM) Arrange(headID string) (Arrangement, error) {
 
 	// The tiling root: the screen's order first, then any other tiles; the console is always in,
 	// except on a screen whose tile list leaves it out while naming a window that holds a textport:
-	// its owner shows the game text there (a CMCP screen's game-output panel), so the console
+	// its owner shows the game text there (a screen's game-output panel), so the console
 	// tile would only repeat it.
 	order := []*Window{}
 	seen := map[string]bool{}

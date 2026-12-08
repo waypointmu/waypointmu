@@ -10,7 +10,7 @@ import (
 // Execution contexts (docs/design/24-execution-contexts.md, phase P2). With SetContexts each
 // world's runtime runs its realms' calls inside the world's context ("world:<name>", shared with
 // the world's Lua state; "user" for world ""). A realm only ever acts on its own world: no JS
-// function takes a world (the session, GMCP, CMCP, input, UI, items and events are all the
+// function takes a world (the session, GMCP, input, UI, items and events are all the
 // realm's world's), and wpmu.tf.eval is the user's only, so a world package's realm is confined
 // to its world by construction (docs/design/25 3.5, 7.1). What the port adds (phase F) is the
 // exclusion of a world from a package's activation (core.ContextsOptions.Excluded; 25 7.4): a

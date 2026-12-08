@@ -14,7 +14,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/waypointmu/waypointmu/cmcp"
 	"github.com/waypointmu/waypointmu/core"
 	"github.com/waypointmu/waypointmu/debug"
 	"github.com/waypointmu/waypointmu/display"
@@ -71,7 +70,6 @@ type Options struct {
 	GNext *gnext.Client
 	// Items is a world's persistent item tree (pkg/itemtree; wpmu.items); nil = none.
 	Items func(world string) *itemtree.Tree
-	CMCP  *cmcp.Hub // the CMCP core of each world's connection (wpmu.cmcp.*); nil = none
 	// LocalStorageQuota is a package's localStorage quota in a world, in bytes (0 or nil =
 	// DefaultLocalStorageQuota, 5 MiB). Over it, setItem throws QuotaExceededError.
 	LocalStorageQuota func(world string) int
@@ -463,23 +461,6 @@ func (rt *Runtime) readThen(fsys fs.FS, entry string, then func(Package, error))
 	core.AsyncKind(rs.o.Loop, core.KindStore, rs.o.Src, func(context.Context) (Package, error) {
 		return ReadPackage(fsys, entry)
 	}, then)
-}
-
-// LoadExtension starts a client extension that ships as an installed script library (ruling R6:
-// libraries live next to the binary, never inside it): the library <id> from Options.Libraries,
-// entry <id>.js, in a realm owned by the extension principal for this world. cmcp-0.2 is one.
-func (rt *Runtime) LoadExtension(id string, done func(*Realm, error)) {
-	get := rt.rs.o.Libraries
-	if get == nil {
-		done(nil, fmt.Errorf("js: extension %s: no script libraries are installed", id))
-		return
-	}
-	fsys, ok := get(id)
-	if !ok {
-		done(nil, fmt.Errorf("js: extension %s: library not installed", id))
-		return
-	}
-	rt.LoadFS(perm.Principal{Kind: perm.Extension, ID: id, World: rt.world}, fsys, id+".js", nil, done)
 }
 
 // Load starts a package in its own realm: the entry module is compiled (or taken from the
@@ -913,7 +894,7 @@ func (r *Realm) settle(id int, v any, err error) {
 
 // Raise raises a custom event in a world, as wpmu.events.raise does from a script: every realm of
 // the world subscribed with wpmu.events.on(name, fn) gets args. Hosts use it to hand a command of
-// their own to an extension (wpmu's /cmcp screen to cmcp-0.2).
+// their own to an extension.
 func (rs *Runtimes) Raise(world, name string, args ...any) {
 	session := world
 	if rs.o.Session != nil {

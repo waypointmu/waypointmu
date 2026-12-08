@@ -287,7 +287,7 @@ func TestSupports(t *testing.T) {
 	}{
 		{tui, "frontend.tui", Full}, {tui, "color.256", Full}, {tui, "color.truecolor", None}, {tui, "color.gradient", Degraded},
 		{tui, "text.font", None}, {tui, "widget.image", Degraded}, {tui, "widget.button", Full}, {tui, "widget.nope", None},
-		{tui, "widget.cmcp.radar", Full}, {tui, "ui.workspace.window", None}, {tui, "term.sync", Full}, {tui, "term.probed", Full},
+		{tui, "ui.workspace.window", None}, {tui, "term.sync", Full}, {tui, "term.probed", Full},
 		{gui, "widget.image", Full}, {gui, "text.font", Full}, {gui, "term.sync", None}, {gui, "image.native", Full},
 		{head, "widget.button", None}, {head, "ui.workspace", None}, {head, "gmcp", Full}, {head, "unknown.name", None},
 	}

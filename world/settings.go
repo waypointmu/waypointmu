@@ -41,7 +41,7 @@ const GameTypeSetting = "game_type"
 const GroupSetting = "group"
 
 // Set sets one override. Script limits are checked with core's parser; other names are free-form
-// values the owning feature reads (localEcho, soundMuted, cmcp, devHttp, layout, via, gameType...).
+// values the owning feature reads (localEcho, soundMuted, devHttp, layout, via, gameType...).
 func (b *Book) Set(world, name, value string) error {
 	if !validName(world) {
 		return fmt.Errorf("%w: world name %q", ErrInvalid, world)

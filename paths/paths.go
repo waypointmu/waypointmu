@@ -9,7 +9,7 @@
 //	gui startup      ~/.wpmurc, <data>/clientrc        <data>\wpmurc.tf, <data>\clientrc.tf
 //
 // $WPMU_HOME overrides the data folder (tests, portable installs). The data folder holds libs/,
-// libs.lock, cache/, cmcp/, the script folders, the world list (worlds.tf) and client.json.
+// libs.lock, cache/, the script folders, the world list (worlds.tf) and client.json.
 // %wpmu_front (tui or gui) is set and tf-lib is loaded before any startup file; a missing shared
 // startup file, and the GUI's clientrc, are created as commented starters (Starter).
 package paths

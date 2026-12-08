@@ -14,9 +14,9 @@ import (
 
 // <data>/packages/activations.json (docs/design/25 1.3): the activations that are not one
 // world's: global (client scope) activations with their excluded worlds, and activations under a
-// world key. Until the owner answers D2, the only world key is "*" ("every world"), used by the
-// built-in cmcp-0.2 so it keeps running in every world unless a world is excluded; there is no
-// user-facing control that makes one. A world's own activations are in its index.json (store.go).
+// world key. Until the owner answers D2, the only world key is "*" ("every world"), used for
+// world-scoped extensions and packages so they keep running in every world unless a world is
+// excluded; there is no user-facing control that makes one. A world's own activations are in its index.json (store.go).
 //
 // The extension switches of today's extensions.json map onto this file (ExtSwitches): a global
 // extension's switch is its global activation's state, a world's "off" is an exclusion, and a

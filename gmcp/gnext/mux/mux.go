@@ -35,9 +35,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/waypointmu/cmcp/sdks/go/data"
 	"github.com/waypointmu/waypointmu/gmcp"
 	"github.com/waypointmu/waypointmu/gmcp/gnext"
+	"github.com/waypointmu/waypointmu/gmcp/gnext/internal/mergepatch"
 )
 
 // LocalPort is the id of the relay's own GNext client.
@@ -1179,7 +1179,7 @@ func (s *session) apply(pkg string, raw json.RawMessage) {
 	if payload == nil {
 		payload = env.P
 	}
-	val, err := data.Decode(payload)
+	val, err := mergepatch.Decode(payload)
 	if err != nil {
 		drop()
 		return
@@ -1194,7 +1194,7 @@ func (s *session) apply(pkg string, raw json.RawMessage) {
 			}
 			return
 		}
-		val = data.MergePatch(d.val, val)
+		val = mergepatch.MergePatch(d.val, val)
 	}
 	b, err := json.Marshal(val)
 	if err != nil || len(b) > MaxDoc {

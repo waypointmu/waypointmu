@@ -43,7 +43,7 @@ type Layout struct {
 	MaxH     string   `json:"max_h,omitempty"`
 	Gap      string   `json:"gap,omitempty"`
 	Pad      string   `json:"pad,omitempty"`
-	Weight   float64  `json:"weight,omitempty"` // CMCP weight: same as "<weight>fr"
+	Weight   float64  `json:"weight,omitempty"` // same as "<weight>fr"
 	Cols     int      `json:"cols,omitempty"`   // dir "grid": column count (default 2)
 	Overflow string   `json:"overflow,omitempty"`
 	Collapse bool     `json:"collapse,omitempty"` // hides first when space is short
@@ -54,7 +54,7 @@ type Layout struct {
 	TUI      *Layout  `json:"tui,omitempty"`
 }
 
-// Action is what an event does: a command run as if typed (CMCP's rule) or a script
+// Action is what an event does: a command run as if typed or a script
 // callback by id, routed to the tree's owner.
 type Action struct {
 	Command  string           `json:"command,omitempty"`
@@ -62,7 +62,7 @@ type Action struct {
 	Args     map[string]Value `json:"args,omitempty"`
 }
 
-// Surface is where a tree is presented (CMCP 11.1 plus overlay and workspace).
+// Surface is where a tree is presented (including overlay and workspace).
 type Surface struct {
 	Kind  string `json:"kind"`           // "screen" | "panel" | "dock" | "float" | "window" | "overlay" | "workspace"
 	Dock  string `json:"dock,omitempty"` // "left" | "right" | "top" | "bottom"
