@@ -139,6 +139,56 @@ func (c *Client) OnWelcome(session string, fn func(Welcome)) (cancel func()) {
 	return func() { s.welcomeFns = removeHook(s.welcomeFns, id) }
 }
 
+// askAgain is when, after the greeting, one with no welcome is repeated: a game that accepted the
+// connection before it could read (a server still starting) lost the first one and would stay
+// plain text for good.
+var askAgain = []time.Duration{2 * time.Second, 6 * time.Second, 20 * time.Second, time.Minute}
+
+// silentAfter is the repeat at which OnSilent is told.
+const silentAfter = 3
+
+// OnSilent calls fn when a session's greeting has gone unanswered long enough to tell the player.
+// A game without GNext is silent too.
+func (c *Client) OnSilent(session string, fn func()) (cancel func()) {
+	s := c.get(session)
+	id := c.addHook()
+	s.silentFns = append(s.silentFns, hook[struct{}]{id: id, fn: func(struct{}) { fn() }})
+	return func() { s.silentFns = removeHook(s.silentFns, id) }
+}
+
+// Renew greets the game again and asks it for a new GNext session: for a connection carried
+// across a restart of the client, whose game still holds the old process's session and answers
+// nothing to the same features. Call it after Attach, with GMCP on.
+func (c *Client) Renew(session string) error {
+	if _, err := c.live(session); err != nil {
+		return err
+	}
+	return c.g.Announce(session, "GNext.Core")
+}
+
+// greetAgain is Tick's part for a session whose greeting no welcome answered.
+func (c *Client) greetAgain(name string, s *session, now time.Time) {
+	if s.release == nil || s.welcome != nil || !c.g.Announced(name) {
+		return
+	}
+	if s.since.IsZero() {
+		s.since = now
+		return
+	}
+	if s.asked >= len(askAgain) || now.Sub(s.since) < askAgain[s.asked] {
+		return
+	}
+	s.asked++
+	if err := c.Renew(name); err != nil {
+		c.fail(name, err)
+	}
+	if s.asked == silentAfter {
+		for _, h := range slices.Clone(s.silentFns) {
+			h.fn(struct{}{})
+		}
+	}
+}
+
 // OnMessage calls fn for the GNext messages named name that the protocol core does not handle
 // itself, such as "GNext.Package.Offer".
 func (c *Client) OnMessage(session, name string, fn func(json.RawMessage)) (cancel func()) {
@@ -202,6 +252,9 @@ type session struct {
 	subFns []hook[[]SubEntry]
 
 	welcomeFns []hook[Welcome]
+	silentFns  []hook[struct{}]
+	since      time.Time // when Tick first saw the greeting go unanswered
+	asked      int       // greetings sent again since
 	msgFns     map[string][]hook[json.RawMessage]
 
 	cmds      map[uint32]*pendingCmd
@@ -300,6 +353,7 @@ func (c *Client) Reset(session string) {
 	}
 	s.cmds = map[uint32]*pendingCmd{}
 	s.welcome = nil
+	s.since, s.asked = time.Time{}, 0
 	s.active = map[string]SubEntry{}
 	s.pending = map[string]bool{}
 	s.docs = map[string]*doc{}
@@ -324,12 +378,13 @@ func (c *Client) Rename(old, name string) {
 	c.sess[name] = s
 }
 
-// Tick runs the loop's timed work: resyncs owed to the one-per-second rule are sent once the
+// Tick runs the loop's timed work: a greeting with no welcome is repeated, resyncs owed to the one-per-second rule are sent once the
 // window has passed, and commands past their timeout fail with ErrTimeout.
 func (c *Client) Tick() {
 	now := c.o.Clock.Now()
 	for _, name := range sortedKeys(c.sess) {
 		s := c.sess[name]
+		c.greetAgain(name, s, now)
 		for _, pkg := range sortedKeys(s.docs) {
 			if d := s.docs[pkg]; d.pending && now.Sub(d.lastReq) >= ResyncInterval {
 				c.sendResync(name, s, pkg, d)

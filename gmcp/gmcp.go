@@ -75,6 +75,7 @@ type State struct {
 type sess struct {
 	tree      map[string]any
 	enabled   bool
+	announced bool // this State sent the greeting itself (Enable, Announce), not Resume
 	supports  supports
 	mergeKeys map[string]bool
 	claims    map[string]*sessClaim // session claims (ClaimSession)
@@ -123,16 +124,44 @@ func (s *State) AddMergeKeys(session string, keys ...string) {
 
 // Enable marks GMCP negotiated: it sends Core.Hello and Core.Supports.Set and raises gmcp.enabled.
 func (s *State) Enable(session string) error {
-	x := s.sess(session)
-	x.enabled = true
-	if err := s.send(session, "Core.Hello", map[string]string{"client": s.o.Client, "version": s.o.Version}); err != nil {
-		return err
-	}
-	if err := s.send(session, "Core.Supports.Set", s.Supports(session)); err != nil {
+	s.sess(session).enabled = true
+	if err := s.greet(session); err != nil {
 		return err
 	}
 	s.emit(session, EventEnabled)
 	return nil
+}
+
+// greet sends Core.Hello and Core.Supports.Set.
+func (s *State) greet(session string) error {
+	s.sess(session).announced = true
+	if err := s.send(session, "Core.Hello", map[string]string{"client": s.o.Client, "version": s.o.Version}); err != nil {
+		return err
+	}
+	return s.send(session, "Core.Supports.Set", s.Supports(session))
+}
+
+// Announce greets the game again on a session that is on, first withdrawing the named packages
+// (Core.Supports.Remove) so that the game takes them as asked for anew. A game may have lost the
+// first greeting (it accepted the connection before it was ready to read it), or hold what a
+// process before a /restart asked for and so answer nothing to the same list.
+func (s *State) Announce(session string, withdraw ...string) error {
+	if !s.Enabled(session) {
+		return ErrNotEnabled
+	}
+	if len(withdraw) > 0 {
+		if err := s.send(session, "Core.Supports.Remove", withdraw); err != nil {
+			return err
+		}
+	}
+	return s.greet(session)
+}
+
+// Announced reports whether this State greeted the game itself: false for a session another holds
+// (Resume), which must send it no greeting of its own.
+func (s *State) Announced(session string) bool {
+	x := s.sessions[session]
+	return x != nil && x.enabled && x.announced
 }
 
 // Resume marks GMCP on for a session whose negotiation happened before this State existed (a
@@ -159,7 +188,7 @@ func (s *State) Disable(session string) {
 	if !x.enabled {
 		return
 	}
-	x.enabled = false
+	x.enabled, x.announced = false, false
 	s.emit(session, EventDisabled)
 }
 

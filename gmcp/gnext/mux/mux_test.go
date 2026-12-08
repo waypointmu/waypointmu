@@ -234,3 +234,24 @@ func TestTheMuxImportsNoPresentationAndNoPackages(t *testing.T) {
 		}
 	}
 }
+
+// A game that lost the relay's greeting is asked again while displays wait for its welcome.
+func TestMissingWelcomeIsAskedAgain(t *testing.T) {
+	m, r := setup()
+	m.Up("w", "g.example", 4000)
+	if err := m.Join("w", "1", &disp{}, gui); err != nil {
+		t.Fatal(err)
+	}
+	r.take()
+	m.Tick()
+	r.now = r.now.Add(3 * time.Second)
+	m.Tick()
+	got := r.take()
+	has(t, got, `Core.Supports.Remove ["GNext.Core"]`)
+	has(t, got, `Core.Supports.Add ["GNext.Core 1"`)
+	m.FromGame("w", "GNext.Core.Welcome", []byte(welcomeMsg))
+	r.take()
+	r.now = r.now.Add(time.Hour)
+	m.Tick()
+	lacks(t, r.take(), "Core.")
+}
