@@ -11,7 +11,8 @@ import "strings"
 // and may lower: list, disable, suspend, revoke, uninstall.
 
 // NotTyped is said when a script tries such a line.
-const NotTyped = "% Refused: only a line you type yourself can do that, not a macro, trigger, timer or script."
+const NotTyped = "% Refused: only a line you type yourself can do that, not a macro, trigger, timer, script, link or " +
+	"button, nor text one of them put on the input line. Clear the input line and type the command yourself."
 
 // scriptSubs are the /package subcommands a script may run.
 var scriptSubs = map[string]bool{"list": true, "info": true, "help": true, "grants": true, "disable": true,

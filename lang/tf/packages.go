@@ -81,9 +81,19 @@ func (h *Host) commandWorld() string {
 // everything else (macros, triggers, hooks, timers, scripts, /dokey newline run by a script).
 type Keyboard interface{ KeyboardLine() string }
 
+// keyboardOnce is a Keyboard whose typed line counts for one command only.
+type keyboardOnce interface{ UsedKeyboardLine() }
+
 // PlayerTyped reports whether the command /<name> args running now is what the player typed. A
-// client that cannot tell never says yes.
+// client that cannot tell never says yes. One typed line is one such command: a macro or hook
+// that runs it again, to answer the next question too, is not the player.
 func PlayerTyped(client any, args string, names ...string) bool {
 	k, ok := client.(Keyboard)
-	return ok && mpkg.TypedLine(k.KeyboardLine(), args, names...)
+	if !ok || !mpkg.TypedLine(k.KeyboardLine(), args, names...) {
+		return false
+	}
+	if u, ok := client.(keyboardOnce); ok {
+		u.UsedKeyboardLine()
+	}
+	return true
 }
