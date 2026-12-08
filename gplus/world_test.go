@@ -80,6 +80,7 @@ func fixture() map[string]string {
 		    <route kind="ship" view="chrome" region="chrome"/>
 		    <route kind="console" id="ops" view="ops"/>
 		    <route kind="room" view="hall"/>
+		    <route kind="console" id="ops" view="detail" priority="-1"/>
 		  </routes>
 		  <views>
 		    <view name="chrome" reads="Ship.Alert"><layout file="layouts/chrome.layout.xml" requires="layout slots"/><layout file="layouts/floor.layout.xml" requires=""/></view>
@@ -202,7 +203,6 @@ func nodes(m *Model) map[string]*Node {
 	for _, s := range m.Screens {
 		walk(s.Nodes, func(n *Node) { out[n.ID] = n })
 	}
-	walk(m.Extra, func(n *Node) { out[n.ID] = n })
 	return out
 }
 
@@ -438,8 +438,8 @@ func TestArrangementAndChoicesFile(t *testing.T) {
 		}
 		return out
 	}
-	if m.Presentation != Widgets || !slices.Equal(ids(m), []string{"health:top", "contacts:right"}) || len(m.Extra) != 1 || !m.Textport.Supplied {
-		t.Fatal(m.Presentation, ids(m), m.Extra)
+	if m.Presentation != Widgets || !slices.Equal(ids(m), []string{"health:top", "contacts:right"}) || len(m.Screens) != 0 || !m.Textport.Supplied {
+		t.Fatal("only the chosen widgets:", m.Presentation, ids(m), m.Screens)
 	}
 	if !h.subs["Room.Contacts"] {
 		t.Fatal("widget data", h.subscribed())
