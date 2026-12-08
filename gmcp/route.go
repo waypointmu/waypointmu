@@ -35,16 +35,30 @@ func (s *State) ClaimSession(session, prefix string, h func(Message)) (release f
 	if !validName(prefix) || h == nil {
 		return nil, ErrBadName
 	}
+	return s.claimSession(session, prefix, &sessClaim{h: h})
+}
+
+// ClaimExact is ClaimSession for the package of that name alone, not the names below it, so that
+// "Space.Power" and "Space.Power.Group" can both be claimed: data packages are subscribed by their
+// exact names (GMCP+ 2.3). It fails with ErrClaimed when the name is claimed already, or covered by
+// a ClaimSession prefix; a later ClaimSession of a prefix covering it fails too.
+func (s *State) ClaimExact(session, pkg string, h func(Message)) (release func(), err error) {
+	if !validName(pkg) || h == nil {
+		return nil, ErrBadName
+	}
+	return s.claimSession(session, pkg, &sessClaim{h: h, exact: true})
+}
+
+func (s *State) claimSession(session, prefix string, c *sessClaim) (release func(), err error) {
 	x := s.sess(session)
-	for p := range x.claims {
-		if Covers(p, prefix) || Covers(prefix, p) {
+	for p, o := range x.claims {
+		if p == prefix || !o.exact && Covers(p, prefix) || !c.exact && Covers(prefix, p) {
 			return nil, ErrClaimed
 		}
 	}
 	if x.claims == nil {
 		x.claims = map[string]*sessClaim{}
 	}
-	c := &sessClaim{h: h}
 	x.claims[prefix] = c
 	// release removes this claim only: not a later claim of the same prefix, and not one in the
 	// session's next connection (the session was dropped and made again since), which belongs to
@@ -57,12 +71,15 @@ func (s *State) ClaimSession(session, prefix string, h func(Message)) (release f
 }
 
 // sessClaim is one session claim (its identity is what release checks).
-type sessClaim struct{ h func(Message) }
+type sessClaim struct {
+	h     func(Message)
+	exact bool
+}
 
 func (s *State) claimFor(session, pkg string) func(Message) {
 	if x := s.sessions[session]; x != nil {
 		for p, c := range x.claims {
-			if Covers(p, pkg) {
+			if p == pkg || !c.exact && Covers(p, pkg) {
 				return c.h
 			}
 		}

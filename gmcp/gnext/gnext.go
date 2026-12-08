@@ -441,7 +441,7 @@ func (c *Client) claim(session string, s *session, pkg string) error {
 	if _, ok := s.claims[pkg]; ok {
 		return nil
 	}
-	rel, err := c.g.ClaimSession(session, pkg, func(m gmcp.Message) { c.dispatch(s.name, m) })
+	rel, err := c.g.ClaimExact(session, pkg, func(m gmcp.Message) { c.dispatch(s.name, m) })
 	if err != nil {
 		return err
 	}
