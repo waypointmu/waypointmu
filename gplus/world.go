@@ -30,8 +30,7 @@ type World struct {
 	dismissed     map[string]bool
 	reported      map[string]bool
 	pending       map[string][]Report
-	listeners     map[string][]listener
-	nextListener  int
+	local         *local // the session's listeners (engine.go)
 	targets       map[string]*target
 	values        map[string]any // last values of nodes with on-change
 	rev           uint64
@@ -1041,27 +1040,21 @@ func (w *World) Local(pkg, name string) (any, bool) {
 
 // OnLocal calls fn after a local data package of pkg changes.
 func (w *World) OnLocal(pkg, name string, fn func(doc any)) (cancel func()) {
-	k := pkg + "\x00" + name
-	w.nextListener++
-	id := w.nextListener
-	w.listeners[k] = append(w.listeners[k], listener{id, fn})
-	return func() {
-		w.listeners[k] = slices.DeleteFunc(w.listeners[k], func(l listener) bool { return l.id == id })
-	}
+	return w.e.OnLocal(w.session, pkg, name, fn)
 }
 
 // notifyLocal tells the listeners of a local package; pkg "" means every package's.
 func (w *World) notifyLocal(pkg, name string) {
-	for _, k := range slices.Sorted(maps.Keys(w.listeners)) {
+	for _, k := range slices.Sorted(maps.Keys(w.local.listeners)) {
 		owner, n, _ := strings.Cut(k, "\x00")
-		if n != name || pkg != "" && owner != pkg || len(w.listeners[k]) == 0 {
+		if n != name || pkg != "" && owner != pkg || len(w.local.listeners[k]) == 0 {
 			continue
 		}
 		doc, ok := w.Local(owner, name)
 		if !ok {
 			continue
 		}
-		for _, l := range slices.Clone(w.listeners[k]) {
+		for _, l := range slices.Clone(w.local.listeners[k]) {
 			l.fn(doc)
 		}
 	}
@@ -1077,23 +1070,32 @@ const (
 // ErrNotPublishable refuses a name a package may not publish.
 var ErrNotPublishable = errors.New("gplus: not a name this package may publish")
 
+// publishable checks a name a script wants to publish and copies its document.
+func publishable(name string, doc any) (any, error) {
+	if name == "" || len(name) > 64 || name == UIPackage || name == NavPackage || name == PlacePackage || name == gnext.PlacePkg {
+		return nil, fmt.Errorf("%w: %q", ErrNotPublishable, name)
+	}
+	b, err := json.Marshal(doc)
+	if err != nil || len(b) > maxPublishDoc {
+		return nil, fmt.Errorf("%w: %q is too large or not JSON", ErrNotPublishable, name)
+	}
+	var copied any
+	if err := json.Unmarshal(b, &copied); err != nil {
+		return nil, err
+	}
+	return copied, nil
+}
+
 // Publish replaces a local data package of pkg (gnext.publish, section 3.3.12).
 func (w *World) Publish(pkg, name string, doc any) error {
-	if name == "" || len(name) > 64 || name == UIPackage || name == NavPackage || name == PlacePackage || name == gnext.PlacePkg {
-		return fmt.Errorf("%w: %q", ErrNotPublishable, name)
-	}
 	if p := w.pack(pkg); p != nil && slices.Contains(p.set.GMCP.Subscribe, name) {
 		return fmt.Errorf("%w: %s subscribes to %q", ErrNotPublishable, pkg, name)
 	}
 	if _, held := w.data[name]; held {
 		return fmt.Errorf("%w: %q is a data package of the game", ErrNotPublishable, name)
 	}
-	b, err := json.Marshal(doc)
-	if err != nil || len(b) > maxPublishDoc {
-		return fmt.Errorf("%w: %q is too large or not JSON", ErrNotPublishable, name)
-	}
-	var copied any
-	if err := json.Unmarshal(b, &copied); err != nil {
+	copied, err := publishable(name, doc)
+	if err != nil {
 		return err
 	}
 	if w.published[pkg] == nil {
@@ -1119,7 +1121,7 @@ func (w *World) drain() {
 		return
 	}
 	w.busy = true
-	changed := false
+	changed, local := false, false
 	for pass := 1; len(w.queue) > 0; pass++ {
 		batch := w.queue
 		w.queue = nil
@@ -1134,12 +1136,22 @@ func (w *World) drain() {
 			if Text(w.published[p.pkg][p.name]) == Text(p.doc) && w.published[p.pkg][p.name] != nil {
 				continue
 			}
+			if _, had := w.published[p.pkg][p.name]; !had {
+				// a name read before its script published it was asked of the game: what the
+				// game said about it does not hold for the package's own document
+				local = true
+				delete(w.refused, p.name)
+				delete(w.confirmed, p.name)
+			}
 			w.published[p.pkg][p.name] = p.doc
 			changed = true
 			w.notifyLocal(p.pkg, p.name)
 		}
 	}
 	w.busy = false
+	if local {
+		w.sync() // stop asking the game for it
+	}
 	if changed {
 		w.touch()
 	}
