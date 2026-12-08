@@ -91,3 +91,19 @@ func TestCellsAreBounded(t *testing.T) {
 		t.Fatal(len(d.cells), len(b))
 	}
 }
+
+// A part may stand before the grid: a repeated one drawn about its origin is brought in by its row.
+func TestCellsBeforeTheGrid(t *testing.T) {
+	d, err := Read([]byte(`{"format":1,"viewBox":[0,0,100,40],"layers":[{"id":"a","box":[-5,-5,10,10],"svg":""}],
+	  "cells":[{"cols":10,"rows":4,"parts":[{"layer":0,"x":-1,"y":-1,"lines":[[["ab"]]]}]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := d.Frame(State{Cells: true, Parts: map[string]any{"a": map[string]any{"x": 50.0, "y": 20.0}}})
+	if err != nil || len(f.Cells) != 1 || len(f.Cells[0].Parts) != 1 {
+		t.Fatal(err, f.Cells)
+	}
+	if p := f.Cells[0].Parts[0]; p.X != 4 || p.Y != 1 {
+		t.Fatal(p.X, p.Y)
+	}
+}
