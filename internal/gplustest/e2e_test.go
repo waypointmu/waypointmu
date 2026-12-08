@@ -77,6 +77,10 @@ function start(api)
   api:publish("Mine", { greeting = "hello" })
   api:on("data", "Mine", function(doc) api:log("info", "mine " .. doc.greeting) end)
   api:publish("Mine", { greeting = "again" })
+  api:on("gmcp", "Space.Event.*", function(body, name)
+    api:log("info", "heard " .. name .. " " .. tostring(body and body.strength))
+  end)
+  api:log("info", "undeclared " .. tostring(pcall(function() api:on("gmcp", "Crew.Event.Hurt", function() end) end)))
 end
 `
 
@@ -95,7 +99,7 @@ func source(t *testing.T) string {
 		  "targets":[{"platform":"gnext","versions":"1","features":["gnext-api-1","GNext.Layout"],"sandbox":"enforced"}],
 		  "entries":[{"lang":"lua","file":"main.lua","priority":1}],"profiles":{"gmcp-plus":{"file":"gmcp.xml"}}}`,
 		"main.lua": main,
-		"gmcp.xml": `<gmcp format="1"><subscribe pkg="Char.Vitals"/><routes><route kind="room" view="hud"/></routes>
+		"gmcp.xml": `<gmcp format="1"><subscribe pkg="Char.Vitals"/><listen name="Space.Event.*"/><routes><route kind="room" view="hud"/></routes>
 		  <views><view name="hud" reads="Char.Vitals"><layout file="hud.layout.xml" requires=""/></view></views></gmcp>`,
 		"hud.layout.xml": `<layout format="1" id="hud" version="1"><screen id="hud">
 		  <label id="title" text="{fn:title}"/><label id="mine" text="{@Mine:greeting}"/><label id="nofn" text="{fn:absent}"/>
@@ -237,6 +241,18 @@ func TestOfferRunAndDraw(t *testing.T) {
 	state := r.game.got("GNext.Package.State")
 	if len(state) != 1 || !strings.Contains(state[0], `"state":"running"`) {
 		t.Fatal(state, r.shown, r.lua.logs)
+	}
+	if add := strings.Join(r.game.got("Core.Supports.Add"), " "); !strings.Contains(add, `"Space.Event 1"`) {
+		t.Fatal("the listened name is not asked for:", r.game.sent)
+	}
+	r.feed(t, "Space.Event.Hit", map[string]any{"strength": 2, "notice": "The hull is struck."})
+	if _, err := r.g.Feed("s1", []byte("Space.Event.Alarm")); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"heard Space.Event.Hit 2", "heard Space.Event.Alarm nil", "undeclared false"} {
+		if !slices.ContainsFunc(r.lua.logs, func(s string) bool { return strings.Contains(s, want) }) {
+			t.Fatal("missing", want, r.lua.logs)
+		}
 	}
 	subs := strings.Join(r.game.got("GNext.Subscribe"), " ")
 	if !strings.Contains(subs, "Player.Place") || !strings.Contains(subs, "Char.Vitals") {
@@ -400,5 +416,47 @@ func TestUnsignedPackageSaysItsCodeDoesNotRun(t *testing.T) {
 	}
 	if len(w.Packages()) != 1 || said != 1 {
 		t.Fatalf("presented %v, shown %q, state %v", w.Packages(), r.shown, r.game.got("GNext.Package.State"))
+	}
+}
+
+// What an installed package listens for is in the first greeting, before any welcome.
+func TestListenFromTheFirstGreeting(t *testing.T) {
+	key, err := gmcpkg.NewKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	archive, sha := release(t, key)
+	first := newRig(t, true, perm.PushAsk)
+	deliver(t, first, archive, sha)
+
+	r := newRigIn(t, first.data, true, perm.PushAsk) // installed already
+	if set := r.game.got("Core.Supports.Set"); len(set) != 1 || !strings.Contains(set[0], `"Space.Event 1"`) || !strings.Contains(set[0], `"GNext 1"`) {
+		t.Fatal("first greeting:", r.game.sent)
+	}
+}
+
+// A package no longer presented takes what it listened for with it.
+func TestListenWithdrawn(t *testing.T) {
+	g := &game{}
+	gm := gmcp.New(gmcp.Options{Client: "test", Version: "0", Sender: g})
+	caps := gplus.Caps{Client: "test", Classes: []string{"cell"}, Colour: "truecolor", Cols: 100}
+	gn := gnext.New(gm, gplus.GNextOptions(caps, gnext.Options{}))
+	c := gplus.NewClient(gplus.ClientOptions{Engine: gplus.Options{Caps: caps, DataDir: t.TempDir()}, GNext: gn, GMCP: gm})
+	w, err := c.Attach("s1", "w", "mud.example.org", 4000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := gm.Enable("s1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.AddPackage(gplus.PackageSpec{ID: "game/hud", Version: "1.0.0", Dir: source(t), Profile: "gmcp.xml"}); err != nil {
+		t.Fatal(err)
+	}
+	if add := strings.Join(g.got("Core.Supports.Add"), " "); !strings.Contains(add, `"Space.Event 1"`) {
+		t.Fatal("not asked for:", g.sent)
+	}
+	w.RemovePackage("game/hud")
+	if gone := strings.Join(g.got("Core.Supports.Remove"), " "); !strings.Contains(gone, `"Space.Event"`) {
+		t.Fatal("not withdrawn:", g.sent)
 	}
 }

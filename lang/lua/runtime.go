@@ -81,6 +81,7 @@ type Runtime struct {
 	// pkgSubs is the installed manifest's <subscribe> list per package owner (LoadPackage); it is
 	// what gnext:subscribe checks first.
 	pkgSubs    map[string][]string
+	pkgListen  map[string][]string                     // the <listen> list per package owner (SetListen)
 	pkgModules map[string]func(string) ([]byte, error) // SetModules
 	std        map[string]*stdPkg                      // the standard's packages, by owner (stdpkg.go)
 
@@ -356,6 +357,15 @@ func (r *Runtime) SetSubscribe(owner string, subscribe []string) {
 	r.pkgSubs[owner] = append([]string(nil), subscribe...)
 }
 
+// SetListen records the <listen> list of owner's gmcp.xml: gnext:on("gmcp", name, fn) then
+// accepts only names it covers. Like SetSubscribe, the list never comes from the script.
+func (r *Runtime) SetListen(owner string, listen []string) {
+	if r.pkgListen == nil {
+		r.pkgListen = map[string][]string{}
+	}
+	r.pkgListen[owner] = append([]string(nil), listen...)
+}
+
 // SetModules makes require in owner's environment read from source and nowhere else (a package:
 // its own files and the libraries it declared). nil removes it.
 func (r *Runtime) SetModules(owner string, source func(name string) ([]byte, error)) {
@@ -389,6 +399,7 @@ func (r *Runtime) Unload(name string) {
 	}
 	r.units = kept
 	delete(r.pkgSubs, name) // the package's subscribe list goes with it (SetSubscribe)
+	delete(r.pkgListen, name)
 	delete(r.pkgModules, name)
 	delete(r.envs, name) // a package's environment (NewPackageEnv) goes with it
 	r.removeOwner(name)

@@ -429,7 +429,7 @@ interactive wpmu that is also a relay is one more port, with its own consent for
 |---|---|---|
 | `gplus.join {session, caps}` | to engine | this display presents the session; caps: classes, widgets, GNext features, max body |
 | `gplus.leave {session}` | to engine | |
-| `gplus.send {session, pkg, data}` | to engine | `GNext.Subscribe`, `Unsubscribe`, `Resync`, `Cmd`, `Package.State`, `Support.Report`; anything else is dropped |
+| `gplus.send {session, pkg, data}` | to engine | `GNext.Subscribe`, `Unsubscribe`, `Resync`, `Cmd`, `Package.State`, `Support.Report`, `Relay.Listen`; anything else is dropped |
 | `gplus.fetch {session, pkgId, version, manifest, offset}` | to engine | the relay fetches an offered archive; answered `gplus.blob` in chunks |
 | `gplus.open {session}` | to head | (re)start: drop what was presented and attach |
 | `gplus.msg {session, pkg, data}` | to head | the game's GNext and subscribed data messages |
@@ -443,6 +443,11 @@ union; a package is unsubscribed when no display wants it. Command ids are rewri
 goes only to its sender. A package is reported `running` to the game while any display runs it. A
 command made by the player's action is sent from any display; an automatic one only from the
 display holding the scripts focus.
+
+**Listened messages** (GMCP+ 2.3.3). A display says what its packages listen for with
+`GNext.Relay.Listen {names}`, all of it each time; it never reaches the game. The relay holds the
+union in `Core.Supports` while the displays want it. The messages are ordinary GMCP and reach a
+display as any GMCP does: live ones are heard, replayed ones are not.
 
 **Attach, detach, reattach.** The relay keeps, per game session and only as data: the welcome, the
 offers (with inline chunks, 2 MiB), and the current document of each subscribed package (merge

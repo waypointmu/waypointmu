@@ -159,6 +159,7 @@ func (m *Layer) LoadWPK(rec mpkg.Record, src []byte) error {
 	owner := rec.Owner()
 	env := m.r.NewPackageEnv(owner, m.env)
 	m.r.SetSubscribe(owner, rec.Subscribe)
+	m.r.SetListen(owner, rec.Listen)
 	end := m.uiRateExempt()
 	err := m.r.Run(env, owner, "@"+rec.Name+"/"+rec.Entry, string(src))
 	if err == nil {
@@ -800,6 +801,7 @@ func (t nativeTarget) LoadWPK(rec mpkg.Record, src []byte) error {
 		return loadStd(t.rt, rec, src)
 	}
 	t.rt.SetModules(rec.Owner(), rec.Modules)
+	t.rt.SetListen(rec.Owner(), rec.Listen)
 	if err := t.rt.LoadPackage(rec.Owner(), string(src), rec.Subscribe); err != nil {
 		return err
 	}
@@ -868,7 +870,7 @@ func (nativeTarget) Owned(string) map[string]int { return nil }
 func loadStd(rt *lua.Runtime, rec mpkg.Record, src []byte) error {
 	h := rec.Std
 	return rt.LoadStd(lua.PackageInfo{ID: rec.Name, Version: rec.Version, World: rec.World, ClientWide: h.ClientWide,
-		Dir: rec.Path, Entry: rec.Entry, Allowed: h.Allowed, Ask: h.Ask, Storage: h.Storage, Subscribe: rec.Subscribe,
+		Dir: rec.Path, Entry: rec.Entry, Allowed: h.Allowed, Ask: h.Ask, Storage: h.Storage, Subscribe: rec.Subscribe, Listen: rec.Listen,
 		Modules: rec.Modules, Linked: h.Linked, Libraries: mpkg.LuaModules("", rec.Libs),
 		LastRun: h.LastRun, SetLastRun: h.SetLastRun}, string(src))
 }

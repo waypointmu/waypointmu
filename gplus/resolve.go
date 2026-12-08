@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/waypointmu/gmcpkg/gmcpplus"
+	"github.com/waypointmu/waypointmu/gmcp"
 	"github.com/waypointmu/waypointmu/ui/mudart"
 )
 
@@ -765,6 +766,19 @@ func (b *builder) textportMotion(l *gmcpplus.Layout) int {
 	return n
 }
 
+// declaredTriggers drops the gmcp:<name> triggers no <listen> of the package covers (SPEC.3
+// 3.2.17).
+func declaredTriggers(p *pack, on string) string {
+	var out []string
+	for t := range strings.SplitSeq(on, "|") {
+		t = strings.TrimSpace(t)
+		if name, ok := strings.CutPrefix(t, "gmcp:"); !ok || gmcp.Listened(p.set.GMCP.Listen, name) {
+			out = append(out, t)
+		}
+	}
+	return strings.Join(out, "|")
+}
+
 // decorate adds a layout's drawing, hits, effects, transitions and states to a screen.
 func (b *builder) decorate(l *gmcpplus.Layout, out *Screen, ctx *layoutCtx) {
 	sc := ctx.sc
@@ -836,6 +850,11 @@ func (b *builder) decorate(l *gmcpplus.Layout, out *Screen, ctx *layoutCtx) {
 		if a.On == "" && !sc.holds(a.Condition) {
 			continue
 		}
+		if a.On != "" {
+			if a.On = declaredTriggers(sc.pkg, a.On); a.On == "" {
+				continue // it must not become an effect that always holds
+			}
+		}
 		e := Effect{Ref: a.Ref, Effect: a.Effect, Period: a.Period, On: a.On, For: a.For}
 		if caps.ReducedMotion {
 			e.Period *= 4
@@ -869,6 +888,11 @@ func (b *builder) decorate(l *gmcpplus.Layout, out *Screen, ctx *layoutCtx) {
 		return true
 	}
 	for _, t := range l.Transitions {
+		if t.On != "" {
+			if t.On = declaredTriggers(sc.pkg, t.On); t.On == "" {
+				continue
+			}
+		}
 		if !(cycle && t.After != "") && valid(t.Ref, t.Ease, t.MS, t.To, t.From) {
 			out.Transitions = append(out.Transitions, t)
 			if t.OnFinish != "" && !b.static && (!sc.pkg.Skin || len(b.w.deps(sc.pkg)) > 0) {

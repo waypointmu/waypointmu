@@ -120,7 +120,7 @@ func (m *Manager) stdStart1(world, id string, t Target) error {
 	rec.Libs = loaded.Libraries
 	rec.Modules = LuaModules(loaded.Dir, loaded.Libraries)
 	if p, ok := loaded.Manifest.Profiles["gmcp-plus"]; ok && p.File != "" {
-		if rec.Subscribe, err = gmcpSubscribe(loaded.Dir, p.File); err != nil {
+		if rec.Subscribe, rec.Listen, err = gmcpDeclared(loaded.Dir, p.File); err != nil {
 			return fmt.Errorf("%s: %w", id, err)
 		}
 	}

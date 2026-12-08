@@ -2,7 +2,10 @@
 
 package gmcp
 
-import "strings"
+import (
+	"strconv"
+	"strings"
+)
 
 // supports is an ordered set of Core.Supports entries ("Char 1"), each held by one or more owners
 // (a language binding, an extension, the engine). An entry is advertised while any owner holds it.
@@ -98,7 +101,9 @@ func (s *State) AddSupportsAs(session, owner string, entries ...string) error {
 		if strings.TrimSpace(e) == "" {
 			return ErrBadName
 		}
-		advertised := x.supports.has(e) || s.global.has(e)
+		// a name advertised already, at this version or a later one, is not news
+		have, ok := s.advertised(x, pkgName(e))
+		advertised := x.supports.has(e) || s.global.has(e) || ok && have >= version(e)
 		x.supports.add(owner, e)
 		if !advertised {
 			added = append(added, e)
@@ -117,7 +122,10 @@ func (s *State) RemoveSupportsAs(session, owner string, entries ...string) error
 	var removed []string
 	for _, e := range entries {
 		if x.supports.remove(owner, e) && !s.global.has(e) {
-			removed = append(removed, pkgName(e))
+			// Core.Supports.Remove takes a name, so one another entry still asks for stays
+			if _, ok := s.advertised(x, pkgName(e)); !ok {
+				removed = append(removed, pkgName(e))
+			}
 		}
 	}
 	if x.enabled && len(removed) > 0 {
@@ -126,17 +134,48 @@ func (s *State) RemoveSupportsAs(session, owner string, entries ...string) error
 	return nil
 }
 
-// Supports lists what the session advertises: global entries first, then the session's, each once.
+// Supports lists what the session advertises: global entries first, then the session's, each name
+// once, at its latest version.
 func (s *State) Supports(session string) []string {
-	out := append([]string{}, s.global.order...) // never nil: Core.Supports.Set takes a list, not null
+	out := []string{} // never nil: Core.Supports.Set takes a list, not null
+	at := map[string]int{}
+	add := func(e string) {
+		i, ok := at[pkgName(e)]
+		switch {
+		case !ok:
+			at[pkgName(e)] = len(out)
+			out = append(out, e)
+		case version(e) > version(out[i]):
+			out[i] = e
+		}
+	}
+	for _, e := range s.global.order {
+		add(e)
+	}
 	if x := s.sessions[session]; x != nil {
 		for _, e := range x.supports.order {
-			if !s.global.has(e) {
-				out = append(out, e)
-			}
+			add(e)
 		}
 	}
 	return out
+}
+
+// advertised is the latest version of name that the session advertises.
+func (s *State) advertised(x *sess, name string) (latest int, ok bool) {
+	for _, list := range [][]string{s.global.order, x.supports.order} {
+		for _, e := range list {
+			if pkgName(e) == name {
+				latest, ok = max(latest, version(e)), true
+			}
+		}
+	}
+	return latest, ok
+}
+
+func version(entry string) int {
+	_, v, _ := strings.Cut(entry, " ")
+	n, _ := strconv.Atoi(v)
+	return n
 }
 
 func pkgName(entry string) string {

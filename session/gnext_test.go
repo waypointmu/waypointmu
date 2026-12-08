@@ -33,7 +33,7 @@ func gnextHandshake(t *testing.T, srv *nettest.Server) {
 	srv.Send(nettest.IAC(telnet.WILL, telnet.OptGMCP))
 	srv.Expect(nettest.IAC(telnet.DO, telnet.OptGMCP),
 		nettest.SB(telnet.OptGMCP, []byte(`Core.Hello {"client":"wpmu","version":"0.1"}`)...),
-		nettest.SB(telnet.OptGMCP, []byte(`Core.Supports.Set ["Char 1","Room 1","Comm 1","Core 1","Group 1","Client.Media 1","GNext.Core 1","GNext.Cmd 1","GNext.Subscribe 1"]`)...))
+		nettest.SB(telnet.OptGMCP, []byte(`Core.Supports.Set ["Char 1","Room 1","Comm 1","Core 1","Group 1","Client.Media 1","GNext 1","GNext.Cmd 1","GNext.Subscribe 1"]`)...))
 }
 
 // gnextWelcome sends a GNext.Core.Welcome and expects the client's GNext.Core.Client.

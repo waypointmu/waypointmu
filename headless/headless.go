@@ -532,10 +532,14 @@ func (h *Host) start(p *loadedPack) error {
 		store = &memory{kv: map[string]json.RawMessage{}}
 		h.stores[id] = store
 	}
-	var subscribe []string
+	var subscribe, listen []string
 	var err error
 	if info.GMCPPlus {
-		if subscribe, err = gplus.Subscribe(f.dir, f.manifest.Profiles[gmcpplus.Profile].File); err != nil {
+		file := f.manifest.Profiles[gmcpplus.Profile].File
+		if subscribe, err = gplus.Subscribe(f.dir, file); err != nil {
+			return err
+		}
+		if listen, err = gplus.Listen(f.dir, file); err != nil {
 			return err
 		}
 	}
@@ -554,7 +558,7 @@ func (h *Host) start(p *loadedPack) error {
 		rt := h.lua.Get(h.world)
 		rt.SetWM(func(string) *wm.WM { return h.wm })
 		err = rt.LoadStd(lua.PackageInfo{ID: id, Version: info.Version, World: h.world, Dir: f.dir, Entry: info.Entry,
-			Allowed: allowed, Storage: store, Modules: mpkg.LuaModules(f.dir, f.libs), Subscribe: subscribe,
+			Allowed: allowed, Storage: store, Modules: mpkg.LuaModules(f.dir, f.libs), Subscribe: subscribe, Listen: listen,
 			Linked: linked, Libraries: mpkg.LuaModules("", f.libs),
 			LastRun: lastRun, SetLastRun: setLastRun}, string(src))
 	case "js":

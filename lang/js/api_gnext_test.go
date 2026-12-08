@@ -43,7 +43,7 @@ func TestGNextScript(t *testing.T) {
 			t.Fatalf("feed %q: %v", s, err)
 		}
 	}
-	feed(`GNext.Core.Welcome {"edition":1,"features":{"GNext.Core":1,"GNext.Cmd":1,"GNext.Subscribe":1},"limits":{"max_body":16384,"max_subs":3}}`)
+	feed(`GNext.Core.Welcome {"edition":1,"features":{"GNext.Cmd":1,"GNext.Subscribe":1},"limits":{"max_body":16384,"max_subs":3}}`)
 
 	src := `export function start(gnext) {
   wpmu.events.raise("boot", typeof gnext.data, gnext.data("Char.Vitals") === null);

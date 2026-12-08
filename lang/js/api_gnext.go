@@ -8,7 +8,7 @@ package js
 //
 // The rules of 3.3.12 that this file enforces: a package subscribes only to the packages its
 // <subscribe> list declares (Package.Subscribe; refused with every call when the list is not
-// known); a timer below 50 ms is refused; a listener whose callback fails three times within ten
+// known) and listens only for the messages its <listen> list covers (Package.Listen); a timer below 50 ms is refused; a listener whose callback fails three times within ten
 // seconds is disabled. The one-thread and time-budget rules are the realm's own call limits.
 
 import (
@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/waypointmu/waypointmu/core"
+	"github.com/waypointmu/waypointmu/gmcp"
 	"github.com/waypointmu/waypointmu/gmcp/gnext"
 )
 
@@ -31,7 +32,7 @@ const (
 // gnState is one realm's gnext listeners and timers. Handles are unique across both.
 type gnState struct {
 	n      int
-	subs   map[int]func()       // data and event listeners: their cancel
+	subs   map[int]func()       // data and message listeners: their cancel
 	timers map[int]core.TimerID // gnext.timer timers not yet fired
 	errs   map[int][]time.Time  // callback errors within the window, by handle
 }
@@ -223,19 +224,23 @@ func (r *Realm) gnOn(a args) (any, error) {
 		}
 		r.gn.subs[h] = cancel
 		return h, nil
-	case "event":
-		typ := a.str(1)
-		if typ == "*" {
-			typ = ""
+	case "gmcp":
+		name := a.str(1)
+		if !gmcp.Listened(r.listen, name) {
+			return nil, fmt.Errorf("%s: refused: no <listen> of this package covers it", name)
 		}
 		h := r.gnHandle()
-		cancel := c.OnEvent(r.session(), typ, func(ev gnext.Event) {
-			r.gnFire(h, cb, gnEventValue(ev))
+		cancel := c.OnGMCP(r.session(), name, func(msg string, body json.RawMessage) {
+			var v any
+			if body != nil && json.Unmarshal(body, &v) != nil {
+				return
+			}
+			r.gnFire(h, cb, v, msg)
 		})
 		r.gn.subs[h] = cancel
 		return h, nil
 	}
-	return nil, fmt.Errorf(`kind must be "data" or "event", not %q`, kind)
+	return nil, fmt.Errorf(`kind must be "data" or "gmcp", not %q`, kind)
 }
 
 // gnFire calls a listener's callback. An error is logged by the realm's call (r.call); three of
@@ -273,21 +278,6 @@ func (r *Realm) gnError(h int) {
 	delete(r.gn.errs, h)
 	r.dropListener(h)
 	r.rt.rs.logf("error", r.id, "gnext: listener %d disabled after %d errors within %v", h, gnextErrMax, gnextErrWindow)
-}
-
-// gnEventValue is the ev a gnext.on("event") listener gets: type, level, text, data and t.
-func gnEventValue(ev gnext.Event) map[string]any {
-	m := map[string]any{"type": ev.Type, "level": ev.Level, "text": ev.Text, "data": nil, "t": nil}
-	if len(ev.Data) > 0 {
-		var v any
-		if json.Unmarshal(ev.Data, &v) == nil {
-			m["data"] = v
-		}
-	}
-	if ev.T != nil {
-		m["t"] = *ev.T
-	}
-	return m
 }
 
 func (r *Realm) gnOff(a args) (any, error) {

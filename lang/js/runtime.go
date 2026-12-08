@@ -319,6 +319,7 @@ type Realm struct {
 
 	declared      []string  // the package's <subscribe> list (Package.Subscribe)
 	declaredKnown bool      // whether that list was read (api_gnext.go)
+	listen        []string  // its <listen> list (Package.Listen)
 	gn            gnState   // gnext listeners and timers (api_gnext.go)
 	std           *stdState // a package of the standard (api_core.go), else nil
 
@@ -355,6 +356,8 @@ type Package struct {
 	// the manifest (ReadPackage) has it unknown, and gnext.subscribe then refuses every package.
 	Subscribe      []string
 	SubscribeKnown bool
+	// Listen is the <listen> list: what gnext.on("gmcp", ...) may name.
+	Listen []string
 	// Libs are the libraries the entry declared: the bare name it imports and the file of Files
 	// it stands for, under LibRoot+name+"/".
 	Libs map[string]string
@@ -543,7 +546,7 @@ func (rt *Runtime) start(owner perm.Principal, p Package, src string, bc []byte)
 	r := &Realm{rt: rt, owner: owner, id: id, vm: v, files: p.Files, libs: p.Libs, entry: p.Entry, started: time.Now(),
 		timers: map[int]core.TimerID{}, sleeps: map[int]core.TimerID{}, defs: map[int]trigger.ID{}, subs: map[int]func(){},
 		trees: map[string]bool{}, callbacks: map[string]int{}, workspaces: map[string]*ui.Workspace{}, wsSubs: map[string]wm.RawFunc{},
-		declared: p.Subscribe, declaredKnown: p.SubscribeKnown}
+		declared: p.Subscribe, declaredKnown: p.SubscribeKnown, listen: p.Listen}
 	if p.Std != nil {
 		r.std = &stdState{PackageInfo: *p.Std, panels: map[string]string{}}
 	}

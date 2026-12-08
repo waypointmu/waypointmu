@@ -16,7 +16,7 @@ import (
 	"github.com/waypointmu/waypointmu/swp/wire"
 )
 
-var testCaps = mux.Caps{Classes: []string{"cell"}, Features: []string{"GNext.Core 1", "GNext.Package 1"}}
+var testCaps = mux.Caps{Classes: []string{"cell"}, Features: []string{"GNext 1", "GNext.Package 1"}}
 
 func gplusOf(r *recorder) []string {
 	var out []string

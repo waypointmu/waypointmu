@@ -61,6 +61,7 @@ type Message struct {
 	Session string
 	Package string          // "Char.Vitals"
 	Data    json.RawMessage // the decoded data, re-encoded ("{}" for an empty body)
+	Bare    bool            // the message was its name alone
 }
 
 // State is loop-owned: GMCP state for every session. It holds no locks and does no I/O itself.
@@ -69,6 +70,7 @@ type State struct {
 	sessions    map[string]*sess
 	global      supports // entries every session advertises (lang bindings, built-ins)
 	claims      map[string]func(Message)
+	observers   []func(Message)
 	scriptErrAt map[string]time.Time // when each callback's script_error was last reported (support.go)
 }
 
@@ -215,9 +217,12 @@ func (s *State) Feed(session string, payload []byte) (Message, error) {
 	path := strings.Split(name, ".")
 	x.set(path, v, x.mergeKeys[name])
 	raw, _ := json.Marshal(v)
-	m := Message{Session: session, Package: name, Data: raw}
+	m := Message{Session: session, Package: name, Data: raw, Bare: len(bytes.TrimSpace(data)) == 0}
 	if h := s.claimFor(session, name); h != nil {
 		h(m)
+	}
+	for _, fn := range s.observers {
+		fn(m)
 	}
 	full := "gmcp." + name
 	var ev strings.Builder
@@ -228,6 +233,10 @@ func (s *State) Feed(session string, payload []byte) (Message, error) {
 	}
 	return m, nil
 }
+
+// Observe calls fn with every message of every session, after the claimed handler. It claims
+// nothing and lasts as long as the State.
+func (s *State) Observe(fn func(Message)) { s.observers = append(s.observers, fn) }
 
 // Split separates a payload into package name and data with Mudlet's rule: the separator is the first
 // space when it comes before the first newline (or there is no newline), otherwise the first newline.

@@ -40,7 +40,9 @@ type PackageInfo struct {
 	Ask       func(permission string) bool
 	Storage   PackageStorage // nil: api.storage keeps nothing and says so
 	Subscribe []string
-	Modules   func(name string) ([]byte, error)
+	// Listen is the <listen> list: what gnext:on("gmcp", ...) may name.
+	Listen  []string
+	Modules func(name string) ([]byte, error)
 	// Linked is what require("@...") reaches (linked.go); nil: nothing.
 	Linked Linked
 	// Libraries finds a declared library by name, without the package's own files.
@@ -118,6 +120,7 @@ func (r *Runtime) LoadStd(p PackageInfo, src string) error {
 	r.std[owner] = sp
 	r.SetModules(owner, p.Modules)
 	r.SetSubscribe(owner, p.Subscribe)
+	r.SetListen(owner, p.Listen)
 	so := r.newEnv(owner, "")
 	r.envs[owner] = so
 	err := r.startStd(so, sp, src)
@@ -377,7 +380,7 @@ func (r *Runtime) coreAPI(so *scriptEnv, sp *stdPkg) *glua.LTable {
 			h := r.gnHandle(so.name)
 			sp.life = append(sp.life, lifeListener{h, event, L.CheckFunction(at + 1)})
 			return handle(L, h)
-		case "data", "event":
+		case "data", "gmcp":
 			// the profile's own listeners (gnext)
 			n := L.GetTop()
 			L.Push(so.gnext.RawGetString("on"))
