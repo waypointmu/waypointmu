@@ -22,7 +22,7 @@ var colourTiers = []string{"mono", "ansi16", "ansi256", "truecolor"}
 // BaseFeatures are the cairn feature sets the engine implements for any front end that draws
 // the model. A front end adds "animation" and "frames" only when it implements all of them
 // (section 3.2.11, rule 1).
-var BaseFeatures = []string{"layout", "widgets", "fallbacks", "actions", "panels", "localdata", "hit", "widgetdefs", "slots", "skins"}
+var BaseFeatures = []string{"layout", "widgets", "fallbacks", "actions", "panels", "localdata", "hit", "widgetdefs", "slots", "skins", "linked"}
 
 // Caps is what a front end can draw. Layouts are chosen by it.
 type Caps struct {

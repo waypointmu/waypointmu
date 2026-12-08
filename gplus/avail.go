@@ -156,7 +156,7 @@ func (w *World) whyAny(names []string) string {
 func (w *World) whyAll(p *pack, names []string) string {
 	first := ""
 	for _, n := range names {
-		if _, local := w.published[p.id][n]; local || !validData(n) {
+		if _, local := w.publishedFor(p.id, n); local || !validData(n) {
 			continue
 		}
 		r := w.why(n)

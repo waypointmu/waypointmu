@@ -41,6 +41,11 @@ type World struct {
 	drawPlace     gnext.Place
 	loadErr       error
 	raised        bool // a script raised the textport
+	// linked packages (link.go)
+	selected  string // the look package whose code was asked to run
+	selecting bool
+	offline   bool // disconnected: no look's code runs
+	finishes  map[string]finish
 	// what the game does not serve now (avail.go)
 	refused   map[string]string // data package -> why
 	confirmed map[string]bool   // data packages GNext.Subscribed listed
@@ -98,6 +103,10 @@ func (w *World) AddPackage(spec PackageSpec) error {
 	}
 	w.remove(spec.ID)
 	w.packs = append(w.packs, p)
+	if w.selected == spec.ID {
+		w.selected = "" // asked for again, for the new release
+	}
+	w.relink()
 	for _, pr := range problems {
 		reason := "not_implemented"
 		if pr.Missing {
@@ -105,7 +114,8 @@ func (w *World) AddPackage(spec PackageSpec) error {
 		}
 		w.report(p.id, "package", pr.File, reason)
 	}
-	w.check(p)
+	p.unchecked = true
+	w.recheck()
 	w.changed()
 	w.flush()
 	return nil
@@ -116,6 +126,7 @@ func (w *World) RemovePackage(id string) {
 	if w.remove(id) {
 		delete(w.ui, id)
 		delete(w.published, id)
+		w.relink()
 		w.changed()
 	}
 }
@@ -188,6 +199,7 @@ func (w *World) SetPlaces(places []gnext.Place) {
 		return
 	}
 	w.places = places
+	w.offline = false
 	clear(w.shows)
 	clear(w.dismissed)
 	w.retry()
@@ -213,6 +225,8 @@ func (w *World) SetData(name string, doc any) {
 
 // Disconnected ends a connection: places, data and session state go; packages and choices stay.
 func (w *World) Disconnected() {
+	w.offline = true
+	w.deselect()
 	w.places = nil
 	clear(w.data)
 	clear(w.ui)
@@ -234,8 +248,10 @@ func (w *World) forget() {
 
 // Resubscribe asks again for what is shown (a new session starts with no subscriptions).
 func (w *World) Resubscribe() {
+	w.offline = false
 	w.forget()
 	clear(w.subs)
+	w.reselect()
 	w.sync()
 }
 
@@ -259,8 +275,9 @@ func (w *World) touch() {
 	}
 }
 
-// changed is a change that may move subscriptions too.
+// changed is a change that may move subscriptions, or the look in use, too.
 func (w *World) changed() {
+	w.reselect()
 	w.sync()
 	w.touch()
 }
@@ -305,14 +322,16 @@ func (w *World) flush() {
 
 // ---------------------------------------------------------------- routes
 
+type placeOf = gnext.Place
+
 type routed struct {
 	pkg   *pack
 	view  string
 	place gnext.Place
 }
 
-// skin is the skin whose look is in use.
-func (w *World) skin() *pack {
+// look is the look package in use: a skin, or a linked world package with the look.
+func (w *World) look() *pack {
 	look := w.e.o.Look
 	if look == "" || look == "auto" {
 		look = ""
@@ -327,7 +346,7 @@ func (w *World) skin() *pack {
 		return nil
 	}
 	for _, p := range w.packs {
-		if l := p.set.GMCP.Look; l != nil && l.ID == look {
+		if l := p.set.GMCP.Look; l != nil && l.ID == look && w.themed(p) {
 			return p
 		}
 	}
@@ -340,7 +359,7 @@ func (w *World) skin() *pack {
 // match is the best route of one package for each region (section 3.2.18).
 func (w *World) match(p *pack, into map[string]routed, rank map[string][2]int) {
 	for _, r := range p.set.GMCP.Routes {
-		if _, ok := p.view(r.View); !ok && !p.skin() {
+		if _, ok := p.view(r.View); !ok && !p.Skin {
 			w.report(p.id, "package", "view "+r.View, "missing_dependency")
 			continue
 		}
@@ -367,16 +386,31 @@ func (w *World) match(p *pack, into map[string]routed, rank map[string][2]int) {
 func (w *World) regions() map[string]routed {
 	out, rank := map[string]routed{}, map[string][2]int{}
 	for _, p := range w.packs {
-		if !p.skin() {
+		if !w.themed(p) && !w.yields(p) {
 			w.match(p, out, rank)
 		}
 	}
-	if s := w.skin(); s != nil {
+	for _, p := range w.packs {
+		if !w.yields(p) {
+			continue
+		}
+		spare, r := map[string]routed{}, map[string][2]int{}
+		w.match(p, spare, r)
+		for region, v := range spare {
+			if _, taken := out[region]; !taken {
+				out[region] = v
+			}
+		}
+	}
+	if s := w.look(); s != nil {
 		over, r := map[string]routed{}, map[string][2]int{}
 		w.match(s, over, r)
-		maps.Copy(out, over) // a skin's route wins for a region both route
+		maps.Copy(out, over) // the look package's route wins for a region both route
 	}
 	for region, s := range w.shows {
+		if !w.active(s.pkg) {
+			continue
+		}
 		r := out[region]
 		out[region] = routed{s.pkg, s.view, r.place}
 	}
@@ -404,39 +438,49 @@ func (w *World) placeDoc() any {
 	return map[string]any{"kind": p.Kind, "id": p.ID}
 }
 
-// navViews lists a package's views the player may switch to from where they are, in route order.
+// navViews lists a package's views the player may switch to from where they are, in route order; a linked look
+// package's, then those of its dependencies under other names.
 func (w *World) navViews(p *pack, regions map[string]routed) []NavItem {
-	chrome := map[string]bool{}
-	var order []string
-	for _, r := range p.set.GMCP.Routes {
-		if r.Region == RegionChrome {
-			chrome[r.View] = true
-		} else {
-			order = append(order, r.View)
-		}
-	}
-	for _, v := range p.set.GMCP.Views {
-		order = append(order, v.Name)
+	from := []*pack{p}
+	if w.linkedLook(p) {
+		from = append(from, w.deps(p)...)
 	}
 	var out []NavItem
-	here := w.atPlaces(p)
 	seen := map[string]bool{}
 	active := regions[RegionMain]
-	for _, name := range order {
-		v, ok := p.view(name)
-		if !ok || seen[name] || chrome[name] || !here[name] {
-			continue
-		}
-		seen[name] = true
-		title := name
-		if a, ok := w.e.caps.choose(v, "layout"); ok {
-			if l := p.layout(a); l != nil {
-				if s, ok := pickScreen(l, name); ok && s.Title != "" {
-					title = s.Title
-				}
+	for _, p := range from {
+		here := w.atPlaces(p)
+		chrome := map[string]bool{}
+		var order []string
+		for _, r := range p.set.GMCP.Routes {
+			if r.Region == RegionChrome {
+				chrome[r.View] = true
+			} else {
+				order = append(order, r.View)
 			}
 		}
-		out = append(out, NavItem{Package: p.id, Name: name, Title: title, Active: active.pkg == p && active.view == name})
+		for _, v := range p.set.GMCP.Views {
+			order = append(order, v.Name)
+		}
+		for _, name := range order {
+			v, ok := p.view(name)
+			if !ok || seen[name] || chrome[name] || !here[name] {
+				continue
+			}
+			seen[name] = true
+			title := name
+			if a, ok := w.e.caps.choose(v, "layout"); ok {
+				if l := p.layout(a); l != nil {
+					if s, ok := pickScreen(l, name); ok && s.Title != "" {
+						title = s.Title
+					}
+				}
+			}
+			out = append(out, NavItem{Package: p.id, Name: name, Title: title, Active: active.pkg == p && active.view == name})
+		}
+		for name := range chrome {
+			seen[name] = true // a name the package has is not looked for in its dependencies
+		}
 	}
 	return out
 }
@@ -473,8 +517,8 @@ func (w *World) ShowView(pkg, region, view string) error {
 	if p == nil {
 		return fmt.Errorf("gplus: %s is not presented here", pkg)
 	}
-	if _, ok := p.view(view); !ok {
-		return fmt.Errorf("gplus: %s has no view %q", pkg, view)
+	if _, ok := p.view(view); !ok || !w.active(p) {
+		return fmt.Errorf("gplus: %s has no view %q to show", pkg, view)
 	}
 	if !w.atPlaces(p)[view] {
 		return fmt.Errorf("gplus: %q is not a view of where you are", view)
@@ -484,7 +528,7 @@ func (w *World) ShowView(pkg, region, view string) error {
 	}
 	w.shows[region] = shown{p, view}
 	w.changed()
-	w.notifyLocal(pkg, NavPackage)
+	w.notifyLocal("", NavPackage)
 	return nil
 }
 
@@ -544,19 +588,24 @@ func (w *World) wanted() map[string]bool {
 	add := func(p *pack, names ...string) {
 		for _, n := range names {
 			if validData(n) && n != gnext.PlacePkg {
-				if _, local := w.published[p.id][n]; !local {
+				if _, local := w.publishedFor(p.id, n); !local {
 					out[n] = true
 				}
 			}
 		}
 	}
 	for _, p := range w.packs {
-		add(p, p.set.GMCP.Subscribe...)
+		if w.active(p) {
+			add(p, p.set.GMCP.Subscribe...)
+		}
 	}
 	pr := w.presentation()
 	switch pr.is {
 	case TextOnly:
 		for _, p := range w.packs {
+			if !w.active(p) {
+				continue
+			}
 			for _, panel := range p.set.GMCP.Panels {
 				add(p, panel.Bind)
 			}
@@ -565,6 +614,8 @@ func (w *World) wanted() map[string]bool {
 		for _, r := range pr.regions {
 			if v, ok := r.pkg.view(r.view); ok {
 				add(r.pkg, v.Reads...)
+				// palettes carried from a dependency's chrome, which may be hidden
+				add(r.pkg, w.chromeData(r.pkg)...)
 			}
 		}
 	}
@@ -618,15 +669,21 @@ func (w *World) Model() *Model {
 	var nav *pack
 	if r, ok := pr.regions[RegionMain]; ok {
 		w.drawPlace, nav = r.place, r.pkg
-		m.Nav = w.navViews(r.pkg, pr.regions)
 	} else {
 		for _, p := range w.packs {
-			if !p.skin() && len(p.set.GMCP.Views) > 0 {
+			if !w.themed(p) && len(p.set.GMCP.Views) > 0 {
 				nav = p
-				m.Nav = w.navViews(p, pr.regions)
 				break
 			}
 		}
+	}
+	if nav != nil {
+		of := nav
+		// the player's tabs are the linked look's, also while its dependency's view is shown
+		if l := w.look(); l != nil && w.linkedLook(l) && slices.Contains(w.deps(l), nav) {
+			of = l
+		}
+		m.Nav = w.navViews(of, pr.regions)
 	}
 	if pr.is == Immersive {
 		w.compose(b, m, pr, nav)
@@ -636,6 +693,9 @@ func (w *World) Model() *Model {
 	}
 	if pr.is == TextOnly {
 		for _, p := range w.packs {
+			if !w.active(p) {
+				continue
+			}
 			for _, panel := range p.set.GMCP.Panels {
 				m.Panels = append(m.Panels, PanelView{Package: p.id, ID: panel.ID, Title: panel.Title, Bind: panel.Bind,
 					Data: w.data[panel.Bind], Unavailable: w.why(panel.Bind)})
@@ -655,7 +715,7 @@ func (w *World) Model() *Model {
 	m.Textport.Expanded = w.raised && pr.is == Immersive
 	m.Textport.Expand, m.Textport.Shrink = b.expand, b.shrink
 	m.Notices = w.notices(pr, m.Widgets)
-	w.targets, w.values = b.targets, b.values
+	w.targets, w.values, w.finishes = b.targets, b.values, b.finishes
 	for _, c := range b.changes {
 		if p := w.pack(c.pkg); p != nil {
 			s := &scope{w: w, pkg: p}
@@ -686,8 +746,9 @@ func (w *World) compose(b *builder, m *Model, pr presentation, nav *pack) {
 		return strings.Compare(a, c)
 	})
 	done := map[string]bool{}
-	var build func(region string, inSlot bool) *Screen
-	build = func(region string, inSlot bool) *Screen {
+	var build func(region string, frame *pack) *Screen
+	build = func(region string, frame *pack) *Screen {
+		inSlot := frame != nil
 		r, ok := pr.regions[region]
 		if !ok || done[region] {
 			return nil
@@ -713,11 +774,18 @@ func (w *World) compose(b *builder, m *Model, pr presentation, nav *pack) {
 		w.drawPlace = r.place
 		defer func() { w.drawPlace = was }()
 		sc := scope{w: w, pkg: r.pkg, reads: v.Reads}
-		if r.pkg.skin() && nav != nil {
+		if r.pkg.Skin && !w.linkedLook(r.pkg) && nav != nil {
 			sc.nav = nav
 		}
+		// the frame of what this screen slots: itself, or for a dependency's screen inside a
+		// dependent's frame, that dependent
+		inner := r.pkg
+		if frame != nil && slices.Contains(w.deps(frame), r.pkg) {
+			inner = frame
+		}
 		ctx := &layoutCtx{sc: sc, layout: l.ID, prefix: region + "/", region: region, show: region,
-			slots: func(other string) *Screen { return build(other, true) }}
+			slots: func(other string) *Screen { return build(other, inner) }}
+		ctx.under, ctx.over = w.carried(pr.regions, r.pkg, frame)
 		if !inSlot && screen.Textport == "none" && region == RegionMain {
 			w.code(r.pkg.id, "TEXTPORT_NONE", l.ID)
 		}
@@ -728,7 +796,7 @@ func (w *World) compose(b *builder, m *Model, pr presentation, nav *pack) {
 	}
 	// regions a slot draws are not drawn on their own: build those with slots first
 	for _, region := range order {
-		if s := build(region, false); s != nil {
+		if s := build(region, nil); s != nil {
 			m.Screens = append(m.Screens, s)
 		}
 	}
@@ -794,6 +862,7 @@ func (w *World) hit(tg *target, sc scope, ev Event, e *Event) error {
 			}
 			sc.row = row
 			e.Target, e.Key, e.Value = tg.local, row.key, row.value
+			sc.code = tg.owner
 			for _, a := range r.On {
 				if a.Event == ev.Event {
 					w.run(tg, sc, a, e)
@@ -820,6 +889,9 @@ func (w *World) hit(tg *target, sc scope, ev Event, e *Event) error {
 		why, disabled := w.blockedBy(h.On, ev.Event)
 		if disabled {
 			return unavailable(why)
+		}
+		if tg.def != nil {
+			sc.code = tg.owner
 		}
 		for _, a := range h.On {
 			if a.Event == ev.Event {
@@ -880,15 +952,12 @@ func (w *World) run(tg *target, sc scope, a gmcpplus.Action, e *Event) {
 			if a.To != nil {
 				to = sc.eval(*a.To)
 			}
-			w.set(tg.pkg.id, key, to)
+			w.set(w.uiOwner(tg.pkg.id), key, to)
 		}
 	}
 	if a.Show != nil {
 		view := Text(sc.eval(*a.Show))
-		of := tg.pkg
-		if tg.pkg.skin() && tg.nav != nil {
-			of = tg.nav
-		}
+		of := w.viewOwner(tg.pkg, tg.nav, view)
 		if _, ok := of.view(view); !ok || !w.atPlaces(of)[view] {
 			w.code(tg.pkg.id, "VALUE_DROPPED", "on.show")
 		} else {
@@ -897,11 +966,15 @@ func (w *World) run(tg *target, sc scope, a gmcpplus.Action, e *Event) {
 				region = RegionMain
 			}
 			w.shows[region] = shown{of, view}
-			w.notifyLocal(of.id, NavPackage)
+			w.notifyLocal("", NavPackage)
 		}
 	}
 	if a.Sound != "" && w.e.host != nil {
-		w.e.host.Sound(w.session, tg.pkg.sound(a.Sound))
+		from := tg.pkg
+		if sc.code != nil {
+			from = sc.code // a definition's sounds are its package's
+		}
+		w.e.host.Sound(w.session, from.sound(a.Sound))
 	}
 }
 
@@ -998,7 +1071,7 @@ func (w *World) set(pkg, path string, v any) {
 func (w *World) Local(pkg, name string) (any, bool) {
 	switch name {
 	case UIPackage:
-		d, ok := w.ui[pkg]
+		d, ok := w.ui[w.uiOwner(pkg)]
 		return d, ok
 	case NavPackage:
 		p := w.pack(pkg)
@@ -1009,8 +1082,7 @@ func (w *World) Local(pkg, name string) (any, bool) {
 	case PlacePackage:
 		return w.placeDoc(), true
 	}
-	d, ok := w.published[pkg][name]
-	return d, ok
+	return w.publishedFor(pkg, name)
 }
 
 // OnLocal calls fn after a local data package of pkg changes.
@@ -1018,11 +1090,11 @@ func (w *World) OnLocal(pkg, name string, fn func(doc any)) (cancel func()) {
 	return w.e.OnLocal(w.session, pkg, name, fn)
 }
 
-// notifyLocal tells the listeners of a local package; pkg "" means every package's.
+// notifyLocal tells the listeners that read a local package of pkg; "" means every package's.
 func (w *World) notifyLocal(pkg, name string) {
 	for _, k := range slices.Sorted(maps.Keys(w.local.listeners)) {
 		owner, n, _ := strings.Cut(k, "\x00")
-		if n != name || pkg != "" && owner != pkg || len(w.local.listeners[k]) == 0 {
+		if n != name || len(w.local.listeners[k]) == 0 || !w.sees(owner, pkg, name) {
 			continue
 		}
 		doc, ok := w.Local(owner, name)

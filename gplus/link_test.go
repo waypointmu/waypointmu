@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package gplus
+
+import (
+	"fmt"
+	"slices"
+	"testing"
+
+	"github.com/waypointmu/waypointmu/gmcp/gnext"
+)
+
+type linkHost struct {
+	fakeHost
+	links    map[string][]string
+	calls    []string
+	selected []string
+}
+
+func (h *linkHost) Links(_, pkg string) []string { return h.links[pkg] }
+func (h *linkHost) CallLinked(_, pkg, dep, fn string, _ ...any) (any, error) {
+	h.calls = append(h.calls, pkg+" "+dep+" "+fn)
+	return "from " + dep, nil
+}
+func (h *linkHost) Select(_, pkg string, on bool) {
+	h.selected = append(h.selected, fmt.Sprint(pkg, " ", on))
+}
+
+func lookFiles(look, layout string) map[string]string {
+	l := ""
+	if look != "" {
+		l = `<look id="` + look + `"/>`
+	}
+	return map[string]string{
+		"gmcp.xml": `<gmcp>` + l + `<routes><route kind="room" view="v"/></routes><views><view name="v"><layout file="v.xml" requires=""/></view></views></gmcp>`,
+		"v.xml":    `<layout id="v" version="1"><screen id="v">` + layout + `<textport/></screen></layout>`,
+	}
+}
+
+// What is shared is only what the host says is linked, and a dependency of a dependency is not.
+func TestLinksShareOnlyWhatIsLinked(t *testing.T) {
+	h := &linkHost{fakeHost: fakeHost{subs: map[string]bool{}}, links: map[string][]string{}}
+	e := New(Options{Caps: guiCaps, Host: h})
+	w := e.Open("s1", "w", "mud.example.org:4000")
+	add := func(id string, files map[string]string) {
+		t.Helper()
+		if err := w.AddPackage(PackageSpec{ID: id, Dir: write(t, files)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add("a/base", lookFiles("", `<label id="t" text="base"/>`))
+	add("a/look", lookFiles("red", `<label id="t" text="red"/><label id="s" text="{@Secret:x}"/><label id="u" text="{@UI:k}"/><label id="f" text="{fn:f}"/>`))
+	if err := w.Publish("a/base", "Secret", map[string]any{"x": "base's"}); err != nil {
+		t.Fatal(err)
+	}
+	place := func(theme string) map[string]*Node {
+		w.SetPlaces([]gnext.Place{{Kind: "room", ID: "1", Theme: theme}})
+		return nodes(w.Model())
+	}
+	// not linked: an ordinary package that yields, whatever the theme
+	w.set("a/base", "k", "base's UI")
+	if n := place("red"); n["main/t"].Props["text"] != "base" || len(h.selected) != 0 {
+		t.Fatal("unlinked", n["main/t"].Props, h.selected)
+	}
+	if _, ok := w.Local("a/look", "Secret"); ok {
+		t.Fatal("unlinked reads published data")
+	}
+	if _, ok := w.Local("a/look", UIPackage); ok {
+		t.Fatal("unlinked shares UI")
+	}
+	h.links["a/look"] = []string{"a/base"}
+	w.Relink()
+	n := place("red")
+	if n["main/t"].Props["text"] != "red" || n["main/s"].Props["text"] != "base's" || n["main/u"].Props["text"] != "base's UI" {
+		t.Fatal("linked", n["main/t"].Props, n["main/s"].Props, n["main/u"].Props)
+	}
+	if !slices.Equal(h.selected, []string{"a/look true"}) {
+		t.Fatal(h.selected)
+	}
+	// the base reads nothing of its dependent
+	if err := w.Publish("a/look", "Mine", map[string]any{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := w.Local("a/base", "Mine"); ok {
+		t.Fatal("the base reads its dependent")
+	}
+	// leaving the look drops what its code published
+	place("")
+	if _, ok := w.published["a/look"]; ok {
+		t.Fatal("published data outlived the look")
+	}
+	// the link ends: it is an ordinary package again, and its code runs as one
+	h.selected = nil
+	h.links["a/look"] = nil
+	w.Relink()
+	if n := place("red"); n["main/t"].Props["text"] != "base" || !slices.Contains(h.selected, "a/look true") {
+		t.Fatal("after the link", n["main/t"].Props, h.selected)
+	}
+	// a dependency of a dependency is not linked through it
+	h.links["a/look"], h.links["a/base"] = []string{"a/base"}, []string{"a/root"}
+	add("a/root", lookFiles("", `<label id="t" text="root"/>`))
+	if err := w.Publish("a/root", "Deep", map[string]any{}); err != nil {
+		t.Fatal(err)
+	}
+	w.Relink()
+	if _, ok := w.Local("a/look", "Deep"); ok {
+		t.Fatal("linked through a dependency")
+	}
+}

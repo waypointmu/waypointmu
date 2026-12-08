@@ -340,6 +340,10 @@ func (e *Engine) World(session string) (*World, bool) {
 
 // Close forgets a connection.
 func (e *Engine) Close(session string) {
+	if w := e.worlds[session]; w != nil {
+		w.offline = true
+		w.deselect()
+	}
 	delete(e.worlds, session)
 }
 

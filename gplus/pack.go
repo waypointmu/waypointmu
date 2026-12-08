@@ -35,6 +35,10 @@ type pack struct {
 	defs map[string]*gmcpplus.Def
 	// chars: which drawings have character art
 	chars map[string]bool
+	// links are the ids it is linked to (link.go), as the host last said
+	links     []string
+	unchecked bool // the install-time check waits for a dependency
+	unlinked  bool // it was a look package: its code runs again as an ordinary one
 }
 
 // hasCells reports whether a drawing of the package has character art.
@@ -53,8 +57,6 @@ func (p *pack) hasCells(art string) bool {
 	}
 	return has
 }
-
-func (p *pack) skin() bool { return p.Skin }
 
 func (p *pack) view(name string) (gmcpplus.View, bool) {
 	for _, v := range p.set.GMCP.Views {
@@ -107,9 +109,6 @@ func loadPack(spec PackageSpec) (*pack, []gmcpplus.Problem, error) {
 		return nil, nil, err
 	}
 	p := &pack{PackageSpec: spec, id: spec.ID, set: set, defs: map[string]*gmcpplus.Def{}}
-	if set.GMCP.Look != nil {
-		p.Skin = true
-	}
 	if set.Defs != nil {
 		for i := range set.Defs.Defs {
 			d := &set.Defs.Defs[i]

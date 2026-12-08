@@ -46,6 +46,11 @@ type ClientOptions struct {
 	// Call calls a package's exported function; nil uses Packages. ErrNoFunction when there is
 	// none.
 	Call func(world, pkg, fn string, args []any) (any, error)
+	// Links, CallLinked and Select are Linking for a client that runs packages without Packages
+	// (a preview); nil uses Packages.
+	Links      func(world, pkg string) []string
+	CallLinked func(world, pkg, dependency, fn string, args []any) (any, error)
+	Select     func(world, pkg string, on bool)
 	// Sound plays a layout's sound.
 	Sound func(session string, s SoundRef)
 	// Changed says a session's Model is out of date. It runs on the loop; ask for the Model
@@ -74,6 +79,7 @@ type conn struct {
 	cancel        []func()
 	assets        *gnext.Assets
 	noCode        map[string]bool // packages whose code the player was told does not run
+	warned        map[string]bool // what the player was told is not linked
 }
 
 type chunks struct {
@@ -108,6 +114,7 @@ func NewClient(o ClientOptions) *Client {
 	}
 	if o.Packages != nil {
 		o.Packages.OnStarted = c.started
+		o.Packages.OnRelink = c.relinkAll
 	}
 	return c
 }
@@ -121,7 +128,7 @@ func (c *Client) Attach(session, world, host string, port int) (*World, error) {
 	}
 	c.Detach(session)
 	w := c.Engine.Open(session, world, origin)
-	cn := &conn{session: session, world: world, origin: origin, listening: map[string]bool{}, noCode: map[string]bool{}, chunked: map[string]*chunks{}, seen: map[string]bool{}}
+	cn := &conn{session: session, world: world, origin: origin, listening: map[string]bool{}, noCode: map[string]bool{}, warned: map[string]bool{}, chunked: map[string]*chunks{}, seen: map[string]bool{}}
 	c.conns[session] = cn
 	gn := c.o.GNext
 	cn.cancel = []func(){
@@ -156,8 +163,8 @@ func (c *Client) Detach(session string) {
 	for _, f := range cn.cancel {
 		f()
 	}
+	c.Engine.Close(session) // while the connection is known: it stops a look package's code
 	delete(c.conns, session)
-	c.Engine.Close(session)
 }
 
 // Rename follows a world renamed while the client runs: the session (where the world's name is
@@ -249,6 +256,73 @@ func (c *Client) started(world, _ string) {
 			if w, ok := c.Engine.World(s); ok {
 				w.touch()
 			}
+		}
+	}
+}
+
+// ---------------------------------------------------------------- linked packages
+
+var _ Linking = (*Client)(nil)
+
+// Links implements Linking.
+func (c *Client) Links(session, pkg string) []string {
+	cn := c.conns[session]
+	switch {
+	case cn == nil:
+		return nil
+	case c.o.Links != nil:
+		return c.o.Links(cn.world, pkg)
+	case c.o.Packages != nil:
+		deps := c.o.Packages.LinkedDeps(cn.world, pkg)
+		for _, w := range c.o.Packages.LinkWarnings(cn.world, pkg) {
+			if !cn.warned[w] {
+				cn.warned[w] = true
+				c.show(session, "% "+w)
+			}
+		}
+		return deps
+	}
+	return nil
+}
+
+// CallLinked implements Linking.
+func (c *Client) CallLinked(session, pkg, dependency, fn string, args ...any) (v any, err error) {
+	cn := c.conns[session]
+	switch {
+	case cn == nil:
+		return nil, mpkg.ErrNotRunning
+	case c.o.CallLinked != nil:
+		v, err = c.o.CallLinked(cn.world, pkg, dependency, fn, args)
+	case c.o.Packages != nil:
+		v, err = c.o.Packages.CallLinked(cn.world, pkg, dependency, fn, args)
+	default:
+		return nil, ErrNoFunction
+	}
+	if errors.Is(err, mpkg.ErrNoExport) {
+		return nil, ErrNoFunction
+	}
+	return v, err
+}
+
+// Select implements Linking.
+func (c *Client) Select(session, pkg string, on bool) {
+	cn := c.conns[session]
+	switch {
+	case cn == nil:
+	case c.o.Select != nil:
+		c.o.Select(cn.world, pkg, on)
+	case c.o.Packages != nil:
+		if err := c.o.Packages.SelectLook(cn.world, pkg, on); err != nil {
+			c.show(session, "% "+err.Error())
+		}
+	}
+}
+
+// relinkAll follows a change to what is installed, trusted or switched on.
+func (c *Client) relinkAll() {
+	for s := range c.conns {
+		if w, ok := c.Engine.World(s); ok {
+			w.Relink()
 		}
 	}
 }
@@ -599,8 +673,18 @@ func (c *Client) Textport(session, pkg, action string) (bool, error) {
 
 // ---------------------------------------------------------------- gnext.LocalData
 
-// Publish implements gnext.LocalData.
+// Publish implements gnext.LocalData. A package may not publish the value of a secret setting
+// of its own: linked packages read what is published.
 func (c *Client) Publish(session, pkg, name string, doc any) error {
+	if c.o.Packages != nil {
+		world := session
+		if cn := c.conns[session]; cn != nil {
+			world = cn.world
+		}
+		if c.o.Packages.HoldsSecret(world, pkg, doc) {
+			return fmt.Errorf("%w: %q holds the value of a secret setting", ErrNotPublishable, name)
+		}
+	}
 	return c.Engine.Publish(session, pkg, name, doc)
 }
 
