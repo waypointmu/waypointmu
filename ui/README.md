@@ -45,3 +45,10 @@ a turn. A terminal shows `alt`.
 
 Unlike cairn's own renderer it does not round to 5 to 15 degrees or drop detail by size (both show):
 angles are rounded to the degree and every size is drawn in full, unless a node sets `step` or `lod`.
+
+## A viewscreen drawn by a package
+
+A package's window with role `viewscreen` (`cairn.wm:window({ role = "viewscreen" }, stage)`) is
+no panel: no head places, lists or numbers it. A front end draws its tree inside the `viewscreen`
+widget of that package's GMCP+ screens, or of a package linked to it (`gplus.Node.Hosts`). A head
+that draws no viewscreen shows the widget's fallback.

@@ -43,6 +43,10 @@ func LayoutFromWM(w *wm.WM, session, headID string) (Layout, error) {
 			l.Trees[p.Window] = t
 			l.Titles[p.Window] = p.Spec.Title
 		}
+		// a front end matches a hosted surface to the screen of the package that drew it
+		if win, err := w.Window(ui.Owner("engine"), p.Window); err == nil && win.Hosted() {
+			l.Owners[p.Window] = win.Owner
+		}
 	}
 	t := w.Theme()
 	l.Theme = *t.Extend(t.Name, wm.Theme{})

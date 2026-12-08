@@ -53,7 +53,7 @@ type Placement struct {
 	Layer   int        `json:"layer"` // 0 tiles and docks, 1 floats, 2 overlays, 3 fullscreen
 	Z       int        `json:"z"`
 	Hidden  bool       `json:"hidden,omitempty"`
-	Reason  string     `json:"reason,omitempty"` // minimised | below-min | tab | covered | other-screen
+	Reason  string     `json:"reason,omitempty"` // minimised | below-min | tab | covered | other-screen | hosted
 	TabOf   string     `json:"tabOf,omitempty"`  // the active window of its tab group
 	Edge    string     `json:"edge,omitempty"`   // a docked window's edge (left, right, top, bottom)
 	Tabs    []string   `json:"tabs,omitempty"`   // a docked window's slot when it holds several: their window ids, in order
@@ -262,6 +262,11 @@ func (w *WM) Arrange(headID string) (Arrangement, error) {
 	dockWin := map[string]*Window{}
 	for _, win := range wins {
 		sp := specs[win.Spec.ID]
+		if win.Hosted() {
+			p := add(win, sp)
+			p.Hidden, p.Reason = true, ReasonHosted
+			continue
+		}
 		if win.Minimised || win.Hidden {
 			p := add(win, sp)
 			p.Hidden, p.Reason = true, "minimised"

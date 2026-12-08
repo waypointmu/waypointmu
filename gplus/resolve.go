@@ -373,6 +373,11 @@ func (b *builder) node(n gmcpplus.Node, ctx *layoutCtx, depth int) []*Node {
 	}
 	tg.value = out.Props["value"]
 	switch {
+	case widget == "viewscreen":
+		out.Hosts = []string{sc.pkg.id}
+		for _, d := range b.w.deps(sc.pkg) {
+			out.Hosts = append(out.Hosts, d.id)
+		}
 	case widget == "textport":
 		b.textports = append(b.textports, out)
 	case widget == "slot":
