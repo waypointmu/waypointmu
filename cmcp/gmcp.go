@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 
+	sdk "github.com/waypointmu/cmcp/sdks/go/session"
 	"github.com/waypointmu/waypointmu/gmcp"
 )
 
@@ -14,7 +15,8 @@ const GateOwner = "cmcp"
 
 // Attach connects a session's core to the engine's GMCP layer: it holds the gate ("Cobra 2" in
 // Core.Supports.Set, so attach before the layer enables GMCP), claims the Cobra and Sound namespaces
-// and every data package the definition declares or a subscription names, as they appear, and feeds
+// and, once the game has welcomed it, every data package the definition declares or a subscription
+// names, as they appear, and feeds
 // the claimed messages to the core one by one. Send should be left nil in Options when the layer
 // sends (Attach sets it). The returned func releases the claims and the gate.
 func Attach(g *gmcp.State, world string, s *Session) (detach func()) {
@@ -69,8 +71,15 @@ func (a *attachment) claim(prefix string) {
 
 // follow claims the data packages the definition declares and the subscriptions name. A package
 // under another one listed (Space.Power.Group under Space.Power) comes with that one's claim.
+//
+// Nothing is claimed until the game has welcomed this client: the SDK takes no data before that,
+// yet already lists Space.Ship.Status, and claiming it keeps a game that does not speak CMCP (a
+// GMCP+ one) from having it.
 func (a *attachment) follow() {
 	u := a.s.UI()
+	if u.State != sdk.StateReady {
+		return
+	}
 	var pkgs []string
 	if d := u.Definition; d != nil {
 		for p := range d.Packages {
