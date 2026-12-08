@@ -605,7 +605,7 @@ func rawArtDoc(h RawHost, a rawArgs) (*mudart.Doc, error) {
 			return nil, fmt.Errorf("mudart: cannot read %s", source)
 		}
 	}
-	return mudart.Read(b)
+	return mudart.ReadCached(b)
 }
 
 func rawArtInfo(h RawHost, a rawArgs) (any, error) {
@@ -621,7 +621,9 @@ func rawArtFrame(h RawHost, a rawArgs) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	var state mudart.State
+	// a window places layers itself, so a part that only moves is not drawn anew; a script can ask
+	// for the whole documents with {place = false}
+	state := mudart.State{Place: h.Draws()}
 	if len(a) > 1 {
 		_ = json.Unmarshal(a[1], &state)
 	}
