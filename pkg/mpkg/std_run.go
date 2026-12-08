@@ -67,6 +67,9 @@ func (m *Manager) stdStart(world, id string, t Target) error {
 	if m.stdIsLoaded(world, id) {
 		return nil
 	}
+	if r, ok := m.stdGet(world, id); ok && r.Entry != nil && !r.Disabled && m.held(world, id) {
+		return nil // linked.go
+	}
 	err := m.stdStart1(world, id, t)
 	k := stdRunKey(world, id)
 	if err != nil {
@@ -107,6 +110,7 @@ func (m *Manager) stdStart1(world, id string, t Target) error {
 	}
 	rec := m.stdRecord(r, world)
 	rec.Started = func() {
+		m.resume(world)
 		if m.OnStarted != nil {
 			m.OnStarted(world, id)
 		}
@@ -182,6 +186,9 @@ func (m *Manager) stdStart1(world, id string, t Target) error {
 		return fmt.Errorf("%s: this client does not run %s", id, lang)
 	}
 	m.stdLoaded[stdRunKey(world, id)] = lang
+	if lang != "js" { // JavaScript says when it has started
+		m.resume(world)
+	}
 	return nil
 }
 
@@ -241,6 +248,7 @@ type StdHost struct {
 	// prompt. True: allowed, or the question is open (nothing is delivered until a yes).
 	Ask        func(permission string) bool
 	Storage    *gmcpkg.Storage
+	Linked     Linked        // what its code reaches of linked packages (linked.go)
 	LastRun    func() string // the version that ran last, "" never
 	SetLastRun func(version string)
 }
@@ -257,6 +265,7 @@ func (m *Manager) stdHost(g *gmcpkg.Manager, world string, r gmcpkg.Installed) (
 	return &StdHost{
 		ClientWide: world == "" && r.ClientWide,
 		Storage:    st,
+		Linked:     stdLinked{m, world, id},
 		Allowed: func(permission string) bool {
 			if ok, err := g.Allowed(world, id, permission); err == nil && ok {
 				return true
@@ -374,6 +383,7 @@ func stdWantsMudlet(r gmcpkg.Installed) bool {
 func (m *Manager) stdStop(world, id string, uninstall bool) {
 	k := stdRunKey(world, id)
 	lang := m.stdLoaded[k]
+	delete(m.waiting, k)
 	delete(m.stdLoaded, k)
 	delete(m.stdFailed, k)
 	if lang == "" {
@@ -491,6 +501,7 @@ func (m *Manager) stdRecheck() {
 	if err != nil {
 		return
 	}
+	defer m.relinked()
 	for k := range m.stdLoaded {
 		world, id, _ := strings.Cut(k, "\x00")
 		l, err := g.Load(world, id)

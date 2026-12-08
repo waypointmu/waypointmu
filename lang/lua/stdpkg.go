@@ -41,6 +41,10 @@ type PackageInfo struct {
 	Storage   PackageStorage // nil: api.storage keeps nothing and says so
 	Subscribe []string
 	Modules   func(name string) ([]byte, error)
+	// Linked is what require("@...") reaches (linked.go); nil: nothing.
+	Linked Linked
+	// Libraries finds a declared library by name, without the package's own files.
+	Libraries func(name string) ([]byte, error)
 	// LastRun is the version that ran last ("" never), for the install and upgrade events.
 	LastRun    func() string
 	SetLastRun func(version string)
@@ -54,6 +58,7 @@ type stdPkg struct {
 	ended  bool
 	// exports is the table the entry returned, for the functions layouts name.
 	exports *glua.LTable
+	builtin map[*glua.LFunction]bool // what the environment had before the entry ran
 }
 
 type lifeListener struct {
@@ -132,6 +137,12 @@ func (r *Runtime) startStd(so *scriptEnv, sp *stdPkg, src string) error {
 		return err
 	}
 	fn.Env = so.env
+	sp.builtin = map[*glua.LFunction]bool{}
+	so.env.ForEach(func(_, v glua.LValue) {
+		if f, ok := v.(*glua.LFunction); ok {
+			sp.builtin[f] = true
+		}
+	})
 	exports, err := r.call(r.opts.Limits.Load, so.name, sp.World, true, fn, 1)
 	if err != nil {
 		return err

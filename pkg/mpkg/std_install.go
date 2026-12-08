@@ -264,6 +264,10 @@ func (m *Manager) stdConsentText(q Request, plan stdPlan, main gmcpkg.Change, fr
 		if x.Takeover != nil && x.Replaces == "" {
 			warn = append(warn, x.ID+" COMES FROM SOMEONE ELSE than the installed one: it does not get that one's data, settings or permissions.")
 		}
+		if len(x.UsesCodeOf) > 0 {
+			base := strings.Join(x.UsesCodeOf, " and ")
+			add("%s uses the code of %s, which runs with the rights of %s", x.ID, base, base)
+		}
 		switch {
 		case x.NeedsRun:
 			warn = append(warn, x.ID+" runs with FULL access to this computer, in every world: it is not sandboxed.")

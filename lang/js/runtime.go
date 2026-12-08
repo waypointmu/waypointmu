@@ -296,10 +296,12 @@ type Realm struct {
 	dbgDirty bool   // loaded with instrumentation: its bytecode is not cached
 	wrapped  bool   // started from reExportRoot: the entry is a module under its own name
 
-	started  time.Time // the monotonic origin of performance.now (api.go)
-	depth    int
-	cur      *trigger.Context
-	breaches []time.Time
+	started time.Time // the monotonic origin of performance.now (api.go)
+	depth   int
+	// exportNames, once asked, is what linked packages may call (linked.go)
+	exportNames []string
+	cur         *trigger.Context
+	breaches    []time.Time
 
 	nextAsync int
 	timers    map[int]core.TimerID
@@ -417,7 +419,7 @@ const get = (n) => {
   if (!Object.prototype.hasOwnProperty.call(ns, n)) return scope.get(n);
   const f = ns[n]; return typeof f === "function" ? f : undefined;
 };
-globalThis.__wpmu_entry = { start: get("start"), stop: get("stop"), get };
+globalThis.__wpmu_entry = { start: get("start"), stop: get("stop"), get, names: () => Object.keys(ns) };
 `
 )
 
@@ -603,6 +605,9 @@ func (r *Realm) normalize(base, name string) (string, error) {
 	if name == rootImport && r.wrapped {
 		return r.entry, nil
 	}
+	if strings.HasPrefix(name, "@") {
+		return r.normalizeLinked(name)
+	}
 	if m, ok := r.libs[name]; ok {
 		return m, nil
 	}
@@ -629,8 +634,14 @@ func (r *Realm) normalize(base, name string) (string, error) {
 	return p, nil
 }
 
-// libDir is the library a file belongs to ("" the package itself).
+// libDir is the library a file belongs to ("" the package itself), or the linked package of a
+// module loaded from one.
 func libDir(p string) string {
+	if rest, ok := strings.CutPrefix(p, linkedRoot); ok {
+		ns, rest, _ := strings.Cut(rest, "/")
+		name, _, _ := strings.Cut(rest, "/")
+		return linkedRoot + ns + "/" + name
+	}
 	rest, ok := strings.CutPrefix(p, LibRoot)
 	if !ok {
 		return ""
@@ -642,6 +653,9 @@ func libDir(p string) string {
 func (r *Realm) loadModule(name string) (string, error) {
 	if name == uiLibraryModule {
 		return uiLibrarySource(), nil
+	}
+	if strings.HasPrefix(name, linkRoot) || strings.HasPrefix(name, linkedRoot) {
+		return r.loadLinked(name)
 	}
 	s, ok := r.files[name]
 	if !ok {
