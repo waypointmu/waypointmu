@@ -490,24 +490,19 @@ func (m *Layer) installPackages() {
 	}
 	m.fn("setPackageInfo", setInfo)
 	m.fn("setModuleInfo", setInfo)
-	m.fn("installPackage", func(L *glua.LState) int {
-		arg := L.CheckString(1)
-		h := host(L, "installPackage")
-		by := m.owner()
-		if by == "" {
-			by = "a script"
+	// A script cannot install or link code, nor ask to: only the player does (/package).
+	refuse := func(fname, command string) glua.LGFunction {
+		return func(L *glua.LState) int {
+			arg := L.CheckString(1)
+			why := "a script cannot install code. Type " + command + " " + arg + " yourself."
+			report(fname+"("+arg+")")("", errors.New(why))
+			L.Push(glua.LFalse)
+			L.Push(glua.LString(why))
+			return 2
 		}
-		// the player is asked (Mudlet packages are unsigned; a script's request is shown as such)
-		h.Install(mpkg.Request{World: m.opts.World, Arg: arg, Origin: mpkg.OriginScript, By: by}, report("installPackage("+arg+")"))
-		L.Push(glua.LTrue)
-		return 1
-	})
-	m.fn("installModule", func(L *glua.LState) int {
-		arg := L.CheckString(1)
-		host(L, "installModule").Link(m.opts.World, arg, report("installModule("+arg+")"))
-		L.Push(glua.LTrue)
-		return 1
-	})
+	}
+	m.fn("installPackage", refuse("installPackage", "/package install"))
+	m.fn("installModule", refuse("installModule", "/package link"))
 	uninstall := func(fname string) glua.LGFunction {
 		return func(L *glua.LState) int {
 			name := L.CheckString(1)
@@ -812,6 +807,7 @@ func (t nativeTarget) LoadWPK(rec mpkg.Record, src []byte) error {
 	// refused unless the manifest's <subscribe> list (rec.Subscribe) names the package.
 	return t.rt.StartPackage(rec.Owner(), rec.World)
 }
+
 // CallExport implements mpkg.Exporter for a world in Mudlet mode.
 func (m *Layer) CallExport(world, id, name string, args []any) (any, error) {
 	return callExport(m.r, world, id, name, args)
