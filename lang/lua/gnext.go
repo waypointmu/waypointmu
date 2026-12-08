@@ -17,6 +17,7 @@ import (
 	"time"
 
 	glua "github.com/waypointmu/gopher-lua"
+	"github.com/waypointmu/waypointmu/gmcp"
 	"github.com/waypointmu/waypointmu/gmcp/gnext"
 )
 
@@ -410,7 +411,7 @@ func (r *Runtime) reportScriptError(s *coState, fn *glua.LFunction, err error) {
 	if fn != nil && fn.Proto != nil {
 		key = fmt.Sprintf("%s:%d", fn.Proto.SourceName, fn.Proto.LineDefined)
 	}
-	if _, err := r.opts.GNext.Client.ScriptError(r.gnSession(s.world), id, key, r.clock.Now()); err != nil {
+	if _, err := r.opts.GNext.Client.ScriptError(r.gnSession(s.world), id, key, r.clock.Now()); err != nil && !errors.Is(err, gmcp.ErrNotEnabled) {
 		r.logf(LogError, s.owner, "gnext: script_error report: %v", err)
 	}
 }
