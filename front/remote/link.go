@@ -871,6 +871,30 @@ func (l *Link) CloseWorld(ctx context.Context, session string) error {
 	return c.Disconnect(ctx, session)
 }
 
+// Dismiss asks the engine to forget an ended session for good (SWP session.dismiss; it refuses a
+// live one). Every head hears of it as Removed.
+func (l *Link) Dismiss(ctx context.Context, session string) error {
+	l.mu.Lock()
+	c := l.c
+	l.mu.Unlock()
+	if c == nil {
+		return wire.ErrClosed
+	}
+	return c.Dismiss(ctx, session)
+}
+
+// Ack tells the engine how far this device has read a session, so what it counts unread for the
+// device at the next attach is only what came after.
+func (l *Link) Ack(ctx context.Context, session string, seq uint64) error {
+	l.mu.Lock()
+	c := l.c
+	l.mu.Unlock()
+	if c == nil {
+		return wire.ErrClosed
+	}
+	return c.Ack(ctx, session, seq)
+}
+
 // URLFor is the SWP endpoint for host[:port]: the port defaults to proto.DefaultTFPort and the path
 // to EnginePath (wpmu's squatter). Loopback hosts may use plain ws:// when insecure is set.
 func URLFor(hostport string, insecure bool) (string, error) {
