@@ -132,8 +132,11 @@ type Node struct {
 	Widget string `json:"widget"`
 	Asked  string `json:"asked,omitempty"` // what the package wrote, when a fallback stands in
 	// Local is the id the package gave, for effects, transitions and states that name it.
-	Local   string            `json:"local,omitempty"`
-	Anchor  string            `json:"anchor,omitempty"`
+	Local  string `json:"local,omitempty"`
+	Anchor string `json:"anchor,omitempty"`
+	// Hosts, on a "viewscreen", are the packages whose script may draw it (the screen's own, then
+	// those it is linked to): a front end shows such a package's hosted window inside it (ui/wm).
+	Hosts   []string          `json:"hosts,omitempty"`
 	Props   map[string]any    `json:"props,omitempty"` // resolved; numbers and booleans typed
 	Columns []gmcpplus.Column `json:"columns,omitempty"`
 	Events  []string          `json:"events,omitempty"` // events that do something

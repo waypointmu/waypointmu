@@ -126,6 +126,17 @@ type Window struct {
 	seq       int  // creation order: docks claim edges in it
 }
 
+// A package's window with role "viewscreen" is not a panel: it is the surface the package draws
+// into the viewscreen widget of its own GMCP+ screen. No head places, lists or numbers it; a front
+// end that draws viewscreens draws its tree inside the widget.
+const (
+	RoleViewscreen = "viewscreen"
+	ReasonHosted   = "hosted"
+)
+
+// Hosted reports whether the window is shown inside a widget and nowhere else.
+func (w *Window) Hosted() bool { return KindOf(w.Owner) == Game && w.Spec.Role == RoleViewscreen }
+
 // Screen is a named arrangement (a space): optional frame chrome and a tiling root.
 type Screen struct {
 	Name    string

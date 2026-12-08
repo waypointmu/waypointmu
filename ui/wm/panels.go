@@ -314,7 +314,7 @@ func (w *WM) Panels(owner ui.Owner, head string) []PanelInfo {
 	var out []PanelInfo
 	for _, pl := range a.Windows {
 		win := w.windows[pl.Window]
-		if win == nil || (pl.Window != ConsoleID && !w.mayTouch(owner, win.Owner)) {
+		if win == nil || win.Hosted() || (pl.Window != ConsoleID && !w.mayTouch(owner, win.Owner)) {
 			continue
 		}
 		key := w.PanelKey(win)
