@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/waypointmu/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui/mud3d"
 	"github.com/waypointmu/waypointmu/ui/mudart"
 )
 
@@ -47,6 +48,10 @@ type RawHost interface {
 	Draws() bool
 	// ReadFile reads a file of the calling package by its path in it.
 	ReadFile(path string) ([]byte, error)
+	// PackageDir is that package's folder; "" for a script that is no installed package.
+	PackageDir() string
+	// Models holds the 3D models this environment loads; the binding closes it when it stops.
+	Models() *mud3d.Holder
 }
 
 type rawOp struct {
@@ -172,6 +177,10 @@ var rawOps = map[string]rawOp{
 	"mudart.frame": {params: []string{"source", "state"}, reads: true, fn: rawArtFrame},
 	// mudart.info(source): the ids, tags, states, animations and fonts a drawing declares.
 	"mudart.info": {params: []string{"source"}, reads: true, fn: rawArtInfo},
+	// mud3d: experimental (rawmud3d.go). They change no window, so they work in any call.
+	"mud3d.load":      {params: []string{"source"}, reads: true, fn: rawModelLoad},
+	"mud3d.unload":    {params: []string{"id"}, reads: true, fn: rawModelUnload},
+	"mud3d.configure": {params: []string{"options"}, reads: true, fn: rawModelConfigure},
 	"catalogue": {reads: true, fn: func(RawHost, rawArgs) (any, error) {
 		out := map[string][]string{}
 		for _, name := range ui.WidgetNames() {

@@ -309,6 +309,9 @@ func (r *Realm) install() error {
 		}
 		v, err := fn(r, a)
 		if err != nil {
+			if strings.HasPrefix(err.Error(), "mud3d: ") {
+				return nil, err // the message as it is, as cairn's Host ABI has it
+			}
 			return nil, fmt.Errorf("wpmu.%s: %w", name, err)
 		}
 		if v == nil {

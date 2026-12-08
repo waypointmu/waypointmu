@@ -27,6 +27,7 @@ import (
 	"github.com/waypointmu/waypointmu/store"
 	"github.com/waypointmu/waypointmu/trigger"
 	"github.com/waypointmu/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui/mud3d"
 	"github.com/waypointmu/waypointmu/ui/wm"
 	"github.com/waypointmu/waypointmu/vfs"
 	"github.com/waypointmu/waypointmu/world"
@@ -323,6 +324,7 @@ type Realm struct {
 	ls         *localStore              // localStorage's copy, loaded on first use (api_storage.go)
 	wmSubs     []wm.RawFunc             // for window manager events
 	workspaces map[string]*ui.Workspace // by tree
+	models     *mud3d.Holder            // the 3D models it loaded (ui/wm rawmud3d.go)
 	wsSubs     map[string]wm.RawFunc    // workspace tree -> for its events
 	menus      []menuItem               // wpmu.ui.menu items it added (api_menu.go)
 }
@@ -733,6 +735,10 @@ func (r *Realm) teardown() {
 	if m := r.wm(); m != nil {
 		m.Elements().OffBy(r.elBy()) // api_uiel.go
 		m.CloseOwner(r.uiOwner())
+	}
+	if r.models != nil {
+		r.models.Close() // after its windows are gone
+		r.models = nil
 	}
 }
 

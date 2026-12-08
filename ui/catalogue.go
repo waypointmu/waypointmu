@@ -119,6 +119,11 @@ func init() {
 	// instead (the largest size that fits; otherwise the children)
 	def(WidgetSpec{Name: "canvas", Group: "graphics", Container: true, Props: []PropSpec{p("ops", L), p("alt", S),
 		p("viewBox", L), p("layers", L), p("hits", L), p("boxes", A), p("fonts", L), p("cells", L)}, Events: []string{"hit"}})
+	// mud3d (experimental): one ship, a 3D model the script loaded (ui._raw.mud3d, cairn.mud3d).
+	// "picture" is the engine's own: the rounded view a front end fetches (ui/mud3d), set from the
+	// other props, whatever a script puts there. A terminal shows alt.
+	def(WidgetSpec{Name: "mud3d", Group: "graphics", Props: []PropSpec{p("model", S), p("heading", N), p("elevation", N),
+		p("pixels", N), p("palette", S), p("damage", L), p("lod", N), p("step", N), p("alt", S), p("picture", S)}})
 	def(WidgetSpec{Name: "sprite", Group: "graphics", Props: []PropSpec{p("sprite", A), p("alt", S)}})
 	def(WidgetSpec{Name: "map", Group: "graphics", Props: []PropSpec{p("rooms", A), p("links", A), p("here", A), p("zoom", N)}, Events: []string{"select"}})
 	// Tool widgets (workspaces)

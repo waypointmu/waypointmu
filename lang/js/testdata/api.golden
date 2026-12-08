@@ -1,4 +1,4 @@
-api 20
+api 21
 sync clipboard.set(text)
 sync cmcp.close(reason)
 async cmcp.cmd(verb, args, opts)
@@ -130,6 +130,9 @@ sync ui._raw.catalogue()
 sync ui._raw.cmcpCheck(expr)
 sync ui._raw.cmcpEval(expr, locals)
 sync ui._raw.mount(surface, root)
+sync ui._raw.mud3d.configure(options)
+sync ui._raw.mud3d.load(source)
+sync ui._raw.mud3d.unload(id)
 sync ui._raw.mudart.frame(source, state)
 sync ui._raw.mudart.info(source)
 sync ui._raw.patch(tree, ops)

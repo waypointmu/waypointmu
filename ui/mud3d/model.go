@@ -1,0 +1,196 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Package mud3d is the client's renderer of 3D models: the host renderer of cairn.mud3d
+// (cairn-lua docs/mud3d.md, "Host ABI"). Models are read by github.com/waypointmu/gmcpkg/mud3d
+// (.m3b, or .mud3d for a folder under development), which checks and bounds them; this package
+// holds one copy of each for the whole client, and draws them as bitmaps off the engine loop.
+// Experimental: neither file form is part of the package standard.
+package mud3d
+
+import (
+	"errors"
+	"math"
+	"slices"
+
+	m3 "github.com/waypointmu/gmcpkg/mud3d"
+)
+
+// MaxBytes is the largest model file taken.
+const MaxBytes = m3.MaxBytes
+
+type rgb [3]float32
+
+func colour(c m3.Colour) rgb { return rgb{float32(c[0]), float32(c[1]), float32(c[2])} }
+
+// ramp is a colour slot: highlight, mid, shadow, and the colour of its lines.
+type ramp struct {
+	c   [3]rgb
+	rim rgb
+}
+
+func toRamp(r m3.Ramp) ramp {
+	return ramp{c: [3]rgb{colour(r[0]), colour(r[1]), colour(r[2])}, rim: colour(r[3])}
+}
+
+type glowColour struct {
+	c    rgb
+	name string // taken from the palette in use
+}
+
+type glow struct {
+	radius float32
+	colour glowColour
+}
+
+type paletteEntry struct {
+	ramp   *ramp
+	colour glowColour
+}
+
+// Model is a model laid out for drawing: flat arrays, never written to again.
+type Model struct {
+	Name, Title    string
+	Faces          int
+	Vertices       int
+	Zones          []string // sorted
+	Palettes       []string // sorted
+	Heading, Elev  float64  // the view the file suggests
+	radius, aspect float64
+	lineWidth      float64
+	haloR          float64 // 0: not a globe
+	halo           rgb
+
+	vx, vy, vz []float32
+	normals    []float32 // three each
+	slots      []ramp
+	slotNames  []string
+	palettes   map[string]map[string]paletteEntry
+	faction    string
+	glows      []glow
+
+	fk           []uint8  // corners of a face; 0 is a glow
+	fslot        []uint16 // colour slot, or the glow
+	fzone        []uint16
+	fn           []uint16
+	fat          []int32 // first corner
+	corner       []uint16
+	code         []int16 // edge codes
+	first, count []int32 // the BSP tree; -1 is none
+	plane        []int32
+	front, back  []int32
+}
+
+// size is what a model holds in memory, near enough.
+func (m *Model) size() int {
+	return 12*len(m.vx) + 4*len(m.normals) + 11*len(m.fk) + 4*len(m.corner) + 20*len(m.first) + 32*len(m.glows) + 64*len(m.slots) + 2048
+}
+
+// Parse reads a model in either form. Every error starts "mud3d:".
+func Parse(b []byte) (*Model, error) {
+	src, err := m3.Read(b)
+	if err != nil {
+		return nil, err
+	}
+	return prepare(src)
+}
+
+func prepare(src *m3.Model) (m *Model, err error) {
+	defer func() { // the reader checked it; a fault of ours must still not take the client down
+		if recover() != nil {
+			m, err = nil, errors.New("mud3d: the model cannot be read")
+		}
+	}()
+	nv, nf, nt := len(src.Vertices)/3, len(src.Faces), len(src.Tree)
+	m = &Model{Name: src.Name, Title: src.Title, Faces: nf, Vertices: nv, Zones: src.Zones, Palettes: src.PaletteNames(),
+		Heading: src.Heading, Elev: src.Elevation, faction: src.Faction, palettes: map[string]map[string]paletteEntry{}}
+	m.vx, m.vy, m.vz = make([]float32, nv), make([]float32, nv), make([]float32, nv)
+	var mx, my, mz float64
+	for i := range nv {
+		x := float64(src.Vertices[3*i]) / src.Q
+		y := float64(src.Vertices[3*i+1]) / src.Q
+		z := float64(src.Vertices[3*i+2]) / src.Q
+		m.vx[i], m.vy[i], m.vz[i] = float32(x), float32(y), float32(z)
+		mx, my, mz = max(mx, math.Abs(x)), max(my, math.Abs(y)), max(mz, math.Abs(z))
+	}
+	m.normals = make([]float32, len(src.Normals))
+	for i, v := range src.Normals {
+		m.normals[i] = float32(v) / 1000
+	}
+	for _, s := range src.Slots {
+		m.slots = append(m.slots, toRamp(s.Ramp))
+		m.slotNames = append(m.slotNames, s.Name)
+	}
+	for _, p := range src.Palettes {
+		out := map[string]paletteEntry{}
+		for _, e := range p.Entries {
+			if e.Ramp != nil {
+				r := toRamp(*e.Ramp)
+				out[e.Name] = paletteEntry{ramp: &r}
+			} else {
+				out[e.Name] = paletteEntry{colour: glowColour{colour(e.Colour.Colour), e.Colour.Ref}}
+			}
+		}
+		m.palettes[p.Name] = out
+	}
+	for _, g := range src.Glows {
+		m.glows = append(m.glows, glow{g.Radius, glowColour{colour(g.Colour.Colour), g.Colour.Ref}})
+	}
+	m.fk, m.fslot, m.fzone, m.fn, m.fat = make([]uint8, nf), make([]uint16, nf), make([]uint16, nf), make([]uint16, nf), make([]int32, nf)
+	for i, f := range src.Faces {
+		m.fk[i], m.fslot[i], m.fzone[i], m.fn[i], m.fat[i] = f.K, f.Slot, f.Zone, f.Normal, f.First
+	}
+	m.corner, m.code = src.Corners, src.Codes
+
+	// the tree from its preorder form
+	m.first, m.count, m.plane = make([]int32, nt), make([]int32, nt), make([]int32, nt)
+	m.front, m.back = make([]int32, nt), make([]int32, nt)
+	var waiting []int // i+1 for a front child, -(i+1) for a back one
+	face := 0
+	for i, n := range src.Tree {
+		if i > 0 {
+			slot := waiting[len(waiting)-1]
+			waiting = waiting[:len(waiting)-1]
+			if slot > 0 {
+				m.front[slot-1] = int32(i)
+			} else {
+				m.back[-slot-1] = int32(i)
+			}
+		}
+		items := int(n.Items)
+		m.first[i], m.count[i], m.plane[i], m.front[i], m.back[i] = int32(face), int32(max(0, items)), -1, -1, -1
+		face += max(0, items)
+		if items < 0 {
+			m.plane[i] = int32(-items - 1)
+		} else if n.Children > 0 && items > 0 && m.fk[m.first[i]] > 0 {
+			m.plane[i] = int32(m.fn[m.first[i]])
+		}
+		if n.Children&2 != 0 {
+			waiting = append(waiting, -(i + 1))
+		}
+		if n.Children&1 != 0 {
+			waiting = append(waiting, i+1)
+		}
+	}
+
+	m.radius = src.Radius
+	if m.radius == 0 {
+		m.radius = math.Sqrt(mx*mx + my*my + mz*mz)
+	}
+	if m.radius == 0 {
+		m.radius = 1
+	}
+	// long flat ships may use a wide frame's width; round or tall things must fit its height
+	m.aspect = 1
+	if !(min(mx, my) > 0.75*m.radius || mz > 0.5*m.radius) {
+		m.aspect = min(1.5, max(1, m.radius/max(min(mx, my), mz*1.3, 1)))
+	}
+	m.lineWidth = src.LineWidth
+	if m.lineWidth == 0 {
+		m.lineWidth = 0.8
+	}
+	if src.Halo != nil {
+		m.haloR, m.halo = src.Halo.Radius, colour(src.Halo.Colour)
+	}
+	m.Zones = slices.Clone(m.Zones)
+	return m, nil
+}

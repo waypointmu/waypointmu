@@ -33,3 +33,15 @@ prop (name -> data path), its own props, its `vars`, then each ancestor's `vars`
 `{name}` placeholders are filled at the press from its args (data paths read then) and from the
 event's value (a selected row). `ui/wm` is the window manager behind the object-oriented UI API
 (docs/design/13-ui-api.md).
+
+## 3D models (experimental)
+
+`ui/mud3d` is the host renderer under cairn.mud3d (`wpmu.ui._raw.mud3d.load/unload/configure` and the
+`mud3d` widget). Models are read by `gmcpkg/mud3d` (`.m3b`, or `.mud3d` in a folder under
+development), kept once for the whole client and drawn as bitmaps away from the engine loop. The
+engine sets a node's `picture` prop; a front end fetches `mud3d/<picture>&w=<pixels>`
+(`mud3d.Serve`), adding `&draft=1` for a quick first look and `&next=<heading>` for the next step of
+a turn. A terminal shows `alt`.
+
+Unlike cairn's own renderer it does not round to 5 to 15 degrees or drop detail by size (both show):
+angles are rounded to the degree and every size is drawn in full, unless a node sets `step` or `lod`.

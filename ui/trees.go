@@ -9,6 +9,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/waypointmu/waypointmu/ui/mud3d"
 )
 
 // Errors.
@@ -359,6 +361,17 @@ func (t *Trees) rebind(ts *TreeSnapshot, root string) []Patch {
 		}
 	}
 	visit(ts.Root, nil)
+	// a mud3d node's picture follows its other props (and so its bindings, above)
+	walk(ts.Root, nil, func(n, _ *Node) bool {
+		if n.Widget == "mud3d" {
+			var v Value
+			if name := mud3d.Shared.Picture(string(ts.Owner), n.Props); name != "" {
+				v = name
+			}
+			set(n, "picture", v)
+		}
+		return true
+	})
 	return out
 }
 
