@@ -2,8 +2,8 @@
 
 package mud3d
 
-// A PNG writer for the pictures here: one filter for every row and the fastest compression, which
-// is several times quicker than image/png and suits flat-shaded drawings on a clear ground.
+// A PNG writer for the pictures here: no row filter and the fastest compression, which is several
+// times quicker than image/png and suits flat-shaded drawings on a clear ground.
 
 import (
 	"bytes"
@@ -47,17 +47,9 @@ func encodePNG(img *image.NRGBA) []byte {
 		p.row = make([]byte, 1+4*w)
 	}
 	row := p.row[:1+4*w]
+	row[0] = 0 // no filter: measured faster and smaller here than the filters, on a clear ground
 	for y := range h {
-		cur := img.Pix[y*img.Stride:][:4*w]
-		row[0] = 2 // Up
-		if y == 0 {
-			copy(row[1:], cur)
-		} else {
-			up := img.Pix[(y-1)*img.Stride:][:4*w]
-			for i, v := range cur {
-				row[1+i] = v - up[i]
-			}
-		}
+		copy(row[1:], img.Pix[y*img.Stride:][:4*w])
 		_, _ = p.z.Write(row) // to memory
 	}
 	_ = p.z.Close()

@@ -67,7 +67,7 @@ func (c *composer) anchored(win string, n *ui.Node, g map[string]ui.Value, r Rec
 	area := artArea(g, r)
 	for _, k := range n.Children {
 		box, _ := boxes[k.Layout.Anchor].([]ui.Value)
-		if k.Layout.Anchor == "" || k.Layout.Hidden || len(box) != 4 {
+		if k.Layout.Anchor == "" || k.Layout.Hidden || len(box) < 4 {
 			continue
 		}
 		var b [4]float64
