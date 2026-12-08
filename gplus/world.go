@@ -7,7 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/waypointmu/gmcpkg/gmcpplus"
@@ -851,6 +853,9 @@ func (w *World) Activate(ev Event) error {
 	return nil
 }
 
+// jsonNumber is a number as JSON writes it: "007" and "+1" stay text.
+var jsonNumber = regexp.MustCompile(`^-?(0|[1-9][0-9]{0,14})(\.[0-9]{1,15})?([eE][+-]?[0-9]{1,2})?$`)
+
 // hit is a click on a part of a drawing: a row of a repeat, or a declared hit.
 func (w *World) hit(tg *target, sc scope, ev Event, e *Event) error {
 	if tg.def != nil {
@@ -882,6 +887,12 @@ func (w *World) hit(tg *target, sc scope, ev Event, e *Event) error {
 		e.Key = value
 		if e.Value == nil {
 			e.Value = value
+		}
+		// a drawn control's value is written as text: a number arrives as one, as a verb wants it
+		if s, ok := e.Value.(string); ok && s == value && jsonNumber.MatchString(s) {
+			if f, err := strconv.ParseFloat(s, 64); err == nil {
+				e.Value = f
+			}
 		}
 		if tg.def == nil {
 			e.Target = h.Ref
