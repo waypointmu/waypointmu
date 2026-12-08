@@ -107,3 +107,44 @@ func TestLinksShareOnlyWhatIsLinked(t *testing.T) {
 		t.Fatal("linked through a dependency")
 	}
 }
+
+// A linked look package lists and shows only what the places route, by its own routes or its
+// dependency's: its own view first.
+func TestLinkedNavFollowsThePlaces(t *testing.T) {
+	h := &linkHost{fakeHost: fakeHost{subs: map[string]bool{}}, links: map[string][]string{"a/look": {"a/base"}}}
+	e := New(Options{Caps: guiCaps, Host: h})
+	w := e.Open("s1", "w", "mud.example.org:4000")
+	pack := func(id, look, routes, layout string) {
+		t.Helper()
+		views := ""
+		for _, v := range []string{"helm", "log", "far"} {
+			views += `<view name="` + v + `"><layout file="v.xml" requires=""/></view>`
+		}
+		if err := w.AddPackage(PackageSpec{ID: id, Dir: write(t, map[string]string{
+			"gmcp.xml": `<gmcp>` + look + `<routes>` + routes + `</routes><views>` + views + `</views></gmcp>`,
+			"v.xml":    `<layout id="v" version="1"><screen id="v">` + layout + `<textport/></screen></layout>`,
+		})}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pack("a/base", "", `<route kind="room" view="helm"/><route kind="room" view="log"/><route kind="hold" view="far"/>`, ``)
+	pack("a/look", `<look id="red"/>`, `<route kind="room" view="helm"/>`,
+		`<button id="log" text="l"><on event="click" show="log"/></button><button id="far" text="f"><on event="click" show="far"/></button>`)
+	w.SetPlaces([]gnext.Place{{Kind: "room", ID: "1", Theme: "red"}})
+	var nav []string
+	for _, n := range w.Model().Nav {
+		nav = append(nav, n.Package+" "+n.Name)
+	}
+	if want := []string{"a/look helm", "a/base log"}; !slices.Equal(nav, want) {
+		t.Fatal(nav)
+	}
+	if err := w.Activate(Event{Target: "main/far", Event: "click"}); err != nil || len(w.shows) != 0 {
+		t.Fatal("showed a view of another place", err, w.shows)
+	}
+	if err := w.Activate(Event{Target: "main/log", Event: "click"}); err != nil {
+		t.Fatal(err)
+	}
+	if s := w.shows[RegionMain]; s.view != "log" || s.pkg.id != "a/base" {
+		t.Fatal("the dependency's routed view", s)
+	}
+}
