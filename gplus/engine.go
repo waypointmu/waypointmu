@@ -55,6 +55,58 @@ type Engine struct {
 	host    Host
 	worlds  map[string]*World
 	choices map[string]*Choices // by world name
+	local   map[string]*local   // by session: what outlives its World
+}
+
+// local is what a running script has on a session id, which lives longer than one connection's
+// World: the script is started once, so its listeners must reach the next World of the id, and
+// what it publishes while there is none must not be lost.
+type local struct {
+	listeners map[string][]listener // package \x00 name
+	next      int
+	held      []publish // published while there was no World
+}
+
+func (e *Engine) localFor(session string) *local {
+	l := e.local[session]
+	if l == nil {
+		l = &local{listeners: map[string][]listener{}}
+		e.local[session] = l
+	}
+	return l
+}
+
+// OnLocal calls fn after a local data package of pkg changes on a session, in this World or a
+// later one of the same id. There need not be a World yet.
+func (e *Engine) OnLocal(session, pkg, name string, fn func(doc any)) (cancel func()) {
+	l := e.localFor(session)
+	k := pkg + "\x00" + name
+	l.next++
+	id := l.next
+	l.listeners[k] = append(l.listeners[k], listener{id, fn})
+	return func() {
+		l.listeners[k] = slices.DeleteFunc(l.listeners[k], func(x listener) bool { return x.id == id })
+	}
+}
+
+// Publish is World.Publish for a session that may have no World now (a script that starts before
+// the game's GMCP does, or whose timer runs after the connection ended): the document is then
+// kept for the next World.
+func (e *Engine) Publish(session, pkg, name string, doc any) error {
+	if w := e.worlds[session]; w != nil {
+		return w.Publish(pkg, name, doc)
+	}
+	copied, err := publishable(name, doc)
+	if err != nil {
+		return err
+	}
+	l := e.localFor(session)
+	l.held = slices.DeleteFunc(l.held, func(p publish) bool { return p.pkg == pkg && p.name == name })
+	if len(l.held) >= maxPublished {
+		return fmt.Errorf("%w: too many published packages", ErrNotPublishable)
+	}
+	l.held = append(l.held, publish{pkg, name, copied})
+	return nil
 }
 
 // New returns an Engine.
@@ -74,7 +126,7 @@ func New(o Options) *Engine {
 			o.Grid = 1
 		}
 	}
-	return &Engine{o: o, caps: o.Caps, host: o.Host, worlds: map[string]*World{}, choices: map[string]*Choices{}}
+	return &Engine{o: o, caps: o.Caps, host: o.Host, worlds: map[string]*World{}, choices: map[string]*Choices{}, local: map[string]*local{}}
 }
 
 // Caps returns what the engine chooses layouts for.
@@ -122,6 +174,13 @@ func (e *Engine) Rename(old, name string) error {
 		delete(e.worlds, old)
 		w.session = name
 		e.worlds[name] = w
+	}
+	if l := e.local[old]; l != nil {
+		delete(e.local, old)
+		e.local[name] = l
+		if w := e.worlds[name]; w != nil {
+			w.local = l
+		}
 	}
 	for _, w := range e.worlds {
 		if w.name == old {
@@ -189,9 +248,16 @@ func (e *Engine) Open(session, world, origin string) *World {
 	c.SetGame(origin)
 	w := &World{e: e, session: session, name: world, choices: c, data: map[string]any{}, ui: map[string]map[string]any{},
 		published: map[string]map[string]any{}, shows: map[string]shown{}, subs: map[string]bool{},
-		reported: map[string]bool{}, dismissed: map[string]bool{}, listeners: map[string][]listener{},
+		reported: map[string]bool{}, dismissed: map[string]bool{}, local: e.localFor(session),
 		values: map[string]any{}, refused: map[string]string{}, confirmed: map[string]bool{}, blocked: map[string]string{}}
 	w.loadErr = err
+	for _, p := range w.local.held {
+		if w.published[p.pkg] == nil {
+			w.published[p.pkg] = map[string]any{}
+		}
+		w.published[p.pkg][p.name] = p.doc
+	}
+	w.local.held = nil
 	e.worlds[session] = w
 	return w
 }

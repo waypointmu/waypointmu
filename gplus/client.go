@@ -531,11 +531,7 @@ func (c *Client) Textport(session, pkg, action string) (bool, error) {
 
 // Publish implements gnext.LocalData.
 func (c *Client) Publish(session, pkg, name string, doc any) error {
-	w, ok := c.Engine.World(session)
-	if !ok {
-		return errors.New("gplus: this session is not presented")
-	}
-	return w.Publish(pkg, name, doc)
+	return c.Engine.Publish(session, pkg, name, doc)
 }
 
 // Local implements gnext.LocalData.
@@ -548,8 +544,5 @@ func (c *Client) Local(session, pkg, name string) (any, bool) {
 
 // OnLocal implements gnext.LocalData.
 func (c *Client) OnLocal(session, pkg, name string, fn func(any)) (cancel func()) {
-	if w, ok := c.Engine.World(session); ok {
-		return w.OnLocal(pkg, name, fn)
-	}
-	return func() {}
+	return c.Engine.OnLocal(session, pkg, name, fn)
 }
