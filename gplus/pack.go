@@ -7,8 +7,10 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/waypointmu/gmcpkg/gmcpplus"
@@ -35,6 +37,8 @@ type pack struct {
 	defs map[string]*gmcpplus.Def
 	// chars: which drawings have character art
 	chars map[string]bool
+	// fonts: family (lower case) -> file, as the package's drawings declare them
+	fonts map[string]string
 	// links are the ids it is linked to (link.go), as the host last said
 	links     []string
 	unchecked bool // the install-time check waits for a dependency
@@ -56,6 +60,47 @@ func (p *pack) hasCells(art string) bool {
 		p.chars[art] = has
 	}
 	return has
+}
+
+// maxFontDrawings bounds how many drawings are read to learn a package's fonts.
+const maxFontDrawings = 256
+
+// family is the name as fonts are looked up.
+func family(name string) string {
+	first, _, _ := strings.Cut(name, ",")
+	return strings.ToLower(strings.Trim(strings.TrimSpace(first), `"'`))
+}
+
+// font is the file of a typeface the package's drawings declare, "" none.
+func (p *pack) font(name string) string {
+	if p.fonts == nil {
+		p.fonts = map[string]string{}
+		var arts []string
+		for _, f := range slices.Sorted(maps.Keys(p.set.Layouts)) {
+			arts = append(arts, p.set.Layouts[f].Art)
+		}
+		for _, id := range slices.Sorted(maps.Keys(p.defs)) {
+			arts = append(arts, p.defs[id].Art)
+		}
+		slices.Sort(arts)
+		arts = slices.DeleteFunc(slices.Compact(arts), func(a string) bool { return a == "" })
+		for _, a := range arts[:min(len(arts), maxFontDrawings)] {
+			b, err := p.file(a)
+			if err != nil {
+				continue
+			}
+			d, err := mudart.Read(b)
+			if err != nil {
+				continue
+			}
+			for _, f := range d.Fonts() {
+				if k := family(f.Family); p.fonts[k] == "" {
+					p.fonts[k] = f.File
+				}
+			}
+		}
+	}
+	return p.fonts[family(name)]
 }
 
 func (p *pack) view(name string) (gmcpplus.View, bool) {

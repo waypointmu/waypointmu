@@ -672,6 +672,29 @@ func tokens(l *gmcpplus.Layout, sc *scope) (map[string]string, []string) {
 	return out, p.Edge
 }
 
+// fontsFor finds the packaged files of a screen's font tokens: in its own package, those it is
+// linked to, and the look package in use, whose tokens its screens may carry.
+func (w *World) fontsFor(p *pack, tokens map[string]string) []Font {
+	var out []Font
+	for _, token := range []string{"font.body", "font.mono"} {
+		name := tokens[token]
+		if name == "" {
+			continue
+		}
+		from := append([]*pack{p}, w.deps(p)...)
+		if l := w.look(); l != nil && slices.Contains(w.deps(l), p) {
+			from = append(from, l)
+		}
+		for _, q := range from {
+			if file := q.font(name); file != "" {
+				out = append(out, Font{Token: token, Family: name, Package: q.id, File: file})
+				break
+			}
+		}
+	}
+	return out
+}
+
 // screen resolves one screen of a layout.
 func (b *builder) screen(l *gmcpplus.Layout, s gmcpplus.Screen, ctx *layoutCtx) *Screen {
 	sc := &ctx.sc
@@ -679,6 +702,7 @@ func (b *builder) screen(l *gmcpplus.Layout, s gmcpplus.Screen, ctx *layoutCtx) 
 	tok, edge := stack(ctx.under, layer{own, marks}, ctx.over)
 	sc.tokens = tok
 	out := &Screen{Region: ctx.region, Package: sc.pkg.id, ID: s.ID, Title: s.Title, Tokens: tok, Edge: edge}
+	out.Fonts = b.w.fontsFor(sc.pkg, tok)
 	// a screen with a slot shows views in the slot's region
 	if r := slotRegion(s.Root, 0); r != "" {
 		ctx.show = r
