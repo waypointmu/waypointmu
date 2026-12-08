@@ -446,10 +446,6 @@ func (s *Server) model(_ context.Context, in modelIn) (*mcp.CallToolResult, erro
 			widgets = append(widgets, map[string]any{"id": w.ID, "package": w.Package, "name": w.Name, "zone": w.Zone, "style": w.Style,
 				"pinned": w.Pinned, "collapsed": w.Collapsed, "unavailable": sc.Text(w.Unavailable), "content": viewNode(sc, w.Content)})
 		}
-		extra := []*nodeView{}
-		for _, n := range m.Extra {
-			extra = append(extra, viewNode(sc, n))
-		}
 		held := map[string]any{}
 		for name, d := range st.Data {
 			if in.Data {
@@ -461,13 +457,13 @@ func (s *Server) model(_ context.Context, in modelIn) (*mcp.CallToolResult, erro
 		}
 		out = map[string]any{
 			"places": m.Places, "place": m.Place, "presentation": m.Presentation, "chosen": m.Chosen, "available": m.Available,
-			"views": m.Nav, "screens": screens, "widgets": widgets, "extra": extra, "panels": m.Panels, "textport": m.Textport,
+			"views": m.Nav, "screens": screens, "widgets": widgets, "panels": m.Panels, "textport": m.Textport,
 			"widgetCatalogue": g.World.Catalogue(), "packagesPresented": st.Packages, "data": held,
 			"refused": st.Refused, "commandsUnavailable": st.Blocked, "leftOut": st.LeftOut,
 		}
 		// cleaned inside the loop: the documents are the engine's own
 		for k, v := range out {
-			if k != "screens" && k != "widgets" && k != "extra" {
+			if k != "screens" && k != "widgets" {
 				out[k] = sc.Value(v)
 			}
 		}

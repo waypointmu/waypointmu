@@ -47,13 +47,12 @@ type Model struct {
 	// Widgets are the catalogue widgets shown now, in arrangement order (the order along an
 	// edge). Immersive shows only pinned ones; text shows none.
 	Widgets []*PlacedWidget `json:"widgets,omitempty"`
-	// Extra are the fixed nodes of a widget-set layout, for the client's own flow.
-	Extra []*Node `json:"extra,omitempty"`
 	// Panels is the panel list, drawn in the text presentation (section 3.2.8).
 	Panels []PanelView `json:"panels,omitempty"`
 	// Textport says where the player's real output and input go.
 	Textport Textport `json:"textport"`
-	// Nav lists the views the player may switch to (the main region's package).
+	// Nav lists the views of the main region's package that the player's places route: the only ones
+	// they may switch to. With fewer than two there is nothing to switch.
 	Nav []NavItem `json:"nav,omitempty"`
 	// Notices are widgets to offer, once, in the client's own words; never opened by itself.
 	Notices []Notice `json:"notices,omitempty"`
@@ -71,7 +70,7 @@ type Textport struct {
 	Side     string `json:"side,omitempty"`   // the package's hint: "left", "right", "stacked"
 	// Expanded: a screen's script raised the text (SPEC.3 3.2.13 rule 4). The client enlarges the
 	// real text pane over or into what surrounds it, keeping the screen's controls reachable;
-	// output and typing go on. The player's own expand and shrink win.
+	// output and typing go on. Immersive only.
 	Expanded bool `json:"expanded,omitempty"`
 	// Expand and Shrink are the screen's <transition ref="textport">, nil when it has none. MS is
 	// 0 under reduced motion.

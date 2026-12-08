@@ -28,6 +28,14 @@ func TestScriptRaisesTheTextport(t *testing.T) {
 	if on, err := w.Textport("example/ship", "expand"); err != nil || !on || h.changed == n || !w.Model().Textport.Expanded {
 		t.Fatal(on, err)
 	}
+	// the widgets view has no expanded text
+	w.RaiseTextport(true)
+	if err := w.SetView(Widgets); err != nil || w.Model().Presentation != Widgets || w.Model().Textport.Expanded {
+		t.Fatal("expanded among widgets", err, w.Model().Textport)
+	}
+	if err := w.SetView(Immersive); err != nil {
+		t.Fatal(err)
+	}
 	if on, err := w.Textport("example/ship", "toggle"); err != nil || on {
 		t.Fatal(on, err)
 	}

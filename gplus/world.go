@@ -404,7 +404,7 @@ func (w *World) placeDoc() any {
 	return map[string]any{"kind": p.Kind, "id": p.ID}
 }
 
-// navViews lists a package's views the player may switch to, in route order.
+// navViews lists a package's views the player may switch to from where they are, in route order.
 func (w *World) navViews(p *pack, regions map[string]routed) []NavItem {
 	chrome := map[string]bool{}
 	var order []string
@@ -419,11 +419,12 @@ func (w *World) navViews(p *pack, regions map[string]routed) []NavItem {
 		order = append(order, v.Name)
 	}
 	var out []NavItem
+	here := w.atPlaces(p)
 	seen := map[string]bool{}
 	active := regions[RegionMain]
 	for _, name := range order {
 		v, ok := p.view(name)
-		if !ok || seen[name] || chrome[name] {
+		if !ok || seen[name] || chrome[name] || !here[name] {
 			continue
 		}
 		seen[name] = true
@@ -474,6 +475,9 @@ func (w *World) ShowView(pkg, region, view string) error {
 	}
 	if _, ok := p.view(view); !ok {
 		return fmt.Errorf("gplus: %s has no view %q", pkg, view)
+	}
+	if !w.atPlaces(p)[view] {
+		return fmt.Errorf("gplus: %q is not a view of where you are", view)
 	}
 	if region == "" {
 		region = RegionMain
@@ -627,9 +631,6 @@ func (w *World) Model() *Model {
 	if pr.is == Immersive {
 		w.compose(b, m, pr, nav)
 	}
-	if pr.is == Widgets {
-		w.widgetSet(b, m, pr, nav)
-	}
 	if pr.is != TextOnly {
 		m.Widgets = w.placed(b, pr)
 	}
@@ -651,7 +652,7 @@ func (w *World) Model() *Model {
 		}
 		t.Widget, t.Props, t.Anchor = "vbox", nil, ""
 	}
-	m.Textport.Expanded = w.raised && pr.is != TextOnly
+	m.Textport.Expanded = w.raised && pr.is == Immersive
 	m.Textport.Expand, m.Textport.Shrink = b.expand, b.shrink
 	m.Notices = w.notices(pr, m.Widgets)
 	w.targets, w.values = b.targets, b.values
@@ -729,39 +730,6 @@ func (w *World) compose(b *builder, m *Model, pr presentation, nav *pack) {
 	for _, region := range order {
 		if s := build(region, false); s != nil {
 			m.Screens = append(m.Screens, s)
-		}
-	}
-}
-
-// widgetSet draws the fixed nodes of the routed views' widget-set layouts; their <use>
-// elements stand for the player's chosen widgets, which are placed apart.
-func (w *World) widgetSet(b *builder, m *Model, pr presentation, nav *pack) {
-	for _, region := range slices.Sorted(maps.Keys(pr.regions)) {
-		r := pr.regions[region]
-		v, ok := r.pkg.view(r.view)
-		if !ok {
-			continue
-		}
-		a, ok := w.e.caps.choose(v, "widgets")
-		if !ok {
-			continue
-		}
-		l := r.pkg.layout(a)
-		if l == nil {
-			continue
-		}
-		screen, ok := pickScreen(l, r.view)
-		if !ok {
-			continue
-		}
-		sc := scope{w: w, pkg: r.pkg, reads: v.Reads, nav: nav}
-		ctx := &layoutCtx{sc: sc, layout: l.ID, prefix: region + "/", region: region, show: region}
-		sc.tokens, _ = tokens(l, &sc)
-		ctx.sc.tokens = sc.tokens
-		for _, n := range b.nodes(screen.Root, ctx, 0) {
-			if n.Widget != "textport" {
-				m.Extra = append(m.Extra, n)
-			}
 		}
 	}
 }
@@ -921,7 +889,7 @@ func (w *World) run(tg *target, sc scope, a gmcpplus.Action, e *Event) {
 		if tg.pkg.skin() && tg.nav != nil {
 			of = tg.nav
 		}
-		if _, ok := of.view(view); !ok {
+		if _, ok := of.view(view); !ok || !w.atPlaces(of)[view] {
 			w.code(tg.pkg.id, "VALUE_DROPPED", "on.show")
 		} else {
 			region := tg.region
@@ -966,8 +934,8 @@ func (w *World) Key(letter string) bool {
 // Raised reports whether a screen's script raised the textport.
 func (w *World) Raised() bool { return w.raised }
 
-// RaiseTextport raises or lowers the textport for a screen (Model.Textport.Expanded). Front ends
-// call it with false when the player lowers the text themselves. It is kept for the session.
+// RaiseTextport raises or lowers the textport for a screen (Model.Textport.Expanded, immersive
+// only). It is kept for the session.
 func (w *World) RaiseTextport(on bool) {
 	if w.raised != on {
 		w.raised = on
