@@ -28,8 +28,8 @@ type SubEntry struct {
 // Rejected reports whether the server refused the entry.
 func (e SubEntry) Rejected() bool { return e.OK != nil && !*e.OK }
 
-// pkgPattern is the package name rule of SPEC.2 section 2.1.2.
-var pkgPattern = regexp.MustCompile(`^[A-Z][a-z0-9]*(\.[A-Z][a-z0-9]*)*$`)
+// pkgPattern is the package name rule of SPEC.2 section 2.1.2: TitleCase, GNext the one exception.
+var pkgPattern = regexp.MustCompile(`^(GNext|[A-Z][a-z0-9]*)(\.[A-Z][a-z0-9]*)*$`)
 
 func validPkg(name string) bool { return len(name) <= 64 && pkgPattern.MatchString(name) }
 
