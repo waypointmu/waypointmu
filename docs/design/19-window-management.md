@@ -378,7 +378,7 @@ Content is never affected: a pinned panel's owner still patches its widgets free
 | CMCP 0.3 view | the context type's `presentation` list and the head (09 §4.2 step 5): `dock`/`panel` → dock proposal; `float` → float (GUI) / dock (wpmu); `overlay` → overlay (modal; dismissible with Esc, never covering the input); `screen` → a Screen in the centre (content, not a panel) |
 | cmcp-0.2 packs | the same, from the 0.2 definition's presentation |
 | Mudlet Geyser / `Adjustable` | table in 4.5 |
-| Cairn (`cairn.ui`), `wpmu-ui` JS, TF `/ui` | `surface`, `dock`, `size`, `at` in the window spec |
+| Cairn (`cairn.ui`, Lua and JS), TF `/ui` | `surface`, `dock`, `size`, `at` in the window spec |
 | gtf `/panel` layouts (wpmu) | `-dock`, `-w`, `-h`, `-minw` (migration in section 11) |
 
 ### 5.3 Placement policy and permissions
@@ -549,7 +549,7 @@ The GUI: View > Show Hints (checkbox) and View > Hint Categories › (one checkb
 Preferences > Appearance offers Auto and "Reset dismissed hints". `/hints` and `%hints` are unused
 by TF and tf-lib.
 
-### 7.4 Scripts (Lua and JS; `cairn.ui` and `wpmu-ui` wrap these)
+### 7.4 Scripts (Lua and JS; `cairn.ui` wraps these)
 
 ```ts
 // additions to @waypointmu/api (13). Lua: the same names in snake_case under wpmu.ui.

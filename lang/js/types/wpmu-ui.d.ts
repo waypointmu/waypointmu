@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // @waypointmu/api — ui.d.ts: the object-oriented WaypointMU UI API (docs/design/13-ui-api.md),
-// as implemented by the wpmu-ui library (waypointmu-libs/wpmu-ui) over the Go window manager
+// as implemented by cairn (the client's own JavaScript library) over the Go window manager
 // (waypointmu/ui/wm). Everything lives under wpmu.ui. Shape changes bump core.APIVersion.
 
 export type Off = () => void;

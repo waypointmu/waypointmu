@@ -570,8 +570,8 @@ Implemented in waypointmu `ui` (computed bindings, verb args, catalogue entries 
 solver, floats with snapping, overlays, fullscreen, tab groups, z-order, focus per head, variants,
 themes with LCARS and red alert, package data, limits, a cell-text render for tests) and `lang/js`
 (the internal `ui._raw.wm.*` and `ui._raw.workspace.*` primitives, library loading). The classes are
-the `wpmu-ui` script library in waypointmu-libs, loaded from disk (R6); `lang/js/types/wpmu-ui.d.ts`
-declares them. Where the implementation settled what the sketch left open:
+cairn, the JavaScript library compiled into both clients (`pkg/stdlib/cairn`, source in the cairn-js repository), which publishes them on `wpmu.ui` when it runs in a realm;
+`lang/js/types/wpmu-ui.d.ts` declares them. (They began as a separate `wpmu-ui` library; cairn has them all and that library is gone.) Where the implementation settled what the sketch left open:
 
 - `Element.on` is chainable (returns the element, as Example 1 uses it) and `off(ev, fn)` removes a
   listener; `wm.on` and `Workspace.on` return an `Off` function.

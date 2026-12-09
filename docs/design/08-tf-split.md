@@ -360,7 +360,7 @@ TF has no hook that runs after the startup files. So cairn-tf runs the steps its
 2. its JavaScript world packages are loaded;
 3. CMCP is attached when the game offers it.
 
-Then `WORLD_READY` fires. Libraries and packages in other languages are still resolved and loaded by the Go package loader (`pkg`, `pkg/mpkg`), never by TF; TF boot only decides *when*. Nothing in Lua or JavaScript runs before step 6. During step 6, Lua or JavaScript run only when a startup file runs `/connect`, `/loadlua` or `/loadjs` itself, and that world's scripts then start at once. `mudlet-lua`, `wpmu-ui` and `cmcp-0.2` are found through the same library lookup the TF boot checked, so a library the boot installed is used by the next world that connects.
+Then `WORLD_READY` fires. Libraries and packages in other languages are still resolved and loaded by the Go package loader (`pkg`, `pkg/mpkg`), never by TF; TF boot only decides *when*. Nothing in Lua or JavaScript runs before step 6. During step 6, Lua or JavaScript run only when a startup file runs `/connect`, `/loadlua` or `/loadjs` itself, and that world's scripts then start at once. `mudlet-lua` and `cmcp-0.2` are found through the same library lookup the TF boot checked, so a library the boot installed is used by the next world that connects.
 
 **What exists now and what is stubbed** (2026-12-03):
 
@@ -387,7 +387,7 @@ A broken boot script must not lock anyone out.
 
 | Option | Skips | Still runs |
 |---|---|---|
-| `--safe` | steps 2 to 7 except the world list: cairn-tf, every library (tf-lib, mudlet-lua, wpmu-ui, cmcp-0.2; wpmu's built-in CMCP client still works), the startup files, activation, packages and extensions | step 1, the saved world list |
+| `--safe` | steps 2 to 7 except the world list: cairn-tf, every library (tf-lib, mudlet-lua, cmcp-0.2; wpmu's built-in CMCP client still works), the startup files, activation, packages and extensions | step 1, the saved world list |
 | `--no-stdlib` | cairn-tf and its library checks (steps 2 and 4) | tf-lib if installed, the world list, the startup files, activation (the fixed order, run by Go) |
 | `--no-rc` | the startup files (step 6). wpmu's `-f` with no file means the same, as in TF | everything else |
 | `--no-ext` | activation (step 7): extensions, enabled modules, session restore; no package or extension loads for that run | everything else, and `WPMU_BOOT_DONE` still fires |

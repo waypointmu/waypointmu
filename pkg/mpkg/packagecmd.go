@@ -1523,8 +1523,8 @@ func gameTypeHint() string {
 
 // ---------------------------------------------------------------- packages that are client extensions
 
-// libExtension reports whether name is a client extension shipped as a script library (such as
-// wpmu-ui): /package install fetches it through the client's library store, not the package
+// libExtension reports whether name is a client extension shipped as a script library:
+// /package install fetches it through the client's library store, not the package
 // registry.
 func (c *Commands) libExtension(from, name string) bool {
 	return c.m.o.Libraries != nil && !isURL(name) && !fileExists(expandHome(name)) && c.extension(from, name)
@@ -1591,8 +1591,7 @@ func (c *Commands) extensionDir(from, id string) string {
 	return ""
 }
 
-// installNeeds installs the libraries an extension's manifest needs (25 4.5: wpmu-ui comes only
-// as such a dependency), each with its own question; next gets a note about any left missing.
+// installNeeds installs the libraries an extension's manifest needs (25 4.5), each with its own question; next gets a note about any left missing.
 func (c *Commands) installNeeds(from, id, dir string, next func(note string)) {
 	m, _ := ReadExtManifest(dir)
 	var missing []string

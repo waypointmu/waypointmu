@@ -106,10 +106,6 @@ type Options struct {
 	Screens ScreenHost
 	// WM returns a world's window manager (the object-oriented UI API, docs/design/13-ui-api.md).
 	WM func(world string) *wm.WM
-	// Libraries returns an installed script library's files by id (ruling R6: libraries are never
-	// compiled into a binary). The wpmu-ui library (wpmu-ui.js) provides the public wpmu.ui API;
-	// without it wpmu.ui has only its internal primitives.
-	Libraries func(id string) (fs.FS, bool)
 	// MenuTarget is where a package's wpmu.ui.menu items go and whether it may add them (25 3.6):
 	// its world's commands under the commands_* policy (ui:menu), or the app-wide set for a
 	// client-level extension (ui:client). Nil: a world package's go to its world's window manager
@@ -593,9 +589,8 @@ func (rt *Runtime) start(owner perm.Principal, p Package, src string, bc []byte)
 	return r, nil
 }
 
-// normalize resolves import specifiers: only relative paths inside the package (09 4.3), and
-// "wpmu-ui", the wpmu.ui class library, when it is installed (missing: an error naming the
-// command that installs it; 25 4.5: it is never offered on a bare script).
+// normalize resolves import specifiers: only relative paths inside the package (09 4.3), "cairn"
+// (the client's own, compiled in) and the libraries a package declares.
 func (r *Realm) normalize(base, name string) (string, error) {
 	if name == rootImport && r.wrapped {
 		return r.entry, nil
@@ -608,12 +603,6 @@ func (r *Realm) normalize(base, name string) (string, error) {
 	}
 	if name == stdlib.Name {
 		return cairnModule, nil
-	}
-	if name == uiLibraryID {
-		if !r.uiLibrary() {
-			return "", fmt.Errorf("js: %s: import %q: %s", r.id, name, uiLibraryMissing)
-		}
-		return uiLibraryModule, nil
 	}
 	if !strings.HasPrefix(name, "./") && !strings.HasPrefix(name, "../") {
 		return "", fmt.Errorf("js: %s: import %q: only relative imports inside the package are allowed", r.id, name)
@@ -649,9 +638,6 @@ func libDir(p string) string {
 }
 
 func (r *Realm) loadModule(name string) (string, error) {
-	if name == uiLibraryModule {
-		return uiLibrarySource(), nil
-	}
 	if name == cairnModule {
 		return stdlib.JS(), nil
 	}
@@ -956,28 +942,12 @@ func (rs *Runtimes) WMEvent(world string, e wm.Event) {
 	}
 }
 
-// loadLibraries evaluates the installed script libraries a realm gets (wpmu-ui), from disk.
+// loadLibraries runs cairn, the client's own JavaScript library (compiled in, pkg/stdlib): it publishes
+// its API as wpmu.ui (Label, Window, wm, ...) when it runs, so a script reaches the classes with no import.
 func (r *Realm) loadLibraries() error {
-	get := r.rt.rs.o.Libraries
-	if get == nil {
-		return nil
-	}
-	fsys, ok := get(uiLibraryID)
-	if !ok {
-		// the classes say what is missing when a script reaches for them (25 4.5)
-		bc, err := r.vm.Compile(uiLibraryShim(), "<wpmu-ui missing>")
-		if err != nil {
-			return fmt.Errorf("js: library wpmu-ui: %w", err)
-		}
-		return r.vm.RunModule(bc)
-	}
-	src, err := fs.ReadFile(fsys, "wpmu-ui.js")
+	bc, err := r.vm.Compile(`import "cairn";`, "<cairn>")
 	if err != nil {
-		return fmt.Errorf("js: library wpmu-ui: %w", err)
-	}
-	bc, err := r.vm.Compile(string(src), "wpmu-ui.js")
-	if err != nil {
-		return fmt.Errorf("js: library wpmu-ui: %w", err)
+		return fmt.Errorf("js: cairn: %w", err)
 	}
 	return r.vm.RunModule(bc)
 }

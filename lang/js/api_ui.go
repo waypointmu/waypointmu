@@ -20,7 +20,7 @@ import (
 )
 
 // The window manager primitives under the public UI API (docs/design/13-ui-api.md). They are
-// internal (ui._raw.*): the wpmu-ui library builds wpmu.ui's classes on them.
+// internal (ui._raw.*): cairn builds wpmu.ui's classes on them.
 var uiAPI = []APIEntry{
 	{"ui.focus", Sync, []string{"op", "arg"}},
 	{"ui.imageInfo", Async, []string{"path"}},

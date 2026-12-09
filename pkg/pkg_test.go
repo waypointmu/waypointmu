@@ -219,7 +219,7 @@ func TestStagingRepository(t *testing.T) {
 	l := &Libs{Home: t.TempDir()}
 	ctx := context.Background()
 	needs := []Need{{ID: "tf-lib", Range: "^5.0.8"}, {ID: "cairn-tf", Range: "^0.1.3"}, {ID: "help", Range: ">=0.2.0"},
-		{ID: "wpmu-ui", Range: "^0.1.0"}, {ID: "mudlet-lua", Range: "^5.1.2"}}
+		{ID: "mudlet-lua", Range: "^5.1.2"}}
 	for _, n := range needs {
 		miss, err := l.Resolve(ctx, []Need{n})
 		if err != nil {
