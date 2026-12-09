@@ -117,7 +117,13 @@ func ResolveTerminal(in TerminalInput) Caps {
 		over = append(over, "color_depth")
 	} else if e.NoColor {
 		c.Depth, c.Color.Source = DepthMono, "env"
-	} else if d := e.envDepth(); d == Depth24 {
+	} else if e.Screen && screenVersion(e, p) == 40003 {
+		// macOS's screen: it turns 256 colours into 16, so choose the 16 ourselves. Its TERMCAP
+		// is no guide: every screen 4 says Co#8 there.
+		c.Depth, c.Color.Source = Depth16, "screen"
+	} else if d := e.envDepth(); d == Depth24 && !e.Screen {
+		// not under GNU screen: it passes COLORTERM on from the outer terminal, and screen 4
+		// reads the numbers of a 24-bit colour as separate attributes
 		c.Depth, c.Color.Source = d, "env"
 	} else if probed && p.Truecolor {
 		c.Depth, c.Color.Source = Depth24, "probe"
@@ -254,4 +260,12 @@ func GUICaps(cols, rows int, reader bool) Caps {
 func HeadlessCaps() Caps {
 	return Caps{Frontend: Headless, Mux: "none", Images: "none", Mouse: "off", Links: "none", Workspace: "none",
 		Probe: ProbeState{State: "skipped"}}
+}
+
+// screenVersion is GNU screen's, from this probe or the one before a restart; 0 when not known.
+func screenVersion(e Env, p *ProbeResult) int {
+	if p != nil && p.ScreenVersion > 0 {
+		return p.ScreenVersion
+	}
+	return e.ScreenVersion
 }
