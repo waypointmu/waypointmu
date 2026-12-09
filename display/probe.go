@@ -19,6 +19,7 @@ type ProbeResult struct {
 	Sixel                 bool // DA1 parameter 4
 	Kitty                 bool // kitty graphics query answered OK
 	DA1                   []int
+	ScreenVersion         int          // DA2 of GNU screen: 40003 is 4.00.03, 40901 is 4.09.01
 	Modes                 map[int]bool // DECRQM: mode -> recognised and settable
 	FG, BG                RGB
 	HaveFG, HaveBG        bool
@@ -94,6 +95,7 @@ func Queries(mux string) []byte {
 	b.WriteString("\x1b\\")
 	b.WriteString("\x1b[16t") // cell size in pixels
 	b.WriteString("\x1b[?u")  // kitty keyboard flags
+	b.WriteString("\x1b[>c")  // DA2: GNU screen names its version
 	b.WriteString("\x1b[c")   // DA1: every terminal answers; it ends the batch
 	return []byte(b.String())
 }
@@ -292,6 +294,11 @@ func (p *Prober) csiReply(body string) bool {
 			if p.opt.ThemeChanged != nil {
 				p.opt.ThemeChanged(theme)
 			}
+		}
+		return true
+	case strings.HasPrefix(params, ">") && final == 'c': // DA2, 83 ("S") for GNU screen
+		if v := ints(params[1:]); p.active && len(v) >= 2 && v[0] == 83 {
+			p.res.ScreenVersion = v[1]
 		}
 		return true
 	case strings.HasPrefix(params, "?") && final == 'c': // DA1 (a late one after the cap is dropped)

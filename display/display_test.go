@@ -405,3 +405,26 @@ func BenchmarkTo16(b *testing.B) {
 		q.To16(RGB{uint8(i), uint8(i >> 8), uint8(i >> 16)})
 	}
 }
+
+// GNU screen passes the outer terminal's COLORTERM on, and screen 4 misreads 24-bit colour. macOS's
+// 4.00.03 has 16 colours only; the version comes from the probe, or the environment after a restart.
+func TestDepthUnderScreen(t *testing.T) {
+	scr := func(kv ...string) Env {
+		return env(append([]string{"TERM", "screen.xterm-256color", "STY", "1.pts", "COLORTERM", "truecolor"}, kv...)...)
+	}
+	for _, tc := range []struct {
+		name string
+		in   TerminalInput
+		want int
+	}{
+		{"not asked yet", TerminalInput{Env: scr()}, Depth256},
+		{"4.09", TerminalInput{Env: scr(), Probe: &ProbeResult{ScreenVersion: 40901}}, Depth256},
+		{"macOS", TerminalInput{Env: scr(), Probe: &ProbeResult{ScreenVersion: 40003}}, Depth16},
+		{"macOS, after a restart", TerminalInput{Env: scr("WPMU_SCREEN_VERSION", "40003")}, Depth16},
+		{"the player's choice", TerminalInput{Env: scr("WPMU_SCREEN_VERSION", "40003"), Overrides: Overrides{ColorDepth: "24"}}, Depth24},
+	} {
+		if got := ResolveTerminal(tc.in).Depth; got != tc.want {
+			t.Errorf("%s: depth %d, want %d", tc.name, got, tc.want)
+		}
+	}
+}

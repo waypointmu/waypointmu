@@ -3,6 +3,7 @@
 package display
 
 import (
+	"strconv"
 	"strings"
 )
 
@@ -13,6 +14,7 @@ type Env struct {
 	Tmux, Screen, SSH, NoColor  bool
 	UTF8                        bool
 	WPMUColor                   string // WPMU_COLOR, same values as /set color_depth
+	ScreenVersion               int    // WPMU_SCREEN_VERSION: what screen answered a probe, kept across a restart
 	// TerminfoRGB and TerminfoColors come from the terminfo entry when the caller can read one
 	// (RGB or Tc capability; the colors number). Zero values mean unknown.
 	TerminfoRGB    bool
@@ -48,6 +50,7 @@ func ParseEnv(get func(string) string) Env {
 	}
 	l := strings.ToLower(loc)
 	e.UTF8 = strings.Contains(l, "utf-8") || strings.Contains(l, "utf8")
+	e.ScreenVersion, _ = strconv.Atoi(get("WPMU_SCREEN_VERSION"))
 	return e
 }
 
