@@ -31,8 +31,9 @@ package js
 //   - a folder chosen in the Open Folder panel: everything under it (readFile, readFolder);
 //   - a file chosen in a Save panel: readFile and writeFile.
 //
-// A file from the "recent" list that was picked in an earlier run may be read (readFile) but not
-// written: writeFile there needs a Save panel again. Any other path is refused, as is a path that
+// A file from the "recent" list that was picked in an earlier run may be read (readFile), which
+// brings back its folder's visible files for readFile and readFolder, but it may not be written:
+// writeFile there needs a Save panel again. Any other path is refused, as is a path that
 // leaves a granted folder by "..", or by a symbolic link.
 //
 // The last folder per (extension, startKey) and the recent list live in <data>/dialog-state.json
@@ -337,7 +338,13 @@ func (d *Dialogs) canRead(ext, real string) bool {
 		ok = !hidden
 	}
 	d.mu.Unlock()
-	return ok || d.isRecent(ext, real)
+	if !ok && d.isRecent(ext, real) {
+		// the player picked this file in an earlier run: reading it brings back what that pick
+		// brought, its folder's visible files for #include, and no writing
+		d.grantFile(ext, real, false, true)
+		return true
+	}
+	return ok
 }
 
 func (d *Dialogs) canWrite(ext, real string) bool {

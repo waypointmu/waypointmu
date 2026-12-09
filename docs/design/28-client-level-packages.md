@@ -89,8 +89,9 @@ terminal client has none: `wpmu.dialog.available()` is `false`).
   read (`readFile`, `readFolder`): that is the include pool for `#include` next to the opened file;
   a folder picked in Open Folder is readable in full (visible files, no `node_modules`, links not
   followed); a file picked in a Save panel may be read and written. A file only in the persisted
-  `recent` list (picked in an earlier run) may be read but not written: writing needs a Save panel
-  again. Everything else is refused, including `..` out of a granted folder, hidden files, and
+  `recent` list (picked in an earlier run) may be read, which brings back its folder's visible
+  files for `readFile`/`readFolder` (what the original pick gave), but not written: writing needs
+  a Save panel again. Everything else is refused, including `..` out of a granted folder, hidden files, and
   links that lead out (paths are resolved through symbolic links before the check).
 - **Limits**: 2 MiB per file from an Open panel or `readFile` (larger: `tooLarge`, no text); 1 MiB
   per file and 2000 files in a folder read; 16 MiB per write; files with a NUL byte are `binary`

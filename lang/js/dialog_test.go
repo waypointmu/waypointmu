@@ -381,14 +381,17 @@ func TestDialogStartKeyAndRecent(t *testing.T) {
 	// a new run: the recent files may be read (the user picked them before) but not written; other paths still not
 	c2 := NewDialogs(c.dialog, c.dlgs.StateFile)
 	c.rs.o.Dialogs = c2
+	if got := c.run(r, `wpmu.dialog.readFolder(`+jstr(dirA)+`, {extensions: ["txt"]})`); !strings.Contains(got, "permission denied") {
+		t.Errorf("a recent entry's folder before the entry is read: %s", got)
+	}
 	if got := c.run(r, `wpmu.dialog.readFile(`+jstr(files[3])+`)`); strings.HasPrefix(got, "error") {
 		t.Errorf("recent read: %s", got)
 	}
+	if got := c.run(r, `wpmu.dialog.readFolder(`+jstr(dirA)+`, {extensions: ["txt"]})`); !strings.Contains(got, "d.txt") {
+		t.Errorf("reading a recent entry brings back its folder's files: %s", got)
+	}
 	if got := c.run(r, `wpmu.dialog.writeFile(`+jstr(files[3])+`, "x")`); !strings.Contains(got, "permission denied") {
 		t.Errorf("recent write must need a Save panel: %s", got)
-	}
-	if got := c.run(r, `wpmu.dialog.readFile(`+jstr(files[0])+`)`); !strings.HasPrefix(got, "error") { // aged out of the 10, not granted
-		t.Errorf("aged-out read: %s", got)
 	}
 	// a recent entry whose file became a link out is not followed
 	secret := filepath.Join(realTemp(t), "s.txt")
