@@ -66,15 +66,18 @@ const (
 type Caps struct {
 	Classes  []string `json:"classes,omitempty"`
 	Widgets  []string `json:"widgets,omitempty"`
-	Features []string `json:"features,omitempty"` // "GNext.Package 1", ...
-	MaxBody  int      `json:"maxBody,omitempty"`
+	Features []string `json:"features,omitempty"` // "GNext 1" and "GNext.Integrity 1" (SPEC.2 section 2.2.1)
+	// Unsupported names the parts of the standard the port lacks (gnext.Parts), as it would in
+	// GNext.Core.Client. The game is told only those that every joined port lacks.
+	Unsupported []string `json:"unsupported,omitempty"`
+	MaxBody     int      `json:"maxBody,omitempty"`
 }
 
 var classOrder = []string{"graphical", "cell", "text"}
 
-// Features a port may ask the game for.
-var knownFeatures = []string{"GNext 1", "GNext.Cmd 1", "GNext.Subscribe 1", "GNext.Layout 1",
-	"GNext.Integrity 1", "GNext.Package 1", "GNext.Sound 1"}
+// Features a port may ask the game for: GNext means the whole standard, and integrity is the one
+// optional feature listed (ADR 0011). The parts a port lacks are Caps.Unsupported.
+var knownFeatures = []string{"GNext 1", "GNext.Integrity 1"}
 
 // Clean drops what is not a known class, feature or sane widget name.
 func (c Caps) Clean() Caps {
@@ -90,6 +93,11 @@ func (c Caps) Clean() Caps {
 	for _, k := range knownFeatures {
 		if slices.Contains(c.Features, k) {
 			out.Features = append(out.Features, k)
+		}
+	}
+	for _, k := range gnext.Parts {
+		if slices.Contains(c.Unsupported, k) {
+			out.Unsupported = append(out.Unsupported, k)
 		}
 	}
 	for _, w := range c.Widgets {
@@ -206,7 +214,8 @@ type doc struct {
 }
 
 type welcome struct {
-	Packages []Offer `json:"packages"`
+	Features map[string]int `json:"features"`
+	Packages []Offer        `json:"packages"`
 	Assets   *struct {
 		Origin string `json:"origin"`
 		Base   string `json:"base"`
@@ -357,7 +366,12 @@ func (s *session) union() Caps {
 		all = append(all, s.local)
 	}
 	minBody := 0
-	for _, p := range all {
+	for i, p := range all {
+		if i == 0 {
+			u.Unsupported = slices.Clone(p.caps.Unsupported)
+		} else { // a part is lacking only when every display lacks it
+			u.Unsupported = slices.DeleteFunc(u.Unsupported, func(k string) bool { return !slices.Contains(p.caps.Unsupported, k) })
+		}
 		for _, c := range p.caps.Classes {
 			if !slices.Contains(u.Classes, c) {
 				u.Classes = append(u.Classes, c)
@@ -473,6 +487,9 @@ func (m *Mux) sendClient(name string, s *session) (changed bool) {
 	if len(u.Widgets) > 0 {
 		body["widgets"] = u.Widgets
 	}
+	if len(u.Unsupported) > 0 {
+		body["unsupported"] = u.Unsupported
+	}
 	if u.MaxBody != 0 && u.MaxBody != defaultBody {
 		body["max_body"] = u.MaxBody
 	}
@@ -485,12 +502,11 @@ func (m *Mux) sendClient(name string, s *session) (changed bool) {
 	return true
 }
 
-// askWelcome makes the game send GNext.Core.Welcome again: it must after any change to a GNext
-// entry of Core.Supports (GMCP+ 2.2.3). Offers are the entry withdrawn and added back, which ends
-// no subscription and no place.
+// askWelcome makes the game send GNext.Core.Welcome again, which a game does after a change to the
+// GNext entry (GMCP+ 2.2.3). The entry is sent again, withdrawing nothing: removing it would end the
+// subscriptions and places of the session.
 func (m *Mux) askWelcome(name string) {
-	_ = m.o.Send(name, "Core.Supports.Remove", json.RawMessage(`["GNext.Package"]`))
-	_ = m.o.Send(name, "Core.Supports.Add", json.RawMessage(`["GNext.Package 1"]`))
+	_ = m.o.Send(name, "Core.Supports.Add", json.RawMessage(`["GNext 1"]`))
 }
 
 // askAgain is when a game that sent the displays no welcome is asked again, as gnext.Client does.
@@ -730,15 +746,20 @@ func (m *Mux) sendDoc(name string, s *session, p *port, pkg string) {
 	if d == nil || !d.have {
 		return
 	}
-	body := map[string]any{"f": d.val}
+	// the document is the message body; only with integrity is it wrapped (SPEC.2 2.3.2, ADR 0009)
+	var body any = d.val
 	if d.q != 0 {
-		body["q"] = d.q
+		body = map[string]any{"q": d.q, "f": d.val}
 	}
 	b, err := json.Marshal(body)
 	if err == nil {
 		m.deliver(name, p, pkg, b)
 	}
 }
+
+// IsRelayName reports whether a message name is one reserved for a relay and its displays
+// (SPEC.2 2.1.4): it is never sent to a game and never taken from one.
+func IsRelayName(pkg string) bool { return gnext.IsRelayName(pkg) }
 
 // ErrRefused is a message of a port the relay does not pass on.
 var ErrRefused = errors.New("gnext mux: a display may not send that through the relay")
@@ -771,12 +792,18 @@ func (m *Mux) Send(name, id, pkg string, b json.RawMessage) error {
 			return errors.New("gnext mux: too many messages")
 		}
 	}
-	switch pkg {
-	case gnext.RelayListen:
-		if id != LocalPort { // the relay's own client holds its entries itself
+	if IsRelayName(pkg) {
+		// names under GNext.Relay. pass between a relay and its displays and never reach a game (ADR 0007)
+		if pkg == gnext.RelayListen && id != LocalPort { // the relay's own client holds its entries itself
 			m.listen(name, s, p, b)
+			return nil
 		}
-		return nil
+		if id == LocalPort {
+			return nil
+		}
+		return ErrRefused
+	}
+	switch pkg {
 	case "GNext.Subscribe":
 		return m.subscribe(name, s, p, b)
 	case "GNext.Unsubscribe":
@@ -808,11 +835,13 @@ func (m *Mux) Send(name, id, pkg string, b json.RawMessage) error {
 			Classes []string `json:"classes"`
 			Widgets []string `json:"widgets"`
 			MaxBody int      `json:"max_body"`
+			// the parts the relay's own client lacks (SPEC.2 2.2.1)
+			Unsupported []string `json:"unsupported"`
 		}
 		if json.Unmarshal(b, &body) != nil {
 			return m.o.Send(name, pkg, b)
 		}
-		c = Caps{Classes: body.Classes, Widgets: body.Widgets, MaxBody: body.MaxBody}.Clean()
+		c = Caps{Classes: body.Classes, Widgets: body.Widgets, MaxBody: body.MaxBody, Unsupported: body.Unsupported}.Clean()
 		p.caps = c
 		if len(s.ports) == 0 {
 			s.client = ""
@@ -859,6 +888,13 @@ func (m *Mux) subscribe(name string, s *session, p *port, b json.RawMessage) err
 		if max := s.w.Limits.MaxSubs; max != nil && !union[r.Pkg] && len(union) >= *max {
 			over = true
 		}
+		if gnext.Ordinary(r.Pkg) {
+			// packages of other specifications are asked for with Core.Supports, never subscribed
+			// (ADR 0009): a display names them to the relay in GNext.Relay.Listen
+			e, _ := json.Marshal(map[string]any{"pkg": r.Pkg, "ok": false, "err": "not_subscribable", "source": "client"})
+			refused = append(refused, e)
+			continue
+		}
 		if r.Pkg == "" || len(r.Pkg) > 64 || over {
 			e, _ := json.Marshal(map[string]any{"pkg": r.Pkg, "ok": false, "err": "too_many_subs", "source": "client"})
 			refused = append(refused, e)
@@ -871,6 +907,9 @@ func (m *Mux) subscribe(name string, s *session, p *port, b json.RawMessage) err
 	}
 	// what is known already goes at once; the game is still asked, and answers with a snapshot
 	if cached || len(refused) > 0 {
+		for _, e := range refused {
+			p.wants[entryOf(e).Pkg] = true // so that the refusal is shown to this display
+		}
 		out, owed := s.subscribedFor(p, append(slices.Clone(s.subs), refused...))
 		m.deliver(name, p, "GNext.Subscribed", out)
 		for _, pkg := range owed {
@@ -967,7 +1006,7 @@ func (m *Mux) state(name string, s *session, p *port, b json.RawMessage) error {
 		return ErrRefused
 	}
 	switch body.State {
-	case "running", "refused", "failed":
+	case "running", "refused", "failed": // "stored" is only ever a server's (SPEC.3 3.3.14)
 	default:
 		return ErrRefused
 	}
@@ -999,6 +1038,9 @@ func (m *Mux) state(name string, s *session, p *port, b json.RawMessage) error {
 // they are to see it, and says what the relay's own client is to be fed (local false: nothing) and
 // whether the relay records it in its scrollback for displays that only read GMCP.
 func (m *Mux) FromGame(name, pkg string, b []byte) (localData []byte, local, record bool) {
+	if IsRelayName(pkg) {
+		return nil, false, false // a game must not send it, and it is ignored (SPEC.2 2.1.4, ADR 0007)
+	}
 	s := m.sessions[name]
 	if s == nil || !s.up {
 		return b, true, true
@@ -1158,14 +1200,11 @@ func (s *session) offer(o Offer) {
 	s.offers[o.ID] = o
 }
 
-// apply keeps the current document of a subscribed package (GMCP+ 2.3.2).
+// apply keeps the current document of a subscribed package (GMCP+ 2.3.2): the message body is the
+// whole document, or a patch, or with integrity the wrapper that carries the counter.
 func (s *session) apply(pkg string, raw json.RawMessage) {
-	var env struct {
-		F json.RawMessage `json:"f"`
-		P json.RawMessage `json:"p"`
-		Q uint64          `json:"q"`
-	}
-	if json.Unmarshal(raw, &env) != nil || (env.F == nil) == (env.P == nil) {
+	body, err := gnext.ReadData(raw, s.w.Features["GNext.Integrity"] > 0)
+	if err != nil {
 		return
 	}
 	d := s.docs[pkg]
@@ -1175,21 +1214,17 @@ func (s *session) apply(pkg string, raw json.RawMessage) {
 			delete(s.docs, pkg)
 		}
 	}
-	payload := env.F
-	if payload == nil {
-		payload = env.P
-	}
-	val, err := mergepatch.Decode(payload)
+	val, err := mergepatch.Decode(body.Payload)
 	if err != nil {
 		drop()
 		return
 	}
-	if env.F == nil {
+	if !body.Whole {
 		switch {
 		case d == nil || !d.have:
 			return // a patch with nothing to patch: a joining port asks for a resync
-		case env.Q != 0 && env.Q != d.q+1:
-			if env.Q > d.q {
+		case body.Q != 0 && body.Q != d.q+1:
+			if body.Q > d.q {
 				drop() // a gap: the document cannot be trusted
 			}
 			return
@@ -1206,7 +1241,7 @@ func (s *session) apply(pkg string, raw json.RawMessage) {
 		s.docs[pkg] = d
 	}
 	s.docSize += len(b) - d.size
-	d.val, d.size, d.q, d.have = val, len(b), env.Q, true
+	d.val, d.size, d.q, d.have = val, len(b), body.Q, true
 	if s.docSize > MaxDocs {
 		drop()
 	}

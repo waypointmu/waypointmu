@@ -33,6 +33,12 @@ type Host interface {
 	Changed(session string)
 }
 
+// LineSender is a Host that can send a command line as the player would type it, for a layout's
+// send action (SPEC.3 3.2.6). A Host without it sends nothing for one.
+type LineSender interface {
+	SendLine(session, pkg, text string)
+}
+
 // Options configure an Engine.
 type Options struct {
 	Caps Caps

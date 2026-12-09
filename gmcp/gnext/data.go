@@ -3,6 +3,7 @@
 package gnext
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -46,44 +47,73 @@ func (c *Client) OnData(session, pkg string, fn func(doc any)) (cancel func()) {
 	return func() { s.data[pkg] = removeHook(s.data[pkg], id) }
 }
 
+// integrityActive reports whether the session counts its data messages: both sides have
+// GNext.Integrity (SPEC.2 section 2.3.2.1).
+func (c *Client) integrityActive(s *session) bool {
+	return c.o.Integrity && s.welcome != nil && s.welcome.Features["GNext.Integrity"] > 0
+}
+
+// DataBody is one data message read: the document or patch, and the counter when wrapped.
+type DataBody struct {
+	Payload   json.RawMessage // the document, or the patch
+	Whole     bool            // a whole document; false is a patch
+	Integrity bool            // the message was wrapped, and Q is its counter
+	Q         uint64
+}
+
+// ReadData reads the body of a data message (SPEC.2 section 2.3.2). Without integrity the body is
+// the whole document, or an object whose only member is "p", a patch (ADR 0009). With integrity
+// negotiated every message is the wrapper {q, f|p, t?}, and one with both f and p, or neither, is
+// refused.
+func ReadData(raw json.RawMessage, integrity bool) (DataBody, error) {
+	if len(bytes.TrimSpace(raw)) == 0 {
+		return DataBody{}, errors.New("a data message has no body")
+	}
+	var members map[string]json.RawMessage
+	isObject := json.Unmarshal(raw, &members) == nil && members != nil
+	if integrity {
+		if !isObject {
+			return DataBody{}, errors.New("with integrity a data message is an object carrying q")
+		}
+		f, p, q := members["f"], members["p"], members["q"]
+		if (f == nil) == (p == nil) {
+			return DataBody{}, errors.New("a data message carries exactly one of f and p")
+		}
+		if q == nil {
+			return DataBody{}, errors.New("a data message carries q when integrity is on")
+		}
+		n, err := parseQ(q)
+		if err != nil {
+			return DataBody{}, err
+		}
+		if f != nil {
+			return DataBody{Payload: f, Whole: true, Integrity: true, Q: n}, nil
+		}
+		return DataBody{Payload: p, Integrity: true, Q: n}, nil
+	}
+	if isObject && len(members) == 1 && members["p"] != nil {
+		return DataBody{Payload: members["p"]}, nil
+	}
+	return DataBody{Payload: raw, Whole: true}, nil
+}
+
 // dataMessage applies one data message of a subscribed package (SPEC.2 sections 2.3.2 and 2.3.2.1).
 // A message for a package the session does not hold is dropped: the server must not send it.
 func (c *Client) dataMessage(session string, s *session, pkg string, raw json.RawMessage) {
 	if !s.isOpen(pkg) {
 		return
 	}
-	var env struct {
-		F json.RawMessage `json:"f"`
-		P json.RawMessage `json:"p"`
-		Q json.RawMessage `json:"q"`
-	}
-	if err := json.Unmarshal(raw, &env); err != nil {
-		c.fail(session, fmt.Errorf("gnext: %s: %w", pkg, err))
-		return
-	}
-	hasF, hasP := env.F != nil, env.P != nil
-	if hasF == hasP {
-		c.fail(session, fmt.Errorf("gnext: %s: a data message carries exactly one of f and p", pkg))
-		return
-	}
-	var q uint64
-	integrity := env.Q != nil
-	if integrity {
-		var err error
-		if q, err = parseQ(env.Q); err != nil {
-			c.fail(session, fmt.Errorf("gnext: %s: %w", pkg, err))
-			return
-		}
-	}
-	payload := env.P
-	if hasF {
-		payload = env.F
-	}
-	val, err := mergepatch.Decode(payload)
+	body, err := ReadData(raw, c.integrityActive(s))
 	if err != nil {
 		c.fail(session, fmt.Errorf("gnext: %s: %w", pkg, err))
 		return
 	}
+	val, err := mergepatch.Decode(body.Payload)
+	if err != nil {
+		c.fail(session, fmt.Errorf("gnext: %s: %w", pkg, err))
+		return
+	}
+	hasF, integrity, q := body.Whole, body.Integrity, body.Q
 
 	d := s.docs[pkg]
 	if d == nil {

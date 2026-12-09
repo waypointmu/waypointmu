@@ -427,7 +427,7 @@ interactive wpmu that is also a relay is one more port, with its own consent for
 
 | Frame | Direction | Meaning |
 |---|---|---|
-| `gplus.join {session, caps}` | to engine | this display presents the session; caps: classes, widgets, GNext features, max body |
+| `gplus.join {session, caps}` | to engine | this display presents the session; caps: classes, widgets, `GNext` (and `GNext.Integrity`), the parts of the standard it lacks, max body |
 | `gplus.leave {session}` | to engine | |
 | `gplus.send {session, pkg, data}` | to engine | `GNext.Subscribe`, `Unsubscribe`, `Resync`, `Cmd`, `Package.State`, `Support.Report`, `Relay.Listen`; anything else is dropped |
 | `gplus.fetch {session, pkgId, version, manifest, offset}` | to engine | the relay fetches an offered archive; answered `gplus.blob` in chunks |
@@ -435,10 +435,13 @@ interactive wpmu that is also a relay is one more port, with its own consent for
 | `gplus.msg {session, pkg, data}` | to head | the game's GNext and subscribed data messages |
 | `gplus.close {session, reason}` | to head | no GNext session now |
 
-**Several displays with different capabilities.** The game is told the union of classes, widgets
-and features, and the smallest max body, so it offers what any display can draw; each display picks
-its own layout variants. When a join widens the union the relay withdraws and re-adds
-`GNext.Package`, which makes the game send a new welcome (GMCP+ 2.2.3). Subscriptions are the
+**Several displays with different capabilities.** The game is told the union of classes and widgets, only those parts of the standard that every
+display lacks (`unsupported` in `GNext.Core.Client`, ADR 0011), and the smallest max body, so it
+offers what any display can draw; each display picks its own layout variants. When a join widens
+the union the relay sends the `GNext` entry of `Core.Supports` again, which asks the game for a new
+welcome (GMCP+ 2.2.3). Packages of other specifications (`Char.*`, `Room.*`) are never subscribed: a
+display names them in `GNext.Relay.Listen` and the relay lists them in `Core.Supports` (ADR 0009).
+Names under `GNext.Relay.` are never sent to the game, and are ignored if a game sends one (ADR 0007). Subscriptions are the
 union; a package is unsubscribed when no display wants it. Command ids are rewritten and a reply
 goes only to its sender. A package is reported `running` to the game while any display runs it. A
 command made by the player's action is sent from any display; an automatic one only from the
@@ -451,7 +454,7 @@ display as any GMCP does: live ones are heard, replayed ones are not.
 
 **Attach, detach, reattach.** The relay keeps, per game session and only as data: the welcome, the
 offers (with inline chunks, 2 MiB), and the current document of each subscribed package (merge
-patches applied; 1 MiB each, 8 MiB in all), places included (`Player.Place` is a data package). A
+patches applied; 1 MiB each, 8 MiB in all; a document is passed on as the bare message body, and wrapped only when integrity is negotiated), places included (`Player.Place` is a data package). A
 joining display gets `open`, the welcome, offers and chunks; its subscriptions are answered from
 the kept documents at once and passed to the game as well. Events and sounds are not kept. A
 display that leaves, suspends or loses its link drops out of the union. Nothing GNext is announced

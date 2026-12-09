@@ -135,3 +135,34 @@ func TestUnavailableCommandDisablesItsControls(t *testing.T) {
 		}
 	}
 }
+
+// SPEC.3 3.1.5: a command comes only from a control the player can see: one in the model last drawn.
+// A control that is not there (not in the place any more, or never drawn) sends nothing.
+func TestNoCommandFromAControlThePlayerCannotSee(t *testing.T) {
+	_, w, h := newWorld(t, guiCaps, "", fixture())
+	w.SetPlaces(aboard)
+	var button *Node
+	for _, n := range nodes(w.Model()) {
+		if n.Local == "go" {
+			button = n
+		}
+	}
+	if button == nil {
+		t.Fatal("the button is not drawn")
+	}
+	// the player leaves: the screen with the button is no longer drawn
+	w.SetPlaces(nil)
+	if _, ok := nodes(w.Model())[button.ID]; ok {
+		t.Fatal("the button is still drawn with no place")
+	}
+	h.cmds = nil
+	if err := w.Activate(Event{Target: button.ID, Event: "click"}); !errors.Is(err, ErrNoTarget) {
+		t.Fatalf("a control that is not drawn was activated: %v", err)
+	}
+	if err := w.Activate(Event{Target: "main/never-drawn", Event: "click"}); !errors.Is(err, ErrNoTarget) {
+		t.Fatalf("an unknown control: %v", err)
+	}
+	if len(h.cmds) != 0 {
+		t.Fatalf("sent %v", h.cmds)
+	}
+}

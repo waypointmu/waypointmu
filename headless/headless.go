@@ -817,17 +817,7 @@ func (h *Host) show(text string) {
 }
 
 func (h *Host) gmcpIn(name string, data json.RawMessage) error {
-	// a GMCP+ data message may be given as its document alone
-	if h.plus != nil && len(data) > 0 && !strings.HasPrefix(name, "GNext.") {
-		var env map[string]json.RawMessage
-		if json.Unmarshal(data, &env) != nil || env["f"] == nil && env["p"] == nil {
-			if b, err := json.Marshal(map[string]json.RawMessage{"f": data}); err == nil {
-				if name == gnext.PlacePkg || h.subscribed(name) {
-					data = b
-				}
-			}
-		}
-	}
+	// a data message is its document (or {"p":...}, a patch) as the game sends it (SPEC.2 2.3.2)
 	p := name
 	if len(data) > 0 {
 		p += " " + string(data)

@@ -163,11 +163,25 @@ func (s *Server) gplusJoin(r *Head, p wire.Peer, session string, caps mux.Caps) 
 	}
 }
 
-func (r *Head) gplusName(session string) (string, bool) {
+// gplusName is the mux session of a session this head joined, as the engine names it now. A world
+// renamed while a display is attached is a new mux name for the same SWP session, so the name is
+// resolved from the session id at each use and the one held is refreshed; a name held from the join
+// would send every later message to a session the mux no longer knows. On the loop.
+func (s *Server) gplusName(r *Head, session string) (string, bool) {
 	r.mu.Lock()
-	defer r.mu.Unlock()
-	n, ok := r.g.names[session]
-	return n, ok
+	held, joined := r.g.names[session]
+	r.mu.Unlock()
+	if !joined {
+		return "", false
+	}
+	name, ok := s.GPlus.Session(r.p, session)
+	if !ok || name == held {
+		return held, true // not resolvable now (the connection ended): the join's name, for a leave
+	}
+	r.mu.Lock()
+	r.g.names[session] = name
+	r.mu.Unlock()
+	return name, true
 }
 
 // handleGPlus serves gplus.* frames from p (on p's reader goroutine).
@@ -204,7 +218,7 @@ func (s *Server) handleGPlus(r *Head, p wire.Peer, t, reqID string, raw []byte) 
 		s.Post(func() { s.gplusJoin(r, p, m.Session, caps) })
 	case TGPlusLeave:
 		s.Post(func() {
-			if name, ok := r.gplusName(m.Session); ok {
+			if name, ok := s.gplusName(r, m.Session); ok {
 				r.mu.Lock()
 				delete(r.g.names, m.Session)
 				delete(r.g.joins, m.Session)
@@ -214,7 +228,7 @@ func (s *Server) handleGPlus(r *Head, p wire.Peer, t, reqID string, raw []byte) 
 		})
 	case TGPlusSend:
 		s.Post(func() {
-			if name, ok := r.gplusName(m.Session); ok {
+			if name, ok := s.gplusName(r, m.Session); ok {
 				_ = s.GPlus.Mux.Send(name, string(r.id), m.Pkg, m.Data) // refusals and drops are the mux's
 			}
 		})
@@ -230,7 +244,7 @@ func (s *Server) gplusFetch(r *Head, reqID string, m GPlusFetchMsg) {
 		r.p.Send(b)
 	}
 	fail := func(err error) { reply(GPlusBlobMsg{Err: err.Error()}) }
-	name, ok := r.gplusName(m.Session)
+	name, ok := s.gplusName(r, m.Session)
 	if !ok {
 		fail(errors.New("this display has not joined the session"))
 		return

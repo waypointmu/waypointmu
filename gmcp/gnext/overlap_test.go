@@ -23,9 +23,9 @@ func TestNestedPackagesAreBothSubscribed(t *testing.T) {
 	}
 	r.one("GNext.Subscribe ")
 	r.subscribed(`{"pkg":"Space.Power","ok":true},{"pkg":"Space.Power.Group","ok":true}`)
-	r.feed(`Space.Power {"f":{"n":1}}`)
-	r.feed(`Space.Power.Group {"f":{"n":2}}`)
-	r.feed(`Space.Power.Other {"f":{}}`) // not subscribed
+	r.feed(`Space.Power {"n":1}`)
+	r.feed(`Space.Power.Group {"n":2}`)
+	r.feed(`Space.Power.Other {}`) // not subscribed
 	if got["Space.Power"] != 1 || got["Space.Power.Group"] != 1 || len(r.errs) != 0 {
 		t.Fatal(got, r.errs)
 	}
@@ -34,7 +34,7 @@ func TestNestedPackagesAreBothSubscribed(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.subscribed(`{"pkg":"Space.Power.Group","ok":true}`)
-	r.feed(`Space.Power.Group {"f":{"n":3}}`)
+	r.feed(`Space.Power.Group {"n":3}`)
 	if got["Space.Power.Group"] != 2 {
 		t.Fatal(got)
 	}
@@ -47,7 +47,7 @@ func TestNestedPackagesAreBothSubscribed(t *testing.T) {
 func TestRestoreLeavesOutOnlyWhatCannotBeClaimed(t *testing.T) {
 	r := newRig(t, Options{})
 	r.welcome(welcomeBody)
-	if err := r.c.Subscribe("s1", SubReq{Pkg: "Char.Vitals"}, SubReq{Pkg: "Cobra.Screen"}); err != nil {
+	if err := r.c.Subscribe("s1", SubReq{Pkg: "Space.Shields"}, SubReq{Pkg: "Cobra.Screen"}); err != nil {
 		t.Fatal(err)
 	}
 	r.c.Reset("s1")
@@ -58,7 +58,7 @@ func TestRestoreLeavesOutOnlyWhatCannotBeClaimed(t *testing.T) {
 	}
 	defer release()
 	r.welcome(welcomeBody)
-	if got := r.one("GNext.Subscribe "); !strings.Contains(got, "Char.Vitals") || strings.Contains(got, "Cobra") || len(r.errs) != 1 {
+	if got := r.one("GNext.Subscribe "); !strings.Contains(got, "Space.Shields") || strings.Contains(got, "Cobra") || len(r.errs) != 1 {
 		t.Fatal(got, r.errs)
 	}
 }

@@ -201,8 +201,7 @@ func (r *rig) feed(t *testing.T, name string, v any) {
 
 func (r *rig) welcome(t *testing.T, offers []any) {
 	t.Helper()
-	r.feed(t, "GNext.Core.Welcome", map[string]any{"edition": 1, "limits": map[string]any{}, "packages": offers,
-		"commands": []any{map[string]any{"name": "hud.go", "mutating": true, "text": "go {hp}"}}})
+	r.feed(t, "GNext.Core.Welcome", map[string]any{"edition": 1, "limits": map[string]any{}, "packages": offers})
 }
 
 func deliver(t *testing.T, r *rig, archive []byte, sha string) {
@@ -255,11 +254,14 @@ func TestOfferRunAndDraw(t *testing.T) {
 		}
 	}
 	subs := strings.Join(r.game.got("GNext.Subscribe"), " ")
-	if !strings.Contains(subs, "Player.Place") || !strings.Contains(subs, "Char.Vitals") {
-		t.Fatal(subs)
+	if strings.Contains(subs, "Player.Place") || strings.Contains(subs, "Char.Vitals") {
+		t.Fatal("Player.Place is pushed and Char.Vitals is another specification's: neither is subscribed:", subs)
 	}
-	r.feed(t, "Player.Place", map[string]any{"f": map[string]any{"places": []any{map[string]any{"kind": "room", "id": "bar"}}}})
-	r.feed(t, "Char.Vitals", map[string]any{"f": map[string]any{"hp": 40}})
+	if add := strings.Join(r.game.got("Core.Supports.Add"), " "); !strings.Contains(add, `"Char.Vitals 1"`) {
+		t.Fatal("the package the layout reads is not asked for with Core.Supports:", r.game.sent)
+	}
+	r.feed(t, "Player.Place", map[string]any{"places": []any{map[string]any{"kind": "room", "id": "bar"}}})
+	r.feed(t, "Char.Vitals", map[string]any{"hp": 40}) // an ordinary package: the whole document, as plain GMCP
 	w, _ := r.client.World("s1")
 	m := w.Model()
 	if m.Presentation != gplus.Immersive || m.Textport.Supplied {
@@ -284,7 +286,7 @@ func TestOfferRunAndDraw(t *testing.T) {
 		t.Fatal(err)
 	}
 	cmd := r.game.got("GNext.Cmd")
-	if len(cmd) != 1 || !strings.Contains(cmd[0], `"cmd":"hud.go"`) || !strings.Contains(cmd[0], `"hp":40`) || !slices.Contains(r.shown, "> go 40") {
+	if len(cmd) != 1 || !strings.Contains(cmd[0], `"cmd":"hud.go"`) || !strings.Contains(cmd[0], `"hp":40`) || slices.Contains(r.shown, "> go 40") {
 		t.Fatal(cmd, r.shown)
 	}
 	// installed already: a new connection runs it without asking and without chunks
@@ -458,5 +460,14 @@ func TestListenWithdrawn(t *testing.T) {
 	w.RemovePackage("game/hud")
 	if gone := strings.Join(g.got("Core.Supports.Remove"), " "); !strings.Contains(gone, `"Space.Event"`) {
 		t.Fatal("not withdrawn:", g.sent)
+	}
+}
+
+// ADR 0017: Player.Place is pushed by the server, so the client never subscribes to it.
+func TestPlacesAreNeverSubscribed(t *testing.T) {
+	r := newRig(t, true, perm.PushAsk)
+	r.feed(t, "GNext.Core.Welcome", map[string]any{"edition": 1, "limits": map[string]any{}})
+	if got := r.game.got("GNext.Subscribe"); len(got) != 0 {
+		t.Fatalf("subscribed: %v", got)
 	}
 }

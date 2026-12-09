@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 )
 
 // Welcome is the parsed GNext.Core.Welcome (SPEC.2 section 2.2.2). Optional fields are zero or nil
@@ -15,10 +16,11 @@ type Welcome struct {
 	Edition  int            `json:"edition"`
 	Server   *ServerInfo    `json:"server,omitempty"`
 	Features map[string]int `json:"features,omitempty"`
-	Limits   Limits         `json:"limits"`
-	Commands []Command      `json:"commands,omitempty"`
-	Packages []PackageOffer `json:"packages,omitempty"`
-	Assets   *Assets        `json:"assets,omitempty"`
+	// Unsupported names the parts of the standard the server lacks (SPEC.2 section 2.2.1).
+	Unsupported []string       `json:"unsupported,omitempty"`
+	Limits      Limits         `json:"limits"`
+	Packages    []PackageOffer `json:"packages,omitempty"`
+	Assets      *Assets        `json:"assets,omitempty"`
 }
 
 // ServerInfo is the informative server name and version.
@@ -32,26 +34,6 @@ type Limits struct {
 	MaxBody    *int `json:"max_body,omitempty"`      // bytes in one body the client may send
 	MaxSubs    *int `json:"max_subs,omitempty"`      // active subscriptions
 	MaxCmdPerS *int `json:"max_cmd_per_s,omitempty"` // commands per second
-}
-
-// Command is one entry of the command catalogue (SPEC.2 section 2.4.2).
-type Command struct {
-	Name     string             `json:"name"`
-	Args     map[string]ArgSpec `json:"args,omitempty"`
-	Mutating bool               `json:"mutating,omitempty"`
-	Text     string             `json:"text,omitempty"`
-	RatePerS float64            `json:"rate_per_s,omitempty"`
-}
-
-// ArgSpec describes one argument of a command.
-type ArgSpec struct {
-	Type     string   `json:"type"`
-	Min      *float64 `json:"min,omitempty"`
-	Max      *float64 `json:"max,omitempty"`
-	MaxLen   *int     `json:"maxlen,omitempty"`
-	Values   []string `json:"values,omitempty"`
-	Pattern  string   `json:"pattern,omitempty"`
-	Required bool     `json:"required,omitempty"`
 }
 
 // PackageOffer is a package the client may offer to install (SPEC.3 section 3.3.9).
@@ -126,10 +108,12 @@ func (c *Client) onWelcome(session string, s *session, data json.RawMessage) {
 			h.fn(w)
 		}
 	}()
-	if fresh && len(s.wanted) > 0 {
+	if fresh && len(s.wanted) > len(s.ordinary) && !c.ServerLacks(session, PartSubscribe) {
 		reqs := make([]SubReq, 0, len(s.wanted))
 		for _, k := range sortedKeys(s.wanted) {
-			reqs = append(reqs, s.wanted[k])
+			if !Ordinary(k) { // those are held in Core.Supports, not asked again
+				reqs = append(reqs, s.wanted[k])
+			}
 		}
 		if err := c.subscribe(session, s, reqs); err != nil {
 			// one at a time, so that what cannot be had does not keep back the rest
@@ -142,10 +126,113 @@ func (c *Client) onWelcome(session string, s *session, data json.RawMessage) {
 	}
 }
 
-// sendClient sends GNext.Core.Client: the classes and widgets the client can draw, and max_body when
-// it differs from the default (SPEC.2 section 2.2.2).
+// The parts of the standard that a side may name in "unsupported" (SPEC.2 section 2.2.1).
+const (
+	PartSubscribe = "GNext.Subscribe"
+	PartCmd       = "GNext.Cmd"
+	PartLayout    = "GNext.Layout"
+	PartPackage   = "GNext.Package"
+	PartUpload    = "GNext.Package.Upload"
+	PartFrame     = "GNext.Frame"
+	PartSound     = "GNext.Sound"
+)
+
+// isCore reports whether a part is core: every GMCP+ client supports it and it is never named in "unsupported".
+func isCore(part string) bool { return part == PartLayout || part == PartPackage }
+
+// Parts lists the names of the parts, in the order of SPEC.2 section 2.2.1.
+var Parts = []string{PartSubscribe, PartCmd, PartLayout, PartPackage, PartUpload, PartFrame, PartSound}
+
+// PartOf is the part a GNext message belongs to ("" when it belongs to none): the longest part name
+// that is the message name or a prefix of it, so GNext.Package.Upload.Slot is of GNext.Package.Upload.
+func PartOf(msg string) string {
+	best := ""
+	for _, p := range Parts {
+		if len(p) > len(best) && (strings.EqualFold(msg, p) || len(msg) > len(p) && strings.EqualFold(msg[:len(p)+1], p+".")) {
+			best = p
+		}
+	}
+	return best
+}
+
+// UnsupportedParts is the parts of the standard the options do not provide, in the order of SPEC.2
+// section 2.2.1: what a client names in GNext.Core.Client.
+func (o Options) UnsupportedParts() []string {
+	have := map[string]bool{
+		PartSubscribe: true, PartCmd: true,
+		PartUpload: o.Upload,
+		PartFrame:  o.Frames, PartSound: o.Sound,
+	}
+	var out []string
+	for _, p := range Parts {
+		if !isCore(p) && !have[p] {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// Unsupported is the parts this client names in GNext.Core.Client: those its options do not
+// provide, and those it has switched off or on for the session (SetPart).
+func (c *Client) Unsupported(session string) []string {
+	var over map[string]bool
+	if s := c.sess[session]; s != nil {
+		over = s.parts
+	}
+	var out []string
+	for _, p := range Parts {
+		if isCore(p) {
+			continue
+		}
+		on, set := over[p]
+		if !set {
+			on = !slices.Contains(c.o.UnsupportedParts(), p)
+		}
+		if !on {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// SetPart says that a part of the standard is, or is no longer, supported on a session, as when
+// the player turns the terminal bell on: it is a change of the client's unsupported parts, so
+// GNext.Core.Client is sent again when the session has a welcome (SPEC.2 section 2.2.3).
+func (c *Client) SetPart(session, part string, supported bool) error {
+	if isCore(part) {
+		return nil // GNext.Layout and GNext.Package are core: never named unsupported (ADR 0017)
+	}
+	s := c.get(session)
+	if s.parts == nil {
+		s.parts = map[string]bool{}
+	}
+	before := slices.Clone(c.Unsupported(session))
+	s.parts[part] = supported
+	if s.release == nil || s.welcome == nil || slices.Equal(before, c.Unsupported(session)) {
+		return nil
+	}
+	return c.sendClient(session, s)
+}
+
+// Lacks reports whether the welcome names a part as unsupported.
+func (w Welcome) Lacks(part string) bool {
+	return slices.ContainsFunc(w.Unsupported, func(n string) bool { return strings.EqualFold(n, part) })
+}
+
+// ServerLacks reports whether the server named a part as unsupported in its welcome. Until a
+// welcome has arrived the server is taken to have every part.
+func (c *Client) ServerLacks(session, part string) bool {
+	s := c.sess[session]
+	return s != nil && s.welcome != nil && s.welcome.Lacks(part)
+}
+
+// sendClient sends GNext.Core.Client: the classes and widgets the client can draw, max_body when
+// it differs from the default, and the parts it lacks (SPEC.2 section 2.2.2).
 func (c *Client) sendClient(session string, s *session) error {
 	body := map[string]any{"classes": c.o.Classes}
+	if u := c.Unsupported(session); len(u) > 0 {
+		body["unsupported"] = u
+	}
 	if len(c.o.Widgets) > 0 {
 		body["widgets"] = c.o.Widgets
 	}

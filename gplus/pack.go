@@ -41,8 +41,9 @@ type pack struct {
 	fonts map[string]string
 	// links are the ids it is linked to (link.go), as the host last said
 	links     []string
-	unchecked bool // the install-time check waits for a dependency
-	unlinked  bool // it was a look package: its code runs again as an ordinary one
+	reads     []string // the part of links that is read-only: data, definitions and tokens only
+	unchecked bool     // the install-time check waits for a dependency
+	unlinked  bool     // it was a look package: its code runs again as an ordinary one
 }
 
 // hasCells reports whether a drawing of the package has character art.

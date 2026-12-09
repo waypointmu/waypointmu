@@ -102,7 +102,7 @@ function start(api) { api.publish("Mine", { n: 1 }); }`,
 			mu.Lock()
 			defer mu.Unlock()
 			text := strings.Join(reports, "\n")
-			for _, want := range []string{"GNext.Subscribe", `"cmd":"hud.go"`, `"reason":"missing_function"`} {
+			for _, want := range []string{`"cmd":"hud.go"`, `"reason":"missing_function"`} {
 				if !strings.Contains(text, want) {
 					t.Error("no", want, text)
 				}

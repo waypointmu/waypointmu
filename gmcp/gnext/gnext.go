@@ -39,8 +39,8 @@ const (
 	DefaultMaxBody    = 16384 // the body size when none is announced (SPEC.2 section 2.1.2)
 	MinRateMS         = 100   // rate_ms bounds (SPEC.2 section 2.3.1)
 	MaxRateMS         = 60000
-	ResyncInterval    = time.Second // one resync per package per second (SPEC.2 section 2.3.2)
-	DefaultCmdTimeout = 10 * time.Second
+	ResyncInterval    = time.Second      // one resync per package per second (SPEC.2 section 2.3.2)
+	DefaultCmdTimeout = 30 * time.Second // SPEC.2 section 2.4.1: the default when "timeout" is omitted
 
 	maxSafeInt = 1<<53 - 1 // q must stay below 2^53 (SPEC.2 section 2.3.2.1)
 	maxEpoch   = 1<<21 - 1 // epoch must be below 2^21
@@ -73,17 +73,18 @@ const (
 
 // Errors that are not protocol codes.
 var (
-	ErrNotAttached  = errors.New("gnext: session is not attached")
-	ErrNotWelcomed  = errors.New("gnext: no GNext.Core.Welcome on this session yet")
-	ErrBadPackage   = errors.New("gnext: bad package name")
-	ErrBadRate      = errors.New("gnext: rate_ms must be from 100 to 60000")
-	ErrBadArgs      = errors.New("gnext: subscription args are not valid JSON")
-	ErrNeedsLayout  = errors.New("gnext: Player.Place needs GNext.Layout, which this client did not advertise")
-	ErrTooLarge     = errors.New("gnext: body is larger than the server's max_body")
-	ErrBadClass     = errors.New("gnext: unknown presentation class")
-	ErrBadTextMode  = errors.New("gnext: text must be auto or none")
-	ErrTimeout      = errors.New("gnext: no reply to the command before the timeout")
-	ErrSessionReset = errors.New("gnext: the session ended before the reply")
+	ErrNotAttached     = errors.New("gnext: session is not attached")
+	ErrNotWelcomed     = errors.New("gnext: no GNext.Core.Welcome on this session yet")
+	ErrBadPackage      = errors.New("gnext: bad package name")
+	ErrBadRate         = errors.New("gnext: rate_ms must be from 100 to 60000")
+	ErrBadArgs         = errors.New("gnext: subscription args are not valid JSON")
+	ErrNotSubscribable = errors.New("gnext: Player.Place is pushed by the server and cannot be subscribed to")
+	ErrArgsTooBig      = errors.New("gnext: the command args are over 4096 bytes")
+	ErrTooLarge        = errors.New("gnext: body is larger than the server's max_body")
+	ErrBadClass        = errors.New("gnext: unknown presentation class")
+	ErrServerLacks     = errors.New("gnext: the server named this part of the standard unsupported")
+	ErrTimeout         = errors.New("gnext: no reply to the command before the timeout")
+	ErrSessionReset    = errors.New("gnext: the session ended before the reply")
 )
 
 // Options configure a Client.
@@ -92,9 +93,12 @@ type Options struct {
 	Classes    []string   // presentation classes sent in GNext.Core.Client (default ["text"])
 	Widgets    []string   // optional widgets the client implements (core widgets are never listed)
 	MaxBody    int        // announced in GNext.Core.Client when not the default; 0 means the default
-	Layout     bool       // advertise GNext.Layout 1; Player.Place needs it (SPEC.2 section 2.3.5 rule 6)
+	Layout     bool       // retained for callers; GNext.Layout is a core part and is never named unsupported (ADR 0017)
 	Integrity  bool       // advertise GNext.Integrity 1 (SPEC.2 section 2.3.2.1)
-	Packages   bool       // advertise GNext.Package 1: the client takes the game's packages
+	Packages   bool       // retained for callers; GNext.Package is a core part and is never named unsupported (ADR 0017)
+	Upload     bool       // the client has GNext.Package.Upload
+	Frames     bool       // the client has GNext.Frame (windows)
+	Sound      bool       // the client has GNext.Sound
 	CmdTimeout time.Duration
 	// Show receives the "notice" words of an event of a welcomed session, which a client may show
 	// (SPEC.2 section 2.3.4).
@@ -216,6 +220,9 @@ func (c *Client) Send(session, name string, v any) error {
 	if s.welcome == nil {
 		return ErrNotWelcomed
 	}
+	if part := PartOf(name); part != "" && c.ServerLacks(session, part) {
+		return fmt.Errorf("%w: %s", ErrServerLacks, part)
+	}
 	return c.sendJSON(session, s, name, v)
 }
 
@@ -258,7 +265,11 @@ type session struct {
 	data    map[string][]hook[any] // by package
 	subFns  []hook[[]SubEntry]
 
-	listening []string // the listened names held in Core.Supports, or last told to a relay
+	parts     map[string]bool   // parts switched on or off for this session (SetPart)
+	listening []string          // what SetListen was given: the names the running packages listen for
+	told      []string          // the names held in Core.Supports, or last told to a relay: listening and the ordinary packages
+	relayed   bool              // the session's Core.Supports is a relay's (SetListen)
+	ordinary  map[string]string // the ordinary packages read on this session, by lower case name
 
 	welcomeFns []hook[Welcome]
 	silentFns  []hook[struct{}]
@@ -291,15 +302,11 @@ func (c *Client) Attach(session string) error {
 			return fmt.Errorf("%w: %q", ErrBadClass, cl)
 		}
 	}
-	feats := []string{Marker + " " + strconv.Itoa(Revision), "GNext.Cmd 1", "GNext.Subscribe 1"}
-	if c.o.Layout {
-		feats = append(feats, "GNext.Layout 1")
-	}
+	// GNext means the whole standard; the parts a client lacks are named in GNext.Core.Client
+	// (SPEC.2 section 2.2.1). Integrity is the one optional feature listed.
+	feats := []string{Marker + " " + strconv.Itoa(Revision)}
 	if c.o.Integrity {
 		feats = append(feats, "GNext.Integrity 1")
-	}
-	if c.o.Packages {
-		feats = append(feats, "GNext.Package 1")
 	}
 	if err := c.g.AddSupportsAs(session, owner, feats...); err != nil {
 		return err
@@ -310,6 +317,12 @@ func (c *Client) Attach(session string) error {
 		return err
 	}
 	s.features, s.release = feats, rel
+	// Player.Place is pushed, never subscribed: its messages are routed from the start (SPEC.2 section 2.3.5)
+	if err := c.claim(session, s, PlacePkg); err != nil {
+		rel()
+		s.release = nil
+		return err
+	}
 	return nil
 }
 
@@ -321,10 +334,13 @@ func (c *Client) Detach(session string) {
 		return
 	}
 	c.Reset(session)
+	s.unclaim(PlacePkg)
 	if s.release != nil {
 		s.release()
 		_ = c.g.RemoveSupportsAs(session, owner, s.features...)
 	}
+	clear(s.ordinary)
+	_ = c.syncListen(session, s)
 	delete(c.sess, session)
 }
 
@@ -337,6 +353,7 @@ func (c *Client) Suspend(session string) {
 		return
 	}
 	c.Reset(session)
+	s.unclaim(PlacePkg)
 	s.release()
 	s.release = nil
 	_ = c.g.RemoveSupportsAs(session, owner, s.features...)
@@ -359,6 +376,9 @@ func (c *Client) Reset(session string) {
 	}
 	for pkg := range s.claims {
 		s.unclaim(pkg)
+	}
+	if s.release != nil {
+		_ = c.claim(session, s, PlacePkg)
 	}
 	s.cmds = map[uint32]*pendingCmd{}
 	s.welcome = nil
@@ -426,14 +446,15 @@ func (c *Client) get(name string) *session {
 	s := c.sess[name]
 	if s == nil {
 		s = &session{
-			name:    name,
-			active:  map[string]SubEntry{},
-			pending: map[string]bool{},
-			wanted:  map[string]SubReq{},
-			claims:  map[string]func(){},
-			docs:    map[string]*doc{},
-			data:    map[string][]hook[any]{},
-			cmds:    map[uint32]*pendingCmd{},
+			name:     name,
+			active:   map[string]SubEntry{},
+			pending:  map[string]bool{},
+			wanted:   map[string]SubReq{},
+			ordinary: map[string]string{},
+			claims:   map[string]func(){},
+			docs:     map[string]*doc{},
+			data:     map[string][]hook[any]{},
+			cmds:     map[uint32]*pendingCmd{},
 		}
 		c.sess[name] = s
 	}

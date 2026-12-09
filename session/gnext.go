@@ -12,7 +12,9 @@ import (
 // GNext is the GNext client of a Manager: a *gnext.Client that also records what the client asks
 // for, per world. A connection drop ends the session and with it its GNext state, but the wanted
 // set outlives it: the next session of the world restores it after its Welcome (SPEC.2 section
-// 2.3.1 rule 4 says the client restores its own state). The server's refusals (ok:false in
+// 2.3.1 rule 3: a new session starts with an empty set, and the client asks again). Packages of other
+// specifications are asked for with Core.Supports, and are wanted and restored the same way
+// (ADR 0009). The server's refusals (ok:false in
 // GNext.Subscribed) remove a package from the set, so it is never restored.
 type GNext struct {
 	*gnext.Client

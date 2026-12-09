@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/waypointmu/gmcpkg"
@@ -16,7 +17,7 @@ import (
 	"github.com/waypointmu/waypointmu/swp/wire"
 )
 
-var testCaps = mux.Caps{Classes: []string{"cell"}, Features: []string{"GNext 1", "GNext.Package 1"}}
+var testCaps = mux.Caps{Classes: []string{"cell"}, Features: []string{"GNext 1"}}
 
 func gplusOf(r *recorder) []string {
 	var out []string
@@ -164,4 +165,48 @@ func TestGPlusNeedsOperatorAndANewRelay(t *testing.T) {
 	if joined || len(game()) != 0 || len(oldGame()) != 0 || len(gplusOf(rec2)) != 0 {
 		t.Fatal(joined, game(), oldGame())
 	}
+}
+
+// A world renamed while a display is attached: the mux session is renamed, and what the display
+// sends afterwards (a GNext.Cmd from its screens) must reach the game under the new name.
+func TestGPlusDisplayKeepsWorkingAfterTheWorldIsRenamed(t *testing.T) {
+	r, m, game := gplusRig(t)
+	var cur atomic.Value
+	cur.Store("w")
+	r.e.srv.GPlus = &GPlusHost{Mux: m, Session: func(_ wire.Peer, id string) (string, bool) { return cur.Load().(string), id == "live" }}
+	rec := &recorder{}
+	l := r.link(t, rec, "operator", nil)
+	if err := l.Connect(ctx5(t)); err != nil {
+		t.Fatal(err)
+	}
+	l.GPlusJoin("live", testCaps)
+	eventually(t, "open", func() bool { return len(gplusOf(rec)) > 0 })
+	r.e.on(func() {
+		m.FromGame("w", "GNext.Core.Welcome", []byte(`{"edition":1,"limits":{}}`))
+	})
+	eventually(t, "the welcome", func() bool { return slices.Contains(gplusOf(rec), "GNext.Core.Welcome") })
+	if err := l.GPlusSend("live", "GNext.Cmd", []byte(`{"id":1,"cmd":"a.b"}`)); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the command before the rename", func() bool { return slices.Contains(game(), "GNext.Cmd") })
+
+	// the engine renames the world: its mux session and what the SWP session resolves to
+	r.e.on(func() {
+		m.Rename("w", "w2")
+		cur.Store("w2")
+	})
+	before := len(slices.DeleteFunc(game(), func(s string) bool { return s != "GNext.Cmd" }))
+	if err := l.GPlusSend("live", "GNext.Cmd", []byte(`{"id":2,"cmd":"a.b"}`)); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the command after the rename", func() bool {
+		return len(slices.DeleteFunc(game(), func(s string) bool { return s != "GNext.Cmd" })) == before+1
+	})
+	// and leaving still ends the port on the renamed session
+	l.GPlusLeave("live")
+	eventually(t, "the leave", func() bool {
+		var left bool
+		r.e.on(func() { left = !m.Remote("w2") })
+		return left
+	})
 }

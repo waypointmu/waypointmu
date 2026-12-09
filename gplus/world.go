@@ -967,6 +967,14 @@ func (w *World) run(tg *target, sc scope, a gmcpplus.Action, e *Event) {
 			w.e.host.Command(w.session, tg.pkg.id, a.Cmd, m)
 		}
 	}
+	if a.Send != "" && a.Event != "" && w.e.host != nil {
+		// literal text, one line; only on an event the player caused, which is what runs actions
+		if gmcpplus.BadSend(a.Send) != "" {
+			w.code(tg.pkg.id, "LIMIT_EXCEEDED", "on.send")
+		} else if ls, ok := w.e.host.(LineSender); ok {
+			ls.SendLine(w.session, tg.pkg.id, a.Send)
+		}
+	}
 	if a.Set != "" {
 		name, key, has := strings.Cut(a.Set, ":")
 		if !has {
