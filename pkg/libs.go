@@ -23,7 +23,7 @@ import (
 
 // Libraries live outside the binaries (ruling R6): files installed next to the binary
 // (Bundled directories) or fetched as .mudcpk releases from the configured repository
-// (std.go), checked and kept in the standard's store, copied to <Home>/libs/<id>/<version>/
+// (std.go), checked and kept in the standard's store, copied to <Home>/lib/<id>/<version>/
 // and recorded in <Home>/libs.lock. The clients use that copy (they add a local.tf beside
 // tf-lib, which the store must not hold). A copy an earlier client installed there stays in
 // the lock and in use until a newer one replaces it. This type does file and network I/O: call it off the engine loop (a worker or the
@@ -136,8 +136,52 @@ var ErrNoRepository = errors.New("no library repository is configured (" + Repos
 
 func (l *Libs) lockPath() string { return filepath.Join(l.Home, "libs.lock") }
 
-// Lock reads libs.lock (empty if absent).
+// migrate moves libraries from <Home>/libs, their folder before it was <Home>/lib. What cannot be
+// moved stays where it is and keeps working: libs.lock names each library's folder.
+func (l *Libs) migrate() {
+	old, cur := filepath.Join(l.Home, "libs"), filepath.Join(l.Home, "lib")
+	ids, err := os.ReadDir(old)
+	if l.Home == "" || err != nil {
+		return
+	}
+	moved := map[string]string{} // old version folder -> new
+	for _, id := range ids {
+		versions, err := os.ReadDir(filepath.Join(old, id.Name()))
+		if err != nil || os.MkdirAll(filepath.Join(cur, id.Name()), 0o755) != nil {
+			continue
+		}
+		for _, v := range versions {
+			from, to := filepath.Join(old, id.Name(), v.Name()), filepath.Join(cur, id.Name(), v.Name())
+			if _, err := os.Lstat(to); errors.Is(err, fs.ErrNotExist) && os.Rename(from, to) == nil {
+				moved[from] = to
+			}
+		}
+		_ = os.Remove(filepath.Join(old, id.Name())) // only when empty
+	}
+	_ = os.Remove(old)
+	if len(moved) == 0 {
+		return
+	}
+	lf, err := l.readLock()
+	if err != nil {
+		return
+	}
+	for id, e := range lf.Libs {
+		if to, ok := moved[filepath.Clean(e.Dir)]; ok {
+			e.Dir = to
+			lf.Libs[id] = e
+		}
+	}
+	_ = l.saveLock(lf)
+}
+
+// Lock reads libs.lock (empty if absent), moving libraries from their old folder first.
 func (l *Libs) Lock() (LockFile, error) {
+	l.migrate()
+	return l.readLock()
+}
+
+func (l *Libs) readLock() (LockFile, error) {
 	lf := LockFile{Schema: 1, Libs: map[string]LockEntry{}}
 	b, err := os.ReadFile(l.lockPath())
 	if errors.Is(err, fs.ErrNotExist) {
@@ -394,7 +438,7 @@ func (l *Libs) Install(ctx context.Context, m Missing) (Found, error) {
 		if !loaded.RunsCode {
 			return Found{}, fmt.Errorf("%s may not run: %s", name, loaded.Why)
 		}
-		dir := filepath.Join(l.Home, "libs", name, loaded.Record.Version)
+		dir := filepath.Join(l.Home, "lib", name, loaded.Record.Version)
 		files, err := copyLibrary(loaded, dir)
 		if err != nil {
 			return Found{}, fmt.Errorf("%s: %w", name, err)
