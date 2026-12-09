@@ -12,6 +12,12 @@ package js
 //	wpmu.screen.show(id)        -> Promise           bring it to the front (asks ui:screen once)
 //	wpmu.screen.post(id, data)                       send JSON to the page
 //	wpmu.screen.unregister(id)
+//
+// A client-level extension (one realm for the whole client, world "") offers a screen that
+// belongs to no world: the page addresses worlds explicitly. Its callbacks get the world as a
+// second argument, open(arg, world) and message(data, world), and show(id, world) and
+// post(id, data, world) name the world they are for (none: the client). A world's package
+// never names a world: its own is implied.
 
 import (
 	"encoding/json"
@@ -36,6 +42,8 @@ const (
 
 // Screen is a screen as a package offers it to the front end.
 type Screen struct {
+	// World is the world the screen belongs to; "" is a client-level screen, offered by a
+	// client-level extension, that every world of its Families may use.
 	World, Package string
 	ID, Title      string
 	// Command is the slash command the player may open it with ("" none), without the slash.
@@ -47,9 +55,14 @@ type Screen struct {
 	Page string
 	// Open is the player asking for it (the command, a menu item, a key), with what was typed after.
 	Open func(arg string)
+	// OpenIn is Open for a client-level screen: in which world the player asked.
+	OpenIn func(world, arg string)
 	// Message is JSON from the page. It reaches the script only where the player allows ui:screen
 	// (asked on the first one, so one page can serve several worlds).
 	Message func(data string)
+	// MessageFrom is Message for a client-level screen: the world whose tab the page was in
+	// when it spoke. The front end names it from the frame, never from the message.
+	MessageFrom func(world, data string)
 }
 
 // ScreenHost is a front end that can show a package's page (Options.Screens). All calls are on the
@@ -65,8 +78,10 @@ type realmScreen struct {
 	withdraw func()
 	// allowed: the player allows ui:screen here, so messages and posts pass
 	allowed bool
-	waiting []string // messages held while the player is asked
+	waiting []heldScreenMessage // messages held while the player is asked
 }
+
+type heldScreenMessage struct{ world, data string }
 
 // maxScreenWaiting bounds the messages held while the player is asked.
 const maxScreenWaiting = 32
@@ -84,8 +99,8 @@ var (
 var screenAPI = []APIEntry{
 	{"screen.available", Sync, nil},
 	{"screen.register", Sync, []string{"spec"}},
-	{"screen.show", Async, []string{"id"}},
-	{"screen.post", Sync, []string{"id", "data"}},
+	{"screen.show", Async, []string{"id", "world"}},
+	{"screen.post", Sync, []string{"id", "data", "world"}},
 	{"screen.unregister", Sync, []string{"id"}},
 }
 
@@ -97,10 +112,37 @@ func (r *Realm) screenHost() (ScreenHost, error) {
 	if r.std == nil || !r.std.Screens {
 		return nil, errScreenTrust
 	}
-	if r.rt.world == "" {
+	if r.rt.world == "" && !r.clientLevel() {
 		return nil, errors.New("a screen belongs to a world")
 	}
 	return r.rt.rs.o.Screens, nil
+}
+
+// clientLevel reports whether the realm is a client-level extension's: the one realm of a package
+// that runs once for the whole client (world ""), not one of a world.
+func (r *Realm) clientLevel() bool {
+	return r.rt.world == "" && r.owner.Kind == perm.Extension && r.std != nil && r.std.ClientWide
+}
+
+// maxWorldName bounds a world named by a client-level extension.
+const maxWorldName = 256
+
+// screenWorld is the world a call of a screen is for: a world's package always its own; a
+// client-level extension the one named in a[i] (none: "", the client).
+func (r *Realm) screenWorld(a args, i int) (string, error) {
+	if !r.clientLevel() {
+		return r.rt.world, nil
+	}
+	w := ""
+	if len(a) > i && string(a[i]) != "null" {
+		if json.Unmarshal(a[i], &w) != nil {
+			return "", errors.New("world: a world name")
+		}
+	}
+	if len(w) > maxWorldName || strings.ContainsFunc(w, unicode.IsControl) {
+		return "", errors.New("world: not a world name")
+	}
+	return w, nil
 }
 
 func (r *Realm) screenDecision() perm.Decision {
@@ -164,41 +206,18 @@ func (r *Realm) screenRegister(a args) (any, error) {
 	}
 	st := &realmScreen{}
 	id, openCB, msgCB := spec.ID, spec.Open.CB, spec.Message.CB
+	openIn := func(world, arg string) {
+		if r.screens[id] == st {
+			_, _ = r.fire(callHandler, "screen open", openCB, arg, world)
+		}
+	}
 	st.withdraw, err = h.OfferScreen(Screen{
 		World: r.rt.world, Package: r.id, ID: id, Title: title, Command: spec.Command,
 		Families: slices.Clone(spec.Families), Page: string(page),
-		Open: func(arg string) {
-			if r.screens[id] == st {
-				_, _ = r.fire(callHandler, "screen open", openCB, arg)
-			}
-		},
-		Message: func(data string) {
-			if r.screens[id] != st || r.closed || len(data) > MaxScreenMessage || !json.Valid([]byte(data)) {
-				return
-			}
-			deliver := func(d string) { _, _ = r.fire(callHandler, "screen message", msgCB, json.RawMessage(d)) }
-			if st.allowed {
-				deliver(data)
-				return
-			}
-			if len(st.waiting) >= maxScreenWaiting {
-				return
-			}
-			st.waiting = append(st.waiting, data)
-			if len(st.waiting) > 1 {
-				return // asked already
-			}
-			r.screenAllow(st, id, func(err error) {
-				held := st.waiting
-				st.waiting = nil
-				if err != nil {
-					return
-				}
-				for _, d := range held {
-					deliver(d)
-				}
-			})
-		},
+		Open:        func(arg string) { openIn(r.rt.world, arg) },
+		OpenIn:      openIn,
+		Message:     func(data string) { r.screenMessage(st, id, msgCB, r.rt.world, data) },
+		MessageFrom: func(world, data string) { r.screenMessage(st, id, msgCB, world, data) },
 	})
 	if err != nil {
 		return nil, err
@@ -208,6 +227,39 @@ func (r *Realm) screenRegister(a args) (any, error) {
 	}
 	r.screens[id] = st
 	return nil, nil
+}
+
+// screenMessage carries one message of the page to the script as message(data, world). Until the
+// player allows ui:screen the messages wait, and are all delivered on a yes.
+func (r *Realm) screenMessage(st *realmScreen, id string, msgCB int, world, data string) {
+	if r.screens[id] != st || r.closed || len(data) > MaxScreenMessage || !json.Valid([]byte(data)) {
+		return
+	}
+	deliver := func(m heldScreenMessage) {
+		_, _ = r.fire(callHandler, "screen message", msgCB, json.RawMessage(m.data), m.world)
+	}
+	m := heldScreenMessage{world, data}
+	if st.allowed {
+		deliver(m)
+		return
+	}
+	if len(st.waiting) >= maxScreenWaiting {
+		return
+	}
+	st.waiting = append(st.waiting, m)
+	if len(st.waiting) > 1 {
+		return // asked already
+	}
+	r.screenAllow(st, id, func(err error) {
+		held := st.waiting
+		st.waiting = nil
+		if err != nil {
+			return
+		}
+		for _, m := range held {
+			deliver(m)
+		}
+	})
 }
 
 // screenAllow puts ui:screen to the player when it is not answered yet and marks the screen
@@ -254,7 +306,12 @@ func (r *Realm) screenShow(a args, done func(any, error)) {
 			done(nil, err)
 			return
 		}
-		done(nil, h.ShowScreen(r.rt.world, r.id, id))
+		w, err := r.screenWorld(a, 1)
+		if err != nil {
+			done(nil, err)
+			return
+		}
+		done(nil, h.ShowScreen(w, r.id, id))
 	})
 }
 
@@ -278,7 +335,11 @@ func (r *Realm) screenPost(a args) (any, error) {
 	if len(data) > MaxScreenMessage {
 		return nil, errors.New("the message is too large")
 	}
-	return nil, h.PostScreen(r.rt.world, r.id, id, data)
+	w, err := r.screenWorld(a, 2)
+	if err != nil {
+		return nil, err
+	}
+	return nil, h.PostScreen(w, r.id, id, data)
 }
 
 func (r *Realm) screenDrop(id string) {

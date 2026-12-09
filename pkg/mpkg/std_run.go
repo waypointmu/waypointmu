@@ -148,6 +148,7 @@ func (m *Manager) stdStart1(world, id string, t Target) error {
 			return err
 		}
 		rec.Std.Screens = stdScreens(loaded)
+		rec.Std.Official = m.Official(loaded)
 		if err := jt.LoadWPK(rec, nil); err != nil {
 			return err
 		}
@@ -258,6 +259,9 @@ type StdHost struct {
 	ClientWide bool
 	// Screens says the package may show its own web page (stdScreens; docs/adr/0006).
 	Screens bool
+	// Official says it is the client's own (Official): it may hold the capabilities perm.OfficialOnly
+	// names and run programs the player allowed (wpmu.exec).
+	Official bool
 	Allowed func(permission string) bool // the standard's names: send, lines, input, ui:commands
 	// Ask puts a declared, unanswered "input" or "ui:commands" to the player in the client's own
 	// prompt. True: allowed, or the question is open (nothing is delivered until a yes).
@@ -280,6 +284,28 @@ func stdScreens(l gmcpkg.Loaded) bool {
 		return false
 	}
 	return !slices.ContainsFunc(l.Libraries, func(lib gmcpkg.Library) bool { return !strings.HasPrefix(lib.ID, reservedNamespace) })
+}
+
+// Official reports whether a loaded package is the client's own, the highest trust tier
+// (docs/design/28-client-level-packages.md): signed for waypointmu/* by a key the built-in root
+// certifies AND named in the client's shipped list (StdOptions.Shipped), with every library it
+// runs from waypointmu/* too; or a folder the player linked in developer mode. A package that
+// merely comes from the registry is not official, even signed by our root, unless it is in
+// the shipped list. Official is trust, not permission: what the package may do is still what
+// its manifest declares and the player (or, for a shipped one, the client) allowed.
+func (m *Manager) Official(l gmcpkg.Loaded) bool {
+	if !l.RunsCode {
+		return false
+	}
+	if l.Record.Linked != "" && l.Record.Path == gmcpkg.Developer {
+		return true
+	}
+	return m.officialRecord(l.Record) &&
+		!slices.ContainsFunc(l.Libraries, func(lib gmcpkg.Library) bool { return !strings.HasPrefix(lib.ID, reservedNamespace) })
+}
+
+func (m *Manager) officialRecord(r gmcpkg.Installed) bool {
+	return strings.HasPrefix(r.ID, reservedNamespace) && r.Path == gmcpkg.Sole && slices.Contains(m.o.Std.Shipped, r.ID)
 }
 
 // lastRunFile, beside a package's storage, keeps the version that ran last.
@@ -700,6 +726,8 @@ func (m *Manager) stdPrincipal(world, id string) perm.Principal {
 	p.Pushed = strings.HasPrefix(r.Origin, "game:")
 	if world == "" && r.ClientWide {
 		p.Kind = perm.Extension
+		// only what runs client-wide can be official; a linked folder needs developer mode on
+		p.Official = m.officialRecord(r) || r.Linked != "" && r.Path == gmcpkg.Developer
 	}
 	return p
 }

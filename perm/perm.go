@@ -29,6 +29,11 @@ type Principal struct {
 	// Pushed marks a package the game delivered (a Client.GUI offer, origin "game") rather than one
 	// the player installed: some capabilities are never granted to it (SpeechListen).
 	Pushed bool
+	// Official marks a package of the client's own: signed for waypointmu/* by the built-in
+	// root and in the client's shipped list, or a folder the developer linked (mpkg.Official).
+	// Only it may hold the capabilities OfficialOnly names. The package manager sets it, never
+	// a package.
+	Official bool
 }
 
 // Capability strings, as shown in prompts and manifests (03, "Capability strings").
@@ -71,6 +76,10 @@ func FSRead(path string) Capability  { return Capability("fs:read:" + path) }
 func FSWrite(path string) Capability { return Capability("fs:write:" + path) }
 func Net(host string) Capability     { return Capability("net:" + strings.ToLower(host)) }
 func GMCP(pkg string) Capability     { return Capability("gmcp:" + pkg) }
+
+// Exec is running the one program at an absolute path (wpmu.exec). It is only ever asked, once
+// per path, through Confirm: it is no capability a manifest declares (that is Process).
+func Exec(path string) Capability { return Capability("exec:" + path) }
 
 // sessionScoped capabilities are granted per world even for extensions (lua:reflect is
 // remembered per world too, 25 3.5).
@@ -541,6 +550,10 @@ func (m *Manager) Check(p Principal, c Capability) Decision {
 			}
 		}
 	case Extension:
+		if OfficialOnly(c) && !p.Official {
+			m.logOnce("perm: extension %s asked for %s, which only the client's own extensions may have", p.ID, c)
+			return Deny
+		}
 		if d, ok := m.elsewhere(p, c); ok {
 			return d
 		}
@@ -586,6 +599,17 @@ func (m *Manager) Request(p Principal, c Capability, why string, done func(grant
 	m.o.Asker.Ask(Question{Principal: p, Cap: c, Why: why}, func(a Answer) { m.answer(p, c, a, done) })
 }
 
+// Confirm puts a question to the player through the Asker whatever the policy says, and hands
+// the answer on without recording it: the caller keeps it (wpmu.exec's list of programs). With
+// no Asker the answer is Deny. done runs on the loop.
+func (m *Manager) Confirm(p Principal, c Capability, why string, done func(Answer)) {
+	if m.o.Asker == nil {
+		done(DenyAnswer)
+		return
+	}
+	m.o.Asker.Ask(Question{Principal: p, Cap: c, Why: why}, done)
+}
+
 // Grant records a grant; remember=false lasts for this session only.
 func (m *Manager) Grant(p Principal, c Capability, remember bool) error {
 	if err := m.grantable(p, c); err != nil {
@@ -618,6 +642,8 @@ func (m *Manager) grantable(p Principal, c Capability) error {
 		return fmt.Errorf("perm: %v needs no grants", p.Kind)
 	case c == Process && p.Kind == WorldPkg:
 		return fmt.Errorf("perm: process is never granted to a world package")
+	case OfficialOnly(c) && !(p.Kind == Extension && p.Official):
+		return fmt.Errorf("perm: %s is only for the client's own extensions", c)
 	case CrossWorld(c) && p.Kind == WorldPkg:
 		return fmt.Errorf("perm: %s is never granted to a world package: %w", c, ErrWorldClientReach)
 	case c == SpeechListen && p.Kind == WorldPkg && p.Pushed:

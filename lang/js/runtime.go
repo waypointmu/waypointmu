@@ -102,6 +102,11 @@ type Options struct {
 	Focus func(world, op, arg string) (any, error)
 	// Hints is the client's hints service (wpmu.hints; 19-window-management.md §8.5); nil = none.
 	Hints HintsFunc
+	// SharedDir is <data folder>/objedit, what wpmu.fs reaches as ~/.wpmu/objedit for the client's
+	// own client-level extensions (api_fsshared.go); "": no such folder.
+	SharedDir string
+	// ExecList is the player's list of programs wpmu.exec may run (api_exec.go); nil: none can run.
+	ExecList ExecList
 	// Screens shows a package's own web page (wpmu.screen; docs/adr/0006); nil = this client cannot.
 	Screens ScreenHost
 	// WM returns a world's window manager (the object-oriented UI API, docs/design/13-ui-api.md).

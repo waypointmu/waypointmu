@@ -42,6 +42,9 @@ func (m *Manager) InstallShipped(archive []byte, done Done) {
 	}
 	if r, ok := m.stdGet("", id); ok && gmcpkg.InRange(r.Version, ">="+ver) {
 		m.grantShipped(id, p.Manifest.Permissions)
+		if m.officialRecord(r) {
+			m.shippedClientWide(id, p.Manifest)
+		}
 		m.writeShipped(id, r.Version)
 		done.call("", nil)
 		return
@@ -69,6 +72,9 @@ func (m *Manager) InstallShipped(archive []byte, done Done) {
 			return
 		}
 		m.grantShipped(id, p.Manifest.Permissions)
+		if r, ok := m.stdGet("", id); ok && m.officialRecord(r) {
+			m.shippedClientWide(id, p.Manifest)
+		}
 		m.writeShipped(id, ver)
 		m.stdChanged()
 		if len(got) == 0 {
@@ -88,6 +94,25 @@ func (m *Manager) grantShipped(id string, perms []gmcpkg.Permission) {
 	yes := true
 	for _, pm := range perms {
 		_ = g.SetGrant("", id, "*", pm.Name, &yes)
+	}
+	m.stdChanged()
+}
+
+// shippedClientWide runs a shipped client-level extension client-wide with no client-level
+// question: it is part of the client (the caller has checked it is official). An earlier copy
+// that ran per world (the object editor before it became an extension) moves up with it. It is
+// only ever what the manifest says: a package not written for client-wide use is left as it is.
+func (m *Manager) shippedClientWide(id string, man gmcpkg.Manifest) {
+	if man.Kind != "extension" || !man.Allows("global") {
+		return
+	}
+	g, err := m.Std()
+	if err != nil {
+		return
+	}
+	if err := g.SetClientWide(id, true); err != nil {
+		m.logf("", "%% %s could not be set to run for the whole client: %v", id, err)
+		return
 	}
 	m.stdChanged()
 }

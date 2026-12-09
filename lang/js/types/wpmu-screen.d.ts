@@ -12,9 +12,9 @@ export interface ScreenSpec {
   /** game families it is for ("mush", ...); none: every game */
   families?: string[];
   /** the player asked for it: the command (with what was typed after it), a menu item or a key */
-  open(arg: string): void;
+  open(arg: string, world?: string): void;
   /** JSON from the page; it arrives only where the player allows ui:screen */
-  message(data: unknown): void;
+  message(data: unknown, world?: string): void;
 }
 
 export interface WpmuScreen {
@@ -22,7 +22,9 @@ export interface WpmuScreen {
   available(): boolean;
   register(spec: ScreenSpec): void;
   /** bring it to the front; the first use asks the player for ui:screen */
-  show(id: string): Promise<void>;
-  post(id: string, data: unknown): void;
+  show(id: string, world?: string): Promise<void>;
+  post(id: string, data: unknown, world?: string): void;
   unregister(id: string): void;
 }
+// A client-level extension (one realm for the whole client) offers a screen that belongs to no world: its
+// callbacks get the world as second argument and show/post name the world they are for.

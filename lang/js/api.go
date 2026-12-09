@@ -20,6 +20,7 @@ import (
 	"github.com/waypointmu/waypointmu/store"
 	"github.com/waypointmu/waypointmu/trigger"
 	"github.com/waypointmu/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/vfs"
 )
 
 var errPermission = errors.New("permission denied")
@@ -166,8 +167,9 @@ const put = (path, fn) => { const ps = path.split("."); let o = wpmu; for (let i
 	b.WriteString(uielPrelude)
 	b.WriteString(localStoragePrelude)
 	b.WriteString(webAPIsPrelude)
-	b.WriteString(gnextPrelude) // api_gnext.go
-	b.WriteString(corePrelude)  // api_core.go
+	b.WriteString(sessionsPrelude) // api_sessions.go
+	b.WriteString(gnextPrelude)    // api_gnext.go
+	b.WriteString(corePrelude)     // api_core.go
 	// ui._raw.expr.functions: the names of the native expression language (ui.ExprFunctions), a plain list that
 	// cairn reads to choose between a native expression and script for its text filters.
 	if fns, err := json.Marshal(ui.ExprFunctions()); err == nil {
@@ -623,6 +625,10 @@ func init() {
 			return id, nil
 		},
 		"perm.has": func(r *Realm, a args) (any, error) {
+			if path, ok := strings.CutPrefix(a.str(0), "exec:"); ok {
+				l, err := r.execGate()
+				return err == nil && l.Allowed(path), nil
+			}
 			return r.check(perm.Capability(a.str(0))) == nil, nil
 		},
 		"tf.eval": func(r *Realm, a args) (any, error) {
@@ -695,6 +701,18 @@ func init() {
 			return s, false
 		}
 		return s, true
+	}
+	fsFor := func(r *Realm, path string, write bool, done func(any, error)) (vfs.FS, string, bool) {
+		if shared, rel, isShared := sharedPath(path); isShared {
+			fsys, err := r.sharedFS(shared, write)
+			if err != nil {
+				done(nil, err)
+				return nil, "", false
+			}
+			return fsys, rel, true
+		}
+		s, ok := files(r, done)
+		return s.FS, path, ok
 	}
 	asyncFns = map[string]asyncFn{
 		"sleep": func(r *Realm, a args, done func(any, error)) {
@@ -771,24 +789,24 @@ func init() {
 			}
 		},
 		"fs.read": func(r *Realm, a args, done func(any, error)) {
-			if s, ok := files(r, done); ok {
+			if fsys, rel, ok := fsFor(r, a.str(0), false, done); ok {
 				store.Run(store.Async{Loop: r.rt.rs.o.Loop, Src: r.rt.rs.o.Src}, func() (string, error) {
-					b, err := s.FS.ReadFile(a.str(0))
+					b, err := fsys.ReadFile(rel)
 					return string(b), err
 				}, func(v string, err error) { done(v, err) })
 			}
 		},
 		"fs.write": func(r *Realm, a args, done func(any, error)) {
-			if s, ok := files(r, done); ok {
+			if fsys, rel, ok := fsFor(r, a.str(0), true, done); ok {
 				store.Run(store.Async{Loop: r.rt.rs.o.Loop, Src: r.rt.rs.o.Src}, func() (struct{}, error) {
-					return struct{}{}, s.FS.WriteFile(a.str(0), []byte(a.str(1)))
+					return struct{}{}, fsys.WriteFile(rel, []byte(a.str(1)))
 				}, func(_ struct{}, err error) { done(nil, err) })
 			}
 		},
 		"fs.list": func(r *Realm, a args, done func(any, error)) {
-			if s, ok := files(r, done); ok {
+			if fsys, rel, ok := fsFor(r, a.str(0), false, done); ok {
 				store.Run(store.Async{Loop: r.rt.rs.o.Loop, Src: r.rt.rs.o.Src}, func() ([]string, error) {
-					es, err := s.FS.ReadDir(a.str(0))
+					es, err := fsys.ReadDir(rel)
 					names := make([]string, 0, len(es))
 					for _, e := range es {
 						n := e.Name()
@@ -802,9 +820,9 @@ func init() {
 			}
 		},
 		"fs.remove": func(r *Realm, a args, done func(any, error)) {
-			if s, ok := files(r, done); ok {
+			if fsys, rel, ok := fsFor(r, a.str(0), true, done); ok {
 				store.Run(store.Async{Loop: r.rt.rs.o.Loop, Src: r.rt.rs.o.Src}, func() (struct{}, error) {
-					return struct{}{}, s.FS.Remove(a.str(0))
+					return struct{}{}, fsys.Remove(rel)
 				}, func(_ struct{}, err error) { done(nil, err) })
 			}
 		},
@@ -875,6 +893,18 @@ func init() {
 			})
 		},
 		"perm.request": func(r *Realm, a args, done func(any, error)) {
+			if path, ok := strings.CutPrefix(a.str(0), "exec:"); ok {
+				// exec:<absolute path> is the player's list of programs (api_exec.go)
+				pj, _ := json.Marshal(path)
+				wj, _ := json.Marshal(a.str(1))
+				r.execAllow(args{pj, wj}, func(v any, err error) {
+					if err != nil {
+						v = false // a refusal is an answer, as for every other capability
+					}
+					done(v, nil)
+				})
+				return
+			}
 			pm := r.rt.rs.o.Perm
 			if pm == nil {
 				done(true, nil)

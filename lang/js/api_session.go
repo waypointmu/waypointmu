@@ -198,43 +198,49 @@ func init() {
 			done(nil, err)
 			return
 		}
-		var raw0, raw1 json.RawMessage
-		if len(a) > 0 {
-			raw0 = a[0]
-		}
-		if len(a) > 1 {
-			raw1 = a[1]
-		}
-		cmds, err := captureCmds(raw0)
-		if err != nil {
-			done(nil, err)
-			return
-		}
-		o, err := captureOpts(raw1)
-		if err != nil {
-			done(nil, err)
-			return
-		}
-		h, err := host(r)
-		if err != nil {
-			done(nil, err)
-			return
-		}
-		ch, ok := h.(CaptureHost)
-		if !ok {
-			done(nil, errors.New("capture is not available in this client"))
-			return
-		}
-		ch.Capture(r.rt.world, cmds, o, func(ls []line.Line, err error) {
-			if err != nil {
-				done(nil, err)
-				return
-			}
-			if o.Color {
-				done(session.CaptureSpans(ls), nil)
-				return
-			}
-			done(session.CaptureTexts(ls), nil)
-		})
+		r.captureIn(r.rt.world, a, 0, done)
 	}
+}
+
+// captureIn runs a quiet read on world's session: the commands are a[i], the options a[i+1]. The
+// caller has checked the permissions.
+func (r *Realm) captureIn(world string, a args, i int, done func(any, error)) {
+	var raw0, raw1 json.RawMessage
+	if len(a) > i {
+		raw0 = a[i]
+	}
+	if len(a) > i+1 {
+		raw1 = a[i+1]
+	}
+	cmds, err := captureCmds(raw0)
+	if err != nil {
+		done(nil, err)
+		return
+	}
+	o, err := captureOpts(raw1)
+	if err != nil {
+		done(nil, err)
+		return
+	}
+	h := r.rt.rs.o.Sessions
+	if h == nil {
+		done(nil, errNoSession)
+		return
+	}
+	ch, ok := h.(CaptureHost)
+	if !ok {
+		done(nil, errors.New("capture is not available in this client"))
+		return
+	}
+	ch.Capture(world, cmds, o, func(ls []line.Line, err error) {
+		if err != nil {
+			done(nil, err)
+			return
+		}
+		if o.Color {
+			done(session.CaptureSpans(ls), nil)
+			return
+		}
+		done(session.CaptureTexts(ls), nil)
+	})
 }

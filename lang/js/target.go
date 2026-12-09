@@ -49,6 +49,7 @@ func (t Target) LoadWPK(rec mpkg.Record, _ []byte) error {
 		// the client-wide context (world "") runs client extensions
 		if rec.World == "" && rec.Scope == mpkg.ScopeGlobal {
 			owner.Kind = perm.Extension
+			owner.Official = rec.Std != nil && rec.Std.Official
 		}
 	}
 	if t.rt.dirs == nil {
@@ -69,7 +70,7 @@ func (t Target) LoadWPK(rec mpkg.Record, _ []byte) error {
 	}
 	var std *PackageInfo
 	if h := rec.Std; h != nil {
-		std = &PackageInfo{ID: rec.Name, Version: rec.Version, World: rec.World, ClientWide: h.ClientWide, Dir: rec.Path, Screens: h.Screens,
+		std = &PackageInfo{ID: rec.Name, Version: rec.Version, World: rec.World, ClientWide: h.ClientWide, Dir: rec.Path, Screens: h.Screens, Official: h.Official,
 			Allowed: h.Allowed, Ask: h.Ask, Linked: h.Linked, LastRun: h.LastRun, SetLastRun: h.SetLastRun}
 		if h.Storage != nil {
 			std.Storage = h.Storage

@@ -68,6 +68,15 @@ const (
 	// Classed Outside in 25 3.2, but it reaches other worlds, so a world package never has it
 	// (CrossWorld): its raiseGlobalEvent stays in its own world.
 	EventsGlobal Capability = "events:global"
+	// WorldsSession lets a client-level extension address any one of the user's worlds by name:
+	// read through it quietly (wpmu.sessions.capture) and send to it (wpmu.sessions.send). It
+	// is narrower than WorldsAll (no input line, no other worlds' events) and only the client's
+	// own extensions may have it (OfficialOnly). The extension also needs session:capture
+	// (send and lines) as ever.
+	WorldsSession Capability = "worlds:session"
+	// SessionReconnect lets a client-level extension close a world's connection and connect it
+	// again, logging in with credentials it names (wpmu.sessions.reconnect). Official only.
+	SessionReconnect Capability = "session:reconnect"
 	// LuaReflect: Lua's debug reflection functions in the world's shared state, when
 	// lua_debug_reflection is "ask" (ReflectDecision).
 	LuaReflect Capability = "lua:reflect"
@@ -84,7 +93,7 @@ func Call(pkg, name string) Capability { return Capability("call:" + pkg + "/" +
 
 // clientReach are the Client capabilities by name.
 var clientReach = map[Capability]bool{
-	WorldsAll: true, WorldsRead: true, WorldsConnect: true, UIClient: true, UIWindow: true,
+	WorldsAll: true, WorldsSession: true, SessionReconnect: true, WorldsRead: true, WorldsConnect: true, UIClient: true, UIWindow: true,
 	KeysGlobal: true, SettingsClient: true, PackagesManage: true, UIAll: true, TFEval: true,
 }
 
@@ -103,7 +112,7 @@ func (c Capability) Reach() Reach {
 	case clientReach[c]:
 		return ReachClient
 	case outsideReach[c],
-		strings.HasPrefix(s, "net:"), strings.HasPrefix(s, "fs:read:"), strings.HasPrefix(s, "fs:write:"),
+		strings.HasPrefix(s, "net:"), strings.HasPrefix(s, "fs:read:"), strings.HasPrefix(s, "fs:write:"), strings.HasPrefix(s, "exec:"),
 		strings.HasPrefix(s, "call:"):
 		return ReachOutside
 	case strings.HasPrefix(s, "session:"), strings.HasPrefix(s, "gmcp:"), strings.HasPrefix(s, "ui:"),
@@ -121,46 +130,48 @@ func ReachOf(c Capability) Reach { return c.Reach() }
 var Known = []Capability{
 	UIWorld, SessionSend, SessionCapture, SessionLines, PlayerInput, GMCPSupports, Store, Media, FetchGamePacks, UICommands, UIMenu,
 	UIFocus, UIWorkspace, UIScreen, PackagesInstall,
-	WorldsRead, WorldsAll, WorldsConnect, UIClient, UIWindow, KeysGlobal, SettingsClient, PackagesManage, UIAll, TFEval,
+	WorldsRead, WorldsAll, WorldsSession, SessionReconnect, WorldsConnect, UIClient, UIWindow, KeysGlobal, SettingsClient, PackagesManage, UIAll, TFEval,
 	ClipboardWrite, ClipboardRead, Notify, SpeechListen, SpeechSpeak, EventsGlobal, LuaReflect, Process,
 }
 
 // wording is the prompt text per capability: plain words first; prompts add the string after
 // (25 7.2). A capability cannot appear in a prompt without a sentence here.
 var wording = map[Capability]string{
-	UIWorld:         "show panels and windows in this world",
-	SessionSend:     "send commands to this world",
-	SessionCapture:  "send commands to this world quietly and read the game's replies to them",
-	SessionLines:    "read the text the game sends",
-	PlayerInput:     "see everything you type, passwords included, and change it, drop it or send something else in its place",
-	GMCPSupports:    "change what data the game sends (GMCP Core.Supports)",
-	Store:           "keep its own data",
-	Media:           "play sounds and music",
-	FetchGamePacks:  "download the game's packs",
-	UICommands:      "add commands and menu items",
-	UIMenu:          "add commands and menu items",
-	UIFocus:         "take the keyboard focus for its panels",
-	UIWorkspace:     "take over the whole window with a workspace",
-	UIScreen:        "show its own screen (a web page without network access) inside the app",
-	PackagesInstall: "install other packages",
-	WorldsRead:      "see your list of worlds and which are connected",
-	WorldsAll:       "see and act in EVERY world you play, including what you type there",
-	WorldsConnect:   "connect, disconnect and add worlds",
-	UIClient:        "add menus and toolbar buttons to the whole window",
-	UIWindow:        "open its own windows outside the client",
-	KeysGlobal:      "add key bindings that work in every world",
-	SettingsClient:  "read and change client settings",
-	PackagesManage:  "install, turn on and turn off packages",
-	UIAll:           "find and change other packages' panels and menus",
-	TFEval:          "run TF commands, and through them programs on this computer",
-	ClipboardWrite:  "put text on the clipboard",
-	ClipboardRead:   "read the clipboard",
-	Notify:          "show system notifications",
-	SpeechListen:    "use the microphone for speech to text",
-	SpeechSpeak:     "speak text aloud",
-	EventsGlobal:    "send events to scripts in your other worlds",
-	LuaReflect:      "read and change other scripts' variables in this world's shared Lua state",
-	Process:         "run programs on this computer",
+	UIWorld:          "show panels and windows in this world",
+	SessionSend:      "send commands to this world",
+	SessionCapture:   "send commands to this world quietly and read the game's replies to them",
+	SessionLines:     "read the text the game sends",
+	PlayerInput:      "see everything you type, passwords included, and change it, drop it or send something else in its place",
+	GMCPSupports:     "change what data the game sends (GMCP Core.Supports)",
+	Store:            "keep its own data",
+	Media:            "play sounds and music",
+	FetchGamePacks:   "download the game's packs",
+	UICommands:       "add commands and menu items",
+	UIMenu:           "add commands and menu items",
+	UIFocus:          "take the keyboard focus for its panels",
+	UIWorkspace:      "take over the whole window with a workspace",
+	UIScreen:         "show its own screen (a web page without network access) inside the app",
+	PackagesInstall:  "install other packages",
+	WorldsRead:       "see your list of worlds and which are connected",
+	WorldsAll:        "see and act in EVERY world you play, including what you type there",
+	SessionReconnect: "disconnect a world and log in to it again as an account it names",
+	WorldsSession:    "send commands to any of your worlds and read the game's replies, naming the world",
+	WorldsConnect:    "connect, disconnect and add worlds",
+	UIClient:         "add menus and toolbar buttons to the whole window",
+	UIWindow:         "open its own windows outside the client",
+	KeysGlobal:       "add key bindings that work in every world",
+	SettingsClient:   "read and change client settings",
+	PackagesManage:   "install, turn on and turn off packages",
+	UIAll:            "find and change other packages' panels and menus",
+	TFEval:           "run TF commands, and through them programs on this computer",
+	ClipboardWrite:   "put text on the clipboard",
+	ClipboardRead:    "read the clipboard",
+	Notify:           "show system notifications",
+	SpeechListen:     "use the microphone for speech to text",
+	SpeechSpeak:      "speak text aloud",
+	EventsGlobal:     "send events to scripts in your other worlds",
+	LuaReflect:       "read and change other scripts' variables in this world's shared Lua state",
+	Process:          "run programs on this computer",
 }
 
 // Wording is the plain sentence a prompt shows for c (without the capability string). An
@@ -177,6 +188,8 @@ func Wording(c Capability) string {
 		return "read files in " + strings.TrimPrefix(s, "fs:read:")
 	case strings.HasPrefix(s, "fs:write:"):
 		return "read and change files in " + strings.TrimPrefix(s, "fs:write:")
+	case strings.HasPrefix(s, "exec:"):
+		return "run the program " + strings.TrimPrefix(s, "exec:")
 	case strings.HasPrefix(s, "session:connect:"):
 		return "move this world's connection to " + strings.TrimPrefix(s, "session:connect:")
 	case strings.HasPrefix(s, "gmcp:"):
@@ -189,6 +202,11 @@ func Wording(c Capability) string {
 
 // Prompt is the line a prompt shows for c: the wording, then the capability string.
 func Prompt(c Capability) string { return Wording(c) + " (" + string(c) + ")" }
+
+// OfficialOnly reports whether c may be held only by the client's own extensions (Principal.Official):
+// addressing worlds by name. Everyone else is denied it, whatever the manifest declares and
+// whatever the user answers: it is not asked, not granted and not remembered.
+func OfficialOnly(c Capability) bool { return c == WorldsSession || c == SessionReconnect }
 
 // ErrWorldClientReach is the install refusal for a world package declaring a Client capability.
 var ErrWorldClientReach = fmt.Errorf("a world package cannot reach the whole client; ask its author for an extension")

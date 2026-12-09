@@ -16,8 +16,22 @@ import (
 // The rows of docs/design/25 7.1 for JS: a realm reaches only its own world by construction. No
 // function of the API takes a world, so nothing can name another one for the port to refuse;
 // what a world package raises stays in its world; TF (which could) is the user's only.
+//
+// The one exception is the client-level extension of the client's own (docs/design/28): the
+// functions in clientLevelNaming take a world, and every one of them refuses a realm that is
+// not an official client-level extension (TestWorldNamingIsClientLevelOnly).
+// clientLevelNaming are the functions that name a world; only an official client-level extension
+// may use them.
+var clientLevelNaming = map[string]bool{
+	"screen.show": true, "screen.post": true,
+	"sessions.capture": true, "sessions.send": true, "sessions.reconnect": true,
+}
+
 func TestJSWorldPackageConfined(t *testing.T) {
 	for _, e := range API {
+		if clientLevelNaming[e.Path] {
+			continue
+		}
 		for _, p := range e.Params {
 			if p == "world" || p == "session" || strings.HasPrefix(p, "world") {
 				t.Errorf("%s takes %q: a realm must not name a world", e.Path, p)
