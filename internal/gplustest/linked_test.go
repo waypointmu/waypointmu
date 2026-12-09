@@ -135,8 +135,8 @@ func logged(r *rig, sub string) int {
 
 func aboard(t *testing.T, r *rig, theme string) {
 	t.Helper()
-	r.feed(t, "Player.Place", map[string]any{"f": map[string]any{"places": []any{
-		map[string]any{"kind": "console", "id": "helm", "theme": theme}}}})
+	r.feed(t, "Player.Place", map[string]any{"places": []any{
+		map[string]any{"kind": "console", "id": "helm", "theme": theme}}})
 }
 
 func labels(t *testing.T, r *rig) map[string]any {

@@ -148,3 +148,42 @@ func TestLinkedNavFollowsThePlaces(t *testing.T) {
 		t.Fatal("the dependency's routed view", s)
 	}
 }
+
+type readHost struct {
+	linkHost
+	reads map[string][]string
+}
+
+func (h *readHost) ReadLinks(_, pkg string) []string { return h.reads[pkg] }
+
+// A package of another publisher that the base allows only reads it: published data, no UI, no code.
+func TestReadOnlyLinkSharesOnlyData(t *testing.T) {
+	h := &readHost{linkHost: linkHost{fakeHost: fakeHost{subs: map[string]bool{}}, links: map[string][]string{}},
+		reads: map[string][]string{"b/look": {"a/base"}}}
+	e := New(Options{Caps: guiCaps, Host: h})
+	w := e.Open("s1", "w", "mud.example.org:4000")
+	for id, files := range map[string]map[string]string{
+		"a/base": lookFiles("", `<label id="t" text="base"/>`),
+		"b/look": lookFiles("red", `<label id="t" text="red"/><label id="s" text="{@Secret:x}"/><label id="u" text="{@UI:k}"/><label id="f" text="{fn:f}"/>`),
+	} {
+		if err := w.AddPackage(PackageSpec{ID: id, Dir: write(t, files)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := w.Publish("a/base", "Secret", map[string]any{"x": "base's"}); err != nil {
+		t.Fatal(err)
+	}
+	w.set("a/base", "k", "base's UI")
+	w.Relink()
+	w.SetPlaces([]gnext.Place{{Kind: "room", ID: "1", Theme: "red"}})
+	n := nodes(w.Model())
+	if n["main/s"].Props["text"] != "base's" {
+		t.Fatal("published data is not read", n["main/s"].Props)
+	}
+	if n["main/u"].Props["text"] == "base's UI" {
+		t.Fatal("the base's UI is read across publishers")
+	}
+	if len(h.calls) != 0 {
+		t.Fatalf("code was called across publishers: %v", h.calls)
+	}
+}

@@ -40,6 +40,9 @@ type ClientOptions struct {
 	// PlayerSend runs the sending of a command the presentation made for the player's action, so a
 	// client with a send gate (an attached world) counts it as the player's. Nil runs it directly.
 	PlayerSend func(world string, send func())
+	// SendLine sends a command line to a session's game as the player's own input, so the client
+	// shows it as typed (a layout's send action). Nil: send actions do nothing.
+	SendLine func(session, text string)
 	// Show puts a line of the client's own in a session's output: what a layout's mutating
 	// command sends, and why one failed.
 	Show func(session, text string)
@@ -101,6 +104,7 @@ const (
 // GNextOptions fills in what the GNext handshake announces for a front end.
 func GNextOptions(caps Caps, base gnext.Options) gnext.Options {
 	base.Layout, base.Packages = true, true
+	base.Frames = caps.has("frames") // windows (SPEC.3 3.2.9) are a feature set a front end claims
 	base.Classes = slices.Clone(caps.Classes)
 	base.Widgets = slices.Clone(caps.Widgets)
 	return base
@@ -241,9 +245,7 @@ func (c *Client) SessionOf(world string) string {
 
 func (c *Client) welcome(session string, cn *conn, w *World, wl gnext.Welcome) {
 	cn.assets = wl.Assets
-	if err := c.o.GNext.Subscribe(session, gnext.SubReq{Pkg: gnext.PlacePkg}); err != nil {
-		c.show(session, "% places: "+err.Error())
-	}
+	// Player.Place is pushed by the server: nothing to subscribe to (SPEC.2 2.3.5, ADR 0017)
 	if c.o.Packages != nil {
 		for _, l := range c.o.Packages.Presented(cn.world) {
 			if !slices.Contains(w.Packages(), l.Manifest.ID) {
@@ -256,7 +258,9 @@ func (c *Client) welcome(session string, cn *conn, w *World, wl gnext.Welcome) {
 		}
 	}
 	w.Resubscribe()
-	c.offer(session, cn, wl.Packages)
+	if !wl.Lacks(gnext.PartPackage) {
+		c.offer(session, cn, wl.Packages)
+	}
 }
 
 // silent says why a world that has a game's screens installed shows none: no welcome came.
@@ -330,6 +334,15 @@ func (c *Client) Links(session, pkg string) []string {
 		return deps
 	}
 	return nil
+}
+
+// ReadLinks implements ReadLinking.
+func (c *Client) ReadLinks(session, pkg string) []string {
+	cn := c.conns[session]
+	if cn == nil || c.o.Packages == nil || c.o.Links != nil {
+		return nil
+	}
+	return c.o.Packages.ReadLinkedDeps(cn.world, pkg)
 }
 
 // CallLinked implements Linking.
@@ -612,28 +625,11 @@ func (c *Client) Unsubscribe(session string, pkgs []string) {
 	_ = c.o.GNext.Unsubscribe(session, pkgs...) // before a welcome there is nothing to stop
 }
 
-// Command implements Host: GNext.Cmd, echoed when the verb changes the game or the game does
-// not say.
+// Command implements Host: GNext.Cmd. There is no command catalogue (ADR 0014), so nothing says
+// which verbs change the game and the client prints no command; a failure is shown. The engine
+// sends a command only for a control that is drawn (World.Activate takes the nodes of the last
+// model), so a command never comes from a control the player cannot see (SPEC.3 3.1.5).
 func (c *Client) Command(session, pkg, verb string, args map[string]any) {
-	wl, _ := c.o.GNext.Welcome(session)
-	var known *gnext.Command
-	for i := range wl.Commands {
-		if wl.Commands[i].Name == verb {
-			known = &wl.Commands[i]
-		}
-	}
-	if known == nil || known.Mutating {
-		line := verb
-		if known != nil && known.Text != "" {
-			line = known.Text
-			for k, v := range args {
-				line = strings.ReplaceAll(line, "{"+k+"}", Text(v))
-			}
-		} else if len(args) > 0 {
-			line += " " + Text(any(args))
-		}
-		c.show(session, "> "+line)
-	}
 	var err error
 	send := func(fn func()) { fn() }
 	if cn := c.conns[session]; cn != nil && c.o.PlayerSend != nil {
@@ -656,6 +652,39 @@ func (c *Client) Command(session, pkg, verb string, args map[string]any) {
 	if err != nil {
 		c.show(session, fmt.Sprintf("%% %s (%s): %v", verb, pkg, err))
 	}
+}
+
+// SendLine implements LineSender: a layout's send action. The text goes out as the player's own
+// line, so the client shows it as typed. A package the game delivered may; any other needs the
+// "send" permission, and a skin it did not get from the game never does (SPEC.3 3.2.6).
+func (c *Client) SendLine(session, pkg, text string) {
+	cn := c.conns[session]
+	if cn == nil || c.o.SendLine == nil || c.o.Packages == nil {
+		return
+	}
+	g, err := c.o.Packages.Std()
+	if err != nil {
+		return
+	}
+	l, err := g.Load(cn.world, pkg)
+	if err != nil {
+		return
+	}
+	if !l.FromGame {
+		if l.Manifest.Kind == "skin" {
+			c.show(session, fmt.Sprintf("%% %s is a skin and cannot send commands.", pkg))
+			return
+		}
+		if ok, err := g.Allowed(cn.world, pkg, "send"); err != nil || !ok {
+			c.show(session, fmt.Sprintf("%% %s needs the \"send\" permission to send a command.", pkg))
+			return
+		}
+	}
+	send := func(fn func()) { fn() }
+	if c.o.PlayerSend != nil {
+		send = func(fn func()) { c.o.PlayerSend(cn.world, fn) }
+	}
+	send(func() { c.o.SendLine(session, text) })
 }
 
 // Sound implements Host.

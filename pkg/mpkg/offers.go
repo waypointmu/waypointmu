@@ -17,14 +17,26 @@ import (
 	"github.com/waypointmu/waypointmu/perm"
 )
 
-// The outcomes of GNext.Package.State.
+// The outcomes of GNext.Package.State. The first three are the client's report of a package it was
+// offered. OfferStored is a server's: it has checked and kept an upload (SPEC.3 3.3.14, ADR 0015). A
+// client never sends it, and a message that carries it is read, not an offer's outcome.
 const (
 	OfferRunning = "running"
 	OfferRefused = "refused"
 	OfferFailed  = "failed"
+	OfferStored  = "stored"
 )
 
-// OfferResult is what became of one offered package.
+// ClientOutcome reports whether state is one a client may send in GNext.Package.State: running,
+// refused or failed. "stored" is only ever a server's.
+func ClientOutcome(state string) bool {
+	return state == OfferRunning || state == OfferRefused || state == OfferFailed
+}
+
+// ServerOutcome reports whether state is one a server may send in GNext.Package.State: "stored".
+func ServerOutcome(state string) bool { return state == OfferStored }
+
+// OfferResult is what became of one offered package (State is a client outcome).
 type OfferResult struct {
 	ID, Version string
 	State       string // OfferRunning, OfferRefused or OfferFailed

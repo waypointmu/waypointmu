@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"strings"
 )
 
 // SubReq is one package to subscribe to (SPEC.2 section 2.3.1).
@@ -34,7 +35,7 @@ var pkgPattern = regexp.MustCompile(`^(GNext|[A-Z][a-z0-9]*)(\.[A-Z][a-z0-9]*)*$
 func validPkg(name string) bool { return len(name) <= 64 && pkgPattern.MatchString(name) }
 
 // Subscribe asks for data packages on a session. Requests the client can refuse itself are refused
-// here and nothing is sent: a bad name or rate, Player.Place without GNext.Layout, and a request
+// here and nothing is sent: a bad name or rate, Player.Place (the server pushes it, ADR 0017), and a request
 // that would take the session over the server's max_subs (CodeTooManySubs). The server's answer
 // arrives later as GNext.Subscribed; the active set changes only then (SPEC.2 section 2.3.1).
 func (c *Client) Subscribe(session string, reqs ...SubReq) error {
@@ -42,10 +43,29 @@ func (c *Client) Subscribe(session string, reqs ...SubReq) error {
 	if err != nil {
 		return err
 	}
+	var ordinary, own []SubReq
+	for _, r := range reqs {
+		if Ordinary(r.Pkg) {
+			ordinary = append(ordinary, r)
+		} else {
+			own = append(own, r)
+		}
+	}
+	if len(ordinary) > 0 { // asked for with Core.Supports: no welcome, no GNext.Subscribe (ADR 0009)
+		if err := c.askOrdinary(session, s, ordinary); err != nil {
+			return err
+		}
+	}
+	if len(own) == 0 {
+		return nil
+	}
 	if s.welcome == nil {
 		return ErrNotWelcomed
 	}
-	return c.subscribe(session, s, reqs)
+	if c.ServerLacks(session, PartSubscribe) {
+		return ErrServerLacks
+	}
+	return c.subscribe(session, s, own)
 }
 
 func (c *Client) subscribe(session string, s *session, reqs []SubReq) error {
@@ -69,8 +89,8 @@ func (c *Client) subscribe(session string, s *session, reqs []SubReq) error {
 		if r.Args != nil && !json.Valid(r.Args) {
 			return fmt.Errorf("%w: %s", ErrBadArgs, r.Pkg)
 		}
-		if r.Pkg == PlacePkg && !c.o.Layout {
-			return ErrNeedsLayout
+		if r.Pkg == PlacePkg {
+			return ErrNotSubscribable
 		}
 		union[r.Pkg] = true
 	}
@@ -125,20 +145,31 @@ func (c *Client) Unsubscribe(session string, pkgs ...string) error {
 	if err != nil {
 		return err
 	}
-	if s.welcome == nil {
-		return ErrNotWelcomed
-	}
-	var list []string
+	var list, ordinary []string
 	for _, p := range pkgs {
 		if !validPkg(p) {
 			return fmt.Errorf("%w: %q", ErrBadPackage, p)
+		}
+		if Ordinary(p) {
+			if _, ok := s.ordinary[strings.ToLower(p)]; ok {
+				ordinary = append(ordinary, s.ordinary[strings.ToLower(p)])
+			}
+			continue
 		}
 		if _, ok := s.active[p]; ok || s.pending[p] || s.wanted[p].Pkg != "" {
 			list = append(list, p)
 		}
 	}
+	if len(ordinary) > 0 {
+		if err := c.dropOrdinary(session, s, ordinary); err != nil {
+			return err
+		}
+	}
 	if len(list) == 0 {
 		return nil
+	}
+	if s.welcome == nil {
+		return ErrNotWelcomed
 	}
 	if err := c.sendJSON(session, s, "GNext.Unsubscribe", map[string]any{"pkgs": list}); err != nil {
 		return err
@@ -218,6 +249,9 @@ func (c *Client) onSubscribed(session string, s *session, data json.RawMessage) 
 // isOpen reports whether a package may carry data on this session: it is active, or requested and not
 // yet answered (the snapshot may arrive before the reply).
 func (s *session) isOpen(pkg string) bool {
+	if pkg == PlacePkg { // pushed by the server, never subscribed (SPEC.2 section 2.3.5)
+		return s.welcome != nil
+	}
 	_, ok := s.active[pkg]
 	return ok || s.pending[pkg]
 }

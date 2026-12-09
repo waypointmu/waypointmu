@@ -18,6 +18,7 @@ import (
 type fakeHost struct {
 	subs    map[string]bool
 	cmds    []string
+	lines   []string
 	sounds  []SoundRef
 	reports []string
 	changed int
@@ -38,7 +39,8 @@ func (h *fakeHost) Command(_, pkg, verb string, args map[string]any) {
 	b, _ := json.Marshal(args)
 	h.cmds = append(h.cmds, verb+" "+string(b))
 }
-func (h *fakeHost) Sound(_ string, s SoundRef) { h.sounds = append(h.sounds, s) }
+func (h *fakeHost) SendLine(_, pkg, text string) { h.lines = append(h.lines, pkg+": "+text) }
+func (h *fakeHost) Sound(_ string, s SoundRef)   { h.sounds = append(h.sounds, s) }
 func (h *fakeHost) Call(_, pkg, fn string, args ...any) (any, error) {
 	if f := h.fns[fn]; f != nil {
 		return f(args...), nil
@@ -126,7 +128,7 @@ func fixture() map[string]string {
 		        <on event="select" cmd="target.lock" args='{"id":"{@UI:target}","row":"{$event.value.name}","note":"at {@Place:id}"}'/>
 		      </table>
 		      <example.lamps id="lamps" rows="{@Char.Vitals:lamps}"><on event="select" cmd="lamp.pick" args='{"name":"{$event.key}"}'/></example.lamps>
-		      <button id="go" text="Go" key="g"><on event="click" cmd="view.go" args="{fn:goArgs}"/></button>
+		      <button id="go" text="Go" key="g"><on event="click" cmd="view.go" args="{fn:goArgs}"/><on event="click" send="+where {$event.key}"/></button>
 		      <sparkles id="odd" label="Sparkles" glitter="yes"/>
 		      <radar id="radar" contacts="{@Space.Contacts:contacts}" fallback="list" rows="{@Space.Contacts:contacts}"/>
 		      <label id="load" text="again" colour="red"/>

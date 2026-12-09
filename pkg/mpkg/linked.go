@@ -89,6 +89,21 @@ func (m *Manager) LinkedDeps(world, id string) []string {
 	return m.linkedDeps(world, id)
 }
 
+// ReadLinkedDeps lists the packages of other publishers that id may only read in a world now:
+// the bases that list its kind as buildable (gmcpkg Link.ReadOnly).
+func (m *Manager) ReadLinkedDeps(world, id string) []string {
+	var out []string
+	for _, l := range m.stdLinks(world, id) {
+		if !l.ReadOnly {
+			continue
+		}
+		if r, ok := m.stdGet(world, l.ID); ok && (r.Kind == "world" || r.Kind == "library") {
+			out = append(out, l.ID)
+		}
+	}
+	return out
+}
+
 func (m *Manager) linkedDeps(world, id string) []string {
 	var out []string
 	for _, l := range m.stdLinks(world, id) {

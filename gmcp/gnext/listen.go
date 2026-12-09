@@ -4,7 +4,9 @@ package gnext
 
 import (
 	"encoding/json"
+	"errors"
 	"slices"
+	"strings"
 
 	"github.com/waypointmu/waypointmu/gmcp"
 )
@@ -16,6 +18,17 @@ import (
 // which is the relay's to send: {"names":[...]}, all that its packages listen for. It never
 // reaches a game.
 const RelayListen = "GNext.Relay.Listen"
+
+// IsRelayName reports whether a message name is under GNext.Relay., which is reserved for what passes
+// between a relay and the displays attached to it (SPEC.2 2.1.4, ADR 0007). A client never sends
+// such a name to a game and never takes one from a game.
+func IsRelayName(name string) bool {
+	const root = "GNext.Relay."
+	return len(name) > len(root) && strings.EqualFold(name[:len(root)], root)
+}
+
+// ErrRelayName is the refusal to write a name under GNext.Relay. to a game.
+var ErrRelayName = errors.New("gmcp: names under GNext.Relay. are never sent to a game")
 
 // listenOwner holds the listened names in Core.Supports.
 const listenOwner = "gnext.listen"
@@ -43,6 +56,7 @@ func (c *Client) heard(m gmcp.Message) {
 	if s == nil || gmcp.NeverListened(m.Package) {
 		return
 	}
+	c.ordinaryMessage(m.Session, s, m.Package, m.Data)
 	body := m.Data
 	if m.Bare {
 		body = nil
@@ -66,7 +80,8 @@ func (c *Client) heard(m gmcp.Message) {
 // SetListen says what the packages running on a session listen for, all of it: those names are
 // advertised in Core.Supports and what was advertised before and is not named now is withdrawn.
 // A relayed session's Core.Supports is the relay's, which is told instead (RelayListen). Names no
-// package may listen for are left out.
+// package may listen for are left out. The ordinary packages the session reads (Subscribe) are
+// advertised with them.
 func (c *Client) SetListen(session string, names []string, relayed bool) error {
 	s := c.get(session)
 	var want []string
@@ -76,9 +91,23 @@ func (c *Client) SetListen(session string, names []string, relayed bool) error {
 		}
 	}
 	slices.Sort(want)
-	old := s.listening
-	s.listening = want
-	if relayed {
+	s.listening, s.relayed = want, relayed
+	return c.syncListen(session, s)
+}
+
+// syncListen brings what is advertised (or told to the relay) into step with what the packages
+// listen for and the ordinary packages read.
+func (c *Client) syncListen(session string, s *session) error {
+	want := slices.Clone(s.listening)
+	for _, n := range s.ordinary {
+		if gmcp.ValidListen(n) && !slices.ContainsFunc(want, func(w string) bool { return strings.EqualFold(w, n) }) {
+			want = append(want, n)
+		}
+	}
+	slices.Sort(want)
+	old := s.told
+	s.told = want
+	if s.relayed {
 		if len(want) == 0 && len(old) == 0 || !c.g.Enabled(session) {
 			return nil
 		}
@@ -102,11 +131,11 @@ func (c *Client) SetListen(session string, names []string, relayed bool) error {
 }
 
 // Unlisten forgets what SetListen said when a session's presentation ends. A relay forgets a
-// display by itself, so nothing is sent for a relayed one.
+// display by itself, so nothing is sent for a relayed one. The ordinary packages read stay.
 func (c *Client) Unlisten(session string, relayed bool) {
 	if s := c.sess[session]; s != nil {
 		if relayed {
-			s.listening = nil
+			s.listening, s.told = nil, nil
 			return
 		}
 		_ = c.SetListen(session, nil, false)

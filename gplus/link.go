@@ -34,6 +34,14 @@ type Linking interface {
 	Select(session, pkg string, on bool)
 }
 
+// ReadLinking is what a Host also does when it can say a package reads another publisher's
+// package that allows it (gmcpkg Manifest.Buildable, ADR 0001 of the package standard).
+type ReadLinking interface {
+	// ReadLinks lists the packages pkg may only read now: their published data, widget
+	// definitions, tokens and palettes. Never their code, their UI, nor their rights.
+	ReadLinks(session, pkg string) []string
+}
+
 // startFunction is never called across a link, nor by a layout of a dependent.
 const startFunction = "start"
 
@@ -94,6 +102,14 @@ func (w *World) relink() bool {
 	changed := false
 	for _, p := range w.packs {
 		now := l.Links(w.session, p.id)
+		var reads []string
+		if rl, ok := w.e.host.(ReadLinking); ok {
+			reads = rl.ReadLinks(w.session, p.id)
+		}
+		if !slices.Equal(reads, p.reads) {
+			p.reads, changed = reads, true
+		}
+		now = append(slices.Clone(now), reads...)
 		if !slices.Equal(now, p.links) {
 			// a world look package that lost its link is an ordinary package: its code runs
 			if len(now) == 0 && !p.Skin && p.set.GMCP.Look != nil && len(p.links) > 0 {
@@ -186,7 +202,8 @@ func (w *World) deselect() {
 // one, which is linked to none itself (a dependency of a dependency is not linked through it).
 func (w *World) uiOwner(id string) string {
 	if p := w.pack(id); p != nil {
-		if d := w.deps(p); len(d) == 1 && len(w.deps(d[0])) == 0 {
+		d := slices.DeleteFunc(w.deps(p), func(x *pack) bool { return slices.Contains(p.reads, x.id) }) // no UI is shared across publishers
+		if len(d) == 1 && len(w.deps(d[0])) == 0 {
 			return d[0].id
 		}
 	}
@@ -263,6 +280,9 @@ func (w *World) invoke(p *pack, name string, args []any) (any, error) {
 		return nil, ErrNoFunction
 	}
 	for _, d := range deps {
+		if slices.Contains(p.reads, d.id) {
+			continue // a read-only link shares no code
+		}
 		v, err := l.CallLinked(w.session, p.id, d.id, name, args...)
 		if err == nil || !errors.Is(err, ErrNoFunction) && !errors.Is(err, mpkg.ErrNotRunning) {
 			return v, err

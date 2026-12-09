@@ -46,7 +46,7 @@ func TestSubscribeNestedAndRefused(t *testing.T) {
 	}
 	c.Subscribe("s1", names)
 	for _, n := range names {
-		feed(n + ` {"f":{"n":1}}`)
+		feed(n + ` {"n":1}`)
 	}
 	if w.data["Space.Power"] == nil || w.data["Space.Power.Group"] == nil {
 		t.Fatal("data:", w.data)

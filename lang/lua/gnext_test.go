@@ -79,7 +79,7 @@ end`
 
 	// The subscription is confirmed, then the data arrives.
 	feed(`GNext.Subscribed {"subs":[{"pkg":"Char.Vitals","source":"client","ok":true}]}`)
-	feed(`Char.Vitals {"f":{"hp":40}}`)
+	feed(`Char.Vitals {"hp":40}`)
 	if !strings.Contains(h.logText(), "data 40") {
 		t.Fatalf("data listener did not run:\n%s", h.logText())
 	}

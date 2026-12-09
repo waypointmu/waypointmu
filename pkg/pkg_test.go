@@ -140,7 +140,8 @@ func TestBuiltInRoot(t *testing.T) {
 	if _, err := gmcpkg.VerifyChain(DefaultRoots[0]); err != nil {
 		t.Fatal(err)
 	}
-	if got := fmt.Sprint(DefaultRoots[0]["reserved_namespaces"]); got != "[waypointmu/*]" {
+	// the production root "gmcp" reserves the names we hold: ours, the tools', and the platforms' (waypointmu/* must be one)
+	if got := fmt.Sprint(DefaultRoots[0]["reserved_namespaces"]); !strings.Contains(got, "waypointmu/*") {
 		t.Fatal(got)
 	}
 	t.Setenv("WPMU_REPOSITORY", "")

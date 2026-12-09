@@ -49,8 +49,8 @@ func setup() (*Mux, *rec) {
 }
 
 var (
-	gui  = Caps{Classes: []string{"graphical"}, Widgets: []string{"radar"}, Features: []string{"GNext 1", "GNext.Subscribe 1", "GNext.Package 1"}}
-	term = Caps{Classes: []string{"cell", "text"}, Features: []string{"GNext 1", "GNext.Subscribe 1", "GNext.Package 1"}}
+	gui  = Caps{Classes: []string{"graphical"}, Widgets: []string{"radar"}, Features: []string{"GNext 1"}}
+	term = Caps{Classes: []string{"cell", "text"}, Features: []string{"GNext 1"}}
 )
 
 func has(t *testing.T, got []string, want string) {
@@ -77,7 +77,7 @@ func TestTwoDisplaysShareOneSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	has(t, a.take(), "open")
-	if !slices.Contains(r.held, "GNext.Package 1") {
+	if !slices.Contains(r.held, "GNext 1") || slices.Contains(r.held, "GNext.Package 1") {
 		t.Fatalf("not advertised: %q", r.held)
 	}
 	_, local, record := m.FromGame("w", "GNext.Core.Welcome", []byte(welcomeMsg))
@@ -95,16 +95,16 @@ func TestTwoDisplaysShareOneSession(t *testing.T) {
 		t.Fatalf("sent %q", got)
 	}
 
-	sub := json.RawMessage(`{"subs":[{"pkg":"Char.Vitals"}]}`)
+	sub := json.RawMessage(`{"subs":[{"pkg":"Space.Shields"}]}`)
 	_ = m.Send("w", "1", "GNext.Subscribe", sub)
 	has(t, r.take(), "GNext.Subscribe")
-	m.FromGame("w", "GNext.Subscribed", []byte(`{"subs":[{"pkg":"Char.Vitals","source":"client"}]}`))
-	_, _, record = m.FromGame("w", "Char.Vitals", []byte(`{"f":{"hp":5,"mp":2}}`))
+	m.FromGame("w", "GNext.Subscribed", []byte(`{"subs":[{"pkg":"Space.Shields","source":"client"}]}`))
+	_, _, record = m.FromGame("w", "Space.Shields", []byte(`{"hp":5,"mp":2}`))
 	if record {
 		t.Fatal("subscribed data went to the scrollback too")
 	}
-	m.FromGame("w", "Char.Vitals", []byte(`{"p":{"hp":7}}`))
-	has(t, a.take(), `Char.Vitals {"p":{"hp":7}}`)
+	m.FromGame("w", "Space.Shields", []byte(`{"p":{"hp":7}}`))
+	has(t, a.take(), `Space.Shields {"p":{"hp":7}}`)
 
 	// a late display with other capabilities: the welcome, then the current document
 	if err := m.Join("w", "2", b, term); err != nil {
@@ -115,11 +115,11 @@ func TestTwoDisplaysShareOneSession(t *testing.T) {
 	has(t, got, "GNext.Core.Welcome")
 	sent := r.take()
 	has(t, sent, `GNext.Core.Client {"classes":["graphical","cell","text"]`)
-	has(t, sent, "Core.Supports.Remove") // a new welcome with what both can draw
+	has(t, sent, `Core.Supports.Add ["GNext 1"]`) // a new welcome with what both can draw
 	_ = m.Send("w", "2", "GNext.Subscribe", sub)
 	got = b.take()
 	has(t, got, "GNext.Subscribed")
-	has(t, got, `Char.Vitals {"f":{"hp":7,"mp":2}}`)
+	has(t, got, `Space.Shields {"hp":7,"mp":2}`)
 	r.take()
 
 	// commands of both with the same id: each reply goes to its sender with its own id
@@ -154,7 +154,7 @@ func TestTwoDisplaysShareOneSession(t *testing.T) {
 	m.Leave("w", "1")
 	lacks(t, r.take(), "GNext.Unsubscribe")
 	m.LeaveAll("2")
-	has(t, r.take(), `GNext.Unsubscribe {"pkgs":["Char.Vitals"]}`)
+	has(t, r.take(), `GNext.Unsubscribe {"pkgs":["Space.Shields"]}`)
 }
 
 func TestWhatADisplayMaySend(t *testing.T) {
@@ -290,5 +290,124 @@ func TestDisplaysListen(t *testing.T) {
 	say("1", ``)
 	if !slices.Equal(gone, []string{"Crew.Event.Hurt 1", "Space.Event 1"}) {
 		t.Fatal(gone)
+	}
+}
+
+// ADR 0009: a document is the message body, a patch is {"p":...}; only integrity wraps.
+func TestLateDisplayGetsTheBareDocument(t *testing.T) {
+	m, _ := setup()
+	m.Up("w", "g.example", 4000)
+	_ = m.Join("w", "1", &disp{}, gui)
+	m.FromGame("w", "GNext.Core.Welcome", []byte(welcomeMsg))
+	sub := json.RawMessage(`{"subs":[{"pkg":"Space.Shields"}]}`)
+	_ = m.Send("w", "1", "GNext.Subscribe", sub)
+	m.FromGame("w", "GNext.Subscribed", []byte(`{"subs":[{"pkg":"Space.Shields","source":"client"}]}`))
+	m.FromGame("w", "Space.Shields", []byte(`{"forward":100,"aft":80}`))
+	m.FromGame("w", "Space.Shields", []byte(`{"p":{"aft":75}}`))
+	b := &disp{}
+	_ = m.Join("w", "2", b, term)
+	_ = m.Send("w", "2", "GNext.Subscribe", sub)
+	has(t, b.take(), `Space.Shields {"aft":75,"forward":100}`)
+}
+
+func TestLateDisplayGetsTheWrapperWithIntegrity(t *testing.T) {
+	m, _ := setup()
+	m.Up("w", "g.example", 4000)
+	_ = m.Join("w", "1", &disp{}, gui)
+	m.FromGame("w", "GNext.Core.Welcome", []byte(`{"edition":1,"features":{"GNext.Integrity":1},"limits":{}}`))
+	sub := json.RawMessage(`{"subs":[{"pkg":"Space.Shields"}]}`)
+	_ = m.Send("w", "1", "GNext.Subscribe", sub)
+	m.FromGame("w", "GNext.Subscribed", []byte(`{"subs":[{"pkg":"Space.Shields","source":"client"}]}`))
+	m.FromGame("w", "Space.Shields", []byte(`{"q":4294967297,"f":{"forward":100}}`))
+	m.FromGame("w", "Space.Shields", []byte(`{"q":4294967298,"p":{"forward":90}}`))
+	b := &disp{}
+	_ = m.Join("w", "2", b, term)
+	_ = m.Send("w", "2", "GNext.Subscribe", sub)
+	has(t, b.take(), `Space.Shields {"f":{"forward":90},"q":4294967298}`)
+}
+
+func TestDisplaysDoNotSubscribeOrdinaryPackages(t *testing.T) {
+	m, r := setup()
+	a := &disp{}
+	m.Up("w", "g.example", 4000)
+	_ = m.Join("w", "1", a, gui)
+	m.FromGame("w", "GNext.Core.Welcome", []byte(welcomeMsg))
+	r.take()
+	a.take()
+	_ = m.Send("w", "1", "GNext.Subscribe", json.RawMessage(`{"subs":[{"pkg":"Char.Vitals"},{"pkg":"Room.Info"}]}`))
+	if got := r.take(); len(got) != 0 {
+		t.Fatalf("an ordinary package was subscribed at the game: %q", got)
+	}
+	has(t, a.take(), `GNext.Subscribed {"subs":[{"err":"not_subscribable","ok":false,"pkg":"Char.Vitals","source":"client"}`)
+}
+
+func TestNeedsUnsupportedPartsOfEveryDisplay(t *testing.T) {
+	m, r := setup()
+	m.Up("w", "g.example", 4000)
+	one, two := gui, term
+	one.Unsupported = []string{"GNext.Frame", "GNext.Package.Upload", "GNext.Sound", "GNext.Bogus"}
+	two.Unsupported = []string{"GNext.Frame", "GNext.Package.Upload"}
+	_ = m.Join("w", "1", &disp{}, one)
+	m.FromGame("w", "GNext.Core.Welcome", []byte(welcomeMsg))
+	has(t, r.take(), `GNext.Core.Client {"classes":["graphical"],"unsupported":["GNext.Package.Upload","GNext.Frame","GNext.Sound"],"widgets":["radar"]}`)
+	_ = m.Join("w", "2", &disp{}, two) // a part is lacking only when every display lacks it
+	has(t, r.take(), `GNext.Core.Client {"classes":["graphical","cell","text"],"unsupported":["GNext.Package.Upload","GNext.Frame"],"widgets":["radar"]}`)
+	m.Leave("w", "2")
+	has(t, r.take(), `GNext.Core.Client {"classes":["graphical"],"unsupported":["GNext.Package.Upload","GNext.Frame","GNext.Sound"]`)
+}
+
+// ADR 0007: names under GNext.Relay. never reach a game, and are not taken from one.
+func TestRelayNamesNeverReachAGameNorComeFromOne(t *testing.T) {
+	m, r := setup()
+	a := &disp{}
+	m.Up("w", "g.example", 4000)
+	_ = m.Join("w", "1", a, gui)
+	m.FromGame("w", "GNext.Core.Welcome", []byte(welcomeMsg))
+	r.take()
+	a.take()
+	// from the relay's own client: dropped
+	for _, pkg := range []string{"GNext.Relay.Listen", "GNext.Relay.Anything", "gnext.relay.listen"} {
+		if err := m.Send("w", LocalPort, pkg, json.RawMessage(`{"names":["Space.Event.*"]}`)); err != nil {
+			t.Fatalf("%s: %v", pkg, err)
+		}
+	}
+	// from a display: Listen is the relay's, any other is refused
+	if err := m.Send("w", "1", "GNext.Relay.Other", json.RawMessage(`{}`)); err == nil {
+		t.Error("a display's unknown relay message passed")
+	}
+	if got := r.take(); len(got) != 0 {
+		t.Fatalf("a relay name reached the game: %q", got)
+	}
+	// from the game: ignored, to nobody
+	for _, pkg := range []string{"GNext.Relay.Listen", "GNext.Relay.Whatever"} {
+		data, local, record := m.FromGame("w", pkg, []byte(`{"names":[]}`))
+		if data != nil || local || record {
+			t.Errorf("%s from a game was taken: %q %v %v", pkg, data, local, record)
+		}
+	}
+	if got := a.take(); len(got) != 0 {
+		t.Fatalf("a display was handed a relay name from a game: %q", got)
+	}
+}
+
+// ADR 0015: a server may report an upload stored; a display never says it.
+func TestStoredIsAServersStateOnly(t *testing.T) {
+	m, r := setup()
+	a, b := &disp{}, &disp{}
+	m.Up("w", "g.example", 4000)
+	_ = m.Join("w", "1", a, gui)
+	_ = m.Join("w", "2", b, term)
+	m.FromGame("w", "GNext.Core.Welcome", []byte(welcomeMsg))
+	r.take()
+	a.take()
+	b.take()
+	m.FromGame("w", "GNext.Package.State", []byte(`{"id":"me/pack","version":"1","state":"stored"}`))
+	has(t, a.take(), `GNext.Package.State {"id":"me/pack","version":"1","state":"stored"}`)
+	has(t, b.take(), `GNext.Package.State {"id":"me/pack","version":"1","state":"stored"}`)
+	if err := m.Send("w", "1", "GNext.Package.State", json.RawMessage(`{"id":"me/pack","version":"1","state":"stored"}`)); err == nil {
+		t.Error("a display reported stored")
+	}
+	if got := r.take(); len(got) != 0 {
+		t.Fatalf("sent %q", got)
 	}
 }

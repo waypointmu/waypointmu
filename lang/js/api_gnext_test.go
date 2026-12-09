@@ -79,7 +79,7 @@ func TestGNextScript(t *testing.T) {
 
 	// The subscription is confirmed, then the data arrives.
 	feed(`GNext.Subscribed {"subs":[{"pkg":"Char.Vitals","source":"client","ok":true}]}`)
-	feed(`Char.Vitals {"f":{"hp":40}}`)
+	feed(`Char.Vitals {"hp":40}`)
 	if r, ok := g.bus.find("data"); !ok || r.args[0] != 40.0 {
 		t.Fatalf("data = %v; logs %v", r, g.logs)
 	}
