@@ -107,6 +107,8 @@ type Options struct {
 	SharedDir string
 	// ExecList is the player's list of programs wpmu.exec may run (api_exec.go); nil: none can run.
 	ExecList ExecList
+	// Dialogs shows the native file panels (wpmu.dialog, api_dialog.go); nil = this client has none.
+	Dialogs *Dialogs
 	// Screens shows a package's own web page (wpmu.screen; docs/adr/0006); nil = this client cannot.
 	Screens ScreenHost
 	// WM returns a world's window manager (the object-oriented UI API, docs/design/13-ui-api.md).

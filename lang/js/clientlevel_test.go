@@ -55,6 +55,8 @@ type clientRig struct {
 	shared string
 	list   *FileExecList
 	sends  []string
+	dialog *fakePanels
+	dlgs   *Dialogs
 }
 
 // newClientRig has a perm manager that asks through c.answer and the hosts above.
@@ -65,7 +67,10 @@ func newClientRig(t *testing.T) *clientRig {
 		done(c.answer)
 	})})
 	c.shared, c.list = t.TempDir(), NewFileExecList(filepath.Join(t.TempDir(), "exec-allowed.json"))
+	c.dialog = &fakePanels{}
+	c.dlgs = NewDialogs(c.dialog, filepath.Join(t.TempDir(), "dialog-state.json"))
 	c.rig = newRig(t, func(o *Options) {
+		o.Dialogs = c.dlgs
 		o.Perm, o.Sessions, o.Screens = c.pm, c.worlds, c.screen
 		o.SharedDir, o.ExecList = c.shared, c.list
 		o.Storage = NewStores(t.TempDir()).Open

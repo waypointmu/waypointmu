@@ -67,3 +67,24 @@ func TestConfirmAsksWhateverThePolicy(t *testing.T) {
 type askerFunc func(Question, func(Answer))
 
 func (f askerFunc) Ask(q Question, done func(Answer)) { f(q, done) }
+
+// dialog:files (the native file panels) follows the same rule as worlds:session.
+func TestDialogFilesIsOfficialOnly(t *testing.T) {
+	if !OfficialOnly(DialogFiles) || DialogFiles.Reach() != ReachClient || !CrossWorld(DialogFiles) {
+		t.Fatal("dialog:files is an official-only client-reach capability")
+	}
+	m := NewManager(Options{Asker: askerFunc(func(Question, func(Answer)) { t.Fatal("asked") })})
+	ours := Principal{Kind: Extension, ID: "waypointmu/object-editor", Hash: "ed25519:k", Official: true}
+	theirs := Principal{Kind: Extension, ID: "someone/ext", Hash: "ed25519:j"}
+	m.SetManifest(ours, []Capability{DialogFiles})
+	m.SetManifest(theirs, []Capability{DialogFiles})
+	if m.Check(ours, DialogFiles) != Allow || m.Check(theirs, DialogFiles) != Deny {
+		t.Fatal("only the official extension that declared it")
+	}
+	if m.Check(Principal{Kind: WorldPkg, ID: "waypointmu/x", World: "w", Official: true}, DialogFiles) != Deny {
+		t.Fatal("world package")
+	}
+	if m.Grant(theirs, DialogFiles, true) == nil {
+		t.Fatal("granted to a user-installed extension")
+	}
+}

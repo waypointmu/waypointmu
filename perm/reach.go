@@ -77,6 +77,10 @@ const (
 	// SessionReconnect lets a client-level extension close a world's connection and connect it
 	// again, logging in with credentials it names (wpmu.sessions.reconnect). Official only.
 	SessionReconnect Capability = "session:reconnect"
+	// DialogFiles lets a client-level extension show the system's open, save and folder panels and
+	// read and write the files the player chose in them (wpmu.dialog). The player's own click in
+	// the native panel is the consent, so nothing more is asked. Official only.
+	DialogFiles Capability = "dialog:files"
 	// LuaReflect: Lua's debug reflection functions in the world's shared state, when
 	// lua_debug_reflection is "ask" (ReflectDecision).
 	LuaReflect Capability = "lua:reflect"
@@ -93,7 +97,7 @@ func Call(pkg, name string) Capability { return Capability("call:" + pkg + "/" +
 
 // clientReach are the Client capabilities by name.
 var clientReach = map[Capability]bool{
-	WorldsAll: true, WorldsSession: true, SessionReconnect: true, WorldsRead: true, WorldsConnect: true, UIClient: true, UIWindow: true,
+	WorldsAll: true, WorldsSession: true, SessionReconnect: true, DialogFiles: true, WorldsRead: true, WorldsConnect: true, UIClient: true, UIWindow: true,
 	KeysGlobal: true, SettingsClient: true, PackagesManage: true, UIAll: true, TFEval: true,
 }
 
@@ -130,7 +134,7 @@ func ReachOf(c Capability) Reach { return c.Reach() }
 var Known = []Capability{
 	UIWorld, SessionSend, SessionCapture, SessionLines, PlayerInput, GMCPSupports, Store, Media, FetchGamePacks, UICommands, UIMenu,
 	UIFocus, UIWorkspace, UIScreen, PackagesInstall,
-	WorldsRead, WorldsAll, WorldsSession, SessionReconnect, WorldsConnect, UIClient, UIWindow, KeysGlobal, SettingsClient, PackagesManage, UIAll, TFEval,
+	WorldsRead, WorldsAll, WorldsSession, SessionReconnect, DialogFiles, WorldsConnect, UIClient, UIWindow, KeysGlobal, SettingsClient, PackagesManage, UIAll, TFEval,
 	ClipboardWrite, ClipboardRead, Notify, SpeechListen, SpeechSpeak, EventsGlobal, LuaReflect, Process,
 }
 
@@ -155,6 +159,7 @@ var wording = map[Capability]string{
 	WorldsRead:       "see your list of worlds and which are connected",
 	WorldsAll:        "see and act in EVERY world you play, including what you type there",
 	SessionReconnect: "disconnect a world and log in to it again as an account it names",
+	DialogFiles:      "show open and save panels and read and write the files you pick in them",
 	WorldsSession:    "send commands to any of your worlds and read the game's replies, naming the world",
 	WorldsConnect:    "connect, disconnect and add worlds",
 	UIClient:         "add menus and toolbar buttons to the whole window",
@@ -206,7 +211,7 @@ func Prompt(c Capability) string { return Wording(c) + " (" + string(c) + ")" }
 // OfficialOnly reports whether c may be held only by the client's own extensions (Principal.Official):
 // addressing worlds by name. Everyone else is denied it, whatever the manifest declares and
 // whatever the user answers: it is not asked, not granted and not remembered.
-func OfficialOnly(c Capability) bool { return c == WorldsSession || c == SessionReconnect }
+func OfficialOnly(c Capability) bool { return c == WorldsSession || c == SessionReconnect || c == DialogFiles }
 
 // ErrWorldClientReach is the install refusal for a world package declaring a Client capability.
 var ErrWorldClientReach = fmt.Errorf("a world package cannot reach the whole client; ask its author for an extension")

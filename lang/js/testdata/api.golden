@@ -1,7 +1,16 @@
-api 24
+api 25
 sync clipboard.set(text)
 stub commands.add()
 sync crypto.sha256(input)
+sync dialog.available()
+sync dialog.clearRecent()
+async dialog.openFile(opts)
+async dialog.openFolder(opts)
+async dialog.readFile(path, opts)
+async dialog.readFolder(path, opts)
+sync dialog.recent()
+async dialog.saveFile(opts)
+async dialog.writeFile(path, text, opts)
 sync display()
 sync encoding.base64ToText(b64)
 sync events.off(handle)
