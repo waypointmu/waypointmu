@@ -29,6 +29,10 @@ type PackageStorage interface {
 
 // PackageInfo describes an installed package of the standard to a realm (lua.PackageInfo).
 type PackageInfo struct {
+	// Screens says it may offer a screen (wpmu.screen): one of ours, signed, or a developer's folder
+	// (mpkg.StdHost.Screens).
+	Screens bool
+
 	ID, Version string
 	World       string // the world it runs for ("" client-wide)
 	ClientWide  bool

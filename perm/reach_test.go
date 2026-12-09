@@ -15,7 +15,7 @@ func TestReachTable(t *testing.T) {
 	for c, want := range map[Capability]Reach{
 		UIWorld: ReachWorld, SessionSend: ReachWorld, SessionCapture: ReachWorld, GMCP("Char"): ReachWorld,
 		GMCPSupports: ReachWorld, Store: ReachWorld, Media: ReachWorld, FetchGamePacks: ReachWorld,
-		UICommands: ReachWorld, UIMenu: ReachWorld, UIFocus: ReachWorld, UIWorkspace: ReachWorld,
+		UICommands: ReachWorld, UIMenu: ReachWorld, UIFocus: ReachWorld, UIWorkspace: ReachWorld, UIScreen: ReachWorld,
 		SessionConnect("Other.Example"): ReachWorld, PackagesInstall: ReachWorld,
 		WorldsRead: ReachClient, WorldsAll: ReachClient, WorldsConnect: ReachClient, UIClient: ReachClient,
 		UIWindow: ReachClient, KeysGlobal: ReachClient, SettingsClient: ReachClient, PackagesManage: ReachClient,

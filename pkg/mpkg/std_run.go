@@ -147,6 +147,7 @@ func (m *Manager) stdStart1(world, id string, t Target) error {
 		if rec.Std, err = m.stdHost(g, world, r); err != nil {
 			return err
 		}
+		rec.Std.Screens = stdScreens(loaded)
 		if err := jt.LoadWPK(rec, nil); err != nil {
 			return err
 		}
@@ -255,7 +256,9 @@ func LuaModules(files string, libs []gmcpkg.Library) func(string) ([]byte, error
 // StdHost is what a running package of the standard asks the manager for.
 type StdHost struct {
 	ClientWide bool
-	Allowed    func(permission string) bool // the standard's names: send, lines, input, ui:commands
+	// Screens says the package may show its own web page (stdScreens; docs/adr/0006).
+	Screens bool
+	Allowed func(permission string) bool // the standard's names: send, lines, input, ui:commands
 	// Ask puts a declared, unanswered "input" or "ui:commands" to the player in the client's own
 	// prompt. True: allowed, or the question is open (nothing is delivered until a yes).
 	Ask        func(permission string) bool
@@ -263,6 +266,20 @@ type StdHost struct {
 	Linked     Linked        // what its code reaches of linked packages (linked.go)
 	LastRun    func() string // the version that ran last, "" never
 	SetLastRun func(version string)
+}
+
+// stdScreens says a loaded package may show its own web page inside a client (docs/adr/0006): one
+// of ours, signed by a key the built-in root certifies for waypointmu/*, or a folder the player
+// linked with developer mode on. Every library running in its realm must pass the same test.
+func stdScreens(l gmcpkg.Loaded) bool {
+	if !l.RunsCode {
+		return false
+	}
+	folder := l.Record.Linked != "" && l.Record.Path == gmcpkg.Developer
+	if !folder && !(strings.HasPrefix(l.Record.ID, reservedNamespace) && l.Record.Path == gmcpkg.Sole) {
+		return false
+	}
+	return !slices.ContainsFunc(l.Libraries, func(lib gmcpkg.Library) bool { return !strings.HasPrefix(lib.ID, reservedNamespace) })
 }
 
 // lastRunFile, beside a package's storage, keeps the version that ran last.
