@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/waypointmu/gmcpkg"
+	"github.com/waypointmu/waypointmu/pkg/stdtest"
 )
 
 func (m *Manager) mustStd(t *testing.T) *gmcpkg.Manager {
@@ -73,4 +74,35 @@ func TestInstallShipped(t *testing.T) {
 	if r, _ := m.stdGet("", id); r.Version != "1.1.0" {
 		t.Fatalf("downgraded to %s", r.Version)
 	}
+}
+
+// An older copy a user installed from the repository (asked, trusted, no permissions yet) is brought up to the
+// shipped version, and the permissions the package declares are allowed.
+func TestInstallShippedUpgradesAnEarlierInstall(t *testing.T) {
+	m, _, _, repo := stdSetup(t)
+	const id = "waypointmu/editor"
+	m.o.Std.Shipped = []string{id}
+	man, files := worldPkg(id, "1.0.0", "")
+	repo.Add(man, files)
+	done, _ := ok(t)
+	m.Install(Request{World: "W", Arg: id}, done)
+	if r, found := m.stdGet("", id); !found || r.Version != "1.0.0" {
+		t.Fatalf("not installed from the repository: %+v %v", r, found)
+	}
+	man2, files2 := worldPkg(id, "1.0.1", "")
+	m.InstallShipped(repoArchive(t, repo, man2, files2), done)
+	r, _ := m.stdGet("", id)
+	if r.Version != "1.0.1" {
+		t.Fatalf("version %s, want the shipped 1.0.1", r.Version)
+	}
+	for _, name := range []string{"lines", "notify"} {
+		if ok, err := m.mustStd(t).Allowed("W", id, name); err != nil || !ok {
+			t.Fatalf("%s not allowed after the upgrade: %v %v", name, ok, err)
+		}
+	}
+}
+
+func repoArchive(t *testing.T, r *stdtest.Repo, manifest string, files map[string]string) []byte {
+	t.Helper()
+	return r.Archive(manifest, files)
 }
