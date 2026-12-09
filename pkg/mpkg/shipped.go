@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package mpkg
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/waypointmu/gmcpkg"
+)
+
+// shippedFile records, per package, the newest version InstallShipped has put in this data folder,
+// so a user who removed a shipped package is not given it back at every start.
+const shippedFile = "shipped.json"
+
+// InstallShipped installs a signed package that came with the client (its archive embedded in the
+// program), without a question and without the network. It is for packages that are part of the
+// product, as much as the program itself: the install still checks the signature against the
+// built-in root, and the permissions the package asks for are still asked when it first uses them.
+//
+// It installs when the package is not installed yet or an older version is, and then once per
+// shipped version: a user who removes it keeps it removed until the program ships a newer one.
+// A newer version already installed (from the repository, say) is never replaced. Later versions
+// come from the repository by the usual update. Call it on the loop; done is called on it, with
+// an empty message when there was nothing to do.
+func (m *Manager) InstallShipped(archive []byte, done Done) {
+	p, err := gmcpkg.Open(archive)
+	if err != nil {
+		done.call("", fmt.Errorf("a shipped package cannot be read: %w", err))
+		return
+	}
+	id, ver := p.Manifest.ID, p.Manifest.Version
+	seeded := m.readShipped()
+	if v, ok := seeded[id]; ok && gmcpkg.InRange(v, ">="+ver) {
+		done.call("", nil)
+		return
+	}
+	if r, ok := m.stdGet("", id); ok && gmcpkg.InRange(r.Version, ">="+ver) {
+		m.writeShipped(id, r.Version)
+		done.call("", nil)
+		return
+	}
+	dir := filepath.Join(m.o.DataDir, "cache", "shipped")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		done.call("", err)
+		return
+	}
+	file := filepath.Join(dir, strings.ReplaceAll(id, "/", "-")+"-"+ver+".mudcpk")
+	if err := os.WriteFile(file, archive, 0o600); err != nil {
+		done.call("", err)
+		return
+	}
+	run(m, func(ctx context.Context) ([]gmcpkg.Installed, error) {
+		g, err := m.Std()
+		if err != nil {
+			return nil, err
+		}
+		return g.Seed(ctx, []string{file})
+	}, func(got []gmcpkg.Installed, err error) {
+		os.Remove(file)
+		if err != nil {
+			done.call("", fmt.Errorf("%s: %w", id, err))
+			return
+		}
+		m.writeShipped(id, ver)
+		m.stdChanged()
+		if len(got) == 0 {
+			done.call("", nil)
+			return
+		}
+		done.call("% "+id+" "+ver+" came with the client and is installed.", nil)
+	})
+}
+
+func (m *Manager) readShipped() map[string]string {
+	out := map[string]string{}
+	if b, err := os.ReadFile(filepath.Join(m.o.DataDir, shippedFile)); err == nil {
+		_ = json.Unmarshal(b, &out)
+	}
+	return out
+}
+
+func (m *Manager) writeShipped(id, ver string) {
+	s := m.readShipped()
+	s[id] = ver
+	if b, err := json.MarshalIndent(s, "", " "); err == nil {
+		_ = os.WriteFile(filepath.Join(m.o.DataDir, shippedFile), b, 0o644)
+	}
+}
