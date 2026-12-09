@@ -31,7 +31,7 @@ func TestShippedClientExtensionIsOfficial(t *testing.T) {
 	m, _, a, repo := stdSetup(t)
 	const id = "waypointmu/editor"
 	m.o.Std.Shipped = []string{id}
-	man, files := clientExt(id, "1.0.0", "send", "lines", "process", "waypointmu-engine/worlds:session", "waypointmu-engine/ui:screen")
+	man, files := clientExt(id, "1.0.0", "send", "lines", "process", "waypointmu-engine/worlds:session", "waypointmu-engine/session:reconnect", "waypointmu-engine/ui:screen", "fs:read:~/.wpmu/objedit", "fs:write:~/.wpmu/objedit")
 	done, _ := ok(t)
 	m.InstallShipped(repoArchive(t, repo, man, files), done)
 	r, found := m.stdGet("", id)
@@ -45,7 +45,7 @@ func TestShippedClientExtensionIsOfficial(t *testing.T) {
 		t.Fatalf("the user was asked: %v", a.last())
 	}
 	g := m.mustStd(t)
-	for _, name := range []string{"send", "lines", "process", "waypointmu-engine/worlds:session", "waypointmu-engine/ui:screen"} {
+	for _, name := range []string{"send", "lines", "process", "waypointmu-engine/worlds:session", "waypointmu-engine/session:reconnect", "waypointmu-engine/ui:screen", "fs:read:~/.wpmu/objedit", "fs:write:~/.wpmu/objedit"} {
 		if ok, err := g.Allowed("", id, name); err != nil || !ok {
 			t.Errorf("%s not allowed: %v %v", name, ok, err)
 		}
@@ -68,6 +68,11 @@ func TestShippedClientExtensionIsOfficial(t *testing.T) {
 	pm := perm.NewManager(perm.Options{Records: pkgRecordsTest{m}})
 	if d := pm.Check(p, perm.WorldsSession); d != perm.Allow {
 		t.Errorf("worlds:session for the shipped editor: %v", d)
+	}
+	for _, c := range []perm.Capability{perm.SessionReconnect, perm.FSRead("~/.wpmu/objedit/profiles.json"), perm.FSWrite("~/.wpmu/objedit/profiles.json"), perm.SessionSend, perm.SessionCapture, perm.UIScreen} {
+		if d := pm.Check(p, c); d != perm.Allow {
+			t.Errorf("%s for the shipped editor: %v", c, d)
+		}
 	}
 	if d := pm.Check(p, perm.Process); d != perm.Allow {
 		t.Errorf("process for the shipped editor: %v", d)
