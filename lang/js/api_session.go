@@ -48,11 +48,14 @@ type CaptureHost interface {
 	Capture(world string, cmds []string, o session.CaptureOptions, done func([]line.Line, error))
 }
 
-// captureOpts reads wpmu.session.capture's options: {timeout (ms), accept, visible, marker}.
+// captureOpts reads wpmu.session.capture's options: {timeout (ms), accept, reject, visible, marker,
+// color}. With color the promise resolves to one list of styled runs per line instead of strings.
 func captureOpts(raw json.RawMessage) (session.CaptureOptions, error) {
 	var o struct {
 		Timeout float64 `json:"timeout"`
 		Accept  string  `json:"accept"`
+		Reject  string  `json:"reject"`
+		Color   bool    `json:"color"`
 		Visible bool    `json:"visible"`
 		Marker  string  `json:"marker"`
 	}
@@ -61,7 +64,7 @@ func captureOpts(raw json.RawMessage) (session.CaptureOptions, error) {
 			return session.CaptureOptions{}, fmt.Errorf("capture: options: %v", err)
 		}
 	}
-	return session.CaptureOptions{Timeout: time.Duration(o.Timeout * float64(time.Millisecond)), Accept: o.Accept,
+	return session.CaptureOptions{Timeout: time.Duration(o.Timeout * float64(time.Millisecond)), Accept: o.Accept, Reject: o.Reject, Color: o.Color,
 		Visible: o.Visible, Marker: o.Marker}, nil
 }
 
@@ -225,6 +228,10 @@ func init() {
 		ch.Capture(r.rt.world, cmds, o, func(ls []line.Line, err error) {
 			if err != nil {
 				done(nil, err)
+				return
+			}
+			if o.Color {
+				done(session.CaptureSpans(ls), nil)
 				return
 			}
 			done(session.CaptureTexts(ls), nil)

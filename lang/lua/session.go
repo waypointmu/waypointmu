@@ -195,6 +195,7 @@ func (r *Runtime) sessionTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 				o.Timeout = time.Duration(float64(n) * float64(time.Millisecond))
 			}
 			o.Accept = luaOptString(L, v, "accept")
+			o.Reject = luaOptString(L, v, "reject")
 			o.Marker = luaOptString(L, v, "marker")
 			o.Visible = glua.LVAsBool(v.RawGetString("visible"))
 		case *glua.LNilType:

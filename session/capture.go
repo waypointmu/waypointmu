@@ -62,6 +62,14 @@ type CaptureOptions struct {
 	// Accept is an optional regular expression (Go syntax) over a line's plain text: only lines it
 	// matches belong to the capture. Lines it rejects (pages, room chatter) display as usual.
 	Accept string
+	// Reject is an optional regular expression (Go syntax): a line it matches is not part of the
+	// capture and displays as usual, even when Accept matches it.
+	Reject string
+	// Color keeps the lines' colour and attributes: each captured line is its text with ANSI SGR
+	// sequences (line.Line.ANSI), which CaptureTexts, a relay's answer included, carries as text and
+	// CaptureSpans turns back into spans. Accept and Reject still see the plain text. It has colour
+	// only if the client offers its lines with their style.
+	Color bool
 	// Visible lets the captured lines display and run through triggers as usual (debugging). Marker
 	// lines are always swallowed.
 	Visible bool
@@ -102,7 +110,9 @@ type capReq struct {
 	begin, end    string
 	marker        string
 	accept        *regexp.Regexp
+	reject        *regexp.Regexp
 	visible       bool
+	color         bool
 	timeout       time.Duration
 	collecting    bool
 	lines         []line.Line
@@ -220,13 +230,20 @@ func (c *Capturer) prepare(cmds []string, o CaptureOptions) (*capReq, error) {
 	} else if !strings.HasPrefix(base, CapturePrefix) || CheckCaptureLine(base) != nil || strings.ContainsAny(base, " ;[]{}()%\\,=") {
 		return nil, fmt.Errorf("%w: token", ErrCaptureInput)
 	}
-	r := &capReq{cmds: cmds, base: base, begin: base + "-BEGIN", end: base + "-END", marker: tmpl, visible: o.Visible}
+	r := &capReq{cmds: cmds, base: base, begin: base + "-BEGIN", end: base + "-END", marker: tmpl, visible: o.Visible, color: o.Color}
 	if o.Accept != "" {
 		re, err := regexp.Compile(o.Accept)
 		if err != nil {
 			return nil, fmt.Errorf("%w: accept: %v", ErrCaptureInput, err)
 		}
 		r.accept = re
+	}
+	if o.Reject != "" {
+		re, err := regexp.Compile(o.Reject)
+		if err != nil {
+			return nil, fmt.Errorf("%w: reject: %v", ErrCaptureInput, err)
+		}
+		r.reject = re
 	}
 	r.timeout = o.Timeout
 	if r.timeout <= 0 {
@@ -399,8 +416,12 @@ func (c *Capturer) Offer(l line.Line) bool {
 			c.mu.Unlock()
 			c.finish(r, next)
 			return true
-		case r.collecting && (r.accept == nil || r.accept.MatchString(plain)):
-			r.lines = append(r.lines, l)
+		case r.collecting && (r.accept == nil || r.accept.MatchString(plain)) && (r.reject == nil || !r.reject.MatchString(plain)):
+			kept := l
+			if r.color {
+				kept = line.Line{Spans: []line.Span{{Text: l.ANSI(nil)}}}
+			}
+			r.lines = append(r.lines, kept)
 			c.mu.Unlock()
 			return !r.visible
 		}
@@ -415,6 +436,51 @@ func (c *Capturer) Offer(l line.Line) bool {
 		}
 	}
 	return false
+}
+
+// StyledText is one run of a captured line with its style, as scripts and the window's pages write
+// spans: fg and bg are a palette index or "#rrggbb", absent for the default.
+type StyledText struct {
+	S     string `json:"s"`
+	Fg    any    `json:"fg,omitempty"`
+	Bg    any    `json:"bg,omitempty"`
+	B     bool   `json:"b,omitempty"`
+	Dim   bool   `json:"dim,omitempty"`
+	I     bool   `json:"i,omitempty"`
+	U     bool   `json:"u,omitempty"`
+	St    bool   `json:"st,omitempty"`
+	Blink bool   `json:"blink,omitempty"`
+	Rev   bool   `json:"rev,omitempty"`
+}
+
+// CaptureSpans is the styled runs of the lines of a Color capture, one list per line.
+func CaptureSpans(ls []line.Line) [][]StyledText {
+	color := func(c line.Color) any {
+		switch c.Kind {
+		case line.Indexed:
+			return int(c.Index)
+		case line.RGB:
+			return fmt.Sprintf("#%06x", c.RGB)
+		}
+		return nil
+	}
+	out := make([][]StyledText, len(ls))
+	for i, l := range ls {
+		d := line.NewDecoder(line.Options{MXP: line.Off, Pueblo: line.Off})
+		runs := []StyledText{}
+		for _, x := range d.Decode(l.Text()).Lines {
+			for _, s := range x.Spans {
+				if s.Text == "" {
+					continue
+				}
+				runs = append(runs, StyledText{S: s.Text, Fg: color(s.Fg), Bg: color(s.Bg),
+					B: s.Attr&line.Bold != 0, Dim: s.Attr&line.Dim != 0, I: s.Attr&line.Italic != 0, U: s.Attr&line.Underline != 0,
+					St: s.Attr&line.Strike != 0, Blink: s.Attr&line.Blink != 0, Rev: s.Attr&line.Reverse != 0})
+			}
+		}
+		out[i] = runs
+	}
+	return out
 }
 
 // CaptureTexts is the plain text of captured lines (what scripts receive).

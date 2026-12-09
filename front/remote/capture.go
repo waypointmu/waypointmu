@@ -53,6 +53,8 @@ type CaptureRunMsg struct {
 	Timeout int      `json:"timeout,omitempty"` // ms, at most 30000
 	Accept  string   `json:"accept,omitempty"`  // a regular expression (Go syntax)
 	Marker  string   `json:"marker,omitempty"`  // the marker command template ("think %s")
+	Reject  string   `json:"reject,omitempty"`  // lines it matches stay on screen (a newer engine)
+	Color   bool     `json:"color,omitempty"`   // the lines come with ANSI colour (a newer engine)
 }
 
 // CaptureResultMsg is the answer: the captured lines' plain text, or an error code and message.
@@ -129,7 +131,7 @@ func (s *Server) handleCapture(r *Head, p wire.Peer, t, reqID string, raw []byte
 	}
 	var m CaptureRunMsg
 	if json.Unmarshal(raw, &m) != nil || m.Session == "" || len(m.Session) > 256 || len(m.Cmds) > session.MaxCaptureCommands ||
-		m.Timeout < 0 || len(m.Accept) > 4096 || len(m.Marker) > 256 {
+		m.Timeout < 0 || len(m.Accept) > 4096 || len(m.Reject) > 4096 || len(m.Marker) > 256 {
 		return true, bad(t)
 	}
 	reply := func(lines []string, err error) {
@@ -144,7 +146,7 @@ func (s *Server) handleCapture(r *Head, p wire.Peer, t, reqID string, raw []byte
 		return true, nil
 	}
 	o := session.CaptureOptions{Timeout: min(time.Duration(m.Timeout)*time.Millisecond, MaxRemoteCaptureTimeout),
-		Accept: m.Accept, Marker: m.Marker}
+		Accept: m.Accept, Reject: m.Reject, Color: m.Color, Marker: m.Marker}
 	if o.Timeout == 0 {
 		o.Timeout = session.DefaultCaptureTimeout
 	}
@@ -167,7 +169,7 @@ func (l *Link) Capture(ctx context.Context, sess string, cmds []string, o sessio
 		return nil, wire.ErrClosed
 	}
 	ms := int(min(o.Timeout, MaxRemoteCaptureTimeout) / time.Millisecond)
-	v, err := c.RawRequest(ctx, TCaptureRun, fields(CaptureRunMsg{Session: sess, Cmds: cmds, Timeout: ms, Accept: o.Accept, Marker: o.Marker}))
+	v, err := c.RawRequest(ctx, TCaptureRun, fields(CaptureRunMsg{Session: sess, Cmds: cmds, Timeout: ms, Accept: o.Accept, Reject: o.Reject, Color: o.Color, Marker: o.Marker}))
 	if err != nil {
 		return nil, err
 	}
