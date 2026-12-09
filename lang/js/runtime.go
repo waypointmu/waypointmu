@@ -102,6 +102,8 @@ type Options struct {
 	Focus func(world, op, arg string) (any, error)
 	// Hints is the client's hints service (wpmu.hints; 19-window-management.md §8.5); nil = none.
 	Hints HintsFunc
+	// Screens shows a package's own web page (wpmu.screen; docs/adr/0006); nil = this client cannot.
+	Screens ScreenHost
 	// WM returns a world's window manager (the object-oriented UI API, docs/design/13-ui-api.md).
 	WM func(world string) *wm.WM
 	// Libraries returns an installed script library's files by id (ruling R6: libraries are never
@@ -282,6 +284,7 @@ func (r *Realm) Eval(src string) error {
 
 // Realm is one package's isolated JavaScript.
 type Realm struct {
+	screens  map[string]*realmScreen // wpmu.screen (api_screen.go)
 	rt       *Runtime
 	owner    perm.Principal
 	id       string
@@ -695,7 +698,8 @@ func (r *Realm) close(reason string) {
 
 func (r *Realm) teardown() {
 	rs := r.rt.rs
-	r.gnTeardown() // api_gnext.go
+	r.gnTeardown()     // api_gnext.go
+	r.screenTeardown() // api_screen.go
 	for _, id := range r.timers {
 		rs.o.Loop.Stop(id)
 	}

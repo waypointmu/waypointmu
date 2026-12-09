@@ -40,6 +40,10 @@ const (
 	UIClient       Capability = "ui:client"
 	UIWorld        Capability = "ui:world"
 	UIWorkspace    Capability = "ui:workspace"
+	// UIScreen lets a package show its own web page inside the client, sandboxed and without
+	// network access, and exchange messages with it (docs/adr/0006). Only our signed packages and
+	// a developer's linked folder may use it.
+	UIScreen       Capability = "ui:screen"
 	SessionCapture Capability = "session:capture"
 	SessionSend    Capability = "session:send"
 	// SessionLines and PlayerInput are the standard's "lines" and "input" (gmcpkg-std part II,

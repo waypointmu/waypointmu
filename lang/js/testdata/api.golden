@@ -1,4 +1,4 @@
-api 21
+api 22
 sync clipboard.set(text)
 stub commands.add()
 sync crypto.sha256(input)
@@ -62,6 +62,11 @@ sync pkg.settings.on(fn)
 sync pkg.settings.reset(key)
 sync pkg.settings.schema()
 sync pkg.settings.set(key, value)
+sync screen.available()
+sync screen.post(id, data)
+sync screen.register(spec)
+async screen.show(id)
+sync screen.unregister(id)
 async session.capture(cmds, opts)
 sync session.character()
 sync session.charset()
