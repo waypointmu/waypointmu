@@ -45,7 +45,7 @@ denies them to every non-official principal and `Grant` refuses them; both are c
 world package never has them. Engine names: `waypointmu-engine/worlds:session`,
 `waypointmu-engine/session:reconnect`.
 
-**API** (`core.APIVersion` 24): `wpmu.sessions.capture/send/reconnect/get(world)`;
+**API** (`core.APIVersion` 24; 25 adds `wpmu.dialog`): `wpmu.sessions.capture/send/reconnect/get(world)`;
 `wpmu.session.reconnect({world, login})`; `wpmu.screen.show(id, world?)`, `post(id, data,
 world?)`, and `open(arg, world)` / `message(data, world)` callbacks for client-level screens
 (`js.Screen.World == ""`, `OpenIn`, `MessageFrom`). The scope test that forbids any API function
@@ -67,6 +67,42 @@ whole client (shared by all worlds). In addition `~/.wpmu/objedit/<path>` maps t
 (read, list) / `fs:write:~/.wpmu/objedit` (write, remove). No other path outside the private
 folder is reachable.
 
+**File panels** (`wpmu.dialog`; `dialog:files` declared + official client-level; `core.APIVersion`
+25; engine name `waypointmu-engine/dialog:files`, an official-only, client-reach capability like
+`worlds:session`). A sandboxed page has no filesystem, so the extension asks the host for the
+system's own panels and the engine reads and writes exactly what the player chose
+(`lang/js/api_dialog.go`, `Options.Dialogs`, host interface `DialogHost`; the client implements it
+with Wails `OpenFileDialog`/`OpenMultipleFilesDialog`/`SaveFileDialog`/`OpenDirectoryDialog`; the
+terminal client has none: `wpmu.dialog.available()` is `false`).
+
+- `available()`; `openFile({title, filters:[{name, extensions}], multiple, startKey, encoding})`
+  -> `{files:[{path, name, size, text, encoding, tooLarge, binary}]}` or `null` on cancel;
+  `openFolder({title, startKey, maxFiles, extensions, encoding})` -> `{folder, files:[{path,
+  relPath, size, text}], truncated, skipped}` or `null`; `saveFile({title, suggestedName, text,
+  startKey, filters, encoding})` -> `{path, name, size}` or `null`; `readFile(path, {encoding})`;
+  `readFolder(path, {maxFiles, extensions, encoding})`; `writeFile(path, text, {encoding})`;
+  `recent()` -> `[{path, name}]` (last 10, newest first); `clearRecent()`.
+- **Consent**: the player's own click in the native panel. Nothing else is asked, the first use
+  included. The extension must declare `dialog:files`; every other realm gets a permission error.
+- **Grants** (per extension, in memory for this run of the app): a file picked in an Open panel may
+  be read and written back (save in place), and the visible files directly in its folder may be
+  read (`readFile`, `readFolder`): that is the include pool for `#include` next to the opened file;
+  a folder picked in Open Folder is readable in full (visible files, no `node_modules`, links not
+  followed); a file picked in a Save panel may be read and written. A file only in the persisted
+  `recent` list (picked in an earlier run) may be read but not written: writing needs a Save panel
+  again. Everything else is refused, including `..` out of a granted folder, hidden files, and
+  links that lead out (paths are resolved through symbolic links before the check).
+- **Limits**: 2 MiB per file from an Open panel or `readFile` (larger: `tooLarge`, no text); 1 MiB
+  per file and 2000 files in a folder read; 16 MiB per write; files with a NUL byte are `binary`
+  and carry no text. Text is UTF-8 (a BOM is noted as `utf-8-bom`) or else Latin-1 (detected;
+  `encoding` forces `utf-8` or `latin1`; writing back uses the `encoding` the read reported).
+- **Writes** go to a temporary file in the same folder and are renamed over the target, mode 0644
+  (a symbolic link is written through). Only a path chosen in a Save panel or opened in an Open
+  panel by the same extension, this run, is ever written.
+- **Memory**: `<data>/dialog-state.json` (0600) keeps the last folder per `(extension, startKey)`
+  and the recent list per extension. A panel starts in that folder when it still exists.
+- One panel at a time; panels run on a loop worker, results come back on the loop.
+
 ## 4. Conservative choices and alternatives (owner's call)
 
 - Official requires the shipped list, not the registry. Alternative: official = any
@@ -79,3 +115,10 @@ folder is reachable.
   size+mtime or hash at allow time and refuse when it changed.
 - Passive `lines` of another world (a stream) is not provided; only `capture` and `send`.
 - Windows and Linux still show no screens (ADR 0006); not changed.
+- File panels: `writeFile` is limited to files chosen in a panel in this run; the editor
+  falls back to a Save panel for a file reopened from the recent list. Alternative: let a click on
+  a recent entry grant writing too (convenient, but then a remembered path is writable without a
+  native panel). The opened file's folder grant is its direct visible children only; alternative:
+  the whole subtree (finds `#include "inc/x.minc"` by relative path, but opening a file in a home
+  folder would expose the home folder to the extension). Instead a folder opened with Open Folder
+  is a full subtree grant.

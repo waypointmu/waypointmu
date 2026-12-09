@@ -135,7 +135,7 @@ func stdPermissions() map[string]bool {
 		"speech:listen", "speech:speak", "clipboard:read", "clipboard:write", "call:"} {
 		out[gmcpkg.EnginePlatform+"/"+n] = false
 	}
-	for _, n := range []string{"worlds:read", "worlds:session", "session:reconnect", "worlds:connect", "ui:workspace", "ui:all", "keys:global", "settings:client",
+	for _, n := range []string{"worlds:read", "worlds:session", "session:reconnect", "dialog:files", "worlds:connect", "ui:workspace", "ui:all", "keys:global", "settings:client",
 		"events:global", "tf:eval", "lua:reflect"} {
 		out[gmcpkg.EnginePlatform+"/"+n] = true
 	}
