@@ -20,7 +20,8 @@ const shippedFile = "shipped.json"
 // InstallShipped installs a signed package that came with the client (its archive embedded in the
 // program), without a question and without the network. It is for packages that are part of the
 // product, as much as the program itself: the install still checks the signature against the
-// built-in root, and the permissions the package asks for are still asked when it first uses them.
+// built-in root. It is part of the client, so it is fully trusted: the permissions it declares are granted
+// (once per shipped version, so a user who later revokes one is not overruled at the next start).
 //
 // It installs when the package is not installed yet or an older version is, and then once per
 // shipped version: a user who removes it keeps it removed until the program ships a newer one.
@@ -40,6 +41,7 @@ func (m *Manager) InstallShipped(archive []byte, done Done) {
 		return
 	}
 	if r, ok := m.stdGet("", id); ok && gmcpkg.InRange(r.Version, ">="+ver) {
+		m.grantShipped(id, p.Manifest.Permissions)
 		m.writeShipped(id, r.Version)
 		done.call("", nil)
 		return
@@ -66,6 +68,7 @@ func (m *Manager) InstallShipped(archive []byte, done Done) {
 			done.call("", fmt.Errorf("%s: %w", id, err))
 			return
 		}
+		m.grantShipped(id, p.Manifest.Permissions)
 		m.writeShipped(id, ver)
 		m.stdChanged()
 		if len(got) == 0 {
@@ -74,6 +77,19 @@ func (m *Manager) InstallShipped(archive []byte, done Done) {
 		}
 		done.call("% "+id+" "+ver+" came with the client and is installed.", nil)
 	})
+}
+
+// grantShipped allows every permission a shipped package declares, in every world.
+func (m *Manager) grantShipped(id string, perms []gmcpkg.Permission) {
+	g, err := m.Std()
+	if err != nil {
+		return
+	}
+	yes := true
+	for _, pm := range perms {
+		_ = g.SetGrant("", id, "*", pm.Name, &yes)
+	}
+	m.stdChanged()
 }
 
 func (m *Manager) readShipped() map[string]string {
