@@ -427,25 +427,9 @@ func (l *Libs) Install(ctx context.Context, m Missing) (Found, error) {
 	}
 	var found Found
 	for _, id := range ids {
-		if err := g.SetOption("", id, LibOption, json.RawMessage("true")); err != nil {
-			return Found{}, err
-		}
-		loaded, err := g.Load("", id)
+		name, e, err := l.recordLibrary(g, id)
 		if err != nil {
 			return Found{}, err
-		}
-		name := strings.TrimPrefix(id, LibNamespace)
-		if !loaded.RunsCode {
-			return Found{}, fmt.Errorf("%s may not run: %s", name, loaded.Why)
-		}
-		dir := filepath.Join(l.Home, "lib", name, loaded.Record.Version)
-		files, err := copyLibrary(loaded, dir)
-		if err != nil {
-			return Found{}, fmt.Errorf("%s: %w", name, err)
-		}
-		e := LockEntry{Version: loaded.Record.Version, SHA256: loaded.Record.Archive, Dir: dir, Installed: time.Now().UTC(), Files: files}
-		if o := loaded.Manifest.Origin; o != nil {
-			e.Source = SourceRef{Repo: o.Repo, Commit: o.Commit}
 		}
 		lf.Libs[name] = e
 		if name == m.Need.ID {
@@ -456,6 +440,98 @@ func (l *Libs) Install(ctx context.Context, m Missing) (Found, error) {
 		return Found{}, err
 	}
 	return found, nil
+}
+
+// recordLibrary marks an installed release as a library, copies its files to <Home>/lib/<name>/<version>
+// and returns the lock entry for it.
+func (l *Libs) recordLibrary(g *gmcpkg.Manager, id string) (string, LockEntry, error) {
+	if err := g.SetOption("", id, LibOption, json.RawMessage("true")); err != nil {
+		return "", LockEntry{}, err
+	}
+	loaded, err := g.Load("", id)
+	if err != nil {
+		return "", LockEntry{}, err
+	}
+	name := strings.TrimPrefix(id, LibNamespace)
+	if !loaded.RunsCode {
+		return "", LockEntry{}, fmt.Errorf("%s may not run: %s", name, loaded.Why)
+	}
+	dir := filepath.Join(l.Home, "lib", name, loaded.Record.Version)
+	files, err := copyLibrary(loaded, dir)
+	if err != nil {
+		return "", LockEntry{}, fmt.Errorf("%s: %w", name, err)
+	}
+	e := LockEntry{Version: loaded.Record.Version, SHA256: loaded.Record.Archive, Dir: dir, Installed: time.Now().UTC(), Files: files}
+	if o := loaded.Manifest.Origin; o != nil {
+		e.Source = SourceRef{Repo: o.Repo, Commit: o.Commit}
+	}
+	return name, e, nil
+}
+
+// InstallShipped installs library releases that came with the program (signed .mudcpk archives),
+// with no network and no question, and records them in libs.lock like a download. A library the
+// lock already has at that version or a newer one is left alone, so what the user downloaded or
+// updated overrides what the program carries. It returns the names it installed.
+func (l *Libs) InstallShipped(ctx context.Context, archives [][]byte) ([]string, error) {
+	lf, err := l.Lock()
+	if err != nil {
+		return nil, err
+	}
+	var paths, ids []string
+	dir, err := os.MkdirTemp("", "shipped-libs-")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(dir)
+	for i, b := range archives {
+		p, err := gmcpkg.Open(b)
+		if err != nil {
+			continue
+		}
+		id, ver := p.Manifest.ID, p.Manifest.Version
+		name := strings.TrimPrefix(id, LibNamespace)
+		if !strings.HasPrefix(id, LibNamespace) {
+			continue
+		}
+		if e, ok := lf.Libs[name]; ok && gmcpkg.InRange(e.Version, ">="+ver) {
+			if st, err := os.Stat(e.Dir); err == nil && st.IsDir() {
+				continue
+			}
+		}
+		f := filepath.Join(dir, fmt.Sprintf("%d.mudcpk", i))
+		if err := os.WriteFile(f, b, 0o600); err != nil {
+			return nil, err
+		}
+		paths, ids = append(paths, f), append(ids, id)
+	}
+	if len(paths) == 0 {
+		return nil, nil
+	}
+	repo := Repository{}
+	if l.Repo != nil {
+		repo = *l.Repo
+	} else if repo, err = ConfiguredRepository(l.Home); err != nil && !errors.Is(err, ErrNoRepository) {
+		return nil, err
+	}
+	cfg := StdConfig(l.Home, repo.Roots)
+	cfg.HTTP, cfg.Shipped = l.HTTP, ids
+	g, err := gmcpkg.OpenManager(cfg)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := g.Seed(ctx, paths); err != nil {
+		return nil, err
+	}
+	var done []string
+	for _, id := range ids {
+		name, e, err := l.recordLibrary(g, id)
+		if err != nil {
+			return done, err
+		}
+		lf.Libs[name] = e
+		done = append(done, name)
+	}
+	return done, l.saveLock(lf)
 }
 
 // copyLibrary writes a verified release's files into dir, replacing what was there, and says

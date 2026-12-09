@@ -147,3 +147,10 @@ func (r *Repo) LibAndUser(lang, module string, libFiles map[string]string, entry
 		"entries":[{"lang":"`+lang+`","file":"`+entry+`","priority":1,"libraries":[{"id":"greet","version":"^1.0"}]}]}`,
 		map[string]string{entry: src})
 }
+
+// Archive packs a release with the repository's certified key and returns its bytes without
+// publishing it: a package that came with a client.
+func (r *Repo) Archive(manifest string, files map[string]string) []byte {
+	r.t.Helper()
+	return must[[]byte](r.t)(gmcpkg.Pack(Source(r.t, manifest, files), r.everyday, r.cert, r.now))
+}

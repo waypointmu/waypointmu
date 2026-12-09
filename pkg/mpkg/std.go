@@ -48,6 +48,8 @@ type StdOptions struct {
 	// Version is the client's version. A pre-release or build tag is left off: with one, no
 	// version range would match.
 	Version string
+	// Shipped are the ids of the packages that come inside the client (InstallShipped).
+	Shipped []string
 }
 
 func (m *Manager) stdDir() string { return pkg.StdDir(m.o.DataDir) }
@@ -67,6 +69,7 @@ func (m *Manager) stdConfig() (gmcpkg.Config, error) {
 		cfg.Languages = append(cfg.Languages, "tf")
 	}
 	cfg.HTTP, cfg.Now = m.o.Std.HTTP, m.o.Now
+	cfg.Shipped = m.o.Std.Shipped
 	cfg.Version = pkg.ReleaseVersion(m.o.Std.Version)
 	if p := m.o.Std.Platform; p != "" && p != cfg.Platform {
 		cfg.Layers[cfg.Platform] = pkg.StdPlatformVersion
