@@ -16,8 +16,8 @@ import (
 
 const regexType = "rex_pcre2_regex"
 
-// PCRE2 option bits as lrexlib's flags() reports them.
-var rexFlags = map[string]int{
+// PCRE2 option bits as lrexlib's flags() reports them: int64, as ANCHORED does not fit a 32-bit int.
+var rexFlags = map[string]int64{
 	"CASELESS": 0x00000008, "MULTILINE": 0x00000400, "DOTALL": 0x00000020, "EXTENDED": 0x00000080,
 	"DOLLAR_ENDONLY": 0x00000010, "UTF": 0x00080000, "UCP": 0x00020000, "ANCHORED": 0x80000000,
 	"UNGREEDY": 0x00040000, "NOTBOL": 0x00000001, "NOTEOL": 0x00000002, "NOTEMPTY": 0x00000004,
@@ -37,7 +37,7 @@ func (m *Layer) installRex() {
 		L.Push(glua.LString(regexType))
 		return 1
 	}))
-	compile := func(L *glua.LState, v glua.LValue, cf int) *rexRegex {
+	compile := func(L *glua.LState, v glua.LValue, cf int64) *rexRegex {
 		if ud, ok := v.(*glua.LUserData); ok {
 			if r, ok := ud.Value.(*rexRegex); ok {
 				return r
@@ -58,12 +58,12 @@ func (m *Layer) installRex() {
 		}
 		return &rexRegex{re: re, names: re.CaptureNames()}
 	}
-	cfArg := func(L *glua.LState, i int) int {
+	cfArg := func(L *glua.LState, i int) int64 {
 		switch v := L.Get(i).(type) {
 		case glua.LNumber:
-			return int(v)
+			return int64(v)
 		case glua.LString:
-			f := 0
+			f := int64(0)
 			for _, c := range string(v) {
 				switch c {
 				case 'i':
