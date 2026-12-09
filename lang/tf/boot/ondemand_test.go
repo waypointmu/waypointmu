@@ -20,7 +20,7 @@ var clientNeeds = []pkg.Need{
 	{ID: "tf-lib", Range: "^1.0.0"},
 	{ID: LibID, Range: "^1.0.0"},
 	{ID: "extra-ui", Range: "^1.0.0", OnDemand: true},
-	{ID: "wpmu-ui", Range: "^1.0.0", OnDemand: true},
+	{ID: "ui-ext", Range: "^1.0.0", OnDemand: true},
 	{ID: "mudlet-lua", Range: "^1.0.0", OnDemand: true},
 }
 
@@ -40,7 +40,7 @@ func TestStartOffersOnlyStartNeeds(t *testing.T) {
 		t.Fatalf("questions %v", r.h.qs)
 	}
 	d := strings.Join(r.h.qs[0].Details, "\n")
-	if !strings.Contains(d, "tf-lib 1.0.0") || strings.Contains(d, "mudlet-lua") || strings.Contains(d, "extra-ui") || strings.Contains(d, "wpmu-ui") {
+	if !strings.Contains(d, "tf-lib 1.0.0") || strings.Contains(d, "mudlet-lua") || strings.Contains(d, "extra-ui") || strings.Contains(d, "ui-ext") {
 		t.Fatalf("start offered more than tf-lib: %s", d)
 	}
 	if got := r.in.Exec("/test lib_missing()").String(); got != "tf-lib" {
@@ -50,7 +50,7 @@ func TestStartOffersOnlyStartNeeds(t *testing.T) {
 	if !r.b.Finished() {
 		t.Fatal("start-up did not finish")
 	}
-	for _, id := range []string{"extra-ui", "wpmu-ui", "mudlet-lua"} {
+	for _, id := range []string{"extra-ui", "ui-ext", "mudlet-lua"} {
 		if ledger.Open(r.data).Lib(id).Decision != "" {
 			t.Fatalf("%s got a decision at start", id)
 		}
@@ -101,15 +101,15 @@ func TestOfferDeclinedIsRemembered(t *testing.T) {
 	r := newDemandRig(t, data, "tf-lib", LibID)
 	r.start()
 	var got string
-	r.b.Offer("wpmu-ui", "JavaScript's wpmu.ui needs the wpmu-ui library.", func(s string) { got = s })
+	r.b.Offer("ui-ext", "Mudlet mode needs the mudlet-lua library.", func(s string) { got = s })
 	r.h.answer(false)
-	if got != OfferDeclined || ledger.Open(data).Lib("wpmu-ui").Decision != ledger.Declined {
+	if got != OfferDeclined || ledger.Open(data).Lib("ui-ext").Decision != ledger.Declined {
 		t.Fatalf("result %q", got)
 	}
 	r2 := newDemandRig(t, data, "tf-lib", LibID)
 	r2.start()
-	r2.b.Offer("wpmu-ui", "x", func(s string) { got = s })
-	if got != OfferDeclined || len(r2.h.qs) != 0 || !r2.said("/lib install wpmu-ui") {
+	r2.b.Offer("ui-ext", "x", func(s string) { got = s })
+	if got != OfferDeclined || len(r2.h.qs) != 0 || !r2.said("/lib install ui-ext") {
 		t.Fatalf("asked again after a no: %q %v %v", got, r2.h.qs, r2.h.out)
 	}
 }

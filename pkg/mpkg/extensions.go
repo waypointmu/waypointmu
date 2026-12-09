@@ -15,7 +15,7 @@ import (
 	"github.com/waypointmu/waypointmu/pkg"
 )
 
-// Client extensions (wpmu-ui and any extension in the library folders) are switched on
+// Client extensions (any extension in the library folders) are switched on
 // or off globally and per world, and may be loaded from a development folder instead of the
 // installed copy. The switches live in <data>/extensions.json, shared by both clients; the
 // clients start and stop the extensions themselves (ExtHost).
@@ -367,8 +367,7 @@ type ExtManifest struct {
 	// Scope is where it may run (25 2.1): an extension defaults to global; "world" or a list
 	// naming world lets the user run a jailed copy per world instead.
 	Scope pkg.Scopes `json:"scope,omitempty"`
-	// Needs.Libs are the script libraries it depends on (25 4.5: wpmu-ui is installed only as
-	// such a dependency); installing it with /package install installs them too.
+	// Needs.Libs are the script libraries it depends on (25 4.5); installing it with /package install installs them too.
 	Needs struct {
 		Libs []string `json:"libs,omitempty"`
 	} `json:"needs"`

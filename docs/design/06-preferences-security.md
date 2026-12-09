@@ -111,7 +111,7 @@ wpmu and the WaypointMU Client share one folder, `~/.wpmu`, the way two programs
 
 | Path | Used by | What it is |
 |---|---|---|
-| `~/.wpmu/libs/`, `~/.wpmu/libs.lock` | both | the downloaded script libraries (tf-lib, cmcp-0.2, wpmu-ui, mudlet-lua), signed releases checked against the registry |
+| `~/.wpmu/libs/`, `~/.wpmu/libs.lock` | both | the downloaded script libraries (tf-lib, cairn-tf, help, mudlet-lua), signed releases checked against the registry |
 | `~/.wpmu/state.json` | both | **the ledger**: each library's decision (installed, declined, ask), update preference, last check and last offer (section `shared`), and what one client remembers (sections `tui`, `gui`); read into `%wpstate_*` variables at start, written only by Go (`/lib`, `/wpstate`) under a lock (08, "Startup: TF is the boot layer"). Replaces `libs.declined`, `libs.upgrade-declined` and wpmu's `update-state.json`, migrated once |
 | `~/.wpmu/cache/` | both | download, fetch and compiled-script caches |
 | `~/.wpmu/diagnostics/` | both | the diagnostics log: `gui-YYYYMMDD.log`, `tui-YYYYMMDD.log`, redacted, kept 14 days and under 50 MB; `/set diaglog`, `/diaglog` (20-bug-reports.md) |

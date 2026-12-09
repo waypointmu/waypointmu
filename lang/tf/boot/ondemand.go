@@ -39,7 +39,7 @@ func (b *Boot) Usable(id string) bool { return b.state(id) == "ok" }
 func (b *Boot) Interactive() bool { return b.cfg.Interactive }
 
 // Offer asks for one library a feature needs now, why being the feature's reason in a sentence
-// ("The package needs the wpmu-ui library."). It is meant for
+// ("The package needs the mudlet-lua library."). It is meant for
 // on-demand libraries but works for any need. done runs on the engine loop with one of the Offer
 // results; concurrent offers of one library share one question. A "no" is recorded in the ledger
 // (the ledger is shared by both clients), so the feature is not asked about again until

@@ -366,9 +366,9 @@ Lua states.
 
 **JS has a full cairn**, not only cairn.ui: every cairn module ships for Lua and JS (2.13). The
 `wpmu-ui` JS library from 13-ui-api.md (classes over `ui._raw.wm.*`, waypointmu-libs, today
-`~/.wpmu/libs/wpmu-ui/0.1.0/wpmu-ui.js`, referenced by `ui/wm/wm.go`) is the seed of the JS
-cairn.ui; **proposed**: rename the library to `cairn` (JS) with `wpmu-ui` kept as a compatibility
-alias for one release (not done here).
+`~/.wpmu/libs/wpmu-ui/0.1.0/wpmu-ui.js`, referenced by `ui/wm/wm.go`) was the seed of the JS
+cairn.ui; **done**: cairn (JS) has every class it had, publishes them on `wpmu.ui`, and the `wpmu-ui`
+library, its alias and its registry entry are gone.
 
 **Other platforms use the same shape.** A MUSHclient compatibility would be another `abi`
 (MUSHclient's `world.*` functions as a pure-Lua `abi` over `wpmu.*`, the template of 2.3) and another `lib` (its Lua helpers) over the same
@@ -1212,8 +1212,7 @@ function Bar:init(o) ui.Gauge.init(self, o); self.style = {fill = "primary"} end
 Its classes are thin: each object holds its `wpmu.ui` element's ID and forwards; constraint solving,
 drawing and bindings run in Go. Our versions of popular packages are cairn modules beside it:
 `cairn.chat` (EMCO's job: tabs, routing, timestamps, logging) and `cairn.gauges` (presets), in both
-languages. JS's cairn.ui grows out of the `wpmu-ui` ES-class library (13-ui-api.md; rename proposed
-in 2.1); TF uses `/ui` (4.6).
+languages. JS's cairn.ui grew out of the `wpmu-ui` ES-class library (13-ui-api.md; folded into cairn, 2.1); TF uses `/ui` (4.6).
 
 | | Lua (`cairn.ui`) | JS (`cairn.ui`, `import { Label } from "cairn/ui"`) | TF |
 |---|---|---|---|
@@ -1459,7 +1458,7 @@ Rough sizes in working days of one engineer with Claude.
 |---|---|---|---|
 | **P0 Mudlet 5.1.2** (**done** 2026-12-03, 1.6) | U1 to U5 of 1.5: `mudlet-lua` 5.1.2 package, inventory +75 (the 7 missing `mmcp` stubs included), return shapes, the 5.x hooks, runner timeouts and fixtures, the four whole-file aborts fixed, 5.1.2 baseline recorded; addon commands (4.8) | done | |
 | **P1 Native window model** (**done** 2026-12-04, 4.9) | element kinds table, constraint grammar, hbox/vbox stretch, gauge fill and text, docking/tabs/floating, resize and drag, hit-testing, z-order, adjustable lock styles, layout save and restore, the query and batch API, change events and shared custom fields (2.14, 2.15), the Mudlet window registry naming into `wpmu.ui` (one namespace per world), generated bindings. Re-sized for the thin-library rule: about 4,700 lines of Go (4.7) | 3.5 to 4.5 weeks | |
-| **P2 cairn core, Lua and JS together** | the wrapper machinery in both VMs (ID maps, proxies, `_` fields, lifetime errors), `cairn.ui` in Lua **and** JS with one shared test suite (about 300 to 500 lines each), the Lua helpers JS lacks no counterpart for, `wpmu-ui` renamed to the JS cairn with an alias for one release | 2 to 2.5 weeks | P1 |
+| **P2 cairn core, Lua and JS together** | the wrapper machinery in both VMs (ID maps, proxies, `_` fields, lifetime errors), `cairn.ui` in Lua **and** JS with one shared test suite (about 300 to 500 lines each), the Lua helpers JS lacks no counterpart for, `wpmu-ui` folded into the JS cairn (done) | 2 to 2.5 weeks | P1 |
 | **P3 Resolver** (**resolver built** 2026-12-04, 2.6a) | `needs.lua` in `.wpk` manifests (11), install-record `needs` and `isolated` (pkg/mpkg `Record`), the resolver and `runtime.lock.json`, conflict offers, isolated states with the event bridge, package-manager reasons and overrides, Preferences explorer, `/lib`. Built: manifest `needs.lua`/`deps`, the resolver, the lock, the resolved load order, dry runs with offers, the layer loading the resolved modules. Left: isolated states at run time with the bridge, the UI and `/lib` (25 G) | 2 weeks | |
 | **P4 Verification harness** | two-state harness, fake head and clock, tree and state comparison, coverage hook, fuzzer for Geyser, corpus tooling, surface diff, `compat.json` | 5 to 6 weeks (in parallel with P5) | P0, P1 |
 | **P5 Geyser adapter** | spec writer's behaviour specs and probes; implementer's adapter over cairn.ui (Mudlet's source allowed as a reference, 2.11); iterate to ✅ against 5.1.2 | 3 to 4 weeks | P2, P4 |
@@ -1511,7 +1510,7 @@ Still open:
     separate files. *Implemented 2026-12-03 as separate files, one per database in its owner's
     namespace (3.3 gives the reasons); for the owner to confirm.*
 13. **The shared custom field limit** (2.15): 64 KiB of encoded data per object (proposed), or another.
-14. **`wpmu-ui` to cairn**: rename the JS library to `cairn` with a `wpmu-ui` alias for one release
+14. **`wpmu-ui` to cairn**: done (2026-12-09): `wpmu-ui` is folded into cairn and removed; no alias
     (proposed, 2.1).
 
 Changed from the previous version of this document: the profile and slot settings

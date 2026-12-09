@@ -5,7 +5,7 @@
 // surfaces, z-order and focus, the always-present console, the theme and the heads that render
 // the world. Window contents are ui trees; everything performance-sensitive (placement,
 // bindings, theme resolution) is here in Go so every language and every head shares it. The JS
-// classes of the wpmu-ui library are thin handles over it.
+// classes of cairn (the JavaScript library) are thin handles over it.
 //
 // A WM is loop-owned (docs/design/02-concurrency.md): call it only on the engine loop.
 package wm

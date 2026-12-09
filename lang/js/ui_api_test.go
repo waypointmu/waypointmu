@@ -5,7 +5,6 @@
 package js
 
 import (
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -16,8 +15,8 @@ import (
 	"github.com/waypointmu/waypointmu/ui/wm"
 )
 
-// uiRig is a JS rig with the ui model, one window manager per world and the wpmu-ui library
-// loaded from disk (testdata/libs: a pinned copy of waypointmu-libs/wpmu-ui/files).
+// uiRig is a JS rig with the ui model and one window manager per world; wpmu.ui's classes are
+// cairn's, which runs in every realm.
 type uiRig struct {
 	*rig
 	trees   *ui.Trees
@@ -48,14 +47,9 @@ func newUIRigWith(t *testing.T, mod func(*Options)) *uiRig {
 		Commands: cmdFunc(func(_ string, _ ui.Owner, c string, _ map[string]ui.Value) { u.cmds = append(u.cmds, c) }),
 	})
 	u.trees.Subscribe(func(up ui.Update) { u.updates = append(u.updates, up) })
-	libs := os.DirFS(filepath.Join("testdata", "libs"))
 	u.rig = newRig(t, func(o *Options) {
 		o.UI = u.trees
 		o.Session = func(w string) string { return "s-" + w }
-		o.Libraries = func(id string) (fs.FS, bool) {
-			sub, err := fs.Sub(libs, id)
-			return sub, err == nil
-		}
 		o.WM = func(world string) *wm.WM {
 			if m, ok := u.wms[world]; ok {
 				return m
@@ -344,7 +338,7 @@ func TestUIExampleObjectEditorWorkspace(t *testing.T) {
 	}
 }
 
-// TestUILibraryShape records the public wpmu.ui surface the wpmu-ui library installs, with
+// TestUILibraryShape records the public wpmu.ui surface cairn installs, with
 // core.APIVersion (the API-shape golden covers the host functions; this covers the library).
 func TestUILibraryShape(t *testing.T) {
 	u := newUIRig(t)

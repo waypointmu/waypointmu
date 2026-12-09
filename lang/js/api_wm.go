@@ -4,7 +4,7 @@ package js
 
 // api_wm.go: the window-management additions of docs/design/19-window-management.md §7.4 and the
 // hints service of §8.5: wpmu.hints.show/clear/on, wpmu.ui.panels(), and per-window attention and
-// requestShow. The wpmu-ui library wraps the ui._raw ones as Window methods.
+// requestShow. Cairn wraps the ui._raw ones as Window methods.
 
 import (
 	"encoding/json"
