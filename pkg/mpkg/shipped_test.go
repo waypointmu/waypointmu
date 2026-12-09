@@ -5,7 +5,18 @@ package mpkg
 import (
 	"context"
 	"testing"
+
+	"github.com/waypointmu/gmcpkg"
 )
+
+func (m *Manager) mustStd(t *testing.T) *gmcpkg.Manager {
+	t.Helper()
+	g, err := m.Std()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return g
+}
 
 func TestInstallShipped(t *testing.T) {
 	m, _, a, repo := stdSetup(t)
@@ -21,7 +32,13 @@ func TestInstallShipped(t *testing.T) {
 		t.Fatalf("not installed: %+v %v", r, found)
 	}
 	if len(a.list) != 0 {
-		t.Fatal("the player was asked about a package that came with the program")
+		t.Fatal("the user was asked about a package that came with the program")
+	}
+	// it is part of the client: what it declares is allowed, with no question
+	for _, name := range []string{"lines", "notify"} {
+		if ok, err := m.mustStd(t).Allowed("W", id, name); err != nil || !ok {
+			t.Fatalf("%s not granted to a shipped package: %v %v", name, ok, err)
+		}
 	}
 
 	// it updates from the repository like any other package
