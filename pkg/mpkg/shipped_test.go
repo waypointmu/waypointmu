@@ -106,3 +106,40 @@ func repoArchive(t *testing.T, r *stdtest.Repo, manifest string, files map[strin
 	t.Helper()
 	return r.Archive(manifest, files)
 }
+
+// A shipped upgrade stops the copy that is running and runs the new one: the user must not keep the old
+// version (and its old page) in memory until the next start.
+type unloadCounting struct {
+	*fakeTarget
+	unloads int
+}
+
+func (u *unloadCounting) Unload(r Record, uninstall bool) {
+	u.unloads++
+	u.fakeTarget.Unload(r, uninstall)
+}
+
+func TestInstallShippedRestartsWhatRuns(t *testing.T) {
+	m, ft, _, repo := stdSetup(t)
+	const id = "waypointmu/editor"
+	m.o.Std.Shipped = []string{id}
+	ut := &unloadCounting{fakeTarget: ft}
+	m.o.Target = func(string) Target { return ut }
+	done, _ := ok(t)
+	man1, f1 := worldPkg(id, "1.0.0", "")
+	repo.Add(man1, f1) // the repository has it too, so it can be switched on in W
+	m.InstallShipped(repo.Archive(man1, f1), done)
+	m.Install(Request{World: "W", Arg: id}, done) // the package runs in W
+	if ft.loaded[id] != 1 {
+		t.Fatalf("not running: %v", ft.loaded)
+	}
+	before := ut.unloads
+	man2, f2 := worldPkg(id, "1.1.0", "")
+	m.InstallShipped(repo.Archive(man2, f2), done)
+	if r, _ := m.stdGet("", id); r.Version != "1.1.0" {
+		t.Fatalf("version %s", r.Version)
+	}
+	if ut.unloads <= before || ft.loaded[id] != 1 {
+		t.Fatalf("the running copy was not replaced: unloads %d -> %d, loaded %v", before, ut.unloads, ft.loaded)
+	}
+}

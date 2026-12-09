@@ -71,9 +71,21 @@ func (m *Manager) InstallShipped(archive []byte, done Done) {
 			done.call("", fmt.Errorf("%s: %w", id, err))
 			return
 		}
+		// What was running is the old copy: stop it, and run the new one where it ran. (A normal
+		// install does the same: stdCommit.) Without this the user keeps the old version in memory
+		// until the next start, and sees the old page.
+		var was []string
+		if len(got) > 0 {
+			was = m.stdStopAll(id, false)
+		}
 		m.grantShipped(id, p.Manifest.Permissions)
 		if r, ok := m.stdGet("", id); ok && m.officialRecord(r) {
 			m.shippedClientWide(id, p.Manifest)
+		}
+		for _, w := range was {
+			if err := m.stdStart(w, id, nil); err != nil {
+				m.logf(w, "%% package %s: %v", id, err)
+			}
 		}
 		m.writeShipped(id, ver)
 		m.stdChanged()
