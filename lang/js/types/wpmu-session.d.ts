@@ -60,7 +60,22 @@ export interface SessionAPI {
    * in order. Needs session:capture (implicit for a world package in its own world). Rejects on
    * timeout, a closed session, or a command with a newline or control character.
    */
+  capture(cmds: string | string[], opts: CaptureOptions & { color: true }): Promise<StyledText[][]>;
   capture(cmds: string | string[], opts?: CaptureOptions): Promise<string[]>;
+}
+
+/** One run of a captured line with its style; fg and bg are a palette index or "#rrggbb". */
+export interface StyledText {
+  s: string;
+  fg?: number | string;
+  bg?: number | string;
+  b?: boolean;
+  dim?: boolean;
+  i?: boolean;
+  u?: boolean;
+  st?: boolean;
+  blink?: boolean;
+  rev?: boolean;
 }
 
 /** Options of wpmu.session.capture. */
@@ -69,6 +84,10 @@ export interface CaptureOptions {
   timeout?: number;
   /** A regular expression (Go syntax): only matching lines are captured; others display as usual. */
   accept?: string;
+  /** A regular expression (Go syntax): matching lines are not captured and display as usual. */
+  reject?: string;
+  /** Resolve with the lines' styled runs instead of their plain text. */
+  color?: boolean;
   /** Also show the captured lines (debugging). Marker lines are never shown. */
   visible?: boolean;
   /** The marker command template, "%s" standing for the token (default "think %s"). */
