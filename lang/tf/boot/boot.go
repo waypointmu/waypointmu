@@ -727,7 +727,7 @@ func (b *Boot) update(askFirst bool, only []string, macro string) {
 		run := func() {
 			b.install(up, func(result string) {
 				if result == "installed" {
-					b.h.Echo("% The new versions are used from the next start.")
+					b.h.Echo(b.updatedNote(up))
 				}
 				b.callback(macro, result)
 			})
@@ -753,6 +753,18 @@ func (b *Boot) update(askFirst bool, only []string, macro string) {
 			b.callback(macro, "declined")
 		})
 	})
+}
+
+// updatedNote says when updated libraries take effect. A host with UsedNow names those it reads
+// again at once.
+func (b *Boot) updatedNote(up []pkg.Missing) string {
+	live, ok := b.h.(interface{ UsedNow(id string) bool })
+	for _, m := range up {
+		if !ok || !live.UsedNow(m.Need.ID) {
+			return "% The new versions are used from the next start."
+		}
+	}
+	return "% The new versions are in use now."
 }
 
 // ---- small helpers ----
