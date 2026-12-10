@@ -10,8 +10,9 @@ import "math"
 // DefaultFovH is the horizontal field of a viewscreen at magnification 1, degrees.
 const DefaultFovH = 90
 
-// MagSteps are the magnifications a viewscreen offers, ascending (1 is the plain view).
-var MagSteps = []float64{1, 2, 3, 5, 8, 12, 20, 40}
+// MagSteps are the magnifications a viewscreen offers, ascending (1 is the plain view): the engine's list, 17 steps
+// from 1 to 1e8. A feed's mag_steps replaces them where it is given.
+var MagSteps = []float64{1, 3, 10, 30, 100, 300, 1e3, 3e3, 1e4, 3e4, 1e5, 3e5, 1e6, 3e6, 1e7, 3e7, 1e8}
 
 // MagFov is the horizontal field of view at a magnification: fov = 2*atan(tan(base/2)/mag). A magnification below 1
 // is 1, and a base of 0 means DefaultFovH.
