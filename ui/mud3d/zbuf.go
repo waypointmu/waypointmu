@@ -106,14 +106,12 @@ func (r *ZRenderer) ensure(w, h int) {
 	r.sx, r.sy, r.sz = make([]float32, nv), make([]float32, nv), make([]float32, nv)
 }
 
-// tables makes, for each slot with and without damage, the colour of each of the 17 bands of light.
-func (r *ZRenderer) tables(o ZOptions) {
-	m := r.m
+// buildTables makes, for each slot with and without damage, the colour of each of the 17 bands of light, the colour of
+// the outline round it and the colour of its crease lines. Table 2*slot is the slot as it is, 2*slot+1 damaged.
+func (m *ZModel) buildTables(o ZOptions) (tabs [][17]uint32, rims, crs []uint32) {
 	pal := m.palette(o.Palette)
 	n := 2 * len(pal.ramps)
-	if len(r.tabs) != n {
-		r.tabs, r.rim, r.crs = make([][17]uint32, n), make([]uint32, n), make([]uint32, n)
-	}
+	tabs, rims, crs = make([][17]uint32, n), make([]uint32, n), make([]uint32, n)
 	for s := range pal.ramps {
 		rp := &pal.ramps[s]
 		for hurt := range 2 {
@@ -124,7 +122,7 @@ func (r *ZRenderer) tables(o ZOptions) {
 				if hurt == 1 {
 					c = mixRGB(c, rampPoint(&ramp{c: damageRamp}, t), 0.82)
 				}
-				r.tabs[i][step] = packRGB(c)
+				tabs[i][step] = packRGB(c)
 			}
 			rim := rp.rim
 			switch {
@@ -134,11 +132,18 @@ func (r *ZRenderer) tables(o ZOptions) {
 				d := rp.c[2]
 				rim = rgb{d[0] * 0.4, d[1] * 0.4, d[2] * 0.4}
 			}
-			r.rim[i] = packRGB(rim)
+			rims[i] = packRGB(rim)
 			d := rp.c[2]
-			r.crs[i] = packRGB(rgb{d[0] * 0.55, d[1] * 0.55, d[2] * 0.55})
+			crs[i] = packRGB(rgb{d[0] * 0.55, d[1] * 0.55, d[2] * 0.55})
 		}
 	}
+	return tabs, rims, crs
+}
+
+// tables makes the colour tables of a drawing and the table of each face.
+func (r *ZRenderer) tables(o ZOptions) {
+	m := r.m
+	r.tabs, r.rim, r.crs = m.buildTables(o)
 	if len(r.ftab) != len(m.face) {
 		r.ftab = make([]int32, len(m.face))
 	}
