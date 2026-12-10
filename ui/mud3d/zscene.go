@@ -546,16 +546,7 @@ func (s *ZScene) collect(objs *ZObjects, o ZSceneOptions) {
 			st.Dots++
 			continue
 		}
-		hb := objs.Heading[i] * math.Pi / 180
-		pb := objs.Pitch[i] * math.Pi / 180
-		rb := objs.Roll[i] * math.Pi / 180
-		ch, sh := float32(math.Cos(float64(hb))), float32(math.Sin(float64(hb)))
-		cp, sp := float32(math.Cos(float64(pb))), float32(math.Sin(float64(pb)))
-		cr, sr := float32(math.Cos(float64(rb))), float32(math.Sin(float64(rb)))
-		// R = Rz(h) Ry(p) Rx(r): its columns are the model axes in the world
-		cx := [3]float32{ch * cp, sh * cp, -sp}
-		cy := [3]float32{ch*sp*sr - sh*cr, sh*sp*sr + ch*cr, cp * sr}
-		cz := [3]float32{cx[1]*cy[2] - cx[2]*cy[1], cx[2]*cy[0] - cx[0]*cy[2], cx[0]*cy[1] - cx[1]*cy[0]}
+		cx, cy, cz := stageAxes(float64(objs.Heading[i]), float64(objs.Pitch[i]), float64(objs.Roll[i]))
 		scale := rad / sm.Radius
 		inst.scale = scale
 		axis := func(c [3]float32, r int) float32 { return b[r][0]*c[0] + b[r][1]*c[1] + b[r][2]*c[2] }
@@ -1244,4 +1235,20 @@ func (s *ZScene) taskResolve(t int) {
 			}
 		}
 	}
+}
+
+// stageAxes are the model's axes in the stage's world, for a ship at heading, pitch and roll (degrees): the columns of
+// Rz(h) Ry(p) Rx(r) with the model's y negated. The format's frame is x forward, y starboard, z up (left-handed), and
+// the world is the engine's (bearing 0 is +X, counter-clockwise, z up), so the y axis is a reflection: starboard is at
+// heading minus 90, and z stays up. The reflection is orthogonal, so normals and the light take the same columns.
+func stageAxes(heading, pitch, roll float64) (cx, cy, cz [3]float32) {
+	hb, pb, rb := heading*math.Pi/180, pitch*math.Pi/180, roll*math.Pi/180
+	ch, sh := float32(math.Cos(hb)), float32(math.Sin(hb))
+	cp, sp := float32(math.Cos(pb)), float32(math.Sin(pb))
+	cr, sr := float32(math.Cos(rb)), float32(math.Sin(rb))
+	cx = [3]float32{ch * cp, sh * cp, -sp}
+	cy = [3]float32{ch*sp*sr - sh*cr, sh*sp*sr + ch*cr, cp * sr}
+	cz = [3]float32{cx[1]*cy[2] - cx[2]*cy[1], cx[2]*cy[0] - cx[0]*cy[2], cx[0]*cy[1] - cx[1]*cy[0]}
+	cy = [3]float32{-cy[0], -cy[1], -cy[2]}
+	return
 }

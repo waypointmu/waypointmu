@@ -93,7 +93,19 @@ func TestParseCameraMode(t *testing.T) {
 
 func TestCameraFromFeedIsDirect(t *testing.T) {
 	v := FromFeed(-30, 12, 90)
-	if !near(v.Bearing, 330) || v.Mark != 12 || v.Fov != 90 {
+	if !near(v.Bearing, 330) || v.Mark != 12 || v.FovH != 90 {
 		t.Fatalf("feed %+v", v)
+	}
+}
+
+func TestVerticalFov(t *testing.T) {
+	if got := VerticalFov(90, 800, 600); math.Abs(got-73.74) > 0.01 {
+		t.Fatalf("90 horizontal on 4:3 gives %v vertical, want 73.74", got)
+	}
+	if got := VerticalFov(90, 600, 600); math.Abs(got-90) > 1e-9 {
+		t.Fatalf("square picture: %v", got)
+	}
+	if VerticalFov(0, 800, 600) != 0 {
+		t.Fatal("no field gives a field")
 	}
 }

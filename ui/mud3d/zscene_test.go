@@ -106,7 +106,7 @@ func TestZSceneDeterministic(t *testing.T) {
 }
 
 // the hash of the small scene of TestZSceneDeterministic (12 ships, 200 rocks, a planet, 640x360, no antialiasing)
-const zsceneGolden = "7ebc323247d3e397"
+const zsceneGolden = "e342703bd94f1170"
 
 // The impostor cache draws something too, and the same thing twice.
 func TestZSceneImpostors(t *testing.T) {

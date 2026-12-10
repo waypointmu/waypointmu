@@ -48,13 +48,13 @@ type CamContact struct {
 type CameraView struct {
 	Bearing, Mark, Roll float64
 	FrameM              float64
-	Fov                 float64 // degrees; 0 means the renderer's default (the viewscreen's 90)
+	FovH                float64 // horizontal field of view, degrees (the feed's fov); 0 means the renderer's default, 90
 }
 
 // FromFeed is the view the viewscreen feed gives (Ship.Viewscreen: view_bearing, view_mark and fov). When the feed is
 // present a client uses it directly; CameraFor is the fallback and the local modes. fov 0 keeps the default.
 func FromFeed(viewBearing, viewMark, fov float64) CameraView {
-	return CameraView{Bearing: wrap360(viewBearing), Mark: viewMark, Fov: fov}
+	return CameraView{Bearing: wrap360(viewBearing), Mark: viewMark, FovH: fov}
 }
 
 // rollRight is the sign of a positive roll. The space engine: roll positive is the starboard wing down (a right bank),
@@ -103,13 +103,13 @@ func CameraFor(mode CameraMode, own CamOwn, target CamContact) (v CameraView, ok
 	case CamTrack, CamFollow:
 		v.Bearing, v.Mark = wrap360(target.Bearing), target.Mark
 		v.FrameM = frameFor(target.SizeM, mode == CamFollow)
-		v.Fov = 90
+		v.FovH = 90
 		return v, true
 	default:
 		return CameraView{}, false
 	}
 	v.Bearing, v.Mark = angles(dir)
-	v.Fov = 90
+	v.FovH = 90
 	return v, true
 }
 
@@ -134,4 +134,14 @@ func wrap360(d float64) float64 {
 		d += 360
 	}
 	return d
+}
+
+// VerticalFov is the vertical field of view, degrees, that goes with a horizontal one on a w by h picture: the
+// renderer's camera (ZCamera.FovDeg) takes the vertical. A horizontal field of 90 on a 4:3 picture is about 73.7.
+func VerticalFov(horizDeg float64, w, h int) float64 {
+	if w <= 0 || h <= 0 || horizDeg <= 0 {
+		return 0
+	}
+	t := math.Tan(rad(horizDeg)/2) * float64(h) / float64(w)
+	return deg(2 * math.Atan(t))
 }
