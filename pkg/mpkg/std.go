@@ -60,6 +60,11 @@ func (m *Manager) stdConfig() (gmcpkg.Config, error) {
 		return gmcpkg.Config{}, err
 	}
 	cfg := pkg.StdConfig(m.o.DataDir, repo.Roots)
+	pins, err := openOriginPins(m.o.DataDir)
+	if err != nil {
+		return gmcpkg.Config{}, err
+	}
+	cfg.Pins = pins
 	// only the languages this client has a runtime for
 	cfg.Languages = []string{"lua"}
 	if m.o.JS != nil {
