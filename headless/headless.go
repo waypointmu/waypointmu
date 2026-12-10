@@ -501,12 +501,17 @@ func (h *Host) load(s Spec) (Info, error) {
 		}
 	}
 	if w, ok := h.world_(); ok {
+		var specs []gplus.PackageSpec
 		for _, p := range packs {
 			if !p.info.GMCPPlus {
 				continue
 			}
-			if err := w.AddPackage(gplus.PackageSpec{ID: p.info.ID, Version: p.info.Version, Dir: p.f.dir,
-				Profile: p.f.manifest.Profiles[gmcpplus.Profile].File, Skin: p.f.manifest.Kind == "skin"}); err != nil {
+			specs = append(specs, gplus.PackageSpec{ID: p.info.ID, Version: p.info.Version, Dir: p.f.dir,
+				Profile: p.f.manifest.Profiles[gmcpplus.Profile].File, Skin: p.f.manifest.Kind == "skin"})
+		}
+		// one batch, so the look is worked out once every package is in
+		for _, err := range w.AddPackages(specs) {
+			if err != nil {
 				h.unload(false)
 				return Info{}, err
 			}

@@ -99,29 +99,49 @@ func (w *World) Packages() []string {
 // whose GMCP+ file cannot be read is refused; any other bad or missing file loses only what
 // needs it, and is reported.
 func (w *World) AddPackage(spec PackageSpec) error {
-	p, problems, err := loadPack(spec)
-	if err != nil {
-		return fmt.Errorf("%s: %w", spec.ID, err)
+	return w.AddPackages([]PackageSpec{spec})[0]
+}
+
+// AddPackages presents several installed packages at once: each as AddPackage does, but the look is worked out
+// once, after the last one is in. A look named by a place is then found whatever the order the packages come in
+// (a world package listed before its look is not reported as missing). The errors are index-aligned with specs.
+func (w *World) AddPackages(specs []PackageSpec) []error {
+	errs := make([]error, len(specs))
+	var added []*pack
+	var problems [][]gmcpplus.Problem
+	for i, spec := range specs {
+		p, probs, err := loadPack(spec)
+		if err != nil {
+			errs[i] = fmt.Errorf("%s: %w", spec.ID, err)
+			continue
+		}
+		w.remove(spec.ID)
+		w.packs = append(w.packs, p)
+		if w.selected == spec.ID {
+			w.selected = "" // asked for again, for the new release
+		}
+		added = append(added, p)
+		problems = append(problems, probs)
 	}
-	w.remove(spec.ID)
-	w.packs = append(w.packs, p)
-	if w.selected == spec.ID {
-		w.selected = "" // asked for again, for the new release
+	if len(added) == 0 {
+		return errs
 	}
 	w.relink()
-	for _, pr := range problems {
-		reason := "not_implemented"
-		if pr.Missing {
-			reason = "missing_dependency"
+	for i, p := range added {
+		for _, pr := range problems[i] {
+			reason := "not_implemented"
+			if pr.Missing {
+				reason = "missing_dependency"
+			}
+			w.report(p.id, "package", pr.File, reason)
 		}
-		w.report(p.id, "package", pr.File, reason)
+		p.unchecked = true
 	}
-	p.unchecked = true
 	w.recheck()
 	w.changed()
 	w.flush()
 	w.listensChanged()
-	return nil
+	return errs
 }
 
 // RemovePackage stops presenting a package. The player's choices are kept.
