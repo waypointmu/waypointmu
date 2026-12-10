@@ -494,7 +494,7 @@ func (c *Client) install(session string, cn *conn) {
 	cn.installing = true
 	world := cn.world
 	c.asking[world] = true
-	c.o.Packages.InstallOffers(world, cn.origin, batch, policy, c.o.Asker, func(results []mpkg.OfferResult) {
+	c.o.Packages.InstallOffers(world, cn.origin, c.relayed(cn.session), batch, policy, c.o.Asker, func(results []mpkg.OfferResult) {
 		cn.installing = false
 		delete(c.asking, world)
 		session := cn.session

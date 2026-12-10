@@ -61,7 +61,7 @@ type offerPlan struct {
 // is only started; anything new is shown to the player (asker nil: the manager's), unless the
 // policy is PushAutomatic and it needs no more than data. PushNever refuses everything. done
 // runs on the loop, once, with one result per offer.
-func (m *Manager) InstallOffers(world, origin string, offers []gmcpkg.Offer, policy perm.PushPolicy, asker Asker, done func([]OfferResult)) {
+func (m *Manager) InstallOffers(world, origin string, connRelayed bool, offers []gmcpkg.Offer, policy perm.PushPolicy, asker Asker, done func([]OfferResult)) {
 	refuse := func(list []gmcpkg.Offer, state, reason, detail string) []OfferResult {
 		var out []OfferResult
 		for _, o := range list {
@@ -136,7 +136,7 @@ func (m *Manager) InstallOffers(world, origin string, offers []gmcpkg.Offer, pol
 				errs = append(errs, err)
 			}
 			plain, failed = used, errs
-			return g.PrepareOffers(ctx, world, origin, offers)
+			return g.PrepareOffersVia(ctx, world, origin, connRelayed || relayed, offers)
 		},
 			func(p *gmcpkg.Pending, err error) {
 				for _, e := range failed {
