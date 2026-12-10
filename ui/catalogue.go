@@ -121,8 +121,11 @@ func init() {
 	// mud3d (experimental): one ship, a 3D model the script loaded (ui._raw.mud3d, cairn.mud3d).
 	// "picture" is the engine's own: the rounded view a front end fetches (ui/mud3d), set from the
 	// other props, whatever a script puts there. A terminal shows alt.
+	// "model" may also be a file of the package (.mud3de, .m3b, .mud3d) and "objects" with "camera" a 3D view of many:
+	// then "scene" is the engine's too, the placement for a front end that draws (ui/mud3d SCENE.md).
 	def(WidgetSpec{Name: "mud3d", Group: "graphics", Props: []PropSpec{p("model", S), p("heading", N), p("elevation", N),
-		p("pixels", N), p("palette", S), p("damage", L), p("lod", N), p("step", N), p("alt", S), p("picture", S)}})
+		p("pixels", N), p("palette", S), p("damage", L), p("lod", N), p("step", N), p("alt", S), p("picture", S),
+		p("objects", A), p("camera", O), p("scene", O)}})
 	def(WidgetSpec{Name: "sprite", Group: "graphics", Props: []PropSpec{p("sprite", A), p("alt", S)}})
 	def(WidgetSpec{Name: "map", Group: "graphics", Props: []PropSpec{p("rooms", A), p("links", A), p("here", A), p("zoom", N)}, Events: []string{"select"}})
 	// Tool widgets (workspaces)

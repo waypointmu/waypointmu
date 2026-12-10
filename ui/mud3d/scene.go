@@ -53,8 +53,8 @@ type SceneView struct {
 
 // Own is the own ship: its place in metres and its attitude, degrees.
 type SceneOwn struct {
-	X, Y, Z               float64
-	Bearing, Mark, Roll   float64
+	X, Y, Z             float64
+	Bearing, Mark, Roll float64
 }
 
 // Scene is one viewscreen's state.
@@ -77,13 +77,13 @@ func NewScene(id string, fovH float64) *Scene {
 // Placed is where a contact or marker falls on a picture of width W pixels: its screen position (pixels from the top
 // left), its apparent width in pixels, its depth along the view, and whether it is drawn as a marker.
 type Placed struct {
-	Key            string
-	X, Y           float64
-	Px             float64 // apparent width; +Inf at a distance of 0 or less
-	Depth          float64 // metres along the view
-	Marker         bool
-	Label          string
-	Target         bool
+	Key                string
+	X, Y               float64
+	Px                 float64 // apparent width; +Inf at a distance of 0 or less
+	Depth              float64 // metres along the view
+	Marker             bool
+	Label              string
+	Target             bool
 	Heading, MarkAngle float64 // the orientation used (contacts only), degrees
 }
 

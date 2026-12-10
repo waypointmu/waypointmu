@@ -2,10 +2,7 @@
 
 package mud3d
 
-import (
-	"fmt"
-	"math"
-)
+import "math"
 
 // Snapshot is what a host needs to draw a scene: each placement with what to draw there and from which side the
 // viewer sees it, so a host does no placement or attitude maths of its own.
@@ -22,13 +19,7 @@ type SnapItem struct {
 }
 
 // Snapshot places a scene on a w by h picture. The second result is the horizontal field drawn (after magnification).
-func (st *SceneStore) Snapshot(id string, w, h int) ([]SnapItem, float64, error) {
-	st.mu.Lock()
-	defer st.mu.Unlock()
-	s, ok := st.m[id]
-	if !ok {
-		return nil, 0, fmt.Errorf("scene: no scene %q", id)
-	}
+func (s *Scene) Snapshot(w, h int) ([]SnapItem, float64) {
 	right, up, _ := s.viewBasis()
 	var out []SnapItem
 	for _, p := range s.Place(w, h) {
@@ -53,5 +44,5 @@ func (st *SceneStore) Snapshot(id string, w, h int) ([]SnapItem, float64, error)
 		}
 		out = append(out, it)
 	}
-	return out, s.effectiveFov(), nil
+	return out, s.effectiveFov()
 }

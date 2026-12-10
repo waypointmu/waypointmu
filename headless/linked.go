@@ -237,6 +237,17 @@ func (l headlessLinked) Call(id, name string, args []any) (any, error) {
 	return v, err
 }
 
+// Dirs are the folders of the packages this one is linked to: a 3D view may name their models.
+func (l headlessLinked) Dirs() []string {
+	var out []string
+	for _, id := range l.p.info.Linked {
+		if d := l.h.pack(id); d != nil {
+			out = append(out, d.f.dir)
+		}
+	}
+	return out
+}
+
 func (l headlessLinked) Module(id, path string) ([]byte, error) {
 	d, err := l.check(id)
 	if err != nil {

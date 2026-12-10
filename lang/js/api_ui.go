@@ -218,6 +218,14 @@ func (h rawRealm) PackageDir() string {
 	return h.r.rt.dirs[h.r.id]
 }
 
+// LinkedDirs are the folders of the packages this one requires and is linked to.
+func (h rawRealm) LinkedDirs() []string {
+	if l, ok := h.r.linked().(interface{ Dirs() []string }); ok {
+		return l.Dirs()
+	}
+	return nil
+}
+
 func (h rawRealm) Models() *mud3d.Holder {
 	if h.r.models == nil {
 		h.r.models = mud3d.Shared.NewHolder(string(h.r.uiOwner()))

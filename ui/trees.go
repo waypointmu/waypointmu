@@ -351,10 +351,16 @@ func (t *Trees) rebind(ts *TreeSnapshot, root string) []Patch {
 	// a mud3d node's picture follows its other props (and so its bindings, above)
 	walk(ts.Root, nil, func(n, _ *Node) bool {
 		if n.Widget == "mud3d" {
-			var v Value
-			if name := mud3d.Shared.Picture(string(ts.Owner), n.Props); name != "" {
+			var v, scene Value
+			if mud3d.IsScene(n.Props) { // a 3D view: models by path, or a list of objects
+				sv, name := mud3d.Shared.Scene(string(ts.Owner), n.Props)
+				if sv != nil {
+					scene, v = sv, name
+				}
+			} else if name := mud3d.Shared.Picture(string(ts.Owner), n.Props); name != "" {
 				v = name
 			}
+			set(n, "scene", scene)
 			set(n, "picture", v)
 		}
 		return true
