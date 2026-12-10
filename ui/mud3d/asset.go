@@ -85,6 +85,10 @@ func (s *Store) asset(owner, name string) (*asset, error) {
 		return nil, refusal("this package's files cannot be read")
 	}
 	b, err := read(name)
+	if stem, ok := strings.CutSuffix(name, ".mud3de"); ok && err != nil {
+		// a packed package ships <name>.m3b in place of a <name>.mud3de that has baked views
+		b, err = read(stem + m3b.Ext)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("mud3d: no model %.200q in the package or what it requires", name)
 	}

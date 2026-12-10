@@ -50,7 +50,9 @@ return { start = function(api)
 end }`
 
 const m3JS = `
-const sum = (b) => b.length + " " + b.reduce((n, c) => (n * 31 + c) % 1000003, 0);
+// a read of a source file is text, of a compiled one bytes
+const sum = (b) => b.length + " " + Array.from(b, (c) => (typeof c === "string" ? c.charCodeAt(0) : c))
+  .reduce((n, c) => (n * 31 + c) % 1000003, 0);
 export function start(api) {
   const raw = wpmu.ui._raw;
   const bytes = api.read("models/box.m3b");
@@ -206,11 +208,11 @@ func TestModels(t *testing.T) {
 	}
 }
 
-// Packed, a model ships compiled; installed, its bytes are intact and the script's .mud3d name
-// still finds it.
+// Packed, a .mud3d ships as its source (compiled faces are no longer packed: .m3b is the container
+// now, M3B.md); installed, its bytes are intact and the script's .mud3d name finds it.
 func TestModelsInAnInstalledPackage(t *testing.T) {
-	ship, box := m3Files(t)
-	shipBin, err := m3.Convert(ship)
+	ship, _ := m3Files(t)
+	box, err := os.ReadFile("../ui/mud3d/testdata/box.mud3d")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -222,11 +224,11 @@ func TestModelsInAnInstalledPackage(t *testing.T) {
 	for lang, refusals := range map[string]int{"lua": 4, "js": 3} {
 		t.Run(lang, func(t *testing.T) {
 			entry := map[string]string{"lua": "main.lua", "js": "main.js"}[lang]
-			code := map[string]string{"lua": m3Lua, "js": m3JS}[lang]
+			code := strings.ReplaceAll(map[string]string{"lua": m3Lua, "js": m3JS}[lang], "box.m3b", "box.mud3d")
 			file := stdtest.File(t, key, "ships.mudcpk", `{"format":1,"id":"me/ships","kind":"world","version":"1.0.0","title":"S","scope":"world",
 				"targets":[{"platform":"waypointmu-engine","versions":">=0.0.0","sandbox":"enforced"}],
 				"entries":[{"lang":"`+lang+`","file":"`+entry+`","priority":1}]}`,
-				map[string]string{entry: code, "models/ship.mud3d": string(ship), "models/box.m3b": string(box)})
+				map[string]string{entry: code, "models/ship.mud3d": string(ship), "models/box.mud3d": string(box)})
 			data := t.TempDir()
 			mpkg.NewManager(mpkg.Options{DataDir: data, Asker: yes{}}).Install(mpkg.Request{World: "preview", Arg: file},
 				func(msg string, err error) {
@@ -244,11 +246,8 @@ func TestModelsInAnInstalledPackage(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := os.Stat(filepath.Join(info.Dir, "models", "ship.mud3d")); !os.IsNotExist(err) {
-				t.Error("the source was installed")
-			}
-			got, err := os.ReadFile(filepath.Join(info.Dir, "models", "ship.m3b"))
-			if err != nil || sum(got) != sum(shipBin) {
+			got, err := os.ReadFile(filepath.Join(info.Dir, "models", "ship.mud3d"))
+			if err != nil || sum(got) != sum(ship) {
 				t.Errorf("installed model: %v", err)
 			}
 			drive(t, r, box, parsed.Faces, refusals)
