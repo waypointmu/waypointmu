@@ -484,7 +484,7 @@ Existing messages keep their fields from PROTOCOL.md and SWP-GTF.md; only additi
 |---|---|---|
 | `hello` / `welcome` | both | `ext.head` as above |
 | `line` | to head | `skip:true` (filtered out for this head), `author` unchanged; spans may carry `lk` (the whole link: `k` send\|prompt\|url, `url`, `hrefs`, `hints`, `hint`, `expire`, `src`), `ov`, `hid`, `tags` (23); `link` is still set for older peers |
-| `session.state` | to head | `remoteEcho` also changes after `telnet.echo`; `lock` holder |
+| `session.state` | to head | `remoteEcho` also changes after `telnet.echo`; `lock` holder; optional `gameType` and `gameTypeSource` (the holder's game type for the connection and what decided it; omitted while unknown; re-sent when detection changes it) |
 | `attached` | to head | `modelRev`: the rev the snapshot after `backlog.done` will carry |
 | `gtf.presence` | to head | `lock`, `front` (gui or tui) per head |
 | `send`, `attach`, `detach`, `ack`, `resize`, `caps`, `gmcp.send`, `msdp.send`, `tf.exec`, `world.*`, `session.*`, `ping`/`pong`, `error` | both | none |

@@ -7,6 +7,7 @@ package proto
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 )
 
@@ -91,5 +92,46 @@ func TestDefaultCaps(t *testing.T) {
 	c := DefaultCaps()
 	if !c.Truecolor || !c.UTF8 || c.ScreenReader {
 		t.Fatalf("%+v", c)
+	}
+}
+
+func TestSessionInfoGameType(t *testing.T) {
+	in := SessionInfo{ID: "s1", Name: "w", GameType: "cobramush", GameTypeSource: "mssp"}
+	b, err := json.Marshal(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m map[string]any
+	_ = json.Unmarshal(b, &m)
+	if m["gameType"] != "cobramush" || m["gameTypeSource"] != "mssp" {
+		t.Fatalf("tags: %s", b)
+	}
+	var back SessionInfo
+	if err := json.Unmarshal(b, &back); err != nil || back != in {
+		t.Fatalf("round trip: %+v err %v", back, err)
+	}
+	// nothing known: the members are left out
+	b, _ = json.Marshal(SessionInfo{ID: "s1"})
+	if s := string(b); strings.Contains(s, "gameType") {
+		t.Fatalf("empty game type must be omitted: %s", s)
+	}
+}
+
+func TestSessionInfoOldAndUnknownJSON(t *testing.T) {
+	// a holder that predates the fields
+	var old SessionInfo
+	if err := json.Unmarshal([]byte(`{"id":"s1","name":"w","host":"h","port":4201,"state":"connected"}`), &old); err != nil {
+		t.Fatal(err)
+	}
+	if old.GameType != "" || old.GameTypeSource != "" || old.ID != "s1" || old.Port != 4201 {
+		t.Fatalf("old: %+v", old)
+	}
+	// a holder newer than us: unknown members are tolerated, known ones kept
+	var nw SessionInfo
+	if err := json.Unmarshal([]byte(`{"id":"s2","gameType":"pennmush","gameTypeSource":"banner","gameTypeConfidence":0.9,"future":{"a":1}}`), &nw); err != nil {
+		t.Fatal(err)
+	}
+	if nw.GameType != "pennmush" || nw.GameTypeSource != "banner" {
+		t.Fatalf("new: %+v", nw)
 	}
 }

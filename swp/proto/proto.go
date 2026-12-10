@@ -276,6 +276,13 @@ type SessionInfo struct {
 	EndReason  string `json:"endReason,omitempty"`
 	EndDetail  string `json:"endDetail,omitempty"`
 	LastText   string `json:"lastText,omitempty"`
+	// GameType and GameTypeSource are the game type the holder (the relay) knows for this
+	// connection: a type name of session.GameTypes ("cobramush", "pennmush", ...) and what decided
+	// it ("world" a saved override, "user", "mssp", "gmcp", "probe", "banner", "hint"). Both are
+	// omitted while nothing is known; a display that predates them ignores them (additive, so the
+	// protocol version is unchanged), and a holder that predates them omits them.
+	GameType       string `json:"gameType,omitempty"`
+	GameTypeSource string `json:"gameTypeSource,omitempty"`
 	// TF is set only by tf-squatterd.
 	TF *TFInfo `json:"tf,omitempty"`
 }
