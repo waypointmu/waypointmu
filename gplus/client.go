@@ -247,13 +247,20 @@ func (c *Client) welcome(session string, cn *conn, w *World, wl gnext.Welcome) {
 	cn.assets = wl.Assets
 	// Player.Place is pushed by the server: nothing to subscribe to (SPEC.2 2.3.5, ADR 0017)
 	if c.o.Packages != nil {
+		var fresh []gmcpkg.Loaded
+		var specs []PackageSpec
 		for _, l := range c.o.Packages.Presented(cn.world) {
 			if !slices.Contains(w.Packages(), l.Manifest.ID) {
-				if err := w.AddPackage(spec(l)); err != nil {
-					c.show(session, "% "+err.Error())
-				} else {
-					c.noCode(session, cn, l)
-				}
+				fresh = append(fresh, l)
+				specs = append(specs, spec(l))
+			}
+		}
+		// one batch, so the look is worked out once every package is in
+		for i, err := range w.AddPackages(specs) {
+			if err != nil {
+				c.show(session, "% "+err.Error())
+			} else {
+				c.noCode(session, cn, fresh[i])
 			}
 		}
 	}
