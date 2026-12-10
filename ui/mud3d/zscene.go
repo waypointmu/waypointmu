@@ -207,6 +207,13 @@ func NewZScene() *ZScene {
 // AddModel registers a model from its four levels (a model with fewer levels gets its last one for the missing
 // ones) and returns its index. sizeM is the real longest dimension used by the demo fleet; 0 takes the model's own.
 func (s *ZScene) AddModel(name string, levels []*ZModel, sizeM float64) int {
+	return s.AddModelPalettes(name, levels, sizeM, nil)
+}
+
+// AddModelPalettes is AddModel with the palettes the scene may pick from named: index 0 is the model's own colours,
+// then these (nil takes every palette the model has), so a caller that draws the same fleet as another renderer can
+// make the lists the same.
+func (s *ZScene) AddModelPalettes(name string, levels []*ZModel, sizeM float64, palettes []string) int {
 	sm := &ZSceneModel{Name: name, SizeM: sizeM}
 	for l := range sceneLevels {
 		sm.Levels[l] = levels[min(l, len(levels)-1)]
@@ -216,7 +223,10 @@ func (s *ZScene) AddModel(name string, levels []*ZModel, sizeM float64) int {
 	if sm.SizeM == 0 {
 		sm.SizeM = top.SizeM
 	}
-	sm.Pal = append([]string{""}, top.Palettes...)
+	if palettes == nil {
+		palettes = top.Palettes
+	}
+	sm.Pal = append([]string{""}, palettes...)
 	for l := range sceneLevels {
 		lv := sm.Levels[l]
 		sm.rows[l] = make([]int32, len(sm.Pal))
