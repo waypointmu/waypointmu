@@ -97,13 +97,25 @@ func ReadData(raw json.RawMessage, integrity bool) (DataBody, error) {
 	return DataBody{Payload: raw, Whole: true}, nil
 }
 
+// wrapped reports a data message in the integrity form: an object with q and f or p.
+func wrapped(raw json.RawMessage) bool {
+	var m map[string]json.RawMessage
+	return json.Unmarshal(raw, &m) == nil && m["q"] != nil && (m["f"] != nil || m["p"] != nil)
+}
+
 // dataMessage applies one data message of a subscribed package (SPEC.2 sections 2.3.2 and 2.3.2.1).
 // A message for a package the session does not hold is dropped: the server must not send it.
 func (c *Client) dataMessage(session string, s *session, pkg string, raw json.RawMessage) {
 	if !s.isOpen(pkg) {
 		return
 	}
-	body, err := ReadData(raw, c.integrityActive(s))
+	// Integrity wraps only the packages a client subscribes to (SPEC.2 section 2.3.2.1), and Player.Place is
+	// never subscribed (section 2.3.5): it arrives plain. A server that does wrap it is read too.
+	counted := c.integrityActive(s)
+	if counted && pkg == PlacePkg && !wrapped(raw) {
+		counted = false
+	}
+	body, err := ReadData(raw, counted)
 	if err != nil {
 		c.fail(session, fmt.Errorf("gnext: %s: %w", pkg, err))
 		return

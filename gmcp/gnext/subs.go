@@ -230,7 +230,8 @@ func (c *Client) onSubscribed(session string, s *session, data json.RawMessage) 
 		active[e.Pkg] = e
 	}
 	for pkg := range s.claims {
-		if _, ok := active[pkg]; !ok {
+		// Player.Place is pushed, never subscribed, so it is never in the server's list (section 2.3.5)
+		if _, ok := active[pkg]; !ok && pkg != PlacePkg {
 			s.unclaim(pkg)
 		}
 	}
