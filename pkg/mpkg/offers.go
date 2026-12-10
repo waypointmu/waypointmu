@@ -140,9 +140,15 @@ func (m *Manager) InstallOffers(world, origin string, connRelayed bool, offers [
 			plain, failed = used, errs
 			// a relayed world's game address is the one the relay recorded and connected to (its world key, from the
 			// relay's own world book), never the relay's address and never anything the game says
+			// through a relay that records no game address the origin is "": a game-bound release then refuses (update
+			// the relay); it must never fall back to the relay's own address
 			gameAddr := origin
-			if h, port, _, ok := ParseRelayWorld(world); ok {
-				gameAddr = net.JoinHostPort(h, strconv.Itoa(port))
+			_, _, _, isRelayWorld := ParseRelayWorld(world)
+			if isRelayWorld || connRelayed {
+				gameAddr = ""
+				if h, port, _, ok := ParseRelayWorld(world); ok {
+					gameAddr = net.JoinHostPort(h, strconv.Itoa(port))
+				}
 			}
 			return g.PrepareOffersVia(ctx, world, gameAddr, connRelayed || relayed, offers)
 		},
