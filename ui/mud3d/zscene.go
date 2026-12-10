@@ -164,6 +164,8 @@ type ZScene struct {
 	ln             []uint8
 	rmin, rmax     []int32 // per row: the columns drawn
 	ext0, ext1     []int32 // per row: and after the outline
+	occ            []uint8 // per row and 16 pixels: something was drawn here or next to here (the resolve skips the sky)
+	segW           int
 	edgeL, touched [][]int32
 	aaOut          [][]uint32 // pairs: pixel, colour
 	pool           *zpool
@@ -345,9 +347,19 @@ func (s *ZScene) ensureBuffers(RW, RH int) {
 	s.ln = make([]uint8, n)
 	s.rmin, s.rmax = make([]int32, RH), make([]int32, RH)
 	s.ext0, s.ext1 = make([]int32, RH), make([]int32, RH)
+	s.segW = (RW >> 4) + 3
+	s.occ = make([]uint8, RH*s.segW)
 }
 
 func ceilDiv(a, b int) int { return (a + b - 1) / b }
+
+// mark records that pixels xs to xe of row y were drawn: the resolve visits only the 16-pixel pieces that have been.
+func (s *ZScene) mark(y, xs, xe int) {
+	o := s.occ[y*s.segW : (y+1)*s.segW]
+	for g := max(0, xs>>4); g <= min(len(o)-1, (xe>>4)+2); g++ {
+		o[g] = 1
+	}
+}
 
 // ---- one frame ----
 
@@ -461,6 +473,7 @@ func (s *ZScene) taskClear(t int) {
 	clear(zb)
 	clear(col)
 	clear(ln)
+	clear(s.occ[y0*s.segW : y1*s.segW])
 	for i := range key {
 		key[i] = -1
 	}
@@ -878,6 +891,7 @@ func (s *ZScene) fillTri(in *zInst, t int32, y0, y1 int) {
 		if int32(xe) > s.rmax[y] {
 			s.rmax[y] = int32(xe)
 		}
+		s.mark(y, xs, xe)
 		base := y * W
 		wr := wy*py + wc
 		qr := qy*py + qc
@@ -1024,6 +1038,7 @@ func (s *ZScene) taskStamp(k int) {
 		s.ln[p] = 1
 		s.stampZ[p], s.stampC[p] = 0, 0
 		y, x := p/W, int32(p%W)
+		s.mark(y, int(x)-16, int(x))
 		if x < s.ext0[y] {
 			s.ext0[y] = x
 		}
@@ -1114,107 +1129,119 @@ func (s *ZScene) taskResolve(t int) {
 	dst := s.dst
 	W := s.W
 	RW, RH, ss := s.RW, s.RH, s.ss
-	if ss == 1 && RW == W && RH == H {
-		for y := y0; y < y1; y++ {
-			lo, hi := int(s.ext0[y]), int(s.ext1[y])
-			for x := lo; x <= hi; x++ {
-				c := s.col[y*RW+x]
-				if c == 0 {
-					continue
-				}
-				p := dst.Pix[y*dst.Stride+4*x:]
-				a := c >> 24
-				if a == 0 || a == 255 {
-					p[0], p[1], p[2] = uint8(c), uint8(c>>8), uint8(c>>16)
-					continue
-				}
-				ia := 255 - a
-				p[0] = uint8((uint32(p[0])*ia + (c&255)*a + 127) / 255)
-				p[1] = uint8((uint32(p[1])*ia + (c>>8&255)*a + 127) / 255)
-				p[2] = uint8((uint32(p[2])*ia + (c>>16&255)*a + 127) / 255)
-			}
-		}
-		return
-	}
-	// averaging (2x2 for super-sampling) or scaling up (bilinear), over the rows of the buffers that have anything.
-	// The sky is most of a picture, so a pixel whose source pixels are all empty is skipped before any arithmetic.
-	fx, fy := float32(RW)/float32(W), float32(RH)/float32(H)
 	col := s.col
+	fx, fy := float32(RW)/float32(W), float32(RH)/float32(H)
+	sw := s.segW
+	super := ss == 2 && RW == 2*W && RH == 2*H
+	direct := ss == 1 && RW == W && RH == H
 	for y := y0; y < y1; y++ {
-		// the buffer rows this row looks at
-		ry0 := max(0, int(float32(y)*fy)-1)
-		ry1 := min(RH-1, int(float32(y+1)*fy)+1)
-		lo, hi := RW, -1
-		for r := ry0; r <= ry1; r++ {
-			if s.ext1[r] >= s.ext0[r] {
-				lo, hi = min(lo, int(s.ext0[r])), max(hi, int(s.ext1[r]))
-			}
+		// the buffer rows this row of the picture looks at
+		var ra, rb int
+		var ty float32
+		switch {
+		case direct:
+			ra, rb = y, y
+		case super:
+			ra, rb = 2*y, 2*y+1
+		default:
+			syf := (float32(y)+0.5)*fy/float32(ss) - 0.5
+			iy := int(math.Floor(float64(syf)))
+			ty = syf - float32(iy)
+			ra, rb = min(max(iy, 0), RH-1), min(max(iy+1, 0), RH-1)
 		}
-		if hi < lo {
-			continue
-		}
-		xa := max(0, int(float32(lo)/fx)-1)
-		xb := min(W-1, int(float32(hi+1)/fx)+1)
 		prow := dst.Pix[y*dst.Stride:]
-		if ss == 2 && RW == 2*W && RH == 2*H {
-			r0, r1 := col[(2*y)*RW:], col[(2*y+1)*RW:]
-			for x := xa; x <= xb; x++ {
-				c00, c10, c01, c11 := r0[2*x], r0[2*x+1], r1[2*x], r1[2*x+1]
-				if c00|c10|c01|c11 == 0 {
-					continue
-				}
-				var cr, cg, cb, n uint32
-				for _, c := range [4]uint32{c00, c10, c01, c11} {
-					if c != 0 {
-						cr, cg, cb, n = cr+c&255, cg+c>>8&255, cb+c>>16&255, n+1
-					}
-				}
-				pa := float32(n) / 4
-				k := pa / float32(n)
-				p := prow[4*x:]
-				ia := 1 - pa
-				p[0] = uint8(min(255, float32(cr)*k+float32(p[0])*ia+0.5))
-				p[1] = uint8(min(255, float32(cg)*k+float32(p[1])*ia+0.5))
-				p[2] = uint8(min(255, float32(cb)*k+float32(p[2])*ia+0.5))
+		ro0, ro1 := s.occ[ra*sw:(ra+1)*sw], s.occ[rb*sw:(rb+1)*sw]
+		// the pieces of 16 pixels of the picture, each looking at the pieces of the buffer under it
+		for d := 0; d < (W+15)>>4; d++ {
+			xa, xb := d<<4, min(W, (d<<4)+16)
+			sa := int(float32(xa)*fx/float32(ss)) >> 4
+			sb := (int(float32(xb)*fx/float32(ss)) + 2) >> 4
+			if sb >= sw {
+				sb = sw - 1
 			}
-			continue
-		}
-		// bilinear, on premultiplied colour
-		syf := (float32(y)+0.5)*fy/float32(ss) - 0.5
-		iy := int(math.Floor(float64(syf)))
-		ty := syf - float32(iy)
-		ya, yb := min(max(iy, 0), RH-1), min(max(iy+1, 0), RH-1)
-		ra, rb := col[ya*RW:], col[yb*RW:]
-		for x := xa; x <= xb; x++ {
-			sxf := (float32(x)+0.5)*fx/float32(ss) - 0.5
-			ix := int(math.Floor(float64(sxf)))
-			xl, xr := min(max(ix, 0), RW-1), min(max(ix+1, 0), RW-1)
-			c := [4]uint32{ra[xl], ra[xr], rb[xl], rb[xr]}
-			if c[0]|c[1]|c[2]|c[3] == 0 {
+			seen := false
+			for g := sa; g <= sb; g++ {
+				if ro0[g]|ro1[g] != 0 {
+					seen = true
+					break
+				}
+			}
+			if !seen {
 				continue
 			}
-			tx := sxf - float32(ix)
-			wg := [4]float32{(1 - tx) * (1 - ty), tx * (1 - ty), (1 - tx) * ty, tx * ty}
-			var pr, pg, pb, pa float32
-			for k := range 4 {
-				if c[k] == 0 {
-					continue
+			switch {
+			case direct:
+				for x := xa; x < xb; x++ {
+					c := col[y*RW+x]
+					if c == 0 {
+						continue
+					}
+					p := prow[4*x:]
+					a := c >> 24
+					if a == 0 || a == 255 {
+						p[0], p[1], p[2] = uint8(c), uint8(c>>8), uint8(c>>16)
+						continue
+					}
+					ia := 255 - a
+					p[0] = uint8((uint32(p[0])*ia + (c&255)*a + 127) / 255)
+					p[1] = uint8((uint32(p[1])*ia + (c>>8&255)*a + 127) / 255)
+					p[2] = uint8((uint32(p[2])*ia + (c>>16&255)*a + 127) / 255)
 				}
-				a := float32(c[k]>>24) / 255
-				if c[k]>>24 == 0 {
-					a = 1
+			case super:
+				r0, r1 := col[ra*RW:], col[rb*RW:]
+				for x := xa; x < xb; x++ {
+					c00, c10, c01, c11 := r0[2*x], r0[2*x+1], r1[2*x], r1[2*x+1]
+					if c00|c10|c01|c11 == 0 {
+						continue
+					}
+					var cr, cg, cb, n uint32
+					for _, c := range [4]uint32{c00, c10, c01, c11} {
+						if c != 0 {
+							cr, cg, cb, n = cr+c&255, cg+c>>8&255, cb+c>>16&255, n+1
+						}
+					}
+					pa := float32(n) / 4
+					k := pa / float32(n)
+					p := prow[4*x:]
+					ia := 1 - pa
+					p[0] = uint8(min(255, float32(cr)*k+float32(p[0])*ia+0.5))
+					p[1] = uint8(min(255, float32(cg)*k+float32(p[1])*ia+0.5))
+					p[2] = uint8(min(255, float32(cb)*k+float32(p[2])*ia+0.5))
 				}
-				w := wg[k] * a
-				pr += w * float32(c[k]&255)
-				pg += w * float32(c[k]>>8&255)
-				pb += w * float32(c[k]>>16&255)
-				pa += w
+			default: // bilinear, on premultiplied colour
+				rowA, rowB := col[ra*RW:], col[rb*RW:]
+				for x := xa; x < xb; x++ {
+					sxf := (float32(x)+0.5)*fx/float32(ss) - 0.5
+					ix := int(math.Floor(float64(sxf)))
+					xl, xr := min(max(ix, 0), RW-1), min(max(ix+1, 0), RW-1)
+					c := [4]uint32{rowA[xl], rowA[xr], rowB[xl], rowB[xr]}
+					if c[0]|c[1]|c[2]|c[3] == 0 {
+						continue
+					}
+					tx := sxf - float32(ix)
+					wg := [4]float32{(1 - tx) * (1 - ty), tx * (1 - ty), (1 - tx) * ty, tx * ty}
+					var pr, pg, pb, pa float32
+					for k := range 4 {
+						if c[k] == 0 {
+							continue
+						}
+						a := float32(c[k]>>24) / 255
+						if c[k]>>24 == 0 {
+							a = 1
+						}
+						w := wg[k] * a
+						pr += w * float32(c[k]&255)
+						pg += w * float32(c[k]>>8&255)
+						pb += w * float32(c[k]>>16&255)
+						pa += w
+					}
+					p := prow[4*x:]
+					ia := 1 - pa
+					p[0] = uint8(min(255, pr+float32(p[0])*ia+0.5))
+					p[1] = uint8(min(255, pg+float32(p[1])*ia+0.5))
+					p[2] = uint8(min(255, pb+float32(p[2])*ia+0.5))
+				}
 			}
-			p := prow[4*x:]
-			ia := 1 - pa
-			p[0] = uint8(min(255, pr+float32(p[0])*ia+0.5))
-			p[1] = uint8(min(255, pg+float32(p[1])*ia+0.5))
-			p[2] = uint8(min(255, pb+float32(p[2])*ia+0.5))
 		}
 	}
 }

@@ -251,6 +251,7 @@ func (s *ZScene) drawPlanetRows(y0, y1 int) {
 		if int32(xb) > s.rmax[y] {
 			s.rmax[y] = int32(xb)
 		}
+		s.mark(y, xa, xb)
 	}
 }
 
@@ -291,6 +292,7 @@ func (s *ZScene) drawDot(in *zInst, y0, y1 int) {
 			if int32(xb) > s.rmax[y] {
 				s.rmax[y] = int32(xb)
 			}
+			s.mark(y, xa, xb)
 		}
 	}
 }
@@ -331,7 +333,7 @@ func (s *ZScene) addImpostor(in *zInst, sm *ZSceneModel, pal int, px float32, rx
 	imp := s.imp[key]
 	if imp == nil {
 		s.statsLive.ImpMisses++
-		if len(s.imp) > 6000 {
+		if len(s.imp) > 1500 {
 			clear(s.imp)
 		}
 		m := sm.Levels[lvl]
@@ -405,6 +407,7 @@ func (s *ZScene) drawImp(in *zInst, y0, y1 int) {
 			if int32(xb) > s.rmax[y] {
 				s.rmax[y] = int32(xb)
 			}
+			s.mark(y, xa, xb)
 		}
 	}
 }

@@ -182,7 +182,7 @@ type benchRow struct {
 	Ms, Fps                                     float64
 	Clear, Objects, Setup, Raster, Outline, AAm float64
 	Resolve                                     float64
-	Allocs, KB                                  float64
+	Allocs, KB, HeapMB                          float64
 	Meshes, Dots, Imps, Culled, Tris            int
 	Levels                                      [4]int
 }
@@ -259,10 +259,14 @@ func TestZSceneBench(t *testing.T) {
 			cl, ob, su, ra, ou, aaT, re = cl+st.Clear, ob+st.Objects, su+st.Setup, ra+st.Raster, ou+st.Outline, aaT+st.AA, re+st.Resolve
 		}
 		runtime.ReadMemStats(&ms)
+		allocN, allocB := ms.Mallocs-m0, ms.TotalAlloc-b0
+		runtime.GC()
+		runtime.ReadMemStats(&ms)
+		heapMB := float64(ms.HeapAlloc) / (1 << 20)
 		per := func(d time.Duration) float64 { return float64(d.Microseconds()) / 1000 / frames }
 		r := benchRow{Ships: c.ships, W: c.W, H: c.H, Scale: c.scale, AA: c.aa, Workers: c.workers, Imp: c.imp,
 			Ms: per(tot), Clear: per(cl), Objects: per(ob), Setup: per(su), Raster: per(ra), Outline: per(ou), AAm: per(aaT), Resolve: per(re),
-			Allocs: float64(ms.Mallocs-m0) / frames, KB: float64(ms.TotalAlloc-b0) / 1024 / frames,
+			Allocs: float64(allocN) / frames, KB: float64(allocB) / 1024 / frames, HeapMB: heapMB,
 			Meshes: s.Stats.Meshes, Dots: s.Stats.Dots, Imps: s.Stats.Impostors, Culled: s.Stats.Culled, Tris: s.Stats.Triangles, Levels: s.Stats.PerLevel}
 		r.Fps = 1000 / r.Ms
 		r.Name = fmt.Sprintf("%d ships %dx%d scale %.2g aa %d workers %d imp %v", c.ships, c.W, c.H, c.scale, c.aa, c.workers, c.imp)
