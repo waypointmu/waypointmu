@@ -31,61 +31,103 @@ func ParseCameraMode(s string) (CameraMode, error) {
 	return "", fmt.Errorf("camera mode %q is not one of forward, aft, port, starboard, track, follow, free", s)
 }
 
-// CamOwn is the own ship's attitude, in degrees: its heading (bearing), its mark (elevation) and its roll.
+// CamOwn is the own ship's attitude, in degrees: its heading (bearing, compass style: 0 is north, 90 east), its mark
+// (nose up is positive) and its roll.
 type CamOwn struct{ Bearing, Mark, Roll float64 }
 
-// CamContact is a contact seen from the own ship: its bearing relative to the own nose and its mark, in degrees; its
-// distance and its size, in metres. Size is the model's size (size_m), which frames it.
+// CamContact is a contact's absolute bearing and mark (Space.Contacts sends both), in degrees, and its size in metres
+// (size_m; 0 asks for the renderer's default framing).
 type CamContact struct {
-	Rel, Mark float64
-	DistanceM float64
-	SizeM     float64
+	Bearing, Mark float64
+	SizeM         float64
 }
 
-// CameraView is where the viewer looks: the direction of the view as a bearing and mark in the stage's frame (degrees,
-// the own ship's heading is its bearing), the roll, and the framing (half the frame, in model units; 0 means the
-// renderer's own default).
+// CameraView is where the viewer looks: a direction, given as the absolute bearing and mark it points at, the roll of
+// the own ship, and the framing as the half frame in metres (0 means the renderer's default). The renderer converts
+// metres to its own model units.
 type CameraView struct {
 	Bearing, Mark, Roll float64
-	Extent              float64
+	FrameM              float64
+	Fov                 float64 // degrees; 0 means the renderer's default (the viewscreen's 90)
+}
+
+// FromFeed is the view the viewscreen feed gives (Ship.Viewscreen: view_bearing, view_mark and fov). When the feed is
+// present a client uses it directly; CameraFor is the fallback and the local modes. fov 0 keeps the default.
+func FromFeed(viewBearing, viewMark, fov float64) CameraView {
+	return CameraView{Bearing: wrap360(viewBearing), Mark: viewMark, Fov: fov}
+}
+
+// rollRight is the sign of a positive roll: +1 lifts starboard (the right wing goes up). To be confirmed with the
+// space engine's convention.
+const rollRight = 1.0
+
+// basis is the own ship's nose, starboard and up unit vectors in the stage frame, from its heading, mark and roll.
+// Compass style: the x axis is east, y north, z up; bearing is atan2(x, y).
+func basis(own CamOwn) (nose, star, up [3]float64) {
+	b, m, r := rad(own.Bearing), rad(own.Mark), rad(own.Roll)*rollRight
+	sb, cb, sm, cm := math.Sin(b), math.Cos(b), math.Sin(m), math.Cos(m)
+	nose = [3]float64{cm * sb, cm * cb, sm}
+	// the engine's relative bearings run port 90, starboard 270: bearing grows towards port, so starboard at mark 0 is
+	// the bearing minus 90
+	s0 := [3]float64{-cb, sb, 0}                  // starboard at mark 0
+	u0 := [3]float64{-sm * sb, -sm * cb, cm}      // up at roll 0
+	sr, cr := math.Sin(r), math.Cos(r)
+	for i := range star {
+		star[i] = s0[i]*cr + u0[i]*sr
+		up[i] = u0[i]*cr - s0[i]*sr
+	}
+	return
+}
+
+// angles reads a direction back as an absolute bearing and mark, degrees.
+func angles(d [3]float64) (bearing, mark float64) {
+	bearing = wrap360(deg(math.Atan2(d[0], d[1])))
+	mark = deg(math.Asin(math.Max(-1, math.Min(1, d[2]))))
+	return
 }
 
 // CameraFor is the view for a mode. ok is false for CamFree, which keeps the user's own orbit.
 func CameraFor(mode CameraMode, own CamOwn, target CamContact) (v CameraView, ok bool) {
 	v.Roll = own.Roll
+	nose, star, _ := basis(own)
+	neg := func(d [3]float64) [3]float64 { return [3]float64{-d[0], -d[1], -d[2]} }
+	var dir [3]float64
 	switch mode {
 	case CamForward:
-		v.Bearing, v.Mark = own.Bearing, own.Mark
+		dir = nose
 	case CamAft:
-		v.Bearing, v.Mark = own.Bearing+180, own.Mark
-	case CamPort:
-		v.Bearing, v.Mark = own.Bearing-90, own.Mark
+		dir = neg(nose)
 	case CamStarboard:
-		v.Bearing, v.Mark = own.Bearing+90, own.Mark
-	case CamTrack:
-		v.Bearing, v.Mark = own.Bearing+target.Rel, target.Mark
-		v.Extent = frameFor(target.SizeM, false)
-	case CamFollow:
-		v.Bearing, v.Mark = own.Bearing+target.Rel, target.Mark
-		v.Extent = frameFor(target.SizeM, true)
+		dir = star
+	case CamPort:
+		dir = neg(star) // port is the bearing plus 90
+	case CamTrack, CamFollow:
+		v.Bearing, v.Mark = wrap360(target.Bearing), target.Mark
+		v.FrameM = frameFor(target.SizeM, mode == CamFollow)
+		v.Fov = 90
+		return v, true
 	default:
 		return CameraView{}, false
 	}
-	v.Bearing = wrap360(v.Bearing)
+	v.Bearing, v.Mark = angles(dir)
+	v.Fov = 90
 	return v, true
 }
 
-// frameFor is the half frame, in model units, that shows a model of this size. Track frames the contact alone; follow
+// frameFor is the half frame, in metres, that shows a model of this size. Track frames the contact alone; follow
 // leaves a quarter more frame round it, for the own ship's side of the picture. A size of 0 asks for no framing.
-func frameFor(size float64, follow bool) float64 {
-	if size <= 0 {
+func frameFor(sizeM float64, follow bool) float64 {
+	if sizeM <= 0 {
 		return 0
 	}
 	if follow {
-		return 0.75 * size
+		return 0.75 * sizeM
 	}
-	return 0.6 * size
+	return 0.6 * sizeM
 }
+
+func rad(d float64) float64 { return d * math.Pi / 180 }
+func deg(r float64) float64 { return r * 180 / math.Pi }
 
 func wrap360(d float64) float64 {
 	d = math.Mod(d, 360)

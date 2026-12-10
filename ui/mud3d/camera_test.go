@@ -2,52 +2,75 @@
 
 package mud3d
 
-import "testing"
+import (
+	"math"
+	"testing"
+)
 
-func TestCameraModes(t *testing.T) {
-	own := CamOwn{Bearing: 350, Mark: 5, Roll: 2}
-	tg := CamContact{Rel: 30, Mark: -10, DistanceM: 4000, SizeM: 200}
-	cases := []struct {
+func near(a, b float64) bool { return math.Abs(wrapDelta(a-b)) < 1e-6 }
+
+// wrapDelta is the difference of two bearings, folded to -180..180.
+func wrapDelta(d float64) float64 {
+	d = math.Mod(d+540, 360) - 180
+	return d
+}
+
+func TestCameraQuartersAtRollZero(t *testing.T) {
+	own := CamOwn{Bearing: 350, Mark: 0, Roll: 0}
+	for _, c := range []struct {
 		m       CameraMode
 		bearing float64
 		mark    float64
-	}{
-		{CamForward, 350, 5}, {CamAft, 170, 5}, {CamPort, 260, 5}, {CamStarboard, 80, 5},
-		{CamTrack, 20, -10}, {CamFollow, 20, -10},
-	}
-	for _, c := range cases {
-		v, ok := CameraFor(c.m, own, tg)
-		if !ok || v.Bearing != c.bearing || v.Mark != c.mark || v.Roll != 2 {
+	}{{CamForward, 350, 0}, {CamAft, 170, 0}, {CamPort, 80, 0}, {CamStarboard, 260, 0}} {
+		v, ok := CameraFor(c.m, own, CamContact{})
+		if !ok || !near(v.Bearing, c.bearing) || !near(v.Mark, c.mark) {
 			t.Errorf("%s: %+v ok=%v", c.m, v, ok)
 		}
 	}
 }
 
-func TestCameraFreeKeepsOrbit(t *testing.T) {
+func TestCameraPitchedAftReversesMark(t *testing.T) {
+	own := CamOwn{Bearing: 0, Mark: 40, Roll: 0}
+	aft, _ := CameraFor(CamAft, own, CamContact{})
+	if !near(aft.Bearing, 180) || !near(aft.Mark, -40) {
+		t.Fatalf("aft: bearing %v mark %v, want 180 and -40", aft.Bearing, aft.Mark)
+	}
+	for _, m := range []CameraMode{CamPort, CamStarboard} {
+		v, _ := CameraFor(m, own, CamContact{})
+		if !near(v.Mark, 0) {
+			t.Errorf("%s with mark 40 has mark %v, want 0", m, v.Mark)
+		}
+	}
+}
+
+func TestCameraRollTiltsTheSides(t *testing.T) {
+	v, _ := CameraFor(CamStarboard, CamOwn{Bearing: 0, Roll: 30}, CamContact{})
+	if near(v.Mark, 0) {
+		t.Fatal("starboard with roll 30 is still level")
+	}
+}
+
+func TestCameraTrackUsesAbsoluteBearing(t *testing.T) {
+	v, _ := CameraFor(CamTrack, CamOwn{Bearing: 100, Mark: 30}, CamContact{Bearing: 200, Mark: -15, SizeM: 200})
+	if !near(v.Bearing, 200) || !near(v.Mark, -15) {
+		t.Fatalf("track %+v", v)
+	}
+	if !near(v.FrameM, 120) {
+		t.Fatalf("frame %v metres, want 120", v.FrameM)
+	}
+}
+
+func TestCameraFreeAndDefaultFraming(t *testing.T) {
 	if _, ok := CameraFor(CamFree, CamOwn{}, CamContact{}); ok {
 		t.Fatal("free mode gives a camera")
 	}
-}
-
-func TestCameraFramesTheContact(t *testing.T) {
-	near, _ := CameraFor(CamTrack, CamOwn{}, CamContact{SizeM: 200})
-	far, _ := CameraFor(CamFollow, CamOwn{}, CamContact{SizeM: 200, DistanceM: 9000})
-	if near.Extent <= 0 || far.Extent < near.Extent {
-		t.Fatalf("extents %v and %v", near.Extent, far.Extent)
+	v, _ := CameraFor(CamTrack, CamOwn{}, CamContact{Bearing: 10})
+	if v.FrameM != 0 {
+		t.Fatalf("size 0 frames %v metres, want default 0", v.FrameM)
 	}
-	if v, _ := CameraFor(CamForward, CamOwn{}, CamContact{}); v.Extent != 0 {
-		t.Fatal("forward asks for framing")
-	}
-}
-
-func TestCameraBearingWraps(t *testing.T) {
-	v, _ := CameraFor(CamStarboard, CamOwn{Bearing: 300}, CamContact{})
-	if v.Bearing != 30 {
-		t.Fatalf("bearing %v", v.Bearing)
-	}
-	v, _ = CameraFor(CamPort, CamOwn{Bearing: 10}, CamContact{})
-	if v.Bearing != 280 {
-		t.Fatalf("bearing %v", v.Bearing)
+	f, _ := CameraFor(CamFollow, CamOwn{}, CamContact{SizeM: 200})
+	if f.FrameM <= 120 {
+		t.Fatalf("follow %v metres, want wider than track", f.FrameM)
 	}
 }
 
@@ -57,5 +80,12 @@ func TestParseCameraMode(t *testing.T) {
 	}
 	if _, err := ParseCameraMode("orbit"); err == nil {
 		t.Fatal("unknown mode accepted")
+	}
+}
+
+func TestCameraFromFeedIsDirect(t *testing.T) {
+	v := FromFeed(-30, 12, 90)
+	if !near(v.Bearing, 330) || v.Mark != 12 || v.Fov != 90 {
+		t.Fatalf("feed %+v", v)
 	}
 }
