@@ -85,3 +85,19 @@ Backends, reported by the host in its capability report: `webgl` (wp-mudart-rend
 - `scene_set` refuses a key that is not a string, a number outside its range (mark outside ±90, fov outside 1..179),
   a model path outside the allowed packages, and a patch larger than the limits (256 contacts, 64 markers, 4 KiB labels).
 - A refused patch changes nothing and says why.
+
+## Decisions (from squat-44's review)
+
+- **Precision:** positions are float64 and camera-relative: a contact is distance times its direction, projected in
+  float64 before any screen value is rounded. Tested at 1e11 m with a magnification of 1e6 (scene_test.go).
+- **Facing:** a tracked contact with `facing_bearing` and no `heading` is oriented by the face it shows us: heading =
+  its bearing to us minus the facing (0 is its nose towards us, 90 its port). Explicit `heading` wins.
+- **Markers** take a `label` the same way as contacts: the `labels` table by key.
+- **Roll:** contacts are placed in world axes (absolute bearing and mark); the view rolls with the ship, so the picture
+  tilts with `view.roll`, and the contacts stay where they are in the world.
+- **Support:** `mud3d.scene_support` reports `state` (scenes can be opened, set and placed) and `pictures` (whether the
+  host draws them). Until the picture path is wired, `pictures` is false, and a pack should use baked art.
+- **Partial updates:** a patch merges per contact and per marker; a key set to false removes it; a refused patch
+  changes nothing.
+- **Scope:** scenes are not yet owned by the package that opened them, and model paths are not yet resolved or checked
+  against `requires`: the host adds both with the picture path.
