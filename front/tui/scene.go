@@ -3,6 +3,7 @@
 package tui
 
 import (
+	"github.com/waypointmu/waypointmu/ui/mud3d"
 	"fmt"
 
 	"github.com/waypointmu/waypointmu/ui"
@@ -21,6 +22,8 @@ type Scene struct {
 	// NoArt: the terminal does not show UTF-8, or has fewer than 256 colours, so compiled art's
 	// character grids are not used and a canvas draws its fallback widgets.
 	NoArt bool
+	// Pictures gives the engine's picture (PNG bytes) for a mud3d node's picture name, or an error. Nil: none.
+	Pictures func(name string) ([]byte, error)
 }
 
 // SceneFromWM builds a Scene for one head. Call it on the loop that owns w.
@@ -36,7 +39,8 @@ func SceneFromWM(w *wm.WM, headID string) (Scene, error) {
 		}
 	}
 	t := w.Theme()
-	return Scene{Head: head, Arrange: a, Views: views, Frame: frame, Theme: *t.Extend(t.Name, wm.Theme{}), State: w.State()}, nil
+	return Scene{Head: head, Arrange: a, Views: views, Frame: frame, Theme: *t.Extend(t.Name, wm.Theme{}), State: w.State(),
+		Pictures: mud3d.Shared.Request}, nil
 }
 
 // Layout is the window-manager part of the model stream for one head: where each window goes and

@@ -100,13 +100,14 @@ type composer struct {
 	targets []Target
 	reader  bool
 	noArt   bool // no character art here (Scene.NoArt)
+	pictures func(name string) ([]byte, error)
 }
 
 // Compose draws a Scene into a new buffer and returns it with the focusable targets in drawing
 // order (the keyboard order).
 func Compose(sc Scene) (*Buffer, []Target) {
 	w, h := int(sc.Head.W), int(sc.Head.H)
-	c := &composer{b: NewBuffer(w, h), p: newPalette(sc.Theme, sc.State), noArt: sc.NoArt}
+	c := &composer{b: NewBuffer(w, h), p: newPalette(sc.Theme, sc.State), noArt: sc.NoArt, pictures: sc.Pictures}
 	if c.p.lcars {
 		c.b.Fill(Rect{0, 0, w, h}, ' ', c.p.withBG(Style{}))
 	}
@@ -692,6 +693,13 @@ func (c *composer) paint(win string, n *ui.Node, r Rect) string {
 			x += b.Text(x, r.Y, r.X+r.W-x, " "+s+" ", p.block(role)) + 2
 		}
 	case "image", "sprite", "scene", "canvas", "mud3d":
+		if n.Widget == "mud3d" && !c.noArt && c.pictures != nil {
+			if name := str(n, "picture"); name != "" {
+				if pic, err := c.pictures(pictureName(name, r)); err == nil && c.drawModelCells(pic, r) {
+					return str(n, "alt")
+				}
+			}
+		}
 		if g, ok := c.art(n, r); ok {
 			c.drawCellArt(g, r)
 			return str(n, "alt")
