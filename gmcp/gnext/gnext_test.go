@@ -723,6 +723,29 @@ func TestPlacesSurviveSubscribed(t *testing.T) {
 	}
 }
 
+// A game clears a document with an empty whole one ({"f":{}}) and may send it again later: nothing stale is kept.
+func TestEmptyWholeDocumentClearsAndRefills(t *testing.T) {
+	r := newRig(t, Options{Integrity: true})
+	r.welcome(`{"edition":1,"limits":{},"features":{"GNext.Integrity":1}}`)
+	_ = r.c.Subscribe("s1", SubReq{Pkg: "Space.Ship.Status"})
+	r.take("GNext.Subscribe ")
+	r.subscribed(entry("Space.Ship.Status"))
+	doc := func() map[string]any {
+		v, _ := r.c.Doc("s1", "Space.Ship.Status")
+		m, _ := v.(map[string]any)
+		return m
+	}
+	r.feed(`Space.Ship.Status {"q":4294967297,"f":{"name":"Enterprise","hull":{"cur":7}}}`)
+	r.feed(`Space.Ship.Status {"q":4294967298,"f":{}}`)
+	if got := doc(); len(got) != 0 {
+		t.Fatalf("after the clear: %v", got)
+	}
+	r.feed(`Space.Ship.Status {"q":4294967299,"f":{"name":"Hoard"}}`)
+	if got := doc(); len(got) != 1 || got["name"] != "Hoard" {
+		t.Fatalf("after the refill: %v", got)
+	}
+}
+
 func TestCommandMatchesReplyByID(t *testing.T) {
 	r := newRig(t, Options{})
 	r.welcome(welcomeBody)
