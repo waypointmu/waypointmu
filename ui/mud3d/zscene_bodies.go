@@ -348,7 +348,7 @@ func (s *ZScene) addImpostor(in *zInst, sm *ZSceneModel, pal int, px float32, rx
 				dmg = append(dmg, m.Zones[z])
 			}
 		}
-		img := rend.Render(ZOptions{W: n, H: n, Az: float64(qa) * 360 / impAzSteps, El: float64(qe) * 45, Palette: sm.Pal[pal], Damage: dmg, Outline: OutlineLight, AA: true, Workers: 1})
+		img := rend.Render(ZOptions{W: n, H: n, Az: float64(qa) * 360 / impAzSteps, El: float64(qe) * 45, Palette: sm.Pal[pal], Damage: dmg, Outline: OutlineLight, AA: true, NoFit: true, Workers: 1})
 		imp = &zImp{n: n, pix: make([]uint32, n*n)}
 		for i := 0; i < n*n; i++ {
 			p := img.Pix[4*i:]

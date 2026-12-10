@@ -72,7 +72,7 @@ func (r *ZRenderer) Layers(o ZOptions) *ZLayers {
 		if g.col != "" {
 			c = zGlowColour(g.col, pal)
 		}
-		l.Glows = append(l.Glows, ZGlowAt{X: sx, Y: sy, R: g.r * r.scale(o), Zone: g.zone, RGB: [3]float32(c), Visible: vis})
+		l.Glows = append(l.Glows, ZGlowAt{X: sx, Y: sy, R: g.r * r.fr.s, Zone: g.zone, RGB: [3]float32(c), Visible: vis})
 	}
 	return l
 }
@@ -97,24 +97,7 @@ func (r *ZRenderer) project(p [3]float32, o ZOptions) (sx, sy, sz float32) {
 	right := [3]float32{float32(sa), float32(-ca), 0}
 	up := [3]float32{float32(-se * ca), float32(-se * sa), float32(ce)}
 	dir := [3]float32{float32(ce * ca), float32(ce * sa), float32(se)}
-	s := r.scale(o)
-	cx, cy := float32(r.w)/2, float32(r.h)/2
+	s, cx, cy := r.fr.s, r.fr.cx, r.fr.cy
 	x, y, z := p[0], p[1], p[2]
 	return cx + s*(right[0]*x+right[1]*y+right[2]*z), cy - s*(up[0]*x+up[1]*y+up[2]*z), dir[0]*x + dir[1]*y + dir[2]*z
-}
-
-// scale is pixels per model unit in a drawing with these options.
-func (r *ZRenderer) scale(o ZOptions) float32 {
-	zoom := o.Zoom
-	if zoom <= 0 {
-		zoom = 1
-	}
-	return float32(zoom*0.46*minF(float64(r.w), float64(r.h)*4/3)) / r.m.Radius
-}
-
-func minF(a, b float64) float64 {
-	if a < b {
-		return a
-	}
-	return b
 }

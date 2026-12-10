@@ -30,6 +30,7 @@ type ZOptions struct {
 	Flat    bool // shade each polygon flat: face normals, no smoothing
 	AA      bool // soften the edges: only pixels at an edge are blended, so it costs a fraction of a drawing
 	Super   bool // draw at twice the size and average (the slow, exact way to antialias)
+	NoFit   bool // keep the origin centred at the usual scale, whatever leaves the frame (scene impostors)
 	Workers int  // rows are shared among this many goroutines; 0 picks by the machine, 1 is one
 }
 
@@ -57,6 +58,7 @@ func (s ZStats) Total() time.Duration { return s.Setup + s.Fill + s.Outline + s.
 type ZRenderer struct {
 	m *ZModel
 
+	fr         zframing // of the last drawing
 	zb         []float32
 	fid        []int32
 	col        []uint32
@@ -173,10 +175,6 @@ func (r *ZRenderer) Render(o ZOptions) *image.NRGBA {
 	W, H := max(1, o.W)*ss, max(1, o.H)*ss
 	r.ensure(W, H)
 	r.tables(o)
-	zoom := o.Zoom
-	if zoom <= 0 {
-		zoom = 1
-	}
 	for i := range r.zb {
 		r.zb[i], r.fid[i], r.col[i] = -1e30, -1, 0
 	}
@@ -195,8 +193,9 @@ func (r *ZRenderer) Render(o ZOptions) *image.NRGBA {
 	for i := range light {
 		light[i] /= ll
 	}
-	s := float32(zoom*0.46*math.Min(float64(W), float64(H)*4/3)) / m.Radius
-	cx, cy := float32(W)/2, float32(H)/2
+	fr := r.frame(o, W, H, right, up)
+	r.fr = fr
+	s, cx, cy := fr.s, fr.cx, fr.cy
 	for i := range m.vx {
 		x, y, z := m.vx[i], m.vy[i], m.vz[i]
 		r.sx[i] = cx + s*(right[0]*x+right[1]*y+right[2]*z)
