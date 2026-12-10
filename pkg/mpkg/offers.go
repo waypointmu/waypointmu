@@ -92,9 +92,13 @@ func (m *Manager) InstallOffers(world, origin string, connRelayed bool, offers [
 		// anything else by naming it.
 		mine := r.World == world && world != "" && r.Origin == "game:"+origin
 		using := r.World == "" && r.ActiveIn(world)
+		// Nothing to ask when the player already has this release, or one the game offers an older version of
+		// (the game re-offers what it had; that is not an update). A declined release is not asked again.
 		switch {
-		case ok && r.Manifest == o.Manifest && o.Manifest != "" && (mine || using):
+		case ok && o.Manifest != "" && (mine || using) && (r.Manifest == o.Manifest || gmcpkg.Newer(r.Version, o.Version)):
 			results = append(results, m.startOffered(world, o))
+		case stdDeclined(m.index(world), origin, o):
+			results = append(results, OfferResult{ID: o.ID, Version: o.Version, State: OfferRefused, Reason: "denied", Detail: "declined"})
 		default:
 			plan.want = append(plan.want, o)
 		}
@@ -271,13 +275,44 @@ func (m *Manager) commitOffers(world, origin string, p *gmcpkg.Pending, offers [
 	if plain {
 		con.Lines = append(con.Lines, plainNote(world))
 	}
+	// every package a Yes installs is named here, not only the first: the player confirms what is written
+	var total int64
+	for _, c := range p.Plan.Changes {
+		if c.Dependency || c.Action == gmcpkg.ActionRefused {
+			continue
+		}
+		total += int64(c.Download)
+		con.Lines = append(con.Lines, "Package: "+c.ID+" "+c.Version)
+	}
+	if n := len(con.Lines); n > 0 {
+		con.Lines = append(con.Lines, fmt.Sprintf("Total download: %d KiB", (total+1023)/1024))
+	}
 	m.askerFor(asker).Confirm(con, func(yes bool) {
 		if !yes {
+			rememberStdDeclines(m.index(world), origin, pending)
+			_ = m.save(world)
 			decline("denied", "declined")
 			return
 		}
 		commit()
 	})
+}
+
+// stdDeclineKey names a game's release the player declined: the game, the package and its version.
+func stdDeclineKey(origin string, o gmcpkg.Offer) string {
+	return "std\x00" + origin + "\x00" + o.ID + "\x00" + o.Version
+}
+
+func stdDeclined(ix *worldIndex, origin string, o gmcpkg.Offer) bool {
+	return slices.Contains(ix.Declined, stdDeclineKey(origin, o))
+}
+
+func rememberStdDeclines(ix *worldIndex, origin string, offers []gmcpkg.Offer) {
+	for _, o := range offers {
+		if k := stdDeclineKey(origin, o); !slices.Contains(ix.Declined, k) {
+			ix.Declined = append(ix.Declined, k)
+		}
+	}
 }
 
 func plainNote(world string) string {
