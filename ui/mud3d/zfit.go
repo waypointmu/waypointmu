@@ -17,9 +17,13 @@ func (r *ZRenderer) frame(o ZOptions, W, H int, right, up [3]float32) zframing {
 	if zoom <= 0 {
 		zoom = 1
 	}
-	s := 0.46 * math.Min(float64(W), float64(H)*4/3) / float64(m.Radius)
+	// the usual camera, divided in float32 so a model that fits draws bit for bit as it did before fitting existed
+	usual := func(z float64) zframing {
+		return zframing{float32(z*0.46*math.Min(float64(W), float64(H)*4/3)) / m.Radius, float32(W) / 2, float32(H) / 2}
+	}
+	s := float64(usual(1).s)
 	if o.NoFit || len(m.vx) == 0 {
-		return zframing{float32(s * zoom), float32(W) / 2, float32(H) / 2}
+		return usual(zoom)
 	}
 	u0, u1, v0, v1 := math.Inf(1), math.Inf(-1), math.Inf(1), math.Inf(-1)
 	add := func(x, y, z, pad float32) {
@@ -59,6 +63,9 @@ func (r *ZRenderer) frame(o ZOptions, W, H int, right, up [3]float32) zframing {
 		return least + w*(c-least)
 	}
 	ou, ov := middle(u0, u1, aw), middle(v0, v1, ah)
+	if k == s && ou == 0 && ov == 0 {
+		return usual(zoom)
+	}
 	k *= zoom
 	return zframing{float32(k), float32(float64(W)/2 - k*ou), float32(float64(H)/2 + k*ov)}
 }
