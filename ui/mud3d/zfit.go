@@ -32,6 +32,8 @@ func (r *ZRenderer) frame(o ZOptions, W, H int, right, up [3]float32) zframing {
 	for i := range m.vx {
 		add(m.vx[i], m.vy[i], m.vz[i], 0)
 	}
+	// Lights count, at the 0.9 of their radius they are drawn with: one that sits outside the hull moves or shrinks the
+	// whole model, on purpose, so that no light is cut by the frame.
 	for _, g := range m.glows {
 		add(g.at[0], g.at[1], g.at[2], g.r*0.9)
 	}
@@ -45,6 +47,8 @@ func (r *ZRenderer) frame(o ZOptions, W, H int, right, up [3]float32) zframing {
 		k = math.Min(k, ah/(v1-v0))
 	}
 	// the model point, along one screen axis, that goes to the middle of the frame
+	// over and off say how badly the view sits in the frame at the usual scale s, which decides how far to centre it;
+	// the fitted k would not do, since after shrinking nothing overflows by it. least is a move on screen, so it uses k.
 	middle := func(lo, hi, avail float64) float64 {
 		half := avail / 2
 		c := (lo + hi) / 2
