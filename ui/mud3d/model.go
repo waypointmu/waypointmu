@@ -59,6 +59,8 @@ type Model struct {
 	lineWidth      float64
 	haloR          float64    // 0: not a globe
 	globe          *globeData // a ball drawn from a grid, or nil
+	smoothFace     []bool     // faces shaded smoothly (version 2 shading), or nil
+	cornerN        []float32  // the smoothed normal of each corner of a smooth face, three each
 	Kind           string
 	halo           rgb
 
@@ -175,6 +177,9 @@ func prepare(src *m3.Model) (m *Model, err error) {
 	}
 
 	m.Kind = src.Kind
+	if src.Shading != nil {
+		smoothNormals(m, src)
+	}
 	m.globe = newGlobe(src.Globe)
 	m.radius = src.Radius
 	if m.radius == 0 {
@@ -202,4 +207,52 @@ func prepare(src *m3.Model) (m *Model, err error) {
 	}
 	m.Zones = slices.Clone(m.Zones)
 	return m, nil
+}
+
+// smoothNormals gives each corner of a face in a smooth zone the average normal of the faces of its zone that meet at
+// its vertex within the crease angle of the face's own normal, so a rounded surface shades without facets.
+func smoothNormals(m *Model, src *m3.Model) {
+	nf := len(src.Faces)
+	byVertex := map[uint16][]int32{}
+	for f, face := range src.Faces {
+		if face.K == 0 {
+			continue
+		}
+		for j := range int(face.K) {
+			v := src.Corners[int(face.First)+j]
+			byVertex[v] = append(byVertex[v], int32(f))
+		}
+	}
+	cos := math.Cos(src.Shading.Crease * math.Pi / 180)
+	m.smoothFace = make([]bool, nf)
+	m.cornerN = make([]float32, 3*len(src.Corners))
+	nrm := func(f int) [3]float64 {
+		n := src.Faces[f].Normal
+		return [3]float64{float64(src.Normals[3*n]) / 1000, float64(src.Normals[3*n+1]) / 1000, float64(src.Normals[3*n+2]) / 1000}
+	}
+	for f, face := range src.Faces {
+		if face.K == 0 || !src.SmoothZone(int(face.Zone)) {
+			continue
+		}
+		m.smoothFace[f] = true
+		own := nrm(f)
+		for j := range int(face.K) {
+			at := int(face.First) + j
+			var sum [3]float64
+			for _, g := range byVertex[src.Corners[at]] {
+				if src.Faces[g].Zone != face.Zone {
+					continue
+				}
+				n := nrm(int(g))
+				if n[0]*own[0]+n[1]*own[1]+n[2]*own[2] >= cos {
+					sum[0], sum[1], sum[2] = sum[0]+n[0], sum[1]+n[1], sum[2]+n[2]
+				}
+			}
+			l := math.Sqrt(sum[0]*sum[0] + sum[1]*sum[1] + sum[2]*sum[2])
+			if l == 0 {
+				sum, l = own, 1
+			}
+			m.cornerN[3*at], m.cornerN[3*at+1], m.cornerN[3*at+2] = float32(sum[0]/l), float32(sum[1]/l), float32(sum[2]/l)
+		}
+	}
 }

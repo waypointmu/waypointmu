@@ -147,6 +147,72 @@ func (r *raster) poly(p []float32, value uint32) {
 	}
 }
 
+// polyFn fills a polygon like poly, with the value of each sample given by fn (smooth shading changes it across the face).
+func (r *raster) polyFn(p []float32, fn func(x, y int) uint32) {
+	n := len(p) / 2
+	if n < 3 || r.budget <= 0 {
+		return
+	}
+	lo, hi := p[1], p[1]
+	for j := 3; j < len(p); j += 2 {
+		lo, hi = min(lo, p[j]), max(hi, p[j])
+	}
+	top := max(0, int(math.Ceil(float64(max(lo, -1)-0.5))))
+	bottom := min(r.h-1, int(math.Floor(float64(min(hi, float32(r.h)+1)-0.5))))
+	var xs [maxSides + 2]float32
+	for y := top; y <= bottom; y++ {
+		yc := float32(y) + 0.5
+		k := 0
+		px, py := p[2*n-2], p[2*n-1]
+		for j := 0; j < 2*n; j += 2 {
+			qx, qy := p[j], p[j+1]
+			if (py <= yc) != (qy <= yc) && k < len(xs) {
+				xs[k] = px + (yc-py)/(qy-py)*(qx-px)
+				k++
+			}
+			px, py = qx, qy
+		}
+		slices.Sort(xs[:k])
+		r.budget -= n
+		for i := 0; i+1 < k; i += 2 {
+			from := max(0, int(max(xs[i], -1)+0.5))
+			to := min(r.w, int(min(xs[i+1], float32(r.w)+1)+0.5))
+			if from >= to {
+				continue
+			}
+			r.budget -= to - from
+			row := r.buf[y*r.w+from : y*r.w+to]
+			for x := range row {
+				row[x] = fn(from+x, y)
+			}
+			r.x0, r.x1 = min(r.x0, from), max(r.x1, to)
+			r.y0, r.y1 = min(r.y0, y), max(r.y1, y+1)
+		}
+		if r.budget <= 0 {
+			return
+		}
+	}
+}
+
+// planeFit finds a, b, c so that a*x + b*y + c follows the values v at the points (least squares). ok is false when the
+// points do not span a plane.
+func planeFit(xs, ys, vs []float64) (a, b, c float64, ok bool) {
+	n := float64(len(xs))
+	var sx, sy, sxx, sxy, syy, sv, sxv, syv float64
+	for i := range xs {
+		sx, sy, sxx, sxy, syy = sx+xs[i], sy+ys[i], sxx+xs[i]*xs[i], sxy+xs[i]*ys[i], syy+ys[i]*ys[i]
+		sv, sxv, syv = sv+vs[i], sxv+xs[i]*vs[i], syv+ys[i]*vs[i]
+	}
+	det := sxx*(syy*n-sy*sy) - sxy*(sxy*n-sy*sx) + sx*(sxy*sy-syy*sx)
+	if math.Abs(det) < 1e-9 {
+		return 0, 0, sv / n, false
+	}
+	a = (sxv*(syy*n-sy*sy) - sxy*(syv*n-sy*sv) + sx*(syv*sy-syy*sv)) / det
+	b = (sxx*(syv*n-sv*sy) - sxv*(sxy*n-sy*sx) + sx*(sxy*sv-syv*sx)) / det
+	c = (sxx*(syy*sv-syv*sy) - sxy*(sxy*sv-syv*sx) + sxv*(sxy*sy-syy*sx)) / det
+	return a, b, c, true
+}
+
 // line is a segment of width w, with square ends.
 func (r *raster) line(ax, ay, bx, by, w float32, value uint32) {
 	dx, dy := bx-ax, by-ay
@@ -334,7 +400,32 @@ func rasterise(m *Model, az, el, lod, w, ss int) *geometry {
 			pts[2*j], pts[2*j+1] = wk.x[c], wk.y[c]
 		}
 		fill := material{slot: m.fslot[f], zone: m.fzone[f], level: int8(lvl), kind: kindFill}
-		r.poly(pts[:2*k], order|mat(fill))
+		smooth := m.smoothFace != nil && m.smoothFace[f] && m.haloR == 0
+		if smooth {
+			// the shade runs across the face: each corner's own level, fitted by a plane over the face's samples
+			var cx, cy, cv [maxSides]float64
+			for j := range k {
+				c := first + j
+				nn := m.cornerN[3*c : 3*c+3]
+				lv := (float64(nn[0])*light[0] + float64(nn[1])*light[1] + float64(nn[2])*light[2] - 0.66) * 0.8 * 48
+				cx[j], cy[j], cv[j] = float64(pts[2*j]), float64(pts[2*j+1]), max(-127, min(127, lv))
+			}
+			a, b, c0, ok := planeFit(cx[:k], cy[:k], cv[:k])
+			step := max(l.shade, 3)
+			if ok {
+				r.polyFn(pts[:2*k], func(x, y int) uint32 {
+					lv := a*(float64(x)+0.5) + b*(float64(y)+0.5) + c0
+					q := math.Floor(max(-127, min(127, lv))/step+0.5) * step
+					return order | mat(material{slot: m.fslot[f], zone: m.fzone[f], level: int8(q), kind: kindFill})
+				})
+			} else {
+				q := math.Floor(max(-127, min(127, c0))/step+0.5) * step
+				fill.level = int8(q)
+				r.poly(pts[:2*k], order|mat(fill))
+			}
+		} else {
+			r.poly(pts[:2*k], order|mat(fill))
+		}
 		if l.ghost && k >= 3 && len(g.ghost) < 1<<17 && m.Zones[m.fzone[f]] != "hull" {
 			g.ghost = append(g.ghost, float32(k), float32(m.fzone[f]))
 			g.ghost = append(g.ghost, pts[:2*k]...)
@@ -358,6 +449,8 @@ func rasterise(m *Model, az, el, lod, w, ss int) *geometry {
 			switch {
 			case silhouette:
 				line.kind, line.level, width = kindRim, 0, lw
+			case smooth:
+				continue // a rounded surface has no panel lines and no creases; its silhouette was drawn above
 			case c == -2:
 				if l.lines < 3 {
 					continue

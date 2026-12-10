@@ -212,3 +212,44 @@ func splitAll(s string, sep byte) []string {
 	}
 	return out
 }
+
+// Smooth shading: the same model, with its zones shaded smoothly, draws differently and with more shades.
+func TestSmoothShading(t *testing.T) {
+	ship := string(file(t, "ship.mud3d"))
+	flat, err := Parse([]byte(ship))
+	if err != nil {
+		t.Fatal(err)
+	}
+	soft, err := Parse([]byte(replaceFirst(ship, `{"mud3d":1,`, `{"mud3d":2,"shading":{"smooth":"all","crease":55},`)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if soft.smoothFace == nil || flat.smoothFace != nil {
+		t.Fatal("smooth faces not set up")
+	}
+	v := View{Az: 38, El: 26, LOD: 3}
+	a, b := render(t, flat, 320, v), render(t, soft, 320, v)
+	colours := func(img *image.NRGBA) int {
+		seen := map[[3]uint8]bool{}
+		for i := 0; i < len(img.Pix); i += 4 {
+			if img.Pix[i+3] > 0 {
+				seen[[3]uint8{img.Pix[i], img.Pix[i+1], img.Pix[i+2]}] = true
+			}
+		}
+		return len(seen)
+	}
+	if bytes.Equal(a.Pix, b.Pix) || colours(b) <= colours(a) {
+		t.Errorf("smooth shading changed nothing: %d and %d colours", colours(a), colours(b))
+	}
+	if !bytes.Equal(b.Pix, render(t, soft, 320, v).Pix) {
+		t.Error("not repeatable")
+	}
+}
+
+func replaceFirst(s, old, new string) string {
+	i := bytes.Index([]byte(s), []byte(old))
+	if i < 0 {
+		return s
+	}
+	return s[:i] + new + s[i+len(old):]
+}
