@@ -4,7 +4,9 @@ package mud3d
 
 import (
 	"errors"
+	"fmt"
 	"image"
+	"math"
 	"sync"
 
 	"github.com/waypointmu/gmcpkg/m3b"
@@ -125,8 +127,14 @@ func (m *M3BModel) Render(rq M3BRequest) (*M3BResult, error) {
 	for _, way := range plan.Ways {
 		switch way.Style {
 		case "recipe":
-			if plan.Kind != "" && plan.Kind != "solid" {
-				continue // a planet or a star: not drawn here yet
+			if plan.Kind == "planet" || plan.Kind == "star" {
+				img, err := m.renderBody(rq)
+				if err != nil {
+					return res, err
+				}
+				res.Image = img
+				res.Way = way
+				return res, nil
 			}
 			level := rq.Level
 			if level < 0 || level > 3 {
@@ -161,4 +169,40 @@ func (m *M3BModel) Render(rq M3BRequest) (*M3BResult, error) {
 		}
 	}
 	return res, ErrNothing
+}
+
+// renderBody draws a planet or a star from its recipe, per pixel, with the body renderer. The maps a recipe names are
+// not loaded (no WebP decoder in the engine): with none, the body is worked out from the recipe, as the recipe allows.
+func (m *M3BModel) renderBody(rq M3BRequest) (*image.NRGBA, error) {
+	if m.doc == nil {
+		b, err := m.f.Recipe()
+		if err != nil {
+			return nil, err
+		}
+		if m.doc, err = m3e.Parse(b); err != nil {
+			return nil, err
+		}
+	}
+	if m.doc.Body == nil {
+		return nil, fmt.Errorf("m3b: the recipe is a %s with no body", m.doc.Kind)
+	}
+	w, h := max(1, rq.W), max(1, rq.H)
+	// the light from the view's right, up and toward the viewer (the same as the solid renderer)
+	a, e := rq.Heading*math.Pi/180, rq.Elevation*math.Pi/180
+	ca, sa, ce, se := math.Cos(a), math.Sin(a), math.Cos(e), math.Sin(e)
+	right := [3]float64{sa, -ca, 0}
+	up := [3]float64{-se * ca, -se * sa, ce}
+	dir := [3]float64{ce * ca, ce * sa, se}
+	light := [3]float32{}
+	var ll float64
+	for i := range light {
+		v := -0.42*right[i] + 0.6*up[i] + 0.68*dir[i]
+		light[i] = float32(v)
+		ll += v * v
+	}
+	for i := range light {
+		light[i] /= float32(math.Sqrt(ll))
+	}
+	v := NewBodyView(m.doc.Body, light, 0, 0, 0)
+	return RenderBody(m.doc.Body, v, BodyPicture{W: w, H: h, Zoom: float32(max(1, rq.Zoom)), BG: [3]uint8{0, 0, 0}}), nil
 }
