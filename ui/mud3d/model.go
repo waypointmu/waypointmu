@@ -280,9 +280,7 @@ func smoothNormals(m *Model, src *m3.Model) {
 					break
 				}
 			}
-			if m.cornerNb[at] == -1 {
-				m.cornerCrease[at] = true // an open edge
-			}
+			// an edge with no face across it is not drawn: loft seams and part ends are open edges, and they are not creases
 		}
 		for j := range int(face.K) {
 			at := int(face.First) + j
