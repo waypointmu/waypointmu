@@ -3,6 +3,7 @@
 package mud3d
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"image"
@@ -10,6 +11,7 @@ import (
 	"sync"
 
 	"github.com/waypointmu/gmcpkg/m3b"
+	"golang.org/x/image/webp"
 	m3e "github.com/waypointmu/gmcpkg/mud3de"
 )
 
@@ -173,7 +175,10 @@ func (m *M3BModel) Render(rq M3BRequest) (*M3BResult, error) {
 
 // renderBody draws a planet or a star from its recipe, per pixel, with the body renderer. The maps a recipe names are
 // not loaded (no WebP decoder in the engine): with none, the body is worked out from the recipe, as the recipe allows.
-func (m *M3BModel) renderBody(rq M3BRequest) (*image.NRGBA, error) {
+func (m *M3BModel) renderBody(rq M3BRequest) (*image.NRGBA, error) { return m.renderBodyWith(rq, true) }
+
+// renderBodyWith draws the planet or star; withMaps says whether the painted maps the file holds are wrapped on it.
+func (m *M3BModel) renderBodyWith(rq M3BRequest, withMaps bool) (*image.NRGBA, error) {
 	if m.doc == nil {
 		b, err := m.f.Recipe()
 		if err != nil {
@@ -204,5 +209,28 @@ func (m *M3BModel) renderBody(rq M3BRequest) (*image.NRGBA, error) {
 		light[i] /= float32(math.Sqrt(ll))
 	}
 	v := NewBodyView(m.doc.Body, light, 0, 0, 0)
+	if withMaps {
+		v.Maps = m.bodyMaps(m.doc.Body)
+	}
 	return RenderBody(m.doc.Body, v, BodyPicture{W: w, H: h, Zoom: float32(max(1, rq.Zoom)), BG: [3]uint8{0, 0, 0}}), nil
+}
+
+// bodyMaps reads the painted maps a recipe names (albedo, clouds, lights, height) from the file, decoded from WebP. A
+// map the file does not hold is left out, so the body is worked out from the recipe for that part.
+func (m *M3BModel) bodyMaps(b *m3e.Body) *BodyMaps {
+	load := func(path string) image.Image {
+		if path == "" {
+			return nil
+		}
+		raw, err := m.f.Map(path)
+		if err != nil {
+			return nil
+		}
+		img, err := webp.Decode(bytes.NewReader(raw))
+		if err != nil {
+			return nil
+		}
+		return img
+	}
+	return NewBodyMaps(load(b.Maps.Albedo), load(b.Maps.Clouds), load(b.Maps.Lights), load(b.Maps.Height))
 }

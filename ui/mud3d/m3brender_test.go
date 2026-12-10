@@ -88,3 +88,28 @@ func TestM3BCorruptIsRefused(t *testing.T) {
 		t.Fatalf("corrupt file: %v, want an m3b: error", err)
 	}
 }
+
+// The planet's painted maps are read from the file and wrapped on the body: the picture differs from the recipe alone.
+func TestM3BPlanetMapsChangeThePicture(t *testing.T) {
+	m := openVector(t, "planet-class-m.m3b")
+	withMaps, err := m.renderBodyWith(M3BRequest{W: 128, H: 128, Level: -1}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	recipeOnly, err := m.renderBodyWith(M3BRequest{W: 128, H: 128, Level: -1}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	diff := 0
+	for i := range withMaps.Pix {
+		if withMaps.Pix[i] != recipeOnly.Pix[i] {
+			diff++
+		}
+	}
+	if diff*100 < len(withMaps.Pix)*5 {
+		t.Fatalf("the maps change %d of %d bytes: want at least 5%%", diff, len(withMaps.Pix))
+	}
+	if m.doc.Body.Maps.Albedo == "" {
+		t.Fatal("the recipe names no albedo map")
+	}
+}
