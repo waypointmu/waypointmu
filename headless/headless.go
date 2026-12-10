@@ -459,7 +459,8 @@ func (h *Host) find(s Spec) (found, error) {
 			}
 		}
 	}
-	if f.entry == nil && !(mpkg.IsGMCPPlus(f.manifest) && len(f.manifest.Entries) == 0) {
+	// a library of files (art, models) has nothing to run
+	if f.entry == nil && !((mpkg.IsGMCPPlus(f.manifest) || f.manifest.Kind == "library") && len(f.manifest.Entries) == 0) {
 		return f, fmt.Errorf("%s has no %s entry the engine can run", f.manifest.ID, strings.TrimSpace(s.Lang+" script"))
 	}
 	return f, nil
@@ -526,6 +527,9 @@ func (h *Host) start(p *loadedPack) error {
 		return nil
 	}
 	info, f := &p.info, p.f
+	if f.entry == nil && f.manifest.Kind == "library" && !info.GMCPPlus {
+		return nil
+	}
 	id := info.ID
 	store := h.stores[id]
 	if store == nil {

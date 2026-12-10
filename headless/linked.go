@@ -26,6 +26,7 @@ type loadedPack struct {
 	f       found
 	main    bool
 	running bool
+	reads   []string // linked libraries of files: nothing to call, their models may be named
 }
 
 // look reports a look package with code, whose entry runs only while it is selected.
@@ -120,8 +121,11 @@ func link(world string, packs []*loadedPack) {
 			case !gmcpkg.InRange(d.info.Version, n.Version):
 				continue
 			}
-			if d.f.manifest.Kind == "world" {
+			switch d.f.manifest.Kind {
+			case "world":
 				p.info.Linked = append(p.info.Linked, n.ID)
+			case "library":
+				p.reads = append(p.reads, n.ID)
 			}
 		}
 	}
@@ -240,7 +244,7 @@ func (l headlessLinked) Call(id, name string, args []any) (any, error) {
 // Dirs are the folders of the packages this one is linked to: a 3D view may name their models.
 func (l headlessLinked) Dirs() []string {
 	var out []string
-	for _, id := range l.p.info.Linked {
+	for _, id := range append(slices.Clone(l.p.info.Linked), l.p.reads...) {
 		if d := l.h.pack(id); d != nil {
 			out = append(out, d.f.dir)
 		}

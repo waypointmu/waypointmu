@@ -419,7 +419,14 @@ func (l stdLinked) Call(id, name string, args []any) (any, error) {
 // their models.
 func (l stdLinked) Dirs() []string {
 	var out []string
-	for _, id := range append(l.m.LinkedDeps(l.world, l.id), l.m.ReadLinkedDeps(l.world, l.id)...) {
+	ids := append(l.m.LinkedDeps(l.world, l.id), l.m.ReadLinkedDeps(l.world, l.id)...)
+	// a library of its own publisher that it requires: files only (art, models), nothing to call
+	for _, link := range l.m.stdLinks(l.world, l.id) {
+		if r, ok := l.m.stdGet(l.world, link.ID); ok && link.Linked && r.Kind == "library" {
+			ids = append(ids, link.ID)
+		}
+	}
+	for _, id := range ids {
 		if r, ok := l.m.stdGet(l.world, id); ok {
 			if d := l.m.stdFiles(r); d != "" {
 				out = append(out, d)
