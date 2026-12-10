@@ -706,6 +706,23 @@ func TestPlacesArePlainUnderIntegrity(t *testing.T) {
 	}
 }
 
+// The server's list of subscriptions never names Player.Place: the places keep arriving after it.
+func TestPlacesSurviveSubscribed(t *testing.T) {
+	r := newRig(t, Options{Layout: true})
+	r.welcome(welcomeBody)
+	r.feed(`Player.Place {"places":[{"kind":"room","id":"bridge-view"}]}`)
+	_ = r.c.Subscribe("s1", SubReq{Pkg: "Space.Shields"})
+	r.take("GNext.Subscribe ")
+	r.subscribed(entry("Space.Shields"))
+	if got, ok := r.c.Places("s1"); !ok || len(got) != 1 {
+		t.Fatalf("places lost: %+v ok=%v", got, ok)
+	}
+	r.feed(`Player.Place {"places":[{"kind":"room","id":"bridge-view"},{"kind":"console","id":"tactical"}]}`)
+	if got, _ := r.c.Places("s1"); len(got) != 2 {
+		t.Fatalf("places after a change: %+v", got)
+	}
+}
+
 func TestCommandMatchesReplyByID(t *testing.T) {
 	r := newRig(t, Options{})
 	r.welcome(welcomeBody)
