@@ -120,6 +120,11 @@ func (m *Manager) stdRemoveHere(world, id string, done Done) {
 		return
 	}
 	if !stdListed(r, world) {
+		if r.ClientWide {
+			// it runs for the whole client, not in a world: removing it from one world means nothing
+			done.call("", fmt.Errorf("%s runs for the whole client, not in %s, so it is not removed from one world: use Uninstall on its page in the Package Manager (Uninstall everywhere)", id, world))
+			return
+		}
 		done.call("", fmt.Errorf("%s is not in %s", id, world))
 		return
 	}

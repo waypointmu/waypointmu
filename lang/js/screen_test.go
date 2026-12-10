@@ -94,10 +94,12 @@ func newScreenRig(t *testing.T) *screenRig {
 	return &screenRig{g, h, ask, m}
 }
 
-func (g *screenRig) link(id string) string {
+func (g *screenRig) link(id string) string { return g.linkMain(id, screenMain) }
+
+func (g *screenRig) linkMain(id, main string) string {
 	g.t.Helper()
 	dir := g.t.TempDir()
-	for name, text := range map[string]string{"mudpackage.json": screenManifest(id), "main.js": screenMain, "page.html": "<p>hi</p>"} {
+	for name, text := range map[string]string{"mudpackage.json": screenManifest(id), "main.js": main, "page.html": "<p>hi</p>"} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
 			g.t.Fatal(err)
 		}
@@ -153,6 +155,18 @@ func TestScreenFromALinkedFolderInDeveloperMode(t *testing.T) {
 	g.loop.RunUntilIdle()
 	if len(g.host.offered) != 0 || len(g.host.withdrawn) != 1 {
 		t.Fatalf("offered %v withdrawn %v", g.host.offered, g.host.withdrawn)
+	}
+}
+
+// A screen's own menu item is for a client-level extension: a world package that asks for one is refused.
+func TestScreenMenuIsForClientLevelExtensionsOnly(t *testing.T) {
+	g := newScreenRig(t)
+	g.linkMain("someone/editor", strings.Replace(screenMain, `command: "objedit",`, `command: "objedit", menu: {path: "Tools", label: "Edit"},`, 1))
+	if len(g.host.offered) != 0 {
+		t.Fatalf("a world package got a menu item: %v", g.host.offered)
+	}
+	if !strings.Contains(g.raisedText("refused"), "menu:") {
+		t.Fatalf("refused %q", g.raisedText("refused"))
 	}
 }
 

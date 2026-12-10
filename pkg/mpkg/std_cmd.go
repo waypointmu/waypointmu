@@ -367,15 +367,25 @@ func (c *Commands) stdInfo(from, world, id string) {
 // stdLink links a developer's package folder (one with the standard's manifest) in place.
 // It reports whether src is such a folder.
 func (c *Commands) stdLink(from, world, src string, done Done) bool {
+	return c.m.LinkStdFolder(world, src, done)
+}
+
+// LinkStdFolder links a developer's package folder in place when it holds the standard's manifest
+// (mudpackage.json): what "/package link <folder>" does, for a window's "Link a folder". It reports
+// whether src is such a folder; when it is not, nothing was done and the caller links it as a Mudlet
+// folder. Developer mode allows it ("/package developer on"); the package is asked about like any other,
+// and a client-level extension runs client-wide.
+func (m *Manager) LinkStdFolder(world, src string, done Done) bool {
+	src = expandHome(strings.TrimSpace(src))
 	if !fileExists(filepath.Join(src, "mudpackage.json")) {
 		return false
 	}
-	g, err := c.m.Std()
+	g, err := m.Std()
 	if err != nil {
 		done("", err)
 		return true
 	}
-	run(c.m, func(ctx context.Context) (stdPlan, error) {
+	run(m, func(ctx context.Context) (stdPlan, error) {
 		p, err := g.PrepareFolder(ctx, src, "", true)
 		if err != nil {
 			return stdPlan{}, err
@@ -384,10 +394,10 @@ func (c *Commands) stdLink(from, world, src string, done Done) bool {
 		return stdPlan{p: p, developer: true}, nil
 	}, func(p stdPlan, err error) {
 		if err != nil {
-			done("", fmt.Errorf("%w (/package developer on allows folders)", err))
+			done("", fmt.Errorf("%w (turn on developer mode first: Preferences > Scripting > Package development, or /package developer on)", err))
 			return
 		}
-		c.m.stdAsk(Request{World: world}, p, "", done)
+		m.stdAsk(Request{World: world}, p, "", done)
 	})
 	return true
 }

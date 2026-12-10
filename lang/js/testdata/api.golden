@@ -1,4 +1,4 @@
-api 25
+api 26
 sync clipboard.set(text)
 stub commands.add()
 sync crypto.sha256(input)

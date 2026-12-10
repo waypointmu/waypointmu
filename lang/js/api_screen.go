@@ -8,7 +8,8 @@ package js
 //
 //	wpmu.screen.available()                          may this package offer one here
 //	wpmu.screen.register({id, title, page, command,  offer it; page is an HTML file of the package
-//	    families, open(arg), message(data)})
+//	    families, menu, open(arg), message(data)})
+//	      menu: {path: "Tools", label, accelerator}   a client-level screen's own menu item (shown while it is offered)
 //	wpmu.screen.show(id)        -> Promise           bring it to the front (asks ui:screen once)
 //	wpmu.screen.post(id, data)                       send JSON to the page
 //	wpmu.screen.unregister(id)
@@ -50,6 +51,9 @@ type Screen struct {
 	Command string
 	// Families are the game families it is for (session.GameType.Family); none: every game.
 	Families []string
+	// Menu is the menu item the screen asks for, so that the package, not the client, puts its entry in
+	// the menu bar (a client-level screen only). Nil: none.
+	Menu *ScreenMenu
 	// Page is the HTML document, read from the package's files. The front end must treat it as
 	// untrusted: a sandbox without the window's origin, and no network.
 	Page string
@@ -63,6 +67,17 @@ type Screen struct {
 	// MessageFrom is Message for a client-level screen: the world whose tab the page was in
 	// when it spoke. The front end names it from the frame, never from the message.
 	MessageFrom func(world, data string)
+}
+
+// ScreenMenu is the menu item a screen asks for: an app-wide item that opens it, shown while the screen
+// is offered and withdrawn when it is not (the package removed, switched off or unloaded).
+type ScreenMenu struct {
+	// Path is the menu it goes in: "Tools" (the only one a package may add to this way; "" is Tools).
+	Path string
+	// Label is the item's text (the screen's title when empty).
+	Label string
+	// Accelerator is an optional key sequence ("Ctrl+Shift+O"); one that is taken is left off.
+	Accelerator string
 }
 
 // ScreenHost is a front end that can show a package's page (Options.Screens). All calls are on the
@@ -172,7 +187,12 @@ func (r *Realm) screenRegister(a args) (any, error) {
 		Page     string   `json:"page"`
 		Command  string   `json:"command"`
 		Families []string `json:"families"`
-		Open     struct {
+		Menu     *struct {
+			Path        string `json:"path"`
+			Label       string `json:"label"`
+			Accelerator string `json:"accelerator"`
+		} `json:"menu"`
+		Open struct {
 			CB int `json:"$cb"`
 		} `json:"open"`
 		Message struct {
@@ -180,7 +200,7 @@ func (r *Realm) screenRegister(a args) (any, error) {
 		} `json:"message"`
 	}
 	if len(a) == 0 || json.Unmarshal(a[0], &spec) != nil {
-		return nil, errors.New("register({id, title, page, command, families, open, message})")
+		return nil, errors.New("register({id, title, page, command, families, menu, open, message})")
 	}
 	if r.screenDecision() == perm.Deny {
 		return nil, fmt.Errorf("%w: %s", errPermission, perm.UIScreen)
@@ -200,6 +220,24 @@ func (r *Realm) screenRegister(a args) (any, error) {
 	case len(r.screens) >= MaxScreensPerPk:
 		return nil, errors.New("too many screens")
 	}
+	var menu *ScreenMenu
+	if spec.Menu != nil {
+		label := strings.TrimSpace(spec.Menu.Label)
+		if label == "" {
+			label = title
+		}
+		switch {
+		case !r.clientLevel():
+			return nil, errors.New("menu: only a client-level extension's screen may ask for a menu item")
+		case spec.Menu.Path != "" && !strings.EqualFold(strings.TrimSpace(spec.Menu.Path), "Tools"):
+			return nil, errors.New(`menu.path: "Tools" is the only menu a screen may add to`)
+		case len([]rune(label)) > maxScreenTitle || strings.ContainsFunc(label, unicode.IsControl):
+			return nil, fmt.Errorf("menu.label: 1 to %d characters", maxScreenTitle)
+		case len(spec.Menu.Accelerator) > 40 || strings.ContainsFunc(spec.Menu.Accelerator, unicode.IsControl):
+			return nil, errors.New("menu.accelerator: a key sequence such as Ctrl+Shift+O")
+		}
+		menu = &ScreenMenu{Path: "Tools", Label: label, Accelerator: strings.TrimSpace(spec.Menu.Accelerator)}
+	}
 	page, err := wm.ReadPackageFile(r.std.Dir, spec.Page, MaxScreenPage)
 	if err != nil {
 		return nil, fmt.Errorf("page: %w", err)
@@ -213,7 +251,7 @@ func (r *Realm) screenRegister(a args) (any, error) {
 	}
 	st.withdraw, err = h.OfferScreen(Screen{
 		World: r.rt.world, Package: r.id, ID: id, Title: title, Command: spec.Command,
-		Families: slices.Clone(spec.Families), Page: string(page),
+		Families: slices.Clone(spec.Families), Menu: menu, Page: string(page),
 		Open:        func(arg string) { openIn(r.rt.world, arg) },
 		OpenIn:      openIn,
 		Message:     func(data string) { r.screenMessage(st, id, msgCB, r.rt.world, data) },

@@ -214,6 +214,43 @@ func (l *Libs) saveLock(lf LockFile) error {
 	return os.Rename(tmp, l.lockPath())
 }
 
+// Retire removes libraries that no longer exist: their folder under <Home>/lib and their libs.lock
+// entry. It returns the ids it removed; an id the lock and the folder do not have is skipped.
+// (The package manager's own record of a library is separate: Manager.Uninstall.)
+func (l *Libs) Retire(ids ...string) ([]string, error) {
+	lf, err := l.readLock()
+	if err != nil {
+		return nil, err
+	}
+	var gone []string
+	changed := false
+	for _, id := range ids {
+		if id == "" || strings.ContainsAny(id, `/\.`) {
+			continue
+		}
+		dir := filepath.Join(l.Home, "lib", id)
+		_, inLock := lf.Libs[id]
+		_, statErr := os.Lstat(dir)
+		if !inLock && statErr != nil {
+			continue
+		}
+		if err := os.RemoveAll(dir); err != nil {
+			return gone, err
+		}
+		if inLock {
+			delete(lf.Libs, id)
+			changed = true
+		}
+		gone = append(gone, id)
+	}
+	if changed {
+		if err := l.saveLock(lf); err != nil {
+			return gone, err
+		}
+	}
+	return gone, nil
+}
+
 // Find locates a library on disk: the locked install, if its version satisfies the need. In
 // developer mode a bundled copy (<bundled>/<id>/) comes first; it is not checked, nor its
 // version.
