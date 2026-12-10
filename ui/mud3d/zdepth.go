@@ -94,6 +94,13 @@ func (d *ZDepth) project(p [3]float64) (x, y, z float64) {
 	return
 }
 
+// SetView points the picture at an azimuth and elevation (degrees, as ZOptions) and frames it with half the frame at
+// extent model units each way, origin centred. Tri uses this camera until the next SetView.
+func (d *ZDepth) SetView(az, el, extent float64) {
+	d.setCamera(az, el)
+	d.setScale(extent, 1)
+}
+
 // Fill draws one triangle whose corners are in pixel coordinates with their depths. It is the one fill used for every
 // depth picture, the reference triangles of the scorer included.
 func (d *ZDepth) Fill(x0, y0, z0, x1, y1, z1, x2, y2, z2 float64, id int32) {

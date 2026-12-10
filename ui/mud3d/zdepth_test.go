@@ -103,3 +103,18 @@ func TestDepthConcurrentWithSeparatePictures(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+func TestDepthSetViewMatchesOptions(t *testing.T) {
+	a := NewZDepth(48, 36, false)
+	a.SetView(30, 15, 2)
+	a.Tri([3]float64{-1, -1, 0}, [3]float64{1, -1, 0}, [3]float64{0, 1, 0}, 0)
+	b := NewZDepth(48, 36, false)
+	b.setCamera(30, 15)
+	b.setScale(2, 1)
+	b.Tri([3]float64{-1, -1, 0}, [3]float64{1, -1, 0}, [3]float64{0, 1, 0}, 0)
+	for i := range a.Near {
+		if a.Near[i] != b.Near[i] {
+			t.Fatalf("pixel %d differs", i)
+		}
+	}
+}
