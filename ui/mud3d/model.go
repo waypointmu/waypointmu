@@ -64,6 +64,8 @@ type Model struct {
 	vortex         *vortexData // a swirling disc drawn from parameters, or nil
 	smoothFace     []bool      // faces shaded smoothly (version 2 shading), or nil
 	cornerN        []float32   // the smoothed normal of each corner of a smooth face, three each
+	cornerNb       []int32     // the face across the edge that starts at each corner of a smooth face, -1 none
+	cornerCrease   []bool      // that edge is sharper than creaseLine, so it is drawn
 	Kind           string
 	halo           rgb
 
@@ -224,6 +226,9 @@ func prepare(src *m3.Model) (m *Model, err error) {
 	return m, nil
 }
 
+// creaseLine is the angle in degrees past which an edge between two faces of a smooth surface is drawn as a line.
+const creaseLine = 35
+
 // smoothNormals gives each corner of a face in a smooth zone the average normal of the faces of its zone that meet at
 // its vertex within the crease angle of the face's own normal, so a rounded surface shades without facets.
 func smoothNormals(m *Model, src *m3.Model) {
@@ -241,6 +246,18 @@ func smoothNormals(m *Model, src *m3.Model) {
 	cos := math.Cos(src.Shading.Crease * math.Pi / 180)
 	m.smoothFace = make([]bool, nf)
 	m.cornerN = make([]float32, 3*len(src.Corners))
+	m.cornerNb = make([]int32, len(src.Corners))
+	m.cornerCrease = make([]bool, len(src.Corners))
+	type edge struct{ a, b uint16 }
+	byEdge := map[edge][]int32{}
+	for f, face := range src.Faces {
+		k := int(face.K)
+		for j := range k {
+			a, b := src.Corners[int(face.First)+j], src.Corners[int(face.First)+(j+1)%k]
+			byEdge[edge{min(a, b), max(a, b)}] = append(byEdge[edge{min(a, b), max(a, b)}], int32(f))
+		}
+	}
+	lineCos := math.Cos(creaseLine * math.Pi / 180)
 	nrm := func(f int) [3]float64 {
 		n := src.Faces[f].Normal
 		return [3]float64{float64(src.Normals[3*n]) / 1000, float64(src.Normals[3*n+1]) / 1000, float64(src.Normals[3*n+2]) / 1000}
@@ -251,6 +268,22 @@ func smoothNormals(m *Model, src *m3.Model) {
 		}
 		m.smoothFace[f] = true
 		own := nrm(f)
+		for j := range int(face.K) {
+			at := int(face.First) + j
+			a, b := src.Corners[at], src.Corners[int(face.First)+(j+1)%int(face.K)]
+			m.cornerNb[at] = -1
+			for _, g := range byEdge[edge{min(a, b), max(a, b)}] {
+				if int(g) != f && src.Faces[g].K > 0 {
+					m.cornerNb[at] = g
+					n := nrm(int(g))
+					m.cornerCrease[at] = n[0]*own[0]+n[1]*own[1]+n[2]*own[2] < lineCos
+					break
+				}
+			}
+			if m.cornerNb[at] == -1 {
+				m.cornerCrease[at] = true // an open edge
+			}
+		}
 		for j := range int(face.K) {
 			at := int(face.First) + j
 			var sum [3]float64

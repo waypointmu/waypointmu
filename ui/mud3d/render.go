@@ -450,7 +450,14 @@ func rasterise(m *Model, az, el, lod, w, ss int) *geometry {
 			case silhouette:
 				line.kind, line.level, width = kindRim, 0, lw
 			case smooth:
-				continue // a rounded surface has no panel lines and no creases; its silhouette was drawn above
+				// a rounded surface has no panel lines; an edge sharper than creaseLine is drawn, once, between two faces
+				// that both show (a silhouette was drawn above)
+				at := first + j
+				nb := m.cornerNb[at]
+				if !m.cornerCrease[at] || (nb >= 0 && (away(int(m.fn[nb])) || int32(f) > nb)) {
+					continue
+				}
+				line.kind, width = kindCrease, lw*0.7
 			case c == -2:
 				if l.lines < 3 {
 					continue
