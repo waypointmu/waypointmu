@@ -9,7 +9,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/waypointmu/gmcpkg"
@@ -136,7 +138,13 @@ func (m *Manager) InstallOffers(world, origin string, connRelayed bool, offers [
 				errs = append(errs, err)
 			}
 			plain, failed = used, errs
-			return g.PrepareOffersVia(ctx, world, origin, connRelayed || relayed, offers)
+			// a relayed world's game address is the one the relay recorded and connected to (its world key, from the
+			// relay's own world book), never the relay's address and never anything the game says
+			gameAddr := origin
+			if h, port, _, ok := ParseRelayWorld(world); ok {
+				gameAddr = net.JoinHostPort(h, strconv.Itoa(port))
+			}
+			return g.PrepareOffersVia(ctx, world, gameAddr, connRelayed || relayed, offers)
 		},
 			func(p *gmcpkg.Pending, err error) {
 				for _, e := range failed {
