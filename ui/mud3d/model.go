@@ -57,10 +57,13 @@ type Model struct {
 	Heading, Elev  float64  // the view the file suggests
 	radius, aspect float64
 	lineWidth      float64
-	haloR          float64    // 0: not a globe
-	globe          *globeData // a ball drawn from a grid, or nil
-	smoothFace     []bool     // faces shaded smoothly (version 2 shading), or nil
-	cornerN        []float32  // the smoothed normal of each corner of a smooth face, three each
+	haloR          float64     // 0: not a globe
+	globe          *globeData  // a ball drawn from a grid, or nil
+	sprite         *spriteData // a bitmap facing the viewer, or nil
+	field          *fieldData  // many rocks scattered from a seed, or nil
+	vortex         *vortexData // a swirling disc drawn from parameters, or nil
+	smoothFace     []bool      // faces shaded smoothly (version 2 shading), or nil
+	cornerN        []float32   // the smoothed normal of each corner of a smooth face, three each
 	Kind           string
 	halo           rgb
 
@@ -181,11 +184,23 @@ func prepare(src *m3.Model) (m *Model, err error) {
 		smoothNormals(m, src)
 	}
 	m.globe = newGlobe(src.Globe)
+	m.vortex = newVortex(src.Vortex)
+	m.field = newField(src.Field)
+	m.sprite = newSprite(src.Sprite)
 	m.radius = src.Radius
 	if m.radius == 0 {
 		m.radius = math.Sqrt(mx*mx + my*my + mz*mz)
 		if m.globe != nil {
 			m.radius = max(m.radius, m.globe.extent())
+		}
+		if m.vortex != nil {
+			m.radius = max(m.radius, m.vortex.r)
+		}
+		if m.field != nil {
+			m.radius = max(m.radius, m.field.r*1.05)
+		}
+		if m.sprite != nil {
+			m.radius = max(m.radius, m.sprite.size*0.5*math.Max(1, float64(m.sprite.h)/float64(m.sprite.w)))
 		}
 	}
 	if m.radius == 0 {

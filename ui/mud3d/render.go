@@ -648,9 +648,21 @@ func paint(m *Model, g *geometry, v View) *image.NRGBA {
 		}
 	}
 	bands(box, rows)
-	if m.globe != nil {
-		// the globe is drawn under the model's faces
-		base := paintBall(m, g, v, ramps)
+	if m.globe != nil || m.vortex != nil || m.field != nil || m.sprite != nil {
+		// the globe and the vortex are drawn under the model's faces
+		var base *image.NRGBA
+		if m.globe != nil {
+			base = paintBall(m, g, v, ramps)
+		}
+		if m.vortex != nil {
+			base = paintVortex(m, g, v, ramps, base)
+		}
+		if m.field != nil {
+			base = paintField(m, g, v, ramps, base)
+		}
+		if m.sprite != nil {
+			base = paintSprite(m, g, v, ramps, base)
+		}
 		if !box.Empty() {
 			compose(base, img, box)
 		}

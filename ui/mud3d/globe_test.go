@@ -11,6 +11,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -165,6 +166,7 @@ func TestRenderFiles(t *testing.T) {
 		widths = "320"
 	}
 	pal := os.Getenv("MUD3D_PALETTE")
+	dmg := splitAll(os.Getenv("MUD3D_DAMAGE"), ',')
 	for _, f := range files {
 		b, err := os.ReadFile(f)
 		if err != nil {
@@ -183,13 +185,16 @@ func TestRenderFiles(t *testing.T) {
 			for _, ws := range splitAll(widths, ',') {
 				var w int
 				fmt.Sscanf(ws, "%d", &w)
-				v := View{Az: az, El: el, LOD: 3, Palette: pal}
+				v := View{Az: az, El: el, LOD: 3, Palette: pal, Damage: dmg}
 				if pal != "" && !m.knows(pal) {
 					v.Palette = ""
 				}
 				name := fmt.Sprintf("%s-%d-%d-%d", base, az, el, w)
 				if pal != "" {
 					name += "-" + pal
+				}
+				if len(dmg) > 0 {
+					name += "-" + strings.Join(dmg, "+")
 				}
 				if err := os.WriteFile(filepath.Join(out, name+".png"), encodePNG(render(t, m, w, v)), 0o644); err != nil {
 					t.Fatal(err)
@@ -252,4 +257,59 @@ func replaceFirst(s, old, new string) string {
 		return s
 	}
 	return s[:i] + new + s[i+len(old):]
+}
+
+func TestVortexDraws(t *testing.T) {
+	src := []byte(`{"mud3d":2,"kind":"vortex","name":"v","title":"V","q":1,` +
+		`"slots":{"a":["#ffffff","#8080ff","#202080"],"b":["#ffffff","#ff8080","#802020"]},` +
+		`"vortex":{"r":50,"arms":3,"twist":4,"funnel":0.5,"ramp":[[0,"a"],[1,"b"]],` +
+		`"ring":{"slot":"a","at":0.5,"width":0.1,"strength":0.9,"zone":"shockwave"}}}`)
+	m, err := Parse(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := View{Az: 20, El: 70, LOD: 3}
+	plain := render(t, m, 320, v)
+	v.Damage = []string{"shockwave"}
+	ring := render(t, m, 320, v)
+	if covered(plain) < 3000 || bytes.Equal(plain.Pix, ring.Pix) {
+		t.Errorf("covered %d; the shockwave changed nothing", covered(plain))
+	}
+	// edge-on it is a sliver, from above a disc
+	edge := covered(render(t, m, 320, View{Az: 0, El: 0, LOD: 3}))
+	if edge > covered(plain)/4 {
+		t.Errorf("edge-on covers %d, from above %d", edge, covered(plain))
+	}
+}
+
+func TestFieldAndSpriteDraw(t *testing.T) {
+	field, err := Parse([]byte(`{"mud3d":2,"kind":"field","name":"f","title":"F","q":1,"slots":{"a":["#ffffff","#888888","#222222"]},` +
+		`"field":{"shape":"sphere","count":150,"seed":9,"r":40,"size":[1.5,4],"slots":["a"]}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := View{Az: 30, El: 20, LOD: 3}
+	a := render(t, field, 320, v)
+	if covered(a) < 1500 || !bytes.Equal(a.Pix, render(t, field, 320, v).Pix) {
+		t.Errorf("a field covers %d pixels, or is not repeatable", covered(a))
+	}
+	if bytes.Equal(a.Pix, render(t, field, 320, View{Az: 130, El: 20, LOD: 3}).Pix) {
+		t.Error("turning a field changed nothing")
+	}
+	cells := make([]byte, 8)
+	for i := range cells {
+		cells[i] = 255
+	}
+	cells[0], cells[1], cells[2], cells[3] = 0, 0, 0, 0 // frame 0: a row
+	cells[4], cells[5], cells[6], cells[7] = 255, 0, 0, 255
+	sprite, err := Parse([]byte(fmt.Sprintf(`{"mud3d":2,"kind":"sprite","name":"s","title":"S","q":1,"slots":{"a":["#ffffff","#ff0000","#222222"]},`+
+		`"sprite":{"w":2,"h":2,"frames":2,"size":10,"cells":"%s","zones":["f1"]}}`, packCells(cells))))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f0 := render(t, sprite, 160, View{LOD: 3})
+	f1 := render(t, sprite, 160, View{LOD: 3, Damage: []string{"f1"}})
+	if covered(f0) < 200 || covered(f1) >= covered(f0) {
+		t.Errorf("frame 0 covers %d, frame 1 covers %d", covered(f0), covered(f1))
+	}
 }
