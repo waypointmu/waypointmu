@@ -52,13 +52,17 @@ type BodyView struct {
 	Oct             int     // the most octaves of noise to use; 0 means all the recipe asks for (a small body on the screen need not)
 	pxR             float32 // pixels per radius, for the softness of an edge
 	tilt, incl, phi float32
-	Maps            *BodyMaps // painted maps to wrap on the body instead of working the recipe out per pixel; nil: the recipe
+	// view-only settings (not part of the recipe): how much of the clouds and the city lights show, and whether the surface colour
+	// is replaced by a flat grey, to see the light on its own
+	CloudOpacity, LightsGain float32
+	FlatAlbedo               bool
+	Maps                     *BodyMaps // painted maps to wrap on the body instead of working the recipe out per pixel; nil: the recipe
 }
 
 // NewBodyView turns a body: spin is an extra turn about its pole, in radians (the table's own spin comes first).
 func NewBodyView(b *mud3de.Body, light [3]float32, spin float32, timeS float32, pxPerRadius float32) *BodyView {
 	t := &b.Table
-	v := &BodyView{T: t, Star: b.Star, seed: uint32(t[mud3de.RowHead][1]), Time: timeS, pxR: pxPerRadius}
+	v := &BodyView{T: t, Star: b.Star, seed: uint32(t[mud3de.RowHead][1]), Time: timeS, pxR: pxPerRadius, CloudOpacity: 1, LightsGain: 1}
 	v.tilt, v.incl = t[mud3de.RowHead][2], t[mud3de.RowCrater2][2]
 	if b.Star {
 		v.incl = 0
@@ -136,6 +140,15 @@ func rowRGB(t *[mud3de.Rows][4]float32, row int) vec3f { return vec3f{t[row][0],
 
 // terrain is the height from 0 to 1 at a point of the sphere (a unit vector in the body's own axes), with craters.
 func (v *BodyView) terrain(p vec3f, oct int) float32 {
+	h := v.terrainBase(p, oct)
+	if v.T[mud3de.RowCrater][3] > 0 {
+		h += v.craters(p)
+	}
+	return h
+}
+
+// terrainBase is the height before the craters.
+func (v *BodyView) terrainBase(p vec3f, oct int) float32 {
 	t := v.T
 	f, gain, ridge, warp := t[mud3de.RowTerrain][0], t[mud3de.RowTerrain][2], t[mud3de.RowTerrain][3], t[mud3de.RowTerrain2][0]
 	q := p.scale(f).add(seedOff(v.seed, 0))
@@ -148,27 +161,7 @@ func (v *BodyView) terrain(p vec3f, oct int) float32 {
 	if ridge > 0 {
 		n = mix(n, 1-2*abs32(n), ridge)
 	}
-	h := clamp01(0.5 + 0.8*n)
-	if t[mud3de.RowCrater][3] > 0 {
-		h += v.craters(p)
-	}
-	return h
-}
-
-func (v *BodyView) craters(p vec3f) float32 {
-	t := v.T
-	dens, size, depth := t[mud3de.RowCrater][0], t[mud3de.RowCrater][1], t[mud3de.RowCrater][2]
-	f, ejecta := t[mud3de.RowCrater2][0], t[mud3de.RowCrater2][1]
-	q := p.scale(f).add(seedOff(v.seed, 9))
-	f1, _, id := cell(q[0], q[1], q[2], v.seed+101)
-	if id > dens {
-		return 0
-	}
-	r := size * (0.45 + 0.55*id/max(dens, 0.01))
-	d := f1 / max(r*1.6, 0.02)
-	bowl := -depth * 0.35 * (1 - bstep(0, 1, d)) * (1 - 0.35*bstep(0.55, 0.0, d))
-	rim := depth * 0.18 * float32(math.Exp(-float64((d-1)*(d-1)/0.045)))
-	return bowl + rim*(1+ejecta)
+	return clamp01(0.5 + 0.8*n)
 }
 
 // cloudValue is the cloud density from 0 to 1 at a point of the sphere.
@@ -303,6 +296,9 @@ func (v *BodyView) shadePlanet(qx, qy float32) Pixel {
 	lit := clamp01(nl*1.1 + 0.08)
 	sf := v.surface(p)
 	col := sf.col
+	if v.FlatAlbedo {
+		col = vec3f{0.6, 0.6, 0.6}
+	}
 	if !sf.water && t[mud3de.RowBands][2] == 0 && sf.h > 0 {
 		col = col.scale(v.relief(p, sf.h))
 	}
@@ -321,7 +317,7 @@ func (v *BodyView) shadePlanet(qx, qy float32) Pixel {
 	// clouds, and their shadow on the ground (the same clouds a little toward the light)
 	var cl float32
 	if t[mud3de.RowClouds2][2] > 0 {
-		cl = v.cloudsAt(p)
+		cl = v.cloudsAt(p) * v.CloudOpacity
 		Ll := v.local(v.L)
 		cs := v.cloudsAt(norm3(p.add(Ll.scale(0.035))))
 		col = col.scale(1 - cs*t[mud3de.RowClouds][3]*0.55*(1-cl))
@@ -334,7 +330,7 @@ func (v *BodyView) shadePlanet(qx, qy float32) Pixel {
 		out = out.add(vec3f{spec, spec, spec})
 	}
 	if sf.emis != (vec3f{}) {
-		e := sf.emis
+		e := sf.emis.scale(v.LightsGain)
 		if t[mud3de.RowLights][3] > 0 && t[mud3de.RowLava][3] == 0 {
 			// city lights show on the night side, and not under clouds
 			night := 1 - bstep(-0.06, 0.22, nl)

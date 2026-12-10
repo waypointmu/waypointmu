@@ -179,7 +179,12 @@ func (v *BodyView) procSurface(p vec3f) surf {
 		return surf{col: v.gasGiant(p)}
 	}
 	oct := v.octs(t[mud3de.RowTerrain][1])
-	h := v.terrain(p, oct)
+	h := v.terrainBase(p, oct)
+	var cr float32
+	if t[mud3de.RowCrater][3] > 0 {
+		cr = v.craters(p)
+		h += cr
+	}
 	sea := t[mud3de.RowTerrain2][1]
 	s := surf{h: h, land: 1}
 	var hn float32
@@ -197,18 +202,22 @@ func (v *BodyView) procSurface(p vec3f) surf {
 		mo := 0.5 + 0.5*fbm(p[0]*t[mud3de.RowTerrain2][3]+o[0], p[1]*t[mud3de.RowTerrain2][3]+o[1], p[2]*t[mud3de.RowTerrain2][3]+o[2], v.seed+5, 3, 0.5)
 		s.col = mix3(bramp(t, mud3de.RowLandB, hn), bramp(t, mud3de.RowLandA, hn), clamp01(mo*1.4-0.2))
 	}
+	if t[mud3de.RowCrater][3] > 0 && !s.water {
+		// bright rims and ejecta, dark floors, and a fine grain of dust
+		og := seedOff(v.seed, 97)
+		grain := fbm(p[0]*70+og[0], p[1]*70+og[1], p[2]*70+og[2], v.seed+91, 3, 0.55)
+		s.col = s.col.scale(max(0.35, 1+max(min(cr*5, 0.7), -0.45)+0.07*grain))
+	}
 	if t[mud3de.RowLava][3] > 0 {
-		f := t[mud3de.RowLava][2]
+		crack, warm := v.tectonic(p)
 		o := seedOff(v.seed, 55)
-		q := p.scale(f).add(o)
-		f1, f2, _ := cell(q[0], q[1], q[2], v.seed+31)
-		e := f2 - f1
-		w := t[mud3de.RowLava][0]
-		crack := 1 - bstep(0, w, e)
-		warm := float32(math.Exp(float64(-e * e / (w * w * 7))))
-		fl := 0.65 + 0.7*(0.5+0.5*gnoise(p[0]*18+o[0], p[1]*18+o[1], p[2]*18+o[2], v.seed+13))
-		s.emis = rowRGB(t, mud3de.RowLavaCol).scale(t[mud3de.RowLava][1] * (crack*fl + warm*0.25))
-		s.col = s.col.scale(1 - 0.75*crack*t[mud3de.RowLavaCol][3] - 0.3*warm*t[mud3de.RowLavaCol][3])
+		fl := 0.55 + 0.9*(0.5+0.5*fbm(p[0]*16+o[0], p[1]*16+o[1], p[2]*16+o[2], v.seed+13, 3, 0.5))
+		hot := crack*fl + warm*0.14
+		s.emis = rowRGB(t, mud3de.RowLavaCol).scale(t[mud3de.RowLava][1] * hot)
+		// the crust between the cracks is mottled, and darker where it is hot
+		mot := 0.78 + 0.44*(0.5+0.5*fbm(p[0]*9+o[2], p[1]*9+o[0], p[2]*9+o[1], v.seed+14, 4, 0.5))
+		s.col = s.col.scale(mot * (1 - 0.8*crack*t[mud3de.RowLavaCol][3] - 0.3*warm*t[mud3de.RowLavaCol][3]))
+		s.h = clamp01(s.h - 0.12*crack)
 		s.water, s.land = false, 0
 	}
 	if t[mud3de.RowIce][3] > 0 {
