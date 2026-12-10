@@ -1,0 +1,962 @@
+[
+ {
+  "name": "a/ahead",
+  "own": [
+   0,
+   0,
+   0
+  ],
+  "contact": [
+   0,
+   0
+  ],
+  "distance": 10000,
+  "size": 200,
+  "mag": 1,
+  "behind": false,
+  "x": 400,
+  "y": 300,
+  "px": 8.000000000000002,
+  "marker": false
+ },
+ {
+  "name": "a/port",
+  "own": [
+   0,
+   0,
+   0
+  ],
+  "contact": [
+   90,
+   0
+  ],
+  "distance": 10000,
+  "size": 200,
+  "mag": 1,
+  "behind": false,
+  "x": -6532495741278159000,
+  "y": 300,
+  "px": 8.000000000000002,
+  "marker": false
+ },
+ {
+  "name": "a/starboard",
+  "own": [
+   0,
+   0,
+   0
+  ],
+  "contact": [
+   270,
+   0
+  ],
+  "distance": 10000,
+  "size": 200,
+  "mag": 1,
+  "behind": true,
+  "x": null,
+  "y": null,
+  "px": 8.000000000000002,
+  "marker": false
+ },
+ {
+  "name": "a/above",
+  "own": [
+   0,
+   0,
+   0
+  ],
+  "contact": [
+   0,
+   60
+  ],
+  "distance": 10000,
+  "size": 200,
+  "mag": 1,
+  "behind": false,
+  "x": 400,
+  "y": -392.8203230275509,
+  "px": 8.000000000000002,
+  "marker": false
+ },
+ {
+  "name": "a/below",
+  "own": [
+   0,
+   0,
+   0
+  ],
+  "contact": [
+   0,
+   -60
+  ],
+  "distance": 10000,
+  "size": 200,
+  "mag": 1,
+  "behind": false,
+  "x": 400,
+  "y": 992.8203230275509,
+  "px": 8.000000000000002,
+  "marker": false
+ },
+ {
+  "name": "a/astern",
+  "own": [
+   0,
+   0,
+   0
+  ],
+  "contact": [
+   180,
+   0
+  ],
+  "distance": 10000,
+  "size": 200,
+  "mag": 1,
+  "behind": true,
+  "x": null,
+  "y": null,
+  "px": 8.000000000000002,
+  "marker": false
+ },
+ {
+  "name": "a/near-1e3",
+  "own": [
+   0,
+   0,
+   0
+  ],
+  "contact": [
+   20,
+   10
+  ],
+  "distance": 1000,
+  "size": 50,
+  "mag": 1,
+  "behind": false,
+  "x": 254.41190629351902,
+  "y": 224.94269857690506,
+  "px": 20.000000000000004,
+  "marker": false
+ },
+ {
+  "name": "a/mid-1e6-mag100",
+  "own": [
+   0,
+   0,
+   0
+  ],
+  "contact": [
+   330,
+   5
+  ],
+  "distance": 1000000,
+  "size": 500,
+  "mag": 100,
+  "behind": false,
+  "x": 23494.010767585063,
+  "y": -3740.928275018627,
+  "px": 20.000000000000004,
+  "marker": false
+ },
+ {
+  "name": "a/far-1e11-mag1e6",
+  "own": [
+   0,
+   0,
+   0
+  ],
+  "contact": [
+   0,
+   0
+  ],
+  "distance": 100000000000,
+  "size": 10000000,
+  "mag": 1000000,
+  "behind": false,
+  "x": 400,
+  "y": 300,
+  "px": 40000.000000000015,
+  "marker": false
+ },
+ {
+  "name": "a/far-1e11-port-mag1e6",
+  "own": [
+   0,
+   0,
+   0
+  ],
+  "contact": [
+   90,
+   0
+  ],
+  "distance": 100000000000,
+  "size": 10000000,
+  "mag": 1000000,
+  "behind": false,
+  "x": -6.532495741278158e+24,
+  "y": 300,
+  "px": 40000.000000000015,
+  "marker": false
+ },
+ {
+  "name": "a/marker-under-4px",
+  "own": [
+   0,
+   0,
+   0
+  ],
+  "contact": [
+   0,
+   0
+  ],
+  "distance": 1000000000,
+  "size": 10,
+  "mag": 1,
+  "behind": false,
+  "x": 400,
+  "y": 300,
+  "px": 0.000004000000000000001,
+  "marker": true
+ },
+ {
+  "name": "a/no-size-far",
+  "own": [
+   0,
+   0,
+   0
+  ],
+  "contact": [
+   0,
+   0
+  ],
+  "distance": 1000000000,
+  "size": 0,
+  "mag": 1,
+  "behind": false,
+  "x": 400,
+  "y": 300,
+  "px": 0,
+  "marker": true
+ },
+ {
+  "name": "b/ahead",
+  "own": [
+   90,
+   0,
+   0
+  ],
+  "contact": [
+   90,
+   0
+  ],
+  "distance": 10000,
+  "size": 200,
+  "mag": 1,
+  "behind": false,
+  "x": 400,
+  "y": 300,
+  "px": 8.000000000000002,
+  "marker": false
+ },
+ {
+  "name": "b/port",
+  "own": [
+   90,
+   0,
+   0
+  ],
+  "contact": [
+   180,
+   0
+  ],
+  "distance": 10000,
+  "size": 200,
+  "mag": 1,
+  "behind": false,
+  "x": -6532495741278159000,
+  "y": 300,
+  "px": 8.000000000000002,
+  "marker": false
+ },
+ {
+  "name": "b/starboard",
+  "own": [
+   90,
+   0,
+   0
+  ],
+  "contact": [
+   0,
+   0
+  ],
+  "distance": 10000,
+  "size": 200,
+  "mag": 1,
+  "behind": false,
+  "x": 6532495741278159000,
+  "y": 300,
+  "px": 8.000000000000002,
+  "marker": false
+ },
+ {
+  "name": "b/above",
+  "own": [
+   90,
+   0,
+   0
+  ],
+  "contact": [
+   90,
+   60
+  ],
+  "distance": 10000,
+  "size": 200,
+  "mag": 1,
+  "behind": false,
+  "x": 400,
+  "y": -392.8203230275509,
+  "px": 8.000000000000002,
+  "marker": false
+ },
+ {
+  "name": "b/below",
+  "own": [
+   90,
+   0,
+   0
+  ],
+  "contact": [
+   90,
+   -60
+  ],
+  "distance": 10000,
+  "size": 200,
+  "mag": 1,
+  "behind": false,
+  "x": 400,
+  "y": 992.8203230275509,
+  "px": 8.000000000000002,
+  "marker": false
+ },
+ {
+  "name": "b/astern",
+  "own": [
+   90,
+   0,
+   0
+  ],
+  "contact": [
+   270,
+   0
+  ],
+  "distance": 10000,
+  "size": 200,
+  "mag": 1,
+  "behind": true,
+  "x": null,
+  "y": null,
+  "px": 8.000000000000002,
+  "marker": false
+ },
+ {
+  "name": "b/near-1e3",
+  "own": [
+   90,
+   0,
+   0
+  ],
+  "contact": [
+   110,
+   10
+  ],
+  "distance": 1000,
+  "size": 50,
+  "mag": 1,
+  "behind": false,
+  "x": 254.411906293519,
+  "y": 224.94269857690506,
+  "px": 20.000000000000004,
+  "marker": false
+ },
+ {
+  "name": "b/mid-1e6-mag100",
+  "own": [
+   90,
+   0,
+   0
+  ],
+  "contact": [
+   60,
+   5
+  ],
+  "distance": 1000000,
+  "size": 500,
+  "mag": 100,
+  "behind": false,
+  "x": 23494.010767585038,
+  "y": -3740.928275018626,
+  "px": 20.000000000000004,
+  "marker": false
+ },
+ {
+  "name": "b/far-1e11-mag1e6",
+  "own": [
+   90,
+   0,
+   0
+  ],
+  "contact": [
+   90,
+   0
+  ],
+  "distance": 100000000000,
+  "size": 10000000,
+  "mag": 1000000,
+  "behind": false,
+  "x": 400,
+  "y": 300,
+  "px": 40000.000000000015,
+  "marker": false
+ },
+ {
+  "name": "b/far-1e11-port-mag1e6",
+  "own": [
+   90,
+   0,
+   0
+  ],
+  "contact": [
+   180,
+   0
+  ],
+  "distance": 100000000000,
+  "size": 10000000,
+  "mag": 1000000,
+  "behind": false,
+  "x": -6.532495741278158e+24,
+  "y": 300,
+  "px": 40000.000000000015,
+  "marker": false
+ },
+ {
+  "name": "b/marker-under-4px",
+  "own": [
+   90,
+   0,
+   0
+  ],
+  "contact": [
+   90,
+   0
+  ],
+  "distance": 1000000000,
+  "size": 10,
+  "mag": 1,
+  "behind": false,
+  "x": 400,
+  "y": 300,
+  "px": 0.000004000000000000001,
+  "marker": true
+ },
+ {
+  "name": "b/no-size-far",
+  "own": [
+   90,
+   0,
+   0
+  ],
+  "contact": [
+   90,
+   0
+  ],
+  "distance": 1000000000,
+  "size": 0,
+  "mag": 1,
+  "behind": false,
+  "x": 400,
+  "y": 300,
+  "px": 0,
+  "marker": true
+ },
+ {
+  "name": "c/ahead",
+  "own": [
+   350,
+   5,
+   2
+  ],
+  "contact": [
+   350,
+   0
+  ],
+  "distance": 10000,
+  "size": 200,
+  "mag": 1,
+  "behind": false,
+  "x": 401.22132412969165,
+  "y": 334.97414711838746,
+  "px": 8.000000000000002,
+  "marker": false
+ },
+ {
+  "name": "c/port",
+  "own": [
+   350,
+   5,
+   2
+  ],
+  "contact": [
+   80,
+   0
+  ],
+  "distance": 10000,
+  "size": 200,
+  "mag": 1,
+  "behind": true,
+  "x": null,
+  "y": null,
+  "px": 8.000000000000002,
+  "marker": false
+ },
+ {
+  "name": "c/starboard",
+  "own": [
+   350,
+   5,
+   2
+  ],
+  "contact": [
+   260,
+   0
+  ],
+  "distance": 10000,
+  "size": 200,
+  "mag": 1,
+  "behind": false,
+  "x": 406681660687265000,
+  "y": -14201636529380798,
+  "px": 8.000000000000002,
+  "marker": false
+ },
+ {
+  "name": "c/above",
+  "own": [
+   350,
+   5,
+   2
+  ],
+  "contact": [
+   350,
+   60
+  ],
+  "distance": 10000,
+  "size": 200,
+  "mag": 1,
+  "behind": false,
+  "x": 380.0633413392081,
+  "y": -270.91120702547005,
+  "px": 8.000000000000002,
+  "marker": false
+ },
+ {
+  "name": "c/below",
+  "own": [
+   350,
+   5,
+   2
+  ],
+  "contact": [
+   350,
+   -60
+  ],
+  "distance": 10000,
+  "size": 200,
+  "mag": 1,
+  "behind": false,
+  "x": 429.9368848803255,
+  "y": 1157.2802179344887,
+  "px": 8.000000000000002,
+  "marker": false
+ },
+ {
+  "name": "c/astern",
+  "own": [
+   350,
+   5,
+   2
+  ],
+  "contact": [
+   170,
+   0
+  ],
+  "distance": 10000,
+  "size": 200,
+  "mag": 1,
+  "behind": true,
+  "x": null,
+  "y": null,
+  "px": 8.000000000000002,
+  "marker": false
+ },
+ {
+  "name": "c/near-1e3",
+  "own": [
+   350,
+   5,
+   2
+  ],
+  "contact": [
+   10,
+   10
+  ],
+  "distance": 1000,
+  "size": 50,
+  "mag": 1,
+  "behind": false,
+  "x": 254.92826559435622,
+  "y": 265.62721442686853,
+  "px": 20.000000000000004,
+  "marker": false
+ },
+ {
+  "name": "c/mid-1e6-mag100",
+  "own": [
+   350,
+   5,
+   2
+  ],
+  "contact": [
+   320,
+   5
+  ],
+  "distance": 1000000,
+  "size": 500,
+  "mag": 100,
+  "behind": false,
+  "x": 23346.401065978585,
+  "y": -1038.2718015881082,
+  "px": 20.000000000000004,
+  "marker": false
+ },
+ {
+  "name": "c/far-1e11-mag1e6",
+  "own": [
+   350,
+   5,
+   2
+  ],
+  "contact": [
+   350,
+   0
+  ],
+  "distance": 100000000000,
+  "size": 10000000,
+  "mag": 1000000,
+  "behind": false,
+  "x": 1221724.129691671,
+  "y": 34974447.118387446,
+  "px": 40000.000000000015,
+  "marker": false
+ },
+ {
+  "name": "c/far-1e11-port-mag1e6",
+  "own": [
+   350,
+   5,
+   2
+  ],
+  "contact": [
+   80,
+   0
+  ],
+  "distance": 100000000000,
+  "size": 10000000,
+  "mag": 1000000,
+  "behind": true,
+  "x": null,
+  "y": null,
+  "px": 40000.000000000015,
+  "marker": false
+ },
+ {
+  "name": "c/marker-under-4px",
+  "own": [
+   350,
+   5,
+   2
+  ],
+  "contact": [
+   350,
+   0
+  ],
+  "distance": 1000000000,
+  "size": 10,
+  "mag": 1,
+  "behind": false,
+  "x": 401.22132412969165,
+  "y": 334.97414711838746,
+  "px": 0.000004000000000000001,
+  "marker": true
+ },
+ {
+  "name": "c/no-size-far",
+  "own": [
+   350,
+   5,
+   2
+  ],
+  "contact": [
+   350,
+   0
+  ],
+  "distance": 1000000000,
+  "size": 0,
+  "mag": 1,
+  "behind": false,
+  "x": 401.22132412969165,
+  "y": 334.97414711838746,
+  "px": 0,
+  "marker": true
+ },
+ {
+  "name": "d/ahead",
+  "own": [
+   10,
+   -20,
+   -30
+  ],
+  "contact": [
+   10,
+   0
+  ],
+  "distance": 10000,
+  "size": 200,
+  "mag": 1,
+  "behind": false,
+  "x": 472.79404685324045,
+  "y": 173.91701236163811,
+  "px": 8.000000000000002,
+  "marker": false
+ },
+ {
+  "name": "d/port",
+  "own": [
+   10,
+   -20,
+   -30
+  ],
+  "contact": [
+   100,
+   0
+  ],
+  "distance": 10000,
+  "size": 200,
+  "mag": 1,
+  "behind": false,
+  "x": -32329441688575422000,
+  "y": -18665411861649330000,
+  "px": 8.000000000000002,
+  "marker": false
+ },
+ {
+  "name": "d/starboard",
+  "own": [
+   10,
+   -20,
+   -30
+  ],
+  "contact": [
+   280,
+   0
+  ],
+  "distance": 10000,
+  "size": 200,
+  "mag": 1,
+  "behind": true,
+  "x": null,
+  "y": null,
+  "px": 8.000000000000002,
+  "marker": false
+ },
+ {
+  "name": "d/above",
+  "own": [
+   10,
+   -20,
+   -30
+  ],
+  "contact": [
+   10,
+   60
+  ],
+  "distance": 10000,
+  "size": 200,
+  "mag": 1,
+  "behind": false,
+  "x": 1534.256363923541,
+  "y": -1664.5896511239077,
+  "px": 8.000000000000002,
+  "marker": false
+ },
+ {
+  "name": "d/below",
+  "own": [
+   10,
+   -20,
+   -30
+  ],
+  "contact": [
+   10,
+   -60
+  ],
+  "distance": 10000,
+  "size": 200,
+  "mag": 1,
+  "behind": false,
+  "x": 232.18007376454403,
+  "y": 590.672638762271,
+  "px": 8.000000000000002,
+  "marker": false
+ },
+ {
+  "name": "d/astern",
+  "own": [
+   10,
+   -20,
+   -30
+  ],
+  "contact": [
+   190,
+   0
+  ],
+  "distance": 10000,
+  "size": 200,
+  "mag": 1,
+  "behind": true,
+  "x": null,
+  "y": null,
+  "px": 8.000000000000002,
+  "marker": false
+ },
+ {
+  "name": "d/near-1e3",
+  "own": [
+   10,
+   -20,
+   -30
+  ],
+  "contact": [
+   30,
+   10
+  ],
+  "distance": 1000,
+  "size": 50,
+  "mag": 1,
+  "behind": false,
+  "x": 374.39956286886513,
+  "y": 11.764159914334584,
+  "px": 20.000000000000004,
+  "marker": false
+ },
+ {
+  "name": "d/mid-1e6-mag100",
+  "own": [
+   10,
+   -20,
+   -30
+  ],
+  "contact": [
+   340,
+   5
+  ],
+  "distance": 1000000,
+  "size": 500,
+  "mag": 100,
+  "behind": false,
+  "x": 32150.886600828777,
+  "y": -3665.591413402858,
+  "px": 20.000000000000004,
+  "marker": false
+ },
+ {
+  "name": "d/far-1e11-mag1e6",
+  "own": [
+   10,
+   -20,
+   -30
+  ],
+  "contact": [
+   10,
+   0
+  ],
+  "distance": 100000000000,
+  "size": 10000000,
+  "mag": 1000000,
+  "behind": false,
+  "x": 72794446.85324046,
+  "y": -126082687.63836187,
+  "px": 40000.000000000015,
+  "marker": false
+ },
+ {
+  "name": "d/far-1e11-port-mag1e6",
+  "own": [
+   10,
+   -20,
+   -30
+  ],
+  "contact": [
+   100,
+   0
+  ],
+  "distance": 100000000000,
+  "size": 10000000,
+  "mag": 1000000,
+  "behind": true,
+  "x": null,
+  "y": null,
+  "px": 40000.000000000015,
+  "marker": false
+ },
+ {
+  "name": "d/marker-under-4px",
+  "own": [
+   10,
+   -20,
+   -30
+  ],
+  "contact": [
+   10,
+   0
+  ],
+  "distance": 1000000000,
+  "size": 10,
+  "mag": 1,
+  "behind": false,
+  "x": 472.79404685324045,
+  "y": 173.91701236163811,
+  "px": 0.000004000000000000001,
+  "marker": true
+ },
+ {
+  "name": "d/no-size-far",
+  "own": [
+   10,
+   -20,
+   -30
+  ],
+  "contact": [
+   10,
+   0
+  ],
+  "distance": 1000000000,
+  "size": 0,
+  "mag": 1,
+  "behind": false,
+  "x": 472.79404685324045,
+  "y": 173.91701236163811,
+  "px": 0,
+  "marker": true
+ }
+]
