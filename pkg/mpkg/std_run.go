@@ -8,6 +8,7 @@ package mpkg
 // one interpreter for every world.
 
 import (
+	"time"
 	"errors"
 	"fmt"
 	"io"
@@ -104,6 +105,10 @@ func (m *Manager) stdStart1(world, id string, t Target) error {
 	}
 	loaded, err := g.Load(world, id)
 	if err != nil {
+		return err
+	}
+	// a game-bound release runs only at the address it was vouched for, checked each time it is started (L4)
+	if _, err := g.CheckVouch(world, id, time.Now()); err != nil {
 		return err
 	}
 	if !loaded.RunsCode {
