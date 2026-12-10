@@ -153,6 +153,12 @@ func (m *Manager) InstallOffers(world, origin string, offers []gmcpkg.Offer, pol
 						Title: fmt.Sprintf("Let the packages %s delivers run their code?", origin),
 						Lines: []string{"The game's packages run sandboxed, in this world.", "No leaves their layouts and data, without their scripts."},
 						Yes:   "trust this game's packages", No: "no scripts"}
+					// the player is told who vouches for each release (L4): "vouched by game:host:port"
+					for _, ch := range p.Plan.Changes {
+						if ch.Vouch != "" {
+							c.Lines = append(c.Lines, ch.ID+" "+ch.Version+": "+ch.Vouch)
+						}
+					}
 					if plain {
 						c.Lines = append(c.Lines, plainNote(world))
 					}
