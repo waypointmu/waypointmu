@@ -31,6 +31,7 @@ type ZOptions struct {
 	AA      bool // soften the edges: only pixels at an edge are blended, so it costs a fraction of a drawing
 	Super   bool // draw at twice the size and average (the slow, exact way to antialias)
 	NoFit   bool // keep the origin centred at the usual scale, whatever leaves the frame (scene impostors)
+	Extent  float64 // depth pictures only: half the frame in model units, scale W/(2*Extent) per axis, origin centred (implies NoFit)
 	Workers int  // rows are shared among this many goroutines; 0 picks by the machine, 1 is one
 }
 

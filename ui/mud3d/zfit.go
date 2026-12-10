@@ -21,6 +21,9 @@ func (r *ZRenderer) frame(o ZOptions, W, H int, right, up [3]float32) zframing {
 	usual := func(z float64) zframing {
 		return zframing{float32(z*0.46*math.Min(float64(W), float64(H)*4/3)) / m.Radius, float32(W) / 2, float32(H) / 2}
 	}
+	if o.Extent > 0 {
+		return zframing{float32(float64(W) / (2 * o.Extent) * zoom), float32(W) / 2, float32(H) / 2}
+	}
 	s := float64(usual(1).s)
 	if o.NoFit || len(m.vx) == 0 {
 		return usual(zoom)
