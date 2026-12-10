@@ -173,6 +173,10 @@ var workers = sync.Pool{New: func() any { return &worker{mats: map[material]uint
 // walk lists the faces far to near for a viewing direction, back faces left out. No recursion.
 func (wk *worker) walk(m *Model, dx, dy, dz float32) {
 	wk.order, wk.stack = wk.order[:0], append(wk.stack[:0], 0)
+	if len(m.first) == 0 { // a model of a version 2 kind that has no faces
+		wk.stack = wk.stack[:0]
+		return
+	}
 	toward := func(n int) float32 { return m.normals[3*n]*dx + m.normals[3*n+1]*dy + m.normals[3*n+2]*dz }
 	for len(wk.stack) > 0 {
 		i := wk.stack[len(wk.stack)-1]
@@ -551,9 +555,17 @@ func paint(m *Model, g *geometry, v View) *image.NRGBA {
 		}
 	}
 	bands(box, rows)
+	if m.globe != nil {
+		// the globe is drawn under the model's faces
+		base := paintBall(m, g, v, ramps)
+		if !box.Empty() {
+			compose(base, img, box)
+		}
+		img = base
+	}
 	paintGlows(m, g, img, hurt, pal, own)
 	if m.haloR != 0 {
-		paintGlobe(img, cx, cy, min(1e5, m.haloR*float64(g.s)), 2.2*float64(g.s), m.halo)
+		paintGlobe(img, cx, cy, min(1e5, m.haloR*float64(g.s)), 2.2*float64(g.s), m.halo, m.globe == nil)
 	}
 	if hurtAny && l.ghost {
 		paintGhost(g, img, hurt)
@@ -652,8 +664,8 @@ func paintGlows(m *Model, g *geometry, img *image.NRGBA, hurt []bool, pal, own m
 	}
 }
 
-// paintGlobe shades a planet as a ball and rings its edge.
-func paintGlobe(img *image.NRGBA, cx, cy, r, ring float64, halo rgb) {
+// paintGlobe shades a planet made of faces as a ball and rings its edge; a globe shades itself (shaded false).
+func paintGlobe(img *image.NRGBA, cx, cy, r, ring float64, halo rgb, shaded bool) {
 	if !(r > 0) {
 		return
 	}
@@ -666,7 +678,7 @@ func paintGlobe(img *image.NRGBA, cx, cy, r, ring float64, halo rgb) {
 			px, py := float64(x)+0.5, float64(y)+0.5
 			d := math.Hypot(px-cx, py-cy)
 			p := img.Pix[y*img.Stride+4*x:][:4]
-			if cover := min(1, r-d+0.5); cover > 0 {
+			if cover := min(1, r-d+0.5); shaded && cover > 0 {
 				t := float32(math.Hypot(px-fx, py-fy) / fr)
 				switch {
 				case t < 0.38:

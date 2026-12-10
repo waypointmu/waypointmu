@@ -44,6 +44,7 @@ type Info struct {
 	Palettes []string `json:"palettes"`
 	Faces    int      `json:"faces"`
 	Vertices int      `json:"vertices"`
+	Kind     string   `json:"kind"` // solid, globe, ...
 	View     struct {
 		Heading   float64 `json:"heading"`
 		Elevation float64 `json:"elevation"`
@@ -175,7 +176,7 @@ func (h *Holder) Load(text []byte) (Info, error) {
 	h.gone = false
 	s.holders[h] = true
 	m := e.model
-	info := Info{ID: id, Hash: e.hash, Name: m.Name, Title: m.Title, Faces: m.Faces, Vertices: m.Vertices,
+	info := Info{ID: id, Hash: e.hash, Name: m.Name, Title: m.Title, Faces: m.Faces, Vertices: m.Vertices, Kind: m.Kind,
 		Zones: append([]string{}, m.Zones...), Palettes: append([]string{}, m.Palettes...)}
 	info.View.Heading, info.View.Elevation = m.Heading, m.Elev
 	return info, nil

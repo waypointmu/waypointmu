@@ -57,7 +57,9 @@ type Model struct {
 	Heading, Elev  float64  // the view the file suggests
 	radius, aspect float64
 	lineWidth      float64
-	haloR          float64 // 0: not a globe
+	haloR          float64    // 0: not a globe
+	globe          *globeData // a ball drawn from a grid, or nil
+	Kind           string
 	halo           rgb
 
 	vx, vy, vz []float32
@@ -172,16 +174,23 @@ func prepare(src *m3.Model) (m *Model, err error) {
 		}
 	}
 
+	m.Kind = src.Kind
+	m.globe = newGlobe(src.Globe)
 	m.radius = src.Radius
 	if m.radius == 0 {
 		m.radius = math.Sqrt(mx*mx + my*my + mz*mz)
+		if m.globe != nil {
+			m.radius = max(m.radius, m.globe.extent())
+		}
 	}
 	if m.radius == 0 {
 		m.radius = 1
 	}
 	// long flat ships may use a wide frame's width; round or tall things must fit its height
 	m.aspect = 1
-	if !(min(mx, my) > 0.75*m.radius || mz > 0.5*m.radius) {
+	if nv == 0 {
+		// a globe alone: round, so the frame is as high as it is wide
+	} else if !(min(mx, my) > 0.75*m.radius || mz > 0.5*m.radius) {
 		m.aspect = min(1.5, max(1, m.radius/max(min(mx, my), mz*1.3, 1)))
 	}
 	m.lineWidth = src.LineWidth
