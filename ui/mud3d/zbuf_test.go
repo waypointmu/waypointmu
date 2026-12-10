@@ -224,3 +224,57 @@ func TestZOptions(t *testing.T) {
 		t.Errorf("palettes %v", m.Palettes)
 	}
 }
+
+// TestZStats prints where the time goes: go test -run ZStats -v
+func TestZStats(t *testing.T) {
+	if testing.Short() {
+		t.Skip()
+	}
+	for _, lod := range []int{0, 2, 3} {
+		m := loadZ(t, lod)
+		for _, aa := range []bool{false, true} {
+			r := NewZRenderer(m)
+			o := ZOptions{W: 700, H: 500, Az: 38, El: 26, Creases: true, AA: aa}
+			r.Render(o)
+			var sum ZStats
+			const n = 20
+			for i := 0; i < n; i++ {
+				r.Render(o)
+				s := r.Stats
+				sum.Setup, sum.Fill, sum.Outline, sum.Resolve = sum.Setup+s.Setup, sum.Fill+s.Fill, sum.Outline+s.Outline, sum.Resolve+s.Resolve
+			}
+			t.Logf("level %d aa=%v: setup %.2f fill %.2f outline %.2f resolve %.2f = %.2f ms (%d triangles, %d facing)", lod, aa,
+				float64(sum.Setup.Microseconds())/n/1000, float64(sum.Fill.Microseconds())/n/1000, float64(sum.Outline.Microseconds())/n/1000,
+				float64(sum.Resolve.Microseconds())/n/1000, float64(sum.Total().Microseconds())/n/1000, r.Stats.Triangles, r.Stats.Drawn)
+		}
+	}
+}
+
+// A smooth egg seen from any side draws no crease lines inside its outline: the polygons of a smooth shell, and a
+// surface at a grazing angle, must not be taken for edges.
+func TestZSmoothShellHasNoCreaseLines(t *testing.T) {
+	const doc = `{"mud3de":1,"name":"egg","size_m":20,"slots":{"hull":["#cfeedd","#6fb597","#2a5a45","#eafff5"]},` +
+		`"parts":[["ell","egg","hull","hull",{"at":[0,0,0],"r":[10,6,6],"e":[2,2],"sm":80}]]}`
+	d, err := m3e.Parse([]byte(doc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	mesh, err := d.Tessellate(2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := NewZRenderer(ZFromMesh(mesh))
+	for _, v := range [][2]float64{{0, 0}, {90, 0}, {38, 26}, {90, 90}, {160, 60}} {
+		with := r.Render(ZOptions{W: 400, H: 300, Az: v[0], El: v[1], Creases: true})
+		without := r.Render(ZOptions{W: 400, H: 300, Az: v[0], El: v[1]})
+		diff := 0
+		for i := 0; i < len(with.Pix); i += 4 {
+			if with.Pix[i] != without.Pix[i] || with.Pix[i+1] != without.Pix[i+1] || with.Pix[i+2] != without.Pix[i+2] {
+				diff++
+			}
+		}
+		if diff > 12 {
+			t.Errorf("view %v: %d pixels are crease lines on a smooth egg", v, diff)
+		}
+	}
+}

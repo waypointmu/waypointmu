@@ -5,6 +5,7 @@ package mud3d
 import (
 	"image"
 	"math"
+	"runtime"
 	"slices"
 	"sync"
 	"time"
@@ -27,8 +28,9 @@ type ZOptions struct {
 	Outline ZOutline
 	Creases bool // thin lines where two parts meet or a surface turns a corner
 	Flat    bool // shade each polygon flat: face normals, no smoothing
-	AA      bool // draw at twice the size and average
-	Workers int  // rows are shared among this many goroutines; 0 or 1 is one
+	AA      bool // soften the edges: only pixels at an edge are blended, so it costs a fraction of a drawing
+	Super   bool // draw at twice the size and average (the slow, exact way to antialias)
+	Workers int  // rows are shared among this many goroutines; 0 picks by the machine, 1 is one
 }
 
 // ZOutline is the colour of the band round shapes.
@@ -60,6 +62,8 @@ type ZRenderer struct {
 	col        []uint32
 	stampZ     []float32
 	stampC     []uint32
+	edge       []uint8
+	edgePix    [][]int32
 	sx, sy, sz []float32
 	ftab       []int32 // table of each face for this picture
 	tabs       [][17]uint32
@@ -97,6 +101,7 @@ func (r *ZRenderer) ensure(w, h int) {
 	n := w * h
 	r.zb, r.fid, r.col = make([]float32, n), make([]int32, n), make([]uint32, n)
 	r.stampZ, r.stampC = make([]float32, n), make([]uint32, n)
+	r.edge = make([]uint8, n)
 	nv := len(r.m.vx)
 	r.sx, r.sy, r.sz = make([]float32, nv), make([]float32, nv), make([]float32, nv)
 }
@@ -157,7 +162,7 @@ func (r *ZRenderer) Render(o ZOptions) *image.NRGBA {
 	t0 := time.Now()
 	m := r.m
 	ss := 1
-	if o.AA {
+	if o.Super {
 		ss = 2
 	}
 	W, H := max(1, o.W)*ss, max(1, o.H)*ss
@@ -197,7 +202,11 @@ func (r *ZRenderer) Render(o ZOptions) *image.NRGBA {
 	r.Stats.Setup = time.Since(t0)
 
 	t1 := time.Now()
-	workers := max(1, min(o.Workers, 16))
+	workers := o.Workers
+	if workers <= 0 {
+		workers = min(runtime.NumCPU(), 8)
+	}
+	workers = max(1, min(workers, 16))
 	if workers == 1 || H < 64 {
 		r.fill(0, H, dir, light, o.Flat)
 	} else {
@@ -217,11 +226,15 @@ func (r *ZRenderer) Render(o ZOptions) *image.NRGBA {
 	r.findBox()
 
 	t2 := time.Now()
+	clear(r.edge)
 	if o.Outline != OutlineOff {
-		r.outline(s, ss)
+		r.outline(s, ss, workers)
 	}
 	if o.Creases {
 		r.creases(s)
+	}
+	if o.AA && ss == 1 {
+		r.softenEdges()
 	}
 	r.Stats.Outline = time.Since(t2)
 
@@ -370,7 +383,11 @@ func (r *ZRenderer) addDrawn(n int) {
 
 // outline puts a band round every shape that has something farther behind it (or nothing): the shape's own colour of
 // line, on the far side of its edge, so a thin part keeps its width. Where several shapes reach a pixel the nearest wins.
-func (r *ZRenderer) outline(s float32, ss int) {
+//
+// Whether a neighbour is "behind" is judged against the slope of the surface itself: a surface seen at a grazing angle
+// falls away steeply from one pixel to the next, and the polygons of a smooth shell must not be taken for edges. The
+// depth the surface would have at the neighbour, going on as it was, is the measure; only a drop beyond that is an edge.
+func (r *ZRenderer) outline(s float32, ss, workers int) {
 	if r.box.Empty() {
 		return
 	}
@@ -380,33 +397,83 @@ func (r *ZRenderer) outline(s float32, ss int) {
 	T := 3.5 / s // a depth step of this much per pixel is an occlusion edge
 	x0, y0 := max(0, r.box.Min.X-band-1), max(0, r.box.Min.Y-band-1)
 	x1, y1 := min(W, r.box.Max.X+band+1), min(H, r.box.Max.Y+band+1)
+	bx0, by0, bx1, by1 := max(0, r.box.Min.X), max(0, r.box.Min.Y), min(W, r.box.Max.X), min(H, r.box.Max.Y)
+
+	// pass 1, rows shared among the workers: which drawn pixels are on an edge
+	if len(r.edgePix) < workers {
+		r.edgePix = make([][]int32, workers)
+	}
+	scan := func(k, ya, yb int) {
+		list := r.edgePix[k][:0]
+		for y := ya; y < yb; y++ {
+			for x := bx0; x < bx1; x++ {
+				i := y*W + x
+				f := fid[i]
+				if f < 0 {
+					continue
+				}
+				if x == 0 || y == 0 || x == W-1 || y == H-1 {
+					list = append(list, int32(i))
+					continue
+				}
+				z := zb[i]
+				for _, d := range [4]int{-1, 1, -W, W} {
+					q := i + d
+					fq := fid[q]
+					if fq < 0 {
+						list = append(list, int32(i))
+						break
+					}
+					if fq == f {
+						continue
+					}
+					// the depth the surface would have at q going on as it was, from the pixel on the other side
+					var g float32
+					if p := i - d; fid[p] >= 0 {
+						if g = z - zb[p]; g > 8*T || g < -8*T {
+							g = 0
+						}
+					}
+					ag := g
+					if ag < 0 {
+						ag = -ag
+					}
+					if z+g-zb[q] > T+0.5*ag {
+						list = append(list, int32(i))
+						break
+					}
+				}
+			}
+		}
+		r.edgePix[k] = list
+	}
+	if workers == 1 || by1-by0 < 64 {
+		scan(0, by0, by1)
+		workers = 1
+	} else {
+		var wg sync.WaitGroup
+		for k := range workers {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				scan(k, by0+(by1-by0)*k/workers, by0+(by1-by0)*(k+1)/workers)
+			}()
+		}
+		wg.Wait()
+	}
+
+	// pass 2: the band round each edge pixel, in row order so the result does not depend on the worker count
 	for y := y0; y < y1; y++ {
 		for x := x0; x < x1; x++ {
 			r.stampZ[y*W+x], r.stampC[y*W+x] = -1e30, 0
 		}
 	}
 	rr := band*band + 1
-	for y := max(0, r.box.Min.Y); y < min(H, r.box.Max.Y); y++ {
-		for x := max(0, r.box.Min.X); x < min(W, r.box.Max.X); x++ {
-			i := y*W + x
-			if fid[i] < 0 {
-				continue
-			}
+	for k := 0; k < workers; k++ {
+		for _, i32 := range r.edgePix[k] {
+			i := int(i32)
+			y, x := i/W, i%W
 			z := zb[i]
-			edge := false
-			if x == 0 || y == 0 || x == W-1 || y == H-1 {
-				edge = true
-			} else {
-				for _, q := range [4]int{i - 1, i + 1, i - W, i + W} {
-					if fid[q] < 0 || (fid[q] != fid[i] && z-zb[q] > T) {
-						edge = true
-						break
-					}
-				}
-			}
-			if !edge {
-				continue
-			}
 			rim := r.rim[r.ftab[fid[i]]]
 			for dy := -band; dy <= band; dy++ {
 				py := y + dy
@@ -440,6 +507,7 @@ func (r *ZRenderer) outline(s float32, ss int) {
 		for x := x0; x < x1; x++ {
 			if c := r.stampC[y*W+x]; c != 0 {
 				col[y*W+x] = c
+				r.edge[y*W+x] = 1
 			}
 		}
 	}
@@ -455,7 +523,8 @@ func zabs(v int) int {
 }
 
 // creases draws a one pixel line where two pieces of the model meet, and where a surface turns more than the part's
-// crease angle at about the same depth.
+// crease angle at about the same depth. "About the same depth" allows for the slope of a surface seen at a grazing
+// angle, so the polygons of a smooth shell do not draw lines.
 func (r *ZRenderer) creases(s float32) {
 	if r.box.Empty() {
 		return
@@ -464,26 +533,108 @@ func (r *ZRenderer) creases(s float32) {
 	W := r.w
 	zb, fid, col := r.zb, r.fid, r.col
 	T := 2.5 / s
-	for y := max(0, r.box.Min.Y); y < min(r.h-1, r.box.Max.Y); y++ {
-		for x := max(0, r.box.Min.X); x < min(W-1, r.box.Max.X); x++ {
+	for y := max(1, r.box.Min.Y); y < min(r.h-1, r.box.Max.Y); y++ {
+		for x := max(1, r.box.Min.X); x < min(W-1, r.box.Max.X); x++ {
 			i := y*W + x
 			f := fid[i]
 			if f < 0 {
 				continue
 			}
-			for _, j := range [2]int{i + 1, i + W} {
+			for _, d := range [2]int{1, W} {
+				j := i + d
 				g := fid[j]
-				if g < 0 || g == f || zb[i]-zb[j] > T || zb[j]-zb[i] > T {
+				if g < 0 || g == f {
+					continue
+				}
+				var slope float32
+				if p := i - d; fid[p] >= 0 {
+					if slope = zb[i] - zb[p]; slope < 0 {
+						slope = -slope
+					}
+					if slope > 8*T {
+						slope = 0
+					}
+				}
+				dz := zb[i] - zb[j]
+				if dz < 0 {
+					dz = -dz
+				}
+				if dz > T+1.5*slope {
 					continue
 				}
 				a, b := &m.face[f], &m.face[g]
 				if a.grp != b.grp || a.n[0]*b.n[0]+a.n[1]*b.n[1]+a.n[2]*b.n[2] < a.cos {
 					col[i] = r.crs[r.ftab[f]]
+					r.edge[i] = 1
 					break
 				}
 			}
 		}
 	}
+}
+
+// softenEdges blends the pixels on a colour edge with their neighbours (premultiplied by coverage, so the outer edge of
+// a silhouette fades too). Only edge pixels are touched, which is why it costs a small part of drawing twice as large.
+func (r *ZRenderer) softenEdges() {
+	if r.box.Empty() {
+		return
+	}
+	W := r.w
+	col := r.col
+	x0, y0 := max(1, r.box.Min.X-1), max(1, r.box.Min.Y-1)
+	x1, y1 := min(W-1, r.box.Max.X+1), min(r.h-1, r.box.Max.Y+1)
+	// work on a copy of the rows so a blended pixel does not feed its neighbour
+	if len(r.stampC) != len(col) {
+		return
+	}
+	copy(r.stampC, col)
+	src := r.stampC
+	lum := func(c uint32) int { return int(c&255)*30 + int(c>>8&255)*59 + int(c>>16&255)*11 }
+	for y := y0; y < y1; y++ {
+		for x := x0; x < x1; x++ {
+			i := y*W + x
+			if r.edge[i] != 0 && src[i] != 0 && r.edge[i-1]|r.edge[i+1]|r.edge[i-W]|r.edge[i+W] != 0 {
+				continue // a line of the outline or a crease stays as drawn: a thin line blurred into dashes
+			}
+			c := src[i]
+			l, r2, u, d := src[i-1], src[i+1], src[i-W], src[i+W]
+			if c != 0 && l != 0 && r2 != 0 && u != 0 && d != 0 {
+				lc := lum(c)
+				if absInt(lc-lum(l)) < 1800 && absInt(lc-lum(r2)) < 1800 && absInt(lc-lum(u)) < 1800 && absInt(lc-lum(d)) < 1800 {
+					continue
+				}
+			} else if c == 0 && l == 0 && r2 == 0 && u == 0 && d == 0 {
+				continue
+			}
+			// 3x3 weights 1 2 1 / 2 4 2 / 1 2 1 over covered pixels; coverage is the weight of covered pixels
+			var sr, sg, sb, wc, wt int
+			for dy := -1; dy <= 1; dy++ {
+				for dx := -1; dx <= 1; dx++ {
+					w := (2 - absInt(dx)) * (2 - absInt(dy))
+					wt += w
+					if q := src[i+dy*W+dx]; q != 0 {
+						sr, sg, sb, wc = sr+int(q&255)*w, sg+int(q>>8&255)*w, sb+int(q>>16&255)*w, wc+w
+					}
+				}
+			}
+			if wc == 0 {
+				continue
+			}
+			nr, ng, nb := sr/wc, sg/wc, sb/wc
+			a := wc * 255 / wt // coverage: a pixel at the rim of the silhouette is partly transparent
+			if c != 0 && wc == wt {
+				a = 255
+			}
+			col[i] = uint32(a)<<24 | uint32(nb)<<16 | uint32(ng)<<8 | uint32(nr)
+		}
+	}
+}
+
+func absInt(v int) int {
+	if v < 0 {
+		return -v
+	}
+	return v
 }
 
 // resolve turns the buffer into the picture, averaging 2x2 samples when drawn at twice the size.
@@ -500,7 +651,7 @@ func (r *ZRenderer) resolve(o ZOptions, ss int) *image.NRGBA {
 					continue
 				}
 				p := img.Pix[y*img.Stride+4*x:]
-				p[0], p[1], p[2], p[3] = uint8(c), uint8(c>>8), uint8(c>>16), 255
+				p[0], p[1], p[2], p[3] = uint8(c), uint8(c>>8), uint8(c>>16), uint8(c>>24)
 			}
 		}
 		return img
