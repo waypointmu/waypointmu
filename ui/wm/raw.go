@@ -188,12 +188,6 @@ var rawOps = map[string]rawOp{
 	"mud3d.auto_mag":         {params: []string{"size_m", "distance_m", "want_fraction", "steps", "current"}, reads: true, fn: rawAutoMag},
 	"mud3d.apparent_px":      {params: []string{"picture_w", "size_m", "distance_m", "fov_h"}, reads: true, fn: rawApparentPx},
 	"mud3d.vertical_fov":     {params: []string{"fov_h", "w", "h"}, reads: true, fn: rawVerticalFov},
-	// the 3D viewscreen's scene state (rawscene.go, SCENE.md)
-	"mud3d.scene_open":    {params: []string{"spec"}, fn: rawSceneOpen},
-	"mud3d.scene_set":     {params: []string{"id", "patch"}, fn: rawSceneSet},
-	"mud3d.scene_place":   {params: []string{"id", "w", "h"}, reads: true, fn: rawScenePlace},
-	"mud3d.scene_close":   {params: []string{"id"}, fn: rawSceneClose},
-	"mud3d.scene_support": {reads: true, fn: rawSceneSupport},
 	"catalogue": {reads: true, fn: func(RawHost, rawArgs) (any, error) {
 		out := map[string][]string{}
 		for _, name := range ui.WidgetNames() {
