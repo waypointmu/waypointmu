@@ -31,12 +31,12 @@ func ParseCameraMode(s string) (CameraMode, error) {
 	return "", fmt.Errorf("camera mode %q is not one of forward, aft, port, starboard, track, follow, free", s)
 }
 
-// CamOwn is the own ship's attitude, in degrees: its heading (bearing, compass style: 0 is north, 90 east), its mark
-// (nose up is positive) and its roll.
+// CamOwn is the own ship's attitude, in degrees: its heading (bearing: 0 is +X, 90 is +Y, counter-clockwise from above),
+// its mark (nose-up positive) and its roll (positive: starboard wing down).
 type CamOwn struct{ Bearing, Mark, Roll float64 }
 
 // CamContact is a contact's absolute bearing and mark (Space.Contacts sends both), in degrees, and its size in metres
-// (size_m; 0 asks for the renderer's default framing).
+// (size_m, the diameter; 0 asks for the renderer's default framing).
 type CamContact struct {
 	Bearing, Mark float64
 	SizeM         float64
@@ -57,20 +57,19 @@ func FromFeed(viewBearing, viewMark, fov float64) CameraView {
 	return CameraView{Bearing: wrap360(viewBearing), Mark: viewMark, Fov: fov}
 }
 
-// rollRight is the sign of a positive roll: +1 lifts starboard (the right wing goes up). To be confirmed with the
-// space engine's convention.
-const rollRight = 1.0
+// rollRight is the sign of a positive roll. The space engine: roll positive is the starboard wing down (a right bank),
+// so the roll angle turns the starboard vector towards -Z.
+const rollRight = -1.0
 
-// basis is the own ship's nose, starboard and up unit vectors in the stage frame, from its heading, mark and roll.
-// Compass style: the x axis is east, y north, z up; bearing is atan2(x, y).
+// basis is the own ship's nose, starboard and up unit vectors in the stage frame, from its heading, mark and roll. The
+// space engine's convention: bearing 0 is +X, 90 is +Y (so it grows counter-clockwise seen from above), mark is
+// nose-up towards +Z.
 func basis(own CamOwn) (nose, star, up [3]float64) {
 	b, m, r := rad(own.Bearing), rad(own.Mark), rad(own.Roll)*rollRight
 	sb, cb, sm, cm := math.Sin(b), math.Cos(b), math.Sin(m), math.Cos(m)
-	nose = [3]float64{cm * sb, cm * cb, sm}
-	// the engine's relative bearings run port 90, starboard 270: bearing grows towards port, so starboard at mark 0 is
-	// the bearing minus 90
-	s0 := [3]float64{-cb, sb, 0}                  // starboard at mark 0
-	u0 := [3]float64{-sm * sb, -sm * cb, cm}      // up at roll 0
+	nose = [3]float64{cm * cb, cm * sb, sm}
+	s0 := [3]float64{sb, -cb, 0}          // starboard at mark 0: relative bearing 270, the bearing minus 90
+	u0 := [3]float64{-sm * cb, -sm * sb, cm} // up at roll 0
 	sr, cr := math.Sin(r), math.Cos(r)
 	for i := range star {
 		star[i] = s0[i]*cr + u0[i]*sr
@@ -81,7 +80,7 @@ func basis(own CamOwn) (nose, star, up [3]float64) {
 
 // angles reads a direction back as an absolute bearing and mark, degrees.
 func angles(d [3]float64) (bearing, mark float64) {
-	bearing = wrap360(deg(math.Atan2(d[0], d[1])))
+	bearing = wrap360(deg(math.Atan2(d[1], d[0])))
 	mark = deg(math.Asin(math.Max(-1, math.Min(1, d[2]))))
 	return
 }

@@ -45,8 +45,16 @@ func TestCameraPitchedAftReversesMark(t *testing.T) {
 
 func TestCameraRollTiltsTheSides(t *testing.T) {
 	v, _ := CameraFor(CamStarboard, CamOwn{Bearing: 0, Roll: 30}, CamContact{})
-	if near(v.Mark, 0) {
-		t.Fatal("starboard with roll 30 is still level")
+	if !(v.Mark < -1) {
+		t.Fatalf("starboard with a right bank (roll 30) should point down: mark %v", v.Mark)
+	}
+}
+
+func TestCameraEngineAxes(t *testing.T) {
+	// bearing 0 is +X and 90 is +Y: a ship facing 90 has its starboard at bearing 0 (+X)
+	v, _ := CameraFor(CamStarboard, CamOwn{Bearing: 90}, CamContact{})
+	if !near(v.Bearing, 0) || !near(v.Mark, 0) {
+		t.Fatalf("starboard of a ship facing 90: %+v", v)
 	}
 }
 
