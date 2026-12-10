@@ -148,6 +148,16 @@ func (h luaRawHost) PackageDir() string {
 	return ""
 }
 
+// LinkedDirs are the folders of the packages this one requires and is linked to.
+func (h luaRawHost) LinkedDirs() []string {
+	if p := h.r.std[h.so.name]; p != nil {
+		if l, ok := p.Linked.(interface{ Dirs() []string }); ok {
+			return l.Dirs()
+		}
+	}
+	return nil
+}
+
 func (h luaRawHost) Models() *mud3d.Holder {
 	u := h.r.uiState(h.so)
 	if u.models == nil {
@@ -257,7 +267,7 @@ var listKeys = map[string]bool{
 	"options": true, "menus": true, "nodes": true, "links": true, "rooms": true, "times": true,
 	"completions": true, "diagnostics": true, "buttons": true, "ids": true, "status": true,
 	"sizes": true, "only": true, "hints": true, "ops": true, "expanded": true, "layers": true,
-	"hits": true, "viewBox": true, "fonts": true, "states": true, "tags": true, "damage": true,
+	"hits": true, "viewBox": true, "objects": true, "fonts": true, "states": true, "tags": true, "damage": true,
 }
 
 // uiJSON is a Lua value in the shape the primitives read.

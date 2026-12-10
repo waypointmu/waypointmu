@@ -86,9 +86,12 @@ type Store struct {
 	pics    lru[[]byte]
 	geoms   lru[*geometry]
 	drawing map[string]*inflight
-	warm    lru[*entry] // read ahead; refs 0
-	queue   queue       // drawings at once
-	bytes   int         // of parsed models
+	warm    lru[*entry]        // read ahead; refs 0
+	files   map[string]*Holder // by owner: who reads the files a 3D view names (asset.go)
+	assets  lru[*asset]        // the models 3D views name, by content
+	scenes  lru[*drawnScene]   // the 3D views laid out, by content
+	queue   queue              // drawings at once
+	bytes   int                // of parsed models
 	stats   Stats
 }
 
@@ -96,7 +99,8 @@ type Store struct {
 func NewStore() *Store {
 	n := max(1, min(6, runtime.GOMAXPROCS(0)-2))
 	return &Store{models: map[string]*entry{}, ids: map[string]loaded{}, holders: map[*Holder]bool{},
-		drawing: map[string]*inflight{}, queue: queue{free: n},
+		drawing: map[string]*inflight{}, queue: queue{free: n}, files: map[string]*Holder{},
+		assets: lru[*asset]{limit: maxAssetBytes}, scenes: lru[*drawnScene]{limit: maxSceneStore},
 		pics: lru[[]byte]{limit: DefaultLimit}, geoms: lru[*geometry]{limit: geometryLimit}, warm: lru[*entry]{limit: warmLimit}}
 }
 
@@ -105,12 +109,14 @@ var Shared = NewStore()
 
 // Holder is what one script environment loaded. Close it when the environment goes.
 type Holder struct {
-	s     *Store
-	owner string // the ui owner of the trees that may show these loads
-	ids   map[string]bool
-	limit int             // what it asked for; -1 nothing
-	ahead map[string]bool // keys it had read ahead
-	gone  bool            // closed since reading ahead began
+	s      *Store
+	owner  string // the ui owner of the trees that may show these loads
+	ids    map[string]bool
+	limit  int             // what it asked for; -1 nothing
+	ahead  map[string]bool // keys it had read ahead
+	gone   bool            // closed since reading ahead began
+	files  func(name string) ([]byte, error)
+	byPath map[string]*asset
 }
 
 // NewHolder is a holder for the windows of owner.
@@ -254,6 +260,12 @@ func (h *Holder) drop(id string) {
 // Close unloads everything the holder has. It may be used again.
 func (h *Holder) Close() {
 	h.s.mu.Lock()
+	if h.s.files[h.owner] == h {
+		delete(h.s.files, h.owner)
+	}
+	h.files, h.byPath = nil, nil
+	h.s.mu.Unlock()
+	h.s.mu.Lock()
 	defer h.s.mu.Unlock()
 	for id := range h.ids {
 		h.drop(id)
@@ -357,6 +369,10 @@ func (s *Store) Ahead(key string, v View, width int) {
 func (s *Store) draw(key string, v View, width int, draft bool, pri int) ([]byte, error) {
 	v.LOD = max(0, min(3, v.LOD))
 	s.mu.Lock()
+	if sc, ok := s.scenes.get(key); ok {
+		s.mu.Unlock()
+		return s.drawScene(key, sc, width, pri)
+	}
 	e := s.models[key]
 	if e == nil {
 		s.mu.Unlock()
@@ -477,4 +493,22 @@ func (c *lru[T]) drop(model string) {
 			c.remove(el)
 		}
 	}
+}
+
+// drawScene is Draw for the picture of a 3D view.
+func (s *Store) drawScene(key string, sc *drawnScene, width, pri int) ([]byte, error) {
+	picKey := fmt.Sprintf("%s|scene|%d", key, width)
+	s.mu.Lock()
+	b, ok := s.pics.get(picKey)
+	s.mu.Unlock()
+	if ok {
+		return b, nil
+	}
+	s.queue.enter(pri)
+	b = encodePNG(sc.draw(width))
+	s.queue.leave()
+	s.mu.Lock()
+	s.pics.put(picKey, key, b, len(b)+len(picKey)+64)
+	s.mu.Unlock()
+	return b, nil
 }

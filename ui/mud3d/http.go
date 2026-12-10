@@ -20,6 +20,9 @@ func (s *Store) Request(name string) ([]byte, error) {
 	if len(name) > maxPictureQuery {
 		return nil, ErrGone
 	}
+	if strings.HasPrefix(name, assetPrefix) {
+		return s.AssetData(name)
+	}
 	key, query, _ := strings.Cut(name, "?")
 	q, err := url.ParseQuery(query)
 	if err != nil || len(key) != 32 {
@@ -65,7 +68,11 @@ func Serve(w http.ResponseWriter, r *http.Request, draw func(name string) ([]byt
 		return
 	}
 	h := w.Header()
-	h.Set("Content-Type", "image/png")
+	if strings.HasPrefix(name, assetPrefix) {
+		h.Set("Content-Type", "application/json")
+	} else {
+		h.Set("Content-Type", "image/png")
+	}
 	h.Set("Content-Length", strconv.Itoa(len(b)))
 	// the name holds the content's hash and the whole view, so it never means anything else
 	h.Set("Cache-Control", "max-age=86400, immutable")

@@ -32,6 +32,29 @@ type RawBytes struct {
 // NewRawBytes wraps b.
 func NewRawBytes(b []byte) RawBytes { return RawBytes{base64.StdEncoding.EncodeToString(b)} }
 
+// linkedDirs is a RawHost that knows the folders of the packages its package requires.
+type linkedDirs interface{ LinkedDirs() []string }
+
+// modelReader reads a model path: a file of the calling package, else of one it requires. Nothing outside those
+// folders can be named. The folders are asked for now, and the reader is used later, so it holds only strings.
+func modelReader(h RawHost) func(string) ([]byte, error) {
+	var dirs []string
+	if d := h.PackageDir(); d != "" {
+		dirs = append(dirs, d)
+	}
+	if l, ok := h.(linkedDirs); ok {
+		dirs = append(dirs, l.LinkedDirs()...)
+	}
+	return func(name string) ([]byte, error) {
+		for _, dir := range dirs {
+			if b, err := ReadPackageFile(dir, name, mud3d.MaxBytes); err == nil {
+				return b, nil
+			}
+		}
+		return nil, os.ErrNotExist
+	}
+}
+
 // rawModelSource is load's argument: a path in the package, or the file's content (a .mud3d's
 // text, or a .m3b's bytes).
 func rawModelSource(h RawHost, a rawArgs) (b []byte, file string, err error) {

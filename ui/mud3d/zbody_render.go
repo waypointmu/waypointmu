@@ -18,6 +18,8 @@ type BodyPicture struct {
 	Workers int
 	BG      [3]uint8
 	Stars   bool // a few stars behind
+	// Transparent leaves what the body does not cover clear, for composing it over another picture.
+	Transparent bool
 }
 
 // RenderBody draws a body from a view (see NewBodyView) as a picture. The view's pxR is set from the size.
@@ -34,7 +36,9 @@ func RenderBody(b *mud3de.Body, v *BodyView, o BodyPicture) *image.NRGBA {
 	for y := 0; y < H; y++ {
 		row := img.Pix[y*img.Stride:]
 		for x := 0; x < W; x++ {
-			row[4*x], row[4*x+1], row[4*x+2], row[4*x+3] = o.BG[0], o.BG[1], o.BG[2], 255
+			if !o.Transparent {
+				row[4*x], row[4*x+1], row[4*x+2], row[4*x+3] = o.BG[0], o.BG[1], o.BG[2], 255
+			}
 		}
 	}
 	if o.Stars {
@@ -87,6 +91,11 @@ func RenderBody(b *mud3de.Body, v *BodyView, o BodyPicture) *image.NRGBA {
 					}
 					k := 1 / float32(n*n)
 					dst := row[4*x:]
+					if o.Transparent {
+						dst[0], dst[1], dst[2] = uint8(min(255, r/a*255+0.5)), uint8(min(255, g/a*255+0.5)), uint8(min(255, bb/a*255+0.5))
+						dst[3] = uint8(min(255, a*k*255+0.5))
+						continue
+					}
 					ia := 1 - a*k
 					dst[0] = uint8(min(255, r*k*255+float32(dst[0])*ia+0.5))
 					dst[1] = uint8(min(255, g*k*255+float32(dst[1])*ia+0.5))

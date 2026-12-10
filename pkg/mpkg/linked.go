@@ -415,6 +415,20 @@ func (l stdLinked) Call(id, name string, args []any) (any, error) {
 	return v, nil
 }
 
+// Dirs are the folders of the packages this one is linked to (and of those it may only read): a 3D view may name
+// their models.
+func (l stdLinked) Dirs() []string {
+	var out []string
+	for _, id := range append(l.m.LinkedDeps(l.world, l.id), l.m.ReadLinkedDeps(l.world, l.id)...) {
+		if r, ok := l.m.stdGet(l.world, id); ok {
+			if d := l.m.stdFiles(r); d != "" {
+				out = append(out, d)
+			}
+		}
+	}
+	return out
+}
+
 // Module implements Linked.
 func (l stdLinked) Module(id, path string) ([]byte, error) {
 	c, err := l.code(id)

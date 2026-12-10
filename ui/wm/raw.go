@@ -140,6 +140,10 @@ func withWM(reads bool, params []string, fn func(h RawHost, m *WM, a rawArgs) (a
 
 // rawActions registers the callbacks a tree names and loads the pictures its canvases show.
 func rawActions(h RawHost, n *ui.Node) {
+	if n.Widget == "mud3d" {
+		// a 3D view reads its models from the package (and what it requires) as the engine places them
+		h.Models().Files(modelReader(h))
+	}
 	if n.Widget == "canvas" {
 		r := &rawPictures{h: h}
 		r.layers(n.Props["layers"])
