@@ -108,7 +108,8 @@ func (m *Manager) stdStart1(world, id string, t Target) error {
 		return err
 	}
 	// a game-bound release runs only at the address it was vouched for, checked each time it is started (L4)
-	if _, err := g.CheckVouch(world, id, time.Now()); err != nil {
+	_, _, _, relayed := ParseRelayWorld(world)
+	if _, err := g.CheckVouch(world, id, time.Now(), relayed); err != nil {
 		return err
 	}
 	if !loaded.RunsCode {
