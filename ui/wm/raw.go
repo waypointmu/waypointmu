@@ -181,6 +181,13 @@ var rawOps = map[string]rawOp{
 	"mud3d.load":      {params: []string{"source"}, reads: true, fn: rawModelLoad},
 	"mud3d.unload":    {params: []string{"id"}, reads: true, fn: rawModelUnload},
 	"mud3d.configure": {params: []string{"options"}, reads: true, fn: rawModelConfigure},
+	// the viewscreen camera and magnification maths (rawcamera.go): pure, the same Go as the client
+	"mud3d.camera_for":       {params: []string{"mode", "own", "target"}, reads: true, fn: rawCameraFor},
+	"mud3d.camera_from_feed": {params: []string{"view_bearing", "view_mark", "fov_h"}, reads: true, fn: rawCameraFromFeed},
+	"mud3d.mag_fov":          {params: []string{"base_deg", "mag"}, reads: true, fn: rawMagFov},
+	"mud3d.auto_mag":         {params: []string{"size_m", "distance_m", "want_fraction", "steps", "current"}, reads: true, fn: rawAutoMag},
+	"mud3d.apparent_px":      {params: []string{"picture_w", "size_m", "distance_m", "fov_h"}, reads: true, fn: rawApparentPx},
+	"mud3d.vertical_fov":     {params: []string{"fov_h", "w", "h"}, reads: true, fn: rawVerticalFov},
 	"catalogue": {reads: true, fn: func(RawHost, rawArgs) (any, error) {
 		out := map[string][]string{}
 		for _, name := range ui.WidgetNames() {
