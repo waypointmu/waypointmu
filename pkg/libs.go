@@ -774,3 +774,6 @@ func (l *Libs) check() ([]Problem, error) {
 	}
 	return out, nil
 }
+
+// PkgsDirOf is the folder packages are installed in under a home.
+func PkgsDirOf(home string) string { return paths.PkgsDir(home) }
