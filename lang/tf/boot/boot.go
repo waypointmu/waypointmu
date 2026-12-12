@@ -97,6 +97,9 @@ type Config struct {
 	CheckEvery  time.Duration    // the library update check (default 24h)
 	Timeout     time.Duration    // registry requests at start (default 15s)
 	Diag        *diaglog.Log     // the diagnostics log: the start mode, start-up errors, library installs (nil: none)
+	// CairnSearch gives the folders cairn-tf's files are looked for in, for the installed copy in
+	// dir: a person's own override files first, then dir itself (nil: just dir).
+	CairnSearch func(dir string) []string
 }
 
 // Boot runs a client's start-up.
@@ -183,7 +186,11 @@ func (b *Boot) Start(cairnDir string) {
 	if entry != "" {
 		b.entry = entry
 		b.in.SetVar("wpmu_cairn", filepath.ToSlash(dir))
-		b.in.LibDirs = append(b.in.LibDirs, dir) // after tf-lib's: %TFLIBDIR stays tf-lib's
+		search := []string{dir}
+		if b.cfg.CairnSearch != nil && dir == cairnDir {
+			search = b.cfg.CairnSearch(dir)
+		}
+		b.in.LibDirs = append(b.in.LibDirs, search...) // after tf-lib's: %TFLIBDIR stays tf-lib's
 		if err := b.loadQuiet(entry); err != nil {
 			b.h.Echo(fmt.Sprintf("%% cairn-tf: %s: %v; started without it (wpmu --safe, /lib status).", entry, err))
 			b.cfg.Diag.Errorf("boot", "", "cairn-tf: %s: %v; started without it", entry, err)
