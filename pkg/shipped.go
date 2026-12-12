@@ -8,6 +8,7 @@ import (
 	"sort"
 
 	"github.com/waypointmu/gmcpkg"
+	"github.com/waypointmu/waypointmu/paths"
 )
 
 // Packages that come with a program. Each installer puts the signed .mudcpk releases of the base
@@ -24,18 +25,10 @@ import (
 //
 // $WPMU_SHIPPED names one more folder first (development and tests).
 
-// ShippedDirs are the folders to look in for the packages that came with the program.
-func ShippedDirs() []string {
-	dirs := []string{os.Getenv("WPMU_SHIPPED")}
-	if exe, err := os.Executable(); err == nil {
-		if p, err := filepath.EvalSymlinks(exe); err == nil {
-			exe = p
-		}
-		d := filepath.Dir(exe)
-		dirs = append(dirs, filepath.Join(d, "libs"), filepath.Join(d, "..", "Resources", "libs"), filepath.Join(d, "..", "share", "waypointmu", "libs"))
-	}
-	return dirs
-}
+// ShippedDirs are the folders to look in for the packages that came with the program (the
+// list is waypointmu/paths': beside the program, the administrator's and the distribution's
+// libs/ folders, $WPMU_SHIPPED).
+func ShippedDirs() []string { return paths.System().ShippedDirs() }
 
 // ShippedPackage is one signed release that came with the program.
 type ShippedPackage struct {

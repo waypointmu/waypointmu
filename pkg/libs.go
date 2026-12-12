@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/waypointmu/gmcpkg"
+	"github.com/waypointmu/waypointmu/paths"
 )
 
 // Libraries live outside the binaries (ruling R6): files installed next to the binary
@@ -63,10 +64,17 @@ func StartNeeds(needs []Need) []Need {
 
 // Libs finds, installs and checks libraries.
 type Libs struct {
-	Home    string      // e.g. ~/.wpmu
+	Home    string      // e.g. ~/.wpmu: where installs are written
 	Bundled []string    // directories holding <id>/ copies, used in developer mode only
 	Repo    *Repository // nil: ConfiguredRepository(Home)
 	HTTP    gmcpkg.HTTPOptions
+	// Layers are other homes (the administrator's /usr/local/share/waypointmu, a distribution's
+	// /usr/share/waypointmu) whose installed packages are used in place, read-only. Of all the
+	// copies of a library, the newest version that fits the need is used; on a tie the one in
+	// Home wins, then the layers in order. Nothing here is ever written to.
+	Layers []paths.Place
+
+	readOnly bool // a layer opened for reading: no migrating, no writing
 }
 
 // LockFile is <Home>/libs.lock.
@@ -99,10 +107,11 @@ type LockedFile struct {
 	SHA256  string `json:"sha256"`
 }
 
-// Found is a library located on disk.
+// Found is a library located on disk. Layer is paths.LayerUser, LayerSystem or LayerDistro.
 type Found struct {
 	ID, Version, Dir string
 	Bundled          bool
+	Layer            string
 }
 
 // Release is the version of a library the repository offers.
@@ -136,34 +145,52 @@ var ErrNoRepository = errors.New("no library repository is configured (" + Repos
 
 func (l *Libs) lockPath() string { return filepath.Join(l.Home, "libs.lock") }
 
-// migrate moves libraries from <Home>/libs, their folder before it was <Home>/lib. What cannot be
+// migrate moves libraries to <Home>/pkgs/<id>/<version> from where earlier versions kept them:
+// <Home>/libs, and <Home>/lib (which is now for a person's own override files, and for the
+// program's scripts). Only what libs.lock names, or what is in libs/, is moved. What cannot be
 // moved stays where it is and keeps working: libs.lock names each library's folder.
 func (l *Libs) migrate() {
-	old, cur := filepath.Join(l.Home, "libs"), filepath.Join(l.Home, "lib")
-	ids, err := os.ReadDir(old)
-	if l.Home == "" || err != nil {
+	if l.Home == "" || l.readOnly {
 		return
 	}
+	cur := paths.PkgsDir(l.Home)
 	moved := map[string]string{} // old version folder -> new
-	for _, id := range ids {
-		versions, err := os.ReadDir(filepath.Join(old, id.Name()))
-		if err != nil || os.MkdirAll(filepath.Join(cur, id.Name()), 0o755) != nil {
-			continue
+	move := func(from, to string) {
+		if _, err := os.Lstat(to); !errors.Is(err, fs.ErrNotExist) {
+			return
 		}
-		for _, v := range versions {
-			from, to := filepath.Join(old, id.Name(), v.Name()), filepath.Join(cur, id.Name(), v.Name())
-			if _, err := os.Lstat(to); errors.Is(err, fs.ErrNotExist) && os.Rename(from, to) == nil {
-				moved[from] = to
-			}
+		if os.MkdirAll(filepath.Dir(to), 0o755) == nil && os.Rename(from, to) == nil {
+			moved[filepath.Clean(from)] = to
 		}
-		_ = os.Remove(filepath.Join(old, id.Name())) // only when empty
 	}
-	_ = os.Remove(old)
-	if len(moved) == 0 {
-		return
+	old := filepath.Join(l.Home, "libs")
+	if ids, err := os.ReadDir(old); err == nil {
+		for _, id := range ids {
+			versions, err := os.ReadDir(filepath.Join(old, id.Name()))
+			if err != nil {
+				continue
+			}
+			for _, v := range versions {
+				move(filepath.Join(old, id.Name(), v.Name()), filepath.Join(cur, id.Name(), v.Name()))
+			}
+			_ = os.Remove(filepath.Join(old, id.Name())) // only when empty
+		}
+		_ = os.Remove(old)
 	}
 	lf, err := l.readLock()
 	if err != nil {
+		return
+	}
+	prev := filepath.Join(l.Home, "lib")
+	for _, e := range lf.Libs {
+		rel, err := filepath.Rel(prev, e.Dir)
+		if err != nil || rel == "." || strings.HasPrefix(rel, "..") {
+			continue
+		}
+		move(filepath.Clean(e.Dir), filepath.Join(cur, rel))
+		_ = os.Remove(filepath.Dir(e.Dir)) // lib/<id>, only when empty: it is for overrides now
+	}
+	if len(moved) == 0 {
 		return
 	}
 	for id, e := range lf.Libs {
@@ -180,6 +207,19 @@ func (l *Libs) Lock() (LockFile, error) {
 	l.migrate()
 	return l.readLock()
 }
+
+// layers are the read-only copies of Libs for each extra home.
+func (l *Libs) layers() []*Libs {
+	var out []*Libs
+	for _, p := range l.Layers {
+		if p.Dir != "" && p.Dir != l.Home {
+			out = append(out, &Libs{Home: p.Dir, readOnly: true, Layers: nil})
+		}
+	}
+	return out
+}
+
+func (l *Libs) layerName(i int) string { return l.Layers[i].Layer }
 
 func (l *Libs) readLock() (LockFile, error) {
 	lf := LockFile{Schema: 1, Libs: map[string]LockEntry{}}
@@ -214,10 +254,11 @@ func (l *Libs) saveLock(lf LockFile) error {
 	return os.Rename(tmp, l.lockPath())
 }
 
-// Retire removes libraries that no longer exist: their folder under <Home>/lib and their libs.lock
+// Retire removes libraries that no longer exist: their folder under <Home>/pkgs and their libs.lock
 // entry. It returns the ids it removed; an id the lock and the folder do not have is skipped.
 // (The package manager's own record of a library is separate: Manager.Uninstall.)
 func (l *Libs) Retire(ids ...string) ([]string, error) {
+	l.migrate()
 	lf, err := l.readLock()
 	if err != nil {
 		return nil, err
@@ -228,7 +269,7 @@ func (l *Libs) Retire(ids ...string) ([]string, error) {
 		if id == "" || strings.ContainsAny(id, `/\.`) {
 			continue
 		}
-		dir := filepath.Join(l.Home, "lib", id)
+		dir := filepath.Join(paths.PkgsDir(l.Home), id)
 		_, inLock := lf.Libs[id]
 		_, statErr := os.Lstat(dir)
 		if !inLock && statErr != nil {
@@ -251,9 +292,9 @@ func (l *Libs) Retire(ids ...string) ([]string, error) {
 	return gone, nil
 }
 
-// Find locates a library on disk: the locked install, if its version satisfies the need. In
-// developer mode a bundled copy (<bundled>/<id>/) comes first; it is not checked, nor its
-// version.
+// Find locates a library on disk: of the installed copies (Home's and each layer's), the newest
+// whose version satisfies the need; on a tie Home's. In developer mode a bundled copy
+// (<bundled>/<id>/) comes first; it is not checked, nor its version.
 func (l *Libs) Find(n Need) (Found, bool) {
 	bundled := l.Bundled
 	if len(bundled) > 0 && !Developer(l.Home) {
@@ -265,23 +306,47 @@ func (l *Libs) Find(n Need) (Found, bool) {
 			return Found{ID: n.ID, Dir: d, Bundled: true}, true
 		}
 	}
-	lf, err := l.Lock()
+	r, err := ParseRange(n.Range)
 	if err != nil {
 		return Found{}, false
 	}
-	e, ok := lf.Libs[n.ID]
-	if !ok {
-		return Found{}, false
+	var best Found
+	var bestV Version
+	for _, f := range l.Versions(n.ID) {
+		v, err := ParseVersion(f.Version)
+		if err != nil || !r.Allows(v) {
+			continue
+		}
+		if best.Dir == "" || v.Compare(bestV) > 0 {
+			best, bestV = f, v
+		}
 	}
-	r, err := ParseRange(n.Range)
-	v, verr := ParseVersion(e.Version)
-	if err != nil || verr != nil || !r.Allows(v) {
-		return Found{}, false
+	return best, best.Dir != ""
+}
+
+// Versions lists the installed copies of a library in every layer, Home's first. A layer holds
+// at most one version of a library; each is checked to still be on disk.
+func (l *Libs) Versions(id string) []Found {
+	var out []Found
+	add := func(src *Libs, layer string) {
+		lf, err := src.Lock()
+		if err != nil {
+			return
+		}
+		e, ok := lf.Libs[id]
+		if !ok {
+			return
+		}
+		if st, err := os.Stat(e.Dir); err != nil || !st.IsDir() {
+			return
+		}
+		out = append(out, Found{ID: id, Version: e.Version, Dir: e.Dir, Layer: layer})
 	}
-	if st, err := os.Stat(e.Dir); err != nil || !st.IsDir() {
-		return Found{}, false
+	add(l, paths.LayerUser)
+	for i, ly := range l.layers() {
+		add(ly, l.layerName(i))
 	}
-	return Found{ID: n.ID, Version: e.Version, Dir: e.Dir}, true
+	return out
 }
 
 // Connect adds the configured repository to the standard's sources under the data folder, if
@@ -493,7 +558,7 @@ func (l *Libs) recordLibrary(g *gmcpkg.Manager, id string) (string, LockEntry, e
 	if !loaded.RunsCode {
 		return "", LockEntry{}, fmt.Errorf("%s may not run: %s", name, loaded.Why)
 	}
-	dir := filepath.Join(l.Home, "lib", name, loaded.Record.Version)
+	dir := filepath.Join(paths.PkgsDir(l.Home), name, loaded.Record.Version)
 	files, err := copyLibrary(loaded, dir)
 	if err != nil {
 		return "", LockEntry{}, fmt.Errorf("%s: %w", name, err)
@@ -535,6 +600,10 @@ func (l *Libs) InstallShipped(ctx context.Context, archives [][]byte) ([]string,
 				continue
 			}
 		}
+		// the administrator's or the distribution's copy is used in place: nothing to seed
+		if l.layerHasAtLeast(name, ver) {
+			continue
+		}
 		f := filepath.Join(dir, fmt.Sprintf("%d.mudcpk", i))
 		if err := os.WriteFile(f, b, 0o600); err != nil {
 			return nil, err
@@ -569,6 +638,20 @@ func (l *Libs) InstallShipped(ctx context.Context, archives [][]byte) ([]string,
 		done = append(done, name)
 	}
 	return done, l.saveLock(lf)
+}
+
+func (l *Libs) layerHasAtLeast(name, ver string) bool {
+	for i, ly := range l.layers() {
+		_ = i
+		if lf, err := ly.Lock(); err == nil {
+			if e, ok := lf.Libs[name]; ok && gmcpkg.InRange(e.Version, ">="+ver) {
+				if st, err := os.Stat(e.Dir); err == nil && st.IsDir() {
+					return true
+				}
+			}
+		}
+	}
+	return false
 }
 
 // copyLibrary writes a verified release's files into dir, replacing what was there, and says
@@ -624,11 +707,30 @@ func copyLibrary(loaded gmcpkg.Loaded, dir string) ([]LockedFile, error) {
 // Problem is a locked library whose files no longer match the lock.
 type Problem struct {
 	ID, Path, Why string
+	Layer         string // "" for Home's own, else the layer's name
 }
 
 // Check compares installed libraries with libs.lock: size and modification time first,
 // a re-hash only when they differ (a touched but unchanged file is accepted and re-stamped).
 func (l *Libs) Check() ([]Problem, error) {
+	out, err := l.check()
+	if err != nil {
+		return out, err
+	}
+	for i, ly := range l.layers() {
+		more, err := ly.check()
+		if err != nil {
+			continue
+		}
+		for _, p := range more {
+			p.Layer = l.layerName(i)
+			out = append(out, p)
+		}
+	}
+	return out, nil
+}
+
+func (l *Libs) check() ([]Problem, error) {
 	lf, err := l.Lock()
 	if err != nil {
 		return nil, err
@@ -646,7 +748,7 @@ func (l *Libs) Check() ([]Problem, error) {
 			p := filepath.Join(e.Dir, filepath.FromSlash(f.Path))
 			st, err := os.Stat(p)
 			if err != nil {
-				out = append(out, Problem{id, f.Path, "missing"})
+				out = append(out, Problem{ID: id, Path: f.Path, Why: "missing"})
 				continue
 			}
 			if st.Size() == f.Size && st.ModTime().UnixNano() == f.ModTime {
@@ -654,12 +756,12 @@ func (l *Libs) Check() ([]Problem, error) {
 			}
 			b, err := os.ReadFile(p)
 			if err != nil {
-				out = append(out, Problem{id, f.Path, err.Error()})
+				out = append(out, Problem{ID: id, Path: f.Path, Why: err.Error()})
 				continue
 			}
 			sum := sha256.Sum256(b)
 			if hex.EncodeToString(sum[:]) != f.SHA256 {
-				out = append(out, Problem{id, f.Path, "changed"})
+				out = append(out, Problem{ID: id, Path: f.Path, Why: "changed"})
 				continue
 			}
 			e.Files[i].Size, e.Files[i].ModTime = st.Size(), st.ModTime().UnixNano()
@@ -667,7 +769,7 @@ func (l *Libs) Check() ([]Problem, error) {
 		}
 		lf.Libs[id] = e
 	}
-	if changed {
+	if changed && !l.readOnly {
 		l.saveLock(lf)
 	}
 	return out, nil

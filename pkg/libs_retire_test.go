@@ -23,14 +23,14 @@ func TestRetireRemovesFolderAndLockEntry(t *testing.T) {
 	if err != nil || len(gone) != 1 || gone[0] != "old-lib" {
 		t.Fatalf("Retire = %v, %v", gone, err)
 	}
-	if _, err := os.Stat(filepath.Join(home, "lib", "old-lib")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(home, "pkgs", "old-lib")); !os.IsNotExist(err) {
 		t.Fatal("folder still there")
 	}
 	lf, _ := l.readLock()
 	if _, ok := lf.Libs["old-lib"]; ok || lf.Libs["keep"].Version != "1.0.0" {
 		t.Fatalf("lock = %+v", lf.Libs)
 	}
-	if _, err := os.Stat(keep); err != nil {
+	if _, err := os.Stat(filepath.Join(home, "pkgs", "keep", "1.0.0")); err != nil {
 		t.Fatal("another library was touched")
 	}
 	if gone, _ := l.Retire("old-lib"); len(gone) != 0 {
