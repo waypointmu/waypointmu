@@ -38,9 +38,12 @@ type ShippedPackage struct {
 
 // ReadShipped reads the packages in ShippedDirs: the newest release of each id, by id. A file that
 // is not a package is skipped; the install checks the signature.
-func ReadShipped() []ShippedPackage {
+func ReadShipped() []ShippedPackage { return ReadShippedFrom(ShippedDirs()) }
+
+// ReadShippedFrom is ReadShipped for the given folders.
+func ReadShippedFrom(dirs []string) []ShippedPackage {
 	best := map[string]ShippedPackage{}
-	for _, dir := range ShippedDirs() {
+	for _, dir := range dirs {
 		if dir == "" {
 			continue
 		}

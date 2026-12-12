@@ -174,7 +174,7 @@ func (e Env) ProgramLibs() []Candidate {
 }
 
 // ShippedDirs are the folders of signed packages that came with a program, to seed pkgs/ from:
-// next to the program, then each system share's libs/, then $WPMU_SHIPPED.
+// $WPMU_SHIPPED, next to the program, the user's <data>/libs, then each system share's libs/.
 func (e Env) ShippedDirs() []string {
 	var out []string
 	if d := e.env("WPMU_SHIPPED"); d != "" {
@@ -184,6 +184,8 @@ func (e Env) ShippedDirs() []string {
 		bin := filepath.Dir(e.Exe)
 		out = append(out, e.join(bin, "libs"), e.join(bin, "..", "Resources", "libs"), e.join(bin, "..", "share", "waypointmu", "libs"))
 	}
+	// the user's own: an installer for one user puts the signed files here
+	out = append(out, e.join(DataDirFor(e), "libs"))
 	for _, s := range e.SystemShares() {
 		out = append(out, e.join(s.Dir, "libs"))
 	}

@@ -103,7 +103,7 @@ func TestShippedDirs(t *testing.T) {
 	e := envOf("linux", "/home/a", map[string]string{"WPMU_SHIPPED": "/dev/ship"})
 	e.Exe = "/usr/local/bin/wpmu"
 	got := e.ShippedDirs()
-	for _, want := range []string{"/dev/ship", "/usr/local/bin/libs", "/usr/local/share/waypointmu/libs", "/usr/share/waypointmu/libs"} {
+	for _, want := range []string{"/dev/ship", "/usr/local/bin/libs", "/home/a/.wpmu/libs", "/usr/local/share/waypointmu/libs", "/usr/share/waypointmu/libs"} {
 		found := false
 		for _, g := range got {
 			if g == want {
