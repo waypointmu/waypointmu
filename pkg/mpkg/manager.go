@@ -90,6 +90,10 @@ type Options struct {
 	Asker Asker
 	// Output shows a notice in a world ("" the client's own screen).
 	Output func(world, text string)
+	// Progress shows what an install is doing now ("Installing typhon/core 3/10"), "" when it is
+	// done. It may be called from any goroutine, often, and must not block: a host keeps the
+	// latest text and draws it as a line that takes no focus.
+	Progress func(world, text string)
 	// PushPolicy is a world's setting for packages a game offers (default Never).
 	PushPolicy func(world string) perm.PushPolicy
 	// MudletMode is asked to make a world run Mudlet mode when a Mudlet package is installed,
@@ -235,6 +239,13 @@ func run[T any](m *Manager, work func(ctx context.Context) (T, error), done func
 		return
 	}
 	core.AsyncKind(m.o.Loop, core.KindNetwork, 0, work, done)
+}
+
+// progress tells the host what an install is doing ("" when done).
+func (m *Manager) progress(world, text string) {
+	if m.o.Progress != nil {
+		m.o.Progress(world, text)
+	}
 }
 
 // List is a world's packages, oldest first.

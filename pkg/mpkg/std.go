@@ -124,6 +124,9 @@ func (m *Manager) stdOpenLocked() (*gmcpkg.Manager, error) {
 		return nil, fmt.Errorf("the package folder %s: %w", m.stdDir(), err)
 	}
 	m.std.g = g
+	if m.o.Loop != nil {
+		go g.Warm() // the first load of a package then does not hash its files on the loop
+	}
 	return g, nil
 }
 

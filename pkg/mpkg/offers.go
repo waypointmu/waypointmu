@@ -114,6 +114,7 @@ func (m *Manager) InstallOffers(world, origin string, connRelayed bool, offers [
 	}
 	m.busy[key] = true
 	finish := func(more []OfferResult) {
+		m.progress(world, "")
 		delete(m.busy, key)
 		done(append(results, more...))
 	}
@@ -127,6 +128,7 @@ func (m *Manager) InstallOffers(world, origin string, connRelayed bool, offers [
 	var failed []error
 	var prepare func(askedTrust bool)
 	prepare = func(askedTrust bool) {
+		m.progress(world, fmt.Sprintf("Fetching %d packages from %s…", len(plan.want), origin))
 		run(m, func(ctx context.Context) (*gmcpkg.Pending, error) {
 			var offers []gmcpkg.Offer
 			var used bool
@@ -157,6 +159,7 @@ func (m *Manager) InstallOffers(world, origin string, connRelayed bool, offers [
 			return g.PrepareOffersVia(ctx, world, gameAddr, connRelayed || relayed, offers)
 		},
 			func(p *gmcpkg.Pending, err error) {
+				m.progress(world, "") // a question or the install that follows says what is next
 				for _, e := range failed {
 					m.logf(world, "%% %v", e)
 				}
@@ -249,17 +252,33 @@ func (m *Manager) commitOffers(world, origin string, p *gmcpkg.Pending, offers [
 			}
 			m.stdStop(world, c.ID, false)
 		}
-		_, err := p.Commit(approve)
-		m.stdChanged()
-		if err != nil {
-			decline("denied", err.Error())
-			return
+		// Putting the files in place and checking them is disk work: it runs off the loop, and the
+		// loop only switches the packages on afterwards.
+		g, _ := m.Std()
+		m.progress(world, "Installing packages…")
+		p.Progress = func(n, total int, id string) {
+			m.progress(world, fmt.Sprintf("Installing %s %d/%d…", id, n, total))
 		}
-		for _, o := range pending {
-			results = append(results, m.startOffered(world, o))
-		}
-		m.libraryChanged()
-		done(results)
+		run(m, func(ctx context.Context) (struct{}, error) {
+			_, err := p.Commit(approve)
+			if err == nil && g != nil {
+				m.progress(world, "Checking packages…")
+				g.Warm()
+			}
+			return struct{}{}, err
+		}, func(_ struct{}, err error) {
+			m.stdChanged()
+			if err != nil {
+				decline("denied", err.Error())
+				return
+			}
+			m.progress(world, "Starting packages…")
+			for _, o := range pending {
+				results = append(results, m.startOffered(world, o))
+			}
+			m.libraryChanged()
+			done(results)
+		})
 	}
 	main := p.Plan.Changes[i]
 	needs := slices.ContainsFunc(p.Plan.Changes, func(c gmcpkg.Change) bool {

@@ -511,15 +511,32 @@ func (c *Client) install(session string, cn *conn) {
 		if !ok {
 			return
 		}
-		for _, r := range results {
-			said := false
+		// all the packages come in at once: the look is worked out once, not once per package
+		var specs []PackageSpec
+		var at []int
+		for i, r := range results {
 			if r.Loaded != nil && mpkg.IsGMCPPlus(r.Loaded.Manifest) {
-				if err := w.AddPackage(spec(*r.Loaded)); err != nil {
+				specs, at = append(specs, spec(*r.Loaded)), append(at, i)
+			}
+		}
+		if len(specs) > 0 {
+			errs := w.AddPackages(specs)
+			for j, err := range errs {
+				if err != nil {
+					r := &results[at[j]]
 					r.State, r.Reason, r.Detail = mpkg.OfferFailed, "not_implemented", err.Error()
-				} else {
-					said = c.noCode(session, cn, *r.Loaded)
+					at[j] = -1
 				}
 			}
+		}
+		added := map[int]bool{}
+		for _, i := range at {
+			if i >= 0 {
+				added[i] = true
+			}
+		}
+		for i, r := range results {
+			said := added[i] && c.noCode(session, cn, *r.Loaded)
 			if r.Detail != "" && !said {
 				c.show(session, fmt.Sprintf("%% %s %s: %s", r.ID, r.State, r.Detail))
 			}
