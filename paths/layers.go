@@ -65,6 +65,9 @@ func (e Env) programFiles() string {
 // SystemConfigDir is the administrator's configuration folder: /etc/wpmu, or
 // %ProgramData%\WaypointMU.
 func (e Env) SystemConfigDir() string {
+	if e.SystemDir != "" {
+		return e.SystemDir
+	}
 	if e.windows() {
 		return e.join(e.programData(), "WaypointMU")
 	}

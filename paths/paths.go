@@ -38,6 +38,8 @@ type Env struct {
 	Exe string
 	// Stat answers whether a path exists (nil: os.Stat); tests give a fake disk.
 	Stat func(string) (fs.FileInfo, error)
+	// SystemDir replaces the administrator's configuration folder (tests); "" is /etc/wpmu.
+	SystemDir string
 }
 
 // System is the running program's environment.
