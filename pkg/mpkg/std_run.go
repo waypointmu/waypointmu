@@ -93,6 +93,11 @@ func (m *Manager) stdStart1(world, id string, t Target) error {
 	if r.Disabled {
 		return fmt.Errorf("%s is suspended everywhere; /package resume %s", id, id)
 	}
+	if world == "" && r.ClientWide {
+		if g, err := m.Std(); err == nil && !g.ForThisHost(r) {
+			return fmt.Errorf("%s is not for this client (it targets %s)", id, stdTargetNames(r))
+		}
+	}
 	if r.Entry == nil {
 		if r.Kind == "world" || r.Kind == "extension" {
 			return fmt.Errorf("%s has no entry this client can run", id)
@@ -549,6 +554,10 @@ func (m *Manager) StartClientWide() {
 		if m.o.Stopped != nil && m.o.Stopped("") {
 			return
 		}
+		// the folder may be shared with the other client: what was installed only for that one is not run here
+		if g, err := m.Std(); err == nil && !g.ForThisHost(r) {
+			continue
+		}
 		if err := m.stdStart("", r.ID, nil); err != nil {
 			m.logf("", "%% package %s: %v", r.ID, err)
 		}
@@ -736,4 +745,12 @@ func (m *Manager) stdPrincipal(world, id string) perm.Principal {
 		p.Official = m.officialRecord(r) || r.Linked != "" && r.Path == gmcpkg.Developer
 	}
 	return p
+}
+
+func stdTargetNames(r gmcpkg.Installed) string {
+	var out []string
+	for _, t := range r.Targets {
+		out = append(out, t.Platform)
+	}
+	return strings.Join(out, ", ")
 }
