@@ -96,3 +96,31 @@ func TestInstallSignedAnyPlatform(t *testing.T) {
 		t.Fatal("installed a release the root does not certify")
 	}
 }
+
+// An uninstaller removes what the installer put in, the desktop client's package too.
+func TestRetireTakesEveryProgramsPackages(t *testing.T) {
+	repo := stdtest.New(t)
+	engine := repo.Archive(`{"format":1,"id":"waypointmu/tf-lib","kind":"library","version":"5.0.8","title":"tf",
+		"targets":[{"platform":"waypointmu-engine","versions":"*","sandbox":"none"}],
+		"provides":[{"id":"tf-lib","lang":"tf","module":"stdlib.tf","version":"5.0.8"}]}`, map[string]string{"stdlib.tf": "x\n"})
+	client := repo.Archive(`{"format":1,"id":"waypointmu/object-editor-client","kind":"library","version":"1.1.5","title":"editor",
+		"targets":[{"platform":"waypointmu-client","versions":"*","sandbox":"enforced"}],
+		"provides":[{"id":"editor","lang":"lua","module":"e.lua","version":"1.1.5"}]}`, map[string]string{"e.lua": "return 1\n"})
+	home := t.TempDir()
+	l := &Libs{Home: home, Repo: &Repository{Roots: []gmcpkg.Object{repo.Root}}}
+	if _, err := l.InstallSigned([][]byte{engine, client}); err != nil {
+		t.Fatal(err)
+	}
+	gone, err := l.Retire("object-editor-client", "tf-lib", "absent")
+	if err != nil || len(gone) != 2 {
+		t.Fatalf("%v %v", gone, err)
+	}
+	if idx, _ := gmcpkg.ReadShared(home); len(idx.Packages) != 0 {
+		t.Fatalf("%+v", idx)
+	}
+	for _, n := range []string{"object-editor-client", "tf-lib"} {
+		if _, err := os.Stat(filepath.Join(home, "pkgs", n)); !os.IsNotExist(err) {
+			t.Fatalf("%s is still there", n)
+		}
+	}
+}

@@ -385,12 +385,22 @@ func (l *Libs) saveLock(lf LockFile) error {
 	})
 }
 
-// Retire removes libraries that no longer exist: their folder under <Home>/pkgs and their libs.lock
-// entry in the index. It returns the ids it removed; an id the lock and the folder do not have is skipped.
-// (The package manager's own record of a library is separate: Manager.Uninstall.)
+func indexed(idx gmcpkg.SharedIndex, name string) bool {
+	return slices.ContainsFunc(idx.Packages, func(e gmcpkg.SharedEntry) bool { return e.ID == LibNamespace+name })
+}
+
+// Retire removes packages by name: their folder under <Home>/pkgs and their entries in the index (every
+// version, whatever program each is for). It is how a library that no longer exists goes, and what an
+// uninstaller runs. It returns the names it removed; a name the index and the folders do not have is
+// skipped. (An account's own record of a package, adopted from here, is dropped the next time it adopts;
+// the package manager's record of one it installed itself is separate: Manager.Uninstall.)
 func (l *Libs) Retire(ids ...string) ([]string, error) {
 	l.migrate()
 	lf, err := l.readLock()
+	if err != nil {
+		return nil, err
+	}
+	idx, err := gmcpkg.ReadShared(l.Home)
 	if err != nil {
 		return nil, err
 	}
@@ -403,7 +413,7 @@ func (l *Libs) Retire(ids ...string) ([]string, error) {
 		dir := filepath.Join(paths.PkgsDir(l.Home), id)
 		_, inLock := lf.Libs[id]
 		_, statErr := os.Lstat(dir)
-		if !inLock && statErr != nil {
+		if !inLock && statErr != nil && !indexed(idx, id) {
 			continue
 		}
 		if err := os.RemoveAll(dir); err != nil {
@@ -411,8 +421,8 @@ func (l *Libs) Retire(ids ...string) ([]string, error) {
 		}
 		if inLock {
 			delete(lf.Libs, id)
-			changed = true
 		}
+		changed = true // the index may name it too, whatever program it is for
 		gone = append(gone, id)
 	}
 	if changed {
