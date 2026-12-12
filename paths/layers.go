@@ -3,6 +3,7 @@
 package paths
 
 import (
+	"encoding/json"
 	"io/fs"
 	"os"
 	"path"
@@ -210,3 +211,80 @@ func (e Env) Rel(dir, rel string) string {
 }
 
 func parentOf(p string) string { return filepath.Dir(p) }
+
+// Check is what was found at one Candidate.
+type Check struct {
+	Candidate
+	Exists  bool
+	Valid   bool   // it holds the program's scripts, and they are this program's version
+	Version string // the version the folder says it is ("" when it does not say)
+	Why     string // why it was not taken, or a remark
+}
+
+// markers are files that say a folder holds the program's own scripts: wpmu's, or (releases from
+// before the signed library downloads) the TinyFugue library's.
+var markers = []string{"wpmu/startup.tf", "tf/stdlib.tf"}
+
+// FolderVersion is the version a program-scripts folder says it is: a VERSION file in it, else
+// "version" of an install.json in it. "" when it says nothing.
+func FolderVersion(dir string) string {
+	if b, err := os.ReadFile(filepath.Join(dir, "VERSION")); err == nil {
+		if v := strings.TrimSpace(string(b)); v != "" {
+			return v
+		}
+	}
+	if b, err := os.ReadFile(filepath.Join(dir, "install.json")); err == nil {
+		var r struct {
+			Version string `json:"version"`
+		}
+		if json.Unmarshal(b, &r) == nil {
+			return r.Version
+		}
+	}
+	return ""
+}
+
+// ProgramLib finds the program's own scripts for a program of the given version: the first
+// candidate that has them and is the right version. A folder that says nothing about its version
+// is accepted (an install made by another tool), and is marked so in Check.Why; a folder that
+// names another version is not, since scripts that do not match the program are the one thing
+// that must not be mixed. All of the places are returned with what was found, for a listing.
+func (e Env) ProgramLib(version string) (*Check, []Check) {
+	var all []Check
+	var won *Check
+	for _, c := range e.ProgramLibs() {
+		ck := Check{Candidate: c}
+		if !e.IsDir(c.Dir) {
+			ck.Why = "no such folder"
+			all = append(all, ck)
+			continue
+		}
+		ck.Exists = true
+		has := false
+		for _, m := range markers {
+			if e.Exists(e.Rel(c.Dir, m)) {
+				has = true
+				break
+			}
+		}
+		if !has {
+			ck.Why = "not the program's scripts (no wpmu/startup.tf)"
+			all = append(all, ck)
+			continue
+		}
+		ck.Version = FolderVersion(c.Dir)
+		switch {
+		case ck.Version != "" && version != "" && ck.Version != version:
+			ck.Why = "is version " + ck.Version + ", the program is " + version
+		case ck.Version == "":
+			ck.Valid, ck.Why = true, "does not say its version"
+		default:
+			ck.Valid = true
+		}
+		all = append(all, ck)
+		if ck.Valid && won == nil {
+			won = &all[len(all)-1]
+		}
+	}
+	return won, all
+}

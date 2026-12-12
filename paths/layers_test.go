@@ -5,7 +5,9 @@ package paths
 import (
 	"io/fs"
 	"os"
+	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -158,5 +160,58 @@ func TestSafeSystemFile(t *testing.T) {
 	trustedOwner = old + 12345
 	if err := SafeSystemFile(f); err == nil {
 		t.Error("a file not owned by root must not be run")
+	}
+}
+
+func mkLib(t *testing.T, dir, version string) {
+	t.Helper()
+	if err := os.MkdirAll(dir+"/wpmu", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(dir+"/wpmu/startup.tf", []byte(";"), 0o644)
+	if version != "" {
+		os.WriteFile(dir+"/VERSION", []byte(version+"\n"), 0o644)
+	}
+}
+
+func TestProgramLibVersionRule(t *testing.T) {
+	home := t.TempDir()
+	bin := t.TempDir() + "/bin"
+	os.MkdirAll(bin, 0o755)
+	e := envOf("linux", home, nil)
+	e.Exe = bin + "/wpmu"
+	beside := filepath.Join(filepath.Dir(bin), "lib", "wpmu")
+	user := home + "/.wpmu/lib/wpmu"
+
+	// nothing installed
+	if w, _ := e.ProgramLib("0.3.0"); w != nil {
+		t.Fatalf("found %+v", w)
+	}
+	// a folder for another version is skipped: mismatched scripts are never mixed
+	mkLib(t, beside, "0.2.0")
+	w, all := e.ProgramLib("0.3.0")
+	if w != nil || !strings.Contains(all[0].Why, "0.2.0") {
+		t.Fatalf("stale folder taken: %+v", all[0])
+	}
+	// the user's matching copy is used instead
+	mkLib(t, user, "0.3.0")
+	if w, _ := e.ProgramLib("0.3.0"); w == nil || w.Dir != user {
+		t.Fatalf("want the user's, got %+v", w)
+	}
+	// the folder beside the program wins once it matches
+	mkLib(t, beside, "0.3.0")
+	if w, _ := e.ProgramLib("0.3.0"); w == nil || w.Dir != beside {
+		t.Fatalf("want the one beside the program, got %+v", w)
+	}
+	// an install by another tool that records no version is accepted, and says so
+	os.Remove(beside + "/VERSION")
+	w, _ = e.ProgramLib("0.3.0")
+	if w == nil || w.Dir != beside || w.Why == "" {
+		t.Fatalf("an unversioned folder is accepted with a remark: %+v", w)
+	}
+	// install.json's version counts when there is no VERSION file
+	os.WriteFile(beside+"/install.json", []byte(`{"version":"0.9.9"}`), 0o644)
+	if w, _ := e.ProgramLib("0.3.0"); w == nil || w.Dir != user {
+		t.Fatalf("install.json's version must be checked: %+v", w)
 	}
 }
