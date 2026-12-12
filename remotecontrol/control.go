@@ -90,12 +90,17 @@ func ParseCommand(args string) (string, error) {
 
 // Question is what a client's confirmation asks before /remote switches the server on.
 func Question(verb string, port int) (title, text string) {
+	where := fmt.Sprintf("through 127.0.0.1:%d, if it holds the token", port)
+	who := "A program on this computer holding the token"
+	if port == 0 {
+		where, who = "through a socket only your own account can open", "A program of yours"
+	}
 	if verb == "act" {
 		return "Allow remote control: inspect and act?",
-			fmt.Sprintf("A program on this computer holding the token can read your worlds' text and screens, send lines to your games and operate this client, through 127.0.0.1:%d, until you quit or type /remote off.", port)
+			fmt.Sprintf("%s can read your worlds' text and screens, send lines to your games and operate this client, %s, until you quit or type /remote off.", who, where)
 	}
 	return "Allow remote inspection?",
-		fmt.Sprintf("A program on this computer holding the token can read your worlds' text, screens and traffic (passwords are removed), through 127.0.0.1:%d, until you quit or type /remote off.", port)
+		fmt.Sprintf("%s can read your worlds' text, screens and traffic (passwords are removed), %s, until you quit or type /remote off.", who, where)
 }
 
 // Describe is the state as /remote prints it.
@@ -104,7 +109,11 @@ func Describe(st State) []string {
 	case st.Error != "":
 		return []string{"% Remote control could not start: " + st.Error}
 	case !st.On:
-		return []string{fmt.Sprintf("%% Remote control is off (port %d). /remote inspect or /remote act turns it on until you quit.", st.Port),
+		where := fmt.Sprintf("port %d", st.Port)
+		if st.Port == 0 {
+			where = "a private socket"
+		}
+		return []string{fmt.Sprintf("%% Remote control is off (%s). /remote inspect or /remote act turns it on until you quit.", where),
 			"% To add it to Claude Code (once): " + st.Command}
 	}
 	mode := "inspect only"

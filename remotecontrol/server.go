@@ -8,9 +8,11 @@
 //   - It is off unless the program was started with --remote-inspect or --remote-act, or the
 //     player typed /remote and confirmed it (control.go). No setting, script call, package
 //     permission, game message or tool starts or widens it.
-//   - It listens on 127.0.0.1 only, on the given port or not at all.
-//   - Every request needs the bearer token (256 random bits, a 0600 file in a 0700 folder).
-//     A browser page (an Origin that is not this computer) and a foreign Host are refused.
+//   - It listens on a Unix socket private to the user (the default where sockets work), or on
+//     127.0.0.1 only, on the port given with --remote-port or not at all.
+//   - On a socket only the user's own processes can connect. On the port every request needs the
+//     bearer token (256 random bits, a 0600 file in a 0700 folder), and a browser page (an Origin
+//     that is not this computer) and a foreign Host are refused.
 //   - Acting needs --remote-act.
 //   - What goes out is redacted (scrub.go). There is no tool for a shell, for evaluating code or
 //     for files, and a line sent to a game is sent to the game, never run as a client command.
@@ -24,6 +26,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"net"
 	"net/http"
@@ -94,7 +97,16 @@ type Config struct {
 	Version     string
 	Dir         string // the client's data folder
 	DefaultPort int
-	Host        Host
+	// Socket is the path of a Unix socket for the server, in the user's own run folder. Where
+	// sockets work and no --remote-port was given, the server listens there and nowhere else: only
+	// this user's own processes can connect (the folder is 0700, the socket 0600, and every
+	// connection's user is checked), so two accounts on one machine cannot reach each other's
+	// client and no port is taken. Claude Code reaches it through `<program> --remote-bridge`.
+	// "" (or a --remote-port) is the loopback port as before.
+	Socket string
+	// Bridge is how Claude Code is told to start the bridge: the program and its argument.
+	Bridge string
+	Host   Host
 	// Changed is called, from any goroutine, after every request and when the state changes: the
 	// client redraws its marker from State.
 	Changed func()
@@ -131,6 +143,9 @@ type Server struct {
 
 	srv    *http.Server
 	detach func()
+	ln     net.Listener // the socket's listener, when it listens on one
+	socket string       // the socket's path, when it does
+	done   chan struct{}
 
 	mu       sync.Mutex
 	failed   string
@@ -160,6 +175,9 @@ func Start(cfg Config) *Server {
 		s.failed = err.Error()
 		s.write(Call{T: time.Now().UnixMilli(), Name: "start", Err: s.failed})
 		return s
+	}
+	if cfg.Socket != "" && cfg.Port == 0 && socketSupported {
+		return startSocket(s, fail)
 	}
 	tok, err := s.loadToken()
 	if err != nil {
@@ -201,6 +219,10 @@ func (s *Server) Close() {
 	}
 	if s.detach != nil {
 		s.detach()
+	}
+	if s.ln != nil {
+		_ = s.ln.Close()
+		_ = os.Remove(s.socket)
 	}
 	if s.srv != nil {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
@@ -268,6 +290,11 @@ func (s *Server) State() State {
 	st := State{Asked: true, On: s.failed == "" && !s.closed, Act: s.cfg.Act, Port: s.port, Error: s.failed,
 		Address: fmt.Sprintf("http://127.0.0.1:%d/mcp", s.port), TokenPath: s.tokenPath(), Requests: s.requests,
 		Calls: append([]Call{}, s.calls...)}
+	if s.usesSocket() {
+		st.Port, st.Address, st.TokenPath = 0, "unix:"+s.cfg.Socket, ""
+		st.Command = fmt.Sprintf(`claude mcp add --scope user %s -- %s`, s.cfg.App, s.cfg.Bridge)
+		return st
+	}
 	st.Command = fmt.Sprintf(`claude mcp add --scope user --transport http %s %s --header "Authorization: Bearer $(cat %s)"`,
 		s.cfg.App, st.Address, shellQuote(st.TokenPath))
 	return st
@@ -351,4 +378,76 @@ func (s *Server) guard(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// usesSocket says the server is, or would be, on the Unix socket.
+func (s *Server) usesSocket() bool {
+	return s.cfg.Socket != "" && s.cfg.Port == 0 && socketSupported
+}
+
+// startSocket serves MCP over the user's Unix socket: one session per connection, the connection
+// being the line-delimited JSON the stdio transport speaks, so the bridge is a plain byte copy.
+func startSocket(s *Server, fail func(error) *Server) *Server {
+	ln, err := listenSocket(s.cfg.Socket)
+	if err != nil {
+		if errors.Is(err, errAlreadyListening) {
+			return fail(fmt.Errorf("%w (%s)", err, s.cfg.Socket))
+		}
+		return fail(fmt.Errorf("the socket %s could not be made: %w", s.cfg.Socket, err))
+	}
+	s.ln, s.socket, s.done = ln, s.cfg.Socket, make(chan struct{})
+	server := s.build()
+	if hub := s.cfg.Host.DevTools(); hub != nil {
+		s.detach = hub.Attach(func(devtools.Msg) {})
+	}
+	go func() {
+		defer close(s.done)
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				ctx, cancel := context.WithCancel(context.Background())
+				defer cancel()
+				sess, err := server.Connect(ctx, &mcp.IOTransport{Reader: c, Writer: c}, nil)
+				if err != nil {
+					c.Close()
+					return
+				}
+				_ = sess.Wait()
+				c.Close()
+			}()
+		}
+	}()
+	s.write(Call{T: time.Now().UnixMilli(), Name: "start", OK: true})
+	return s
+}
+
+// Bridge copies a stdio MCP session (what Claude Code starts) to the socket of a running client,
+// and back, until either side ends. It is `<program> --remote-bridge`.
+func Bridge(socket string, in io.Reader, out io.Writer) error {
+	c, err := dialSocket(socket)
+	if err != nil {
+		return fmt.Errorf("no client is listening for remote control at %s (start it with --remote-inspect, or /remote inspect): %w", socket, err)
+	}
+	defer c.Close()
+	errc := make(chan error, 2)
+	go func() { _, err := io.Copy(c, in); errc <- err }()
+	go func() { _, err := io.Copy(out, c); errc <- err }()
+	return <-errc
+}
+
+// SocketPath is where a program's remote-control socket is: in the user's run folder (paths.RunDirFor),
+// named for the program.
+func SocketPath(runDir, app string) string { return filepath.Join(runDir, "remote-"+app+".sock") }
+
+// BridgeMain is `<program> --remote-bridge`, what Claude Code starts as its MCP server: it connects
+// standard input and output to the socket of the running program. It returns the exit status.
+func BridgeMain(socket string) int {
+	if err := Bridge(socket, os.Stdin, os.Stdout); err != nil && !errors.Is(err, io.EOF) {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	return 0
 }
