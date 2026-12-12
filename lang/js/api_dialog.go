@@ -137,6 +137,36 @@ func (r *Realm) dialogGate() (*Dialogs, error) {
 
 // ---- state ----
 
+// dialogRenames are the extension ids that changed, by old id: what was remembered under the old id
+// (the last folders, the recent files) belongs to the new one. The object editor was
+// waypointmu/object-editor until 1.1.5 (mpkg's shippedRenames).
+var dialogRenames = map[string]string{"waypointmu/object-editor": "waypointmu/object-editor-client"}
+
+// renamed moves what s remembers under an old id to its new one, keeping anything already
+// remembered under the new id. It reports whether anything moved.
+func (s *dialogState) renamed() bool {
+	moved := false
+	for old, id := range dialogRenames {
+		if r, ok := s.Recent[old]; ok {
+			if _, has := s.Recent[id]; !has {
+				s.Recent[id] = r
+			}
+			delete(s.Recent, old)
+			moved = true
+		}
+		for k, dir := range s.Dirs {
+			if key, ok := strings.CutPrefix(k, old+"|"); ok {
+				if _, has := s.Dirs[dialogKey(id, key)]; !has {
+					s.Dirs[dialogKey(id, key)] = dir
+				}
+				delete(s.Dirs, k)
+				moved = true
+			}
+		}
+	}
+	return moved
+}
+
 func (d *Dialogs) load() *dialogState { // d.mu held
 	if d.state != nil {
 		return d.state
@@ -151,6 +181,9 @@ func (d *Dialogs) load() *dialogState { // d.mu held
 				}
 				if s.Recent != nil {
 					d.state.Recent = s.Recent
+				}
+				if d.state.renamed() {
+					d.save()
 				}
 			}
 		}

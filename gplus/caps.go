@@ -34,7 +34,10 @@ type Caps struct {
 	// Features are the claimed feature sets; nil means BaseFeatures.
 	Features []string
 	// Widgets are the optional widgets drawn: "joystick", "radar", "lights", "viewscreen".
-	Widgets       []string
+	Widgets []string
+	// Anchored is a front end that places a drawing's children over the drawing's anchors (3.2.21)
+	// without being "graphical": a terminal that paints the art in sub-cell pixels.
+	Anchored      bool
 	ReducedMotion bool
 }
 

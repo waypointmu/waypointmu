@@ -284,7 +284,7 @@ func (b *builder) node(n gmcpplus.Node, ctx *layoutCtx, depth int) []*Node {
 		tg.value = used["value"]
 		// children anchored to a layer of the drawing are placed over it (3.2.21), in pixels only
 		for _, k := range kids {
-			if k.Anchor == "" || !slices.Contains(b.w.e.caps.Classes, "graphical") {
+			if k.Anchor == "" || !(b.w.e.caps.Anchored || slices.Contains(b.w.e.caps.Classes, "graphical")) {
 				b.w.code(pkg, "CHILDREN_DROPPED", n.W)
 				continue
 			}

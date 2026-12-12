@@ -18,6 +18,13 @@ type Packager interface {
 	Packages() *mpkg.Commands
 }
 
+// RepoBrowser is a Client with a window for Mudlet's package repository (the GUI): /mudletrepo typed with
+// nothing after it opens that window (it shows the world in front, if any), and with a subcommand it works as text, as in wpmu.
+// OpenMudletRepo reports whether it opened one.
+type RepoBrowser interface {
+	OpenMudletRepo(world string) bool
+}
+
 // Extensioner is a Client that can list and switch its extensions (/extensions).
 type Extensioner interface {
 	ExtensionsCommand(world, args string)
@@ -50,7 +57,11 @@ func (h *Host) attachPackages(in *gtfparser.Interp) {
 				in.Echo(mpkg.NotTyped)
 				return gtfparser.Int(0)
 			}
-			c.MudletRepo(h.commandWorld(), args)
+			world := h.commandWorld()
+			if b, ok := h.c.(RepoBrowser); ok && strings.TrimSpace(args) == "" && b.OpenMudletRepo(world) {
+				return gtfparser.Int(1)
+			}
+			c.MudletRepo(world, args)
 			return gtfparser.Int(1)
 		})
 	}

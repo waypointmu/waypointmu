@@ -35,6 +35,16 @@ func (m *Manager) InstallShipped(archive []byte, done Done) {
 		return
 	}
 	id, ver := p.Manifest.ID, p.Manifest.Version
+	// a package that took over from an earlier id retires it, once the new one is in place
+	inner := done
+	done = func(msg string, err error) {
+		if err == nil {
+			if said := m.retireRenamed(id); said != "" {
+				msg = strings.TrimSpace(msg + "\n" + said)
+			}
+		}
+		inner.call(msg, err)
+	}
 	seeded := m.readShipped()
 	if v, ok := seeded[id]; ok && gmcpkg.InRange(v, ">="+ver) {
 		done.call("", nil)
@@ -97,6 +107,68 @@ func (m *Manager) InstallShipped(archive []byte, done Done) {
 	})
 }
 
+// shippedRenames are the shipped packages that came under a new id, by the new id: the ids they
+// replace. The object editor was waypointmu/object-editor until 1.1.5, and is
+// waypointmu/object-editor-client from then on (the repository files waypointmu/object-editor as a
+// package for a world). A new id is a new package to the package manager, so without this an
+// earlier install keeps its copy, no longer one of the client's own (it is not in the shipped list),
+// beside the new one: two entries in the Package Manager and the Tools menu, both registering the
+// same screen and command.
+var shippedRenames = map[string][]string{
+	"waypointmu/object-editor-client": {"waypointmu/object-editor"},
+}
+
+// retireRenamed removes the copies of the packages id replaces: only a client-wide extension, which
+// is what the old id was (a package of that id for a world is another package and stays). What the
+// old copy stored moves to the new one when that has stored nothing of its own, and the old id's
+// record in shipped.json goes, so a later start does not take it for a removal by the user. It
+// returns what to tell the user, "" when nothing was retired. Call it on the loop.
+func (m *Manager) retireRenamed(id string) string {
+	var said []string
+	for _, old := range shippedRenames[id] {
+		g, r, err := m.stdNeed(old)
+		if err != nil || r.Kind != "extension" || !r.ClientWide {
+			continue
+		}
+		m.moveStored(g, old, id)
+		var rerr error
+		m.stdRemoveEverywhere(old, false, func(_ string, e error) { rerr = e })
+		if rerr != nil {
+			m.logf("", "%% %s could not be removed (it was replaced by %s): %v", old, id, rerr)
+			continue
+		}
+		s := m.readShipped()
+		delete(s, old)
+		m.saveShipped(s)
+		said = append(said, "% "+old+" was replaced by "+id+" and is removed.")
+	}
+	return strings.Join(said, "\n")
+}
+
+// moveStored copies what a package stored under its old id (its storage file) to the new id's
+// folder, unless the new one has stored something already.
+func (m *Manager) moveStored(g *gmcpkg.Manager, from, to string) {
+	a, err := g.Storage("", from)
+	if err != nil {
+		return
+	}
+	b, err := g.Storage("", to)
+	if err != nil {
+		return
+	}
+	const name = "storage.json"
+	if _, err := os.Stat(filepath.Join(b.Dir, name)); err == nil {
+		return
+	}
+	data, err := os.ReadFile(filepath.Join(a.Dir, name))
+	if err != nil {
+		return
+	}
+	if os.MkdirAll(b.Dir, 0o700) == nil {
+		_ = os.WriteFile(filepath.Join(b.Dir, name), data, 0o600)
+	}
+}
+
 // grantShipped allows every permission a shipped package declares, in every world.
 func (m *Manager) grantShipped(id string, perms []gmcpkg.Permission) {
 	g, err := m.Std()
@@ -140,6 +212,10 @@ func (m *Manager) readShipped() map[string]string {
 func (m *Manager) writeShipped(id, ver string) {
 	s := m.readShipped()
 	s[id] = ver
+	m.saveShipped(s)
+}
+
+func (m *Manager) saveShipped(s map[string]string) {
 	if b, err := json.MarshalIndent(s, "", " "); err == nil {
 		_ = os.WriteFile(filepath.Join(m.o.DataDir, shippedFile), b, 0o644)
 	}
