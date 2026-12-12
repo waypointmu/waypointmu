@@ -6,7 +6,7 @@ require (
 	github.com/coder/websocket v1.8.15
 	github.com/klauspost/compress v1.20.5
 	github.com/modelcontextprotocol/go-sdk v1.9.0
-	github.com/waypointmu/gmcpkg v0.1.0-beta1.0.20261209204738-5911aab87924
+	github.com/waypointmu/gmcpkg v0.1.0-beta1.0.20261212034310-856bf311de97
 	github.com/waypointmu/go-pcre v0.1.0
 	github.com/waypointmu/gopher-lua v1.1.3-0.20261205141719-200c4347cf5c
 	github.com/waypointmu/gtfparser v0.0.22
