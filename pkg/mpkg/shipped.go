@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/waypointmu/gmcpkg"
+	"github.com/waypointmu/waypointmu/pkg"
 )
 
 // shippedFile records, per package, the newest version InstallShipped has put in this data folder,
@@ -105,6 +106,69 @@ func (m *Manager) InstallShipped(archive []byte, done Done) {
 		}
 		done.call("% "+id+" "+ver+" came with the client and is installed.", nil)
 	})
+}
+
+// AdoptShared brings the packages installed in the shared folders (the administrator's, the distribution's, and
+// the data folder's own: what an installer put there) that are for this client into the account: they are read
+// where they are, nothing is copied, and a package for another program (the desktop client's, say) is not this
+// client's and is passed over. What is part of the product (signed by the built-in root) is run as the client's
+// own, like a shipped package: its permissions are granted once, and a client-level extension runs client-wide.
+// The account can still switch it off. Call it on the loop; done is called on it, with an empty message when there
+// was nothing to do.
+func (m *Manager) AdoptShared(done Done) {
+	if !m.hasSharedIndex() {
+		done.call("", nil)
+		return
+	}
+	run(m, func(ctx context.Context) ([]gmcpkg.Installed, error) {
+		g, err := m.Std()
+		if err != nil {
+			return nil, err
+		}
+		return g.AdoptShared(ctx)
+	}, func(got []gmcpkg.Installed, err error) {
+		if err != nil {
+			done.call("", fmt.Errorf("the packages installed for everyone: %w", err))
+			return
+		}
+		if len(got) == 0 {
+			done.call("", nil)
+			return
+		}
+		g, gerr := m.Std()
+		var said []string
+		for _, r := range got {
+			if pkg.LibraryRecord(r) {
+				// a library the engine boots with: listed from the index like any other, never run as a package
+				_ = m.stdSetOption(r.ID, pkg.LibOption, true)
+				continue
+			}
+			if m.officialRecord(r) {
+				m.grantShipped(r.ID, r.Permissions)
+				if gerr == nil {
+					if l, err := g.Load("", r.ID); err == nil {
+						m.shippedClientWide(r.ID, l.Manifest)
+					}
+				}
+			}
+			if said2 := m.retireRenamed(r.ID); said2 != "" {
+				said = append(said, said2)
+			}
+			said = append(said, "% "+r.ID+" "+r.Version+" is installed for everyone and is on.")
+		}
+		m.stdChanged()
+		done.call(strings.Join(said, "\n"), nil)
+	})
+}
+
+// hasSharedIndex says whether any shared folder has anything installed.
+func (m *Manager) hasSharedIndex() bool {
+	for _, l := range pkg.SharedLayers(m.o.DataDir) {
+		if l.Stamp() != "" {
+			return true
+		}
+	}
+	return false
 }
 
 // shippedRenames are the shipped packages that came under a new id, by the new id: the ids they

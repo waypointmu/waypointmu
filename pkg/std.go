@@ -17,6 +17,7 @@ import (
 	"strings"
 
 	"github.com/waypointmu/gmcpkg"
+	"github.com/waypointmu/waypointmu/paths"
 	"github.com/waypointmu/waypointmu/pkg/stdlib"
 )
 
@@ -163,5 +164,25 @@ func StdConfig(home string, roots []gmcpkg.Object) gmcpkg.Config {
 		Capabilities: map[string]string{"protocol:gmcp-plus": "1"},
 		Layers:       map[string]string{"mudlet": stdMudletVersion},
 		Permissions:  stdPermissions(),
+		Shared:       SharedLayers(home),
 	}
+}
+
+// SharedLayers are the folders of installed packages this account reads in place (gmcpkg's shared
+// layers): its own data folder, where an installer for one person puts them, then the
+// administrator's and the distribution's, the last two only where root owns the index and
+// nobody else can write it (what runs from there runs for every user). Each holds packages.json and pkgs/.
+func SharedLayers(home string) []gmcpkg.SharedLayer {
+	out := []gmcpkg.SharedLayer{{Name: paths.LayerUser, Dir: home}}
+	for _, p := range paths.System().SystemShares() {
+		if p.Dir == "" || p.Dir == home {
+			continue
+		}
+		index := filepath.Join(p.Dir, gmcpkg.SharedIndexFile)
+		if _, err := os.Stat(index); err != nil || paths.SafeSystemFile(index) != nil {
+			continue
+		}
+		out = append(out, gmcpkg.SharedLayer{Name: p.Layer, Dir: p.Dir})
+	}
+	return out
 }

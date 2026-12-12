@@ -23,9 +23,7 @@ func TestLibrariesMoveToPkgs(t *testing.T) {
 		t.Fatal(err)
 	}
 	l := &Libs{Home: home}
-	if err := l.saveLock(LockFile{Schema: 1, Libs: map[string]LockEntry{"tf-lib": {Version: "5.0.8", Dir: old}}}); err != nil {
-		t.Fatal(err)
-	}
+	legacyLock(t, home, LockFile{Schema: 1, Libs: map[string]LockEntry{"tf-lib": {Version: "5.0.8", Dir: old}}})
 	lf, err := l.Lock()
 	if err != nil {
 		t.Fatal(err)
@@ -61,9 +59,7 @@ func TestLibrariesMoveFromLibToPkgs(t *testing.T) {
 	os.WriteFile(filepath.Join(old, "stdlib.tf"), []byte("lib"), 0o644)
 	os.WriteFile(filepath.Join(override, "bind.tf"), []byte("mine"), 0o644)
 	l := &Libs{Home: home}
-	if err := l.saveLock(LockFile{Schema: 1, Libs: map[string]LockEntry{"tf-lib": {Version: "5.0.8", Dir: old}}}); err != nil {
-		t.Fatal(err)
-	}
+	legacyLock(t, home, LockFile{Schema: 1, Libs: map[string]LockEntry{"tf-lib": {Version: "5.0.8", Dir: old}}})
 	lf, err := l.Lock()
 	if err != nil {
 		t.Fatal(err)

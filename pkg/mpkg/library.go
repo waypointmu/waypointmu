@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/waypointmu/waypointmu/ledger"
+	"github.com/waypointmu/waypointmu/paths"
 	"github.com/waypointmu/waypointmu/pkg"
 )
 
@@ -25,7 +26,7 @@ import (
 // <data>/packages/library.json. Worlds do not own packages any more; they hold activations
 // (store.go, index.json schema 2) that point at a library version. A linked package is a library
 // version whose files stay in the user's folder. Libraries installed by pkg.Libs (~/.wpmu/libs,
-// libs.lock) stay where they are and are shown as entries of kind "lib" without moving bytes.
+// packages.json) stay where they are and are shown as entries of kind "lib" without moving bytes.
 //
 // library.json is written by both clients: every change is a read-modify-write under the ledger's
 // file lock (ledger.LockFile), so one client never overwrites the other's change.
@@ -43,7 +44,7 @@ const (
 	ScopeGlobal = "global" // one client-level context (for Mudlet packages: 1.6, D5)
 )
 
-// KindLib is a library installed by pkg.Libs (libs.lock), shown in the library by path.
+// KindLib is a library installed by pkg.Libs (packages.json), shown in the library by path.
 const KindLib = "lib"
 
 // KindExtension is a client extension's development folder (today's /extensions dev).
@@ -113,7 +114,7 @@ type LibEntry struct {
 	GlobalApproved time.Time `json:"global_approved,omitempty"`
 	// AutoAdd adds it to matching worlds (25 1.1a, D2).
 	AutoAdd *AutoAddRule `json:"auto_add,omitempty"`
-	// Path is set for KindLib entries (libs.lock), which are not copied into the library.
+	// Path is set for KindLib entries (packages.json), which are not copied into the library.
 	Path string `json:"path,omitempty"`
 	// ReplacedBy is the package of the standard that took over from this one, installed in a
 	// retired format: the entry and its files stay, and are not listed.
@@ -227,7 +228,7 @@ func (l *Library) mutate(fn func(f *libraryFile) error) error {
 	return nil
 }
 
-// Entry returns a copy of an entry (libs.lock libraries included).
+// Entry returns a copy of an entry (packages.json libraries included).
 func (l *Library) Entry(id string) (LibEntry, bool) {
 	l.load()
 	if e := l.f.find(id); e != nil {
@@ -241,7 +242,7 @@ func (l *Library) Entry(id string) (LibEntry, bool) {
 	return LibEntry{}, false
 }
 
-// Entries lists the library: installed packages, then libraries from libs.lock.
+// Entries lists the library: installed packages, then libraries from packages.json.
 func (l *Library) Entries() []LibEntry {
 	l.load()
 	var out []LibEntry
@@ -258,9 +259,9 @@ func (l *Library) Entries() []LibEntry {
 	return out
 }
 
-// libsEntries are the libraries pkg.Libs installed (libs.lock), listed where they are (25 1.5).
+// libsEntries are the libraries pkg.Libs installed (packages.json), listed where they are (25 1.5).
 func (l *Library) libsEntries() []LibEntry {
-	lf, err := (&pkg.Libs{Home: l.dataDir}).Lock()
+	lf, err := (&pkg.Libs{Home: l.dataDir, Layers: paths.System().SystemShares()}).Merged()
 	if err != nil {
 		return nil
 	}
@@ -537,7 +538,7 @@ func (l *Library) Update(id string, fn func(e *LibEntry) error) error {
 }
 
 // Verify checks a version's files against the tree hash recorded at install (linked versions
-// and libs.lock libraries are not checked: the user edits the one, pkg.Libs checks the other).
+// and packages.json libraries are not checked: the user edits the one, pkg.Libs checks the other).
 func (l *Library) Verify(id, key string) error {
 	e, ok := l.Entry(id)
 	if !ok {

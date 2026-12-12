@@ -87,7 +87,7 @@ func (e Env) SystemShares() []Place {
 	}
 }
 
-// PkgHome is a layer's folder holding pkgs/, lib/ and libs.lock: the user's data folder, then
+// PkgHome is a layer's folder holding pkgs/, lib/ and packages.json: the user's data folder, then
 // each system share. Highest priority first, which also breaks a tie between equal versions.
 func (e Env) PkgHomes() []Place {
 	return append([]Place{{LayerUser, DataDirFor(e)}}, e.SystemShares()...)

@@ -316,7 +316,8 @@ func (m *Manager) Official(l gmcpkg.Loaded) bool {
 }
 
 func (m *Manager) officialRecord(r gmcpkg.Installed) bool {
-	return strings.HasPrefix(r.ID, reservedNamespace) && r.Path == gmcpkg.Sole && slices.Contains(m.o.Std.Shipped, r.ID)
+	// what an installer put in a shared folder is part of the product as much as what the client carries
+	return strings.HasPrefix(r.ID, reservedNamespace) && r.Path == gmcpkg.Sole && (r.Shared != "" || slices.Contains(m.o.Std.Shipped, r.ID))
 }
 
 // lastRunFile, beside a package's storage, keeps the version that ran last.

@@ -36,6 +36,10 @@ const KindStd = "mudcpk"
 // OriginStdRepo is the origin of a package installed from one of the standard's repositories.
 const OriginStdRepo = "repository"
 
+// OriginShared is the origin of a package installed for everyone (or by an installer for one person) in
+// a shared folder, and read there in place.
+const OriginShared = "shared"
+
 // StdOptions configure the standard's packages.
 type StdOptions struct {
 	HTTP gmcpkg.HTTPOptions
@@ -53,6 +57,15 @@ type StdOptions struct {
 }
 
 func (m *Manager) stdDir() string { return pkg.StdDir(m.o.DataDir) }
+
+// sharedStamp summarises the shared folders' indexes: it changes when an administrator installs something.
+func (m *Manager) sharedStamp() string {
+	var parts []string
+	for _, l := range pkg.SharedLayers(m.o.DataDir) {
+		parts = append(parts, l.Name+"="+l.Stamp())
+	}
+	return strings.Join(parts, ";")
+}
 
 func (m *Manager) stdConfig() (gmcpkg.Config, error) {
 	repo, err := pkg.ConfiguredRepository(m.o.DataDir)
@@ -97,6 +110,7 @@ type stdState struct {
 	read    bool
 	mod     time.Time
 	size    int64
+	layers  string // the stamps of the shared layers' indexes the records were read with
 	records []gmcpkg.Installed
 	gen     uint64 // of the records: what is cached from them is good while it holds
 }
@@ -143,7 +157,8 @@ func (m *Manager) stdRecords() []gmcpkg.Installed {
 		m.std.read, m.std.records = false, nil
 		return nil
 	}
-	if m.std.read && st.ModTime().Equal(m.std.mod) && st.Size() == m.std.size {
+	layers := m.sharedStamp()
+	if m.std.read && st.ModTime().Equal(m.std.mod) && st.Size() == m.std.size && layers == m.std.layers {
 		return m.std.records
 	}
 	g, err := m.stdOpenLocked()
@@ -154,10 +169,10 @@ func (m *Manager) stdRecords() []gmcpkg.Installed {
 	if err != nil {
 		return m.std.records // keep the last good copy; the operations report the damage
 	}
-	// the libraries the clients boot with are listed from libs.lock (pkg.Libs)
+	// the libraries the clients boot with are listed from packages.json (pkg.Libs)
 	// and so are what Migrate copied from the earlier library, which still lists those itself
 	list = slices.DeleteFunc(list, func(r gmcpkg.Installed) bool { return stdOption[bool](r, pkg.LibOption) || r.Foreign != nil })
-	m.std.read, m.std.mod, m.std.size, m.std.records = true, st.ModTime(), st.Size(), list
+	m.std.read, m.std.mod, m.std.size, m.std.layers, m.std.records = true, st.ModTime(), st.Size(), layers, list
 	m.std.gen++
 	return list
 }
@@ -260,6 +275,9 @@ func (m *Manager) stdFiles(r gmcpkg.Installed) string {
 	if r.Linked != "" {
 		return r.Linked
 	}
+	if r.Shared != "" {
+		return gmcpkg.SharedFilesDir(pkg.SharedLayers(m.o.DataDir), r)
+	}
 	return filepath.Join(m.stdDir(), filepath.FromSlash(r.Dir), "files")
 }
 
@@ -275,6 +293,8 @@ func stdOrigin(r gmcpkg.Installed) (origin, source string) {
 		return OriginFile, from
 	case strings.HasPrefix(r.Origin, "game:"):
 		return OriginGame, r.Source
+	case r.Shared != "":
+		return OriginShared, r.Shared
 	}
 	return OriginStdRepo, r.Source
 }

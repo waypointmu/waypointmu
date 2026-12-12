@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -24,8 +23,9 @@ import (
 
 // Libraries live outside the binaries (ruling R6): files installed next to the binary
 // (Bundled directories) or fetched as .mudcpk releases from the configured repository
-// (std.go), checked and kept in the standard's store, copied to <Home>/lib/<id>/<version>/
-// and recorded in <Home>/libs.lock. The clients use that copy (they add a local.tf beside
+// (std.go), checked and kept in the standard's store, copied to <Home>/pkgs/<name>/<version>/
+// and recorded in <Home>/packages.json, the index of what is installed in that home and what
+// each package is for (gmcpkg's shared layers, shared.go there). The clients use that copy (they add a local.tf beside
 // tf-lib, which the store must not hold). A copy an earlier client installed there stays in
 // the lock and in use until a newer one replaces it. This type does file and network I/O: call it off the engine loop (a worker or the
 // client's start-up path).
@@ -77,7 +77,9 @@ type Libs struct {
 	readOnly bool // a layer opened for reading: no migrating, no writing
 }
 
-// LockFile is <Home>/libs.lock.
+// LockFile is the libraries of <Home>/packages.json that the engine uses (the entries that are for
+// the engine's platform), by name. It is a view: the index is the file, and holds more (the
+// packages that are for one client only, the manifests, every version).
 type LockFile struct {
 	Schema int                  `json:"schema"`
 	Libs   map[string]LockEntry `json:"libs"`
@@ -143,7 +145,70 @@ var ErrNotFound = errors.New("pkg: library not found in the repository")
 // ErrNoRepository means no library repository is configured.
 var ErrNoRepository = errors.New("no library repository is configured (" + RepositoryFile + " in the data folder, or $WPMU_REPOSITORY)")
 
-func (l *Libs) lockPath() string { return filepath.Join(l.Home, "libs.lock") }
+// lockPath is the index.
+func (l *Libs) lockPath() string { return filepath.Join(l.Home, gmcpkg.SharedIndexFile) }
+
+// legacyLockPath is where earlier versions kept the record of the libraries.
+func (l *Libs) legacyLockPath() string { return filepath.Join(l.Home, "libs.lock") }
+
+// libEntry says whether an index entry is a library the engine uses: one of ours, for the engine's
+// platform (or for every platform). What is for the desktop client alone is not the engine's.
+func libEntry(e gmcpkg.SharedEntry) bool {
+	return strings.HasPrefix(e.ID, LibNamespace) && e.For(gmcpkg.EnginePlatform) && libKind(e.Kind)
+}
+
+// libKind: a library, or the help (a document pack the clients keep with their libraries). An entry from
+// libs.lock has no kind.
+func libKind(kind string) bool { return kind == "" || kind == "library" || kind == "doc" }
+
+// LibraryRecord says whether a record of the standard is one of the libraries the engine boots with
+// (they are listed from the index, not as packages).
+func LibraryRecord(r gmcpkg.Installed) bool {
+	if !strings.HasPrefix(r.ID, LibNamespace) || !libKind(r.Kind) {
+		return false
+	}
+	if len(r.Targets) == 0 {
+		return true
+	}
+	return slices.ContainsFunc(r.Targets, func(t gmcpkg.Target) bool { return t.Platform == gmcpkg.EnginePlatform || t.Platform == "any" })
+}
+
+func lockOf(home string, e gmcpkg.SharedEntry) LockEntry {
+	dir := e.Dir
+	if !filepath.IsAbs(dir) {
+		dir = filepath.Join(home, filepath.FromSlash(dir))
+	}
+	out := LockEntry{Version: e.Version, SHA256: e.ArchiveSHA, Dir: dir}
+	if e.Source != nil {
+		out.Source = SourceRef{Repo: e.Source.Repo, Commit: e.Source.Commit}
+	}
+	if t, err := time.Parse(time.RFC3339, e.InstalledAt); err == nil {
+		out.Installed = t
+	}
+	for _, f := range e.Files {
+		out.Files = append(out.Files, LockedFile{Path: f.Path, Size: f.Size, ModTime: f.ModTime, SHA256: f.SHA256})
+	}
+	return out
+}
+
+// legacyEntry is the index entry for a library an earlier version recorded in libs.lock: it has no
+// manifest (it was installed before the index held them), so it is the engine's own and no other
+// program adopts it.
+func legacyEntry(home, name string, e LockEntry) gmcpkg.SharedEntry {
+	dir := e.Dir
+	if rel, err := filepath.Rel(home, dir); err == nil && !strings.HasPrefix(rel, "..") {
+		dir = filepath.ToSlash(rel)
+	}
+	out := gmcpkg.SharedEntry{ID: LibNamespace + name, Version: e.Version, Dir: dir, ArchiveSHA: e.SHA256,
+		InstalledAt: e.Installed.UTC().Format(time.RFC3339)}
+	if e.Source != (SourceRef{}) {
+		out.Source = &gmcpkg.SharedFrom{Repo: e.Source.Repo, Commit: e.Source.Commit}
+	}
+	for _, f := range e.Files {
+		out.Files = append(out.Files, gmcpkg.SharedFile{Path: f.Path, Size: f.Size, ModTime: f.ModTime, SHA256: f.SHA256})
+	}
+	return out
+}
 
 // migrate moves libraries to <Home>/pkgs/<id>/<version> from where earlier versions kept them:
 // <Home>/libs, and <Home>/lib (which is now for a person's own override files, and for the
@@ -177,8 +242,8 @@ func (l *Libs) migrate() {
 		}
 		_ = os.Remove(old)
 	}
-	lf, err := l.readLock()
-	if err != nil {
+	lf, ok := l.readLegacy()
+	if !ok {
 		return
 	}
 	prev := filepath.Join(l.Home, "lib")
@@ -190,22 +255,74 @@ func (l *Libs) migrate() {
 		move(filepath.Clean(e.Dir), filepath.Join(cur, rel))
 		_ = os.Remove(filepath.Dir(e.Dir)) // lib/<id>, only when empty: it is for overrides now
 	}
-	if len(moved) == 0 {
-		return
-	}
 	for id, e := range lf.Libs {
 		if to, ok := moved[filepath.Clean(e.Dir)]; ok {
 			e.Dir = to
 			lf.Libs[id] = e
 		}
 	}
-	_ = l.saveLock(lf)
+	// the record moves to the index: libs.lock is read once more, never again
+	err := gmcpkg.UpdateShared(l.Home, func(idx *gmcpkg.SharedIndex) error {
+		for name, e := range lf.Libs {
+			if slices.ContainsFunc(idx.Packages, func(x gmcpkg.SharedEntry) bool { return x.ID == LibNamespace+name && x.Version == e.Version }) {
+				continue
+			}
+			idx.Packages = append(idx.Packages, legacyEntry(l.Home, name, e))
+		}
+		return nil
+	})
+	if err == nil {
+		_ = os.Rename(l.legacyLockPath(), l.legacyLockPath()+".migrated")
+	}
 }
 
-// Lock reads libs.lock (empty if absent), moving libraries from their old folder first.
+// readLegacy reads the libs.lock an earlier version wrote.
+func (l *Libs) readLegacy() (LockFile, bool) {
+	lf := LockFile{Schema: 1, Libs: map[string]LockEntry{}}
+	b, err := os.ReadFile(l.legacyLockPath())
+	if err != nil || json.Unmarshal(b, &lf) != nil {
+		return lf, false
+	}
+	if lf.Libs == nil {
+		lf.Libs = map[string]LockEntry{}
+	}
+	return lf, true
+}
+
+// Lock reads the libraries of the index (empty if absent), moving libraries from their old folder first.
 func (l *Libs) Lock() (LockFile, error) {
 	l.migrate()
 	return l.readLock()
+}
+
+// Merged is the libraries of Home and of every layer, one entry per name: the newest version, Home's
+// on a tie then the layers in order. It is what is installed and usable by this account, wherever it is.
+func (l *Libs) Merged() (LockFile, error) {
+	out, err := l.Lock()
+	if err != nil {
+		return out, err
+	}
+	for _, ly := range l.layers() {
+		lf, err := ly.Lock()
+		if err != nil {
+			continue
+		}
+		for name, e := range lf.Libs {
+			if st, err := os.Stat(e.Dir); err != nil || !st.IsDir() {
+				continue
+			}
+			cur, ok := out.Libs[name]
+			if ok {
+				a, aerr := ParseVersion(e.Version)
+				b, berr := ParseVersion(cur.Version)
+				if aerr == nil && berr == nil && a.Compare(b) <= 0 {
+					continue
+				}
+			}
+			out.Libs[name] = e
+		}
+	}
+	return out, nil
 }
 
 // layers are the read-only copies of Libs for each extra home.
@@ -223,39 +340,53 @@ func (l *Libs) layerName(i int) string { return l.Layers[i].Layer }
 
 func (l *Libs) readLock() (LockFile, error) {
 	lf := LockFile{Schema: 1, Libs: map[string]LockEntry{}}
-	b, err := os.ReadFile(l.lockPath())
-	if errors.Is(err, fs.ErrNotExist) {
+	if _, err := os.Stat(l.lockPath()); errors.Is(err, fs.ErrNotExist) {
+		// a home nobody migrated (a read-only one, the administrator's): its libs.lock still says what is there
+		if old, ok := l.readLegacy(); ok {
+			return old, nil
+		}
 		return lf, nil
 	}
+	idx, err := gmcpkg.ReadShared(l.Home)
 	if err != nil {
-		return lf, err
-	}
-	if err := json.Unmarshal(b, &lf); err != nil {
 		return lf, fmt.Errorf("pkg: %s: %w", l.lockPath(), err)
 	}
-	if lf.Libs == nil {
-		lf.Libs = map[string]LockEntry{}
+	for _, e := range idx.Packages {
+		if !libEntry(e) {
+			continue
+		}
+		name := strings.TrimPrefix(e.ID, LibNamespace)
+		if cur, ok := lf.Libs[name]; ok {
+			a, aerr := ParseVersion(e.Version)
+			b, berr := ParseVersion(cur.Version)
+			if aerr == nil && berr == nil && a.Compare(b) <= 0 {
+				continue // the newest version of a library is the one in use
+			}
+		}
+		lf.Libs[name] = lockOf(l.Home, e)
 	}
 	return lf, nil
 }
 
+// saveLock records the lock's entries in the index: what is there is updated (the files as they were
+// last checked), what is missing is added. It never removes: Retire does.
 func (l *Libs) saveLock(lf LockFile) error {
-	b, err := json.MarshalIndent(lf, "", "  ")
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(l.Home, 0o755); err != nil {
-		return err
-	}
-	tmp := l.lockPath() + ".tmp"
-	if err := os.WriteFile(tmp, append(b, '\n'), 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, l.lockPath())
+	return gmcpkg.UpdateShared(l.Home, func(idx *gmcpkg.SharedIndex) error {
+		for name, e := range lf.Libs {
+			i := slices.IndexFunc(idx.Packages, func(x gmcpkg.SharedEntry) bool { return x.ID == LibNamespace+name && x.Version == e.Version })
+			if i < 0 {
+				idx.Packages = append(idx.Packages, legacyEntry(l.Home, name, e))
+				continue
+			}
+			x := &idx.Packages[i]
+			x.Files = legacyEntry(l.Home, name, e).Files
+		}
+		return nil
+	})
 }
 
 // Retire removes libraries that no longer exist: their folder under <Home>/pkgs and their libs.lock
-// entry. It returns the ids it removed; an id the lock and the folder do not have is skipped.
+// entry in the index. It returns the ids it removed; an id the lock and the folder do not have is skipped.
 // (The package manager's own record of a library is separate: Manager.Uninstall.)
 func (l *Libs) Retire(ids ...string) ([]string, error) {
 	l.migrate()
@@ -285,7 +416,13 @@ func (l *Libs) Retire(ids ...string) ([]string, error) {
 		gone = append(gone, id)
 	}
 	if changed {
-		if err := l.saveLock(lf); err != nil {
+		err := gmcpkg.UpdateShared(l.Home, func(idx *gmcpkg.SharedIndex) error {
+			idx.Packages = slices.DeleteFunc(idx.Packages, func(e gmcpkg.SharedEntry) bool {
+				return strings.HasPrefix(e.ID, LibNamespace) && slices.Contains(gone, strings.TrimPrefix(e.ID, LibNamespace))
+			})
+			return nil
+		})
+		if err != nil {
 			return gone, err
 		}
 	}
@@ -544,8 +681,8 @@ func (l *Libs) Install(ctx context.Context, m Missing) (Found, error) {
 	return found, nil
 }
 
-// recordLibrary marks an installed release as a library, copies its files to <Home>/lib/<name>/<version>
-// and returns the lock entry for it.
+// recordLibrary marks an installed release as a library, puts its files in <Home>/pkgs/<name>/<version>
+// with an entry in the index (its signed manifest, what it is for), and returns the lock entry for it.
 func (l *Libs) recordLibrary(g *gmcpkg.Manager, id string) (string, LockEntry, error) {
 	if err := g.SetOption("", id, LibOption, json.RawMessage("true")); err != nil {
 		return "", LockEntry{}, err
@@ -558,16 +695,67 @@ func (l *Libs) recordLibrary(g *gmcpkg.Manager, id string) (string, LockEntry, e
 	if !loaded.RunsCode {
 		return "", LockEntry{}, fmt.Errorf("%s may not run: %s", name, loaded.Why)
 	}
-	dir := filepath.Join(paths.PkgsDir(l.Home), name, loaded.Record.Version)
-	files, err := copyLibrary(loaded, dir)
+	entry, err := g.PublishInstalled(l.Home, name, "", id)
 	if err != nil {
 		return "", LockEntry{}, fmt.Errorf("%s: %w", name, err)
 	}
-	e := LockEntry{Version: loaded.Record.Version, SHA256: loaded.Record.Archive, Dir: dir, Installed: time.Now().UTC(), Files: files}
-	if o := loaded.Manifest.Origin; o != nil {
-		e.Source = SourceRef{Repo: o.Repo, Commit: o.Commit}
+	return name, lockOf(l.Home, entry), nil
+}
+
+// InstallSigned installs the signed releases it is given into this home for everyone who reads it,
+// whatever platform each is for: the index records that, and each program uses only what names it.
+// It needs no network and no store of its own: the signature must chain to the built-in root, and
+// the files are checked against the manifest as they are written. It is what an installer runs
+// (wpmu --install-libs). A release that is already there is left alone. It returns what it put in,
+// as "name version".
+func (l *Libs) InstallSigned(archives [][]byte) ([]string, error) {
+	l.migrate()
+	repo := Repository{}
+	if l.Repo != nil {
+		repo = *l.Repo
+	} else {
+		var err error
+		if repo, err = ConfiguredRepository(l.Home); err != nil && !errors.Is(err, ErrNoRepository) {
+			return nil, err
+		}
 	}
-	return name, e, nil
+	scratch, err := os.MkdirTemp("", "install-libs-")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(scratch)
+	g, err := gmcpkg.OpenManager(StdConfig(scratch, repo.Roots))
+	if err != nil {
+		return nil, err
+	}
+	idx, err := gmcpkg.ReadShared(l.Home)
+	if err != nil {
+		return nil, err
+	}
+	var done []string
+	for _, b := range archives {
+		p, err := gmcpkg.Open(b)
+		if err != nil {
+			continue // not a package: nothing to say about it
+		}
+		id, ver := p.Manifest.ID, p.Manifest.Version
+		if !strings.HasPrefix(id, LibNamespace) {
+			continue
+		}
+		name := strings.TrimPrefix(id, LibNamespace)
+		if i := slices.IndexFunc(idx.Packages, func(e gmcpkg.SharedEntry) bool {
+			return e.ID == id && e.Version == ver && e.ArchiveSHA == gmcpkg.Hash(b) && len(e.Manifest) > 0
+		}); i >= 0 {
+			if st, err := os.Stat(lockOf(l.Home, idx.Packages[i]).Dir); err == nil && st.IsDir() {
+				continue
+			}
+		}
+		if _, err := g.PublishShared(l.Home, name, b); err != nil {
+			return done, fmt.Errorf("%s %s: %w", name, ver, err)
+		}
+		done = append(done, name+" "+ver)
+	}
+	return done, nil
 }
 
 // InstallShipped installs library releases that came with the program (signed .mudcpk archives),
@@ -652,56 +840,6 @@ func (l *Libs) layerHasAtLeast(name, ver string) bool {
 		}
 	}
 	return false
-}
-
-// copyLibrary writes a verified release's files into dir, replacing what was there, and says
-// what it wrote.
-func copyLibrary(loaded gmcpkg.Loaded, dir string) ([]LockedFile, error) {
-	if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
-		return nil, err
-	}
-	tmp, err := os.MkdirTemp(filepath.Dir(dir), ".new-")
-	if err != nil {
-		return nil, err
-	}
-	defer os.RemoveAll(tmp)
-	for _, f := range loaded.Manifest.Files {
-		from, err := os.OpenInRoot(loaded.Dir, filepath.FromSlash(f.Path))
-		if err != nil {
-			return nil, err
-		}
-		b, err := io.ReadAll(from)
-		from.Close()
-		if err != nil {
-			return nil, err
-		}
-		to := filepath.Join(tmp, filepath.FromSlash(f.Path))
-		if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
-			return nil, err
-		}
-		if err := os.WriteFile(to, b, 0o644); err != nil {
-			return nil, err
-		}
-	}
-	if err := os.Chmod(tmp, 0o755); err != nil {
-		return nil, err
-	}
-	if err := os.RemoveAll(dir); err != nil {
-		return nil, err
-	}
-	if err := os.Rename(tmp, dir); err != nil {
-		return nil, err
-	}
-	var out []LockedFile
-	for _, f := range loaded.Manifest.Files {
-		st, err := os.Stat(filepath.Join(dir, filepath.FromSlash(f.Path)))
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, LockedFile{Path: f.Path, Size: st.Size(), ModTime: st.ModTime().UnixNano(), SHA256: f.SHA})
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
-	return out, nil
 }
 
 // Problem is a locked library whose files no longer match the lock.

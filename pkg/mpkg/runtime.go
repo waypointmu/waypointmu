@@ -27,13 +27,14 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/waypointmu/waypointmu/paths"
 	"github.com/waypointmu/waypointmu/pkg"
 	"github.com/waypointmu/waypointmu/pkg/resolve"
 	"github.com/waypointmu/waypointmu/pkg/stdlib"
 )
 
 // CompatID is WaypointMU's own Mudlet library (16 2.4: mudlet-compat, the abi shims and lib
-// adapters), a library in libs.lock. Its lib/<Module>.lua files are our clean-room modules.
+// adapters), a library in packages.json. Its lib/<Module>.lua files are our clean-room modules.
 const CompatID = "mudlet-compat"
 
 // VerifiedAgainst is the Mudlet version VerifiedModules are verified against.
@@ -184,7 +185,7 @@ func (m *Manager) participants(world string) []resolve.Participant {
 // VerifiedModules), the other libraries, and lua_force_mudlet.
 func (m *Manager) RuntimeEnv(world string) resolve.Env {
 	env := resolve.Env{ABI: []string{resolve.MudletAPI}, Libs: map[string]string{}, Ours: map[string]resolve.Ours{}}
-	lf, err := (&pkg.Libs{Home: m.o.DataDir}).Lock()
+	lf, err := (&pkg.Libs{Home: m.o.DataDir, Layers: paths.System().SystemShares()}).Merged()
 	if err == nil {
 		for id, e := range lf.Libs {
 			env.Libs[id] = e.Version
@@ -228,7 +229,7 @@ func (m *Manager) RuntimeEnv(world string) resolve.Env {
 
 // CompatDir is the installed mudlet-compat library's folder ("" when it is not installed).
 func (m *Manager) CompatDir() string {
-	lf, err := (&pkg.Libs{Home: m.o.DataDir}).Lock()
+	lf, err := (&pkg.Libs{Home: m.o.DataDir, Layers: paths.System().SystemShares()}).Merged()
 	if err != nil {
 		return ""
 	}

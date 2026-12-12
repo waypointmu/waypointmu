@@ -16,9 +16,7 @@ func TestRetireRemovesFolderAndLockEntry(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := l.saveLock(LockFile{Schema: 1, Libs: map[string]LockEntry{"old-lib": {Version: "0.1.0", Dir: dir}, "keep": {Version: "1.0.0", Dir: keep}}}); err != nil {
-		t.Fatal(err)
-	}
+	legacyLock(t, home, LockFile{Schema: 1, Libs: map[string]LockEntry{"old-lib": {Version: "0.1.0", Dir: dir}, "keep": {Version: "1.0.0", Dir: keep}}})
 	gone, err := l.Retire("old-lib", "absent", "../escape", "")
 	if err != nil || len(gone) != 1 || gone[0] != "old-lib" {
 		t.Fatalf("Retire = %v, %v", gone, err)

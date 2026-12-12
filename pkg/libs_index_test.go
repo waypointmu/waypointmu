@@ -1,0 +1,98 @@
+package pkg
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/waypointmu/gmcpkg"
+	"github.com/waypointmu/waypointmu/pkg/stdtest"
+)
+
+// legacyLock writes the libs.lock an earlier version kept (the tests of the move from it).
+func legacyLock(t *testing.T, home string, lf LockFile) {
+	t.Helper()
+	b, err := json.Marshal(lf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, "libs.lock"), b, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// libs.lock moves into packages.json once, and is kept aside.
+func TestLegacyLockMovesToTheIndex(t *testing.T) {
+	home := t.TempDir()
+	dir := filepath.Join(home, "pkgs", "tf-lib", "5.0.8")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	legacyLock(t, home, LockFile{Schema: 1, Libs: map[string]LockEntry{"tf-lib": {Version: "5.0.8", SHA256: "ab", Dir: dir}}})
+	l := &Libs{Home: home}
+	lf, err := l.Lock()
+	if err != nil || lf.Libs["tf-lib"].Version != "5.0.8" || lf.Libs["tf-lib"].Dir != dir {
+		t.Fatalf("%v %+v", err, lf)
+	}
+	idx, err := gmcpkg.ReadShared(home)
+	if err != nil || len(idx.Packages) != 1 || idx.Packages[0].ID != "waypointmu/tf-lib" || idx.Packages[0].Dir != "pkgs/tf-lib/5.0.8" {
+		t.Fatalf("%v %+v", err, idx)
+	}
+	if _, err := os.Stat(filepath.Join(home, "libs.lock")); !os.IsNotExist(err) {
+		t.Fatal("libs.lock is still read")
+	}
+	if _, err := os.Stat(filepath.Join(home, "libs.lock.migrated")); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// The index holds what is for the desktop client too, and the engine's view of it leaves that out.
+func TestInstallSignedAnyPlatform(t *testing.T) {
+	repo := stdtest.New(t)
+	engine := repo.Archive(`{"format":1,"id":"waypointmu/tf-lib","kind":"library","version":"5.0.8","title":"tf",
+		"targets":[{"platform":"waypointmu-engine","versions":"*","sandbox":"none"},{"platform":"waypointmu-client","versions":"*","sandbox":"none"}],
+		"provides":[{"id":"tf-lib","lang":"tf","module":"stdlib.tf","version":"5.0.8"}]}`, map[string]string{"stdlib.tf": "/def v = 1\n"})
+	client := repo.Archive(`{"format":1,"id":"waypointmu/object-editor-client","kind":"library","version":"1.1.5","title":"editor",
+		"targets":[{"platform":"waypointmu-client","versions":"*","sandbox":"enforced"}],
+		"provides":[{"id":"editor","lang":"lua","module":"e.lua","version":"1.1.5"}]}`, map[string]string{"e.lua": "return 1\n"})
+	home := t.TempDir()
+	l := &Libs{Home: home, Repo: &Repository{Roots: []gmcpkg.Object{repo.Root}}}
+	got, err := l.InstallSigned([][]byte{engine, client, []byte("not a package")})
+	if err != nil || len(got) != 2 {
+		t.Fatalf("%v %v", err, got)
+	}
+	idx, _ := gmcpkg.ReadShared(home)
+	if len(idx.Packages) != 2 {
+		t.Fatalf("%+v", idx)
+	}
+	for _, e := range idx.Packages {
+		if len(e.Manifest) == 0 || e.ManifestSHA == "" || e.Trust != gmcpkg.Sole || len(e.Files) == 0 {
+			t.Fatalf("%+v", e)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(home, "pkgs", "object-editor-client", "1.1.5", "mudpackage.json")); err != nil {
+		t.Fatal(err)
+	}
+	// the engine finds its library; the desktop client's package is not one of its libraries
+	lf, _ := l.Lock()
+	if len(lf.Libs) != 1 || lf.Libs["tf-lib"].Version != "5.0.8" {
+		t.Fatalf("%+v", lf.Libs)
+	}
+	if f, ok := l.Find(Need{ID: "tf-lib", Range: "^5.0.8"}); !ok || f.Dir != filepath.Join(home, "pkgs", "tf-lib", "5.0.8") {
+		t.Fatalf("%+v %v", f, ok)
+	}
+	if probs, err := l.Check(); err != nil || len(probs) != 0 {
+		t.Fatalf("%v %v", err, probs)
+	}
+	// again: nothing to do
+	if again, err := l.InstallSigned([][]byte{engine, client}); err != nil || len(again) != 0 {
+		t.Fatalf("%v %v", err, again)
+	}
+	// a release that does not chain to the root is refused
+	stranger := stdtest.New(t).Archive(`{"format":1,"id":"waypointmu/evil","kind":"library","version":"1.0.0","title":"x","targets":[{"platform":"waypointmu-engine","versions":"*"}],
+		"provides":[{"id":"evil","lang":"tf","module":"e.tf","version":"1.0.0"}]}`, map[string]string{"e.tf": "x\n"})
+	if _, err := l.InstallSigned([][]byte{stranger}); err == nil {
+		t.Fatal("installed a release the root does not certify")
+	}
+}

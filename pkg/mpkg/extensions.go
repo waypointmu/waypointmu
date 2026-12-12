@@ -27,7 +27,7 @@ type ExtInfo struct {
 	Description string   `json:"description"`
 	Dir         string   `json:"dir"`    // where it is loaded from
 	Source      string   `json:"source"` // "library folder", "~/.wpmu/libs", "development folder"
-	Signed      bool     `json:"signed"` // a registry-signed release (libs.lock)
+	Signed      bool     `json:"signed"` // a registry-signed release (packages.json)
 	Signer      string   `json:"signer,omitempty"`
 	Dev         bool     `json:"dev"`
 	Running     bool     `json:"running"` // in the world asked about
