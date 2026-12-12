@@ -42,32 +42,73 @@ func paths(rcs []RC) [][]string {
 
 func TestRCFiles(t *testing.T) {
 	unix := envOf("linux", "/home/a", nil)
-	if got, want := paths(RCFilesFor(unix, TUI)), [][]string{{"/home/a/.tfrc", "/home/a/tfrc"}, {"/home/a/.wpmurc"}}; !reflect.DeepEqual(got, want) {
-		t.Errorf("unix tui %v", got)
+	tui := paths(RCFilesFor(unix, TUI))
+	wantTUI := [][]string{
+		{"/etc/wpmu/common.rc", "/etc/wpmurc"},
+		{"/etc/wpmu/tui.rc"},
+		{"/home/a/.tfrc", "/home/a/tfrc", "./.tfrc", "./tfrc"},
+		{"/home/a/.wpmurc", "/home/a/.wpmu/common.rc"},
+		{"/home/a/.wpmu/tui.rc"},
 	}
-	if got, want := paths(RCFilesFor(unix, GUI)), [][]string{{"/home/a/.wpmurc"}, {"/home/a/.wpmu/clientrc"}}; !reflect.DeepEqual(got, want) {
-		t.Errorf("unix gui %v", got)
+	if !reflect.DeepEqual(tui, wantTUI) {
+		t.Errorf("unix tui\n got %v\nwant %v", tui, wantTUI)
 	}
-	win := envOf("windows", `C:\Users\a`, map[string]string{"APPDATA": `C:\Users\a\AppData\Roaming`, "USERPROFILE": `C:\Users\a`})
-	if got, want := paths(RCFilesFor(win, TUI)), [][]string{{`C:\Users\a\.tfrc`, `C:\Users\a\tfrc`}, {`C:\Users\a\AppData\Roaming\WaypointMU\wpmurc.tf`}}; !reflect.DeepEqual(got, want) {
-		t.Errorf("windows tui %v", got)
+	gui := paths(RCFilesFor(unix, GUI))
+	wantGUI := [][]string{
+		{"/etc/wpmu/common.rc", "/etc/wpmurc"},
+		{"/etc/wpmu/gui.rc"},
+		{"/home/a/.wpmurc", "/home/a/.wpmu/common.rc"},
+		{"/home/a/.wpmu/gui.rc", "/home/a/.wpmu/clientrc"},
 	}
-	gui := RCFilesFor(win, GUI)
-	if got, want := paths(gui), [][]string{{`C:\Users\a\AppData\Roaming\WaypointMU\wpmurc.tf`}, {`C:\Users\a\AppData\Roaming\WaypointMU\clientrc.tf`}}; !reflect.DeepEqual(got, want) {
-		t.Errorf("windows gui %v", got)
+	if !reflect.DeepEqual(gui, wantGUI) {
+		t.Errorf("unix gui\n got %v\nwant %v", gui, wantGUI)
 	}
-	if gui[0].Starter != "shared" || gui[1].Starter != "client" || RCFilesFor(win, TUI)[0].Starter != "" {
-		t.Errorf("starters %+v", gui)
+	win := envOf("windows", `C:\Users\a`, map[string]string{"APPDATA": `C:\Users\a\AppData\Roaming`, "USERPROFILE": `C:\Users\a`, "ProgramData": `C:\ProgramData`})
+	wantWin := [][]string{
+		{`C:\ProgramData\WaypointMU\common.tf`},
+		{`C:\ProgramData\WaypointMU\tui.tf`},
+		{`C:\Users\a\.tfrc`, `C:\Users\a\tfrc`, "./.tfrc", "./tfrc"},
+		{`C:\Users\a\AppData\Roaming\WaypointMU\wpmurc.tf`, `C:\Users\a\AppData\Roaming\WaypointMU\common.tf`},
+		{`C:\Users\a\AppData\Roaming\WaypointMU\tui.tf`},
+	}
+	if got := paths(RCFilesFor(win, TUI)); !reflect.DeepEqual(got, wantWin) {
+		t.Errorf("windows tui\n got %v\nwant %v", got, wantWin)
+	}
+	g := RCFilesFor(win, GUI)
+	if g[len(g)-1].Paths[0] != `C:\Users\a\AppData\Roaming\WaypointMU\gui.tf` || g[len(g)-1].Paths[1] != `C:\Users\a\AppData\Roaming\WaypointMU\clientrc.tf` {
+		t.Errorf("windows gui %v", paths(g))
+	}
+	// the user's shared file and the client's own get a starter; nothing else does
+	starters := map[string]string{}
+	for _, r := range RCFilesFor(unix, GUI) {
+		if r.Starter != "" {
+			starters[r.Name] = r.Starter
+		}
+	}
+	if !reflect.DeepEqual(starters, map[string]string{"common": "shared", "gui": "client"}) {
+		t.Errorf("starters %v", starters)
+	}
+	// system slots are the administrator's and run before any user file
+	for _, e := range []Env{unix, win} {
+		for _, front := range []string{TUI, GUI} {
+			rcs := RCFilesFor(e, front)
+			if !rcs[0].System() || !rcs[1].System() || rcs[2].System() {
+				t.Errorf("%s %s: system slots must come first: %+v", e.GOOS, front, rcs)
+			}
+		}
 	}
 	// the GUI never reads TinyFugue's own file
 	for _, e := range []Env{unix, win} {
 		for _, r := range RCFilesFor(e, GUI) {
-			for _, p := range r.Paths {
-				if strings.Contains(p, "tfrc") && !strings.Contains(p, "wpmurc") {
-					t.Errorf("gui reads %s", p)
-				}
+			if r.Name == "tfrc" {
+				t.Errorf("gui reads tfrc")
 			}
 		}
+	}
+	// with no home folder only the system files and ./.tfrc remain
+	none := paths(RCFilesFor(envOf("linux", "", nil), TUI))
+	if got := none[2]; !reflect.DeepEqual(got, []string{"./.tfrc", "./tfrc"}) {
+		t.Errorf("no home: %v", got)
 	}
 }
 

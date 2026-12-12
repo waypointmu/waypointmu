@@ -15,6 +15,7 @@
 package paths
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -32,12 +33,21 @@ type Env struct {
 	GOOS   string
 	Home   string              // the user's home folder
 	Getenv func(string) string // environment lookup (nil: none set)
+	// Exe is the running program's path, symlinks resolved ("" when unknown): the places beside
+	// it are searched first.
+	Exe string
+	// Stat answers whether a path exists (nil: os.Stat); tests give a fake disk.
+	Stat func(string) (fs.FileInfo, error)
 }
 
 // System is the running program's environment.
 func System() Env {
 	h, _ := os.UserHomeDir()
-	return Env{GOOS: runtime.GOOS, Home: h, Getenv: os.Getenv}
+	exe, _ := os.Executable()
+	if r, err := filepath.EvalSymlinks(exe); err == nil {
+		exe = r
+	}
+	return Env{GOOS: runtime.GOOS, Home: h, Getenv: os.Getenv, Exe: exe}
 }
 
 func (e Env) env(k string) string {
@@ -88,37 +98,95 @@ func DataDirFor(e Env) string {
 // DataDir is the running program's data folder.
 func DataDir() string { return DataDirFor(System()) }
 
-// RC is one startup file: the first of Paths that exists is loaded. Starter, when not "", is the
-// commented file to create at Paths[0] when none exists (Starter).
+// Layers say where a file lives: the machine's administrator (system), a distribution package
+// (distro), the user's own account (user), or the directory the program was started in.
+const (
+	LayerSystem = "system"
+	LayerDistro = "distro"
+	LayerUser   = "user"
+	LayerDir    = "directory"
+)
+
+// RC is one startup file slot. Paths are the names it may have, in order. Normally the first that
+// exists is loaded; with All every one that exists is, in order. Starter, when not "", is the
+// commented file to create at Paths[0] when none exists (Starter). System slots are the
+// administrator's: the program checks them with SafeSystemFile before running them.
 type RC struct {
 	Paths   []string
 	Starter string // "shared" or "client"
+	All     bool
+	Layer   string
+	Name    string // what to call it in a listing: "common", "tui", "gui", "tfrc"
 }
 
-// RCFilesFor lists a front end's startup files in the order they load.
+// System reports whether the slot is the administrator's.
+func (r RC) System() bool { return r.Layer == LayerSystem }
+
+func (e Env) rcExt() string {
+	if e.windows() {
+		return ".tf"
+	}
+	return ".rc"
+}
+
+// RCFilesFor lists a front end's startup files in the order they run. They overlay: each runs
+// after the ones before it, so a later one changes what an earlier one set.
+//
+//	1  system, both front ends   /etc/wpmu/common.rc, /etc/wpmurc    %ProgramData%\WaypointMU\common.tf
+//	2  system, this front end    /etc/wpmu/tui.rc or gui.rc          %ProgramData%\WaypointMU\tui.tf or gui.tf
+//	3  TinyFugue's (tui only)    the first of ~/.tfrc, ~/tfrc, ./.tfrc, ./tfrc
+//	4  user, both front ends     ~/.wpmurc, <data>/common.rc         <data>\wpmurc.tf, <data>\common.tf
+//	5  user, this front end      <data>/tui.rc; gui: <data>/gui.rc, <data>/clientrc
+//
+// An administrator's /restrict in 1 or 2 stays in force: it can be raised later, never lowered.
 func RCFilesFor(e Env, front string) []RC {
 	data := DataDirFor(e)
-	var tfrc RC
-	var shared RC
+	ext := e.rcExt()
+	sys := e.SystemConfigDir()
+	var out []RC
+	common := []string{e.join(sys, "common"+ext)}
+	if !e.windows() {
+		common = append(common, "/etc/wpmurc")
+	}
+	out = append(out,
+		RC{Paths: common, All: true, Layer: LayerSystem, Name: "common"},
+		RC{Paths: []string{e.join(sys, front+ext)}, All: true, Layer: LayerSystem, Name: front})
+	if front == TUI {
+		var tfrc []string
+		if h := e.tfHome(); h != "" {
+			tfrc = append(tfrc, e.join(h, ".tfrc"), e.join(h, "tfrc"))
+		}
+		tfrc = append(tfrc, "./.tfrc", "./tfrc")
+		out = append(out, RC{Paths: tfrc, Layer: LayerUser, Name: "tfrc"})
+	}
+	shared := []string{e.join(data, "common"+ext)}
 	if e.windows() {
-		prof := e.env("USERPROFILE")
-		if prof == "" {
-			prof = e.Home
-		}
-		tfrc = RC{Paths: []string{e.join(prof, ".tfrc"), e.join(prof, "tfrc")}}
-		shared = RC{Paths: []string{e.join(data, "wpmurc.tf")}, Starter: "shared"}
-	} else {
-		tfrc = RC{Paths: []string{e.join(e.Home, ".tfrc"), e.join(e.Home, "tfrc")}}
-		shared = RC{Paths: []string{e.join(e.Home, ".wpmurc")}, Starter: "shared"}
+		shared = append([]string{e.join(data, "wpmurc.tf")}, shared...)
+	} else if e.Home != "" {
+		shared = append([]string{e.join(e.Home, ".wpmurc")}, shared...)
 	}
+	out = append(out, RC{Paths: shared, Starter: "shared", All: true, Layer: LayerUser, Name: "common"})
 	if front == GUI {
-		name := "clientrc"
+		old := "clientrc"
 		if e.windows() {
-			name = "clientrc.tf"
+			old = "clientrc.tf"
 		}
-		return []RC{shared, {Paths: []string{e.join(data, name)}, Starter: "client"}}
+		out = append(out, RC{Paths: []string{e.join(data, "gui"+ext), e.join(data, old)}, Starter: "client", All: true, Layer: LayerUser, Name: "gui"})
+	} else {
+		out = append(out, RC{Paths: []string{e.join(data, "tui"+ext)}, All: true, Layer: LayerUser, Name: "tui"})
 	}
-	return []RC{tfrc, shared}
+	return out
+}
+
+// tfHome is where TinyFugue's own startup files are looked for: the home folder, which on
+// Windows is %USERPROFILE%.
+func (e Env) tfHome() string {
+	if e.windows() {
+		if p := e.env("USERPROFILE"); p != "" {
+			return p
+		}
+	}
+	return e.Home
 }
 
 // RCFiles lists the running program's startup files for a front end.
