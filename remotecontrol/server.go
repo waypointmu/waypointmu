@@ -36,6 +36,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -48,6 +49,10 @@ type Options struct {
 	Inspect bool
 	Act     bool // implies Inspect
 	Port    int  // 0: the client's default
+	// Socket asks for the private Unix socket instead of the loopback port (--remote-socket, or
+	// WPMU_REMOTE_SOCKET=1 in the environment, which an administrator can set for everyone). Claude
+	// Code reaches it through the program's --remote-bridge; a tool that only takes a URL cannot.
+	Socket bool
 }
 
 // On reports whether a server was asked for.
@@ -56,7 +61,8 @@ func (o Options) On() bool { return o.Inspect || o.Act }
 // Usage describes the options for a program's help.
 const Usage = `  --remote-inspect  let a tool on this computer (Claude Code) look into the running client over a local MCP server
   --remote-act      the same, and let it send lines, switch views and operate controls
-  --remote-port N   the port for it on 127.0.0.1`
+  --remote-port N   the port for it on 127.0.0.1 (default: a port of your own, the same each time)
+  --remote-socket   use a socket only your own account can open instead of a port (Claude Code reaches it through --remote-bridge)`
 
 // ParseArgs takes the remote-control options out of a command line and returns the rest.
 func ParseArgs(args []string) (Options, []string, error) {
@@ -69,6 +75,8 @@ func ParseArgs(args []string) (Options, []string, error) {
 			o.Inspect = true
 		case a == "--remote-act":
 			o.Inspect, o.Act = true, true
+		case a == "--remote-socket":
+			o.Socket = true
 		case a == "--remote-port" || strings.HasPrefix(a, "--remote-port="):
 			v, ok := strings.CutPrefix(a, "--remote-port=")
 			if !ok {
@@ -176,7 +184,7 @@ func Start(cfg Config) *Server {
 		s.write(Call{T: time.Now().UnixMilli(), Name: "start", Err: s.failed})
 		return s
 	}
-	if cfg.Socket != "" && cfg.Port == 0 && socketSupported {
+	if s.usesSocket() {
 		return startSocket(s, fail)
 	}
 	tok, err := s.loadToken()
@@ -184,13 +192,11 @@ func Start(cfg Config) *Server {
 		return fail(fmt.Errorf("the token file could not be made: %w", err))
 	}
 	s.token = tok
-	ln, err := net.Listen("tcp4", fmt.Sprintf("127.0.0.1:%d", s.port))
+	ln, err := s.listenPort()
 	if err != nil {
-		return fail(fmt.Errorf("port %d is not free (another program or another window of this one has it): %w", s.port, err))
+		return fail(err)
 	}
-	if s.port == 0 { // tests
-		s.port = ln.Addr().(*net.TCPAddr).Port
-	}
+	s.port = ln.Addr().(*net.TCPAddr).Port
 	server := s.build()
 	h := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, &mcp.StreamableHTTPOptions{})
 	mux := http.NewServeMux()
@@ -382,7 +388,50 @@ func (s *Server) guard(next http.Handler) http.Handler {
 
 // usesSocket says the server is, or would be, on the Unix socket.
 func (s *Server) usesSocket() bool {
-	return s.cfg.Socket != "" && s.cfg.Port == 0 && socketSupported
+	want := s.cfg.Options.Socket || os.Getenv("WPMU_REMOTE_SOCKET") == "1"
+	return want && s.cfg.Socket != "" && s.cfg.Port == 0 && socketSupported
+}
+
+func (s *Server) portFile() string { return filepath.Join(s.dir(), s.cfg.App+"-port") }
+
+func listen4(port int) (net.Listener, error) {
+	return net.Listen("tcp4", fmt.Sprintf("127.0.0.1:%d", port))
+}
+
+// listenPort binds the loopback port. A port asked for (--remote-port) is the only one tried. The
+// default is shared by everyone on a machine, so when another account has it, the port this user had
+// last time is tried, then a free one; the choice is kept in the user's own folder, so the address
+// they gave `claude mcp add` stays the same.
+func (s *Server) listenPort() (net.Listener, error) {
+	if s.cfg.Port != 0 || s.cfg.DefaultPort == 0 {
+		ln, err := listen4(s.port)
+		if err != nil {
+			return nil, fmt.Errorf("port %d is not free (another program or another window of this one has it): %w", s.port, err)
+		}
+		return ln, nil
+	}
+	if b, err := os.ReadFile(s.portFile()); err == nil {
+		if p, err := strconv.Atoi(strings.TrimSpace(string(b))); err == nil && p > 0 && p < 65536 {
+			if ln, err := listen4(p); err == nil {
+				return ln, nil
+			}
+		}
+	}
+	ln, err := listen4(s.cfg.DefaultPort)
+	if err == nil {
+		_ = os.Remove(s.portFile())
+		return ln, nil
+	}
+	if !errors.Is(err, syscall.EADDRINUSE) {
+		return nil, fmt.Errorf("port %d: %w", s.cfg.DefaultPort, err)
+	}
+	ln, err2 := listen4(0)
+	if err2 != nil {
+		return nil, fmt.Errorf("port %d is not free and no other could be found: %w", s.cfg.DefaultPort, err)
+	}
+	_ = os.MkdirAll(s.dir(), 0o700)
+	_ = os.WriteFile(s.portFile(), []byte(strconv.Itoa(ln.Addr().(*net.TCPAddr).Port)+"\n"), 0o600)
+	return ln, nil
 }
 
 // startSocket serves MCP over the user's Unix socket: one session per connection, the connection

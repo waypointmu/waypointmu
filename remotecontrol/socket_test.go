@@ -50,7 +50,7 @@ func connectSocket(t *testing.T, sock string) *mcp.ClientSession {
 
 // With a socket configured and no --remote-port the server listens on the socket and on no port.
 func TestSocketServerAnswersAndUsesNoPort(t *testing.T) {
-	cfg, sock := socketConfig(t, &fakeHost{}, Options{Inspect: true})
+	cfg, sock := socketConfig(t, &fakeHost{}, Options{Inspect: true, Socket: true})
 	s := Start(cfg)
 	defer s.Close()
 	st := s.State()
@@ -79,8 +79,8 @@ func TestSocketServerAnswersAndUsesNoPort(t *testing.T) {
 
 // An explicit --remote-port keeps the loopback server of before.
 func TestPortOptionKeepsTheLoopbackServer(t *testing.T) {
-	cfg, sock := socketConfig(t, &fakeHost{}, Options{Inspect: true})
-	cfg.Port = freePort(t)
+	cfg, sock := socketConfig(t, &fakeHost{}, Options{Inspect: true, Socket: true})
+	cfg.Port = freePort(t) // a port asked for wins over the socket
 	s := Start(cfg)
 	defer s.Close()
 	if st := s.State(); st.Port != cfg.Port || !strings.HasPrefix(st.Address, "http://127.0.0.1:") {
@@ -93,7 +93,7 @@ func TestPortOptionKeepsTheLoopbackServer(t *testing.T) {
 
 // Closing the server removes the socket, and a second window of the same program is told so.
 func TestSocketIsRemovedAndNotTakenTwice(t *testing.T) {
-	cfg, sock := socketConfig(t, &fakeHost{}, Options{Inspect: true})
+	cfg, sock := socketConfig(t, &fakeHost{}, Options{Inspect: true, Socket: true})
 	s := Start(cfg)
 	second := Start(cfg)
 	if st := second.State(); st.On || !strings.Contains(st.Error, "already") {
@@ -190,7 +190,7 @@ func TestSocketDropsAnotherUsersConnection(t *testing.T) {
 
 // Bridge is a byte copy between stdio and the socket: an MCP client over the pipe pair reaches the server.
 func TestBridgeCarriesASession(t *testing.T) {
-	cfg, sock := socketConfig(t, &fakeHost{}, Options{Inspect: true})
+	cfg, sock := socketConfig(t, &fakeHost{}, Options{Inspect: true, Socket: true})
 	s := Start(cfg)
 	defer s.Close()
 
@@ -208,5 +208,60 @@ func TestBridgeCarriesASession(t *testing.T) {
 	}
 	if err := Bridge(filepath.Join(shortDir(t), "none.sock"), strings.NewReader(""), io.Discard); err == nil || !strings.Contains(err.Error(), "--remote-inspect") {
 		t.Fatalf("a bridge with nothing to reach should say how to start it: %v", err)
+	}
+}
+
+// Without --remote-socket the default is the port, so any MCP client that takes a URL can connect.
+func TestDefaultIsThePortNotTheSocket(t *testing.T) {
+	cfg, sock := socketConfig(t, &fakeHost{}, Options{Inspect: true})
+	cfg.DefaultPort = freePort(t)
+	s := Start(cfg)
+	defer s.Close()
+	st := s.State()
+	if !st.On || st.Port != cfg.DefaultPort || !strings.HasPrefix(st.Address, "http://127.0.0.1:") || st.TokenPath == "" {
+		t.Fatalf("%+v", st)
+	}
+	if _, err := os.Stat(sock); err == nil {
+		t.Fatal("a socket was made without being asked for")
+	}
+}
+
+func TestEnvironmentAsksForTheSocket(t *testing.T) {
+	t.Setenv("WPMU_REMOTE_SOCKET", "1")
+	cfg, _ := socketConfig(t, &fakeHost{}, Options{Inspect: true})
+	s := Start(cfg)
+	defer s.Close()
+	if !strings.HasPrefix(s.State().Address, "unix:") {
+		t.Fatalf("%+v", s.State())
+	}
+}
+
+// Two accounts each running the program want the same default port. The second gets a free one that is
+// kept for it, so the address it gave `claude mcp add` is the same next time.
+func TestDefaultPortFallsBackAndIsRemembered(t *testing.T) {
+	cfg, _ := socketConfig(t, &fakeHost{}, Options{Inspect: true})
+	hold, err := net.Listen("tcp4", "127.0.0.1:0") // another account's server holds the default
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer hold.Close()
+	cfg.DefaultPort = hold.Addr().(*net.TCPAddr).Port
+	s := Start(cfg)
+	st := s.State()
+	if !st.On || st.Port == cfg.DefaultPort || st.Port == 0 {
+		t.Fatalf("a taken default must not stop it: %+v", st)
+	}
+	first := st.Port
+	s.Close()
+	s2 := Start(cfg)
+	defer s2.Close()
+	if s2.State().Port != first {
+		t.Fatalf("the remembered port was not reused: %d, want %d", s2.State().Port, first)
+	}
+	// a port that was asked for is never swapped
+	cfg2, _ := socketConfig(t, &fakeHost{}, Options{Inspect: true})
+	cfg2.Port = cfg.DefaultPort
+	if s3 := Start(cfg2); s3.State().On || !strings.Contains(s3.State().Error, "not free") {
+		t.Fatalf("an explicit port that is taken must fail: %+v", s3.State())
 	}
 }
