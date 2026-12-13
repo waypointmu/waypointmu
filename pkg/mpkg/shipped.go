@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/waypointmu/gmcpkg"
+	"github.com/waypointmu/waypointmu/paths"
 	"github.com/waypointmu/waypointmu/pkg"
 )
 
@@ -154,7 +155,11 @@ func (m *Manager) AdoptShared(done Done) {
 			if said2 := m.retireRenamed(r.ID); said2 != "" {
 				said = append(said, said2)
 			}
-			said = append(said, "% "+r.ID+" "+r.Version+" is installed for everyone and is on.")
+			who := "for everyone"
+			if r.Shared == paths.LayerUser {
+				who = "in your data folder, by the installer"
+			}
+			said = append(said, "% "+r.ID+" "+r.Version+" is installed "+who+" and is on.")
 		}
 		m.stdChanged()
 		done.call(strings.Join(said, "\n"), nil)

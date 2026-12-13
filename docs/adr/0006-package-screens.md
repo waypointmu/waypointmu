@@ -52,9 +52,22 @@ The client therefore wraps `WailsContext`'s message handler to drop anything not
 (`frameguard_darwin.m`). With it the same page reached no method and made no request. If the wrapper cannot be
 installed, screens are off. **A Wails upgrade must repeat this test.**
 
-Screens are **off on Windows and Linux**. WebKitGTK does not say which frame spoke, so Linux needs another guard.
-WebView2 documents that only the top-level document raises `WebMessageReceived`; that has to be tried (and frame
-navigation refused) before Windows is switched on.
+**Windows**: WebView2 raises `WebMessageReceived` for the top-level document only (tried, 2026-12-09; see
+`frameguard_windows.go` in the client), so screens are on there, with the page's own `frame-src 'none'` as the only
+guard against a frame navigating.
+
+**Linux**: WebKitGTK gives a script message handler to every frame and does not say which frame spoke; tried (WebKitGTK
+2.52, Wails 2.10.2, 2026-12-13), a sandboxed origin-less frame called a bound method and quit the program. The guard
+(`internal/frameguard`, in the client) takes the handler out of the page's reach rather than trying to tell frames
+apart: Wails' `external` handler is moved into an isolated script world (`wpmu-bridge`), where no page script of any
+frame can see it, and the page gets a stand-in in the **top frame only**, whose `postMessage` raises a DOM event, under
+a name chosen at random for the run, on the top document; a relay script in the isolated world, top frame only, passes
+the event to the real handler. A frame inside the page has no stand-in, and cannot raise an event on a document that is
+not its own (a sandboxed frame has no origin). It is put in place when Wails puts the web view in its window, before
+the page is asked for. If any step fails, screens stay off. `internal/frameguard/check` is a real Wails app with a
+hostile frame (calls a bound method through `webkit`, `parent` and `top`, quits, navigates, loads, submits, nests a
+frame); it must get nothing, and built without the guard it must get in. **A Wails or WebKitGTK upgrade must repeat
+it** (`xvfb-run go test ./internal/frameguard/...`).
 
 ### What the frame is not protected against
 
