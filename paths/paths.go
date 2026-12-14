@@ -26,6 +26,7 @@ import (
 const (
 	TUI = "tui"
 	GUI = "gui"
+	WEB = "web"
 )
 
 // Env is what the locations depend on; System() is the running program's.
@@ -168,12 +169,13 @@ func RCFilesFor(e Env, front string) []RC {
 		shared = append([]string{e.join(e.Home, ".wpmurc")}, shared...)
 	}
 	out = append(out, RC{Paths: shared, Starter: "shared", All: true, Layer: LayerUser, Name: "common"})
-	if front == GUI {
+	if front == GUI || front == WEB {
 		old := "clientrc"
 		if e.windows() {
 			old = "clientrc.tf"
 		}
-		out = append(out, RC{Paths: []string{e.join(data, "gui"+ext), e.join(data, old)}, Starter: "client", All: true, Layer: LayerUser, Name: "gui"})
+		name := front // gui or web
+		out = append(out, RC{Paths: []string{e.join(data, name+ext), e.join(data, old)}, Starter: "client", All: true, Layer: LayerUser, Name: name})
 	} else {
 		out = append(out, RC{Paths: []string{e.join(data, "tui"+ext)}, All: true, Layer: LayerUser, Name: "tui"})
 	}
