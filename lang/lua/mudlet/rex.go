@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"strings"
 
-	glua "github.com/waypointmu/gopher-lua"
 	"github.com/waypointmu/go-pcre"
+	glua "github.com/waypointmu/gopher-lua"
 )
 
 // rex: lrexlib's rex_pcre2 interface (Mudlet loads it as rex) on go-pcre. Unmatched

@@ -16,7 +16,6 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-	"time"
 
 	"github.com/waypointmu/gmcpkg"
 )
@@ -47,30 +46,15 @@ func loopbackHTTP(origin, raw string) bool {
 	return err == nil && u.Scheme == "http" && u.User == nil && loopbackName(u.Hostname())
 }
 
+func noRedirect(*http.Request, []*http.Request) error {
+	return errors.New("a redirect is not followed over http")
+}
+
 func fetchLoopback(ctx context.Context, raw string, size int) ([]byte, error) {
 	if size < 0 || size > maxLoopback {
 		return nil, errors.New("archive too large")
 	}
-	dialer := net.Dialer{Timeout: 10 * time.Second}
-	client := http.Client{
-		Timeout: time.Minute,
-		CheckRedirect: func(*http.Request, []*http.Request) error {
-			return errors.New("a redirect is not followed over http")
-		},
-		Transport: &http.Transport{Proxy: nil, DisableKeepAlives: true,
-			// whatever a name resolves to, only this computer is reached
-			DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
-				c, err := dialer.DialContext(ctx, network, address)
-				if err != nil {
-					return nil, err
-				}
-				if a, ok := c.RemoteAddr().(*net.TCPAddr); !ok || !a.IP.IsLoopback() {
-					c.Close()
-					return nil, errors.New("not an address of this computer")
-				}
-				return c, nil
-			}},
-	}
+	client := loopbackClient()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, raw, nil)
 	if err != nil {
 		return nil, err
