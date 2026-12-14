@@ -326,6 +326,7 @@ type memInfo struct {
 	name string
 	size int64
 	dir  bool
+	mod  time.Time // zero where the backend keeps none
 }
 
 func (i memInfo) Name() string { return path.Base(i.name) }
@@ -336,7 +337,7 @@ func (i memInfo) Mode() fs.FileMode {
 	}
 	return 0o600
 }
-func (i memInfo) ModTime() time.Time { return time.Time{} }
+func (i memInfo) ModTime() time.Time { return i.mod }
 func (i memInfo) IsDir() bool        { return i.dir }
 func (i memInfo) Sys() any           { return nil }
 

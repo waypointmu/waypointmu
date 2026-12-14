@@ -12,6 +12,7 @@ import (
 	"io/fs"
 	"strings"
 	"syscall/js"
+	"time"
 )
 
 // opfs is an FS over the browser's Origin Private File System (OPFS): real persistent files and
@@ -322,7 +323,7 @@ func (f *opfs) Stat(name string) (fs.FileInfo, error) {
 	if err != nil {
 		return nil, opfsErr(err)
 	}
-	return memInfo{name: base, size: int64(file.Get("size").Int())}, nil
+	return memInfo{name: base, size: int64(file.Get("size").Int()), mod: time.UnixMilli(int64(file.Get("lastModified").Float()))}, nil
 }
 
 // Rename moves a file within the tree. OPFS has no rename, so a file is copied and the old one
