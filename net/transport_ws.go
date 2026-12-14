@@ -23,6 +23,7 @@ type WS struct {
 	TLS          bool     // the game target uses TLS (the relay's tls=1, or a wss:// direct URL)
 	Device       string   // the browser's stable device id, so a relay holds and reattaches its session
 	AccessToken  string   // an authenticated player's relay token (?access_token=)
+	Fresh        bool     // ask the relay for a new game connection, ending any it holds for this target
 	Subprotocols []string // offered in preference order; default {"telnet.mudstandards.org", "telnet"}
 }
 
@@ -88,6 +89,9 @@ func (t WS) url(host, port string) (string, error) {
 		}
 		if t.AccessToken != "" {
 			q.Set("access_token", t.AccessToken)
+		}
+		if t.Fresh {
+			q.Set("fresh", "1")
 		}
 		u.RawQuery = q.Encode()
 	}

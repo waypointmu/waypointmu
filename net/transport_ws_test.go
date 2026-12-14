@@ -69,6 +69,11 @@ func TestWSTransportRelayURL(t *testing.T) {
 		t.Fatalf("relay url = %q", u)
 	}
 
+	ws.Fresh = true
+	if u, _ := ws.url("mud.example.org", "4201"); u != "wss://relay.waypointmu.net/telnet?fresh=1&host=mud.example.org&port=4201&tls=1" {
+		t.Fatalf("fresh url = %q", u)
+	}
+
 	direct := WS{URL: "wss://game.example.org:443/telnet"}
 	if u, _ := direct.url("ignored", "1"); u != "wss://game.example.org:443/telnet" {
 		t.Fatalf("direct url = %q", u)
