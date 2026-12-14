@@ -8,8 +8,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	glua "github.com/waypointmu/gopher-lua"
 	"github.com/waypointmu/go-pcre"
+	glua "github.com/waypointmu/gopher-lua"
 	"github.com/waypointmu/waypointmu/lang/lua"
 	"github.com/waypointmu/waypointmu/swp/proto"
 )

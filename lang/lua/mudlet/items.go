@@ -11,8 +11,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	glua "github.com/waypointmu/gopher-lua"
 	"github.com/waypointmu/go-pcre"
+	glua "github.com/waypointmu/gopher-lua"
 	"github.com/waypointmu/waypointmu/lang/lua"
 	"github.com/waypointmu/waypointmu/pkg/itemtree"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"

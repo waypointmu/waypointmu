@@ -14,6 +14,7 @@ import (
 
 	glua "github.com/waypointmu/gopher-lua"
 	"github.com/waypointmu/waypointmu/lang/lua"
+	"github.com/waypointmu/waypointmu/lang/lua/luapkg"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
 	"github.com/waypointmu/waypointmu/ui"
 	"github.com/waypointmu/waypointmu/ui/wm"
@@ -154,7 +155,7 @@ func (m *Layer) LoadWPK(rec mpkg.Record, src []byte) error {
 	}
 	if rec.Std != nil {
 		// a package written for this engine runs as in any world, not in Mudlet's globals
-		return loadStd(m.r, rec, src)
+		return luapkg.LoadStd(m.r, rec, src)
 	}
 	owner := rec.Owner()
 	env := m.r.NewPackageEnv(owner, m.env)
@@ -784,93 +785,18 @@ func TargetFor(rt *lua.Runtime) mpkg.Target {
 			return l
 		}
 	}
-	return nativeTarget{rt}
-}
-
-type nativeTarget struct{ rt *lua.Runtime }
-
-func (nativeTarget) Mudlet() bool { return false }
-func (nativeTarget) LoadMudlet(mpkg.Record, *mpkg.Archive, bool) error {
-	return errors.New("this world does not run Mudlet mode")
-}
-func (t nativeTarget) LoadWPK(rec mpkg.Record, src []byte) error {
-	if rec.Lang != "lua" {
-		return fmt.Errorf("%s is a %s package; only Lua world packages run from /package so far", rec.Name, rec.Lang)
-	}
-	if rec.Std != nil {
-		return loadStd(t.rt, rec, src)
-	}
-	t.rt.SetModules(rec.Owner(), rec.Modules)
-	t.rt.SetListen(rec.Owner(), rec.Listen)
-	if err := t.rt.LoadPackage(rec.Owner(), string(src), rec.Subscribe); err != nil {
-		return err
-	}
-	// start(gnext) (3.3.12) runs in the record's world: gnext:subscribe is called there, and it is
-	// refused unless the manifest's <subscribe> list (rec.Subscribe) names the package.
-	return t.rt.StartPackage(rec.Owner(), rec.World)
+	return luapkg.Target(rt)
 }
 
 // CallExport implements mpkg.Exporter for a world in Mudlet mode.
 func (m *Layer) CallExport(world, id, name string, args []any) (any, error) {
-	return callExport(m.r, world, id, name, args)
-}
-
-// CallExport implements mpkg.Exporter.
-func (t nativeTarget) CallExport(world, id, name string, args []any) (any, error) {
-	return callExport(t.rt, world, id, name, args)
-}
-
-func callExport(rt *lua.Runtime, world, id, name string, args []any) (any, error) {
-	v, err := rt.CallExport("pkg:"+id, world, name, args)
-	if errors.Is(err, lua.ErrNoExport) {
-		return nil, mpkg.ErrNoExport
-	}
-	return v, err
+	return luapkg.CallExport(m.r, world, id, name, args)
 }
 
 // ExportNames implements mpkg.LinkedExporter.
-func (m *Layer) ExportNames(_, id string) ([]string, error) { return exportNames(m.r, id) }
+func (m *Layer) ExportNames(_, id string) ([]string, error) { return luapkg.ExportNames(m.r, id) }
 
 // CallLinkedExport implements mpkg.LinkedExporter.
 func (m *Layer) CallLinkedExport(world, id, name string, args []any) (any, error) {
-	return callLinked(m.r, world, id, name, args)
-}
-
-// ExportNames implements mpkg.LinkedExporter.
-func (t nativeTarget) ExportNames(_, id string) ([]string, error) { return exportNames(t.rt, id) }
-
-// CallLinkedExport implements mpkg.LinkedExporter.
-func (t nativeTarget) CallLinkedExport(world, id, name string, args []any) (any, error) {
-	return callLinked(t.rt, world, id, name, args)
-}
-
-func exportNames(rt *lua.Runtime, id string) ([]string, error) {
-	names, err := rt.ExportNames("pkg:" + id)
-	if errors.Is(err, lua.ErrClosed) {
-		return nil, mpkg.ErrNotRunning
-	}
-	return names, err
-}
-
-func callLinked(rt *lua.Runtime, world, id, name string, args []any) (any, error) {
-	v, err := rt.CallLinked("pkg:"+id, world, name, args)
-	if errors.Is(err, lua.ErrNoExport) {
-		return nil, mpkg.ErrNoExport
-	}
-	return v, err
-}
-
-func (t nativeTarget) Unload(rec mpkg.Record, uninstall bool) {
-	t.rt.EndPackage(rec.Owner(), uninstall)
-	t.rt.Unload(rec.Owner())
-}
-func (nativeTarget) Owned(string) map[string]int { return nil }
-
-// loadStd runs a package of the standard with its core API (lua.Runtime.LoadStd).
-func loadStd(rt *lua.Runtime, rec mpkg.Record, src []byte) error {
-	h := rec.Std
-	return rt.LoadStd(lua.PackageInfo{ID: rec.Name, Version: rec.Version, World: rec.World, ClientWide: h.ClientWide,
-		Dir: rec.Path, Entry: rec.Entry, Allowed: h.Allowed, Ask: h.Ask, Storage: h.Storage, Subscribe: rec.Subscribe, Listen: rec.Listen,
-		Modules: rec.Modules, Linked: h.Linked, Libraries: mpkg.LuaModules("", rec.Libs),
-		LastRun: h.LastRun, SetLastRun: h.SetLastRun}, string(src))
+	return luapkg.CallLinked(m.r, world, id, name, args)
 }
