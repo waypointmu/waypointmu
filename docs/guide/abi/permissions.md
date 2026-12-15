@@ -200,3 +200,21 @@ A package that wants `Char.*`, `Comm.*`, `Room.*` or any other GMCP package anno
 ```
 
 The name carries the `waypointmu-engine/` prefix, as every permission of the engine's does. Saying yes to the install question allows it. The calls are `wpmu.gmcp.supports.add("Char 1")` and `wpmu.gmcp.supports.remove("Char 1")`, the same in Lua and JavaScript (in Lua a refusal returns `nil, message`). Without the permission `add` is refused and the game decides what it sends.
+
+## A slash command of the package's own
+
+A package that answers a command of its own, such as `/mapper`, declares it and registers it with the slash:
+
+```json
+"permissions": [{ "name": "waypointmu-engine/command:mapper", "reason": "The /mapper command" }]
+```
+
+```js
+api.on("command", "/mapper", (rest) => wpmu.echo("you asked for: " + rest));
+```
+
+```lua
+api:on("command", "/mapper", function(rest) wpmu.echo("you asked for: " .. rest) end)
+```
+
+It hears only the lines that start with `/mapper` (any case), needs no `input` permission, and saying yes to the install question allows it. In the desktop client a command TinyFugue already has, or a macro of the player's with that name, comes first. `wpmu.echo(text)` shows the reply in the world's output without sending anything.

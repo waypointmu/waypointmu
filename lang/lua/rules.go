@@ -22,6 +22,7 @@ type rule struct {
 	seq      int
 	kind     ruleKind
 	event    string   // for kEvent
+	slash    string   // a package's slash command ("/mapper"), for HasCommand
 	needs    []string // a package's listener for typed lines: delivered only with one of these
 	owner    string
 	fn       *glua.LFunction
