@@ -84,6 +84,22 @@ type DialogHost interface {
 	SaveFile(title, suggestedName string, filters []DialogFilter, startDir string) (string, error)
 }
 
+// DialogDeliverer is an optional part of a DialogHost for a client whose panels do not show the
+// player's real files (the browser: the engine's own file system holds a copy of what was
+// picked). After saveFile or writeFile has written path, Deliver hands the bytes to the player's
+// own place (a download, a file the player chose). An error is the call's error. Hosts that do
+// not implement it are unchanged.
+type DialogDeliverer interface {
+	Deliver(path string, data []byte) error
+}
+
+func (d *Dialogs) deliver(path string, data []byte) error {
+	if dl, ok := d.Host.(DialogDeliverer); ok {
+		return dl.Deliver(path, data)
+	}
+	return nil
+}
+
 // Dialogs is the host and the memory of what the player picked (Options.Dialogs); nil: none.
 type Dialogs struct {
 	Host      DialogHost
@@ -822,6 +838,9 @@ func (r *Realm) dialogSaveFile(a args, done func(any, error)) {
 		if err := writeAtomic(p, data, 0o644); err != nil {
 			return nil, err
 		}
+		if err := d.deliver(p, data); err != nil {
+			return nil, err
+		}
 		real, err := resolve(p, false)
 		if err != nil {
 			real = p
@@ -925,6 +944,9 @@ func (r *Realm) dialogWriteFile(a args, done func(any, error)) {
 			return nil, fmt.Errorf("%s is not a file", filepath.Base(real))
 		}
 		if err := writeAtomic(real, data, 0o644); err != nil {
+			return nil, err
+		}
+		if err := d.deliver(real, data); err != nil {
 			return nil, err
 		}
 		d.addRecent(ext, real)
