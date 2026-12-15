@@ -176,6 +176,7 @@ type mapRoom struct {
 	fill                            display.RGB
 	ownFill                         bool
 	marks                           [4]bool // hostile, party, player, shop
+	figures                         []string
 }
 
 const (
@@ -223,6 +224,7 @@ type mapDraw struct {
 	here   *mapRoom
 	cx, cy int // the room coordinate at the middle
 	zoom   float64
+	world  bool // rpg asked for: indoor rooms get roofs and fronts
 }
 
 func (d *mapDraw) colour() bool { return d.t.Depth > display.DepthMono }
@@ -330,7 +332,7 @@ func (c *composer) paintMap(n *ui.Node, r Rect) bool {
 	if !sup.Draws || len(list) == 0 || r.W < 5 || r.H < 3 {
 		return false
 	}
-	d := &mapDraw{c: c, t: t, g: mapUnicode, area: r, zoom: 1,
+	d := &mapDraw{c: c, t: t, g: mapUnicode, area: r, zoom: 1, world: mode == "rpg",
 		rooms: map[[2]int]*mapRoom{}, byID: map[string]*mapRoom{}}
 	switch {
 	case !t.UTF8:
@@ -413,6 +415,20 @@ func (c *composer) paintMap(n *ui.Node, r Rect) bool {
 			continue
 		}
 		kind := strings.ToLower(ui.Format(m["kind"]) + " " + ui.Format(m["symbol"]) + " " + ui.Format(m["id"]))
+		fig := "npc"
+		switch {
+		case m["id"] == "you":
+			fig = "you"
+		case containsAny(kind, "hostile", "enemy", "mob"):
+			fig = "hostile"
+		case containsAny(kind, "party", "group"):
+			fig = "party"
+		}
+		if fig == "you" {
+			rm.figures = append([]string{fig}, rm.figures...)
+		} else {
+			rm.figures = append(rm.figures, fig)
+		}
 		switch {
 		case m["id"] == "you":
 		case containsAny(kind, "hostile", "enemy", "mob"):
@@ -543,7 +559,8 @@ func (d *mapDraw) each(pw, ph, w, h int, f func(rm *mapRoom, sx, sy int)) {
 
 // nodes draws room boxes joined by links: 5x3 boxes where there is room for them, else [@].
 func (d *mapDraw) nodes() {
-	big := d.area.W >= 44 && d.area.H >= 15 && d.zoom >= 0.75
+	// room boxes wherever a few of them fit; [@] only in a small widget or zoomed out
+	big := d.area.W >= 24 && d.area.H >= 9 && d.zoom >= 0.75
 	w, h, pw, ph := 3, 1, 5, 2
 	if big {
 		w, h, pw, ph = 5, 3, 8, 4
@@ -723,12 +740,20 @@ func (d *mapDraw) nodes() {
 		}
 		b.Set(sx, sy+1, vt, st)
 		b.Set(sx+4, sy+1, vt, st)
-		b.Text(sx+1, sy+1, 3, "   ", Style{})
+		inside := Style{}
+		if d.t.Depth >= display.Depth256 {
+			c := d.ground(rm)
+			inside = Style{BG: display.RGB{R: c.R / 2, G: c.G / 2, B: c.B / 2}, HasBG: true}
+			midSt.BG, midSt.HasBG = inside.BG, true
+			stSt.BG, stSt.HasBG = inside.BG, true
+		}
+		b.Text(sx+1, sy+1, 3, "   ", inside)
 		switch {
 		case cur:
 			b.Set(sx+2, sy+1, '@', midSt)
 			if have {
 				_, bs, _ := d.badge(rm)
+				bs.BG, bs.HasBG = inside.BG, inside.HasBG
 				b.Set(sx+1, sy+1, mid, bs)
 			}
 		case have:
@@ -777,7 +802,7 @@ func wallBetween(a, b *mapRoom, dir, back string) int {
 // plain draws the rooms as cells of one lattice: ground inside, walls and doors on the lines.
 func (d *mapDraw) plain() {
 	w, h := 5, 2
-	if d.area.W < 44 || d.area.H < 15 || d.zoom < 0.75 {
+	if d.area.W < 30 || d.area.H < 11 || d.zoom < 0.75 {
 		w, h = 3, 1
 	}
 	pw, ph := w+1, h+1
@@ -946,78 +971,122 @@ func (d *mapDraw) junction(mask int) rune {
 	return []rune(" │─└││┌├─┘─┴┐┤┬┼")[mask]
 }
 
-// tiles draws each room as 8x4 cells of ground, two pixels a cell in half blocks, with walls on
-// the sides that have no exit.
+// tiles draws the map as the graphical clients do, brought down to half blocks: the world
+// tileset's ground, stone walls on the sides with no exit, doors, the markers' figures, and in
+// the world view roofs over the rooms indoors. A room is as many cells as the widget has room for.
 func (d *mapDraw) tiles() {
-	w, h := 8, 4
-	if d.area.W < 44 || d.area.H < 15 || d.zoom < 0.75 {
-		w, h = 4, 2
+	// the largest rooms of which three still fit each way
+	w, h := 4, 2
+	if d.zoom >= 0.75 {
+		for _, s := range [][2]int{{20, 10}, {16, 8}, {12, 6}, {8, 4}} {
+			if s[0]*3 <= d.area.W && s[1]*5 <= d.area.H*2 {
+				w, h = s[0], s[1]
+				break
+			}
+		}
 	}
 	b := d.c.b
 	ph := h * 2 // pixel rows
-	shade := func(c display.RGB, f float64) display.RGB {
-		k := func(v uint8) uint8 { return uint8(math.Max(0, math.Min(255, float64(v)*f))) }
-		return display.RGB{R: k(c.R), G: k(c.G), B: k(c.B)}
+	wallPx := 1
+	if w >= 16 {
+		wallPx = 2
 	}
-	door := func(k int) display.RGB {
-		if k == 3 {
-			return mapRed
+	room := func(rm *mapRoom) *mapPixels {
+		px := &mapPixels{w: w, h: ph, p: make([]display.RGB, w*ph)}
+		for j := range ph {
+			for i := range w {
+				c, ok := terrainPixel(rm.material, rm.x*7+rm.y*3, i, j, w, ph)
+				if !ok {
+					c = d.ground(rm)
+				}
+				px.set(i, j, c)
+			}
 		}
-		return mapAmber
-	}
-	pixel := func(rm *mapRoom, i, j int) display.RGB {
-		base := d.ground(rm)
-		side := -1
-		switch {
-		case j == 0:
-			side = 0
-		case i == w-1:
-			side = 1
-		case j == ph-1:
-			side = 2
-		case i == 0:
-			side = 3
+		indoor := rm.material == "floor" || rm.material == "wood"
+		roofed := d.world && indoor && w >= 8 && len(rm.figures) == 0
+		if roofed {
+			px.roof(rm.x + 2*rm.y)
 		}
-		if side >= 0 {
-			k := rm.door(mapCardinal[side])
-			along, n := i, w
+		for side, dir := range mapCardinal {
+			k := rm.door(dir)
+			if k == 1 || roofed && k == 0 {
+				continue
+			}
+			n := w
 			if side == 1 || side == 3 {
-				along, n = j, ph
+				n = ph
 			}
-			switch {
-			case k == 0:
-				return shade(base, 0.38)
-			case k > 1 && along >= n/2-n/4 && along < n/2+n/4:
-				return door(k)
-			case k > 1:
-				return shade(base, 0.38)
+			for along := range n {
+				c := display.RGB{R: 0xaa, G: 0xa8, B: 0xa0}
+				if (along/3)%2 == 1 {
+					c = display.RGB{R: 0x84, G: 0x84, B: 0x80}
+				}
+				if k > 1 {
+					if along >= n/2-max(1, n/5) && along < n/2+max(1, n/5) {
+						c = mapAmber
+						if k == 3 {
+							c = mapRed
+						}
+					}
+				}
+				for t := range wallPx {
+					f := scaleRGB(c, 1-0.3*float64(t))
+					switch side {
+					case 0:
+						px.set(along, t, f)
+					case 1:
+						px.set(w-1-t, along, f)
+					case 2:
+						px.set(along, ph-1-t, f)
+					default:
+						px.set(t, along, f)
+					}
+				}
 			}
-		}
-		corner := (i == 0 || i == w-1) && (j == 0 || j == ph-1)
-		if corner {
-			return shade(base, 0.38)
-		}
-		n := uint32(rm.x*w+i)*374761393 ^ uint32(rm.y*ph+j)*668265263
-		n = (n ^ n>>13) * 1274126177
-		f := []float64{0.86, 0.95, 1, 1.12}[n>>28&3]
-		switch rm.material {
-		case "water", "deep", "lava":
-			f = 0.9
-			if (i+2*j+rm.x)%5 == 0 {
-				f = 1.3
-			}
-		case "street", "floor":
-			f = 0.97 + (f-1)*0.4
 		}
 		if rm.unseen {
-			f *= 0.6
+			for i, c := range px.p {
+				px.p[i] = scaleRGB(c, 0.6)
+			}
 		}
-		return shade(base, f)
+		if rm == d.here {
+			gold := display.RGB{R: 0xff, G: 0xe0, B: 0x7a}
+			arm := max(1, w/4)
+			for i := range arm {
+				for _, c := range [4][2]int{{0, 0}, {w - 1, 0}, {0, ph - 1}, {w - 1, ph - 1}} {
+					sx, sy := 1, 1
+					if c[0] > 0 {
+						sx = -1
+					}
+					if c[1] > 0 {
+						sy = -1
+					}
+					px.set(c[0]+sx*i, c[1], gold)
+					px.set(c[0], c[1]+sy*i, gold)
+				}
+			}
+		} else if rm.hot {
+			px.set(w/2, ph/2, d.accent())
+			px.set(w/2-1, ph/2, d.accent())
+		}
+		if w >= 8 {
+			figs := rm.figures
+			if len(figs) > 3 {
+				figs = figs[:3]
+			}
+			// the player stands in front, in the middle; the others at either side
+			xs := [][]int{{w / 2}, {w / 3, w * 3 / 4}, {w / 2, w / 5, w * 4 / 5}}
+			for n := len(figs) - 1; n >= 0; n-- {
+				px.token(figs[n], xs[len(figs)-1][n], ph-1-wallPx, ph*3/4)
+			}
+		}
+		return px
 	}
 	d.each(w, h, w, h, func(rm *mapRoom, sx, sy int) {
+		px := room(rm)
 		for row := range h {
 			for i := range w {
-				top, bot := pixel(rm, i, row*2), pixel(rm, i, row*2+1)
+				top, bot := px.p[row*2*w+i], px.p[(row*2+1)*w+i]
 				if top == bot {
 					b.Set(sx+i, sy+row, ' ', Style{BG: top, HasBG: true})
 				} else {
@@ -1025,33 +1094,30 @@ func (d *mapDraw) tiles() {
 				}
 			}
 		}
-		mx, my := sx+w/2, sy+h/2
-		if h == 2 {
-			my = sy
-		}
-		chip := func(x int, ch rune, st Style) {
+		chip := func(x, y int, ch rune, st Style) {
 			st.BG, st.HasBG = display.RGB{R: 0x10, G: 0x10, B: 0x10}, true
-			b.Set(x, my, ch, st)
+			b.Set(x, y, ch, st)
 		}
-		badge, bst, have := d.badge(rm)
-		label, hasLabel := d.labelRune(rm)
-		switch {
-		case rm == d.here:
-			st := d.fg(d.accent())
-			st.Attr |= Bold
-			chip(mx, '@', st)
-			if have {
-				chip(mx-1, badge, bst)
+		if w < 8 {
+			mx, my := sx+w/2, sy
+			badge, bst, have := d.badge(rm)
+			switch {
+			case rm == d.here:
+				st := d.fg(d.accent())
+				st.Attr |= Bold
+				chip(mx, my, '@', st)
+				if have {
+					chip(mx-1, my, badge, bst)
+				}
+			case have:
+				chip(mx, my, badge, bst)
 			}
-		case have:
-			chip(mx, badge, bst)
-		case rm.hot:
-			chip(mx, '*', d.fg(d.accent()))
-		case hasLabel:
-			chip(mx, label, d.fg(display.RGB{R: 0xff, G: 0xff, B: 0xff}))
+		}
+		if label, ok := d.labelRune(rm); ok {
+			chip(sx+1, sy, label, d.fg(display.RGB{R: 0xff, G: 0xff, B: 0xff}))
 		}
 		if stair, ok := d.stairs(rm); ok {
-			chip(mx+1, stair, d.fg(display.RGB{R: 0xff, G: 0xff, B: 0xff}))
+			chip(sx+w-2, sy, stair, d.fg(display.RGB{R: 0xff, G: 0xff, B: 0xff}))
 		}
 	})
 }
