@@ -320,6 +320,7 @@ func (r *Realm) Eval(src string) error {
 
 // Realm is one package's isolated JavaScript.
 type Realm struct {
+	gmcpMark uint64                  // gmcp.State.Seq when it started (wpmu.gmcp.replayed)
 	screens  map[string]*realmScreen // wpmu.screen (api_screen.go)
 	rt       *Runtime
 	owner    perm.Principal
@@ -583,6 +584,9 @@ func (rt *Runtime) start(owner perm.Principal, p Package, src string, bc []byte)
 		declared: p.Subscribe, declaredKnown: p.SubscribeKnown, listen: p.Listen}
 	if p.Std != nil {
 		r.std = &stdState{PackageInfo: *p.Std, panels: map[string]string{}}
+	}
+	if g := rs.o.GMCP; g != nil {
+		r.gmcpMark = g.Seq(r.session())
 	}
 	if err := r.install(); err != nil {
 		v.Close()

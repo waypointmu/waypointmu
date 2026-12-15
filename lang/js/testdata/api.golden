@@ -1,4 +1,4 @@
-api 38
+api 39
 sync clipboard.set(text)
 stub commands.add()
 async crypto.digest(algo, data)
@@ -33,6 +33,7 @@ sync gmcp.claim(prefix, fn)
 sync gmcp.get(path)
 sync gmcp.on(pkg, fn)
 sync gmcp.release(handle)
+sync gmcp.replayed(name)
 sync gmcp.send(pkg, data)
 sync gmcp.supportReport(pkg, items)
 sync gmcp.supports.add(entry)

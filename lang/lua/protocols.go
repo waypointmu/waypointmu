@@ -135,4 +135,19 @@ func (r *Runtime) protocolTables(L *glua.LState, so *scriptEnv, api *glua.LTable
 	supports.RawSetString("add", change(true))
 	supports.RawSetString("remove", change(false))
 	gt.RawSetString("supports", supports)
+	var mark uint64
+	if g := r.gmcpState(); g != nil {
+		if p := r.std[so.name]; p != nil {
+			world := p.World
+			if r.opts.Session != nil {
+				world = r.opts.Session(world)
+			}
+			mark = g.Seq(world)
+		}
+	}
+	gt.RawSetString("replayed", L.NewFunction(func(L *glua.LState) int {
+		g := r.gmcpState()
+		L.Push(glua.LBool(g != nil && g.Replayed(r.protocolSession(), L.CheckString(1), mark)))
+		return 1
+	}))
 }

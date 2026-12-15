@@ -11,6 +11,17 @@ import (
 // wpmu.msdp: the variables the world's game reports over MSDP. Reading them takes what reading a
 // GMCP package of that name takes (gmcp:MSDP), which a package has in its own world.
 
+// wpmu.gmcp.replayed(name): the value held under name arrived before this package started (a
+// reload, an update), so what reads the tree as it starts can tell old messages from new ones.
+
+func init() {
+	API = append(API, APIEntry{"gmcp.replayed", Sync, []string{"name"}})
+	syncFns["gmcp.replayed"] = func(r *Realm, a args) (any, error) {
+		g := r.rt.rs.o.GMCP
+		return g != nil && g.Replayed(r.session(), a.str(0), r.gmcpMark), nil
+	}
+}
+
 func (r *Realm) msdpGet(a args) (any, error) {
 	if err := r.check(perm.GMCP("MSDP")); err != nil {
 		return nil, err
