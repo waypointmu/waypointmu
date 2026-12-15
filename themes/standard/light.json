@@ -1,0 +1,40 @@
+{
+  "id": "light",
+  "name": "Light",
+  "kind": "light",
+  "fg": "#24292f",
+  "bg": "#fbfbfa",
+  "cursor": "#0550ae",
+  "selection": "#b6d4fe",
+  "link": "#0550ae",
+  "ansi": [
+    "#24292f",
+    "#c4262e",
+    "#1a7f37",
+    "#8a5a00",
+    "#0550ae",
+    "#8250df",
+    "#0a7c8c",
+    "#6e7781",
+    "#57606a",
+    "#e5484d",
+    "#2da44e",
+    "#b08800",
+    "#2b6fdc",
+    "#a475f9",
+    "#1b9aa8",
+    "#8c959f"
+  ],
+  "chrome": {
+    "panel": "#f0efec",
+    "panelAlt": "#e7e6e2",
+    "border": "#d4d2cc",
+    "text": "#24292f",
+    "textDim": "#6a717a",
+    "accent": "#0969da",
+    "accentText": "#ffffff",
+    "danger": "#cf222e",
+    "warn": "#9a6700",
+    "ok": "#1a7f37"
+  }
+}

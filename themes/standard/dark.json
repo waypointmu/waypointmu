@@ -1,0 +1,40 @@
+{
+  "id": "dark",
+  "name": "Dark",
+  "kind": "dark",
+  "fg": "#d4d7dd",
+  "bg": "#14161a",
+  "cursor": "#f0c674",
+  "selection": "#2f4a6d",
+  "link": "#6cb6ff",
+  "ansi": [
+    "#000000",
+    "#e8391c",
+    "#00ca00",
+    "#b8b700",
+    "#3a21d6",
+    "#cc33cc",
+    "#00c8d4",
+    "#cccccc",
+    "#909090",
+    "#ff5638",
+    "#00f100",
+    "#f2f200",
+    "#7e43ff",
+    "#ff33ff",
+    "#00f8f6",
+    "#ededed"
+  ],
+  "chrome": {
+    "panel": "#1b1e23",
+    "panelAlt": "#22262c",
+    "border": "#2d3239",
+    "text": "#d4d7dd",
+    "textDim": "#8a919c",
+    "accent": "#4c8dff",
+    "accentText": "#ffffff",
+    "danger": "#e5484d",
+    "warn": "#e5a13b",
+    "ok": "#46a758"
+  }
+}
