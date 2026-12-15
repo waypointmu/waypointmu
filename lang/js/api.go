@@ -147,6 +147,11 @@ const enc = (v) => {
 };
 const dec = (s) => (s === undefined || s === null || s === "") ? undefined : JSON.parse(s);
 const sync = (name) => (...a) => dec(host(name, JSON.stringify(enc(a))));
+const fh = globalThis.__wpmu_fh;
+const fast = (name) => { const slow = sync(name); return (...a) => {
+  for (let i = 0; i < a.length; i++) { const t = typeof a[i]; if (t === "function" || t === "object" || t === "symbol" || t === "bigint") return slow(...a); }
+  const r = fh(name, ...a); return r === null ? undefined : r;
+}; };
 const later = (name) => (...a) => new Promise((resolve, reject) => {
   const id = asyncHost(name, JSON.stringify(enc(a)));
   pending.set(id, { resolve, reject });
@@ -157,6 +162,9 @@ const put = (path, fn) => { const ps = path.split("."); let o = wpmu; for (let i
 `)
 	for _, e := range API {
 		mk := "sync"
+		if _, ok := fastFns[e.Path]; ok && e.Kind == Sync {
+			mk = "fast"
+		}
 		switch e.Kind {
 		case Async:
 			mk = "later"
@@ -353,6 +361,9 @@ func (r *Realm) install() error {
 		fn(r, a, done)
 		return id, nil
 	}); err != nil {
+		return err
+	}
+	if err := r.installFast(); err != nil {
 		return err
 	}
 	// performance.now's clock: milliseconds since the realm started, from Go's monotonic reading.
@@ -916,6 +927,12 @@ func init() {
 					return
 				}
 			}
+			if u, err := url.Parse(a.str(0)); err == nil { // the same net permission as fetch, before the gate
+				if err := r.check(perm.Net(u.Hostname())); err != nil {
+					done(nil, err)
+					return
+				}
+			}
 			req := fetch.Request{URL: a.str(0), Method: o.Method, Header: o.Headers, MaxSize: o.MaxSize}
 			if o.Body != "" {
 				req.Body = []byte(o.Body)
@@ -1131,6 +1148,7 @@ func (r *Realm) addTrigger(a args) (any, error) {
 		}
 		label = fmt.Sprintf("(unnamed: %s)", src)
 	}
+	callName := "trigger " + label
 	d := trigger.Def{
 		Owner: trigger.Principal("js:" + r.id), Kind: kind, World: r.rt.world, Name: name, Group: spec.Group,
 		Priority: spec.Priority, Shots: spec.Shots, Enabled: true,
@@ -1148,14 +1166,30 @@ func (r *Realm) addTrigger(a args) (any, error) {
 			} else if c.Cursor != nil {
 				line = c.Cursor.Text()
 			}
-			ev := map[string]any{"line": line, "groups": c.Match.Groups, "named": c.Match.Named}
+			// {"all":..,"groups":..,"line":..,"named":..,"open":true}: the keys encoding/json gives the event, in order
+			b := make([]byte, 0, 192)
+			b = append(b, `[{`...)
 			if c.Match.Multi != nil {
-				ev["all"] = c.Match.Multi
+				b = append(b, `"all":[`...)
+				for i, g := range c.Match.Multi {
+					if i > 0 {
+						b = append(b, ',')
+					}
+					b = appendJSONStrings(b, g)
+				}
+				b = append(b, `],`...)
 			}
+			b = append(b, `"groups":`...)
+			b = appendJSONStrings(b, c.Match.Groups)
+			b = append(b, `,"line":`...)
+			b = appendJSONString(b, line)
+			b = append(b, `,"named":`...)
+			b = appendJSONStringMap(b, c.Match.Named)
 			if c.Match.Open {
-				ev["open"] = true
+				b = append(b, `,"open":true`...)
 			}
-			res, err := r.fire(ck, "trigger "+label, cb, ev)
+			b = append(b, `}]`...)
+			res, err := r.fireJSON(ck, callName, cb, string(b))
 			if err == nil && c.Input != nil && res != "" {
 				var s string
 				if json.Unmarshal([]byte(res), &s) == nil {
