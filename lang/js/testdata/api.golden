@@ -1,4 +1,4 @@
-api 29
+api 30
 sync clipboard.set(text)
 stub commands.add()
 async crypto.digest(algo, data)
@@ -213,4 +213,10 @@ sync ui.menu.remove(id)
 sync ui.menu.update(id, patch)
 stub ui.notice()
 sync ui.panels()
+sync worlds.fields.register(spec)
+sync worlds.fields.unregister(id)
+sync worlds.get(name)
+sync worlds.getField(name, id)
+sync worlds.list()
+sync worlds.setField(name, id, value)
 globals: setTimeout setInterval clearTimeout clearInterval queueMicrotask console

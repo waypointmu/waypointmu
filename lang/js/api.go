@@ -551,7 +551,14 @@ func init() {
 			}
 			return nil, g.RemoveSupportsAs(r.session(), "js:"+r.id, a.str(0))
 		},
-		"events.on":  func(r *Realm, a args) (any, error) { return r.subscribe(a.str(0), a, 1) },
+		"events.on": func(r *Realm, a args) (any, error) {
+			if strings.HasPrefix(a.str(0), "world.") { // world.opened, world.connected: api_worlds.go
+				if _, err := r.needWorldsPerm(); err != nil {
+					return nil, err
+				}
+			}
+			return r.subscribe(a.str(0), a, 1)
+		},
 		"events.off": func(r *Realm, a args) (any, error) { r.unsubscribe(int(a.num(0))); return nil, nil },
 		"events.raise": func(r *Realm, a args) (any, error) {
 			rest := make([]any, 0, len(a))

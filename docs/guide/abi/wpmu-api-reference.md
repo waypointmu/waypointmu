@@ -2,7 +2,7 @@
 
 # wpmu API reference (generated)
 
-API version: 29. 214 entries.
+API version: 30. 220 entries.
 
 Kinds: `sync` returns its result directly, `async` returns a Promise (JavaScript) or yields (other languages), `stub` exists but throws `wpmu.<name> is not implemented yet`.
 
@@ -228,5 +228,11 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.ui.menu.update` | `id, patch` | not verified | Changes a menu item. |
 | stub | `wpmu.ui.notice` |  | n/a | Stub: not implemented. |
 | sync | `wpmu.ui.panels` |  | none (needs window manager) | Lists the panels of the world. |
+| sync | `wpmu.worlds.fields.register` | `spec` | ui:worlds (official client-level extensions only) | Adds a field {id, label, type: select\|text\|toggle, options (a list of strings or {value, label}, or a function returning one, asked each time the dialog opens), help} to the world connection dialog's Extensions group. The value is kept with the world record under ext.<package id>.<id>. At most 16 fields per package; withdrawn when the package unloads. |
+| sync | `wpmu.worlds.fields.unregister` | `id` | ui:worlds (official client-level extensions only) | Withdraws a field this package registered. |
+| sync | `wpmu.worlds.get` | `name` | ui:worlds (official client-level extensions only) | Returns one world {name, id, group, connected} by name (any case), or null. |
+| sync | `wpmu.worlds.getField` | `name, id` | ui:worlds (official client-level extensions only) | Returns the stored value of this package's field of a world (null when unset). A package reaches only its own fields. |
+| sync | `wpmu.worlds.list` |  | ui:worlds (official client-level extensions only) | Returns the player's worlds [{name, id, group, connected}]. Client-level extensions only. |
+| sync | `wpmu.worlds.setField` | `name, id, value` | ui:worlds (official client-level extensions only) | Stores a value of this package's field of a world: text (up to 4096 characters) for select and text, a boolean for toggle, null to clear. |
 
 Source: `lang/js/testdata/api.golden`, `lang/js/api*.go` (per-function permission checks), `tools/genabidocs/descriptions.json`.
