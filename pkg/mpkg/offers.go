@@ -134,7 +134,7 @@ func (m *Manager) InstallOffers(world, origin string, connRelayed bool, offers [
 			var used bool
 			var errs []error
 			if relayed {
-				offers, used, errs = fetchedForRelay(ctx, developer, m.o.Std.HTTP.Client, origin, relay, plan.want)
+				offers, used, errs = fetchedForRelay(ctx, developer, offerClient(m.o.Std.HTTP), origin, relay, plan.want)
 			} else {
 				offers, used, errs = fetchedHere(ctx, developer, origin, plan.want)
 			}

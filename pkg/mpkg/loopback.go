@@ -9,11 +9,8 @@ package mpkg
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"io"
 	"net"
-	"net/http"
 	"net/url"
 	"strings"
 
@@ -44,34 +41,6 @@ func loopbackHTTP(origin, raw string) bool {
 	}
 	u, err := url.Parse(raw)
 	return err == nil && u.Scheme == "http" && u.User == nil && loopbackName(u.Hostname())
-}
-
-func noRedirect(*http.Request, []*http.Request) error {
-	return errors.New("a redirect is not followed over http")
-}
-
-func fetchLoopback(ctx context.Context, raw string, size int) ([]byte, error) {
-	if size < 0 || size > maxLoopback {
-		return nil, errors.New("archive too large")
-	}
-	client := loopbackClient()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, raw, nil)
-	if err != nil {
-		return nil, err
-	}
-	res, err := client.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer res.Body.Close()
-	if res.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("%s: %s", req.URL.Redacted(), res.Status)
-	}
-	b, err := io.ReadAll(io.LimitReader(res.Body, maxLoopback+1))
-	if err == nil && len(b) > maxLoopback {
-		err = errors.New("archive too large")
-	}
-	return b, err
 }
 
 // fetchedHere fills in the bytes of offers that may be fetched over http, and says whether any

@@ -4,19 +4,16 @@
 package net
 
 import (
-	"context"
 	"fmt"
 	"net"
-	"net/http"
 	"net/url"
 	"strings"
-
-	"github.com/coder/websocket"
 )
 
 // WS is a WebSocket transport: the telnet stream in binary frames, as the mudstandards.org
 // subprotocol defines (docs/design/15-web.md). It builds everywhere, so a desktop client can use
-// it against a game's web port too, and a browser build uses it instead of TCP or TLS.
+// it against a game's web port too, and a browser build uses it instead of TCP or TLS. Dial is in
+// transport_ws_dial.go, and in transport_ws_js.go over the browser's own WebSocket.
 type WS struct {
 	URL          string   // ws://host:port/path or wss://...; empty means the host/port of Dial
 	Relay        bool     // append the target as ?host=&port=&tls=&device=: the endpoint is a relay that dials the game
@@ -30,31 +27,11 @@ type WS struct {
 // Name implements Transport.
 func (WS) Name() string { return "ws" }
 
-// Dial connects and returns the byte stream. The server must choose one of the subprotocols
-// asked for; a server that chooses none is refused.
-func (t WS) Dial(ctx context.Context, host, port string) (net.Conn, error) {
-	u, err := t.url(host, port)
-	if err != nil {
-		return nil, err
+func (t WS) subprotocols() []string {
+	if len(t.Subprotocols) == 0 {
+		return []string{"telnet.mudstandards.org", "telnet"}
 	}
-	subs := t.Subprotocols
-	if len(subs) == 0 {
-		subs = []string{"telnet.mudstandards.org", "telnet"}
-	}
-	c, resp, err := websocket.Dial(ctx, u, &websocket.DialOptions{Subprotocols: subs})
-	if err != nil {
-		if resp != nil && resp.StatusCode == http.StatusBadRequest {
-			return nil, fmt.Errorf("net: %s: the server speaks none of %v", u, subs)
-		}
-		return nil, fmt.Errorf("net: %s: %w", u, err)
-	}
-	if c.Subprotocol() == "" {
-		c.Close(websocket.StatusPolicyViolation, "no subprotocol chosen")
-		return nil, fmt.Errorf("net: %s: the server chose no subprotocol", u)
-	}
-	// The dial context ends when the handshake returns (session.Connect cancels it); the net.Conn
-	// must outlive it, or every read fails with "context canceled". Close ends the connection.
-	return websocket.NetConn(context.Background(), c, websocket.MessageBinary), nil
+	return t.Subprotocols
 }
 
 // url resolves the WebSocket URL from the transport and the dial target.

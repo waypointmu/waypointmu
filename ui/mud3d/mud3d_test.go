@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"image"
 	"image/png"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -201,11 +200,7 @@ func TestStore(t *testing.T) {
 		}
 	}
 
-	rec := httptest.NewRecorder()
-	s.ServeHTTP(rec, httptest.NewRequest("GET", Prefix+name+"&w=64", nil))
-	if rec.Code != 200 || rec.Header().Get("Content-Type") != "image/png" {
-		t.Errorf("http %d", rec.Code)
-	}
+	checkServed(t, s, name)
 
 	a.Unload(ia.ID)
 	a.Unload(ia.ID) // twice
