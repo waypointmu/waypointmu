@@ -1,0 +1,206 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package js
+
+// wpmu.ui.menu.section: a section of the desktop's brand menu (the WaypointMU dropdown) that an
+// official client-level extension owns and replaces as a whole whenever its content changes (the
+// recent layouts, say). Needs ui:client. The extension is the section's only writer.
+//
+//	wpmu.ui.menu.section.set({id, title, items: [{id, label, checked?, hint?, run}], footer: [{id, label, run}]})
+//	wpmu.ui.menu.section.remove(id)
+//
+// items come first (a checkmark marks the one in effect), then a separator, then the footer's fixed
+// actions. A section with neither is not shown. A host draws Runtimes.MenuSections and answers a
+// click with RunMenuSection; Options.OnMenuSections says when the list changed. The same entries
+// are offered in the Quick palette by the desktop.
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"regexp"
+	"sort"
+	"strings"
+	"unicode"
+
+	"github.com/waypointmu/waypointmu/perm"
+)
+
+// Limits of a section.
+const (
+	MaxSectionItems  = 24
+	MaxSectionFooter = 8
+	MaxMenuSections  = 4 // per package
+)
+
+var sectionIDRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
+
+// MenuSectionItem is one entry of a section as a host draws it.
+type MenuSectionItem struct {
+	ID      string `json:"id"`
+	Label   string `json:"label"`
+	Checked bool   `json:"checked,omitempty"`
+	Hint    string `json:"hint,omitempty"`
+}
+
+// MenuSection is a contributed section of the brand menu.
+type MenuSection struct {
+	Package string            `json:"package"`
+	ID      string            `json:"id"`
+	Title   string            `json:"title"`
+	Items   []MenuSectionItem `json:"items"`
+	Footer  []MenuSectionItem `json:"footer"`
+}
+
+type menuSection struct {
+	view MenuSection
+	cbs  map[string]int // item or footer id -> callback
+}
+
+var menuSectionAPI = []APIEntry{
+	{"ui.menu.section.set", Sync, []string{"spec"}},
+	{"ui.menu.section.remove", Sync, []string{"id"}},
+}
+
+func (r *Realm) sectionsChanged() {
+	if f := r.rt.rs.o.OnMenuSections; f != nil {
+		f()
+	}
+}
+
+// MenuSections lists every loaded extension's sections, by package then id. Loop only.
+func (rs *Runtimes) MenuSections() []MenuSection {
+	rt := rs.worlds[""]
+	out := []MenuSection{}
+	if rt == nil {
+		return out
+	}
+	ids := make([]string, 0, len(rt.realms))
+	for id := range rt.realms {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	for _, id := range ids {
+		r := rt.realms[id]
+		if r.closed || r.off {
+			continue
+		}
+		sids := make([]string, 0, len(r.sections))
+		for s := range r.sections {
+			sids = append(sids, s)
+		}
+		sort.Strings(sids)
+		for _, s := range sids {
+			out = append(out, r.sections[s].view)
+		}
+	}
+	return out
+}
+
+// RunMenuSection runs the callback of an item of a section. Loop only.
+func (rs *Runtimes) RunMenuSection(pkg, section, item string) error {
+	rt := rs.worlds[""]
+	if rt == nil {
+		return errors.New("no such menu item")
+	}
+	r := rt.realms[pkg]
+	if r == nil || r.closed || r.off || r.sections[section] == nil {
+		return errors.New("no such menu item")
+	}
+	cb, ok := r.sections[section].cbs[item]
+	if !ok {
+		return errors.New("no such menu item")
+	}
+	_, err := r.fire(callHandler, "menu "+section+"/"+item, cb)
+	return err
+}
+
+func parseSectionItems(raw []json.RawMessage, max int, cbs map[string]int, seen map[string]bool) ([]MenuSectionItem, error) {
+	if len(raw) > max {
+		return nil, fmt.Errorf("a section holds up to %d entries here", max)
+	}
+	out := make([]MenuSectionItem, 0, len(raw))
+	for _, b := range raw {
+		var it struct {
+			ID      string          `json:"id"`
+			Label   string          `json:"label"`
+			Checked bool            `json:"checked"`
+			Hint    string          `json:"hint"`
+			Run     json.RawMessage `json:"run"`
+		}
+		var cb struct {
+			CB int `json:"$cb"`
+		}
+		if json.Unmarshal(b, &it) != nil || json.Unmarshal(it.Run, &cb) != nil || cb.CB == 0 {
+			return nil, errors.New("an entry is {id, label, run: function}")
+		}
+		if !sectionIDRe.MatchString(it.ID) || seen[it.ID] {
+			return nil, fmt.Errorf("entry id %q: letters, digits . _ -, up to 64, and distinct", it.ID)
+		}
+		if strings.TrimSpace(it.Label) == "" || len(it.Label) > 120 || len(it.Hint) > 80 || strings.ContainsFunc(it.Label+it.Hint, unicode.IsControl) {
+			return nil, errors.New("entry label: 1 to 120 printable characters, hint up to 80")
+		}
+		seen[it.ID] = true
+		cbs[it.ID] = cb.CB
+		out = append(out, MenuSectionItem{ID: it.ID, Label: it.Label, Checked: it.Checked, Hint: it.Hint})
+	}
+	return out, nil
+}
+
+func (r *Realm) needSections() error {
+	if !r.clientLevel() {
+		return fmt.Errorf("%w: menu sections are for client-level extensions", errPermission)
+	}
+	return r.check(perm.UIClient)
+}
+
+func init() {
+	API = append(API, menuSectionAPI...)
+	syncFns["ui.menu.section.set"] = func(r *Realm, a args) (any, error) {
+		if err := r.needSections(); err != nil {
+			return nil, err
+		}
+		var in struct {
+			ID, Title string
+			Items     []json.RawMessage `json:"items"`
+			Footer    []json.RawMessage `json:"footer"`
+		}
+		if len(a) < 1 || json.Unmarshal(a[0], &in) != nil || !sectionIDRe.MatchString(in.ID) {
+			return nil, errors.New("section.set: {id, title, items, footer} expected")
+		}
+		if strings.TrimSpace(in.Title) == "" || len(in.Title) > 60 || strings.ContainsFunc(in.Title, unicode.IsControl) {
+			return nil, errors.New("section.set: a title of 1 to 60 printable characters")
+		}
+		if _, replace := r.sections[in.ID]; !replace && len(r.sections) >= MaxMenuSections {
+			return nil, fmt.Errorf("section.set: a package may own %d sections", MaxMenuSections)
+		}
+		s := &menuSection{cbs: map[string]int{}}
+		seen := map[string]bool{}
+		items, err := parseSectionItems(in.Items, MaxSectionItems, s.cbs, seen)
+		if err != nil {
+			return nil, fmt.Errorf("section.set: %w", err)
+		}
+		footer, err := parseSectionItems(in.Footer, MaxSectionFooter, s.cbs, seen)
+		if err != nil {
+			return nil, fmt.Errorf("section.set: footer: %w", err)
+		}
+		s.view = MenuSection{Package: r.id, ID: in.ID, Title: in.Title, Items: items, Footer: footer}
+		if r.sections == nil {
+			r.sections = map[string]*menuSection{}
+		}
+		r.sections[in.ID] = s
+		r.sectionsChanged()
+		return nil, nil
+	}
+	syncFns["ui.menu.section.remove"] = func(r *Realm, a args) (any, error) {
+		if err := r.needSections(); err != nil {
+			return nil, err
+		}
+		if _, ok := r.sections[a.str(0)]; !ok {
+			return false, nil
+		}
+		delete(r.sections, a.str(0))
+		r.sectionsChanged()
+		return true, nil
+	}
+}

@@ -133,3 +133,47 @@ func TestWorldsPermissionAndEvents(t *testing.T) {
 		t.Fatalf("event: %v %v", found, g)
 	}
 }
+
+// A client-level extension owns a brand-menu section: set, replace, run, remove, gone on unload.
+func TestMenuSection(t *testing.T) {
+	changed := 0
+	c := newClientRig(t)
+	c.rs.o.OnMenuSections = func() { changed++ }
+	r := c.extension(true, "waypointmu/favlayouts", `
+globalThis.put = (checked) => wpmu.ui.menu.section.set({id: "recent", title: "Recent",
+  items: [{id: "night", label: "Night", checked, run: () => wpmu.events.raise("ran", "night")}],
+  footer: [{id: "save", label: "Save Layout...", run: () => wpmu.events.raise("ran", "save")}]});
+export function start() { put(false); }`, perm.UIClient)
+	s := c.rs.MenuSections()
+	if len(s) != 1 || s[0].Title != "Recent" || s[0].Items[0].Checked || s[0].Footer[0].Label != "Save Layout..." || changed != 1 {
+		t.Fatalf("sections %+v, %d changes", s, changed)
+	}
+	c.run(r, `put(true)`)
+	if s = c.rs.MenuSections(); !s[0].Items[0].Checked || changed != 2 {
+		t.Fatalf("replace: %+v", s)
+	}
+	c.bus.got = nil
+	if err := c.rs.RunMenuSection("waypointmu/favlayouts", "recent", "save"); err != nil {
+		t.Fatal(err)
+	}
+	c.loop.RunUntilIdle()
+	if g, ok := c.bus.find("ran"); !ok || g.args[0] != "save" {
+		t.Fatalf("run: %v %v", ok, g)
+	}
+	if c.rs.RunMenuSection("waypointmu/favlayouts", "recent", "nope") == nil {
+		t.Fatal("an unknown item ran")
+	}
+	for _, bad := range []string{`{id: "x", title: ""}`, `{id: "x", title: "T", items: [{id: "a", label: "A"}]}`, `{id: "x", title: "T", items: [{id: "a", label: "A", run() {}}, {id: "a", label: "B", run() {}}]}`} {
+		if got := c.run(r, `wpmu.ui.menu.section.set(`+bad+`)`); !strings.HasPrefix(got, "error") {
+			t.Errorf("%s: %s", bad, got)
+		}
+	}
+	no := c.extension(true, "waypointmu/nope", `export function start() {}`)
+	if got := c.run(no, `wpmu.ui.menu.section.set({id: "a", title: "T"})`); !strings.HasPrefix(got, "error") {
+		t.Fatalf("without ui:client: %s", got)
+	}
+	r.Close()
+	if len(c.rs.MenuSections()) != 0 {
+		t.Fatal("sections outlived their package")
+	}
+}

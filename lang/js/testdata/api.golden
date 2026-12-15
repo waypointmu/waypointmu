@@ -1,4 +1,4 @@
-api 30
+api 31
 sync clipboard.set(text)
 stub commands.add()
 async crypto.digest(algo, data)
@@ -210,6 +210,8 @@ sync ui.layouts.save(name, opts)
 sync ui.menu.add(spec)
 sync ui.menu.list()
 sync ui.menu.remove(id)
+sync ui.menu.section.remove(id)
+sync ui.menu.section.set(spec)
 sync ui.menu.update(id, patch)
 stub ui.notice()
 sync ui.panels()

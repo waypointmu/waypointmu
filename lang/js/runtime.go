@@ -114,9 +114,15 @@ type Options struct {
 	// LayoutsPath is a world's panel-layouts file (wm.LayoutPath), where wpmu.ui.layouts keeps the
 	// named layouts; nil = wpmu.ui.layouts fails with "not available in this client".
 	LayoutsPath func(world string) string
+	// WorldOpen reports whether a world has a session (and so a window manager worth changing);
+	// wpmu.ui.layouts on another world then only touches the layouts file. Nil: every world is open.
+	WorldOpen func(world string) bool
 	// Worlds is the client's world list and the fields extensions keep on its worlds
 	// (wpmu.worlds, api_worlds.go); nil = wpmu.worlds fails with "not available in this client".
 	Worlds WorldsHost
+	// OnMenuSections is called when a client-level extension changed its brand-menu sections
+	// (wpmu.ui.menu.section); the host then reads Runtimes.MenuSections.
+	OnMenuSections func()
 	// SharedDir is <data folder>/objedit, what wpmu.fs reaches as ~/.wpmu/objedit for the client's
 	// own client-level extensions (api_fsshared.go); "": no such folder.
 	SharedDir string
@@ -355,6 +361,7 @@ type Realm struct {
 	models      *mud3d.Holder            // the 3D models it loaded (ui/wm rawmud3d.go)
 	wsSubs      map[string]wm.RawFunc    // workspace tree -> for its events
 	menus       []menuItem               // wpmu.ui.menu items it added (api_menu.go)
+	sections    map[string]*menuSection  // wpmu.ui.menu.section (api_menusection.go)
 	worldFields map[string]*worldField   // wpmu.worlds.fields it registered (api_worlds.go)
 }
 
@@ -758,6 +765,10 @@ func (r *Realm) teardown() {
 	r.wsSubs = map[string]wm.RawFunc{}
 	r.wmSubs = nil
 	r.worldFields = nil
+	if len(r.sections) > 0 {
+		r.sections = nil
+		r.sectionsChanged()
+	}
 	if m := r.wm(); m != nil {
 		m.Elements().OffBy(r.elBy()) // api_uiel.go
 		m.CloseOwner(r.uiOwner())

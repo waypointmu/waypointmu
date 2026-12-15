@@ -350,3 +350,11 @@ export namespace layouts {
   /** Validates strictly (up to 1 MiB, schema, legal names) and merges; returns the names. */
   function import(doc: object | string, opts?: Options): string[];
 }
+
+/** A section of the desktop's brand menu, owned by a client-level extension (needs ui:client;
+ * lang/js api_menusection.go). set replaces the whole section; an empty one is not shown. */
+export namespace menu.section {
+  interface Entry { id: string; label: string; checked?: boolean; hint?: string; run: () => void }
+  function set(section: { id: string; title: string; items?: Entry[]; footer?: Entry[] }): void;
+  function remove(id: string): boolean;
+}
