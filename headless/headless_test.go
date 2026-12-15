@@ -202,15 +202,23 @@ func run(t *testing.T, lang string) []string {
 	}
 	take("load")
 	r.waitEvent(t, "panel changed")
+	// the script makes the window just after its panel text changes: under load the first read of
+	// the head's model can come before it, so wait for it (a few seconds at most)
 	var tree string
-	snap, _ := h.Head().Model()
-	for _, ts := range snap.Trees {
-		if ts.Surface.Title == "Mine" {
-			tree = ts.ID
+	var snap ui.Snapshot
+	for deadline := time.Now().Add(5 * time.Second); tree == ""; {
+		snap, _ = h.Head().Model()
+		for _, ts := range snap.Trees {
+			if ts.Surface.Title == "Mine" {
+				tree = ts.ID
+			}
 		}
-	}
-	if tree == "" {
-		t.Fatalf("%s: the window is not in the head's model: %+v", lang, snap.Trees)
+		if tree == "" {
+			if time.Now().After(deadline) {
+				t.Fatalf("%s: the window is not in the head's model: %+v", lang, snap.Trees)
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
 	}
 	time.Sleep(200 * time.Millisecond)
 	take("timer")
