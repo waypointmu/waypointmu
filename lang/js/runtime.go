@@ -480,14 +480,15 @@ func (rt *Runtime) readThen(fsys fs.FS, entry string, then func(Package, error))
 // only: bytecode from a package or the network is never loaded. done runs on the loop.
 func (rt *Runtime) Load(owner perm.Principal, p Package, done func(*Realm, error)) {
 	rs := rt.rs
+	cache := rs.cache()
 	src, _ := rootSource(p.Files, p.Entry)
 	key := SourceHash(src)
 	finish := func(bc []byte, hit bool) {
 		r, err := rt.start(owner, p, src, bc)
-		if err == nil && !hit && rs.o.Cache != nil && !r.dbgDirty {
+		if err == nil && !hit && cache != nil && !r.dbgDirty {
 			compiled := r.compiled
 			core.AsyncKind(rs.o.Loop, core.KindStore, rs.o.Src, func(context.Context) (struct{}, error) {
-				return struct{}{}, rs.o.Cache.Put(key, compiled)
+				return struct{}{}, cache.Put(key, compiled)
 			}, func(_ struct{}, err error) {
 				if err != nil {
 					rs.logf("warn", owner.ID, "bytecode cache write failed: %v", err)
@@ -496,28 +497,37 @@ func (rt *Runtime) Load(owner perm.Principal, p Package, done func(*Realm, error
 		}
 		done(r, err)
 	}
-	if rs.o.Cache == nil {
+	if cache == nil {
 		finish(nil, false)
 		return
 	}
 	core.AsyncKind(rs.o.Loop, core.KindStore, rs.o.Src, func(context.Context) ([]byte, error) {
-		bc, ok := rs.o.Cache.Get(key)
+		bc, ok := cache.Get(key)
 		if !ok {
 			return nil, nil
 		}
-		_ = rs.o.Cache.Touch()
+		_ = cache.Touch()
 		return bc, nil
 	}, func(bc []byte, _ error) { finish(bc, bc != nil) })
 }
 
+// cache is the bytecode cache, nil when none is set or the engine has no bytecode to keep.
+func (rs *Runtimes) cache() *Cache {
+	if rs.o.Cache == nil || !rs.eng.bytecode() {
+		return nil
+	}
+	return rs.o.Cache
+}
+
 // Evict removes unused cache generations off the loop (call at startup).
 func (rs *Runtimes) Evict(done func([]string, error)) {
-	if rs.o.Cache == nil {
+	cache := rs.o.Cache // evicting old generations is wanted whatever the engine
+	if cache == nil {
 		done(nil, nil)
 		return
 	}
 	core.AsyncKind(rs.o.Loop, core.KindStore, rs.o.Src, func(context.Context) ([]string, error) {
-		return rs.o.Cache.Evict()
+		return cache.Evict()
 	}, done)
 }
 
@@ -958,7 +968,7 @@ func (rs *Runtimes) WMEvent(world string, e wm.Event) {
 // loadLibraries runs cairn, the client's own JavaScript library (compiled in, pkg/stdlib): it publishes
 // its API as wpmu.ui (Label, Window, wm, ...) when it runs, so a script reaches the classes with no import.
 func (r *Realm) loadLibraries() error {
-	bc, err := r.vm.Compile(`import "cairn";`, "<cairn>")
+	bc, err := r.vm.Compile(`import "cairn";`, "<cairn-import>")
 	if err != nil {
 		return fmt.Errorf("js: cairn: %w", err)
 	}

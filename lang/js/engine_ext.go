@@ -16,6 +16,9 @@ type ExternalEngine struct {
 	NewVM func() (VM, error)
 	// Fingerprint names the engine build for the bytecode cache.
 	Fingerprint Fingerprint
+	// NoBytecode says the engine's Compile output is not bytecode a cache may keep (it is source or
+	// a handle); the bytecode cache is then skipped.
+	NoBytecode bool
 }
 
 func (e ExternalEngine) newVM() (vm, error) {
@@ -26,3 +29,5 @@ func (e ExternalEngine) newVM() (vm, error) {
 }
 
 func (e ExternalEngine) fingerprint() Fingerprint { return e.Fingerprint }
+
+func (e ExternalEngine) bytecode() bool { return !e.NoBytecode }
