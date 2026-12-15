@@ -91,12 +91,19 @@ func gaugeOrient(el *Element) string {
 	return "horizontal"
 }
 
-// gaugeText fills the gauge's text: {value}, {max}, {min} and {pct} (the whole percentage).
+// gaugeText is the text of a gauge element with its placeholders filled in.
 func gaugeText(e *Elements, el *Element) string {
 	t, _ := el.Props["text"].(string)
+	return GaugeText(t, el.Props)
+}
+
+// GaugeText fills a gauge's text from its props: {value}, {max}, {min} and {pct} (the whole
+// percentage). Every head that draws a gauge's text uses it.
+func GaugeText(t string, props map[string]ui.Value) string {
 	if !strings.Contains(t, "{") {
 		return t
 	}
+	el := &Element{Props: props}
 	r := strings.NewReplacer("{value}", ui.Format(num(el, "value", 0)), "{max}", ui.Format(num(el, "max", 100)),
 		"{min}", ui.Format(num(el, "min", 0)), "{pct}", ui.Format(math.Round(gaugeFrac(el)*100)))
 	return r.Replace(t)
