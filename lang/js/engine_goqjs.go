@@ -314,9 +314,12 @@ func (v *gqVM) Call(fn string, args ...any) (any, error) {
 	return out, nil
 }
 
+// disableJobsSkip turns the Jobs shortcut off (tests compare the two behaviours).
+var disableJobsSkip bool
+
 func (v *gqVM) Jobs() error {
 	v.materialize()
-	if v.rt != nil && v.qerr == nil && v.depth == 0 && !v.rt.Busy() {
+	if !disableJobsSkip && v.rt != nil && v.qerr == nil && v.depth == 0 && !v.rt.Busy() {
 		return nil // no microtask, no posted function: the context and watcher of a drain would do nothing
 	}
 	ctx, end := v.begin()
