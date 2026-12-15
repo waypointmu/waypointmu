@@ -9,6 +9,7 @@ package wm
 // budget and floor bound what games may take, and small heads collapse without saving anything.
 
 import (
+	"encoding/json"
 	"math"
 	"slices"
 	"sort"
@@ -170,6 +171,10 @@ type Profile struct {
 	Edges   map[string]*EdgeLayout `json:"edges,omitempty"`
 	Floats  []FloatLayout          `json:"floats,omitempty"`
 	Panels  map[string]*PanelPrefs `json:"panels,omitempty"`
+	// Widgets is a front's own arrangement of its widget container (snap regions, tabs, floats,
+	// closed widgets). The window manager does not read it: it is kept here so that the player's
+	// named layouts save and load it with the rest.
+	Widgets json.RawMessage `json:"widgets,omitempty"`
 }
 
 // Clone is a deep copy.
@@ -177,7 +182,7 @@ func (p *Profile) Clone() *Profile {
 	if p == nil {
 		return &Profile{}
 	}
-	out := &Profile{Corners: p.Corners, Floats: slices.Clone(p.Floats)}
+	out := &Profile{Corners: p.Corners, Floats: slices.Clone(p.Floats), Widgets: slices.Clone(p.Widgets)}
 	if p.Edges != nil {
 		out.Edges = map[string]*EdgeLayout{}
 		for k, e := range p.Edges {
