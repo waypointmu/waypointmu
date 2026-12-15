@@ -33,7 +33,7 @@ type SupportOptions struct {
 }
 
 // widgetsDegradedOnTUI are the catalogue widgets a terminal draws in a reduced form (04, section 3).
-var widgetsDegradedOnTUI = map[string]bool{"image": true, "canvas": true, "map": true, "cmdline": true, "sprite": true}
+var widgetsDegradedOnTUI = map[string]bool{"image": true, "canvas": true, "map": true, "mapview": true, "cmdline": true, "sprite": true}
 
 // widgetNames is the catalogue of 04 section 3; any other widget.<name> is unknown (None).
 var widgetNames = map[string]bool{
@@ -42,7 +42,7 @@ var widgetNames = map[string]bool{
 	"log": true, "heading": true, "code": true, "badge": true, "link": true, "notice": true, "gauge": true,
 	"meter": true, "spark": true, "graph": true, "bar-list": true, "list": true, "table": true, "tree": true,
 	"kv": true, "button": true, "toggle": true, "select": true, "slider": true, "input": true, "cmdline": true,
-	"menu": true, "image": true, "canvas": true, "sprite": true, "map": true, "menubar": true, "statusbar": true,
+	"menu": true, "image": true, "canvas": true, "sprite": true, "map": true, "mapview": true, "menubar": true, "statusbar": true,
 	"editor": true, "diff": true,
 }
 

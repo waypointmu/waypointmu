@@ -128,6 +128,11 @@ func init() {
 		p("objects", A), p("camera", O), p("scene", O)}})
 	def(WidgetSpec{Name: "sprite", Group: "graphics", Props: []PropSpec{p("sprite", A), p("alt", S)}})
 	def(WidgetSpec{Name: "map", Group: "graphics", Props: []PropSpec{p("rooms", A), p("links", A), p("here", A), p("zoom", N)}, Events: []string{"select"}})
+	// mapview: a map drawn by the front end from a scene of rooms, links, markers and labels (each a
+	// list of entries with an id, changed with merge_prop), so panning and zooming cross nothing.
+	// symbols names compiled art of the package; "art" is the engine's own: the symbols read from it.
+	def(WidgetSpec{Name: "mapview", Group: "graphics", Props: []PropSpec{p("rooms", L), p("links", L), p("markers", L), p("labels", L),
+		p("view", O), p("highlight", O), p("cell", N), p("symbols", S), p("art", O), p("alt", S)}, Events: []string{"select", "hover", "view"}})
 	// Tool widgets (workspaces)
 	def(WidgetSpec{Name: "menubar", Group: "tool", Props: []PropSpec{p("menus", L)}, Events: []string{"command"}})
 	def(WidgetSpec{Name: "statusbar", Group: "tool", Props: []PropSpec{p("segments", L)}})
@@ -193,6 +198,11 @@ func validateNode(n *Node) error {
 	for ev := range n.On {
 		if !w.AcceptsEvent(ev) && !slices.Contains(notifyEvents, ev) {
 			return fmt.Errorf("ui: node %s: widget %q has no event %q", n.ID, n.Widget, ev)
+		}
+	}
+	if n.Widget == "mapview" {
+		if err := validateMapview(n); err != nil {
+			return err
 		}
 	}
 	for name, v := range n.Props {
