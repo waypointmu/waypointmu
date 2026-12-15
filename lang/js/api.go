@@ -56,6 +56,10 @@ var API = []APIEntry{
 	{"gmcp.supports.add", Sync, []string{"entry"}},
 	{"gmcp.supports.remove", Sync, []string{"entry"}},
 
+	{"msdp.get", Sync, []string{"name"}},
+	{"msdp.on", Sync, []string{"fn"}},
+	{"msdp.off", Sync, []string{"handle"}},
+
 	{"events.on", Sync, []string{"name", "fn"}},
 	{"events.off", Sync, []string{"handle"}},
 	{"events.raise", Sync, []string{"name", "...args"}},
@@ -544,6 +548,9 @@ func init() {
 			}
 			return nil, g.AddSupportsAs(r.session(), "js:"+r.id, a.str(0))
 		},
+		"msdp.get": (*Realm).msdpGet,
+		"msdp.on":  (*Realm).msdpOn,
+		"msdp.off": func(r *Realm, a args) (any, error) { r.unsubscribe(int(a.num(0))); return nil, nil },
 		"gmcp.supports.remove": func(r *Realm, a args) (any, error) {
 			g := r.rt.rs.o.GMCP
 			if g == nil {

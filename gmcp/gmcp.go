@@ -77,6 +77,7 @@ type sess struct {
 	supports  supports
 	mergeKeys map[string]bool
 	claims    map[string]*sessClaim // session claims (ClaimSession)
+	msdp      msdpState             // msdp.go
 }
 
 // New returns an empty State.
@@ -183,6 +184,7 @@ func (s *State) SetEmitter(e Emitter) { s.o.Emitter = e }
 // Disable marks GMCP off for a session (connection closed or option refused). The tree is kept.
 func (s *State) Disable(session string) {
 	x := s.sess(session)
+	x.msdp.vars = nil
 	if !x.enabled {
 		return
 	}

@@ -1,4 +1,4 @@
-api 34
+api 35
 sync clipboard.set(text)
 stub commands.add()
 async crypto.digest(algo, data)
@@ -67,6 +67,9 @@ sync log.info(text)
 sync log.warn(text)
 async media.play(src, opts)
 sync media.stop(handle)
+sync msdp.get(name)
+sync msdp.off(handle)
+sync msdp.on(fn)
 sync navigator.info()
 sync perm.has(cap)
 async perm.request(cap, why)
