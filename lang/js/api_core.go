@@ -41,12 +41,17 @@ type PackageInfo struct {
 	ClientWide  bool
 	Dir         string // its files: all api.read can name
 	// Allowed reports whether the player allows a permission ("send", "lines", "input",
-	// "ui:commands"); nil allows none.
+	// "ui:commands"); nil allows none. A world package cannot declare "ui:commands" (gmcpkg's
+	// rules.json makes it global_only): its commands (api.on("command")) run on "input", which
+	// is what it must declare; "ui:commands" is accepted for client-wide packages.
 	Allowed func(permission string) bool
 	// Ask puts a permission to the player at first use (mpkg.StdHost.Ask); nil asks nothing.
-	Ask     func(permission string) bool
-	Storage PackageStorage // nil: api.storage says it is not available
-	Linked  Linked         // what an import of "@..." reaches (linked.go); nil: nothing
+	Ask func(permission string) bool
+	// Breached tells the manager the runtime switched the package off after hard breaches
+	// (mpkg.StdHost.Breached); nil: nothing is recorded.
+	Breached func()
+	Storage  PackageStorage // nil: api.storage says it is not available
+	Linked   Linked         // what an import of "@..." reaches (linked.go); nil: nothing
 	// LastRun is the version that ran last ("" never), for the install and upgrade events.
 	LastRun    func() string
 	SetLastRun func(version string)
@@ -54,6 +59,7 @@ type PackageInfo struct {
 
 type stdState struct {
 	PackageInfo
+	cmds   []string          // the command names it registered (api.on("command", name))
 	life   []lifeListener    // lifecycle, connect and disconnect listeners
 	panels map[string]string // window id -> tree
 	panelN int
@@ -148,6 +154,17 @@ func (r *Realm) wants(permission string) bool {
 	return r.may(permission) || r.std.Ask != nil && r.std.Ask(permission)
 }
 
+// warnDuplicateCommand logs a warning when another running package of the world already
+// registered the command name. Who wins is unchanged (the first registered answers).
+func (r *Realm) warnDuplicateCommand(name string) {
+	for id, o := range r.rt.realms {
+		if o == r || o.std == nil || o.closed || o.off || !slices.Contains(o.std.cmds, name) {
+			continue
+		}
+		r.rt.rs.logf("warn", r.id, "command %q is already registered by package %s; %s registers it too (both are kept, only one answers)", name, id, r.id)
+	}
+}
+
 // listenerOf remembers which listener a callback belongs to, so an async failure of it is counted.
 func (r *Realm) listenerOf(cb, h int) {
 	if r.cbH == nil {
@@ -156,8 +173,21 @@ func (r *Realm) listenerOf(cb, h int) {
 	r.cbH[cb] = h
 }
 
-func (r *Realm) refusal(permission string) error {
-	return fmt.Errorf("%w: %s needs the %q permission, which it does not have", errPermission, r.id, permission)
+func (r *Realm) refusal(permissions ...string) error {
+	return deniedNeeds(r.id, permissions...)
+}
+
+// deniedNeeds is the one text of a missing permission: the caller adds "wpmu.<fn>: " (or "api.<fn>: ").
+func deniedNeeds(pkg string, permissions ...string) error {
+	q := make([]string, len(permissions))
+	for i, p := range permissions {
+		q[i] = fmt.Sprintf("%q", p)
+	}
+	list, noun := strings.Join(q, ", "), "permission"
+	if n := len(q); n > 1 {
+		list, noun = strings.Join(q[:n-1], ", ")+" and "+q[n-1], "permissions"
+	}
+	return fmt.Errorf("%w: %s needs the %s %s, which it does not have", errPermission, pkg, list, noun)
 }
 
 // contain refuses a package of the standard the calls of wpmu that reach past its permissions
@@ -167,10 +197,14 @@ func (r *Realm) contain(name string, a args) error {
 		return nil
 	}
 	need := func(permissions ...string) error {
+		var missing []string
 		for _, p := range permissions {
 			if !r.may(p) {
-				return r.refusal(p)
+				missing = append(missing, p)
 			}
+		}
+		if len(missing) > 0 {
+			return r.refusal(missing...) // all of them, not the first
 		}
 		return nil
 	}
@@ -197,7 +231,7 @@ func (r *Realm) contain(name string, a args) error {
 	case name == "session.capture":
 		return need("send", "lines")
 	case slices.Contains([]string{"session.disconnect", "session.feed", "session.setCharset", "session.setGameType"}, name):
-		return fmt.Errorf("%w: not for packages", errPermission)
+		return fmt.Errorf("%w: %s may not call it, it is not for packages", errPermission, r.id)
 	}
 	return nil
 }
@@ -340,7 +374,7 @@ func (r *Realm) coreOn(a args) (any, error) {
 		}, trigger.Alias)
 	case "command":
 		if !r.may("ui:commands") && !r.may("input") && !r.wants("ui:commands") && !r.wants("input") {
-			return nil, r.refusal("ui:commands")
+			return nil, r.refusal("input") // what a world package can declare; ui:commands is for client-wide ones
 		}
 		name := a.str(1)
 		if !commandName.MatchString(name) {
@@ -350,6 +384,8 @@ func (r *Realm) coreOn(a args) (any, error) {
 		if err != nil {
 			return nil, err
 		}
+		r.warnDuplicateCommand(name)
+		r.std.cmds = append(r.std.cmds, name)
 		return r.corePattern("regex", "^"+regexp.QuoteMeta(name)+`(?:\s+(.*))?$`, func(h int, c *trigger.Context) {
 			if c.Input == nil || r.rt.rs.consumed == c || !r.may("ui:commands") && !r.may("input") {
 				return

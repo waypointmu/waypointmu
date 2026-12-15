@@ -8,7 +8,6 @@ package mpkg
 // one interpreter for every world.
 
 import (
-	"time"
 	"errors"
 	"fmt"
 	"io"
@@ -17,6 +16,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/waypointmu/gmcpkg"
 	"github.com/waypointmu/waypointmu/perm"
@@ -273,11 +273,15 @@ type StdHost struct {
 	// Official says it is the client's own (Official): it may hold the capabilities perm.OfficialOnly
 	// names and run programs the player allowed (wpmu.exec).
 	Official bool
-	Allowed func(permission string) bool // the standard's names: send, lines, input, ui:commands
+	Allowed  func(permission string) bool // the standard's names: send, lines, input, ui:commands (client-wide only; a world package's commands use input)
 	// Ask puts a declared, unanswered "input" or "ui:commands" to the player in the client's own
 	// prompt. True: allowed, or the question is open (nothing is delivered until a yes).
-	Ask        func(permission string) bool
-	Storage    *gmcpkg.Storage
+	Ask     func(permission string) bool
+	Storage *gmcpkg.Storage
+	// Breached is called (once, off the failing call) when the runtime switched the package off after
+	// repeated hard breaches: the manager records it, so the list says so and a restart does not run it
+	// again; only an explicit enable does.
+	Breached   func()
 	Linked     Linked        // what its code reaches of linked packages (linked.go)
 	LastRun    func() string // the version that ran last, "" never
 	SetLastRun func(version string)
@@ -329,9 +333,14 @@ func (m *Manager) stdHost(g *gmcpkg.Manager, world string, r gmcpkg.Installed) (
 		return nil, err
 	}
 	id, file := r.ID, filepath.Join(st.Dir, lastRunFile)
+	var breached func()
+	if world != "" { // a client-wide package has no world to be switched off in
+		breached = func() { _ = m.MarkBreached(world, id) }
+	}
 	return &StdHost{
 		ClientWide: world == "" && r.ClientWide,
 		Storage:    st,
+		Breached:   breached,
 		Linked:     stdLinked{m, world, id},
 		Allowed: func(permission string) bool {
 			if ok, err := g.Allowed(world, id, permission); err == nil && ok {

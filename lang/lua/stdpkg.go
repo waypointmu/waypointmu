@@ -435,7 +435,7 @@ func (r *Runtime) coreAPI(so *scriptEnv, sp *stdPkg) *glua.LTable {
 			}))
 		case "command":
 			if !r.may(so, "ui:commands") && !r.may(so, "input") && !r.wants(so, "ui:commands") && !r.wants(so, "input") {
-				L.RaiseError("api.on command: %s", r.refusal(so, "ui:commands").Error())
+				L.RaiseError("api.on command: %s", r.refusal(so, "input").Error())
 			}
 			name, f := L.CheckString(at+1), L.CheckFunction(at+2)
 			if !commandName.MatchString(name) {

@@ -328,13 +328,16 @@ func (m *Manager) stdState(world, id string) (state, why string) {
 		if !stdListed(r, world) {
 			return "", ""
 		}
+		if stdOffForLimits(r.Worlds[world]) && !r.ActiveIn(world) {
+			return ActBreached, "switched off after script limit breaches (/package -e " + id + " runs it again)"
+		}
 		if !r.ActiveIn(world) && !r.Disabled {
 			return ActInactive, ""
 		}
 	}
 	switch {
-	case r.Worlds[world].Reason == reasonBreached:
-		return ActBreached, "switched off after script limit breaches"
+	case stdOffForLimits(r.Worlds[world]) && !r.ActiveIn(world):
+		return ActBreached, "switched off after script limit breaches (/package -e " + id + " runs it again)"
 	case m.o.Stopped != nil && m.o.Stopped(where):
 		return ActStopped, "scripts are off (/scripts on)"
 	case m.stdIsLoaded(where, id):

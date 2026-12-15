@@ -3,6 +3,7 @@
 package js
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -235,7 +236,9 @@ globalThis.structuredClone = (value) => {
 };
 const str = (a) => a.map((x) => typeof x === "string" ? x : JSON.stringify(x)).join(" ");
 globalThis.console = { log: (...a) => wpmu.log.info(str(a)), info: (...a) => wpmu.log.info(str(a)), warn: (...a) => wpmu.log.warn(str(a)), error: (...a) => wpmu.log.error(str(a)) };
-})();
+`)
+	b.WriteString(stdNamesPrelude) // api_stdnames_prelude.go: runs after console and the timers exist
+	b.WriteString(`})();
 `)
 	return b.String()
 }
@@ -336,6 +339,9 @@ func (r *Realm) install() error {
 		id := r.nextAsync
 		// Settle on a later loop turn, never inside the call that created the promise.
 		done := func(v any, err error) {
+			if err != nil && errors.Is(err, errPermission) && !strings.HasPrefix(err.Error(), "wpmu.") {
+				err = fmt.Errorf("wpmu.%s: %w", name, err) // every denial names its function
+			}
 			r.rt.rs.o.Loop.Post(r.rt.rs.o.Src, func() { r.settle(id, v, err) })
 		}
 		if err := r.contain(name, a); err != nil {
@@ -394,9 +400,9 @@ func (r *Realm) check(c perm.Capability) error {
 	case perm.Allow:
 		return nil
 	case perm.Ask:
-		return fmt.Errorf("%w: %s needs a grant (wpmu.perm.request)", errPermission, c)
+		return fmt.Errorf("%w: %s needs the %q permission, which it does not have yet (ask with wpmu.perm.request)", errPermission, r.id, string(c))
 	}
-	return fmt.Errorf("%w: %s", errPermission, c)
+	return deniedNeeds(r.id, string(c))
 }
 
 func (r *Realm) storage() (Storage, error) {
@@ -875,6 +881,7 @@ func init() {
 				Method  string            `json:"method"`
 				Headers map[string]string `json:"headers"`
 				Body    string            `json:"body"`
+				BodyB64 string            `json:"bodyBase64"` // binary body (api_stdnames_prelude.go)
 				MaxSize int64             `json:"maxSize"`
 			}
 			if len(a) > 1 {
@@ -886,6 +893,14 @@ func init() {
 			req := fetch.Request{URL: a.str(0), Method: o.Method, Header: o.Headers, MaxSize: o.MaxSize}
 			if o.Body != "" {
 				req.Body = []byte(o.Body)
+			}
+			if o.BodyB64 != "" {
+				b, err := base64.StdEncoding.DecodeString(o.BodyB64)
+				if err != nil || len(b) > 16<<20 {
+					done(nil, errors.New("http.request: invalid bodyBase64"))
+					return
+				}
+				req.Body = b
 			}
 			p := r.owner
 			if p.World == "" {
@@ -1082,6 +1097,14 @@ func (r *Realm) addTrigger(a args) (any, error) {
 	}
 	cb := spec.Fn.CB
 	name := spec.Name
+	label := name // what errors and breaches call it
+	if label == "" {
+		src := spec.Pattern
+		if len(src) > 40 {
+			src = src[:40] + "..."
+		}
+		label = fmt.Sprintf("(unnamed: %s)", src)
+	}
 	d := trigger.Def{
 		Owner: trigger.Principal("js:" + r.id), Kind: kind, World: r.rt.world, Name: name, Group: spec.Group,
 		Priority: spec.Priority, Shots: spec.Shots, Enabled: true,
@@ -1106,7 +1129,7 @@ func (r *Realm) addTrigger(a args) (any, error) {
 			if c.Match.Open {
 				ev["open"] = true
 			}
-			res, err := r.fire(ck, "trigger "+name, cb, ev)
+			res, err := r.fire(ck, "trigger "+label, cb, ev)
 			if err == nil && c.Input != nil && res != "" {
 				var s string
 				if json.Unmarshal([]byte(res), &s) == nil {
