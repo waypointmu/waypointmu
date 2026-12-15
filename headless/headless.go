@@ -85,6 +85,9 @@ type Options struct {
 	Presentation gplus.Caps
 	// Look is the player's look setting: "" or "auto" follows the place's theme.
 	Look string
+	// StorageDir, when set, gives each JavaScript package its own wpmu.store files, kv and db
+	// under it (storage.go); "" leaves storage unavailable.
+	StorageDir string
 }
 
 // Report kinds.
@@ -167,24 +170,25 @@ var ErrClosed = errors.New("headless: closed")
 
 // Host is one headless engine with at most one package loaded.
 type Host struct {
-	o      Options
-	world  string
-	loop   *core.Loop
-	ran    chan struct{}
-	hub    *head.Hub
-	gh     *gui.Head
-	caps   display.Caps
-	trees  *ui.Trees
-	wm     *wm.WM
-	reg    *trigger.Registry
-	gm     *gmcp.State
-	lua    *lua.Worlds
-	js     *js.Runtimes // nil in a build without JavaScript
-	jsErr  error
-	loaded *Info
-	packs  []*loadedPack // the package and those beside it, in the order they were loaded
-	acting string        // the package whose exported function runs now
-	stores map[string]*memory
+	pkgStore *pkgStores
+	o        Options
+	world    string
+	loop     *core.Loop
+	ran      chan struct{}
+	hub      *head.Hub
+	gh       *gui.Head
+	caps     display.Caps
+	trees    *ui.Trees
+	wm       *wm.WM
+	reg      *trigger.Registry
+	gm       *gmcp.State
+	lua      *lua.Worlds
+	js       *js.Runtimes // nil in a build without JavaScript
+	jsErr    error
+	loaded   *Info
+	packs    []*loadedPack // the package and those beside it, in the order they were loaded
+	acting   string        // the package whose exported function runs now
+	stores   map[string]*memory
 	// the GMCP+ side, while a GMCP+ package is loaded
 	gnext   *gnext.Client
 	plus    *gplus.Client
@@ -236,7 +240,12 @@ func New(o Options) (*Host, error) {
 	if err := h.reg.RegisterMatcher(lua.Matcher{Worlds: h.lua}); err != nil {
 		return nil, err
 	}
-	h.js, h.jsErr = js.New(js.Options{Loop: h.loop, Src: srcHost, Triggers: h.reg, GMCP: h.gm, UI: h.trees, Front: "gui",
+	var jsStorage func(perm.Principal) (js.Storage, error)
+	if o.StorageDir != "" {
+		h.pkgStore = &pkgStores{dir: o.StorageDir}
+		jsStorage = h.pkgStore.get
+	}
+	h.js, h.jsErr = js.New(js.Options{Storage: jsStorage, Loop: h.loop, Src: srcHost, Triggers: h.reg, GMCP: h.gm, UI: h.trees, Front: "gui",
 		Perm:    perm.NewManager(perm.Options{Records: records{h}}),
 		Display: func(string) display.Caps { return h.caps },
 		WM:      func(string) *wm.WM { return h.wm },
@@ -309,6 +318,9 @@ func (h *Host) Close() {
 		h.hub.Close()
 	})
 	_ = h.loop.Close()
+	if h.pkgStore != nil {
+		h.pkgStore.close()
+	}
 }
 
 // Handle takes one input. It returns once the package's handlers have run.

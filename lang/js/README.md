@@ -27,6 +27,28 @@ The QuickJS binding: `Runtimes` (one per engine) -> `Runtime` (one per world) ->
 | **`ui._raw.mount/patch/bind/setData/unmount/callback`** | **internal and unstable**: low-level primitives over waypointmu/ui. The public, object-oriented UI API is being designed separately and will be built on these |
 | `head.*`, `media.*`, `session.*`, `commands.add`, `pkg.*`, `ui.workspace`, `ui.notice` | stubs: throw "not implemented yet" |
 
+## Standard names (browser/worker style)
+
+Defined only when the name is absent, in every realm (desktop, terminal, web wasm, Studio); security review in
+`WEBAPIS_SECURITY.md`, WebSocket design in `docs/design/web-std-websocket.md` (not implemented). `window` and `document` are
+deliberately **not** defined.
+
+| Name | Is | Alias of / uses | Deviation |
+|---|---|---|---|
+| `self` | `globalThis` | alias | none |
+| `DOMException(msg, name)` | named errors with legacy `code` | pure JS | no `*_ERR` constants, no `cause` |
+| `Event`, `CustomEvent`, `EventTarget` | listeners (once, signal, passive, handleEvent, de-dup, order, stopImmediatePropagation, preventDefault) | pure JS, separate from `wpmu.events` | no capture/bubble tree, no `on<type>` attributes |
+| `AbortController`, `AbortSignal` (`abort`, `timeout`, `any`, `throwIfAborted`, `onabort`) | cancellation | `AbortSignal.timeout` = `wpmu.timer.after` | `fetch`/`http.request` `{signal}` rejects at abort and drops the late result; the Go request still runs to its own limit |
+| `crypto.getRandomValues`, `crypto.randomUUID`, `crypto.subtle.digest` | secure random, v4 UUID, SHA-1/256/384/512 | new host `wpmu.crypto.random(n)` (<= 64 KiB), `wpmu.crypto.digest(algo, b64)` (<= 16 MiB) | no other `subtle` method |
+| `Blob`, `File`, `FormData` | in-memory (16 MiB each, 32 MiB live per realm) | pure JS; files in/out: `new Blob([await wpmu.fs.read(p)])` | no `stream()`, no form-element constructor, no `Response`/`Request` exist |
+| `wpmu.http.request({body})` | also takes `URLSearchParams`, `FormData` (multipart), `Blob`, ArrayBuffer views | new option `bodyBase64` | |
+| `navigator` | `userAgent` `WaypointMU/<version> (<gui\|tui>)`, `language(s)`, `onLine`, `hardwareConcurrency` 1, `platform` | new host `wpmu.navigator.info()` | nothing else |
+| `fetch(url, init)` (lazy) | thin alias of `wpmu.http.request` returning a minimal Response-like object (`ok`, `status`, `headers.get/has/forEach`, `text/json/arrayBuffer/blob`, one read) | `wpmu.http.request` (so `net:<host>` applies) | text body only (binary is not byte-exact); no `Headers`/`Request`/`Response` classes, no `clone`, no streaming |
+| `reportError(e)` | `wpmu.log.error` | alias | |
+| `setTimeout/setInterval(fn, ms, ...args)` | extra arguments passed | wraps `wpmu.timer` | |
+| `console.debug/assert/count/countReset/time/timeEnd/timeLog/trace` | | `wpmu.log` via `console.info/error` | no `table`, `group` |
+| `structuredClone` | now throws `DOMException` `DataCloneError` | wrap | |
+
 ## Wiring still to do
 
 - The engine's `ui.EventSink` calls `Runtimes.HandleUIEvent` for owners `pkg:<id>` / `ext:<id>`.

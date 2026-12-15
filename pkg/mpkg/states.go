@@ -491,7 +491,7 @@ func (m *Manager) Resume(id string) (string, error) {
 // same package keeps running in other worlds.
 func (m *Manager) MarkBreached(world, id string) error {
 	if IsStdID(id) {
-		err := m.stdChoose(id, world, no(), reasonBreached)
+		err := m.stdChoose(id, world, no(), reasonLimits)
 		m.stdStop(world, id, false)
 		return err
 	}
