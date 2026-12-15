@@ -264,8 +264,12 @@
   "permission": "none"
  },
  "media.play": {
-  "description": "Stub: not implemented.",
-  "permission": "n/a"
+  "description": "Plays a sound file of the package (8 MiB cap) or an https address allowed by the net permission in the client's own player; options volume and loop; returns a handle. Needs a client with a player (the web client); elsewhere it reports not available in this client.",
+  "permission": "media (and net:<host> for an address)"
+ },
+ "media.stop": {
+  "description": "Stops a sound this package started with media.play; a package can stop only its own sounds.",
+  "permission": "media"
  },
  "navigator.info": {
   "description": "Returns {version, front, platform, language} for the navigator global (api_stdnames.go).",
