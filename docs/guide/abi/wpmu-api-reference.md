@@ -2,7 +2,7 @@
 
 # wpmu API reference (generated)
 
-API version: 27. 207 entries.
+API version: 28. 208 entries.
 
 Kinds: `sync` returns its result directly, `async` returns a Promise (JavaScript) or yields (other languages), `stub` exists but throws `wpmu.<name> is not implemented yet`.
 
@@ -80,7 +80,8 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.log.error` | `text` | none | Writes an error line to the package log. |
 | sync | `wpmu.log.info` | `text` | none | Writes an info line to the package log. |
 | sync | `wpmu.log.warn` | `text` | none | Writes a warning line to the package log. |
-| stub | `wpmu.media.play` |  | n/a | Stub: not implemented. |
+| async | `wpmu.media.play` | `src, opts` | media (and net:<host> for an address) | Plays a sound file of the package (8 MiB cap) or an https address allowed by the net permission in the client's own player; options volume and loop; returns a handle. Needs a client with a player (the web client); elsewhere it reports not available in this client. |
+| sync | `wpmu.media.stop` | `handle` | media | Stops a sound this package started with media.play; a package can stop only its own sounds. |
 | sync | `wpmu.navigator.info` |  | none | Returns {version, front, platform, language} for the navigator global (api_stdnames.go). |
 | sync | `wpmu.perm.has` | `cap` | none | Reports whether a capability string is currently allowed. |
 | async | `wpmu.perm.request` | `cap, why` | none (asks the player) | Asks the player to grant a capability, with a reason. |
