@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -44,6 +45,8 @@ type OfferResult struct {
 	State       string // OfferRunning, OfferRefused or OfferFailed
 	Reason      string // a reason code: denied, missing_feature, missing_dependency, ...
 	Detail      string // for the player or the log
+	// Line, when set, is what the player is told, as it is: one line for several results.
+	Line string
 	// Loaded is the installed package when State is OfferRunning, or when its code failed but
 	// its data is there.
 	Loaded *gmcpkg.Loaded
@@ -102,6 +105,24 @@ func (m *Manager) InstallOffers(world, origin string, connRelayed bool, offers [
 		default:
 			plan.want = append(plan.want, o)
 		}
+	}
+	// Outside developer mode a plain http address is never fetched: one line says so for them
+	// all, not one for each.
+	if !m.Developer() {
+		plain := 0
+		plan.want = slices.DeleteFunc(plan.want, func(o gmcpkg.Offer) bool {
+			u, err := url.Parse(o.URL)
+			if o.Data != nil || err != nil || u.Scheme != "http" {
+				return false
+			}
+			r := OfferResult{ID: o.ID, Version: o.Version, State: OfferRefused, Reason: "denied"}
+			if plain == 0 {
+				r.Line = "% The game's packages were" + " " + OfferRefused + ": their address is not an https address. Plain http needs developer mode (/package developer on)."
+			}
+			plain++
+			results = append(results, r)
+			return true
+		})
 	}
 	if len(plan.want) == 0 {
 		done(results)
