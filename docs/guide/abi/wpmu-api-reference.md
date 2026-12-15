@@ -2,7 +2,7 @@
 
 # wpmu API reference (generated)
 
-API version: 34. 232 entries.
+API version: 40. 238 entries.
 
 Kinds: `sync` returns its result directly, `async` returns a Promise (JavaScript) or yields (other languages), `stub` exists but throws `wpmu.<name> is not implemented yet`.
 
@@ -23,12 +23,14 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.dialog.clearRecent` |  | dialog:files | Clears the list of files the extension picked recently. |
 | async | `wpmu.dialog.openFile` | `opts` | dialog:files | Shows the native open-file panel and returns the chosen file. |
 | async | `wpmu.dialog.openFolder` | `opts` | dialog:files | Shows the native folder panel and returns the chosen folder. |
+| async | `wpmu.dialog.prompt` | `opts` | none | Asks the player for a line of text ({title, label, value}); resolves to the text, or null when they cancel. |
 | async | `wpmu.dialog.readFile` | `path, opts` | dialog:files | Reads a file the player picked in a native panel earlier. |
 | async | `wpmu.dialog.readFolder` | `path, opts` | dialog:files | Lists a folder the player picked in a native panel earlier. |
 | sync | `wpmu.dialog.recent` |  | dialog:files | Lists the files and folders picked recently. |
 | async | `wpmu.dialog.saveFile` | `opts` | dialog:files | Shows the native save panel and returns the chosen path. |
 | async | `wpmu.dialog.writeFile` | `path, text, opts` | dialog:files | Writes a file at a path the player chose in a save panel. |
 | sync | `wpmu.display` |  | none | Returns the display capabilities of the world's front end. |
+| sync | `wpmu.echo` | `text` | none | Shows a line in the world's output, on this computer only: nothing is sent to the game. |
 | sync | `wpmu.encoding.base64ToText` | `b64` | none | Decodes a base64 string to UTF-8 text. |
 | sync | `wpmu.events.off` | `handle` | none | Removes an event listener by handle. |
 | sync | `wpmu.events.on` | `name, fn` | none | Listens to an engine or custom event by name; returns a handle. |
@@ -46,6 +48,7 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.gmcp.get` | `path` | none | Returns the current value at a GMCP path, or undefined. |
 | sync | `wpmu.gmcp.on` | `pkg, fn` | none | Listens to a GMCP package; returns a handle. |
 | sync | `wpmu.gmcp.release` | `handle` | none | Releases a GMCP claim by handle. |
+| sync | `wpmu.gmcp.replayed` | `name` | none | Reports whether the value held under name arrived before this package started (after a reload, say) with nothing of that name since. |
 | sync | `wpmu.gmcp.send` | `pkg, data` | gmcp:<pkg> | Sends a GMCP message (package name and optional JSON data). |
 | sync | `wpmu.gmcp.supportReport` | `pkg, items` | gmcp:Client.GNext.Support.Report | Sends a GNext support report with the given items. |
 | sync | `wpmu.gmcp.supports.add` | `entry` | gmcp:supports | Adds a package to the client's GMCP Core.Supports list. |
@@ -82,6 +85,9 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.log.warn` | `text` | none | Writes a warning line to the package log. |
 | async | `wpmu.media.play` | `src, opts` | media (and net:<host> for an address) | Plays a sound file of the package (8 MiB cap) or an https address allowed by the net permission in the client's own player; options volume and loop; returns a handle. Needs a client with a player (the web client); elsewhere it reports not available in this client. |
 | sync | `wpmu.media.stop` | `handle` | media | Stops a sound this package started with media.play; a package can stop only its own sounds. |
+| sync | `wpmu.msdp.get` | `name` | gmcp:MSDP | Returns the latest value of an MSDP variable the game reported, or with no name an object of all of them. |
+| sync | `wpmu.msdp.off` | `handle` | none | Ends a listener made by msdp.on. |
+| sync | `wpmu.msdp.on` | `fn` | gmcp:MSDP | Calls fn(name, value) for every MSDP variable the game reports; returns a handle for msdp.off. |
 | sync | `wpmu.navigator.info` |  | none | Returns {version, front, platform, language} for the navigator global (api_stdnames.go). |
 | sync | `wpmu.perm.has` | `cap` | none | Reports whether a capability string is currently allowed. |
 | async | `wpmu.perm.request` | `cap, why` | none (asks the player) | Asks the player to grant a capability, with a reason. |

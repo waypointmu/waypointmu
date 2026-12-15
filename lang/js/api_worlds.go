@@ -12,7 +12,8 @@ package js
 //	wpmu.worlds.getField(name, id)        the stored value of this package's field (null: unset)
 //	wpmu.worlds.setField(name, id, value) store it (checked against the field's type)
 //
-// A field is {id, label, type: "select"|"text"|"toggle", options, help}. options is a list of
+// A field is {id, label, type: "select"|"text"|"toggle", options, help}. options may be a function,
+// called with the name of the world being edited. options is a list of
 // strings or {value, label}, or a function returning one, asked each time the dialog opens
 // (select only). The value is kept with the world record under the key "<package id>.<id>" in the
 // record's "ext" object (ext.<package>.<id>), so it survives export, import and renaming of
@@ -153,7 +154,11 @@ func parseOptions(raw json.RawMessage) ([]FieldOption, error) {
 
 // WorldFields returns every field the loaded client-level extensions registered, options
 // resolved now (a function is called on the loop). Call it on the engine loop.
-func (rs *Runtimes) WorldFields() []WorldField {
+func (rs *Runtimes) WorldFields() []WorldField { return rs.WorldFieldsFor("") }
+
+// WorldFieldsFor is WorldFields for the world being edited: an options function is called with its
+// name ("" for a world not saved yet). Loop only.
+func (rs *Runtimes) WorldFieldsFor(world string) []WorldField {
 	rt := rs.worlds[""]
 	if rt == nil {
 		return nil
@@ -178,7 +183,7 @@ func (rs *Runtimes) WorldFields() []WorldField {
 			f := r.worldFields[fid]
 			wf := WorldField{Package: r.id, Key: r.id + "." + f.ID, ID: f.ID, Label: f.Label, Type: f.Type, Help: f.Help, Options: f.Options}
 			if f.OptionsCB != 0 {
-				if res, err := r.fire(callHandler, "world field options "+f.ID, f.OptionsCB); err == nil {
+				if res, err := r.fire(callHandler, "world field options "+f.ID, f.OptionsCB, world); err == nil {
 					if opts, err := parseOptions(json.RawMessage(res)); err == nil {
 						wf.Options = opts
 					} else {
