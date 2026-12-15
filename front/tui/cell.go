@@ -91,7 +91,9 @@ func (r Rect) intersect(o Rect) Rect {
 type Buffer struct {
 	W, H  int
 	Cells []Cell
-	clip  Rect
+	// Images are the pictures that go over some of the cells on a terminal that shows them.
+	Images []MapImage
+	clip   Rect
 	// node and window are stamped into every cell written, for hit-testing.
 	node   ui.NodeID
 	window string
