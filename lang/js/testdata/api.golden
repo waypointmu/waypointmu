@@ -1,4 +1,4 @@
-api 33
+api 34
 sync clipboard.set(text)
 stub commands.add()
 async crypto.digest(algo, data)

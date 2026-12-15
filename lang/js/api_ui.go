@@ -213,7 +213,7 @@ func (h rawRealm) Draws() bool { return h.r.rt.rs.o.Front == "gui" }
 
 // ReadFile reads a file of the realm's installed package; nothing outside its folder.
 func (h rawRealm) ReadFile(name string) ([]byte, error) {
-	return wm.ReadPackageFile(h.PackageDir(), name, mudart.MaxBytes)
+	return wm.ReadRequiredFile(h.PackageDir(), h.r.linked(), name, mudart.MaxBytes)
 }
 
 func (h rawRealm) PackageDir() string {

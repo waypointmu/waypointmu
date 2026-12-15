@@ -523,7 +523,7 @@ func (r *Runtime) coreAPI(so *scriptEnv, sp *stdPkg) *glua.LTable {
 	})
 
 	fn("read", func(L *glua.LState, at int) int {
-		b, err := readPackageFile(sp.Dir, L.CheckString(at))
+		b, err := wm.ReadRequiredFile(sp.Dir, sp.Linked, L.CheckString(at), wm.MaxPackageRead)
 		if err != nil {
 			L.Push(glua.LNil)
 			return 1
@@ -616,11 +616,6 @@ func (r *Runtime) coreRule(so *scriptEnv, ru *rule, f *glua.LFunction, args func
 	id := r.addRule(ru)
 	r.gn.subs[h] = func() { r.remove(id) }
 	return h
-}
-
-// readPackageFile reads a file of the package by its path in it; nothing outside is reachable.
-func readPackageFile(dir, name string) ([]byte, error) {
-	return wm.ReadPackageFile(dir, name, wm.MaxPackageRead)
 }
 
 // stdPanel is api.panel{x, y, w, h, text, align} (wm.OpenPanel). Returns a handle with text(s)

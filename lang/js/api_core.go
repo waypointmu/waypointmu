@@ -520,7 +520,7 @@ func (r *Realm) coreSend(a args) (any, error) {
 // coreReadFile is api.read: {text} for UTF-8, else {bytes} (one character per byte), nothing for
 // a file the package does not have.
 func (r *Realm) coreReadFile(a args) (any, error) {
-	b, err := wm.ReadPackageFile(r.std.Dir, a.str(0), wm.MaxPackageRead)
+	b, err := wm.ReadRequiredFile(r.std.Dir, r.linked(), a.str(0), wm.MaxPackageRead)
 	if err != nil {
 		return nil, nil
 	}

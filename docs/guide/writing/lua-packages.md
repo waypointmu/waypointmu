@@ -226,6 +226,7 @@ end }
 | `api:log(level, text)` | `info`, `warn`, `error` |
 | `api.storage` | `get`, `set`, `delete`: the package's own key-value store |
 | `api:read(path)` | a file of this package by relative path, or nil (no `..`, no symlinks out) |
+| `api:read("@ns/name/path")` | a file of a library (`kind: library`) this package lists in `requires` and is linked to, read-only, or nil. No permission is needed; no other package can be named. The same path works wherever the UI takes a file of the package: `wpmu.ui._raw.read`, `wpmu.ui._raw.mudart.info`/`frame`, canvas `png` layers and fonts |
 | `api:send(text)` | send a command: needs `send` |
 | `api:panel{x, y, w, h, text, align}` | a small panel; text is literal; returns a handle with `text(s)` and `close()` |
 
