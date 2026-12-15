@@ -350,6 +350,10 @@ func literalPrefix(src string) (lit string, anchored bool) {
 			for i < len(src) && src[i] != ']' {
 				if src[i] == '\\' {
 					i++
+				} else if src[i] == '[' && i+1 < len(src) && strings.IndexByte(":.=", src[i+1]) >= 0 {
+					if end := strings.Index(src[i+2:], string(src[i+1])+"]"); end >= 0 {
+						i += 2 + end + 1 // a POSIX class such as [:alpha:]: its "]" does not end the class
+					}
 				}
 				i++
 			}
