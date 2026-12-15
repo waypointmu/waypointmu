@@ -299,7 +299,8 @@ func (r *Realm) install() error {
 	if err := r.installLinked(); err != nil {
 		return err
 	}
-	if err := r.vm.Host("__wpmu_host", func(in []any) (any, error) {
+	if err := r.vm.Host("__wpmu_host", func(in []any) (_ any, rerr error) {
+		defer hostPanic(&rerr)
 		name, a, err := r.decodeCall(in)
 		if err != nil {
 			return nil, err
@@ -326,7 +327,8 @@ func (r *Realm) install() error {
 	}); err != nil {
 		return err
 	}
-	if err := r.vm.Host("__wpmu_async", func(in []any) (any, error) {
+	if err := r.vm.Host("__wpmu_async", func(in []any) (_ any, rerr error) {
+		defer hostPanic(&rerr)
 		name, a, err := r.decodeCall(in)
 		if err != nil {
 			return nil, err
@@ -371,6 +373,31 @@ func (r *Realm) install() error {
 		}
 	}
 	return r.vm.Eval(prelude())
+}
+
+// hostPanic turns a panic in a host function (a forged call with too few arguments, a driver
+// returning nothing) into an error the script can catch. The sandbox does not depend on it (the
+// engine recovers the panic too), but a hostile package gets an exception, not a dead call.
+// resultCounts reads a statement's counts; a driver that answers an empty statement with no
+// result at all gives zeros (it used to panic on the loop and take the client down).
+func resultCounts(res store.Result) (n, id int64) {
+	defer func() {
+		if recover() != nil {
+			n, id = 0, 0
+		}
+	}()
+	if res == nil {
+		return 0, 0
+	}
+	n, _ = res.RowsAffected()
+	id, _ = res.LastInsertId()
+	return n, id
+}
+
+func hostPanic(err *error) {
+	if p := recover(); p != nil {
+		*err = fmt.Errorf("wpmu: bad host call (%v)", p)
+	}
 }
 
 func (r *Realm) decodeCall(in []any) (string, args, error) {
@@ -800,8 +827,7 @@ func init() {
 						done(nil, err)
 						return
 					}
-					n, _ := res.RowsAffected()
-					id, _ := res.LastInsertId()
+					n, id := resultCounts(res)
 					done(map[string]any{"changes": n, "lastId": id}, nil)
 				})
 			}

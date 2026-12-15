@@ -121,7 +121,8 @@ var coreFns = map[string]func(r *Realm, a args) (any, error){
 
 // installCore registers the host function behind api; only a package of the standard uses it.
 func (r *Realm) installCore() error {
-	return r.vm.Host("__core_host", func(in []any) (any, error) {
+	return r.vm.Host("__core_host", func(in []any) (_ any, rerr error) {
+		defer hostPanic(&rerr)
 		name, a, err := r.decodeCall(in)
 		if err != nil {
 			return nil, err
