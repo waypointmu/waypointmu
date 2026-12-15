@@ -315,6 +315,8 @@ type Realm struct {
 	depth    int
 	cur      *trigger.Context
 	breaches []time.Time
+	cbName   map[int]string // callback id -> what last fired it, for an async handler's failure (api.go cberr)
+	cbH      map[int]int    // callback id -> its listener's handle, so that failure counts as the sync one does
 
 	nextAsync int
 	timers    map[int]core.TimerID
@@ -853,6 +855,10 @@ func (r *Realm) fire(kind callKind, name string, cb int, args ...any) (string, e
 		return "", err
 	}
 	var out string
+	if r.cbName == nil {
+		r.cbName = map[int]string{}
+	}
+	r.cbName[cb] = name
 	err = r.call(kind, name, func() error {
 		v, err := r.vm.Call("__wpmu_fire", cb, string(b))
 		if s, ok := v.(string); ok {

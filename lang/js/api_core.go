@@ -148,6 +148,14 @@ func (r *Realm) wants(permission string) bool {
 	return r.may(permission) || r.std.Ask != nil && r.std.Ask(permission)
 }
 
+// listenerOf remembers which listener a callback belongs to, so an async failure of it is counted.
+func (r *Realm) listenerOf(cb, h int) {
+	if r.cbH == nil {
+		r.cbH = map[int]int{}
+	}
+	r.cbH[cb] = h
+}
+
 func (r *Realm) refusal(permission string) error {
 	return fmt.Errorf("%w: %s needs the %q permission, which it does not have", errPermission, r.id, permission)
 }
@@ -284,6 +292,7 @@ func (r *Realm) coreOn(a args) (any, error) {
 			if c.Cursor == nil {
 				return
 			}
+			r.listenerOf(cb, h)
 			if _, err := r.fire(callHandler, event, cb, c.Cursor.Text()); err != nil {
 				r.gnError(h)
 			}
@@ -305,6 +314,7 @@ func (r *Realm) coreOn(a args) (any, error) {
 			if c.Input == nil || r.rt.rs.consumed == c || !r.may("input") {
 				return
 			}
+			r.listenerOf(cb, h)
 			res, err := r.fire(callAlias, "input", cb, *c.Input)
 			if err != nil {
 				r.gnError(h)
@@ -350,6 +360,7 @@ func (r *Realm) coreOn(a args) (any, error) {
 			}
 			*c.Input = "" // the command is the package's, whatever its function does
 			r.rt.rs.consumed = c
+			r.listenerOf(cb, h)
 			if _, err := r.fire(callAlias, "command "+name, cb, rest); err != nil {
 				r.gnError(h)
 			}
