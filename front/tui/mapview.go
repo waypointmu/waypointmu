@@ -7,7 +7,8 @@ package tui
 //
 //	nodes  room boxes joined by their links
 //	plain  terrain-coloured cells, a wall wherever there is no exit
-//	tiles  textured ground in half blocks (256 colours and more)
+//	tiles  rooms as large textured cells with walls, doors and tokens (256 colours and more), and a
+//	       picture over them on a terminal that shows images
 //
 // rpg is drawn as tiles. MapviewSupport says what a display gets for a mode.
 
@@ -176,7 +177,13 @@ type mapRoom struct {
 	fill                            display.RGB
 	ownFill                         bool
 	marks                           [4]bool // hostile, party, player, shop
-	figures                         []string
+	folk                            []mapFolk
+}
+
+// mapFolk is one marker in a room: who it is and as what it is drawn.
+type mapFolk struct {
+	kind string // you, party, npc, hostile or shop
+	name string
 }
 
 const (
@@ -224,7 +231,8 @@ type mapDraw struct {
 	here   *mapRoom
 	cx, cy int // the room coordinate at the middle
 	zoom   float64
-	world  bool // rpg asked for: indoor rooms get roofs and fronts
+	fit    bool // frame the known map; false: the view's own zoom, centred on cx, cy
+	win    string
 }
 
 func (d *mapDraw) colour() bool { return d.t.Depth > display.DepthMono }
@@ -332,7 +340,7 @@ func (c *composer) paintMap(n *ui.Node, r Rect) bool {
 	if !sup.Draws || len(list) == 0 || r.W < 5 || r.H < 3 {
 		return false
 	}
-	d := &mapDraw{c: c, t: t, g: mapUnicode, area: r, zoom: 1, world: mode == "rpg",
+	d := &mapDraw{c: c, t: t, g: mapUnicode, area: r, zoom: 1,
 		rooms: map[[2]int]*mapRoom{}, byID: map[string]*mapRoom{}}
 	switch {
 	case !t.UTF8:
@@ -343,6 +351,7 @@ func (c *composer) paintMap(n *ui.Node, r Rect) bool {
 	if z, ok := num(view["zoom"]); ok && z > 0 {
 		d.zoom = z
 	}
+	d.fit = view["fit"] == nil || view["fit"] == true
 
 	// the current room: where the "you" marker is
 	markers, _ := n.Props["markers"].([]ui.Value)
@@ -424,10 +433,15 @@ func (c *composer) paintMap(n *ui.Node, r Rect) bool {
 		case containsAny(kind, "party", "group"):
 			fig = "party"
 		}
+		who := mapFolk{kind: fig}
+		who.name, _ = m["name"].(string)
+		if fig == "npc" && containsAny(kind, "shop", "merchant") {
+			who.kind = "shop"
+		}
 		if fig == "you" {
-			rm.figures = append([]string{fig}, rm.figures...)
+			rm.folk = append([]mapFolk{who}, rm.folk...)
 		} else {
-			rm.figures = append(rm.figures, fig)
+			rm.folk = append(rm.folk, who)
 		}
 		switch {
 		case m["id"] == "you":
@@ -482,7 +496,7 @@ func (c *composer) paintMap(n *ui.Node, r Rect) bool {
 	case "plain":
 		d.plain()
 	case "tiles":
-		d.tiles()
+		d.cellTiles()
 	default:
 		d.nodes()
 	}
@@ -969,155 +983,4 @@ func (d *mapDraw) junction(mask int) rune {
 		return '+'
 	}
 	return []rune(" │─└││┌├─┘─┴┐┤┬┼")[mask]
-}
-
-// tiles draws the map as the graphical clients do, brought down to half blocks: the world
-// tileset's ground, stone walls on the sides with no exit, doors, the markers' figures, and in
-// the world view roofs over the rooms indoors. A room is as many cells as the widget has room for.
-func (d *mapDraw) tiles() {
-	// the largest rooms of which three still fit each way
-	w, h := 4, 2
-	if d.zoom >= 0.75 {
-		for _, s := range [][2]int{{20, 10}, {16, 8}, {12, 6}, {8, 4}} {
-			if s[0]*3 <= d.area.W && s[1]*5 <= d.area.H*2 {
-				w, h = s[0], s[1]
-				break
-			}
-		}
-	}
-	b := d.c.b
-	ph := h * 2 // pixel rows
-	wallPx := 1
-	if w >= 16 {
-		wallPx = 2
-	}
-	room := func(rm *mapRoom) *mapPixels {
-		px := &mapPixels{w: w, h: ph, p: make([]display.RGB, w*ph)}
-		for j := range ph {
-			for i := range w {
-				c, ok := terrainPixel(rm.material, rm.x*7+rm.y*3, i, j, w, ph)
-				if !ok {
-					c = d.ground(rm)
-				}
-				px.set(i, j, c)
-			}
-		}
-		indoor := rm.material == "floor" || rm.material == "wood"
-		roofed := d.world && indoor && w >= 8 && len(rm.figures) == 0
-		if roofed {
-			px.roof(rm.x + 2*rm.y)
-		}
-		for side, dir := range mapCardinal {
-			k := rm.door(dir)
-			if k == 1 || roofed && k == 0 {
-				continue
-			}
-			n := w
-			if side == 1 || side == 3 {
-				n = ph
-			}
-			for along := range n {
-				c := display.RGB{R: 0xaa, G: 0xa8, B: 0xa0}
-				if (along/3)%2 == 1 {
-					c = display.RGB{R: 0x84, G: 0x84, B: 0x80}
-				}
-				if k > 1 {
-					if along >= n/2-max(1, n/5) && along < n/2+max(1, n/5) {
-						c = mapAmber
-						if k == 3 {
-							c = mapRed
-						}
-					}
-				}
-				for t := range wallPx {
-					f := scaleRGB(c, 1-0.3*float64(t))
-					switch side {
-					case 0:
-						px.set(along, t, f)
-					case 1:
-						px.set(w-1-t, along, f)
-					case 2:
-						px.set(along, ph-1-t, f)
-					default:
-						px.set(t, along, f)
-					}
-				}
-			}
-		}
-		if rm.unseen {
-			for i, c := range px.p {
-				px.p[i] = scaleRGB(c, 0.6)
-			}
-		}
-		if rm == d.here {
-			gold := display.RGB{R: 0xff, G: 0xe0, B: 0x7a}
-			arm := max(1, w/4)
-			for i := range arm {
-				for _, c := range [4][2]int{{0, 0}, {w - 1, 0}, {0, ph - 1}, {w - 1, ph - 1}} {
-					sx, sy := 1, 1
-					if c[0] > 0 {
-						sx = -1
-					}
-					if c[1] > 0 {
-						sy = -1
-					}
-					px.set(c[0]+sx*i, c[1], gold)
-					px.set(c[0], c[1]+sy*i, gold)
-				}
-			}
-		} else if rm.hot {
-			px.set(w/2, ph/2, d.accent())
-			px.set(w/2-1, ph/2, d.accent())
-		}
-		if w >= 8 {
-			figs := rm.figures
-			if len(figs) > 3 {
-				figs = figs[:3]
-			}
-			// the player stands in front, in the middle; the others at either side
-			xs := [][]int{{w / 2}, {w / 3, w * 3 / 4}, {w / 2, w / 5, w * 4 / 5}}
-			for n := len(figs) - 1; n >= 0; n-- {
-				px.token(figs[n], xs[len(figs)-1][n], ph-1-wallPx, ph*3/4)
-			}
-		}
-		return px
-	}
-	d.each(w, h, w, h, func(rm *mapRoom, sx, sy int) {
-		px := room(rm)
-		for row := range h {
-			for i := range w {
-				top, bot := px.p[row*2*w+i], px.p[(row*2+1)*w+i]
-				if top == bot {
-					b.Set(sx+i, sy+row, ' ', Style{BG: top, HasBG: true})
-				} else {
-					b.Set(sx+i, sy+row, '▀', Style{FG: top, HasFG: true, BG: bot, HasBG: true})
-				}
-			}
-		}
-		chip := func(x, y int, ch rune, st Style) {
-			st.BG, st.HasBG = display.RGB{R: 0x10, G: 0x10, B: 0x10}, true
-			b.Set(x, y, ch, st)
-		}
-		if w < 8 {
-			mx, my := sx+w/2, sy
-			badge, bst, have := d.badge(rm)
-			switch {
-			case rm == d.here:
-				st := d.fg(d.accent())
-				st.Attr |= Bold
-				chip(mx, my, '@', st)
-				if have {
-					chip(mx-1, my, badge, bst)
-				}
-			case have:
-				chip(mx, my, badge, bst)
-			}
-		}
-		if label, ok := d.labelRune(rm); ok {
-			chip(sx+1, sy, label, d.fg(display.RGB{R: 0xff, G: 0xff, B: 0xff}))
-		}
-		if stair, ok := d.stairs(rm); ok {
-			chip(sx+w-2, sy, stair, d.fg(display.RGB{R: 0xff, G: 0xff, B: 0xff}))
-		}
-	})
 }
