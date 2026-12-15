@@ -2,7 +2,7 @@
 
 # wpmu API reference (generated)
 
-API version: 37. 232 entries.
+API version: 38. 233 entries.
 
 Kinds: `sync` returns its result directly, `async` returns a Promise (JavaScript) or yields (other languages), `stub` exists but throws `wpmu.<name> is not implemented yet`.
 
@@ -23,6 +23,7 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.dialog.clearRecent` |  | dialog:files | Clears the list of files the extension picked recently. |
 | async | `wpmu.dialog.openFile` | `opts` | dialog:files | Shows the native open-file panel and returns the chosen file. |
 | async | `wpmu.dialog.openFolder` | `opts` | dialog:files | Shows the native folder panel and returns the chosen folder. |
+| async | `wpmu.dialog.prompt` | `opts` | none | Asks the player for a line of text ({title, label, value}); resolves to the text, or null when they cancel. |
 | async | `wpmu.dialog.readFile` | `path, opts` | dialog:files | Reads a file the player picked in a native panel earlier. |
 | async | `wpmu.dialog.readFolder` | `path, opts` | dialog:files | Lists a folder the player picked in a native panel earlier. |
 | sync | `wpmu.dialog.recent` |  | dialog:files | Lists the files and folders picked recently. |

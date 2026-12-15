@@ -218,3 +218,15 @@ api:on("command", "/mapper", function(rest) wpmu.echo("you asked for: " .. rest)
 ```
 
 It hears only the lines that start with `/mapper` (any case), needs no `input` permission, and saying yes to the install question allows it. In the desktop client a command TinyFugue already has, or a macro of the player's with that name, comes first. `wpmu.echo(text)` shows the reply in the world's output without sending anything.
+
+## Asking the player for a line of text
+
+No permission is needed; the dialog names the package that asks, and a package has one question open at a time.
+
+```js
+const name = await wpmu.dialog.prompt({ title: "New layout", label: "Name", value: "Combat" }); // null when cancelled
+```
+
+```lua
+wpmu.dialog.prompt({ title = "New layout", label = "Name", value = "Combat" }, function(name) if name then wpmu.echo(name) end end)
+```
