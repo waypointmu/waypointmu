@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//go:build !wpmu_nojs
+//go:build !wpmu_nojs && wpmu_qjs_modernc
 
 package js
 
@@ -18,6 +18,8 @@ const Available = true
 type qjsEngine struct{}
 
 func defaultEngine() engine { return qjsEngine{} }
+
+func (qjsEngine) bytecode() bool { return true }
 
 func (qjsEngine) newVM() (vm, error) {
 	m, err := quickjs.NewVM()

@@ -13,3 +13,4 @@ func defaultEngine() engine { return noEngine{} }
 
 func (noEngine) newVM() (vm, error)       { return nil, ErrUnavailable }
 func (noEngine) fingerprint() Fingerprint { return Fingerprint{Engine: "none", Build: "wpmu_nojs"} }
+func (noEngine) bytecode() bool           { return false }

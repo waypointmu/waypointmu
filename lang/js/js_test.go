@@ -47,7 +47,7 @@ func (b *testBus) find(name string) (raised, bool) {
 }
 
 type rig struct {
-	t    *testing.T
+	t    testing.TB
 	loop *core.Loop
 	clk  *core.FakeClock
 	bus  *testBus
@@ -55,7 +55,7 @@ type rig struct {
 	logs []string
 }
 
-func newRig(t *testing.T, mod func(*Options)) *rig {
+func newRig(t testing.TB, mod func(*Options)) *rig {
 	t.Helper()
 	clk := core.NewFakeClock(time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC))
 	g := &rig{t: t, clk: clk, bus: &testBus{localBus: newLocalBus()}}
@@ -346,6 +346,14 @@ func TestLoadUsesTheBytecodeCache(t *testing.T) {
 	src := `export function start() { wpmu.events.raise("ran"); }`
 	g.mustLoad("w", "c", src)
 	key := SourceHash(src + entryTail)
+	if !g.rs.eng.bytecode() {
+		// an engine with no bytecode (go-quickjs) skips the cache without a warning
+		if _, ok := c.Get(key); ok {
+			t.Fatal("cache filled by an engine with no bytecode")
+		}
+		g.mustLoad("w", "c", src)
+		return
+	}
 	if _, ok := c.Get(key); !ok {
 		t.Fatal("first load did not fill the cache")
 	}

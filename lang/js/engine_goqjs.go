@@ -1,0 +1,275 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//go:build !wpmu_nojs && !wpmu_qjs_modernc
+
+package js
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"sync"
+
+	quickjs "github.com/go-quickjs/go-quickjs"
+)
+
+// Available reports whether this build runs JavaScript.
+const Available = true
+
+// gqEngine runs packages on go-quickjs (github.com/go-quickjs/go-quickjs): QuickJS-NG's language in
+// pure Go, no cgo, and it builds for js/wasm. It has no bytecode format, so the engine reports no
+// bytecode support and the on-disk cache is skipped (see engine.bytecode); compiling from source is
+// a few milliseconds for a whole package.
+type gqEngine struct{}
+
+func defaultEngine() engine { return gqEngine{} }
+
+func (gqEngine) newVM() (vm, error) { return &gqVM{}, nil }
+
+func (gqEngine) bytecode() bool { return false }
+
+func (gqEngine) fingerprint() Fingerprint {
+	return Fingerprint{
+		Engine:        "github.com/go-quickjs/go-quickjs",
+		EngineVersion: moduleVersion("github.com/go-quickjs/go-quickjs"),
+		CVersion:      "quickjs-ng",
+		BCVersion:     "none",
+		Build:         "std",
+	}
+}
+
+// errOutOfMemory is reported when a runtime hit its memory limit.
+var errOutOfMemory = errors.New("out of memory")
+
+// gqVM adapts a go-quickjs Runtime. The runtime is made lazily, at the first operation that needs
+// it: go-quickjs takes its memory limit when the runtime is made, while lang/js installs the host
+// functions and the prelude before it sets the limit. Until then Host and Eval are queued and
+// replayed in order.
+type gqVM struct {
+	rt     *quickjs.Runtime
+	limit  int64
+	queued []func(*quickjs.Runtime) error
+	qerr   error // the first error of a replayed setup step, reported by the first real operation
+	closed bool
+
+	loadNorm func(base, name string) (string, error)
+	loadSrc  func(name string) (string, error)
+
+	mu     sync.Mutex
+	cancel context.CancelFunc // the running operation's, nil when idle
+	depth  int
+	cur    context.Context
+}
+
+func (v *gqVM) SetMemoryLimit(n int64) {
+	if n > 0 {
+		v.limit = n
+	}
+	v.materialize() // the limit is final from here
+}
+
+// materialize makes the runtime and replays the queued setup.
+func (v *gqVM) materialize() {
+	if v.rt != nil || v.closed {
+		return
+	}
+	// eval and Function stay on, as in the old engine: entryTail's get and Inspect use a direct eval.
+	// quickjs.WithoutCodeGeneration() would be stricter, but needs those two reworked first.
+	opts := engineOptions()
+	if v.limit > 0 {
+		opts = append(opts, quickjs.WithMemoryLimit(v.limit))
+	}
+	v.rt = quickjs.New(opts...)
+	v.rt.SetModuleLoader(v.load)
+	for _, f := range v.queued {
+		if err := f(v.rt); err != nil && v.qerr == nil {
+			v.qerr = err
+		}
+	}
+	v.queued = nil
+}
+
+// load is go-quickjs's module loader over lang/js's normalize/load pair.
+func (v *gqVM) load(specifier, referrer string) (string, string, error) {
+	if v.loadNorm == nil {
+		return "", "", errors.New("js: no module loader")
+	}
+	name, err := v.loadNorm(referrer, specifier)
+	if err != nil {
+		return "", "", err
+	}
+	src, err := v.loadSrc(name)
+	if err != nil {
+		return "", "", err
+	}
+	return src, name, nil
+}
+
+func (v *gqVM) Interrupt() {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if v.cancel != nil {
+		v.cancel()
+		return
+	}
+	// Nothing running: the watchdog's deadline fired between two operations of a call; the call's
+	// own check (Watchdog.End) still reports it, and the next operation is not cut short.
+}
+
+// begin starts an operation under a context Interrupt cancels. Nested operations (a host function
+// that calls back in) share the outer one.
+func (v *gqVM) begin() (context.Context, func()) {
+	v.materialize()
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	v.depth++
+	if v.cancel != nil {
+		return v.ctx(), func() { v.mu.Lock(); v.depth--; v.mu.Unlock() }
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	v.cancel = cancel
+	v.cur = ctx
+	return ctx, func() {
+		v.mu.Lock()
+		v.depth--
+		if v.depth == 0 {
+			v.cancel = nil
+			v.cur = nil
+		}
+		v.mu.Unlock()
+		cancel()
+	}
+}
+
+func (v *gqVM) ctx() context.Context { return v.cur }
+
+func (v *gqVM) fail(err error) error {
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, quickjs.ErrMemoryLimit) {
+		return errOutOfMemory
+	}
+	return err
+}
+
+// setupErr returns (once) the error a replayed setup step had.
+func (v *gqVM) setupErr() error {
+	err := v.qerr
+	v.qerr = nil
+	return err
+}
+
+func (v *gqVM) Host(name string, fn func(args []any) (any, error)) error {
+	f := func(rt *quickjs.Runtime) error {
+		return rt.Set(name, func(args ...any) (any, error) {
+			r, err := fn(args)
+			if err != nil {
+				return nil, err
+			}
+			return r, nil
+		})
+	}
+	if v.rt == nil {
+		v.queued = append(v.queued, f)
+		return nil
+	}
+	return f(v.rt)
+}
+
+// Compile keeps the source: go-quickjs has no bytecode, so the "bytecode" is the module name and
+// source, and the syntax is checked now so a package that cannot parse fails at load as before.
+func (v *gqVM) Compile(src, name string) ([]byte, error) {
+	v.materialize()
+	if err := v.setupErr(); err != nil {
+		return nil, err
+	}
+	if err := v.rt.CheckModuleSyntax(src); err != nil {
+		return nil, v.fail(err)
+	}
+	// The root module must not share a name with a module an import resolves to: the entry is
+	// imported by its own name from reExportRoot. A "<" name is treated as the entry's own by
+	// normalize, so relative imports still resolve beside it.
+	if !strings.HasPrefix(name, "<") {
+		name = "<" + name + ">"
+	}
+	return []byte(name + "\x00" + src), nil
+}
+
+func (v *gqVM) RunModule(bc []byte) error {
+	name, src, ok := strings.Cut(string(bc), "\x00")
+	if !ok {
+		return errors.New("js: bad compiled module")
+	}
+	ctx, end := v.begin()
+	defer end()
+	if err := v.setupErr(); err != nil {
+		return err
+	}
+	_, err := v.rt.EvalModuleContext(ctx, name, src)
+	return v.fail(err)
+}
+
+func (v *gqVM) Eval(src string) error {
+	if v.rt == nil {
+		v.queued = append(v.queued, func(rt *quickjs.Runtime) error { _, err := rt.Eval(src); return err })
+		return nil
+	}
+	ctx, end := v.begin()
+	defer end()
+	if err := v.setupErr(); err != nil {
+		return err
+	}
+	_, err := v.rt.EvalContext(ctx, src)
+	return v.fail(err)
+}
+
+func (v *gqVM) Call(fn string, args ...any) (any, error) {
+	ctx, end := v.begin()
+	defer end()
+	if err := v.setupErr(); err != nil {
+		return nil, err
+	}
+	f, err := v.rt.Get(fn)
+	if err != nil {
+		return nil, v.fail(err)
+	}
+	r, err := f.CallContext(ctx, args...)
+	if err != nil {
+		return nil, v.fail(err)
+	}
+	if r.IsNullish() {
+		return nil, nil
+	}
+	var out any
+	if err := r.Decode(&out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (v *gqVM) Jobs() error {
+	ctx, end := v.begin()
+	defer end()
+	if err := v.setupErr(); err != nil {
+		return err
+	}
+	return v.fail(v.rt.RunJobsContext(ctx))
+}
+
+func (v *gqVM) Loader(normalize func(base, name string) (string, error), load func(name string) (string, error)) {
+	v.loadNorm, v.loadSrc = normalize, load
+}
+
+func (v *gqVM) Close() error {
+	if v.closed {
+		return errors.New("js: vm closed twice")
+	}
+	v.closed = true
+	if v.rt == nil {
+		return nil
+	}
+	err := v.rt.Close()
+	v.rt = nil
+	return err
+}

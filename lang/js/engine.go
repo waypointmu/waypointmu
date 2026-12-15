@@ -10,8 +10,9 @@ import (
 // ErrUnavailable is returned by every entry point of a wpmu_nojs build.
 var ErrUnavailable = errors.New("js: JavaScript is not available in this build (wpmu_nojs)")
 
-// vm is the small engine interface lang/js needs from a JavaScript engine. The build without
-// wpmu_nojs implements it over modernc.org/quickjs (engine_quickjs.go); keeping it this small lets
+// vm is the small engine interface lang/js needs from a JavaScript engine. The default build
+// implements it over go-quickjs (engine_goqjs.go); the wpmu_qjs_modernc tag selects modernc.org/quickjs
+// (engine_quickjs.go); keeping it this small lets
 // a cgo engine (buke/quickjs-go) replace it later without touching the binding.
 //
 // A vm is owned by the engine loop: every method except Interrupt runs on the loop.
@@ -41,6 +42,9 @@ type vm interface {
 type engine interface {
 	newVM() (vm, error)
 	fingerprint() Fingerprint
+	// bytecode reports whether Compile's output is real bytecode that outlives the vm and can be
+	// cached on disk. When false the Cache is skipped, with no warning.
+	bytecode() bool
 }
 
 // moduleVersion reports a dependency's module version from the build info ("unknown" if absent).

@@ -33,10 +33,10 @@ type cmdFunc func(string, ui.Owner, string, map[string]ui.Value)
 
 func (f cmdFunc) RunCommand(s string, o ui.Owner, c string, a map[string]ui.Value) { f(s, o, c, a) }
 
-func newUIRig(t *testing.T) *uiRig { t.Helper(); return newUIRigWith(t, nil) }
+func newUIRig(t testing.TB) *uiRig { t.Helper(); return newUIRigWith(t, nil) }
 
 // newUIRigWith is newUIRig with more options set by mod.
-func newUIRigWith(t *testing.T, mod func(*Options)) *uiRig {
+func newUIRigWith(t testing.TB, mod func(*Options)) *uiRig {
 	t.Helper()
 	u := &uiRig{wms: map[string]*wm.WM{}}
 	u.trees = ui.NewTrees(ui.Options{
