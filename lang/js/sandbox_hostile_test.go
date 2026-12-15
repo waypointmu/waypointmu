@@ -351,10 +351,10 @@ func TestHostileGlobalWalk(t *testing.T) {
 	}
 	// the realm's own names: internals start with __wpmu or __core, and are bridges that the
 	// forgery test shows to be checked in Go; every other name is a language or documented web name
-	internal := 0
+	var internalNames []string
 	for _, n := range w.Names {
 		if strings.HasPrefix(n, "__") {
-			internal++
+			internalNames = append(internalNames, n)
 			if !strings.HasPrefix(n, "__wpmu") && !strings.HasPrefix(n, "__core") && !strings.HasPrefix(n, "__gnext") {
 				t.Errorf("unknown internal global %q", n)
 			}
@@ -365,8 +365,10 @@ func TestHostileGlobalWalk(t *testing.T) {
 			}
 		}
 	}
-	if internal > 14 {
-		t.Errorf("%d internal globals: %v", internal, w.Names)
+	// the bridges the realm is allowed to have (each checks in Go: see TestHostileBridgeForgery and
+	// TestFastHostPathDifferentialHostile); a new one must be added here on purpose
+	if len(internalNames) > 15 {
+		t.Errorf("%d internal globals: %v", len(internalNames), internalNames)
 	}
 	for _, g := range w.Getters {
 		// accessors of the language (RegExp.$1, Symbol.species, ArrayBuffer.@@species ...) and of the web names are fine; none may be host-defined
