@@ -537,6 +537,9 @@ func (c *Client) install(session string, cn *conn) {
 		}
 		for i, r := range results {
 			said := added[i] && c.noCode(session, cn, *r.Loaded)
+			if r.Line != "" {
+				c.show(session, r.Line)
+			}
 			if r.Detail != "" && !said {
 				c.show(session, fmt.Sprintf("%% %s %s: %s", r.ID, r.State, r.Detail))
 			}
