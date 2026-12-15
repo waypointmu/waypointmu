@@ -209,7 +209,7 @@ func (s *solver) visible(n *Node) bool {
 	if len(l.Only) > 0 && s.front != "" {
 		return slices.Contains(l.Only, s.front)
 	}
-	return true
+	return s.front != "tui" || !terminalHides(n)
 }
 
 func (s *solver) record(n *Node, x, y, w, h float64, flags Box) {
@@ -237,6 +237,11 @@ func (s *solver) place(n *Node, x, y, w, h float64) error {
 	}
 	px, py := s.hx(pad, w), s.vy(pad, h)
 	cx, cy, cw, ch := x+px, y+py, math.Max(w-2*px, 0), math.Max(h-2*py, 0)
+	if s.front == "tui" {
+		il, it, ir, ib := PartInset(n)
+		cx, cy = cx+float64(il), cy+float64(it)
+		cw, ch = math.Max(cw-float64(il+ir), 0), math.Max(ch-float64(it+ib), 0)
+	}
 
 	var kids, overlays []*Node
 	for _, c := range n.Children {
@@ -253,6 +258,8 @@ func (s *solver) place(n *Node, x, y, w, h float64) error {
 
 	switch dir := l.Dir; {
 	case len(kids) == 0:
+	case s.wraps(n):
+		s.placeWrap(kids, cx, cy, int(math.Round(cw)))
 	case dir == "abs":
 		for _, c := range kids {
 			if err := s.placeAbs(c, cx, cy, cw, ch); err != nil {
@@ -391,6 +398,9 @@ func (s *solver) flow(kids []*Node, row bool, pl Layout, x, y, w, h float64) (bo
 		return false, err
 	}
 	gap := s.vy(gapL, main)
+	if !row && s.front == "tui" {
+		gap = wholeRows(gap)
+	}
 	if row {
 		gap = s.hx(gapL, main)
 	}
@@ -401,6 +411,7 @@ func (s *solver) flow(kids []*Node, row bool, pl Layout, x, y, w, h float64) (bo
 		return s.vy(l, parent)
 	}
 	items := make([]*item, len(kids))
+	weighted := row && s.front == "tui" && slices.ContainsFunc(kids, func(c *Node) bool { return s.eff(c).Weight > 0 })
 	for i, c := range kids {
 		cl := s.eff(c)
 		sz, mn, mx := cl.H, cl.MinH, cl.MaxH
@@ -422,7 +433,22 @@ func (s *solver) flow(kids []*Node, row bool, pl Layout, x, y, w, h float64) (bo
 		} else if !v.IsZero() {
 			it.max = ev(v, main)
 		}
+		natural, measured := 0, false
+		if !row && s.front == "tui" && cl.Weight == 0 && (sl.IsZero() || sl.Auto || s.wraps(c)) {
+			// in a terminal a child is as tall as its content, where that can be told
+			natural, measured = s.naturalRows(c, int(math.Round(cross)))
+		}
+		cols, hasCols := 0, false
+		if weighted {
+			cols, hasCols = s.partCols(c)
+		}
 		switch {
+		case hasCols:
+			it.size = float64(cols)
+			it.fixed = true
+		case measured:
+			it.size = math.Min(math.Max(float64(natural), it.min), it.max)
+			it.fixed = true
 		case sl.Fr > 0:
 			it.fr = sl.Fr
 		case sl.IsZero() || sl.Auto:
