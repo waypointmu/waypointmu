@@ -71,3 +71,7 @@ Aliases are skipped when a standard package lacks `input`.
 ## EventTarget and wpmu.events
 
 The `Event`, `CustomEvent` and `EventTarget` globals are plain JavaScript objects for a package's own use; they are separate from `wpmu.events` (the engine's event bus) and carry no host events. Registering the same command name from two packages logs a warning (`command "<name>" is already registered by package <id>; <id> registers it too (both are kept, only one answers)`) and the first registered answers. A trigger registered without a name is reported as `trigger (unnamed: <pattern>)` (pattern cut at 40 characters). Source: `lang/js/api_core.go` (`warnDuplicateCommand`), `lang/js/api.go`.
+
+## GMCP after a package reload
+
+GMCP events are never raised twice. The GMCP tree does keep the last body of every message, so a package that reads `wpmu.gmcp.get` or `wpmu.gmcp.tree()` as it starts sees messages from before it was loaded. State (vitals, the room) is right to use as it is; a message that is an occurrence (a channel line) is not. `wpmu.gmcp.replayed("Comm.Channel.Text")` is true while the value held under that name arrived before this package started, and false from the first such message after. The same in Lua and JavaScript.

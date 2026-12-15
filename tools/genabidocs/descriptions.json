@@ -163,6 +163,10 @@
   "description": "Calls fn(name, value) for every MSDP variable the game reports; returns a handle for msdp.off.",
   "permission": "gmcp:MSDP"
  },
+ "gmcp.replayed": {
+  "description": "Reports whether the value held under name arrived before this package started (after a reload, say) with nothing of that name since.",
+  "permission": "none"
+ },
  "gmcp.tree": {
   "description": "Returns the whole GMCP state tree of the session.",
   "permission": "none"

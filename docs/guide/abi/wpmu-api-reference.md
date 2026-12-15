@@ -2,7 +2,7 @@
 
 # wpmu API reference (generated)
 
-API version: 38. 233 entries.
+API version: 39. 234 entries.
 
 Kinds: `sync` returns its result directly, `async` returns a Promise (JavaScript) or yields (other languages), `stub` exists but throws `wpmu.<name> is not implemented yet`.
 
@@ -48,6 +48,7 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.gmcp.get` | `path` | none | Returns the current value at a GMCP path, or undefined. |
 | sync | `wpmu.gmcp.on` | `pkg, fn` | none | Listens to a GMCP package; returns a handle. |
 | sync | `wpmu.gmcp.release` | `handle` | none | Releases a GMCP claim by handle. |
+| sync | `wpmu.gmcp.replayed` | `name` | none | Reports whether the value held under name arrived before this package started (after a reload, say) with nothing of that name since. |
 | sync | `wpmu.gmcp.send` | `pkg, data` | gmcp:<pkg> | Sends a GMCP message (package name and optional JSON data). |
 | sync | `wpmu.gmcp.supportReport` | `pkg, items` | gmcp:Client.GNext.Support.Report | Sends a GNext support report with the given items. |
 | sync | `wpmu.gmcp.supports.add` | `entry` | gmcp:supports | Adds a package to the client's GMCP Core.Supports list. |

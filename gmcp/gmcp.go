@@ -78,6 +78,9 @@ type sess struct {
 	mergeKeys map[string]bool
 	claims    map[string]*sessClaim // session claims (ClaimSession)
 	msdp      msdpState             // msdp.go
+	// seq counts the messages received; heard is the count at which each name (lower case) last came
+	seq   uint64
+	heard map[string]uint64
 }
 
 // New returns an empty State.
@@ -214,6 +217,11 @@ func (s *State) Feed(session string, payload []byte) (Message, error) {
 	x := s.sess(session)
 	path := strings.Split(name, ".")
 	x.set(path, v, x.mergeKeys[name])
+	x.seq++
+	if x.heard == nil {
+		x.heard = map[string]uint64{}
+	}
+	x.heard[strings.ToLower(name)] = x.seq
 	raw, _ := json.Marshal(v)
 	m := Message{Session: session, Package: name, Data: raw, Bare: len(bytes.TrimSpace(data)) == 0}
 	if h := s.claimFor(session, name); h != nil {
@@ -236,6 +244,34 @@ func (s *State) Feed(session string, payload []byte) (Message, error) {
 		s.emit(session, ev.String(), full, body)
 	}
 	return m, nil
+}
+
+// Seq is how many messages a session has received: a mark to give Replayed later.
+func (s *State) Seq(session string) uint64 {
+	if x := s.sessions[session]; x != nil {
+		return x.seq
+	}
+	return 0
+}
+
+// Replayed reports whether what the tree holds under name arrived before the mark, with nothing of
+// that name (or under it) since: a package that started at the mark is looking at old news.
+func (s *State) Replayed(session, name string, mark uint64) bool {
+	x := s.sessions[session]
+	if x == nil {
+		return false
+	}
+	name = strings.ToLower(name)
+	old := false
+	for n, at := range x.heard {
+		if n == name || strings.HasPrefix(n, name+".") {
+			if at > mark {
+				return false
+			}
+			old = true
+		}
+	}
+	return old
 }
 
 // Observe calls fn with every message of every session, after the claimed handler. It claims
