@@ -81,6 +81,10 @@ const (
 	// read and write the files the player chose in them (wpmu.dialog). The player's own click in
 	// the native panel is the consent, so nothing more is asked. Official only.
 	DialogFiles Capability = "dialog:files"
+	// UIWorlds lets a client-level extension list the user's worlds, read and write the fields it
+	// declared on them (wpmu.worlds), hear world.opened/world.connected, and name a world in
+	// wpmu.ui.layout and wpmu.world.gplus. Official only.
+	UIWorlds Capability = "ui:worlds"
 	// LuaReflect: Lua's debug reflection functions in the world's shared state, when
 	// lua_debug_reflection is "ask" (ReflectDecision).
 	LuaReflect Capability = "lua:reflect"
@@ -97,7 +101,7 @@ func Call(pkg, name string) Capability { return Capability("call:" + pkg + "/" +
 
 // clientReach are the Client capabilities by name.
 var clientReach = map[Capability]bool{
-	WorldsAll: true, WorldsSession: true, SessionReconnect: true, DialogFiles: true, WorldsRead: true, WorldsConnect: true, UIClient: true, UIWindow: true,
+	WorldsAll: true, WorldsSession: true, UIWorlds: true, SessionReconnect: true, DialogFiles: true, WorldsRead: true, WorldsConnect: true, UIClient: true, UIWindow: true,
 	KeysGlobal: true, SettingsClient: true, PackagesManage: true, UIAll: true, TFEval: true,
 }
 
@@ -133,8 +137,8 @@ func ReachOf(c Capability) Reach { return c.Reach() }
 // ones (fs:, net:, gmcp:, call:, session:connect:) are covered by Wording's prefixes.
 var Known = []Capability{
 	UIWorld, SessionSend, SessionCapture, SessionLines, PlayerInput, GMCPSupports, Store, Media, FetchGamePacks, UICommands, UIMenu,
-	UIFocus, UIWorkspace, UIScreen, PackagesInstall,
-	WorldsRead, WorldsAll, WorldsSession, SessionReconnect, DialogFiles, WorldsConnect, UIClient, UIWindow, KeysGlobal, SettingsClient, PackagesManage, UIAll, TFEval,
+	UIFocus, UIWorkspace, UIScreen, PackagesInstall, UILayout,
+	WorldsRead, WorldsAll, WorldsSession, UIWorlds, SessionReconnect, DialogFiles, WorldsConnect, UIClient, UIWindow, KeysGlobal, SettingsClient, PackagesManage, UIAll, TFEval,
 	ClipboardWrite, ClipboardRead, Notify, SpeechListen, SpeechSpeak, EventsGlobal, LuaReflect, Process,
 }
 
@@ -153,6 +157,8 @@ var wording = map[Capability]string{
 	UICommands:       "add commands and menu items",
 	UIMenu:           "add commands and menu items",
 	UIFocus:          "take the keyboard focus for its panels",
+	UILayout:         "save, load and share the named window layouts of this world",
+	UIWorlds:         "list your worlds, add its own fields to them, and rearrange their windows",
 	UIWorkspace:      "take over the whole window with a workspace",
 	UIScreen:         "show its own screen (a web page without network access) inside the app",
 	PackagesInstall:  "install other packages",
@@ -211,7 +217,7 @@ func Prompt(c Capability) string { return Wording(c) + " (" + string(c) + ")" }
 // OfficialOnly reports whether c may be held only by the client's own extensions (Principal.Official):
 // addressing worlds by name. Everyone else is denied it, whatever the manifest declares and
 // whatever the user answers: it is not asked, not granted and not remembered.
-func OfficialOnly(c Capability) bool { return c == WorldsSession || c == SessionReconnect || c == DialogFiles }
+func OfficialOnly(c Capability) bool { return c == WorldsSession || c == UIWorlds || c == SessionReconnect || c == DialogFiles }
 
 // ErrWorldClientReach is the install refusal for a world package declaring a Client capability.
 var ErrWorldClientReach = fmt.Errorf("a world package cannot reach the whole client; ask its author for an extension")
