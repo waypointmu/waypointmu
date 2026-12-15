@@ -7,7 +7,9 @@ package js
 import (
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/waypointmu/waypointmu/core"
 	"github.com/waypointmu/waypointmu/trigger"
 )
 
@@ -69,5 +71,34 @@ func TestAsyncHandlerFailureIsLogged(t *testing.T) {
 	}
 	if !g.logged("async boom") || !g.logged("reject boom") {
 		t.Errorf("the error texts are missing: %q", g.logs)
+	}
+}
+
+// Three hard breaches switch a package of the standard off and tell its manager once, so that the
+// package list can say so and a restart does not run it again (mpkg.StdHost.Breached).
+func TestBreachesTellTheManager(t *testing.T) {
+	g := newRig(t, func(o *Options) {
+		o.Limits = func(string) core.ScriptLimits {
+			return core.ScriptLimits{Deadline: core.Duration(50 * time.Millisecond), BreachMax: 3}
+		}
+	})
+	g.loop.Close()
+	g.loop = core.NewLoop(core.LoopOptions{Workers: core.InlineWorkers})
+	g.rs.o.Loop = g.loop
+	told := 0
+	var realm *Realm
+	g.rs.World("w").Load(pkgOf("demo/spin"), Package{Files: map[string]string{"main.js": `export function start() {} globalThis.spin = () => { for (;;) {} };`}, Entry: "main.js",
+		Std: &PackageInfo{ID: "demo/spin", World: "w", Allowed: func(string) bool { return true }, Breached: func() { told++ }}},
+		func(r *Realm, err error) { realm = r })
+	g.loop.RunUntilIdle()
+	if realm == nil {
+		t.Fatalf("not loaded: %v", g.logs)
+	}
+	for i := 0; i < 4; i++ {
+		_ = realm.call(callHandler, "spin", func() error { _, err := realm.vm.Call("spin"); return err })
+	}
+	g.loop.RunUntilIdle()
+	if !realm.Disabled() || told != 1 {
+		t.Fatalf("disabled %v, manager told %d times", realm.Disabled(), told)
 	}
 }

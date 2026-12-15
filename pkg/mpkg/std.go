@@ -230,7 +230,16 @@ const (
 	reasonExcluded = "excluded" // excluded from a client-wide activation
 	reasonRule     = "rule"     // added by its auto-add rule
 	reasonBreached = "breached"
+	// reasonLimits: the runtime switched it off after hard breaches of the script limits. Unlike
+	// "breached" (gmcpkg: code that broke its containment, only a newer release lifts it) the player's
+	// explicit enable runs it again.
+	reasonLimits = "limits"
 )
+
+// stdOffForLimits reports whether an activation was switched off after script limit breaches.
+func stdOffForLimits(a gmcpkg.Activation) bool {
+	return a.Reason == reasonBreached || a.Reason == reasonLimits
+}
 
 // stdListed reports whether world's package list shows r: it was added there (on or off).
 func stdListed(r gmcpkg.Installed, world string) bool {
@@ -325,7 +334,7 @@ func (m *Manager) stdRecord(r gmcpkg.Installed, world string) Record {
 		rec.Lang, rec.Entry = r.Entry.Lang, r.Entry.File
 	}
 	if a, ok := r.Worlds[world]; ok {
-		rec.Breached = a.Reason == reasonBreached
+		rec.Breached = stdOffForLimits(a)
 		if a.Reason == reasonRule {
 			rec.Origin = "rule"
 		}

@@ -44,9 +44,12 @@ type PackageInfo struct {
 	// "ui:commands"); nil allows none.
 	Allowed func(permission string) bool
 	// Ask puts a permission to the player at first use (mpkg.StdHost.Ask); nil asks nothing.
-	Ask     func(permission string) bool
-	Storage PackageStorage // nil: api.storage says it is not available
-	Linked  Linked         // what an import of "@..." reaches (linked.go); nil: nothing
+	Ask func(permission string) bool
+	// Breached tells the manager the runtime switched the package off after hard breaches
+	// (mpkg.StdHost.Breached); nil: nothing is recorded.
+	Breached func()
+	Storage  PackageStorage // nil: api.storage says it is not available
+	Linked   Linked         // what an import of "@..." reaches (linked.go); nil: nothing
 	// LastRun is the version that ran last ("" never), for the install and upgrade events.
 	LastRun    func() string
 	SetLastRun func(version string)
