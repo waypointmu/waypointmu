@@ -209,7 +209,7 @@ func (m *Manager) startDeps(world, id string, t Target) {
 		if !ok || r.Entry == nil || m.stdIsLoaded(world, dep) {
 			continue
 		}
-		if a := r.Worlds[world]; r.Disabled || a.Active != nil && !*a.Active || a.Reason == reasonBreached {
+		if a := r.Worlds[world]; r.Disabled || a.Active != nil && !*a.Active || stdOffForLimits(a) {
 			continue
 		}
 		if err := m.stdStart(world, dep, t); err != nil {

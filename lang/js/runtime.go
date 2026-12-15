@@ -841,6 +841,10 @@ func (r *Realm) breach() {
 		r.off = true
 		r.teardown()
 		rs.logf("error", r.id, "package disabled after %d hard breaches within %v", len(r.breaches), win)
+		if r.std != nil && r.std.Breached != nil {
+			// off this call: the manager unloads the realm, which is still on the stack here
+			rs.o.Loop.Post(rs.o.Src, r.std.Breached)
+		}
 	}
 }
 

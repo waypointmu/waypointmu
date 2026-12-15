@@ -615,3 +615,40 @@ func TestStdInputAsksTheClient(t *testing.T) {
 		t.Fatal("not remembered")
 	}
 }
+
+// A package the runtime switched off after hard breaches says so in its state, stays off across a
+// restart of the client, and only an explicit enable runs it again (and clears the mark).
+func TestStdBreachedStaysOffUntilEnabled(t *testing.T) {
+	m, ft, _, repo := stdSetup(t)
+	const id = "waypointmu/vitals"
+	repo.Add(worldPkg(id, "1.0.0", ""))
+	done, _ := ok(t)
+	m.Install(Request{World: "W", Arg: id}, done)
+	if st, _ := m.ActivationState("W", id); st != ActRunning || ft.loaded[id] != 1 {
+		t.Fatalf("not running: %s %v", st, ft.loaded)
+	}
+	if err := m.MarkBreached("W", id); err != nil {
+		t.Fatal(err)
+	}
+	st, why := m.ActivationState("W", id)
+	if st != ActBreached || !strings.Contains(why, "breaches") || ft.loaded[id] != 0 {
+		t.Fatalf("after the breaches: %q %q %v", st, why, ft.loaded)
+	}
+
+	// a new run of the client: the same data folder, nothing starts it
+	ft2 := &fakeTarget{loaded: map[string]int{}}
+	m2 := NewManager(Options{DataDir: m.o.DataDir, Target: func(string) Target { return ft2 }, Global: func() Target { return ft2 }, Asker: &asked{yes: true}})
+	m2.Attach("W", ft2)
+	if st, _ := m2.ActivationState("W", id); st != ActBreached || ft2.loaded[id] != 0 {
+		t.Fatalf("after a restart: %q %v", st, ft2.loaded)
+	}
+
+	// an explicit enable revives it
+	msg, err := m2.ReEnable("W", id)
+	if err != nil || !strings.Contains(msg, "running") {
+		t.Fatalf("enable: %q %v", msg, err)
+	}
+	if st, _ := m2.ActivationState("W", id); st != ActRunning || ft2.loaded[id] != 1 {
+		t.Fatalf("after enable: %q %v", st, ft2.loaded)
+	}
+}
