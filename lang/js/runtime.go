@@ -101,6 +101,8 @@ type Options struct {
 
 	// Clipboard writes text to the system clipboard (wpmu.clipboard.set); nil = none.
 	Clipboard func(world, text string) error
+	// Media plays a package's sound (wpmu.media.play, stop); nil = "not available in this client".
+	Media MediaHost
 	// Input is the worlds' input line in the front end (wpmu.input); nil = none.
 	Input head.InputLine
 	// Settings are the client's settings as scripts reach them (wpmu.settings); nil = none.
@@ -147,6 +149,7 @@ type Runtimes struct {
 	bus    EventBus
 	g      *fetch.Gate    // wpmu.http (gate)
 	cs     *core.Contexts // execution contexts (context.go); nil: none
+	media  mediaTable     // who owns which sound handle (hostbridge.go)
 	// the typed line a standard package's input or command listener already took (api_core.go)
 	consumed *trigger.Context
 }
