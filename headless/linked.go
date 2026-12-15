@@ -252,6 +252,18 @@ func (l headlessLinked) Dirs() []string {
 	return out
 }
 
+// LibraryDir is the folder of a library of files this package requires (wm.LibraryFiles).
+func (l headlessLinked) LibraryDir(id string) (string, bool) {
+	if !slices.Contains(l.p.reads, id) {
+		return "", false
+	}
+	d := l.h.pack(id)
+	if d == nil {
+		return "", false
+	}
+	return d.f.dir, true
+}
+
 func (l headlessLinked) Module(id, path string) ([]byte, error) {
 	d, err := l.check(id)
 	if err != nil {
