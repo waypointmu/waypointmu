@@ -469,15 +469,8 @@ func (c *client) writeLoop() {
 		if c.isPausing() {
 			// a handover: what is queued goes out first, so that nothing the client should see is left
 			// behind, then the writer stands still until Resume (or until the connection is gone)
-			for drained := false; !drained; {
-				select {
-				case b := <-c.out:
-					if !write(b) {
-						return
-					}
-				default:
-					drained = true
-				}
+			if !c.flushQueued(write) {
+				return
 			}
 			if !c.parkWriter() {
 				return

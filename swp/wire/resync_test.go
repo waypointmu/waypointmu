@@ -103,3 +103,29 @@ func TestWriterDiscardsFramesTakenDuringResync(t *testing.T) {
 		t.Fatal("a frame was stale after EndResync")
 	}
 }
+
+// The handover flush is a second writer-side drain: it must also skip frames queued before an
+// overflow, and still write the resync frame.
+func TestHandoverFlushSkipsStaleFrames(t *testing.T) {
+	c := resyncClient(3)
+	c.ArmResync([]byte("R"))
+	c.out <- []byte("a") // queued before the overflow; the flush finds it after the drain began
+	c.rmu.Lock()
+	c.resyncing = true
+	c.rmu.Unlock()
+	c.out <- []byte("R")
+	var wrote []string
+	if !c.flushQueued(func(b []byte) bool { wrote = append(wrote, string(b)); return true }) {
+		t.Fatal("flush failed")
+	}
+	if len(wrote) != 1 || wrote[0] != "R" {
+		t.Fatalf("flush wrote %q, want only the resync frame", wrote)
+	}
+	c.EndResync()
+	c.out <- []byte("f")
+	wrote = nil
+	c.flushQueued(func(b []byte) bool { wrote = append(wrote, string(b)); return true })
+	if len(wrote) != 1 || wrote[0] != "f" {
+		t.Fatalf("after EndResync wrote %q", wrote)
+	}
+}
