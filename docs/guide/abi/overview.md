@@ -58,6 +58,8 @@ Callbacks passed to `wpmu` functions are registered by id; a callback that retur
 
 Full list: `permissions.md`.
 
+**The permission model is the sandbox.** Dynamic code (`eval`, `Function`, dynamic `import()`) is allowed and gets no extra power: it runs in the same realm, with the same `wpmu` and the same checks, and `import` resolves only inside the package (plus its declared libraries and `cairn`). Time, memory, timers and recursion are limited per realm. What this guarantees, how it is tested (`lang/js/sandbox_hostile_test.go`) and the honest limits are in `permissions.md`, "What the sandbox guarantees and how it is tested".
+
 ## 5. Limits and the watchdog
 
 From `core/limits.go` (`DefaultScriptLimits`); each is a setting of the same name:
