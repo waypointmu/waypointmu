@@ -108,6 +108,10 @@ func (d *Dir) Moved(dir string) error {
 // Close releases the folder handle.
 func (d *Dir) Close() error { return d.root.Close() }
 
+// CleanName checks a name as every FS here does: relative to the root ("." for the root itself),
+// with ErrEscape for one that would leave it. For an FS built outside this package.
+func CleanName(name string) (string, error) { return clean(name) }
+
 // clean turns a vfs name into a name relative to the root ("." for the root itself).
 func clean(name string) (string, error) {
 	if strings.ContainsAny(name, "\\\x00") || (len(name) >= 2 && name[1] == ':') {

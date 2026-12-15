@@ -4,7 +4,8 @@
 
 package mpkg
 
-// The downloads of offered packages with the page's fetch() (internal/jsfetch).
+// The downloads of offered packages through the registered browser transport (package fetch), with
+// what is refused of its answers.
 
 import (
 	"context"
@@ -17,7 +18,7 @@ import (
 
 	"github.com/waypointmu/gmcpkg"
 
-	"github.com/waypointmu/waypointmu/internal/jsfetch"
+	"github.com/waypointmu/waypointmu/fetch"
 )
 
 // httpClient: a browser build has no client to supply.
@@ -33,9 +34,13 @@ func fetchLoopback(ctx context.Context, raw string, size int) ([]byte, error) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
-	res, err := jsfetch.Do(ctx, jsfetch.Request{URL: raw, Redirect: "error"})
+	res, err := fetch.RoundTrip(ctx, fetch.TransportRequest{Method: "GET", URL: raw, NoRedirect: true})
 	if err != nil {
 		return nil, err
+	}
+	if res.Redirected {
+		res.Body.Close()
+		return nil, errors.New("a redirect is not followed over http")
 	}
 	return readOffered(res, raw, maxLoopback)
 }
@@ -45,7 +50,7 @@ func fetchLoopback(ctx context.Context, raw string, size int) ([]byte, error) {
 func fetchHTTPS(ctx context.Context, _ *httpClient, u *url.URL, size int) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
-	res, err := jsfetch.Do(ctx, jsfetch.Request{URL: u.String()})
+	res, err := fetch.RoundTrip(ctx, fetch.TransportRequest{Method: "GET", URL: u.String()})
 	if err != nil {
 		return nil, err
 	}
@@ -63,7 +68,7 @@ func fetchHTTPS(ctx context.Context, _ *httpClient, u *url.URL, size int) ([]byt
 	return readOffered(res, u.Redacted(), limit)
 }
 
-func readOffered(res *jsfetch.Response, what string, limit int) ([]byte, error) {
+func readOffered(res *fetch.TransportResponse, what string, limit int) ([]byte, error) {
 	defer res.Body.Close()
 	if res.Status != 200 {
 		return nil, fmt.Errorf("%s: %d %s", what, res.Status, res.StatusText)

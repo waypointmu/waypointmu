@@ -6,19 +6,19 @@ package fetch
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/textproto"
 	"net/url"
 	"strconv"
 	"strings"
-
-	"github.com/waypointmu/waypointmu/internal/jsfetch"
 )
 
-// A browser build fetches with the page's fetch() and carries no net/http. The browser keeps the
-// cookies and follows the redirects (its own limit, not MaxRedirects), so neither can be supplied
-// or counted here: what is checked is the address the request ended at.
+// A browser build carries no net/http and no transport of its own: the program that builds it
+// registers one. The browser keeps the cookies and follows the redirects (its own limit, not
+// MaxRedirects), so neither can be supplied or counted here: what is checked is the address the
+// request ended at.
 type (
 	HTTPClient = *struct{}
 	CookieJar  = *struct{}
@@ -28,13 +28,60 @@ type platform struct{}
 
 func (cl *Client) setup() {}
 
+// TransportRequest is one request for the registered Transport.
+type TransportRequest struct {
+	Method string
+	URL    string
+	Header map[string]string
+	Body   []byte
+	// NoRedirect: the transport must fail a redirect, not follow it.
+	NoRedirect bool
+}
+
+// TransportResponse is the answer's head; Body streams the rest and must be closed.
+type TransportResponse struct {
+	URL           string // the address the answer came from
+	Redirected    bool
+	Status        int
+	StatusText    string
+	Header        map[string][]string // names in canonical form
+	ContentLength int64               // of Body; -1 when it is not known
+	Body          io.ReadCloser
+}
+
+// Transport sends one request and checks the server's certificate. Cancelling ctx ends the request
+// and the reading of its body.
+type Transport func(ctx context.Context, req TransportRequest) (*TransportResponse, error)
+
+// ErrNoTransport: nothing was registered.
+var ErrNoTransport = errors.New("fetch: HTTP is not available on this platform")
+
+var transport Transport
+
+// RegisterTransport sets the program's transport, once, before the first request.
+func RegisterTransport(t Transport) {
+	if transport != nil {
+		panic("fetch: a transport is already registered")
+	}
+	transport = t
+}
+
+// RoundTrip sends req with the registered transport. It applies none of a Client's rules: the
+// caller checks the scheme and where a redirect ended.
+func RoundTrip(ctx context.Context, req TransportRequest) (*TransportResponse, error) {
+	if transport == nil {
+		return nil, ErrNoTransport
+	}
+	return transport(ctx, req)
+}
+
 func (cl *Client) roundTrip(ctx context.Context, method string, u *url.URL, header []Header, body []byte) (*reply, error) {
 	h := map[string]string{}
 	for _, x := range header {
 		h[textproto.CanonicalMIMEHeaderKey(x.Name)] = x.Value
 	}
 	ctx, cancel := context.WithTimeout(ctx, DefaultTimeout)
-	res, err := jsfetch.Do(ctx, jsfetch.Request{Method: method, URL: u.String(), Header: h, Body: body})
+	res, err := RoundTrip(ctx, TransportRequest{Method: method, URL: u.String(), Header: h, Body: body})
 	if err != nil {
 		cancel()
 		return nil, err
