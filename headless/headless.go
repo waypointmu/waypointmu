@@ -146,6 +146,7 @@ const (
 	MsgResize     = "resize"     // Cols, Rows
 	MsgGameLine   = "game_line"  // Text, Prompt: a line from the game
 	MsgGMCP       = "gmcp"       // Name, Data: a GMCP message from the game
+	MsgMSDP       = "msdp"       // Name, Data: an MSDP variable from the game
 	MsgConnect    = "connect"    // the world connected
 	MsgDisconnect = "disconnect" // the world disconnected
 	MsgLayout     = "layout"     // Layout: what the player did on a GMCP+ screen or drawing
@@ -360,6 +361,14 @@ func (h *Host) handle(m Message) error {
 		h.gameLine(m.Text, m.Prompt)
 	case MsgGMCP:
 		return h.gmcpIn(m.Name, m.Data)
+	case MsgMSDP:
+		var v any
+		if len(m.Data) > 0 {
+			if err := json.Unmarshal(m.Data, &v); err != nil {
+				return err
+			}
+		}
+		h.gm.FeedMSDP(h.world, m.Name, v)
 	case MsgLayout:
 		w, ok := h.world_()
 		if !ok || m.Layout == nil {

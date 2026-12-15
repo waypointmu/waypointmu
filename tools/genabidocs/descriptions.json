@@ -143,6 +143,18 @@
   "description": "Removes this package's Core.Supports entry.",
   "permission": "none"
  },
+ "msdp.get": {
+  "description": "Returns the latest value of an MSDP variable the game reported, or with no name an object of all of them.",
+  "permission": "gmcp:MSDP"
+ },
+ "msdp.off": {
+  "description": "Ends a listener made by msdp.on.",
+  "permission": "none"
+ },
+ "msdp.on": {
+  "description": "Calls fn(name, value) for every MSDP variable the game reports; returns a handle for msdp.off.",
+  "permission": "gmcp:MSDP"
+ },
  "gmcp.tree": {
   "description": "Returns the whole GMCP state tree of the session.",
   "permission": "none"

@@ -2,7 +2,7 @@
 
 package lua
 
-// wpmu.gmcp.supports: what a script asks a game to send, as in JavaScript.
+// wpmu.gmcp.supports and wpmu.msdp, as in JavaScript.
 
 import (
 	glua "github.com/waypointmu/gopher-lua"
@@ -49,6 +49,41 @@ func (r *Runtime) protocolTables(L *glua.LState, so *scriptEnv, api *glua.LTable
 			return 1
 		})
 	}
+	msdp := L.CreateTable(0, 3)
+	msdp.RawSetString("get", L.NewFunction(func(L *glua.LState) int {
+		g := r.gmcpState()
+		if g == nil {
+			L.Push(glua.LNil)
+			return 1
+		}
+		var v any = g.MSDP(r.protocolSession())
+		if name := L.OptString(1, ""); name != "" {
+			v = v.(map[string]any)[name]
+		}
+		L.Push(toLua(L, v))
+		return 1
+	}))
+	msdp.RawSetString("on", L.NewFunction(func(L *glua.LState) int {
+		f := L.CheckFunction(1)
+		g := r.gmcpState()
+		if g == nil {
+			return fail(L, "MSDP is not available")
+		}
+		world := r.cur.world
+		h := r.gnHandle(so.name)
+		r.gn.subs[h] = g.OnMSDP(r.protocolSession(), func(name string, value any) {
+			r.gnFire(h, so.name, world, f, glua.LString(name), toLua(r.L, value))
+		})
+		L.Push(glua.LNumber(h))
+		return 1
+	}))
+	msdp.RawSetString("off", L.NewFunction(func(L *glua.LState) int {
+		if h := L.CheckInt(1); r.gn.owners[h] == so.name {
+			r.gnOff(h)
+		}
+		return 0
+	}))
+	api.RawSetString("msdp", msdp)
 	gt, ok := api.RawGetString("gmcp").(*glua.LTable)
 	if !ok {
 		gt = L.NewTable()

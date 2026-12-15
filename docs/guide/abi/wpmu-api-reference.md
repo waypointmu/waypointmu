@@ -2,7 +2,7 @@
 
 # wpmu API reference (generated)
 
-API version: 33. 228 entries.
+API version: 35. 231 entries.
 
 Kinds: `sync` returns its result directly, `async` returns a Promise (JavaScript) or yields (other languages), `stub` exists but throws `wpmu.<name> is not implemented yet`.
 
@@ -82,6 +82,9 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.log.warn` | `text` | none | Writes a warning line to the package log. |
 | async | `wpmu.media.play` | `src, opts` | media (and net:<host> for an address) | Plays a sound file of the package (8 MiB cap) or an https address allowed by the net permission in the client's own player; options volume and loop; returns a handle. Needs a client with a player (the web client); elsewhere it reports not available in this client. |
 | sync | `wpmu.media.stop` | `handle` | media | Stops a sound this package started with media.play; a package can stop only its own sounds. |
+| sync | `wpmu.msdp.get` | `name` | gmcp:MSDP | Returns the latest value of an MSDP variable the game reported, or with no name an object of all of them. |
+| sync | `wpmu.msdp.off` | `handle` | none | Ends a listener made by msdp.on. |
+| sync | `wpmu.msdp.on` | `fn` | gmcp:MSDP | Calls fn(name, value) for every MSDP variable the game reports; returns a handle for msdp.off. |
 | sync | `wpmu.navigator.info` |  | none | Returns {version, front, platform, language} for the navigator global (api_stdnames.go). |
 | sync | `wpmu.perm.has` | `cap` | none | Reports whether a capability string is currently allowed. |
 | async | `wpmu.perm.request` | `cap, why` | none (asks the player) | Asks the player to grant a capability, with a reason. |
