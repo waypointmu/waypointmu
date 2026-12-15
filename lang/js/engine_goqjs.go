@@ -315,6 +315,10 @@ func (v *gqVM) Call(fn string, args ...any) (any, error) {
 }
 
 func (v *gqVM) Jobs() error {
+	v.materialize()
+	if v.rt != nil && v.qerr == nil && v.depth == 0 && !v.rt.Busy() {
+		return nil // no microtask, no posted function: the context and watcher of a drain would do nothing
+	}
 	ctx, end := v.begin()
 	defer end()
 	if err := v.setupErr(); err != nil {
