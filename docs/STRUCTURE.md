@@ -4,6 +4,8 @@ Status: **frozen** by [ADR-0001](adr/0001-waypointmu-architecture.md), 2026-12-0
 
 This page replaces the frozen `docs/STRUCTURE.md` of squatClientDaemon, whose copy also lives in squatClient. Both repositories are being retired.
 
+Documentation: the guide to the compatibility claims, the client ABI, the engines and writing packages is [docs/guide/index.md](guide/index.md); the design documents are indexed in [docs/design/README.md](design/README.md).
+
 ## Repositories
 
 | Repository | What it is | Depends on |

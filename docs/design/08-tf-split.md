@@ -1,6 +1,6 @@
 # TF split: what moves to the Client API
 
-Status: approved 2026-12-02. Step 3 in progress: `lang/tf.Host` (the host adapter from gtf's hosts.go) is in waypointmu v0.0.8 and wpmu uses it; the line pipeline, input, restart carry and the v0.0.14 items follow (lang/tf/README.md).
+Status (updated 2026-12-15): `go.mod` pins gtfparser v0.0.24; the v0.0.14 release named below has long been superseded. The pending items are listed in `lang/tf/README.md` (event bus for GUI heads, `/log` into the logs directory, `/version` wording, `FileHost` over vfs). Original status line, approved 2026-12-02. Step 3 in progress: `lang/tf.Host` (the host adapter from gtf's hosts.go) is in waypointmu v0.0.8 and wpmu uses it; the line pipeline, input, restart carry and the v0.0.14 items follow (lang/tf/README.md).
 
 ## gtfparser keeps every TF meaning; waypointmu owns every side effect
 

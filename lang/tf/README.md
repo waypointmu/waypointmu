@@ -46,3 +46,5 @@ engine loop (core.Loop).
 - The `/version` wording for the desktop client (sCD `pkg/tfengine/extension.go`).
 
 squatClient still runs on squatClientDaemon's `tfengine` until it retires.
+
+Guide (TinyFugue compatibility, engine notes, writing scripts): `docs/guide/index.md`.

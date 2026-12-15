@@ -58,6 +58,8 @@ All limits can be overridden per world. TF has no wall-clock limit, only its own
 
 ## 2. wpmu.*: the native Lua API, one module per Go package
 
+> **As built (note added 2026-12-15).** This section is the design. The Lua binding in `lang/lua/api.go` installs these tables on `wpmu`: `var`, `ui`, `clipboard`, `hints`, `regex`, `speech`, `http`, `input`, `settings`, `pkg`, `items`, `session`, `db`, and the gnext object (`gnext.go`). `wpmu.kv` and `wpmu.fs` as named below were not found as tables there, and `wpmu.http` follows the design only in part. Where this section and the code differ, the code wins: see `docs/guide/abi/language-mapping.md` (the same call in each language) and `docs/guide/compat/lua-mudlet.md`. Not verified table by table.
+
 Names and arguments follow the Go API one to one; Go's `(value, error)` becomes Lua's `value` or `nil, "message"`. Calls default to the current session (the one whose line or input is being handled, else the focused one); every call that takes a session accepts an optional session id first.
 
 **Naming.** The Lua binding spells multi-word names in snake_case (`add_supports`, `request_echo`), the JS binding in camelCase (`addSupports`, `requestEcho`); both bind the same Go call. Where 03 or 09 write a dotted form (`wpmu.gmcp.supports.add`), the Lua binding accepts it too.

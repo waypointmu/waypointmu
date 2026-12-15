@@ -1,0 +1,830 @@
+{
+ "clipboard.set": {
+  "description": "Writes text to the system clipboard (player scripts and extensions only; api_ui.go).",
+  "permission": "denied to world/game packages"
+ },
+ "commands.add": {
+  "description": "Stub: throws \"wpmu.commands.add is not implemented yet\".",
+  "permission": "n/a"
+ },
+ "crypto.digest": {
+  "description": "Promise of the base64 SHA-1, SHA-256, SHA-384 or SHA-512 digest of base64 input (up to 16 MiB); backs crypto.subtle.digest (api_stdnames.go).",
+  "permission": "none"
+ },
+ "crypto.random": {
+  "description": "Returns n secure random bytes (1 to 65536) as base64; backs crypto.getRandomValues and crypto.randomUUID (api_stdnames.go).",
+  "permission": "none"
+ },
+ "crypto.sha256": {
+  "description": "Returns the hex SHA-256 of a string.",
+  "permission": "none"
+ },
+ "dialog.available": {
+  "description": "Reports whether native file dialogs exist in this client.",
+  "permission": "none"
+ },
+ "dialog.clearRecent": {
+  "description": "Clears the list of files the extension picked recently.",
+  "permission": "dialog:files"
+ },
+ "dialog.openFile": {
+  "description": "Shows the native open-file panel and returns the chosen file.",
+  "permission": "dialog:files"
+ },
+ "dialog.openFolder": {
+  "description": "Shows the native folder panel and returns the chosen folder.",
+  "permission": "dialog:files"
+ },
+ "dialog.readFile": {
+  "description": "Reads a file the player picked in a native panel earlier.",
+  "permission": "dialog:files"
+ },
+ "dialog.readFolder": {
+  "description": "Lists a folder the player picked in a native panel earlier.",
+  "permission": "dialog:files"
+ },
+ "dialog.recent": {
+  "description": "Lists the files and folders picked recently.",
+  "permission": "dialog:files"
+ },
+ "dialog.saveFile": {
+  "description": "Shows the native save panel and returns the chosen path.",
+  "permission": "dialog:files"
+ },
+ "dialog.writeFile": {
+  "description": "Writes a file at a path the player chose in a save panel.",
+  "permission": "dialog:files"
+ },
+ "display": {
+  "description": "Returns the display capabilities of the world's front end.",
+  "permission": "none"
+ },
+ "encoding.base64ToText": {
+  "description": "Decodes a base64 string to UTF-8 text.",
+  "permission": "none"
+ },
+ "events.off": {
+  "description": "Removes an event listener by handle.",
+  "permission": "none"
+ },
+ "events.on": {
+  "description": "Listens to an engine or custom event by name; returns a handle.",
+  "permission": "none"
+ },
+ "events.raise": {
+  "description": "Raises a custom event in this session with arguments.",
+  "permission": "none"
+ },
+ "exec.allow": {
+  "description": "Asks the player to allow running one program at an absolute path.",
+  "permission": "official client-level + process + per-path confirm"
+ },
+ "exec.allowed": {
+  "description": "Lists the programs the player has allowed.",
+  "permission": "official client-level + process"
+ },
+ "exec.remove": {
+  "description": "Removes a program from the allowed list.",
+  "permission": "official client-level + process"
+ },
+ "exec.run": {
+  "description": "Runs an allowed program and returns its result.",
+  "permission": "official client-level + process + allowed path"
+ },
+ "fetch": {
+  "description": "Fetches a URL (optional sha256 and maxSize) and returns the body.",
+  "permission": "net:<host>"
+ },
+ "fs.list": {
+  "description": "Lists files in the package's own files folder.",
+  "permission": "none (own folder)"
+ },
+ "fs.read": {
+  "description": "Reads a text file from the package's own files folder.",
+  "permission": "none (own folder)"
+ },
+ "fs.remove": {
+  "description": "Deletes a file in the package's own files folder.",
+  "permission": "none (own folder)"
+ },
+ "fs.write": {
+  "description": "Writes a text file in the package's own files folder.",
+  "permission": "none (own folder)"
+ },
+ "gmcp.claim": {
+  "description": "Claims a GMCP package prefix so this package answers it.",
+  "permission": "gmcp:<prefix>"
+ },
+ "gmcp.get": {
+  "description": "Returns the current value at a GMCP path, or undefined.",
+  "permission": "none"
+ },
+ "gmcp.on": {
+  "description": "Listens to a GMCP package; returns a handle.",
+  "permission": "none"
+ },
+ "gmcp.release": {
+  "description": "Releases a GMCP claim by handle.",
+  "permission": "none"
+ },
+ "gmcp.send": {
+  "description": "Sends a GMCP message (package name and optional JSON data).",
+  "permission": "gmcp:<pkg>"
+ },
+ "gmcp.supportReport": {
+  "description": "Sends a GNext support report with the given items.",
+  "permission": "gmcp:Client.GNext.Support.Report"
+ },
+ "gmcp.supports.add": {
+  "description": "Adds a package to the client's GMCP Core.Supports list.",
+  "permission": "gmcp:supports"
+ },
+ "gmcp.supports.remove": {
+  "description": "Removes this package's Core.Supports entry.",
+  "permission": "none"
+ },
+ "gmcp.tree": {
+  "description": "Returns the whole GMCP state tree of the session.",
+  "permission": "none"
+ },
+ "head.on": {
+  "description": "Stub: not implemented.",
+  "permission": "n/a"
+ },
+ "hints.clear": {
+  "description": "Removes a hint by id.",
+  "permission": "none"
+ },
+ "hints.on": {
+  "description": "Listens to hint events (activation, dismissal).",
+  "permission": "none"
+ },
+ "hints.show": {
+  "description": "Shows a hint to the player (needs a window manager).",
+  "permission": "none"
+ },
+ "http.request": {
+  "description": "Makes an HTTP request with method, headers and body options.",
+  "permission": "net:<host> (not verified)"
+ },
+ "input.append": {
+  "description": "Appends text to the player's input line.",
+  "permission": "input (standard packages)"
+ },
+ "input.block": {
+  "description": "Blocks a word from input completion.",
+  "permission": "input (standard packages)"
+ },
+ "input.clear": {
+  "description": "Empties the input line.",
+  "permission": "input (standard packages)"
+ },
+ "input.clearBlocks": {
+  "description": "Clears this package's blocked completion words.",
+  "permission": "input (standard packages)"
+ },
+ "input.clearSuggestions": {
+  "description": "Clears this package's suggested completion words.",
+  "permission": "input (standard packages)"
+ },
+ "input.completions": {
+  "description": "Returns the suggested and blocked completion words.",
+  "permission": "input (standard packages)"
+ },
+ "input.get": {
+  "description": "Returns the text of the input line.",
+  "permission": "input (standard packages)"
+ },
+ "input.select": {
+  "description": "Selects the input line's text.",
+  "permission": "input (standard packages)"
+ },
+ "input.set": {
+  "description": "Replaces the text of the input line.",
+  "permission": "input (standard packages)"
+ },
+ "input.suggest": {
+  "description": "Suggests a word for input completion.",
+  "permission": "input (standard packages)"
+ },
+ "input.unblock": {
+  "description": "Lifts a block on a completion word.",
+  "permission": "input (standard packages)"
+ },
+ "input.unsuggest": {
+  "description": "Removes a suggested completion word.",
+  "permission": "input (standard packages)"
+ },
+ "items.add": {
+  "description": "Adds an item (trigger, alias, timer, ...) to the package's item tree.",
+  "permission": "send + lines + input (standard packages)"
+ },
+ "items.ancestors": {
+  "description": "Returns the ancestor chain of an item.",
+  "permission": "send + lines + input (standard packages)"
+ },
+ "items.enable": {
+  "description": "Enables or disables an item.",
+  "permission": "send + lines + input (standard packages)"
+ },
+ "items.find": {
+  "description": "Finds items by kind and name.",
+  "permission": "send + lines + input (standard packages)"
+ },
+ "items.get": {
+  "description": "Returns one item by kind and id.",
+  "permission": "send + lines + input (standard packages)"
+ },
+ "items.remove": {
+  "description": "Deletes an item.",
+  "permission": "send + lines + input (standard packages)"
+ },
+ "line.gag": {
+  "description": "Hides the current line (only inside a line trigger handler).",
+  "permission": "none (only valid inside a trigger handler)"
+ },
+ "line.replace": {
+  "description": "Replaces the text of the current line (only inside a line trigger handler).",
+  "permission": "none (only valid inside a trigger handler)"
+ },
+ "line.text": {
+  "description": "Returns the current line's text (only inside a trigger handler).",
+  "permission": "none (only valid inside a trigger handler)"
+ },
+ "log.error": {
+  "description": "Writes an error line to the package log.",
+  "permission": "none"
+ },
+ "log.info": {
+  "description": "Writes an info line to the package log.",
+  "permission": "none"
+ },
+ "log.warn": {
+  "description": "Writes a warning line to the package log.",
+  "permission": "none"
+ },
+ "media.play": {
+  "description": "Stub: not implemented.",
+  "permission": "n/a"
+ },
+ "navigator.info": {
+  "description": "Returns {version, front, platform, language} for the navigator global (api_stdnames.go).",
+  "permission": "none"
+ },
+ "perm.has": {
+  "description": "Reports whether a capability string is currently allowed.",
+  "permission": "none"
+ },
+ "perm.request": {
+  "description": "Asks the player to grant a capability, with a reason.",
+  "permission": "none (asks the player)"
+ },
+ "pkg.asset": {
+  "description": "Stub: not implemented.",
+  "permission": "n/a"
+ },
+ "pkg.info": {
+  "description": "Stub: not implemented.",
+  "permission": "n/a"
+ },
+ "pkg.settings": {
+  "description": "Returns the package's current settings values (also callable as an object).",
+  "permission": "none"
+ },
+ "pkg.settings.get": {
+  "description": "Returns one setting value.",
+  "permission": "none"
+ },
+ "pkg.settings.off": {
+  "description": "Removes a settings-change listener.",
+  "permission": "none"
+ },
+ "pkg.settings.on": {
+  "description": "Listens to changes of the package's settings.",
+  "permission": "none"
+ },
+ "pkg.settings.reset": {
+  "description": "Resets one setting to its default.",
+  "permission": "none"
+ },
+ "pkg.settings.schema": {
+  "description": "Returns the settings declared in the manifest.",
+  "permission": "none"
+ },
+ "pkg.settings.set": {
+  "description": "Sets one setting value.",
+  "permission": "none"
+ },
+ "screen.available": {
+  "description": "Reports whether this client can show package screens.",
+  "permission": "none"
+ },
+ "screen.post": {
+  "description": "Posts a message to a package screen's page.",
+  "permission": "ui:screen"
+ },
+ "screen.register": {
+  "description": "Registers a sandboxed web screen.",
+  "permission": "ui:screen (official or developer-mode linked)"
+ },
+ "screen.show": {
+  "description": "Shows a registered screen (may ask the player).",
+  "permission": "ui:screen"
+ },
+ "screen.unregister": {
+  "description": "Unregisters a screen.",
+  "permission": "ui:screen"
+ },
+ "session.capture": {
+  "description": "Sends commands quietly and returns the lines they produced.",
+  "permission": "session:capture (standard packages: send + lines)"
+ },
+ "session.character": {
+  "description": "Returns the character name of the session.",
+  "permission": "none"
+ },
+ "session.charset": {
+  "description": "Returns the session's character set.",
+  "permission": "none"
+ },
+ "session.charsets": {
+  "description": "Lists the character sets the client supports.",
+  "permission": "none"
+ },
+ "session.disconnect": {
+  "description": "Closes the connection.",
+  "permission": "not for packages (standard packages)"
+ },
+ "session.feed": {
+  "description": "Feeds bytes into the session as if the game sent them.",
+  "permission": "not for packages (standard packages)"
+ },
+ "session.gameType": {
+  "description": "Returns the world's game type.",
+  "permission": "none"
+ },
+ "session.latency": {
+  "description": "Returns the measured round-trip time.",
+  "permission": "none"
+ },
+ "session.reconnect": {
+  "description": "Closes the connection and connects again.",
+  "permission": "client-level + worlds:session + session:reconnect + send (official)"
+ },
+ "session.send": {
+  "description": "Stub: not implemented (use sessions.send or the api.send of a standard package).",
+  "permission": "n/a"
+ },
+ "session.setCharset": {
+  "description": "Changes the session's character set.",
+  "permission": "not for packages (standard packages)"
+ },
+ "session.setGameType": {
+  "description": "Changes the world's game type.",
+  "permission": "not for packages (standard packages)"
+ },
+ "sessions.capture": {
+  "description": "Like session.capture for a named world.",
+  "permission": "client-level + worlds:session + session:capture (official)"
+ },
+ "sessions.reconnect": {
+  "description": "Reconnects a named world.",
+  "permission": "client-level + worlds:session + session:reconnect + send (official)"
+ },
+ "sessions.send": {
+  "description": "Sends one line to a named world.",
+  "permission": "client-level + worlds:session + session:send + send (official)"
+ },
+ "settings.get": {
+  "description": "Reads a script-visible client setting of this world.",
+  "permission": "none"
+ },
+ "settings.list": {
+  "description": "Lists the script-visible settings.",
+  "permission": "none"
+ },
+ "settings.set": {
+  "description": "Writes a script-visible setting.",
+  "permission": "none (value checked by world.CheckScriptWrite)"
+ },
+ "settings.unset": {
+  "description": "Clears a script-visible setting back to its default.",
+  "permission": "none"
+ },
+ "sleep": {
+  "description": "Resolves after a delay without blocking the loop.",
+  "permission": "none (counted by script_max_waits)"
+ },
+ "stats": {
+  "description": "Returns counts of this world's JS triggers, aliases and timers.",
+  "permission": "none"
+ },
+ "store._ls.clear": {
+  "description": "Internal: clears localStorage.",
+  "permission": "none"
+ },
+ "store._ls.load": {
+  "description": "Internal: loads localStorage as an object.",
+  "permission": "none"
+ },
+ "store._ls.remove": {
+  "description": "Internal: removes one localStorage key.",
+  "permission": "none"
+ },
+ "store._ls.set": {
+  "description": "Internal: sets a localStorage key; false when over quota.",
+  "permission": "none"
+ },
+ "store.db.exec": {
+  "description": "Runs an SQL statement on the package's database.",
+  "permission": "none (storage must exist)"
+ },
+ "store.db.query": {
+  "description": "Runs an SQL query and returns rows.",
+  "permission": "none (storage must exist)"
+ },
+ "store.delete": {
+  "description": "Alias of store.kv.delete.",
+  "permission": "none (storage must exist)"
+ },
+ "store.get": {
+  "description": "Alias of store.kv.get.",
+  "permission": "none (storage must exist)"
+ },
+ "store.keys": {
+  "description": "Alias of store.kv.keys.",
+  "permission": "none (storage must exist)"
+ },
+ "store.kv.delete": {
+  "description": "Deletes a key in the package's key/value store.",
+  "permission": "none (storage must exist)"
+ },
+ "store.kv.get": {
+  "description": "Reads a key in the package's key/value store.",
+  "permission": "none (storage must exist)"
+ },
+ "store.kv.keys": {
+  "description": "Lists keys, optionally by prefix.",
+  "permission": "none (storage must exist)"
+ },
+ "store.kv.set": {
+  "description": "Writes a key in the package's key/value store.",
+  "permission": "none (storage must exist)"
+ },
+ "store.set": {
+  "description": "Alias of store.kv.set.",
+  "permission": "none (storage must exist)"
+ },
+ "supports": {
+  "description": "Asks how well the display supports a named feature (full, degraded, none).",
+  "permission": "none"
+ },
+ "tf.eval": {
+  "description": "Runs one line of TinyFugue as typed in this world.",
+  "permission": "player's own scripts only"
+ },
+ "timer.after": {
+  "description": "Runs a function once after a delay.",
+  "permission": "none (max 256 timers, min 10 ms)"
+ },
+ "timer.cancel": {
+  "description": "Cancels a timer by handle.",
+  "permission": "none"
+ },
+ "timer.every": {
+  "description": "Runs a function repeatedly.",
+  "permission": "none (max 256 timers, min 10 ms)"
+ },
+ "triggers.add": {
+  "description": "Adds a line, prompt or alias trigger.",
+  "permission": "lines for triggers, input for aliases (standard packages)"
+ },
+ "triggers.enable": {
+  "description": "Enables or disables a trigger by handle.",
+  "permission": "none"
+ },
+ "triggers.remove": {
+  "description": "Removes a trigger by handle.",
+  "permission": "none"
+ },
+ "ui._raw.anim.done": {
+  "description": "Raw animation primitive: callback when an animation ends.",
+  "permission": "not verified"
+ },
+ "ui._raw.anim.effect": {
+  "description": "Raw animation primitive: starts a named effect.",
+  "permission": "not verified"
+ },
+ "ui._raw.anim.pause": {
+  "description": "Raw animation primitive: pauses an animation.",
+  "permission": "not verified"
+ },
+ "ui._raw.anim.resume": {
+  "description": "Raw animation primitive: resumes an animation.",
+  "permission": "not verified"
+ },
+ "ui._raw.anim.stop": {
+  "description": "Raw animation primitive: stops an animation.",
+  "permission": "not verified"
+ },
+ "ui._raw.anim.tween": {
+  "description": "Raw animation primitive: tweens properties.",
+  "permission": "not verified"
+ },
+ "ui._raw.bind": {
+  "description": "Raw widget primitive: binds a node property to a data path.",
+  "permission": "not verified"
+ },
+ "ui._raw.callback": {
+  "description": "Raw widget primitive: registers a callback for widget events.",
+  "permission": "not verified"
+ },
+ "ui._raw.canvas": {
+  "description": "Raw widget primitive: canvas drawing handle.",
+  "permission": "not verified"
+ },
+ "ui._raw.catalogue": {
+  "description": "Raw widget primitive: lists widget kinds.",
+  "permission": "not verified"
+ },
+ "ui._raw.mount": {
+  "description": "Raw widget primitive: mounts a tree on a surface.",
+  "permission": "not verified"
+ },
+ "ui._raw.mud3d.configure": {
+  "description": "Raw 3D primitive: configures the mud3d view.",
+  "permission": "not verified"
+ },
+ "ui._raw.mud3d.load": {
+  "description": "Raw 3D primitive: loads a model source.",
+  "permission": "not verified"
+ },
+ "ui._raw.mud3d.unload": {
+  "description": "Raw 3D primitive: unloads a model.",
+  "permission": "not verified"
+ },
+ "ui._raw.mudart.frame": {
+  "description": "Raw art primitive: renders one mudart frame.",
+  "permission": "not verified"
+ },
+ "ui._raw.mudart.info": {
+  "description": "Raw art primitive: describes a mudart source.",
+  "permission": "not verified"
+ },
+ "ui._raw.patch": {
+  "description": "Raw widget primitive: applies patch operations to a tree.",
+  "permission": "not verified"
+ },
+ "ui._raw.setData": {
+  "description": "Raw widget primitive: sets a tree's data root.",
+  "permission": "not verified"
+ },
+ "ui._raw.unmount": {
+  "description": "Raw widget primitive: removes a mounted tree.",
+  "permission": "not verified"
+ },
+ "ui._raw.wm.attention": {
+  "description": "Raw window primitive: flags a window for attention.",
+  "permission": "not verified"
+ },
+ "ui._raw.wm.bind": {
+  "description": "Raw window primitive: binds a node property to a data source.",
+  "permission": "not verified"
+ },
+ "ui._raw.wm.data.get": {
+  "description": "Raw window primitive: reads shared window data.",
+  "permission": "not verified"
+ },
+ "ui._raw.wm.data.set": {
+  "description": "Raw window primitive: writes shared window data.",
+  "permission": "not verified"
+ },
+ "ui._raw.wm.focus": {
+  "description": "Raw window primitive: focuses a window.",
+  "permission": "not verified"
+ },
+ "ui._raw.wm.frame": {
+  "description": "Raw window primitive: frames a screen layout.",
+  "permission": "not verified"
+ },
+ "ui._raw.wm.info": {
+  "description": "Raw window primitive: describes the window manager.",
+  "permission": "not verified"
+ },
+ "ui._raw.wm.on": {
+  "description": "Raw window primitive: listens to window events.",
+  "permission": "not verified"
+ },
+ "ui._raw.wm.op": {
+  "description": "Raw window primitive: runs an operation on a window.",
+  "permission": "not verified"
+ },
+ "ui._raw.wm.patch": {
+  "description": "Raw window primitive: patches a window tree.",
+  "permission": "not verified"
+ },
+ "ui._raw.wm.requestShow": {
+  "description": "Raw window primitive: asks to show a window.",
+  "permission": "not verified"
+ },
+ "ui._raw.wm.screen": {
+  "description": "Raw window primitive: returns a named screen.",
+  "permission": "not verified"
+ },
+ "ui._raw.wm.show": {
+  "description": "Raw window primitive: shows a screen.",
+  "permission": "not verified"
+ },
+ "ui._raw.wm.theme.extend": {
+  "description": "Raw theme primitive: derives a theme.",
+  "permission": "not verified"
+ },
+ "ui._raw.wm.theme.get": {
+  "description": "Raw theme primitive: reads a theme.",
+  "permission": "not verified"
+ },
+ "ui._raw.wm.theme.register": {
+  "description": "Raw theme primitive: registers a theme.",
+  "permission": "not verified"
+ },
+ "ui._raw.wm.theme.set": {
+  "description": "Raw theme primitive: selects a theme.",
+  "permission": "not verified"
+ },
+ "ui._raw.wm.theme.state": {
+  "description": "Raw theme primitive: sets a theme state.",
+  "permission": "not verified"
+ },
+ "ui._raw.wm.tile": {
+  "description": "Raw window primitive: tiles windows on a screen.",
+  "permission": "not verified"
+ },
+ "ui._raw.wm.window": {
+  "description": "Raw window primitive: creates a window.",
+  "permission": "not verified"
+ },
+ "ui._raw.workspace.call": {
+  "description": "Raw workspace primitive: calls a workspace method.",
+  "permission": "not verified"
+ },
+ "ui._raw.workspace.open": {
+  "description": "Raw workspace primitive: opens a workspace.",
+  "permission": "not verified"
+ },
+ "ui.el._begin": {
+  "description": "Internal: starts a batch of element changes.",
+  "permission": "none (needs window manager)"
+ },
+ "ui.el._end": {
+  "description": "Internal: ends a batch of element changes.",
+  "permission": "none (needs window manager)"
+ },
+ "ui.el.ancestors": {
+  "description": "Returns an element's ancestors.",
+  "permission": "none (needs window manager)"
+ },
+ "ui.el.batch": {
+  "description": "Runs a function with element changes batched.",
+  "permission": "none (needs window manager)"
+ },
+ "ui.el.bind": {
+  "description": "Binds an element property to a data source.",
+  "permission": "none (needs window manager)"
+ },
+ "ui.el.children": {
+  "description": "Lists an element's children.",
+  "permission": "none (needs window manager)"
+ },
+ "ui.el.create": {
+  "description": "Creates a named element of a kind.",
+  "permission": "none (needs window manager)"
+ },
+ "ui.el.delete": {
+  "description": "Deletes an element.",
+  "permission": "none (needs window manager)"
+ },
+ "ui.el.elementsAt": {
+  "description": "Lists elements at a point.",
+  "permission": "none (needs window manager)"
+ },
+ "ui.el.field": {
+  "description": "Reads an element field.",
+  "permission": "none (needs window manager)"
+ },
+ "ui.el.fields": {
+  "description": "Lists an element's fields.",
+  "permission": "none (needs window manager)"
+ },
+ "ui.el.find": {
+  "description": "Finds elements by query.",
+  "permission": "none (needs window manager)"
+ },
+ "ui.el.gauge": {
+  "description": "Returns an element's gauge geometry.",
+  "permission": "none (needs window manager)"
+ },
+ "ui.el.get": {
+  "description": "Reads one element property.",
+  "permission": "none (needs window manager)"
+ },
+ "ui.el.info": {
+  "description": "Describes an element.",
+  "permission": "none (needs window manager)"
+ },
+ "ui.el.kinds": {
+  "description": "Lists element kinds.",
+  "permission": "none (needs window manager)"
+ },
+ "ui.el.layout": {
+  "description": "Returns an element's layout.",
+  "permission": "none (needs window manager)"
+ },
+ "ui.el.loadLayout": {
+  "description": "Loads a saved layout.",
+  "permission": "none (needs window manager)"
+ },
+ "ui.el.lower": {
+  "description": "Lowers an element in z-order.",
+  "permission": "none (needs window manager)"
+ },
+ "ui.el.move": {
+  "description": "Moves an element under a parent.",
+  "permission": "none (needs window manager)"
+ },
+ "ui.el.off": {
+  "description": "Removes an element event listener.",
+  "permission": "none (needs window manager)"
+ },
+ "ui.el.on": {
+  "description": "Listens to an element event.",
+  "permission": "none (needs window manager)"
+ },
+ "ui.el.props": {
+  "description": "Lists an element's properties.",
+  "permission": "none (needs window manager)"
+ },
+ "ui.el.raise": {
+  "description": "Raises an element in z-order.",
+  "permission": "none (needs window manager)"
+ },
+ "ui.el.saveLayout": {
+  "description": "Saves a layout.",
+  "permission": "none (needs window manager)"
+ },
+ "ui.el.set": {
+  "description": "Sets element properties.",
+  "permission": "none (needs window manager)"
+ },
+ "ui.el.setField": {
+  "description": "Writes an element field.",
+  "permission": "none (needs window manager)"
+ },
+ "ui.el.setState": {
+  "description": "Sets an element state flag.",
+  "permission": "none (needs window manager)"
+ },
+ "ui.el.tree": {
+  "description": "Returns an element subtree.",
+  "permission": "none (needs window manager)"
+ },
+ "ui.el.update": {
+  "description": "Applies a set of element changes.",
+  "permission": "none (needs window manager)"
+ },
+ "ui.el.window": {
+  "description": "Runs a window operation on an element.",
+  "permission": "none (needs window manager)"
+ },
+ "ui.focus": {
+  "description": "Runs a panel focus operation (the client's /winnav).",
+  "permission": "none"
+ },
+ "ui.imageInfo": {
+  "description": "Returns format, size and frames of an image in the package's files.",
+  "permission": "none (own files)"
+ },
+ "ui.menu.add": {
+  "description": "Adds a menu item.",
+  "permission": "ui:menu for world menus, ui:client for app menus"
+ },
+ "ui.menu.list": {
+  "description": "Lists this package's menu items.",
+  "permission": "not verified"
+ },
+ "ui.menu.remove": {
+  "description": "Removes a menu item.",
+  "permission": "not verified"
+ },
+ "ui.menu.update": {
+  "description": "Changes a menu item.",
+  "permission": "not verified"
+ },
+ "ui.notice": {
+  "description": "Stub: not implemented.",
+  "permission": "n/a"
+ },
+ "ui.panels": {
+  "description": "Lists the panels of the world.",
+  "permission": "none (needs window manager)"
+ }
+}
