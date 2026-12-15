@@ -1,0 +1,40 @@
+{
+  "id": "dungeon",
+  "name": "Dungeon",
+  "kind": "dark",
+  "fg": "#e6d9c8",
+  "bg": "#171210",
+  "cursor": "#ff8a3d",
+  "selection": "#4f2e1a",
+  "link": "#f0a868",
+  "ansi": [
+    "#2b221d",
+    "#e2513f",
+    "#8fb35a",
+    "#d9a441",
+    "#6f8fc7",
+    "#c0709f",
+    "#5fa89b",
+    "#cfc0ad",
+    "#8d7a69",
+    "#ff7a62",
+    "#b3d477",
+    "#f4c866",
+    "#93b0e6",
+    "#e292bf",
+    "#83cdbf",
+    "#f7ecdc"
+  ],
+  "chrome": {
+    "panel": "#221b17",
+    "panelAlt": "#2e241e",
+    "border": "#4d3b2e",
+    "text": "#ecdfce",
+    "textDim": "#b7a18b",
+    "accent": "#f07b32",
+    "accentText": "#160a03",
+    "danger": "#ff6355",
+    "warn": "#e8b04b",
+    "ok": "#96bd5e"
+  }
+}

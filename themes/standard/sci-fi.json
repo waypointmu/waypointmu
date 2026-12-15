@@ -1,0 +1,40 @@
+{
+  "id": "sci-fi",
+  "name": "Sci-fi",
+  "kind": "dark",
+  "fg": "#dcdcf5",
+  "bg": "#0a0a16",
+  "cursor": "#22d3ee",
+  "selection": "#312b70",
+  "link": "#5ee7ff",
+  "ansi": [
+    "#1d1c38",
+    "#ff5c7a",
+    "#34e0a1",
+    "#f5c451",
+    "#6d83ff",
+    "#d16bff",
+    "#22d3ee",
+    "#c9c7e8",
+    "#7d7aa8",
+    "#ff8aa0",
+    "#7df0c4",
+    "#ffdf8a",
+    "#9db0ff",
+    "#e6a1ff",
+    "#8af0ff",
+    "#f4f3ff"
+  ],
+  "chrome": {
+    "panel": "#111126",
+    "panelAlt": "#1a1a38",
+    "border": "#38327a",
+    "text": "#e4e2fb",
+    "textDim": "#a5a1d1",
+    "accent": "#a78bfa",
+    "accentText": "#0d0722",
+    "danger": "#ff5c8a",
+    "warn": "#f5c451",
+    "ok": "#34e0a1"
+  }
+}

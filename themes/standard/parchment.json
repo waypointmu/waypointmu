@@ -1,0 +1,40 @@
+{
+  "id": "parchment",
+  "name": "Parchment",
+  "kind": "light",
+  "fg": "#2b2419",
+  "bg": "#f6eedb",
+  "cursor": "#0b6e69",
+  "selection": "#c9dfd2",
+  "link": "#0a625e",
+  "ansi": [
+    "#2b2419",
+    "#a3231f",
+    "#3d6312",
+    "#7d4e00",
+    "#1f4e8c",
+    "#8b2f7a",
+    "#0b6661",
+    "#655a47",
+    "#5e5341",
+    "#b93a22",
+    "#4b7318",
+    "#8c5a06",
+    "#2c5fa3",
+    "#9d3f8c",
+    "#0d716c",
+    "#4a4031"
+  ],
+  "chrome": {
+    "panel": "#ece1c6",
+    "panelAlt": "#e2d4b1",
+    "border": "#bda77b",
+    "text": "#2b2419",
+    "textDim": "#574a32",
+    "accent": "#0b6661",
+    "accentText": "#fffaf0",
+    "danger": "#9e1f1b",
+    "warn": "#754900",
+    "ok": "#365a0e"
+  }
+}

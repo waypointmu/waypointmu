@@ -1,0 +1,40 @@
+{
+  "id": "waypointmu",
+  "name": "WaypointMU (default)",
+  "kind": "dark",
+  "fg": "#d8e2ef",
+  "bg": "#0b1020",
+  "cursor": "#ffb547",
+  "selection": "#1f4466",
+  "link": "#5fd4ff",
+  "ansi": [
+    "#000000",
+    "#e8391c",
+    "#00ca00",
+    "#b8b700",
+    "#3a21d6",
+    "#cc33cc",
+    "#00c8d4",
+    "#cccccc",
+    "#909090",
+    "#ff5638",
+    "#00f100",
+    "#f2f200",
+    "#7e43ff",
+    "#ff33ff",
+    "#00f8f6",
+    "#ededed"
+  ],
+  "chrome": {
+    "panel": "#0f1630",
+    "panelAlt": "#152043",
+    "border": "#2a3a66",
+    "text": "#e3ecf8",
+    "textDim": "#93a6c2",
+    "accent": "#2ee6d6",
+    "accentText": "#04141a",
+    "danger": "#ff6b6b",
+    "warn": "#ffb547",
+    "ok": "#3ddc97"
+  }
+}
