@@ -6,4 +6,4 @@ package core
 // the same change as any change to the shape of that API: lang/js's API-shape golden test fails
 // otherwise. It is part of the bytecode cache fingerprint (docs/design/09-cmcp-0.3.md, "Compile
 // and cache"), so cached bytecode never outlives the API it was compiled against.
-const APIVersion = 28 // 28: wpmu.media.play(src, opts) and wpmu.media.stop(handle) are real in a client with a player; wpmu.dialog.* can hand saved bytes to the client (DialogDeliverer); 27: wpmu.crypto.random, wpmu.crypto.digest, wpmu.navigator.info (browser-style names); 26: wpmu.screen.register takes menu {path, label, accelerator}
+const APIVersion = 29 // 29: wpmu.ui._raw.mapview.* (the mapview widget) and the merge_prop patch op; 28: wpmu.media.play(src, opts) and wpmu.media.stop(handle) are real in a client with a player; wpmu.dialog.* can hand saved bytes to the client (DialogDeliverer); 27: wpmu.crypto.random, wpmu.crypto.digest, wpmu.navigator.info (browser-style names); 26: wpmu.screen.register takes menu {path, label, accelerator}

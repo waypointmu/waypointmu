@@ -1,4 +1,4 @@
-api 28
+api 29
 sync clipboard.set(text)
 stub commands.add()
 async crypto.digest(algo, data)
@@ -137,6 +137,11 @@ sync ui._raw.bind(tree, node, prop, path)
 sync ui._raw.callback(fn)
 sync ui._raw.canvas()
 sync ui._raw.catalogue()
+sync ui._raw.mapview.highlight(tree, node, ids, options)
+sync ui._raw.mapview.load(tree, node, scene)
+sync ui._raw.mapview.markers(tree, node, markers)
+sync ui._raw.mapview.patch(tree, node, changes)
+sync ui._raw.mapview.view(tree, node, view)
 sync ui._raw.mount(surface, root)
 sync ui._raw.mud3d.configure(options)
 sync ui._raw.mud3d.load(source)
