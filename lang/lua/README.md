@@ -6,8 +6,7 @@ The Lua 5.1 binding (gopher-lua). Design: `docs/design/07-lua-mudlet.md`; conver
 ## Where it came from
 
 Moved from squatClientDaemon `pkg/lua` (at 7204097) with its tests and the example scripts
-(`testdata/`). squatClientDaemon keeps its own copy until it retires; this one is not wired into
-wpmu yet (a later step does that, after sessions and the trigger dispatch exist in the engine).
+(`testdata/`). squatClientDaemon keeps its own copy until it retires. This binding is the one wpmu uses today.
 
 ## What changed in the move
 
@@ -41,16 +40,21 @@ through `OnInput`; a handled line is consumed. Worlds with no Runtime are skippe
 - `Load` compiles every chunk: it works around two gopher-lua v1.1.2 compiler faults (a generic
   for with fewer than three expressions, a numeric for over numeric strings); see load.go.
 
-## Still to build (07-lua-mudlet.md)
+## Built since the first plan, and what is still to build (07-lua-mudlet.md)
 
-- Mudlet environments: one shared world global table for Mudlet packages, with a thin proxy
-  environment per package that records its owner (section 1); native packages keep private
-  environments as today.
-- Client extensions in Lua: their own state outside every world.
-- The rest of the Mudlet compatibility layer (section 3; phase 1 is in `mudlet/`, see
-  docs/design/14-mudlet-functions.md): permanent trigger tree semantics (chains, filters,
-  multi-line, fire length, groups), miniconsoles and Geyser on the widget standard, media, `db:`
-  on SQLite, the mapper, HTTP (lpeg absent; LuLPeg later).
-- `.mpackage` / `.xml` / muddler loading and `Client.GUI` (sections 4 and 5).
-- Memory per world (`script_memory`, 64 MiB) and the three-breaches-in-60-s package disable (C7).
-- Blocking work (HTTP, large db queries) through core.Async, resuming the coroutine on the loop.
+Built (see `docs/guide/compat/lua-mudlet.md` for the figures): one shared world global table for Mudlet
+packages with a per-package proxy environment (the Mudlet layer in `mudlet/`); `Extension` for layers that
+build on a Runtime; the Mudlet function set (381 of 663 entry points implemented), including windows,
+miniconsoles, labels, Geyser (Mudlet's own Lua), `db:` over SQLite, HTTP, GMCP, files; `.mpackage` / `.xml`
+loading through `pkg/mpkg`; per-call memory ceiling (`script_memory`) and the three-breaches-in-60-s disable
+of the world's Mudlet scripts (`mudlet/limits.go`).
+
+Still to build:
+
+- Memory accounting per world rather than per call (`script_memory`, 64 MiB).
+- Mudlet's mapper, media, MMCP, IRC (not built; planned), and permanent trigger tree details the guide lists as gaps.
+- Blocking work through `core.Async` that resumes the coroutine, where a call is still a callback (`wpmu.http`, `wpmu.db.query_async`).
+- Client extensions in Lua with their own state outside every world: not verified whether complete.
+- No `lpeg` (LuLPeg is the plan); `muddler` loading and `Client.GUI` were not re-checked.
+
+Guide (compatibility, ABI, writing Lua packages): `docs/guide/index.md`.
