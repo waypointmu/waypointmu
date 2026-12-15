@@ -28,6 +28,9 @@ type PackageStorage interface {
 
 // PackageInfo describes an installed package to the runtime.
 type PackageInfo struct {
+	// Memory is the heap growth, in bytes per call, the package may cause where script_memory is
+	// lower (mpkg.StdHost.Memory). 0: the ordinary limit.
+	Memory      int64
 	ID, Version string
 	World       string // the world it runs for ("" client-wide)
 	ClientWide  bool
@@ -118,6 +121,11 @@ func (r *Runtime) LoadStd(p PackageInfo, src string) error {
 		r.std = map[string]*stdPkg{}
 	}
 	r.std[owner] = sp
+	if p.Memory > r.opts.MaxHeapGrowth && r.opts.MaxHeapGrowth > 0 {
+		r.SetPackageMemory(owner, p.Memory)
+	} else {
+		r.SetPackageMemory(owner, 0)
+	}
 	r.SetModules(owner, p.Modules)
 	r.SetSubscribe(owner, p.Subscribe)
 	r.SetListen(owner, p.Listen)

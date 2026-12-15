@@ -59,3 +59,13 @@ See the denial table in `permissions.md`. Cause is always that the capability wa
 When the runtime switches a package off after `script_breach_max` hard breaches, it tells the package manager (`StdHost.Breached`); the activation gets reason `limits`, `/package list` shows state `breached` ("switched off after script limit breaches (/package -e <id> runs it again)"), the state is stored and survives a restart of the client, and `/package -e <id>` runs the package again and clears the mark. A client-wide package has no world to be switched off in, so it is not marked. Source: `pkg/mpkg/std.go` (`stdOffForLimits`), `std_ops.go`, `std_run.go`; test `TestStdBreachedStaysOffUntilEnabled`.
 
 Messages of the script_max_waits limits and the KV and database quotas were not verified.
+
+## More memory for a package of WaypointMU's own
+
+A package's scripts run under the player's `script_memory` (64M by default; in Lua it bounds what one call may add). One of the client's own packages (shipped or signed as official, or a folder linked in developer mode) may ask for more in its manifest, up to 256:
+
+```json
+"attributes": { "script_memory_mb": 256 }
+```
+
+The same attribute applies to a JavaScript and a Lua entry. For any other package it does nothing.

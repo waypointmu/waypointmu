@@ -586,6 +586,9 @@ func (rt *Runtime) start(owner perm.Principal, p Package, src string, bc []byte)
 		v.Close()
 		return nil, err
 	}
+	if p.Std != nil {
+		mem = max(mem, p.Std.Memory)
+	}
 	v.SetMemoryLimit(mem)
 	v.Loader(r.normalize, r.loadModule)
 	_, r.wrapped = rootSource(p.Files, p.Entry)

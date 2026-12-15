@@ -160,6 +160,7 @@ func (m *Manager) stdStart1(world, id string, t Target) error {
 		}
 		rec.Std.Screens = stdScreens(loaded)
 		rec.Std.Official = m.Official(loaded)
+		rec.Std.Memory = m.stdMemory(loaded)
 		if err := jt.LoadWPK(rec, nil); err != nil {
 			return err
 		}
@@ -168,6 +169,7 @@ func (m *Manager) stdStart1(world, id string, t Target) error {
 			if rec.Std, err = m.stdHost(g, world, r); err != nil {
 				return err
 			}
+			rec.Std.Memory = m.stdMemory(loaded)
 		}
 		src, err := os.ReadFile(filepath.Join(loaded.Dir, filepath.FromSlash(r.Entry.File)))
 		if err != nil {
@@ -273,7 +275,10 @@ type StdHost struct {
 	// Official says it is the client's own (Official): it may hold the capabilities perm.OfficialOnly
 	// names and run programs the player allowed (wpmu.exec).
 	Official bool
-	Allowed  func(permission string) bool // the standard's names: send, lines, input, ui:commands (client-wide only; a world package's commands use input)
+	// Memory is the script memory, in bytes, an official package's manifest asks for above the
+	// player's script_memory (stdMemory). 0: the ordinary limit.
+	Memory  int64
+	Allowed func(permission string) bool // the standard's names: send, lines, input, ui:commands (client-wide only; a world package's commands use input)
 	// Ask puts a declared, unanswered "input" or "ui:commands" to the player in the client's own
 	// prompt. True: allowed, or the question is open (nothing is delivered until a yes).
 	Ask     func(permission string) bool
@@ -635,6 +640,28 @@ func (m *Manager) ScriptsStopped(world string) {
 		return
 	}
 	delete(m.loaded, SafeWorld(world))
+}
+
+// ---------------------------------------------------------------- memory
+
+// MaxOfficialScriptMemory is the most script memory a manifest may ask for.
+const MaxOfficialScriptMemory = 256 << 20
+
+// stdMemory is what a loaded package's manifest asks for with attributes.script_memory_mb, up to
+// MaxOfficialScriptMemory. Only the client's own packages (Official) are given it.
+func (m *Manager) stdMemory(l gmcpkg.Loaded) int64 {
+	if !m.Official(l) {
+		return 0
+	}
+	return requestedMemory(l.Manifest.Attributes)
+}
+
+func requestedMemory(attributes map[string]any) int64 {
+	mb, ok := attributes["script_memory_mb"].(float64)
+	if !ok || !(mb >= 1) {
+		return 0
+	}
+	return int64(min(mb, MaxOfficialScriptMemory>>20)) << 20
 }
 
 // ---------------------------------------------------------------- permissions

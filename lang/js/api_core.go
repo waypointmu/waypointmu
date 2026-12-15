@@ -35,6 +35,9 @@ type PackageInfo struct {
 	// Official says it is the client's own (mpkg.Manager.Official): it may name other worlds
 	// (wpmu.sessions) and run programs the player allowed (wpmu.exec), if it declared those.
 	Official bool
+	// Memory raises the realm's memory limit to this many bytes where script_memory is lower
+	// (mpkg.StdHost.Memory: an official package that asked for more).
+	Memory int64
 
 	ID, Version string
 	World       string // the world it runs for ("" client-wide)
