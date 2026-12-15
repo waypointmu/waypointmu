@@ -14,6 +14,7 @@ import (
 // The mapview calls from JavaScript leave the scene ui/wm/testdata/mapview-parity.json has; the Lua
 // test of the same name makes the same calls and is held to the same file.
 func TestMapviewParity(t *testing.T) {
+	t.Setenv("WPMU_HOME", t.TempDir())
 	u := newUIRig(t)
 	u.mustLoad("fs", "map", `export function start() {
   const raw = wpmu.ui._raw, map = raw.mapview;
@@ -30,16 +31,21 @@ func TestMapviewParity(t *testing.T) {
   map.markers(win.tree, "m", [{ id: "you", room: "1", name: "You" }]);
   map.view(win.tree, "m", { x: 1, y: 0, z: 0, zoom: 1.5, follow: "you" });
   map.highlight(win.tree, "m", ["1", "2"], { color: "accent" });
-  let refused = 0;
+  map.mode(win.tree, "m", "tiles");
+  map.effects(win.tree, "m", { sight: 3, weather: "rain" });
+  map.pack(win.tree, "m", "");
+  let refused = map.packs().length;
   for (const bad of [() => map.patch(win.tree, "m", { exits: {} }),
                      () => map.patch(win.tree, "m", { rooms: { set: [{ x: 1 }] } }),
-                     () => map.load(win.tree, "m", { rooms: [{ id: "a" }, { id: "a" }] })]) {
+                     () => map.load(win.tree, "m", { rooms: [{ id: "a" }, { id: "a" }] }),
+                     () => map.mode(win.tree, "m", "isometric"),
+                     () => map.pack(win.tree, "m", "user:../up")]) {
     try { bad(); } catch (e) { refused++; }
   }
   wpmu.events.raise("map", refused);
 }`)
 	r, ok := u.bus.find("map")
-	if !ok || r.args[0] != float64(3) {
+	if !ok || r.args[0] != float64(5) {
 		t.Fatalf("refused: %+v", r)
 	}
 	var n *ui.Node
