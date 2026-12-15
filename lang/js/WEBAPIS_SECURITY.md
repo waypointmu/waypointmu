@@ -138,3 +138,89 @@ URLs, which is mitigated by the Go-side checks being authoritative and by the do
   built, so the parser-disagreement risk would become one a package could weaponise against the
   player's grants. Keep `toJSON` absent unless that is reviewed.
 - If a future change adds IDNA, IPv4 normalisation or `file:`, update the table above.
+
+# Standard names (second review): self, DOMException, EventTarget, AbortSignal, crypto, Blob, File, FormData, navigator
+
+Scope: `lang/js/api_stdnames_prelude.go` (`stdNamesPrelude`, installed at the very end of `prelude()`, after
+`console` and the timers exist) and `lang/js/api_stdnames.go` (three host functions). Same rules as above:
+every name is defined only when absent, strict mode, no `eval`/`Function`, no regular expressions in the
+code (the one test regex lives in a test), every loop bounded by an input or a cap. About 23 KB of source.
+Owner priorities: cheapest correct implementation over spec fidelity; third-party compatibility is minor.
+
+## New host functions (the only Go added; `core.APIVersion` 27)
+
+| Function | What it gives | Limits | Permission |
+|---|---|---|---|
+| `wpmu.crypto.random(n)` | `n` bytes from Go `crypto/rand`, base64 | 1..65536 per call | none: random bytes reveal nothing and spend no resource worth gating |
+| `wpmu.crypto.digest(algo, b64)` | SHA-1/256/384/512 of the bytes, base64 (async) | input 16 MiB; other algorithms refused | none: pure computation on bytes the package already holds |
+| `wpmu.navigator.info()` | `{version, front, platform, language}` | fixed four strings | none: see navigator below |
+
+`http.request` also accepts a `bodyBase64` option (up to 16 MiB, decoded in Go); the permission check
+(`net:<host>`) and everything after it are unchanged. `fetch` and `http.request` themselves are untouched
+except for that option; the new code wraps them in JavaScript (below).
+
+## Per-name verdict
+
+- **`self`** is `globalThis`. `window` and `document` are deliberately **not** defined: libraries test
+  `typeof window`/`document` to decide they are in a page and then expect a DOM (`document.createElement`,
+  `addEventListener` on `window`). Leaving them undefined makes those libraries take their worker/Node path,
+  which is the one that works here. (`typeof self !== "undefined" ? self : globalThis` works.)
+- **`DOMException`**: standard names and legacy codes (a table of 22); `name`/`code` are non-enumerable own
+  properties, not prototype getters; the `*_ERR` constants and `cause` are not provided. `structuredClone`
+  is wrapped to throw it for `DataCloneError`. Pure data, no power.
+- **`Event`, `CustomEvent`, `EventTarget`**: pure JS, no tree: capture/bubble do not exist (there is no
+  parent chain), so at the target the capturing listeners run first, then the others, each in
+  registration order; the list is snapshotted per dispatch (a listener added during dispatch runs next
+  time), de-duplicated by (callback, capture), `once`/`signal`/`passive` honoured, `handleEvent` objects
+  honoured, `stopImmediatePropagation` and `preventDefault` (cancelable only) work; a throwing listener is
+  reported through `reportError` and the rest still run. At most 4096 listeners per type per target
+  (`QuotaExceededError`). Not provided: `returnValue`, `cancelBubble`, `composedPath` detail, `on<type>`
+  handler attributes (except `AbortSignal.onabort`). It does **not** touch `wpmu.events`; the two are separate.
+- **`AbortController`/`AbortSignal`**: `abort(reason)`, `aborted`, `reason`, `throwIfAborted`, `onabort`,
+  `AbortSignal.abort/timeout/any`. `timeout(ms)` uses `wpmu.timer.after` (so the 10 ms minimum and the 256
+  timers per package apply; the timer is not unref'd). `any` takes at most 1024 signals.
+  **Fetch cancellation:** the new wrapper around `wpmu.fetch`/`wpmu.http.request` honours `{signal}` by
+  *rejecting the promise at abort time with `signal.reason` and dropping the late result*. The Go request is
+  **not** cancelled: it runs to its own limit (fetch timeouts, `maxSize`) and its result is discarded. This
+  keeps the permission path untouched; a real cancel primitive would need the request to carry an id into
+  `fetch.Client`, which was not simple. A pre-aborted signal rejects before any host call. The `signal`
+  option is stripped before the host call (it would serialise as `{}`).
+- **`crypto`**: `getRandomValues` (integer typed arrays only, `TypeMismatchError` otherwise, over 65536 bytes
+  `QuotaExceededError`), `randomUUID` (v4), `subtle.digest` (SHA-1/256/384/512, `NotSupportedError`
+  otherwise). **No other `crypto.subtle` method exists** (no encrypt/sign/importKey/generateKey) and none is
+  planned: a partial `subtle` invites misuse. The existing `wpmu.crypto.sha256` is unchanged. The `crypto`
+  object is frozen.
+- **`Blob`, `File`, `FormData`**: in memory, pure JS. `Blob` up to 16 MiB each; live bytes across the realm
+  are tracked with `FinalizationRegistry` (when the engine has it) and refused above 32 MiB (half of the
+  default 64 MiB `script_memory`, because every Blob is a copy and the realm limit also covers the
+  package's own heap; exceeding the realm limit would be a hard breach). No `stream()`; `text`,
+  `arrayBuffer`, `bytes`, `slice` exist. `FormData` has no form-element constructor and at most 65536
+  entries. No new permission and no new way to reach files: bring file contents in with
+  `new Blob([await wpmu.fs.read(path)])` (a string, or a `Uint8Array` for binary) and out with
+  `wpmu.fs.write`. Bodies: `http.request({body})` accepts a string (as before), `URLSearchParams`
+  (urlencoded content type), `FormData` (multipart with a random boundary from `crypto.random`; quotes,
+  CR and LF in names are percent-encoded; text values get CRLF newlines), `Blob`, and ArrayBuffer views; non-string
+  bodies are converted in JS and sent as `bodyBase64`, with a default `Content-Type` unless the caller set
+  one. **`Response`, `Request` and `Headers` do not exist here** (`wpmu.fetch` returns `{text, sha256,
+  fromCache}` and `http.request` a plain object), so `Response.blob()/formData()` are not added.
+- **`navigator`**: frozen `{userAgent, language, languages, onLine: true, hardwareConcurrency: 1, platform}`.
+  `userAgent` is `WaypointMU/<version> (<front>)` (`gui`/`tui`), parts omitted when unknown. The facts are the
+  player's own build, front end, OS family (`MacIntel`/`Win32`/`Linux`/'') and locale tag from `LC_ALL`/
+  `LC_MESSAGES`/`LANG`, none of them a hardware or user identifier. No `plugins`, `mimeTypes`,
+  `userAgentData`, `connection`, `geolocation`, `clipboard`, `mediaDevices`, `serviceWorker`.
+- **`reportError`**: logs `Uncaught <stack>` at error level. **`setTimeout`/`setInterval`** are re-wrapped
+  to pass extra arguments. **`console`** gains `debug`, `assert`, `count`, `countReset`, `time`, `timeEnd`,
+  `timeLog`, `trace` (routed through `console.info`/`error`; at most 256 labels).
+- **Lazy globals.** `Blob`, `File`, `FormData`, `navigator` are accessor properties that build the real class
+  on first read and then replace themselves with a plain data property (non-enumerable, writable), so
+  `typeof Blob` is `"function"`, `Object.keys(globalThis)` does not list them, and assignment works. This
+  saves the execution of the class set-up, not the parse of the source.
+
+## Residual risk
+
+- A package can hold up to 32 MiB of Blobs per realm and 16 MiB per request body; both are inside
+  `script_memory`. `FinalizationRegistry` callbacks run on GC; without the registry only the per-Blob cap applies.
+- An aborted request keeps a network worker busy until its own deadline (documented above).
+- The wrappers around `wpmu.fetch`/`wpmu.http.request` are JavaScript the package could replace; that gives
+  it nothing, because the host still checks `net:<host>` on every call.
+- Cost: the prelude grows by about 23 KB parsed per realm start (see the README for the measurement).
