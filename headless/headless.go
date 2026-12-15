@@ -1003,3 +1003,12 @@ func (l luaHost) Schedule(d time.Duration, fn func()) func() {
 func (luaHost) ReadScript(string) ([]byte, error) { return nil, os.ErrNotExist }
 func (luaHost) ListScripts() ([]string, error)    { return nil, nil }
 func (luaHost) RunTF(string, string) error        { return errors.New("no TF here") }
+
+// SetClientTheme sets the client theme packages read as theme.get().client (a preview passes the chosen theme).
+func (h *Host) SetClientTheme(t wm.ClientTheme) error {
+	var err error
+	if e := h.do(func() { err = h.wm.SetClientTheme(t) }); e != nil {
+		return e
+	}
+	return err
+}
