@@ -433,8 +433,8 @@ func TestHostileImportsStayInThePackage(t *testing.T) {
 	var s string
 	_ = json.Unmarshal([]byte(strings.TrimPrefix(got, "ok:")), &s)
 	var res struct {
-		Out    map[string]string
-		Pwned  string
+		Out   map[string]string
+		Pwned string
 	}
 	if err := json.Unmarshal([]byte(s), &res); err != nil {
 		t.Fatal(err, s)
