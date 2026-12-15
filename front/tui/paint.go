@@ -391,6 +391,9 @@ func (c *composer) paint(win string, n *ui.Node, r Rect) string {
 			b.Text(r.X, r.Y+row, r.W, s, st)
 		}
 	}
+	if label, ok := c.part(n, r); ok {
+		return label
+	}
 	switch n.Widget {
 	case "box", "dialog":
 		title := str(n, "title")
@@ -786,8 +789,11 @@ func (c *composer) gauge(n *ui.Node, r Rect) string {
 	raw := str(n, "label", "text")
 	label := wm.GaugeText(raw, n.Props)
 	pct := ui.Format(math.Round(frac*100)) + "%"
-	if strings.Contains(raw, "{pct}") {
+	switch {
+	case strings.Contains(raw, "{pct}"):
 		pct = "" // the text already says it
+	case ok && !strings.ContainsAny(label, "0123456789"):
+		pct = ui.Format(val) + "/" + ui.Format(mx) // no numbers in the text: the value itself, as a GMCP+ bar
 	}
 	role := "primary"
 	switch {
@@ -812,9 +818,12 @@ func (c *composer) gauge(n *ui.Node, r Rect) string {
 		return label
 	}
 	eighths := int(math.Round(frac * float64(barW) * 8))
-	st := p.fg(role)
 	for i := range barW {
-		ch := ' '
+		ch, st := '░', p.fg(role)
+		st.Attr |= Dim // the track
+		if eighths > i*8 {
+			st.Attr &^= Dim
+		}
 		switch {
 		case eighths >= (i+1)*8:
 			ch = '█'
