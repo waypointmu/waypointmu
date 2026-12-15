@@ -39,6 +39,9 @@ type Caps struct {
 	// without being "graphical": a terminal that paints the art in sub-cell pixels.
 	Anchored      bool
 	ReducedMotion bool
+	// Compact is a window with no room for a whole screen (a phone, an upright tablet): a place
+	// shows its widgets instead, and what the player chose is kept for when there is room.
+	Compact bool
 }
 
 func (c Caps) features() []string {

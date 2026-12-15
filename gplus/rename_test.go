@@ -4,6 +4,7 @@ package gplus
 
 import (
 	"os"
+	"slices"
 	"testing"
 )
 
@@ -70,5 +71,25 @@ func TestEngineRename(t *testing.T) {
 	}
 	if got, ok := e.World("dock"); !ok || got != w2 || w2.Session() != "dock" || w2.Name() != "dock" {
 		t.Fatal("session not moved")
+	}
+}
+
+// A compact window shows widgets where a wide one shows the screen, and keeps the choice.
+func TestCompactWindow(t *testing.T) {
+	e, w, _ := newWorld(t, guiCaps, t.TempDir(), fixture())
+	w.SetPlaces(aboard)
+	if err := w.SetView(Immersive); err != nil {
+		t.Fatal(err)
+	}
+	compact := guiCaps
+	compact.Compact = true
+	e.SetCaps(compact)
+	m := w.Model()
+	if m.Presentation != Widgets || m.Chosen != Immersive || slices.Contains(m.Available, Immersive) {
+		t.Fatalf("compact: %q, chosen %q, available %v", m.Presentation, m.Chosen, m.Available)
+	}
+	e.SetCaps(guiCaps)
+	if m := w.Model(); m.Presentation != Immersive {
+		t.Fatalf("wide again: %q", m.Presentation)
 	}
 }
