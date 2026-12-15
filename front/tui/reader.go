@@ -144,6 +144,8 @@ func describe(n *ui.Node) string {
 		return "Radar, " + ui.Format(float64(len(cs))) + " contacts"
 	case "image", "sprite", "scene", "canvas", "mud3d":
 		return "Image: " + str(n, "alt")
+	case "mapview":
+		return "Map: " + str(n, "alt")
 	case "map":
 		return "Map: " + str(n, "here")
 	case "band":
