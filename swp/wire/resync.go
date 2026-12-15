@@ -75,3 +75,22 @@ func (c *client) startResyncLocked() {
 }
 
 var _ Resyncable = (*client)(nil)
+
+// flushQueued writes what is queued, as the writer does at the start of a handover. A frame taken
+// while the peer is resyncing is stale (see staleFrame) and is discarded. It reports false when
+// a write failed.
+func (c *client) flushQueued(write func([]byte) bool) bool {
+	for {
+		select {
+		case b := <-c.out:
+			if c.staleFrame(b) {
+				continue
+			}
+			if !write(b) {
+				return false
+			}
+		default:
+			return true
+		}
+	}
+}

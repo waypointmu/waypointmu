@@ -338,7 +338,20 @@ func TestOverflowResyncsWithoutLossOrDuplicates(t *testing.T) {
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	eventually(t, "every line", func() bool { return len(rec.lineSeqs("w")) >= total })
+	// Delivery is done when every line is there. How long that takes depends on the machine, so
+	// wait while the count keeps advancing and give up only after it stalls for 3 s (or 30 s).
+	{
+		start, last, moved := time.Now(), -1, time.Now()
+		for n := len(rec.lineSeqs("w")); n < total; n = len(rec.lineSeqs("w")) {
+			if n != last {
+				last, moved = n, time.Now()
+			}
+			if time.Since(moved) > 3*time.Second || time.Since(start) > 30*time.Second {
+				t.Fatalf("timed out: every line (%d of %d delivered, stalled %v)", n, total, time.Since(moved))
+			}
+			time.Sleep(3 * time.Millisecond)
+		}
+	}
 	seqs := rec.lineSeqs("w")
 	if len(seqs) != total {
 		t.Fatalf("%d lines delivered for %d", len(seqs), total)
