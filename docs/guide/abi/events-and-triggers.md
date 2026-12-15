@@ -6,7 +6,7 @@ Source: `lang/js/api.go`, `lang/js/api_core.go`, `lang/lua/api.go`, docs/design/
 
 `wpmu.events.on(name, fn)` returns a handle; `off(handle)` removes it; `raise(name, ...args)` raises a custom event in this session. Callbacks run with the hard handler limit (1 s). Arguments are JSON values. Engine events and custom events share the bus (`EventBus`, `lang/js/runtime.go`). Lua accepts these names in `wpmu.on`: `line, prompt, connect, disconnect, gmcp, input, timer, gametype, speech.*` (`lang/lua/api.go` line 145 error text).
 
-GMCP: `wpmu.gmcp.on(pkg, fn)` (JS) delivers messages of a GMCP package; `wpmu.gmcp.get(path)` reads the current value; `wpmu.gmcp.tree()` the whole state; `wpmu.gmcp.send(pkg, data)` needs `gmcp:<pkg>`; `wpmu.gmcp.claim(prefix, fn)` needs `gmcp:<prefix>`. The `gnext` object adds `data`, `on(kind, ...)`, `subscribe`, `publish`, `send(verb, args, fn)`, `textport`, `timer`, `log` (`api_gnext.go`).
+GMCP: `wpmu.gmcp.on(pkg, fn)` (JS) delivers messages of a GMCP package as `fn(name, data)`: the event name (`"gmcp.Room.Info"`) and the decoded body of that message (`null` for a message without one), which stays that message's even if a newer one has already replaced it in the tree. Names match exactly, including case. In Lua, `wpmu.on("gmcp", fn)` gets `{package, data}`. `wpmu.gmcp.get(path)` reads the current value; `wpmu.gmcp.tree()` the whole state; `wpmu.gmcp.send(pkg, data)` needs `gmcp:<pkg>`; `wpmu.gmcp.claim(prefix, fn)` needs `gmcp:<prefix>`. The `gnext` object adds `data`, `on(kind, ...)`, `subscribe`, `publish`, `send(verb, args, fn)`, `textport`, `timer`, `log` (`api_gnext.go`).
 
 ## Platform events for layout packages
 
@@ -20,6 +20,10 @@ Raised on the bus with `wpmu.events.on(name, fn)`; they carry one object.
 | `gplus.changed` | a world package (its own world); a client-level extension with `ui:worlds` (every world) | `{world, active, layout, views}`, as `wpmu.world.gplus()` returns it |
 
 A client-level extension needs `ui:worlds` to listen to any of these, because they name the player's worlds.
+
+### From Lua
+
+Lua scripts and packages have the same two hooks for their own world, with the same names and shapes: `wpmu.ui.layouts.save / load / list / remove / export / import` (permission `ui:layout`; a failure is `nil, message`) and `wpmu.world.gplus()`, and `wpmu.on("gplus.changed", fn)`. Menu items for Quick access are `wpmu.ui.menu.add`, as before. `wpmu.worlds` and `wpmu.ui.menu.section` belong to client-level extensions, which only JavaScript has today.
 
 ### Convention: default packages and GMCP+
 
