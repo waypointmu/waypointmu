@@ -1,0 +1,248 @@
+# JavaScript compatibility
+
+What WaypointMU supports of the technologies its JavaScript is based on: the language
+(ECMAScript, as implemented by go-quickjs), the web-style globals a package sees, and where it differs from
+V8, Node and browsers. Written against the `web-docs` worktree of the core, lang/js at commit `7081876`
+and go-quickjs at the fork commit named in `go.mod`. Anything not checked is marked "not verified".
+
+Contents: [the language](#the-language) | [conformance](#conformance) | [not implemented](#not-implemented) |
+[Intl and Temporal](#intl-and-temporal) | [modules](#modules) | [differences from V8, Node and browsers](#differences-from-v8-node-and-browsers) |
+[globals a package sees](#globals-a-package-sees) | [the `wpmu` and `api` objects](#the-wpmu-and-api-objects) |
+[recent and upcoming changes](#recentupcoming-changes)
+
+## The language
+
+Packages run on go-quickjs: a JavaScript engine written in pure Go (no cgo, no C engine, no WebAssembly
+engine inside), with its own register interpreter. It began as a reimplementation of QuickJS-NG and keeps its name
+and embedding model. WaypointMU uses the public fork `github.com/itsnotyoutoday/go-quickjs`
+(upstream `go-quickjs/go-quickjs`), swapped in with a `replace` directive in `go.mod`
+(see [the engine implementation page](../impl/javascript-engine.md)).
+
+The engine does not follow a numbered ECMAScript edition; it tracks the current specification and the stage 3 and
+later proposals that test262 covers. The upstream status table lists as implemented:
+
+| Area | Notes (from the engine's status table) |
+|---|---|
+| Core language | Full operator set including `??`, `?.`, `**`, BigInt; `let`/`const` with TDZ; classes with fields, private members, static blocks; destructuring; generators; `async`/`await`; proper tail calls in strict code; `with` and all of Annex B |
+| Exceptions | `try`/`catch`/`finally`; V8-style stack traces with `Error.captureStackTrace`, `Error.prepareStackTrace`, `Error.stackTraceLimit` |
+| Resource management | `using`, `await using`, `DisposableStack`, `AsyncDisposableStack`, `SuppressedError` |
+| Built-ins | `Object`, `Function`, `Array`, `String`, `Number`, `Boolean`, `Symbol`, `BigInt`, `Error`, `Math`, `JSON`, `Date`, `RegExp`, `Map`, `Set`, `Promise`, `Proxy`, `Reflect`, `ArrayBuffer` (resizable, immutable), `SharedArrayBuffer`, `Atomics`, `DataView`, typed arrays, `WeakRef`, `FinalizationRegistry` |
+| Recent additions | Set methods, `Array.fromAsync`, `Object.groupBy`, `Promise.try`, `Promise.allKeyed`, `RegExp.escape`, `Error.isError`, `Math.sumPrecise`, `Uint8Array` base64 and hex, `Map.getOrInsert`, `JSON.rawJSON`, `Atomics.pause`/`waitAsync`, `ShadowRealm`, Iterator helpers (`map`, `filter`, `take`, `drop`, `flatMap`, `reduce`, `toArray`, ...), `Iterator.concat`, `Iterator.zip` |
+| Regular expressions | Backtracking engine: backreferences, lookbehind, named groups, modifier groups, Unicode 17 property escapes, the `v` flag |
+| Modules | Static and dynamic `import`, top-level `await`, live bindings, cycles, import attributes (JSON, text, bytes), `import defer`, source phase imports |
+| Temporal | All eight types, `Temporal.Now`, non-ISO calendars, IANA zones (see below) |
+| `Intl` | `Locale`, `NumberFormat`, `DateTimeFormat`, `Collator`, `PluralRules`, `ListFormat`, `RelativeTimeFormat`, `DisplayNames`, `Segmenter`, `DurationFormat` |
+| WebAssembly | Exists in go-quickjs as opt-in; **not** enabled by WaypointMU (`typeof WebAssembly` is `undefined` in a bare `quickjs.New()`, and lang/js does not enable it; not verified inside a package realm) |
+
+Source: `go-quickjs/docs/status.md` ("Implemented"), `go-quickjs/README.md`;
+`WebAssembly` probe: a scratch program calling `quickjs.New()` and `typeof` on globals, run against the fork.
+
+The Packaging Standard names `ECMAScript 2020` as the baseline for `lang: "js"` (see
+[inconsistencies](#differences-from-the-packaging-standard)). A package that must also run on other hosts should
+stay inside ES2020; WaypointMU itself accepts much more.
+
+## Conformance
+
+go-quickjs is tested against test262. Its own documentation reports a run over `language`, `built-ins`, `intl402`
+and `annexB` at test262 commit `e4fbf577` (6 November 2026): 100,277 variants pass, none fail, 42 skipped
+(decorators).
+
+A later full run on the WaypointMU fork, against a newer test262, gave:
+
+| Result | Count |
+|---|---|
+| Pass | 100,609 |
+| Fail | 76 |
+| Skipped | 42 (decorators) |
+
+The 76 failures are attributed to test262 being newer than the fork: `built-ins/Temporal` 50,
+`intl402/Temporal` 20, `intl402/Locale` 2, `built-ins/Iterator` 2, `ArrayIteratorPrototype` 2. This run was
+reported to me by the owner; I did not repeat it (the disk was full when I tried to build, and the test262
+checkout is large). Not verified by me.
+
+Source: `go-quickjs/docs/status.md` ("Conformance"); the 100,609 / 76 / 42 breakdown is the task brief's
+measurement, not a file in a repository.
+
+How the suite is run is on [the engine implementation page](../impl/javascript-engine.md#running-the-tests).
+
+## Not implemented
+
+| Item | Detail |
+|---|---|
+| Decorators | Skipped in test262 (42 variants) |
+| DevTools-protocol profiling | CPU profiles and heap snapshots; debugging is supported |
+| Bytecode serialization | No bytecode format; see [the engine page](../impl/javascript-engine.md#bytecode-cache) |
+| `WeakMap` ephemerons | A value that refers to its own map keeps the map alive while its key lives; documented as a known gap |
+| Node streams, brotli, BYOB readers | Standard-library items of go-quickjs, not available to packages anyway (see globals) |
+| Cross-engine sharing of `SharedArrayBuffer` | No host API yet |
+
+Source: `go-quickjs/docs/status.md` ("Not implemented").
+
+## Intl and Temporal
+
+`Intl` comes from go-intl, a pure-Go implementation of ECMA-402 written to answer as ICU 78.3 does in Node 26,
+with CLDR 48.2 data. `Temporal` is go-intl's port of `temporal_rs` 0.2.3 (the library Node 26 builds Temporal from).
+`Date` follows V8's `Date`, including the localized zone name in `toString()`.
+
+| Build | Locale data | Effect |
+|---|---|---|
+| Desktop and terminal client | Full data set | `new Intl.DisplayNames(['en'], {type: 'region'}).of('DE')` answers `Germany` (checked with the fork) |
+| Web client | Slim data set, build tag `gointl_zstd_slim` | `DisplayNames` lacks names: the same call answers `DE`. Number, date, plural, relative-time and list formatting for en, de, fr, ja, sv and tr were correct in the web verification run |
+
+The time zone is the host machine's (`TZ` honoured); in the web client it is the browser's. A package that
+needs a stable zone should name it (`timeZone: "UTC"`).
+
+Source: `go-quickjs/docs/status.md` ("Internationalization"); `demo-js-packages/results/web.md` row 5;
+`waypointmu-web/jspkg/QJS-BUILD.md` (flag sets). The `Germany` answer was produced by a scratch Go program
+against the fork on a desktop build.
+
+## Modules
+
+A package is ES module source. The entry file is declared in the manifest (`entries[].file`).
+
+| Form | Supported | Notes |
+|---|---|---|
+| `import ... from "./x.js"`, `"../x.js"` | Yes | Relative to the importing file, inside the package; leaving the package is an error: `import "../x" leaves the package` |
+| Bare specifiers (`"lodash"`, `"node:fs"`) | No | Error: `only relative imports inside the package are allowed` |
+| `import "cairn"` | Yes | The client's own UI library, compiled in |
+| `import "@<id>/<path>"` | Yes | A linked package (standard part III, 7.8) |
+| Libraries a package declares | Yes | By their declared name |
+| Dynamic `import("./x.js")` | Yes | Same resolution rules; verified by `demo-modules` on desktop, terminal and web |
+| Top-level `await` | Yes in the engine | Not verified in a package entry. In Studio's engine harness a top-level `await` on a never-settling promise gives the error "the module has not finished loading" |
+| `export function start(api)` / `stop(reason)` | Yes | Also works through `export { start }` and `export * from` (a wrapper module re-exports the namespace) |
+| `export default` as entry | No | Only `start` and `stop` are read as entry points |
+| `require`, CommonJS | No | |
+| JSON/text/bytes import attributes | In the engine | Not verified in a package |
+
+Source: `lang/js/runtime.go` (`normalize`, `entryTail`, `reExportRoot`);
+`demo-js-packages/packages/demo-modules`; `demo-js-packages/results/studio.md` ("Engine edges").
+
+## Differences from V8, Node and browsers
+
+WaypointMU's JavaScript is not a browser and not Node. The engine has no DOM and the host installs no Node API.
+
+| Topic | Here | In V8/Node/browsers |
+|---|---|---|
+| DOM (`window`, `document`, `XMLHttpRequest`, `WebSocket`, `indexedDB`) | Absent | Present in browsers |
+| Node (`process`, `Buffer`, `require`, `module`, `fs`) | Absent by design; `typeof process`, `Buffer`, `require` are all `undefined`. go-quickjs ships a `stdlib` with these, which lang/js never installs | Present in Node |
+| `fetch`, `Headers`, `Request`, `Response` | **No global** at this commit. Use `wpmu.fetch(url, opts)` / `wpmu.http.request` (permission `net:<host>`) | Global |
+| Error message texts | Not V8's: `null.x` gives `cannot read property "x" of null`; calling a missing method gives `undefined is not a function`; `new Array(-1)` gives `invalid array length`; `JSON.parse("{x")` gives `expected a property name in JSON at position 1` | `Cannot read properties of null (reading 'x')`, `o.f is not a function`, `Invalid array length`, ... |
+| `e.constructor.name` for these | Same class (`TypeError`, `RangeError`, `SyntaxError`) | |
+| Stack traces | V8 style (`Error: x\n    at f (<eval>:1:21)`), with line and column; module names appear as `<name>` for the compiled entry | |
+| `eval` and `new Function` | Work (the realm is created without `WithoutCodeGeneration`) | Work, unless CSP forbids |
+| `Date` local time and `toLocaleString` | Follow the host's zone and the Intl data; web build uses slim locale data | |
+| `console` | Only `log`, `info`, `warn`, `error`, each joining its arguments (strings as is, others as JSON) into `wpmu.log.*`. No `console.table`, `group`, `time` | Full console |
+| `setTimeout(fn, ms, ...args)` | Extra arguments are **not** forwarded; minimum delay 10 ms; at most 256 timers per package | Min 1 to 4 ms; unlimited |
+| `queueMicrotask`, `performance.now` | Present; `performance` has only `now()` (ms since the package's realm started, real time) | |
+| `structuredClone` | A reduced implementation: plain objects, arrays, `Date`, `Map`, `Set`; throws `DataCloneError` for functions and symbols; depth over 64 is an error. Typed arrays, `RegExp`, class instances do not round trip | Full |
+| `localStorage` | Present; `sessionStorage` absent | |
+| Unhandled promise rejections | An async handler's rejection is logged like a sync throw (`js: <pkg>: <handler>: <error>`) and counted for its listener; unobserved rejections elsewhere: not verified | |
+| Memory | A per-package ceiling, `script_memory`, default 64 MiB (extensions 128 MiB); exceeding it throws an out-of-memory error | |
+| Time limits | A call longer than the soft deadline (100 ms) is logged; past the hard one (1 s handlers, 5 s commands and loads) it is interrupted | No limit |
+| Speed | Interpreted, JIT off; see [performance](../impl/javascript-engine.md#benchmarks) | JIT |
+| Threads, workers | None (`Worker`, `SharedArrayBuffer` sharing across packages) | |
+
+Source: `lang/js/ENGINE-DIFFERENCES.md`; `lang/js/api.go` (prelude, lines 212-237); `core/limits.go`
+(`DefaultScriptLimits`); scratch-program probes of the fork for error texts and the absent globals;
+`demo-js-packages/results/web.md` row 7 ("Hostile package": `fetch`, `XMLHttpRequest`, `WebSocket`,
+`importScripts`, `postMessage`, `indexedDB`, `navigator`, `self` all `undefined` at that time).
+
+### Differences from the Packaging Standard
+
+| Standard says | This engine does | Source |
+|---|---|---|
+| `js` is ECMAScript 2020 (part III, 2) | Current ECMAScript plus proposals | `gmcpkg-std/docs/03-languages-kinds-libraries.md:54` |
+| A sandbox means no `eval`, no `Function`, no dynamic `import()` (part III, 2.2) | All three work | `03-languages-kinds-libraries.md:71`, `lang/js/engine_goqjs.go:131` |
+| `api.timer` is at least 50 ms; a callback has a 50 ms budget (part IV, 2.2) | Timers at least 10 ms; soft 100 ms, hard 1 s | `04-entry-points-and-events.md`, `lang/js/api.go:415` |
+| Three errors in ten seconds disable a callback | Three hard breaches in 60 s disable the package (`script_breach_max`, `script_breach_window`) | `core/limits.go:78` |
+
+## Globals a package sees
+
+All of these are installed by WaypointMU's prelude into each package's realm; a bare go-quickjs runtime has only
+the ECMAScript intrinsics and `queueMicrotask`.
+
+| Standard name | Supported? | How it differs | Source |
+|---|---|---|---|
+| `globalThis` | Yes | | engine |
+| `setTimeout`, `clearTimeout` | Yes | Backed by `wpmu.timer.after`; min 10 ms; `...args` ignored; `ms` default 0; returns a number handle | `api.go:212-214` |
+| `setInterval`, `clearInterval` | Yes | Backed by `wpmu.timer.every` | `api.go:213` |
+| `queueMicrotask` | Yes | Throws `TypeError` for a non-function; an exception in the callback is logged (`queueMicrotask: ...`), not rethrown | `api.go:215` |
+| `performance.now()` | Yes | Only `now`; no `mark`, `measure`, `timeOrigin` | `api.go:219-220` |
+| `structuredClone` | Partly | See above | `api.go:221` |
+| `console.log/info/warn/error` | Yes | Go to the package's log; other methods absent | `api.go:237` |
+| `URL`, `URLSearchParams` | Yes | Pure JavaScript, WHATWG-style; inputs over 8 MiB refused; some setters throw `TypeError: ... cannot be set in this implementation` | `api_webapis.go` |
+| `TextEncoder`, `TextDecoder` | Yes | UTF-8 only; `new TextDecoder("latin1")` throws `RangeError: unsupported encoding`; `fatal` and `ignoreBOM` supported | `api_webapis.go:464-490` |
+| `atob`, `btoa` | Yes | Forgiving base64, errors are `InvalidCharacterError` | `api_webapis.go:502-560` |
+| `localStorage` | Yes | String keys and values, synchronous; 5 MiB quota (keys and values, UTF-8) per package per world, `QuotaExceededError` beyond it; kept across restarts; writes go to the store behind the scenes | `api_storage.go:26`, `:178-194` |
+| `sessionStorage` | No | A package's memory is per connection | `api_storage.go:177` |
+| `fetch`, `Headers`, `Request`, `Response` | No (global) | `wpmu.fetch(url, {sha256, maxSize})` resolves `{text, sha256, fromCache}`; `wpmu.http.request(url, {method, headers, body, maxSize})` resolves `{status, reason, url, ok, headers, cookies, text}`. Both need `net:<host>`; a denial rejects with `permission denied: net:<host>` | `api.go:841-905` |
+| `AbortController`, `AbortSignal`, `Event`, `EventTarget`, `DOMException`, `Blob`, `File`, `FormData`, `crypto`, `navigator`, `self` | Not at this commit | Being added in a separate branch; see below | |
+| `WebAssembly` | No | | probe |
+| `process`, `Buffer`, `require`, `module` | No | By design | lang/js never calls go-quickjs's `stdlib.Install` (its `stdlib` import is WaypointMU's cairn) |
+| `window`, `document` | No | | |
+
+The permission needed is declared in the manifest; the player grants it. See
+[writing a JavaScript package](../writing/javascript-packages.md#permissions).
+
+## The `wpmu` and `api` objects
+
+Two host objects carry the game-facing API.
+
+- `wpmu` is the engine's own namespace (non-writable global). Functions are synchronous (call and
+  return) or asynchronous (return a Promise settled on a later loop turn).
+- `api` is what a package of the packaging standard receives as the argument of `start(api)`: the standard's core
+  API (`on`, `off`, `timer`, `log`, `send`, `read`, `storage`, `panel`) laid over the GMCP+ `gnext` object.
+  Everything on `gnext` is also on `api`.
+
+The table below is the shape the golden file `lang/js/testdata/api.golden` records (kind `sync`, `async`, or
+`stub` which throws "is not implemented yet"). A selection of what a package author uses:
+
+| Name | Kind | Needs |
+|---|---|---|
+| `api.on("command", name, fn)` | sync | `ui:commands` or `input` |
+| `api.on("line"/"prompt", fn)` | sync | `lines` |
+| `api.on("input", fn)` | sync | `input` |
+| `api.on("install"/"upgrade"/"enable"/"disable"/"remove"/"connect"/"disconnect", fn)` | sync | |
+| `api.send(text)` | sync | `send` |
+| `api.storage.get/set/delete` | sync | Client must provide package storage |
+| `api.read(path)` | sync | String for UTF-8 files, `Uint8Array` otherwise; `null` if absent |
+| `api.panel({x, y, w, h, text, align})` | sync | A host with panels |
+| `wpmu.triggers.add/remove/enable` | sync | `lines` (alias: `input`) |
+| `wpmu.line.text/gag/replace` | sync | inside a trigger |
+| `wpmu.timer.after/every/cancel`, `wpmu.sleep(ms)` | sync / async | |
+| `wpmu.events.on/off/raise` | sync | |
+| `wpmu.store.kv.get/set/delete/keys`, `wpmu.store.db.query/exec` | async | client storage |
+| `wpmu.fs.read/write/list/remove` | async | a file permission (not verified which) |
+| `wpmu.fetch`, `wpmu.http.request` | async | `net:<host>` |
+| `wpmu.perm.has/request` | sync / async | |
+| `wpmu.crypto.sha256` | sync | |
+| `wpmu.log.info/warn/error` | sync | |
+| `wpmu.gmcp.get/tree/on/send` | sync | `gmcp:<pkg>` for send |
+| `wpmu.ui.*` (cairn: windows, gauges, ...) | sync | public UI API built on the unstable `wpmu.ui._raw` |
+| `wpmu.head.on`, `media.play`, `session.send`, `commands.add`, `pkg.info`, `pkg.asset`, `ui.notice` | stub | throws `wpmu.<name> is not implemented yet` |
+
+Calls cross into Go as JSON text; values must be JSON-serializable. A function argument is passed as a callback
+handle. See [the engine implementation page](../impl/javascript-engine.md#the-host-function-bridge).
+
+The page of the common ABI (`../abi/`) is the reference for each call.
+
+Source: `lang/js/api.go` (the `API` table, lines 47-132), `lang/js/api_core.go` (`corePrelude`, `coreOn`),
+`lang/js/testdata/api.golden`, `lang/js/README.md` ("wpmu.* today"; its status column is partly out of date:
+it lists `session.*` and `commands.add` as stubs, and `api.go` still marks `session.send` and `commands.add` as stubs).
+
+## Recent/upcoming changes
+
+Other agents are changing these areas while this page was written. The page describes the behaviour in this worktree.
+
+- A standard-names layer (commit `326ed4b` in the `waypointmu-stdapi` checkout, not merged here) adds `self`,
+  `DOMException`, `Event`/`EventTarget`, `AbortController`/`AbortSignal`, `crypto.getRandomValues`/`randomUUID`/
+  `subtle.digest`, `Blob`/`File`/`FormData`, `navigator` and console extras. The rows above marked "Not at this commit"
+  will change when it lands. Global `fetch`, `Headers`, `Request` and `Response` are not in that commit.
+- Package-host fixes in the main checkout, uncommitted when written: logging of async rejections (the worktree
+  already logs an async handler's rejection through `cberr`), the auto-disable state (today a package disabled after
+  three hard breaches is shown as `running` by `/package list` and is revived only by `-d` then `-e`; the flag does not
+  survive a restart), and the texts of denial messages (today they differ by call: `api.send` says `permission denied:
+  <pkg> needs the "send" permission, which it does not have`, `wpmu.session.disconnect` says `permission denied: not for
+  packages`, `wpmu.fetch` says `permission denied: net:<host>`).
+- `lang/js/README.md` still says the entry is read only by the names `start` and `stop`, and that renamed exports are not
+  picked up; `runtime.go` now also handles `export {...}` and `export *` lists.
