@@ -2,7 +2,7 @@
 
 # wpmu API reference (generated)
 
-API version: 26. 204 entries.
+API version: 27. 207 entries.
 
 Kinds: `sync` returns its result directly, `async` returns a Promise (JavaScript) or yields (other languages), `stub` exists but throws `wpmu.<name> is not implemented yet`.
 
@@ -16,6 +16,8 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 |---|---|---|---|---|
 | sync | `wpmu.clipboard.set` | `text` | denied to world/game packages | Writes text to the system clipboard (player scripts and extensions only; api_ui.go). |
 | stub | `wpmu.commands.add` |  | n/a | Stub: throws "wpmu.commands.add is not implemented yet". |
+| async | `wpmu.crypto.digest` | `algo, data` | none | Promise of the base64 SHA-1, SHA-256, SHA-384 or SHA-512 digest of base64 input (up to 16 MiB); backs crypto.subtle.digest (api_stdnames.go). |
+| sync | `wpmu.crypto.random` | `n` | none | Returns n secure random bytes (1 to 65536) as base64; backs crypto.getRandomValues and crypto.randomUUID (api_stdnames.go). |
 | sync | `wpmu.crypto.sha256` | `input` | none | Returns the hex SHA-256 of a string. |
 | sync | `wpmu.dialog.available` |  | none | Reports whether native file dialogs exist in this client. |
 | sync | `wpmu.dialog.clearRecent` |  | dialog:files | Clears the list of files the extension picked recently. |
@@ -79,6 +81,7 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.log.info` | `text` | none | Writes an info line to the package log. |
 | sync | `wpmu.log.warn` | `text` | none | Writes a warning line to the package log. |
 | stub | `wpmu.media.play` |  | n/a | Stub: not implemented. |
+| sync | `wpmu.navigator.info` |  | none | Returns {version, front, platform, language} for the navigator global (api_stdnames.go). |
 | sync | `wpmu.perm.has` | `cap` | none | Reports whether a capability string is currently allowed. |
 | async | `wpmu.perm.request` | `cap, why` | none (asks the player) | Asks the player to grant a capability, with a reason. |
 | stub | `wpmu.pkg.asset` |  | n/a | Stub: not implemented. |
