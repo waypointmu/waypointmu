@@ -158,8 +158,17 @@ func (r *Runtime) layoutsTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 	return t
 }
 
-func (r *Runtime) worldTable(L *glua.LState) *glua.LTable {
+// worldTable is wpmu.world: still the function that names the current world (it is called through
+// __call), with gplus beside it.
+func (r *Runtime) worldTable(L *glua.LState, name glua.LValue) *glua.LTable {
 	t := L.CreateTable(0, 1)
+	mt := L.CreateTable(0, 1)
+	mt.RawSetString("__call", L.NewFunction(func(L *glua.LState) int {
+		L.Push(name)
+		L.Call(0, 1)
+		return 1
+	}))
+	L.SetMetatable(t, mt)
 	t.RawSetString("gplus", L.NewFunction(func(L *glua.LState) int {
 		v, ok := gplusFns.Load(r)
 		if !ok || r.cur.world == "" {
