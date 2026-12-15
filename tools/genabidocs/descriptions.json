@@ -567,6 +567,22 @@
   "description": "Raw 3D primitive: unloads a model.",
   "permission": "not verified"
  },
+ "ui._raw.mapview.effects": {
+  "description": "Sets the effects of a mapview widget: {sight, weather, hour, animate}.",
+  "permission": "none (a window of the caller)"
+ },
+ "ui._raw.mapview.mode": {
+  "description": "Sets how a mapview widget is drawn: nodes, plain, tiles or rpg.",
+  "permission": "none (a window of the caller)"
+ },
+ "ui._raw.mapview.pack": {
+  "description": "Chooses the tile pack of a mapview widget: package:<folder>, library:<id>/<folder>, user:<name>, or empty for the built-in pack.",
+  "permission": "none (a window of the caller)"
+ },
+ "ui._raw.mapview.packs": {
+  "description": "Lists the tile packs in the player's own tilepacks folder.",
+  "permission": "none (a window of the caller)"
+ },
  "ui._raw.mapview.highlight": {
   "description": "Marks rooms of a mapview widget (a route preview, search hits): ids, then {color, symbol}.",
   "permission": "none (a window of the caller)"
