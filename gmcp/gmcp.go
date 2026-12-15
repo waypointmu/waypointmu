@@ -221,11 +221,17 @@ func (s *State) Feed(session string, payload []byte) (Message, error) {
 		fn(m)
 	}
 	full := "gmcp." + name
+	// the listener gets the message's own body after its name: the tree may hold a newer one by the
+	// time a handler reads it
+	var body any
+	if s.o.Emitter != nil && !m.Bare {
+		_ = json.Unmarshal(raw, &body)
+	}
 	var ev strings.Builder
 	ev.WriteString("gmcp")
 	for _, p := range path {
 		ev.WriteString("." + p)
-		s.emit(session, ev.String(), full)
+		s.emit(session, ev.String(), full, body)
 	}
 	return m, nil
 }

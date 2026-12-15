@@ -17,8 +17,8 @@ type rec struct {
 
 func (r *rec) Emit(session, name string, args ...any) {
 	s := session + " " + name
-	for _, a := range args {
-		s += " " + a.(string)
+	if len(args) > 0 { // the message's name; its body follows and is emitbody_test.go's
+		s += " " + args[0].(string)
 	}
 	r.events = append(r.events, s)
 }
