@@ -130,3 +130,18 @@ func TestPermissionDenialTexts(t *testing.T) {
 		t.Errorf("single: %v", err)
 	}
 }
+
+// Two packages registering the same command name: a warning names both.
+func TestDuplicateCommandWarns(t *testing.T) {
+	g, _ := stdRig(t, "demo/one", `export function start(api) { api.on("command", "demo-ok", () => {}); }`, "input")
+	var lerr error
+	g.rs.World("w").Load(pkgOf("demo/two"), Package{Files: map[string]string{"main.js": `export function start(api) { api.on("command", "demo-ok", () => {}); }`}, Entry: "main.js",
+		Std: &PackageInfo{ID: "demo/two", World: "w", Allowed: func(string) bool { return true }}}, func(_ *Realm, err error) { lerr = err })
+	g.loop.RunUntilIdle()
+	if lerr != nil {
+		t.Fatal(lerr)
+	}
+	if !g.logged(`warn demo/two: command "demo-ok" is already registered by package demo/one`) {
+		t.Fatalf("no warning: %q", g.logs)
+	}
+}

@@ -273,7 +273,7 @@ type StdHost struct {
 	// Official says it is the client's own (Official): it may hold the capabilities perm.OfficialOnly
 	// names and run programs the player allowed (wpmu.exec).
 	Official bool
-	Allowed  func(permission string) bool // the standard's names: send, lines, input, ui:commands
+	Allowed  func(permission string) bool // the standard's names: send, lines, input, ui:commands (client-wide only; a world package's commands use input)
 	// Ask puts a declared, unanswered "input" or "ui:commands" to the player in the client's own
 	// prompt. True: allowed, or the question is open (nothing is delivered until a yes).
 	Ask     func(permission string) bool
