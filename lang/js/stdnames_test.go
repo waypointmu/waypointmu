@@ -186,3 +186,12 @@ func TestStdNamesNotOverridden(t *testing.T) {
 		t.Fatalf("%v", e)
 	}
 }
+
+// A realm without a code cache (headless, a test host) still gives navigator a version.
+func TestStdNavigatorVersionWithoutCache(t *testing.T) {
+	got := runStd(t, `wpmu.events.raise("probe", navigator.userAgent);`)
+	ua, _ := got[0].(string)
+	if !strings.HasPrefix(ua, "WaypointMU/") || strings.HasPrefix(ua, "WaypointMU/ ") {
+		t.Fatalf("userAgent %q has no version", ua)
+	}
+}

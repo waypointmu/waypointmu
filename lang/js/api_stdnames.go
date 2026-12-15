@@ -12,6 +12,7 @@ import (
 	"hash"
 	"os"
 	"runtime"
+	"runtime/debug"
 	"strings"
 )
 
@@ -79,6 +80,9 @@ func init() {
 		if o.Cache != nil {
 			v = o.Cache.Version
 		}
+		if v == "" {
+			v = buildVersion() // headless and hosts without a code cache still have a version
+		}
 		return map[string]any{"version": v, "front": o.Front, "platform": navPlatform(), "language": navLanguage()}, nil
 	}
 }
@@ -108,4 +112,16 @@ func navLanguage() string {
 		return strings.ReplaceAll(v, "_", "-")
 	}
 	return "en-US"
+}
+
+// buildVersion is this build's waypointmu version: the module's when it is a dependency, the main
+// module's when this is the waypointmu binary, "dev" for a development build or a test.
+func buildVersion() string {
+	if v := moduleVersion("github.com/waypointmu/waypointmu"); v != "unknown" && v != "" && v != "(devel)" {
+		return v
+	}
+	if bi, ok := debug.ReadBuildInfo(); ok && bi.Main.Version != "" && bi.Main.Version != "(devel)" {
+		return bi.Main.Version
+	}
+	return "dev"
 }
