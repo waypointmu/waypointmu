@@ -622,6 +622,11 @@ func (d *mapDraw) connect(rm *mapRoom, sx, sy int, s mapSize, e mapExtent) {
 		if d.rooms[q] == nil && !(to == "" && e.ghosts[q]) {
 			continue
 		}
+		if other := d.rooms[q]; other != nil && o[1] < 0 {
+			if _, back := other.exits[dg.back]; back {
+				continue // drawn from the other room
+			}
+		}
 		ch := '╲'
 		if o[0] != o[1] {
 			ch = '╱'

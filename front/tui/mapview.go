@@ -27,11 +27,19 @@ type MapTier struct {
 	Box    bool // only the VT100 line-drawing set besides ASCII: no blocks, arrows or symbols
 	Reader bool // a screen reader: nothing is drawn in cells
 	None   bool // headless: there is no screen
+	// Images is the picture protocol of the terminal ("kitty", "iterm" or "sixel"; anything else:
+	// none) and CellW, CellH its cell in pixels, 0 when unknown.
+	Images       string
+	CellW, CellH int
 }
 
 // MapTierFor is the tier of a head's capability record.
 func MapTierFor(c display.Caps) MapTier {
 	t := MapTier{Depth: c.Depth, UTF8: c.UTF8, Reader: c.Reader, None: c.Frontend == display.Headless}
+	switch c.Images {
+	case "kitty", "iterm", "sixel":
+		t.Images, t.CellW, t.CellH = c.Images, c.Cell.PxW, c.Cell.PxH
+	}
 	if c.Frontend == display.GUI {
 		t.Depth, t.UTF8 = display.Depth24, true
 		return t
@@ -497,6 +505,9 @@ func (c *composer) paintMap(n *ui.Node, r Rect) bool {
 		d.plain()
 	case "tiles":
 		d.cellTiles()
+		if t.mapImageProtocol() {
+			d.addImage()
+		}
 	default:
 		d.nodes()
 	}
