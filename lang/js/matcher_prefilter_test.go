@@ -33,7 +33,7 @@ func TestLiteralPrefix(t *testing.T) {
 		{`^naïve`, "na", true},
 		{`^(?<x>a)b`, "b", false},
 		{`[[:alpha:]0]`, "", false}, // the "]" of [:alpha:] does not end the class
-		{`x[[:alpha:]]y[[.a.]]z`, "y", false},
+		{`x[[:alpha:]]y[[.a.]]z`, "x", false},
 	} {
 		lit, anchored := literalPrefix(c.src)
 		if lit != c.lit || anchored != c.anchored {
