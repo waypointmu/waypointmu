@@ -111,6 +111,9 @@ type Options struct {
 	Focus func(world, op, arg string) (any, error)
 	// Hints is the client's hints service (wpmu.hints; 19-window-management.md §8.5); nil = none.
 	Hints HintsFunc
+	// LayoutsPath is a world's panel-layouts file (wm.LayoutPath), where wpmu.ui.layouts keeps the
+	// named layouts; nil = wpmu.ui.layouts fails with "not available in this client".
+	LayoutsPath func(world string) string
 	// SharedDir is <data folder>/objedit, what wpmu.fs reaches as ~/.wpmu/objedit for the client's
 	// own client-level extensions (api_fsshared.go); "": no such folder.
 	SharedDir string

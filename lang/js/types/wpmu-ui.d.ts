@@ -331,3 +331,22 @@ export namespace el {
   /** Changes props. "states" takes a StatesOverrides map; the state names must be the four above. */
   function set(name: string, props: Record<string, unknown> & { states?: StatesOverrides }): boolean;
 }
+
+/** wpmu.ui.layouts: the named window layouts of a world (needs ui:layout; lang/js api_layout.go,
+ * docs/design/19-window-management.md 7.4). Design 19 calls it wpmu.ui.layout; cairn owns that name.
+ * A layout is the whole placement of the world's panels. A world package acts on its own world;
+ * an official client-level extension passes {world} and also needs ui:worlds. Every change raises
+ * the event "layout.changed" with {world, name, op: "save"|"load"|"remove"|"import"}. */
+export namespace layouts {
+  interface Options { world?: string }
+  /** Keeps the current placement under a name (1 to 64 characters, not "default"). */
+  function save(name: string, opts?: Options): void;
+  /** Applies it to the open windows and remembers it for windows opened later. */
+  function load(name: string, opts?: Options): void;
+  function list(opts?: Options): string[];
+  function remove(name: string, opts?: Options): void;
+  /** The layout as a JSON document of the layouts file format. */
+  function export(name: string, opts?: Options): object;
+  /** Validates strictly (up to 1 MiB, schema, legal names) and merges; returns the names. */
+  function import(doc: object | string, opts?: Options): string[];
+}

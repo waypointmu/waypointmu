@@ -807,6 +807,30 @@
   "description": "Returns format, size and frames of an image in the package's files.",
   "permission": "none (own files)"
  },
+ "ui.layouts.export": {
+  "description": "Returns a saved layout as a JSON document (the layouts file format, one profile). Options {world}.",
+  "permission": "ui:layout (client-level: also ui:worlds)"
+ },
+ "ui.layouts.import": {
+  "description": "Validates a document (an object or its JSON text; up to 1 MiB, known schema, legal names, at most 64 layouts per world) and merges its layouts; returns their names. Options {world}. Raises layout.changed per name.",
+  "permission": "ui:layout (client-level: also ui:worlds)"
+ },
+ "ui.layouts.list": {
+  "description": "Returns the sorted names of the world's saved layouts. Options {world}.",
+  "permission": "ui:layout (client-level: also ui:worlds)"
+ },
+ "ui.layouts.load": {
+  "description": "Applies a saved layout to the open windows and makes it the world's automatic layout, so windows opened later and the next session find it. Options {world}. Raises layout.changed.",
+  "permission": "ui:layout (client-level: also ui:worlds)"
+ },
+ "ui.layouts.remove": {
+  "description": "Deletes a saved layout. Options {world}. Raises layout.changed.",
+  "permission": "ui:layout (client-level: also ui:worlds)"
+ },
+ "ui.layouts.save": {
+  "description": "Keeps the current placement of the world's panels (dock slots, tabs, floating boxes, minimised and hidden panels) under a name (up to 64 characters, not \"default\"). Options {world}: a world package acts on its own world only; an official client-level extension must name the world and also needs ui:worlds. Raises layout.changed.",
+  "permission": "ui:layout (client-level: also ui:worlds)"
+ },
  "ui.menu.add": {
   "description": "Adds a menu item.",
   "permission": "ui:menu for world menus, ui:client for app menus"

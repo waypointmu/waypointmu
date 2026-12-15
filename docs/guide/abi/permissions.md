@@ -35,6 +35,7 @@ Wording is the sentence the prompt shows, followed by the string in brackets (`p
 | `fetch:game-packs` | world | download the game's packs | download the game's packs |
 | `ui:commands`, `ui:menu` | world | add commands and menu items (one answer covers both); a world package's typed commands (`api.on("command")`) are checked as `input`, not `ui:commands` | add commands and menu items |
 | `ui:focus` | world | take keyboard focus for a panel | take the keyboard focus for its panels |
+| `ui:layout` | world | save, load, list, remove, export and import named window layouts of the world (`wpmu.ui.layout`); a client-level extension naming another world also needs `ui:worlds` | save, load and share the named window layouts of this world |
 | `ui:workspace` | world | take over the window | take over the whole window with a workspace |
 | `ui:screen` | world | show a sandboxed web screen (official or developer-linked only) | show its own screen (a web page without network access) inside the app |
 | `packages:install` | world | install other packages | install other packages |
@@ -60,10 +61,11 @@ Wording is the sentence the prompt shows, followed by the string in brackets (`p
 | `packages:manage` | client | package manager API | install, turn on and turn off packages |
 | `tf:eval` | client | run TF from a script (implies process) | run TF commands, and through them programs on this computer |
 | `worlds:session` | client, official only | address a world by name (`wpmu.sessions.*`) | send commands to any of your worlds and read the game's replies, naming the world |
+| `ui:worlds` | client, official only | list worlds, world fields (`wpmu.worlds`), world events, name a world in `wpmu.ui.layout` and `wpmu.world.gplus` | list your worlds, add its own fields to them, and rearrange their windows |
 | `session:reconnect` | client, official only | close and reconnect a named world with credentials | disconnect a world and log in to it again as an account it names |
 | `dialog:files` | client, official only | native open/save panels (`wpmu.dialog`) | show open and save panels and read and write the files you pick in them |
 
-`OfficialOnly` (`worlds:session`, `session:reconnect`, `dialog:files`) are denied to anything but the client's own signed extensions, whatever the manifest says and whatever the user answers.
+`OfficialOnly` (`worlds:session`, `ui:worlds`, `session:reconnect`, `dialog:files`) are denied to anything but the client's own signed extensions, whatever the manifest says and whatever the user answers.
 
 ## Manifest permissions (gmcpkg)
 

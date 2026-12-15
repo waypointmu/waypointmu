@@ -8,6 +8,14 @@ Source: `lang/js/api.go`, `lang/js/api_core.go`, `lang/lua/api.go`, docs/design/
 
 GMCP: `wpmu.gmcp.on(pkg, fn)` (JS) delivers messages of a GMCP package; `wpmu.gmcp.get(path)` reads the current value; `wpmu.gmcp.tree()` the whole state; `wpmu.gmcp.send(pkg, data)` needs `gmcp:<pkg>`; `wpmu.gmcp.claim(prefix, fn)` needs `gmcp:<prefix>`. The `gnext` object adds `data`, `on(kind, ...)`, `subscribe`, `publish`, `send(verb, args, fn)`, `textport`, `timer`, `log` (`api_gnext.go`).
 
+## Platform events for layout packages
+
+Raised on the bus with `wpmu.events.on(name, fn)`; they carry one object.
+
+| Event | Who hears it | Payload |
+|---|---|---|
+| `layout.changed` | a world package (its own world); a client-level extension (every world) | `{world, name, op}`, op `save`, `load`, `remove` or `import` (`wpmu.ui.layouts`, api_layout.go) |
+
 ## Standard-package events (`api.on`)
 
 For packages of the standard, `start(api)` gets `api.on(event, [name,] fn)`:

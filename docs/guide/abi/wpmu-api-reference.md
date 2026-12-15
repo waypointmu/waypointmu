@@ -2,7 +2,7 @@
 
 # wpmu API reference (generated)
 
-API version: 28. 208 entries.
+API version: 29. 214 entries.
 
 Kinds: `sync` returns its result directly, `async` returns a Promise (JavaScript) or yields (other languages), `stub` exists but throws `wpmu.<name> is not implemented yet`.
 
@@ -216,6 +216,12 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.ui.el.window` | `name, op, arg` | none (needs window manager) | Runs a window operation on an element. |
 | sync | `wpmu.ui.focus` | `op, arg` | none | Runs a panel focus operation (the client's /winnav). |
 | async | `wpmu.ui.imageInfo` | `path` | none (own files) | Returns format, size and frames of an image in the package's files. |
+| sync | `wpmu.ui.layouts.export` | `name, opts` | ui:layout (client-level: also ui:worlds) | Returns a saved layout as a JSON document (the layouts file format, one profile). Options {world}. |
+| sync | `wpmu.ui.layouts.import` | `doc, opts` | ui:layout (client-level: also ui:worlds) | Validates a document (an object or its JSON text; up to 1 MiB, known schema, legal names, at most 64 layouts per world) and merges its layouts; returns their names. Options {world}. Raises layout.changed per name. |
+| sync | `wpmu.ui.layouts.list` | `opts` | ui:layout (client-level: also ui:worlds) | Returns the sorted names of the world's saved layouts. Options {world}. |
+| sync | `wpmu.ui.layouts.load` | `name, opts` | ui:layout (client-level: also ui:worlds) | Applies a saved layout to the open windows and makes it the world's automatic layout, so windows opened later and the next session find it. Options {world}. Raises layout.changed. |
+| sync | `wpmu.ui.layouts.remove` | `name, opts` | ui:layout (client-level: also ui:worlds) | Deletes a saved layout. Options {world}. Raises layout.changed. |
+| sync | `wpmu.ui.layouts.save` | `name, opts` | ui:layout (client-level: also ui:worlds) | Keeps the current placement of the world's panels (dock slots, tabs, floating boxes, minimised and hidden panels) under a name (up to 64 characters, not "default"). Options {world}: a world package acts on its own world only; an official client-level extension must name the world and also needs ui:worlds. Raises layout.changed. |
 | sync | `wpmu.ui.menu.add` | `spec` | ui:menu for world menus, ui:client for app menus | Adds a menu item. |
 | sync | `wpmu.ui.menu.list` |  | not verified | Lists this package's menu items. |
 | sync | `wpmu.ui.menu.remove` | `id` | not verified | Removes a menu item. |
