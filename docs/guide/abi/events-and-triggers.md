@@ -15,6 +15,8 @@ Raised on the bus with `wpmu.events.on(name, fn)`; they carry one object.
 | Event | Who hears it | Payload |
 |---|---|---|
 | `layout.changed` | a world package (its own world); a client-level extension (every world) | `{world, name, op}`, op `save`, `load`, `remove` or `import` (`wpmu.ui.layouts`, api_layout.go) |
+| `world.opened` | official client-level extension with `ui:worlds` | `{name}`: a world's session was made |
+| `world.connected` | same | `{name}`: the world's connection is up |
 
 ## Standard-package events (`api.on`)
 

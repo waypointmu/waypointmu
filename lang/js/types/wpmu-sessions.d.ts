@@ -58,3 +58,29 @@ export interface WpmuExec {
   run(spec: ExecSpec): Promise<ExecResult>;
   remove(path: string): void;
 }
+
+/** wpmu.worlds: the player's worlds and the fields an extension keeps on them (lang/js
+ * api_worlds.go). Needs ui:worlds, which only the client's own extensions can hold. Each change
+ * also needs no other permission. Events "world.opened" and "world.connected" ({name}) reach the
+ * same extensions through wpmu.events.on. */
+export namespace worlds {
+  interface World { name: string; id: string; group: string; connected: boolean }
+  interface FieldOption { value: string; label?: string }
+  interface Field {
+    /** lower-case letters, digits, - and _ (up to 32); the value is stored as ext.<package id>.<id> */
+    id: string;
+    label: string;
+    type: "select" | "text" | "toggle";
+    /** select: strings or {value, label}, or a function returning them (asked each time the dialog opens) */
+    options?: (string | FieldOption)[] | (() => (string | FieldOption)[]);
+    help?: string;
+  }
+  function list(): World[];
+  function get(name: string): World | null;
+  function getField(world: string, id: string): string | boolean | null;
+  function setField(world: string, id: string, value: string | boolean | null): void;
+  namespace fields {
+    function register(field: Field): void;
+    function unregister(id: string): void;
+  }
+}

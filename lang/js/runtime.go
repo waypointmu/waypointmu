@@ -114,6 +114,9 @@ type Options struct {
 	// LayoutsPath is a world's panel-layouts file (wm.LayoutPath), where wpmu.ui.layouts keeps the
 	// named layouts; nil = wpmu.ui.layouts fails with "not available in this client".
 	LayoutsPath func(world string) string
+	// Worlds is the client's world list and the fields extensions keep on its worlds
+	// (wpmu.worlds, api_worlds.go); nil = wpmu.worlds fails with "not available in this client".
+	Worlds WorldsHost
 	// SharedDir is <data folder>/objedit, what wpmu.fs reaches as ~/.wpmu/objedit for the client's
 	// own client-level extensions (api_fsshared.go); "": no such folder.
 	SharedDir string
@@ -346,12 +349,13 @@ type Realm struct {
 	gn            gnState   // gnext listeners and timers (api_gnext.go)
 	std           *stdState // a package of the standard (api_core.go), else nil
 
-	ls         *localStore              // localStorage's copy, loaded on first use (api_storage.go)
-	wmSubs     []wm.RawFunc             // for window manager events
-	workspaces map[string]*ui.Workspace // by tree
-	models     *mud3d.Holder            // the 3D models it loaded (ui/wm rawmud3d.go)
-	wsSubs     map[string]wm.RawFunc    // workspace tree -> for its events
-	menus      []menuItem               // wpmu.ui.menu items it added (api_menu.go)
+	ls          *localStore              // localStorage's copy, loaded on first use (api_storage.go)
+	wmSubs      []wm.RawFunc             // for window manager events
+	workspaces  map[string]*ui.Workspace // by tree
+	models      *mud3d.Holder            // the 3D models it loaded (ui/wm rawmud3d.go)
+	wsSubs      map[string]wm.RawFunc    // workspace tree -> for its events
+	menus       []menuItem               // wpmu.ui.menu items it added (api_menu.go)
+	worldFields map[string]*worldField   // wpmu.worlds.fields it registered (api_worlds.go)
 }
 
 // Owner is the realm's principal.
@@ -753,6 +757,7 @@ func (r *Realm) teardown() {
 	r.workspaces = map[string]*ui.Workspace{}
 	r.wsSubs = map[string]wm.RawFunc{}
 	r.wmSubs = nil
+	r.worldFields = nil
 	if m := r.wm(); m != nil {
 		m.Elements().OffBy(r.elBy()) // api_uiel.go
 		m.CloseOwner(r.uiOwner())
