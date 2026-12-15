@@ -3,6 +3,7 @@
 package js
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -235,7 +236,9 @@ globalThis.structuredClone = (value) => {
 };
 const str = (a) => a.map((x) => typeof x === "string" ? x : JSON.stringify(x)).join(" ");
 globalThis.console = { log: (...a) => wpmu.log.info(str(a)), info: (...a) => wpmu.log.info(str(a)), warn: (...a) => wpmu.log.warn(str(a)), error: (...a) => wpmu.log.error(str(a)) };
-})();
+`)
+	b.WriteString(stdNamesPrelude) // api_stdnames_prelude.go: runs after console and the timers exist
+	b.WriteString(`})();
 `)
 	return b.String()
 }
@@ -878,6 +881,7 @@ func init() {
 				Method  string            `json:"method"`
 				Headers map[string]string `json:"headers"`
 				Body    string            `json:"body"`
+				BodyB64 string            `json:"bodyBase64"` // binary body (api_stdnames_prelude.go)
 				MaxSize int64             `json:"maxSize"`
 			}
 			if len(a) > 1 {
@@ -889,6 +893,14 @@ func init() {
 			req := fetch.Request{URL: a.str(0), Method: o.Method, Header: o.Headers, MaxSize: o.MaxSize}
 			if o.Body != "" {
 				req.Body = []byte(o.Body)
+			}
+			if o.BodyB64 != "" {
+				b, err := base64.StdEncoding.DecodeString(o.BodyB64)
+				if err != nil || len(b) > 16<<20 {
+					done(nil, errors.New("http.request: invalid bodyBase64"))
+					return
+				}
+				req.Body = b
 			}
 			p := r.owner
 			if p.World == "" {
