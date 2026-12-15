@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/waypointmu/waypointmu/display"
 	"github.com/waypointmu/waypointmu/perm"
@@ -86,9 +87,13 @@ func init() {
 				case float64:
 					if math.IsNaN(x) || math.IsInf(x, 0) {
 						rest = append(rest, nil) // JSON has no NaN: null, as JSON.stringify gives
+					} else if x == 0 {
+						rest = append(rest, 0.0) // JSON.stringify(-0) is "0"
 					} else {
 						rest = append(rest, x)
 					}
+				case string:
+					rest = append(rest, validJSString(x))
 				default:
 					rest = append(rest, a[i])
 				}
@@ -106,9 +111,32 @@ func init() {
 func fastStr(a []any, i int) string {
 	if i < len(a) {
 		s, _ := a[i].(string)
-		return s
+		return validJSString(s)
 	}
 	return ""
+}
+
+// validJSString is s as the JSON path would deliver it: the engine hands a lone surrogate over as
+// its three WTF-8 bytes (invalid UTF-8), where JSON text round-trips it to one U+FFFD.
+func validJSString(s string) string {
+	if utf8.ValidString(s) {
+		return s
+	}
+	b := make([]byte, 0, len(s))
+	for i := 0; i < len(s); {
+		r, n := utf8.DecodeRuneInString(s[i:])
+		if r == utf8.RuneError && n == 1 {
+			if i+2 < len(s) && s[i] == 0xED && s[i+1] >= 0xA0 && s[i+1] <= 0xBF && s[i+2] >= 0x80 && s[i+2] <= 0xBF {
+				n = 3 // a lone surrogate
+			}
+			b = append(b, "\uFFFD"...)
+			i += n
+			continue
+		}
+		b = append(b, s[i:i+n]...)
+		i += n
+	}
+	return string(b)
 }
 
 // installFast registers __wpmu_fh, the host side of the fast path.
