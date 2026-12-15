@@ -611,6 +611,14 @@ func (w *World) presentation() presentation {
 	default:
 		pr.is = TextOnly // widgets are shown only to a player who is in the widgets view
 	}
+	if w.e.caps.Compact && widgets {
+		// there is no room for a whole screen: it is not offered, and a place that would show one
+		// shows its widgets. pr.chosen stays, for when there is room again.
+		pr.available = slices.DeleteFunc(pr.available, func(v string) bool { return v == Immersive })
+		if pr.is == Immersive {
+			pr.is = Widgets
+		}
+	}
 	return pr
 }
 
