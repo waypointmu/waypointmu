@@ -7,7 +7,7 @@ Reference documentation for package authors and engine contributors. Every page 
 | Folder | Pages | For |
 |---|---|---|
 | `compat/` | [javascript.md](compat/javascript.md), [lua-mudlet.md](compat/lua-mudlet.md), [tinyfugue.md](compat/tinyfugue.md) | What each language is, which globals it has, what it supports of the thing it imitates, and the differences |
-| `abi/` | [overview.md](abi/overview.md), [permissions.md](abi/permissions.md), [events-and-triggers.md](abi/events-and-triggers.md), [errors-and-limits.md](abi/errors-and-limits.md), [language-mapping.md](abi/language-mapping.md), [wpmu-api-reference.md](abi/wpmu-api-reference.md) | The client ABI: what a package sees in any language |
+| `abi/` | [overview.md](abi/overview.md), [permissions.md](abi/permissions.md), [events-and-triggers.md](abi/events-and-triggers.md), [errors-and-limits.md](abi/errors-and-limits.md), [language-mapping.md](abi/language-mapping.md), [wpmu-api-reference.md](abi/wpmu-api-reference.md), [client-theme.md](abi/client-theme.md) | The client ABI: what a package sees in any language |
 | `impl/` | [common-abi-and-engines.md](impl/common-abi-and-engines.md), [javascript-engine.md](impl/javascript-engine.md), [lua-engine.md](impl/lua-engine.md), [tinyfugue-engine.md](impl/tinyfugue-engine.md) | How the engines are built into the client |
 | `writing/` | [javascript-packages.md](writing/javascript-packages.md), [lua-packages.md](writing/lua-packages.md), [tinyfugue-scripts.md](writing/tinyfugue-scripts.md) | Writing, installing and testing a package or script |
 
