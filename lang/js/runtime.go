@@ -130,7 +130,7 @@ type Options struct {
 // Runtimes is the JS binding: one runtime per world, one realm per package (decision C5). It is
 // loop-owned: call it only on the engine loop.
 //
-// modernc.org/quickjs gives one context per runtime, so each realm is its own QuickJS runtime.
+// go-quickjs gives one context per runtime, so each realm is its own QuickJS runtime.
 // Realms are therefore fully isolated, and script_memory is enforced exactly per realm.
 // SetGNext gives (or takes away) the GNext core behind the gnext global, for a host that has
 // one only for some packages (headless).
