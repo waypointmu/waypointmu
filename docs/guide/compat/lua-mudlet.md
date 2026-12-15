@@ -254,11 +254,9 @@ Source: `docs/design/14-mudlet-functions.md` "Packages (phase 3)", "Trust and co
 | No `lpeg` | planned as LuLPeg |
 | Second profile, application folder, system dictionary, IRC | one sandboxed world per Lua state |
 
-## Recent/upcoming changes
+## Open items
 
-(The package host is being changed by other work; this list is a marker, not a promise.)
-
-- Package host and registry: `.wpk` is retired in favour of `.mudcpk` (gmcpkg); the Mudlet-package install path above (`pkg/mpkg`, `/package`, `/mudletrepo`) may change.
+- `.wpk` is retired in favour of `.mudcpk` (gmcpkg); the Mudlet-package install path above (`pkg/mpkg`, `/package`, `/mudletrepo`) follows it.
 - Namespace sharing rule between packages of one publisher: ADR pending.
 - Mapper, media and MMCP: planned, no dates.
 - Re-pin of the Mudlet library when a newer release is tested.
