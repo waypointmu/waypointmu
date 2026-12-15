@@ -11,7 +11,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"slices"
 	"strings"
 
@@ -169,13 +168,8 @@ func (m *Manager) declaresLook(world, id string) bool {
 	if !ok {
 		return false
 	}
-	root, err := os.OpenRoot(p[0])
-	if err != nil {
-		return false
-	}
-	defer root.Close()
-	set, _, err := gmcpplus.Read(root.FS(), p[1])
-	return err == nil && set.GMCP.Look != nil
+	g, err := readProfile(p[0], p[1])
+	return err == nil && g.Look != nil
 }
 
 // SelectLook is the presentation saying a look package became the one in use in a world, or

@@ -9,6 +9,7 @@
 package mudart
 
 import (
+	"bytes"
 	"encoding/json"
 	"encoding/xml"
 	"errors"
@@ -21,6 +22,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 )
 
 // Limits on one drawing.
@@ -79,7 +81,55 @@ type Doc struct {
 	states  map[string]map[string]any // name -> target -> slot values
 	anims   []*animation
 	fonts   []Font
-	cells   []cellGrid // character art (cells.go)
+	// character art (cells.go): it is often half the file and only a character front end draws
+	// it, so it is decoded when first asked for. Read through cellData.
+	cells     []cellGrid
+	cellsRaw  json.RawMessage
+	cellsOnce sync.Once
+}
+
+// cellData is the drawing's character art. A Doc is shared, so it is decoded once.
+func (d *Doc) cellData() []cellGrid {
+	d.cellsOnce.Do(func() {
+		if d.cellsRaw != nil {
+			var v any
+			if json.Unmarshal(d.cellsRaw, &v) == nil {
+				d.readCells(v)
+			}
+			d.cellsRaw = nil
+		}
+	})
+	return d.cells
+}
+
+// MayShipFonts reports whether a compiled drawing can declare any font: false means Fonts would
+// be empty, without the cost of Read. A key can only be "fonts" written out, or with some of its
+// letters as \u006x or \u007x escapes.
+func MayShipFonts(source []byte) bool {
+	return bytes.Contains(source, []byte(`"fonts"`)) || bytes.Contains(source, []byte(`\u006`)) ||
+		bytes.Contains(source, []byte(`\u007`))
+}
+
+// decode is the file's values, each as Unmarshal gives it, but for "cells", which is left as it
+// is written.
+func decode(source []byte) (raw map[string]any, cells json.RawMessage, err error) {
+	var top map[string]json.RawMessage
+	if err := json.Unmarshal(source, &top); err != nil {
+		return nil, nil, err
+	}
+	raw = make(map[string]any, len(top))
+	for k, b := range top {
+		if k == "cells" {
+			cells = b
+			continue
+		}
+		var v any
+		if err := json.Unmarshal(b, &v); err != nil {
+			return nil, nil, err
+		}
+		raw[k] = v
+	}
+	return raw, cells, nil
 }
 
 type animation struct {
@@ -247,8 +297,8 @@ func Read(source []byte) (*Doc, error) {
 	if len(source) > MaxBytes {
 		return nil, bad("larger than %d bytes", MaxBytes)
 	}
-	var raw map[string]any
-	if err := json.Unmarshal(source, &raw); err != nil {
+	raw, cells, err := decode(source)
+	if err != nil {
 		return nil, bad("not JSON")
 	}
 	if f, _ := raw["format"].(float64); f != 1 {
@@ -324,7 +374,7 @@ func Read(source []byte) (*Doc, error) {
 	d.readStates(raw["states"])
 	d.readAnimations(raw["animations"])
 	d.readFonts(raw["fonts"])
-	d.readCells(raw["cells"])
+	d.cellsRaw = cells
 	return d, nil
 }
 
@@ -1190,7 +1240,7 @@ func (d *Doc) Frame(s State) (Frame, error) {
 		if w.hidden {
 			return
 		}
-		if s.Cells && len(d.cells) > 0 {
+		if s.Cells && len(d.cellData()) > 0 {
 			if in, shown := instance(l, &sc); shown && len(characters) < MaxLayers {
 				characters = append(characters, in)
 			}
@@ -1291,7 +1341,7 @@ func (d *Doc) Frame(s State) (Frame, error) {
 			}
 		}
 	}
-	if s.Cells && len(d.cells) > 0 {
+	if s.Cells && len(d.cellData()) > 0 {
 		out.Cells = d.grids(characters)
 	}
 	out.Skipped = slices.Sorted(maps.Keys(skipped))

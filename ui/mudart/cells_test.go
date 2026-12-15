@@ -87,7 +87,7 @@ func TestCellsAreBounded(t *testing.T) {
 		t.Fatal(err)
 	}
 	b, _ := json.Marshal(f.Cells)
-	if len(d.cells) > MaxCellGrids || len(b) > 2*maxCellText {
+	if len(d.cellData()) > MaxCellGrids || len(b) > 2*maxCellText {
 		t.Fatal(len(d.cells), len(b))
 	}
 }
@@ -105,5 +105,22 @@ func TestCellsBeforeTheGrid(t *testing.T) {
 	}
 	if p := f.Cells[0].Parts[0]; p.X != 4 || p.Y != 1 {
 		t.Fatal(p.X, p.Y)
+	}
+}
+
+// The font scan that spares reading a drawing may never say no to one that declares a font.
+func TestMayShipFonts(t *testing.T) {
+	for src, want := range map[string]bool{
+		`{"format":1,"viewBox":[0,0,1,1],"layers":[],"fonts":[{"family":"A","file":"a.ttf"}]}`:      true,
+		`{"format":1,"viewBox":[0,0,1,1],"layers":[],"f\u006fnts":[{"family":"A","file":"a.ttf"}]}`: true,
+		`{"format":1,"viewBox":[0,0,1,1],"layers":[],"defs":"\u003cdefs/\u003e"}`:                   false,
+	} {
+		d, err := Read([]byte(src))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := MayShipFonts([]byte(src)); got != want || !got && len(d.Fonts()) > 0 {
+			t.Errorf("%s: %v, %d fonts", src, got, len(d.Fonts()))
+		}
 	}
 }
