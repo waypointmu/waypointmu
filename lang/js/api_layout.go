@@ -81,7 +81,7 @@ func (r *Realm) layoutTarget(a args, optsAt int) (string, error) {
 
 // layoutWM is the window manager of world and its head (nil: the world has none yet).
 func (r *Realm) layoutWM(world string) (*wm.WM, string) {
-	if r.rt.rs.o.WM == nil {
+	if r.rt.rs.o.WM == nil || (world != r.rt.world && r.rt.rs.o.WorldOpen != nil && !r.rt.rs.o.WorldOpen(world)) {
 		return nil, ""
 	}
 	m := r.rt.rs.o.WM(world)
