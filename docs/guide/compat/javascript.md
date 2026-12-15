@@ -8,7 +8,7 @@ and go-quickjs at the fork commit named in `go.mod`. Anything not checked is mar
 Contents: [the language](#the-language) | [conformance](#conformance) | [not implemented](#not-implemented) |
 [Intl and Temporal](#intl-and-temporal) | [modules](#modules) | [differences from V8, Node and browsers](#differences-from-v8-node-and-browsers) |
 [globals a package sees](#globals-a-package-sees) | [the `wpmu` and `api` objects](#the-wpmu-and-api-objects) |
-[recent and upcoming changes](#recentupcoming-changes)
+[changes since the first version of this page](#changes-since-the-first-version-of-this-page)
 
 ## The language
 

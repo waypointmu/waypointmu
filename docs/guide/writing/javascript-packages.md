@@ -10,7 +10,7 @@ Contents: [what a package is](#what-a-package-is) | [the manifest](#the-manifest
 [async patterns](#async-patterns) | [errors and logs](#errors-and-logs) | [permissions](#permissions) |
 [testing without a game](#testing-without-a-game) | [building](#building) | [installing in developer mode](#installing-in-developer-mode) |
 [debugging](#debugging) | [common mistakes](#common-mistakes) | [worked examples](#worked-examples) |
-[recent and upcoming changes](#recentupcoming-changes)
+[changes since the demos were run](#changes-since-the-demos-were-run)
 
 ## What a package is
 
