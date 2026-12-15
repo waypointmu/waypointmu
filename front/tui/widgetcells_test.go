@@ -40,13 +40,17 @@ func cellsOf(t *testing.T, root *ui.Node, w, h int) string {
 
 func TestGaugeTextPlaceholders(t *testing.T) {
 	for _, c := range []struct{ text, want string }{
-		{"HP  {value} / {max}", "HP  64 / 100 █████▊    64%"},
-		{"Foe {pct}%", "Foe 64% ██████████▉"},
+		{"HP  {value} / {max}", "HP  64 / 100 █████▊░░░ 64%"},
+		{"Foe {pct}%", "Foe 64% ███████████▌░░░░░░"},
+		{"HP", "HP ████████▍░░░░ 64/100"},
 	} {
 		n := &ui.Node{ID: "g", Widget: "gauge", Props: map[string]ui.Value{"text": c.text, "value": 64.0, "max": 100.0}}
 		w := 26
-		if strings.Contains(c.text, "pct") {
-			w = 25
+		switch c.text {
+		case "HP":
+			w = 23
+		case "Foe {pct}%":
+			w = 26
 		}
 		if got := cellsOf(t, n, w, 1); got != c.want {
 			t.Errorf("%q drew %q, want %q", c.text, got, c.want)
@@ -73,6 +77,25 @@ func TestWrappingRowPacksButtons(t *testing.T) {
 	}
 	want = "[ All ] [ Newbie ] [ Gossip ] [ Guild ]\nmessages"
 	if got := cellsOf(t, root, 40, 6); got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+func TestColumnTakesItsContentsRows(t *testing.T) {
+	label := func(id, text string) *ui.Node {
+		return &ui.Node{ID: ui.NodeID(id), Widget: "label", Props: map[string]ui.Value{"text": text}}
+	}
+	col := func(id string, kids ...*ui.Node) *ui.Node {
+		return &ui.Node{ID: ui.NodeID(id), Widget: "box", Layout: ui.Layout{Dir: "col", Gap: "8px"}, Children: kids}
+	}
+	root := col("body",
+		col("head", label("name", "Demo"), label("sub", "Human Ranger"), label("none", "")),
+		&ui.Node{ID: "btn", Widget: "button", Props: map[string]ui.Value{"text": "Recentre"}},
+		&ui.Node{ID: "out", Widget: "console", Props: map[string]ui.Value{"lines": []ui.Value{"one", "two", "three", "four"}}},
+		label("foot", "the end"),
+	)
+	want := "Demo\nHuman Ranger\n[ Recentre ]\none\ntwo\nthree\nfour\n\n\nthe end"
+	if got := cellsOf(t, root, 24, 10); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
 }
