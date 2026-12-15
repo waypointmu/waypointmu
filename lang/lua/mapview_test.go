@@ -14,6 +14,7 @@ import (
 
 // The calls of lang/js TestMapviewParity, from Lua, held to the same scene.
 func TestMapviewParity(t *testing.T) {
+	t.Setenv("WPMU_HOME", t.TempDir())
 	g := newStdRig(t)
 	if err := g.load("demo/map", nil, `
 function start(api)
@@ -31,11 +32,16 @@ function start(api)
   map.markers(win.tree, "m", {{id = "you", room = "1", name = "You"}})
   map.view(win.tree, "m", {x = 1, y = 0, z = 0, zoom = 1.5, follow = "you"})
   map.highlight(win.tree, "m", {"1", "2"}, {color = "accent"})
-  local refused = 0
+  map.mode(win.tree, "m", "tiles")
+  map.effects(win.tree, "m", {sight = 3, weather = "rain"})
+  map.pack(win.tree, "m", "")
+  local refused = #map.packs()
   for _, bad in ipairs({
     function() map.patch(win.tree, "m", {exits = {}}) end,
     function() map.patch(win.tree, "m", {rooms = {set = {{x = 1}}}}) end,
     function() map.load(win.tree, "m", {rooms = {{id = "a"}, {id = "a"}}}) end,
+    function() map.mode(win.tree, "m", "isometric") end,
+    function() map.pack(win.tree, "m", "user:../up") end,
   }) do
     if not pcall(bad) then refused = refused + 1 end
   end
@@ -43,7 +49,7 @@ function start(api)
 end`); err != nil {
 		t.Fatal(err, g.logs())
 	}
-	if !strings.Contains(g.logs(), "refused 3") {
+	if !strings.Contains(g.logs(), "refused 5") {
 		t.Fatal(g.logs())
 	}
 	var n *ui.Node

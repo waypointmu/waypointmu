@@ -297,6 +297,15 @@ var rawOps = map[string]rawOp{
 				art.Node = ps[i].Node
 				ps = append(ps, art)
 			}
+			if ps[i].Prop == "pack" && ps[i].Op == ui.OpSetProp { // a mapview's tile pack
+				tiles := ui.Patch{Op: ui.OpSetProp, Prop: "tiles", Node: ps[i].Node}
+				if ref, _ := ps[i].Value.(string); ref != "" {
+					if p, err := readTilepack(h, ref); err == nil {
+						tiles.Value = p
+					}
+				}
+				ps = append(ps, tiles)
+			}
 			if ps[i].Sub != nil {
 				rawActions(h, ps[i].Sub)
 			}
