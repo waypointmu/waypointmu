@@ -217,7 +217,9 @@ func Prompt(c Capability) string { return Wording(c) + " (" + string(c) + ")" }
 // OfficialOnly reports whether c may be held only by the client's own extensions (Principal.Official):
 // addressing worlds by name. Everyone else is denied it, whatever the manifest declares and
 // whatever the user answers: it is not asked, not granted and not remembered.
-func OfficialOnly(c Capability) bool { return c == WorldsSession || c == UIWorlds || c == SessionReconnect || c == DialogFiles }
+func OfficialOnly(c Capability) bool {
+	return c == WorldsSession || c == UIWorlds || c == SessionReconnect || c == DialogFiles
+}
 
 // ErrWorldClientReach is the install refusal for a world package declaring a Client capability.
 var ErrWorldClientReach = fmt.Errorf("a world package cannot reach the whole client; ask its author for an extension")
