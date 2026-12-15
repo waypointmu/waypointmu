@@ -177,7 +177,7 @@ const put = (path, fn) => { const ps = path.split("."); let o = wpmu; for (let i
 	}
 	b.WriteString(`{ const f = host("front", "[]"); if (f !== undefined && f !== null && f !== "") Object.defineProperty(wpmu, "front", { value: dec(f), enumerable: true }); }
 Object.defineProperty(globalThis, "wpmu", { value: wpmu, writable: false, enumerable: false });
-globalThis.__wpmu_fire = (id, args) => { const f = cbs.get(id); if (!f) return undefined; const r = f(...JSON.parse(args)); return r === undefined ? undefined : JSON.stringify(r); };
+globalThis.__wpmu_fire = (id, args) => { const f = cbs.get(id); if (!f) return undefined; const r = f(...JSON.parse(args)); if (r && typeof r.then === "function") { r.then(undefined, (e) => { try { host("cberr", JSON.stringify([id, e && e.stack ? String(e.stack) : String(e)])); } catch (_) {} }); return undefined; } return r === undefined ? undefined : JSON.stringify(r); };
 globalThis.__wpmu_drop = (id) => { cbs.delete(id); };
 globalThis.__wpmu_settle = (id, ok, payload) => {
   const p = pending.get(id); if (!p) return; pending.delete(id);
@@ -425,6 +425,18 @@ func init() {
 				return nil, nil
 			}
 			return r.rt.rs.o.Front, nil
+		},
+		// cberr is the failure of an async handler (its promise rejected after an await): logged and
+		// counted exactly like the same throw in a sync one, which call() logs as "js: <pkg>: <what>: <error>".
+		"cberr": func(r *Realm, a args) (any, error) {
+			cb := int(a.num(0))
+			err := fmt.Errorf("js: %s: %s: %s", r.id, r.cbName[cb], a.str(1))
+			r.rt.rs.logf("error", r.id, "%v", err)
+			r.reportScriptError(cb, err)
+			if h, ok := r.cbH[cb]; ok {
+				r.gnError(h)
+			}
+			return nil, nil
 		},
 		"display": func(r *Realm, _ args) (any, error) {
 			if r.rt.rs.o.Display == nil {
