@@ -39,3 +39,15 @@ A JS package of the standard exports `start(api)`; `api` is the `gnext` object p
 ## Browser-style names
 
 The standard names (`self`, `crypto`, `Blob`, `navigator`, `AbortController`, `fetch`, ...) are JavaScript-only: Lua and TF do not get them. Table and limits: [JavaScript compatibility](../compat/javascript.md#globals-a-package-sees).
+
+## Browser build: functions that cross to the page
+
+In the web client the engine runs in a worker, so `wpmu.clipboard.set`, `wpmu.dialog.*`, `wpmu.media.play`/`stop` and Lua `showNotification` ask the page to do the browser part. The permission check stays in Go and runs first (same denial text); the page gets only a typed request. Constraints a package can see:
+
+- A clipboard write or sound needs a user action in the window first (a click or key within about 5 seconds, for sound any earlier one); otherwise the call fails with `needs a user action in the window first`.
+- File panels are for the client's own extensions as before. Without a fresh click the page shows a "Click to choose" button. Chromium uses the File System Access pickers; other browsers use `<input type=file>` / `webkitdirectory`, and a save is a download. Picked files are copied into the engine's file system and the call returns those paths; the recent list lives for the session only.
+- `media.play(src, {volume, loop})` takes a file of the package or an https address its `net` permission allows (fetched by the page, so the site must allow CORS) and returns a handle for `media.stop(handle)`; the page's "Mute all sound" applies.
+- `showNotification` becomes a browser notification only when the player enabled and the browser granted them; otherwise it stays a line in the world.
+- `crypto.random` and `crypto.digest` stay in Go (Go's `crypto/rand` on wasm already uses the browser's `crypto.getRandomValues`). `ui.notice` remains a stub. The Mudlet layer is not installed in the web client, so its clipboard, file dialog and `playSoundFile` are not wired.
+
+See docs/guide/impl/browser-bridges.md.
