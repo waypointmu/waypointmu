@@ -314,7 +314,7 @@ func (c *compiled) match(s string, colors func() []trigger.CellColor) (trigger.M
 // characters with no metacharacter; the character before a quantifier is not part of one, and
 // alternation anywhere, inline option flags and \Q...\E give up.
 func literalPrefix(src string) (lit string, anchored bool) {
-	if strings.Contains(src, "|") || strings.Contains(src, `\Q`) || hasInlineFlags(src) {
+	if strings.Contains(src, "|") || strings.Contains(src, `\Q`) || strings.Contains(src, "(?#") || hasInlineFlags(src) || hasMultiCharEscape(src) {
 		return "", false
 	}
 	start := 0
@@ -387,6 +387,24 @@ func literalPrefix(src string) (lit string, anchored bool) {
 		return first, true
 	}
 	return best, false
+}
+
+// hasMultiCharEscape reports whether src has a backslash escape whose operand is more than the one
+// character after the backslash: \x41, \101, \012, \1, \cA, \g1, \g-1, \g{n}, \k<n>, \o{..}, \p{..},
+// \N{..}, \u. The text after such an escape is not literal text, so the pattern gets no prefilter.
+// (An escape is two characters, so \\ is skipped as a pair.)
+func hasMultiCharEscape(src string) bool {
+	for i := 0; i+1 < len(src); i++ {
+		if src[i] != '\\' {
+			continue
+		}
+		i++
+		ch := src[i]
+		if ch >= '0' && ch <= '9' || strings.IndexByte("xcgkopPNuUL", ch) >= 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // hasInlineFlags reports whether src has "(?" followed by option letters (a flag group such as

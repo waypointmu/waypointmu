@@ -28,7 +28,8 @@ func TestLiteralPrefix(t *testing.T) {
 		{`^\d+`, "", false},
 		{`^`, "", false},
 		{`^a.b`, "a", true},
-		{`caf\x{e9}`, "caf", false},
+		{`caf\x{e9}`, "", false},  // multi-character escape: no prefilter
+		{`\\x41b`, "x41b", false}, // an escaped backslash then plain text
 		{`^naïve`, "na", true},
 		{`^(?<x>a)b`, "b", false},
 	} {
@@ -57,6 +58,24 @@ func TestPrefilterSameAnswer(t *testing.T) {
 			if aok != bok || len(a.Groups) != len(b.Groups) {
 				t.Errorf("pattern %q line %q: filtered %v %v, unfiltered %v %v", p, l, aok, a.Groups, bok, b.Groups)
 			}
+		}
+	}
+}
+
+// Regression: escapes with an operand (\x41, \101, \012, \cA, \g1, \g-1, \k<n>, (?#...)) used to
+// leave their operand behind as "required literal" text, so the line "A" never reached PCRE for \x41.
+func TestPrefilterMultiCharEscapes(t *testing.T) {
+	for _, c := range []struct{ pat, line string }{
+		{`\x41b`, "Ab"}, {`\101`, "A"}, {`\012`, "\n"}, {`a\cA`, "a\x01"}, {`(a)\g1`, "aa"}, {`(a)\g-1`, "aa"},
+		{`(?<n>a)\k<n>`, "aa"}, {`(?<n>a)\k'n'`, "aa"}, {`(a)\11`, "a\t"}, {`\p{Lu}x`, "Ax"}, {`x(?#c)y`, "xy"},
+	} {
+		d, ok := prefilterDiff(t, c.pat, 0, c.line)
+		if !ok {
+			t.Errorf("%q does not compile", c.pat)
+			continue
+		}
+		if d != "" {
+			t.Errorf("%q on %q: %s", c.pat, c.line, d)
 		}
 	}
 }
