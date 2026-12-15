@@ -51,7 +51,7 @@ func (p *pack) hasCells(art string) bool {
 	has, known := p.chars[art]
 	if !known {
 		if b, err := p.file(art); err == nil {
-			if d, err := mudart.Read(b); err == nil {
+			if d, err := mudart.ReadCached(b); err == nil {
 				has = len(d.Info().Cells) > 0
 			}
 		}
@@ -87,10 +87,10 @@ func (p *pack) font(name string) string {
 		arts = slices.DeleteFunc(slices.Compact(arts), func(a string) bool { return a == "" })
 		for _, a := range arts[:min(len(arts), maxFontDrawings)] {
 			b, err := p.file(a)
-			if err != nil {
-				continue
+			if err != nil || !mudart.MayShipFonts(b) {
+				continue // nothing to learn: decoding every drawing took seconds in a browser
 			}
-			d, err := mudart.Read(b)
+			d, err := mudart.ReadCached(b)
 			if err != nil {
 				continue
 			}
@@ -150,7 +150,7 @@ func loadPack(spec PackageSpec) (*pack, []gmcpplus.Problem, error) {
 	if profile != "" {
 		profile = path.Clean(profile)
 	}
-	set, problems, err := gmcpplus.Read(root.FS(), profile)
+	set, problems, err := readSet(spec.Dir, root.FS(), profile)
 	if err != nil {
 		return nil, nil, err
 	}

@@ -26,7 +26,6 @@ import (
 	"time"
 
 	"github.com/waypointmu/gmcpkg"
-	"github.com/waypointmu/gmcpkg/gmcpplus"
 	"github.com/waypointmu/waypointmu/pkg"
 )
 
@@ -523,16 +522,11 @@ func (m *Manager) stdSpecs(world, id string) ([]pkg.SettingSpec, error) {
 // gmcp.xml or gmcp.json (GMCP+ 3.3.3). Everything else in that file is for drawing views, which
 // the package manager does not do.
 func gmcpDeclared(files, name string) (subscribe, listen []string, err error) {
-	root, err := os.OpenRoot(files)
+	g, err := readProfile(files, name)
 	if err != nil {
 		return nil, nil, err
 	}
-	defer root.Close()
-	set, _, err := gmcpplus.Read(root.FS(), name)
-	if err != nil {
-		return nil, nil, err
-	}
-	return set.GMCP.Subscribe, set.GMCP.Listen, nil
+	return g.Subscribe, g.Listen, nil
 }
 
 // MigrationPreview says what copying the earlier packages' choices, settings, data and grants

@@ -199,7 +199,7 @@ func readRun(v any) (cellRun, bool) {
 // cellSizes are the grids a drawing has, as "<cols>x<rows>".
 func (d *Doc) cellSizes() []string {
 	out := []string{}
-	for _, g := range d.cells {
+	for _, g := range d.cellData() {
 		out = append(out, strconv.Itoa(g.cols)+"x"+strconv.Itoa(g.rows))
 	}
 	return slices.Compact(out)
@@ -284,7 +284,7 @@ var textAnchor = regexp.MustCompile(`text-anchor\s*=\s*["'](middle|end)["']`)
 func (d *Doc) grids(shown []cellInstance) []CellGrid {
 	var out []CellGrid
 	runs, size := 0, 0
-	for _, g := range d.cells {
+	for _, g := range d.cellData() {
 		parts := map[int][]cellPart{}
 		for _, p := range g.parts {
 			parts[p.layer] = append(parts[p.layer], p)
