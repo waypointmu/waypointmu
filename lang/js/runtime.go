@@ -859,17 +859,23 @@ func (r *Realm) fire(kind callKind, name string, cb int, args ...any) (string, e
 	if args == nil {
 		args = []any{}
 	}
-	b, err := json.Marshal(args)
+	b, err := appendJSONArgs(make([]byte, 0, 128), args)
 	if err != nil {
 		return "", err
 	}
+	return r.fireJSON(kind, name, cb, string(b))
+}
+
+// fireJSON is fire with the arguments already JSON text (a JSON array).
+func (r *Realm) fireJSON(kind callKind, name string, cb int, b string) (string, error) {
+	var err error
 	var out string
 	if r.cbName == nil {
 		r.cbName = map[int]string{}
 	}
 	r.cbName[cb] = name
 	err = r.call(kind, name, func() error {
-		v, err := r.vm.Call("__wpmu_fire", cb, string(b))
+		v, err := r.vm.Call("__wpmu_fire", cb, b)
 		if s, ok := v.(string); ok {
 			out = s
 		}
