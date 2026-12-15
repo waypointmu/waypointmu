@@ -11,6 +11,7 @@ import (
 var knownEvents = map[string]bool{
 	"line": true, "prompt": true, "connect": true, "disconnect": true,
 	"gmcp": true, "input": true, "timer": true, "gametype": true,
+	"gplus.changed": true, // what GMCP+ presents changed (layouts.go, wpmu.world.gplus)
 }
 
 // buildAPI constructs the `wpmu` API table (alias `squat`) for one script environment.
@@ -178,6 +179,7 @@ func (r *Runtime) buildAPI(so *scriptEnv) *glua.LTable {
 
 	sq.RawSetString("var", r.varTable(L))
 	sq.RawSetString("ui", r.uiTable(L, so))
+	sq.RawSetString("world", r.worldTable(L)) // layouts.go
 	sq.RawSetString("clipboard", r.clipboardTable(L, so)) // focus.go
 	sq.RawSetString("hints", r.hintsTable(L))             // hints.go
 	sq.RawSetString("regex", r.regexTable(L))
