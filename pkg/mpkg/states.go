@@ -367,6 +367,7 @@ func (m *Manager) UninstallEverywhere(id string, keepData bool, done Done) {
 		return
 	}
 	var worlds, dirs []string
+	var gone [][2]string // world, name: data that goes
 	for _, k := range m.worldKeys() {
 		ix := m.index(k)
 		r := ix.find(e.ID)
@@ -388,6 +389,7 @@ func (m *Manager) UninstallEverywhere(id string, keepData bool, done Done) {
 		}
 		worlds = append(worlds, rec.World)
 		if !keepData {
+			gone = append(gone, [2]string{rec.World, rec.Name})
 			dirs = append(dirs, rec.Data, m.settingsPath(rec.World, rec.Name))
 			if rec.legacy != "" {
 				dirs = append(dirs, rec.legacy)
@@ -420,6 +422,11 @@ func (m *Manager) UninstallEverywhere(id string, keepData bool, done Done) {
 		}
 		return struct{}{}, errors.Join(errs...)
 	}, func(_ struct{}, err error) {
+		if m.o.DataRemoved != nil {
+			for _, g := range gone {
+				m.o.DataRemoved(g[0], g[1])
+			}
+		}
 		msg := fmt.Sprintf("%% Uninstalled %s everywhere", e.ID)
 		if len(worlds) > 0 {
 			msg += " (it was in " + strings.Join(worlds, ", ") + ")"
