@@ -110,7 +110,6 @@ var API = []APIEntry{
 	{"log.error", Sync, []string{"text"}},
 
 	{"head.on", Stub, nil},
-	{"media.play", Stub, nil},
 	{"session.send", Stub, nil},
 	{"commands.add", Stub, nil},
 	{"pkg.info", Stub, nil},
