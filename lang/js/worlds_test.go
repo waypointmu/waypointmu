@@ -216,3 +216,27 @@ func TestWorldGPlus(t *testing.T) {
 		t.Fatalf("event without ui:worlds: %s", got)
 	}
 }
+
+// run gets the world in front, and a field's options the world being edited.
+func TestWorldHandedToSectionAndOptions(t *testing.T) {
+	c := newClientRig(t)
+	c.extension(true, "waypointmu/front", `export function start() {
+wpmu.ui.menu.section.set({id: "s", title: "S", items: [{id: "go", label: "Go", run: (world) => wpmu.events.raise("ran", world)}]});
+}`, perm.UIClient)
+	c.bus.got = nil
+	if err := c.rs.RunMenuSectionIn("waypointmu/front", "s", "go", "Discworld"); err != nil {
+		t.Fatal(err)
+	}
+	c.loop.RunUntilIdle()
+	if g, ok := c.bus.find("ran"); !ok || g.args[0] != "Discworld" {
+		t.Fatalf("run: %v %v", ok, g)
+	}
+	w, _ := newWorldsRig(t)
+	w.extension(true, "waypointmu/front", `export function start() {
+  wpmu.worlds.fields.register({id: "layout", label: "Layout", type: "select", options: (world) => ["for " + world]});
+}`, perm.UIWorlds)
+	f := w.rs.WorldFieldsFor("Aardwolf")
+	if len(f) != 1 || len(f[0].Options) != 1 || f[0].Options[0].Value != "for Aardwolf" {
+		t.Fatalf("fields: %+v", f)
+	}
+}
