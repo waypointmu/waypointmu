@@ -340,8 +340,12 @@ var rawOps = map[string]rawOp{
 		if !ok {
 			return nil, fmt.Errorf("no theme %q", name)
 		}
-		return map[string]any{"name": t.Name, "state": m.State(), "current": m.ThemeName(), "player": m.PlayerTheme(), "roles": t.Resolved(m.State()),
-			"base": t.Roles, "fonts": t.Fonts, "shapes": t.Shapes, "sounds": t.Sounds, "states": t.States}, nil
+		out := map[string]any{"name": t.Name, "state": m.State(), "current": m.ThemeName(), "player": m.PlayerTheme(), "roles": t.Resolved(m.State()),
+			"base": t.Roles, "fonts": t.Fonts, "shapes": t.Shapes, "sounds": t.Sounds, "states": t.States}
+		if m.client != nil {
+			out["client"] = m.client.value()
+		}
+		return out, nil
 	}),
 	"wm.theme.set": withWM(false, []string{"name"}, func(h RawHost, m *WM, a rawArgs) (any, error) {
 		return nil, m.SetTheme(h.Owner(), a.str(0))

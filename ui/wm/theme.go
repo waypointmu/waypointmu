@@ -238,7 +238,11 @@ func (w *WM) publishTheme() error {
 		}
 		return out
 	}
-	return w.o.Trees.SetData("engine", w.o.Session, "theme", map[string]ui.Value{
+	data := map[string]ui.Value{
 		"name": t.Name, "state": w.state, "roles": roles, "fonts": conv(t.Fonts), "shapes": conv(t.Shapes), "sounds": conv(t.Sounds),
-	})
+	}
+	if w.client != nil {
+		data["client"] = w.client.value()
+	}
+	return w.o.Trees.SetData("engine", w.o.Session, "theme", data)
 }

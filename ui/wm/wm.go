@@ -232,7 +232,8 @@ type WM struct {
 	z, seq     int
 	themes     map[string]*Theme
 	theme      string
-	player     string // the player's theme choice; wins over a package's
+	player     string       // the player's theme choice; wins over a package's
+	client     *ClientTheme // the client theme the world is shown in (clienttheme.go)
 	state      string
 	data       map[ui.Owner]map[string]ui.Value
 	bindings   map[ui.Owner]int
