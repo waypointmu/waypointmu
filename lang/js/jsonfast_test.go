@@ -32,4 +32,3 @@ func TestAppendJSONSameMeaning(t *testing.T) {
 		}
 	}
 }
-
