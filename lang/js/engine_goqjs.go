@@ -237,20 +237,22 @@ func (v *gqVM) Host(name string, fn func(args []any) (any, error)) error {
 }
 
 // Compile keeps the source: go-quickjs has no bytecode, so the "bytecode" is the module name and
-// source, and the syntax is checked now so a package that cannot parse fails at load as before.
+// source, and the module is compiled (and cached by the engine) now so a package that cannot parse fails at load as before.
 func (v *gqVM) Compile(src, name string) ([]byte, error) {
 	v.materialize()
 	if err := v.setupErr(); err != nil {
 		return nil, err
-	}
-	if err := v.rt.CheckModuleSyntax(src); err != nil {
-		return nil, v.fail(err)
 	}
 	// The root module must not share a name with a module an import resolves to: the entry is
 	// imported by its own name from reExportRoot. A "<" name is treated as the entry's own by
 	// normalize, so relative imports still resolve beside it.
 	if !strings.HasPrefix(name, "<") {
 		name = "<" + name + ">"
+	}
+	// Check the syntax and keep the compiled module under the very name RunModule evaluates it as,
+	// so that evaluation is a cache hit and a first load compiles once.
+	if err := v.rt.PrecompileModule(name, src); err != nil {
+		return nil, v.fail(err)
 	}
 	return []byte(name + "\x00" + src), nil
 }
