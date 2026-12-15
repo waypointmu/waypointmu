@@ -147,6 +147,11 @@ const enc = (v) => {
 };
 const dec = (s) => (s === undefined || s === null || s === "") ? undefined : JSON.parse(s);
 const sync = (name) => (...a) => dec(host(name, JSON.stringify(enc(a))));
+const fh = globalThis.__wpmu_fh;
+const fast = (name) => { const slow = sync(name); return (...a) => {
+  for (let i = 0; i < a.length; i++) { const t = typeof a[i]; if (t === "function" || t === "object" || t === "symbol" || t === "bigint") return slow(...a); }
+  const r = fh(name, ...a); return r === null ? undefined : r;
+}; };
 const later = (name) => (...a) => new Promise((resolve, reject) => {
   const id = asyncHost(name, JSON.stringify(enc(a)));
   pending.set(id, { resolve, reject });
@@ -157,6 +162,9 @@ const put = (path, fn) => { const ps = path.split("."); let o = wpmu; for (let i
 `)
 	for _, e := range API {
 		mk := "sync"
+		if _, ok := fastFns[e.Path]; ok && e.Kind == Sync {
+			mk = "fast"
+		}
 		switch e.Kind {
 		case Async:
 			mk = "later"
@@ -351,6 +359,9 @@ func (r *Realm) install() error {
 		fn(r, a, done)
 		return id, nil
 	}); err != nil {
+		return err
+	}
+	if err := r.installFast(); err != nil {
 		return err
 	}
 	// performance.now's clock: milliseconds since the realm started, from Go's monotonic reading.
