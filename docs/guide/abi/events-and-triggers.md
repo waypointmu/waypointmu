@@ -17,6 +17,20 @@ Raised on the bus with `wpmu.events.on(name, fn)`; they carry one object.
 | `layout.changed` | a world package (its own world); a client-level extension (every world) | `{world, name, op}`, op `save`, `load`, `remove` or `import` (`wpmu.ui.layouts`, api_layout.go) |
 | `world.opened` | official client-level extension with `ui:worlds` | `{name}`: a world's session was made |
 | `world.connected` | same | `{name}`: the world's connection is up |
+| `gplus.changed` | a world package (its own world); a client-level extension with `ui:worlds` (every world) | `{world, active, layout, views}`, as `wpmu.world.gplus()` returns it |
+
+A client-level extension needs `ui:worlds` to listen to any of these, because they name the player's worlds.
+
+### Convention: default packages and GMCP+
+
+A default widget, map or chat package draws from base GMCP or MSDP and gives way to the game's own GMCP+ screens. It should:
+
+1. read `wpmu.world.gplus()` when it starts and again on every `gplus.changed`;
+2. **yield** (hide its panel, keep its state) for a role when a view with that role is in `views`, or for every role while `layout` is not null (a look is assigned);
+3. **come back** when that view or layout goes away, and work as usual in a GMCP+ world that presents no view, or only views of other roles;
+4. offer the player a per-world **Use my layout anyway** switch (a package setting with `perWorld`) that makes it ignore 2.
+
+A view's `role` is `vitals`, `room`, `map`, `inventory`, `chat`, `group`, `status` or `other`. GMCP+ views have no role attribute yet: the client takes the view's name when the name is one of those words, and says `other` otherwise.
 
 ## Standard-package events (`api.on`)
 

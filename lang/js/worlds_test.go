@@ -177,3 +177,42 @@ export function start() { put(false); }`, perm.UIClient)
 		t.Fatal("sections outlived their package")
 	}
 }
+
+// wpmu.world.gplus: own world for a package, a named world with ui:worlds for the client's own
+// extensions, and gplus.changed reaches both.
+func TestWorldGPlus(t *testing.T) {
+	c, _ := newWorldsRig(t)
+	state := map[string]any{"active": true, "layout": "bridge", "views": []map[string]any{{"id": "map", "role": "map"}}}
+	c.rs.o.GPlus = func(w string) any {
+		if w == "alpha" {
+			return state
+		}
+		return map[string]any{"active": false, "layout": nil, "views": []any{}}
+	}
+	var realm *Realm
+	c.rs.World("alpha").Load(perm.Principal{Kind: perm.WorldPkg, ID: "w", World: "alpha"}, Package{Files: map[string]string{"main.js": `export function start(){
+  wpmu.events.on("gplus.changed", (e) => wpmu.events.raise("heard", e.world, e.views.length)); }`}, Entry: "main.js"}, func(r *Realm, err error) { realm = r })
+	c.loop.RunUntilIdle()
+	if got := c.run(realm, `wpmu.world.gplus()`); got != `{"active":true,"layout":"bridge","views":[{"id":"map","role":"map"}]}` {
+		t.Fatal(got)
+	}
+	if got := c.run(realm, `wpmu.world.gplus("beta")`); !strings.HasPrefix(got, "error") {
+		t.Fatalf("another world: %s", got)
+	}
+	c.bus.Raise("alpha", "gplus.changed", map[string]any{"world": "alpha", "views": []any{1}})
+	c.loop.RunUntilIdle()
+	if g, ok := c.bus.find("heard"); !ok || g.args[0] != "alpha" {
+		t.Fatalf("event: %v %v", ok, g)
+	}
+	ok := c.extension(true, "waypointmu/fav", `export function start() {}`, perm.UIWorlds)
+	if got := c.run(ok, `wpmu.world.gplus("beta").active`); got != "false" {
+		t.Fatal(got)
+	}
+	no := c.extension(true, "waypointmu/no", `export function start() {}`)
+	if got := c.run(no, `wpmu.world.gplus("alpha")`); !strings.HasPrefix(got, "error") {
+		t.Fatalf("without ui:worlds: %s", got)
+	}
+	if got := c.run(no, `wpmu.events.on("gplus.changed", () => {})`); !strings.HasPrefix(got, "error") {
+		t.Fatalf("event without ui:worlds: %s", got)
+	}
+}
