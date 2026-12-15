@@ -22,6 +22,9 @@ type Scene struct {
 	// NoArt: the terminal does not show UTF-8, or has fewer than 256 colours, so compiled art's
 	// character grids are not used and a canvas draws its fallback widgets.
 	NoArt bool
+	// Map is the display's tier for mapview widgets (MapTierFor). Nil: truecolour, or 16 colours
+	// when NoArt is set.
+	Map *MapTier
 	// Pictures gives the engine's picture (PNG bytes) for a mud3d node's picture name, or an error. Nil: none.
 	Pictures func(name string) ([]byte, error)
 }
