@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io/fs"
 	"strings"
+	"sync"
 	"syscall/js"
 	"time"
 )
@@ -27,6 +28,13 @@ import (
 type opfs struct {
 	o    Options
 	root js.Value // FileSystemDirectoryHandle
+
+	// Every lookup of a handle is a round trip to the browser, and a path is walked one folder
+	// at a time, so the folders found are remembered. gen counts removals: a walk that one
+	// overtook remembers nothing.
+	mu   sync.Mutex
+	dirs map[string]js.Value
+	gen  int
 }
 
 // OpenOPFS opens the origin's OPFS root as an FS.
@@ -45,7 +53,22 @@ func OpenOPFS(o Options) (FS, error) {
 	if o.MaxFile <= 0 {
 		o.MaxFile = DefaultMaxFile
 	}
-	return &opfs{o: o, root: root}, nil
+	return shared(NewCached(&opfs{o: o, root: root}, o)), nil
+}
+
+// shared keeps the caches of the page's other tabs right: each tells the others what it changed.
+func shared(c *Cached) *Cached {
+	ctor := js.Global().Get("BroadcastChannel")
+	if ctor.IsUndefined() {
+		return c
+	}
+	ch := ctor.New("wpmu-vfs")
+	ch.Set("onmessage", js.FuncOf(func(_ js.Value, args []js.Value) any {
+		c.Invalidate(args[0].Get("data").String())
+		return nil
+	}))
+	c.Changed = func(name string) { ch.Call("postMessage", name) }
+	return c
 }
 
 func (f *opfs) rel(name string) (string, error) { return clean(name) }
@@ -69,34 +92,65 @@ func (f *opfs) fileHandle(dir js.Value, name string, create bool) (js.Value, err
 	return await(dir.Call("getFileHandle", name, opts))
 }
 
-// parentAndBase walks to the parent directory of name and returns it with the base name.
+// walk returns the handle of the folder segs names, creating the missing ones when create is set.
+// A folder another tab removed leaves a remembered handle that no longer works, so a failed walk
+// that started from one is made again from the root.
+func (f *opfs) walk(segs []string, create bool) (js.Value, error) {
+	f.mu.Lock()
+	gen, at, dir := f.gen, 0, f.root
+	for i := len(segs); i > 0; i-- {
+		if d, ok := f.dirs[strings.Join(segs[:i], "/")]; ok {
+			at, dir = i, d
+			break
+		}
+	}
+	f.mu.Unlock()
+	for i := at; i < len(segs); i++ {
+		d, err := f.dirHandle(dir, segs[i], create)
+		if err != nil {
+			if at > 0 {
+				f.forget(strings.Join(segs[:at], "/"))
+				return f.walk(segs, create)
+			}
+			return js.Undefined(), err
+		}
+		dir = d
+		f.mu.Lock()
+		if f.gen == gen {
+			if f.dirs == nil {
+				f.dirs = map[string]js.Value{}
+			}
+			f.dirs[strings.Join(segs[:i+1], "/")] = d
+		}
+		f.mu.Unlock()
+	}
+	return dir, nil
+}
+
+// forget drops the remembered handles of name and everything under it.
+func (f *opfs) forget(name string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.gen++
+	for k := range f.dirs {
+		if k == name || strings.HasPrefix(k, name+"/") {
+			delete(f.dirs, k)
+		}
+	}
+}
+
 // parentCreate is parentAndBase for writers: it creates the parent directories it walks through.
 func (f *opfs) parentCreate(name string) (js.Value, string, error) {
 	segs := strings.Split(name, "/")
-	base := segs[len(segs)-1]
-	dir := f.root
-	for _, s := range segs[:len(segs)-1] {
-		d, err := f.dirHandle(dir, s, true)
-		if err != nil {
-			return js.Undefined(), "", err
-		}
-		dir = d
-	}
-	return dir, base, nil
+	dir, err := f.walk(segs[:len(segs)-1], true)
+	return dir, segs[len(segs)-1], err
 }
 
+// parentAndBase walks to the parent directory of name and returns it with the base name.
 func (f *opfs) parentAndBase(name string) (js.Value, string, error) {
 	segs := strings.Split(name, "/")
-	base := segs[len(segs)-1]
-	dir := f.root
-	for _, s := range segs[:len(segs)-1] {
-		d, err := f.dirHandle(dir, s, false)
-		if err != nil {
-			return js.Undefined(), "", err
-		}
-		dir = d
-	}
-	return dir, base, nil
+	dir, err := f.walk(segs[:len(segs)-1], false)
+	return dir, segs[len(segs)-1], err
 }
 
 // readAll reads a file handle's bytes.
@@ -241,6 +295,8 @@ func (f *opfs) Remove(name string) error {
 	if err != nil {
 		return opfsErr(err)
 	}
+	f.forget(r)
+	defer f.forget(r) // also what a walk remembered while the removal ran
 	if _, err := await(dir.Call("removeEntry", base, js.ValueOf(map[string]any{"recursive": true}))); err != nil {
 		return opfsErr(err)
 	}

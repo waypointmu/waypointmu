@@ -408,8 +408,14 @@ func (m *Manager) CallExport(world, id, name string, args []any) (any, error) {
 }
 
 // Presented lists the installed packages a world presents as GMCP+ packages: world packages
-// switched on there, and the skins it can use.
+// switched on there, and the skins it can use. The answer is kept until what is installed
+// changes; it is not kept while a developer's linked folder or a broken package is among them,
+// which can change without that.
 func (m *Manager) Presented(world string) []gmcpkg.Loaded {
+	if l, ok := m.cache().presented[world]; ok {
+		return slices.Clone(l)
+	}
+	keep := true
 	g, err := m.Std()
 	if err != nil {
 		return nil
@@ -422,8 +428,10 @@ func (m *Manager) Presented(world string) []gmcpkg.Loaded {
 		if r.Kind != "skin" && !(stdListed(r, world) && r.ActiveIn(world)) {
 			continue
 		}
+		keep = keep && r.Linked == ""
 		l, err := g.Load(world, r.ID)
 		if err != nil {
+			keep = false
 			continue
 		}
 		if IsGMCPPlus(l.Manifest) {
@@ -443,6 +451,9 @@ func (m *Manager) Presented(world string) []gmcpkg.Loaded {
 				out = append(out, l)
 			}
 		}
+	}
+	if keep {
+		m.cache().presented[world] = slices.Clone(out)
 	}
 	return out
 }
