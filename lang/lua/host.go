@@ -3,6 +3,7 @@ package lua
 import (
 	"errors"
 	"github.com/waypointmu/waypointmu/core"
+	"github.com/waypointmu/waypointmu/gmcp"
 	"time"
 
 	"github.com/waypointmu/waypointmu/swp/proto"
@@ -95,6 +96,10 @@ type Limits struct {
 // Options tunes a Runtime. The zero value is usable; zero fields take the
 // defaults noted.
 type Options struct {
+	// GMCP is the client's GMCP state, for wpmu.gmcp.supports and wpmu.msdp. Nil: they say it is not available.
+	GMCP *gmcp.State
+	// Session maps a world to its session in GMCP. Nil: the world's own name.
+	Session func(world string) string
 	// Script are the configurable limits (core.ScriptLimits: the user's settings, merged with a
 	// world's overrides). MaxInstructions, MaxHeapGrowth and Limits left zero are derived from it;
 	// zero fields of Script itself take core.DefaultScriptLimits.

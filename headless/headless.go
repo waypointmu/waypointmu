@@ -236,7 +236,7 @@ func New(o Options) (*Host, error) {
 	h.gm = gmcp.New(gmcp.Options{Client: "headless", Version: "0", Sender: sender{h}, Emitter: emitter{h}})
 	h.gm.RegisterSupports("engine", gmcp.DefaultSupports...) // what the clients announce
 	h.binding = &lua.GNextBinding{}
-	h.lua = lua.NewWorlds(func(string) lua.Host { return luaHost{h} }, lua.Options{Watchdog: h.loop.Watchdog(), Front: "gui", GNext: h.binding})
+	h.lua = lua.NewWorlds(func(string) lua.Host { return luaHost{h} }, lua.Options{Watchdog: h.loop.Watchdog(), Front: "gui", GNext: h.binding, GMCP: h.gm})
 	if err := h.reg.RegisterMatcher(lua.Matcher{Worlds: h.lua}); err != nil {
 		return nil, err
 	}
