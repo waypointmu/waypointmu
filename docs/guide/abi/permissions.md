@@ -190,3 +190,13 @@ Honest limits:
 
 - The standard-names layer adds no capability strings; `fetch` and `http.request` keep `net:<host>`, and `crypto`, `navigator` and `Blob` need nothing.
 - Denial wording is unified (table above). Commands need `input` (an earlier text of this page, which implied `ui:commands`, was wrong for world packages).
+
+## Asking a game for GMCP packages
+
+A package that wants `Char.*`, `Comm.*`, `Room.*` or any other GMCP package announced to the game declares it in its manifest:
+
+```json
+"permissions": [{ "name": "waypointmu-engine/gmcp:supports", "reason": "Ask the game for your health and mana" }]
+```
+
+The name carries the `waypointmu-engine/` prefix, as every permission of the engine's does. Saying yes to the install question allows it. The calls are `wpmu.gmcp.supports.add("Char 1")` and `wpmu.gmcp.supports.remove("Char 1")`, the same in Lua and JavaScript (in Lua a refusal returns `nil, message`). Without the permission `add` is refused and the game decides what it sends.
