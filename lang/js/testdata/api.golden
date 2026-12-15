@@ -1,6 +1,8 @@
-api 26
+api 27
 sync clipboard.set(text)
 stub commands.add()
+async crypto.digest(algo, data)
+sync crypto.random(n)
 sync crypto.sha256(input)
 sync dialog.available()
 sync dialog.clearRecent()
@@ -64,6 +66,7 @@ sync log.error(text)
 sync log.info(text)
 sync log.warn(text)
 stub media.play()
+sync navigator.info()
 sync perm.has(cap)
 async perm.request(cap, why)
 stub pkg.asset()
