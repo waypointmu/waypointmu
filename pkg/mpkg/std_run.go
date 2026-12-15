@@ -526,6 +526,7 @@ func (m *Manager) stdAttach(world string, t Target) {
 		m.logf(world, "%% packages: %v", err)
 		return
 	}
+	var due []string
 	for _, a := range list {
 		r, ok := m.stdGet(world, a.ID)
 		if !ok || !stdListed(r, world) || r.Entry == nil || (r.Entry.Lang == "js") != js || r.Entry.Lang == "tf" {
@@ -534,12 +535,18 @@ func (m *Manager) stdAttach(world string, t Target) {
 		if a := r.Worlds[world]; a.Reason == reasonBreached {
 			continue
 		}
-		var lt Target
-		if !js {
-			lt = t
-		}
-		if err := m.stdStart(world, r.ID, lt); err != nil {
-			m.logf(world, "%% package %s: %v", r.ID, err)
+		due = append(due, r.ID)
+	}
+	step, end := m.loading(world, len(due))
+	defer end()
+	var lt Target
+	if !js {
+		lt = t
+	}
+	for _, id := range due {
+		step()
+		if err := m.stdStart(world, id, lt); err != nil {
+			m.logf(world, "%% package %s: %v", id, err)
 		}
 	}
 }
@@ -547,6 +554,7 @@ func (m *Manager) stdAttach(world string, t Target) {
 // StartClientWide runs the client-wide packages that are switched on. A client calls it once
 // its scripting is ready; calling it again starts only what is not running.
 func (m *Manager) StartClientWide() {
+	var due []string
 	for _, r := range m.stdRecords() {
 		g := stdGlobal(r)
 		if g == nil || !inForce(*g) || r.Disabled || r.Entry == nil || !r.StartsIn("") && !r.Default && len(g.Included) == 0 {
@@ -559,8 +567,16 @@ func (m *Manager) StartClientWide() {
 		if g, err := m.Std(); err == nil && !g.ForThisHost(r) {
 			continue
 		}
-		if err := m.stdStart("", r.ID, nil); err != nil {
-			m.logf("", "%% package %s: %v", r.ID, err)
+		if !m.stdIsLoaded("", r.ID) {
+			due = append(due, r.ID)
+		}
+	}
+	step, end := m.loading("", len(due))
+	defer end()
+	for _, id := range due {
+		step()
+		if err := m.stdStart("", id, nil); err != nil {
+			m.logf("", "%% package %s: %v", id, err)
 		}
 	}
 }
