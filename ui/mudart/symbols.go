@@ -5,6 +5,7 @@ package mudart
 import (
 	"fmt"
 	"slices"
+	"strings"
 )
 
 // Symbol is one named part of a drawing on its own, for a front end that draws it many times.
@@ -27,7 +28,8 @@ type SymbolColour struct {
 const MaxSymbols = 256
 
 // Symbols returns the drawing's parts that have an id and SVG, by id. A part's clip is the
-// symbol's box; one without a clip has the whole viewBox.
+// symbol's box; one without a clip has the part's own box, so a part of a sheet is that part
+// alone.
 func (d *Doc) Symbols() (map[string]Symbol, error) {
 	parts := map[string]any{}
 	colours := map[string]map[string]SymbolColour{}
@@ -65,7 +67,15 @@ func (d *Doc) Symbols() (map[string]Symbol, error) {
 	out := map[string]Symbol{}
 	for _, l := range f.Layers {
 		if _, ok := parts[l.Key]; ok && l.SVG != "" {
-			out[l.Key] = Symbol{W: l.W, H: l.H, SVG: l.SVG, Colors: colours[l.Key]}
+			sym := Symbol{W: l.W, H: l.H, SVG: l.SVG, Colors: colours[l.Key]}
+			if part := d.byID[l.Key]; part != nil && part.clip == nil && len(part.box) == 4 && part.box[2] > 0 && part.box[3] > 0 {
+				view := func(r []float64) string {
+					return `viewBox="` + text(r[0]) + " " + text(r[1]) + " " + text(r[2]) + " " + text(r[3]) + `"`
+				}
+				sym.SVG = strings.Replace(sym.SVG, view(d.viewBox), view(part.box), 1)
+				sym.W, sym.H = part.box[2], part.box[3]
+			}
+			out[l.Key] = sym
 		}
 	}
 	return out, nil
