@@ -94,6 +94,9 @@ type Options struct {
 	// done. It may be called from any goroutine, often, and must not block: a host keeps the
 	// latest text and draws it as a line that takes no focus.
 	Progress func(world, text string)
+	// Busy reports work the player waits for while packages load (busy.go). On the loop, in the
+	// middle of that work: it must only pass the event on.
+	Busy func(world string, ev BusyEvent)
 	// PushPolicy is a world's setting for packages a game offers (default Never).
 	PushPolicy func(world string) perm.PushPolicy
 	// MudletMode is asked to make a world run Mudlet mode when a Mudlet package is installed,
@@ -164,7 +167,9 @@ type Manager struct {
 	loaded map[string]map[string]bool // world -> package names loaded into its runtime now
 	repo   map[string]*repoCache      // world -> Mudlet repository index
 	busy   map[string]bool            // world/name being installed
-	cmds   *Commands
+	// busyNext numbers the pieces of work of BusyEvent (busy.go)
+	busyNext int
+	cmds     *Commands
 
 	lib         *Library     // library.json and the copies
 	acts        *Activations // activations.json
@@ -373,6 +378,7 @@ func (m *Manager) Attach(world string, t Target) {
 			list = attachOrder(list, lock)
 		}
 	}
+	due := list[:0:0]
 	for _, r := range list {
 		if !r.Enabled || r.Breached || m.suspended(r.Name) || isJS(*r) != js {
 			continue
@@ -383,6 +389,12 @@ func (m *Manager) Attach(world string, t Target) {
 		if lock != nil && luaParticipant(r) && lock.WaitingFor(r.Name) != "" {
 			continue
 		}
+		due = append(due, r)
+	}
+	step, end := m.loading(world, len(due))
+	defer end() // before stdAttach, which reports its own
+	for _, r := range due {
+		step()
 		if err := m.load(world, t, *r, false); err != nil {
 			m.logf(world, "%% package %s: %v", r.Name, err)
 		}
