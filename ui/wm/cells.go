@@ -324,7 +324,7 @@ func drawNode(g *grid, n *ui.Node, res ui.LayoutResult, origin Rect, lcars bool)
 		put(0, "▀▀ "+t+" "+strings.Repeat("▀", max(cw-len([]rune(t))-4, 0)))
 	case "image", "sprite", "scene", "canvas":
 		put(0, "["+str(n, "alt")+"]")
-	case "map":
+	case "map", "mapview":
 		put(0, "[map]")
 	}
 	for _, c := range n.Children {

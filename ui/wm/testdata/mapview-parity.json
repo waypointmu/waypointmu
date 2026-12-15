@@ -1,0 +1,64 @@
+{
+  "alt": "Map",
+  "art": {
+    "forest": {
+      "colors": {
+        "fill": {
+          "default": "#2d5a3d",
+          "key": "#fd0100"
+        }
+      },
+      "h": 40,
+      "svg": "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 40 40\"\u003e\u003crect fill=\"#fd0100\"/\u003e\u003c/svg\u003e",
+      "w": 40
+    }
+  },
+  "cell": 32,
+  "highlight": {
+    "color": "accent",
+    "ids": [
+      "1",
+      "2"
+    ]
+  },
+  "labels": [],
+  "links": [],
+  "markers": [
+    {
+      "id": "you",
+      "name": "You",
+      "room": "1"
+    }
+  ],
+  "rooms": [
+    {
+      "id": "1",
+      "states": [
+        "locked"
+      ],
+      "terrain": "forest",
+      "x": 0,
+      "y": 0,
+      "z": 0
+    },
+    {
+      "id": "2",
+      "x": 1,
+      "y": 1,
+      "z": 0
+    },
+    {
+      "id": "4",
+      "x": 3,
+      "y": 0,
+      "z": 0
+    }
+  ],
+  "view": {
+    "follow": "you",
+    "x": 1,
+    "y": 0,
+    "z": 0,
+    "zoom": 1.5
+  }
+}

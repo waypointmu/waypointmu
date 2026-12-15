@@ -567,6 +567,26 @@
   "description": "Raw 3D primitive: unloads a model.",
   "permission": "not verified"
  },
+ "ui._raw.mapview.highlight": {
+  "description": "Marks rooms of a mapview widget (a route preview, search hits): ids, then {color, symbol}.",
+  "permission": "none (a window of the caller)"
+ },
+ "ui._raw.mapview.load": {
+  "description": "Replaces the scene of a mapview widget: {cell, rooms, links, labels, symbols}.",
+  "permission": "none (a window of the caller)"
+ },
+ "ui._raw.mapview.markers": {
+  "description": "Replaces the markers of a mapview widget: [{id, room, symbol, color, count, name}].",
+  "permission": "none (a window of the caller)"
+ },
+ "ui._raw.mapview.patch": {
+  "description": "Changes a mapview scene by entry id: {rooms: {set, remove}, links, labels, markers}; only the change is sent to the front end.",
+  "permission": "none (a window of the caller)"
+ },
+ "ui._raw.mapview.view": {
+  "description": "Moves a mapview widget: {x, y, z, zoom, follow}; the player can pan and zoom afterwards.",
+  "permission": "none (a window of the caller)"
+ },
  "ui._raw.mudart.frame": {
   "description": "Raw art primitive: renders one mudart frame.",
   "permission": "not verified"

@@ -17,6 +17,7 @@ const (
 	OpUnmount   PatchOp = "unmount"    // the tree is gone
 	OpReplace   PatchOp = "replace"    // Node is replaced by Sub
 	OpSetProp   PatchOp = "set_prop"   // Node's Prop becomes Value (nil removes it)
+	OpMergeProp PatchOp = "merge_prop" // Node's list Prop changes by entry id: Value is {set, remove}
 	OpSetLayout PatchOp = "set_layout" // Node's layout becomes Layout
 	OpInsert    PatchOp = "insert"     // Sub becomes a child of Node at Index (-1 or past the end appends)
 	OpRemove    PatchOp = "remove"     // Node and its subtree are removed
@@ -169,6 +170,15 @@ func applyPatch(root *Node, p Patch) (*Node, error) {
 			n.Props = map[string]Value{}
 		}
 		n.Props[p.Prop] = cloneValue(p.Value)
+	case OpMergeProp:
+		v, err := mergeKeyed(n.Props[p.Prop], p.Value)
+		if err != nil {
+			return root, err
+		}
+		if n.Props == nil {
+			n.Props = map[string]Value{}
+		}
+		n.Props[p.Prop] = v
 	case OpSetLayout:
 		if p.Layout == nil {
 			return root, fmt.Errorf("ui: set_layout on %s without a layout", p.Node)
