@@ -28,6 +28,9 @@ type PackageStorage interface {
 
 // PackageInfo describes an installed package to the runtime.
 type PackageInfo struct {
+	// Memory is the heap growth, in bytes per call, the package may cause where script_memory is
+	// lower (mpkg.StdHost.Memory). 0: the ordinary limit.
+	Memory      int64
 	ID, Version string
 	World       string // the world it runs for ("" client-wide)
 	ClientWide  bool
@@ -118,6 +121,11 @@ func (r *Runtime) LoadStd(p PackageInfo, src string) error {
 		r.std = map[string]*stdPkg{}
 	}
 	r.std[owner] = sp
+	if p.Memory > r.opts.MaxHeapGrowth && r.opts.MaxHeapGrowth > 0 {
+		r.SetPackageMemory(owner, p.Memory)
+	} else {
+		r.SetPackageMemory(owner, 0)
+	}
 	r.SetModules(owner, p.Modules)
 	r.SetSubscribe(owner, p.Subscribe)
 	r.SetListen(owner, p.Listen)
@@ -434,6 +442,9 @@ func (r *Runtime) coreAPI(so *scriptEnv, sp *stdPkg) *glua.LTable {
 				return 1
 			}))
 		case "command":
+			if word, ok := strings.CutPrefix(L.CheckString(at+1), "/"); ok {
+				return handle(L, r.coreSlashCommand(so, word, L.CheckFunction(at+2)))
+			}
 			if !r.may(so, "ui:commands") && !r.may(so, "input") && !r.wants(so, "ui:commands") && !r.wants(so, "input") {
 				L.RaiseError("api.on command: %s", r.refusal(so, "input").Error())
 			}
@@ -523,7 +534,7 @@ func (r *Runtime) coreAPI(so *scriptEnv, sp *stdPkg) *glua.LTable {
 	})
 
 	fn("read", func(L *glua.LState, at int) int {
-		b, err := readPackageFile(sp.Dir, L.CheckString(at))
+		b, err := wm.ReadRequiredFile(sp.Dir, sp.Linked, L.CheckString(at), wm.MaxPackageRead)
 		if err != nil {
 			L.Push(glua.LNil)
 			return 1
@@ -588,6 +599,44 @@ func (r *Runtime) stdSend(so *scriptEnv, text string) error {
 	return r.host.Send(world, text)
 }
 
+// coreSlashCommand is api.on("command", "/name", fn): a command of the package's own, which it
+// declares as waypointmu-engine/command:<name>. It hears the lines that start with /name and nothing else.
+func (r *Runtime) coreSlashCommand(so *scriptEnv, word string, f *glua.LFunction) int {
+	if !commandName.MatchString(word) {
+		r.L.RaiseError("api.on command: a command is / and a short word")
+	}
+	word = strings.ToLower(word)
+	p := "waypointmu-engine/command:" + word
+	if !r.may(so, p) {
+		r.L.RaiseError("api.on command: %s", r.refusal(so, p).Error())
+	}
+	name := "/" + word
+	re, err := r.compilePattern("^"+regexp.QuoteMeta(name)+`(?:\s+(.*))?$`, true, false)
+	if err != nil {
+		r.L.RaiseError("api.on command: %s", err.Error())
+	}
+	return r.coreRule(so, &rule{kind: kAlias, re: re, slash: name, needs: []string{p}}, f, func(L *glua.LState) []glua.LValue {
+		rest := glua.LValue(glua.LString(""))
+		if m, ok := L.Get(1).(*glua.LTable); ok {
+			if v := m.RawGetInt(1); v != glua.LNil {
+				rest = v
+			}
+		}
+		return []glua.LValue{rest}
+	}, nil)
+}
+
+// HasCommand reports whether a loaded package answers the slash command /word.
+func (r *Runtime) HasCommand(word string) bool {
+	name := "/" + strings.ToLower(word)
+	for _, ru := range r.rules {
+		if ru.slash == name && !ru.removed {
+			return true
+		}
+	}
+	return false
+}
+
 // coreRule registers a core API listener as a rule of the runtime: args reads the function's
 // arguments from the rule's, result (may be nil) turns its answer into the rule's. Three errors
 // within ten seconds remove it.
@@ -616,11 +665,6 @@ func (r *Runtime) coreRule(so *scriptEnv, ru *rule, f *glua.LFunction, args func
 	id := r.addRule(ru)
 	r.gn.subs[h] = func() { r.remove(id) }
 	return h
-}
-
-// readPackageFile reads a file of the package by its path in it; nothing outside is reachable.
-func readPackageFile(dir, name string) ([]byte, error) {
-	return wm.ReadPackageFile(dir, name, wm.MaxPackageRead)
 }
 
 // stdPanel is api.panel{x, y, w, h, text, align} (wm.OpenPanel). Returns a handle with text(s)

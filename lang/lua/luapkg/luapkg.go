@@ -90,7 +90,7 @@ func (target) Owned(string) map[string]int { return nil }
 func LoadStd(rt *lua.Runtime, rec mpkg.Record, src []byte) error {
 	h := rec.Std
 	return rt.LoadStd(lua.PackageInfo{ID: rec.Name, Version: rec.Version, World: rec.World, ClientWide: h.ClientWide,
-		Dir: rec.Path, Entry: rec.Entry, Allowed: h.Allowed, Ask: h.Ask, Storage: h.Storage, Subscribe: rec.Subscribe, Listen: rec.Listen,
+		Dir: rec.Path, Entry: rec.Entry, Memory: h.Memory, Allowed: h.Allowed, Ask: h.Ask, Storage: h.Storage, Subscribe: rec.Subscribe, Listen: rec.Listen,
 		Modules: rec.Modules, Linked: h.Linked, Libraries: mpkg.LuaModules("", rec.Libs),
 		LastRun: h.LastRun, SetLastRun: h.SetLastRun}, string(src))
 }

@@ -146,6 +146,7 @@ const (
 	MsgResize     = "resize"     // Cols, Rows
 	MsgGameLine   = "game_line"  // Text, Prompt: a line from the game
 	MsgGMCP       = "gmcp"       // Name, Data: a GMCP message from the game
+	MsgMSDP       = "msdp"       // Name, Data: an MSDP variable from the game
 	MsgConnect    = "connect"    // the world connected
 	MsgDisconnect = "disconnect" // the world disconnected
 	MsgLayout     = "layout"     // Layout: what the player did on a GMCP+ screen or drawing
@@ -236,7 +237,7 @@ func New(o Options) (*Host, error) {
 	h.gm = gmcp.New(gmcp.Options{Client: "headless", Version: "0", Sender: sender{h}, Emitter: emitter{h}})
 	h.gm.RegisterSupports("engine", gmcp.DefaultSupports...) // what the clients announce
 	h.binding = &lua.GNextBinding{}
-	h.lua = lua.NewWorlds(func(string) lua.Host { return luaHost{h} }, lua.Options{Watchdog: h.loop.Watchdog(), Front: "gui", GNext: h.binding})
+	h.lua = lua.NewWorlds(func(string) lua.Host { return luaHost{h} }, lua.Options{Watchdog: h.loop.Watchdog(), Front: "gui", GNext: h.binding, GMCP: h.gm})
 	if err := h.reg.RegisterMatcher(lua.Matcher{Worlds: h.lua}); err != nil {
 		return nil, err
 	}
@@ -246,6 +247,7 @@ func New(o Options) (*Host, error) {
 		jsStorage = h.pkgStore.get
 	}
 	h.js, h.jsErr = js.New(js.Options{Storage: jsStorage, Loop: h.loop, Src: srcHost, Triggers: h.reg, GMCP: h.gm, UI: h.trees, Front: "gui",
+		Echo:    func(_, text string) { h.report(ReportEcho, h.acting, "", text) },
 		Perm:    perm.NewManager(perm.Options{Records: records{h}}),
 		Display: func(string) display.Caps { return h.caps },
 		WM:      func(string) *wm.WM { return h.wm },
@@ -360,6 +362,14 @@ func (h *Host) handle(m Message) error {
 		h.gameLine(m.Text, m.Prompt)
 	case MsgGMCP:
 		return h.gmcpIn(m.Name, m.Data)
+	case MsgMSDP:
+		var v any
+		if len(m.Data) > 0 {
+			if err := json.Unmarshal(m.Data, &v); err != nil {
+				return err
+			}
+		}
+		h.gm.FeedMSDP(h.world, m.Name, v)
 	case MsgLayout:
 		w, ok := h.world_()
 		if !ok || m.Layout == nil {

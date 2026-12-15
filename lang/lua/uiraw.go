@@ -138,7 +138,7 @@ func (h luaRawHost) ReadFile(path string) ([]byte, error) {
 	if p == nil {
 		return nil, errors.New("only an installed package has files")
 	}
-	return readPackageFile(p.Dir, path)
+	return wm.ReadRequiredFile(p.Dir, p.Linked, path, wm.MaxPackageRead)
 }
 
 func (h luaRawHost) PackageDir() string {

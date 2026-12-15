@@ -8,6 +8,7 @@ package wm
 
 import (
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -78,4 +79,32 @@ func ReadPackageFile(dir, name string, limit int64) ([]byte, error) {
 		return nil, os.ErrNotExist
 	}
 	return io.ReadAll(io.LimitReader(f, limit))
+}
+
+// LibraryFiles is a package's link to the libraries it requires, as far as their files go.
+type LibraryFiles interface {
+	// LibraryDir is the folder of a required library's files: a package of kind library that the
+	// calling package's manifest requires and is linked to now. false for anything else.
+	LibraryDir(id string) (dir string, ok bool)
+}
+
+// ReadRequiredFile reads a file a package names: a path in its own folder dir, or
+// "@<namespace>/<name>/<path>" for a file of a library it requires. libs may be nil or anything
+// that is not LibraryFiles: then no library is readable. Both forms are confined as
+// ReadPackageFile is.
+func ReadRequiredFile(dir string, libs any, name string, limit int64) ([]byte, error) {
+	rest, ok := strings.CutPrefix(name, "@")
+	if !ok {
+		return ReadPackageFile(dir, name, limit)
+	}
+	parts := strings.SplitN(rest, "/", 3)
+	l, _ := libs.(LibraryFiles)
+	if l == nil || len(parts) != 3 || parts[0] == "" || parts[1] == "" || !fs.ValidPath(parts[2]) {
+		return nil, os.ErrNotExist
+	}
+	lib, ok := l.LibraryDir(parts[0] + "/" + parts[1])
+	if !ok {
+		return nil, os.ErrNotExist
+	}
+	return ReadPackageFile(lib, parts[2], limit)
 }

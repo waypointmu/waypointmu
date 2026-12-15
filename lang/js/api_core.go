@@ -35,6 +35,9 @@ type PackageInfo struct {
 	// Official says it is the client's own (mpkg.Manager.Official): it may name other worlds
 	// (wpmu.sessions) and run programs the player allowed (wpmu.exec), if it declared those.
 	Official bool
+	// Memory raises the realm's memory limit to this many bytes where script_memory is lower
+	// (mpkg.StdHost.Memory: an official package that asked for more).
+	Memory int64
 
 	ID, Version string
 	World       string // the world it runs for ("" client-wide)
@@ -374,6 +377,9 @@ func (r *Realm) coreOn(a args) (any, error) {
 			r.rt.rs.consumed = c
 		}, trigger.Alias)
 	case "command":
+		if word, ok := strings.CutPrefix(a.str(1), "/"); ok {
+			return r.coreSlashCommand(word, a, at)
+		}
 		if !r.may("ui:commands") && !r.may("input") && !r.wants("ui:commands") && !r.wants("input") {
 			return nil, r.refusal("input") // what a world package can declare; ui:commands is for client-wide ones
 		}
@@ -404,6 +410,55 @@ func (r *Realm) coreOn(a args) (any, error) {
 		}, trigger.Alias)
 	}
 	return nil, fmt.Errorf("no event %q in this client", event)
+}
+
+// coreSlashCommand is api.on("command", "/name", fn): a command of the package's own, which it
+// declares as waypointmu-engine/command:<name>. It hears the lines that start with /name and nothing else.
+func (r *Realm) coreSlashCommand(word string, a args, at int) (any, error) {
+	if !commandName.MatchString(word) {
+		return nil, errors.New("a command is / and a short word")
+	}
+	word = strings.ToLower(word)
+	p := "waypointmu-engine/command:" + word
+	if !r.may(p) {
+		return nil, r.refusal(p)
+	}
+	cb, err := a.cb(at)
+	if err != nil {
+		return nil, err
+	}
+	name := "/" + word
+	r.warnDuplicateCommand(name)
+	r.std.cmds = append(r.std.cmds, name)
+	return r.corePattern("regex", "(?is)^"+regexp.QuoteMeta(name)+`(?:\s+(.*))?$`, func(h int, c *trigger.Context) {
+		if c.Input == nil || r.rt.rs.consumed == c || !r.may(p) {
+			return
+		}
+		rest := ""
+		if len(c.Match.Groups) > 1 {
+			rest = c.Match.Groups[1]
+		}
+		*c.Input = ""
+		r.rt.rs.consumed = c
+		r.listenerOf(cb, h)
+		if _, err := r.fire(callAlias, "command "+name, cb, rest); err != nil {
+			r.gnError(h)
+		}
+	}, trigger.Alias)
+}
+
+// HasCommand reports whether a running package of the world answers the slash command /word.
+func (rs *Runtimes) HasCommand(world, word string) bool {
+	rt, ok := rs.Lookup(world)
+	if !ok {
+		return false
+	}
+	for _, r := range rt.realms {
+		if r.std != nil && !r.closed && !r.off && slices.Contains(r.std.cmds, "/"+strings.ToLower(word)) {
+			return true
+		}
+	}
+	return false
 }
 
 // coreRule registers a listener for everything of the kinds, corePattern for what matches; off
@@ -520,7 +575,7 @@ func (r *Realm) coreSend(a args) (any, error) {
 // coreReadFile is api.read: {text} for UTF-8, else {bytes} (one character per byte), nothing for
 // a file the package does not have.
 func (r *Realm) coreReadFile(a args) (any, error) {
-	b, err := wm.ReadPackageFile(r.std.Dir, a.str(0), wm.MaxPackageRead)
+	b, err := wm.ReadRequiredFile(r.std.Dir, r.linked(), a.str(0), wm.MaxPackageRead)
 	if err != nil {
 		return nil, nil
 	}

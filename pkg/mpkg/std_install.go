@@ -256,7 +256,7 @@ func (m *Manager) stdConsentText(q Request, plan stdPlan, main gmcpkg.Change, fr
 			switch {
 			case ask.Granted:
 				how = "already allowed"
-			case ask.Name == "send" || ask.Name == "lines" || ask.Name == "media":
+			case stdInstallGrants(ask.Name) || ask.Name == "media":
 				how = "allowed by installing"
 			}
 			add("May ask to %s (%s): %s", engineWording(ask.Name), how, ask.Reason)
@@ -290,6 +290,14 @@ func (m *Manager) stdConsentText(q Request, plan stdPlan, main gmcpkg.Change, fr
 	return c
 }
 
+// stdInstallGrants reports a declared permission that saying yes to the install question gives.
+// The rest are asked for at first use. gmcp:supports is among them: a widget asks the game for its
+// data as it starts, before there is anything the player could be asked about.
+func stdInstallGrants(name string) bool {
+	return name == "send" || name == "lines" || name == gmcpkg.EnginePermission(string(perm.GMCPSupports)) ||
+		strings.HasPrefix(name, gmcpkg.EnginePlatform+"/command:")
+}
+
 func engineWording(name string) string {
 	if name == "worlds:all" {
 		// what a package hears of your typing is "input", asked separately
@@ -320,7 +328,7 @@ func (m *Manager) stdCommit(q Request, plan stdPlan, main gmcpkg.Change, from st
 			approve.TrustFile = append(approve.TrustFile, c.ID)
 		}
 		for _, ask := range c.Permissions {
-			if ask.Name == "send" || ask.Name == "lines" {
+			if stdInstallGrants(ask.Name) {
 				approve.Grant[c.ID] = append(approve.Grant[c.ID], ask.Name)
 			}
 		}

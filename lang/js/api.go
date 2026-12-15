@@ -56,6 +56,10 @@ var API = []APIEntry{
 	{"gmcp.supports.add", Sync, []string{"entry"}},
 	{"gmcp.supports.remove", Sync, []string{"entry"}},
 
+	{"msdp.get", Sync, []string{"name"}},
+	{"msdp.on", Sync, []string{"fn"}},
+	{"msdp.off", Sync, []string{"handle"}},
+
 	{"events.on", Sync, []string{"name", "fn"}},
 	{"events.off", Sync, []string{"handle"}},
 	{"events.raise", Sync, []string{"name", "...args"}},
@@ -112,6 +116,7 @@ var API = []APIEntry{
 	{"head.on", Stub, nil},
 	{"session.send", Stub, nil},
 	{"commands.add", Stub, nil},
+	{"echo", Sync, []string{"text"}},
 	{"pkg.info", Stub, nil},
 	{"pkg.asset", Stub, nil},
 	{"ui.notice", Stub, nil},
@@ -544,6 +549,17 @@ func init() {
 			}
 			return nil, g.AddSupportsAs(r.session(), "js:"+r.id, a.str(0))
 		},
+		"echo": func(r *Realm, a args) (any, error) {
+			echo := r.rt.rs.o.Echo
+			if echo == nil {
+				return nil, errors.New("this client has no console to write to")
+			}
+			echo(r.rt.world, a.str(0))
+			return nil, nil
+		},
+		"msdp.get": (*Realm).msdpGet,
+		"msdp.on":  (*Realm).msdpOn,
+		"msdp.off": func(r *Realm, a args) (any, error) { r.unsubscribe(int(a.num(0))); return nil, nil },
 		"gmcp.supports.remove": func(r *Realm, a args) (any, error) {
 			g := r.rt.rs.o.GMCP
 			if g == nil {

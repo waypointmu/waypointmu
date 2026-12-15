@@ -10,7 +10,8 @@ package js
 //	wpmu.ui.menu.section.remove(id)
 //
 // items come first (a checkmark marks the one in effect), then a separator, then the footer's fixed
-// actions. A section with neither is not shown. A host draws Runtimes.MenuSections and answers a
+// actions. run is called with the name of the world in front when the player clicked ("" when there
+// is none). A section with neither is not shown. A host draws Runtimes.MenuSections and answers a
 // click with RunMenuSection; Options.OnMenuSections says when the list changed. The same entries
 // are offered in the Quick palette by the desktop.
 
@@ -99,6 +100,11 @@ func (rs *Runtimes) MenuSections() []MenuSection {
 
 // RunMenuSection runs the callback of an item of a section. Loop only.
 func (rs *Runtimes) RunMenuSection(pkg, section, item string) error {
+	return rs.RunMenuSectionIn(pkg, section, item, "")
+}
+
+// RunMenuSectionIn is RunMenuSection with the world in front, which the callback gets. Loop only.
+func (rs *Runtimes) RunMenuSectionIn(pkg, section, item, world string) error {
 	rt := rs.worlds[""]
 	if rt == nil {
 		return errors.New("no such menu item")
@@ -111,7 +117,7 @@ func (rs *Runtimes) RunMenuSection(pkg, section, item string) error {
 	if !ok {
 		return errors.New("no such menu item")
 	}
-	_, err := r.fire(callHandler, "menu "+section+"/"+item, cb)
+	_, err := r.fire(callHandler, "menu "+section+"/"+item, cb, world)
 	return err
 }
 

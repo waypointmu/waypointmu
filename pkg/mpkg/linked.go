@@ -433,6 +433,22 @@ func (l stdLinked) Dirs() []string {
 	return out
 }
 
+// LibraryDir is the folder of a library this package requires and is linked to, whose files its code
+// may read as "@<id>/<path>" (wm.LibraryFiles). It asks gmcpkg's links each time they change.
+func (l stdLinked) LibraryDir(id string) (string, bool) {
+	for _, link := range l.m.stdLinks(l.world, l.id) {
+		if link.ID != id || !link.Linked && !link.ReadOnly {
+			continue
+		}
+		if r, ok := l.m.stdGet(l.world, id); ok && r.Kind == "library" {
+			if d := l.m.stdFiles(r); d != "" {
+				return d, true
+			}
+		}
+	}
+	return "", false
+}
+
 // Module implements Linked.
 func (l stdLinked) Module(id, path string) ([]byte, error) {
 	c, err := l.code(id)
