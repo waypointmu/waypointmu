@@ -1,0 +1,45 @@
+# Events and triggers
+
+Source: `lang/js/api.go`, `lang/js/api_core.go`, `lang/lua/api.go`, docs/design/07-lua-mudlet.md, `lang/lua/README.md`. Anything not stated in code is marked.
+
+## Events (`wpmu.events`)
+
+`wpmu.events.on(name, fn)` returns a handle; `off(handle)` removes it; `raise(name, ...args)` raises a custom event in this session. Callbacks run with the hard handler limit (1 s). Arguments are JSON values. Engine events and custom events share the bus (`EventBus`, `lang/js/runtime.go`). Lua accepts these names in `wpmu.on`: `line, prompt, connect, disconnect, gmcp, input, timer, gametype, speech.*` (`lang/lua/api.go` line 145 error text).
+
+GMCP: `wpmu.gmcp.on(pkg, fn)` (JS) delivers messages of a GMCP package; `wpmu.gmcp.get(path)` reads the current value; `wpmu.gmcp.tree()` the whole state; `wpmu.gmcp.send(pkg, data)` needs `gmcp:<pkg>`; `wpmu.gmcp.claim(prefix, fn)` needs `gmcp:<prefix>`. The `gnext` object adds `data`, `on(kind, ...)`, `subscribe`, `publish`, `send(verb, args, fn)`, `textport`, `timer`, `log` (`api_gnext.go`).
+
+## Standard-package events (`api.on`)
+
+For packages of the standard, `start(api)` gets `api.on(event, [name,] fn)`:
+
+| Event | Needs | Delivered |
+|---|---|---|
+| `install`, `upgrade`, `enable`, `disable`, `remove` | none | lifecycle (see overview) |
+| `connect`, `disconnect` | none | world connection changes |
+| `line`, `prompt` | `lines` | each game line (prompt also counts as a line) as text |
+| `input` | `input` (asked at first use) | typed line; return a string to replace it, `false` to drop it, nothing to leave it |
+| `command` (`api.on("command", name, fn)`) | `ui:commands` or `input` | typed line matching `^<name>(\s+(.*))?$`; `fn(rest)`; the line is consumed |
+| `data`, `gmcp` | per gnext | passed to `gnext.on` |
+
+A `command` matches the typed text as given. A leading `/` is NOT stripped: a command named `foo` matches `foo`, not `/foo`; register the name you want typed raw. (Code: `coreOn`, regex built from `regexp.QuoteMeta(name)` with a `^` anchor.)
+
+## Line triggers, prompts and aliases (`wpmu.triggers`)
+
+`wpmu.triggers.add(spec)` returns a handle. Spec fields (`addTrigger`, `lang/js/api.go`): `pattern`, `style` (default `regex`; the Registry also has `substr`), `kind` (`line` default, `prompt`, `alias`), `name`, `group`, `priority`, `shots`, `nocase`, `fn`, plus multi-line conditions (`triggerConds`). The handler gets one object: `line`, `groups`, `named`, and `all`/`open` for multi-line matches. For an alias, a returned string replaces the typed line. `triggers.remove(handle)` and `triggers.enable(handle, on)` manage it. `wpmu.line.text()`, `wpmu.line.replace(text)` and `wpmu.line.gag()` act on the current line, only inside the handler.
+
+Aliases are skipped when a standard package lacks `input`.
+
+## Ordering and the registry
+
+- All triggers of a world sit in one `trigger.Registry`. Stage order: TF first, then Lua, then JS (`lang/lua/README.md`, "The engine's dispatch"); Lua sees an earlier stage's gag as `line.gagged`; gag and span changes act on a shared cursor.
+- Within a stage: by `priority` (the field is set per def); the precise tie-break is not verified.
+- At the send boundary the Registry runs aliases (`AtSend`); a handled line is consumed (`rs.consumed`), so later listeners of the same typed line do not see it.
+- Triggers carry an owner (`js:<pkg>`), so unloading a package removes them. `wpmu.stats()` returns counts of this world's JS triggers, aliases and timers.
+
+## Timers
+
+`timer.after(ms, fn)`, `timer.every(ms, fn)`, `timer.cancel(handle)`; minimum 10 ms, at most 256 per package (`api.go`). `wpmu.sleep(ms)` waits without blocking, bounded by the `script_max_waits*` limits.
+
+## Recent / upcoming changes
+
+- `EventTarget`/`Event` globals from branch `web-std-apis` are separate from `wpmu.events`; once merged they need their own section.
