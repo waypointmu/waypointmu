@@ -25,6 +25,10 @@ import (
 var clientLevelNaming = map[string]bool{
 	"screen.show": true, "screen.post": true,
 	"sessions.capture": true, "sessions.send": true, "sessions.reconnect": true,
+	// wpmu.worlds (ui:worlds, api_worlds.go; refused to everyone else in worlds_test.go) and the
+	// named form of wpmu.world.gplus (a world's package may name only its own)
+	"worlds.list": true, "worlds.get": true, "worlds.getField": true, "worlds.setField": true,
+	"worlds.fields.register": true, "worlds.fields.unregister": true, "world.gplus": true,
 }
 
 func TestJSWorldPackageConfined(t *testing.T) {
