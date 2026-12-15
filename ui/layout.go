@@ -253,6 +253,8 @@ func (s *solver) place(n *Node, x, y, w, h float64) error {
 
 	switch dir := l.Dir; {
 	case len(kids) == 0:
+	case s.wraps(n):
+		s.placeWrap(kids, cx, cy, int(math.Round(cw)))
 	case dir == "abs":
 		for _, c := range kids {
 			if err := s.placeAbs(c, cx, cy, cw, ch); err != nil {
@@ -423,6 +425,11 @@ func (s *solver) flow(kids []*Node, row bool, pl Layout, x, y, w, h float64) (bo
 			it.max = ev(v, main)
 		}
 		switch {
+		case !row && s.wraps(c):
+			// as tall as its wrapped rows, whatever the graphical client's height is
+			it.size = float64(s.wrapRows(c, int(math.Round(cross))))
+			it.fixed = true
+			it.min = it.size
 		case sl.Fr > 0:
 			it.fr = sl.Fr
 		case sl.IsZero() || sl.Auto:

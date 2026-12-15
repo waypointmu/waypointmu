@@ -244,7 +244,7 @@ func drawNode(g *grid, n *ui.Node, res ui.LayoutResult, origin Rect, lcars bool)
 	case "label", "text", "heading", "badge", "rich", "notice":
 		put(0, str(n, "text", "value", "template"))
 	case "gauge", "meter":
-		label := str(n, "label", "text")
+		label := GaugeText(str(n, "label", "text"), n.Props)
 		val, _ := toF(n.Props["value"])
 		mx, ok := toF(n.Props["max"])
 		if !ok || mx == 0 {
