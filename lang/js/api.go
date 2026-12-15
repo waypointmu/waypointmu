@@ -901,6 +901,12 @@ func init() {
 					return
 				}
 			}
+			if u, err := url.Parse(a.str(0)); err == nil { // the same net permission as fetch, before the gate
+				if err := r.check(perm.Net(u.Hostname())); err != nil {
+					done(nil, err)
+					return
+				}
+			}
 			req := fetch.Request{URL: a.str(0), Method: o.Method, Header: o.Headers, MaxSize: o.MaxSize}
 			if o.Body != "" {
 				req.Body = []byte(o.Body)
