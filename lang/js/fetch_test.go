@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -75,5 +76,54 @@ func TestHTTPRequestPromise(t *testing.T) {
 		if r.args[i] != w {
 			t.Fatalf("got %v, want %v", r.args, want)
 		}
+	}
+}
+
+type denyNet struct{}
+
+func (denyNet) Decide(perm.Principal, perm.Capability) (perm.Decision, bool) { return perm.Deny, true }
+func (denyNet) Remember(perm.Principal, perm.Capability, string) (bool, error) {
+	return true, nil
+}
+
+// wpmu.http.request (which the global fetch goes through) asks for the same net permission as
+// wpmu.fetch, before the network gate, and is refused with the same text.
+func TestHTTPRequestNeedsNetPermission(t *testing.T) {
+	hit := false
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { hit = true }))
+	defer srv.Close()
+	cl := fetch.New(fetch.Config{HTTP: srv.Client()})
+	g := newRig(t, func(o *Options) {
+		o.Fetch = func(perm.Principal) *fetch.Client { return cl }
+		o.Perm = perm.NewManager(perm.Options{Records: denyNet{}})
+	})
+	g.mustLoad("w", "net", `export async function start() {
+  const msg = async (f) => { try { await f(); return "allowed"; } catch (e) { return e.name + ": " + e.message; } };
+  wpmu.events.raise("got", await msg(() => wpmu.fetch("`+srv.URL+`/x")), await msg(() => wpmu.http.request("`+srv.URL+`/x")), await msg(() => fetch("`+srv.URL+`/x")));
+}`)
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		g.loop.RunUntilIdle()
+		if _, ok := g.bus.find("got"); ok || time.Now().After(deadline) {
+			break
+		}
+		time.Sleep(time.Millisecond)
+	}
+	r, ok := g.bus.find("got")
+	if !ok {
+		t.Fatalf("never settled: %v", g.logs)
+	}
+	if hit {
+		t.Fatal("the request reached the network")
+	}
+	f, h, gf := r.args[0].(string), r.args[1].(string), r.args[2].(string)
+	if !strings.HasPrefix(f, "PermissionError:") || !strings.Contains(f, "net:") {
+		t.Fatalf("fetch: %q", f)
+	}
+	if strings.ReplaceAll(h, "wpmu.http.request", "wpmu.fetch") != f {
+		t.Errorf("http.request denial %q differs from fetch's %q", h, f)
+	}
+	if !strings.Contains(gf, "PermissionError") {
+		t.Errorf("global fetch: %q", gf)
 	}
 }

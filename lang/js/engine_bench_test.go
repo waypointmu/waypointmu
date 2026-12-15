@@ -3,6 +3,8 @@
 package js
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/waypointmu/waypointmu/trigger"
@@ -38,5 +40,59 @@ func BenchmarkTriggerLine(b *testing.B) {
 			b.Fatal("trigger did not run")
 		}
 		g.bus.got = nil
+	}
+}
+
+// BenchmarkHandler5Calls is a package handler that calls five wpmu.* functions per event (the
+// boundary cost: each call crosses Go<->JS).
+func BenchmarkHandler5Calls(b *testing.B) {
+	reg := trigger.New(trigger.Options{})
+	g := newRig(b, func(o *Options) { o.Triggers = reg })
+	g.mustLoad("w", "h5", `export function start() {
+  wpmu.triggers.add({ pattern: "^You hit", fn: (m) => {
+    const t = wpmu.line.text(); wpmu.perm.has("lines"); wpmu.supports("gmcp"); wpmu.events.raise("hit", t, 3); wpmu.line.gag();
+  } });
+}`)
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		c := &cursor{text: "You hit orc for 12 damage"}
+		reg.DispatchLine(&trigger.Context{Session: "w", World: "w", Cursor: c})
+		if !c.gagged {
+			b.Fatal("trigger did not run")
+		}
+		g.bus.got = nil
+	}
+}
+
+// BenchmarkTriggers40Regex is a game line over 40 regex triggers of one package: one matches, the
+// rest are the usual non-matching patterns of a busy package.
+func BenchmarkTriggers40Regex(b *testing.B) {
+	reg := trigger.New(trigger.Options{})
+	g := newRig(b, func(o *Options) { o.Triggers = reg })
+	var src strings.Builder
+	src.WriteString("export function start() {\n")
+	for i := 0; i < 39; i++ {
+		switch i % 4 {
+		case 0:
+			fmt.Fprintf(&src, "  wpmu.triggers.add({ pattern: \"^Your (\\\\w+) misses the foe%d\", fn: () => {} });\n", i)
+		case 1:
+			fmt.Fprintf(&src, "  wpmu.triggers.add({ pattern: \"(\\\\d+) gold coins from corpse%d\", fn: () => {} });\n", i)
+		case 2:
+			fmt.Fprintf(&src, "  wpmu.triggers.add({ pattern: \"^(?<who>\\\\w+) tells you: item%d\", fn: () => {} });\n", i)
+		default:
+			fmt.Fprintf(&src, "  wpmu.triggers.add({ pattern: \"You are hungry%d|You are thirsty%d\", fn: () => {} });\n", i, i)
+		}
+	}
+	src.WriteString("  wpmu.triggers.add({ pattern: \"^You hit (?<who>\\\\w+) for (\\\\d+)\", fn: (m) => { wpmu.line.gag(); } });\n}\n")
+	g.mustLoad("w", "t40", src.String())
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		c := &cursor{text: "You hit orc for 12 damage"}
+		reg.DispatchLine(&trigger.Context{Session: "w", World: "w", Cursor: c})
+		if !c.gagged {
+			b.Fatal("trigger did not run")
+		}
 	}
 }

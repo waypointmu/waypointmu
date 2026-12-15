@@ -3,8 +3,9 @@
 package js
 
 import (
+	"cmp"
 	"fmt"
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/waypointmu/go-pcre"
@@ -33,6 +34,11 @@ type compiled struct {
 	nocase bool
 	color  *trigger.ColorCond
 
+	// A regex's literal prefilter (literalPrefix): need must be in the line (at its start when
+	// anchored) for the pattern to match, so the engine is not run for a line that cannot match.
+	need     string
+	anchored bool
+
 	// multi-condition state, built on the first dispatch from Def.Multi
 	ready bool
 	conds []*compiled // the AND trigger's other conditions
@@ -55,6 +61,9 @@ func (Matcher) Compile(p trigger.Pattern) (trigger.Compiled, error) {
 			return nil, err
 		}
 		c.re = re
+		if !c.nocase {
+			c.need, c.anchored = literalPrefix(p.Source)
+		}
 	case "substr", "exact", "begin":
 		c.lit = p.Source
 		if c.nocase {
@@ -105,12 +114,18 @@ func (c *compiled) cond(i int) *compiled {
 
 func (Matcher) Dispatch(kind trigger.Kind, defs []*trigger.Def, c *trigger.Context) bool {
 	ds := append([]*trigger.Def(nil), defs...)
-	sort.SliceStable(ds, func(i, j int) bool {
-		if ds[i].Priority != ds[j].Priority {
-			return ds[i].Priority > ds[j].Priority
+	less := func(a, b *trigger.Def) int {
+		if a.Priority != b.Priority {
+			return cmp.Compare(b.Priority, a.Priority)
 		}
-		return ds[i].Seq() < ds[j].Seq()
-	})
+		return cmp.Compare(a.Seq(), b.Seq())
+	}
+	if !slices.IsSortedFunc(ds, less) { // the registry mostly hands them over in order: no sort, no allocation
+		slices.SortStableFunc(ds, less)
+	}
+	if c.Input == nil && c.Cursor == nil {
+		return false // nothing to match, as before for every definition
+	}
 	var colors []trigger.CellColor
 	colorsDone := false
 	lineColors := func() []trigger.CellColor {
@@ -120,14 +135,11 @@ func (Matcher) Dispatch(kind trigger.Kind, defs []*trigger.Def, c *trigger.Conte
 		return colors
 	}
 	for _, d := range ds {
-		text := ""
-		switch {
-		case c.Input != nil:
+		text := "" // read per definition: an earlier handler may have replaced the line
+		if c.Input != nil {
 			text = *c.Input
-		case c.Cursor != nil:
+		} else {
 			text = c.Cursor.Text()
-		default:
-			continue
 		}
 		cp, _ := d.Compiled().(*compiled)
 		if cp == nil {
@@ -243,6 +255,11 @@ func (c *compiled) match(s string, colors func() []trigger.CellColor) (trigger.M
 		return m, true
 	}
 	if c.re != nil {
+		if c.need != "" {
+			if c.anchored && !strings.HasPrefix(s, c.need) || !c.anchored && !strings.Contains(s, c.need) {
+				return trigger.Match{}, false
+			}
+		}
 		loc := c.re.Match(s, 0, false)
 		if loc == nil {
 			return trigger.Match{}, false
@@ -289,4 +306,118 @@ func (c *compiled) match(s string, colors func() []trigger.CellColor) (trigger.M
 		}
 	}
 	return trigger.Match{Groups: []string{s[at : at+len(c.lit)]}, Spans: [][2]int{{at, at + len(c.lit)}}}, true
+}
+
+// literalPrefix is the literal text a regex must contain for any match, or "" when none can be
+// told for sure: the plain run at the very start of a "^"-anchored pattern (anchored: the line
+// must start with it), else the longest plain run outside every group and class. A run is plain
+// characters with no metacharacter; the character before a quantifier is not part of one, and
+// alternation anywhere, inline option flags and \Q...\E give up.
+func literalPrefix(src string) (lit string, anchored bool) {
+	if strings.Contains(src, "|") || strings.Contains(src, `\Q`) || strings.Contains(src, "(?#") || hasInlineFlags(src) || hasMultiCharEscape(src) {
+		return "", false
+	}
+	start := 0
+	if strings.HasPrefix(src, "^") {
+		start, anchored = 1, true
+	}
+	best, cur, depth, runStart := "", "", 0, -1
+	first := "" // the run at the start of src[start:]
+	flush := func() {
+		if runStart == start {
+			first = cur
+		}
+		if len(cur) > len(best) {
+			best = cur
+		}
+		cur, runStart = "", -1
+	}
+	for i := start; i < len(src); i++ {
+		ch := src[i]
+		switch {
+		case ch == '\\':
+			flush()
+			i++ // the escaped character is not part of a run
+		case ch == '[':
+			flush()
+			i++
+			if i < len(src) && src[i] == '^' {
+				i++
+			}
+			if i < len(src) && src[i] == ']' {
+				i++
+			}
+			for i < len(src) && src[i] != ']' {
+				if src[i] == '\\' {
+					i++
+				} else if src[i] == '[' && i+1 < len(src) && strings.IndexByte(":.=", src[i+1]) >= 0 {
+					if end := strings.Index(src[i+2:], string(src[i+1])+"]"); end >= 0 {
+						i += 2 + end + 1 // a POSIX class such as [:alpha:]: its "]" does not end the class
+					}
+				}
+				i++
+			}
+		case ch == '(':
+			flush()
+			depth++
+		case ch == ')':
+			depth--
+			flush()
+		case ch == '*' || ch == '+' || ch == '?' || ch == '{':
+			if len(cur) > 0 {
+				cur = cur[:len(cur)-1] // the quantifier belongs to the last character
+			}
+			flush()
+			if ch == '{' {
+				for i < len(src) && src[i] != '}' {
+					i++
+				}
+			}
+		case ch == '.' || ch == '^' || ch == '$' || ch == '}' || ch == ']' || ch >= 0x80:
+			flush()
+		default:
+			if depth == 0 {
+				if cur == "" {
+					runStart = i
+				}
+				cur += string(ch)
+			} else {
+				flush()
+			}
+		}
+	}
+	flush()
+	if anchored && first != "" {
+		return first, true
+	}
+	return best, false
+}
+
+// hasMultiCharEscape reports whether src has a backslash escape whose operand is more than the one
+// character after the backslash: \x41, \101, \012, \1, \cA, \g1, \g-1, \g{n}, \k<n>, \o{..}, \p{..},
+// \N{..}, \u. The text after such an escape is not literal text, so the pattern gets no prefilter.
+// (An escape is two characters, so \\ is skipped as a pair.)
+func hasMultiCharEscape(src string) bool {
+	for i := 0; i+1 < len(src); i++ {
+		if src[i] != '\\' {
+			continue
+		}
+		i++
+		ch := src[i]
+		if ch >= '0' && ch <= '9' || strings.IndexByte("xcgkopPNuUL", ch) >= 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// hasInlineFlags reports whether src has "(?" followed by option letters (a flag group such as
+// (?i), (?x) or (?s:...)), which can change how a literal matches.
+func hasInlineFlags(src string) bool {
+	for i := 0; i+2 < len(src); i++ {
+		if src[i] == '(' && src[i+1] == '?' && strings.ContainsRune("imsxUJn-^", rune(src[i+2])) {
+			return true
+		}
+	}
+	return false
 }
