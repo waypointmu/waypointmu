@@ -27,6 +27,10 @@ import (
 // Stores.Open.
 type Stores struct {
 	Root string
+	// OpenKV, when set, opens a package's key/value table in a build with no database (wpmu_nodb) in
+	// place of store.OpenKV's JSON file, so a host can keep it on its own storage and limit its size.
+	// dir is the package's folder. Nil: store.OpenKV.
+	OpenKV func(dir string) (store.KV, error)
 
 	mu     sync.Mutex
 	open   map[string]*openStore
@@ -73,7 +77,11 @@ func (s *Stores) Open(p perm.Principal) (Storage, error) {
 		}
 		o.db, o.s.DB, o.s.KV = db, db, kv
 	} else if errors.Is(err, store.ErrNoDB) {
-		kv, err := store.OpenKV(dir)
+		open := store.OpenKV
+		if s.OpenKV != nil {
+			open = s.OpenKV
+		}
+		kv, err := open(dir)
 		if err != nil {
 			return Storage{}, fmt.Errorf("storage: %w", err)
 		}
@@ -89,6 +97,23 @@ func (s *Stores) Open(p perm.Principal) (Storage, error) {
 	o.s.FS = fsys
 	s.open[dir] = o
 	return o.s, nil
+}
+
+// Remove closes p's open storage and deletes its folder: what the package kept is gone. A package
+// that never stored anything is not an error.
+func (s *Stores) Remove(p perm.Principal) error {
+	if s == nil || s.Root == "" || p.ID == "" {
+		return nil
+	}
+	dir := s.Dir(p)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var errs []error
+	if o, ok := s.open[dir]; ok {
+		errs = append(errs, o.close())
+		delete(s.open, dir)
+	}
+	return errors.Join(append(errs, os.RemoveAll(dir))...)
 }
 
 // RenameWorld moves a world's package storage to the world's new name: the world's open stores

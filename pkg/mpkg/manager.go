@@ -136,6 +136,10 @@ type Options struct {
 	// LibraryChanged is called when the library or a client-wide activation changed (not one
 	// world's list: Output's notices cover those), so attached displays read it again.
 	LibraryChanged func()
+	// DataRemoved is called, on the loop, once a package's data in a world was deleted by an
+	// uninstall (here only, or everywhere: once per world), with the package's name. A host that
+	// keeps a package's own storage elsewhere (the web client's key/value stores) deletes it here.
+	DataRemoved func(world, name string)
 	// Extensions is the client's extensions, which it runs itself:
 	// /package -g -e|-d and -x switch them as /extensions does. nil: no extensions.
 	Extensions ExtHost
@@ -1243,6 +1247,9 @@ func (m *Manager) Uninstall(world, name string, done Done) {
 		if err != nil {
 			done.call("", fmt.Errorf("%s is uninstalled, but its data in %s could not be removed: %w", rec.Name, world, err))
 			return
+		}
+		if m.o.DataRemoved != nil {
+			m.o.DataRemoved(world, rec.Name)
 		}
 		msg := fmt.Sprintf("%% Uninstalled %s from %s and removed its data there.", rec.Name, world)
 		switch {
