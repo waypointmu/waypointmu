@@ -203,6 +203,7 @@ except for that option; the new code wraps them in JavaScript (below).
   bodies are converted in JS and sent as `bodyBase64`, with a default `Content-Type` unless the caller set
   one. **`Response`, `Request` and `Headers` do not exist here** (`wpmu.fetch` returns `{text, sha256,
   fromCache}` and `http.request` a plain object), so `Response.blob()/formData()` are not added.
+- **`fetch(url, init)`** (lazy global): a ~25-line alias over `wpmu.http.request`, so the `net:<host>` check, `maxSize` and the gate are exactly those of `http.request`; returns a minimal Response-like object built from the plain result (text body: binary responses are not byte-exact). `Headers`, `Request`, `Response` classes are not defined and `wpmu.fetch`/`http.request` keep their own shapes.
 - **`navigator`**: frozen `{userAgent, language, languages, onLine: true, hardwareConcurrency: 1, platform}`.
   `userAgent` is `WaypointMU/<version> (<front>)` (`gui`/`tui`), parts omitted when unknown. The facts are the
   player's own build, front end, OS family (`MacIntel`/`Win32`/`Linux`/'') and locale tag from `LC_ALL`/
