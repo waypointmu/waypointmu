@@ -3,6 +3,7 @@
 package wm
 
 import (
+	"encoding/json"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -78,5 +79,28 @@ func TestNamedLayoutLimits(t *testing.T) {
 		if CheckLayoutName(bad) == nil {
 			t.Errorf("name %q accepted", bad)
 		}
+	}
+}
+
+// A front's widget arrangement rides in its profile: a named layout saves and loads it.
+func TestNamedLayoutKeepsWidgets(t *testing.T) {
+	path := LayoutPath(t.TempDir(), "w")
+	now := time.Now()
+	mine := &Profile{Widgets: json.RawMessage(`{"v":1,"mode":"free"}`)}
+	if err := SaveProfile(path, "w", DefaultProfile, "gui", mine, nil, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := SaveNamedLayout(nil, path, "w", "combat", "", "gui", now); err != nil {
+		t.Fatal(err)
+	}
+	if err := SaveProfile(path, "w", DefaultProfile, "gui", &Profile{Widgets: json.RawMessage(`{"v":1}`)}, nil, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := LoadNamedLayout(nil, path, "w", "combat", "", "gui", now); err != nil {
+		t.Fatal(err)
+	}
+	var got map[string]any
+	if err := json.Unmarshal(LoadProfile(path, DefaultProfile, "gui").Clone().Widgets, &got); err != nil || got["mode"] != "free" {
+		t.Fatalf("widgets after load: %v %v", got, err)
 	}
 }
