@@ -13,7 +13,7 @@ import (
 // WS is a WebSocket transport: the telnet stream in binary frames, as the mudstandards.org
 // subprotocol defines (docs/design/15-web.md). It builds everywhere, so a desktop client can use
 // it against a game's web port too, and a browser build uses it instead of TCP or TLS. Dial is in
-// transport_ws_dial.go, and in transport_ws_js.go over the browser's own WebSocket.
+// transport_ws_dial.go; in a browser build it goes through the registered dialer (transport_ws_js.go).
 type WS struct {
 	URL          string   // ws://host:port/path or wss://...; empty means the host/port of Dial
 	Relay        bool     // append the target as ?host=&port=&tls=&device=: the endpoint is a relay that dials the game
