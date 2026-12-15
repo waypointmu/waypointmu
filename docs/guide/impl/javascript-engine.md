@@ -8,7 +8,7 @@ Contents: [architecture](#architecture) | [the engine seam](#the-engine-seam) | 
 [the host function bridge](#the-host-function-bridge) | [permission checks](#permission-checks) | [limits](#limits-and-the-watchdog) |
 [bytecode cache](#bytecode-cache) | [loading flow](#loading-flow) | [job and promise ordering](#job-and-promise-ordering) |
 [per-platform differences](#per-platform-differences) | [benchmarks](#benchmarks) | [running the tests](#running-the-tests) |
-[how the fork is consumed](#how-the-fork-is-consumed) | [recent and upcoming changes](#recentupcoming-changes)
+[how the fork is consumed](#how-the-fork-is-consumed) | [changes since this page was first written](#changes-since-this-page-was-first-written)
 
 ## Architecture
 
