@@ -121,10 +121,10 @@ Permissions are enforced in Go, not in the prelude. `Realm.contain(name, args)` 
 | `triggers.add` with `kind: "alias"`, `api.on("input")` | `input` |
 | `api.on("line"/"prompt")` | `lines` |
 | `api.send` | `send` |
-| `api.on("command")` | `ui:commands` or `input` |
+| `api.on("command")` | `input` (`ui:commands` for client-wide packages) |
 | `items.*` | `send`, `lines` and `input` |
 | `session.capture` | `send`, `lines` |
-| `session.disconnect`, `feed`, `setCharset`, `setGameType` | never for packages (`permission denied: not for packages`) |
+| `session.disconnect`, `feed`, `setCharset`, `setGameType` | never for packages (`permission denied: <pkg> may not call it, it is not for packages`) |
 | `fetch`, `http.request` | `net:<host>` through the permission manager (`r.check(perm.Net(host))`) |
 
 `wants(permission)` is the "asked at first use" variant: it asks the player at the first use of `input`; until a yes,
@@ -406,18 +406,10 @@ module cache); the engine's behaviour is upstream's.
 
 Source: `go.mod:7,40`, `update-qjs-fork.sh`, `plans/go-quickjs-fork.md`, `go-quickjs/FORK.md`.
 
-## Recent/upcoming changes
+## Changes since this page was first written
 
-- Package-host fixes in the main checkout (uncommitted when written): async rejection logging (this worktree already
-  logs an async handler's rejection via `cberr`, commit `7081876`), auto-disable state, and denial message texts. The
-  verification reports list what they address: an async command failure printed nothing in the terminal client; after
-  auto-disable `/package list` still said `running`; denial texts differ by call.
-- A standard-names layer (`self`, `DOMException`, `Event`/`EventTarget`, `AbortController`/`AbortSignal`, `crypto`,
-  `Blob`/`File`/`FormData`, `navigator`) in `waypointmu-stdapi`, commit `326ed4b` (adds `api_stdnames.go` and
-  `api_stdnames_prelude.go`, raises `core.APIVersion`).
-- Fork stage 3 (branches `waypoint-il`, `waypoint-pool`, `waypoint-stage3`): compiled-code serializer and cold-load
-  allocation reductions. Not consumed yet. The pinned fork commit has stage 2 (module cache, shape slabs, typed host
-  fast paths).
-- `lang/js/README.md` is partly out of date: its bytecode-cache paragraph describes the modernc engine (go-quickjs
-  has no bytecode), and its entry-module paragraph predates `reExportRoot`.
-- `ENGINE-DIFFERENCES.md` says "go-quickjs v0.48.0"; the module in use is the fork at the pseudo-version in `go.mod`.
+- Landed: async handler rejections are logged (`7081876`); a package switched off by breaches is marked `breached` and stays off until `/package -e` (`5aba978`); one denial text (`4fccb67`); commands need `input`, duplicate commands warn (`dcdeb08`); the standard-names layer (`326ed4b`, `d3d5ba2`; `api_stdnames.go`, `api_stdnames_prelude.go`, `core.APIVersion` 27); `headless.Options.StorageDir`.
+- The adapter precompiles each module under its final name, so the first load compiles once (`ac58796`; `engine_goqjs.go` `Compile`).
+- Fork stage 3 (branches `waypoint-il`, `waypoint-pool`, `waypoint-stage3` of the fork): the compiled-code serializer with a `CodeStore` hook and cold-load allocation reductions. Not consumed here: `go.mod` pins stage 2 (`5f5483909f44`) and the repository has no reference to `CodeStore`. A persistent code store for the core is reported to be in progress; not merged.
+- `lang/js/README.md` and `ENGINE-DIFFERENCES.md` were corrected (entry module via `reExportRoot`, no bytecode, fork pin).
+- The modernc engine is gone; figures against it above are historical.

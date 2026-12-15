@@ -107,12 +107,12 @@ api.on("command", "demo-hello", (rest) => { /* rest is what followed the name, "
 ```
 
 - The name matches `^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$`.
-- Needs the `ui:commands` or `input` permission.
+- Needs the `input` permission (a client-wide package may declare `ui:commands` instead).
 - It matches the **raw typed line**, with **no leading slash**: typing `demo-hello there` runs it; typing
   `/demo-hello there` did not in the terminal client (`% demo-hello: no such command or macro`) and whether other clients
   strip a `/` was not verified. The permission prompt says "add /demo-hello", which is misleading.
 - The command consumes the line: it is not sent to the game.
-- If two packages register the same command name, only one answers (observed with `demo-ok` in two demos).
+- If two packages register the same command name, only one answers (observed with `demo-ok` in two demos); the host now logs a warning naming both packages.
 
 **Line events**, for lines from the game:
 
@@ -250,16 +250,16 @@ permission throws a catchable `Error`.
 | `lines` | `api.on("line"/"prompt")`, line triggers |
 | `send` | `api.send`, `wpmu.items.*` (with `lines` and `input`) |
 | `input` | `api.on("input")`, alias triggers, `api.on("command")`, `wpmu.items.*` |
-| `ui:commands` | `api.on("command")` (global packages) |
+| `ui:commands` | `api.on("command")` (client-wide packages only; a world package declares `input`) |
 | `net:<host>` | `wpmu.fetch`, `wpmu.http.request` to that host |
 | `fs:read:<dir>`, `fs:write:<dir>` | Files in a folder the player picks |
 | `notify`, `media`, `process`, `ui:menu` | Notifications, sound, starting a process, menu items |
 
-Never available to packages: `wpmu.session.disconnect` (`permission denied: not for packages`). `wpmu.perm.has("net:host")`
+Never available to packages: `wpmu.session.disconnect` (`permission denied: <pkg> may not call it, it is not for packages`). `wpmu.perm.has("net:host")`
 answers whether you have a grant; `await wpmu.perm.request(cap, why)` asks the player.
 
-A denial reads, for example, `api.send: permission denied: demo/demo-permissions needs the "send" permission, which it
-does not have`, or `permission denied: net:example.org` for fetch.
+A denial has one wording for every call: `api.send: permission denied: demo/demo-permissions needs the "send" permission, which it
+does not have`, or `wpmu.fetch: permission denied: demo/demo-permissions needs the "net:example.org" permission, which it does not have`. A call needing several permissions lists all of them.
 
 Source: `gmcpkg-std/docs/02-declarations.md` (section 3 table), `lang/js/api_core.go` (`contain`),
 `demo-js-packages/packages/demo-permissions/README.md`.
@@ -306,8 +306,7 @@ An unsigned package installs only after developer mode is on.
 | Web client | Preferences, Scripting: Developer mode, then the Package Manager's "Install from URL or name" box with a **file path in the browser's file system** (upload the file with the File Manager first). An http URL is refused (`not an https address`). The package list in the manager was empty when verified, so there is no uninstall button |
 | Studio | Open the folder `packages/<name>` as a package source directly, run it in the Run panel |
 
-After a client restart the installed, enabled packages start again; a package disabled by breaches does not stay
-disabled across a restart (it runs again).
+After a client restart the installed, enabled packages start again. A package the runtime switched off after hard breaches shows state `breached` in `/package list`, stays off across restarts, and `/package -e <id>` runs it again.
 
 Source: `demo-js-packages/README.md`, `results/desktop-client.md`, `results/wpmu-terminal.md`, `results/web.md`.
 
@@ -339,10 +338,9 @@ Collected from the four verification reports.
 7. **Memory growth.** A package is limited to 64 MiB (`script_memory`); the failure is an out-of-memory error and a breach.
 8. **Assuming V8 error text.** Messages differ (`cannot read property "x" of null`); do not match on them.
 9. **Importing npm names or `node:` modules.** Only relative paths, `"cairn"`, declared libraries and linked packages.
-10. **Using browser globals.** `fetch`, `Headers`, `AbortController`, `crypto`, `self`, `navigator` and `Blob` are not
-    global in this commit (see the compatibility page); use `wpmu.fetch` and `wpmu.crypto.sha256`.
+10. **Expecting the whole browser.** `self`, `AbortController`, `EventTarget`, `crypto.getRandomValues`/`randomUUID`/`subtle.digest`, `Blob`, `FormData`, `navigator` and a minimal `fetch` exist; `window`, `document`, `WebSocket`, `Headers`, `Request`, `Response` and the rest of `crypto.subtle` do not (see the compatibility page).
 11. **Passing non-JSON values to host calls.** Functions are carried as callbacks, but other values travel as JSON.
-12. **`export default function start`.** Only the named `start` and `stop` exports are read.
+12. **`export default function start`.** Only the named `start` and `stop` exports are read (also through `export { init as start }`); a default export is not.
 13. **Expecting `setTimeout(fn, 0)` to be immediate.** The minimum is 10 ms.
 14. **A command defined in a trigger fires on lines you did not expect** because patterns are regular expressions: anchor
     them (`^...$`).
@@ -505,7 +503,7 @@ export function start(api) {
 }
 ```
 
-Observed (identical on desktop, terminal, Studio, web): the first call succeeds, `api.send` is `DENIED api.send:
+Observed with the earlier denial texts (identical on desktop, terminal, Studio, web; the texts below were unified afterwards, see above): the first call succeeds, `api.send` is `DENIED api.send:
 permission denied: demo/demo-permissions needs the "send" permission, which it does not have`, `api.on(input)` likewise
 for `input`, `session.disconnect` is `permission denied: not for packages`, `perm.has` is `false`, fetch is
 `permission denied: net:example.org`, and `wpmu.crypto.sha256("abc")` still answers `ba7816bf8f01cfea...`. A second
@@ -530,15 +528,8 @@ Observed: typing `demo-runaway` spins for about 5.0 s (5.01 s desktop, 5.07 s te
 `RUNAWAY` is interrupted at about 1.0 s. A third breach inside a minute logs `package disabled after 3 hard breaches
 within 1m0s`, after which `demo-ok` is no longer answered by the package. Do not run this in a world you care about.
 
-## Recent/upcoming changes
+## Changes since the demos were run
 
-- Package-host fixes landing in the main checkout while this was written: async rejection logging, the auto-disable state
-  (today `/package list` still said `running` after an auto-disable and `/package -e` said "active and running" without
-  reviving it; only `-d` then `-e` did), and the denial message texts (three styles today). Check against a current build.
-- A standard-names layer will add `self`, `DOMException`, `Event`/`EventTarget`, `AbortController`/`AbortSignal`,
-  `crypto.getRandomValues`/`randomUUID`/`subtle.digest`, `Blob`/`File`/`FormData` and `navigator` as globals. Mistake 10
-  above will be partly out of date.
-- The web client's package storage, `api.panel`, the Package Manager list and the Script Log were not working when the web
-  verification ran; a fix may have landed.
-- The leading-slash behaviour of package commands and the "add /demo-hello" wording in the permission prompt were open
-  findings.
+- The package-host fixes (async rejection logging, the `breached` state, unified denial texts, the `input` permission for commands, duplicate-command warning) and the standard-names layer have landed; the text above reflects them except for the quoted demo output, which was recorded earlier.
+- The web client's package storage, `api.panel`, the Package Manager list and the Script Log were not working when the web verification ran; not re-verified.
+- The leading-slash behaviour of package commands and the "add /demo-hello" wording in the permission prompt were open findings and are not re-checked here.
