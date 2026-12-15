@@ -41,7 +41,9 @@ type PackageInfo struct {
 	ClientWide  bool
 	Dir         string // its files: all api.read can name
 	// Allowed reports whether the player allows a permission ("send", "lines", "input",
-	// "ui:commands"); nil allows none.
+	// "ui:commands"); nil allows none. A world package cannot declare "ui:commands" (gmcpkg's
+	// rules.json makes it global_only): its commands (api.on("command")) run on "input", which
+	// is what it must declare; "ui:commands" is accepted for client-wide packages.
 	Allowed func(permission string) bool
 	// Ask puts a permission to the player at first use (mpkg.StdHost.Ask); nil asks nothing.
 	Ask func(permission string) bool
@@ -57,6 +59,7 @@ type PackageInfo struct {
 
 type stdState struct {
 	PackageInfo
+	cmds   []string          // the command names it registered (api.on("command", name))
 	life   []lifeListener    // lifecycle, connect and disconnect listeners
 	panels map[string]string // window id -> tree
 	panelN int
@@ -149,6 +152,17 @@ func (r *Realm) may(permission string) bool {
 // being asked now. Nothing is delivered before the yes.
 func (r *Realm) wants(permission string) bool {
 	return r.may(permission) || r.std.Ask != nil && r.std.Ask(permission)
+}
+
+// warnDuplicateCommand logs a warning when another running package of the world already
+// registered the command name. Who wins is unchanged (the first registered answers).
+func (r *Realm) warnDuplicateCommand(name string) {
+	for id, o := range r.rt.realms {
+		if o == r || o.std == nil || o.closed || o.off || !slices.Contains(o.std.cmds, name) {
+			continue
+		}
+		r.rt.rs.logf("warn", r.id, "command %q is already registered by package %s; %s registers it too (both are kept, only one answers)", name, id, r.id)
+	}
 }
 
 // listenerOf remembers which listener a callback belongs to, so an async failure of it is counted.
@@ -360,7 +374,7 @@ func (r *Realm) coreOn(a args) (any, error) {
 		}, trigger.Alias)
 	case "command":
 		if !r.may("ui:commands") && !r.may("input") && !r.wants("ui:commands") && !r.wants("input") {
-			return nil, r.refusal("ui:commands")
+			return nil, r.refusal("input") // what a world package can declare; ui:commands is for client-wide ones
 		}
 		name := a.str(1)
 		if !commandName.MatchString(name) {
@@ -370,6 +384,8 @@ func (r *Realm) coreOn(a args) (any, error) {
 		if err != nil {
 			return nil, err
 		}
+		r.warnDuplicateCommand(name)
+		r.std.cmds = append(r.std.cmds, name)
 		return r.corePattern("regex", "^"+regexp.QuoteMeta(name)+`(?:\s+(.*))?$`, func(h int, c *trigger.Context) {
 			if c.Input == nil || r.rt.rs.consumed == c || !r.may("ui:commands") && !r.may("input") {
 				return
