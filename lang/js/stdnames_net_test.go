@@ -135,3 +135,20 @@ const fd = new FormData(); fd.append("file", new Blob(["a,b"], { type: "text/csv
 aborted.then((n) => wpmu.events.raise("probe", seen.join(), u.length, root === globalThis, isBrowser, n, f.name, f.type, f.size));`,
 		"3", 36, true, false, "AbortError", "d.csv", "text/csv", 3)
 }
+
+func TestStdFetchAlias(t *testing.T) {
+	got := netRig(t, func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(`{"m":"` + r.Method + `","b":"` + string(b) + `"}`))
+	}, `export async function start() {
+  const r = await fetch("@URL@/x", { method: "POST", body: "hi", headers: { "X-A": "1" } });
+  const j = await r.json(); let again; try { await r.text(); } catch (e) { again = e.name; }
+  const r2 = await fetch("@URL@/y"); const b = await r2.blob(); const ab = await (await fetch("@URL@/y")).arrayBuffer();
+  wpmu.events.raise("probe", r.ok, r.status, r.headers.get("CONTENT-TYPE"), j.m, j.b, again, b.type, b.size > 0, ab.byteLength > 0, typeof Response, typeof Headers);
+}`)
+	want := "[true 200 application/json POST hi TypeError application/json true true undefined undefined]"
+	if fmt.Sprint(got) != want {
+		t.Fatalf("%v", got)
+	}
+}

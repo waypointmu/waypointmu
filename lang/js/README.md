@@ -43,6 +43,7 @@ deliberately **not** defined.
 | `Blob`, `File`, `FormData` | in-memory (16 MiB each, 32 MiB live per realm) | pure JS; files in/out: `new Blob([await wpmu.fs.read(p)])` | no `stream()`, no form-element constructor, no `Response`/`Request` exist |
 | `wpmu.http.request({body})` | also takes `URLSearchParams`, `FormData` (multipart), `Blob`, ArrayBuffer views | new option `bodyBase64` | |
 | `navigator` | `userAgent` `WaypointMU/<version> (<gui\|tui>)`, `language(s)`, `onLine`, `hardwareConcurrency` 1, `platform` | new host `wpmu.navigator.info()` | nothing else |
+| `fetch(url, init)` (lazy) | thin alias of `wpmu.http.request` returning a minimal Response-like object (`ok`, `status`, `headers.get/has/forEach`, `text/json/arrayBuffer/blob`, one read) | `wpmu.http.request` (so `net:<host>` applies) | text body only (binary is not byte-exact); no `Headers`/`Request`/`Response` classes, no `clone`, no streaming |
 | `reportError(e)` | `wpmu.log.error` | alias | |
 | `setTimeout/setInterval(fn, ms, ...args)` | extra arguments passed | wraps `wpmu.timer` | |
 | `console.debug/assert/count/countReset/time/timeEnd/timeLog/trace` | | `wpmu.log` via `console.info/error` | no `table`, `group` |

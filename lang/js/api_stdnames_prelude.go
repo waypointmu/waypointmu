@@ -424,6 +424,35 @@ const signalled = (orig, withBody) => (url, opts) => {
 if (wpmu.fetch) wpmu.fetch = signalled(wpmu.fetch, false);
 if (wpmu.http && wpmu.http.request) wpmu.http.request = signalled(wpmu.http.request, true);
 
+// fetch(url, init): a thin alias over wpmu.http.request, lazily built. The answer is a minimal
+// Response-like object (the body is the text the host returned, so binary bodies are not byte-exact).
+lazy("fetch", () => {
+  class Response {
+    #r; #used = false;
+    constructor(r) { this.#r = r; this.status = r.status; this.statusText = r.reason || ""; this.ok = !!r.ok; this.url = r.url || ""; this.redirected = false; this.type = "basic";
+      const h = r.headers || {}, low = {}; for (const k of Object.keys(h)) low[k.toLowerCase()] = h[k];
+      this.headers = Object.freeze({ get: (n) => { n = String(n).toLowerCase(); return Object.prototype.hasOwnProperty.call(low, n) ? low[n] : null; }, has: (n) => Object.prototype.hasOwnProperty.call(low, String(n).toLowerCase()), forEach: (cb) => { for (const k of Object.keys(h)) cb(h[k], k); }, entries: () => Object.keys(h).map((k) => [k, h[k]])[Symbol.iterator]() }); }
+    get bodyUsed() { return this.#used; }
+    #take() { if (this.#used) throw new TypeError("body already read"); this.#used = true; return this.#r.text || ""; }
+    text() { return new Promise((res) => res(this.#take())); }
+    json() { return new Promise((res) => res(JSON.parse(this.#take()))); }
+    arrayBuffer() { return new Promise((res) => res(utf8(this.#take()).buffer)); }
+    blob() { return new Promise((res) => { const t = this.headers.get("content-type"); res(new G.Blob([this.#take()], { type: t || "" })); }); }
+    clone() { throw new TypeError("Response.clone is not supported"); }
+  }
+  return function fetch(input, init) {
+    return new Promise((resolve, reject) => {
+      const i = init == null ? {} : init, o = {};
+      if (i.method !== undefined) o.method = String(i.method);
+      if (i.headers !== undefined) { const h = {}; if (typeof i.headers.forEach === "function" && !Array.isArray(i.headers)) i.headers.forEach((v, k) => { h[k] = String(v); }); else if (Array.isArray(i.headers)) for (const p of i.headers) h[p[0]] = String(p[1]); else for (const k of Object.keys(i.headers)) h[k] = String(i.headers[k]); o.headers = h; }
+      if (i.body !== undefined && i.body !== null) o.body = i.body;
+      if (i.signal !== undefined) o.signal = i.signal;
+      const url = typeof input === "string" ? input : (input && typeof input.href === "string" ? input.href : String(input));
+      wpmu.http.request(url, o).then((r) => resolve(new Response(r)), reject);
+    });
+  };
+});
+
 // navigator
 lazy("navigator", () => {
   const i = wpmu.navigator.info() || {};
