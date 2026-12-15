@@ -843,6 +843,14 @@
   "description": "Removes a menu item.",
   "permission": "not verified"
  },
+ "ui.menu.section.remove": {
+  "description": "Removes one of this package's brand-menu sections; returns whether it existed.",
+  "permission": "ui:client"
+ },
+ "ui.menu.section.set": {
+  "description": "Sets (replaces) a section of the desktop's brand menu: {id, title, items:[{id,label,checked?,hint?,run}], footer:[{id,label,run}]}; up to 24 items, 8 footer entries, 4 sections per package. Items come first, then a separator, then the footer. Client-level extensions only.",
+  "permission": "ui:client"
+ },
  "ui.menu.update": {
   "description": "Changes a menu item.",
   "permission": "not verified"

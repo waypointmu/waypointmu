@@ -2,7 +2,7 @@
 
 # wpmu API reference (generated)
 
-API version: 30. 220 entries.
+API version: 31. 222 entries.
 
 Kinds: `sync` returns its result directly, `async` returns a Promise (JavaScript) or yields (other languages), `stub` exists but throws `wpmu.<name> is not implemented yet`.
 
@@ -225,6 +225,8 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.ui.menu.add` | `spec` | ui:menu for world menus, ui:client for app menus | Adds a menu item. |
 | sync | `wpmu.ui.menu.list` |  | not verified | Lists this package's menu items. |
 | sync | `wpmu.ui.menu.remove` | `id` | not verified | Removes a menu item. |
+| sync | `wpmu.ui.menu.section.remove` | `id` | ui:client | Removes one of this package's brand-menu sections; returns whether it existed. |
+| sync | `wpmu.ui.menu.section.set` | `spec` | ui:client | Sets (replaces) a section of the desktop's brand menu: {id, title, items:[{id,label,checked?,hint?,run}], footer:[{id,label,run}]}; up to 24 items, 8 footer entries, 4 sections per package. Items come first, then a separator, then the footer. Client-level extensions only. |
 | sync | `wpmu.ui.menu.update` | `id, patch` | not verified | Changes a menu item. |
 | stub | `wpmu.ui.notice` |  | n/a | Stub: not implemented. |
 | sync | `wpmu.ui.panels` |  | none (needs window manager) | Lists the panels of the world. |
