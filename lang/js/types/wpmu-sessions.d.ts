@@ -84,3 +84,11 @@ export namespace worlds {
     function unregister(id: string): void;
   }
 }
+
+/** wpmu.world.gplus: what GMCP+ presents in a world now (lang/js api_worldgplus.go). A world package
+ * calls it with no argument; a client-level extension names the world and needs ui:worlds. */
+export namespace world {
+  type Role = "vitals" | "room" | "map" | "inventory" | "chat" | "group" | "status" | "other";
+  interface GPlus { active: boolean; layout: string | null; views: { id: string; role: Role }[] }
+  function gplus(world?: string): GPlus;
+}

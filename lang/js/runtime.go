@@ -123,6 +123,9 @@ type Options struct {
 	// OnMenuSections is called when a client-level extension changed its brand-menu sections
 	// (wpmu.ui.menu.section); the host then reads Runtimes.MenuSections.
 	OnMenuSections func()
+	// GPlus is what GMCP+ presents in a world now (wpmu.world.gplus; gplus.Summary as JSON); nil =
+	// not available in this client.
+	GPlus func(world string) any
 	// SharedDir is <data folder>/objedit, what wpmu.fs reaches as ~/.wpmu/objedit for the client's
 	// own client-level extensions (api_fsshared.go); "": no such folder.
 	SharedDir string

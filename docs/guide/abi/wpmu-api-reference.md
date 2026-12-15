@@ -2,7 +2,7 @@
 
 # wpmu API reference (generated)
 
-API version: 31. 222 entries.
+API version: 32. 223 entries.
 
 Kinds: `sync` returns its result directly, `async` returns a Promise (JavaScript) or yields (other languages), `stub` exists but throws `wpmu.<name> is not implemented yet`.
 
@@ -230,6 +230,7 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.ui.menu.update` | `id, patch` | not verified | Changes a menu item. |
 | stub | `wpmu.ui.notice` |  | n/a | Stub: not implemented. |
 | sync | `wpmu.ui.panels` |  | none (needs window manager) | Lists the panels of the world. |
+| sync | `wpmu.world.gplus` | `world` | none for a package's own world; ui:worlds for a client-level extension naming a world | Returns what GMCP+ presents in a world now: {active, layout (the assigned look's id or null), views: [{id, role}]}. A world package asks about its own world; a client-level extension names the world. gplus.changed fires when it changes. |
 | sync | `wpmu.worlds.fields.register` | `spec` | ui:worlds (official client-level extensions only) | Adds a field {id, label, type: select\|text\|toggle, options (a list of strings or {value, label}, or a function returning one, asked each time the dialog opens), help} to the world connection dialog's Extensions group. The value is kept with the world record under ext.<package id>.<id>. At most 16 fields per package; withdrawn when the package unloads. |
 | sync | `wpmu.worlds.fields.unregister` | `id` | ui:worlds (official client-level extensions only) | Withdraws a field this package registered. |
 | sync | `wpmu.worlds.get` | `name` | ui:worlds (official client-level extensions only) | Returns one world {name, id, group, connected} by name (any case), or null. |

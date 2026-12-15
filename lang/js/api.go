@@ -552,7 +552,8 @@ func init() {
 			return nil, g.RemoveSupportsAs(r.session(), "js:"+r.id, a.str(0))
 		},
 		"events.on": func(r *Realm, a args) (any, error) {
-			if strings.HasPrefix(a.str(0), "world.") { // world.opened, world.connected: api_worlds.go
+			// events that name the player's worlds: for a client-level extension they need ui:worlds
+			if n := a.str(0); strings.HasPrefix(n, "world.") || r.clientLevel() && (n == "layout.changed" || n == "gplus.changed") {
 				if _, err := r.needWorldsPerm(); err != nil {
 					return nil, err
 				}
