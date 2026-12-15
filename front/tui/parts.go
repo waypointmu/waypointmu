@@ -172,7 +172,11 @@ func (c *composer) bar(x, y, w int, frac float64, role string, muted bool) {
 		case eighths >= (i+1)*8:
 			c.b.Set(x+i, y, '█', fillSt)
 		case eighths > i*8:
-			c.b.Set(x+i, y, []rune("▏▎▍▌▋▊▉")[eighths-i*8-1], fillSt)
+			edge := fillSt
+			if fillSt.HasFG {
+				edge.BG, edge.HasBG = blendRGB(fillSt.FG, bg, 0.14), true // the track shows in the rest of the cell
+			}
+			c.b.Set(x+i, y, []rune("▏▎▍▌▋▊▉")[eighths-i*8-1], edge)
 		default:
 			c.b.Set(x+i, y, '░', track)
 		}
