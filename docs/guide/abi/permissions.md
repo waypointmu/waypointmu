@@ -33,7 +33,7 @@ Wording is the sentence the prompt shows, followed by the string in brackets (`p
 | `store` | world | own key/value, db, files | keep its own data |
 | `media` | world | sounds and music | play sounds and music |
 | `fetch:game-packs` | world | download the game's packs | download the game's packs |
-| `ui:commands`, `ui:menu` | world | add commands and menu items (one answer covers both) | add commands and menu items |
+| `ui:commands`, `ui:menu` | world | add commands and menu items (one answer covers both); a world package's typed commands (`api.on("command")`) are checked as `input`, not `ui:commands` | add commands and menu items |
 | `ui:focus` | world | take keyboard focus for a panel | take the keyboard focus for its panels |
 | `ui:workspace` | world | take over the window | take over the whole window with a workspace |
 | `ui:screen` | world | show a sandboxed web screen (official or developer-linked only) | show its own screen (a web page without network access) inside the app |
@@ -88,7 +88,7 @@ Per function: the Permission column of `wpmu-api-reference.md`. Cross-cutting ru
 - every `input.*` needs `input` (the first use puts the question; the call fails until the player says yes).
 - every `items.*` needs `send`, `lines` and `input`.
 - `session.capture` needs `send` and `lines`.
-- `session.disconnect`, `session.feed`, `session.setCharset`, `session.setGameType` fail with `permission denied: not for packages`.
+- `session.disconnect`, `session.feed`, `session.setCharset`, `session.setGameType` fail with `permission denied: <pkg> may not call it, it is not for packages`.
 - `wpmu.tf.eval` works only for the player's own scripts.
 - `clipboard.set` is refused for world and game packages.
 
@@ -104,10 +104,9 @@ Per function: the Permission column of `wpmu-api-reference.md`. Cross-cutting ru
 
 | Message | Where |
 |---|---|
-| `permission denied: <capability>` | `Realm.check`, Check returned deny |
-| `permission denied: <capability> needs a grant (wpmu.perm.request)` | `Realm.check`, Check returned ask |
-| `permission denied: <pkg> needs the "<permission>" permission, which it does not have` | `Realm.refusal` (standard packages) |
-| `permission denied: not for packages` | `Realm.contain` |
+| `wpmu.<fn>: permission denied: <pkg> needs the "<capability>" permission, which it does not have` | `Realm.check`, Check returned deny (capability such as `net:<host>`); `Realm.refusal` for the standard's short permissions; several missing ones are listed (`items.*` needs `send`, `lines` and `input`) |
+| `wpmu.<fn>: permission denied: <pkg> needs the "<capability>" permission, which it does not have yet (ask with wpmu.perm.request)` | `Realm.check`, Check returned ask |
+| `wpmu.<fn>: permission denied: <pkg> may not call it, it is not for packages` | `Realm.contain` (`session.disconnect`, `feed`, `setCharset`, `setGameType`) |
 | `permission denied: tf.eval is only for the player's own scripts` | `api.go` |
 | `permission denied: a game's package may not write to the clipboard without your consent` | `api_ui.go` |
 | `permission denied: wpmu.exec is only for the client's own client-level extensions` | `api_exec.go` |
@@ -119,7 +118,7 @@ Per function: the Permission column of `wpmu-api-reference.md`. Cross-cutting ru
 | `permission denied: that file was not picked in a file panel by this extension` | `api_dialog.go` |
 | `a world package cannot reach the whole client; ask its author for an extension` | install refusal, `perm.ErrWorldClientReach` |
 
-## Recent / upcoming changes
+## Changes since this page was first written
 
-- Branch `web-std-apis` adds no new capability strings known to this page. Not verified.
-- Package-host fixes in the main checkout may change the denial wording; re-check `Realm.check` after merge.
+- The standard-names layer adds no capability strings; `fetch` and `http.request` keep `net:<host>`, and `crypto`, `navigator` and `Blob` need nothing.
+- Denial wording is unified (table above). Commands need `input` (an earlier text of this page, which implied `ui:commands`, was wrong for world packages).

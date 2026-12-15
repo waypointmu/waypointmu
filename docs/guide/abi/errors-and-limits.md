@@ -54,7 +54,8 @@ See the denial table in `permissions.md`. Cause is always that the capability wa
 | `encoding "<e>" is not supported (utf-8, utf-8-bom, latin1)` | `wpmu.dialog` |
 | `http.request: opts: <err>` | bad options |
 
-## Recent / upcoming changes
+## After a breach: the package state
 
-- Messages may change with the package-host fixes in the main checkout. Re-run the greps (`grep -n "errors.New\|Errorf" lang/js/*.go`) after merge.
-- Not verified: wording of the script_max_waits errors, KV and database quotas.
+When the runtime switches a package off after `script_breach_max` hard breaches, it tells the package manager (`StdHost.Breached`); the activation gets reason `limits`, `/package list` shows state `breached` ("switched off after script limit breaches (/package -e <id> runs it again)"), the state is stored and survives a restart of the client, and `/package -e <id>` runs the package again and clears the mark. A client-wide package has no world to be switched off in, so it is not marked. Source: `pkg/mpkg/std.go` (`stdOffForLimits`), `std_ops.go`, `std_run.go`; test `TestStdBreachedStaysOffUntilEnabled`.
+
+Messages of the script_max_waits limits and the KV and database quotas were not verified.
