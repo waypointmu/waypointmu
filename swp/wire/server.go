@@ -489,6 +489,9 @@ func (c *client) writeLoop() {
 			return
 		case <-c.wake:
 		case b := <-c.out:
+			if c.staleFrame(b) {
+				continue
+			}
 			if !write(b) {
 				return
 			}

@@ -3,6 +3,8 @@
 
 package wire
 
+import "bytes"
+
 // Resync instead of drop (docs/design/05-forwarding.md, "How a slow head is handled"). A plain SWP
 // peer whose outbound queue fills is dropped, as always. A peer whose backend armed resync (an
 // ext.head peer: it understands head.resync) is instead made whole again:
@@ -14,6 +16,12 @@ package wire
 //  3. The peer answers (head.resynced); the backend detaches it from its sessions, calls
 //     EndResync, and the peer re-attaches each session from the last seq it holds: the replay
 //     comes from the ring with the usual attach seam.
+
+// A fourth rule keeps the frames the peer does see a prefix of what was sent: startResyncLocked
+// empties the queue while the writer goroutine may be taking frames out of it too, so the writer
+// could write a frame the drain skipped, after frames the drain threw away. The peer would then
+// hold a line past a hole, and re-attaching from it would never replay the hole. The writer asks
+// staleFrame for every frame it takes out of the queue and discards what it says is stale.
 
 // Resyncable is implemented by the server's peers.
 type Resyncable interface {
@@ -41,6 +49,15 @@ func (c *client) EndResync() {
 	c.rmu.Lock()
 	c.resyncing = false
 	c.rmu.Unlock()
+}
+
+// staleFrame reports whether b, just taken out of the queue by the writer, must not be written:
+// the peer is resyncing and b is not the resync frame, so b was queued before the overflow and
+// either the drain has thrown away the frames ahead of it or is about to.
+func (c *client) staleFrame(b []byte) bool {
+	c.rmu.Lock()
+	defer c.rmu.Unlock()
+	return c.resyncing && !bytes.Equal(b, c.resyncFrame)
 }
 
 // startResyncLocked handles a full queue for an armed peer. c.rmu held.

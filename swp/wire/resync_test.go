@@ -78,3 +78,28 @@ func TestOverflowDropsPlainPeer(t *testing.T) {
 		t.Fatal("plain peer not dropped")
 	}
 }
+
+// The writer takes frames out of the queue while an overflow drains it; a frame it took after the
+// drain began must not be written (the frames before it were thrown away: the peer would hold a
+// line past a hole), but the resync frame, and everything after EndResync, must.
+func TestWriterDiscardsFramesTakenDuringResync(t *testing.T) {
+	c := resyncClient(3)
+	c.ArmResync([]byte("R"))
+	if c.staleFrame([]byte("a")) {
+		t.Fatal("a frame was stale before any overflow")
+	}
+	for _, f := range []string{"a", "b", "c"} {
+		c.SendRaw([]byte(f))
+	}
+	c.SendRaw([]byte("d")) // overflow: resyncing
+	if !c.staleFrame([]byte("b")) {
+		t.Fatal("a frame queued before the overflow was not stale during the resync")
+	}
+	if c.staleFrame([]byte("R")) {
+		t.Fatal("the resync frame was stale")
+	}
+	c.EndResync()
+	if c.staleFrame([]byte("b")) {
+		t.Fatal("a frame was stale after EndResync")
+	}
+}
