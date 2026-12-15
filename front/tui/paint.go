@@ -100,6 +100,7 @@ type composer struct {
 	targets []Target
 	reader  bool
 	noArt   bool // no character art here (Scene.NoArt)
+	mapT    *MapTier
 	pictures func(name string) ([]byte, error)
 }
 
@@ -107,7 +108,7 @@ type composer struct {
 // order (the keyboard order).
 func Compose(sc Scene) (*Buffer, []Target) {
 	w, h := int(sc.Head.W), int(sc.Head.H)
-	c := &composer{b: NewBuffer(w, h), p: newPalette(sc.Theme, sc.State), noArt: sc.NoArt, pictures: sc.Pictures}
+	c := &composer{b: NewBuffer(w, h), p: newPalette(sc.Theme, sc.State), noArt: sc.NoArt, mapT: sc.Map, pictures: sc.Pictures}
 	if c.p.lcars {
 		c.b.Fill(Rect{0, 0, w, h}, ' ', c.p.withBG(Style{}))
 	}
@@ -713,6 +714,9 @@ func (c *composer) paint(win string, n *ui.Node, r Rect) string {
 		return str(n, "alt")
 	case "mapview":
 		s := str(n, "alt")
+		if c.paintMap(n, r) {
+			return s
+		}
 		if s == "" {
 			s = "map: shown in a graphical client"
 		}

@@ -61,6 +61,8 @@ func (r *Renderer) redraw() error {
 	}
 	sc := r.scene
 	sc.NoArt = !r.caps.UTF8 || r.caps.Depth < display.Depth256
+	tier := MapTierFor(r.caps)
+	sc.Map = &tier
 	buf, targets := Compose(sc)
 	r.nav.setTargets(targets, r.scene.Arrange.Focus)
 	r.nav.decorate(buf)
@@ -149,7 +151,10 @@ func (r *Renderer) sgr(c Cell) string {
 			}
 		default:
 			var fi, bi uint8
-			if c.HasFG && c.HasBG {
+			if c.HasFG && c.HasBG && c.R == '▀' {
+				// two pixels, not ink on paper: each to its nearest colour, no contrast wanted
+				fi, bi = r.q.Index(c.FG, depth), r.q.Index(c.BG, depth)
+			} else if c.HasFG && c.HasBG {
 				fi, bi = r.q.Pair(c.FG, c.BG, c.FG, depth)
 			} else if c.HasFG {
 				fi = r.q.Index(c.FG, depth)
