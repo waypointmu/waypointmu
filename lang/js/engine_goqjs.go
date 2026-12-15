@@ -7,8 +7,10 @@ package js
 import (
 	"context"
 	"errors"
+	"runtime"
 	"strings"
 	"sync"
+	"time"
 
 	quickjs "github.com/go-quickjs/go-quickjs"
 )
@@ -59,6 +61,59 @@ type gqVM struct {
 	cancel context.CancelFunc // the running operation's, nil when idle
 	depth  int
 	cur    context.Context
+
+	// The hard deadline of the current call, polled by the engine itself (SetDeadline).
+	dl    time.Time
+	dlNow func() time.Time
+	dlHit bool
+}
+
+// pollDeadline says operations under a deadline get a polling context (no timer goroutine, which
+// cannot run while a script spins on single-threaded js/wasm). Native builds keep the watchdog's
+// timer goroutine, which also covers a script blocked in a host function.
+var pollDeadline = runtime.GOOS == "js"
+
+// pollCtx is a cancelable context that notices its deadline by reading the clock whenever the
+// engine asks Done, and then closes itself.
+type pollCtx struct {
+	context.Context
+	cancel context.CancelFunc
+	vm     *gqVM
+	dl     time.Time
+	now    func() time.Time
+}
+
+func (c *pollCtx) Done() <-chan struct{} {
+	if !c.now().Before(c.dl) {
+		c.vm.mu.Lock()
+		if c.Context.Err() == nil {
+			c.vm.dlHit = true
+		}
+		c.vm.mu.Unlock()
+		c.cancel()
+	}
+	return c.Context.Done()
+}
+
+func (c *pollCtx) Err() error {
+	c.Done()
+	return c.Context.Err()
+}
+
+// SetDeadline implements deadlineVM.
+func (v *gqVM) SetDeadline(dl time.Time, now func() time.Time) {
+	v.mu.Lock()
+	v.dl, v.dlNow, v.dlHit = dl, now, false
+	v.mu.Unlock()
+}
+
+// EndDeadline implements deadlineVM.
+func (v *gqVM) EndDeadline() bool {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	hit := v.dlHit
+	v.dl, v.dlNow, v.dlHit = time.Time{}, nil, false
+	return hit
 }
 
 func (v *gqVM) SetMemoryLimit(n int64) {
@@ -129,6 +184,10 @@ func (v *gqVM) begin() (context.Context, func()) {
 	ctx, cancel := context.WithCancel(context.Background())
 	v.cancel = cancel
 	v.cur = ctx
+	if pollDeadline && v.dlNow != nil {
+		ctx = &pollCtx{Context: ctx, cancel: cancel, vm: v, dl: v.dl, now: v.dlNow}
+		v.cur = ctx
+	}
 	return ctx, func() {
 		v.mu.Lock()
 		v.depth--

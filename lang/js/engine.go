@@ -5,6 +5,7 @@ package js
 import (
 	"errors"
 	"runtime/debug"
+	"time"
 )
 
 // ErrUnavailable is returned by every entry point of a wpmu_nojs build.
@@ -35,6 +36,17 @@ type vm interface {
 	// Loader sets how module specifiers resolve and load (imports inside a package).
 	Loader(normalize func(base, name string) (string, error), load func(name string) (string, error))
 	Close() error
+}
+
+// deadlineVM is optionally implemented by a vm that can stop a runaway call by itself, without the
+// watchdog's timer goroutine (single-threaded js/wasm has none that can run while a script spins).
+// The runtime tells it the hard deadline of the call it is about to make and asks afterwards
+// whether the engine stopped the call at that deadline. Other vms need not implement it.
+type deadlineVM interface {
+	// SetDeadline arms dl for the operations of the current call; now reads the clock.
+	SetDeadline(dl time.Time, now func() time.Time)
+	// EndDeadline disarms it and reports whether the engine stopped an operation at the deadline.
+	EndDeadline() (hit bool)
 }
 
 // engine creates vms and names the exact engine build for the bytecode cache.

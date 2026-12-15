@@ -411,3 +411,67 @@ func TestTFEval(t *testing.T) {
 		t.Fatal("a world package ran TF")
 	}
 }
+
+// noTimerClock is a clock whose AfterFunc timers never fire: single-threaded js/wasm, where the
+// watchdog's timer goroutine cannot run while a script spins.
+type noTimerClock struct{ core.Clock }
+
+type deadTimer struct{}
+
+func (deadTimer) Stop() bool                                    { return true }
+func (deadTimer) C() <-chan time.Time                           { return nil }
+func (noTimerClock) AfterFunc(time.Duration, func()) core.Timer { return deadTimer{} }
+
+func TestPolledDeadlineStopsRunawayWithoutTimers(t *testing.T) {
+	old := pollDeadline
+	pollDeadline = true
+	defer func() { pollDeadline = old }()
+	g := newRig(t, func(o *Options) {
+		o.Limits = func(string) core.ScriptLimits {
+			return core.ScriptLimits{Deadline: core.Duration(100 * time.Millisecond), BreachMax: 3}
+		}
+	})
+	g.loop.Close()
+	g.loop = core.NewLoop(core.LoopOptions{Clock: noTimerClock{core.RealClock{}}, Workers: core.InlineWorkers})
+	g.rs.o.Loop = g.loop
+	r := g.mustLoad("w", "spin", `export function start() {} globalThis.spin = () => { for (;;) {} };`)
+	for i := 0; i < 3; i++ {
+		t0 := time.Now()
+		err := r.call(callHandler, "spin", func() error { _, err := r.vm.Call("spin"); return err })
+		if !errors.Is(err, ErrInterrupted) {
+			t.Fatalf("call %d: %v, want ErrInterrupted", i, err)
+		}
+		if d := time.Since(t0); d < 90*time.Millisecond || d > 2*time.Second {
+			t.Fatalf("call %d stopped after %v, want about 100ms", i, d)
+		}
+	}
+	if !r.Disabled() {
+		t.Fatal("three polled hard breaches did not disable the package")
+	}
+}
+
+func TestGqVMDeadlineHookFakeClock(t *testing.T) {
+	old := pollDeadline
+	pollDeadline = true
+	defer func() { pollDeadline = old }()
+	v, err := gqEngine{}.newVM()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer v.Close()
+	now := time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC)
+	dv := v.(deadlineVM)
+	dv.SetDeadline(now.Add(time.Second), func() time.Time { now = now.Add(time.Millisecond); return now })
+	if err := v.Eval(`globalThis.f = () => { for (;;) {} }`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := v.Call("f"); err == nil {
+		t.Fatal("runaway was not stopped")
+	}
+	if !dv.EndDeadline() {
+		t.Fatal("deadline hit not reported")
+	}
+	if dv.EndDeadline() {
+		t.Fatal("hit reported twice")
+	}
+}

@@ -790,9 +790,17 @@ func (r *Realm) call(kind callKind, name string, fn func() error) error {
 		}
 	}
 	c := rs.o.Loop.Watchdog().BeginIn(debug.ContextID(r.rt.world), "js:"+r.id+": "+name, lim, r.vm.Interrupt, nil)
+	dvm, _ := r.vm.(deadlineVM)
+	if dvm != nil && lim.Hard > 0 {
+		clk := rs.o.Loop.Clock()
+		dvm.SetDeadline(clk.Now().Add(lim.Hard), clk.Now)
+	}
 	err := fn()
 	if err == nil {
 		err = r.vm.Jobs()
+	}
+	if dvm != nil && dvm.EndDeadline() {
+		c.MarkHard() // the engine stopped it at the deadline: the same as the timer's interrupt
 	}
 	interrupted := c.End()
 	r.depth--

@@ -121,6 +121,23 @@ func (c *Call) End() (interrupted bool) {
 	return c.hard.Load()
 }
 
+// MarkHard records that the call ran over its hard limit and was stopped by the engine itself, not by
+// the timer: on single-threaded js/wasm the timer goroutine cannot run while a script spins, so the
+// engine polls the deadline and the runtime tells the watchdog afterwards. From here End reports the
+// call as interrupted, as if the timer had fired. It reports whether this call newly became one.
+func (c *Call) MarkHard() bool {
+	if c == nil {
+		return false
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.ended || !c.hard.CompareAndSwap(false, true) {
+		return false
+	}
+	c.w.log.Warn("script call interrupted at its hard limit", "call", c.name)
+	return true
+}
+
 // Stop interrupts the call now, as a hard overrun would ("Stop this script", 24 section 3.7). It is
 // safe from any goroutine and reports whether the call was still running and could be
 // interrupted. Stopped then reports true, so the runtime can name the cause.
