@@ -2,7 +2,7 @@
 
 # wpmu API reference (generated)
 
-API version: 36. 232 entries.
+API version: 37. 232 entries.
 
 Kinds: `sync` returns its result directly, `async` returns a Promise (JavaScript) or yields (other languages), `stub` exists but throws `wpmu.<name> is not implemented yet`.
 
