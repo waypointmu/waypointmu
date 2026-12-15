@@ -143,6 +143,10 @@
   "description": "Removes this package's Core.Supports entry.",
   "permission": "none"
  },
+ "echo": {
+  "description": "Shows a line in the world's output, on this computer only: nothing is sent to the game.",
+  "permission": "none"
+ },
  "msdp.get": {
   "description": "Returns the latest value of an MSDP variable the game reported, or with no name an object of all of them.",
   "permission": "gmcp:MSDP"

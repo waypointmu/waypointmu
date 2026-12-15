@@ -91,6 +91,8 @@ type Options struct {
 	Storage func(p perm.Principal) (Storage, error)
 	Fetch   func(p perm.Principal) *fetch.Client
 	Log     func(level, pkg, text string)
+	// Echo shows a line in a world's output, on this computer only (wpmu.echo). Nil: no console.
+	Echo func(world, text string)
 	// TF runs one line of TinyFugue in a world (wpmu.tf.eval); nil when the host has no TF.
 	TF func(world, code string) error
 	// Sessions reaches the world's game session (wpmu.session.*); nil = those calls fail with "no session".

@@ -2,7 +2,7 @@
 
 # wpmu API reference (generated)
 
-API version: 35. 231 entries.
+API version: 36. 232 entries.
 
 Kinds: `sync` returns its result directly, `async` returns a Promise (JavaScript) or yields (other languages), `stub` exists but throws `wpmu.<name> is not implemented yet`.
 
@@ -29,6 +29,7 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | async | `wpmu.dialog.saveFile` | `opts` | dialog:files | Shows the native save panel and returns the chosen path. |
 | async | `wpmu.dialog.writeFile` | `path, text, opts` | dialog:files | Writes a file at a path the player chose in a save panel. |
 | sync | `wpmu.display` |  | none | Returns the display capabilities of the world's front end. |
+| sync | `wpmu.echo` | `text` | none | Shows a line in the world's output, on this computer only: nothing is sent to the game. |
 | sync | `wpmu.encoding.base64ToText` | `b64` | none | Decodes a base64 string to UTF-8 text. |
 | sync | `wpmu.events.off` | `handle` | none | Removes an event listener by handle. |
 | sync | `wpmu.events.on` | `name, fn` | none | Listens to an engine or custom event by name; returns a handle. |

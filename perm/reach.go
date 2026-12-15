@@ -205,6 +205,8 @@ func Wording(c Capability) string {
 		return "move this world's connection to " + strings.TrimPrefix(s, "session:connect:")
 	case strings.HasPrefix(s, "gmcp:"):
 		return "use the game's " + strings.TrimPrefix(s, "gmcp:") + " data"
+	case strings.HasPrefix(s, "command:"):
+		return "answer the command /" + strings.TrimPrefix(s, "command:") + " when you type it"
 	case strings.HasPrefix(s, "call:"):
 		return "call " + strings.TrimPrefix(s, "call:") + " in another package"
 	}

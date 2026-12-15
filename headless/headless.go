@@ -247,6 +247,7 @@ func New(o Options) (*Host, error) {
 		jsStorage = h.pkgStore.get
 	}
 	h.js, h.jsErr = js.New(js.Options{Storage: jsStorage, Loop: h.loop, Src: srcHost, Triggers: h.reg, GMCP: h.gm, UI: h.trees, Front: "gui",
+		Echo:    func(_, text string) { h.report(ReportEcho, h.acting, "", text) },
 		Perm:    perm.NewManager(perm.Options{Records: records{h}}),
 		Display: func(string) display.Caps { return h.caps },
 		WM:      func(string) *wm.WM { return h.wm },

@@ -434,6 +434,9 @@ func (r *Runtime) coreAPI(so *scriptEnv, sp *stdPkg) *glua.LTable {
 				return 1
 			}))
 		case "command":
+			if word, ok := strings.CutPrefix(L.CheckString(at+1), "/"); ok {
+				return handle(L, r.coreSlashCommand(so, word, L.CheckFunction(at+2)))
+			}
 			if !r.may(so, "ui:commands") && !r.may(so, "input") && !r.wants(so, "ui:commands") && !r.wants(so, "input") {
 				L.RaiseError("api.on command: %s", r.refusal(so, "input").Error())
 			}
@@ -586,6 +589,44 @@ func (r *Runtime) stdSend(so *scriptEnv, text string) error {
 		return err
 	}
 	return r.host.Send(world, text)
+}
+
+// coreSlashCommand is api.on("command", "/name", fn): a command of the package's own, which it
+// declares as waypointmu-engine/command:<name>. It hears the lines that start with /name and nothing else.
+func (r *Runtime) coreSlashCommand(so *scriptEnv, word string, f *glua.LFunction) int {
+	if !commandName.MatchString(word) {
+		r.L.RaiseError("api.on command: a command is / and a short word")
+	}
+	word = strings.ToLower(word)
+	p := "waypointmu-engine/command:" + word
+	if !r.may(so, p) {
+		r.L.RaiseError("api.on command: %s", r.refusal(so, p).Error())
+	}
+	name := "/" + word
+	re, err := r.compilePattern("^"+regexp.QuoteMeta(name)+`(?:\s+(.*))?$`, true, false)
+	if err != nil {
+		r.L.RaiseError("api.on command: %s", err.Error())
+	}
+	return r.coreRule(so, &rule{kind: kAlias, re: re, slash: name, needs: []string{p}}, f, func(L *glua.LState) []glua.LValue {
+		rest := glua.LValue(glua.LString(""))
+		if m, ok := L.Get(1).(*glua.LTable); ok {
+			if v := m.RawGetInt(1); v != glua.LNil {
+				rest = v
+			}
+		}
+		return []glua.LValue{rest}
+	}, nil)
+}
+
+// HasCommand reports whether a loaded package answers the slash command /word.
+func (r *Runtime) HasCommand(word string) bool {
+	name := "/" + strings.ToLower(word)
+	for _, ru := range r.rules {
+		if ru.slash == name && !ru.removed {
+			return true
+		}
+	}
+	return false
 }
 
 // coreRule registers a core API listener as a rule of the runtime: args reads the function's

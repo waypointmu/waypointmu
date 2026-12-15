@@ -294,7 +294,8 @@ func (m *Manager) stdConsentText(q Request, plan stdPlan, main gmcpkg.Change, fr
 // The rest are asked for at first use. gmcp:supports is among them: a widget asks the game for its
 // data as it starts, before there is anything the player could be asked about.
 func stdInstallGrants(name string) bool {
-	return name == "send" || name == "lines" || name == gmcpkg.EnginePermission(string(perm.GMCPSupports))
+	return name == "send" || name == "lines" || name == gmcpkg.EnginePermission(string(perm.GMCPSupports)) ||
+		strings.HasPrefix(name, gmcpkg.EnginePlatform+"/command:")
 }
 
 func engineWording(name string) string {

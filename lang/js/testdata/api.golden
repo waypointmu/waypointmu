@@ -1,4 +1,4 @@
-api 35
+api 36
 sync clipboard.set(text)
 stub commands.add()
 async crypto.digest(algo, data)
@@ -14,6 +14,7 @@ sync dialog.recent()
 async dialog.saveFile(opts)
 async dialog.writeFile(path, text, opts)
 sync display()
+sync echo(text)
 sync encoding.base64ToText(b64)
 sync events.off(handle)
 sync events.on(name, fn)
