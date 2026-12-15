@@ -18,7 +18,7 @@ For packages of the standard, `start(api)` gets `api.on(event, [name,] fn)`:
 | `connect`, `disconnect` | none | world connection changes |
 | `line`, `prompt` | `lines` | each game line (prompt also counts as a line) as text |
 | `input` | `input` (asked at first use) | typed line; return a string to replace it, `false` to drop it, nothing to leave it |
-| `command` (`api.on("command", name, fn)`) | `ui:commands` or `input` | typed line matching `^<name>(\s+(.*))?$`; `fn(rest)`; the line is consumed |
+| `command` (`api.on("command", name, fn)`) | `input` (`ui:commands` for client-wide packages) | typed line matching `^<name>(\s+(.*))?$`; `fn(rest)`; the line is consumed |
 | `data`, `gmcp` | per gnext | passed to `gnext.on` |
 
 A `command` matches the typed text as given. A leading `/` is NOT stripped: a command named `foo` matches `foo`, not `/foo`; register the name you want typed raw. (Code: `coreOn`, regex built from `regexp.QuoteMeta(name)` with a `^` anchor.)
@@ -40,6 +40,6 @@ Aliases are skipped when a standard package lacks `input`.
 
 `timer.after(ms, fn)`, `timer.every(ms, fn)`, `timer.cancel(handle)`; minimum 10 ms, at most 256 per package (`api.go`). `wpmu.sleep(ms)` waits without blocking, bounded by the `script_max_waits*` limits.
 
-## Recent / upcoming changes
+## EventTarget and wpmu.events
 
-- `EventTarget`/`Event` globals from branch `web-std-apis` are separate from `wpmu.events`; once merged they need their own section.
+The `Event`, `CustomEvent` and `EventTarget` globals are plain JavaScript objects for a package's own use; they are separate from `wpmu.events` (the engine's event bus) and carry no host events. Registering the same command name from two packages logs a warning (`command "<name>" is already registered by package <id>; <id> registers it too (both are kept, only one answers)`) and the first registered answers. A trigger registered without a name is reported as `trigger (unnamed: <pattern>)` (pattern cut at 40 characters). Source: `lang/js/api_core.go` (`warnDuplicateCommand`), `lang/js/api.go`.

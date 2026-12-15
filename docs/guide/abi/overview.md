@@ -52,7 +52,7 @@ Callbacks passed to `wpmu` functions are registered by id; a callback that retur
 
 - A package declares permissions in its manifest (`permissions`, `rules.json` `permissions`); the player approves at install (world and global reach are separate prompts, docs/design/25 section 7). A capability that is not declared is asked for at first use (`wpmu.perm.request`) or denied, depending on reach and on who delivered the package.
 - At call time the host asks `perm.Manager.Check(principal, capability)` and gets `Allow`, `Deny` or `Ask` (`perm/perm.go`). `Ask` surfaces as a denial that tells the package to call `wpmu.perm.request`.
-- Denial text from `Realm.check` (`lang/js/api.go`): `permission denied: <capability>` for a deny, and `permission denied: <capability> needs a grant (wpmu.perm.request)` for an ask.
+- Denial text (one wording, `Realm.check` in `lang/js/api.go`, `deniedNeeds` in `api_core.go`): `wpmu.<fn>: permission denied: <pkg> needs the "<perm>" permission, which it does not have`; for a permission that would be asked: `... which it does not have yet (ask with wpmu.perm.request)`. A call needing several lists all of them. Calls never open to packages say `permission denied: <pkg> may not call it, it is not for packages`.
 - Packages of the standard (`start(api)`) have a second layer, the short permissions `send`, `lines`, `input`, `ui:commands`: `permission denied: <pkg> needs the "<permission>" permission, which it does not have` (`Realm.refusal`, `lang/js/api_core.go`).
 - Developer mode and unsigned packages: a grant is keyed by the signer key (`ed25519:...`) or, for an unsigned package, by its content hash (`sha256:...`) (`perm.Principal.Hash`). `wpmu.screen` is limited to packages signed as `waypointmu/*` or a folder linked in developer mode (`lang/js/api_screen.go`, `errScreenTrust`). What else developer mode changes is not verified here; see docs/design/29 (the file named in the task, `29-trust-system.md`, does not exist in this tree; the nearest is `docs/design/11-package-repository.md`).
 
@@ -114,8 +114,8 @@ For a package of the standard (`lang/js/api_core.go`, `startLifecycle`, `end`): 
 
 Use `wpmu.display()` and `wpmu.supports(name)` at run time instead of assuming a client (`api.go`: `display`, `supports`).
 
-## 10. Recent / upcoming changes (not yet reflected above)
+## 10. Standard names and package-host behaviour added with this version
 
-- Branch `web-std-apis` (separate worktree): standard browser-style names (`self`, `DOMException`, `Event`/`EventTarget`, `AbortController`/`AbortSignal`, `crypto.getRandomValues`/`randomUUID`/`subtle.digest`, `Blob`/`File`/`FormData`, `navigator`). None are documented here; the golden currently lists only `setTimeout setInterval clearTimeout clearInterval queueMicrotask console` as globals.
-- Package-host bug fixes in the main checkout: not described here.
-- The maintainer will refresh these pages after the merge.
+- Standard browser-style names (`self`, `DOMException`, `Event`/`CustomEvent`/`EventTarget`, `AbortController`/`AbortSignal`, `crypto`, `Blob`/`File`/`FormData`, `navigator`, `reportError`, a lazy `fetch`) are installed by a prelude when the name is absent; the three host primitives behind them are `wpmu.crypto.random`, `wpmu.crypto.digest` and `wpmu.navigator.info` (in the golden and the generated reference). `window` and `document` are not defined; `WebSocket` is not built. See [JavaScript compatibility](../compat/javascript.md#globals-a-package-sees). Source: `lang/js/api_stdnames.go`, `lang/js/README.md`.
+- The golden file's `globals:` line (`setTimeout setInterval clearTimeout clearInterval queueMicrotask console`) is a fixed string written by `lang/js/api.go`; it does not list the standard names above.
+- An async handler's rejection is logged like a synchronous throw; a package that hits the breach limit is marked `breached`, stays off across restarts and is revived by `/package -e <id>` (see [errors and limits](errors-and-limits.md)).

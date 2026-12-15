@@ -28,7 +28,7 @@ The same primitive in each language. JS names are from `lang/js/testdata/api.gol
 | Files | `wpmu.fs.list/read/write/remove` (own folder) | `wpmu.fs.*` (design) | `/load`, `/log` |
 | Logging | `wpmu.log.info/warn/error(text)` | `wpmu.log(level, text)` (design); `lang/lua/api.go` maps `warn`/`warning`/`error` | `/echo` |
 | Permissions | `wpmu.perm.has(cap)`, `perm.request(cap, why)` | `wpmu.perm.has/request` | `/grants` (design) |
-| HTTP | `wpmu.fetch(url, {sha256, maxSize})`, `wpmu.http.request` | `wpmu.http.get/post(url, fn)` | not verified |
+| HTTP | `wpmu.fetch(url, {sha256, maxSize})`, `wpmu.http.request`, global `fetch` (lazy alias of `http.request`) | `wpmu.http.get/post(url, fn)` | not verified |
 | UI | `wpmu.ui.el.*`, `wpmu.ui._raw.*`, `wpmu.hints`, `wpmu.ui.menu` | `wpmu.ui.mount/apply/...`, `wpmu.hints` | not available |
 | Clipboard | `wpmu.clipboard.set` | `wpmu.clipboard` | not verified |
 
@@ -36,6 +36,6 @@ The same primitive in each language. JS names are from `lang/js/testdata/api.gol
 
 A JS package of the standard exports `start(api)`; `api` is the `gnext` object plus `on`, `off`, `timer`, `log`, `send`, `read`, `storage.get/set/delete`, `panel` (`corePrelude`, `lang/js/api_core.go`). Its `start` argument is `api` for the standard and `gnext` otherwise. Lua's equivalent is in `lang/lua/stdpkg.go` (not read here).
 
-## Recent / upcoming changes
+## Browser-style names
 
-- Web-style globals (`self`, `EventTarget`, `crypto`, `Blob`, `navigator`, ...) from `web-std-apis` are JS-only additions; Lua and TF do not get them.
+The standard names (`self`, `crypto`, `Blob`, `navigator`, `AbortController`, `fetch`, ...) are JavaScript-only: Lua and TF do not get them. Table and limits: [JavaScript compatibility](../compat/javascript.md#globals-a-package-sees).
