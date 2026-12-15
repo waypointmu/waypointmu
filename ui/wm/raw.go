@@ -144,6 +144,9 @@ func rawActions(h RawHost, n *ui.Node) {
 		// a 3D view reads its models from the package (and what it requires) as the engine places them
 		h.Models().Files(modelReader(h))
 	}
+	if n.Widget == "mapview" {
+		mapNode(h, n)
+	}
 	if n.Widget == "canvas" {
 		r := &rawPictures{h: h}
 		r.layers(n.Props["layers"])
@@ -287,7 +290,13 @@ var rawOps = map[string]rawOp{
 			return nil, errors.New("patch(tree, ops): ops must be an array of patches")
 		}
 		pictures := rawPictures{h: h}
-		for i := range ps {
+		for i, n := 0, len(ps); i < n; i++ {
+			if ps[i].Prop == "symbols" && ps[i].Op == ui.OpSetProp { // a mapview's drawing
+				path, _ := ps[i].Value.(string)
+				art := mapArtPatch(h, path)
+				art.Node = ps[i].Node
+				ps = append(ps, art)
+			}
 			if ps[i].Sub != nil {
 				rawActions(h, ps[i].Sub)
 			}

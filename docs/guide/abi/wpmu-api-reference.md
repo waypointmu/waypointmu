@@ -2,7 +2,7 @@
 
 # wpmu API reference (generated)
 
-API version: 28. 208 entries.
+API version: 29. 213 entries.
 
 Kinds: `sync` returns its result directly, `async` returns a Promise (JavaScript) or yields (other languages), `stub` exists but throws `wpmu.<name> is not implemented yet`.
 
@@ -152,6 +152,11 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.ui._raw.callback` | `fn` | not verified | Raw widget primitive: registers a callback for widget events. |
 | sync | `wpmu.ui._raw.canvas` |  | not verified | Raw widget primitive: canvas drawing handle. |
 | sync | `wpmu.ui._raw.catalogue` |  | not verified | Raw widget primitive: lists widget kinds. |
+| sync | `wpmu.ui._raw.mapview.highlight` | `tree, node, ids, options` | none (a window of the caller) | Marks rooms of a mapview widget (a route preview, search hits): ids, then {color, symbol}. |
+| sync | `wpmu.ui._raw.mapview.load` | `tree, node, scene` | none (a window of the caller) | Replaces the scene of a mapview widget: {cell, rooms, links, labels, symbols}. |
+| sync | `wpmu.ui._raw.mapview.markers` | `tree, node, markers` | none (a window of the caller) | Replaces the markers of a mapview widget: [{id, room, symbol, color, count, name}]. |
+| sync | `wpmu.ui._raw.mapview.patch` | `tree, node, changes` | none (a window of the caller) | Changes a mapview scene by entry id: {rooms: {set, remove}, links, labels, markers}; only the change is sent to the front end. |
+| sync | `wpmu.ui._raw.mapview.view` | `tree, node, view` | none (a window of the caller) | Moves a mapview widget: {x, y, z, zoom, follow}; the player can pan and zoom afterwards. |
 | sync | `wpmu.ui._raw.mount` | `surface, root` | not verified | Raw widget primitive: mounts a tree on a surface. |
 | sync | `wpmu.ui._raw.mud3d.configure` | `options` | not verified | Raw 3D primitive: configures the mud3d view. |
 | sync | `wpmu.ui._raw.mud3d.load` | `source` | not verified | Raw 3D primitive: loads a model source. |
