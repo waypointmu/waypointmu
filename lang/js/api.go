@@ -719,7 +719,7 @@ func init() {
 	db := func(r *Realm, done func(any, error)) (store.Async, store.DB, bool) {
 		s, err := r.storage()
 		if err == nil && s.DB == nil {
-			err = errors.New("database is not available (wpmu_nodb build or no grant)")
+			err = errors.New("SQL database is not available in this client (the browser build has none): keep data with wpmu.store.kv (key/value) instead")
 		}
 		if err != nil {
 			done(nil, err)
