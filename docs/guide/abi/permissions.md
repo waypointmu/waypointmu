@@ -1,0 +1,125 @@
+# Permissions
+
+A permission is a capability string. The host decides each use with `perm.Manager.Check(principal, capability)`, which returns allow, deny or ask (`perm/perm.go`). Source: `perm/perm.go`, `perm/reach.go`, `lang/js/api*.go`, `gmcpkg/rules.json`.
+
+## Who is asking (principal kinds)
+
+| Kind | Meaning | Default |
+|---|---|---|
+| `User` | the player's own scripts and typed commands | allowed everything (`Check` returns Allow) |
+| `WorldPkg` | a package for one world | implicit world reach; Client reach denied; Outside reach asked; `process` always denied |
+| `Extension` | a client extension | allowed what its manifest declares, or asked; `OfficialOnly` capabilities denied unless `Official` |
+| `Game` | the game itself | only `gmcp:*` except `gmcp:supports`; everything else denied |
+
+Scripts switched off for a world (`/scripts off`) get deny for everything (`ScriptsOff`).
+
+## Reach
+
+`perm.Capability.Reach()`: `world` (own world), `client` (other worlds, app-wide), `outside` (beyond the client), `never`. Unknown strings are `outside`.
+
+## Capabilities
+
+Wording is the sentence the prompt shows, followed by the string in brackets (`perm.Prompt`: `<wording> (<string>)`).
+
+| String | Reach | What it allows | Prompt wording |
+|---|---|---|---|
+| `ui:world` | world | panels and windows in the world | show panels and windows in this world |
+| `session:send` | world | send commands to the world | send commands to this world |
+| `session:capture` | world | send quietly and read the replies (`session.capture`) | send commands to this world quietly and read the game's replies to them |
+| `session:lines` | world | read the game's text | read the text the game sends |
+| `input` | world | see and change what the player types, passwords included | see everything you type, passwords included, and change it, drop it or send something else in its place |
+| `gmcp:<pkg>` | world | send/claim GMCP package `<pkg>` (covers `<pkg>.*` sub-packages) | use the game's `<pkg>` data |
+| `gmcp:supports` | world | edit Core.Supports | change what data the game sends (GMCP Core.Supports) |
+| `store` | world | own key/value, db, files | keep its own data |
+| `media` | world | sounds and music | play sounds and music |
+| `fetch:game-packs` | world | download the game's packs | download the game's packs |
+| `ui:commands`, `ui:menu` | world | add commands and menu items (one answer covers both) | add commands and menu items |
+| `ui:focus` | world | take keyboard focus for a panel | take the keyboard focus for its panels |
+| `ui:workspace` | world | take over the window | take over the whole window with a workspace |
+| `ui:screen` | world | show a sandboxed web screen (official or developer-linked only) | show its own screen (a web page without network access) inside the app |
+| `packages:install` | world | install other packages | install other packages |
+| `net:<host>` | outside | `wpmu.fetch` and HTTP to that host (lower-cased) | connect to `<host>` |
+| `fs:read:<dir>`, `fs:write:<dir>` | outside | files under a directory; write covers read | read files in / read and change files in `<dir>` |
+| `exec:<path>` | outside | run one program at an absolute path; asked per path, never declared | run the program `<path>` |
+| `process` | outside | run programs (`wpmu.exec`); never granted to a world package | run programs on this computer |
+| `clipboard:write`, `clipboard:read` | outside | system clipboard | put text on the clipboard / read the clipboard |
+| `notify` | outside | system notifications | show system notifications |
+| `speech:listen`, `speech:speak` | outside | microphone, text to speech | use the microphone for speech to text / speak text aloud |
+| `events:global` | client in practice | events to other worlds | send events to scripts in your other worlds |
+| `lua:reflect` | outside | Lua debug reflection across packages when `lua_debug_reflection` is `ask` | read and change other scripts' variables in this world's shared Lua state |
+| `session:connect:<host>` | world | move the connection to another host; asked every time, never remembered | move this world's connection to `<host>` |
+| `call:<pkg>/<name>` | outside | call another package's export | call `<pkg>/<name>` in another package |
+| `worlds:read` | client | world list and status | see your list of worlds and which are connected |
+| `worlds:connect` | client | connect, disconnect, add worlds | connect, disconnect and add worlds |
+| `worlds:all` | client | act in every world | see and act in EVERY world you play, including what you type there |
+| `ui:client` | client | app-wide menus and toolbar | add menus and toolbar buttons to the whole window |
+| `ui:window` | client | OS windows | open its own windows outside the client |
+| `ui:all` | client | other packages' UI | find and change other packages' panels and menus |
+| `keys:global` | client | key bindings in every world | add key bindings that work in every world |
+| `settings:client` | client | client settings | read and change client settings |
+| `packages:manage` | client | package manager API | install, turn on and turn off packages |
+| `tf:eval` | client | run TF from a script (implies process) | run TF commands, and through them programs on this computer |
+| `worlds:session` | client, official only | address a world by name (`wpmu.sessions.*`) | send commands to any of your worlds and read the game's replies, naming the world |
+| `session:reconnect` | client, official only | close and reconnect a named world with credentials | disconnect a world and log in to it again as an account it names |
+| `dialog:files` | client, official only | native open/save panels (`wpmu.dialog`) | show open and save panels and read and write the files you pick in them |
+
+`OfficialOnly` (`worlds:session`, `session:reconnect`, `dialog:files`) are denied to anything but the client's own signed extensions, whatever the manifest says and whatever the user answers.
+
+## Manifest permissions (gmcpkg)
+
+From `gmcpkg/rules.json` (`permissions`). These are the names a manifest may declare; the packager rejects others.
+
+| Name | Value | global_only |
+|---|---|---|
+| `net` | host | no |
+| `fs:read`, `fs:write` | dir | no |
+| `notify`, `media`, `process` | | no |
+| `ui:menu` | | no |
+| `ui:commands`, `ui:client`, `worlds:all` | | yes (extensions with global scope only; checked in `validate.go` line 171) |
+| `lines`, `send`, `input` | | no (the "standard" short permissions) |
+
+Game packages get `lines` and `send` implicitly (`game_package_implied_permissions`). The short names map to `session:lines`, `session:send` and `input` (`perm/perm.go` comment on `SessionLines`). In a standard package, `Realm.may("<short>")` consults the host's `Allowed` callback; `Realm.wants` asks the player.
+
+## Which calls are gated
+
+Per function: the Permission column of `wpmu-api-reference.md`. Cross-cutting rules in `Realm.contain` (`lang/js/api_core.go`), applied to packages of the standard:
+
+- `triggers.add` with `kind: "alias"` needs `input` (and asks); other kinds need `lines`.
+- every `input.*` needs `input` (the first use puts the question; the call fails until the player says yes).
+- every `items.*` needs `send`, `lines` and `input`.
+- `session.capture` needs `send` and `lines`.
+- `session.disconnect`, `session.feed`, `session.setCharset`, `session.setGameType` fail with `permission denied: not for packages`.
+- `wpmu.tf.eval` works only for the player's own scripts.
+- `clipboard.set` is refused for world and game packages.
+
+## What the user sees
+
+- First use of an Outside capability by a world package: a prompt `<wording> (<string>)` with allow/deny; remembered per world and signer or hash, except `session:connect:*` (every time). `session:*` and `gmcp:*` grants are per world even for extensions (`sessionScoped`).
+- Per-scope policy for `ui:commands`/`ui:menu`: settings `commands_user` (default allow), `commands_installed` and `commands_world` (default ask) (`perm.CommandScope`).
+- `speech:speak` for user-installed packages follows the `speech_packages` setting (default allow); game-delivered packages ask.
+- `exec:<path>` is a confirmation per path through `wpmu.exec.allow`; the reason is cut at 200 characters.
+- The exact dialog layout is client UI; not verified here.
+
+## Denial messages
+
+| Message | Where |
+|---|---|
+| `permission denied: <capability>` | `Realm.check`, Check returned deny |
+| `permission denied: <capability> needs a grant (wpmu.perm.request)` | `Realm.check`, Check returned ask |
+| `permission denied: <pkg> needs the "<permission>" permission, which it does not have` | `Realm.refusal` (standard packages) |
+| `permission denied: not for packages` | `Realm.contain` |
+| `permission denied: tf.eval is only for the player's own scripts` | `api.go` |
+| `permission denied: a game's package may not write to the clipboard without your consent` | `api_ui.go` |
+| `permission denied: wpmu.exec is only for the client's own client-level extensions` | `api_exec.go` |
+| `permission denied: <folder> is only for the client's own client-level extensions` | `api_fsshared.go` |
+| `permission denied: naming a world is for client-level extensions` | `api_sessions.go` |
+| `permission denied: scripts are off in <world>` | `api_sessions.go` |
+| `permission denied: only packages signed as waypointmu/* or a folder linked in developer mode may show a screen` | `api_screen.go` |
+| `permission denied: ui:screen` / `ui:screen was declined` | `api_screen.go` |
+| `permission denied: that file was not picked in a file panel by this extension` | `api_dialog.go` |
+| `a world package cannot reach the whole client; ask its author for an extension` | install refusal, `perm.ErrWorldClientReach` |
+
+## Recent / upcoming changes
+
+- Branch `web-std-apis` adds no new capability strings known to this page. Not verified.
+- Package-host fixes in the main checkout may change the denial wording; re-check `Realm.check` after merge.
