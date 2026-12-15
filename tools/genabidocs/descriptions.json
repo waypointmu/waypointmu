@@ -147,6 +147,10 @@
   "description": "Shows a line in the world's output, on this computer only: nothing is sent to the game.",
   "permission": "none"
  },
+ "dialog.prompt": {
+  "description": "Asks the player for a line of text ({title, label, value}); resolves to the text, or null when they cancel.",
+  "permission": "none"
+ },
  "msdp.get": {
   "description": "Returns the latest value of an MSDP variable the game reported, or with no name an object of all of them.",
   "permission": "gmcp:MSDP"

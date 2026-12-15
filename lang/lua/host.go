@@ -100,6 +100,8 @@ type Options struct {
 	GMCP *gmcp.State
 	// Session maps a world to its session in GMCP. Nil: the world's own name.
 	Session func(world string) string
+	// Prompt asks the player for a line of text (wpmu.dialog.prompt). Nil: the client has no dialogs.
+	Prompt core.Prompter
 	// Script are the configurable limits (core.ScriptLimits: the user's settings, merged with a
 	// world's overrides). MaxInstructions, MaxHeapGrowth and Limits left zero are derived from it;
 	// zero fields of Script itself take core.DefaultScriptLimits.

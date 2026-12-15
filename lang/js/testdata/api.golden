@@ -1,4 +1,4 @@
-api 37
+api 38
 sync clipboard.set(text)
 stub commands.add()
 async crypto.digest(algo, data)
@@ -8,6 +8,7 @@ sync dialog.available()
 sync dialog.clearRecent()
 async dialog.openFile(opts)
 async dialog.openFolder(opts)
+async dialog.prompt(opts)
 async dialog.readFile(path, opts)
 async dialog.readFolder(path, opts)
 sync dialog.recent()
