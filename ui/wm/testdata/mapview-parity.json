@@ -14,6 +14,10 @@
     }
   },
   "cell": 32,
+  "effects": {
+    "sight": 3,
+    "weather": "rain"
+  },
   "highlight": {
     "color": "accent",
     "ids": [
@@ -30,6 +34,8 @@
       "room": "1"
     }
   ],
+  "mode": "tiles",
+  "pack": "",
   "rooms": [
     {
       "id": "1",

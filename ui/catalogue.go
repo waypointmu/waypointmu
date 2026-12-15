@@ -132,7 +132,11 @@ func init() {
 	// list of entries with an id, changed with merge_prop), so panning and zooming cross nothing.
 	// symbols names compiled art of the package; "art" is the engine's own: the symbols read from it.
 	def(WidgetSpec{Name: "mapview", Group: "graphics", Props: []PropSpec{p("rooms", L), p("links", L), p("markers", L), p("labels", L),
-		p("view", O), p("highlight", O), p("cell", N), p("symbols", S), p("art", O), p("alt", S)}, Events: []string{"select", "hover", "view"}})
+		p("view", O), p("highlight", O), p("cell", N), p("symbols", S), p("art", O), p("alt", S),
+		// how it is drawn: the view, the tile pack (and "tiles", the engine's own: the pack as read),
+		// effects {sight, weather, hour, animate} and chrome {title, subtitle, area} over the map
+		enum("mode", "nodes", "plain", "tiles", "rpg"), p("pack", S), p("tiles", O), p("effects", O), p("chrome", O)},
+		Events: []string{"select", "hover", "view", "mode"}})
 	// Tool widgets (workspaces)
 	def(WidgetSpec{Name: "menubar", Group: "tool", Props: []PropSpec{p("menus", L)}, Events: []string{"command"}})
 	def(WidgetSpec{Name: "statusbar", Group: "tool", Props: []PropSpec{p("segments", L)}})

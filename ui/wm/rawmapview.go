@@ -157,6 +157,7 @@ func mapArt(h RawHost, path string) ui.Value {
 // mapNode gives a mapview node about to be shown its art, whatever the script put there.
 func mapNode(h RawHost, n *ui.Node) {
 	delete(n.Props, "art")
+	mapTiles(h, n)
 	if path, _ := n.Props["symbols"].(string); path != "" {
 		if art := mapArt(h, path); art != nil {
 			n.Props["art"] = art
