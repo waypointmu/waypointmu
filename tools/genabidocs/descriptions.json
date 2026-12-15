@@ -7,6 +7,14 @@
   "description": "Stub: throws \"wpmu.commands.add is not implemented yet\".",
   "permission": "n/a"
  },
+ "crypto.digest": {
+  "description": "Promise of the base64 SHA-1, SHA-256, SHA-384 or SHA-512 digest of base64 input (up to 16 MiB); backs crypto.subtle.digest (api_stdnames.go).",
+  "permission": "none"
+ },
+ "crypto.random": {
+  "description": "Returns n secure random bytes (1 to 65536) as base64; backs crypto.getRandomValues and crypto.randomUUID (api_stdnames.go).",
+  "permission": "none"
+ },
  "crypto.sha256": {
   "description": "Returns the hex SHA-256 of a string.",
   "permission": "none"
@@ -258,6 +266,10 @@
  "media.play": {
   "description": "Stub: not implemented.",
   "permission": "n/a"
+ },
+ "navigator.info": {
+  "description": "Returns {version, front, platform, language} for the navigator global (api_stdnames.go).",
+  "permission": "none"
  },
  "perm.has": {
   "description": "Reports whether a capability string is currently allowed.",
