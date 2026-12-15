@@ -12,13 +12,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"net"
-	"net/http"
 	"net/url"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/waypointmu/gmcpkg"
 )
@@ -59,7 +56,7 @@ func RelayOriginHost(host, relay string) string {
 // FetchOffer gets the archive of an offer of the game at gameHost: https from the game's own host,
 // or http when both the game and the address are on this computer. A relay uses it to fetch for a
 // display, a rendering client to fetch for itself. plain says http was used.
-func FetchOffer(ctx context.Context, client *http.Client, gameHost string, o gmcpkg.Offer) (b []byte, plain bool, err error) {
+func FetchOffer(ctx context.Context, client *httpClient, gameHost string, o gmcpkg.Offer) (b []byte, plain bool, err error) {
 	if o.Size < 0 || o.Size > MaxOffered {
 		return nil, false, errors.New("archive too large")
 	}
@@ -96,45 +93,9 @@ func CheckOffered(o gmcpkg.Offer, b []byte) error {
 	return nil
 }
 
-func fetchHTTPS(ctx context.Context, base *http.Client, u *url.URL, size int) ([]byte, error) {
-	client := http.Client{Timeout: 2 * time.Minute}
-	if base != nil {
-		client = *base
-	}
-	hosts := []string{u.Hostname()}
-	client.CheckRedirect = func(r *http.Request, via []*http.Request) error {
-		if len(via) >= 5 || r.URL.Scheme != "https" ||
-			!slices.ContainsFunc(hosts, func(h string) bool { return strings.EqualFold(h, r.URL.Hostname()) }) {
-			return errors.New("refused a redirect")
-		}
-		return nil
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-	res, err := client.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer res.Body.Close()
-	if res.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("%s: %s", u.Redacted(), res.Status)
-	}
-	limit := MaxOffered
-	if size > 0 {
-		limit = size
-	}
-	b, err := io.ReadAll(io.LimitReader(res.Body, int64(limit)+1))
-	if err == nil && len(b) > limit {
-		err = errors.New("archive too large")
-	}
-	return b, err
-}
-
 // fetchedForRelay fills in the bytes of a relay world's offers. An address of "this computer" in
 // such an offer means the relay's, so it is never fetched here.
-func fetchedForRelay(ctx context.Context, developer bool, client *http.Client, origin string, relay RelayFetch, offers []gmcpkg.Offer) ([]gmcpkg.Offer, bool, []error) {
+func fetchedForRelay(ctx context.Context, developer bool, client *httpClient, origin string, relay RelayFetch, offers []gmcpkg.Offer) ([]gmcpkg.Offer, bool, []error) {
 	var used bool
 	var failed []error
 	host, _, _ := net.SplitHostPort(origin)

@@ -393,6 +393,10 @@ func (c *Conn) Resume() {
 	c.start()
 }
 
+// ErrNotHandoffable is returned for a connection that cannot be handed over:
+// not plain TCP, not a migratable TLS session, or a raw stream.
+var ErrNotHandoffable = errors.New("net: this connection cannot be handed over")
+
 // ErrClosed is returned for a connection that has ended.
 var ErrClosed = errors.New("net: connection closed")
 

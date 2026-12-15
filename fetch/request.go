@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/http"
 	"net/url"
 	"sort"
 	"strings"
@@ -64,7 +63,7 @@ func (cl *Client) Do(ctx context.Context, req Request, progress func(Progress)) 
 	}
 	method := req.Method
 	if method == "" {
-		method = http.MethodGet
+		method = "GET"
 	}
 	if !validMethod(method) {
 		return Response{URL: req.URL}, fmt.Errorf("%w %q", ErrMethod, method)
@@ -73,21 +72,14 @@ func (cl *Client) Do(ctx context.Context, req Request, progress func(Progress)) 
 	if max <= 0 {
 		max = cl.c.MaxSize
 	}
-	var body io.Reader
-	if req.Body != nil {
-		body = bytes.NewReader(req.Body)
-	}
-	hr, err := http.NewRequestWithContext(ctx, method, u.String(), body)
-	if err != nil {
-		return Response{URL: req.URL}, err
-	}
+	var header []Header
 	if cl.c.UserAgent != "" {
-		hr.Header.Set("User-Agent", cl.c.UserAgent)
+		header = append(header, Header{"User-Agent", cl.c.UserAgent})
 	}
 	for k, v := range req.Header {
-		hr.Header.Set(k, v)
+		header = append(header, Header{k, v})
 	}
-	resp, err := cl.http.Do(hr)
+	resp, err := cl.roundTrip(ctx, method, u, header, req.Body)
 	if err != nil {
 		var ue *url.Error
 		if errors.As(err, &ue) && ue.Err != nil {
@@ -100,20 +92,20 @@ func (cl *Client) Do(ctx context.Context, req Request, progress func(Progress)) 
 		}
 		return Response{URL: req.URL}, err
 	}
-	defer resp.Body.Close()
-	out := Response{URL: resp.Request.URL.String(), Status: resp.StatusCode, Reason: reason(resp)}
-	out.Headers = headers(resp.Header)
-	out.Cookies = cl.cookies(resp)
-	if resp.ContentLength > max {
+	defer resp.body.Close()
+	out := Response{URL: resp.url, Status: resp.status, Reason: resp.reason}
+	out.Headers = headers(resp.header)
+	out.Cookies = resp.cookies()
+	if resp.contentLength > max {
 		return out, ErrTooLarge
 	}
-	total := resp.ContentLength
+	total := resp.contentLength
 	if total < 0 {
 		total = -1
 	}
 	var buf bytes.Buffer
 	chunk := make([]byte, 32<<10)
-	lr := io.LimitReader(resp.Body, max+1)
+	lr := io.LimitReader(resp.body, max+1)
 	for {
 		n, rerr := lr.Read(chunk)
 		if n > 0 {
@@ -140,36 +132,13 @@ func (cl *Client) Do(ctx context.Context, req Request, progress func(Progress)) 
 	return out, nil
 }
 
-// reason is the status line's reason phrase ("404 Not Found" -> "Not Found").
-func reason(resp *http.Response) string {
-	_, r, _ := strings.Cut(resp.Status, " ")
-	if resp.ProtoMajor >= 2 && r == http.StatusText(resp.StatusCode) {
-		return "" // Go fills it in for HTTP/2, which has none
-	}
-	return r
-}
-
 // headers lists the response headers, names in canonical form, sorted (Go keeps no wire order).
-func headers(h http.Header) []Header {
+func headers(h map[string][]string) []Header {
 	var out []Header
 	for k, vs := range h {
 		out = append(out, Header{k, strings.Join(vs, ", ")})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
-	return out
-}
-
-func (cl *Client) cookies(resp *http.Response) map[string]string {
-	out := map[string]string{}
-	var cs []*http.Cookie
-	if cl.http.Jar != nil {
-		cs = cl.http.Jar.Cookies(resp.Request.URL)
-	} else {
-		cs = resp.Cookies()
-	}
-	for _, c := range cs {
-		out[c.Name] = c.Value
-	}
 	return out
 }
 

@@ -10,7 +10,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -51,21 +50,21 @@ type Result struct {
 
 // Config of a Client.
 type Config struct {
-	CacheDir     string       // "" = no cache
-	AllowHTTP    bool         // the world's dev switch (devHttp); never for redirects from https
-	MaxSize      int64        // default cap; 0 = DefaultMaxSize
-	MaxRedirects int          // 0 = DefaultMaxRedirects
-	HTTP         *http.Client // nil = a client with DefaultTimeout; its CheckRedirect is replaced
+	CacheDir     string     // "" = no cache
+	AllowHTTP    bool       // the world's dev switch (devHttp); never for redirects from https
+	MaxSize      int64      // default cap; 0 = DefaultMaxSize
+	MaxRedirects int        // 0 = DefaultMaxRedirects
+	HTTP         HTTPClient // nil = a client with DefaultTimeout; its CheckRedirect is replaced
 	UserAgent    string
 	// Jar keeps cookies between requests (Do reports them in Response.Cookies); nil keeps none.
 	// It replaces HTTP's jar.
-	Jar http.CookieJar
+	Jar CookieJar
 }
 
 // Client fetches for one owner.
 type Client struct {
-	c    Config
-	http *http.Client
+	c Config
+	platform
 }
 
 func New(c Config) *Client {
@@ -75,28 +74,21 @@ func New(c Config) *Client {
 	if c.MaxRedirects <= 0 {
 		c.MaxRedirects = DefaultMaxRedirects
 	}
-	hc := &http.Client{Timeout: DefaultTimeout}
-	if c.HTTP != nil {
-		cp := *c.HTTP
-		hc = &cp
-	}
-	if c.Jar != nil {
-		hc.Jar = c.Jar
-	}
-	cl := &Client{c: c, http: hc}
-	hc.CheckRedirect = func(req *http.Request, via []*http.Request) error {
-		if len(via) > cl.c.MaxRedirects {
-			return ErrRedirects
-		}
-		if err := cl.checkURL(req.URL); err != nil {
-			return err
-		}
-		if req.URL.Scheme == "http" && via[0].URL.Scheme == "https" {
-			return fmt.Errorf("%w: redirect from https to http", ErrScheme)
-		}
-		return nil
-	}
+	cl := &Client{c: c}
+	cl.setup()
 	return cl
+}
+
+// reply is a response as the platform's transport gives it (transport_http.go, transport_js.go).
+type reply struct {
+	url           string // the final address, after redirects
+	status        int
+	statusLine    string // "404 Not Found"
+	reason        string
+	header        map[string][]string
+	contentLength int64 // -1 when unknown
+	body          io.ReadCloser
+	cookies       func() map[string]string
 }
 
 func (cl *Client) checkURL(u *url.URL) error {
@@ -132,14 +124,11 @@ func (cl *Client) Get(ctx context.Context, rawURL string, o Options) (Result, er
 	if max <= 0 {
 		max = cl.c.MaxSize
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
-	if err != nil {
-		return Result{}, err
-	}
+	var header []Header
 	if cl.c.UserAgent != "" {
-		req.Header.Set("User-Agent", cl.c.UserAgent)
+		header = append(header, Header{"User-Agent", cl.c.UserAgent})
 	}
-	resp, err := cl.http.Do(req)
+	resp, err := cl.roundTrip(ctx, "GET", u, header, nil)
 	if err != nil {
 		var ue *url.Error
 		if errors.As(err, &ue) && ue.Err != nil {
@@ -151,14 +140,14 @@ func (cl *Client) Get(ctx context.Context, rawURL string, o Options) (Result, er
 		}
 		return Result{}, err
 	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return Result{}, fmt.Errorf("%w: %s", ErrStatus, resp.Status)
+	defer resp.body.Close()
+	if resp.status != 200 {
+		return Result{}, fmt.Errorf("%w: %s", ErrStatus, resp.statusLine)
 	}
-	if resp.ContentLength > max {
+	if resp.contentLength > max {
 		return Result{}, ErrTooLarge
 	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, max+1))
+	body, err := io.ReadAll(io.LimitReader(resp.body, max+1))
 	if err != nil {
 		return Result{}, err
 	}

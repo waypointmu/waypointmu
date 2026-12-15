@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Rick Bird
 
+//go:build !js
+
 package net
 
 import (
@@ -30,10 +32,6 @@ import (
 // they must be optional); anything else bumps it and CheckHandoff refuses a
 // state it does not know.
 const HandoffStateVersion = 1
-
-// ErrNotHandoffable is returned for a connection that cannot be handed over:
-// not plain TCP, not a migratable TLS session, or a raw stream.
-var ErrNotHandoffable = errors.New("net: this connection cannot be handed over")
 
 // ErrStateTooNew is returned for a HandoffState written by a newer build.
 var ErrStateTooNew = errors.New("net: handoff state written by a newer build")
