@@ -32,6 +32,8 @@ func TestLiteralPrefix(t *testing.T) {
 		{`\\x41b`, "x41b", false}, // an escaped backslash then plain text
 		{`^naïve`, "na", true},
 		{`^(?<x>a)b`, "b", false},
+		{`[[:alpha:]0]`, "", false}, // the "]" of [:alpha:] does not end the class
+		{`x[[:alpha:]]y[[.a.]]z`, "y", false},
 	} {
 		lit, anchored := literalPrefix(c.src)
 		if lit != c.lit || anchored != c.anchored {
