@@ -62,6 +62,9 @@ type Options struct {
 	Src    core.Source                          // the Source the binding posts with
 	Limits func(world string) core.ScriptLimits // global merged with the world's override; nil = defaults
 	Cache  *Cache                               // nil = no bytecode cache
+	// Engine replaces the engine this build was compiled with (engine_ext.go); nil = the build's own
+	// (desktop and terminal never set it).
+	Engine *ExternalEngine
 
 	Triggers *trigger.Registry
 	GMCP     *gmcp.State
@@ -154,13 +157,16 @@ func (rs *Runtimes) gate() *fetch.Gate {
 
 // New returns the binding. In a wpmu_nojs build it returns ErrUnavailable.
 func New(o Options) (*Runtimes, error) {
-	if !Available {
+	if o.Engine == nil && !Available {
 		return nil, ErrUnavailable
 	}
 	if o.Loop == nil {
 		return nil, errors.New("js: Options.Loop is required")
 	}
 	rs := &Runtimes{o: o, eng: defaultEngine(), worlds: map[string]*Runtime{}, bus: o.Events}
+	if o.Engine != nil {
+		rs.eng = *o.Engine
+	}
 	if rs.bus == nil {
 		rs.bus = newLocalBus()
 	}
