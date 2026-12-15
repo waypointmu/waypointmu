@@ -1105,6 +1105,7 @@ func (r *Realm) addTrigger(a args) (any, error) {
 		}
 		label = fmt.Sprintf("(unnamed: %s)", src)
 	}
+	callName := "trigger " + label
 	d := trigger.Def{
 		Owner: trigger.Principal("js:" + r.id), Kind: kind, World: r.rt.world, Name: name, Group: spec.Group,
 		Priority: spec.Priority, Shots: spec.Shots, Enabled: true,
@@ -1122,14 +1123,30 @@ func (r *Realm) addTrigger(a args) (any, error) {
 			} else if c.Cursor != nil {
 				line = c.Cursor.Text()
 			}
-			ev := map[string]any{"line": line, "groups": c.Match.Groups, "named": c.Match.Named}
+			// {"all":..,"groups":..,"line":..,"named":..,"open":true}: the keys encoding/json gives the event, in order
+			b := make([]byte, 0, 192)
+			b = append(b, `[{`...)
 			if c.Match.Multi != nil {
-				ev["all"] = c.Match.Multi
+				b = append(b, `"all":[`...)
+				for i, g := range c.Match.Multi {
+					if i > 0 {
+						b = append(b, ',')
+					}
+					b = appendJSONStrings(b, g)
+				}
+				b = append(b, `],`...)
 			}
+			b = append(b, `"groups":`...)
+			b = appendJSONStrings(b, c.Match.Groups)
+			b = append(b, `,"line":`...)
+			b = appendJSONString(b, line)
+			b = append(b, `,"named":`...)
+			b = appendJSONStringMap(b, c.Match.Named)
 			if c.Match.Open {
-				ev["open"] = true
+				b = append(b, `,"open":true`...)
 			}
-			res, err := r.fire(ck, "trigger "+label, cb, ev)
+			b = append(b, `}]`...)
+			res, err := r.fireJSON(ck, callName, cb, string(b))
 			if err == nil && c.Input != nil && res != "" {
 				var s string
 				if json.Unmarshal([]byte(res), &s) == nil {
