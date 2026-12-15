@@ -159,7 +159,7 @@ func (c *Cache) Evict() ([]string, error) {
 	var gone []string
 	now := c.Clock.Now()
 	for _, e := range ents {
-		if !e.IsDir() || e.Name() == c.fp.Folder() {
+		if !e.IsDir() || e.Name() == c.fp.Folder() || e.Name() == CodeStoreDir { // the code store prunes itself
 			continue
 		}
 		st, err := os.Stat(filepath.Join(c.Root, e.Name(), markerFile))

@@ -30,6 +30,11 @@ func (gqEngine) newVM() (vm, error) { return &gqVM{}, nil }
 
 func (gqEngine) bytecode() bool { return false }
 
+// setCodeStore installs cs as go-quickjs's code store, which is process-wide: the module loader
+// consults it after its in-memory cache and before compiling, and writes what it compiled
+// (docs/compiled-format.md in the fork). It replaces any earlier store.
+func (gqEngine) setCodeStore(cs CodeStore) { quickjs.SetCodeStore(cs) }
+
 func (gqEngine) fingerprint() Fingerprint {
 	return Fingerprint{
 		Engine:        "github.com/go-quickjs/go-quickjs",
