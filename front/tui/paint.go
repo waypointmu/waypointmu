@@ -711,6 +711,13 @@ func (c *composer) paint(win string, n *ui.Node, r Rect) string {
 		st.Attr |= Dim
 		put(0, "["+str(n, "alt")+"]", st)
 		return str(n, "alt")
+	case "mapview":
+		s := str(n, "alt")
+		if s == "" {
+			s = "map: shown in a graphical client"
+		}
+		put(0, "["+s+"]", p.fg("secondary"))
+		return s
 	case "map":
 		s := "[map]"
 		if here := str(n, "here"); here != "" {
