@@ -118,6 +118,72 @@ Per function: the Permission column of `wpmu-api-reference.md`. Cross-cutting ru
 | `permission denied: that file was not picked in a file panel by this extension` | `api_dialog.go` |
 | `a world package cannot reach the whole client; ask its author for an extension` | install refusal, `perm.ErrWorldClientReach` |
 
+## What the sandbox guarantees and how it is tested
+
+The permission model is the sandbox. A package gets no raw host access: everything it can do to the
+game, the network, files, other packages or the client goes through a `wpmu.*` (or `api.*`) call, and
+every such call is checked in Go against the permissions the package declared and the player granted.
+The package's identity and its grants are bound in Go (each host function closes over its realm), not
+in script, so nothing the script does to its own globals can change them.
+
+- **Dynamic code is allowed and gets no extra power.** `eval`, indirect eval, `new Function`, the
+  `AsyncFunction`, `GeneratorFunction` and `AsyncGeneratorFunction` constructors reached through
+  `.constructor`, and string-built code all run in the same realm with the same `wpmu` and the same
+  checks. Code made this way can call exactly what the package could call directly, and is refused
+  exactly where the package is refused. Timers take functions only, never strings.
+- **Import is package-local.** Static and dynamic `import()` (and import attributes) resolve only to
+  the package's own files, the declared libraries and the host's `cairn`. `..`, absolute paths,
+  `file:`, `http(s):`, `data:`, `blob:`, backslashes, encoded dots, other packages' ids and files, and
+  bare names are refused with an error, and nothing is loaded or fetched.
+- **The bridge is not a back door.** `__wpmu_host`, `__wpmu_async` and `__core_host` are reachable by a
+  script (they are globals), but a call by hand, with a forged name or arguments, passes through the
+  same checks as the wrapper; a bad call is an exception. Overwriting or shadowing them, `wpmu`, or
+  the built-ins (JSON, Promise, Array, Object, Function prototypes) changes only the package's own
+  realm and cannot turn a refusal into an answer, because the refusal is made in Go.
+- **Realms are separate.** Each package has its own VM: no shared globals, prototypes or storage, and
+  `store`, `localStorage` and `fs` are per package. Events and shared files exist only where the API
+  deliberately offers them.
+- **Limits.** Handler time (soft and hard limit), memory, timers, recursion depth and regular
+  expressions are bounded per realm: infinite loops (in eval and `Function` code too), promise and
+  microtask loops, catastrophic regular expressions, runaway timers, huge strings and arrays are
+  stopped by the watchdog or the memory limit, counted as breaches, and the client carries on.
+- **The browser-style names add nothing.** `fetch` and `http.request` enforce the `net:<host>` grant
+  (the same gate); `crypto`, `Blob`, `FormData`, `EventTarget`, `AbortSignal`, `navigator` and `self`
+  only compute.
+
+Tested by `lang/js/sandbox_hostile_test.go` (fixtures in `lang/js/testdata/hostile/`), which runs
+hostile packages in real realms with a player that denies every question, holding only `input` or one
+other short permission:
+
+| Test | What it proves |
+|---|---|
+| `TestHostileDynamicCodeGetsNoExtraPower` | each sensitive call (net, session, items, triggers, exec, dialog, screen, clipboard, fs paths, forged bridge calls) is refused with the same text through all 13 ways of building code, and the server and game see nothing |
+| `TestHostileTimersTakeNoCodeStrings` | timers do not evaluate strings |
+| `TestHostileBridgeForgery` | forged names and arguments to the bridge are refused or are errors; overwriting `wpmu` and the bridge globals does not change what is checked; no Go failure text reaches the script |
+| `TestHostilePrototypePollution` | polluting JSON, Promise, Array, Object and Function cannot make a denied call answer, and does not cross into another package |
+| `TestHostileGlobalWalk` | a walk over `globalThis`, prototypes, getters and symbols finds only language, web and `wpmu` names; stack traces and `Error.prepareStackTrace` show no host paths or Go frames; `Proxy`, `WeakRef`, `structuredClone` give no host handles |
+| `TestHostileImportsStayInThePackage` | the specifier list above, dynamic and static, with import attributes, never loads outside code and never reaches the network |
+| `TestHostileResourceAbuseIsContained` | loops, microtask and promise loops, ReDoS, timer storms, deep recursion and huge strings, arrays and typed arrays, in plain and dynamic code, end with an error and a working realm |
+| `TestHostileCrossPackageIsolation` | globals, prototypes, `store`, `localStorage` and `fs` of one package are invisible to another, including forged paths |
+| `TestHostileStandardNamesAddNoCapability` | `fetch`, `self.fetch`, `Request`, odd hosts and encodings, `XMLHttpRequest`, `WebSocket`, `Worker` and others do not reach the network without the grant |
+| `TestHostileEmptyStatementAndShortArgsDoNotCrash` | regression: an empty SQL statement used to panic on the loop and stop the client; short forged argument lists are exceptions |
+
+Honest limits:
+
+- The memory limit is exact in the built-in engine (desktop, terminal, and the web client's
+  `builtin` engine). A web client that runs packages on the browser's own JavaScript engine
+  (`js_engine=browser`) cannot enforce a memory limit, and its wall-clock limit is best effort on a
+  single-threaded page unless the bridge runs scripts in a worker. The built-in engine on wasm stops
+  a runaway at a polled deadline, so it is accurate to a few milliseconds, not exact.
+- The tests deny with a test permission manager; which grants a real package holds follows the host's
+  records (`pkg/mpkg`), which are covered by their own tests. The suite cannot prove the absence of a
+  bug in the engine itself (QuickJS, go-quickjs); the sandbox assumes the engine keeps scripts inside
+  their realm.
+- A package can still spend its own allowed resources up to the limits (CPU up to the soft limit per
+  handler, memory up to `script_memory`, 256 timers); it can slow its own world, not read another.
+- A hostile package can write its own `Error.prepareStackTrace` (QuickJS honors it); it sees only the
+  call sites of its own code.
+
 ## Changes since this page was first written
 
 - The standard-names layer adds no capability strings; `fetch` and `http.request` keep `net:<host>`, and `crypto`, `navigator` and `Blob` need nothing.

@@ -5,8 +5,29 @@ JavaScript realm by `lang/js/api_webapis.go` (`webAPIsPrelude`), installed from 
 `lang/js/api.go`. Governing rules: SPEC.3.PACKAGE.md section 3.1.2 (a script runs with only the
 rights granted; packages stay in their sandbox; no executable content beyond verified entries),
 3.1.3 (permissions: `net:<host>`, `fs:*`, and the rest are granted per package by the player; a
-grant is never silent), and 3.3.12 (no `eval`, no `Function` constructor, no dynamic `import()`,
-no network, no file access; timers through `gnext.timer` only).
+grant is never silent), and 3.3.12 (no network and no file access except through the checked
+APIs; timers through `gnext.timer`). Earlier text of 3.3.12 also banned `eval`, the `Function`
+constructor and dynamic `import()`. That is not what the engine does and not what the owner
+decided: dynamic code stays allowed and gets no power the realm does not already give (see "What
+the sandbox guarantees" below); dynamic `import()` resolves only inside the package.
+
+## What the sandbox guarantees and how it is tested
+
+Short form (the full text and the table of tests are in `docs/guide/abi/permissions.md`): the
+permission model is the sandbox; every `wpmu.*` call is checked in Go against the realm's own
+grants, so `eval`, `new Function`, the async, generator and async-generator constructors, indirect
+eval and string-built code run with exactly the package's power and no more; `import` and
+`import()` resolve only to the package's own files, its declared libraries and `cairn`; realms are
+separate VMs; time, memory, timers and recursion are bounded and a runaway is stopped with the
+client alive. The hostile suite is `lang/js/sandbox_hostile_test.go`
+(`TestHostileDynamicCodeGetsNoExtraPower`, `TestHostileBridgeForgery`,
+`TestHostilePrototypePollution`, `TestHostileGlobalWalk`, `TestHostileImportsStayInThePackage`,
+`TestHostileResourceAbuseIsContained`, `TestHostileCrossPackageIsolation`,
+`TestHostileStandardNamesAddNoCapability`, `TestHostileTimersTakeNoCodeStrings`,
+`TestHostileEmptyStatementAndShortArgsDoNotCrash`). Honest limits: the memory limit and a hard
+wall-clock stop depend on the engine (exact in the built-in engine; not available on a browser's own
+JavaScript engine, where the wall-clock stop is best effort); the suite assumes the engine keeps
+scripts inside their realm.
 
 ## What the sandbox already gives a package
 
