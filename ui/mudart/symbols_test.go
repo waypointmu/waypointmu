@@ -35,3 +35,21 @@ func TestSymbols(t *testing.T) {
 		t.Fatal("a part hidden at rest is still a symbol")
 	}
 }
+
+func TestSymbolsOfASheetAreCroppedToTheirBox(t *testing.T) {
+	d, err := Read([]byte(`{"format":1,"viewBox":[0,0,80,40],"layers":[
+		{"id":"left","box":[0,0,40,40],"svg":"<rect width=\"40\" height=\"40\"/>"},
+		{"id":"right","box":[40,0,40,40],"svg":"<rect x=\"40\" width=\"40\" height=\"40\"/>"}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := d.Symbols()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[string]string{"left": `viewBox="0 0 40 40"`, "right": `viewBox="40 0 40 40"`} {
+		if s[id].W != 40 || s[id].H != 40 || !strings.Contains(s[id].SVG, want) {
+			t.Errorf("%s: %+v", id, s[id])
+		}
+	}
+}
