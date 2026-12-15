@@ -44,6 +44,9 @@ type linkCache struct {
 	links   map[string][]gmcpkg.Link
 	look    map[string]bool
 	secrets map[string]bool // whether a package declares a secret setting
+	// presented is what Presented answered for a world: loading a package verifies it and
+	// everything it needs, which in a browser is thousands of file operations.
+	presented map[string][]gmcpkg.Loaded
 }
 
 func (m *Manager) cache() *linkCache {
@@ -52,7 +55,7 @@ func (m *Manager) cache() *linkCache {
 	gen := m.std.gen
 	m.std.mu.Unlock()
 	if m.links.links == nil || m.links.gen != gen {
-		m.links = linkCache{gen: gen, links: map[string][]gmcpkg.Link{}, look: map[string]bool{}, secrets: map[string]bool{}}
+		m.links = linkCache{gen: gen, links: map[string][]gmcpkg.Link{}, look: map[string]bool{}, secrets: map[string]bool{}, presented: map[string][]gmcpkg.Loaded{}}
 	}
 	return &m.links
 }
