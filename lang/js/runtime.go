@@ -62,6 +62,10 @@ type Options struct {
 	Src    core.Source                          // the Source the binding posts with
 	Limits func(world string) core.ScriptLimits // global merged with the world's override; nil = defaults
 	Cache  *Cache                               // nil = no bytecode cache
+	// CodeStore keeps compiled modules across processes for an engine that can use one (go-quickjs).
+	// Nil: a DirCodeStore in Cache.Root/jscode when Cache is set and the engine has no bytecode of
+	// its own, else none. Process-wide (see CodeStore); it must be writable only by the host.
+	CodeStore CodeStore
 	// Engine replaces the engine this build was compiled with (engine_ext.go); nil = the build's own
 	// (desktop and terminal never set it).
 	Engine *ExternalEngine
@@ -170,6 +174,7 @@ func New(o Options) (*Runtimes, error) {
 	if rs.bus == nil {
 		rs.bus = newLocalBus()
 	}
+	rs.installCodeStore()
 	if o.Triggers != nil {
 		if err := o.Triggers.RegisterMatcher(Matcher{}); err != nil {
 			return nil, err
