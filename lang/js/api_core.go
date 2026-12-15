@@ -159,8 +159,21 @@ func (r *Realm) listenerOf(cb, h int) {
 	r.cbH[cb] = h
 }
 
-func (r *Realm) refusal(permission string) error {
-	return fmt.Errorf("%w: %s needs the %q permission, which it does not have", errPermission, r.id, permission)
+func (r *Realm) refusal(permissions ...string) error {
+	return deniedNeeds(r.id, permissions...)
+}
+
+// deniedNeeds is the one text of a missing permission: the caller adds "wpmu.<fn>: " (or "api.<fn>: ").
+func deniedNeeds(pkg string, permissions ...string) error {
+	q := make([]string, len(permissions))
+	for i, p := range permissions {
+		q[i] = fmt.Sprintf("%q", p)
+	}
+	list, noun := strings.Join(q, ", "), "permission"
+	if n := len(q); n > 1 {
+		list, noun = strings.Join(q[:n-1], ", ")+" and "+q[n-1], "permissions"
+	}
+	return fmt.Errorf("%w: %s needs the %s %s, which it does not have", errPermission, pkg, list, noun)
 }
 
 // contain refuses a package of the standard the calls of wpmu that reach past its permissions
@@ -170,10 +183,14 @@ func (r *Realm) contain(name string, a args) error {
 		return nil
 	}
 	need := func(permissions ...string) error {
+		var missing []string
 		for _, p := range permissions {
 			if !r.may(p) {
-				return r.refusal(p)
+				missing = append(missing, p)
 			}
+		}
+		if len(missing) > 0 {
+			return r.refusal(missing...) // all of them, not the first
 		}
 		return nil
 	}
@@ -200,7 +217,7 @@ func (r *Realm) contain(name string, a args) error {
 	case name == "session.capture":
 		return need("send", "lines")
 	case slices.Contains([]string{"session.disconnect", "session.feed", "session.setCharset", "session.setGameType"}, name):
-		return fmt.Errorf("%w: not for packages", errPermission)
+		return fmt.Errorf("%w: %s may not call it, it is not for packages", errPermission, r.id)
 	}
 	return nil
 }

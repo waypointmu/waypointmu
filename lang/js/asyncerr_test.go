@@ -102,3 +102,31 @@ func TestBreachesTellTheManager(t *testing.T) {
 		t.Fatalf("disabled %v, manager told %d times", realm.Disabled(), told)
 	}
 }
+
+// Every permission denial reads `wpmu.<fn>: permission denied: <pkg> needs the "<perm>" permission,
+// which it does not have`, and one that needs several permissions lists all the missing ones.
+func TestPermissionDenialTexts(t *testing.T) {
+	g, _ := stdRig(t, "demo/perm", `export function start(api) {
+  const out = [];
+  const note = (label, e) => out.push(label + "=" + e.message);
+  try { wpmu.items.add({ name: "x" }); } catch (e) { note("items", e); }
+  try { wpmu.session.disconnect(); } catch (e) { note("disconnect", e); }
+  wpmu.events.raise("done", out.join("\n"));
+}`)
+	r, ok := g.bus.find("done")
+	if !ok {
+		t.Fatalf("no result: %v", g.logs)
+	}
+	got, _ := r.args[0].(string)
+	for _, want := range []string{
+		`items=wpmu.items.add: permission denied: demo/perm needs the "send", "lines" and "input" permissions, which it does not have`,
+		`disconnect=wpmu.session.disconnect: permission denied: demo/perm may not call it, it is not for packages`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in\n%s", want, got)
+		}
+	}
+	if err := (&Realm{id: "demo/perm"}).refusal("send"); err.Error() != `permission denied: demo/perm needs the "send" permission, which it does not have` {
+		t.Errorf("single: %v", err)
+	}
+}
