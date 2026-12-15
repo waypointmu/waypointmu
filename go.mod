@@ -16,8 +16,6 @@ require (
 	golang.org/x/sys v0.50.0
 	golang.org/x/text v0.44.0
 	modernc.org/libc v1.83.0
-	modernc.org/libquickjs v0.16.0
-	modernc.org/quickjs v0.28.0
 	modernc.org/sqlite v1.64.0
 )
 

@@ -1,7 +1,7 @@
 # Engine swap: modernc QuickJS to go-quickjs
 
 Default engine: `github.com/go-quickjs/go-quickjs` v0.48.0 (pure Go, engine_goqjs.go).
-`-tags wpmu_qjs_modernc` selects the old modernc.org/quickjs (kept only until the owner decides);
+The old modernc.org/quickjs engine was removed (owner decision, 2026-12-15);
 `-tags wpmu_nojs` has no engine. `-tags quickjs_jit` turns on go-quickjs's experimental JIT
 (native, not js/wasm); it is OFF by default.
 

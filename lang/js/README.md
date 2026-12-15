@@ -2,8 +2,8 @@
 
 The QuickJS binding: `Runtimes` (one per engine) -> `Runtime` (one per world) -> `Realm` (one per package).
 
-- **Engine:** `modernc.org/quickjs` (pure Go) behind the small `vm`/`engine` interfaces in `engine.go`, so a cgo engine can replace it. `wpmu_nojs` builds keep the package; `New` returns `ErrUnavailable`.
-- **Realms:** modernc.org/quickjs exposes one context per QuickJS runtime, so each realm is its own runtime. Realms are fully isolated, and `script_memory` (`script_memory_ext` for client extensions) is an exact allocator limit **per realm**. The design said one runtime per world with a shared limit (C5); this is stricter isolation with a per-realm limit.
+- **Engine:** `github.com/go-quickjs/go-quickjs` (pure Go, no cgo, builds for js/wasm) behind the small `vm`/`engine` interfaces in `engine.go`. `wpmu_nojs` builds keep the package; `New` returns `ErrUnavailable`.
+- **Realms:** go-quickjs exposes one context per runtime, so each realm is its own runtime. Realms are fully isolated, and `script_memory` (`script_memory_ext` for client extensions) is an exact allocator limit **per realm**. The design said one runtime per world with a shared limit (C5); this is stricter isolation with a per-realm limit.
 - **Limits:** every call goes through `core.Watchdog` (handler soft/hard, alias, load deadlines from `core.ScriptLimits`); nested JS -> Go -> JS calls share the outer budget; interrupts and out-of-memory count as hard breaches, and `script_breach_max` within `script_breach_window` disables the package.
 - **Sources only:** packages are ES module source. `import` resolves only relative paths inside the package. Bytecode is never loaded from a package or the network.
 - **Entry module:** `export function start(gnext)` and optional `export function stop(reason)`, declared by those names (the binding appends a line exposing them; `export default` or renamed exports are not picked up). Packages are expected to be bundled (esbuild) into one module; imported modules load from source each time.

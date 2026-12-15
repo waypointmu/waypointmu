@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//go:build !wpmu_nojs && !wpmu_qjs_modernc && quickjs_jit && !js
+//go:build !wpmu_nojs && quickjs_jit && !js
 
 package js
 

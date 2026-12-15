@@ -11,9 +11,8 @@ import (
 var ErrUnavailable = errors.New("js: JavaScript is not available in this build (wpmu_nojs)")
 
 // vm is the small engine interface lang/js needs from a JavaScript engine. The default build
-// implements it over go-quickjs (engine_goqjs.go); the wpmu_qjs_modernc tag selects modernc.org/quickjs
-// (engine_quickjs.go); keeping it this small lets
-// a cgo engine (buke/quickjs-go) replace it later without touching the binding.
+// implements it over go-quickjs (engine_goqjs.go); keeping it this small lets another engine
+// replace it without touching the binding.
 //
 // A vm is owned by the engine loop: every method except Interrupt runs on the loop.
 type vm interface {

@@ -10,7 +10,7 @@ import (
 
 // BenchmarkLoadLCARS is a package's load through the real Realm path: a new vm, the prelude and cairn,
 // then the package's parse, compile and start (the LCARS operations console of ui_api_test.go).
-// Compare engines with: go test -run x -bench . ./lang/js/ [-tags wpmu_qjs_modernc]
+// Run with: go test -run x -bench . ./lang/js/
 func BenchmarkLoadLCARS(b *testing.B) {
 	u := newUIRig(b)
 	u.mustLoad("fs", "ops", lcarsOps) // warm the bytecode cache and the process
