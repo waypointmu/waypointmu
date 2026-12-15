@@ -47,7 +47,7 @@ existing `vm` interface over `syscall/js`; one instance per realm, with its own 
 | New dependency | **Yes**: the QuickJS C source and a wasm C toolchain (wasi-sdk or Emscripten) at build time |
 | Runaway | Yes: `JS_SetInterruptHandler` checking a deadline against an imported clock; `JS_SetMemoryLimit` for memory |
 
-Cost: the C shim (the eight `vm` methods), `engine_browser.go`, wiring `lang/js` and mpkg's JS
+Cost: the C shim (behind the ten `vm` methods), `engine_browser.go`, wiring `lang/js` and mpkg's JS
 target into `cmd/wpmu-web`, a build step, and a second wasm file (size not measured; expect several
 hundred KB before compression). ES modules and language behaviour are the same as on desktop. The
 `quickjs-emscripten` npm package is an off-the-shelf form of the same thing, but it is a new npm
