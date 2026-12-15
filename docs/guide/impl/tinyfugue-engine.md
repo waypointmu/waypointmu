@@ -71,8 +71,7 @@ The browser build has no raw sockets: connections go through the relay (`wpmu_re
 
 Mudlet tests are never part of the TF tests.
 
-## Recent/upcoming changes
+## Open items
 
-- gtfparser has uncommitted work (`commands.go hostfuncs.go interp.go match.go proc.go timefuncs.go worlds.go`, new `fs.go`); the file-host/virtual-file seam may change.
-- Pending ports (`lang/tf/README.md`): event bus for GUI heads, `/log` into the logs directory, `/version` wording; gtfparser v0.0.14 items (client hook events, `/localecho` handshake, `FileHost`) were planned; current tag is v0.0.24.
-- The package host (tf-lib installation) is being changed by other work.
+- Pending ports (`lang/tf/README.md`): event bus for GUI heads, `/log` into the logs directory, `/version` wording; gtfparser v0.0.14 items (client hook events, `/localecho` handshake, `FileHost`) were planned and the pin is now v0.0.24 (`go.mod`); which of them landed was not re-checked.
+- The file-host/virtual-file seam (gtfparser `fs.go`) was changing when this page was written; not re-verified.

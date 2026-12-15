@@ -102,8 +102,7 @@ Scripts that use these do not run in stock `tf`.
 | Origins and policy | Principal mapped to origin (`user` unrestricted, `pkg:<id>` file-restricted, `peer:<device>`); shell only for `user` | design 08 "Principals and origins" |
 | `/addworld` switches, tiny.world one-line format, `/package`, gnext helpers, cairn-tf | not documented here: not verified | see the implementation page |
 
-## Recent/upcoming changes
+## Open items
 
-- The package host and the web client's tf-lib install are being changed by other work; the missing-file startup messages above may change with it.
-- gtfparser has uncommitted changes (`commands.go hostfuncs.go interp.go match.go proc.go timefuncs.go worlds.go fs.go`) not reflected here.
-- Design 08 lists as pending: `FileHost` over vfs, `/log` into the logs directory, the multi-session event bus (`lang/tf/README.md`).
+- gtfparser is pinned at v0.0.24 (`go.mod`). Not verified here: whether the working tree of the gtfparser checkout still has uncommitted changes.
+- Design 08 and `lang/tf/README.md` list as pending: `FileHost` over vfs, `/log` into the logs directory, the multi-session event bus, the `/version` wording.

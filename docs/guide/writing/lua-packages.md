@@ -324,12 +324,9 @@ its own files and the declared libraries.
 | Calling the mapper, `playSoundFile`, `ttsSpeak` | stubs that raise; check `docs/guide/compat/lua-mudlet.md` |
 | Assuming Mudlet mode in the web client | the web client runs native Lua only |
 
-## Recent/upcoming changes
-
-(The package host is being changed by other work; verify against the current standard before
-publishing a package.)
+## Open items
 
 - The `.wpk` format is retired in favour of `.mudcpk` (gmcpkg); manifest, permission names and install commands above follow the standard's draft 0.1 and may change.
 - Namespace sharing between packages of one publisher (shared data, widgets, code): ADR pending.
-- Planned in `lang/lua/README.md`: client extensions in Lua with their own state, blocking work (HTTP, large queries) resuming the coroutine, full permanent-trigger-tree semantics, module sync and priorities.
+- Planned in `lang/lua/README.md`: memory per world, blocking work (HTTP, large queries) resuming the coroutine; the other items of its older list are built (see the Lua compatibility page).
 - `/package grant` and `mudlet_push` defaults may change with the consent work.

@@ -88,7 +88,7 @@ TF can call `/lua` and `/js` (WaypointMU-only); Lua and JS call `wpmu.tf.eval(co
 - `/dc` disconnects the current world. `/reconnect [world]` (WaypointMU-only) reconnects.
 - Warnings go to the console with the file and line: `% FILE, line N: macro: message`.
 
-## Recent/upcoming changes
+## Open items
 
-- The package host and web boot are being changed by other work: how `tf-lib` is installed and its startup messages may change.
-- gtfparser has uncommitted changes; examples were run against its working tree and the built `gtfrun` of 2026-12-15.
+- How `tf-lib` is installed and its startup messages are owned by the package host and web boot; not re-verified after the merge.
+- Examples were run against gtfparser's working tree and the built `gtfrun` of 2026-12-15, not a tagged release.

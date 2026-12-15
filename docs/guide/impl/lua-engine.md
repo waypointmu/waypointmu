@@ -226,11 +226,8 @@ Run for this page: `TestExampleScripts`, `TestRunawayLoopAborts`, `TestBudgetErr
 the Mudlet layer `TestTriggerRestylesLine`, `TestRegexTriggerMatchesAndGag`, `TestEchoInsideTrigger`,
 `TestAliases`, `TestTimers`, `TestGMCP`: all passed. Full-package runs: `go test ./lang/lua/mudlet -count=1` passed in 224 s (3 min 46 s wall including build) on an Apple M4 on 2026-12-15, which includes the spec harness against the recorded `spec-results.txt`.
 
-## Recent/upcoming changes
+## Changes since this page was first written
 
-(Other work is changing the package host; treat this list as a marker.)
-
-- `.wpk` retired for `.mudcpk` (gmcpkg): `luapkg.Target.LoadWPK` and `mpkg` install paths may change; `rec.Std` (standard packages) is the surviving route.
-- Memory per world (the `script_memory` 64 MiB ceiling is per call today, not per world) and "three breaches in 60 s" are in the README's "still to build" list for Mudlet packages; the breach limits appear in `core/limits.go` and `limits.go` in the Mudlet layer; the exact enforcement path was not traced.
-- Planned in `lang/lua/README.md`: client extensions in Lua with their own state, blocking work through `core.Async` resuming the coroutine, Mudlet permanent trigger tree semantics beyond the current import.
-- `docs/design/web-js-packages.md` proposes an interpreter-loop check for the web; the Lua instruction counter already is one.
+- `.wpk` is retired for `.mudcpk` (gmcpkg); `rec.Std` (standard packages) is the install route (`pkg/mpkg`).
+- The `breached` state and `/package -e` revival were added for JavaScript packages (`StdHost.Breached` in `pkg/mpkg/std_run.go`); `lang/lua` does not reference `Breached`, so a Lua package of the standard is not marked this way (grep, not traced further). Denial wording, commands needing `input` and the duplicate-command warning were changed in `lang/js`; the Lua side was not re-checked.
+- Still open (`lang/lua/README.md` "still to build"): memory per world (the `script_memory` 64 MiB ceiling is per call), blocking work through `core.Async`, client extensions in Lua with their own state (not verified). `docs/design/web-js-packages.md` proposes an interpreter-loop check for the web; the Lua instruction counter already is one.
