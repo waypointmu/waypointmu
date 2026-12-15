@@ -123,16 +123,16 @@ WaypointMU's JavaScript is not a browser and not Node. The engine has no DOM and
 
 | Topic | Here | In V8/Node/browsers |
 |---|---|---|
-| DOM (`window`, `document`, `XMLHttpRequest`, `WebSocket`, `indexedDB`) | Absent | Present in browsers |
+| DOM (`window`, `document`, `XMLHttpRequest`, `WebSocket`, `indexedDB`) | Absent; `window` and `document` are deliberately not defined, and `WebSocket` is not built (design note `docs/design/web-std-websocket.md`) | Present in browsers |
 | Node (`process`, `Buffer`, `require`, `module`, `fs`) | Absent by design; `typeof process`, `Buffer`, `require` are all `undefined`. go-quickjs ships a `stdlib` with these, which lang/js never installs | Present in Node |
-| `fetch`, `Headers`, `Request`, `Response` | **No global** at this commit. Use `wpmu.fetch(url, opts)` / `wpmu.http.request` (permission `net:<host>`) | Global |
+| `fetch` | A lazy global alias over `wpmu.http.request` (permission `net:<host>`) returning a minimal Response-like object; text body only. `Headers`, `Request`, `Response` classes do **not** exist | Full `fetch` |
 | Error message texts | Not V8's: `null.x` gives `cannot read property "x" of null`; calling a missing method gives `undefined is not a function`; `new Array(-1)` gives `invalid array length`; `JSON.parse("{x")` gives `expected a property name in JSON at position 1` | `Cannot read properties of null (reading 'x')`, `o.f is not a function`, `Invalid array length`, ... |
 | `e.constructor.name` for these | Same class (`TypeError`, `RangeError`, `SyntaxError`) | |
 | Stack traces | V8 style (`Error: x\n    at f (<eval>:1:21)`), with line and column; module names appear as `<name>` for the compiled entry | |
 | `eval` and `new Function` | Work (the realm is created without `WithoutCodeGeneration`) | Work, unless CSP forbids |
 | `Date` local time and `toLocaleString` | Follow the host's zone and the Intl data; web build uses slim locale data | |
-| `console` | Only `log`, `info`, `warn`, `error`, each joining its arguments (strings as is, others as JSON) into `wpmu.log.*`. No `console.table`, `group`, `time` | Full console |
-| `setTimeout(fn, ms, ...args)` | Extra arguments are **not** forwarded; minimum delay 10 ms; at most 256 timers per package | Min 1 to 4 ms; unlimited |
+| `console` | `log`, `info`, `warn`, `error` join their arguments (strings as is, others as JSON) into `wpmu.log.*`; `debug`, `assert`, `count`, `countReset`, `time`, `timeEnd`, `timeLog`, `trace` are added by the standard-names layer. No `table`, `group` | Full console |
+| `setTimeout(fn, ms, ...args)` | Extra arguments are forwarded; minimum delay 10 ms; at most 256 timers per package | Min 1 to 4 ms; unlimited |
 | `queueMicrotask`, `performance.now` | Present; `performance` has only `now()` (ms since the package's realm started, real time) | |
 | `structuredClone` | A reduced implementation: plain objects, arrays, `Date`, `Map`, `Set`; throws `DataCloneError` for functions and symbols; depth over 64 is an error. Typed arrays, `RegExp`, class instances do not round trip | Full |
 | `localStorage` | Present; `sessionStorage` absent | |
@@ -145,7 +145,7 @@ WaypointMU's JavaScript is not a browser and not Node. The engine has no DOM and
 Source: `lang/js/ENGINE-DIFFERENCES.md`; `lang/js/api.go` (prelude, lines 212-237); `core/limits.go`
 (`DefaultScriptLimits`); scratch-program probes of the fork for error texts and the absent globals;
 `demo-js-packages/results/web.md` row 7 ("Hostile package": `fetch`, `XMLHttpRequest`, `WebSocket`,
-`importScripts`, `postMessage`, `indexedDB`, `navigator`, `self` all `undefined` at that time).
+`importScripts`, `postMessage`, `indexedDB`, `navigator`, `self` all `undefined` at that time; `navigator` and `self` are defined now, the rest still are not).
 
 ### Differences from the Packaging Standard
 
@@ -164,19 +164,28 @@ the ECMAScript intrinsics and `queueMicrotask`.
 | Standard name | Supported? | How it differs | Source |
 |---|---|---|---|
 | `globalThis` | Yes | | engine |
-| `setTimeout`, `clearTimeout` | Yes | Backed by `wpmu.timer.after`; min 10 ms; `...args` ignored; `ms` default 0; returns a number handle | `api.go:212-214` |
+| `setTimeout`, `clearTimeout` | Yes | Backed by `wpmu.timer.after`; min 10 ms; `...args` forwarded; `ms` default 0; returns a number handle | `api.go:212-214` |
 | `setInterval`, `clearInterval` | Yes | Backed by `wpmu.timer.every` | `api.go:213` |
 | `queueMicrotask` | Yes | Throws `TypeError` for a non-function; an exception in the callback is logged (`queueMicrotask: ...`), not rethrown | `api.go:215` |
 | `performance.now()` | Yes | Only `now`; no `mark`, `measure`, `timeOrigin` | `api.go:219-220` |
 | `structuredClone` | Partly | See above | `api.go:221` |
-| `console.log/info/warn/error` | Yes | Go to the package's log; other methods absent | `api.go:237` |
+| `console.*` | Yes | Go to the package's log; `table` and `group` absent | `api.go:237`, `api_stdnames_prelude.go` |
 | `URL`, `URLSearchParams` | Yes | Pure JavaScript, WHATWG-style; inputs over 8 MiB refused; some setters throw `TypeError: ... cannot be set in this implementation` | `api_webapis.go` |
 | `TextEncoder`, `TextDecoder` | Yes | UTF-8 only; `new TextDecoder("latin1")` throws `RangeError: unsupported encoding`; `fatal` and `ignoreBOM` supported | `api_webapis.go:464-490` |
 | `atob`, `btoa` | Yes | Forgiving base64, errors are `InvalidCharacterError` | `api_webapis.go:502-560` |
 | `localStorage` | Yes | String keys and values, synchronous; 5 MiB quota (keys and values, UTF-8) per package per world, `QuotaExceededError` beyond it; kept across restarts; writes go to the store behind the scenes | `api_storage.go:26`, `:178-194` |
 | `sessionStorage` | No | A package's memory is per connection | `api_storage.go:177` |
-| `fetch`, `Headers`, `Request`, `Response` | No (global) | `wpmu.fetch(url, {sha256, maxSize})` resolves `{text, sha256, fromCache}`; `wpmu.http.request(url, {method, headers, body, maxSize})` resolves `{status, reason, url, ok, headers, cookies, text}`. Both need `net:<host>`; a denial rejects with `permission denied: net:<host>` | `api.go:841-905` |
-| `AbortController`, `AbortSignal`, `Event`, `EventTarget`, `DOMException`, `Blob`, `File`, `FormData`, `crypto`, `navigator`, `self` | Not at this commit | Being added in a separate branch; see below | |
+| `fetch` | Yes (lazy) | Alias of `wpmu.http.request`, so `net:<host>` applies; returns a minimal Response-like object (`ok`, `status`, `headers.get/has/forEach`, `text`, `json`, `arrayBuffer`, `blob`, one read); body text only (binary is not byte-exact); `{signal}` rejects at abort and drops the late result | `lang/js/README.md` "Standard names" |
+| `Headers`, `Request`, `Response` | No | Not defined | |
+| `wpmu.fetch(url, {sha256, maxSize})` / `wpmu.http.request(url, {method, headers, body, bodyBase64, maxSize})` | Native | `fetch` resolves `{text, sha256, fromCache}`; `request` resolves `{status, reason, url, ok, headers, cookies, text}`. `body` may also be `URLSearchParams`, `FormData`, `Blob` or an ArrayBuffer view. Both need `net:<host>`; a denial rejects (see the permission text below) | `api.go:841-905`, `api_stdnames_prelude.go` |
+| `self` | Yes | `globalThis` | `api_stdnames_prelude.go` |
+| `DOMException` | Yes | Named errors with legacy `code`; no `*_ERR` constants, no `cause` | same |
+| `Event`, `CustomEvent`, `EventTarget` | Yes | Separate from `wpmu.events`; no capture or bubble tree, no `on<type>` attributes | same |
+| `AbortController`, `AbortSignal` | Yes | `abort`, `timeout`, `any`, `throwIfAborted`, `onabort`; `fetch`/`http.request` honor `{signal}` by rejecting at abort (the Go request runs on to its own limit) | same |
+| `crypto` | Partly | `getRandomValues` (up to 64 KiB), `randomUUID`, `subtle.digest` (SHA-1, 256, 384, 512; input up to 16 MiB) over `wpmu.crypto.random` / `wpmu.crypto.digest`; no other `subtle` method | same |
+| `Blob`, `File`, `FormData` | Yes | In memory, 16 MiB each and 32 MiB live per realm; no `stream()` | same |
+| `navigator` | Yes | `userAgent` `WaypointMU/<version> (<gui\|tui>)`, `language(s)`, `onLine`, `hardwareConcurrency` 1, `platform` | same |
+| `reportError` | Yes | Alias of `wpmu.log.error` | same |
 | `WebAssembly` | No | | probe |
 | `process`, `Buffer`, `require`, `module` | No | By design | lang/js never calls go-quickjs's `stdlib.Install` (its `stdlib` import is WaypointMU's cairn) |
 | `window`, `document` | No | | |
@@ -199,7 +208,7 @@ The table below is the shape the golden file `lang/js/testdata/api.golden` recor
 
 | Name | Kind | Needs |
 |---|---|---|
-| `api.on("command", name, fn)` | sync | `ui:commands` or `input` |
+| `api.on("command", name, fn)` | sync | `input` (`ui:commands` for client-wide packages) |
 | `api.on("line"/"prompt", fn)` | sync | `lines` |
 | `api.on("input", fn)` | sync | `input` |
 | `api.on("install"/"upgrade"/"enable"/"disable"/"remove"/"connect"/"disconnect", fn)` | sync | |
@@ -230,19 +239,17 @@ Source: `lang/js/api.go` (the `API` table, lines 47-132), `lang/js/api_core.go` 
 `lang/js/testdata/api.golden`, `lang/js/README.md` ("wpmu.* today"; its status column is partly out of date:
 it lists `session.*` and `commands.add` as stubs, and `api.go` still marks `session.send` and `commands.add` as stubs).
 
-## Recent/upcoming changes
+## Changes since the first version of this page
 
-Other agents are changing these areas while this page was written. The page describes the behaviour in this worktree.
+These are in the text above; the list is for readers who knew the earlier page.
 
-- A standard-names layer (commit `326ed4b` in the `waypointmu-stdapi` checkout, not merged here) adds `self`,
-  `DOMException`, `Event`/`EventTarget`, `AbortController`/`AbortSignal`, `crypto.getRandomValues`/`randomUUID`/
-  `subtle.digest`, `Blob`/`File`/`FormData`, `navigator` and console extras. The rows above marked "Not at this commit"
-  will change when it lands. Global `fetch`, `Headers`, `Request` and `Response` are not in that commit.
-- Package-host fixes in the main checkout, uncommitted when written: logging of async rejections (the worktree
-  already logs an async handler's rejection through `cberr`), the auto-disable state (today a package disabled after
-  three hard breaches is shown as `running` by `/package list` and is revived only by `-d` then `-e`; the flag does not
-  survive a restart), and the texts of denial messages (today they differ by call: `api.send` says `permission denied:
-  <pkg> needs the "send" permission, which it does not have`, `wpmu.session.disconnect` says `permission denied: not for
-  packages`, `wpmu.fetch` says `permission denied: net:<host>`).
-- `lang/js/README.md` still says the entry is read only by the names `start` and `stop`, and that renamed exports are not
-  picked up; `runtime.go` now also handles `export {...}` and `export *` lists.
+- The standard-names layer (commits `326ed4b`, `d3d5ba2`; `lang/js/api_stdnames.go`, `api_stdnames_prelude.go`; security review in `lang/js/WEBAPIS_SECURITY.md`) added the globals in the table above, the host functions `wpmu.crypto.random`, `wpmu.crypto.digest` and `wpmu.navigator.info`, and the `bodyBase64` option; `core.APIVersion` is 27. Source: `core/apiversion.go`.
+- An async handler's rejection is logged like a synchronous throw (`7081876`).
+- A package switched off after hard breaches is shown in state `breached` by `/package list`, stays off across restarts, and `/package -e <id>` runs it again (reason `limits`; `pkg/mpkg/std.go`, test `TestStdBreachedStaysOffUntilEnabled`).
+- Denials have one text: `wpmu.<fn>: permission denied: <pkg> needs the "<permission>" permission, which it does not have` (several missing permissions are listed, as for `items.*`, which needs `send`, `lines` and `input`); a permission that would be asked reads `... which it does not have yet (ask with wpmu.perm.request)`; the session functions say `permission denied: <pkg> may not call it, it is not for packages`. Source: `lang/js/api.go` (`check`), `api_core.go` (`deniedNeeds`, `contain`).
+- `api.on("command", name, fn)` needs the `input` permission for a world package (`ui:commands` is accepted for client-wide packages); a second package registering the same name logs a warning, and the first registered answers. `api_core.go` (`warnDuplicateCommand`).
+- A trigger without a name is called `trigger (unnamed: <pattern>)` in errors and breaches (`api.go`).
+- `headless.Options.StorageDir` gives headless JavaScript packages `wpmu.store` (kv, db) and `wpmu.fs`.
+- The `lang/js/README.md` entry-module and bytecode paragraphs were corrected (renamed exports work through the root module; no bytecode with go-quickjs).
+
+Still in progress: a persistent compiled-code store for the core (the fork's serializer is not consumed; see the engine page).
