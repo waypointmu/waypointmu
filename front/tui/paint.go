@@ -391,6 +391,9 @@ func (c *composer) paint(win string, n *ui.Node, r Rect) string {
 			b.Text(r.X, r.Y+row, r.W, s, st)
 		}
 	}
+	if label, ok := c.part(n, r); ok {
+		return label
+	}
 	switch n.Widget {
 	case "box", "dialog":
 		title := str(n, "title")
@@ -573,6 +576,9 @@ func (c *composer) paint(win string, n *ui.Node, r Rect) string {
 			st := p.tone(n, "accent")
 			if t, _ := n.Props["tone"].(string); t != "" && t != "dim" {
 				st.Attr |= Reverse // a toned button is filled
+			}
+			if n.Props["state"] == "down" {
+				st.Attr |= Reverse | Bold // pressed: the selected one of a row of tabs
 			}
 			put(0, "[ "+s+" ]", st)
 		}
@@ -774,14 +780,21 @@ func roleOfBlock(st Style, p palette) string {
 
 func (c *composer) gauge(n *ui.Node, r Rect) string {
 	p := c.p
-	label := str(n, "label", "text")
 	val, _ := num(n.Props["value"])
 	mx, ok := num(n.Props["max"])
 	if !ok || mx == 0 {
 		mx = 100
 	}
 	frac := math.Max(0, math.Min(1, val/mx))
+	raw := str(n, "label", "text")
+	label := wm.GaugeText(raw, n.Props)
 	pct := ui.Format(math.Round(frac*100)) + "%"
+	switch {
+	case strings.Contains(raw, "{pct}"):
+		pct = "" // the text already says it
+	case ok && !strings.ContainsAny(label, "0123456789"):
+		pct = ui.Format(val) + "/" + ui.Format(mx) // no numbers in the text: the value itself, as a GMCP+ bar
+	}
 	role := "primary"
 	switch {
 	case frac < 0.25:
@@ -797,14 +810,20 @@ func (c *composer) gauge(n *ui.Node, r Rect) string {
 		x += c.b.Text(x, r.Y, r.W, label+" ", p.fg("secondary"))
 	}
 	barW := r.X + r.W - x - TextWidth(pct) - 1
+	if pct == "" {
+		barW++
+	}
 	if barW < 1 {
 		c.b.Text(x, r.Y, r.X+r.W-x, pct, p.fg(role))
 		return label
 	}
 	eighths := int(math.Round(frac * float64(barW) * 8))
-	st := p.fg(role)
 	for i := range barW {
-		ch := ' '
+		ch, st := '░', p.fg(role)
+		st.Attr |= Dim // the track
+		if eighths > i*8 {
+			st.Attr &^= Dim
+		}
 		switch {
 		case eighths >= (i+1)*8:
 			ch = '█'
