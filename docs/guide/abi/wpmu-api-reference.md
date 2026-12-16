@@ -60,6 +60,9 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.hints.show` | `hint` | none | Shows a hint to the player (needs a window manager). |
 | async | `wpmu.http.request` | `url, opts` | net:<host> (not verified) | Makes an HTTP request with method, headers and body options. |
 | async | `wpmu.http.download` | `url, path` | net:<host> | GETs an http or https URL and writes a 2xx body to path in the package folder (fs.write's path rules, no creating folders); 64 MiB cap; resolves {status, url, size}, rejects on any other answer and writes nothing. |
+| sync | `wpmu.keys.bind` | `chord, handler` | input | Binds a key chord (e.g. "Ctrl+Shift+F5"; modifiers Ctrl, Alt, Shift, Meta) to a function, run on the engine loop, or to a command string, sent as the player's typed command. Returns the binding id. The most recent enabled binding of a chord wins a press; the head sends the key on only when no binding took it. Bindings go when the package's realm closes. |
+| sync | `wpmu.keys.unbind` | `id` | input | Removes a binding of the package. |
+| sync | `wpmu.keys.enable` | `id, on` | input | Turns a binding of the package on or off. |
 | sync | `wpmu.input.append` | `text` | input (standard packages) | Appends text to the player's input line. |
 | sync | `wpmu.input.block` | `word` | input (standard packages) | Blocks a word from input completion. |
 | sync | `wpmu.input.clear` |  | input (standard packages) | Empties the input line. |
