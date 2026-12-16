@@ -115,6 +115,10 @@ type Options struct {
 
 	// Clipboard writes text to the system clipboard (wpmu.clipboard.set); nil = none.
 	Clipboard func(world, text string) error
+	// ClipboardRead returns the system clipboard's text (wpmu.clipboard.get); nil = "not available
+	// in this client". The engine refuses world and game packages before it calls; the head must
+	// also ask the player for perm.ClipboardRead before it returns anything.
+	ClipboardRead func(world string) (string, error)
 	// Media plays a package's sound (wpmu.media.play, stop); nil = "not available in this client".
 	Media MediaHost
 	// Input is the worlds' input line in the front end (wpmu.input); nil = none.

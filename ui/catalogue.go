@@ -70,7 +70,11 @@ func def(w WidgetSpec) { catalogue[w.Name] = w }
 func init() {
 	S, N, B, L, O, A := KindString, KindNumber, KindBool, KindList, KindObject, KindAny
 	// Containers
-	def(WidgetSpec{Name: "box", Group: "container", Container: true, Props: []PropSpec{p("title", S), enum("border", "none", "line", "rounded", "double", "heavy"), p("collapsible", B), p("open", B)}, Events: []string{"toggle"}})
+	// borderTop, borderRight, borderBottom and borderLeft are the width of each side's border in px
+	// (the units of the main console's inset, catalogue_mudlet.go), for a box whose sides differ;
+	// "border" still picks the line style.
+	def(WidgetSpec{Name: "box", Group: "container", Container: true, Props: []PropSpec{p("title", S), enum("border", "none", "line", "rounded", "double", "heavy"), p("collapsible", B), p("open", B),
+		p("borderTop", N), p("borderRight", N), p("borderBottom", N), p("borderLeft", N)}, Events: []string{"toggle"}})
 	for _, n := range []string{"row", "col", "grid", "stack"} {
 		def(WidgetSpec{Name: n, Group: "container", Container: true})
 	}
@@ -83,7 +87,7 @@ func init() {
 	def(WidgetSpec{Name: "textport", Group: "text"})
 	def(WidgetSpec{Name: "text", Group: "text", Props: []PropSpec{p("value", A), p("wrap", B), enum("align", "left", "center", "right"), p("mono", B)}, Events: []string{"link"}})
 	def(WidgetSpec{Name: "rich", Group: "text", Props: []PropSpec{p("template", S)}})
-	def(WidgetSpec{Name: "label", Group: "text", Props: []PropSpec{p("text", A), p("image", A), enum("align", "left", "center", "right"), p("hover", O), p("click", B)}, Events: []string{"click", "hover", "leave"}})
+	def(WidgetSpec{Name: "label", Group: "text", Props: []PropSpec{p("text", A), p("image", A), enum("align", "left", "center", "right"), p("hover", O), p("click", B)}, Events: []string{"click", "hover", "enter", "leave"}})
 	def(WidgetSpec{Name: "console", Group: "text", Props: []PropSpec{p("lines", L), p("wrap", B), p("max", N), p("font", S), p("cmdline", B), p("stamps", B), p("times", L)}, Events: []string{"link", "select"}})
 	def(WidgetSpec{Name: "log", Group: "text", Props: []PropSpec{p("rows", L), p("kinds", A), p("max", N)}, Events: []string{"select"}})
 	for _, n := range []string{"heading", "code", "badge"} {
