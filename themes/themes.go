@@ -30,6 +30,15 @@ type Chrome struct {
 	Danger     string `json:"danger"`
 	Warn       string `json:"warn"`
 	OK         string `json:"ok"`
+	// Optional. The clients derive these from the colours above when a theme leaves them out.
+	Shadow       string `json:"shadow,omitempty"`
+	Scrim        string `json:"scrim,omitempty"`
+	DangerText   string `json:"dangerText,omitempty"`
+	Edit         string `json:"edit,omitempty"`
+	EditText     string `json:"editText,omitempty"`
+	Tertiary     string `json:"tertiary,omitempty"`
+	Quaternary   string `json:"quaternary,omitempty"`
+	HeaderAccent string `json:"headerAccent,omitempty"`
 }
 
 // Theme is one theme. Every colour is "#rgb" or "#rrggbb".
@@ -44,6 +53,11 @@ type Theme struct {
 	Link      string   `json:"link"`
 	ANSI      []string `json:"ansi"` // exactly 16
 	Chrome    Chrome   `json:"chrome"`
+	// Schema v2, all optional (standard/README.md). Passed to the clients as written; they use the
+	// values they understand.
+	Shape   json.RawMessage `json:"shape,omitempty"`
+	Widgets json.RawMessage `json:"widgets,omitempty"`
+	Layout  json.RawMessage `json:"layout,omitempty"`
 }
 
 // MaxFileSize is the largest theme file that is read.
@@ -108,6 +122,28 @@ func Parse(data []byte) (Theme, error) {
 		fields = append(fields, field{fmt.Sprintf("ansi[%d]", i), &t.ANSI[i]})
 	}
 	for _, f := range fields {
+		if !hexRe.MatchString(*f.v) {
+			return t, fmt.Errorf("theme: %s must be a #rgb or #rrggbb colour", f.path)
+		}
+		*f.v = strings.ToLower(*f.v)
+	}
+	for _, f := range []struct {
+		path string
+		v    json.RawMessage
+	}{{"shape", t.Shape}, {"widgets", t.Widgets}, {"layout", t.Layout}} {
+		var o map[string]any
+		if len(f.v) > 0 && json.Unmarshal(f.v, &o) != nil {
+			return t, fmt.Errorf("theme: %s must be an object", f.path)
+		}
+	}
+	for _, f := range []field{
+		{"chrome.shadow", &c.Shadow}, {"chrome.scrim", &c.Scrim}, {"chrome.dangerText", &c.DangerText},
+		{"chrome.edit", &c.Edit}, {"chrome.editText", &c.EditText}, {"chrome.tertiary", &c.Tertiary},
+		{"chrome.quaternary", &c.Quaternary}, {"chrome.headerAccent", &c.HeaderAccent},
+	} {
+		if *f.v == "" {
+			continue
+		}
 		if !hexRe.MatchString(*f.v) {
 			return t, fmt.Errorf("theme: %s must be a #rgb or #rrggbb colour", f.path)
 		}
