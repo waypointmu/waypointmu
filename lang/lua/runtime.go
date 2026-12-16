@@ -198,6 +198,7 @@ func (r *Runtime) Close() {
 	r.closed = true
 	r.gen++
 	r.closeExts()
+	r.dropKeys("") // keys.go
 	r.teardown()
 }
 
@@ -390,6 +391,7 @@ func (r *Runtime) Unload(name string) {
 		r.uiClose(so) // uiraw.go: windows, listeners, elements and data
 	}
 	r.gnOffOwner(name)
+	r.dropKeys(name) // keys.go
 	delete(r.std, name)
 	kept := r.units[:0]
 	for _, u := range r.units {

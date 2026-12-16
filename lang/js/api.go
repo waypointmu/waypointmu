@@ -103,6 +103,7 @@ var API = []APIEntry{
 	{"fs.remove", Async, []string{"path"}},
 	{"fetch", Async, []string{"url", "opts"}},
 	{"http.request", Async, []string{"url", "opts"}},
+	{"http.download", Async, []string{"url", "path"}},
 
 	{"perm.has", Sync, []string{"cap"}},
 	{"perm.request", Async, []string{"cap", "why"}},
@@ -994,6 +995,9 @@ func init() {
 				done(map[string]any{"status": res.Status, "reason": res.Reason, "url": res.URL, "ok": res.OK(),
 					"headers": h, "cookies": res.Cookies, "text": string(res.Body)}, nil)
 			})
+		},
+		"http.download": func(r *Realm, a args, done func(any, error)) {
+			downloadTo(r, a, done, fsFor)
 		},
 		"perm.request": func(r *Realm, a args, done func(any, error)) {
 			if path, ok := strings.CutPrefix(a.str(0), "exec:"); ok {
