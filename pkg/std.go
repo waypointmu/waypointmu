@@ -132,7 +132,7 @@ func ConfiguredRepository(home string) (Repository, error) {
 // client-wide package may have it (perm/reach.go decides the same split).
 func stdPermissions() map[string]bool {
 	out := map[string]bool{}
-	for _, n := range []string{"fetch:game-packs", "ui:world", "ui:window", "ui:focus", "ui:layout", "ui:screen", "session:connect:", "gmcp:", "command:", "store",
+	for _, n := range []string{"fetch:game-packs", "ui:world", "ui:window", "ui:focus", "ui:arrangement", "ui:screen", "session:connect:", "gmcp:", "command:", "store",
 		"speech:listen", "speech:speak", "clipboard:read", "clipboard:write", "call:"} {
 		out[gmcpkg.EnginePlatform+"/"+n] = false
 	}

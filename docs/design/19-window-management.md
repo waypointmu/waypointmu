@@ -577,14 +577,10 @@ wpmu.ui.layout: { current(): string; save(name?): void; load(name): void; reset(
 wpmu.ui.on(ev, fn)  // events below
 ```
 
-**As built (API 29-32).** The saved layouts are `wpmu.ui.layouts` (plural: cairn installs its XML
-layout loader as `wpmu.ui.layout`): `save(name, opts?)`, `load(name, opts?)`, `list(opts?)`,
-`remove(name, opts?)`, `export(name, opts?)`, `import(doc, opts?)`, permission `ui:layout`. There is
-no `current()` or `reset()` yet. `opts.world` is for official client-level extensions and needs
-`ui:worlds` as well; a world's package acts on its own world only. A layout is a named profile of
-the world's `panel-layouts/<world>.json` (`ui/wm/layoutnames.go`); loading one also makes it the
-automatic profile. The event is `layout.changed` `{world, name, op}`, op `save`, `load`, `remove`
-or `import`. Lua has the same functions for its own world (no events yet).
+**As built (API 41).** Core keeps one arrangement per world and front and knows no names for it:
+`wpmu.ui.arrangement.get(opts?)` and `set(a, opts?)`, permission `ui:arrangement`, event
+`arrangement.changed` `{world}`. Named layouts (save, load, recent, rename, import, export, a layout
+per world) are the waypointmu/waypoint-favlayouts package's, kept in its own storage.
 
 ### 7.5 Events
 

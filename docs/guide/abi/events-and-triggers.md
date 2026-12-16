@@ -14,7 +14,7 @@ Raised on the bus with `wpmu.events.on(name, fn)`; they carry one object.
 
 | Event | Who hears it | Payload |
 |---|---|---|
-| `layout.changed` | a world package (its own world); a client-level extension (every world) | `{world, name, op}`, op `save`, `load`, `remove` or `import` (`wpmu.ui.layouts`, api_layout.go) |
+| `arrangement.changed` | a world package (its own world); a client-level extension (every world) | `{world}`: the arrangement of the world's panels and widgets is another now (`wpmu.ui.arrangement`, api_arrangement.go) |
 | `world.opened` | official client-level extension with `ui:worlds` | `{name}`: a world's session was made |
 | `world.connected` | same | `{name}`: the world's connection is up |
 | `gplus.changed` | a world package (its own world); a client-level extension with `ui:worlds` (every world) | `{world, active, layout, views}`, as `wpmu.world.gplus()` returns it |
@@ -23,7 +23,7 @@ A client-level extension needs `ui:worlds` to listen to any of these, because th
 
 ### From Lua
 
-Lua scripts and packages have the same two hooks for their own world, with the same names and shapes: `wpmu.ui.layouts.save / load / list / remove / export / import` (permission `ui:layout`; a failure is `nil, message`) and `wpmu.world.gplus()`, and `wpmu.on("gplus.changed", fn)`. Menu items for Quick access are `wpmu.ui.menu.add`, as before. `wpmu.worlds` and `wpmu.ui.menu.section` belong to client-level extensions, which only JavaScript has today.
+Lua scripts and packages have the same two hooks for their own world, with the same names and shapes: `wpmu.ui.arrangement.get / set` (permission `ui:arrangement`; a failure is `nil, message`) and `wpmu.world.gplus()`, and `wpmu.on("gplus.changed", fn)`. Menu items for Quick access are `wpmu.ui.menu.add`, as before. `wpmu.worlds` and `wpmu.ui.menu.section` belong to client-level extensions, which only JavaScript has today.
 
 ### Convention: default packages and GMCP+
 

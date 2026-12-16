@@ -569,7 +569,7 @@ func init() {
 		},
 		"events.on": func(r *Realm, a args) (any, error) {
 			// events that name the player's worlds: for a client-level extension they need ui:worlds
-			if n := a.str(0); strings.HasPrefix(n, "world.") || r.clientLevel() && (n == "layout.changed" || n == "gplus.changed") {
+			if n := a.str(0); strings.HasPrefix(n, "world.") || r.clientLevel() && (n == "arrangement.changed" || n == "gplus.changed") {
 				if _, err := r.needWorldsPerm(); err != nil {
 					return nil, err
 				}
