@@ -835,8 +835,14 @@ func (r *Realm) call(kind callKind, name string, fn func() error) error {
 			defer end()
 		}
 	}
-	c := rs.o.Loop.Watchdog().BeginIn(debug.ContextID(r.rt.world), "js:"+r.id+": "+name, lim, r.vm.Interrupt, nil)
 	dvm, _ := r.vm.(deadlineVM)
+	wl := lim // what the watchdog's timers get
+	if p, ok := r.vm.(interface{ PollsDeadline() bool }); ok && dvm != nil && p.PollsDeadline() {
+		// The engine counts the hard limit in time the script ran (it discounts what a frozen or
+		// throttled page took); a wall-clock timer would kill an innocent call that straddled the stall.
+		wl.Hard = 0
+	}
+	c := rs.o.Loop.Watchdog().BeginIn(debug.ContextID(r.rt.world), "js:"+r.id+": "+name, wl, r.vm.Interrupt, nil)
 	if dvm != nil && lim.Hard > 0 {
 		clk := rs.o.Loop.Clock()
 		dvm.SetDeadline(clk.Now().Add(lim.Hard), clk.Now)

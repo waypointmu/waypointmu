@@ -1,4 +1,4 @@
-//go:build !wpmu_nojs
+//go:build !wpmu_nojs && !js
 
 package js
 
