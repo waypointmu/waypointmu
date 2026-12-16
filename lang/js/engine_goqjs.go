@@ -67,11 +67,23 @@ type gqVM struct {
 	depth  int
 	cur    context.Context
 
-	// The hard deadline of the current call, polled by the engine itself (SetDeadline).
-	dl    time.Time
-	dlNow func() time.Time
-	dlHit bool
+	// The hard deadline of the current call, polled by the engine itself (SetDeadline). It is a
+	// budget of running time: dlLeft is what remains, dlLast the clock at the last poll.
+	dl     time.Time
+	dlNow  func() time.Time
+	dlHit  bool
+	dlLeft time.Duration
+	dlLast time.Time
 }
+
+// maxPollGap is the most one gap between two polls of the deadline counts as running time. The
+// engine polls every few thousand instructions, so a script that runs is polled within
+// milliseconds; a longer gap is the clock running while the script did not: a browser tab or worker
+// frozen or throttled (js/wasm keeps the wall clock moving), the engine parked at a garbage-
+// collection wait, the host busy elsewhere. Such a gap counts as this much and no more, so a
+// runaway loop (polled all the time) is still stopped at its hard limit of running time, while a
+// call of a few milliseconds is not killed for a stall it did not cause.
+const maxPollGap = 100 * time.Millisecond
 
 // pollDeadline says operations under a deadline get a polling context (no timer goroutine, which
 // cannot run while a script spins on single-threaded js/wasm). Native builds keep the watchdog's
@@ -84,19 +96,30 @@ type pollCtx struct {
 	context.Context
 	cancel context.CancelFunc
 	vm     *gqVM
-	dl     time.Time
 	now    func() time.Time
 }
 
 func (c *pollCtx) Done() <-chan struct{} {
-	if !c.now().Before(c.dl) {
-		c.vm.mu.Lock()
-		if c.Context.Err() == nil {
-			c.vm.dlHit = true
+	v := c.vm
+	v.mu.Lock()
+	if v.dlNow != nil {
+		now := c.now()
+		gap := now.Sub(v.dlLast)
+		v.dlLast = now
+		if gap > maxPollGap {
+			gap = maxPollGap
 		}
-		c.vm.mu.Unlock()
-		c.cancel()
+		if gap > 0 {
+			v.dlLeft -= gap
+		}
+		if v.dlLeft <= 0 {
+			if c.Context.Err() == nil {
+				v.dlHit = true
+			}
+			defer c.cancel()
+		}
 	}
+	v.mu.Unlock()
 	return c.Context.Done()
 }
 
@@ -105,10 +128,16 @@ func (c *pollCtx) Err() error {
 	return c.Context.Err()
 }
 
+// PollsDeadline reports that the engine measures the deadline itself, in running time (pollCtx),
+// so the watchdog's wall-clock timer is not also armed for the hard limit.
+func (v *gqVM) PollsDeadline() bool { return pollDeadline }
+
 // SetDeadline implements deadlineVM.
 func (v *gqVM) SetDeadline(dl time.Time, now func() time.Time) {
 	v.mu.Lock()
 	v.dl, v.dlNow, v.dlHit = dl, now, false
+	v.dlLast = now()
+	v.dlLeft = dl.Sub(v.dlLast)
 	v.mu.Unlock()
 }
 
@@ -190,7 +219,7 @@ func (v *gqVM) begin() (context.Context, func()) {
 	v.cancel = cancel
 	v.cur = ctx
 	if pollDeadline && v.dlNow != nil {
-		ctx = &pollCtx{Context: ctx, cancel: cancel, vm: v, dl: v.dl, now: v.dlNow}
+		ctx = &pollCtx{Context: ctx, cancel: cancel, vm: v, now: v.dlNow}
 		v.cur = ctx
 	}
 	return ctx, func() {
