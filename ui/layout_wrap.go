@@ -15,6 +15,9 @@ func (s *solver) wraps(n *Node) bool {
 	if s.front != "tui" || s.eff(n).Dir != "row" {
 		return false
 	}
+	if packsRow(n) {
+		return true
+	}
 	st, _ := n.Props["style"].(map[string]Value)
 	css, _ := st["css"].(map[string]Value)
 	for _, k := range []string{"flex-flow", "flex-wrap"} {
@@ -34,6 +37,9 @@ func (s *solver) textCells(n *Node) int {
 			}
 		}
 		return 0
+	}
+	if w, ok := partCells(n); ok {
+		return w
 	}
 	switch n.Widget {
 	case "button":

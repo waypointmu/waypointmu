@@ -98,6 +98,33 @@ func (c *composer) part(n *ui.Node, r Rect) (string, bool) {
 		}
 		b.Text(r.X, r.Y, r.W, clipText(s, r.W), st)
 		return s, true
+	case "mapview":
+		if ui.HasRole(n, "map") && c.paintMap(centredMap(n, r), r) {
+			return str(n, "alt"), true
+		}
+	case "button":
+		switch {
+		case ui.HasRole(n, "tab"):
+			return c.tab(n, r), true
+		case ui.HasRole(n, "quiet"):
+			s := str(n, "text")
+			st := p.colour("secondary")
+			if !st.HasFG {
+				st.Attr |= Underline
+			}
+			b.Text(r.X, r.Y, r.W, " "+clipText(s, r.W-2)+" ", st)
+			return s, true
+		}
+	case "input":
+		if ui.HasRole(n, "say") {
+			c.say(n, r)
+			return str(n, "placeholder"), true
+		}
+	case "log":
+		if ui.HasRole(n, "messages") {
+			c.messages(n, r)
+			return "messages", true
+		}
 	case "gauge", "meter":
 		for word, look := range meterLook {
 			if ui.HasRole(n, word) {
@@ -266,4 +293,191 @@ func (c *composer) members(n *ui.Node, r Rect) {
 		}
 		y += ui.MemberRows(row)
 	}
+}
+
+// hues are the theme roles a part's numbered hues are drawn in: a channel, a speaker.
+var hues = []string{"primary", "quaternary", "info", "accent", "alert", "tertiary"}
+
+func hueRole(v ui.Value) string {
+	f, _ := num(v)
+	return hues[int(math.Abs(f))%len(hues)]
+}
+
+// tab is one pill of a row with the role "tabs": filled when it is the one shown.
+func (c *composer) tab(n *ui.Node, r Rect) string {
+	s := str(n, "text")
+	st := c.p.colour("secondary")
+	switch {
+	case ui.HasRole(n, "on"):
+		st = c.p.block("primary")
+		if !st.HasBG {
+			st = Style{Attr: Reverse}
+		}
+		st.Attr |= Bold
+	case ui.HasRole(n, "muted"):
+		st.Attr |= Dim
+	}
+	c.b.Text(r.X, r.Y, r.W, " "+clipText(s, r.W-2)+" ", st)
+	return s
+}
+
+// say is a chat's input line, a rule of its own colour before the text.
+func (c *composer) say(n *ui.Node, r Rect) {
+	v, st := str(n, "value"), c.p.fg("text")
+	if v == "" {
+		v, st = str(n, "placeholder"), c.p.colour("secondary")
+		if !st.HasFG {
+			st.Attr |= Dim
+		}
+	}
+	mark := c.p.colour("primary")
+	mark.Attr |= Bold
+	x := r.X + c.b.Text(r.X, r.Y, r.W, "› ", mark)
+	c.b.Text(x, r.Y, r.X+r.W-x, clipText(v, r.X+r.W-x), st)
+}
+
+// messages is a log with the role "messages": each row {time, tag, tagHue, before, who, whoHue,
+// text}, wrapped with a hanging indent under the time, the newest at the bottom.
+func (c *composer) messages(n *ui.Node, r Rect) {
+	type run struct {
+		s  string
+		st Style
+	}
+	type glyph struct {
+		r  rune
+		st Style
+	}
+	rows, _ := n.Props["rows"].([]ui.Value)
+	dim := c.p.colour("secondary")
+	if !dim.HasFG {
+		dim.Attr |= Dim
+	}
+	indent := 6
+	if r.W < 30 {
+		indent = 1
+	}
+	var out [][]glyph
+	for _, row := range rows {
+		m, ok := row.(map[string]ui.Value)
+		if !ok {
+			continue
+		}
+		f := func(k string) string {
+			if v, ok := m[k]; ok && v != nil {
+				return ui.Format(v)
+			}
+			return ""
+		}
+		var runs []run
+		if t := f("time"); t != "" && indent > 1 {
+			runs = append(runs, run{t + " ", dim})
+		}
+		if t := f("tag"); t != "" {
+			st := c.p.colour(hueRole(m["tagHue"]))
+			runs = append(runs, run{t, st}, run{" ", dim})
+		}
+		who := c.p.colour(hueRole(m["whoHue"]))
+		who.Attr |= Bold
+		runs = append(runs, run{f("before"), c.p.fg("text")}, run{f("who"), who}, run{f("text"), c.p.fg("text")})
+		var all []glyph
+		for _, x := range runs {
+			for _, ch := range x.s {
+				all = append(all, glyph{ch, x.st})
+			}
+		}
+		for first := true; len(all) > 0; first = false {
+			w := r.W
+			if !first {
+				w = max(r.W-indent, 1)
+			}
+			cut, used, space := len(all), 0, -1
+			for i, g := range all {
+				if g.r == '\n' {
+					cut = i
+					break
+				}
+				if used+RuneWidth(g.r) > w {
+					cut = max(i, 1)
+					if g.r == ' ' {
+						cut = i
+					} else if space > 0 {
+						cut = space
+					}
+					break
+				}
+				if g.r == ' ' && i > indent {
+					space = i
+				}
+				used += RuneWidth(g.r)
+			}
+			line := all[:cut]
+			if !first {
+				line = append(make([]glyph, indent), line...)
+			}
+			out = append(out, line)
+			all = all[cut:]
+			for len(all) > 0 && (all[0].r == ' ' || all[0].r == '\n') {
+				all = all[1:]
+			}
+		}
+	}
+	for y, line := range out[max(len(out)-r.H, 0):] {
+		x := r.X
+		for _, g := range line {
+			if g.r == 0 {
+				x++
+				continue
+			}
+			x += c.b.Set(x, r.Y+y, g.r, g.st)
+		}
+	}
+}
+
+// centredMap is n with its camera on the middle of the map while the whole floor fits in r: a
+// small map is centred in its box, and only a larger one follows the player.
+func centredMap(n *ui.Node, r Rect) *ui.Node {
+	view := valMap(n.Props["view"])
+	rooms, _ := n.Props["rooms"].([]ui.Value)
+	if len(rooms) == 0 || view["follow"] == nil {
+		return n
+	}
+	floor, _ := num(view["z"])
+	first := true
+	var x0, x1, y0, y1 float64
+	for _, rv := range rooms {
+		m := valMap(rv)
+		if z, _ := num(m["z"]); math.Round(z) != math.Round(floor) {
+			continue
+		}
+		x, _ := num(m["x"])
+		y, _ := num(m["y"])
+		if first {
+			x0, x1, y0, y1, first = x, x, y, y, false
+		}
+		x0, x1, y0, y1 = min(x0, x), max(x1, x), min(y0, y), max(y1, y)
+	}
+	mode, _ := view["mode"].(string)
+	if mode == "" {
+		mode, _ = n.Props["mode"].(string)
+	}
+	pw, ph := 8, 4
+	if mode == "plain" {
+		pw, ph = 6, 3
+	}
+	if first || (int(x1-x0)+1)*pw > r.W || (int(y1-y0)+1)*ph > r.H-1 {
+		return n
+	}
+	out := *n
+	out.Props = make(map[string]ui.Value, len(n.Props))
+	for k, v := range n.Props {
+		out.Props[k] = v
+	}
+	v := make(map[string]ui.Value, len(view))
+	for k, x := range view {
+		v[k] = x
+	}
+	delete(v, "follow")
+	v["x"], v["y"] = math.Floor((x0+x1)/2), math.Floor((y0+y1)/2)
+	out.Props["view"] = v
+	return &out
 }
