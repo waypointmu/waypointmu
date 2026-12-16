@@ -65,8 +65,14 @@ func namesSend(v any) bool {
 
 func (r *Runtime) uiTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 	t := L.NewTable()
-	t.RawSetString("focus", L.NewFunction(r.luaFocus))       // focus.go
-	t.RawSetString("pointer", L.NewFunction(luaPointer))     // pointer.go
+	t.RawSetString("focus", L.NewFunction(r.luaFocus))   // focus.go
+	t.RawSetString("pointer", L.NewFunction(luaPointer)) // pointer.go
+	t.RawSetString("windowSize", L.NewFunction(func(L *glua.LState) int {
+		return r.luaWindowSize(L, so, L.CheckString(1), false) // windowsize.go
+	}))
+	t.RawSetString("mainSize", L.NewFunction(func(L *glua.LState) int {
+		return r.luaWindowSize(L, so, "", true) // windowsize.go
+	}))
 	t.RawSetString("panels", L.NewFunction(r.luaPanels))     // hints.go
 	t.RawSetString("menu", r.menuTable(L, so))               // menu.go
 	t.RawSetString("arrangement", r.arrangementTable(L, so)) // arrangement.go

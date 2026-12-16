@@ -2,6 +2,8 @@
 
 package gmcp
 
+import "errors"
+
 // MSDP beside GMCP: the variables a game reported in a session, for the script APIs
 // (wpmu.msdp). Like the rest of State it is used from the loop.
 
@@ -64,4 +66,27 @@ func (s *State) ResetMSDP(session string) {
 	if x := s.sessions[session]; x != nil {
 		x.msdp.vars = nil
 	}
+}
+
+// ErrMSDPNotAvailable is returned by SendMSDP when the session's game has not negotiated MSDP, or
+// the client has no way to send it.
+var ErrMSDPNotAvailable = errors.New("MSDP is not available")
+
+// MSDPSender is what a Sender may also be to send MSDP (wpmu.msdp.send). A Sender without it cannot
+// send MSDP, and SendMSDP says so.
+type MSDPSender interface {
+	SendMSDP(session, name string, value any) error
+}
+
+// SendMSDP sends one MSDP variable ("VAR name VAL value") to the session's game, as the engine's
+// MSDP handler encodes it. It is ErrMSDPNotAvailable when MSDP is not negotiated.
+func (s *State) SendMSDP(session, name string, value any) error {
+	if name == "" {
+		return errors.New("msdp.send: the variable name is empty")
+	}
+	snd, ok := s.o.Sender.(MSDPSender)
+	if !ok {
+		return ErrMSDPNotAvailable
+	}
+	return snd.SendMSDP(session, name, value)
 }

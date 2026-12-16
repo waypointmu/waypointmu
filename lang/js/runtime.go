@@ -374,6 +374,7 @@ type Realm struct {
 	nextDef   int
 	subs      map[int]func()
 	nextSub   int
+	fsWatches map[int]bool // wpmu.fs.watch handles, in subs (api_fswatch.go)
 	trees     map[string]bool
 	callbacks map[string]int // ui callback id -> JS callback
 

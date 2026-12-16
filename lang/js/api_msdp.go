@@ -3,7 +3,9 @@
 package js
 
 import (
+	"encoding/json"
 	"errors"
+	"strings"
 
 	"github.com/waypointmu/waypointmu/perm"
 )
@@ -58,4 +60,27 @@ func (r *Realm) msdpOn(a args) (any, error) {
 	h := r.nextSub
 	r.subs[h] = cancel
 	return h, nil
+}
+
+// msdpSend is wpmu.msdp.send(name, value): one MSDP variable to the game. It takes the permission
+// wpmu.gmcp.send takes for the MSDP protocol (gmcp:MSDP, as msdp.get and msdp.on do). value is any
+// JSON value; a string, a number, or an object or array for an MSDP table. It rejects with "MSDP is
+// not available" when the game has not negotiated MSDP.
+func (r *Realm) msdpSend(a args) (any, error) {
+	if err := r.check(perm.GMCP("MSDP")); err != nil {
+		return nil, err
+	}
+	g := r.rt.rs.o.GMCP
+	if g == nil {
+		return nil, errors.New("MSDP is not available")
+	}
+	var value any
+	if len(a) > 1 {
+		if raw := strings.TrimSpace(string(a[1])); raw != "" && raw != "null" {
+			if err := json.Unmarshal([]byte(raw), &value); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return nil, g.SendMSDP(r.session(), a.str(0), value)
 }

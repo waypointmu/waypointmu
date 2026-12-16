@@ -59,6 +59,7 @@ var API = []APIEntry{
 	{"msdp.get", Sync, []string{"name"}},
 	{"msdp.on", Sync, []string{"fn"}},
 	{"msdp.off", Sync, []string{"handle"}},
+	{"msdp.send", Sync, []string{"name", "value"}},
 
 	{"events.on", Sync, []string{"name", "fn"}},
 	{"events.off", Sync, []string{"handle"}},
@@ -572,9 +573,10 @@ func init() {
 			}
 			return nil, use(r.rt.world, r.owner, a.str(0))
 		},
-		"msdp.get": (*Realm).msdpGet,
-		"msdp.on":  (*Realm).msdpOn,
-		"msdp.off": func(r *Realm, a args) (any, error) { r.unsubscribe(int(a.num(0))); return nil, nil },
+		"msdp.get":  (*Realm).msdpGet,
+		"msdp.on":   (*Realm).msdpOn,
+		"msdp.off":  func(r *Realm, a args) (any, error) { r.unsubscribe(int(a.num(0))); return nil, nil },
+		"msdp.send": (*Realm).msdpSend,
 		"gmcp.supports.remove": func(r *Realm, a args) (any, error) {
 			g := r.rt.rs.o.GMCP
 			if g == nil {
