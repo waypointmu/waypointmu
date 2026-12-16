@@ -182,7 +182,9 @@ func ResolveTerminal(in TerminalInput) Caps {
 			c.Images = "kitty"
 		case kt.iterm && !e.Tmux:
 			c.Images = "iterm"
-		case probed && p.Sixel:
+		// inside tmux DA1 is tmux's own answer: it says nothing of the terminal behind it, and tmux
+		// shows a sixel picture as blank cells or a placeholder
+		case probed && p.Sixel && !e.Tmux && low(p.TermName) != "tmux":
 			c.Images = "sixel"
 		default:
 			c.Images = "halfblock"
