@@ -428,3 +428,26 @@ func TestDepthUnderScreen(t *testing.T) {
 		}
 	}
 }
+
+// tmux 3.4+ built with sixel answers DA1 with 4 itself; a picture there would blank what it covers.
+func TestTmuxSixelAnswerDoesNotTurnOnPictures(t *testing.T) {
+	p := &ProbeResult{TermName: "tmux", Sixel: true, Modes: map[int]bool{}}
+	env := func(tmux string) Env {
+		return ParseEnv(func(k string) string {
+			return map[string]string{"TERM": "xterm-256color", "COLORTERM": "truecolor", "TMUX": tmux}[k]
+		})
+	}
+	if c := ResolveTerminal(TerminalInput{Env: env("/tmp/x"), Probe: p}); c.Images != "halfblock" {
+		t.Errorf("tmux: images %q, want halfblock", c.Images)
+	}
+	// TMUX is not passed on by ssh or env -i; XTVERSION still names tmux
+	if c := ResolveTerminal(TerminalInput{Env: env(""), Probe: p}); c.Images != "halfblock" {
+		t.Errorf("tmux without TMUX: images %q, want halfblock", c.Images)
+	}
+	if c := ResolveTerminal(TerminalInput{Env: env(""), Probe: &ProbeResult{Sixel: true, Modes: map[int]bool{}}}); c.Images != "sixel" {
+		t.Errorf("no tmux: images %q, want sixel", c.Images)
+	}
+	if c := ResolveTerminal(TerminalInput{Env: env("/tmp/x"), Probe: p, Overrides: Overrides{Images: "sixel"}}); c.Images != "sixel" {
+		t.Errorf("tmux, /set images=sixel: images %q", c.Images)
+	}
+}
