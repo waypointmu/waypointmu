@@ -1,4 +1,5 @@
-api 41
+api 42
+sync clipboard.get()
 sync clipboard.set(text)
 stub commands.add()
 async crypto.digest(algo, data)
@@ -227,6 +228,7 @@ sync ui.menu.section.set(spec)
 sync ui.menu.update(id, patch)
 stub ui.notice()
 sync ui.panels()
+sync ui.pointer()
 sync use(id)
 sync world.gplus(world)
 sync worlds.fields.register(spec)

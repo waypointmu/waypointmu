@@ -14,7 +14,8 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 
 | Kind | Name | Parameters | Permission | Description |
 |---|---|---|---|---|
-| sync | `wpmu.clipboard.set` | `text` | denied to world/game packages | Writes text to the system clipboard (player scripts and extensions only; api_ui.go). |
+| sync | `wpmu.clipboard.get` | none | denied to world/game packages; the head asks the player for perm `clipboard:read` | Returns the system clipboard's text (player scripts and extensions only). The head's reader is `Options.ClipboardRead` (JS) or `SetClipboardRead` (Lua); nil means "not available in this client". Lua: returns nil and a message when refused. |
+| sync | `wpmu.clipboard.set` | `text` | denied to world/game packages | Writes text to the system clipboard (player scripts and extensions only; api_ui.go). Lua: refused the same way, through the host's `ClipboardHost` (no host gate means every call is refused). |
 | stub | `wpmu.commands.add` |  | n/a | Stub: throws "wpmu.commands.add is not implemented yet". |
 | async | `wpmu.crypto.digest` | `algo, data` | none | Promise of the base64 SHA-1, SHA-256, SHA-384 or SHA-512 digest of base64 input (up to 16 MiB); backs crypto.subtle.digest (api_stdnames.go). |
 | sync | `wpmu.crypto.random` | `n` | none | Returns n secure random bytes (1 to 65536) as base64; backs crypto.getRandomValues and crypto.randomUUID (api_stdnames.go). |
@@ -233,6 +234,7 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.ui.el.update` | `changes` | none (needs window manager) | Applies a set of element changes. |
 | sync | `wpmu.ui.el.window` | `name, op, arg` | none (needs window manager) | Runs a window operation on an element. |
 | sync | `wpmu.ui.focus` | `op, arg` | none | Runs a panel focus operation (the client's /winnav). |
+| sync | `wpmu.ui.pointer` | none | none (any window of the caller) | Returns {x, y, inside} in cells for the last pointer position a head reported (`wm.SetPointer(head, x, y, inside)`, ui/wm/pointer.go); null before any head has reported. Fractions allowed. A head reports on every move, and with inside false when the pointer leaves its surface. |
 | async | `wpmu.ui.imageInfo` | `path` | none (own files) | Returns format, size and frames of an image in the package's files. |
 | sync | `wpmu.ui.menu.add` | `spec` | ui:menu for world menus, ui:client for app menus | Adds a menu item. |
 | sync | `wpmu.ui.menu.list` |  | not verified | Lists this package's menu items. |
