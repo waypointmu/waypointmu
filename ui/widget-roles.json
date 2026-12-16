@@ -29,6 +29,10 @@
     "quiet": "button: a secondary action",
     "say": "input: a line to speak on",
     "messages": "log: rows {time, tag, tagHue, before, who, whoHue, text}, newest last, takes the spare height",
+    "mapper": "modifier of widget: fills its window, the map takes the spare height",
+    "tools": "row: a widget's mode switch (tabs) and tool buttons (quiet), wrapping",
+    "where": "label: where a map is; a terminal leaves it out, the map's header line says it",
+    "map": "the stage of a map part and the mapview in it: fills its box, a small map is centred",
     "hue0": "a numbered hue (theme primary)",
     "hue1": "a numbered hue (theme quaternary)",
     "hue2": "a numbered hue (theme info)",
@@ -45,6 +49,7 @@
     { "widget": "button", "role": "tab on", "props": { "text": "Gossip" } },
     { "widget": "button", "role": "quiet", "props": { "text": "Mute" } },
     { "widget": "input", "role": "say", "props": { "placeholder": "Say on Gossip" } },
+    { "widget": "mapview", "role": "map", "props": { "view": { "follow": "you", "z": 0 }, "rooms": [{ "id": "1", "x": 0, "y": 0, "z": 0 }] } },
     { "widget": "log", "role": "messages", "props": { "rows": [{ "time": "18:00", "tag": "Gossip", "tagHue": 1, "who": "Bram", "whoHue": 2, "text": " gossips: hello" }] } }
   ]
 }
