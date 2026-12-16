@@ -16,7 +16,6 @@ package lua
 import (
 	"encoding/json"
 	"sync"
-	"time"
 
 	"github.com/waypointmu/gmcpkg"
 	glua "github.com/waypointmu/gopher-lua"
@@ -95,7 +94,7 @@ func (r *Runtime) arrangementTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 				return fail(L, err)
 			}
 		}
-		if err := wm.SetArrangement(m, h.Path(world), world, head, h.Front, raw, time.Now()); err != nil {
+		if err := wm.SetArrangement(m, h.Path(world), world, head, h.Front, raw, r.clock.Now()); err != nil {
 			return fail(L, err)
 		}
 		if h.Changed != nil {
