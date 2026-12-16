@@ -383,6 +383,7 @@ type item struct {
 	pct, fixed     bool
 	fr             float64
 	hidden         bool
+	measured       bool // a terminal column's child, as tall as its content
 }
 
 // flow lays kids out along the main axis (row: x, col: y). It reports false when the
@@ -448,7 +449,7 @@ func (s *solver) flow(kids []*Node, row bool, pl Layout, x, y, w, h float64) (bo
 			it.fixed = true
 		case measured:
 			it.size = math.Min(math.Max(float64(natural), it.min), it.max)
-			it.fixed = true
+			it.fixed, it.measured = true, true
 		case sl.Fr > 0:
 			it.fr = sl.Fr
 		case sl.IsZero() || sl.Auto:
@@ -472,7 +473,16 @@ func (s *solver) flow(kids []*Node, row bool, pl Layout, x, y, w, h float64) (bo
 		}
 		return v
 	}
-	avail := func() float64 { return main - gap*float64(max(len(vis())-1, 0)) }
+	// a child with nothing to show takes no row, and no gap either
+	gaps := func() (n int) {
+		for _, it := range vis() {
+			if !it.measured || it.size > 0 {
+				n++
+			}
+		}
+		return max(n-1, 0)
+	}
+	avail := func() float64 { return main - gap*float64(gaps()) }
 	sum := func(pred func(*item) bool) (t float64) {
 		for _, it := range vis() {
 			if pred(it) {
@@ -503,6 +513,23 @@ func (s *solver) flow(kids []*Node, row bool, pl Layout, x, y, w, h float64) (bo
 	fits := mins() <= avail()+1e-9
 	if row && !fits {
 		return false, nil
+	}
+	// Content that is taller than a terminal's box is cut at the bottom, whole rows at a time:
+	// shared out, the shortage would take single rows (a gauge) out of the middle.
+	if !row && s.front == "tui" && !slices.ContainsFunc(vis(), func(it *item) bool { return !it.measured || it.min > 0 }) &&
+		sum(func(*item) bool { return true }) > avail() {
+		gap = 0
+		if over := sum(func(*item) bool { return true }) - main; over <= 0 {
+			gap = wholeRows(s.vy(gapL, main))
+			for gap > 0 && avail() < sum(func(*item) bool { return true }) {
+				gap--
+			}
+		}
+		left := main - gap*float64(gaps())
+		for _, it := range vis() {
+			it.size = math.Min(it.size, math.Max(left, 0))
+			left -= it.size
+		}
 	}
 	// Shrink % then fixed toward their minimums if the fixed part does not fit.
 	for _, kind := range []func(*item) bool{func(it *item) bool { return it.pct }, func(it *item) bool { return it.fixed }} {
@@ -542,7 +569,7 @@ func (s *solver) flow(kids []*Node, row bool, pl Layout, x, y, w, h float64) (bo
 			it.size = math.Min(math.Max(sz, it.min), it.max)
 		}
 	}
-	total := sum(func(*item) bool { return true }) + gap*float64(max(len(vis())-1, 0))
+	total := sum(func(*item) bool { return true }) + gap*float64(gaps())
 	pos := 0.0
 	for _, it := range vis() {
 		cl := s.eff(it.n)
@@ -565,6 +592,9 @@ func (s *solver) flow(kids []*Node, row bool, pl Layout, x, y, w, h float64) (bo
 			if err := s.place(it.n, x, y+pos, cw, chh); err != nil {
 				return false, err
 			}
+		}
+		if it.measured && it.size <= 0 {
+			continue
 		}
 		pos += it.size + gap
 	}
