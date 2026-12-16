@@ -2,7 +2,7 @@
 
 # wpmu API reference (generated)
 
-API version: 40. 238 entries.
+API version: 41. 235 entries.
 
 Kinds: `sync` returns its result directly, `async` returns a Promise (JavaScript) or yields (other languages), `stub` exists but throws `wpmu.<name> is not implemented yet`.
 
@@ -198,6 +198,9 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.ui._raw.wm.window` | `spec, root` | not verified | Raw window primitive: creates a window. |
 | sync | `wpmu.ui._raw.workspace.call` | `tree, method, ...args` | not verified | Raw workspace primitive: calls a workspace method. |
 | sync | `wpmu.ui._raw.workspace.open` | `spec, fn` | not verified | Raw workspace primitive: opens a workspace. |
+| sync | `wpmu.ui.arrangement.get` | `opts` | ui:arrangement (client-level: also ui:worlds) | The world's current arrangement of panels and widgets (snap regions, placement, sizes, tabs, floating boxes, folds) for this client, as a JSON-able object; {} when never arranged. Options {world}: a world package acts on its own world only; an official client-level extension must name the world and also needs ui:worlds. |
+| sync | `wpmu.ui.arrangement.legacy` | `opts` | ui:arrangement and ui:worlds | Arrangements that builds before API 41 left under other names in the world's file, as {name: {front: arrangement}}. Read-only, for a one-time import. Official client-level extensions only. Options {world}. |
+| sync | `wpmu.ui.arrangement.set` | `a, opts` | ui:arrangement (client-level: also ui:worlds) | Replaces the world's arrangement with an object as get returns it (up to 1 MiB): open windows and widgets move at once, and windows opened later and the next session find it. {} is the empty arrangement. Options {world}. Raises arrangement.changed {world}. |
 | sync | `wpmu.ui.el._begin` |  | none (needs window manager) | Internal: starts a batch of element changes. |
 | sync | `wpmu.ui.el._end` |  | none (needs window manager) | Internal: ends a batch of element changes. |
 | sync | `wpmu.ui.el.ancestors` | `name` | none (needs window manager) | Returns an element's ancestors. |
@@ -231,12 +234,6 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.ui.el.window` | `name, op, arg` | none (needs window manager) | Runs a window operation on an element. |
 | sync | `wpmu.ui.focus` | `op, arg` | none | Runs a panel focus operation (the client's /winnav). |
 | async | `wpmu.ui.imageInfo` | `path` | none (own files) | Returns format, size and frames of an image in the package's files. |
-| sync | `wpmu.ui.layouts.export` | `name, opts` | ui:layout (client-level: also ui:worlds) | Returns a saved layout as a JSON document (the layouts file format, one profile). Options {world}. |
-| sync | `wpmu.ui.layouts.import` | `doc, opts` | ui:layout (client-level: also ui:worlds) | Validates a document (an object or its JSON text; up to 1 MiB, known schema, legal names, at most 64 layouts per world) and merges its layouts; returns their names. Options {world}. Raises layout.changed per name. |
-| sync | `wpmu.ui.layouts.list` | `opts` | ui:layout (client-level: also ui:worlds) | Returns the sorted names of the world's saved layouts. Options {world}. |
-| sync | `wpmu.ui.layouts.load` | `name, opts` | ui:layout (client-level: also ui:worlds) | Applies a saved layout to the open windows and makes it the world's automatic layout, so windows opened later and the next session find it. Options {world}. Raises layout.changed. |
-| sync | `wpmu.ui.layouts.remove` | `name, opts` | ui:layout (client-level: also ui:worlds) | Deletes a saved layout. Options {world}. Raises layout.changed. |
-| sync | `wpmu.ui.layouts.save` | `name, opts` | ui:layout (client-level: also ui:worlds) | Keeps the current placement of the world's panels (dock slots, tabs, floating boxes, minimised and hidden panels) under a name (up to 64 characters, not "default"). Options {world}: a world package acts on its own world only; an official client-level extension must name the world and also needs ui:worlds. Raises layout.changed. |
 | sync | `wpmu.ui.menu.add` | `spec` | ui:menu for world menus, ui:client for app menus | Adds a menu item. |
 | sync | `wpmu.ui.menu.list` |  | not verified | Lists this package's menu items. |
 | sync | `wpmu.ui.menu.remove` | `id` | not verified | Removes a menu item. |

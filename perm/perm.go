@@ -70,10 +70,10 @@ const (
 	// §5.3). An extension needs it in its manifest; who then may is a setting per scope, as for
 	// UICommands (focus_user, focus_installed). Game packages never have it.
 	UIFocus Capability = "ui:focus"
-	// UILayout lets a package save, load, list, remove, export and import the named window
-	// layouts of its own world (wpmu.ui.layout; 19 §7.4). A client-level extension may name
-	// another world, which also needs UIWorlds.
-	UILayout Capability = "ui:layout"
+	// UIArrangement lets a package read and replace the arrangement of panels and widgets
+	// of its own world (wpmu.ui.arrangement). A client-level extension may name
+	// another world.
+	UIArrangement Capability = "ui:arrangement"
 )
 
 func FSRead(path string) Capability  { return Capability("fs:read:" + path) }
