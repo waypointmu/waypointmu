@@ -54,6 +54,9 @@ type Screen struct {
 	// Menu is the menu item the screen asks for, so that the package, not the client, puts its entry in
 	// the menu bar (a client-level screen only). Nil: none.
 	Menu *ScreenMenu
+	// Dialog asks the front end to show the page as one of its dialogs, over the game, instead of in
+	// place of it (register's present: "dialog").
+	Dialog bool
 	// Page is the HTML document, read from the package's files. The front end must treat it as
 	// untrusted: a sandbox without the window's origin, and no network.
 	Page string
@@ -186,6 +189,7 @@ func (r *Realm) screenRegister(a args) (any, error) {
 		Title    string   `json:"title"`
 		Page     string   `json:"page"`
 		Command  string   `json:"command"`
+		Present  string   `json:"present"`
 		Families []string `json:"families"`
 		Menu     *struct {
 			Path        string `json:"path"`
@@ -211,6 +215,8 @@ func (r *Realm) screenRegister(a args) (any, error) {
 		return nil, errors.New("id: a short lower-case word")
 	case title == "" || len([]rune(title)) > maxScreenTitle || strings.ContainsFunc(title, unicode.IsControl):
 		return nil, fmt.Errorf("title: 1 to %d characters", maxScreenTitle)
+	case spec.Present != "" && spec.Present != "dialog":
+		return nil, errors.New(`present: "dialog", or leave it out`)
 	case spec.Command != "" && !screenCommand.MatchString(spec.Command):
 		return nil, errors.New("command: a short lower-case word, without the slash")
 	case spec.Message.CB == 0 || spec.Open.CB == 0:
@@ -251,7 +257,7 @@ func (r *Realm) screenRegister(a args) (any, error) {
 	}
 	st.withdraw, err = h.OfferScreen(Screen{
 		World: r.rt.world, Package: r.id, ID: id, Title: title, Command: spec.Command,
-		Families: slices.Clone(spec.Families), Menu: menu, Page: string(page),
+		Families: slices.Clone(spec.Families), Menu: menu, Dialog: spec.Present == "dialog", Page: string(page),
 		Open:        func(arg string) { openIn(r.rt.world, arg) },
 		OpenIn:      openIn,
 		Message:     func(data string) { r.screenMessage(st, id, msgCB, r.rt.world, data) },
