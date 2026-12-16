@@ -61,6 +61,7 @@ type Runtime struct {
 	nextID  int
 	seq     int
 	timers  map[int]*timerRec
+	watches map[int]bool // wpmu.fs.watch handles, in gn.subs (fswatch.go)
 	vars    map[string]any
 	regexes map[string]*rx
 
