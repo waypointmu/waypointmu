@@ -97,7 +97,11 @@ func Generate(golden, descs []byte) (string, error) {
 		if e.Params != "" {
 			params = "`" + e.Params + "`"
 		}
-		fmt.Fprintf(&b, "| %s | `wpmu.%s` | %s | %s | %s |\n", e.Kind, e.Name, params, esc(x.Permission), esc(x.Description))
+		name := "wpmu." + e.Name
+		if method, ok := strings.CutPrefix(e.Name, "surface."); ok {
+			name = "surface:" + method // a method of a surface object (gfx.sketch), not a wpmu function
+		}
+		fmt.Fprintf(&b, "| %s | `%s` | %s | %s | %s |\n", e.Kind, name, params, esc(x.Permission), esc(x.Description))
 	}
 	b.WriteString("\nSource: `lang/js/testdata/api.golden`, `lang/js/api*.go` (per-function permission checks), `tools/genabidocs/descriptions.json`.\n")
 	return b.String(), nil
