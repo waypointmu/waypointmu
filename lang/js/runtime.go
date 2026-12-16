@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/waypointmu/waypointmu/keys"
 	"io/fs"
 	"path"
 	"regexp"
@@ -71,7 +72,13 @@ type Options struct {
 	Engine *ExternalEngine
 
 	Triggers *trigger.Registry
-	GMCP     *gmcp.State
+	// Keys holds the client's global key bindings (wpmu.keys; keys.Registry). Nil: keys.bind fails
+	// with "key bindings are not available in this client".
+	Keys *keys.Registry
+	// KeyCommand runs the command a key binding made with a command string names, as if the player
+	// typed it in world. The head implements it. Nil: command bindings are refused.
+	KeyCommand func(world, owner, text string) error
+	GMCP       *gmcp.State
 	// GNext is the GNext core of the engine (gmcp/gnext) behind the gnext global (3.3.12); nil =
 	// gnext.data, gnext.subscribe and gnext.send fail with "GNext is not available".
 	GNext *gnext.Client
@@ -752,6 +759,9 @@ func (r *Realm) teardown() {
 	r.screenTeardown() // api_screen.go
 	for _, id := range r.timers {
 		rs.o.Loop.Stop(id)
+	}
+	if rs.o.Keys != nil {
+		rs.o.Keys.RemoveOwner(keyOwner(r)) // api_keys.go
 	}
 	r.timers = map[int]core.TimerID{}
 	for _, id := range r.sleeps {
