@@ -213,6 +213,7 @@ func (d *mapDraw) cellTiles() {
 	for _, p := range order {
 		d.connect(d.rooms[p], ox+p[0]*pw, oy+p[1]*ph, s, e)
 	}
+	d.ways(ox, oy, pw, ph, s.w, s.h, void)
 	b.Clip(old)
 	if legend {
 		d.legend(Rect{X: a.X, Y: a.Y + a.H - 1, W: a.W, H: 1})

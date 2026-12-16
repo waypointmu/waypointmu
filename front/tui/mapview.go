@@ -662,7 +662,7 @@ func (d *mapDraw) nodes() {
 			continue
 		}
 		dx, dy := z.x-a.x, z.y-a.y
-		if dx < -1 || dx > 1 || dy < -1 || dy > 1 || dx == 0 && dy == 0 {
+		if m["named"] == true || dx < -1 || dx > 1 || dy < -1 || dy > 1 || dx == 0 && dy == 0 {
 			continue
 		}
 		door := 1
@@ -682,6 +682,7 @@ func (d *mapDraw) nodes() {
 		}
 		link(a, dx, dy, door)
 	}
+	d.ways(ox, oy, pw, ph, w, h, Style{})
 	d.each(pw, ph, w, h, func(rm *mapRoom, sx, sy int) {
 		// exits that lead to no mapped room: a stub
 		for i, dir := range mapCardinal {
@@ -938,6 +939,7 @@ func (d *mapDraw) plain() {
 			}
 		}
 	}
+	d.ways(ox, oy, pw, ph, pw+1, ph+1, Style{})
 	d.each(pw, ph, pw+1, ph+1, func(rm *mapRoom, sx, sy int) {
 		mx, my := sx+1+w/2, sy+1+(h-1)/2
 		base := groundSt(rm)
