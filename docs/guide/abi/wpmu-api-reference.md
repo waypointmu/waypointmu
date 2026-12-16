@@ -59,6 +59,7 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.hints.on` |  | none | Listens to hint events (activation, dismissal). |
 | sync | `wpmu.hints.show` | `hint` | none | Shows a hint to the player (needs a window manager). |
 | async | `wpmu.http.request` | `url, opts` | net:<host> (not verified) | Makes an HTTP request with method, headers and body options. |
+| async | `wpmu.http.download` | `url, path` | net:<host> | GETs an http or https URL and writes a 2xx body to path in the package folder (fs.write's path rules, no creating folders); 64 MiB cap; resolves {status, url, size}, rejects on any other answer and writes nothing. |
 | sync | `wpmu.input.append` | `text` | input (standard packages) | Appends text to the player's input line. |
 | sync | `wpmu.input.block` | `word` | input (standard packages) | Blocks a word from input completion. |
 | sync | `wpmu.input.clear` |  | input (standard packages) | Empties the input line. |
