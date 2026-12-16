@@ -70,6 +70,7 @@ func TestRedactSecrets(t *testing.T) {
 		`dial https://user:topsecret@example.org/x`:                       "topsecret",
 		`my password is hunter22`:                                         "hunter22",
 		`/pair K7Q9-ZZ41`:                                                 "K7Q9-ZZ41",
+		`/relay pair K7Q9-ZZ41`:                                                 "K7Q9-ZZ41",
 		`key eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9abcdefghij0123456789xyz`: "eyJhbGciOiJIUzI1NiIsInR5cCI6",
 	}
 	for in, secret := range secrets {

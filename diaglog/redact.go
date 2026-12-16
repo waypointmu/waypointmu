@@ -28,7 +28,7 @@ var rules = []rule{
 	// a TinyFugue world definition carries a character and a password: keep the command, drop the arguments
 	{regexp.MustCompile(`(?i)((?:^|[\s"'>:])/(?:add[a-z]*|world)\b)([^|]*)`), `${1} ` + Hidden},
 	// squatter pairing codes
-	{regexp.MustCompile(`(?i)((?:^|[\s"'>:])/(?:squatter\s+)?pair\w*\s+)\S+`), `${1}` + Hidden},
+	{regexp.MustCompile(`(?i)((?:^|[\s"'>:])/(?:(?:squatter|relay)\s+)?pair\w*\s+)\S+`), `${1}` + Hidden},
 	{regexp.MustCompile(`(?i)(pair(?:ing)?[ _-]?code\s*[:=]\s*)("[^"]*"|\S+)`), `${1}` + Hidden},
 	// a GMCP login (Char.Login, Core.Login, Char.Login.Credentials...): its whole body
 	{regexp.MustCompile(`(?i)(\b(?:char|core|client|account)\.login[\w.]*\s+)([^|]+)`), `${1}` + Hidden},
