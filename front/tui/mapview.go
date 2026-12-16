@@ -345,7 +345,7 @@ func (c *composer) paintMap(n *ui.Node, r Rect) bool {
 	t := c.mapTier()
 	sup := MapviewCapability(t, mode)
 	list, _ := n.Props["rooms"].([]ui.Value)
-	if !sup.Draws || len(list) == 0 || r.W < 5 || r.H < 3 {
+	if !sup.Draws || len(list) == 0 || r.W < 3 || r.H < 1 {
 		return false
 	}
 	d := &mapDraw{c: c, t: t, g: mapUnicode, area: r, zoom: 1,

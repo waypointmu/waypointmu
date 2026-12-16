@@ -434,11 +434,12 @@ func (c *composer) messages(n *ui.Node, r Rect) {
 }
 
 // centredMap is n with its camera on the middle of the map while the whole floor fits in r: a
-// small map is centred in its box, and only a larger one follows the player.
+// small map is centred in its box, and only a larger one, or one the player has zoomed, follows
+// the player.
 func centredMap(n *ui.Node, r Rect) *ui.Node {
 	view := valMap(n.Props["view"])
 	rooms, _ := n.Props["rooms"].([]ui.Value)
-	if len(rooms) == 0 || view["follow"] == nil {
+	if len(rooms) == 0 || view["follow"] == nil || view["fit"] == false {
 		return n
 	}
 	floor, _ := num(view["z"])
