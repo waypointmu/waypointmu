@@ -17,6 +17,26 @@ func HasRole(n *Node, name string) bool {
 	return slices.Contains(strings.Fields(s), name)
 }
 
+// packsRow reports a row that packs its children by their text and wraps: tabs and quiet actions.
+func packsRow(n *Node) bool { return HasRole(n, "tabs") || HasRole(n, "actions") }
+
+// partCells is the width of a part whose look adds to its text: a tab and a quiet button keep a
+// space each side, a tab's badge too.
+func partCells(n *Node) (int, bool) {
+	t, _ := n.Props["text"].(string)
+	w := len([]rune(t))
+	switch {
+	case n.Widget == "button" && (HasRole(n, "tab") || HasRole(n, "quiet")):
+		return w + 2, true
+	case n.Widget == "label" && HasRole(n, "badge"):
+		if w == 0 {
+			return 0, true
+		}
+		return w + 2, true
+	}
+	return 0, false
+}
+
 func nodeLabel(n *Node) string {
 	s, _ := n.Props["label"].(string)
 	return s
