@@ -121,6 +121,7 @@ type arrangedWidget struct {
 	e      entry
 	style  gmcpplus.Style
 	pinned bool
+	saved  bool
 }
 
 // reads are the data packages the widget's nodes bind.
@@ -189,7 +190,7 @@ func (w *World) arranged(pr presentation) []arrangedWidget {
 		return nil
 	}
 	all := w.catalogue()
-	list, _ := w.list(pr)
+	list, mine := w.list(pr)
 	var out []arrangedWidget
 	seen := map[string]bool{}
 	for _, v := range list {
@@ -208,7 +209,11 @@ func (w *World) arranged(pr presentation) []arrangedWidget {
 		if !ok {
 			continue
 		}
-		out = append(out, arrangedWidget{w: c, e: e, style: style, pinned: pinned})
+		saved := mine
+		if !saved && pinned {
+			_, saved = w.choices.find(c.id, w.e.caps.Surface)
+		}
+		out = append(out, arrangedWidget{w: c, e: e, style: style, pinned: pinned, saved: saved})
 	}
 	return out
 }
@@ -225,7 +230,7 @@ func (w *World) placed(b *builder, pr presentation) []*PlacedWidget {
 		p := &PlacedWidget{ID: a.w.id, Package: a.w.pkg.id, Name: a.w.w.Name, Zone: zone, X: e.num("x"), Y: e.num("y"),
 			W: e.num("w"), H: e.num("h"), Style: a.style.ID, Pinned: a.pinned, Collapsed: e.is("collapsed"), TitleBar: true,
 			TextSize: e.num("text_size"), Opacity: min(e.num("opacity"), 1), Locked: e.is("locked"), Tab: e.str("tab"),
-			Window: e.is("window")}
+			Window: e.is("window"), Saved: a.saved}
 		if t, ok := e.raw["titlebar"].(bool); ok {
 			p.TitleBar = t
 		}
