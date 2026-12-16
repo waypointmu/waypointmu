@@ -126,3 +126,27 @@ func TestLoadSymlinkEscape(t *testing.T) {
 		t.Error("an escaping link should be reported")
 	}
 }
+
+func TestParseV2(t *testing.T) {
+	b, err := standardFS.ReadFile("standard/waypointmu.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	th, err := Parse(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := json.Marshal(th)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"shape":`, `"widgets":`, `"layout":`, `"headerAccent":`} {
+		if !strings.Contains(string(out), want) {
+			t.Errorf("%s is not passed on", want)
+		}
+	}
+	bad := strings.Replace(string(out), `"shape":{`, `"shape":7,"x":{`, 1)
+	if _, err := Parse([]byte(bad)); err == nil {
+		t.Error("a shape that is not an object was accepted")
+	}
+}
