@@ -211,6 +211,9 @@ type PlacedWidget struct {
 	Locked    bool          `json:"locked,omitempty"`
 	Tab       string        `json:"tab,omitempty"`
 	Window    bool          `json:"window,omitempty"`
+	// Saved reports that how it is placed comes from the player's choices file, not from a
+	// package's defaults. A front end that keeps placement itself reads it once, to take it over.
+	Saved bool `json:"saved,omitempty"`
 	// Tokens is the palette in force for it: what its package and the look in use declare for the
 	// views of this place. A front end colours the widget's frame and ordinary controls by them.
 	Tokens map[string]string `json:"tokens,omitempty"`
