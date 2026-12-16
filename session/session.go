@@ -543,3 +543,30 @@ func (s *Session) end(reason string) {
 		s.capt.End()
 	}
 }
+
+// SendMSDP sends one MSDP variable to the session with that ID (gmcp.MSDPSender). It answers
+// gmcp.ErrMSDPNotAvailable at once when the game has not negotiated MSDP, rather than queueing a
+// send that would fail on the writer.
+func (m *Manager) SendMSDP(session, name string, value any) error {
+	s, ok := m.byID[ID(session)]
+	if !ok {
+		return ErrNotConnected
+	}
+	if !msdpReady(s.conn) {
+		return gmcp.ErrMSDPNotAvailable
+	}
+	return s.SendProto("msdp", name, value)
+}
+
+// msdpNegotiator is what a real connection (net.Conn) answers about MSDP. A connection without it
+// (a test fake) has no MSDP to send to.
+type msdpNegotiator interface {
+	HasProto(proto string) bool
+	Enabled(opt byte, side telnet.Side) bool
+}
+
+// msdpReady reports whether the connection has the MSDP handler and the game has negotiated it.
+func msdpReady(c Conn) bool {
+	n, ok := c.(msdpNegotiator)
+	return ok && n.HasProto("msdp") && n.Enabled(telnet.OptMSDP, telnet.Them)
+}
