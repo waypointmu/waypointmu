@@ -27,6 +27,10 @@ func TestImportDirections(t *testing.T) {
 			return err
 		}
 		rel, _ := filepath.Rel(root, path)
+		// the one test that has to run two bindings side by side: it proves they draw the same bytes
+		if filepath.ToSlash(rel) == "lang/lua/gfx_parity_test.go" {
+			return nil
+		}
 		pkg := filepath.ToSlash(filepath.Dir(rel))
 		f, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.ImportsOnly)
 		if err != nil {

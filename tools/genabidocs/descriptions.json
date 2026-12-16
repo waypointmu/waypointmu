@@ -155,6 +155,26 @@
   "description": "Returns the latest value of an MSDP variable the game reported, or with no name an object of all of them.",
   "permission": "gmcp:MSDP"
  },
+ "msdp.send": {
+  "description": "Sends one MSDP variable (name, value) to the game. Fails when the game has not negotiated MSDP.",
+  "permission": "gmcp:MSDP"
+ },
+ "fs.watch": {
+  "description": "Calls fn when a file in the package's own folder changes (checked about once a second; at most 32 files); returns a handle for fs.unwatch.",
+  "permission": "none"
+ },
+ "fs.unwatch": {
+  "description": "Ends a watch made by fs.watch.",
+  "permission": "none"
+ },
+ "ui.windowSize": {
+  "description": "Returns a window's size in character cells, or null when there is no such window the caller may see or no display is attached.",
+  "permission": "none"
+ },
+ "ui.mainSize": {
+  "description": "Returns the main window's size in character cells, or null when no display is attached.",
+  "permission": "none"
+ },
  "msdp.off": {
   "description": "Ends a listener made by msdp.on.",
   "permission": "none"

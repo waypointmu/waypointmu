@@ -2,7 +2,7 @@
 
 # wpmu API reference (generated)
 
-API version: 44. 273 entries.
+API version: 45. 278 entries.
 
 Kinds: `sync` returns its result directly, `async` returns a Promise (JavaScript) or yields (other languages), `stub` exists but throws `wpmu.<name> is not implemented yet`.
 
@@ -44,6 +44,8 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | async | `wpmu.fs.list` | `path` | none (own folder) | Lists files in the package's own files folder. |
 | async | `wpmu.fs.read` | `path` | none (own folder) | Reads a text file from the package's own files folder. |
 | async | `wpmu.fs.remove` | `path` | none (own folder) | Deletes a file in the package's own files folder. |
+| sync | `wpmu.fs.unwatch` | `handle` | none | Ends a watch made by fs.watch. |
+| sync | `wpmu.fs.watch` | `path, fn` | none | Calls fn when a file in the package's own folder changes (checked about once a second; at most 32 files); returns a handle for fs.unwatch. |
 | async | `wpmu.fs.write` | `path, text` | none (own folder) | Writes a text file in the package's own files folder. |
 | sync | `wpmu.gfx.sketch.surface` | `width, height, opts` | none | Makes a sketch surface of width by height whole units (1 to 4096 each; at most 8 per package per world). opts: { alt }, the text a headless or screen-reader head shows. Returns the surface; its methods are the surface:<name> rows. Calls are recorded into the frame; surface:present sends it (docs/design/32). |
 | sync | `wpmu.gmcp.claim` | `prefix, fn` | gmcp:<prefix> | Claims a GMCP package prefix so this package answers it. |
@@ -94,6 +96,7 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.msdp.get` | `name` | gmcp:MSDP | Returns the latest value of an MSDP variable the game reported, or with no name an object of all of them. |
 | sync | `wpmu.msdp.off` | `handle` | none | Ends a listener made by msdp.on. |
 | sync | `wpmu.msdp.on` | `fn` | gmcp:MSDP | Calls fn(name, value) for every MSDP variable the game reports; returns a handle for msdp.off. |
+| sync | `wpmu.msdp.send` | `name, value` | gmcp:MSDP | Sends one MSDP variable (name, value) to the game. Fails when the game has not negotiated MSDP. |
 | sync | `wpmu.navigator.info` |  | none | Returns {version, front, platform, language} for the navigator global (api_stdnames.go). |
 | sync | `wpmu.perm.has` | `cap` | none | Reports whether a capability string is currently allowed. |
 | async | `wpmu.perm.request` | `cap, why` | none (asks the player) | Asks the player to grant a capability, with a reason. |
@@ -270,6 +273,7 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.ui.el.window` | `name, op, arg` | none (needs window manager) | Runs a window operation on an element. |
 | sync | `wpmu.ui.focus` | `op, arg` | none | Runs a panel focus operation (the client's /winnav). |
 | async | `wpmu.ui.imageInfo` | `path` | none (own files) | Returns format, size and frames of an image in the package's files. |
+| sync | `wpmu.ui.mainSize` |  | none | Returns the main window's size in character cells, or null when no display is attached. |
 | sync | `wpmu.ui.menu.add` | `spec` | ui:menu for world menus, ui:client for app menus | Adds a menu item. |
 | sync | `wpmu.ui.menu.list` |  | not verified | Lists this package's menu items. |
 | sync | `wpmu.ui.menu.remove` | `id` | not verified | Removes a menu item. |
@@ -279,6 +283,7 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | stub | `wpmu.ui.notice` |  | n/a | Stub: not implemented. |
 | sync | `wpmu.ui.panels` |  | none (needs window manager) | Lists the panels of the world. |
 | sync | `wpmu.ui.pointer` |  | none (any window of the caller) | Returns {x, y, inside} in cells for the last pointer position a head reported (wm.SetPointer(head, x, y, inside), ui/wm/pointer.go); null before any head has reported. Fractions allowed. A head reports on every move, and with inside false when the pointer leaves its surface. |
+| sync | `wpmu.ui.windowSize` | `name` | none | Returns a window's size in character cells, or null when there is no such window the caller may see or no display is attached. |
 | sync | `wpmu.use` | `id` | none | Asks the client to switch to a widget set of this package by id (Options.Use); raises when the client has none. |
 | sync | `wpmu.world.gplus` | `world` | none for a package's own world; ui:worlds for a client-level extension naming a world | Returns what GMCP+ presents in a world now: {active, layout (the assigned look's id or null), views: [{id, role}]}. A world package asks about its own world; a client-level extension names the world. gplus.changed fires when it changes. |
 | sync | `wpmu.worlds.fields.register` | `spec` | ui:worlds (official client-level extensions only) | Adds a field {id, label, type: select\|text\|toggle, options (a list of strings or {value, label}, or a function returning one, asked each time the dialog opens), help} to the world connection dialog's Extensions group. The value is kept with the world record under ext.<package id>.<id>. At most 16 fields per package; withdrawn when the package unloads. |
