@@ -23,6 +23,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/waypointmu/waypointmu/ledger"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
@@ -91,6 +92,9 @@ type Set struct {
 	mu     sync.Mutex
 	seen   map[string]map[string]bool // world -> GMCP message names seen, lower case
 	hinted map[string]map[string]bool // world -> widget ids already suggested in passing
+
+	regions   map[string]string // script owner -> the region chosen for it (RegionFor)
+	regionsAt time.Time
 }
 
 // New is the set of a data folder (~/.wpmu).
@@ -691,4 +695,30 @@ func NewScript(dataDir, id, lang string) (string, error) {
 		return "", err
 	}
 	return p, os.WriteFile(p, []byte(body), 0o644)
+}
+
+// RegionFor is the region the player chose for what a script of theirs opens, "" when owner is
+// not a widget's script or no region was chosen. owner is the script's owner as a window names
+// it: "loadjs:<file>" for JavaScript, the path for Lua. Cheap enough to ask while drawing.
+func (s *Set) RegionFor(owner string) string {
+	st, err := os.Stat(s.Path())
+	if err != nil {
+		return ""
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.regions == nil || !st.ModTime().Equal(s.regionsAt) {
+		f, err := s.read()
+		if err != nil {
+			return ""
+		}
+		s.regions, s.regionsAt = map[string]string{}, st.ModTime()
+		for _, d := range f.Widgets {
+			if d.Script != "" && d.Region != "" {
+				s.regions[d.Script] = d.Region
+				s.regions["loadjs:"+filepath.Base(d.Script)] = d.Region
+			}
+		}
+	}
+	return s.regions[owner]
 }
