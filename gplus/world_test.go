@@ -447,6 +447,9 @@ func TestArrangementAndChoicesFile(t *testing.T) {
 	if m.Presentation != Widgets || !slices.Equal(ids(m), []string{"health:top", "contacts:right"}) || len(m.Screens) != 0 || !m.Textport.Supplied {
 		t.Fatal("only the chosen widgets:", m.Presentation, ids(m), m.Screens)
 	}
+	if m.Widgets[0].Saved || m.Widgets[1].Saved {
+		t.Fatal("a package's defaults are not the player's saved placement")
+	}
 	if !h.subs["Room.Contacts"] {
 		t.Fatal("widget data", h.subscribed())
 	}
@@ -461,6 +464,9 @@ func TestArrangementAndChoicesFile(t *testing.T) {
 	m = w.Model()
 	if !slices.Equal(ids(m), []string{"hail:top", "contacts:float"}) {
 		t.Fatal(ids(m))
+	}
+	if !m.Widgets[0].Saved || !m.Widgets[1].Saved {
+		t.Fatal("the player's placement is marked saved")
 	}
 	c := m.Widgets[1]
 	if c.X != 40 || c.Y != 16 || c.W != 320 || c.H != 8 || c.Style != "radar" || c.Content.Widget != "list" {
