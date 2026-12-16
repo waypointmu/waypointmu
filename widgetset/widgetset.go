@@ -671,3 +671,24 @@ func (s *Set) matches(world string, d Def) bool {
 func Hint(d Def) string {
 	return fmt.Sprintf("%% This game supports %s: /widget on %s", d.Title(), d.ID)
 }
+
+// NewScript writes a starter script for a new widget, in <data>/js or <data>/lua, and returns its
+// path. A file that is there already is kept.
+func NewScript(dataDir, id, lang string) (string, error) {
+	id = strings.ToLower(strings.TrimSpace(id))
+	if !idPattern.MatchString(id) {
+		return "", fmt.Errorf("%q cannot be a widget's id: use letters, digits, - . _", id)
+	}
+	ext, body := "js", "// "+id+": a widget. It runs while it is switched on for a world.\nexport function start() {\n  wpmu.echo(\""+id+" is running\");\n}\n"
+	if lang == "lua" {
+		ext, body = "lua", "-- "+id+": a widget. It runs while it is switched on for a world.\nwpmu.after(0.1, function() wpmu.echo(\""+id+" is running\") end)\n"
+	}
+	p := filepath.Join(dataDir, ext, id+"."+ext)
+	if _, err := os.Stat(p); err == nil {
+		return p, nil
+	}
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		return "", err
+	}
+	return p, os.WriteFile(p, []byte(body), 0o644)
+}
