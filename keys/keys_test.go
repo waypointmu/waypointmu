@@ -138,6 +138,11 @@ func TestRemoveOwnerAndLimit(t *testing.T) {
 	if n := len(r.Owned("p")); n != 0 {
 		t.Fatalf("%d bindings survived RemoveOwner", n)
 	}
+	_, _ = r.Bind("lua\x00w\x00x", "F3", func() {})
+	r.RemoveIf(func(o string) bool { return strings.HasSuffix(o, "\x00x") })
+	if n := len(r.Owned("lua\x00w\x00x")); n != 0 {
+		t.Fatalf("RemoveIf kept %d matching bindings", n)
+	}
 	if n := len(r.Owned("q")); n != 1 {
 		t.Fatalf("RemoveOwner dropped another owner's binding (%d left)", n)
 	}
