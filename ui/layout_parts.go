@@ -17,8 +17,11 @@ func HasRole(n *Node, name string) bool {
 	return slices.Contains(strings.Fields(s), name)
 }
 
-// packsRow reports a row that packs its children by their text and wraps: tabs and quiet actions.
-func packsRow(n *Node) bool { return HasRole(n, "tabs") || HasRole(n, "actions") }
+// packsRow reports a row that packs its children by their text and wraps: tabs, tools and quiet
+// actions.
+func packsRow(n *Node) bool {
+	return HasRole(n, "tabs") || HasRole(n, "actions") || HasRole(n, "tools")
+}
 
 // partCells is the width of a part whose look adds to its text: a tab and a quiet button keep a
 // space each side, a tab's badge too.
@@ -80,8 +83,11 @@ func partRows(n *Node) (int, bool) {
 	return 0, false
 }
 
-// terminalHides reports a part that has no place in cells: an avatar.
-func terminalHides(n *Node) bool { return n.Widget == "label" && HasRole(n, "avatar") }
+// terminalHides reports a part that has no place in cells: an avatar, and the line that says
+// where a map is (the map's own header line says it).
+func terminalHides(n *Node) bool {
+	return n.Widget == "label" && (HasRole(n, "avatar") || HasRole(n, "where"))
+}
 
 // partCols is the width a child of a row takes when a sibling is weighted: a label its text, as
 // in a flex row. ok is false for anything else.

@@ -98,6 +98,10 @@ func (c *composer) part(n *ui.Node, r Rect) (string, bool) {
 		}
 		b.Text(r.X, r.Y, r.W, clipText(s, r.W), st)
 		return s, true
+	case "mapview":
+		if ui.HasRole(n, "map") && c.paintMap(centredMap(n, r), r) {
+			return str(n, "alt"), true
+		}
 	case "button":
 		switch {
 		case ui.HasRole(n, "tab"):
@@ -427,4 +431,53 @@ func (c *composer) messages(n *ui.Node, r Rect) {
 			x += c.b.Set(x, r.Y+y, g.r, g.st)
 		}
 	}
+}
+
+// centredMap is n with its camera on the middle of the map while the whole floor fits in r: a
+// small map is centred in its box, and only a larger one follows the player.
+func centredMap(n *ui.Node, r Rect) *ui.Node {
+	view := valMap(n.Props["view"])
+	rooms, _ := n.Props["rooms"].([]ui.Value)
+	if len(rooms) == 0 || view["follow"] == nil {
+		return n
+	}
+	floor, _ := num(view["z"])
+	first := true
+	var x0, x1, y0, y1 float64
+	for _, rv := range rooms {
+		m := valMap(rv)
+		if z, _ := num(m["z"]); math.Round(z) != math.Round(floor) {
+			continue
+		}
+		x, _ := num(m["x"])
+		y, _ := num(m["y"])
+		if first {
+			x0, x1, y0, y1, first = x, x, y, y, false
+		}
+		x0, x1, y0, y1 = min(x0, x), max(x1, x), min(y0, y), max(y1, y)
+	}
+	mode, _ := view["mode"].(string)
+	if mode == "" {
+		mode, _ = n.Props["mode"].(string)
+	}
+	pw, ph := 8, 4
+	if mode == "plain" {
+		pw, ph = 6, 3
+	}
+	if first || (int(x1-x0)+1)*pw > r.W || (int(y1-y0)+1)*ph > r.H-1 {
+		return n
+	}
+	out := *n
+	out.Props = make(map[string]ui.Value, len(n.Props))
+	for k, v := range n.Props {
+		out.Props[k] = v
+	}
+	v := make(map[string]ui.Value, len(view))
+	for k, x := range view {
+		v[k] = x
+	}
+	delete(v, "follow")
+	v["x"], v["y"] = math.Floor((x0+x1)/2), math.Floor((y0+y1)/2)
+	out.Props["view"] = v
+	return &out
 }
