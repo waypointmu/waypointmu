@@ -632,6 +632,9 @@ func (s *Set) Saw(world, name string) []Def {
 	}
 	seen[n] = true
 	s.mu.Unlock()
+	if !s.anyWaitsFor(n) { // most messages: nothing to look up
+		return nil
+	}
 	l, err := s.List(world)
 	if err != nil {
 		return nil
@@ -653,6 +656,29 @@ func (s *Set) Saw(world, name string) []Def {
 	return out
 }
 
+func nameMatches(n, want string) bool {
+	w := strings.ToLower(want)
+	return n == w || strings.HasPrefix(n, w+".")
+}
+
+// anyWaitsFor reports whether some definition is suggested by the message name n (lower case).
+func (s *Set) anyWaitsFor(n string) bool {
+	f, err := s.read()
+	if err != nil {
+		return false
+	}
+	for _, l := range [][]Def{f.Widgets, Known} {
+		for _, d := range l {
+			for _, want := range d.Suggest {
+				if nameMatches(n, want) {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
 func (s *Set) matches(world string, d Def) bool {
 	if len(d.Suggest) == 0 {
 		return false
@@ -661,9 +687,8 @@ func (s *Set) matches(world string, d Def) bool {
 	defer s.mu.Unlock()
 	seen := s.seen[world]
 	for _, want := range d.Suggest {
-		w := strings.ToLower(want)
 		for n := range seen {
-			if n == w || strings.HasPrefix(n, w+".") {
+			if nameMatches(n, want) {
 				return true
 			}
 		}
