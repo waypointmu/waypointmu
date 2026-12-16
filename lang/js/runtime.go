@@ -93,6 +93,9 @@ type Options struct {
 	Log     func(level, pkg, text string)
 	// Echo shows a line in a world's output, on this computer only (wpmu.echo). Nil: no console.
 	Echo func(world, text string)
+	// Use switches a widget or an available package on for a world (wpmu.use); the client decides
+	// whether p, the calling code, may. Nil: the client has no widgets.
+	Use func(world string, p perm.Principal, id string) error
 	// Prompt asks the player for a line of text (wpmu.dialog.prompt). Nil: the client has no dialogs.
 	Prompt core.Prompter
 	// TF runs one line of TinyFugue in a world (wpmu.tf.eval); nil when the host has no TF.

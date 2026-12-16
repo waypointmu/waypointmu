@@ -117,6 +117,7 @@ var API = []APIEntry{
 	{"session.send", Stub, nil},
 	{"commands.add", Stub, nil},
 	{"echo", Sync, []string{"text"}},
+	{"use", Sync, []string{"id"}},
 	{"pkg.info", Stub, nil},
 	{"pkg.asset", Stub, nil},
 	{"ui.notice", Stub, nil},
@@ -558,6 +559,13 @@ func init() {
 			}
 			echo(r.rt.world, a.str(0))
 			return nil, nil
+		},
+		"use": func(r *Realm, a args) (any, error) {
+			use := r.rt.rs.o.Use
+			if use == nil {
+				return nil, errors.New("this client has no widgets to switch on")
+			}
+			return nil, use(r.rt.world, r.owner, a.str(0))
 		},
 		"msdp.get": (*Realm).msdpGet,
 		"msdp.on":  (*Realm).msdpOn,
