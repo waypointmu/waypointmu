@@ -108,6 +108,7 @@ func (r *Runtime) protocolTables(L *glua.LState, so *scriptEnv, api *glua.LTable
 		return 0
 	}))
 	api.RawSetString("msdp", msdp)
+	api.RawSetString("fs", r.fsWatchTable(L, so)) // fswatch.go
 	// wpmu.dialog.prompt({title=, label=, value=}, fn): fn(text), or fn(nil) when the player cancels
 	dialog, ok := api.RawGetString("dialog").(*glua.LTable)
 	if !ok {

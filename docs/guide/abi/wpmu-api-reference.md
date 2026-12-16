@@ -44,6 +44,8 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | async | `wpmu.fs.list` | `path` | none (own folder) | Lists files in the package's own files folder. |
 | async | `wpmu.fs.read` | `path` | none (own folder) | Reads a text file from the package's own files folder. |
 | async | `wpmu.fs.remove` | `path` | none (own folder) | Deletes a file in the package's own files folder. |
+| sync | `wpmu.fs.unwatch` | `handle` | none | Ends a watch made by fs.watch. Lua: `wpmu.fs.unwatch(handle)` takes the same handle. |
+| sync | `wpmu.fs.watch` | `path, fn` | none (the package's own files only) | Calls fn(path) when a file of the package's own folder changes; returns a handle for fs.unwatch, or throws (Lua: returns nil and a message) for a path outside the folder. The engine polls: each watched file is looked at once a second at most (`fswatch.Interval`), so a change arrives up to a second late, and a change that leaves both the size and the time unchanged is not seen. At most 32 watches per package. |
 | async | `wpmu.fs.write` | `path, text` | none (own folder) | Writes a text file in the package's own files folder. |
 | sync | `wpmu.gmcp.claim` | `prefix, fn` | gmcp:<prefix> | Claims a GMCP package prefix so this package answers it. |
 | sync | `wpmu.gmcp.get` | `path` | none | Returns the current value at a GMCP path, or undefined. |
