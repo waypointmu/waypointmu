@@ -2,7 +2,7 @@
 
 # wpmu API reference (generated)
 
-API version: 41. 235 entries.
+API version: 44. 273 entries.
 
 Kinds: `sync` returns its result directly, `async` returns a Promise (JavaScript) or yields (other languages), `stub` exists but throws `wpmu.<name> is not implemented yet`.
 
@@ -14,8 +14,8 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 
 | Kind | Name | Parameters | Permission | Description |
 |---|---|---|---|---|
-| sync | `wpmu.clipboard.get` | none | denied to world/game packages; the head asks the player for perm `clipboard:read` | Returns the system clipboard's text (player scripts and extensions only). The head's reader is `Options.ClipboardRead` (JS) or `SetClipboardRead` (Lua); nil means "not available in this client". Lua: returns nil and a message when refused. |
-| sync | `wpmu.clipboard.set` | `text` | denied to world/game packages | Writes text to the system clipboard (player scripts and extensions only; api_ui.go). Lua: refused the same way, through the host's `ClipboardHost` (no host gate means every call is refused). |
+| sync | `wpmu.clipboard.get` |  | denied to world/game packages; the head asks the player for perm clipboard:read | Returns the system clipboard's text (player scripts and extensions only). The head's reader is Options.ClipboardRead (JS) or SetClipboardRead (Lua); nil means "not available in this client". Lua: returns nil and a message when refused. |
+| sync | `wpmu.clipboard.set` | `text` | denied to world/game packages | Writes text to the system clipboard (player scripts and extensions only; api_ui.go). |
 | stub | `wpmu.commands.add` |  | n/a | Stub: throws "wpmu.commands.add is not implemented yet". |
 | async | `wpmu.crypto.digest` | `algo, data` | none | Promise of the base64 SHA-1, SHA-256, SHA-384 or SHA-512 digest of base64 input (up to 16 MiB); backs crypto.subtle.digest (api_stdnames.go). |
 | sync | `wpmu.crypto.random` | `n` | none | Returns n secure random bytes (1 to 65536) as base64; backs crypto.getRandomValues and crypto.randomUUID (api_stdnames.go). |
@@ -45,6 +45,7 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | async | `wpmu.fs.read` | `path` | none (own folder) | Reads a text file from the package's own files folder. |
 | async | `wpmu.fs.remove` | `path` | none (own folder) | Deletes a file in the package's own files folder. |
 | async | `wpmu.fs.write` | `path, text` | none (own folder) | Writes a text file in the package's own files folder. |
+| sync | `wpmu.gfx.sketch.surface` | `width, height, opts` | none | Makes a sketch surface of width by height whole units (1 to 4096 each; at most 8 per package per world). opts: { alt }, the text a headless or screen-reader head shows. Returns the surface; its methods are the surface:<name> rows. Calls are recorded into the frame; surface:present sends it (docs/design/32). |
 | sync | `wpmu.gmcp.claim` | `prefix, fn` | gmcp:<prefix> | Claims a GMCP package prefix so this package answers it. |
 | sync | `wpmu.gmcp.get` | `path` | none | Returns the current value at a GMCP path, or undefined. |
 | sync | `wpmu.gmcp.on` | `pkg, fn` | none | Listens to a GMCP package; returns a handle. |
@@ -59,11 +60,8 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.hints.clear` | `id` | none | Removes a hint by id. |
 | sync | `wpmu.hints.on` |  | none | Listens to hint events (activation, dismissal). |
 | sync | `wpmu.hints.show` | `hint` | none | Shows a hint to the player (needs a window manager). |
-| async | `wpmu.http.request` | `url, opts` | net:<host> (not verified) | Makes an HTTP request with method, headers and body options. |
 | async | `wpmu.http.download` | `url, path` | net:<host> | GETs an http or https URL and writes a 2xx body to path in the package folder (fs.write's path rules, no creating folders); 64 MiB cap; resolves {status, url, size}, rejects on any other answer and writes nothing. |
-| sync | `wpmu.keys.bind` | `chord, handler` | input | Binds a key chord (e.g. "Ctrl+Shift+F5"; modifiers Ctrl, Alt, Shift, Meta) to a function, run on the engine loop, or to a command string, sent as the player's typed command. Returns the binding id. The most recent enabled binding of a chord wins a press; the head sends the key on only when no binding took it. Bindings go when the package's realm closes. |
-| sync | `wpmu.keys.unbind` | `id` | input | Removes a binding of the package. |
-| sync | `wpmu.keys.enable` | `id, on` | input | Turns a binding of the package on or off. |
+| async | `wpmu.http.request` | `url, opts` | net:<host> (not verified) | Makes an HTTP request with method, headers and body options. |
 | sync | `wpmu.input.append` | `text` | input (standard packages) | Appends text to the player's input line. |
 | sync | `wpmu.input.block` | `word` | input (standard packages) | Blocks a word from input completion. |
 | sync | `wpmu.input.clear` |  | input (standard packages) | Empties the input line. |
@@ -82,6 +80,9 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.items.find` | `kind, name, opts` | send + lines + input (standard packages) | Finds items by kind and name. |
 | sync | `wpmu.items.get` | `kind, id` | send + lines + input (standard packages) | Returns one item by kind and id. |
 | sync | `wpmu.items.remove` | `kind, id` | send + lines + input (standard packages) | Deletes an item. |
+| sync | `wpmu.keys.bind` | `chord, handler` | input | Binds a key chord (e.g. "Ctrl+Shift+F5"; modifiers Ctrl, Alt, Shift, Meta) to a function, run on the engine loop, or to a command string, sent as the player's typed command. Returns the binding id. The most recent enabled binding of a chord wins a press; the head sends the key on only when no binding took it. Bindings go when the package's realm closes. |
+| sync | `wpmu.keys.enable` | `id, on` | input | Turns a binding of the package on or off. |
+| sync | `wpmu.keys.unbind` | `id` | input | Removes a binding of the package. |
 | sync | `wpmu.line.gag` |  | none (only valid inside a trigger handler) | Hides the current line (only inside a line trigger handler). |
 | sync | `wpmu.line.replace` | `text` | none (only valid inside a trigger handler) | Replaces the text of the current line (only inside a line trigger handler). |
 | sync | `wpmu.line.text` |  | none (only valid inside a trigger handler) | Returns the current line's text (only inside a trigger handler). |
@@ -146,6 +147,36 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | async | `wpmu.store.kv.set` | `key, value` | none (storage must exist) | Writes a key in the package's key/value store. |
 | async | `wpmu.store.set` | `key, value` | none (storage must exist) | Alias of store.kv.set. |
 | sync | `wpmu.supports` | `name` | none | Asks how well the display supports a named feature (full, degraded, none). |
+| sync | `surface:alpha` | `surface, a` | none | Sets the global alpha, 0 to 1. |
+| sync | `surface:arc` | `surface, x, y, r, a0, a1` | none | Strokes an arc of radius r from a0 to a1 (radians) around x, y. |
+| sync | `surface:bezier` | `surface, x1, y1, c1x, c1y, c2x, c2y, x2, y2` | none | Strokes a cubic curve from x1, y1 with controls c1 and c2 to x2, y2. |
+| sync | `surface:blend` | `surface, mode` | none | Sets the blend mode: source-over, multiply, screen, overlay, darken, lighten or lighter. |
+| sync | `surface:circle` | `surface, x, y, r` | none | Fills and strokes a circle. |
+| sync | `surface:clear` | `surface, colour` | none | Starts the frame with a paint of the whole surface in colour (0xRRGGBBAA; default transparent). |
+| sync | `surface:clip` | `surface, kind, ...args` | none | Restricts drawing until the matching restore: kind "rect" (x, y, w, h), "circle" (x, y, r) or "path" (commands). |
+| sync | `surface:close` | `surface` | none | Ends the surface: the head drops it and later calls raise. |
+| sync | `surface:ellipse` | `surface, x, y, rx, ry` | none | Fills and strokes an ellipse with radii rx, ry. |
+| sync | `surface:fill` | `surface, colour` | none | Sets the fill colour; written only when it changes. |
+| sync | `surface:font` | `surface, name` | none | Sets the font name the head resolves. |
+| sync | `surface:line` | `surface, x1, y1, x2, y2` | none | Strokes a line from x1, y1 to x2, y2. |
+| sync | `surface:lineCap` | `surface, cap` | none | Sets the line cap: butt, round or square. |
+| sync | `surface:lineDash` | `surface, list` | none | Sets the dash list (an empty list is solid). |
+| sync | `surface:path` | `surface, commands` | none | Fills and strokes a path: commands is a list of ["moveTo", x, y], ["lineTo", x, y], ["arcTo", x1, y1, x2, y2, r], ["bezierTo", c1x, c1y, c2x, c2y, x, y] or ["closePath"]; the first is moveTo. |
+| sync | `surface:polygon` | `surface, points` | none | Fills and strokes a closed polygon; points is a flat list of x, y pairs. |
+| sync | `surface:present` | `surface` | none | Sends the frame to the head, unless it equals the last frame sent. The next frame starts from the default state. |
+| sync | `surface:rect` | `surface, x, y, w, h` | none | Fills and strokes a rectangle. |
+| sync | `surface:resetClip` | `surface` | none | Removes the clip set since the matching save. |
+| sync | `surface:resetTransform` | `surface` | none | Sets the transform back to the identity. |
+| sync | `surface:restore` | `surface` | none | Pops the state saved by the matching save; raises without one. |
+| sync | `surface:rotate` | `surface, angle` | none | Turns the drawing by angle radians. |
+| sync | `surface:roundRect` | `surface, x, y, w, h, r` | none | Fills and strokes a rectangle with corner radius r. |
+| sync | `surface:save` | `surface` | none | Pushes the state, transform and clip (restored by the matching restore). |
+| sync | `surface:scale` | `surface, sx, sy` | none | Scales the drawing by sx, sy. |
+| sync | `surface:shadow` | `surface, colour, blur, dx, dy` | none | Sets the shadow: colour, blur, and x and y offsets. |
+| sync | `surface:stroke` | `surface, colour, width` | none | Sets the stroke colour and width (0 = no stroke). |
+| sync | `surface:text` | `surface, text, x, y` | none | Fills text at x, y with the fill colour. |
+| sync | `surface:textWrapped` | `surface, text, x, y, maxWidth, lineHeight` | none | Fills text wrapped to maxWidth, lines lineHeight apart. |
+| sync | `surface:translate` | `surface, x, y` | none | Moves the origin by x, y. |
 | sync | `wpmu.tf.eval` | `code` | player's own scripts only | Runs one line of TinyFugue as typed in this world. |
 | sync | `wpmu.timer.after` | `ms, fn` | none (max 256 timers, min 10 ms) | Runs a function once after a delay. |
 | sync | `wpmu.timer.cancel` | `handle` | none | Cancels a timer by handle. |
@@ -238,7 +269,6 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.ui.el.update` | `changes` | none (needs window manager) | Applies a set of element changes. |
 | sync | `wpmu.ui.el.window` | `name, op, arg` | none (needs window manager) | Runs a window operation on an element. |
 | sync | `wpmu.ui.focus` | `op, arg` | none | Runs a panel focus operation (the client's /winnav). |
-| sync | `wpmu.ui.pointer` | none | none (any window of the caller) | Returns {x, y, inside} in cells for the last pointer position a head reported (`wm.SetPointer(head, x, y, inside)`, ui/wm/pointer.go); null before any head has reported. Fractions allowed. A head reports on every move, and with inside false when the pointer leaves its surface. |
 | async | `wpmu.ui.imageInfo` | `path` | none (own files) | Returns format, size and frames of an image in the package's files. |
 | sync | `wpmu.ui.menu.add` | `spec` | ui:menu for world menus, ui:client for app menus | Adds a menu item. |
 | sync | `wpmu.ui.menu.list` |  | not verified | Lists this package's menu items. |
@@ -248,6 +278,8 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.ui.menu.update` | `id, patch` | not verified | Changes a menu item. |
 | stub | `wpmu.ui.notice` |  | n/a | Stub: not implemented. |
 | sync | `wpmu.ui.panels` |  | none (needs window manager) | Lists the panels of the world. |
+| sync | `wpmu.ui.pointer` |  | none (any window of the caller) | Returns {x, y, inside} in cells for the last pointer position a head reported (wm.SetPointer(head, x, y, inside), ui/wm/pointer.go); null before any head has reported. Fractions allowed. A head reports on every move, and with inside false when the pointer leaves its surface. |
+| sync | `wpmu.use` | `id` | none | Asks the client to switch to a widget set of this package by id (Options.Use); raises when the client has none. |
 | sync | `wpmu.world.gplus` | `world` | none for a package's own world; ui:worlds for a client-level extension naming a world | Returns what GMCP+ presents in a world now: {active, layout (the assigned look's id or null), views: [{id, role}]}. A world package asks about its own world; a client-level extension names the world. gplus.changed fires when it changes. |
 | sync | `wpmu.worlds.fields.register` | `spec` | ui:worlds (official client-level extensions only) | Adds a field {id, label, type: select\|text\|toggle, options (a list of strings or {value, label}, or a function returning one, asked each time the dialog opens), help} to the world connection dialog's Extensions group. The value is kept with the world record under ext.<package id>.<id>. At most 16 fields per package; withdrawn when the package unloads. |
 | sync | `wpmu.worlds.fields.unregister` | `id` | ui:worlds (official client-level extensions only) | Withdraws a field this package registered. |
