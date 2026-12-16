@@ -238,7 +238,9 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.ui.el.update` | `changes` | none (needs window manager) | Applies a set of element changes. |
 | sync | `wpmu.ui.el.window` | `name, op, arg` | none (needs window manager) | Runs a window operation on an element. |
 | sync | `wpmu.ui.focus` | `op, arg` | none | Runs a panel focus operation (the client's /winnav). |
+| sync | `wpmu.ui.mainSize` |  | none (any window of the caller) | Returns {w, h} in cells for the main window, which is the console (`wpmu.ui.windowSize("console")`); null when there is no window manager or no head. Sizes are read on the size head (`wm.SizeHead`): the head the pointer last reported on when attached, else the attached head with the smallest id. |
 | sync | `wpmu.ui.pointer` | none | none (any window of the caller) | Returns {x, y, inside} in cells for the last pointer position a head reported (`wm.SetPointer(head, x, y, inside)`, ui/wm/pointer.go); null before any head has reported. Fractions allowed. A head reports on every move, and with inside false when the pointer leaves its surface. |
+| sync | `wpmu.ui.windowSize` | `name` | none (a window the caller may see) | Returns {w, h} in cells for the window `name` on the size head (see mainSize), whole cells, a hidden window keeps its size; null when there is no such window, no window the caller may see, or no head. |
 | async | `wpmu.ui.imageInfo` | `path` | none (own files) | Returns format, size and frames of an image in the package's files. |
 | sync | `wpmu.ui.menu.add` | `spec` | ui:menu for world menus, ui:client for app menus | Adds a menu item. |
 | sync | `wpmu.ui.menu.list` |  | not verified | Lists this package's menu items. |
