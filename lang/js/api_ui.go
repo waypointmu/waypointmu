@@ -25,6 +25,8 @@ var uiAPI = []APIEntry{
 	{"ui.focus", Sync, []string{"op", "arg"}},
 	{"ui.imageInfo", Async, []string{"path"}},
 	{"clipboard.set", Sync, []string{"text"}},
+	{"clipboard.get", Sync, nil},
+	{"ui.pointer", Sync, nil},
 	{"ui._raw.catalogue", Sync, nil},
 	{"ui._raw.wm.info", Sync, nil},
 	{"ui._raw.wm.window", Sync, []string{"spec", "root"}},
@@ -102,6 +104,28 @@ func init() {
 				return nil, errors.New("the clipboard is not available in this client")
 			}
 			return true, f(r.rt.world, a.str(0))
+		},
+		"clipboard.get": func(r *Realm, a args) (any, error) {
+			// wpmu.clipboard.get(): reading can leak what the player copied, so it is stricter than
+			// set: the player's own scripts and extensions only (perm.ClipboardRead), never a world
+			// or game package
+			if r.owner.Kind == perm.WorldPkg || r.owner.Kind == perm.Game {
+				return nil, fmt.Errorf("%w: a game's package may not read the clipboard", errPermission)
+			}
+			f := r.rt.rs.o.ClipboardRead
+			if f == nil {
+				return nil, errors.New("the clipboard is not available in this client")
+			}
+			return f(r.rt.world)
+		},
+		"ui.pointer": func(r *Realm, a args) (any, error) {
+			// wpmu.ui.pointer(): {x, y, inside} in cells for the last pointer a head reported
+			// (wm.SetPointer), or null before any head has
+			p := wm.Pointer()
+			if p == nil {
+				return nil, nil
+			}
+			return map[string]any{"x": p.X, "y": p.Y, "inside": p.Inside}, nil
 		},
 		"ui.focus": func(r *Realm, a args) (any, error) {
 			// wpmu.ui.focus(op, arg): the client's /winnav (docs/design/13-ui-api.md, "Panel focus")

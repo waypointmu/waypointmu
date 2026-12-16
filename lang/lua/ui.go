@@ -65,12 +65,13 @@ func namesSend(v any) bool {
 
 func (r *Runtime) uiTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 	t := L.NewTable()
-	t.RawSetString("focus", L.NewFunction(r.luaFocus))   // focus.go
-	t.RawSetString("panels", L.NewFunction(r.luaPanels)) // hints.go
-	t.RawSetString("menu", r.menuTable(L, so))           // menu.go
+	t.RawSetString("focus", L.NewFunction(r.luaFocus))       // focus.go
+	t.RawSetString("pointer", L.NewFunction(luaPointer))     // pointer.go
+	t.RawSetString("panels", L.NewFunction(r.luaPanels))     // hints.go
+	t.RawSetString("menu", r.menuTable(L, so))               // menu.go
 	t.RawSetString("arrangement", r.arrangementTable(L, so)) // arrangement.go
-	t.RawSetString("el", r.elTable(L, so))               // uiel.go: the native window model
-	t.RawSetString("_raw", r.rawTable(L, so))            // uiraw.go: the primitives under cairn
+	t.RawSetString("el", r.elTable(L, so))                   // uiel.go: the native window model
+	t.RawSetString("_raw", r.rawTable(L, so))                // uiraw.go: the primitives under cairn
 	// wpmu.ui.imageInfo(data): an image's bytes described (ui/img): {format, width, height,
 	// frames}, or nil and a message for bytes that are no image
 	t.RawSetString("imageInfo", L.NewFunction(func(L *glua.LState) int {

@@ -129,7 +129,7 @@ func init() {
 		Props: []PropSpec{mk("text", A), mk("runs", L), mk("image", A), mk("align", S, oneOf("left", "center", "right")),
 			mk("valign", S, oneOf("top", "middle", "bottom")), mk("cursor", S),
 			mk("clickthrough", B, model, func(p *PropSpec) { p.Doc = "mouse events pass to what is under it" })},
-		Events: []string{"click", "dblclick", "release", "move", "wheel", "hover", "leave", "menu"}})
+		Events: []string{"click", "dblclick", "release", "move", "wheel", "hover", "enter", "leave", "menu"}})
 	defKind(KindSpec{Name: "button", Geyser: "Button", Widget: "button",
 		Props: []PropSpec{mk("text", A, dflt("")), mk("toggle", B, model, func(p *PropSpec) { p.Doc = "two-state: a click flips state" }),
 			mk("state", S, oneOf("up", "down"), dflt("up")), mk("downText", A, model), mk("downStyle", O, model),
