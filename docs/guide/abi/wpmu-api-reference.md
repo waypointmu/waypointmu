@@ -93,6 +93,7 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.msdp.get` | `name` | gmcp:MSDP | Returns the latest value of an MSDP variable the game reported, or with no name an object of all of them. |
 | sync | `wpmu.msdp.off` | `handle` | none | Ends a listener made by msdp.on. |
 | sync | `wpmu.msdp.on` | `fn` | gmcp:MSDP | Calls fn(name, value) for every MSDP variable the game reports; returns a handle for msdp.off. |
+| sync | `wpmu.msdp.send` | `name, value` | gmcp:MSDP (in a world package: implicit, as gmcp.send) | Sends one MSDP variable to the game (value any JSON: a string, a number, or an object or array for a table). Rejects with "MSDP is not available" when the game has not negotiated MSDP (`gmcp.SendMSDP`; the session checks the negotiation at once). Lua: returns nil and a message instead. |
 | sync | `wpmu.navigator.info` |  | none | Returns {version, front, platform, language} for the navigator global (api_stdnames.go). |
 | sync | `wpmu.perm.has` | `cap` | none | Reports whether a capability string is currently allowed. |
 | async | `wpmu.perm.request` | `cap, why` | none (asks the player) | Asks the player to grant a capability, with a reason. |
