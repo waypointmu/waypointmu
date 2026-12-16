@@ -81,6 +81,7 @@ func (r *Runtime) buildAPI(so *scriptEnv) *glua.LTable {
 		L.Push(glua.LTrue)
 		return 1
 	})
+	fn("use", func(L *glua.LState) int { return r.luaUse(L, so) }) // use.go
 	fn("world", func(L *glua.LState) int {
 		if r.cur.world == "" {
 			L.Push(glua.LNil)
