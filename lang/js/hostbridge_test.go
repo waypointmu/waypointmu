@@ -6,6 +6,7 @@ package js
 
 import (
 	"errors"
+	"github.com/waypointmu/waypointmu/ui/wm"
 	"strings"
 	"testing"
 
@@ -141,6 +142,41 @@ func TestClipboardDeniedFirstAndErrorsMap(t *testing.T) {
 	}
 	fail = errors.New("needs a user action in the window first")
 	if got := c.run(r, `wpmu.clipboard.set("hi")`); !strings.Contains(got, "needs a user action in the window first") {
+		t.Fatalf("%s", got)
+	}
+}
+
+// clipboard.get: a world or game package is refused before the head is called (reading can leak
+// what the player copied); the player's own extension gets the head's text; a head without a
+// reader says it is not available.
+func TestClipboardGetDeniedToGamesAndReadsForExtensions(t *testing.T) {
+	c := newClientRig(t)
+	var worlds []string
+	c.rs.o.ClipboardRead = func(world string) (string, error) { worlds = append(worlds, world); return "copied", nil }
+	w := c.mustLoad("w", "waypointmu/inworld", `export function start() {}`)
+	if got := c.run(w, `wpmu.clipboard.get()`); !strings.Contains(got, "permission denied") || len(worlds) != 0 {
+		t.Fatalf("%s %v", got, worlds)
+	}
+	r := c.extension(false, "someone/clip", `export function start() {}`)
+	if got := c.run(r, `wpmu.clipboard.get()`); got != `"copied"` || len(worlds) != 1 {
+		t.Fatalf("got %q, %d calls", got, len(worlds))
+	}
+	c.rs.o.ClipboardRead = nil
+	if got := c.run(r, `wpmu.clipboard.get()`); !strings.Contains(got, "not available in this client") {
+		t.Fatalf("%s", got)
+	}
+}
+
+// ui.pointer: null until a head reports a pointer; then the last report in cells.
+func TestUIPointerReadsTheLastReport(t *testing.T) {
+	c := newClientRig(t)
+	w := c.mustLoad("w", "waypointmu/inworld", `export function start() {}`)
+	wm.SetPointer("gui", 0, 0, false)
+	if got := c.run(w, `wpmu.ui.pointer()`); got != `{"inside":false,"x":0,"y":0}` {
+		t.Fatalf("%s", got)
+	}
+	wm.SetPointer("gui", 12.5, 3, true)
+	if got := c.run(w, `wpmu.ui.pointer()`); got != `{"inside":true,"x":12.5,"y":3}` {
 		t.Fatalf("%s", got)
 	}
 }
