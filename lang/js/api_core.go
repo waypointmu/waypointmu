@@ -666,3 +666,31 @@ func (r *Realm) corePanelClose(a args) (any, error) {
 	}
 	return nil, nil
 }
+
+// Starting reports whether a package of world ("" the client-wide ones) is still being read, or
+// has not finished its start(): a package registers its hooks there, often after it awaited a
+// permission the player is being asked for. A client holds a connection until this is false, so
+// the connection does not overtake the hooks. On the loop.
+func (rs *Runtimes) Starting(world string) bool {
+	rt := rs.worlds[world]
+	if rt == nil {
+		return false
+	}
+	if len(rt.loading) > 0 {
+		return true
+	}
+	for _, r := range rt.realms {
+		if r == nil || r.std == nil || r.closed || r.off {
+			continue
+		}
+		var v any
+		err := r.call(callHandler, "starting", func() (err error) {
+			v, err = r.vm.Call("__wpmu_start", "")
+			return err
+		})
+		if err == nil && v == "1" {
+			return true
+		}
+	}
+	return false
+}

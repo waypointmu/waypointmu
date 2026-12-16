@@ -197,7 +197,9 @@ globalThis.__wpmu_settle = (id, ok, payload) => {
   if (ok) { p.resolve(dec(payload)); return; }
   const e = JSON.parse(payload); const err = new Error(e.message); err.name = e.name; p.reject(err);
 };
+let starting = false; // start() returned a promise that has not settled (Runtimes.Starting)
 globalThis.__wpmu_start = (ctx) => {
+  if (ctx === "") return starting ? "1" : "";
   // start(gnext) (3.3.12): gnext carries the realm's package and world. ctx is the deprecated
   // alias: gnext.ctx has the old fields, and gnext.pkg is ctx.pkg (a start(ctx) package reads ctx.pkg.id).
   const c = JSON.parse(ctx);
@@ -209,7 +211,7 @@ globalThis.__wpmu_start = (ctx) => {
     ctx: { value: Object.freeze(c), enumerable: true },
   });
   const m = globalThis.__wpmu_entry;
-  if (m && m.start) { const r = m.start(c.std ? coreApi() : gnext); if (r && typeof r.then === "function") r.then(undefined, (e) => wpmu.log.error(String(e))); }
+  if (m && m.start) { const r = m.start(c.std ? coreApi() : gnext); if (r && typeof r.then === "function") { starting = true; r.then(() => { starting = false; }, (e) => { starting = false; wpmu.log.error(String(e)); }); } }
 };
 globalThis.__wpmu_export = (name, args) => {
   const m = globalThis.__wpmu_entry; const f = m && m.get && m.get(name);
