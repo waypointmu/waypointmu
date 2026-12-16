@@ -167,6 +167,9 @@ const wpmu = {};
 const put = (path, fn) => { const ps = path.split("."); let o = wpmu; for (let i = 0; i < ps.length - 1; i++) o = o[ps[i]] = o[ps[i]] || {}; o[ps[ps.length - 1]] = fn; };
 `)
 	for _, e := range API {
+		if strings.HasPrefix(e.Path, "surface.") {
+			continue // the surface's own methods: gfxPrelude (api_gfx.go)
+		}
 		mk := "sync"
 		if _, ok := fastFns[e.Path]; ok && e.Kind == Sync {
 			mk = "fast"
@@ -179,6 +182,7 @@ const put = (path, fn) => { const ps = path.split("."); let o = wpmu; for (let i
 		}
 		fmt.Fprintf(&b, "put(%q, %s(%q));\n", e.Path, mk, e.Path)
 	}
+	b.WriteString(gfxPrelude()) // api_gfx.go: wpmu.gfx.sketch and the surface methods
 	b.WriteString(uielPrelude)
 	b.WriteString(localStoragePrelude)
 	b.WriteString(webAPIsPrelude)

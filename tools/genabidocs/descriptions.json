@@ -938,5 +938,157 @@
  "worlds.setField": {
   "description": "Stores a value of this package's field of a world: text (up to 4096 characters) for select and text, a boolean for toggle, null to clear.",
   "permission": "ui:worlds (official client-level extensions only)"
+ },
+ "clipboard.get": {
+  "description": "Returns the system clipboard's text (player scripts and extensions only). The head's reader is Options.ClipboardRead (JS) or SetClipboardRead (Lua); nil means \"not available in this client\". Lua: returns nil and a message when refused.",
+  "permission": "denied to world/game packages; the head asks the player for perm clipboard:read"
+ },
+ "gfx.sketch.surface": {
+  "description": "Makes a sketch surface of width by height whole units (1 to 4096 each; at most 8 per package per world). opts: { alt }, the text a headless or screen-reader head shows. Returns the surface; its methods are the surface:<name> rows. Calls are recorded into the frame; surface:present sends it (docs/design/32).",
+  "permission": "none"
+ },
+ "http.download": {
+  "description": "GETs an http or https URL and writes a 2xx body to path in the package folder (fs.write's path rules, no creating folders); 64 MiB cap; resolves {status, url, size}, rejects on any other answer and writes nothing.",
+  "permission": "net:<host>"
+ },
+ "keys.bind": {
+  "description": "Binds a key chord (e.g. \"Ctrl+Shift+F5\"; modifiers Ctrl, Alt, Shift, Meta) to a function, run on the engine loop, or to a command string, sent as the player's typed command. Returns the binding id. The most recent enabled binding of a chord wins a press; the head sends the key on only when no binding took it. Bindings go when the package's realm closes.",
+  "permission": "input"
+ },
+ "keys.enable": {
+  "description": "Turns a binding of the package on or off.",
+  "permission": "input"
+ },
+ "keys.unbind": {
+  "description": "Removes a binding of the package.",
+  "permission": "input"
+ },
+ "surface.alpha": {
+  "description": "Sets the global alpha, 0 to 1.",
+  "permission": "none"
+ },
+ "surface.arc": {
+  "description": "Strokes an arc of radius r from a0 to a1 (radians) around x, y.",
+  "permission": "none"
+ },
+ "surface.bezier": {
+  "description": "Strokes a cubic curve from x1, y1 with controls c1 and c2 to x2, y2.",
+  "permission": "none"
+ },
+ "surface.blend": {
+  "description": "Sets the blend mode: source-over, multiply, screen, overlay, darken, lighten or lighter.",
+  "permission": "none"
+ },
+ "surface.circle": {
+  "description": "Fills and strokes a circle.",
+  "permission": "none"
+ },
+ "surface.clear": {
+  "description": "Starts the frame with a paint of the whole surface in colour (0xRRGGBBAA; default transparent).",
+  "permission": "none"
+ },
+ "surface.clip": {
+  "description": "Restricts drawing until the matching restore: kind \"rect\" (x, y, w, h), \"circle\" (x, y, r) or \"path\" (commands).",
+  "permission": "none"
+ },
+ "surface.close": {
+  "description": "Ends the surface: the head drops it and later calls raise.",
+  "permission": "none"
+ },
+ "surface.ellipse": {
+  "description": "Fills and strokes an ellipse with radii rx, ry.",
+  "permission": "none"
+ },
+ "surface.fill": {
+  "description": "Sets the fill colour; written only when it changes.",
+  "permission": "none"
+ },
+ "surface.font": {
+  "description": "Sets the font name the head resolves.",
+  "permission": "none"
+ },
+ "surface.line": {
+  "description": "Strokes a line from x1, y1 to x2, y2.",
+  "permission": "none"
+ },
+ "surface.lineCap": {
+  "description": "Sets the line cap: butt, round or square.",
+  "permission": "none"
+ },
+ "surface.lineDash": {
+  "description": "Sets the dash list (an empty list is solid).",
+  "permission": "none"
+ },
+ "surface.path": {
+  "description": "Fills and strokes a path: commands is a list of [\"moveTo\", x, y], [\"lineTo\", x, y], [\"arcTo\", x1, y1, x2, y2, r], [\"bezierTo\", c1x, c1y, c2x, c2y, x, y] or [\"closePath\"]; the first is moveTo.",
+  "permission": "none"
+ },
+ "surface.polygon": {
+  "description": "Fills and strokes a closed polygon; points is a flat list of x, y pairs.",
+  "permission": "none"
+ },
+ "surface.present": {
+  "description": "Sends the frame to the head, unless it equals the last frame sent. The next frame starts from the default state.",
+  "permission": "none"
+ },
+ "surface.rect": {
+  "description": "Fills and strokes a rectangle.",
+  "permission": "none"
+ },
+ "surface.resetClip": {
+  "description": "Removes the clip set since the matching save.",
+  "permission": "none"
+ },
+ "surface.resetTransform": {
+  "description": "Sets the transform back to the identity.",
+  "permission": "none"
+ },
+ "surface.restore": {
+  "description": "Pops the state saved by the matching save; raises without one.",
+  "permission": "none"
+ },
+ "surface.rotate": {
+  "description": "Turns the drawing by angle radians.",
+  "permission": "none"
+ },
+ "surface.roundRect": {
+  "description": "Fills and strokes a rectangle with corner radius r.",
+  "permission": "none"
+ },
+ "surface.save": {
+  "description": "Pushes the state, transform and clip (restored by the matching restore).",
+  "permission": "none"
+ },
+ "surface.scale": {
+  "description": "Scales the drawing by sx, sy.",
+  "permission": "none"
+ },
+ "surface.shadow": {
+  "description": "Sets the shadow: colour, blur, and x and y offsets.",
+  "permission": "none"
+ },
+ "surface.stroke": {
+  "description": "Sets the stroke colour and width (0 = no stroke).",
+  "permission": "none"
+ },
+ "surface.text": {
+  "description": "Fills text at x, y with the fill colour.",
+  "permission": "none"
+ },
+ "surface.textWrapped": {
+  "description": "Fills text wrapped to maxWidth, lines lineHeight apart.",
+  "permission": "none"
+ },
+ "surface.translate": {
+  "description": "Moves the origin by x, y.",
+  "permission": "none"
+ },
+ "ui.pointer": {
+  "description": "Returns {x, y, inside} in cells for the last pointer position a head reported (wm.SetPointer(head, x, y, inside), ui/wm/pointer.go); null before any head has reported. Fractions allowed. A head reports on every move, and with inside false when the pointer leaves its surface.",
+  "permission": "none (any window of the caller)"
+ },
+ "use": {
+  "description": "Asks the client to switch to a widget set of this package by id (Options.Use); raises when the client has none.",
+  "permission": "none"
  }
 }

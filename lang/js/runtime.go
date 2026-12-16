@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/waypointmu/waypointmu/gfx"
 	"github.com/waypointmu/waypointmu/keys"
 	"io/fs"
 	"path"
@@ -75,6 +76,9 @@ type Options struct {
 	// Keys holds the client's global key bindings (wpmu.keys; keys.Registry). Nil: keys.bind fails
 	// with "key bindings are not available in this client".
 	Keys *keys.Registry
+	// Surface receives the frames of the wpmu.gfx.sketch surfaces (docs/design/32, gfx.Sink). Nil: headless;
+	// calls are recorded and checked, nothing is shown.
+	Surface gfx.Sink
 	// KeyCommand runs the command a key binding made with a command string names, as if the player
 	// typed it in world. The head implements it. Nil: command bindings are refused.
 	KeyCommand func(world, owner, text string) error
@@ -176,13 +180,14 @@ type Options struct {
 func (rs *Runtimes) SetGNext(c *gnext.Client) { rs.o.GNext = c }
 
 type Runtimes struct {
-	o      Options
-	eng    engine
-	worlds map[string]*Runtime
-	bus    EventBus
-	g      *fetch.Gate    // wpmu.http (gate)
-	cs     *core.Contexts // execution contexts (context.go); nil: none
-	media  mediaTable     // who owns which sound handle (hostbridge.go)
+	o        Options
+	eng      engine
+	worlds   map[string]*Runtime
+	bus      EventBus
+	g        *fetch.Gate    // wpmu.http (gate)
+	cs       *core.Contexts // execution contexts (context.go); nil: none
+	media    mediaTable     // who owns which sound handle (hostbridge.go)
+	surfaces *gfx.Store     // wpmu.gfx.sketch surfaces (api_gfx.go)
 	// the typed line a standard package's input or command listener already took (api_core.go)
 	consumed *trigger.Context
 }
@@ -204,6 +209,7 @@ func New(o Options) (*Runtimes, error) {
 		return nil, errors.New("js: Options.Loop is required")
 	}
 	rs := &Runtimes{o: o, eng: defaultEngine(), worlds: map[string]*Runtime{}, bus: o.Events}
+	rs.surfaces = gfx.NewStore(o.Surface)
 	if o.Engine != nil {
 		rs.eng = *o.Engine
 	}
@@ -766,6 +772,9 @@ func (r *Realm) teardown() {
 	}
 	if rs.o.Keys != nil {
 		rs.o.Keys.RemoveOwner(keyOwner(r)) // api_keys.go
+	}
+	if rs.surfaces != nil {
+		rs.surfaces.DropOwner(gfxOwner(r)) // api_gfx.go
 	}
 	r.timers = map[int]core.TimerID{}
 	for _, id := range r.sleeps {
