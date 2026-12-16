@@ -174,11 +174,16 @@ func (r *Registry) Enable(owner string, id int, on bool) error {
 
 // RemoveOwner drops every binding of owner: a package unloads, or its realm closes.
 func (r *Registry) RemoveOwner(owner string) {
+	r.RemoveIf(func(o string) bool { return o == owner })
+}
+
+// RemoveIf drops every binding whose owner matches pred.
+func (r *Registry) RemoveIf(pred func(owner string) bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	kept := r.all[:0]
 	for _, b := range r.all {
-		if b.owner != owner {
+		if !pred(b.owner) {
 			kept = append(kept, b)
 		}
 	}
