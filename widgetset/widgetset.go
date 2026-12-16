@@ -698,8 +698,8 @@ func NewScript(dataDir, id, lang string) (string, error) {
 }
 
 // RegionFor is the region the player chose for what a script of theirs opens, "" when owner is
-// not a widget's script or no region was chosen. owner is the script's owner as a window names
-// it: "loadjs:<file>" for JavaScript, the path for Lua. Cheap enough to ask while drawing.
+// not a widget's script or no region was chosen. owner is a window's owner: "pkg:loadjs:<file>"
+// for JavaScript, "pkg:user~lua:<path>" for Lua. Cheap enough to ask while drawing.
 func (s *Set) RegionFor(owner string) string {
 	st, err := os.Stat(s.Path())
 	if err != nil {
@@ -715,8 +715,8 @@ func (s *Set) RegionFor(owner string) string {
 		s.regions, s.regionsAt = map[string]string{}, st.ModTime()
 		for _, d := range f.Widgets {
 			if d.Script != "" && d.Region != "" {
-				s.regions[d.Script] = d.Region
-				s.regions["loadjs:"+filepath.Base(d.Script)] = d.Region
+				s.regions["pkg:user~lua:"+d.Script] = d.Region
+				s.regions["pkg:loadjs:"+filepath.Base(d.Script)] = d.Region
 			}
 		}
 	}
