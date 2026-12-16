@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/waypointmu/waypointmu/core"
+	"github.com/waypointmu/waypointmu/gfx"
 	"slices"
 	"strings"
 	"time"
@@ -36,14 +37,15 @@ type Runtime struct {
 	opts  Options
 	clock Clock
 
-	L       *glua.LState
-	dbs     openDBs // wpmu.db (db.go)
-	closed  bool
-	gen     uint64
-	cur     callCtx
-	running bool
-	nested  int // calls nested inside the running one (nestedCall)
-	started time.Time
+	L        *glua.LState
+	dbs      openDBs    // wpmu.db (db.go)
+	surfaces *gfx.Store // wpmu.gfx.sketch surfaces (gfx.go)
+	closed   bool
+	gen      uint64
+	cur      callCtx
+	running  bool
+	nested   int // calls nested inside the running one (nestedCall)
+	started  time.Time
 
 	// coroutines (coro.go)
 	co        *coState                 // the script run in progress (nil outside a call)
@@ -198,7 +200,8 @@ func (r *Runtime) Close() {
 	r.closed = true
 	r.gen++
 	r.closeExts()
-	r.dropKeys("") // keys.go
+	r.dropKeys("")     // keys.go
+	r.dropSurfaces("") // gfx.go
 	r.teardown()
 }
 
@@ -391,7 +394,8 @@ func (r *Runtime) Unload(name string) {
 		r.uiClose(so) // uiraw.go: windows, listeners, elements and data
 	}
 	r.gnOffOwner(name)
-	r.dropKeys(name) // keys.go
+	r.dropKeys(name)     // keys.go
+	r.dropSurfaces(name) // gfx.go
 	delete(r.std, name)
 	kept := r.units[:0]
 	for _, u := range r.units {

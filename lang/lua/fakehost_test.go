@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/waypointmu/waypointmu/gfx"
 	"github.com/waypointmu/waypointmu/keys"
 	"github.com/waypointmu/waypointmu/swp/proto"
 )
@@ -28,7 +29,11 @@ type sched struct {
 }
 
 // fakeHost is a deterministic Host with a manual clock.
+// Surface makes fakeHost a SurfaceHost (gfx.go): surf receives the frames, nil is headless.
+func (h *fakeHost) Surface() gfx.Sink { return h.surf }
+
 type fakeHost struct {
+	surf     gfx.Sink
 	mu       sync.Mutex
 	now      time.Time
 	sends    []sent
