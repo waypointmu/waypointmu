@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/waypointmu/waypointmu/keys"
 	"github.com/waypointmu/waypointmu/swp/proto"
 )
 
@@ -41,6 +42,15 @@ type fakeHost struct {
 	nseq     int
 	sendHook func()
 	rt       *Runtime
+	keyreg   *keys.Registry
+	keyCmds  []string
+}
+
+// Keys and KeyCommand make fakeHost a KeysHost (keys.go).
+func (h *fakeHost) Keys() *keys.Registry { return h.keyreg }
+func (h *fakeHost) KeyCommand(world, owner, text string) error {
+	h.keyCmds = append(h.keyCmds, world+"|"+owner+"|"+text)
+	return nil
 }
 
 func newFakeHost() *fakeHost {
