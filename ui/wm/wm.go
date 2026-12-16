@@ -409,7 +409,10 @@ func (w *WM) Current() string { return w.current }
 // OpenWindow mounts root as a new window on the current screen.
 func (w *WM) OpenWindow(owner ui.Owner, spec WindowSpec, root *ui.Node) (*Window, error) {
 	if spec.Surface == "" {
-		spec.Surface = Tile
+		// naming an edge asks to be docked there
+		if spec.Surface = Tile; spec.Dock != "" {
+			spec.Surface = Dock
+		}
 	}
 	switch spec.Surface {
 	case Tile, Dock, Float, Tab, Overlay, Fullscreen:
