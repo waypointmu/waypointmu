@@ -332,23 +332,16 @@ export namespace el {
   function set(name: string, props: Record<string, unknown> & { states?: StatesOverrides }): boolean;
 }
 
-/** wpmu.ui.layouts: the named window layouts of a world (needs ui:layout; lang/js api_layout.go,
- * docs/design/19-window-management.md 7.4). Design 19 calls it wpmu.ui.layout; cairn owns that name.
- * A layout is the whole placement of the world's panels. A world package acts on its own world;
- * an official client-level extension passes {world} and also needs ui:worlds. Every change raises
- * the event "layout.changed" with {world, name, op: "save"|"load"|"remove"|"import"}. */
-export namespace layouts {
+/** wpmu.ui.arrangement: how a world's panels and widgets are arranged now (needs ui:arrangement;
+ * lang/js api_arrangement.go). A client-level extension names the world ({world}, also ui:worlds).
+ * A change raises the event "arrangement.changed" with {world}. */
+export namespace arrangement {
   interface Options { world?: string }
-  /** Keeps the current placement under a name (1 to 64 characters, not "default"). */
-  function save(name: string, opts?: Options): void;
-  /** Applies it to the open windows and remembers it for windows opened later. */
-  function load(name: string, opts?: Options): void;
-  function list(opts?: Options): string[];
-  function remove(name: string, opts?: Options): void;
-  /** The layout as a JSON document of the layouts file format. */
-  function export(name: string, opts?: Options): object;
-  /** Validates strictly (up to 1 MiB, schema, legal names) and merges; returns the names. */
-  function import(doc: object | string, opts?: Options): string[];
+  function get(opts?: Options): object;
+  /** Replaces it; open windows and widgets move at once. {} is the empty arrangement. */
+  function set(a: object, opts?: Options): void;
+  /** Official client-level extensions only: what builds before API 41 left, for a one-time import. */
+  function legacy(opts?: Options): object;
 }
 
 /** A section of the desktop's brand menu, owned by a client-level extension (needs ui:client;

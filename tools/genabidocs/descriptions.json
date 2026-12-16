@@ -867,29 +867,17 @@
   "description": "Returns format, size and frames of an image in the package's files.",
   "permission": "none (own files)"
  },
- "ui.layouts.export": {
-  "description": "Returns a saved layout as a JSON document (the layouts file format, one profile). Options {world}.",
-  "permission": "ui:layout (client-level: also ui:worlds)"
+ "ui.arrangement.get": {
+  "description": "The world's current arrangement of panels and widgets (snap regions, placement, sizes, tabs, floating boxes, folds) for this client, as a JSON-able object; {} when never arranged. Options {world}: a world package acts on its own world only; an official client-level extension must name the world and also needs ui:worlds.",
+  "permission": "ui:arrangement (client-level: also ui:worlds)"
  },
- "ui.layouts.import": {
-  "description": "Validates a document (an object or its JSON text; up to 1 MiB, known schema, legal names, at most 64 layouts per world) and merges its layouts; returns their names. Options {world}. Raises layout.changed per name.",
-  "permission": "ui:layout (client-level: also ui:worlds)"
+ "ui.arrangement.legacy": {
+  "description": "Arrangements that builds before API 41 left under other names in the world's file, as {name: {front: arrangement}}. Read-only, for a one-time import. Official client-level extensions only. Options {world}.",
+  "permission": "ui:arrangement and ui:worlds"
  },
- "ui.layouts.list": {
-  "description": "Returns the sorted names of the world's saved layouts. Options {world}.",
-  "permission": "ui:layout (client-level: also ui:worlds)"
- },
- "ui.layouts.load": {
-  "description": "Applies a saved layout to the open windows and makes it the world's automatic layout, so windows opened later and the next session find it. Options {world}. Raises layout.changed.",
-  "permission": "ui:layout (client-level: also ui:worlds)"
- },
- "ui.layouts.remove": {
-  "description": "Deletes a saved layout. Options {world}. Raises layout.changed.",
-  "permission": "ui:layout (client-level: also ui:worlds)"
- },
- "ui.layouts.save": {
-  "description": "Keeps the current placement of the world's panels (dock slots, tabs, floating boxes, minimised and hidden panels) under a name (up to 64 characters, not \"default\"). Options {world}: a world package acts on its own world only; an official client-level extension must name the world and also needs ui:worlds. Raises layout.changed.",
-  "permission": "ui:layout (client-level: also ui:worlds)"
+ "ui.arrangement.set": {
+  "description": "Replaces the world's arrangement with an object as get returns it (up to 1 MiB): open windows and widgets move at once, and windows opened later and the next session find it. {} is the empty arrangement. Options {world}. Raises arrangement.changed {world}.",
+  "permission": "ui:arrangement (client-level: also ui:worlds)"
  },
  "ui.menu.add": {
   "description": "Adds a menu item.",
