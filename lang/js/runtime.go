@@ -115,11 +115,11 @@ type Options struct {
 	Focus func(world, op, arg string) (any, error)
 	// Hints is the client's hints service (wpmu.hints; 19-window-management.md §8.5); nil = none.
 	Hints HintsFunc
-	// LayoutsPath is a world's panel-layouts file (wm.LayoutPath), where wpmu.ui.layouts keeps the
-	// named layouts; nil = wpmu.ui.layouts fails with "not available in this client".
-	LayoutsPath func(world string) string
+	// ArrangementPath is the file that keeps a world's arrangement (wm.LayoutPath), for
+	// wpmu.ui.arrangement; nil = it fails with "not available in this client".
+	ArrangementPath func(world string) string
 	// WorldOpen reports whether a world has a session (and so a window manager worth changing);
-	// wpmu.ui.layouts on another world then only touches the layouts file. Nil: every world is open.
+	// wpmu.ui.arrangement on another world then only touches its file. Nil: every world is open.
 	WorldOpen func(world string) bool
 	// Worlds is the client's world list and the fields extensions keep on its worlds
 	// (wpmu.worlds, api_worlds.go); nil = wpmu.worlds fails with "not available in this client".

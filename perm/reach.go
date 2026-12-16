@@ -83,7 +83,7 @@ const (
 	DialogFiles Capability = "dialog:files"
 	// UIWorlds lets a client-level extension list the user's worlds, read and write the fields it
 	// declared on them (wpmu.worlds), hear world.opened/world.connected, and name a world in
-	// wpmu.ui.layout and wpmu.world.gplus. Official only.
+	// wpmu.ui.arrangement and wpmu.world.gplus. Official only.
 	UIWorlds Capability = "ui:worlds"
 	// LuaReflect: Lua's debug reflection functions in the world's shared state, when
 	// lua_debug_reflection is "ask" (ReflectDecision).
@@ -137,7 +137,7 @@ func ReachOf(c Capability) Reach { return c.Reach() }
 // ones (fs:, net:, gmcp:, call:, session:connect:) are covered by Wording's prefixes.
 var Known = []Capability{
 	UIWorld, SessionSend, SessionCapture, SessionLines, PlayerInput, GMCPSupports, Store, Media, FetchGamePacks, UICommands, UIMenu,
-	UIFocus, UIWorkspace, UIScreen, PackagesInstall, UILayout,
+	UIFocus, UIWorkspace, UIScreen, PackagesInstall, UIArrangement,
 	WorldsRead, WorldsAll, WorldsSession, UIWorlds, SessionReconnect, DialogFiles, WorldsConnect, UIClient, UIWindow, KeysGlobal, SettingsClient, PackagesManage, UIAll, TFEval,
 	ClipboardWrite, ClipboardRead, Notify, SpeechListen, SpeechSpeak, EventsGlobal, LuaReflect, Process,
 }
@@ -157,7 +157,7 @@ var wording = map[Capability]string{
 	UICommands:       "add commands and menu items",
 	UIMenu:           "add commands and menu items",
 	UIFocus:          "take the keyboard focus for its panels",
-	UILayout:         "save, load and share the named window layouts of this world",
+	UIArrangement:    "read and change how this world's windows and widgets are arranged",
 	UIWorlds:         "list your worlds, add its own fields to them, and rearrange their windows",
 	UIWorkspace:      "take over the whole window with a workspace",
 	UIScreen:         "show its own screen (a web page without network access) inside the app",
