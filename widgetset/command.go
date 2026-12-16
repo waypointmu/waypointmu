@@ -9,7 +9,8 @@ import (
 
 // Usage is the part of /widget's help that is about definitions, the same in every client.
 var Usage = []string{
-	"% /widget new ID FILE.js|FILE.lua|PACKAGE [left|right|top|bottom]   define a widget",
+	"% /widget new ID FILE.js|FILE.lua|PACKAGE [left|right|top|bottom] [suggest=Room.Info,...]",
+	"%                                  define a widget (suggest: offer it when a game sends that GMCP)",
 	"% /widget on ID [all]              load it in this world (all: in every world)",
 	"% /widget off ID [all]             unload it",
 	"% /widget delete ID                forget a widget you defined",
@@ -75,11 +76,17 @@ func (s *Set) Command(world, args string, typed func() bool, out func(string)) (
 	rest := f[1:]
 	switch sub {
 	case "new":
+		d := Def{Region: "right"}
+		if n := len(rest); n > 0 {
+			if names, ok := strings.CutPrefix(rest[n-1], "suggest="); ok {
+				d.Suggest, rest = strings.Split(names, ","), rest[:n-1]
+			}
+		}
 		if len(rest) < 2 || len(rest) > 3 {
-			out("% usage: /widget new ID FILE.js|FILE.lua|PACKAGE [left|right|top|bottom]")
+			out("% usage: /widget new ID FILE.js|FILE.lua|PACKAGE [left|right|top|bottom] [suggest=Room.Info,...]")
 			return true, 0
 		}
-		d := Def{ID: rest[0], Region: "right"}
+		d.ID = rest[0]
 		if len(rest) == 3 {
 			d.Region = strings.ToLower(rest[2])
 		}
