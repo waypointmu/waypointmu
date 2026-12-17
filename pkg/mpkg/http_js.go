@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"net/url"
 	"strings"
 	"time"
@@ -25,6 +26,11 @@ import (
 type httpClient struct{}
 
 func offerClient(gmcpkg.HTTPOptions) *httpClient { return nil }
+
+// FetchOfferVia: a browser makes its own requests, so the client is not used.
+func FetchOfferVia(ctx context.Context, _ *http.Client, gameHost string, o gmcpkg.Offer) ([]byte, bool, error) {
+	return FetchOffer(ctx, nil, gameHost, o)
+}
 
 // fetchLoopback reaches the address the caller has checked names this computer (loopbackHTTP): a
 // page cannot choose the address dialed. No redirect is followed.

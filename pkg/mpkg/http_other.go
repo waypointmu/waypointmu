@@ -25,6 +25,12 @@ type httpClient = http.Client
 
 func offerClient(o gmcpkg.HTTPOptions) *httpClient { return o.Client }
 
+// FetchOfferVia is FetchOffer with an http.Client, for callers that are not themselves built for the
+// browser (a browser build has none to give).
+func FetchOfferVia(ctx context.Context, c *http.Client, gameHost string, o gmcpkg.Offer) ([]byte, bool, error) {
+	return FetchOffer(ctx, c, gameHost, o)
+}
+
 func noRedirect(*http.Request, []*http.Request) error {
 	return errors.New("a redirect is not followed over http")
 }
