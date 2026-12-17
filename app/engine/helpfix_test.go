@@ -1,0 +1,177 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package engine
+
+// Behaviour the help writers found missing in the WaypointMU Client: /limit, the TF status area,
+// prompts, /saveworld's default file and /ver.
+
+import (
+	"net"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+)
+
+// promptGame greets with a coloured line and a plain one, then sends a prompt (no newline).
+func promptGame(t *testing.T) int {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ln.Close() })
+	go func() {
+		c, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		c.Write([]byte("\x1b[31mred line\x1b[0m\r\nplain line\r\nHP 10> "))
+		buf := make([]byte, 512)
+		for {
+			if _, err := c.Read(buf); err != nil {
+				return
+			}
+		}
+	}()
+	return ln.Addr().(*net.TCPAddr).Port
+}
+
+func scrollText(e *Engine, id string) []string {
+	var out []string
+	for _, l := range e.Scrollback(id, 0, 100) {
+		out = append(out, l.Text())
+	}
+	return out
+}
+
+// /limit filters the world's screen: the window's scrollback holds only the lines it lets
+// through, -a keeps the lines with attributes, a limit nothing matches is refused as tf does,
+// and /unlimit brings every line back.
+func TestLimit(t *testing.T) {
+	port := promptGame(t)
+	e, r := newEngine(t)
+	if _, err := e.Connect(WorldSpec{Name: "g", Host: "127.0.0.1", Port: port}); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, r, "lines", func() bool { return r.has("g|game|plain line") })
+
+	e.Head().SendLine("g", "/limit -a")
+	eventually(t, r, "limit -a", func() bool {
+		got := strings.Join(scrollText(e, "g"), "|")
+		return got == "red line"
+	})
+	if r.has("No lines matched") {
+		t.Fatalf("/limit -a found no line\n%s", r.dump())
+	}
+	e.Head().SendLine("g", "/unlimit")
+	eventually(t, r, "unlimit", func() bool { return strings.Contains(strings.Join(scrollText(e, "g"), "|"), "plain line") })
+
+	e.Head().SendLine("g", "/limit -mglob plain*")
+	eventually(t, r, "limit pattern", func() bool {
+		ls := scrollText(e, "g")
+		return len(ls) == 1 && ls[0] == "plain line"
+	})
+	e.Head().SendLine("g", "/limit -mglob nothing*")
+	// the message is shown once the old filter is back (it was written while the new one hid it)
+	eventually(t, r, "no match", func() bool {
+		return strings.Contains(strings.Join(scrollText(e, "g"), "|"), "No lines matched criteria.")
+	})
+}
+
+// A prompt (an unterminated line) goes to the window as a "prompt" event.
+func TestPromptEvent(t *testing.T) {
+	port := promptGame(t)
+	e, r := newEngine(t)
+	if _, err := e.Connect(WorldSpec{Name: "g", Host: "127.0.0.1", Port: port}); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, r, "prompt", func() bool {
+		for _, p := range r.named("prompt") {
+			if m, _ := p.(map[string]any); m["session"] == "g" && m["text"] == "HP 10> " {
+				return true
+			}
+		}
+		return false
+	})
+}
+
+// /status_add fields reach the window's status bar as a "status" event; the internal fields the
+// bar draws itself (world, more, active, clock) are left out.
+func TestStatusFields(t *testing.T) {
+	port := promptGame(t)
+	e, r := newEngine(t)
+	if _, err := e.Connect(WorldSpec{Name: "g", Host: "127.0.0.1", Port: port}); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, r, "connected", func() bool { return r.has("g|game|plain line") })
+	e.Head().SendLine("g", `/set hp=42`)
+	e.Head().SendLine("g", `/status_add -r0 "HP:" hp:4`)
+	eventually(t, r, "status", func() bool {
+		for _, s := range r.named("status") {
+			m, _ := s.(map[string]any)
+			if m["session"] != "g" {
+				continue
+			}
+			var texts []string
+			for _, f := range m["fields"].([]any) {
+				fm := f.(map[string]any)
+				if n := fm["name"].(string); n == "@world" || n == "@clock" || n == "@more" {
+					t.Errorf("the bar's own field %s was sent", n)
+				}
+				texts = append(texts, strings.TrimSpace(fm["text"].(string)))
+			}
+			if strings.Contains(strings.Join(texts, " "), "HP: 42") {
+				return true
+			}
+		}
+		return false
+	})
+}
+
+// A bare /saveworld writes the world list both clients share, worlds.tf in the data folder, not
+// ~/tiny.world: WORLDFILE names it. A user with a ~/tiny.world and no worlds.tf keeps it.
+func TestWorldFileIsShared(t *testing.T) {
+	r := &recorder{}
+	home, data := t.TempDir(), t.TempDir()
+	e, err := New(Options{Emit: r, Version: "test", Home: home, DataDir: data, NoRC: true, TFLib: os.Getenv("TFLIBDIR")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := e.in.FindMacro("WORLDFILE")
+	if m == nil || m.Body != filepath.ToSlash(filepath.Join(data, "worlds.tf")) {
+		t.Fatalf("WORLDFILE %+v", m)
+	}
+
+	home2 := t.TempDir()
+	if err := os.WriteFile(filepath.Join(home2, "tiny.world"), []byte(""), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	e2, err := New(Options{Emit: r, Version: "test", Home: home2, DataDir: t.TempDir(), NoRC: true, TFLib: os.Getenv("TFLIBDIR")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := e2.in.FindMacro("WORLDFILE"); m != nil && strings.HasSuffix(m.Body, "worlds.tf") {
+		t.Fatalf("a ~/tiny.world user was moved to %s", m.Body)
+	}
+}
+
+// /ver returned "": it now returns the TinyFugue release the language is compatible with, as in
+// wpmu, so /vercmp works. /version prints wpmu's form: the version, the copyright, the engine.
+func TestVersionForVer(t *testing.T) {
+	e, r := newEngine(t)
+	e.Head().SendLine("", `/test echo(strcat("ver=", ver()))`)
+	eventually(t, r, "ver", func() bool { return r.has("|system|ver=" + TFVersion) })
+	e.Head().SendLine("", "/version")
+	eventually(t, r, "version", func() bool { return r.has("Copyright") })
+	var out []string
+	for _, l := range e.ConsoleLines(0) {
+		out = append(out, l.Text())
+	}
+	joined := strings.Join(out, " ")
+	m := regexp.MustCompile(`version (.*)\. % Copyright`).FindStringSubmatch(joined)
+	if m == nil || m[1] != "test" || !strings.Contains(joined, "% Engine: waypointmu ") {
+		t.Fatalf("/version's first line %q in %q", m, joined)
+	}
+}

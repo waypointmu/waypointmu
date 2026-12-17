@@ -1,0 +1,310 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Rick Bird
+
+package app
+
+import (
+	"fmt"
+	"log/slog"
+	"strings"
+
+	"github.com/waypointmu/waypointmu/app/config"
+	"github.com/waypointmu/waypointmu/app/engine"
+	"github.com/waypointmu/waypointmu/core"
+	"github.com/waypointmu/waypointmu/front/gui"
+)
+
+// Secrets keeps game passwords: the OS keychain on a desktop, the Keychain or Keystore on a phone.
+// Get of a key that is not kept is an error.
+type Secrets interface {
+	Get(key string) (string, error)
+	Set(key, value string) error
+	Delete(key string) error
+}
+
+// WorldKey is the Secrets key of a world's game password.
+func WorldKey(worldID string) string { return "world:" + worldID }
+
+// Service is what every graphical client does with its own engine and the player's saved worlds
+// and settings: sessions, input and output, worlds, passwords, settings. What only one client has
+// (relays paired from the desktop, windows, menus) stays in that client, in front of this.
+type Service struct {
+	eng *engine.Engine
+	cfg *config.Store
+	sec Secrets
+}
+
+// NewService is a Service over an engine and a store the caller built.
+func NewService(e *engine.Engine, cfg *config.Store, sec Secrets) *Service {
+	return &Service{eng: e, cfg: cfg, sec: sec}
+}
+
+// Engine is the service's engine, for what a client does beyond the Service.
+func (s *Service) Engine() *engine.Engine { return s.eng }
+
+// Config is the service's worlds and settings.
+func (s *Service) Config() *config.Store { return s.cfg }
+
+// ---- sessions ----
+
+// ConnectTarget is a saved world or a quick connect.
+type ConnectTarget struct {
+	WorldID string `json:"worldId,omitempty"`
+	Host    string `json:"host,omitempty"`
+	Port    int    `json:"port,omitempty"`
+	TLS     bool   `json:"tls,omitempty"`
+	Name    string `json:"name,omitempty"`
+	// Character and Password log a quick connect in (TinyFugue's login); a reconnect logs in again.
+	Character string `json:"character,omitempty"`
+	Password  string `json:"password,omitempty"`
+	// Via overrides the world's route for this connection: "direct" or a squatter id.
+	Via string `json:"via,omitempty"`
+	// Background connects without bringing the world to the front (TinyFugue's /connect -b).
+	Background bool `json:"background,omitempty"`
+}
+
+// Sessions lists the engine's sessions.
+func (s *Service) Sessions() []engine.SessionInfo {
+	ss, _ := s.eng.Sessions()
+	return nonNil(ss)
+}
+
+// Connect opens a connection from this device: a saved world with its login, or an address.
+func (s *Service) Connect(t ConnectTarget) (engine.SessionInfo, error) {
+	spec := engine.WorldSpec{Host: t.Host, Port: t.Port, TLS: t.TLS, Name: t.Name, Character: t.Character, Password: t.Password,
+		Background: t.Background}
+	if t.WorldID != "" {
+		w, err := s.cfg.World(t.WorldID)
+		if err != nil {
+			return engine.SessionInfo{}, err
+		}
+		spec = engine.WorldSpec{ID: w.ID, Name: w.Name, Type: w.Type, Host: w.Host, Port: w.Port, TLS: w.TLS, DevHTTP: w.DevHTTP,
+			Mxp: w.Mxp, Pueblo: w.Pueblo, TLSVerify: w.TLSVerify, Background: t.Background, GameType: w.GameType}
+		if w.Login != nil {
+			spec.Character = w.Login.CharName
+			spec.LoginTemplate, spec.LoginDelayMs = w.Login.Template, w.Login.DelayMs
+			if w.Login.HasPassword {
+				if pw, err := s.sec.Get(WorldKey(w.ID)); err == nil {
+					spec.Password = pw
+				} else {
+					slog.Warn("world password", "world", w.Name, "err", err)
+				}
+			}
+		}
+		if spec.Password == "" {
+			spec.Password = s.cfg.FilePassword(w.ID) // a world wpmu saved with its password in worlds.tf
+		}
+	}
+	return s.eng.Connect(spec)
+}
+
+// Disconnect closes a session's connection.
+func (s *Service) Disconnect(id string) error { return s.eng.Disconnect(id) }
+
+// Dismiss closes a session's tab.
+func (s *Service) Dismiss(id string) error { return s.eng.Dismiss(id) }
+
+// Foreground brings a session to the front ("" = the console).
+func (s *Service) Foreground(id string) { s.eng.Foreground(id) }
+
+// InputText reports what a session's input box holds now, so scripts read it.
+func (s *Service) InputText(id, text string) { s.eng.InputText(id, text) }
+
+// Input runs text in a session ("" = the console), a line at a time. byPlayer is for a line the
+// player entered in the input box, every character their own; anything else (a button, a link, a
+// line something wrote on) cannot raise what code may do.
+func (s *Service) Input(id, text string, byPlayer bool) {
+	for _, l := range strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n") {
+		if byPlayer {
+			s.eng.PlayerSend(id, l)
+		} else {
+			s.eng.Head().SendLine(id, l)
+		}
+	}
+}
+
+// Resize is the output area's size in character cells.
+func (s *Service) Resize(id string, cols, rows int) { s.eng.Head().Resize(id, cols, rows, false) }
+
+// Scrollback returns up to limit lines older than beforeSeq (0 = the newest).
+func (s *Service) Scrollback(id string, beforeSeq, limit int) []gui.Line {
+	return nonNil(s.eng.Scrollback(id, uint64(max(beforeSeq, 0)), limit))
+}
+
+// ConsoleLines returns the console's lines newer than afterSeq.
+func (s *Service) ConsoleLines(afterSeq int) []gui.Line {
+	return nonNil(s.eng.ConsoleLines(uint64(max(afterSeq, 0))))
+}
+
+// Ack records what the window has shown.
+func (s *Service) Ack(id string, seq int) { s.eng.Ack(id, uint64(max(seq, 0))) }
+
+// ---- worlds ----
+
+// Worlds lists the saved worlds.
+func (s *Service) Worlds() []config.World { return nonNil(s.cfg.Worlds()) }
+
+// SaveWorld adds or replaces a world.
+func (s *Service) SaveWorld(w config.World) (config.World, error) {
+	// a rename of a saved world renames it in the engine first, also while it is connected (the
+	// connection, its tab and everything kept by its name follow): a name the engine refuses (another
+	// world has it) leaves the saved world as it was
+	oldTF, newTF := "", config.TFWorldName(w.Name)
+	if w.ID != "" {
+		for _, x := range s.cfg.Worlds() {
+			if x.ID == w.ID {
+				oldTF = config.TFWorldName(x.Name)
+			}
+		}
+	}
+	renamed := oldTF != "" && oldTF != newTF
+	if renamed {
+		for _, x := range s.cfg.Worlds() {
+			if x.ID != w.ID && config.TFWorldName(x.Name) == newTF {
+				return config.World{}, fmt.Errorf("there is already a world named %s", newTF)
+			}
+		}
+		if err := s.eng.RenameWorld(oldTF, newTF); err != nil {
+			return config.World{}, fmt.Errorf("renaming %s: %w", oldTF, err)
+		}
+	}
+	saved, err := s.cfg.SaveWorld(w)
+	if err != nil {
+		if renamed {
+			_ = s.eng.RenameWorld(newTF, oldTF) // the saved world keeps its name: so does the engine's
+		}
+		return saved, err
+	}
+	s.ApplySettings()
+	s.eng.SetWorldGameType(saved.ID, saved.GameType) // a live connection follows the world's game type
+	s.eng.SetWorldType(newTF, saved.Type)            // a defined world follows its TF type
+	return saved, nil
+}
+
+// RenameSession renames a tab's world, also while it is connected: a saved world is renamed with
+// it, a quick connect in the engine only.
+func (s *Service) RenameSession(id, newName string) error {
+	newName = strings.TrimSpace(newName)
+	if newName == "" {
+		return fmt.Errorf("give the world a name")
+	}
+	for _, in := range s.Sessions() {
+		if in.ID != id {
+			continue
+		}
+		if in.Link != "" || in.Via != "" && in.Via != "direct" {
+			return fmt.Errorf("%s is held by a relay: rename it on the relay", in.Name)
+		}
+		if in.WorldID != "" {
+			for _, w := range s.cfg.Worlds() {
+				if w.ID == in.WorldID {
+					w.Name = newName
+					_, err := s.SaveWorld(w)
+					return err
+				}
+			}
+		}
+		return s.eng.RenameWorld(id, config.TFWorldName(newName))
+	}
+	return fmt.Errorf("no session %s", id)
+}
+
+// DeleteWorld removes a world and its password.
+func (s *Service) DeleteWorld(id string) error {
+	if err := s.cfg.DeleteWorld(id); err != nil {
+		return err
+	}
+	_ = s.sec.Delete(WorldKey(id))
+	return nil
+}
+
+// SetWorldPassword keeps a world's password in Secrets ("" removes it).
+func (s *Service) SetWorldPassword(id, pw string) error {
+	if pw == "" {
+		if err := s.sec.Delete(WorldKey(id)); err != nil {
+			return err
+		}
+		return s.cfg.SetHasPassword(id, false)
+	}
+	if err := s.sec.Set(WorldKey(id), pw); err != nil {
+		return err
+	}
+	return s.cfg.SetHasPassword(id, true)
+}
+
+// ---- settings ----
+
+// Settings returns the settings.
+func (s *Service) Settings() config.Settings {
+	st := s.cfg.Settings()
+	st.EmojiType = s.eng.EmojiTypeOn() // a startup file or /emojitype may have changed it
+	return st
+}
+
+// SaveSettings stores the settings and gives the engine the ones it uses.
+func (s *Service) SaveSettings(st config.Settings) error {
+	if err := s.cfg.SaveSettings(st); err != nil {
+		return err
+	}
+	onoff := func(b bool) string {
+		if b {
+			return "on"
+		}
+		return "off"
+	}
+	s.eng.Exec("", "/set kecho="+onoff(st.LocalEcho))
+	s.eng.Exec("", "/set emojitype="+onoff(st.EmojiType))
+	s.ApplySettings()
+	return nil
+}
+
+// ApplySettings pushes the settings the engine uses: script limits and languages (global and per
+// world), MXP and Pueblo, what packages may place, and each world's TLS rule.
+func (s *Service) ApplySettings() {
+	e, st, worlds := s.eng, s.cfg.Settings(), s.cfg.Worlds()
+	limits := map[string]core.ScriptLimits{}
+	langs := map[string]engine.WorldLangs{}
+	tlsModes := map[string]string{}
+	modes := map[string]engine.WorldModes{}
+	for _, w := range worlds {
+		if w.ScriptLimits != nil {
+			limits[w.ID] = *w.ScriptLimits
+		}
+		if w.Lua != "" || w.JS != "" || w.LuaMode != "" || w.LuaForceMudlet != "" {
+			langs[w.ID] = engine.WorldLangs{Lua: w.Lua, JS: w.JS, LuaMode: w.LuaMode, ForceMudlet: w.LuaForceMudlet}
+		}
+		name := config.TFWorldName(w.Name)
+		tlsModes[name] = w.TLSVerify
+		if w.MudletPush != "" || len(w.AddonCommands) > 0 || w.UIPlace != "" || len(w.UIPlaceAllow) > 0 {
+			modes[name] = engine.WorldModes{MudletPush: w.MudletPush, Commands: w.AddonCommands, UIPlace: w.UIPlace, UIPlaceAllow: w.UIPlaceAllow}
+		}
+	}
+	if err := e.SetScriptLimits(st.ScriptLimits, limits); err != nil {
+		slog.Warn("script limits", "err", err)
+	}
+	auto := func(v string) string {
+		if v == "" {
+			return "auto"
+		}
+		return v
+	}
+	_ = e.Do(func() { e.SetSpeechLanguage(st.SpeechLanguage) })
+	e.Exec("", "/set mxp="+auto(st.Mxp))
+	e.Exec("", "/set pueblo="+auto(st.Pueblo))
+	e.SetScriptLanguages(engine.LangSettings{LuaOff: st.LuaOff, JSOff: st.JSOff}, langs)
+	e.SetScriptErrors(st.ScriptErrors, st.ScriptStackTraces)
+	e.SetGplusLayoutMode(st.GplusView)
+	global := engine.WorldModes{MudletPush: st.MudletPush, Commands: st.AddonCommands, UIPlace: st.UIPlace}
+	if global.MudletPush == "" {
+		global.MudletPush = "never"
+	}
+	e.SetWorldModes(global, modes)
+	e.SetWorldTLS(tlsModes)
+}
+
+func nonNil[T any](s []T) []T {
+	if s == nil {
+		return []T{}
+	}
+	return s
+}

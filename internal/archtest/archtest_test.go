@@ -2,7 +2,8 @@
 
 // Package archtest enforces docs/STRUCTURE.md: dependencies point down.
 // Engine packages never import a language binding (lang/...) or a front end (front/...),
-// and no language binding imports another.
+// and no language binding imports another. app/ is the application layer of the graphical clients:
+// it sits on top of all of them, and none of them imports it.
 package archtest
 
 import (
@@ -59,6 +60,8 @@ func layer(pkg string) string {
 		return "lang"
 	case strings.HasPrefix(pkg, "front/"):
 		return "front"
+	case pkg == "app", strings.HasPrefix(pkg, "app/"):
+		return "app"
 	case strings.HasPrefix(pkg, "internal/"), strings.HasPrefix(pkg, "cmd/"), pkg == ".", pkg == "headless":
 		return "top"
 	}
@@ -78,6 +81,8 @@ func binding(pkg string) string {
 func violation(pkg, dep string) string {
 	from, to := layer(pkg), layer(dep)
 	switch {
+	case to == "app" && (from == "engine" || from == "lang" || from == "front"):
+		return "the application layer is above the engine, the language bindings and the front ends"
 	case from == "engine" && (to == "lang" || to == "front"):
 		return "engine packages must not import language bindings or front ends"
 	case from == "lang" && to == "lang" && binding(dep) != binding(pkg):
@@ -95,7 +100,7 @@ func TestViolationRules(t *testing.T) {
 	}{
 		{"session", "lang/tf", true}, {"lang/tf", "session", false}, {"lang/lua", "lang/js", true},
 		{"lang/lua/mudlet", "lang/lua", false}, {"lang/lua/mudlet", "lang/js", true},
-		{"front/tui", "ui", false}, {"front/gui", "lang/js", true}, {"core", "event", false},
+		{"front/tui", "ui", false}, {"session", "app/engine", true}, {"lang/js", "app/config", true}, {"app/engine", "lang/js", false}, {"front/gui", "lang/js", true}, {"core", "event", false},
 	} {
 		if got := violation(c.pkg, c.dep) != ""; got != c.bad {
 			t.Errorf("violation(%q,%q)=%v want %v", c.pkg, c.dep, got, c.bad)

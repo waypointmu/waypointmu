@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package engine
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+)
+
+// The object editor comes with the client: the first start installs it, with no question and no
+// network, and it stays installed across starts.
+func TestShippedPackagesAreInstalled(t *testing.T) {
+	t.Setenv("TFLIBDIR", "")
+	src, err := filepath.Glob("../../../waypointmu-packages/packages/*.mudcpk")
+	if err != nil || len(src) == 0 {
+		t.Skip("the package repository checkout is not beside this one")
+	}
+	libs := t.TempDir()
+	for _, f := range src {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(libs, filepath.Base(f)), b, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("WPMU_SHIPPED", libs)
+	home, data := t.TempDir(), t.TempDir()
+	start := func() {
+		r := &recorder{}
+		e, err := New(Options{Emit: r, Version: "test", Home: home, DataDir: data, NoRC: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		e.Start()
+		defer e.Close()
+		// the libraries are in place before anything asks for them: nothing is left to download
+		if miss := e.missingNeeds(); len(miss) != 0 {
+			t.Fatalf("a start with the libraries shipped still misses %v", miss)
+		}
+		for range 100 {
+			found := false
+			_ = e.Do(func() {
+				for _, it := range e.pkgManager().LibraryItems() {
+					found = found || it.ID == "waypointmu/object-editor-client"
+				}
+			})
+			if found {
+				return
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+		t.Fatal("the shipped object editor was not installed")
+	}
+	start()
+	start() // and it stays installed
+}

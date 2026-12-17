@@ -1,0 +1,5 @@
+{"format":1,"id":"waypointmu/hooks-demo","kind":"extension","version":"1.0.0","title":"Hooks demo","scope":"global",
+"targets":[{"platform":"waypointmu-client","versions":"*","sandbox":"enforced"}],
+"permissions":[{"name":"waypointmu-engine/ui:arrangement","reason":"arrangements"},{"name":"waypointmu-engine/ui:worlds","reason":"worlds"},
+{"name":"waypointmu-engine/ui:client","reason":"menus"}],
+"entries":[{"lang":"js","file":"main.js","priority":1}]}

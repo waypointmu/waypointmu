@@ -208,7 +208,7 @@ func Dial(ctx context.Context, rawURL string, opts ClientOptions) (*Client, erro
 	}
 	dctx, dcancel := context.WithTimeout(ctx, ht)
 	defer dcancel()
-	ws, _, err := websocket.Dial(dctx, u.String(), &websocket.DialOptions{HTTPClient: hc})
+	ws, _, err := websocket.Dial(dctx, u.String(), dialOptions(hc))
 	if err != nil {
 		return nil, fmt.Errorf("wire: dial: %w", err)
 	}

@@ -290,7 +290,7 @@ func (s *Server) gplusFetch(r *Head, reqID string, m GPlusFetchMsg) {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), fetchDeadline)
 		defer cancel()
-		data, plain, err := mpkg.FetchOffer(ctx, client, host, gmcpkg.Offer{ID: offer.ID, Version: offer.Version,
+		data, plain, err := mpkg.FetchOfferVia(ctx, client, host, gmcpkg.Offer{ID: offer.ID, Version: offer.Version,
 			Manifest: offer.Manifest, SHA256: offer.SHA256, Size: int(offer.Size), URL: offer.URL})
 		r.mu.Lock()
 		r.g.busy = false
