@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "id": "example/shout",
+  "kind": "world",
+  "version": "1.0.0",
+  "title": "Shout",
+  "targets": [{ "platform": "waypointmu-engine", "versions": "*", "sandbox": "enforced" }],
+  "entries": [{ "lang": "js", "file": "main.js", "priority": 1 }],
+  "cli": {
+    "default": "shout",
+    "commands": {
+      "count": { "export": "cliCount", "summary": "count the lines, words and characters of the standard input" },
+      "write": { "export": "cliWrite", "summary": "write the text of the arguments to a file" }
+    },
+    "permissions": ["fs:write"]
+  }
+}

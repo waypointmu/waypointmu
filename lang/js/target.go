@@ -190,3 +190,85 @@ func ReadPackageWithLibraries(dir, entry string, libs []gmcpkg.Library, subscrib
 	}
 	return p, nil
 }
+
+// StartCLI starts a package's shell entry point (docs/design/33-cli-entry-points): the exported
+// function export is called with ctx, a JSON object {argv, cwd, env, stdin}, where stdin is the
+// text already read and arrives in the function as stdin(), a promise of it. It returns once the
+// call has been made; PollCLI says when what it returned has settled. mpkg.ErrNoExport: the entry
+// exports no such function.
+func (t Target) StartCLI(id, export string, ctx []byte) error {
+	r := t.rt.realms[id]
+	if r == nil || t.rt.loading[id] {
+		return mpkg.ErrNotRunning
+	}
+	if !reExport.MatchString(export) {
+		return mpkg.ErrNoExport
+	}
+	out := ""
+	if err := r.call(callHandler, "cli "+export, func() error {
+		v, err := r.vm.Call("__wpmu_cli", export, string(ctx))
+		out, _ = v.(string)
+		return err
+	}); err != nil {
+		return err
+	}
+	if out == "!" {
+		return mpkg.ErrNoExport
+	}
+	return nil
+}
+
+// CLIOutcome is what a shell entry point settled to: Value is what it returned (JSON), or Err
+// is why it threw or its promise was rejected.
+type CLIOutcome struct {
+	Value     json.RawMessage
+	Err       string
+	NeedStdin bool // the entry point called ctx.stdin(): FeedCLI answers it
+}
+
+// FeedCLI answers the entry point's ctx.stdin().
+func (t Target) FeedCLI(id, text string) error {
+	r := t.rt.realms[id]
+	if r == nil {
+		return mpkg.ErrNotRunning
+	}
+	return r.call(callHandler, "cli stdin", func() error {
+		_, err := r.vm.Call("__wpmu_cli_feed", text)
+		return err
+	})
+}
+
+// PollCLI reports whether the entry point started by StartCLI has settled. Each call lets the
+// package's pending jobs run.
+func (t Target) PollCLI(id string) (CLIOutcome, bool, error) {
+	r := t.rt.realms[id]
+	if r == nil {
+		return CLIOutcome{}, false, mpkg.ErrNotRunning
+	}
+	out := ""
+	if err := r.call(callHandler, "cli poll", func() error {
+		v, err := r.vm.Call("__wpmu_cli_poll")
+		out, _ = v.(string)
+		return err
+	}); err != nil {
+		return CLIOutcome{}, false, err
+	}
+	switch out {
+	case "":
+		return CLIOutcome{}, false, nil
+	case "?":
+		return CLIOutcome{NeedStdin: true}, false, nil
+	}
+	var res struct {
+		OK bool            `json:"ok"`
+		V  json.RawMessage `json:"v"`
+		E  string          `json:"e"`
+	}
+	if err := json.Unmarshal([]byte(out), &res); err != nil {
+		return CLIOutcome{}, false, err
+	}
+	if !res.OK {
+		return CLIOutcome{Err: res.E}, true, nil
+	}
+	return CLIOutcome{Value: res.V}, true, nil
+}

@@ -225,6 +225,21 @@ globalThis.__wpmu_export = (name, args) => {
   if (!f) return "!";
   const r = f(...JSON.parse(args)); return r === undefined ? "" : JSON.stringify(r);
 };
+let cliOut = "", cliWant = false, cliFeed, cliStdin; // a shell run's entry point (docs/design/33-cli-entry-points): its settled result as JSON, "" while it runs, "?" while it waits for stdin
+globalThis.__wpmu_cli = (name, ctx) => {
+  const m = globalThis.__wpmu_entry; const f = m && m.get && m.get(name);
+  if (!f) return "!";
+  const c = JSON.parse(ctx);
+  c.stdin = () => cliStdin || (cliWant = true, cliStdin = new Promise((res) => { cliFeed = res; }));
+  c.argv = Object.freeze(c.argv); c.env = Object.freeze(c.env);
+  const why = (e) => { try { return String(e && e.stack ? e.stack : e); } catch (_) { return "error"; } };
+  const done = (r) => { try { cliOut = JSON.stringify(r); } catch (e) { cliOut = JSON.stringify({ ok: false, e: "the result cannot be turned into JSON: " + why(e) }); } };
+  cliOut = "";
+  Promise.resolve().then(() => f(Object.freeze(c))).then((v) => done({ ok: true, v: v === undefined ? null : v }), (e) => done({ ok: false, e: why(e) }));
+  return "";
+};
+globalThis.__wpmu_cli_feed = (s) => { cliWant = false; cliFeed(s); };
+globalThis.__wpmu_cli_poll = () => cliOut || (cliWant ? "?" : "");
 globalThis.__wpmu_names = (declared) => {
   const m = globalThis.__wpmu_entry; if (!m || !m.get) return "[]";
   const all = m.names ? m.names() : JSON.parse(declared);

@@ -35,6 +35,7 @@ The numbers are the order the documents were written; they are not renumbered. T
 | 27-world-manager-relay-groups.md | Relay groups |
 | 28-client-level-packages.md | Client-level packages |
 | 31-web-client.md | Web client (later design) |
+| 33-cli-entry-points.md | Shell entry points: `wpmu --run` and `wpmu --pkg` (wpmu 0.4.1) |
 | web-js-packages.md | JavaScript packages in the web client |
 | web-std-websocket.md | Permission-gated WebSocket (not implemented) |
 

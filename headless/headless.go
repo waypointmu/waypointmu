@@ -56,6 +56,7 @@ import (
 	"github.com/waypointmu/waypointmu/trigger"
 	"github.com/waypointmu/waypointmu/ui"
 	"github.com/waypointmu/waypointmu/ui/wm"
+	"github.com/waypointmu/waypointmu/vfs"
 )
 
 // ManifestName is the manifest of a package source folder.
@@ -88,6 +89,17 @@ type Options struct {
 	// StorageDir, when set, gives each JavaScript package its own wpmu.store files, kv and db
 	// under it (storage.go); "" leaves storage unavailable.
 	StorageDir string
+	// Files, when set, is what wpmu.fs reaches for every JavaScript package in place of the files
+	// folder under StorageDir (kv and db stay there): a shell run gives it a real folder (a
+	// vfs.Dir, read-only unless the run was granted writing) so that a package works on the
+	// player's own files and only inside it. It needs StorageDir.
+	Files vfs.FS
+	// Limits are the script limits of the JavaScript runtime; nil keeps the defaults (a handler
+	// that runs longer than a second is interrupted, which a shell run's does not want).
+	Limits func(world string) core.ScriptLimits
+	// StorageBusy is how long a package's database statement waits for another process that holds
+	// the file (two shell runs of one package); 0 is five seconds.
+	StorageBusy time.Duration
 }
 
 // Report kinds.
@@ -122,6 +134,9 @@ type Spec struct {
 	Libraries []gmcpkg.Library `json:"libraries,omitempty"`
 	// With are GMCP+ packages presented beside this one (linked.go). Their own With is ignored.
 	With []Spec `json:"with,omitempty"`
+	// Manifest, with Dir, stands in for the folder's mudpackage.json (a script run from the shell
+	// has none: cmd --run). Dir is then where the entry and what it imports are read from.
+	Manifest *gmcpkg.Manifest `json:"-"`
 }
 
 // Info describes what was loaded.
@@ -237,16 +252,16 @@ func New(o Options) (*Host, error) {
 	h.gm = gmcp.New(gmcp.Options{Client: "headless", Version: "0", Sender: sender{h}, Emitter: emitter{h}})
 	h.gm.RegisterSupports("engine", gmcp.DefaultSupports...) // what the clients announce
 	h.binding = &lua.GNextBinding{}
-	h.lua = lua.NewWorlds(func(string) lua.Host { return luaHost{h} }, lua.Options{Watchdog: h.loop.Watchdog(), Front: "gui", GNext: h.binding, GMCP: h.gm})
+	h.lua = lua.NewWorlds(func(string) lua.Host { return luaHost{h} }, luaOptions(o, h))
 	if err := h.reg.RegisterMatcher(lua.Matcher{Worlds: h.lua}); err != nil {
 		return nil, err
 	}
 	var jsStorage func(perm.Principal) (js.Storage, error)
 	if o.StorageDir != "" {
-		h.pkgStore = &pkgStores{dir: o.StorageDir}
+		h.pkgStore = &pkgStores{dir: o.StorageDir, files: o.Files, busy: o.StorageBusy}
 		jsStorage = h.pkgStore.get
 	}
-	h.js, h.jsErr = js.New(js.Options{Storage: jsStorage, Loop: h.loop, Src: srcHost, Triggers: h.reg, GMCP: h.gm, UI: h.trees, Front: "gui",
+	h.js, h.jsErr = js.New(js.Options{Storage: jsStorage, Limits: o.Limits, Loop: h.loop, Src: srcHost, Triggers: h.reg, GMCP: h.gm, UI: h.trees, Front: "gui",
 		Echo:    func(_, text string) { h.report(ReportEcho, h.acting, "", text) },
 		Perm:    perm.NewManager(perm.Options{Records: records{h}}),
 		Display: func(string) display.Caps { return h.caps },
@@ -420,12 +435,16 @@ func (h *Host) find(s Spec) (found, error) {
 		if err != nil {
 			return f, err
 		}
-		b, err := os.ReadFile(filepath.Join(dir, ManifestName))
-		if err != nil {
-			return f, err
-		}
-		if err := json.Unmarshal(b, &f.manifest); err != nil {
-			return f, fmt.Errorf("%s: %w", ManifestName, err)
+		if s.Manifest != nil {
+			f.manifest = *s.Manifest
+		} else {
+			b, err := os.ReadFile(filepath.Join(dir, ManifestName))
+			if err != nil {
+				return f, err
+			}
+			if err := json.Unmarshal(b, &f.manifest); err != nil {
+				return f, fmt.Errorf("%s: %w", ManifestName, err)
+			}
 		}
 		f.dir = dir
 		for _, p := range f.manifest.Permissions {
@@ -1011,4 +1030,16 @@ func (h *Host) SetClientTheme(t wm.ClientTheme) error {
 		return e
 	}
 	return err
+}
+
+// luaOptions are the Lua runtime's options: the script limits are Options.Limits when it is set.
+func luaOptions(o Options, h *Host) lua.Options {
+	lo := lua.Options{Watchdog: h.loop.Watchdog(), Front: "gui", GNext: h.binding, GMCP: h.gm}
+	if o.Limits != nil {
+		l := o.Limits(o.World).WithDefaults()
+		c := l.CallLimits()
+		lo.Script, lo.Limits = l, lua.Limits{Handler: c.Handler, Alias: c.Alias, Load: c.Load}
+		lo.MaxInstructions = l.LuaMaxInstructions
+	}
+	return lo
 }
