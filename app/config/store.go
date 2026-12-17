@@ -1,0 +1,931 @@
+package config
+
+// The WaypointMU Client's files live in the data folder it shares with wpmu (~/.wpmu; on Windows
+// %APPDATA%\WaypointMU, with startup files wpmurc.tf and clientrc.tf; see waypointmu/paths) (the way two
+// programs of one vendor share a folder with differently named config files):
+//
+//	shared       libs/ and libs.lock, cache/, lua/, js/ (the engine's), worlds.tf (worldfile.go)
+//	wpmu only    ~/.tfrc, ~/.wpmu/worldsets.tf, ~/.wpmu/grants.tf
+//	both         ~/.wpmurc, the shared startup file (the GUI reads it before clientrc)
+//	client only  ~/.wpmu/client.json (settings, window, squatters, the client's own world fields),
+//	             ~/.wpmu/clientrc (its TF startup file; ~/.tfrc is never read), client-history/,
+//	             client-grants.json
+//
+// Passwords are in the OS keychain (internal/secrets), never in these files.
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/core"
+	"github.com/waypointmu/waypointmu/defaultworlds"
+	"github.com/waypointmu/waypointmu/paths"
+	wsess "github.com/waypointmu/waypointmu/session"
+)
+
+// CurrentVersion is the on-disk schema version of client.json (and of the legacy files).
+const CurrentVersion = 1
+
+// ClientFileName is the client's own settings file in ~/.wpmu.
+const ClientFileName = "client.json"
+
+// ErrNotFound is returned for unknown ids.
+var ErrNotFound = errors.New("config: not found")
+
+// DefaultDir is the data folder shared with wpmu (waypointmu/paths.DataDir: ~/.wpmu,
+// %APPDATA%\WaypointMU on Windows, or $WPMU_HOME).
+func DefaultDir() (string, error) {
+	d := paths.DataDir()
+	if d == "" || d == ".wpmu" {
+		return "", errors.New("config: no home folder")
+	}
+	return d, nil
+}
+
+// OldDir is where the client kept its files before they moved to ~/.wpmu: <os user config
+// dir>/WaypointMU. Migrate reads it once.
+func OldDir() (string, error) {
+	d, err := os.UserConfigDir()
+	if err != nil {
+		return "", fmt.Errorf("config: %w", err)
+	}
+	return filepath.Join(d, "WaypointMU"), nil
+}
+
+// LegacyDir is squatClient's folder, <os user config dir>/SquatClient. Migrate reads it once.
+func LegacyDir() (string, error) {
+	d, err := os.UserConfigDir()
+	if err != nil {
+		return "", fmt.Errorf("config: %w", err)
+	}
+	return filepath.Join(d, "SquatClient"), nil
+}
+
+// HistoryDir is where the client keeps each world's command history.
+func HistoryDir(dir string) string { return filepath.Join(dir, "client-history") }
+
+// clientFile is client.json.
+type clientFile struct {
+	Version     int        `json:"version"`
+	Settings    Settings   `json:"settings"`
+	Window      Window     `json:"window"`
+	HelpWin     Window     `json:"helpWindow"`
+	DevToolsWin Window     `json:"devToolsWindow"` // the popped-out Developer Tools window
+	Squatters   []Squatter `json:"squatters"`
+	LastFolder  string     `json:"lastFolder,omitempty"`
+	// Worlds are the client's own fields of each world, keyed by its TF name in worlds.tf.
+	Worlds map[string]World `json:"worlds"`
+	// MigratedFrom records the folders Migrate read.
+	MigratedFrom []string `json:"migratedFrom,omitempty"`
+}
+
+// Store is safe for concurrent use.
+type Store struct {
+	dir string
+	mu  sync.Mutex
+
+	cf     clientFile
+	worlds []World                        // in worlds.tf order
+	tf     map[string]gtfparser.WorldInfo // the file's records, by TF name (kept whole when written back)
+	stamp  time.Time                      // worlds.tf's mtime when read
+}
+
+func (s *Store) worldPath() string  { return filepath.Join(s.dir, WorldFileName) }
+func (s *Store) clientPath() string { return filepath.Join(s.dir, ClientFileName) }
+
+// Open loads the store in dir (creating it if needed). A corrupt client.json is moved aside as
+// client.json.corrupt-<unix> and replaced by defaults; a newer version is an error (never
+// overwritten).
+func Open(dir string) (*Store, error) {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return nil, fmt.Errorf("config: %w", err)
+	}
+	s := &Store{dir: dir}
+	s.cf = clientFile{Settings: DefaultSettings(), Worlds: map[string]World{}}
+	b, err := os.ReadFile(s.clientPath())
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+	case err != nil:
+		return nil, fmt.Errorf("config: %w", err)
+	default:
+		cf := clientFile{Settings: DefaultSettings()}
+		if err := json.Unmarshal(b, &cf); err != nil {
+			_ = os.Rename(s.clientPath(), fmt.Sprintf("%s.corrupt-%d", s.clientPath(), time.Now().Unix()))
+		} else {
+			if cf.Version > CurrentVersion {
+				return nil, fmt.Errorf("config: %s has version %d, newer than supported %d", ClientFileName, cf.Version, CurrentVersion)
+			}
+			if cf.Worlds == nil {
+				cf.Worlds = map[string]World{}
+			}
+			s.cf = cf
+		}
+	}
+	s.cf.Version = CurrentVersion
+	s.cf.Settings.migrate()
+	if err := s.reloadWorlds(true); err != nil {
+		return nil, err
+	}
+	return s, nil
+}
+
+// Dir returns the directory the store lives in (~/.wpmu).
+func (s *Store) Dir() string { return s.dir }
+
+func (s *Store) saveClient() error {
+	b, err := json.MarshalIndent(s.cf, "", "  ")
+	if err != nil {
+		return fmt.Errorf("config: %w", err)
+	}
+	return atomicWrite(s.clientPath(), append(b, '\n'))
+}
+
+// reloadWorlds reads worlds.tf again when it changed (wpmu saved it) and merges in the client's
+// own fields. A world wpmu added gets an id; one wpmu removed is forgotten. Caller holds mu.
+func (s *Store) reloadWorlds(force bool) error {
+	st, err := os.Stat(s.worldPath())
+	var mt time.Time
+	if err == nil {
+		mt = st.ModTime()
+	}
+	if !force && mt.Equal(s.stamp) {
+		return nil
+	}
+	tfs, err := readWorldFile(s.worldPath())
+	if err != nil {
+		return fmt.Errorf("config: %s: %w", WorldFileName, err)
+	}
+	s.stamp = mt
+	s.tf = map[string]gtfparser.WorldInfo{}
+	s.worlds = s.worlds[:0]
+	keep := map[string]World{}
+	dirty := false
+	for _, t := range tfs {
+		s.tf[t.Name] = t
+		w, ok := s.cf.Worlds[t.Name]
+		if !ok {
+			w = World{ID: NewID(), Name: t.Name, TLSVerify: "strict", Encoding: "utf-8", Via: "direct"}
+			dirty = true
+		}
+		if TFWorldName(w.Name) != t.Name {
+			w.Name = t.Name
+		}
+		w.Host, w.TLS, w.Type = t.Host, t.SSL, t.Type
+		w.MacrosFile = t.MFile
+		w.Port, _ = strconv.Atoi(t.Port)
+		if t.Character != "" || w.Login != nil {
+			l := Login{Template: "connect {name} {password}"}
+			if w.Login != nil {
+				l = *w.Login
+			}
+			l.CharName = t.Character
+			w.Login = &l
+		}
+		keep[t.Name] = w
+		s.worlds = append(s.worlds, w)
+	}
+	if len(keep) != len(s.cf.Worlds) {
+		dirty = true
+	}
+	s.cf.Worlds = keep
+	if dirty && fileExists(s.clientPath()) {
+		return s.saveClient()
+	}
+	return nil
+}
+
+func fileExists(p string) bool {
+	_, err := os.Stat(p)
+	return err == nil
+}
+
+// writeWorlds writes worlds.tf and client.json from s.tf, s.cf.Worlds and order. Caller holds mu.
+func (s *Store) writeWorlds(order []string) error {
+	ws := make([]gtfparser.WorldInfo, 0, len(order))
+	for _, n := range order {
+		ws = append(ws, s.tf[n])
+	}
+	if err := writeWorldFile(s.worldPath(), ws); err != nil {
+		return err
+	}
+	if st, err := os.Stat(s.worldPath()); err == nil {
+		s.stamp = st.ModTime()
+	}
+	s.worlds = s.worlds[:0]
+	for _, n := range order {
+		s.worlds = append(s.worlds, s.cf.Worlds[n])
+	}
+	return s.saveClient()
+}
+
+func (s *Store) order() []string {
+	out := make([]string, 0, len(s.worlds))
+	for _, w := range s.worlds {
+		out = append(out, TFWorldName(w.Name))
+	}
+	return out
+}
+
+func atomicWrite(path string, data []byte) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return fmt.Errorf("config: %w", err)
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".tmp-*")
+	if err != nil {
+		return fmt.Errorf("config: %w", err)
+	}
+	name := tmp.Name()
+	cleanup := func() { _ = os.Remove(name) }
+	if _, err := tmp.Write(data); err != nil {
+		_ = tmp.Close()
+		cleanup()
+		return fmt.Errorf("config: %w", err)
+	}
+	if err := tmp.Sync(); err != nil {
+		_ = tmp.Close()
+		cleanup()
+		return fmt.Errorf("config: %w", err)
+	}
+	if err := tmp.Close(); err != nil {
+		cleanup()
+		return fmt.Errorf("config: %w", err)
+	}
+	if err := os.Chmod(name, 0o600); err != nil {
+		cleanup()
+		return fmt.Errorf("config: %w", err)
+	}
+	if err := os.Rename(name, path); err != nil {
+		cleanup()
+		return fmt.Errorf("config: %w", err)
+	}
+	return nil
+}
+
+// NewID returns a random 16-hex-digit id.
+func NewID() string {
+	var b [8]byte
+	_, _ = rand.Read(b[:])
+	return hex.EncodeToString(b[:])
+}
+
+// ---- worlds -----------------------------------------------------------
+
+// Worlds returns a copy of the world list (read again when wpmu changed worlds.tf).
+func (s *Store) Worlds() []World {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_ = s.reloadWorlds(false)
+	return cloneWorlds(s.worlds)
+}
+
+// DefaultGroup is the group a world belongs to when it has not been put in another one: every world always has a group.
+const DefaultGroup = "My Worlds"
+
+func cloneWorlds(in []World) []World {
+	out := make([]World, len(in))
+	for i, w := range in {
+		out[i] = w
+		if strings.TrimSpace(out[i].Group) == "" {
+			out[i].Group = DefaultGroup
+		}
+		if w.Login != nil {
+			l := *w.Login
+			out[i].Login = &l
+		}
+		if w.ScriptLimits != nil {
+			l := *w.ScriptLimits
+			out[i].ScriptLimits = &l
+		}
+		if w.Ext != nil {
+			out[i].Ext = maps.Clone(w.Ext)
+		}
+	}
+	return out
+}
+
+// World returns one world.
+func (s *Store) World(id string) (World, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_ = s.reloadWorlds(false)
+	for _, w := range s.worlds {
+		if w.ID == id {
+			return cloneWorlds([]World{w})[0], nil
+		}
+	}
+	return World{}, ErrNotFound
+}
+
+// WorldFilePath is the world list's file, worlds.tf in the store's folder.
+func (s *Store) WorldFilePath() string { return s.worldPath() }
+
+// TFWorld is a world as TinyFugue knows it (the record worlds.tf holds for it), without a
+// password: what the client writes into another TinyFugue world file (SaveWorldLine).
+func (s *Store) TFWorld(id string) (gtfparser.WorldInfo, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_ = s.reloadWorlds(false)
+	for _, w := range s.worlds {
+		if w.ID == id {
+			t, ok := s.tf[TFWorldName(w.Name)]
+			if !ok {
+				t = tfWorld(w, "", "")
+			}
+			t.Password = ""
+			return t, nil
+		}
+	}
+	return gtfparser.WorldInfo{}, ErrNotFound
+}
+
+// FilePassword is the password worlds.tf holds for a world, which only wpmu writes there ("" for
+// the client's own worlds, whose passwords are in the keychain).
+func (s *Store) FilePassword(id string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, w := range s.worlds {
+		if w.ID == id {
+			return s.tf[TFWorldName(w.Name)].Password
+		}
+	}
+	return ""
+}
+
+// Validate normalises and checks a world (defaults tlsVerify, encoding, via).
+func (w *World) Validate(defaultEncoding string) error {
+	w.Name = strings.TrimSpace(w.Name)
+	w.Host = strings.TrimSpace(w.Host)
+	if w.Name == "" {
+		return errors.New("world name is required")
+	}
+	if strings.EqualFold(TFWorldName(w.Name), "default") || strings.HasPrefix(w.Name, "(") {
+		return fmt.Errorf("%q cannot be a world name", w.Name)
+	}
+	if w.Host == "" {
+		return errors.New("host is required")
+	}
+	if w.Port < 1 || w.Port > 65535 {
+		return fmt.Errorf("port %d out of range", w.Port)
+	}
+	switch w.TLSVerify {
+	case "", "verify":
+		w.TLSVerify = "strict"
+	case "strict", "pin", "insecure":
+	default:
+		return fmt.Errorf("bad tlsVerify %q", w.TLSVerify)
+	}
+	switch w.LocalEcho {
+	case "", "on", "off":
+	default:
+		return fmt.Errorf("bad localEcho %q", w.LocalEcho)
+	}
+	for _, v := range []struct{ name, val string }{{"emoji", w.Emoji}, {"emojiType", w.EmojiType}} {
+		switch v.val {
+		case "", "on", "off":
+		default:
+			return fmt.Errorf("bad %s %q", v.name, v.val)
+		}
+	}
+	for _, v := range []string{w.Mxp, w.Pueblo} {
+		switch v {
+		case "", "auto", "on", "off":
+		default:
+			return fmt.Errorf("bad protocol setting %q (auto, on or off)", v)
+		}
+	}
+	for _, v := range []string{w.Lua, w.JS} {
+		switch v {
+		case "", "on", "off":
+		default:
+			return fmt.Errorf("bad language switch %q (on or off)", v)
+		}
+	}
+	switch w.LuaMode {
+	case "", "native", "mudlet":
+	default:
+		return fmt.Errorf("bad luaMode %q (native or mudlet)", w.LuaMode)
+	}
+	if err := validForceMudlet(w.LuaForceMudlet); err != nil {
+		return err
+	}
+	if err := validCommands(w.AddonCommands); err != nil {
+		return err
+	}
+	if err := validPush(w.MudletPush); err != nil {
+		return err
+	}
+	if err := validPlace(w.UIPlace); err != nil {
+		return err
+	}
+	if err := ValidWorldExt(w.Ext); err != nil {
+		return err
+	}
+	if w.GameType == "auto" {
+		w.GameType = ""
+	}
+	if !wsess.ValidGameType(w.GameType) { // the engine's kinds (session.GameKinds), other, or "" to detect
+		return fmt.Errorf("bad gameType %q (known: %s)", w.GameType, wsess.GameTypeNames())
+	}
+	switch w.Encoding {
+	case "":
+		w.Encoding = defaultEncoding
+		if w.Encoding == "" {
+			w.Encoding = "utf-8"
+		}
+	case "utf-8", "latin1":
+	default:
+		return fmt.Errorf("bad encoding %q", w.Encoding)
+	}
+	if w.Via == "" {
+		w.Via = "direct"
+	}
+	return nil
+}
+
+// SaveWorld creates (empty id) or replaces a world and returns it as stored.
+// hasPassword is preserved from the stored copy: only SetHasPassword changes it.
+func (s *Store) SaveWorld(w World) (World, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := w.Validate(s.cf.Settings.DefaultEncoding); err != nil {
+		return World{}, err
+	}
+	// a per-world override is checked as it applies: the defaults, the global limits, the override
+	if w.ScriptLimits != nil {
+		if *w.ScriptLimits == (core.ScriptLimits{}) {
+			w.ScriptLimits = nil
+		} else if err := s.cf.Settings.ScriptLimits.WithDefaults().Merge(*w.ScriptLimits).Validate(); err != nil {
+			return World{}, err
+		}
+	}
+	_ = s.reloadWorlds(false)
+	if w.ID == "" {
+		w.ID = NewID()
+	}
+	w.Group = strings.TrimSpace(w.Group)
+	if w.Group == "" {
+		w.Group = DefaultGroup
+	}
+	name := TFWorldName(w.Name)
+	idx := -1
+	for i, old := range s.worlds {
+		if old.ID == w.ID {
+			idx = i
+		} else if TFWorldName(old.Name) == name {
+			return World{}, fmt.Errorf("there is already a world named %s", name)
+		}
+	}
+	order := s.order()
+	prev := gtfparser.WorldInfo{}
+	if idx >= 0 {
+		oldName := order[idx]
+		prev = s.tf[oldName]
+		// an edit that does not mention the extensions' values keeps them: they belong to the
+		// extensions, installed or not, and only SetWorldExt removes one
+		if w.Ext == nil && s.worlds[idx].Ext != nil {
+			w.Ext = maps.Clone(s.worlds[idx].Ext)
+		}
+		if w.Login != nil && s.worlds[idx].Login != nil {
+			w.Login.HasPassword = s.worlds[idx].Login.HasPassword
+		} else if w.Login != nil {
+			w.Login.HasPassword = false
+		}
+		delete(s.tf, oldName)
+		delete(s.cf.Worlds, oldName)
+		order[idx] = name
+	} else {
+		if w.Login != nil {
+			w.Login.HasPassword = false
+		}
+		order = append(order, name)
+	}
+	w.Type = strings.TrimSpace(w.Type)
+	if strings.ContainsAny(w.Type, " \t\"") {
+		return World{}, fmt.Errorf("the world type %q may not contain spaces or quotes", w.Type)
+	}
+	t := tfWorld(w, w.Type, prev.Password)
+	t.SrcHost, t.NoProxy, t.Echo, t.Charset = prev.SrcHost, prev.NoProxy, prev.Echo, prev.Charset
+	t.MFile = strings.TrimSpace(w.MacrosFile) // TF's macro file field: wpmu's /addworld file, the same world
+	s.tf[name] = t
+	s.cf.Worlds[name] = cloneWorlds([]World{w})[0]
+	if err := s.writeWorlds(order); err != nil {
+		return World{}, err
+	}
+	return cloneWorlds([]World{w})[0], nil
+}
+
+// SetWorldExt stores one extension value of a world (nil removes it) without touching the rest of
+// the record. The key is "<package id>.<field id>".
+func (s *Store) SetWorldExt(id, key string, v any) error {
+	s.mu.Lock()
+	_ = s.reloadWorlds(false)
+	var w World
+	found := false
+	for _, x := range s.worlds {
+		if x.ID == id {
+			w, found = cloneWorlds([]World{x})[0], true
+		}
+	}
+	s.mu.Unlock()
+	if !found {
+		return ErrNotFound
+	}
+	ext := maps.Clone(w.Ext)
+	if ext == nil {
+		ext = map[string]any{}
+	}
+	if v == nil {
+		delete(ext, key)
+	} else {
+		ext[key] = v
+	}
+	if len(ext) == 0 {
+		ext = nil
+	}
+	w.Ext = ext
+	_, err := s.SaveWorld(w)
+	return err
+}
+
+// SeedWorlds saves the given worlds only on a first run (no world file and no client file yet).
+// It reports whether it seeded.
+func (s *Store) SeedWorlds(defs []World) (bool, error) {
+	if fileExists(s.worldPath()) || fileExists(s.clientPath()) {
+		return false, nil
+	}
+	s.mu.Lock()
+	has := len(s.worlds) > 0
+	s.mu.Unlock()
+	if has {
+		return false, nil
+	}
+	for _, w := range defs {
+		if _, err := s.SaveWorld(w); err != nil {
+			return false, err
+		}
+	}
+	return len(defs) > 0, nil
+}
+
+// DeleteWorld removes a world.
+func (s *Store) DeleteWorld(id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_ = s.reloadWorlds(false)
+	order := s.order()
+	for i, w := range s.worlds {
+		if w.ID != id {
+			continue
+		}
+		name := order[i]
+		delete(s.tf, name)
+		delete(s.cf.Worlds, name)
+		return s.writeWorlds(append(order[:i:i], order[i+1:]...))
+	}
+	return ErrNotFound
+}
+
+// SetHasPassword records whether the keychain holds a password for the world.
+func (s *Store) SetHasPassword(id string, has bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_ = s.reloadWorlds(false)
+	for _, w := range s.worlds {
+		if w.ID != id {
+			continue
+		}
+		name := TFWorldName(w.Name)
+		if w.Login == nil {
+			w.Login = &Login{Template: "connect {name} {password}"}
+		} else {
+			l := *w.Login
+			w.Login = &l
+		}
+		w.Login.HasPassword = has
+		s.cf.Worlds[name] = w
+		return s.writeWorlds(s.order())
+	}
+	return ErrNotFound
+}
+
+// ---- settings ----------------------------------------------------------
+
+// Settings returns the current settings.
+func (s *Store) Settings() Settings {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.cf.Settings
+}
+
+// SaveSettings validates and stores settings. Truecolor is always on.
+func (s *Store) SaveSettings(in Settings) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	in.Truecolor = true
+	// Settings come back from the window after the load-time migration ran, so a theme chosen here is the user's
+	// choice: keep it even when the window doesn't send the BrandTheme flag.
+	in.BrandTheme = true
+	in.migrate()
+	in.clampCommandWindow()
+	in.clampDialogSizes()
+	if in.ScrollbackLines < 100 {
+		return fmt.Errorf("scrollbackLines %d too small (min 100)", in.ScrollbackLines)
+	}
+	if in.FontSize < 6 || in.FontSize > 72 {
+		return fmt.Errorf("fontSize %v out of range", in.FontSize)
+	}
+	switch in.DefaultEncoding {
+	case "utf-8", "latin1":
+	default:
+		return fmt.Errorf("bad defaultEncoding %q", in.DefaultEncoding)
+	}
+	if in.Theme == "" {
+		return errors.New("theme is required")
+	}
+	switch in.TitleBar {
+	case "", "system", "themed", "integrated":
+	default:
+		return fmt.Errorf("bad titleBar %q (system, themed or integrated)", in.TitleBar)
+	}
+	for _, v := range []string{in.Mxp, in.Pueblo} {
+		switch v {
+		case "", "auto", "on", "off":
+		default:
+			return fmt.Errorf("bad protocol setting %q (auto, on or off)", v)
+		}
+	}
+	if err := validCommands(in.AddonCommands); err != nil {
+		return err
+	}
+	if err := validPush(in.MudletPush); err != nil {
+		return err
+	}
+	if err := validPlace(in.UIPlace); err != nil {
+		return err
+	}
+	if err := in.ScriptLimits.WithDefaults().Validate(); err != nil {
+		return err
+	}
+	switch in.ScriptErrors {
+	case "":
+		in.ScriptErrors = "output"
+	case "output", "log", "both":
+	default:
+		return fmt.Errorf("bad scriptErrors %q (output, log or both)", in.ScriptErrors)
+	}
+	switch in.SpeechRoute {
+	case "":
+		in.SpeechRoute = "input"
+	case "input", "send":
+	default:
+		return fmt.Errorf("bad speechRoute %q (input or send)", in.SpeechRoute)
+	}
+	if in.SpeechKey == "" {
+		in.SpeechKey = "F8"
+	}
+	var err error
+	if in.ScriptsDir, in.LibDirs, err = CleanScriptDirs(in.ScriptsDir, in.LibDirs); err != nil {
+		return err
+	}
+	old := s.cf.Settings
+	s.cf.Settings = in
+	if err := s.saveClient(); err != nil {
+		s.cf.Settings = old
+		return err
+	}
+	return nil
+}
+
+// ---- squatters -----------------------------------------------------------
+
+// Squatters returns a copy of the stored squatters.
+func (s *Store) Squatters() []Squatter {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]Squatter(nil), s.cf.Squatters...)
+}
+
+// SaveSquatter adds or replaces a squatter (empty id = new).
+func (s *Store) SaveSquatter(q Squatter) (Squatter, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if q.ID == "" {
+		q.ID = NewID()
+	}
+	old := s.cf.Squatters
+	next := append([]Squatter(nil), old...)
+	replaced := false
+	for i := range next {
+		if next[i].ID == q.ID {
+			next[i], replaced = q, true
+		}
+	}
+	if !replaced {
+		next = append(next, q)
+	}
+	s.cf.Squatters = next
+	if err := s.saveClient(); err != nil {
+		s.cf.Squatters = old
+		return Squatter{}, err
+	}
+	return q, nil
+}
+
+// DeleteSquatter removes a squatter.
+func (s *Store) DeleteSquatter(id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	old := s.cf.Squatters
+	next := make([]Squatter, 0, len(old))
+	found := false
+	for _, q := range old {
+		if q.ID == id {
+			found = true
+			continue
+		}
+		next = append(next, q)
+	}
+	if !found {
+		return ErrNotFound
+	}
+	s.cf.Squatters = next
+	if err := s.saveClient(); err != nil {
+		s.cf.Squatters = old
+		return err
+	}
+	return nil
+}
+
+// ---- window --------------------------------------------------------------
+
+// Window returns the saved window state (Valid=false if none).
+func (s *Store) Window() Window {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.cf.Window
+}
+
+// SaveWindow stores window geometry.
+func (s *Store) SaveWindow(w Window) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	w.Valid = w.Width > 0 && w.Height > 0
+	old := s.cf.Window
+	s.cf.Window = w
+	if err := s.saveClient(); err != nil {
+		s.cf.Window = old
+		return err
+	}
+	return nil
+}
+
+// HelpWindow returns the help window's saved place (Valid=false if none).
+func (s *Store) HelpWindow() Window {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.cf.HelpWin
+}
+
+// SaveHelpWindow stores the help window's place.
+func (s *Store) SaveHelpWindow(w Window) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	w.Valid = w.Width > 0 && w.Height > 0
+	old := s.cf.HelpWin
+	s.cf.HelpWin = w
+	if err := s.saveClient(); err != nil {
+		s.cf.HelpWin = old
+		return err
+	}
+	return nil
+}
+
+// ---- the file picker -------------------------------------------------------
+
+// LastFolder returns the folder the file picker last used ("" if none or it vanished).
+func (s *Store) LastFolder() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	f := s.cf.LastFolder
+	if st, err := os.Stat(f); f == "" || err != nil || !st.IsDir() {
+		return ""
+	}
+	return f
+}
+
+// SetLastFolder remembers the folder of the last file the user chose.
+func (s *Store) SetLastFolder(dir string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.cf.LastFolder = dir
+	return s.saveClient()
+}
+
+// validPush checks a policy for packages a game offers ("", never, ask, automatic).
+func validPush(push string) error {
+	switch push {
+	case "", "never", "ask", "automatic":
+	default:
+		return fmt.Errorf("bad mudletPush %q (never, ask or automatic)", push)
+	}
+	return nil
+}
+
+func validPlace(v string) error {
+	switch v {
+	case "", "allow", "ask", "deny":
+	default:
+		return fmt.Errorf("bad uiPlace %q (allow, ask or deny)", v)
+	}
+	return nil
+}
+
+// DevToolsWindow is where the popped-out Developer Tools window was.
+func (s *Store) DevToolsWindow() Window {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.cf.DevToolsWin
+}
+
+// SaveDevToolsWindow stores the Developer Tools window's place.
+func (s *Store) SaveDevToolsWindow(w Window) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	w.Valid = w.Width > 0 && w.Height > 0
+	old := s.cf.DevToolsWin
+	s.cf.DevToolsWin = w
+	if err := s.saveClient(); err != nil {
+		s.cf.DevToolsWin = old
+		return err
+	}
+	return nil
+}
+
+// validCommands checks an addon-commands policy: scopes user, installed, world; values allow, ask,
+// deny or "" (follow the default).
+func validCommands(m map[string]string) error {
+	for k, v := range m {
+		switch k {
+		case "user", "installed", "world":
+		default:
+			return fmt.Errorf("bad addonCommands scope %q (user, installed or world)", k)
+		}
+		switch v {
+		case "", "allow", "ask", "deny":
+		default:
+			return fmt.Errorf("bad addonCommands %s value %q (allow, ask or deny)", k, v)
+		}
+	}
+	return nil
+}
+
+// validForceMudlet checks lua_force_mudlet: "all", or module names separated by commas (letters,
+// digits, ".", "_", "-", "/").
+func validForceMudlet(v string) error {
+	if strings.TrimSpace(v) == "" || strings.EqualFold(strings.TrimSpace(v), "all") {
+		return nil
+	}
+	for _, m := range strings.Split(v, ",") {
+		m = strings.TrimSpace(m)
+		if m == "" {
+			continue
+		}
+		for _, r := range m {
+			if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("._-/", r)) {
+				return fmt.Errorf("bad luaForceMudlet %q (all, or module names separated by commas)", v)
+			}
+		}
+	}
+	return nil
+}
+
+// SeedDefaultWorlds gives a first start the worlds every new user gets (waypointmu/defaultworlds: Typhon
+// Accords, a CobraMUSH game), through SeedWorlds: only a folder with no settings and no world list is
+// seeded, and only once, so a user who deletes the world does not get it back. wpmu seeds the same
+// worlds.tf, and the shared marker keeps either client from doing it twice.
+func (s *Store) SeedDefaultWorlds() (bool, error) {
+	if defaultworlds.Marked(s.dir) {
+		return false, nil
+	}
+	var defs []World
+	for _, d := range defaultworlds.Worlds {
+		port, _ := strconv.Atoi(d.Port)
+		defs = append(defs, World{Name: d.Name, Host: d.Host, Port: port, GameType: d.GameType})
+	}
+	ok, err := s.SeedWorlds(defs)
+	if err != nil {
+		return false, err
+	}
+	return ok, defaultworlds.Mark(s.dir)
+}
