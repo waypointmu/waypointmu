@@ -16,7 +16,7 @@ func (e *Engine) install() {
 	cmds := map[string]func(string){
 		"lua": e.cmdLua, "loadlua": e.cmdLoadLua, "lua_reload": e.cmdLuaReload,
 		"js": e.cmdJS, "loadjs": e.cmdLoadJS, "scripts": e.cmdScripts,
-		"fetch_libs": e.cmdFetchLibs, "paths": e.cmdPaths, "override": e.cmdOverride, "winnav": e.cmdWinnav, "copy": e.cmdCopy, "widget": e.cmdWidget,
+		"fetch_libs": e.cmdFetchLibs, "paths": e.cmdPaths, "override": e.cmdOverride, "winnav": e.cmdWinnav, "copy": e.cmdCopy, "widget": e.cmdWidget, "update": e.cmdUpdate, "restart": e.cmdRestart, "reboot": e.cmdRestart,
 		"remote":    e.cmdRemote,    // inspect.go
 		"version":   e.cmdVersion,   // identity.go
 		"emojitype": e.cmdEmojitype, // emojitype.go

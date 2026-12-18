@@ -53,7 +53,10 @@ const WireName = "WaypointMU"
 type Options struct {
 	// Remote carries out the player's /remote ("", inspect, act, off) typed in tab; it asks first.
 	// Called on the loop, so it must not block.
-	Remote  func(tab, verb string)
+	Remote func(tab, verb string)
+	// Updater lets the player update and restart the program (/update, /restart, Settings). Nil: this build
+	// cannot, and says so (appupdate.go).
+	Updater AppUpdater
 	Emit    gui.Emitter // the window's events (required)
 	Version string      // the client's version
 	// NoSystemRC skips the administrator's startup files (root or developer mode only); SystemDir and
