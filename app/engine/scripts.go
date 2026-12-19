@@ -252,12 +252,13 @@ func (e *Engine) luaWorlds() *lua.Worlds {
 	if sc.lua == nil {
 		e.pkgManager() // its exclusions are the port's before the first world runtime (25 phase F)
 		sc.lua = lua.NewWorlds(func(w string) lua.Host { return luaHost{e: e, w: w} }, lua.Options{
-			Script:   e.limits(""),
-			Watchdog: e.loop.Watchdog(),
-			Front:    tf.FrontGUI,
-			GNext:    e.gnextBinding(),
-			GMCP:     e.gm,
-			Prompt:   e.promptFor,
+			Script:      e.limits(""),
+			Watchdog:    e.loop.Watchdog(),
+			Front:       tf.FrontGUI,
+			GNext:       e.gnextBinding(),
+			GMCP:        e.gm,
+			Prompt:      e.promptFor,
+			OnVarListen: e.startLuaVarFeed, // wpmu.on("var", ...) (luavars.go)
 		})
 		sc.lua.SetContexts(e.ctx.cs, e.confinedAt) // each world's state in its context (contexts.go)
 		_ = sc.reg.RegisterMatcher(lua.Matcher{Worlds: sc.lua})

@@ -127,6 +127,7 @@ type Options struct {
 type Engine struct {
 	tfvars       map[string]string // the window's TinyFugue variables that have changed, and their values (tfvars.go)
 	varBus       varBus            // subscriptions to central variable changes (vardata.go)
+	luaVarFeed   *VarSub           // forwards variable changes to Lua scripts that want them (luavars.go)
 	tfkeysAt     time.Time         // when the bound keys were last compared (tfkeys.go)
 	tfkeysSig    string            // the bound keys the window was last told
 	tfkeysSent   bool
@@ -277,7 +278,7 @@ func New(o Options) (*Engine, error) {
 		e.in.SetFeature(f, true)
 	}
 	e.in.Warn = func(s string) { e.echo("% " + s) }
-	e.in.EnableHookEvents("GMCP", "GMCP_LOGIN", "MSDP", "WORLD_RENAMED")
+	e.in.EnableHookEvents("GMCP", "GMCP_LOGIN", "MSDP", "WORLD_RENAMED", "VARCHANGE")
 	e.install()
 	e.retireLibs()      // extensions.go: libraries that no longer exist
 	e.seedShippedLibs() // shipped.go: the libraries that came with the client, before anything looks for them

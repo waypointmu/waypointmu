@@ -12,6 +12,7 @@ var knownEvents = map[string]bool{
 	"line": true, "prompt": true, "connect": true, "disconnect": true,
 	"gmcp": true, "input": true, "timer": true, "gametype": true,
 	"gplus.changed": true, // what GMCP+ presents changed (layouts.go, wpmu.world.gplus)
+	"var":           true, // a TinyFugue variable changed: wpmu.on("var", [pattern,] fn), fn({name, value, old})
 }
 
 // buildAPI constructs the `wpmu` API table (alias `squat`) for one script environment.
@@ -142,9 +143,17 @@ func (r *Runtime) buildAPI(so *scriptEnv) *glua.LTable {
 	fn("cancel", r.apiRemove)
 
 	fn("on", func(L *glua.LState) int {
-		ev, f := L.CheckString(1), L.CheckFunction(2)
+		ev := L.CheckString(1)
+		// wpmu.on("var", "wrap*", fn): a variable event may name the variables it wants
+		at, pat := 2, ""
+		if ev == "var" {
+			if p, ok := L.Get(2).(glua.LString); ok {
+				at, pat = 3, string(p)
+			}
+		}
+		f := L.CheckFunction(at)
 		if !knownEvents[ev] {
-			L.ArgError(1, fmt.Sprintf("unknown event %q (line, prompt, connect, disconnect, gmcp, input, timer, speech.*)", ev))
+			L.ArgError(1, fmt.Sprintf("unknown event %q (line, prompt, connect, disconnect, gmcp, input, timer, var, speech.*)", ev))
 		}
 		switch {
 		case (ev == "line" || ev == "prompt") && !r.may(so, "lines"):
@@ -155,11 +164,14 @@ func (r *Runtime) buildAPI(so *scriptEnv) *glua.LTable {
 		if !r.cur.live {
 			return suppressed(L)
 		}
-		ru := &rule{kind: kEvent, event: ev, owner: so.name, fn: f, priority: L.OptInt(3, 0)}
+		ru := &rule{kind: kEvent, event: ev, owner: so.name, fn: f, priority: L.OptInt(at+1, 0), varPat: pat}
 		if ev == "input" && r.std[so.name] != nil {
 			ru.needs = []string{"input"}
 		}
 		id := r.addRule(ru)
+		if ev == "var" && r.opts.OnVarListen != nil {
+			r.opts.OnVarListen() // the engine starts feeding variable events once something wants them
+		}
 		L.Push(glua.LNumber(id))
 		return 1
 	})

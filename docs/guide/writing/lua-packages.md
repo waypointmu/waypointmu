@@ -31,7 +31,7 @@ Calls default to the world whose line or input is being handled. Most side-effec
 | `wpmu.echo(text-or-spans[, world])` | show text locally |
 | `wpmu.trigger{match=, regex=true, fn=, gag=, fg=, bg=, b=, hilite="match", color=, priority=, world=}` | a trigger; `match` is a glob (`*` any run, `?` one char) unless `regex = true` (PCRE2); `fn(m)` gets `m[0]` whole match, `m[1..]` captures, `m.named`, `m.text`, `m.world`, `m.live`. Returns an id |
 | `wpmu.alias{match=, regex=, fn=}` | typed-input alias; `k *` style globs work; handled input is not sent |
-| `wpmu.on(event, fn[, priority])` | `line prompt connect disconnect gmcp input timer gametype` (and `speech.*`) |
+| `wpmu.on(event, fn[, priority])` | `line prompt connect disconnect gmcp input timer gametype` (and `speech.*`). `var` (`wpmu.on("var", [pattern,] fn)`, a TinyFugue variable changed) is for the player's own scripts and is not given to packages |
 | `wpmu.timer{every=s, count=n, fn=}` / `wpmu.after(s, fn)` | timers; minimum 50 ms, 512 per world |
 | `wpmu.sleep(ms)` | suspend the script without blocking the engine |
 | `wpmu.var.get(name[, default])` / `wpmu.var.set(name, value)` | JSON-compatible values shared by the world's scripts, kept across reload |

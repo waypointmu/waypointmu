@@ -23,8 +23,8 @@ var windowTFVars = map[string]bool{
 // before this is the starting point, not a change.
 func (e *Engine) watchTFVars() {
 	e.in.PollVars()
-	e.in.OnVarChange(func(name, _, value string) {
-		e.varBus.publish(name, value) // every subscriber, whatever the variable (vardata.go)
+	e.in.OnVarChange(func(name, old, value string) {
+		e.varBus.publishGlobal(name, old, value) // every subscriber, whatever the variable (vardata.go)
 		if !windowTFVars[name] {
 			return
 		}

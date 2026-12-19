@@ -3,6 +3,7 @@ package lua
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	glua "github.com/waypointmu/gopher-lua"
 )
@@ -158,4 +159,25 @@ func (r *Runtime) varTable(L *glua.LState) *glua.LTable {
 		return 1
 	}))
 	return t
+}
+
+// varMatch reports whether a variable name is wanted by a "var" event pattern: exact, or a prefix
+// ending in "*". The empty pattern wants every name.
+func varMatch(pattern, name string) bool {
+	switch {
+	case pattern == "":
+		return true
+	case strings.HasSuffix(pattern, "*"):
+		return strings.HasPrefix(name, strings.TrimSuffix(pattern, "*"))
+	}
+	return pattern == name
+}
+
+// varEventName is the variable a "var" event's payload names.
+func varEventName(payload any) string {
+	if m, ok := payload.(map[string]any); ok {
+		n, _ := m["name"].(string)
+		return n
+	}
+	return ""
 }

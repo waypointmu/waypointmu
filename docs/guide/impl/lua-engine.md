@@ -30,7 +30,7 @@ whose line or input is being handled).
 |---|---|
 | `wpmu.send(text[, world])`, `wpmu.echo(text-or-spans[, world])`, `wpmu.notify`, `wpmu.world()` | `Host.Send`, `Host.Echo`, `Host.Notify`, `Host.WorldName` |
 | `wpmu.trigger{match, regex, fn, gag, fg, bg, hilite, priority, world, ...}`, `wpmu.alias{...}` | rules in the Runtime (`rules.go`), run by `OnLine` / `OnInput` |
-| `wpmu.on(event, fn[, priority])` | events `line prompt connect disconnect gmcp input timer gametype` and `speech.*` |
+| `wpmu.on(event, fn[, priority])` | events `line prompt connect disconnect gmcp input timer gametype var` and `speech.*`. `wpmu.on("var", [pattern,] fn)` hears a TinyFugue variable change as `{name, value, old}` (a boolean, number or string; `pattern` is a name or a prefix ending in `*`); your own scripts only, not packages |
 | `wpmu.timer{every, count, fn}`, `wpmu.after(s, fn)`, `wpmu.sleep(ms)` | `Host.Schedule`; minimum interval 50 ms (`MinTimerInterval`), at most 512 live timers (`MaxTimers`) |
 | `wpmu.var.get/set` | the Runtime's JSON-compatible variable store; survives `Reload`; `Options.OnVar` is called on every change so the client can persist it |
 | `wpmu.tf(code)` | `Host.RunTF`; refused for confined or standard-package callers |

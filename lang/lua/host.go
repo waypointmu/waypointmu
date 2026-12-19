@@ -140,6 +140,10 @@ type Options struct {
 	// OnVar, if set, is called after a variable is set or deleted (value nil), by a script or from Go.
 	// It runs on the engine loop, inside the call that changed the variable.
 	OnVar func(name string, value any)
+	// OnVarListen, if set, is called when a script first asks to hear variable changes with
+	// wpmu.on("var", ...), so the engine can start feeding them (and not before: following every
+	// variable has a cost).
+	OnVarListen func()
 	// Front is the front end the scripts run under, wpmu.front: "gui" (the WaypointMU Client) or
 	// "tui" (wpmu); "" leaves wpmu.front nil.
 	Front string

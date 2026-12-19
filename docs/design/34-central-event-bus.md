@@ -66,6 +66,12 @@ something is to subscribe to it and, where allowed, to set it.
 5. Visibility: an item is `public` (any package may read it), `granted` (a package needs a capability) or `private`
    (engine only). Passwords and keys are never items a package can see.
 6. Event order per topic is the order of change.
+7. Nothing existing changes meaning. TinyFugue scripts keep working as written: the new TinyFugue pieces are optional
+   events or switches a client turns on, and typing exists only at the bus, never in the interpreter.
+8. A default interpreter imports the process environment as TinyFugue variables (tokens and paths included). The engine
+   does not (`WithoutEnvironment`, `engine.go`), and the engine's feed to Lua also drops any name the interpreter
+   marks `IsEnvVar`, so a client that does import it stays safe. Such names are `private`: a trusted shell may see them,
+   a script or package never.
 
 ## Stages
 
@@ -88,3 +94,15 @@ something is to subscribe to it and, where allowed, to set it.
   properties of the current world), so this needs a function or command, not a new `%{...}` form.
 * The capability name for package access, and whether reading public items needs a prompt at all.
 * Whether the TUI and web clients take the same channel as the desktop window or keep their own.
+
+## Status (2026-12-19)
+
+| Stage | State |
+|---|---|
+| 1 Variable bus | Built: `app/engine/vardata.go`, `varvalue.go`. Global and world items, typed values, topic watches, declared kinds, no event for an unchanged value. |
+| TinyFugue side | Built in `gtfparser` (see its CORE-CHANGES.md): the optional `VARCHANGE` hook (`/def -h"VARCHANGE hp*"`), `WatchAllVars`, `SpecialVarInfo`. The engine enables the event and types special variables from the interpreter. |
+| 2 Shell channel | Not built. The six-variable `tfvar` list in `tfvars.go` is unchanged. |
+| 3 Preferences binding | Not built (needs 2). |
+| 4 Lua and JavaScript | Lua scripts: built. `wpmu.on("var", [pattern,] fn)` (`lang/lua`, `app/engine/luavars.go`) delivers `{name, value, old}` for a TinyFugue variable change to the player's own scripts only; the feed starts when a script first asks. Not built: packages (they need a permission in the standard), JavaScript (no player-script API and no variable store), and Lua's own `wpmu.var` store, which has an unused `OnVar` hook and is not yet on the bus. |
+| World variables in TinyFugue (`/set -w`) | Not built. A change to `gtfparser`; the bus side (`world.<id>.var.<name>`) exists. |
+| 5, 6 World and relay events, notifications | Not built. |

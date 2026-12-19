@@ -205,6 +205,19 @@ func (r *Runtime) FireEventFor(world, name string, payload any, live bool) {
 	if live {
 		r.extEvent(world, name, payload)
 	}
+	r.fireRules(world, name, payload, live)
+}
+
+// FireVar delivers a variable change to the "var" handlers of the player's own scripts. Unlike
+// FireEventFor it does not pass the event to extensions: a value must go only to a handler that asked
+// for variables.
+func (r *Runtime) FireVar(world string, payload map[string]any) {
+	if !r.closed {
+		r.fireRules(world, "var", payload, true)
+	}
+}
+
+func (r *Runtime) fireRules(world, name string, payload any, live bool) {
 	rules := r.snapshot(func(ru *rule) bool { return ru.kind == kEvent && ru.event == name })
 	if len(rules) == 0 {
 		return
@@ -212,6 +225,9 @@ func (r *Runtime) FireEventFor(world, name string, payload any, live bool) {
 	arg := toLua(r.L, payload)
 	for _, ru := range rules {
 		if ru.removed || (ru.world != "" && !r.worldMatches(ru.world, world)) {
+			continue
+		}
+		if name == "var" && ru.varPat != "" && !varMatch(ru.varPat, varEventName(payload)) {
 			continue
 		}
 		_, _ = r.call(r.opts.Limits.Handler, ru.owner, world, live, ru.fn, 0, arg)
