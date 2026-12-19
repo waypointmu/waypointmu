@@ -64,6 +64,9 @@ func Bits(e telnet.EnvInfo) int {
 	if e.TLS {
 		b |= SSL
 	}
+	if e.ScreenReader {
+		b |= Screen // MTTS: the player uses a screen reader
+	}
 	return b
 }
 

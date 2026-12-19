@@ -36,3 +36,20 @@ func TestNewEnvironMNES(t *testing.T) {
 	}
 	srv.Expect(nettest.SB(telnet.OptNewEnv, want...))
 }
+
+// A screen reader turned on while connected: the game that negotiated NEW-ENVIRON is told the new MTTS (an INFO,
+// RFC 1572), and the next MTTS answer carries bit 64. Turning it on again changes nothing.
+func TestScreenReaderInfoAndAnswer(t *testing.T) {
+	c, srv, _ := newConn(t)
+	srv.Send(nettest.IAC(telnet.DO, telnet.OptNewEnv))
+	srv.Expect(nettest.IAC(telnet.WILL, telnet.OptNewEnv))
+	if !c.SetScreenReader(true) {
+		t.Fatal("SetScreenReader(true) reported no change")
+	}
+	srv.Expect(nettest.SB(telnet.OptNewEnv, append([]byte{2}, envVV("MTTS", "79")...)...)) // 15 + 64
+	if c.SetScreenReader(true) {
+		t.Error("setting the same value again reported a change")
+	}
+	srv.Send(nettest.SB(telnet.OptNewEnv, 1, 0, 'M', 'T', 'T', 'S'))
+	srv.Expect(nettest.SB(telnet.OptNewEnv, append([]byte{0}, envVV("MTTS", "79")...)...))
+}

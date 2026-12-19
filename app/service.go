@@ -294,6 +294,7 @@ func (s *Service) ApplySettings() {
 			modes[name] = engine.WorldModes{MudletPush: w.MudletPush, Commands: w.AddonCommands, UIPlace: w.UIPlace, UIPlaceAllow: w.UIPlaceAllow}
 		}
 	}
+	e.SetScreenReader(st.ToldScreenReader()) // the MTTS screen reader bit (Accessibility mode, or the player's own choice)
 	if err := e.SetScriptLimits(st.ScriptLimits, limits); err != nil {
 		slog.Warn("script limits", "err", err)
 	}

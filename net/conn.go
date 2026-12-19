@@ -310,6 +310,25 @@ func (c *Conn) Resize(cols, rows int) {
 	}
 }
 
+// SetScreenReader records whether the player uses a screen reader (MTTS bit 64): new TTYPE and NEW-ENVIRON
+// answers carry it, and a game that negotiated NEW-ENVIRON is told of the change (INFO). It reports whether
+// the value changed.
+func (c *Conn) SetScreenReader(on bool) bool {
+	changed := false
+	c.env.Do(func(e *telnet.EnvInfo) { changed = e.ScreenReader != on; e.ScreenReader = on })
+	if !changed || c.raw {
+		return changed
+	}
+	if h := c.m.HandlerByName("new-environ"); h != nil {
+		if r, ok := h.(interface {
+			EnvChanged(*telnet.Session, ...string)
+		}); ok {
+			r.EnvChanged(c.m.Session(), "MTTS")
+		}
+	}
+	return changed
+}
+
 // HasProto reports whether the named protocol handler ("gmcp", "msdp") is available for sending,
 // so a caller that queues SendProto on a writer can still answer "not available" at once.
 func (c *Conn) HasProto(proto string) bool {

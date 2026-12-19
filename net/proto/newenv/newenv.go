@@ -124,6 +124,29 @@ func Answer(e telnet.EnvInfo, sendBody []byte) []byte {
 	return out
 }
 
+// info is the unsolicited INFO command (RFC 1572): the client says a variable changed.
+const info = 2
+
+// EnvChanged tells the game the named variables changed (an INFO), when NEW-ENVIRON is on: the MTTS
+// bits after the player turns a screen reader on or off. Games that never ask again keep the old value;
+// TTYPE has no way to say it, so the next connection carries it.
+func (*H) EnvChanged(s *telnet.Session, names ...string) {
+	if !s.Enabled(telnet.OptNewEnv, telnet.Us) {
+		return
+	}
+	vals := Values(s.Env().Snapshot())
+	out := []byte{info}
+	for _, n := range names {
+		if v := vals[n]; v != "" {
+			out = put(append(out, varT), n)
+			out = put(append(out, value), v)
+		}
+	}
+	if len(out) > 1 {
+		s.Subneg(telnet.OptNewEnv, out)
+	}
+}
+
 func (*H) OnSubneg(s *telnet.Session, data []byte) bool {
 	if len(data) < 1 || data[0] != send || !s.Enabled(telnet.OptNewEnv, telnet.Us) {
 		return true

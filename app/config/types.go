@@ -192,10 +192,12 @@ type Settings struct {
 	Notifications   bool    `json:"notifications"`
 	IconBadge       bool    `json:"iconBadge"`    // show the unread count on the taskbar button / Dock icon
 	TaskbarFlash    bool    `json:"taskbarFlash"` // light the taskbar button (Dock icon on a Mac) when there is new activity while the window is in the background
-	ScreenReader    bool    `json:"screenReader"`
-	PauseOnScroll   bool    `json:"pauseOnScroll"`
-	DefaultEncoding string  `json:"defaultEncoding"`
-	Truecolor       bool    `json:"truecolor"`
+	ScreenReader    bool    `json:"screenReader"` // Accessibility mode is on (the client mirrors it here; it replaced Screen-reader mode)
+	// TellScreenReader: tell games (MTTS) the player uses a screen reader: "auto" follows ScreenReader (the default), "always", "never".
+	TellScreenReader string `json:"tellScreenReader"`
+	PauseOnScroll    bool   `json:"pauseOnScroll"`
+	DefaultEncoding  string `json:"defaultEncoding"`
+	Truecolor        bool   `json:"truecolor"`
 
 	// Command window / editor / history (see docs/APP.md "Command window").
 	InputHeight  int `json:"inputHeight"`  // px of the single-line input area; 0 = automatic (1 line, grows to 8)
@@ -335,9 +337,26 @@ func (s *Settings) migrate() {
 		}
 		s.BrandTheme = true
 	}
+	switch s.TellScreenReader {
+	case "auto", "always", "never":
+	default:
+		s.TellScreenReader = "auto"
+	}
 	if !s.EmojiTypeDefaulted { // once: it was off by default before
 		s.EmojiType, s.EmojiTypeDefaulted = true, true
 	}
+}
+
+// ToldScreenReader is what games are told (MTTS "screen reader" bit): "always" and "never" are as they say,
+// "auto" (and anything else) follows Accessibility mode, which the client mirrors into ScreenReader.
+func (s Settings) ToldScreenReader() bool {
+	switch s.TellScreenReader {
+	case "always":
+		return true
+	case "never":
+		return false
+	}
+	return s.ScreenReader
 }
 
 // DialogSize is a dialog's size in CSS pixels.
@@ -386,8 +405,9 @@ func DefaultSettings() Settings {
 		// readable on the dark theme
 		BoldAsBright: true, MinContrast: 3,
 		EditorHeight: DefaultEditorH, SoftcodeJoin: true, StripBlankLines: true, HistoryMax: DefaultHistoryMax, WarnUnbalanced: true, AutoReconnectSquatters: true, TFHideQueries: true, LocalEcho: false,
-		SoundVolume:  70,
-		ScriptErrors: "output", ScriptStackTraces: true,
+		TellScreenReader: "auto",
+		SoundVolume:      70,
+		ScriptErrors:     "output", ScriptStackTraces: true,
 		Emoji: true, EmojiType: true, SpeechRoute: "input", SpeechKey: "F8",
 	}
 }

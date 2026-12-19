@@ -4,6 +4,7 @@
 package ttype
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
@@ -31,5 +32,28 @@ func TestRepliesOrder(t *testing.T) {
 	}
 	if r := Replies(telnet.EnvInfo{}); r[1] != "ANSI" {
 		t.Errorf("no terminal name should fall back to ANSI, got %q", r[1])
+	}
+}
+
+// MTTS bit 64: the player uses a screen reader. Set only when the client says so, and it appears in the
+// "MTTS <bits>" answer of the TTYPE cycle.
+func TestScreenReaderBit(t *testing.T) {
+	base := telnet.EnvInfo{TermName: "xterm-256color", UTF8: true, Color256: true}
+	if Bits(base)&Screen != 0 {
+		t.Fatalf("screen reader bit set without a screen reader: %d", Bits(base))
+	}
+	on := base
+	on.ScreenReader = true
+	if Bits(on)&Screen == 0 {
+		t.Fatalf("screen reader bit missing: %d", Bits(on))
+	}
+	if Bits(on)&^Screen != Bits(base) {
+		t.Errorf("the screen reader bit changed other bits: %d vs %d", Bits(on), Bits(base))
+	}
+	if got, want := Replies(on)[2], "MTTS "+strconv.Itoa(Bits(base)|Screen); got != want {
+		t.Errorf("cycle answer %q, want %q", got, want)
+	}
+	if got := Replies(base)[2]; strings.Contains(got, strconv.Itoa(Bits(base)|Screen)) && Bits(base)&Screen == 0 {
+		t.Errorf("cycle answer %q claims a screen reader", got)
 	}
 }

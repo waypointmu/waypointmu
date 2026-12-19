@@ -160,6 +160,7 @@ type Engine struct {
 
 	// loop-owned
 	sessions     map[string]*session
+	screenReader atomic.Bool                          // tell games a screen reader is used (MTTS bit 64): new connections, and live ones when it changes
 	pending      map[string]WorldSpec                 // world name -> what the window asked for (saved world, protocols, login)
 	saveEncoding func(worldID, encoding string) error // /charset -w (SetEncodingSaver)
 	devHTTP      map[string]bool                      // worlds whose downloads may use plain http (loopback only)

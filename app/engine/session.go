@@ -301,6 +301,7 @@ func (e *Engine) connEnv() *telnet.Env {
 		i.TermName = "xterm-256color"
 		i.Color256, i.TrueColor = true, true
 		i.ClientName, i.ClientVer = WireName, e.o.Version
+		i.ScreenReader = e.screenReader.Load()
 	})
 	return env
 }

@@ -175,7 +175,10 @@ type EnvInfo struct {
 	Color256      bool
 	TrueColor     bool
 	TLS           bool
-	Extra         map[string]string
+	// ScreenReader: the player uses a screen reader (MTTS bit 64). Set by the client from its Accessibility
+	// mode and its "tell games" setting; sent in the MTTS cycle and the MTTS variable.
+	ScreenReader bool
+	Extra        map[string]string
 }
 
 // Env is a shared, lock-protected EnvInfo.
