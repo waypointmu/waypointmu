@@ -109,6 +109,13 @@ func (e *Engine) capture(world string, cmds []string, o wsess.CaptureOptions, do
 	s.cap.Capture(cmds, o, done)
 }
 
+// Capture is the app's own quiet read in world (no permission prompt: the caller is the app itself, for
+// example the desktop client's gmpp tools). It is safe from any goroutine: the work is posted to the
+// loop, and done runs there once.
+func (e *Engine) Capture(world string, cmds []string, o wsess.CaptureOptions, done func([]wline.Line, error)) {
+	e.post(func() { e.capture(world, cmds, o, done) })
+}
+
 // Capture implements lua.CaptureHost: the owner needs session:capture (implicit for a world
 // package in its own world; the player's own scripts always may).
 func (h luaHost) Capture(world, owner string, cmds []string, o wsess.CaptureOptions, done func([]wline.Line, error)) {
