@@ -31,6 +31,9 @@ type WorldSpec struct {
 	DevHTTP bool
 	// Mxp and Pueblo are the world's own protocol settings (auto, on, off; "" = the TF variable).
 	Mxp, Pueblo string
+	// LocalEcho is the world's own choice of whether what is typed in it is shown in its output:
+	// "on" or "off"; "" follows %kecho (the Local echo preference, /kecho).
+	LocalEcho string
 	// LoginTemplate is how the character logs in: "" or TinyFugue's default ("connect {name}
 	// {password}") use TF's login hook; any other template is sent line by line with {name} and
 	// {password} substituted, LoginDelayMs apart.

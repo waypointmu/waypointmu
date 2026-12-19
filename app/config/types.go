@@ -223,6 +223,10 @@ type Settings struct {
 	// LocalEcho shows what you type in the output (off by default). A world can override it (World.LocalEcho); TinyFugue's %kecho (/kecho,
 	// /set kecho) changes it for every session, and wins over the settings once set. With a squatter the echo comes back from it.
 	LocalEcho bool `json:"localEcho"`
+	// WrapSize is the column at which the output wraps long lines: 0 (the default) wraps at the window's
+	// width. It is TinyFugue's %wrapsize, set from here at start and when the settings are saved; /wrap N
+	// and /set wrapsize change it for the session (a window-visible TF variable, engine/tfvars.go).
+	WrapSize int `json:"wrapSize"`
 
 	// Emoji: `:shortcode:` typing and the picker in UTF-8 worlds (on); EmojiType turns typed
 	// emoticons such as :) into emoji (off). A world can override both (waypointmu doc 18, A).
@@ -292,6 +296,7 @@ const (
 	MaxInputHeight     = 4000
 	DefaultEditorH     = 240
 	MaxSendLineDelayMs = 10000
+	MaxWrapSize        = 1000
 	MinHistoryMax      = 100
 	MaxHistoryMax      = 1000000
 	DefaultHistoryMax  = 20000
@@ -360,6 +365,7 @@ func (s *Settings) clampCommandWindow() {
 			delete(s.InputHeights, k)
 		}
 	}
+	s.WrapSize = clampInt(s.WrapSize, 0, MaxWrapSize)
 	s.SendLineDelayMs = clampInt(s.SendLineDelayMs, 0, MaxSendLineDelayMs)
 	s.HistoryMax = clampInt(s.HistoryMax, MinHistoryMax, MaxHistoryMax) // 0 is not allowed: it clamps to the minimum
 	s.SoundVolume = clampInt(s.SoundVolume, 0, 100)

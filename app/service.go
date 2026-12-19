@@ -6,6 +6,7 @@ package app
 import (
 	"fmt"
 	"log/slog"
+	"strconv"
 	"strings"
 
 	"github.com/waypointmu/waypointmu/app/config"
@@ -93,7 +94,7 @@ func (s *Service) Connect(t ConnectTarget) (engine.SessionInfo, error) {
 			return engine.SessionInfo{}, err
 		}
 		spec = engine.WorldSpec{ID: w.ID, Name: w.Name, Type: w.Type, Host: w.Host, Port: w.Port, TLS: w.TLS, DevHTTP: w.DevHTTP,
-			Mxp: w.Mxp, Pueblo: w.Pueblo, TLSVerify: w.TLSVerify, Background: t.Background, GameType: w.GameType, Charset: w.Encoding}
+			Mxp: w.Mxp, Pueblo: w.Pueblo, LocalEcho: w.LocalEcho, TLSVerify: w.TLSVerify, Background: t.Background, GameType: w.GameType, Charset: w.Encoding}
 		if w.Login != nil {
 			spec.Character = w.Login.CharName
 			spec.LoginTemplate, spec.LoginDelayMs = w.Login.Template, w.Login.DelayMs
@@ -305,6 +306,7 @@ func (s *Service) ApplySettings() {
 	_ = e.Do(func() { e.SetSpeechLanguage(st.SpeechLanguage) })
 	e.Exec("", "/set mxp="+auto(st.Mxp))
 	e.Exec("", "/set pueblo="+auto(st.Pueblo))
+	e.Exec("", "/set wrapsize="+strconv.Itoa(st.WrapSize)) // the wrap column the window uses; 0 = its width
 	e.SetScriptLanguages(engine.LangSettings{LuaOff: st.LuaOff, JSOff: st.JSOff}, langs)
 	e.SetScriptErrors(st.ScriptErrors, st.ScriptStackTraces)
 	e.SetGplusLayoutMode(st.GplusView)

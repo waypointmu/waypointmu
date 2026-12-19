@@ -125,6 +125,11 @@ type Options struct {
 
 // Engine is the running assembly.
 type Engine struct {
+	tfvars       map[string]string // the window's TinyFugue variables that have changed, and their values (tfvars.go)
+	tfkeysAt     time.Time         // when the bound keys were last compared (tfkeys.go)
+	tfkeysSig    string            // the bound keys the window was last told
+	tfkeysSent   bool
+	tfkeysArmed  bool
 	widgetWindow bool // the window keeps the widget arrangement, so /widget's placing is its job
 	// loop-owned: the arrangement.changed being raised is the player's own move, which the window has
 	playerArranging bool
@@ -349,6 +354,7 @@ func (e *Engine) nextSource() core.Source { return core.Source(e.srcNext.Add(1))
 // afterTask runs after every unit of work: /quit, the interpreter's timers.
 func (e *Engine) afterTask() {
 	e.in.PollVars() // TF's variable hooks (%wpmu_front stays read-only)
+	e.pollTFKeys()
 	e.pollEmojiType()
 	if e.boot != nil {
 		e.boot.Poll() // the decisions file, when wpmu changed it
@@ -414,12 +420,14 @@ func (e *Engine) loadLibrary() {
 	// %version, what /version prints and the library's /ver cuts the version out of ("version X."):
 	// the same form as wpmu's, so /ver answers in both clients
 	e.in.SetVar("version", VersionVar(e.o.Version))
-	e.in.Exec("/set wrap=off")
 	if e.o.LocalEcho {
 		e.in.Exec("/set kecho=on")
 	}
 	e.in.Exec("/set emojitype=" + onOff(e.o.EmojiType)) // a startup file's /set wins
 	e.emojiType = e.o.EmojiType
+	// the window wraps, pages and shows the status bar by these variables (tfvars.go); wrap keeps
+	// TinyFugue's default (on), so /nowrap and /wrap off are changes the window hears
+	e.watchTFVars()
 	// TF is the boot layer (boot.go): cairn-tf's stdlib.wpmu-gui.tf loads tf-lib, the saved worlds
 	// and the startup files; without it the same steps run in the fixed order
 	e.boot.Start(e.cairnDir())
@@ -533,7 +541,7 @@ func (e *Engine) hubSnapshot(head.Info) []head.Message {
 	for _, s := range e.order {
 		out = append(out, head.Message{Class: head.State, Session: s.id(), Key: "session", Payload: gui.Event{Name: "session", Data: s.info()}})
 	}
-	return out
+	return append(out, e.tfvarMessages()...)
 }
 
 // modelReply is the trees of every world as one snapshot, as a Reply (never coalesced or dropped).

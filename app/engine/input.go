@@ -86,8 +86,27 @@ func (e *Engine) typed(session, text string, byPlayer bool) {
 			return
 		}
 		e.in.Input().Set(text, len(text))
-		e.keyboard(mine(text, byPlayer), func() { e.in.SubmitInput() })
+		e.keyboard(mine(text, byPlayer), func() { e.withLocalEcho(session, func() { e.in.SubmitInput() }) })
 	})
+}
+
+// withLocalEcho runs f, which submits a typed line, with the session's own choice of whether the
+// line is echoed (the world's Local echo setting: on or off) in place of %kecho. A world that has
+// no choice of its own follows %kecho as before.
+func (e *Engine) withLocalEcho(session string, f func()) {
+	s := e.sessions[session]
+	if s == nil || (s.localEcho != "on" && s.localEcho != "off") {
+		f()
+		return
+	}
+	old := e.in.Var("kecho")
+	on := "0" // the interpreter reads the variable as a number: 1 is on, 0 is off
+	if s.localEcho == "on" {
+		on = "1"
+	}
+	e.in.SetVar("kecho", on)
+	defer e.in.SetVar("kecho", old)
+	f()
 }
 
 // mine is text when the player entered it, else "": no one's.

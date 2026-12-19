@@ -63,6 +63,7 @@ type session struct {
 
 	// what the window's world (or quick connect) asked for, kept across reconnects
 	mxpOwn, puebloOwn string // auto | on | off; "" = the TF variable
+	localEcho         string // this world's own echo of what is typed: on | off; "" = %kecho
 	login             string // a login template ("" = TinyFugue's login hook)
 	loginDelay        time.Duration
 	gameTypeOwn       string // the world's game type ("" = detect)
@@ -190,6 +191,7 @@ func (e *Engine) connect(w gtfparser.WorldInfo, o gtfparser.ConnectOptions) erro
 	if old != nil {
 		s.out, s.worldID = old.out, old.worldID
 		s.mxpOwn, s.puebloOwn, s.login, s.loginDelay = old.mxpOwn, old.puebloOwn, old.login, old.loginDelay
+		s.localEcho = old.localEcho
 		s.gameTypeOwn = old.gameTypeOwn
 		for i, x := range e.order {
 			if x == old {
@@ -204,7 +206,7 @@ func (e *Engine) connect(w gtfparser.WorldInfo, o gtfparser.ConnectOptions) erro
 		e.order = append(e.order, s)
 	}
 	if p, ok := e.pending[w.Name]; ok {
-		s.worldID, s.mxpOwn, s.puebloOwn = p.ID, p.Mxp, p.Pueblo
+		s.worldID, s.mxpOwn, s.puebloOwn, s.localEcho = p.ID, p.Mxp, p.Pueblo, p.LocalEcho
 		s.login, s.loginDelay = loginTemplate(p.LoginTemplate), time.Duration(p.LoginDelayMs)*time.Millisecond
 		s.gameTypeOwn = p.GameType
 		delete(e.pending, w.Name)
@@ -947,7 +949,14 @@ func (e *Engine) Suspend() bool { return false }
 // DoKey implements tf.Terminal.
 func (e *Engine) DoKey(op string) {
 	if op == "CLEAR" {
-		e.emitOnce(e.ForegroundWorld(), "reset", map[string]any{"session": e.ForegroundWorld()})
+		// /clear and /dokey clear: the window shows nothing from before; the lines stay in the history
+		fg := e.ForegroundWorld()
+		if s := e.sessions[fg]; s != nil {
+			s.out.clear()
+		} else if fg == "" {
+			e.console.clear()
+		}
+		e.emitOnce(fg, "reset", map[string]any{"session": fg})
 	}
 }
 
