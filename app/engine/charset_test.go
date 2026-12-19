@@ -166,7 +166,11 @@ func TestDefaultWorldNegotiatesUTF8(t *testing.T) {
 	if info := sessionInfo(t, e, "cs"); info.Charset != "UTF-8" || !info.UTF8 || info.CharsetSource != "negotiated" {
 		t.Fatalf("info %+v", info)
 	}
-	eventually(t, r, "said once", func() bool { return r.has("charset: UTF-8 (negotiated") })
+	// routine: no line about it (/charset shows it)
+	time.Sleep(200 * time.Millisecond)
+	if r.has("charset: UTF-8") {
+		t.Fatal("a routine negotiated charset was announced")
+	}
 }
 
 // A Latin-1 world whose game offers only UTF-8 gets UTF-8, and is told why.
@@ -193,9 +197,8 @@ func TestNoNegotiationDetectsFromText(t *testing.T) {
 	e, r, _ := connectCharset(t, g, "")
 	eventually(t, r, "decoded", func() bool { return r.has("café ready") })
 	eventuallyInfo(t, e, r, "detected", func(i SessionInfo) bool { return i.Charset == "WINDOWS-1252" && i.CharsetSource == "detected" })
-	eventually(t, r, "said once", func() bool { return r.has("charset: WINDOWS-1252 (detected from the text") })
-	if n := strings.Count(strings.Join(r.text, "\n"), "charset: WINDOWS-1252"); n != 1 {
-		t.Fatalf("said %d times", n)
+	if n := strings.Count(strings.Join(r.text, "\n"), "charset: WINDOWS-1252"); n != 0 {
+		t.Fatalf("a detected charset was announced %d times", n)
 	}
 }
 

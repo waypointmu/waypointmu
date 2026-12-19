@@ -983,8 +983,8 @@ func (s *session) offlineCharset() (name, source string) {
 	return "UTF-8", telnet.CharsetDefault
 }
 
-// charsetNotice says, once per change, which charset the connection uses and how that was found,
-// so a setting that says one thing and a game that makes it another is not a mystery.
+// charsetNotice says, once per change, when a game makes the connection use a different charset than
+// the world's setting, so a setting that says one thing and a game that says another is not a mystery.
 func (e *Engine) charsetNotice(s *session) {
 	if s.conn == nil {
 		return
@@ -995,19 +995,15 @@ func (e *Engine) charsetNotice(s *session) {
 	} else {
 		s.charNote = key
 	}
-	var msg string
-	switch src {
-	case telnet.CharsetNegotiated:
-		msg = "% charset: " + name + " (negotiated with the game)"
-		if !gnet.CharsetIsAuto(s.world.Charset) {
-			if cs, err := gnet.LookupCharset(s.world.Charset); err != nil || cs.Name() != name {
-				msg += ". The world is set to " + s.world.Charset + ", but the game did not offer it."
-			}
-		}
-	case telnet.CharsetDetected:
-		msg = "% charset: " + name + " (detected from the text; the game did not negotiate one)"
-	default:
+	// Only a surprise is worth a line: a world set to one charset whose game did not offer it. A
+	// negotiated or detected charset that matches the setting is routine (/charset shows it).
+	if src != telnet.CharsetNegotiated || gnet.CharsetIsAuto(s.world.Charset) {
 		return
 	}
+	cs, err := gnet.LookupCharset(s.world.Charset)
+	if err == nil && cs.Name() == name {
+		return
+	}
+	msg := "% charset: " + name + ". The world is set to " + s.world.Charset + ", but the game did not offer it."
 	e.echoTo(s, "", msg)
 }
