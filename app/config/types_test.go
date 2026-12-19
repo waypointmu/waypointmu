@@ -2,7 +2,6 @@ package config
 
 import "testing"
 
-
 // What games are told about a screen reader: "auto" follows Accessibility mode (mirrored in ScreenReader).
 func TestToldScreenReader(t *testing.T) {
 	for _, c := range []struct {
