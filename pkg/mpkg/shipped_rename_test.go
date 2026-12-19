@@ -112,3 +112,35 @@ func TestInstallShippedLeavesAWorldPackageOfTheOldID(t *testing.T) {
 		t.Fatalf("the world package was removed or changed: %+v %v", r, found)
 	}
 }
+
+// The Offline Code Editor was parted out of the object editor as a package of its own. That is a split,
+// not a rename: nothing replaces the object editor, so installing the new one must leave it in place
+// (and the other way round), and no start may retire either.
+func TestInstallShippedKeepsBothEditors(t *testing.T) {
+	m, _, _, repo := stdSetup(t)
+	const oe, off = "waypointmu/object-editor-client", "waypointmu/offline-editor-client"
+	if _, has := shippedRenames[off]; has {
+		t.Fatal("the offline editor is a split, it replaces no package")
+	}
+	m.o.Std.Shipped = []string{oe, off}
+	oman, ofiles := clientExt(oe, "1.2.0", "send")
+	fman, ffiles := clientExt(off, "1.0.0", "send")
+	oarch := repoArchive(t, repo, oman, ofiles)
+	farch := repoArchive(t, repo, fman, ffiles)
+	for i := 0; i < 3; i++ {
+		var said string
+		m.InstallShipped(oarch, func(msg string, err error) { said = msg })
+		m.InstallShipped(farch, func(msg string, err error) { said = msg })
+		for _, id := range []string{oe, off} {
+			if r, found := m.stdGet("", id); !found || !r.ClientWide {
+				t.Fatalf("start %d: %s is not installed client-wide: %+v %v", i+1, id, r, found)
+			}
+			if _, has := m.readShipped()[id]; !has {
+				t.Errorf("start %d: shipped.json does not name %s", i+1, id)
+			}
+		}
+		if i > 0 && said != "" {
+			t.Errorf("start %d said %q", i+1, said)
+		}
+	}
+}
