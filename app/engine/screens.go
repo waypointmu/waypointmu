@@ -30,6 +30,10 @@ import (
 const (
 	objeditCommand = "objedit"
 	objeditScreen  = "object-editor"
+	// The Offline Code Editor is a package of its own (waypointmu/offline-editor-client) since it was parted
+	// out of the object editor; /objedit --offline still reaches it, as it did before the split.
+	offlineScreen = "offline-code-editor"
+	offlineFlag   = "--offline"
 )
 
 // ScreenInfo is a screen a world offers, as the window lists it (frontend contract: ScreenInfo).
@@ -230,6 +234,11 @@ func (e *Engine) registerScreenCommand(name string) {
 	e.screens.commands[name] = true
 	e.in.RegisterCommand(name, func(_ *gtfparser.Interp, args string) gtfparser.Value {
 		w := e.scriptWorld()
+		if name == objeditCommand {
+			if rest, ok := offlineArg(args); ok {
+				return e.openOffline(w, rest)
+			}
+		}
 		if s := e.screenByCommand(w, name); s != nil {
 			openScreenFor(s, w, strings.TrimSpace(args))
 			return gtfparser.Int(1)
@@ -237,6 +246,34 @@ func (e *Engine) registerScreenCommand(name string) {
 		e.noScreen(w, name)
 		return gtfparser.Int(0)
 	})
+}
+
+// offlineArg says whether /objedit's arguments ask for the Offline Code Editor (--offline first), and gives
+// what follows the flag.
+func offlineArg(args string) (rest string, ok bool) {
+	a := strings.TrimSpace(args)
+	if a == offlineFlag {
+		return "", true
+	}
+	if strings.HasPrefix(a, offlineFlag) && (a[len(offlineFlag)] == ' ' || a[len(offlineFlag)] == '\t') {
+		return strings.TrimSpace(a[len(offlineFlag):]), true
+	}
+	return "", false
+}
+
+// openOffline opens the Offline Code Editor screen for /objedit --offline. It is found by its screen id
+// (it registers no command of its own), so nothing here names its package.
+func (e *Engine) openOffline(world, arg string) gtfparser.Value {
+	if s := e.screenFind(world, func(s *js.Screen) bool { return s.ID == offlineScreen }); s != nil {
+		openScreenFor(s, world, arg)
+		return gtfparser.Int(1)
+	}
+	if !e.o.Screens {
+		e.echo("% The Offline Code Editor cannot be shown here: " + errScreenIsolation.Error() + ".")
+	} else {
+		e.echo("% The Offline Code Editor is not installed or not switched on: /package install waypointmu/offline-editor-client, or /package -e waypointmu/offline-editor-client.")
+	}
+	return gtfparser.Int(0)
 }
 
 // noScreen answers a screen command in a world where no package offers it.

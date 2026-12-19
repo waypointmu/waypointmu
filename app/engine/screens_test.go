@@ -459,3 +459,57 @@ func TestMudletRepoOpensItsWindowWithNoWorld(t *testing.T) {
 		t.Fatalf("it refused: %s", s.r.dump())
 	}
 }
+
+// /objedit --offline opens the Offline Code Editor screen (a package of its own, no command of its own);
+// a plain /objedit still opens the object editor, and without the package it says how to get it.
+func TestObjeditOfflineOpensTheOfflineEditor(t *testing.T) {
+	dir := t.TempDir()
+	main := `export function start() {
+  wpmu.screen.register({ id: "viewer", title: "Viewer", page: "page.html", command: "objedit", families: ["mush"],
+    open: (arg) => wpmu.screen.show("viewer").then(() => wpmu.screen.post("viewer", { t: "open", which: "editor", arg })),
+    message: (m) => wpmu.screen.post("viewer", { t: "echo", m }) });
+  wpmu.screen.register({ id: "offline-code-editor", title: "Offline Code Editor", page: "page.html", families: [],
+    open: (arg) => wpmu.screen.show("offline-code-editor").then(() => wpmu.screen.post("offline-code-editor", { t: "open", which: "offline", arg })),
+    message: (m) => wpmu.screen.post("offline-code-editor", { t: "echo", m }) });
+}`
+	for name, text := range map[string]string{"mudpackage.json": testScreenManifest, "main.js": main, "page.html": "<p>x</p>"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := newScreenEngine(t, true)
+	s.connect(screenGame(t))
+	s.link("mush", dir)
+	eventually(t, s.r, "both offers", func() bool { return len(s.e.Screens()) == 2 })
+	s.e.PlayerSend("mush", "/objedit --offline")
+	s.allow()
+	if o := s.answer("open", 0); o["which"] != "offline" {
+		t.Fatalf("open %v", o)
+	}
+	s.e.PlayerSend("mush", "/objedit #12")
+	eventually(t, s.r, "the object editor", func() bool {
+		for _, d := range s.posted() {
+			if d["t"] == "open" && d["which"] == "editor" && d["arg"] == "#12" {
+				return true
+			}
+		}
+		return false
+	})
+}
+
+func TestObjeditOfflineWithoutThePackage(t *testing.T) {
+	s := newScreenEngine(t, true)
+	s.connect(screenGame(t))
+	s.e.PlayerSend("mush", "/objedit --offline")
+	eventually(t, s.r, "not installed", func() bool { return strings.Contains(s.r.dump(), "Offline Code Editor is not installed") })
+	for in, want := range map[string]string{"--offline": "", " --offline  ": "", "--offline x y": "x y"} {
+		if got, ok := offlineArg(in); !ok || got != want {
+			t.Errorf("offlineArg(%q) = %q %v", in, got, ok)
+		}
+	}
+	for _, in := range []string{"", "#12", "--offlinex", "x --offline"} {
+		if _, ok := offlineArg(in); ok {
+			t.Errorf("offlineArg(%q) is an offline request", in)
+		}
+	}
+}
