@@ -114,6 +114,9 @@ type SessionInfo struct {
 	EndReason string `json:"endReason,omitempty"`
 	EndDetail string `json:"endDetail,omitempty"`
 	LastText  string `json:"lastText,omitempty"`
+	// Prompt is the game's current prompt: a window that loads after it arrived (a reload, a second window)
+	// is not sent the "prompt" event again, so it reads it here.
+	Prompt string `json:"prompt,omitempty"`
 	// Mudlet is set while the world runs Mudlet mode (its Lua has the Mudlet layer).
 	Mudlet bool `json:"mudlet,omitempty"`
 	// UTF8 and Charset are the connection's effective charset (negotiated, else the world's
@@ -143,7 +146,7 @@ func (s *session) info() SessionInfo {
 		ID: s.id(), Name: s.world.Name, Host: s.world.Host, Port: s.port(), TLS: s.world.SSL,
 		State: s.uiState(), StartedAt: s.started.UnixMilli(), FirstSeq: s.out.first(), LastSeq: s.out.seq,
 		Unread: s.unread, Attached: 1, RemoteEcho: s.remoteEcho, Via: "direct", WorldID: s.worldID,
-		EndReason: s.endReason, EndDetail: s.endDetail, LastText: s.lastText, Mudlet: s.e.isMudlet(s.id()),
+		EndReason: s.endReason, EndDetail: s.endDetail, LastText: s.lastText, Prompt: s.prompt, Mudlet: s.e.isMudlet(s.id()),
 		Listening: s.e.listening(s.id()),
 	}
 	in.Charset, in.CharsetSource = s.offlineCharset()
