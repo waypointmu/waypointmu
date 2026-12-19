@@ -223,7 +223,7 @@ type Settings struct {
 	// LocalEcho shows what you type in the output (off by default). A world can override it (World.LocalEcho); TinyFugue's %kecho (/kecho,
 	// /set kecho) changes it for every session, and wins over the settings once set. With a squatter the echo comes back from it.
 	LocalEcho bool `json:"localEcho"`
-	// WrapSize is the column at which the output wraps long lines: 0 (the default) wraps at the window's
+	// WrapSize is the column at which the output wraps long lines: 0 wraps at the window's
 	// width. It is TinyFugue's %wrapsize, set from here at start and when the settings are saved; /wrap N
 	// and /set wrapsize change it for the session (a window-visible TF variable, engine/tfvars.go).
 	WrapSize int `json:"wrapSize"`
@@ -297,9 +297,11 @@ const (
 	DefaultEditorH     = 240
 	MaxSendLineDelayMs = 10000
 	MaxWrapSize        = 1000
-	MinHistoryMax      = 100
-	MaxHistoryMax      = 1000000
-	DefaultHistoryMax  = 20000
+	// DefaultWrapSize is where output wraps unless the player says otherwise (TinyFugue's own habit: 80 columns).
+	DefaultWrapSize   = 80
+	MinHistoryMax     = 100
+	MaxHistoryMax     = 1000000
+	DefaultHistoryMax = 20000
 )
 
 func clampInt(v, lo, hi int) int {
@@ -379,7 +381,7 @@ func DefaultSettings() Settings {
 	return Settings{
 		Theme: DefaultTheme, FontFamily: "DejaVu Sans Mono, Menlo, Consolas, monospace", FontSize: 14,
 		ScrollbackLines: 20000, TaskbarFlash: true, IconBadge: true, Linkify: true, PauseOnScroll: true,
-		DefaultEncoding: "auto", Truecolor: true,
+		DefaultEncoding: "auto", Truecolor: true, WrapSize: DefaultWrapSize,
 		// bold text in bright colours and a minimum contrast keep a game's bold black (and dark blue)
 		// readable on the dark theme
 		BoldAsBright: true, MinContrast: 3,
