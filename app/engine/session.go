@@ -471,7 +471,8 @@ func (s *session) feed(txt string) {
 		}
 		ln := strings.TrimRight(s.pend[:i], "\r")
 		s.pend = s.pend[i+1:]
-		s.setPrompt("")
+		// a prompt stays until the player answers it or the game sends another, as in TinyFugue: a game that
+		// prints a message while a program waits does not repeat the prompt after it
 		s.e.showDecoded(s, s.e.decodeLines(s, ln))
 	}
 	if s.holdT != nil {
@@ -656,6 +657,7 @@ func (s *session) sendLine(text string) error {
 		return err
 	}
 	s.e.gameTypeSent(s, text)
+	s.setPrompt("") // answered
 	return nil
 }
 
