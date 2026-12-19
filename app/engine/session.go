@@ -39,9 +39,11 @@ type session struct {
 	dec      *line.Decoder
 	out      *ring
 	pend     string         // partial line (no newline yet)
-	charset  string         // the charset a script chose (wpmu.session, setServerEncoding): kept for the next connection
+	charset  string         // the charset chosen for this connection (/charset, wpmu.session setServerEncoding); a reconnect starts from the world's setting again
+	charNote string         // the charset line last said in the session ("UTF-8|negotiated"), so each change is said once
 	loop     *gnet.Loopback // what scripts feed while the world is not connected (sessionhost.go)
 	pendT    *time.Timer
+	holdT    *time.Timer // shows the line the decoder carried over (mxp.go) when nothing more comes
 	prompt   string
 	addr     string
 	numquiet int
@@ -117,6 +119,10 @@ type SessionInfo struct {
 	// encoding): the input bar offers emoji only in a UTF-8 world (waypointmu doc 18, A1).
 	UTF8    bool   `json:"utf8"`
 	Charset string `json:"charset"`
+	// CharsetSource is how Charset was found: "negotiated" (TELNET CHARSET), "detected" (from the
+	// bytes the game sent), "override" (the world's encoding setting), "chosen" (/charset for
+	// this connection) or "default" (UTF-8, nothing found out yet).
+	CharsetSource string `json:"charsetSource"`
 	// Listening is set while this session holds the microphone (speech.go).
 	Listening bool `json:"listening,omitempty"`
 	// The game type (gametype.go): the world's or the player's choice, else what detection found.
@@ -137,10 +143,12 @@ func (s *session) info() SessionInfo {
 		State: s.uiState(), StartedAt: s.started.UnixMilli(), FirstSeq: s.out.first(), LastSeq: s.out.seq,
 		Unread: s.unread, Attached: 1, RemoteEcho: s.remoteEcho, Via: "direct", WorldID: s.worldID,
 		EndReason: s.endReason, EndDetail: s.endDetail, LastText: s.lastText, Mudlet: s.e.isMudlet(s.id()),
-		UTF8: gnet.CharsetIsUTF8(s.world.Charset), Charset: charsetName(s.world.Charset), Listening: s.e.listening(s.id()),
+		Listening: s.e.listening(s.id()),
 	}
+	in.Charset, in.CharsetSource = s.offlineCharset()
+	in.UTF8 = in.Charset == "UTF-8"
 	if s.conn != nil {
-		in.UTF8, in.Charset = s.conn.UTF8(), s.conn.Charset()
+		in.UTF8, in.Charset, in.CharsetSource = s.conn.UTF8(), s.conn.Charset(), s.conn.CharsetSource()
 	}
 	if s.gt != nil {
 		g := s.gt.Result()
@@ -169,6 +177,7 @@ const sendQueueCap = 4096
 // connect starts a connection to w (tf's opensock); progress arrives on the loop. A dead session
 // of the same world is reused with its screen.
 func (e *Engine) connect(w gtfparser.WorldInfo, o gtfparser.ConnectOptions) error {
+	w.Charset = encodingSetting(w.Charset)
 	old := e.sessions[w.Name]
 	if old != nil && !old.dead() {
 		return fmt.Errorf("socket to %s already exists", w.Name)
@@ -180,7 +189,6 @@ func (e *Engine) connect(w gtfparser.WorldInfo, o gtfparser.ConnectOptions) erro
 		cols: e.caps.Cols, rows: e.caps.Rows}
 	if old != nil {
 		s.out, s.worldID = old.out, old.worldID
-		s.charset = old.charset
 		s.mxpOwn, s.puebloOwn, s.login, s.loginDelay = old.mxpOwn, old.puebloOwn, old.login, old.loginDelay
 		s.gameTypeOwn = old.gameTypeOwn
 		for i, x := range e.order {
@@ -253,7 +261,12 @@ func (e *Engine) dial(s *session, w gtfparser.WorldInfo) {
 		},
 	}
 	env := e.connEnv()
-	gnet.ApplyCharset(env, w.Charset) // the world's encoding, until the game negotiates a charset
+	// the world's encoding setting (auto, or the player's override), until the game negotiates a
+	// charset or its bytes show one; then a charset chosen for this connection on top of it
+	gnet.ApplyCharset(env, w.Charset)
+	if s.charset != "" {
+		_ = gnet.SetEnvCharset(env, s.charset)
+	}
 	tr.Without = e.mxpWithout(s)
 	tr.Tap = e.devtoolsTap(s.id())
 	if w.SSL {
@@ -297,9 +310,6 @@ func (e *Engine) connected(s *session, conn *gnet.Conn, err error) {
 	}
 	w := s.world
 	s.conn = conn
-	if s.charset != "" {
-		_ = conn.SetCharset(s.charset)
-	}
 	e.devtoolsConnected(s)
 	e.diagConnected(s)
 	s.w = wsess.NewWriter(sendQueueCap, nil)
@@ -440,7 +450,8 @@ func (e *Engine) onMessage(s *session, m gnet.Message) {
 		})
 	case "mssp":
 		e.gameTypeMessage(s, m.Proto, m.Name, m.Raw, m.Value)
-	case "charset": // the game chose a charset: the input bar's emoji follow it
+	case "charset": // negotiated or detected: the input bar's emoji follow it
+		e.charsetNotice(s)
 		e.publish(s)
 	}
 }
@@ -456,9 +467,17 @@ func (s *session) feed(txt string) {
 		ln := strings.TrimRight(s.pend[:i], "\r")
 		s.pend = s.pend[i+1:]
 		s.setPrompt("")
-		for _, spans := range s.e.decodeLines(s, ln) {
-			s.e.processLine(s, spans)
-		}
+		s.e.showDecoded(s, s.e.decodeLines(s, ln))
+	}
+	if s.holdT != nil {
+		s.holdT.Stop()
+		s.holdT = nil
+	}
+	if s.pend == "" && s.dec.Pending() {
+		e := s.e
+		s.holdT = time.AfterFunc(e.in.PromptWait(), func() { // a line Pueblo's purehtml carried over
+			e.post(func() { e.holdFlush(s) })
+		})
 	}
 	if s.pendT != nil {
 		s.pendT.Stop()
@@ -491,20 +510,31 @@ func (s *session) setPrompt(text string) {
 	}
 }
 
-// promptEnd turns the partial line into a prompt (GA/EOR/timeout).
+// promptEnd turns the partial line into a prompt (GA/EOR/timeout). Text the decoder carried over
+// from earlier lines (Pueblo's purehtml mode) is part of the prompt, and is one with no partial
+// line after it.
 func (s *session) promptEnd() {
-	if s.pend == "" {
+	if s.holdT != nil {
+		s.holdT.Stop()
+		s.holdT = nil
+	}
+	var d decoded
+	switch {
+	case s.pend != "":
+		raw := strings.TrimRight(s.pend, "\r")
+		s.pend = ""
+		active := s.dec.MXP() || s.dec.Pueblo()
+		d = s.e.decodeResult(s, s.dec.DecodePrompt(raw), active)
+	case s.dec.Pending():
+		d = s.e.decodeResult(s, s.dec.Flush(), true)
+	default:
 		return
 	}
-	raw := strings.TrimRight(s.pend, "\r")
-	s.pend = ""
-	ls := s.e.decodeLines(s, raw)
-	if len(ls) != 1 { // markup that broke or swallowed the prompt: show it as lines
-		for _, spans := range ls {
-			s.e.processLine(s, spans)
-		}
+	if len(d.lines) != 1 || len(d.clears) > 0 { // markup that broke, cleared or swallowed the prompt: show it as lines
+		s.e.showDecoded(s, d)
 		return
 	}
+	ls := d.lines
 	plain := spansText(ls[0])
 	s.e.withWorld(s, func() {
 		if r := s.e.in.FireHookArgs("PROMPT", plain); r.Count == 0 {
@@ -515,13 +545,16 @@ func (s *session) promptEnd() {
 
 // flushPartial shows any partial line (at disconnect).
 func (s *session) flushPartial() {
+	if s.holdT != nil {
+		s.holdT.Stop()
+		s.holdT = nil
+	}
 	if s.pend != "" {
 		ln := s.pend
 		s.pend = ""
-		for _, spans := range s.e.decodeLines(s, ln) {
-			s.e.processLine(s, spans)
-		}
+		s.e.showDecoded(s, s.e.decodeLines(s, ln))
 	}
+	s.e.holdFlush(s)
 	s.prompt = ""
 }
 
@@ -921,9 +954,51 @@ func (e *Engine) DoKey(op string) {
 var _ = head.Entry
 
 // charsetName is a world's encoding as the window shows it ("UTF-8" for the default).
-func charsetName(name string) string {
-	if gnet.CharsetIsUTF8(name) {
-		return "UTF-8"
+// offlineCharset is the charset a session starts with, and where that came from: the one chosen for
+// the connection, else the world's override, else automatic (UTF-8 until something is found out).
+func (s *session) offlineCharset() (name, source string) {
+	if strings.EqualFold(s.charset, gnet.CharsetAuto) {
+		return "UTF-8", telnet.CharsetDefault
 	}
-	return name
+	if s.charset != "" {
+		if cs, err := gnet.LookupCharset(s.charset); err == nil {
+			return cs.Name(), telnet.CharsetChosen
+		}
+	}
+	if !gnet.CharsetIsAuto(s.world.Charset) {
+		if cs, err := gnet.LookupCharset(s.world.Charset); err == nil {
+			return cs.Name(), telnet.CharsetOverride
+		}
+		return "ISO-8859-1", telnet.CharsetOverride // a name we do not know is read as Latin-1 (ApplyCharset)
+	}
+	return "UTF-8", telnet.CharsetDefault
+}
+
+// charsetNotice says, once per change, which charset the connection uses and how that was found,
+// so a setting that says one thing and a game that makes it another is not a mystery.
+func (e *Engine) charsetNotice(s *session) {
+	if s.conn == nil {
+		return
+	}
+	name, src := s.conn.Charset(), s.conn.CharsetSource()
+	if key := name + "|" + src; key == s.charNote {
+		return
+	} else {
+		s.charNote = key
+	}
+	var msg string
+	switch src {
+	case telnet.CharsetNegotiated:
+		msg = "% charset: " + name + " (negotiated with the game)"
+		if !gnet.CharsetIsAuto(s.world.Charset) {
+			if cs, err := gnet.LookupCharset(s.world.Charset); err != nil || cs.Name() != name {
+				msg += ". The world is set to " + s.world.Charset + ", but the game did not offer it."
+			}
+		}
+	case telnet.CharsetDetected:
+		msg = "% charset: " + name + " (detected from the text; the game did not negotiate one)"
+	default:
+		return
+	}
+	e.echoTo(s, "", msg)
 }

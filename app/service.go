@@ -12,6 +12,7 @@ import (
 	"github.com/waypointmu/waypointmu/app/engine"
 	"github.com/waypointmu/waypointmu/core"
 	"github.com/waypointmu/waypointmu/front/gui"
+	"github.com/waypointmu/waypointmu/media/picture"
 )
 
 // Secrets keeps game passwords: the OS keychain on a desktop, the Keychain or Keystore on a phone.
@@ -32,10 +33,23 @@ type Service struct {
 	eng *engine.Engine
 	cfg *config.Store
 	sec Secrets
+	// pics is the picture fetcher; nil = the process-wide one for the engine's data folder
+	pics *picture.Fetcher
 }
 
 // NewService is a Service over an engine and a store the caller built.
 func NewService(e *engine.Engine, cfg *config.Store, sec Secrets) *Service {
+	if e != nil && cfg != nil {
+		e.SetEncodingSaver(func(id, enc string) error { // /charset -w
+			w, err := cfg.World(id)
+			if err != nil {
+				return err
+			}
+			w.Encoding = enc
+			_, err = cfg.SaveWorld(w)
+			return err
+		})
+	}
 	return &Service{eng: e, cfg: cfg, sec: sec}
 }
 
@@ -72,14 +86,14 @@ func (s *Service) Sessions() []engine.SessionInfo {
 // Connect opens a connection from this device: a saved world with its login, or an address.
 func (s *Service) Connect(t ConnectTarget) (engine.SessionInfo, error) {
 	spec := engine.WorldSpec{Host: t.Host, Port: t.Port, TLS: t.TLS, Name: t.Name, Character: t.Character, Password: t.Password,
-		Background: t.Background}
+		Background: t.Background, Charset: s.cfg.Settings().DefaultEncoding}
 	if t.WorldID != "" {
 		w, err := s.cfg.World(t.WorldID)
 		if err != nil {
 			return engine.SessionInfo{}, err
 		}
 		spec = engine.WorldSpec{ID: w.ID, Name: w.Name, Type: w.Type, Host: w.Host, Port: w.Port, TLS: w.TLS, DevHTTP: w.DevHTTP,
-			Mxp: w.Mxp, Pueblo: w.Pueblo, TLSVerify: w.TLSVerify, Background: t.Background, GameType: w.GameType}
+			Mxp: w.Mxp, Pueblo: w.Pueblo, TLSVerify: w.TLSVerify, Background: t.Background, GameType: w.GameType, Charset: w.Encoding}
 		if w.Login != nil {
 			spec.Character = w.Login.CharName
 			spec.LoginTemplate, spec.LoginDelayMs = w.Login.Template, w.Login.DelayMs

@@ -34,7 +34,7 @@ type World struct {
 	Port      int    `json:"port"`
 	TLS       bool   `json:"tls"`
 	TLSVerify string `json:"tlsVerify"` // strict (verify) | pin (trust on first use) | insecure
-	Encoding  string `json:"encoding"`  // utf-8 | latin1
+	Encoding  string `json:"encoding"`  // auto (the default: negotiated, else detected) | an override: latin1, utf-8, cp437, any charset name
 	Via       string `json:"via"`       // direct | squatter id
 	// RelayWorld makes the world a shortcut to a world defined on the relay Via names (the World
 	// manager's relay groups, waypointmu docs/design/27): connecting opens that world there.
@@ -61,6 +61,9 @@ type World struct {
 	// Mxp and Pueblo override the global protocol settings for this world: "" follows them; auto, on or off.
 	Mxp    string `json:"mxp,omitempty"`
 	Pueblo string `json:"pueblo,omitempty"`
+	// Images is whether pictures a game names are fetched: auto (https, plus plain http from the
+	// game's own host), https or off. In World "" follows the setting.
+	Images string `json:"images,omitempty"`
 	// Lua and JS override the global language switches for this world (Preferences > Scripting >
 	// Languages): "" follows them, "on" or "off". TF cannot be switched off.
 	Lua string `json:"lua,omitempty"`
@@ -249,6 +252,9 @@ type Settings struct {
 	// Mxp and Pueblo: auto (default: the game turns it on), on or off.
 	Mxp    string `json:"mxp,omitempty"`
 	Pueblo string `json:"pueblo,omitempty"`
+	// Images is whether pictures a game names are fetched: auto (https, plus plain http from the
+	// game's own host), https or off. In World "" follows the setting.
+	Images string `json:"images,omitempty"`
 	// LuaOff and JSOff switch Lua and JavaScript off in every world (a world may switch them back
 	// on); TinyFugue is always on (Preferences > Scripting > Languages).
 	LuaOff bool `json:"luaOff,omitempty"`
@@ -367,7 +373,7 @@ func DefaultSettings() Settings {
 	return Settings{
 		Theme: DefaultTheme, FontFamily: "DejaVu Sans Mono, Menlo, Consolas, monospace", FontSize: 14,
 		ScrollbackLines: 20000, TaskbarFlash: true, IconBadge: true, Linkify: true, PauseOnScroll: true,
-		DefaultEncoding: "utf-8", Truecolor: true,
+		DefaultEncoding: "auto", Truecolor: true,
 		// bold text in bright colours and a minimum contrast keep a game's bold black (and dark blue)
 		// readable on the dark theme
 		BoldAsBright: true, MinContrast: 3,

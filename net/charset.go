@@ -115,7 +115,26 @@ func canonicalName(n string) string {
 var aliases = map[string]string{
 	"UTF8": "UTF-8", "US-ASCII": "ASCII", "ANSI_X3.4-1968": "ASCII",
 	"LATIN1": "ISO-8859-1", "LATIN-1": "ISO-8859-1", "L1": "ISO-8859-1",
-	"SJIS": "SHIFT_JIS", "SHIFT-JIS": "SHIFT_JIS", "MS_KANJI": "SHIFT_JIS",
+	// IANA registry names and aliases (iana.org/assignments/character-sets), the ones games send
+	"IBM819": "ISO-8859-1", "CP819": "ISO-8859-1", "ISO-IR-100": "ISO-8859-1", "CSISOLATIN1": "ISO-8859-1",
+	"LATIN2": "ISO-8859-2", "L2": "ISO-8859-2", "LATIN3": "ISO-8859-3", "L3": "ISO-8859-3",
+	"LATIN4": "ISO-8859-4", "L4": "ISO-8859-4", "CYRILLIC": "ISO-8859-5", "ARABIC": "ISO-8859-6",
+	"GREEK": "ISO-8859-7", "HEBREW": "ISO-8859-8", "LATIN5": "ISO-8859-9", "L5": "ISO-8859-9",
+	"LATIN6": "ISO-8859-10", "L6": "ISO-8859-10", "LATIN7": "ISO-8859-13", "L7": "ISO-8859-13",
+	"LATIN8": "ISO-8859-14", "L8": "ISO-8859-14", "LATIN9": "ISO-8859-15", "L9": "ISO-8859-15",
+	"LATIN10": "ISO-8859-16", "L10": "ISO-8859-16",
+	"437": "CP437", "CSPC8CODEPAGE437": "CP437", "850": "CP850", "CSPC850MULTILINGUAL": "CP850",
+	"866": "CP866", "CSIBM866": "CP866",
+	"US": "ASCII", "ISO646-US": "ASCII", "ISO_646.IRV:1991": "ASCII", "CP367": "ASCII", "IBM367": "ASCII",
+	"CSASCII": "ASCII", "ISO-IR-6": "ASCII", "UNICODE-1-1-UTF-8": "UTF-8", "UNICODE11UTF8": "UTF-8",
+	"CSUTF8": "UTF-8", "UTF-8N": "UTF-8", "KOI8R": "KOI8-R", "KOI8U": "KOI8-U", "CSKOI8R": "KOI8-R",
+	"GB2312": "GBK", "EUC-CN": "GBK", "CSGB2312": "GBK", "GB-2312": "GBK", "CP949": "EUC-KR", "KS_C_5601-1987": "EUC-KR",
+	"CP932": "SHIFT_JIS", "WINDOWS-31J": "SHIFT_JIS", "X-SJIS": "SHIFT_JIS", "CSSHIFTJIS": "SHIFT_JIS",
+	"CP950": "BIG5", "X-EUC-JP": "EUC-JP", "EXTENDED_UNIX_CODE_PACKED_FORMAT_FOR_JAPANESE": "EUC-JP",
+	// PennMUSH's default 8-bit set, which it offers in a CHARSET request, is Latin-1 (its own
+	// conversion routines to and from UTF-8 are Latin-1 ones)
+	"X-PENN-DEF": "ISO-8859-1",
+	"SJIS":       "SHIFT_JIS", "SHIFT-JIS": "SHIFT_JIS", "MS_KANJI": "SHIFT_JIS",
 	"EUCKR": "EUC-KR", "EUCJP": "EUC-JP", "BIG-5": "BIG5", "CP936": "GBK",
 	"IBM437": "CP437", "IBM850": "CP850", "IBM866": "CP866", "IBM869": "CP869", "IBM737": "CP737",
 	"CP1250": "WINDOWS-1250", "CP1251": "WINDOWS-1251", "CP1252": "WINDOWS-1252", "CP1253": "WINDOWS-1253",
@@ -127,6 +146,16 @@ var aliases = map[string]string{
 // Mudlet's spellings ("ISO 8859-1") and the common aliases ("latin1", "utf8", "cp1252").
 func LookupCharset(name string) (*Charset, error) {
 	n := strings.ToUpper(strings.TrimSpace(name))
+	if c, ok := charsets[n]; ok {
+		return c, nil
+	}
+	if a, ok := aliases[n]; ok {
+		return charsets[a], nil
+	}
+	// "ISO-8859-1:1987": the registry's alias with the year of the standard
+	if i := strings.IndexByte(n, ':'); i > 0 && !strings.HasPrefix(n, "ISO_646") {
+		n = n[:i]
+	}
 	if c, ok := charsets[n]; ok {
 		return c, nil
 	}

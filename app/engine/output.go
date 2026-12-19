@@ -22,15 +22,28 @@ type ring struct {
 	// keep is the screen's /limit filter (nil: every line is shown). Hidden lines stay in the
 	// ring, as tf keeps them, and come back when the limit goes.
 	keep func(gui.Line) bool
+	// floor is where the current page starts (Pueblo's <xch_page clear=text>): lines up to it stay
+	// in the ring, and in the history the engine writes elsewhere, but the window is not given them.
+	floor uint64
 }
 
 // shown reports whether the screen's /limit lets l be seen.
 func (r *ring) shown(l gui.Line) bool { return r.keep == nil || r.keep(l) }
 
+// low is the index of the oldest line the window may be given: within the ring's capacity and after
+// the page boundary.
+func (r *ring) low() int {
+	low := max(len(r.lines)-r.cap, 0)
+	for low < len(r.lines) && r.lines[low].Seq <= r.floor {
+		low++
+	}
+	return low
+}
+
 // visible counts the lines the screen shows under its filter.
 func (r *ring) visible() int {
 	n := 0
-	for _, l := range r.lines[max(len(r.lines)-r.cap, 0):] {
+	for _, l := range r.lines[r.low():] {
 		if r.shown(l) {
 			n++
 		}
@@ -62,7 +75,7 @@ func (r *ring) before(seq uint64, limit int) []gui.Line {
 			end--
 		}
 	}
-	low := max(len(r.lines)-r.cap, 0)
+	low := r.low()
 	if r.keep != nil { // under a /limit: the newest limit lines it shows
 		var out []gui.Line
 		for i := end - 1; i >= low && len(out) < limit; i-- {
@@ -83,6 +96,7 @@ func (r *ring) after(seq uint64) []gui.Line {
 	for i > 0 && r.lines[i-1].Seq > seq {
 		i--
 	}
+	i = max(i, r.low())
 	if r.keep == nil {
 		return append([]gui.Line(nil), r.lines[i:]...)
 	}
@@ -95,11 +109,17 @@ func (r *ring) after(seq uint64) []gui.Line {
 	return out
 }
 
+// clear starts a new page: the lines so far are not given to the window any more, and later lines
+// go on from the same sequence numbers, so what a window asks for next ("after the last line I
+// saw") stays meaningful.
+func (r *ring) clear() { r.floor = r.seq }
+
 func (r *ring) first() uint64 {
-	if len(r.lines) == 0 {
+	low := r.low()
+	if low >= len(r.lines) {
 		return r.seq + 1
 	}
-	return r.lines[0].Seq
+	return r.lines[low].Seq
 }
 
 // ---- where output goes ----

@@ -20,6 +20,7 @@ func (e *Engine) install() {
 		"remote":    e.cmdRemote,    // inspect.go
 		"version":   e.cmdVersion,   // identity.go
 		"emojitype": e.cmdEmojitype, // emojitype.go
+		"charset":   e.cmdCharset,   // charsetcmd.go
 	}
 	e.in.RegisterCommand("devtools", e.cmdDevtools) // relays.go
 	e.in.RegisterCommand("developertools", e.cmdDevtools)

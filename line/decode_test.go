@@ -309,18 +309,18 @@ func TestExpire(t *testing.T) {
 
 func TestVersionAndSupport(t *testing.T) {
 	d := mxpDecoder()
-	r := d.Decode(sec + "<version><support send image color.fore>")
+	r := d.Decode(sec + "<version><support send sound color.fore>")
 	if len(r.Replies) != 2 || r.Replies[0] != "\x1b[1z<VERSION MXP=1.0 CLIENT=wpmu VERSION=0.1>" {
 		t.Fatalf("version reply %q", r.Replies)
 	}
-	if r.Replies[1] != "\x1b[1z<SUPPORTS +send -image +color.fore>" {
+	if r.Replies[1] != "\x1b[1z<SUPPORTS +send -sound +color.fore>" {
 		t.Fatalf("support reply %q", r.Replies[1])
 	}
 }
 
 func TestWave2Ignored(t *testing.T) {
 	d := mxpDecoder()
-	r := d.Decode(sec + `<image hp.png><sound boom.wav>text`)
+	r := d.Decode(sec + `<gauge hp><sound boom.wav>text`)
 	if only(t, r).Text() != "text" || len(r.Events) != 2 {
 		t.Fatalf("wave-2 tags: %q %+v", texts(r), r.Events)
 	}
@@ -355,12 +355,23 @@ func TestLimits(t *testing.T) {
 	}
 }
 
-func TestSecureTagsCloseAtLineEnd(t *testing.T) {
+// A tag opened on a secure line stays open across newlines until the game closes it; a tag opened
+// in open mode closes at the end of its line.
+func TestTagsAtLineEnd(t *testing.T) {
 	d := mxpDecoder()
 	d.Decode(sec + `<send>open`)
 	l := only(t, d.Decode("next"))
-	if l.Spans[0].Link != nil {
-		t.Fatal("a SEND from a secure line ran into the next line")
+	if l.Spans[0].Link == nil {
+		t.Fatal("a SEND from a secure line must go on across the newline")
+	}
+	d.Decode(sec + `</send>`)
+	if l := only(t, d.Decode("after")); l.Spans[0].Link != nil {
+		t.Fatal("the SEND was closed")
+	}
+	d.Decode("<b>bold")
+	l = only(t, d.Decode("plain"))
+	if l.Spans[0].Attr&Bold != 0 {
+		t.Fatal("a tag opened in open mode must close at the end of its line")
 	}
 }
 

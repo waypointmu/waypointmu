@@ -69,14 +69,28 @@ type Link struct {
 	Source string   // "mxp", "pueblo", "osc8" or "script"
 }
 
+// Image is a picture the game asked for (Pueblo <img src>, MXP <image>). The decoder only records
+// the request: whether and how the picture is fetched is the engine's to decide (https by default,
+// size caps, a cache), and a head that cannot draw it shows the span's Text.
+type Image struct {
+	Src    string // as the game wrote it (an absolute URL, or a name relative to nothing we know)
+	Alt    string // the game's alternative text, if any
+	Width  int    // pixels, 0 = the picture's own size
+	Height int
+	Align  string // "", "left", "right", "top", "middle" or "bottom"
+	Source string // "pueblo" or "mxp"
+}
+
 // Span is a run of text with one style.
 type Span struct {
-	Text string
+	Text string // for an image span, what a head that cannot draw the picture shows (Image.Alt, else the file name in brackets)
 	Fg   Color
 	Bg   Color
 	Attr Attr
-	Link *Link    // nil when not a link
+	Link *Link    // nil when not a link; an image inside a link keeps it
 	Tags []string // e.g. "tf:hilite", "mxp:h1", "hr"
+	// Image is non-nil for a picture. The span is the picture itself, never merged with text.
+	Image *Image
 }
 
 // Origin says where a line came from.

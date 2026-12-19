@@ -17,14 +17,14 @@ func TestDefaultsAndRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := s.Settings()
-	if st.Theme != "waypointmu" || st.Notifications || !st.Truecolor || st.DefaultEncoding != "utf-8" || st.ScrollbackLines != 20000 || !st.Linkify || !st.PauseOnScroll {
+	if st.Theme != "waypointmu" || st.Notifications || !st.Truecolor || st.DefaultEncoding != "auto" || st.ScrollbackLines != 20000 || !st.Linkify || !st.PauseOnScroll {
 		t.Fatalf("bad defaults %+v", st)
 	}
 	w, err := s.SaveWorld(World{Name: " Trek ", Host: "startrekkin.net", Port: 1701, Login: &Login{Template: "connect {name} {password}", CharName: "kirk", HasPassword: true}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if w.ID == "" || w.Name != "Trek" || w.Encoding != "utf-8" || w.TLSVerify != "strict" || w.Via != "direct" {
+	if w.ID == "" || w.Name != "Trek" || w.Encoding != "auto" || w.TLSVerify != "strict" || w.Via != "direct" {
 		t.Fatalf("bad world %+v", w)
 	}
 	if w.Login.HasPassword {

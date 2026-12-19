@@ -30,9 +30,53 @@ import (
 	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/core"
 	"github.com/waypointmu/waypointmu/defaultworlds"
+	gnet "github.com/waypointmu/waypointmu/net"
 	"github.com/waypointmu/waypointmu/paths"
 	wsess "github.com/waypointmu/waypointmu/session"
 )
+
+// EncodingAuto is the encoding setting that lets each connection find its charset out (TELNET
+// CHARSET, else the bytes the game sends); any other value is the player's override.
+const EncodingAuto = "auto"
+
+// normalizeEncoding checks an encoding setting: "auto", or a charset the connection can use. The
+// legacy spellings "utf-8" and "latin1" stay as they are; any other name is stored in its
+// canonical spelling ("ISO 8859-7" and "iso-8859-7" both become "ISO-8859-7").
+func normalizeEncoding(v string) (string, error) {
+	switch v = strings.TrimSpace(v); strings.ToLower(v) {
+	case "auto":
+		return EncodingAuto, nil
+	case "utf-8", "latin1":
+		return strings.ToLower(v), nil
+	}
+	cs, err := gnet.LookupCharset(v)
+	if err != nil {
+		return "", fmt.Errorf("bad encoding %q", v)
+	}
+	if cs.IsUTF8() { // always "utf-8": a TinyFugue world's "UTF-8" means nobody chose (engine.encodingSetting)
+		return "utf-8", nil
+	}
+	return cs.Name(), nil
+}
+
+// migrateEncodings runs once on a client.json from before "auto": "utf-8" was the default written
+// for every world and was not a choice anyone made, so it becomes "auto"; "latin1" and any other
+// value stay as the override they were. A "utf-8" saved afterwards is a deliberate override.
+func (cf *clientFile) migrateEncodings() {
+	if cf.EncodingAuto {
+		return
+	}
+	cf.EncodingAuto = true
+	if strings.EqualFold(cf.Settings.DefaultEncoding, "utf-8") || cf.Settings.DefaultEncoding == "" {
+		cf.Settings.DefaultEncoding = EncodingAuto
+	}
+	for k, w := range cf.Worlds {
+		if strings.EqualFold(w.Encoding, "utf-8") || w.Encoding == "" {
+			w.Encoding = EncodingAuto
+			cf.Worlds[k] = w
+		}
+	}
+}
 
 // CurrentVersion is the on-disk schema version of client.json (and of the legacy files).
 const CurrentVersion = 1
@@ -84,6 +128,8 @@ type clientFile struct {
 	DevToolsWin Window     `json:"devToolsWindow"` // the popped-out Developer Tools window
 	Squatters   []Squatter `json:"squatters"`
 	LastFolder  string     `json:"lastFolder,omitempty"`
+	// EncodingAuto is set once the pre-"auto" encoding values were migrated (migrateEncodings).
+	EncodingAuto bool `json:"encodingAuto,omitempty"`
 	// Worlds are the client's own fields of each world, keyed by its TF name in worlds.tf.
 	Worlds map[string]World `json:"worlds"`
 	// MigratedFrom records the folders Migrate read.
@@ -134,6 +180,7 @@ func Open(dir string) (*Store, error) {
 	}
 	s.cf.Version = CurrentVersion
 	s.cf.Settings.migrate()
+	s.cf.migrateEncodings()
 	if err := s.reloadWorlds(true); err != nil {
 		return nil, err
 	}
@@ -175,7 +222,7 @@ func (s *Store) reloadWorlds(force bool) error {
 		s.tf[t.Name] = t
 		w, ok := s.cf.Worlds[t.Name]
 		if !ok {
-			w = World{ID: NewID(), Name: t.Name, TLSVerify: "strict", Encoding: "utf-8", Via: "direct"}
+			w = World{ID: NewID(), Name: t.Name, TLSVerify: "strict", Encoding: EncodingAuto, Via: "direct"}
 			dirty = true
 		}
 		if TFWorldName(w.Name) != t.Name {
@@ -397,6 +444,11 @@ func (w *World) Validate(defaultEncoding string) error {
 			return fmt.Errorf("bad %s %q", v.name, v.val)
 		}
 	}
+	switch w.Images {
+	case "", "auto", "https", "off":
+	default:
+		return fmt.Errorf("bad images setting %q (auto, https or off)", w.Images)
+	}
 	for _, v := range []string{w.Mxp, w.Pueblo} {
 		switch v {
 		case "", "auto", "on", "off":
@@ -437,16 +489,17 @@ func (w *World) Validate(defaultEncoding string) error {
 	if !wsess.ValidGameType(w.GameType) { // the engine's kinds (session.GameKinds), other, or "" to detect
 		return fmt.Errorf("bad gameType %q (known: %s)", w.GameType, wsess.GameTypeNames())
 	}
-	switch w.Encoding {
-	case "":
+	if w.Encoding == "" {
 		w.Encoding = defaultEncoding
 		if w.Encoding == "" {
-			w.Encoding = "utf-8"
+			w.Encoding = EncodingAuto
 		}
-	case "utf-8", "latin1":
-	default:
-		return fmt.Errorf("bad encoding %q", w.Encoding)
 	}
+	enc, err := normalizeEncoding(w.Encoding)
+	if err != nil {
+		return err
+	}
+	w.Encoding = enc
 	if w.Via == "" {
 		w.Via = "direct"
 	}
@@ -645,11 +698,14 @@ func (s *Store) SaveSettings(in Settings) error {
 	if in.FontSize < 6 || in.FontSize > 72 {
 		return fmt.Errorf("fontSize %v out of range", in.FontSize)
 	}
-	switch in.DefaultEncoding {
-	case "utf-8", "latin1":
-	default:
+	if in.DefaultEncoding == "" {
+		in.DefaultEncoding = EncodingAuto
+	}
+	enc, encErr := normalizeEncoding(in.DefaultEncoding)
+	if encErr != nil {
 		return fmt.Errorf("bad defaultEncoding %q", in.DefaultEncoding)
 	}
+	in.DefaultEncoding = enc
 	if in.Theme == "" {
 		return errors.New("theme is required")
 	}
@@ -657,6 +713,11 @@ func (s *Store) SaveSettings(in Settings) error {
 	case "", "system", "themed", "integrated":
 	default:
 		return fmt.Errorf("bad titleBar %q (system, themed or integrated)", in.TitleBar)
+	}
+	switch in.Images {
+	case "", "auto", "https", "off":
+	default:
+		return fmt.Errorf("bad images setting %q (auto, https or off)", in.Images)
 	}
 	for _, v := range []string{in.Mxp, in.Pueblo} {
 		switch v {

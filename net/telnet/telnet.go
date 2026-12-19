@@ -93,6 +93,8 @@ type Message struct {
 	Raw   string // raw payload (GMCP JSON text), when meaningful
 }
 
+// (Message for Proto "charset": Name is the charset now in force, Raw its source.)
+
 // Policy tells the machine how to react to negotiation for one option.
 type Policy struct {
 	OfferUs    bool // send WILL when the connection starts
@@ -142,6 +144,15 @@ func NewHandlers() []Handler {
 	return out
 }
 
+// Values of EnvInfo.CharsetSource.
+const (
+	CharsetDefault    = "default"
+	CharsetOverride   = "override"
+	CharsetNegotiated = "negotiated"
+	CharsetDetected   = "detected"
+	CharsetChosen     = "chosen"
+)
+
 // Env is the information handlers need about the local terminal.
 type EnvInfo struct {
 	TermName   string // e.g. xterm-256color
@@ -153,6 +164,14 @@ type EnvInfo struct {
 	// StrictCharset: the charset was chosen at run time (net.Conn.SetCharset), so bytes that are
 	// not valid in it are U+FFFD; otherwise UTF-8 reads such a byte as Latin-1.
 	StrictCharset bool
+	// PrefCharset is a charset chosen on purpose (the world's override, or one set for this
+	// connection): it wins a CHARSET negotiation when the game offers it and turns detection off.
+	// "" is automatic.
+	PrefCharset string
+	// CharsetSource is how Charset came about: CharsetDefault, CharsetOverride, CharsetNegotiated,
+	// CharsetDetected (from the bytes the game sent) or CharsetChosen (set for this connection).
+	// "" is CharsetDefault.
+	CharsetSource string
 	Color256      bool
 	TrueColor     bool
 	TLS           bool

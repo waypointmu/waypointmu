@@ -4,6 +4,7 @@ package line
 
 import (
 	"fmt"
+	"html"
 	"regexp"
 	"slices"
 	"strconv"
@@ -61,9 +62,15 @@ const (
 type Decoder struct {
 	o Options
 
-	mxpOn, forced bool // forced: parsing without negotiation (mxp=on), open mode only
-	puebloOn      bool // handshake answered
-	html          bool // Pueblo HTML section
+	mxpOn, forced bool            // forced: parsing without negotiation (mxp=on), open mode only
+	puebloOn      bool            // handshake answered
+	pmode         pmode           // Pueblo's text mode now (pueblo.go)
+	htmlKind      pmode           // the HTML mode </xch_mudtext> goes back to: html until a game says purehtml
+	nobr          bool            // MXP <NOBR>: the next newline from the game is not shown
+	cellOnRow     bool            // Pueblo: a table cell has been written on this row
+	tagged        bool            // a tag was handled in the raw line being decoded
+	style         string          // MXP <VERSION n>: the style sheet version the game says it uses
+	warnedTags    map[string]bool // unknown or refused things already reported once
 	lineNo        int
 
 	defMode, mode int
@@ -80,8 +87,12 @@ type Decoder struct {
 
 	// per Decode call
 	res         *Result
-	cur         []Span
 	stackWarned bool
+
+	// cur is the line being built. A line normally ends with the raw line that began it; with
+	// Pueblo's purehtml mode, or after an MXP <NOBR>, it carries over to the next raw line (the
+	// newline is not a break there), so it can be non-empty between calls: see Pending.
+	cur []Span
 }
 
 type style struct {
@@ -124,7 +135,7 @@ func NewDecoder(o Options) *Decoder {
 	if o.Client == "" {
 		o.Client = "WaypointMU"
 	}
-	d := &Decoder{o: o, ents: map[string]string{}, elems: map[string]*element{}}
+	d := &Decoder{o: o, ents: map[string]string{}, elems: map[string]*element{}, htmlKind: pmHTML}
 	if o.MXP == On {
 		d.mxpOn, d.forced = true, true
 	}
@@ -145,7 +156,7 @@ func (d *Decoder) EnableMXP(on bool) {
 	}
 	d.mxpOn, d.forced = true, false
 	d.mode, d.defMode = modeOpen, modeOpen
-	d.puebloOn, d.html = false, false
+	d.puebloOn, d.pmode, d.htmlKind = false, pmText, pmHTML
 }
 
 // MXP reports whether MXP markup is being parsed.
@@ -175,16 +186,27 @@ func (d *Decoder) Disconnect() {
 	d.mode, d.defMode, d.tempSecure = modeOpen, modeOpen, false
 	d.ents, d.entOrder = map[string]string{}, nil
 	d.elems, d.elOrder = map[string]*element{}, nil
-	d.puebloOn, d.html, d.lineNo, d.lists = false, false, 0, nil
+	d.puebloOn, d.pmode, d.htmlKind, d.lineNo, d.lists = false, pmText, pmHTML, 0, nil
+	d.nobr, d.cellOnRow, d.cur = false, false, nil
 	d.mxpOn, d.forced = d.o.MXP == On, d.o.MXP == On
 }
 
 var puebloBanner = regexp.MustCompile(`(?i)this world is pueblo (\d+(?:\.\d+)?) enhanced`)
 
-// Decode decodes one game line (without its line ending).
-func (d *Decoder) Decode(raw string) Result {
+// Decode decodes one game line (without its line ending). The line normally ends here; in Pueblo's
+// purehtml mode (where a newline is only white space and <br> is the break) and after an MXP
+// <NOBR> the text carries over to the next call and Result.Lines holds only what was completed.
+// Pending says whether something is carried over, Flush ends it.
+func (d *Decoder) Decode(raw string) Result { return d.decode(raw, false) }
+
+// DecodePrompt decodes text that was not ended by a newline (a prompt: the game ended it with GA or
+// EOR, or went quiet). It ends the line whatever the mode, so what was carried over from earlier
+// lines and this text come back as lines, the last of them the prompt.
+func (d *Decoder) DecodePrompt(raw string) Result { return d.decode(raw, true) }
+
+func (d *Decoder) decode(raw string, force bool) Result {
 	res := Result{}
-	d.res, d.cur = &res, nil
+	d.res = &res
 	if !d.puebloOn && !d.mxpOn && d.o.Pueblo != Off && d.lineNo < 50 {
 		if m := puebloBanner.FindStringSubmatch(raw); m != nil {
 			d.puebloOn = true
@@ -193,8 +215,26 @@ func (d *Decoder) Decode(raw string) Result {
 		}
 	}
 	d.lineNo++
+	d.tagged = false
 	d.run(raw, 0)
-	d.endLine()
+	d.endLine(force)
+	d.res = nil
+	return res
+}
+
+// Pending reports whether a line is being carried over to the next call (purehtml text, or the
+// line a <NOBR> joined to the next). The caller shows it with Flush when nothing more arrives for
+// a moment, when a prompt ends, and when the connection closes.
+func (d *Decoder) Pending() bool { return len(d.cur) > 0 }
+
+// Flush ends the line being carried over, if any, and returns it.
+func (d *Decoder) Flush() Result {
+	res := Result{}
+	d.res = &res
+	d.nobr = false
+	if len(d.cur) > 0 {
+		d.flushLine()
+	}
 	d.res = nil
 	return res
 }
@@ -232,7 +272,7 @@ func (d *Decoder) run(s string, depth int) {
 				d.text(s[i : j+1])
 			}
 			i = j + 1
-		case c == '&' && d.tagsOn() && (d.mxpOn || d.html):
+		case c == '&' && d.tagsOn() && (d.mxpOn || d.htmlOn()):
 			if v, n, ok := d.entityRef(s[i:]); ok {
 				d.text(v)
 				i += n
@@ -373,26 +413,87 @@ func (d *Decoder) setMode(n int) {
 	}
 }
 
-func (d *Decoder) endLine() {
-	// Tags opened on a secure line close at its end unless secure mode is locked.
-	if d.defMode != modeSecure {
-		for i, e := range d.stack {
-			if e.secure {
-				d.closeTo(i)
-				break
-			}
+// endLine ends the raw line. force (a prompt) always ends the line; otherwise the line carries over
+// when the newline is not a break: after an MXP <NOBR> (the newline is dropped, as Mudlet does),
+// or in Pueblo's purehtml mode (the newline is white space, <br> and the block tags break).
+func (d *Decoder) endLine(force bool) {
+	// MXP: on a line in open mode, the tags opened in open mode close at its end (a game that forgets
+	// </B> does not leave the client bold for ever); tags opened on a secure line stay open until
+	// the game closes them, so a <SEND> goes on across newlines (Mudlet resetToDefaultMode,
+	// MUSHclient MXP_CloseOpenTags). Pueblo's HTML tags are not closed by a newline.
+	if d.mxpOn && d.mode == modeOpen {
+		for n := len(d.stack); n > 0 && !d.stack[n-1].secure; n = len(d.stack) {
+			d.closeTo(n - 1)
 		}
 	}
 	if d.mode != d.defMode {
 		d.mode = d.defMode
 	}
 	d.tempSecure = false
+	nobr := d.nobr
+	d.nobr = false
+	switch {
+	case force:
+	case nobr:
+		return
+	case d.pmode == pmPure && !d.inPre():
+		if len(d.cur) > 0 && !d.atSpace() {
+			d.text(" ")
+		}
+		return
+	case d.pmode != pmText && len(d.cur) == 0 && (len(d.res.Lines) > 0 || d.tagged):
+		// a newline after a break the tags already made (a game that ends "<BR>\n" in html mode), or
+		// a line of nothing but tags (the switch into HTML itself), is not a second break
+		return
+	}
 	d.flushLine()
 }
 
 func (d *Decoder) flushLine() {
+	if d.pmode == pmPure {
+		d.trimTrailing()
+	}
 	d.res.Lines = append(d.res.Lines, Line{Spans: d.cur, Origin: Game})
 	d.cur = nil
+}
+
+// trimTrailing drops the white space a purehtml line ends with (the space a newline joined on).
+func (d *Decoder) trimTrailing() {
+	for len(d.cur) > 0 {
+		last := &d.cur[len(d.cur)-1]
+		if last.Image != nil || last.Text == "" {
+			return
+		}
+		last.Text = strings.TrimRight(last.Text, " \t")
+		if last.Text != "" {
+			return
+		}
+		d.cur = d.cur[:len(d.cur)-1]
+	}
+}
+
+// atSpace reports whether the line being built is empty or ends in white space: purehtml text
+// does not start a line with a space or put two in a row at a join.
+func (d *Decoder) atSpace() bool {
+	if len(d.cur) == 0 {
+		return true
+	}
+	last := d.cur[len(d.cur)-1]
+	if last.Image != nil || last.Text == "" {
+		return false
+	}
+	c := last.Text[len(last.Text)-1]
+	return c == ' ' || c == '\t'
+}
+
+// inPre reports whether a Pueblo <pre> is open, where white space is kept as the game wrote it.
+func (d *Decoder) inPre() bool {
+	for _, e := range d.stack {
+		if e.tag == "pre" {
+			return true
+		}
+	}
+	return false
 }
 
 func (d *Decoder) breakLine() { d.flushLine() }
@@ -407,9 +508,14 @@ func (d *Decoder) text(t string) {
 			e.buf.WriteString(t)
 		}
 	}
+	if d.pmode == pmPure && !d.inPre() && d.atSpace() {
+		if t = strings.TrimLeft(t, " \t"); t == "" {
+			return
+		}
+	}
 	if n := len(d.cur); n > 0 {
 		last := &d.cur[n-1]
-		if last.Fg == d.st.fg && last.Bg == d.st.bg && last.Attr == d.st.attr && last.Link == d.st.link && slices.Equal(last.Tags, d.st.tags) {
+		if last.Image == nil && last.Fg == d.st.fg && last.Bg == d.st.bg && last.Attr == d.st.attr && last.Link == d.st.link && slices.Equal(last.Tags, d.st.tags) {
 			last.Text += t
 			return
 		}
@@ -420,7 +526,7 @@ func (d *Decoder) text(t string) {
 // tagEnd finds the '>' closing the tag at s[i] ('<'), honouring quotes; -1 if none on this line.
 func tagEnd(s string, i int) int {
 	var q byte
-	for j := i + 1; j < len(s); j++ {
+	for j := i + 1; j < len(s) && j-i <= maxTag; j++ {
 		c := s[j]
 		switch {
 		case q != 0:
@@ -436,6 +542,86 @@ func tagEnd(s string, i int) int {
 		}
 	}
 	return -1
+}
+
+// maxTag is the longest tag acted on: a longer one is shown as the text it is.
+const maxTag = 4096
+
+// warnOnce raises a WarningEvent the first time key is seen on this connection.
+func (d *Decoder) warnOnce(key, msg string) {
+	if d.warnedTags[key] || len(d.warnedTags) >= 64 {
+		return
+	}
+	if d.warnedTags == nil {
+		d.warnedTags = map[string]bool{}
+	}
+	d.warnedTags[key] = true
+	d.res.Events = append(d.res.Events, WarningEvent{Message: msg})
+}
+
+// linkSchemes are the address schemes a link may open: a game cannot make a link run a script or
+// open a local file.
+var linkSchemes = []string{"http:", "https:", "mailto:", "telnet:"}
+
+// linkURLOK reports whether a game's link address may become a link.
+func linkURLOK(u string) bool {
+	u = strings.ToLower(strings.TrimSpace(u))
+	for _, p := range linkSchemes {
+		if strings.HasPrefix(u, p) {
+			return true
+		}
+	}
+	return false
+}
+
+// urlLink makes a URL link, or nil (the text stays) when the address is not one a link may open.
+func (d *Decoder) urlLink(url, hint, expire, source string) *Link {
+	if url == "" {
+		return nil
+	}
+	if !linkURLOK(url) {
+		d.warnOnce("href:"+strings.ToLower(clip(url, 24)), "a link to "+strconv.Quote(clip(url, 60))+" was not made: only http, https, mailto and telnet addresses open")
+		return nil
+	}
+	return &Link{Kind: LinkURL, URL: url, Hint: hint, Expire: expire, Source: source}
+}
+
+// expandArgs expands entities in a tag's attribute values and words before the tag is acted on, as
+// the specification has it (<SEND "get &quot;sword&quot;"> sends get "sword"). &text; is left: SEND
+// and custom elements fill it in when the element ends. The result is a literal string: it is not
+// expanded again and never split.
+func (d *Decoder) expandArgs(a *tagArgs) *tagArgs {
+	for k, v := range a.kv {
+		a.kv[k] = d.expandAttr(v)
+	}
+	for i, v := range a.pos {
+		a.pos[i] = d.expandAttr(v)
+	}
+	return a
+}
+
+func (d *Decoder) expandAttr(v string) string {
+	if !strings.Contains(v, "&") {
+		return v
+	}
+	var b strings.Builder
+	for i := 0; i < len(v); {
+		if v[i] == '&' {
+			if len(v)-i >= 6 && strings.EqualFold(v[i:i+6], "&text;") {
+				b.WriteString(v[i : i+6])
+				i += 6
+				continue
+			}
+			if r, n, ok := d.entityRef(v[i:]); ok {
+				b.WriteString(r)
+				i += n
+				continue
+			}
+		}
+		b.WriteByte(v[i])
+		i++
+	}
+	return b.String()
 }
 
 // tagArgs is a parsed tag: positional words in order and name=value pairs (lower-case keys).
@@ -525,23 +711,33 @@ func splitName(body string) (name, rest string) {
 // tag handles one tag body (between < and >). It reports false when the tag is to be shown as text.
 func (d *Decoder) tag(body string, depth int) bool {
 	if strings.HasPrefix(body, "!--") {
+		d.tagged = true
 		return true
 	}
 	name, rest := splitName(body)
 	if name == "" {
 		return false
 	}
+	var ok bool
 	if d.mxpOn {
-		return d.mxpTag(name, rest, depth)
+		ok = d.mxpTag(name, rest, depth)
+	} else {
+		ok = d.puebloTag(name, rest)
 	}
-	return d.puebloTag(name, rest)
+	if ok {
+		d.tagged = true
+	}
+	return ok
 }
 
+// mxpOpenTags are the tags allowed on a line in open mode. Mudlet also allows the headings and the
+// rule there (MUSHclient makes them secure); they only style, so they are open here.
 var mxpOpenTags = map[string]bool{
 	"b": true, "bold": true, "strong": true, "i": true, "italic": true, "em": true,
 	"u": true, "underline": true, "s": true, "strikeout": true, "strike": true,
 	"c": true, "color": true, "h": true, "high": true, "font": true,
 	"nobr": true, "p": true, "br": true, "sbr": true, "small": true, "tt": true,
+	"h1": true, "h2": true, "h3": true, "h4": true, "h5": true, "h6": true, "hr": true,
 }
 
 var mxpWave2 = map[string]bool{
@@ -552,8 +748,7 @@ var mxpWave2 = map[string]bool{
 var mxpSecureTags = map[string]bool{
 	"send": true, "a": true, "!element": true, "!el": true, "!entity": true, "!en": true,
 	"!attlist": true, "!at": true, "!tag": true, "var": true, "v": true, "expire": true,
-	"version": true, "support": true, "h1": true, "h2": true, "h3": true, "h4": true,
-	"h5": true, "h6": true, "hr": true, "reset": true,
+	"version": true, "support": true, "reset": true,
 }
 
 func (d *Decoder) mxpTag(name, rest string, depth int) bool {
@@ -573,8 +768,8 @@ func (d *Decoder) mxpTag(name, rest string, depth int) bool {
 				return true
 			}
 		}
-		if secureTag && !secure {
-			return false
+		if secureTag && !secure || !known {
+			return false // refused on an open line, or not a tag we know: shown as the text it is
 		}
 		return true
 	}
@@ -582,9 +777,19 @@ func (d *Decoder) mxpTag(name, rest string, depth int) bool {
 		return false
 	}
 	if !known {
-		return secure // unknown tags are ignored on secure lines, shown on open ones
+		// shown as text, on a secure line too (Mudlet), so a mistake in the game is visible; said once
+		if secure {
+			d.warnOnce("tag:"+base, "unknown MXP tag <"+clip(base, 40)+"> shown as text")
+		}
+		return false
 	}
 	a := parseArgs(rest)
+	switch base {
+	case "!element", "!el", "!attlist", "!at", "!entity", "!en":
+		// definitions keep their entities until the element or entity is used
+	default:
+		d.expandArgs(a)
+	}
 	switch base {
 	case "b", "bold", "strong", "h", "high":
 		d.push(base, secure, func(st *style) { st.attr |= Bold })
@@ -614,7 +819,9 @@ func (d *Decoder) mxpTag(name, rest string, depth int) bool {
 			st.tags = append(st.tags, "mxp:"+base)
 		})
 	case "nobr":
-		// a joined next line needs the line splitter; not acted on yet (line/README.md)
+		d.nobr = true // the next newline from the game is not shown: the next line joins this one
+	case "image":
+		d.mxpImage(a)
 	case "br":
 		d.breakLine()
 	case "sbr":
@@ -634,7 +841,7 @@ func (d *Decoder) mxpTag(name, rest string, depth int) bool {
 	case "send":
 		d.openSend(a, secure)
 	case "a":
-		l := &Link{Kind: LinkURL, URL: a.get("href", 0), Hint: a.get("hint", 1), Expire: a.get("expire", -1), Source: "mxp"}
+		l := d.urlLink(a.get("href", 0), a.get("hint", 1), a.get("expire", -1), "mxp")
 		d.push(base, secure, func(st *style) { st.link = l })
 	case "expire":
 		d.expire(a.get("name", 0))
@@ -653,7 +860,19 @@ func (d *Decoder) mxpTag(name, rest string, depth int) bool {
 	case "!tag":
 		// tag numbers for room/user modes: parsed, nothing to do yet
 	case "version":
-		d.res.Replies = append(d.res.Replies, fmt.Sprintf("\x1b[1z<VERSION MXP=1.0 CLIENT=%s VERSION=%s>", d.o.Client, nz(d.o.Version, "0")))
+		if len(a.pos) > 0 || a.kv["style"] != "" {
+			// <VERSION n> tells us the game's style sheet version: noted, and not answered
+			d.style = a.kv["style"]
+			if d.style == "" {
+				d.style = a.pos[0]
+			}
+			return true
+		}
+		reply := fmt.Sprintf("\x1b[1z<VERSION MXP=1.0 CLIENT=%s VERSION=%s", d.o.Client, nz(d.o.Version, "0"))
+		if d.style != "" {
+			reply += " STYLE=" + d.style
+		}
+		d.res.Replies = append(d.res.Replies, reply+">")
 	case "support":
 		d.res.Replies = append(d.res.Replies, "\x1b[1z"+supports(a.pos))
 	default:
@@ -773,9 +992,10 @@ func finishSend(l *Link, attrs map[string]string, text string) {
 }
 
 func (d *Decoder) expire(name string) {
+	// <EXPIRE> with no name expires every named link; with a name, the links of that name
 	strip := func(spans []Span) {
 		for i := range spans {
-			if spans[i].Link != nil && spans[i].Link.Expire == name {
+			if l := spans[i].Link; l != nil && l.Expire != "" && (name == "" || strings.EqualFold(l.Expire, name)) {
 				spans[i].Link = nil
 			}
 		}
@@ -850,7 +1070,10 @@ func (d *Decoder) defineElement(a *tagArgs) {
 		d.elOrder = slices.DeleteFunc(d.elOrder, func(s string) bool { return s == name })
 		return
 	}
-	def := a.get("definition", 1)
+	def := a.get("definition", -1)
+	if def == "" && len(a.pos) > 1 && !isElementKeyword(a.pos[1]) {
+		def = a.pos[1]
+	}
 	if len(def) > d.limits().EntityBytes {
 		def = def[:d.limits().EntityBytes]
 	}
@@ -865,6 +1088,15 @@ func (d *Decoder) defineElement(a *tagArgs) {
 		d.elOrder = append(d.elOrder, name)
 	}
 	d.elems[name] = el
+}
+
+// isElementKeyword reports whether a word of <!ELEMENT> is one of its keywords, not a definition.
+func isElementKeyword(w string) bool {
+	switch strings.ToLower(w) {
+	case "open", "empty", "delete":
+		return true
+	}
+	return false
 }
 
 func parseAtts(s string) []attDef {
@@ -956,6 +1188,9 @@ func (d *Decoder) entityRef(s string) (string, int, bool) {
 		if err != nil || n <= 0 || n > 0x10FFFF {
 			return "", 0, false
 		}
+		if n >= 0xD800 && n <= 0xDFFF || n >= 0x80 && n <= 0x9F {
+			return "\uFFFD", end + 1, true // a surrogate or a C1 control is not a character
+		}
 		return string(rune(n)), end + 1, true
 	}
 	for _, c := range name {
@@ -965,6 +1200,9 @@ func (d *Decoder) entityRef(s string) (string, int, bool) {
 	}
 	key := strings.ToLower(name)
 	if v, ok := stdEntities[key]; ok {
+		if key == "nbsp" && !d.mxpOn {
+			return "\u00a0", end + 1, true // Pueblo keeps it: white space collapsing leaves it alone
+		}
 		return v, end + 1, true
 	}
 	if d.mxpOn {
@@ -972,11 +1210,28 @@ func (d *Decoder) entityRef(s string) (string, int, bool) {
 			return v, end + 1, true
 		}
 	}
+	// the HTML names (the Latin-1 letters and symbols, &hellip; &mdash; ...), case-sensitive
+	if v := html.UnescapeString("&" + name + ";"); v != "&"+name+";" {
+		return v, end + 1, true
+	}
 	return "", 0, false
 }
 
 // supported lists the MXP elements answered "+".
-var supported = []string{"a", "b", "bold", "br", "c", "color", "em", "expire", "font", "h", "h1", "h2", "h3", "h4", "h5", "h6", "high", "hr", "i", "italic", "nobr", "p", "reset", "s", "sbr", "send", "small", "strikeout", "strong", "support", "tt", "u", "underline", "v", "var", "version", "!attlist", "!element", "!entity"}
+var supported = []string{"a", "b", "bold", "br", "c", "color", "em", "expire", "font", "h", "h1", "h2", "h3", "h4", "h5", "h6", "high", "hr", "i", "image", "italic", "nobr", "p", "reset", "s", "sbr", "send", "small", "strikeout", "strong", "support", "tt", "u", "underline", "v", "var", "version", "!attlist", "!element", "!entity"}
+
+// supportedAttrs are the attributes of the elements we act on. A request for tag.attribute is
+// answered "+" only for these (an unknown attribute is "-").
+var supportedAttrs = map[string][]string{
+	"send":  {"href", "hint", "prompt", "expire"},
+	"a":     {"href", "hint", "expire"},
+	"image": {"fname", "url", "t", "h", "w", "align"},
+	"color": {"fore", "back"},
+	"c":     {"fore", "back"},
+	"font":  {"color", "back"},
+	"var":   {"publish", "private", "delete", "add", "remove"},
+	"v":     {"publish", "private", "delete", "add", "remove"},
+}
 
 func supports(asked []string) string {
 	var b strings.Builder
@@ -984,17 +1239,22 @@ func supports(asked []string) string {
 	if len(asked) == 0 {
 		for _, s := range supported {
 			b.WriteString(" +" + s)
+			for _, at := range supportedAttrs[s] {
+				b.WriteString(" +" + s + "." + at)
+			}
 		}
 	} else {
 		for _, q := range asked {
-			tag := strings.ToLower(q)
-			if i := strings.IndexByte(tag, '.'); i >= 0 {
-				tag = tag[:i]
+			q = strings.ToLower(q)
+			tag, attr, hasAttr := strings.Cut(q, ".")
+			ok := slices.Contains(supported, tag)
+			if ok && hasAttr && attr != "*" {
+				ok = slices.Contains(supportedAttrs[tag], attr)
 			}
-			if slices.Contains(supported, tag) {
-				b.WriteString(" +" + strings.ToLower(q))
+			if ok {
+				b.WriteString(" +" + q)
 			} else {
-				b.WriteString(" -" + strings.ToLower(q))
+				b.WriteString(" -" + q)
 			}
 		}
 	}

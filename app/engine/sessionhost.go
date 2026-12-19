@@ -4,6 +4,7 @@ package engine
 
 import (
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/waypointmu/waypointmu/lang/js"
@@ -30,30 +31,32 @@ func (e *Engine) sessCharset(world string) string {
 	if s.loop != nil {
 		return s.loop.Charset()
 	}
-	if s.charset != "" {
-		return s.charset
-	}
-	if cs, err := gnet.LookupCharset(s.world.Charset); err == nil && !gnet.CharsetIsUTF8(s.world.Charset) {
-		return cs.Name()
-	}
-	return "UTF-8"
+	name, _ := s.offlineCharset()
+	return name
 }
 
 func (e *Engine) sessSetCharset(world, name string) error {
-	cs, err := gnet.LookupCharset(name)
-	if err != nil {
-		return err
+	canon := gnet.CharsetAuto
+	if !strings.EqualFold(strings.TrimSpace(name), gnet.CharsetAuto) {
+		cs, err := gnet.LookupCharset(name)
+		if err != nil {
+			return err
+		}
+		canon = cs.Name()
 	}
 	s := e.sessions[world]
 	if s == nil {
 		return errNoWorldSession
 	}
-	s.charset = cs.Name()
+	s.charset = canon // "auto" too: automatic for this connection whatever the world says
 	if s.loop != nil {
-		_ = s.loop.SetCharset(cs.Name())
+		_ = s.loop.SetCharset(canon)
 	}
 	if s.conn != nil && s.open() {
-		return s.conn.SetCharset(cs.Name())
+		err := s.conn.SetCharset(canon)
+		e.charsetNotice(s)
+		e.publish(s)
+		return err
 	}
 	return nil
 }
