@@ -221,3 +221,41 @@ func TestPromptSurvivesIncomingText(t *testing.T) {
 	e.Head().SendLine("g", "q")
 	eventually(t, r, "the prompt cleared", func() bool { got := prompts(); return got[len(got)-1] == "" })
 }
+
+// A prompt keeps the colours the game gave it, for the window's input bar.
+func TestPromptKeepsItsColours(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ln.Close() })
+	go func() {
+		c, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		c.Write([]byte("hello\r\n\x1b[1;36mCobraNet\x1b[0m> "))
+		buf := make([]byte, 512)
+		for {
+			if _, err := c.Read(buf); err != nil {
+				return
+			}
+		}
+	}()
+	e, r := newEngine(t)
+	if _, err := e.Connect(WorldSpec{Name: "g", Host: "127.0.0.1", Port: ln.Addr().(*net.TCPAddr).Port}); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, r, "a coloured prompt", func() bool {
+		for _, p := range r.named("prompt") {
+			m, _ := p.(map[string]any)
+			spans, _ := m["spans"].([]any)
+			if m["session"] != "g" || m["text"] != "CobraNet> " || len(spans) == 0 {
+				continue
+			}
+			first, _ := spans[0].(map[string]any)
+			return first["fg"] != nil && first["b"] == true
+		}
+		return false
+	})
+}

@@ -27,26 +27,27 @@ import (
 // session is one world connection with its own screen (a tab in the window). Loop-owned. The
 // session id the window sees is the TF world name.
 type session struct {
-	e        *Engine
-	world    gtfparser.WorldInfo
-	worldID  string // the saved world (config) it was opened from, "" for a quick connect
-	opts     gtfparser.ConnectOptions
-	state    gtfparser.SockState
-	conn     *gnet.Conn
-	pump     *wsess.Pump
-	w        *wsess.Writer
-	cancel   context.CancelFunc
-	dec      *line.Decoder
-	out      *ring
-	pend     string         // partial line (no newline yet)
-	charset  string         // the charset chosen for this connection (/charset, wpmu.session setServerEncoding); a reconnect starts from the world's setting again
-	charNote string         // the charset line last said in the session ("UTF-8|negotiated"), so each change is said once
-	loop     *gnet.Loopback // what scripts feed while the world is not connected (sessionhost.go)
-	pendT    *time.Timer
-	holdT    *time.Timer // shows the line the decoder carried over (mxp.go) when nothing more comes
-	prompt   string
-	addr     string
-	numquiet int
+	e           *Engine
+	world       gtfparser.WorldInfo
+	worldID     string // the saved world (config) it was opened from, "" for a quick connect
+	opts        gtfparser.ConnectOptions
+	state       gtfparser.SockState
+	conn        *gnet.Conn
+	pump        *wsess.Pump
+	w           *wsess.Writer
+	cancel      context.CancelFunc
+	dec         *line.Decoder
+	out         *ring
+	pend        string         // partial line (no newline yet)
+	charset     string         // the charset chosen for this connection (/charset, wpmu.session setServerEncoding); a reconnect starts from the world's setting again
+	charNote    string         // the charset line last said in the session ("UTF-8|negotiated"), so each change is said once
+	loop        *gnet.Loopback // what scripts feed while the world is not connected (sessionhost.go)
+	pendT       *time.Timer
+	holdT       *time.Timer // shows the line the decoder carried over (mxp.go) when nothing more comes
+	prompt      string
+	promptSpans []gui.Span // the prompt with the game's colours
+	addr        string
+	numquiet    int
 
 	started, ended time.Time
 	lastRecv       time.Time
@@ -117,6 +118,8 @@ type SessionInfo struct {
 	// Prompt is the game's current prompt: a window that loads after it arrived (a reload, a second window)
 	// is not sent the "prompt" event again, so it reads it here.
 	Prompt string `json:"prompt,omitempty"`
+	// PromptSpans is the same prompt with the game's colours and styles.
+	PromptSpans []gui.Span `json:"promptSpans,omitempty"`
 	// Mudlet is set while the world runs Mudlet mode (its Lua has the Mudlet layer).
 	Mudlet bool `json:"mudlet,omitempty"`
 	// UTF8 and Charset are the connection's effective charset (negotiated, else the world's
@@ -146,7 +149,7 @@ func (s *session) info() SessionInfo {
 		ID: s.id(), Name: s.world.Name, Host: s.world.Host, Port: s.port(), TLS: s.world.SSL,
 		State: s.uiState(), StartedAt: s.started.UnixMilli(), FirstSeq: s.out.first(), LastSeq: s.out.seq,
 		Unread: s.unread, Attached: 1, RemoteEcho: s.remoteEcho, Via: "direct", WorldID: s.worldID,
-		EndReason: s.endReason, EndDetail: s.endDetail, LastText: s.lastText, Prompt: s.prompt, Mudlet: s.e.isMudlet(s.id()),
+		EndReason: s.endReason, EndDetail: s.endDetail, LastText: s.lastText, Prompt: s.prompt, PromptSpans: s.promptSpans, Mudlet: s.e.isMudlet(s.id()),
 		Listening: s.e.listening(s.id()),
 	}
 	in.Charset, in.CharsetSource = s.offlineCharset()
@@ -501,18 +504,21 @@ func (s *session) feed(txt string) {
 	}
 }
 
-func (s *session) setPrompt(text string) {
+// setPrompt sets the prompt; spans, when given, are the prompt as the game coloured it (the window draws
+// them in the input bar; the text alone is what scripts and TinyFugue's %prompt see).
+func (s *session) setPrompt(text string, spans ...gui.Span) {
 	if text != "" {
 		s.numquiet = 0
 	}
 	if s.prompt == text && text == "" {
 		return // clearing a prompt that is not there; a prompt that arrives again is a new prompt (/repeat -P steps)
 	}
-	changed := s.prompt != text
+	changed := s.prompt != text || len(spans) != len(s.promptSpans)
 	s.prompt = text
+	s.promptSpans = spans
 	s.e.in.SetPrompt(s.id(), text)
 	if changed {
-		s.e.emitEvent(s.id(), "prompt", "prompt", map[string]any{"session": s.id(), "text": text})
+		s.e.emitEvent(s.id(), "prompt", "prompt", map[string]any{"session": s.id(), "text": text, "spans": spans})
 	}
 }
 
@@ -544,7 +550,7 @@ func (s *session) promptEnd() {
 	plain := spansText(ls[0])
 	s.e.withWorld(s, func() {
 		if r := s.e.in.FireHookArgs("PROMPT", plain); r.Count == 0 {
-			s.setPrompt(plain)
+			s.setPrompt(plain, ls[0]...)
 		}
 	})
 }
@@ -561,7 +567,7 @@ func (s *session) flushPartial() {
 		s.e.showDecoded(s, s.e.decodeLines(s, ln))
 	}
 	s.e.holdFlush(s)
-	s.prompt = ""
+	s.prompt, s.promptSpans = "", nil
 }
 
 // processLine is the pipeline for one line received from a world: TF's triggers and gags, then
