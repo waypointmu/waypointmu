@@ -813,10 +813,14 @@ func (e *Engine) pick(world string) *session {
 
 // Send implements tf.Sessions: TF's sends go through the send boundary (Lua and JS aliases).
 func (e *Engine) Send(world, text string) bool {
-	if aw := e.attached(world); aw != nil {
-		return e.attSend(aw, text, true) // a world a relay holds (attached.go)
+	ref, ok := e.resolveWorld(world)
+	if !ok {
+		return false
 	}
-	s := e.pick(world)
+	if ref.attach != nil {
+		return e.attSend(ref.attach, text, true) // a world a relay holds (attached.go)
+	}
+	s := ref.direct
 	if s == nil || !s.open() {
 		return false
 	}
