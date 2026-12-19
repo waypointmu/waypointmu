@@ -11,7 +11,7 @@ package engine
 //	/a11y category <name>        tag the line: channel, page, combat, system or any name
 //	/a11y mute | unmute          do not speak this line (it still displays, logs and matches triggers)
 //	/a11y off | on               every /a11y command but list/on/off does nothing while off
-//	/a11y list                   the world's announcement rules (macros named a11y_<n>)
+//	/a11y list [-j]              the announcement rules (macros named a11y_<n>); -j sends them to the window as the "a11y-rules" event
 //
 // While a game line goes through the triggers the commands annotate that line (the annotation
 // travels with the line to the window, gui.Line.A11y). Anywhere else, in a hook such as CONNECT
@@ -87,7 +87,11 @@ func (e *Engine) cmdA11y(args string) {
 		e.echo("% a11y: announcements " + strings.ToLower(sub))
 		return
 	case "list":
-		e.a11yList()
+		if rest == "-j" {
+			e.a11yRules()
+		} else {
+			e.a11yList()
+		}
 		return
 	}
 	e.a11y.mu.Lock()
@@ -182,6 +186,37 @@ func (e *Engine) a11yApply(world, sub string, n *gui.A11y) {
 		n.Mute, n.Also = false, false
 		e.a11yEvent(world, n)
 	}
+}
+
+// A11yRule is a rule of the "a11y-rules" event: a macro named a11y_<n> as the window's rule list needs it.
+type A11yRule struct {
+	Name     string `json:"name"`
+	Pattern  string `json:"pattern"`  // the -t pattern ("" for a hook)
+	Style    string `json:"style"`    // glob, regexp or simple
+	Hook     bool   `json:"hook"`     // a -h macro (its event is in the name: a11y_<n>_<EVENT>)
+	Body     string `json:"body"`     // what the macro runs
+	World    string `json:"world"`    // "" for every world
+	Enabled  bool   `json:"enabled"`  // false when the macro's -E condition is 0
+	Priority int    `json:"priority"` // -p
+}
+
+// a11yRules sends the window the announcement rules, the macros named a11y_<n>.
+func (e *Engine) a11yRules() {
+	rules := []A11yRule{}
+	for _, m := range e.in.Macros() {
+		if !strings.HasPrefix(m.Name, "a11y_") {
+			continue
+		}
+		r := A11yRule{Name: m.Name, Body: m.Body, World: m.World, Enabled: strings.TrimSpace(m.Cond) != "0", Priority: m.Priority}
+		if m.Trig != nil {
+			r.Pattern, r.Style = m.Trig.Str, m.Trig.Style
+		}
+		if m.IsHook {
+			r.Hook = true
+		}
+		rules = append(rules, r)
+	}
+	e.emitOnce("", "a11y-rules", map[string]any{"rules": rules})
 }
 
 // a11yList shows the world's announcement rules: the macros the rule builder writes, named a11y_<n>.

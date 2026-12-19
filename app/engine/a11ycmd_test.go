@@ -182,3 +182,33 @@ func TestA11yFromAHookMacro(t *testing.T) {
 		return false
 	})
 }
+
+func TestA11yListJSONRules(t *testing.T) {
+	e, r := a11yGame(t)
+	sendLine(e, `/def -F -mregexp -t'^(.*) pages: (.*)$' a11y_1 = /a11y say -i Page from %{P1}`)
+	sendLine(e, `/def -E0 -F -t'x*' -w a11y_2 = /a11y mute`)
+	sendLine(e, `/def -hCONNECT a11y_3_CONNECT = /a11y say Connected`)
+	sendLine(e, `/def -t'y*' unrelated = /echo no`)
+	sendLine(e, `/a11y list -j`)
+	eventually(t, r, "rules", func() bool { return len(r.named("a11y-rules")) == 1 })
+	rules := r.named("a11y-rules")[0].(map[string]any)["rules"].([]any)
+	if len(rules) != 3 {
+		t.Fatalf("rules %v", rules)
+	}
+	r1 := rules[0].(map[string]any)
+	if r1["name"] != "a11y_1" || r1["style"] != "regexp" || r1["pattern"] != "^(.*) pages: (.*)$" || r1["enabled"] != true || r1["body"] != "/a11y say -i Page from %{P1}" {
+		t.Fatalf("rule 1 %v", r1)
+	}
+	if rules[1].(map[string]any)["enabled"] != false || rules[2].(map[string]any)["hook"] != true {
+		t.Fatalf("rules %v", rules)
+	}
+}
+
+func TestA11yDisabledRuleDoesNotFire(t *testing.T) {
+	e, r := a11yGame(t)
+	sendLine(e, `/def -E0 -F -t'quiet*' a11y_4 = /a11y say nope`)
+	sendLine(e, "say quiet please")
+	if a := waitLine(t, r, "quiet please"); a != nil {
+		t.Fatalf("a disabled rule fired: %v", a)
+	}
+}
