@@ -144,6 +144,7 @@ func (e *Engine) bootStep(name string) {
 		}
 		if !e.o.NoRC && !mode.NoRC {
 			e.loadRC()
+			e.a11yLoad(false) // the announcement rules /a11y save kept
 		}
 	case boot.StepActivate:
 		// Lua starts per world (docs/design/08); client-wide packages start here

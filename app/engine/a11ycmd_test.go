@@ -5,6 +5,7 @@ package engine
 import (
 	"bufio"
 	"net"
+	"os"
 	"strings"
 	"testing"
 )
@@ -211,4 +212,46 @@ func TestA11yDisabledRuleDoesNotFire(t *testing.T) {
 	if a := waitLine(t, r, "quiet please"); a != nil {
 		t.Fatalf("a disabled rule fired: %v", a)
 	}
+}
+
+func TestA11yWholeLineAndCaptures(t *testing.T) {
+	e, r := a11yGame(t)
+	sendLine(e, `/def -F -mregexp -t'(?i)^(.+?) says, "(.*)"$' a11y_5 = /a11y category room %; /a11y say %{P1} says: %{P2} (%*) 100%%`)
+	sendLine(e, `say Dana says, "Hello"`)
+	a := waitLine(t, r, `Dana says, "Hello"`)
+	if a["say"] != `Dana says: Hello (Dana says, "Hello") 100%` || a["category"] != "room" {
+		t.Fatalf("annotation %v", a)
+	}
+}
+
+func TestA11ySaveAndLoadKeepTheRules(t *testing.T) {
+	e, r := a11yGame(t)
+	sendLine(e, `/def -F -mregexp -t'^(.*) pages: (.*)$' -wa11y a11y_1 = /a11y say -i Page from %{P1}`)
+	sendLine(e, `/def -E0 -F -mregexp -t"it's" a11y_2 = /a11y mute`)
+	sendLine(e, `/def -F -hDISCONNECT a11y_3_DISCONNECT = /a11y say Lost`)
+	sendLine(e, `/a11y save`)
+	eventually(t, r, "saved", func() bool { return r.has("3 rules kept in") })
+	b, err := os.ReadFile(e.a11yFile())
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		`/def -F -mregexp -t'^(.*) pages: (.*)$' -wa11y a11y_1 = /a11y say -i Page from %{P1}`,
+		`/def -E0 -F -mregexp -t"it's" a11y_2 = /a11y mute`,
+		`/def -F -hDISCONNECT a11y_3_DISCONNECT = /a11y say Lost`,
+	}
+	for _, w := range want {
+		if !strings.Contains(string(b), w+"\n") {
+			t.Fatalf("missing %q in\n%s", w, b)
+		}
+	}
+	sendLine(e, `/undef a11y_1`)
+	sendLine(e, `/undef a11y_2`)
+	sendLine(e, `/undef a11y_3_DISCONNECT`)
+	sendLine(e, `/a11y load`)
+	sendLine(e, `/a11y list -j`)
+	eventually(t, r, "rules back", func() bool {
+		ev := r.named("a11y-rules")
+		return len(ev) > 0 && len(ev[len(ev)-1].(map[string]any)["rules"].([]any)) == 3
+	})
 }

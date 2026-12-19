@@ -11,6 +11,7 @@ package engine
 //	/a11y category <name>        tag the line: channel, page, combat, system or any name
 //	/a11y mute | unmute          do not speak this line (it still displays, logs and matches triggers)
 //	/a11y off | on               every /a11y command but list/on/off does nothing while off
+//	/a11y save | load            keep the rules (macros named a11y_<n>) in <data folder>/a11y-rules.tf; start-up loads it
 //	/a11y list [-j]              the announcement rules (macros named a11y_<n>); -j sends them to the window as the "a11y-rules" event
 //
 // While a game line goes through the triggers the commands annotate that line (the annotation
@@ -20,8 +21,13 @@ package engine
 // important and category and sound are the last one set, mute follows the last mute or unmute.
 
 import (
+	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
+
+	"github.com/waypointmu/gtfparser"
 
 	"github.com/waypointmu/waypointmu/front/gui"
 )
@@ -85,6 +91,12 @@ func (e *Engine) cmdA11y(args string) {
 		e.a11y.disa = strings.EqualFold(sub, "off")
 		e.a11y.mu.Unlock()
 		e.echo("% a11y: announcements " + strings.ToLower(sub))
+		return
+	case "save":
+		e.a11ySave()
+		return
+	case "load":
+		e.a11yLoad(true)
 		return
 	case "list":
 		if rest == "-j" {
@@ -200,6 +212,14 @@ type A11yRule struct {
 	Priority int    `json:"priority"` // -p
 }
 
+func (e *Engine) a11yRule(m *gtfparser.Macro) A11yRule {
+	r := A11yRule{Name: m.Name, Body: m.Body, World: m.World, Enabled: strings.TrimSpace(m.Cond) != "0", Priority: m.Priority, Hook: m.IsHook}
+	if m.Trig != nil {
+		r.Pattern, r.Style = m.Trig.Str, m.Trig.Style
+	}
+	return r
+}
+
 // a11yRules sends the window the announcement rules, the macros named a11y_<n>.
 func (e *Engine) a11yRules() {
 	rules := []A11yRule{}
@@ -207,14 +227,7 @@ func (e *Engine) a11yRules() {
 		if !strings.HasPrefix(m.Name, "a11y_") {
 			continue
 		}
-		r := A11yRule{Name: m.Name, Body: m.Body, World: m.World, Enabled: strings.TrimSpace(m.Cond) != "0", Priority: m.Priority}
-		if m.Trig != nil {
-			r.Pattern, r.Style = m.Trig.Str, m.Trig.Style
-		}
-		if m.IsHook {
-			r.Hook = true
-		}
-		rules = append(rules, r)
+		rules = append(rules, e.a11yRule(m))
 	}
 	e.emitOnce("", "a11y-rules", map[string]any{"rules": rules})
 }
@@ -229,4 +242,77 @@ func clipRunes(s string, n int) string {
 		return string(r[:n])
 	}
 	return s
+}
+
+// a11yFile is where the announcement rules are kept between runs.
+func (e *Engine) a11yFile() string { return filepath.Join(e.data, "a11y-rules.tf") }
+
+// a11yDef is the /def line of a rule macro (the rule builder's own form).
+func a11yDef(r A11yRule, fall bool) string {
+	var b strings.Builder
+	b.WriteString("/def")
+	if !r.Enabled {
+		b.WriteString(" -E0")
+	}
+	if fall {
+		b.WriteString(" -F")
+	}
+	if r.Priority != 1 {
+		fmt.Fprintf(&b, " -p%d", r.Priority)
+	}
+	if r.Hook {
+		if i := strings.LastIndex(r.Name, "_"); i > 0 {
+			fmt.Fprintf(&b, " -h%s", r.Name[i+1:])
+		}
+	} else {
+		q := "'"
+		if strings.Contains(r.Pattern, "'") {
+			q = `"`
+		}
+		fmt.Fprintf(&b, " -m%s -t%s%s%s", r.Style, q, r.Pattern, q)
+	}
+	if r.World != "" {
+		fmt.Fprintf(&b, " -w%s", r.World)
+	}
+	fmt.Fprintf(&b, " %s = %s", r.Name, r.Body)
+	return b.String()
+}
+
+// a11ySave writes the rules to the data folder so they are there at the next start.
+func (e *Engine) a11ySave() {
+	var b strings.Builder
+	b.WriteString("; announcement rules (/a11y save writes this file, start-up loads it)\n")
+	n := 0
+	for _, m := range e.in.Macros() {
+		if !strings.HasPrefix(m.Name, "a11y_") {
+			continue
+		}
+		r := e.a11yRule(m)
+		b.WriteString(a11yDef(r, m.Fall) + "\n")
+		n++
+	}
+	if e.data == "" {
+		e.echo("% a11y: there is no data folder to keep the rules in")
+		return
+	}
+	if err := os.MkdirAll(e.data, 0o755); err != nil {
+		e.echo("% a11y: " + err.Error())
+		return
+	}
+	if err := os.WriteFile(e.a11yFile(), []byte(b.String()), 0o644); err != nil {
+		e.echo("% a11y: " + err.Error())
+		return
+	}
+	e.echo(fmt.Sprintf("%% a11y: %d rules kept in %s", n, e.a11yFile()))
+}
+
+// a11yLoad reads the rules back (at start-up quietly).
+func (e *Engine) a11yLoad(say bool) {
+	if _, err := os.Stat(e.a11yFile()); err != nil {
+		if say {
+			e.echo("% a11y: no saved rules")
+		}
+		return
+	}
+	e.in.Exec("/load -q " + e.a11yFile())
 }
