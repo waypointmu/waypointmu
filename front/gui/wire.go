@@ -63,7 +63,23 @@ type Line struct {
 	Kind    string `json:"kind"`
 	Spans   []Span `json:"spans"`
 	Prompt  bool   `json:"prompt,omitempty"`
+	// A11y is what /a11y (a TF trigger's body) said about this line for the screen reader; the
+	// window follows it only in Accessibility mode. Absent for nearly every line.
+	A11y *A11y `json:"a11y,omitempty"`
 }
+
+// A11y is the accessibility annotation of a line or of a standalone announcement (the "a11y" event).
+type A11y struct {
+	Say       string `json:"say,omitempty"`       // spoken instead of the line (with Also: before it)
+	Important bool   `json:"important,omitempty"` // the say bypasses the batching and the activity frequency
+	Also      bool   `json:"also,omitempty"`      // the line itself is still spoken after the say
+	Sound     string `json:"sound,omitempty"`     // "beep" or a name; played as the accessibility cue
+	Category  string `json:"category,omitempty"`  // channel, page, combat, system or a name of the player's own
+	Mute      bool   `json:"mute,omitempty"`      // the line is displayed and logged but not spoken
+}
+
+// Empty reports whether the annotation says nothing.
+func (a *A11y) Empty() bool { return a == nil || *a == A11y{} }
 
 // Text is the line's plain text.
 func (l Line) Text() string {

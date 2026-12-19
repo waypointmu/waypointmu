@@ -27,6 +27,7 @@ import (
 // session is one world connection with its own screen (a tab in the window). Loop-owned. The
 // session id the window sees is the TF world name.
 type session struct {
+	nextNote    *gui.A11y // the /a11y annotation of the line being shown (showWorldLineKind takes it)
 	e           *Engine
 	world       gtfparser.WorldInfo
 	worldID     string // the saved world (config) it was opened from, "" for a quick connect
@@ -626,7 +627,9 @@ func (e *Engine) showWorldLineKind(s *session, kind string, spans []gui.Span, pl
 	if bg && s.unread == 0 && !noActive {
 		e.withWorld(s, func() { e.in.FireHookArgs("PREACTIVITY", s.id()) })
 	}
-	e.show(s, gui.Line{Kind: kind, Spans: spans})
+	note := s.nextNote
+	s.nextNote = nil
+	e.show(s, gui.Line{Kind: kind, Spans: spans, A11y: note})
 	e.in.RecordWorldLineAttr(s.id(), plain, attrs)
 	if bg {
 		if noActive {

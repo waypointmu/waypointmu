@@ -21,6 +21,7 @@ func (e *Engine) install() {
 		"version":   e.cmdVersion,   // identity.go
 		"emojitype": e.cmdEmojitype, // emojitype.go
 		"charset":   e.cmdCharset,   // charsetcmd.go
+		"a11y":      e.cmdA11y,      // a11ycmd.go
 	}
 	e.in.RegisterCommand("devtools", e.cmdDevtools) // relays.go
 	e.in.RegisterCommand("developertools", e.cmdDevtools)

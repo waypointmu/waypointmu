@@ -92,6 +92,7 @@ type lineIn struct {
 type tfVerdict struct {
 	res   *gtfparser.LineResult
 	shown []gui.Span
+	note  *gui.A11y // what /a11y said about the line (a11ycmd.go)
 }
 
 // lineTF is the TF stage, in the TF context: TF's triggers and gags, then its watchdog and
@@ -100,13 +101,14 @@ func (e *Engine) lineTF(j *core.LineJob, done func(any)) {
 	in := j.Line.(*lineIn)
 	var res *gtfparser.LineResult
 	e.withWorld(in.s, func() {
+		e.a11yBegin(in.s.id())
 		res = e.in.ProcessText(gtfparser.LineInput{Text: in.plain, World: in.s.id()})
 		// tf gags a line its watchdog or watchname catches, after the triggers ran
 		if !res.Gag && e.in.CheckWatch(in.s.id(), res.Line.Text) {
 			res.Gag = true
 		}
 	})
-	done(&tfVerdict{res: res, shown: e.overlay(in.spans, res)})
+	done(&tfVerdict{res: res, shown: e.overlay(in.spans, res), note: e.a11yTake(in.s.id())})
 }
 
 // lineWorld is the world stage, in the world's context on a hit: Lua's triggers, then JS's.
@@ -128,6 +130,8 @@ func (e *Engine) lineCommit(j *core.LineJob) {
 		r = *f
 	}
 	defer e.showAfter(s, r.after)
+	defer e.a11yLeftover(s) // a gagged or quiet line is not shown: its say and sound still go out
+	s.nextNote = v.note
 	if r.gag {
 		return
 	} else if r.changed && !res.Gag {
