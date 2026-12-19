@@ -36,6 +36,7 @@ The numbers are the order the documents were written; they are not renumbered. T
 | 28-client-level-packages.md | Client-level packages |
 | 31-web-client.md | Web client (later design) |
 | 33-cli-entry-points.md | Shell entry points: `wpmu --run` and `wpmu --pkg` (wpmu 0.4.1) |
+| 34-central-event-bus.md | The engine's central event bus and registry: shells, TF, Lua and JS bind to one set of items (stage 1 built) |
 | web-js-packages.md | JavaScript packages in the web client |
 | web-std-websocket.md | Permission-gated WebSocket (not implemented) |
 

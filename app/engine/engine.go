@@ -126,6 +126,7 @@ type Options struct {
 // Engine is the running assembly.
 type Engine struct {
 	tfvars       map[string]string // the window's TinyFugue variables that have changed, and their values (tfvars.go)
+	varBus       varBus            // subscriptions to central variable changes (vardata.go)
 	tfkeysAt     time.Time         // when the bound keys were last compared (tfkeys.go)
 	tfkeysSig    string            // the bound keys the window was last told
 	tfkeysSent   bool
