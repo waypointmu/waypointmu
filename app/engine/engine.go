@@ -102,6 +102,9 @@ type Options struct {
 	// Worlds are the saved worlds (~/.wpmu/worlds.tf), defined in TinyFugue at start so /connect
 	// knows them.
 	Worlds func() []gtfparser.WorldInfo
+	// SavedWorldID names the saved world a world (by tab name, else address) is, "" when none: a
+	// relay world and a saved world of one address share one command history (history.go).
+	SavedWorldID func(name, host string, port int) string
 	// PermFile is where remembered permission grants are kept (permissions.json); "" keeps none.
 	PermFile string
 	// HistoryDir holds each world's command history (<config>/history); "" keeps none on disk.

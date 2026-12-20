@@ -16,9 +16,13 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/waypointmu/waypointmu/pkg/mpkg"
 )
 
 // Command history is kept per WORLD (not per session) as
@@ -64,6 +68,8 @@ type historyStore struct {
 	now   func() time.Time
 	mu    sync.Mutex
 	lists map[string]*historyList
+
+	mergeChecked map[string]bool // legacy merges settled in this process
 }
 
 func newHistoryStore(dir string, max func() int) *historyStore {
@@ -327,13 +333,65 @@ func (h *historyStore) clear(key string) error {
 
 // ---- the engine's API ----
 
+// HistoryRef names the world a history belongs to, for a session this engine does not hold itself
+// (a relay's world shown in a tab of this client). The window's keystrokes are this machine's, so
+// they are kept here, in the same store and under the same keys as a direct session's.
+type HistoryRef struct {
+	Name       string // the tab's world name (matched against the saved worlds when WorldID is empty)
+	Host       string
+	Port       int
+	WorldID    string // the saved world, when the caller knows it
+	RemoteEcho bool   // the game turned echo off: a password is being typed, nothing is recorded
+}
+
+// histTarget is where one session's history lives: the key it records under, and the older
+// "h-host:port" file that belongs to the same world once it is a saved one (merged in once).
+type histTarget struct {
+	key, legacy string
+	remoteEcho  bool
+}
+
+func addrKey(host string, port int) string {
+	return fmt.Sprintf("h-%s:%d", strings.ToLower(host), port)
+}
+
+// addrUnique reports whether at most one saved world has this address: only then is an address's
+// history certain to be that world's.
+func (e *Engine) addrUnique(host string, port int) bool {
+	if e.o.Worlds == nil {
+		return true
+	}
+	n := 0
+	for _, w := range e.o.Worlds() {
+		if strings.EqualFold(w.Host, host) && w.Port == strconv.Itoa(port) {
+			n++
+		}
+	}
+	return n <= 1
+}
+
+// targetOf is the history target of a world known by name, address and (maybe) saved id.
+func (e *Engine) targetOf(r HistoryRef) histTarget {
+	if r.WorldID == "" && e.o.SavedWorldID != nil {
+		r.WorldID = e.o.SavedWorldID(r.Name, r.Host, r.Port)
+	}
+	t := histTarget{key: addrKey(r.Host, r.Port), remoteEcho: r.RemoteEcho}
+	if r.WorldID != "" {
+		t.legacy, t.key = t.key, "w-"+r.WorldID
+		if !e.addrUnique(r.Host, r.Port) {
+			t.legacy = ""
+		}
+	}
+	return t
+}
+
 // historyKey is the world key of a session: "w-"+the saved world id when it was opened from a
 // world, else "h-host:port" (squatClient's keys, so its history files carry over).
 func (s *session) historyKey() string {
 	if s.worldID != "" {
 		return "w-" + s.worldID
 	}
-	return fmt.Sprintf("h-%s:%d", strings.ToLower(s.world.Host), s.port())
+	return addrKey(s.world.Host, s.port())
 }
 
 func (e *Engine) histStore() *historyStore {
@@ -347,18 +405,27 @@ func (e *Engine) histStore() *historyStore {
 	return e.hist
 }
 
-// historyKeyOf resolves a session id to its world's history key.
-func (e *Engine) historyKeyOf(id string) (key string, remoteEcho bool, err error) {
+// historyTargetOf resolves a session id to its world's history target: a direct session, an
+// attached relay world (by its key or tab), else an error saying why there is none.
+func (e *Engine) historyTargetOf(id string) (t histTarget, err error) {
 	if id == "" {
-		return "console", false, nil // the Home tab's command line
+		return histTarget{key: "console"}, nil // the Home tab's command line
 	}
 	_ = e.Do(func() {
-		s := e.sessions[id]
-		if s == nil {
-			err = errors.New("no session " + id)
+		if s := e.sessions[id]; s != nil {
+			t = e.targetOf(HistoryRef{Name: s.world.Name, Host: s.world.Host, Port: s.port(), WorldID: s.worldID, RemoteEcho: s.remoteEcho})
+			if s.worldID == "" {
+				t.legacy = ""
+			}
 			return
 		}
-		key, remoteEcho = s.historyKey(), s.remoteEcho
+		if aw := e.attached(id); aw != nil {
+			if host, port, _, ok := mpkg.ParseRelayWorld(aw.key); ok {
+				t = e.targetOf(HistoryRef{Name: id, Host: host, Port: port})
+				return
+			}
+		}
+		err = errors.New("no session " + id)
 	})
 	return
 }
@@ -371,9 +438,25 @@ func (e *Engine) RecordHistory(id, text string) error {
 	if e.o.HistoryDir == "" {
 		return nil
 	}
-	key, remoteEcho, err := e.historyKeyOf(id)
-	if err != nil || remoteEcho {
+	t, err := e.historyTargetOf(id)
+	if err != nil {
 		return err
+	}
+	return e.recordTarget(id, t, text)
+}
+
+// RecordHistoryRef is RecordHistory for a session another holder keeps (see HistoryRef); id is the
+// window's id for it.
+func (e *Engine) RecordHistoryRef(id string, r HistoryRef, text string) error {
+	if e.o.HistoryDir == "" {
+		return nil
+	}
+	return e.recordTarget(id, e.targetOf(r), text)
+}
+
+func (e *Engine) recordTarget(id string, t histTarget, text string) error {
+	if t.remoteEcho {
+		return nil
 	}
 	if _, secret := MaskSecret(text); secret {
 		return nil
@@ -381,35 +464,174 @@ func (e *Engine) RecordHistory(id, text string) error {
 	if e.SetsSecretSetting(id, text) { // /package settings with a secret's value (pkgsettings.go)
 		return nil
 	}
-	_, err = e.histStore().record(key, text)
+	h := e.histStore()
+	if err := h.mergeLegacy(t.key, t.legacy); err != nil {
+		return err
+	}
+	_, err := h.record(t.key, text)
 	return err
 }
 
 // History returns the session's world's history newest-first, filtered by query.
 func (e *Engine) History(id, query string, o HistoryOpts) (HistoryPage, error) {
-	key, _, err := e.historyKeyOf(id)
-	if err != nil || e.o.HistoryDir == "" {
+	t, err := e.historyTargetOf(id)
+	if err != nil {
 		return HistoryPage{Entries: []HistoryEntry{}}, err
 	}
-	return e.histStore().query(key, query, o)
+	return e.historyTarget(t, query, o)
+}
+
+// HistoryOf is History for a session another holder keeps.
+func (e *Engine) HistoryOf(r HistoryRef, query string, o HistoryOpts) (HistoryPage, error) {
+	return e.historyTarget(e.targetOf(r), query, o)
+}
+
+func (e *Engine) historyTarget(t histTarget, query string, o HistoryOpts) (HistoryPage, error) {
+	if e.o.HistoryDir == "" {
+		return HistoryPage{Entries: []HistoryEntry{}}, errors.New("history is not kept (no data folder)")
+	}
+	h := e.histStore()
+	if err := h.mergeLegacy(t.key, t.legacy); err != nil {
+		return HistoryPage{Entries: []HistoryEntry{}}, err
+	}
+	return h.query(t.key, query, o)
 }
 
 // DeleteHistory removes one entry.
 func (e *Engine) DeleteHistory(id string, entry uint64) error {
-	key, _, err := e.historyKeyOf(id)
+	t, err := e.historyTargetOf(id)
 	if err != nil || e.o.HistoryDir == "" {
 		return err
 	}
-	return e.histStore().remove(key, entry)
+	return e.mutateTarget(t, func(h *historyStore) error { return h.remove(t.key, entry) })
 }
 
 // ClearHistory removes the world's whole history.
 func (e *Engine) ClearHistory(id string) error {
-	key, _, err := e.historyKeyOf(id)
+	t, err := e.historyTargetOf(id)
 	if err != nil || e.o.HistoryDir == "" {
 		return err
 	}
-	return e.histStore().clear(key)
+	return e.mutateTarget(t, func(h *historyStore) error { return h.clear(t.key) })
+}
+
+// DeleteHistoryRef and ClearHistoryRef are the same for a session another holder keeps.
+func (e *Engine) DeleteHistoryRef(r HistoryRef, entry uint64) error {
+	t := e.targetOf(r)
+	return e.mutateTarget(t, func(h *historyStore) error { return h.remove(t.key, entry) })
+}
+
+func (e *Engine) ClearHistoryRef(r HistoryRef) error {
+	t := e.targetOf(r)
+	return e.mutateTarget(t, func(h *historyStore) error { return h.clear(t.key) })
+}
+
+func (e *Engine) mutateTarget(t histTarget, f func(*historyStore) error) error {
+	if e.o.HistoryDir == "" {
+		return nil
+	}
+	h := e.histStore()
+	if err := h.mergeLegacy(t.key, t.legacy); err != nil {
+		return err
+	}
+	return f(h)
+}
+
+// mergeLegacy folds the "h-host:port" history of a world into its "w-<id>" history, once. The
+// world was a quick connect when those commands were typed, and became a saved world (or a relay
+// world matched to one) afterwards: its history follows it. Nothing is deleted: the old file stays
+// as it is, and a copy of the target's file made before the first merge is kept beside it as
+// <file>.premerge. merged.json remembers what was merged, so a later delete or clear is not undone.
+func (h *historyStore) mergeLegacy(key, legacy string) error {
+	if legacy == "" || legacy == key {
+		return nil
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	pair := key + "<-" + legacy
+	if h.mergeChecked[pair] {
+		return nil
+	}
+	marker := filepath.Join(h.dir, "merged.json")
+	done := map[string][]string{}
+	if b, err := os.ReadFile(marker); err == nil {
+		_ = json.Unmarshal(b, &done)
+	}
+	for _, k := range done[key] {
+		if k == legacy {
+			h.markChecked(pair)
+			return nil
+		}
+	}
+	if _, err := os.Stat(filepath.Join(h.dir, historyFile(legacy))); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			h.markChecked(pair)
+			return nil
+		}
+		return fmt.Errorf("history: %w", err)
+	}
+	old, err := h.get(legacy)
+	if err != nil {
+		return err
+	}
+	l, err := h.get(key)
+	if err != nil {
+		return err
+	}
+	if len(old.entries) > 0 {
+		if _, serr := os.Stat(l.path); serr == nil {
+			bak := l.path + ".premerge"
+			if _, berr := os.Stat(bak); errors.Is(berr, os.ErrNotExist) {
+				b, rerr := os.ReadFile(l.path)
+				if rerr != nil {
+					return fmt.Errorf("history: %w", rerr)
+				}
+				if werr := atomicWriteFile(bak, b); werr != nil {
+					return werr
+				}
+			}
+		}
+		all := append(append([]HistoryEntry(nil), old.entries...), l.entries...)
+		sort.SliceStable(all, func(i, j int) bool { return all[i].TS < all[j].TS })
+		type seen struct {
+			ts   int64
+			text string
+		}
+		got := map[seen]bool{}
+		merged := make([]HistoryEntry, 0, len(all))
+		for _, e := range all {
+			k := seen{e.TS, e.Text}
+			if got[k] {
+				continue
+			}
+			got[k] = true
+			e.ID = uint64(len(merged))
+			merged = append(merged, e)
+		}
+		if m := h.max(); len(merged) > m {
+			merged = merged[len(merged)-m:]
+		}
+		prev, prevNext := l.entries, l.nextID
+		l.entries, l.nextID = merged, uint64(len(merged))
+		if err := l.rewrite(); err != nil {
+			l.entries, l.nextID = prev, prevNext
+			return err
+		}
+	}
+	done[key] = append(done[key], legacy)
+	b, _ := json.Marshal(done)
+	if err := atomicWriteFile(marker, b); err != nil {
+		return err
+	}
+	h.markChecked(pair)
+	return nil
+}
+
+func (h *historyStore) markChecked(pair string) {
+	if h.mergeChecked == nil {
+		h.mergeChecked = map[string]bool{}
+	}
+	h.mergeChecked[pair] = true
 }
 
 // secretPatterns recognise input lines that carry a password (squatClientDaemon's secret.go).
