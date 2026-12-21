@@ -2,11 +2,11 @@
 // Copyright (C) 2026 Rick Bird
 
 // Package ttype implements TERMINAL-TYPE (RFC 1091) with MTTS (Mud Terminal
-// Type Standard): the client answers successive SEND requests with its name
-// as real TinyFugue does ("TINYFUGUE"), then the terminal type, then "MTTS <bits>", then "WPMU". wpmu
-// deliberately presents itself as TinyFugue first: it is a compatible implementation, games key their
-// client handling (prompts, colours) on that name, and no game knows any other. The trailing "WPMU" (it was "GTF" before the rename) is
-// for servers that read the whole cycle and want to enable wpmu-specific features.
+// Type Standard): the client answers successive SEND requests, first
+// with its own name in upper case (WAYPOINTMU for the desktop client, WPMU for the terminal client; TINYFUGUE
+// only when a client has no name), then the terminal type, then "MTTS <bits>", then "WPMU". Servers decide
+// prompts from negotiation (EOR, GA, SGA) and use the name only as a fallback. The trailing "WPMU" is for
+// servers that read the whole cycle and want to enable wpmu-specific features.
 package ttype
 
 import (
@@ -79,7 +79,17 @@ func Replies(e telnet.EnvInfo) []string {
 	// MTTS order: client name, terminal type, capability bits (Evennia and others read the cycle strictly in
 	// that order). Then our own name for a server that keeps asking until an answer repeats, so it can
 	// switch on gtf-specific features; servers that stop after three answers never see it.
-	return []string{"TINYFUGUE", term, "MTTS " + strconv.Itoa(Bits(e)), "WPMU"}
+	return []string{clientAnswer(e), term, "MTTS " + strconv.Itoa(Bits(e)), "WPMU"}
+}
+
+// clientAnswer is the first answer: the client's own name in upper case (the desktop client is "WAYPOINTMU",
+// the terminal client "WPMU"), TINYFUGUE only when the client has no name of its own. Servers decide prompts
+// from telnet negotiation (EOR, GA, SGA) first and from this name only as a fallback.
+func clientAnswer(e telnet.EnvInfo) string {
+	if n := strings.ToUpper(strings.TrimSpace(e.ClientName)); n != "" {
+		return n
+	}
+	return "TINYFUGUE"
 }
 
 func (h *H) OnSubneg(s *telnet.Session, data []byte) bool {

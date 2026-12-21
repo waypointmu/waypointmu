@@ -80,7 +80,7 @@ func TestNAWSAndTType(t *testing.T) {
 	srv.Expect(nettest.IAC(telnet.WILL, telnet.OptTType))
 	ask := nettest.SB(telnet.OptTType, 1)
 	srv.Send(ask)
-	srv.Expect(nettest.SB(telnet.OptTType, append([]byte{0}, "TINYFUGUE"...)...))
+	srv.Expect(nettest.SB(telnet.OptTType, append([]byte{0}, "WPMU"...)...))
 	srv.Send(ask)
 	srv.Expect(nettest.SB(telnet.OptTType, append([]byte{0}, "XTERM-256COLOR"...)...)) // MTTS order: terminal type second
 	srv.Send(ask)

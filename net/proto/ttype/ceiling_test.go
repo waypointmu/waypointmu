@@ -33,7 +33,7 @@ func TestCeiling(t *testing.T) {
 		if Bits(e)&Mouse != 0 {
 			t.Errorf("%q claims mouse reporting", c.setting)
 		}
-		if r[0] != "TINYFUGUE" || e.ClientName != "wpmu" {
+		if r[0] != "WPMU" || e.ClientName != "wpmu" {
 			t.Errorf("%q changed the client name: %v", c.setting, r)
 		}
 	}

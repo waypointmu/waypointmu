@@ -128,7 +128,7 @@ func TestHandoffTCPMidLineMidCompression(t *testing.T) {
 	// the TTYPE answer cycle continues where it was: the first SEND was answered
 	// by the old process, the second must give the next name
 	srv.Read(len(nettest.IAC(telnet.WILL, telnet.OptTType)))
-	srv.Read(len(nettest.SB(telnet.OptTType, append([]byte{0}, "TINYFUGUE"...)...)))
+	srv.Read(len(nettest.SB(telnet.OptTType, append([]byte{0}, "WPMU"...)...)))
 	srv.Expect(nettest.SB(telnet.OptTType, append([]byte{0}, "XTERM"...)...)) // the terminal type is second (MTTS order)
 	// and writes go out through the new connection
 	n.SendLine("look")

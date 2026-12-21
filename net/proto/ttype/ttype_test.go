@@ -57,3 +57,12 @@ func TestScreenReaderBit(t *testing.T) {
 		t.Errorf("cycle answer %q claims a screen reader", got)
 	}
 }
+
+// The first answer is the client's own name, upper case; a client without one still says TINYFUGUE.
+func TestFirstAnswerIsClientName(t *testing.T) {
+	for name, want := range map[string]string{"WaypointMU": "WAYPOINTMU", "wpmu": "WPMU", "": "TINYFUGUE"} {
+		if r := Replies(telnet.EnvInfo{ClientName: name}); r[0] != want {
+			t.Errorf("ClientName %q: first answer %q, want %q", name, r[0], want)
+		}
+	}
+}
