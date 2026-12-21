@@ -130,6 +130,8 @@ func (r *Runtime) httpTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 		})
 		return n
 	}))
+	// download(url, path): wpmu.http.download, a 2xx body saved in the package's own folder (download.go)
+	t.RawSetString("download", L.NewFunction(func(L *glua.LState) int { return r.httpDownload(L, so) }))
 	return t
 }
 
