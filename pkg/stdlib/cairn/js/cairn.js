@@ -991,7 +991,7 @@ var Element = class {
         const style = {};
         for (const sk of Object.keys(v || {})) {
           const sv = v[sk];
-          if (sv instanceof Computed || typeof sv === "string" && /^(gmcp|data|var|cmcp):/.test(sv)) {
+          if (sv instanceof Computed || typeof sv === "string" && /^(gmcp|data|var):/.test(sv)) {
             bindProp(sk === "fill" || sk === "color" ? sk : "style_" + sk, sv);
           } else {
             style[sk] = sv;
@@ -1044,7 +1044,7 @@ var Element = class {
     for (const k of Object.keys(props)) this._set(k, props[k]);
     return this;
   }
-  /** Binds a property to live data ("gmcp:Char.Vitals.hp", "data:ops.target", "var:x", "cmcp:...")
+  /** Binds a property to live data ("gmcp:Char.Vitals.hp", "data:ops.target", "var:x")
    * or a computed value; it is evaluated natively whenever the data changes. */
   bind(prop, source) {
     let uiProp = prop === "items" ? this._map.items || "rows" : this._map[prop] || prop;
@@ -1979,7 +1979,7 @@ var GraphElement = class extends Element {
     __publicField(this, "_samples", []);
     __publicField(this, "_max");
     this._max = Number(p.samples ?? 60);
-    if (p.value instanceof Computed || typeof p.value === "string" && /^(gmcp|data|var|cmcp):/.test(p.value)) this.bind("value", p.value);
+    if (p.value instanceof Computed || typeof p.value === "string" && /^(gmcp|data|var):/.test(p.value)) this.bind("value", p.value);
     else if (Array.isArray(p.value)) this.set(p.value);
     else if (p.value !== void 0) this.push(p.value);
   }

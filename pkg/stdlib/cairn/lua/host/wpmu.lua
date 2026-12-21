@@ -251,6 +251,10 @@ if type(raw.mud3d) == "table" and type(raw.mud3d.load) == "function" and type(ra
   abi.mud3d = { load = function(source) return m.load(source) end, unload = function(id) m.unload(id) end,
     configure = type(m.configure) == "function" and function(options) m.configure(options) end or nil }
 end
+-- the viewscreen's camera and magnification maths: the engine's answers (cairn.mud3d uses them, docs/mud3d.md)
+if type(raw.mud3d) == "table" and type(raw.mud3d.camera_for) == "function" then
+  abi.mud3d_camera = raw.mud3d
+end
 if type(raw.read) == "function" then
   abi.fs = { read = function(path) local bytes = raw.read(path); if bytes == nil then error("no file " .. tostring(path), 0) end; return bytes end }
 end

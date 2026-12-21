@@ -31,9 +31,9 @@ end
 
 local len = M.len
 
--- Bound sources: a value of the form `gmcp:...`, `data:...`, `var:...` or `cmcp:...`.
+-- Bound sources: a value of the form `gmcp:...`, `data:...`, or `var:...`.
 local function isBindSource(s)
-  return (string.find(s, "^gmcp:") or string.find(s, "^data:") or string.find(s, "^var:") or string.find(s, "^cmcp:")) ~= nil
+  return (string.find(s, "^gmcp:") or string.find(s, "^data:") or string.find(s, "^var:")) ~= nil
 end
 
 -- Binds `prop` to `source` (a path string or a Computed). Appends the patches to `ps`.
@@ -235,8 +235,8 @@ function Element:set(props)
   return self
 end
 
---- Binds a property to live data (`"gmcp:Char.Vitals.hp"`, `"data:ops.target"`, `"var:x"`,
---- `"cmcp:..."`) or to a computed value. It is evaluated natively whenever the data changes.
+--- Binds a property to live data (`"gmcp:Char.Vitals.hp"`, `"data:ops.target"`, `"var:x"`)
+--- or to a computed value. It is evaluated natively whenever the data changes.
 --- @param prop string The property name.
 --- @param source string|Computed The source path, or a computed value.
 --- @return Element This node.

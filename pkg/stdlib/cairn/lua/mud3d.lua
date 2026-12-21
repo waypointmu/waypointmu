@@ -23,6 +23,7 @@
 -- model. Only a host's renderer can share one between packages.
 
 local abi = require("cairn.host")
+local camera = require("cairn.mud3dcamera")
 local core = require("cairn.core")
 local element = require("cairn.element")
 local errors = require("cairn.errors")
@@ -1332,5 +1333,15 @@ function M.release()
   end
   queue, jobs, frames, parked, frameBytes = {}, {}, {}, {}, 0
 end
+
+-- the viewscreen maths (SPEC section 10): the engine's answers on the WaypointMU host (abi.mud3d_camera), else the
+-- standalone formulas of cairn.mud3dcamera
+camera.bind(function() return abi.mud3d_camera end)
+M.camera_for = camera.camera_for
+M.camera_from_feed = camera.camera_from_feed
+M.mag_fov = camera.mag_fov
+M.auto_mag = camera.auto_mag
+M.apparent_px = camera.apparent_px
+M.vertical_fov = camera.vertical_fov
 
 return M
