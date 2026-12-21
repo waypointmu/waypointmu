@@ -22,6 +22,7 @@ func TestStdScreens(t *testing.T) {
 		want bool
 	}{
 		"ours, sole signed":              {load("waypointmu/object-editor", gmcpkg.Sole, ""), true},
+		"ours, the offline editor":       {load("waypointmu/offline-editor-client", gmcpkg.Sole, ""), true},
 		"ours with our library":          {load("waypointmu/object-editor", gmcpkg.Sole, "", "waypointmu/cairn-js"), true},
 		"ours with another's library":    {load("waypointmu/object-editor", gmcpkg.Sole, "", "someone/lib"), false},
 		"a developer folder":             {load("someone/x", gmcpkg.Developer, "/src/x"), true},

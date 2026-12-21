@@ -124,3 +124,32 @@ func TestRetireTakesEveryProgramsPackages(t *testing.T) {
 		}
 	}
 }
+
+// The desktop client ships two packages of its own beside the engine's: the object editor and the
+// Offline Code Editor parted out of it. Both install and both go on retire; neither is an engine library.
+func TestInstallSignedBothEditors(t *testing.T) {
+	repo := stdtest.New(t)
+	mk := func(id, v, mod string) []byte {
+		return repo.Archive(`{"format":1,"id":"`+id+`","kind":"library","version":"`+v+`","title":"editor",
+			"targets":[{"platform":"waypointmu-client","versions":"*","sandbox":"enforced"}],
+			"provides":[{"id":"editor","lang":"lua","module":"e.lua","version":"`+v+`"}]}`, map[string]string{"e.lua": "return 1\n"})
+	}
+	home := t.TempDir()
+	l := &Libs{Home: home, Repo: &Repository{Roots: []gmcpkg.Object{repo.Root}}}
+	got, err := l.InstallSigned([][]byte{mk("waypointmu/object-editor-client", "1.2.0", ""), mk("waypointmu/offline-editor-client", "1.0.0", "")})
+	if err != nil || len(got) != 2 {
+		t.Fatalf("%v %v", err, got)
+	}
+	for name, v := range map[string]string{"object-editor-client": "1.2.0", "offline-editor-client": "1.0.0"} {
+		if _, err := os.Stat(filepath.Join(home, "pkgs", name, v, "mudpackage.json")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if lf, _ := l.Lock(); len(lf.Libs) != 0 {
+		t.Fatalf("a desktop client package is an engine library: %+v", lf.Libs)
+	}
+	gone, err := l.Retire("object-editor-client", "offline-editor-client")
+	if err != nil || len(gone) != 2 {
+		t.Fatalf("%v %v", gone, err)
+	}
+}
