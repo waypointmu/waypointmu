@@ -6,6 +6,7 @@ package engine
 // new|on|off|delete and the Widget Manager do, and how a script of theirs is loaded and unloaded.
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -391,13 +392,8 @@ func (h jsWidgets) WidgetList(world string) ([]js.WidgetInfo, error) {
 	}
 	out := make([]js.WidgetInfo, 0, len(l))
 	for _, st := range l {
-		w := js.WidgetInfo{ID: st.ID, Name: st.Title(), Package: st.Package, BuiltIn: st.BuiltIn,
-			On: st.Enabled, OnAll: st.All && st.Enabled}
-		w.Installed = st.Missing == ""
-		for _, r := range st.Rules {
-			w.Rules = append(w.Rules, widgetset.RuleSummary(r))
-		}
-		out = append(out, w)
+		out = append(out, js.WidgetInfo{ID: st.ID, Name: st.Title(), Package: st.Package, BuiltIn: st.BuiltIn,
+			Installed: st.Missing == "", On: st.Enabled, OnAll: st.All && st.Enabled, Rules: widgetset.RuleSummary(st.Def, nil)})
 	}
 	return out, nil
 }
@@ -413,28 +409,34 @@ func (h jsWidgets) WidgetSwitch(world, id string, on bool) error {
 	return err
 }
 
-func (h jsWidgets) WidgetRules(id string) ([]js.WidgetRule, []string, error) {
-	d, ok := h.e.userWidgets().Get(id)
-	if !ok {
-		return nil, nil, fmt.Errorf("no widget %q", id)
-	}
-	var out []js.WidgetRule
-	for _, r := range d.Rules {
-		out = append(out, js.WidgetRule{Kind: r.Kind, Value: r.Value, Label: r.Label, Regex: r.Regex})
-	}
-	return out, d.NotIn, nil
+// widgetRules is the JSON of a widget's two trees as scripts read and write them.
+type widgetRules struct {
+	When  *widgetset.Node `json:"when"`
+	Never *widgetset.Node `json:"never"`
 }
 
-func (h jsWidgets) WidgetSetRules(id string, rules []js.WidgetRule) error {
+func (h jsWidgets) WidgetRules(id string) (json.RawMessage, error) {
+	d, ok := h.e.userWidgets().Get(id)
+	if !ok {
+		return nil, fmt.Errorf("no widget %q", id)
+	}
+	return json.Marshal(widgetRules{d.When, d.Never})
+}
+
+func (h jsWidgets) WidgetSetRules(id string, raw json.RawMessage) error {
 	d, ok := h.e.userWidgets().Get(id)
 	if !ok {
 		return fmt.Errorf("no widget %q", id)
 	}
-	d.Rules = d.Rules[:0:0]
-	for _, r := range rules {
-		d.Rules = append(d.Rules, widgetset.Rule{Kind: r.Kind, Value: r.Value, Label: r.Label, Regex: r.Regex})
+	var r widgetRules
+	if err := json.Unmarshal(raw, &r); err != nil {
+		return errors.New("rules: {when, never} expected")
 	}
-	err := h.e.userWidgets().Define(d, d.ID)
+	d.When, d.Never = r.When, r.Never
+	if d.When == nil && d.Never == nil {
+		d.Never = nil // an empty widget: never suggested
+	}
+	err := h.e.userWidgets().Define(d, d.ID) // Define checks the trees: kinds, values, depth, size, patterns
 	h.e.userWidgetsChanged()
 	return err
 }

@@ -35,29 +35,29 @@ const AllWorlds = "*"
 
 // Def is one widget definition. Exactly one of Package and Script is set.
 type Def struct {
-	ID      string   `json:"id"`
-	Name    string   `json:"name,omitempty"`
-	Icon    string   `json:"icon,omitempty"`
-	Package string   `json:"package,omitempty"` // an available package's id
-	Script  string   `json:"script,omitempty"`  // an absolute path, .js or .lua
-	Region  string   `json:"region,omitempty"`  // left, right, top, bottom
-	Suggest []string `json:"suggest,omitempty"` // GMCP message names, e.g. Room.Info (old files; the same as oob Rules)
-	// Rules are the several reasons to suggest the widget; any one that matches suggests it (rules.go).
-	Rules []Rule `json:"rules,omitempty"`
-	// NotIn holds a suggestion back in games of these kinds, families or TinyFugue world types,
-	// unless a more specific rule of the widget names the game (rules.go).
-	NotIn []string `json:"notIn,omitempty"`
+	ID      string `json:"id"`
+	Name    string `json:"name,omitempty"`
+	Icon    string `json:"icon,omitempty"`
+	Package string `json:"package,omitempty"` // an available package's id
+	Script  string `json:"script,omitempty"`  // an absolute path, .js or .lua
+	Region  string `json:"region,omitempty"`  // left, right, top, bottom
+	// When and Never are the expression trees that decide when the widget is suggested: "suggest
+	// when" and "never suggest when" (rules.go). The old flat fields below are read, converted and
+	// no longer written; Suggest is still written, as the oob names of When, for older clients.
+	When  *Node `json:"when,omitempty"`
+	Never *Node `json:"never,omitempty"`
+	// Old, read only: GMCP names, flat rules, a hold-back list and an allow-only family list.
+	Suggest  []string `json:"suggest,omitempty"`
+	Rules    []Rule   `json:"rules,omitempty"`
+	NotIn    []string `json:"notIn,omitempty"`
+	Families []string `json:"families,omitempty"`
 	// Layered says the widget has an author (author.go): the fields not in Mine follow the author's
 	// defaults, those in Mine (name, icon, region, rules, notIn) are the player's own.
 	Layered bool     `json:"layered,omitempty"`
 	Mine    []string `json:"mine,omitempty"`
 	// Overridden marks a first-party widget whose definition the player changed.
 	Overridden bool `json:"overridden,omitempty"`
-	// Families limits the suggestion to games of these families (session.GameKind.Family: mush,
-	// diku, lp, moo, evennia, muck, cold, coffeemud, ironrealms, custom). Empty: any game. It only
-	// holds a suggestion back; the player can still switch the widget on in any world.
-	Families []string `json:"families,omitempty"`
-	BuiltIn  bool     `json:"builtIn,omitempty"` // a first-party package's; never written to the file
+	BuiltIn    bool `json:"builtIn,omitempty"` // a first-party package's; never written to the file
 }
 
 // Title is the name shown.
@@ -71,9 +71,9 @@ func (d Def) Title() string {
 // Known are the first-party packages with a window. One is a definition while its package is
 // available, unless the file defines the same id.
 var Known = []Def{
-	{ID: "map", Name: "Map", Icon: "◈", Package: "waypointmu/waypoint-mapper", Region: "right", Suggest: []string{"Room.Info"}, Rules: roomRules(), NotIn: []string{"mush"}},
-	{ID: "vitals", Name: "Vitals", Icon: "♥", Package: "waypointmu/waypoint-vitals", Region: "top", Suggest: []string{"Char.Vitals"}, Rules: roomRules(), NotIn: []string{"mush"}},
-	{ID: "chat", Name: "Chat", Icon: "✉", Package: "waypointmu/waypoint-chat", Region: "bottom", Suggest: []string{"Comm.Channel"}},
+	{ID: "map", Name: "Map", Icon: "◈", Package: "waypointmu/waypoint-mapper", Region: "right", When: roomWhen("Room.Info"), Never: neverMush()},
+	{ID: "vitals", Name: "Vitals", Icon: "♥", Package: "waypointmu/waypoint-vitals", Region: "top", When: roomWhen("Char.Vitals"), Never: neverMush()},
+	{ID: "chat", Name: "Chat", Icon: "✉", Package: "waypointmu/waypoint-chat", Region: "bottom", When: &Node{Kind: RuleOOB, Values: []string{"Comm.Channel"}}},
 }
 
 // roomGames are the families whose games have rooms to map and a character with vitals. A
@@ -81,16 +81,19 @@ var Known = []Def{
 // if the game happens to send the data.
 var roomGames = []string{"diku", "lp", "moo", "evennia", "muck", "cold", "coffeemud", "ironrealms", "custom"}
 
-// roomRules suggest a map or a health bar in the games that have rooms and characters whether or
-// not the game sends any GMCP: the family is enough. (The Object Editor is no widget: it is a
+// roomWhen is "suggest when the game is of a family that has rooms and characters, or sends
+// message": the family is enough, so no GMCP is needed. (The Object Editor is no widget: it is a
 // client-level extension with a screen of its own, so it is not here.)
-func roomRules() []Rule {
-	var out []Rule
-	for _, f := range []string{"diku", "lp", "moo", "evennia", "cold", "coffeemud", "ironrealms"} {
-		out = append(out, Rule{Kind: RuleGame, Value: f})
-	}
-	return out
+func roomWhen(message string) *Node {
+	return &Node{Op: "any", Items: []Node{
+		{Kind: RuleGame, Values: []string{"diku", "lp", "moo", "evennia", "cold", "coffeemud", "ironrealms"}},
+		{Kind: RuleOOB, Values: []string{message}},
+	}}
 }
+
+// neverMush holds a suggestion back in MUSH-type games: a map or a health bar is not suggested
+// there even if the game happens to send the data.
+func neverMush() *Node { return &Node{Kind: RuleGame, Values: []string{"mush"}} }
 
 // oldPackages are the package ids the first-party widgets were once defined with; they never matched
 // an installed package. A definition that still names one means the package that replaced it.
@@ -418,10 +421,10 @@ func (s *Set) Define(d Def, replacing string) error {
 	}
 	d = normalized(d)
 	var err error
-	if d.Rules, err = CleanRules(d.Rules); err != nil {
+	if d.When, err = CleanTree(d.When); err != nil {
 		return err
 	}
-	if d.NotIn, err = CleanNotIn(d.NotIn); err != nil {
+	if d.Never, err = CleanTree(d.Never); err != nil {
 		return err
 	}
 	replacing = strings.ToLower(replacing)
@@ -467,11 +470,7 @@ func (s *Set) Define(d Def, replacing string) error {
 		}
 		// old clients read Suggest: keep the oob rules there too
 		d.Suggest = nil
-		for _, r := range d.Rules {
-			if r.Kind == RuleOOB {
-				d.Suggest = append(d.Suggest, r.Value)
-			}
-		}
+		oobNames(d.When, false, &d.Suggest)
 		f.Widgets = append(f.Widgets, d)
 		return nil
 	})
@@ -855,8 +854,10 @@ func (s *Set) anyWaitsFor(n string) bool {
 		return false
 	}
 	for _, d := range s.defs(f) {
-		for _, r := range d.Rules {
-			if r.Kind == RuleOOB && nameMatches(n, r.Value) {
+		var names []string
+		oobNames(d.When, false, &names)
+		for _, want := range names {
+			if nameMatches(n, want) {
 				return true
 			}
 		}

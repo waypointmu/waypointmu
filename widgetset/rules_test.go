@@ -18,6 +18,18 @@ type gameHost struct {
 
 func (h *gameHost) Game(w string) GameInfo { return h.info[w] }
 
+func cond(kind string, vals ...string) *Node { return &Node{Kind: kind, Values: vals} }
+func not(n *Node) *Node                      { c := *n; c.Not = !c.Not; return &c }
+func all(items ...*Node) *Node               { return group("all", items) }
+func either(items ...*Node) *Node            { return group("any", items) }
+func group(op string, items []*Node) *Node {
+	g := &Node{Op: op}
+	for _, i := range items {
+		g.Items = append(g.Items, *i)
+	}
+	return g
+}
+
 func rulesSet(t *testing.T, d Def) (*Set, *gameHost) {
 	t.Helper()
 	dir := t.TempDir()
@@ -50,117 +62,120 @@ func stOf(t *testing.T, s *Set, world, id string) Status {
 	return Status{}
 }
 
-func TestRuleGameKindFamilyAndTFType(t *testing.T) {
-	s, h := rulesSet(t, Def{Rules: []Rule{{Kind: RuleGame, Value: "cobramush"}}})
-	h.info["A"] = GameInfo{Type: "cobramush", Family: "mush", Known: true}
-	h.info["B"] = GameInfo{Type: "pennmush", Family: "mush", Known: true}
-	if !stOf(t, s, "A", "w").Suggested || stOf(t, s, "B", "w").Suggested {
-		t.Fatal("a kind names that kind only")
-	}
+func redefine(t *testing.T, s *Set, when, never *Node) {
+	t.Helper()
 	d, _ := s.Get("w")
-	d.Rules = []Rule{{Kind: RuleGame, Value: "mush"}}
+	d.When, d.Never = when, never
 	if err := s.Define(d, "w"); err != nil {
 		t.Fatal(err)
 	}
-	if !stOf(t, s, "B", "w").Suggested {
-		t.Fatal("a family names every game of it")
-	}
-	d.Rules = []Rule{{Kind: RuleGame, Value: "tiny.mush"}}
-	if err := s.Define(d, "w"); err != nil {
-		t.Fatal(err)
-	}
-	h.info["A"] = GameInfo{TFType: "tiny.mush"}
-	h.info["B"] = GameInfo{TFType: "tiny.mud"}
-	if !stOf(t, s, "A", "w").Suggested || stOf(t, s, "B", "w").Suggested {
-		t.Fatal("a TinyFugue world type names worlds of that type, with no game type settled")
-	}
-	d.Rules = []Rule{{Kind: RuleGame, Value: "tiny"}}
-	_ = s.Define(d, "w")
-	if !stOf(t, s, "B", "w").Suggested {
-		t.Fatal("tiny covers tiny.mud")
-	}
 }
 
-func TestRuleExactWorldSurvivesRename(t *testing.T) {
-	s, h := rulesSet(t, Def{Rules: []Rule{{Kind: RuleWorld, Value: "w-123", Label: "Old name"}}})
-	h.info["Old name"] = GameInfo{WorldID: "w-123"}
-	h.info["New name"] = GameInfo{WorldID: "w-123"}
-	h.info["Other"] = GameInfo{WorldID: "w-999"}
-	if !stOf(t, s, "Old name", "w").Suggested || !stOf(t, s, "New name", "w").Suggested || stOf(t, s, "Other", "w").Suggested {
-		t.Fatal("the rule follows the id")
-	}
-}
-
-func TestRuleOOBNeedsNoGameKnowledge(t *testing.T) {
-	s, _ := rulesSet(t, Def{Rules: []Rule{{Kind: RuleOOB, Value: "Room.Info"}}})
+func TestTreeNestingAndOr(t *testing.T) {
+	// (family is Diku-style AND the game sends Room.Info) OR (world is typhon)
+	s, h := rulesSet(t, Def{When: either(all(cond(RuleGame, "diku"), cond(RuleOOB, "Room.Info")), cond(RuleWorld, "typhon"))})
+	h.info["A"] = GameInfo{Type: "circlemud", Family: "diku", Known: true}
+	h.info["B"] = GameInfo{Type: "pennmush", Family: "mush", Known: true, WorldID: "typhon"}
+	h.info["C"] = GameInfo{Type: "rom", Family: "diku", Known: true}
 	if stOf(t, s, "A", "w").Suggested {
-		t.Fatal("nothing seen")
+		t.Fatal("diku without Room.Info")
 	}
-	if got := ownDefs(s.Saw("A", "Room.Info")); len(got) != 1 {
-		t.Fatalf("%v", got)
-	}
-	if st := stOf(t, s, "A", "w"); !st.Suggested || !strings.Contains(st.Why, "Room.Info") {
+	s.Saw("A", "Room.Info")
+	if st := stOf(t, s, "A", "w"); !st.Suggested || !strings.Contains(st.Why, "Diku-style") || !strings.Contains(st.Why, "Room.Info") {
 		t.Fatalf("%+v", st)
 	}
+	if !stOf(t, s, "B", "w").Suggested {
+		t.Fatal("the exact world is the other option")
+	}
+	s.Saw("C", "Char.Vitals")
+	if stOf(t, s, "C", "w").Suggested {
+		t.Fatal("neither option holds")
+	}
 }
 
-func TestSpecificityBeatsHoldBack(t *testing.T) {
-	d := Def{Rules: []Rule{{Kind: RuleOOB, Value: "Room.Info"}}, NotIn: []string{"mush"}}
-	s, h := rulesSet(t, d)
-	h.info["A"] = GameInfo{Type: "cobramush", Family: "mush", Known: true, WorldID: "x"}
+func TestAnyOfValuesAndNot(t *testing.T) {
+	s, h := rulesSet(t, Def{When: cond(RuleGame, "diku", "lp", "moo")})
+	h.info["A"] = GameInfo{Type: "lpmud", Family: "lp", Known: true}
+	h.info["B"] = GameInfo{Type: "cobramush", Family: "mush", Known: true}
+	if !stOf(t, s, "A", "w").Suggested || stOf(t, s, "B", "w").Suggested {
+		t.Fatal("any of the values")
+	}
+	redefine(t, s, not(cond(RuleGame, "mush")), nil)
+	if !stOf(t, s, "A", "w").Suggested || stOf(t, s, "B", "w").Suggested {
+		t.Fatal("NOT mush")
+	}
+	h.info["U"] = GameInfo{} // type not settled: NOT mush cannot be judged
+	if stOf(t, s, "U", "w").Suggested {
+		t.Fatal("an unknown game is not 'not a mush'")
+	}
+	redefine(t, s, all(cond(RuleGame, "tiny.mush"), not(cond(RuleOOB, "Room.Info"))), nil)
+	h.info["A"] = GameInfo{TFType: "tiny.mush"}
+	if !stOf(t, s, "A", "w").Suggested {
+		t.Fatal("a TinyFugue type needs no game type; the game has not sent Room.Info")
+	}
 	s.Saw("A", "Room.Info")
-	if st := stOf(t, s, "A", "w"); st.Suggested || !strings.Contains(st.Held, "MUSH") {
-		t.Fatalf("an OOB rule is held back by its family: %+v", st)
-	}
-	d, _ = s.Get("w")
-	d.Rules = append(d.Rules, Rule{Kind: RuleGame, Value: "cobramush"})
-	_ = s.Define(d, "w")
-	if !stOf(t, s, "A", "w").Suggested {
-		t.Fatal("a kind is more specific than the family hold-back")
-	}
-	d.Rules = []Rule{{Kind: RuleGame, Value: "mush"}}
-	_ = s.Define(d, "w")
 	if stOf(t, s, "A", "w").Suggested {
-		t.Fatal("the same specificity: the hold-back wins")
+		t.Fatal("it sent Room.Info now")
 	}
-	d.NotIn = []string{"cobramush"}
-	d.Rules = []Rule{{Kind: RuleWorld, Value: "x"}}
-	_ = s.Define(d, "w")
+}
+
+func TestNeverWinsExceptAnExactWorld(t *testing.T) {
+	s, h := rulesSet(t, Def{When: cond(RuleOOB, "Room.Info"), Never: cond(RuleGame, "mush")})
+	h.info["A"] = GameInfo{Type: "cobramush", Family: "mush", Known: true, WorldID: "typhon"}
+	s.Saw("A", "Room.Info")
+	if st := stOf(t, s, "A", "w"); st.Suggested || !strings.Contains(st.Held, "MUSH-type") {
+		t.Fatalf("never wins: %+v", st)
+	}
+	redefine(t, s, either(cond(RuleOOB, "Room.Info"), cond(RuleWorld, "typhon")), cond(RuleGame, "mush"))
 	if !stOf(t, s, "A", "w").Suggested {
-		t.Fatal("an exact world beats any hold-back")
+		t.Fatal("an exact world the player named beats never")
 	}
-	h.info["A"] = GameInfo{Known: false}
-	d.NotIn, d.Rules = []string{"mush"}, []Rule{{Kind: RuleOOB, Value: "Room.Info"}}
-	_ = s.Define(d, "w")
+	redefine(t, s, either(cond(RuleOOB, "Room.Info"), not(cond(RuleWorld, "other"))), cond(RuleGame, "mush"))
+	if stOf(t, s, "A", "w").Suggested {
+		t.Fatal("NOT another world is no exact-world win")
+	}
+	h.info["A"] = GameInfo{Known: false, WorldID: "x"}
+	redefine(t, s, cond(RuleOOB, "Room.Info"), cond(RuleGame, "mush"))
 	if st := stOf(t, s, "A", "w"); st.Suggested || !strings.Contains(st.Held, "waiting") {
 		t.Fatalf("waits until the type is known: %+v", st)
 	}
 }
 
-func TestTextRule(t *testing.T) {
-	s, _ := rulesSet(t, Def{Rules: []Rule{{Kind: RuleText, Value: "you are hungry"}, {Kind: RuleText, Value: `^HP: \d+/\d+`, Regex: true}}})
-	if got := s.Text("A", "nothing here"); len(got) != 0 {
+func TestOOBNeedsNoGameKnowledge(t *testing.T) {
+	s, _ := rulesSet(t, Def{When: cond(RuleOOB, "Room.Info")})
+	if stOf(t, s, "A", "w").Suggested {
+		t.Fatal("nothing seen")
+	}
+	if got := ownDefs(s.Saw("A", "Room.Info.More")); len(got) != 1 {
+		t.Fatalf("a prefix matches: %v", got)
+	}
+}
+
+func TestTextAndShortCircuit(t *testing.T) {
+	// text only counts where the rest of its branch can be true
+	s, h := rulesSet(t, Def{When: either(all(cond(RuleGame, "diku"), cond(RuleText, "you are hungry")), &Node{Kind: RuleText, Values: []string{`^HP: \d+`}, Regex: true})})
+	h.info["A"] = GameInfo{Type: "pennmush", Family: "mush", Known: true}
+	s.Text("A", "Boy, you are hungry now")
+	if len(s.textHit["A"]) != 0 || stOf(t, s, "A", "w").Suggested {
+		t.Fatalf("the text under a diku branch was run in a mush game: %v", s.textHit)
+	}
+	if got := s.Text("A", "HP: 12"); len(ownDefs(got)) != 1 {
+		t.Fatalf("the other branch: %v", got)
+	}
+	h.info["B"] = GameInfo{Type: "rom", Family: "diku", Known: true}
+	if got := s.Text("B", "you are HUNGRY"); len(ownDefs(got)) != 1 {
 		t.Fatal(got)
 	}
-	if got := s.Text("A", "Boy, YOU ARE HUNGRY now."); len(ownDefs(got)) != 1 {
-		t.Fatalf("%v", got)
-	}
-	if st := stOf(t, s, "A", "w"); !st.Suggested || !strings.Contains(st.Why, "matched") {
+	if st := stOf(t, s, "B", "w"); !strings.Contains(st.Why, "Diku-style") || !strings.Contains(st.Why, "matched") {
 		t.Fatalf("%+v", st)
 	}
-	if stOf(t, s, "B", "w").Suggested {
-		t.Fatal("per world")
-	}
-	if got := s.Text("B", "HP: 10/20"); len(ownDefs(got)) != 1 {
-		t.Fatal("regex")
-	}
-	if got := s.Text("A", "you are hungry"); len(got) != 0 {
+	if got := s.Text("B", "you are hungry"); len(got) != 0 {
 		t.Fatal("suggested twice")
 	}
 }
 
-func TestTextRuleRateCapAndPrefilter(t *testing.T) {
-	s, _ := rulesSet(t, Def{Rules: []Rule{{Kind: RuleText, Value: `needle(\d+)`, Regex: true}}})
+func TestTextRateCapAndPrefilter(t *testing.T) {
+	s, _ := rulesSet(t, Def{When: &Node{Kind: RuleText, Values: []string{`needle(\d+)`}, Regex: true}})
 	now := time.Unix(1000, 0)
 	s.now = func() time.Time { return now }
 	for i := 0; i < maxTextPerSec; i++ {
@@ -173,57 +188,120 @@ func TestTextRuleRateCapAndPrefilter(t *testing.T) {
 	if got := s.Text("A", "needle42"); len(ownDefs(got)) != 1 {
 		t.Fatal("the next second looks again")
 	}
-	rules := s.textRules(now)
-	if len(rules) == 0 || rules[0].sub != "needle" {
-		t.Fatalf("the literal prefix is the prefilter: %+v", rules)
+	if r := s.textRules(now); len(r) == 0 || r[0].sub != "needle" {
+		t.Fatalf("the literal prefix is the prefilter: %+v", r)
 	}
 }
 
-func TestRuleValidation(t *testing.T) {
-	bad := []Rule{
-		{Kind: "nope", Value: "x"},
-		{Kind: RuleText, Value: "(", Regex: true},
-		{Kind: RuleText, Value: strings.Repeat("a", MaxPattern+1)},
-		{Kind: RuleText, Value: strings.Repeat("(a{30}){30}", 1), Regex: true},
-		{Kind: RuleOOB, Value: "has space"},
-		{Kind: RuleGame, Value: "Not A Type!"},
-		{Kind: RuleWorld, Value: ""},
+func TestTreeValidationAndCaps(t *testing.T) {
+	deep := cond(RuleOOB, "x")
+	for i := 0; i < MaxDepth; i++ {
+		deep = all(deep)
 	}
-	for _, r := range bad {
-		if _, err := CleanRules([]Rule{r}); err == nil {
-			t.Errorf("accepted %+v", r)
+	wide := &Node{Op: "any"}
+	for i := 0; i <= MaxNodes; i++ {
+		wide.Items = append(wide.Items, *cond(RuleOOB, "m"+strings.Repeat("x", i%5)))
+	}
+	manyVals := cond(RuleOOB)
+	for i := 0; i < MaxValues+1; i++ {
+		manyVals.Values = append(manyVals.Values, "v"+strings.Repeat("x", i))
+	}
+	bad := map[string]*Node{
+		"too deep":       deep,
+		"too many parts": wide,
+		"too many vals":  manyVals,
+		"text under not": all(cond(RuleGame, "mush"), not(all(cond(RuleText, "x")))),
+		"negated text":   not(cond(RuleText, "x")),
+		"bad regex":      {Kind: RuleText, Values: []string{"("}, Regex: true},
+		"complicated":    {Kind: RuleText, Values: []string{"(a{30}){30}"}, Regex: true},
+		"long text":      cond(RuleText, strings.Repeat("a", MaxPattern+1)),
+		"bad kind":       cond("nope", "x"),
+		"oob space":      cond(RuleOOB, "a b"),
+		"bad type":       cond(RuleGame, "Not Valid!"),
+		"bad op":         {Op: "xor", Items: []Node{*cond(RuleOOB, "x")}},
+		"empty cond":     cond(RuleOOB, " "),
+	}
+	for name, n := range bad {
+		if _, err := CleanTree(n); err == nil {
+			t.Errorf("accepted %s", name)
 		}
 	}
-	var many []Rule
-	for i := 0; i < MaxRules+1; i++ {
-		many = append(many, Rule{Kind: RuleText, Value: strings.Repeat("x", i+1)})
-	}
-	if _, err := CleanRules(many); err == nil {
-		t.Error("too many rules")
-	}
-	if got, err := CleanRules([]Rule{{Kind: RuleGame, Value: " TINY.MUSH "}}); err != nil || got[0].Value != "tiny.mush" {
+	got, err := CleanTree(&Node{Op: "any", Items: []Node{*cond(RuleGame, " TINY.MUSH "), {Op: "all"}}})
+	if err != nil || len(got.Items) != 1 || got.Items[0].Values[0] != "tiny.mush" {
 		t.Fatal(got, err)
+	}
+	if n, err := CleanTree(&Node{Op: "all"}); n != nil || err != nil {
+		t.Fatal("an empty tree is no tree", n, err)
 	}
 }
 
-// Old files: Suggest and Families keep working, and are shown as rules and a hold-back list.
-func TestOldFileStillWorks(t *testing.T) {
+// Old shapes are read as trees: flat rules and Suggest are OR-ed, Families and NotIn are a
+// never-condition. The flat Suggest mirror is still written for old clients.
+func TestOldShapesConvert(t *testing.T) {
 	dir := t.TempDir()
-	old := `{"schema":1,"widgets":[{"id":"hp","script":"/x/hp.js","suggest":["Char.Vitals"],"families":["diku"]}],"on":{"*":["objects"]}}`
+	for _, n := range []string{"hp", "fl"} {
+		_ = os.MkdirAll(filepath.Join(dir, "js"), 0o755)
+		_ = os.WriteFile(filepath.Join(dir, "js", n+".js"), []byte("x"), 0o644)
+	}
+	js := filepath.ToSlash(filepath.Join(dir, "js"))
+	old := `{"schema":1,"widgets":[
+	 {"id":"hp","script":"` + js + `/hp.js","suggest":["Char.Vitals"],"families":["diku"]},
+	 {"id":"fl","script":"` + js + `/fl.js","rules":[{"kind":"game","value":"cobramush"},{"kind":"text","value":"hi","regex":false},{"kind":"world","value":"w-1","label":"Dune"}],"notIn":["tiny.mud"]}],
+	 "on":{"*":["objects"]}}`
 	if err := os.WriteFile(filepath.Join(dir, "widgets.json"), []byte(old), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	h := &gameHost{fakeHost: fakeHost{loaded: map[string]bool{}}, info: map[string]GameInfo{}}
 	s := New(dir, FrontGUI, h)
 	d, ok := s.Get("hp")
-	if !ok || len(d.Rules) != 1 || d.Rules[0] != (Rule{Kind: RuleOOB, Value: "Char.Vitals"}) || !slices.Contains(d.NotIn, "mush") || slices.Contains(d.NotIn, "diku") {
-		t.Fatalf("%+v", d)
+	if !ok || d.When == nil || !d.When.IsCond() || d.When.Values[0] != "Char.Vitals" || d.Never == nil || slices.Contains(d.Never.Values, "diku") || !slices.Contains(d.Never.Values, "mush") {
+		t.Fatalf("%+v %+v", d.When, d.Never)
+	}
+	f, _ := s.Get("fl")
+	if f.When.Op != "any" || len(f.When.Items) != 3 || f.When.Items[2].Labels[0] != "Dune" || f.Never.Values[0] != "tiny.mud" {
+		t.Fatalf("%+v %+v", f.When, f.Never)
 	}
 	if _, ok := s.Get("objects"); ok {
 		t.Fatal("the Object Editor is no widget")
 	}
-	if _, err := s.List("A"); err != nil {
+	// saving writes the new shape and the flat mirror
+	f.When = either(cond(RuleOOB, "Room.Info"), cond(RuleGame, "mush"))
+	if err := s.Define(f, "fl"); err != nil {
 		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(s.Path())
+	if !strings.Contains(string(b), `"suggest": [`) || !strings.Contains(string(b), `"when"`) || strings.Contains(string(b), `"notIn"`) || strings.Contains(string(b), `"rules"`) {
+		t.Fatalf("%s", b)
+	}
+}
+
+// The shipped Map and Vitals: a MUSH that sends the data is still not offered them; a Diku game is,
+// with no GMCP at all; Chat waits for channels.
+func TestShippedDefaults(t *testing.T) {
+	dir := t.TempDir()
+	h := &gameHost{fakeHost: fakeHost{loaded: map[string]bool{}, worlds: []string{"M", "D", "X"}}, info: map[string]GameInfo{
+		"M": {Type: "cobramush", Family: "mush", Known: true},
+		"D": {Type: "circlemud", Family: "diku", Known: true},
+		"X": {},
+	}}
+	s := New(dir, FrontGUI, h)
+	s.Saw("M", "Room.Info")
+	s.Saw("M", "Char.Vitals")
+	s.Saw("M", "Comm.Channel")
+	for _, id := range []string{"map", "vitals"} {
+		if st := stOf(t, s, "M", id); st.Suggested || st.Held == "" {
+			t.Fatalf("a MUSH sending data is held back: %+v", st)
+		}
+		if st := stOf(t, s, "D", id); !st.Suggested || !strings.Contains(st.Why, "Diku-style") {
+			t.Fatalf("a Diku game is offered %s without any GMCP: %+v", id, st)
+		}
+	}
+	if !stOf(t, s, "M", "chat").Suggested || stOf(t, s, "D", "chat").Suggested {
+		t.Fatal("chat follows Comm.Channel only")
+	}
+	s.Saw("X", "Room.Info")
+	if st := stOf(t, s, "X", "map"); st.Suggested || !strings.Contains(st.Held, "waiting") {
+		t.Fatalf("until the game type is known: %+v", st)
 	}
 }
 
@@ -279,7 +357,7 @@ func TestCatalogueOverrideAndReset(t *testing.T) {
 		t.Fatalf("%+v", chat)
 	}
 	m := stOf(t, s, "A", "map")
-	if !m.Suggested || m.Install != "waypointmu/waypoint-mapper" || !strings.Contains(m.Why, "diku") {
+	if !m.Suggested || m.Install != "waypointmu/waypoint-mapper" || !strings.Contains(m.Why, "Diku-style") {
 		t.Fatalf("a diku game is offered the map, to install, with no OOB: %+v", m)
 	}
 	if _, err := s.On("A", "map", false); err == nil || !strings.Contains(err.Error(), "not installed") {
@@ -291,16 +369,16 @@ func TestCatalogueOverrideAndReset(t *testing.T) {
 	// edit every field of a built-in
 	d, _ := s.Get("map")
 	d.Name, d.Icon, d.Region = "My map", "M", "left"
-	d.Rules = []Rule{{Kind: RuleText, Value: "exits:"}}
-	d.NotIn = nil
+	d.When = cond(RuleText, "exits:")
+	d.Never = nil
 	if err := s.Define(d, "map"); err != nil {
 		t.Fatal(err)
 	}
 	got := stOf(t, s, "A", "map")
-	if !got.BuiltIn || !got.Overridden || got.Name != "My map" || got.Region != "left" || len(got.Rules) != 1 {
+	if !got.BuiltIn || !got.Overridden || got.Name != "My map" || got.Region != "left" || got.When == nil || !got.When.IsCond() {
 		t.Fatalf("%+v", got)
 	}
-	for _, f := range []string{"name", "icon", "region", "rules", "notIn"} {
+	for _, f := range []string{"name", "icon", "region", "when", "never"} {
 		if !slices.Contains(got.Mine, f) {
 			t.Errorf("%s not marked as the player's: %v", f, got.Mine)
 		}

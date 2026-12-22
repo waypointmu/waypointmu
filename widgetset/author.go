@@ -23,17 +23,17 @@ import (
 )
 
 // The fields of a widget the layers cover.
-var layerFields = []string{"name", "icon", "region", "rules", "notIn"}
+var layerFields = []string{"name", "icon", "region", "when", "never"}
 
 // Author is a snapshot of what a widget's author supplies.
 type Author struct {
-	Source string   `json:"source"` // builtin, header, manifest or probe
-	Hash   string   `json:"hash"`   // of the fields below: a change means the author changed them
-	Name   string   `json:"name,omitempty"`
-	Icon   string   `json:"icon,omitempty"`
-	Region string   `json:"region,omitempty"`
-	Rules  []Rule   `json:"rules,omitempty"`
-	NotIn  []string `json:"notIn,omitempty"`
+	Source string `json:"source"` // builtin, header, manifest or probe
+	Hash   string `json:"hash"`   // of the fields below: a change means the author changed them
+	Name   string `json:"name,omitempty"`
+	Icon   string `json:"icon,omitempty"`
+	Region string `json:"region,omitempty"`
+	When   *Node  `json:"when,omitempty"`
+	Never  *Node  `json:"never,omitempty"`
 	// Notice lists the overridden fields whose author value changed since the snapshot before.
 	Notice []string `json:"notice,omitempty"`
 }
@@ -44,7 +44,7 @@ type AuthorHost interface {
 }
 
 func (a *Author) seal() {
-	b, _ := json.Marshal([]any{a.Name, a.Icon, a.Region, a.Rules, a.NotIn})
+	b, _ := json.Marshal([]any{a.Name, a.Icon, a.Region, a.When, a.Never})
 	h := sha256.Sum256(b)
 	a.Hash = hex.EncodeToString(h[:8])
 }
@@ -60,7 +60,7 @@ func knownDef(id string) (Def, bool) {
 
 func authorFromDef(d Def, source string) Author {
 	d = normalized(d)
-	a := Author{Source: source, Name: d.Name, Icon: d.Icon, Region: d.Region, Rules: d.Rules, NotIn: d.NotIn}
+	a := Author{Source: source, Name: d.Name, Icon: d.Icon, Region: d.Region, When: d.When, Never: d.Never}
 	a.seal()
 	return a
 }
@@ -73,6 +73,8 @@ type hint struct {
 	Suggest []string `json:"suggest"`
 	Rules   []Rule   `json:"rules"`
 	NotIn   []string `json:"notIn"`
+	When    *Node    `json:"when"`
+	Never   *Node    `json:"never"`
 }
 
 func authorFromHint(raw []byte, source string) (Author, bool) {
@@ -80,12 +82,12 @@ func authorFromHint(raw []byte, source string) (Author, bool) {
 	if json.Unmarshal(raw, &h) != nil {
 		return Author{}, false
 	}
-	d := normalized(Def{Name: strings.TrimSpace(h.Name), Icon: strings.TrimSpace(h.Icon), Region: h.Region, Suggest: h.Suggest, Rules: h.Rules, NotIn: h.NotIn})
+	d := normalized(Def{Name: strings.TrimSpace(h.Name), Icon: strings.TrimSpace(h.Icon), Region: h.Region, Suggest: h.Suggest, Rules: h.Rules, NotIn: h.NotIn, When: h.When, Never: h.Never})
 	var err error
-	if d.Rules, err = CleanRules(d.Rules); err != nil {
+	if d.When, err = CleanTree(d.When); err != nil {
 		return Author{}, false
 	}
-	if d.NotIn, err = CleanNotIn(d.NotIn); err != nil {
+	if d.Never, err = CleanTree(d.Never); err != nil {
 		return Author{}, false
 	}
 	switch d.Region {
@@ -150,10 +152,10 @@ func fieldSame(d Def, a Author, f string) bool {
 		return d.Icon == a.Icon
 	case "region":
 		return d.Region == a.Region
-	case "rules":
-		return slices.Equal(d.Rules, a.Rules)
-	case "notIn":
-		return slices.Equal(d.NotIn, a.NotIn)
+	case "when":
+		return treesEqual(d.When, a.When)
+	case "never":
+		return treesEqual(d.Never, a.Never)
 	}
 	return true
 }
@@ -166,10 +168,10 @@ func takeField(d *Def, a Author, f string) {
 		d.Icon = a.Icon
 	case "region":
 		d.Region = a.Region
-	case "rules":
-		d.Rules = slices.Clone(a.Rules)
-	case "notIn":
-		d.NotIn = slices.Clone(a.NotIn)
+	case "when":
+		d.When = cloneTree(a.When)
+	case "never":
+		d.Never = cloneTree(a.Never)
 	}
 }
 
@@ -208,7 +210,7 @@ func (s *Set) authorChanges(f *file) bool {
 		if had {
 			a.Notice = slices.Clone(old.Notice)
 			for _, fl := range d.Mine {
-				if !fieldSame(Def{Name: old.Name, Icon: old.Icon, Region: old.Region, Rules: old.Rules, NotIn: old.NotIn}, a, fl) && !fieldSame(d, a, fl) && !slices.Contains(a.Notice, fl) {
+				if !fieldSame(Def{Name: old.Name, Icon: old.Icon, Region: old.Region, When: old.When, Never: old.Never}, a, fl) && !fieldSame(d, a, fl) && !slices.Contains(a.Notice, fl) {
 					a.Notice = append(a.Notice, fl)
 				}
 			}
@@ -286,3 +288,13 @@ func (s *Set) KeepMine(id string) error {
 var errNoAuthor = errors.New("this widget has no author defaults")
 
 func noWidget(id string) error { return fmt.Errorf("no widget %q; /widget list shows them", id) }
+
+func cloneTree(n *Node) *Node {
+	if n == nil {
+		return nil
+	}
+	b, _ := json.Marshal(n)
+	var c Node
+	_ = json.Unmarshal(b, &c)
+	return &c
+}

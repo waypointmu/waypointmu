@@ -1112,15 +1112,15 @@
   "permission": "none"
  },
  "widgets.list": {
-  "description": "Lists the player's widgets in a world: [{id, name, package, builtIn, installed, on, onAll, rules}], rules being one plain line each. Options {world}: a world package acts on its own world only; a client-level extension names the world and also needs ui:worlds. Includes first-party widgets whose package is not installed (installed: false).",
+  "description": "Lists the player's widgets in a world: [{id, name, package, builtIn, installed, on, onAll, rules}], rules being one plain sentence on when the widget is suggested. Options {world}: a world package acts on its own world only; a client-level extension names the world and also needs ui:worlds. Includes first-party widgets whose package is not installed (installed: false).",
   "permission": "ui:widgets (client-level: also ui:worlds)"
  },
  "widgets.rules.get": {
-  "description": "The widget's suggestion rules, {rules: [{kind, value, label?, regex?}], notIn: [string]}. kind is oob (a GMCP or MSDP message name), game (a game kind, family or TinyFugue world type), world (a world id) or text (text on ordinary lines).",
+  "description": "The widget's two suggestion trees, {when, never} (each a node or null). A node is a group {op: \"all\"|\"any\", not?, items: [node]} (AND / OR, up to 6 levels and 64 parts) or a condition {kind, values: [any-of], not?, regex?} where kind is oob (GMCP or MSDP message names, as prefixes), game (game kinds, families or TinyFugue world types), world (world ids) or text (text on ordinary lines; regex: true for patterns). The widget is suggested when when holds and never does not; a positive exact-world condition in when wins over never.",
   "permission": "ui:widgets"
  },
  "widgets.rules.set": {
-  "description": "Replaces the widget's suggestion rules (up to 16; text patterns are checked and capped). It changes the widget for every world and only suggests: nothing is switched on. Client-level extensions only.",
+  "description": "Replaces the widget's suggestion trees with {when, never} (checked: kinds, values, depth, size, patterns). It changes the widget for every world and only suggests: nothing is switched on or installed. Client-level extensions only.",
   "permission": "ui:widgets (client-level extensions only)"
  },
  "widgets.set": {
