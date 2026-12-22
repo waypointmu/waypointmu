@@ -26,12 +26,16 @@ local xmlmod = require("cairn.xml")
 local layoutmod = require("cairn.layout")
 local client = require("cairn.client")
 local scopemod = require("cairn.scope")
+local services = require("cairn.services")
 local mud3d = require("cairn.mud3d")
 
 local cairn = {}
 
 --- The version of this library.
 cairn.version = scopemod.VERSION
+
+--- The engine a host must be at least, as the library record states it (the same string as cairn-js's `requiresEngine`).
+cairn.requiresEngine = ">=0.1.0-beta9"
 
 --- The feature sets this build claims (GMCP+ section 3.2.11). A set is claimed only when every part
 --- of it is implemented and checked. None is claimed yet, so the table is empty.
@@ -78,6 +82,7 @@ cairn.Canvas = containers.Canvas
 
 -- Animation: the namespace, and its handle and vocabulary.
 cairn.anim = anim
+cairn.reducedMotion = anim.reducedMotion
 cairn.tween = anim.tween
 cairn.effect = anim.effect
 cairn.sequence = anim.sequence
@@ -138,6 +143,23 @@ cairn.native = client.native
 cairn.overlay = client.overlay
 cairn.scope = scopemod.scope
 cairn.Scope = scopemod.Scope
+cairn.store = services.store
+cairn.triggers = services.triggers
+cairn.line = services.line
+cairn.session = services.session
+cairn.sessions = services.sessions
+cairn.gmcp = services.gmcp
+cairn.events = services.events
+cairn.perm = services.perm
+cairn.worlds = services.worlds
+cairn.screens = services.screens
+cairn.bar = services.bar
+cairn.menu = services.menu
+cairn.arrangement = services.arrangement
+cairn.exec = services.exec
+cairn.dialog = services.dialog
+cairn.target = services.target
+cairn.raw = services.raw
 
 -- Publishes the public API on the host (wpmu.ui).
 host.install(cairn)

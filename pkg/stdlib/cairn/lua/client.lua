@@ -235,6 +235,14 @@ function M.fs.remove(path)
   return fs("remove").remove(path)
 end
 
+--- Lists the files under a path of the client's folder for this package.
+--- @param path string The path.
+--- @return table A list of file names or entries, as the host gives them.
+--- @raise UNSUPPORTED on a client without files or without listing.
+function M.fs.list(path)
+  return fs("list").list(path)
+end
+
 -- ---------------------------------------------------------------------------------------------
 -- Timers.
 

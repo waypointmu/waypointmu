@@ -79,6 +79,15 @@ function AnimHandle:_finish()
   for _, fn in ipairs(ls) do fn(self) end
 end
 
+--- Whether the player asks for less motion. The host reports it in its window-manager info
+--- (`reducedMotion`); a host that does not report it gives false.
+--- @return boolean True when transitions and effects should not animate.
+--- @usage if cairn.reducedMotion() then ... end
+function M.reducedMotion()
+  local info = abi.wm.info()
+  return type(info) == "table" and info.reducedMotion == true
+end
+
 -- A handle that is done at once: a degraded animation.
 local function doneNow(kind)
   local h = AnimHandle.new(kind)
@@ -132,6 +141,10 @@ function M.tween(target, to, opts)
   local ms, ease = checkTween(opts)
   -- A part of a compiled drawing (`art:target(ref)`) is moved by the drawing itself.
   if target._artTween then
+    if M.reducedMotion() then
+      target:_tweenFallback(to)
+      return doneNow("tween")
+    end
     local h = AnimHandle.new("tween")
     if opts.onDone then h:onDone(opts.onDone) end
     target:_artTween(to, { ms = ms, ease = ease, delay = opts.delay, loop = opts.loop, yoyo = opts.yoyo }, h)
@@ -139,6 +152,11 @@ function M.tween(target, to, opts)
   end
   if not abi.anim.available then
     report.reportDegraded("feature", "animation", "not_implemented")
+    target:_tweenFallback(to)
+    return doneNow("tween")
+  end
+  -- Reduced motion completes the transition at once, on the same path as a host without animation.
+  if M.reducedMotion() then
     target:_tweenFallback(to)
     return doneNow("tween")
   end
@@ -174,6 +192,7 @@ function M.effect(target, name, opts)
     error(errors.CairnError("UNKNOWN_EFFECT", "unknown effect: " .. tostring(name)))
   end
   if target._artEffect then
+    if M.reducedMotion() then return doneNow("effect") end
     local h = AnimHandle.new("effect")
     if opts.onDone then h:onDone(opts.onDone) end
     target:_artEffect(name, opts, h)
@@ -183,6 +202,7 @@ function M.effect(target, name, opts)
     report.reportDegraded("feature", "animation", "not_implemented")
     return doneNow("effect")
   end
+  if M.reducedMotion() then return doneNow("effect") end
   local h = AnimHandle.new("effect")
   if opts.onDone then h:onDone(opts.onDone) end
   local ran, id = pcall(abi.anim.effect, target.id, name, {
