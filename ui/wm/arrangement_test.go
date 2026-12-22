@@ -35,3 +35,34 @@ func TestArrangementRoundTrip(t *testing.T) {
 		t.Fatalf("not emptied: %s", out)
 	}
 }
+
+// The input bar's span is a profile field: it round-trips through the arrangement, a bad value is
+// refused, and an arrangement saved before it existed loads unchanged.
+func TestArrangementInputSpanRoundTrip(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "w.json")
+	now := time.Now()
+	old := `{"edges":{"right":{"slots":[{"fr":1,"tabs":["a"],"shown":"a"}]}}}`
+	if err := SetArrangement(nil, path, "w", "", "gui", []byte(old), now); err != nil {
+		t.Fatal(err)
+	}
+	out, _ := ReadArrangement(nil, path, "", "gui")
+	if strings.Contains(string(out), `"input"`) {
+		t.Fatalf("an old arrangement gained an input field: %s", out)
+	}
+	for _, v := range []string{"full", "between"} {
+		in := `{"input":"` + v + `","edges":{"right":{"slots":[{"fr":1,"tabs":["a"],"shown":"a"}]}}}`
+		if err := SetArrangement(nil, path, "w", "", "gui", []byte(in), now); err != nil {
+			t.Fatal(err)
+		}
+		out, _ := ReadArrangement(nil, path, "", "gui")
+		if !strings.Contains(string(out), `"input":"`+v+`"`) {
+			t.Fatalf("%s lost: %s", v, out)
+		}
+	}
+	if SetArrangement(nil, path, "w", "", "gui", []byte(`{"input":"sideways"}`), now) == nil {
+		t.Error("accepted a bad input span")
+	}
+	if c := (&Profile{Input: "full"}).Clone(); c.Input != "full" {
+		t.Error("Clone dropped Input")
+	}
+}
