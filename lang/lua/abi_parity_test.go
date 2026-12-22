@@ -45,6 +45,10 @@ const calls = [
   () => wpmu.widgets.rules.get("map"),
   () => wpmu.widgets.rules.get("zzz"),
   () => wpmu.widgets.rules.set("map", {}),
+  () => wpmu.perm.has("ui:slot"),
+  () => wpmu.supports("widget.box"),
+  () => wpmu.worlds.list(),
+  () => wpmu.worlds.get("w"),
 ];
 export async function start() {
   for (const c of calls) {
@@ -93,6 +97,10 @@ show(wpmu.widgets.set("w", "map"))
 show(wpmu.widgets.rules.get("map"))
 show(wpmu.widgets.rules.get("zzz"))
 show(wpmu.widgets.rules.set("map", {}))
+show(wpmu.perm.has("ui:slot"))
+show(wpmu.supports("widget.box"))
+show(wpmu.worlds.list())
+show(wpmu.worlds.get("w"))
 `
 
 func TestABITableScenarioSameInBothLanguages(t *testing.T) {
@@ -130,7 +138,7 @@ func TestABITableScenarioSameInBothLanguages(t *testing.T) {
 	for i, l := range jsOut {
 		jsOut[i] = strip.ReplaceAllString(l, "err:")
 	}
-	if len(jsOut) != 21 {
+	if len(jsOut) != 25 {
 		t.Fatalf("JS saw %d results: %v", len(jsOut), jsOut)
 	}
 	// result 8 is the length of random(9) in both: a number

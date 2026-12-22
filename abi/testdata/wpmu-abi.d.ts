@@ -48,4 +48,10 @@ declare namespace wpmu {
   /** Switches a widget on or off in a world (the widget's package must be installed; nothing is installed for you). A world package acts on its own world only; a client-level extension also needs ui:worlds.
    *  Permission: ui:widgets (client-level: also ui:worlds). */
   function widgets_set(world: string, id: string, on: boolean): void; // widgets.set
+  /** Returns one world {name, id, group, connected, host, port, game} by name (any case), or null.
+   *  Permission: ui:worlds (official client-level extensions only). */
+  function worlds_get(name: string): Record<string, unknown>; // worlds.get
+  /** Returns the player's worlds [{name, id, group, connected, host, port, game}] (game is "host:port" in lower case: the identity of the game, the same for every world the player named for it). Client-level extensions only.
+   *  Permission: ui:worlds (official client-level extensions only). */
+  function worlds_list(): unknown[]; // worlds.list
 }

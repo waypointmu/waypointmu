@@ -109,3 +109,16 @@ function wpmu.widgets.rules.set(id, rules) end
 ---@return string|nil error
 function wpmu.widgets.set(world, id, on) end
 
+--- Returns one world {name, id, group, connected, host, port, game} by name (any case), or null.
+--- Permission: ui:worlds (official client-level extensions only).
+---@param name string
+---@return table|nil
+---@return string|nil error
+function wpmu.worlds.get(name) end
+
+--- Returns the player's worlds [{name, id, group, connected, host, port, game}] (game is "host:port" in lower case: the identity of the game, the same for every world the player named for it). Client-level extensions only.
+--- Permission: ui:worlds (official client-level extensions only).
+---@return table|nil
+---@return string|nil error
+function wpmu.worlds.list() end
+

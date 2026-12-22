@@ -28,45 +28,20 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/waypointmu/waypointmu/abi"
 	"regexp"
 	"sort"
-	"strconv"
 	"strings"
 	"unicode"
 
 	"github.com/waypointmu/waypointmu/perm"
 )
 
-// WorldRef is a world as wpmu.worlds shows it.
-type WorldRef struct {
-	Name      string `json:"name"`
-	ID        string `json:"id"`
-	Group     string `json:"group"`
-	Connected bool   `json:"connected"`
-	// Host and Port are where the world connects ("" and 0 when the host does not say). Game is
-	// the identity of the game they name, "host:port" in lower case ("" without a host): two
-	// worlds the player named differently for the same game share it. The host fills Host and
-	// Port; the engine makes Game.
-	Host string `json:"host"`
-	Port int    `json:"port"`
-	Game string `json:"game"`
-}
+// WorldRef is a world as wpmu.worlds shows it (abi/worlds.go).
+type WorldRef = abi.WorldRef
 
-// GameID is the identity of the game at host and port: "host:port", host in lower case without a
-// trailing dot; "" when there is no host.
-func GameID(host string, port int) string {
-	host = strings.ToLower(strings.TrimSuffix(strings.TrimSpace(host), "."))
-	if host == "" {
-		return ""
-	}
-	return host + ":" + strconv.Itoa(port)
-}
-
-// withGame is w with Game made from its Host and Port.
-func (w WorldRef) withGame() WorldRef {
-	w.Game = GameID(w.Host, w.Port)
-	return w
-}
+// GameID is the identity of the game at host and port (abi.GameID).
+func GameID(host string, port int) string { return abi.GameID(host, port) }
 
 // WorldsHost is the client's list of worlds with their extension fields (Options.Worlds). Calls
 // come on the engine loop; the host must not call back into it.
@@ -114,8 +89,6 @@ type WorldField struct {
 }
 
 var worldsAPI = []APIEntry{
-	{"worlds.list", Sync, nil},
-	{"worlds.get", Sync, []string{"name"}},
 	{"worlds.fields.register", Sync, []string{"spec"}},
 	{"worlds.fields.unregister", Sync, []string{"id"}},
 	{"worlds.getField", Sync, []string{"name", "id"}},
@@ -231,32 +204,6 @@ func (r *Realm) fieldOf(a args) (*worldField, string, error) {
 
 func init() {
 	API = append(API, worldsAPI...)
-	syncFns["worlds.list"] = func(r *Realm, _ args) (any, error) {
-		h, err := r.needWorlds()
-		if err != nil {
-			return nil, err
-		}
-		ws := h.Worlds()
-		if ws == nil {
-			ws = []WorldRef{}
-		}
-		for i := range ws {
-			ws[i] = ws[i].withGame()
-		}
-		return ws, nil
-	}
-	syncFns["worlds.get"] = func(r *Realm, a args) (any, error) {
-		h, err := r.needWorlds()
-		if err != nil {
-			return nil, err
-		}
-		for _, w := range h.Worlds() {
-			if strings.EqualFold(w.Name, a.str(0)) {
-				return w.withGame(), nil
-			}
-		}
-		return nil, nil
-	}
 	syncFns["worlds.fields.register"] = func(r *Realm, a args) (any, error) {
 		if _, err := r.needWorlds(); err != nil {
 			return nil, err

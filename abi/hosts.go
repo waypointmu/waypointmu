@@ -13,6 +13,8 @@ import (
 // Hosts are the client services entries use; a nil member means "not available in this client".
 type Hosts struct {
 	Widgets WidgetsHost
+	// Worlds lists the player's worlds (wpmu.worlds); nil: not available.
+	Worlds func() []WorldRef
 	// Display are the head's capabilities for the caller's world; nil: none known.
 	Display func(world string) display.Caps
 }

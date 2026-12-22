@@ -45,7 +45,11 @@ func (c jsCtx) ExecAllowed(path string) bool {
 	return err == nil && l.Allowed(path)
 }
 func (c jsCtx) Hosts() abi.Hosts {
-	return abi.Hosts{Widgets: c.r.rt.rs.o.Widgets, Display: c.r.rt.rs.o.Display}
+	h := abi.Hosts{Widgets: c.r.rt.rs.o.Widgets, Display: c.r.rt.rs.o.Display}
+	if wh := c.r.rt.rs.o.Worlds; wh != nil {
+		h.Worlds = wh.Worlds
+	}
+	return h
 }
 
 type jsFunc struct {
