@@ -12,304 +12,304 @@ This table is the JS shape of the API (the golden file). Functions that a packag
 
 Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueMicrotask console`.
 
-| Kind | Name | Parameters | Permission | Description |
-|---|---|---|---|---|
-| sync | `wpmu.clipboard.get` |  | denied to world/game packages; the head asks the player for perm clipboard:read | Returns the system clipboard's text (player scripts and extensions only). The head's reader is Options.ClipboardRead (JS) or SetClipboardRead (Lua); nil means "not available in this client". Lua: returns nil and a message when refused. |
-| sync | `wpmu.clipboard.set` | `text` | denied to world/game packages | Writes text to the system clipboard (player scripts and extensions only; api_ui.go). |
-| stub | `wpmu.commands.add` |  | n/a | Stub: throws "wpmu.commands.add is not implemented yet". |
-| async | `wpmu.crypto.digest` | `algo, data` | none | Promise of the base64 SHA-1, SHA-256, SHA-384 or SHA-512 digest of base64 input (up to 16 MiB); backs crypto.subtle.digest (api_stdnames.go). |
-| sync | `wpmu.crypto.random` | `n` | none | Returns n secure random bytes (1 to 65536) as base64; backs crypto.getRandomValues and crypto.randomUUID (api_stdnames.go). |
-| sync | `wpmu.crypto.sha256` | `input` | none | Returns the hex SHA-256 of a string. |
-| sync | `wpmu.dialog.available` |  | none | Reports whether native file dialogs exist in this client. |
-| sync | `wpmu.dialog.clearRecent` |  | dialog:files | Clears the list of files the extension picked recently. |
-| async | `wpmu.dialog.openFile` | `opts` | dialog:files | Shows the native open-file panel and returns the chosen file. |
-| async | `wpmu.dialog.openFolder` | `opts` | dialog:files | Shows the native folder panel and returns the chosen folder. |
-| async | `wpmu.dialog.prompt` | `opts` | none | Asks the player for a line of text ({title, label, value}); resolves to the text, or null when they cancel. |
-| async | `wpmu.dialog.readFile` | `path, opts` | dialog:files | Reads a file the player picked in a native panel earlier. |
-| async | `wpmu.dialog.readFolder` | `path, opts` | dialog:files | Lists a folder the player picked in a native panel earlier. |
-| sync | `wpmu.dialog.recent` |  | dialog:files | Lists the files and folders picked recently. |
-| async | `wpmu.dialog.saveFile` | `opts` | dialog:files | Shows the native save panel and returns the chosen path. |
-| async | `wpmu.dialog.writeFile` | `path, text, opts` | dialog:files | Writes a file at a path the player chose in a save panel. |
-| sync | `wpmu.display` |  | none | Returns the display capabilities of the world's front end. |
-| sync | `wpmu.echo` | `text` | none | Shows a line in the world's output, on this computer only: nothing is sent to the game. |
-| sync | `wpmu.encoding.base64ToText` | `b64` | none | Decodes a base64 string to UTF-8 text. |
-| sync | `wpmu.events.off` | `handle` | none | Removes an event listener by handle. |
-| sync | `wpmu.events.on` | `name, fn` | none | Listens to an engine or custom event by name; returns a handle. |
-| sync | `wpmu.events.raise` | `name, ...args` | none | Raises a custom event in this session with arguments. |
-| async | `wpmu.exec.allow` | `path, why` | official client-level + process + per-path confirm | Asks the player to allow running one program at an absolute path. |
-| sync | `wpmu.exec.allowed` |  | official client-level + process | Lists the programs the player has allowed. |
-| sync | `wpmu.exec.remove` | `path` | official client-level + process | Removes a program from the allowed list. |
-| async | `wpmu.exec.run` | `spec` | official client-level + process + allowed path | Runs an allowed program and returns its result. |
-| async | `wpmu.fetch` | `url, opts` | net:<host> | Fetches a URL (optional sha256 and maxSize) and returns the body. |
-| async | `wpmu.fs.list` | `path` | none (own folder) | Lists files in the package's own files folder. |
-| async | `wpmu.fs.read` | `path` | none (own folder) | Reads a text file from the package's own files folder. |
-| async | `wpmu.fs.remove` | `path` | none (own folder) | Deletes a file in the package's own files folder. |
-| sync | `wpmu.fs.unwatch` | `handle` | none | Ends a watch made by fs.watch. |
-| sync | `wpmu.fs.watch` | `path, fn` | none | Calls fn when a file in the package's own folder changes (checked about once a second; at most 32 files); returns a handle for fs.unwatch. |
-| async | `wpmu.fs.write` | `path, text` | none (own folder) | Writes a text file in the package's own files folder. |
-| sync | `wpmu.gfx.sketch.surface` | `width, height, opts` | none | Makes a sketch surface of width by height whole units (1 to 4096 each; at most 8 per package per world). opts: { alt }, the text a headless or screen-reader head shows. Returns the surface; its methods are the surface:<name> rows. Calls are recorded into the frame; surface:present sends it (docs/design/32). The returned surface has an id: pass it as canvas.surface to wpmu.ui.target(...).put to show it on screen. |
-| sync | `wpmu.gmcp.claim` | `prefix, fn` | gmcp:<prefix> | Claims a GMCP package prefix so this package answers it. |
-| sync | `wpmu.gmcp.get` | `path` | none | Returns the current value at a GMCP path, or undefined. |
-| sync | `wpmu.gmcp.on` | `pkg, fn` | none | Listens to a GMCP package; returns a handle. |
-| sync | `wpmu.gmcp.release` | `handle` | none | Releases a GMCP claim by handle. |
-| sync | `wpmu.gmcp.replayed` | `name` | none | Reports whether the value held under name arrived before this package started (after a reload, say) with nothing of that name since. |
-| sync | `wpmu.gmcp.send` | `pkg, data` | gmcp:<pkg> | Sends a GMCP message (package name and optional JSON data). |
-| sync | `wpmu.gmcp.supportReport` | `pkg, items` | gmcp:Client.GNext.Support.Report | Sends a GNext support report with the given items. |
-| sync | `wpmu.gmcp.supports.add` | `entry` | gmcp:supports | Adds a package to the client's GMCP Core.Supports list. |
-| sync | `wpmu.gmcp.supports.remove` | `entry` | none | Removes this package's Core.Supports entry. |
-| sync | `wpmu.gmcp.tree` |  | none | Returns the whole GMCP state tree of the session. |
-| stub | `wpmu.head.on` |  | n/a | Stub: not implemented. |
-| sync | `wpmu.hints.clear` | `id` | none | Removes a hint by id. |
-| sync | `wpmu.hints.on` |  | none | Listens to hint events (activation, dismissal). |
-| sync | `wpmu.hints.show` | `hint` | none | Shows a hint to the player (needs a window manager). |
-| async | `wpmu.http.download` | `url, path` | net:<host> | GETs an http or https URL and writes a 2xx body to path in the package folder (fs.write's path rules, no creating folders); 64 MiB cap; resolves {status, url, size}, rejects on any other answer and writes nothing. |
-| async | `wpmu.http.request` | `url, opts` | net:<host> (not verified) | Makes an HTTP request with method, headers and body options. |
-| sync | `wpmu.input.append` | `text` | input (standard packages) | Appends text to the player's input line. |
-| sync | `wpmu.input.block` | `word` | input (standard packages) | Blocks a word from input completion. |
-| sync | `wpmu.input.clear` |  | input (standard packages) | Empties the input line. |
-| sync | `wpmu.input.clearBlocks` |  | input (standard packages) | Clears this package's blocked completion words. |
-| sync | `wpmu.input.clearSuggestions` |  | input (standard packages) | Clears this package's suggested completion words. |
-| sync | `wpmu.input.completions` |  | input (standard packages) | Returns the suggested and blocked completion words. |
-| sync | `wpmu.input.get` |  | input (standard packages) | Returns the text of the input line. |
-| sync | `wpmu.input.select` |  | input (standard packages) | Selects the input line's text. |
-| sync | `wpmu.input.set` | `text` | input (standard packages) | Replaces the text of the input line. |
-| sync | `wpmu.input.suggest` | `word` | input (standard packages) | Suggests a word for input completion. |
-| sync | `wpmu.input.unblock` | `word` | input (standard packages) | Lifts a block on a completion word. |
-| sync | `wpmu.input.unsuggest` | `word` | input (standard packages) | Removes a suggested completion word. |
-| sync | `wpmu.items.add` | `kind, spec` | send + lines + input (standard packages) | Adds an item (trigger, alias, timer, ...) to the package's item tree. |
-| sync | `wpmu.items.ancestors` | `kind, id` | send + lines + input (standard packages) | Returns the ancestor chain of an item. |
-| sync | `wpmu.items.enable` | `kind, id, on` | send + lines + input (standard packages) | Enables or disables an item. |
-| sync | `wpmu.items.find` | `kind, name, opts` | send + lines + input (standard packages) | Finds items by kind and name. |
-| sync | `wpmu.items.get` | `kind, id` | send + lines + input (standard packages) | Returns one item by kind and id. |
-| sync | `wpmu.items.remove` | `kind, id` | send + lines + input (standard packages) | Deletes an item. |
-| sync | `wpmu.keys.bind` | `chord, handler` | input | Binds a key chord (e.g. "Ctrl+Shift+F5"; modifiers Ctrl, Alt, Shift, Meta) to a function, run on the engine loop, or to a command string, sent as the player's typed command. Returns the binding id. The most recent enabled binding of a chord wins a press; the head sends the key on only when no binding took it. Bindings go when the package's realm closes. |
-| sync | `wpmu.keys.enable` | `id, on` | input | Turns a binding of the package on or off. |
-| sync | `wpmu.keys.unbind` | `id` | input | Removes a binding of the package. |
-| sync | `wpmu.line.gag` |  | none (only valid inside a trigger handler) | Hides the current line (only inside a line trigger handler). |
-| sync | `wpmu.line.replace` | `text` | none (only valid inside a trigger handler) | Replaces the text of the current line (only inside a line trigger handler). |
-| sync | `wpmu.line.text` |  | none (only valid inside a trigger handler) | Returns the current line's text (only inside a trigger handler). |
-| sync | `wpmu.log.error` | `text` | none | Writes an error line to the package log. |
-| sync | `wpmu.log.info` | `text` | none | Writes an info line to the package log. |
-| sync | `wpmu.log.warn` | `text` | none | Writes a warning line to the package log. |
-| async | `wpmu.media.play` | `src, opts` | media (and net:<host> for an address) | Plays a sound file of the package (8 MiB cap) or an https address allowed by the net permission in the client's own player; options volume and loop; returns a handle. Needs a client with a player (the web client); elsewhere it reports not available in this client. |
-| sync | `wpmu.media.stop` | `handle` | media | Stops a sound this package started with media.play; a package can stop only its own sounds. |
-| sync | `wpmu.msdp.get` | `name` | gmcp:MSDP | Returns the latest value of an MSDP variable the game reported, or with no name an object of all of them. |
-| sync | `wpmu.msdp.off` | `handle` | none | Ends a listener made by msdp.on. |
-| sync | `wpmu.msdp.on` | `fn` | gmcp:MSDP | Calls fn(name, value) for every MSDP variable the game reports; returns a handle for msdp.off. |
-| sync | `wpmu.msdp.send` | `name, value` | gmcp:MSDP | Sends one MSDP variable (name, value) to the game. Fails when the game has not negotiated MSDP. |
-| sync | `wpmu.navigator.info` |  | none | Returns {version, front, platform, language} for the navigator global (api_stdnames.go). |
-| sync | `wpmu.perm.has` | `cap` | none | Reports whether a capability string is currently allowed. |
-| async | `wpmu.perm.request` | `cap, why` | none (asks the player) | Asks the player to grant a capability, with a reason. |
-| stub | `wpmu.pkg.asset` |  | n/a | Stub: not implemented. |
-| stub | `wpmu.pkg.info` |  | n/a | Stub: not implemented. |
-| sync | `wpmu.pkg.settings` |  | none | Returns the package's current settings values (also callable as an object). |
-| sync | `wpmu.pkg.settings.get` | `key` | none | Returns one setting value. |
-| sync | `wpmu.pkg.settings.off` | `handle` | none | Removes a settings-change listener. |
-| sync | `wpmu.pkg.settings.on` | `fn` | none | Listens to changes of the package's settings. |
-| sync | `wpmu.pkg.settings.reset` | `key` | none | Resets one setting to its default. |
-| sync | `wpmu.pkg.settings.schema` |  | none | Returns the settings declared in the manifest. |
-| sync | `wpmu.pkg.settings.set` | `key, value` | none | Sets one setting value. |
-| sync | `wpmu.screen.available` |  | none | Reports whether this client can show package screens. |
-| sync | `wpmu.screen.post` | `id, data, world` | ui:screen | Posts a message to a package screen's page. |
-| sync | `wpmu.screen.register` | `spec` | ui:screen (official or developer-mode linked) | Registers a sandboxed web screen. |
-| async | `wpmu.screen.show` | `id, world` | ui:screen | Shows a registered screen (may ask the player). |
-| sync | `wpmu.screen.unregister` | `id` | ui:screen | Unregisters a screen. |
-| async | `wpmu.session.capture` | `cmds, opts` | session:capture (standard packages: send + lines) | Sends commands quietly and returns the lines they produced. |
-| sync | `wpmu.session.character` |  | none | Returns the character name of the session. |
-| sync | `wpmu.session.charset` |  | none | Returns the session's character set. |
-| sync | `wpmu.session.charsets` |  | none | Lists the character sets the client supports. |
-| sync | `wpmu.session.disconnect` |  | not for packages (standard packages) | Closes the connection. |
-| sync | `wpmu.session.feed` | `data, opts` | not for packages (standard packages) | Feeds bytes into the session as if the game sent them. |
-| sync | `wpmu.session.gameType` |  | none | Returns the world's game type. |
-| sync | `wpmu.session.latency` |  | none | Returns the measured round-trip time. |
-| async | `wpmu.session.reconnect` | `opts` | client-level + worlds:session + session:reconnect + send (official) | Closes the connection and connects again. |
-| stub | `wpmu.session.send` |  | n/a | Stub: not implemented (use sessions.send or the api.send of a standard package). |
-| sync | `wpmu.session.setCharset` | `name` | not for packages (standard packages) | Changes the session's character set. |
-| sync | `wpmu.session.setGameType` | `type` | not for packages (standard packages) | Changes the world's game type. |
-| async | `wpmu.sessions.capture` | `world, cmds, opts` | client-level + worlds:session + session:capture (official) | Like session.capture for a named world. |
-| async | `wpmu.sessions.reconnect` | `world, opts` | client-level + worlds:session + session:reconnect + send (official) | Reconnects a named world. |
-| sync | `wpmu.sessions.send` | `world, text` | client-level + worlds:session + session:send + send (official) | Sends one line to a named world. |
-| sync | `wpmu.settings.get` | `name` | none | Reads a script-visible client setting of this world. |
-| sync | `wpmu.settings.list` |  | none | Lists the script-visible settings. |
-| sync | `wpmu.settings.set` | `name, value` | none (value checked by world.CheckScriptWrite) | Writes a script-visible setting. |
-| sync | `wpmu.settings.unset` | `name` | none | Clears a script-visible setting back to its default. |
-| async | `wpmu.sleep` | `ms` | none (counted by script_max_waits) | Resolves after a delay without blocking the loop. |
-| sync | `wpmu.stats` |  | none | Returns counts of this world's JS triggers, aliases and timers. |
-| sync | `wpmu.store._ls.clear` |  | none | Internal: clears localStorage. |
-| sync | `wpmu.store._ls.load` |  | none | Internal: loads localStorage as an object. |
-| sync | `wpmu.store._ls.remove` | `key` | none | Internal: removes one localStorage key. |
-| sync | `wpmu.store._ls.set` | `key, value` | none | Internal: sets a localStorage key; false when over quota. |
-| async | `wpmu.store.db.exec` | `sql, ...args` | none (storage must exist) | Runs an SQL statement on the package's database. |
-| async | `wpmu.store.db.query` | `sql, ...args` | none (storage must exist) | Runs an SQL query and returns rows. |
-| async | `wpmu.store.delete` | `key` | none (storage must exist) | Alias of store.kv.delete. |
-| async | `wpmu.store.get` | `key` | none (storage must exist) | Alias of store.kv.get. |
-| async | `wpmu.store.keys` | `prefix` | none (storage must exist) | Alias of store.kv.keys. |
-| async | `wpmu.store.kv.delete` | `key` | none (storage must exist) | Deletes a key in the package's key/value store. |
-| async | `wpmu.store.kv.get` | `key` | none (storage must exist) | Reads a key in the package's key/value store. |
-| async | `wpmu.store.kv.keys` | `prefix` | none (storage must exist) | Lists keys, optionally by prefix. |
-| async | `wpmu.store.kv.set` | `key, value` | none (storage must exist) | Writes a key in the package's key/value store. |
-| async | `wpmu.store.set` | `key, value` | none (storage must exist) | Alias of store.kv.set. |
-| sync | `wpmu.supports` | `name` | none | Asks how well the display supports a named feature (full, degraded, none). |
-| sync | `surface:alpha` | `surface, a` | none | Sets the global alpha, 0 to 1. |
-| sync | `surface:arc` | `surface, x, y, r, a0, a1` | none | Strokes an arc of radius r from a0 to a1 (radians) around x, y. |
-| sync | `surface:bezier` | `surface, x1, y1, c1x, c1y, c2x, c2y, x2, y2` | none | Strokes a cubic curve from x1, y1 with controls c1 and c2 to x2, y2. |
-| sync | `surface:blend` | `surface, mode` | none | Sets the blend mode: source-over, multiply, screen, overlay, darken, lighten or lighter. |
-| sync | `surface:circle` | `surface, x, y, r` | none | Fills and strokes a circle. |
-| sync | `surface:clear` | `surface, colour` | none | Starts the frame with a paint of the whole surface in colour (0xRRGGBBAA; default transparent). |
-| sync | `surface:clip` | `surface, kind, ...args` | none | Restricts drawing until the matching restore: kind "rect" (x, y, w, h), "circle" (x, y, r) or "path" (commands). |
-| sync | `surface:close` | `surface` | none | Ends the surface: the head drops it and later calls raise. |
-| sync | `surface:ellipse` | `surface, x, y, rx, ry` | none | Fills and strokes an ellipse with radii rx, ry. |
-| sync | `surface:fill` | `surface, colour` | none | Sets the fill colour; written only when it changes. |
-| sync | `surface:font` | `surface, name` | none | Sets the font name the head resolves. |
-| sync | `surface:line` | `surface, x1, y1, x2, y2` | none | Strokes a line from x1, y1 to x2, y2. |
-| sync | `surface:lineCap` | `surface, cap` | none | Sets the line cap: butt, round or square. |
-| sync | `surface:lineDash` | `surface, list` | none | Sets the dash list (an empty list is solid). |
-| sync | `surface:path` | `surface, commands` | none | Fills and strokes a path: commands is a list of ["moveTo", x, y], ["lineTo", x, y], ["arcTo", x1, y1, x2, y2, r], ["bezierTo", c1x, c1y, c2x, c2y, x, y] or ["closePath"]; the first is moveTo. |
-| sync | `surface:polygon` | `surface, points` | none | Fills and strokes a closed polygon; points is a flat list of x, y pairs. |
-| sync | `surface:present` | `surface` | none | Sends the frame to the head, unless it equals the last frame sent. The next frame starts from the default state. |
-| sync | `surface:rect` | `surface, x, y, w, h` | none | Fills and strokes a rectangle. |
-| sync | `surface:resetClip` | `surface` | none | Removes the clip set since the matching save. |
-| sync | `surface:resetTransform` | `surface` | none | Sets the transform back to the identity. |
-| sync | `surface:restore` | `surface` | none | Pops the state saved by the matching save; raises without one. |
-| sync | `surface:rotate` | `surface, angle` | none | Turns the drawing by angle radians. |
-| sync | `surface:roundRect` | `surface, x, y, w, h, r` | none | Fills and strokes a rectangle with corner radius r. |
-| sync | `surface:save` | `surface` | none | Pushes the state, transform and clip (restored by the matching restore). |
-| sync | `surface:scale` | `surface, sx, sy` | none | Scales the drawing by sx, sy. |
-| sync | `surface:shadow` | `surface, colour, blur, dx, dy` | none | Sets the shadow: colour, blur, and x and y offsets. |
-| sync | `surface:stroke` | `surface, colour, width` | none | Sets the stroke colour and width (0 = no stroke). |
-| sync | `surface:text` | `surface, text, x, y` | none | Fills text at x, y with the fill colour. |
-| sync | `surface:textWrapped` | `surface, text, x, y, maxWidth, lineHeight` | none | Fills text wrapped to maxWidth, lines lineHeight apart. |
-| sync | `surface:translate` | `surface, x, y` | none | Moves the origin by x, y. |
-| sync | `wpmu.tf.eval` | `code` | player's own scripts only | Runs one line of TinyFugue as typed in this world. |
-| sync | `wpmu.timer.after` | `ms, fn` | none (max 256 timers, min 10 ms) | Runs a function once after a delay. |
-| sync | `wpmu.timer.cancel` | `handle` | none | Cancels a timer by handle. |
-| sync | `wpmu.timer.every` | `ms, fn` | none (max 256 timers, min 10 ms) | Runs a function repeatedly. |
-| sync | `wpmu.triggers.add` | `spec` | lines for triggers, input for aliases (standard packages) | Adds a line, prompt or alias trigger. |
-| sync | `wpmu.triggers.enable` | `handle, on` | none | Enables or disables a trigger by handle. |
-| sync | `wpmu.triggers.remove` | `handle` | none | Removes a trigger by handle. |
-| sync | `wpmu.ui._raw.anim.done` | `id, fn` | not verified | Raw animation primitive: callback when an animation ends. |
-| sync | `wpmu.ui._raw.anim.effect` | `target, name, opts` | not verified | Raw animation primitive: starts a named effect. |
-| sync | `wpmu.ui._raw.anim.pause` | `id` | not verified | Raw animation primitive: pauses an animation. |
-| sync | `wpmu.ui._raw.anim.resume` | `id` | not verified | Raw animation primitive: resumes an animation. |
-| sync | `wpmu.ui._raw.anim.stop` | `id, opts` | not verified | Raw animation primitive: stops an animation. |
-| sync | `wpmu.ui._raw.anim.tween` | `target, to, opts` | not verified | Raw animation primitive: tweens properties. |
-| sync | `wpmu.ui._raw.bind` | `tree, node, prop, path` | not verified | Raw widget primitive: binds a node property to a data path. |
-| sync | `wpmu.ui._raw.callback` | `fn` | not verified | Raw widget primitive: registers a callback for widget events. |
-| sync | `wpmu.ui._raw.canvas` |  | not verified | Raw widget primitive: canvas drawing handle. |
-| sync | `wpmu.ui._raw.catalogue` |  | not verified | Raw widget primitive: lists widget kinds. |
-| sync | `wpmu.ui._raw.mapview.effects` | `tree, node, effects` | none (a window of the caller) | Sets the effects of a mapview widget: {sight, weather, hour, animate}. |
-| sync | `wpmu.ui._raw.mapview.highlight` | `tree, node, ids, options` | none (a window of the caller) | Marks rooms of a mapview widget (a route preview, search hits): ids, then {color, symbol}. |
-| sync | `wpmu.ui._raw.mapview.load` | `tree, node, scene` | none (a window of the caller) | Replaces the scene of a mapview widget: {cell, rooms, links, labels, symbols}. |
-| sync | `wpmu.ui._raw.mapview.markers` | `tree, node, markers` | none (a window of the caller) | Replaces the markers of a mapview widget: [{id, room, symbol, color, count, name}]. |
-| sync | `wpmu.ui._raw.mapview.mode` | `tree, node, mode` | none (a window of the caller) | Sets how a mapview widget is drawn: nodes, plain, tiles or rpg. |
-| sync | `wpmu.ui._raw.mapview.pack` | `tree, node, pack` | none (a window of the caller) | Chooses the tile pack of a mapview widget: package:<folder>, library:<id>/<folder>, user:<name>, or empty for the built-in pack. |
-| sync | `wpmu.ui._raw.mapview.packs` |  | none (a window of the caller) | Lists the tile packs in the player's own tilepacks folder. |
-| sync | `wpmu.ui._raw.mapview.patch` | `tree, node, changes` | none (a window of the caller) | Changes a mapview scene by entry id: {rooms: {set, remove}, links, labels, markers}; only the change is sent to the front end. |
-| sync | `wpmu.ui._raw.mapview.view` | `tree, node, view` | none (a window of the caller) | Moves a mapview widget: {x, y, z, zoom, follow}; the player can pan and zoom afterwards. |
-| sync | `wpmu.ui._raw.mount` | `surface, root` | not verified | Raw widget primitive: mounts a tree on a surface. |
-| sync | `wpmu.ui._raw.mud3d.configure` | `options` | not verified | Raw 3D primitive: configures the mud3d view. |
-| sync | `wpmu.ui._raw.mud3d.load` | `source` | not verified | Raw 3D primitive: loads a model source. |
-| sync | `wpmu.ui._raw.mud3d.unload` | `id` | not verified | Raw 3D primitive: unloads a model. |
-| sync | `wpmu.ui._raw.mudart.frame` | `source, state` | not verified | Raw art primitive: renders one mudart frame. |
-| sync | `wpmu.ui._raw.mudart.info` | `source` | not verified | Raw art primitive: describes a mudart source. |
-| sync | `wpmu.ui._raw.patch` | `tree, ops` | not verified | Raw widget primitive: applies patch operations to a tree. |
-| sync | `wpmu.ui._raw.setData` | `root, value` | not verified | Raw widget primitive: sets a tree's data root. |
-| sync | `wpmu.ui._raw.target.list` | `address, opts` | by target: shell:<slot> ui:slot:<slot> (blank ui:slot: any slot); own and same-namespace windows, and inline or edge on the text area: ui:overlay; over the text area: ui:overlay.cover; another namespace's window: ui:overlay.other:<window key>[#region] (blank: any); client-level: also ui:worlds | wpmu.ui.target(address).list(opts?): this package's items on the target, each with its normalised target address, window, region, mode and content. |
-| sync | `wpmu.ui._raw.target.need` | `address, mode` | none | wpmu.ui.target(address).need(mode?): the permission the target needs for mode, as {permission, describe, warning, warningLevel}. target(address).request(why?) asks the player for exactly that permission, naming the target in the prompt. |
-| sync | `wpmu.ui._raw.target.put` | `address, id, spec, opts` | by target: shell:<slot> ui:slot:<slot> (blank ui:slot: any slot); own and same-namespace windows, and inline or edge on the text area: ui:overlay; over the text area: ui:overlay.cover; another namespace's window: ui:overlay.other:<window key>[#region] (blank: any); client-level: also ui:worlds | wpmu.ui.target(address).put(id, spec, opts?): adds or replaces this package's item id on a target. address: [world:<w>/ \| client/]shell:<slot> \| window:<key>[#region] (window:textport is the text area; aliases console, main; a bare window id is the caller's own; the bracket form world[<w>].window[<k>].region[<r>] is the same address). spec is the slot spec ({title?, order?, items \| layout, bindings?, onEvent? \| canvas: {surface: <a gfx.sketch surface id>, alt, hit?: [{id,x,y,w,h,label}]}}) plus, for a window or region, {mode: inline\|edge\|over, anchor: nw\|n\|ne\|w\|c\|e\|sw\|s\|se\|fill, size: {w,h} pixels or "30%", opacity (over: at most 0.85), interactive (over), title (required)}. Caps: 4 entries per target, 16 items on windows per world, canvas 1 megapixel and 30 frames a second, hit regions 4 and at most 25 percent of the canvas. A click runs the package's function as the player's own act. Not available on the terminal and mobile front ends yet (wpmu.ui.targets() says). |
-| sync | `wpmu.ui._raw.target.remove` | `address, id, opts` | by target: shell:<slot> ui:slot:<slot> (blank ui:slot: any slot); own and same-namespace windows, and inline or edge on the text area: ui:overlay; over the text area: ui:overlay.cover; another namespace's window: ui:overlay.other:<window key>[#region] (blank: any); client-level: also ui:worlds | wpmu.ui.target(address).remove(id, opts?): removes this package's item id; true when it existed. |
-| sync | `wpmu.ui._raw.unmount` | `tree` | not verified | Raw widget primitive: removes a mounted tree. |
-| sync | `wpmu.ui._raw.wm.attention` | `id, level` | not verified | Raw window primitive: flags a window for attention. |
-| sync | `wpmu.ui._raw.wm.bind` | `tree, node, prop, source, scope` | not verified | Raw window primitive: binds a node property to a data source. |
-| sync | `wpmu.ui._raw.wm.data.get` | `path` | not verified | Raw window primitive: reads shared window data. |
-| sync | `wpmu.ui._raw.wm.data.set` | `path, value` | not verified | Raw window primitive: writes shared window data. |
-| sync | `wpmu.ui._raw.wm.focus` | `id, head` | not verified | Raw window primitive: focuses a window. |
-| sync | `wpmu.ui._raw.wm.frame` | `screen, root` | not verified | Raw window primitive: frames a screen layout. |
-| sync | `wpmu.ui._raw.wm.info` |  | not verified | Raw window primitive: describes the window manager. |
-| sync | `wpmu.ui._raw.wm.on` | `fn` | not verified | Raw window primitive: listens to window events. |
-| sync | `wpmu.ui._raw.wm.op` | `id, op, arg` | not verified | Raw window primitive: runs an operation on a window. |
-| sync | `wpmu.ui._raw.wm.patch` | `tree, ops` | not verified | Raw window primitive: patches a window tree. |
-| sync | `wpmu.ui._raw.wm.requestShow` | `id` | not verified | Raw window primitive: asks to show a window. |
-| sync | `wpmu.ui._raw.wm.screen` | `name` | not verified | Raw window primitive: returns a named screen. |
-| sync | `wpmu.ui._raw.wm.show` | `screen, head` | not verified | Raw window primitive: shows a screen. |
-| sync | `wpmu.ui._raw.wm.theme.extend` | `base, name, over` | not verified | Raw theme primitive: derives a theme. |
-| sync | `wpmu.ui._raw.wm.theme.get` | `name` | not verified | Raw theme primitive: reads a theme. |
-| sync | `wpmu.ui._raw.wm.theme.register` | `spec` | not verified | Raw theme primitive: registers a theme. |
-| sync | `wpmu.ui._raw.wm.theme.set` | `name` | not verified | Raw theme primitive: selects a theme. |
-| sync | `wpmu.ui._raw.wm.theme.state` | `state` | not verified | Raw theme primitive: sets a theme state. |
-| sync | `wpmu.ui._raw.wm.tile` | `screen, dir, ids` | not verified | Raw window primitive: tiles windows on a screen. |
-| sync | `wpmu.ui._raw.wm.window` | `spec, root` | not verified | Raw window primitive: creates a window. |
-| sync | `wpmu.ui._raw.workspace.call` | `tree, method, ...args` | not verified | Raw workspace primitive: calls a workspace method. |
-| sync | `wpmu.ui._raw.workspace.open` | `spec, fn` | not verified | Raw workspace primitive: opens a workspace. |
-| sync | `wpmu.ui.arrangement.capabilities` |  | ui:arrangement | What this front end can do with an arrangement: {inputBarModes}, the input bar modes it supports. |
-| sync | `wpmu.ui.arrangement.get` | `opts` | ui:arrangement (client-level: also ui:worlds) | The world's current arrangement of panels and widgets (snap regions, placement, sizes, tabs, floating boxes, folds) for this client, as a JSON-able object; {} when never arranged. Options {world}: a world package acts on its own world only; an official client-level extension must name the world and also needs ui:worlds. |
-| sync | `wpmu.ui.arrangement.legacy` | `opts` | ui:arrangement and ui:worlds | Arrangements that builds before API 41 left under other names in the world's file, as {name: {front: arrangement}}. Read-only, for a one-time import. Official client-level extensions only. Options {world}. |
-| sync | `wpmu.ui.arrangement.set` | `a, opts` | ui:arrangement (client-level: also ui:worlds) | Replaces the world's arrangement with an object as get returns it (up to 1 MiB): open windows and widgets move at once, and windows opened later and the next session find it. {} is the empty arrangement. Options {world}. Raises arrangement.changed {world}. |
-| sync | `wpmu.ui.bar.list` | `opts` | ui:bar (or ui:slot; the exact forms ui:bar:input.above and ui:slot:input.above work too; client-level: also ui:worlds) | This package's entries in the input.above slot. |
-| sync | `wpmu.ui.bar.remove` | `id, opts` | ui:bar (or ui:slot; the exact forms ui:bar:input.above and ui:slot:input.above work too; client-level: also ui:worlds) | wpmu.ui.slot.remove('input.above', id, opts); true when it existed. |
-| sync | `wpmu.ui.bar.set` | `id, spec, opts` | ui:bar (or ui:slot; the exact forms ui:bar:input.above and ui:slot:input.above work too; client-level: also ui:worlds) | wpmu.ui.slot.set('input.above', id, spec, opts): a row of buttons above the input line (the action bar), e.g. a room's exits. Pass id first. |
-| sync | `wpmu.ui.el._begin` |  | none (needs window manager) | Internal: starts a batch of element changes. |
-| sync | `wpmu.ui.el._end` |  | none (needs window manager) | Internal: ends a batch of element changes. |
-| sync | `wpmu.ui.el.ancestors` | `name` | none (needs window manager) | Returns an element's ancestors. |
-| sync | `wpmu.ui.el.batch` | `fn` | none (needs window manager) | Runs a function with element changes batched. |
-| sync | `wpmu.ui.el.bind` | `name, prop, source` | none (needs window manager) | Binds an element property to a data source. |
-| sync | `wpmu.ui.el.children` | `name` | none (needs window manager) | Lists an element's children. |
-| sync | `wpmu.ui.el.create` | `kind, name, props` | none (needs window manager) | Creates a named element of a kind. |
-| sync | `wpmu.ui.el.delete` | `name` | none (needs window manager) | Deletes an element. |
-| sync | `wpmu.ui.el.elementsAt` | `x, y, head` | none (needs window manager) | Lists elements at a point. |
-| sync | `wpmu.ui.el.field` | `name, field, path` | none (needs window manager) | Reads an element field. |
-| sync | `wpmu.ui.el.fields` | `name` | none (needs window manager) | Lists an element's fields. |
-| sync | `wpmu.ui.el.find` | `query` | none (needs window manager) | Finds elements by query. |
-| sync | `wpmu.ui.el.gauge` | `name, head` | none (needs window manager) | Returns an element's gauge geometry. |
-| sync | `wpmu.ui.el.get` | `name, prop` | none (needs window manager) | Reads one element property. |
-| sync | `wpmu.ui.el.info` | `name` | none (needs window manager) | Describes an element. |
-| sync | `wpmu.ui.el.kinds` |  | none (needs window manager) | Lists element kinds. |
-| sync | `wpmu.ui.el.layout` | `name, head` | none (needs window manager) | Returns an element's layout. |
-| sync | `wpmu.ui.el.loadLayout` | `name, create` | none (needs window manager) | Loads a saved layout. |
-| sync | `wpmu.ui.el.lower` | `name` | none (needs window manager) | Lowers an element in z-order. |
-| sync | `wpmu.ui.el.move` | `name, parent, index` | none (needs window manager) | Moves an element under a parent. |
-| sync | `wpmu.ui.el.off` | `id` | none (needs window manager) | Removes an element event listener. |
-| sync | `wpmu.ui.el.on` | `name, event, fn` | none (needs window manager) | Listens to an element event. |
-| sync | `wpmu.ui.el.props` | `name` | none (needs window manager) | Lists an element's properties. |
-| sync | `wpmu.ui.el.raise` | `name` | none (needs window manager) | Raises an element in z-order. |
-| sync | `wpmu.ui.el.saveLayout` | `name, elements` | none (needs window manager) | Saves a layout. |
-| sync | `wpmu.ui.el.set` | `name, props` | none (needs window manager) | Sets element properties. |
-| sync | `wpmu.ui.el.setField` | `name, field, value, path` | none (needs window manager) | Writes an element field. |
-| sync | `wpmu.ui.el.setState` | `name, state, on` | none (needs window manager) | Sets an element state flag. |
-| sync | `wpmu.ui.el.tree` | `name, head` | none (needs window manager) | Returns an element subtree. |
-| sync | `wpmu.ui.el.update` | `changes` | none (needs window manager) | Applies a set of element changes. |
-| sync | `wpmu.ui.el.window` | `name, op, arg` | none (needs window manager) | Runs a window operation on an element. |
-| sync | `wpmu.ui.focus` | `op, arg` | none | Runs a panel focus operation (the client's /winnav). |
-| async | `wpmu.ui.imageInfo` | `path` | none (own files) | Returns format, size and frames of an image in the package's files. |
-| sync | `wpmu.ui.mainSize` |  | none | Returns the main window's size in character cells, or null when no display is attached. |
-| sync | `wpmu.ui.menu.add` | `spec` | ui:menu for world menus, ui:client for app menus | Adds a menu item. |
-| sync | `wpmu.ui.menu.list` |  | not verified | Lists this package's menu items. |
-| sync | `wpmu.ui.menu.remove` | `id` | not verified | Removes a menu item. |
-| sync | `wpmu.ui.menu.section.remove` | `id` | ui:client | Removes one of this package's brand-menu sections; returns whether it existed. |
-| sync | `wpmu.ui.menu.section.set` | `spec` | ui:client | Sets (replaces) a section of the desktop's brand menu: {id, title, items:[{id,label,checked?,hint?,run}], footer:[{id,label,run}]}; up to 24 items, 8 footer entries, 4 sections per package. Items come first, then a separator, then the footer. Client-level extensions only. |
-| sync | `wpmu.ui.menu.update` | `id, patch` | not verified | Changes a menu item. |
-| stub | `wpmu.ui.notice` |  | n/a | Stub: not implemented. |
-| sync | `wpmu.ui.panels` |  | none (needs window manager) | Lists the panels of the world. |
-| sync | `wpmu.ui.pointer` |  | none (any window of the caller) | Returns {x, y, inside} in cells for the last pointer position a head reported (wm.SetPointer(head, x, y, inside), ui/wm/pointer.go); null before any head has reported. Fractions allowed. A head reports on every move, and with inside false when the pointer leaves its surface. |
-| sync | `wpmu.ui.slot.list` | `opts` | ui:slot:<slot> (blank ui:slot: any slot; ui:bar suffices for input.above; client-level: also ui:worlds) | This package's slot entries in the world as [{slot, id, title, order, items \| layout, bindings}]. Options {world}: a world package acts on its own world; a client-level extension names it and needs ui:worlds. Not available on the terminal and mobile front ends ("not available on this front end"). |
-| sync | `wpmu.ui.slot.remove` | `slot, id, opts` | ui:slot:<slot> (blank ui:slot: any slot; ui:bar suffices for input.above; client-level: also ui:worlds) | Removes this package's entry id from a slot; true when it existed. Options {world}: a world package acts on its own world; a client-level extension names it and needs ui:worlds. Not available on the terminal and mobile front ends ("not available on this front end"). |
-| sync | `wpmu.ui.slot.set` | `slot, id, spec, opts` | ui:slot:<slot> (blank ui:slot: any slot; ui:bar suffices for input.above; client-level: also ui:worlds) | Sugar for wpmu.ui.target("shell:<slot>").put(id, spec, opts). Puts or replaces this package's entry id in a shell slot (input.above: a wrapping row of buttons above the input line; input.below; status.left/right: small items in the status bar; header.right: the top bar). spec is {title?, order?, items: [{id, label (1-24 chars), hint?, icon?, primary?, disabled?, run}]} (max 32) or {title?, order?, layout: '<hbox>..</hbox>', bindings?: {name: value}, onEvent?: fn}: a layout of hbox, vbox, label, button, gauge, bar, image, spacer, where {name} is replaced by a binding; set(slot, id, {bindings}) alone updates the bindings. Max 4 entries per package per slot; changes are coalesced to about ten a second. A click calls run (or onEvent) as the player's own act. Options {world}: a world package acts on its own world; a client-level extension names it and needs ui:worlds. Not available on the terminal and mobile front ends ("not available on this front end"). |
-| sync | `wpmu.ui.slot.slots` |  | none | The slots this front end lays out for scripts: input.above, input.below, status.left, status.right, header.right on the desktop and web shells; [] elsewhere. |
-| sync | `wpmu.ui.targets` | `opts` | none | What this front end supports for on-screen items: {front, shell: {<slot>: {status, note}}, window, modes: {inline, edge, over}, content: {items, layout, canvas}}; status is "available", "not available yet" (meant for this front end, not coded) or "not available" (never). |
-| sync | `wpmu.ui.windowSize` | `name` | none | Returns a window's size in character cells, or null when there is no such window the caller may see or no display is attached. |
-| sync | `wpmu.ui.windows` | `opts` | none | The open windows of this world (opts {world} or a world name: a client-level extension with ui:worlds names another): [{key, name, owner, title, regions}]. The text area is first, with key and name "textport". A window's key is <owner>/<id>, its name the id its author gave it; both are stable across reconnects and layout changes (an anonymous window is win<N> and is not). |
-| sync | `wpmu.use` | `id` | none | Asks the client to switch to a widget set of this package by id (Options.Use); raises when the client has none. |
-| sync | `wpmu.widgets.list` | `opts` | ui:widgets (client-level: also ui:worlds) | Lists the player's widgets in a world: [{id, name, package, builtIn, installed, on, onAll, rules}], rules being one plain sentence on when the widget is suggested. Options {world}: a world package acts on its own world only; a client-level extension names the world and also needs ui:worlds. Includes first-party widgets whose package is not installed (installed: false). |
-| sync | `wpmu.widgets.rules.get` | `id` | ui:widgets | The widget's two suggestion trees, {when, never} (each a node or null). A node is a group {op: "all"\|"any", not?, items: [node]} (AND / OR, up to 6 levels and 64 parts) or a condition {kind, values: [any-of], not?, regex?} where kind is oob (GMCP or MSDP message names, as prefixes), game (game kinds, families or TinyFugue world types), world (world ids) or text (text on ordinary lines; regex: true for patterns). The widget is suggested when when holds and never does not; a positive exact-world condition in when wins over never. |
-| sync | `wpmu.widgets.rules.set` | `id, rules` | ui:widgets (client-level extensions only) | Replaces the widget's suggestion trees with {when, never} (checked: kinds, values, depth, size, patterns). It changes the widget for every world and only suggests: nothing is switched on or installed. Client-level extensions only. |
-| sync | `wpmu.widgets.set` | `world, id, on` | ui:widgets (client-level: also ui:worlds) | Switches a widget on or off in a world (the widget's package must be installed; nothing is installed for you). A world package acts on its own world only; a client-level extension also needs ui:worlds. |
-| sync | `wpmu.world.control` | `world` | none | Who controls the world's session now: {controller, mine} (the controller's label, and whether it is this client). |
-| sync | `wpmu.world.gplus` | `world` | none for a package's own world; ui:worlds for a client-level extension naming a world | Returns what GMCP+ presents in a world now: {active, layout (the assigned look's id or null), views: [{id, role}]}. A world package asks about its own world; a client-level extension names the world. gplus.changed fires when it changes. |
-| sync | `wpmu.worlds.fields.register` | `spec` | ui:worlds (official client-level extensions only) | Adds a field {id, label, type: select\|text\|toggle, options (a list of strings or {value, label}, or a function returning one, asked each time the dialog opens), help} to the world connection dialog's Extensions group. The value is kept with the world record under ext.<package id>.<id>. At most 16 fields per package; withdrawn when the package unloads. |
-| sync | `wpmu.worlds.fields.unregister` | `id` | ui:worlds (official client-level extensions only) | Withdraws a field this package registered. |
-| sync | `wpmu.worlds.get` | `name` | ui:worlds (official client-level extensions only) | Returns one world {name, id, group, connected, host, port, game} by name (any case), or null. |
-| sync | `wpmu.worlds.getField` | `name, id` | ui:worlds (official client-level extensions only) | Returns the stored value of this package's field of a world (null when unset). A package reaches only its own fields. |
-| sync | `wpmu.worlds.list` |  | ui:worlds (official client-level extensions only) | Returns the player's worlds [{name, id, group, connected, host, port, game}] (game is "host:port" in lower case: the identity of the game, the same for every world the player named for it). Client-level extensions only. |
-| sync | `wpmu.worlds.setField` | `name, id, value` | ui:worlds (official client-level extensions only) | Stores a value of this package's field of a world: text (up to 4096 characters) for select and text, a boolean for toggle, null to clear. |
+| Kind | Name | Parameters | Permission | Lua | Description |
+|---|---|---|---|---|---|
+| sync | `wpmu.clipboard.get` |  | denied to world/game packages; the head asks the player for perm clipboard:read | same name | Returns the system clipboard's text (player scripts and extensions only). The head's reader is Options.ClipboardRead (JS) or SetClipboardRead (Lua); nil means "not available in this client". Lua: returns nil and a message when refused. |
+| sync | `wpmu.clipboard.set` | `text` | denied to world/game packages | same name | Writes text to the system clipboard (player scripts and extensions only; api_ui.go). |
+| stub | `wpmu.commands.add` |  | n/a | none: pending Lua port: not yet ported (no Lua host hook; see docs plan lua-js-parity) | Stub: throws "wpmu.commands.add is not implemented yet". |
+| async | `wpmu.crypto.digest` | `algo, data` | none | same name | Promise of the base64 SHA-1, SHA-256, SHA-384 or SHA-512 digest of base64 input (up to 16 MiB); backs crypto.subtle.digest (api_stdnames.go). |
+| sync | `wpmu.crypto.random` | `n` | none | same name | Returns n secure random bytes (1 to 65536) as base64; backs crypto.getRandomValues and crypto.randomUUID (api_stdnames.go). |
+| sync | `wpmu.crypto.sha256` | `input` | none | same name | Returns the hex SHA-256 of a string. |
+| sync | `wpmu.dialog.available` |  | none | none: not applicable: client-level extensions only (Lua is one state per world and has no client-level script) | Reports whether native file dialogs exist in this client. |
+| sync | `wpmu.dialog.clearRecent` |  | dialog:files | none: not applicable: client-level extensions only (Lua is one state per world and has no client-level script) | Clears the list of files the extension picked recently. |
+| async | `wpmu.dialog.openFile` | `opts` | dialog:files | none: not applicable: client-level extensions only (Lua is one state per world and has no client-level script) | Shows the native open-file panel and returns the chosen file. |
+| async | `wpmu.dialog.openFolder` | `opts` | dialog:files | none: not applicable: client-level extensions only (Lua is one state per world and has no client-level script) | Shows the native folder panel and returns the chosen folder. |
+| async | `wpmu.dialog.prompt` | `opts` | none | same name | Asks the player for a line of text ({title, label, value}); resolves to the text, or null when they cancel. |
+| async | `wpmu.dialog.readFile` | `path, opts` | dialog:files | none: not applicable: client-level extensions only (Lua is one state per world and has no client-level script) | Reads a file the player picked in a native panel earlier. |
+| async | `wpmu.dialog.readFolder` | `path, opts` | dialog:files | none: not applicable: client-level extensions only (Lua is one state per world and has no client-level script) | Lists a folder the player picked in a native panel earlier. |
+| sync | `wpmu.dialog.recent` |  | dialog:files | none: not applicable: client-level extensions only (Lua is one state per world and has no client-level script) | Lists the files and folders picked recently. |
+| async | `wpmu.dialog.saveFile` | `opts` | dialog:files | none: not applicable: client-level extensions only (Lua is one state per world and has no client-level script) | Shows the native save panel and returns the chosen path. |
+| async | `wpmu.dialog.writeFile` | `path, text, opts` | dialog:files | none: not applicable: client-level extensions only (Lua is one state per world and has no client-level script) | Writes a file at a path the player chose in a save panel. |
+| sync | `wpmu.display` |  | none | same name | Returns the display capabilities of the world's front end. |
+| sync | `wpmu.echo` | `text` | none | same name | Shows a line in the world's output, on this computer only: nothing is sent to the game. |
+| sync | `wpmu.encoding.base64ToText` | `b64` | none | same name | Decodes a base64 string to UTF-8 text. |
+| sync | `wpmu.events.off` | `handle` | none | none: pending Lua port: not yet ported (no Lua host hook; see docs plan lua-js-parity) | Removes an event listener by handle. |
+| sync | `wpmu.events.on` | `name, fn` | none | none: pending Lua port: not yet ported (no Lua host hook; see docs plan lua-js-parity) | Listens to an engine or custom event by name; returns a handle. |
+| sync | `wpmu.events.raise` | `name, ...args` | none | none: pending Lua port: not yet ported (no Lua host hook; see docs plan lua-js-parity) | Raises a custom event in this session with arguments. |
+| async | `wpmu.exec.allow` | `path, why` | official client-level + process + per-path confirm | none: not applicable: client-level extensions only (Lua is one state per world and has no client-level script) | Asks the player to allow running one program at an absolute path. |
+| sync | `wpmu.exec.allowed` |  | official client-level + process | none: not applicable: client-level extensions only (Lua is one state per world and has no client-level script) | Lists the programs the player has allowed. |
+| sync | `wpmu.exec.remove` | `path` | official client-level + process | none: not applicable: client-level extensions only (Lua is one state per world and has no client-level script) | Removes a program from the allowed list. |
+| async | `wpmu.exec.run` | `spec` | official client-level + process + allowed path | none: not applicable: client-level extensions only (Lua is one state per world and has no client-level script) | Runs an allowed program and returns its result. |
+| async | `wpmu.fetch` | `url, opts` | net:<host> | `wpmu.http.fetch` | Fetches a URL (optional sha256 and maxSize) and returns the body. |
+| async | `wpmu.fs.list` | `path` | none (own folder) | none: pending Lua port: not yet ported, cheap (the Lua side needs a Host hook): file access in the package folder | Lists files in the package's own files folder. |
+| async | `wpmu.fs.read` | `path` | none (own folder) | none: pending Lua port: not yet ported, cheap (the Lua side needs a Host hook): file access in the package folder | Reads a text file from the package's own files folder. |
+| async | `wpmu.fs.remove` | `path` | none (own folder) | none: pending Lua port: not yet ported, cheap (the Lua side needs a Host hook): file access in the package folder | Deletes a file in the package's own files folder. |
+| sync | `wpmu.fs.unwatch` | `handle` | none | same name | Ends a watch made by fs.watch. |
+| sync | `wpmu.fs.watch` | `path, fn` | none | same name | Calls fn when a file in the package's own folder changes (checked about once a second; at most 32 files); returns a handle for fs.unwatch. |
+| async | `wpmu.fs.write` | `path, text` | none (own folder) | none: pending Lua port: not yet ported, cheap (the Lua side needs a Host hook): file access in the package folder | Writes a text file in the package's own files folder. |
+| sync | `wpmu.gfx.sketch.surface` | `width, height, opts` | none | same name | Makes a sketch surface of width by height whole units (1 to 4096 each; at most 8 per package per world). opts: { alt }, the text a headless or screen-reader head shows. Returns the surface; its methods are the surface:<name> rows. Calls are recorded into the frame; surface:present sends it (docs/design/32). The returned surface has an id: pass it as canvas.surface to wpmu.ui.target(...).put to show it on screen. |
+| sync | `wpmu.gmcp.claim` | `prefix, fn` | gmcp:<prefix> | none: differs by design: Lua reads GMCP through the gnext object (gnext:data, gnext:on("gmcp", ...), gnext:send) and wpmu.on("gmcp", fn); no wpmu.gmcp.get/on/tree | Claims a GMCP package prefix so this package answers it. |
+| sync | `wpmu.gmcp.get` | `path` | none | same name | Returns the current value at a GMCP path, or undefined. |
+| sync | `wpmu.gmcp.on` | `pkg, fn` | none | none: differs by design: Lua reads GMCP through the gnext object (gnext:data, gnext:on("gmcp", ...), gnext:send) and wpmu.on("gmcp", fn); no wpmu.gmcp.get/on/tree | Listens to a GMCP package; returns a handle. |
+| sync | `wpmu.gmcp.release` | `handle` | none | none: differs by design: Lua reads GMCP through the gnext object (gnext:data, gnext:on("gmcp", ...), gnext:send) and wpmu.on("gmcp", fn); no wpmu.gmcp.get/on/tree | Releases a GMCP claim by handle. |
+| sync | `wpmu.gmcp.replayed` | `name` | none | same name | Reports whether the value held under name arrived before this package started (after a reload, say) with nothing of that name since. |
+| sync | `wpmu.gmcp.send` | `pkg, data` | gmcp:<pkg> | same name | Sends a GMCP message (package name and optional JSON data). |
+| sync | `wpmu.gmcp.supportReport` | `pkg, items` | gmcp:Client.GNext.Support.Report | none: differs by design: Lua reads GMCP through the gnext object (gnext:data, gnext:on("gmcp", ...), gnext:send) and wpmu.on("gmcp", fn); no wpmu.gmcp.get/on/tree | Sends a GNext support report with the given items. |
+| sync | `wpmu.gmcp.supports.add` | `entry` | gmcp:supports | same name | Adds a package to the client's GMCP Core.Supports list. |
+| sync | `wpmu.gmcp.supports.remove` | `entry` | none | same name | Removes this package's Core.Supports entry. |
+| sync | `wpmu.gmcp.tree` |  | none | same name | Returns the whole GMCP state tree of the session. |
+| stub | `wpmu.head.on` |  | n/a | none: pending Lua port: not yet ported (no Lua host hook; see docs plan lua-js-parity) | Stub: not implemented. |
+| sync | `wpmu.hints.clear` | `id` | none | same name | Removes a hint by id. |
+| sync | `wpmu.hints.on` |  | none | same name | Listens to hint events (activation, dismissal). |
+| sync | `wpmu.hints.show` | `hint` | none | same name | Shows a hint to the player (needs a window manager). |
+| async | `wpmu.http.download` | `url, path` | net:<host> | same name | GETs an http or https URL and writes a 2xx body to path in the package folder (fs.write's path rules, no creating folders); 64 MiB cap; resolves {status, url, size}, rejects on any other answer and writes nothing. |
+| async | `wpmu.http.request` | `url, opts` | net:<host> (not verified) | same name | Makes an HTTP request with method, headers and body options. |
+| sync | `wpmu.input.append` | `text` | input (standard packages) | same name | Appends text to the player's input line. |
+| sync | `wpmu.input.block` | `word` | input (standard packages) | same name | Blocks a word from input completion. |
+| sync | `wpmu.input.clear` |  | input (standard packages) | same name | Empties the input line. |
+| sync | `wpmu.input.clearBlocks` |  | input (standard packages) | same name | Clears this package's blocked completion words. |
+| sync | `wpmu.input.clearSuggestions` |  | input (standard packages) | same name | Clears this package's suggested completion words. |
+| sync | `wpmu.input.completions` |  | input (standard packages) | same name | Returns the suggested and blocked completion words. |
+| sync | `wpmu.input.get` |  | input (standard packages) | same name | Returns the text of the input line. |
+| sync | `wpmu.input.select` |  | input (standard packages) | same name | Selects the input line's text. |
+| sync | `wpmu.input.set` | `text` | input (standard packages) | same name | Replaces the text of the input line. |
+| sync | `wpmu.input.suggest` | `word` | input (standard packages) | same name | Suggests a word for input completion. |
+| sync | `wpmu.input.unblock` | `word` | input (standard packages) | same name | Lifts a block on a completion word. |
+| sync | `wpmu.input.unsuggest` | `word` | input (standard packages) | same name | Removes a suggested completion word. |
+| sync | `wpmu.items.add` | `kind, spec` | send + lines + input (standard packages) | same name | Adds an item (trigger, alias, timer, ...) to the package's item tree. |
+| sync | `wpmu.items.ancestors` | `kind, id` | send + lines + input (standard packages) | same name | Returns the ancestor chain of an item. |
+| sync | `wpmu.items.enable` | `kind, id, on` | send + lines + input (standard packages) | same name | Enables or disables an item. |
+| sync | `wpmu.items.find` | `kind, name, opts` | send + lines + input (standard packages) | same name | Finds items by kind and name. |
+| sync | `wpmu.items.get` | `kind, id` | send + lines + input (standard packages) | same name | Returns one item by kind and id. |
+| sync | `wpmu.items.remove` | `kind, id` | send + lines + input (standard packages) | same name | Deletes an item. |
+| sync | `wpmu.keys.bind` | `chord, handler` | input | same name | Binds a key chord (e.g. "Ctrl+Shift+F5"; modifiers Ctrl, Alt, Shift, Meta) to a function, run on the engine loop, or to a command string, sent as the player's typed command. Returns the binding id. The most recent enabled binding of a chord wins a press; the head sends the key on only when no binding took it. Bindings go when the package's realm closes. |
+| sync | `wpmu.keys.enable` | `id, on` | input | same name | Turns a binding of the package on or off. |
+| sync | `wpmu.keys.unbind` | `id` | input | same name | Removes a binding of the package. |
+| sync | `wpmu.line.gag` |  | none (only valid inside a trigger handler) | none: differs by design: a Lua handler receives the line cursor (cursor:gag(), cursor:replace(t), cursor:text()) instead of a global current line | Hides the current line (only inside a line trigger handler). |
+| sync | `wpmu.line.replace` | `text` | none (only valid inside a trigger handler) | none: differs by design: a Lua handler receives the line cursor (cursor:gag(), cursor:replace(t), cursor:text()) instead of a global current line | Replaces the text of the current line (only inside a line trigger handler). |
+| sync | `wpmu.line.text` |  | none (only valid inside a trigger handler) | none: differs by design: a Lua handler receives the line cursor (cursor:gag(), cursor:replace(t), cursor:text()) instead of a global current line | Returns the current line's text (only inside a trigger handler). |
+| sync | `wpmu.log.error` | `text` | none | same name | Writes an error line to the package log. |
+| sync | `wpmu.log.info` | `text` | none | same name | Writes an info line to the package log. |
+| sync | `wpmu.log.warn` | `text` | none | same name | Writes a warning line to the package log. |
+| async | `wpmu.media.play` | `src, opts` | media (and net:<host> for an address) | none: pending Lua port: not yet ported (no Lua host hook; see docs plan lua-js-parity) | Plays a sound file of the package (8 MiB cap) or an https address allowed by the net permission in the client's own player; options volume and loop; returns a handle. Needs a client with a player (the web client); elsewhere it reports not available in this client. |
+| sync | `wpmu.media.stop` | `handle` | media | none: pending Lua port: not yet ported (no Lua host hook; see docs plan lua-js-parity) | Stops a sound this package started with media.play; a package can stop only its own sounds. |
+| sync | `wpmu.msdp.get` | `name` | gmcp:MSDP | same name | Returns the latest value of an MSDP variable the game reported, or with no name an object of all of them. |
+| sync | `wpmu.msdp.off` | `handle` | none | same name | Ends a listener made by msdp.on. |
+| sync | `wpmu.msdp.on` | `fn` | gmcp:MSDP | same name | Calls fn(name, value) for every MSDP variable the game reports; returns a handle for msdp.off. |
+| sync | `wpmu.msdp.send` | `name, value` | gmcp:MSDP | same name | Sends one MSDP variable (name, value) to the game. Fails when the game has not negotiated MSDP. |
+| sync | `wpmu.navigator.info` |  | none | same name | Returns {version, front, platform, language} for the navigator global (api_stdnames.go). |
+| sync | `wpmu.perm.has` | `cap` | none | same name | Reports whether a capability string is currently allowed. |
+| async | `wpmu.perm.request` | `cap, why` | none (asks the player) | none: pending Lua port: not yet ported (no Lua host hook; see docs plan lua-js-parity) | Asks the player to grant a capability, with a reason. |
+| stub | `wpmu.pkg.asset` |  | n/a | none: pending Lua port: not yet ported (no Lua host hook; see docs plan lua-js-parity) | Stub: not implemented. |
+| stub | `wpmu.pkg.info` |  | n/a | none: pending Lua port: not yet ported (no Lua host hook; see docs plan lua-js-parity) | Stub: not implemented. |
+| sync | `wpmu.pkg.settings` |  | none | none: pending Lua port: not yet ported (no Lua host hook; see docs plan lua-js-parity) | Returns the package's current settings values (also callable as an object). |
+| sync | `wpmu.pkg.settings.get` | `key` | none | same name | Returns one setting value. |
+| sync | `wpmu.pkg.settings.off` | `handle` | none | same name | Removes a settings-change listener. |
+| sync | `wpmu.pkg.settings.on` | `fn` | none | same name | Listens to changes of the package's settings. |
+| sync | `wpmu.pkg.settings.reset` | `key` | none | same name | Resets one setting to its default. |
+| sync | `wpmu.pkg.settings.schema` |  | none | same name | Returns the settings declared in the manifest. |
+| sync | `wpmu.pkg.settings.set` | `key, value` | none | same name | Sets one setting value. |
+| sync | `wpmu.screen.available` |  | none | none: not applicable: client-level extensions only (Lua is one state per world and has no client-level script) | Reports whether this client can show package screens. |
+| sync | `wpmu.screen.post` | `id, data, world` | ui:screen | none: not applicable: client-level extensions only (Lua is one state per world and has no client-level script) | Posts a message to a package screen's page. |
+| sync | `wpmu.screen.register` | `spec` | ui:screen (official or developer-mode linked) | none: not applicable: client-level extensions only (Lua is one state per world and has no client-level script) | Registers a sandboxed web screen. |
+| async | `wpmu.screen.show` | `id, world` | ui:screen | none: not applicable: client-level extensions only (Lua is one state per world and has no client-level script) | Shows a registered screen (may ask the player). |
+| sync | `wpmu.screen.unregister` | `id` | ui:screen | none: not applicable: client-level extensions only (Lua is one state per world and has no client-level script) | Unregisters a screen. |
+| async | `wpmu.session.capture` | `cmds, opts` | session:capture (standard packages: send + lines) | same name | Sends commands quietly and returns the lines they produced. |
+| sync | `wpmu.session.character` |  | none | same name | Returns the character name of the session. |
+| sync | `wpmu.session.charset` |  | none | same name | Returns the session's character set. |
+| sync | `wpmu.session.charsets` |  | none | same name | Lists the character sets the client supports. |
+| sync | `wpmu.session.disconnect` |  | not for packages (standard packages) | same name | Closes the connection. |
+| sync | `wpmu.session.feed` | `data, opts` | not for packages (standard packages) | same name | Feeds bytes into the session as if the game sent them. |
+| sync | `wpmu.session.gameType` |  | none | `wpmu.session.game_type` | Returns the world's game type. |
+| sync | `wpmu.session.latency` |  | none | same name | Returns the measured round-trip time. |
+| async | `wpmu.session.reconnect` | `opts` | client-level + worlds:session + session:reconnect + send (official) | none: pending Lua port: not yet ported (no Lua host hook; see docs plan lua-js-parity) | Closes the connection and connects again. |
+| stub | `wpmu.session.send` |  | n/a | `wpmu.send` | Stub: not implemented (use sessions.send or the api.send of a standard package). |
+| sync | `wpmu.session.setCharset` | `name` | not for packages (standard packages) | `wpmu.session.set_charset` | Changes the session's character set. |
+| sync | `wpmu.session.setGameType` | `type` | not for packages (standard packages) | `wpmu.session.set_game_type` | Changes the world's game type. |
+| async | `wpmu.sessions.capture` | `world, cmds, opts` | client-level + worlds:session + session:capture (official) | none: not applicable: client-level extensions only (Lua is one state per world and has no client-level script) | Like session.capture for a named world. |
+| async | `wpmu.sessions.reconnect` | `world, opts` | client-level + worlds:session + session:reconnect + send (official) | none: not applicable: client-level extensions only (Lua is one state per world and has no client-level script) | Reconnects a named world. |
+| sync | `wpmu.sessions.send` | `world, text` | client-level + worlds:session + session:send + send (official) | none: not applicable: client-level extensions only (Lua is one state per world and has no client-level script) | Sends one line to a named world. |
+| sync | `wpmu.settings.get` | `name` | none | same name | Reads a script-visible client setting of this world. |
+| sync | `wpmu.settings.list` |  | none | same name | Lists the script-visible settings. |
+| sync | `wpmu.settings.set` | `name, value` | none (value checked by world.CheckScriptWrite) | same name | Writes a script-visible setting. |
+| sync | `wpmu.settings.unset` | `name` | none | same name | Clears a script-visible setting back to its default. |
+| async | `wpmu.sleep` | `ms` | none (counted by script_max_waits) | same name | Resolves after a delay without blocking the loop. |
+| sync | `wpmu.stats` |  | none | same name | Returns counts of this world's JS triggers, aliases and timers. |
+| sync | `wpmu.store._ls.clear` |  | none | none: not applicable: JS internals (the ui._raw mount/bind tree and the el batch markers); Lua's wpmu.ui._raw has its own primitives under cairn-lua | Internal: clears localStorage. |
+| sync | `wpmu.store._ls.load` |  | none | none: not applicable: JS internals (the ui._raw mount/bind tree and the el batch markers); Lua's wpmu.ui._raw has its own primitives under cairn-lua | Internal: loads localStorage as an object. |
+| sync | `wpmu.store._ls.remove` | `key` | none | none: not applicable: JS internals (the ui._raw mount/bind tree and the el batch markers); Lua's wpmu.ui._raw has its own primitives under cairn-lua | Internal: removes one localStorage key. |
+| sync | `wpmu.store._ls.set` | `key, value` | none | none: not applicable: JS internals (the ui._raw mount/bind tree and the el batch markers); Lua's wpmu.ui._raw has its own primitives under cairn-lua | Internal: sets a localStorage key; false when over quota. |
+| async | `wpmu.store.db.exec` | `sql, ...args` | none (storage must exist) | none: differs by design: Lua keeps data in wpmu.db (SQLite) and wpmu.var / wpmu.settings; the JS store.kv/store.db names have no Lua twin yet (plan: alias store.kv.* onto wpmu.var and store.db.* onto wpmu.db) | Runs an SQL statement on the package's database. |
+| async | `wpmu.store.db.query` | `sql, ...args` | none (storage must exist) | none: differs by design: Lua keeps data in wpmu.db (SQLite) and wpmu.var / wpmu.settings; the JS store.kv/store.db names have no Lua twin yet (plan: alias store.kv.* onto wpmu.var and store.db.* onto wpmu.db) | Runs an SQL query and returns rows. |
+| async | `wpmu.store.delete` | `key` | none (storage must exist) | none: differs by design: Lua keeps data in wpmu.db (SQLite) and wpmu.var / wpmu.settings; the JS store.kv/store.db names have no Lua twin yet (plan: alias store.kv.* onto wpmu.var and store.db.* onto wpmu.db) | Alias of store.kv.delete. |
+| async | `wpmu.store.get` | `key` | none (storage must exist) | none: differs by design: Lua keeps data in wpmu.db and wpmu.var (see store.kv.*) | Alias of store.kv.get. |
+| async | `wpmu.store.keys` | `prefix` | none (storage must exist) | none: differs by design: Lua keeps data in wpmu.db (SQLite) and wpmu.var / wpmu.settings; the JS store.kv/store.db names have no Lua twin yet (plan: alias store.kv.* onto wpmu.var and store.db.* onto wpmu.db) | Alias of store.kv.keys. |
+| async | `wpmu.store.kv.delete` | `key` | none (storage must exist) | none: differs by design: Lua keeps data in wpmu.db (SQLite) and wpmu.var / wpmu.settings; the JS store.kv/store.db names have no Lua twin yet (plan: alias store.kv.* onto wpmu.var and store.db.* onto wpmu.db) | Deletes a key in the package's key/value store. |
+| async | `wpmu.store.kv.get` | `key` | none (storage must exist) | none: differs by design: Lua keeps data in wpmu.db (SQLite) and wpmu.var / wpmu.settings; the JS store.kv/store.db names have no Lua twin yet (plan: alias store.kv.* onto wpmu.var and store.db.* onto wpmu.db) | Reads a key in the package's key/value store. |
+| async | `wpmu.store.kv.keys` | `prefix` | none (storage must exist) | none: differs by design: Lua keeps data in wpmu.db (SQLite) and wpmu.var / wpmu.settings; the JS store.kv/store.db names have no Lua twin yet (plan: alias store.kv.* onto wpmu.var and store.db.* onto wpmu.db) | Lists keys, optionally by prefix. |
+| async | `wpmu.store.kv.set` | `key, value` | none (storage must exist) | none: differs by design: Lua keeps data in wpmu.db (SQLite) and wpmu.var / wpmu.settings; the JS store.kv/store.db names have no Lua twin yet (plan: alias store.kv.* onto wpmu.var and store.db.* onto wpmu.db) | Writes a key in the package's key/value store. |
+| async | `wpmu.store.set` | `key, value` | none (storage must exist) | none: differs by design: Lua keeps data in wpmu.db (SQLite) and wpmu.var / wpmu.settings; the JS store.kv/store.db names have no Lua twin yet (plan: alias store.kv.* onto wpmu.var and store.db.* onto wpmu.db) | Alias of store.kv.set. |
+| sync | `wpmu.supports` | `name` | none | same name | Asks how well the display supports a named feature (full, degraded, none). |
+| sync | `surface:alpha` | `surface, a` | none | same name | Sets the global alpha, 0 to 1. |
+| sync | `surface:arc` | `surface, x, y, r, a0, a1` | none | same name | Strokes an arc of radius r from a0 to a1 (radians) around x, y. |
+| sync | `surface:bezier` | `surface, x1, y1, c1x, c1y, c2x, c2y, x2, y2` | none | same name | Strokes a cubic curve from x1, y1 with controls c1 and c2 to x2, y2. |
+| sync | `surface:blend` | `surface, mode` | none | same name | Sets the blend mode: source-over, multiply, screen, overlay, darken, lighten or lighter. |
+| sync | `surface:circle` | `surface, x, y, r` | none | same name | Fills and strokes a circle. |
+| sync | `surface:clear` | `surface, colour` | none | same name | Starts the frame with a paint of the whole surface in colour (0xRRGGBBAA; default transparent). |
+| sync | `surface:clip` | `surface, kind, ...args` | none | same name | Restricts drawing until the matching restore: kind "rect" (x, y, w, h), "circle" (x, y, r) or "path" (commands). |
+| sync | `surface:close` | `surface` | none | same name | Ends the surface: the head drops it and later calls raise. |
+| sync | `surface:ellipse` | `surface, x, y, rx, ry` | none | same name | Fills and strokes an ellipse with radii rx, ry. |
+| sync | `surface:fill` | `surface, colour` | none | same name | Sets the fill colour; written only when it changes. |
+| sync | `surface:font` | `surface, name` | none | same name | Sets the font name the head resolves. |
+| sync | `surface:line` | `surface, x1, y1, x2, y2` | none | same name | Strokes a line from x1, y1 to x2, y2. |
+| sync | `surface:lineCap` | `surface, cap` | none | same name | Sets the line cap: butt, round or square. |
+| sync | `surface:lineDash` | `surface, list` | none | same name | Sets the dash list (an empty list is solid). |
+| sync | `surface:path` | `surface, commands` | none | same name | Fills and strokes a path: commands is a list of ["moveTo", x, y], ["lineTo", x, y], ["arcTo", x1, y1, x2, y2, r], ["bezierTo", c1x, c1y, c2x, c2y, x, y] or ["closePath"]; the first is moveTo. |
+| sync | `surface:polygon` | `surface, points` | none | same name | Fills and strokes a closed polygon; points is a flat list of x, y pairs. |
+| sync | `surface:present` | `surface` | none | same name | Sends the frame to the head, unless it equals the last frame sent. The next frame starts from the default state. |
+| sync | `surface:rect` | `surface, x, y, w, h` | none | same name | Fills and strokes a rectangle. |
+| sync | `surface:resetClip` | `surface` | none | same name | Removes the clip set since the matching save. |
+| sync | `surface:resetTransform` | `surface` | none | same name | Sets the transform back to the identity. |
+| sync | `surface:restore` | `surface` | none | same name | Pops the state saved by the matching save; raises without one. |
+| sync | `surface:rotate` | `surface, angle` | none | same name | Turns the drawing by angle radians. |
+| sync | `surface:roundRect` | `surface, x, y, w, h, r` | none | same name | Fills and strokes a rectangle with corner radius r. |
+| sync | `surface:save` | `surface` | none | same name | Pushes the state, transform and clip (restored by the matching restore). |
+| sync | `surface:scale` | `surface, sx, sy` | none | same name | Scales the drawing by sx, sy. |
+| sync | `surface:shadow` | `surface, colour, blur, dx, dy` | none | same name | Sets the shadow: colour, blur, and x and y offsets. |
+| sync | `surface:stroke` | `surface, colour, width` | none | same name | Sets the stroke colour and width (0 = no stroke). |
+| sync | `surface:text` | `surface, text, x, y` | none | same name | Fills text at x, y with the fill colour. |
+| sync | `surface:textWrapped` | `surface, text, x, y, maxWidth, lineHeight` | none | same name | Fills text wrapped to maxWidth, lines lineHeight apart. |
+| sync | `surface:translate` | `surface, x, y` | none | same name | Moves the origin by x, y. |
+| sync | `wpmu.tf.eval` | `code` | player's own scripts only | none: pending Lua port: not yet ported (no Lua host hook; see docs plan lua-js-parity) | Runs one line of TinyFugue as typed in this world. |
+| sync | `wpmu.timer.after` | `ms, fn` | none (max 256 timers, min 10 ms) | `wpmu.after` | Runs a function once after a delay. |
+| sync | `wpmu.timer.cancel` | `handle` | none | `wpmu.cancel` | Cancels a timer by handle. |
+| sync | `wpmu.timer.every` | `ms, fn` | none (max 256 timers, min 10 ms) | `wpmu.timer` | Runs a function repeatedly. |
+| sync | `wpmu.triggers.add` | `spec` | lines for triggers, input for aliases (standard packages) | `wpmu.trigger` | Adds a line, prompt or alias trigger. |
+| sync | `wpmu.triggers.enable` | `handle, on` | none | none: pending Lua port: not yet ported (no Lua host hook; see docs plan lua-js-parity) | Enables or disables a trigger by handle. |
+| sync | `wpmu.triggers.remove` | `handle` | none | `wpmu.remove` | Removes a trigger by handle. |
+| sync | `wpmu.ui._raw.anim.done` | `id, fn` | not verified | same name | Raw animation primitive: callback when an animation ends. |
+| sync | `wpmu.ui._raw.anim.effect` | `target, name, opts` | not verified | same name | Raw animation primitive: starts a named effect. |
+| sync | `wpmu.ui._raw.anim.pause` | `id` | not verified | same name | Raw animation primitive: pauses an animation. |
+| sync | `wpmu.ui._raw.anim.resume` | `id` | not verified | same name | Raw animation primitive: resumes an animation. |
+| sync | `wpmu.ui._raw.anim.stop` | `id, opts` | not verified | same name | Raw animation primitive: stops an animation. |
+| sync | `wpmu.ui._raw.anim.tween` | `target, to, opts` | not verified | same name | Raw animation primitive: tweens properties. |
+| sync | `wpmu.ui._raw.bind` | `tree, node, prop, path` | not verified | none: not applicable: JS internals (the ui._raw mount/bind tree and the el batch markers); Lua's wpmu.ui._raw has its own primitives under cairn-lua | Raw widget primitive: binds a node property to a data path. |
+| sync | `wpmu.ui._raw.callback` | `fn` | not verified | same name | Raw widget primitive: registers a callback for widget events. |
+| sync | `wpmu.ui._raw.canvas` |  | not verified | same name | Raw widget primitive: canvas drawing handle. |
+| sync | `wpmu.ui._raw.catalogue` |  | not verified | same name | Raw widget primitive: lists widget kinds. |
+| sync | `wpmu.ui._raw.mapview.effects` | `tree, node, effects` | none (a window of the caller) | same name | Sets the effects of a mapview widget: {sight, weather, hour, animate}. |
+| sync | `wpmu.ui._raw.mapview.highlight` | `tree, node, ids, options` | none (a window of the caller) | same name | Marks rooms of a mapview widget (a route preview, search hits): ids, then {color, symbol}. |
+| sync | `wpmu.ui._raw.mapview.load` | `tree, node, scene` | none (a window of the caller) | same name | Replaces the scene of a mapview widget: {cell, rooms, links, labels, symbols}. |
+| sync | `wpmu.ui._raw.mapview.markers` | `tree, node, markers` | none (a window of the caller) | same name | Replaces the markers of a mapview widget: [{id, room, symbol, color, count, name}]. |
+| sync | `wpmu.ui._raw.mapview.mode` | `tree, node, mode` | none (a window of the caller) | same name | Sets how a mapview widget is drawn: nodes, plain, tiles or rpg. |
+| sync | `wpmu.ui._raw.mapview.pack` | `tree, node, pack` | none (a window of the caller) | same name | Chooses the tile pack of a mapview widget: package:<folder>, library:<id>/<folder>, user:<name>, or empty for the built-in pack. |
+| sync | `wpmu.ui._raw.mapview.packs` |  | none (a window of the caller) | same name | Lists the tile packs in the player's own tilepacks folder. |
+| sync | `wpmu.ui._raw.mapview.patch` | `tree, node, changes` | none (a window of the caller) | same name | Changes a mapview scene by entry id: {rooms: {set, remove}, links, labels, markers}; only the change is sent to the front end. |
+| sync | `wpmu.ui._raw.mapview.view` | `tree, node, view` | none (a window of the caller) | same name | Moves a mapview widget: {x, y, z, zoom, follow}; the player can pan and zoom afterwards. |
+| sync | `wpmu.ui._raw.mount` | `surface, root` | not verified | none: not applicable: JS internals (the ui._raw mount/bind tree and the el batch markers); Lua's wpmu.ui._raw has its own primitives under cairn-lua | Raw widget primitive: mounts a tree on a surface. |
+| sync | `wpmu.ui._raw.mud3d.configure` | `options` | not verified | same name | Raw 3D primitive: configures the mud3d view. |
+| sync | `wpmu.ui._raw.mud3d.load` | `source` | not verified | same name | Raw 3D primitive: loads a model source. |
+| sync | `wpmu.ui._raw.mud3d.unload` | `id` | not verified | same name | Raw 3D primitive: unloads a model. |
+| sync | `wpmu.ui._raw.mudart.frame` | `source, state` | not verified | same name | Raw art primitive: renders one mudart frame. |
+| sync | `wpmu.ui._raw.mudart.info` | `source` | not verified | same name | Raw art primitive: describes a mudart source. |
+| sync | `wpmu.ui._raw.patch` | `tree, ops` | not verified | none: not applicable: JS internals (the ui._raw mount/bind tree and the el batch markers); Lua's wpmu.ui._raw has its own primitives under cairn-lua | Raw widget primitive: applies patch operations to a tree. |
+| sync | `wpmu.ui._raw.setData` | `root, value` | not verified | none: not applicable: JS internals (the ui._raw mount/bind tree and the el batch markers); Lua's wpmu.ui._raw has its own primitives under cairn-lua | Raw widget primitive: sets a tree's data root. |
+| sync | `wpmu.ui._raw.target.list` | `address, opts` | by target: shell:<slot> ui:slot:<slot> (blank ui:slot: any slot); own and same-namespace windows, and inline or edge on the text area: ui:overlay; over the text area: ui:overlay.cover; another namespace's window: ui:overlay.other:<window key>[#region] (blank: any); client-level: also ui:worlds | none: pending Lua port: the target API (items on windows and regions, ui:overlay* permissions) is JS only for now; Lua has the shell slots | wpmu.ui.target(address).list(opts?): this package's items on the target, each with its normalised target address, window, region, mode and content. |
+| sync | `wpmu.ui._raw.target.need` | `address, mode` | none | none: pending Lua port: see ui._raw.target.list | wpmu.ui.target(address).need(mode?): the permission the target needs for mode, as {permission, describe, warning, warningLevel}. target(address).request(why?) asks the player for exactly that permission, naming the target in the prompt. |
+| sync | `wpmu.ui._raw.target.put` | `address, id, spec, opts` | by target: shell:<slot> ui:slot:<slot> (blank ui:slot: any slot); own and same-namespace windows, and inline or edge on the text area: ui:overlay; over the text area: ui:overlay.cover; another namespace's window: ui:overlay.other:<window key>[#region] (blank: any); client-level: also ui:worlds | none: pending Lua port: see ui._raw.target.list | wpmu.ui.target(address).put(id, spec, opts?): adds or replaces this package's item id on a target. address: [world:<w>/ \| client/]shell:<slot> \| window:<key>[#region] (window:textport is the text area; aliases console, main; a bare window id is the caller's own; the bracket form world[<w>].window[<k>].region[<r>] is the same address). spec is the slot spec ({title?, order?, items \| layout, bindings?, onEvent? \| canvas: {surface: <a gfx.sketch surface id>, alt, hit?: [{id,x,y,w,h,label}]}}) plus, for a window or region, {mode: inline\|edge\|over, anchor: nw\|n\|ne\|w\|c\|e\|sw\|s\|se\|fill, size: {w,h} pixels or "30%", opacity (over: at most 0.85), interactive (over), title (required)}. Caps: 4 entries per target, 16 items on windows per world, canvas 1 megapixel and 30 frames a second, hit regions 4 and at most 25 percent of the canvas. A click runs the package's function as the player's own act. Not available on the terminal and mobile front ends yet (wpmu.ui.targets() says). |
+| sync | `wpmu.ui._raw.target.remove` | `address, id, opts` | by target: shell:<slot> ui:slot:<slot> (blank ui:slot: any slot); own and same-namespace windows, and inline or edge on the text area: ui:overlay; over the text area: ui:overlay.cover; another namespace's window: ui:overlay.other:<window key>[#region] (blank: any); client-level: also ui:worlds | none: pending Lua port: see ui._raw.target.list | wpmu.ui.target(address).remove(id, opts?): removes this package's item id; true when it existed. |
+| sync | `wpmu.ui._raw.unmount` | `tree` | not verified | none: not applicable: JS internals (the ui._raw mount/bind tree and the el batch markers); Lua's wpmu.ui._raw has its own primitives under cairn-lua | Raw widget primitive: removes a mounted tree. |
+| sync | `wpmu.ui._raw.wm.attention` | `id, level` | not verified | same name | Raw window primitive: flags a window for attention. |
+| sync | `wpmu.ui._raw.wm.bind` | `tree, node, prop, source, scope` | not verified | same name | Raw window primitive: binds a node property to a data source. |
+| sync | `wpmu.ui._raw.wm.data.get` | `path` | not verified | same name | Raw window primitive: reads shared window data. |
+| sync | `wpmu.ui._raw.wm.data.set` | `path, value` | not verified | same name | Raw window primitive: writes shared window data. |
+| sync | `wpmu.ui._raw.wm.focus` | `id, head` | not verified | same name | Raw window primitive: focuses a window. |
+| sync | `wpmu.ui._raw.wm.frame` | `screen, root` | not verified | same name | Raw window primitive: frames a screen layout. |
+| sync | `wpmu.ui._raw.wm.info` |  | not verified | same name | Raw window primitive: describes the window manager. |
+| sync | `wpmu.ui._raw.wm.on` | `fn` | not verified | same name | Raw window primitive: listens to window events. |
+| sync | `wpmu.ui._raw.wm.op` | `id, op, arg` | not verified | same name | Raw window primitive: runs an operation on a window. |
+| sync | `wpmu.ui._raw.wm.patch` | `tree, ops` | not verified | same name | Raw window primitive: patches a window tree. |
+| sync | `wpmu.ui._raw.wm.requestShow` | `id` | not verified | same name | Raw window primitive: asks to show a window. |
+| sync | `wpmu.ui._raw.wm.screen` | `name` | not verified | same name | Raw window primitive: returns a named screen. |
+| sync | `wpmu.ui._raw.wm.show` | `screen, head` | not verified | same name | Raw window primitive: shows a screen. |
+| sync | `wpmu.ui._raw.wm.theme.extend` | `base, name, over` | not verified | same name | Raw theme primitive: derives a theme. |
+| sync | `wpmu.ui._raw.wm.theme.get` | `name` | not verified | same name | Raw theme primitive: reads a theme. |
+| sync | `wpmu.ui._raw.wm.theme.register` | `spec` | not verified | same name | Raw theme primitive: registers a theme. |
+| sync | `wpmu.ui._raw.wm.theme.set` | `name` | not verified | same name | Raw theme primitive: selects a theme. |
+| sync | `wpmu.ui._raw.wm.theme.state` | `state` | not verified | same name | Raw theme primitive: sets a theme state. |
+| sync | `wpmu.ui._raw.wm.tile` | `screen, dir, ids` | not verified | same name | Raw window primitive: tiles windows on a screen. |
+| sync | `wpmu.ui._raw.wm.window` | `spec, root` | not verified | same name | Raw window primitive: creates a window. |
+| sync | `wpmu.ui._raw.workspace.call` | `tree, method, ...args` | not verified | same name | Raw workspace primitive: calls a workspace method. |
+| sync | `wpmu.ui._raw.workspace.open` | `spec, fn` | not verified | same name | Raw workspace primitive: opens a workspace. |
+| sync | `wpmu.ui.arrangement.capabilities` |  | ui:arrangement | same name | What this front end can do with an arrangement: {inputBarModes}, the input bar modes it supports. |
+| sync | `wpmu.ui.arrangement.get` | `opts` | ui:arrangement (client-level: also ui:worlds) | same name | The world's current arrangement of panels and widgets (snap regions, placement, sizes, tabs, floating boxes, folds) for this client, as a JSON-able object; {} when never arranged. Options {world}: a world package acts on its own world only; an official client-level extension must name the world and also needs ui:worlds. |
+| sync | `wpmu.ui.arrangement.legacy` | `opts` | ui:arrangement and ui:worlds | none: client-level extensions only | Arrangements that builds before API 41 left under other names in the world's file, as {name: {front: arrangement}}. Read-only, for a one-time import. Official client-level extensions only. Options {world}. |
+| sync | `wpmu.ui.arrangement.set` | `a, opts` | ui:arrangement (client-level: also ui:worlds) | same name | Replaces the world's arrangement with an object as get returns it (up to 1 MiB): open windows and widgets move at once, and windows opened later and the next session find it. {} is the empty arrangement. Options {world}. Raises arrangement.changed {world}. |
+| sync | `wpmu.ui.bar.list` | `opts` | ui:bar (or ui:slot; the exact forms ui:bar:input.above and ui:slot:input.above work too; client-level: also ui:worlds) | same name | This package's entries in the input.above slot. |
+| sync | `wpmu.ui.bar.remove` | `id, opts` | ui:bar (or ui:slot; the exact forms ui:bar:input.above and ui:slot:input.above work too; client-level: also ui:worlds) | same name | wpmu.ui.slot.remove('input.above', id, opts); true when it existed. |
+| sync | `wpmu.ui.bar.set` | `id, spec, opts` | ui:bar (or ui:slot; the exact forms ui:bar:input.above and ui:slot:input.above work too; client-level: also ui:worlds) | same name | wpmu.ui.slot.set('input.above', id, spec, opts): a row of buttons above the input line (the action bar), e.g. a room's exits. Pass id first. |
+| sync | `wpmu.ui.el._begin` |  | none (needs window manager) | none: not applicable: JS internals (the ui._raw mount/bind tree and the el batch markers); Lua's wpmu.ui._raw has its own primitives under cairn-lua | Internal: starts a batch of element changes. |
+| sync | `wpmu.ui.el._end` |  | none (needs window manager) | none: not applicable: JS internals (the ui._raw mount/bind tree and the el batch markers); Lua's wpmu.ui._raw has its own primitives under cairn-lua | Internal: ends a batch of element changes. |
+| sync | `wpmu.ui.el.ancestors` | `name` | none (needs window manager) | same name | Returns an element's ancestors. |
+| sync | `wpmu.ui.el.batch` | `fn` | none (needs window manager) | same name | Runs a function with element changes batched. |
+| sync | `wpmu.ui.el.bind` | `name, prop, source` | none (needs window manager) | same name | Binds an element property to a data source. |
+| sync | `wpmu.ui.el.children` | `name` | none (needs window manager) | same name | Lists an element's children. |
+| sync | `wpmu.ui.el.create` | `kind, name, props` | none (needs window manager) | same name | Creates a named element of a kind. |
+| sync | `wpmu.ui.el.delete` | `name` | none (needs window manager) | same name | Deletes an element. |
+| sync | `wpmu.ui.el.elementsAt` | `x, y, head` | none (needs window manager) | `wpmu.ui.el.elements_at` | Lists elements at a point. |
+| sync | `wpmu.ui.el.field` | `name, field, path` | none (needs window manager) | same name | Reads an element field. |
+| sync | `wpmu.ui.el.fields` | `name` | none (needs window manager) | same name | Lists an element's fields. |
+| sync | `wpmu.ui.el.find` | `query` | none (needs window manager) | same name | Finds elements by query. |
+| sync | `wpmu.ui.el.gauge` | `name, head` | none (needs window manager) | same name | Returns an element's gauge geometry. |
+| sync | `wpmu.ui.el.get` | `name, prop` | none (needs window manager) | same name | Reads one element property. |
+| sync | `wpmu.ui.el.info` | `name` | none (needs window manager) | same name | Describes an element. |
+| sync | `wpmu.ui.el.kinds` |  | none (needs window manager) | same name | Lists element kinds. |
+| sync | `wpmu.ui.el.layout` | `name, head` | none (needs window manager) | same name | Returns an element's layout. |
+| sync | `wpmu.ui.el.loadLayout` | `name, create` | none (needs window manager) | `wpmu.ui.el.load_layout` | Loads a saved layout. |
+| sync | `wpmu.ui.el.lower` | `name` | none (needs window manager) | same name | Lowers an element in z-order. |
+| sync | `wpmu.ui.el.move` | `name, parent, index` | none (needs window manager) | same name | Moves an element under a parent. |
+| sync | `wpmu.ui.el.off` | `id` | none (needs window manager) | same name | Removes an element event listener. |
+| sync | `wpmu.ui.el.on` | `name, event, fn` | none (needs window manager) | same name | Listens to an element event. |
+| sync | `wpmu.ui.el.props` | `name` | none (needs window manager) | same name | Lists an element's properties. |
+| sync | `wpmu.ui.el.raise` | `name` | none (needs window manager) | same name | Raises an element in z-order. |
+| sync | `wpmu.ui.el.saveLayout` | `name, elements` | none (needs window manager) | `wpmu.ui.el.save_layout` | Saves a layout. |
+| sync | `wpmu.ui.el.set` | `name, props` | none (needs window manager) | same name | Sets element properties. |
+| sync | `wpmu.ui.el.setField` | `name, field, value, path` | none (needs window manager) | `wpmu.ui.el.set_field` | Writes an element field. |
+| sync | `wpmu.ui.el.setState` | `name, state, on` | none (needs window manager) | `wpmu.ui.el.set_state` | Sets an element state flag. |
+| sync | `wpmu.ui.el.tree` | `name, head` | none (needs window manager) | same name | Returns an element subtree. |
+| sync | `wpmu.ui.el.update` | `changes` | none (needs window manager) | same name | Applies a set of element changes. |
+| sync | `wpmu.ui.el.window` | `name, op, arg` | none (needs window manager) | same name | Runs a window operation on an element. |
+| sync | `wpmu.ui.focus` | `op, arg` | none | same name | Runs a panel focus operation (the client's /winnav). |
+| async | `wpmu.ui.imageInfo` | `path` | none (own files) | same name | Returns format, size and frames of an image in the package's files. |
+| sync | `wpmu.ui.mainSize` |  | none | same name | Returns the main window's size in character cells, or null when no display is attached. |
+| sync | `wpmu.ui.menu.add` | `spec` | ui:menu for world menus, ui:client for app menus | same name | Adds a menu item. |
+| sync | `wpmu.ui.menu.list` |  | not verified | same name | Lists this package's menu items. |
+| sync | `wpmu.ui.menu.remove` | `id` | not verified | same name | Removes a menu item. |
+| sync | `wpmu.ui.menu.section.remove` | `id` | ui:client | none: not applicable: client-level extensions only (Lua is one state per world and has no client-level script) | Removes one of this package's brand-menu sections; returns whether it existed. |
+| sync | `wpmu.ui.menu.section.set` | `spec` | ui:client | none: not applicable: client-level extensions only (Lua is one state per world and has no client-level script) | Sets (replaces) a section of the desktop's brand menu: {id, title, items:[{id,label,checked?,hint?,run}], footer:[{id,label,run}]}; up to 24 items, 8 footer entries, 4 sections per package. Items come first, then a separator, then the footer. Client-level extensions only. |
+| sync | `wpmu.ui.menu.update` | `id, patch` | not verified | same name | Changes a menu item. |
+| stub | `wpmu.ui.notice` |  | n/a | none: pending Lua port: not yet ported (no Lua host hook; see docs plan lua-js-parity) | Stub: not implemented. |
+| sync | `wpmu.ui.panels` |  | none (needs window manager) | same name | Lists the panels of the world. |
+| sync | `wpmu.ui.pointer` |  | none (any window of the caller) | same name | Returns {x, y, inside} in cells for the last pointer position a head reported (wm.SetPointer(head, x, y, inside), ui/wm/pointer.go); null before any head has reported. Fractions allowed. A head reports on every move, and with inside false when the pointer leaves its surface. |
+| sync | `wpmu.ui.slot.list` | `opts` | ui:slot:<slot> (blank ui:slot: any slot; ui:bar suffices for input.above; client-level: also ui:worlds) | same name | This package's slot entries in the world as [{slot, id, title, order, items \| layout, bindings}]. Options {world}: a world package acts on its own world; a client-level extension names it and needs ui:worlds. Not available on the terminal and mobile front ends ("not available on this front end"). |
+| sync | `wpmu.ui.slot.remove` | `slot, id, opts` | ui:slot:<slot> (blank ui:slot: any slot; ui:bar suffices for input.above; client-level: also ui:worlds) | same name | Removes this package's entry id from a slot; true when it existed. Options {world}: a world package acts on its own world; a client-level extension names it and needs ui:worlds. Not available on the terminal and mobile front ends ("not available on this front end"). |
+| sync | `wpmu.ui.slot.set` | `slot, id, spec, opts` | ui:slot:<slot> (blank ui:slot: any slot; ui:bar suffices for input.above; client-level: also ui:worlds) | same name | Sugar for wpmu.ui.target("shell:<slot>").put(id, spec, opts). Puts or replaces this package's entry id in a shell slot (input.above: a wrapping row of buttons above the input line; input.below; status.left/right: small items in the status bar; header.right: the top bar). spec is {title?, order?, items: [{id, label (1-24 chars), hint?, icon?, primary?, disabled?, run}]} (max 32) or {title?, order?, layout: '<hbox>..</hbox>', bindings?: {name: value}, onEvent?: fn}: a layout of hbox, vbox, label, button, gauge, bar, image, spacer, where {name} is replaced by a binding; set(slot, id, {bindings}) alone updates the bindings. Max 4 entries per package per slot; changes are coalesced to about ten a second. A click calls run (or onEvent) as the player's own act. Options {world}: a world package acts on its own world; a client-level extension names it and needs ui:worlds. Not available on the terminal and mobile front ends ("not available on this front end"). |
+| sync | `wpmu.ui.slot.slots` |  | none | same name | The slots this front end lays out for scripts: input.above, input.below, status.left, status.right, header.right on the desktop and web shells; [] elsewhere. |
+| sync | `wpmu.ui.targets` | `opts` | none | none: pending Lua port: the target API is JS only for now (Lua has the shell slots) | What this front end supports for on-screen items: {front, shell: {<slot>: {status, note}}, window, modes: {inline, edge, over}, content: {items, layout, canvas}}; status is "available", "not available yet" (meant for this front end, not coded) or "not available" (never). |
+| sync | `wpmu.ui.windowSize` | `name` | none | same name | Returns a window's size in character cells, or null when there is no such window the caller may see or no display is attached. |
+| sync | `wpmu.ui.windows` | `opts` | none | none: pending Lua port: the target API is JS only for now (Lua has the shell slots) | The open windows of this world (opts {world} or a world name: a client-level extension with ui:worlds names another): [{key, name, owner, title, regions}]. The text area is first, with key and name "textport". A window's key is <owner>/<id>, its name the id its author gave it; both are stable across reconnects and layout changes (an anonymous window is win<N> and is not). |
+| sync | `wpmu.use` | `id` | none | same name | Asks the client to switch to a widget set of this package by id (Options.Use); raises when the client has none. |
+| sync | `wpmu.widgets.list` | `opts` | ui:widgets (client-level: also ui:worlds) | same name | Lists the player's widgets in a world: [{id, name, package, builtIn, installed, on, onAll, rules}], rules being one plain sentence on when the widget is suggested. Options {world}: a world package acts on its own world only; a client-level extension names the world and also needs ui:worlds. Includes first-party widgets whose package is not installed (installed: false). |
+| sync | `wpmu.widgets.rules.get` | `id` | ui:widgets | same name | The widget's two suggestion trees, {when, never} (each a node or null). A node is a group {op: "all"\|"any", not?, items: [node]} (AND / OR, up to 6 levels and 64 parts) or a condition {kind, values: [any-of], not?, regex?} where kind is oob (GMCP or MSDP message names, as prefixes), game (game kinds, families or TinyFugue world types), world (world ids) or text (text on ordinary lines; regex: true for patterns). The widget is suggested when when holds and never does not; a positive exact-world condition in when wins over never. |
+| sync | `wpmu.widgets.rules.set` | `id, rules` | ui:widgets (client-level extensions only) | same name | Replaces the widget's suggestion trees with {when, never} (checked: kinds, values, depth, size, patterns). It changes the widget for every world and only suggests: nothing is switched on or installed. Client-level extensions only. |
+| sync | `wpmu.widgets.set` | `world, id, on` | ui:widgets (client-level: also ui:worlds) | same name | Switches a widget on or off in a world (the widget's package must be installed; nothing is installed for you). A world package acts on its own world only; a client-level extension also needs ui:worlds. |
+| sync | `wpmu.world.control` | `world` | none | same name | Who controls the world's session now: {controller, mine} (the controller's label, and whether it is this client). |
+| sync | `wpmu.world.gplus` | `world` | none for a package's own world; ui:worlds for a client-level extension naming a world | same name | Returns what GMCP+ presents in a world now: {active, layout (the assigned look's id or null), views: [{id, role}]}. A world package asks about its own world; a client-level extension names the world. gplus.changed fires when it changes. |
+| sync | `wpmu.worlds.fields.register` | `spec` | ui:worlds (official client-level extensions only) | none: not applicable: client-level extensions only (Lua is one state per world and has no client-level script) | Adds a field {id, label, type: select\|text\|toggle, options (a list of strings or {value, label}, or a function returning one, asked each time the dialog opens), help} to the world connection dialog's Extensions group. The value is kept with the world record under ext.<package id>.<id>. At most 16 fields per package; withdrawn when the package unloads. |
+| sync | `wpmu.worlds.fields.unregister` | `id` | ui:worlds (official client-level extensions only) | none: not applicable: client-level extensions only (Lua is one state per world and has no client-level script) | Withdraws a field this package registered. |
+| sync | `wpmu.worlds.get` | `name` | ui:worlds (official client-level extensions only) | none: client-level extensions only | Returns one world {name, id, group, connected, host, port, game} by name (any case), or null. |
+| sync | `wpmu.worlds.getField` | `name, id` | ui:worlds (official client-level extensions only) | none: not applicable: client-level extensions only (Lua is one state per world and has no client-level script) | Returns the stored value of this package's field of a world (null when unset). A package reaches only its own fields. |
+| sync | `wpmu.worlds.list` |  | ui:worlds (official client-level extensions only) | none: client-level extensions only | Returns the player's worlds [{name, id, group, connected, host, port, game}] (game is "host:port" in lower case: the identity of the game, the same for every world the player named for it). Client-level extensions only. |
+| sync | `wpmu.worlds.setField` | `name, id, value` | ui:worlds (official client-level extensions only) | none: not applicable: client-level extensions only (Lua is one state per world and has no client-level script) | Stores a value of this package's field of a world: text (up to 4096 characters) for select and text, a boolean for toggle, null to clear. |
 
 Source: `lang/js/testdata/api.golden`, `lang/js/api*.go` (per-function permission checks), `tools/genabidocs/descriptions.json`.

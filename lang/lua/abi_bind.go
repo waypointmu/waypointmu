@@ -11,6 +11,7 @@ package lua
 // async entry returns its value at once.
 
 import (
+	"errors"
 	"time"
 
 	"encoding/json"
@@ -118,8 +119,31 @@ func (c luaCtx) Ask(capability string) error {
 	}
 	return fmt.Errorf("%w: %v", abi.ErrPermission, c.r.refusal(c.so, p))
 }
-func (c luaCtx) Owner() string      { return c.so.name }
-func (c luaCtx) KeyOwner() string   { return keyOwnerLua(c.r.cur.world, c.so.name) }
+func (c luaCtx) Owner() string    { return c.so.name }
+func (c luaCtx) KeyOwner() string { return keyOwnerLua(c.r.cur.world, c.so.name) }
+func (c luaCtx) Run(work func() (any, error), done func(any, error)) {
+	if f := c.r.opts.Async; f != nil {
+		f(work, done)
+		return
+	}
+	done(work())
+}
+func (c luaCtx) State() map[string]any {
+	if c.so.abiState == nil {
+		c.so.abiState = map[string]any{}
+	}
+	return c.so.abiState
+}
+func (c luaCtx) OnClose(fn func()) { c.so.abiClosers = append(c.so.abiClosers, fn) }
+
+// abiClose runs what table entries registered with OnClose for the environment so.
+func (so *scriptEnv) abiClose() {
+	for _, f := range so.abiClosers {
+		f()
+	}
+	so.abiClosers, so.abiState = nil, nil
+}
+
 func (c luaCtx) HintsOwner() string { return "user" } // Lua scripts are the user's (a package of the standard shares the user's category)
 func (c luaCtx) Session() string    { return c.r.protocolSession() }
 func (c luaCtx) OwnerKey() string   { return "lua:" + c.so.name }
@@ -270,6 +294,9 @@ func (r *Runtime) bindEntry(L *glua.LState, so *scriptEnv, e *abi.Entry) glua.LG
 			}
 			a[i] = p
 		}
+		if e.AsyncHandler != nil {
+			return r.invokeAsyncLua(L, so, e, c, a, fail)
+		}
 		v, err := abi.Invoke(c, e, a)
 		if err != nil {
 			return fail(err)
@@ -305,6 +332,9 @@ func (b luaBinder) Bind(e *abi.Entry) error {
 	if e.TierOf() == abi.Adapter {
 		ad, ok := luaAdapters[e.Path]
 		if !ok {
+			if strings.HasPrefix(e.Path, "ui._raw.") {
+				return nil // a shared primitive: the loop in uiraw.go bound it
+			}
 			return abi.ErrNoAdapter
 		}
 		fn = ad(b.r, b.so, e)
@@ -358,4 +388,42 @@ func (r *Runtime) bindABI(L *glua.LState, so *scriptEnv, sq *glua.LTable) {
 		}
 	}
 	abi.BindAll(luaBinder{r: r, L: L, so: so, sq: sq})
+}
+
+// invokeAsyncLua runs an entry that really waits. A trailing function argument is a callback,
+// called with (value) or (nil, message) on the loop, and the call returns true at once; without
+// one the script is suspended until the result (as wpmu.http.fetch), where a script can wait.
+func (r *Runtime) invokeAsyncLua(L *glua.LState, so *scriptEnv, e *abi.Entry, c luaCtx, a abi.Args, fail func(error) int) int {
+	world := r.cur.world
+	var cb abi.Func
+	if n := len(a); n > 0 {
+		if f, ok := a[n-1].(abi.Func); ok {
+			cb, a = f, a[:n-1]
+		}
+	}
+	if cb != nil {
+		abi.InvokeAsync(c, e, a, func(v any, err error) {
+			if err != nil {
+				_, _ = cb.Call(nil, err.Error())
+				return
+			}
+			_, _ = cb.Call(v)
+		})
+		L.Push(glua.LTrue)
+		return 1
+	}
+	if !r.cur.live {
+		return fail(errors.New("not while replaying"))
+	}
+	w, n := r.Suspend(L, SuspendSpec{Fn: "wpmu." + e.Path, Timeout: NoTimeout})
+	_ = world
+	abi.InvokeAsync(c, e, a, func(v any, err error) {
+		if err != nil {
+			w.Resume(glua.LNil, glua.LString(err.Error()))
+			return
+		}
+		// two values always: a resumed call's missing results are not filled with nil
+		w.Resume(toLua(r.L, plainResult(v)), glua.LNil)
+	})
+	return n
 }

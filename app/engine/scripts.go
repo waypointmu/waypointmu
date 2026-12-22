@@ -11,6 +11,7 @@ package engine
 import (
 	"encoding/json"
 	"errors"
+	"github.com/waypointmu/waypointmu/store"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -252,8 +253,11 @@ func (e *Engine) luaWorlds() *lua.Worlds {
 	if sc.lua == nil {
 		e.pkgManager() // its exclusions are the port's before the first world runtime (25 phase F)
 		sc.lua = lua.NewWorlds(func(w string) lua.Host { return luaHost{e: e, w: w} }, lua.Options{
-			Script:      e.limits(""),
-			Watchdog:    e.loop.Watchdog(),
+			Script:   e.limits(""),
+			Watchdog: e.loop.Watchdog(),
+			Async: func(work func() (any, error), done func(any, error)) {
+				store.Run(store.Async{Loop: e.loop, Src: srcEngine}, work, done)
+			},
 			Front:       tf.FrontGUI,
 			GNext:       e.gnextBinding(),
 			GMCP:        e.gm,

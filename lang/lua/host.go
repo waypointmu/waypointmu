@@ -157,6 +157,8 @@ type Options struct {
 	Front string
 	// GNext is the GNext binding behind the gnext object (gnext.go); nil = its calls fail.
 	GNext *GNextBinding
+	// Async runs work off the loop and calls done on the loop (core.AsyncKind with the store workers); nil: work runs at once.
+	Async func(work func() (any, error), done func(any, error))
 	// OnSlots is called when the slots of a world changed (wpmu.ui.slot, wpmu.ui.bar), at most
 	// about ten times a second; the host then reads Runtime.Slots(world). Nil: nobody listens.
 	OnSlots func(world string)

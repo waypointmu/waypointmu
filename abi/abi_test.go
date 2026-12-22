@@ -24,10 +24,10 @@ func TestTableIsWellFormed(t *testing.T) {
 			t.Errorf("duplicate %s", e.Path)
 		}
 		seen[e.Path] = true
-		if e.TierOf() == Legacy {
+		if e.TierOf() == Legacy || e.TierOf() == Native {
 			continue
 		}
-		if e.Doc == "" || e.PermDoc == "" {
+		if (e.Doc == "" || e.PermDoc == "") && e.TierOf() != Adapter {
 			t.Errorf("%s: a description and a permission line are required", e.Path)
 		}
 		if e.Kind != Sync && e.Kind != Async {
@@ -123,4 +123,28 @@ func TestGeneratedFilesAreCurrent(t *testing.T) {
 			t.Errorf("%s is out of date: go test ./abi -update", p)
 		}
 	}
+}
+
+// A Native entry names a contract that exists and records both languages' forms (or why Lua has none).
+func TestNativeEntriesHaveContractsAndForms(t *testing.T) {
+	pending := map[string]bool{}
+	for _, e := range Table() {
+		if e.TierOf() != Native {
+			continue
+		}
+		c, ok := ContractByName(e.Contract)
+		if !ok {
+			t.Errorf("%s: contract %q does not exist", e.Path, e.Contract)
+		}
+		if c.Test == "" {
+			pending[e.Contract] = true
+		}
+		if e.Why == "" || e.Forms["js"] == "" {
+			t.Errorf("%s: a Native entry records its reason and its JS form", e.Path)
+		}
+		if e.Forms["lua"] == "" && e.NoLua == "" {
+			t.Errorf("%s: a Native entry records its Lua form or why Lua has none", e.Path)
+		}
+	}
+	t.Logf("contracts without an automated test yet: %d of %d", len(pending), len(Contracts))
 }

@@ -177,6 +177,9 @@ func (r *Runtime) teardown() {
 	}
 	r.timers = map[int]*timerRec{}
 	r.dropWaits(func(*coState) bool { return true })
+	for _, so := range r.envs {
+		so.abiClose() // abi_bind.go
+	}
 	r.removeMenus("")      // menu.go: the functions they run are gone with the state
 	r.dropSlots("")        // slot.go: likewise
 	r.removePkgWatches("") // pkgsettings.go: likewise
@@ -415,6 +418,9 @@ func (r *Runtime) Unload(name string) {
 	delete(r.envs, name) // a package's environment (NewPackageEnv) goes with it
 	r.removeOwner(name)
 	r.closeUIOwned(name)
+	if so := r.envs[name]; so != nil {
+		so.abiClose() // abi_bind.go
+	}
 	r.removeMenus(name)
 	r.dropSlots(name)
 	r.removePkgWatches(name)
