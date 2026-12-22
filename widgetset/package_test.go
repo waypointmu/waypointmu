@@ -63,12 +63,13 @@ func TestPackageWidget(t *testing.T) {
 		t.Fatal(ierr)
 	}
 	h := &pkgHost{fakeHost: fakeHost{loaded: map[string]bool{}, worlds: []string{"A", "B"}}, m: m}
-	s := New(dir, h)
+	s := New(dir, FrontGUI, h)
 	if err := s.Define(Def{ID: "pk", Package: "pack"}, ""); err != nil {
 		t.Fatal(err)
 	}
 	get := func(w string) Status {
 		l, err := s.List(w)
+		l = own(l)
 		if err != nil || len(l) != 1 {
 			t.Fatal(err, l)
 		}
@@ -123,14 +124,14 @@ func TestOldPackageIDStillWorks(t *testing.T) {
 	}
 	m.Install(mpkg.Request{World: "A", Arg: src}, func(string, error) {})
 	h := &pkgHost{fakeHost: fakeHost{loaded: map[string]bool{}, worlds: []string{"A"}}, m: m}
-	s := New(dir, h)
+	s := New(dir, FrontGUI, h)
 	if err := s.Define(Def{ID: "pk", Package: "waypointmu/oldpack"}, ""); err != nil {
 		t.Fatal(err)
 	}
 	if d, _ := s.Get("pk"); d.Package != "pack" {
 		t.Fatalf("package %q", d.Package)
 	}
-	if l, _ := s.List("A"); len(l) != 1 || l[0].Missing != "" || !l[0].Enabled {
+	if l, _ := s.List("A"); len(own(l)) != 1 || len(l) == 0 || own(l)[0].Missing != "" || !own(l)[0].Enabled {
 		t.Fatalf("%+v", l)
 	}
 }

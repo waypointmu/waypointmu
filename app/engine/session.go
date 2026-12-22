@@ -585,6 +585,7 @@ func (e *Engine) processLine(s *session, spans []gui.Span) {
 	if e.gameTypeLine(s, plain) {
 		return // the game-type probe's answer (gametype.go)
 	}
+	e.userWidgetText(s, plain) // text rules of the widgets (widgetset)
 	e.ctx.lines.Push(s.id(), &lineIn{s: s, spans: spans, plain: plain}, e.freeze(s, 0))
 }
 

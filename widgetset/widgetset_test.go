@@ -33,7 +33,7 @@ func newSet(t *testing.T) (*Set, *fakeHost, string) {
 		t.Fatal(err)
 	}
 	h := &fakeHost{loaded: map[string]bool{}, worlds: []string{"A", "B"}}
-	s := New(dir, h)
+	s := New(dir, FrontGUI, h)
 	d := Def{ID: "hp", Name: "Health", Suggest: []string{"Char.Vitals"}}
 	s.Target(&d, "hp.js")
 	if err := s.Define(d, ""); err != nil {
@@ -56,7 +56,7 @@ func TestOffIsNotLoaded(t *testing.T) {
 	}
 	// another client, or this one after a restart, loads it before the world connects
 	h2 := &fakeHost{loaded: map[string]bool{}}
-	New(s.dir, h2).Sync("A")
+	New(s.dir, FrontGUI, h2).Sync("A")
 	if !h2.loaded["A "+p] {
 		t.Fatal("not loaded at the next start")
 	}
@@ -93,10 +93,10 @@ func TestAllWorldsAndExceptions(t *testing.T) {
 
 func TestGameOnlySuggests(t *testing.T) {
 	s, h, _ := newSet(t)
-	if got := s.Saw("A", "Room.Info"); len(got) != 0 {
+	if got := s.Saw("A", "Room.Info"); len(ownDefs(got)) != 0 {
 		t.Fatalf("%v", got)
 	}
-	got := s.Saw("A", "Char.Vitals")
+	got := ownDefs(s.Saw("A", "Char.Vitals"))
 	if len(got) != 1 || got[0].ID != "hp" {
 		t.Fatalf("%v", got)
 	}
@@ -107,6 +107,7 @@ func TestGameOnlySuggests(t *testing.T) {
 		t.Fatal("a message defined or loaded something")
 	}
 	l, _ := s.List("A")
+	l = own(l)
 	if len(l) != 1 || !l[0].Suggested || l[0].Enabled {
 		t.Fatalf("%+v", l)
 	}

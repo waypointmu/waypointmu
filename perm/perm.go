@@ -74,6 +74,11 @@ const (
 	// of its own world (wpmu.ui.arrangement). A client-level extension may name
 	// another world.
 	UIArrangement Capability = "ui:arrangement"
+	// UIWidgets lets a package list the widgets, switch one on or off in its own world, and read
+	// when each is suggested (wpmu.widgets). A client-level extension may name another world and
+	// change a widget's suggestion rules. A widget only ever starts because the player allowed
+	// the package this.
+	UIWidgets Capability = "ui:widgets"
 )
 
 func FSRead(path string) Capability  { return Capability("fs:read:" + path) }

@@ -3,9 +3,32 @@
 package widgetset
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
+
+// own are the widgets the test defined: the built-in ones (listed even when their package is not
+// installed) are left out.
+func own(l []Status) []Status {
+	var out []Status
+	for _, st := range l {
+		if !st.BuiltIn {
+			out = append(out, st)
+		}
+	}
+	return out
+}
+
+func ownDefs(l []Def) []Def {
+	var out []Def
+	for _, d := range l {
+		if !d.BuiltIn {
+			out = append(out, d)
+		}
+	}
+	return out
+}
 
 // famHost is a fakeHost that knows each world's game family.
 type famHost struct {
@@ -32,6 +55,7 @@ func familySet(t *testing.T, families ...string) (*Set, *famHost) {
 func one(t *testing.T, s *Set, w string) Status {
 	t.Helper()
 	l, err := s.List(w)
+	l = own(l)
 	if err != nil || len(l) != 1 {
 		t.Fatal(err, l)
 	}
@@ -102,20 +126,18 @@ func TestKnownPackageIDs(t *testing.T) {
 	}
 	for _, id := range []string{"map", "vitals"} {
 		for _, d := range Known {
-			if d.ID == id && len(d.Families) == 0 {
-				t.Errorf("%s has no families: it would be offered to MUSH games", id)
-			}
-			if d.ID == id {
-				for _, f := range d.Families {
-					if f == "mush" {
-						t.Errorf("%s is offered to mush games", id)
-					}
-				}
+			if d.ID == id && !slices.Contains(d.NotIn, "mush") {
+				t.Errorf("%s would be offered to MUSH games", id)
 			}
 		}
 	}
 	for _, d := range Known {
-		if d.ID == "chat" && len(d.Families) != 0 {
+		if d.ID == "objects" {
+			t.Error("the Object Editor is no widget")
+		}
+	}
+	for _, d := range Known {
+		if d.ID == "chat" && len(d.NotIn) != 0 {
 			t.Error("chat suits every game")
 		}
 	}

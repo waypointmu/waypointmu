@@ -553,6 +553,7 @@ func (e *Engine) jsRuntimes() (*js.Runtimes, error) {
 		Worlds:          jsWorlds{e},   // wpmu.worlds (worlds.go)
 		ArrangementPath: e.layoutsPath, // wpmu.ui.arrangement (panels.go)
 		WorldOpen:       e.worldIsOpen,
+		Widgets:         jsWidgets{e}, // wpmu.widgets (userwidgets.go)
 		Display:         func(string) display.Caps { return e.caps },
 		Fetch: func(p perm.Principal) *fetch.Client {
 			return fetch.New(fetch.Config{CacheDir: filepath.Join(e.data, "cache", "fetch"),

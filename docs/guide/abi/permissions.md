@@ -36,6 +36,7 @@ Wording is the sentence the prompt shows, followed by the string in brackets (`p
 | `ui:commands`, `ui:menu` | world | add commands and menu items (one answer covers both); a world package's typed commands (`api.on("command")`) are checked as `input`, not `ui:commands` | add commands and menu items |
 | `ui:focus` | world | take keyboard focus for a panel | take the keyboard focus for its panels |
 | `ui:arrangement` | world | read and replace the world's arrangement of panels and widgets (`wpmu.ui.arrangement`); a client-level extension naming another world also needs `ui:worlds` | read and change how this world's windows and widgets are arranged |
+| `ui:widgets` | world | list the widgets, switch one on or off in the world (its package must be installed), read when each is suggested (`wpmu.widgets`); a client-level extension naming another world also needs `ui:worlds`, and only it may change suggestion rules | see which widgets you have, switch them on or off, and (client-level) change when they are suggested |
 | `ui:workspace` | world | take over the window | take over the whole window with a workspace |
 | `ui:screen` | world | show a sandboxed web screen (official or developer-linked only) | show its own screen (a web page without network access) inside the app |
 | `packages:install` | world | install other packages | install other packages |

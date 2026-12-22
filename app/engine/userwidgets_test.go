@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/waypointmu/waypointmu/widgetset"
 )
 
 // A widget that loads a script of the player's: nothing of it runs while it is off, on loads it
@@ -39,7 +41,7 @@ func TestUserWidgetScripts(t *testing.T) {
 				if err != nil || len(l.Widgets) == 0 {
 					t.Fatalf("%v %+v", err, l)
 				}
-				return l.Widgets[0].Loaded
+				return ownWidget(l, "hp").Loaded
 			}
 			if loaded() {
 				t.Fatal("loaded while off")
@@ -95,10 +97,10 @@ func TestUserWidgetWindows(t *testing.T) {
 	e.PlayerSend("w", "/widget on side")
 	windows := func() []string {
 		l, err := e.UserWidgetList("w")
-		if err != nil || len(l.Widgets) != 1 {
+		if err != nil {
 			t.Fatalf("%v %+v", err, l)
 		}
-		return l.Widgets[0].Windows
+		return ownWidget(l, "side").Windows
 	}
 	eventually(t, r, "its window", func() bool { return len(windows()) == 1 })
 	e.PlayerSend("w", "/widget off side")
@@ -117,5 +119,65 @@ func TestUserWidgetWindows(t *testing.T) {
 	})
 	if len(left) != 0 {
 		t.Fatalf("the window is still there after /widget off: %v", left)
+	}
+}
+
+// ownWidget is the player's widget id (the built-in ones are listed too).
+func ownWidget(l UserWidgets, id string) UserWidget {
+	for _, w := range l.Widgets {
+		if w.ID == id {
+			return w
+		}
+	}
+	return UserWidget{}
+}
+
+// A text rule is evaluated on ordinary game lines (no GMCP at all), an exact-world rule follows
+// the saved world's id, and a first-party widget whose package is missing is offered with the
+// registry name to install it by.
+func TestUserWidgetRulesInTheEngine(t *testing.T) {
+	g := newFakeGame(t)
+	e, r := newEngine(t)
+	if _, err := e.Connect(WorldSpec{ID: "w-42", Name: "w", Host: "127.0.0.1", Port: g.port()}); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, r, "greeting", func() bool { return r.has("w|game|Welcome to the test game.") })
+	chat := func() UserWidget {
+		l, err := e.UserWidgetList("w")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ownWidget(l, "chat")
+	}
+	d := chat().Def
+	d.Rules = []widgetset.Rule{{Kind: widgetset.RuleText, Value: "viewscreen"}}
+	if err := e.UserWidgetSave(d, "chat"); err != nil {
+		t.Fatal(err)
+	}
+	if w := chat(); w.Suggested || w.Install != "waypointmu/waypoint-chat" || !w.Online {
+		t.Fatalf("%+v", w)
+	}
+	e.PlayerSend("w", "look")
+	eventually(t, r, "suggested from plain text", func() bool { return chat().Suggested })
+	if w := chat(); !strings.Contains(w.Why, "matched") || !w.Overridden {
+		t.Fatalf("%+v", w)
+	}
+	if err := e.UserWidgetApplyDefaults("chat"); err != nil {
+		t.Fatal(err)
+	}
+	if w := chat(); w.Overridden || w.Suggested {
+		t.Fatalf("defaults: %+v", w)
+	}
+	m := func() UserWidget {
+		l, _ := e.UserWidgetList("w")
+		return ownWidget(l, "map")
+	}
+	d = m().Def
+	d.Rules = []widgetset.Rule{{Kind: widgetset.RuleWorld, Value: "w-42"}}
+	if err := e.UserWidgetSave(d, "map"); err != nil {
+		t.Fatal(err)
+	}
+	if !m().Suggested {
+		t.Fatalf("exact world by id: %+v", m())
 	}
 }

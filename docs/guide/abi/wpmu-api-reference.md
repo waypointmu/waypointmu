@@ -2,7 +2,7 @@
 
 # wpmu API reference (generated)
 
-API version: 45. 278 entries.
+API version: 47. 283 entries.
 
 Kinds: `sync` returns its result directly, `async` returns a Promise (JavaScript) or yields (other languages), `stub` exists but throws `wpmu.<name> is not implemented yet`.
 
@@ -285,6 +285,11 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.ui.pointer` |  | none (any window of the caller) | Returns {x, y, inside} in cells for the last pointer position a head reported (wm.SetPointer(head, x, y, inside), ui/wm/pointer.go); null before any head has reported. Fractions allowed. A head reports on every move, and with inside false when the pointer leaves its surface. |
 | sync | `wpmu.ui.windowSize` | `name` | none | Returns a window's size in character cells, or null when there is no such window the caller may see or no display is attached. |
 | sync | `wpmu.use` | `id` | none | Asks the client to switch to a widget set of this package by id (Options.Use); raises when the client has none. |
+| sync | `wpmu.widgets.list` | `opts` | ui:widgets (client-level: also ui:worlds) | Lists the player's widgets in a world: [{id, name, package, builtIn, installed, on, onAll, rules}], rules being one plain line each. Options {world}: a world package acts on its own world only; a client-level extension names the world and also needs ui:worlds. Includes first-party widgets whose package is not installed (installed: false). |
+| sync | `wpmu.widgets.rules.get` | `id` | ui:widgets | The widget's suggestion rules, {rules: [{kind, value, label?, regex?}], notIn: [string]}. kind is oob (a GMCP or MSDP message name), game (a game kind, family or TinyFugue world type), world (a world id) or text (text on ordinary lines). |
+| sync | `wpmu.widgets.rules.set` | `id, rules` | ui:widgets (client-level extensions only) | Replaces the widget's suggestion rules (up to 16; text patterns are checked and capped). It changes the widget for every world and only suggests: nothing is switched on. Client-level extensions only. |
+| sync | `wpmu.widgets.set` | `world, id, on` | ui:widgets (client-level: also ui:worlds) | Switches a widget on or off in a world (the widget's package must be installed; nothing is installed for you). A world package acts on its own world only; a client-level extension also needs ui:worlds. |
+| sync | `wpmu.world.control` | `world` | none | Who controls the world's session now: {controller, mine} (the controller's label, and whether it is this client). |
 | sync | `wpmu.world.gplus` | `world` | none for a package's own world; ui:worlds for a client-level extension naming a world | Returns what GMCP+ presents in a world now: {active, layout (the assigned look's id or null), views: [{id, role}]}. A world package asks about its own world; a client-level extension names the world. gplus.changed fires when it changes. |
 | sync | `wpmu.worlds.fields.register` | `spec` | ui:worlds (official client-level extensions only) | Adds a field {id, label, type: select\|text\|toggle, options (a list of strings or {value, label}, or a function returning one, asked each time the dialog opens), help} to the world connection dialog's Extensions group. The value is kept with the world record under ext.<package id>.<id>. At most 16 fields per package; withdrawn when the package unloads. |
 | sync | `wpmu.worlds.fields.unregister` | `id` | ui:worlds (official client-level extensions only) | Withdraws a field this package registered. |

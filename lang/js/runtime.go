@@ -136,6 +136,8 @@ type Options struct {
 	// ArrangementPath is the file that keeps a world's arrangement (wm.LayoutPath), for
 	// wpmu.ui.arrangement; nil = it fails with "not available in this client".
 	ArrangementPath func(world string) string
+	// Widgets is the client's widget set (wpmu.widgets, api_widgets.go); nil = not available.
+	Widgets WidgetsHost
 	// WorldOpen reports whether a world has a session (and so a window manager worth changing);
 	// wpmu.ui.arrangement on another world then only touches its file. Nil: every world is open.
 	WorldOpen func(world string) bool
