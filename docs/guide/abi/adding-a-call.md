@@ -1,6 +1,6 @@
 # Adding a call to the ABI (contributor HOWTO)
 
-The script-facing API (`wpmu.*`) is defined once, in the language-neutral table of package `abi/`. Each engine (JS, Lua, TinyFugue) attaches the table with a small binder; nothing is registered per call per engine for a table entry. Status of the migration: `plans/abi-core-migration-<date>.md`. `go test ./lang/lua -run TestMigrationRatchet -v` prints how many JS entries are table entries.
+The script-facing API (`wpmu.*`) is defined once, in the language-neutral table of package `abi/`. Each engine (JS, Lua) attaches the table with a small binder; nothing is registered per call per engine for a table entry. Status of the migration: `plans/abi-core-migration-<date>.md`. `go test ./lang/lua -run TestMigrationRatchet -v` prints how many JS entries are table entries.
 
 ## 1. Add an entry
 
@@ -32,15 +32,7 @@ Then: `go test ./abi -update` (regenerates `abi/testdata/wpmu-abi.d.ts` and `.lu
 
 ## 3. TinyFugue
 
-TF is string-based, so there is no per-call binding. `/abi [-p] [-i id] [-c macro] <path> [args...]` calls any offered entry through `abi.Invoke` (the same handler) with the player's own authority. Arguments are TF words (a bare number, `true`, `false`, `null`, `{json}` and `[json]` keep their type; `"quote"` a string with spaces) or one JSON array. The result is the TF variable `abi_result` (`abi_result_<id>` with `-i`), an error `abi_error`; `-p` prints; `-c macro` runs `/macro <result>` (the callback form of an async entry). `/abi -l` lists the entries; `/abi -h <path>` describes one (both generated from the table). Set `TF: "none"` on an entry that makes no sense in TF (stateful builders, anything needing a function argument); `TF: "friendly"` marks one that should later get a hand-written command (`/widget`, ...).
-
-```
-/abi -p perm.has ui:slot
-/abi -i 1 widgets.list
-/echo %{abi_result_1}
-```
-
-TF variables are the space the engines share today: a Lua script follows them with `wpmu.on("var", fn)` and can set them with `wpmu.tf("/set name=value")`; a JS script runs TF with `wpmu.tf.eval("/set name=value")` (the player's own scripts only). Lua's `wpmu.var.*` is a separate, Lua-owned store (not the TF variables). The escape hatch for anything `/abi` does not offer is `/js <code>` and `/lua <code>`.
+There is no automatic TinyFugue binding. TF scripts reach the engine through `/js` and `/lua`; natural TF commands (`/widget`, `/echo -W`, ...) are written by hand per call, later.
 
 ## 4. Adding an engine
 
