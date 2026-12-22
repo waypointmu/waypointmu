@@ -7,11 +7,13 @@ package engine
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/waypointmu/waypointmu/gmcp"
+	"github.com/waypointmu/waypointmu/lang/js"
 	"github.com/waypointmu/waypointmu/lang/tf"
 	"github.com/waypointmu/waypointmu/perm"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
@@ -20,7 +22,7 @@ import (
 
 func (e *Engine) userWidgets() *widgetset.Set {
 	if e.uw == nil {
-		e.uw = widgetset.New(e.data, widgetHost{e})
+		e.uw = widgetset.New(e.data, widgetset.FrontGUI, widgetHost{e})
 	}
 	return e.uw
 }
@@ -120,6 +122,31 @@ func (h widgetHost) GameFamily(world string) (string, bool) {
 	return g.Family, g.Type != ""
 }
 
+// Game is what the widget rules know of the world's game (widgetset.GameHost): the settled game
+// type, the TinyFugue world type of its record and the saved world's id.
+func (h widgetHost) Game(world string) widgetset.GameInfo {
+	s := h.e.sessions[world]
+	if s == nil {
+		return widgetset.GameInfo{}
+	}
+	g := widgetset.GameInfo{TFType: s.world.Type, WorldID: s.worldID}
+	if s.gt != nil {
+		r := s.gt.Result()
+		g.Type, g.Family, g.Known = r.Type, r.Family, r.Type != ""
+	}
+	return g
+}
+
+// userWidgetText feeds one ordinary line of a game to the widgets' text rules.
+func (e *Engine) userWidgetText(s *session, plain string) {
+	if e.uw == nil && e.data == "" {
+		return
+	}
+	if len(e.userWidgets().Text(s.id(), plain)) > 0 {
+		e.userWidgetsChanged()
+	}
+}
+
 func (e *Engine) syncUserWidgets(world string) {
 	if world == "" || isWindowID(world) {
 		return
@@ -171,13 +198,18 @@ type UserWidgets struct {
 	World    string       `json:"world"`
 	Widgets  []UserWidget `json:"widgets"`
 	Packages []string     `json:"packages"`
+	// Choices are the game types a rule can name (kinds, families, TinyFugue world types).
+	Choices []widgetset.Choice `json:"choices"`
+	// Front is the front end whose widgets these are.
+	Front string `json:"front"`
 }
 
 // UserWidgetList lists the player's widgets for the window.
 func (e *Engine) UserWidgetList(world string) (UserWidgets, error) {
-	out := UserWidgets{World: world, Widgets: []UserWidget{}, Packages: []string{}}
+	out := UserWidgets{World: world, Widgets: []UserWidget{}, Packages: []string{}, Choices: widgetset.Choices(), Front: widgetset.FrontGUI}
 	var err error
 	if derr := e.Do(func() {
+		_ = e.userWidgets().RefreshAuthors() // a script or package may have new defaults
 		var l []widgetset.Status
 		if l, err = e.userWidgets().List(world); err == nil {
 			for _, st := range l {
@@ -214,6 +246,50 @@ func (e *Engine) UserWidgetSave(d widgetset.Def, replacing string) error {
 		return derr
 	}
 	return err
+}
+
+// UserWidgetApplyDefaults drops every override of a widget: the author's defaults again.
+func (e *Engine) UserWidgetApplyDefaults(id string) error {
+	var err error
+	if derr := e.Do(func() {
+		err = e.userWidgets().ApplyDefaults(id)
+		e.userWidgetsChanged()
+		e.afterTask()
+	}); derr != nil {
+		return derr
+	}
+	return err
+}
+
+// UserWidgetKeepMine dismisses "the author's defaults changed" and keeps the player's values.
+func (e *Engine) UserWidgetKeepMine(id string) error {
+	var err error
+	if derr := e.Do(func() {
+		err = e.userWidgets().KeepMine(id)
+		e.userWidgetsChanged()
+	}); derr != nil {
+		return derr
+	}
+	return err
+}
+
+// UserWidgetInstall installs the package of a widget that is not installed, from the package
+// registry, the way the Package Manager's "Install from URL or name" does: the package is checked
+// as any install is (the waypointmu/ namespace only when the configured root vouches for it) and
+// the player is asked before anything is put in place. It is the player's own click.
+func (e *Engine) UserWidgetInstall(world, id string) (string, error) {
+	var name string
+	if derr := e.Do(func() {
+		if d, ok := e.userWidgets().Get(id); ok && d.Package != "" {
+			name = strings.ToLower(d.Package)
+		}
+	}); derr != nil {
+		return "", derr
+	}
+	if name == "" || strings.Count(name, "/") != 1 || strings.ContainsAny(name, " :\\") {
+		return "", errors.New("that widget has no package to install")
+	}
+	return e.PackageInstall(world, name, "url")
 }
 
 // UserWidgetDelete removes a definition.
@@ -303,4 +379,62 @@ func (e *Engine) UserWidgetScriptSave(path, text string) error {
 		e.userWidgetsChanged()
 		e.afterTask()
 	})
+}
+
+// jsWidgets is wpmu.widgets for the scripts (lang/js api_widgets.go). Calls come on the loop.
+type jsWidgets struct{ e *Engine }
+
+func (h jsWidgets) WidgetList(world string) ([]js.WidgetInfo, error) {
+	l, err := h.e.userWidgets().List(world)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]js.WidgetInfo, 0, len(l))
+	for _, st := range l {
+		w := js.WidgetInfo{ID: st.ID, Name: st.Title(), Package: st.Package, BuiltIn: st.BuiltIn,
+			On: st.Enabled, OnAll: st.All && st.Enabled}
+		w.Installed = st.Missing == ""
+		for _, r := range st.Rules {
+			w.Rules = append(w.Rules, widgetset.RuleSummary(r))
+		}
+		out = append(out, w)
+	}
+	return out, nil
+}
+
+func (h jsWidgets) WidgetSwitch(world, id string, on bool) error {
+	var err error
+	if on {
+		_, err = h.e.userWidgets().On(world, id, false)
+	} else {
+		_, err = h.e.userWidgets().Off(world, id, false)
+	}
+	h.e.userWidgetsChanged()
+	return err
+}
+
+func (h jsWidgets) WidgetRules(id string) ([]js.WidgetRule, []string, error) {
+	d, ok := h.e.userWidgets().Get(id)
+	if !ok {
+		return nil, nil, fmt.Errorf("no widget %q", id)
+	}
+	var out []js.WidgetRule
+	for _, r := range d.Rules {
+		out = append(out, js.WidgetRule{Kind: r.Kind, Value: r.Value, Label: r.Label, Regex: r.Regex})
+	}
+	return out, d.NotIn, nil
+}
+
+func (h jsWidgets) WidgetSetRules(id string, rules []js.WidgetRule) error {
+	d, ok := h.e.userWidgets().Get(id)
+	if !ok {
+		return fmt.Errorf("no widget %q", id)
+	}
+	d.Rules = d.Rules[:0:0]
+	for _, r := range rules {
+		d.Rules = append(d.Rules, widgetset.Rule{Kind: r.Kind, Value: r.Value, Label: r.Label, Regex: r.Regex})
+	}
+	err := h.e.userWidgets().Define(d, d.ID)
+	h.e.userWidgetsChanged()
+	return err
 }

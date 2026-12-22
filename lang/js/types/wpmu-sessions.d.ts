@@ -92,3 +92,17 @@ export namespace world {
   interface GPlus { active: boolean; layout: string | null; views: { id: string; role: Role }[] }
   function gplus(world?: string): GPlus;
 }
+
+/** wpmu.widgets: the player's widgets (lang/js api_widgets.go). Needs ui:widgets. A world package
+ * acts on its own world; a client-level extension names the world (also ui:worlds) and alone may
+ * change rules. Rules only suggest: nothing is switched on or installed for the player. */
+export namespace widgets {
+  interface Rule { kind: "oob" | "game" | "world" | "text"; value: string; label?: string; regex?: boolean }
+  interface Widget { id: string; name: string; package?: string; builtIn: boolean; installed: boolean; on: boolean; onAll: boolean; rules: string[] }
+  function list(opts?: { world?: string }): Widget[];
+  function set(world: string, id: string, on: boolean): void;
+  namespace rules {
+    function get(id: string): { rules: Rule[]; notIn: string[] };
+    function set(id: string, rules: Rule[]): void;
+  }
+}

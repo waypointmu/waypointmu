@@ -3,8 +3,9 @@
 // Package widgetset is the player's own list of widgets: what each one loads (an installed
 // package, or a script file of theirs) and the worlds it is switched on for.
 //
-// Definitions and switches are in one file, <data>/widgets.json, which the desktop client, wpmu
-// and later the web client share. A widget is in one of three states in a world: available (on
+// Definitions and switches are in a file per front end, <data>/widgets.gui.json (the desktop
+// client), widgets.tui.json (wpmu) and widgets.web.json (the web client); the old shared
+// widgets.json is read as the starting content of a front end that has no file yet. A widget is in one of three states in a world: available (on
 // disk, nothing of it runs), enabled (switched on for the world) and loaded (its code runs). One
 // that is off is not loaded at all.
 //
@@ -40,12 +41,23 @@ type Def struct {
 	Package string   `json:"package,omitempty"` // an available package's id
 	Script  string   `json:"script,omitempty"`  // an absolute path, .js or .lua
 	Region  string   `json:"region,omitempty"`  // left, right, top, bottom
-	Suggest []string `json:"suggest,omitempty"` // GMCP message names, e.g. Room.Info
+	Suggest []string `json:"suggest,omitempty"` // GMCP message names, e.g. Room.Info (old files; the same as oob Rules)
+	// Rules are the several reasons to suggest the widget; any one that matches suggests it (rules.go).
+	Rules []Rule `json:"rules,omitempty"`
+	// NotIn holds a suggestion back in games of these kinds, families or TinyFugue world types,
+	// unless a more specific rule of the widget names the game (rules.go).
+	NotIn []string `json:"notIn,omitempty"`
+	// Layered says the widget has an author (author.go): the fields not in Mine follow the author's
+	// defaults, those in Mine (name, icon, region, rules, notIn) are the player's own.
+	Layered bool     `json:"layered,omitempty"`
+	Mine    []string `json:"mine,omitempty"`
+	// Overridden marks a first-party widget whose definition the player changed.
+	Overridden bool `json:"overridden,omitempty"`
 	// Families limits the suggestion to games of these families (session.GameKind.Family: mush,
 	// diku, lp, moo, evennia, muck, cold, coffeemud, ironrealms, custom). Empty: any game. It only
 	// holds a suggestion back; the player can still switch the widget on in any world.
 	Families []string `json:"families,omitempty"`
-	BuiltIn bool     `json:"builtIn,omitempty"` // a first-party package's; never written to the file
+	BuiltIn  bool     `json:"builtIn,omitempty"` // a first-party package's; never written to the file
 }
 
 // Title is the name shown.
@@ -59,9 +71,8 @@ func (d Def) Title() string {
 // Known are the first-party packages with a window. One is a definition while its package is
 // available, unless the file defines the same id.
 var Known = []Def{
-	{ID: "objects", Name: "Object Editor", Icon: "✎", Package: "waypointmu/object-editor-client", Region: "right"},
-	{ID: "map", Name: "Map", Icon: "◈", Package: "waypointmu/waypoint-mapper", Region: "right", Suggest: []string{"Room.Info"}, Families: roomGames},
-	{ID: "vitals", Name: "Vitals", Icon: "♥", Package: "waypointmu/waypoint-vitals", Region: "top", Suggest: []string{"Char.Vitals"}, Families: roomGames},
+	{ID: "map", Name: "Map", Icon: "◈", Package: "waypointmu/waypoint-mapper", Region: "right", Suggest: []string{"Room.Info"}, Rules: roomRules(), NotIn: []string{"mush"}},
+	{ID: "vitals", Name: "Vitals", Icon: "♥", Package: "waypointmu/waypoint-vitals", Region: "top", Suggest: []string{"Char.Vitals"}, Rules: roomRules(), NotIn: []string{"mush"}},
 	{ID: "chat", Name: "Chat", Icon: "✉", Package: "waypointmu/waypoint-chat", Region: "bottom", Suggest: []string{"Comm.Channel"}},
 }
 
@@ -69,6 +80,17 @@ var Known = []Def{
 // MUSH-type game (family mush) is a social game: a map or a health bar is not suggested there, even
 // if the game happens to send the data.
 var roomGames = []string{"diku", "lp", "moo", "evennia", "muck", "cold", "coffeemud", "ironrealms", "custom"}
+
+// roomRules suggest a map or a health bar in the games that have rooms and characters whether or
+// not the game sends any GMCP: the family is enough. (The Object Editor is no widget: it is a
+// client-level extension with a screen of its own, so it is not here.)
+func roomRules() []Rule {
+	var out []Rule
+	for _, f := range []string{"diku", "lp", "moo", "evennia", "cold", "coffeemud", "ironrealms"} {
+		out = append(out, Rule{Kind: RuleGame, Value: f})
+	}
+	return out
+}
 
 // oldPackages are the package ids the first-party widgets were once defined with; they never matched
 // an installed package. A definition that still names one means the package that replaced it.
@@ -80,8 +102,10 @@ var oldPackages = map[string]string{
 }
 
 type file struct {
-	Schema  int    `json:"schema"`
-	Widgets []Def  `json:"widgets"`
+	Schema  int   `json:"schema"`
+	Widgets []Def `json:"widgets"`
+	// Authors are the snapshots of what each layered widget's author supplied (author.go).
+	Authors map[string]Author `json:"authors,omitempty"`
 	// On lists the widgets switched on, by world key or AllWorlds; Off the worlds that switched
 	// one off that is on in all worlds.
 	On  map[string][]string `json:"on,omitempty"`
@@ -108,37 +132,69 @@ type FamilyHost interface {
 	GameFamily(world string) (family string, known bool)
 }
 
-// Set is a client's view of widgets.json.
+// Set is a front end's view of its widgets file (widgets.<front>.json).
 type Set struct {
-	dir  string
-	host Host
+	dir   string
+	front string // gui, tui or web: the front end whose file this is
+	host  Host
+	now   func() time.Time
 
-	mu     sync.Mutex
-	seen   map[string]map[string]bool // world -> GMCP message names seen, lower case
-	hinted map[string]map[string]bool // world -> widget ids already suggested in passing
+	mu      sync.Mutex
+	seen    map[string]map[string]bool // world -> GMCP message names seen, lower case
+	hinted  map[string]map[string]bool // world -> widget ids already suggested in passing
+	textHit map[string]map[string]bool // world -> widget ids whose text rule matched
+	rates   map[string]*rate
+	text    *textState
 
 	regions   map[string]string // script owner -> the region chosen for it (RegionFor)
 	regionsAt time.Time
 }
 
-// New is the set of a data folder (~/.wpmu).
-func New(dataDir string, h Host) *Set {
-	return &Set{dir: dataDir, host: h, seen: map[string]map[string]bool{}, hinted: map[string]map[string]bool{}}
+// The front ends, each with a file of its own in the data folder.
+const (
+	FrontGUI = "gui" // the desktop client
+	FrontTUI = "tui" // wpmu, the terminal client
+	FrontWeb = "web" // the web client
+)
+
+// New is the set of a front end ("gui", "tui" or "web") in a data folder (~/.wpmu). It reads and
+// writes only that front end's file, widgets.<front>.json. While that file does not exist, the old
+// shared widgets.json is read as its starting content (it is never changed or deleted: older
+// clients still use it); the first save writes the front end's own file.
+func New(dataDir, front string, h Host) *Set {
+	switch front {
+	case FrontGUI, FrontTUI, FrontWeb:
+	default:
+		front = FrontGUI
+	}
+	return &Set{dir: dataDir, front: front, host: h, now: time.Now,
+		seen: map[string]map[string]bool{}, hinted: map[string]map[string]bool{}, textHit: map[string]map[string]bool{}, rates: map[string]*rate{}}
 }
 
-// Path is where the file is.
-func (s *Set) Path() string { return filepath.Join(s.dir, "widgets.json") }
+// Front is the front end the set is for.
+func (s *Set) Front() string { return s.front }
+
+// Path is where the front end's file is.
+func (s *Set) Path() string { return filepath.Join(s.dir, "widgets."+s.front+".json") }
+
+// LegacyPath is the shared file older clients wrote, read until the front end has its own.
+func (s *Set) LegacyPath() string { return filepath.Join(s.dir, "widgets.json") }
 
 func (s *Set) read() (file, error) {
 	f := file{Schema: 1}
-	b, err := os.ReadFile(s.Path())
+	path := s.Path()
+	b, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		path = s.LegacyPath()
+		b, err = os.ReadFile(path)
+	}
 	switch {
 	case errors.Is(err, os.ErrNotExist):
 	case err != nil:
 		return f, err
 	default:
 		if err := json.Unmarshal(b, &f); err != nil {
-			return f, fmt.Errorf("%s cannot be read: %w", s.Path(), err)
+			return f, fmt.Errorf("%s cannot be read: %w", path, err)
 		}
 	}
 	if f.On == nil {
@@ -166,6 +222,9 @@ func (s *Set) mutate(fn func(f *file) error) error {
 	if err := fn(&f); err != nil {
 		return err
 	}
+	s.mu.Lock()
+	s.text = nil // the text rules are read again
+	s.mu.Unlock()
 	f.Schema = 1
 	if f.Widgets == nil {
 		f.Widgets = []Def{}
@@ -206,20 +265,29 @@ func drop(l []string, id string) []string {
 	return slices.DeleteFunc(slices.Clone(l), func(x string) bool { return x == id })
 }
 
-// defs are the file's definitions and the built-in ones whose package is available.
+// defs are the file's definitions and every built-in one (listed whether or not its package is
+// installed: one that is not is "available online"), each as it reads now: layered fields follow
+// the author, old Suggest and Families are rules and NotIn.
 func (s *Set) defs(f file) []Def {
-	out := slices.Clone(f.Widgets)
-	for i := range out {
-		out[i].Package = s.installedID(out[i].Package)
-	}
+	out := make([]Def, 0, len(f.Widgets)+len(Known))
 	have := map[string]bool{}
-	for _, d := range out {
+	for _, d := range f.Widgets {
+		d.Package = s.installedID(d.Package)
+		if d.Layered {
+			if a, ok := s.authorNow(f, d); ok {
+				d = applyAuthor(normalized(d), a)
+			}
+		}
+		if _, ok := knownDef(d.ID); ok {
+			d.BuiltIn, d.Overridden = true, true
+		}
+		out = append(out, normalized(d))
 		have[d.ID] = true
 	}
 	for _, d := range Known {
-		if !have[d.ID] && s.available(d.Package) {
+		if !have[d.ID] {
 			d.BuiltIn = true
-			out = append(out, d)
+			out = append(out, normalized(d))
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool { return strings.ToLower(out[i].Title()) < strings.ToLower(out[j].Title()) })
@@ -337,7 +405,7 @@ func (s *Set) Define(d Def, replacing string) error {
 	if (d.Script == "") == (d.Package == "") {
 		return errors.New("a widget loads one thing: a package or a script file")
 	}
-	if d.Package != "" && !s.available(d.Package) {
+	if d.Package != "" && !s.available(d.Package) && !knownPackage(d.Package) {
 		return fmt.Errorf("there is no package %q here (/package list), and it does not end in .js or .lua", d.Package)
 	}
 	if d.Package != "" {
@@ -348,13 +416,14 @@ func (s *Set) Define(d Def, replacing string) error {
 	default:
 		return errors.New("a widget's region is left, right, top or bottom")
 	}
-	var names []string
-	for _, n := range d.Suggest {
-		if n = strings.TrimSpace(n); n != "" {
-			names = append(names, n)
-		}
+	d = normalized(d)
+	var err error
+	if d.Rules, err = CleanRules(d.Rules); err != nil {
+		return err
 	}
-	d.Suggest = names
+	if d.NotIn, err = CleanNotIn(d.NotIn); err != nil {
+		return err
+	}
 	replacing = strings.ToLower(replacing)
 	var old Def
 	had := false
@@ -363,7 +432,7 @@ func (s *Set) Define(d Def, replacing string) error {
 			s.unloadEverywhere(old)
 		}
 	}
-	err := s.mutate(func(f *file) error {
+	err = s.mutate(func(f *file) error {
 		for _, x := range f.Widgets {
 			if x.ID == d.ID && x.ID != replacing {
 				return fmt.Errorf("there is a widget %q already", d.ID)
@@ -379,6 +448,30 @@ func (s *Set) Define(d Def, replacing string) error {
 			}
 		}
 		f.Widgets = slices.DeleteFunc(f.Widgets, func(x Def) bool { return x.ID == d.ID || x.ID == replacing })
+		// the author's layer: what differs from it is the player's (Mine), the rest follows it
+		d.Layered, d.Mine = false, nil
+		if a, ok := s.authorNow(*f, d); ok {
+			d.Layered = true
+			for _, fl := range layerFields {
+				if !fieldSame(d, a, fl) {
+					d.Mine = append(d.Mine, fl)
+				}
+			}
+			if f.Authors == nil {
+				f.Authors = map[string]Author{}
+			}
+			f.Authors[d.ID] = a
+			if k, isKnown := knownDef(d.ID); isKnown && len(d.Mine) == 0 && d.Package == k.Package && d.Script == "" {
+				return nil // nothing of the shipped definition changed: no override
+			}
+		}
+		// old clients read Suggest: keep the oob rules there too
+		d.Suggest = nil
+		for _, r := range d.Rules {
+			if r.Kind == RuleOOB {
+				d.Suggest = append(d.Suggest, r.Value)
+			}
+		}
 		f.Widgets = append(f.Widgets, d)
 		return nil
 	})
@@ -399,11 +492,12 @@ func (s *Set) Delete(id string) error {
 		return fmt.Errorf("no widget %q; /widget list shows them", id)
 	}
 	if d.BuiltIn {
-		return fmt.Errorf("%s comes with its package; /widget off %s switches it off", d.Title(), d.ID)
+		return fmt.Errorf("%s is built in; /widget off %s switches it off (Apply defaults in the Widget Manager undoes your changes)", d.Title(), d.ID)
 	}
 	s.unloadEverywhere(d)
 	return s.mutate(func(f *file) error {
 		f.Widgets = slices.DeleteFunc(f.Widgets, func(x Def) bool { return x.ID == d.ID })
+		delete(f.Authors, d.ID)
 		for _, m := range []map[string][]string{f.On, f.Off} {
 			for k, l := range m {
 				m[k] = drop(l, d.ID)
@@ -432,8 +526,30 @@ type Status struct {
 	All       bool   `json:"all"`               // switched on for all worlds
 	Suggested bool   `json:"suggested"`         // the game sent what it waits for, and it is off
 	Missing   string `json:"missing,omitempty"` // why it cannot load
-	// Held says why the game's data is not offering this widget: it suits other kinds of game.
+	// Held says why the game is not offering this widget: it suits other kinds of game.
 	Held string `json:"held,omitempty"`
+	// Why says what makes it suggested (a rule that matched), in plain words.
+	Why string `json:"why,omitempty"`
+	// Online: the package is not installed but the widget is a first-party one that can be
+	// installed from the package registry; Install is the name to install it by.
+	Online  bool   `json:"online,omitempty"`
+	Install string `json:"install,omitempty"`
+	// Defaults are the author's values (the layer under the player's overrides); AuthorChanged lists
+	// the overridden fields whose author value has changed since the player last looked.
+	Defaults      *Author  `json:"defaults,omitempty"`
+	AuthorChanged []string `json:"authorChanged,omitempty"`
+}
+
+// registryName is the shape of a package id the registry installs by (namespace/name).
+var registryName = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*$`)
+
+func knownPackage(id string) bool {
+	for _, k := range Known {
+		if strings.EqualFold(k.Package, id) {
+			return true
+		}
+	}
+	return false
 }
 
 // List is every widget as world sees it ("" is no world: only what is on for all).
@@ -460,6 +576,10 @@ func (s *Set) status(f file, world string, d Def) Status {
 		st.Loaded = world != "" && s.host.ScriptLoaded(world, d.Script)
 	} else if !s.available(d.Package) {
 		st.Missing = "the package " + d.Package + " is not installed"
+		if registryName.MatchString(strings.ToLower(d.Package)) {
+			st.Install = strings.ToLower(d.Package)
+		}
+		st.Online = knownPackage(d.Package)
 	} else if world != "" {
 		// a package's switch is its activation in the world, however it was made
 		act, _ := s.host.Packages().ActivationState(world, d.Package)
@@ -473,9 +593,18 @@ func (s *Set) status(f file, world string, d Def) Status {
 	} else {
 		st.Enabled = st.All
 	}
-	if !st.Enabled && st.Missing == "" && s.matches(world, d) {
-		st.Held = s.heldBack(world, d)
-		st.Suggested = st.Held == ""
+	if a, ok := s.authorNow(f, d); ok {
+		st.Defaults = &a
+		if sn, had := f.Authors[d.ID]; had {
+			st.AuthorChanged = sn.Notice
+		}
+	}
+	// a widget whose package is not installed is still suggested: the suggestion offers the install
+	if !st.Enabled && (st.Missing == "" || st.Install != "") {
+		if v := s.evaluate(world, d); v.matched {
+			st.Why, st.Held = v.why, v.held
+			st.Suggested = v.held == ""
+		}
 	}
 	return st
 }
@@ -489,6 +618,9 @@ func (s *Set) On(world, id string, all bool) (string, error) {
 	}
 	if world == "" && !all {
 		return "", errors.New("which world? open one first, or: /widget on " + d.ID + " all")
+	}
+	if d.Package != "" && !s.available(d.Package) {
+		return "", fmt.Errorf("%s is not installed: install %s from the Widget Manager or the Package Manager first", d.Title(), d.Package)
 	}
 	err := s.mutate(func(f *file) error {
 		if all {
@@ -690,6 +822,11 @@ func (s *Set) Saw(world, name string) []Def {
 	if !s.anyWaitsFor(n) { // most messages: nothing to look up
 		return nil
 	}
+	return s.newlySuggested(world)
+}
+
+// newlySuggested are the widgets now suggested in world that were not before (each once).
+func (s *Set) newlySuggested(world string) []Def {
 	l, err := s.List(world)
 	if err != nil {
 		return nil
@@ -711,66 +848,15 @@ func (s *Set) Saw(world, name string) []Def {
 	return out
 }
 
-func nameMatches(n, want string) bool {
-	w := strings.ToLower(want)
-	return n == w || strings.HasPrefix(n, w+".")
-}
-
 // anyWaitsFor reports whether some definition is suggested by the message name n (lower case).
 func (s *Set) anyWaitsFor(n string) bool {
 	f, err := s.read()
 	if err != nil {
 		return false
 	}
-	for _, l := range [][]Def{f.Widgets, Known} {
-		for _, d := range l {
-			for _, want := range d.Suggest {
-				if nameMatches(n, want) {
-					return true
-				}
-			}
-		}
-	}
-	return false
-}
-
-// heldBack is why a suggestion for d is not made in world: "" when it is made. A widget with
-// Families is not suggested until the game's type is settled, and then only to those families.
-func (s *Set) heldBack(world string, d Def) string {
-	if len(d.Families) == 0 {
-		return ""
-	}
-	fh, ok := s.host.(FamilyHost)
-	if !ok {
-		return ""
-	}
-	fam, known := fh.GameFamily(world)
-	switch {
-	case !known:
-		return "waiting to learn what kind of game this is"
-	case fam == "" || slices.Contains(d.Families, fam):
-		return ""
-	}
-	return fmt.Sprintf("it is not suggested for %s games", familyName(fam))
-}
-
-func familyName(f string) string {
-	if f == "mush" {
-		return "MUSH-type"
-	}
-	return f
-}
-
-func (s *Set) matches(world string, d Def) bool {
-	if len(d.Suggest) == 0 {
-		return false
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	seen := s.seen[world]
-	for _, want := range d.Suggest {
-		for n := range seen {
-			if nameMatches(n, want) {
+	for _, d := range s.defs(f) {
+		for _, r := range d.Rules {
+			if r.Kind == RuleOOB && nameMatches(n, r.Value) {
 				return true
 			}
 		}
