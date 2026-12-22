@@ -8,6 +8,8 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -156,6 +158,7 @@ func (s *Server) build() *mcp.Server {
 	s.addAct(srv)
 	s.addInspector(srv)
 	s.addWidgets(srv)
+	s.addState(srv)
 	if f, ok := s.cfg.Host.(FrontTools); ok {
 		f.FrontTools(s, srv)
 	}
@@ -187,13 +190,17 @@ type modelIn struct {
 }
 
 type logsIn struct {
-	World string `json:"world,omitempty" jsonschema:"only this world's entries (and those of no world)"`
-	Level string `json:"level,omitempty" jsonschema:"error, warn, or all (default)"`
-	Limit int    `json:"limit,omitempty" jsonschema:"how many of the newest (default 60, at most 300)"`
+	World   string `json:"world,omitempty" jsonschema:"only this world's entries (and those of no world)"`
+	Level   string `json:"level,omitempty" jsonschema:"error, warn, or all (default)"`
+	Limit   int    `json:"limit,omitempty" jsonschema:"how many of the newest (default 60, at most 300)"`
+	Package string `json:"package,omitempty" jsonschema:"only entries of this package or script (its id or file name contains this)"`
+	Since   string `json:"since,omitempty" jsonschema:"only entries after this: a duration like 10m, an RFC 3339 time, or unix milliseconds"`
+	Source  string `json:"source,omitempty" jsonschema:"lua, js, tf, engine, or shell (the web view's own errors, warnings and unhandled rejections); default: all of them"`
 }
 
 type screenshotIn struct {
-	Format string `json:"format,omitempty" jsonschema:"terminal client only: grid (default: the rows and their colour runs) or ansi"`
+	Format   string `json:"format,omitempty" jsonschema:"terminal client only: grid (default: the rows and their colour runs) or ansi"`
+	Selector string `json:"selector,omitempty" jsonschema:"desktop client: a CSS selector; only that element is pictured (the first match)"`
 }
 
 func (s *Server) developer() (on bool) {
@@ -257,13 +264,23 @@ func (s *Server) addInspect(srv *mcp.Server) {
 	add(s, srv, "traffic", "A world's GMCP/GNext traffic, newest last, and its data subscriptions: asked for, accepted and refused.", false, s.traffic)
 	add(s, srv, "gmcpplus_model", "A world's GMCP+ screens as drawn now: places, presentation, screens, widgets, what each node is bound to, its current value and why anything is unavailable.", false, s.model)
 	add(s, srv, "packages", "A world's installed and offered packages with their trust and whether their code runs; developer mode.", false, s.packages)
-	add(s, srv, "logs", "Script and package errors and messages (the Developer Tools console).", false, s.logs)
+	add(s, srv, "logs", "Script and package errors and messages (the Developer Tools console) and the web shell's own errors, warnings and unhandled rejections (source shell). Filter by world, level, package, source and since.", false, s.logs)
 	add(s, srv, "screenshot", "A picture of the client's main window (desktop: an image; terminal: the screen as text with its colours).", false,
 		func(ctx context.Context, in screenshotIn) (*mcp.CallToolResult, error) {
 			ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 			defer cancel()
 			sc := s.scrub()
-			shot, err := s.cfg.Host.Screenshot(ctx, sc.Text)
+			var shot Shot
+			var err error
+			if in.Selector != "" {
+				rs, ok := s.cfg.Host.(RegionShooter)
+				if !ok {
+					return nil, errors.New("this client cannot picture one element")
+				}
+				shot, err = rs.ScreenshotRegion(ctx, in.Selector, sc.Text)
+			} else {
+				shot, err = s.cfg.Host.Screenshot(ctx, sc.Text)
+			}
 			if err != nil {
 				return nil, err
 			}
@@ -537,34 +554,104 @@ func (s *Server) packages(_ context.Context, in worldIn) (*mcp.CallToolResult, e
 	return jsonResult(out)
 }
 
-func (s *Server) logs(_ context.Context, in logsIn) (*mcp.CallToolResult, error) {
+// ShellLog is an entry of the web shell's console: an error, a warning or an unhandled rejection.
+type ShellLog struct {
+	Seq   int64  `json:"seq"`
+	T     int64  `json:"t"`
+	Level string `json:"level"`
+	Kind  string `json:"kind"`
+	Text  string `json:"text"`
+	Stack string `json:"stack,omitempty"`
+}
+
+// ShellLogger is a Host with a web shell whose console it can read.
+type ShellLogger interface {
+	ShellLogs(ctx context.Context, since int64, limit int, level string) ([]ShellLog, error)
+}
+
+// RegionShooter is a Host that can picture one element of its window.
+type RegionShooter interface {
+	ScreenshotRegion(ctx context.Context, selector string, clean func(string) string) (Shot, error)
+}
+
+// parseSince reads a "since" bound: a duration back from now, an RFC 3339 time, or unix milliseconds.
+func parseSince(v string, now time.Time) (time.Time, error) {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return time.Time{}, nil
+	}
+	if d, err := time.ParseDuration(v); err == nil {
+		return now.Add(-d), nil
+	}
+	if t, err := time.Parse(time.RFC3339, v); err == nil {
+		return t, nil
+	}
+	if n, err := strconv.ParseInt(v, 10, 64); err == nil && n > 1e11 {
+		return time.UnixMilli(n), nil
+	}
+	return time.Time{}, fmt.Errorf("since: a duration like 10m, an RFC 3339 time or unix milliseconds, not %q", v)
+}
+
+type logLine struct {
+	t    int64
+	text string
+}
+
+func (s *Server) logs(ctx context.Context, in logsIn) (*mcp.CallToolResult, error) {
 	hub := s.cfg.Host.DevTools()
-	if hub == nil {
-		return done("(no log)")
+	since, err := parseSince(in.Since, time.Now())
+	if err != nil {
+		return nil, err
 	}
 	sc := s.scrub()
-	entries := hub.Snapshot(in.World).Logs
 	limit := bounded(in.Limit, 60, maxLogEntries)
+	var lines []logLine
+	pkg, src := strings.ToLower(in.Package), strings.ToLower(in.Source)
+	if hub != nil && src != "shell" {
+		for _, e := range hub.Snapshot(in.World).Logs {
+			if in.Level == devtools.LevelError && e.Level != devtools.LevelError ||
+				in.Level == devtools.LevelWarn && e.Level != devtools.LevelError && e.Level != devtools.LevelWarn {
+				continue
+			}
+			if !since.IsZero() && e.T < since.UnixMilli() || src != "" && !strings.EqualFold(e.Source, src) ||
+				pkg != "" && !strings.Contains(strings.ToLower(e.Owner), pkg) {
+				continue
+			}
+			text := e.Text
+			if e.Result != nil && e.Result.Error != nil {
+				text += "\n" + e.Result.Error.Message
+			}
+			for _, f := range e.Stack {
+				b, _ := json.Marshal(f)
+				text += "\n  " + string(b)
+			}
+			lines = append(lines, logLine{e.T, fmt.Sprintf("%s %s %s %s %s: %s", time.UnixMilli(e.T).Format("15:04:05"), e.Level, e.Session, e.Source, e.Owner,
+				sc.Text(clip(text, 2000)))})
+		}
+	}
+	if sl, ok := s.cfg.Host.(ShellLogger); ok && (src == "" || src == "shell") && pkg == "" && in.World == "" {
+		if es, err := sl.ShellLogs(ctx, 0, limit, in.Level); err == nil {
+			for _, e := range es {
+				if !since.IsZero() && e.T < since.UnixMilli() {
+					continue
+				}
+				text := e.Text
+				if e.Stack != "" {
+					text += "\n" + e.Stack
+				}
+				lines = append(lines, logLine{e.T, fmt.Sprintf("%s %s shell %s: %s", time.UnixMilli(e.T).Format("15:04:05"), e.Level, e.Kind, sc.Text(clip(text, 2000)))})
+			}
+		}
+	}
+	sort.SliceStable(lines, func(i, j int) bool { return lines[i].t < lines[j].t })
+	if len(lines) > limit {
+		lines = lines[len(lines)-limit:]
+	}
 	var out []string
 	size := 0
-	for i := len(entries) - 1; i >= 0 && len(out) < limit && size < maxOut; i-- {
-		e := entries[i]
-		if in.Level == devtools.LevelError && e.Level != devtools.LevelError ||
-			in.Level == devtools.LevelWarn && e.Level != devtools.LevelError && e.Level != devtools.LevelWarn {
-			continue
-		}
-		text := e.Text
-		if e.Result != nil && e.Result.Error != nil {
-			text += "\n" + e.Result.Error.Message
-		}
-		for _, f := range e.Stack {
-			b, _ := json.Marshal(f)
-			text += "\n  " + string(b)
-		}
-		line := fmt.Sprintf("%s %s %s %s %s: %s", time.UnixMilli(e.T).Format("15:04:05"), e.Level, e.Session, e.Source, e.Owner,
-			sc.Text(clip(text, 2000)))
-		size += len(line)
-		out = append(out, line)
+	for i := len(lines) - 1; i >= 0 && size < maxOut; i-- {
+		out = append(out, lines[i].text)
+		size += len(lines[i].text)
 	}
 	if len(out) == 0 {
 		return done("(no entries)")

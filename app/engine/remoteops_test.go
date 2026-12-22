@@ -193,3 +193,42 @@ func TestStateTreeHasTheStructuredModel(t *testing.T) {
 		t.Errorf("list: %v %v", l, err)
 	}
 }
+
+func TestRemoteSetVarChangesTFAndSettingsAndTheTree(t *testing.T) {
+	e, _ := newEngine(t)
+	if err := e.RemoteSetVar("tf", "", "my_var", "hello"); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := e.State().Get("vars/tf/my_var"); v.Value != "hello" {
+		t.Fatalf("%+v", v)
+	}
+	all, _ := e.State().Get("vars/tf")
+	if all.Value.(map[string]any)["my_var"] != "hello" {
+		t.Fatalf("%+v", all.Value)
+	}
+	var seen []string
+	cancel, _ := e.State().Watch("worlds/w1/settings", func(v statetree.Value) { seen = append(seen, v.Version) })
+	defer cancel()
+	if err := e.RemoteSetVar("settings", "w1", "scriptvar_x", "42"); err != nil {
+		t.Fatal(err)
+	}
+	if s, _ := e.State().Get("worlds/w1/settings/scriptvar_x"); s.Value != "42" {
+		t.Fatalf("%+v", s)
+	}
+	if len(seen) < 2 {
+		t.Fatalf("a watcher was not told: %v", seen)
+	}
+	for _, bad := range [][3]string{{"tf", "", "bad name"}, {"tf", "", ""}, {"settings", "", "a"}, {"zzz", "", "a"}} {
+		if err := e.RemoteSetVar(bad[0], bad[1], bad[2], "v"); err == nil {
+			t.Errorf("%v accepted", bad)
+		}
+	}
+	// a secret-looking TF variable is not read back
+	_ = e.RemoteSetVar("tf", "", "my_password", "pw1")
+	if v, _ := e.State().Get("vars/tf/my_password"); v.Value != "[redacted]" {
+		t.Fatalf("%+v", v)
+	}
+	if all, _ = e.State().Get("vars/tf"); all.Value.(map[string]any)["my_password"] != "[redacted]" {
+		t.Fatal("listed")
+	}
+}

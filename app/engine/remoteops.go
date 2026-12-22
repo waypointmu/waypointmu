@@ -188,3 +188,60 @@ func (e *Engine) RemotePackageOp(op, id, world string) (string, error) {
 	}
 	return e.LibraryOp(LibOp{Op: op, ID: id, World: world})
 }
+
+// RemoteSetVar sets a TinyFugue global or a world's setting by the player's authority (the
+// remote-control server allows it only while acting is on).
+func (e *Engine) RemoteSetVar(scope, world, name, value string) error {
+	var err error
+	if derr := e.Do(func() {
+		switch scope {
+		case "tf":
+			if !validVarName(name) {
+				err = fmt.Errorf("%q is not a variable name", name)
+				return
+			}
+			e.in.SetVar(name, value)
+		case "settings":
+			if world == "" {
+				err = errors.New("settings: which world?")
+				return
+			}
+			ss := scriptSettings{e}
+			if err = ss.book().Set(e.activationKey(world), name, value); err == nil {
+				ss.save()
+			}
+		default:
+			err = fmt.Errorf("scope is tf or settings, not %q", scope)
+		}
+		if err == nil {
+			e.stateChanged("vars")
+			e.stateChanged("worlds")
+		}
+	}); derr != nil {
+		return derr
+	}
+	return err
+}
+
+func validVarName(n string) bool {
+	if n == "" || len(n) > 128 {
+		return false
+	}
+	for _, r := range n {
+		if !(r == '_' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9') {
+			return false
+		}
+	}
+	return true
+}
+
+// stateChanged tells the watchers of the app-state tree, if anything made one, that the state at
+// prefix may have changed. On the loop.
+func (e *Engine) stateChanged(prefix string) {
+	stateMu.Lock()
+	r := stateRegs[e]
+	stateMu.Unlock()
+	if r != nil {
+		r.Changed(prefix)
+	}
+}

@@ -239,7 +239,10 @@ func (e *Engine) userWidgetsReconcile(world string) {
 	}
 }
 
-func (e *Engine) userWidgetsChanged() { e.emitOnce("", "widgets-changed", map[string]any{}) }
+func (e *Engine) userWidgetsChanged() {
+	e.emitOnce("", "widgets-changed", map[string]any{})
+	e.stateChanged("worlds")
+}
 
 func (e *Engine) userWidgetSaw(m gmcp.Message) {
 	if len(e.userWidgets().Saw(m.Session, m.Package)) > 0 {

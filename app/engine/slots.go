@@ -33,6 +33,7 @@ func (e *Engine) slotsChanged(world string) {
 	win := e.attWin(world)
 	entries := e.worldSlots(world)
 	e.emitEvent(win, "slots:"+win, "slots", SlotsView{Session: win, Slots: entries})
+	e.stateChanged("worlds")
 	e.canvasFrames(world, entries) // surfaces.go: a canvas bound after its package presented
 }
 

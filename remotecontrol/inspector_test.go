@@ -3,6 +3,7 @@
 package remotecontrol
 
 import (
+	"context"
 	"errors"
 	"os"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"github.com/waypointmu/waypointmu/devtools"
+	"github.com/waypointmu/waypointmu/statetree"
 )
 
 // richHost is a stand-in client with every optional ability.
@@ -254,6 +256,149 @@ func TestRelayWorldFramesCarryTheirRelay(t *testing.T) {
 	// a world named by something else than its tab says which sessions hold frames
 	got, _ = call(t, cs, "traffic", map[string]any{"world": "w"})
 	if !strings.Contains(got, "framesBySession") || !strings.Contains(got, "@relay/s1") {
+		t.Fatal(got)
+	}
+}
+
+func (h *richHost) ShellLogs(_ context.Context, since int64, limit int, level string) ([]ShellLog, error) {
+	return []ShellLog{
+		{Seq: 1, T: time.Now().Add(-time.Hour).UnixMilli(), Level: "error", Kind: "uncaught", Text: "old failure"},
+		{Seq: 2, T: time.Now().UnixMilli(), Level: "error", Kind: "console.error", Text: "TypeError: x is undefined", Stack: "at WidgetSpace (a.tsx:1)"},
+		{Seq: 3, T: time.Now().UnixMilli(), Level: "warn", Kind: "console.warn", Text: "key warning"},
+	}, nil
+}
+
+func (h *richHost) ScreenshotRegion(_ context.Context, selector string, _ func(string) string) (Shot, error) {
+	return Shot{Text: "picture of " + selector}, nil
+}
+
+func TestLogsFilterByPackageSinceAndSource(t *testing.T) {
+	h, s, _ := richServer(t, false)
+	now := time.Now()
+	h.hub.Log(devtools.LogEntry{T: now.Add(-2 * time.Hour).UnixMilli(), Level: "error", Source: "lua", Owner: "waypointmu/chat", Text: "old chat failure"})
+	h.hub.Log(devtools.LogEntry{T: now.UnixMilli(), Level: "error", Source: "js", Owner: "waypointmu/room-inventory", Text: "ri failed hunter22"})
+	h.hub.Log(devtools.LogEntry{T: now.UnixMilli(), Level: "warn", Source: "lua", Owner: "waypointmu/chat", Text: "chat warns"})
+	cs := connect(t, s)
+	all, _ := call(t, cs, "logs", map[string]any{})
+	if !strings.Contains(all, "old chat failure") || !strings.Contains(all, "TypeError: x is undefined") || !strings.Contains(all, "shell console.error") {
+		t.Fatal(all)
+	}
+	if strings.Contains(all, "hunter22") {
+		t.Fatal("a password in the log")
+	}
+	pkg, _ := call(t, cs, "logs", map[string]any{"package": "room-inventory"})
+	if !strings.Contains(pkg, "ri failed") || strings.Contains(pkg, "chat") || strings.Contains(pkg, "shell") {
+		t.Fatal(pkg)
+	}
+	recent, _ := call(t, cs, "logs", map[string]any{"since": "10m"})
+	if strings.Contains(recent, "old chat failure") || strings.Contains(recent, "old failure") || !strings.Contains(recent, "chat warns") {
+		t.Fatal(recent)
+	}
+	if got, _ := call(t, cs, "logs", map[string]any{"since": now.Add(-time.Minute).Format(time.RFC3339), "level": "warn"}); !strings.Contains(got, "chat warns") {
+		t.Fatal(got)
+	}
+	shell, _ := call(t, cs, "logs", map[string]any{"source": "shell"})
+	if !strings.Contains(shell, "shell console.error") || strings.Contains(shell, "chat") || !strings.Contains(shell, "a.tsx:1") {
+		t.Fatal(shell)
+	}
+	lua, _ := call(t, cs, "logs", map[string]any{"source": "lua", "level": "error"})
+	if !strings.Contains(lua, "old chat failure") || strings.Contains(lua, "ri failed") || strings.Contains(lua, "chat warns") {
+		t.Fatal(lua)
+	}
+	if got, isErr := call(t, cs, "logs", map[string]any{"since": "tomorrowish"}); !isErr || !strings.Contains(got, "since:") {
+		t.Fatal(got)
+	}
+}
+
+func TestScreenshotOfOneElement(t *testing.T) {
+	_, s, _ := richServer(t, false)
+	cs := connect(t, s)
+	if got, _ := call(t, cs, "screenshot", map[string]any{"selector": "[data-region=right]"}); got != "picture of [data-region=right]" {
+		t.Fatal(got)
+	}
+	if got, _ := call(t, cs, "screenshot", map[string]any{}); got != "screen" {
+		t.Fatal(got)
+	}
+}
+
+type stateHost struct {
+	richHost
+	reg  *statetree.Registry
+	vars map[string]string
+}
+
+func (h *stateHost) State() *statetree.Registry { return h.reg }
+func (h *stateHost) SetVar(scope, world, name, value string) error {
+	if scope != "tf" && scope != "settings" {
+		return errors.New("scope")
+	}
+	h.vars[scope+"/"+world+"/"+name] = value
+	return nil
+}
+
+func TestStateSurfacesAndVarsTools(t *testing.T) {
+	h := &stateHost{richHost: richHost{fakeHost: fakeHost{hub: devtools.NewHub(devtools.Options{})}}, reg: statetree.New(), vars: map[string]string{}}
+	h.reg.Register("worlds/*/windows", "w", func(c *statetree.Call) (any, error) {
+		return []any{map[string]any{"id": "chat", "owner": "pkg:waypointmu/chat", "dock": "right", "visible": false, "token": "t"}}, nil
+	})
+	h.reg.Register("worlds/*/slots", "s", func(*statetree.Call) (any, error) { return []any{map[string]any{"slot": "input.above", "id": "bar"}}, nil })
+	h.reg.Register("vars/tf", "tf", func(*statetree.Call) (any, error) { return map[string]string{"wrap": "on", "password": "pw"}, nil })
+	h.reg.Register("vars/tf/*", "one", func(c *statetree.Call) (any, error) { return "v-" + c.Param(0), nil })
+	h.reg.Register("worlds/*/settings", "set", func(*statetree.Call) (any, error) { return map[string]string{"reducedMotion": "on"}, nil })
+	s := Start(config(t, h, Options{Inspect: true, Act: true}))
+	t.Cleanup(s.Close)
+	cs := connect(t, s)
+
+	top, _ := call(t, cs, "state", map[string]any{})
+	if !strings.Contains(top, "providers") || !strings.Contains(top, "worlds/*/windows") {
+		t.Fatal(top)
+	}
+	got, _ := call(t, cs, "state", map[string]any{"path": "worlds/w/windows/chat/dock"})
+	if !strings.Contains(got, `"right"`) {
+		t.Fatal(got)
+	}
+	if got, _ = call(t, cs, "state", map[string]any{"path": "worlds/w/windows"}); strings.Contains(got, `"t"`) && !strings.Contains(got, "[redacted]") || !strings.Contains(got, "version") {
+		t.Fatal(got)
+	}
+	if got, _ = call(t, cs, "state", map[string]any{"path": "worlds/w", "list": true}); !strings.Contains(got, "windows") || !strings.Contains(got, "settings") {
+		t.Fatal(got)
+	}
+	if got, isErr := call(t, cs, "state", map[string]any{"path": "nowhere"}); !isErr || !strings.Contains(got, "no state at") {
+		t.Fatal(got)
+	}
+	got, _ = call(t, cs, "surfaces", map[string]any{"world": "w"})
+	if !strings.Contains(got, `"visible": false`) || !strings.Contains(got, "input.above") || !strings.Contains(got, "pkg:waypointmu/chat") {
+		t.Fatal(got)
+	}
+	if got, _ = call(t, cs, "vars", map[string]any{"scope": "tf"}); !strings.Contains(got, `"wrap": "on"`) || strings.Contains(got, `"pw"`) {
+		t.Fatal(got)
+	}
+	if got, _ = call(t, cs, "vars", map[string]any{"scope": "tf", "name": "wrap"}); !strings.Contains(got, "v-wrap") {
+		t.Fatal(got)
+	}
+	if got, _ = call(t, cs, "vars", map[string]any{"scope": "settings", "world": "w"}); !strings.Contains(got, "reducedMotion") {
+		t.Fatal(got)
+	}
+	if got, _ = call(t, cs, "vars", map[string]any{}); !strings.Contains(got, "scopes") {
+		t.Fatal(got)
+	}
+	if _, isErr := call(t, cs, "vars", map[string]any{"scope": "nope"}); !isErr {
+		t.Fatal("a bad scope")
+	}
+	if _, isErr := call(t, cs, "vars_set", map[string]any{"scope": "tf", "name": "wrap", "value": "off"}); isErr || h.vars["tf//wrap"] != "off" {
+		t.Fatal(h.vars)
+	}
+	if _, isErr := call(t, cs, "vars_set", map[string]any{"scope": "settings", "world": "w", "name": "x", "value": "y"}); isErr || h.vars["settings/w/x"] != "y" {
+		t.Fatal(h.vars)
+	}
+	if _, isErr := call(t, cs, "vars_set", map[string]any{"scope": "tf", "name": " ", "value": "y"}); !isErr {
+		t.Fatal("an empty name")
+	}
+	// inspect-only: vars_set is refused
+	h2 := &stateHost{richHost: richHost{fakeHost: fakeHost{hub: devtools.NewHub(devtools.Options{})}}, reg: h.reg, vars: map[string]string{}}
+	s2 := Start(config(t, h2, Options{Inspect: true}))
+	t.Cleanup(s2.Close)
+	if got, isErr := call(t, connect(t, s2), "vars_set", map[string]any{"scope": "tf", "name": "a", "value": "b"}); !isErr || !strings.Contains(got, "acting is not allowed") || len(h2.vars) != 0 {
 		t.Fatal(got)
 	}
 }
