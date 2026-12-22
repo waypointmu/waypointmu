@@ -1,0 +1,860 @@
+{
+ "contract": "ui-el",
+ "cases": [
+  {
+   "name": "create-get-set-delete",
+   "rig": [
+    "wm"
+   ],
+   "steps": [
+    {
+     "call": "ui.el.kinds",
+     "expect": {
+      "type": "array"
+     }
+    },
+    {
+     "call": "ui.el.create",
+     "args": [
+      "vbox",
+      "side",
+      {
+       "x": "-25%",
+       "width": "25%",
+       "height": "100%"
+      }
+     ],
+     "expect": {
+      "ok": "side"
+     }
+    },
+    {
+     "call": "ui.el.create",
+     "args": [
+      "Gauge",
+      "hp",
+      {
+       "parent": "side",
+       "value": 30,
+       "max": 100,
+       "text": "{pct}%",
+       "meta": {
+        "colours": [
+         "green",
+         "red"
+        ]
+       }
+      }
+     ],
+     "expect": {
+      "ok": "hp"
+     },
+     "note": "kinds are case-insensitive"
+    },
+    {
+     "call": "ui.el.create",
+     "args": [
+      "gauge",
+      "mp",
+      {
+       "parent": "side"
+      }
+     ],
+     "expect": {
+      "ok": "mp"
+     }
+    },
+    {
+     "call": "ui.el.create",
+     "args": [
+      "label",
+      "hp",
+      {}
+     ],
+     "expect": {
+      "err": "taken by a gauge"
+     }
+    },
+    {
+     "call": "ui.el.create",
+     "args": [
+      "nosuchkind",
+      "x",
+      {}
+     ],
+     "expect": {
+      "err": true
+     }
+    },
+    {
+     "call": "ui.el.get",
+     "args": [
+      "hp",
+      "value"
+     ],
+     "expect": {
+      "ok": 30
+     }
+    },
+    {
+     "call": "ui.el.set",
+     "args": [
+      "hp",
+      {
+       "value": 50
+      }
+     ],
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "call": "ui.el.props",
+     "args": [
+      "hp"
+     ],
+     "expect": {
+      "has": {
+       "value": 50,
+       "max": 100,
+       "frac": 0.5,
+       "text": "{pct}%"
+      }
+     }
+    },
+    {
+     "call": "ui.el.set",
+     "args": [
+      "hp",
+      {
+       "value": "not a number"
+      }
+     ],
+     "expect": {
+      "err": true
+     }
+    },
+    {
+     "call": "ui.el.delete",
+     "args": [
+      "mp"
+     ],
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "call": "ui.el.find",
+     "args": [
+      "gauge"
+     ],
+     "expect": {
+      "ok": [
+       "hp"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "queries",
+   "rig": [
+    "wm"
+   ],
+   "steps": [
+    {
+     "call": "ui.el.create",
+     "args": [
+      "vbox",
+      "side",
+      {
+       "x": "-25%",
+       "width": "25%",
+       "height": "100%"
+      }
+     ]
+    },
+    {
+     "call": "ui.el.create",
+     "args": [
+      "gauge",
+      "hp",
+      {
+       "parent": "side"
+      }
+     ]
+    },
+    {
+     "call": "ui.el.create",
+     "args": [
+      "gauge",
+      "mp",
+      {
+       "parent": "side"
+      }
+     ]
+    },
+    {
+     "call": "ui.el.find",
+     "args": [
+      "vbox > gauge"
+     ],
+     "expect": {
+      "ok": [
+       "hp",
+       "mp"
+      ]
+     }
+    },
+    {
+     "call": "ui.el.children",
+     "args": [
+      "side"
+     ],
+     "expect": {
+      "ok": [
+       "hp",
+       "mp"
+      ]
+     }
+    },
+    {
+     "call": "ui.el.ancestors",
+     "args": [
+      "hp"
+     ],
+     "expect": {
+      "ok": [
+       "side"
+      ]
+     }
+    },
+    {
+     "call": "ui.el.info",
+     "args": [
+      "hp"
+     ],
+     "expect": {
+      "has": {
+       "kind": "gauge",
+       "name": "hp",
+       "parent": "side",
+       "shown": true,
+       "mine": true
+      }
+     }
+    },
+    {
+     "call": "ui.el.tree",
+     "args": [
+      "side"
+     ],
+     "expect": {
+      "type": "array"
+     }
+    },
+    {
+     "call": "ui.el.layout",
+     "args": [
+      "hp"
+     ],
+     "expect": {
+      "has": {
+       "x": 600,
+       "width": 200,
+       "head": "gui",
+       "shown": true
+      }
+     }
+    },
+    {
+     "call": "ui.el.elementsAt",
+     "args": [
+      700,
+      10
+     ],
+     "expect": {
+      "ok": [
+       "hp",
+       "side"
+      ]
+     },
+     "lua": {
+      "call": "ui.el.elements_at"
+     }
+    },
+    {
+     "call": "ui.el.gauge",
+     "args": [
+      "hp"
+     ],
+     "expect": {
+      "type": "object"
+     }
+    },
+    {
+     "call": "ui.el.get",
+     "args": [
+      "nosuch",
+      "value"
+     ],
+     "expect": {
+      "err": true
+     }
+    },
+    {
+     "call": "ui.el.children",
+     "args": [
+      "nosuch"
+     ],
+     "expect": {
+      "err": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "fields-use-each-languages-own-indexing",
+   "rig": [
+    "wm"
+   ],
+   "steps": [
+    {
+     "call": "ui.el.create",
+     "args": [
+      "gauge",
+      "hp",
+      {
+       "value": 30,
+       "meta": {
+        "colours": [
+         "green",
+         "red"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "call": "ui.el.field",
+     "args": [
+      "hp",
+      "meta",
+      [
+       "colours",
+       1
+      ]
+     ],
+     "expect": {
+      "ok": "red"
+     },
+     "lua": {
+      "args": [
+       "hp",
+       "meta",
+       [
+        "colours",
+        2
+       ]
+      ],
+      "expect": {
+       "ok": "red"
+      }
+     },
+     "note": "a path into a list counts from 0 in JS and from 1 in Lua"
+    },
+    {
+     "call": "ui.el.setField",
+     "args": [
+      "hp",
+      "meta",
+      "blue",
+      "colours.2"
+     ],
+     "expect": {
+      "ok": true
+     },
+     "lua": {
+      "call": "ui.el.set_field",
+      "args": [
+       "hp",
+       "meta",
+       "blue",
+       "colours.3"
+      ]
+     }
+    },
+    {
+     "call": "ui.el.fields",
+     "args": [
+      "hp"
+     ],
+     "expect": {
+      "has": {
+       "meta": {
+        "value": {
+         "colours": [
+          "green",
+          "red",
+          "blue"
+         ]
+        }
+       }
+      }
+     },
+     "lua": {
+      "expect": {
+       "has": {
+        "meta": {
+         "value": {
+          "colours": [
+           "green",
+           "red",
+           "blue"
+          ]
+         }
+        }
+       }
+      }
+     }
+    },
+    {
+     "call": "ui.el.field",
+     "args": [
+      "hp",
+      "nosuchfield"
+     ],
+     "expect": {
+      "null": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "state-bind-update-order",
+   "rig": [
+    "wm"
+   ],
+   "steps": [
+    {
+     "call": "ui.el.create",
+     "args": [
+      "vbox",
+      "side",
+      {}
+     ]
+    },
+    {
+     "call": "ui.el.create",
+     "args": [
+      "gauge",
+      "hp",
+      {
+       "parent": "side"
+      }
+     ]
+    },
+    {
+     "call": "ui.el.create",
+     "args": [
+      "gauge",
+      "mp",
+      {
+       "parent": "side"
+      }
+     ]
+    },
+    {
+     "call": "ui.el.setState",
+     "args": [
+      "hp",
+      "hover",
+      true
+     ],
+     "expect": {
+      "ok": true
+     },
+     "lua": {
+      "call": "ui.el.set_state"
+     }
+    },
+    {
+     "call": "ui.el.bind",
+     "args": [
+      "hp",
+      "value",
+      "gmcp:Char.hp"
+     ],
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "call": "ui.el.update",
+     "args": [
+      [
+       {
+        "name": "hp",
+        "props": {
+         "max": 10
+        }
+       }
+      ]
+     ],
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "call": "ui.el.get",
+     "args": [
+      "hp",
+      "max"
+     ],
+     "expect": {
+      "ok": 10
+     }
+    },
+    {
+     "call": "ui.el.move",
+     "args": [
+      "hp",
+      "side",
+      1
+     ],
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "call": "ui.el.children",
+     "args": [
+      "side"
+     ],
+     "expect": {
+      "ok": [
+       "mp",
+       "hp"
+      ]
+     }
+    },
+    {
+     "call": "ui.el.raise",
+     "args": [
+      "mp"
+     ],
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "call": "ui.el.lower",
+     "args": [
+      "mp"
+     ],
+     "expect": {
+      "ok": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "events-and-batch",
+   "rig": [
+    "wm"
+   ],
+   "steps": [
+    {
+     "call": "ui.el.create",
+     "args": [
+      "gauge",
+      "hp",
+      {
+       "value": 1,
+       "max": 10
+      }
+     ]
+    },
+    {
+     "call": "ui.el.on",
+     "args": [
+      "hp",
+      "change",
+      {
+       "$fn": "ch"
+      }
+     ],
+     "save": "h",
+     "expect": {
+      "type": "number"
+     }
+    },
+    {
+     "call": "ui.el.batch",
+     "args": [
+      {
+       "$js": "() => { wpmu.ui.el.set('hp', {value: 5}); wpmu.ui.el.set('hp', {max: 20}); }"
+      }
+     ],
+     "expect": {
+      "done": true
+     },
+     "lua": {
+      "args": [
+       {
+        "$lua": "function() wpmu.ui.el.set('hp', {value = 5}); wpmu.ui.el.set('hp', {max = 20}) end"
+       }
+      ]
+     }
+    },
+    {
+     "host": "advance",
+     "ms": 1
+    },
+    {
+     "calls": "ch",
+     "count": 1
+    },
+    {
+     "call": "ui.el.off",
+     "args": [
+      {
+       "$ref": "h"
+      }
+     ],
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "call": "ui.el.set",
+     "args": [
+      "hp",
+      {
+       "value": 2
+      }
+     ]
+    },
+    {
+     "host": "advance",
+     "ms": 1
+    },
+    {
+     "calls": "ch",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "name": "layouts-save-and-load",
+   "rig": [
+    "wm"
+   ],
+   "steps": [
+    {
+     "call": "ui.el.create",
+     "args": [
+      "vbox",
+      "side",
+      {}
+     ]
+    },
+    {
+     "call": "ui.el.create",
+     "args": [
+      "gauge",
+      "hp",
+      {
+       "parent": "side"
+      }
+     ]
+    },
+    {
+     "call": "ui.el.saveLayout",
+     "args": [
+      "side",
+      [
+       "side",
+       "hp"
+      ]
+     ],
+     "expect": {
+      "ok": true
+     },
+     "lua": {
+      "call": "ui.el.save_layout"
+     }
+    },
+    {
+     "call": "ui.el.delete",
+     "args": [
+      "hp"
+     ]
+    },
+    {
+     "call": "ui.el.loadLayout",
+     "args": [
+      "side",
+      true
+     ],
+     "expect": {
+      "has": [
+       "side",
+       "hp"
+      ]
+     },
+     "lua": {
+      "call": "ui.el.load_layout"
+     }
+    },
+    {
+     "call": "ui.el.find",
+     "args": [
+      "gauge"
+     ],
+     "expect": {
+      "ok": [
+       "hp"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "window-ops",
+   "rig": [
+    "wm"
+   ],
+   "steps": [
+    {
+     "call": "ui.el.create",
+     "args": [
+      "vbox",
+      "side",
+      {}
+     ]
+    },
+    {
+     "call": "ui.el.window",
+     "args": [
+      "side",
+      "dock",
+      "left"
+     ],
+     "expect": {
+      "err": "not a window"
+     }
+    },
+    {
+     "call": "ui.el.create",
+     "args": [
+      "adjustable",
+      "win",
+      {
+       "title": "T"
+      }
+     ],
+     "expect": {
+      "ok": "win"
+     }
+    },
+    {
+     "call": "ui.el.window",
+     "args": [
+      "win",
+      "nosuchop"
+     ],
+     "expect": {
+      "err": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "no-window-manager",
+   "steps": [
+    {
+     "call": "ui.el.create",
+     "args": [
+      "gauge",
+      "hp",
+      {}
+     ],
+     "expect": {
+      "err": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "batch-markers-js",
+   "engines": [
+    "js"
+   ],
+   "rig": [
+    "wm"
+   ],
+   "steps": [
+    {
+     "call": "ui.el.create",
+     "args": [
+      "gauge",
+      "hp",
+      {
+       "value": 1,
+       "max": 10
+      }
+     ]
+    },
+    {
+     "call": "ui.el.on",
+     "args": [
+      "hp",
+      "change",
+      {
+       "$fn": "ch"
+      }
+     ]
+    },
+    {
+     "call": "ui.el._begin",
+     "expect": {
+      "done": true
+     }
+    },
+    {
+     "call": "ui.el.set",
+     "args": [
+      "hp",
+      {
+       "value": 5
+      }
+     ]
+    },
+    {
+     "call": "ui.el.set",
+     "args": [
+      "hp",
+      {
+       "max": 20
+      }
+     ]
+    },
+    {
+     "call": "ui.el._end",
+     "expect": {
+      "done": true
+     }
+    },
+    {
+     "host": "advance",
+     "ms": 1
+    },
+    {
+     "calls": "ch",
+     "count": 1
+    }
+   ]
+  }
+ ]
+}
