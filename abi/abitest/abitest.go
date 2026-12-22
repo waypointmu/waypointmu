@@ -36,7 +36,9 @@ type Engine interface {
 type Factory func(t *testing.T, c abi.Case) Engine
 
 // Run runs every case of contract that the engine named name takes.
-func Run(t *testing.T, contract, name string, mk Factory) {
+func Run(t *testing.T, contract, name string, mk Factory) { run(t, contract, name, mk, nil) }
+
+func run(t *testing.T, contract, name string, mk Factory, accept func(abi.Case) bool) {
 	t.Helper()
 	cases := abi.Scenarios(contract)
 	if len(cases) == 0 {
@@ -44,7 +46,7 @@ func Run(t *testing.T, contract, name string, mk Factory) {
 	}
 	for _, c := range cases {
 		c := c
-		if !c.Runs(name) {
+		if !c.Runs(name) || (accept != nil && !accept(c)) {
 			continue
 		}
 		t.Run(c.Name, func(t *testing.T) { runCase(t, name, c, mk(t, c)) })
@@ -52,17 +54,18 @@ func Run(t *testing.T, contract, name string, mk Factory) {
 }
 
 // RunAll runs the scenario files of every contract (a subtest each).
-func RunAll(t *testing.T, name string, mk Factory) {
+// accept chooses which cases this runner takes (nil: all that name the engine).
+func RunAll(t *testing.T, name string, mk Factory, accept func(abi.Case) bool) {
 	for _, ct := range abi.ScenarioContracts() {
 		ct := ct
 		any := false
 		for _, c := range abi.Scenarios(ct) {
-			if c.Runs(name) {
+			if c.Runs(name) && (accept == nil || accept(c)) {
 				any = true
 			}
 		}
 		if any {
-			t.Run(ct, func(t *testing.T) { Run(t, ct, name, mk) })
+			t.Run(ct, func(t *testing.T) { run(t, ct, name, mk, accept) })
 		}
 	}
 }

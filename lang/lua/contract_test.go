@@ -266,5 +266,15 @@ func newLuaContract(t *testing.T, c abi.Case) abitest.Engine {
 
 func mustJSON(v any) string { b, _ := json.Marshal(v); return string(b) }
 
-func TestContractScenariosJS(t *testing.T)  { abitest.RunAll(t, "js", newJSContract) }
-func TestContractScenariosLua(t *testing.T) { abitest.RunAll(t, "lua", newLuaContract) }
+func TestContractScenariosJS(t *testing.T)  { abitest.RunAll(t, "js", newJSContract, notClientCase) }
+func TestContractScenariosLua(t *testing.T) { abitest.RunAll(t, "lua", newLuaContract, notClientCase) }
+
+// notClientCase: cases that need a client-level extension run in lang/js (contract_test.go there).
+func notClientCase(c abi.Case) bool {
+	for _, r := range c.Rig {
+		if strings.HasPrefix(r, "client") {
+			return false
+		}
+	}
+	return true
+}

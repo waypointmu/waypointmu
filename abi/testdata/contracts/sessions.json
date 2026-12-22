@@ -1,0 +1,196 @@
+{
+ "contract": "sessions",
+ "cases": [
+  {
+   "name": "sessions-capture-send-reconnect",
+   "engines": [
+    "js"
+   ],
+   "rig": [
+    "client",
+    "client-sessions"
+   ],
+   "steps": [
+    {
+     "call": "sessions.capture",
+     "args": [
+      "alpha",
+      [
+       "think hi"
+      ]
+     ],
+     "expect": {
+      "ok": []
+     }
+    },
+    {
+     "call": "sessions.send",
+     "args": [
+      "alpha",
+      "look"
+     ],
+     "expect": {
+      "done": true
+     }
+    },
+    {
+     "call": "sessions.send",
+     "args": [
+      "alpha",
+      "a\nb"
+     ],
+     "expect": {
+      "err": true
+     },
+     "note": "a line break is refused"
+    },
+    {
+     "call": "sessions.reconnect",
+     "args": [
+      "alpha",
+      {
+       "login": {
+        "user": "u",
+        "password": "p"
+       }
+      }
+     ],
+     "expect": {
+      "done": true
+     }
+    },
+    {
+     "call": "sessions.reconnect",
+     "args": [
+      "alpha",
+      {
+       "login": {
+        "user": "a\nb",
+        "password": "p"
+       }
+      }
+     ],
+     "expect": {
+      "err": "user and password"
+     }
+    },
+    {
+     "call": "session.reconnect",
+     "args": [
+      {
+       "world": "alpha",
+       "login": {
+        "user": "u",
+        "password": "p"
+       }
+      }
+     ],
+     "expect": {
+      "done": true
+     }
+    },
+    {
+     "host": "sessions"
+    },
+    {
+     "calls": "host:sessions",
+     "callsHave": [
+      [
+       {
+        "captured": [
+         "alpha:think hi"
+        ],
+        "sent": [
+         "alpha:look"
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "sessions-refused-without-the-capability",
+   "engines": [
+    "js"
+   ],
+   "rig": [
+    "client",
+    "client-nocaps"
+   ],
+   "steps": [
+    {
+     "call": "sessions.capture",
+     "args": [
+      "alpha",
+      [
+       "x"
+      ]
+     ],
+     "expect": {
+      "err": "permission denied"
+     }
+    },
+    {
+     "call": "sessions.send",
+     "args": [
+      "alpha",
+      "x"
+     ],
+     "expect": {
+      "err": "permission denied"
+     }
+    },
+    {
+     "call": "sessions.reconnect",
+     "args": [
+      "alpha",
+      {
+       "user": "u",
+       "password": "p"
+      }
+     ],
+     "expect": {
+      "err": "permission denied"
+     }
+    }
+   ]
+  },
+  {
+   "name": "session-send-stub-js",
+   "engines": [
+    "js"
+   ],
+   "steps": [
+    {
+     "call": "session.send",
+     "expect": {
+      "err": "not implemented"
+     }
+    }
+   ]
+  },
+  {
+   "name": "session-capture-without-a-host",
+   "steps": [
+    {
+     "call": "session.capture",
+     "args": [
+      [
+       "look"
+      ]
+     ],
+     "expect": {
+      "err": "no session"
+     },
+     "lua": {
+      "expect": {
+       "err": "not available in this client"
+      }
+     },
+     "note": "no session behind the call: JS says so, Lua says capture is not available in this client"
+    }
+   ]
+  }
+ ]
+}
