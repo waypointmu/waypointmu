@@ -5,6 +5,7 @@
 package lua
 
 import (
+	"encoding/base64"
 	"github.com/waypointmu/waypointmu/ui"
 	"github.com/waypointmu/waypointmu/ui/wm"
 	"io"
@@ -63,7 +64,11 @@ func init() {
 		g.hostOps["write"] = func(_ int, text string, data map[string]any) error {
 			name, _ := data["path"].(string)
 			_ = os.MkdirAll(dir, 0o755)
-			return os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644)
+			b := []byte(text)
+			if enc, ok := data["base64"].(string); ok {
+				b, _ = base64.StdEncoding.DecodeString(enc)
+			}
+			return os.WriteFile(filepath.Join(dir, name), b, 0o644)
 		}
 		g.hostOps["read"] = func(_ int, _ string, data map[string]any) error {
 			name, _ := data["path"].(string)
@@ -188,6 +193,7 @@ func init() {
 		g.opts.WM = func(string) *wm.WM { return m }
 		g.opts.Session = func(w string) string { return "s-" + w }
 	}
+	luaRigs["storage"] = func(g *luaRig) {} // Lua scripts read what they are handed; only JS packages have files here
 	luaRigs["wm"] = func(g *luaRig) {
 		m := newContractWM(g.t)
 		g.post = append(g.post, func() { g.r.SetWM(func(string) *wm.WM { return m }) })

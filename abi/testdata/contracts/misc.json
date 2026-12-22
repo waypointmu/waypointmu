@@ -1,13 +1,154 @@
-{"contract":"misc","cases":[
- {"name":"stats-echo","steps":[
-  {"call":"stats","expect":{"type":"object"}},
-  {"call":"echo","args":["hello"],"expect":{"done":true}},
-  {"calls":"host:echo","equals":[["hello"]]}
- ]},
- {"name":"use-needs-a-client-hook","steps":[
-  {"call":"use","args":["map"],"expect":{"err":"widgets"}}
- ]},
- {"name":"stub-notice","engines":["js"],"steps":[
-  {"call":"ui.notice","expect":{"err":"not implemented"}}
- ]}
-]}
+{
+ "contract": "misc",
+ "cases": [
+  {
+   "name": "stats-echo",
+   "steps": [
+    {
+     "call": "stats",
+     "expect": {
+      "type": "object"
+     }
+    },
+    {
+     "call": "echo",
+     "args": [
+      "hello"
+     ],
+     "expect": {
+      "done": true
+     }
+    },
+    {
+     "calls": "host:echo",
+     "equals": [
+      [
+       "hello"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "use-needs-a-client-hook",
+   "steps": [
+    {
+     "call": "use",
+     "args": [
+      "map"
+     ],
+     "expect": {
+      "err": "widgets"
+     }
+    }
+   ]
+  },
+  {
+   "name": "stub-notice",
+   "engines": [
+    "js"
+   ],
+   "steps": [
+    {
+     "call": "ui.notice",
+     "expect": {
+      "err": "not implemented"
+     }
+    }
+   ]
+  },
+  {
+   "name": "panels-without-wm",
+   "steps": [
+    {
+     "call": "ui.panels",
+     "expect": {
+      "err": "window manager"
+     },
+     "lua": {
+      "expect": {
+       "ok": []
+      }
+     },
+     "note": "without a window manager JS refuses, Lua lists nothing"
+    }
+   ]
+  },
+  {
+   "name": "panels",
+   "rig": [
+    "wm"
+   ],
+   "steps": [
+    {
+     "call": "ui.panels",
+     "expect": {
+      "has": [
+       {
+        "id": "console"
+       }
+      ]
+     },
+     "lua": {
+      "expect": {
+       "type": "array"
+      }
+     },
+     "note": "JS lists the world's panels from its window manager; Lua asks the client's panels hook (none here)"
+    }
+   ]
+  },
+  {
+   "name": "image-info",
+   "rig": [
+    "storage"
+   ],
+   "steps": [
+    {
+     "host": "write",
+     "data": {
+      "path": "p.png",
+      "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+     },
+     "only": [
+      "js"
+     ]
+    },
+    {
+     "call": "ui.imageInfo",
+     "args": [
+      "p.png"
+     ],
+     "expect": {
+      "has": {
+       "format": "png",
+       "width": 1,
+       "height": 1
+      }
+     },
+     "lua": {
+      "args": [
+       {
+        "$lua": "string.char(137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,0,0,0,1,0,0,0,1,8,6,0,0,0,31,21,196,137,0,0,0,13,73,68,65,84,120,218,99,100,96,248,95,15,0,2,135,1,128,235,71,186,146,0,0,0,0,73,69,78,68,174,66,96,130)"
+       }
+      ]
+     }
+    },
+    {
+     "call": "ui.imageInfo",
+     "args": [
+      "missing.png"
+     ],
+     "expect": {
+      "err": true
+     },
+     "lua": {
+      "args": [
+       "not an image"
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}
