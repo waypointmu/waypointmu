@@ -57,10 +57,10 @@ const (
 	MaxCanvasHits    = 4
 	maxHitLabel      = 64
 	maxCanvasAlt     = 200
-	maxHitAreaPct    = 25 // of the surface
-	MaxOverPct       = 50 // of the region, per item
+	maxHitAreaPct    = 25   // of the surface
+	MaxOverPct       = 50   // of the region, per item
 	MaxOverOpacity   = 0.85 // what a head draws an over item at, unless the player allows dimming the text
-	canvasFrameEvery = 33 // ms: 30 frames a second
+	canvasFrameEvery = 33   // ms: 30 frames a second
 )
 
 var anchors = map[string]bool{"nw": true, "n": true, "ne": true, "w": true, "c": true, "e": true, "sw": true, "s": true, "se": true, "fill": true}

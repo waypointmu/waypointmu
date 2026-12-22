@@ -1,0 +1,270 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Package abi is the language-neutral definition of the script-facing API (wpmu.*): one table of
+// entries, each with its path, parameters, result, kind, permission, front-end support and
+// description, and ONE handler over plain values. The JS and Lua engines bind the table in a loop
+// (lang/js api_zz_abi.go, lang/lua abi_bind.go): an adapter converts values and applies the
+// language's conventions (JS: throws and promises; Lua: nil, message and plain returns), nothing
+// else. The golden file, the reference docs, the d.ts check, the Lua annotations and the parity
+// guard are generated from or checked against the table.
+//
+// Entries not migrated yet keep their hand-written registration in lang/js and lang/lua; the
+// migration plan lists them (plans/abi-core-migration-20261222.md). To add a call: add an Entry
+// in an entries file of this package and nothing else; both engines expose it.
+package abi
+
+import (
+	"errors"
+	"fmt"
+	"sort"
+	"strings"
+)
+
+// Kind is how a call returns in JS: a value (Sync) or a promise (Async). Lua returns at once
+// either way (the handler is the same).
+type Kind string
+
+// The kinds, spelled as in the API golden file.
+const (
+	Sync  Kind = "sync"
+	Async Kind = "async"
+)
+
+// ErrPermission is the permission error both engines wrap: "permission denied: ...".
+var ErrPermission = errors.New("permission denied")
+
+// Param is one parameter: its name (the golden file spells it), a doc type and whether it may be omitted.
+type Param struct {
+	Name     string
+	Type     string // "string", "number", "boolean", "object", "array", "function", "any"
+	Optional bool
+}
+
+// Tier is how an entry binds to an engine (docs/guide/abi/adding-a-call.md has the decision tree).
+type Tier string
+
+// The binding tiers.
+const (
+	// Auto: plain values in and out; the binder loop does everything.
+	Auto Tier = "auto"
+	// Shaped: auto, with declared conventions (Entry.Shapes): an options bag, a callback
+	// parameter, a promise or async result, a handle with methods, variadic arguments.
+	Shaped Tier = "shaped"
+	// Adapter: one Go handler and one contract in the table, plus a small hand-written adapter per
+	// engine (registered in that engine's adapters file) that wraps it in the engine's idiom.
+	Adapter Tier = "adapter"
+	// Native: the engine's idiom is the whole point; the table records the capability, the reason
+	// and a contract test every engine's native implementation must pass.
+	Native Tier = "native"
+)
+
+// Func is a script function passed as an argument; Call runs it in the owner's scope on the
+// engine loop and returns its result as a plain value.
+type Func interface {
+	Call(args ...any) (any, error)
+}
+
+// Args are the arguments as plain values: nil, bool, float64, string, []any, map[string]any, Func.
+type Args []any
+
+func (a Args) at(i int) any {
+	if i < len(a) {
+		return a[i]
+	}
+	return nil
+}
+
+// Has reports whether argument i was given and is not nil.
+func (a Args) Has(i int) bool { return i < len(a) && a[i] != nil }
+
+// Str is argument i as a string ("" when it is not one).
+func (a Args) Str(i int) string {
+	if i < len(a) {
+		s, _ := a[i].(string)
+		return s
+	}
+	return ""
+}
+
+// IsStr reports whether argument i is a string.
+func (a Args) IsStr(i int) bool {
+	if i < len(a) {
+		_, ok := a[i].(string)
+		return ok
+	}
+	return false
+}
+
+// Num is argument i as a number (0 when it is not one).
+func (a Args) Num(i int) float64 {
+	if i < len(a) {
+		f, _ := a[i].(float64)
+		return f
+	}
+	return 0
+}
+
+// Bool is argument i as a boolean; ok is false when it is not one.
+func (a Args) Bool(i int) (v, ok bool) {
+	if i < len(a) {
+		v, ok = a[i].(bool)
+	}
+	return v, ok
+}
+
+// Ctx is what a handler may ask of the script that called: one implementation per engine.
+type Ctx interface {
+	// Check reports whether the caller holds the capability (nil), else the engine's refusal
+	// error (it wraps ErrPermission). A caller without a permission manager holds everything.
+	Check(capability string) error
+	// World is the world the caller belongs to ("" for a client-level extension).
+	World() string
+	// ClientLevel reports whether the caller is a client-level extension (JS only; Lua: false).
+	ClientLevel() bool
+	// ScriptsOff reports whether the player switched scripts off in world.
+	ScriptsOff(world string) bool
+	// Front is the front end: "gui", "tui" or "".
+	Front() string
+	// Version is the build's version, "" when the engine has none to give.
+	Version() string
+	// Live is false while lines are replayed: calls with Effects do nothing then.
+	Live() bool
+	// Hosts are the client's services the entries need.
+	Hosts() Hosts
+	// Language is the engine: "js" or "lua".
+	Language() string
+	// Log writes a line to the engine's log under the caller's name; level is "info", "warn" or "error".
+	Log(level, text string)
+	// ExecAllowed reports whether the caller may run the program path through wpmu.exec (false where there is none).
+	ExecAllowed(path string) bool
+}
+
+// Entry is one call of the API.
+type Entry struct {
+	Path    string // "widgets.rules.get": the path under wpmu, as JS spells it (Lua uses the same)
+	Kind    Kind
+	Params  []Param
+	Result  string   // doc type of the result, "" for none
+	Needs   []string // capabilities checked before the handler runs (all of them)
+	PermDoc string   // the permission line of the reference docs
+	Fronts  []string // fronts that support it; nil: all
+	Effects bool     // changes state: skipped while lines are replayed (Lua returns false)
+	Doc     string   // the reference text
+	Handler func(c Ctx, a Args) (any, error)
+
+	// Tier is the binding tier; the zero value is Auto.
+	Tier Tier
+	// Shapes names the conventions of a Shaped entry: "options", "callback", "promise", "handle", "variadic".
+	Shapes []string
+	// Why is the reason of a Native entry (and of an Adapter one: what the idiom needs).
+	Why string
+	// ClientOnly marks an entry for client-level extensions: engines whose scripts are all one
+	// world's (Lua) do not bind it, and the parity guard does not ask for a twin.
+	ClientOnly bool
+	// Contract names the contract (Contracts) every engine's implementation must pass; required for Native.
+	Contract string
+}
+
+// TierOf is the entry's tier, Auto when unset.
+func (e *Entry) TierOf() Tier {
+	if e.Tier == "" {
+		return Auto
+	}
+	return e.Tier
+}
+
+// Invoke runs an entry the way every binder must: the capabilities in Needs first (the first
+// refusal is the error), then the handler. Binders convert values around it and nothing else.
+func Invoke(c Ctx, e *Entry, a Args) (any, error) {
+	for _, cap := range e.Needs {
+		if err := c.Check(cap); err != nil {
+			return nil, err
+		}
+	}
+	return e.Handler(c, a)
+}
+
+// Binder is the ONLY engine-specific code: it attaches entries to one scripting engine. Adding an
+// engine means writing a Binder and calling BindAll. A Binder binds the Auto and Shaped entries it
+// is given (Handler != nil and tier Auto/Shaped); for Adapter entries it looks up its own adapter
+// and reports ErrNoAdapter when it has none.
+type Binder interface {
+	// Name is the engine ("js", "lua").
+	Name() string
+	// Bind attaches one entry: a sync function, an async one (Kind Async: a promise in JS,
+	// a plain return or a callback in Lua), applying the engine's conventions (error convention,
+	// nil/undefined mapping, options bag, callbacks).
+	Bind(e *Entry) error
+}
+
+// ErrNoAdapter is a Binder's answer for an Adapter entry it has no adapter for.
+var ErrNoAdapter = errors.New("abi: no adapter for this engine")
+
+// BindAll attaches every callable entry with b. It returns the paths a binder could not take.
+func BindAll(b Binder) (unbound []string) {
+	for _, e := range Table() {
+		if e.TierOf() == Native || e.Handler == nil {
+			continue
+		}
+		if err := b.Bind(e); err != nil {
+			unbound = append(unbound, e.Path)
+		}
+	}
+	return unbound
+}
+
+var table []*Entry
+
+// Register adds entries to the table; it panics on a duplicate path (called from init).
+func Register(es ...*Entry) {
+	for _, e := range es {
+		if e.Path == "" || (e.Handler == nil && e.Tier != Native) {
+			panic("abi: an entry needs a path and a handler (a Native entry needs only a path)")
+		}
+		if e.Tier == Native && (e.Why == "" || e.Contract == "") {
+			panic("abi: a Native entry needs a reason and a contract: " + e.Path)
+		}
+		for _, o := range table {
+			if o.Path == e.Path {
+				panic("abi: duplicate entry " + e.Path)
+			}
+		}
+		table = append(table, e)
+	}
+}
+
+// Table is every entry, sorted by path.
+func Table() []*Entry {
+	out := append([]*Entry(nil), table...)
+	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
+	return out
+}
+
+// Lookup returns the entry at path.
+func Lookup(path string) (*Entry, bool) {
+	for _, e := range table {
+		if e.Path == path {
+			return e, true
+		}
+	}
+	return nil, false
+}
+
+// ParamNames are the parameter names as the golden file writes them.
+func (e *Entry) ParamNames() []string {
+	out := make([]string, len(e.Params))
+	for i, p := range e.Params {
+		out[i] = p.Name
+	}
+	return out
+}
+
+// Shape is the golden-file line of the entry: "sync widgets.set(world, id, on)".
+func (e *Entry) Shape() string {
+	return fmt.Sprintf("%s %s(%s)", e.Kind, e.Path, strings.Join(e.ParamNames(), ", "))
+}
+
+// WrapPermission is an error that wraps ErrPermission with a reason.
+func WrapPermission(format string, a ...any) error {
+	return fmt.Errorf("%w: %s", ErrPermission, fmt.Sprintf(format, a...))
+}

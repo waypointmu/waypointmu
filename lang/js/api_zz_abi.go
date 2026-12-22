@@ -1,0 +1,163 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package js
+
+// api_zz_abi.go is the JS binder of the language-neutral table (package abi): the ONLY JS-specific
+// code for table entries. abi.BindAll calls Bind for each entry; Bind appends an APIEntry (so the
+// prelude, the API-shape golden and the docs see it as before) and a sync or async function that
+// converts the JSON arguments to plain values ({"$cb":n} becomes an abi.Func run in the realm's
+// scope), runs abi.Invoke and returns the value (an error is a thrown error or a rejected
+// promise). An entry with only scalar parameters also gets a fast-path function (no JSON text).
+// The file name sorts after api.go, whose init creates syncFns, asyncFns and fastFns.
+
+import (
+	"encoding/json"
+	"fmt"
+
+	"github.com/waypointmu/waypointmu/abi"
+	"github.com/waypointmu/waypointmu/perm"
+)
+
+type jsCtx struct{ r *Realm }
+
+func (c jsCtx) Check(capability string) error { return c.r.check(perm.Capability(capability)) }
+func (c jsCtx) World() string                 { return c.r.rt.world }
+func (c jsCtx) ClientLevel() bool             { return c.r.clientLevel() }
+func (c jsCtx) ScriptsOff(world string) bool {
+	pm := c.r.rt.rs.o.Perm
+	return pm != nil && pm.ScriptsOff(world)
+}
+func (c jsCtx) Front() string { return c.r.rt.rs.o.Front }
+func (c jsCtx) Version() string {
+	if o := c.r.rt.rs.o; o.Cache != nil && o.Cache.Version != "" {
+		return o.Cache.Version
+	}
+	if v := moduleVersion("github.com/waypointmu/waypointmu"); v != "unknown" && v != "" && v != "(devel)" {
+		return v
+	}
+	return ""
+}
+func (c jsCtx) Live() bool             { return true }
+func (c jsCtx) Language() string       { return "js" }
+func (c jsCtx) Log(level, text string) { c.r.rt.rs.logf(level, c.r.id, "%s", text) }
+func (c jsCtx) ExecAllowed(path string) bool {
+	l, err := c.r.execGate()
+	return err == nil && l.Allowed(path)
+}
+func (c jsCtx) Hosts() abi.Hosts {
+	h := abi.Hosts{Widgets: c.r.rt.rs.o.Widgets, Display: c.r.rt.rs.o.Display}
+	if wh := c.r.rt.rs.o.Worlds; wh != nil {
+		h.Worlds = wh.Worlds
+	}
+	h.GPlus, h.Control = c.r.rt.rs.o.GPlus, c.r.rt.rs.o.Control
+	return h
+}
+
+type jsFunc struct {
+	r    *Realm
+	name string
+	cb   int
+}
+
+func (f jsFunc) Call(args ...any) (any, error) {
+	out, err := f.r.fire(callHandler, f.name, f.cb, args...)
+	if err != nil || out == "" {
+		return nil, err
+	}
+	var v any
+	if json.Unmarshal([]byte(out), &v) != nil {
+		return out, nil
+	}
+	return v, nil
+}
+
+// plainArg turns a JSON argument into a plain value; {"$cb": n} becomes an abi.Func.
+func (r *Realm) plainArg(name string, raw json.RawMessage) any {
+	var v any
+	if json.Unmarshal(raw, &v) != nil {
+		return nil
+	}
+	var fix func(v any) any
+	fix = func(v any) any {
+		switch x := v.(type) {
+		case map[string]any:
+			if n, ok := x["$cb"].(float64); ok && len(x) == 1 && n >= 1 {
+				return jsFunc{r: r, name: name, cb: int(n)}
+			}
+			for k, e := range x {
+				x[k] = fix(e)
+			}
+		case []any:
+			for i, e := range x {
+				x[i] = fix(e)
+			}
+		}
+		return v
+	}
+	return fix(v)
+}
+
+func runEntry(r *Realm, e *abi.Entry, a args) (any, error) {
+	pa := make(abi.Args, len(a))
+	for i, raw := range a {
+		pa[i] = r.plainArg(e.Path, raw)
+	}
+	return abi.Invoke(jsCtx{r}, e, pa)
+}
+
+// jsAdapters are the hand-written adapters of abi.Adapter entries, by path (none yet).
+var jsAdapters = map[string]func(e *abi.Entry) error{}
+
+type jsBinder struct{}
+
+func (jsBinder) Name() string { return "js" }
+
+func (jsBinder) Bind(e *abi.Entry) error {
+	if e.TierOf() == abi.Adapter {
+		ad, ok := jsAdapters[e.Path]
+		if !ok {
+			return abi.ErrNoAdapter
+		}
+		return ad(e)
+	}
+	kind := Sync
+	if e.Kind == abi.Async {
+		kind = Async
+	}
+	API = append(API, APIEntry{e.Path, kind, e.ParamNames()})
+	if kind == Async {
+		asyncFns[e.Path] = func(r *Realm, a args, done func(any, error)) { done(runEntry(r, e, a)) }
+		return nil
+	}
+	syncFns[e.Path] = func(r *Realm, a args) (any, error) { return runEntry(r, e, a) }
+	scalar := e.Result == "" || e.Result == "string" || e.Result == "number" || e.Result == "boolean" // a map or list result must cross as JSON (key order)
+	for _, p := range e.Params {
+		if p.Type != "string" && p.Type != "number" && p.Type != "boolean" {
+			scalar = false
+		}
+	}
+	if scalar {
+		fastFns[e.Path] = func(r *Realm, a []any) (any, error) {
+			pa := make(abi.Args, len(a))
+			for i, v := range a {
+				switch x := v.(type) {
+				case int:
+					v = float64(x)
+				case int64:
+					v = float64(x)
+				case string:
+					v = validJSString(x)
+				}
+				pa[i] = v
+			}
+			return abi.Invoke(jsCtx{r}, e, pa)
+		}
+	}
+	return nil
+}
+
+func init() {
+	if un := abi.BindAll(jsBinder{}); len(un) > 0 {
+		panic(fmt.Sprintf("js: table entries without an adapter: %v", un))
+	}
+}

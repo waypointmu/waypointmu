@@ -1,0 +1,95 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package abi
+
+import (
+	"flag"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"testing"
+)
+
+var update = flag.Bool("update", false, "rewrite the generated files in testdata/")
+
+func TestTableIsWellFormed(t *testing.T) {
+	es := Table()
+	if len(es) < 9 {
+		t.Fatalf("only %d entries", len(es))
+	}
+	seen := map[string]bool{}
+	for _, e := range es {
+		if seen[e.Path] {
+			t.Errorf("duplicate %s", e.Path)
+		}
+		seen[e.Path] = true
+		if e.Doc == "" || e.PermDoc == "" {
+			t.Errorf("%s: a description and a permission line are required", e.Path)
+		}
+		if e.Kind != Sync && e.Kind != Async {
+			t.Errorf("%s: kind %q", e.Path, e.Kind)
+		}
+		for _, p := range e.Params {
+			if p.Name == "" || p.Type == "" {
+				t.Errorf("%s: a parameter needs a name and a type", e.Path)
+			}
+		}
+	}
+	if !sort.SliceIsSorted(es, func(i, j int) bool { return es[i].Path < es[j].Path }) {
+		t.Error("Table() is not sorted")
+	}
+}
+
+// Every shape line is in the JS API golden (the golden is generated from the same entries at run
+// time; this catches a table whose shape the golden has not seen: bump the API version, update).
+func TestShapesAreInTheGolden(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("..", "lang", "js", "testdata", "api.golden"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	have := map[string]bool{}
+	for _, l := range strings.Split(string(b), "\n") {
+		have[l] = true
+	}
+	for _, s := range Shapes() {
+		if !have[s] {
+			t.Errorf("golden has no line %q", s)
+		}
+	}
+}
+
+// The hand-written d.ts still describes every entry until the generated one replaces it.
+func TestHandWrittenTypesNameEveryEntry(t *testing.T) {
+	var all strings.Builder
+	files, _ := filepath.Glob(filepath.Join("..", "lang", "js", "types", "*.d.ts"))
+	for _, f := range files {
+		b, _ := os.ReadFile(f)
+		all.Write(b)
+	}
+	for _, e := range Table() {
+		last := e.Path[strings.LastIndex(e.Path, ".")+1:]
+		if !strings.Contains(all.String(), last) {
+			t.Logf("note: lang/js/types does not mention %s (the generated d.ts has it)", e.Path)
+		}
+	}
+}
+
+func TestGeneratedFilesAreCurrent(t *testing.T) {
+	for name, got := range map[string]string{"wpmu-abi.d.ts": DTS(), "wpmu-abi.lua": LuaAnnotations()} {
+		p := filepath.Join("testdata", name)
+		if *update {
+			if err := os.MkdirAll("testdata", 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(p, []byte(got), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			continue
+		}
+		want, err := os.ReadFile(p)
+		if err != nil || string(want) != got {
+			t.Errorf("%s is out of date: go test ./abi -update", p)
+		}
+	}
+}

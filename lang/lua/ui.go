@@ -73,8 +73,11 @@ func (r *Runtime) uiTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 	t.RawSetString("mainSize", L.NewFunction(func(L *glua.LState) int {
 		return r.luaWindowSize(L, so, "", true) // windowsize.go
 	}))
-	t.RawSetString("panels", L.NewFunction(r.luaPanels))     // hints.go
-	t.RawSetString("menu", r.menuTable(L, so))               // menu.go
+	t.RawSetString("panels", L.NewFunction(r.luaPanels)) // hints.go
+	t.RawSetString("menu", r.menuTable(L, so))           // menu.go
+	slot, bar := r.slotTables(L, so)                     // slot.go
+	t.RawSetString("slot", slot)
+	t.RawSetString("bar", bar)
 	t.RawSetString("arrangement", r.arrangementTable(L, so)) // arrangement.go
 	t.RawSetString("el", r.elTable(L, so))                   // uiel.go: the native window model
 	t.RawSetString("_raw", r.rawTable(L, so))                // uiraw.go: the primitives under cairn

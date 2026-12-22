@@ -2,11 +2,19 @@ package lua
 
 import (
 	"errors"
+	"github.com/waypointmu/waypointmu/abi"
 	"github.com/waypointmu/waypointmu/core"
+	"github.com/waypointmu/waypointmu/display"
 	"github.com/waypointmu/waypointmu/gmcp"
 	"time"
 
 	"github.com/waypointmu/waypointmu/swp/proto"
+)
+
+// WidgetInfo and WidgetsHost are the widget set behind wpmu.widgets (abi/widgets.go).
+type (
+	WidgetInfo  = abi.WidgetInfo
+	WidgetsHost = abi.WidgetsHost
 )
 
 // LogLevel classifies a message passed to Host.Log.
@@ -149,6 +157,13 @@ type Options struct {
 	Front string
 	// GNext is the GNext binding behind the gnext object (gnext.go); nil = its calls fail.
 	GNext *GNextBinding
+	// OnSlots is called when the slots of a world changed (wpmu.ui.slot, wpmu.ui.bar), at most
+	// about ten times a second; the host then reads Runtime.Slots(world). Nil: nobody listens.
+	OnSlots func(world string)
+	// Widgets is the client's widget set behind wpmu.widgets. Nil: "widgets are not available".
+	Widgets WidgetsHost
+	// Display gives the head's display capabilities for a world (wpmu.display, wpmu.supports). Nil: none known.
+	Display func(world string) display.Caps
 }
 
 func (o Options) withDefaults() Options {
