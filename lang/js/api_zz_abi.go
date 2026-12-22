@@ -11,8 +11,12 @@ package js
 // The file name sorts after api.go, whose init creates syncFns, asyncFns and fastFns.
 
 import (
+	"time"
+
 	"encoding/json"
 	"fmt"
+	"github.com/waypointmu/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui/wm"
 
 	"github.com/waypointmu/waypointmu/abi"
 	"github.com/waypointmu/waypointmu/perm"
@@ -37,9 +41,21 @@ func (c jsCtx) Version() string {
 	}
 	return ""
 }
-func (c jsCtx) Live() bool             { return true }
-func (c jsCtx) Language() string       { return "js" }
-func (c jsCtx) Log(level, text string) { c.r.rt.rs.logf(level, c.r.id, "%s", text) }
+func (c jsCtx) GamePackage() bool { k := c.r.owner.Kind; return k == perm.WorldPkg || k == perm.Game }
+func (c jsCtx) Official() bool    { return c.r.owner.Official }
+func (c jsCtx) UIOwner() ui.Owner { return c.r.uiOwner() }
+func (c jsCtx) WMFor(world string) *wm.WM {
+	o := c.r.rt.rs.o
+	if o.WM == nil || (world != c.r.rt.world && o.WorldOpen != nil && !o.WorldOpen(world)) {
+		return nil
+	}
+	return o.WM(world)
+}
+func (c jsCtx) ArrangementChanged(world string) { c.r.rt.rs.ArrangementChanged(world) }
+func (c jsCtx) Now() time.Time                  { return c.r.rt.rs.o.Loop.Clock().Now() }
+func (c jsCtx) Live() bool                      { return true }
+func (c jsCtx) Language() string                { return "js" }
+func (c jsCtx) Log(level, text string)          { c.r.rt.rs.logf(level, c.r.id, "%s", text) }
 func (c jsCtx) ExecAllowed(path string) bool {
 	l, err := c.r.execGate()
 	return err == nil && l.Allowed(path)
@@ -50,6 +66,8 @@ func (c jsCtx) Hosts() abi.Hosts {
 		h.Worlds = wh.Worlds
 	}
 	h.GPlus, h.Control = c.r.rt.rs.o.GPlus, c.r.rt.rs.o.Control
+	o := c.r.rt.rs.o
+	h.Focus, h.ClipboardSet, h.ClipboardGet, h.ArrangementPath = o.Focus, o.Clipboard, o.ClipboardRead, o.ArrangementPath
 	h.Input, h.Settings = c.r.rt.rs.o.Input, c.r.rt.rs.o.Settings
 	return h
 }

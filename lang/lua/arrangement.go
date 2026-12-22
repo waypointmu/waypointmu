@@ -15,10 +15,8 @@ package lua
 // A change raises the event arrangement.changed {world} in the script's runtime.
 
 import (
-	"encoding/json"
 	"sync"
 
-	"github.com/waypointmu/gmcpkg"
 	glua "github.com/waypointmu/gopher-lua"
 	"github.com/waypointmu/waypointmu/ui/wm"
 )
@@ -42,80 +40,6 @@ func (r *Runtime) SetGPlus(fn func(world string) any) { gplusFns.Store(r, fn) }
 // SetControl gives the runtime's scripts wpmu.world.control(): who controls the world's session,
 // {controller = label, mine = boolean} (head/control.Info; the same as JS wpmu.world.control).
 func (r *Runtime) SetControl(fn func(world string) any) { controlFns.Store(r, fn) }
-
-func (r *Runtime) arrangementTable(L *glua.LState, so *scriptEnv) *glua.LTable {
-	t := L.CreateTable(0, 2)
-	fail := func(L *glua.LState, err error) int {
-		L.Push(glua.LNil)
-		L.Push(glua.LString(err.Error()))
-		return 2
-	}
-	perm := gmcpkg.EnginePermission("ui:arrangement")
-	with := func(fn func(L *glua.LState, h ArrangementHost, m *wm.WM, head, world string) int) *glua.LFunction {
-		return L.NewFunction(func(L *glua.LState) int {
-			if !r.may(so, perm) {
-				return fail(L, r.refusal(so, perm))
-			}
-			v, ok := arrangementHosts.Load(r)
-			if !ok || r.cur.world == "" {
-				L.Push(glua.LNil)
-				L.Push(glua.LString("arrangements are not available in this client"))
-				return 2
-			}
-			h := v.(ArrangementHost)
-			var m *wm.WM
-			head := ""
-			if h.WM != nil {
-				if m = h.WM(r.cur.world); m != nil {
-					if hs := m.Heads(); len(hs) > 0 {
-						head = hs[0].ID
-					}
-				}
-			}
-			return fn(L, h, m, head, r.cur.world)
-		})
-	}
-	t.RawSetString("get", with(func(L *glua.LState, h ArrangementHost, m *wm.WM, head, world string) int {
-		b, err := wm.ReadArrangement(m, h.Path(world), head, h.Front)
-		var doc any
-		if err == nil {
-			err = json.Unmarshal(b, &doc)
-		}
-		if err != nil {
-			return fail(L, err)
-		}
-		L.Push(toLua(L, doc))
-		return 1
-	}))
-	t.RawSetString("capabilities", with(func(L *glua.LState, h ArrangementHost, m *wm.WM, head, world string) int {
-		doc := map[string]any{"inputBarModes": wm.CapsOf(h.Front).InputBarModes}
-		L.Push(toLua(L, doc))
-		return 1
-	}))
-	t.RawSetString("set", with(func(L *glua.LState, h ArrangementHost, m *wm.WM, head, world string) int {
-		tb := L.CheckTable(1)
-		raw := []byte("{}")
-		if k, _ := tb.Next(glua.LNil); k != glua.LNil {
-			v, err := fromLua(tb)
-			if err == nil {
-				raw, err = json.Marshal(v)
-			}
-			if err != nil {
-				return fail(L, err)
-			}
-		}
-		if err := wm.SetArrangement(m, h.Path(world), world, head, h.Front, raw, r.clock.Now()); err != nil {
-			return fail(L, err)
-		}
-		if h.Changed != nil {
-			h.Changed(world)
-		}
-		r.FireEventFor(world, "arrangement.changed", map[string]any{"world": world}, true)
-		L.Push(glua.LTrue)
-		return 1
-	}))
-	return t
-}
 
 // worldTable is wpmu.world: still the function that names the current world (it is called through
 // __call), with gplus beside it.

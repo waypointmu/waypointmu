@@ -15,6 +15,11 @@ import (
 // Hosts are the client services entries use; a nil member means "not available in this client".
 type Hosts struct {
 	Widgets WidgetsHost
+	// Focus moves the panel focus (the client's /winnav); ClipboardSet and ClipboardGet reach the system clipboard; ArrangementPath is the file that keeps a world's arrangement. nil: not available.
+	Focus           func(world, op, arg string) (any, error)
+	ClipboardSet    func(world, text string) error
+	ClipboardGet    func(world string) (string, error)
+	ArrangementPath func(world string) string
 	// Input is the front end's input line, Settings the world settings; nil: not available.
 	Input    head.InputLine
 	Settings world.ScriptSettings
@@ -32,6 +37,11 @@ const MaxWorldName = 256
 // ResolveWorld is the world a call acts on: the caller's own, or, for a client-level extension,
 // the one it names (which also needs ui:worlds). what prefixes the messages ("widgets").
 func ResolveWorld(c Ctx, named, what string) (string, error) {
+	return ResolveWorldHint(c, named, what, "")
+}
+
+// ResolveWorldHint is ResolveWorld with a hint added to the "names the world" message.
+func ResolveWorldHint(c Ctx, named, what, hint string) (string, error) {
 	world := c.World()
 	if named != "" && named != world {
 		if !c.ClientLevel() {
@@ -42,7 +52,7 @@ func ResolveWorld(c Ctx, named, what string) (string, error) {
 		}
 		world = named
 	} else if c.ClientLevel() {
-		return "", errors.New(what + ": a client-level extension names the world")
+		return "", errors.New(what + ": a client-level extension names the world" + hint)
 	}
 	if world == "" || len(world) > MaxWorldName || strings.ContainsFunc(world, unicode.IsControl) {
 		return "", errors.New(what + ": a world name expected")

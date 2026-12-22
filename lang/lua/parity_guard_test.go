@@ -41,7 +41,6 @@ var parityAllow = map[string]string{
 	"sessions.capture":         "not applicable: client-level extensions only (Lua is one state per world and has no client-level script)",
 	"sessions.reconnect":       "not applicable: client-level extensions only (Lua is one state per world and has no client-level script)",
 	"sessions.send":            "not applicable: client-level extensions only (Lua is one state per world and has no client-level script)",
-	"ui.arrangement.legacy":    "not applicable: client-level extensions only (Lua is one state per world and has no client-level script)",
 	"exec.allow":               "not applicable: client-level extensions only (Lua is one state per world and has no client-level script)",
 	"exec.allowed":             "not applicable: client-level extensions only (Lua is one state per world and has no client-level script)",
 	"exec.remove":              "not applicable: client-level extensions only (Lua is one state per world and has no client-level script)",

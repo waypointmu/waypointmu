@@ -3,6 +3,12 @@
 // replaced by this output (plans/abi-core-migration-20261222.md).
 
 declare namespace wpmu {
+  /** Returns the system clipboard's text (player scripts and extensions only). The head's reader is Options.ClipboardRead (JS) or SetClipboardRead (Lua); nil means "not available in this client". Lua: returns nil and a message when refused.
+   *  Permission: denied to world/game packages; the head asks the player for perm clipboard:read. */
+  function clipboard_get(): string; // clipboard.get
+  /** Writes text to the system clipboard (player scripts and extensions only; api_ui.go).
+   *  Permission: denied to world/game packages. */
+  function clipboard_set(text: string): boolean; // clipboard.set
   /** Promise of the base64 SHA-1, SHA-256, SHA-384 or SHA-512 digest of base64 input (up to 16 MiB); backs crypto.subtle.digest (api_stdnames.go).
    *  Permission: none. */
   function crypto_digest(algo: string, data: string): Promise<string>; // crypto.digest
@@ -84,6 +90,30 @@ declare namespace wpmu {
   /** Asks how well the display supports a named feature (full, degraded, none).
    *  Permission: none. */
   function supports(name: string): string; // supports
+  /** What this front end can do with an arrangement: {inputBarModes}, the input bar modes it supports.
+   *  Permission: ui:arrangement. */
+  function ui_arrangement_capabilities(): Record<string, unknown>; // ui.arrangement.capabilities
+  /** The world's current arrangement of panels and widgets (snap regions, placement, sizes, tabs, floating boxes, folds) for this client, as a JSON-able object; {} when never arranged. Options {world}: a world package acts on its own world only; an official client-level extension must name the world and also needs ui:worlds.
+   *  Permission: ui:arrangement (client-level: also ui:worlds). */
+  function ui_arrangement_get(opts?: Record<string, unknown>): Record<string, unknown>; // ui.arrangement.get
+  /** Arrangements that builds before API 41 left under other names in the world's file, as {name: {front: arrangement}}. Read-only, for a one-time import. Official client-level extensions only. Options {world}.
+   *  Permission: ui:arrangement and ui:worlds. */
+  function ui_arrangement_legacy(opts?: Record<string, unknown>): Record<string, unknown>; // ui.arrangement.legacy
+  /** Replaces the world's arrangement with an object as get returns it (up to 1 MiB): open windows and widgets move at once, and windows opened later and the next session find it. {} is the empty arrangement. Options {world}. Raises arrangement.changed {world}.
+   *  Permission: ui:arrangement (client-level: also ui:worlds). */
+  function ui_arrangement_set(a: Record<string, unknown>, opts?: Record<string, unknown>): void; // ui.arrangement.set
+  /** Runs a panel focus operation (the client's /winnav).
+   *  Permission: none. */
+  function ui_focus(op: string, arg?: string): unknown; // ui.focus
+  /** Returns the main window's size in character cells, or null when no display is attached.
+   *  Permission: none. */
+  function ui_mainSize(): Record<string, unknown>; // ui.mainSize
+  /** Returns {x, y, inside} in cells for the last pointer position a head reported (wm.SetPointer(head, x, y, inside), ui/wm/pointer.go); null before any head has reported. Fractions allowed. A head reports on every move, and with inside false when the pointer leaves its surface.
+   *  Permission: none (any window of the caller). */
+  function ui_pointer(): Record<string, unknown>; // ui.pointer
+  /** Returns a window's size in character cells, or null when there is no such window the caller may see or no display is attached.
+   *  Permission: none. */
+  function ui_windowSize(name: string): Record<string, unknown>; // ui.windowSize
   /** Lists the player's widgets in a world: [{id, name, package, builtIn, installed, on, onAll, rules}], rules being one plain sentence on when the widget is suggested. Options {world}: a world package acts on its own world only; a client-level extension names the world and also needs ui:worlds. Includes first-party widgets whose package is not installed (installed: false).
    *  Permission: ui:widgets (client-level: also ui:worlds). */
   function widgets_list(opts?: Record<string, unknown>): unknown[]; // widgets.list

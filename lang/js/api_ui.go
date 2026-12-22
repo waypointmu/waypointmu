@@ -22,13 +22,7 @@ import (
 // The window manager primitives under the public UI API (docs/design/13-ui-api.md). They are
 // internal (ui._raw.*): cairn builds wpmu.ui's classes on them.
 var uiAPI = []APIEntry{
-	{"ui.focus", Sync, []string{"op", "arg"}},
 	{"ui.imageInfo", Async, []string{"path"}},
-	{"clipboard.set", Sync, []string{"text"}},
-	{"clipboard.get", Sync, nil},
-	{"ui.pointer", Sync, nil},
-	{"ui.windowSize", Sync, []string{"name"}},
-	{"ui.mainSize", Sync, nil},
 	{"ui._raw.catalogue", Sync, nil},
 	{"ui._raw.wm.info", Sync, nil},
 	{"ui._raw.wm.window", Sync, []string{"spec", "root"}},
@@ -95,57 +89,6 @@ func init() {
 			}
 			return nil, err
 		},
-		"clipboard.set": func(r *Realm, a args) (any, error) {
-			// wpmu.clipboard.set(text): the player's own scripts and extensions; a game's package
-			// needs the player's consent, which it does not have here
-			if r.owner.Kind == perm.WorldPkg || r.owner.Kind == perm.Game {
-				return nil, fmt.Errorf("%w: a game's package may not write to the clipboard without your consent", errPermission)
-			}
-			f := r.rt.rs.o.Clipboard
-			if f == nil {
-				return nil, errors.New("the clipboard is not available in this client")
-			}
-			return true, f(r.rt.world, a.str(0))
-		},
-		"clipboard.get": func(r *Realm, a args) (any, error) {
-			// wpmu.clipboard.get(): reading can leak what the player copied, so it is stricter than
-			// set: the player's own scripts and extensions only (perm.ClipboardRead), never a world
-			// or game package
-			if r.owner.Kind == perm.WorldPkg || r.owner.Kind == perm.Game {
-				return nil, fmt.Errorf("%w: a game's package may not read the clipboard", errPermission)
-			}
-			f := r.rt.rs.o.ClipboardRead
-			if f == nil {
-				return nil, errors.New("the clipboard is not available in this client")
-			}
-			return f(r.rt.world)
-		},
-		"ui.pointer": func(r *Realm, a args) (any, error) {
-			// wpmu.ui.pointer(): {x, y, inside} in cells for the last pointer a head reported
-			// (wm.SetPointer), or null before any head has
-			p := wm.Pointer()
-			if p == nil {
-				return nil, nil
-			}
-			return map[string]any{"x": p.X, "y": p.Y, "inside": p.Inside}, nil
-		},
-		"ui.windowSize": func(r *Realm, a args) (any, error) {
-			// wpmu.ui.windowSize(name): {w, h} in cells for a window the script may see, on the size head
-			// (wm.SizeHead); null when there is no such window or no head
-			return jsCellSize(r, func(m *wm.WM) (wm.CellSize, bool) { return m.WindowSize(r.uiOwner(), a.str(0)) })
-		},
-		"ui.mainSize": func(r *Realm, a args) (any, error) {
-			// wpmu.ui.mainSize(): the main window (the console) as windowSize reports it
-			return jsCellSize(r, func(m *wm.WM) (wm.CellSize, bool) { return m.MainSize(r.uiOwner()) })
-		},
-		"ui.focus": func(r *Realm, a args) (any, error) {
-			// wpmu.ui.focus(op, arg): the client's /winnav (docs/design/13-ui-api.md, "Panel focus")
-			f := r.rt.rs.o.Focus
-			if f == nil {
-				return nil, errors.New("panel focus is not available in this client")
-			}
-			return f(r.rt.world, a.str(0), a.str(1))
-		},
 	}
 	for k, v := range fns {
 		syncFns[k] = v
@@ -181,19 +124,6 @@ func init() {
 			done(map[string]any{"format": i.Format, "width": i.Width, "height": i.Height, "frames": i.Frames}, nil)
 		})
 	}
-}
-
-// jsCellSize is a window size as {w, h}, or null when there is no window manager or no such window.
-func jsCellSize(r *Realm, size func(*wm.WM) (wm.CellSize, bool)) (any, error) {
-	m := r.wm()
-	if m == nil {
-		return nil, nil
-	}
-	s, ok := size(m)
-	if !ok {
-		return nil, nil
-	}
-	return map[string]any{"w": s.W, "h": s.H}, nil
 }
 
 func (r *Realm) needWM() (*wm.WM, error) {
