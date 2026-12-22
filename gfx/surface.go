@@ -145,7 +145,12 @@ type Surface struct {
 
 	sent    bool
 	lastSum [sha256.Size]byte
+	last    []byte // the frame of the latest present, for a head that binds the surface later
 }
+
+// Last is the frame of the latest present (nil before the first), for a head that starts showing
+// the surface after it was presented. The caller must not change it.
+func (s *Surface) Last() []byte { return s.last }
 
 // ID is the surface's id in its store.
 func (s *Surface) ID() SurfaceID { return s.id }
@@ -543,6 +548,7 @@ func (s *Surface) Present() error {
 		return err
 	}
 	sum := sha256.Sum256(s.frame)
+	s.last = s.frame
 	if !s.sent || sum != s.lastSum {
 		if s.store.sink != nil {
 			s.store.sink.Present(s.own.world, s.own.name, s.id, s.frame)

@@ -31,7 +31,9 @@ func (e *Engine) slotsChanged(world string) {
 		return
 	}
 	win := e.attWin(world)
-	e.emitEvent(win, "slots:"+win, "slots", SlotsView{Session: win, Slots: e.worldSlots(world)})
+	entries := e.worldSlots(world)
+	e.emitEvent(win, "slots:"+win, "slots", SlotsView{Session: win, Slots: entries})
+	e.canvasFrames(world, entries) // surfaces.go: a canvas bound after its package presented
 }
 
 // worldSlots are the entries of world's slots: the JavaScript packages' and the Lua scripts'
@@ -80,7 +82,7 @@ func jsSlotNode(n *slotspec.Node) *js.SlotNode {
 
 // jsSlotEntry is a Lua script's entry in the shape the front end reads.
 func jsSlotEntry(v slotspec.Entry) js.SlotEntry {
-	o := js.SlotEntry{Package: v.Package, World: v.World, Slot: v.Slot, ID: v.ID, Title: v.Title, Order: v.Order,
+	o := js.SlotEntry{Package: v.Package, World: v.World, Slot: v.Slot, Target: "shell:" + v.Slot, ID: v.ID, Title: v.Title, Order: v.Order,
 		Layout: jsSlotNode(v.Layout), Bindings: v.Bindings}
 	for _, it := range v.Items {
 		o.Items = append(o.Items, js.SlotItem{ID: it.ID, Label: it.Label, Hint: it.Hint, Icon: it.Icon, Primary: it.Primary, Disabled: it.Disabled})

@@ -290,7 +290,7 @@ func Parse(pkg, world, slot, id string, raw json.RawMessage, prev *Parsed) (*Par
 		OnEvent  json.RawMessage   `json:"onEvent"`
 	}
 	if json.Unmarshal(raw, &in) != nil {
-		return nil, errors.New("slot.set: {title?, order?, items: [...]} or {layout, bindings?, onEvent?} expected")
+		return nil, errors.New("slot.set: {title?, order?, items: [...]} or {layout, bindings?, onEvent?} or {canvas} expected")
 	}
 	// bindings only: update the entry as it is
 	if in.Layout == nil && in.Items == nil && len(in.Bindings) > 0 && prev != nil && prev.View.Layout != nil {
@@ -303,7 +303,7 @@ func Parse(pkg, world, slot, id string, raw json.RawMessage, prev *Parsed) (*Par
 		return &nv, nil
 	}
 	if (in.Layout == nil) == (in.Items == nil) {
-		return nil, errors.New("slot.set: give items (buttons) or a layout, not both and not neither")
+		return nil, errors.New("slot.set: give items (buttons), a layout or a canvas: exactly one")
 	}
 	title := cleanBarText(in.Title)
 	if utf8.RuneCountInString(title) > maxBarTitle {

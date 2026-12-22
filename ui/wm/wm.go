@@ -111,6 +111,9 @@ type WindowSpec struct {
 	HideOnClose bool      `json:"hideOnClose,omitempty"` // closable: "hide"
 	Attention   string    `json:"attention,omitempty"`   // "activity": new content flags it while unfocused
 	Hints       []string  `json:"hints,omitempty"`       // key hints for the hint bar while focused
+	// Regions are extra named areas of the window's content a package may attach items to
+	// (wpmu.ui.target "window:<key>#<region>"); content, top, bottom, left and right always exist.
+	Regions []string `json:"regions,omitempty"`
 }
 
 // Window is one window.
@@ -438,6 +441,9 @@ func (w *WM) OpenWindow(owner ui.Owner, spec WindowSpec, root *ui.Node) (*Window
 	}
 	if spec.ID == ConsoleID {
 		return nil, errors.New("wm: \"console\" is reserved")
+	}
+	if IsTextName(spec.ID) { // textport, main: names of the text area (address.go)
+		return nil, ErrReservedName
 	}
 	if old, ok := w.windows[spec.ID]; ok {
 		if old.Owner != owner {

@@ -176,6 +176,8 @@ type Engine struct {
 	console      *ring  // output with no world
 	caps         display.Caps
 	uw           *widgetset.Set            // the player's widget definitions and switches (userwidgets.go)
+	scrItems     *screenItems              // the on-screen items switches (screenitems.go)
+	surfSent     map[string][32]byte       // the last canvas frame sent per window, package and surface (surfaces.go)
 	sc           *scripts                  // Lua, JS, the trigger registry, trees and window managers (scripts.go)
 	inputs       map[string]*guiInput      // each world's input box as the window reported it (scriptinput.go)
 	worldRecs    WorldRecords              // the saved worlds (worlds.go)

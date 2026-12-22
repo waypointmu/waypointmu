@@ -121,10 +121,14 @@ var parityAllow = map[string]string{
 	"commands.add":      "pending Lua port: not yet ported (no Lua host hook; see docs plan lua-js-parity)",
 	"head.on":           "pending Lua port: not yet ported (no Lua host hook; see docs plan lua-js-parity)",
 	"ui.notice":         "pending Lua port: not yet ported (no Lua host hook; see docs plan lua-js-parity)",
-	// pending Lua port: in-flight target/overlay API (worker tmp-target-engine), not merged yet
-	"ui.target":  "pending Lua port: in-flight target/overlay API (worker tmp-target-engine), not merged yet",
-	"ui.targets": "pending Lua port: in-flight target/overlay API (worker tmp-target-engine), not merged yet",
-	"ui.windows": "pending Lua port: in-flight target/overlay API (worker tmp-target-engine), not merged yet",
+	// pending Lua port: the target API is JS only for now (Lua has the shell slots)
+	"ui._raw.target.list": "pending Lua port: the target API (items on windows and regions, ui:overlay* permissions) is JS only for now; Lua has the shell slots",
+	"ui._raw.target.need": "pending Lua port: see ui._raw.target.list",
+	"ui._raw.target.put": "pending Lua port: see ui._raw.target.list",
+	"ui._raw.target.remove": "pending Lua port: see ui._raw.target.list",
+	"ui.target":  "pending Lua port: the target API is JS only for now (Lua has the shell slots)",
+	"ui.targets": "pending Lua port: the target API is JS only for now (Lua has the shell slots)",
+	"ui.windows": "pending Lua port: the target API is JS only for now (Lua has the shell slots)",
 }
 
 var camelRe = regexp.MustCompile(`([a-z0-9])([A-Z])`)

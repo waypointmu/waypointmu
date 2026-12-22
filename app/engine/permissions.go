@@ -31,6 +31,11 @@ type PermQuestion struct {
 	// EveryWorld offers "Allow in every world" (perm.AllowEveryWorld, 25 3.5 D4): a package the
 	// player installed that is active in more than one world.
 	EveryWorld bool `json:"everyWorld,omitempty"`
+	// Warning is the plain-words warning for a package that is not the client's own asking to
+	// affect something that is not its own (a shell slot, the text area, another namespace's
+	// window; perm.Warning); WarnLevel is 1 for a named target and 2 for the blank, any-target form.
+	Warning   string `json:"warning,omitempty"`
+	WarnLevel int    `json:"warnLevel,omitempty"`
 }
 
 type permAsks struct {
@@ -69,6 +74,9 @@ func (e *Engine) askPerm(q perm.Question, answer func(perm.Answer)) {
 	}
 	pq := PermQuestion{ID: pa.next, World: q.Principal.World, Subject: q.Principal.ID, Kind: kind, Signer: q.Principal.Hash, Cap: string(q.Cap), Why: q.Why,
 		Wording: perm.Wording(q.Cap), EveryWorld: q.Principal.Kind == perm.WorldPkg && !q.Principal.Pushed && e.activeWorlds(q.Principal.ID) > 1}
+	if lvl, w := perm.Warning(q.Principal, q.Cap); lvl != perm.WarnNone {
+		pq.Warning, pq.WarnLevel = w, int(lvl)
+	}
 	if q.Cap == perm.SessionCapture {
 		pq.Wording = captureWhy // it sends commands, quietly: say so (capture.go)
 	}

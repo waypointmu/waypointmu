@@ -92,15 +92,24 @@ func (e *Engine) adoptShared() {
 				return
 			}
 		}
-		e.pkgManager().AdoptShared(func(msg string, err error) {
+		// a library the state has but the library index does not is completed first
+		e.pkgManager().HealLibraries(func(msg string, err error) {
 			switch {
 			case err != nil:
 				e.pkgOutput("", "% "+err.Error())
 			case msg != "":
 				e.pkgOutput("", msg)
 			}
-			// a client-level extension (the object editor) runs client-wide from here
-			e.startClientWide()
+			e.pkgManager().AdoptShared(func(msg string, err error) {
+				switch {
+				case err != nil:
+					e.pkgOutput("", "% "+err.Error())
+				case msg != "":
+					e.pkgOutput("", msg)
+				}
+				// a client-level extension (the object editor) runs client-wide from here
+				e.startClientWide()
+			})
 		})
 	})
 }

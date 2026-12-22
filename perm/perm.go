@@ -87,7 +87,33 @@ const (
 	// itself: above and below the input line, the status bar, the top bar and the corners of the
 	// game area (wpmu.ui.slot). Includes everything ui:bar allows.
 	UISlot Capability = "ui:slot"
+	// UIOverlay lets a package attach items (inline, edge or over) to its own windows and to the
+	// windows of packages in its own namespace (wpmu.ui.target, docs/design 38). It never reaches
+	// the text area, the shell or another namespace's window.
+	UIOverlay Capability = "ui:overlay"
+	// UIOverlayCover lets a package draw items OVER the text area (`textport`). One target, so it
+	// takes no suffix. Never held by a package a game delivered.
+	UIOverlayCover Capability = "ui:overlay.cover"
+	// UIOverlayOther lets a package attach items to a window of a package in ANOTHER namespace.
+	// It names its target: ui:overlay.other:<window key>[#region]; the blank form means any such
+	// window and carries the hardest warning. Never held by a package a game delivered.
+	UIOverlayOther Capability = "ui:overlay.other"
 )
+
+// SlotCap is the permission for one shell slot: ui:slot:input.above. The blank ui:slot covers all.
+func SlotCap(slot string) Capability { return Capability("ui:slot:" + slot) }
+
+// BarCap is the permission for the row above the input line: ui:bar:input.above.
+func BarCap(slot string) Capability { return Capability("ui:bar:" + slot) }
+
+// OverlayOtherCap is the permission for one window of another namespace, with an optional region:
+// ui:overlay.other:waypointmu/waypoint-chat#messages.
+func OverlayOtherCap(window, region string) Capability {
+	if region != "" {
+		window += "#" + region
+	}
+	return Capability("ui:overlay.other:" + window)
+}
 
 func FSRead(path string) Capability  { return Capability("fs:read:" + path) }
 func FSWrite(path string) Capability { return Capability("fs:write:" + path) }
@@ -126,6 +152,13 @@ func Covers(granted, want Capability) bool {
 	}
 	g, w := string(granted), string(want)
 	switch {
+	case g == string(UISlot) && strings.HasPrefix(w, "ui:slot:"),
+		g == string(UIBar) && strings.HasPrefix(w, "ui:bar:"),
+		g == string(UIOverlayOther) && strings.HasPrefix(w, "ui:overlay.other:"):
+		return true // the blank form means any target of its kind
+	case strings.HasPrefix(g, "ui:overlay.other:") && strings.HasPrefix(w, "ui:overlay.other:"):
+		// a window covers its regions
+		return strings.HasPrefix(w, g+"#")
 	case strings.HasPrefix(g, "gmcp:") && strings.HasPrefix(w, "gmcp:") && g != string(GMCPSupports) && w != string(GMCPSupports):
 		return strings.HasPrefix(w, g+".")
 	case strings.HasPrefix(g, "fs:write:") && strings.HasPrefix(w, "fs:read:"):
@@ -543,6 +576,9 @@ func (m *Manager) Check(p Principal, c Capability) Decision {
 		}
 		return Deny
 	case WorldPkg:
+		if p.Pushed && neverPushed(c) {
+			return Deny // a game-delivered package never covers the text or another namespace's window
+		}
 		if c == Process {
 			return Deny // never granted to a world package (06)
 		}
@@ -588,7 +624,7 @@ func (m *Manager) Check(p Principal, c Capability) Decision {
 	if m.deniedNow(p, c) {
 		return Deny
 	}
-	if m.granted(p, c) {
+	if m.granted(p, c) || officialScreenExempt(p, c) {
 		return Allow
 	}
 	if p.Kind == Extension && c.Reach() == ReachClient {
@@ -663,6 +699,8 @@ func (m *Manager) grantable(p Principal, c Capability) error {
 		return fmt.Errorf("perm: %s is only for the client's own extensions", c)
 	case CrossWorld(c) && p.Kind == WorldPkg:
 		return fmt.Errorf("perm: %s is never granted to a world package: %w", c, ErrWorldClientReach)
+	case p.Pushed && neverPushed(c):
+		return fmt.Errorf("perm: %s is never granted to a package the game delivered", c)
 	case c == SpeechListen && p.Kind == WorldPkg && p.Pushed:
 		return fmt.Errorf("perm: speech:listen is never granted to a package the game delivered")
 	case askEveryTime(c):
