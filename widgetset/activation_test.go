@@ -120,3 +120,75 @@ func TestPackageWidgetIgnoresAStaleAllWorldsSwitch(t *testing.T) {
 		t.Fatalf("Sync switched the package on from a stale file: %+v", a)
 	}
 }
+
+// Removed from this world (its panel closed) while the package is on by default everywhere else:
+// "turn on in this world" brings it back, and the default control never decides this world.
+func TestRemovedHereWithTheDefaultOn(t *testing.T) {
+	s, m := stdWidgets(t) // chat chosen in A
+	const pk = "waypointmu/waypoint-chat"
+	// B uses it too, so removing it from A keeps the library copy
+	if _, err := s.On("B", "chat", false); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.SetPackageDefault(pk, true); err != nil {
+		t.Fatal(err)
+	}
+	var rerr error
+	m.Uninstall("A", pk, func(_ string, e error) { rerr = e })
+	if rerr != nil {
+		t.Fatal(rerr)
+	}
+	st := stOf(t, s, "A", "chat")
+	if st.Enabled || !st.All || st.Activation == nil || !st.Activation.Removed || st.Activation.Choice != "off" {
+		t.Fatalf("removed here, default on: %+v", st)
+	}
+	// the default control, clicked while it is already on, re-applies and leaves this world alone
+	if _, err := s.SetDefault("chat", true); err != nil {
+		t.Fatal(err)
+	}
+	if st := stOf(t, s, "A", "chat"); st.Enabled {
+		t.Fatalf("the default must not decide this world: %+v", st)
+	}
+	if st := stOf(t, s, "C", "chat"); !st.Enabled {
+		t.Fatalf("a world that follows the default: %+v", st)
+	}
+	// turn on in this world
+	if _, err := s.On("A", "chat", false); err != nil {
+		t.Fatal(err)
+	}
+	if st := stOf(t, s, "A", "chat"); !st.Enabled || st.Activation.Removed || st.Activation.Choice != "on" || !st.All {
+		t.Fatalf("turned on here: %+v", st)
+	}
+	// removed again; "all worlds" (On all) clears the per-world off, removal included
+	m.Uninstall("A", pk, func(string, error) {})
+	if _, err := s.On("", "chat", true); err != nil {
+		t.Fatal(err)
+	}
+	if st := stOf(t, s, "A", "chat"); !st.Enabled || st.Activation.Choice != "" {
+		t.Fatalf("on everywhere after a removal: %+v", st)
+	}
+}
+
+// Two worlds: the default off leaves a world that chose "on" alone; turning this world off does
+// not touch the other.
+func TestDefaultAndThisWorldAreIndependent(t *testing.T) {
+	s, m := stdWidgets(t) // chosen in A only
+	if _, err := s.SetDefault("chat", true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Off("B", "chat", false); err != nil {
+		t.Fatal(err)
+	}
+	if a, b, c := stOf(t, s, "A", "chat"), stOf(t, s, "B", "chat"), stOf(t, s, "C", "chat"); !a.Enabled || b.Enabled || !c.Enabled {
+		t.Fatalf("A %v B %v C %v", a.Enabled, b.Enabled, c.Enabled)
+	}
+	if _, err := s.SetDefault("chat", false); err != nil {
+		t.Fatal(err)
+	}
+	if a, b, c := stOf(t, s, "A", "chat"), stOf(t, s, "B", "chat"), stOf(t, s, "C", "chat"); !a.Enabled || b.Enabled || c.Enabled || a.All {
+		t.Fatalf("A (own choice) stays on, the rest off: A %v B %v C %v all %v", a.Enabled, b.Enabled, c.Enabled, a.All)
+	}
+	if a := m.PackageActivation("A", "waypointmu/waypoint-chat"); a.Choice != "on" {
+		t.Fatalf("%+v", a)
+	}
+}

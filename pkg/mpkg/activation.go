@@ -89,7 +89,7 @@ func (m *Manager) SetPackageDefault(id string, on bool) error {
 }
 
 // ClearPackageChoices makes every world that chose to switch the package on (or, with off, to
-// switch it off) follow the default again. A world it was removed from is left as it is.
+// switch it off) follow the default again. which "off" also lifts a removal from a world.
 func (m *Manager) ClearPackageChoices(id string, which string) error {
 	_, r, err := m.stdNeed(id)
 	if err != nil {
@@ -97,7 +97,8 @@ func (m *Manager) ClearPackageChoices(id string, which string) error {
 	}
 	for _, w := range sortedWorlds(r.Worlds) {
 		c := r.Worlds[w]
-		if c.Active == nil || c.Reason == reasonRemoved {
+		// "off" also clears a removal: the player asked for the package everywhere
+		if c.Active == nil || (c.Reason == reasonRemoved && which != "off") {
 			continue
 		}
 		if (which == "on" && !*c.Active) || (which == "off" && *c.Active) {
