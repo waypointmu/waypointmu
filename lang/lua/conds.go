@@ -339,7 +339,10 @@ func (r *Runtime) fireTrigger(ru *rule, world string, prompt, live bool, st *lin
 	m.RawSetString("spans", spansToLua(L, st.spans))
 	m.RawSetString("prompt", glua.LBool(prompt))
 	m.RawSetString("gagged", glua.LBool(st.earlier || st.gag))
+	prevLine := r.line
+	r.line = st
 	ret, err := r.call(r.opts.Limits.Handler, ru.owner, world, live, ru.fn, 1, m)
+	r.line = prevLine
 	if err != nil {
 		return
 	}
@@ -388,25 +391,3 @@ func (r *Runtime) Stats() trigger.ProfileStats {
 }
 
 // statsToLua is the table wpmu.stats() and getProfileStats-style callers read.
-func statsToLua(L *glua.LState, ps trigger.ProfileStats) *glua.LTable {
-	t := L.NewTable()
-	row := func(name string, s trigger.Stats, patterns bool) {
-		x := L.NewTable()
-		x.RawSetString("total", glua.LNumber(s.Total))
-		x.RawSetString("temp", glua.LNumber(s.Temp))
-		x.RawSetString("active", glua.LNumber(s.Active))
-		if patterns {
-			p := L.NewTable()
-			p.RawSetString("total", glua.LNumber(s.Patterns))
-			p.RawSetString("active", glua.LNumber(s.ActivePatterns))
-			x.RawSetString("patterns", p)
-		}
-		t.RawSetString(name, x)
-	}
-	row("triggers", ps.Triggers, true)
-	row("aliases", ps.Aliases, false)
-	row("timers", ps.Timers, false)
-	row("keys", ps.Keys, false)
-	row("scripts", ps.Scripts, false)
-	return t
-}

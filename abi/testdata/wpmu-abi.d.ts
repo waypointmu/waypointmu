@@ -24,9 +24,21 @@ declare namespace wpmu {
   /** Returns the display capabilities of the world's front end.
    *  Permission: none. */
   function display(): Record<string, unknown>; // display
+  /** Shows text in the world's output on this computer only (nothing is sent). A list of styled spans {s, fg, bg, b, i, u, ...} is also accepted; Lua may pass a world name as the second argument.
+   *  Permission: none. */
+  function echo(text: unknown): void; // echo
   /** Decodes a base64 string to UTF-8 text.
    *  Permission: none. */
   function encoding_base64ToText(b64: unknown): string; // encoding.base64ToText
+  /** Stops a handler made with events.on.
+   *  Permission: none. */
+  function events_off(handle: number): void; // events.off
+  /** Calls fn(...args) when the named event is raised (engine events such as gmcp.<Package> and custom ones); returns a handle for events.off.
+   *  Permission: none (ui:worlds for the events that name the player's worlds). */
+  function events_on(name: string, fn: (...args: any[]) => unknown): number; // events.on
+  /** Raises a custom event for the world's scripts: every events.on handler of that name runs with the arguments.
+   *  Permission: none. */
+  function events_raise(name: string, ...args?: unknown): void; // events.raise
   /** Fetches a file through the client's cache: {text, sha256, fromCache}. opts: {sha256 (the hash the body must have), maxSize}. Where the client has no cache it is a plain GET, checked against sha256.
    *  Permission: net:<host>. */
   function fetch(url: string, opts?: Record<string, unknown>): Promise<Record<string, unknown>>; // fetch
@@ -144,6 +156,15 @@ declare namespace wpmu {
   /** Removes a binding of the package.
    *  Permission: input. */
   function keys_unbind(id: number): boolean; // keys.unbind
+  /** Hides the current line (only inside a line trigger handler).
+   *  Permission: none (only valid inside a trigger handler). */
+  function line_gag(): void; // line.gag
+  /** Replaces the text of the current line (only inside a line trigger handler).
+   *  Permission: none (only valid inside a trigger handler). */
+  function line_replace(text: string): void; // line.replace
+  /** Returns the current line's text (only inside a trigger handler).
+   *  Permission: none (only valid inside a trigger handler). */
+  function line_text(): string; // line.text
   /** Writes an error line to the package log.
    *  Permission: none. */
   function log_error(text: string): void; // log.error
@@ -267,6 +288,9 @@ declare namespace wpmu {
   /** Lists every registered path pattern of the app-state tree with its description: [{pattern, doc}]; a * matches one segment.
    *  Permission: state:read (the blank permission). */
   function state_providers(): unknown[]; // state.providers
+  /** Counts this world's triggers, aliases, timers, keys and scripts of the caller's language: {triggers: {total, temp, active, patterns: {total, active}}, aliases, timers, keys, scripts}.
+   *  Permission: none. */
+  function stats(): Record<string, unknown>; // stats
   /** Runs an SQL statement on the package's database.
    *  Permission: none (storage must exist). */
   function store_db_exec(sql: string, ...args?: unknown): Promise<Record<string, unknown>>; // store.db.exec
@@ -393,6 +417,24 @@ declare namespace wpmu {
   /** Runs one line of TinyFugue as if the player typed it in the world. TF can do anything the player can type, so only the player's own scripts may call it; packages and extensions may not.
    *  Permission: the player's own scripts only. */
   function tf_eval(code: string): void; // tf.eval
+  /** Calls fn once after ms milliseconds; returns a handle for timer.cancel. (Lua also has wpmu.after(seconds, fn).)
+   *  Permission: none. */
+  function timer_after(ms: number, fn: (...args: any[]) => unknown): number; // timer.after
+  /** Cancels a timer made with timer.after or timer.every.
+   *  Permission: none. */
+  function timer_cancel(handle: number): void; // timer.cancel
+  /** Calls fn every ms milliseconds until cancelled; returns a handle for timer.cancel. (Lua also has wpmu.timer{every = seconds, fn = ..., count = ...}.)
+   *  Permission: none. */
+  function timer_every(ms: number, fn: (...args: any[]) => unknown): number; // timer.every
+  /** Adds a trigger on game lines, or an alias on the player's input: spec {pattern, fn, style, kind ("line", "prompt" or "alias"), name, group, priority, shots, nocase, color, and, delta, fireLength}; returns a handle. The handler's argument is the match in the engine's own form.
+   *  Permission: none (alias triggers need the input permission). */
+  function triggers_add(spec: Record<string, unknown>): number; // triggers.add
+  /** Switches a trigger on or off.
+   *  Permission: none. */
+  function triggers_enable(handle: number, on: boolean): void; // triggers.enable
+  /** Removes a trigger made with triggers.add.
+   *  Permission: none. */
+  function triggers_remove(handle: number): void; // triggers.remove
   /** What this front end can do with an arrangement: {inputBarModes}, the input bar modes it supports.
    *  Permission: ui:arrangement. */
   function ui_arrangement_capabilities(): Record<string, unknown>; // ui.arrangement.capabilities
@@ -423,6 +465,9 @@ declare namespace wpmu {
   /** Returns a window's size in character cells, or null when there is no such window the caller may see or no display is attached.
    *  Permission: none. */
   function ui_windowSize(name: string): Record<string, unknown>; // ui.windowSize
+  /** Switches on a widget or an available package for the world.
+   *  Permission: none (the player is asked for a package that is not installed). */
+  function use(id: string): void; // use
   /** Lists the player's widgets in a world: [{id, name, package, builtIn, installed, on, onAll, rules}], rules being one plain sentence on when the widget is suggested. Options {world}: a world package acts on its own world only; a client-level extension names the world and also needs ui:worlds. Includes first-party widgets whose package is not installed (installed: false).
    *  Permission: ui:widgets (client-level: also ui:worlds). */
   function widgets_list(opts?: Record<string, unknown>): unknown[]; // widgets.list

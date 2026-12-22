@@ -45,31 +45,12 @@ var API = []APIEntry{
 
 	{"gmcp.on", Sync, []string{"pkg", "fn"}},
 
-	{"events.on", Sync, []string{"name", "fn"}},
-	{"events.off", Sync, []string{"handle"}},
-	{"events.raise", Sync, []string{"name", "...args"}},
-
-	{"timer.after", Sync, []string{"ms", "fn"}},
-	{"timer.every", Sync, []string{"ms", "fn"}},
-	{"timer.cancel", Sync, []string{"handle"}},
-
-	{"triggers.add", Sync, []string{"spec"}},
-	{"triggers.remove", Sync, []string{"handle"}},
-	{"triggers.enable", Sync, []string{"handle", "on"}},
-	{"stats", Sync, nil},
-	{"line.text", Sync, nil},
-	{"line.gag", Sync, nil},
-	{"line.replace", Sync, []string{"text"}},
-
 	{"ui._raw.mount", Sync, []string{"surface", "root"}},
 	{"ui._raw.patch", Sync, []string{"tree", "ops"}},
 	{"ui._raw.bind", Sync, []string{"tree", "node", "prop", "path"}},
 	{"ui._raw.setData", Sync, []string{"root", "value"}},
 	{"ui._raw.unmount", Sync, []string{"tree"}},
 	{"ui._raw.callback", Sync, []string{"fn"}},
-
-	{"echo", Sync, []string{"text"}},
-	{"use", Sync, []string{"id"}},
 }
 
 // APIShape is the API's shape as text: the API version and one line per function. The golden
@@ -528,93 +509,6 @@ func init() {
 		"gmcp.on": func(r *Realm, a args) (any, error) {
 			return r.subscribe("gmcp."+a.str(0), a, 1)
 		},
-		"echo": func(r *Realm, a args) (any, error) {
-			echo := r.rt.rs.o.Echo
-			if echo == nil {
-				return nil, errors.New("this client has no console to write to")
-			}
-			echo(r.rt.world, a.str(0))
-			return nil, nil
-		},
-		"use": func(r *Realm, a args) (any, error) {
-			use := r.rt.rs.o.Use
-			if use == nil {
-				return nil, errors.New("this client has no widgets to switch on")
-			}
-			return nil, use(r.rt.world, r.owner, a.str(0))
-		},
-		"events.on": func(r *Realm, a args) (any, error) {
-			// events that name the player's worlds: for a client-level extension they need ui:worlds
-			if n := a.str(0); strings.HasPrefix(n, "world.") || r.clientLevel() && (n == "arrangement.changed" || n == "gplus.changed") {
-				if _, err := r.needWorldsPerm(); err != nil {
-					return nil, err
-				}
-			}
-			return r.subscribe(a.str(0), a, 1)
-		},
-		"events.off": func(r *Realm, a args) (any, error) { r.unsubscribe(int(a.num(0))); return nil, nil },
-		"events.raise": func(r *Realm, a args) (any, error) {
-			rest := make([]any, 0, len(a))
-			for i := 1; i < len(a); i++ {
-				rest = append(rest, a.any(i))
-			}
-			r.rt.rs.bus.Raise(r.session(), a.str(0), rest...)
-			return nil, nil
-		},
-		"timer.after":  func(r *Realm, a args) (any, error) { return r.timer(a, false) },
-		"timer.every":  func(r *Realm, a args) (any, error) { return r.timer(a, true) },
-		"timer.cancel": func(r *Realm, a args) (any, error) { r.cancelTimer(int(a.num(0))); return nil, nil },
-		"triggers.add": func(r *Realm, a args) (any, error) { return r.addTrigger(a) },
-		"triggers.remove": func(r *Realm, a args) (any, error) {
-			h := int(a.num(0))
-			if id, ok := r.defs[h]; ok && r.rt.rs.o.Triggers != nil {
-				r.rt.rs.o.Triggers.Remove(id)
-			}
-			delete(r.defs, h)
-			return nil, nil
-		},
-		"triggers.enable": func(r *Realm, a args) (any, error) {
-			id, ok := r.defs[int(a.num(0))]
-			if !ok || r.rt.rs.o.Triggers == nil {
-				return nil, errors.New("no such trigger")
-			}
-			return nil, r.rt.rs.o.Triggers.Enable(id, a.bool(1))
-		},
-		"stats": func(r *Realm, _ args) (any, error) {
-			// the world's JS definitions and timers in the engine's Registry (trigger.ProfileStats)
-			if r.rt.rs.o.Triggers == nil {
-				return statsJSON(trigger.ProfileStats{}), nil
-			}
-			ps := r.rt.rs.o.Triggers.Stats(r.rt.world, trigger.LangJS)
-			return statsJSON(ps), nil
-		},
-		"line.text": func(r *Realm, _ args) (any, error) {
-			if r.cur == nil {
-				return nil, errors.New("no current line (only inside a trigger handler)")
-			}
-			if r.cur.Input != nil {
-				return *r.cur.Input, nil
-			}
-			return r.cur.Cursor.Text(), nil
-		},
-		"line.gag": func(r *Realm, _ args) (any, error) {
-			if r.cur == nil || r.cur.Cursor == nil {
-				return nil, errors.New("no current line (only inside a line trigger handler)")
-			}
-			r.cur.Cursor.Gag()
-			return nil, nil
-		},
-		"line.replace": func(r *Realm, a args) (any, error) {
-			if r.cur == nil {
-				return nil, errors.New("no current line (only inside a trigger handler)")
-			}
-			if r.cur.Input != nil {
-				*r.cur.Input = a.str(0)
-				return nil, nil
-			}
-			r.cur.Cursor.Replace(a.str(0))
-			return nil, nil
-		},
 		"ui._raw.mount": func(r *Realm, a args) (any, error) {
 			t := r.rt.rs.o.UI
 			if t == nil {
@@ -720,15 +614,10 @@ func (r *Realm) unsubscribe(h int) {
 	}
 }
 
-func (r *Realm) timer(a args, repeat bool) (any, error) {
-	cb, err := a.cb(1)
-	if err != nil {
-		return nil, err
-	}
+func (r *Realm) timer(cb int, d time.Duration, repeat bool) (any, error) {
 	if len(r.timers) >= MaxTimers {
 		return nil, fmt.Errorf("a package may hold %d timers", MaxTimers)
 	}
-	d := time.Duration(a.num(0) * float64(time.Millisecond))
 	if d < MinTimer {
 		d = MinTimer
 	}
@@ -781,38 +670,20 @@ func (r *Realm) cancelTimer(h int) {
 	}
 }
 
-// addTrigger handles triggers.add({pattern, style, kind, fn, name, group, priority, shots}).
-func (r *Realm) addTrigger(a args) (any, error) {
+// addTrigger adds the trigger the table checked (triggers.add): raw is the spec as JSON for the
+// colour and multi-condition options, cb the handler.
+func (r *Realm) addTrigger(spec abi.TriggerSpec, raw json.RawMessage, cb int) (any, error) {
 	reg := r.rt.rs.o.Triggers
 	if reg == nil {
 		return nil, errors.New("triggers are not available")
 	}
-	var spec struct {
-		Pattern  string `json:"pattern"`
-		Style    string `json:"style"`
-		Kind     string `json:"kind"`
-		Name     string `json:"name"`
-		Group    string `json:"group"`
-		Priority int    `json:"priority"`
-		Shots    int    `json:"shots"`
-		Nocase   bool   `json:"nocase"`
-		Fn       struct {
-			CB int `json:"$cb"`
-		} `json:"fn"`
-	}
-	if len(a) < 1 || json.Unmarshal(a[0], &spec) != nil || spec.Fn.CB == 0 {
-		return nil, errors.New("add({pattern, fn, ...}): pattern and fn are required")
-	}
 	kind := trigger.Line
 	ck := callHandler
 	switch spec.Kind {
-	case "", "line":
 	case "prompt":
 		kind = trigger.Prompt
 	case "alias":
 		kind, ck = trigger.Alias, callAlias
-	default:
-		return nil, fmt.Errorf("unknown trigger kind %q", spec.Kind)
 	}
 	style := spec.Style
 	if style == "" {
@@ -823,11 +694,10 @@ func (r *Realm) addTrigger(a args) (any, error) {
 		fl |= trigger.CaseInsensitive
 	}
 	pat := trigger.Pattern{Lang: trigger.LangJS, Style: style, Source: spec.Pattern, Flags: fl}
-	multi, err := triggerConds(a[0], kind, &pat)
+	multi, err := triggerConds(raw, kind, &pat)
 	if err != nil {
 		return nil, err
 	}
-	cb := spec.Fn.CB
 	name := spec.Name
 	label := name // what errors and breaches call it
 	if label == "" {
@@ -973,16 +843,6 @@ func triggerConds(raw json.RawMessage, kind trigger.Kind, pat *trigger.Pattern) 
 
 // statsJSON is the object wpmu.stats() returns: per kind {total, temp, active}, and for triggers
 // patterns {total, active}.
-func statsJSON(ps trigger.ProfileStats) map[string]any {
-	row := func(s trigger.Stats) map[string]any {
-		return map[string]any{"total": s.Total, "temp": s.Temp, "active": s.Active}
-	}
-	tr := row(ps.Triggers)
-	tr["patterns"] = map[string]any{"total": ps.Triggers.Patterns, "active": ps.Triggers.ActivePatterns}
-	return map[string]any{"triggers": tr, "aliases": row(ps.Aliases), "timers": row(ps.Timers),
-		"keys": row(ps.Keys), "scripts": row(ps.Scripts)}
-}
-
 // jsColorCond reads {fg, bg} (each null, "ignore", "default", 0-255 or "#rrggbb") or the text form.
 func jsColorCond(raw json.RawMessage) (trigger.ColorCond, error) {
 	var s string

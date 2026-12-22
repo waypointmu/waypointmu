@@ -5,7 +5,6 @@ package js
 import (
 	"errors"
 	"fmt"
-	"math"
 	"unicode/utf8"
 )
 
@@ -20,60 +19,7 @@ type fastFn func(r *Realm, a []any) (any, error)
 var fastFns map[string]fastFn
 
 func init() {
-	fastFns = map[string]fastFn{
-		"line.text": func(r *Realm, _ []any) (any, error) {
-			if r.cur == nil {
-				return nil, errors.New("no current line (only inside a trigger handler)")
-			}
-			if r.cur.Input != nil {
-				return *r.cur.Input, nil
-			}
-			return r.cur.Cursor.Text(), nil
-		},
-		"line.gag": func(r *Realm, _ []any) (any, error) {
-			if r.cur == nil || r.cur.Cursor == nil {
-				return nil, errors.New("no current line (only inside a line trigger handler)")
-			}
-			r.cur.Cursor.Gag()
-			return nil, nil
-		},
-		"line.replace": func(r *Realm, a []any) (any, error) {
-			if r.cur == nil {
-				return nil, errors.New("no current line (only inside a trigger handler)")
-			}
-			if r.cur.Input != nil {
-				*r.cur.Input = fastStr(a, 0)
-				return nil, nil
-			}
-			r.cur.Cursor.Replace(fastStr(a, 0))
-			return nil, nil
-		},
-		"events.raise": func(r *Realm, a []any) (any, error) {
-			rest := make([]any, 0, len(a))
-			for i := 1; i < len(a); i++ {
-				switch x := a[i].(type) {
-				case int:
-					rest = append(rest, float64(x))
-				case int64:
-					rest = append(rest, float64(x))
-				case float64:
-					if math.IsNaN(x) || math.IsInf(x, 0) {
-						rest = append(rest, nil) // JSON has no NaN: null, as JSON.stringify gives
-					} else if x == 0 {
-						rest = append(rest, 0.0) // JSON.stringify(-0) is "0"
-					} else {
-						rest = append(rest, x)
-					}
-				case string:
-					rest = append(rest, validJSString(x))
-				default:
-					rest = append(rest, a[i])
-				}
-			}
-			r.rt.rs.bus.Raise(r.session(), fastStr(a, 0), rest...)
-			return nil, nil
-		},
-	}
+	fastFns = map[string]fastFn{}
 }
 
 // fastStr is argument i as a string, "" when it is missing or not a string (args.str's rule).

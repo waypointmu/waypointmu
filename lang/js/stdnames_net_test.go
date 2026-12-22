@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/waypointmu/waypointmu/abi"
 	"github.com/waypointmu/waypointmu/core"
 	"github.com/waypointmu/waypointmu/fetch"
 	"github.com/waypointmu/waypointmu/perm"
@@ -21,7 +22,7 @@ func netRig(t *testing.T, h http.HandlerFunc, body string) []any {
 	srv := httptest.NewTLSServer(h)
 	defer srv.Close()
 	cl := fetch.New(fetch.Config{HTTP: srv.Client()})
-	g := &rig{t: t, clk: core.NewFakeClock(time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC)), bus: &testBus{localBus: newLocalBus()}}
+	g := &rig{t: t, clk: core.NewFakeClock(time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC)), bus: &testBus{LocalBus: abi.NewLocalBus()}}
 	g.loop = core.NewLoop(core.LoopOptions{Clock: g.clk}) // real worker pools: a request is really in flight
 	rs, err := New(Options{Loop: g.loop, Events: g.bus, Fetch: func(perm.Principal) *fetch.Client { return cl },
 		Log: func(level, pkg, text string) { g.logs = append(g.logs, level+" "+pkg+": "+text) }})

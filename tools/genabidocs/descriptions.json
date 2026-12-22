@@ -35,18 +35,6 @@
   "description": "Writes a file at a path the player chose in a save panel.",
   "permission": "dialog:files"
  },
- "events.off": {
-  "description": "Removes an event listener by handle.",
-  "permission": "none"
- },
- "events.on": {
-  "description": "Listens to an engine or custom event by name; returns a handle.",
-  "permission": "none"
- },
- "events.raise": {
-  "description": "Raises a custom event in this session with arguments.",
-  "permission": "none"
- },
  "exec.allow": {
   "description": "Asks the player to allow running one program at an absolute path.",
   "permission": "official client-level + process + per-path confirm"
@@ -79,10 +67,6 @@
   "description": "Sends a GNext support report with the given items.",
   "permission": "gmcp:Client.GNext.Support.Report"
  },
- "echo": {
-  "description": "Shows a line in the world's output, on this computer only: nothing is sent to the game.",
-  "permission": "none"
- },
  "dialog.prompt": {
   "description": "Asks the player for a line of text ({title, label, value}); resolves to the text, or null when they cancel.",
   "permission": "none"
@@ -94,18 +78,6 @@
  "fs.unwatch": {
   "description": "Ends a watch made by fs.watch.",
   "permission": "none"
- },
- "line.gag": {
-  "description": "Hides the current line (only inside a line trigger handler).",
-  "permission": "none (only valid inside a trigger handler)"
- },
- "line.replace": {
-  "description": "Replaces the text of the current line (only inside a line trigger handler).",
-  "permission": "none (only valid inside a trigger handler)"
- },
- "line.text": {
-  "description": "Returns the current line's text (only inside a trigger handler).",
-  "permission": "none (only valid inside a trigger handler)"
  },
  "screen.available": {
   "description": "Reports whether this client can show package screens.",
@@ -143,10 +115,6 @@
   "description": "Sends one line to a named world.",
   "permission": "client-level + worlds:session + session:send + send (official)"
  },
- "stats": {
-  "description": "Returns counts of this world's JS triggers, aliases and timers.",
-  "permission": "none"
- },
  "store._ls.clear": {
   "description": "Internal: clears localStorage.",
   "permission": "none"
@@ -161,30 +129,6 @@
  },
  "store._ls.set": {
   "description": "Internal: sets a localStorage key; false when over quota.",
-  "permission": "none"
- },
- "timer.after": {
-  "description": "Runs a function once after a delay.",
-  "permission": "none (max 256 timers, min 10 ms)"
- },
- "timer.cancel": {
-  "description": "Cancels a timer by handle.",
-  "permission": "none"
- },
- "timer.every": {
-  "description": "Runs a function repeatedly.",
-  "permission": "none (max 256 timers, min 10 ms)"
- },
- "triggers.add": {
-  "description": "Adds a line, prompt or alias trigger.",
-  "permission": "lines for triggers, input for aliases (standard packages)"
- },
- "triggers.enable": {
-  "description": "Enables or disables a trigger by handle.",
-  "permission": "none"
- },
- "triggers.remove": {
-  "description": "Removes a trigger by handle.",
   "permission": "none"
  },
  "ui._raw.anim.done": {
@@ -554,10 +498,6 @@
  "worlds.setField": {
   "description": "Stores a value of this package's field of a world: text (up to 4096 characters) for select and text, a boolean for toggle, null to clear.",
   "permission": "ui:worlds (official client-level extensions only)"
- },
- "use": {
-  "description": "Asks the client to switch to a widget set of this package by id (Options.Use); raises when the client has none.",
-  "permission": "none"
  },
  "ui.bar.list": {
   "description": "This package's entries in the input.above slot.",

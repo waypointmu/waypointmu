@@ -43,12 +43,42 @@ function wpmu.crypto.sha256(input) end
 ---@return string|nil error
 function wpmu.display() end
 
+--- Shows text in the world's output on this computer only (nothing is sent). A list of styled spans {s, fg, bg, b, i, u, ...} is also accepted; Lua may pass a world name as the second argument.
+--- Permission: none.
+---@param text any
+---@return boolean|nil
+---@return string|nil error
+function wpmu.echo(text) end
+
 --- Decodes a base64 string to UTF-8 text.
 --- Permission: none.
 ---@param b64 any
 ---@return string|nil
 ---@return string|nil error
 function wpmu.encoding.base64ToText(b64) end
+
+--- Stops a handler made with events.on.
+--- Permission: none.
+---@param handle number
+---@return boolean|nil
+---@return string|nil error
+function wpmu.events.off(handle) end
+
+--- Calls fn(...args) when the named event is raised (engine events such as gmcp.<Package> and custom ones); returns a handle for events.off.
+--- Permission: none (ui:worlds for the events that name the player's worlds).
+---@param name string
+---@param fn fun(...)
+---@return number|nil
+---@return string|nil error
+function wpmu.events.on(name, fn) end
+
+--- Raises a custom event for the world's scripts: every events.on handler of that name runs with the arguments.
+--- Permission: none.
+---@param name string
+---@param ...args? any
+---@return boolean|nil
+---@return string|nil error
+function wpmu.events.raise(name, ...args) end
 
 --- Fetches a file through the client's cache: {text, sha256, fromCache}. opts: {sha256 (the hash the body must have), maxSize}. Where the client has no cache it is a plain GET, checked against sha256.
 --- Permission: net:<host>.
@@ -325,6 +355,25 @@ function wpmu.keys.enable(id, on) end
 ---@return string|nil error
 function wpmu.keys.unbind(id) end
 
+--- Hides the current line (only inside a line trigger handler).
+--- Permission: none (only valid inside a trigger handler).
+---@return boolean|nil
+---@return string|nil error
+function wpmu.line.gag() end
+
+--- Replaces the text of the current line (only inside a line trigger handler).
+--- Permission: none (only valid inside a trigger handler).
+---@param text string
+---@return boolean|nil
+---@return string|nil error
+function wpmu.line.replace(text) end
+
+--- Returns the current line's text (only inside a trigger handler).
+--- Permission: none (only valid inside a trigger handler).
+---@return string|nil
+---@return string|nil error
+function wpmu.line.text() end
+
 --- Writes an error line to the package log.
 --- Permission: none.
 ---@param text string
@@ -587,6 +636,12 @@ function wpmu.state.list(path) end
 ---@return table|nil
 ---@return string|nil error
 function wpmu.state.providers() end
+
+--- Counts this world's triggers, aliases, timers, keys and scripts of the caller's language: {triggers: {total, temp, active, patterns: {total, active}}, aliases, timers, keys, scripts}.
+--- Permission: none.
+---@return table|nil
+---@return string|nil error
+function wpmu.stats() end
 
 --- Runs an SQL statement on the package's database.
 --- Permission: none (storage must exist).
@@ -949,6 +1004,51 @@ function wpmu.surface.translate(surface, x, y) end
 ---@return string|nil error
 function wpmu.tf.eval(code) end
 
+--- Calls fn once after ms milliseconds; returns a handle for timer.cancel. (Lua also has wpmu.after(seconds, fn).)
+--- Permission: none.
+---@param ms number
+---@param fn fun(...)
+---@return number|nil
+---@return string|nil error
+function wpmu.timer.after(ms, fn) end
+
+--- Cancels a timer made with timer.after or timer.every.
+--- Permission: none.
+---@param handle number
+---@return boolean|nil
+---@return string|nil error
+function wpmu.timer.cancel(handle) end
+
+--- Calls fn every ms milliseconds until cancelled; returns a handle for timer.cancel. (Lua also has wpmu.timer{every = seconds, fn = ..., count = ...}.)
+--- Permission: none.
+---@param ms number
+---@param fn fun(...)
+---@return number|nil
+---@return string|nil error
+function wpmu.timer.every(ms, fn) end
+
+--- Adds a trigger on game lines, or an alias on the player's input: spec {pattern, fn, style, kind ("line", "prompt" or "alias"), name, group, priority, shots, nocase, color, and, delta, fireLength}; returns a handle. The handler's argument is the match in the engine's own form.
+--- Permission: none (alias triggers need the input permission).
+---@param spec table
+---@return number|nil
+---@return string|nil error
+function wpmu.triggers.add(spec) end
+
+--- Switches a trigger on or off.
+--- Permission: none.
+---@param handle number
+---@param on boolean
+---@return boolean|nil
+---@return string|nil error
+function wpmu.triggers.enable(handle, on) end
+
+--- Removes a trigger made with triggers.add.
+--- Permission: none.
+---@param handle number
+---@return boolean|nil
+---@return string|nil error
+function wpmu.triggers.remove(handle) end
+
 --- What this front end can do with an arrangement: {inputBarModes}, the input bar modes it supports.
 --- Permission: ui:arrangement.
 ---@return table|nil
@@ -1010,6 +1110,13 @@ function wpmu.ui.pointer() end
 ---@return table|nil
 ---@return string|nil error
 function wpmu.ui.windowSize(name) end
+
+--- Switches on a widget or an available package for the world.
+--- Permission: none (the player is asked for a package that is not installed).
+---@param id string
+---@return boolean|nil
+---@return string|nil error
+function wpmu.use(id) end
 
 --- Lists the player's widgets in a world: [{id, name, package, builtIn, installed, on, onAll, rules}], rules being one plain sentence on when the widget is suggested. Options {world}: a world package acts on its own world only; a client-level extension names the world and also needs ui:worlds. Includes first-party widgets whose package is not installed (installed: false).
 --- Permission: ui:widgets (client-level: also ui:worlds).

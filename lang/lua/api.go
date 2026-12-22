@@ -66,23 +66,6 @@ func (r *Runtime) buildAPI(so *scriptEnv) *glua.LTable {
 		L.Push(glua.LTrue)
 		return 1
 	})
-	fn("echo", func(L *glua.LState) int {
-		spans, err := spansFromLua(L.CheckAny(1))
-		if err != nil {
-			L.ArgError(1, err.Error())
-		}
-		if !r.cur.live {
-			return suppressed(L)
-		}
-		w := worldArg(L, 2)
-		if err := r.checkTarget(w); err != nil {
-			return fail(L, err)
-		}
-		r.host.Echo(w, spans)
-		L.Push(glua.LTrue)
-		return 1
-	})
-	fn("use", func(L *glua.LState) int { return r.luaUse(L, so) }) // use.go
 	fn("world", func(L *glua.LState) int {
 		if r.cur.world == "" {
 			L.Push(glua.LNil)
@@ -134,12 +117,6 @@ func (r *Runtime) buildAPI(so *scriptEnv) *glua.LTable {
 		return 1
 	})
 	fn("remove", r.apiRemove)
-	// wpmu.stats(): counts of this world's native triggers, aliases, timers and handlers
-	// (trigger.ProfileStats, conds.go)
-	fn("stats", func(L *glua.LState) int {
-		L.Push(statsToLua(L, r.Stats()))
-		return 1
-	})
 	fn("cancel", r.apiRemove)
 
 	fn("on", func(L *glua.LState) int {
@@ -212,7 +189,18 @@ func (r *Runtime) apiRemove(L *glua.LState) int {
 
 // apiPattern implements wpmu.trigger{...} and wpmu.alias{...}.
 func (r *Runtime) apiPattern(L *glua.LState, so *scriptEnv, kind ruleKind) int {
-	t := L.CheckTable(1)
+	id := r.patternFromTable(L, so, kind, L.CheckTable(1))
+	if id == 0 {
+		L.Push(glua.LFalse)
+		return 1
+	}
+	L.Push(glua.LNumber(id))
+	return 1
+}
+
+// patternFromTable adds the trigger or alias the table t describes (wpmu.trigger{...},
+// wpmu.triggers.add) and returns its id; 0: replayed lines add nothing. A bad table raises.
+func (r *Runtime) patternFromTable(L *glua.LState, so *scriptEnv, kind ruleKind, t *glua.LTable) int {
 	what := "trigger"
 	if kind == kAlias {
 		what = "alias"
@@ -288,9 +276,7 @@ func (r *Runtime) apiPattern(L *glua.LState, so *scriptEnv, kind ruleKind) int {
 		}
 	}
 	if !r.cur.live {
-		L.Push(glua.LFalse)
-		return 1
+		return 0
 	}
-	L.Push(glua.LNumber(r.addRule(ru)))
-	return 1
+	return r.addRule(ru)
 }

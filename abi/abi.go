@@ -199,6 +199,11 @@ type Ctx interface {
 	Post(fn func())
 	// Active reports whether the caller still runs (callbacks of a closed script are dropped).
 	Active() bool
+	// Target is the world a call acts on: the caller's own when named is "", else named, when the caller may act on it (what prefixes the error text).
+	Target(named, what string) (string, error)
+	// Timer calls fn on the loop after d (and every d when repeat), as the caller's own; CancelTimer stops it (false: no such timer).
+	Timer(d time.Duration, repeat bool, fn Func) (int, error)
+	CancelTimer(h int) bool
 	// Sleep calls fn on the loop after d (the engine's own limits on pending waits apply; the error says which).
 	Sleep(d time.Duration, fn func()) error
 	// PlayerScript reports whether the caller is the player's own script (not a package or extension).
@@ -365,6 +370,15 @@ func (e *Entry) ParamNames() []string {
 func (e *Entry) Shape() string {
 	return fmt.Sprintf("%s %s(%s)", e.Kind, e.Path, strings.Join(e.ParamNames(), ", "))
 }
+
+// ArgError is a handler's complaint about argument Arg (0-based): Lua raises it as an argument
+// error (as a Lua function would), JS throws it as any other error.
+type ArgError struct {
+	Arg int
+	Msg string
+}
+
+func (e *ArgError) Error() string { return e.Msg }
 
 // WrapPermission is an error that wraps ErrPermission with a reason.
 func WrapPermission(format string, a ...any) error {
