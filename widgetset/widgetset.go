@@ -535,8 +535,10 @@ type Status struct {
 	Install string `json:"install,omitempty"`
 	// Defaults are the author's values (the layer under the player's overrides); AuthorChanged lists
 	// the overridden fields whose author value has changed since the player last looked.
-	Defaults      *Author  `json:"defaults,omitempty"`
-	AuthorChanged []string `json:"authorChanged,omitempty"`
+	Defaults *Author `json:"defaults,omitempty"`
+	// Activation is a package widget's real switches (default, the world's choice, removal).
+	Activation    *mpkg.Activation `json:"activation,omitempty"`
+	AuthorChanged []string         `json:"authorChanged,omitempty"`
 }
 
 // registryName is the shape of a package id the registry installs by (namespace/name).
@@ -579,6 +581,17 @@ func (s *Set) status(f file, world string, d Def) Status {
 			st.Install = strings.ToLower(d.Package)
 		}
 		st.Online = knownPackage(d.Package)
+	} else if mpkg.IsStdID(d.Package) {
+		// one source of truth: the package's own switches (its default, the world's choice, an
+		// off override), the same record the Package Manager shows
+		m := s.host.Packages()
+		a := m.PackageActivation(world, d.Package)
+		st.Activation = &a
+		st.Enabled, st.All = a.Active, a.ByDefault && !a.Suspended
+		if world != "" {
+			act, _ := m.ActivationState(world, d.Package)
+			st.Loaded = act == mpkg.ActRunning
+		}
 	} else if world != "" {
 		// a package's switch is its activation in the world, however it was made
 		act, _ := s.host.Packages().ActivationState(world, d.Package)
@@ -621,6 +634,9 @@ func (s *Set) On(world, id string, all bool) (string, error) {
 	if d.Package != "" && !s.available(d.Package) {
 		return "", fmt.Errorf("%s is not installed: install %s from the Widget Manager or the Package Manager first", d.Title(), d.Package)
 	}
+	if mpkg.IsStdID(d.Package) {
+		return s.onPackage(world, d, all)
+	}
 	err := s.mutate(func(f *file) error {
 		if all {
 			f.On[AllWorlds] = add(f.On[AllWorlds], d.ID)
@@ -652,6 +668,69 @@ func (s *Set) On(world, id string, all bool) (string, error) {
 	return d.Title() + " is on" + where + ".", nil
 }
 
+// onPackage switches a package widget on by writing the package's real activation: in one world
+// (that world's own choice), or everywhere (the package's default, with no world holding an
+// "off" choice against it).
+func (s *Set) onPackage(world string, d Def, all bool) (string, error) {
+	m := s.host.Packages()
+	if m == nil {
+		return "", errors.New("packages are not available here")
+	}
+	if !all {
+		if err := s.load(world, d); err != nil {
+			return "", err
+		}
+		return d.Title() + " is on in " + world + ".", nil
+	}
+	if err := m.SetPackageDefault(d.Package, true); err != nil {
+		return "", err
+	}
+	if err := m.ClearPackageChoices(d.Package, "off"); err != nil {
+		return "", err
+	}
+	var errs []error
+	for _, w := range s.host.Worlds() {
+		if err := m.StartPackage(w, d.Package); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return d.Title() + " is on in all worlds.", errors.Join(errs...)
+}
+
+// offPackage switches a package widget off: in one world (an "off" choice there, the package
+// stays on where it is on by default), or everywhere (no default, no world's "on" choice).
+func (s *Set) offPackage(world string, d Def, all bool) (string, error) {
+	m := s.host.Packages()
+	if m == nil {
+		return "", errors.New("packages are not available here")
+	}
+	if !all {
+		a := m.PackageActivation(world, d.Package)
+		if a.Active || a.Choice == "on" {
+			if _, err := m.Disable(world, d.Package); err != nil {
+				return "", err
+			}
+		}
+		return d.Title() + " is off in " + world + ".", nil
+	}
+	for _, w := range s.host.Worlds() {
+		if m.PackageActivation(w, d.Package).Active {
+			if _, err := m.Disable(w, d.Package); err != nil {
+				return "", err
+			}
+		}
+	}
+	if err := m.SetPackageDefault(d.Package, false); err != nil {
+		return "", err
+	}
+	for _, which := range []string{"on", "off"} {
+		if err := m.ClearPackageChoices(d.Package, which); err != nil {
+			return "", err
+		}
+	}
+	return d.Title() + " is off in all worlds.", nil
+}
+
 func (s *Set) load(world string, d Def) error {
 	if d.Script != "" {
 		if s.host.ScriptLoaded(world, d.Script) {
@@ -679,6 +758,9 @@ func (s *Set) Off(world, id string, all bool) (string, error) {
 	}
 	if world == "" && !all {
 		return "", errors.New("which world? open one first, or: /widget off " + d.ID + " all")
+	}
+	if mpkg.IsStdID(d.Package) {
+		return s.offPackage(world, d, all)
 	}
 	var was []string // the worlds it was on for all of
 	err := s.mutate(func(f *file) error {
@@ -760,8 +842,8 @@ func (s *Set) Sync(world string) []error {
 		}
 		switch {
 		case d.Script != "" && (all || slices.Contains(f.On[k], d.ID)):
-		case d.Package != "" && all && s.available(d.Package):
-			// a package on in this world alone is started by the package manager, as ever
+		case d.Package != "" && all && s.available(d.Package) && !mpkg.IsStdID(d.Package):
+			// a package of the standard is started by the package manager from its own switches
 		default:
 			continue
 		}
