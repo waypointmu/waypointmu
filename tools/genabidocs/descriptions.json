@@ -107,34 +107,6 @@
   "description": "Returns the current line's text (only inside a trigger handler).",
   "permission": "none (only valid inside a trigger handler)"
  },
- "pkg.settings": {
-  "description": "Returns the package's current settings values (also callable as an object).",
-  "permission": "none"
- },
- "pkg.settings.get": {
-  "description": "Returns one setting value.",
-  "permission": "none"
- },
- "pkg.settings.off": {
-  "description": "Removes a settings-change listener.",
-  "permission": "none"
- },
- "pkg.settings.on": {
-  "description": "Listens to changes of the package's settings.",
-  "permission": "none"
- },
- "pkg.settings.reset": {
-  "description": "Resets one setting to its default.",
-  "permission": "none"
- },
- "pkg.settings.schema": {
-  "description": "Returns the settings declared in the manifest.",
-  "permission": "none"
- },
- "pkg.settings.set": {
-  "description": "Sets one setting value.",
-  "permission": "none"
- },
  "screen.available": {
   "description": "Reports whether this client can show package screens.",
   "permission": "none"

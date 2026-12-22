@@ -102,13 +102,13 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | async | `wpmu.perm.request` | `cap, why` | none (asks the player) | same name | Asks the player for a capability and answers whether it was granted; exec:<absolute path> asks for a program on the player's list. |
 | stub | `wpmu.pkg.asset` |  | n/a | none: not implemented in either engine | Stub: not implemented. |
 | stub | `wpmu.pkg.info` |  | n/a | none: not implemented in either engine | Stub: not implemented. |
-| sync | `wpmu.pkg.settings` |  | none | none: pending Lua port: not yet ported (no Lua host hook; see docs plan lua-js-parity) | Returns the package's current settings values (also callable as an object). |
-| sync | `wpmu.pkg.settings.get` | `key` | none | same name | Returns one setting value. |
-| sync | `wpmu.pkg.settings.off` | `handle` | none | same name | Removes a settings-change listener. |
-| sync | `wpmu.pkg.settings.on` | `fn` | none | same name | Listens to changes of the package's settings. |
-| sync | `wpmu.pkg.settings.reset` | `key` | none | same name | Resets one setting to its default. |
-| sync | `wpmu.pkg.settings.schema` |  | none | same name | Returns the settings declared in the manifest. |
-| sync | `wpmu.pkg.settings.set` | `key, value` | none | same name | Sets one setting value. |
+| sync | `wpmu.pkg.settings` |  | none (a package's own) | same name | Returns the package's settings as {key: value}, defaults filled in. The members get, set, reset, schema, on and off work on one setting or the whole. |
+| sync | `wpmu.pkg.settings.get` | `key` | none (a package's own) | same name | Returns the value of one setting. |
+| sync | `wpmu.pkg.settings.off` | `handle` | none (a package's own) | same name | Stops a handler made with pkg.settings.on; true when there was one. |
+| sync | `wpmu.pkg.settings.on` | `fn` | none (a package's own) | same name | Calls fn(key, value) after each change, by the player or the package; returns a handle for pkg.settings.off. |
+| sync | `wpmu.pkg.settings.reset` | `key` | none (a package's own) | same name | Puts one setting (no key: every one) back to its default. |
+| sync | `wpmu.pkg.settings.schema` |  | none (a package's own) | same name | Returns the manifest's schema: [{key, type, default, label, help, choices, min, max, secret, perWorld}]. |
+| sync | `wpmu.pkg.settings.set` | `key, value` | none (a package's own) | same name | Sets one setting (checked against the manifest's schema) and returns the value stored; an invalid value is an error. Values are booleans, numbers and strings (a colour is "#rrggbb"). |
 | sync | `wpmu.screen.available` |  | none | none: not applicable: client-level extensions only (Lua is one state per world and has no client-level script) | Reports whether this client can show package screens. |
 | sync | `wpmu.screen.post` | `id, data, world` | ui:screen | none: not applicable: client-level extensions only (Lua is one state per world and has no client-level script) | Posts a message to a package screen's page. |
 | sync | `wpmu.screen.register` | `spec` | ui:screen (official or developer-mode linked) | none: not applicable: client-level extensions only (Lua is one state per world and has no client-level script) | Registers a sandboxed web screen. |
@@ -123,7 +123,7 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.session.gameType` |  | none | `wpmu.session.game_type` | Returns the world's game type. |
 | sync | `wpmu.session.latency` |  | none | same name | Returns the measured round-trip time. |
 | async | `wpmu.session.reconnect` | `opts` | client-level + worlds:session + session:reconnect + send (official) | none: pending Lua port: not yet ported (no Lua host hook; see docs plan lua-js-parity) | Closes the connection and connects again. |
-| stub | `wpmu.session.send` |  | n/a | same name | Stub: not implemented in JS (a world package sends with the input API). |
+| stub | `wpmu.session.send` |  | n/a | none: a reserved name in JS; Lua has wpmu.send(text, world) | Stub: not implemented in JS (a world package sends with the input API). |
 | sync | `wpmu.session.setCharset` | `name` | not for packages (standard packages) | `wpmu.session.set_charset` | Changes the session's character set. |
 | sync | `wpmu.session.setGameType` | `type` | not for packages (standard packages) | `wpmu.session.set_game_type` | Changes the world's game type. |
 | async | `wpmu.sessions.capture` | `world, cmds, opts` | client-level + worlds:session + session:capture (official) | none: not applicable: client-level extensions only (Lua is one state per world and has no client-level script) | Like session.capture for a named world. |

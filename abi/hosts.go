@@ -52,6 +52,8 @@ type Hosts struct {
 	GPlus, Control func(world string) any
 	// Worlds lists the player's worlds (wpmu.worlds); nil: not available.
 	Worlds func() []WorldRef
+	// PkgSettings are the calling package's own settings (an error says why not: no package, no library); nil: not available.
+	PkgSettings func() (PkgSettings, error)
 	// HTTP runs a request for the caller (the engine checks the owner's net permission in its gate); Fetch is the client's cached fetch (nil: plain GET through HTTP).
 	HTTP  HTTPFunc
 	Fetch FetchFunc

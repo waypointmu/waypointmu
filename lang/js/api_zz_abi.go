@@ -99,7 +99,12 @@ func (c jsCtx) Hold(cancel func()) int {
 	c.r.subs[c.r.nextSub] = cancel
 	return c.r.nextSub
 }
-func (c jsCtx) Release(h int)                          { c.r.unsubscribe(h) }
+func (c jsCtx) Release(h int) bool {
+	_, ok := c.r.subs[h]
+	c.r.unsubscribe(h)
+	return ok
+}
+func (c jsCtx) Post(fn func())                         { o := c.r.rt.rs.o; o.Loop.Post(o.Src, fn) }
 func (c jsCtx) Active() bool                           { return !c.r.closed && !c.r.off }
 func (c jsCtx) Live() bool                             { return true }
 func (c jsCtx) Language() string                       { return "js" }
@@ -154,6 +159,9 @@ func (c jsCtx) Hosts() abi.Hosts {
 		h.Media = o.Media
 	}
 	h.Capture = r.captureCheck()
+	if o.PkgSettings != nil {
+		h.PkgSettings = func() (abi.PkgSettings, error) { return r.pkgSettings() }
+	}
 	h.TF = o.TF
 	h.PermRequest = func(capability, why string, answer func(bool)) {
 		if path, ok := strings.CutPrefix(capability, "exec:"); ok {

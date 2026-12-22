@@ -411,6 +411,54 @@ function wpmu.perm.has(cap) end
 ---@return string|nil error
 function wpmu.perm.request(cap, why) end
 
+--- Returns the package's settings as {key: value}, defaults filled in. The members get, set, reset, schema, on and off work on one setting or the whole.
+--- Permission: none (a package's own).
+---@return table|nil
+---@return string|nil error
+function wpmu.pkg.settings() end
+
+--- Returns the value of one setting.
+--- Permission: none (a package's own).
+---@param key string
+---@return any|nil
+---@return string|nil error
+function wpmu.pkg.settings.get(key) end
+
+--- Stops a handler made with pkg.settings.on; true when there was one.
+--- Permission: none (a package's own).
+---@param handle number
+---@return boolean|nil
+---@return string|nil error
+function wpmu.pkg.settings.off(handle) end
+
+--- Calls fn(key, value) after each change, by the player or the package; returns a handle for pkg.settings.off.
+--- Permission: none (a package's own).
+---@param fn fun(...)
+---@return number|nil
+---@return string|nil error
+function wpmu.pkg.settings.on(fn) end
+
+--- Puts one setting (no key: every one) back to its default.
+--- Permission: none (a package's own).
+---@param key? string
+---@return boolean|nil
+---@return string|nil error
+function wpmu.pkg.settings.reset(key) end
+
+--- Returns the manifest's schema: [{key, type, default, label, help, choices, min, max, secret, perWorld}].
+--- Permission: none (a package's own).
+---@return table|nil
+---@return string|nil error
+function wpmu.pkg.settings.schema() end
+
+--- Sets one setting (checked against the manifest's schema) and returns the value stored; an invalid value is an error. Values are booleans, numbers and strings (a colour is "#rrggbb").
+--- Permission: none (a package's own).
+---@param key string
+---@param value any
+---@return any|nil
+---@return string|nil error
+function wpmu.pkg.settings.set(key, value) end
+
 --- A quiet read: sends the command(s) and answers the lines between the markers (docs/design/03, "Capture: quiet reads"). opts: {timeout (ms), accept, reject, visible, marker, color}; with color each line is a list of styled runs.
 --- Permission: session:capture.
 ---@param cmds any

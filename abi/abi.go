@@ -194,7 +194,9 @@ type Ctx interface {
 	// Hold keeps cancel under a new handle in the caller's own registry (dropped when the caller
 	// goes away); Release cancels and forgets it. The handle is what the script holds.
 	Hold(cancel func()) int
-	Release(h int)
+	Release(h int) bool
+	// Post runs fn on the engine loop once the current call is over.
+	Post(fn func())
 	// Active reports whether the caller still runs (callbacks of a closed script are dropped).
 	Active() bool
 	// Sleep calls fn on the loop after d (the engine's own limits on pending waits apply; the error says which).

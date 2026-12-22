@@ -186,6 +186,27 @@ declare namespace wpmu {
   /** Stub: not implemented.
    *  Permission: n/a. */
   function pkg_info(): void; // pkg.info
+  /** Returns the package's settings as {key: value}, defaults filled in. The members get, set, reset, schema, on and off work on one setting or the whole.
+   *  Permission: none (a package's own). */
+  function pkg_settings(): Record<string, unknown>; // pkg.settings
+  /** Returns the value of one setting.
+   *  Permission: none (a package's own). */
+  function pkg_settings_get(key: string): unknown; // pkg.settings.get
+  /** Stops a handler made with pkg.settings.on; true when there was one.
+   *  Permission: none (a package's own). */
+  function pkg_settings_off(handle: number): boolean; // pkg.settings.off
+  /** Calls fn(key, value) after each change, by the player or the package; returns a handle for pkg.settings.off.
+   *  Permission: none (a package's own). */
+  function pkg_settings_on(fn: (...args: any[]) => unknown): number; // pkg.settings.on
+  /** Puts one setting (no key: every one) back to its default.
+   *  Permission: none (a package's own). */
+  function pkg_settings_reset(key?: string): void; // pkg.settings.reset
+  /** Returns the manifest's schema: [{key, type, default, label, help, choices, min, max, secret, perWorld}].
+   *  Permission: none (a package's own). */
+  function pkg_settings_schema(): unknown[]; // pkg.settings.schema
+  /** Sets one setting (checked against the manifest's schema) and returns the value stored; an invalid value is an error. Values are booleans, numbers and strings (a colour is "#rrggbb").
+   *  Permission: none (a package's own). */
+  function pkg_settings_set(key: string, value: unknown): unknown; // pkg.settings.set
   /** A quiet read: sends the command(s) and answers the lines between the markers (docs/design/03, "Capture: quiet reads"). opts: {timeout (ms), accept, reject, visible, marker, color}; with color each line is a list of styled runs.
    *  Permission: session:capture. */
   function session_capture(cmds: unknown, opts?: Record<string, unknown>): Promise<unknown[]>; // session.capture

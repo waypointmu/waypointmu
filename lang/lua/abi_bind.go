@@ -123,6 +123,19 @@ func (c luaCtx) Hosts() abi.Hosts {
 		sp := c.r.std[owner]
 		answer(sp != nil && sp.Ask != nil && sp.Ask(p))
 	}
+	if c.r.pkgSettingsHost() != nil {
+		h.PkgSettings = func() (abi.PkgSettings, error) {
+			owner := c.r.pkgOwner(c.so)
+			if owner == "" {
+				return nil, errors.New("wpmu.pkg.settings is for packages: this script is not one")
+			}
+			ps, ok := c.r.pkgSettingsHost().PkgSettings(c.r.cur.world, owner)
+			if !ok || ps == nil {
+				return nil, errors.New(strings.TrimPrefix(owner, "pkg:") + " is not in the package library")
+			}
+			return ps, nil
+		}
+	}
 	h.Input = c.r.InputLine()
 	if sh := c.r.Settings(); sh != nil {
 		h.Settings = sh
@@ -213,11 +226,14 @@ func (c luaCtx) Hold(cancel func()) int {
 	c.r.gn.subs[h] = cancel
 	return h
 }
-func (c luaCtx) Release(h int) {
+func (c luaCtx) Release(h int) bool {
 	if c.r.gn.owners[h] == c.so.name {
 		c.r.gnOff(h)
+		return true
 	}
+	return false
 }
+func (c luaCtx) Post(fn func())   { c.r.host.Schedule(0, fn) }
 func (c luaCtx) Active() bool     { return !c.r.closed && !c.so.gone }
 func (c luaCtx) Language() string { return "lua" }
 func (c luaCtx) Log(level, text string) {
@@ -456,7 +472,24 @@ func (b luaBinder) put(fn glua.LGFunction, path string) {
 			t = nt
 		}
 	}
-	t.RawSetString(parts[len(parts)-1], L.NewFunction(fn))
+	last := parts[len(parts)-1]
+	if old, ok := t.RawGetString(last).(*glua.LTable); ok {
+		// the call is also a namespace made first (wpmu.pkg.settings.all, then wpmu.pkg.settings()): a callable table
+		mt := L.CreateTable(0, 1)
+		f := L.NewFunction(fn)
+		mt.RawSetString("__call", L.NewFunction(func(L *glua.LState) int {
+			n := L.GetTop()
+			L.Push(f)
+			for i := 2; i <= n; i++ {
+				L.Push(L.Get(i))
+			}
+			L.Call(n-1, glua.MultRet)
+			return L.GetTop() - n
+		}))
+		L.SetMetatable(old, mt)
+		return
+	}
+	t.RawSetString(last, L.NewFunction(fn))
 }
 
 // bindABI puts every entry of the table at its path under the wpmu table sq.

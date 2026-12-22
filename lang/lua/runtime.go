@@ -3,11 +3,12 @@ package lua
 import (
 	"errors"
 	"fmt"
-	"github.com/waypointmu/waypointmu/core"
-	"github.com/waypointmu/waypointmu/gfx"
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/waypointmu/waypointmu/core"
+	"github.com/waypointmu/waypointmu/gfx"
 
 	"github.com/waypointmu/waypointmu/ui"
 
@@ -74,13 +75,11 @@ type Runtime struct {
 
 	dbg *DebugAgent // the debugger's agent (debug.go), nil when none
 
-	slots      map[string]*slotRec // wpmu.ui.slot and wpmu.ui.bar entries (slot.go)
-	slotLast   time.Time
-	slotWait   bool
-	menus      []menuRef  // wpmu.ui.menu items scripts added (menu.go)
-	pkgWatches []pkgWatch // wpmu.pkg.settings.on handlers (pkgsettings.go)
-	pkgWatchN  int
-	pkgMem     map[string]int64 // per-package heap cap per call, by owner (SetPackageMemory)
+	slots    map[string]*slotRec // wpmu.ui.slot and wpmu.ui.bar entries (slot.go)
+	slotLast time.Time
+	slotWait bool
+	menus    []menuRef        // wpmu.ui.menu items scripts added (menu.go)
+	pkgMem   map[string]int64 // per-package heap cap per call, by owner (SetPackageMemory)
 
 	gn   gnState               // the gnext object's listeners and timers (gnext.go)
 	envs map[string]*scriptEnv // the environments of loaded chunks, by name (StartPackage)
@@ -180,10 +179,9 @@ func (r *Runtime) teardown() {
 	for _, so := range r.envs {
 		so.abiClose() // abi_bind.go
 	}
-	r.removeMenus("")      // menu.go: the functions they run are gone with the state
-	r.dropSlots("")        // slot.go: likewise
-	r.removePkgWatches("") // pkgsettings.go: likewise
-	r.removeElSubs("")     // uiel.go: likewise
+	r.removeMenus("")  // menu.go: the functions they run are gone with the state
+	r.dropSlots("")    // slot.go: likewise
+	r.removeElSubs("") // uiel.go: likewise
 	for so := range r.uiEnvs {
 		r.uiClose(so) // uiraw.go
 	}
@@ -423,7 +421,6 @@ func (r *Runtime) Unload(name string) {
 	}
 	r.removeMenus(name)
 	r.dropSlots(name)
-	r.removePkgWatches(name)
 	r.removeElSubs(name)
 	for _, e := range r.exts {
 		if ou, ok := e.(OwnerUnloader); ok {
