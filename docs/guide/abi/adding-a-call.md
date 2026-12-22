@@ -36,4 +36,10 @@ There is no automatic TinyFugue binding. TF scripts reach the engine through `/j
 
 ## 4. Adding an engine
 
-Write one `Binder` (`Name`, `Bind(*Entry)`) and call `abi.BindAll`. The binder converts values to plain ones and back, applies the engine's error and nil conventions, builds a `Ctx`, and runs `abi.Invoke`. `lang/js/api_zz_abi.go` (about 150 lines) and `lang/lua/abi_bind.go` are the two examples; `app/engine/abicmd.go` is the TF one.
+Write one `Binder` (`Name`, `Bind(*Entry)`) and call `abi.BindAll`. The binder converts values to plain ones and back, applies the engine's error and nil conventions, builds a `Ctx`, and runs `abi.Invoke`. `lang/js/api_zz_abi.go` (about 150 lines) and `lang/lua/abi_bind.go` are the two examples.
+
+## 5. Moving a legacy entry into the table
+
+`abi/legacy.go` lists every JS entry that still has a hand-written registration (its golden line); `TestTableEqualsGolden` keeps table plus legacy equal to the JS golden, so a hand-registered entry that is in neither fails the build, and the count left is exact (`TestMigrationRatchet`). To move one: write the Entry (copy the Doc and PermDoc from `tools/genabidocs/descriptions.json` and delete them there), delete its line in `legacy.go`, delete the JS and Lua code, add what it needs to `Ctx` or `Hosts`, run the focused tests, regenerate (`go test ./abi -update`, `go run ./tools/genabidocs`), and raise `minMigrated` in `lang/lua/parity_guard_test.go`.
+
+Conventions an Entry can declare so the two engines keep their public behaviour: `LuaPath` (Lua spells compound names with underscores: `session.set_charset`), `Raise` (Lua raises an error as JS throws, instead of returning `nil, message`), `ClientOnly` (for client-level extensions; Lua has none and does not bind it), `Needs` (capabilities that fail at once) and the `Ask` method of `Ctx` for permissions that ask the player first, `Effects` (skipped while lines are replayed; Lua returns `false`), parameter type `"json"` (the script's own JSON text is passed, keeping key order), and `Hold`/`Release` for handles a script keeps (subscriptions). Where the two languages' existing signatures differ (for example `items.find`, `pkg.settings`), the handler accepts the union and each language keeps working; where that is impossible the entry stays legacy and is listed in the plan.
