@@ -221,3 +221,23 @@ func js_API() []js.APIEntry {
 	// the JS API names gfx surface methods "surface.<m>" in the golden through the sketch table
 	return out
 }
+
+// minMigrated is the ratchet of the ABI migration: how many JS API entries are table entries
+// (one handler for every engine) now. It only goes up; plans/abi-core-migration-*.md has the order.
+const minMigrated = 19
+
+func TestMigrationRatchet(t *testing.T) {
+	total, migrated := 0, 0
+	tiers := map[abi.Tier]int{}
+	for _, e := range js_API() {
+		total++
+		if te, ok := abi.Lookup(e.Path); ok {
+			migrated++
+			tiers[te.TierOf()]++
+		}
+	}
+	t.Logf("ABI table: %d of %d JS entries migrated (auto %d, shaped %d, adapter %d); the rest keep their hand-written registration", migrated, total, tiers[abi.Auto], tiers[abi.Shaped], tiers[abi.Adapter])
+	if migrated < minMigrated {
+		t.Fatalf("only %d JS entries are table entries; the ratchet is %d (entries must not leave the table)", migrated, minMigrated)
+	}
+}
