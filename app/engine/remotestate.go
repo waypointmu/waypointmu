@@ -73,6 +73,7 @@ func (e *Engine) worldNames() []string {
 }
 
 func (e *Engine) registerState(r *statetree.Registry) {
+	e.registerDevtoolsState(r)
 	r.Register("worlds", "every session: direct, or held by a relay, with its state and addresses", func(*statetree.Call) (any, error) {
 		return onLoop(e, func() map[string]any {
 			out := map[string]any{}
