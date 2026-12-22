@@ -38,7 +38,21 @@ func (c luaCtx) ScriptsOff(string) bool { return false }
 func (c luaCtx) Front() string          { return c.r.opts.Front }
 func (c luaCtx) Version() string        { return "" }
 func (c luaCtx) Live() bool             { return c.r.cur.live }
-func (c luaCtx) Hosts() abi.Hosts       { return abi.Hosts{Widgets: c.r.opts.Widgets} }
+func (c luaCtx) Hosts() abi.Hosts {
+	return abi.Hosts{Widgets: c.r.opts.Widgets, Display: c.r.opts.Display}
+}
+func (c luaCtx) Language() string { return "lua" }
+func (c luaCtx) Log(level, text string) {
+	lv := LogInfo
+	switch level {
+	case "warn":
+		lv = LogWarn
+	case "error":
+		lv = LogError
+	}
+	c.r.logf(lv, c.so.name, "%s", text)
+}
+func (c luaCtx) ExecAllowed(string) bool { return false } // Lua has no wpmu.exec
 
 type luaFunc struct {
 	r  *Runtime
@@ -136,11 +150,6 @@ func (r *Runtime) bindEntry(L *glua.LState, so *scriptEnv, e *abi.Entry) glua.LG
 			L.Push(glua.LFalse)
 			return 1
 		}
-		for _, cap := range e.Needs {
-			if err := c.Check(cap); err != nil {
-				return fail(err)
-			}
-		}
 		a := make(abi.Args, L.GetTop())
 		for i := range a {
 			p, err := r.plainValue(so, L.Get(i+1), 0)
@@ -149,7 +158,7 @@ func (r *Runtime) bindEntry(L *glua.LState, so *scriptEnv, e *abi.Entry) glua.LG
 			}
 			a[i] = p
 		}
-		v, err := e.Handler(c, a)
+		v, err := abi.Invoke(c, e, a)
 		if err != nil {
 			return fail(err)
 		}
@@ -162,19 +171,63 @@ func (r *Runtime) bindEntry(L *glua.LState, so *scriptEnv, e *abi.Entry) glua.LG
 	}
 }
 
+// luaAdapters are the hand-written adapters of abi.Adapter entries, by path (none yet): each
+// returns the Lua function to put at the path.
+var luaAdapters = map[string]func(r *Runtime, so *scriptEnv, e *abi.Entry) glua.LGFunction{}
+
+// luaBinder is the Lua binder of the table: the ONLY Lua-specific code for table entries.
+type luaBinder struct {
+	r  *Runtime
+	L  *glua.LState
+	so *scriptEnv
+	sq *glua.LTable
+}
+
+func (luaBinder) Name() string { return "lua" }
+
+func (b luaBinder) Bind(e *abi.Entry) error {
+	fn := b.r.bindEntry(b.L, b.so, e)
+	if e.TierOf() == abi.Adapter {
+		ad, ok := luaAdapters[e.Path]
+		if !ok {
+			return abi.ErrNoAdapter
+		}
+		fn = ad(b.r, b.so, e)
+	}
+	L := b.L
+	parts := strings.Split(e.Path, ".")
+	t := b.sq
+	for _, p := range parts[:len(parts)-1] {
+		switch next := t.RawGetString(p).(type) {
+		case *glua.LTable:
+			t = next
+		case *glua.LFunction:
+			// a function that is also a namespace (wpmu.log(text) and wpmu.log.info(text)): a callable table
+			nt, mt := L.CreateTable(0, 4), L.CreateTable(0, 1)
+			orig := next
+			mt.RawSetString("__call", L.NewFunction(func(L *glua.LState) int {
+				n := L.GetTop()
+				L.Push(orig)
+				for i := 2; i <= n; i++ {
+					L.Push(L.Get(i))
+				}
+				L.Call(n-1, glua.MultRet)
+				return L.GetTop() - n
+			}))
+			L.SetMetatable(nt, mt)
+			t.RawSetString(p, nt)
+			t = nt
+		default:
+			nt := L.CreateTable(0, 4)
+			t.RawSetString(p, nt)
+			t = nt
+		}
+	}
+	t.RawSetString(parts[len(parts)-1], L.NewFunction(fn))
+	return nil
+}
+
 // bindABI puts every entry of the table at its path under the wpmu table sq.
 func (r *Runtime) bindABI(L *glua.LState, so *scriptEnv, sq *glua.LTable) {
-	for _, e := range abi.Table() {
-		parts := strings.Split(e.Path, ".")
-		t := sq
-		for _, p := range parts[:len(parts)-1] {
-			next, ok := t.RawGetString(p).(*glua.LTable)
-			if !ok {
-				next = L.CreateTable(0, 4)
-				t.RawSetString(p, next)
-			}
-			t = next
-		}
-		t.RawSetString(parts[len(parts)-1], L.NewFunction(r.bindEntry(L, so, e)))
-	}
+	abi.BindAll(luaBinder{r: r, L: L, so: so, sq: sq})
 }

@@ -40,6 +40,24 @@ type Param struct {
 	Optional bool
 }
 
+// Tier is how an entry binds to an engine (docs/guide/abi/adding-a-call.md has the decision tree).
+type Tier string
+
+// The binding tiers.
+const (
+	// Auto: plain values in and out; the binder loop does everything.
+	Auto Tier = "auto"
+	// Shaped: auto, with declared conventions (Entry.Shapes): an options bag, a callback
+	// parameter, a promise or async result, a handle with methods, variadic arguments.
+	Shaped Tier = "shaped"
+	// Adapter: one Go handler and one contract in the table, plus a small hand-written adapter per
+	// engine (registered in that engine's adapters file) that wraps it in the engine's idiom.
+	Adapter Tier = "adapter"
+	// Native: the engine's idiom is the whole point; the table records the capability, the reason
+	// and a contract test every engine's native implementation must pass.
+	Native Tier = "native"
+)
+
 // Func is a script function passed as an argument; Call runs it in the owner's scope on the
 // engine loop and returns its result as a plain value.
 type Func interface {
@@ -113,6 +131,12 @@ type Ctx interface {
 	Live() bool
 	// Hosts are the client's services the entries need.
 	Hosts() Hosts
+	// Language is the engine: "js" or "lua".
+	Language() string
+	// Log writes a line to the engine's log under the caller's name; level is "info", "warn" or "error".
+	Log(level, text string)
+	// ExecAllowed reports whether the caller may run the program path through wpmu.exec (false where there is none).
+	ExecAllowed(path string) bool
 }
 
 // Entry is one call of the API.
@@ -127,6 +151,63 @@ type Entry struct {
 	Effects bool     // changes state: skipped while lines are replayed (Lua returns false)
 	Doc     string   // the reference text
 	Handler func(c Ctx, a Args) (any, error)
+
+	// Tier is the binding tier; the zero value is Auto.
+	Tier Tier
+	// Shapes names the conventions of a Shaped entry: "options", "callback", "promise", "handle", "variadic".
+	Shapes []string
+	// Why is the reason of a Native entry (and of an Adapter one: what the idiom needs).
+	Why string
+	// Contract names the contract (Contracts) every engine's implementation must pass; required for Native.
+	Contract string
+}
+
+// TierOf is the entry's tier, Auto when unset.
+func (e *Entry) TierOf() Tier {
+	if e.Tier == "" {
+		return Auto
+	}
+	return e.Tier
+}
+
+// Invoke runs an entry the way every binder must: the capabilities in Needs first (the first
+// refusal is the error), then the handler. Binders convert values around it and nothing else.
+func Invoke(c Ctx, e *Entry, a Args) (any, error) {
+	for _, cap := range e.Needs {
+		if err := c.Check(cap); err != nil {
+			return nil, err
+		}
+	}
+	return e.Handler(c, a)
+}
+
+// Binder is the ONLY engine-specific code: it attaches entries to one scripting engine. Adding an
+// engine means writing a Binder and calling BindAll. A Binder binds the Auto and Shaped entries it
+// is given (Handler != nil and tier Auto/Shaped); for Adapter entries it looks up its own adapter
+// and reports ErrNoAdapter when it has none.
+type Binder interface {
+	// Name is the engine ("js", "lua").
+	Name() string
+	// Bind attaches one entry: a sync function, an async one (Kind Async: a promise in JS,
+	// a plain return or a callback in Lua), applying the engine's conventions (error convention,
+	// nil/undefined mapping, options bag, callbacks).
+	Bind(e *Entry) error
+}
+
+// ErrNoAdapter is a Binder's answer for an Adapter entry it has no adapter for.
+var ErrNoAdapter = errors.New("abi: no adapter for this engine")
+
+// BindAll attaches every callable entry with b. It returns the paths a binder could not take.
+func BindAll(b Binder) (unbound []string) {
+	for _, e := range Table() {
+		if e.TierOf() == Native || e.Handler == nil {
+			continue
+		}
+		if err := b.Bind(e); err != nil {
+			unbound = append(unbound, e.Path)
+		}
+	}
+	return unbound
 }
 
 var table []*Entry
@@ -134,8 +215,11 @@ var table []*Entry
 // Register adds entries to the table; it panics on a duplicate path (called from init).
 func Register(es ...*Entry) {
 	for _, e := range es {
-		if e.Handler == nil || e.Path == "" {
-			panic("abi: an entry needs a path and a handler")
+		if e.Path == "" || (e.Handler == nil && e.Tier != Native) {
+			panic("abi: an entry needs a path and a handler (a Native entry needs only a path)")
+		}
+		if e.Tier == Native && (e.Why == "" || e.Contract == "") {
+			panic("abi: a Native entry needs a reason and a contract: " + e.Path)
 		}
 		for _, o := range table {
 			if o.Path == e.Path {

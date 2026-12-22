@@ -24,6 +24,12 @@ function wpmu.crypto.random(n) end
 ---@return string|nil error
 function wpmu.crypto.sha256(input) end
 
+--- Returns the display capabilities of the world's front end.
+--- Permission: none.
+---@return table|nil
+---@return string|nil error
+function wpmu.display() end
+
 --- Decodes a base64 string to UTF-8 text.
 --- Permission: none.
 ---@param b64 any
@@ -31,11 +37,46 @@ function wpmu.crypto.sha256(input) end
 ---@return string|nil error
 function wpmu.encoding.base64ToText(b64) end
 
+--- Writes an error line to the package log.
+--- Permission: none.
+---@param text string
+---@return boolean|nil
+---@return string|nil error
+function wpmu.log.error(text) end
+
+--- Writes an info line to the package log.
+--- Permission: none.
+---@param text string
+---@return boolean|nil
+---@return string|nil error
+function wpmu.log.info(text) end
+
+--- Writes a warning line to the package log.
+--- Permission: none.
+---@param text string
+---@return boolean|nil
+---@return string|nil error
+function wpmu.log.warn(text) end
+
 --- Returns {version, front, platform, language} for the navigator global (api_stdnames.go).
 --- Permission: none.
 ---@return table|nil
 ---@return string|nil error
 function wpmu.navigator.info() end
+
+--- Reports whether a capability string is currently allowed.
+--- Permission: none.
+---@param cap string
+---@return boolean|nil
+---@return string|nil error
+function wpmu.perm.has(cap) end
+
+--- Asks how well the display supports a named feature (full, degraded, none).
+--- Permission: none.
+---@param name string
+---@return string|nil
+---@return string|nil error
+function wpmu.supports(name) end
 
 --- Lists the player's widgets in a world: [{id, name, package, builtIn, installed, on, onAll, rules}], rules being one plain sentence on when the widget is suggested. Options {world}: a world package acts on its own world only; a client-level extension names the world and also needs ui:worlds. Includes first-party widgets whose package is not installed (installed: false).
 --- Permission: ui:widgets (client-level: also ui:worlds).

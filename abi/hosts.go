@@ -5,6 +5,7 @@ package abi
 import (
 	"encoding/json"
 	"errors"
+	"github.com/waypointmu/waypointmu/display"
 	"strings"
 	"unicode"
 )
@@ -12,6 +13,8 @@ import (
 // Hosts are the client services entries use; a nil member means "not available in this client".
 type Hosts struct {
 	Widgets WidgetsHost
+	// Display are the head's capabilities for the caller's world; nil: none known.
+	Display func(world string) display.Caps
 }
 
 // MaxWorldName bounds a world named by a script.

@@ -16,7 +16,6 @@ import (
 
 	"github.com/waypointmu/waypointmu/abi"
 	"github.com/waypointmu/waypointmu/core"
-	"github.com/waypointmu/waypointmu/display"
 	"github.com/waypointmu/waypointmu/fetch"
 	"github.com/waypointmu/waypointmu/perm"
 	"github.com/waypointmu/waypointmu/store"
@@ -47,8 +46,6 @@ type APIEntry struct {
 // API is the JS API (09 4.3), as far as the Go services exist today. ui._raw is internal and
 // unstable: the public UI API will be built on it.
 var API = []APIEntry{
-	{"display", Sync, nil},
-	{"supports", Sync, []string{"name"}},
 
 	{"gmcp.get", Sync, []string{"path"}},
 	{"gmcp.tree", Sync, nil},
@@ -107,14 +104,9 @@ var API = []APIEntry{
 	{"http.request", Async, []string{"url", "opts"}},
 	{"http.download", Async, []string{"url", "path"}},
 
-	{"perm.has", Sync, []string{"cap"}},
 	{"perm.request", Async, []string{"cap", "why"}},
 
 	{"tf.eval", Sync, []string{"code"}},
-
-	{"log.info", Sync, []string{"text"}},
-	{"log.warn", Sync, []string{"text"}},
-	{"log.error", Sync, []string{"text"}},
 
 	{"head.on", Stub, nil},
 	{"session.send", Stub, nil},
@@ -512,19 +504,6 @@ func init() {
 			}
 			return nil, nil
 		},
-		"display": func(r *Realm, _ args) (any, error) {
-			if r.rt.rs.o.Display == nil {
-				return display.Caps{}, nil
-			}
-			return r.rt.rs.o.Display(r.rt.world), nil
-		},
-		"supports": func(r *Realm, a args) (any, error) {
-			var c display.Caps
-			if r.rt.rs.o.Display != nil {
-				c = r.rt.rs.o.Display(r.rt.world)
-			}
-			return c.Supports(a.str(0), display.SupportOptions{JS: true, Session: true}).String(), nil
-		},
 		"gmcp.get": func(r *Realm, a args) (any, error) {
 			g := r.rt.rs.o.GMCP
 			if g == nil {
@@ -737,13 +716,6 @@ func init() {
 			r.callbacks[id] = cb
 			return id, nil
 		},
-		"perm.has": func(r *Realm, a args) (any, error) {
-			if path, ok := strings.CutPrefix(a.str(0), "exec:"); ok {
-				l, err := r.execGate()
-				return err == nil && l.Allowed(path), nil
-			}
-			return r.check(perm.Capability(a.str(0))) == nil, nil
-		},
 		"tf.eval": func(r *Realm, a args) (any, error) {
 			// Runs one line of TinyFugue as if typed in the realm's world (docs/design/08-tf-split.md,
 			// wpmu.tf.eval): the host's TF hook, or an error when the host has no TF.
@@ -758,9 +730,6 @@ func init() {
 			}
 			return nil, f(r.rt.world, a.str(0))
 		},
-		"log.info":  func(r *Realm, a args) (any, error) { r.rt.rs.logf("info", r.id, "%s", a.str(0)); return nil, nil },
-		"log.warn":  func(r *Realm, a args) (any, error) { r.rt.rs.logf("warn", r.id, "%s", a.str(0)); return nil, nil },
-		"log.error": func(r *Realm, a args) (any, error) { r.rt.rs.logf("error", r.id, "%s", a.str(0)); return nil, nil },
 	}
 
 	kv := func(r *Realm, done func(any, error)) (store.Async, store.KV, bool) {

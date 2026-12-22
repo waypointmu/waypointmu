@@ -43,10 +43,6 @@
   "description": "Writes a file at a path the player chose in a save panel.",
   "permission": "dialog:files"
  },
- "display": {
-  "description": "Returns the display capabilities of the world's front end.",
-  "permission": "none"
- },
  "events.off": {
   "description": "Removes an event listener by handle.",
   "permission": "none"
@@ -279,18 +275,6 @@
   "description": "Returns the current line's text (only inside a trigger handler).",
   "permission": "none (only valid inside a trigger handler)"
  },
- "log.error": {
-  "description": "Writes an error line to the package log.",
-  "permission": "none"
- },
- "log.info": {
-  "description": "Writes an info line to the package log.",
-  "permission": "none"
- },
- "log.warn": {
-  "description": "Writes a warning line to the package log.",
-  "permission": "none"
- },
  "media.play": {
   "description": "Plays a sound file of the package (8 MiB cap) or an https address allowed by the net permission in the client's own player; options volume and loop; returns a handle. Needs a client with a player (the web client); elsewhere it reports not available in this client.",
   "permission": "media (and net:<host> for an address)"
@@ -298,10 +282,6 @@
  "media.stop": {
   "description": "Stops a sound this package started with media.play; a package can stop only its own sounds.",
   "permission": "media"
- },
- "perm.has": {
-  "description": "Reports whether a capability string is currently allowed.",
-  "permission": "none"
  },
  "perm.request": {
   "description": "Asks the player to grant a capability, with a reason.",
@@ -502,10 +482,6 @@
  "store.set": {
   "description": "Alias of store.kv.set.",
   "permission": "none (storage must exist)"
- },
- "supports": {
-  "description": "Asks how well the display supports a named feature (full, degraded, none).",
-  "permission": "none"
  },
  "tf.eval": {
   "description": "Runs one line of TinyFugue as typed in this world.",

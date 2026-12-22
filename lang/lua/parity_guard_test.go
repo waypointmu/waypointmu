@@ -104,10 +104,8 @@ var parityAllow = map[string]string{
 	"fs.remove": "pending Lua port: not yet ported, cheap (the Lua side needs a Host hook): file access in the package folder",
 	"fs.write":  "pending Lua port: not yet ported, cheap (the Lua side needs a Host hook): file access in the package folder",
 	// pending Lua port: not yet ported (no Lua host hook; see docs plan lua-js-parity)
-	"supports":          "pending Lua port: needs the display capabilities (Options.Display) in the Lua options",
 	"media.play":        "pending Lua port: not yet ported (no Lua host hook; see docs plan lua-js-parity)",
 	"media.stop":        "pending Lua port: not yet ported (no Lua host hook; see docs plan lua-js-parity)",
-	"display":           "pending Lua port: not yet ported (no Lua host hook; see docs plan lua-js-parity)",
 	"events.off":        "pending Lua port: not yet ported (no Lua host hook; see docs plan lua-js-parity)",
 	"events.on":         "pending Lua port: not yet ported (no Lua host hook; see docs plan lua-js-parity)",
 	"events.raise":      "pending Lua port: not yet ported (no Lua host hook; see docs plan lua-js-parity)",
@@ -122,13 +120,13 @@ var parityAllow = map[string]string{
 	"head.on":           "pending Lua port: not yet ported (no Lua host hook; see docs plan lua-js-parity)",
 	"ui.notice":         "pending Lua port: not yet ported (no Lua host hook; see docs plan lua-js-parity)",
 	// pending Lua port: the target API is JS only for now (Lua has the shell slots)
-	"ui._raw.target.list": "pending Lua port: the target API (items on windows and regions, ui:overlay* permissions) is JS only for now; Lua has the shell slots",
-	"ui._raw.target.need": "pending Lua port: see ui._raw.target.list",
-	"ui._raw.target.put": "pending Lua port: see ui._raw.target.list",
+	"ui._raw.target.list":   "pending Lua port: the target API (items on windows and regions, ui:overlay* permissions) is JS only for now; Lua has the shell slots",
+	"ui._raw.target.need":   "pending Lua port: see ui._raw.target.list",
+	"ui._raw.target.put":    "pending Lua port: see ui._raw.target.list",
 	"ui._raw.target.remove": "pending Lua port: see ui._raw.target.list",
-	"ui.target":  "pending Lua port: the target API is JS only for now (Lua has the shell slots)",
-	"ui.targets": "pending Lua port: the target API is JS only for now (Lua has the shell slots)",
-	"ui.windows": "pending Lua port: the target API is JS only for now (Lua has the shell slots)",
+	"ui.target":             "pending Lua port: the target API is JS only for now (Lua has the shell slots)",
+	"ui.targets":            "pending Lua port: the target API is JS only for now (Lua has the shell slots)",
+	"ui.windows":            "pending Lua port: the target API is JS only for now (Lua has the shell slots)",
 }
 
 var camelRe = regexp.MustCompile(`([a-z0-9])([A-Z])`)

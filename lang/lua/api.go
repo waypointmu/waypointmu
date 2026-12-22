@@ -206,7 +206,6 @@ func (r *Runtime) buildAPI(so *scriptEnv) *glua.LTable {
 	sq.RawSetString("items", r.itemsTable(L))         // items.go
 	sq.RawSetString("session", r.sessionTable(L, so)) // session.go
 	sq.RawSetString("db", r.dbTable(L, so))           // db.go
-	r.stdNames(L, so, sq)                             // stdnames.go
 	r.bindABI(L, so, sq)                              // abi_bind.go: the language-neutral table
 	return sq
 }

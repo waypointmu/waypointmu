@@ -3,15 +3,11 @@
 package js
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
-	"strings"
 	"unicode/utf8"
 
-	"github.com/waypointmu/waypointmu/display"
-	"github.com/waypointmu/waypointmu/perm"
 )
 
 // The fast host path: the hot wpmu.* functions whose arguments are plain scalars take them as
@@ -25,12 +21,6 @@ type fastFn func(r *Realm, a []any) (any, error)
 var fastFns map[string]fastFn
 
 func init() {
-	logFn := func(level string) fastFn {
-		return func(r *Realm, a []any) (any, error) {
-			r.rt.rs.logf(level, r.id, "%s", fastStr(a, 0))
-			return nil, nil
-		}
-	}
 	fastFns = map[string]fastFn{
 		"line.text": func(r *Realm, _ []any) (any, error) {
 			if r.cur == nil {
@@ -59,23 +49,6 @@ func init() {
 			r.cur.Cursor.Replace(fastStr(a, 0))
 			return nil, nil
 		},
-		"perm.has": func(r *Realm, a []any) (any, error) {
-			c := fastStr(a, 0)
-			if strings.HasPrefix(c, "exec:") {
-				b, _ := json.Marshal([]string{c})
-				var raw args
-				_ = json.Unmarshal(b, &raw)
-				return syncFns["perm.has"](r, raw)
-			}
-			return r.check(perm.Capability(c)) == nil, nil
-		},
-		"supports": func(r *Realm, a []any) (any, error) {
-			var c display.Caps
-			if r.rt.rs.o.Display != nil {
-				c = r.rt.rs.o.Display(r.rt.world)
-			}
-			return c.Supports(fastStr(a, 0), display.SupportOptions{JS: true, Session: true}).String(), nil
-		},
 		"events.raise": func(r *Realm, a []any) (any, error) {
 			rest := make([]any, 0, len(a))
 			for i := 1; i < len(a); i++ {
@@ -101,9 +74,6 @@ func init() {
 			r.rt.rs.bus.Raise(r.session(), fastStr(a, 0), rest...)
 			return nil, nil
 		},
-		"log.info":  logFn("info"),
-		"log.warn":  logFn("warn"),
-		"log.error": logFn("error"),
 	}
 }
 

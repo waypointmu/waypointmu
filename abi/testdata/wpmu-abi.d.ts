@@ -12,12 +12,30 @@ declare namespace wpmu {
   /** Returns the hex SHA-256 of a string.
    *  Permission: none. */
   function crypto_sha256(input: unknown): string; // crypto.sha256
+  /** Returns the display capabilities of the world's front end.
+   *  Permission: none. */
+  function display(): Record<string, unknown>; // display
   /** Decodes a base64 string to UTF-8 text.
    *  Permission: none. */
   function encoding_base64ToText(b64: unknown): string; // encoding.base64ToText
+  /** Writes an error line to the package log.
+   *  Permission: none. */
+  function log_error(text: string): void; // log.error
+  /** Writes an info line to the package log.
+   *  Permission: none. */
+  function log_info(text: string): void; // log.info
+  /** Writes a warning line to the package log.
+   *  Permission: none. */
+  function log_warn(text: string): void; // log.warn
   /** Returns {version, front, platform, language} for the navigator global (api_stdnames.go).
    *  Permission: none. */
   function navigator_info(): Record<string, unknown>; // navigator.info
+  /** Reports whether a capability string is currently allowed.
+   *  Permission: none. */
+  function perm_has(cap: string): boolean; // perm.has
+  /** Asks how well the display supports a named feature (full, degraded, none).
+   *  Permission: none. */
+  function supports(name: string): string; // supports
   /** Lists the player's widgets in a world: [{id, name, package, builtIn, installed, on, onAll, rules}], rules being one plain sentence on when the widget is suggested. Options {world}: a world package acts on its own world only; a client-level extension names the world and also needs ui:worlds. Includes first-party widgets whose package is not installed (installed: false).
    *  Permission: ui:widgets (client-level: also ui:worlds). */
   function widgets_list(opts?: Record<string, unknown>): unknown[]; // widgets.list
