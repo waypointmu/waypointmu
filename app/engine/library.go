@@ -162,12 +162,22 @@ func (e *Engine) Library(worlds []string) []LibItem {
 	return out
 }
 
+// shippedCovered reports whether the library already has the package that comes with the client: under its own id, or, for a
+// library, under its bare name ("layout-core" for "waypointmu/layout-core": a library installed in the earlier format is listed
+// by that name, and a "restore" row beside it is a second copy of the same thing).
+func shippedCovered(have []LibItem, id string) bool {
+	bare := id[strings.LastIndex(id, "/")+1:]
+	return slices.ContainsFunc(have, func(x LibItem) bool {
+		return strings.EqualFold(x.ID, id) || (x.Kind == mpkg.KindLib && strings.EqualFold(x.ID, bare))
+	})
+}
+
 // shippedMissing lists the packages that come with the client and are not in the library: they are
 // there to restore, with no network.
 func (e *Engine) shippedMissing(have []LibItem) []LibItem {
 	var out []LibItem
 	for _, sp := range pkg.ReadShipped() {
-		if isLibNeed(sp.ID) || slices.ContainsFunc(have, func(x LibItem) bool { return strings.EqualFold(x.ID, sp.ID) }) {
+		if isLibNeed(sp.ID) || shippedCovered(have, sp.ID) {
 			continue
 		}
 		g, err := gmcpkg.Open(sp.Data)
