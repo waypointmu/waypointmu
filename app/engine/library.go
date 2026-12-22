@@ -16,13 +16,16 @@ package engine
 // engine runs local scripts for relayed worlds, such an activation is waiting, and says why.
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
 	"sort"
 	"strings"
 
+	"github.com/waypointmu/gmcpkg"
 	"github.com/waypointmu/waypointmu/perm"
+	"github.com/waypointmu/waypointmu/pkg"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
 	"github.com/waypointmu/waypointmu/pkg/stdlib"
 )
@@ -115,6 +118,9 @@ type LibItem struct {
 	// Widget: the package declares it is a widget (attributes.widget), so it is listed in the
 	// Widget Manager.
 	Widget bool `json:"widget,omitempty"`
+	// Restorable: a package that comes with WaypointMU and is not installed (the player removed it,
+	// or it was never put in); the "restore" operation installs it from the client's own copy.
+	Restorable bool `json:"restorable,omitempty"`
 }
 
 // Library lists the whole library: client extensions first, then the packages and libraries.
@@ -141,8 +147,51 @@ func (e *Engine) Library(worlds []string) []LibItem {
 			out = append(out, li)
 		}
 		out = append(out, stdlibItems(out)...)
+		out = append(out, e.shippedMissing(out)...)
 	})
 	return out
+}
+
+// shippedMissing lists the packages that come with the client and are not in the library: they are
+// there to restore, with no network.
+func (e *Engine) shippedMissing(have []LibItem) []LibItem {
+	var out []LibItem
+	for _, sp := range pkg.ReadShipped() {
+		if isLibNeed(sp.ID) || slices.ContainsFunc(have, func(x LibItem) bool { return strings.EqualFold(x.ID, sp.ID) }) {
+			continue
+		}
+		g, err := gmcpkg.Open(sp.Data)
+		if err != nil {
+			continue
+		}
+		man := g.Manifest
+		title := man.Title
+		if title == "" {
+			title = sp.ID
+		}
+		_, widget := widgetDeclared(man.Attributes)
+		out = append(out, LibItem{ID: sp.ID, Title: title, Kind: mpkg.KindStd, Version: sp.Version, Scope: mpkg.ScopeWorld, Scopes: []string{mpkg.ScopeWorld},
+			Trust: "official", Source: "comes with WaypointMU", Builtin: true, State: "notinstalled", StateText: "Not installed: comes with WaypointMU",
+			Where: "not installed", ActiveIn: []string{}, Worlds: []LibWorld{}, Versions: []string{sp.Version}, CanWorld: true,
+			Description: man.Description, Widget: widget, Restorable: true,
+			Note: "This package comes with WaypointMU. Restore installs it from the copy the program carries (no network); then switch it on in a world."})
+	}
+	return out
+}
+
+func widgetDeclared(attrs map[string]any) (json.RawMessage, bool) {
+	raw := mpkg.WidgetDeclaration(attrs)
+	return raw, raw != nil
+}
+
+// restoreShipped installs a packaged-with-the-client package from the program's own copy.
+func (e *Engine) restoreShipped(id string) (string, error) {
+	for _, sp := range pkg.ReadShipped() {
+		if strings.EqualFold(sp.ID, id) && !isLibNeed(sp.ID) {
+			return e.pkgWait(func(done mpkg.Done) { e.pkgManager().RestoreShipped(sp.Data, done) })
+		}
+	}
+	return "", errors.New(id + " does not come with this client")
 }
 
 // stdlibItems are the standard library the engine carries (cairn, for JavaScript and for Lua): not
@@ -453,6 +502,14 @@ func (e *Engine) LibraryOp(o LibOp) (string, error) {
 		return nil
 	}
 	defer e.emitEvent("", "packages:", "packages", map[string]any{"world": o.World})
+	if o.Op == "restore" {
+		msg, err := e.restoreShipped(o.ID)
+		_ = e.Do(func() {
+			e.userWidgetsReconcile("")
+			e.userWidgetsChanged()
+		})
+		return msg, err
+	}
 	if e.isExtension(o.ID) {
 		return e.extOp(o)
 	}

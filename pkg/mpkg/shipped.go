@@ -115,6 +115,30 @@ func (m *Manager) InstallShipped(archive []byte, done Done) {
 	})
 }
 
+// RestoreShipped puts a package that came with the client back: from the copy the program carries,
+// with no network and no question, whether the player removed it or it was never installed. It clears
+// the record that the shipped version was seen, which is what kept a removed package removed, and then
+// installs like InstallShipped (available in every world, switched on in none). A package that is
+// installed at the shipped version or newer is left as it is. Call it on the loop.
+func (m *Manager) RestoreShipped(archive []byte, done Done) {
+	p, err := gmcpkg.Open(archive)
+	if err != nil {
+		done.call("", fmt.Errorf("a shipped package cannot be read: %w", err))
+		return
+	}
+	s := m.readShipped()
+	delete(s, p.Manifest.ID)
+	m.saveShipped(s)
+	m.InstallShipped(archive, func(msg string, err error) {
+		if err == nil && msg == "" {
+			if _, ok := m.stdGet("", p.Manifest.ID); ok {
+				msg = "% " + p.Manifest.ID + " is installed."
+			}
+		}
+		done.call(msg, err)
+	})
+}
+
 // libs is the library index of the data folder (packages.json), the other half of what a library's
 // record in the standard's state says.
 func (m *Manager) libs() *pkg.Libs {
