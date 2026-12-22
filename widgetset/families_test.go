@@ -113,32 +113,30 @@ func TestNoFamiliesNoRestriction(t *testing.T) {
 	}
 }
 
-// The first-party widgets name packages that exist, and the old ids still reach them.
-func TestKnownPackageIDs(t *testing.T) {
-	want := map[string]string{"map": "waypointmu/waypoint-mapper", "vitals": "waypointmu/waypoint-vitals", "chat": "waypointmu/waypoint-chat", "room": "waypointmu/waypoint-room"}
-	for _, d := range Known {
-		if w, ok := want[d.ID]; ok && d.Package != w {
-			t.Errorf("%s loads %s, not %s", d.ID, d.Package, w)
+// The first-party descriptors name the packages that exist, and the old ids still reach them.
+func TestFirstPartyDescriptorPackages(t *testing.T) {
+	for _, p := range firstParty {
+		d, ok := ParseDescriptor(p.pkg, []byte(p.desc))
+		if !ok || d.ID != p.id {
+			t.Fatalf("%s: %+v", p.id, d)
 		}
-		if _, old := oldPackages[strings.ToLower(d.Package)]; old {
-			t.Errorf("%s still names an old package id", d.ID)
+		if legacyKnown[p.id] != p.pkg {
+			t.Errorf("%s loads %s, not %s", p.id, p.pkg, legacyKnown[p.id])
 		}
-	}
-	for _, id := range []string{"map", "vitals"} {
-		for _, d := range Known {
-			if d.ID == id && (d.Never == nil || !slices.Contains(d.Never.Values, "mush")) {
-				t.Errorf("%s would be offered to MUSH games", id)
+		if _, old := oldPackages[strings.ToLower(p.pkg)]; old {
+			t.Errorf("%s still names an old package id", p.id)
+		}
+		switch p.id {
+		case "map", "vitals":
+			if d.Author.Never == nil || !slices.Contains(d.Author.Never.Values, "mush") {
+				t.Errorf("%s would be offered to MUSH games", p.id)
 			}
-		}
-	}
-	for _, d := range Known {
-		if d.ID == "objects" {
+		case "chat":
+			if d.Author.Never != nil {
+				t.Error("chat suits every game")
+			}
+		case "objects":
 			t.Error("the Object Editor is no widget")
-		}
-	}
-	for _, d := range Known {
-		if d.ID == "chat" && d.Never != nil {
-			t.Error("chat suits every game")
 		}
 	}
 }

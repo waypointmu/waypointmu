@@ -42,7 +42,8 @@ func attWidget(t *testing.T, e *Engine, world, id string) UserWidget {
 // A world the relay says is CobraMUSH holds the Map and Vitals back although it sends Room.Info;
 // the Widget Manager asks by tab and by world key and gets the same answer.
 func TestAttachedMushHoldsMapBack(t *testing.T) {
-	e, _ := newEngine(t)
+	e, rec := newEngine(t)
+	stdWidgets(t, e, rec, "map", "vitals")
 	r := attachWorld(t, e, "cobramush")
 	_ = e.Do(func() {
 		r.Data(attKeyT, proto.GmcpMsg{T: "gmcp", Package: "Room.Info", Data: []byte(`{"num":1}`)}, true)
@@ -50,40 +51,46 @@ func TestAttachedMushHoldsMapBack(t *testing.T) {
 	})
 	for _, w := range []string{attTab, attKeyT} {
 		for _, id := range []string{"map", "vitals"} {
-			if st := attWidget(t, e, w, id); st.Suggested || st.Held == "" {
+			if st := attWidget(t, e, w, id); matched(st) || st.Held == "" {
 				t.Errorf("%s %s on a MUSH: %+v", w, id, st.Status)
 			}
 		}
 	}
 }
 
+// matched says a rule showed the widget (a package widget comes up by itself) or suggested it.
+func matched(st UserWidget) bool { return st.Auto || st.Suggested }
+
 // A game of another family that sends Room.Info is offered the Map; a game whose type is unknown
 // is not offered the restricted widgets yet.
 func TestAttachedOtherGameSuggestsMap(t *testing.T) {
-	e, _ := newEngine(t)
+	e, rec := newEngine(t)
+	stdWidgets(t, e, rec, "map")
 	r := attachWorld(t, e, "circlemud")
 	_ = e.Do(func() {
 		r.Data(attKeyT, proto.GmcpMsg{T: "gmcp", Package: "Room.Info", Data: []byte(`{"num":1}`)}, true)
 	})
-	if st := attWidget(t, e, attTab, "map"); !st.Suggested {
+	if st := attWidget(t, e, attTab, "map"); !matched(st) {
 		t.Fatalf("circlemud: %+v", st.Status)
 	}
-	if st := attWidget(t, e, attKeyT, "map"); !st.Suggested {
+	if st := attWidget(t, e, attKeyT, "map"); !matched(st) {
 		t.Fatalf("by key: %+v", st.Status)
 	}
-	e2, _ := newEngine(t)
+	e2, rec2 := newEngine(t)
+	stdWidgets(t, e2, rec2, "map")
 	r2 := attachWorld(t, e2, "")
 	_ = e2.Do(func() {
 		r2.Data(attKeyT, proto.GmcpMsg{T: "gmcp", Package: "Room.Info", Data: []byte(`{"num":1}`)}, true)
 	})
-	if st := attWidget(t, e2, attTab, "map"); st.Suggested {
+	if st := attWidget(t, e2, attTab, "map"); matched(st) {
 		t.Fatalf("unresolved type: %+v", st.Status)
 	}
 }
 
 // Game rules and exact-world rules match an attached world; so do text rules on its live lines.
 func TestAttachedRules(t *testing.T) {
-	e, _ := newEngine(t)
+	e, rec := newEngine(t)
+	stdWidgets(t, e, rec, "map", "chat")
 	r := attachWorld(t, e, "cobramush")
 	// the saved definition carries one expression tree: "suggest when" is the given condition, no "never" list
 	save := func(id string, kind, value string) {
@@ -96,25 +103,25 @@ func TestAttachedRules(t *testing.T) {
 		}
 	}
 	save("map", widgetset.RuleGame, "cobramush")
-	if st := attWidget(t, e, attTab, "map"); !st.Suggested {
+	if st := attWidget(t, e, attTab, "map"); !matched(st) {
 		t.Fatalf("game rule: %+v", st.Status)
 	}
 	save("map", widgetset.RuleGame, "circlemud")
-	if st := attWidget(t, e, attTab, "map"); st.Suggested {
+	if st := attWidget(t, e, attTab, "map"); matched(st) {
 		t.Fatalf("wrong game: %+v", st.Status)
 	}
 	save("map", widgetset.RuleWorld, "w-42")
-	if st := attWidget(t, e, attTab, "map"); !st.Suggested {
+	if st := attWidget(t, e, attTab, "map"); !matched(st) {
 		t.Fatalf("exact world: %+v", st.Status)
 	}
 	save("chat", widgetset.RuleText, "viewscreen")
-	if st := attWidget(t, e, attTab, "chat"); st.Suggested {
+	if st := attWidget(t, e, attTab, "chat"); matched(st) {
 		t.Fatalf("before the text: %+v", st.Status)
 	}
 	_ = e.Do(func() {
 		r.Line(attKeyT, line.Line{Session: "s1", Spans: []line.Span{{Text: "You see a viewscreen."}}}, true)
 	})
-	if st := attWidget(t, e, attTab, "chat"); !st.Suggested {
+	if st := attWidget(t, e, attTab, "chat"); !matched(st) {
 		t.Fatalf("text rule: %+v", st.Status)
 	}
 }

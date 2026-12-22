@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/waypointmu/waypointmu/pkg"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -104,6 +103,14 @@ func (h widgetHost) ScriptLoaded(world, path string) bool {
 }
 
 func (h widgetHost) Packages() *mpkg.Manager { return h.e.pkgManager() }
+
+// WidgetDescriptors are the widgets the installed packages declare (widgetset.DescriptorHost).
+func (h widgetHost) WidgetDescriptors() map[string]json.RawMessage {
+	if m := h.e.pkgManager(); m != nil {
+		return m.WidgetDescriptors()
+	}
+	return nil
+}
 
 func (h widgetHost) Worlds() []string {
 	var out []string
@@ -353,43 +360,6 @@ func (e *Engine) UserWidgetKeepMine(id string) error {
 		return derr
 	}
 	return err
-}
-
-// UserWidgetInstall installs the package of a widget that is not installed, from the package
-// registry, the way the Package Manager's "Install from URL or name" does: the package is checked
-// as any install is (the waypointmu/ namespace only when the configured root vouches for it) and
-// the player is asked before anything is put in place. It is the player's own click.
-func (e *Engine) UserWidgetInstall(world, id string) (string, error) {
-	var name string
-	if derr := e.Do(func() {
-		if d, ok := e.userWidgets().Get(id); ok && d.Package != "" {
-			name = strings.ToLower(d.Package)
-		}
-	}); derr != nil {
-		return "", derr
-	}
-	if name == "" || strings.Count(name, "/") != 1 || strings.ContainsAny(name, " :\\") {
-		return "", errors.New("that widget has no package to install")
-	}
-	// a package that comes with the client installs from the client's own copy
-	for _, sp := range pkg.ReadShipped() {
-		if strings.EqualFold(sp.ID, name) {
-			var msg string
-			var err error
-			if derr := e.Do(func() {
-				e.pkgManager().InstallShipped(sp.Data, func(m string, er error) { msg, err = m, er })
-				e.userWidgetsReconcile("")
-				e.userWidgetsChanged()
-			}); derr != nil {
-				return "", derr
-			}
-			return msg, err
-		}
-	}
-	if widgetset.NotPublished(name) {
-		return "", errors.New("the package " + name + " is not yet published")
-	}
-	return e.PackageInstall(world, name, "url")
 }
 
 // UserWidgetDelete removes a definition.

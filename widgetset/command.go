@@ -44,8 +44,6 @@ func (s *Set) Command(world, args string, typed func() bool, out func(string)) (
 		for _, st := range l {
 			state := "off"
 			switch {
-			case st.Online:
-				state = "available online, not installed"
 			case st.Missing != "":
 				state = st.Missing
 			case st.Loaded:

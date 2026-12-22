@@ -18,11 +18,22 @@ import (
 // install question as the window does.
 func installAttached(t *testing.T, e *Engine, r *recorder, name, id string) {
 	t.Helper()
+	installAttachedWidget(t, e, r, name, id, "")
+}
+
+// installAttachedWidget installs a stand-in package that, when widget is not empty, declares it is a
+// widget (its manifest's attributes["waypointmu-client"].widget).
+func installAttachedWidget(t *testing.T, e *Engine, r *recorder, name, id, widget string) {
+	t.Helper()
+	attrs := ""
+	if widget != "" {
+		attrs = `"attributes":{"waypointmu-client":{"widget":` + widget + `}},`
+	}
 	author, err := gmcpkg.NewKey()
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := stdtest.File(t, author, "p.mudcpk", `{"format":1,"id":"`+id+`","kind":"world","version":"1.0.0","title":"t","scope":"world",
+	p := stdtest.File(t, author, "p.mudcpk", `{"format":1,"id":"`+id+`","kind":"world","version":"1.0.0","title":"t","scope":"world",`+attrs+`
 		"targets":[{"platform":"waypointmu-client","versions":">=0.0.0","sandbox":"enforced"}],
 		"entries":[{"lang":"lua","file":"main.lua","priority":1}]}`, map[string]string{"main.lua": "x = 1"})
 	b, err := os.ReadFile(p)

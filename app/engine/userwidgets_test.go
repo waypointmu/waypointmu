@@ -138,6 +138,7 @@ func ownWidget(l UserWidgets, id string) UserWidget {
 func TestUserWidgetRulesInTheEngine(t *testing.T) {
 	g := newFakeGame(t)
 	e, r := newEngine(t)
+	stdWidgets(t, e, r, "chat", "map")
 	if _, err := e.Connect(WorldSpec{ID: "w-42", Name: "w", Host: "127.0.0.1", Port: g.port()}); err != nil {
 		t.Fatal(err)
 	}
@@ -154,18 +155,18 @@ func TestUserWidgetRulesInTheEngine(t *testing.T) {
 	if err := e.UserWidgetSave(d, "chat"); err != nil {
 		t.Fatal(err)
 	}
-	if w := chat(); w.Suggested || w.Install != "waypointmu/waypoint-chat" || !w.Online {
+	if w := chat(); w.Suggested || w.Auto || w.Package != "me/chat" || w.Missing != "" {
 		t.Fatalf("%+v", w)
 	}
 	e.PlayerSend("w", "look")
-	eventually(t, r, "suggested from plain text", func() bool { return chat().Suggested })
+	eventually(t, r, "shown from plain text", func() bool { return chat().Auto })
 	if w := chat(); !strings.Contains(w.Why, "matched") || !w.Overridden {
 		t.Fatalf("%+v", w)
 	}
 	if err := e.UserWidgetApplyDefaults("chat"); err != nil {
 		t.Fatal(err)
 	}
-	if w := chat(); w.Overridden || w.Suggested {
+	if w := chat(); w.Overridden || w.Auto || w.Suggested {
 		t.Fatalf("defaults: %+v", w)
 	}
 	m := func() UserWidget {
@@ -178,24 +179,26 @@ func TestUserWidgetRulesInTheEngine(t *testing.T) {
 	if err := e.UserWidgetSave(d, "map"); err != nil {
 		t.Fatal(err)
 	}
-	if !m().Suggested {
+	if !m().Auto {
 		t.Fatalf("exact world by id: %+v", m())
 	}
 }
 
-// Room & Inventory ships with the client, so it is never "not yet published": while its package is
-// not installed it is offered for install by its registry name (or from the client's own copy).
-func TestRoomWidgetIsNotUnpublished(t *testing.T) {
-	e, _ := newEngine(t)
+// Nothing is listed for a package that is not installed: no Room & Inventory, no map, no chat, and
+// no install path in the Widget Manager. Installing a package that declares a widget lists it.
+func TestWidgetsComeOnlyFromInstalledPackages(t *testing.T) {
+	e, r := newEngine(t)
 	l, err := e.UserWidgetList("")
+	if err != nil || len(l.Widgets) != 0 {
+		t.Fatalf("%v %+v", err, l.Widgets)
+	}
+	stdWidgets(t, e, r, "room")
+	l, err = e.UserWidgetList("")
 	if err != nil {
 		t.Fatal(err)
 	}
 	w := ownWidget(l, "room")
-	if w.ID != "room" || w.Package != "waypointmu/waypoint-room" || w.Region != "right" || !w.Online || w.Install != "waypointmu/waypoint-room" || w.Unpublished {
-		t.Fatalf("%+v", w)
-	}
-	if _, err := e.UserWidgetInstall("", "room"); err != nil && strings.Contains(err.Error(), "not yet published") {
-		t.Fatalf("install: %v", err)
+	if w.ID != "room" || w.Package != "me/room" || w.Region != "right" || !w.BuiltIn || w.Missing != "" || len(l.Widgets) != 1 {
+		t.Fatalf("%+v", l.Widgets)
 	}
 }

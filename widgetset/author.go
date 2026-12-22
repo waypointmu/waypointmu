@@ -3,8 +3,7 @@
 package widgetset
 
 // author.go: the two layers of a widget. The author's defaults are what the widget itself supplies
-// (a built-in's shipped definition, a "@widget {json}" header of its script, a package manifest's
-// widget hint, later a probe of its main script); the player's overrides are the fields they
+// (a package manifest's attributes.widget, a "@widget {json}" header of its script, later a probe of its main script); the player's overrides are the fields they
 // changed. A saved definition lists the overridden fields in Mine; every other field follows the
 // author, so a newer author default reaches a player who never touched that field. When an author's
 // defaults change under a field the player overrode, the snapshot in the file says so (Notice) and
@@ -27,7 +26,7 @@ var layerFields = []string{"name", "icon", "region", "when", "never"}
 
 // Author is a snapshot of what a widget's author supplies.
 type Author struct {
-	Source string `json:"source"` // builtin, header, manifest or probe
+	Source string `json:"source"` // header, manifest or probe
 	Hash   string `json:"hash"`   // of the fields below: a change means the author changed them
 	Name   string `json:"name,omitempty"`
 	Icon   string `json:"icon,omitempty"`
@@ -38,24 +37,10 @@ type Author struct {
 	Notice []string `json:"notice,omitempty"`
 }
 
-// AuthorHost is what a Host adds to read a package's widget hint (its manifest's attributes.widget).
-type AuthorHost interface {
-	PackageAuthor(pkg string) (json.RawMessage, bool)
-}
-
 func (a *Author) seal() {
 	b, _ := json.Marshal([]any{a.Name, a.Icon, a.Region, a.When, a.Never})
 	h := sha256.Sum256(b)
 	a.Hash = hex.EncodeToString(h[:8])
-}
-
-func knownDef(id string) (Def, bool) {
-	for _, k := range Known {
-		if k.ID == id {
-			return k, true
-		}
-	}
-	return Def{}, false
 }
 
 func authorFromDef(d Def, source string) Author {
@@ -123,19 +108,14 @@ func headerAuthor(path string) (Author, bool) {
 
 // authorNow is what d's author supplies now, if it supplies anything.
 func (s *Set) authorNow(f file, d Def) (Author, bool) {
-	if k, ok := knownDef(d.ID); ok {
-		return authorFromDef(k, "builtin"), true
-	}
 	if d.Script != "" {
 		if a, ok := headerAuthor(d.Script); ok {
 			return a, true
 		}
 	}
-	if h, ok := s.host.(AuthorHost); ok && d.Package != "" {
-		if raw, ok := h.PackageAuthor(d.Package); ok {
-			if a, ok := authorFromHint(raw, "manifest"); ok {
-				return a, true
-			}
+	if d.Package != "" {
+		if a, ok := s.packageAuthor(d.Package); ok {
+			return a, true
 		}
 	}
 	if a, ok := f.Authors[d.ID]; ok && a.Source == "probe" {
@@ -234,8 +214,8 @@ func (s *Set) RefreshAuthors() error {
 	return s.mutate(func(f *file) error { s.authorChanges(f); return nil })
 }
 
-// ApplyDefaults drops every override of a widget: it is the author's again (for a built-in, the
-// shipped definition; for a script or package, the snapshot, still loading what it loaded).
+// ApplyDefaults drops every override of a widget: it is the author's again (for a package's widget, its
+// descriptor; for a script or package, the snapshot, still loading what it loaded).
 func (s *Set) ApplyDefaults(id string) error {
 	d, ok := s.Get(id)
 	if !ok {
@@ -251,7 +231,7 @@ func (s *Set) ApplyDefaults(id string) error {
 		if !ok {
 			return errNoAuthor
 		}
-		if k, isKnown := knownDef(cur.ID); isKnown && cur.Package == k.Package && cur.Script == "" {
+		if k, isKnown := s.declaredDef(cur.ID); isKnown && cur.Package == k.Package && cur.Script == "" {
 			f.Widgets = slices.Delete(f.Widgets, i, i+1)
 			delete(f.Authors, cur.ID)
 			return nil

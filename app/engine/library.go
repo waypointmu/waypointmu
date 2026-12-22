@@ -112,6 +112,9 @@ type LibItem struct {
 	// Starts: for a client extension, whether this client starts it (false: listed only).
 	Starts bool   `json:"starts,omitempty"`
 	Note   string `json:"note,omitempty"`
+	// Widget: the package declares it is a widget (attributes.widget), so it is listed in the
+	// Widget Manager.
+	Widget bool `json:"widget,omitempty"`
 }
 
 // Library lists the whole library: client extensions first, then the packages and libraries.
@@ -128,11 +131,14 @@ func (e *Engine) Library(worlds []string) []LibItem {
 			out = append(out, e.extItem(v, known))
 		}
 		m := e.pkgManager()
+		widgets := m.WidgetDescriptors()
 		for _, it := range m.LibraryItems() {
 			if exts[strings.ToLower(it.ID)] {
 				continue
 			}
-			out = append(out, e.libItem(m, it, known))
+			li := e.libItem(m, it, known)
+			_, li.Widget = widgets[it.ID]
+			out = append(out, li)
 		}
 		out = append(out, stdlibItems(out)...)
 	})

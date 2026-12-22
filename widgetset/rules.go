@@ -655,10 +655,13 @@ func (s *Set) textRules(now time.Time) []textRule {
 		have := map[string]bool{}
 		var all []Def
 		for _, d := range f.Widgets {
+			if d.Declared && !s.available(s.installedID(d.Package)) {
+				continue
+			}
 			have[d.ID] = true
 			all = append(all, d)
 		}
-		for _, d := range Known {
+		for _, d := range s.declared() {
 			if !have[d.ID] {
 				all = append(all, d)
 			}

@@ -57,7 +57,11 @@ type Def struct {
 	Mine    []string `json:"mine,omitempty"`
 	// Overridden marks a first-party widget whose definition the player changed.
 	Overridden bool `json:"overridden,omitempty"`
-	BuiltIn    bool `json:"builtIn,omitempty"` // a first-party package's; never written to the file
+	// BuiltIn says the widget is the one an installed package declares (attributes.widget); it is
+	// never written to the file. Declared marks a saved definition (the player's changes to such a
+	// widget) as the package's: it is listed only while the package is installed.
+	BuiltIn  bool `json:"builtIn,omitempty"`
+	Declared bool `json:"declared,omitempty"`
 }
 
 // Title is the name shown.
@@ -68,57 +72,21 @@ func (d Def) Title() string {
 	return d.ID
 }
 
-// Known are the first-party packages with a window. One is a definition while its package is
-// available, unless the file defines the same id.
-var Known = []Def{
-	{ID: "map", Name: "Map", Icon: "◈", Package: "waypointmu/waypoint-mapper", Region: "right", When: roomWhen("Room.Info", "Room.Map"), Never: neverMush()},
-	{ID: "vitals", Name: "Vitals", Icon: "♥", Package: "waypointmu/waypoint-vitals", Region: "top", When: roomWhen("Char.Vitals", "HEALTH"), Never: neverMush()},
-	{ID: "chat", Name: "Chat", Icon: "✉", Package: "waypointmu/waypoint-chat", Region: "bottom", When: chatWhen()},
-	// Room & Inventory: suggested in a game of any family (a MUSH too) that sends room, player or
-	// inventory data; the package itself yields in the GMCP+ games that show their own screens.
-	{ID: "room", Name: "Room & Inventory", Icon: "⌂", Package: "waypointmu/waypoint-room", Region: "right", When: &Node{Op: "any", Items: []Node{
-		{Kind: RuleOOB, Values: []string{"Room.Info"}},
-		{Kind: RuleOOB, Values: []string{"Room.Players"}},
-		{Kind: RuleOOB, Values: []string{"Char.Items"}},
-	}}},
+// Widgets come from two places only: the player's own definitions (a package or a script they
+// pointed a New widget at) and the installed packages that declare themselves a widget with
+// attributes.widget in their manifest (descriptor.go). Nothing is listed for a package that is not
+// installed. A package's descriptor is the widget's default definition; the player edits it as a
+// saved override on top (author.go).
+
+// legacyKnown are the ids and packages of the widgets the client once listed itself, installed or
+// not. A saved definition of one of them (an override the player made) is the package's widget:
+// it hides with the package and returns with it, keeping its choices (legacyDeclared).
+var legacyKnown = map[string]string{
+	"map":    "waypointmu/waypoint-mapper",
+	"vitals": "waypointmu/waypoint-vitals",
+	"chat":   "waypointmu/waypoint-chat",
+	"room":   "waypointmu/waypoint-room",
 }
-
-// notPublished are the first-party packages that are not in the package registry yet: the catalogue
-// lists them, but offers no Install until they are (remove the id here when it is published).
-// (None now: Room & Inventory ships with the client, so it is never "not yet published".)
-var notPublished = map[string]bool{}
-
-// roomGames are the families whose games have rooms to map and a character with vitals. A
-// MUSH-type game (family mush) is a social game: a map or a health bar is not suggested there, even
-// if the game happens to send the data.
-var roomGames = []string{"diku", "lp", "moo", "evennia", "muck", "cold", "coffeemud", "ironrealms", "custom"}
-
-// roomWhen is "suggest when the game is of a family that has rooms and characters, or sends
-// message": the family is enough, so no GMCP is needed. (The Object Editor is no widget: it is a
-// client-level extension with a screen of its own, so it is not here.)
-func roomWhen(messages ...string) *Node {
-	return &Node{Op: "any", Items: []Node{
-		{Kind: RuleGame, Values: []string{"diku", "lp", "moo", "evennia", "cold", "coffeemud", "ironrealms"}},
-		{Kind: RuleOOB, Values: messages},
-	}}
-}
-
-// chatWhen is "suggest when the game sends channel messages, or its text has a page, tell or
-// channel line": a game of any kind (a MUSH too) that talks across channels or pages.
-func chatWhen() *Node {
-	return &Node{Op: "any", Items: []Node{
-		{Kind: RuleOOB, Values: []string{"Comm.Channel"}},
-		{Kind: RuleText, Regex: true, Values: []string{chatLinePattern}},
-	}}
-}
-
-// chatLinePattern matches a line of a page, a tell or a channel: "Bob pages: hi", "From afar, Bob
-// pages: hi", "Long distance to Bob: hi", "Bob tells you, hi", "You tell Bob, hi", "<Public> Bob: hi".
-const chatLinePattern = `^(?:[^ ].{0,40} pages?: |Long distance to [^:]{1,40}: |[^ ].{0,40} tells you[:,] |You (?:paged|tell) [^ ]+|<[A-Za-z][^>]{0,30}> [^ ])`
-
-// neverMush holds a suggestion back in MUSH-type games: a map or a health bar is not suggested
-// there even if the game happens to send the data.
-func neverMush() *Node { return &Node{Kind: RuleGame, Values: []string{"mush"}} }
 
 // oldPackages are the package ids the first-party widgets were once defined with; they never matched
 // an installed package. A definition that still names one means the package that replaced it.
@@ -226,6 +194,11 @@ func (s *Set) read() (file, error) {
 			return f, fmt.Errorf("%s cannot be read: %w", path, err)
 		}
 	}
+	for i := range f.Widgets {
+		if legacyDeclared(f.Widgets[i]) {
+			f.Widgets[i].Declared = true
+		}
+	}
 	if f.On == nil {
 		f.On = map[string][]string{}
 	}
@@ -294,33 +267,46 @@ func drop(l []string, id string) []string {
 	return slices.DeleteFunc(slices.Clone(l), func(x string) bool { return x == id })
 }
 
-// defs are the file's definitions and every built-in one (listed whether or not its package is
-// installed: one that is not is "available online"), each as it reads now: layered fields follow
-// the author, old Suggest and Families are rules and NotIn.
+// defs are the file's definitions and the widgets of the installed packages that declare one, each as
+// it reads now: layered fields follow the author, old Suggest and Families are rules and NotIn. A
+// package that is not installed contributes nothing; a saved override of its widget is kept in the
+// file (with the player's switches) and listed again when the package is.
 func (s *Set) defs(f file) []Def {
-	out := make([]Def, 0, len(f.Widgets)+len(Known))
+	decl := s.declared()
+	out := make([]Def, 0, len(f.Widgets)+len(decl))
 	have := map[string]bool{}
 	for _, d := range f.Widgets {
 		d.Package = s.installedID(d.Package)
+		if d.Declared && !s.available(d.Package) {
+			continue // the package is gone: so is its widget
+		}
 		if d.Layered {
 			if a, ok := s.authorNow(f, d); ok {
 				d = applyAuthor(normalized(d), a)
 			}
 		}
-		if _, ok := knownDef(d.ID); ok {
+		if k, ok := declaredBy(decl, d.ID); ok && k.Package == d.Package && d.Script == "" {
 			d.BuiltIn, d.Overridden = true, true
 		}
 		out = append(out, normalized(d))
 		have[d.ID] = true
 	}
-	for _, d := range Known {
+	for _, d := range decl {
 		if !have[d.ID] {
-			d.BuiltIn = true
-			out = append(out, normalized(d))
+			out = append(out, d)
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool { return strings.ToLower(out[i].Title()) < strings.ToLower(out[j].Title()) })
 	return out
+}
+
+func declaredBy(l []Def, id string) (Def, bool) {
+	for _, d := range l {
+		if d.ID == id {
+			return d, true
+		}
+	}
+	return Def{}, false
 }
 
 func (s *Set) available(id string) bool {
@@ -422,6 +408,7 @@ func (s *Set) Define(d Def, replacing string) error {
 		return fmt.Errorf("%q cannot be a widget's id: use letters, digits, - . _", d.ID)
 	}
 	d.Package = strings.TrimSpace(d.Package)
+	d.Declared = false
 	if d.Script != "" {
 		d.Script = s.resolve(strings.TrimSpace(d.Script))
 		if e := strings.ToLower(filepath.Ext(d.Script)); e != ".js" && e != ".lua" {
@@ -434,11 +421,14 @@ func (s *Set) Define(d Def, replacing string) error {
 	if (d.Script == "") == (d.Package == "") {
 		return errors.New("a widget loads one thing: a package or a script file")
 	}
-	if d.Package != "" && !s.available(d.Package) && !knownPackage(d.Package) {
+	if d.Package != "" && !s.available(d.Package) {
 		return fmt.Errorf("there is no package %q here (/package list), and it does not end in .js or .lua", d.Package)
 	}
 	if d.Package != "" {
 		d.Package = s.installedID(d.Package)
+		if k, ok := s.declaredDef(d.ID); ok && k.Package == d.Package {
+			d.Declared = true
+		}
 	}
 	switch d.Region {
 	case "", "left", "right", "top", "bottom":
@@ -490,7 +480,7 @@ func (s *Set) Define(d Def, replacing string) error {
 				f.Authors = map[string]Author{}
 			}
 			f.Authors[d.ID] = a
-			if k, isKnown := knownDef(d.ID); isKnown && len(d.Mine) == 0 && d.Package == k.Package && d.Script == "" {
+			if k, isKnown := s.declaredDef(d.ID); isKnown && len(d.Mine) == 0 && d.Package == k.Package && d.Script == "" {
 				return nil // nothing of the shipped definition changed: no override
 			}
 		}
@@ -517,7 +507,7 @@ func (s *Set) Delete(id string) error {
 		return fmt.Errorf("no widget %q; /widget list shows them", id)
 	}
 	if d.BuiltIn {
-		return fmt.Errorf("%s is built in; /widget off %s switches it off (Apply defaults in the Widget Manager undoes your changes)", d.Title(), d.ID)
+		return fmt.Errorf("%s comes from its package; /widget off %s switches it off, and removing the package (Package Manager) takes it away (Apply defaults in the Widget Manager undoes your changes)", d.Title(), d.ID)
 	}
 	s.unloadEverywhere(d)
 	return s.mutate(func(f *file) error {
@@ -555,13 +545,6 @@ type Status struct {
 	Held string `json:"held,omitempty"`
 	// Why says what makes it suggested (a rule that matched), in plain words.
 	Why string `json:"why,omitempty"`
-	// Online: the package is not installed but the widget is a first-party one that can be
-	// installed from the package registry; Install is the name to install it by.
-	Online  bool   `json:"online,omitempty"`
-	Install string `json:"install,omitempty"`
-	// Unpublished: the package is a first-party one that is not in the registry yet; there is
-	// nothing to install, and Install is empty.
-	Unpublished bool `json:"unpublished,omitempty"`
 	// Defaults are the author's values (the layer under the player's overrides); AuthorChanged lists
 	// the overridden fields whose author value has changed since the player last looked.
 	Defaults *Author `json:"defaults,omitempty"`
@@ -576,21 +559,6 @@ type Status struct {
 	// Auto: it is on only because a rule matched (Enabled is true, nothing was saved).
 	Auto          bool     `json:"auto,omitempty"`
 	AuthorChanged []string `json:"authorChanged,omitempty"`
-}
-
-// registryName is the shape of a package id the registry installs by (namespace/name).
-var registryName = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*$`)
-
-// NotPublished reports whether pkg is a first-party package that is not in the registry yet.
-func NotPublished(pkg string) bool { return notPublished[strings.ToLower(pkg)] }
-
-func knownPackage(id string) bool {
-	for _, k := range Known {
-		if strings.EqualFold(k.Package, id) {
-			return true
-		}
-	}
-	return false
 }
 
 // List is every widget as world sees it ("" is no world: only what is on for all).
@@ -625,13 +593,6 @@ func (s *Set) status(f file, world string, d Def) Status {
 		st.Loaded = world != "" && s.host.ScriptLoaded(world, d.Script)
 	} else if !s.available(d.Package) {
 		st.Missing = "the package " + d.Package + " is not installed"
-		if registryName.MatchString(strings.ToLower(d.Package)) {
-			st.Install = strings.ToLower(d.Package)
-		}
-		st.Online = knownPackage(d.Package)
-		if st.Online && NotPublished(d.Package) {
-			st.Online, st.Install, st.Unpublished = false, "", true
-		}
 	} else if mpkg.IsStdID(d.Package) {
 		// one source of truth: the package's own switches (its default, the world's choice, an
 		// off override), the same record the Package Manager shows
@@ -671,8 +632,7 @@ func (s *Set) status(f file, world string, d Def) Status {
 			st.AuthorChanged = sn.Notice
 		}
 	}
-	// a widget whose package is not installed is still suggested: the suggestion offers the install
-	if !st.Enabled && (st.Missing == "" || st.Install != "" || st.Unpublished) {
+	if !st.Enabled && st.Missing == "" {
 		if v := s.evaluate(world, d); v.matched {
 			st.Why, st.Held = v.why, v.held
 			st.Suggested = v.held == ""

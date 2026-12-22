@@ -3,6 +3,7 @@
 package engine
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -10,21 +11,28 @@ import (
 	"github.com/waypointmu/waypointmu/swp/proto"
 )
 
-// stdWidgets installs a stand-in package for each built-in widget (the real ones sit in a reserved
-// namespace a test cannot sign for) and points the widget at it, keeping its rules.
+// The descriptors the first-party widget packages carry (attributes["waypointmu-client"].widget in
+// waypointmu-libs): the stand-in packages declare the same rules.
+const (
+	gameFamilies = `["diku","lp","moo","evennia","cold","coffeemud","ironrealms"]`
+	chatPattern  = `^(?:[^ ].{0,40} pages?: |Long distance to [^:]{1,40}: |[^ ].{0,40} tells you[:,] |You (?:paged|tell) [^ ]+|<[A-Za-z][^>]{0,30}> [^ ])`
+)
+
+var widgetDescriptors = map[string]string{
+	"map":    `{"id":"map","name":"Map","icon":"◈","region":"right","when":{"op":"any","items":[{"kind":"game","values":` + gameFamilies + `},{"kind":"oob","values":["Room.Info","Room.Map"]}]},"never":{"kind":"game","values":["mush"]}}`,
+	"vitals": `{"id":"vitals","name":"Vitals","icon":"♥","region":"top","when":{"op":"any","items":[{"kind":"game","values":` + gameFamilies + `},{"kind":"oob","values":["Char.Vitals","HEALTH"]}]},"never":{"kind":"game","values":["mush"]}}`,
+	"room":   `{"id":"room","name":"Room & Inventory","icon":"⌂","region":"right","when":{"op":"any","items":[{"kind":"oob","values":["Room.Info"]},{"kind":"oob","values":["Room.Players"]},{"kind":"oob","values":["Char.Items"]}]}}`,
+	"chat":   `{"id":"chat","name":"Chat","icon":"✉","region":"bottom","when":{"op":"any","items":[{"kind":"oob","values":["Comm.Channel"]},{"kind":"text","regex":true,"values":[` + jsonQuote(chatPattern) + `]}]}}`,
+}
+
+func jsonQuote(s string) string { b, _ := json.Marshal(s); return string(b) }
+
+// stdWidgets installs a stand-in package for each first-party widget (the real ones sit in a reserved
+// namespace a test cannot sign for), each declaring the widget the real package declares.
 func stdWidgets(t *testing.T, e *Engine, r *recorder, ids ...string) {
 	t.Helper()
 	for _, id := range ids {
-		installAttached(t, e, r, "elsewhere", "me/"+id)
-		l, err := e.UserWidgetList("")
-		if err != nil {
-			t.Fatal(err)
-		}
-		d := ownWidget(l, id).Def
-		d.Package = "me/" + id
-		if err := e.UserWidgetSave(d, id); err != nil {
-			t.Fatal(err)
-		}
+		installAttachedWidget(t, e, r, "elsewhere", "me/"+id, widgetDescriptors[id])
 	}
 }
 
@@ -76,7 +84,9 @@ func TestAttachedRuleMatchShowsWidgets(t *testing.T) {
 	if _, err := e.UserWidgetSwitch(attTab, "chat", false, false); err != nil {
 		t.Fatal(err)
 	}
-	_ = e.Do(func() { run.Line(attKeyT, line.Line{Session: "s1", Spans: []line.Span{{Text: "Bob pages: again"}}}, true) })
+	_ = e.Do(func() {
+		run.Line(attKeyT, line.Line{Session: "s1", Spans: []line.Span{{Text: "Bob pages: again"}}}, true)
+	})
 	if st := attWidget(t, e, attTab, "chat"); st.Enabled || st.Source != "off" || st.Label != "Off: you turned it off" || pkgRunning(e, attKeyT, "me/chat") {
 		t.Fatalf("chat after off: %+v", st.Status)
 	}

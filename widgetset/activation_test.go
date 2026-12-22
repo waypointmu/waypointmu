@@ -15,6 +15,7 @@ import (
 
 func chatManifest() (string, map[string]string) {
 	return `{"format":1,"id":"waypointmu/waypoint-chat","kind":"world","version":"1.0.0","title":"Chat","scope":"world",
+		"attributes":{"waypointmu-client":{"widget":` + descChat + `}},
 		"targets":[{"platform":"waypointmu-engine","versions":"*","sandbox":"enforced"}],
 		"entries":[{"lang":"lua","file":"main.lua","priority":1}]}`, map[string]string{"main.lua": "v = 1"}
 }
@@ -37,7 +38,7 @@ func stdWidgets(t *testing.T) (*Set, *mpkg.Manager) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := &pkgHost{fakeHost: fakeHost{loaded: map[string]bool{}, worlds: []string{"A", "B", "C"}}, m: m}
+	h := &descHost{pkgHost: pkgHost{fakeHost: fakeHost{loaded: map[string]bool{}, worlds: []string{"A", "B", "C"}}, m: m}}
 	return New(data, FrontGUI, h), m
 }
 

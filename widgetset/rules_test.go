@@ -39,7 +39,9 @@ func rulesSet(t *testing.T, d Def) (*Set, *gameHost) {
 		d.ID = "w"
 	}
 	if d.Package == "" && d.Script == "" {
-		d.Package = "waypointmu/waypoint-chat" // not installed: still a definition
+		d.Script = filepath.Join(dir, "js", "w.js") // a script of the player's: no package is needed
+		_ = os.MkdirAll(filepath.Dir(d.Script), 0o755)
+		_ = os.WriteFile(d.Script, []byte("export function start(){}\n"), 0o644)
 	}
 	if err := s.Define(d, ""); err != nil {
 		t.Fatal(err)
@@ -275,32 +277,32 @@ func TestOldShapesConvert(t *testing.T) {
 	}
 }
 
-// The shipped Map and Vitals: a MUSH that sends the data is still not offered them; a Diku game is,
-// with no GMCP at all; Chat waits for channels.
-func TestShippedDefaults(t *testing.T) {
-	dir := t.TempDir()
-	h := &gameHost{fakeHost: fakeHost{loaded: map[string]bool{}, worlds: []string{"M", "D", "X"}}, info: map[string]GameInfo{
+// The first-party descriptors: a MUSH that sends the data is still not shown the Map or Vitals; a
+// Diku game is, with no GMCP at all; Chat waits for channels.
+func TestFirstPartyDescriptorDefaults(t *testing.T) {
+	e := newWidgetEnv(t, []string{"A", "M", "D", "X"}, map[string]GameInfo{
 		"M": {Type: "cobramush", Family: "mush", Known: true},
 		"D": {Type: "circlemud", Family: "diku", Known: true},
 		"X": {},
-	}}
-	s := New(dir, FrontGUI, h)
+	})
+	e.installFirstParty()
+	s := e.Set
 	s.Saw("M", "Room.Info")
 	s.Saw("M", "Char.Vitals")
 	s.Saw("M", "Comm.Channel")
 	for _, id := range []string{"map", "vitals"} {
-		if st := stOf(t, s, "M", id); st.Suggested || st.Held == "" {
+		if st := stOf(t, s, "M", id); st.Auto || st.Held == "" {
 			t.Fatalf("a MUSH sending data is held back: %+v", st)
 		}
-		if st := stOf(t, s, "D", id); !st.Suggested || !strings.Contains(st.Why, "Diku-style") {
-			t.Fatalf("a Diku game is offered %s without any GMCP: %+v", id, st)
+		if st := stOf(t, s, "D", id); !st.Auto || !strings.Contains(st.Why, "Diku-style") {
+			t.Fatalf("a Diku game is shown %s without any GMCP: %+v", id, st)
 		}
 	}
-	if !stOf(t, s, "M", "chat").Suggested || stOf(t, s, "D", "chat").Suggested {
+	if !stOf(t, s, "M", "chat").Auto || stOf(t, s, "D", "chat").Auto {
 		t.Fatal("chat follows Comm.Channel only")
 	}
 	s.Saw("X", "Room.Info")
-	if st := stOf(t, s, "X", "map"); st.Suggested || !strings.Contains(st.Held, "waiting") {
+	if st := stOf(t, s, "X", "map"); st.Auto || !strings.Contains(st.Held, "waiting") {
 		t.Fatalf("until the game type is known: %+v", st)
 	}
 }
@@ -309,7 +311,9 @@ func TestShippedDefaults(t *testing.T) {
 func TestFrontEndFilesAndMigration(t *testing.T) {
 	dir := t.TempDir()
 	legacy := filepath.Join(dir, "widgets.json")
-	old := `{"schema":1,"widgets":[{"id":"hp","name":"Health","package":"waypointmu/waypoint-chat"}]}`
+	_ = os.MkdirAll(filepath.Join(dir, "js"), 0o755)
+	_ = os.WriteFile(filepath.Join(dir, "js", "hp.js"), []byte("export function start(){}\n"), 0o644)
+	old := `{"schema":1,"widgets":[{"id":"hp","name":"Health","script":` + jsonString(filepath.Join(dir, "js", "hp.js")) + `}]}`
 	if err := os.WriteFile(legacy, []byte(old), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -346,27 +350,35 @@ func TestFrontEndFilesAndMigration(t *testing.T) {
 	}
 }
 
-// A built-in is listed with its package missing, labelled online, with the name to install it by;
-// a suggestion for it offers the install; editing is an override that Apply defaults removes.
-func TestCatalogueOverrideAndReset(t *testing.T) {
-	dir := t.TempDir()
-	h := &gameHost{fakeHost: fakeHost{loaded: map[string]bool{}, worlds: []string{"A"}}, info: map[string]GameInfo{"A": {Type: "circlemud", Family: "diku", Known: true}}}
-	s := New(dir, FrontGUI, h)
+// Nothing is known of a package that is not installed: no widget, no suggestion. Once it is installed
+// its descriptor is the widget; editing it is an override that Apply defaults removes; removing the
+// package takes the widget away and installing it again brings the override and the switches back.
+func TestDescriptorWidgetsOverrideAndReset(t *testing.T) {
+	e := newWidgetEnv(t, []string{"A", "B"}, map[string]GameInfo{"A": {Type: "circlemud", Family: "diku", Known: true}, "B": {Type: "circlemud", Family: "diku", Known: true}})
+	s := e.Set
+	if l, err := s.List("A"); err != nil || len(l) != 0 {
+		t.Fatalf("nothing installed, nothing listed: %v %v", l, err)
+	}
+	s.Saw("A", "Room.Info")
+	if l, _ := s.List("A"); len(l) != 0 {
+		t.Fatalf("a suggestion for what is not installed: %v", l)
+	}
+	if _, err := s.On("A", "map", false); err == nil {
+		t.Fatal("no such widget")
+	}
+	e.installFirstParty()
 	chat := stOf(t, s, "A", "chat")
-	if !chat.BuiltIn || !chat.Online || chat.Install != "waypointmu/waypoint-chat" || chat.Missing == "" {
+	if !chat.BuiltIn || chat.Missing != "" || chat.Package != "waypointmu/waypoint-chat" || chat.Region != "bottom" {
 		t.Fatalf("%+v", chat)
 	}
-	m := stOf(t, s, "A", "map")
-	if !m.Suggested || m.Install != "waypointmu/waypoint-mapper" || !strings.Contains(m.Why, "Diku-style") {
-		t.Fatalf("a diku game is offered the map, to install, with no OOB: %+v", m)
-	}
-	if _, err := s.On("A", "map", false); err == nil || !strings.Contains(err.Error(), "not installed") {
-		t.Fatalf("nothing is installed for the player: %v", err)
+	m := stOf(t, s, "B", "map")
+	if !m.Enabled || !m.Auto || !strings.Contains(m.Why, "Diku-style") {
+		t.Fatalf("a diku game shows the map by itself: %+v", m)
 	}
 	if _, ok := s.Get("objects"); ok {
 		t.Fatal("objects")
 	}
-	// edit every field of a built-in
+	// edit every field
 	d, _ := s.Get("map")
 	d.Name, d.Icon, d.Region = "My map", "M", "left"
 	d.When = cond(RuleText, "exits:")
@@ -383,12 +395,24 @@ func TestCatalogueOverrideAndReset(t *testing.T) {
 			t.Errorf("%s not marked as the player's: %v", f, got.Mine)
 		}
 	}
-	if got.Defaults == nil || got.Defaults.Name != "Map" || got.Defaults.Source != "builtin" {
+	if got.Defaults == nil || got.Defaults.Name != "Map" || got.Defaults.Source != "manifest" {
 		t.Fatalf("%+v", got.Defaults)
 	}
-	// the other widgets are untouched
 	if v := stOf(t, s, "A", "vitals"); v.Name != "Vitals" || v.Overridden {
 		t.Fatalf("%+v", v)
+	}
+	// the package goes: the widget does, even with an override saved
+	var rerr error
+	e.m.UninstallEverywhere("waypointmu/waypoint-mapper", false, func(_ string, er error) { rerr = er })
+	if rerr != nil {
+		t.Fatal(rerr)
+	}
+	if l, _ := s.List("A"); slices.ContainsFunc(l, func(x Status) bool { return x.ID == "map" }) {
+		t.Fatal("a removed package's widget is still listed")
+	}
+	e.install("waypointmu/waypoint-mapper", descMap)
+	if got = stOf(t, s, "A", "map"); got.Name != "My map" || !got.Overridden {
+		t.Fatalf("the override comes back with the package: %+v", got)
 	}
 	if err := s.ApplyDefaults("map"); err != nil {
 		t.Fatal(err)
@@ -401,13 +425,34 @@ func TestCatalogueOverrideAndReset(t *testing.T) {
 	if strings.Contains(string(b), `"id": "map"`) {
 		t.Fatalf("the override is gone from the file: %s", b)
 	}
-	// saving a built-in unchanged is no override either
+	// saving a package's widget unchanged is no override either
 	d, _ = s.Get("chat")
 	if err := s.Define(d, "chat"); err != nil {
 		t.Fatal(err)
 	}
 	if stOf(t, s, "A", "chat").Overridden {
-		t.Fatal("an unchanged built-in is not an override")
+		t.Fatal("an unchanged widget is not an override")
+	}
+}
+
+// A saved choice or definition for an id the client once listed itself (chat, map, vitals, room) is
+// kept while its package is not installed, and applies again as soon as it is.
+func TestOldCatalogueChoicesApplyWhenInstalled(t *testing.T) {
+	e := newWidgetEnv(t, []string{"A"}, nil)
+	old := `{"schema":1,"widgets":[{"id":"chat","name":"My chat","package":"waypointmu/waypoint-chat","region":"top","overridden":true}],"on":{"A":["map"]},"off":{"A":["vitals"]}}`
+	if err := os.WriteFile(e.Set.Path(), []byte(old), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if l, err := e.Set.List("A"); err != nil || len(l) != 0 {
+		t.Fatalf("not installed, not listed: %v %v", l, err)
+	}
+	e.installFirstParty()
+	if st := stOf(t, e.Set, "A", "chat"); st.Name != "My chat" || st.Region != "top" || !st.BuiltIn {
+		t.Fatalf("%+v", st)
+	}
+	b, _ := os.ReadFile(e.Set.Path())
+	if !strings.Contains(string(b), `"vitals"`) {
+		t.Fatalf("the choices stayed in the file: %s", b)
 	}
 }
 
@@ -467,38 +512,31 @@ func TestAuthorHeaderLayersAndRefresh(t *testing.T) {
 	}
 }
 
-// Room & Inventory is a known widget with a window on the right. It is suggested for any of Room.Info,
-// Room.Players or Char.Items (also sub-messages) in any family, a MUSH included; it is offered
-// as "not yet published" with nothing to install while the registry has no such package.
-func TestRoomWidgetIsKnown(t *testing.T) {
-	h := &gameHost{fakeHost: fakeHost{loaded: map[string]bool{}, worlds: []string{"M", "D"}}, info: map[string]GameInfo{
-		"M": {Type: "cobramush", Family: "mush", Known: true}, "D": {Type: "circlemud", Family: "diku", Known: true}}}
-	s := New(t.TempDir(), FrontGUI, h)
-	r := stOf(t, s, "M", "room")
-	if !r.BuiltIn || r.Name != "Room & Inventory" || r.Package != "waypointmu/waypoint-room" || r.Region != "right" || r.Never != nil {
+// Room & Inventory's descriptor: a window on the right, suggested for any of Room.Info, Room.Players or
+// Char.Items (also sub-messages) in any family, a MUSH included.
+func TestRoomWidgetDescriptor(t *testing.T) {
+	info := map[string]GameInfo{"M": {Type: "cobramush", Family: "mush", Known: true}, "D": {Type: "circlemud", Family: "diku", Known: true}}
+	e := newWidgetEnv(t, []string{"M", "D"}, info)
+	e.install("waypointmu/waypoint-room", descRoom)
+	r := stOf(t, e.Set, "M", "room")
+	if !r.BuiltIn || r.Name != "Room & Inventory" || r.Package != "waypointmu/waypoint-room" || r.Region != "right" || r.Never != nil || r.Missing != "" {
 		t.Fatalf("%+v", r)
 	}
-	// the package ships with the client: never "not yet published", installable (from the client's copy)
-	if !r.Online || r.Install != "waypointmu/waypoint-room" || r.Unpublished || r.Missing == "" {
-		t.Fatalf("a shipped package is offered for install: %+v", r)
-	}
-	if r.Suggested {
+	if r.Suggested || r.Enabled && r.Source == "rule" {
 		t.Fatalf("suggested before the game sent anything: %+v", r)
 	}
 	for _, msg := range []string{"Room.Info", "Room.Players", "Char.Items.List"} {
 		for _, w := range []string{"M", "D"} {
-			s2 := New(t.TempDir(), FrontGUI, h)
-			s2.Saw(w, msg)
-			if st := stOf(t, s2, w, "room"); !st.Suggested {
-				t.Errorf("%s in %s did not suggest the room widget: %+v", msg, w, st)
+			e := newWidgetEnv(t, []string{"M", "D"}, info)
+			e.install("waypointmu/waypoint-room", descRoom)
+			e.Set.Saw(w, msg)
+			if st := stOf(t, e.Set, w, "room"); !st.Auto || st.Source != "rule" {
+				t.Errorf("%s in %s did not show the room widget: %+v", msg, w, st)
 			}
 		}
 	}
-	s.Saw("M", "Char.Vitals")
-	if st := stOf(t, s, "M", "room"); st.Suggested {
-		t.Errorf("Char.Vitals suggested it: %+v", st)
-	}
-	if NotPublished("waypointmu/waypoint-room") || NotPublished("waypointmu/waypoint-chat") {
-		t.Error("NotPublished: Room & Inventory ships with the client")
+	e.Set.Saw("M", "Char.Vitals")
+	if st := stOf(t, e.Set, "M", "room"); st.Auto {
+		t.Errorf("Char.Vitals showed it: %+v", st)
 	}
 }

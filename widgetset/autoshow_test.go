@@ -88,26 +88,30 @@ func TestChatShowsOnPageLines(t *testing.T) {
 	}
 }
 
-// Defaults for the other built-in widgets: Room & Inventory wants Room.Info, Room.Players or
-// Char.Items; the Map also Room.Map; Vitals also the MSDP HEALTH variable; Chat Comm.Channel.
-func TestBuiltInRulesNameTheirMessages(t *testing.T) {
+// The first-party descriptors: Room & Inventory wants Room.Info, Room.Players or Char.Items; the Map
+// also Room.Map; Vitals also the MSDP HEALTH variable; Chat Comm.Channel.
+func TestFirstPartyRulesNameTheirMessages(t *testing.T) {
 	want := map[string][]string{
 		"room":   {"Room.Info", "Room.Players", "Char.Items"},
 		"map":    {"Room.Info", "Room.Map"},
 		"vitals": {"Char.Vitals", "HEALTH"},
 		"chat":   {"Comm.Channel"},
 	}
-	for _, d := range Known {
-		d = normalized(d)
+	for _, p := range firstParty {
+		desc, ok := ParseDescriptor(p.pkg, []byte(p.desc))
+		if !ok {
+			t.Fatalf("%s: not a descriptor", p.id)
+		}
+		d := normalized(Def{When: desc.Author.When})
 		var names []string
 		oobNames(d.When, false, &names)
-		for _, w := range want[d.ID] {
+		for _, w := range want[p.id] {
 			found := false
 			for _, n := range names {
 				found = found || strings.EqualFold(n, w)
 			}
 			if !found {
-				t.Errorf("%s: no rule for %s (%v)", d.ID, w, names)
+				t.Errorf("%s: no rule for %s (%v)", p.id, w, names)
 			}
 		}
 	}
