@@ -15,6 +15,7 @@ import (
 	"github.com/waypointmu/waypointmu/devtools"
 	"github.com/waypointmu/waypointmu/lang/js"
 	"github.com/waypointmu/waypointmu/net/telnet"
+	"github.com/waypointmu/waypointmu/swp/proto"
 )
 
 // Developer Tools (waypointmu docs/design/17-devtools.md): every connection's telnet tap, the
@@ -250,4 +251,16 @@ func (e *Engine) cmdCopy(args string) {
 		return
 	}
 	e.echo(fmt.Sprintf("%% Copied %d characters.", len([]rune(text))))
+}
+
+// relayNote is the Network timeline's line for an attached world's session state.
+func relayNote(relay string, s proto.SessionInfo) string {
+	state := s.State
+	if s.State == proto.StateEnded {
+		state = "ended"
+		if s.EndReason != "" {
+			state += " (" + s.EndReason + ")"
+		}
+	}
+	return "seen by this client via " + relay + ": session " + state + " (lines, GMCP and MSDP as the relay sent them here; the raw telnet bytes are on the relay)"
 }

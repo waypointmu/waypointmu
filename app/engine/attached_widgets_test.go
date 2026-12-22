@@ -1,0 +1,183 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package engine
+
+import (
+	"strings"
+	"sync"
+
+	"github.com/waypointmu/waypointmu/devtools"
+	"testing"
+
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/line"
+	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/widgetset"
+)
+
+const (
+	attKeyT = "trek.example:4201 @home"
+	attTab  = "@home/s1"
+)
+
+func attachWorld(t *testing.T, e *Engine, gameType string) *AttachedRunner {
+	t.Helper()
+	r := e.AttachedRunner("home", func(rid string) string { return "@home/" + rid })
+	_ = e.Do(func() {
+		r.Session(attKeyT, proto.SessionInfo{ID: "s1", Name: "trek", Host: "trek.example", Port: 4201,
+			State: proto.StateConnected, GameType: gameType, GameTypeSource: "banner", WorldID: "w-42"})
+	})
+	return r
+}
+
+func attWidget(t *testing.T, e *Engine, world, id string) UserWidget {
+	t.Helper()
+	l, err := e.UserWidgetList(world)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ownWidget(l, id)
+}
+
+// A world the relay says is CobraMUSH holds the Map and Vitals back although it sends Room.Info;
+// the Widget Manager asks by tab and by world key and gets the same answer.
+func TestAttachedMushHoldsMapBack(t *testing.T) {
+	e, _ := newEngine(t)
+	r := attachWorld(t, e, "cobramush")
+	_ = e.Do(func() {
+		r.Data(attKeyT, proto.GmcpMsg{T: "gmcp", Package: "Room.Info", Data: []byte(`{"num":1}`)}, true)
+		r.Data(attKeyT, proto.GmcpMsg{T: "gmcp", Package: "Char.Vitals", Data: []byte(`{}`)}, true)
+	})
+	for _, w := range []string{attTab, attKeyT} {
+		for _, id := range []string{"map", "vitals"} {
+			if st := attWidget(t, e, w, id); st.Suggested || st.Held == "" {
+				t.Errorf("%s %s on a MUSH: %+v", w, id, st.Status)
+			}
+		}
+	}
+}
+
+// A game of another family that sends Room.Info is offered the Map; a game whose type is unknown
+// is not offered the restricted widgets yet.
+func TestAttachedOtherGameSuggestsMap(t *testing.T) {
+	e, _ := newEngine(t)
+	r := attachWorld(t, e, "circlemud")
+	_ = e.Do(func() {
+		r.Data(attKeyT, proto.GmcpMsg{T: "gmcp", Package: "Room.Info", Data: []byte(`{"num":1}`)}, true)
+	})
+	if st := attWidget(t, e, attTab, "map"); !st.Suggested {
+		t.Fatalf("circlemud: %+v", st.Status)
+	}
+	if st := attWidget(t, e, attKeyT, "map"); !st.Suggested {
+		t.Fatalf("by key: %+v", st.Status)
+	}
+	e2, _ := newEngine(t)
+	r2 := attachWorld(t, e2, "")
+	_ = e2.Do(func() {
+		r2.Data(attKeyT, proto.GmcpMsg{T: "gmcp", Package: "Room.Info", Data: []byte(`{"num":1}`)}, true)
+	})
+	if st := attWidget(t, e2, attTab, "map"); st.Suggested {
+		t.Fatalf("unresolved type: %+v", st.Status)
+	}
+}
+
+// Game rules and exact-world rules match an attached world; so do text rules on its live lines.
+func TestAttachedRules(t *testing.T) {
+	e, _ := newEngine(t)
+	r := attachWorld(t, e, "cobramush")
+	save := func(id string, rules ...widgetset.Rule) {
+		d := attWidget(t, e, attTab, id).Def
+		d.Rules = rules
+		if err := e.UserWidgetSave(d, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save("map", widgetset.Rule{Kind: widgetset.RuleGame, Value: "cobramush"})
+	if st := attWidget(t, e, attTab, "map"); !st.Suggested {
+		t.Fatalf("game rule: %+v", st.Status)
+	}
+	save("map", widgetset.Rule{Kind: widgetset.RuleGame, Value: "circlemud"})
+	if st := attWidget(t, e, attTab, "map"); st.Suggested {
+		t.Fatalf("wrong game: %+v", st.Status)
+	}
+	save("map", widgetset.Rule{Kind: widgetset.RuleWorld, Value: "w-42"})
+	if st := attWidget(t, e, attTab, "map"); !st.Suggested {
+		t.Fatalf("exact world: %+v", st.Status)
+	}
+	save("chat", widgetset.Rule{Kind: widgetset.RuleText, Value: "viewscreen"})
+	if st := attWidget(t, e, attTab, "chat"); st.Suggested {
+		t.Fatalf("before the text: %+v", st.Status)
+	}
+	_ = e.Do(func() {
+		r.Line(attKeyT, line.Line{Session: "s1", Spans: []line.Span{{Text: "You see a viewscreen."}}}, true)
+	})
+	if st := attWidget(t, e, attTab, "chat"); !st.Suggested {
+		t.Fatalf("text rule: %+v", st.Status)
+	}
+}
+
+// The saved world of the relay world's address gives the TinyFugue type.
+func TestAttachedSavedWorldTFType(t *testing.T) {
+	e, _ := newEngine(t)
+	e.o.Worlds = func() []gtfparser.WorldInfo {
+		return []gtfparser.WorldInfo{{Name: "trek", Type: "tiny.muck", Host: "trek.example", Port: "4201", ID: "saved1"}}
+	}
+	attachWorld(t, e, "cobramush")
+	var g widgetset.GameInfo
+	_ = e.Do(func() { g = widgetHost{e}.Game(attTab) })
+	if g.TFType != "tiny.muck" || g.WorldID != "saved1" || g.Type != "cobramush" || g.Family != "mush" || !g.Known {
+		t.Fatalf("%+v", g)
+	}
+}
+
+// What this client sees of a relay world reaches the Network panel under the tab, labelled with the
+// relay: the session state, lines, GMCP (a password is hidden) and MSDP.
+func TestAttachedDevToolsNetwork(t *testing.T) {
+	e, _ := newEngine(t)
+	var got []devtools.Frame
+	var mu sync.Mutex
+	detach := e.DevTools().Attach(func(m devtools.Msg) {
+		if m.Net != nil {
+			mu.Lock()
+			got = append(got, *m.Net)
+			mu.Unlock()
+		}
+	})
+	defer detach()
+	r := attachWorld(t, e, "circlemud")
+	_ = e.Do(func() {
+		r.Line(attKeyT, line.Line{Session: "s1", Spans: []line.Span{{Text: "You see a viewscreen."}}}, true)
+		r.Line(attKeyT, line.Line{Session: "s1", Spans: []line.Span{{Text: "old"}}}, false) // a replay is not traffic
+		r.Data(attKeyT, proto.GmcpMsg{T: "gmcp", Package: "Room.Info", Data: []byte(`{"num":1,"password":"x"}`)}, true)
+		r.Data(attKeyT, proto.MsdpMsg{T: "msdp", Vars: map[string]any{"HEALTH": "10"}}, true)
+	})
+	mu.Lock()
+	defer mu.Unlock()
+	var kinds []string
+	for _, f := range got {
+		if f.Session != attTab || f.Via != "home" || f.Dir != "in" {
+			t.Errorf("frame %+v", f)
+		}
+		kinds = append(kinds, f.Kind+"/"+f.Proto+"/"+f.Name)
+		if f.Proto == "gmcp" && (!f.Redacted || strings.Contains(string(f.Raw), `"x"`)) {
+			t.Errorf("password shown: %+v %s", f, f.Raw)
+		}
+	}
+	want := []string{"note//", "text//", "sb/gmcp/Room.Info", "sb/msdp/"}
+	if strings.Join(kinds, " ") != strings.Join(want, " ") {
+		t.Fatalf("frames %v want %v", kinds, want)
+	}
+}
+
+// A flood is capped, and the gap is said.
+func TestRelayTapCapsVolume(t *testing.T) {
+	h := devtools.NewHub(devtools.Options{})
+	h.SetRecording(true)
+	tap := h.Relay("@home/s1", "home")
+	for i := 0; i < 1000; i++ {
+		tap.Line("x", false)
+	}
+	if n := len(h.Frames("@home/s1")); n != 300 {
+		t.Fatalf("%d frames kept", n)
+	}
+}

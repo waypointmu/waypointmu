@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/waypointmu/waypointmu/gmcp"
@@ -17,6 +18,7 @@ import (
 	"github.com/waypointmu/waypointmu/lang/tf"
 	"github.com/waypointmu/waypointmu/perm"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
+	wsess "github.com/waypointmu/waypointmu/session"
 	"github.com/waypointmu/waypointmu/widgetset"
 )
 
@@ -108,12 +110,21 @@ func (h widgetHost) Worlds() []string {
 			out = append(out, name)
 		}
 	}
+	for key, aw := range h.e.att.worlds { // the worlds a relay holds, by their world key
+		if aw.open {
+			out = append(out, key)
+		}
+	}
 	return out
 }
 
 // GameFamily is the family of the world's game type (widgetset.FamilyHost): known once detection
 // settled or the player chose a type, "" for "other".
 func (h widgetHost) GameFamily(world string) (string, bool) {
+	if aw := h.e.attached(world); aw != nil {
+		g := h.e.attGame(aw)
+		return g.Family, g.Known
+	}
 	s := h.e.sessions[world]
 	if s == nil || s.gt == nil {
 		return "", false
@@ -125,6 +136,9 @@ func (h widgetHost) GameFamily(world string) (string, bool) {
 // Game is what the widget rules know of the world's game (widgetset.GameHost): the settled game
 // type, the TinyFugue world type of its record and the saved world's id.
 func (h widgetHost) Game(world string) widgetset.GameInfo {
+	if aw := h.e.attached(world); aw != nil {
+		return h.e.attGame(aw)
+	}
 	s := h.e.sessions[world]
 	if s == nil {
 		return widgetset.GameInfo{}
@@ -137,12 +151,45 @@ func (h widgetHost) Game(world string) widgetset.GameInfo {
 	return g
 }
 
+// attGame is what the widget rules know of an attached world's game: the type its relay settled
+// (SessionInfo.GameType, mapped to its family), the address, and the saved world of that address
+// when this client has one (its TinyFugue type, its id and its own game type when the relay has none).
+func (e *Engine) attGame(aw *attWorld) widgetset.GameInfo {
+	g := widgetset.GameInfo{WorldID: aw.info.WorldID}
+	t := aw.info.GameType
+	if e.o.Worlds != nil {
+		port := strconv.Itoa(aw.info.Port)
+		for _, w := range e.o.Worlds() {
+			if aw.info.Host == "" || !strings.EqualFold(w.Host, aw.info.Host) || w.Port != port {
+				continue
+			}
+			g.TFType = w.Type
+			if w.ID != "" {
+				g.WorldID = w.ID
+			}
+			if gt := w.Opts["game_type"]; t == "" && wsess.ValidGameType(gt) && gt != "" && gt != "auto" {
+				t = gt
+			}
+			break
+		}
+	}
+	if t != "" && wsess.ValidGameType(t) && t != "auto" {
+		g.Type, g.Family, g.Known = t, wsess.GameTypeFamily(t), true
+	}
+	return g
+}
+
+// uwWorld is the world key a widget call names: an attached tab's world key, else the name.
+func (e *Engine) uwWorld(world string) string { return e.attKey(world) }
+
 // userWidgetText feeds one ordinary line of a game to the widgets' text rules.
-func (e *Engine) userWidgetText(s *session, plain string) {
+func (e *Engine) userWidgetText(s *session, plain string) { e.userWidgetTextFor(s.id(), plain) }
+
+func (e *Engine) userWidgetTextFor(world, plain string) {
 	if e.uw == nil && e.data == "" {
 		return
 	}
-	if len(e.userWidgets().Text(s.id(), plain)) > 0 {
+	if len(e.userWidgets().Text(world, plain)) > 0 {
 		e.userWidgetsChanged()
 	}
 }
@@ -206,9 +253,11 @@ type UserWidgets struct {
 
 // UserWidgetList lists the player's widgets for the window.
 func (e *Engine) UserWidgetList(world string) (UserWidgets, error) {
-	out := UserWidgets{World: world, Widgets: []UserWidget{}, Packages: []string{}, Choices: widgetset.Choices(), Front: widgetset.FrontGUI}
+	req := world
+	out := UserWidgets{World: req, Widgets: []UserWidget{}, Packages: []string{}, Choices: widgetset.Choices(), Front: widgetset.FrontGUI}
 	var err error
 	if derr := e.Do(func() {
+		world = e.uwWorld(world)
 		_ = e.userWidgets().RefreshAuthors() // a script or package may have new defaults
 		var l []widgetset.Status
 		if l, err = e.userWidgets().List(world); err == nil {
@@ -310,6 +359,7 @@ func (e *Engine) UserWidgetSwitch(world, id string, on, all bool) (string, error
 	var msg string
 	var err error
 	if derr := e.Do(func() {
+		world = e.uwWorld(world)
 		if on {
 			msg, err = e.userWidgets().On(world, id, all)
 		} else {

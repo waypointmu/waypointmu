@@ -24,6 +24,7 @@ import (
 	"sync"
 
 	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/devtools"
 	"github.com/waypointmu/waypointmu/front/gui"
 	"github.com/waypointmu/waypointmu/front/remote"
 	"github.com/waypointmu/waypointmu/line"
@@ -67,9 +68,10 @@ type attWorld struct {
 	info   proto.SessionInfo // the session's latest state (name, host, port, ended)
 	window string            // its tab, "@<relay>/<session>"
 	link   AttachedLink
-	open   bool // its session is connected
-	seen   bool // a session state arrived
-	gmcp   bool // GMCP was resumed for it in e.gm
+	open   bool               // its session is connected
+	seen   bool               // a session state arrived
+	gmcp   bool               // GMCP was resumed for it in e.gm
+	tap    *devtools.RelayTap // what this client sees of it, for the Network panel (devtools.go)
 }
 
 // attState is the engine's attached worlds (loop-owned).
@@ -226,9 +228,15 @@ func (r *AttachedRunner) Session(world string, s proto.SessionInfo) {
 	}
 	aw.link = r.link
 	aw.relay, aw.info = r.relay, s
+	if aw.tap == nil || moved {
+		aw.tap = e.dt.Relay(aw.window, r.relay)
+	}
 	defer r.gplusAttachedSession(world, s) // its screens, if the relay passes GMCP+ on
 	was, first := aw.open, !aw.seen
 	aw.open, aw.seen = s.State != proto.StateEnded, true
+	if first || aw.open != was {
+		aw.tap.Note(relayNote(r.relay, s))
+	}
 	e.attPublish()
 	if moved {
 		e.attMoved(world)
@@ -265,8 +273,15 @@ func (e *Engine) attMoved(world string) {
 // the tab shows. A replayed line runs Lua's display effects only.
 func (r *AttachedRunner) Line(world string, l line.Line, live bool) []line.Line {
 	e := r.e
-	if e.attached(world) == nil {
+	aw := e.attached(world)
+	if aw == nil {
 		return []line.Line{l}
+	}
+	if live && aw.tap != nil {
+		aw.tap.Line(spansText(gui.SpansFrom(l.Spans)), l.Prompt)
+	}
+	if live && !l.Prompt {
+		e.userWidgetTextFor(world, spansText(gui.SpansFrom(l.Spans))) // the widgets' text rules
 	}
 	if e.scriptsDisabled(world) {
 		if live && !l.Prompt {
@@ -375,10 +390,23 @@ func (r *AttachedRunner) Data(world string, msg any, live bool) {
 	if aw == nil {
 		return
 	}
+	if live && aw.tap != nil {
+		switch m := msg.(type) {
+		case proto.GmcpMsg:
+			aw.tap.GMCP(m.Package, m.Data)
+		case proto.MsdpMsg:
+			aw.tap.MSDP(m.Vars)
+		}
+	}
 	if e.scriptsDisabled(world) {
 		// the screens still hear the messages they wait for
-		if m, ok := msg.(proto.GmcpMsg); ok && live && e.plus.open[world] != nil {
-			_, _ = e.gm.Feed(world, []byte(m.Package+" "+string(m.Data)))
+		if m, ok := msg.(proto.GmcpMsg); ok && live {
+			if e.userWidgets().Saw(world, m.Package) != nil { // the widgets' suggestions too
+				e.userWidgetsChanged()
+			}
+			if e.plus.open[world] != nil {
+				_, _ = e.gm.Feed(world, []byte(m.Package+" "+string(m.Data)))
+			}
 		}
 		return
 	}
