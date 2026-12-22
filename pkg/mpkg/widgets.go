@@ -51,3 +51,17 @@ func (m *Manager) DeclaresWidget(id string) bool {
 	_, ok := m.WidgetDescriptors()[id]
 	return ok
 }
+
+// ActiveByDefaultDeclared reports whether a package's attributes ask to be on in every world that made no choice of
+// its own (attributes["waypointmu-client"].activeByDefault: true). A package that comes with the client and has no
+// such declaration is installed off by default (shippedWorldOff); the Quick Actions Bar is one that asks.
+func ActiveByDefaultDeclared(attrs map[string]any) bool {
+	for _, ns := range []string{"waypointmu-client", "waypointmu-engine"} {
+		if m, ok := attrs[ns].(map[string]any); ok {
+			if b, ok := m["activeByDefault"].(bool); ok && b {
+				return true
+			}
+		}
+	}
+	return false
+}

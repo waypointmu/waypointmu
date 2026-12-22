@@ -384,10 +384,11 @@ func (m *Manager) AdoptShared(done Done) {
 // shipped Chat or Map never starts in a world the player did not give it to. A library, a
 // client-wide package and an extension keep what their install gave them, and so does a package
 // the account already had (the callers leave those out): nothing the player has is flipped. The
+// package that declares attributes["waypointmu-client"].activeByDefault keeps its default (on). The
 // manifest's own autorun flag is left as it is: with no world active it starts nothing. It
 // reports whether it switched the default off.
 func (m *Manager) shippedWorldOff(r gmcpkg.Installed) bool {
-	if r.Kind != "world" || r.ClientWide || r.World != "" || !r.Default || pkg.LibraryRecord(r) {
+	if r.Kind != "world" || r.ClientWide || r.World != "" || !r.Default || pkg.LibraryRecord(r) || ActiveByDefaultDeclared(r.Attributes) {
 		return false
 	}
 	g, err := m.Std()
