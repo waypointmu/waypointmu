@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/waypointmu/waypointmu/perm"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
@@ -33,9 +34,19 @@ type PermQuestion struct {
 }
 
 type permAsks struct {
+	// mu guards the maps: AnswerPermission and PendingPermissions answer the window without the loop, so a loop held by
+	// something else (an extension starting, a slow grant file) never keeps the player from answering.
+	mu      sync.Mutex
 	next    int
 	pending map[int]func(perm.Answer)
 	asked   map[int]PermQuestion
+}
+
+// waiting is how many questions wait for the window.
+func (pa *permAsks) waiting() int {
+	pa.mu.Lock()
+	defer pa.mu.Unlock()
+	return len(pa.asked)
 }
 
 // jsAsker answers permission questions from JavaScript with a prompt in the window: Allow once,
@@ -46,6 +57,8 @@ func (a jsAsker) Ask(q perm.Question, answer func(perm.Answer)) { a.e.askPerm(q,
 
 func (e *Engine) askPerm(q perm.Question, answer func(perm.Answer)) {
 	pa := &e.asks
+	pa.mu.Lock()
+	defer pa.mu.Unlock()
 	if pa.pending == nil {
 		pa.pending, pa.asked = map[int]func(perm.Answer){}, map[int]PermQuestion{}
 	}
@@ -86,18 +99,20 @@ func (e *Engine) activeWorlds(id string) int {
 
 // PendingPermissions lists the questions not answered yet (a window that reloads asks again).
 func (e *Engine) PendingPermissions() []PermQuestion {
-	var out []PermQuestion
-	_ = e.Do(func() {
-		for _, q := range e.asks.asked {
-			out = append(out, q)
-		}
-	})
+	e.asks.mu.Lock()
+	out := make([]PermQuestion, 0, len(e.asks.asked))
+	for _, q := range e.asks.asked {
+		out = append(out, q)
+	}
+	e.asks.mu.Unlock()
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return out
 }
 
 // AnswerPermission answers a prompt: "once", "always", "everyworld" (remembered for every world
-// where the package is active) or "deny".
+// where the package is active) or "deny". It takes the question off the list at once and returns;
+// the answer itself (the grant, the file, what the asker does next) runs on the loop afterwards, so
+// a loop that is busy never leaves the window waiting on its own prompt.
 func (e *Engine) AnswerPermission(id int, answer string) error {
 	var a perm.Answer
 	switch answer {
@@ -112,22 +127,27 @@ func (e *Engine) AnswerPermission(id int, answer string) error {
 	default:
 		return fmt.Errorf("permission answer %q: want once, always, everyworld or deny", answer)
 	}
-	var err error
-	_ = e.Do(func() {
-		f, ok := e.asks.pending[id]
-		if !ok {
-			err = errors.New("that permission question was already answered")
-			return
-		}
-		delete(e.asks.pending, id)
-		delete(e.asks.asked, id)
+	e.asks.mu.Lock()
+	f, ok := e.asks.pending[id]
+	delete(e.asks.pending, id)
+	delete(e.asks.asked, id)
+	e.asks.mu.Unlock()
+	if !ok {
+		return errors.New("that permission question was already answered")
+	}
+	run := func() {
 		f(a)
 		if a == perm.AllowAlways || a == perm.AllowEveryWorld {
 			e.saveGrants()
 		}
 		e.emitOnce("", "perm-answered", map[string]any{"id": id})
-	})
-	return err
+	}
+	if e.running.Load() {
+		e.post(run)
+	} else {
+		run()
+	}
+	return nil
 }
 
 // GrantInfo is one remembered grant (Preferences > Security).

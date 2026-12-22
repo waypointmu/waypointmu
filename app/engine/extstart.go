@@ -32,7 +32,7 @@ func (e *Engine) whenExtensionsReady(s *session, fn func()) {
 			e.afterTask()
 			return
 		}
-		if len(e.asks.asked) == 0 {
+		if e.asks.waiting() == 0 {
 			waited += extensionStartPoll
 		}
 		e.loop.After(extensionStartPoll, check)
