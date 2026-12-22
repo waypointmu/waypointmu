@@ -70,6 +70,7 @@ func (c luaCtx) Hosts() abi.Hosts {
 	if ih, ok := c.r.host.(ItemTreeHost); ok {
 		h.Items = ih.ItemTree
 	}
+	h.Surfaces = c.r.gfxStore()
 	h.GMCP = c.r.gmcpState()
 	if sh := c.r.SessionHostOf(); sh != nil {
 		h.Session = sh
@@ -154,10 +155,11 @@ func (c luaCtx) ItemOwner() string {
 	}
 	return itemtree.OwnerProfile
 }
-func (c luaCtx) HintsOwner() string { return "user" } // Lua scripts are the user's (a package of the standard shares the user's category)
-func (c luaCtx) Session() string    { return c.r.protocolSession() }
-func (c luaCtx) OwnerKey() string   { return "lua:" + c.so.name }
-func (c luaCtx) ReplayMark() uint64 { return c.so.gmcpMark }
+func (c luaCtx) SurfaceOwner() (string, string) { return c.r.cur.world, gfxOwnerLua(c.so.name) }
+func (c luaCtx) HintsOwner() string             { return "user" } // Lua scripts are the user's (a package of the standard shares the user's category)
+func (c luaCtx) Session() string                { return c.r.protocolSession() }
+func (c luaCtx) OwnerKey() string               { return "lua:" + c.so.name }
+func (c luaCtx) ReplayMark() uint64             { return c.so.gmcpMark }
 func (c luaCtx) Hold(cancel func()) int {
 	h := c.r.gnHandle(c.so.name)
 	c.r.gn.subs[h] = cancel
@@ -339,6 +341,10 @@ func (b luaBinder) Bind(e *abi.Entry) error {
 		return nil // Lua is one state per world: no client-level script
 	}
 	fn := b.r.bindEntry(b.L, b.so, e)
+	if strings.HasPrefix(e.Path, "surface.") {
+		b.r.bindSurfaceMethod(b.so, e)
+		return nil
+	}
 	if e.TierOf() == abi.Adapter {
 		ad, ok := luaAdapters[e.Path]
 		if !ok {
@@ -348,6 +354,9 @@ func (b luaBinder) Bind(e *abi.Entry) error {
 			return abi.ErrNoAdapter
 		}
 		fn = ad(b.r, b.so, e)
+		if fn == nil {
+			return nil
+		}
 	}
 	L := b.L
 	path := e.Path

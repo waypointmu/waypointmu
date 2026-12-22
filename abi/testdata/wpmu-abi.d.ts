@@ -24,6 +24,9 @@ declare namespace wpmu {
   /** Decodes a base64 string to UTF-8 text.
    *  Permission: none. */
   function encoding_base64ToText(b64: unknown): string; // encoding.base64ToText
+  /** Makes a sketch surface of width by height whole units (1 to 4096 each; at most 8 per package per world). opts: { alt }, the text a headless or screen-reader head shows. Returns the surface; its methods are the surface:<name> rows. Calls are recorded into the frame; surface:present sends it (docs/design/32). The returned surface has an id: pass it as canvas.surface to wpmu.ui.target(...).put to show it on screen.
+   *  Permission: none. */
+  function gfx_sketch_surface(width: unknown, height: unknown, opts: unknown): number; // gfx.sketch.surface
   /** Returns the current value at a GMCP path, or undefined.
    *  Permission: none. */
   function gmcp_get(path: string): unknown; // gmcp.get
@@ -183,6 +186,96 @@ declare namespace wpmu {
   /** Asks how well the display supports a named feature (full, degraded, none).
    *  Permission: none. */
   function supports(name: string): string; // supports
+  /** Sets the global alpha, 0 to 1.
+   *  Permission: none. */
+  function surface_alpha(surface: unknown, a: unknown): void; // surface.alpha
+  /** Strokes an arc of radius r from a0 to a1 (radians) around x, y.
+   *  Permission: none. */
+  function surface_arc(surface: unknown, x: unknown, y: unknown, r: unknown, a0: unknown, a1: unknown): void; // surface.arc
+  /** Strokes a cubic curve from x1, y1 with controls c1 and c2 to x2, y2.
+   *  Permission: none. */
+  function surface_bezier(surface: unknown, x1: unknown, y1: unknown, c1x: unknown, c1y: unknown, c2x: unknown, c2y: unknown, x2: unknown, y2: unknown): void; // surface.bezier
+  /** Sets the blend mode: source-over, multiply, screen, overlay, darken, lighten or lighter.
+   *  Permission: none. */
+  function surface_blend(surface: unknown, mode: unknown): void; // surface.blend
+  /** Fills and strokes a circle.
+   *  Permission: none. */
+  function surface_circle(surface: unknown, x: unknown, y: unknown, r: unknown): void; // surface.circle
+  /** Starts the frame with a paint of the whole surface in colour (0xRRGGBBAA; default transparent).
+   *  Permission: none. */
+  function surface_clear(surface: unknown, colour: unknown): void; // surface.clear
+  /** Restricts drawing until the matching restore: kind "rect" (x, y, w, h), "circle" (x, y, r) or "path" (commands).
+   *  Permission: none. */
+  function surface_clip(surface: unknown, kind: unknown, ...args: unknown): void; // surface.clip
+  /** Ends the surface: the head drops it and later calls raise.
+   *  Permission: none. */
+  function surface_close(surface: unknown): void; // surface.close
+  /** Fills and strokes an ellipse with radii rx, ry.
+   *  Permission: none. */
+  function surface_ellipse(surface: unknown, x: unknown, y: unknown, rx: unknown, ry: unknown): void; // surface.ellipse
+  /** Sets the fill colour; written only when it changes.
+   *  Permission: none. */
+  function surface_fill(surface: unknown, colour: unknown): void; // surface.fill
+  /** Sets the font name the head resolves.
+   *  Permission: none. */
+  function surface_font(surface: unknown, name: unknown): void; // surface.font
+  /** Strokes a line from x1, y1 to x2, y2.
+   *  Permission: none. */
+  function surface_line(surface: unknown, x1: unknown, y1: unknown, x2: unknown, y2: unknown): void; // surface.line
+  /** Sets the line cap: butt, round or square.
+   *  Permission: none. */
+  function surface_lineCap(surface: unknown, cap: unknown): void; // surface.lineCap
+  /** Sets the dash list (an empty list is solid).
+   *  Permission: none. */
+  function surface_lineDash(surface: unknown, list: unknown): void; // surface.lineDash
+  /** Fills and strokes a path: commands is a list of ["moveTo", x, y], ["lineTo", x, y], ["arcTo", x1, y1, x2, y2, r], ["bezierTo", c1x, c1y, c2x, c2y, x, y] or ["closePath"]; the first is moveTo.
+   *  Permission: none. */
+  function surface_path(surface: unknown, commands: unknown): void; // surface.path
+  /** Fills and strokes a closed polygon; points is a flat list of x, y pairs.
+   *  Permission: none. */
+  function surface_polygon(surface: unknown, points: unknown): void; // surface.polygon
+  /** Sends the frame to the head, unless it equals the last frame sent. The next frame starts from the default state.
+   *  Permission: none. */
+  function surface_present(surface: unknown): void; // surface.present
+  /** Fills and strokes a rectangle.
+   *  Permission: none. */
+  function surface_rect(surface: unknown, x: unknown, y: unknown, w: unknown, h: unknown): void; // surface.rect
+  /** Removes the clip set since the matching save.
+   *  Permission: none. */
+  function surface_resetClip(surface: unknown): void; // surface.resetClip
+  /** Sets the transform back to the identity.
+   *  Permission: none. */
+  function surface_resetTransform(surface: unknown): void; // surface.resetTransform
+  /** Pops the state saved by the matching save; raises without one.
+   *  Permission: none. */
+  function surface_restore(surface: unknown): void; // surface.restore
+  /** Turns the drawing by angle radians.
+   *  Permission: none. */
+  function surface_rotate(surface: unknown, angle: unknown): void; // surface.rotate
+  /** Fills and strokes a rectangle with corner radius r.
+   *  Permission: none. */
+  function surface_roundRect(surface: unknown, x: unknown, y: unknown, w: unknown, h: unknown, r: unknown): void; // surface.roundRect
+  /** Pushes the state, transform and clip (restored by the matching restore).
+   *  Permission: none. */
+  function surface_save(surface: unknown): void; // surface.save
+  /** Scales the drawing by sx, sy.
+   *  Permission: none. */
+  function surface_scale(surface: unknown, sx: unknown, sy: unknown): void; // surface.scale
+  /** Sets the shadow: colour, blur, and x and y offsets.
+   *  Permission: none. */
+  function surface_shadow(surface: unknown, colour: unknown, blur: unknown, dx: unknown, dy: unknown): void; // surface.shadow
+  /** Sets the stroke colour and width (0 = no stroke).
+   *  Permission: none. */
+  function surface_stroke(surface: unknown, colour: unknown, width: unknown): void; // surface.stroke
+  /** Fills text at x, y with the fill colour.
+   *  Permission: none. */
+  function surface_text(surface: unknown, text: unknown, x: unknown, y: unknown): void; // surface.text
+  /** Fills text wrapped to maxWidth, lines lineHeight apart.
+   *  Permission: none. */
+  function surface_textWrapped(surface: unknown, text: unknown, x: unknown, y: unknown, maxWidth: unknown, lineHeight: unknown): void; // surface.textWrapped
+  /** Moves the origin by x, y.
+   *  Permission: none. */
+  function surface_translate(surface: unknown, x: unknown, y: unknown): void; // surface.translate
   /** What this front end can do with an arrangement: {inputBarModes}, the input bar modes it supports.
    *  Permission: ui:arrangement. */
   function ui_arrangement_capabilities(): Record<string, unknown>; // ui.arrangement.capabilities

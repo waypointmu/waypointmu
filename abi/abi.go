@@ -177,6 +177,8 @@ type Ctx interface {
 	// Owner is the caller's id (the package or script name). KeyOwner names its key bindings in the shared registry.
 	Owner() string
 	KeyOwner() string
+	// SurfaceOwner names the caller's drawing surfaces in the store: its world and an owner key distinct per engine.
+	SurfaceOwner() (world, owner string)
 	// ItemOwner is who the items the caller makes belong to ("pkg:<id>" for a package, itemtree.OwnerProfile for the player's own scripts).
 	ItemOwner() string
 	// HintsOwner names the caller to the hints service: "user", "ext:<id>" or "pkg:<id>".

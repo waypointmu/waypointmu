@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/waypointmu/waypointmu/display"
+	"github.com/waypointmu/waypointmu/gfx"
 	"github.com/waypointmu/waypointmu/gmcp"
 	"github.com/waypointmu/waypointmu/head"
 	"github.com/waypointmu/waypointmu/keys"
@@ -18,6 +19,8 @@ import (
 // Hosts are the client services entries use; a nil member means "not available in this client".
 type Hosts struct {
 	Widgets WidgetsHost
+	// Surfaces is the runtime's store of drawing surfaces (gfx.sketch).
+	Surfaces *gfx.Store
 	// Items is the world's persistent item tree; nil: none.
 	Items func(world string) *itemtree.Tree
 	// Keys holds the client's key bindings and KeyCommand runs a bound command string; nil: not available.

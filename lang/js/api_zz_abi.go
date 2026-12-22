@@ -85,10 +85,11 @@ func (c jsCtx) ItemOwner() string {
 	}
 	return "pkg:" + c.r.id
 }
-func (c jsCtx) HintsOwner() string { return c.r.hintsOwner() }
-func (c jsCtx) Session() string    { return c.r.session() }
-func (c jsCtx) OwnerKey() string   { return "js:" + c.r.id }
-func (c jsCtx) ReplayMark() uint64 { return c.r.gmcpMark }
+func (c jsCtx) SurfaceOwner() (string, string) { return gfxOwner(c.r) }
+func (c jsCtx) HintsOwner() string             { return c.r.hintsOwner() }
+func (c jsCtx) Session() string                { return c.r.session() }
+func (c jsCtx) OwnerKey() string               { return "js:" + c.r.id }
+func (c jsCtx) ReplayMark() uint64             { return c.r.gmcpMark }
 func (c jsCtx) Hold(cancel func()) int {
 	c.r.nextSub++
 	c.r.subs[c.r.nextSub] = cancel
@@ -112,6 +113,7 @@ func (c jsCtx) Hosts() abi.Hosts {
 	o := c.r.rt.rs.o
 	h.Focus, h.ClipboardSet, h.ClipboardGet, h.ArrangementPath = o.Focus, o.Clipboard, o.ClipboardRead, o.ArrangementPath
 	h.GMCP = o.GMCP
+	h.Surfaces = c.r.rt.rs.surfaces
 	h.Items = o.Items
 	h.Keys, h.KeyCommand = o.Keys, o.KeyCommand
 	h.Hints = abi.HintsFunc(o.Hints)
@@ -199,6 +201,12 @@ func (jsBinder) Bind(e *abi.Entry) error {
 	if e.TierOf() == abi.Adapter {
 		if ad, ok := jsAdapters[e.Path]; ok {
 			return ad(e)
+		}
+		if e.Handler != nil {
+			// a shared handler with an idiom of its own only in Lua (a surface handle's methods): JS calls it as a function
+			e2 := *e
+			e2.Tier = abi.Auto
+			return jsBinder{}.Bind(&e2)
 		}
 		if strings.HasPrefix(e.Path, "ui._raw.") {
 			// a shared primitive (ui/wm/raw.go): the loop in api_ui.go binds the call; the table gives its shape

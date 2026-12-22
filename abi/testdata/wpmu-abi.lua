@@ -50,6 +50,15 @@ function wpmu.display() end
 ---@return string|nil error
 function wpmu.encoding.base64ToText(b64) end
 
+--- Makes a sketch surface of width by height whole units (1 to 4096 each; at most 8 per package per world). opts: { alt }, the text a headless or screen-reader head shows. Returns the surface; its methods are the surface:<name> rows. Calls are recorded into the frame; surface:present sends it (docs/design/32). The returned surface has an id: pass it as canvas.surface to wpmu.ui.target(...).put to show it on screen.
+--- Permission: none.
+---@param width any
+---@param height any
+---@param opts any
+---@return number|nil
+---@return string|nil error
+function wpmu.gfx.sketch.surface(width, height, opts) end
+
 --- Returns the current value at a GMCP path, or undefined.
 --- Permission: none.
 ---@param path string
@@ -418,6 +427,279 @@ function wpmu.settings.unset(name) end
 ---@return string|nil
 ---@return string|nil error
 function wpmu.supports(name) end
+
+--- Sets the global alpha, 0 to 1.
+--- Permission: none.
+---@param surface any
+---@param a any
+---@return boolean|nil
+---@return string|nil error
+function wpmu.surface.alpha(surface, a) end
+
+--- Strokes an arc of radius r from a0 to a1 (radians) around x, y.
+--- Permission: none.
+---@param surface any
+---@param x any
+---@param y any
+---@param r any
+---@param a0 any
+---@param a1 any
+---@return boolean|nil
+---@return string|nil error
+function wpmu.surface.arc(surface, x, y, r, a0, a1) end
+
+--- Strokes a cubic curve from x1, y1 with controls c1 and c2 to x2, y2.
+--- Permission: none.
+---@param surface any
+---@param x1 any
+---@param y1 any
+---@param c1x any
+---@param c1y any
+---@param c2x any
+---@param c2y any
+---@param x2 any
+---@param y2 any
+---@return boolean|nil
+---@return string|nil error
+function wpmu.surface.bezier(surface, x1, y1, c1x, c1y, c2x, c2y, x2, y2) end
+
+--- Sets the blend mode: source-over, multiply, screen, overlay, darken, lighten or lighter.
+--- Permission: none.
+---@param surface any
+---@param mode any
+---@return boolean|nil
+---@return string|nil error
+function wpmu.surface.blend(surface, mode) end
+
+--- Fills and strokes a circle.
+--- Permission: none.
+---@param surface any
+---@param x any
+---@param y any
+---@param r any
+---@return boolean|nil
+---@return string|nil error
+function wpmu.surface.circle(surface, x, y, r) end
+
+--- Starts the frame with a paint of the whole surface in colour (0xRRGGBBAA; default transparent).
+--- Permission: none.
+---@param surface any
+---@param colour any
+---@return boolean|nil
+---@return string|nil error
+function wpmu.surface.clear(surface, colour) end
+
+--- Restricts drawing until the matching restore: kind "rect" (x, y, w, h), "circle" (x, y, r) or "path" (commands).
+--- Permission: none.
+---@param surface any
+---@param kind any
+---@param ...args any
+---@return boolean|nil
+---@return string|nil error
+function wpmu.surface.clip(surface, kind, ...args) end
+
+--- Ends the surface: the head drops it and later calls raise.
+--- Permission: none.
+---@param surface any
+---@return boolean|nil
+---@return string|nil error
+function wpmu.surface.close(surface) end
+
+--- Fills and strokes an ellipse with radii rx, ry.
+--- Permission: none.
+---@param surface any
+---@param x any
+---@param y any
+---@param rx any
+---@param ry any
+---@return boolean|nil
+---@return string|nil error
+function wpmu.surface.ellipse(surface, x, y, rx, ry) end
+
+--- Sets the fill colour; written only when it changes.
+--- Permission: none.
+---@param surface any
+---@param colour any
+---@return boolean|nil
+---@return string|nil error
+function wpmu.surface.fill(surface, colour) end
+
+--- Sets the font name the head resolves.
+--- Permission: none.
+---@param surface any
+---@param name any
+---@return boolean|nil
+---@return string|nil error
+function wpmu.surface.font(surface, name) end
+
+--- Strokes a line from x1, y1 to x2, y2.
+--- Permission: none.
+---@param surface any
+---@param x1 any
+---@param y1 any
+---@param x2 any
+---@param y2 any
+---@return boolean|nil
+---@return string|nil error
+function wpmu.surface.line(surface, x1, y1, x2, y2) end
+
+--- Sets the line cap: butt, round or square.
+--- Permission: none.
+---@param surface any
+---@param cap any
+---@return boolean|nil
+---@return string|nil error
+function wpmu.surface.lineCap(surface, cap) end
+
+--- Sets the dash list (an empty list is solid).
+--- Permission: none.
+---@param surface any
+---@param list any
+---@return boolean|nil
+---@return string|nil error
+function wpmu.surface.lineDash(surface, list) end
+
+--- Fills and strokes a path: commands is a list of ["moveTo", x, y], ["lineTo", x, y], ["arcTo", x1, y1, x2, y2, r], ["bezierTo", c1x, c1y, c2x, c2y, x, y] or ["closePath"]; the first is moveTo.
+--- Permission: none.
+---@param surface any
+---@param commands any
+---@return boolean|nil
+---@return string|nil error
+function wpmu.surface.path(surface, commands) end
+
+--- Fills and strokes a closed polygon; points is a flat list of x, y pairs.
+--- Permission: none.
+---@param surface any
+---@param points any
+---@return boolean|nil
+---@return string|nil error
+function wpmu.surface.polygon(surface, points) end
+
+--- Sends the frame to the head, unless it equals the last frame sent. The next frame starts from the default state.
+--- Permission: none.
+---@param surface any
+---@return boolean|nil
+---@return string|nil error
+function wpmu.surface.present(surface) end
+
+--- Fills and strokes a rectangle.
+--- Permission: none.
+---@param surface any
+---@param x any
+---@param y any
+---@param w any
+---@param h any
+---@return boolean|nil
+---@return string|nil error
+function wpmu.surface.rect(surface, x, y, w, h) end
+
+--- Removes the clip set since the matching save.
+--- Permission: none.
+---@param surface any
+---@return boolean|nil
+---@return string|nil error
+function wpmu.surface.resetClip(surface) end
+
+--- Sets the transform back to the identity.
+--- Permission: none.
+---@param surface any
+---@return boolean|nil
+---@return string|nil error
+function wpmu.surface.resetTransform(surface) end
+
+--- Pops the state saved by the matching save; raises without one.
+--- Permission: none.
+---@param surface any
+---@return boolean|nil
+---@return string|nil error
+function wpmu.surface.restore(surface) end
+
+--- Turns the drawing by angle radians.
+--- Permission: none.
+---@param surface any
+---@param angle any
+---@return boolean|nil
+---@return string|nil error
+function wpmu.surface.rotate(surface, angle) end
+
+--- Fills and strokes a rectangle with corner radius r.
+--- Permission: none.
+---@param surface any
+---@param x any
+---@param y any
+---@param w any
+---@param h any
+---@param r any
+---@return boolean|nil
+---@return string|nil error
+function wpmu.surface.roundRect(surface, x, y, w, h, r) end
+
+--- Pushes the state, transform and clip (restored by the matching restore).
+--- Permission: none.
+---@param surface any
+---@return boolean|nil
+---@return string|nil error
+function wpmu.surface.save(surface) end
+
+--- Scales the drawing by sx, sy.
+--- Permission: none.
+---@param surface any
+---@param sx any
+---@param sy any
+---@return boolean|nil
+---@return string|nil error
+function wpmu.surface.scale(surface, sx, sy) end
+
+--- Sets the shadow: colour, blur, and x and y offsets.
+--- Permission: none.
+---@param surface any
+---@param colour any
+---@param blur any
+---@param dx any
+---@param dy any
+---@return boolean|nil
+---@return string|nil error
+function wpmu.surface.shadow(surface, colour, blur, dx, dy) end
+
+--- Sets the stroke colour and width (0 = no stroke).
+--- Permission: none.
+---@param surface any
+---@param colour any
+---@param width any
+---@return boolean|nil
+---@return string|nil error
+function wpmu.surface.stroke(surface, colour, width) end
+
+--- Fills text at x, y with the fill colour.
+--- Permission: none.
+---@param surface any
+---@param text any
+---@param x any
+---@param y any
+---@return boolean|nil
+---@return string|nil error
+function wpmu.surface.text(surface, text, x, y) end
+
+--- Fills text wrapped to maxWidth, lines lineHeight apart.
+--- Permission: none.
+---@param surface any
+---@param text any
+---@param x any
+---@param y any
+---@param maxWidth any
+---@param lineHeight any
+---@return boolean|nil
+---@return string|nil error
+function wpmu.surface.textWrapped(surface, text, x, y, maxWidth, lineHeight) end
+
+--- Moves the origin by x, y.
+--- Permission: none.
+---@param surface any
+---@param x any
+---@param y any
+---@return boolean|nil
+---@return string|nil error
+function wpmu.surface.translate(surface, x, y) end
 
 --- What this front end can do with an arrangement: {inputBarModes}, the input bar modes it supports.
 --- Permission: ui:arrangement.
