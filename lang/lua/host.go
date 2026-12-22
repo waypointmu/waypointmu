@@ -159,6 +159,8 @@ type Options struct {
 	GNext *GNextBinding
 	// Async runs work off the loop and calls done on the loop (core.AsyncKind with the store workers); nil: work runs at once.
 	Async func(work func() (any, error), done func(any, error))
+	// Storage opens a package's private storage (wpmu.store, wpmu.fs); nil: not available.
+	Storage func(world, owner string) (abi.Storage, error)
 	// OnSlots is called when the slots of a world changed (wpmu.ui.slot, wpmu.ui.bar), at most
 	// about ten times a second; the host then reads Runtime.Slots(world). Nil: nobody listens.
 	OnSlots func(world string)

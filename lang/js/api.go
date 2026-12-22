@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math"
 	"net/url"
 	"sort"
 	"strconv"
@@ -73,16 +72,6 @@ var API = []APIEntry{
 	{"ui._raw.unmount", Sync, []string{"tree"}},
 	{"ui._raw.callback", Sync, []string{"fn"}},
 
-	{"store.kv.get", Async, []string{"key"}},
-	{"store.kv.set", Async, []string{"key", "value"}},
-	{"store.kv.delete", Async, []string{"key"}},
-	{"store.kv.keys", Async, []string{"prefix"}},
-	{"store.db.query", Async, []string{"sql", "...args"}},
-	{"store.db.exec", Async, []string{"sql", "...args"}},
-	{"fs.read", Async, []string{"path"}},
-	{"fs.write", Async, []string{"path", "text"}},
-	{"fs.list", Async, []string{"path"}},
-	{"fs.remove", Async, []string{"path"}},
 	{"fetch", Async, []string{"url", "opts"}},
 	{"http.request", Async, []string{"url", "opts"}},
 	{"http.download", Async, []string{"url", "path"}},
@@ -724,47 +713,6 @@ func init() {
 		},
 	}
 
-	kv := func(r *Realm, done func(any, error)) (store.Async, store.KV, bool) {
-		s, err := r.storage()
-		if err == nil && s.KV == nil {
-			err = errors.New("key/value store is not available")
-		}
-		if err != nil {
-			done(nil, err)
-			return store.Async{}, nil, false
-		}
-		return store.Async{Loop: r.rt.rs.o.Loop, Src: r.rt.rs.o.Src}, s.KV, true
-	}
-	db := func(r *Realm, done func(any, error)) (store.Async, store.DB, bool) {
-		s, err := r.storage()
-		if err == nil && s.DB == nil {
-			err = errors.New("SQL database is not available in this client (the browser build has none): keep data with wpmu.store.kv (key/value) instead")
-		}
-		if err != nil {
-			done(nil, err)
-			return store.Async{}, nil, false
-		}
-		return store.Async{Loop: r.rt.rs.o.Loop, Src: r.rt.rs.o.Src}, s.DB, true
-	}
-	sqlArgs := func(a args) []any {
-		var out []any
-		for i := 1; i < len(a); i++ {
-			v := a.any(i)
-			switch x := v.(type) {
-			case float64:
-				if x == math.Trunc(x) && math.Abs(x) < 1<<53 {
-					v = int64(x) // a whole number binds as an INTEGER
-				}
-			case bool:
-				v = map[bool]int64{false: 0, true: 1}[x]
-			case map[string]any, []any:
-				b, _ := json.Marshal(x) // an object or array binds as its JSON text
-				v = string(b)
-			}
-			out = append(out, v)
-		}
-		return out
-	}
 	files := func(r *Realm, done func(any, error)) (Storage, bool) {
 		s, err := r.storage()
 		if err == nil && s.FS == nil {
@@ -792,111 +740,6 @@ func init() {
 		"sleep": func(r *Realm, a args, done func(any, error)) {
 			if err := r.sleep(a.num(0), done); err != nil {
 				done(nil, err)
-			}
-		},
-		"store.kv.get": func(r *Realm, a args, done func(any, error)) {
-			if as, k, ok := kv(r, done); ok {
-				as.Get(k, a.str(0), func(b []byte, found bool, err error) {
-					if err != nil || !found {
-						done(nil, err)
-						return
-					}
-					var v any
-					if json.Unmarshal(b, &v) != nil {
-						v = string(b)
-					}
-					done(v, nil)
-				})
-			}
-		},
-		"store.kv.set": func(r *Realm, a args, done func(any, error)) {
-			if as, k, ok := kv(r, done); ok {
-				b := []byte(a[1])
-				as.Set(k, a.str(0), b, func(err error) { done(nil, err) })
-			}
-		},
-		"store.kv.delete": func(r *Realm, a args, done func(any, error)) {
-			if as, k, ok := kv(r, done); ok {
-				as.Delete(k, a.str(0), func(err error) { done(nil, err) })
-			}
-		},
-		"store.kv.keys": func(r *Realm, a args, done func(any, error)) {
-			if as, k, ok := kv(r, done); ok {
-				as.Keys(k, a.str(0), func(ks []string, err error) { done(ks, err) })
-			}
-		},
-		// query resolves to the rows, each an object keyed by column name; exec to {changes, lastId}
-		"store.db.query": func(r *Realm, a args, done func(any, error)) {
-			if as, d, ok := db(r, done); ok {
-				as.Query(d, a.str(0), sqlArgs(a), func(cols []string, rows [][]any, err error) {
-					if err != nil {
-						done(nil, err)
-						return
-					}
-					out := make([]map[string]any, len(rows))
-					for i, row := range rows {
-						o := make(map[string]any, len(cols))
-						for j, c := range cols {
-							if b, ok := row[j].([]byte); ok {
-								o[c] = string(b)
-							} else {
-								o[c] = row[j]
-							}
-						}
-						out[i] = o
-					}
-					done(out, nil)
-				})
-			}
-		},
-		"store.db.exec": func(r *Realm, a args, done func(any, error)) {
-			if as, d, ok := db(r, done); ok {
-				as.Exec(d, a.str(0), sqlArgs(a), func(res store.Result, err error) {
-					if err != nil {
-						done(nil, err)
-						return
-					}
-					n, id := resultCounts(res)
-					done(map[string]any{"changes": n, "lastId": id}, nil)
-				})
-			}
-		},
-		"fs.read": func(r *Realm, a args, done func(any, error)) {
-			if fsys, rel, ok := fsFor(r, a.str(0), false, done); ok {
-				store.Run(store.Async{Loop: r.rt.rs.o.Loop, Src: r.rt.rs.o.Src}, func() (string, error) {
-					b, err := fsys.ReadFile(rel)
-					return string(b), err
-				}, func(v string, err error) { done(v, err) })
-			}
-		},
-		"fs.write": func(r *Realm, a args, done func(any, error)) {
-			if fsys, rel, ok := fsFor(r, a.str(0), true, done); ok {
-				store.Run(store.Async{Loop: r.rt.rs.o.Loop, Src: r.rt.rs.o.Src}, func() (struct{}, error) {
-					return struct{}{}, fsys.WriteFile(rel, []byte(a.str(1)))
-				}, func(_ struct{}, err error) { done(nil, err) })
-			}
-		},
-		"fs.list": func(r *Realm, a args, done func(any, error)) {
-			if fsys, rel, ok := fsFor(r, a.str(0), false, done); ok {
-				store.Run(store.Async{Loop: r.rt.rs.o.Loop, Src: r.rt.rs.o.Src}, func() ([]string, error) {
-					es, err := fsys.ReadDir(rel)
-					names := make([]string, 0, len(es))
-					for _, e := range es {
-						n := e.Name()
-						if e.IsDir() {
-							n += "/"
-						}
-						names = append(names, n)
-					}
-					return names, err
-				}, func(v []string, err error) { done(v, err) })
-			}
-		},
-		"fs.remove": func(r *Realm, a args, done func(any, error)) {
-			if fsys, rel, ok := fsFor(r, a.str(0), true, done); ok {
-				store.Run(store.Async{Loop: r.rt.rs.o.Loop, Src: r.rt.rs.o.Src}, func() (struct{}, error) {
-					return struct{}{}, fsys.Remove(rel)
-				}, func(_ struct{}, err error) { done(nil, err) })
 			}
 		},
 		"fetch": func(r *Realm, a args, done func(any, error)) {
@@ -1348,4 +1191,21 @@ func jsColorCond(raw json.RawMessage) (trigger.ColorCond, error) {
 		return c, err
 	}
 	return c, c.Valid()
+}
+
+// fsFor is the file system a wpmu.fs path is in and the path inside it: a shared folder's, or the
+// package's own.
+func (r *Realm) fsFor(path string, write bool) (vfs.FS, string, error) {
+	if shared, rel, isShared := sharedPath(path); isShared {
+		fsys, err := r.sharedFS(shared, write)
+		if err != nil {
+			return nil, "", err
+		}
+		return fsys, rel, nil
+	}
+	s, err := r.storage()
+	if err == nil && s.FS == nil {
+		err = errors.New("files are not available")
+	}
+	return s.FS, path, err
 }

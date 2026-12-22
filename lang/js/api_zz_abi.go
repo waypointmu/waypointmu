@@ -13,6 +13,7 @@ package js
 import (
 	"github.com/waypointmu/waypointmu/pkg/itemtree"
 	"github.com/waypointmu/waypointmu/store"
+	"github.com/waypointmu/waypointmu/vfs"
 	"strings"
 	"time"
 
@@ -112,6 +113,15 @@ func (c jsCtx) Hosts() abi.Hosts {
 	h.GPlus, h.Control = c.r.rt.rs.o.GPlus, c.r.rt.rs.o.Control
 	o := c.r.rt.rs.o
 	h.Focus, h.ClipboardSet, h.ClipboardGet, h.ArrangementPath = o.Focus, o.Clipboard, o.ClipboardRead, o.ArrangementPath
+	h.KV = func() (store.KV, error) {
+		s, err := c.r.storage()
+		return s.KV, err
+	}
+	h.DB = func() (store.DB, error) {
+		s, err := c.r.storage()
+		return s.DB, err
+	}
+	h.Files = func(path string, write bool) (vfs.FS, string, error) { return c.r.fsFor(path, write) }
 	h.GMCP = o.GMCP
 	h.State = o.State
 	h.Surfaces = c.r.rt.rs.surfaces

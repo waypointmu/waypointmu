@@ -24,6 +24,18 @@ declare namespace wpmu {
   /** Decodes a base64 string to UTF-8 text.
    *  Permission: none. */
   function encoding_base64ToText(b64: unknown): string; // encoding.base64ToText
+  /** Lists files in the package's own files folder.
+   *  Permission: none (own folder). */
+  function fs_list(path: string): Promise<unknown[]>; // fs.list
+  /** Reads a text file from the package's own files folder.
+   *  Permission: none (own folder). */
+  function fs_read(path: string): Promise<string>; // fs.read
+  /** Deletes a file in the package's own files folder.
+   *  Permission: none (own folder). */
+  function fs_remove(path: string): Promise<void>; // fs.remove
+  /** Writes a text file in the package's own files folder.
+   *  Permission: none (own folder). */
+  function fs_write(path: string, text: string): Promise<void>; // fs.write
   /** Makes a sketch surface of width by height whole units (1 to 4096 each; at most 8 per package per world). opts: { alt }, the text a headless or screen-reader head shows. Returns the surface; its methods are the surface:<name> rows. Calls are recorded into the frame; surface:present sends it (docs/design/32). The returned surface has an id: pass it as canvas.surface to wpmu.ui.target(...).put to show it on screen.
    *  Permission: none. */
   function gfx_sketch_surface(width: unknown, height: unknown, opts: unknown): number; // gfx.sketch.surface
@@ -195,6 +207,36 @@ declare namespace wpmu {
   /** Lists every registered path pattern of the app-state tree with its description: [{pattern, doc}]; a * matches one segment.
    *  Permission: state:read (the blank permission). */
   function state_providers(): unknown[]; // state.providers
+  /** Runs an SQL statement on the package's database.
+   *  Permission: none (storage must exist). */
+  function store_db_exec(sql: string, ...args?: unknown): Promise<Record<string, unknown>>; // store.db.exec
+  /** Runs an SQL query and returns rows.
+   *  Permission: none (storage must exist). */
+  function store_db_query(sql: string, ...args?: unknown): Promise<unknown[]>; // store.db.query
+  /** Alias of store.kv.delete.
+   *  Permission: none (storage must exist). */
+  function store_delete(key: string): Promise<void>; // store.delete
+  /** Alias of store.kv.get.
+   *  Permission: none (storage must exist). */
+  function store_get(key: string): Promise<unknown>; // store.get
+  /** Alias of store.kv.keys.
+   *  Permission: none (storage must exist). */
+  function store_keys(prefix?: string): Promise<unknown[]>; // store.keys
+  /** Deletes a key in the package's key/value store.
+   *  Permission: none (storage must exist). */
+  function store_kv_delete(key: string): Promise<void>; // store.kv.delete
+  /** Reads a key in the package's key/value store.
+   *  Permission: none (storage must exist). */
+  function store_kv_get(key: string): Promise<unknown>; // store.kv.get
+  /** Lists keys, optionally by prefix.
+   *  Permission: none (storage must exist). */
+  function store_kv_keys(prefix?: string): Promise<unknown[]>; // store.kv.keys
+  /** Writes a key in the package's key/value store.
+   *  Permission: none (storage must exist). */
+  function store_kv_set(key: string, value: unknown): Promise<void>; // store.kv.set
+  /** Alias of store.kv.set.
+   *  Permission: none (storage must exist). */
+  function store_set(key: string, value: unknown): Promise<void>; // store.set
   /** Asks how well the display supports a named feature (full, degraded, none).
    *  Permission: none. */
   function supports(name: string): string; // supports

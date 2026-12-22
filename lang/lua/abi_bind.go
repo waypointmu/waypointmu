@@ -13,6 +13,8 @@ package lua
 import (
 	"errors"
 	"github.com/waypointmu/waypointmu/pkg/itemtree"
+	"github.com/waypointmu/waypointmu/store"
+	"github.com/waypointmu/waypointmu/vfs"
 	"time"
 
 	"encoding/json"
@@ -71,6 +73,18 @@ func (c luaCtx) Hosts() abi.Hosts {
 		h.Items = ih.ItemTree
 	}
 	h.Surfaces = c.r.gfxStore()
+	if st := c.r.opts.Storage; st != nil {
+		open := func() (abi.Storage, error) { return st(c.r.cur.world, c.so.name) }
+		h.KV = func() (store.KV, error) { s, err := open(); return s.KV, err }
+		h.DB = func() (store.DB, error) { s, err := open(); return s.DB, err }
+		h.Files = func(path string, write bool) (vfs.FS, string, error) {
+			s, err := open()
+			if err == nil && s.FS == nil {
+				err = errors.New("files are not available")
+			}
+			return s.FS, path, err
+		}
+	}
 	h.GMCP = c.r.gmcpState()
 	h.State = c.r.opts.State
 	if sh := c.r.SessionHostOf(); sh != nil {

@@ -27,10 +27,6 @@ const lsPrefix = "\x00ls:"
 const DefaultLocalStorageQuota = 5 << 20
 
 var storageAPI = []APIEntry{
-	{"store.get", Async, []string{"key"}},
-	{"store.set", Async, []string{"key", "value"}},
-	{"store.delete", Async, []string{"key"}},
-	{"store.keys", Async, []string{"prefix"}},
 	{"store._ls.load", Sync, nil},
 	{"store._ls.set", Sync, []string{"key", "value"}},
 	{"store._ls.remove", Sync, []string{"key"}},
@@ -45,21 +41,6 @@ type localStore struct {
 
 func init() {
 	API = append(API, storageAPI...)
-	for _, n := range []string{"get", "set", "delete"} {
-		asyncFns["store."+n] = asyncFns["store.kv."+n]
-	}
-	asyncFns["store.keys"] = func(r *Realm, a args, done func(any, error)) {
-		asyncFns["store.kv.keys"](r, a, func(v any, err error) {
-			ks, _ := v.([]string)
-			out := make([]string, 0, len(ks))
-			for _, k := range ks {
-				if !strings.HasPrefix(k, lsPrefix) {
-					out = append(out, k)
-				}
-			}
-			done(out, err)
-		})
-	}
 	// the localStorage copy: kept in the realm, written behind
 	syncFns["store._ls.load"] = func(r *Realm, _ args) (any, error) {
 		ls, err := r.localStore()

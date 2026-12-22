@@ -27,12 +27,10 @@ import (
 	"github.com/waypointmu/waypointmu/perm"
 	"github.com/waypointmu/waypointmu/pkg/itemtree"
 	"github.com/waypointmu/waypointmu/pkg/stdlib"
-	"github.com/waypointmu/waypointmu/store"
 	"github.com/waypointmu/waypointmu/trigger"
 	"github.com/waypointmu/waypointmu/ui"
 	"github.com/waypointmu/waypointmu/ui/mud3d"
 	"github.com/waypointmu/waypointmu/ui/wm"
-	"github.com/waypointmu/waypointmu/vfs"
 	"github.com/waypointmu/waypointmu/world"
 )
 
@@ -52,11 +50,7 @@ type EventBus interface {
 
 // Storage is a package's private storage: its vfs folder, key/value store and SQLite database.
 // Any field may be nil (that part is unavailable).
-type Storage struct {
-	FS vfs.FS
-	KV store.KV
-	DB store.DB
-}
+type Storage = abi.Storage
 
 // Options wires the binding to the engine. Only Loop is required; every other service may be nil,
 // and the wpmu.* calls that need it then fail with a clear error.
