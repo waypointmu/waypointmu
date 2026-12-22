@@ -131,7 +131,7 @@ func TestInputAndSettingsWithoutHost(t *testing.T) {
 	  wpmu.log(tostring(ok) .. " / " .. err)
 	`)
 	lt := h.logText()
-	for _, w := range []string{"nil / " + noInputLine, "nil / " + noSettings} {
+	for _, w := range []string{"nil / no input line in this client", "nil / settings are not available in this client"} {
 		if !strings.Contains(lt, w) {
 			t.Errorf("missing %q in %s", w, lt)
 		}

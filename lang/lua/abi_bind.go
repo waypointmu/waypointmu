@@ -40,6 +40,10 @@ func (c luaCtx) Version() string        { return "" }
 func (c luaCtx) Live() bool             { return c.r.cur.live }
 func (c luaCtx) Hosts() abi.Hosts {
 	h := abi.Hosts{Widgets: c.r.opts.Widgets, Display: c.r.opts.Display}
+	h.Input = c.r.InputLine()
+	if sh := c.r.Settings(); sh != nil {
+		h.Settings = sh
+	}
 	if v, ok := gplusFns.Load(c.r); ok {
 		h.GPlus = v.(func(string) any)
 	}

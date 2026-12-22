@@ -191,54 +191,6 @@
   "description": "Makes an HTTP request with method, headers and body options.",
   "permission": "net:<host> (not verified)"
  },
- "input.append": {
-  "description": "Appends text to the player's input line.",
-  "permission": "input (standard packages)"
- },
- "input.block": {
-  "description": "Blocks a word from input completion.",
-  "permission": "input (standard packages)"
- },
- "input.clear": {
-  "description": "Empties the input line.",
-  "permission": "input (standard packages)"
- },
- "input.clearBlocks": {
-  "description": "Clears this package's blocked completion words.",
-  "permission": "input (standard packages)"
- },
- "input.clearSuggestions": {
-  "description": "Clears this package's suggested completion words.",
-  "permission": "input (standard packages)"
- },
- "input.completions": {
-  "description": "Returns the suggested and blocked completion words.",
-  "permission": "input (standard packages)"
- },
- "input.get": {
-  "description": "Returns the text of the input line.",
-  "permission": "input (standard packages)"
- },
- "input.select": {
-  "description": "Selects the input line's text.",
-  "permission": "input (standard packages)"
- },
- "input.set": {
-  "description": "Replaces the text of the input line.",
-  "permission": "input (standard packages)"
- },
- "input.suggest": {
-  "description": "Suggests a word for input completion.",
-  "permission": "input (standard packages)"
- },
- "input.unblock": {
-  "description": "Lifts a block on a completion word.",
-  "permission": "input (standard packages)"
- },
- "input.unsuggest": {
-  "description": "Removes a suggested completion word.",
-  "permission": "input (standard packages)"
- },
  "items.add": {
   "description": "Adds an item (trigger, alias, timer, ...) to the package's item tree.",
   "permission": "send + lines + input (standard packages)"
@@ -402,22 +354,6 @@
  "sessions.send": {
   "description": "Sends one line to a named world.",
   "permission": "client-level + worlds:session + session:send + send (official)"
- },
- "settings.get": {
-  "description": "Reads a script-visible client setting of this world.",
-  "permission": "none"
- },
- "settings.list": {
-  "description": "Lists the script-visible settings.",
-  "permission": "none"
- },
- "settings.set": {
-  "description": "Writes a script-visible setting.",
-  "permission": "none (value checked by world.CheckScriptWrite)"
- },
- "settings.unset": {
-  "description": "Clears a script-visible setting back to its default.",
-  "permission": "none"
  },
  "sleep": {
   "description": "Resolves after a delay without blocking the loop.",

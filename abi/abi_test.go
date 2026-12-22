@@ -24,6 +24,9 @@ func TestTableIsWellFormed(t *testing.T) {
 			t.Errorf("duplicate %s", e.Path)
 		}
 		seen[e.Path] = true
+		if e.TierOf() == Legacy {
+			continue
+		}
 		if e.Doc == "" || e.PermDoc == "" {
 			t.Errorf("%s: a description and a permission line are required", e.Path)
 		}
@@ -38,6 +41,34 @@ func TestTableIsWellFormed(t *testing.T) {
 	}
 	if !sort.SliceIsSorted(es, func(i, j int) bool { return es[i].Path < es[j].Path }) {
 		t.Error("Table() is not sorted")
+	}
+}
+
+// The table (migrated entries and the legacy list) is exactly the JS API golden: the complete list of the API.
+func TestTableEqualsGolden(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("..", "lang", "js", "testdata", "api.golden"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]bool{}
+	for _, l := range strings.Split(string(b), "\n") {
+		if f := strings.Fields(l); len(f) > 1 && (f[0] == "sync" || f[0] == "async" || f[0] == "stub") {
+			want[l] = true
+		}
+	}
+	have := map[string]bool{}
+	for _, s := range Shapes() {
+		have[s] = true
+	}
+	for s := range want {
+		if !have[s] {
+			t.Errorf("golden entry not in the table: %s", s)
+		}
+	}
+	for s := range have {
+		if !want[s] {
+			t.Errorf("table entry not in the golden: %s", s)
+		}
 	}
 }
 

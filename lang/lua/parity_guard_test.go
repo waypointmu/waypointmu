@@ -231,7 +231,7 @@ func TestMigrationRatchet(t *testing.T) {
 	tiers := map[abi.Tier]int{}
 	for _, e := range js_API() {
 		total++
-		if te, ok := abi.Lookup(e.Path); ok {
+		if te, ok := abi.Lookup(e.Path); ok && te.TierOf() != abi.Legacy {
 			migrated++
 			tiers[te.TierOf()]++
 		}
