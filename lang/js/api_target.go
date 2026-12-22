@@ -21,7 +21,7 @@ package js
 //
 // spec is the slot spec (items, layout or canvas) plus, for a window or region: mode ("inline",
 // "edge" or "over"; shell slots are inline), anchor (nw n ne w c e sw s se fill), size {w, h}
-// (pixels or "30%"), opacity (0 to 1, at most 0.85 for over), interactive (over only: the whole
+// (pixels or "30%"), opacity (0 to 1; a head draws an over item at 0.85 at most unless the player allows overlays to dim the text), interactive (over only: the whole
 // item takes clicks; default click-through except its buttons and hit regions) and title (the
 // label: required for a window item, unless a canvas gives alt). canvas is {surface: <id of the
 // package's own gfx.sketch surface>, alt (required), hit: [{id, x, y, w, h, label}]}.
@@ -59,7 +59,7 @@ const (
 	maxCanvasAlt     = 200
 	maxHitAreaPct    = 25 // of the surface
 	MaxOverPct       = 50 // of the region, per item
-	MaxOverOpacity   = 0.85
+	MaxOverOpacity   = 0.85 // what a head draws an over item at, unless the player allows dimming the text
 	canvasFrameEvery = 33 // ms: 30 frames a second
 )
 
@@ -179,9 +179,6 @@ func (o slotOpts) apply(v *SlotEntry, t slotTarget, canvas bool, title string) e
 		op := *o.Opacity
 		if math.IsNaN(op) || op < 0.05 || op > 1 {
 			return errors.New("slot.set: opacity is 0.05 to 1")
-		}
-		if mode == "over" && op > MaxOverOpacity {
-			op = MaxOverOpacity // the head also clamps unless the player allows dimming
 		}
 		v.Opacity = op
 	}

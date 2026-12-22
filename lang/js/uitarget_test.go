@@ -310,7 +310,7 @@ func TestTargetItemsLimitsAndFronts(t *testing.T) {
 	if got := g.run(r2, `wpmu.ui.slot.set("status.left", "x", {mode: "over", items: []})`); !strings.HasPrefix(got, "error") {
 		t.Errorf("mode on a shell slot: %s", got)
 	}
-	// opacity of an over item is capped at 85 percent
+	// the engine keeps what was asked; the head draws over items at 85 percent unless the player allows dimming
 	if got := g.run(r2, `0`); got != "0" {
 		t.Fatal(got)
 	}
@@ -319,7 +319,7 @@ func TestTargetItemsLimitsAndFronts(t *testing.T) {
 		t.Fatal(got)
 	}
 	for _, e := range g.rs.Slots("alpha") {
-		if e.Package == "alpha3" && e.Opacity != MaxOverOpacity {
+		if e.Package == "alpha3" && e.Opacity != 1 { // the head caps it at MaxOverOpacity
 			t.Errorf("over opacity %v", e.Opacity)
 		}
 	}
