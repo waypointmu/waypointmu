@@ -23,10 +23,28 @@ type FrontCaps struct {
 	// InputBarModes: the input bar can be pinned, docked beside the text or floated (the desktop GUI
 	// and the web client). Mobile and the terminal keep their own fixed input behaviour.
 	InputBarModes bool `json:"inputBarModes"`
+	// ActionBar: a row of script-filled buttons can sit above the input line (wpmu.ui.bar; the
+	// desktop GUI and the web client).
+	ActionBar bool `json:"actionBar"`
+	// Slots are the places the front end lays out for scripts (wpmu.ui.slot, SlotsOf).
+	Slots []string `json:"slots"`
 }
 
 // CapsOf is a front key's capabilities ("gui" is the desktop and web shells).
-func CapsOf(front string) FrontCaps { return FrontCaps{InputBarModes: front == "gui"} }
+func CapsOf(front string) FrontCaps {
+	return FrontCaps{InputBarModes: front == "gui", ActionBar: front == "gui", Slots: SlotsOf(front)}
+}
+
+// GUISlots are the named places the desktop and web shells lay out for scripts (wpmu.ui.slot).
+var GUISlots = []string{"input.above", "input.below", "status.left", "status.right", "header.right"}
+
+// SlotsOf is the slots a front end offers; none for the terminal and mobile.
+func SlotsOf(front string) []string {
+	if front == "gui" {
+		return append([]string(nil), GUISlots...)
+	}
+	return []string{}
+}
 
 // MaxArrangement is the most bytes of an arrangement a script may set.
 const MaxArrangement = 1 << 20

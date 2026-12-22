@@ -2,7 +2,7 @@
 
 # wpmu API reference (generated)
 
-API version: 47. 283 entries.
+API version: 48. 290 entries.
 
 Kinds: `sync` returns its result directly, `async` returns a Promise (JavaScript) or yields (other languages), `stub` exists but throws `wpmu.<name> is not implemented yet`.
 
@@ -240,6 +240,9 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.ui.arrangement.get` | `opts` | ui:arrangement (client-level: also ui:worlds) | The world's current arrangement of panels and widgets (snap regions, placement, sizes, tabs, floating boxes, folds) for this client, as a JSON-able object; {} when never arranged. Options {world}: a world package acts on its own world only; an official client-level extension must name the world and also needs ui:worlds. |
 | sync | `wpmu.ui.arrangement.legacy` | `opts` | ui:arrangement and ui:worlds | Arrangements that builds before API 41 left under other names in the world's file, as {name: {front: arrangement}}. Read-only, for a one-time import. Official client-level extensions only. Options {world}. |
 | sync | `wpmu.ui.arrangement.set` | `a, opts` | ui:arrangement (client-level: also ui:worlds) | Replaces the world's arrangement with an object as get returns it (up to 1 MiB): open windows and widgets move at once, and windows opened later and the next session find it. {} is the empty arrangement. Options {world}. Raises arrangement.changed {world}. |
+| sync | `wpmu.ui.bar.list` | `opts` | ui:bar (or ui:slot; client-level: also ui:worlds) | This package's entries in the input.above slot. |
+| sync | `wpmu.ui.bar.remove` | `id, opts` | ui:bar (or ui:slot; client-level: also ui:worlds) | wpmu.ui.slot.remove('input.above', id, opts); true when it existed. |
+| sync | `wpmu.ui.bar.set` | `id, spec, opts` | ui:bar (or ui:slot; client-level: also ui:worlds) | wpmu.ui.slot.set('input.above', id, spec, opts): a row of buttons above the input line (the action bar), e.g. a room's exits. Pass id first. |
 | sync | `wpmu.ui.el._begin` |  | none (needs window manager) | Internal: starts a batch of element changes. |
 | sync | `wpmu.ui.el._end` |  | none (needs window manager) | Internal: ends a batch of element changes. |
 | sync | `wpmu.ui.el.ancestors` | `name` | none (needs window manager) | Returns an element's ancestors. |
@@ -283,6 +286,10 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | stub | `wpmu.ui.notice` |  | n/a | Stub: not implemented. |
 | sync | `wpmu.ui.panels` |  | none (needs window manager) | Lists the panels of the world. |
 | sync | `wpmu.ui.pointer` |  | none (any window of the caller) | Returns {x, y, inside} in cells for the last pointer position a head reported (wm.SetPointer(head, x, y, inside), ui/wm/pointer.go); null before any head has reported. Fractions allowed. A head reports on every move, and with inside false when the pointer leaves its surface. |
+| sync | `wpmu.ui.slot.list` | `opts` | ui:slot (ui:bar suffices for input.above; client-level: also ui:worlds) | This package's slot entries in the world as [{slot, id, title, order, items \| layout, bindings}]. Options {world}: a world package acts on its own world; a client-level extension names it and needs ui:worlds. Not available on the terminal and mobile front ends ("not available on this front end"). |
+| sync | `wpmu.ui.slot.remove` | `slot, id, opts` | ui:slot (ui:bar suffices for input.above; client-level: also ui:worlds) | Removes this package's entry id from a slot; true when it existed. Options {world}: a world package acts on its own world; a client-level extension names it and needs ui:worlds. Not available on the terminal and mobile front ends ("not available on this front end"). |
+| sync | `wpmu.ui.slot.set` | `slot, id, spec, opts` | ui:slot (ui:bar suffices for input.above; client-level: also ui:worlds) | Puts or replaces this package's entry id in a shell slot (input.above: a wrapping row of buttons above the input line; input.below; status.left/right: small items in the status bar; header.right: the top bar). spec is {title?, order?, items: [{id, label (1-24 chars), hint?, icon?, primary?, disabled?, run}]} (max 32) or {title?, order?, layout: '<hbox>..</hbox>', bindings?: {name: value}, onEvent?: fn}: a layout of hbox, vbox, label, button, gauge, bar, image, spacer, where {name} is replaced by a binding; set(slot, id, {bindings}) alone updates the bindings. Max 4 entries per package per slot; changes are coalesced to about ten a second. A click calls run (or onEvent) as the player's own act. Options {world}: a world package acts on its own world; a client-level extension names it and needs ui:worlds. Not available on the terminal and mobile front ends ("not available on this front end"). |
+| sync | `wpmu.ui.slot.slots` |  | none | The slots this front end lays out for scripts: input.above, input.below, status.left, status.right, header.right on the desktop and web shells; [] elsewhere. |
 | sync | `wpmu.ui.windowSize` | `name` | none | Returns a window's size in character cells, or null when there is no such window the caller may see or no display is attached. |
 | sync | `wpmu.use` | `id` | none | Asks the client to switch to a widget set of this package by id (Options.Use); raises when the client has none. |
 | sync | `wpmu.widgets.list` | `opts` | ui:widgets (client-level: also ui:worlds) | Lists the player's widgets in a world: [{id, name, package, builtIn, installed, on, onAll, rules}], rules being one plain sentence on when the widget is suggested. Options {world}: a world package acts on its own world only; a client-level extension names the world and also needs ui:worlds. Includes first-party widgets whose package is not installed (installed: false). |

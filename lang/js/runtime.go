@@ -147,6 +147,9 @@ type Options struct {
 	// OnMenuSections is called when a client-level extension changed its brand-menu sections
 	// (wpmu.ui.menu.section); the host then reads Runtimes.MenuSections.
 	OnMenuSections func()
+	// OnSlots is called when the slots of a world changed (wpmu.ui.slot, wpmu.ui.bar), at
+	// most about ten times a second per world; the host then reads Runtimes.Slots(world).
+	OnSlots func(world string)
 	// GPlus is what GMCP+ presents in a world now (wpmu.world.gplus; gplus.Summary as JSON); nil =
 	// not available in this client.
 	GPlus func(world string) any
@@ -195,6 +198,9 @@ type Runtimes struct {
 	surfaces *gfx.Store     // wpmu.gfx.sketch surfaces (api_gfx.go)
 	// the typed line a standard package's input or command listener already took (api_core.go)
 	consumed *trigger.Context
+	// bar change notices per world: when the last went out, and whether one is waiting
+	barLast map[string]time.Time
+	barWait map[string]bool
 }
 
 // gate is the binding's fetch.Gate: net:<host> asked once per host, the request on a worker.
@@ -396,6 +402,7 @@ type Realm struct {
 	wsSubs      map[string]wm.RawFunc    // workspace tree -> for its events
 	menus       []menuItem               // wpmu.ui.menu items it added (api_menu.go)
 	sections    map[string]*menuSection  // wpmu.ui.menu.section (api_menusection.go)
+	bars        map[string]*slotEntry    // wpmu.ui.slot, wpmu.ui.bar (api_slot.go)
 	worldFields map[string]*worldField   // wpmu.worlds.fields it registered (api_worlds.go)
 }
 
@@ -815,6 +822,7 @@ func (r *Realm) teardown() {
 		r.sections = nil
 		r.sectionsChanged()
 	}
+	r.slotsTeardown() // api_slot.go
 	if m := r.wm(); m != nil {
 		m.Elements().OffBy(r.elBy()) // api_uiel.go
 		m.CloseOwner(r.uiOwner())
