@@ -357,21 +357,23 @@ func (r *Realm) Eval(src string) error {
 
 // Realm is one package's isolated JavaScript.
 type Realm struct {
-	gmcpMark uint64                  // gmcp.State.Seq when it started (wpmu.gmcp.replayed)
-	screens  map[string]*realmScreen // wpmu.screen (api_screen.go)
-	rt       *Runtime
-	owner    perm.Principal
-	id       string
-	vm       vm
-	files    map[string]string // module sources by path inside the package
-	libs     map[string]string // Package.Libs
-	entry    string
-	closed   bool
-	off      bool // disabled after breaches
-	compiled []byte
-	dbgFn    string // the debugger's probe function in this realm ("" = not instrumented)
-	dbgDirty bool   // loaded with instrumentation: its bytecode is not cached
-	wrapped  bool   // started from reExportRoot: the entry is a module under its own name
+	abiState   map[string]any          // per-owner state of table entries (api_zz_abi.go)
+	abiClosers []func()                // run when the realm closes
+	gmcpMark   uint64                  // gmcp.State.Seq when it started (wpmu.gmcp.replayed)
+	screens    map[string]*realmScreen // wpmu.screen (api_screen.go)
+	rt         *Runtime
+	owner      perm.Principal
+	id         string
+	vm         vm
+	files      map[string]string // module sources by path inside the package
+	libs       map[string]string // Package.Libs
+	entry      string
+	closed     bool
+	off        bool // disabled after breaches
+	compiled   []byte
+	dbgFn      string // the debugger's probe function in this realm ("" = not instrumented)
+	dbgDirty   bool   // loaded with instrumentation: its bytecode is not cached
+	wrapped    bool   // started from reExportRoot: the entry is a module under its own name
 
 	// exportNames, once asked, is what linked packages may call (linked.go)
 	exportNames []string
@@ -830,6 +832,7 @@ func (r *Realm) teardown() {
 		r.sectionsChanged()
 	}
 	r.slotsTeardown() // api_slot.go
+	r.abiClose()      // api_zz_abi.go: what table entries set up
 	if m := r.wm(); m != nil {
 		m.Elements().OffBy(r.elBy()) // api_uiel.go
 		m.CloseOwner(r.uiOwner())

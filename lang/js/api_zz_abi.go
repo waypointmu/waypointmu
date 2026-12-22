@@ -11,6 +11,8 @@ package js
 // The file name sorts after api.go, whose init creates syncFns, asyncFns and fastFns.
 
 import (
+	"github.com/waypointmu/waypointmu/pkg/itemtree"
+	"github.com/waypointmu/waypointmu/store"
 	"strings"
 	"time"
 
@@ -57,10 +59,36 @@ func (c jsCtx) Now() time.Time                  { return c.r.rt.rs.o.Loop.Clock(
 func (c jsCtx) Ask(capability string) error     { return c.Check(capability) }
 func (c jsCtx) Owner() string                   { return c.r.owner.ID }
 func (c jsCtx) KeyOwner() string                { return keyOwner(c.r) }
-func (c jsCtx) HintsOwner() string              { return c.r.hintsOwner() }
-func (c jsCtx) Session() string                 { return c.r.session() }
-func (c jsCtx) OwnerKey() string                { return "js:" + c.r.id }
-func (c jsCtx) ReplayMark() uint64              { return c.r.gmcpMark }
+func (c jsCtx) Run(work func() (any, error), done func(any, error)) {
+	o := c.r.rt.rs.o
+	store.Run(store.Async{Loop: o.Loop, Src: o.Src}, work, done)
+}
+func (c jsCtx) State() map[string]any {
+	if c.r.abiState == nil {
+		c.r.abiState = map[string]any{}
+	}
+	return c.r.abiState
+}
+func (c jsCtx) OnClose(fn func()) { c.r.abiClosers = append(c.r.abiClosers, fn) }
+
+// abiClose runs what table entries registered with OnClose and drops their state.
+func (r *Realm) abiClose() {
+	for _, f := range r.abiClosers {
+		f()
+	}
+	r.abiClosers, r.abiState = nil, nil
+}
+
+func (c jsCtx) ItemOwner() string {
+	if c.r.owner.Kind == perm.User {
+		return itemtree.OwnerProfile
+	}
+	return "pkg:" + c.r.id
+}
+func (c jsCtx) HintsOwner() string { return c.r.hintsOwner() }
+func (c jsCtx) Session() string    { return c.r.session() }
+func (c jsCtx) OwnerKey() string   { return "js:" + c.r.id }
+func (c jsCtx) ReplayMark() uint64 { return c.r.gmcpMark }
 func (c jsCtx) Hold(cancel func()) int {
 	c.r.nextSub++
 	c.r.subs[c.r.nextSub] = cancel
@@ -85,6 +113,7 @@ func (c jsCtx) Hosts() abi.Hosts {
 	h.Focus, h.ClipboardSet, h.ClipboardGet, h.ArrangementPath = o.Focus, o.Clipboard, o.ClipboardRead, o.ArrangementPath
 	h.GMCP = o.GMCP
 	h.State = o.State
+	h.Items = o.Items
 	h.Keys, h.KeyCommand = o.Keys, o.KeyCommand
 	h.Hints = abi.HintsFunc(o.Hints)
 	if o.Sessions != nil {
@@ -101,6 +130,9 @@ type jsFunc struct {
 }
 
 func (f jsFunc) Call(args ...any) (any, error) {
+	if f.r.closed || f.r.off {
+		return nil, nil // the script is gone: its functions do nothing
+	}
 	out, err := f.r.fire(callHandler, f.name, f.cb, args...)
 	if err != nil || out == "" {
 		return nil, err
@@ -139,6 +171,10 @@ func (r *Realm) plainArg(name string, raw json.RawMessage) any {
 }
 
 func runEntry(r *Realm, e *abi.Entry, a args) (any, error) {
+	return abi.Invoke(jsCtx{r}, e, r.plainArgs(e, a))
+}
+
+func (r *Realm) plainArgs(e *abi.Entry, a args) abi.Args {
 	pa := make(abi.Args, len(a))
 	for i, raw := range a {
 		if i < len(e.Params) && e.Params[i].Type == "json" {
@@ -150,7 +186,7 @@ func runEntry(r *Realm, e *abi.Entry, a args) (any, error) {
 		}
 		pa[i] = r.plainArg(e.Path, raw)
 	}
-	return abi.Invoke(jsCtx{r}, e, pa)
+	return pa
 }
 
 // jsAdapters are the hand-written adapters of abi.Adapter entries, by path (none yet).
@@ -162,11 +198,15 @@ func (jsBinder) Name() string { return "js" }
 
 func (jsBinder) Bind(e *abi.Entry) error {
 	if e.TierOf() == abi.Adapter {
-		ad, ok := jsAdapters[e.Path]
-		if !ok {
-			return abi.ErrNoAdapter
+		if ad, ok := jsAdapters[e.Path]; ok {
+			return ad(e)
 		}
-		return ad(e)
+		if strings.HasPrefix(e.Path, "ui._raw.") {
+			// a shared primitive (ui/wm/raw.go): the loop in api_ui.go binds the call; the table gives its shape
+			API = append(API, APIEntry{e.Path, Sync, e.ParamNames()})
+			return nil
+		}
+		return abi.ErrNoAdapter
 	}
 	kind := Sync
 	if e.Kind == abi.Async {
@@ -174,6 +214,12 @@ func (jsBinder) Bind(e *abi.Entry) error {
 	}
 	API = append(API, APIEntry{e.Path, kind, e.ParamNames()})
 	if kind == Async {
+		if e.AsyncHandler != nil {
+			asyncFns[e.Path] = func(r *Realm, a args, done func(any, error)) {
+				abi.InvokeAsync(jsCtx{r}, e, r.plainArgs(e, a), done)
+			}
+			return nil
+		}
 		asyncFns[e.Path] = func(r *Realm, a args, done func(any, error)) { done(runEntry(r, e, a)) }
 		return nil
 	}

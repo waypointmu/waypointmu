@@ -166,11 +166,19 @@ type Ctx interface {
 	ArrangementChanged(world string)
 	// Now is the engine's clock.
 	Now() time.Time
+	// Run does work off the loop (a store worker) and calls done on the loop with its result.
+	Run(work func() (any, error), done func(any, error))
+	// State is the caller's own scratch map (entries keep per-owner state here); OnClose registers
+	// fn to run when the caller unloads or its engine closes: undo what the entry set up there.
+	State() map[string]any
+	OnClose(fn func())
 	// Ask is Check for a permission the engine asks the player for when it is pending (Lua's wants; JS asks inside Check).
 	Ask(capability string) error
 	// Owner is the caller's id (the package or script name). KeyOwner names its key bindings in the shared registry.
 	Owner() string
 	KeyOwner() string
+	// ItemOwner is who the items the caller makes belong to ("pkg:<id>" for a package, itemtree.OwnerProfile for the player's own scripts).
+	ItemOwner() string
 	// HintsOwner names the caller to the hints service: "user", "ext:<id>" or "pkg:<id>".
 	HintsOwner() string
 	// Session is the caller's session key in the GMCP state (the world's, or the relay's name for it).
@@ -201,6 +209,11 @@ type Entry struct {
 	Effects bool     // changes state: skipped while lines are replayed (Lua returns false)
 	Doc     string   // the reference text
 	Handler func(c Ctx, a Args) (any, error)
+	// AsyncHandler is the handler of a Kind Async entry that really waits (a worker, a request, a
+	// player's answer): it calls done once, on the engine loop. JS returns a promise; Lua takes a
+	// trailing callback function or suspends the script until done (where a script can wait). An
+	// Async entry with only Handler is computed at once in every engine.
+	AsyncHandler func(c Ctx, a Args, done func(any, error))
 
 	// Raise makes Lua raise an error (as JS throws) instead of returning nil and a message: for entries whose Lua twin always raised.
 	Raise bool
@@ -212,6 +225,9 @@ type Entry struct {
 	Shapes []string
 	// Why is the reason of a Native entry (and of an Adapter one: what the idiom needs).
 	Why string
+	// Forms records each engine's form of the call where it is not the table's own ("js": the signature as a JS script writes it, "lua": as Lua does); NoLua is why Lua has no equivalent (client-level only, differs by design, pending port).
+	Forms map[string]string
+	NoLua string
 	// ClientOnly marks an entry for client-level extensions: engines whose scripts are all one
 	// world's (Lua) do not bind it, and the parity guard does not ask for a twin.
 	ClientOnly bool
@@ -238,6 +254,22 @@ func Invoke(c Ctx, e *Entry, a Args) (any, error) {
 	return e.Handler(c, a)
 }
 
+// InvokeAsync is Invoke for an entry with an AsyncHandler: the same capability checks, then done
+// is called once with the result (at once when the entry has no AsyncHandler).
+func InvokeAsync(c Ctx, e *Entry, a Args, done func(any, error)) {
+	for _, cap := range e.Needs {
+		if err := c.Check(cap); err != nil {
+			done(nil, err)
+			return
+		}
+	}
+	if e.AsyncHandler == nil {
+		done(e.Handler(c, a))
+		return
+	}
+	e.AsyncHandler(c, a, done)
+}
+
 // Binder is the ONLY engine-specific code: it attaches entries to one scripting engine. Adding an
 // engine means writing a Binder and calling BindAll. A Binder binds the Auto and Shaped entries it
 // is given (Handler != nil and tier Auto/Shaped); for Adapter entries it looks up its own adapter
@@ -257,7 +289,7 @@ var ErrNoAdapter = errors.New("abi: no adapter for this engine")
 // BindAll attaches every callable entry with b. It returns the paths a binder could not take.
 func BindAll(b Binder) (unbound []string) {
 	for _, e := range Table() {
-		if e.TierOf() == Native || e.TierOf() == Legacy || e.Handler == nil {
+		if e.TierOf() == Native || e.TierOf() == Legacy || (e.Handler == nil && e.AsyncHandler == nil && e.TierOf() != Adapter) {
 			continue
 		}
 		if err := b.Bind(e); err != nil {
@@ -272,7 +304,7 @@ var table []*Entry
 // Register adds entries to the table; it panics on a duplicate path (called from init).
 func Register(es ...*Entry) {
 	for _, e := range es {
-		if e.Path == "" || (e.Handler == nil && e.Tier != Native && e.Tier != Legacy) {
+		if e.Path == "" || (e.Handler == nil && e.AsyncHandler == nil && e.Tier != Native && e.Tier != Legacy && e.Tier != Adapter) {
 			panic("abi: an entry needs a path and a handler (a Native entry needs only a path)")
 		}
 		if e.Tier == Native && (e.Why == "" || e.Contract == "") {
@@ -321,22 +353,4 @@ func (e *Entry) Shape() string {
 // WrapPermission is an error that wraps ErrPermission with a reason.
 func WrapPermission(format string, a ...any) error {
 	return fmt.Errorf("%w: %s", ErrPermission, fmt.Sprintf(format, a...))
-}
-
-func init() {
-	for _, l := range strings.Split(legacy, "\n") {
-		f := strings.SplitN(strings.TrimSpace(l), " ", 2)
-		if len(f) != 2 {
-			continue
-		}
-		sig := f[1]
-		i := strings.Index(sig, "(")
-		e := &Entry{Path: sig[:i], Kind: Kind(f[0]), Tier: Legacy, Why: "not migrated yet"}
-		for _, p := range strings.Split(strings.TrimSuffix(sig[i+1:], ")"), ", ") {
-			if p != "" {
-				e.Params = append(e.Params, Param{Name: p, Type: "any"})
-			}
-		}
-		table = append(table, e)
-	}
 }

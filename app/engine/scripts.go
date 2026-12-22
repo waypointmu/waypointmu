@@ -11,6 +11,7 @@ package engine
 import (
 	"encoding/json"
 	"errors"
+	"github.com/waypointmu/waypointmu/store"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -252,8 +253,11 @@ func (e *Engine) luaWorlds() *lua.Worlds {
 	if sc.lua == nil {
 		e.pkgManager() // its exclusions are the port's before the first world runtime (25 phase F)
 		sc.lua = lua.NewWorlds(func(w string) lua.Host { return luaHost{e: e, w: w} }, lua.Options{
-			Script:      e.limits(""),
-			Watchdog:    e.loop.Watchdog(),
+			Script:   e.limits(""),
+			Watchdog: e.loop.Watchdog(),
+			Async: func(work func() (any, error), done func(any, error)) {
+				store.Run(store.Async{Loop: e.loop, Src: srcEngine}, work, done)
+			},
 			Front:       tf.FrontGUI,
 			GNext:       e.gnextBinding(),
 			GMCP:        e.gm,
@@ -824,7 +828,13 @@ func (e *Engine) cmdScripts(args string) {
 // ---- the window managers and the window ----
 
 // wmFor returns world's window manager with the window attached at its current size.
+//
+// An attached world has ONE window manager, under its relay key. The window asks by the tab
+// ("@<relay>/<session>": the toolbar strip, the menus), so a tab is mapped to its key here; before,
+// the tab got a second, empty manager whose console-only layout was posted under the same tab and
+// replaced the key's (the package windows were in the engine but never reached the shell).
 func (e *Engine) wmFor(world string) *wm.WM {
+	world = e.attWorldKey(world)
 	sc := e.scr()
 	if m, ok := sc.wms[world]; ok {
 		return m

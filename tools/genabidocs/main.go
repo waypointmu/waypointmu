@@ -44,8 +44,8 @@ func Generate(golden, descs []byte) (string, error) {
 	}
 	// entries of the language-neutral table carry their own text (abi/): it wins
 	for _, e := range abi.Table() {
-		if e.TierOf() == abi.Legacy {
-			continue
+		if e.TierOf() == abi.Legacy || e.Doc == "" {
+			continue // text not in the table yet: descriptions.json
 		}
 		d[e.Path] = Description{Permission: e.PermDoc, Description: e.Doc}
 	}
@@ -99,7 +99,7 @@ func Generate(golden, descs []byte) (string, error) {
 	b.WriteString("Permission column: what the Go implementation checks before doing the work. `none` means the function itself checks no capability (it may still fail for other reasons, and the host may refuse the whole package). `not verified` means the check, if any, lives in a layer this reference did not read. See permissions.md for the strings and errors.\n\n")
 	b.WriteString("This table is the JS shape of the API (the golden file). Functions that a package of the standard gets only through `start(api)` (`api.on`, `api.send`, `api.storage`, `api.panel`, `api.read`) and the `gnext` object are not in the golden; they are described in language-mapping.md and events-and-triggers.md. `localStorage` and the web-style globals are installed by separate preludes.\n\n")
 	fmt.Fprintf(&b, "Globals in the golden: `%s`.\n\n", globals)
-	b.WriteString("| Kind | Name | Parameters | Permission | Description |\n|---|---|---|---|---|\n")
+	b.WriteString("| Kind | Name | Parameters | Permission | Lua | Description |\n|---|---|---|---|---|---|\n")
 	for _, e := range es {
 		x := d[e.Name]
 		params := ""
@@ -110,7 +110,18 @@ func Generate(golden, descs []byte) (string, error) {
 		if method, ok := strings.CutPrefix(e.Name, "surface."); ok {
 			name = "surface:" + method // a method of a surface object (gfx.sketch), not a wpmu function
 		}
-		fmt.Fprintf(&b, "| %s | `%s` | %s | %s | %s |\n", e.Kind, name, params, esc(x.Permission), esc(x.Description))
+		lua := "same name"
+		if te, ok := abi.Lookup(e.Name); ok {
+			switch {
+			case te.ClientOnly:
+				lua = "none: client-level extensions only"
+			case te.NoLua != "":
+				lua = "none: " + te.NoLua
+			case te.LuaPath != "":
+				lua = "`wpmu." + te.LuaPath + "`"
+			}
+		}
+		fmt.Fprintf(&b, "| %s | `%s` | %s | %s | %s | %s |\n", e.Kind, name, params, esc(x.Permission), esc(lua), esc(x.Description))
 	}
 	b.WriteString("\nSource: `lang/js/testdata/api.golden`, `lang/js/api*.go` (per-function permission checks), `tools/genabidocs/descriptions.json`.\n")
 	return b.String(), nil

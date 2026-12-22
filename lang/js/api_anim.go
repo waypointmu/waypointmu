@@ -8,13 +8,6 @@ package js
 // done act on that id. The frame runs on the engine's loop clock, so no script runs per frame and
 // a finished animation's done callback runs on a later loop turn, as ui.el's callbacks do.
 
-var uiAnimAPI = []APIEntry{
-	{"ui._raw.anim.tween", Sync, []string{"target", "to", "opts"}},
-	{"ui._raw.anim.effect", Sync, []string{"target", "name", "opts"}},
-	{"ui._raw.anim.stop", Sync, []string{"id", "opts"}},
-	{"ui._raw.anim.pause", Sync, []string{"id"}},
-	{"ui._raw.anim.resume", Sync, []string{"id"}},
-	{"ui._raw.anim.done", Sync, []string{"id", "fn"}},
-}
+var uiAnimAPI = []APIEntry{}
 
 func init() { API = append(API, uiAnimAPI...) }

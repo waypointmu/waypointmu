@@ -47,7 +47,7 @@ func (e *Engine) windowsOf(world, id string) []remotecontrol.WidgetWindow {
 	if e.sc == nil {
 		return out
 	}
-	m := e.sc.wms[world]
+	m := e.sc.wms[e.attWorldKey(world)]
 	if m == nil {
 		return out
 	}

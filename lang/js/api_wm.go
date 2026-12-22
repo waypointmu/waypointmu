@@ -18,8 +18,6 @@ type HintsFunc = abi.HintsFunc
 
 var wmAPI = []APIEntry{
 	{"ui.panels", Sync, nil},
-	{"ui._raw.wm.attention", Sync, []string{"id", "level"}},
-	{"ui._raw.wm.requestShow", Sync, []string{"id"}},
 }
 
 // hintsOwner is a realm's owner as the hints service names it: "user" for the user's scripts,

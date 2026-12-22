@@ -127,30 +127,6 @@
   "description": "Makes an HTTP request with method, headers and body options.",
   "permission": "net:<host> (not verified)"
  },
- "items.add": {
-  "description": "Adds an item (trigger, alias, timer, ...) to the package's item tree.",
-  "permission": "send + lines + input (standard packages)"
- },
- "items.ancestors": {
-  "description": "Returns the ancestor chain of an item.",
-  "permission": "send + lines + input (standard packages)"
- },
- "items.enable": {
-  "description": "Enables or disables an item.",
-  "permission": "send + lines + input (standard packages)"
- },
- "items.find": {
-  "description": "Finds items by kind and name.",
-  "permission": "send + lines + input (standard packages)"
- },
- "items.get": {
-  "description": "Returns one item by kind and id.",
-  "permission": "send + lines + input (standard packages)"
- },
- "items.remove": {
-  "description": "Deletes an item.",
-  "permission": "send + lines + input (standard packages)"
- },
  "line.gag": {
   "description": "Hides the current line (only inside a line trigger handler).",
   "permission": "none (only valid inside a trigger handler)"
