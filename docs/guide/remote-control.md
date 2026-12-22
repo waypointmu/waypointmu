@@ -48,8 +48,15 @@ Mode `inspect` tools only read. Mode `act` tools exist only while acting is allo
 | `vars_set` | act | Set a TinyFugue global or a world setting |
 | `control_take`, `control_release` | act | Take control of an attached relay session, or give it back |
 | `package_enable`, `package_disable`, `package_restore` | act | The Package Manager's switches. `everywhere` asks the person in a dialog first, as "Run client-wide" does |
+| `drop_zones` | inspect (desktop) | Where a drag may land in each open world's dock layout, in window coordinates: `region:<id>:tab`, `region:<id>:split-<edge>`, `text:split-<edge>`, `float` (Alt held), `bar:text`, `bar:full`, each with a point, a box and what dropping does. Computed from the layout on request, also with no drag going (the drop layer the player sees exists only during one); `shell` carries the same as `dockZones` |
 | `click`, `type`, `key`, `menu`, `command` | act (desktop) | Drive the shell as a player: click by selector or accessible name, type (never into a password field), keys and shortcuts, an item of the menus by path, a line as typed in a tab's input box (`/remote` is refused) |
 | `send_line`, `focus_world`, `switch_view`, `arrange_widget`, `activate_control`, `reconnect`, `reload`, `connect_world`, `disconnect_world`, `panel`, `open_dialog` (also `widget-manager`, `file-manager`), `close_dialog` | act | The first set |
+
+### Driving drags, hovers and scrolls
+
+`drag` presses on a source (an element's middle by selector or accessible name, or a point), moves the pointer in `steps` (default 12) with `delayMs` between them (default 16, so the shell redraws as it does for a hand), and releases over the target: an element, a point, or a zone from `drop_zones`. The events are `pointerdown`, `pointermove`..., `pointerup` (and `mousedown`/`mouseup`) on the element under the pointer, with Alt/Ctrl/Shift held when asked, so the shell's own drag logic runs for real: panel title bars and tabs to dock zones, float drags, region dividers, the input bar grip. When the source (or an ancestor) is `draggable="true"` it sends HTML5 `dragstart`, `dragenter`/`dragover` per step, `drop` and `dragend` with a `dataTransfer` instead. `phase: start` leaves the pointer down so `drop_zones` and `dom_query` `[data-testid=drop-zone]` can look at the live drop layer; `phase: end` moves on and releases; `phase: cancel` presses Escape. `hover`, `scroll` (wheel event, then scrollTop) and `focus` do what they say.
+
+Stable attributes to aim at (desktop widget space): `[data-testid=widget-space][data-session][data-mode]`, `frame` (`data-region`, `data-panel`, `data-floating`), `panel-title` (`data-panel`, the drag handle), `panel-tab` (`data-panel`), `divider` (`data-dir`), `float-grip` (`data-panel`), `input-bar-grip`, `input-bar-title`, `input-bar-size`, and during a drag `drop-layer`, `drop-zone` (`data-zone`: region, `bar:text`, `bar:full`; `data-region`) and `drop-split` (`data-edge`).
 
 Inspect tools never reconcile, start or stop anything: `widgets` reads the list without the Widget Manager's reconcile step.
 
