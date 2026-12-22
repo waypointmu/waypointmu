@@ -455,6 +455,7 @@ func (e *Engine) onMessage(s *session, m gnet.Message) {
 		e.withWorld(s, func() { e.in.FireHook("GMCP", arg) })
 		e.emitOnce(s.id(), "gmcp", map[string]any{"session": s.id(), "package": m.Name, "data": m.Value})
 	case "msdp":
+		e.userWidgetSawName(s.id(), m.Name) // a rule may wait for a variable (HEALTH)
 		e.withWorld(s, func() {
 			e.gm.FeedMSDP(s.id(), m.Name, m.Value) // wpmu.msdp
 			e.in.FireHook("MSDP", m.Name+"="+fmt.Sprint(m.Value))

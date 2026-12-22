@@ -742,7 +742,7 @@ func (s *Set) Text(world, line string) []Def {
 		s.textHit[world][k] = true
 	}
 	s.mu.Unlock()
-	return s.newlySuggested(world)
+	return append(s.Reconcile(world), s.newlySuggested(world)...)
 }
 
 // ---- words

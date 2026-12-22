@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/waypointmu/waypointmu/pkg"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -212,10 +213,39 @@ func (e *Engine) userWidgetCommand(world, args string) (bool, int) {
 	return handled, n
 }
 
+// userWidgetsReconcile starts the widgets whose suggestion rules match world (all open worlds for
+// "") and that the player has made no choice about, stops those it started that no longer match, and
+// tells the open windows when something changed. The engine calls it whenever what a rule looks at
+// may have moved: a game type that settled, a rule that was edited, a world that opened.
+func (e *Engine) userWidgetsReconcile(world string) {
+	if e.uw == nil && e.data == "" {
+		return
+	}
+	var got []widgetset.Def
+	if world == "" {
+		got = e.userWidgets().ReconcileAll()
+	} else {
+		got = e.userWidgets().Reconcile(world)
+	}
+	if len(got) > 0 {
+		e.userWidgetsChanged()
+	}
+}
+
 func (e *Engine) userWidgetsChanged() { e.emitOnce("", "widgets-changed", map[string]any{}) }
 
 func (e *Engine) userWidgetSaw(m gmcp.Message) {
 	if len(e.userWidgets().Saw(m.Session, m.Package)) > 0 {
+		e.userWidgetsChanged()
+	}
+}
+
+// userWidgetSawName notes a message or variable name (MSDP) a world's game sent.
+func (e *Engine) userWidgetSawName(world, name string) {
+	if e.uw == nil && e.data == "" {
+		return
+	}
+	if len(e.userWidgets().Saw(world, name)) > 0 {
 		e.userWidgetsChanged()
 	}
 }
@@ -259,6 +289,7 @@ func (e *Engine) UserWidgetList(world string) (UserWidgets, error) {
 	var err error
 	if derr := e.Do(func() {
 		world = e.uwWorld(world)
+		e.userWidgetsReconcile(world)
 		_ = e.userWidgets().RefreshAuthors() // a script or package may have new defaults
 		var l []widgetset.Status
 		if l, err = e.userWidgets().List(world); err == nil {
@@ -290,6 +321,7 @@ func (e *Engine) UserWidgetSave(d widgetset.Def, replacing string) error {
 	var err error
 	if derr := e.Do(func() {
 		err = e.userWidgets().Define(d, replacing)
+		e.userWidgetsReconcile("")
 		e.userWidgetsChanged()
 		e.afterTask()
 	}); derr != nil {
@@ -338,6 +370,21 @@ func (e *Engine) UserWidgetInstall(world, id string) (string, error) {
 	}
 	if name == "" || strings.Count(name, "/") != 1 || strings.ContainsAny(name, " :\\") {
 		return "", errors.New("that widget has no package to install")
+	}
+	// a package that comes with the client installs from the client's own copy
+	for _, sp := range pkg.ReadShipped() {
+		if strings.EqualFold(sp.ID, name) {
+			var msg string
+			var err error
+			if derr := e.Do(func() {
+				e.pkgManager().InstallShipped(sp.Data, func(m string, er error) { msg, err = m, er })
+				e.userWidgetsReconcile("")
+				e.userWidgetsChanged()
+			}); derr != nil {
+				return "", derr
+			}
+			return msg, err
+		}
 	}
 	if widgetset.NotPublished(name) {
 		return "", errors.New("the package " + name + " is not yet published")

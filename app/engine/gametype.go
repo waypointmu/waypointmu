@@ -43,7 +43,8 @@ func (e *Engine) gameTypeChanged(s *session) {
 	e.luaEvent(s.id(), "gametype", g.Fields())
 	e.publish(s)
 	if g.Type != "" {
-		e.userWidgetsChanged() // what a game of this family is offered may differ
+		e.userWidgetsReconcile(s.id()) // the widgets whose rules name this kind of game show or go
+		e.userWidgetsChanged()         // what a game of this family is offered may differ
 		// packages whose auto-add rule names this game type (waypointmu 25 1.1a)
 		e.pkgManager().GameTypeSettled(s.id(), g.Type)
 	}

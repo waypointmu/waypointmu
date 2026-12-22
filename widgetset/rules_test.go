@@ -478,8 +478,9 @@ func TestRoomWidgetIsKnown(t *testing.T) {
 	if !r.BuiltIn || r.Name != "Room & Inventory" || r.Package != "waypointmu/waypoint-room" || r.Region != "right" || r.Never != nil {
 		t.Fatalf("%+v", r)
 	}
-	if r.Online || r.Install != "" || !r.Unpublished || r.Missing == "" {
-		t.Fatalf("an unpublished package has nothing to install: %+v", r)
+	// the package ships with the client: never "not yet published", installable (from the client's copy)
+	if !r.Online || r.Install != "waypointmu/waypoint-room" || r.Unpublished || r.Missing == "" {
+		t.Fatalf("a shipped package is offered for install: %+v", r)
 	}
 	if r.Suggested {
 		t.Fatalf("suggested before the game sent anything: %+v", r)
@@ -497,7 +498,7 @@ func TestRoomWidgetIsKnown(t *testing.T) {
 	if st := stOf(t, s, "M", "room"); st.Suggested {
 		t.Errorf("Char.Vitals suggested it: %+v", st)
 	}
-	if !NotPublished("waypointmu/waypoint-room") || NotPublished("waypointmu/waypoint-chat") {
-		t.Error("NotPublished")
+	if NotPublished("waypointmu/waypoint-room") || NotPublished("waypointmu/waypoint-chat") {
+		t.Error("NotPublished: Room & Inventory ships with the client")
 	}
 }

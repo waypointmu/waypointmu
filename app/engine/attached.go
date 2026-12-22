@@ -302,6 +302,9 @@ func (r *AttachedRunner) Session(world string, s proto.SessionInfo) {
 		e.gm.Disable(world)
 		aw.gmcp = false
 	}
+	if aw.open { // the relay may have settled the game type: the widgets whose rules name it
+		e.userWidgetsReconcile(world)
+	}
 }
 
 // attMoved re-sends a world's windows under its (new) tab.
@@ -449,9 +452,7 @@ func (r *AttachedRunner) Data(world string, msg any, live bool) {
 	if e.scriptsDisabled(world) {
 		// the screens still hear the messages they wait for
 		if m, ok := msg.(proto.GmcpMsg); ok && live {
-			if e.userWidgets().Saw(world, m.Package) != nil { // the widgets' suggestions too
-				e.userWidgetsChanged()
-			}
+			e.userWidgetSawName(world, m.Package) // the widgets' suggestions too
 			if e.plus.open[world] != nil {
 				_, _ = e.gm.Feed(world, []byte(m.Package+" "+string(m.Data)))
 			}
@@ -461,6 +462,9 @@ func (r *AttachedRunner) Data(world string, msg any, live bool) {
 	switch m := msg.(type) {
 	case proto.GmcpMsg:
 		raw := string(m.Data)
+		// the widgets' rules hear a replayed message too: a game held by the relay sent its
+		// Room.Info before this client attached
+		e.userWidgetSawName(world, m.Package)
 		if live {
 			if !aw.gmcp {
 				aw.gmcp = true
@@ -484,6 +488,9 @@ func (r *AttachedRunner) Data(world string, msg any, live bool) {
 			rt.FireEventFor(world, "gmcp", g, live)
 		}
 	case proto.MsdpMsg:
+		for k := range m.Vars {
+			e.userWidgetSawName(world, k)
+		}
 		if live {
 			for k, v := range m.Vars {
 				e.withAttached(world, func() {

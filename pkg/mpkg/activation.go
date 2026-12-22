@@ -129,3 +129,43 @@ func (m *Manager) StartPackage(world, id string) error {
 	}
 	return m.stdStart(world, id, nil)
 }
+
+// RunPackage runs a package of the standard in world without changing any of its switches: the
+// widget rules start a package this way when a game matches, so the player's own choice (on, off,
+// removed) stays what it was and an explicit one is never overridden. An explicit off, a removal
+// or a suspension is refused here too.
+func (m *Manager) RunPackage(world, id string) error {
+	world = m.canon(world)
+	if !IsStdID(id) || world == "" {
+		return nil
+	}
+	a := m.PackageActivation(world, id)
+	if !a.Known || a.Choice == "off" || a.Removed || a.Suspended || a.ClientWide {
+		return nil
+	}
+	return m.stdStart(world, id, nil)
+}
+
+// PackageRunning reports whether a package of the standard runs in world, however it was started.
+func (m *Manager) PackageRunning(world, id string) bool {
+	return IsStdID(id) && m.stdIsLoaded(world, id)
+}
+
+// SwitchOffIn is the player's own "off" for a package of the standard in one world: the world's
+// choice becomes off (so no rule or default starts it there) and it stops, whether it was running
+// by its switches or because a widget rule started it.
+func (m *Manager) SwitchOffIn(world, id string) error {
+	world = m.canon(world)
+	if !IsStdID(id) || world == "" {
+		return fmt.Errorf("%s is not a package of the standard", id)
+	}
+	if _, _, err := m.stdNeed(id); err != nil {
+		return err
+	}
+	if err := m.stdChoose(id, world, no(), ""); err != nil {
+		return err
+	}
+	m.stdStop(world, id, false)
+	m.libraryChanged()
+	return nil
+}

@@ -71,9 +71,9 @@ func (d Def) Title() string {
 // Known are the first-party packages with a window. One is a definition while its package is
 // available, unless the file defines the same id.
 var Known = []Def{
-	{ID: "map", Name: "Map", Icon: "◈", Package: "waypointmu/waypoint-mapper", Region: "right", When: roomWhen("Room.Info"), Never: neverMush()},
-	{ID: "vitals", Name: "Vitals", Icon: "♥", Package: "waypointmu/waypoint-vitals", Region: "top", When: roomWhen("Char.Vitals"), Never: neverMush()},
-	{ID: "chat", Name: "Chat", Icon: "✉", Package: "waypointmu/waypoint-chat", Region: "bottom", When: &Node{Kind: RuleOOB, Values: []string{"Comm.Channel"}}},
+	{ID: "map", Name: "Map", Icon: "◈", Package: "waypointmu/waypoint-mapper", Region: "right", When: roomWhen("Room.Info", "Room.Map"), Never: neverMush()},
+	{ID: "vitals", Name: "Vitals", Icon: "♥", Package: "waypointmu/waypoint-vitals", Region: "top", When: roomWhen("Char.Vitals", "HEALTH"), Never: neverMush()},
+	{ID: "chat", Name: "Chat", Icon: "✉", Package: "waypointmu/waypoint-chat", Region: "bottom", When: chatWhen()},
 	// Room & Inventory: suggested in a game of any family (a MUSH too) that sends room, player or
 	// inventory data; the package itself yields in the GMCP+ games that show their own screens.
 	{ID: "room", Name: "Room & Inventory", Icon: "⌂", Package: "waypointmu/waypoint-room", Region: "right", When: &Node{Op: "any", Items: []Node{
@@ -85,7 +85,8 @@ var Known = []Def{
 
 // notPublished are the first-party packages that are not in the package registry yet: the catalogue
 // lists them, but offers no Install until they are (remove the id here when it is published).
-var notPublished = map[string]bool{"waypointmu/waypoint-room": true}
+// (None now: Room & Inventory ships with the client, so it is never "not yet published".)
+var notPublished = map[string]bool{}
 
 // roomGames are the families whose games have rooms to map and a character with vitals. A
 // MUSH-type game (family mush) is a social game: a map or a health bar is not suggested there, even
@@ -95,12 +96,25 @@ var roomGames = []string{"diku", "lp", "moo", "evennia", "muck", "cold", "coffee
 // roomWhen is "suggest when the game is of a family that has rooms and characters, or sends
 // message": the family is enough, so no GMCP is needed. (The Object Editor is no widget: it is a
 // client-level extension with a screen of its own, so it is not here.)
-func roomWhen(message string) *Node {
+func roomWhen(messages ...string) *Node {
 	return &Node{Op: "any", Items: []Node{
 		{Kind: RuleGame, Values: []string{"diku", "lp", "moo", "evennia", "cold", "coffeemud", "ironrealms"}},
-		{Kind: RuleOOB, Values: []string{message}},
+		{Kind: RuleOOB, Values: messages},
 	}}
 }
+
+// chatWhen is "suggest when the game sends channel messages, or its text has a page, tell or
+// channel line": a game of any kind (a MUSH too) that talks across channels or pages.
+func chatWhen() *Node {
+	return &Node{Op: "any", Items: []Node{
+		{Kind: RuleOOB, Values: []string{"Comm.Channel"}},
+		{Kind: RuleText, Regex: true, Values: []string{chatLinePattern}},
+	}}
+}
+
+// chatLinePattern matches a line of a page, a tell or a channel: "Bob pages: hi", "From afar, Bob
+// pages: hi", "Long distance to Bob: hi", "Bob tells you, hi", "You tell Bob, hi", "<Public> Bob: hi".
+const chatLinePattern = `^(?:[^ ].{0,40} pages?: |Long distance to [^:]{1,40}: |[^ ].{0,40} tells you[:,] |You (?:paged|tell) [^ ]+|<[A-Za-z][^>]{0,30}> [^ ])`
 
 // neverMush holds a suggestion back in MUSH-type games: a map or a health bar is not suggested
 // there even if the game happens to send the data.
@@ -157,6 +171,7 @@ type Set struct {
 	seen    map[string]map[string]bool // world -> GMCP message names seen, lower case
 	hinted  map[string]map[string]bool // world -> widget ids already suggested in passing
 	textHit map[string]map[string]bool // world -> widget ids whose text rule matched
+	autoRun map[string]map[string]bool // world -> widget ids Reconcile started because a rule matched
 	rates   map[string]*rate
 	text    *textState
 
@@ -551,8 +566,16 @@ type Status struct {
 	// the overridden fields whose author value has changed since the player last looked.
 	Defaults *Author `json:"defaults,omitempty"`
 	// Activation is a package widget's real switches (default, the world's choice, removal).
-	Activation    *mpkg.Activation `json:"activation,omitempty"`
-	AuthorChanged []string         `json:"authorChanged,omitempty"`
+	Activation *mpkg.Activation `json:"activation,omitempty"`
+	// Source says why the widget is on or off in the world: "rule" (a suggestion rule matched and
+	// the player made no choice: it shows by itself), "you" (the player turned it on), "default"
+	// (it is on by default), "off" (the player turned it off or took it out of the world), or ""
+	// (nothing has switched it). Label is that in the words the Manager shows.
+	Source string `json:"source,omitempty"`
+	Label  string `json:"label,omitempty"`
+	// Auto: it is on only because a rule matched (Enabled is true, nothing was saved).
+	Auto          bool     `json:"auto,omitempty"`
+	AuthorChanged []string `json:"authorChanged,omitempty"`
 }
 
 // registryName is the shape of a package id the registry installs by (namespace/name).
@@ -588,6 +611,14 @@ func (s *Set) status(f file, world string, d Def) Status {
 	k := key(world)
 	if d.Script != "" {
 		st.Enabled = slices.Contains(f.On[k], d.ID) || st.All && !slices.Contains(f.Off[k], d.ID)
+		switch {
+		case slices.Contains(f.On[k], d.ID):
+			st.Source = "you"
+		case st.Enabled:
+			st.Source = "default"
+		case slices.Contains(f.Off[k], d.ID):
+			st.Source = "off"
+		}
 		if _, err := os.Stat(d.Script); err != nil {
 			st.Missing = "the file " + d.Script + " is gone"
 		}
@@ -608,9 +639,17 @@ func (s *Set) status(f file, world string, d Def) Status {
 		a := m.PackageActivation(world, d.Package)
 		st.Activation = &a
 		st.Enabled, st.All = a.Active, a.ByDefault && !a.Suspended
+		switch {
+		case a.Active && a.Choice == "on":
+			st.Source = "you"
+		case a.Active:
+			st.Source = "default"
+		case a.Choice == "off" || a.Removed || a.Suspended:
+			st.Source = "off"
+		}
 		if world != "" {
 			act, _ := m.ActivationState(world, d.Package)
-			st.Loaded = act == mpkg.ActRunning
+			st.Loaded = act == mpkg.ActRunning || m.PackageRunning(world, d.Package)
 		}
 	} else if world != "" {
 		// a package's switch is its activation in the world, however it was made
@@ -620,6 +659,7 @@ func (s *Set) status(f file, world string, d Def) Status {
 			st.Enabled = st.All && !slices.Contains(f.Off[k], d.ID)
 		default:
 			st.Enabled = true
+			st.Source = "you"
 			st.Loaded = act == mpkg.ActRunning
 		}
 	} else {
@@ -636,9 +676,133 @@ func (s *Set) status(f file, world string, d Def) Status {
 		if v := s.evaluate(world, d); v.matched {
 			st.Why, st.Held = v.why, v.held
 			st.Suggested = v.held == ""
+			switch {
+			case st.Source == "off":
+				// the player's own choice wins: no nagging, no automatic switch
+				st.Suggested = false
+			case st.Suggested && st.Missing == "" && world != "" && s.autoCapable(d):
+				// a rule matched and the player decided nothing: the widget shows by itself
+				st.Enabled, st.Auto, st.Suggested, st.Source = true, true, false, "rule"
+				st.Loaded = s.running(world, d)
+			}
 		}
 	}
+	st.Label = s.label(st, d)
 	return st
+}
+
+// autoCapable says whether a matched rule may switch d on by itself: a package of the standard
+// (whose running is separate from its switches, so nothing is saved). The player's own scripts and
+// other packages stay suggestions: they run code the rule did not vouch for.
+func (s *Set) autoCapable(d Def) bool {
+	return d.Script == "" && mpkg.IsStdID(d.Package)
+}
+
+// running says whether the widget's code runs in world.
+func (s *Set) running(world string, d Def) bool {
+	if d.Script != "" {
+		return s.host.ScriptLoaded(world, d.Script)
+	}
+	m := s.host.Packages()
+	return m != nil && m.PackageRunning(world, d.Package)
+}
+
+// label is the Manager's one line on why the widget is on or off here.
+func (s *Set) label(st Status, d Def) string {
+	switch st.Source {
+	case "rule":
+		return "On: matched rule " + RuleSummary(d, nil) + " (" + st.Why + ")"
+	case "you":
+		return "On: you turned it on"
+	case "default":
+		return "On: on by default"
+	case "off":
+		if st.Activation != nil && st.Activation.Removed {
+			return "Off: removed from this world"
+		}
+		return "Off: you turned it off"
+	}
+	if st.Enabled {
+		return "On"
+	}
+	if st.Held != "" {
+		return "Off: " + st.Held
+	}
+	if st.Suggested {
+		return "Off: suggested (" + st.Why + ")"
+	}
+	return "Off"
+}
+
+// Reconcile starts the widgets whose rules match world and that the player has made no choice
+// about, and stops those it started that no longer match (a game type that settled, a rule that
+// was edited). It returns the widgets it started. A script or package the player switched on or
+// off is never touched. Call it whenever what the rules look at may have changed.
+func (s *Set) Reconcile(world string) []Def {
+	if world == "" {
+		return nil
+	}
+	f, err := s.read()
+	if err != nil {
+		return nil
+	}
+	var started []Def
+	for _, d := range s.defs(f) {
+		st := s.status(f, world, d)
+		s.mu.Lock()
+		mine := s.autoRun[world][d.ID]
+		s.mu.Unlock()
+		switch {
+		case st.Auto && !st.Loaded:
+			if d.Script != "" {
+				err = s.host.LoadScript(world, d.Script)
+			} else {
+				err = s.host.Packages().RunPackage(world, d.Package)
+			}
+			if err == nil {
+				s.setAuto(world, d.ID, true)
+				started = append(started, d)
+			}
+		case st.Auto:
+			s.setAuto(world, d.ID, true)
+		case mine:
+			s.setAuto(world, d.ID, false)
+			if st.Enabled { // the player has switched it on since: it stays
+				continue
+			}
+			if d.Script != "" {
+				s.host.UnloadScript(world, d.Script)
+			} else if m := s.host.Packages(); m != nil {
+				_ = m.Stop(world, d.Package)
+			}
+		}
+	}
+	return started
+}
+
+func (s *Set) setAuto(world, id string, on bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.autoRun == nil {
+		s.autoRun = map[string]map[string]bool{}
+	}
+	if s.autoRun[world] == nil {
+		s.autoRun[world] = map[string]bool{}
+	}
+	if on {
+		s.autoRun[world][id] = true
+	} else {
+		delete(s.autoRun[world], id)
+	}
+}
+
+// ReconcileAll is Reconcile in every open world.
+func (s *Set) ReconcileAll() []Def {
+	var out []Def
+	for _, w := range s.host.Worlds() {
+		out = append(out, s.Reconcile(w)...)
+	}
+	return out
 }
 
 // On switches a widget on in world, or in all worlds, and loads it in the worlds that are open.
@@ -725,19 +889,19 @@ func (s *Set) offPackage(world string, d Def, all bool) (string, error) {
 		return "", errors.New("packages are not available here")
 	}
 	if !all {
-		a := m.PackageActivation(world, d.Package)
-		if a.Active || a.Choice == "on" {
-			if _, err := m.Disable(world, d.Package); err != nil {
-				return "", err
-			}
+		// an explicit choice: it also keeps a matching rule from showing the widget again here
+		if err := m.SwitchOffIn(world, d.Package); err != nil {
+			return "", err
 		}
+		s.setAuto(world, d.ID, false)
 		return d.Title() + " is off in " + world + ".", nil
 	}
 	for _, w := range s.host.Worlds() {
-		if m.PackageActivation(w, d.Package).Active {
-			if _, err := m.Disable(w, d.Package); err != nil {
+		if m.PackageActivation(w, d.Package).Active || m.PackageRunning(w, d.Package) {
+			if err := m.SwitchOffIn(w, d.Package); err != nil {
 				return "", err
 			}
+			s.setAuto(w, d.ID, false)
 		}
 	}
 	if err := m.SetPackageDefault(d.Package, false); err != nil {
@@ -861,9 +1025,7 @@ func (s *Set) Off(world, id string, all bool) (string, error) {
 		}
 		k := key(world)
 		f.On[k] = drop(f.On[k], d.ID)
-		if slices.Contains(f.On[AllWorlds], d.ID) {
-			f.Off[k] = add(f.Off[k], d.ID)
-		}
+		f.Off[k] = add(f.Off[k], d.ID) // an explicit off: a matching rule does not show it here
 		return nil
 	})
 	if err != nil {
@@ -934,6 +1096,7 @@ func (s *Set) Sync(world string) []error {
 			errs = append(errs, fmt.Errorf("widget %s: %w", d.ID, err))
 		}
 	}
+	s.Reconcile(world) // what the rules already say (a game type, what was seen before a reconnect)
 	return errs
 }
 
@@ -986,7 +1149,7 @@ func (s *Set) Saw(world, name string) []Def {
 	if !s.anyWaitsFor(n) { // most messages: nothing to look up
 		return nil
 	}
-	return s.newlySuggested(world)
+	return append(s.Reconcile(world), s.newlySuggested(world)...)
 }
 
 // newlySuggested are the widgets now suggested in world that were not before (each once).
