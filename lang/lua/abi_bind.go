@@ -11,8 +11,13 @@ package lua
 // async entry returns its value at once.
 
 import (
+	"time"
+
 	"encoding/json"
 	"fmt"
+	"github.com/waypointmu/waypointmu/perm"
+	"github.com/waypointmu/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui/wm"
 	"strings"
 
 	"github.com/waypointmu/gmcpkg"
@@ -40,6 +45,20 @@ func (c luaCtx) Version() string        { return "" }
 func (c luaCtx) Live() bool             { return c.r.cur.live }
 func (c luaCtx) Hosts() abi.Hosts {
 	h := abi.Hosts{Widgets: c.r.opts.Widgets, Display: c.r.opts.Display}
+	if v, ok := focusFns.Load(c.r); ok {
+		h.Focus = v.(FocusFunc)
+	}
+	if _, ok := c.r.host.(ClipboardHost); ok {
+		if v, ok := clipFns.Load(c.r); ok {
+			h.ClipboardSet = func(world, text string) error { return v.(ClipboardFunc)(c.so.name, world, text) }
+		}
+		if v, ok := clipReadFns.Load(c.r); ok {
+			h.ClipboardGet = func(world string) (string, error) { return v.(ClipboardReadFunc)(c.so.name, world) }
+		}
+	}
+	if v, ok := arrangementHosts.Load(c.r); ok {
+		h.ArrangementPath = v.(ArrangementHost).Path
+	}
 	h.Input = c.r.InputLine()
 	if sh := c.r.Settings(); sh != nil {
 		h.Settings = sh
@@ -52,6 +71,36 @@ func (c luaCtx) Hosts() abi.Hosts {
 	}
 	return h
 }
+func (c luaCtx) GamePackage() bool {
+	if ch, ok := c.r.host.(ClipboardHost); ok {
+		switch ch.ClipboardPrincipal(c.r.cur.world, c.so.name).Kind {
+		case perm.WorldPkg, perm.Game:
+			return true
+		}
+	}
+	return false
+}
+func (c luaCtx) Official() bool    { return false }
+func (c luaCtx) UIOwner() ui.Owner { return c.r.uiOwner(c.so) }
+func (c luaCtx) WMFor(world string) *wm.WM {
+	if v, ok := arrangementHosts.Load(c.r); ok {
+		if h := v.(ArrangementHost); h.WM != nil {
+			if m := h.WM(world); m != nil {
+				return m
+			}
+		}
+	}
+	return c.r.worldWM(world)
+}
+func (c luaCtx) ArrangementChanged(world string) {
+	if v, ok := arrangementHosts.Load(c.r); ok {
+		if h := v.(ArrangementHost); h.Changed != nil {
+			h.Changed(world)
+		}
+	}
+	c.r.FireEventFor(world, "arrangement.changed", map[string]any{"world": world}, true)
+}
+func (c luaCtx) Now() time.Time   { return c.r.clock.Now() }
 func (c luaCtx) Language() string { return "lua" }
 func (c luaCtx) Log(level, text string) {
 	lv := LogInfo

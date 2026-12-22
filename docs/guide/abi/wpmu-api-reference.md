@@ -2,7 +2,7 @@
 
 # wpmu API reference (generated)
 
-API version: 49. 296 entries.
+API version: 50. 297 entries.
 
 Kinds: `sync` returns its result directly, `async` returns a Promise (JavaScript) or yields (other languages), `stub` exists but throws `wpmu.<name> is not implemented yet`.
 
@@ -241,6 +241,7 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.ui._raw.wm.window` | `spec, root` | not verified | Raw window primitive: creates a window. |
 | sync | `wpmu.ui._raw.workspace.call` | `tree, method, ...args` | not verified | Raw workspace primitive: calls a workspace method. |
 | sync | `wpmu.ui._raw.workspace.open` | `spec, fn` | not verified | Raw workspace primitive: opens a workspace. |
+| sync | `wpmu.ui.arrangement.capabilities` |  | ui:arrangement | What this front end can do with an arrangement: {inputBarModes}, the input bar modes it supports. |
 | sync | `wpmu.ui.arrangement.get` | `opts` | ui:arrangement (client-level: also ui:worlds) | The world's current arrangement of panels and widgets (snap regions, placement, sizes, tabs, floating boxes, folds) for this client, as a JSON-able object; {} when never arranged. Options {world}: a world package acts on its own world only; an official client-level extension must name the world and also needs ui:worlds. |
 | sync | `wpmu.ui.arrangement.legacy` | `opts` | ui:arrangement and ui:worlds | Arrangements that builds before API 41 left under other names in the world's file, as {name: {front: arrangement}}. Read-only, for a one-time import. Official client-level extensions only. Options {world}. |
 | sync | `wpmu.ui.arrangement.set` | `a, opts` | ui:arrangement (client-level: also ui:worlds) | Replaces the world's arrangement with an object as get returns it (up to 1 MiB): open windows and widgets move at once, and windows opened later and the next session find it. {} is the empty arrangement. Options {world}. Raises arrangement.changed {world}. |

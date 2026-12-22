@@ -193,7 +193,6 @@ func (r *Runtime) buildAPI(so *scriptEnv) *glua.LTable {
 	sq.RawSetString("var", r.varTable(L))
 	sq.RawSetString("ui", r.uiTable(L, so))
 	sq.RawSetString("world", r.worldTable(L, sq.RawGetString("world"))) // layouts.go
-	sq.RawSetString("clipboard", r.clipboardTable(L, so))               // focus.go
 	sq.RawSetString("hints", r.hintsTable(L))                           // hints.go
 	sq.RawSetString("regex", r.regexTable(L))
 	sq.RawSetString("speech", r.speechTable(L, so))   // speech.go

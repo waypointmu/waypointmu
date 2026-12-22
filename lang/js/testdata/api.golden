@@ -1,4 +1,4 @@
-api 49
+api 50
 sync clipboard.get()
 sync clipboard.set(text)
 stub commands.add()
@@ -226,6 +226,7 @@ sync ui._raw.wm.tile(screen, dir, ids)
 sync ui._raw.wm.window(spec, root)
 sync ui._raw.workspace.call(tree, method, ...args)
 sync ui._raw.workspace.open(spec, fn)
+sync ui.arrangement.capabilities()
 sync ui.arrangement.get(opts)
 sync ui.arrangement.legacy(opts)
 sync ui.arrangement.set(a, opts)

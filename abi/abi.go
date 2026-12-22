@@ -15,7 +15,11 @@ package abi
 
 import (
 	"errors"
+	"time"
+
 	"fmt"
+	"github.com/waypointmu/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui/wm"
 	"sort"
 	"strings"
 )
@@ -138,6 +142,18 @@ type Ctx interface {
 	Language() string
 	// Log writes a line to the engine's log under the caller's name; level is "info", "warn" or "error".
 	Log(level, text string)
+	// GamePackage reports whether the caller is a game's or world's package (not the player's own script or a client extension).
+	GamePackage() bool
+	// Official reports whether the caller is one of the client's own extensions.
+	Official() bool
+	// UIOwner owns what the caller makes in the window manager.
+	UIOwner() ui.Owner
+	// WMFor is the window manager of world, nil when there is none (or the world has no session).
+	WMFor(world string) *wm.WM
+	// ArrangementChanged tells the caller's engine that world's arrangement is another now.
+	ArrangementChanged(world string)
+	// Now is the engine's clock.
+	Now() time.Time
 	// ExecAllowed reports whether the caller may run the program path through wpmu.exec (false where there is none).
 	ExecAllowed(path string) bool
 }

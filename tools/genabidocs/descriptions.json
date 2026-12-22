@@ -1,8 +1,4 @@
 {
- "clipboard.set": {
-  "description": "Writes text to the system clipboard (player scripts and extensions only; api_ui.go).",
-  "permission": "denied to world/game packages"
- },
  "commands.add": {
   "description": "Stub: throws \"wpmu.commands.add is not implemented yet\".",
   "permission": "n/a"
@@ -145,14 +141,6 @@
  },
  "fs.unwatch": {
   "description": "Ends a watch made by fs.watch.",
-  "permission": "none"
- },
- "ui.windowSize": {
-  "description": "Returns a window's size in character cells, or null when there is no such window the caller may see or no display is attached.",
-  "permission": "none"
- },
- "ui.mainSize": {
-  "description": "Returns the main window's size in character cells, or null when no display is attached.",
   "permission": "none"
  },
  "msdp.off": {
@@ -771,25 +759,9 @@
   "description": "Runs a window operation on an element.",
   "permission": "none (needs window manager)"
  },
- "ui.focus": {
-  "description": "Runs a panel focus operation (the client's /winnav).",
-  "permission": "none"
- },
  "ui.imageInfo": {
   "description": "Returns format, size and frames of an image in the package's files.",
   "permission": "none (own files)"
- },
- "ui.arrangement.get": {
-  "description": "The world's current arrangement of panels and widgets (snap regions, placement, sizes, tabs, floating boxes, folds) for this client, as a JSON-able object; {} when never arranged. Options {world}: a world package acts on its own world only; an official client-level extension must name the world and also needs ui:worlds.",
-  "permission": "ui:arrangement (client-level: also ui:worlds)"
- },
- "ui.arrangement.legacy": {
-  "description": "Arrangements that builds before API 41 left under other names in the world's file, as {name: {front: arrangement}}. Read-only, for a one-time import. Official client-level extensions only. Options {world}.",
-  "permission": "ui:arrangement and ui:worlds"
- },
- "ui.arrangement.set": {
-  "description": "Replaces the world's arrangement with an object as get returns it (up to 1 MiB): open windows and widgets move at once, and windows opened later and the next session find it. {} is the empty arrangement. Options {world}. Raises arrangement.changed {world}.",
-  "permission": "ui:arrangement (client-level: also ui:worlds)"
  },
  "ui.menu.add": {
   "description": "Adds a menu item.",
@@ -838,10 +810,6 @@
  "worlds.setField": {
   "description": "Stores a value of this package's field of a world: text (up to 4096 characters) for select and text, a boolean for toggle, null to clear.",
   "permission": "ui:worlds (official client-level extensions only)"
- },
- "clipboard.get": {
-  "description": "Returns the system clipboard's text (player scripts and extensions only). The head's reader is Options.ClipboardRead (JS) or SetClipboardRead (Lua); nil means \"not available in this client\". Lua: returns nil and a message when refused.",
-  "permission": "denied to world/game packages; the head asks the player for perm clipboard:read"
  },
  "gfx.sketch.surface": {
   "description": "Makes a sketch surface of width by height whole units (1 to 4096 each; at most 8 per package per world). opts: { alt }, the text a headless or screen-reader head shows. Returns the surface; its methods are the surface:<name> rows. Calls are recorded into the frame; surface:present sends it (docs/design/32). The returned surface has an id: pass it as canvas.surface to wpmu.ui.target(...).put to show it on screen.",
@@ -982,10 +950,6 @@
  "surface.translate": {
   "description": "Moves the origin by x, y.",
   "permission": "none"
- },
- "ui.pointer": {
-  "description": "Returns {x, y, inside} in cells for the last pointer position a head reported (wm.SetPointer(head, x, y, inside), ui/wm/pointer.go); null before any head has reported. Fractions allowed. A head reports on every move, and with inside false when the pointer leaves its surface.",
-  "permission": "none (any window of the caller)"
  },
  "use": {
   "description": "Asks the client to switch to a widget set of this package by id (Options.Use); raises when the client has none.",
