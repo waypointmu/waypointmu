@@ -102,3 +102,35 @@ func TestPackageWidget(t *testing.T) {
 		t.Fatal("the world's own off did not hold against all worlds")
 	}
 }
+
+// A widget that names an old first-party package id loads the package that replaced it.
+func TestOldPackageIDStillWorks(t *testing.T) {
+	oldPackages["waypointmu/oldpack"] = "pack"
+	defer delete(oldPackages, "waypointmu/oldpack")
+	dir := t.TempDir()
+	m := mpkg.NewManager(mpkg.Options{DataDir: dir, Asker: yesAsker{}, Output: func(string, string) {},
+		Target: func(string) mpkg.Target { return &target{loaded: map[string]bool{}} }})
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	for n, c := range map[string]string{"config.lua": "mpackage='pack'", "pack.xml": `<?xml version="1.0"?><MudletPackage version="1.001"></MudletPackage>`} {
+		w, _ := zw.Create(n)
+		_, _ = w.Write([]byte(c))
+	}
+	_ = zw.Close()
+	src := filepath.Join(t.TempDir(), "pack.mpackage")
+	if err := os.WriteFile(src, buf.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m.Install(mpkg.Request{World: "A", Arg: src}, func(string, error) {})
+	h := &pkgHost{fakeHost: fakeHost{loaded: map[string]bool{}, worlds: []string{"A"}}, m: m}
+	s := New(dir, h)
+	if err := s.Define(Def{ID: "pk", Package: "waypointmu/oldpack"}, ""); err != nil {
+		t.Fatal(err)
+	}
+	if d, _ := s.Get("pk"); d.Package != "pack" {
+		t.Fatalf("package %q", d.Package)
+	}
+	if l, _ := s.List("A"); len(l) != 1 || l[0].Missing != "" || !l[0].Enabled {
+		t.Fatalf("%+v", l)
+	}
+}

@@ -41,6 +41,10 @@ type Def struct {
 	Script  string   `json:"script,omitempty"`  // an absolute path, .js or .lua
 	Region  string   `json:"region,omitempty"`  // left, right, top, bottom
 	Suggest []string `json:"suggest,omitempty"` // GMCP message names, e.g. Room.Info
+	// Families limits the suggestion to games of these families (session.GameKind.Family: mush,
+	// diku, lp, moo, evennia, muck, cold, coffeemud, ironrealms, custom). Empty: any game. It only
+	// holds a suggestion back; the player can still switch the widget on in any world.
+	Families []string `json:"families,omitempty"`
 	BuiltIn bool     `json:"builtIn,omitempty"` // a first-party package's; never written to the file
 }
 
@@ -55,10 +59,24 @@ func (d Def) Title() string {
 // Known are the first-party packages with a window. One is a definition while its package is
 // available, unless the file defines the same id.
 var Known = []Def{
-	{ID: "objects", Name: "Object Editor", Icon: "✎", Package: "waypointmu/object-editor", Region: "right"},
-	{ID: "map", Name: "Map", Icon: "◈", Package: "waypointmu/map", Region: "right", Suggest: []string{"Room.Info"}},
-	{ID: "vitals", Name: "Vitals", Icon: "♥", Package: "waypointmu/vitals", Region: "top", Suggest: []string{"Char.Vitals"}},
-	{ID: "chat", Name: "Chat", Icon: "✉", Package: "waypointmu/chat", Region: "bottom", Suggest: []string{"Comm.Channel"}},
+	{ID: "objects", Name: "Object Editor", Icon: "✎", Package: "waypointmu/object-editor-client", Region: "right"},
+	{ID: "map", Name: "Map", Icon: "◈", Package: "waypointmu/waypoint-mapper", Region: "right", Suggest: []string{"Room.Info"}, Families: roomGames},
+	{ID: "vitals", Name: "Vitals", Icon: "♥", Package: "waypointmu/waypoint-vitals", Region: "top", Suggest: []string{"Char.Vitals"}, Families: roomGames},
+	{ID: "chat", Name: "Chat", Icon: "✉", Package: "waypointmu/waypoint-chat", Region: "bottom", Suggest: []string{"Comm.Channel"}},
+}
+
+// roomGames are the families whose games have rooms to map and a character with vitals. A
+// MUSH-type game (family mush) is a social game: a map or a health bar is not suggested there, even
+// if the game happens to send the data.
+var roomGames = []string{"diku", "lp", "moo", "evennia", "muck", "cold", "coffeemud", "ironrealms", "custom"}
+
+// oldPackages are the package ids the first-party widgets were once defined with; they never matched
+// an installed package. A definition that still names one means the package that replaced it.
+var oldPackages = map[string]string{
+	"waypointmu/object-editor": "waypointmu/object-editor-client",
+	"waypointmu/map":           "waypointmu/waypoint-mapper",
+	"waypointmu/vitals":        "waypointmu/waypoint-vitals",
+	"waypointmu/chat":          "waypointmu/waypoint-chat",
 }
 
 type file struct {
@@ -82,6 +100,12 @@ type Host interface {
 	Packages() *mpkg.Manager
 	// Worlds are the worlds that are open now.
 	Worlds() []string
+}
+
+// FamilyHost is what a Host adds to hold suggestions back by game family. known is false until the
+// world's game type is settled (detected or chosen); family is "" for the type "other".
+type FamilyHost interface {
+	GameFamily(world string) (family string, known bool)
 }
 
 // Set is a client's view of widgets.json.
@@ -185,6 +209,9 @@ func drop(l []string, id string) []string {
 // defs are the file's definitions and the built-in ones whose package is available.
 func (s *Set) defs(f file) []Def {
 	out := slices.Clone(f.Widgets)
+	for i := range out {
+		out[i].Package = s.installedID(out[i].Package)
+	}
 	have := map[string]bool{}
 	for _, d := range out {
 		have[d.ID] = true
@@ -200,16 +227,38 @@ func (s *Set) defs(f file) []Def {
 }
 
 func (s *Set) available(id string) bool {
-	m := s.host.Packages()
-	if m == nil {
-		return false
+	_, ok := s.find(id)
+	return ok
+}
+
+// installedID is the id of the installed package a widget naming id loads: id itself, or the one
+// that replaced an old first-party id; id when neither is installed.
+func (s *Set) installedID(id string) string {
+	if got, ok := s.find(id); ok {
+		return got
 	}
+	return id
+}
+
+func (s *Set) find(id string) (string, bool) {
+	m := s.host.Packages()
+	if m == nil || id == "" {
+		return "", false
+	}
+	want := id
+	if n, ok := oldPackages[strings.ToLower(id)]; ok {
+		want = n
+	}
+	var alias string
 	for _, it := range m.LibraryItems() {
-		if strings.EqualFold(it.ID, id) {
-			return true
+		switch {
+		case strings.EqualFold(it.ID, id):
+			return it.ID, true
+		case strings.EqualFold(it.ID, want):
+			alias = it.ID
 		}
 	}
-	return false
+	return alias, alias != ""
 }
 
 // Get is the definition of id (or of the one widget with that name).
@@ -290,6 +339,9 @@ func (s *Set) Define(d Def, replacing string) error {
 	}
 	if d.Package != "" && !s.available(d.Package) {
 		return fmt.Errorf("there is no package %q here (/package list), and it does not end in .js or .lua", d.Package)
+	}
+	if d.Package != "" {
+		d.Package = s.installedID(d.Package)
 	}
 	switch d.Region {
 	case "", "left", "right", "top", "bottom":
@@ -380,6 +432,8 @@ type Status struct {
 	All       bool   `json:"all"`               // switched on for all worlds
 	Suggested bool   `json:"suggested"`         // the game sent what it waits for, and it is off
 	Missing   string `json:"missing,omitempty"` // why it cannot load
+	// Held says why the game's data is not offering this widget: it suits other kinds of game.
+	Held string `json:"held,omitempty"`
 }
 
 // List is every widget as world sees it ("" is no world: only what is on for all).
@@ -419,8 +473,9 @@ func (s *Set) status(f file, world string, d Def) Status {
 	} else {
 		st.Enabled = st.All
 	}
-	if !st.Enabled && st.Missing == "" {
-		st.Suggested = s.matches(world, d)
+	if !st.Enabled && st.Missing == "" && s.matches(world, d) {
+		st.Held = s.heldBack(world, d)
+		st.Suggested = st.Held == ""
 	}
 	return st
 }
@@ -610,7 +665,7 @@ func (s *Set) Use(world, id string, player bool) error {
 	if !s.available(id) {
 		return fmt.Errorf("wpmu.use(%q): no widget or installed package of that name", id)
 	}
-	return s.load(world, Def{ID: id, Package: id})
+	return s.load(world, Def{ID: id, Package: s.installedID(id)})
 }
 
 // Saw notes a GMCP message name a world's game sent, and returns the widgets it newly suggests
@@ -677,6 +732,33 @@ func (s *Set) anyWaitsFor(n string) bool {
 		}
 	}
 	return false
+}
+
+// heldBack is why a suggestion for d is not made in world: "" when it is made. A widget with
+// Families is not suggested until the game's type is settled, and then only to those families.
+func (s *Set) heldBack(world string, d Def) string {
+	if len(d.Families) == 0 {
+		return ""
+	}
+	fh, ok := s.host.(FamilyHost)
+	if !ok {
+		return ""
+	}
+	fam, known := fh.GameFamily(world)
+	switch {
+	case !known:
+		return "waiting to learn what kind of game this is"
+	case fam == "" || slices.Contains(d.Families, fam):
+		return ""
+	}
+	return fmt.Sprintf("it is not suggested for %s games", familyName(fam))
+}
+
+func familyName(f string) string {
+	if f == "mush" {
+		return "MUSH-type"
+	}
+	return f
 }
 
 func (s *Set) matches(world string, d Def) bool {

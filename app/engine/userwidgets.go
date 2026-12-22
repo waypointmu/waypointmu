@@ -109,6 +109,17 @@ func (h widgetHost) Worlds() []string {
 	return out
 }
 
+// GameFamily is the family of the world's game type (widgetset.FamilyHost): known once detection
+// settled or the player chose a type, "" for "other".
+func (h widgetHost) GameFamily(world string) (string, bool) {
+	s := h.e.sessions[world]
+	if s == nil || s.gt == nil {
+		return "", false
+	}
+	g := s.gt.Result()
+	return g.Family, g.Type != ""
+}
+
 func (e *Engine) syncUserWidgets(world string) {
 	if world == "" || isWindowID(world) {
 		return
