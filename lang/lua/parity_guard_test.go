@@ -79,12 +79,9 @@ var parityAllow = map[string]string{
 	"line.text":    "differs by design: a Lua handler receives the line cursor (cursor:gag(), cursor:replace(t), cursor:text()) instead of a global current line",
 	// differs by design: Lua reads GMCP through the gnext object (gnext:data, gnext:on("gmcp", ...), gnext:send) and wpmu.on("gmcp", fn); no wpmu.gmcp.get/on/tree
 	"gmcp.claim":         "differs by design: Lua reads GMCP through the gnext object (gnext:data, gnext:on(\"gmcp\", ...), gnext:send) and wpmu.on(\"gmcp\", fn); no wpmu.gmcp.get/on/tree",
-	"gmcp.get":           "differs by design: Lua reads GMCP through the gnext object (gnext:data, gnext:on(\"gmcp\", ...), gnext:send) and wpmu.on(\"gmcp\", fn); no wpmu.gmcp.get/on/tree",
 	"gmcp.on":            "differs by design: Lua reads GMCP through the gnext object (gnext:data, gnext:on(\"gmcp\", ...), gnext:send) and wpmu.on(\"gmcp\", fn); no wpmu.gmcp.get/on/tree",
 	"gmcp.release":       "differs by design: Lua reads GMCP through the gnext object (gnext:data, gnext:on(\"gmcp\", ...), gnext:send) and wpmu.on(\"gmcp\", fn); no wpmu.gmcp.get/on/tree",
-	"gmcp.send":          "differs by design: Lua reads GMCP through the gnext object (gnext:data, gnext:on(\"gmcp\", ...), gnext:send) and wpmu.on(\"gmcp\", fn); no wpmu.gmcp.get/on/tree",
 	"gmcp.supportReport": "differs by design: Lua reads GMCP through the gnext object (gnext:data, gnext:on(\"gmcp\", ...), gnext:send) and wpmu.on(\"gmcp\", fn); no wpmu.gmcp.get/on/tree",
-	"gmcp.tree":          "differs by design: Lua reads GMCP through the gnext object (gnext:data, gnext:on(\"gmcp\", ...), gnext:send) and wpmu.on(\"gmcp\", fn); no wpmu.gmcp.get/on/tree",
 	// differs by design: Lua keeps data in wpmu.db (SQLite) and wpmu.var / wpmu.settings; the JS store.kv/store.db names have no Lua twin yet (plan: alias store.kv.* onto wpmu.var and store.db.* onto wpmu.db)
 	"store.get":       "differs by design: Lua keeps data in wpmu.db and wpmu.var (see store.kv.*)",
 	"store.db.exec":   "differs by design: Lua keeps data in wpmu.db (SQLite) and wpmu.var / wpmu.settings; the JS store.kv/store.db names have no Lua twin yet (plan: alias store.kv.* onto wpmu.var and store.db.* onto wpmu.db)",

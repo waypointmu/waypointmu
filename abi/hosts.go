@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/waypointmu/waypointmu/display"
+	"github.com/waypointmu/waypointmu/gmcp"
 	"github.com/waypointmu/waypointmu/head"
 	"github.com/waypointmu/waypointmu/world"
 	"strings"
@@ -15,6 +16,8 @@ import (
 // Hosts are the client services entries use; a nil member means "not available in this client".
 type Hosts struct {
 	Widgets WidgetsHost
+	// GMCP is the client's GMCP and MSDP state; nil: not available.
+	GMCP *gmcp.State
 	// Focus moves the panel focus (the client's /winnav); ClipboardSet and ClipboardGet reach the system clipboard; ArrangementPath is the file that keeps a world's arrangement. nil: not available.
 	Focus           func(world, op, arg string) (any, error)
 	ClipboardSet    func(world, text string) error

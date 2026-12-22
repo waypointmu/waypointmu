@@ -91,10 +91,6 @@
   "description": "Claims a GMCP package prefix so this package answers it.",
   "permission": "gmcp:<prefix>"
  },
- "gmcp.get": {
-  "description": "Returns the current value at a GMCP path, or undefined.",
-  "permission": "none"
- },
  "gmcp.on": {
   "description": "Listens to a GMCP package; returns a handle.",
   "permission": "none"
@@ -103,21 +99,9 @@
   "description": "Releases a GMCP claim by handle.",
   "permission": "none"
  },
- "gmcp.send": {
-  "description": "Sends a GMCP message (package name and optional JSON data).",
-  "permission": "gmcp:<pkg>"
- },
  "gmcp.supportReport": {
   "description": "Sends a GNext support report with the given items.",
   "permission": "gmcp:Client.GNext.Support.Report"
- },
- "gmcp.supports.add": {
-  "description": "Adds a package to the client's GMCP Core.Supports list.",
-  "permission": "gmcp:supports"
- },
- "gmcp.supports.remove": {
-  "description": "Removes this package's Core.Supports entry.",
-  "permission": "none"
  },
  "echo": {
   "description": "Shows a line in the world's output, on this computer only: nothing is sent to the game.",
@@ -127,36 +111,12 @@
   "description": "Asks the player for a line of text ({title, label, value}); resolves to the text, or null when they cancel.",
   "permission": "none"
  },
- "msdp.get": {
-  "description": "Returns the latest value of an MSDP variable the game reported, or with no name an object of all of them.",
-  "permission": "gmcp:MSDP"
- },
- "msdp.send": {
-  "description": "Sends one MSDP variable (name, value) to the game. Fails when the game has not negotiated MSDP.",
-  "permission": "gmcp:MSDP"
- },
  "fs.watch": {
   "description": "Calls fn when a file in the package's own folder changes (checked about once a second; at most 32 files); returns a handle for fs.unwatch.",
   "permission": "none"
  },
  "fs.unwatch": {
   "description": "Ends a watch made by fs.watch.",
-  "permission": "none"
- },
- "msdp.off": {
-  "description": "Ends a listener made by msdp.on.",
-  "permission": "none"
- },
- "msdp.on": {
-  "description": "Calls fn(name, value) for every MSDP variable the game reports; returns a handle for msdp.off.",
-  "permission": "gmcp:MSDP"
- },
- "gmcp.replayed": {
-  "description": "Reports whether the value held under name arrived before this package started (after a reload, say) with nothing of that name since.",
-  "permission": "none"
- },
- "gmcp.tree": {
-  "description": "Returns the whole GMCP state tree of the session.",
   "permission": "none"
  },
  "head.on": {

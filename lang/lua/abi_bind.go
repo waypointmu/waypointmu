@@ -59,6 +59,7 @@ func (c luaCtx) Hosts() abi.Hosts {
 	if v, ok := arrangementHosts.Load(c.r); ok {
 		h.ArrangementPath = v.(ArrangementHost).Path
 	}
+	h.GMCP = c.r.gmcpState()
 	h.Input = c.r.InputLine()
 	if sh := c.r.Settings(); sh != nil {
 		h.Settings = sh
@@ -100,7 +101,21 @@ func (c luaCtx) ArrangementChanged(world string) {
 	}
 	c.r.FireEventFor(world, "arrangement.changed", map[string]any{"world": world}, true)
 }
-func (c luaCtx) Now() time.Time   { return c.r.clock.Now() }
+func (c luaCtx) Now() time.Time     { return c.r.clock.Now() }
+func (c luaCtx) Session() string    { return c.r.protocolSession() }
+func (c luaCtx) OwnerKey() string   { return "lua:" + c.so.name }
+func (c luaCtx) ReplayMark() uint64 { return c.so.gmcpMark }
+func (c luaCtx) Hold(cancel func()) int {
+	h := c.r.gnHandle(c.so.name)
+	c.r.gn.subs[h] = cancel
+	return h
+}
+func (c luaCtx) Release(h int) {
+	if c.r.gn.owners[h] == c.so.name {
+		c.r.gnOff(h)
+	}
+}
+func (c luaCtx) Active() bool     { return !c.r.closed && !c.so.gone }
 func (c luaCtx) Language() string { return "lua" }
 func (c luaCtx) Log(level, text string) {
 	lv := LogInfo
@@ -115,9 +130,10 @@ func (c luaCtx) Log(level, text string) {
 func (c luaCtx) ExecAllowed(string) bool { return false } // Lua has no wpmu.exec
 
 type luaFunc struct {
-	r  *Runtime
-	so *scriptEnv
-	fn *glua.LFunction
+	r     *Runtime
+	so    *scriptEnv
+	fn    *glua.LFunction
+	world string // the world the function was given in
 }
 
 func (f luaFunc) Call(args ...any) (any, error) {
@@ -125,7 +141,7 @@ func (f luaFunc) Call(args ...any) (any, error) {
 	for i, a := range args {
 		lv[i] = toLua(f.r.L, a)
 	}
-	v, err := f.r.Call(CallHandler, f.so.name, f.r.cur.world, f.fn, lv...)
+	v, err := f.r.Call(CallHandler, f.so.name, f.world, f.fn, lv...)
 	if err != nil || v == nil || v == glua.LNil {
 		return nil, err
 	}
@@ -139,7 +155,7 @@ func (r *Runtime) plainValue(so *scriptEnv, v glua.LValue, depth int) (any, erro
 	}
 	switch x := v.(type) {
 	case *glua.LFunction:
-		return luaFunc{r, so, x}, nil
+		return luaFunc{r, so, x, r.cur.world}, nil
 	case *glua.LTable:
 		hasFn := false
 		x.ForEach(func(_, e glua.LValue) {
@@ -212,6 +228,20 @@ func (r *Runtime) bindEntry(L *glua.LState, so *scriptEnv, e *abi.Entry) glua.LG
 		}
 		a := make(abi.Args, L.GetTop())
 		for i := range a {
+			if i < len(e.Params) && e.Params[i].Type == "json" {
+				if v := L.Get(i + 1); v != glua.LNil {
+					x, err := fromLua(v)
+					if err != nil {
+						L.ArgError(i+1, err.Error())
+					}
+					raw, err := json.Marshal(x)
+					if err != nil {
+						L.ArgError(i+1, err.Error())
+					}
+					a[i] = json.RawMessage(raw)
+				}
+				continue
+			}
 			p, err := r.plainValue(so, L.Get(i+1), 0)
 			if err != nil {
 				L.ArgError(i+1, err.Error())
@@ -292,5 +322,14 @@ func (b luaBinder) Bind(e *abi.Entry) error {
 
 // bindABI puts every entry of the table at its path under the wpmu table sq.
 func (r *Runtime) bindABI(L *glua.LState, so *scriptEnv, sq *glua.LTable) {
+	if g := r.gmcpState(); g != nil {
+		if p := r.std[so.name]; p != nil {
+			world := p.World
+			if r.opts.Session != nil {
+				world = r.opts.Session(world)
+			}
+			so.gmcpMark = g.Seq(world)
+		}
+	}
 	abi.BindAll(luaBinder{r: r, L: L, so: so, sq: sq})
 }

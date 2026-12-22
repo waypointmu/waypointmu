@@ -24,6 +24,24 @@ declare namespace wpmu {
   /** Decodes a base64 string to UTF-8 text.
    *  Permission: none. */
   function encoding_base64ToText(b64: unknown): string; // encoding.base64ToText
+  /** Returns the current value at a GMCP path, or undefined.
+   *  Permission: none. */
+  function gmcp_get(path: string): unknown; // gmcp.get
+  /** Reports whether the value held under name arrived before this package started (after a reload, say) with nothing of that name since.
+   *  Permission: none. */
+  function gmcp_replayed(name: string): boolean; // gmcp.replayed
+  /** Sends a GMCP message (package name and optional JSON data).
+   *  Permission: gmcp:<pkg>. */
+  function gmcp_send(pkg: string, data?: unknown): void; // gmcp.send
+  /** Adds a package to the client's GMCP Core.Supports list.
+   *  Permission: gmcp:supports. */
+  function gmcp_supports_add(entry: string): void; // gmcp.supports.add
+  /** Removes this package's Core.Supports entry.
+   *  Permission: none. */
+  function gmcp_supports_remove(entry: string): void; // gmcp.supports.remove
+  /** Returns the whole GMCP state tree of the session.
+   *  Permission: none. */
+  function gmcp_tree(): Record<string, unknown>; // gmcp.tree
   /** Appends text to the player's input line.
    *  Permission: input (standard packages). */
   function input_append(text: string): boolean; // input.append
@@ -69,6 +87,18 @@ declare namespace wpmu {
   /** Writes a warning line to the package log.
    *  Permission: none. */
   function log_warn(text: string): void; // log.warn
+  /** Returns the latest value of an MSDP variable the game reported, or with no name an object of all of them.
+   *  Permission: gmcp:MSDP. */
+  function msdp_get(name?: string): unknown; // msdp.get
+  /** Ends a listener made by msdp.on.
+   *  Permission: none. */
+  function msdp_off(handle: number): void; // msdp.off
+  /** Calls fn(name, value) for every MSDP variable the game reports; returns a handle for msdp.off.
+   *  Permission: gmcp:MSDP. */
+  function msdp_on(fn: (...args: any[]) => unknown): number; // msdp.on
+  /** Sends one MSDP variable (name, value) to the game. Fails when the game has not negotiated MSDP.
+   *  Permission: gmcp:MSDP. */
+  function msdp_send(name: string, value?: unknown): void; // msdp.send
   /** Returns {version, front, platform, language} for the navigator global (api_stdnames.go).
    *  Permission: none. */
   function navigator_info(): Record<string, unknown>; // navigator.info
