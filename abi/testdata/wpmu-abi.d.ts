@@ -105,6 +105,33 @@ declare namespace wpmu {
   /** Reports whether a capability string is currently allowed.
    *  Permission: none. */
   function perm_has(cap: string): boolean; // perm.has
+  /** Returns the character name of the session.
+   *  Permission: none. */
+  function session_character(): string; // session.character
+  /** Returns the session's character set.
+   *  Permission: none. */
+  function session_charset(): string; // session.charset
+  /** Lists the character sets the client supports.
+   *  Permission: none. */
+  function session_charsets(): unknown[]; // session.charsets
+  /** Closes the connection.
+   *  Permission: not for packages (standard packages). */
+  function session_disconnect(): void; // session.disconnect
+  /** Feeds bytes into the session as if the game sent them.
+   *  Permission: not for packages (standard packages). */
+  function session_feed(data: unknown, opts?: Record<string, unknown>): void; // session.feed
+  /** Returns the world's game type.
+   *  Permission: none. */
+  function session_gameType(): Record<string, unknown>; // session.gameType
+  /** Returns the measured round-trip time.
+   *  Permission: none. */
+  function session_latency(): number; // session.latency
+  /** Changes the session's character set.
+   *  Permission: not for packages (standard packages). */
+  function session_setCharset(name: string): void; // session.setCharset
+  /** Changes the world's game type.
+   *  Permission: not for packages (standard packages). */
+  function session_setGameType(type: string): void; // session.setGameType
   /** Reads a script-visible client setting of this world.
    *  Permission: none. */
   function settings_get(name: string): string; // settings.get

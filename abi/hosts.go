@@ -16,6 +16,8 @@ import (
 // Hosts are the client services entries use; a nil member means "not available in this client".
 type Hosts struct {
 	Widgets WidgetsHost
+	// Session reaches the world's game session; nil: no session.
+	Session SessionHost
 	// GMCP is the client's GMCP and MSDP state; nil: not available.
 	GMCP *gmcp.State
 	// Focus moves the panel focus (the client's /winnav); ClipboardSet and ClipboardGet reach the system clipboard; ArrangementPath is the file that keeps a world's arrangement. nil: not available.

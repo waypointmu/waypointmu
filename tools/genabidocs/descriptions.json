@@ -247,34 +247,6 @@
   "description": "Sends commands quietly and returns the lines they produced.",
   "permission": "session:capture (standard packages: send + lines)"
  },
- "session.character": {
-  "description": "Returns the character name of the session.",
-  "permission": "none"
- },
- "session.charset": {
-  "description": "Returns the session's character set.",
-  "permission": "none"
- },
- "session.charsets": {
-  "description": "Lists the character sets the client supports.",
-  "permission": "none"
- },
- "session.disconnect": {
-  "description": "Closes the connection.",
-  "permission": "not for packages (standard packages)"
- },
- "session.feed": {
-  "description": "Feeds bytes into the session as if the game sent them.",
-  "permission": "not for packages (standard packages)"
- },
- "session.gameType": {
-  "description": "Returns the world's game type.",
-  "permission": "none"
- },
- "session.latency": {
-  "description": "Returns the measured round-trip time.",
-  "permission": "none"
- },
  "session.reconnect": {
   "description": "Closes the connection and connects again.",
   "permission": "client-level + worlds:session + session:reconnect + send (official)"
@@ -282,14 +254,6 @@
  "session.send": {
   "description": "Stub: not implemented (use sessions.send or the api.send of a standard package).",
   "permission": "n/a"
- },
- "session.setCharset": {
-  "description": "Changes the session's character set.",
-  "permission": "not for packages (standard packages)"
- },
- "session.setGameType": {
-  "description": "Changes the world's game type.",
-  "permission": "not for packages (standard packages)"
  },
  "sessions.capture": {
   "description": "Like session.capture for a named world.",

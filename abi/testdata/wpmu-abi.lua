@@ -233,6 +233,64 @@ function wpmu.navigator.info() end
 ---@return string|nil error
 function wpmu.perm.has(cap) end
 
+--- Returns the character name of the session.
+--- Permission: none.
+---@return string|nil
+---@return string|nil error
+function wpmu.session.character() end
+
+--- Returns the session's character set.
+--- Permission: none.
+---@return string|nil
+---@return string|nil error
+function wpmu.session.charset() end
+
+--- Lists the character sets the client supports.
+--- Permission: none.
+---@return table|nil
+---@return string|nil error
+function wpmu.session.charsets() end
+
+--- Closes the connection.
+--- Permission: not for packages (standard packages).
+---@return boolean|nil
+---@return string|nil error
+function wpmu.session.disconnect() end
+
+--- Feeds bytes into the session as if the game sent them.
+--- Permission: not for packages (standard packages).
+---@param data any
+---@param opts? table
+---@return boolean|nil
+---@return string|nil error
+function wpmu.session.feed(data, opts) end
+
+--- Returns the world's game type.
+--- Permission: none.
+---@return table|nil
+---@return string|nil error
+function wpmu.session.gameType() end
+
+--- Returns the measured round-trip time.
+--- Permission: none.
+---@return number|nil
+---@return string|nil error
+function wpmu.session.latency() end
+
+--- Changes the session's character set.
+--- Permission: not for packages (standard packages).
+---@param name string
+---@return boolean|nil
+---@return string|nil error
+function wpmu.session.setCharset(name) end
+
+--- Changes the world's game type.
+--- Permission: not for packages (standard packages).
+---@param type string
+---@return boolean|nil
+---@return string|nil error
+function wpmu.session.setGameType(type) end
+
 --- Reads a script-visible client setting of this world.
 --- Permission: none.
 ---@param name string

@@ -167,6 +167,9 @@ wpmu.log(table.concat(out, "\n"))`); err != nil {
 }
 
 func hasLua(have map[string]bool, p string) bool {
+	if te, ok := abi.Lookup(p); ok && te.LuaPath != "" {
+		return have[te.LuaPath]
+	}
 	if n, ok := luaName[p]; ok {
 		return have[n]
 	}
