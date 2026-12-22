@@ -444,13 +444,12 @@
     {
      "calls": "answer2",
      "equals": [
-      [
-       null
-      ]
+      []
      ],
      "only": [
       "lua"
-     ]
+     ],
+     "note": "a cancelled prompt calls fn with nothing (nil)"
     }
    ]
   },
