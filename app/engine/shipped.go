@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/waypointmu/waypointmu/pkg"
+	"github.com/waypointmu/waypointmu/pkg/mpkg"
 )
 
 // isLibNeed reports whether a shipped package is one of the libraries the client keeps in its library
@@ -46,6 +47,7 @@ func (e *Engine) seedShippedLibs() {
 	if len(archives) == 0 {
 		return
 	}
+	archives = mpkg.OrderShipped(archives) // a library after the libraries it needs
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	if _, err := newLibs(e.data, e.o.Version).InstallShipped(ctx, archives); err != nil {
@@ -54,31 +56,43 @@ func (e *Engine) seedShippedLibs() {
 }
 
 // installShipped offers every other shipped package to the package manager, unless the start is safe or
-// without extensions. It runs once, after the loop starts.
+// without extensions. It runs once, after the loop starts. The set goes in dependency order, one
+// package after the other, and a failure is reported once the rest are in (mpkg.InstallShippedSet).
 func (e *Engine) installShipped() {
+	var archives [][]byte
+	names := map[string]string{}
 	for _, sp := range pkg.ReadShipped() {
 		if isLibNeed(sp.ID) {
 			continue
 		}
-		sp := sp
-		_ = e.Do(func() {
-			if e.boot != nil {
-				if mode := e.boot.Mode(); mode.Safe || mode.NoExt {
-					return
-				}
-			}
-			e.pkgManager().InstallShipped(sp.Data, func(msg string, err error) {
-				switch {
-				case err != nil:
-					e.pkgOutput("", "% The package "+strings.TrimSuffix(sp.Name, ".mudcpk")+" that came with the client could not be installed: "+err.Error())
-				case msg != "":
-					e.pkgOutput("", msg)
-				}
-				// a shipped client-level extension (the object editor) runs client-wide from here
-				e.startClientWide()
-			})
-		})
+		archives = append(archives, sp.Data)
+		names[sp.ID] = strings.TrimSuffix(sp.Name, ".mudcpk")
 	}
+	if len(archives) == 0 {
+		return
+	}
+	_ = e.Do(func() {
+		if e.boot != nil {
+			if mode := e.boot.Mode(); mode.Safe || mode.NoExt {
+				return
+			}
+		}
+		e.pkgManager().InstallShippedSet(archives, func(id, msg string, err error) {
+			switch {
+			case err != nil:
+				name := names[id]
+				if name == "" {
+					name = id
+				}
+				e.pkgOutput("", "% The package "+name+" that came with the client could not be installed: "+err.Error())
+			case msg != "":
+				e.pkgOutput("", msg)
+			}
+		}, func([]string) {
+			// a shipped client-level extension (the object editor) runs client-wide from here
+			e.startClientWide()
+		})
+	})
 }
 
 // adoptShared takes what an installer put in the shared folders (the administrator's, or the data
