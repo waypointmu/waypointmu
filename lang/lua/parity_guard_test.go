@@ -36,7 +36,11 @@ local function walk(t, p)
   seen[t] = true
   for k, v in pairs(t) do
     local n = p .. "." .. tostring(k)
-    if type(v) == "table" then walk(v, n) elseif type(v) == "function" then out[#out+1] = n end
+    if type(v) == "table" then
+      local mt = getmetatable(v)
+      if mt and mt.__call then out[#out+1] = n end -- a callable namespace is also a function
+      walk(v, n)
+    elseif type(v) == "function" then out[#out+1] = n end
   end
 end
 walk(wpmu, "wpmu")
@@ -104,7 +108,7 @@ func TestParityGuardEveryJSEntryHasLua(t *testing.T) {
 
 // minMigrated is the ratchet of the ABI migration: how many JS API entries are table entries
 // (one handler for every engine) now. It only goes up; plans/abi-core-migration-*.md has the order.
-const minMigrated = 169
+const minMigrated = 192
 
 func TestMigrationRatchet(t *testing.T) {
 	total, migrated := 0, 0

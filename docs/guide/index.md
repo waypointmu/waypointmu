@@ -11,6 +11,7 @@ Reference documentation for package authors and engine contributors. Every page 
 | `impl/` | [common-abi-and-engines.md](impl/common-abi-and-engines.md), [javascript-engine.md](impl/javascript-engine.md), [lua-engine.md](impl/lua-engine.md), [tinyfugue-engine.md](impl/tinyfugue-engine.md) | How the engines are built into the client |
 | `writing/` | [javascript-packages.md](writing/javascript-packages.md), [lua-packages.md](writing/lua-packages.md), [tinyfugue-scripts.md](writing/tinyfugue-scripts.md) | Writing, installing and testing a package or script |
 | (this folder) | [themes.md](themes.md) | Colour themes: the JSON format and the themes folder |
+| (this folder) | [remote-control.md](remote-control.md) | Remote control: the local MCP server, the app-state tree, the tools, full control while acting |
 
 `abi/wpmu-api-reference.md` is generated from `lang/js/testdata/api.golden` and `tools/genabidocs/descriptions.json` (`GOWORK=off go run ./tools/genabidocs`; `go test ./tools/genabidocs` fails when it is out of date). Edit the descriptions, not the generated file.
 

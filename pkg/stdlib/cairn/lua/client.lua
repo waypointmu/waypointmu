@@ -65,6 +65,22 @@ local function abilities()
     drop = abi.drop ~= nil,
     load = code ~= nil and code.load ~= nil,
     contain = code ~= nil and code.load ~= nil and code.contain == true,
+    -- The pass-through groups (src/services.lua): whether the host has them.
+    store = abi.store ~= nil,
+    triggers = abi.triggers ~= nil,
+    gmcp = abi.gmcp ~= nil and abi.gmcp.on ~= nil,
+    msdp = abi.msdp ~= nil and abi.msdp.on ~= nil,
+    events = abi.events ~= nil and abi.events.on ~= nil,
+    session = abi.session ~= nil,
+    perm = abi.perm ~= nil,
+    worlds = abi.worlds ~= nil and abi.worlds.list ~= nil,
+    screens = abi.screens ~= nil and abi.screens.register ~= nil,
+    bar = abi.bar ~= nil and abi.bar.set ~= nil,
+    menu = abi.menu ~= nil and abi.menu.section ~= nil and abi.menu.section.set ~= nil,
+    arrangement = abi.arrangement ~= nil and abi.arrangement.get ~= nil,
+    exec = abi.exec ~= nil and abi.exec.run ~= nil,
+    dialog = abi.dialog ~= nil,
+    target = abi.target ~= nil,
   }
 end
 
@@ -92,7 +108,8 @@ end
 --- not say), `maxBytes` (the most data a script should unpack or hash at once, or nil), `accepts` and
 --- `capabilities` (see `accepts` and `capability`) and `abilities`, a table of booleans: files, timers, lines, prompt, input, connection, send,
 --- feed, commands, overlay (a native panel), drop (files dropped on the client), load (run source text),
---- contain (run it restricted); `languages`, the code forms it runs ("lua", "mpackage"); and `core`, the
+--- contain (run it restricted), and one for each pass-through group the host has (store, triggers, gmcp, msdp, events,
+--- session, perm, worlds, screens, bar, menu, arrangement, exec, dialog, target); `languages`, the code forms it runs ("lua", "mpackage"); and `core`, the
 --- libraries the client itself provides to whatever it runs, name to version (empty when none).
 function M.client.info()
   local p = abi.platform or {}
@@ -233,6 +250,14 @@ end
 --- @raise UNSUPPORTED on a client without files.
 function M.fs.remove(path)
   return fs("remove").remove(path)
+end
+
+--- Lists the files under a path of the client's folder for this package.
+--- @param path string The path.
+--- @return table A list of file names or entries, as the host gives them.
+--- @raise UNSUPPORTED on a client without files or without listing.
+function M.fs.list(path)
+  return fs("list").list(path)
 end
 
 -- ---------------------------------------------------------------------------------------------

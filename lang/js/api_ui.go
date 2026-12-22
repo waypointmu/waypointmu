@@ -10,9 +10,7 @@ import (
 
 	"github.com/waypointmu/waypointmu/gmcp"
 	"github.com/waypointmu/waypointmu/perm"
-	"github.com/waypointmu/waypointmu/store"
 	"github.com/waypointmu/waypointmu/ui"
-	"github.com/waypointmu/waypointmu/ui/img"
 	"github.com/waypointmu/waypointmu/ui/mud3d"
 	"github.com/waypointmu/waypointmu/ui/mudart"
 	"github.com/waypointmu/waypointmu/ui/wm"
@@ -22,7 +20,6 @@ import (
 // The window manager primitives under the public UI API (docs/design/13-ui-api.md). They are
 // internal (ui._raw.*): cairn builds wpmu.ui's classes on them.
 var uiAPI = []APIEntry{
-	{"ui.imageInfo", Async, []string{"path"}},
 	{"gmcp.supportReport", Sync, []string{"pkg", "items"}},
 }
 
@@ -62,31 +59,6 @@ func init() {
 		syncFns["ui._raw."+name] = func(r *Realm, a args) (any, error) {
 			return wm.RawCall(name, rawRealm{r}, a)
 		}
-	}
-	// wpmu.ui.imageInfo(path): an image in the script's own files described (ui/img): format,
-	// width, height and frames, without decoding its pixels
-	asyncFns["ui.imageInfo"] = func(r *Realm, a args, done func(any, error)) {
-		s, err := r.storage()
-		if err == nil && s.FS == nil {
-			err = errors.New("files are not available")
-		}
-		if err != nil {
-			done(nil, err)
-			return
-		}
-		store.Run(store.Async{Loop: r.rt.rs.o.Loop, Src: r.rt.rs.o.Src}, func() (img.Info, error) {
-			b, err := s.FS.ReadFile(a.str(0))
-			if err != nil {
-				return img.Info{}, err
-			}
-			return img.Read(b)
-		}, func(i img.Info, err error) {
-			if err != nil {
-				done(nil, err)
-				return
-			}
-			done(map[string]any{"format": i.Format, "width": i.Width, "height": i.Height, "frames": i.Frames}, nil)
-		})
 	}
 }
 

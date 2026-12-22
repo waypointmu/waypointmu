@@ -7,6 +7,7 @@ var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "sy
 // hosts/cairn.wpmu.js
 var host = globalThis.wpmu;
 var raw = host.ui._raw;
+var ENGINE_UI = /* @__PURE__ */ new Set(["bar", "menu", "arrangement", "target"]);
 var abi = {
   // version: the ABI version this file implements. The library checks it at load against the
   // version it needs (src/version.ts, `abiVersion`). Bump it when any entry changes shape (docs/abi.md).
@@ -167,10 +168,60 @@ var abi = {
     } : () => void 0
   },
   // log(level, text): write to the host's log. level is "error", "warn" or "info".
-  log: (level, text) => host.log[level](text),
+  log: (level, text2) => host.log[level](text2),
   // install(api): publish the library's public API on the host global (wpmu.ui).
-  install: (api2) => Object.assign(host.ui, api2)
+  // wpmu.ui already has bar, menu, arrangement and target of its own (the engine's calls that cairn.bar,
+  // cairn.menu, cairn.arrangement and cairn.target wrap): those are not replaced, or the wrapper would call itself.
+  install: (api2) => {
+    for (const k of Object.keys(api2)) if (!ENGINE_UI.has(k)) host.ui[k] = api2[k];
+  }
 };
+var fn = (o, name) => o != null && typeof o[name] === "function";
+var pass = (o, names2) => o != null && names2.every((n) => fn(o, n)) ? Object.fromEntries(names2.map((n) => [n, (...a) => o[n](...a)])) : void 0;
+var optional = (o, names2) => {
+  const have = names2.filter((n) => fn(o, n));
+  return have.length ? Object.fromEntries(have.map((n) => [n, (...a) => o[n](...a)])) : void 0;
+};
+{
+  const accepts = ["world", "library", "extension", "doc/client-help", "doc/game-help", "doc/package-help", "doc/how-to", "doc/tutorial"];
+  if (host.front === "gui") accepts.push("skin");
+  const version2 = typeof host.version === "string" ? host.version : void 0;
+  abi.platform = {
+    name: host.front === "gui" ? "waypointmu-client" : "waypointmu-engine",
+    version: version2,
+    accepts,
+    capabilities: { "js:quickjs": true, "api:waypointmu": version2 || true, "gmcp-plus": true }
+  };
+}
+abi.fs = pass(host.fs, ["read", "write", "remove"]) && { ...pass(host.fs, ["read", "write", "remove"]), ...optional(host.fs, ["list"]) };
+abi.store = pass(host.store?.kv, ["get", "set"]) && { ...pass(host.store.kv, ["get", "set"]), ...optional(host.store.kv, ["delete", "keys"]) };
+abi.triggers = pass(host.triggers, ["add", "remove"]) && { ...pass(host.triggers, ["add", "remove"]), ...optional(host.triggers, ["enable"]) };
+abi.line = pass(host.line, ["text", "gag"]);
+abi.send = typeof host.send === "function" ? (...a) => host.send(...a) : void 0;
+abi.session = optional(host.session, ["gameType", "setGameType", "character", "charset", "charsets", "latency", "capture", "feed", "disconnect"]);
+abi.sessions = host.sessions != null ? { ...optional(host.sessions, ["get", "reconnect", "capture", "send"]) } : void 0;
+abi.gmcp.on = fn(host.gmcp, "on") ? (...a) => host.gmcp.on(...a) : void 0;
+abi.gmcp.off = fn(host.gmcp, "off") ? (...a) => host.gmcp.off(...a) : void 0;
+abi.gmcp.get = fn(host.gmcp, "get") ? (...a) => host.gmcp.get(...a) : void 0;
+abi.gmcp.tree = fn(host.gmcp, "tree") ? (...a) => host.gmcp.tree(...a) : void 0;
+abi.gmcp.replayed = fn(host.gmcp, "replayed") ? (...a) => host.gmcp.replayed(...a) : void 0;
+abi.gmcp.supports = optional(host.gmcp?.supports, ["add", "remove"]);
+abi.msdp = optional(host.msdp, ["on", "off", "get", "send"]);
+abi.events = optional(host.events, ["on", "off"]);
+abi.perm = optional(host.perm, ["has", "request"]);
+abi.worlds = host.worlds != null ? {
+  ...optional(host.worlds, ["list", "get", "getField", "setField"]),
+  fields: optional(host.worlds.fields, ["register", "unregister"])
+} : void 0;
+abi.world = optional(host.world, ["gplus", "control"]);
+abi.screens = optional(host.screen, ["available", "register", "show", "post", "unregister", "open", "message"]);
+abi.bar = optional(host.ui?.bar, ["set", "remove", "list"]);
+abi.menu = host.ui?.menu?.section != null ? { section: optional(host.ui.menu.section, ["set"]) } : void 0;
+abi.arrangement = optional(host.ui?.arrangement, ["get", "set", "legacy", "capabilities"]);
+abi.target = typeof host.ui?.target === "function" ? (...a) => host.ui.target(...a) : void 0;
+abi.exec = optional(host.exec, ["run", "allowed", "allow", "remove"]);
+abi.dialog = host.dialog != null ? optional(host.dialog, ["available", "readFile", "open", "save"]) : void 0;
+abi.rawUi = raw;
 
 // src/errors.ts
 var CairnError = class extends Error {
@@ -211,7 +262,7 @@ var CairnUnsupported = class extends CairnError {
 };
 
 // src/version.ts
-var version = "0.9.6";
+var version = "0.9.9";
 var abiVersion = 18;
 var requiresEngine = ">=0.1.0-beta9";
 if (abi.version !== abiVersion) {
@@ -365,9 +416,9 @@ var AnimHandle = class {
    * @param fn The listener.
    * @returns This handle, for chaining.
    */
-  onDone(fn) {
-    if (this.done) fn(this);
-    else this._listeners.push(fn);
+  onDone(fn2) {
+    if (this.done) fn2(this);
+    else this._listeners.push(fn2);
     return this;
   }
   /**
@@ -432,7 +483,7 @@ var AnimHandle = class {
     this.done = true;
     const ls = this._listeners;
     this._listeners = [];
-    for (const fn of ls) fn(this);
+    for (const fn2 of ls) fn2(this);
   }
 };
 function reducedMotion() {
@@ -442,8 +493,8 @@ function reducedMotion() {
 function degradedAnimation() {
   reportDegraded("feature", "animation", "not_implemented");
 }
-function refused(target, what) {
-  note("EFFECT_DROPPED", `${target._as || target.widget || "node"}.${what}`);
+function refused(target2, what) {
+  note("EFFECT_DROPPED", `${target2._as || target2.widget || "node"}.${what}`);
 }
 function hostId(id, h) {
   if (id === void 0 || id === null) {
@@ -471,52 +522,52 @@ function checkTween(to, opts, anySlot = false) {
   easeFn(ease2);
   return { ms, ease: ease2 };
 }
-function tween(target, to, opts = {}) {
-  const part = target._artTween ? target : null;
+function tween(target2, to, opts = {}) {
+  const part = target2._artTween ? target2 : null;
   const { ms, ease: ease2 } = checkTween(to, opts, !!part);
   if (part) {
     if (reducedMotion()) {
-      target._tweenFallback(to);
+      target2._tweenFallback(to);
       return doneNow("tween");
     }
     const h2 = new AnimHandle("tween");
     h2._start = () => part._artTween(to, { ms, ease: ease2, delay: opts.delay, loop: opts.loop, yoyo: opts.yoyo }, h2);
-    h2._jump = () => target._tweenFallback(to);
+    h2._jump = () => target2._tweenFallback(to);
     if (opts.onDone) h2.onDone(opts.onDone);
     h2._launch();
     return h2;
   }
   if (!abi.anim.available) {
     degradedAnimation();
-    target._tweenFallback(to);
+    target2._tweenFallback(to);
     return doneNow("tween");
   }
   if (reducedMotion()) {
-    target._tweenFallback(to);
+    target2._tweenFallback(to);
     return doneNow("tween");
   }
   const h = new AnimHandle("tween");
   h._start = () => {
     let id;
     try {
-      id = abi.anim.tween(target.id, to, { ms, ease: ease2, delay: opts.delay ?? 0, loop: opts.loop ?? 0, yoyo: !!opts.yoyo });
+      id = abi.anim.tween(target2.id, to, { ms, ease: ease2, delay: opts.delay ?? 0, loop: opts.loop ?? 0, yoyo: !!opts.yoyo });
     } catch {
-      refused(target, "tween");
-      target._tweenFallback(to);
+      refused(target2, "tween");
+      target2._tweenFallback(to);
       h._finish();
       return;
     }
     h._hostId = hostId(id, h);
   };
-  h._jump = () => target._tweenFallback(to);
+  h._jump = () => target2._tweenFallback(to);
   if (opts.onDone) h.onDone(opts.onDone);
   h._launch();
   return h;
 }
-function effect(target, name, opts = {}) {
+function effect(target2, name, opts = {}) {
   if (!EFFECTS.includes(name)) throw new CairnError("UNKNOWN_EFFECT", `unknown effect: ${name}`);
   checkMs(opts.ms ?? 0, "effect");
-  const part = target._artEffect ? target : null;
+  const part = target2._artEffect ? target2 : null;
   if (part) {
     if (reducedMotion()) return doneNow("effect");
     const h2 = new AnimHandle("effect");
@@ -534,9 +585,9 @@ function effect(target, name, opts = {}) {
   h._start = () => {
     let id;
     try {
-      id = abi.anim.effect(target.id, name, { period: opts.period ?? 1e3, ms: opts.ms ?? 0 });
+      id = abi.anim.effect(target2.id, name, { period: opts.period ?? 1e3, ms: opts.ms ?? 0 });
     } catch {
-      refused(target, name);
+      refused(target2, name);
       h._finish();
       return;
     }
@@ -615,6 +666,16 @@ function queue(tree, ...ps) {
   if (!scheduled) {
     scheduled = true;
     queueMicrotask(flush);
+  }
+}
+var batchDepth = 0;
+function batch(fn2) {
+  batchDepth++;
+  try {
+    fn2();
+  } finally {
+    batchDepth--;
+    if (batchDepth === 0) flush();
   }
 }
 function flush() {
@@ -700,9 +761,9 @@ var data = {
 };
 
 // src/fit.ts
-function spec(text) {
+function spec(text2) {
   const out = /* @__PURE__ */ new Map();
-  for (const word of text.split(" ").filter(Boolean)) {
+  for (const word of text2.split(" ").filter(Boolean)) {
     const i = word.indexOf(":");
     let kind = word.slice(i + 1);
     const required = kind.endsWith("*");
@@ -742,7 +803,7 @@ var WIDGETS = new Map(Object.entries({
   radar: "contacts:a rings:n kind:=dish|square range:n heading:n",
   scene: "layers:l entities:a alt:s size:o",
   map: "rooms:a links:a here:a zoom:n"
-}).map(([name, text]) => [name, spec(text)]));
+}).map(([name, text2]) => [name, spec(text2)]));
 var strict = () => Boolean(abi.strictProps);
 function noteOf(code, el, what) {
   note(code, `${el._as || el.widget}.${what}`);
@@ -816,7 +877,7 @@ function fitHint(el, key, value) {
   return v;
 }
 var ALWAYS = ["change", "show", "hide", "menu"];
-function fitNode(el, n, events) {
+function fitNode(el, n, events2) {
   const w = WIDGETS.get(el.widget);
   if (!w) return n;
   for (const [prop, p] of w) {
@@ -828,7 +889,7 @@ function fitNode(el, n, events) {
     noteOf("REQUIRED_FILLED", el, prop);
   }
   for (const ev of Object.keys(n.on).sort()) {
-    if (events.includes(ev) || ALWAYS.includes(ev)) continue;
+    if (events2.includes(ev) || ALWAYS.includes(ev)) continue;
     delete n.on[ev];
     noteOf("EVENT_DROPPED", el, ev);
   }
@@ -1083,13 +1144,13 @@ var Element = class {
   }
   /** Listens to an event (chainable); events bubble from the element through its containers to the
    * window and the WindowManager. off(ev, fn) removes the listener. */
-  on(ev, fn) {
+  on(ev, fn2) {
     let l = this._handlers.get(ev);
     if (!l) {
       l = [];
       this._handlers.set(ev, l);
     }
-    l.push(fn);
+    l.push(fn2);
     return this;
   }
   /**
@@ -1098,15 +1159,15 @@ var Element = class {
    * @param fn The listener to remove.
    * @returns This node.
    */
-  off(ev, fn) {
+  off(ev, fn2) {
     const l = this._handlers.get(ev);
-    const i = l ? l.indexOf(fn) : -1;
+    const i = l ? l.indexOf(fn2) : -1;
     if (i >= 0) l.splice(i, 1);
     return this;
   }
   _emit(e) {
-    for (const fn of this._handlers.get(e.type) || []) fn(e);
-    if (e.type === "click") for (const fn of this._handlers.get("press") || []) fn(e);
+    for (const fn2 of this._handlers.get(e.type) || []) fn2(e);
+    if (e.type === "click") for (const fn2 of this._handlers.get("press") || []) fn2(e);
   }
   /**
    * Sets the property overrides for one state of this element (GMCP+ section 3.2.17). On a host that
@@ -1684,16 +1745,16 @@ var WindowManager = class {
     return abi.wm.info().heads || [];
   }
   /** WM events (screen, focus, theme, head) and element events that bubbled up. */
-  on(ev, fn) {
+  on(ev, fn2) {
     this._subscribe();
     let l = this._handlers.get(ev);
     if (!l) {
       l = [];
       this._handlers.set(ev, l);
     }
-    l.push(fn);
+    l.push(fn2);
     return () => {
-      const i = l.indexOf(fn);
+      const i = l.indexOf(fn2);
       if (i >= 0) l.splice(i, 1);
     };
   }
@@ -1711,12 +1772,11 @@ var WindowManager = class {
     } });
   }
   _emit(e) {
-    for (const fn of this._handlers.get(e.type) || []) fn(e);
+    for (const fn2 of this._handlers.get(e.type) || []) fn2(e);
   }
   /** Runs fn and sends its changes as one batch now (every handler already is one). */
-  batch(fn) {
-    fn();
-    flush();
+  batch(fn2) {
+    batch(fn2);
   }
 };
 var wm = new WindowManager();
@@ -1771,8 +1831,8 @@ var ConsoleElement = class extends Element {
     __publicField(this, "_lines", []);
   }
   /** Appends a line (spans and links are kept by the renderer). */
-  append(line) {
-    this._lines.push(String(line));
+  append(line2) {
+    this._lines.push(String(line2));
     const max = Number(this._props.max || 1e3);
     if (this._lines.length > max) this._lines = this._lines.slice(-max);
     this._set("lines", [...this._lines]);
@@ -1871,8 +1931,8 @@ var ToggleElement = class extends Element {
    * @param p Props: `text`, `value` (a boolean), `role` and the rest of {@link Button}'s props.
    */
   constructor(p = {}) {
-    const { text, value, role, ...rest } = p;
-    super("button", "button", { text: text ?? "", ...abi.strictProps ? {} : { toggle: true }, state: value ? "down" : "up", ...rest });
+    const { text: text2, value, role, ...rest } = p;
+    super("button", "button", { text: text2 ?? "", ...abi.strictProps ? {} : { toggle: true }, state: value ? "down" : "up", ...rest });
     __publicField(this, "_ownChange", false);
     if (role) this._apply("style", { ...rest.style || {}, fill: role });
     this.on("click", (e) => {
@@ -2050,7 +2110,7 @@ var SliderElement = class extends Container {
     if (next === this._value) return this;
     this._value = next;
     this._label._set("text", String(next));
-    for (const fn of this._changes) fn(next);
+    for (const fn2 of this._changes) fn2(next);
     dispatchEvent(this, { type: "change", target: this, value: next, stopPropagation() {
     } });
     return this;
@@ -2076,8 +2136,8 @@ var SliderElement = class extends Container {
    * @param fn The listener.
    * @returns This slider.
    */
-  onChange(fn) {
-    this._changes.push(fn);
+  onChange(fn2) {
+    this._changes.push(fn2);
     return this;
   }
 };
@@ -2169,6 +2229,830 @@ function Viewscreen(p = {}) {
   return Table({ items: contacts || [], columns: ["id", "name", "bearing", "range"], ...rest });
 }
 
+// src/services.ts
+var abi2 = abi;
+function unsupported(name, feature) {
+  throw new CairnUnsupported(name, feature);
+}
+function need(group, name, feature) {
+  if (group === void 0 || group === null) return unsupported(name, feature);
+  return group;
+}
+function isFunction(fn2) {
+  if (typeof fn2 !== "function") throw new CairnError("BAD_ARGUMENT", "a function is expected");
+}
+function text(v) {
+  try {
+    return String(v);
+  } catch {
+    return `(unprintable ${typeof v})`;
+  }
+}
+function log(level, text2) {
+  const l = level === "warning" ? "warn" : level;
+  abi2.log(l === "error" || l === "warn" ? l : "info", String(text2));
+}
+function run(what, fn2, ...args) {
+  try {
+    return fn2(...args);
+  } catch (e) {
+    log("error", `${what}: ${text(e)}`);
+    return void 0;
+  }
+}
+var timer = {
+  /**
+   * Runs fn once, after ms.
+   *
+   * @returns A handle for `cancel`.
+   * @example
+   * const h = cairn.timer.after(500, () => cairn.log("info", "half a second"));
+   */
+  after(ms, fn2) {
+    return abi2.timer.after(ms, fn2);
+  },
+  /** Runs fn every ms until cancelled. @returns A handle for `cancel`. */
+  every(ms, fn2) {
+    return abi2.timer.every(ms, fn2);
+  },
+  /** Stops a timer made by `after` or `every`. */
+  cancel(handle) {
+    abi2.timer.cancel(handle);
+  }
+};
+function abilities() {
+  const code = abi2.code;
+  return {
+    files: abi2.fs?.write !== void 0,
+    timers: abi2.timer !== void 0,
+    lines: abi2.triggers !== void 0,
+    prompt: abi2.triggers !== void 0,
+    input: abi2.triggers !== void 0,
+    connection: abi2.events?.on !== void 0,
+    send: abi2.send !== void 0,
+    feed: abi2.session?.feed !== void 0,
+    commands: abi2.triggers !== void 0,
+    overlay: abi2.overlay !== void 0,
+    drop: abi2.drop !== void 0,
+    load: code !== void 0 && code.load !== void 0,
+    contain: code !== void 0 && code.load !== void 0 && code.contain === true,
+    store: abi2.store !== void 0,
+    triggers: abi2.triggers !== void 0,
+    gmcp: abi2.gmcp?.on !== void 0,
+    msdp: abi2.msdp?.on !== void 0,
+    events: abi2.events?.on !== void 0,
+    session: abi2.session !== void 0,
+    perm: abi2.perm !== void 0,
+    worlds: abi2.worlds?.list !== void 0,
+    screens: abi2.screens?.register !== void 0,
+    bar: abi2.bar?.set !== void 0,
+    menu: abi2.menu?.section?.set !== void 0,
+    arrangement: abi2.arrangement?.get !== void 0,
+    exec: abi2.exec?.run !== void 0,
+    dialog: abi2.dialog !== void 0,
+    target: abi2.target !== void 0
+  };
+}
+function capabilities() {
+  const out = { ...abi2.platform?.capabilities ?? {} };
+  if (abilities().contain) out.sandbox = true;
+  return out;
+}
+function languages() {
+  const out = [];
+  if (abilities().load) out.push("js");
+  for (const form of Object.keys(abi2.native ?? {})) out.push(form);
+  return out.sort();
+}
+var drops = [];
+var dropHost;
+var client = {
+  /**
+   * What the client is: `name` (such as `"waypointmu-client"`, or `"unknown"`), `version`, `maxBytes`, `accepts`
+   * and `capabilities`, `abilities` (booleans: files, timers, lines, prompt, input, connection, send, feed,
+   * commands, overlay, drop, load, contain), `languages` (the code forms it runs from a script) and `core`.
+   */
+  info() {
+    const p = abi2.platform ?? {};
+    return {
+      name: p.name ?? "unknown",
+      version: p.version,
+      maxBytes: p.maxBytes,
+      abilities: abilities(),
+      accepts: [...p.accepts ?? []],
+      capabilities: capabilities(),
+      languages: languages(),
+      core: { ...p.core ?? {} }
+    };
+  },
+  /**
+   * Whether the client has an ability (a key of `info().abilities`). An unknown name is false.
+   *
+   * @example
+   * if (!cairn.client.can("contain")) log("code runs with full access");
+   */
+  can(ability) {
+    return abilities()[ability] === true;
+  },
+  /** Whether the client runs code of a form a script can hand it (see `cairn.native`). */
+  runs(form) {
+    return languages().includes(form);
+  },
+  /**
+   * Listens for a client event. The only one is `"drop"`: files dropped on the client, `fn(paths)`.
+   * @returns A handle for `off`.
+   * @throws UNKNOWN_EVENT, or UNSUPPORTED when the client cannot report dropped files.
+   */
+  on(event, fn2) {
+    if (event !== "drop") throw new CairnError("UNKNOWN_EVENT", `no client event ${text(event)}`);
+    isFunction(fn2);
+    const drop2 = need(abi2.drop, "client.on drop", "drop");
+    if (dropHost === void 0) {
+      dropHost = drop2.listen((paths) => {
+        for (const entry2 of [...drops]) run("drop handler", entry2.fn, [...paths]);
+      });
+    }
+    const entry = { fn: fn2 };
+    drops.push(entry);
+    return entry;
+  },
+  /** Stops a listener from `client.on`. @returns false when it was not listening. */
+  off(handle) {
+    const i = drops.indexOf(handle);
+    if (i < 0) return false;
+    drops.splice(i, 1);
+    if (drops.length === 0) {
+      abi2.drop.unlisten(dropHost);
+      dropHost = void 0;
+    }
+    return true;
+  },
+  /**
+   * Whether this client has a use for a kind of content. The host declares a list of `"kind"`, `"kind/role"` or
+   * `"*"`; a `"kind"` entry takes all its roles. It says what is useful here, and grants nothing.
+   */
+  accepts(kind, role) {
+    for (const a of abi2.platform?.accepts ?? []) {
+      if (a === "*" || a === kind || role !== void 0 && a === `${kind}/${role}`) return true;
+    }
+    return false;
+  },
+  /** Something the client can do, named `"family:name"` or by one word. @returns its version, true, or undefined. */
+  capability(name) {
+    return capabilities()[name];
+  }
+};
+var fs = {
+  /** The folder this package keeps files in, as the host names it; UNSUPPORTED when the host does not say. */
+  dataDir() {
+    const f = need(abi2.fs, "fs.dataDir", "files");
+    if (typeof f.dataDir !== "function") return unsupported("fs.dataDir", "files");
+    return f.dataDir();
+  },
+  /** Reads a whole file. @returns Its text. @throws UNSUPPORTED on a client without files. */
+  read(path) {
+    return Promise.resolve(need(abi2.fs, "fs.read", "files").read(path));
+  },
+  /** Writes a whole file, creating its folders. */
+  write(path, data3) {
+    return Promise.resolve(need(abi2.fs, "fs.write", "files").write(path, data3));
+  },
+  /** Removes a file. Removing what is not there is not an error. */
+  remove(path) {
+    return Promise.resolve(need(abi2.fs, "fs.remove", "files").remove(path));
+  },
+  /** Lists the files under a path of the package's folder. */
+  list(path) {
+    const f = need(abi2.fs, "fs.list", "files");
+    if (typeof f.list !== "function") return unsupported("fs.list", "files");
+    return Promise.resolve(f.list(path));
+  }
+};
+var store = {
+  /** Reads a key. @returns The value, or null/undefined when there is none. */
+  get(key) {
+    return Promise.resolve(need(abi2.store, "store.get", "storage").get(key));
+  },
+  /** Writes a key. */
+  set(key, value) {
+    return Promise.resolve(need(abi2.store, "store.set", "storage").set(key, value));
+  },
+  /** Deletes a key. */
+  delete(key) {
+    const s = need(abi2.store, "store.delete", "storage");
+    if (typeof s.delete !== "function") return unsupported("store.delete", "storage");
+    return Promise.resolve(s.delete(key));
+  },
+  /** Lists keys, optionally by prefix. */
+  keys(prefix) {
+    const s = need(abi2.store, "store.keys", "storage");
+    if (typeof s.keys !== "function") return unsupported("store.keys", "storage");
+    return Promise.resolve(s.keys(prefix));
+  }
+};
+var triggers = {
+  /** Adds a trigger or alias. @returns A handle for `remove` and `enable`. */
+  add(spec2) {
+    return need(abi2.triggers, "triggers.add", "triggers").add(spec2);
+  },
+  /** Removes a trigger. */
+  remove(handle) {
+    need(abi2.triggers, "triggers.remove", "triggers").remove(handle);
+  },
+  /** Turns a trigger on or off. */
+  enable(handle, on) {
+    const t = need(abi2.triggers, "triggers.enable", "triggers");
+    if (typeof t.enable !== "function") return unsupported("triggers.enable", "triggers");
+    t.enable(handle, on);
+  }
+};
+var line = {
+  /** The text of the line, with its colour codes. */
+  text() {
+    return need(abi2.line, "line.text", "lines").text();
+  },
+  /** Keeps the line out of the main text. */
+  gag() {
+    need(abi2.line, "line.gag", "lines").gag();
+  }
+};
+var GAME_EVENTS = /* @__PURE__ */ new Set(["line", "prompt", "input", "connect", "disconnect"]);
+var EVENT_NAME = { connect: "world.connected", disconnect: "world.disconnected" };
+var gameSubs = {};
+var gameHost = {};
+var inputFalseWarned = false;
+function dispatchGame(event, t) {
+  const list = [...gameSubs[event] ?? []];
+  let current = t;
+  for (const e of list) {
+    if (e.removed) continue;
+    const r = run(`${event} handler`, e.fn, current);
+    if (event === "input") {
+      if (r === false && !inputFalseWarned) {
+        inputFalseWarned = true;
+        log("warn", "cairn.game.on input: returning false cannot drop a line on this host; the line is left as it is");
+      }
+      if (typeof r === "string") current = r;
+    }
+  }
+  return event === "input" && current !== t ? current : void 0;
+}
+var game = {
+  /**
+   * Listens for a game event: `"line"`, `"prompt"`, `"input"`, `"connect"` or `"disconnect"`.
+   * @returns A handle for `off`.
+   * @throws UNKNOWN_EVENT, or UNSUPPORTED when the client has no such event.
+   * @example
+   * cairn.game.on("line", (text) => { if (text.includes("orc")) cairn.log("info", "orc"); });
+   */
+  on(event, fn2) {
+    if (!GAME_EVENTS.has(event)) throw new CairnError("UNKNOWN_EVENT", `no game event ${text(event)}`);
+    isFunction(fn2);
+    const bus = event === "connect" || event === "disconnect";
+    if (bus ? abi2.events?.on === void 0 : abi2.triggers === void 0) return unsupported(`game.on ${event}`, "game");
+    if (gameHost[event] === void 0) {
+      if (bus) {
+        gameHost[event] = abi2.events.on(EVENT_NAME[event], () => {
+          dispatchGame(event, "");
+        });
+      } else {
+        const kind = event === "input" ? "alias" : event;
+        gameHost[event] = abi2.triggers.add({
+          pattern: "^",
+          style: "regex",
+          kind,
+          fn: (ev) => dispatchGame(event, ev.line)
+        });
+      }
+    }
+    const entry = { event, fn: fn2 };
+    (gameSubs[event] ?? (gameSubs[event] = [])).push(entry);
+    return entry;
+  },
+  /** Stops a listener from `on`. @returns false when it was already stopped. */
+  off(handle) {
+    if (!handle || handle.removed) return false;
+    const list = gameSubs[handle.event];
+    const i = list ? list.indexOf(handle) : -1;
+    if (i < 0) return false;
+    list.splice(i, 1);
+    handle.removed = true;
+    if (list.length === 0) {
+      const bus = handle.event === "connect" || handle.event === "disconnect";
+      if (bus) abi2.events?.off?.(gameHost[handle.event]);
+      else abi2.triggers.remove(gameHost[handle.event]);
+      delete gameHost[handle.event];
+      delete gameSubs[handle.event];
+    }
+    return true;
+  },
+  /** Sends a command to the game. @throws UNSUPPORTED */
+  send(command2) {
+    need(abi2.send, "game.send", "game")(text(command2));
+  },
+  /** Treats a line as if the game had sent it, for testing. @throws UNSUPPORTED */
+  feed(lineText) {
+    const s = need(abi2.session, "game.feed", "game");
+    if (typeof s.feed !== "function") return unsupported("game.feed", "game");
+    s.feed(text(lineText) + "\r\n");
+  }
+};
+var command = {
+  /**
+   * Adds a command. The player types the name, optionally followed by more text.
+   * @param name Letters, digits, `-` and `_`, starting with a letter.
+   * @param fn Called as `fn(rest)`; `rest` is `""` when nothing followed the name.
+   * @returns A handle for `remove`.
+   * @throws BAD_ARGUMENT, NAME_TAKEN or UNSUPPORTED.
+   * @example
+   * cairn.command.add("hello", (rest) => cairn.log("info", "hello " + rest));
+   */
+  add(name, fn2) {
+    if (typeof name !== "string" || !/^[A-Za-z][A-Za-z0-9_-]*$/.test(name)) {
+      throw new CairnError("BAD_ARGUMENT", "a command name is letters, digits, - and _");
+    }
+    isFunction(fn2);
+    if (abi2.triggers === void 0) return unsupported("command.add", "commands");
+    if (commands.has(name)) throw new CairnError("NAME_TAKEN", `the command ${name} is already in use`);
+    const host3 = abi2.triggers.add({
+      pattern: `^${name}(?:\\s+(.*))?$`,
+      style: "regex",
+      kind: "alias",
+      fn: (ev) => {
+        run(`command ${name}`, fn2, ev.groups?.[1] ?? "");
+      }
+    });
+    const handle = { name, host: host3 };
+    commands.set(name, handle);
+    return handle;
+  },
+  /** Removes a command. @returns false when it was already removed. */
+  remove(handle) {
+    if (!handle || commands.get(handle.name) !== handle) return false;
+    commands.delete(handle.name);
+    abi2.triggers.remove(handle.host);
+    return true;
+  }
+};
+var commands = /* @__PURE__ */ new Map();
+var session = {
+  /** The world's game type: `{ type, family, name, source, confidence, detected }` as the host gives it. */
+  gameType() {
+    return need(abi2.session, "session.gameType", "session").gameType();
+  },
+  /** Changes the world's game type (not for packages: the host may refuse). */
+  setGameType(type) {
+    need(abi2.session, "session.setGameType", "session").setGameType(type);
+  },
+  /** The character name of the session, or undefined. */
+  character() {
+    return need(abi2.session, "session.character", "session").character();
+  },
+  /** The session's character set. */
+  charset() {
+    return need(abi2.session, "session.charset", "session").charset();
+  },
+  /** The measured round-trip time. */
+  latency() {
+    return need(abi2.session, "session.latency", "session").latency();
+  },
+  /**
+   * Sends commands quietly and returns the game's reply lines (`wpmu.session.capture`).
+   * @param cmds One command or a list.
+   * @param opts The host's options (`quiet`, `color`, `timeout` ...).
+   */
+  capture(cmds, opts) {
+    return Promise.resolve(need(abi2.session, "session.capture", "session").capture(cmds, opts));
+  }
+};
+var sessions = {
+  /** One world's session: `{ capture, send, reconnect, character ... }` as the host gives it. */
+  get(world) {
+    return need(abi2.sessions, "sessions.get", "session").get(world);
+  },
+  /** Reconnects a world with a login. */
+  reconnect(world, opts) {
+    return Promise.resolve(need(abi2.sessions, "sessions.reconnect", "session").reconnect(world, opts));
+  }
+};
+var gmcp = {
+  /** Listens to a GMCP message name. @returns A handle for `off`. */
+  on(name, fn2) {
+    return need(abi2.gmcp.on, "gmcp.on", "gmcp")(name, fn2);
+  },
+  /** Stops a listener. */
+  off(handle) {
+    need(abi2.gmcp.off, "gmcp.off", "gmcp")(handle);
+  },
+  /** The current value at a path such as `"Char.Vitals"`, or undefined. */
+  get(path) {
+    return need(abi2.gmcp.get, "gmcp.get", "gmcp")(path);
+  },
+  /** The whole GMCP tree of the session. */
+  tree() {
+    return need(abi2.gmcp.tree, "gmcp.tree", "gmcp")();
+  },
+  /** Whether the value under `name` arrived before this package started. */
+  replayed(name) {
+    return need(abi2.gmcp.replayed, "gmcp.replayed", "gmcp")(name);
+  },
+  supports: {
+    /** Adds an entry to the client's Core.Supports (needs the `gmcp:supports` permission). */
+    add(entry) {
+      need(abi2.gmcp.supports, "gmcp.supports.add", "gmcp").add(entry);
+    },
+    /** Removes this package's entry. */
+    remove(entry) {
+      need(abi2.gmcp.supports, "gmcp.supports.remove", "gmcp").remove(entry);
+    }
+  }
+};
+var msdp = {
+  /** Calls `fn(name, value)` for every variable the game reports. @returns A handle for `off`. */
+  on(fn2) {
+    return need(abi2.msdp, "msdp.on", "msdp").on(fn2);
+  },
+  /** Ends a listener made by `on`. */
+  off(handle) {
+    need(abi2.msdp, "msdp.off", "msdp").off(handle);
+  },
+  /** The latest value of a variable, or with no name an object of all of them. */
+  get(name) {
+    return need(abi2.msdp, "msdp.get", "msdp").get(name);
+  },
+  /** Sends one variable to the game. */
+  send(name, value) {
+    need(abi2.msdp, "msdp.send", "msdp").send(name, value);
+  }
+};
+var events = {
+  /** Listens to an event. @returns A handle for `off`. */
+  on(name, fn2) {
+    return need(abi2.events, "events.on", "events").on(name, fn2);
+  },
+  /** Stops a listener. */
+  off(handle) {
+    need(abi2.events, "events.off", "events").off?.(handle);
+  }
+};
+var perm = {
+  /** Whether a capability is allowed now. */
+  has(capability) {
+    return need(abi2.perm, "perm.has", "permissions").has(capability) === true;
+  },
+  /** Asks the player for a capability, with the reason shown. @returns true when allowed. */
+  request(capability, why) {
+    return Promise.resolve(need(abi2.perm, "perm.request", "permissions").request(capability, why)).then((r) => r === true);
+  }
+};
+var worlds = {
+  /** Every world: `[{ name, id, group, connected, ... }]`. */
+  list() {
+    return need(abi2.worlds, "worlds.list", "worlds").list();
+  },
+  /** One world by name, or null. */
+  get(name) {
+    return need(abi2.worlds, "worlds.get", "worlds").get(name);
+  },
+  /** A field of a world (see `fields.register`). */
+  getField(world, id) {
+    return need(abi2.worlds, "worlds.getField", "worlds").getField(world, id);
+  },
+  /** Sets a field of a world (null clears it). */
+  setField(world, id, value) {
+    need(abi2.worlds, "worlds.setField", "worlds").setField(world, id, value);
+  },
+  fields: {
+    /** Adds a field to the world editor. */
+    register(field) {
+      need(abi2.worlds?.fields, "worlds.fields.register", "worlds").register(field);
+    },
+    /** Removes a field. */
+    unregister(id) {
+      need(abi2.worlds?.fields, "worlds.fields.unregister", "worlds").unregister(id);
+    }
+  },
+  /** What GMCP+ presents in a world now: `{ active, layout, views }`. */
+  gplus(world) {
+    return need(abi2.world, "worlds.gplus", "worlds").gplus(world);
+  }
+};
+var screens2 = {
+  /** Whether this client can show pages. */
+  available() {
+    return abi2.screens?.available ? abi2.screens.available() === true : false;
+  },
+  /** Registers a page: `{ id, title, ... }`. */
+  register(spec2) {
+    need(abi2.screens, "screens.register", "screens").register(spec2);
+  },
+  /** Shows a page in a world. */
+  show(id, world) {
+    return Promise.resolve(need(abi2.screens, "screens.show", "screens").show(id, world));
+  },
+  /** Sends data to a page. */
+  post(id, data3, world) {
+    need(abi2.screens, "screens.post", "screens").post(id, data3, world);
+  },
+  /** Removes a page. */
+  unregister(id) {
+    need(abi2.screens, "screens.unregister", "screens").unregister(id);
+  }
+};
+var bar = {
+  /** Sets the bar with an id: `{ title, order, items }`. */
+  set(id, spec2, opts) {
+    need(abi2.bar, "bar.set", "bar").set(id, spec2, opts);
+  },
+  /** Removes it. @returns false when there was none. */
+  remove(id, opts) {
+    return need(abi2.bar, "bar.remove", "bar").remove(id, opts);
+  }
+};
+var menu = {
+  section: {
+    /** Replaces the whole section; an empty one is not shown. */
+    set(section) {
+      need(abi2.menu?.section, "menu.section.set", "menu").set(section);
+    }
+  }
+};
+var arrangement = {
+  /** The world's arrangement as a JSON-able object. */
+  get(opts) {
+    return need(abi2.arrangement, "arrangement.get", "arrangement").get(opts);
+  },
+  /** Replaces it. */
+  set(a, opts) {
+    need(abi2.arrangement, "arrangement.set", "arrangement").set(a, opts);
+  },
+  /** Arrangements older builds left under other names, for a one-time import. */
+  legacy(opts) {
+    return need(abi2.arrangement, "arrangement.legacy", "arrangement").legacy(opts);
+  },
+  /** What this client can do with an arrangement. */
+  capabilities() {
+    return need(abi2.arrangement, "arrangement.capabilities", "arrangement").capabilities();
+  }
+};
+var exec = {
+  /** Runs a program the player allowed: `{ path, args, ... }`. */
+  run(spec2) {
+    return Promise.resolve(need(abi2.exec, "exec.run", "exec").run(spec2));
+  }
+};
+var dialog = {
+  /** Whether the panels exist in this client (and are allowed). */
+  available() {
+    return abi2.dialog?.available ? abi2.dialog.available() === true : false;
+  },
+  /** Reads a file the player chose. */
+  readFile(path) {
+    return Promise.resolve(need(abi2.dialog?.readFile ? abi2.dialog : void 0, "dialog.readFile", "dialog").readFile(path));
+  },
+  /** The host's own dialog object, for `open` and `save` (their options are the host's). */
+  raw() {
+    return need(abi2.dialog, "dialog.raw", "dialog");
+  }
+};
+function raw2() {
+  return need(abi2.rawUi, "raw", "raw");
+}
+function target(address) {
+  return need(abi2.target, "target", "target")(address);
+}
+var native = {
+  /** Hands a package file to the client's installer. @returns The name the client knows it by. */
+  install(form, path) {
+    return nativeOf("install", form).install(path);
+  },
+  /** Whether a package is installed in the client. */
+  has(form, name) {
+    return nativeOf("has", form).has(name) === true;
+  },
+  /** Takes a package out of the client. */
+  remove(form, name) {
+    nativeOf("remove", form).remove(name);
+  }
+};
+function nativeOf(name, form) {
+  const n = abi2.native?.[form];
+  if (!n) return unsupported(`native.${name} ${text(form)}`, "native");
+  return n;
+}
+var overlaySeq = 0;
+function overlay(spec2) {
+  if (typeof spec2 !== "object" || spec2 === null) throw new CairnError("BAD_ARGUMENT", "overlay needs x, y, w and h");
+  const [x, y, w, h] = [Number(spec2.x), Number(spec2.y), Number(spec2.w), Number(spec2.h)];
+  if (![x, y, w, h].every((n) => Number.isFinite(n))) throw new CairnError("BAD_ARGUMENT", "overlay needs x, y, w and h");
+  const label = spec2.label !== void 0 ? text(spec2.label) : void 0;
+  const native2 = abi2.overlay;
+  let panel;
+  if (native2) {
+    const host3 = native2.open({ x, y, w, h, align: spec2.align === "center" ? "center" : void 0, labelled: label !== void 0 || void 0 });
+    let open = true;
+    panel = {
+      text: (s) => {
+        if (open) native2.text(host3, text(s));
+      },
+      close: () => {
+        if (!open) return false;
+        open = false;
+        native2.close(host3);
+        return true;
+      }
+    };
+  } else {
+    reportDegraded("feature", "overlay panels (a floating window instead)", "not_implemented");
+    overlaySeq += 1;
+    const lbl = Label({ text: "" });
+    const win = wm.window({ id: `cairn_overlay_${overlaySeq}`, title: "", surface: "float", at: { x: Math.floor(x / 8), y: Math.floor(y / 16) }, size: { w: Math.ceil(w / 8), h: Math.ceil(h / 16) } }, lbl);
+    let open = true;
+    panel = {
+      text: (s) => {
+        if (open) lbl.text = text(s);
+      },
+      close: () => {
+        if (!open) return false;
+        open = false;
+        win.close();
+        return true;
+      }
+    };
+  }
+  if (label !== void 0) {
+    const plain = panel.text;
+    panel.text = (v) => plain(`[${label}]
+${text(v)}`);
+  }
+  if (spec2.text !== void 0) panel.text(spec2.text);
+  else if (label !== void 0) panel.text("");
+  return panel;
+}
+var MIN_TIMER = 50;
+var Scope = class {
+  /** @param options See `scope`. */
+  constructor(options = {}) {
+    /** The name used in messages. */
+    __publicField(this, "name");
+    /** Whether code is restricted. Always false: a JavaScript host cannot contain code. */
+    __publicField(this, "contained", false);
+    __publicField(this, "_alive", true);
+    __publicField(this, "_made", /* @__PURE__ */ new Map());
+    __publicField(this, "_seq", 0);
+    __publicField(this, "_log");
+    __publicField(this, "_onError");
+    __publicField(this, "_allow");
+    if (options.contain !== false) throw new CairnUnsupported("scope with contain", "contain");
+    this.name = String(options.name ?? "script");
+    this._allow = { ...options.allow ?? {} };
+    this._log = options.log ?? log;
+    this._onError = options.onError;
+  }
+  _need() {
+    if (!this._alive) throw new CairnError("STOPPED", `${this.name} is stopped`);
+  }
+  _record(undo) {
+    this._seq += 1;
+    this._made.set(this._seq, undo);
+    return this._seq;
+  }
+  /** Wraps a callback so it does nothing after `release`, and its errors are logged instead of raised. */
+  guard(fn2, what = "callback") {
+    isFunction(fn2);
+    const failures = [];
+    let off = false;
+    return (...a) => {
+      if (off || !this._alive) return void 0;
+      try {
+        return fn2(...a);
+      } catch (e) {
+        this._log("error", `${this.name}: ${what}: ${text(e)}`);
+        try {
+          this._onError?.(what, text(e));
+        } catch {
+        }
+        const now = Date.now();
+        failures.push(now);
+        if (failures.length >= 3 && now - failures[failures.length - 3] <= 1e4) {
+          off = true;
+          this._log("error", `${this.name}: ${what} failed three times and is turned off`);
+        }
+        return void 0;
+      }
+    };
+  }
+  /** Listens for a game event (`cairn.game.on`). @returns A handle for `off`. */
+  on(event, fn2) {
+    this._need();
+    const guarded = this.guard(fn2, event);
+    const listener = game.on(event, (t) => guarded(t));
+    return this._record(() => {
+      game.off(listener);
+    });
+  }
+  _timer(kind, ms, fn2) {
+    this._need();
+    if (typeof ms !== "number" || !(ms >= MIN_TIMER)) throw new CairnError("BAD_ARGUMENT", `a timer is at least ${MIN_TIMER} ms`);
+    const guarded = this.guard(fn2, "timer");
+    let id = 0;
+    const handle = timer[kind](ms, () => {
+      if (kind === "after") this._made.delete(id);
+      guarded();
+    });
+    id = this._record(() => {
+      timer.cancel(handle);
+    });
+    return id;
+  }
+  /** Calls `fn()` once after `ms` milliseconds, at least 50. @returns A handle for `off`. */
+  after(ms, fn2) {
+    return this._timer("after", ms, fn2);
+  }
+  /** Calls `fn()` every `ms` milliseconds, at least 50. @returns A handle for `off`. */
+  every(ms, fn2) {
+    return this._timer("every", ms, fn2);
+  }
+  /** Sends a command to the game. */
+  send(commandText) {
+    this._need();
+    game.send(commandText);
+  }
+  /** Adds a typed command (`cairn.command.add`). @returns A handle for `off`. */
+  command(name, fn2) {
+    this._need();
+    const guarded = this.guard(fn2, `command ${name}`);
+    const handle = command.add(name, (rest) => {
+      guarded(rest);
+    });
+    return this._record(() => {
+      command.remove(handle);
+    });
+  }
+  /** Shows a panel (`cairn.overlay`), released with the scope. @returns The panel. */
+  overlay(spec2) {
+    this._need();
+    const panel = overlay(spec2);
+    const id = this._record(() => {
+      panel.close();
+    });
+    return { text: (s) => {
+      if (this._alive) panel.text(s);
+    }, close: () => this.off(id) };
+  }
+  /** `scope:library("cairn")`: uncontained code gets the whole library. */
+  library(name) {
+    if (name !== "cairn") return void 0;
+    this._need();
+    return globalThis.wpmu?.ui;
+  }
+  /** Runs source text: a JavaScript host cannot give code an environment of its own. @throws UNSUPPORTED */
+  load() {
+    return unsupported("scope.load", "load");
+  }
+  /** Takes charge of something with a `destroy` or `release` method; `release` and `off` then call it. @returns The thing. */
+  own(thing) {
+    this._need();
+    const undo = thing && (thing.destroy ?? thing.release);
+    if (typeof undo !== "function") throw new CairnError("BAD_ARGUMENT", "pass something with destroy or release");
+    this._record(() => {
+      undo.call(thing);
+    });
+    return thing;
+  }
+  /** Removes one thing this scope made. @returns false when it is not this scope's, or is already gone. */
+  off(handle) {
+    const undo = this._made.get(handle);
+    if (!undo) return false;
+    this._made.delete(handle);
+    try {
+      undo();
+    } catch {
+    }
+    return true;
+  }
+  /** Stops the scope: removes everything it made. Safe to call twice. @returns How many things were removed. */
+  release() {
+    this._alive = false;
+    let n = 0;
+    for (const id of [...this._made.keys()].sort((a, b) => b - a)) {
+      const undo = this._made.get(id);
+      if (!undo) continue;
+      this._made.delete(id);
+      try {
+        undo();
+      } catch (e) {
+        this._log("error", `${this.name}: ${text(e)}`);
+      }
+      n += 1;
+    }
+    return n;
+  }
+};
+function scope(options) {
+  return new Scope(options);
+}
+
 // src/from.ts
 var factories = {
   stack: Stack,
@@ -2217,22 +3101,22 @@ var Workspace = class {
    * @param fn The listener.
    * @returns A function that removes the listener.
    */
-  on(ev, fn) {
+  on(ev, fn2) {
     let l = this._handlers.get(ev);
     if (!l) {
       l = [];
       this._handlers.set(ev, l);
     }
-    l.push(fn);
+    l.push(fn2);
     return () => {
-      const i = l.indexOf(fn);
+      const i = l.indexOf(fn2);
       if (i >= 0) l.splice(i, 1);
     };
   }
   _event(e) {
     const type = e.name.replace(/^workspace\./, "");
     const evt = { type, value: e.value, command: type === "command" ? e.value : void 0 };
-    for (const fn of this._handlers.get(type) || []) fn(evt);
+    for (const fn2 of this._handlers.get(type) || []) fn2(evt);
   }
   find(id) {
     return registry.get(id);
@@ -2242,8 +3126,8 @@ var Workspace = class {
    * @param id The segment id.
    * @param text The text.
    */
-  status(id, text) {
-    abi.workspace.call(this.tree, "status", id, text);
+  status(id, text2) {
+    abi.workspace.call(this.tree, "status", id, text2);
   }
   /**
    * Sets the workspace's title.
@@ -2257,8 +3141,8 @@ var Workspace = class {
    * @param command The command.
    * @param on Whether it is enabled.
    */
-  enable(command, on) {
-    abi.workspace.call(this.tree, "enable", command, on);
+  enable(command2, on) {
+    abi.workspace.call(this.tree, "enable", command2, on);
   }
   /**
    * Gives a pane the focus.
@@ -2291,10 +3175,10 @@ var Workspace = class {
    * @param text The question.
    * @returns True if the player confirmed.
    */
-  confirm(text) {
+  confirm(text2) {
     flush();
     return new Promise((resolve2) => {
-      const r = abi.workspace.call(this.tree, "confirm", text, (ok) => resolve2(ok));
+      const r = abi.workspace.call(this.tree, "confirm", text2, (ok) => resolve2(ok));
       if (r === void 0 || r === null) resolve2(false);
     });
   }
@@ -2405,10 +3289,10 @@ var ArtElement = class extends Container {
    */
   constructor(props = {}) {
     const { src, doc: given, read, ...rest } = props;
-    const native = nativeArt();
-    const doc = !native && canDraw() ? given ? showable(given) ? given : void 0 : compiledArt(src, read) : void 0;
-    if (!native && !doc && abi.strictProps) delete rest.alt;
-    super("art", native ? "art" : doc ? "canvas" : "stack", native && src !== void 0 ? { ...rest, src } : rest);
+    const native2 = nativeArt();
+    const doc = !native2 && canDraw() ? given ? showable(given) ? given : void 0 : compiledArt(src, read) : void 0;
+    if (!native2 && !doc && abi.strictProps) delete rest.alt;
+    super("art", native2 ? "art" : doc ? "canvas" : "stack", native2 && src !== void 0 ? { ...rest, src } : rest);
     /** True when the host draws the art itself. */
     __publicField(this, "native");
     /** True when a compiled drawing is shown on the host's canvas. */
@@ -2441,11 +3325,11 @@ var ArtElement = class extends Container {
     __publicField(this, "_made", /* @__PURE__ */ new Map());
     // the keys of those tweens
     __publicField(this, "_waiting", /* @__PURE__ */ new Map());
-    this.native = native;
+    this.native = native2;
     this.compiled = doc !== void 0;
     this._doc = doc;
     this._read = read || abi.read;
-    if (!native && !doc) this._layout.dir = "col";
+    if (!native2 && !doc) this._layout.dir = "col";
     if (doc) this._draw();
     this.on("hit", (e) => {
       const v = e.value || {};
@@ -2502,10 +3386,10 @@ var ArtElement = class extends Container {
     });
   }
   /** Runs a host art call once the element is mounted, in the microtask after the patches that mount it. */
-  _art(fn) {
+  _art(fn2) {
     if (!this.native) return;
-    if (this._tree) queueMicrotask(fn);
-    else this._deferred.push(fn);
+    if (this._tree) queueMicrotask(fn2);
+    else this._deferred.push(fn2);
   }
   _mount(tree) {
     super._mount(tree);
@@ -2627,8 +3511,8 @@ var ArtElement = class extends Container {
     if (this._text === void 0) {
       const source = this._doc.source;
       try {
-        const text = /^\s*\{/.test(source) ? source : this._read?.(source);
-        if (typeof text === "string") this._text = text;
+        const text2 = /^\s*\{/.test(source) ? source : this._read?.(source);
+        if (typeof text2 === "string") this._text = text2;
       } catch {
       }
     }
@@ -2944,9 +3828,9 @@ var ArtElement = class extends Container {
       if (t > 0) keys.push([t]);
       const passes = loop < 0 ? opts.yoyo ? 2 : 1 : loop + 1;
       let there = false;
-      for (let pass = 1; pass <= passes; pass++) {
-        const back = !!opts.yoyo && pass % 2 === 0;
-        if (pass > 1 && !opts.yoyo) keys.push([t]);
+      for (let pass2 = 1; pass2 <= passes; pass2++) {
+        const back = !!opts.yoyo && pass2 % 2 === 0;
+        if (pass2 > 1 && !opts.yoyo) keys.push([t]);
         t += ms;
         keys.push(back ? [t] : [t, to[slot2]]);
         there = !back;
@@ -2975,8 +3859,8 @@ var ArtElement = class extends Container {
     }
   }
   /** Adds the drawing to a container. */
-  show(target) {
-    target.add(this);
+  show(target2) {
+    target2.add(this);
     return this;
   }
   /** With a child, removes that child; with none, removes the drawing itself. */
@@ -2990,24 +3874,24 @@ var ArtElement = class extends Container {
 };
 function load(source, opts = {}) {
   const { read, ...props } = opts;
-  let text = typeof source === "string" ? source : JSON.stringify(source);
-  const isPath = !/^\s*\{/.test(text);
-  if (isPath && nativeArt()) return new ArtElement({ ...props, src: text });
+  let text2 = typeof source === "string" ? source : JSON.stringify(source);
+  const isPath = !/^\s*\{/.test(text2);
+  if (isPath && nativeArt()) return new ArtElement({ ...props, src: text2 });
   if (!abi.mudart) {
     reportDegraded("feature", "art", "not_implemented");
     return new ArtElement(props);
   }
   let doc;
   try {
-    if (isPath && read) text = read(text);
-    doc = readArt(text);
+    if (isPath && read) text2 = read(text2);
+    doc = readArt(text2);
   } catch (e) {
     throw new CairnError("BAD_ART", String(e?.message ?? e));
   }
   return new ArtElement({ ...props, doc });
 }
-function show(source, target, opts = {}) {
-  return (source instanceof ArtElement ? source : load(source, opts)).show(target);
+function show(source, target2, opts = {}) {
+  return (source instanceof ArtElement ? source : load(source, opts)).show(target2);
 }
 var mudart = { load, show };
 
@@ -3020,20 +3904,20 @@ var XmlError = class extends CairnError {
    * @param line The line.
    * @param col The column.
    */
-  constructor(msg, line, col) {
-    super("BAD_XML", `xml: line ${line}, column ${col}: ${msg}`);
+  constructor(msg, line2, col) {
+    super("BAD_XML", `xml: line ${line2}, column ${col}: ${msg}`);
     /** The line, from 1. */
     __publicField(this, "line");
     /** The column in UTF-8 bytes, from 1. */
     __publicField(this, "col");
-    this.line = line;
+    this.line = line2;
     this.col = col;
   }
 };
-function utf8Bytes(text, a, b) {
+function utf8Bytes(text2, a, b) {
   let n = 0;
   for (let i = a; i < b; i++) {
-    const c = text.charCodeAt(i);
+    const c = text2.charCodeAt(i);
     if (c < 128) n += 1;
     else if (c < 2048) n += 2;
     else if (c >= 55296 && c <= 56319 && i + 1 < b) {
@@ -3043,15 +3927,15 @@ function utf8Bytes(text, a, b) {
   }
   return n;
 }
-function fail(text, pos, msg) {
-  const end = Math.min(pos, text.length);
-  let line = 1;
-  let ls = text.charCodeAt(0) === 65279 ? 1 : 0;
-  for (let i = text.indexOf("\n"); i !== -1 && i < end; i = text.indexOf("\n", i + 1)) {
-    line++;
+function fail(text2, pos, msg) {
+  const end = Math.min(pos, text2.length);
+  let line2 = 1;
+  let ls = text2.charCodeAt(0) === 65279 ? 1 : 0;
+  for (let i = text2.indexOf("\n"); i !== -1 && i < end; i = text2.indexOf("\n", i + 1)) {
+    line2++;
     ls = i + 1;
   }
-  throw new XmlError(msg, line, utf8Bytes(text, ls, end) + 1);
+  throw new XmlError(msg, line2, utf8Bytes(text2, ls, end) + 1);
 }
 var NAME_START = new Uint8Array(128);
 var NAME_CHAR = new Uint8Array(128);
@@ -3061,14 +3945,14 @@ for (let c = 0; c < 128; c++) NAME_CHAR[c] = NAME_START[c];
 for (let c = 48; c <= 57; c++) NAME_CHAR[c] = 1;
 NAME_CHAR[45] = NAME_CHAR[46] = 1;
 var isSpace = (c) => c === 32 || c === 9 || c === 10 || c === 13;
-function decode(text, raw2, pos) {
+function decode(text2, raw3, pos) {
   let out = "";
   let from2 = 0;
-  for (let i = raw2.indexOf("&"); i !== -1; i = raw2.indexOf("&", from2)) {
-    out += raw2.slice(from2, i);
-    const semi = raw2.indexOf(";", i + 1);
-    if (semi === -1) fail(text, pos + i, "an entity has no ';'");
-    const name = raw2.slice(i + 1, semi);
+  for (let i = raw3.indexOf("&"); i !== -1; i = raw3.indexOf("&", from2)) {
+    out += raw3.slice(from2, i);
+    const semi = raw3.indexOf(";", i + 1);
+    if (semi === -1) fail(text2, pos + i, "an entity has no ';'");
+    const name = raw3.slice(i + 1, semi);
     if (name === "lt") out += "<";
     else if (name === "gt") out += ">";
     else if (name === "amp") out += "&";
@@ -3088,12 +3972,12 @@ function decode(text, raw2, pos) {
         if (v < 0) ok = false;
         else code = code * (hex ? 16 : 10) + v;
       }
-      if (!ok || code === 0 || code > 1114111 || code >= 55296 && code <= 57343) fail(text, pos + i, "a character reference is not valid");
+      if (!ok || code === 0 || code > 1114111 || code >= 55296 && code <= 57343) fail(text2, pos + i, "a character reference is not valid");
       out += String.fromCodePoint(code);
-    } else fail(text, pos + i, `unknown entity &${name};`);
+    } else fail(text2, pos + i, `unknown entity &${name};`);
     from2 = semi + 1;
   }
-  out += from2 === 0 ? raw2 : raw2.slice(from2);
+  out += from2 === 0 ? raw3 : raw3.slice(from2);
   return norm(out);
 }
 function norm(s) {
@@ -3102,8 +3986,8 @@ function norm(s) {
 var XmlScanner = class {
   // index of the next "\n" at or after tp; -1: none
   /** @param text The XML text. */
-  constructor(text) {
-    __publicField(this, "text", text);
+  constructor(text2) {
+    __publicField(this, "text", text2);
     __publicField(this, "i", 0);
     __publicField(this, "stack", []);
     __publicField(this, "root", null);
@@ -3113,8 +3997,8 @@ var XmlScanner = class {
     __publicField(this, "tline", 1);
     __publicField(this, "tcol", 0);
     __publicField(this, "nl", -2);
-    if (text.length > MAX_XML_CHARS) fail(text, 0, `the XML is longer than ${MAX_XML_CHARS} characters`);
-    if (text.charCodeAt(0) === 65279) this.i = this.tp = 1;
+    if (text2.length > MAX_XML_CHARS) fail(text2, 0, `the XML is longer than ${MAX_XML_CHARS} characters`);
+    if (text2.charCodeAt(0) === 65279) this.i = this.tp = 1;
   }
   /** True when the whole text has been read. */
   get done() {
@@ -3221,9 +4105,9 @@ var XmlScanner = class {
         if (this.stack.length === 0 && this.root !== null) fail(t, lt, "more than one root element");
         if (this.stack.length >= MAX_XML_DEPTH) fail(t, lt, `elements are nested deeper than ${MAX_XML_DEPTH}`);
         const col = this.track(lt);
-        const line = this.tline;
+        const line2 = this.tline;
         this.i = lt + 1;
-        const el = { name: this.name(), attrs: {}, attrOrder: [], children: [], text: "", line, col };
+        const el = { name: this.name(), attrs: {}, attrOrder: [], children: [], text: "", line: line2, col };
         let selfClosed = false;
         for (; ; ) {
           const before = this.i;
@@ -3270,23 +4154,23 @@ var XmlScanner = class {
     return true;
   }
 };
-function parseScript(text) {
-  const s = new XmlScanner(text);
+function parseScript(text2) {
+  const s = new XmlScanner(text2);
   s.run(0);
   return s.result();
 }
-function parse(text) {
+function parse(text2) {
   if (abi.xml) {
     let r;
     try {
-      r = abi.xml.parse(text);
+      r = abi.xml.parse(text2);
     } catch (e) {
       throw new XmlError(String(e && e.message ? e.message : e), e && e.line || 1, e && e.col || 1);
     }
     if (r && typeof r.name === "string" && r.attrs && Array.isArray(r.children)) return r;
     throw new XmlError("the host's XML parser returned an unknown shape", 1, 1);
   }
-  return parseScript(text);
+  return parseScript(text2);
 }
 var xml = { parse, parseScript, XmlError, MAX_XML_CHARS, MAX_XML_DEPTH };
 
@@ -3302,16 +4186,16 @@ function view(d) {
   for (const c of d.children) if (c.name !== void 0) el.children.push(view(c));
   return el;
 }
-function fnv1a(text) {
+function fnv1a(text2) {
   let h = 2166136261;
   const mix = (b) => {
     h = (h ^ b) >>> 0;
     h = (h * 16777619 & 4294967295) >>> 0 === 0 ? 0 : h + (h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24) >>> 0;
   };
-  for (let i = 0; i < text.length; i++) {
-    let c = text.charCodeAt(i);
-    if (c >= 55296 && c <= 56319 && i + 1 < text.length) {
-      const d = text.charCodeAt(i + 1);
+  for (let i = 0; i < text2.length; i++) {
+    let c = text2.charCodeAt(i);
+    if (c >= 55296 && c <= 56319 && i + 1 < text2.length) {
+      const d = text2.charCodeAt(i + 1);
       if (d >= 56320 && d <= 57343) {
         c = 65536 + (c - 55296 << 10) + (d - 56320);
         i++;
@@ -3472,8 +4356,8 @@ function walkArgs(v) {
   }
   return v;
 }
-function compileArgs(raw2) {
-  const t = trim(raw2);
+function compileArgs(raw3) {
+  const t = trim(raw3);
   if (t === "") return void 0;
   const whole = actionValue(t);
   if (typeof whole !== "string" && (whole.fn !== void 0 || whole.bind && !whole.filters)) return whole;
@@ -3636,16 +4520,16 @@ function node(e, lists) {
   if (id !== "") c.id = id;
   const anchor = attr(e, "anchor");
   if (anchor !== "") c.anchor = anchor;
-  const raw2 = {};
+  const raw3 = {};
   let nraw = 0;
   for (const a of e.attrs) {
     if (a[0] === "id" || a[0] === "anchor" || a[0] === "xmlns") continue;
-    if (!(a[0] in raw2)) nraw++;
-    raw2[a[0]] = a[1];
+    if (!(a[0] in raw3)) nraw++;
+    raw3[a[0]] = a[1];
   }
   if (nraw > 0) {
     const props = {};
-    for (const k of Object.keys(raw2)) props[k] = parseValue(raw2[k]);
+    for (const k of Object.keys(raw3)) props[k] = parseValue(raw3[k]);
     c.props = props;
   }
   const cols = [];
@@ -3672,7 +4556,7 @@ function compileLayoutXML(root, source = "", fnv = "") {
   let tokens = null;
   let palettes = null;
   const lists = newLists();
-  const screens2 = [];
+  const screens3 = [];
   for (const c of root.children) {
     if (c.name === "art") {
       art2 = attr(c, "src");
@@ -3707,24 +4591,24 @@ function compileLayoutXML(root, source = "", fnv = "") {
         if (k) rootNodes.push(k);
       }
       s.root = rootNodes;
-      screens2.push(s);
+      screens3.push(s);
     } else collect(c, lists);
   }
   if (art2 !== "") out.art = art2;
   if (tokens && Object.keys(tokens).length) out.tokens = tokens;
   if (palettes) out.palettes = palettes;
   for (const k of COLLECTED) if (lists[k].length) out[k] = lists[k];
-  out.screens = screens2;
+  out.screens = screens3;
   return out;
 }
-function parseXML(text, opts = {}) {
-  return fromDOM(parse(text), opts.source || "", fnv1a(text));
+function parseXML(text2, opts = {}) {
+  return fromDOM(parse(text2), opts.source || "", fnv1a(text2));
 }
 function fromDOM(dom, source = "", fnv = "") {
   return compileLayoutXML(view(dom), source, fnv);
 }
-function parseXMLChunked(text, budgetMs = 10, opts = {}) {
-  const reader = new XmlScanner(text);
+function parseXMLChunked(text2, budgetMs = 10, opts = {}) {
+  const reader = new XmlScanner(text2);
   let compiled = null;
   const handle = {
     get done() {
@@ -3732,7 +4616,7 @@ function parseXMLChunked(text, budgetMs = 10, opts = {}) {
     },
     step(ms) {
       if (compiled) return true;
-      if (reader.run(ms || budgetMs)) compiled = fromDOM(reader.result(), opts.source || "", fnv1a(text));
+      if (reader.run(ms || budgetMs)) compiled = fromDOM(reader.result(), opts.source || "", fnv1a(text2));
       return compiled !== null;
     },
     result() {
@@ -3753,8 +4637,8 @@ function defPart(e) {
   if (ref !== "") p.ref = ref;
   return p;
 }
-function parseWidgetDefsXML(text, opts = {}) {
-  const root = view(parse(text));
+function parseWidgetDefsXML(text2, opts = {}) {
+  const root = view(parse(text2));
   if (root.name !== "widget-defs") throw new CairnError("BAD_LAYOUT", "root is not <widget-defs>");
   const byId = /* @__PURE__ */ new Map();
   for (const d of root.children) {
@@ -3806,8 +4690,8 @@ function parseWidgetDefsXML(text, opts = {}) {
   const ids = [...byId.keys()].sort();
   return { format: 1, kind: "widget-defs", source: opts.source || "", defs: ids.map((id) => byId.get(id)) };
 }
-function parseCatalogueXML(text, opts = {}) {
-  const root = view(parse(text));
+function parseCatalogueXML(text2, opts = {}) {
+  const root = view(parse(text2));
   if (root.name !== "widgets") throw new CairnError("BAD_LAYOUT", "root is not <widgets>");
   const widgets = [];
   const only = (e) => {
@@ -3844,8 +4728,8 @@ function parseCatalogueXML(text, opts = {}) {
   }
   return { format: 1, kind: "widget-catalogue", source: opts.source || "", widgets };
 }
-function parseGmcpXML(text, opts = {}) {
-  const root = view(parse(text));
+function parseGmcpXML(text2, opts = {}) {
+  const root = view(parse(text2));
   if (root.name !== "gmcp") throw new CairnError("BAD_LAYOUT", "root is not <gmcp>");
   const file = (path) => opts.compiledNames ? path.replace(/\.xml$/, ".json") : path;
   const out = { format: 1, kind: "gmcp" };
@@ -3987,17 +4871,17 @@ function applyFilter(f, v, present) {
   if (f.startsWith("default:")) return !present || v === "" ? f.slice(8) : v;
   return v;
 }
-function filtered(raw2, filters = []) {
-  const present = raw2 !== void 0 && raw2 !== null;
-  let s = present ? valueText(raw2) : "";
+function filtered(raw3, filters = []) {
+  const present = raw3 !== void 0 && raw3 !== null;
+  let s = present ? valueText(raw3) : "";
   for (const f of filters) s = applyFilter(f, s, present);
   return s;
 }
 function render(v, read) {
   const one = (b) => {
-    const raw2 = read(b.bind.pkg, b.bind.path);
-    const present = raw2 !== void 0;
-    let s = present ? valueText(raw2) : "";
+    const raw3 = read(b.bind.pkg, b.bind.path);
+    const present = raw3 !== void 0;
+    let s = present ? valueText(raw3) : "";
     for (const f of b.filters || []) s = applyFilter(f, s, present);
     return s;
   };
@@ -4366,18 +5250,18 @@ var KEPT = names("id layout role");
 var COMPOSITE = names("graph slider joystick lights toggle");
 var CONTAINERS = names("vbox hbox stack grid tabs frame");
 function standIn(n, def, w, props, binds, follows) {
-  const raw2 = n.props || {};
+  const raw3 = n.props || {};
   const defaults = /* @__PURE__ */ new Set();
   for (const p of def?.props || []) {
-    if (p.default !== void 0 && raw2[p.name] === void 0) {
+    if (p.default !== void 0 && raw3[p.name] === void 0) {
       defaults.add(p.name);
       props[p.name] = coerce2(p.name, String(p.default));
     }
   }
-  if ((w === "label" || w === "button") && raw2.text === void 0) {
+  if ((w === "label" || w === "button") && raw3.text === void 0) {
     let from2;
-    if (raw2.value !== void 0) from2 = "value";
-    else if (raw2.label !== void 0) from2 = "label";
+    if (raw3.value !== void 0) from2 = "value";
+    else if (raw3.label !== void 0) from2 = "label";
     else if (!defaults.has("text")) from2 = defaults.has("value") ? "value" : defaults.has("label") ? "label" : void 0;
     if (from2) {
       if (props[from2] !== void 0) props.text = props[from2];
@@ -4537,17 +5421,17 @@ var Layout = class _Layout {
     if (isTemplate(v)) return render(v, (pkg, path) => lookup(this._doc(pkg), path));
     if (v.bind) return lookup(this._doc(v.bind.pkg), v.bind.path);
     if (v.fn !== void 0) {
-      const fn = this._opts.fns?.[v.fn];
-      if (!fn) return void 0;
-      return fn(this.snapshot(), ctx.event !== void 0 ? ctx.event : ctx);
+      const fn2 = this._opts.fns?.[v.fn];
+      if (!fn2) return void 0;
+      return fn2(this.snapshot(), ctx.event !== void 0 ? ctx.event : ctx);
     }
     if (v.token !== void 0) return this._palette?.token(v.token);
     if (v.event !== void 0) return lookup(ctx.event, v.event);
-    let raw2;
-    if (v.prop !== void 0) raw2 = lookup(ctx.prop, v.prop);
-    else if (v.row !== void 0) raw2 = v.row === "$key" ? ctx.key : lookup(ctx.row, v.row);
-    if (v.filters && (v.prop !== void 0 || v.row !== void 0)) return filtered(raw2, v.filters);
-    return raw2;
+    let raw3;
+    if (v.prop !== void 0) raw3 = lookup(ctx.prop, v.prop);
+    else if (v.row !== void 0) raw3 = v.row === "$key" ? ctx.key : lookup(ctx.row, v.row);
+    if (v.filters && (v.prop !== void 0 || v.row !== void 0)) return filtered(raw3, v.filters);
+    return raw3;
   }
   _resolveArgs(args, event) {
     if (isBound(args) && (args.fn !== void 0 || args.bind || args.tpl || args.event !== void 0 || args.token !== void 0)) return this.resolve(args, { event });
@@ -4575,10 +5459,10 @@ var Layout = class _Layout {
     const layout2 = {};
     let binds = [];
     let follows = [];
-    const raw2 = n.props || {};
+    const raw3 = n.props || {};
     let fallback = [];
-    for (const k of Object.keys(raw2)) {
-      const v = raw2[k];
+    for (const k of Object.keys(raw3)) {
+      const v = raw3[k];
       if (k === "fallback") {
         if (typeof v === "string") fallback = v.split(/\s+/).filter(Boolean);
         continue;
@@ -4610,19 +5494,19 @@ var Layout = class _Layout {
           props[k] = val2;
       }
     }
-    if (typeof raw2["show-if"] === "string") {
+    if (typeof raw3["show-if"] === "string") {
       const idx = binds.findIndex(([k]) => k === "visible");
       if (idx >= 0) binds.splice(idx, 1);
-      if (!truthy(raw2["show-if"])) props.visible = false;
+      if (!truthy(raw3["show-if"])) props.visible = false;
     }
-    if (isBound(raw2["show-if"])) {
-      const v = raw2["show-if"];
+    if (isBound(raw3["show-if"])) {
+      const v = raw3["show-if"];
       if (v.bind || v.tpl || v.fn !== void 0) binds.push(["visible", v]);
     }
     let shows;
     if (abi.strictProps) {
-      if (isBound(raw2["show-if"])) {
-        shows = raw2["show-if"];
+      if (isBound(raw3["show-if"])) {
+        shows = raw3["show-if"];
         binds = binds.filter(([k]) => k !== "show-if" && k !== "visible");
       }
       for (const list of [binds, follows]) for (const b of list) if (b[0] === "style") b[0] = "role";
@@ -4672,8 +5556,8 @@ var Layout = class _Layout {
         reportDegraded("widget", n.w, "unsupported_widget");
         const lp = { id: own };
         for (const p of def?.props || []) if ((p.name === "text" || p.name === "label") && p.default !== void 0) lp.text ?? (lp.text = p.default);
-        if (typeof raw2.label === "string") lp.text = raw2.label;
-        else if (typeof raw2.text === "string") lp.text = raw2.text;
+        if (typeof raw3.label === "string") lp.text = raw3.label;
+        else if (typeof raw3.text === "string") lp.text = raw3.text;
         [binds, follows] = standIn(n, void 0, "label", lp, binds, follows);
         lp.text ?? (lp.text = n.w);
         el = MAKERS.label(lp, []);
@@ -4757,9 +5641,9 @@ var Layout = class _Layout {
    * degrades: the value is computed in script on every refresh, like a `{fn}`, and reported once.
    */
   _bindTemplate(el, id, prop, v) {
-    const native = nativeExpr(v, abi.expr ? abi.expr.functions : BASE_FUNCTIONS, (pkg, path) => this._source(pkg, path));
-    if (native) {
-      el.bind(prop, new Computed(native.expr, native.vars));
+    const native2 = nativeExpr(v, abi.expr ? abi.expr.functions : BASE_FUNCTIONS, (pkg, path) => this._source(pkg, path));
+    if (native2) {
+      el.bind(prop, new Computed(native2.expr, native2.vars));
       return;
     }
     const mapped = (v.tpl || [v]).some((p) => typeof p === "object" && (p.filters || []).some((f) => f.startsWith("map:")));
@@ -4948,11 +5832,11 @@ var Layout = class _Layout {
       }
     }
     for (const name of this._fnNodes) {
-      const fn = this._opts.fns?.[name];
-      if (!fn) continue;
+      const fn2 = this._opts.fns?.[name];
+      if (!fn2) continue;
       let v;
       try {
-        v = fn(snap);
+        v = fn2(snap);
       } catch (e) {
         abi.log("error", `cairn.layout: ${name}: ${String(e)}`);
         continue;
@@ -4964,11 +5848,11 @@ var Layout = class _Layout {
       }
     }
     for (const [name, tv] of this._tplNodes) {
-      let text = render(tv, (pkg, path) => lookup(this._doc(pkg), path));
-      if (text.startsWith("@color.") && this._palette) text = String(this._palette.token(text.slice(1)) ?? text);
-      if (this._fnLast.get(name) !== text) {
-        this._fnLast.set(name, text);
-        data.set(fnPath(this.id, name), text);
+      let text2 = render(tv, (pkg, path) => lookup(this._doc(pkg), path));
+      if (text2.startsWith("@color.") && this._palette) text2 = String(this._palette.token(text2.slice(1)) ?? text2);
+      if (this._fnLast.get(name) !== text2) {
+        this._fnLast.set(name, text2);
+        data.set(fnPath(this.id, name), text2);
       }
     }
     for (const sh of this._shows) {
@@ -5164,9 +6048,9 @@ var Layout = class _Layout {
    * A layout whose screen says `textport="none"` that is not in a slot is mounted all the same and
    * `TEXTPORT_NONE` is reported: a screen is never refused, and the client supplies the player's text pane.
    */
-  mount(target) {
-    if (this._spec.screens[0]?.textport === "none" && !this._opts._inSlot && !(target instanceof Slot)) note("TEXTPORT_NONE", this.id);
-    target.add(this.root);
+  mount(target2) {
+    if (this._spec.screens[0]?.textport === "none" && !this._opts._inSlot && !(target2 instanceof Slot)) note("TEXTPORT_NONE", this.id);
+    target2.add(this.root);
     this._mounted = true;
     flush();
     this._runAnimations();
@@ -5203,8 +6087,8 @@ var DefInstance = class {
   _props() {
     const out = {};
     for (const p of this.def.props || []) out[p.name] = p.default;
-    const raw2 = this.node.props || {};
-    for (const k of Object.keys(raw2)) out[k] = this.layout.resolve(raw2[k]);
+    const raw3 = this.node.props || {};
+    for (const k of Object.keys(raw3)) out[k] = this.layout.resolve(raw3[k]);
     return out;
   }
   _attrs(m, ctx) {
@@ -5272,8 +6156,8 @@ var DefInstance = class {
 function holds(value, whenIn) {
   if (whenIn && whenIn.length) {
     if (value === void 0 || value === null) return false;
-    const text = valueText(value).toLowerCase();
-    return whenIn.some((w) => w.toLowerCase() === text);
+    const text2 = valueText(value).toLowerCase();
+    return whenIn.some((w) => w.toLowerCase() === text2);
   }
   if (value === true || value === "true") return true;
   const n = typeof value === "number" || typeof value === "string" && value.trim() !== "" ? Number(value) : 0;
@@ -5325,12 +6209,12 @@ function loadSource(src, opts = {}) {
   if (xml2 === void 0 && compiled === void 0) throw new CairnError("BAD_LAYOUT", "loadSource needs xml, compiled, or both");
   let spec2;
   let how;
-  const native = abi.layout && typeof abi.layout.parse === "function" ? abi.layout : null;
+  const native2 = abi.layout && typeof abi.layout.parse === "function" ? abi.layout : null;
   if (compiled !== void 0) {
     spec2 = compiled;
     how = "compiled";
-  } else if (native) {
-    const r = native.parse(xml2);
+  } else if (native2) {
+    const r = native2.parse(xml2);
     spec2 = typeof r === "string" ? JSON.parse(r) : r;
     how = "native";
   } else {
@@ -5340,6 +6224,42 @@ function loadSource(src, opts = {}) {
   const l = new Layout(spec2, opts);
   l.source = how;
   return l;
+}
+function viewBoxOf(svg3) {
+  const head = /<svg[^>]*>/.exec(svg3)?.[0] ?? "";
+  const box = /viewBox\s*=\s*["']([^"']+)/.exec(head)?.[1];
+  if (box) {
+    const v = (box.match(/[-\d.eE]+/g) ?? []).map(Number);
+    if (v.length === 4 && v[2] > 0 && v[3] > 0) return v;
+  }
+  const w = Number(/\swidth\s*=\s*["'](\d+)/.exec(head)?.[1]);
+  const h = Number(/\sheight\s*=\s*["'](\d+)/.exec(head)?.[1]);
+  return [0, 0, w || 100, h || 100];
+}
+var SvgElement = class extends Element {
+  /** Shows other SVG text in place of the old. @param svg A whole SVG document. @returns This element. */
+  update(svg3) {
+    svg3 = String(svg3);
+    if (this.widget !== "canvas") return this;
+    const box = viewBoxOf(svg3);
+    batch(() => {
+      this._set("viewBox", box);
+      this._set("layers", [{ key: "svg", svg: svg3, x: box[0], y: box[1], w: box[2], h: box[3] }]);
+    });
+    return this;
+  }
+};
+function svg(props) {
+  const p = typeof props === "string" ? { svg: props } : { ...props ?? {} };
+  const { svg: source, ...rest } = p;
+  if (!abi.canvas) {
+    reportDegraded("widget", "svg", "unsupported_widget");
+    rest.text = rest.alt ?? "[picture]";
+    return new SvgElement("label", "label", rest);
+  }
+  const el = new SvgElement("svg", "canvas", rest);
+  if (source) el.update(source);
+  return el;
 }
 function defineWidgets(src) {
   let doc = src;
@@ -5374,6 +6294,8 @@ var layout = {
   Layout,
   ArtElement,
   Slot,
+  svg,
+  SvgElement,
   PART_ATTRS,
   rowList,
   lookup,
@@ -5389,7 +6311,7 @@ var handles = /* @__PURE__ */ new Set();
 function badModel(why) {
   throw new CairnError("BAD_MODEL", why);
 }
-function need(name) {
+function need2(name) {
   if (!host2.mud3d) throw new CairnUnsupported(name, "mud3d");
 }
 function resolve(source) {
@@ -5443,7 +6365,7 @@ var CHANGES = ["heading", "elevation", "size", "palette", "damage", "lod", "step
 var near = (v) => Math.max(-1e3, Math.min(1e3, finite(v, 0)));
 var View = class extends Element {
   constructor(spec2, stage2 = null) {
-    need("mud3d.view");
+    need2("mud3d.view");
     const entry = resolve(spec2.model);
     const rest = {};
     for (const k of Object.keys(spec2)) if (!OWN.includes(k)) rest[k] = spec2[k];
@@ -5587,7 +6509,7 @@ var Stage = class extends Container {
     const { width: w, height: h, pixels, backdrop, ...rest } = spec2;
     const width = Math.max(1, finite(w, 1e3));
     const height = Math.max(1, finite(h, 750));
-    need("mud3d.stage");
+    need2("mud3d.stage");
     super("mud3dstage", "canvas", rest);
     /** @internal */
     __publicField(this, "_box");
@@ -5724,8 +6646,8 @@ var Model = class {
     };
   }
   /** Calls `fn` with `info()`. The host reads models itself, so it is at once. */
-  ready(fn) {
-    fn(this.info());
+  ready(fn2) {
+    fn2(this.info());
     return this;
   }
   /** Lets go. Safe to call twice. */
@@ -5747,7 +6669,7 @@ function stage(spec2 = {}) {
   return new Stage(spec2);
 }
 function model(source) {
-  need("mud3d.model");
+  need2("mud3d.model");
   const handle = new Model(acquire(resolve(source)));
   handles.add(handle);
   return handle;
@@ -5768,7 +6690,7 @@ var Preload = class {
   }
 };
 function preload(sources, opts = {}) {
-  need("mud3d.preload");
+  need2("mud3d.preload");
   const group = new Preload();
   for (const source of Array.isArray(sources) ? sources : [sources]) {
     try {
@@ -5799,6 +6721,7 @@ var mud3d = { available, view: view2, stage, model, preload, limit, configure, s
 
 // src/index.ts
 var features = {};
+var svg2 = layout.svg;
 var api = {
   version,
   abi: abiVersion,
@@ -5817,6 +6740,7 @@ var api = {
   CairnUnsupported,
   features,
   layout,
+  svg: svg2,
   mudart,
   mud3d,
   xml,
@@ -5850,7 +6774,36 @@ var api = {
   themes,
   workspace,
   from,
+  batch,
   flush,
+  log,
+  timer,
+  Scope,
+  arrangement,
+  bar,
+  client,
+  command,
+  dialog,
+  events,
+  exec,
+  fs,
+  game,
+  gmcp,
+  line,
+  menu,
+  msdp,
+  native,
+  overlay,
+  perm,
+  raw: raw2,
+  scope,
+  screens: screens2,
+  session,
+  sessions,
+  store,
+  target,
+  triggers,
+  worlds,
   Element,
   Container,
   Window,
@@ -5891,6 +6844,7 @@ export {
   Menubar,
   Radar,
   Scene,
+  Scope,
   Screen,
   Slider,
   Split,
@@ -5909,25 +6863,54 @@ export {
   Workspace,
   abiVersion,
   anim,
+  arrangement,
+  bar,
+  batch,
+  client,
+  command,
   computed,
   data,
+  dialog,
   ease,
   effect,
+  events,
+  exec,
   features,
   flush,
   from,
+  fs,
+  game,
+  gmcp,
   layout,
+  line,
+  log,
+  menu,
+  msdp,
   mud3d,
   mudart,
+  native,
+  overlay,
   parallel,
+  perm,
+  raw2 as raw,
   reducedMotion,
   requiresEngine,
+  scope,
+  screens2 as screens,
   sequence,
+  session,
+  sessions,
+  store,
+  svg2 as svg,
+  target,
   themes,
+  timer,
+  triggers,
   tween,
   verb,
   version,
   wm,
   workspace,
+  worlds,
   xml
 };

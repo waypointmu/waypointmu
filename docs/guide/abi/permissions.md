@@ -67,11 +67,12 @@ Wording is the sentence the prompt shows, followed by the string in brackets (`p
 | `packages:manage` | client | package manager API | install, turn on and turn off packages |
 | `tf:eval` | client | run TF from a script (implies process) | run TF commands, and through them programs on this computer |
 | `worlds:session` | client, official only | address a world by name (`wpmu.sessions.*`) | send commands to any of your worlds and read the game's replies, naming the world |
+| `state:read`, `state:read:<path>` | client, official only | read the app-state tree (`wpmu.state.get/list/changed/providers`): the blank form every path, a target the paths below it (`state:read:worlds`, `state:read:worlds/trek/widgets`), as `ui:slot:<slot>` names a slot; answers are plain data with values named like a secret (token, password, key, ...) hidden. The player's own console and the remote-control inspector realms hold it; a world package or a game never can | read the state of this client: your worlds, windows, widgets, packages, settings and variables (secrets removed) |
 | `ui:worlds` | client, official only | list worlds, world fields (`wpmu.worlds`), world events, name a world in `wpmu.ui.layout` and `wpmu.world.gplus` | list your worlds, add its own fields to them, and rearrange their windows |
 | `session:reconnect` | client, official only | close and reconnect a named world with credentials | disconnect a world and log in to it again as an account it names |
 | `dialog:files` | client, official only | native open/save panels (`wpmu.dialog`) | show open and save panels and read and write the files you pick in them |
 
-`OfficialOnly` (`worlds:session`, `ui:worlds`, `session:reconnect`, `dialog:files`) are denied to anything but the client's own signed extensions, whatever the manifest says and whatever the user answers.
+`OfficialOnly` (`worlds:session`, `ui:worlds`, `session:reconnect`, `dialog:files`, `state:read`) are denied to anything but the client's own signed extensions, whatever the manifest says and whatever the user answers.
 
 ## Manifest permissions (gmcpkg)
 

@@ -73,6 +73,7 @@ func (e *Engine) worldNames() []string {
 }
 
 func (e *Engine) registerState(r *statetree.Registry) {
+	e.registerDevtoolsState(r)
 	r.Register("worlds", "every session: direct, or held by a relay, with its state and addresses", func(*statetree.Call) (any, error) {
 		return onLoop(e, func() map[string]any {
 			out := map[string]any{}
@@ -250,7 +251,30 @@ func ownerKind(o string) string {
 	return "other"
 }
 
+// SetStateLines gives the client a say over the lines of a world the engine does not hold (a relay's
+// world keeps its lines in the relay link): f returns the lines it has, or false.
+func (e *Engine) SetStateLines(f func(world string, before uint64, limit int) ([]gui.Line, bool)) {
+	stateMu.Lock()
+	stateLineHooks[e] = f
+	stateMu.Unlock()
+}
+
+var stateLineHooks = map[*Engine]func(world string, before uint64, limit int) ([]gui.Line, bool){}
+
 func (e *Engine) stateLines(w, port string, c *statetree.Call) any {
+	stateMu.Lock()
+	hook := stateLineHooks[e]
+	stateMu.Unlock()
+	if hook != nil && port == "main" && e.sessions[w] == nil {
+		before := uint64(max(c.Int("before", 0), 0))
+		if ls, ok := hook(w, before, 20000); ok {
+			r := &ring{cap: len(ls) + 1, lines: ls}
+			if n := len(ls); n > 0 {
+				r.seq = ls[n-1].Seq
+			}
+			return stateLinesOf(r, w, c)
+		}
+	}
 	if port != "main" {
 		return map[string]any{"error": "no text area " + port + " (main is the world's own)"}
 	}

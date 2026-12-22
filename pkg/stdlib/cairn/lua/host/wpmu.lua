@@ -124,9 +124,11 @@ local abi = {
     return host.log[level](text)
   end,
   -- install(api): publish the library's public API on the host global (wpmu.ui).
+  -- wpmu.ui already has bar, menu, arrangement and target of its own (the engine's calls that cairn.bar, cairn.menu,
+  -- cairn.arrangement and cairn.target wrap): those are not replaced, or the wrapper would call itself.
   install = function(api)
     for k, v in pairs(api) do
-      host.ui[k] = v
+      if k ~= "bar" and k ~= "menu" and k ~= "arrangement" and k ~= "target" then host.ui[k] = v end
     end
   end,
 }
@@ -326,5 +328,104 @@ if type(raw.read) == "function" then
     return raw.workspace.call(tree, operation, ...)
   end
 end
+
+-- ---------------------------------------------------------------------------------------------
+-- The service groups of docs/services.md beyond the ones above. Each is set only when the host has its functions, so
+-- the library reports the rest as missing abilities and a call raises UNSUPPORTED. Every entry forwards its arguments
+-- unchanged: a package that called wpmu.<group>.<name> sees the same result through cairn.<group>.<name>. The calls
+-- that take time have a waiting form (no callback) and a callback form in the host; cairn passes the callback on.
+local function isTable(v) return type(v) == "table" or type(v) == "userdata" end
+local function has(o, name) return isTable(o) and type(o[name]) == "function" end
+-- pass(o, names): a table forwarding each named function of `o`, or nil if `o` lacks one of them.
+local function pass(o, names)
+  if not isTable(o) then return nil end
+  local out = {}
+  for _, n in ipairs(names) do
+    if not has(o, n) then return nil end
+    out[n] = function(...) return o[n](...) end
+  end
+  return out
+end
+-- optional(o, names): the same for the names `o` has, nil when it has none.
+local function optional(o, names)
+  local out, any = {}, false
+  for _, n in ipairs(names) do
+    if has(o, n) then
+      out[n] = function(...) return o[n](...) end
+      any = true
+    end
+  end
+  return any and out or nil
+end
+local function merge(a, b)
+  if not a then return b end
+  for k, v in pairs(b or {}) do a[k] = v end
+  return a
+end
+
+-- fs: the package's own files folder. The host's calls raise or give nil for a missing file; read gives nil.
+if isTable(host.fs) and has(host.fs, "read") and has(host.fs, "write") then
+  abi.fs = merge({
+    read = function(path)
+      local ok, v = pcall(host.fs.read, path)
+      if ok then return v end
+      return nil
+    end,
+    write = function(path, data) return host.fs.write(path, data) end,
+  }, optional(host.fs, { "remove", "list", "dataDir" }))
+end
+-- store: the package's key/value store.
+if isTable(host.store) and isTable(host.store.kv) then
+  abi.store = merge(pass(host.store.kv, { "get", "set" }), optional(host.store.kv, { "delete", "keys" }))
+end
+-- triggers (wpmu.trigger.add{...}), and the current line (wpmu.line.current():text() and :gag()).
+if isTable(host.trigger) and has(host.trigger, "add") then
+  abi.triggers = {
+    add = function(spec) return host.trigger.add(spec) end,
+    remove = function(handle)
+      if has(host.trigger, "remove") then return host.trigger.remove(handle) end
+      return host.cancel(handle)
+    end,
+    enable = has(host.trigger, "enable") and function(handle, on) return host.trigger.enable(handle, on) end or nil,
+  }
+end
+if isTable(host.line) and has(host.line, "current") then
+  abi.line = {
+    text = function() return host.line.current():text() end,
+    gag = function() return host.line.current():gag() end,
+  }
+end
+abi.session = optional(host.session, { "gameType", "setGameType", "character", "charset", "charsets", "latency", "capture", "feed", "disconnect" })
+abi.sessions = optional(host.sessions, { "get", "reconnect", "capture", "send" })
+if isTable(host.gmcp) then
+  abi.gmcp.on = has(host.gmcp, "on") and function(name, fn) return host.gmcp.on(name, fn) end or nil
+  abi.gmcp.off = has(host.gmcp, "off") and function(handle) return host.gmcp.off(handle) end or nil
+  abi.gmcp.get = has(host.gmcp, "get") and function(path) return host.gmcp.get(path) end or nil
+  abi.gmcp.tree = has(host.gmcp, "tree") and function() return host.gmcp.tree() end or nil
+  abi.gmcp.replayed = has(host.gmcp, "replayed") and function(name) return host.gmcp.replayed(name) end or nil
+  abi.gmcp.supports = isTable(host.gmcp.supports) and optional(host.gmcp.supports, { "add", "remove" }) or nil
+end
+abi.msdp = optional(host.msdp, { "on", "off", "get", "send" })
+abi.events = optional(host.events, { "on", "off" })
+abi.perm = optional(host.perm, { "has", "request" })
+if isTable(host.worlds) then
+  abi.worlds = merge(optional(host.worlds, { "list", "get", "getField", "setField" }) or {}, {
+    fields = optional(host.worlds.fields, { "register", "unregister" }),
+  })
+end
+abi.world = optional(host.world, { "gplus", "control" })
+abi.screens = optional(host.screen, { "available", "register", "show", "post", "unregister", "open", "message" })
+if isTable(host.ui) then
+  abi.bar = optional(host.ui.bar, { "set", "remove", "list" })
+  if isTable(host.ui.menu) then abi.menu = { section = optional(host.ui.menu.section, { "set" }) } end
+  abi.arrangement = optional(host.ui.arrangement, { "get", "set", "legacy", "capabilities" })
+  if type(host.ui.target) == "function" then abi.target = function(...) return host.ui.target(...) end end
+end
+abi.exec = optional(host.exec, { "run", "allowed", "allow", "remove" })
+abi.dialog = optional(host.dialog, { "available", "readFile", "open", "save" })
+-- rawUi: the engine's raw window-manager and map-view primitives (wpmu.ui._raw), for a package that draws with them
+-- directly. They are the engine's and may change; cairn.raw() hands them over so that a package names this one place.
+abi.rawUi = raw
+
 
 return abi

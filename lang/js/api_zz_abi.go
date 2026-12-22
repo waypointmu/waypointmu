@@ -11,18 +11,21 @@ package js
 // The file name sorts after api.go, whose init creates syncFns, asyncFns and fastFns.
 
 import (
-	"github.com/waypointmu/waypointmu/pkg/itemtree"
-	"github.com/waypointmu/waypointmu/store"
-	"github.com/waypointmu/waypointmu/vfs"
 	"strings"
 	"time"
 
+	"github.com/waypointmu/waypointmu/pkg/itemtree"
+	"github.com/waypointmu/waypointmu/store"
+	"github.com/waypointmu/waypointmu/vfs"
+
 	"encoding/json"
 	"fmt"
+
 	"github.com/waypointmu/waypointmu/ui"
 	"github.com/waypointmu/waypointmu/ui/wm"
 
 	"github.com/waypointmu/waypointmu/abi"
+	"github.com/waypointmu/waypointmu/fetch"
 	"github.com/waypointmu/waypointmu/perm"
 )
 
@@ -96,11 +99,18 @@ func (c jsCtx) Hold(cancel func()) int {
 	c.r.subs[c.r.nextSub] = cancel
 	return c.r.nextSub
 }
-func (c jsCtx) Release(h int)          { c.r.unsubscribe(h) }
-func (c jsCtx) Active() bool           { return !c.r.closed && !c.r.off }
-func (c jsCtx) Live() bool             { return true }
-func (c jsCtx) Language() string       { return "js" }
-func (c jsCtx) Log(level, text string) { c.r.rt.rs.logf(level, c.r.id, "%s", text) }
+func (c jsCtx) Release(h int) bool {
+	_, ok := c.r.subs[h]
+	c.r.unsubscribe(h)
+	return ok
+}
+func (c jsCtx) Post(fn func())                         { o := c.r.rt.rs.o; o.Loop.Post(o.Src, fn) }
+func (c jsCtx) Active() bool                           { return !c.r.closed && !c.r.off }
+func (c jsCtx) Live() bool                             { return true }
+func (c jsCtx) Language() string                       { return "js" }
+func (c jsCtx) Log(level, text string)                 { c.r.rt.rs.logf(level, c.r.id, "%s", text) }
+func (c jsCtx) PlayerScript() bool                     { return c.r.owner.Kind == perm.User }
+func (c jsCtx) Sleep(d time.Duration, fn func()) error { return c.r.sleep(d, fn) }
 func (c jsCtx) ExecAllowed(path string) bool {
 	l, err := c.r.execGate()
 	return err == nil && l.Allowed(path)
@@ -132,6 +142,49 @@ func (c jsCtx) Hosts() abi.Hosts {
 		h.Session = o.Sessions
 	}
 	h.Input, h.Settings = c.r.rt.rs.o.Input, c.r.rt.rs.o.Settings
+	r := c.r
+	h.HTTP = func(req fetch.Request, done func(fetch.Response, error)) {
+		p := r.owner
+		if p.World == "" {
+			p.World = r.rt.world
+		}
+		r.rt.rs.gate().Do(p, req, "", nil, done)
+	}
+	if o.Fetch != nil {
+		h.Fetch = func(url string, fo fetch.Options, done func(fetch.Result, error)) {
+			o.Fetch(r.owner).Async(o.Loop, o.Src, url, fo, done)
+		}
+	}
+	if o.Media != nil {
+		h.Media = o.Media
+	}
+	h.Capture = r.captureCheck()
+	if o.PkgSettings != nil {
+		h.PkgSettings = func() (abi.PkgSettings, error) { return r.pkgSettings() }
+	}
+	h.TF = o.TF
+	h.PermRequest = func(capability, why string, answer func(bool)) {
+		if path, ok := strings.CutPrefix(capability, "exec:"); ok {
+			// exec:<absolute path> is the player's list of programs (api_exec.go)
+			pj, _ := json.Marshal(path)
+			wj, _ := json.Marshal(why)
+			r.execAllow(args{pj, wj}, func(v any, err error) {
+				ok, _ := v.(bool)
+				answer(ok && err == nil) // a refusal is an answer, as for every other capability
+			})
+			return
+		}
+		pm := o.Perm
+		if pm == nil {
+			answer(true)
+			return
+		}
+		p := r.owner
+		if p.World == "" {
+			p.World = r.rt.world
+		}
+		pm.Request(p, perm.Capability(capability), why, answer)
+	}
 	return h
 }
 
@@ -227,8 +280,12 @@ func (jsBinder) Bind(e *abi.Entry) error {
 		return abi.ErrNoAdapter
 	}
 	kind := Sync
-	if e.Kind == abi.Async {
+	switch e.Kind {
+	case abi.Async:
 		kind = Async
+	case abi.Stub:
+		API = append(API, APIEntry{e.Path, Stub, e.ParamNames()})
+		return nil
 	}
 	API = append(API, APIEntry{e.Path, kind, e.ParamNames()})
 	if kind == Async {

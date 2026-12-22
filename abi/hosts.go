@@ -52,6 +52,16 @@ type Hosts struct {
 	GPlus, Control func(world string) any
 	// Worlds lists the player's worlds (wpmu.worlds); nil: not available.
 	Worlds func() []WorldRef
+	// PkgSettings are the calling package's own settings (an error says why not: no package, no library); nil: not available.
+	PkgSettings func() (PkgSettings, error)
+	// HTTP runs a request for the caller (the engine checks the owner's net permission in its gate); Fetch is the client's cached fetch (nil: plain GET through HTTP).
+	HTTP  HTTPFunc
+	Fetch FetchFunc
+	// Media plays sounds; Capture does quiet reads on the world's session; PermRequest asks the player for a capability; TF runs a line of TinyFugue. nil: not available.
+	Media       MediaHost
+	Capture     CaptureFunc
+	PermRequest func(capability, why string, answer func(bool))
+	TF          func(world, code string) error
 	// Display are the head's capabilities for the caller's world; nil: none known.
 	Display func(world string) display.Caps
 }

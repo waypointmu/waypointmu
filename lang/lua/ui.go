@@ -5,7 +5,6 @@ import (
 	"slices"
 
 	glua "github.com/waypointmu/gopher-lua"
-	"github.com/waypointmu/waypointmu/ui/img"
 )
 
 // wpmu.ui: windows and panels a script opens on demand. The runtime only keeps them as data (the variable
@@ -72,23 +71,6 @@ func (r *Runtime) uiTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 	t.RawSetString("bar", bar)
 	t.RawSetString("el", r.elTable(L, so))    // uiel.go: the native window model
 	t.RawSetString("_raw", r.rawTable(L, so)) // uiraw.go: the primitives under cairn
-	// wpmu.ui.imageInfo(data): an image's bytes described (ui/img): {format, width, height,
-	// frames}, or nil and a message for bytes that are no image
-	t.RawSetString("imageInfo", L.NewFunction(func(L *glua.LState) int {
-		i, err := img.Read([]byte(L.CheckString(1)))
-		if err != nil {
-			L.Push(glua.LNil)
-			L.Push(glua.LString(err.Error()))
-			return 2
-		}
-		out := L.NewTable()
-		out.RawSetString("format", glua.LString(i.Format))
-		out.RawSetString("width", glua.LNumber(i.Width))
-		out.RawSetString("height", glua.LNumber(i.Height))
-		out.RawSetString("frames", glua.LNumber(i.Frames))
-		L.Push(out)
-		return 1
-	}))
 	put := func(kind string, defaults map[string]any) glua.LGFunction {
 		return func(L *glua.LState) int {
 			v, err := fromLua(L.CheckTable(1))

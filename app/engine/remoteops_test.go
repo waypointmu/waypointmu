@@ -3,9 +3,12 @@
 package engine
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/waypointmu/waypointmu/devtools"
+	"github.com/waypointmu/waypointmu/front/gui"
 	"github.com/waypointmu/waypointmu/statetree"
 	"github.com/waypointmu/waypointmu/swp/proto"
 )
@@ -230,5 +233,140 @@ func TestRemoteSetVarChangesTFAndSettingsAndTheTree(t *testing.T) {
 	}
 	if all, _ = e.State().Get("vars/tf"); all.Value.(map[string]any)["my_password"] != "[redacted]" {
 		t.Fatal("listed")
+	}
+}
+
+// The Developer Tools data is in the tree from the one hub the panels read: the relay world's
+// stream with its via, paged by seq, passwords removed.
+func TestStateTreeHasTheDevtoolsData(t *testing.T) {
+	e, _ := newEngine(t)
+	e.dt.SetRecording(true)
+	r := attachWorld(t, e, "circlemud")
+	_ = e.Do(func() {
+		r.Data(attKeyT, proto.GmcpMsg{T: "gmcp", Session: attKeyT, Package: "Room.Info", Data: []byte(`{"num":1,"apiToken":"zzz"}`)}, true)
+		e.dt.Log(devtools.LogEntry{Level: "error", Source: "js", Owner: "waypointmu/map", Text: "map failed: connect bob hunter22", Session: attTab})
+		e.dt.Log(devtools.LogEntry{Level: "warn", Source: "lua", Owner: "waypointmu/chat", Text: "chat warns", Session: attTab})
+	})
+	reg := e.State()
+	net, err := reg.Get("devtools/network?world=" + attTab)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fr := net.Value.(map[string]any)["frames"].([]any)
+	var gm map[string]any
+	for _, f := range fr {
+		if m := f.(map[string]any); m["name"] == "Room.Info" {
+			gm = m
+		}
+	}
+	if gm == nil || gm["via"] != "home" || gm["dir"] != "in" {
+		t.Fatalf("%v", fr)
+	}
+	if v := gm["value"].(map[string]any); v["apiToken"] != "[redacted]" || v["num"] != float64(1) {
+		t.Fatalf("%v", v)
+	}
+	// paging: nothing newer than the last seq
+	next := int(net.Value.(map[string]any)["nextSince"].(float64))
+	again, _ := reg.Get("devtools/network?world=" + attTab + "&since=" + strconv.Itoa(next))
+	if len(again.Value.(map[string]any)["frames"].([]any)) != 0 {
+		t.Fatalf("%v", again.Value)
+	}
+	con, _ := reg.Get("devtools/console?package=map")
+	ents := con.Value.(map[string]any)["entries"].([]any)
+	if len(ents) != 1 || strings.Contains(ents[0].(map[string]any)["text"].(string), "hunter22") {
+		t.Fatalf("%v", ents)
+	}
+	if con, _ = reg.Get("devtools/console?level=warn&source=lua"); len(con.Value.(map[string]any)["entries"].([]any)) != 1 {
+		t.Fatalf("%v", con.Value)
+	}
+	for _, p := range []string{"devtools/events", "devtools/sessions", "devtools/performance", "devtools/storage", "devtools/sources"} {
+		if _, err := reg.Get(p); err != nil {
+			t.Errorf("%s: %v", p, err)
+		}
+	}
+	if perf, _ := reg.Get("devtools/performance"); perf.Value.(map[string]any)["goroutines"] == nil {
+		t.Errorf("%v", perf.Value)
+	}
+}
+
+func TestStateTreeHasRunningScriptData(t *testing.T) {
+	e, _ := newEngine(t)
+	if r := e.RemoteEval("tf", "", `/def -t"hello*" -p7 greet = /echo hi`); r.Error != nil {
+		t.Fatal(r.Error)
+	}
+	v, err := e.State().Get("worlds/anyworld/scripts/tf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var found map[string]any
+	for _, m := range v.Value.([]any) {
+		if m.(map[string]any)["name"] == "greet" {
+			found = m.(map[string]any)
+		}
+	}
+	if found == nil || found["trigger"] != "hello*" || found["priority"] != float64(7) || len(found["ran"].([]any)) != 4 {
+		t.Fatalf("%v", v.Value)
+	}
+	if _, err := e.State().Get("worlds/anyworld/scripts/items"); err != nil {
+		t.Fatal(err)
+	}
+	lim, err := e.State().Get("worlds/anyworld/scripts/limits")
+	if err != nil || lim.Value.(map[string]any)["limits"] == nil {
+		t.Fatalf("%v %v", lim, err)
+	}
+}
+
+// The console realm keeps what a call made until it is reset.
+func TestRealmKeepsGlobalsUntilReset(t *testing.T) {
+	for _, lang := range []string{"lua", "js"} {
+		e, _ := newEngine(t)
+		set, get := "kept_value = 7", "kept_value"
+		if lang == "js" {
+			set, get = "globalThis.kept_value = 7", "typeof globalThis.kept_value === 'number' ? globalThis.kept_value : 'gone'"
+		}
+		if r := e.RemoteEval(lang, "", set); r.Error != nil {
+			t.Fatalf("%s: %v", lang, r.Error)
+		}
+		if r := e.RemoteEval(lang, "", get); r.Error != nil || len(r.Values) != 1 || r.Values[0].Text != "7" {
+			t.Fatalf("%s kept: %+v %v", lang, r.Values, r.Error)
+		}
+		if err := e.RemoteResetRealm(lang, ""); err != nil {
+			t.Fatal(err)
+		}
+		r := e.RemoteEval(lang, "", get)
+		if r.Error == nil && len(r.Values) == 1 && r.Values[0].Text == "7" {
+			t.Errorf("%s: the global survived the reset", lang)
+		}
+	}
+}
+
+// A relay world's lines are kept by the client's link: the tree asks the client for them.
+func TestStateTextportLinesOfAnAttachedWorldComeFromTheClient(t *testing.T) {
+	e, _ := newEngine(t)
+	attachWorld(t, e, "circlemud")
+	mk := func(seq uint64, text string) gui.Line {
+		return gui.Line{Seq: seq, Ts: 1000 + int64(seq), Kind: gui.KindGame, Spans: []gui.Span{{S: text, Fg: "red"}}}
+	}
+	e.SetStateLines(func(world string, before uint64, limit int) ([]gui.Line, bool) {
+		if world != attTab {
+			return nil, false
+		}
+		return []gui.Line{mk(1, "You see a door."), mk(2, "A troll arrives."), mk(3, "You are hit.")}, true
+	})
+	p := "worlds/" + statetree.Escape(attTab) + "/textports/main/lines"
+	v, err := e.State().Get(p + "?match=troll")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := v.Value.(map[string]any)["lines"].([]any)
+	if len(rows) != 1 || rows[0].(map[string]any)["text"] != "A troll arrives." || rows[0].(map[string]any)["style"] == nil {
+		t.Fatalf("%v", v.Value)
+	}
+	all, _ := e.State().Get(p + "?limit=2")
+	if r := all.Value.(map[string]any)["lines"].([]any); len(r) != 2 || r[0].(map[string]any)["seq"] != float64(2) {
+		t.Fatalf("the newest two: %v", r)
+	}
+	if bad, _ := e.State().Get("worlds/nowhere/textports/main/lines"); bad.Value.(map[string]any)["error"] == nil {
+		t.Fatalf("%v", bad.Value)
 	}
 }

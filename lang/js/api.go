@@ -3,11 +3,9 @@
 package js
 
 import (
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -15,7 +13,6 @@ import (
 
 	"github.com/waypointmu/waypointmu/abi"
 	"github.com/waypointmu/waypointmu/core"
-	"github.com/waypointmu/waypointmu/fetch"
 	"github.com/waypointmu/waypointmu/perm"
 	"github.com/waypointmu/waypointmu/store"
 	"github.com/waypointmu/waypointmu/trigger"
@@ -55,7 +52,6 @@ var API = []APIEntry{
 	{"timer.after", Sync, []string{"ms", "fn"}},
 	{"timer.every", Sync, []string{"ms", "fn"}},
 	{"timer.cancel", Sync, []string{"handle"}},
-	{"sleep", Async, []string{"ms"}},
 
 	{"triggers.add", Sync, []string{"spec"}},
 	{"triggers.remove", Sync, []string{"handle"}},
@@ -72,22 +68,8 @@ var API = []APIEntry{
 	{"ui._raw.unmount", Sync, []string{"tree"}},
 	{"ui._raw.callback", Sync, []string{"fn"}},
 
-	{"fetch", Async, []string{"url", "opts"}},
-	{"http.request", Async, []string{"url", "opts"}},
-	{"http.download", Async, []string{"url", "path"}},
-
-	{"perm.request", Async, []string{"cap", "why"}},
-
-	{"tf.eval", Sync, []string{"code"}},
-
-	{"head.on", Stub, nil},
-	{"session.send", Stub, nil},
-	{"commands.add", Stub, nil},
 	{"echo", Sync, []string{"text"}},
 	{"use", Sync, []string{"id"}},
-	{"pkg.info", Stub, nil},
-	{"pkg.asset", Stub, nil},
-	{"ui.notice", Stub, nil},
 }
 
 // APIShape is the API's shape as text: the API version and one line per function. The golden
@@ -294,7 +276,7 @@ type syncFn func(r *Realm, a args) (any, error)
 type asyncFn func(r *Realm, a args, done func(any, error))
 
 var syncFns map[string]syncFn
-var asyncFns map[string]asyncFn
+var asyncFns = map[string]asyncFn{}
 
 // install registers the host functions and evaluates the prelude.
 func (r *Realm) install() error {
@@ -697,159 +679,6 @@ func init() {
 			r.callbacks[id] = cb
 			return id, nil
 		},
-		"tf.eval": func(r *Realm, a args) (any, error) {
-			// Runs one line of TinyFugue as if typed in the realm's world (docs/design/08-tf-split.md,
-			// wpmu.tf.eval): the host's TF hook, or an error when the host has no TF.
-			// TF can do anything the player can type, so only the player's own scripts (perm.User:
-			// the console, files the player loads) may run it; packages and extensions may not.
-			if r.owner.Kind != perm.User {
-				return nil, fmt.Errorf("%w: tf.eval is only for the player's own scripts", errPermission)
-			}
-			f := r.rt.rs.o.TF
-			if f == nil {
-				return nil, errors.New("TF is not available")
-			}
-			return nil, f(r.rt.world, a.str(0))
-		},
-	}
-
-	files := func(r *Realm, done func(any, error)) (Storage, bool) {
-		s, err := r.storage()
-		if err == nil && s.FS == nil {
-			err = errors.New("files are not available")
-		}
-		if err != nil {
-			done(nil, err)
-			return s, false
-		}
-		return s, true
-	}
-	fsFor := func(r *Realm, path string, write bool, done func(any, error)) (vfs.FS, string, bool) {
-		if shared, rel, isShared := sharedPath(path); isShared {
-			fsys, err := r.sharedFS(shared, write)
-			if err != nil {
-				done(nil, err)
-				return nil, "", false
-			}
-			return fsys, rel, true
-		}
-		s, ok := files(r, done)
-		return s.FS, path, ok
-	}
-	asyncFns = map[string]asyncFn{
-		"sleep": func(r *Realm, a args, done func(any, error)) {
-			if err := r.sleep(a.num(0), done); err != nil {
-				done(nil, err)
-			}
-		},
-		"fetch": func(r *Realm, a args, done func(any, error)) {
-			raw := a.str(0)
-			u, err := url.Parse(raw)
-			if err != nil {
-				done(nil, err)
-				return
-			}
-			if err := r.check(perm.Net(u.Hostname())); err != nil {
-				done(nil, err)
-				return
-			}
-			if r.rt.rs.o.Fetch == nil {
-				done(nil, errors.New("fetch is not available"))
-				return
-			}
-			c := r.rt.rs.o.Fetch(r.owner)
-			var o struct {
-				SHA256  string `json:"sha256"`
-				MaxSize int64  `json:"maxSize"`
-			}
-			if len(a) > 1 {
-				_ = json.Unmarshal(a[1], &o)
-			}
-			c.Async(r.rt.rs.o.Loop, r.rt.rs.o.Src, raw, fetch.Options{SHA256: o.SHA256, MaxSize: o.MaxSize},
-				func(res fetch.Result, err error) {
-					if err != nil {
-						done(nil, err)
-						return
-					}
-					done(map[string]any{"text": string(res.Body), "sha256": res.SHA256, "fromCache": res.FromCache}, nil)
-				})
-		},
-		"http.request": func(r *Realm, a args, done func(any, error)) {
-			var o struct {
-				Method  string            `json:"method"`
-				Headers map[string]string `json:"headers"`
-				Body    string            `json:"body"`
-				BodyB64 string            `json:"bodyBase64"` // binary body (api_stdnames_prelude.go)
-				MaxSize int64             `json:"maxSize"`
-			}
-			if len(a) > 1 {
-				if err := json.Unmarshal(a[1], &o); err != nil && string(a[1]) != "null" {
-					done(nil, fmt.Errorf("http.request: opts: %w", err))
-					return
-				}
-			}
-			if u, err := url.Parse(a.str(0)); err == nil { // the same net permission as fetch, before the gate
-				if err := r.check(perm.Net(u.Hostname())); err != nil {
-					done(nil, err)
-					return
-				}
-			}
-			req := fetch.Request{URL: a.str(0), Method: o.Method, Header: o.Headers, MaxSize: o.MaxSize}
-			if o.Body != "" {
-				req.Body = []byte(o.Body)
-			}
-			if o.BodyB64 != "" {
-				b, err := base64.StdEncoding.DecodeString(o.BodyB64)
-				if err != nil || len(b) > 16<<20 {
-					done(nil, errors.New("http.request: invalid bodyBase64"))
-					return
-				}
-				req.Body = b
-			}
-			p := r.owner
-			if p.World == "" {
-				p.World = r.rt.world
-			}
-			r.rt.rs.gate().Do(p, req, "", nil, func(res fetch.Response, err error) {
-				if err != nil {
-					done(nil, err)
-					return
-				}
-				h := map[string]string{}
-				for _, x := range res.Headers {
-					h[x.Name] = x.Value
-				}
-				done(map[string]any{"status": res.Status, "reason": res.Reason, "url": res.URL, "ok": res.OK(),
-					"headers": h, "cookies": res.Cookies, "text": string(res.Body)}, nil)
-			})
-		},
-		"http.download": func(r *Realm, a args, done func(any, error)) {
-			downloadTo(r, a, done, fsFor)
-		},
-		"perm.request": func(r *Realm, a args, done func(any, error)) {
-			if path, ok := strings.CutPrefix(a.str(0), "exec:"); ok {
-				// exec:<absolute path> is the player's list of programs (api_exec.go)
-				pj, _ := json.Marshal(path)
-				wj, _ := json.Marshal(a.str(1))
-				r.execAllow(args{pj, wj}, func(v any, err error) {
-					if err != nil {
-						v = false // a refusal is an answer, as for every other capability
-					}
-					done(v, nil)
-				})
-				return
-			}
-			pm := r.rt.rs.o.Perm
-			if pm == nil {
-				done(true, nil)
-				return
-			}
-			p := r.owner
-			if p.World == "" {
-				p.World = r.rt.world
-			}
-			pm.Request(p, perm.Capability(a.str(0)), a.str(1), func(ok bool) { done(ok, nil) })
-		},
 	}
 }
 
@@ -924,7 +753,7 @@ func (r *Realm) timer(a args, repeat bool) (any, error) {
 // waits without holding the engine (Lua's wait and wpmu.sleep suspend a coroutine instead; lang/lua
 // coro.go). The pending sleeps count against script_max_waits_package for the package and
 // script_max_waits for the world; a realm that closes drops its sleeps unsettled.
-func (r *Realm) sleep(ms float64, done func(any, error)) error {
+func (r *Realm) sleep(d time.Duration, fn func()) error {
 	lim := r.rt.rs.limits(r.rt.world)
 	if len(r.sleeps) >= lim.MaxWaitsPackage {
 		return fmt.Errorf("%d sleeps of this package are already pending (script_max_waits_package)", len(r.sleeps))
@@ -936,15 +765,11 @@ func (r *Realm) sleep(ms float64, done func(any, error)) error {
 	if n >= lim.MaxWaits {
 		return fmt.Errorf("%d sleeps are already pending in this world (script_max_waits)", n)
 	}
-	if ms != ms || ms < 0 {
-		ms = 0
-	}
-	d := time.Duration(min(ms, float64(24*time.Hour/time.Millisecond)) * float64(time.Millisecond))
 	r.nextTimer++
 	h := r.nextTimer
 	r.sleeps[h] = r.rt.rs.o.Loop.After(d, func() {
 		delete(r.sleeps, h)
-		done(nil, nil)
+		fn()
 	})
 	return nil
 }

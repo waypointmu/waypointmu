@@ -12,17 +12,22 @@ package lua
 
 import (
 	"errors"
+	"time"
+
+	"github.com/waypointmu/waypointmu/fetch"
+	wline "github.com/waypointmu/waypointmu/line"
 	"github.com/waypointmu/waypointmu/pkg/itemtree"
+	"github.com/waypointmu/waypointmu/session"
 	"github.com/waypointmu/waypointmu/store"
 	"github.com/waypointmu/waypointmu/vfs"
-	"time"
 
 	"encoding/json"
 	"fmt"
+	"strings"
+
 	"github.com/waypointmu/waypointmu/perm"
 	"github.com/waypointmu/waypointmu/ui"
 	"github.com/waypointmu/waypointmu/ui/wm"
-	"strings"
 
 	"github.com/waypointmu/gmcpkg"
 	glua "github.com/waypointmu/gopher-lua"
@@ -35,6 +40,9 @@ type luaCtx struct {
 }
 
 func (c luaCtx) Check(capability string) error {
+	if strings.HasPrefix(capability, "net:") {
+		return nil // the host's fetch gate decides net:<host> for the owner (asking the player once per host)
+	}
 	p := gmcpkg.EnginePermission(capability)
 	if c.r.may(c.so, p) {
 		return nil
@@ -89,6 +97,44 @@ func (c luaCtx) Hosts() abi.Hosts {
 	h.State = c.r.opts.State
 	if sh := c.r.SessionHostOf(); sh != nil {
 		h.Session = sh
+	}
+	world, owner := c.r.cur.world, c.so.name
+	h.HTTP = func(req fetch.Request, done func(fetch.Response, error)) { c.r.HTTP(world, owner, req, nil, done) }
+	if ch, ok := c.r.SessionHostOf().(CaptureHost); ok {
+		h.Capture = func(w string, cmds []string, o session.CaptureOptions, done func([]wline.Line, error)) {
+			ch.Capture(w, owner, cmds, o, done)
+		}
+	}
+	h.TF = func(w, code string) error {
+		if c.r.isConfined() || c.r.std[owner] != nil {
+			return errTFConfined
+		}
+		if err := c.r.checkTarget(w); err != nil {
+			return err
+		}
+		return c.r.host.RunTF(w, code)
+	}
+	h.PermRequest = func(capability, why string, answer func(bool)) {
+		p := gmcpkg.EnginePermission(capability)
+		if c.r.may(c.so, p) {
+			answer(true)
+			return
+		}
+		sp := c.r.std[owner]
+		answer(sp != nil && sp.Ask != nil && sp.Ask(p))
+	}
+	if c.r.pkgSettingsHost() != nil {
+		h.PkgSettings = func() (abi.PkgSettings, error) {
+			owner := c.r.pkgOwner(c.so)
+			if owner == "" {
+				return nil, errors.New("wpmu.pkg.settings is for packages: this script is not one")
+			}
+			ps, ok := c.r.pkgSettingsHost().PkgSettings(c.r.cur.world, owner)
+			if !ok || ps == nil {
+				return nil, errors.New(strings.TrimPrefix(owner, "pkg:") + " is not in the package library")
+			}
+			return ps, nil
+		}
 	}
 	h.Input = c.r.InputLine()
 	if sh := c.r.Settings(); sh != nil {
@@ -180,11 +226,14 @@ func (c luaCtx) Hold(cancel func()) int {
 	c.r.gn.subs[h] = cancel
 	return h
 }
-func (c luaCtx) Release(h int) {
+func (c luaCtx) Release(h int) bool {
 	if c.r.gn.owners[h] == c.so.name {
 		c.r.gnOff(h)
+		return true
 	}
+	return false
 }
+func (c luaCtx) Post(fn func())   { c.r.host.Schedule(0, fn) }
 func (c luaCtx) Active() bool     { return !c.r.closed && !c.so.gone }
 func (c luaCtx) Language() string { return "lua" }
 func (c luaCtx) Log(level, text string) {
@@ -198,6 +247,14 @@ func (c luaCtx) Log(level, text string) {
 	c.r.logf(lv, c.so.name, "%s", text)
 }
 func (c luaCtx) ExecAllowed(string) bool { return false } // Lua has no wpmu.exec
+func (c luaCtx) PlayerScript() bool {
+	return !c.r.isConfined() && c.r.std[c.so.name] == nil &&
+		!strings.HasPrefix(c.so.name, "pkg:") && !strings.HasPrefix(c.so.name, "ext:")
+}
+func (c luaCtx) Sleep(d time.Duration, fn func()) error {
+	c.r.host.Schedule(d, fn)
+	return nil
+}
 
 type luaFunc struct {
 	r     *Runtime
@@ -352,8 +409,8 @@ type luaBinder struct {
 func (luaBinder) Name() string { return "lua" }
 
 func (b luaBinder) Bind(e *abi.Entry) error {
-	if e.ClientOnly {
-		return nil // Lua is one state per world: no client-level script
+	if e.ClientOnly || e.Kind == abi.Stub {
+		return nil // Lua is one state per world: no client-level script; a stub is a reserved name (Forms says what Lua has)
 	}
 	fn := b.r.bindEntry(b.L, b.so, e)
 	if strings.HasPrefix(e.Path, "surface.") {
@@ -373,11 +430,20 @@ func (b luaBinder) Bind(e *abi.Entry) error {
 			return nil
 		}
 	}
-	L := b.L
 	path := e.Path
 	if e.LuaPath != "" {
 		path = e.LuaPath
 	}
+	for _, alias := range e.LuaAliases {
+		b.put(fn, alias)
+	}
+	b.put(fn, path)
+	return nil
+}
+
+// put sets fn at the dotted path under wpmu, making the tables on the way.
+func (b luaBinder) put(fn glua.LGFunction, path string) {
+	L := b.L
 	parts := strings.Split(path, ".")
 	t := b.sq
 	for _, p := range parts[:len(parts)-1] {
@@ -406,8 +472,24 @@ func (b luaBinder) Bind(e *abi.Entry) error {
 			t = nt
 		}
 	}
-	t.RawSetString(parts[len(parts)-1], L.NewFunction(fn))
-	return nil
+	last := parts[len(parts)-1]
+	if old, ok := t.RawGetString(last).(*glua.LTable); ok {
+		// the call is also a namespace made first (wpmu.pkg.settings.all, then wpmu.pkg.settings()): a callable table
+		mt := L.CreateTable(0, 1)
+		f := L.NewFunction(fn)
+		mt.RawSetString("__call", L.NewFunction(func(L *glua.LState) int {
+			n := L.GetTop()
+			L.Push(f)
+			for i := 2; i <= n; i++ {
+				L.Push(L.Get(i))
+			}
+			L.Call(n-1, glua.MultRet)
+			return L.GetTop() - n
+		}))
+		L.SetMetatable(old, mt)
+		return
+	}
+	t.RawSetString(last, L.NewFunction(fn))
 }
 
 // bindABI puts every entry of the table at its path under the wpmu table sq.
@@ -449,11 +531,19 @@ func (r *Runtime) invokeAsyncLua(L *glua.LState, so *scriptEnv, e *abi.Entry, c 
 	if !r.cur.live {
 		return fail(errors.New("not while replaying"))
 	}
-	w, n := r.Suspend(L, SuspendSpec{Fn: "wpmu." + e.Path, Timeout: NoTimeout})
+	spec := SuspendSpec{Fn: "wpmu." + e.Path, Timeout: NoTimeout}
+	if e.WaitFor != nil {
+		spec.Timeout = e.WaitFor(a)
+	}
+	w, n := r.Suspend(L, spec)
 	_ = world
 	abi.InvokeAsync(c, e, a, func(v any, err error) {
 		if err != nil {
 			w.Resume(glua.LNil, glua.LString(err.Error()))
+			return
+		}
+		if e.WaitFor != nil {
+			w.Resume() // a wait ends with no value
 			return
 		}
 		// two values always: a resumed call's missing results are not filled with nil

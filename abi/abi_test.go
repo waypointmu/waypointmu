@@ -30,7 +30,7 @@ func TestTableIsWellFormed(t *testing.T) {
 		if (e.Doc == "" || e.PermDoc == "") && e.TierOf() != Adapter {
 			t.Errorf("%s: a description and a permission line are required", e.Path)
 		}
-		if e.Kind != Sync && e.Kind != Async {
+		if e.Kind != Sync && e.Kind != Async && e.Kind != Stub {
 			t.Errorf("%s: kind %q", e.Path, e.Kind)
 		}
 		for _, p := range e.Params {
