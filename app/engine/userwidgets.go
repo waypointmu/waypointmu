@@ -374,6 +374,20 @@ func (e *Engine) UserWidgetSwitch(world, id string, on, all bool) (string, error
 	return msg, err
 }
 
+// UserWidgetSetDefault switches a widget on or off in every world that made no choice of its own.
+func (e *Engine) UserWidgetSetDefault(id string, on bool) (string, error) {
+	var msg string
+	var err error
+	if derr := e.Do(func() {
+		msg, err = e.userWidgets().SetDefault(id, on)
+		e.userWidgetsChanged()
+		e.afterTask()
+	}); derr != nil {
+		return "", derr
+	}
+	return msg, err
+}
+
 // UserWidgetNewScript makes a starter script file for a new widget and returns its path.
 func (e *Engine) UserWidgetNewScript(id, lang string) (string, error) {
 	return widgetset.NewScript(e.data, id, lang)

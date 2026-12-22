@@ -731,6 +731,69 @@ func (s *Set) offPackage(world string, d Def, all bool) (string, error) {
 	return d.Title() + " is off in all worlds.", nil
 }
 
+// SetDefault switches a widget on or off in every world that made no choice of its own ("all other
+// worlds"), and touches no world's own choice, this one's included. Applying the state a widget
+// already has is fine: it starts or stops what follows the default again.
+func (s *Set) SetDefault(id string, on bool) (string, error) {
+	d, ok := s.Get(id)
+	if !ok {
+		return "", fmt.Errorf("no widget %q; /widget list shows them", id)
+	}
+	where := " in all other worlds"
+	if d.Package != "" && !s.available(d.Package) {
+		return "", fmt.Errorf("%s is not installed", d.Title())
+	}
+	if mpkg.IsStdID(d.Package) {
+		m := s.host.Packages()
+		if m == nil {
+			return "", errors.New("packages are not available here")
+		}
+		if err := m.SetPackageDefault(d.Package, on); err != nil {
+			return "", err
+		}
+		var errs []error
+		for _, w := range s.host.Worlds() {
+			a := m.PackageActivation(w, d.Package)
+			if a.Choice != "" {
+				continue // the world decided for itself
+			}
+			if on {
+				errs = append(errs, m.StartPackage(w, d.Package))
+			} else {
+				_ = m.Stop(w, d.Package)
+			}
+		}
+		return d.Title() + map[bool]string{true: " is on", false: " is off"}[on] + where + ".", errors.Join(errs...)
+	}
+	err := s.mutate(func(f *file) error {
+		if on {
+			f.On[AllWorlds] = add(f.On[AllWorlds], d.ID)
+		} else {
+			f.On[AllWorlds] = drop(f.On[AllWorlds], d.ID)
+		}
+		return nil
+	})
+	if err != nil {
+		return "", err
+	}
+	f, _ := s.read()
+	for _, w := range s.host.Worlds() {
+		k := key(w)
+		if slices.Contains(f.Off[k], d.ID) || slices.Contains(f.On[k], d.ID) {
+			continue
+		}
+		switch {
+		case on:
+			if err := s.load(w, d); err != nil {
+				return "", err
+			}
+		case d.Script != "" && s.host.ScriptLoaded(w, d.Script):
+			s.host.UnloadScript(w, d.Script)
+		}
+	}
+	return d.Title() + map[bool]string{true: " is on", false: " is off"}[on] + where + ".", nil
+}
+
 func (s *Set) load(world string, d Def) error {
 	if d.Script != "" {
 		if s.host.ScriptLoaded(world, d.Script) {
