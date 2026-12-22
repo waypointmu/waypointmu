@@ -85,26 +85,29 @@ func TestAttachedOtherGameSuggestsMap(t *testing.T) {
 func TestAttachedRules(t *testing.T) {
 	e, _ := newEngine(t)
 	r := attachWorld(t, e, "cobramush")
-	save := func(id string, rules ...widgetset.Rule) {
+	// the saved definition carries one expression tree: "suggest when" is the given condition, no "never" list
+	save := func(id string, kind, value string) {
 		d := attWidget(t, e, attTab, id).Def
-		d.Rules = rules
+		d.When = &widgetset.Node{Kind: kind, Values: []string{value}}
+		d.Never = nil
+		d.Rules, d.Suggest, d.NotIn, d.Families = nil, nil, nil, nil
 		if err := e.UserWidgetSave(d, id); err != nil {
 			t.Fatal(err)
 		}
 	}
-	save("map", widgetset.Rule{Kind: widgetset.RuleGame, Value: "cobramush"})
+	save("map", widgetset.RuleGame, "cobramush")
 	if st := attWidget(t, e, attTab, "map"); !st.Suggested {
 		t.Fatalf("game rule: %+v", st.Status)
 	}
-	save("map", widgetset.Rule{Kind: widgetset.RuleGame, Value: "circlemud"})
+	save("map", widgetset.RuleGame, "circlemud")
 	if st := attWidget(t, e, attTab, "map"); st.Suggested {
 		t.Fatalf("wrong game: %+v", st.Status)
 	}
-	save("map", widgetset.Rule{Kind: widgetset.RuleWorld, Value: "w-42"})
+	save("map", widgetset.RuleWorld, "w-42")
 	if st := attWidget(t, e, attTab, "map"); !st.Suggested {
 		t.Fatalf("exact world: %+v", st.Status)
 	}
-	save("chat", widgetset.Rule{Kind: widgetset.RuleText, Value: "viewscreen"})
+	save("chat", widgetset.RuleText, "viewscreen")
 	if st := attWidget(t, e, attTab, "chat"); st.Suggested {
 		t.Fatalf("before the text: %+v", st.Status)
 	}
