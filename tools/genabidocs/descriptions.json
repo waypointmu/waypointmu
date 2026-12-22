@@ -944,7 +944,7 @@
   "permission": "ui:worlds (official client-level extensions only)"
  },
  "worlds.get": {
-  "description": "Returns one world {name, id, group, connected} by name (any case), or null.",
+  "description": "Returns one world {name, id, group, connected, host, port, game} by name (any case), or null.",
   "permission": "ui:worlds (official client-level extensions only)"
  },
  "worlds.getField": {
@@ -952,7 +952,7 @@
   "permission": "ui:worlds (official client-level extensions only)"
  },
  "worlds.list": {
-  "description": "Returns the player's worlds [{name, id, group, connected}]. Client-level extensions only.",
+  "description": "Returns the player's worlds [{name, id, group, connected, host, port, game}] (game is \"host:port\" in lower case: the identity of the game, the same for every world the player named for it). Client-level extensions only.",
   "permission": "ui:worlds (official client-level extensions only)"
  },
  "worlds.setField": {
