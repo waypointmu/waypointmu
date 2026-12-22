@@ -24,7 +24,7 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.dialog.clearRecent` |  | dialog:files | none: not applicable: client-level extensions only (Lua is one state per world and has no client-level script) | Clears the list of files the extension picked recently. |
 | async | `wpmu.dialog.openFile` | `opts` | dialog:files | none: not applicable: client-level extensions only (Lua is one state per world and has no client-level script) | Shows the native open-file panel and returns the chosen file. |
 | async | `wpmu.dialog.openFolder` | `opts` | dialog:files | none: not applicable: client-level extensions only (Lua is one state per world and has no client-level script) | Shows the native folder panel and returns the chosen folder. |
-| async | `wpmu.dialog.prompt` | `opts` | none | same name | Asks the player for a line of text ({title, label, value}); resolves to the text, or null when they cancel. |
+| async | `wpmu.dialog.prompt` | `opts` | none (the client says which package is asking) | same name | Asks the player for a line of text: opts {title, label, value}, all text. Answers the text, or null when the player cancels. Lua may pass a callback as the last argument or wait for the answer. |
 | async | `wpmu.dialog.readFile` | `path, opts` | dialog:files | none: not applicable: client-level extensions only (Lua is one state per world and has no client-level script) | Reads a file the player picked in a native panel earlier. |
 | async | `wpmu.dialog.readFolder` | `path, opts` | dialog:files | none: not applicable: client-level extensions only (Lua is one state per world and has no client-level script) | Lists a folder the player picked in a native panel earlier. |
 | sync | `wpmu.dialog.recent` |  | dialog:files | none: not applicable: client-level extensions only (Lua is one state per world and has no client-level script) | Lists the files and folders picked recently. |
@@ -45,7 +45,7 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | async | `wpmu.fs.read` | `path` | none (own folder) | same name | Reads a text file from the package's own files folder. |
 | async | `wpmu.fs.remove` | `path` | none (own folder) | same name | Deletes a file in the package's own files folder. |
 | sync | `wpmu.fs.unwatch` | `handle` | none | same name | Ends a watch made by fs.watch. |
-| sync | `wpmu.fs.watch` | `path, fn` | none | same name | Calls fn when a file in the package's own folder changes (checked about once a second; at most 32 files); returns a handle for fs.unwatch. |
+| sync | `wpmu.fs.watch` | `path, fn` | none (own folder) | same name | Calls fn(path) when the file in the package's own files folder changes (looked at once a second); returns a handle for fs.unwatch. Only the package's own storage: a shared path or one outside it is refused. A package may watch 32 files. |
 | async | `wpmu.fs.write` | `path, text` | none (own folder) | same name | Writes a text file in the package's own files folder. |
 | sync | `wpmu.gfx.sketch.surface` | `width, height, opts` | none | same name | Makes a sketch surface of width by height whole units (1 to 4096 each; at most 8 per package per world). opts: { alt }, the text a headless or screen-reader head shows. Returns the surface; its methods are the surface:<name> rows. Calls are recorded into the frame; surface:present sends it (docs/design/32). The returned surface has an id: pass it as canvas.surface to wpmu.ui.target(...).put to show it on screen. |
 | sync | `wpmu.gmcp.claim` | `prefix, fn` | gmcp:<prefix> | none: differs by design: Lua reads GMCP through the gnext object (gnext:data, gnext:on("gmcp", ...), gnext:send) and wpmu.on("gmcp", fn); no wpmu.gmcp.get/on/tree | Claims a GMCP package prefix so this package answers it. |
@@ -139,10 +139,10 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.state.list` | `path` | state:read (or state:read:<path>; official client extensions only) | same name | Lists what is below a path of the app-state tree: [{name, kind, size?, doc?}], kind being object, array, value or provider (a registered path below it). An empty path lists the top. |
 | sync | `wpmu.state.providers` |  | state:read (the blank permission) | same name | Lists every registered path pattern of the app-state tree with its description: [{pattern, doc}]; a * matches one segment. |
 | sync | `wpmu.stats` |  | none | same name | Counts this world's triggers, aliases, timers, keys and scripts of the caller's language: {triggers: {total, temp, active, patterns: {total, active}}, aliases, timers, keys, scripts}. |
-| sync | `wpmu.store._ls.clear` |  | none | none: not applicable: JS internals (the ui._raw mount/bind tree and the el batch markers); Lua's wpmu.ui._raw has its own primitives under cairn-lua | Internal: clears localStorage. |
-| sync | `wpmu.store._ls.load` |  | none | none: not applicable: JS internals (the ui._raw mount/bind tree and the el batch markers); Lua's wpmu.ui._raw has its own primitives under cairn-lua | Internal: loads localStorage as an object. |
-| sync | `wpmu.store._ls.remove` | `key` | none | none: not applicable: JS internals (the ui._raw mount/bind tree and the el batch markers); Lua's wpmu.ui._raw has its own primitives under cairn-lua | Internal: removes one localStorage key. |
-| sync | `wpmu.store._ls.set` | `key, value` | none | none: not applicable: JS internals (the ui._raw mount/bind tree and the el batch markers); Lua's wpmu.ui._raw has its own primitives under cairn-lua | Internal: sets a localStorage key; false when over quota. |
+| sync | `wpmu.store._ls.clear` |  | none (storage must exist) | same name | Internal: localStorage.clear. |
+| sync | `wpmu.store._ls.load` |  | none (storage must exist) | same name | Internal: loads the package's localStorage copy ({key: value}). |
+| sync | `wpmu.store._ls.remove` | `key` | none (storage must exist) | same name | Internal: localStorage.removeItem. |
+| sync | `wpmu.store._ls.set` | `key, value` | none (storage must exist) | same name | Internal: localStorage.setItem; false when the quota would be exceeded. |
 | async | `wpmu.store.db.exec` | `sql, ...args` | none (storage must exist) | same name | Runs an SQL statement on the package's database. |
 | async | `wpmu.store.db.query` | `sql, ...args` | none (storage must exist) | same name | Runs an SQL query and returns rows. |
 | async | `wpmu.store.delete` | `key` | none (storage must exist) | same name | Alias of store.kv.delete. |
@@ -311,9 +311,9 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.world.gplus` | `world` | none for a package's own world; ui:worlds for a client-level extension naming a world | same name | Returns what GMCP+ presents in a world now: {active, layout (the assigned look's id or null), views: [{id, role}]}. A world package asks about its own world; a client-level extension names the world. gplus.changed fires when it changes. |
 | sync | `wpmu.worlds.fields.register` | `spec` | ui:worlds (official client-level extensions only) | none: not applicable: client-level extensions only (Lua is one state per world and has no client-level script) | Adds a field {id, label, type: select\|text\|toggle, options (a list of strings or {value, label}, or a function returning one, asked each time the dialog opens), help} to the world connection dialog's Extensions group. The value is kept with the world record under ext.<package id>.<id>. At most 16 fields per package; withdrawn when the package unloads. |
 | sync | `wpmu.worlds.fields.unregister` | `id` | ui:worlds (official client-level extensions only) | none: not applicable: client-level extensions only (Lua is one state per world and has no client-level script) | Withdraws a field this package registered. |
-| sync | `wpmu.worlds.get` | `name` | ui:worlds (official client-level extensions only) | none: client-level extensions only | Returns one world {name, id, group, connected, host, port, game} by name (any case), or null. |
+| sync | `wpmu.worlds.get` | `name` | ui:worlds (official client-level extensions only) | none: client-level extensions only | Returns one world {name, id, group, connected, host, port, game, gameType} by name (any case), or null. |
 | sync | `wpmu.worlds.getField` | `name, id` | ui:worlds (official client-level extensions only) | none: not applicable: client-level extensions only (Lua is one state per world and has no client-level script) | Returns the stored value of this package's field of a world (null when unset). A package reaches only its own fields. |
-| sync | `wpmu.worlds.list` |  | ui:worlds (official client-level extensions only) | none: client-level extensions only | Returns the player's worlds [{name, id, group, connected, host, port, game}] (game is "host:port" in lower case: the identity of the game, the same for every world the player named for it). Client-level extensions only. |
+| sync | `wpmu.worlds.list` |  | ui:worlds (official client-level extensions only) | none: client-level extensions only | Returns the player's worlds [{name, id, group, connected, host, port, game, gameType}] (game is "host:port" in lower case: the identity of the game, the same for every world the player named for it; gameType is the open session's game type, "" until known; a world a relay holds is listed under its tab name with its canonical key "host:port @relay" as id and "@relay" as group). Client-level extensions only. |
 | sync | `wpmu.worlds.setField` | `name, id, value` | ui:worlds (official client-level extensions only) | none: not applicable: client-level extensions only (Lua is one state per world and has no client-level script) | Stores a value of this package's field of a world: text (up to 4096 characters) for select and text, a boolean for toggle, null to clear. |
 
 ## Parameters, forms and examples
@@ -347,7 +347,7 @@ Entries with parameters list what each one is; where the JavaScript and Lua form
 
 ### `wpmu.dialog.prompt`
 
-- `opts`: {title?, label?, value?}, all text.
+- `opts` (optional): {title?, label?, value?}, all text.
 - JavaScript: Returns a promise of the text, or null when the player cancels.
 - Lua: wpmu.dialog.prompt(opts, fn): fn(text) is called later, or fn(nil) when the player cancels; the call returns true.
 

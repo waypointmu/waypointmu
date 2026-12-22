@@ -8,9 +8,11 @@ package engine
 
 import (
 	"errors"
+	"sort"
 
 	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/lang/js"
+	"github.com/waypointmu/waypointmu/pkg/mpkg"
 )
 
 var errNoWorldRecords = errors.New("the saved worlds are not available")
@@ -42,6 +44,31 @@ func (j jsWorlds) Worlds() []js.WorldRef {
 		if s := j.e.sessions[out[i].Name]; s != nil && s.state == gtfparser.SockConnected {
 			out[i].Connected = true
 		}
+		if gt, ok := j.e.GameType(out[i].Name); ok {
+			out[i].GameType = gt.Type
+		}
+	}
+	return append(out, j.e.attachedWorldRefs()...)
+}
+
+// attachedWorldRefs lists the worlds a relay holds that this client shows, as wpmu.worlds knows them:
+// Name is the tab ("@<relay>/<session>", new with every reconnect), ID the canonical key
+// ("host:port @relay", mpkg.RelayWorld), Group "@<relay>", Host and Port from the key. An extension
+// that keeps something per world keeps it under ID, so it survives a reconnect.
+func (e *Engine) attachedWorldRefs() []js.WorldRef {
+	keys := make([]string, 0, len(e.att.worlds))
+	for k := range e.att.worlds {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	var out []js.WorldRef
+	for _, k := range keys {
+		aw := e.att.worlds[k]
+		host, port, relay, ok := mpkg.ParseRelayWorld(aw.key)
+		if !ok || aw.window == "" {
+			continue
+		}
+		out = append(out, js.WorldRef{Name: aw.window, ID: aw.key, Group: "@" + relay, Connected: aw.open, Host: host, Port: port})
 	}
 	return out
 }
