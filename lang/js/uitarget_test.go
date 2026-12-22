@@ -104,14 +104,14 @@ func TestTargetAddressingAPI(t *testing.T) {
 	}
 	// clear errors
 	for addr, want := range map[string]string{
-		`window:nope`:                        "no such window",
+		`window:nope`:                    "no such window",
 		`window:pkg:alpha/panel#nowhere`: "no such region",
-		`window:pkg:alpha/own/gone`:          "no such window",
-		`window:`:                            "address",
-		`door:x`:                             "expected shell:<slot> or window:",
-		`window[panel].shell[x]`:             "one window",
-		`world[alpha].region[x]`:             "region[..] follows window[..]",
-		`window:textport#Bad Region`:         "region",
+		`window:pkg:alpha/own/gone`:      "no such window",
+		`window:`:                        "address",
+		`door:x`:                         "expected shell:<slot> or window:",
+		`window[panel].shell[x]`:         "one window",
+		`world[alpha].region[x]`:         "region[..] follows window[..]",
+		`window:textport#Bad Region`:     "region",
 	} {
 		if got := g.run(r, `wpmu.ui.target("`+addr+`").put("x", `+btns+`)`); !strings.Contains(got, want) {
 			t.Errorf("%s: want %q, got %s", addr, want, got)

@@ -76,7 +76,9 @@ func (g *frameGate) Clear(world, owner string, id gfx.SurfaceID) {
 
 // canvasBound reports whether a canvas item of a realm owning the surface shows it.
 // CanvasBound reports whether a canvas item shows the surface (a gfx.Sink's owner name and id).
-func (rs *Runtimes) CanvasBound(world, owner string, id int) bool { return rs.canvasBound(world, owner, id) }
+func (rs *Runtimes) CanvasBound(world, owner string, id int) bool {
+	return rs.canvasBound(world, owner, id)
+}
 
 func (rs *Runtimes) canvasBound(world, owner string, id int) bool {
 	for _, rt := range rs.worlds {
