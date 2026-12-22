@@ -79,6 +79,14 @@ const (
 	// change a widget's suggestion rules. A widget only ever starts because the player allowed
 	// the package this.
 	UIWidgets Capability = "ui:widgets"
+	// UIBar lets a package put a row of buttons above the input line of its own world
+	// (wpmu.ui.bar). A client-level extension names the world and also needs ui:worlds. The
+	// buttons run the package's code only when the player clicks them.
+	UIBar Capability = "ui:bar"
+	// UISlot lets a package put buttons or a small layout in the places the shell lays out
+	// itself: above and below the input line, the status bar, the top bar and the corners of the
+	// game area (wpmu.ui.slot). Includes everything ui:bar allows.
+	UISlot Capability = "ui:slot"
 )
 
 func FSRead(path string) Capability  { return Capability("fs:read:" + path) }

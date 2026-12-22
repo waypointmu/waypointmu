@@ -344,6 +344,35 @@ export namespace arrangement {
   function legacy(opts?: Options): object;
 }
 
+/** wpmu.ui.slot: places the shell lays out for scripts, outside the window manager (needs ui:slot;
+ * lang/js api_slot.go). Slots: input.above (a row of buttons above the input line), input.below,
+ * status.left, status.right, header.right. Only the desktop and web shells have them; elsewhere set
+ * fails "not available on this front end" and slots() is []. A world package acts on its own world;
+ * a client-level extension names it ({world}, also ui:worlds). Clicks run as the player's own act. */
+export namespace slot {
+  interface Options { world?: string }
+  interface Item { id: string; label: string; hint?: string; icon?: string; primary?: boolean; disabled?: boolean; run: () => void }
+  /** Buttons ... */
+  interface Buttons { title?: string; order?: number; items: Item[] }
+  /** ... or a layout of hbox, vbox, label, button, gauge, bar, image, spacer; {name} in an attribute or
+   * text is a binding. A click on a button calls onEvent({id, event: "click"}). */
+  interface Layout { title?: string; order?: number; layout: string; bindings?: Record<string, string | number | boolean>; onEvent?: (e: { id: string; event: "click" }) => void }
+  /** Bindings alone update an existing layout entry without laying it out again. */
+  interface Update { bindings: Record<string, string | number | boolean> }
+  interface Entry { slot: string; id: string; package: string; world: string; title?: string; order: number; items?: Omit<Item, "run">[]; layout?: object; bindings?: Record<string, unknown> }
+  function slots(): string[];
+  function set(slot: string, id: string, spec: Buttons | Layout | Update, opts?: Options): void;
+  function remove(slot: string, id: string, opts?: Options): boolean;
+  function list(opts?: Options): Entry[];
+}
+
+/** wpmu.ui.bar: the slot "input.above" (needs ui:bar or ui:slot): buttons above the input line. */
+export namespace bar {
+  function set(id: string, spec: slot.Buttons | slot.Layout | slot.Update, opts?: slot.Options): void;
+  function remove(id: string, opts?: slot.Options): boolean;
+  function list(opts?: slot.Options): slot.Entry[];
+}
+
 /** A section of the desktop's brand menu, owned by a client-level extension (needs ui:client;
  * lang/js api_menusection.go). set replaces the whole section; an empty one is not shown. */
 export namespace menu.section {

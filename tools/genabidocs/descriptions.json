@@ -1130,5 +1130,33 @@
  "world.control": {
   "description": "Who controls the world's session now: {controller, mine} (the controller's label, and whether it is this client).",
   "permission": "none"
+ },
+ "ui.bar.list": {
+  "description": "This package's entries in the input.above slot.",
+  "permission": "ui:bar (or ui:slot; client-level: also ui:worlds)"
+ },
+ "ui.bar.remove": {
+  "description": "wpmu.ui.slot.remove('input.above', id, opts); true when it existed.",
+  "permission": "ui:bar (or ui:slot; client-level: also ui:worlds)"
+ },
+ "ui.bar.set": {
+  "description": "wpmu.ui.slot.set('input.above', id, spec, opts): a row of buttons above the input line (the action bar), e.g. a room's exits. Pass id first.",
+  "permission": "ui:bar (or ui:slot; client-level: also ui:worlds)"
+ },
+ "ui.slot.list": {
+  "description": "This package's slot entries in the world as [{slot, id, title, order, items | layout, bindings}]. Options {world}: a world package acts on its own world; a client-level extension names it and needs ui:worlds. Not available on the terminal and mobile front ends (\"not available on this front end\").",
+  "permission": "ui:slot (ui:bar suffices for input.above; client-level: also ui:worlds)"
+ },
+ "ui.slot.remove": {
+  "description": "Removes this package's entry id from a slot; true when it existed. Options {world}: a world package acts on its own world; a client-level extension names it and needs ui:worlds. Not available on the terminal and mobile front ends (\"not available on this front end\").",
+  "permission": "ui:slot (ui:bar suffices for input.above; client-level: also ui:worlds)"
+ },
+ "ui.slot.set": {
+  "description": "Puts or replaces this package's entry id in a shell slot (input.above: a wrapping row of buttons above the input line; input.below; status.left/right: small items in the status bar; header.right: the top bar). spec is {title?, order?, items: [{id, label (1-24 chars), hint?, icon?, primary?, disabled?, run}]} (max 32) or {title?, order?, layout: '<hbox>..</hbox>', bindings?: {name: value}, onEvent?: fn}: a layout of hbox, vbox, label, button, gauge, bar, image, spacer, where {name} is replaced by a binding; set(slot, id, {bindings}) alone updates the bindings. Max 4 entries per package per slot; changes are coalesced to about ten a second. A click calls run (or onEvent) as the player's own act. Options {world}: a world package acts on its own world; a client-level extension names it and needs ui:worlds. Not available on the terminal and mobile front ends (\"not available on this front end\").",
+  "permission": "ui:slot (ui:bar suffices for input.above; client-level: also ui:worlds)"
+ },
+ "ui.slot.slots": {
+  "description": "The slots this front end lays out for scripts: input.above, input.below, status.left, status.right, header.right on the desktop and web shells; [] elsewhere.",
+  "permission": "none"
  }
 }

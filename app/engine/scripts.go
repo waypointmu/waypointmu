@@ -549,6 +549,7 @@ func (e *Engine) jsRuntimes() (*js.Runtimes, error) {
 		Front:           tf.FrontGUI,
 		Session:         func(world string) string { return world },
 		OnMenuSections:  e.menuSectionsChanged, // wpmu.ui.menu.section (worlds.go)
+		OnSlots:         e.slotsChanged,        // wpmu.ui.slot, wpmu.ui.bar (slots.go)
 		GPlus:           e.gplusSummary,
 		Worlds:          jsWorlds{e},   // wpmu.worlds (worlds.go)
 		ArrangementPath: e.layoutsPath, // wpmu.ui.arrangement (panels.go)
@@ -940,15 +941,23 @@ func (e *Engine) activate(session string, a gui.Activation) {
 	if a.Tree == "" {
 		return
 	}
-	// A click, submit or key in a widget is the player's act (this input is the window's own: a game
-	// cannot make one), so what its handler sends is the user's, from any display. The scope is the
-	// handler's synchronous turn, microtasks it queues included: a timer, a later callback or a
-	// trigger it sets up is automatic again (attached.go: typing).
-	emit := func() {
+	if a.Tree == slotTree { // a button above the input line (slots.go)
+		e.runSlot(session, a.Value)
+		return
+	}
+	e.asPlayer(session, func() {
 		if err := e.sc.trees.Emit(a.Tree, ui.NodeID(a.Node), a.Event, a.Value); err != nil && !errors.Is(err, ui.ErrNoTree) {
 			e.jsLog("warn", "", err.Error())
 		}
-	}
+	})
+}
+
+// asPlayer runs fn as the player's own act in the window session: a click, submit or key in a widget
+// or a button of the action bar (this input is the window's own: a game cannot make one), so what
+// its handler sends is the user's, from any display. The scope is the handler's synchronous turn,
+// microtasks it queues included: a timer, a later callback or a trigger it sets up is automatic
+// again (attached.go: typing).
+func (e *Engine) asPlayer(session string, emit func()) {
 	if aw := e.attached(e.attKey(session)); e.attKey(session) != "" && aw != nil && aw.link != nil {
 		aw.link.Typed(aw.key, func() {
 			e.att.typing++
