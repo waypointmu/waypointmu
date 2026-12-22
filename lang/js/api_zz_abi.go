@@ -50,6 +50,7 @@ func (c jsCtx) Hosts() abi.Hosts {
 		h.Worlds = wh.Worlds
 	}
 	h.GPlus, h.Control = c.r.rt.rs.o.GPlus, c.r.rt.rs.o.Control
+	h.Input, h.Settings = c.r.rt.rs.o.Input, c.r.rt.rs.o.Settings
 	return h
 }
 

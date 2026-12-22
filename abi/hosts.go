@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/waypointmu/waypointmu/display"
+	"github.com/waypointmu/waypointmu/head"
+	"github.com/waypointmu/waypointmu/world"
 	"strings"
 	"unicode"
 )
@@ -13,6 +15,9 @@ import (
 // Hosts are the client services entries use; a nil member means "not available in this client".
 type Hosts struct {
 	Widgets WidgetsHost
+	// Input is the front end's input line, Settings the world settings; nil: not available.
+	Input    head.InputLine
+	Settings world.ScriptSettings
 	// GPlus is what GMCP+ presents in a world; Control says who controls its session. nil: not available.
 	GPlus, Control func(world string) any
 	// Worlds lists the player's worlds (wpmu.worlds); nil: not available.

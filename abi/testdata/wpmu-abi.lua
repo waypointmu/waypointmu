@@ -37,6 +37,84 @@ function wpmu.display() end
 ---@return string|nil error
 function wpmu.encoding.base64ToText(b64) end
 
+--- Appends text to the player's input line.
+--- Permission: input (standard packages).
+---@param text string
+---@return boolean|nil
+---@return string|nil error
+function wpmu.input.append(text) end
+
+--- Blocks a word from input completion.
+--- Permission: input (standard packages).
+---@param word string
+---@return boolean|nil
+---@return string|nil error
+function wpmu.input.block(word) end
+
+--- Empties the input line.
+--- Permission: input (standard packages).
+---@return boolean|nil
+---@return string|nil error
+function wpmu.input.clear() end
+
+--- Clears this package's blocked completion words.
+--- Permission: input (standard packages).
+---@return boolean|nil
+---@return string|nil error
+function wpmu.input.clearBlocks() end
+
+--- Clears this package's suggested completion words.
+--- Permission: input (standard packages).
+---@return boolean|nil
+---@return string|nil error
+function wpmu.input.clearSuggestions() end
+
+--- Returns the suggested and blocked completion words.
+--- Permission: input (standard packages).
+---@return table|nil
+---@return string|nil error
+function wpmu.input.completions() end
+
+--- Returns the text of the input line.
+--- Permission: input (standard packages).
+---@return string|nil
+---@return string|nil error
+function wpmu.input.get() end
+
+--- Selects the input line's text.
+--- Permission: input (standard packages).
+---@return boolean|nil
+---@return string|nil error
+function wpmu.input.select() end
+
+--- Replaces the text of the input line.
+--- Permission: input (standard packages).
+---@param text string
+---@return boolean|nil
+---@return string|nil error
+function wpmu.input.set(text) end
+
+--- Suggests a word for input completion.
+--- Permission: input (standard packages).
+---@param word string
+---@return boolean|nil
+---@return string|nil error
+function wpmu.input.suggest(word) end
+
+--- Lifts a block on a completion word.
+--- Permission: input (standard packages).
+---@param word string
+---@return boolean|nil
+---@return string|nil error
+function wpmu.input.unblock(word) end
+
+--- Removes a suggested completion word.
+--- Permission: input (standard packages).
+---@param word string
+---@return boolean|nil
+---@return string|nil error
+function wpmu.input.unsuggest(word) end
+
 --- Writes an error line to the package log.
 --- Permission: none.
 ---@param text string
@@ -70,6 +148,34 @@ function wpmu.navigator.info() end
 ---@return boolean|nil
 ---@return string|nil error
 function wpmu.perm.has(cap) end
+
+--- Reads a script-visible client setting of this world.
+--- Permission: none.
+---@param name string
+---@return string|nil
+---@return string|nil error
+function wpmu.settings.get(name) end
+
+--- Lists the script-visible settings.
+--- Permission: none.
+---@return table|nil
+---@return string|nil error
+function wpmu.settings.list() end
+
+--- Writes a script-visible setting.
+--- Permission: none (value checked by world.CheckScriptWrite).
+---@param name string
+---@param value any
+---@return boolean|nil
+---@return string|nil error
+function wpmu.settings.set(name, value) end
+
+--- Clears a script-visible setting back to its default.
+--- Permission: none.
+---@param name string
+---@return boolean|nil
+---@return string|nil error
+function wpmu.settings.unset(name) end
 
 --- Asks how well the display supports a named feature (full, degraded, none).
 --- Permission: none.

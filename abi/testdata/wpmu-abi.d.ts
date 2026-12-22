@@ -18,6 +18,42 @@ declare namespace wpmu {
   /** Decodes a base64 string to UTF-8 text.
    *  Permission: none. */
   function encoding_base64ToText(b64: unknown): string; // encoding.base64ToText
+  /** Appends text to the player's input line.
+   *  Permission: input (standard packages). */
+  function input_append(text: string): boolean; // input.append
+  /** Blocks a word from input completion.
+   *  Permission: input (standard packages). */
+  function input_block(word: string): boolean; // input.block
+  /** Empties the input line.
+   *  Permission: input (standard packages). */
+  function input_clear(): boolean; // input.clear
+  /** Clears this package's blocked completion words.
+   *  Permission: input (standard packages). */
+  function input_clearBlocks(): boolean; // input.clearBlocks
+  /** Clears this package's suggested completion words.
+   *  Permission: input (standard packages). */
+  function input_clearSuggestions(): boolean; // input.clearSuggestions
+  /** Returns the suggested and blocked completion words.
+   *  Permission: input (standard packages). */
+  function input_completions(): Record<string, unknown>; // input.completions
+  /** Returns the text of the input line.
+   *  Permission: input (standard packages). */
+  function input_get(): string; // input.get
+  /** Selects the input line's text.
+   *  Permission: input (standard packages). */
+  function input_select(): boolean; // input.select
+  /** Replaces the text of the input line.
+   *  Permission: input (standard packages). */
+  function input_set(text: string): boolean; // input.set
+  /** Suggests a word for input completion.
+   *  Permission: input (standard packages). */
+  function input_suggest(word: string): boolean; // input.suggest
+  /** Lifts a block on a completion word.
+   *  Permission: input (standard packages). */
+  function input_unblock(word: string): boolean; // input.unblock
+  /** Removes a suggested completion word.
+   *  Permission: input (standard packages). */
+  function input_unsuggest(word: string): boolean; // input.unsuggest
   /** Writes an error line to the package log.
    *  Permission: none. */
   function log_error(text: string): void; // log.error
@@ -33,6 +69,18 @@ declare namespace wpmu {
   /** Reports whether a capability string is currently allowed.
    *  Permission: none. */
   function perm_has(cap: string): boolean; // perm.has
+  /** Reads a script-visible client setting of this world.
+   *  Permission: none. */
+  function settings_get(name: string): string; // settings.get
+  /** Lists the script-visible settings.
+   *  Permission: none. */
+  function settings_list(): Record<string, unknown>; // settings.list
+  /** Writes a script-visible setting.
+   *  Permission: none (value checked by world.CheckScriptWrite). */
+  function settings_set(name: string, value: unknown): boolean; // settings.set
+  /** Clears a script-visible setting back to its default.
+   *  Permission: none. */
+  function settings_unset(name: string): boolean; // settings.unset
   /** Asks how well the display supports a named feature (full, degraded, none).
    *  Permission: none. */
   function supports(name: string): string; // supports
