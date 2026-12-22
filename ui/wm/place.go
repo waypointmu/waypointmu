@@ -168,13 +168,15 @@ type PanelPrefs struct {
 // Profile is one front end's placement list for one world (19 Appendix B).
 type Profile struct {
 	Corners string `json:"corners,omitempty"` // sides (default) | ends
-	// Input is how far the world's input bar spans: full (the whole width; side docks end above it),
-	// between (between the side docks), or "" (auto, the default: full unless a panel is in the bottom
-	// slot of a side edge). Docs 19 section 1.2.
-	Input  string                 `json:"input,omitempty"`
-	Edges  map[string]*EdgeLayout `json:"edges,omitempty"`
-	Floats []FloatLayout          `json:"floats,omitempty"`
-	Panels map[string]*PanelPrefs `json:"panels,omitempty"`
+	// Input is how the world's input bar sits (GUI and web only, see CapsOf): full (pinned to the
+	// bottom across the whole width, side docks end above it; "" means this, the default), between
+	// (beside the text: side docks run full height next to it) or float (its own box, InputBox).
+	Input string `json:"input,omitempty"`
+	// InputBox is the floating input bar's box as fractions of the head.
+	InputBox *FracBox               `json:"inputBox,omitempty"`
+	Edges    map[string]*EdgeLayout `json:"edges,omitempty"`
+	Floats   []FloatLayout          `json:"floats,omitempty"`
+	Panels   map[string]*PanelPrefs `json:"panels,omitempty"`
 	// Widgets is a front's own arrangement of its widget container (snap regions, tabs, floats,
 	// closed widgets). The window manager does not read it: it is kept here so that the player's
 	// named layouts save and load it with the rest.
@@ -187,6 +189,10 @@ func (p *Profile) Clone() *Profile {
 		return &Profile{}
 	}
 	out := &Profile{Corners: p.Corners, Input: p.Input, Floats: slices.Clone(p.Floats), Widgets: slices.Clone(p.Widgets)}
+	if p.InputBox != nil {
+		b := *p.InputBox
+		out.InputBox = &b
+	}
 	if p.Edges != nil {
 		out.Edges = map[string]*EdgeLayout{}
 		for k, e := range p.Edges {
@@ -994,39 +1000,44 @@ func finish(r Resolved, _ any) Resolved {
 	return r
 }
 
-// Input spans.
+// Input modes.
 const (
 	InputFull    = "full"
 	InputBetween = "between"
+	InputFloat   = "float"
 )
 
-// InputFull reports whether the world's input bar runs the full width of the head: as the profile
-// says, and on auto when no shown panel is in the bottom slot of the left or right edge (a side edge
-// with one slot has no bottom slot; its panel is its top). Side docks then end above the bar; when it
-// is false the bar narrows to the centre and the side docks run down beside it.
-func (r Resolved) InputFull(p *Profile) bool {
-	if p != nil {
-		switch p.Input {
-		case InputFull:
-			return true
-		case InputBetween:
-			return false
+// FracBox is a box as fractions of the head.
+type FracBox struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+	W float64 `json:"w"`
+	H float64 `json:"h"`
+}
+
+// The floating input bar's smallest size, as fractions of the head.
+const (
+	MinInputBoxW = 0.15
+	MinInputBoxH = 0.05
+)
+
+// Clamp keeps the box wholly inside the head and no smaller than the minimum: it is never off screen.
+func (b FracBox) Clamp() FracBox {
+	fin := func(v, d float64) float64 {
+		if math.IsNaN(v) || math.IsInf(v, 0) {
+			return d
 		}
+		return v
 	}
-	last := map[string]int{}
-	for _, pl := range r.Places {
-		if pl.Hidden || pl.Float || (pl.Edge != "left" && pl.Edge != "right") {
-			continue
-		}
-		last[pl.Edge] = max(last[pl.Edge], pl.Slot)
+	w := min(1, max(MinInputBoxW, fin(b.W, MinInputBoxW)))
+	h := min(1, max(MinInputBoxH, fin(b.H, MinInputBoxH)))
+	return FracBox{X: min(1-w, max(0, fin(b.X, 0))), Y: min(1-h, max(0, fin(b.Y, 0))), W: w, H: h}
+}
+
+// InputMode is the profile's input bar mode: full, between or float. Nil, "" and anything else is full.
+func (p *Profile) InputMode() string {
+	if p != nil && (p.Input == InputBetween || p.Input == InputFloat) {
+		return p.Input
 	}
-	for _, pl := range r.Places {
-		if pl.Hidden || pl.Float || (pl.Edge != "left" && pl.Edge != "right") {
-			continue
-		}
-		if last[pl.Edge] > 0 && pl.Slot == last[pl.Edge] {
-			return false
-		}
-	}
-	return true
+	return InputFull
 }

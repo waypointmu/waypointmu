@@ -87,6 +87,11 @@ func (r *Runtime) arrangementTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 		L.Push(toLua(L, doc))
 		return 1
 	}))
+	t.RawSetString("capabilities", with(func(L *glua.LState, h ArrangementHost, m *wm.WM, head, world string) int {
+		doc := map[string]any{"inputBarModes": wm.CapsOf(h.Front).InputBarModes}
+		L.Push(toLua(L, doc))
+		return 1
+	}))
 	t.RawSetString("set", with(func(L *glua.LState, h ArrangementHost, m *wm.WM, head, world string) int {
 		tb := L.CheckTable(1)
 		raw := []byte("{}")

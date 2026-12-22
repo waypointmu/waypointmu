@@ -15,6 +15,19 @@ import (
 	"time"
 )
 
+// ErrNotAvailable is what a script gets for a feature this front end does not have.
+var ErrNotAvailable = errors.New("not available on this front end")
+
+// FrontCaps is what a front end supports.
+type FrontCaps struct {
+	// InputBarModes: the input bar can be pinned, docked beside the text or floated (the desktop GUI
+	// and the web client). Mobile and the terminal keep their own fixed input behaviour.
+	InputBarModes bool `json:"inputBarModes"`
+}
+
+// CapsOf is a front key's capabilities ("gui" is the desktop and web shells).
+func CapsOf(front string) FrontCaps { return FrontCaps{InputBarModes: front == "gui"} }
+
 // MaxArrangement is the most bytes of an arrangement a script may set.
 const MaxArrangement = 1 << 20
 
@@ -30,6 +43,10 @@ func ReadArrangement(m *WM, path, head, front string) (json.RawMessage, error) {
 	if p == nil {
 		p = &Profile{}
 	}
+	if !CapsOf(front).InputBarModes && (p.Input != "" || p.InputBox != nil) {
+		p = p.Clone() // the field is not this front end's: scripts do not see it
+		p.Input, p.InputBox = "", nil
+	}
 	return json.Marshal(p)
 }
 
@@ -43,12 +60,35 @@ func SetArrangement(m *WM, path, world, head, front string, data []byte, now tim
 	if err := json.Unmarshal(data, &p); err != nil || p == nil {
 		return errors.New("arrangement: an object as get returns it expected")
 	}
+	if !CapsOf(front).InputBarModes {
+		if p.Input != "" || p.InputBox != nil {
+			return fmt.Errorf("arrangement: the input bar modes are %w", ErrNotAvailable)
+		}
+		// the field is kept as it was saved (another front end's) even though this one cannot see it
+		var was *Profile
+		if m != nil {
+			was = m.Profile(head)
+		} else {
+			was = LoadProfile(path, DefaultProfile, front)
+		}
+		if was != nil {
+			p.Input = was.Input
+			if was.InputBox != nil {
+				b := *was.InputBox
+				p.InputBox = &b
+			}
+		}
+	}
 	doc, err := json.Marshal(LayoutFile{Version: LayoutsVersion, Profiles: map[string]map[string]*Profile{DefaultProfile: {front: p}}})
 	if err != nil {
 		return err
 	}
 	if _, err := ValidateLayouts(doc); err != nil {
 		return fmt.Errorf("arrangement: %w", err)
+	}
+	if p.InputBox != nil {
+		b := p.InputBox.Clamp()
+		p.InputBox = &b
 	}
 	if err := SaveProfile(path, world, DefaultProfile, front, p, nil, now); err != nil {
 		return err
