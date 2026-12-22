@@ -201,6 +201,28 @@ function M.gmcp.supports.add(entry) return fnOf(abi.gmcp and abi.gmcp.supports, 
 --- @param entry string The entry.
 function M.gmcp.supports.remove(entry) return fnOf(abi.gmcp and abi.gmcp.supports, "remove", "gmcp.supports.remove", "gmcp")(entry) end
 
+--- MSDP: the variables the game reports (the permission `gmcp:MSDP`).
+M.msdp = {}
+
+--- Calls `fn(name, value)` for every variable the game reports.
+--- @param fn function The listener.
+--- @return any A handle for `off`.
+function M.msdp.on(fn) return fnOf(abi.msdp, "on", "msdp.on", "msdp")(fn) end
+
+--- Ends a listener made by `on`.
+--- @param handle any From `on`.
+function M.msdp.off(handle) return fnOf(abi.msdp, "off", "msdp.off", "msdp")(handle) end
+
+--- The latest value of a variable, or with no name a table of all of them.
+--- @param name string|nil The variable.
+--- @return any
+function M.msdp.get(name) return fnOf(abi.msdp, "get", "msdp.get", "msdp")(name) end
+
+--- Sends one variable to the game.
+--- @param name string The variable.
+--- @param value any The value.
+function M.msdp.send(name, value) return fnOf(abi.msdp, "send", "msdp.send", "msdp")(name, value) end
+
 --- The client's event bus: "world.opened", "world.connected" and the rest the host names.
 M.events = {}
 

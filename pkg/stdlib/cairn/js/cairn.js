@@ -206,6 +206,7 @@ abi.gmcp.get = fn(host.gmcp, "get") ? (...a) => host.gmcp.get(...a) : void 0;
 abi.gmcp.tree = fn(host.gmcp, "tree") ? (...a) => host.gmcp.tree(...a) : void 0;
 abi.gmcp.replayed = fn(host.gmcp, "replayed") ? (...a) => host.gmcp.replayed(...a) : void 0;
 abi.gmcp.supports = optional(host.gmcp?.supports, ["add", "remove"]);
+abi.msdp = optional(host.msdp, ["on", "off", "get", "send"]);
 abi.events = optional(host.events, ["on", "off"]);
 abi.perm = optional(host.perm, ["has", "request"]);
 abi.worlds = host.worlds != null ? {
@@ -2294,7 +2295,22 @@ function abilities() {
     overlay: abi2.overlay !== void 0,
     drop: abi2.drop !== void 0,
     load: code !== void 0 && code.load !== void 0,
-    contain: code !== void 0 && code.load !== void 0 && code.contain === true
+    contain: code !== void 0 && code.load !== void 0 && code.contain === true,
+    store: abi2.store !== void 0,
+    triggers: abi2.triggers !== void 0,
+    gmcp: abi2.gmcp?.on !== void 0,
+    msdp: abi2.msdp?.on !== void 0,
+    events: abi2.events?.on !== void 0,
+    session: abi2.session !== void 0,
+    perm: abi2.perm !== void 0,
+    worlds: abi2.worlds?.list !== void 0,
+    screens: abi2.screens?.register !== void 0,
+    bar: abi2.bar?.set !== void 0,
+    menu: abi2.menu?.section?.set !== void 0,
+    arrangement: abi2.arrangement?.get !== void 0,
+    exec: abi2.exec?.run !== void 0,
+    dialog: abi2.dialog !== void 0,
+    target: abi2.target !== void 0
   };
 }
 function capabilities() {
@@ -2649,6 +2665,24 @@ var gmcp = {
     remove(entry) {
       need(abi2.gmcp.supports, "gmcp.supports.remove", "gmcp").remove(entry);
     }
+  }
+};
+var msdp = {
+  /** Calls `fn(name, value)` for every variable the game reports. @returns A handle for `off`. */
+  on(fn2) {
+    return need(abi2.msdp, "msdp.on", "msdp").on(fn2);
+  },
+  /** Ends a listener made by `on`. */
+  off(handle) {
+    need(abi2.msdp, "msdp.off", "msdp").off(handle);
+  },
+  /** The latest value of a variable, or with no name an object of all of them. */
+  get(name) {
+    return need(abi2.msdp, "msdp.get", "msdp").get(name);
+  },
+  /** Sends one variable to the game. */
+  send(name, value) {
+    need(abi2.msdp, "msdp.send", "msdp").send(name, value);
   }
 };
 var events = {
@@ -6757,6 +6791,7 @@ var api = {
   gmcp,
   line,
   menu,
+  msdp,
   native,
   overlay,
   perm,
@@ -6850,6 +6885,7 @@ export {
   line,
   log,
   menu,
+  msdp,
   mud3d,
   mudart,
   native,

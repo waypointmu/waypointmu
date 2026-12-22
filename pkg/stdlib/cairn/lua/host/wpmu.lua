@@ -405,6 +405,7 @@ if isTable(host.gmcp) then
   abi.gmcp.replayed = has(host.gmcp, "replayed") and function(name) return host.gmcp.replayed(name) end or nil
   abi.gmcp.supports = isTable(host.gmcp.supports) and optional(host.gmcp.supports, { "add", "remove" }) or nil
 end
+abi.msdp = optional(host.msdp, { "on", "off", "get", "send" })
 abi.events = optional(host.events, { "on", "off" })
 abi.perm = optional(host.perm, { "has", "request" })
 if isTable(host.worlds) then
