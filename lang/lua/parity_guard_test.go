@@ -88,6 +88,7 @@ var parityAllow = map[string]string{
 	"gmcp.supportReport": "differs by design: Lua reads GMCP through the gnext object (gnext:data, gnext:on(\"gmcp\", ...), gnext:send) and wpmu.on(\"gmcp\", fn); no wpmu.gmcp.get/on/tree",
 	"gmcp.tree":          "differs by design: Lua reads GMCP through the gnext object (gnext:data, gnext:on(\"gmcp\", ...), gnext:send) and wpmu.on(\"gmcp\", fn); no wpmu.gmcp.get/on/tree",
 	// differs by design: Lua keeps data in wpmu.db (SQLite) and wpmu.var / wpmu.settings; the JS store.kv/store.db names have no Lua twin yet (plan: alias store.kv.* onto wpmu.var and store.db.* onto wpmu.db)
+	"store.get":       "differs by design: Lua keeps data in wpmu.db and wpmu.var (see store.kv.*)",
 	"store.db.exec":   "differs by design: Lua keeps data in wpmu.db (SQLite) and wpmu.var / wpmu.settings; the JS store.kv/store.db names have no Lua twin yet (plan: alias store.kv.* onto wpmu.var and store.db.* onto wpmu.db)",
 	"store.db.query":  "differs by design: Lua keeps data in wpmu.db (SQLite) and wpmu.var / wpmu.settings; the JS store.kv/store.db names have no Lua twin yet (plan: alias store.kv.* onto wpmu.var and store.db.* onto wpmu.db)",
 	"store.delete":    "differs by design: Lua keeps data in wpmu.db (SQLite) and wpmu.var / wpmu.settings; the JS store.kv/store.db names have no Lua twin yet (plan: alias store.kv.* onto wpmu.var and store.db.* onto wpmu.db)",
@@ -103,6 +104,7 @@ var parityAllow = map[string]string{
 	"fs.remove": "pending Lua port: not yet ported, cheap (the Lua side needs a Host hook): file access in the package folder",
 	"fs.write":  "pending Lua port: not yet ported, cheap (the Lua side needs a Host hook): file access in the package folder",
 	// pending Lua port: not yet ported (no Lua host hook; see docs plan lua-js-parity)
+	"supports":          "pending Lua port: needs the display capabilities (Options.Display) in the Lua options",
 	"media.play":        "pending Lua port: not yet ported (no Lua host hook; see docs plan lua-js-parity)",
 	"media.stop":        "pending Lua port: not yet ported (no Lua host hook; see docs plan lua-js-parity)",
 	"display":           "pending Lua port: not yet ported (no Lua host hook; see docs plan lua-js-parity)",
