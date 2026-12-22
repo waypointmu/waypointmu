@@ -181,14 +181,16 @@
       ]
      ],
      "expect": {
-      "err": "no session"
+      "err": "not available in this client"
      },
      "lua": {
-      "expect": {
-       "err": "not available in this client"
-      }
+      "bare": true,
+      "later": true
      },
-     "note": "no session behind the call: JS says so, Lua says capture is not available in this client"
+     "note": "no session host behind the call: the same message in both; Lua waits for the answer, so it runs without pcall"
+    },
+    {
+     "host": "settle"
     }
    ]
   }

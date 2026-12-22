@@ -216,6 +216,7 @@ func (e *luaContractEngine) Host(op string, ms int, text string, data map[string
 		if e.settle != nil {
 			e.settle()
 		}
+		e.h.advance(0) // a resumed script is scheduled on the host's clock
 	default:
 		f := e.hostOps[op]
 		if f == nil {

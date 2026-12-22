@@ -191,7 +191,7 @@
    ]
   },
   {
-   "name": "settings-for-a-script-that-is-no-package",
+   "name": "settings-for-a-script-with-no-package",
    "rig": [
     "player"
    ],
@@ -202,7 +202,7 @@
     {
      "call": "pkg.settings",
      "expect": {
-      "err": "is for packages"
+      "err": "not available"
      }
     }
    ]
