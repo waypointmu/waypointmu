@@ -3,5 +3,11 @@
   {"call":"stats","expect":{"type":"object"}},
   {"call":"echo","args":["hello"],"expect":{"done":true}},
   {"calls":"host:echo","equals":[["hello"]]}
+ ]},
+ {"name":"use-needs-a-client-hook","steps":[
+  {"call":"use","args":["map"],"expect":{"err":"widgets"}}
+ ]},
+ {"name":"stub-notice","engines":["js"],"steps":[
+  {"call":"ui.notice","expect":{"err":"not implemented"}}
  ]}
 ]}

@@ -105,6 +105,12 @@ func runCase(t *testing.T, lang string, c abi.Case, e Engine) {
 			pull()
 		case s.Calls != "":
 			pull()
+			if s.Count != nil {
+				if len(cbs[s.Calls]) != *s.Count {
+					t.Fatalf("%s: function %q was called %d times (%s), want %d", where, s.Calls, len(cbs[s.Calls]), enc(cbs[s.Calls]), *s.Count)
+				}
+				continue
+			}
 			if !equalJSON(norm(cbs[s.Calls]), norm(anySlice(s.Equals))) {
 				t.Fatalf("%s: function %q was called with %s, want %s", where, s.Calls, enc(cbs[s.Calls]), enc(s.Equals))
 			}
@@ -121,6 +127,7 @@ func runCase(t *testing.T, lang string, c abi.Case, e Engine) {
 			if !ok {
 				t.Fatalf("%s: the call produced no result line\n%s\noutput: %v", where, src, e.Output())
 			}
+			t.Logf("[%s] %s(%s) -> %s", lang, s.Call, strings.Join(argStrings(s.Args), ", "), res)
 			if err := check(s.Expect, res); err != nil {
 				t.Errorf("%s [%s]: %v\n  script: %s", where, lang, err, strings.ReplaceAll(src, "\n", " "))
 			}
@@ -493,4 +500,12 @@ func quote(lang, s string) string {
 	}
 	b.WriteByte('"')
 	return b.String()
+}
+
+func argStrings(a []any) []string {
+	out := make([]string, len(a))
+	for i, v := range a {
+		out[i] = enc(v)
+	}
+	return out
 }

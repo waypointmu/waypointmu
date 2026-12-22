@@ -82,6 +82,8 @@ type Step struct {
 	// Calls checks the invocations the function named so far recorded: Equals is the list of argument lists.
 	Calls  string `json:"calls,omitempty"`
 	Equals []any  `json:"equals,omitempty"`
+	// Count checks only how many times the function was called.
+	Count *int `json:"count,omitempty"`
 	// Note says why (documentation of the case).
 	Note string `json:"note,omitempty"`
 }
