@@ -127,6 +127,11 @@ type Call struct {
 	World string `json:"world,omitempty"`
 	OK    bool   `json:"ok"`
 	Err   string `json:"err,omitempty"`
+	// Act marks a call of a tool that changes things; Detail is what it was asked and Answer a clip
+	// of what it said (both cleaned), for the activity log.
+	Act    bool   `json:"act,omitempty"`
+	Detail string `json:"-"`
+	Answer string `json:"-"`
 }
 
 // State is what the client shows. The token is never part of it.
@@ -326,12 +331,29 @@ func (s *Server) write(c Call) {
 	if !c.OK {
 		result = "refused: " + c.Err
 	}
-	fmt.Fprintf(f, "%s %s world=%q %s\n", time.UnixMilli(c.T).Format(time.RFC3339), c.Name, c.World, result)
+	label := ""
+	if c.Act {
+		label = " ACT"
+	}
+	line := fmt.Sprintf("%s%s %s world=%q %s", time.UnixMilli(c.T).Format(time.RFC3339), label, c.Name, c.World, result)
+	if c.Detail != "" {
+		line += " asked=" + c.Detail
+	}
+	if c.Answer != "" {
+		line += " answer=" + strconv.Quote(c.Answer)
+	}
+	fmt.Fprintln(f, line)
 }
 
 // record logs a request and tells the client.
 func (s *Server) record(name, world string, err error) {
-	c := Call{T: time.Now().UnixMilli(), Name: name, World: clip(oneLine(world), 80), OK: err == nil}
+	s.recordDetail(name, world, err, false, "", "")
+}
+
+// recordDetail is record for a tool: act says it changes things, detail what it was asked and
+// answer a clip of what it said.
+func (s *Server) recordDetail(name, world string, err error, act bool, detail, answer string) {
+	c := Call{T: time.Now().UnixMilli(), Name: name, World: clip(oneLine(world), 80), OK: err == nil, Act: act, Detail: detail, Answer: answer}
 	if err != nil {
 		c.Err = clip(oneLine(err.Error()), 200)
 	}

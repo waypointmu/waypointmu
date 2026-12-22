@@ -96,8 +96,8 @@ func Question(verb string, port int) (title, text string) {
 		where, who = "through a socket only your own account can open", "A program of yours"
 	}
 	if verb == "act" {
-		return "Allow remote control: inspect and act?",
-			fmt.Sprintf("%s can read your worlds' text and screens, send lines to your games and operate this client, %s, until you quit or type /remote off.", who, where)
+		return "Allow remote control: FULL CONTROL (inspect and act)?",
+			fmt.Sprintf("%s can read your worlds' text and screens, send lines to your games, operate this client and run Lua, JavaScript and TinyFugue code in your worlds with every capability, %s, until you quit or type /remote off. Only allow it on your own computer.", who, where)
 	}
 	return "Allow remote inspection?",
 		fmt.Sprintf("%s can read your worlds' text, screens and traffic (passwords are removed), %s, until you quit or type /remote off.", who, where)
@@ -118,7 +118,7 @@ func Describe(st State) []string {
 	}
 	mode := "inspect only"
 	if st.Act {
-		mode = "inspect and act"
+		mode = "FULL CONTROL: inspect and act, code runs with every capability"
 	}
 	return []string{fmt.Sprintf("%% Remote control is ON (%s) at %s. /remote off turns it off.", mode, st.Address),
 		"% To add it to Claude Code (once): " + st.Command}

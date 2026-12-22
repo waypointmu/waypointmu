@@ -24,6 +24,8 @@ const (
 	maxFrames     = 300
 	maxLogEntries = 300
 	maxLineSent   = 4096
+	maxDetail     = 400 // of what an acting tool was asked, in the activity log
+	maxAnswerLog  = 200 // of its answer
 )
 
 var errNoAct = errors.New("acting is not allowed: only the person at the computer can allow it (start with --remote-act, or type /remote act)")
@@ -58,8 +60,12 @@ func add[In any](s *Server, srv *mcp.Server, name, desc string, act bool, h Tool
 			var w struct {
 				World string `json:"world"`
 			}
+			detail := ""
 			if b, e := json.Marshal(in); e == nil {
 				_ = json.Unmarshal(b, &w)
+				if act { // what an acting tool was asked, for the activity log
+					detail = s.scrub().Text(clip(oneLine(string(b)), maxDetail))
+				}
 			}
 			defer func() {
 				if r := recover(); r != nil {
@@ -68,7 +74,16 @@ func add[In any](s *Server, srv *mcp.Server, name, desc string, act bool, h Tool
 				if err != nil {
 					err = errors.New(s.scrub().Text(err.Error()))
 				}
-				s.record(name, w.World, err)
+				answer := ""
+				if act && err == nil && res != nil {
+					for _, c := range res.Content {
+						if t, ok := c.(*mcp.TextContent); ok {
+							answer = s.scrub().Text(clip(oneLine(t.Text), maxAnswerLog))
+							break
+						}
+					}
+				}
+				s.recordDetail(name, w.World, err, act, detail, answer)
 			}()
 			if act && !s.cfg.Act {
 				return nil, nil, errNoAct
@@ -139,6 +154,8 @@ func (s *Server) build() *mcp.Server {
 	})
 	s.addInspect(srv)
 	s.addAct(srv)
+	s.addInspector(srv)
+	s.addWidgets(srv)
 	if f, ok := s.cfg.Host.(FrontTools); ok {
 		f.FrontTools(s, srv)
 	}
@@ -292,7 +309,10 @@ func (s *Server) traffic(_ context.Context, in trafficIn) (*mcp.CallToolResult, 
 			if in.Match != "" && !strings.Contains(strings.ToLower(frameText(devtools.Frame{Name: f.Name, Text: text}, value)), strings.ToLower(in.Match)) {
 				continue
 			}
-			m := map[string]any{"t": time.UnixMilli(f.T).Format("15:04:05.000"), "dir": f.Dir, "kind": f.Kind}
+			m := map[string]any{"t": time.UnixMilli(f.T).Format("15:04:05.000"), "dir": f.Dir, "kind": f.Kind, "seq": f.Seq}
+			if f.Via != "" {
+				m["via"] = f.Via // what this client saw of a relay-held world, relayed by that relay
+			}
 			if f.Name != "" {
 				m["name"] = f.Name
 			}
@@ -317,7 +337,16 @@ func (s *Server) traffic(_ context.Context, in trafficIn) (*mcp.CallToolResult, 
 		}
 		slices.Reverse(frames)
 	}
-	out := map[string]any{"messages": frames, "note": "recorded since the client started with remote control"}
+	out := map[string]any{"messages": frames, "note": "recorded since the client started with remote control; frames with via are what this client received of a world a relay holds (the relay's own Developer Tools has the raw bytes)"}
+	if len(frames) == 0 {
+		if hub := s.cfg.Host.DevTools(); hub != nil {
+			seen := map[string]int{}
+			for _, f := range hub.Frames("") {
+				seen[f.Session]++
+			}
+			out["framesBySession"] = seen // a world named differently from its tab shows here
+		}
+	}
 	err := s.cfg.Host.Do(func() {
 		g, err := s.cfg.Host.Gplus(in.World)
 		if err != nil {

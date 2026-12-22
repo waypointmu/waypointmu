@@ -206,7 +206,8 @@ func TestActAndRedaction(t *testing.T) {
 	if len(h.sent) != 0 {
 		t.Fatal("sent without act")
 	}
-	// no tool changes what is allowed, runs code or reaches files
+	// no tool changes what is allowed or reaches files; the owner's explicit exception is eval (and
+	// abi_call), which run code in the world's realm and exist only for acting: they must be act tools
 	tools, err := cs.ListTools(context.Background(), nil)
 	if err != nil {
 		t.Fatal(err)
@@ -214,6 +215,9 @@ func TestActAndRedaction(t *testing.T) {
 	for _, x := range tools.Tools {
 		for _, bad := range []string{"remote", "eval", "exec", "shell", "file", "developer", "setting"} {
 			if strings.Contains(x.Name, bad) {
+				if x.Name == "eval" && x.Annotations != nil && !x.Annotations.ReadOnlyHint {
+					continue
+				}
 				t.Errorf("a tool named %s", x.Name)
 			}
 		}

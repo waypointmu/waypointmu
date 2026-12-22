@@ -70,7 +70,11 @@ func renderFrame(sc *Scrubber, f devtools.Frame) string {
 	if strings.Contains(strings.ToLower(f.Name), ".login") {
 		text = "SB " + f.OptName + " " + f.Name + " " + diaglog.Hidden
 	}
-	return fmt.Sprintf("%d %s %s %s", f.Seq, time.UnixMilli(f.T).Format("15:04:05.000"), arrow, clip(sc.Text(text), maxFrameText))
+	via := ""
+	if f.Via != "" {
+		via = "via " + f.Via + " " // a world a relay holds: what this client received from the relay
+	}
+	return fmt.Sprintf("%d %s %s %s%s", f.Seq, time.UnixMilli(f.T).Format("15:04:05.000"), arrow, via, clip(sc.Text(text), maxFrameText))
 }
 
 func (s *Server) network(_ context.Context, in networkIn) (*mcp.CallToolResult, error) {
