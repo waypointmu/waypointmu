@@ -712,6 +712,79 @@ func (l *Libs) recordLibrary(g *gmcpkg.Manager, id string) (string, LockEntry, e
 	return name, lockOf(l.Home, entry), nil
 }
 
+// Record puts releases the standard installed (from a file, an address or a listing) in the library
+// index as well: it marks each waypointmu/ library as one, copies its files to <Home>/pkgs/<name>/<version>
+// and lists it in packages.json, so the clients load that version and the package manager lists it.
+// The state's record and the index are then one fact. Ids that are not libraries of the engine are
+// passed over. It returns the names it recorded.
+func (l *Libs) Record(g *gmcpkg.Manager, ids ...string) ([]string, error) {
+	var libs []string
+	for _, id := range ids {
+		r, err := g.Get("", id)
+		if err != nil || !LibraryRecord(r) {
+			continue
+		}
+		libs = append(libs, id)
+	}
+	if len(libs) == 0 {
+		return nil, nil
+	}
+	lf, err := l.Lock()
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	for _, id := range libs {
+		name, e, err := l.recordLibrary(g, id)
+		if err != nil {
+			return names, err
+		}
+		lf.Libs[name] = e
+		names = append(names, name)
+	}
+	return names, l.saveLock(lf)
+}
+
+// Heal completes what an install left half done: a library the state records at a version the index
+// does not have (or does not list at all) is recorded in the index from its stored archive. It
+// returns "name version" for each one it repaired. Copies that live in a shared layer are left alone.
+func (l *Libs) Heal(g *gmcpkg.Manager) ([]string, error) {
+	list, err := g.List()
+	if err != nil {
+		return nil, err
+	}
+	lf, err := l.Lock()
+	if err != nil {
+		return nil, err
+	}
+	var ids []string
+	for _, r := range list {
+		if r.World != "" || r.Shared != "" || r.Foreign != nil || r.Linked != "" || !LibraryRecord(r) {
+			continue
+		}
+		name := strings.TrimPrefix(r.ID, LibNamespace)
+		e, ok := lf.Libs[name]
+		if ok && e.Version == r.Version {
+			if st, err := os.Stat(e.Dir); err == nil && st.IsDir() {
+				continue
+			}
+		}
+		if ok && gmcpkg.InRange(e.Version, ">"+r.Version) {
+			continue // the index has a newer one than the record: that is the one in use
+		}
+		ids = append(ids, r.ID)
+	}
+	var done []string
+	for _, id := range ids {
+		if _, err := l.Record(g, id); err != nil {
+			return done, err
+		}
+		r, _ := g.Get("", id)
+		done = append(done, strings.TrimPrefix(id, LibNamespace)+" "+r.Version)
+	}
+	return done, nil
+}
+
 // InstallSigned installs the signed releases it is given into this home for everyone who reads it,
 // whatever platform each is for: the index records that, and each program uses only what names it.
 // It needs no network and no store of its own: the signature must chain to the built-in root, and

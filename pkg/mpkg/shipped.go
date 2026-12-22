@@ -115,6 +115,39 @@ func (m *Manager) InstallShipped(archive []byte, done Done) {
 	})
 }
 
+// libs is the library index of the data folder (packages.json), the other half of what a library's
+// record in the standard's state says.
+func (m *Manager) libs() *pkg.Libs {
+	return &pkg.Libs{Home: m.o.DataDir, Layers: paths.System().SystemShares()}
+}
+
+// HealLibraries completes a library install that was left half done: a record of the standard that
+// is newer than (or missing from) the library index is put in the index from its stored archive, so
+// the package manager and the scripts agree on the version. It says so once, when it did. Call it on
+// the loop; done is called on it, with an empty message when nothing needed repair.
+func (m *Manager) HealLibraries(done Done) {
+	if m.o.DataDir == "" {
+		done.call("", nil)
+		return
+	}
+	run(m, func(context.Context) ([]string, error) {
+		g, err := m.Std()
+		if err != nil {
+			return nil, err
+		}
+		return m.libs().Heal(g)
+	}, func(got []string, err error) {
+		if len(got) > 0 {
+			m.stdChanged()
+			m.libraryChanged()
+			m.logf("", "%% library index repaired: %s", strings.Join(got, ", "))
+			done.call("% The library index was brought up to date with what was installed: "+strings.Join(got, ", ")+".", err)
+			return
+		}
+		done.call("", err)
+	})
+}
+
 // AdoptShared brings the packages installed in the shared folders (the administrator's, the distribution's, and
 // the data folder's own: what an installer put there) that are for this client into the account: they are read
 // where they are, nothing is copied, and a package for another program (the desktop client's, say) is not this

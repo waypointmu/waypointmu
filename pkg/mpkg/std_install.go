@@ -176,6 +176,10 @@ func (m *Manager) stdAsk(q Request, plan stdPlan, from string, done Done) {
 		}
 		// nothing to change: it is installed already
 		id := nz(q.Arg, from)
+		if healed := m.healLibrary(); healed != "" {
+			done.call(healed, nil)
+			return
+		}
 		if r, ok := m.stdGet("", id); ok && !q.LibraryOnly && q.World != "" && r.Kind == "world" && !r.ClientWide {
 			done.call(m.stdEnable(q.World, id))
 			return
@@ -384,10 +388,26 @@ func (m *Manager) stdCommit(q Request, plan stdPlan, main gmcpkg.Change, from st
 			m.stdChanged()
 		}
 	}
+	// a library is listed from the library index, not from the records: both are written together
+	var ids []string
+	for _, r := range installed {
+		ids = append(ids, r.ID)
+	}
+	if _, err := m.libs().Record(g, ids...); err != nil {
+		restart()
+		done.call("", fmt.Errorf("%s was installed but could not be put in the library index: %w", main.ID, err))
+		return
+	}
+	m.stdChanged()
 	now, ok := m.stdGet("", main.ID)
 	if !ok {
-		done.call("", fmt.Errorf("%s was not installed", main.ID))
-		return
+		// the records hide libraries, so the state itself says whether it was installed
+		r, err := g.Get("", main.ID)
+		if err != nil {
+			done.call("", fmt.Errorf("%s was not installed", main.ID))
+			return
+		}
+		now = r
 	}
 	msg := fmt.Sprintf("%% Installed %s %s.", now.ID, now.Version)
 	errs := restart()
@@ -457,6 +477,14 @@ func (m *Manager) stdUpdate(world, id string, done Done) {
 		}
 		if err := m.connectRepository(ctx); err != nil {
 			return out, err
+		}
+		if r.Shared != "" {
+			// a copy installed for everyone (or that came with the client) is not changed: the newer
+			// release lands in this account's own layer and is used instead of it
+			if out.p, err = g.PrepareInstall(ctx, gmcpkg.Request{ID: id, NoActivate: true}); err != nil {
+				return out, err
+			}
+			return out, checkReserved(ctx, g, out.p)
 		}
 		if out.p, err = g.PrepareUpdate(ctx, "", id); err != nil {
 			return out, err
@@ -609,4 +637,20 @@ func (m *Manager) stdLibrariesOf(recs []Record) []string {
 		}
 	}
 	return out
+}
+
+// healLibrary says "installed already" only of what the library index really has: a library the
+// state has at a version the index lacks is completed instead. It returns the message when it did.
+func (m *Manager) healLibrary() string {
+	g, err := m.Std()
+	if err != nil {
+		return ""
+	}
+	got, err := m.libs().Heal(g)
+	if err != nil || len(got) == 0 {
+		return ""
+	}
+	m.stdChanged()
+	m.libraryChanged()
+	return "% The library index was brought up to date with what was installed: " + strings.Join(got, ", ") + "."
 }
