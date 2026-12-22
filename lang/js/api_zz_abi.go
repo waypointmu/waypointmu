@@ -11,6 +11,7 @@ package js
 // The file name sorts after api.go, whose init creates syncFns, asyncFns and fastFns.
 
 import (
+	"github.com/waypointmu/waypointmu/pkg/itemtree"
 	"github.com/waypointmu/waypointmu/store"
 	"strings"
 	"time"
@@ -78,6 +79,12 @@ func (r *Realm) abiClose() {
 	r.abiClosers, r.abiState = nil, nil
 }
 
+func (c jsCtx) ItemOwner() string {
+	if c.r.owner.Kind == perm.User {
+		return itemtree.OwnerProfile
+	}
+	return "pkg:" + c.r.id
+}
 func (c jsCtx) HintsOwner() string { return c.r.hintsOwner() }
 func (c jsCtx) Session() string    { return c.r.session() }
 func (c jsCtx) OwnerKey() string   { return "js:" + c.r.id }
@@ -105,6 +112,7 @@ func (c jsCtx) Hosts() abi.Hosts {
 	o := c.r.rt.rs.o
 	h.Focus, h.ClipboardSet, h.ClipboardGet, h.ArrangementPath = o.Focus, o.Clipboard, o.ClipboardRead, o.ArrangementPath
 	h.GMCP = o.GMCP
+	h.Items = o.Items
 	h.Keys, h.KeyCommand = o.Keys, o.KeyCommand
 	h.Hints = abi.HintsFunc(o.Hints)
 	if o.Sessions != nil {

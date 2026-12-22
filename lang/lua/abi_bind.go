@@ -12,6 +12,7 @@ package lua
 
 import (
 	"errors"
+	"github.com/waypointmu/waypointmu/pkg/itemtree"
 	"time"
 
 	"encoding/json"
@@ -65,6 +66,9 @@ func (c luaCtx) Hosts() abi.Hosts {
 	}
 	if reg, kh := c.r.keysReg(); reg != nil {
 		h.Keys, h.KeyCommand = reg, kh.KeyCommand
+	}
+	if ih, ok := c.r.host.(ItemTreeHost); ok {
+		h.Items = ih.ItemTree
 	}
 	h.GMCP = c.r.gmcpState()
 	if sh := c.r.SessionHostOf(); sh != nil {
@@ -144,6 +148,12 @@ func (so *scriptEnv) abiClose() {
 	so.abiClosers, so.abiState = nil, nil
 }
 
+func (c luaCtx) ItemOwner() string {
+	if strings.HasPrefix(c.so.name, "pkg:") {
+		return c.so.name
+	}
+	return itemtree.OwnerProfile
+}
 func (c luaCtx) HintsOwner() string { return "user" } // Lua scripts are the user's (a package of the standard shares the user's category)
 func (c luaCtx) Session() string    { return c.r.protocolSession() }
 func (c luaCtx) OwnerKey() string   { return "lua:" + c.so.name }

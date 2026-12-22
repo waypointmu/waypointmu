@@ -177,6 +177,8 @@ type Ctx interface {
 	// Owner is the caller's id (the package or script name). KeyOwner names its key bindings in the shared registry.
 	Owner() string
 	KeyOwner() string
+	// ItemOwner is who the items the caller makes belong to ("pkg:<id>" for a package, itemtree.OwnerProfile for the player's own scripts).
+	ItemOwner() string
 	// HintsOwner names the caller to the hints service: "user", "ext:<id>" or "pkg:<id>".
 	HintsOwner() string
 	// Session is the caller's session key in the GMCP state (the world's, or the relay's name for it).

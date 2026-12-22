@@ -87,6 +87,24 @@ declare namespace wpmu {
   /** Removes a suggested completion word.
    *  Permission: input (standard packages). */
   function input_unsuggest(word: string): boolean; // input.unsuggest
+  /** Adds an item (trigger, alias, timer, ...) to the package's item tree.
+   *  Permission: send + lines + input (standard packages). */
+  function items_add(kind: string, spec: Record<string, unknown>): number; // items.add
+  /** Returns the ancestor chain of an item.
+   *  Permission: send + lines + input (standard packages). */
+  function items_ancestors(kind: string, id: number): unknown[]; // items.ancestors
+  /** Enables or disables an item.
+   *  Permission: send + lines + input (standard packages). */
+  function items_enable(kind: string, id: number, on?: boolean): boolean; // items.enable
+  /** Finds items by kind and name.
+   *  Permission: send + lines + input (standard packages). */
+  function items_find(kind: string, name: string, opts?: Record<string, unknown>): unknown[]; // items.find
+  /** Returns one item by kind and id.
+   *  Permission: send + lines + input (standard packages). */
+  function items_get(kind: string, id: number): Record<string, unknown>; // items.get
+  /** Deletes an item.
+   *  Permission: send + lines + input (standard packages). */
+  function items_remove(kind: string, id: number): boolean; // items.remove
   /** Binds a key chord (e.g. "Ctrl+Shift+F5"; modifiers Ctrl, Alt, Shift, Meta) to a function, run on the engine loop, or to a command string, sent as the player's typed command. Returns the binding id. The most recent enabled binding of a chord wins a press; the head sends the key on only when no binding took it. Bindings go when the package's realm closes.
    *  Permission: input. */
   function keys_bind(chord: string, handler: (...args: any[]) => unknown): number; // keys.bind

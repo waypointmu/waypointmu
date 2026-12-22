@@ -9,6 +9,7 @@ import (
 	"github.com/waypointmu/waypointmu/gmcp"
 	"github.com/waypointmu/waypointmu/head"
 	"github.com/waypointmu/waypointmu/keys"
+	"github.com/waypointmu/waypointmu/pkg/itemtree"
 	"github.com/waypointmu/waypointmu/world"
 	"strings"
 	"unicode"
@@ -17,6 +18,8 @@ import (
 // Hosts are the client services entries use; a nil member means "not available in this client".
 type Hosts struct {
 	Widgets WidgetsHost
+	// Items is the world's persistent item tree; nil: none.
+	Items func(world string) *itemtree.Tree
 	// Keys holds the client's key bindings and KeyCommand runs a bound command string; nil: not available.
 	Keys       *keys.Registry
 	KeyCommand func(world, owner, text string) error

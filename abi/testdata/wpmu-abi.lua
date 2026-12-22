@@ -190,6 +190,56 @@ function wpmu.input.unblock(word) end
 ---@return string|nil error
 function wpmu.input.unsuggest(word) end
 
+--- Adds an item (trigger, alias, timer, ...) to the package's item tree.
+--- Permission: send + lines + input (standard packages).
+---@param kind string
+---@param spec table
+---@return number|nil
+---@return string|nil error
+function wpmu.items.add(kind, spec) end
+
+--- Returns the ancestor chain of an item.
+--- Permission: send + lines + input (standard packages).
+---@param kind string
+---@param id number
+---@return table|nil
+---@return string|nil error
+function wpmu.items.ancestors(kind, id) end
+
+--- Enables or disables an item.
+--- Permission: send + lines + input (standard packages).
+---@param kind string
+---@param id number
+---@param on? boolean
+---@return boolean|nil
+---@return string|nil error
+function wpmu.items.enable(kind, id, on) end
+
+--- Finds items by kind and name.
+--- Permission: send + lines + input (standard packages).
+---@param kind string
+---@param name string
+---@param opts? table
+---@return table|nil
+---@return string|nil error
+function wpmu.items.find(kind, name, opts) end
+
+--- Returns one item by kind and id.
+--- Permission: send + lines + input (standard packages).
+---@param kind string
+---@param id number
+---@return table|nil
+---@return string|nil error
+function wpmu.items.get(kind, id) end
+
+--- Deletes an item.
+--- Permission: send + lines + input (standard packages).
+---@param kind string
+---@param id number
+---@return boolean|nil
+---@return string|nil error
+function wpmu.items.remove(kind, id) end
+
 --- Binds a key chord (e.g. "Ctrl+Shift+F5"; modifiers Ctrl, Alt, Shift, Meta) to a function, run on the engine loop, or to a command string, sent as the player's typed command. Returns the binding id. The most recent enabled binding of a chord wins a press; the head sends the key on only when no binding took it. Bindings go when the package's realm closes.
 --- Permission: input.
 ---@param chord string
