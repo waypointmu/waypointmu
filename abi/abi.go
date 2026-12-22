@@ -16,6 +16,7 @@ package abi
 import (
 	"encoding/json"
 	"errors"
+	"sync"
 	"time"
 
 	"fmt"
@@ -45,6 +46,18 @@ type Param struct {
 	Name     string
 	Type     string // "string", "number", "boolean", "object", "array", "function", "any"
 	Optional bool
+	// Doc says what the parameter is (every parameter of every entry has one: the guard in docs_test.go).
+	Doc string
+	// TS is the TypeScript type when Type is too coarse for the d.ts ("" derives it from Type).
+	TS string
+}
+
+// Example is a short use of an entry for the reference and the declarations.
+type Example struct {
+	// JS and Lua are the code in each language ("" when the entry has no form there).
+	JS, Lua string
+	// Note says what it shows.
+	Note string
 }
 
 // Tier is how an entry binds to an engine (docs/guide/abi/adding-a-call.md has the decision tree).
@@ -249,6 +262,16 @@ type Entry struct {
 	ClientOnly bool
 	// Contract names the contract (Contracts) every engine's implementation must pass; required for Native.
 	Contract string
+	// ResultDoc says what the call gives back ("" for a call with no result).
+	ResultDoc string
+	// ResultTS is the TypeScript result type when Result is too coarse ("" derives it from Result).
+	ResultTS string
+	// Examples are short uses, in each language.
+	Examples []Example
+	// Notes are per-language form notes: how the call differs in a language ("js", "lua"): another name, another argument shape, a callback for a promise. Required where the forms differ (docs_test.go).
+	Notes map[string]string
+	// Detail is a longer description than Doc: caveats, limits, what a refusal looks like (the d.ts and the reference show it).
+	Detail string
 }
 
 // TierOf is the entry's tier, Auto when unset.
@@ -337,6 +360,7 @@ func Register(es ...*Entry) {
 
 // Table is every entry, sorted by path.
 func Table() []*Entry {
+	applyRowDocs()
 	out := append([]*Entry(nil), table...)
 	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
 	return out
@@ -344,6 +368,7 @@ func Table() []*Entry {
 
 // Lookup returns the entry at path.
 func Lookup(path string) (*Entry, bool) {
+	applyRowDocs()
 	for _, e := range table {
 		if e.Path == path {
 			return e, true
@@ -369,4 +394,28 @@ func (e *Entry) Shape() string {
 // WrapPermission is an error that wraps ErrPermission with a reason.
 func WrapPermission(format string, a ...any) error {
 	return fmt.Errorf("%w: %s", ErrPermission, fmt.Sprintf(format, a...))
+}
+
+// rowDoc is the text of an entry that is not a handler yet (docs_rows.go).
+type rowDoc struct{ Doc, Perm string }
+
+var docsOnce sync.Once
+
+// applyRowDocs puts the text of docs_rows.go on the entries that have none of their own; the first
+// call of Table or Lookup does it.
+func applyRowDocs() {
+	docsOnce.Do(func() {
+		for _, e := range table {
+			if d, ok := rowDocs[e.Path]; ok && e.Doc == "" {
+				e.Doc, e.PermDoc = d.Doc, d.Perm
+			}
+			if n, ok := formNotes[e.Path]; ok && e.Notes == nil {
+				e.Notes = n
+			}
+			if e.Detail == "" {
+				e.Detail = tsDetails[e.Path]
+			}
+			documentParams(e)
+		}
+	})
 }

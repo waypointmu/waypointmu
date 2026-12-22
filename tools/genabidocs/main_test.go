@@ -18,11 +18,10 @@ func read(t *testing.T, rel string) []byte {
 	return b
 }
 
-// The reference is current: every function in the golden file has a description and a
-// permission, no description is left over, and docs/guide/abi/wpmu-api-reference.md is what the
-// generator writes now.
+// The reference is current: every entry of the table has its text, the golden file and the table agree, and
+// docs/guide/abi/wpmu-api-reference.md is what the generator writes now.
 func TestReferenceIsCurrent(t *testing.T) {
-	out, err := Generate(read(t, goldenPath), read(t, descPath))
+	out, err := Generate(read(t, goldenPath))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,14 +30,14 @@ func TestReferenceIsCurrent(t *testing.T) {
 	}
 }
 
-func TestMissingDescriptionFails(t *testing.T) {
-	g := "api 1\nsync a.b(x)\nsync c()\nglobals: x\n"
-	_, err := Generate([]byte(g), []byte(`{"a.b":{"permission":"none","description":"d"}}`))
-	if err == nil || !strings.Contains(err.Error(), "c") {
-		t.Fatalf("want an error naming c, got %v", err)
+func TestGoldenAndTableMustAgree(t *testing.T) {
+	g := string(read(t, goldenPath))
+	_, err := Generate([]byte(g + "sync zz.extra(x)\n"))
+	if err == nil || !strings.Contains(err.Error(), "zz.extra") {
+		t.Fatalf("want an error naming zz.extra, got %v", err)
 	}
-	_, err = Generate([]byte(g), []byte(`{"a.b":{"permission":"none","description":"d"},"c":{"permission":"none","description":"d"},"z":{"permission":"none","description":"d"}}`))
-	if err == nil || !strings.Contains(err.Error(), "z") {
-		t.Fatalf("want an error naming z, got %v", err)
+	_, err = Generate([]byte("api 1\nglobals: x\n"))
+	if err == nil {
+		t.Fatal("an empty golden must disagree with the table")
 	}
 }

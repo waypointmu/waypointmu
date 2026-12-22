@@ -15,7 +15,7 @@ A package may offer a **screen**: one self-contained HTML document of its own, s
 frame, with a JSON message channel between the page and the package's script. The engine gives the page nothing; all
 authority stays with the script and its permissions.
 
-Script API (`lang/js/types/wpmu-screen.d.ts`): `wpmu.screen.available`, `register({id, title, page, command,
+Script API (`abi/testdata/wpmu-abi.d.ts`, generated from the table): `wpmu.screen.available`, `register({id, title, page, command,
 families, open, message})`, `show`, `post`, `unregister`. A screen belongs to the world realm that registered it: a
 message the page addresses to a world reaches only that world's realm, which can act only on its own world.
 

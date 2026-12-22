@@ -300,7 +300,7 @@ func CheckScriptValue(value string) error       // <= 4096 bytes, printable, no 
 - **Values are checked** because worldsets.tf is read back through TF's loader: printable text
   without `%`, `$` or `\`, no line breaks, at most 4096 bytes.
 - **Bindings**: Lua `wpmu.settings.get(name)`, `set(name, value)` (true, or nil and why),
-  `unset(name)`, `list()`; JS the same names (a refusal throws; `types/wpmu-input.d.ts`); the Lua
+  `unset(name)`, `list()`; JS the same names (a refusal throws; `abi/testdata/wpmu-abi.d.ts`); the Lua
   host implements `lua.SettingsHost` (which is `ScriptSettings`), the JS binding takes
   `js.Options.Settings`. TF needs no new surface: `/worldset` and `/set` are the same settings
   (`/worldset <world> scriptvar_x=1` is what `wpmu.settings.set("scriptvar_x", 1)` writes).
@@ -418,7 +418,7 @@ func (m *Manager) Offline(world string) *Session   // the world's session, a Clo
 Script names: Lua `wpmu.session.charset()`, `set_charset(name)`, `charsets()`, `disconnect()`,
 `feed(data [, codes])`, `character()`, `latency()` (seconds); JS `wpmu.session.charset()`,
 `setCharset(name)`, `charsets()`, `disconnect()`, `feed(data, {codes})` (a string's UTF-8 bytes or
-an array of byte values), `character()`, `latency()` (types/wpmu-session.d.ts; APIVersion 8). The
+an array of byte values), `character()`, `latency()` (`abi/testdata/wpmu-abi.d.ts`; APIVersion 8). The
 bindings reach the client through `lua.SessionHost` / `js.SessionHost` (Charset, SetCharset,
 Disconnect, Feed, CharacterName, Latency), which wpmu and the WaypointMU Client implement over
 their sessions. Feeding needs no permission: it works only while the world is not connected.
@@ -722,7 +722,7 @@ func (r *Registry) Stats(world, lang string) ProfileStats
 `Match.Multi` carries an AND match's captures per condition and `Match.Open` marks a fire-length
 fire.
 
-- **JS** (`wpmu.triggers.add`, types/wpmu-triggers.d.ts): `color: {fg, bg}` instead of `pattern`;
+- **JS** (`wpmu.triggers.add`, `abi/testdata/wpmu-abi.d.ts`): `color: {fg, bg}` instead of `pattern`;
   `and: [{pattern, style, nocase} | {color}]`, `delta`, `fireLength`; the handler's event has
   `all` (each condition's groups) and `open`. Colours come from a `ColorCursor`, or from the
   clients' span cursors (`Spans()`), and compare by identity. `wpmu.stats()` counts the world's JS
@@ -1403,7 +1403,7 @@ the package manager). A package's items come from its own documents each time it
 never written into the profile.
 
 Bindings: Lua `wpmu.items.add/get/find/ancestors/enable/remove` (host interface
-`lua.ItemTreeHost`), JS the same names (`js.Options.Items`, `types/wpmu-items.d.ts`), Mudlet's
+`lua.ItemTreeHost`), JS the same names (`js.Options.Items`, `abi/testdata/wpmu-abi.d.ts`), Mudlet's
 `perm*`, `findItems`, `ancestors`, `isAncestorsActive`, `exists`, `isActive`, `getScript`,
 `setScript`, `getKeyCode`, `getProfileStats`, `saveProfile` (the Mudlet layer over
 `mudlet.Options.Items`). A package's code makes items owned by the package and may change only its
