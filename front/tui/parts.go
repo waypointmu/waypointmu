@@ -337,7 +337,8 @@ func (c *composer) say(n *ui.Node, r Rect) {
 }
 
 // messages is a log with the role "messages": each row {time, tag, tagHue, before, who, whoHue,
-// text}, wrapped with a hanging indent under the time, the newest at the bottom.
+// text, runs?}, wrapped with a hanging indent under the time, the newest at the bottom. runs, when
+// well formed (see messageRuns), draws the body in colour instead of text.
 func (c *composer) messages(n *ui.Node, r Rect) {
 	type run struct {
 		s  string
@@ -378,7 +379,14 @@ func (c *composer) messages(n *ui.Node, r Rect) {
 		}
 		who := c.p.colour(hueRole(m["whoHue"]))
 		who.Attr |= Bold
-		runs = append(runs, run{f("before"), c.p.fg("text")}, run{f("who"), who}, run{f("text"), c.p.fg("text")})
+		runs = append(runs, run{f("before"), c.p.fg("text")}, run{f("who"), who})
+		if body, ok := c.p.messageRuns(m["runs"], f("text")); ok {
+			for _, br := range body {
+				runs = append(runs, run{br.s, br.st})
+			}
+		} else {
+			runs = append(runs, run{f("text"), c.p.fg("text")})
+		}
 		var all []glyph
 		for _, x := range runs {
 			for _, ch := range x.s {
@@ -431,6 +439,95 @@ func (c *composer) messages(n *ui.Node, r Rect) {
 			x += c.b.Set(x, r.Y+y, g.r, g.st)
 		}
 	}
+}
+
+// Limits on a message's runs: more runs or more text than this is not drawn in colour (the plain
+// text is), whatever a package sends.
+const (
+	maxMessageRuns = 256
+	maxMessageText = 8192
+)
+
+type styledRun struct {
+	s  string
+	st Style
+}
+
+// messageRuns reads a messages row's optional runs [{text, fg?, bg?, bold?, dim?, italic?,
+// underline?, inverse?}] over the theme palette p. fg and bg are an ANSI palette index 0-255
+// (clamped) or "#rrggbb"; anything else leaves the part colour. ok is false, and the caller draws
+// plain, unless runs is a non-empty list of at most maxMessageRuns objects with a string text
+// whose concatenation is exactly plain (and no longer than maxMessageText). Colours become cells
+// colours like every other part's, so the renderer's depth reduction and contrast guard apply and
+// a monochrome terminal gets none.
+func (p palette) messageRuns(v ui.Value, plain string) ([]styledRun, bool) {
+	list, ok := v.([]ui.Value)
+	if !ok || len(list) == 0 || len(list) > maxMessageRuns || len(plain) > maxMessageText {
+		return nil, false
+	}
+	var out []styledRun
+	var all strings.Builder
+	for _, e := range list {
+		m, ok := e.(map[string]ui.Value)
+		if !ok {
+			return nil, false
+		}
+		t, ok := m["text"].(string)
+		if !ok {
+			return nil, false
+		}
+		all.WriteString(t)
+		if all.Len() > len(plain) {
+			return nil, false
+		}
+		st := p.fg("text")
+		if c, ok := runColour(m["fg"]); ok {
+			st.FG, st.HasFG = c, true
+		}
+		if c, ok := runColour(m["bg"]); ok {
+			st.BG, st.HasBG = c, true
+		}
+		flag := func(k string) bool { b, _ := m[k].(bool); return b }
+		if flag("bold") {
+			st.Attr |= Bold
+		}
+		if flag("dim") {
+			st.Attr |= Dim
+		}
+		if flag("italic") {
+			st.Attr |= Italic
+		}
+		if flag("underline") {
+			st.Attr |= Underline
+		}
+		if flag("inverse") {
+			st.Attr |= Reverse
+		}
+		out = append(out, styledRun{t, st})
+	}
+	if all.String() != plain {
+		return nil, false
+	}
+	return out, true
+}
+
+// runColour is an ANSI palette index (0-15 the standard colours, 16-255 xterm's cube and greys) or
+// a "#rrggbb"; ok is false for anything else.
+func runColour(v ui.Value) (display.RGB, bool) {
+	switch x := v.(type) {
+	case string:
+		if len(x) != 7 {
+			return display.RGB{}, false
+		}
+		return hexRGB(x)
+	case float64, int:
+		f, _ := num(x)
+		if math.IsNaN(f) {
+			return display.RGB{}, false
+		}
+		return display.Xterm256(int(min(max(f, 0), 255))), true
+	}
+	return display.RGB{}, false
 }
 
 // centredMap is n with its camera on the middle of the map while the whole floor fits in r: a

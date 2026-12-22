@@ -28,7 +28,7 @@
     "actions": "row: quiet buttons, wrapping",
     "quiet": "button: a secondary action",
     "say": "input: a line to speak on",
-    "messages": "log: rows {time, tag, tagHue, before, who, whoHue, text}, newest last, takes the spare height",
+    "messages": "log: rows {time, tag, tagHue, before, who, whoHue, text, runs?}, newest last, takes the spare height; runs is optional coloured text [{text, fg?, bg?, bold?, dim?, italic?, underline?, inverse?}], fg/bg an ANSI index 0-255 or \"#rrggbb\", their text joined equal to text (else text is drawn), at most 256 runs and 8192 characters",
     "mapper": "modifier of widget: fills its window, the map takes the spare height",
     "tools": "row: a widget's mode switch (tabs) and tool buttons (quiet), wrapping",
     "where": "label: where a map is; a terminal leaves it out, the map's header line says it",
