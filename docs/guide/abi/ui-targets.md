@@ -63,4 +63,4 @@ Layout menu: "Show overlays" (per world, default on) and "Allow overlays to dim 
 | `caption` | entry | A quiet line of text under the row (up to 120 characters). |
 | `fill`, `wrap` | entry | `fill`: the row spans the whole width. `wrap`: a long row takes a second line instead of scrolling (with fading edges). |
 
-Up to 64 items. `icon` is a short text or emoji glyph (up to 32 characters). The row is a `toolbar`: arrow keys move inside it, Tab leaves it.
+Up to 64 items. `icon` is a short text or emoji glyph (up to 32 characters), or the name of one of the shell's own monochrome icons, drawn in the button's theme colour: `look`, `inventory`, `who`, `score`, `settings`, `help`, `say`, `map`, `more`, and the arrows `arrow-n`, `arrow-ne`, `arrow-e`, `arrow-se`, `arrow-s`, `arrow-sw`, `arrow-w`, `arrow-nw`, `arrow-up`, `arrow-down`, `arrow-in`, `arrow-out`. Any other icon text is drawn as text. A row has no visible title (the entry `title` is its accessible name); `caption` is the optional quiet line under it. The row is a `toolbar`: arrow keys move inside it, Tab leaves it.
