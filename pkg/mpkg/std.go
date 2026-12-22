@@ -146,6 +146,10 @@ func (m *Manager) stdOpenLocked() (*gmcpkg.Manager, error) {
 // stdRecords are the installed records of the standard. Nothing is made on disk when nothing
 // of the standard was ever installed.
 func (m *Manager) stdRecords() []gmcpkg.Installed {
+	return m.foldAliases(m.stdRecordsRaw())
+}
+
+func (m *Manager) stdRecordsRaw() []gmcpkg.Installed {
 	m.std.mu.Lock()
 	defer m.std.mu.Unlock()
 	st, err := os.Stat(filepath.Join(m.stdDir(), "state.json"))
@@ -209,6 +213,7 @@ func IsStdFile(name string) bool {
 
 // stdGet is the record a world sees for id (its own, else the shared library's).
 func (m *Manager) stdGet(world, id string) (gmcpkg.Installed, bool) {
+	world = m.canon(world)
 	var shared gmcpkg.Installed
 	found := false
 	for _, r := range m.stdRecords() {
@@ -344,6 +349,7 @@ func (m *Manager) stdRecord(r gmcpkg.Installed, world string) Record {
 
 // stdList is world's packages of the standard, in load order.
 func (m *Manager) stdList(world string) []Record {
+	world = m.canon(world)
 	var rs []gmcpkg.Installed
 	for _, r := range m.stdRecords() {
 		if stdListed(r, world) {

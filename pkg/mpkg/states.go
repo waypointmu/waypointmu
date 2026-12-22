@@ -265,6 +265,7 @@ func (m *Manager) AdoptionNotice(world, id string) string {
 // when its origin world drops it. It asks nothing: the client that calls it has shown its own
 // prompt (the install prompt, AdoptionNotice). A package deactivated in the world is enabled again.
 func (m *Manager) Activate(world, id string, o ActivateOptions, done Done) {
+	world = m.canon(world)
 	if IsStdID(id) {
 		done.call(m.stdEnable(world, id))
 		return
@@ -725,6 +726,7 @@ func (m *Manager) LibraryState(id string) string {
 
 // ActivationState is a package's state in world, with the reason for waiting and failed.
 func (m *Manager) ActivationState(world, id string) (state, why string) {
+	world = m.canon(world)
 	if IsStdID(id) {
 		return m.stdState(world, id)
 	}

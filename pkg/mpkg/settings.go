@@ -216,6 +216,7 @@ func (m *Manager) value(e LibEntry, s pkg.SettingSpec, world string) (any, bool,
 // Settings is a package's Settings section in a world ("" for a client-wide package's own
 // values): its schema with the values in force, secrets masked.
 func (m *Manager) Settings(world, id string) (SettingsView, error) {
+	world = m.canon(world)
 	e, specs, err := m.settingsSchema(world, id)
 	if err != nil {
 		return SettingsView{}, err

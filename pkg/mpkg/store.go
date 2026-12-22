@@ -244,6 +244,7 @@ func (m *Manager) indexPath(world string) string {
 }
 
 func (m *Manager) index(world string) *worldIndex {
+	world = m.canon(world)
 	key := SafeWorld(world)
 	if ix, ok := m.idx[key]; ok {
 		return ix

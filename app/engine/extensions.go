@@ -296,6 +296,7 @@ func (e *Engine) Extensions(world string) []ExtView {
 // "default" (the world follows the global switch again).
 func (e *Engine) SetExtension(world, id, state string) error {
 	var err error
+	world = e.actWorld(world)
 	_ = e.Do(func() {
 		sw := e.reloadExtSwitches()
 		switch state {

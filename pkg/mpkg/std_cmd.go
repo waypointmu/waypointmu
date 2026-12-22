@@ -376,6 +376,7 @@ func (c *Commands) stdLink(from, world, src string, done Done) bool {
 // folder. Developer mode allows it ("/package developer on"); the package is asked about like any other,
 // and a client-level extension runs client-wide.
 func (m *Manager) LinkStdFolder(world, src string, done Done) bool {
+	world = m.canon(world)
 	src = expandHome(strings.TrimSpace(src))
 	if !fileExists(filepath.Join(src, "mudpackage.json")) {
 		return false
