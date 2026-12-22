@@ -1,0 +1,200 @@
+{
+ "contract": "screen",
+ "cases": [
+  {
+   "name": "register-show-post-unregister",
+   "engines": [
+    "js"
+   ],
+   "rig": [
+    "client",
+    "client-screens"
+   ],
+   "steps": [
+    {
+     "call": "screen.available",
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "call": "screen.post",
+     "args": [
+      "ed",
+      {
+       "a": 1
+      }
+     ],
+     "expect": {
+      "err": "is not shown"
+     }
+    },
+    {
+     "call": "screen.register",
+     "args": [
+      {
+       "id": "ed",
+       "title": "Editor",
+       "page": "page.html",
+       "command": "objedit",
+       "families": [
+        "mush"
+       ],
+       "open": {
+        "$fn": "open"
+       },
+       "message": {
+        "$fn": "msg"
+       }
+      }
+     ],
+     "expect": {
+      "done": true
+     }
+    },
+    {
+     "call": "screen.show",
+     "args": [
+      "ed"
+     ],
+     "expect": {
+      "null": true
+     }
+    },
+    {
+     "call": "screen.post",
+     "args": [
+      "ed",
+      {
+       "opened": "x"
+      }
+     ],
+     "expect": {
+      "done": true
+     }
+    },
+    {
+     "host": "screens"
+    },
+    {
+     "calls": "host:screens",
+     "callsHave": [
+      [
+       {
+        "offered": 1,
+        "shown": [
+         "/waypointmu/contract/ed"
+        ]
+       }
+      ]
+     ],
+     "note": "the world is empty for a client-level extension; the package is the extension's id"
+    },
+    {
+     "call": "screen.unregister",
+     "args": [
+      "ed"
+     ],
+     "expect": {
+      "done": true
+     }
+    },
+    {
+     "host": "screens"
+    },
+    {
+     "call": "screen.show",
+     "args": [
+      "ed"
+     ],
+     "expect": {
+      "err": "no screen"
+     }
+    }
+   ]
+  },
+  {
+   "name": "register-checks-its-spec",
+   "engines": [
+    "js"
+   ],
+   "rig": [
+    "client",
+    "client-screens"
+   ],
+   "steps": [
+    {
+     "call": "screen.register",
+     "args": [
+      {
+       "id": "Bad Id",
+       "title": "T",
+       "page": "page.html"
+      }
+     ],
+     "expect": {
+      "err": "id"
+     }
+    },
+    {
+     "call": "screen.register",
+     "args": [
+      {
+       "id": "x"
+      }
+     ],
+     "expect": {
+      "err": "title"
+     }
+    },
+    {
+     "call": "screen.register",
+     "args": [
+      {
+       "id": "x",
+       "title": "T",
+       "page": "../../etc/passwd"
+      }
+     ],
+     "expect": {
+      "err": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "register-with-no-declared-capability",
+   "engines": [
+    "js"
+   ],
+   "rig": [
+    "client",
+    "client-nocaps"
+   ],
+   "steps": [
+    {
+     "call": "screen.register",
+     "args": [
+      {
+       "id": "x",
+       "title": "T",
+       "page": "page.html",
+       "open": {
+        "$fn": "o"
+       },
+       "message": {
+        "$fn": "m"
+       }
+      }
+     ]
+    },
+    {
+     "call": "screen.unregister",
+     "args": [
+      "x"
+     ]
+    }
+   ]
+  }
+ ]
+}
