@@ -109,6 +109,20 @@ function wpmu.widgets.rules.set(id, rules) end
 ---@return string|nil error
 function wpmu.widgets.set(world, id, on) end
 
+--- Who controls the world's session now: {controller, mine} (the controller's label, and whether it is this client).
+--- Permission: none.
+---@param world? string
+---@return table|nil
+---@return string|nil error
+function wpmu.world.control(world) end
+
+--- Returns what GMCP+ presents in a world now: {active, layout (the assigned look's id or null), views: [{id, role}]}. A world package asks about its own world; a client-level extension names the world. gplus.changed fires when it changes.
+--- Permission: none for a package's own world; ui:worlds for a client-level extension naming a world.
+---@param world? string
+---@return table|nil
+---@return string|nil error
+function wpmu.world.gplus(world) end
+
 --- Returns one world {name, id, group, connected, host, port, game} by name (any case), or null.
 --- Permission: ui:worlds (official client-level extensions only).
 ---@param name string

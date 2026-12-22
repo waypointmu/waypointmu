@@ -162,6 +162,9 @@ type Entry struct {
 	// "friendly" (auto, and a hand-written friendly command is planned) or "none" (not offered:
 	// stateful builders, anything that needs a script function that TF cannot give).
 	TF string
+	// ClientOnly marks an entry for client-level extensions: engines whose scripts are all one
+	// world's (Lua) do not bind it, and the parity guard does not ask for a twin.
+	ClientOnly bool
 	// Contract names the contract (Contracts) every engine's implementation must pass; required for Native.
 	Contract string
 }

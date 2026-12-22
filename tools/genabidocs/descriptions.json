@@ -887,10 +887,6 @@
   "description": "Lists the panels of the world.",
   "permission": "none (needs window manager)"
  },
- "world.gplus": {
-  "description": "Returns what GMCP+ presents in a world now: {active, layout (the assigned look's id or null), views: [{id, role}]}. A world package asks about its own world; a client-level extension names the world. gplus.changed fires when it changes.",
-  "permission": "none for a package's own world; ui:worlds for a client-level extension naming a world"
- },
  "worlds.fields.register": {
   "description": "Adds a field {id, label, type: select|text|toggle, options (a list of strings or {value, label}, or a function returning one, asked each time the dialog opens), help} to the world connection dialog's Extensions group. The value is kept with the world record under ext.<package id>.<id>. At most 16 fields per package; withdrawn when the package unloads.",
   "permission": "ui:worlds (official client-level extensions only)"
@@ -1057,10 +1053,6 @@
  },
  "use": {
   "description": "Asks the client to switch to a widget set of this package by id (Options.Use); raises when the client has none.",
-  "permission": "none"
- },
- "world.control": {
-  "description": "Who controls the world's session now: {controller, mine} (the controller's label, and whether it is this client).",
   "permission": "none"
  },
  "ui.bar.list": {

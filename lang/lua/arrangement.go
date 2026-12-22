@@ -128,45 +128,6 @@ func (r *Runtime) worldTable(L *glua.LState, name glua.LValue) *glua.LTable {
 		return 1
 	}))
 	L.SetMetatable(t, mt)
-	t.RawSetString("gplus", L.NewFunction(func(L *glua.LState) int {
-		v, ok := gplusFns.Load(r)
-		if !ok || r.cur.world == "" {
-			L.Push(glua.LNil)
-			L.Push(glua.LString("GMCP+ state is not available in this client"))
-			return 2
-		}
-		b, err := json.Marshal(v.(func(string) any)(r.cur.world))
-		var out any
-		if err == nil {
-			err = json.Unmarshal(b, &out)
-		}
-		if err != nil {
-			L.Push(glua.LNil)
-			L.Push(glua.LString(err.Error()))
-			return 2
-		}
-		L.Push(toLua(L, out))
-		return 1
-	}))
-	t.RawSetString("control", L.NewFunction(func(L *glua.LState) int {
-		v, ok := controlFns.Load(r)
-		if !ok || r.cur.world == "" {
-			L.Push(glua.LNil)
-			L.Push(glua.LString("control state is not available in this client"))
-			return 2
-		}
-		b, err := json.Marshal(v.(func(string) any)(r.cur.world))
-		var out any
-		if err == nil {
-			err = json.Unmarshal(b, &out)
-		}
-		if err != nil {
-			L.Push(glua.LNil)
-			L.Push(glua.LString(err.Error()))
-			return 2
-		}
-		L.Push(toLua(L, out))
-		return 1
-	}))
+	// gplus and control are entries of the language-neutral table (abi/world.go), bound by abi_bind.go
 	return t
 }

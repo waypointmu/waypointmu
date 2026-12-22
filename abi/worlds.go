@@ -57,7 +57,7 @@ func worldsHost(c Ctx) (func() []WorldRef, error) {
 
 func init() {
 	Register(
-		&Entry{Path: "worlds.list", Kind: Sync, Result: "array", PermDoc: "ui:worlds (official client-level extensions only)", Doc: "Returns the player's worlds [{name, id, group, connected, host, port, game}] (game is \"host:port\" in lower case: the identity of the game, the same for every world the player named for it). Client-level extensions only.",
+		&Entry{Path: "worlds.list", ClientOnly: true, Kind: Sync, Result: "array", PermDoc: "ui:worlds (official client-level extensions only)", Doc: "Returns the player's worlds [{name, id, group, connected, host, port, game}] (game is \"host:port\" in lower case: the identity of the game, the same for every world the player named for it). Client-level extensions only.",
 			Handler: func(c Ctx, _ Args) (any, error) {
 				h, err := worldsHost(c)
 				if err != nil {
@@ -72,7 +72,7 @@ func init() {
 				}
 				return ws, nil
 			}},
-		&Entry{Path: "worlds.get", Kind: Sync, Params: []Param{{Name: "name", Type: "string"}}, Result: "object", PermDoc: "ui:worlds (official client-level extensions only)", Doc: "Returns one world {name, id, group, connected, host, port, game} by name (any case), or null.",
+		&Entry{Path: "worlds.get", ClientOnly: true, Kind: Sync, Params: []Param{{Name: "name", Type: "string"}}, Result: "object", PermDoc: "ui:worlds (official client-level extensions only)", Doc: "Returns one world {name, id, group, connected, host, port, game} by name (any case), or null.",
 			Handler: func(c Ctx, a Args) (any, error) {
 				h, err := worldsHost(c)
 				if err != nil {

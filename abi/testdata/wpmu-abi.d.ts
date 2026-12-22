@@ -48,6 +48,12 @@ declare namespace wpmu {
   /** Switches a widget on or off in a world (the widget's package must be installed; nothing is installed for you). A world package acts on its own world only; a client-level extension also needs ui:worlds.
    *  Permission: ui:widgets (client-level: also ui:worlds). */
   function widgets_set(world: string, id: string, on: boolean): void; // widgets.set
+  /** Who controls the world's session now: {controller, mine} (the controller's label, and whether it is this client).
+   *  Permission: none. */
+  function world_control(world?: string): Record<string, unknown>; // world.control
+  /** Returns what GMCP+ presents in a world now: {active, layout (the assigned look's id or null), views: [{id, role}]}. A world package asks about its own world; a client-level extension names the world. gplus.changed fires when it changes.
+   *  Permission: none for a package's own world; ui:worlds for a client-level extension naming a world. */
+  function world_gplus(world?: string): Record<string, unknown>; // world.gplus
   /** Returns one world {name, id, group, connected, host, port, game} by name (any case), or null.
    *  Permission: ui:worlds (official client-level extensions only). */
   function worlds_get(name: string): Record<string, unknown>; // worlds.get

@@ -39,7 +39,14 @@ func (c luaCtx) Front() string          { return c.r.opts.Front }
 func (c luaCtx) Version() string        { return "" }
 func (c luaCtx) Live() bool             { return c.r.cur.live }
 func (c luaCtx) Hosts() abi.Hosts {
-	return abi.Hosts{Widgets: c.r.opts.Widgets, Display: c.r.opts.Display}
+	h := abi.Hosts{Widgets: c.r.opts.Widgets, Display: c.r.opts.Display}
+	if v, ok := gplusFns.Load(c.r); ok {
+		h.GPlus = v.(func(string) any)
+	}
+	if v, ok := controlFns.Load(c.r); ok {
+		h.Control = v.(func(string) any)
+	}
+	return h
 }
 func (c luaCtx) Language() string { return "lua" }
 func (c luaCtx) Log(level, text string) {
@@ -186,6 +193,9 @@ type luaBinder struct {
 func (luaBinder) Name() string { return "lua" }
 
 func (b luaBinder) Bind(e *abi.Entry) error {
+	if e.ClientOnly {
+		return nil // Lua is one state per world: no client-level script
+	}
 	fn := b.r.bindEntry(b.L, b.so, e)
 	if e.TierOf() == abi.Adapter {
 		ad, ok := luaAdapters[e.Path]

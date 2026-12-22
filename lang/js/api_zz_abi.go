@@ -49,6 +49,7 @@ func (c jsCtx) Hosts() abi.Hosts {
 	if wh := c.r.rt.rs.o.Worlds; wh != nil {
 		h.Worlds = wh.Worlds
 	}
+	h.GPlus, h.Control = c.r.rt.rs.o.GPlus, c.r.rt.rs.o.Control
 	return h
 }
 
@@ -129,7 +130,7 @@ func (jsBinder) Bind(e *abi.Entry) error {
 		return nil
 	}
 	syncFns[e.Path] = func(r *Realm, a args) (any, error) { return runEntry(r, e, a) }
-	scalar := true
+	scalar := e.Result == "" || e.Result == "string" || e.Result == "number" || e.Result == "boolean" // a map or list result must cross as JSON (key order)
 	for _, p := range e.Params {
 		if p.Type != "string" && p.Type != "number" && p.Type != "boolean" {
 			scalar = false

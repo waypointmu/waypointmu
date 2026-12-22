@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"math"
 	"unicode/utf8"
-
 )
 
 // The fast host path: the hot wpmu.* functions whose arguments are plain scalars take them as

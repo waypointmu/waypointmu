@@ -5,6 +5,7 @@
 package lua
 
 import (
+	"github.com/waypointmu/waypointmu/abi"
 	"regexp"
 	"sort"
 	"strings"
@@ -185,6 +186,9 @@ func TestParityGuardEveryJSEntryHasLua(t *testing.T) {
 	js := map[string]bool{}
 	for _, e := range js_API() {
 		js[e.Path] = true
+		if te, ok := abi.Lookup(e.Path); ok && te.ClientOnly {
+			continue // a table entry for client-level extensions: Lua has no such script
+		}
 		_, allowed := parityAllow[e.Path]
 		ok := hasLua(have, e.Path)
 		switch {
