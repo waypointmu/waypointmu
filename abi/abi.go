@@ -33,6 +33,8 @@ type Kind string
 const (
 	Sync  Kind = "sync"
 	Async Kind = "async"
+	// Stub is a name reserved in the API that throws "not implemented yet" (JS); Lua has its own forms.
+	Stub Kind = "stub"
 )
 
 // ErrPermission is the permission error both engines wrap: "permission denied: ...".
@@ -195,6 +197,10 @@ type Ctx interface {
 	Release(h int)
 	// Active reports whether the caller still runs (callbacks of a closed script are dropped).
 	Active() bool
+	// Sleep calls fn on the loop after d (the engine's own limits on pending waits apply; the error says which).
+	Sleep(d time.Duration, fn func()) error
+	// PlayerScript reports whether the caller is the player's own script (not a package or extension).
+	PlayerScript() bool
 	// ExecAllowed reports whether the caller may run the program path through wpmu.exec (false where there is none).
 	ExecAllowed(path string) bool
 }
@@ -217,10 +223,16 @@ type Entry struct {
 	// Async entry with only Handler is computed at once in every engine.
 	AsyncHandler func(c Ctx, a Args, done func(any, error))
 
+	// WaitFor is how long the call waits by itself (sleep): Lua suspends the script for that long
+	// (so the script's wait limits count it) and the wait ends with no value; nil: until the handler is done.
+	WaitFor func(a Args) time.Duration
+
 	// Raise makes Lua raise an error (as JS throws) instead of returning nil and a message: for entries whose Lua twin always raised.
 	Raise bool
 	// LuaPath is the Lua name when it is not the path (Lua spells compound names with underscores: session.set_charset).
 	LuaPath string
+	// LuaAliases are more Lua names for the same call: the old forms Lua scripts used before the table (deprecated, kept so they still run).
+	LuaAliases []string
 	// Tier is the binding tier; the zero value is Auto.
 	Tier Tier
 	// Shapes names the conventions of a Shaped entry: "options", "callback", "promise", "handle", "variadic".

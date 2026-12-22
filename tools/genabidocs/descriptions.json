@@ -1,8 +1,4 @@
 {
- "commands.add": {
-  "description": "Stub: throws \"wpmu.commands.add is not implemented yet\".",
-  "permission": "n/a"
- },
  "dialog.available": {
   "description": "Reports whether native file dialogs exist in this client.",
   "permission": "none"
@@ -67,10 +63,6 @@
   "description": "Runs an allowed program and returns its result.",
   "permission": "official client-level + process + allowed path"
  },
- "fetch": {
-  "description": "Fetches a URL (optional sha256 and maxSize) and returns the body.",
-  "permission": "net:<host>"
- },
  "gmcp.claim": {
   "description": "Claims a GMCP package prefix so this package answers it.",
   "permission": "gmcp:<prefix>"
@@ -103,14 +95,6 @@
   "description": "Ends a watch made by fs.watch.",
   "permission": "none"
  },
- "head.on": {
-  "description": "Stub: not implemented.",
-  "permission": "n/a"
- },
- "http.request": {
-  "description": "Makes an HTTP request with method, headers and body options.",
-  "permission": "net:<host> (not verified)"
- },
  "line.gag": {
   "description": "Hides the current line (only inside a line trigger handler).",
   "permission": "none (only valid inside a trigger handler)"
@@ -122,26 +106,6 @@
  "line.text": {
   "description": "Returns the current line's text (only inside a trigger handler).",
   "permission": "none (only valid inside a trigger handler)"
- },
- "media.play": {
-  "description": "Plays a sound file of the package (8 MiB cap) or an https address allowed by the net permission in the client's own player; options volume and loop; returns a handle. Needs a client with a player (the web client); elsewhere it reports not available in this client.",
-  "permission": "media (and net:<host> for an address)"
- },
- "media.stop": {
-  "description": "Stops a sound this package started with media.play; a package can stop only its own sounds.",
-  "permission": "media"
- },
- "perm.request": {
-  "description": "Asks the player to grant a capability, with a reason.",
-  "permission": "none (asks the player)"
- },
- "pkg.asset": {
-  "description": "Stub: not implemented.",
-  "permission": "n/a"
- },
- "pkg.info": {
-  "description": "Stub: not implemented.",
-  "permission": "n/a"
  },
  "pkg.settings": {
   "description": "Returns the package's current settings values (also callable as an object).",
@@ -191,17 +155,9 @@
   "description": "Unregisters a screen.",
   "permission": "ui:screen"
  },
- "session.capture": {
-  "description": "Sends commands quietly and returns the lines they produced.",
-  "permission": "session:capture (standard packages: send + lines)"
- },
  "session.reconnect": {
   "description": "Closes the connection and connects again.",
   "permission": "client-level + worlds:session + session:reconnect + send (official)"
- },
- "session.send": {
-  "description": "Stub: not implemented (use sessions.send or the api.send of a standard package).",
-  "permission": "n/a"
  },
  "sessions.capture": {
   "description": "Like session.capture for a named world.",
@@ -214,10 +170,6 @@
  "sessions.send": {
   "description": "Sends one line to a named world.",
   "permission": "client-level + worlds:session + session:send + send (official)"
- },
- "sleep": {
-  "description": "Resolves after a delay without blocking the loop.",
-  "permission": "none (counted by script_max_waits)"
  },
  "stats": {
   "description": "Returns counts of this world's JS triggers, aliases and timers.",
@@ -238,10 +190,6 @@
  "store._ls.set": {
   "description": "Internal: sets a localStorage key; false when over quota.",
   "permission": "none"
- },
- "tf.eval": {
-  "description": "Runs one line of TinyFugue as typed in this world.",
-  "permission": "player's own scripts only"
  },
  "timer.after": {
   "description": "Runs a function once after a delay.",
@@ -591,10 +539,6 @@
   "description": "Runs a window operation on an element.",
   "permission": "none (needs window manager)"
  },
- "ui.imageInfo": {
-  "description": "Returns format, size and frames of an image in the package's files.",
-  "permission": "none (own files)"
- },
  "ui.menu.add": {
   "description": "Adds a menu item.",
   "permission": "ui:menu for world menus, ui:client for app menus"
@@ -619,10 +563,6 @@
   "description": "Changes a menu item.",
   "permission": "not verified"
  },
- "ui.notice": {
-  "description": "Stub: not implemented.",
-  "permission": "n/a"
- },
  "ui.panels": {
   "description": "Lists the panels of the world.",
   "permission": "none (needs window manager)"
@@ -642,10 +582,6 @@
  "worlds.setField": {
   "description": "Stores a value of this package's field of a world: text (up to 4096 characters) for select and text, a boolean for toggle, null to clear.",
   "permission": "ui:worlds (official client-level extensions only)"
- },
- "http.download": {
-  "description": "GETs an http or https URL and writes a 2xx body to path in the package folder (fs.write's path rules, no creating folders); 64 MiB cap; resolves {status, url, size}, rejects on any other answer and writes nothing.",
-  "permission": "net:<host>"
  },
  "use": {
   "description": "Asks the client to switch to a widget set of this package by id (Options.Use); raises when the client has none.",

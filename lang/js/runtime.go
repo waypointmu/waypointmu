@@ -194,7 +194,6 @@ type Runtimes struct {
 	bus      EventBus
 	g        *fetch.Gate    // wpmu.http (gate)
 	cs       *core.Contexts // execution contexts (context.go); nil: none
-	media    mediaTable     // who owns which sound handle (hostbridge.go)
 	surfaces *gfx.Store     // wpmu.gfx.sketch surfaces (api_gfx.go)
 	// the typed line a standard package's input or command listener already took (api_core.go)
 	consumed *trigger.Context

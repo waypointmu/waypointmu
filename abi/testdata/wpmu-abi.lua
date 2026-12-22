@@ -50,6 +50,14 @@ function wpmu.display() end
 ---@return string|nil error
 function wpmu.encoding.base64ToText(b64) end
 
+--- Fetches a file through the client's cache: {text, sha256, fromCache}. opts: {sha256 (the hash the body must have), maxSize}. Where the client has no cache it is a plain GET, checked against sha256.
+--- Permission: net:<host>.
+---@param url string
+---@param opts? table
+---@return table|nil
+---@return string|nil error
+function wpmu.fetch(url, opts) end
+
 --- Lists files in the package's own files folder.
 --- Permission: none (own folder).
 ---@param path string
@@ -149,6 +157,22 @@ function wpmu.hints.on() end
 ---@return any|nil
 ---@return string|nil error
 function wpmu.hints.show(hint) end
+
+--- Downloads a 2xx answer (http or https, 64 MiB at most) into a file of the package's own folder; answers {status, url, size}. A non-2xx answer or a failed request writes nothing.
+--- Permission: net:<host>.
+---@param url string
+---@param path string
+---@return table|nil
+---@return string|nil error
+function wpmu.http.download(url, path) end
+
+--- Sends an HTTP request through the client's gate and answers {status, reason, url, ok, headers, cookies, text}; any status is an answer (a 404 is not an error). opts: {method, headers, body, bodyBase64, maxSize}. Lua may pass a callback as the last argument or wait for the answer (it also holds `body`, the old name of `text`).
+--- Permission: net:<host> (asked once per host).
+---@param url string
+---@param opts? table
+---@return table|nil
+---@return string|nil error
+function wpmu.http.request(url, opts) end
 
 --- Appends text to the player's input line.
 --- Permission: input (standard packages).
@@ -322,6 +346,21 @@ function wpmu.log.info(text) end
 ---@return string|nil error
 function wpmu.log.warn(text) end
 
+--- Plays a sound: an https address or a sound file of the package's own folder (wav, mp3, ogg, opus, m4a, flac, webm). opts: {volume 0..1, loop}. Answers a handle for media.stop.
+--- Permission: media (and net:<host> for an address).
+---@param src string
+---@param opts? table
+---@return string|nil
+---@return string|nil error
+function wpmu.media.play(src, opts) end
+
+--- Stops a sound this package started.
+--- Permission: media.
+---@param handle string
+---@return boolean|nil
+---@return string|nil error
+function wpmu.media.stop(handle) end
+
 --- Returns the latest value of an MSDP variable the game reported, or with no name an object of all of them.
 --- Permission: gmcp:MSDP.
 ---@param name? string
@@ -363,6 +402,22 @@ function wpmu.navigator.info() end
 ---@return boolean|nil
 ---@return string|nil error
 function wpmu.perm.has(cap) end
+
+--- Asks the player for a capability and answers whether it was granted; exec:<absolute path> asks for a program on the player's list.
+--- Permission: none (asks the player).
+---@param cap string
+---@param why? string
+---@return boolean|nil
+---@return string|nil error
+function wpmu.perm.request(cap, why) end
+
+--- A quiet read: sends the command(s) and answers the lines between the markers (docs/design/03, "Capture: quiet reads"). opts: {timeout (ms), accept, reject, visible, marker, color}; with color each line is a list of styled runs.
+--- Permission: session:capture.
+---@param cmds any
+---@param opts? table
+---@return table|nil
+---@return string|nil error
+function wpmu.session.capture(cmds, opts) end
 
 --- Returns the character name of the session.
 --- Permission: none.
@@ -449,6 +504,13 @@ function wpmu.settings.set(name, value) end
 ---@return boolean|nil
 ---@return string|nil error
 function wpmu.settings.unset(name) end
+
+--- Waits ms milliseconds without holding the engine (JS: await it; Lua: the script is suspended).
+--- Permission: none.
+---@param ms number
+---@return boolean|nil
+---@return string|nil error
+function wpmu.sleep(ms) end
 
 --- Reads path again and returns null while its version is still version, else the new {path, value, version}: a versioned snapshot a script asks for when it wakes, with no callback to keep.
 --- Permission: state:read (or state:read:<path>; official client extensions only).
@@ -832,6 +894,13 @@ function wpmu.surface.textWrapped(surface, text, x, y, maxWidth, lineHeight) end
 ---@return string|nil error
 function wpmu.surface.translate(surface, x, y) end
 
+--- Runs one line of TinyFugue as if the player typed it in the world. TF can do anything the player can type, so only the player's own scripts may call it; packages and extensions may not.
+--- Permission: the player's own scripts only.
+---@param code string
+---@return boolean|nil
+---@return string|nil error
+function wpmu.tf.eval(code) end
+
 --- What this front end can do with an arrangement: {inputBarModes}, the input bar modes it supports.
 --- Permission: ui:arrangement.
 ---@return table|nil
@@ -867,6 +936,13 @@ function wpmu.ui.arrangement.set(a, opts) end
 ---@return any|nil
 ---@return string|nil error
 function wpmu.ui.focus(op, arg) end
+
+--- Describes an image of the package's own files without decoding its pixels: {format, width, height, frames}. Lua may also pass the image's own bytes (an SVG text).
+--- Permission: none (own files).
+---@param path string
+---@return table|nil
+---@return string|nil error
+function wpmu.ui.imageInfo(path) end
 
 --- Returns the main window's size in character cells, or null when no display is attached.
 --- Permission: none.

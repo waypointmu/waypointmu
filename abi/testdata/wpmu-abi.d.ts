@@ -9,6 +9,9 @@ declare namespace wpmu {
   /** Writes text to the system clipboard (player scripts and extensions only; api_ui.go).
    *  Permission: denied to world/game packages. */
   function clipboard_set(text: string): boolean; // clipboard.set
+  /** Stub: not implemented (a package declares its slash commands in its manifest).
+   *  Permission: n/a. */
+  function commands_add(): void; // commands.add
   /** Promise of the base64 SHA-1, SHA-256, SHA-384 or SHA-512 digest of base64 input (up to 16 MiB); backs crypto.subtle.digest (api_stdnames.go).
    *  Permission: none. */
   function crypto_digest(algo: string, data: string): Promise<string>; // crypto.digest
@@ -24,6 +27,9 @@ declare namespace wpmu {
   /** Decodes a base64 string to UTF-8 text.
    *  Permission: none. */
   function encoding_base64ToText(b64: unknown): string; // encoding.base64ToText
+  /** Fetches a file through the client's cache: {text, sha256, fromCache}. opts: {sha256 (the hash the body must have), maxSize}. Where the client has no cache it is a plain GET, checked against sha256.
+   *  Permission: net:<host>. */
+  function fetch(url: string, opts?: Record<string, unknown>): Promise<Record<string, unknown>>; // fetch
   /** Lists files in the package's own files folder.
    *  Permission: none (own folder). */
   function fs_list(path: string): Promise<unknown[]>; // fs.list
@@ -57,6 +63,9 @@ declare namespace wpmu {
   /** Returns the whole GMCP state tree of the session.
    *  Permission: none. */
   function gmcp_tree(): Record<string, unknown>; // gmcp.tree
+  /** Stub: not implemented.
+   *  Permission: n/a. */
+  function head_on(): void; // head.on
   /** Removes a hint by id.
    *  Permission: none. */
   function hints_clear(id?: string): unknown; // hints.clear
@@ -66,6 +75,12 @@ declare namespace wpmu {
   /** Shows a hint to the player (needs a window manager).
    *  Permission: none. */
   function hints_show(hint: Record<string, unknown>): unknown; // hints.show
+  /** Downloads a 2xx answer (http or https, 64 MiB at most) into a file of the package's own folder; answers {status, url, size}. A non-2xx answer or a failed request writes nothing.
+   *  Permission: net:<host>. */
+  function http_download(url: string, path: string): Promise<Record<string, unknown>>; // http.download
+  /** Sends an HTTP request through the client's gate and answers {status, reason, url, ok, headers, cookies, text}; any status is an answer (a 404 is not an error). opts: {method, headers, body, bodyBase64, maxSize}. Lua may pass a callback as the last argument or wait for the answer (it also holds `body`, the old name of `text`).
+   *  Permission: net:<host> (asked once per host). */
+  function http_request(url: string, opts?: Record<string, unknown>): Promise<Record<string, unknown>>; // http.request
   /** Appends text to the player's input line.
    *  Permission: input (standard packages). */
   function input_append(text: string): boolean; // input.append
@@ -138,6 +153,12 @@ declare namespace wpmu {
   /** Writes a warning line to the package log.
    *  Permission: none. */
   function log_warn(text: string): void; // log.warn
+  /** Plays a sound: an https address or a sound file of the package's own folder (wav, mp3, ogg, opus, m4a, flac, webm). opts: {volume 0..1, loop}. Answers a handle for media.stop.
+   *  Permission: media (and net:<host> for an address). */
+  function media_play(src: string, opts?: Record<string, unknown>): Promise<string>; // media.play
+  /** Stops a sound this package started.
+   *  Permission: media. */
+  function media_stop(handle: string): void; // media.stop
   /** Returns the latest value of an MSDP variable the game reported, or with no name an object of all of them.
    *  Permission: gmcp:MSDP. */
   function msdp_get(name?: string): unknown; // msdp.get
@@ -156,6 +177,18 @@ declare namespace wpmu {
   /** Reports whether a capability string is currently allowed.
    *  Permission: none. */
   function perm_has(cap: string): boolean; // perm.has
+  /** Asks the player for a capability and answers whether it was granted; exec:<absolute path> asks for a program on the player's list.
+   *  Permission: none (asks the player). */
+  function perm_request(cap: string, why?: string): Promise<boolean>; // perm.request
+  /** Stub: not implemented.
+   *  Permission: n/a. */
+  function pkg_asset(): void; // pkg.asset
+  /** Stub: not implemented.
+   *  Permission: n/a. */
+  function pkg_info(): void; // pkg.info
+  /** A quiet read: sends the command(s) and answers the lines between the markers (docs/design/03, "Capture: quiet reads"). opts: {timeout (ms), accept, reject, visible, marker, color}; with color each line is a list of styled runs.
+   *  Permission: session:capture. */
+  function session_capture(cmds: unknown, opts?: Record<string, unknown>): Promise<unknown[]>; // session.capture
   /** Returns the character name of the session.
    *  Permission: none. */
   function session_character(): string; // session.character
@@ -177,6 +210,9 @@ declare namespace wpmu {
   /** Returns the measured round-trip time.
    *  Permission: none. */
   function session_latency(): number; // session.latency
+  /** Stub: not implemented in JS (a world package sends with the input API).
+   *  Permission: n/a. */
+  function session_send(): void; // session.send
   /** Changes the session's character set.
    *  Permission: not for packages (standard packages). */
   function session_setCharset(name: string): void; // session.setCharset
@@ -195,6 +231,9 @@ declare namespace wpmu {
   /** Clears a script-visible setting back to its default.
    *  Permission: none. */
   function settings_unset(name: string): boolean; // settings.unset
+  /** Waits ms milliseconds without holding the engine (JS: await it; Lua: the script is suspended).
+   *  Permission: none. */
+  function sleep(ms: number): Promise<void>; // sleep
   /** Reads path again and returns null while its version is still version, else the new {path, value, version}: a versioned snapshot a script asks for when it wakes, with no callback to keep.
    *  Permission: state:read (or state:read:<path>; official client extensions only). */
   function state_changed(path: string, version: string): Record<string, unknown>; // state.changed
@@ -330,6 +369,9 @@ declare namespace wpmu {
   /** Moves the origin by x, y.
    *  Permission: none. */
   function surface_translate(surface: unknown, x: unknown, y: unknown): void; // surface.translate
+  /** Runs one line of TinyFugue as if the player typed it in the world. TF can do anything the player can type, so only the player's own scripts may call it; packages and extensions may not.
+   *  Permission: the player's own scripts only. */
+  function tf_eval(code: string): void; // tf.eval
   /** What this front end can do with an arrangement: {inputBarModes}, the input bar modes it supports.
    *  Permission: ui:arrangement. */
   function ui_arrangement_capabilities(): Record<string, unknown>; // ui.arrangement.capabilities
@@ -345,9 +387,15 @@ declare namespace wpmu {
   /** Runs a panel focus operation (the client's /winnav).
    *  Permission: none. */
   function ui_focus(op: string, arg?: string): unknown; // ui.focus
+  /** Describes an image of the package's own files without decoding its pixels: {format, width, height, frames}. Lua may also pass the image's own bytes (an SVG text).
+   *  Permission: none (own files). */
+  function ui_imageInfo(path: string): Promise<Record<string, unknown>>; // ui.imageInfo
   /** Returns the main window's size in character cells, or null when no display is attached.
    *  Permission: none. */
   function ui_mainSize(): Record<string, unknown>; // ui.mainSize
+  /** Stub: not implemented.
+   *  Permission: n/a. */
+  function ui_notice(): void; // ui.notice
   /** Returns {x, y, inside} in cells for the last pointer position a head reported (wm.SetPointer(head, x, y, inside), ui/wm/pointer.go); null before any head has reported. Fractions allowed. A head reports on every move, and with inside false when the pointer leaves its surface.
    *  Permission: none (any window of the caller). */
   function ui_pointer(): Record<string, unknown>; // ui.pointer

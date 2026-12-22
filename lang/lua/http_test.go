@@ -76,15 +76,24 @@ func TestHTTPRequest(t *testing.T) {
 			t.Errorf("missing %q in %q", w, lt)
 		}
 	}
-	// a bad header is the script's error, raised at once
-	if err := rt.Exec("w", `wpmu.http.request("https://x/", {headers = {1}})`); err == nil || !strings.Contains(err.Error(), "headers") {
+	// a bad header is the call's error (nil and a message, as every table entry answers)
+	if err := rt.Exec("w", `local r, err = wpmu.http.request("https://x/", {headers = {1}}, function() end)
+	  assert(r == true or err)
+	  wpmu.http.request("https://x/", {headers = {1}}, function(r, err) wpmu.log("bad " .. tostring(err)) end)`); err != nil {
 		t.Fatalf("header error: %v", err)
+	}
+	for i := 0; i < 200 && !strings.Contains(base.logText(), "bad "); i++ {
+		loop.RunUntilIdle()
+		time.Sleep(time.Millisecond)
+	}
+	if !strings.Contains(base.logText(), "headers must be") {
+		t.Fatalf("header error: %q", base.logText())
 	}
 }
 
 func TestHTTPWithoutHost(t *testing.T) {
 	r, h := newRT(t, Options{})
-	mustLoad(t, r, `wpmu.http.request("https://example.invalid/", function(r, err) wpmu.log("got " .. tostring(r.status) .. " " .. err) end)`)
+	mustLoad(t, r, `wpmu.http.request("https://example.invalid/", function(r, err) wpmu.log("got " .. tostring(r) .. " " .. err) end)`)
 	h.advance(time.Millisecond)
 	if lt := h.logText(); !strings.Contains(lt, "got nil "+fetch.ErrUnavailable.Error()) {
 		t.Fatalf("%q", lt)
