@@ -6,6 +6,7 @@ package lua
 
 import (
 	"encoding/json"
+	glua "github.com/waypointmu/gopher-lua"
 	"strings"
 	"testing"
 	"time"
@@ -27,15 +28,17 @@ import (
 
 // jsRig is the state a JS tag can set before the runtime is built.
 type jsRig struct {
-	t    *testing.T
-	opts *js.Options
-	e    *jsContractEngine
-	post []func()
+	owner perm.Principal // who the script is (default: a world package "contract")
+	t     *testing.T
+	opts  *js.Options
+	e     *jsContractEngine
+	post  []func()
 	// hostOps are the rig-specific host operations ("line", ...).
 	hostOps map[string]func(ms int, text string, data map[string]any) error
 }
 
 type luaRig struct {
+	owner   string // the script's owner name ("pkg:mapper"); "" runs in the console, the player's own script
 	vars    map[string]string
 	settle  func() // waits for work off the loop (a request) to finish
 	t       *testing.T
@@ -103,7 +106,7 @@ func newJSContract(t *testing.T, c abi.Case) abitest.Engine {
 	o := js.Options{Loop: e.loop, Front: "gui", Triggers: reg, Log: func(level, pkg, text string) { e.out = append(e.out, text) },
 		Echo: func(world, text string) { e.record("host:echo", text) },
 		Send: func(world, text string) error { e.record("host:send", text); return nil }}
-	g := &jsRig{t: t, opts: &o, e: e, hostOps: e.hostOps}
+	g := &jsRig{t: t, opts: &o, e: e, hostOps: e.hostOps, owner: perm.Principal{Kind: perm.WorldPkg, ID: "contract"}}
 	e.hostOps["line"] = func(_ int, text string, _ map[string]any) error {
 		cur := &trigCursor{text: text}
 		reg.DispatchLine(&trigger.Context{Session: "w", World: "w", Cursor: cur})
@@ -128,11 +131,10 @@ func newJSContract(t *testing.T, c abi.Case) abitest.Engine {
 	}
 	t.Cleanup(rs.Close)
 	var lerr error
-	owner := perm.Principal{Kind: perm.WorldPkg, ID: "contract"}
 	if c.HasRig("player") {
-		owner = perm.Principal{Kind: perm.User, ID: "contract"}
+		g.owner = perm.Principal{Kind: perm.User, ID: "contract"}
 	}
-	rs.World("w").Load(owner,
+	rs.World("w").Load(g.owner,
 		js.Package{Files: map[string]string{"main.js": "export function start() {}"}, Entry: "main.js"},
 		func(r *js.Realm, err error) { e.realm, lerr = r, err })
 	e.loop.RunUntilIdle()
@@ -156,6 +158,8 @@ func (c *trigCursor) Gagged() bool        { return c.gagged }
 func (c *trigCursor) Replace(text string) { c.text = text }
 
 type luaContractEngine struct {
+	owner              string
+	env                *glua.LTable
 	vars               map[string]string
 	settle             func()
 	t                  *testing.T
@@ -174,8 +178,16 @@ func (e *luaContractEngine) record(name string, args ...any) {
 	e.out = append(e.out, "@cb "+name+" "+string(b))
 }
 
-func (e *luaContractEngine) Var(name string) string  { return e.vars[name] }
-func (e *luaContractEngine) Exec(chunk string) error { return e.r.Exec("w", chunk) }
+func (e *luaContractEngine) Var(name string) string { return e.vars[name] }
+func (e *luaContractEngine) Exec(chunk string) error {
+	if e.owner == "" {
+		return e.r.Exec("w", chunk)
+	}
+	if e.env == nil {
+		e.env = e.r.NewEnv(e.owner)
+	}
+	return e.r.Run(e.env, e.owner, "contract", chunk)
+}
 func (e *luaContractEngine) Output() []string {
 	for ; e.nlog < len(e.h.logs); e.nlog++ {
 		e.out = append(e.out, e.h.logs[e.nlog].text)
@@ -228,7 +240,7 @@ func newLuaContract(t *testing.T, c abi.Case) abitest.Engine {
 	h.rt = r
 	g.r = r
 	t.Cleanup(r.Close)
-	e := &luaContractEngine{t: t, r: r, h: h, hostOps: g.hostOps, vars: g.vars, settle: g.settle}
+	e := &luaContractEngine{owner: g.owner, t: t, r: r, h: h, hostOps: g.hostOps, vars: g.vars, settle: g.settle}
 	g.hostOps["line"] = func(_ int, text string, _ map[string]any) error {
 		res := r.OnLine("w", line(text), true)
 		var b strings.Builder

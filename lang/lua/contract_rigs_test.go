@@ -120,3 +120,41 @@ func (m *fakeMedia) Stop(world, handle string) error {
 	m.e.record("host:media.stop", handle)
 	return nil
 }
+
+// pkgSettingsContractHost gives Lua scripts of package "mapper" its settings (the same fake the JS side uses).
+type pkgSettingsContractHost struct {
+	*fakeHost
+	ps *fakePkgSettings
+}
+
+func (h *pkgSettingsContractHost) PkgSettings(world, owner string) (PkgSettings, bool) {
+	if owner != "pkg:mapper" {
+		return nil, false
+	}
+	return h.ps, true
+}
+
+func newFakeSettings() *fakePkgSettings {
+	return &fakePkgSettings{vals: map[string]any{"room_size": int64(3), "token": "s3cret"}, watches: map[int]func(string, any){}}
+}
+
+func init() {
+	// "pkg": the script is the package "mapper", which has settings room_size (1 to 9) and token
+	jsRigs["pkg"] = func(g *jsRig) {
+		ps := newFakeSettings()
+		g.owner = perm.Principal{Kind: perm.WorldPkg, ID: "mapper"}
+		g.opts.PkgSettings = func(world string, p perm.Principal) (js.PkgSettings, bool) {
+			if p.ID != "mapper" {
+				return nil, false
+			}
+			return ps, true
+		}
+	}
+	luaRigs["pkg"] = func(g *luaRig) {
+		g.owner = "pkg:mapper"
+		g.host = &pkgSettingsContractHost{fakeHost: g.h, ps: newFakeSettings()}
+	}
+	// "pkg-nosettings": a package whose client has no settings service
+	jsRigs["pkg-nosettings"] = func(g *jsRig) { g.owner = perm.Principal{Kind: perm.WorldPkg, ID: "mapper"} }
+	luaRigs["pkg-nosettings"] = func(g *luaRig) { g.owner = "pkg:mapper" }
+}

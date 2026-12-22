@@ -1,0 +1,231 @@
+{
+ "contract": "pkg",
+ "cases": [
+  {
+   "name": "settings-read-write",
+   "rig": [
+    "pkg"
+   ],
+   "steps": [
+    {
+     "call": "pkg.settings",
+     "expect": {
+      "ok": {
+       "room_size": 3,
+       "token": "s3cret"
+      }
+     }
+    },
+    {
+     "call": "pkg.settings.get",
+     "args": [
+      "token"
+     ],
+     "expect": {
+      "ok": "s3cret"
+     }
+    },
+    {
+     "call": "pkg.settings.get",
+     "args": [
+      "nope"
+     ],
+     "expect": {
+      "err": "no setting nope"
+     }
+    },
+    {
+     "call": "pkg.settings.set",
+     "args": [
+      "room_size",
+      5
+     ],
+     "expect": {
+      "ok": 5
+     }
+    },
+    {
+     "call": "pkg.settings.set",
+     "args": [
+      "room_size",
+      12
+     ],
+     "expect": {
+      "err": "room_size is 1 to 9"
+     }
+    },
+    {
+     "call": "pkg.settings.get",
+     "args": [
+      "room_size"
+     ],
+     "expect": {
+      "ok": 5
+     }
+    },
+    {
+     "call": "pkg.settings.reset",
+     "args": [
+      "room_size"
+     ],
+     "expect": {
+      "done": true
+     }
+    },
+    {
+     "call": "pkg.settings.schema",
+     "expect": {
+      "has": [
+       {
+        "key": "room_size",
+        "type": "int"
+       },
+       {
+        "key": "token",
+        "type": "string"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "settings-on-off",
+   "rig": [
+    "pkg"
+   ],
+   "steps": [
+    {
+     "call": "pkg.settings.on",
+     "args": [
+      {
+       "$fn": "changed"
+      }
+     ],
+     "save": "h",
+     "expect": {
+      "type": "number"
+     }
+    },
+    {
+     "call": "pkg.settings.set",
+     "args": [
+      "room_size",
+      7
+     ],
+     "expect": {
+      "ok": 7
+     }
+    },
+    {
+     "host": "advance",
+     "ms": 1
+    },
+    {
+     "calls": "changed",
+     "equals": [
+      [
+       "room_size",
+       7
+      ]
+     ]
+    },
+    {
+     "call": "pkg.settings.off",
+     "args": [
+      {
+       "$ref": "h"
+      }
+     ],
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "call": "pkg.settings.set",
+     "args": [
+      "room_size",
+      8
+     ]
+    },
+    {
+     "host": "advance",
+     "ms": 1
+    },
+    {
+     "calls": "changed",
+     "count": 1
+    },
+    {
+     "call": "pkg.settings.on",
+     "args": [
+      "not a function"
+     ],
+     "expect": {
+      "err": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "settings-without-service",
+   "rig": [
+    "pkg-nosettings"
+   ],
+   "steps": [
+    {
+     "call": "pkg.settings.get",
+     "args": [
+      "x"
+     ],
+     "expect": {
+      "err": "not available in this client"
+     }
+    },
+    {
+     "call": "pkg.settings",
+     "expect": {
+      "err": "not available in this client"
+     }
+    }
+   ]
+  },
+  {
+   "name": "settings-for-a-script-that-is-no-package",
+   "rig": [
+    "player"
+   ],
+   "engines": [
+    "lua"
+   ],
+   "steps": [
+    {
+     "call": "pkg.settings",
+     "expect": {
+      "err": "is for packages"
+     }
+    }
+   ]
+  },
+  {
+   "name": "stubs-js",
+   "engines": [
+    "js"
+   ],
+   "steps": [
+    {
+     "call": "pkg.info",
+     "expect": {
+      "err": "not implemented"
+     }
+    },
+    {
+     "call": "pkg.asset",
+     "expect": {
+      "err": "not implemented"
+     }
+    }
+   ]
+  }
+ ]
+}
