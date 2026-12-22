@@ -198,3 +198,7 @@ func luaTable(t *glua.LTable, depth int, seen map[*glua.LTable]bool) devtools.Va
 	}
 	return val
 }
+
+// ResetConsole forgets the console's environment: the globals and locals the console's code made
+// are gone, the next evaluation starts clean.
+func (r *Runtime) ResetConsole() { r.console = nil }

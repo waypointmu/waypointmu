@@ -125,6 +125,11 @@ type PackageReporter interface {
 	PackageReport(world string) (PackageReport, error)
 }
 
+// Approver asks the person at the computer, in the client's own dialog, which only they can answer.
+type Approver interface {
+	Approve(title, text string) bool
+}
+
 // PackageOperator runs the Package Manager's operations: activate, deactivate, global-on,
 // global-off and restore, by the code the manager's own switches use.
 type PackageOperator interface {
@@ -163,6 +168,14 @@ func (s *Server) packageOp(ctx context.Context, op, id, world string) (*mcp.Call
 	}
 	if strings.TrimSpace(id) == "" {
 		return nil, errors.New("which package?")
+	}
+	if op == "global-on" {
+		// the Package Manager's "Run client-wide" asks first (the client-level prompt): so does this
+		ap, ok := s.cfg.Host.(Approver)
+		if !ok || !ap.Approve("Run "+id+" client-wide?", "Claude Code, through remote control, asks to run the package "+id+" in every world and in the client itself (what the Package Manager's Run client-wide does). Allow it?") {
+			return nil, errors.New("the person at the computer did not approve running " + id + " client-wide")
+		}
+		op = "scope-global"
 	}
 	type answer struct {
 		msg string

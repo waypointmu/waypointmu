@@ -221,9 +221,11 @@ func TestWidgetPackageAndControlTools(t *testing.T) {
 	}
 	call(t, cs, "package_enable", map[string]any{"world": "w", "id": "waypointmu/room-inventory"})
 	call(t, cs, "package_disable", map[string]any{"world": "w", "id": "waypointmu/room-inventory"})
-	call(t, cs, "package_enable", map[string]any{"id": "waypointmu/room-inventory", "everywhere": true})
+	if got, isErr := call(t, cs, "package_enable", map[string]any{"id": "waypointmu/room-inventory", "everywhere": true}); !isErr || !strings.Contains(got, "did not approve") {
+		t.Fatal("client-wide without a way to ask the person:", got)
+	}
 	call(t, cs, "package_restore", map[string]any{"id": "waypointmu/room-inventory"})
-	want := []string{"activate waypointmu/room-inventory w", "deactivate waypointmu/room-inventory w", "global-on waypointmu/room-inventory ", "restore waypointmu/room-inventory "}
+	want := []string{"activate waypointmu/room-inventory w", "deactivate waypointmu/room-inventory w", "restore waypointmu/room-inventory "}
 	if strings.Join(h.ops, "|") != strings.Join(want, "|") {
 		t.Fatal(h.ops)
 	}
@@ -400,5 +402,48 @@ func TestStateSurfacesAndVarsTools(t *testing.T) {
 	t.Cleanup(s2.Close)
 	if got, isErr := call(t, connect(t, s2), "vars_set", map[string]any{"scope": "tf", "name": "a", "value": "b"}); !isErr || !strings.Contains(got, "acting is not allowed") || len(h2.vars) != 0 {
 		t.Fatal(got)
+	}
+}
+
+type approvingHost struct {
+	richHost
+	answer bool
+	asked  []string
+}
+
+func (h *approvingHost) Approve(title, text string) bool {
+	h.asked = append(h.asked, title)
+	return h.answer
+}
+func (h *approvingHost) ResetRealm(lang, world string) error {
+	h.ops = append(h.ops, "reset "+lang+" "+world)
+	return nil
+}
+
+func TestClientWideEnableAsksThePersonAndEvalCanResetTheRealm(t *testing.T) {
+	h := &approvingHost{richHost: richHost{fakeHost: fakeHost{hub: devtools.NewHub(devtools.Options{})}}}
+	s := Start(config(t, h, Options{Inspect: true, Act: true}))
+	t.Cleanup(s.Close)
+	cs := connect(t, s)
+	if got, isErr := call(t, cs, "package_enable", map[string]any{"id": "waypointmu/x", "everywhere": true}); !isErr || !strings.Contains(got, "did not approve") || len(h.ops) != 0 {
+		t.Fatalf("refused without the answer: %v %s %v", isErr, got, h.ops)
+	}
+	h.answer = true
+	if _, isErr := call(t, cs, "package_enable", map[string]any{"id": "waypointmu/x", "everywhere": true}); isErr || len(h.ops) != 1 || h.ops[0] != "scope-global waypointmu/x " {
+		t.Fatalf("%v %v", isErr, h.ops)
+	}
+	if len(h.asked) != 2 || !strings.Contains(h.asked[0], "client-wide") {
+		t.Fatal(h.asked)
+	}
+	// switching off client-wide needs no approval; one world's switch neither
+	call(t, cs, "package_disable", map[string]any{"id": "waypointmu/x", "everywhere": true})
+	call(t, cs, "package_enable", map[string]any{"id": "waypointmu/x", "world": "w"})
+	if len(h.asked) != 2 || h.ops[1] != "global-off waypointmu/x " || h.ops[2] != "activate waypointmu/x w" {
+		t.Fatal(h.asked, h.ops)
+	}
+	h.ops = nil
+	call(t, cs, "eval", map[string]any{"lang": "js", "code": "1", "world": "w", "reset": true})
+	if len(h.ops) != 1 || h.ops[0] != "reset js w" || len(h.evals) == 0 {
+		t.Fatal(h.ops, h.evals)
 	}
 }

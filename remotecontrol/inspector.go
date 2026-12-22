@@ -40,6 +40,12 @@ type Evaluator interface {
 	Eval(lang, world, code string) devtools.Result
 }
 
+// Resetter is a Host whose console realms can be started afresh: the globals the inspector made
+// there are gone.
+type Resetter interface {
+	ResetRealm(lang, world string) error
+}
+
 // ABIEntry is one callable entry of wpmu.*.
 type ABIEntry struct {
 	Kind   string `json:"kind"` // sync, async or stub
@@ -57,6 +63,7 @@ type evalIn struct {
 	Code    string `json:"code" jsonschema:"an expression or statements; for tf a command line, or =expr for an expression"`
 	World   string `json:"world,omitempty" jsonschema:"the world whose realm runs it (for the client's own realm: leave out where the client has one)"`
 	Timeout int    `json:"timeoutSeconds,omitempty" jsonschema:"default 10, at most 30"`
+	Reset   bool   `json:"reset,omitempty" jsonschema:"start the realm afresh first: what earlier evals left as globals is gone (the realm is kept between calls otherwise)"`
 }
 
 type abiCallIn struct {
@@ -298,6 +305,19 @@ func (s *Server) addInspector(srv *mcp.Server) {
 		func(ctx context.Context, in abiCallIn) (*mcp.CallToolResult, error) { return s.abiCall(ctx, in, false) })
 	add(s, srv, "eval", "Run Lua, JavaScript or a TinyFugue line in a world's console realm (as Developer Tools' console does) with every capability, and return the value or the error. Timeout 10 s (at most 30). The owner's own machine; every call is logged with its code.", true,
 		func(ctx context.Context, in evalIn) (*mcp.CallToolResult, error) {
+			if in.Reset {
+				rs, ok := s.cfg.Host.(Resetter)
+				if !ok {
+					return nil, errors.New("this client cannot reset a realm")
+				}
+				lang := strings.ToLower(in.Lang)
+				if lang == "" {
+					lang = "lua"
+				}
+				if err := rs.ResetRealm(lang, in.World); err != nil {
+					return nil, err
+				}
+			}
 			return s.run(ctx, in.Lang, in.World, in.Code, in.Timeout)
 		})
 }

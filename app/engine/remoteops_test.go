@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/waypointmu/waypointmu/devtools"
+	"github.com/waypointmu/waypointmu/front/gui"
 	"github.com/waypointmu/waypointmu/statetree"
 	"github.com/waypointmu/waypointmu/swp/proto"
 )
@@ -312,5 +313,60 @@ func TestStateTreeHasRunningScriptData(t *testing.T) {
 	lim, err := e.State().Get("worlds/anyworld/scripts/limits")
 	if err != nil || lim.Value.(map[string]any)["limits"] == nil {
 		t.Fatalf("%v %v", lim, err)
+	}
+}
+
+// The console realm keeps what a call made until it is reset.
+func TestRealmKeepsGlobalsUntilReset(t *testing.T) {
+	for _, lang := range []string{"lua", "js"} {
+		e, _ := newEngine(t)
+		set, get := "kept_value = 7", "kept_value"
+		if lang == "js" {
+			set, get = "globalThis.kept_value = 7", "typeof globalThis.kept_value === 'number' ? globalThis.kept_value : 'gone'"
+		}
+		if r := e.RemoteEval(lang, "", set); r.Error != nil {
+			t.Fatalf("%s: %v", lang, r.Error)
+		}
+		if r := e.RemoteEval(lang, "", get); r.Error != nil || len(r.Values) != 1 || r.Values[0].Text != "7" {
+			t.Fatalf("%s kept: %+v %v", lang, r.Values, r.Error)
+		}
+		if err := e.RemoteResetRealm(lang, ""); err != nil {
+			t.Fatal(err)
+		}
+		r := e.RemoteEval(lang, "", get)
+		if r.Error == nil && len(r.Values) == 1 && r.Values[0].Text == "7" {
+			t.Errorf("%s: the global survived the reset", lang)
+		}
+	}
+}
+
+// A relay world's lines are kept by the client's link: the tree asks the client for them.
+func TestStateTextportLinesOfAnAttachedWorldComeFromTheClient(t *testing.T) {
+	e, _ := newEngine(t)
+	attachWorld(t, e, "circlemud")
+	mk := func(seq uint64, text string) gui.Line {
+		return gui.Line{Seq: seq, Ts: 1000 + int64(seq), Kind: gui.KindGame, Spans: []gui.Span{{S: text, Fg: "red"}}}
+	}
+	e.SetStateLines(func(world string, before uint64, limit int) ([]gui.Line, bool) {
+		if world != attTab {
+			return nil, false
+		}
+		return []gui.Line{mk(1, "You see a door."), mk(2, "A troll arrives."), mk(3, "You are hit.")}, true
+	})
+	p := "worlds/" + statetree.Escape(attTab) + "/textports/main/lines"
+	v, err := e.State().Get(p + "?match=troll")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := v.Value.(map[string]any)["lines"].([]any)
+	if len(rows) != 1 || rows[0].(map[string]any)["text"] != "A troll arrives." || rows[0].(map[string]any)["style"] == nil {
+		t.Fatalf("%v", v.Value)
+	}
+	all, _ := e.State().Get(p + "?limit=2")
+	if r := all.Value.(map[string]any)["lines"].([]any); len(r) != 2 || r[0].(map[string]any)["seq"] != float64(2) {
+		t.Fatalf("the newest two: %v", r)
+	}
+	if bad, _ := e.State().Get("worlds/nowhere/textports/main/lines"); bad.Value.(map[string]any)["error"] == nil {
+		t.Fatalf("%v", bad.Value)
 	}
 }

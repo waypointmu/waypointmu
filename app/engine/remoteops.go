@@ -180,6 +180,9 @@ func (e *Engine) RemotePackageReport(world string) (remotecontrol.PackageReport,
 func (e *Engine) RemotePackageOp(op, id, world string) (string, error) {
 	switch op {
 	case "activate", "deactivate", "global-on", "global-off", "restore":
+	case "scope-global":
+		// "Run client-wide": a re-activation the client-level prompt approved (the caller asked the person)
+		return e.LibraryOp(LibOp{Op: "scope", ID: id, Arg: "global", Approved: true})
 	default:
 		return "", fmt.Errorf("not a switch: %s", op)
 	}
@@ -244,4 +247,35 @@ func (e *Engine) stateChanged(prefix string) {
 	if r != nil {
 		r.Changed(prefix)
 	}
+}
+
+// RemoteResetRealm gives a world's console realm a clean start: Lua forgets the globals the
+// console made, JavaScript's console realm is closed and made again on the next evaluation.
+func (e *Engine) RemoteResetRealm(lang, world string) error {
+	world = e.actWorld(world)
+	var err error
+	if derr := e.Do(func() {
+		switch lang {
+		case "lua":
+			if e.sc == nil {
+				return
+			}
+			if rt, ok := e.sc.lua.Lookup(world); ok {
+				rt.ResetConsole()
+			}
+		case "js":
+			if e.sc != nil {
+				if r := e.sc.console[world]; r != nil {
+					delete(e.sc.console, world)
+					r.Close()
+				}
+			}
+		case "tf":
+		default:
+			err = fmt.Errorf("no realm for %q", lang)
+		}
+	}); derr != nil {
+		return derr
+	}
+	return err
 }
