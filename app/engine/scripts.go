@@ -940,9 +940,24 @@ func (e *Engine) activate(session string, a gui.Activation) {
 	if a.Tree == "" {
 		return
 	}
-	if err := e.sc.trees.Emit(a.Tree, ui.NodeID(a.Node), a.Event, a.Value); err != nil && !errors.Is(err, ui.ErrNoTree) {
-		e.jsLog("warn", "", err.Error())
+	// A click, submit or key in a widget is the player's act (this input is the window's own: a game
+	// cannot make one), so what its handler sends is the user's, from any display. The scope is the
+	// handler's synchronous turn, microtasks it queues included: a timer, a later callback or a
+	// trigger it sets up is automatic again (attached.go: typing).
+	emit := func() {
+		if err := e.sc.trees.Emit(a.Tree, ui.NodeID(a.Node), a.Event, a.Value); err != nil && !errors.Is(err, ui.ErrNoTree) {
+			e.jsLog("warn", "", err.Error())
+		}
 	}
+	if aw := e.attached(e.attKey(session)); e.attKey(session) != "" && aw != nil && aw.link != nil {
+		aw.link.Typed(aw.key, func() {
+			e.att.typing++
+			defer func() { e.att.typing-- }()
+			emit()
+		})
+		return
+	}
+	emit()
 }
 
 // runWidgetCommand sends a widget's command to its world as the player would type it: through the

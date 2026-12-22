@@ -440,7 +440,7 @@ func (x *Local) allowAuto(session string, l LocalLink) bool {
 			by = "another display"
 		}
 		x.note(session, "automatic sends of this world's scripts (triggers, timers, events) go out from "+by+
-			", the session's primary display; here they are not sent. What you type is sent.")
+			", the session's primary display; here they are not sent. What you type, click or submit in a window is sent.")
 	}
 	return false
 }
