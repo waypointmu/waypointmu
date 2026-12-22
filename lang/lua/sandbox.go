@@ -247,7 +247,6 @@ func (r *Runtime) newEnv(name, dir string) *scriptEnv {
 	}))
 	env.RawSetString("require", L.NewFunction(r.requireFn(so)))
 	api := r.buildAPI(so)
-	r.protocolTables(L, so, api)
 	r.contain(so, api) // stdpkg.go
 	env.RawSetString("wpmu", api)
 	env.RawSetString("squat", api) // deprecated alias for scripts written for squatClient; same table

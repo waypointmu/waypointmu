@@ -101,7 +101,7 @@ func echoText(v any) (any, error) {
 func init() {
 	Register(
 		&Entry{Path: "echo", Kind: Sync, Params: []Param{{Name: "text", Type: "any"}}, Result: "", Effects: true,
-			Forms: map[string]string{"lua": "wpmu.echo(text_or_spans, world)"},
+			Forms:   map[string]string{"lua": "wpmu.echo(text_or_spans, world)"},
 			PermDoc: "none",
 			Doc:     "Shows text in the world's output on this computer only (nothing is sent). A list of styled spans {s, fg, bg, b, i, u, ...} is also accepted; Lua may pass a world name as the second argument.",
 			Handler: func(c Ctx, a Args) (any, error) {

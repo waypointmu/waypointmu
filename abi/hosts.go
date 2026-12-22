@@ -8,6 +8,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/waypointmu/waypointmu/core"
 	"github.com/waypointmu/waypointmu/display"
 	"github.com/waypointmu/waypointmu/gfx"
 	"github.com/waypointmu/waypointmu/gmcp"
@@ -27,6 +28,11 @@ type Hosts struct {
 	KV    func() (store.KV, error)
 	DB    func() (store.DB, error)
 	Files func(path string, write bool) (vfs.FS, string, error)
+	// OwnFS is the caller's own files folder (not a shared one); Prompt asks the player for a line of text. nil: not available.
+	OwnFS  func() (vfs.FS, error)
+	Prompt core.Prompter
+	// LocalStorageQuota is the package's localStorage quota in bytes (nil or 0: the default).
+	LocalStorageQuota func() int
 	// State is the app-state tree (wpmu.state); nil: not available.
 	State StateHost
 	// Surfaces is the runtime's store of drawing surfaces (gfx.sketch).

@@ -137,6 +137,23 @@ func (c luaCtx) Hosts() abi.Hosts {
 		}
 	}
 	c.scriptHosts(&h)
+	h.Prompt = c.r.opts.Prompt
+	h.OwnFS = func() (vfs.FS, error) {
+		if st := c.r.opts.Storage; st != nil {
+			s, err := st(c.r.cur.world, c.so.name)
+			if err == nil && s.FS == nil {
+				err = errors.New("files are not available")
+			}
+			return s.FS, err
+		}
+		return c.dirFS()
+	}
+	if h.Files == nil {
+		h.Files = func(path string, write bool) (vfs.FS, string, error) {
+			fsys, err := c.dirFS()
+			return fsys, path, err
+		}
+	}
 	h.Input = c.r.InputLine()
 	if sh := c.r.Settings(); sh != nil {
 		h.Settings = sh
@@ -233,6 +250,37 @@ func (c luaCtx) Release(h int) bool {
 		return true
 	}
 	return false
+}
+
+// dirFS is the package's own folder (PackageInfo.Dir) for a host that gives no Storage.
+func (c luaCtx) dirFS() (vfs.FS, error) {
+	p := c.r.std[c.so.name]
+	if p == nil || p.Dir == "" {
+		return nil, errors.New("files are not available")
+	}
+	return vfs.NewDir(p.Dir, vfs.Options{MaxFile: fetch.DownloadMax})
+}
+
+func (c luaCtx) Every(d time.Duration, fn func()) func() {
+	var cancel func()
+	live := true
+	var tick func()
+	tick = func() {
+		if !live || c.r.closed {
+			return
+		}
+		fn()
+		if live {
+			cancel = c.r.host.Schedule(d, tick)
+		}
+	}
+	cancel = c.r.host.Schedule(d, tick)
+	return func() {
+		live = false
+		if cancel != nil {
+			cancel()
+		}
+	}
 }
 func (c luaCtx) Post(fn func())   { c.r.host.Schedule(0, fn) }
 func (c luaCtx) Active() bool     { return !c.r.closed && !c.so.gone }
@@ -425,7 +473,7 @@ func (b luaBinder) Bind(e *abi.Entry) error {
 	if e.TierOf() == abi.Adapter {
 		ad, ok := luaAdapters[e.Path]
 		if !ok {
-			if strings.HasPrefix(e.Path, "ui._raw.") {
+			if strings.HasPrefix(e.Path, "ui._raw.") || strings.HasPrefix(e.Path, "ui.el.") {
 				return nil // a shared primitive: the loop in uiraw.go bound it
 			}
 			return abi.ErrNoAdapter

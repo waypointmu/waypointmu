@@ -11,6 +11,7 @@ package js
 // The file name sorts after api.go, whose init creates syncFns, asyncFns and fastFns.
 
 import (
+	"errors"
 	"math"
 	"strings"
 	"time"
@@ -105,6 +106,11 @@ func (c jsCtx) Release(h int) bool {
 	c.r.unsubscribe(h)
 	return ok
 }
+func (c jsCtx) Every(d time.Duration, fn func()) func() {
+	loop := c.r.rt.rs.o.Loop
+	id := loop.Every(d, fn)
+	return func() { loop.Stop(id) }
+}
 func (c jsCtx) Post(fn func())                         { o := c.r.rt.rs.o; o.Loop.Post(o.Src, fn) }
 func (c jsCtx) Active() bool                           { return !c.r.closed && !c.r.off }
 func (c jsCtx) Live() bool                             { return true }
@@ -160,6 +166,17 @@ func (c jsCtx) Hosts() abi.Hosts {
 		h.Media = o.Media
 	}
 	r.scriptHosts(&h)
+	h.OwnFS = func() (vfs.FS, error) {
+		s, err := r.storage()
+		if err == nil && s.FS == nil {
+			err = errors.New("files are not available")
+		}
+		return s.FS, err
+	}
+	h.Prompt = o.Prompt
+	if o.LocalStorageQuota != nil {
+		h.LocalStorageQuota = func() int { return o.LocalStorageQuota(r.rt.world) }
+	}
 	h.Capture = r.captureCheck()
 	if o.PkgSettings != nil {
 		h.PkgSettings = func() (abi.PkgSettings, error) { return r.pkgSettings() }
@@ -274,7 +291,7 @@ func (jsBinder) Bind(e *abi.Entry) error {
 			e2.Tier = abi.Auto
 			return jsBinder{}.Bind(&e2)
 		}
-		if strings.HasPrefix(e.Path, "ui._raw.") {
+		if strings.HasPrefix(e.Path, "ui._raw.") || strings.HasPrefix(e.Path, "ui.el.") {
 			// a shared primitive (ui/wm/raw.go): the loop in api_ui.go binds the call; the table gives its shape
 			API = append(API, APIEntry{e.Path, Sync, e.ParamNames()})
 			return nil

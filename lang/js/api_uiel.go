@@ -36,7 +36,6 @@ func init() {
 	for _, op := range wm.APIOps {
 		op := op
 		path := "ui.el." + op.Name
-		API = append(API, APIEntry{path, Sync, op.Params})
 		syncFns[path] = func(r *Realm, a args) (any, error) {
 			m, err := r.needWM()
 			if err != nil {
@@ -71,7 +70,6 @@ func init() {
 			return wm.Do(m.Elements(), op, c)
 		}
 	}
-	API = append(API, APIEntry{"ui.el._begin", Sync, nil}, APIEntry{"ui.el._end", Sync, nil})
 	syncFns["ui.el._begin"] = func(r *Realm, _ args) (any, error) {
 		m, err := r.needWM()
 		if err != nil {

@@ -384,7 +384,6 @@ type Realm struct {
 	nextDef   int
 	subs      map[int]func()
 	nextSub   int
-	fsWatches map[int]bool // wpmu.fs.watch handles, in subs (api_fswatch.go)
 	trees     map[string]bool
 	callbacks map[string]int // ui callback id -> JS callback
 
@@ -394,7 +393,6 @@ type Realm struct {
 	gn            gnState   // gnext listeners and timers (api_gnext.go)
 	std           *stdState // a package of the standard (api_core.go), else nil
 
-	ls          *localStore              // localStorage's copy, loaded on first use (api_storage.go)
 	wmSubs      []wm.RawFunc             // for window manager events
 	workspaces  map[string]*ui.Workspace // by tree
 	models      *mud3d.Holder            // the 3D models it loaded (ui/wm rawmud3d.go)

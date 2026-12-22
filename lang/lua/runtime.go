@@ -67,7 +67,6 @@ type Runtime struct {
 	timers  map[int]*timerRec
 	line    *lineState   // the line a handler is running on (wpmu.line.*)
 	bus     abi.EventBus // wpmu.events (Options.Events, else a local one)
-	watches map[int]bool // wpmu.fs.watch handles, in gn.subs (fswatch.go)
 	vars    map[string]any
 	regexes map[string]*rx
 

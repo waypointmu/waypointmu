@@ -252,15 +252,15 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.ui.bar.list` | `opts` | ui:bar (or ui:slot; the exact forms ui:bar:input.above and ui:slot:input.above work too; client-level: also ui:worlds) | same name | This package's entries in the input.above slot. |
 | sync | `wpmu.ui.bar.remove` | `id, opts` | ui:bar (or ui:slot; the exact forms ui:bar:input.above and ui:slot:input.above work too; client-level: also ui:worlds) | same name | wpmu.ui.slot.remove('input.above', id, opts); true when it existed. |
 | sync | `wpmu.ui.bar.set` | `id, spec, opts` | ui:bar (or ui:slot; the exact forms ui:bar:input.above and ui:slot:input.above work too; client-level: also ui:worlds) | same name | wpmu.ui.slot.set('input.above', id, spec, opts): a row of buttons above the input line (the action bar), e.g. a room's exits. Pass id first. |
-| sync | `wpmu.ui.el._begin` |  | none (needs window manager) | none: not applicable: JS internals (the ui._raw mount/bind tree and the el batch markers); Lua's wpmu.ui._raw has its own primitives under cairn-lua | Internal: starts a batch of element changes. |
-| sync | `wpmu.ui.el._end` |  | none (needs window manager) | none: not applicable: JS internals (the ui._raw mount/bind tree and the el batch markers); Lua's wpmu.ui._raw has its own primitives under cairn-lua | Internal: ends a batch of element changes. |
+| sync | `wpmu.ui.el._begin` |  | none (needs window manager) | none: JS internal: the prelude brackets wpmu.ui.el.batch with it; Lua's batch is one function | Internal: starts a batch of element changes. |
+| sync | `wpmu.ui.el._end` |  | none (needs window manager) | none: JS internal: the prelude brackets wpmu.ui.el.batch with it; Lua's batch is one function | Internal: ends a batch of element changes. |
 | sync | `wpmu.ui.el.ancestors` | `name` | none (needs window manager) | same name | Returns an element's ancestors. |
 | sync | `wpmu.ui.el.batch` | `fn` | none (needs window manager) | same name | Runs a function with element changes batched. |
 | sync | `wpmu.ui.el.bind` | `name, prop, source` | none (needs window manager) | same name | Binds an element property to a data source. |
 | sync | `wpmu.ui.el.children` | `name` | none (needs window manager) | same name | Lists an element's children. |
 | sync | `wpmu.ui.el.create` | `kind, name, props` | none (needs window manager) | same name | Creates a named element of a kind. |
 | sync | `wpmu.ui.el.delete` | `name` | none (needs window manager) | same name | Deletes an element. |
-| sync | `wpmu.ui.el.elementsAt` | `x, y, head` | none (needs window manager) | `wpmu.ui.el.elements_at` | Lists elements at a point. |
+| sync | `wpmu.ui.el.elementsAt` | `x, y, head` | none (needs window manager) | same name | Lists elements at a point. |
 | sync | `wpmu.ui.el.field` | `name, field, path` | none (needs window manager) | same name | Reads an element field. |
 | sync | `wpmu.ui.el.fields` | `name` | none (needs window manager) | same name | Lists an element's fields. |
 | sync | `wpmu.ui.el.find` | `query` | none (needs window manager) | same name | Finds elements by query. |
@@ -269,17 +269,17 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.ui.el.info` | `name` | none (needs window manager) | same name | Describes an element. |
 | sync | `wpmu.ui.el.kinds` |  | none (needs window manager) | same name | Lists element kinds. |
 | sync | `wpmu.ui.el.layout` | `name, head` | none (needs window manager) | same name | Returns an element's layout. |
-| sync | `wpmu.ui.el.loadLayout` | `name, create` | none (needs window manager) | `wpmu.ui.el.load_layout` | Loads a saved layout. |
+| sync | `wpmu.ui.el.loadLayout` | `name, create` | none (needs window manager) | same name | Loads a saved layout. |
 | sync | `wpmu.ui.el.lower` | `name` | none (needs window manager) | same name | Lowers an element in z-order. |
 | sync | `wpmu.ui.el.move` | `name, parent, index` | none (needs window manager) | same name | Moves an element under a parent. |
 | sync | `wpmu.ui.el.off` | `id` | none (needs window manager) | same name | Removes an element event listener. |
 | sync | `wpmu.ui.el.on` | `name, event, fn` | none (needs window manager) | same name | Listens to an element event. |
 | sync | `wpmu.ui.el.props` | `name` | none (needs window manager) | same name | Lists an element's properties. |
 | sync | `wpmu.ui.el.raise` | `name` | none (needs window manager) | same name | Raises an element in z-order. |
-| sync | `wpmu.ui.el.saveLayout` | `name, elements` | none (needs window manager) | `wpmu.ui.el.save_layout` | Saves a layout. |
+| sync | `wpmu.ui.el.saveLayout` | `name, elements` | none (needs window manager) | same name | Saves a layout. |
 | sync | `wpmu.ui.el.set` | `name, props` | none (needs window manager) | same name | Sets element properties. |
-| sync | `wpmu.ui.el.setField` | `name, field, value, path` | none (needs window manager) | `wpmu.ui.el.set_field` | Writes an element field. |
-| sync | `wpmu.ui.el.setState` | `name, state, on` | none (needs window manager) | `wpmu.ui.el.set_state` | Sets an element state flag. |
+| sync | `wpmu.ui.el.setField` | `name, field, value, path` | none (needs window manager) | same name | Writes an element field. |
+| sync | `wpmu.ui.el.setState` | `name, state, on` | none (needs window manager) | same name | Sets an element state flag. |
 | sync | `wpmu.ui.el.tree` | `name, head` | none (needs window manager) | same name | Returns an element subtree. |
 | sync | `wpmu.ui.el.update` | `changes` | none (needs window manager) | same name | Applies a set of element changes. |
 | sync | `wpmu.ui.el.window` | `name, op, arg` | none (needs window manager) | same name | Runs a window operation on an element. |
