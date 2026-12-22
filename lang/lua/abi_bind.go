@@ -60,6 +60,9 @@ func (c luaCtx) Hosts() abi.Hosts {
 		h.ArrangementPath = v.(ArrangementHost).Path
 	}
 	h.GMCP = c.r.gmcpState()
+	if sh := c.r.SessionHostOf(); sh != nil {
+		h.Session = sh
+	}
 	h.Input = c.r.InputLine()
 	if sh := c.r.Settings(); sh != nil {
 		h.Settings = sh
@@ -288,7 +291,11 @@ func (b luaBinder) Bind(e *abi.Entry) error {
 		fn = ad(b.r, b.so, e)
 	}
 	L := b.L
-	parts := strings.Split(e.Path, ".")
+	path := e.Path
+	if e.LuaPath != "" {
+		path = e.LuaPath
+	}
+	parts := strings.Split(path, ".")
 	t := b.sq
 	for _, p := range parts[:len(parts)-1] {
 		switch next := t.RawGetString(p).(type) {

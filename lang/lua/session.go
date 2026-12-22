@@ -4,12 +4,11 @@ package lua
 
 import (
 	"errors"
+	"github.com/waypointmu/waypointmu/abi"
 	"time"
 
 	glua "github.com/waypointmu/gopher-lua"
 	wline "github.com/waypointmu/waypointmu/line"
-	"github.com/waypointmu/waypointmu/net"
-	"github.com/waypointmu/waypointmu/net/telnet"
 	"github.com/waypointmu/waypointmu/session"
 )
 
@@ -18,30 +17,10 @@ import (
 // getServerEncoding, setServerEncoding, disconnect and feedTelnet): the world's game session
 // (session.Session, or a client's own). A host without it gives scripts a wpmu.session whose calls
 // answer nil and "no session". Every method runs on the engine loop.
-type SessionHost interface {
-	// Charset is the session's charset, a canonical net.Charsets name ("UTF-8", "CP437").
-	Charset(world string) string
-	// SetCharset changes it now (net.Conn.SetCharset), and for the next connection;
-	// net.ErrUnknownCharset for a name net.LookupCharset does not know.
-	SetCharset(world, name string) error
-	// Disconnect closes the world's connection (nil when it is not connected).
-	Disconnect(world string) error
-	// Feed parses data as if the game had sent it (net.Loopback through the session's normal line
-	// path: telnet, charset, lines, triggers); ErrFeedConnected while the world is connected.
-	Feed(world string, data []byte) error
-	// CharacterName is the world's login character ("" when none is set).
-	CharacterName(world string) string
-	// Latency is how long the game took to answer the last timed write (net.Conn.Latency); 0
-	// before any measurement.
-	Latency(world string) time.Duration
-}
+type SessionHost = abi.SessionHost
 
-// GameTypeHost is the optional part of a SessionHost behind wpmu.session.game_type and
-// set_game_type: the connection's game type (session.Detector).
-type GameTypeHost interface {
-	GameType(world string) session.GameType
-	SetGameType(world, gameType string) error
-}
+// GameTypeHost is the optional part of a SessionHost behind session.game_type and set_game_type.
+type GameTypeHost = abi.GameTypeHost
 
 // ErrFeedConnected is what SessionHost.Feed returns (wrapped, or session.ErrConnected's text) while
 // the world is connected: fed data would be mixed into the game's own stream.
@@ -61,113 +40,6 @@ func (r *Runtime) sessionTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 	t := L.CreateTable(0, 6)
 	fn := func(name string, f glua.LGFunction) { t.RawSetString(name, L.NewFunction(f)) }
 	world := func() string { return r.cur.world }
-	ok := func(L *glua.LState, err error) int {
-		if err != nil {
-			L.Push(glua.LNil)
-			L.Push(glua.LString(err.Error()))
-			return 2
-		}
-		L.Push(glua.LTrue)
-		return 1
-	}
-	fn("charset", func(L *glua.LState) int {
-		sh := r.SessionHostOf()
-		if sh == nil {
-			return ok(L, ErrNoSession)
-		}
-		L.Push(glua.LString(sh.Charset(world())))
-		return 1
-	})
-	fn("charsets", func(L *glua.LState) int {
-		names := net.Charsets()
-		lt := L.CreateTable(len(names), 0)
-		for _, n := range names {
-			lt.Append(glua.LString(n))
-		}
-		L.Push(lt)
-		return 1
-	})
-	fn("set_charset", func(L *glua.LState) int {
-		name := L.CheckString(1)
-		if !r.cur.live {
-			L.Push(glua.LFalse) // side effects are off for replayed lines
-			return 1
-		}
-		sh := r.SessionHostOf()
-		if sh == nil {
-			return ok(L, ErrNoSession)
-		}
-		return ok(L, sh.SetCharset(world(), name))
-	})
-	fn("disconnect", func(L *glua.LState) int {
-		if !r.cur.live {
-			L.Push(glua.LFalse) // side effects are off for replayed lines
-			return 1
-		}
-		sh := r.SessionHostOf()
-		if sh == nil {
-			return ok(L, ErrNoSession)
-		}
-		return ok(L, sh.Disconnect(world()))
-	})
-	fn("character", func(L *glua.LState) int {
-		sh := r.SessionHostOf()
-		if sh == nil {
-			return ok(L, ErrNoSession)
-		}
-		if n := sh.CharacterName(world()); n != "" {
-			L.Push(glua.LString(n))
-			return 1
-		}
-		L.Push(glua.LNil)
-		return 1
-	})
-	// game_type() -> {type, family, name, source, confidence, signal, detected, ...}
-	fn("game_type", func(L *glua.LState) int {
-		g, _ := r.SessionHostOf().(GameTypeHost)
-		if g == nil {
-			return ok(L, ErrNoSession)
-		}
-		L.Push(toLua(L, g.GameType(world()).Fields()))
-		return 1
-	})
-	// set_game_type(type): "" or "auto" lets detection decide again (this connection only)
-	fn("set_game_type", func(L *glua.LState) int {
-		t := L.CheckString(1)
-		if !r.cur.live {
-			L.Push(glua.LFalse)
-			return 1
-		}
-		g, _ := r.SessionHostOf().(GameTypeHost)
-		if g == nil {
-			return ok(L, ErrNoSession)
-		}
-		return ok(L, g.SetGameType(world(), t))
-	})
-	fn("latency", func(L *glua.LState) int {
-		sh := r.SessionHostOf()
-		if sh == nil {
-			return ok(L, ErrNoSession)
-		}
-		L.Push(glua.LNumber(sh.Latency(world()).Seconds()))
-		return 1
-	})
-	// feed(data [, codes]): codes turns "<T_IAC>"-style names into bytes (telnet.ParseCodes)
-	fn("feed", func(L *glua.LState) int {
-		data := []byte(L.CheckString(1))
-		if L.OptBool(2, false) {
-			data = telnet.ParseCodes(data)
-		}
-		if !r.cur.live {
-			L.Push(glua.LFalse) // side effects are off for replayed lines
-			return 1
-		}
-		sh := r.SessionHostOf()
-		if sh == nil {
-			return ok(L, ErrNoSession)
-		}
-		return ok(L, sh.Feed(world(), data))
-	})
 	// capture(cmds [, {timeout=ms, accept=, visible=, marker=}]) -> lines | nil, err: a quiet read
 	// (docs/design/03, "Capture: quiet reads"). The script is suspended until the END marker
 	// arrives, so only where a script can wait (as wpmu.http.fetch).

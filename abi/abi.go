@@ -195,6 +195,8 @@ type Entry struct {
 	Doc     string   // the reference text
 	Handler func(c Ctx, a Args) (any, error)
 
+	// LuaPath is the Lua name when it is not the path (Lua spells compound names with underscores: session.set_charset).
+	LuaPath string
 	// Tier is the binding tier; the zero value is Auto.
 	Tier Tier
 	// Shapes names the conventions of a Shaped entry: "options", "callback", "promise", "handle", "variadic".
