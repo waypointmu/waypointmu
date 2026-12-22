@@ -150,7 +150,7 @@ func TestUserWidgetRulesInTheEngine(t *testing.T) {
 		return ownWidget(l, "chat")
 	}
 	d := chat().Def
-	d.Rules = []widgetset.Rule{{Kind: widgetset.RuleText, Value: "viewscreen"}}
+	d.When = &widgetset.Node{Kind: widgetset.RuleText, Values: []string{"viewscreen"}}
 	if err := e.UserWidgetSave(d, "chat"); err != nil {
 		t.Fatal(err)
 	}
@@ -173,7 +173,8 @@ func TestUserWidgetRulesInTheEngine(t *testing.T) {
 		return ownWidget(l, "map")
 	}
 	d = m().Def
-	d.Rules = []widgetset.Rule{{Kind: widgetset.RuleWorld, Value: "w-42"}}
+	d.When = &widgetset.Node{Op: "any", Items: []widgetset.Node{{Kind: widgetset.RuleWorld, Values: []string{"w-42"}}}}
+	d.Never = &widgetset.Node{Kind: widgetset.RuleGame, Values: []string{"mush", "diku", "lp", "tiny"}}
 	if err := e.UserWidgetSave(d, "map"); err != nil {
 		t.Fatal(err)
 	}

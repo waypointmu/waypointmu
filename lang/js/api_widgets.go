@@ -6,11 +6,13 @@ package js
 //
 //	wpmu.widgets.list(opts?)            [{id, name, package, builtIn, installed, on, onAll, rules}]
 //	wpmu.widgets.set(world, id, on)     switch a widget on or off in a world
-//	wpmu.widgets.rules.get(id)          {rules: [{kind, value, label?, regex?}], notIn: [string]}
-//	wpmu.widgets.rules.set(id, rules)   replace the widget's suggestion rules (client-level only)
+//	wpmu.widgets.rules.get(id)          {when: node|null, never: node|null}
+//	wpmu.widgets.rules.set(id, rules)   replace them (client-level only); rules is {when, never}
 //
-// A rule is {kind: "oob"|"game"|"world"|"text", value}: an OOB message name, a game kind, family
-// or TinyFugue world type, a world id, or text on ordinary lines (regex: true for a pattern).
+// Each tree is a node: a group {op: "all"|"any", not?, items: [node]} (AND / OR, nested up to 6
+// levels, 64 parts) or a condition {kind: "oob"|"game"|"world"|"text", values: [any-of], not?,
+// regex?}: an OOB message name, a game kind, family or TinyFugue world type, a world id, or text
+// on ordinary lines. The widget is suggested when "when" holds and "never" does not.
 // opts is {world?: string}. A world package acts on its own world only; a client-level extension
 // names the world and also needs ui:worlds. Changing rules is the client-level extensions' alone:
 // it changes the widget for every world.
@@ -27,30 +29,23 @@ import (
 
 // WidgetInfo is a widget as wpmu.widgets.list shows it.
 type WidgetInfo struct {
-	ID        string   `json:"id"`
-	Name      string   `json:"name"`
-	Package   string   `json:"package,omitempty"`
-	BuiltIn   bool     `json:"builtIn"`
-	Installed bool     `json:"installed"`
-	On        bool     `json:"on"`
-	OnAll     bool     `json:"onAll"`
-	Rules     []string `json:"rules"` // one plain line per rule
-}
-
-// WidgetRule is one suggestion rule.
-type WidgetRule struct {
-	Kind  string `json:"kind"`
-	Value string `json:"value"`
-	Label string `json:"label,omitempty"`
-	Regex bool   `json:"regex,omitempty"`
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Package   string `json:"package,omitempty"`
+	BuiltIn   bool   `json:"builtIn"`
+	Installed bool   `json:"installed"`
+	On        bool   `json:"on"`
+	OnAll     bool   `json:"onAll"`
+	Rules     string `json:"rules"` // when it is suggested, in one plain sentence
 }
 
 // WidgetsHost is the client's widget set (Options.Widgets). Calls come on the engine loop.
+// Rules are the JSON {when, never} of two expression trees (docs: widgetset/rules.go).
 type WidgetsHost interface {
 	WidgetList(world string) ([]WidgetInfo, error)
 	WidgetSwitch(world, id string, on bool) error
-	WidgetRules(id string) (rules []WidgetRule, notIn []string, err error)
-	WidgetSetRules(id string, rules []WidgetRule) error
+	WidgetRules(id string) (json.RawMessage, error)
+	WidgetSetRules(id string, rules json.RawMessage) error
 }
 
 var widgetsAPI = []APIEntry{
@@ -156,17 +151,15 @@ func init() {
 		if err != nil {
 			return nil, err
 		}
-		rules, notIn, err := h.WidgetRules(id)
+		raw, err := h.WidgetRules(id)
 		if err != nil {
 			return nil, err
 		}
-		if rules == nil {
-			rules = []WidgetRule{}
+		var out any
+		if err := json.Unmarshal(raw, &out); err != nil {
+			return nil, err
 		}
-		if notIn == nil {
-			notIn = []string{}
-		}
-		return map[string]any{"rules": rules, "notIn": notIn}, nil
+		return out, nil
 	}
 	syncFns["widgets.rules.set"] = func(r *Realm, a args) (any, error) {
 		h, err := r.widgetsHost()
@@ -180,10 +173,9 @@ func init() {
 		if err != nil {
 			return nil, err
 		}
-		var rules []WidgetRule
-		if len(a) < 2 || len(a[1]) > 64<<10 || json.Unmarshal(a[1], &rules) != nil {
-			return nil, errors.New("widgets.rules.set(id, rules): a list of {kind, value} expected")
+		if len(a) < 2 || len(a[1]) > 64<<10 || !json.Valid(a[1]) {
+			return nil, errors.New("widgets.rules.set(id, rules): {when, never} expected")
 		}
-		return nil, h.WidgetSetRules(id, rules)
+		return nil, h.WidgetSetRules(id, json.RawMessage(a[1]))
 	}
 }

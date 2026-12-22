@@ -95,14 +95,22 @@ export namespace world {
 
 /** wpmu.widgets: the player's widgets (lang/js api_widgets.go). Needs ui:widgets. A world package
  * acts on its own world; a client-level extension names the world (also ui:worlds) and alone may
- * change rules. Rules only suggest: nothing is switched on or installed for the player. */
+ * change rules. Rules only suggest: nothing is switched on or installed for the player. A widget
+ * is suggested when its "when" tree holds and its "never" tree does not; a positive exact-world
+ * condition in "when" wins over "never". */
 export namespace widgets {
-  interface Rule { kind: "oob" | "game" | "world" | "text"; value: string; label?: string; regex?: boolean }
-  interface Widget { id: string; name: string; package?: string; builtIn: boolean; installed: boolean; on: boolean; onAll: boolean; rules: string[] }
+  /** A condition: values are any-of. oob: message names (prefixes); game: kinds, families or TinyFugue
+   * world types; world: world ids; text: text on ordinary lines (regex: values are patterns). */
+  interface Condition { kind: "oob" | "game" | "world" | "text"; values: string[]; not?: boolean; regex?: boolean; labels?: string[] }
+  /** A group: all (AND) or any (OR) of its items, optionally negated; up to 6 levels and 64 parts. */
+  interface Group { op: "all" | "any"; not?: boolean; items: Node[] }
+  type Node = Group | Condition;
+  interface Rules { when: Node | null; never: Node | null }
+  interface Widget { id: string; name: string; package?: string; builtIn: boolean; installed: boolean; on: boolean; onAll: boolean; rules: string }
   function list(opts?: { world?: string }): Widget[];
   function set(world: string, id: string, on: boolean): void;
   namespace rules {
-    function get(id: string): { rules: Rule[]; notIn: string[] };
-    function set(id: string, rules: Rule[]): void;
+    function get(id: string): Rules;
+    function set(id: string, rules: Partial<Rules>): void;
   }
 }

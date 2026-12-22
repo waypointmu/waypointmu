@@ -5,6 +5,7 @@
 package js
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -13,25 +14,28 @@ import (
 
 type fakeWidgets struct {
 	on    map[string]bool
-	rules []WidgetRule
+	rules string
 }
 
 func (f *fakeWidgets) WidgetList(world string) ([]WidgetInfo, error) {
-	return []WidgetInfo{{ID: "chat", Name: "Chat", BuiltIn: true, On: f.on[world+"/chat"], Rules: []string{"the game sends Comm.Channel"}}}, nil
+	return []WidgetInfo{{ID: "chat", Name: "Chat", BuiltIn: true, On: f.on[world+"/chat"], Rules: "suggested when the game sends Comm.Channel"}}, nil
 }
 func (f *fakeWidgets) WidgetSwitch(world, id string, on bool) error {
 	f.on[world+"/"+id] = on
 	return nil
 }
-func (f *fakeWidgets) WidgetRules(id string) ([]WidgetRule, []string, error) {
-	return f.rules, []string{"mush"}, nil
+func (f *fakeWidgets) WidgetRules(id string) (json.RawMessage, error) {
+	return json.RawMessage(f.rules), nil
 }
-func (f *fakeWidgets) WidgetSetRules(id string, r []WidgetRule) error { f.rules = r; return nil }
+func (f *fakeWidgets) WidgetSetRules(id string, r json.RawMessage) error {
+	f.rules = string(r)
+	return nil
+}
 
 // wpmu.widgets: needs ui:widgets; a world package acts on its own world; rules.set is for
 // client-level extensions only.
 func TestWidgetsAPI(t *testing.T) {
-	h := &fakeWidgets{on: map[string]bool{}, rules: []WidgetRule{{Kind: "oob", Value: "Comm.Channel"}}}
+	h := &fakeWidgets{on: map[string]bool{}, rules: `{"when":{"kind":"oob","values":["Comm.Channel"]},"never":{"kind":"game","values":["mush"]}}`}
 	c := &clientRig{worlds: &fakeWorlds{}, screen: &screenRec{offered: map[string]Screen{}}, answer: perm.AllowOnce}
 	c.pm = perm.NewManager(perm.Options{Asker: askerOf(func(q perm.Question, done func(perm.Answer)) { done(perm.DenyAnswer) })})
 	c.rig = newRig(t, func(o *Options) {
@@ -70,10 +74,10 @@ func TestWidgetsAPI(t *testing.T) {
 	if got := c.run(r, `wpmu.widgets.set("beta", "chat", true)`); !strings.Contains(got, "own world only") || h.on["beta/chat"] {
 		t.Fatalf("another world: %s", got)
 	}
-	if got := c.run(r, `wpmu.widgets.rules.get("chat")`); !strings.Contains(got, `"notIn"`) || !strings.Contains(got, "mush") {
+	if got := c.run(r, `wpmu.widgets.rules.get("chat")`); !strings.Contains(got, `"never"`) || !strings.Contains(got, "mush") {
 		t.Fatal(got)
 	}
-	if got := c.run(r, `wpmu.widgets.rules.set("chat", [{kind: "text", value: "x"}])`); !strings.Contains(got, "client-level") || len(h.rules) != 1 {
+	if got := c.run(r, `wpmu.widgets.rules.set("chat", {when: {kind: "text", values: ["x"]}})`); !strings.Contains(got, "client-level") || strings.Contains(h.rules, `"text"`) {
 		t.Fatalf("a world package changes no rules: %s", got)
 	}
 	ext := c.extension(true, "waypointmu/ext", `export function start() {}`, perm.UIWidgets, perm.UIWorlds)
@@ -83,7 +87,7 @@ func TestWidgetsAPI(t *testing.T) {
 	if got := c.run(ext, `wpmu.widgets.list({world: "alpha"})`); !strings.Contains(got, `"chat"`) {
 		t.Fatal(got)
 	}
-	if got := c.run(ext, `wpmu.widgets.rules.set("chat", [{kind: "game", value: "tiny.mush"}])`); got != "null" || h.rules[0].Value != "tiny.mush" {
+	if got := c.run(ext, `wpmu.widgets.rules.set("chat", {when: {op: "any", items: [{kind: "game", values: ["tiny.mush", "diku"]}]}})`); got != "null" || !strings.Contains(h.rules, "tiny.mush") {
 		t.Fatalf("%s %+v", got, h.rules)
 	}
 }

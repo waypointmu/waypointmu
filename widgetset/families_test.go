@@ -126,7 +126,7 @@ func TestKnownPackageIDs(t *testing.T) {
 	}
 	for _, id := range []string{"map", "vitals"} {
 		for _, d := range Known {
-			if d.ID == id && !slices.Contains(d.NotIn, "mush") {
+			if d.ID == id && (d.Never == nil || !slices.Contains(d.Never.Values, "mush")) {
 				t.Errorf("%s would be offered to MUSH games", id)
 			}
 		}
@@ -137,7 +137,7 @@ func TestKnownPackageIDs(t *testing.T) {
 		}
 	}
 	for _, d := range Known {
-		if d.ID == "chat" && len(d.NotIn) != 0 {
+		if d.ID == "chat" && d.Never != nil {
 			t.Error("chat suits every game")
 		}
 	}
