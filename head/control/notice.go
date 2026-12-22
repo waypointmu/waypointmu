@@ -4,7 +4,7 @@ package control
 
 import "strings"
 
-// The activity notices (38, section 8). The wording is the owner's: do not change it. {relay} is the
+// The activity notices (38, section 8). The wording is the owner's. {relay} is the
 // client's own label for the relay; the relay cannot know what each device calls it, so a notice
 // travels as a structured record (Change, the proto control record) and each client renders it with
 // Text. Notices never name a device or machine.
@@ -14,7 +14,8 @@ const (
 	TextReleased   = "{relay} has released control of your session (still viewing)."
 	TextBackground = "Session activity has moved to {relay} background."
 	TextReturned   = "Session control has returned to your client."
-	TextMoved      = "Session control has moved to another client application."
+	TextMoved      = "Another client application has taken control of this session. Type /control take to take it back."
+	TextRelayHolds = "{relay} (the relay) now controls this session: its scripts run there. Type /control take to take over."
 	TextRelayBack  = "Session control has returned to {relay} (your client stopped answering)."
 )
 
@@ -28,15 +29,16 @@ const (
 	NoticeBackground Kind = "background"
 	NoticeReturned   Kind = "returned"
 	NoticeMoved      Kind = "moved"
+	NoticeRelayHolds Kind = "relay_holds"
 	NoticeRelayBack  Kind = "relay_returned"
 )
 
 // Kinds is every notice kind in the owner's order.
-var Kinds = []Kind{NoticeForeground, NoticeAssumed, NoticeReleased, NoticeBackground, NoticeReturned, NoticeMoved, NoticeRelayBack}
+var Kinds = []Kind{NoticeForeground, NoticeAssumed, NoticeReleased, NoticeBackground, NoticeReturned, NoticeMoved, NoticeRelayHolds, NoticeRelayBack}
 
 var texts = map[Kind]string{
 	NoticeForeground: TextForeground, NoticeAssumed: TextAssumed, NoticeReleased: TextReleased,
-	NoticeBackground: TextBackground, NoticeReturned: TextReturned, NoticeMoved: TextMoved, NoticeRelayBack: TextRelayBack,
+	NoticeBackground: TextBackground, NoticeReturned: TextReturned, NoticeMoved: TextMoved, NoticeRelayHolds: TextRelayHolds, NoticeRelayBack: TextRelayBack,
 }
 
 // Template is the notice's text with {relay} unfilled ("" for an unknown kind).
@@ -76,6 +78,8 @@ const AnyClient = ""
 //	  else                             -> background
 //	another client of the player takes control from the recipient (assume, handoff,
 //	  or a forced take)                -> moved
+//	a client lets go and nobody holds it, so the relay does (release by a client)
+//	                                   -> relay_holds ("{relay} now controls this session")
 func NoticeFor(c Change, recipient string) (Kind, bool) {
 	if recipient != AnyClient && recipient == c.ActorHead {
 		return "", false
@@ -104,6 +108,8 @@ func NoticeFor(c Change, recipient string) (Kind, bool) {
 			return NoticeReleased, true
 		}
 		return NoticeBackground, true
+	case !away && c.Previous != "" && c.Controller == "" && (recipient == AnyClient || recipient == c.Previous):
+		return NoticeRelayHolds, true
 	case !away && c.Previous != "" && (recipient == AnyClient || recipient == c.Previous):
 		return NoticeMoved, true
 	}

@@ -196,8 +196,15 @@ level. The wording is in TF's `%` style and never names a device:
     % Relay1 has released control of your session (still viewing).
     % Session activity has moved to Relay1 background.
     % Session control has returned to your client.
-    % Session control has moved to another client application.
+    % Another client application has taken control of this session. Type /control take to take it back.
+    % Relay1 (the relay) now controls this session: its scripts run there. Type /control take to take over.
     % Session control has returned to Relay1 (your client stopped answering).
+
+The "another client application" notice goes only to the client that held control and lost it to another
+client; "Relay1 (the relay) now controls this session" is what a client that lets go of control (or is closed
+while holding it) makes for the others. A client that never held control is told neither, and a client does
+not show them again when it replays the history at its next start (a replayed record is shown only to the
+connection that was its previous holder; the head id is per connection, so a relaunch is not).
 
 "Relay1" is each client's own label for that relay. The relay cannot know what each device calls it
 (`Squatter.Name` is what each device typed at pairing, waypointmu-client `internal/attach/attach.go:318`), so a
