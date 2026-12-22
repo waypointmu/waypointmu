@@ -121,6 +121,8 @@ type LibItem struct {
 	// Restorable: a package that comes with WaypointMU and is not installed (the player removed it,
 	// or it was never put in); the "restore" operation installs it from the client's own copy.
 	Restorable bool `json:"restorable,omitempty"`
+	// Shipped: the package comes with WaypointMU. It is never removed, only disabled and enabled.
+	Shipped bool `json:"shipped,omitempty"`
 }
 
 // Library lists the whole library: client extensions first, then the packages and libraries.
@@ -138,12 +140,20 @@ func (e *Engine) Library(worlds []string) []LibItem {
 		}
 		m := e.pkgManager()
 		widgets := m.WidgetDescriptors()
+		bundled := map[string]string{}
+		for _, sp := range pkg.ReadShipped() {
+			bundled[strings.ToLower(sp.ID)] = sp.Version
+		}
 		for _, it := range m.LibraryItems() {
 			if exts[strings.ToLower(it.ID)] {
 				continue
 			}
 			li := e.libItem(m, it, known)
 			_, li.Widget = widgets[it.ID]
+			if v, ok := bundled[strings.ToLower(it.ID)]; ok && m.IsShipped(it.ID) {
+				li.Shipped = true
+				li.Note = strings.TrimSpace(li.Note + " Comes with WaypointMU (version " + v + " in this app): it is never removed, only disabled; Enable switches it on. There is one copy of a package id: a version you install yourself replaces the bundled one when it is the same or newer. Other packages are independent: enabling one never disables another.")
+			}
 			out = append(out, li)
 		}
 		out = append(out, stdlibItems(out)...)

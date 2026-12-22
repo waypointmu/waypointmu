@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/waypointmu/gmcpkg"
@@ -15,8 +16,7 @@ import (
 	"github.com/waypointmu/waypointmu/pkg"
 )
 
-// shippedFile records, per package, the newest version InstallShipped has put in this data folder,
-// so a user who removed a shipped package is not given it back at every start.
+// shippedFile records, per package, the newest version InstallShipped has put in this data folder.
 const shippedFile = "shipped.json"
 
 // InstallShipped installs a signed package that came with the client (its archive embedded in the
@@ -25,9 +25,9 @@ const shippedFile = "shipped.json"
 // built-in root. It is part of the client, so it is fully trusted: the permissions it declares are granted
 // (once per shipped version, so a user who later revokes one is not overruled at the next start).
 //
-// It installs when the package is not installed yet or an older version is, and then once per
-// shipped version: a user who removes it keeps it removed until the program ships a newer one.
-// A newer version already installed (from the repository, say) is never replaced. Later versions
+// It installs when the package is not installed yet (never, or removed under the earlier rule that
+// kept a removed package removed) or an older version is. A package that comes with the client is
+// never removed, only disabled (stdDisableHere). A newer version already installed (from the repository, say) is never replaced. Later versions
 // come from the repository by the usual update. Call it on the loop; done is called on it, with
 // an empty message when there was nothing to do.
 func (m *Manager) InstallShipped(archive []byte, done Done) {
@@ -47,8 +47,10 @@ func (m *Manager) InstallShipped(archive []byte, done Done) {
 		}
 		inner.call(msg, err)
 	}
-	seeded := m.readShipped()
-	if v, ok := seeded[id]; ok && gmcpkg.InRange(v, ">="+ver) {
+	m.migrateRemoved()
+	// a client-level extension the player removed stays removed until a newer one ships; a world package
+	// is never removed (it is disabled), so one that is missing is put back
+	if v, ok := m.readShipped()[id]; ok && p.Manifest.Kind != "world" && gmcpkg.InRange(v, ">="+ver) {
 		done.call("", nil)
 		return
 	}
@@ -115,20 +117,15 @@ func (m *Manager) InstallShipped(archive []byte, done Done) {
 	})
 }
 
-// RestoreShipped puts a package that came with the client back: from the copy the program carries,
-// with no network and no question, whether the player removed it or it was never installed. It clears
-// the record that the shipped version was seen, which is what kept a removed package removed, and then
-// installs like InstallShipped (available in every world, switched on in none). A package that is
-// installed at the shipped version or newer is left as it is. Call it on the loop.
+// RestoreShipped installs a package that comes with the client from the copy the program carries, with
+// no network and no question: for one that is missing (InstallShipped does the same at every start; this
+// is the Package Manager's button for when that did not run, in safe mode say). Call it on the loop.
 func (m *Manager) RestoreShipped(archive []byte, done Done) {
 	p, err := gmcpkg.Open(archive)
 	if err != nil {
 		done.call("", fmt.Errorf("a shipped package cannot be read: %w", err))
 		return
 	}
-	s := m.readShipped()
-	delete(s, p.Manifest.ID)
-	m.saveShipped(s)
 	m.InstallShipped(archive, func(msg string, err error) {
 		if err == nil && msg == "" {
 			if _, ok := m.stdGet("", p.Manifest.ID); ok {
@@ -137,6 +134,38 @@ func (m *Manager) RestoreShipped(archive []byte, done Done) {
 		}
 		done.call(msg, err)
 	})
+}
+
+// migrateRemoved changes the "removed from this world" marks the earlier rule left on packages that
+// come with the client into "disabled": still the player's own explicit off (it wins over the widget
+// rules), but the package is a normal one that Enable switches on. It says so once, when it did.
+func (m *Manager) migrateRemoved() {
+	g, err := m.Std()
+	if err != nil {
+		return
+	}
+	var fixed []string
+	for _, r := range m.stdRecords() {
+		if r.World != "" || !slices.Contains(m.o.Std.Shipped, r.ID) || r.Kind != "world" {
+			continue
+		}
+		changed := false
+		for w, a := range r.Worlds {
+			if a.Reason == reasonRemoved {
+				a.Reason = reasonDisabled
+				if g.Activate("", r.ID, w, a) == nil {
+					changed = true
+				}
+			}
+		}
+		if changed {
+			fixed = append(fixed, r.ID)
+		}
+	}
+	if len(fixed) > 0 {
+		m.stdChanged()
+		m.logf("", "%% %s came with WaypointMU and cannot be removed: what you removed is now disabled (Enable switches it on).", strings.Join(fixed, ", "))
+	}
 }
 
 // libs is the library index of the data folder (packages.json), the other half of what a library's

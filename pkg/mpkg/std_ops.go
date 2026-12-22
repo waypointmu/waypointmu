@@ -115,9 +115,39 @@ func stdUsers(r gmcpkg.Installed) []string {
 	return out
 }
 
+// IsShipped says whether id is a world package that comes with the client: such a package is always
+// in the Package Manager and is only enabled or disabled, never removed.
+func (m *Manager) IsShipped(id string) bool {
+	if !slices.Contains(m.o.Std.Shipped, id) {
+		return false
+	}
+	r, ok := m.stdGet("", id)
+	return !ok || r.Kind == "world"
+}
+
+// stdDisableHere is "Remove" for a package that comes with the client: switched off in the world, its
+// data and settings kept, the record kept.
+func (m *Manager) stdDisableHere(world, id string, done Done) {
+	if _, _, err := m.stdNeed(id); err != nil {
+		done.call("", err)
+		return
+	}
+	m.stdStop(world, id, true)
+	if err := m.stdChoose(id, world, no(), reasonDisabled); err != nil {
+		done.call("", err)
+		return
+	}
+	m.libraryChanged()
+	done.call(fmt.Sprintf("%% Disabled %s in %s. It comes with WaypointMU, so it stays in the Package Manager: Enable switches it on again.", id, world), nil)
+}
+
 // stdRemoveHere takes a package out of one world, with its data and settings there. The library
 // copy goes too when nothing else uses it.
 func (m *Manager) stdRemoveHere(world, id string, done Done) {
+	if m.IsShipped(id) {
+		m.stdDisableHere(world, id, done)
+		return
+	}
 	g, r, err := m.stdNeed(id)
 	if err != nil {
 		done.call("", err)
@@ -172,6 +202,15 @@ func (m *Manager) stdRemoveHere(world, id string, done Done) {
 }
 
 func (m *Manager) stdRemoveEverywhere(id string, keepData bool, done Done) {
+	if m.IsShipped(id) {
+		// a package that comes with the client is disabled everywhere, not uninstalled
+		msg, err := m.stdSuspend(id, "user")
+		if err == nil {
+			msg = "% " + id + " comes with WaypointMU, so it is disabled everywhere, not uninstalled: Enable brings it back."
+		}
+		done.call(msg, err)
+		return
+	}
 	g, r, err := m.stdNeed(id)
 	if err != nil {
 		done.call("", err)

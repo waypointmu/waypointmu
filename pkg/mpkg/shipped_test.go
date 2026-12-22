@@ -57,11 +57,14 @@ func TestInstallShipped(t *testing.T) {
 		t.Fatalf("updates %+v %v", ups, err)
 	}
 
-	// installed once: removed by the player, it stays removed
+	// the player "uninstalls" it: a package that comes with the client is only disabled, never removed
 	m.UninstallEverywhere(id, false, done)
+	if r, found := m.stdGet("", id); !found || !r.Disabled {
+		t.Fatalf("a shipped package was removed, not disabled: %+v %v", r, found)
+	}
 	m.InstallShipped(v1, done)
-	if _, found := m.stdGet("", id); found {
-		t.Fatal("a removed shipped package came back")
+	if r, found := m.stdGet("", id); !found || !r.Disabled {
+		t.Fatalf("a start changed what the player disabled: %+v %v", r, found)
 	}
 
 	// a newer shipped version is installed again

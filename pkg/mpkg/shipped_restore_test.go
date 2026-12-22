@@ -2,49 +2,106 @@
 
 package mpkg
 
-import "testing"
+import (
+	"testing"
 
-// A shipped package the player removed stays removed at every start, but Restore puts it back from the
-// client's own copy: installed, listed with its widget descriptor, available and off in every world,
-// and it runs in a world once the player switches it on.
-func TestRestoreShippedPutsARemovedPackageBack(t *testing.T) {
+	"github.com/waypointmu/gmcpkg"
+)
+
+const roomWidget = `,"attributes":{"waypointmu-client":{"widget":{"id":"room","name":"Room"}}}`
+
+// A package that comes with the client is never removed: Remove (in a world) and Uninstall (everywhere)
+// disable it, keeping the record, its widget descriptor and its data; Enable is the way back.
+func TestShippedPackageIsDisabledNotRemoved(t *testing.T) {
+	m, _, _, repo := stdSetup(t)
+	const id = "waypointmu/waypoint-room"
+	m.o.Std.Shipped = []string{id}
+	done, msg := ok(t)
+	man, files := worldPkg(id, "1.0.0", roomWidget)
+	archive := repoArchive(t, repo, man, files)
+	m.InstallShipped(archive, done)
+	m.Activate("W", id, ActivateOptions{}, done)
+	if !m.PackageRunning("W", id) {
+		t.Fatal("not running")
+	}
+	m.Uninstall("W", id, done) // Remove, from a world
+	if _, found := m.stdGet("", id); !found || !m.DeclaresWidget(id) {
+		t.Fatal("a shipped package was removed")
+	}
+	a := m.PackageActivation("W", id)
+	if a.Active || a.Choice != "off" || a.Removed || m.PackageRunning("W", id) {
+		t.Fatalf("disabled in the world: %+v", a)
+	}
+	if m.stdRecordsReason("W", id) != reasonDisabled {
+		t.Fatalf("reason %q", m.stdRecordsReason("W", id))
+	}
+	m.UninstallEverywhere(id, false, done)
+	if r, found := m.stdGet("", id); !found || !r.Disabled || !m.DeclaresWidget(id) {
+		t.Fatalf("uninstall everywhere removed it: %+v %v (%s)", r, found, *msg)
+	}
+	// Enable is the single way back
+	if _, err := m.stdResume(id); err != nil {
+		t.Fatal(err)
+	}
+	m.Activate("W", id, ActivateOptions{}, done)
+	if !m.PackageRunning("W", id) {
+		t.Fatal("does not run again after Enable")
+	}
+}
+
+// A shipped package that is missing (never installed, or taken out under the earlier rule) is installed
+// again at start, off in every world; the "removed" marks the earlier rule left are migrated to
+// "disabled" once, and stay the player's explicit off.
+func TestShippedMissingIsInstalledAgainAndRemovedMarksMigrate(t *testing.T) {
 	m, _, _, repo := stdSetup(t)
 	const id = "waypointmu/waypoint-room"
 	m.o.Std.Shipped = []string{id}
 	done, _ := ok(t)
-	man, files := worldPkg(id, "1.0.0", `,"attributes":{"waypointmu-client":{"widget":{"id":"room","name":"Room"}}}`)
+	man, files := worldPkg(id, "1.0.0", roomWidget)
 	archive := repoArchive(t, repo, man, files)
-
 	m.InstallShipped(archive, done)
-	if !m.DeclaresWidget(id) {
-		t.Fatal("the shipped package is not a widget package")
+	// the earlier rule: removed from W, leaving a "removed" mark
+	if err := m.stdChoose(id, "W", no(), reasonRemoved); err != nil {
+		t.Fatal(err)
 	}
-	m.UninstallEverywhere(id, false, done)
-	if _, found := m.stdGet("", id); found || m.DeclaresWidget(id) {
-		t.Fatal("not removed")
+	m.InstallShipped(archive, done) // a start
+	if got := m.stdRecordsReason("W", id); got != reasonDisabled {
+		t.Fatalf("mark %q", got)
 	}
-	m.InstallShipped(archive, done) // the next start
+	if a := m.PackageActivation("W", id); a.Active || a.Choice != "off" || a.Removed {
+		t.Fatalf("still the player's off: %+v", a)
+	}
+	// gone altogether (an earlier uninstall, with the seen-version record left behind)
+	g, _ := m.Std()
+	if _, err := g.Uninstall("", id, gmcpkg.RemoveOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	m.stdChanged()
 	if _, found := m.stdGet("", id); found {
-		t.Fatal("a removed shipped package came back by itself")
+		t.Fatal("not gone")
 	}
-	m.RestoreShipped(archive, done)
+	m.InstallShipped(archive, done) // a start
 	r, found := m.stdGet("", id)
-	if !found || r.Default {
-		t.Fatalf("restored: found=%v %+v", found, r)
+	if !found || r.Default || !m.DeclaresWidget(id) {
+		t.Fatalf("installed again: found=%v %+v", found, r)
 	}
-	if !m.DeclaresWidget(id) {
-		t.Fatal("the restored package is not in the widget list")
-	}
-	if a := m.PackageActivation("W", id); !a.Known || a.Active {
-		t.Fatalf("available, not on: %+v", a)
+	if a := m.PackageActivation("W", id); a.Active {
+		t.Fatalf("on without anyone's say: %+v", a)
 	}
 	m.Activate("W", id, ActivateOptions{}, done)
 	if !m.PackageRunning("W", id) {
-		t.Fatal("it does not run once switched on")
+		t.Fatal("does not run once enabled")
 	}
-	// restoring what is installed changes nothing
-	m.RestoreShipped(archive, done)
+	m.RestoreShipped(archive, done) // the button: changes nothing that is there
 	if a := m.PackageActivation("W", id); !a.Active {
-		t.Fatalf("a second restore switched it off: %+v", a)
+		t.Fatalf("restore switched it off: %+v", a)
 	}
+}
+
+func (m *Manager) stdRecordsReason(world, id string) string {
+	r, ok := m.stdGet("", id)
+	if !ok {
+		return ""
+	}
+	return r.Worlds[m.canon(world)].Reason
 }

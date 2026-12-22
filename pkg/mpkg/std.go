@@ -231,7 +231,10 @@ func (m *Manager) stdGet(world, id string) (gmcpkg.Installed, bool) {
 }
 
 const (
-	reasonRemoved  = "removed"  // taken out of this world
+	reasonRemoved = "removed" // taken out of this world
+	// reasonDisabled: the player switched a package that comes with the client off in this world. It
+	// is never taken out: the record stays, and Enable is the way back.
+	reasonDisabled = "disabled"
 	reasonExcluded = "excluded" // excluded from a client-wide activation
 	reasonRule     = "rule"     // added by its auto-add rule
 	reasonBreached = "breached"
