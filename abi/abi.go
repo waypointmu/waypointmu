@@ -166,6 +166,11 @@ type Ctx interface {
 	ArrangementChanged(world string)
 	// Now is the engine's clock.
 	Now() time.Time
+	// Ask is Check for a permission the engine asks the player for when it is pending (Lua's wants; JS asks inside Check).
+	Ask(capability string) error
+	// Owner is the caller's id (the package or script name). KeyOwner names its key bindings in the shared registry.
+	Owner() string
+	KeyOwner() string
 	// HintsOwner names the caller to the hints service: "user", "ext:<id>" or "pkg:<id>".
 	HintsOwner() string
 	// Session is the caller's session key in the GMCP state (the world's, or the relay's name for it).
@@ -197,6 +202,8 @@ type Entry struct {
 	Doc     string   // the reference text
 	Handler func(c Ctx, a Args) (any, error)
 
+	// Raise makes Lua raise an error (as JS throws) instead of returning nil and a message: for entries whose Lua twin always raised.
+	Raise bool
 	// LuaPath is the Lua name when it is not the path (Lua spells compound names with underscores: session.set_charset).
 	LuaPath string
 	// Tier is the binding tier; the zero value is Auto.

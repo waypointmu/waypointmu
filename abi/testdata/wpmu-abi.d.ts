@@ -87,6 +87,15 @@ declare namespace wpmu {
   /** Removes a suggested completion word.
    *  Permission: input (standard packages). */
   function input_unsuggest(word: string): boolean; // input.unsuggest
+  /** Binds a key chord (e.g. "Ctrl+Shift+F5"; modifiers Ctrl, Alt, Shift, Meta) to a function, run on the engine loop, or to a command string, sent as the player's typed command. Returns the binding id. The most recent enabled binding of a chord wins a press; the head sends the key on only when no binding took it. Bindings go when the package's realm closes.
+   *  Permission: input. */
+  function keys_bind(chord: string, handler: (...args: any[]) => unknown): number; // keys.bind
+  /** Turns a binding of the package on or off.
+   *  Permission: input. */
+  function keys_enable(id: number, on: boolean): boolean; // keys.enable
+  /** Removes a binding of the package.
+   *  Permission: input. */
+  function keys_unbind(id: number): boolean; // keys.unbind
   /** Writes an error line to the package log.
    *  Permission: none. */
   function log_error(text: string): void; // log.error

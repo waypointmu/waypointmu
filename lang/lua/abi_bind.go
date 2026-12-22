@@ -62,6 +62,9 @@ func (c luaCtx) Hosts() abi.Hosts {
 	if v, ok := hintFns.Load(c.r); ok {
 		h.Hints = abi.HintsFunc(v.(HintsFunc))
 	}
+	if reg, kh := c.r.keysReg(); reg != nil {
+		h.Keys, h.KeyCommand = reg, kh.KeyCommand
+	}
 	h.GMCP = c.r.gmcpState()
 	if sh := c.r.SessionHostOf(); sh != nil {
 		h.Session = sh
@@ -107,7 +110,16 @@ func (c luaCtx) ArrangementChanged(world string) {
 	}
 	c.r.FireEventFor(world, "arrangement.changed", map[string]any{"world": world}, true)
 }
-func (c luaCtx) Now() time.Time     { return c.r.clock.Now() }
+func (c luaCtx) Now() time.Time { return c.r.clock.Now() }
+func (c luaCtx) Ask(capability string) error {
+	p := gmcpkg.EnginePermission(capability)
+	if c.r.wants(c.so, p) {
+		return nil
+	}
+	return fmt.Errorf("%w: %v", abi.ErrPermission, c.r.refusal(c.so, p))
+}
+func (c luaCtx) Owner() string      { return c.so.name }
+func (c luaCtx) KeyOwner() string   { return keyOwnerLua(c.r.cur.world, c.so.name) }
 func (c luaCtx) HintsOwner() string { return "user" } // Lua scripts are the user's (a package of the standard shares the user's category)
 func (c luaCtx) Session() string    { return c.r.protocolSession() }
 func (c luaCtx) OwnerKey() string   { return "lua:" + c.so.name }
@@ -224,6 +236,9 @@ func plainResult(v any) any {
 func (r *Runtime) bindEntry(L *glua.LState, so *scriptEnv, e *abi.Entry) glua.LGFunction {
 	return func(L *glua.LState) int {
 		fail := func(err error) int {
+			if e.Raise {
+				L.RaiseError("wpmu.%s: %s", e.Path, err.Error())
+			}
 			L.Push(glua.LNil)
 			L.Push(glua.LString(err.Error()))
 			return 2

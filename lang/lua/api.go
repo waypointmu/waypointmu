@@ -196,7 +196,6 @@ func (r *Runtime) buildAPI(so *scriptEnv) *glua.LTable {
 	sq.RawSetString("regex", r.regexTable(L))
 	sq.RawSetString("speech", r.speechTable(L, so))   // speech.go
 	sq.RawSetString("http", r.httpTable(L, so))       // http.go
-	sq.RawSetString("keys", r.keysTable(L, so))       // keys.go
 	sq.RawSetString("gfx", r.gfxTable(L, so))         // gfx.go
 	sq.RawSetString("pkg", r.pkgTable(L, so))         // pkgsettings.go
 	sq.RawSetString("items", r.itemsTable(L))         // items.go

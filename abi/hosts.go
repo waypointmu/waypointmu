@@ -8,6 +8,7 @@ import (
 	"github.com/waypointmu/waypointmu/display"
 	"github.com/waypointmu/waypointmu/gmcp"
 	"github.com/waypointmu/waypointmu/head"
+	"github.com/waypointmu/waypointmu/keys"
 	"github.com/waypointmu/waypointmu/world"
 	"strings"
 	"unicode"
@@ -16,6 +17,9 @@ import (
 // Hosts are the client services entries use; a nil member means "not available in this client".
 type Hosts struct {
 	Widgets WidgetsHost
+	// Keys holds the client's key bindings and KeyCommand runs a bound command string; nil: not available.
+	Keys       *keys.Registry
+	KeyCommand func(world, owner, text string) error
 	// Hints is the client's hints service; nil: none.
 	Hints HintsFunc
 	// Session reaches the world's game session; nil: no session.
