@@ -50,6 +50,35 @@ function wpmu.display() end
 ---@return string|nil error
 function wpmu.encoding.base64ToText(b64) end
 
+--- Lists files in the package's own files folder.
+--- Permission: none (own folder).
+---@param path string
+---@return table|nil
+---@return string|nil error
+function wpmu.fs.list(path) end
+
+--- Reads a text file from the package's own files folder.
+--- Permission: none (own folder).
+---@param path string
+---@return string|nil
+---@return string|nil error
+function wpmu.fs.read(path) end
+
+--- Deletes a file in the package's own files folder.
+--- Permission: none (own folder).
+---@param path string
+---@return boolean|nil
+---@return string|nil error
+function wpmu.fs.remove(path) end
+
+--- Writes a text file in the package's own files folder.
+--- Permission: none (own folder).
+---@param path string
+---@param text string
+---@return boolean|nil
+---@return string|nil error
+function wpmu.fs.write(path, text) end
+
 --- Makes a sketch surface of width by height whole units (1 to 4096 each; at most 8 per package per world). opts: { alt }, the text a headless or screen-reader head shows. Returns the surface; its methods are the surface:<name> rows. Calls are recorded into the frame; surface:present sends it (docs/design/32). The returned surface has an id: pass it as canvas.surface to wpmu.ui.target(...).put to show it on screen.
 --- Permission: none.
 ---@param width any
@@ -448,6 +477,80 @@ function wpmu.state.list(path) end
 ---@return table|nil
 ---@return string|nil error
 function wpmu.state.providers() end
+
+--- Runs an SQL statement on the package's database.
+--- Permission: none (storage must exist).
+---@param sql string
+---@param ...args? any
+---@return table|nil
+---@return string|nil error
+function wpmu.store.db.exec(sql, ...args) end
+
+--- Runs an SQL query and returns rows.
+--- Permission: none (storage must exist).
+---@param sql string
+---@param ...args? any
+---@return table|nil
+---@return string|nil error
+function wpmu.store.db.query(sql, ...args) end
+
+--- Alias of store.kv.delete.
+--- Permission: none (storage must exist).
+---@param key string
+---@return boolean|nil
+---@return string|nil error
+function wpmu.store.delete(key) end
+
+--- Alias of store.kv.get.
+--- Permission: none (storage must exist).
+---@param key string
+---@return any|nil
+---@return string|nil error
+function wpmu.store.get(key) end
+
+--- Alias of store.kv.keys.
+--- Permission: none (storage must exist).
+---@param prefix? string
+---@return table|nil
+---@return string|nil error
+function wpmu.store.keys(prefix) end
+
+--- Deletes a key in the package's key/value store.
+--- Permission: none (storage must exist).
+---@param key string
+---@return boolean|nil
+---@return string|nil error
+function wpmu.store.kv.delete(key) end
+
+--- Reads a key in the package's key/value store.
+--- Permission: none (storage must exist).
+---@param key string
+---@return any|nil
+---@return string|nil error
+function wpmu.store.kv.get(key) end
+
+--- Lists keys, optionally by prefix.
+--- Permission: none (storage must exist).
+---@param prefix? string
+---@return table|nil
+---@return string|nil error
+function wpmu.store.kv.keys(prefix) end
+
+--- Writes a key in the package's key/value store.
+--- Permission: none (storage must exist).
+---@param key string
+---@param value any
+---@return boolean|nil
+---@return string|nil error
+function wpmu.store.kv.set(key, value) end
+
+--- Alias of store.kv.set.
+--- Permission: none (storage must exist).
+---@param key string
+---@param value any
+---@return boolean|nil
+---@return string|nil error
+function wpmu.store.set(key, value) end
 
 --- Asks how well the display supports a named feature (full, degraded, none).
 --- Permission: none.

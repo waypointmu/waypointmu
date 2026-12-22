@@ -11,6 +11,7 @@ package engine
 import (
 	"encoding/json"
 	"errors"
+	"github.com/waypointmu/waypointmu/abi"
 	"github.com/waypointmu/waypointmu/store"
 	"io/fs"
 	"log/slog"
@@ -255,6 +256,16 @@ func (e *Engine) luaWorlds() *lua.Worlds {
 		sc.lua = lua.NewWorlds(func(w string) lua.Host { return luaHost{e: e, w: w} }, lua.Options{
 			Script:   e.limits(""),
 			Watchdog: e.loop.Watchdog(),
+			Storage: func(world, owner string) (abi.Storage, error) { // wpmu.store and wpmu.fs for Lua packages
+				id, ok := strings.CutPrefix(owner, "pkg:")
+				if !ok {
+					return abi.Storage{}, errors.New("storage is for packages")
+				}
+				if sc.stores == nil && e.data != "" {
+					sc.stores = js.NewStores(filepath.Join(e.data, "js-storage"))
+				}
+				return sc.stores.Open(perm.Principal{Kind: perm.WorldPkg, ID: id, World: world})
+			},
 			Async: func(work func() (any, error), done func(any, error)) {
 				store.Run(store.Async{Loop: e.loop, Src: srcEngine}, work, done)
 			},

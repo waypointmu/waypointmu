@@ -27,7 +27,13 @@ func (r *Runtime) protocolTables(L *glua.LState, so *scriptEnv, api *glua.LTable
 		L.Push(glua.LString(why))
 		return 2
 	}
-	api.RawSetString("fs", r.fsWatchTable(L, so)) // fswatch.go
+	// wpmu.fs: the watch functions (fswatch.go) join the file entries the table bound
+	fsT, ok := api.RawGetString("fs").(*glua.LTable)
+	if !ok {
+		fsT = L.NewTable()
+		api.RawSetString("fs", fsT)
+	}
+	r.fsWatchTable(L, so).ForEach(func(k, v glua.LValue) { fsT.RawSet(k, v) })
 	// wpmu.dialog.prompt({title=, label=, value=}, fn): fn(text), or fn(nil) when the player cancels
 	dialog, ok := api.RawGetString("dialog").(*glua.LTable)
 	if !ok {

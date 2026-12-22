@@ -11,6 +11,8 @@ import (
 	"github.com/waypointmu/waypointmu/head"
 	"github.com/waypointmu/waypointmu/keys"
 	"github.com/waypointmu/waypointmu/pkg/itemtree"
+	"github.com/waypointmu/waypointmu/store"
+	"github.com/waypointmu/waypointmu/vfs"
 	"github.com/waypointmu/waypointmu/world"
 	"strings"
 	"unicode"
@@ -19,6 +21,10 @@ import (
 // Hosts are the client services entries use; a nil member means "not available in this client".
 type Hosts struct {
 	Widgets WidgetsHost
+	// KV, DB and Files are the caller's own storage (a key/value store, an SQL database, its folder or a shared one); nil: not available.
+	KV    func() (store.KV, error)
+	DB    func() (store.DB, error)
+	Files func(path string, write bool) (vfs.FS, string, error)
 	// State is the app-state tree (wpmu.state); nil: not available.
 	State StateHost
 	// Surfaces is the runtime's store of drawing surfaces (gfx.sketch).
@@ -101,4 +107,12 @@ type WidgetsHost interface {
 	WidgetSwitch(world, id string, on bool) error
 	WidgetRules(id string) (json.RawMessage, error)
 	WidgetSetRules(id string, rules json.RawMessage) error
+}
+
+// Storage is a package's private storage: its vfs folder, key/value store and SQLite database.
+// Any field may be nil (that part is unavailable).
+type Storage struct {
+	FS vfs.FS
+	KV store.KV
+	DB store.DB
 }

@@ -71,22 +71,6 @@
   "description": "Fetches a URL (optional sha256 and maxSize) and returns the body.",
   "permission": "net:<host>"
  },
- "fs.list": {
-  "description": "Lists files in the package's own files folder.",
-  "permission": "none (own folder)"
- },
- "fs.read": {
-  "description": "Reads a text file from the package's own files folder.",
-  "permission": "none (own folder)"
- },
- "fs.remove": {
-  "description": "Deletes a file in the package's own files folder.",
-  "permission": "none (own folder)"
- },
- "fs.write": {
-  "description": "Writes a text file in the package's own files folder.",
-  "permission": "none (own folder)"
- },
  "gmcp.claim": {
   "description": "Claims a GMCP package prefix so this package answers it.",
   "permission": "gmcp:<prefix>"
@@ -254,46 +238,6 @@
  "store._ls.set": {
   "description": "Internal: sets a localStorage key; false when over quota.",
   "permission": "none"
- },
- "store.db.exec": {
-  "description": "Runs an SQL statement on the package's database.",
-  "permission": "none (storage must exist)"
- },
- "store.db.query": {
-  "description": "Runs an SQL query and returns rows.",
-  "permission": "none (storage must exist)"
- },
- "store.delete": {
-  "description": "Alias of store.kv.delete.",
-  "permission": "none (storage must exist)"
- },
- "store.get": {
-  "description": "Alias of store.kv.get.",
-  "permission": "none (storage must exist)"
- },
- "store.keys": {
-  "description": "Alias of store.kv.keys.",
-  "permission": "none (storage must exist)"
- },
- "store.kv.delete": {
-  "description": "Deletes a key in the package's key/value store.",
-  "permission": "none (storage must exist)"
- },
- "store.kv.get": {
-  "description": "Reads a key in the package's key/value store.",
-  "permission": "none (storage must exist)"
- },
- "store.kv.keys": {
-  "description": "Lists keys, optionally by prefix.",
-  "permission": "none (storage must exist)"
- },
- "store.kv.set": {
-  "description": "Writes a key in the package's key/value store.",
-  "permission": "none (storage must exist)"
- },
- "store.set": {
-  "description": "Alias of store.kv.set.",
-  "permission": "none (storage must exist)"
  },
  "tf.eval": {
   "description": "Runs one line of TinyFugue as typed in this world.",
