@@ -466,3 +466,38 @@ func TestAuthorHeaderLayersAndRefresh(t *testing.T) {
 		t.Fatalf("author's again, still loading its script: %+v", st)
 	}
 }
+
+// Room & Inventory is a known widget with a window on the right. It is suggested for any of Room.Info,
+// Room.Players or Char.Items (also sub-messages) in any family, a MUSH included; it is offered
+// as "not yet published" with nothing to install while the registry has no such package.
+func TestRoomWidgetIsKnown(t *testing.T) {
+	h := &gameHost{fakeHost: fakeHost{loaded: map[string]bool{}, worlds: []string{"M", "D"}}, info: map[string]GameInfo{
+		"M": {Type: "cobramush", Family: "mush", Known: true}, "D": {Type: "circlemud", Family: "diku", Known: true}}}
+	s := New(t.TempDir(), FrontGUI, h)
+	r := stOf(t, s, "M", "room")
+	if !r.BuiltIn || r.Name != "Room & Inventory" || r.Package != "waypointmu/waypoint-room" || r.Region != "right" || r.Never != nil {
+		t.Fatalf("%+v", r)
+	}
+	if r.Online || r.Install != "" || !r.Unpublished || r.Missing == "" {
+		t.Fatalf("an unpublished package has nothing to install: %+v", r)
+	}
+	if r.Suggested {
+		t.Fatalf("suggested before the game sent anything: %+v", r)
+	}
+	for _, msg := range []string{"Room.Info", "Room.Players", "Char.Items.List"} {
+		for _, w := range []string{"M", "D"} {
+			s2 := New(t.TempDir(), FrontGUI, h)
+			s2.Saw(w, msg)
+			if st := stOf(t, s2, w, "room"); !st.Suggested {
+				t.Errorf("%s in %s did not suggest the room widget: %+v", msg, w, st)
+			}
+		}
+	}
+	s.Saw("M", "Char.Vitals")
+	if st := stOf(t, s, "M", "room"); st.Suggested {
+		t.Errorf("Char.Vitals suggested it: %+v", st)
+	}
+	if !NotPublished("waypointmu/waypoint-room") || NotPublished("waypointmu/waypoint-chat") {
+		t.Error("NotPublished")
+	}
+}

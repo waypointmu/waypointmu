@@ -182,3 +182,20 @@ func TestUserWidgetRulesInTheEngine(t *testing.T) {
 		t.Fatalf("exact world by id: %+v", m())
 	}
 }
+
+// Room & Inventory is listed with its package missing and marked unpublished: no Install name, and an
+// install asked for anyway says so instead of trying the registry.
+func TestRoomWidgetNotYetPublished(t *testing.T) {
+	e, _ := newEngine(t)
+	l, err := e.UserWidgetList("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := ownWidget(l, "room")
+	if w.ID != "room" || w.Package != "waypointmu/waypoint-room" || w.Region != "right" || w.Online || w.Install != "" || !w.Unpublished {
+		t.Fatalf("%+v", w)
+	}
+	if _, err := e.UserWidgetInstall("", "room"); err == nil || !strings.Contains(err.Error(), "not yet published") {
+		t.Fatalf("install: %v", err)
+	}
+}
