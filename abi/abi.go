@@ -158,6 +158,10 @@ type Entry struct {
 	Shapes []string
 	// Why is the reason of a Native entry (and of an Adapter one: what the idiom needs).
 	Why string
+	// TF says how the TinyFugue binder treats the entry: "" or "auto" (reachable through /abi),
+	// "friendly" (auto, and a hand-written friendly command is planned) or "none" (not offered:
+	// stateful builders, anything that needs a script function that TF cannot give).
+	TF string
 	// Contract names the contract (Contracts) every engine's implementation must pass; required for Native.
 	Contract string
 }
