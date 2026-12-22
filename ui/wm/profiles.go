@@ -256,6 +256,9 @@ func ValidateLayouts(b []byte) (*LayoutFile, error) {
 			if p.Corners != "" && p.Corners != "sides" && p.Corners != "ends" {
 				return nil, fmt.Errorf("profile %s: corners %q", name, p.Corners)
 			}
+			if p.Input != "" && p.Input != InputFull && p.Input != InputBetween {
+				return nil, fmt.Errorf("profile %s: input %q", name, p.Input)
+			}
 			for e, el := range p.Edges {
 				if !slices.Contains(Edges, e) {
 					return nil, fmt.Errorf("profile %s: unknown edge %q", name, e)

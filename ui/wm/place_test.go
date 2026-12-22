@@ -344,3 +344,33 @@ func TestWMUserPlacePinsAndGameCannotMoveOrShow(t *testing.T) {
 		t.Fatal("panel.hide with byUser")
 	}
 }
+
+// A side edge takes room only for the slots that hold a panel, and the input bar spans the full width
+// unless a panel is in the bottom slot of a side edge.
+func TestEmptySlotsCollapseAndInputSpan(t *testing.T) {
+	head := Head{W: 160, H: 40, Front: "tui"}
+	// one panel on the right: its slot is the whole edge, the left and top take nothing
+	r := Resolve(head, nil, []PanelInput{dockIn("user/chat", "user", Engine, "right", 40, 1)}, ResolveOptions{})
+	if b := r.Places["user/chat"].Box; b != (Rect{120, 0, 40, 40}) {
+		t.Fatalf("a lone right slot is the edge: %+v", b)
+	}
+	if r.Centre != (Rect{0, 0, 120, 40}) || r.Depths["left"] != 0 || r.Depths["top"] != 0 {
+		t.Fatalf("empty edges take no room: %+v %v", r.Centre, r.Depths)
+	}
+	if !r.InputFull(nil) {
+		t.Fatal("one right slot is its top: the input bar spans the full width")
+	}
+	// a second panel in the right edge is the bottom slot: the bar narrows
+	two := Resolve(head, nil, []PanelInput{dockIn("user/chat", "user", Engine, "right", 40, 1), dockIn("user/map", "user", Engine, "right", 40, 2)}, ResolveOptions{})
+	if two.InputFull(nil) {
+		t.Fatal("a panel in the bottom side slot narrows the bar")
+	}
+	if !two.InputFull(&Profile{Input: InputFull}) || (&Resolved{}).InputFull(&Profile{Input: InputBetween}) {
+		t.Fatal("the profile's choice wins over auto")
+	}
+	// a panel in the bottom edge is not a side slot
+	bottom := Resolve(head, nil, []PanelInput{dockIn("user/log", "user", Engine, "bottom", 8, 1)}, ResolveOptions{})
+	if !bottom.InputFull(nil) {
+		t.Fatal("the bottom edge is not a side slot")
+	}
+}

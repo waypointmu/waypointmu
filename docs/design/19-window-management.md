@@ -61,6 +61,17 @@ Head area
 | Zoom | `^X z` lets the focused panel cover the centre and docks until pressed again (13); it is a view state, not saved |
 | Pop-out (GUI) | any panel the user chooses can become its own OS window (DevTools' mechanism in 17, generalised); a game can never ask for that (13: OS windows are extension-only) |
 
+**Empty slots and the input bar span (owner decision).** An edge takes room only for the slots that
+hold a panel: an edge with none takes no space, and a lone panel on a side edge is the whole edge,
+so the output uses everything else. A slot is never kept as blank room after a drop (the drop-zone
+overlay shows every slot as a target while dragging, and moves nothing). The input bar is pinned to
+the bottom and spans the full width, side docks ending above it, unless a panel is in the *bottom slot*
+of a side edge (the last of two or more); then it narrows to the centre. A profile's `input`
+(`full` | `between`) overrides that automatic choice; absent means automatic, so saved layouts load
+unchanged. The widget container's own arrangement (`widgets`) keeps the same three choices as
+`input: auto | full | text`. A single widget in a column's top slot cannot leave the rest of the
+column to the output (the column is one cell of the row); the column is that widget's full height.
+
 ### 1.3 Permanent anchors
 
 | Anchor | Guarantee |

@@ -167,10 +167,14 @@ type PanelPrefs struct {
 
 // Profile is one front end's placement list for one world (19 Appendix B).
 type Profile struct {
-	Corners string                 `json:"corners,omitempty"` // sides (default) | ends
-	Edges   map[string]*EdgeLayout `json:"edges,omitempty"`
-	Floats  []FloatLayout          `json:"floats,omitempty"`
-	Panels  map[string]*PanelPrefs `json:"panels,omitempty"`
+	Corners string `json:"corners,omitempty"` // sides (default) | ends
+	// Input is how far the world's input bar spans: full (the whole width; side docks end above it),
+	// between (between the side docks), or "" (auto, the default: full unless a panel is in the bottom
+	// slot of a side edge). Docs 19 section 1.2.
+	Input  string                 `json:"input,omitempty"`
+	Edges  map[string]*EdgeLayout `json:"edges,omitempty"`
+	Floats []FloatLayout          `json:"floats,omitempty"`
+	Panels map[string]*PanelPrefs `json:"panels,omitempty"`
 	// Widgets is a front's own arrangement of its widget container (snap regions, tabs, floats,
 	// closed widgets). The window manager does not read it: it is kept here so that the player's
 	// named layouts save and load it with the rest.
@@ -182,7 +186,7 @@ func (p *Profile) Clone() *Profile {
 	if p == nil {
 		return &Profile{}
 	}
-	out := &Profile{Corners: p.Corners, Floats: slices.Clone(p.Floats), Widgets: slices.Clone(p.Widgets)}
+	out := &Profile{Corners: p.Corners, Input: p.Input, Floats: slices.Clone(p.Floats), Widgets: slices.Clone(p.Widgets)}
 	if p.Edges != nil {
 		out.Edges = map[string]*EdgeLayout{}
 		for k, e := range p.Edges {
@@ -988,4 +992,41 @@ func finish(r Resolved, _ any) Resolved {
 		r.Order = append(r.Order, p.Key)
 	}
 	return r
+}
+
+// Input spans.
+const (
+	InputFull    = "full"
+	InputBetween = "between"
+)
+
+// InputFull reports whether the world's input bar runs the full width of the head: as the profile
+// says, and on auto when no shown panel is in the bottom slot of the left or right edge (a side edge
+// with one slot has no bottom slot; its panel is its top). Side docks then end above the bar; when it
+// is false the bar narrows to the centre and the side docks run down beside it.
+func (r Resolved) InputFull(p *Profile) bool {
+	if p != nil {
+		switch p.Input {
+		case InputFull:
+			return true
+		case InputBetween:
+			return false
+		}
+	}
+	last := map[string]int{}
+	for _, pl := range r.Places {
+		if pl.Hidden || pl.Float || (pl.Edge != "left" && pl.Edge != "right") {
+			continue
+		}
+		last[pl.Edge] = max(last[pl.Edge], pl.Slot)
+	}
+	for _, pl := range r.Places {
+		if pl.Hidden || pl.Float || (pl.Edge != "left" && pl.Edge != "right") {
+			continue
+		}
+		if last[pl.Edge] > 0 && pl.Slot == last[pl.Edge] {
+			return false
+		}
+	}
+	return true
 }
