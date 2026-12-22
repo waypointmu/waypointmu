@@ -2696,9 +2696,10 @@ var events = {
   }
 };
 var perm = {
-  /** Whether a capability is allowed now. */
+  /** Whether a capability is allowed now. False when the host cannot say (it has no `has`); `request` then asks. */
   has(capability) {
-    return need(abi2.perm, "perm.has", "permissions").has(capability) === true;
+    const p = need(abi2.perm, "perm.has", "permissions");
+    return typeof p.has === "function" && p.has(capability) === true;
   },
   /** Asks the player for a capability, with the reason shown. @returns true when allowed. */
   request(capability, why) {

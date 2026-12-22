@@ -239,11 +239,12 @@ function M.events.off(handle) return fnOf(abi.events, "off", "events.off", "even
 --- Permissions.
 M.perm = {}
 
---- Whether a capability is allowed now.
+--- Whether a capability is allowed now. False when the host cannot say (it has no `has`); `request` then asks.
 --- @param capability string The capability, such as "ui:bar".
 --- @return boolean
 function M.perm.has(capability)
-  return fnOf(abi.perm, "has", "perm.has", "permissions")(capability) == true
+  local p = need(abi.perm, "perm.has", "permissions")
+  return type(p.has) == "function" and p.has(capability) == true
 end
 
 --- Asks the player for a capability, with the reason shown.
