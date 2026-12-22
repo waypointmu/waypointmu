@@ -1,0 +1,27 @@
+{"contract":"exec","cases":[
+ {"name":"allow-run-remove","engines":["js"],"rig":["client","client-exec"],"steps":[
+  {"call":"exec.allowed","expect":{"ok":[]}},
+  {"call":"exec.run","args":[{"path":{"$var":"echo"},"args":["hi"]}],"expect":{"err":"not a program the player allowed"}},
+  {"call":"exec.allow","args":[{"$var":"echo"},"Print a line"],"expect":{"ok":true}},
+  {"call":"exec.allowed","expect":{"len":1}},
+  {"call":"exec.run","args":[{"path":{"$var":"echo"},"args":["a b","$HOME;ls"]}],"expect":{"has":{"exitCode":0,"stdout":"a b $HOME;ls\n","timedOut":false}}},
+  {"call":"exec.remove","args":[{"$var":"echo"}],"expect":{"done":true}},
+  {"call":"exec.run","args":[{"path":{"$var":"echo"}}],"expect":{"err":"not a program the player allowed"}}
+ ]},
+ {"name":"player-says-no","engines":["js"],"rig":["client","client-exec"],"steps":[
+  {"host":"perm","data":{"deny":true}},
+  {"call":"exec.allow","args":[{"$var":"echo"},"x"],"expect":{"ok":false}},
+  {"call":"exec.run","args":[{"path":{"$var":"echo"}}],"expect":{"err":"not a program the player allowed"}}
+ ]},
+ {"name":"bad-paths","engines":["js"],"rig":["client","client-exec"],"steps":[
+  {"call":"exec.allow","args":["relative/echo","x"],"expect":{"err":true}},
+  {"call":"exec.allow","args":["","x"],"expect":{"err":true}},
+  {"call":"exec.run","args":[{"path":"relative/echo"}],"expect":{"err":true}}
+ ]},
+ {"name":"only-the-clients-own-extension","engines":["js"],"rig":["client","client-exec","client-unofficial"],"steps":[
+  {"call":"exec.allowed","expect":{"err":"permission denied"}},
+  {"call":"exec.allow","args":[{"$var":"echo"},"x"],"expect":{"err":"permission denied"}},
+  {"call":"exec.run","args":[{"path":{"$var":"echo"}}],"expect":{"err":"permission denied"}},
+  {"call":"exec.remove","args":[{"$var":"echo"}],"expect":{"err":"permission denied"}}
+ ]}
+]}

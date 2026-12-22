@@ -1,0 +1,25 @@
+{"contract":"worlds-fields","cases":[
+ {"name":"register-set-get-unregister","engines":["js"],"rig":["client","client-worlds"],"steps":[
+  {"call":"worlds.fields.register","args":[{"id":"layout","label":"Use layout","type":"select","help":"h","options":["","a",{"value":"b","label":"Bee"}]}],"expect":{"done":true}},
+  {"call":"worlds.fields.register","args":[{"id":"note","label":"Note","type":"text"}],"expect":{"done":true}},
+  {"call":"worlds.setField","args":["alpha","layout","b"],"expect":{"done":true}},
+  {"call":"worlds.getField","args":["alpha","layout"],"expect":{"ok":"b"}},
+  {"call":"worlds.getField","args":["beta","layout"],"expect":{"null":true}},
+  {"call":"worlds.setField","args":["alpha","layout",null],"expect":{"done":true}},
+  {"call":"worlds.getField","args":["alpha","layout"],"expect":{"null":true}},
+  {"call":"worlds.setField","args":["nowhere","layout","a"],"expect":{"err":true}},
+  {"call":"worlds.fields.unregister","args":["note"],"expect":{"done":true}},
+  {"call":"worlds.setField","args":["alpha","note","x"],"expect":{"err":true}}
+ ]},
+ {"name":"register-checks-its-spec","engines":["js"],"rig":["client","client-worlds"],"steps":[
+  {"call":"worlds.fields.register","args":[{"id":"Bad Id","label":"L","type":"text"}],"expect":{"err":true}},
+  {"call":"worlds.fields.register","args":[{"id":"ok","label":"","type":"text"}],"expect":{"err":true}},
+  {"call":"worlds.fields.register","args":[{"id":"ok","label":"L","type":"nosuchtype"}],"expect":{"err":true}}
+ ]},
+ {"name":"needs-the-capability","engines":["js"],"rig":["client","client-worlds","client-nocaps"],"steps":[
+  {"call":"worlds.fields.register","args":[{"id":"x","label":"L","type":"text"}],"expect":{"err":"permission denied"}},
+  {"call":"worlds.fields.unregister","args":["x"],"expect":{"err":"permission denied"}},
+  {"call":"worlds.getField","args":["alpha","x"],"expect":{"err":"permission denied"}},
+  {"call":"worlds.setField","args":["alpha","x","y"],"expect":{"err":"permission denied"}}
+ ]}
+]}

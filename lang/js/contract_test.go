@@ -170,3 +170,20 @@ func init() {
 		}
 	}
 }
+
+func init() {
+	// "client-exec": the client asks the player (host operation "perm": deny true or false); echo is a program on this machine (variable "echo")
+	clientRigTags["client-exec"] = func(g *clientContract) {
+		g.e.vars["echo"] = execProgram(g.t, "echo")
+		g.e.ops["perm"] = func(_ int, _ string, d map[string]any) error {
+			if deny, _ := d["deny"].(bool); deny {
+				g.c.answer = perm.DenyAnswer
+			} else {
+				g.c.answer = perm.AllowOnce
+			}
+			return nil
+		}
+		g.caps = append(append([]perm.Capability{}, g.caps...), perm.Process)
+	}
+	// "client-menu": the app has menus the extension may add sections to
+}
