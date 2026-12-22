@@ -53,14 +53,20 @@ func DecodeClient(frame []byte) (cf ClientFrame, known bool, err error) {
 		}
 		w := &m.World
 		w.Host = strings.TrimSpace(w.Host)
-		if w.Ref != "" {
+		if len(w.RefID) > 128 || !utf8.ValidString(w.RefID) {
+			return cf, true, fmt.Errorf("world.refId invalid")
+		}
+		if w.RefID != "" {
+			// the record id names the world: Ref, host and port are not needed (and the server ignores
+			// them); a server that does not honour ids drops RefID, so these defaults apply then
+		} else if w.Ref != "" {
 			if len(w.Ref) > 128 || !utf8.ValidString(w.Ref) {
 				return cf, true, fmt.Errorf("world.ref invalid")
 			}
 		} else if w.Host == "" || len(w.Host) > 255 || strings.ContainsAny(w.Host, " \t\r\n/") {
 			return cf, true, fmt.Errorf("world.host invalid")
 		}
-		if w.Ref == "" && (w.Port < 1 || w.Port > 65535) {
+		if w.Ref == "" && w.RefID == "" && (w.Port < 1 || w.Port > 65535) {
 			return cf, true, fmt.Errorf("world.port invalid")
 		}
 		switch w.Encoding {

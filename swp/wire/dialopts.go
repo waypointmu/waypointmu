@@ -12,4 +12,6 @@ import (
 )
 
 // dialOptions makes the websocket dial use the TLS rules in hc.
-func dialOptions(hc *http.Client) *websocket.DialOptions { return &websocket.DialOptions{HTTPClient: hc} }
+func dialOptions(hc *http.Client) *websocket.DialOptions {
+	return &websocket.DialOptions{HTTPClient: hc}
+}

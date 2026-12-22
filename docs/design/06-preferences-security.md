@@ -65,7 +65,7 @@ Every field of squatClient's `config.Settings` today (`internal/config/types.go`
 | Input & editor | Keys | **new** key bindings table (TF `/bind` and Mudlet keys listed together, read from the engine) | no |
 | Connection | Defaults for new worlds | `defaultEncoding`: utf-8; **new** TLS verification default: strict; **new** reconnect after a drop: off | world editor |
 | Connection | Protocols | **new** MXP: auto; Pueblo: auto (10) | yes |
-| Connection | Squatters | `autoReconnectSquatters`: on; `showGagged`: off (lines a squatter's /gag hid); `tfHideQueries` **retired** with tf-squatterd (wpmu ships squatcap.tf, as gtf does today) | no |
+| Connection | Squatters | `autoReconnectSquatters`: on; `relayCompression`: off (offer link compression, wire feature `zlink`); `showGagged`: off (lines a squatter's /gag hid); `tfHideQueries` **retired** with tf-squatterd (wpmu ships squatcap.tf, as gtf does today) | no |
 | Game interfaces | CMCP | `cmcp` advertise CMCP: on; `cmcpPackConsent` interface packs: always; `cmcpRoomScreens`: off; `cmcpStartCollapsed`: off; `cmcpPortDefault` text view size: balanced; `cmcpTextLayout`: auto. (The `cmcp-0.2` extension is listed under Extensions and can be switched off per world) | `cmcp` version yes |
 | Game interfaces | Console look | `consoleThemeMode`: ship; `consoleTheme`: tng; `useShipTheme` **retired**, same meaning as consoleThemeMode=ship | no |
 | Game interfaces | Alerts | `cmcpAlertRecolour`, `cmcpAlertPulse`, `cmcpAlertAmbient`, `cmcpHitShake`: theme decides. Motion settings from Accessibility override them | no |

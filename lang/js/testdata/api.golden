@@ -1,4 +1,4 @@
-api 45
+api 46
 sync clipboard.get()
 sync clipboard.set(text)
 stub commands.add()
@@ -270,6 +270,7 @@ sync ui.panels()
 sync ui.pointer()
 sync ui.windowSize(name)
 sync use(id)
+sync world.control(world)
 sync world.gplus(world)
 sync worlds.fields.register(spec)
 sync worlds.fields.unregister(id)

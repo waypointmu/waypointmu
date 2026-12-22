@@ -13,11 +13,16 @@ The help both WaypointMU clients show is one body of content, edited in one plac
 ix, err := help.ParseFor(help.Client{Name: help.ClientWpmu, Version: Version}, os.DirFS(helpDir), wpmuTopics)
 ```
 
-`ParseFor` keeps what that client shows: topics for its front end (`only: tui|gui`), its inline blocks (`<!-- tui -->` ... `<!-- end -->`)
+`ParseFor` keeps what that client shows: topics for its front end (`only: tui|gui|web|mobile`, or a list: `only: gui, web`), its inline blocks (`<!-- tui -->`, `<!-- gui -->`, `<!-- web -->`, `<!-- mobile -->` ... `<!-- end -->`)
 and topics for its version (`since:`/`until:`). `Parse` keeps everything (for checks). Lookup, search, wiki pages and the text renderer
 work on the result.
 
-## Two front ends, two renderings
+There are four front ends and client names: `tui` (`wpmu`), `gui` (`waypointmu-client`, the desktop), `web` (`waypointmu-web`) and
+`mobile` (`waypointmu-mobile`). The web client does not borrow the desktop's pages: a topic or block for `gui` is not shown on the web, so
+a page that applies to both is unrestricted, or says `only: gui, web`, or uses a block for each. `TopicsThatWebLosesFromGui` lists the pages
+that need that decision.
+
+## Front ends and renderings
 
 | | wpmu (terminal, `tui`) | the WaypointMU Client (desktop, `gui`) |
 |---|---|---|

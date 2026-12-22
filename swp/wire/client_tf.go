@@ -8,7 +8,9 @@ package wire
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/waypointmu/waypointmu/swp/proto"
 )
@@ -31,6 +33,45 @@ func (c *Client) Instance() string { return c.instance }
 
 // Role is this device's role: "viewer", "operator", "admin" or "owner" (squatterd).
 func (c *Client) Role() string { return c.role }
+
+// HolderID is the holder's announced stable id ("" when it announced none, or does not speak
+// feature "ids"): a desktop relinks a relay by it, the TLS fingerprint being the fallback.
+func (c *Client) HolderID() string { return c.holderID }
+
+// HasIDs reports whether the holder agreed feature "ids": it sends SessionInfo.WorldID/Temp and
+// honours World.RefID/Fresh.
+func (c *Client) HasIDs() bool {
+	return slices.Contains(c.features, FeatureIDs) && slices.Contains(c.negot, FeatureIDs)
+}
+
+// HasZlink reports whether the holder agreed feature "zlink": large frames are compressed on this link.
+func (c *Client) HasZlink() bool { return c.zlink }
+
+// HasNotices reports whether the holder agreed feature "notices": control records in the stream,
+// pushed notices and notices.since.
+func (c *Client) HasNotices() bool {
+	return slices.Contains(c.features, FeatureNotices) && slices.Contains(c.negot, FeatureNotices)
+}
+
+// NoticesSince asks for the activity notices missed since a time (unix ms), oldest first
+// (limit 0: the server's cap). A holder that did not agree the feature is answered with an empty
+// list, not an error: it has none.
+func (c *Client) NoticesSince(ctx context.Context, since int64, limit int) ([]proto.ControlRecord, error) {
+	if !c.HasNotices() {
+		return nil, nil
+	}
+	v, err := c.ext(ctx, TNoticesSince, func(string) map[string]any {
+		return map[string]any{"since": since, "limit": limit}
+	})
+	if err != nil {
+		return nil, err
+	}
+	m, ok := v.(NoticesMsg)
+	if !ok {
+		return nil, errors.New("wire: the holder answered notices.since with something else")
+	}
+	return m.Notices, nil
+}
 
 // Features lists what the server advertised.
 func (c *Client) Features() []string { return append([]string(nil), c.features...) }
@@ -142,6 +183,9 @@ func (c *Client) ext(ctx context.Context, t string, build func(id string) map[st
 
 // ControlSet changes one control axis ("input" or "automation") of a session
 // ("*" for all). With squat_takeover=ask in TinyFugue it waits for its user.
+//
+// Deprecated: control.set is retired (docs/design/38); a relay of ours changes nothing because
+// of it. Use the control lock.
 func (c *Client) ControlSet(ctx context.Context, session, axis, mode string) (ControlStateMsg, error) {
 	v, err := c.ext(ctx, TControlSet, func(string) map[string]any {
 		return map[string]any{"session": session, "axis": axis, "mode": mode}
@@ -153,6 +197,8 @@ func (c *Client) ControlSet(ctx context.Context, session, axis, mode string) (Co
 }
 
 // ControlPreset applies "viewer", "copilot", "takeover" or "full".
+//
+// Deprecated: control.set is retired (docs/design/38); see ControlSet.
 func (c *Client) ControlPreset(ctx context.Context, session, preset string) (ControlStateMsg, error) {
 	v, err := c.ext(ctx, TControlSet, func(string) map[string]any {
 		return map[string]any{"session": session, "preset": preset}

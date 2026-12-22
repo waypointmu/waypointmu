@@ -19,6 +19,8 @@ type Host struct {
 
 	last   map[string]lastConn // lower-cased world name -> what it last connected with (/reconnect)
 	recent []string            // those names, the most recently connected last
+
+	controlHook bool // the CONTROL hook event is enabled (control.go)
 }
 
 var (

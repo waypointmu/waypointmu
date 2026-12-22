@@ -23,6 +23,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"slices"
 	"time"
 
 	"github.com/coder/websocket"
@@ -365,6 +366,10 @@ func (s *Server) Adopt(st ClientState, nc net.Conn) (Peer, error) {
 	if st.Joined == 0 {
 		c.joined = time.Now()
 	}
+	// the agreed record-id and notice features come from the offer again (they are not carried)
+	c.ids = s.idsOn() && slices.Contains(st.Offer, FeatureIDs)
+	c.notices = s.noticesOn() && slices.Contains(st.Offer, FeatureNotices)
+	c.zlink = s.zlinkOn() && slices.Contains(st.Offer, FeatureZlink)
 	for _, f := range st.Out {
 		select {
 		case c.out <- f:

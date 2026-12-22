@@ -112,7 +112,23 @@ type Welcome struct {
 	// Negotiated answers Hello.Offer: the offered names the server accepts (same spelling), nothing
 	// when the client offered nothing or nothing is accepted.
 	Negotiated []string `json:"negotiated,omitempty"`
+	// HolderID is the holder's stable, opaque id (feature "ids"; ServerConfig.HolderID), sent only
+	// to a client that offered "ids" in hello.offer, so a desktop can relink the holder by id
+	// (the TLS fingerprint stays the fallback).
+	HolderID string `json:"holderId,omitempty"`
 }
+
+// Optional features of the record-id model (docs/design/35, 36). FeatureIDs is built: the holder
+// announces it in welcome.features, and a client opts in by offering it in hello.offer
+// (wire.Client does); only then the holder sends welcome.holderId, SessionInfo.WorldID and Temp,
+// and honours world.refId and world.fresh. FeatureZlink is built (zlink.go). The control model's name is FeatureControl ("control", msgs_tf.go), also RESERVED for
+// squatterd: only tf-squatterd announces it today.
+const (
+	FeatureIDs = "ids"
+	// FeatureZlink is the optional compression of the relay-to-client link (zlink.go); MCCP never
+	// travels past the holder, which decompresses at its own layer.
+	FeatureZlink = "zlink"
+)
 
 // FeatureNoEcho: the daemon honours SendReq.NoEcho (the line is delivered to the
 // game but never recorded, echoed or logged).

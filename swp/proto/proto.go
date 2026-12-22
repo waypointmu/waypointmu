@@ -173,6 +173,10 @@ const (
 	TLine = "line"
 	TGmcp = "gmcp"
 	TMsdp = "msdp" // tf-squatterd only
+	// TControl is a control record (feature "notices" of the control model, docs/design/38): who
+	// took control from whom, when and why. A structured entry of its own, never line text, so a
+	// game cannot fake one. Only sent to a peer that agreed the feature.
+	TControl = "control"
 )
 
 // Line kinds.
@@ -202,6 +206,32 @@ type Line struct {
 	// Author says who sent an echoed line: the device name, or "local" for gtf's own terminal or a
 	// script. Only sent to peers that negotiated the gtf extension (feature "author"); gtf addition.
 	Author string `json:"author,omitempty"`
+}
+
+// ControlRecord is one control change, an entry of the session's history (T "control", with a seq)
+// and, outside the stream, the payload of a notice (T "notice", no seq). It holds no game bytes and
+// names no device or account: the actor's kind, and head ids that are opaque. Each client renders
+// the owner's activity-notice wording with its own label for the relay (head/control.Text).
+type ControlRecord struct {
+	V       int    `json:"v"`
+	T       string `json:"t"` // "control" or "notice"
+	Session string `json:"session"`
+	Seq     uint64 `json:"seq,omitempty"` // the history seq of a control entry; 0 for a notice
+	Ts      int64  `json:"ts"`            // unix ms
+	// Reason: assume, release, lease_ended, detached, admin_view, admin_control, handoff.
+	Reason string `json:"reason"`
+	// Actor: client, relay or admin.
+	Actor string `json:"actor"`
+	// From and To are the controller before and after (a head id, "" for the holder); Level is the
+	// actor's level after the change (view, background or control).
+	From  string `json:"from,omitempty"`
+	To    string `json:"to,omitempty"`
+	Level string `json:"level,omitempty"`
+	// Kind is the notice this change makes for the player's other clients (one of head/control's
+	// kinds, e.g. "assumed"), "" when none; a client with more context recomputes it.
+	Kind string `json:"kind,omitempty"`
+	// LockSeq is the lock.changed seq of the session this record is.
+	LockSeq uint64 `json:"lockSeq,omitempty"`
 }
 
 // MsdpMsg is one MSDP message from the game: a set of variables. Values are
@@ -283,6 +313,12 @@ type SessionInfo struct {
 	// protocol version is unchanged), and a holder that predates them omits them.
 	GameType       string `json:"gameType,omitempty"`
 	GameTypeSource string `json:"gameTypeSource,omitempty"`
+	// WorldID is the holder's own record id of the world this session is (feature "ids"; the
+	// book record of RelayWorld.ID), "" when the holder has none or does not announce ids. Temp
+	// says that record was made for this connection and is not saved. Both are additive: a peer
+	// that predates them ignores them, and a holder that predates them omits them.
+	WorldID string `json:"worldId,omitempty"`
+	Temp    bool   `json:"temp,omitempty"`
 	// TF is set only by tf-squatterd.
 	TF *TFInfo `json:"tf,omitempty"`
 }
@@ -308,6 +344,12 @@ type World struct {
 	Encoding  string `json:"encoding"`  // "utf-8" (default) | "latin1"
 	// Ref names an existing world record on a tf-squatterd; Host/Port are then ignored.
 	Ref string `json:"ref,omitempty"`
+	// RefID is the holder's record id of an existing world (feature "ids"); when present it wins
+	// over Ref and over Host/Port. Fresh asks for another connection even when a live session of
+	// that record exists (without it a repeated connect attaches to the live one). Both are
+	// dropped by the client and ignored by the holder unless the holder announced "ids".
+	RefID string `json:"refId,omitempty"`
+	Fresh bool   `json:"fresh,omitempty"`
 }
 
 // Caps are the capabilities a client advertises (announced to games via MTTS).

@@ -130,3 +130,106 @@ func TestConnectWithoutRelayOptionsIsTinyFugues(t *testing.T) {
 		t.Fatalf("calls %q", f.calls)
 	}
 }
+
+// routedRelays also knows which saved worlds run on a relay (WorldRoutes).
+type routedRelays struct {
+	relays
+	routes map[string][2]string
+}
+
+func (r *routedRelays) RouteOf(w string) (string, string, bool) {
+	v, ok := r.routes[w]
+	return v[0], v[1], ok
+}
+
+func TestConnectUsesTheWorldsOwnRelay(t *testing.T) {
+	define := func(h *Host) {
+		h.in.DefineWorld(gtfparser.WorldInfo{Name: "trek", Host: "trek.example", Port: "4000"})
+		h.in.DefineWorld(gtfparser.WorldInfo{Name: "plain", Host: "plain.example", Port: "4001"})
+		h.in.DefineWorld(gtfparser.WorldInfo{Name: "loop", Host: "127.0.0.1", Port: "4002"})
+	}
+	mk := func(def string) *routedRelays {
+		return &routedRelays{relays: relays{names: []string{"Nexus", "Attic"}, def: def},
+			routes: map[string][2]string{"trek": {"Nexus", ""}, "hub": {"Attic", "Hub"}, "loop": {"Attic", ""}, "gone": {"Old", ""}}}
+	}
+	run := func(r *routedRelays, line string) *fake {
+		f := &fake{}
+		h := newHost(t, f)
+		WrapConnect(h.in, r)
+		define(h)
+		h.in.Exec(line)
+		return f
+	}
+	t.Run("a routed world opens on its relay, default here", func(t *testing.T) {
+		r := mk("")
+		f := run(r, "/connect trek")
+		if len(r.opened) != 1 || r.opened[0] != "Nexus" || r.worlds[0] != (RelayWorld{Name: "trek", Host: "trek.example", Port: 4000}) || len(connects(f)) != 0 {
+			t.Fatalf("%v %+v %q", r.opened, r.worlds, f.calls)
+		}
+	})
+	t.Run("it beats a different default relay, and options travel", func(t *testing.T) {
+		r := mk("Attic")
+		run(r, "/connect -bx trek")
+		if len(r.opened) != 1 || r.opened[0] != "Nexus" || !r.worlds[0].Bg || !r.worlds[0].TLS {
+			t.Fatalf("%v %+v", r.opened, r.worlds)
+		}
+	})
+	t.Run("the relay's own world is the Ref", func(t *testing.T) {
+		r := mk("")
+		run(r, "/connect -l hub")
+		if len(r.opened) != 1 || r.opened[0] != "Attic" || r.worlds[0] != (RelayWorld{Name: "hub", Ref: "Hub", NoLogin: true}) {
+			t.Fatalf("%v %+v", r.opened, r.worlds)
+		}
+	})
+	t.Run("-L forces this computer", func(t *testing.T) {
+		r := mk("")
+		f := run(r, "/connect -L trek")
+		if len(r.opened) != 0 || len(connects(f)) != 1 {
+			t.Fatalf("%v %q", r.opened, f.calls)
+		}
+	})
+	t.Run("-r overrides the world's relay", func(t *testing.T) {
+		r := mk("")
+		run(r, "/connect -r Attic trek")
+		if len(r.opened) != 1 || r.opened[0] != "Attic" {
+			t.Fatalf("%v", r.opened)
+		}
+	})
+	t.Run("an unpaired relay warns and opens nothing", func(t *testing.T) {
+		r := mk("")
+		f := run(r, "/connect gone")
+		if len(r.opened) != 0 || len(connects(f)) != 0 || !strings.Contains(strings.Join(f.calls, "\n"), "relay Old, which is not paired") {
+			t.Fatalf("%v %q", r.opened, f.calls)
+		}
+	})
+	t.Run("a plain world follows the old rule", func(t *testing.T) {
+		r := mk("")
+		f := run(r, "/connect plain")
+		if len(r.opened) != 0 || len(connects(f)) != 1 {
+			t.Fatalf("%v %q", r.opened, f.calls)
+		}
+		r = mk("Nexus")
+		run(r, "/connect plain")
+		if len(r.opened) != 1 || r.opened[0] != "Nexus" {
+			t.Fatalf("default: %v", r.opened)
+		}
+	})
+	t.Run("a routed world keeps its relay on a loopback host", func(t *testing.T) {
+		r := mk("")
+		run(r, "/connect loop")
+		if len(r.opened) != 1 || r.opened[0] != "Attic" {
+			t.Fatalf("%v", r.opened)
+		}
+	})
+}
+
+// An implementer without RouteOf is exactly as before.
+func TestConnectWithoutRouteOfIsUnchanged(t *testing.T) {
+	r := &relays{names: []string{"Nexus"}}
+	h, f := relayHost(t, r)
+	h.in.DefineWorld(gtfparser.WorldInfo{Name: "trek", Host: "trek.example", Port: "4000"})
+	h.in.Exec("/connect trek")
+	if len(r.opened) != 0 || len(connects(f)) != 1 {
+		t.Fatalf("%v %q", r.opened, f.calls)
+	}
+}

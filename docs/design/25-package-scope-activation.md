@@ -1,5 +1,13 @@
 # 25. Packages: scope, activation, runtime and permissions
 
+> **Superseded by 35-38 (proposed), 2026-12-21, for section 5.3 ("Attached worlds (relay)") only (in part: 38, 35). Awaiting owner
+> decisions (DECISIONS-OPEN.md); until accepted, all of it stays in force.** Affected: the bullet "Several
+> displays" (automatic sends only from the primary head or the takeover lock holder) becomes "game effects run
+> only for the controller", and "the world's key is `host:port @relay`" becomes the holder-plus-session key of
+> 35 with the old key kept as an alias for one release. Not affected: packages install on the rendering client,
+> relay packages are managed on the relay, and no code is pushed to a relay. New in 38: the holder pauses its
+> own game-effect scripts while a client controls.
+
 Status: **design for the owner's review** (2026-12-04). Nothing here is built. It completes the
 package manager against what 06, 11, 16 and 24 already specify, and answers the owner's question
 whether the Client API should be split into capabilities jailed to one world versus the whole

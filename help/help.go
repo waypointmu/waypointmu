@@ -67,18 +67,58 @@ type Topic struct {
 	Order   int               // position within the section (then by title)
 	NoHelp  bool              // wiki only: not shown by /help (front matter: help: no)
 	NoWiki  bool              // /help only: not published to the wiki (front matter: wiki: no)
-	Only    string            // "" for both front ends, else FrontEndTUI or FrontEndGUI (front matter: only: tui|gui)
+	Only    string            // "" for every front end, else the front ends it is for, comma separated in FrontEnds order (front matter: only: tui|gui|web|mobile, or a list: only: gui, web)
 	Since   map[string]string // client name -> the first version of it the topic is for (front matter: since: wpmu 0.0.3)
 	Until   map[string]string // client name -> the version of it that no longer has what the topic describes (until: wpmu 0.2.0)
 	Source  int               // which file system passed to Parse it came from (0 = the first)
 	Body    string            // the Markdown after the front matter (ParseFor keeps only its front end's inline blocks)
 }
 
-// The front ends a topic or part of one may be limited to: wpmu, the terminal ("tui"), and the WaypointMU Client ("gui").
+// The front ends a topic or part of one may be limited to: wpmu, the terminal ("tui"); the WaypointMU Client, the desktop app ("gui");
+// the web client ("web"); and the mobile client ("mobile"). The web client does not borrow the desktop's pages: a topic that applies to
+// both is unrestricted, or says only: gui, web, or uses a block for each.
 const (
-	FrontEndTUI = "tui"
-	FrontEndGUI = "gui"
+	FrontEndTUI    = "tui"
+	FrontEndGUI    = "gui"
+	FrontEndWeb    = "web"
+	FrontEndMobile = "mobile"
 )
+
+// FrontEnds lists the front ends in their canonical order.
+var FrontEnds = []string{FrontEndTUI, FrontEndGUI, FrontEndWeb, FrontEndMobile}
+
+// parseOnly reads an only: value: one front end or a comma list. It returns the canonical comma list (FrontEnds order, no repeats).
+func parseOnly(v string) (string, error) {
+	have := map[string]bool{}
+	for f := range strings.SplitSeq(strings.ToLower(v), ",") {
+		f = strings.TrimSpace(f)
+		if f == "" {
+			continue
+		}
+		if !slices.Contains(FrontEnds, f) {
+			return "", fmt.Errorf("only: %q is not tui, gui, web or mobile", f)
+		}
+		have[f] = true
+	}
+	if len(have) == 0 {
+		return "", fmt.Errorf("only: is empty (name tui, gui, web or mobile, comma separated)")
+	}
+	var out []string
+	for _, f := range FrontEnds {
+		if have[f] {
+			out = append(out, f)
+		}
+	}
+	return strings.Join(out, ","), nil
+}
+
+// ForFrontEnd reports whether the topic is for the front end (always when it has no only:, or fe is "" for all front ends).
+func (t *Topic) ForFrontEnd(fe string) bool {
+	if t.Only == "" || fe == "" {
+		return true
+	}
+	return slices.Contains(strings.Split(t.Only, ","), fe)
+}
 
 // Index is the set of topics with name lookup.
 type Index struct {
@@ -121,6 +161,7 @@ func Parse(fsyss ...fs.FS) (*Index, error) { return ParseFor(Client{}, fsyss...)
 // A name used by two topics is an error, with two exceptions: a topic in a later file system replaces one with the same file name in an
 // earlier one (a client may override a shared topic outright), and a topic marked only: may take a name of a topic for both front ends,
 // which then answers to it everywhere else (wpmu's short "newbie" page, while the WaypointMU Client's "newbie" is the welcome page).
+// Two topics marked only: for different front ends may also share a name: no client shows both.
 func ParseFor(cl Client, fsyss ...fs.FS) (*Index, error) {
 	frontEnd := cl.FrontEnd()
 	if cl.Name != "" && frontEnd == "" {
@@ -147,7 +188,7 @@ func ParseFor(cl Client, fsyss ...fs.FS) (*Index, error) {
 			}
 			t.Source = src
 			if frontEnd != "" {
-				if t.Only != "" && t.Only != frontEnd || !cl.Shows(t) {
+				if !t.ForFrontEnd(frontEnd) || !cl.Shows(t) {
 					continue
 				}
 				t.Body = FilterBody(t.Body, frontEnd)
@@ -174,6 +215,13 @@ func ParseFor(cl Client, fsyss ...fs.FS) (*Index, error) {
 			}
 			for _, n := range t.Names {
 				if old, dup := ix.byName[n]; dup && old != t && (old.Only != "") == only {
+					// two topics each for a different front end may share a name (wpmu's /restart page and the
+					// WaypointMU Client's): no client shows both, and a client's own Index has dropped the other
+					// by now; only the all-front-ends Index (zero Client) sees both, and answers with the later one
+					if only && frontEnd == "" && old.Only != t.Only {
+						ix.byName[n] = t
+						continue
+					}
 					return nil, fmt.Errorf("%s: the name %q is also used by %s", t.File+".md", n, old.File)
 				}
 				ix.byName[n] = t
@@ -259,11 +307,11 @@ func parseTopic(file, src string) (*Topic, error) {
 				t.Until = vs
 			}
 		case "only":
-			v = strings.ToLower(v)
-			if v != FrontEndTUI && v != FrontEndGUI {
-				return nil, fmt.Errorf("only: %q is not tui or gui", v)
+			o, err := parseOnly(v)
+			if err != nil {
+				return nil, err
 			}
-			t.Only = v
+			t.Only = o
 		case "wiki":
 			t.NoWiki = isNo(v)
 		default:

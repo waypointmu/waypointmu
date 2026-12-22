@@ -11,13 +11,15 @@ import (
 
 // The clients, by the names since: and until: use, and the front end each is.
 const (
-	ClientWpmu = "wpmu"              // the terminal client
-	ClientGUI  = "waypointmu-client" // the WaypointMU Client, the desktop app
+	ClientWpmu   = "wpmu"              // the terminal client
+	ClientGUI    = "waypointmu-client" // the WaypointMU Client, the desktop app
+	ClientWeb    = "waypointmu-web"    // the web client
+	ClientMobile = "waypointmu-mobile" // the mobile client
 )
 
-var clientFrontEnd = map[string]string{ClientWpmu: FrontEndTUI, ClientGUI: FrontEndGUI}
+var clientFrontEnd = map[string]string{ClientWpmu: FrontEndTUI, ClientGUI: FrontEndGUI, ClientWeb: FrontEndWeb, ClientMobile: FrontEndMobile}
 
-// Client is who the help is parsed for: a client name (ClientWpmu or ClientGUI) and its version. A topic is shown when it is for the
+// Client is who the help is parsed for: a client name (ClientWpmu, ClientGUI, ClientWeb or ClientMobile) and its version. A topic is shown when it is for the
 // client's front end (only:) and since <= Version < until for this client's name. An empty Version (a development build) shows every
 // version's topics.
 type Client struct {
@@ -57,7 +59,7 @@ func parseVersions(v string) (map[string]string, error) {
 			return nil, fmt.Errorf("%q is not \"client version\"", strings.TrimSpace(part))
 		}
 		if _, ok := clientFrontEnd[f[0]]; !ok {
-			return nil, fmt.Errorf("unknown client %q (%s or %s)", f[0], ClientWpmu, ClientGUI)
+			return nil, fmt.Errorf("unknown client %q (%s, %s, %s or %s)", f[0], ClientWpmu, ClientGUI, ClientWeb, ClientMobile)
 		}
 		if _, err := versionParts(f[1]); err != nil {
 			return nil, err

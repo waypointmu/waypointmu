@@ -141,10 +141,11 @@ type Store struct {
 	dir string
 	mu  sync.Mutex
 
-	cf     clientFile
-	worlds []World                        // in worlds.tf order
-	tf     map[string]gtfparser.WorldInfo // the file's records, by TF name (kept whole when written back)
-	stamp  time.Time                      // worlds.tf's mtime when read
+	cf       clientFile
+	worlds   []World                        // in worlds.tf order
+	tf       map[string]gtfparser.WorldInfo // the file's records, by TF name (kept whole when written back)
+	stamp    time.Time                      // worlds.tf's mtime when read
+	warnings []string                       // repairs made while reading worlds.tf
 }
 
 func (s *Store) worldPath() string  { return filepath.Join(s.dir, WorldFileName) }
@@ -199,7 +200,13 @@ func (s *Store) saveClient() error {
 }
 
 // reloadWorlds reads worlds.tf again when it changed (wpmu saved it) and merges in the client's
-// own fields. A world wpmu added gets an id; one wpmu removed is forgotten. Caller holds mu.
+// own fields. A world is the same world when its id is: the id its line carries (worldids.go), so a
+// rename or a hand edit of the line keeps its history and settings. A line with no id is matched
+// by name to a world whose id no other line claims (the one-time migration of an id kept only in
+// client.json), then, for a renamed id-less line, by host, port and character when that is
+// unambiguous; otherwise it is a new world. A second line with an id already taken (a copied
+// line) is a new world with a new id, reported by Warnings. Every world's id is then written
+// into the file. A world wpmu removed is forgotten. Caller holds mu.
 func (s *Store) reloadWorlds(force bool) error {
 	st, err := os.Stat(s.worldPath())
 	var mt time.Time
@@ -209,24 +216,122 @@ func (s *Store) reloadWorlds(force bool) error {
 	if !force && mt.Equal(s.stamp) {
 		return nil
 	}
-	tfs, err := readWorldFile(s.worldPath())
+	tfs, fids, err := readWorldFileIDs(s.worldPath())
 	if err != nil {
 		return fmt.Errorf("config: %s: %w", WorldFileName, err)
 	}
 	s.stamp = mt
 	s.tf = map[string]gtfparser.WorldInfo{}
 	s.worlds = s.worlds[:0]
-	keep := map[string]World{}
 	dirty := false
-	for _, t := range tfs {
+
+	// the client's records, by id (client.json is keyed by name: the key is only the old way in)
+	stored := map[string]World{}
+	storedByName := map[string]World{}
+	for k, w := range s.cf.Worlds {
+		if w.ID == "" {
+			w.ID = NewID()
+			dirty = true
+		}
+		if _, dup := stored[w.ID]; dup {
+			continue
+		}
+		stored[w.ID] = w
+		storedByName[k] = w
+	}
+
+	// pass 1: the ids the file's lines carry; the first line of an id has it
+	fileID := make([]string, len(tfs))
+	dup := make([]bool, len(tfs))
+	claimed := map[string]bool{}
+	for i, t := range tfs {
+		id := fids[strings.ToLower(t.Name)]
+		if id == "" {
+			continue
+		}
+		if claimed[id] {
+			dup[i] = true
+			s.warnf("the world %q has the same id as an earlier line of %s: it gets a new id", t.Name, WorldFileName)
+			continue
+		}
+		claimed[id] = true
+		fileID[i] = id
+	}
+	// pass 2: id-less lines take the client's record of the same name, unless a line claims it
+	used := map[string]bool{}
+	for id := range claimed {
+		used[id] = true
+	}
+	match := make([]string, len(tfs)) // the stored record each line continues, "" none
+	for i, t := range tfs {
+		if dup[i] {
+			continue
+		}
+		if fileID[i] != "" {
+			if _, ok := stored[fileID[i]]; ok {
+				match[i] = fileID[i]
+			}
+			continue
+		}
+		if w, ok := storedByName[t.Name]; ok && !used[w.ID] {
+			match[i] = w.ID
+			used[w.ID] = true
+		}
+	}
+	// pass 3: an id-less line that no record carries the name of: a hand renamed world when exactly
+	// one unclaimed record and this line alone share host, port and character
+	key := func(host string, port int, char string) string {
+		return fmt.Sprintf("%s\x00%d\x00%s", strings.ToLower(host), port, char)
+	}
+	left := map[string][]string{}
+	for id, w := range stored {
+		if used[id] {
+			continue
+		}
+		c := ""
+		if w.Login != nil {
+			c = w.Login.CharName
+		}
+		left[key(w.Host, w.Port, c)] = append(left[key(w.Host, w.Port, c)], id)
+	}
+	lines := map[string]int{}
+	for i, t := range tfs {
+		if fileID[i] == "" && match[i] == "" && !dup[i] {
+			p, _ := strconv.Atoi(t.Port)
+			lines[key(t.Host, p, t.Character)]++
+		}
+	}
+	for i, t := range tfs {
+		if fileID[i] != "" || match[i] != "" || dup[i] {
+			continue
+		}
+		p, _ := strconv.Atoi(t.Port)
+		k := key(t.Host, p, t.Character)
+		if t.Host != "" && len(left[k]) == 1 && lines[k] == 1 {
+			match[i] = left[k][0]
+		}
+	}
+
+	keep := map[string]World{}
+	stamp := map[string]string{}
+	for i, t := range tfs {
 		s.tf[t.Name] = t
-		w, ok := s.cf.Worlds[t.Name]
-		if !ok {
-			w = World{ID: NewID(), Name: t.Name, TLSVerify: "strict", Encoding: EncodingAuto, Via: "direct"}
+		var w World
+		if m := match[i]; m != "" {
+			w = stored[m]
+		} else {
+			w = World{ID: fileID[i], Name: t.Name, TLSVerify: "strict", Encoding: EncodingAuto, Via: "direct"}
+			if w.ID == "" {
+				w.ID = NewID()
+				for stored[w.ID].ID != "" {
+					w.ID = NewID()
+				}
+			}
 			dirty = true
 		}
 		if TFWorldName(w.Name) != t.Name {
 			w.Name = t.Name
+			dirty = true
 		}
 		w.Host, w.TLS, w.Type = t.Host, t.SSL, t.Type
 		w.MacrosFile = t.MFile
@@ -240,16 +345,47 @@ func (s *Store) reloadWorlds(force bool) error {
 			w.Login = &l
 		}
 		keep[t.Name] = w
+		stamp[strings.ToLower(t.Name)] = w.ID
 		s.worlds = append(s.worlds, w)
 	}
 	if len(keep) != len(s.cf.Worlds) {
 		dirty = true
 	}
+	for k, w := range keep {
+		if old, ok := s.cf.Worlds[k]; !ok || old.ID != w.ID {
+			dirty = true
+		}
+	}
 	s.cf.Worlds = keep
+	// the ids go into the file, once; a file that cannot be written keeps them in client.json
+	if len(tfs) > 0 {
+		if stampWorldIDs(s.worldPath(), stamp) == nil {
+			if st, err := os.Stat(s.worldPath()); err == nil {
+				s.stamp = st.ModTime()
+			}
+		}
+	}
 	if dirty && fileExists(s.clientPath()) {
 		return s.saveClient()
 	}
 	return nil
+}
+
+// Warnings returns what the last loads of worlds.tf found wrong and repaired (a duplicated id).
+func (s *Store) Warnings() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]string(nil), s.warnings...)
+}
+
+func (s *Store) warnf(format string, a ...any) {
+	m := fmt.Sprintf(format, a...)
+	for _, w := range s.warnings {
+		if w == m {
+			return
+		}
+	}
+	s.warnings = append(s.warnings, m)
 }
 
 func fileExists(p string) bool {
@@ -263,7 +399,11 @@ func (s *Store) writeWorlds(order []string) error {
 	for _, n := range order {
 		ws = append(ws, s.tf[n])
 	}
-	if err := writeWorldFile(s.worldPath(), ws); err != nil {
+	ids := map[string]string{}
+	for _, n := range order {
+		ids[strings.ToLower(n)] = s.cf.Worlds[n].ID
+	}
+	if err := writeWorldFile(s.worldPath(), ws, ids); err != nil {
 		return err
 	}
 	if st, err := os.Stat(s.worldPath()); err == nil {

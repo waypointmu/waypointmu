@@ -47,6 +47,9 @@ const (
 // the world is connected as on the relay, if it is.
 type RelayWorld struct {
 	proto.TFWorld
+	// ID is the holder's own record id (feature "worldids" of ext.head); omitted for a holder or a
+	// display that did not agree it.
+	ID       string `json:"id,omitempty"`
 	Group    string `json:"group,omitempty"`
 	GameType string `json:"gameType,omitempty"`
 	Session  string `json:"session,omitempty"` // the relay's session id while connected ("" when not)
@@ -69,6 +72,7 @@ type WorldsList struct {
 type WorldsChange struct {
 	Op      string      `json:"op"`                // WorldsOpPut, WorldsOpDelete, WorldsOpRename
 	Name    string      `json:"name"`              // the world (its new name after a rename)
+	ID      string      `json:"id,omitempty"`      // the record's id (feature "worldids")
 	OldName string      `json:"oldName,omitempty"` // rename: the name it had
 	World   *RelayWorld `json:"world,omitempty"`   // put and rename: the record after the change
 	Created bool        `json:"created,omitempty"` // put: the world is new
@@ -90,6 +94,10 @@ type WorldsPutReq struct {
 
 // WorldsRenameReq is worlds.rename: a live rename (a connected world keeps its connection).
 type WorldsRenameReq struct {
+	// ID addresses the record by its id when set (feature "worldids"; wins over Name, which stays
+	// for relays that do not announce ids). Its member is "worldId" because "id" on a request is
+	// the request id of the frame.
+	ID      string `json:"worldId,omitempty"`
 	Name    string `json:"name"`
 	NewName string `json:"newName"`
 	BaseRev uint64 `json:"baseRev"`
@@ -98,6 +106,7 @@ type WorldsRenameReq struct {
 
 // WorldsDeleteReq is worlds.delete; a connected world is refused (proto.ErrBusy).
 type WorldsDeleteReq struct {
+	ID      string `json:"worldId,omitempty"` // as WorldsRenameReq.ID
 	Name    string `json:"name"`
 	BaseRev uint64 `json:"baseRev"`
 	Save    bool   `json:"save,omitempty"`

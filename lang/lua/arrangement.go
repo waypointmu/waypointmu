@@ -8,6 +8,7 @@ package lua
 //	wpmu.ui.arrangement.get()    -> the arrangement as a table, or nil and a message
 //	wpmu.ui.arrangement.set(a)   -> true, or nil and a message
 //	wpmu.world.gplus()           -> {active, layout, views}
+//	wpmu.world.control()         -> {controller, mine}
 //
 // A package of the standard needs the ui:arrangement permission for wpmu.ui.arrangement; the
 // player's own scripts have it. A Lua script is always one world's, so there is no {world} option.
@@ -30,13 +31,17 @@ type ArrangementHost struct {
 	Changed func(world string)        // told after a set; nil: the runtime's own event only
 }
 
-var arrangementHosts, gplusFns sync.Map // *Runtime -> ArrangementHost / func(world string) any
+var arrangementHosts, gplusFns, controlFns sync.Map // *Runtime -> ArrangementHost / func(world string) any
 
 // SetArrangement gives the runtime's scripts wpmu.ui.arrangement.
 func (r *Runtime) SetArrangement(h ArrangementHost) { arrangementHosts.Store(r, h) }
 
 // SetGPlus gives the runtime's scripts wpmu.world.gplus().
 func (r *Runtime) SetGPlus(fn func(world string) any) { gplusFns.Store(r, fn) }
+
+// SetControl gives the runtime's scripts wpmu.world.control(): who controls the world's session,
+// {controller = label, mine = boolean} (head/control.Info; the same as JS wpmu.world.control).
+func (r *Runtime) SetControl(fn func(world string) any) { controlFns.Store(r, fn) }
 
 func (r *Runtime) arrangementTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 	t := L.CreateTable(0, 2)
@@ -123,6 +128,26 @@ func (r *Runtime) worldTable(L *glua.LState, name glua.LValue) *glua.LTable {
 		if !ok || r.cur.world == "" {
 			L.Push(glua.LNil)
 			L.Push(glua.LString("GMCP+ state is not available in this client"))
+			return 2
+		}
+		b, err := json.Marshal(v.(func(string) any)(r.cur.world))
+		var out any
+		if err == nil {
+			err = json.Unmarshal(b, &out)
+		}
+		if err != nil {
+			L.Push(glua.LNil)
+			L.Push(glua.LString(err.Error()))
+			return 2
+		}
+		L.Push(toLua(L, out))
+		return 1
+	}))
+	t.RawSetString("control", L.NewFunction(func(L *glua.LState) int {
+		v, ok := controlFns.Load(r)
+		if !ok || r.cur.world == "" {
+			L.Push(glua.LNil)
+			L.Push(glua.LString("control state is not available in this client"))
 			return 2
 		}
 		b, err := json.Marshal(v.(func(string) any)(r.cur.world))

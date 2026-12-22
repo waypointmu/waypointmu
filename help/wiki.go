@@ -54,6 +54,9 @@ func (ix *Index) WikiPages() (map[string]string, error) {
 		})
 		// the first heading is the page title the wiki shows already
 		body = dropFirstHeading(body, t.Title)
+		if note := frontEndNote(t); note != "" {
+			body = note + "\n\n" + body
+		}
 		pages[t.WikiName()+".md"] = strings.TrimRight(body, "\n") + "\n"
 	}
 	if len(problems) > 0 {
@@ -111,4 +114,24 @@ func (ix *Index) WriteWiki(dir string) ([]string, error) {
 		names = append(names, n)
 	}
 	return names, nil
+}
+
+// frontEndNote is the line a wiki page starts with when its topic is for the web or mobile client (tui and gui topics, and topics
+// for every front end, carry none).
+func frontEndNote(t *Topic) string {
+	if !t.ForFrontEnd(FrontEndWeb) && !t.ForFrontEnd(FrontEndMobile) || t.Only == "" {
+		return ""
+	}
+	names := map[string]string{FrontEndTUI: "the terminal client (wpmu)", FrontEndGUI: "the desktop client", FrontEndWeb: "the web client", FrontEndMobile: "the mobile client"}
+	var have []string
+	for _, f := range strings.Split(t.Only, ",") {
+		have = append(have, names[f])
+	}
+	switch t.Only {
+	case FrontEndWeb:
+		return "> *Web client only.*"
+	case FrontEndMobile:
+		return "> *Mobile client only.*"
+	}
+	return "> *For " + strings.Join(have[:len(have)-1], ", ") + " and " + have[len(have)-1] + " only.*"
 }

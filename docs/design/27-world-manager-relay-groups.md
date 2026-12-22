@@ -1,5 +1,12 @@
 # 27. World manager: local groups and relay groups
 
+> **Superseded by 35-38 (proposed), 2026-12-21, in part (35, 39, 40). Awaiting owner decision 20 (DECISIONS-OPEN.md); until it is
+> accepted the text below stays in force.** Affected: the sentence "A rename never breaks the GUI's local render
+> packages for that world: they are keyed by the address (`host:port @relay`), not the name" (under "One source of
+> truth, edited from both sides"), the same statement under "Live rename", and the "Deviation" note about package
+> keys. They are replaced by links by record id and per-world data keyed by world id (35, 39, 40); the
+> relay-group tree, the `worlds.*` messages and the rename-follow code stay until migration step 4 of 40.
+
 Status: decided by the owner 2026-12-04; built 2026-12-04 (engine, wpmu, WaypointMU Client, help: see "As built" below).
 
 ## The decision

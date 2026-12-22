@@ -53,6 +53,14 @@ type Relays interface {
 	Open(relay string, w RelayWorld) error
 }
 
+// WorldRoutes is an optional addition to Relays: a Relays that also implements it knows which saved
+// worlds are set to run through a relay (the world's own "Connect via"), so a plain /connect or /world
+// of such a world opens it there, as picking it in the World manager does. RouteOf answers for a world
+// by name: the relay's name, and the relay's own world when the saved world is a shortcut to one.
+type WorldRoutes interface {
+	RouteOf(world string) (relay, relayWorld string, ok bool)
+}
+
 // relayOpts is a /connect command line read for its relay options.
 type relayOpts struct {
 	tfOpts  string // TinyFugue's own option letters, in order (lqxfb)
@@ -167,7 +175,13 @@ func WrapConnect(in *gtfparser.Interp, r Relays) {
 	}
 	in.RegisterCommand("connect", func(in *gtfparser.Interp, args string) gtfparser.Value {
 		o, err := parseRelayConnect(args)
-		if !o.relay && !o.local && (err != nil || r.Default() == "" || len(o.args) == 0) {
+		route, routeWorld, routed := "", "", false
+		if wr, ok := r.(WorldRoutes); ok && err == nil && !o.relay && !o.local && len(o.args) == 1 {
+			if rel, rw, ok := wr.RouteOf(o.args[0]); ok && rel != "" {
+				route, routeWorld, routed = rel, rw, true
+			}
+		}
+		if !o.relay && !o.local && !routed && (err != nil || r.Default() == "" || len(o.args) == 0) {
 			return orig(in, args) // TinyFugue's /connect, its errors included
 		}
 		if err != nil {
@@ -181,7 +195,9 @@ func WrapConnect(in *gtfparser.Interp, r Relays) {
 			}
 			return orig(in, line)
 		}
-		if o.local || (!o.relay && loopbackTarget(in, o.args)) {
+		// a world saved to run on a relay goes there (its address is the relay's to reach, so a
+		// loopback host is no reason to keep it here, unlike a world that merely follows the default)
+		if o.local || (!o.relay && !routed && loopbackTarget(in, o.args)) {
 			return local()
 		}
 		relay := ""
@@ -205,6 +221,13 @@ func WrapConnect(in *gtfparser.Interp, r Relays) {
 					return gtfparser.Int(0)
 				}
 			}
+		case routed:
+			n, ok := relayNamed(r.Names(), route)
+			if !ok {
+				in.Warnf("/connect: world %s runs on relay %s, which is not paired (/connect -L opens it here)", o.args[0], route)
+				return gtfparser.Int(0)
+			}
+			relay = n
 		default:
 			def := r.Default()
 			n, ok := relayNamed(r.Names(), def)
@@ -214,10 +237,15 @@ func WrapConnect(in *gtfparser.Interp, r Relays) {
 			}
 			relay = n
 		}
-		w, err := relayWorld(in, o)
-		if err != nil {
+		var w RelayWorld
+		if routed && routeWorld != "" { // a shortcut to the relay's own world
+			w = RelayWorld{Name: o.args[0], Ref: routeWorld, TLS: strings.Contains(o.tfOpts, "x"), NoLogin: strings.Contains(o.tfOpts, "l"), Bg: strings.Contains(o.tfOpts, "b")}
+		} else if w, err = relayWorld(in, o); err != nil {
 			in.Warnf("%s", err.Error())
 			return gtfparser.Int(0)
+		}
+		if routed && w.Name == "" { // the saved world's name goes with it, so the client can tell which it is
+			w.Name = o.args[0]
 		}
 		if err := r.Open(relay, w); err != nil {
 			in.Warnf("/connect: %s: %s", relay, err.Error())

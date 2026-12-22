@@ -13,6 +13,7 @@ import (
 	"github.com/waypointmu/waypointmu/debug"
 	"github.com/waypointmu/waypointmu/front/gui"
 	"github.com/waypointmu/waypointmu/head"
+	"github.com/waypointmu/waypointmu/head/control"
 	"github.com/waypointmu/waypointmu/line"
 	"github.com/waypointmu/waypointmu/media"
 	"github.com/waypointmu/waypointmu/session"
@@ -239,9 +240,21 @@ type Server struct {
 	// Locked is the head holding a session's takeover lock (05 "Takeover"), "" for none; nil: the
 	// engine has no locks.
 	Locked func(session string) head.ID
+	// Locks serves feature lock (lock.go): the takeover lock's state machine. When set, Locked is
+	// derived from it unless given. nil: the feature is not offered.
+	Locks *control.Manager
+	// LockKind is the kind of a peer for the lock: control.ActorClient (default) or ActorAdmin.
+	LockKind func(p wire.Peer) control.Actor
+	// Account is the person behind a peer, for "force from the same account"; default DefaultAccount
+	// (one person owns a single-user relay). A multi-user relay must set it.
+	Account func(p wire.Peer) string
+	// OnLock hears every control change (the CONTROL hook of the engine's scripts, the history
+	// record, the audit row), on the goroutine that made it; it must not block.
+	OnLock func(control.Change)
 
-	mu    sync.Mutex
-	peers map[uint64]*Head
+	lockOnce sync.Once
+	mu       sync.Mutex
+	peers    map[uint64]*Head
 }
 
 // HeadID is the hub id of a peer's head: its connection id (05: "7").
@@ -274,7 +287,7 @@ func (s *Server) served() []string {
 		f = slices.DeleteFunc(slices.Clone(f), func(x string) bool { return x == FeatPkg })
 	}
 	if s.Worlds == nil || s.Worlds.Book == nil { // no world book to share
-		f = slices.DeleteFunc(slices.Clone(f), func(x string) bool { return x == FeatWorlds })
+		f = slices.DeleteFunc(slices.Clone(f), func(x string) bool { return x == FeatWorlds || x == FeatWorldIDs })
 	}
 	if s.GPlus == nil || s.GPlus.Mux == nil { // nothing passes GMCP+ on
 		f = slices.DeleteFunc(slices.Clone(f), func(x string) bool { return x == FeatGPlus })
@@ -284,6 +297,9 @@ func (s *Server) served() []string {
 	}
 	if s.Capture == nil { // the engine cannot run quiet reads for a display
 		f = slices.DeleteFunc(slices.Clone(f), func(x string) bool { return x == FeatCapture })
+	}
+	if s.Locks == nil { // no lock state machine
+		f = slices.DeleteFunc(slices.Clone(f), func(x string) bool { return x == FeatLock })
 	}
 	if s.Sessions == nil { // no session list: whose automatic sends go out is not told
 		f = slices.DeleteFunc(slices.Clone(f), func(x string) bool { return x == FeatScripts })
@@ -320,6 +336,14 @@ func (s *Server) Welcome(p wire.Peer) (Welcome, bool) {
 		name = s.Name(p)
 	}
 	info := head.Info{ID: id, Kind: head.Remote, Device: p.DeviceID(), Name: name, Role: RoleOf(p), Remote: true}
+	if s.Locks != nil && r.Has(FeatLock) {
+		s.lockWire()
+		rebound := s.Locks.Attach(s.lockHead(p))
+		if len(rebound) > 0 {
+			s.ScriptsChanged() // a controller that came back in its grace period: same focus, new head id
+		}
+		defer s.Post(func() { s.lockAnnounce(r, "") }) // the state is announced to every (re)connection
+	}
 	s.Post(func() {
 		s.mu.Lock()
 		cur := s.peers[p.ID()]
@@ -348,6 +372,9 @@ func (s *Server) Left(p wire.Peer, reason string) {
 	s.devtoolsLeft(p)
 	if r == nil {
 		return
+	}
+	if s.Locks != nil && r.Has(FeatLock) {
+		s.Locks.Detach(string(r.id))
 	}
 	s.Post(func() {
 		s.Hub().Detach(r.id, reason)
@@ -386,6 +413,9 @@ func (s *Server) HandleReq(p wire.Peer, t, reqID string, raw []byte) (handled bo
 		return true, err
 	}
 	if ok, err := s.handleGPlus(r, p, t, reqID, raw); ok {
+		return true, err
+	}
+	if ok, err := s.handleLock(r, p, t, reqID, raw); ok {
 		return true, err
 	}
 	switch t {
@@ -438,8 +468,21 @@ func (s *Server) HandleReq(p wire.Peer, t, reqID string, raw []byte) (handled bo
 			return true, bad(t)
 		}
 		r.mu.Lock()
+		prev := r.view
 		r.view = m.Session
 		r.mu.Unlock()
+		if s.Locks != nil && r.Has(FeatLock) && prev != m.Session {
+			// the relay's own terminal and admins looking at a session is a level the player is told
+			// of (reason admin_view); an ordinary client looking is not
+			if h := s.lockHead(p); h.Kind != control.ActorClient {
+				if prev != "" {
+					_ = s.Locks.SetView(prev, string(r.id), false)
+				}
+				if m.Session != "" {
+					_ = s.Locks.SetView(m.Session, string(r.id), true)
+				}
+			}
+		}
 		s.Post(func() {
 			s.Hub().SetView(r.id, m.Session)
 			s.Hub().Input(head.Input{Head: r.id, Session: m.Session, Kind: head.Focus})
@@ -451,7 +494,7 @@ func (s *Server) HandleReq(p wire.Peer, t, reqID string, raw []byte) (handled bo
 	}
 	in, ok, err := decodeWindow(r, p, t, raw)
 	if !ok {
-		in, ok, err = decodeInput(r, p, t, raw)
+		in, ok, err = s.decodeInput(r, p, t, raw)
 	}
 	if !ok {
 		return false, nil
@@ -464,7 +507,7 @@ func (s *Server) HandleReq(p wire.Peer, t, reqID string, raw []byte) (handled bo
 }
 
 // decodeInput turns an operator's input frame into hub input.
-func decodeInput(r *Head, p wire.Peer, t string, raw []byte) (head.Input, bool, error) {
+func (s *Server) decodeInput(r *Head, p wire.Peer, t string, raw []byte) (head.Input, bool, error) {
 	var feat string
 	switch t {
 	case TKey:
@@ -483,6 +526,11 @@ func decodeInput(r *Head, p wire.Peer, t string, raw []byte) (head.Input, bool, 
 		return head.Input{}, true, wire.Errf(proto.ErrForbidden, "this device is paired as a viewer: "+t+" needs operator")
 	}
 	in := head.Input{Head: r.id}
+	if sess := inputSession(t, raw); sess != "" {
+		if err := s.lockInputOK(r, sess); err != nil {
+			return in, true, err
+		}
+	}
 	switch t {
 	case TKey:
 		var m KeyMsg
@@ -516,4 +564,13 @@ func bad(t string) error { return wire.Errf(proto.ErrBadRequest, "bad "+t) }
 
 func unagreed(t string) error {
 	return wire.Errf(proto.ErrBadRequest, t+": its ext.head feature was not agreed on this connection")
+}
+
+// inputSession is the session an input frame names ("" when none).
+func inputSession(t string, raw []byte) string {
+	var m struct {
+		Session string `json:"session"`
+	}
+	_ = json.Unmarshal(raw, &m)
+	return m.Session
 }

@@ -113,7 +113,7 @@ func Migrate(dir string, sources ...string) ([]string, error) {
 		}
 		cf.Squatters, cf.LastFolder = d.squatters, d.lastFolder
 		wp := filepath.Join(dir, WorldFileName)
-		tfs, err := readWorldFile(wp)
+		tfs, fids, err := readWorldFileIDs(wp)
 		if err != nil {
 			return took, fmt.Errorf("config: %s: %w", WorldFileName, err)
 		}
@@ -132,11 +132,14 @@ func Migrate(dir string, sources ...string) ([]string, error) {
 			if !have[name] {
 				tfs = append(tfs, tfWorld(w, "", ""))
 				have[name] = true
+				if w.ID != "" {
+					fids[strings.ToLower(name)] = w.ID
+				}
 			}
 			cf.Worlds[name] = w
 		}
 		if len(d.worlds) > 0 {
-			if err := writeWorldFile(wp, tfs); err != nil {
+			if err := writeWorldFile(wp, tfs, fids); err != nil {
 				return took, err
 			}
 		}

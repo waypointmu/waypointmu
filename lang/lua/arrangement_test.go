@@ -23,6 +23,7 @@ func TestLuaArrangement(t *testing.T) {
 	g.r.SetArrangement(ArrangementHost{Path: func(w string) string { return filepath.Join(dir, w+".json") },
 		WM: func(string) *wm.WM { return m }, Front: "gui"})
 	g.r.SetGPlus(func(string) any { return map[string]any{"active": true, "layout": "bridge", "views": []any{}} })
+	g.r.SetControl(func(string) any { return map[string]any{"controller": "Relay1", "mine": false} })
 	m.Profile("gui").DockTo("pkg:x/map", "left", wm.Depth{})
 	load := func(allowed bool, body string) error {
 		var perms []string
@@ -41,6 +42,8 @@ assert(wpmu.ui.arrangement.set(a))
 assert(wpmu.ui.arrangement.get().edges.left)
 assert(wpmu.ui.arrangement.set({edges = {middle = {}}}) == nil)
 assert(wpmu.world.gplus().layout == "bridge")
+assert(wpmu.world.control().controller == "Relay1")
+assert(wpmu.world.control().mine == false)
 `); err != nil {
 		t.Fatal(err)
 	}

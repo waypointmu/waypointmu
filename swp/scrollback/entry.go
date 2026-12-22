@@ -12,12 +12,16 @@ import (
 	"github.com/waypointmu/waypointmu/swp/proto"
 )
 
-// Entry is one retained item: exactly one of Line, Gmcp or Msdp is set.
+// Entry is one retained item: exactly one of Line, Gmcp, Msdp or Control is set.
 type Entry struct {
-	Line *proto.Line
-	Gmcp *proto.GmcpMsg
-	Msdp *proto.MsdpMsg
+	Line    *proto.Line
+	Gmcp    *proto.GmcpMsg
+	Msdp    *proto.MsdpMsg
+	Control *proto.ControlRecord
 }
+
+// ControlEntry wraps a control record (a structured history entry, never line text).
+func ControlEntry(c proto.ControlRecord) Entry { return Entry{Control: &c} }
 
 // LineEntry wraps a line.
 func LineEntry(l proto.Line) Entry { return Entry{Line: &l} }
@@ -37,6 +41,8 @@ func (e Entry) Seq() uint64 {
 		return e.Gmcp.Seq
 	case e.Msdp != nil:
 		return e.Msdp.Seq
+	case e.Control != nil:
+		return e.Control.Seq
 	}
 	return 0
 }
@@ -50,6 +56,8 @@ func (e Entry) Ts() int64 {
 		return e.Gmcp.Ts
 	case e.Msdp != nil:
 		return e.Msdp.Ts
+	case e.Control != nil:
+		return e.Control.Ts
 	}
 	return 0
 }
@@ -63,6 +71,8 @@ func (e Entry) MarshalJSON() ([]byte, error) {
 		return json.Marshal(e.Gmcp)
 	case e.Msdp != nil:
 		return json.Marshal(e.Msdp)
+	case e.Control != nil:
+		return json.Marshal(e.Control)
 	}
 	return nil, fmt.Errorf("scrollback: empty entry")
 }
@@ -94,6 +104,12 @@ func (e *Entry) UnmarshalJSON(b []byte) error {
 			return err
 		}
 		*e = Entry{Msdp: &m}
+	case proto.TControl:
+		var c proto.ControlRecord
+		if err := json.Unmarshal(b, &c); err != nil {
+			return err
+		}
+		*e = Entry{Control: &c}
 	default:
 		return fmt.Errorf("scrollback: unknown entry type %q", h.T)
 	}
@@ -125,6 +141,10 @@ func (e Entry) withSeq(seq uint64) (Entry, error) {
 			m.Vars = map[string]any{}
 		}
 		return Entry{Msdp: &m}, nil
+	case e.Control != nil:
+		c := *e.Control
+		c.Seq, c.V, c.T = seq, proto.Version, proto.TControl
+		return Entry{Control: &c}, nil
 	}
 	return Entry{}, fmt.Errorf("scrollback: empty entry")
 }

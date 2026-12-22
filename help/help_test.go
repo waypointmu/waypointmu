@@ -30,7 +30,7 @@ func contentDir(t *testing.T) string {
 }
 
 // clients are the ways the content is parsed: everything, and each client's view.
-var clients = []Client{{}, {Name: ClientWpmu}, {Name: ClientGUI}}
+var clients = []Client{{}, {Name: ClientWpmu}, {Name: ClientGUI}, {Name: ClientWeb}, {Name: ClientMobile}}
 
 // content parses the help package for cl, with the client topics accepted as link targets.
 func content(t *testing.T, cl Client) *Index {
@@ -52,7 +52,9 @@ func TestSharedTopicsParseAndEveryLinkResolves(t *testing.T) {
 		if errs := ix.Validate(); len(errs) > 0 {
 			t.Fatalf("%s:\n%s", cl.Name, strings.Join(errs, "\n"))
 		}
-		checkNames(t, ix)
+		if cl.Name != "" { // the all-front-ends index may hold two topics with one name (one per front end): names resolve per client
+			checkNames(t, ix)
+		}
 	}
 }
 
@@ -61,7 +63,7 @@ func TestFrontEndContentDoesNotLeak(t *testing.T) {
 	for _, cl := range clients[1:] {
 		ix := content(t, cl)
 		for _, tp := range ix.Topics {
-			if tp.Only != "" && tp.Only != cl.FrontEnd() {
+			if !tp.ForFrontEnd(cl.FrontEnd()) {
 				t.Errorf("%s: %s is only for %s", cl.Name, tp.File, tp.Only)
 			}
 			if strings.Contains(tp.Body, "<!--") {
@@ -403,4 +405,43 @@ func TestWikiPagesRewriteLinksAndSkipHelpOnlyTopics(t *testing.T) {
 	if _, ok := pages["Hidden.md"]; ok {
 		t.Error("a wiki: no topic was published")
 	}
+}
+
+func TestTopicsForDifferentFrontEndsMayShareAName(t *testing.T) {
+	fsys := fstest.MapFS{
+		"topics/t.md": {Data: []byte("---\ntitle: Restarting\nsection: s\ntopics: /restart\nonly: tui\n---\n# Restarting\nx\n")},
+		"topics/g.md": {Data: []byte("---\ntitle: /restart\nsection: s\ntopics: /restart\nonly: gui\n---\n# /restart\nx\n")},
+	}
+	for _, c := range []struct {
+		cl   Client
+		want string
+	}{{Client{Name: ClientWpmu, Version: "0.2.0"}, "t"}, {Client{Name: ClientGUI, Version: "0.9"}, "g"}} {
+		ix, err := ParseFor(c.cl, fsys)
+		if err != nil {
+			t.Fatalf("%s: %v", c.cl.Name, err)
+		}
+		got, ok := ix.Lookup("/restart")
+		if !ok || got.File != c.want {
+			t.Errorf("%s: /restart is %v, want %s", c.cl.Name, got, c.want)
+		}
+	}
+	if _, err := Parse(fsys); err != nil {
+		t.Errorf("the all-front-ends index rejects it: %v", err)
+	}
+	// two topics for the SAME front end with one name are still an error
+	same := fstest.MapFS{
+		"topics/a.md": {Data: []byte("---\ntitle: A\nsection: s\ntopics: shared\nonly: tui\n---\n# A\nx\n")},
+		"topics/b.md": {Data: []byte("---\ntitle: B\nsection: s\ntopics: shared\nonly: tui\n---\n# B\nx\n")},
+	}
+	if _, err := Parse(same); err == nil {
+		t.Error("two tui topics with one name accepted")
+	}
+}
+
+// TestWebMigrationList logs the topics the web client loses now that it no longer borrows the desktop's pages (see TopicsThatWebLosesFromGui).
+func TestWebMigrationList(t *testing.T) {
+	ix := content(t, Client{})
+	onlyGui, blocks := TopicsThatWebLosesFromGui(ix)
+	t.Logf("only: gui topics (%d): %s", len(onlyGui), strings.Join(onlyGui, " "))
+	t.Logf("topics with a <!-- gui --> block and no web block (%d): %s", len(blocks), strings.Join(blocks, " "))
 }

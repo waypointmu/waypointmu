@@ -56,8 +56,17 @@ type ClientOptions struct {
 	// of another kind BEFORE the public key is sent (see KindMismatchError). It also
 	// picks the default endpoint path (/swp or /tfsp).
 	// Ext announces protocol extensions in hello, e.g. {"gtf": {"v":1,"features":[...]}} (docs/SWP-GTF.md).
-	Ext              map[string]any
-	Offer            []string // the simple form: hello.offer
+	Ext   map[string]any
+	Offer []string // the simple form: hello.offer
+	// NoIDs keeps the client from offering feature "ids" (FeatureIDs) in hello.offer; by default it
+	// offers it, which an older holder ignores.
+	NoIDs bool
+	// NoNotices keeps the client from offering feature "notices" (FeatureNotices), the control
+	// records and activity notices; by default it offers it, which an older holder ignores.
+	NoNotices bool
+	// Zlink offers feature "zlink" (zlink.go), the compression of large frames on this link; off by
+	// default, and a holder that does not announce it sees and sends nothing different.
+	Zlink            bool
 	ExpectKind       string
 	EventBuffer      int // default 256; the reader blocks (TCP backpressure) when full
 	HandshakeTimeout time.Duration
@@ -74,11 +83,12 @@ type SSHLogin struct {
 // Event is one of SessionState, Line, Gmcp, Backlog, Attached, Removed, Error, Closed.
 type Event interface{ isEvent() }
 
-// Entry is one replayed item: exactly one of Line, Gmcp or Msdp is set.
+// Entry is one replayed item: exactly one of Line, Gmcp, Msdp or Control is set.
 type Entry struct {
-	Line *proto.Line
-	Gmcp *proto.GmcpMsg
-	Msdp *proto.MsdpMsg
+	Line    *proto.Line
+	Gmcp    *proto.GmcpMsg
+	Msdp    *proto.MsdpMsg
+	Control *proto.ControlRecord
 }
 
 // Seq returns the entry's sequence number.
@@ -91,6 +101,9 @@ func (e Entry) Seq() uint64 {
 	}
 	if e.Msdp != nil {
 		return e.Msdp.Seq
+	}
+	if e.Control != nil {
+		return e.Control.Seq
 	}
 	return 0
 }
@@ -105,6 +118,10 @@ type (
 	Gmcp struct{ proto.GmcpMsg }
 	// Msdp is a live MSDP entry (tf-squatterd).
 	Msdp struct{ proto.MsdpMsg }
+	// Control is a live control record entry (feature notices): who took control, when, why.
+	Control struct{ proto.ControlRecord }
+	// Notice is a pushed activity notice outside the stream (feature notices).
+	Notice struct{ proto.ControlRecord }
 	// Backlog is one replay frame; entries are ascending, de-duplicated and
 	// all newer than anything delivered before for the session.
 	Backlog struct {
@@ -125,18 +142,52 @@ type (
 	Error struct {
 		ReqID, Code, Message string
 	}
+	// Lost is the relay's "the game connection was lost" frame ({"type":"lost","id":...}, or "t"):
+	// the relay stopped with the game open and kept text. Frame is the whole frame as sent.
+	Lost struct {
+		Session string
+		Frame   json.RawMessage
+	}
 	// Closed is the final event; Err is nil after a local Close.
 	Closed struct{ Err error }
 )
+
+// CloseLost is the close code of an attach to a game the relay lost (wpmu relay StatusLost).
+const CloseLost = websocket.StatusCode(4410)
+
+// IsLostClose reports whether err is the peer's close 4410.
+func IsLostClose(err error) bool { return err != nil && websocket.CloseStatus(err) == CloseLost }
+
+// parseLost recognises the relay's lost frame, which names its kind "type" (the web head's
+// spelling) or "t" (this protocol's); ok is false for any other frame.
+func parseLost(data []byte) (Lost, bool) {
+	var f struct {
+		T    string `json:"t"`
+		Type string `json:"type"`
+		ID   string `json:"id"`
+		Sess string `json:"session"`
+	}
+	if json.Unmarshal(data, &f) != nil || (f.T != "lost" && f.Type != "lost") {
+		return Lost{}, false
+	}
+	id := f.ID
+	if id == "" {
+		id = f.Sess
+	}
+	return Lost{Session: id, Frame: append(json.RawMessage(nil), data...)}, true
+}
 
 func (SessionState) isEvent() {}
 func (Line) isEvent()         {}
 func (Gmcp) isEvent()         {}
 func (Msdp) isEvent()         {}
+func (Control) isEvent()      {}
+func (Notice) isEvent()       {}
 func (Backlog) isEvent()      {}
 func (Attached) isEvent()     {}
 func (Removed) isEvent()      {}
 func (Error) isEvent()        {}
+func (Lost) isEvent()         {}
 func (Closed) isEvent()       {}
 
 // Client is one authenticated SWP connection. It never reconnects: when it
@@ -148,6 +199,7 @@ type Client struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 
+	zlink    bool // feature "zlink" agreed: large frames travel compressed (zlink.go)
 	deviceID string
 	server   string
 	kind     string // "squatterd" or "tf-squatterd"
@@ -159,6 +211,7 @@ type Client struct {
 	features []string
 	wext     map[string]json.RawMessage
 	negot    []string
+	holderID string
 	serverFP atomic.Value // string
 
 	reqSeq atomic.Uint64
@@ -278,6 +331,15 @@ func Dial(ctx context.Context, rawURL string, opts ClientOptions) (*Client, erro
 		}
 	}
 	hello.Offer = opts.Offer
+	if !opts.NoIDs && !slices.Contains(hello.Offer, FeatureIDs) {
+		hello.Offer = append(slices.Clone(hello.Offer), FeatureIDs)
+	}
+	if !opts.NoNotices && !slices.Contains(hello.Offer, FeatureNotices) {
+		hello.Offer = append(slices.Clone(hello.Offer), FeatureNotices)
+	}
+	if opts.Zlink && !slices.Contains(hello.Offer, FeatureZlink) {
+		hello.Offer = append(slices.Clone(hello.Offer), FeatureZlink)
+	}
 	b, _ := json.Marshal(hello)
 	if err := ws.Write(dctx, websocket.MessageText, b); err != nil {
 		return nil, fmt.Errorf("wire: sending hello: %w", err)
@@ -309,6 +371,7 @@ func Dial(ctx context.Context, rawURL string, opts ClientOptions) (*Client, erro
 		_ = json.Unmarshal(raw, &we)
 		c.wext = we.Ext
 		c.negot = w.Negotiated
+		c.holderID = w.HolderID
 		if w.Kind != "" {
 			c.kind = w.Kind
 		}
@@ -316,6 +379,7 @@ func Dial(ctx context.Context, rawURL string, opts ClientOptions) (*Client, erro
 		return nil, fmt.Errorf("wire: unexpected %q instead of welcome", env.T)
 	}
 	ws.SetReadLimit(MaxFrameBytes * 4)
+	c.zlink = slices.Contains(c.features, FeatureZlink) && slices.Contains(c.negot, FeatureZlink)
 	c.ws = ws
 	c.ctx, c.cancel = context.WithCancel(context.Background())
 	ok = true
@@ -426,6 +490,14 @@ func (c *Client) readLoop() {
 			}
 			return
 		}
+		if typ == websocket.MessageBinary && c.zlink {
+			z, zerr := zlinkDecode(data, MaxFrameBytes*4)
+			if zerr != nil {
+				err = zerr
+				return
+			}
+			typ, data = websocket.MessageText, z
+		}
 		if typ != websocket.MessageText {
 			continue
 		}
@@ -450,6 +522,10 @@ func (c *Client) resolve(reqID string, v any) bool {
 }
 
 func (c *Client) handle(data []byte) {
+	if l, ok := parseLost(data); ok {
+		c.emit(l)
+		return
+	}
 	env, err := proto.ParseEnvelope(data)
 	if err != nil {
 		return
@@ -527,6 +603,21 @@ func (c *Client) handle(data []byte) {
 		if json.Unmarshal(data, &m) == nil && c.accept(m.Session, m.Seq) {
 			c.emit(Msdp{m})
 		}
+	case proto.TControl:
+		var r proto.ControlRecord
+		if json.Unmarshal(data, &r) == nil && c.accept(r.Session, r.Seq) {
+			c.emit(Control{r})
+		}
+	case TNotice:
+		var r proto.ControlRecord
+		if json.Unmarshal(data, &r) == nil {
+			c.emit(Notice{r})
+		}
+	case TNotices:
+		var m NoticesMsg
+		if json.Unmarshal(data, &m) == nil {
+			c.resolve(m.ReqID, m)
+		}
 	default:
 		c.handleExt(env, data)
 	}
@@ -570,6 +661,12 @@ func (c *Client) decodeEntry(session string, raw json.RawMessage) (Entry, bool) 
 			return Entry{}, false
 		}
 		return Entry{Msdp: &m}, true
+	case proto.TControl:
+		var r proto.ControlRecord
+		if json.Unmarshal(raw, &r) != nil || !c.accept(session, r.Seq) {
+			return Entry{}, false
+		}
+		return Entry{Control: &r}, true
 	}
 	return Entry{}, false
 }
@@ -594,7 +691,13 @@ func (c *Client) write(ctx context.Context, v any) error {
 	if err != nil {
 		return err
 	}
-	if err := c.ws.Write(ctx, websocket.MessageText, b); err != nil {
+	typ := websocket.MessageText
+	if c.zlink {
+		if z := zlinkEncode(b); z != nil {
+			typ, b = websocket.MessageBinary, z
+		}
+	}
+	if err := c.ws.Write(ctx, typ, b); err != nil {
 		return fmt.Errorf("wire: write: %w", err)
 	}
 	return nil
@@ -630,6 +733,11 @@ func (c *Client) request(ctx context.Context, msg func(id string) any) (any, err
 
 // Connect asks the daemon to open a new session to world.
 func (c *Client) Connect(ctx context.Context, w proto.World) (proto.SessionInfo, error) {
+	if !c.HasIDs() {
+		// an older holder does not know them (and would read refId-only as a world without an address):
+		// connect by name and address, which every holder understands
+		w.RefID, w.Fresh = "", false
+	}
 	v, err := c.request(ctx, func(id string) any {
 		return struct {
 			V int    `json:"v"`

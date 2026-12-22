@@ -29,6 +29,12 @@ import (
 // FeatWorlds is the feature.
 const FeatWorlds = "worlds"
 
+// FeatWorldIDs is the feature that adds the holder's record ids to worlds: RelayWorld.ID in the
+// list and in changes, WorldsChange.ID, and the optional id of worlds.rename and worlds.delete
+// (the name stays for relays and displays without it). It is only served along with FeatWorlds;
+// nothing of it is sent to a head that did not agree it, and its ids in a request are ignored.
+const FeatWorldIDs = "worldids"
+
 // WorldEdit is one edit a display asked for, as the engine's WorldBook applies it.
 type WorldEdit struct {
 	Op string // wire.WorldsOpPut, WorldsOpRename, WorldsOpDelete
@@ -40,6 +46,9 @@ type WorldEdit struct {
 
 	// rename and delete: the world; rename: its new name
 	Name, NewName string
+	// ID addresses the world by its record id (set only when the display agreed FeatWorldIDs);
+	// when set it wins over Name, which is then the record's current name or "".
+	ID string
 
 	// BaseRev is the world's revision the edit is based on (put: 0 for a new world).
 	BaseRev uint64
@@ -196,20 +205,38 @@ func (s *Server) handleWorlds(r *Head, p wire.Peer, t, reqID string, raw []byte)
 		if m.World.MFile != "" {
 			return true, wire.Errf(proto.ErrBadRequest, "a display cannot set a macro file")
 		}
-		m.World.PassSet, m.World.Rev, m.World.Temp, m.World.Session = false, 0, false, ""
+		m.World.PassSet, m.World.Rev, m.World.Temp, m.World.Session, m.World.ID = false, 0, false, "", ""
 		e.Op, e.World, e.Name, e.Password, e.ClearPassword, e.BaseRev, e.Save =
 			wire.WorldsOpPut, m.World, m.World.Name, m.Password, m.ClearPassword, m.BaseRev, m.Save
 	case wire.TWorldsRename:
 		var m wire.WorldsRenameReq
-		if json.Unmarshal(raw, &m) != nil || m.Name == "" || m.NewName == "" || len(m.Name) > 128 || len(m.NewName) > 128 {
+		if json.Unmarshal(raw, &m) != nil || m.NewName == "" || len(m.Name) > 128 || len(m.NewName) > 128 {
 			return true, bad(t)
 		}
+		if !r.Has(FeatWorldIDs) {
+			m.ID = ""
+		} else if len(m.ID) > 128 {
+			return true, bad(t)
+		}
+		if m.Name == "" && m.ID == "" {
+			return true, bad(t)
+		}
+		e.ID = m.ID
 		e.Op, e.Name, e.NewName, e.BaseRev, e.Save = wire.WorldsOpRename, m.Name, m.NewName, m.BaseRev, m.Save
 	case wire.TWorldsDelete:
 		var m wire.WorldsDeleteReq
-		if json.Unmarshal(raw, &m) != nil || m.Name == "" || len(m.Name) > 128 {
+		if json.Unmarshal(raw, &m) != nil || len(m.Name) > 128 {
 			return true, bad(t)
 		}
+		if !r.Has(FeatWorldIDs) {
+			m.ID = ""
+		} else if len(m.ID) > 128 {
+			return true, bad(t)
+		}
+		if m.Name == "" && m.ID == "" {
+			return true, bad(t)
+		}
+		e.ID = m.ID
 		e.Op, e.Name, e.BaseRev, e.Save = wire.WorldsOpDelete, m.Name, m.BaseRev, m.Save
 	}
 	s.Post(func() {
@@ -229,13 +256,49 @@ func (r *Head) worldsFrame(p any) (frame any, ok bool) {
 	switch p := p.(type) {
 	case WorldsChanged:
 		if r.Has(FeatWorlds) {
-			return wire.WorldsChangedMsg{V: proto.Version, T: wire.TWorldsChanged, WorldsChange: p.WorldsChange}, true
+			return wire.WorldsChangedMsg{V: proto.Version, T: wire.TWorldsChanged, WorldsChange: stripChange(p.WorldsChange, r.Has(FeatWorldIDs))}, true
 		}
 		return nil, true
 	case worldsAnswer:
-		return wire.WorldsResMsg{V: proto.Version, T: wire.TWorldsRes, ReqID: p.reqID, WorldsRes: p.res}, true
+		return wire.WorldsResMsg{V: proto.Version, T: wire.TWorldsRes, ReqID: p.reqID, WorldsRes: stripRes(p.res, r.Has(FeatWorldIDs))}, true
 	}
 	return nil, false
+}
+
+// stripWorld removes the record id from a world for a display that did not agree FeatWorldIDs.
+func stripWorld(w *wire.RelayWorld) *wire.RelayWorld {
+	if w == nil || w.ID == "" {
+		return w
+	}
+	c := *w
+	c.ID = ""
+	return &c
+}
+
+func stripChange(c wire.WorldsChange, ids bool) wire.WorldsChange {
+	if !ids {
+		c.ID, c.World = "", stripWorld(c.World)
+	}
+	return c
+}
+
+func stripRes(r wire.WorldsRes, ids bool) wire.WorldsRes {
+	if ids {
+		return r
+	}
+	if r.Change != nil {
+		c := stripChange(*r.Change, false)
+		r.Change = &c
+	}
+	if r.List != nil {
+		l := *r.List
+		l.Worlds = make([]wire.RelayWorld, len(l.Worlds))
+		for i, w := range r.List.Worlds {
+			l.Worlds[i] = *stripWorld(&w)
+		}
+		r.List = &l
+	}
+	return r
 }
 
 // ---- the head side ----
@@ -255,16 +318,23 @@ func (l *Link) Worlds(ctx context.Context) (wire.WorldsList, error) {
 // PutWorld asks the relay to add (BaseRev 0) or change a world. It needs the admin link role
 // (proto.ErrForbidden otherwise); a stale BaseRev is refused with *WorldConflict.
 func (l *Link) PutWorld(ctx context.Context, req wire.WorldsPutReq) (wire.WorldsRes, error) {
+	req.World.ID = "" // a put is addressed by name; the relay mints the id
 	return l.worldsReq(ctx, wire.TWorldsPut, fields(req))
 }
 
 // RenameWorld asks the relay to rename a world (live: a connected world keeps its connection).
 func (l *Link) RenameWorld(ctx context.Context, req wire.WorldsRenameReq) (wire.WorldsRes, error) {
+	if !l.Has(FeatWorldIDs) {
+		req.ID = "" // an older relay knows names only
+	}
 	return l.worldsReq(ctx, wire.TWorldsRename, fields(req))
 }
 
 // DeleteWorld asks the relay to delete a world (a connected one is refused, proto.ErrBusy).
 func (l *Link) DeleteWorld(ctx context.Context, req wire.WorldsDeleteReq) (wire.WorldsRes, error) {
+	if !l.Has(FeatWorldIDs) {
+		req.ID = ""
+	}
 	return l.worldsReq(ctx, wire.TWorldsDelete, fields(req))
 }
 

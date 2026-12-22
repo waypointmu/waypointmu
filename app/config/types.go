@@ -220,6 +220,10 @@ type Settings struct {
 	// AutoReconnectSquatters brings a lost link to a squatter back by itself (laptop sleep, network drop).
 	AutoReconnectSquatters bool `json:"autoReconnectSquatters"`
 
+	// RelayCompression offers wire feature "zlink" to the relays this client attaches to: frames of
+	// 256 bytes or more travel DEFLATE-compressed when the relay agrees (swp/wire/zlink.go). Off by
+	// default; a relay that does not announce it is unaffected.
+	RelayCompression bool `json:"relayCompression"`
 	// ShowGagged shows lines TinyFugue gagged (tf-squatterd sessions) instead of hiding them.
 	ShowGagged bool `json:"showGagged"`
 	// LocalEcho shows what you type in the output (off by default). A world can override it (World.LocalEcho); TinyFugue's %kecho (/kecho,

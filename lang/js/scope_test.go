@@ -28,7 +28,7 @@ var clientLevelNaming = map[string]bool{
 	// wpmu.worlds (ui:worlds, api_worlds.go; refused to everyone else in worlds_test.go) and the
 	// named form of wpmu.world.gplus (a world's package may name only its own)
 	"worlds.list": true, "worlds.get": true, "worlds.getField": true, "worlds.setField": true,
-	"worlds.fields.register": true, "worlds.fields.unregister": true, "world.gplus": true,
+	"worlds.fields.register": true, "worlds.fields.unregister": true, "world.gplus": true, "world.control": true,
 }
 
 func TestJSWorldPackageConfined(t *testing.T) {

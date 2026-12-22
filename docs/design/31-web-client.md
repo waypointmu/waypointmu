@@ -1,5 +1,12 @@
 # The WaypointMU web client
 
+> **Superseded by 35-38 (proposed), 2026-12-21, in part (36, 37). Awaiting owner decision 8 (DECISIONS-OPEN.md); until it
+> is accepted the text below stays in force.** Affected: "keep the relay a stateless pipe" (Goal) and
+> "content-free logging" (Security), which a disk spill of game text and a data-layer history copy would change
+> (only the sealed form fits them unless the owner reverses them); and "Drop: attach/relay/SWP in the web client"
+> (Decisions), which a versioned browser protocol with control records changes. Control frames are sent only after
+> the relay announces support (36, section 4).
+
 Status: approved 2026-12-13; implementation begins. This solidifies 15-web.md (the engine in a
 browser) into the product: the real client at `play.waypointmu.net`, dialing MUDs through a wpmu
 relay mode, with GMCP+, packages, the object editor, and a web admin console for the relay.

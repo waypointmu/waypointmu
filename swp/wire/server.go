@@ -14,6 +14,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -39,12 +40,21 @@ type ServerConfig struct {
 	ExtraFeatures []string
 	// Instance, if set, is announced in welcome.
 	Instance string
+	// HolderID, if set, is this holder's stable opaque id. It turns on feature "ids": announced in
+	// welcome.features, and to a client that offered "ids" in hello.offer it sends welcome.holderId
+	// and SessionInfo.WorldID/Temp and honours world.refId/fresh; to any other client none of
+	// that is sent or honoured. A holder that has record ids but no stable id of its own adds
+	// FeatureIDs to ExtraFeatures instead.
+	HolderID string
 	// UpdateAvailable, if set, is called for each welcome; a non-empty result is announced as
 	// welcome.updateAvailable (the newest released version when it is newer than the running one).
 	UpdateAvailable func() string
 	// TLSBinding is the server's TLS certificate fingerprint (tlsutil format; nil without TLS). An
 	// ssh-key login signs it together with the challenge, so a signature cannot be used on another server.
 	TLSBinding []byte
+	// Zlink announces feature "zlink" (zlink.go): a client that offers it gets compressed frames
+	// above a size threshold. Off by default; a server without it is byte-identical on the wire.
+	Zlink bool
 
 	MaxClients   int           // authenticated clients (default 32)
 	QueueLimit   int           // queued outbound frames before a client is dropped (default 1000)
@@ -161,6 +171,9 @@ type client struct {
 	devID, devName, role, user string
 	ext                        map[string]json.RawMessage
 	offer                      []string
+	ids                        bool // feature "ids" agreed (offered by the client, announced by the server)
+	notices                    bool // feature "notices" agreed (notices.go)
+	zlink                      bool // feature "zlink" agreed (zlink.go)
 
 	mu       sync.Mutex
 	caps     proto.Caps
@@ -205,7 +218,44 @@ func (c *client) Ext(name string) json.RawMessage { return c.ext[name] }
 // Offer returns the names the client offered in hello.offer.
 func (c *client) Offer() []string { return c.offer }
 
+// IDs reports whether the client offered feature "ids" in hello.offer (the server also announces it).
+func (c *client) IDs() bool { return c.ids }
+
+// AgreedIDs reports whether p and its server agreed feature "ids": a Backend asks it before it
+// fills SessionInfo.WorldID/Temp in a frame it builds itself, or honours World.RefID/Fresh.
+func AgreedIDs(p Peer) bool {
+	c, ok := p.(interface{ IDs() bool })
+	return ok && c.IDs()
+}
+
+// stripIDs removes the record-id fields from a session frame for a client that did not agree "ids".
+func stripIDs(msg any) any {
+	clean := func(in proto.SessionInfo) proto.SessionInfo { in.WorldID, in.Temp = "", false; return in }
+	switch m := msg.(type) {
+	case SessionMsg:
+		m.Session = clean(m.Session)
+		return m
+	case SessionListMsg:
+		l := make([]proto.SessionInfo, len(m.Sessions))
+		for i, in := range m.Sessions {
+			l[i] = clean(in)
+		}
+		m.Sessions = l
+		return m
+	}
+	return msg
+}
+
 func (c *client) Send(msg any) bool {
+	if !c.ids {
+		msg = stripIDs(msg)
+	}
+	if !c.notices { // an old peer sees exactly the stream it saw before
+		var ok bool
+		if msg, ok = stripControl(msg); !ok {
+			return true
+		}
+	}
 	b, err := json.Marshal(msg)
 	if err != nil {
 		c.s.log.Error("wire: marshal", "err", err)
@@ -401,6 +451,9 @@ func (s *Server) serveWS(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(hello.Offer) > 0 && len(hello.Offer) <= 64 {
 		c.offer = hello.Offer
+		c.ids = s.idsOn() && slices.Contains(hello.Offer, FeatureIDs)
+		c.notices = s.noticesOn() && slices.Contains(hello.Offer, FeatureNotices)
+		c.zlink = s.zlinkOn() && slices.Contains(hello.Offer, FeatureZlink)
 	}
 	s.mu.Lock()
 	// A client whose handshake finishes while the server is handing its clients over (Quiesce, for a
@@ -434,7 +487,20 @@ func (s *Server) serveWS(w http.ResponseWriter, r *http.Request) {
 	if ew, ok := s.cfg.Backend.(ExtWelcomer); ok {
 		wext, wneg = ew.WelcomeExt(c)
 	}
-	if err := s.writeDirect(ctx, ws, Welcome{V: proto.Version, T: TWelcome, Server: s.cfg.ServerName, DeviceID: dev.DeviceID, Role: c.role, User: userName, Sessions: infos, Features: s.features(), Kind: s.cfg.Kind, Instance: s.cfg.Instance, UpdateAvailable: upd, Reload: s.reloadInfo(), Ext: wext, Negotiated: wneg}); err != nil {
+	holderID := ""
+	if c.notices {
+		wneg = append(wneg, FeatureNotices)
+	}
+	if c.zlink {
+		wneg = append(wneg, FeatureZlink)
+	}
+	if c.ids {
+		holderID = s.cfg.HolderID
+		wneg = append(wneg, FeatureIDs)
+	} else {
+		infos = stripIDs(SessionListMsg{Sessions: infos}).(SessionListMsg).Sessions
+	}
+	if err := s.writeDirect(ctx, ws, Welcome{V: proto.Version, T: TWelcome, Server: s.cfg.ServerName, DeviceID: dev.DeviceID, Role: c.role, User: userName, Sessions: infos, Features: s.features(), Kind: s.cfg.Kind, Instance: s.cfg.Instance, UpdateAvailable: upd, Reload: s.reloadInfo(), Ext: wext, Negotiated: wneg, HolderID: holderID}); err != nil {
 		c.Close("welcome write failed")
 		return
 	}
@@ -456,7 +522,13 @@ func (c *client) writeLoop() {
 	write := func(b []byte) bool {
 		ctx, cancel := context.WithTimeout(c.ctx, s.cfg.WriteTimeout)
 		defer cancel()
-		if err := c.ws.Write(ctx, websocket.MessageText, b); err != nil {
+		typ := websocket.MessageText
+		if c.zlink {
+			if z := zlinkEncode(b); z != nil {
+				typ, b = websocket.MessageBinary, z
+			}
+		}
+		if err := c.ws.Write(ctx, typ, b); err != nil {
 			if c.ctx.Err() == nil {
 				c.Close("write failed or timed out")
 			}
@@ -550,6 +622,14 @@ func (c *client) readLoop() {
 			return
 		}
 		c.touch()
+		if typ == websocket.MessageBinary && c.zlink {
+			z, zerr := zlinkDecode(data, MaxFrameBytes)
+			if zerr != nil {
+				c.Close("bad compressed frame")
+				return
+			}
+			typ, data = websocket.MessageText, z
+		}
 		if typ != websocket.MessageText {
 			c.Close("binary frames not allowed")
 			return
@@ -565,7 +645,7 @@ func (c *client) readLoop() {
 			continue
 		}
 		if !known {
-			if !s.handleAccount(c, cf, data) && !s.handleReload(c, cf, data) {
+			if !s.handleAccount(c, cf, data) && !s.handleReload(c, cf, data) && !s.handleNotices(c, cf, data) {
 				s.dispatchExt(c, cf, data)
 			}
 			continue
@@ -595,6 +675,13 @@ func (s *Server) dispatch(c *client, cf ClientFrame) {
 	var err error
 	switch m := cf.Msg.(type) {
 	case ConnectReq:
+		if !c.ids { // a client that did not agree "ids" has no record ids to honour
+			m.World.RefID, m.World.Fresh = "", false
+			if m.World.Ref == "" && (m.World.Host == "" || m.World.Port < 1) {
+				s.replyErr(c, cf.ID, proto.ErrBadRequest, "world.refId needs feature ids; send host and port")
+				return
+			}
+		}
 		var info proto.SessionInfo
 		if info, err = b.Connect(c.ctx, c, m); err == nil {
 			c.Send(SessionMsg{V: proto.Version, T: TSessionCreated, ReqID: cf.ID, Session: info})
@@ -698,9 +785,27 @@ func (s *Server) features() []string {
 	if _, ok := s.cfg.Backend.(ReloadBackend); ok {
 		f = append(f, FeatureReload)
 	}
+	if _, ok := s.cfg.Backend.(NoticeBackend); ok {
+		f = append(f, FeatureNotices)
+	}
 	f = append(f, s.cfg.ExtraFeatures...)
+	if s.cfg.Zlink && !slices.Contains(f, FeatureZlink) {
+		f = append(f, FeatureZlink)
+	}
+	if s.cfg.HolderID != "" && !slices.Contains(f, FeatureIDs) {
+		f = append(f, FeatureIDs)
+	}
 	return f
 }
+
+// zlinkOn reports whether feature "zlink" is announced by this server.
+func (s *Server) zlinkOn() bool { return slices.Contains(s.features(), FeatureZlink) }
+
+// Zlink reports whether the client agreed feature "zlink" (its frames may be compressed).
+func (c *client) Zlink() bool { return c.zlink }
+
+// idsOn reports whether feature "ids" is announced by this server.
+func (s *Server) idsOn() bool { return slices.Contains(s.features(), FeatureIDs) }
 
 // reloadInfo is the welcome's reload status, if the backend can reload.
 func (s *Server) reloadInfo() *proto.ReloadStatus {

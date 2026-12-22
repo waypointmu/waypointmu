@@ -85,10 +85,7 @@ func (s *Server) scriptsNow() {
 	}
 	for _, sess := range s.Sessions() {
 		by := s.scriptsFocus(hub, heads, sess)
-		lock := head.ID("")
-		if s.Locked != nil {
-			lock = s.Locked(sess)
-		}
+		lock := s.lockedHead(sess)
 		for _, r := range targets {
 			f := ScriptFocus{Session: sess, Auto: by != "" && by == r.id, Lock: lock != "" && lock == r.id, By: name[by]}
 			r.mu.Lock()
@@ -110,10 +107,8 @@ func (s *Server) scriptsNow() {
 // the first head viewing it, else the first local head), else the first head that may type
 // (operator or better), so one display alone with a session it is not looking at still runs it.
 func (s *Server) scriptsFocus(hub *head.Hub, heads []head.Info, session string) head.ID {
-	if s.Locked != nil {
-		if id := s.Locked(session); id != "" {
-			return id
-		}
+	if id := s.lockedHead(session); id != "" {
+		return id
 	}
 	if s.Primary != nil {
 		if id := s.Primary(session); id != "" {
@@ -157,4 +152,16 @@ func (l *Link) ScriptFocus(session string) ScriptFocus {
 		return f
 	}
 	return ScriptFocus{Session: session, Auto: true}
+}
+
+// lockedHead is the head holding a session's takeover lock: Server.Locked if given, else the lock
+// manager's controller ("" for none).
+func (s *Server) lockedHead(session string) head.ID {
+	if s.Locked != nil {
+		return s.Locked(session)
+	}
+	if s.Locks != nil {
+		return s.Locks.Locked(session)
+	}
+	return ""
 }

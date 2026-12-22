@@ -51,6 +51,7 @@ const (
 	KeySession = "session" // proto.SessionInfo: a session's state
 	KeyRemoved = "removed" // Removed: a session was dismissed
 	KeyGap     = "gap"     // Gap: replay could not cover what the head missed
+	KeyLost    = "lost"    // Lost: the relay lost this session's game when it stopped (its kept text follows)
 	// KeyReplay marks an Entry that came from an attach's or a resync's backlog rather than live
 	// (the game sent it while this head was not getting it); other entries carry no key.
 	KeyReplay = "replay"
@@ -80,6 +81,9 @@ type LinkConfig struct {
 	OnState func(Info)
 	// MaxBacklog is the entries asked for per attach (default 5000).
 	MaxBacklog int
+	// Zlink offers wire feature "zlink" (compression of large frames on this link); the engine
+	// decides. Off by default: nothing differs on the wire.
+	Zlink bool
 	// AutoReconnect makes a lost link connect again by itself, with backoff (1 s doubling to 30 s).
 	// Off, the link stays unreachable until Resume or Connect.
 	AutoReconnect bool
@@ -92,21 +96,31 @@ type LinkConfig struct {
 
 // Info is a link as people see it.
 type Info struct {
-	State       string              `json:"state"`
-	Problem     string              `json:"problem,omitempty"`
-	Message     string              `json:"message,omitempty"`
-	Fingerprint string              `json:"fingerprint,omitempty"` // the engine's, seen on the last connect
-	Server      string              `json:"server,omitempty"`
-	DeviceID    string              `json:"deviceId,omitempty"`
-	Role        string              `json:"role,omitempty"`
-	HeadID      string              `json:"headId,omitempty"`
-	Features    []string            `json:"features,omitempty"` // agreed ext.head features ([] for a plain SWP engine)
-	Sessions    []proto.SessionInfo `json:"sessions"`
-	Suspended   bool                `json:"suspended,omitempty"`
+	State       string `json:"state"`
+	Problem     string `json:"problem,omitempty"`
+	Message     string `json:"message,omitempty"`
+	Fingerprint string `json:"fingerprint,omitempty"` // the engine's, seen on the last connect
+	Server      string `json:"server,omitempty"`
+	DeviceID    string `json:"deviceId,omitempty"`
+	Role        string `json:"role,omitempty"`
+	HeadID      string `json:"headId,omitempty"`
+	// HolderID is the engine's announced stable id (wire feature "ids"; "" when it announced none),
+	// so a desktop can relink a relay by it; the Fingerprint stays the fallback.
+	HolderID  string              `json:"holderId,omitempty"`
+	Features  []string            `json:"features,omitempty"` // agreed ext.head features ([] for a plain SWP engine)
+	Sessions  []proto.SessionInfo `json:"sessions"`
+	Suspended bool                `json:"suspended,omitempty"`
 }
 
 // Removed is the payload for a dismissed session.
 type Removed struct{ Session string }
+
+// Lost is the payload of KeyLost: the relay sent its `lost` frame for Session, or closed the link
+// with 4410 (Frame is nil then). Frame is the frame's JSON as the relay sent it.
+type Lost struct {
+	Session string
+	Frame   json.RawMessage
+}
 
 // Gap is the payload when the ring no longer held what a head missed.
 type Gap struct {
@@ -120,6 +134,7 @@ type Link struct {
 	cfg LinkConfig
 
 	mu        sync.Mutex
+	lostSeen  map[string]bool // sessions whose `lost` frame arrived (their 4410 close adds nothing)
 	c         *wire.Client
 	info      Info
 	last      map[string]uint64 // newest seq delivered per session (the next attach's since)
@@ -130,6 +145,7 @@ type Link struct {
 	closed    bool
 	agreed    []string
 	focus     map[string]ScriptFocus // head.scripts per session (scripts.go)
+	lk        linkLock               // the control lock as the engine told it (lock.go)
 	joins     map[string]mux.Caps    // sessions whose GMCP+ this display presents (gplus.go)
 	sent      map[string]bool        // joins sent on this connection
 	retry     *time.Timer
@@ -162,6 +178,13 @@ func NewLink(cfg LinkConfig) *Link {
 		info: Info{State: StateIdle, Fingerprint: cfg.Fingerprint}, inq: make(chan func(*wire.Client), 256), stop: make(chan struct{})}
 	go l.writer()
 	return l
+}
+
+// Compressed reports whether the connection agreed wire feature "zlink" (large frames compressed).
+func (l *Link) Compressed() bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.c != nil && l.c.HasZlink()
 }
 
 // Info returns the link's state.
@@ -234,7 +257,7 @@ func (l *Link) Connect(ctx context.Context) error {
 
 	c, err := wire.Dial(ctx, withPath(cfg.URL), wire.ClientOptions{Key: cfg.Key, PairCode: cfg.PairCode, DeviceName: cfg.DeviceName,
 		ClientName: cfg.ClientName, PinnedFingerprint: cfg.Fingerprint, InsecureLoopback: cfg.InsecureLoopback,
-		Ext: Hello(cfg.Features...), Caps: proto.DefaultCaps()})
+		Ext: Hello(cfg.Features...), Caps: proto.DefaultCaps(), Zlink: cfg.Zlink})
 	if err != nil {
 		problem, msg := classify(err)
 		l.mu.Lock()
@@ -261,6 +284,7 @@ func (l *Link) Connect(ctx context.Context) error {
 	l.agreed = slices.Clone(w.Features)
 	clear(l.focus) // a new connection tells it again
 	l.info.Fingerprint, l.info.Server, l.info.DeviceID, l.info.HeadID, l.info.Role = l.cfg.Fingerprint, c.ServerName(), c.DeviceID(), w.ID, c.Role()
+	l.info.HolderID = c.HolderID()
 	l.info.Features = l.agreed
 	if l.info.Features == nil {
 		l.info.Features = []string{}
@@ -462,6 +486,10 @@ func (l *Link) pump(c *wire.Client) {
 			l.entry(e.Session, e.Seq, e.GmcpMsg)
 		case wire.Msdp:
 			l.entry(e.Session, e.Seq, e.MsdpMsg)
+		case wire.Control:
+			l.entry(e.Session, e.Seq, ControlEntry{e.ControlRecord})
+		case wire.Notice:
+			l.deliver(head.Message{Class: head.Ephemeral, Session: e.Session, Key: KeyNotice, Payload: ControlEntry{e.ControlRecord}})
 		case wire.Backlog:
 			var ms []head.Message
 			for _, en := range e.Entries {
@@ -473,6 +501,8 @@ func (l *Link) pump(c *wire.Client) {
 					p = *en.Gmcp
 				case en.Msdp != nil:
 					p = *en.Msdp
+				case en.Control != nil:
+					p = ControlEntry{*en.Control}
 				}
 				if m, ok := l.entryMsg(e.Session, en.Seq(), p); ok {
 					m.Key = KeyReplay // replayed, not live: Local runs it for display effects only
@@ -484,6 +514,8 @@ func (l *Link) pump(c *wire.Client) {
 			if e.Gap != nil {
 				l.deliver(head.Message{Class: head.Ephemeral, Session: e.Session, Payload: Gap{Session: e.Session, Missed: e.Gap.Missed}})
 			}
+		case wire.Lost:
+			l.noteLost(e.Session, e.Frame)
 		case wire.SessionState:
 			l.sessionState(c, e.Info)
 		case wire.Removed:
@@ -594,6 +626,8 @@ func (l *Link) ext(c *wire.Client, e wire.Ext) {
 		l.resync(c)
 	case TScripts:
 		l.scriptsIn(e.Raw)
+	case TLockState, TLockChanged, TLockRequested:
+		l.lockIn(e.T, e.Raw)
 	case TGPlusOpen, TGPlusMsg, TGPlusClose:
 		l.gplusIn(e.T, e.Raw)
 	case TDevtoolsRes, TDevtoolsEvt:
@@ -642,14 +676,39 @@ func (l *Link) resync(c *wire.Client) {
 }
 
 // lost handles the end of connection c.
+// noteLost delivers the lost line for a session: the frame, or the bare 4410 close unless the frame came first.
+func (l *Link) noteLost(session string, frame json.RawMessage) {
+	l.mu.Lock()
+	if l.lostSeen == nil {
+		l.lostSeen = map[string]bool{}
+	}
+	dup := frame == nil && l.lostSeen[session]
+	l.lostSeen[session] = frame != nil // a close after its frame adds nothing; the next try starts fresh
+	l.mu.Unlock()
+	if dup {
+		return
+	}
+	l.deliver(head.Message{Class: head.Ephemeral, Session: session, Key: KeyLost, Payload: Lost{Session: session, Frame: frame}})
+}
+
 func (l *Link) lost(c *wire.Client, err error) {
 	l.mu.Lock()
 	if l.c != c {
 		l.mu.Unlock()
 		return
 	}
+	var held []string
+	if wire.IsLostClose(err) { // close 4410 with or without the frame before it
+		held = slices.Clone(l.order)
+	}
+	defer func() {
+		for _, id := range held {
+			l.noteLost(id, nil)
+		}
+	}()
 	l.c = nil
 	l.agreed = nil
+	l.lockReset()
 	clear(l.attached)
 	if l.closed {
 		l.mu.Unlock()

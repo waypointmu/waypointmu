@@ -64,7 +64,8 @@ func readWorldFile(path string) ([]gtfparser.WorldInfo, error) {
 }
 
 // writeWorldFile writes ws as /saveworld does.
-func writeWorldFile(path string, ws []gtfparser.WorldInfo) error {
+// ids are the worlds' ids by name (nil: none written): each goes in front of its world's line.
+func writeWorldFile(path string, ws []gtfparser.WorldInfo, ids map[string]string) error {
 	in := gtfparser.New(quietHost{}, gtfparser.WithoutEnvironment())
 	for _, w := range ws {
 		if _, err := in.PutWorld(w); err != nil {
@@ -75,6 +76,9 @@ func writeWorldFile(path string, ws []gtfparser.WorldInfo) error {
 	b.WriteString(";;; The worlds of wpmu and the WaypointMU Client (TinyFugue's /saveworld format).\n")
 	b.WriteString(";;; The WaypointMU Client keeps its passwords in the OS keychain, never here.\n")
 	for _, l := range in.WorldDefinitions() {
+		if id := ids[strings.ToLower(LineWorld(l))]; idUsable(id) {
+			b.WriteString(marker(id) + "\n")
+		}
 		b.WriteString(l + "\n")
 	}
 	return atomicWrite(path, []byte(b.String()))

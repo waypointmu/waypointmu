@@ -44,6 +44,9 @@ type ControlGetReq struct {
 
 // ControlSetReq is control.set. Session "*" means every session. Either Preset
 // ("viewer", "copilot", "takeover", "full") or Axis+Mode is given.
+//
+// Deprecated: control.set is retired (docs/design/38). A relay of ours answers it with the real
+// state and changes nothing; control comes from the lock (head/control, front/remote feature lock).
 type ControlSetReq struct {
 	ID      string `json:"id,omitempty"`
 	Session string `json:"session"`

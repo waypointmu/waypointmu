@@ -240,3 +240,32 @@ wpmu.ui.menu.section.set({id: "s", title: "S", items: [{id: "go", label: "Go", r
 		t.Fatalf("fields: %+v", f)
 	}
 }
+
+// wpmu.world.control: the same rules as wpmu.world.gplus (own world for a package, a named world with
+// ui:worlds for the client's own extensions), and the answer is {controller, mine}.
+func TestWorldControl(t *testing.T) {
+	c, _ := newWorldsRig(t)
+	c.rs.o.Control = func(w string) any {
+		if w == "alpha" {
+			return map[string]any{"controller": "Relay1", "mine": false}
+		}
+		return map[string]any{"controller": "me", "mine": true}
+	}
+	var realm *Realm
+	c.rs.World("alpha").Load(perm.Principal{Kind: perm.WorldPkg, ID: "w", World: "alpha"}, Package{Files: map[string]string{"main.js": `export function start(){}`}, Entry: "main.js"}, func(r *Realm, err error) { realm = r })
+	c.loop.RunUntilIdle()
+	if got := c.run(realm, `wpmu.world.control()`); got != `{"controller":"Relay1","mine":false}` {
+		t.Fatal(got)
+	}
+	if got := c.run(realm, `wpmu.world.control("beta")`); !strings.HasPrefix(got, "error") {
+		t.Fatalf("another world: %s", got)
+	}
+	ok := c.extension(true, "waypointmu/ctl", `export function start() {}`, perm.UIWorlds)
+	if got := c.run(ok, `wpmu.world.control("beta").mine`); got != "true" {
+		t.Fatal(got)
+	}
+	no := c.extension(true, "waypointmu/noctl", `export function start() {}`)
+	if got := c.run(no, `wpmu.world.control("alpha")`); !strings.HasPrefix(got, "error") {
+		t.Fatalf("without ui:worlds: %s", got)
+	}
+}

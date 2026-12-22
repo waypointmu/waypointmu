@@ -91,6 +91,16 @@ func (s *Server) Adopt(p wire.Peer, data json.RawMessage) error {
 	}
 	s.peers[p.ID()] = r
 	s.mu.Unlock()
+	if s.Locks != nil && r.Has(FeatLock) {
+		// A carried head takes part in the lock like a head that just connected: it is known to the
+		// manager (so it can be granted control, and its detach is understood) and the manager's
+		// changes reach it as lock.changed pushes. No state is announced: the peer has it, and a
+		// restart makes no notice (38, section 2).
+		s.lockWire()
+		if len(s.Locks.Attach(s.lockHead(p))) > 0 {
+			s.ScriptsChanged() // a controller that came back within its grace period
+		}
+	}
 	name := p.DeviceName()
 	if s.Name != nil {
 		name = s.Name(p)

@@ -1,5 +1,18 @@
 # Head forwarding protocol
 
+> **Superseded by 35-38 (proposed), 2026-12-21. Awaiting owner decisions (DECISIONS-OPEN.md); until they are
+> accepted the text below stays in force.** Affected sections, by name:
+>
+> - "Focus for scripts" (under "Several heads at once"), and the paragraph "Attached worlds' scripts run on
+>   the display: `Local` and ext.head `scripts`" where it gives automatic sends to the lock holder, else the
+>   primary (NAWS) head: replaced by the control levels of 38. The NAWS rule for the game's size is not affected.
+> - "Takeover: an exclusive lock, not a mode", including its rule table, and the "Exclusive lock" row of the
+>   rights table under "Security: today's pairing, clearer rights": replaced by `/assume` and `/release` and
+>   the lock-as-control of 38 (any paired operator or admin may take control; viewers never). `head.lock` is
+>   listed here as not built and is still not built.
+> - "Rights" otherwise (viewer, operator, admin, local) stays, and observers are mapped onto viewer and operator.
+> - The sessions model it assumes (one name per world, session ids that change on reconnect) is replaced by 35.
+
 Status: approved 2026-12-02
 
 ## One engine, many heads, and none of them waited on
