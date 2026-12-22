@@ -92,6 +92,26 @@ function wpmu.gmcp.supports.remove(entry) end
 ---@return string|nil error
 function wpmu.gmcp.tree() end
 
+--- Removes a hint by id.
+--- Permission: none.
+---@param id? string
+---@return any|nil
+---@return string|nil error
+function wpmu.hints.clear(id) end
+
+--- Listens to hint events (activation, dismissal).
+--- Permission: none.
+---@return boolean|nil
+---@return string|nil error
+function wpmu.hints.on() end
+
+--- Shows a hint to the player (needs a window manager).
+--- Permission: none.
+---@param hint table
+---@return any|nil
+---@return string|nil error
+function wpmu.hints.show(hint) end
+
 --- Appends text to the player's input line.
 --- Permission: input (standard packages).
 ---@param text string

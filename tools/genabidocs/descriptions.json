@@ -123,18 +123,6 @@
   "description": "Stub: not implemented.",
   "permission": "n/a"
  },
- "hints.clear": {
-  "description": "Removes a hint by id.",
-  "permission": "none"
- },
- "hints.on": {
-  "description": "Listens to hint events (activation, dismissal).",
-  "permission": "none"
- },
- "hints.show": {
-  "description": "Shows a hint to the player (needs a window manager).",
-  "permission": "none"
- },
  "http.request": {
   "description": "Makes an HTTP request with method, headers and body options.",
   "permission": "net:<host> (not verified)"

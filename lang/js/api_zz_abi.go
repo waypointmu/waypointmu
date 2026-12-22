@@ -54,6 +54,7 @@ func (c jsCtx) WMFor(world string) *wm.WM {
 }
 func (c jsCtx) ArrangementChanged(world string) { c.r.rt.rs.ArrangementChanged(world) }
 func (c jsCtx) Now() time.Time                  { return c.r.rt.rs.o.Loop.Clock().Now() }
+func (c jsCtx) HintsOwner() string              { return c.r.hintsOwner() }
 func (c jsCtx) Session() string                 { return c.r.session() }
 func (c jsCtx) OwnerKey() string                { return "js:" + c.r.id }
 func (c jsCtx) ReplayMark() uint64              { return c.r.gmcpMark }
@@ -80,6 +81,7 @@ func (c jsCtx) Hosts() abi.Hosts {
 	o := c.r.rt.rs.o
 	h.Focus, h.ClipboardSet, h.ClipboardGet, h.ArrangementPath = o.Focus, o.Clipboard, o.ClipboardRead, o.ArrangementPath
 	h.GMCP = o.GMCP
+	h.Hints = abi.HintsFunc(o.Hints)
 	if o.Sessions != nil {
 		h.Session = o.Sessions
 	}

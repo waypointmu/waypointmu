@@ -59,6 +59,9 @@ func (c luaCtx) Hosts() abi.Hosts {
 	if v, ok := arrangementHosts.Load(c.r); ok {
 		h.ArrangementPath = v.(ArrangementHost).Path
 	}
+	if v, ok := hintFns.Load(c.r); ok {
+		h.Hints = abi.HintsFunc(v.(HintsFunc))
+	}
 	h.GMCP = c.r.gmcpState()
 	if sh := c.r.SessionHostOf(); sh != nil {
 		h.Session = sh
@@ -105,6 +108,7 @@ func (c luaCtx) ArrangementChanged(world string) {
 	c.r.FireEventFor(world, "arrangement.changed", map[string]any{"world": world}, true)
 }
 func (c luaCtx) Now() time.Time     { return c.r.clock.Now() }
+func (c luaCtx) HintsOwner() string { return "user" } // Lua scripts are the user's (a package of the standard shares the user's category)
 func (c luaCtx) Session() string    { return c.r.protocolSession() }
 func (c luaCtx) OwnerKey() string   { return "lua:" + c.so.name }
 func (c luaCtx) ReplayMark() uint64 { return c.so.gmcpMark }

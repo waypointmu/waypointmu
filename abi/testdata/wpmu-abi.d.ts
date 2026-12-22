@@ -42,6 +42,15 @@ declare namespace wpmu {
   /** Returns the whole GMCP state tree of the session.
    *  Permission: none. */
   function gmcp_tree(): Record<string, unknown>; // gmcp.tree
+  /** Removes a hint by id.
+   *  Permission: none. */
+  function hints_clear(id?: string): unknown; // hints.clear
+  /** Listens to hint events (activation, dismissal).
+   *  Permission: none. */
+  function hints_on(): boolean; // hints.on
+  /** Shows a hint to the player (needs a window manager).
+   *  Permission: none. */
+  function hints_show(hint: Record<string, unknown>): unknown; // hints.show
   /** Appends text to the player's input line.
    *  Permission: input (standard packages). */
   function input_append(text: string): boolean; // input.append

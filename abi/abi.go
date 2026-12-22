@@ -166,6 +166,8 @@ type Ctx interface {
 	ArrangementChanged(world string)
 	// Now is the engine's clock.
 	Now() time.Time
+	// HintsOwner names the caller to the hints service: "user", "ext:<id>" or "pkg:<id>".
+	HintsOwner() string
 	// Session is the caller's session key in the GMCP state (the world's, or the relay's name for it).
 	Session() string
 	// OwnerKey names the caller in registries shared between scripts ("js:<id>", "lua:<name>").

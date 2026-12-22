@@ -16,6 +16,8 @@ import (
 // Hosts are the client services entries use; a nil member means "not available in this client".
 type Hosts struct {
 	Widgets WidgetsHost
+	// Hints is the client's hints service; nil: none.
+	Hints HintsFunc
 	// Session reaches the world's game session; nil: no session.
 	Session SessionHost
 	// GMCP is the client's GMCP and MSDP state; nil: not available.
