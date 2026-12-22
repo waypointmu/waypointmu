@@ -187,3 +187,25 @@ func init() {
 	}
 	// "client-menu": the app has menus the extension may add sections to
 }
+
+func init() {
+	clientRigTags["client-sections"] = func(g *clientContract) {
+		g.e.ops["sections"] = func(int, string, map[string]any) error {
+			var out []map[string]any
+			for _, s := range g.c.rs.MenuSections() {
+				var items []string
+				for _, it := range s.Items {
+					items = append(items, it.ID)
+				}
+				out = append(out, map[string]any{"id": s.ID, "title": s.Title, "items": items, "package": s.Package})
+			}
+			g.e.record("host:sections", out)
+			return nil
+		}
+		g.e.ops["runsection"] = func(_ int, text string, d map[string]any) error {
+			sec, _ := d["section"].(string)
+			item, _ := d["item"].(string)
+			return g.c.rs.RunMenuSection("waypointmu/contract", sec, item)
+		}
+	}
+}

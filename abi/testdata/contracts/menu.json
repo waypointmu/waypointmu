@@ -275,6 +275,248 @@
      }
     }
    ]
+  },
+  {
+   "name": "section-set-run-remove",
+   "engines": [
+    "js"
+   ],
+   "rig": [
+    "client",
+    "client-sections"
+   ],
+   "steps": [
+    {
+     "call": "ui.menu.section.set",
+     "args": [
+      {
+       "id": "recent",
+       "title": "Recent",
+       "items": [
+        {
+         "id": "a",
+         "label": "A",
+         "checked": true,
+         "run": {
+          "$fn": "runA"
+         }
+        },
+        {
+         "id": "b",
+         "label": "B",
+         "run": {
+          "$fn": "runB"
+         }
+        }
+       ],
+       "footer": [
+        {
+         "id": "all",
+         "label": "All",
+         "run": {
+          "$fn": "runAll"
+         }
+        }
+       ]
+      }
+     ],
+     "expect": {
+      "done": true
+     }
+    },
+    {
+     "host": "sections"
+    },
+    {
+     "calls": "host:sections",
+     "callsHave": [
+      [
+       [
+        {
+         "id": "recent",
+         "title": "Recent",
+         "items": [
+          "a",
+          "b"
+         ]
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "host": "runsection",
+     "data": {
+      "section": "recent",
+      "item": "b"
+     }
+    },
+    {
+     "calls": "runB",
+     "count": 1
+    },
+    {
+     "call": "ui.menu.section.set",
+     "args": [
+      {
+       "id": "recent",
+       "title": "Recent again",
+       "items": []
+      }
+     ],
+     "expect": {
+      "done": true
+     },
+     "note": "the same id replaces the section"
+    },
+    {
+     "call": "ui.menu.section.remove",
+     "args": [
+      "recent"
+     ],
+     "expect": {
+      "done": true
+     }
+    },
+    {
+     "host": "sections"
+    }
+   ]
+  },
+  {
+   "name": "section-checks",
+   "engines": [
+    "js"
+   ],
+   "rig": [
+    "client",
+    "client-sections"
+   ],
+   "steps": [
+    {
+     "call": "ui.menu.section.set",
+     "args": [
+      {
+       "id": "bad id!",
+       "title": "T"
+      }
+     ],
+     "expect": {
+      "err": true
+     }
+    },
+    {
+     "call": "ui.menu.section.set",
+     "args": [
+      {
+       "id": "x",
+       "title": ""
+      }
+     ],
+     "expect": {
+      "err": "title"
+     }
+    },
+    {
+     "call": "ui.menu.section.set",
+     "args": [
+      {
+       "id": "x",
+       "title": "T",
+       "items": [
+        {
+         "id": "a",
+         "label": "A",
+         "run": {
+          "$fn": "r"
+         }
+        },
+        {
+         "id": "a",
+         "label": "B",
+         "run": {
+          "$fn": "r"
+         }
+        }
+       ]
+      }
+     ],
+     "expect": {
+      "err": true
+     }
+    },
+    {
+     "call": "ui.menu.section.set",
+     "args": [
+      "not a spec"
+     ],
+     "expect": {
+      "err": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "section-needs-the-capability-and-a-client-level-extension",
+   "engines": [
+    "js"
+   ],
+   "rig": [
+    "client",
+    "client-nocaps"
+   ],
+   "steps": [
+    {
+     "call": "ui.menu.section.set",
+     "args": [
+      {
+       "id": "x",
+       "title": "T"
+      }
+     ],
+     "expect": {
+      "err": "permission denied"
+     }
+    },
+    {
+     "call": "ui.menu.section.remove",
+     "args": [
+      "x"
+     ],
+     "expect": {
+      "err": "permission denied"
+     }
+    }
+   ]
+  },
+  {
+   "name": "section-refused-to-a-world-package",
+   "engines": [
+    "js"
+   ],
+   "steps": [
+    {
+     "call": "ui.menu.section.set",
+     "args": [
+      {
+       "id": "x",
+       "title": "T"
+      }
+     ],
+     "expect": {
+      "err": "client-level"
+     }
+    },
+    {
+     "call": "ui.menu.section.remove",
+     "args": [
+      "x"
+     ],
+     "expect": {
+      "err": "client-level"
+     }
+    }
+   ]
   }
  ]
 }
