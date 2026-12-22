@@ -3,6 +3,7 @@
 package wm
 
 import (
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -345,11 +346,9 @@ func TestWMUserPlacePinsAndGameCannotMoveOrShow(t *testing.T) {
 	}
 }
 
-// A side edge takes room only for the slots that hold a panel, and the input bar spans the full width
-// unless a panel is in the bottom slot of a side edge.
-func TestEmptySlotsCollapseAndInputSpan(t *testing.T) {
-	head := Head{W: 160, H: 40, Front: "tui"}
-	// one panel on the right: its slot is the whole edge, the left and top take nothing
+// A side edge takes room only for the slots that hold a panel; the input bar's mode defaults to pinned.
+func TestEmptySlotsCollapseAndInputMode(t *testing.T) {
+	head := Head{W: 160, H: 40, Front: "gui"}
 	r := Resolve(head, nil, []PanelInput{dockIn("user/chat", "user", Engine, "right", 40, 1)}, ResolveOptions{})
 	if b := r.Places["user/chat"].Box; b != (Rect{120, 0, 40, 40}) {
 		t.Fatalf("a lone right slot is the edge: %+v", b)
@@ -357,20 +356,24 @@ func TestEmptySlotsCollapseAndInputSpan(t *testing.T) {
 	if r.Centre != (Rect{0, 0, 120, 40}) || r.Depths["left"] != 0 || r.Depths["top"] != 0 {
 		t.Fatalf("empty edges take no room: %+v %v", r.Centre, r.Depths)
 	}
-	if !r.InputFull(nil) {
-		t.Fatal("one right slot is its top: the input bar spans the full width")
+	for in, want := range map[string]string{"": InputFull, "auto": InputFull, "full": InputFull, "between": InputBetween, "float": InputFloat} {
+		if got := (&Profile{Input: in}).InputMode(); got != want {
+			t.Errorf("input %q is %q, want %q", in, got, want)
+		}
 	}
-	// a second panel in the right edge is the bottom slot: the bar narrows
-	two := Resolve(head, nil, []PanelInput{dockIn("user/chat", "user", Engine, "right", 40, 1), dockIn("user/map", "user", Engine, "right", 40, 2)}, ResolveOptions{})
-	if two.InputFull(nil) {
-		t.Fatal("a panel in the bottom side slot narrows the bar")
+	if (*Profile)(nil).InputMode() != InputFull {
+		t.Error("no profile is pinned")
 	}
-	if !two.InputFull(&Profile{Input: InputFull}) || (&Resolved{}).InputFull(&Profile{Input: InputBetween}) {
-		t.Fatal("the profile's choice wins over auto")
+}
+
+func TestFracBoxClampKeepsItOnScreen(t *testing.T) {
+	for _, b := range []FracBox{{-3, -3, 0.5, 0.2}, {5, 9, 0.5, 0.2}, {0.9, 0.95, 0.5, 0.3}, {0, 0, 0, 0}, {0.1, 0.1, 7, 7}, {math.NaN(), math.Inf(1), math.NaN(), 0}} {
+		c := b.Clamp()
+		if c.X < 0 || c.Y < 0 || c.X+c.W > 1+1e-9 || c.Y+c.H > 1+1e-9 || c.W < MinInputBoxW-1e-9 || c.H < MinInputBoxH-1e-9 {
+			t.Errorf("%+v clamped to %+v", b, c)
+		}
 	}
-	// a panel in the bottom edge is not a side slot
-	bottom := Resolve(head, nil, []PanelInput{dockIn("user/log", "user", Engine, "bottom", 8, 1)}, ResolveOptions{})
-	if !bottom.InputFull(nil) {
-		t.Fatal("the bottom edge is not a side slot")
+	if ok := (FracBox{0.2, 0.5, 0.5, 0.2}); ok.Clamp() != ok {
+		t.Error("a box inside is unchanged")
 	}
 }

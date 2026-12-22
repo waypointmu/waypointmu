@@ -65,12 +65,20 @@ Head area
 hold a panel: an edge with none takes no space, and a lone panel on a side edge is the whole edge,
 so the output uses everything else. A slot is never kept as blank room after a drop (the drop-zone
 overlay shows every slot as a target while dragging, and moves nothing). The input bar is pinned to
-the bottom and spans the full width, side docks ending above it, unless a panel is in the *bottom slot*
-of a side edge (the last of two or more); then it narrows to the centre. A profile's `input`
-(`full` | `between`) overrides that automatic choice; absent means automatic, so saved layouts load
-unchanged. The widget container's own arrangement (`widgets`) keeps the same three choices as
-`input: auto | full | text`. A single widget in a column's top slot cannot leave the rest of the
-column to the output (the column is one cell of the row); the column is that widget's full height.
+the bottom and spans the full width, side docks ending above it (also when a panel is in a bottom
+side slot: the bar never narrows by itself). A profile's `input` chooses among three modes, in the
+desktop GUI and web shells only: `full` (pinned to the bottom, the default; absent or `auto` mean
+this), `between` (beside the text: the side docks run full height next to the bar) and `float` (the
+bar is its own movable, resizable box, `inputBox` = fractions of the head, clamped wholly on screen
+and never below a minimum size). The widget container's own arrangement (`widgets`) keeps the same
+three choices as `input: full | text | float` plus `inputBox`. **Front-end rule:** mobile and the
+terminal keep their own fixed input behaviour (`CapsOf(front).InputBarModes`, true for `gui`
+only). There `wpmu.ui.arrangement.get` omits the fields, `set` with them returns "not available on
+this front end" (an error, never a silent no-op), a saved layout carrying them still loads and the
+fields are ignored but preserved when that front saves; Lua has `wpmu.ui.arrangement.capabilities()`
+to ask first (JS scripts see the same error; a JS capabilities call waits for the next APIVersion).
+A single widget in a column's top slot cannot leave the rest of the column to the output (the column
+is one cell of the row); the column is that widget's full height.
 
 ### 1.3 Permanent anchors
 

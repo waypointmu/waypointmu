@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -256,8 +257,11 @@ func ValidateLayouts(b []byte) (*LayoutFile, error) {
 			if p.Corners != "" && p.Corners != "sides" && p.Corners != "ends" {
 				return nil, fmt.Errorf("profile %s: corners %q", name, p.Corners)
 			}
-			if p.Input != "" && p.Input != InputFull && p.Input != InputBetween {
+			if p.Input != "" && p.Input != InputFull && p.Input != InputBetween && p.Input != InputFloat {
 				return nil, fmt.Errorf("profile %s: input %q", name, p.Input)
+			}
+			if b := p.InputBox; b != nil && (math.IsNaN(b.X+b.Y+b.W+b.H) || math.IsInf(b.X+b.Y+b.W+b.H, 0) || b.W <= 0 || b.H <= 0) {
+				return nil, fmt.Errorf("profile %s: bad input box", name)
 			}
 			for e, el := range p.Edges {
 				if !slices.Contains(Edges, e) {
