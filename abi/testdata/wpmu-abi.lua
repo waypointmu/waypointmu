@@ -92,6 +92,26 @@ function wpmu.gmcp.supports.remove(entry) end
 ---@return string|nil error
 function wpmu.gmcp.tree() end
 
+--- Removes a hint by id.
+--- Permission: none.
+---@param id? string
+---@return any|nil
+---@return string|nil error
+function wpmu.hints.clear(id) end
+
+--- Listens to hint events (activation, dismissal).
+--- Permission: none.
+---@return boolean|nil
+---@return string|nil error
+function wpmu.hints.on() end
+
+--- Shows a hint to the player (needs a window manager).
+--- Permission: none.
+---@param hint table
+---@return any|nil
+---@return string|nil error
+function wpmu.hints.show(hint) end
+
 --- Appends text to the player's input line.
 --- Permission: input (standard packages).
 ---@param text string
@@ -170,6 +190,29 @@ function wpmu.input.unblock(word) end
 ---@return string|nil error
 function wpmu.input.unsuggest(word) end
 
+--- Binds a key chord (e.g. "Ctrl+Shift+F5"; modifiers Ctrl, Alt, Shift, Meta) to a function, run on the engine loop, or to a command string, sent as the player's typed command. Returns the binding id. The most recent enabled binding of a chord wins a press; the head sends the key on only when no binding took it. Bindings go when the package's realm closes.
+--- Permission: input.
+---@param chord string
+---@param handler fun(...)
+---@return number|nil
+---@return string|nil error
+function wpmu.keys.bind(chord, handler) end
+
+--- Turns a binding of the package on or off.
+--- Permission: input.
+---@param id number
+---@param on boolean
+---@return boolean|nil
+---@return string|nil error
+function wpmu.keys.enable(id, on) end
+
+--- Removes a binding of the package.
+--- Permission: input.
+---@param id number
+---@return boolean|nil
+---@return string|nil error
+function wpmu.keys.unbind(id) end
+
 --- Writes an error line to the package log.
 --- Permission: none.
 ---@param text string
@@ -232,6 +275,64 @@ function wpmu.navigator.info() end
 ---@return boolean|nil
 ---@return string|nil error
 function wpmu.perm.has(cap) end
+
+--- Returns the character name of the session.
+--- Permission: none.
+---@return string|nil
+---@return string|nil error
+function wpmu.session.character() end
+
+--- Returns the session's character set.
+--- Permission: none.
+---@return string|nil
+---@return string|nil error
+function wpmu.session.charset() end
+
+--- Lists the character sets the client supports.
+--- Permission: none.
+---@return table|nil
+---@return string|nil error
+function wpmu.session.charsets() end
+
+--- Closes the connection.
+--- Permission: not for packages (standard packages).
+---@return boolean|nil
+---@return string|nil error
+function wpmu.session.disconnect() end
+
+--- Feeds bytes into the session as if the game sent them.
+--- Permission: not for packages (standard packages).
+---@param data any
+---@param opts? table
+---@return boolean|nil
+---@return string|nil error
+function wpmu.session.feed(data, opts) end
+
+--- Returns the world's game type.
+--- Permission: none.
+---@return table|nil
+---@return string|nil error
+function wpmu.session.gameType() end
+
+--- Returns the measured round-trip time.
+--- Permission: none.
+---@return number|nil
+---@return string|nil error
+function wpmu.session.latency() end
+
+--- Changes the session's character set.
+--- Permission: not for packages (standard packages).
+---@param name string
+---@return boolean|nil
+---@return string|nil error
+function wpmu.session.setCharset(name) end
+
+--- Changes the world's game type.
+--- Permission: not for packages (standard packages).
+---@param type string
+---@return boolean|nil
+---@return string|nil error
+function wpmu.session.setGameType(type) end
 
 --- Reads a script-visible client setting of this world.
 --- Permission: none.

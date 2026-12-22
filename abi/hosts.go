@@ -8,6 +8,7 @@ import (
 	"github.com/waypointmu/waypointmu/display"
 	"github.com/waypointmu/waypointmu/gmcp"
 	"github.com/waypointmu/waypointmu/head"
+	"github.com/waypointmu/waypointmu/keys"
 	"github.com/waypointmu/waypointmu/world"
 	"strings"
 	"unicode"
@@ -18,6 +19,13 @@ type Hosts struct {
 	Widgets WidgetsHost
 	// State is the app-state tree (wpmu.state); nil: not available.
 	State StateHost
+	// Keys holds the client's key bindings and KeyCommand runs a bound command string; nil: not available.
+	Keys       *keys.Registry
+	KeyCommand func(world, owner, text string) error
+	// Hints is the client's hints service; nil: none.
+	Hints HintsFunc
+	// Session reaches the world's game session; nil: no session.
+	Session SessionHost
 	// GMCP is the client's GMCP and MSDP state; nil: not available.
 	GMCP *gmcp.State
 	// Focus moves the panel focus (the client's /winnav); ClipboardSet and ClipboardGet reach the system clipboard; ArrangementPath is the file that keeps a world's arrangement. nil: not available.
