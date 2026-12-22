@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"github.com/waypointmu/waypointmu/devtools"
 	"github.com/waypointmu/waypointmu/gmcp/gnext"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -879,6 +880,35 @@ func (e *Engine) SocketFacts() []tf.SocketFacts {
 			World: s.id(), Host: s.world.Host, Port: s.world.Port, Addr: s.addr, State: s.state,
 			SSL: s.world.SSL, NoLogin: s.opts.NoLogin, Unseen: s.unread,
 			Foreground: s == e.fg, LastRecv: s.lastRecv, LastSend: s.lastSend,
+		})
+	}
+	return append(out, e.attSocketFacts()...)
+}
+
+// attSocketFacts lists the worlds relays hold for this window (attached tabs) as sockets, after
+// the direct ones: named "<world>@<relay>" (so it never collides with a direct socket and says
+// where the connection lives), with Relay set; tf.Host refuses /fg and /dc on them.
+func (e *Engine) attSocketFacts() []tf.SocketFacts {
+	aws := make([]*attWorld, 0, len(e.att.worlds))
+	for _, aw := range e.att.worlds {
+		if aw.seen && aw.relay != "" {
+			aws = append(aws, aw)
+		}
+	}
+	sort.Slice(aws, func(i, j int) bool { return aws[i].window < aws[j].window })
+	out := make([]tf.SocketFacts, 0, len(aws))
+	for _, aw := range aws {
+		name := aw.info.Name
+		if name == "" {
+			name = aw.key
+		}
+		st := gtfparser.SockConnected
+		if !aw.open {
+			st = gtfparser.SockDead
+		}
+		out = append(out, tf.SocketFacts{
+			World: name + "@" + aw.relay, Host: aw.info.Host, Port: strconv.Itoa(aw.info.Port),
+			State: st, SSL: aw.info.TLS, Unseen: int(aw.info.Unread), Relay: aw.relay,
 		})
 	}
 	return out

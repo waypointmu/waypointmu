@@ -93,4 +93,7 @@ type SocketFacts struct {
 	Foreground        bool
 	LastRecv          time.Time
 	LastSend          time.Time
+	// Relay is set for a world a relay holds (shown as an attached tab): the relay's name. Such a
+	// socket is listed, but /fg and /dc on it are refused (its tab is the way to it).
+	Relay string
 }

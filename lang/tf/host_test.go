@@ -168,3 +168,27 @@ func TestKeyCode(t *testing.T) {
 		t.Fatal("KeyCode table changed")
 	}
 }
+
+// A relay-held row is listed (with the relay in its name) and /fg and /dc on it are refused politely.
+func TestRelayHeldSockets(t *testing.T) {
+	f := &fake{facts: []SocketFacts{
+		{World: "a", Host: "h", Port: "1", State: gtfparser.SockConnected},
+		{World: "trek@home", Host: "trek.example", Port: "4201", State: gtfparser.SockConnected, Relay: "home"},
+	}}
+	h := newHost(t, f)
+	got := h.Sockets()
+	if len(got) != 2 || got[1].World != "trek@home" || got[1].Host != "trek.example" || got[1].Port != "4201" {
+		t.Fatalf("Sockets = %+v", got)
+	}
+	var rh ErrRelayHeld
+	if err := h.Disconnect("trek@home"); !errors.As(err, &rh) {
+		t.Fatalf("Disconnect = %v", err)
+	}
+	if err := h.Foreground("TREK@home"); !errors.As(err, &rh) {
+		t.Fatalf("Foreground = %v", err)
+	}
+	var nw ErrNoWorld
+	if err := h.Disconnect("nope"); !errors.As(err, &nw) {
+		t.Fatalf("Disconnect(nope) = %v", err)
+	}
+}

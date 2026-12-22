@@ -191,6 +191,9 @@ func (e ErrNoWorld) Error() string { return "No world " + string(e) }
 // foreground screen when that is another world), and the socket becomes a zombie. No DISCONNECT
 // hook runs.
 func (h *Host) Disconnect(world string) error {
+	if err := h.relayHeld(world); err != nil {
+		return err
+	}
 	if !h.c.HasSession(world) {
 		return ErrNoWorld(world)
 	}
@@ -204,11 +207,34 @@ func (h *Host) Disconnect(world string) error {
 	return nil
 }
 
+// ErrRelayHeld is the error for /fg or /dc on a world a relay holds.
+type ErrRelayHeld string
+
+func (e ErrRelayHeld) Error() string {
+	return string(e) + " is held by a relay: use its tab (@relay/session) to switch or close it"
+}
+
+// relayHeld is ErrRelayHeld when world names a relay-held socket row.
+func (h *Host) relayHeld(world string) error {
+	if world == "" || h.c.HasSession(world) {
+		return nil
+	}
+	for _, f := range h.c.SocketFacts() {
+		if f.Relay != "" && strings.EqualFold(f.World, world) {
+			return ErrRelayHeld(f.World)
+		}
+	}
+	return nil
+}
+
 // Foreground implements gtfparser.WorldHost.
 func (h *Host) Foreground(world string) error { return h.ForegroundQuiet(world, false) }
 
 // ForegroundQuiet implements gtfparser.FgHost.
 func (h *Host) ForegroundQuiet(world string, quiet bool) error {
+	if err := h.relayHeld(world); err != nil {
+		return err
+	}
 	if world != "" && !h.c.HasSession(world) {
 		return ErrNoWorld(world)
 	}

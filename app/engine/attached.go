@@ -62,8 +62,10 @@ type attSent struct {
 
 // attWorld is one attached world.
 type attWorld struct {
-	key    string // mpkg.RelayWorld
-	window string // its tab, "@<relay>/<session>"
+	key    string            // mpkg.RelayWorld
+	relay  string            // the relay's name
+	info   proto.SessionInfo // the session's latest state (name, host, port, ended)
+	window string            // its tab, "@<relay>/<session>"
 	link   AttachedLink
 	open   bool // its session is connected
 	seen   bool // a session state arrived
@@ -223,6 +225,7 @@ func (r *AttachedRunner) Session(world string, s proto.SessionInfo) {
 		e.att.byWin[w] = world
 	}
 	aw.link = r.link
+	aw.relay, aw.info = r.relay, s
 	defer r.gplusAttachedSession(world, s) // its screens, if the relay passes GMCP+ on
 	was, first := aw.open, !aw.seen
 	aw.open, aw.seen = s.State != proto.StateEnded, true
