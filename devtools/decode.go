@@ -44,6 +44,10 @@ type Frame struct {
 	On       bool   `json:"on,omitempty"`      // mccp on/off
 	Redacted bool   `json:"redacted,omitempty"`
 	Len      int    `json:"len,omitempty"` // redacted frames: the length of what was hidden
+	// Via names the relay a frame was seen through: the frame is what this client received from
+	// that relay (a line, a GMCP or MSDP message, a session state), not the raw telnet bytes, which
+	// only the relay has. "" for a direct connection's own tap.
+	Via string `json:"via,omitempty"`
 }
 
 // size is roughly what a frame costs in the ring.
