@@ -101,6 +101,22 @@ func TestWorldFieldsAndList(t *testing.T) {
 	}
 }
 
+// A world says where it connects, and the game's identity is the same whatever the player named it.
+func TestWorldsHostPortGame(t *testing.T) {
+	c, book := newWorldsRig(t)
+	book.worlds = []WorldRef{{Name: "alpha", ID: "1", Host: "Mud.Example.", Port: 4201}, {Name: "my alpha", ID: "2", Host: "mud.example", Port: 4201}, {Name: "bare", ID: "3"}}
+	r := c.extension(true, "waypointmu/favlayouts", `export function start() {}`, perm.UIWorlds)
+	if got := c.run(r, `wpmu.worlds.list().map(w => w.game)`); got != `["mud.example:4201","mud.example:4201",""]` {
+		t.Fatal(got)
+	}
+	if got := c.run(r, `wpmu.worlds.get("alpha").host + ":" + wpmu.worlds.get("alpha").port`); got != `"Mud.Example.:4201"` {
+		t.Fatal(got)
+	}
+	if GameID(" HOST ", 23) != "host:23" || GameID("", 23) != "" {
+		t.Fatal("GameID")
+	}
+}
+
 func TestWorldsPermissionAndEvents(t *testing.T) {
 	c, _ := newWorldsRig(t)
 	un := c.extension(false, "third/x", `export function start() {}`, perm.UIWorlds)

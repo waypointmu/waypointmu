@@ -5,8 +5,8 @@ package js
 // wpmu.worlds: a client-level extension's view of the player's worlds and its own fields on them
 // (needs ui:worlds, official only; a world package has none of it).
 //
-//	wpmu.worlds.list()                    -> [{name, id, group, connected}]
-//	wpmu.worlds.get(name)                 -> {name, id, group, connected} | null
+//	wpmu.worlds.list()                    -> [{name, id, group, connected, host, port, game}]
+//	wpmu.worlds.get(name)                 -> {name, id, group, connected, host, port, game} | null
 //	wpmu.worlds.fields.register(spec)     add a field to every world's connection dialog
 //	wpmu.worlds.fields.unregister(id)
 //	wpmu.worlds.getField(name, id)        the stored value of this package's field (null: unset)
@@ -30,6 +30,7 @@ import (
 	"fmt"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -42,6 +43,29 @@ type WorldRef struct {
 	ID        string `json:"id"`
 	Group     string `json:"group"`
 	Connected bool   `json:"connected"`
+	// Host and Port are where the world connects ("" and 0 when the host does not say). Game is
+	// the identity of the game they name, "host:port" in lower case ("" without a host): two
+	// worlds the player named differently for the same game share it. The host fills Host and
+	// Port; the engine makes Game.
+	Host string `json:"host"`
+	Port int    `json:"port"`
+	Game string `json:"game"`
+}
+
+// GameID is the identity of the game at host and port: "host:port", host in lower case without a
+// trailing dot; "" when there is no host.
+func GameID(host string, port int) string {
+	host = strings.ToLower(strings.TrimSuffix(strings.TrimSpace(host), "."))
+	if host == "" {
+		return ""
+	}
+	return host + ":" + strconv.Itoa(port)
+}
+
+// withGame is w with Game made from its Host and Port.
+func (w WorldRef) withGame() WorldRef {
+	w.Game = GameID(w.Host, w.Port)
+	return w
 }
 
 // WorldsHost is the client's list of worlds with their extension fields (Options.Worlds). Calls
@@ -216,6 +240,9 @@ func init() {
 		if ws == nil {
 			ws = []WorldRef{}
 		}
+		for i := range ws {
+			ws[i] = ws[i].withGame()
+		}
 		return ws, nil
 	}
 	syncFns["worlds.get"] = func(r *Realm, a args) (any, error) {
@@ -225,7 +252,7 @@ func init() {
 		}
 		for _, w := range h.Worlds() {
 			if strings.EqualFold(w.Name, a.str(0)) {
-				return w, nil
+				return w.withGame(), nil
 			}
 		}
 		return nil, nil
