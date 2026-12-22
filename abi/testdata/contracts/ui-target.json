@@ -1,0 +1,288 @@
+{
+ "contract": "ui-target",
+ "cases": [
+  {
+   "name": "targets-and-windows",
+   "engines": [
+    "js"
+   ],
+   "rig": [
+    "wm"
+   ],
+   "steps": [
+    {
+     "call": "ui.targets",
+     "expect": {
+      "has": {
+       "front": "gui",
+       "shell": {
+        "status.left": {
+         "status": "available"
+        }
+       },
+       "window": {
+        "status": "available"
+       }
+      }
+     }
+    },
+    {
+     "call": "ui.windows",
+     "expect": {
+      "has": [
+       {
+        "key": "textport",
+        "name": "textport",
+        "regions": [
+         "content",
+         "top",
+         "bottom",
+         "left",
+         "right"
+        ]
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "put-list-need-remove-on-a-shell-slot",
+   "engines": [
+    "js"
+   ],
+   "rig": [
+    "wm"
+   ],
+   "steps": [
+    {
+     "call": "ui._raw.target.need",
+     "args": [
+      "shell:status.left",
+      "put"
+     ],
+     "expect": {
+      "has": {
+       "permission": "ui:slot:status.left"
+      }
+     }
+    },
+    {
+     "call": "ui._raw.target.put",
+     "args": [
+      "shell:status.left",
+      "hud",
+      {
+       "title": "T",
+       "items": [
+        {
+         "id": "n",
+         "label": "N",
+         "run": {
+          "$fn": "r"
+         }
+        }
+       ]
+      },
+      {}
+     ],
+     "expect": {
+      "done": true
+     }
+    },
+    {
+     "call": "ui._raw.target.list",
+     "args": [
+      "shell:status.left",
+      {}
+     ],
+     "expect": {
+      "has": [
+       {
+        "id": "hud",
+        "target": "shell:status.left",
+        "title": "T",
+        "items": [
+         {
+          "id": "n",
+          "label": "N"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "call": "ui._raw.target.remove",
+     "args": [
+      "shell:status.left",
+      "hud",
+      {}
+     ],
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "call": "ui._raw.target.remove",
+     "args": [
+      "shell:status.left",
+      "hud",
+      {}
+     ],
+     "expect": {
+      "ok": false
+     }
+    },
+    {
+     "call": "ui._raw.target.list",
+     "args": [
+      "shell:status.left",
+      {}
+     ],
+     "expect": {
+      "len": 0
+     }
+    }
+   ]
+  },
+  {
+   "name": "put-onto-a-window",
+   "engines": [
+    "js"
+   ],
+   "rig": [
+    "wm"
+   ],
+   "steps": [
+    {
+     "call": "ui._raw.target.put",
+     "args": [
+      "window:textport",
+      "x",
+      {
+       "title": "T",
+       "items": [
+        {
+         "id": "n",
+         "label": "N",
+         "run": {
+          "$fn": "r"
+         }
+        }
+       ]
+      },
+      {}
+     ],
+     "expect": {
+      "done": true
+     }
+    },
+    {
+     "call": "ui._raw.target.list",
+     "args": [
+      "window:textport",
+      {}
+     ],
+     "expect": {
+      "has": [
+       {
+        "id": "x",
+        "window": "textport",
+        "mode": "inline"
+       }
+      ]
+     }
+    },
+    {
+     "call": "ui._raw.target.put",
+     "args": [
+      "window:map",
+      "x",
+      {
+       "title": "T",
+       "items": []
+      },
+      {}
+     ],
+     "expect": {
+      "err": "no such window"
+     }
+    }
+   ]
+  },
+  {
+   "name": "bad-addresses",
+   "engines": [
+    "js"
+   ],
+   "rig": [
+    "wm"
+   ],
+   "steps": [
+    {
+     "call": "ui._raw.target.put",
+     "args": [
+      "nowhere:x",
+      "a",
+      {
+       "items": []
+      },
+      {}
+     ],
+     "expect": {
+      "err": true
+     }
+    },
+    {
+     "call": "ui._raw.target.list",
+     "args": [
+      "",
+      {}
+     ],
+     "expect": {
+      "err": true
+     }
+    },
+    {
+     "call": "ui._raw.target.need",
+     "args": [
+      "shell:nosuchslot",
+      "put"
+     ],
+     "expect": {
+      "has": {
+       "permission": "ui:slot:nosuchslot"
+      }
+     },
+     "note": "need only names the permission; put refuses a slot that does not exist"
+    },
+    {
+     "call": "ui._raw.target.remove",
+     "args": [
+      "bad address",
+      "a",
+      {}
+     ],
+     "expect": {
+      "err": true
+     }
+    },
+    {
+     "call": "ui._raw.target.put",
+     "args": [
+      "shell:nosuchslot",
+      "a",
+      {
+       "items": []
+      },
+      {}
+     ],
+     "expect": {
+      "err": "no slot"
+     }
+    }
+   ]
+  }
+ ]
+}

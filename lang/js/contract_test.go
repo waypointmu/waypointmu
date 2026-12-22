@@ -83,7 +83,7 @@ type clientContract struct {
 }
 
 var allClientCaps = append(append([]perm.Capability{}, worldCaps...),
-	perm.DialogFiles, perm.UIScreen, perm.Process, perm.UIWorlds, perm.UIClient, perm.UIMenu, perm.GMCPSupports, perm.WorldsRead)
+	perm.DialogFiles, perm.UIArrangement, perm.UIScreen, perm.Process, perm.UIWorlds, perm.UIClient, perm.UIMenu, perm.GMCPSupports, perm.WorldsRead)
 
 func newClientContract(t *testing.T, c abi.Case) abitest.Engine {
 	rg := newClientRig(t)

@@ -30,6 +30,8 @@ var Contracts = []Contract{
 	{"protocols", "GMCP subscriptions deliver the same messages.", ""},
 	{"pkg", "Package settings read, write and notify the same.", ""},
 	{"io", "Files, stores, requests and media give the same results.", ""},
+	{"worlds", "The world list: names, ids and groups, for client-level extensions only.", ""},
+	{"arrangement", "Window arrangements saved by builds before API 41 (client-level import).", ""},
 	{"misc", "Calls without an area of their own answer the same.", ""},
 }
 

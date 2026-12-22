@@ -191,6 +191,7 @@ func init() {
 	jsRigs["wm"] = func(g *jsRig) {
 		m := newContractWM(g.t)
 		g.opts.WM = func(string) *wm.WM { return m }
+		g.opts.UI = m.Trees()
 		g.opts.Session = func(w string) string { return "s-" + w }
 	}
 	luaRigs["storage"] = func(g *luaRig) {} // Lua scripts read what they are handed; only JS packages have files here

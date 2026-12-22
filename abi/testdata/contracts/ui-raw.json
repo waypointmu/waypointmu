@@ -1,0 +1,816 @@
+{
+ "contract": "ui-raw",
+ "cases": [
+  {
+   "name": "catalogue-canvas-callback",
+   "rig": [
+    "wm"
+   ],
+   "steps": [
+    {
+     "call": "ui._raw.canvas",
+     "args": [],
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "call": "ui._raw.catalogue",
+     "args": [],
+     "expect": {
+      "type": "object"
+     }
+    },
+    {
+     "call": "ui._raw.callback",
+     "args": [
+      {
+       "$fn": "cb"
+      }
+     ],
+     "expect": {
+      "type": "string"
+     }
+    }
+   ]
+  },
+  {
+   "name": "mount-bind-data-unmount-js",
+   "engines": [
+    "js"
+   ],
+   "rig": [
+    "wm"
+   ],
+   "steps": [
+    {
+     "call": "ui._raw.callback",
+     "args": [
+      {
+       "$fn": "cb"
+      }
+     ],
+     "expect": {
+      "type": "string"
+     },
+     "save": "cb"
+    },
+    {
+     "call": "ui._raw.mount",
+     "args": [
+      {
+       "kind": "panel"
+      },
+      {
+       "id": "root",
+       "widget": "col",
+       "children": [
+        {
+         "id": "hp",
+         "widget": "gauge",
+         "props": {
+          "value": 0,
+          "max": 100
+         }
+        },
+        {
+         "id": "go",
+         "widget": "button",
+         "props": {
+          "text": "Go"
+         },
+         "on": {
+          "click": {
+           "callback": {
+            "$ref": "cb"
+           }
+          }
+         }
+        }
+       ]
+      }
+     ],
+     "expect": {
+      "type": "string"
+     },
+     "save": "tree"
+    },
+    {
+     "call": "ui._raw.bind",
+     "args": [
+      {
+       "$ref": "tree"
+      },
+      "hp",
+      "value",
+      "@vitals.hp"
+     ],
+     "expect": {
+      "done": true
+     }
+    },
+    {
+     "call": "ui._raw.setData",
+     "args": [
+      "vitals",
+      {
+       "hp": 40
+      }
+     ],
+     "expect": {
+      "done": true
+     }
+    },
+    {
+     "call": "ui._raw.patch",
+     "args": [
+      {
+       "$ref": "tree"
+      },
+      []
+     ],
+     "expect": {
+      "done": true
+     }
+    },
+    {
+     "call": "ui._raw.unmount",
+     "args": [
+      {
+       "$ref": "tree"
+      }
+     ],
+     "expect": {
+      "done": true
+     }
+    },
+    {
+     "call": "ui._raw.patch",
+     "args": [
+      {
+       "$ref": "tree"
+      },
+      []
+     ],
+     "expect": {
+      "err": "not this package's"
+     }
+    },
+    {
+     "call": "ui._raw.mount",
+     "args": [
+      {
+       "kind": "panel"
+      },
+      {
+       "id": "root",
+       "widget": "gauge"
+      }
+     ],
+     "expect": {
+      "err": "needs prop"
+     }
+    }
+   ]
+  },
+  {
+   "name": "mount-without-ui-js",
+   "engines": [
+    "js"
+   ],
+   "steps": [
+    {
+     "call": "ui._raw.mount",
+     "args": [
+      {
+       "kind": "panel"
+      },
+      {
+       "id": "root",
+       "widget": "col",
+       "children": []
+      }
+     ],
+     "expect": {
+      "err": "ui is not available"
+     }
+    },
+    {
+     "call": "ui._raw.unmount",
+     "args": [
+      "t1"
+     ],
+     "expect": {
+      "err": "ui is not available"
+     }
+    }
+   ]
+  },
+  {
+   "name": "anim",
+   "rig": [
+    "wm"
+   ],
+   "steps": [
+    {
+     "call": "ui.el.create",
+     "args": [
+      "gauge",
+      "hp",
+      {
+       "value": 1,
+       "max": 10
+      }
+     ]
+    },
+    {
+     "call": "ui._raw.anim.tween",
+     "args": [
+      "hp",
+      {
+       "opacity": 0
+      },
+      {
+       "ms": 200,
+       "ease": "linear"
+      }
+     ],
+     "expect": {
+      "type": "number"
+     },
+     "save": "a"
+    },
+    {
+     "call": "ui._raw.anim.tween",
+     "args": [
+      "hp",
+      {
+       "opacity": 0
+      },
+      {
+       "ms": 10,
+       "ease": "wobble"
+      }
+     ],
+     "expect": {
+      "err": ""
+     }
+    },
+    {
+     "call": "ui._raw.anim.tween",
+     "args": [
+      "hp",
+      {
+       "text": 0
+      },
+      {
+       "ms": 10
+      }
+     ],
+     "expect": {
+      "err": ""
+     }
+    },
+    {
+     "call": "ui._raw.anim.tween",
+     "args": [
+      "nosuch",
+      {
+       "opacity": 0
+      },
+      {
+       "ms": 10
+      }
+     ],
+     "expect": {
+      "err": "no such element"
+     }
+    },
+    {
+     "call": "ui._raw.anim.pause",
+     "args": [
+      {
+       "$ref": "a"
+      }
+     ],
+     "expect": {
+      "done": true
+     }
+    },
+    {
+     "call": "ui._raw.anim.resume",
+     "args": [
+      {
+       "$ref": "a"
+      }
+     ],
+     "expect": {
+      "done": true
+     }
+    },
+    {
+     "call": "ui._raw.anim.done",
+     "args": [
+      {
+       "$ref": "a"
+      },
+      {
+       "$fn": "done"
+      }
+     ],
+     "expect": {
+      "done": true
+     }
+    },
+    {
+     "call": "ui._raw.anim.stop",
+     "args": [
+      {
+       "$ref": "a"
+      },
+      {}
+     ],
+     "expect": {
+      "done": true
+     }
+    },
+    {
+     "call": "ui._raw.anim.pause",
+     "args": [
+      {
+       "$ref": "a"
+      }
+     ],
+     "expect": {
+      "err": "no such animation"
+     }
+    },
+    {
+     "call": "ui._raw.anim.effect",
+     "args": [
+      "hp",
+      "pulse",
+      {}
+     ],
+     "expect": {
+      "type": "number"
+     }
+    },
+    {
+     "call": "ui._raw.anim.effect",
+     "args": [
+      "nosuch",
+      "pulse",
+      {}
+     ],
+     "expect": {
+      "err": "no such element"
+     }
+    }
+   ]
+  },
+  {
+   "name": "wm-screens-windows-data",
+   "rig": [
+    "wm"
+   ],
+   "steps": [
+    {
+     "call": "ui._raw.wm.info",
+     "args": [],
+     "expect": {
+      "has": {
+       "current": "main",
+       "heads": [
+        {
+         "id": "gui",
+         "front": "gui"
+        }
+       ],
+       "console": {
+        "id": "console"
+       }
+      }
+     }
+    },
+    {
+     "call": "ui._raw.wm.screen",
+     "args": [
+      "main"
+     ],
+     "expect": {
+      "has": {
+       "name": "main"
+      }
+     }
+    },
+    {
+     "call": "ui._raw.wm.show",
+     "args": [
+      "main",
+      "gui"
+     ],
+     "expect": {
+      "done": true
+     }
+    },
+    {
+     "call": "ui._raw.wm.op",
+     "args": [
+      "console",
+      "raise",
+      null
+     ],
+     "expect": {
+      "done": true
+     }
+    },
+    {
+     "call": "ui._raw.wm.requestShow",
+     "args": [
+      "console"
+     ],
+     "expect": {
+      "done": true
+     }
+    },
+    {
+     "call": "ui._raw.wm.data.set",
+     "args": [
+      "a.b",
+      1
+     ],
+     "expect": {
+      "done": true
+     }
+    },
+    {
+     "call": "ui._raw.wm.data.get",
+     "args": [
+      "a.b"
+     ],
+     "expect": {
+      "ok": 1
+     }
+    },
+    {
+     "call": "ui._raw.wm.window",
+     "args": [
+      {
+       "id": "w1",
+       "title": "W"
+      },
+      {
+       "id": "r",
+       "widget": "col",
+       "children": []
+      }
+     ],
+     "expect": {
+      "has": {
+       "id": "w1"
+      }
+     }
+    },
+    {
+     "call": "ui._raw.wm.frame",
+     "args": [
+      "main",
+      {
+       "id": "r",
+       "widget": "col",
+       "children": []
+      }
+     ],
+     "expect": {
+      "type": "string"
+     }
+    },
+    {
+     "call": "ui._raw.wm.on",
+     "args": [
+      {
+       "$fn": "on"
+      }
+     ],
+     "expect": {
+      "done": true
+     }
+    },
+    {
+     "call": "ui._raw.wm.tile",
+     "args": [
+      "main",
+      "row",
+      [
+       "nosuchwindow"
+      ]
+     ],
+     "expect": {
+      "err": "no such window"
+     }
+    },
+    {
+     "call": "ui._raw.wm.attention",
+     "args": [
+      "console",
+      "info"
+     ],
+     "expect": {
+      "err": "activity or urgent"
+     }
+    },
+    {
+     "call": "ui._raw.wm.theme.state",
+     "args": [
+      "normal"
+     ],
+     "expect": {
+      "done": true
+     }
+    },
+    {
+     "call": "ui._raw.wm.theme.get",
+     "args": [
+      "nosuchtheme"
+     ],
+     "expect": {
+      "err": "no theme"
+     }
+    },
+    {
+     "call": "ui._raw.wm.theme.set",
+     "args": [
+      "nosuchtheme"
+     ],
+     "expect": {
+      "err": "no theme"
+     }
+    },
+    {
+     "call": "ui._raw.wm.theme.extend",
+     "args": [
+      "nosuchtheme",
+      "t3",
+      {}
+     ],
+     "expect": {
+      "err": "no theme"
+     }
+    },
+    {
+     "call": "ui._raw.wm.theme.register",
+     "args": [
+      {
+       "name": "t2"
+      }
+     ],
+     "expect": {
+      "err": "role"
+     }
+    },
+    {
+     "call": "ui._raw.wm.patch",
+     "args": [
+      "nosuchtree",
+      []
+     ],
+     "expect": {
+      "err": "no such tree"
+     }
+    },
+    {
+     "call": "ui._raw.wm.bind",
+     "args": [
+      "nosuchtree",
+      "n",
+      "p",
+      "data:x",
+      ""
+     ],
+     "expect": {
+      "err": "no such tree"
+     }
+    }
+   ]
+  },
+  {
+   "name": "wm-focus-is-the-players-in-lua-and-needs-ui-focus-in-js",
+   "rig": [
+    "wm"
+   ],
+   "steps": [
+    {
+     "call": "ui._raw.wm.focus",
+     "args": [
+      "console",
+      "gui"
+     ],
+     "expect": {
+      "err": "ui:focus"
+     },
+     "lua": {
+      "expect": {
+       "done": true
+      }
+     },
+     "note": "a package needs ui:focus (JS: the script is a world package); Lua's console script is the player's own"
+    }
+   ]
+  },
+  {
+   "name": "mapview-needs-a-tree",
+   "rig": [
+    "wm"
+   ],
+   "steps": [
+    {
+     "call": "ui._raw.mapview.packs",
+     "args": [],
+     "expect": {
+      "ok": []
+     }
+    },
+    {
+     "call": "ui._raw.mapview.load",
+     "args": [
+      "nosuchtree",
+      "n",
+      {}
+     ],
+     "expect": {
+      "err": "no such tree"
+     }
+    },
+    {
+     "call": "ui._raw.mapview.view",
+     "args": [
+      "nosuchtree",
+      "n",
+      {}
+     ],
+     "expect": {
+      "err": "no such tree"
+     }
+    },
+    {
+     "call": "ui._raw.mapview.markers",
+     "args": [
+      "nosuchtree",
+      "n",
+      []
+     ],
+     "expect": {
+      "err": "no such tree"
+     }
+    },
+    {
+     "call": "ui._raw.mapview.highlight",
+     "args": [
+      "nosuchtree",
+      "n",
+      [],
+      {}
+     ],
+     "expect": {
+      "err": "no such tree"
+     }
+    },
+    {
+     "call": "ui._raw.mapview.mode",
+     "args": [
+      "nosuchtree",
+      "n",
+      "x"
+     ],
+     "expect": {
+      "err": "no such tree"
+     }
+    },
+    {
+     "call": "ui._raw.mapview.pack",
+     "args": [
+      "nosuchtree",
+      "n",
+      "x"
+     ],
+     "expect": {
+      "err": "a pack is package:"
+     }
+    },
+    {
+     "call": "ui._raw.mapview.patch",
+     "args": [
+      "nosuchtree",
+      "n",
+      {}
+     ],
+     "expect": {
+      "done": true
+     }
+    },
+    {
+     "call": "ui._raw.mapview.effects",
+     "args": [
+      "nosuchtree",
+      "n",
+      []
+     ],
+     "expect": {
+      "err": "effects is"
+     },
+     "lua": {
+      "expect": {
+       "err": "no such tree"
+      }
+     },
+     "note": "an empty list is read as effects by JS and as a missing tree by Lua: arguments cross as JSON in JS and as tables in Lua"
+    }
+   ]
+  },
+  {
+   "name": "mud3d-and-mudart",
+   "rig": [
+    "wm"
+   ],
+   "steps": [
+    {
+     "call": "ui._raw.mud3d.configure",
+     "args": [
+      {}
+     ],
+     "expect": {
+      "done": true
+     }
+    },
+    {
+     "call": "ui._raw.mud3d.load",
+     "args": [
+      {}
+     ],
+     "expect": {
+      "err": "cannot read"
+     }
+    },
+    {
+     "call": "ui._raw.mud3d.unload",
+     "args": [
+      "x"
+     ],
+     "expect": {
+      "done": true
+     }
+    },
+    {
+     "call": "ui._raw.mudart.frame",
+     "args": [
+      {},
+      {}
+     ],
+     "expect": {
+      "err": "cannot read"
+     }
+    },
+    {
+     "call": "ui._raw.mudart.info",
+     "args": [
+      {}
+     ],
+     "expect": {
+      "err": "cannot read"
+     }
+    }
+   ]
+  },
+  {
+   "name": "workspace",
+   "rig": [
+    "wm"
+   ],
+   "steps": [
+    {
+     "call": "ui._raw.workspace.open",
+     "args": [
+      {},
+      {
+       "$fn": "w"
+      }
+     ],
+     "expect": {
+      "err": "needs an id"
+     }
+    },
+    {
+     "call": "ui._raw.workspace.call",
+     "args": [
+      "nosuchtree",
+      "method"
+     ],
+     "expect": {
+      "err": "no workspace"
+     }
+    }
+   ]
+  }
+ ]
+}

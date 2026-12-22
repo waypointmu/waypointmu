@@ -1,0 +1,8 @@
+{"contract":"arrangement","cases":[
+ {"name":"legacy-is-for-the-clients-own-extension","engines":["js"],"rig":["client","client-worlds"],"steps":[
+  {"call":"ui.arrangement.legacy","expect":{"err":true},"note":"no arrangement store in this rig: the call must fail plainly, not panic"}
+ ]},
+ {"name":"legacy-refused-to-a-world-package","engines":["js"],"steps":[
+  {"call":"ui.arrangement.legacy","expect":{"err":true}}
+ ]}
+]}

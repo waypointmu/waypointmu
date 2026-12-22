@@ -1,0 +1,15 @@
+{"contract":"worlds","cases":[
+ {"name":"list-and-get","engines":["js"],"rig":["client","client-worlds"],"steps":[
+  {"call":"worlds.list","expect":{"has":[{"name":"alpha","id":"1","group":"g"},{"name":"beta","id":"2"}]}},
+  {"call":"worlds.get","args":["BETA"],"expect":{"has":{"name":"beta","id":"2"}},"note":"names match without regard to case"},
+  {"call":"worlds.get","args":["nope"],"expect":{"null":true}}
+ ]},
+ {"name":"needs-the-capability","engines":["js"],"rig":["client","client-worlds","client-nocaps"],"steps":[
+  {"call":"worlds.list","expect":{"err":"permission denied"}},
+  {"call":"worlds.get","args":["alpha"],"expect":{"err":"permission denied"}}
+ ]},
+ {"name":"client-level-only","engines":["js"],"steps":[
+  {"call":"worlds.list","expect":{"err":true}},
+  {"call":"worlds.get","args":["alpha"],"expect":{"err":true}}
+ ]}
+]}
