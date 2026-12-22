@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/waypointmu/waypointmu/abi"
 	"github.com/waypointmu/waypointmu/core"
 	"github.com/waypointmu/waypointmu/debug"
 	"github.com/waypointmu/waypointmu/display"
@@ -138,6 +139,8 @@ type Options struct {
 	ArrangementPath func(world string) string
 	// Widgets is the client's widget set (wpmu.widgets, api_widgets.go); nil = not available.
 	Widgets WidgetsHost
+	// State is the app-state tree behind wpmu.state; nil = not available.
+	State abi.StateHost
 	// WorldOpen reports whether a world has a session (and so a window manager worth changing);
 	// wpmu.ui.arrangement on another world then only touches its file. Nil: every world is open.
 	WorldOpen func(world string) bool

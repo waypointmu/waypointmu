@@ -261,6 +261,34 @@ function wpmu.settings.set(name, value) end
 ---@return string|nil error
 function wpmu.settings.unset(name) end
 
+--- Reads path again and returns null while its version is still version, else the new {path, value, version}: a versioned snapshot a script asks for when it wakes, with no callback to keep.
+--- Permission: state:read (or state:read:<path>; official client extensions only).
+---@param path string
+---@param version string
+---@return table|nil
+---@return string|nil error
+function wpmu.state.changed(path, version) end
+
+--- Reads the app-state tree at path: {path, value, version}. The value is plain data with secrets removed (names like token, password, key); version changes when the value does. Paths: worlds, worlds/<w>/{windows,slots,widgets,packages,settings,textports}, vars/tf, client/{engine,settings,packages}, permissions, providers (state.providers lists them all). Big streams page with a query: worlds/<w>/textports/main/lines?before=<seq>&limit=50.
+--- Permission: state:read (or state:read:<path>; official client extensions only).
+---@param path string
+---@return table|nil
+---@return string|nil error
+function wpmu.state.get(path) end
+
+--- Lists what is below a path of the app-state tree: [{name, kind, size?, doc?}], kind being object, array, value or provider (a registered path below it). An empty path lists the top.
+--- Permission: state:read (or state:read:<path>; official client extensions only).
+---@param path? string
+---@return table|nil
+---@return string|nil error
+function wpmu.state.list(path) end
+
+--- Lists every registered path pattern of the app-state tree with its description: [{pattern, doc}]; a * matches one segment.
+--- Permission: state:read (the blank permission).
+---@return table|nil
+---@return string|nil error
+function wpmu.state.providers() end
+
 --- Asks how well the display supports a named feature (full, degraded, none).
 --- Permission: none.
 ---@param name string

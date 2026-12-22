@@ -80,6 +80,7 @@ func (c jsCtx) Hosts() abi.Hosts {
 	o := c.r.rt.rs.o
 	h.Focus, h.ClipboardSet, h.ClipboardGet, h.ArrangementPath = o.Focus, o.Clipboard, o.ClipboardRead, o.ArrangementPath
 	h.GMCP = o.GMCP
+	h.State = o.State
 	h.Input, h.Settings = c.r.rt.rs.o.Input, c.r.rt.rs.o.Settings
 	return h
 }

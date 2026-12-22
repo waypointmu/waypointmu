@@ -2,7 +2,7 @@
 
 # wpmu API reference (generated)
 
-API version: 50. 297 entries.
+API version: 51. 301 entries.
 
 Kinds: `sync` returns its result directly, `async` returns a Promise (JavaScript) or yields (other languages), `stub` exists but throws `wpmu.<name> is not implemented yet`.
 
@@ -134,6 +134,10 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.settings.set` | `name, value` | none (value checked by world.CheckScriptWrite) | Writes a script-visible setting. |
 | sync | `wpmu.settings.unset` | `name` | none | Clears a script-visible setting back to its default. |
 | async | `wpmu.sleep` | `ms` | none (counted by script_max_waits) | Resolves after a delay without blocking the loop. |
+| sync | `wpmu.state.changed` | `path, version` | state:read (or state:read:<path>; official client extensions only) | Reads path again and returns null while its version is still version, else the new {path, value, version}: a versioned snapshot a script asks for when it wakes, with no callback to keep. |
+| sync | `wpmu.state.get` | `path` | state:read (or state:read:<path>; official client extensions only) | Reads the app-state tree at path: {path, value, version}. The value is plain data with secrets removed (names like token, password, key); version changes when the value does. Paths: worlds, worlds/<w>/{windows,slots,widgets,packages,settings,textports}, vars/tf, client/{engine,settings,packages}, permissions, providers (state.providers lists them all). Big streams page with a query: worlds/<w>/textports/main/lines?before=<seq>&limit=50. |
+| sync | `wpmu.state.list` | `path` | state:read (or state:read:<path>; official client extensions only) | Lists what is below a path of the app-state tree: [{name, kind, size?, doc?}], kind being object, array, value or provider (a registered path below it). An empty path lists the top. |
+| sync | `wpmu.state.providers` |  | state:read (the blank permission) | Lists every registered path pattern of the app-state tree with its description: [{pattern, doc}]; a * matches one segment. |
 | sync | `wpmu.stats` |  | none | Returns counts of this world's JS triggers, aliases and timers. |
 | sync | `wpmu.store._ls.clear` |  | none | Internal: clears localStorage. |
 | sync | `wpmu.store._ls.load` |  | none | Internal: loads localStorage as an object. |

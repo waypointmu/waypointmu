@@ -11,13 +11,16 @@ type withToken struct {
 
 func TestRedactHidesSecretNames(t *testing.T) {
 	got := Redact(map[string]any{
-		"name": "x", "apiKey": "k", "api_key": "k", "password": "p", "authHeader": "a", "keys": []any{"w"}, "keyboard": "us", "hotkey": "F1",
+		"name": "x", "apiKey": "k", "api_key": "k", "password": "p", "authHeader": "a", "keys": []any{"w"}, "keyboard": "us", "hotkey": "F1", "worldKey": "w@x", "privateKey": "pk",
 		"nested": map[string]any{"bearerToken": "b", "list": []any{withToken{"n", "t"}}}, "empty": map[string]any{"token": ""},
 	}, 0).(map[string]any)
 	for _, k := range []string{"apiKey", "api_key", "password", "authHeader"} {
 		if got[k] != Hidden {
 			t.Errorf("%s = %v", k, got[k])
 		}
+	}
+	if got["privateKey"] != Hidden || got["worldKey"] != "w@x" || got["hotkey"] != "F1" {
+		t.Error("key names", got)
 	}
 	if got["name"] != "x" || got["keyboard"] != "us" {
 		t.Error("an ordinary name was hidden", got)

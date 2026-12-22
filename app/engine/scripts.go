@@ -262,6 +262,7 @@ func (e *Engine) luaWorlds() *lua.Worlds {
 			OnSlots:     e.slotsChanged,    // wpmu.ui.slot, wpmu.ui.bar (slots.go)
 			Display:     func(string) display.Caps { return e.caps },
 			Widgets:     jsWidgets{e}, // wpmu.widgets (userwidgets.go)
+			State:       e.State(),    // wpmu.state (remotestate.go)
 		})
 		sc.lua.SetContexts(e.ctx.cs, e.confinedAt) // each world's state in its context (contexts.go)
 		_ = sc.reg.RegisterMatcher(lua.Matcher{Worlds: sc.lua})
@@ -560,6 +561,7 @@ func (e *Engine) jsRuntimes() (*js.Runtimes, error) {
 		ArrangementPath: e.layoutsPath, // wpmu.ui.arrangement (panels.go)
 		WorldOpen:       e.worldIsOpen,
 		Widgets:         jsWidgets{e}, // wpmu.widgets (userwidgets.go)
+		State:           e.State(),    // wpmu.state (remotestate.go)
 		Display:         func(string) display.Caps { return e.caps },
 		Fetch: func(p perm.Principal) *fetch.Client {
 			return fetch.New(fetch.Config{CacheDir: filepath.Join(e.data, "cache", "fetch"),

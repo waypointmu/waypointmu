@@ -60,6 +60,7 @@ func (c luaCtx) Hosts() abi.Hosts {
 		h.ArrangementPath = v.(ArrangementHost).Path
 	}
 	h.GMCP = c.r.gmcpState()
+	h.State = c.r.opts.State
 	h.Input = c.r.InputLine()
 	if sh := c.r.Settings(); sh != nil {
 		h.Settings = sh

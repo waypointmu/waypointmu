@@ -1,4 +1,4 @@
-api 50
+api 51
 sync clipboard.get()
 sync clipboard.set(text)
 stub commands.add()
@@ -119,6 +119,10 @@ sync settings.list()
 sync settings.set(name, value)
 sync settings.unset(name)
 async sleep(ms)
+sync state.changed(path, version)
+sync state.get(path)
+sync state.list(path)
+sync state.providers()
 sync stats()
 sync store._ls.clear()
 sync store._ls.load()

@@ -117,6 +117,18 @@ declare namespace wpmu {
   /** Clears a script-visible setting back to its default.
    *  Permission: none. */
   function settings_unset(name: string): boolean; // settings.unset
+  /** Reads path again and returns null while its version is still version, else the new {path, value, version}: a versioned snapshot a script asks for when it wakes, with no callback to keep.
+   *  Permission: state:read (or state:read:<path>; official client extensions only). */
+  function state_changed(path: string, version: string): Record<string, unknown>; // state.changed
+  /** Reads the app-state tree at path: {path, value, version}. The value is plain data with secrets removed (names like token, password, key); version changes when the value does. Paths: worlds, worlds/<w>/{windows,slots,widgets,packages,settings,textports}, vars/tf, client/{engine,settings,packages}, permissions, providers (state.providers lists them all). Big streams page with a query: worlds/<w>/textports/main/lines?before=<seq>&limit=50.
+   *  Permission: state:read (or state:read:<path>; official client extensions only). */
+  function state_get(path: string): Record<string, unknown>; // state.get
+  /** Lists what is below a path of the app-state tree: [{name, kind, size?, doc?}], kind being object, array, value or provider (a registered path below it). An empty path lists the top.
+   *  Permission: state:read (or state:read:<path>; official client extensions only). */
+  function state_list(path?: string): unknown[]; // state.list
+  /** Lists every registered path pattern of the app-state tree with its description: [{pattern, doc}]; a * matches one segment.
+   *  Permission: state:read (the blank permission). */
+  function state_providers(): unknown[]; // state.providers
   /** Asks how well the display supports a named feature (full, degraded, none).
    *  Permission: none. */
   function supports(name: string): string; // supports

@@ -55,7 +55,7 @@ type WidgetState struct {
 // WidgetReport is a world's widgets.
 type WidgetReport struct {
 	World   string        `json:"world"`
-	Key     string        `json:"key,omitempty"` // what the choices are kept under (a relay world's key)
+	Key     string        `json:"worldKey,omitempty"` // what the choices are kept under (a relay world's key)
 	Game    string        `json:"gameType,omitempty"`
 	Widgets []WidgetState `json:"widgets"`
 }
@@ -95,7 +95,7 @@ type PackageRow struct {
 // PackageReport is a world's packages.
 type PackageReport struct {
 	World      string       `json:"world"`
-	Key        string       `json:"key,omitempty"`
+	Key        string       `json:"worldKey,omitempty"`
 	AttachedTo string       `json:"attachedViaRelay,omitempty"` // the relay that holds the world, if one does
 	Packages   []PackageRow `json:"packages"`
 }

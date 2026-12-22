@@ -85,6 +85,11 @@ const (
 	// declared on them (wpmu.worlds), hear world.opened/world.connected, and name a world in
 	// wpmu.ui.arrangement and wpmu.world.gplus. Official only.
 	UIWorlds Capability = "ui:worlds"
+	// StateRead lets a client-level extension read the app-state tree (wpmu.state): the worlds, their
+	// windows, widgets, packages, settings and variables, secrets removed. The blank form covers
+	// every path; "state:read:worlds" only the paths below worlds (a target is the leading path
+	// segments, as ui:slot:<slot> names a slot). Official only; the inspector realms hold it.
+	StateRead Capability = "state:read"
 	// LuaReflect: Lua's debug reflection functions in the world's shared state, when
 	// lua_debug_reflection is "ask" (ReflectDecision).
 	LuaReflect Capability = "lua:reflect"
@@ -102,7 +107,7 @@ func Call(pkg, name string) Capability { return Capability("call:" + pkg + "/" +
 // clientReach are the Client capabilities by name.
 var clientReach = map[Capability]bool{
 	WorldsAll: true, WorldsSession: true, UIWorlds: true, SessionReconnect: true, DialogFiles: true, WorldsRead: true, WorldsConnect: true, UIClient: true, UIWindow: true,
-	KeysGlobal: true, SettingsClient: true, PackagesManage: true, UIAll: true, TFEval: true,
+	KeysGlobal: true, SettingsClient: true, PackagesManage: true, UIAll: true, TFEval: true, StateRead: true,
 }
 
 // outsideReach are the Outside capabilities without a parameter.
@@ -117,7 +122,7 @@ var outsideReach = map[Capability]bool{
 func (c Capability) Reach() Reach {
 	s := string(c)
 	switch {
-	case clientReach[c]:
+	case clientReach[c], IsStateRead(c):
 		return ReachClient
 	case outsideReach[c],
 		strings.HasPrefix(s, "net:"), strings.HasPrefix(s, "fs:read:"), strings.HasPrefix(s, "fs:write:"), strings.HasPrefix(s, "exec:"),
@@ -138,7 +143,7 @@ func ReachOf(c Capability) Reach { return c.Reach() }
 var Known = []Capability{
 	UIWorld, SessionSend, SessionCapture, SessionLines, PlayerInput, GMCPSupports, Store, Media, FetchGamePacks, UICommands, UIMenu,
 	UIFocus, UIWorkspace, UIScreen, PackagesInstall, UIArrangement, UIBar, UISlot, UIOverlay, UIOverlayCover, UIOverlayOther,
-	WorldsRead, WorldsAll, WorldsSession, UIWorlds, SessionReconnect, DialogFiles, WorldsConnect, UIClient, UIWindow, KeysGlobal, SettingsClient, PackagesManage, UIAll, TFEval,
+	WorldsRead, WorldsAll, WorldsSession, UIWorlds, SessionReconnect, DialogFiles, WorldsConnect, UIClient, UIWindow, KeysGlobal, SettingsClient, PackagesManage, UIAll, TFEval, StateRead,
 	ClipboardWrite, ClipboardRead, Notify, SpeechListen, SpeechSpeak, EventsGlobal, LuaReflect, Process,
 }
 
@@ -164,6 +169,7 @@ var wording = map[Capability]string{
 	UIOverlayCover:   "draw over your game text",
 	UIOverlayOther:   "put items on another package's windows",
 	UIWorlds:         "list your worlds, add its own fields to them, and rearrange their windows",
+	StateRead:        "read the state of this client: your worlds, windows, widgets, packages, settings and variables (secrets removed)",
 	UIWorkspace:      "take over the whole window with a workspace",
 	UIScreen:         "show its own screen (a web page without network access) inside the app",
 	PackagesInstall:  "install other packages",
@@ -216,6 +222,8 @@ func Wording(c Capability) string {
 		return "show a row of buttons above the input line"
 	case strings.HasPrefix(s, "ui:overlay.other:"):
 		return "draw over the window " + strings.TrimPrefix(s, "ui:overlay.other:") + " of another package"
+	case strings.HasPrefix(s, "state:read:"):
+		return "read the part of the client's state below " + strings.TrimPrefix(s, "state:read:")
 	case strings.HasPrefix(s, "command:"):
 		return "answer the command /" + strings.TrimPrefix(s, "command:") + " when you type it"
 	case strings.HasPrefix(s, "call:"):
@@ -231,7 +239,22 @@ func Prompt(c Capability) string { return Wording(c) + " (" + string(c) + ")" }
 // addressing worlds by name. Everyone else is denied it, whatever the manifest declares and
 // whatever the user answers: it is not asked, not granted and not remembered.
 func OfficialOnly(c Capability) bool {
-	return c == WorldsSession || c == UIWorlds || c == SessionReconnect || c == DialogFiles
+	return c == WorldsSession || c == UIWorlds || c == SessionReconnect || c == DialogFiles || IsStateRead(c)
+}
+
+// IsStateRead reports whether c is state:read or one of its targets (state:read:<path>).
+func IsStateRead(c Capability) bool {
+	return c == StateRead || strings.HasPrefix(string(c), string(StateRead)+":")
+}
+
+// StateReadCap is the permission for the part of the state tree below path: state:read:worlds,
+// state:read:worlds/trek. An empty path is the blank permission.
+func StateReadCap(path string) Capability {
+	path = strings.Trim(path, "/")
+	if path == "" {
+		return StateRead
+	}
+	return Capability(string(StateRead) + ":" + path)
 }
 
 // ErrWorldClientReach is the install refusal for a world package declaring a Client capability.

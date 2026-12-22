@@ -162,6 +162,8 @@ type Options struct {
 	OnSlots func(world string)
 	// Widgets is the client's widget set behind wpmu.widgets. Nil: "widgets are not available".
 	Widgets WidgetsHost
+	// State is the app-state tree behind wpmu.state. Nil: not available.
+	State abi.StateHost
 	// Display gives the head's display capabilities for a world (wpmu.display, wpmu.supports). Nil: none known.
 	Display func(world string) display.Caps
 }

@@ -16,7 +16,7 @@ import (
 const Hidden = "[redacted]"
 
 // secretName matches the names of values that hold a secret. It errs on the side of hiding.
-var secretName = regexp.MustCompile(`(?i)(token|passw|passphrase|secret|credential|cookie|bearer|auth|api.?key|private.?key|signing|session.?key|(^|[._-])key$|[a-z]Key$)`)
+var secretName = regexp.MustCompile(`(?i)(token|passw|passphrase|secret|credential|cookie|bearer|auth|(api|private|access|signing|session|encryption|license)[-_.]?key|(^|[._-])key$)`)
 
 // SecretName says whether a variable, field or setting called name holds a secret.
 func SecretName(name string) bool { return secretName.MatchString(name) }

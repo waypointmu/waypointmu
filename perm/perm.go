@@ -154,8 +154,12 @@ func Covers(granted, want Capability) bool {
 	switch {
 	case g == string(UISlot) && strings.HasPrefix(w, "ui:slot:"),
 		g == string(UIBar) && strings.HasPrefix(w, "ui:bar:"),
-		g == string(UIOverlayOther) && strings.HasPrefix(w, "ui:overlay.other:"):
+		g == string(UIOverlayOther) && strings.HasPrefix(w, "ui:overlay.other:"),
+		g == string(StateRead) && strings.HasPrefix(w, "state:read:"):
 		return true // the blank form means any target of its kind
+	case strings.HasPrefix(g, "state:read:") && strings.HasPrefix(w, "state:read:"):
+		// a path covers the paths below it
+		return w == g || strings.HasPrefix(w, g+"/")
 	case strings.HasPrefix(g, "ui:overlay.other:") && strings.HasPrefix(w, "ui:overlay.other:"):
 		// a window covers its regions
 		return strings.HasPrefix(w, g+"#")

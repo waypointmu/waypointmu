@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/waypointmu/waypointmu/statetree"
 	"github.com/waypointmu/waypointmu/swp/proto"
 )
 
@@ -118,5 +119,77 @@ func TestRemoteEvalLuaAndTF(t *testing.T) {
 	}
 	if r := e.RemoteEval("tf", "", "=1+1"); r.Error != nil || len(r.Values) != 1 || r.Values[0].Text != "2" {
 		t.Fatalf("%+v", r)
+	}
+}
+
+// The state tree answers the same in Lua and JS (wpmu.state, the player's console holds
+// state:read), and a secret-looking name is hidden by the registry.
+func TestStateTreeFromTheConsoleRealms(t *testing.T) {
+	e, rec := newEngine(t)
+	stdWidgets(t, e, rec, "map")
+	attachWorld(t, e, "circlemud")
+	e.State().Register("test/secret", "a provider with a token", func(*statetree.Call) (any, error) {
+		return map[string]any{"name": "n", "apiToken": "abc", "nested": map[string]any{"password": "p"}}, nil
+	})
+	r := e.RemoteEval("lua", "", `return wpmu.state.get("test/secret").value.apiToken`)
+	if r.Error != nil || len(r.Values) != 1 || !strings.Contains(r.Values[0].Text, "[redacted]") {
+		t.Fatalf("lua: %+v %v", r, r.Error)
+	}
+	r = e.RemoteEval("lua", "", `local l = wpmu.state.list("worlds"); return l[1].name`)
+	if r.Error != nil || len(r.Values) != 1 || !strings.Contains(r.Values[0].Text, "@home%2Fs1") {
+		t.Fatalf("lua list: %+v %v", r, r.Error)
+	}
+	r = e.RemoteEval("lua", "", `local v = wpmu.state.get("worlds"); return wpmu.state.changed("worlds", v.version) == nil`)
+	if r.Error != nil || len(r.Values) != 1 || r.Values[0].Text != "true" {
+		t.Fatalf("lua changed: %+v %v", r, r.Error)
+	}
+	if r = e.RemoteEval("lua", "", `local ok, err = wpmu.state.get("nowhere/at/all"); return err`); r.Error != nil || !strings.Contains(r.Values[0].Text, "no state at") {
+		t.Fatalf("lua error: %+v", r)
+	}
+	r = e.RemoteEval("js", "", `JSON.stringify(wpmu.state.get("test/secret").value)`)
+	if r.Error != nil || len(r.Values) != 1 || strings.Contains(r.Values[0].Text, "abc") || !strings.Contains(r.Values[0].Text, "redacted") {
+		t.Fatalf("js: %+v %v", r, r.Error)
+	}
+	r = e.RemoteEval("js", "", `wpmu.state.providers().length > 5`)
+	if r.Error != nil || len(r.Values) != 1 || r.Values[0].Text != "true" {
+		t.Fatalf("js providers: %+v %v", r, r.Error)
+	}
+}
+
+// Windows, widgets and packages of a relay-attached world are in the tree under its tab.
+func TestStateTreeHasTheStructuredModel(t *testing.T) {
+	e, rec := newEngine(t)
+	stdWidgets(t, e, rec, "map")
+	r := attachWorld(t, e, "circlemud")
+	_ = e.Do(func() {
+		r.Data(attKeyT, proto.GmcpMsg{T: "gmcp", Package: "Room.Info", Data: []byte(`{"num":1}`)}, true)
+	})
+	reg := e.State()
+	w, err := reg.Get("worlds/" + statetree.Escape(attTab))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := w.Value.(map[string]any)
+	if m["kind"] != "attached" || m["relay"] != "home" || m["worldKey"] != attKeyT {
+		t.Fatalf("%v", m)
+	}
+	for _, p := range []string{"windows", "slots", "widgets", "packages", "settings", "textports"} {
+		if _, err := reg.Get("worlds/" + statetree.Escape(attTab) + "/" + p); err != nil {
+			t.Errorf("%s: %v", p, err)
+		}
+	}
+	wd, _ := reg.Get("worlds/" + statetree.Escape(attTab) + "/widgets/widgets/map/label")
+	if s, _ := wd.Value.(string); s == "" {
+		t.Errorf("widget label: %+v", wd)
+	}
+	if v, err := reg.Get("client/engine"); err != nil || v.Value.(map[string]any)["apiVersion"] == nil {
+		t.Errorf("client/engine: %v %v", v, err)
+	}
+	if _, err := reg.Get("permissions"); err != nil {
+		t.Error(err)
+	}
+	l, err := reg.List("worlds/" + statetree.Escape(attTab))
+	if err != nil || len(l) < 6 {
+		t.Errorf("list: %v %v", l, err)
 	}
 }
