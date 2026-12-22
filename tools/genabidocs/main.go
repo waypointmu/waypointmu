@@ -44,6 +44,9 @@ func Generate(golden, descs []byte) (string, error) {
 	}
 	// entries of the language-neutral table carry their own text (abi/): it wins
 	for _, e := range abi.Table() {
+		if e.TierOf() == abi.Legacy {
+			continue
+		}
 		d[e.Path] = Description{Permission: e.PermDoc, Description: e.Doc}
 	}
 	var es []entry

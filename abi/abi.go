@@ -56,6 +56,9 @@ const (
 	// Native: the engine's idiom is the whole point; the table records the capability, the reason
 	// and a contract test every engine's native implementation must pass.
 	Native Tier = "native"
+	// Legacy: not migrated yet; the entry is only listed (path, kind, parameters) and keeps its
+	// hand-written registration in each engine.
+	Legacy Tier = "legacy"
 )
 
 // Func is a script function passed as an argument; Call runs it in the owner's scope on the
@@ -203,7 +206,7 @@ var ErrNoAdapter = errors.New("abi: no adapter for this engine")
 // BindAll attaches every callable entry with b. It returns the paths a binder could not take.
 func BindAll(b Binder) (unbound []string) {
 	for _, e := range Table() {
-		if e.TierOf() == Native || e.Handler == nil {
+		if e.TierOf() == Native || e.TierOf() == Legacy || e.Handler == nil {
 			continue
 		}
 		if err := b.Bind(e); err != nil {
@@ -218,7 +221,7 @@ var table []*Entry
 // Register adds entries to the table; it panics on a duplicate path (called from init).
 func Register(es ...*Entry) {
 	for _, e := range es {
-		if e.Path == "" || (e.Handler == nil && e.Tier != Native) {
+		if e.Path == "" || (e.Handler == nil && e.Tier != Native && e.Tier != Legacy) {
 			panic("abi: an entry needs a path and a handler (a Native entry needs only a path)")
 		}
 		if e.Tier == Native && (e.Why == "" || e.Contract == "") {
@@ -267,4 +270,22 @@ func (e *Entry) Shape() string {
 // WrapPermission is an error that wraps ErrPermission with a reason.
 func WrapPermission(format string, a ...any) error {
 	return fmt.Errorf("%w: %s", ErrPermission, fmt.Sprintf(format, a...))
+}
+
+func init() {
+	for _, l := range strings.Split(legacy, "\n") {
+		f := strings.SplitN(strings.TrimSpace(l), " ", 2)
+		if len(f) != 2 {
+			continue
+		}
+		sig := f[1]
+		i := strings.Index(sig, "(")
+		e := &Entry{Path: sig[:i], Kind: Kind(f[0]), Tier: Legacy, Why: "not migrated yet"}
+		for _, p := range strings.Split(strings.TrimSuffix(sig[i+1:], ")"), ", ") {
+			if p != "" {
+				e.Params = append(e.Params, Param{Name: p, Type: "any"})
+			}
+		}
+		table = append(table, e)
+	}
 }
