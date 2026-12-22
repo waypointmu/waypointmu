@@ -123,18 +123,6 @@
   "description": "Stub: not implemented.",
   "permission": "n/a"
  },
- "hints.clear": {
-  "description": "Removes a hint by id.",
-  "permission": "none"
- },
- "hints.on": {
-  "description": "Listens to hint events (activation, dismissal).",
-  "permission": "none"
- },
- "hints.show": {
-  "description": "Shows a hint to the player (needs a window manager).",
-  "permission": "none"
- },
  "http.request": {
   "description": "Makes an HTTP request with method, headers and body options.",
   "permission": "net:<host> (not verified)"
@@ -742,18 +730,6 @@
  "http.download": {
   "description": "GETs an http or https URL and writes a 2xx body to path in the package folder (fs.write's path rules, no creating folders); 64 MiB cap; resolves {status, url, size}, rejects on any other answer and writes nothing.",
   "permission": "net:<host>"
- },
- "keys.bind": {
-  "description": "Binds a key chord (e.g. \"Ctrl+Shift+F5\"; modifiers Ctrl, Alt, Shift, Meta) to a function, run on the engine loop, or to a command string, sent as the player's typed command. Returns the binding id. The most recent enabled binding of a chord wins a press; the head sends the key on only when no binding took it. Bindings go when the package's realm closes.",
-  "permission": "input"
- },
- "keys.enable": {
-  "description": "Turns a binding of the package on or off.",
-  "permission": "input"
- },
- "keys.unbind": {
-  "description": "Removes a binding of the package.",
-  "permission": "input"
  },
  "surface.alpha": {
   "description": "Sets the global alpha, 0 to 1.",

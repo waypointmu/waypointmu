@@ -7,22 +7,16 @@ package js
 // requestShow. Cairn wraps the ui._raw ones as Window methods.
 
 import (
-	"encoding/json"
-	"errors"
+	"github.com/waypointmu/waypointmu/abi"
 
-	"github.com/waypointmu/waypointmu/hints"
 	"github.com/waypointmu/waypointmu/perm"
-	"github.com/waypointmu/waypointmu/ui/wm"
 )
 
 // HintsFunc is the client's hints service for one world: op show (with h), clear (h.ID, "" for
 // all of owner's), on (whether owner's category is on).
-type HintsFunc func(world, owner, op string, h hints.Hint) (any, error)
+type HintsFunc = abi.HintsFunc
 
 var wmAPI = []APIEntry{
-	{"hints.show", Sync, []string{"hint"}},
-	{"hints.clear", Sync, []string{"id"}},
-	{"hints.on", Sync, nil},
 	{"ui.panels", Sync, nil},
 	{"ui._raw.wm.attention", Sync, []string{"id", "level"}},
 	{"ui._raw.wm.requestShow", Sync, []string{"id"}},
@@ -43,53 +37,6 @@ func (r *Realm) hintsOwner() string {
 func init() {
 	API = append(API, wmAPI...)
 	fns := map[string]syncFn{
-		"hints.show": func(r *Realm, a args) (any, error) {
-			f := r.rt.rs.o.Hints
-			if f == nil {
-				return nil, errors.New("hints are not available in this client")
-			}
-			var in struct {
-				ID       string `json:"id"`
-				Text     string `json:"text"`
-				Short    string `json:"short"`
-				Context  string `json:"context"`
-				Panel    string `json:"panel"`
-				Priority int    `json:"priority"`
-				Once     bool   `json:"once"`
-				Category string `json:"category"`
-			}
-			if len(a) < 1 || json.Unmarshal(a[0], &in) != nil {
-				return nil, errors.New("hints.show: give {id, text, context?, panel?, priority?, once?, short?}")
-			}
-			owner := r.hintsOwner()
-			h := hints.Hint{ID: in.ID, Text: in.Text, Short: in.Short, Context: in.Context, Priority: in.Priority,
-				Owner: owner, Category: in.Category}
-			if in.Context == "panel" || in.Panel != "" {
-				// a panel of the caller's own: its id becomes the panel's key
-				h.Context = "panel:" + wm.PanelKeyFor(r.uiOwner(), in.Panel)
-				if owner == "user" {
-					h.Context = "panel:" + wm.PanelKeyFor("user", in.Panel)
-				}
-			}
-			if in.Once {
-				h.Kind = hints.Once
-			}
-			return f(r.rt.world, owner, "show", h)
-		},
-		"hints.clear": func(r *Realm, a args) (any, error) {
-			f := r.rt.rs.o.Hints
-			if f == nil {
-				return nil, nil
-			}
-			return f(r.rt.world, r.hintsOwner(), "clear", hints.Hint{ID: a.str(0)})
-		},
-		"hints.on": func(r *Realm, _ args) (any, error) {
-			f := r.rt.rs.o.Hints
-			if f == nil {
-				return false, nil
-			}
-			return f(r.rt.world, r.hintsOwner(), "on", hints.Hint{})
-		},
 		"ui.panels": func(r *Realm, _ args) (any, error) {
 			m, err := r.needWM()
 			if err != nil {
