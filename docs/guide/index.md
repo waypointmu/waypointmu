@@ -13,7 +13,7 @@ Reference documentation for package authors and engine contributors. Every page 
 | (this folder) | [themes.md](themes.md) | Colour themes: the JSON format and the themes folder |
 | (this folder) | [remote-control.md](remote-control.md) | Remote control: the local MCP server, the app-state tree, the tools, full control while acting |
 
-`abi/wpmu-api-reference.md` is generated from `lang/js/testdata/api.golden` and `tools/genabidocs/descriptions.json` (`GOWORK=off go run ./tools/genabidocs`; `go test ./tools/genabidocs` fails when it is out of date). Edit the descriptions, not the generated file.
+`abi/wpmu-api-reference.md` is generated from the language-neutral table in `abi/` (`GOWORK=off go run ./tools/genabidocs`; `go test ./tools/genabidocs` fails when it is out of date); the TypeScript declarations and Lua annotations come from the same table. Edit the table (the entry, `abi/docs_rows.go`, `abi/notes.go`, `abi/paramdocs.go`), not the generated files.
 
 ## Reading order
 

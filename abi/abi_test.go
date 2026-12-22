@@ -5,6 +5,7 @@ package abi
 import (
 	"flag"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -90,19 +91,15 @@ func TestShapesAreInTheGolden(t *testing.T) {
 	}
 }
 
-// The hand-written d.ts still describes every entry until the generated one replaces it.
-func TestHandWrittenTypesNameEveryEntry(t *testing.T) {
-	var all strings.Builder
-	files, _ := filepath.Glob(filepath.Join("..", "lang", "js", "types", "*.d.ts"))
-	for _, f := range files {
-		b, _ := os.ReadFile(f)
-		all.Write(b)
+// The generated declarations are valid TypeScript (checked with tsc where it is installed).
+func TestGeneratedDTSTypeChecks(t *testing.T) {
+	tsc, err := exec.LookPath("tsc")
+	if err != nil {
+		t.Skip("tsc is not installed")
 	}
-	for _, e := range Table() {
-		last := e.Path[strings.LastIndex(e.Path, ".")+1:]
-		if !strings.Contains(all.String(), last) {
-			t.Logf("note: lang/js/types does not mention %s (the generated d.ts has it)", e.Path)
-		}
+	out, err := exec.Command(tsc, "--noEmit", "--strict", "--target", "es2020", filepath.Join("testdata", "wpmu-abi.d.ts")).CombinedOutput()
+	if err != nil {
+		t.Fatalf("tsc: %v\n%s", err, out)
 	}
 }
 
