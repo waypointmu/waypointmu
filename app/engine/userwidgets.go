@@ -180,8 +180,8 @@ func (e *Engine) attGame(aw *attWorld) widgetset.GameInfo {
 	return g
 }
 
-// uwWorld is the world key a widget call names: an attached tab's world key, else the name.
-func (e *Engine) uwWorld(world string) string { return e.attKey(world) }
+// uwWorld is the activation key a widget call names (activationKey).
+func (e *Engine) uwWorld(world string) string { return e.activationKey(world) }
 
 // userWidgetText feeds one ordinary line of a game to the widgets' text rules.
 func (e *Engine) userWidgetText(s *session, plain string) { e.userWidgetTextFor(s.id(), plain) }

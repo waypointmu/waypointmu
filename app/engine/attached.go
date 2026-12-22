@@ -78,6 +78,9 @@ type attWorld struct {
 type attState struct {
 	worlds map[string]*attWorld // key ->
 	byWin  map[string]string    // tab -> key
+	// tabs is every tab a world was ever shown under, to its key: choices written under an old
+	// tab (a reconnect makes a new one) still read as the key's (activationKey)
+	tabs map[string]string
 	// show puts lines on an attached world's tab (the attach service's window); nil drops them
 	show func(window string, spans []gui.Span)
 	// cur is the line an attached world's scripts are handling (Mudlet echoes sends into it, which
@@ -175,6 +178,47 @@ func (e *Engine) attKey(session string) string {
 	return session
 }
 
+// activationKey is the key a world's package activation is kept under: an attached world's relay
+// key ("host:port @relay", mpkg.RelayWorld) whether it is named by that, by its tab (current or an
+// earlier session's) or by a saved world's name the relay holds the address of; any other name is
+// its own key. A saved world that is also connected directly keeps its own activation (the
+// by-address match applies only when no direct session has the name). mpkg.Options.WorldKey is the
+// name-only part (key or tab: pure lookups); the Package Manager and the Widget Manager call
+// this one with whatever name the window gave.
+func (e *Engine) activationKey(name string) string {
+	if k := e.attWorldKey(name); k != name {
+		return k
+	}
+	if name != "" && e.att.worlds != nil && e.sessions[name] == nil {
+		if aw := e.attachedByAddress(name); aw != nil {
+			return aw.key
+		}
+	}
+	return name
+}
+
+// actWorld is activationKey for the window's calls (Package Manager, Widget Manager, /package):
+// whatever name the window gave an attached world, what is read and written is its relay key's.
+func (e *Engine) actWorld(name string) string {
+	_ = e.Do(func() { name = e.activationKey(name) })
+	return name
+}
+
+// attWorldKey maps an attached world's key or any tab it had to its key; other names are returned as
+// they are.
+func (e *Engine) attWorldKey(name string) string {
+	if name == "" {
+		return name
+	}
+	if aw := e.att.worlds[name]; aw != nil {
+		return aw.key
+	}
+	if k, ok := e.att.tabs[name]; ok {
+		return k
+	}
+	return name
+}
+
 // attached is the attached world named world ("": the world being processed), nil for others.
 func (e *Engine) attached(world string) *attWorld {
 	if world == "" {
@@ -225,6 +269,10 @@ func (r *AttachedRunner) Session(world string, s proto.SessionInfo) {
 		}
 		aw.window, moved = w, true
 		e.att.byWin[w] = world
+		if e.att.tabs == nil {
+			e.att.tabs = map[string]string{}
+		}
+		e.att.tabs[w] = world
 	}
 	aw.link = r.link
 	aw.relay, aw.info = r.relay, s

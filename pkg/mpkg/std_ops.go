@@ -28,6 +28,7 @@ func (m *Manager) stdNeed(id string) (*gmcpkg.Manager, gmcpkg.Installed, error) 
 
 // stdChoose sets world's choice for a package, keeping its place in the world's order.
 func (m *Manager) stdChoose(id, world string, active *bool, reason string) error {
+	world = m.canon(world)
 	g, r, err := m.stdNeed(id)
 	if err != nil {
 		return err
@@ -42,6 +43,7 @@ func yes() *bool { v := true; return &v }
 func no() *bool  { v := false; return &v }
 
 func (m *Manager) stdEnable(world, id string) (string, error) {
+	world = m.canon(world)
 	_, r, err := m.stdNeed(id)
 	if err != nil {
 		return "", err
@@ -67,6 +69,7 @@ func (m *Manager) stdEnable(world, id string) (string, error) {
 }
 
 func (m *Manager) stdDisable(world, id string) (string, error) {
+	world = m.canon(world)
 	_, r, err := m.stdNeed(id)
 	if err != nil {
 		return "", err
@@ -310,6 +313,7 @@ func (m *Manager) stdOrderIn(world, id string, pos int) error {
 }
 
 func (m *Manager) stdState(world, id string) (state, why string) {
+	world = m.canon(world)
 	r, ok := m.stdGet(world, id)
 	if !ok {
 		return "", ""

@@ -93,6 +93,8 @@ func (e *Engine) pkgManager() *mpkg.Manager {
 		Libraries: libsHost{e},
 		// lua_force_mudlet: modules that resolve to Mudlet's own in the world (16 P3; langs.go)
 		ForceMudlet: e.forceMudlet,
+		// one activation key per world, whatever name a window gives an attached one (attached.go)
+		WorldKey: e.attWorldKey,
 	})
 	excl := e.pkgs.Excluded // the port's exclusions (25 phase F; contexts.go)
 	e.excludedFn.Store(&excl)
@@ -151,6 +153,7 @@ func (e *Engine) packageCommand(world, text string, byPlayer bool) {
 	cmd, args, _ := strings.Cut(strings.TrimSpace(text), " ")
 	cmd = strings.Replace(cmd, "/@", "/", 1)
 	_ = e.Do(func() {
+		world = e.activationKey(world) // an attached world under any of its names (attached.go)
 		needs := mpkg.NeedsPlayer
 		if strings.EqualFold(cmd, "/mudletrepo") {
 			needs = mpkg.NeedsPlayerRepo
@@ -177,6 +180,7 @@ func (e *Engine) DataDir() string { return e.data }
 // PackageForget uninstalls a package of a world without running anything (a package installed
 // on this computer for an attached world, which never ran here).
 func (e *Engine) PackageForget(world, name string) (string, error) {
+	world = e.actWorld(world)
 	return e.pkgWait(func(done mpkg.Done) { e.pkgManager().Uninstall(world, name, done) })
 }
 
@@ -476,6 +480,7 @@ func firstLine(s string) string {
 
 // PackageList lists a world's packages.
 func (e *Engine) PackageList(world string) []PkgInfo {
+	world = e.actWorld(world)
 	out := []PkgInfo{}
 	_ = e.Do(func() {
 		m := e.pkgManager()
@@ -489,6 +494,7 @@ func (e *Engine) PackageList(world string) []PkgInfo {
 // PackageLeft is what a package that is not installed (any more) still has running in a world:
 // after an uninstall it is empty ("Nothing it made is left").
 func (e *Engine) PackageLeft(world, name string) map[string]int {
+	world = e.actWorld(world)
 	out := map[string]int{}
 	_ = e.Do(func() {
 		for k, v := range e.pkgManager().Owned(world, name) {
@@ -503,6 +509,7 @@ func (e *Engine) PackageLeft(world, name string) map[string]int {
 // PackageAction runs enable, disable, reload, uninstall or update on a world's package and
 // returns the manager's message. Uninstall and update wait for the work to end.
 func (e *Engine) PackageAction(world, action, name string) (string, error) {
+	world = e.actWorld(world)
 	switch action {
 	case "uninstall", "update":
 		return e.pkgWait(func(done mpkg.Done) {
@@ -563,6 +570,7 @@ func (e *Engine) pkgWait(start func(mpkg.Done)) (string, error) {
 // PackageInstall installs a package into a world from a file, a URL or Mudlet's repository (a
 // name). The player is asked first. It returns when the install ended (or was declined).
 func (e *Engine) PackageInstall(world, arg, origin string) (string, error) {
+	world = e.actWorld(world)
 	if strings.TrimSpace(world) == "" {
 		return "", errors.New("open a world first: packages are installed into a world")
 	}
@@ -576,6 +584,7 @@ func (e *Engine) PackageInstall(world, arg, origin string) (string, error) {
 // PackageInstallData installs a package file the window was given as bytes (a file dropped on
 // it): the file is kept under <data>/cache/dropped/ with its own name and installed from there.
 func (e *Engine) PackageInstallData(world, name, b64 string) (string, error) {
+	world = e.actWorld(world)
 	base := filepath.Base(filepath.Clean(strings.ReplaceAll(name, "\\", "/")))
 	l := strings.ToLower(base)
 	if strings.HasSuffix(l, ".wpk") || strings.HasSuffix(l, ".gnpk") {
@@ -615,6 +624,7 @@ func (e *Engine) PackageInstallData(world, name, b64 string) (string, error) {
 // that holds the standard's mudpackage.json is a developer's package (an extension runs client-wide, the
 // way "/package link <folder>" does it, with developer mode on); any other folder is a Mudlet package.
 func (e *Engine) PackageLink(world, p string) (string, error) {
+	world = e.actWorld(world)
 	if strings.TrimSpace(world) == "" {
 		return "", errors.New("open a world first: packages are linked into a world")
 	}

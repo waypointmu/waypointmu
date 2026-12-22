@@ -35,7 +35,9 @@ var _ perm.Records = (*Manager)(nil)
 
 func stdRunKey(world, id string) string { return world + "\x00" + id }
 
-func (m *Manager) stdIsLoaded(world, id string) bool { return m.stdLoaded[stdRunKey(world, id)] != "" }
+func (m *Manager) stdIsLoaded(world, id string) bool {
+	return m.stdLoaded[stdRunKey(m.canon(world), id)] != ""
+}
 
 // Run starts an installed package in a world ("" client-wide); gmcpkg.Runner.
 func (m *Manager) Run(world, id string) error { return m.stdStart(world, id, nil) }
@@ -66,6 +68,7 @@ func (m *Manager) Running(world string) []string {
 // stdStart runs a package unless it runs already. t is the Lua target when the caller has it.
 // The error is kept as the activation's state.
 func (m *Manager) stdStart(world, id string, t Target) error {
+	world = m.canon(world)
 	if m.stdIsLoaded(world, id) {
 		return nil
 	}

@@ -30,6 +30,7 @@ type Activation struct {
 // PackageActivation reads the package's real switches for world: its shared default, the world's
 // own choice and an exclusion or removal there.
 func (m *Manager) PackageActivation(world, id string) Activation {
+	world = m.canon(world)
 	if IsStdID(id) {
 		r, ok := m.stdGet(world, id)
 		if !ok {
@@ -121,6 +122,7 @@ func (m *Manager) PackageWorlds(id string) []string {
 // StartPackage runs a package in world when its switches say it is active there and it is not
 // running yet; it changes no switch.
 func (m *Manager) StartPackage(world, id string) error {
+	world = m.canon(world)
 	if !IsStdID(id) || !m.PackageActivation(world, id).Active {
 		return nil
 	}

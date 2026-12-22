@@ -147,6 +147,10 @@ type Options struct {
 	// resolve to Mudlet's real module whatever the compatibility table says (runtime.go). nil:
 	// none.
 	ForceMudlet func(world string) string
+	// WorldKey maps any name a world goes by to the one key its activation is kept under (an
+	// attached world: its relay key "host:port @relay", whatever its tab or saved name; worldkey.go).
+	// nil: a name is its own key.
+	WorldKey func(name string) string
 }
 
 // Manager installs, links, enables, disables, reloads, updates and uninstalls a client's
@@ -259,6 +263,7 @@ func (m *Manager) progress(world, text string) {
 
 // List is a world's packages, oldest first.
 func (m *Manager) List(world string) []Record {
+	world = m.canon(world)
 	var out []Record
 	for _, r := range m.index(world).Packages {
 		if r.Kind == KindWPK && m.replaced(r.Name) {
@@ -550,6 +555,7 @@ func (q Request) where() string {
 // to the player for consent first (they carry no signature); .wpk packages must match the
 // registry's signed release.
 func (m *Manager) Install(q Request, done Done) {
+	q.World = m.canon(q.World)
 	arg := strings.TrimSpace(q.Arg)
 	if arg == "" {
 		done.call("", errors.New("install what? A repository name, a file or a URL"))
@@ -1038,6 +1044,7 @@ func (m *Manager) restore(world string, old *Record) {
 // Link runs a folder (or a .xml file) in place, as Mudlet runs a module: nothing is copied, and
 // reload reads it again, so edits are picked up.
 func (m *Manager) Link(world, p string, done Done) {
+	world = m.canon(world)
 	p = expandHome(strings.TrimSpace(p))
 	abs, err := filepath.Abs(p)
 	if err != nil {
@@ -1155,6 +1162,7 @@ func (m *Manager) Enable(world, name string) (string, error) {
 
 // Disable removes everything a package made and keeps it installed.
 func (m *Manager) Disable(world, name string) (string, error) {
+	world = m.canon(world)
 	if IsStdID(name) {
 		return m.stdDisable(world, name)
 	}
@@ -1206,6 +1214,7 @@ func (m *Manager) Reload(world, name string) (string, error) {
 // Uninstall raises the package's uninstall events, removes everything it made and, for an
 // installed (not linked) package, its folder.
 func (m *Manager) Uninstall(world, name string, done Done) {
+	world = m.canon(world)
 	if IsStdID(name) {
 		m.stdRemoveHere(world, name, done)
 		return
@@ -1288,6 +1297,7 @@ func sortedKeys(c map[string]int) []string {
 
 // Owned is what a package (installed or not) still has in the world's runtime.
 func (m *Manager) Owned(world, name string) map[string]int {
+	world = m.canon(world)
 	if t := m.target(world); t != nil {
 		return t.Owned(OwnerOf(name))
 	}

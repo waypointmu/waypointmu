@@ -45,6 +45,7 @@ func (e *Engine) jsPkgSettings(world string, p perm.Principal) (js.PkgSettings, 
 // PackageSettings is a package's Settings section in world ("" its client-wide values): the
 // schema with the values in force, secrets masked (mpkg.Manager.Settings).
 func (e *Engine) PackageSettings(world, id string) (mpkg.SettingsView, error) {
+	world = e.actWorld(world)
 	var v mpkg.SettingsView
 	var err error
 	_ = e.Do(func() { v, err = e.pkgManager().Settings(world, id) })

@@ -48,8 +48,18 @@ func (e *Engine) attachedByAddress(name string) *attWorld {
 	if e.att.worlds == nil {
 		return nil
 	}
-	def, ok := e.in.World(name)
-	if !ok || def.Host == "" || def.Port == "" {
+	host, port := "", ""
+	if def, ok := e.in.World(name); ok {
+		host, port = def.Host, def.Port
+	} else if e.o.Worlds != nil { // the client's saved worlds, when the interpreter has not defined them yet
+		for _, w := range e.o.Worlds() {
+			if w.Name == name {
+				host, port = w.Host, w.Port
+				break
+			}
+		}
+	}
+	if host == "" || port == "" {
 		return nil
 	}
 	keys := make([]string, 0, len(e.att.worlds))
@@ -59,8 +69,8 @@ func (e *Engine) attachedByAddress(name string) *attWorld {
 	sort.Strings(keys)
 	var best *attWorld
 	for _, k := range keys {
-		host, port, _, ok := mpkg.ParseRelayWorld(k)
-		if !ok || !strings.EqualFold(host, def.Host) || strconv.Itoa(port) != def.Port {
+		h, p, _, ok := mpkg.ParseRelayWorld(k)
+		if !ok || !strings.EqualFold(h, host) || strconv.Itoa(p) != port {
 			continue
 		}
 		aw := e.att.worlds[k]

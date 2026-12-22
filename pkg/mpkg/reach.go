@@ -196,6 +196,7 @@ func CheckExtManifest(id, dir string) error {
 // Only scopes the package may take are accepted (its manifest's; for Mudlet packages world or
 // global, D5; game-delivered packages world only). done is called once.
 func (m *Manager) Rescope(id, scope string, approved bool, worlds []string, done Done) {
+	worlds = m.canonAll(worlds)
 	if IsStdID(id) {
 		m.stdRescope(id, scope, approved, worlds, done)
 		return

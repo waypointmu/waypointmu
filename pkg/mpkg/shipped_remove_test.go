@@ -55,3 +55,28 @@ func TestShippedClientExtensionUninstall(t *testing.T) {
 		}
 	}
 }
+
+// A world package that comes with the client is available but not active by default in any world;
+// the one the account already had keeps what it had; a newer shipped version does not flip it.
+func TestShippedWorldPackageInstallsOff(t *testing.T) {
+	m, _, _, repo := stdSetup(t)
+	const id = "waypointmu/waypoint-chat"
+	m.o.Std.Shipped = []string{id}
+	done, _ := ok(t)
+	man, files := worldPkg(id, "1.0.0", "")
+	m.InstallShipped(repoArchive(t, repo, man, files), done)
+	r, found := m.stdGet("", id)
+	if !found || r.Default {
+		t.Fatalf("shipped world package: found=%v default=%v", found, r.Default)
+	}
+	if a := m.PackageActivation("AnyWorld", id); !a.Known || a.Active || a.ByDefault {
+		t.Fatalf("active in a world that chose nothing: %+v", a)
+	}
+	// the player switches it on for the world, and then a newer shipped version arrives
+	m.Activate("W", id, ActivateOptions{}, done)
+	man2, files2 := worldPkg(id, "1.1.0", "")
+	m.InstallShipped(repoArchive(t, repo, man2, files2), done)
+	if a := m.PackageActivation("W", id); !a.Active || a.Choice != "on" {
+		t.Fatalf("update changed the world's choice: %+v", a)
+	}
+}

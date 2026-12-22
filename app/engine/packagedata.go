@@ -46,6 +46,7 @@ func (e *Engine) packageDataDir(world, id string) (string, error) {
 
 // PackageData reports id's data folder in world and what it holds.
 func (e *Engine) PackageData(world, id string) (PkgData, error) {
+	world = e.actWorld(world)
 	var dir string
 	var err error
 	_ = e.Do(func() { dir, err = e.packageDataDir(world, id) })

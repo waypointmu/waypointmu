@@ -427,7 +427,7 @@ type LibOp struct {
 
 // LibraryOp runs a library operation and returns the manager's message.
 func (e *Engine) LibraryOp(o LibOp) (string, error) {
-	o.ID, o.World = strings.TrimSpace(o.ID), strings.TrimSpace(o.World)
+	o.ID, o.World = strings.TrimSpace(o.ID), e.actWorld(strings.TrimSpace(o.World))
 	if o.ID == "" {
 		return "", errors.New("which package?")
 	}
@@ -656,6 +656,7 @@ func (e *Engine) WorldPackages(world string) WorldPkgs {
 	if strings.TrimSpace(world) == "" {
 		return out
 	}
+	world = e.actWorld(world) // the lookups below are by the activation key
 	for _, it := range e.Library([]string{world}) {
 		var lw *LibWorld
 		for i := range it.Worlds {

@@ -71,6 +71,7 @@ func (m *Manager) InstallShipped(archive []byte, done Done) {
 		done.call("", err)
 		return
 	}
+	_, had := m.stdGet("", id)
 	run(m, func(ctx context.Context) ([]gmcpkg.Installed, error) {
 		g, err := m.Std()
 		if err != nil {
@@ -93,6 +94,11 @@ func (m *Manager) InstallShipped(archive []byte, done Done) {
 		m.grantShipped(id, p.Manifest.Permissions)
 		if r, ok := m.stdGet("", id); ok && m.officialRecord(r) {
 			m.shippedClientWide(id, p.Manifest)
+		}
+		if !had {
+			for _, r := range got {
+				m.shippedWorldOff(r)
+			}
 		}
 		for _, w := range was {
 			if err := m.stdStart(w, id, nil); err != nil {
@@ -120,6 +126,12 @@ func (m *Manager) AdoptShared(done Done) {
 	if !m.hasSharedIndex() {
 		done.call("", nil)
 		return
+	}
+	before := map[string]bool{}
+	for _, r := range m.stdRecords() {
+		if r.World == "" {
+			before[r.ID] = true
+		}
 	}
 	run(m, func(ctx context.Context) ([]gmcpkg.Installed, error) {
 		g, err := m.Std()
@@ -159,11 +171,39 @@ func (m *Manager) AdoptShared(done Done) {
 			if r.Shared == paths.LayerUser {
 				who = "in your data folder, by the installer"
 			}
-			said = append(said, "% "+r.ID+" "+r.Version+" is installed "+who+" and is on.")
+			on := " and is on."
+			if !before[r.ID] && m.shippedWorldOff(r) {
+				on = "; switch it on in a world to run it there (Package Manager, Widget Manager)."
+			}
+			said = append(said, "% "+r.ID+" "+r.Version+" is installed "+who+on)
 		}
 		m.stdChanged()
 		done.call(strings.Join(said, "\n"), nil)
 	})
+}
+
+// shippedWorldOff is the policy for a package for worlds that came with the program (or that an
+// installer put in a shared folder) and is new to this account: it is available, not active by
+// default in any world. The Widget Manager and the Package Manager decide where it runs, so a
+// shipped Chat or Map never starts in a world the player did not give it to. A library, a
+// client-wide package and an extension keep what their install gave them, and so does a package
+// the account already had (the callers leave those out): nothing the player has is flipped. The
+// manifest's own autorun flag is left as it is: with no world active it starts nothing. It
+// reports whether it switched the default off.
+func (m *Manager) shippedWorldOff(r gmcpkg.Installed) bool {
+	if r.Kind != "world" || r.ClientWide || r.World != "" || !r.Default || pkg.LibraryRecord(r) {
+		return false
+	}
+	g, err := m.Std()
+	if err != nil {
+		return false
+	}
+	if err := g.SetDefault(r.ID, false, r.Order); err != nil {
+		m.logf("", "%% %s could not be set to start off: %v", r.ID, err)
+		return false
+	}
+	m.stdChanged()
+	return true
 }
 
 // hasSharedIndex says whether any shared folder has anything installed.
