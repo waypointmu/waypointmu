@@ -190,8 +190,13 @@ func (e SlotEntry) keyTarget() string {
 func (r *Realm) slotAllowed(slot string) error {
 	err := r.check(perm.SlotCap(slot))
 	if err != nil && slot == InputAbove {
-		if r.check(perm.BarCap(slot)) == nil {
+		berr := r.check(perm.BarCap(slot))
+		if berr == nil {
 			return nil
+		}
+		var ae *askError
+		if errors.As(err, &ae) {
+			return berr // the question (or the refusal) is the bar's: a declared ui:bar answers it
 		}
 	}
 	return err

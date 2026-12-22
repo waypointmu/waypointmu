@@ -635,6 +635,23 @@ func (m *Manager) Check(p Principal, c Capability) Decision {
 	return Ask
 }
 
+// Declared reports whether p's package declared c (or something covering it) and so may be asked
+// for it: a package of the records answers Ask only for what it declared; any other principal
+// has its approved manifest.
+func (m *Manager) Declared(p Principal, c Capability) bool {
+	if m.o.Records != nil {
+		if d, ok := m.o.Records.Decide(p, c); ok {
+			return d == Ask
+		}
+	}
+	for _, mc := range m.manifests[key{"", p.ID, p.Hash}] {
+		if Covers(mc, c) {
+			return true
+		}
+	}
+	return false
+}
+
 // Request decides, asking through the Asker when the policy says Ask. done runs on the loop.
 func (m *Manager) Request(p Principal, c Capability, why string, done func(granted bool)) {
 	switch m.Check(p, c) {

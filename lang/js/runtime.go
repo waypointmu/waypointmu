@@ -381,6 +381,7 @@ type Realm struct {
 	cbH      map[int]int    // callback id -> its listener's handle, so that failure counts as the sync one does
 
 	nextAsync int
+	asks      map[perm.Capability][]func(bool) // permission questions in flight, with the calls waiting on each (api.go askThen)
 	timers    map[int]core.TimerID
 	sleeps    map[int]core.TimerID // wpmu.sleep promises pending (api.go)
 	nextTimer int

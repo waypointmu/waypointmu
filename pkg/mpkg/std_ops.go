@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/waypointmu/gmcpkg"
+	"github.com/waypointmu/waypointmu/perm"
 	"github.com/waypointmu/waypointmu/pkg"
 )
 
@@ -561,6 +562,7 @@ func (m *Manager) stdGrant(world, id, capability string, allow bool) (string, er
 		return "", err
 	}
 	name := gmcpkg.EnginePermission(capability)
+	name = grantName(r, perm.Capability(capability))
 	if _, err := json.Marshal(name); err != nil {
 		return "", err
 	}

@@ -351,6 +351,11 @@ func (r *Realm) install() error {
 		}
 		v, err := fn(r, a)
 		if err != nil {
+			r.askThen(err, func(granted bool) {
+				if granted {
+					_, _ = fn(r, a) // the answer was yes: the call goes through now
+				}
+			})
 			if strings.HasPrefix(err.Error(), "mud3d: ") {
 				return nil, err // the message as it is, as cairn's Host ABI has it
 			}
@@ -377,7 +382,20 @@ func (r *Realm) install() error {
 		r.nextAsync++
 		id := r.nextAsync
 		// Settle on a later loop turn, never inside the call that created the promise.
+		var settle func(v any, err error)
 		done := func(v any, err error) {
+			if r.askThen(err, func(granted bool) {
+				if granted {
+					fn(r, a, settle) // the answer was yes: run it again, once
+					return
+				}
+				settle(nil, err)
+			}) {
+				return
+			}
+			settle(v, err)
+		}
+		settle = func(v any, err error) {
 			if err != nil && errors.Is(err, errPermission) && !strings.HasPrefix(err.Error(), "wpmu.") {
 				err = fmt.Errorf("wpmu.%s: %w", name, err) // every denial names its function
 			}
@@ -467,9 +485,58 @@ func (r *Realm) check(c perm.Capability) error {
 	case perm.Allow:
 		return nil
 	case perm.Ask:
-		return fmt.Errorf("%w: %s needs the %q permission, which it does not have yet (ask with wpmu.perm.request)", errPermission, r.id, string(c))
+		return &askError{c: c, id: r.id, declared: pm.Declared(p, c)}
 	}
 	return deniedNeeds(r.id, string(c))
+}
+
+// askError is a permission that is not decided yet: the package declared it (an undeclared one is
+// refused outright) and the player has not answered. The host call that met it asks the player,
+// and runs again when they agree (askThen).
+type askError struct {
+	c        perm.Capability
+	id       string
+	declared bool // the package's manifest asks for it: the player is asked now
+}
+
+func (e *askError) Error() string {
+	if e.declared {
+		return fmt.Sprintf("%s: %s needs the %q permission, which it does not have yet (the player is being asked; the call is repeated if they agree)", errPermission.Error(), e.id, string(e.c))
+	}
+	return fmt.Sprintf("%s: %s needs the %q permission, which it does not have yet (ask with wpmu.perm.request)", errPermission.Error(), e.id, string(e.c))
+}
+
+func (e *askError) Unwrap() error { return errPermission }
+
+// askThen puts the question for the permission err names to the player, once however many calls
+// wait on it, and runs then(true) for each waiting call when they agree, then(false) when not. It
+// reports false when err is no askError (nothing was asked).
+func (r *Realm) askThen(err error, then func(granted bool)) bool {
+	var ae *askError
+	pm := r.rt.rs.o.Perm
+	if !errors.As(err, &ae) || !ae.declared || pm == nil || r.closed {
+		return false
+	}
+	if r.asks == nil {
+		r.asks = map[perm.Capability][]func(bool){}
+	}
+	waiting, inFlight := r.asks[ae.c]
+	r.asks[ae.c] = append(waiting, then)
+	if inFlight {
+		return true
+	}
+	p := r.owner
+	if p.World == "" {
+		p.World = r.rt.world
+	}
+	pm.Request(p, ae.c, "", func(ok bool) {
+		fs := r.asks[ae.c]
+		delete(r.asks, ae.c)
+		for _, f := range fs {
+			f(ok && !r.closed)
+		}
+	})
+	return true
 }
 
 func (r *Realm) storage() (Storage, error) {

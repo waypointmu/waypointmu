@@ -113,7 +113,7 @@ Per function: the Permission column of `wpmu-api-reference.md`. Cross-cutting ru
 | Message | Where |
 |---|---|
 | `wpmu.<fn>: permission denied: <pkg> needs the "<capability>" permission, which it does not have` | `Realm.check`, Check returned deny (capability such as `net:<host>`); `Realm.refusal` for the standard's short permissions; several missing ones are listed (`items.*` needs `send`, `lines` and `input`) |
-| `wpmu.<fn>: permission denied: <pkg> needs the "<capability>" permission, which it does not have yet (ask with wpmu.perm.request)` | `Realm.check`, Check returned ask |
+| `wpmu.<fn>: permission denied: <pkg> needs the "<capability>" permission, which it does not have yet (ask with wpmu.perm.request)`, or, for a permission the package declared, `... (the player is being asked; the call is repeated if they agree)` (the player is asked at once and the call runs again on a yes) | `Realm.check`, Check returned ask |
 | `wpmu.<fn>: permission denied: <pkg> may not call it, it is not for packages` | `Realm.contain` (`session.disconnect`, `feed`, `setCharset`, `setGameType`) |
 | `permission denied: tf.eval is only for the player's own scripts` | `api.go` |
 | `permission denied: a game's package may not write to the clipboard without your consent` | `api_ui.go` |

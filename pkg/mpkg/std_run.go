@@ -690,6 +690,64 @@ func stdImplicit(c perm.Capability) bool {
 	return strings.HasPrefix(string(c), "gmcp:") && c != perm.GMCPSupports
 }
 
+// permNames are the names a capability can have in a package's manifest and grants. The standard
+// itself defines a few names bare (ui:client, ui:menu, ui:commands, worlds:all), so gmcpkg's
+// EnginePermission gives those without the engine's prefix; a package written for the engine
+// declares and is granted them with the prefix (waypointmu-engine/ui:client). Both mean the one
+// capability.
+func permNames(c perm.Capability) []string {
+	a, b := gmcpkg.EnginePermission(string(c)), gmcpkg.EnginePlatform+"/"+string(c)
+	if a == b {
+		return []string{a}
+	}
+	return []string{a, b}
+}
+
+// grantName is the name to record an answer under: the one the package declares, else the standard's.
+func grantName(r gmcpkg.Installed, c perm.Capability) string {
+	names := permNames(c)
+	for _, n := range names {
+		if slices.ContainsFunc(r.Permissions, func(p gmcpkg.Permission) bool { return p.Name == n }) {
+			return n
+		}
+	}
+	// a declared blank form (ui:bar) answers a question about one target of it (ui:bar:input.above)
+	for _, p := range r.Permissions {
+		if strings.HasPrefix(p.Name, gmcpkg.EnginePlatform+"/") && perm.Covers(engineCap(p.Name), c) {
+			return p.Name
+		}
+	}
+	return names[0]
+}
+
+// blankOf is the blank form that covers a targeted capability in perm.Covers (ui:bar covers
+// ui:bar:input.above), which the standard's own coverage rules do not know.
+func blankOf(c perm.Capability) (perm.Capability, bool) {
+	for _, b := range []perm.Capability{perm.UISlot, perm.UIBar, perm.UIOverlayOther} {
+		if strings.HasPrefix(string(c), string(b)+":") {
+			return b, true
+		}
+	}
+	return "", false
+}
+
+// stdAllowed reports whether the package may use c: it declared and was granted c under either
+// of its names, or the blank form that covers it.
+func stdAllowed(g *gmcpkg.Manager, world, id string, c perm.Capability) bool {
+	caps := []perm.Capability{c}
+	if b, ok := blankOf(c); ok {
+		caps = append(caps, b)
+	}
+	for _, x := range caps {
+		for _, n := range permNames(x) {
+			if ok, err := g.Allowed(world, id, n); err == nil && ok {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func stdDeclares(r gmcpkg.Installed, c perm.Capability) bool {
 	return slices.ContainsFunc(r.Permissions, func(p gmcpkg.Permission) bool { return perm.Covers(engineCap(p.Name), c) })
 }
@@ -718,8 +776,7 @@ func (m *Manager) Decide(p perm.Principal, c perm.Capability) (perm.Decision, bo
 		}
 		return perm.Allow, true
 	}
-	name := gmcpkg.EnginePermission(string(c))
-	if allow, err := g.Allowed(p.World, p.ID, name); err == nil && allow {
+	if stdAllowed(g, p.World, p.ID, c) {
 		return perm.Allow, true
 	}
 	grants, err := g.Grants()
@@ -750,8 +807,12 @@ func (m *Manager) Remember(p perm.Principal, c perm.Capability, world string) (b
 		return true, err
 	}
 	yes := true
+	name := gmcpkg.EnginePermission(string(c))
+	if r, ok := m.stdGet(p.World, p.ID); ok {
+		name = grantName(r, c)
+	}
 	defer m.stdChanged()
-	return true, g.SetGrant("", p.ID, world, gmcpkg.EnginePermission(string(c)), &yes)
+	return true, g.SetGrant("", p.ID, world, name, &yes)
 }
 
 // StdGrants are the remembered yes answers of the standard's packages, as the clients' list of
@@ -784,7 +845,12 @@ func (m *Manager) ForgetGrant(world, id string, c perm.Capability) error {
 		return err
 	}
 	defer m.stdChanged()
-	return g.SetGrant("", id, world, gmcpkg.EnginePermission(string(c)), nil)
+	for _, n := range permNames(c) {
+		if err := g.SetGrant("", id, world, n, nil); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (m *Manager) stdPrincipal(world, id string) perm.Principal {
