@@ -109,7 +109,7 @@ func runCase(t *testing.T, lang string, c abi.Case, e Engine) {
 		where := fmt.Sprintf("step %d (%s%s)", i, s.Call+s.Host+s.Calls, noteOf(raw))
 		switch {
 		case s.Host != "":
-			if err := e.Host(s.Host, s.Ms, s.Text, s.Data); err != nil {
+			if err := e.Host(s.Host, s.Ms, s.Text, resolve(s.Data, e.Var).(map[string]any)); err != nil {
 				t.Fatalf("%s: %v", where, err)
 			}
 			pull()
@@ -556,4 +556,29 @@ func argStrings(a []any) []string {
 		out[i] = enc(v)
 	}
 	return out
+}
+
+// resolve replaces {"$var": name} (with an optional "suffix") in host-operation data by the rig's value.
+func resolve(v any, vars func(string) string) any {
+	switch x := v.(type) {
+	case map[string]any:
+		if n, ok := x["$var"].(string); ok {
+			suffix, _ := x["suffix"].(string)
+			return vars(n) + suffix
+		}
+		out := map[string]any{}
+		for k, e := range x {
+			out[k] = resolve(e, vars)
+		}
+		return out
+	case []any:
+		out := make([]any, len(x))
+		for i, e := range x {
+			out[i] = resolve(e, vars)
+		}
+		return out
+	case nil:
+		return map[string]any(nil)
+	}
+	return v
 }

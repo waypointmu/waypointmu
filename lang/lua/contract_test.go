@@ -39,6 +39,7 @@ type jsRig struct {
 }
 
 type luaRig struct {
+	bind    func(e *luaContractEngine) // a tag that needs the engine (to record host calls) gets it here
 	menus   *wm.Menus
 	owner   string // the script's owner name ("pkg:mapper"); "" runs in the console, the player's own script
 	vars    map[string]string
@@ -257,6 +258,9 @@ func newLuaContract(t *testing.T, c abi.Case) abitest.Engine {
 		handled := r.OnInput("w", text)
 		e.out = append(e.out, "@cb host:input "+mustJSON([]any{map[string]any{"handled": handled}}))
 		return nil
+	}
+	if g.bind != nil {
+		g.bind(e)
 	}
 	for _, f := range g.post {
 		f()

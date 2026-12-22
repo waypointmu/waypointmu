@@ -212,3 +212,35 @@ func init() {
 		g.menus = menus
 	}
 }
+
+func init() {
+	// "prompt": the client's dialog asks the player; the scenario answers with the host operation "answer" (text, ok)
+	jsRigs["prompt"] = func(g *jsRig) {
+		var pending func(string, bool)
+		g.opts.Prompt = func(world, pkg string, p core.PromptSpec, done func(string, bool)) error {
+			g.e.record("host:prompt", p.Title, p.Label, p.Value)
+			pending = done
+			return nil
+		}
+		g.hostOps["answer"] = func(_ int, text string, d map[string]any) error {
+			ok, _ := d["ok"].(bool)
+			pending(text, ok)
+			return nil
+		}
+	}
+	luaRigs["prompt"] = func(g *luaRig) {
+		var pending func(string, bool)
+		var e *luaContractEngine
+		g.opts.Prompt = func(world, pkg string, p core.PromptSpec, done func(string, bool)) error {
+			e.record("host:prompt", p.Title, p.Label, p.Value)
+			pending = done
+			return nil
+		}
+		g.hostOps["answer"] = func(_ int, text string, d map[string]any) error {
+			ok, _ := d["ok"].(bool)
+			pending(text, ok)
+			return nil
+		}
+		g.bind = func(x *luaContractEngine) { e = x }
+	}
+}

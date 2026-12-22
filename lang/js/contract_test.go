@@ -6,6 +6,8 @@ package js
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -124,6 +126,19 @@ func init() {
 	clientRigTags["client-nocaps"] = func(g *clientContract) { g.caps = nil }
 	// "client-dialog": the native panels answer as the scenario says (host operation "panels": open, folder, save, cancel) and tell what they were asked ("asked")
 	clientRigTags["client-dialog"] = func(g *clientContract) {
+		dir := realTemp(g.t)
+		g.e.vars["dir"] = dir
+		g.e.ops["writefile"] = func(_ int, text string, d map[string]any) error {
+			name, _ := d["path"].(string)
+			writeFiles(g.t, dir, map[string]string{name: text})
+			return nil
+		}
+		g.e.ops["readfile"] = func(_ int, _ string, d map[string]any) error {
+			name, _ := d["path"].(string)
+			b, err := os.ReadFile(filepath.Join(dir, name))
+			g.e.record("host:readfile", name, string(b), err == nil)
+			return nil
+		}
 		g.e.ops["panels"] = func(_ int, _ string, d map[string]any) error {
 			p := g.c.dialog
 			p.open, p.folder, p.save, p.cancel = nil, "", "", false

@@ -1,0 +1,484 @@
+{
+ "contract": "dialog",
+ "cases": [
+  {
+   "name": "open-read-save-write-recent",
+   "engines": [
+    "js"
+   ],
+   "rig": [
+    "client",
+    "client-dialog"
+   ],
+   "steps": [
+    {
+     "call": "dialog.available",
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "host": "writefile",
+     "text": "@create hi",
+     "data": {
+      "path": "main.mush"
+     }
+    },
+    {
+     "host": "panels",
+     "data": {
+      "open": [
+       {
+        "$var": "dir",
+        "suffix": "/main.mush"
+       }
+      ],
+      "folder": {
+       "$var": "dir"
+      },
+      "save": {
+       "$var": "dir",
+       "suffix": "/out.txt"
+      }
+     }
+    },
+    {
+     "call": "dialog.openFile",
+     "args": [
+      {
+       "title": "Open",
+       "filters": [
+        {
+         "name": "Code",
+         "extensions": [
+          "*.mush"
+         ]
+        }
+       ],
+       "startKey": "src"
+      }
+     ],
+     "expect": {
+      "has": {
+       "files": [
+        {
+         "name": "main.mush",
+         "text": "@create hi",
+         "size": 10,
+         "encoding": "utf-8"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "call": "dialog.readFile",
+     "args": [
+      {
+       "$var": "dir",
+       "suffix": "/main.mush"
+      }
+     ],
+     "expect": {
+      "has": {
+       "name": "main.mush",
+       "text": "@create hi"
+      }
+     }
+    },
+    {
+     "call": "dialog.readFile",
+     "args": [
+      {
+       "$var": "dir",
+       "suffix": "/never-picked.txt"
+      }
+     ],
+     "expect": {
+      "err": true
+     },
+     "note": "only files the player picked can be read back"
+    },
+    {
+     "call": "dialog.openFolder",
+     "args": [
+      {
+       "title": "Folder"
+      }
+     ],
+     "expect": {
+      "has": {
+       "files": [
+        {
+         "relPath": "main.mush",
+         "text": "@create hi"
+        }
+       ],
+       "truncated": false
+      }
+     }
+    },
+    {
+     "call": "dialog.readFolder",
+     "args": [
+      {
+       "$var": "dir"
+      }
+     ],
+     "expect": {
+      "has": {
+       "files": [
+        {
+         "relPath": "main.mush"
+        }
+       ],
+       "skipped": 0
+      }
+     }
+    },
+    {
+     "call": "dialog.saveFile",
+     "args": [
+      {
+       "text": "saved"
+      }
+     ],
+     "expect": {
+      "has": {
+       "name": "out.txt",
+       "size": 5
+      }
+     }
+    },
+    {
+     "call": "dialog.writeFile",
+     "args": [
+      {
+       "$var": "dir",
+       "suffix": "/out.txt"
+      },
+      "more"
+     ],
+     "expect": {
+      "has": {
+       "name": "out.txt",
+       "size": 4
+      }
+     }
+    },
+    {
+     "host": "readfile",
+     "data": {
+      "path": "out.txt"
+     }
+    },
+    {
+     "calls": "host:readfile",
+     "equals": [
+      [
+       "out.txt",
+       "more",
+       true
+      ]
+     ]
+    },
+    {
+     "call": "dialog.recent",
+     "expect": {
+      "len": 2
+     }
+    },
+    {
+     "call": "dialog.clearRecent",
+     "expect": {
+      "done": true
+     }
+    },
+    {
+     "call": "dialog.recent",
+     "expect": {
+      "len": 0
+     }
+    },
+    {
+     "host": "asked"
+    },
+    {
+     "calls": "host:asked",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "name": "cancel-gives-nothing",
+   "engines": [
+    "js"
+   ],
+   "rig": [
+    "client",
+    "client-dialog"
+   ],
+   "steps": [
+    {
+     "host": "panels",
+     "data": {
+      "cancel": true
+     }
+    },
+    {
+     "call": "dialog.openFile",
+     "args": [
+      {}
+     ],
+     "expect": {
+      "null": true
+     }
+    },
+    {
+     "call": "dialog.saveFile",
+     "args": [
+      {
+       "text": "x"
+      }
+     ],
+     "expect": {
+      "null": true
+     }
+    },
+    {
+     "call": "dialog.openFolder",
+     "args": [
+      {}
+     ],
+     "expect": {
+      "null": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "refused-for-a-user-extension",
+   "engines": [
+    "js"
+   ],
+   "rig": [
+    "client",
+    "client-dialog",
+    "client-unofficial"
+   ],
+   "steps": [
+    {
+     "call": "dialog.available",
+     "expect": {
+      "err": "permission denied"
+     }
+    },
+    {
+     "call": "dialog.openFile",
+     "args": [
+      {}
+     ],
+     "expect": {
+      "err": "permission denied"
+     }
+    },
+    {
+     "call": "dialog.openFolder",
+     "args": [
+      {}
+     ],
+     "expect": {
+      "err": "permission denied"
+     }
+    },
+    {
+     "call": "dialog.saveFile",
+     "args": [
+      {
+       "text": "x"
+      }
+     ],
+     "expect": {
+      "err": "permission denied"
+     }
+    },
+    {
+     "call": "dialog.readFile",
+     "args": [
+      "/etc/hosts"
+     ],
+     "expect": {
+      "err": "permission denied"
+     }
+    },
+    {
+     "call": "dialog.readFolder",
+     "args": [
+      "/etc"
+     ],
+     "expect": {
+      "err": "permission denied"
+     }
+    },
+    {
+     "call": "dialog.writeFile",
+     "args": [
+      "/tmp/x",
+      "x"
+     ],
+     "expect": {
+      "err": "permission denied"
+     }
+    },
+    {
+     "call": "dialog.recent",
+     "expect": {
+      "err": "permission denied"
+     }
+    },
+    {
+     "call": "dialog.clearRecent",
+     "expect": {
+      "err": "permission denied"
+     }
+    }
+   ]
+  },
+  {
+   "name": "prompt-answer-and-cancel",
+   "rig": [
+    "prompt"
+   ],
+   "steps": [
+    {
+     "call": "dialog.prompt",
+     "args": [
+      {
+       "title": "Name",
+       "label": "Your name",
+       "value": "Bob"
+      }
+     ],
+     "later": true,
+     "expect": {
+      "ok": "Alice"
+     },
+     "lua": {
+      "args": [
+       {
+        "title": "Name",
+        "label": "Your name",
+        "value": "Bob"
+       },
+       {
+        "$fn": "answer"
+       }
+      ],
+      "later": false,
+      "expect": {
+       "ok": true
+      }
+     }
+    },
+    {
+     "calls": "host:prompt",
+     "equals": [
+      [
+       "Name",
+       "Your name",
+       "Bob"
+      ]
+     ]
+    },
+    {
+     "host": "answer",
+     "text": "Alice",
+     "data": {
+      "ok": true
+     }
+    },
+    {
+     "calls": "answer",
+     "equals": [
+      [
+       "Alice"
+      ]
+     ],
+     "only": [
+      "lua"
+     ]
+    },
+    {
+     "call": "dialog.prompt",
+     "args": [
+      {
+       "title": "Again"
+      }
+     ],
+     "later": true,
+     "expect": {
+      "null": true
+     },
+     "lua": {
+      "args": [
+       {
+        "title": "Again"
+       },
+       {
+        "$fn": "answer2"
+       }
+      ],
+      "later": false,
+      "expect": {
+       "ok": true
+      }
+     }
+    },
+    {
+     "host": "answer",
+     "text": "",
+     "data": {
+      "ok": false
+     }
+    },
+    {
+     "calls": "answer2",
+     "equals": [
+      [
+       null
+      ]
+     ],
+     "only": [
+      "lua"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "prompt-without-dialogs",
+   "steps": [
+    {
+     "call": "dialog.prompt",
+     "args": [
+      {
+       "title": "x"
+      }
+     ],
+     "expect": {
+      "err": "no dialogs"
+     },
+     "lua": {
+      "args": [
+       {
+        "title": "x"
+       },
+       {
+        "$fn": "f"
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}
