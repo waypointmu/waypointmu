@@ -465,18 +465,27 @@ func (r *AttachedRunner) Data(world string, msg any, live bool) {
 		// the widgets' rules hear a replayed message too: a game held by the relay sent its
 		// Room.Info before this client attached
 		e.userWidgetSawName(world, m.Package)
+		p := m.Package
+		if raw != "" {
+			p += " " + raw
+		}
+		if !aw.gmcp {
+			aw.gmcp = true
+			e.gm.Resume(world) // negotiated by the relay: nothing is sent
+		}
 		if live {
-			if !aw.gmcp {
-				aw.gmcp = true
-				e.gm.Resume(world) // negotiated by the relay: nothing is sent
-			}
-			p := m.Package
-			if raw != "" {
-				p += " " + raw
-			}
 			_, _ = e.gm.Feed(world, []byte(p))
 			e.publishGMCP(world)
 			e.withAttached(world, func() { e.in.FireHook("GMCP", p) })
+		} else {
+			// what the relay held before this client attached (an attach's backlog, a resync): the
+			// packages' store and listeners get it as a direct world's packages get the game's
+			// messages, so the room, chat and status widgets draw the present state; nothing a
+			// listener sends goes out for it (attSend, replay), and TF's GMCP hook is not run
+			e.att.replay = true
+			_, _ = e.gm.Feed(world, []byte(p))
+			e.att.replay = false
+			e.publishGMCP(world)
 		}
 		if e.luaActive(world) {
 			rt, _ := e.sc.lua.Lookup(world)
@@ -491,13 +500,17 @@ func (r *AttachedRunner) Data(world string, msg any, live bool) {
 		for k := range m.Vars {
 			e.userWidgetSawName(world, k)
 		}
-		if live {
-			for k, v := range m.Vars {
-				e.withAttached(world, func() {
-					e.gm.FeedMSDP(world, k, v) // wpmu.msdp
-					e.in.FireHook("MSDP", k+"="+fmt.Sprint(v))
-				})
-			}
+		for k, v := range m.Vars {
+			e.withAttached(world, func() {
+				if !live {
+					e.att.replay = true // the held state fills the store; nothing is sent or hooked
+					defer func() { e.att.replay = false }()
+					e.gm.FeedMSDP(world, k, v)
+					return
+				}
+				e.gm.FeedMSDP(world, k, v) // wpmu.msdp
+				e.in.FireHook("MSDP", k+"="+fmt.Sprint(v))
+			})
 		}
 	}
 }

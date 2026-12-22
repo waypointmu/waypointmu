@@ -55,6 +55,7 @@ func (m *Manager) Stop(world, id string) error {
 
 // Running lists the standard's packages running in a world; gmcpkg.Runner.
 func (m *Manager) Running(world string) []string {
+	world = m.canon(world) // a package runs under its world's key: an attached world's tab or saved name asks the same
 	var out []string
 	for k := range m.stdLoaded {
 		if w, id, _ := strings.Cut(k, "\x00"); w == world {

@@ -32,6 +32,15 @@ import (
 // KindStd is the Record and LibEntry kind of a package of the standard.
 const KindStd = "mudcpk"
 
+// Info keys of a record of the standard: the trust path its code runs under (gmcpkg.Path: sole-signed,
+// trusted, developer...; Record.Trust is the older library's field and says "user" for all of them) and
+// whether the package is part of the product (signed by the root and shipped with the client or put in a
+// shared folder by an installer).
+const (
+	InfoTrustPath = "trustPath"
+	InfoShipped   = "shipped"
+)
+
 // OriginStdRepo is the origin of a package installed from one of the standard's repositories.
 const OriginStdRepo = "repository"
 
@@ -334,7 +343,10 @@ func (m *Manager) stdRecord(r gmcpkg.Installed, world string) Record {
 	rec := Record{Name: r.ID, Kind: KindStd, Linked: r.Linked != "", Path: m.stdFiles(r), Source: source, Origin: origin,
 		SHA256: r.Archive, Version: r.Version, Signer: r.Signer, Enabled: r.ActiveIn(world), World: world, LibKey: stdKey(r),
 		Scope: ScopeWorld, Trust: TrustUser, Installed: stdTime(r.UpdatedAt),
-		Info: map[string]string{"title": r.Title, "description": r.Description}}
+		Info: map[string]string{"title": r.Title, "description": r.Description, InfoTrustPath: string(r.Path)}}
+	if m.officialRecord(r) {
+		rec.Info[InfoShipped] = "true"
+	}
 	if r.ClientWide {
 		rec.Scope = ScopeGlobal
 	}
