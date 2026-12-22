@@ -157,14 +157,15 @@ func cloneTable(L *glua.LState, src *glua.LTable) *glua.LTable {
 
 // scriptEnv is one plugin/script's private global environment.
 type scriptEnv struct {
-	name    string
-	dir     string // plugin root for require ("" = scripts root)
-	env     *glua.LTable
-	gnext   *glua.LTable // the gnext object (gnext.go)
-	modules map[string]glua.LValue
-	loading map[string]bool
-	ui      *luaUI // what it made through wpmu.ui._raw (uiraw.go)
-	gone    bool   // unloaded: its callbacks no longer run
+	name     string
+	dir      string // plugin root for require ("" = scripts root)
+	env      *glua.LTable
+	gnext    *glua.LTable // the gnext object (gnext.go)
+	modules  map[string]glua.LValue
+	loading  map[string]bool
+	ui       *luaUI // what it made through wpmu.ui._raw (uiraw.go)
+	gone     bool   // unloaded: its callbacks no longer run
+	gmcpMark uint64 // gmcp.State.Seq when the environment was built (wpmu.gmcp.replayed)
 }
 
 // newEnv creates a fresh environment table: cloned libraries (so a script

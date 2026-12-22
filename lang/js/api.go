@@ -47,17 +47,7 @@ type APIEntry struct {
 // unstable: the public UI API will be built on it.
 var API = []APIEntry{
 
-	{"gmcp.get", Sync, []string{"path"}},
-	{"gmcp.tree", Sync, nil},
 	{"gmcp.on", Sync, []string{"pkg", "fn"}},
-	{"gmcp.send", Sync, []string{"pkg", "data"}},
-	{"gmcp.supports.add", Sync, []string{"entry"}},
-	{"gmcp.supports.remove", Sync, []string{"entry"}},
-
-	{"msdp.get", Sync, []string{"name"}},
-	{"msdp.on", Sync, []string{"fn"}},
-	{"msdp.off", Sync, []string{"handle"}},
-	{"msdp.send", Sync, []string{"name", "value"}},
 
 	{"events.on", Sync, []string{"name", "fn"}},
 	{"events.off", Sync, []string{"handle"}},
@@ -571,55 +561,8 @@ func init() {
 			}
 			return nil, nil
 		},
-		"gmcp.get": func(r *Realm, a args) (any, error) {
-			g := r.rt.rs.o.GMCP
-			if g == nil {
-				return nil, nil
-			}
-			raw, ok := g.Get(r.session(), a.str(0))
-			if !ok {
-				return nil, nil
-			}
-			var v any
-			return v, json.Unmarshal(raw, &v)
-		},
-		"gmcp.tree": func(r *Realm, _ args) (any, error) {
-			if g := r.rt.rs.o.GMCP; g != nil {
-				return g.Tree(r.session()), nil
-			}
-			return map[string]any{}, nil
-		},
 		"gmcp.on": func(r *Realm, a args) (any, error) {
 			return r.subscribe("gmcp."+a.str(0), a, 1)
-		},
-		"gmcp.send": func(r *Realm, a args) (any, error) {
-			pkg := a.str(0)
-			if err := r.check(perm.GMCP(pkg)); err != nil {
-				return nil, err
-			}
-			g := r.rt.rs.o.GMCP
-			if g == nil {
-				return nil, errors.New("GMCP is not available")
-			}
-			// The script's own JSON goes out as written, so the key order it chose is kept (a
-			// protocol compared byte for byte); null or no data sends the name alone.
-			var data any
-			if len(a) > 1 {
-				if raw := strings.TrimSpace(string(a[1])); raw != "" && raw != "null" {
-					data = json.RawMessage(raw)
-				}
-			}
-			return nil, g.Send(r.session(), pkg, data)
-		},
-		"gmcp.supports.add": func(r *Realm, a args) (any, error) {
-			if err := r.check(perm.GMCPSupports); err != nil {
-				return nil, err
-			}
-			g := r.rt.rs.o.GMCP
-			if g == nil {
-				return nil, errors.New("GMCP is not available")
-			}
-			return nil, g.AddSupportsAs(r.session(), "js:"+r.id, a.str(0))
 		},
 		"echo": func(r *Realm, a args) (any, error) {
 			echo := r.rt.rs.o.Echo
@@ -635,17 +578,6 @@ func init() {
 				return nil, errors.New("this client has no widgets to switch on")
 			}
 			return nil, use(r.rt.world, r.owner, a.str(0))
-		},
-		"msdp.get":  (*Realm).msdpGet,
-		"msdp.on":   (*Realm).msdpOn,
-		"msdp.off":  func(r *Realm, a args) (any, error) { r.unsubscribe(int(a.num(0))); return nil, nil },
-		"msdp.send": (*Realm).msdpSend,
-		"gmcp.supports.remove": func(r *Realm, a args) (any, error) {
-			g := r.rt.rs.o.GMCP
-			if g == nil {
-				return nil, errors.New("GMCP is not available")
-			}
-			return nil, g.RemoveSupportsAs(r.session(), "js:"+r.id, a.str(0))
 		},
 		"events.on": func(r *Realm, a args) (any, error) {
 			// events that name the player's worlds: for a client-level extension they need ui:worlds

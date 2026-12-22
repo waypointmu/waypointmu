@@ -11,6 +11,7 @@ package js
 // The file name sorts after api.go, whose init creates syncFns, asyncFns and fastFns.
 
 import (
+	"strings"
 	"time"
 
 	"encoding/json"
@@ -53,9 +54,19 @@ func (c jsCtx) WMFor(world string) *wm.WM {
 }
 func (c jsCtx) ArrangementChanged(world string) { c.r.rt.rs.ArrangementChanged(world) }
 func (c jsCtx) Now() time.Time                  { return c.r.rt.rs.o.Loop.Clock().Now() }
-func (c jsCtx) Live() bool                      { return true }
-func (c jsCtx) Language() string                { return "js" }
-func (c jsCtx) Log(level, text string)          { c.r.rt.rs.logf(level, c.r.id, "%s", text) }
+func (c jsCtx) Session() string                 { return c.r.session() }
+func (c jsCtx) OwnerKey() string                { return "js:" + c.r.id }
+func (c jsCtx) ReplayMark() uint64              { return c.r.gmcpMark }
+func (c jsCtx) Hold(cancel func()) int {
+	c.r.nextSub++
+	c.r.subs[c.r.nextSub] = cancel
+	return c.r.nextSub
+}
+func (c jsCtx) Release(h int)          { c.r.unsubscribe(h) }
+func (c jsCtx) Active() bool           { return !c.r.closed && !c.r.off }
+func (c jsCtx) Live() bool             { return true }
+func (c jsCtx) Language() string       { return "js" }
+func (c jsCtx) Log(level, text string) { c.r.rt.rs.logf(level, c.r.id, "%s", text) }
 func (c jsCtx) ExecAllowed(path string) bool {
 	l, err := c.r.execGate()
 	return err == nil && l.Allowed(path)
@@ -68,6 +79,7 @@ func (c jsCtx) Hosts() abi.Hosts {
 	h.GPlus, h.Control = c.r.rt.rs.o.GPlus, c.r.rt.rs.o.Control
 	o := c.r.rt.rs.o
 	h.Focus, h.ClipboardSet, h.ClipboardGet, h.ArrangementPath = o.Focus, o.Clipboard, o.ClipboardRead, o.ArrangementPath
+	h.GMCP = o.GMCP
 	h.Input, h.Settings = c.r.rt.rs.o.Input, c.r.rt.rs.o.Settings
 	return h
 }
@@ -119,6 +131,13 @@ func (r *Realm) plainArg(name string, raw json.RawMessage) any {
 func runEntry(r *Realm, e *abi.Entry, a args) (any, error) {
 	pa := make(abi.Args, len(a))
 	for i, raw := range a {
+		if i < len(e.Params) && e.Params[i].Type == "json" {
+			// the script's own JSON text, kept as written (key order); null or empty is absent
+			if t := strings.TrimSpace(string(raw)); t != "" && t != "null" {
+				pa[i] = json.RawMessage(t)
+			}
+			continue
+		}
 		pa[i] = r.plainArg(e.Path, raw)
 	}
 	return abi.Invoke(jsCtx{r}, e, pa)

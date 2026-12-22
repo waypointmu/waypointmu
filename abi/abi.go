@@ -14,6 +14,7 @@
 package abi
 
 import (
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -77,6 +78,17 @@ type Args []any
 func (a Args) at(i int) any {
 	if i < len(a) {
 		return a[i]
+	}
+	return nil
+}
+
+// JSON is argument i of a "json" parameter as the script's own JSON text (a binder passes it as
+// json.RawMessage; nil when absent, null or empty): used where key order must be kept.
+func (a Args) JSON(i int) json.RawMessage {
+	if i < len(a) {
+		if r, ok := a[i].(json.RawMessage); ok {
+			return r
+		}
 	}
 	return nil
 }
@@ -154,6 +166,18 @@ type Ctx interface {
 	ArrangementChanged(world string)
 	// Now is the engine's clock.
 	Now() time.Time
+	// Session is the caller's session key in the GMCP state (the world's, or the relay's name for it).
+	Session() string
+	// OwnerKey names the caller in registries shared between scripts ("js:<id>", "lua:<name>").
+	OwnerKey() string
+	// ReplayMark is the GMCP sequence number when the caller started (wpmu.gmcp.replayed).
+	ReplayMark() uint64
+	// Hold keeps cancel under a new handle in the caller's own registry (dropped when the caller
+	// goes away); Release cancels and forgets it. The handle is what the script holds.
+	Hold(cancel func()) int
+	Release(h int)
+	// Active reports whether the caller still runs (callbacks of a closed script are dropped).
+	Active() bool
 	// ExecAllowed reports whether the caller may run the program path through wpmu.exec (false where there is none).
 	ExecAllowed(path string) bool
 }

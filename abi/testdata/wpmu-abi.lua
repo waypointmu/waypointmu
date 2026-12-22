@@ -50,6 +50,48 @@ function wpmu.display() end
 ---@return string|nil error
 function wpmu.encoding.base64ToText(b64) end
 
+--- Returns the current value at a GMCP path, or undefined.
+--- Permission: none.
+---@param path string
+---@return any|nil
+---@return string|nil error
+function wpmu.gmcp.get(path) end
+
+--- Reports whether the value held under name arrived before this package started (after a reload, say) with nothing of that name since.
+--- Permission: none.
+---@param name string
+---@return boolean|nil
+---@return string|nil error
+function wpmu.gmcp.replayed(name) end
+
+--- Sends a GMCP message (package name and optional JSON data).
+--- Permission: gmcp:<pkg>.
+---@param pkg string
+---@param data? any
+---@return boolean|nil
+---@return string|nil error
+function wpmu.gmcp.send(pkg, data) end
+
+--- Adds a package to the client's GMCP Core.Supports list.
+--- Permission: gmcp:supports.
+---@param entry string
+---@return boolean|nil
+---@return string|nil error
+function wpmu.gmcp.supports.add(entry) end
+
+--- Removes this package's Core.Supports entry.
+--- Permission: none.
+---@param entry string
+---@return boolean|nil
+---@return string|nil error
+function wpmu.gmcp.supports.remove(entry) end
+
+--- Returns the whole GMCP state tree of the session.
+--- Permission: none.
+---@return table|nil
+---@return string|nil error
+function wpmu.gmcp.tree() end
+
 --- Appends text to the player's input line.
 --- Permission: input (standard packages).
 ---@param text string
@@ -148,6 +190,35 @@ function wpmu.log.info(text) end
 ---@return boolean|nil
 ---@return string|nil error
 function wpmu.log.warn(text) end
+
+--- Returns the latest value of an MSDP variable the game reported, or with no name an object of all of them.
+--- Permission: gmcp:MSDP.
+---@param name? string
+---@return any|nil
+---@return string|nil error
+function wpmu.msdp.get(name) end
+
+--- Ends a listener made by msdp.on.
+--- Permission: none.
+---@param handle number
+---@return boolean|nil
+---@return string|nil error
+function wpmu.msdp.off(handle) end
+
+--- Calls fn(name, value) for every MSDP variable the game reports; returns a handle for msdp.off.
+--- Permission: gmcp:MSDP.
+---@param fn fun(...)
+---@return number|nil
+---@return string|nil error
+function wpmu.msdp.on(fn) end
+
+--- Sends one MSDP variable (name, value) to the game. Fails when the game has not negotiated MSDP.
+--- Permission: gmcp:MSDP.
+---@param name string
+---@param value? any
+---@return boolean|nil
+---@return string|nil error
+function wpmu.msdp.send(name, value) end
 
 --- Returns {version, front, platform, language} for the navigator global (api_stdnames.go).
 --- Permission: none.
