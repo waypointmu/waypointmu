@@ -1,0 +1,345 @@
+{
+ "contract": "slots",
+ "cases": [
+  {
+   "name": "slot-set-list-remove",
+   "steps": [
+    {
+     "call": "ui.slot.slots",
+     "expect": {
+      "has": [
+       "input.above",
+       "input.below",
+       "status.left",
+       "status.right",
+       "header.right"
+      ]
+     }
+    },
+    {
+     "call": "ui.slot.set",
+     "args": [
+      "status.left",
+      "exits",
+      {
+       "title": "Exits",
+       "order": 2,
+       "items": [
+        {
+         "id": "n",
+         "label": "North",
+         "hint": "go",
+         "primary": true,
+         "run": {
+          "$fn": "run"
+         }
+        },
+        {
+         "id": "s",
+         "label": "South",
+         "disabled": true,
+         "run": {
+          "$fn": "run"
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "call": "ui.slot.list",
+     "expect": {
+      "has": [
+       {
+        "id": "exits",
+        "slot": "status.left",
+        "title": "Exits",
+        "order": 2,
+        "items": [
+         {
+          "id": "n",
+          "label": "North",
+          "hint": "go",
+          "primary": true
+         },
+         {
+          "id": "s",
+          "label": "South",
+          "disabled": true
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "call": "ui.slot.set",
+     "args": [
+      "status.left",
+      "exits",
+      {
+       "title": "Exits",
+       "items": [
+        {
+         "id": "w",
+         "label": "West",
+         "run": {
+          "$fn": "run"
+         }
+        }
+       ]
+      }
+     ],
+     "note": "setting an id again replaces it"
+    },
+    {
+     "call": "ui.slot.list",
+     "expect": {
+      "has": [
+       {
+        "id": "exits",
+        "items": [
+         {
+          "id": "w",
+          "label": "West"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "call": "ui.slot.remove",
+     "args": [
+      "status.left",
+      "exits"
+     ],
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "call": "ui.slot.remove",
+     "args": [
+      "status.left",
+      "exits"
+     ],
+     "expect": {
+      "ok": false
+     }
+    },
+    {
+     "call": "ui.slot.list",
+     "expect": {
+      "len": 0
+     }
+    }
+   ]
+  },
+  {
+   "name": "slot-refusals",
+   "steps": [
+    {
+     "call": "ui.slot.set",
+     "args": [
+      "nowhere",
+      "a",
+      {
+       "items": []
+      }
+     ],
+     "expect": {
+      "err": "no slot"
+     }
+    },
+    {
+     "call": "ui.slot.set",
+     "args": [
+      "status.left",
+      "a",
+      {}
+     ],
+     "expect": {
+      "err": "exactly one"
+     }
+    },
+    {
+     "call": "ui.slot.set",
+     "args": [
+      "status.left",
+      "a",
+      {
+       "layout": "<hbox/>",
+       "items": []
+      }
+     ],
+     "expect": {
+      "err": "exactly one"
+     }
+    },
+    {
+     "call": "ui.slot.set",
+     "args": [
+      "status.left",
+      "a",
+      {
+       "layout": "<script/>"
+      }
+     ],
+     "expect": {
+      "err": "not available here"
+     }
+    },
+    {
+     "call": "ui.slot.set",
+     "args": [
+      "status.left",
+      "a",
+      {
+       "items": [
+        {
+         "id": "a",
+         "label": "A",
+         "run": {
+          "$fn": "run"
+         }
+        },
+        {
+         "id": "a",
+         "label": "B",
+         "run": {
+          "$fn": "run"
+         }
+        }
+       ]
+      }
+     ],
+     "expect": {
+      "err": true
+     }
+    },
+    {
+     "call": "ui.slot.set",
+     "args": [
+      "status.left",
+      "a",
+      {
+       "order": "high",
+       "items": []
+      }
+     ],
+     "expect": {
+      "err": true
+     }
+    },
+    {
+     "call": "ui.slot.list",
+     "expect": {
+      "len": 0
+     }
+    }
+   ]
+  },
+  {
+   "name": "slot-layout",
+   "steps": [
+    {
+     "call": "ui.slot.set",
+     "args": [
+      "status.left",
+      "hp",
+      {
+       "layout": "<hbox gap='2'><label text='HP {hp}'/><gauge value='{hp}' max='20'/></hbox>",
+       "bindings": {
+        "hp": 7
+       }
+      }
+     ]
+    },
+    {
+     "call": "ui.slot.list",
+     "expect": {
+      "len": 1
+     }
+    },
+    {
+     "call": "ui.slot.remove",
+     "args": [
+      "status.left",
+      "hp"
+     ],
+     "expect": {
+      "ok": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "bar-set-list-remove",
+   "steps": [
+    {
+     "call": "ui.bar.set",
+     "args": [
+      "moves",
+      {
+       "items": [
+        {
+         "id": "n",
+         "label": "North",
+         "run": {
+          "$fn": "run"
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "call": "ui.bar.list",
+     "expect": {
+      "has": [
+       {
+        "id": "moves",
+        "slot": "input.above"
+       }
+      ]
+     }
+    },
+    {
+     "call": "ui.bar.remove",
+     "args": [
+      "moves"
+     ],
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "call": "ui.bar.remove",
+     "args": [
+      "moves"
+     ],
+     "expect": {
+      "ok": false
+     }
+    },
+    {
+     "call": "ui.bar.list",
+     "expect": {
+      "len": 0
+     }
+    },
+    {
+     "call": "ui.bar.set",
+     "args": [
+      "moves",
+      {}
+     ],
+     "expect": {
+      "err": "exactly one"
+     }
+    }
+   ]
+  }
+ ]
+}
