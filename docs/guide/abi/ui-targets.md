@@ -45,3 +45,22 @@ Over items are clipped to their region, never cover a window's own chrome or the
 ## Player controls
 
 Layout menu: "Show overlays" (per world, default on) and "Allow overlays to dim the text". Esc Esc hides every overlay and shell item of scripts at once and says so (again shows them). The Package Manager has a per-package "On-screen items" switch and, for a third-party package that holds a screen permission reaching beyond its own windows, the label "third party: can draw on screen". Items come after the main text and before the input line in reading order. See `permissions.md` for who may ask for what.
+
+
+## Button rows (items)
+
+`input.above`, `input.below` and the other slots take `items`, a row of buttons. Besides `{id, label, hint?, icon?, primary?, disabled?, run}` an item and the entry carry look fields. They are general: any package may use them, in JS or Lua (`cairn.bar.set` passes the spec through), and the shell draws them with theme tokens only.
+
+| Field | Where | Meaning |
+|---|---|---|
+| `kind` | item | `button` (default), `divider` (a hairline between groups) or `spacer` (a flexible gap that pushes what follows to the end). A divider or spacer has an `id` (distinct) and no label or `run`. |
+| `group` | item | A name (`[A-Za-z0-9._-]{1,64}`). Items of one group sit together, share the row's width evenly and fold as one. |
+| `role` | item | The weight: `primary` (accent fill, sparingly), `secondary` (raised, the default), `ghost` (hairline outline) or `danger`. |
+| `hue` | item | The colour family from the theme: `accent`, `tertiary`, `quaternary`, `ok`, `warn`, `danger`. |
+| `active` | item | The current or hot item: glowing fill, `aria-pressed`. Colour is never the only signal (the fill also changes shape/weight). |
+| `menu`, `fold` | item | `menu`: only in the overflow menu. `fold`: moves into the overflow menu when the row is narrow. The shell draws the overflow button itself when there is something in it. |
+| `variant` | entry | `blocks` (big equal-width rounded buttons) or `pills` (fully rounded, outline and one glowing active pill). Absent: the theme or the player's choice. |
+| `caption` | entry | A quiet line of text under the row (up to 120 characters). |
+| `fill`, `wrap` | entry | `fill`: the row spans the whole width. `wrap`: a long row takes a second line instead of scrolling (with fading edges). |
+
+Up to 64 items. `icon` is a short text or emoji glyph (up to 32 characters). The row is a `toolbar`: arrow keys move inside it, Tab leaves it.

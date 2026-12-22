@@ -78,11 +78,11 @@ func TestSlotAPI(t *testing.T) {
 			t.Errorf("%s: %s", bad, got)
 		}
 	}
-	if got := c.run(r, `wpmu.ui.bar.set("x", {items: Array.from({length: 33}, (_, i) => ({id: "i" + i, label: "L", run() {}}))})`); !strings.HasPrefix(got, "error") {
-		t.Errorf("33 items: %s", got)
+	if got := c.run(r, `wpmu.ui.bar.set("x", {items: Array.from({length: 65}, (_, i) => ({id: "i" + i, label: "L", run() {}}))})`); !strings.HasPrefix(got, "error") {
+		t.Errorf("65 items: %s", got)
 	}
-	if got := c.run(r, `wpmu.ui.bar.set("x", {items: Array.from({length: 32}, (_, i) => ({id: "i" + i, label: "L", run() {}}))})`); got != "null" {
-		t.Errorf("32 items: %s", got)
+	if got := c.run(r, `wpmu.ui.bar.set("x", {items: Array.from({length: 64}, (_, i) => ({id: "i" + i, label: "L", run() {}}))})`); got != "null" {
+		t.Errorf("64 items: %s", got)
 	}
 	for _, id := range []string{"b3", "b4"} {
 		if got := c.run(r, `wpmu.ui.bar.set("`+id+`", {items: []})`); got != "null" {
@@ -273,5 +273,35 @@ func TestSlotsNotOnOtherFronts(t *testing.T) {
 	}
 	if got := c.run(r, `wpmu.ui.slot.set("status.left", "x", {items: []})`); !strings.Contains(got, "not available on this front end") {
 		t.Fatal(got)
+	}
+}
+
+func TestSlotItemLook(t *testing.T) {
+	c, r, _ := barRig(t, "gui", perm.UIBar)
+	got := c.run(r, `wpmu.ui.bar.set("qb", {title: "Quick actions", variant: "pills", caption: "Cobranet", fill: true, items: [
+  {id: "look", label: "Look", icon: "eye", group: "commands", role: "secondary", hue: "accent", run: () => {}},
+  {id: "div1", kind: "divider"},
+  {id: "n", label: "N", role: "ghost", hue: "tertiary", active: true, fold: true, run: () => {}},
+  {id: "gap", kind: "spacer"},
+  {id: "more", label: "Settings", role: "ghost", menu: true, hue: "warn", run: () => {}}]})`)
+	if got != "null" {
+		t.Fatal(got)
+	}
+	if e := c.rs.Slots("alpha")[0]; e.Variant != "pills" || e.Caption != "Cobranet" || !e.Fill {
+		t.Fatalf("entry %+v", e)
+	}
+	it := c.rs.Slots("alpha")[0].Items
+	if len(it) != 5 || it[1].Kind != "divider" || it[3].Kind != "spacer" || it[0].Role != "secondary" || it[0].Hue != "accent" || !it[2].Active || !it[2].Fold || !it[4].Menu || it[4].Hue != "warn" {
+		t.Fatalf("items %+v", it)
+	}
+	for _, bad := range []string{
+		`{id: "a", label: "A", role: "loud", run: () => {}}`,
+		`{id: "a", kind: "wall"}`,
+		`{id: "a", label: "A", group: "no way", run: () => {}}`,
+		`{id: "Admin's Nexus", label: "A", run: () => {}}`,
+	} {
+		if got := c.run(r, `wpmu.ui.bar.set("qb2", {items: [`+bad+`]})`); !strings.HasPrefix(got, "error") {
+			t.Errorf("%s accepted: %s", bad, got)
+		}
 	}
 }

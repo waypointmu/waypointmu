@@ -33,6 +33,11 @@ func TestSlotSpecParityWithJS(t *testing.T) {
 		{"longLabel", `{items: [{id: "a", label: "` + strings.Repeat("w", 25) + `", run() {}}]}`, `{items = {{id = "a", label = "` + strings.Repeat("w", 25) + `", run = function() end}}}`},
 		{"dupIds", `{items: [{id: "a", label: "A", run() {}}, {id: "a", label: "B", run() {}}]}`, `{items = {{id = "a", label = "A", run = function() end}, {id = "a", label = "B", run = function() end}}}`},
 		{"badOrder", `{order: "high", items: []}`, `{order = "high", items = {}}`},
+		{"look", `{variant: "pills", caption: "Cobranet", fill: true, wrap: true, items: [{id: "l", label: "Look", icon: "eye", group: "c", role: "secondary", hue: "accent", run() {}}, {id: "d", kind: "divider"}, {id: "n", label: "N", role: "ghost", hue: "tertiary", active: true, fold: true, run() {}}, {id: "g", kind: "spacer"}, {id: "m", label: "Set", menu: true, run() {}}]}`,
+			`{variant = "pills", caption = "Cobranet", fill = true, wrap = true, items = {{id = "l", label = "Look", icon = "eye", group = "c", role = "secondary", hue = "accent", run = function() end}, {id = "d", kind = "divider"}, {id = "n", label = "N", role = "ghost", hue = "tertiary", active = true, fold = true, run = function() end}, {id = "g", kind = "spacer"}, {id = "m", label = "Set", menu = true, run = function() end}}}`},
+		{"badRole", `{items: [{id: "a", label: "A", role: "loud", run() {}}]}`, `{items = {{id = "a", label = "A", role = "loud", run = function() end}}}`},
+		{"badVariant", `{variant: "square", items: []}`, `{variant = "square", items = {}}`},
+		{"badKind", `{items: [{id: "a", kind: "wall"}]}`, `{items = {{id = "a", kind = "wall"}}}`},
 		{"badBinding", `{layout: "<label text='x'/>", bindings: {"bad name": 1}}`, `{layout = "<label text='x'/>", bindings = {["bad name"] = 1}}`},
 	}
 	var jsCalls, luaCalls strings.Builder

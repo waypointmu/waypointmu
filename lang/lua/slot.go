@@ -183,7 +183,7 @@ func slotSpecJSON(tb *glua.LTable) (json.RawMessage, []*glua.LFunction, error) {
 		return map[string]any{"$cb": float64(len(fns))}, nil
 	}
 	m := map[string]any{}
-	for _, k := range []string{"title", "order", "layout", "bindings"} {
+	for _, k := range []string{"title", "order", "layout", "bindings", "variant", "caption", "fill", "wrap"} {
 		v := tb.RawGetString(k)
 		if v == glua.LNil {
 			continue
@@ -210,10 +210,10 @@ func slotSpecJSON(tb *glua.LTable) (json.RawMessage, []*glua.LFunction, error) {
 		for i := 1; i <= it.Len(); i++ {
 			bt, ok := it.RawGetInt(i).(*glua.LTable)
 			if !ok {
-				return nil, nil, errors.New("a button is {id, label, run: function, hint?, icon?, primary?, disabled?}")
+				return nil, nil, errors.New("a button is {id, label, run: function, hint?, icon?, primary?, disabled?, group?, role?, hue?, active?, menu?, fold?} or {id, kind: \"divider\"|\"spacer\"}")
 			}
 			b := map[string]any{}
-			for _, k := range []string{"id", "label", "hint", "icon", "primary", "disabled"} {
+			for _, k := range []string{"id", "label", "hint", "icon", "primary", "disabled", "kind", "group", "role", "hue", "active", "menu", "fold"} {
 				if x := bt.RawGetString(k); x != glua.LNil {
 					y, err := fromLua(x)
 					if err != nil {
@@ -225,7 +225,7 @@ func slotSpecJSON(tb *glua.LTable) (json.RawMessage, []*glua.LFunction, error) {
 			if run := bt.RawGetString("run"); run != glua.LNil {
 				x, err := cb(run)
 				if err != nil {
-					return nil, nil, errors.New("a button is {id, label, run: function, hint?, icon?, primary?, disabled?}")
+					return nil, nil, errors.New("a button is {id, label, run: function, hint?, icon?, primary?, disabled?, group?, role?, hue?, active?, menu?, fold?} or {id, kind: \"divider\"|\"spacer\"}")
 				}
 				b["run"] = x
 			}
