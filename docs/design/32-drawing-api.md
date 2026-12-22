@@ -1,7 +1,7 @@
 # 32. Drawing: the `gfx` namespace and its sketch part
 
 Status: phase 1 in progress on branch gfx/abi, 2026-12-16. The sketch part (`gfx.sketch`) is specified here and
-built in phase 1 at the engine and script level; no head draws yet. The scene part (`gfx.scene`) is designed
+built in phase 1 at the engine and script level; the desktop and web heads draw canvas items (wpmu.ui.target). The scene part (`gfx.scene`) is designed
 here and not built. It adds drawing to the script-facing ABI (Lua and JavaScript) and is the drawing route for
 MudForge plugins (`concepts/mudforge-comparison.md`).
 
