@@ -549,7 +549,9 @@ func (e *Engine) jsRuntimes() (*js.Runtimes, error) {
 		Front:           tf.FrontGUI,
 		Session:         func(world string) string { return world },
 		OnMenuSections:  e.menuSectionsChanged, // wpmu.ui.menu.section (worlds.go)
-		OnSlots:         e.slotsChanged,        // wpmu.ui.slot, wpmu.ui.bar (slots.go)
+		OnSlots:         e.slotsChanged,        // wpmu.ui.slot, wpmu.ui.bar, wpmu.ui.target (slots.go)
+		ScreenItems:     e.ScreenItemsOn,       // the Package Manager's On-screen items switch (screenitems.go)
+		Surface:         surfaceSink{e},        // wpmu.gfx.sketch frames of canvas items (surfaces.go)
 		GPlus:           e.gplusSummary,
 		Worlds:          jsWorlds{e},   // wpmu.worlds (worlds.go)
 		ArrangementPath: e.layoutsPath, // wpmu.ui.arrangement (panels.go)
@@ -939,6 +941,16 @@ func (e *Engine) activate(session string, a gui.Activation) {
 		return
 	}
 	if a.Tree == "" {
+		return
+	}
+	if a.Tree == screenItemsTree { // the Package Manager's On-screen items switch
+		if m, ok := a.Value.(map[string]any); ok {
+			pkg, _ := m["package"].(string)
+			on, _ := m["on"].(bool)
+			if pkg != "" {
+				e.SetScreenItems(pkg, on)
+			}
+		}
 		return
 	}
 	if a.Tree == slotTree { // a button above the input line (slots.go)

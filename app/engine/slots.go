@@ -27,7 +27,9 @@ func (e *Engine) slotsChanged(world string) {
 		return
 	}
 	win := e.attWin(world)
-	e.emitEvent(win, "slots:"+win, "slots", SlotsView{Session: win, Slots: e.sc.rs.Slots(world)})
+	entries := e.sc.rs.Slots(world)
+	e.emitEvent(win, "slots:"+win, "slots", SlotsView{Session: win, Slots: entries})
+	e.canvasFrames(world, entries) // surfaces.go: a canvas bound after its package presented
 }
 
 // Slots are the entries of the slots of the world a window session shows (also the "slots" event).

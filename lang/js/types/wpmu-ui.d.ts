@@ -359,7 +359,7 @@ export namespace slot {
   interface Layout { title?: string; order?: number; layout: string; bindings?: Record<string, string | number | boolean>; onEvent?: (e: { id: string; event: "click" }) => void }
   /** Bindings alone update an existing layout entry without laying it out again. */
   interface Update { bindings: Record<string, string | number | boolean> }
-  interface Entry { slot: string; id: string; package: string; world: string; title?: string; order: number; items?: Omit<Item, "run">[]; layout?: object; bindings?: Record<string, unknown> }
+  interface Entry { slot: string; target: string; id: string; package: string; world: string; title?: string; order: number; items?: Omit<Item, "run">[]; layout?: object; bindings?: Record<string, unknown> }
   function slots(): string[];
   function set(slot: string, id: string, spec: Buttons | Layout | Update, opts?: Options): void;
   function remove(slot: string, id: string, opts?: Options): boolean;
@@ -372,6 +372,43 @@ export namespace bar {
   function remove(id: string, opts?: slot.Options): boolean;
   function list(opts?: slot.Options): slot.Entry[];
 }
+
+/** wpmu.ui.target(address): the one way to put an item on screen (lang/js api_target.go).
+ *
+ * address = [ "world:<w>/" | "client/" ] ( "shell:<slot>" | "window:<key>" [ "#<region>" ] )
+ *   window:textport is the text area (aliases console, main); a key is <owner>/<id>
+ *   (pkg:waypointmu/waypoint-room/room, user/side, game/frame.side); a bare id is your own window.
+ *   The bracket form world[<name|id>].window[<name>].region[<name>] is the same address.
+ * Permissions follow the target: ui:slot:<slot>, ui:overlay (own and same-namespace windows),
+ * ui:overlay.cover (mode "over" on the text area), ui:overlay.other:<key>[#region]. */
+export namespace target {
+  type Mode = "inline" | "edge" | "over";
+  type Anchor = "nw" | "n" | "ne" | "w" | "c" | "e" | "sw" | "s" | "se" | "fill";
+  type Len = number | `${number}%`;
+  /** Placement on a window or region; a shell slot takes none of these. title is required (the owner badge and screen readers). */
+  interface Placement { mode?: Mode; anchor?: Anchor; size?: { w?: Len; h?: Len }; opacity?: number; interactive?: boolean }
+  /** A gfx.sketch surface of this package drawn scaled into the item's box; alt is required, hit regions are click targets. */
+  interface Canvas { surface: number; alt: string; hit?: { id: string; x: number; y: number; w: number; h: number; label: string }[] }
+  interface CanvasSpec extends Placement { title?: string; order?: number; canvas: Canvas; onEvent?: (e: { id: string; event: "click" }) => void }
+  type Spec = (slot.Buttons | slot.Layout | slot.Update | CanvasSpec) & Placement;
+  interface Need { permission: string; describe: string; warning: string; warningLevel: 0 | 1 | 2 }
+  interface Handle {
+    readonly address: string;
+    put(id: string, spec: Spec, opts?: slot.Options): void;
+    remove(id: string, opts?: slot.Options): boolean;
+    list(opts?: slot.Options): slot.Entry[];
+    need(mode?: Mode): Need;
+    /** Asks the player for exactly the permission the target needs; the prompt names the target. */
+    request(why?: string, mode?: Mode): Promise<boolean>;
+  }
+}
+export function target(address: string): target.Handle;
+
+/** What this front end supports: status is "available", "not available yet" (meant, not coded) or "not available". */
+export interface Feature { status: "available" | "not available yet" | "not available"; note?: string }
+export function targets(opts?: slot.Options): { front: string; shell: Record<string, Feature>; window: Feature; modes: Record<target.Mode, Feature>; content: Record<"items" | "layout" | "canvas", Feature> };
+/** The open windows of the world: the text area first (key and name "textport"). */
+export function windows(opts?: slot.Options | string): { key: string; name: string; owner: string; title?: string; regions: string[] }[];
 
 /** A section of the desktop's brand menu, owned by a client-level extension (needs ui:client;
  * lang/js api_menusection.go). set replaces the whole section; an empty one is not shown. */

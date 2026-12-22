@@ -964,7 +964,7 @@
   "permission": "denied to world/game packages; the head asks the player for perm clipboard:read"
  },
  "gfx.sketch.surface": {
-  "description": "Makes a sketch surface of width by height whole units (1 to 4096 each; at most 8 per package per world). opts: { alt }, the text a headless or screen-reader head shows. Returns the surface; its methods are the surface:<name> rows. Calls are recorded into the frame; surface:present sends it (docs/design/32).",
+  "description": "Makes a sketch surface of width by height whole units (1 to 4096 each; at most 8 per package per world). opts: { alt }, the text a headless or screen-reader head shows. Returns the surface; its methods are the surface:<name> rows. Calls are recorded into the frame; surface:present sends it (docs/design/32). The returned surface has an id: pass it as canvas.surface to wpmu.ui.target(...).put to show it on screen.",
   "permission": "none"
  },
  "http.download": {
@@ -1133,30 +1133,54 @@
  },
  "ui.bar.list": {
   "description": "This package's entries in the input.above slot.",
-  "permission": "ui:bar (or ui:slot; client-level: also ui:worlds)"
+  "permission": "ui:bar (or ui:slot; the exact forms ui:bar:input.above and ui:slot:input.above work too; client-level: also ui:worlds)"
  },
  "ui.bar.remove": {
   "description": "wpmu.ui.slot.remove('input.above', id, opts); true when it existed.",
-  "permission": "ui:bar (or ui:slot; client-level: also ui:worlds)"
+  "permission": "ui:bar (or ui:slot; the exact forms ui:bar:input.above and ui:slot:input.above work too; client-level: also ui:worlds)"
  },
  "ui.bar.set": {
   "description": "wpmu.ui.slot.set('input.above', id, spec, opts): a row of buttons above the input line (the action bar), e.g. a room's exits. Pass id first.",
-  "permission": "ui:bar (or ui:slot; client-level: also ui:worlds)"
+  "permission": "ui:bar (or ui:slot; the exact forms ui:bar:input.above and ui:slot:input.above work too; client-level: also ui:worlds)"
  },
  "ui.slot.list": {
   "description": "This package's slot entries in the world as [{slot, id, title, order, items | layout, bindings}]. Options {world}: a world package acts on its own world; a client-level extension names it and needs ui:worlds. Not available on the terminal and mobile front ends (\"not available on this front end\").",
-  "permission": "ui:slot (ui:bar suffices for input.above; client-level: also ui:worlds)"
+  "permission": "ui:slot:<slot> (blank ui:slot: any slot; ui:bar suffices for input.above; client-level: also ui:worlds)"
  },
  "ui.slot.remove": {
   "description": "Removes this package's entry id from a slot; true when it existed. Options {world}: a world package acts on its own world; a client-level extension names it and needs ui:worlds. Not available on the terminal and mobile front ends (\"not available on this front end\").",
-  "permission": "ui:slot (ui:bar suffices for input.above; client-level: also ui:worlds)"
+  "permission": "ui:slot:<slot> (blank ui:slot: any slot; ui:bar suffices for input.above; client-level: also ui:worlds)"
  },
  "ui.slot.set": {
-  "description": "Puts or replaces this package's entry id in a shell slot (input.above: a wrapping row of buttons above the input line; input.below; status.left/right: small items in the status bar; header.right: the top bar). spec is {title?, order?, items: [{id, label (1-24 chars), hint?, icon?, primary?, disabled?, run}]} (max 32) or {title?, order?, layout: '<hbox>..</hbox>', bindings?: {name: value}, onEvent?: fn}: a layout of hbox, vbox, label, button, gauge, bar, image, spacer, where {name} is replaced by a binding; set(slot, id, {bindings}) alone updates the bindings. Max 4 entries per package per slot; changes are coalesced to about ten a second. A click calls run (or onEvent) as the player's own act. Options {world}: a world package acts on its own world; a client-level extension names it and needs ui:worlds. Not available on the terminal and mobile front ends (\"not available on this front end\").",
-  "permission": "ui:slot (ui:bar suffices for input.above; client-level: also ui:worlds)"
+  "description": "Sugar for wpmu.ui.target(\"shell:<slot>\").put(id, spec, opts). Puts or replaces this package's entry id in a shell slot (input.above: a wrapping row of buttons above the input line; input.below; status.left/right: small items in the status bar; header.right: the top bar). spec is {title?, order?, items: [{id, label (1-24 chars), hint?, icon?, primary?, disabled?, run}]} (max 32) or {title?, order?, layout: '<hbox>..</hbox>', bindings?: {name: value}, onEvent?: fn}: a layout of hbox, vbox, label, button, gauge, bar, image, spacer, where {name} is replaced by a binding; set(slot, id, {bindings}) alone updates the bindings. Max 4 entries per package per slot; changes are coalesced to about ten a second. A click calls run (or onEvent) as the player's own act. Options {world}: a world package acts on its own world; a client-level extension names it and needs ui:worlds. Not available on the terminal and mobile front ends (\"not available on this front end\").",
+  "permission": "ui:slot:<slot> (blank ui:slot: any slot; ui:bar suffices for input.above; client-level: also ui:worlds)"
  },
  "ui.slot.slots": {
   "description": "The slots this front end lays out for scripts: input.above, input.below, status.left, status.right, header.right on the desktop and web shells; [] elsewhere.",
+  "permission": "none"
+ },
+ "ui._raw.target.put": {
+  "description": "wpmu.ui.target(address).put(id, spec, opts?): adds or replaces this package's item id on a target. address: [world:<w>/ | client/]shell:<slot> | window:<key>[#region] (window:textport is the text area; aliases console, main; a bare window id is the caller's own; the bracket form world[<w>].window[<k>].region[<r>] is the same address). spec is the slot spec ({title?, order?, items | layout, bindings?, onEvent? | canvas: {surface: <a gfx.sketch surface id>, alt, hit?: [{id,x,y,w,h,label}]}}) plus, for a window or region, {mode: inline|edge|over, anchor: nw|n|ne|w|c|e|sw|s|se|fill, size: {w,h} pixels or \"30%\", opacity (over: at most 0.85), interactive (over), title (required)}. Caps: 4 entries per target, 16 items on windows per world, canvas 1 megapixel and 30 frames a second, hit regions 4 and at most 25 percent of the canvas. A click runs the package's function as the player's own act. Not available on the terminal and mobile front ends yet (wpmu.ui.targets() says).",
+  "permission": "by target: shell:<slot> ui:slot:<slot> (blank ui:slot: any slot); own and same-namespace windows, and inline or edge on the text area: ui:overlay; over the text area: ui:overlay.cover; another namespace's window: ui:overlay.other:<window key>[#region] (blank: any); client-level: also ui:worlds"
+ },
+ "ui._raw.target.remove": {
+  "description": "wpmu.ui.target(address).remove(id, opts?): removes this package's item id; true when it existed.",
+  "permission": "by target: shell:<slot> ui:slot:<slot> (blank ui:slot: any slot); own and same-namespace windows, and inline or edge on the text area: ui:overlay; over the text area: ui:overlay.cover; another namespace's window: ui:overlay.other:<window key>[#region] (blank: any); client-level: also ui:worlds"
+ },
+ "ui._raw.target.list": {
+  "description": "wpmu.ui.target(address).list(opts?): this package's items on the target, each with its normalised target address, window, region, mode and content.",
+  "permission": "by target: shell:<slot> ui:slot:<slot> (blank ui:slot: any slot); own and same-namespace windows, and inline or edge on the text area: ui:overlay; over the text area: ui:overlay.cover; another namespace's window: ui:overlay.other:<window key>[#region] (blank: any); client-level: also ui:worlds"
+ },
+ "ui._raw.target.need": {
+  "description": "wpmu.ui.target(address).need(mode?): the permission the target needs for mode, as {permission, describe, warning, warningLevel}. target(address).request(why?) asks the player for exactly that permission, naming the target in the prompt.",
+  "permission": "none"
+ },
+ "ui.targets": {
+  "description": "What this front end supports for on-screen items: {front, shell: {<slot>: {status, note}}, window, modes: {inline, edge, over}, content: {items, layout, canvas}}; status is \"available\", \"not available yet\" (meant for this front end, not coded) or \"not available\" (never).",
+  "permission": "none"
+ },
+ "ui.windows": {
+  "description": "The open windows of this world (opts {world} or a world name: a client-level extension with ui:worlds names another): [{key, name, owner, title, regions}]. The text area is first, with key and name \"textport\". A window's key is <owner>/<id>, its name the id its author gave it; both are stable across reconnects and layout changes (an anonymous window is win<N> and is not).",
   "permission": "none"
  }
 }

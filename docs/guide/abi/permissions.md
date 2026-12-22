@@ -37,8 +37,11 @@ Wording is the sentence the prompt shows, followed by the string in brackets (`p
 | `ui:focus` | world | take keyboard focus for a panel | take the keyboard focus for its panels |
 | `ui:arrangement` | world | read and replace the world's arrangement of panels and widgets (`wpmu.ui.arrangement`); a client-level extension naming another world also needs `ui:worlds` | read and change how this world's windows and widgets are arranged |
 | `ui:widgets` | world | list the widgets, switch one on or off in the world (its package must be installed), read when each is suggested (`wpmu.widgets`); a client-level extension naming another world also needs `ui:worlds`, and only it may change suggestion rules | see which widgets you have, switch them on or off, and (client-level) change when they are suggested |
-| `ui:bar` | world | put a row of buttons above the input line (`wpmu.ui.bar`); a click runs the package's function as the player's own act; a client-level extension naming another world also needs `ui:worlds` | show a row of buttons above the input line |
-| `ui:slot` | world | put buttons or a small layout in the places the shell lays out: above and below the input line, the status bar, the top bar, a corner of the game area (`wpmu.ui.slot`); includes `ui:bar`; a click runs the package's function as the player's own act; a client-level extension naming another world also needs `ui:worlds` | show buttons in the input area, the status bar or a corner of the game |
+| `ui:bar`, `ui:bar:input.above` | world | the row of buttons above the input line (`wpmu.ui.bar`); the blank form means any target of its kind and carries the harder warning for a third party; a click runs the package's function as the player's own act; a client-level extension naming another world also needs `ui:worlds` | show a row of buttons above the input line |
+| `ui:slot`, `ui:slot:<slot>` | world | items in a place the shell lays out: `input.above`, `input.below`, `status.left`, `status.right`, `header.right` (`wpmu.ui.slot`, or `wpmu.ui.target("shell:<slot>")`). `ui:slot:status.right` is that slot only; the blank `ui:slot` is any slot; includes `ui:bar`; a click runs the package's function as the player's own act; a client-level extension naming another world also needs `ui:worlds` | put things in the `<slot>` place on your screen (blank: show buttons in the input area, the status bar or a corner of the game) |
+| `ui:overlay` | world | attach items (inline, edge, over) to the package's OWN windows and to windows of packages in its own namespace, and inline or edge items to the text area (`wpmu.ui.target`). No warning, no target suffix | put items on its own windows (and those of packages from the same author) |
+| `ui:overlay.cover` | world | draw items OVER the text area (`window:textport`, mode `over`). One target, so no suffix; never granted to a package a game delivered | draw over your game text |
+| `ui:overlay.other:<window key>[#<region>]` | world | attach items to a window of a package in ANOTHER namespace, for example `ui:overlay.other:pkg:waypointmu/waypoint-chat/messages#feed`. The grant covers that window (a window covers its regions) and nothing else; a different window asks again. The blank `ui:overlay.other` is any such window and carries the hardest warning. Never granted to a package a game delivered | draw over the window `<key>` of another package (blank: over ANY window of ANY other package) |
 | `ui:workspace` | world | take over the window | take over the whole window with a workspace |
 | `ui:screen` | world | show a sandboxed web screen (official or developer-linked only) | show its own screen (a web page without network access) inside the app |
 | `packages:install` | world | install other packages | install other packages |
@@ -233,3 +236,32 @@ const name = await wpmu.dialog.prompt({ title: "New layout", label: "Name", valu
 ```lua
 wpmu.dialog.prompt({ title = "New layout", label = "Name", value = "Combat" }, function(name) if name then wpmu.echo(name) end end)
 ```
+
+## What decides: the target
+
+The screen permissions are decided by WHAT a call targets, not by the call (`wpmu.ui.target(address)`, `wpmu.ui.slot`, `wpmu.ui.bar`):
+
+| Target | Needs | Third-party warning |
+|---|---|---|
+| a package's own window or region, and windows of packages in its namespace | `ui:overlay` | none |
+| `window:textport`, mode `inline` or `edge` | `ui:overlay` | none |
+| `window:textport`, mode `over` | `ui:overlay.cover` | yes |
+| `shell:<slot>` | `ui:slot:<slot>` (or the blank `ui:slot`; `input.above` also `ui:bar`, `ui:bar:input.above`) | yes |
+| a window of another namespace | `ui:overlay.other:<key>[#<region>]` (or the blank form) | yes |
+
+The namespace is the part of a package id before the slash (`typhon/nexus-ui` is in `typhon`). `ui:overlay.other` therefore never covers the player's own windows, Mudlet's or the game's: those have no namespace a package can share.
+
+A manifest declares the exact targets it wants; the prompt lists them, and a grant covers only those. Asking for a target the grant does not cover prompts again (`wpmu.ui.target(address).request(why)` asks for exactly the permission the target needs and names the target in the prompt).
+
+### Warnings
+
+For a package that is not the client's own (not `Official`, not under `waypointmu/`) the prompt carries a plain-words warning when it asks for a screen permission that reaches beyond its own windows: a shell slot, the text area, another namespace's window.
+
+- Named target: "This package is not from WaypointMU. It will be able to put things on your screen (status.right). Only allow it if you trust it." (`draw over your game text`, `draw over another package's window (<key>)` for the others.)
+- Blank form (any target): "This package is not from WaypointMU. It asks to put things on ANY part of your screen ... Only allow it if you completely trust it. Safer: ask its author to name the exact places it needs." (`ANY window of ANY other package` for `ui:overlay.other`.)
+
+The Package Manager shows the label "third party: can draw on screen" (the blank form: "third party: can draw ANYWHERE on screen") for as long as the package holds such a permission, and a per-package "On-screen items" switch. A package changing only its own windows gets no warning and no label. The client's own `waypointmu/*` packages are never warned, and skip the prompt only for the plain shell slots (`ui:slot`, `ui:bar`, named or blank), never for `ui:overlay.cover` or `ui:overlay.other`.
+
+### Who can ever hold them
+
+These are client extension API rules, not GMCP+ rules. What a game server sends (GMCP+ layouts, frames, regions, widgets, game lines, OOB messages) never holds, requests or is granted any of them and cannot create, move or remove an item in `shell:*` or in a window it does not own: the only way in is the script API, called by code the player installed or enabled. A package that arrived through a game's own package offer (`Pushed`) may ask only for the shell slots and its own windows, never `ui:overlay.cover` or `ui:overlay.other`.

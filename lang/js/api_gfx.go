@@ -336,7 +336,7 @@ func gfxPrelude() string {
 			fmt.Fprintf(&b, "fns[%q] = sync(%q);\n", name, e.Path)
 		}
 	}
-	b.WriteString(`const handle = (id) => { const o = {}; for (const k of Object.keys(fns)) { const f = fns[k]; o[k] = (...a) => f(id, ...a); } return Object.freeze(o); };
+	b.WriteString(`const handle = (id) => { const o = { id }; for (const k of Object.keys(fns)) { const f = fns[k]; o[k] = (...a) => f(id, ...a); } return Object.freeze(o); };
 const open = sync("gfx.sketch.surface");
 const sketch = { surface: (w, h, opts) => handle(open(w, h, opts)) };
 put("gfx.sketch", sketch);
@@ -454,3 +454,6 @@ var subOpByName = map[string]gfx.SubOp{
 	"moveTo": gfx.SubMoveTo, "lineTo": gfx.SubLineTo, "arcTo": gfx.SubArcTo,
 	"bezierTo": gfx.SubBezierTo, "closePath": gfx.SubClosePath,
 }
+
+// gfxSurfaceID is a surface id as the store names it.
+func gfxSurfaceID(id int) gfx.SurfaceID { return gfx.SurfaceID(id) }

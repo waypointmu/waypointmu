@@ -188,6 +188,7 @@ const put = (path, fn) => { const ps = path.split("."); let o = wpmu; for (let i
 	b.WriteString(localStoragePrelude)
 	b.WriteString(webAPIsPrelude)
 	b.WriteString(sessionsPrelude) // api_sessions.go
+	b.WriteString(targetPrelude)   // api_target.go
 	b.WriteString(gnextPrelude)    // api_gnext.go
 	b.WriteString(corePrelude)     // api_core.go
 	// ui._raw.expr.functions: the names of the native expression language (ui.ExprFunctions), a plain list that

@@ -150,6 +150,9 @@ type Options struct {
 	// OnSlots is called when the slots of a world changed (wpmu.ui.slot, wpmu.ui.bar), at
 	// most about ten times a second per world; the host then reads Runtimes.Slots(world).
 	OnSlots func(world string)
+	// ScreenItems says whether the player allows a package's on-screen items (the Package Manager's
+	// "On-screen items" switch): false denies wpmu.ui.target puts and hides its entries. Nil: allowed.
+	ScreenItems func(world, pkg string) bool
 	// GPlus is what GMCP+ presents in a world now (wpmu.world.gplus; gplus.Summary as JSON); nil =
 	// not available in this client.
 	GPlus func(world string) any
@@ -220,7 +223,7 @@ func New(o Options) (*Runtimes, error) {
 		return nil, errors.New("js: Options.Loop is required")
 	}
 	rs := &Runtimes{o: o, eng: defaultEngine(), worlds: map[string]*Runtime{}, bus: o.Events}
-	rs.surfaces = gfx.NewStore(o.Surface)
+	rs.surfaces = gfx.NewStore(newFrameGate(rs, o.Surface))
 	if o.Engine != nil {
 		rs.eng = *o.Engine
 	}

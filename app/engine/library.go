@@ -101,6 +101,11 @@ type LibItem struct {
 	// ClientCaps are the Client-reach capabilities its manifest declares, worded (perm.ClientCaps,
 	// perm.Wording), for the client-level prompt (25 7.2).
 	ClientCaps []CapLine `json:"clientCaps,omitempty"`
+	// Screen is the label of a third-party package that holds a screen permission reaching beyond
+	// its own windows (the Package Manager shows it until the permission is revoked); ScreenItems is
+	// the player's "On-screen items" switch for it.
+	Screen      *screenLabel `json:"screen,omitempty"`
+	ScreenItems bool         `json:"screenItems"`
 	// CanWorld and CanGlobal: the scopes it may run with (a game's package: world only).
 	CanWorld  bool `json:"canWorld"`
 	CanGlobal bool `json:"canGlobal"`
@@ -234,6 +239,8 @@ func (e *Engine) libItem(m *mpkg.Manager, it mpkg.LibraryItem, worlds []string) 
 		}
 	}
 	li.StateText = libStateText(li)
+	li.ScreenItems = e.ScreenItemsOn("", it.ID)
+	li.Screen = e.screenLabelFor(perm.WorldPkg, it.ID, it.Trust == mpkg.TrustOfficial, worlds)
 	if it.Kind == mpkg.KindStd && li.Global != nil && li.Global.On && it.State == mpkg.LibActive {
 		// a client-wide package of the standard runs once, for the client
 		if st, why := m.ActivationState("", it.ID); st == mpkg.ActRunning {
@@ -355,6 +362,8 @@ func (e *Engine) extItem(v ExtView, worlds []string) LibItem {
 		li.Versions = []string{v.Version}
 	}
 	li.ClientCaps = clientCapLines(v.Permissions)
+	li.ScreenItems = e.ScreenItemsOn("", v.ID)
+	li.Screen = e.screenLabelFor(perm.Extension, v.ID, strings.HasPrefix(v.ID, "waypointmu/") && v.Signer != "", worlds)
 	if len(v.Scopes) > 0 { // its manifest's scopes (25 2.1; mpkg.ExtManifest.Scopes)
 		li.Scope, li.Scopes = v.Scopes[0], append([]string{}, v.Scopes...)
 		li.CanWorld, li.CanGlobal = slices.Contains(v.Scopes, mpkg.ScopeWorld), slices.Contains(v.Scopes, mpkg.ScopeGlobal)

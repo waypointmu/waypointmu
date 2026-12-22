@@ -19,11 +19,8 @@ package js
 // status.right (small items in the bottom status bar), header.right (small items in the top bar
 // beside the shell's buttons). For a whole page use wpmu.screen (an HTML screen) instead.
 //
-// TODO(overlays): overlays over a window (the text area and widget windows, addressed by window
-// name and optional pane, with a canvas bound to a wpmu.gfx.sketch surface, and the permission to
-// overlay another package's window) are not built; the design is being done separately. A slot
-// name goes through parseSlotName alone, so overlay targets are added there, and the gfx.Sink
-// (Options.Surface) is not wired to the window yet.
+// The same entries are what wpmu.ui.target(addr) puts on a window, a region of a window or the
+// text area (api_target.go): wpmu.ui.slot and wpmu.ui.bar are sugar for target("shell:<slot>").
 //
 // spec is EITHER buttons {title?, order?, items: [{id, label, hint?, icon?, primary?, disabled?, run}]}
 // OR a layout {title?, order?, layout: "<hbox>...</hbox>", bindings?: {name: value}, onEvent?: fn}.
@@ -112,6 +109,53 @@ type SlotEntry struct {
 	Items    []SlotItem     `json:"items,omitempty"`
 	Layout   *SlotNode      `json:"layout,omitempty"`
 	Bindings map[string]any `json:"bindings,omitempty"`
+	// Target is the normalised address the entry is attached to, without its scope:
+	// "shell:input.above", "window:textport", "window:pkg:waypointmu/chat/main#messages".
+	Target string `json:"target"`
+	// For an item on a window or a region (wpmu.ui.target): the window key and region, how it is
+	// attached (inline, edge, over), where, how big, how opaque, whether it takes clicks outside its
+	// buttons, and the canvas content form.
+	Window      string      `json:"window,omitempty"`
+	Region      string      `json:"region,omitempty"`
+	Mode        string      `json:"mode,omitempty"`
+	Anchor      string      `json:"anchor,omitempty"`
+	Size        *SlotSize   `json:"size,omitempty"`
+	Opacity     float64     `json:"opacity,omitempty"`
+	Interactive bool        `json:"interactive,omitempty"`
+	Canvas      *SlotCanvas `json:"canvas,omitempty"`
+	ThirdParty  bool        `json:"thirdParty,omitempty"` // the package is not the client's own: the head badges it
+}
+
+// SlotSize is an item's size: each side a number of pixels or a percentage of its region.
+type SlotSize struct {
+	W *SlotLen `json:"w,omitempty"`
+	H *SlotLen `json:"h,omitempty"`
+}
+
+// SlotLen is a length: Px pixels, or Pct percent of the region (when Pct is not 0).
+type SlotLen struct {
+	Px  float64 `json:"px,omitempty"`
+	Pct float64 `json:"pct,omitempty"`
+}
+
+// SlotCanvas is the canvas content form: a gfx.sketch surface of the package, drawn scaled to the
+// item's box with its aspect kept, with declared click regions. Alt is required.
+type SlotCanvas struct {
+	Surface int       `json:"surface"`
+	W       int       `json:"w"`
+	H       int       `json:"h"`
+	Alt     string    `json:"alt"`
+	Hit     []SlotHit `json:"hit,omitempty"`
+}
+
+// SlotHit is a click region of a canvas, in surface pixels.
+type SlotHit struct {
+	ID    string  `json:"id"`
+	X     float64 `json:"x"`
+	Y     float64 `json:"y"`
+	W     float64 `json:"w"`
+	H     float64 `json:"h"`
+	Label string  `json:"label"`
 }
 
 type slotEntry struct {
@@ -133,49 +177,24 @@ var slotAPI = []APIEntry{
 
 func slotKey(world, slot, id string) string { return world + "\x00" + slot + "\x00" + id }
 
-// slotAllowed checks the permission for slot: ui:slot, and for input.above ui:bar as well.
+// keyTarget is what an entry is keyed by: the slot of a shell entry, else its target address.
+func (e SlotEntry) keyTarget() string {
+	if e.Slot != "" {
+		return e.Slot
+	}
+	return e.Target
+}
+
+// slotAllowed checks the permission for slot: ui:slot:<slot> (the blank ui:slot covers every slot),
+// and for input.above ui:bar as well.
 func (r *Realm) slotAllowed(slot string) error {
-	err := r.check(perm.UISlot)
+	err := r.check(perm.SlotCap(slot))
 	if err != nil && slot == InputAbove {
-		if r.check(perm.UIBar) == nil {
+		if r.check(perm.BarCap(slot)) == nil {
 			return nil
 		}
 	}
 	return err
-}
-
-// slotWorld resolves the world a call is for and checks the permissions (as arrangementTarget).
-func (r *Realm) slotWorld(slot string, a args, optsAt int) (string, error) {
-	if err := r.slotAllowed(slot); err != nil {
-		return "", err
-	}
-	var o struct {
-		World string `json:"world"`
-	}
-	if len(a) > optsAt && len(a[optsAt]) > 0 && string(a[optsAt]) != "null" {
-		if err := json.Unmarshal(a[optsAt], &o); err != nil {
-			return "", errors.New("slot: options {world?} expected")
-		}
-	}
-	world := r.rt.world
-	if o.World != "" && o.World != world {
-		if !r.clientLevel() {
-			return "", fmt.Errorf("%w: a world package acts on its own world only", errPermission)
-		}
-		if err := r.check(perm.UIWorlds); err != nil {
-			return "", err
-		}
-		world = o.World
-	} else if r.clientLevel() {
-		return "", errors.New("slot: a client-level extension names the world: {world}")
-	}
-	if world == "" || len(world) > maxWorldName || strings.ContainsFunc(world, unicode.IsControl) {
-		return "", errors.New("slot: a world name expected")
-	}
-	if pm := r.rt.rs.o.Perm; pm != nil && world != r.rt.world && pm.ScriptsOff(world) {
-		return "", fmt.Errorf("%w: scripts are off in %s", errPermission, world)
-	}
-	return world, nil
 }
 
 // cleanBarText drops control characters and trims; "" when nothing is left.
@@ -187,23 +206,6 @@ func cleanBarText(s string) string {
 		return r
 	}, s)
 	return strings.TrimSpace(s)
-}
-
-var slotNameRe = regexp.MustCompile(`^[a-z]+(\.[a-z-]+)?$`)
-
-// parseSlotName checks a slot name against what the front end offers. It is the one place a slot
-// name is read: overlay targets (TODO(overlays)) are parsed here.
-func parseSlotName(front, slot string) error {
-	offered := wm.SlotsOf(front)
-	if len(offered) == 0 {
-		return fmt.Errorf("slot: the %q slot is %w", slot, wm.ErrNotAvailable)
-	}
-	for _, s := range offered {
-		if s == slot {
-			return nil
-		}
-	}
-	return fmt.Errorf("slot.set: no slot %q here (wpmu.ui.slot.slots() lists them)", slot)
 }
 
 // ---- layout ----
@@ -368,7 +370,7 @@ func parseBindings(raw json.RawMessage) (map[string]any, error) {
 	return m, nil
 }
 
-func parseSlotEntry(r *Realm, world, slot, id string, raw json.RawMessage, prev *slotEntry) (*slotEntry, error) {
+func parseSlotEntry(r *Realm, world string, t slotTarget, id string, raw json.RawMessage, prev *slotEntry) (*slotEntry, error) {
 	var in struct {
 		Title    string            `json:"title"`
 		Order    *float64          `json:"order"`
@@ -376,9 +378,11 @@ func parseSlotEntry(r *Realm, world, slot, id string, raw json.RawMessage, prev 
 		Layout   *string           `json:"layout"`
 		Bindings json.RawMessage   `json:"bindings"`
 		OnEvent  json.RawMessage   `json:"onEvent"`
+		slotOpts
+		Canvas json.RawMessage `json:"canvas"`
 	}
 	if json.Unmarshal(raw, &in) != nil {
-		return nil, errors.New("slot.set: {title?, order?, items: [...]} or {layout, bindings?, onEvent?} expected")
+		return nil, errors.New("slot.set: {title?, order?, items: [...]} or {layout, bindings?, onEvent?} or {canvas} expected")
 	}
 	// bindings only: update the entry as it is
 	if in.Layout == nil && in.Items == nil && len(in.Bindings) > 0 && prev != nil && prev.view.Layout != nil {
@@ -390,8 +394,15 @@ func parseSlotEntry(r *Realm, world, slot, id string, raw json.RawMessage, prev 
 		nv.view.Bindings = b
 		return &nv, nil
 	}
-	if (in.Layout == nil) == (in.Items == nil) {
-		return nil, errors.New("slot.set: give items (buttons) or a layout, not both and not neither")
+	hasCanvas := len(in.Canvas) > 0 && string(in.Canvas) != "null"
+	forms := 0
+	for _, b := range []bool{in.Layout != nil, in.Items != nil, hasCanvas} {
+		if b {
+			forms++
+		}
+	}
+	if forms != 1 {
+		return nil, errors.New("slot.set: give items (buttons), a layout or a canvas: exactly one")
 	}
 	title := cleanBarText(in.Title)
 	if utf8.RuneCountInString(title) > maxBarTitle {
@@ -405,7 +416,31 @@ func parseSlotEntry(r *Realm, world, slot, id string, raw json.RawMessage, prev 
 		}
 	}
 	e := &slotEntry{cbs: map[string]int{}}
-	e.view = SlotEntry{Package: r.id, World: world, Slot: slot, ID: id, Title: title, Order: order}
+	e.view = SlotEntry{Package: r.id, World: world, Slot: t.Slot, Target: t.target(), Window: t.Window, Region: t.Region, ID: id, Title: title, Order: order,
+		ThirdParty: !r.owner.Official}
+	if err := in.slotOpts.apply(&e.view, t, hasCanvas, title); err != nil {
+		return nil, err
+	}
+	if hasCanvas {
+		cv, hits, cb, err := r.parseCanvas(world, in.Canvas)
+		if err != nil {
+			return nil, fmt.Errorf("slot.set: %w", err)
+		}
+		var ev struct {
+			CB int `json:"$cb"`
+		}
+		if len(in.OnEvent) > 0 && string(in.OnEvent) != "null" {
+			if json.Unmarshal(in.OnEvent, &ev) != nil || ev.CB == 0 {
+				return nil, errors.New("slot.set: onEvent is a function")
+			}
+		}
+		if len(hits) > 0 && ev.CB == 0 {
+			return nil, errors.New("slot.set: a canvas with hit regions needs onEvent")
+		}
+		_ = cb
+		e.view.Canvas, e.onEvent, e.buttons = cv, ev.CB, hits
+		return e, nil
+	}
 	if in.Layout != nil {
 		n, buttons, err := parseSlotLayout(*in.Layout)
 		if err != nil {
@@ -521,7 +556,7 @@ func (rs *Runtimes) Slots(world string) []SlotEntry {
 				continue
 			}
 			for _, b := range r.bars {
-				if b.view.World == world && (b.view.Layout != nil || len(b.view.Items) > 0) {
+				if (b.view.World == world || b.view.World == AllWorlds) && (b.view.Layout != nil || b.view.Canvas != nil || len(b.view.Items) > 0) {
 					out = append(out, b.view)
 				}
 			}
@@ -549,7 +584,7 @@ func (rs *Runtimes) Slots(world string) []SlotEntry {
 func (rs *Runtimes) RunSlot(world, pkg, slot, entry, item string) error {
 	var r *Realm
 	for _, key := range []string{world, ""} {
-		if rt := rs.worlds[key]; rt != nil && rt.realms[pkg] != nil && rt.realms[pkg].bars[slotKey(world, slot, entry)] != nil {
+		if rt := rs.worlds[key]; rt != nil && rt.realms[pkg] != nil && (rt.realms[pkg].bars[slotKey(world, slot, entry)] != nil || rt.realms[pkg].bars[slotKey(AllWorlds, slot, entry)] != nil) {
 			r = rt.realms[pkg]
 			break
 		}
@@ -558,7 +593,10 @@ func (rs *Runtimes) RunSlot(world, pkg, slot, entry, item string) error {
 		return errors.New("no such button")
 	}
 	e := r.bars[slotKey(world, slot, entry)]
-	if e.view.Layout != nil {
+	if e == nil {
+		e = r.bars[slotKey(AllWorlds, slot, entry)]
+	}
+	if e.view.Layout != nil || e.view.Canvas != nil {
 		if !e.buttons[item] || e.onEvent == 0 {
 			return errors.New("no such button")
 		}
@@ -578,87 +616,28 @@ func (rs *Runtimes) RunSlot(world, pkg, slot, entry, item string) error {
 	return err
 }
 
-func (r *Realm) slotSet(slot string, a args, idAt int) (any, error) {
-	w, err := r.slotWorld(slot, a, idAt+2)
-	if err != nil {
-		return nil, err
-	}
-	if err := parseSlotName(r.arrangementFront(), slot); err != nil {
-		return nil, err
-	}
-	id := a.str(idAt)
-	if !sectionIDRe.MatchString(id) || len(a) < idAt+2 {
-		return nil, errors.New("slot.set: (id, spec) expected; id: letters, digits . _ -, up to 64")
-	}
-	k := slotKey(w, slot, id)
-	prev, replace := r.bars[k]
-	if !replace {
-		n := 0
-		for _, e := range r.bars {
-			if e.view.Slot == slot && e.view.World == w {
-				n++
-			}
-		}
-		if n >= MaxSlotEntries {
-			return nil, fmt.Errorf("slot.set: a package may own %d entries in a slot", MaxSlotEntries)
-		}
-	}
-	e, err := parseSlotEntry(r, w, slot, id, a[idAt+1], prev)
-	if err != nil {
-		return nil, err
-	}
-	if r.bars == nil {
-		r.bars = map[string]*slotEntry{}
-	}
-	r.bars[k] = e
-	r.rt.rs.slotChanged(w)
-	return nil, nil
-}
-
-func (r *Realm) slotRemove(slot string, a args, idAt int) (any, error) {
-	w, err := r.slotWorld(slot, a, idAt+1)
-	if err != nil {
-		return nil, err
-	}
-	k := slotKey(w, slot, a.str(idAt))
-	if _, ok := r.bars[k]; !ok {
-		return false, nil
-	}
-	delete(r.bars, k)
-	r.rt.rs.slotChanged(w)
-	return true, nil
-}
-
-func (r *Realm) slotList(slot string, a args, optsAt int) (any, error) {
-	w, err := r.slotWorld(slot, a, optsAt)
-	if err != nil {
-		return nil, err
-	}
-	out := []SlotEntry{}
-	for _, b := range r.bars {
-		if b.view.World == w && (slot == "" || b.view.Slot == slot) {
-			out = append(out, b.view)
-		}
-	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].Slot != out[j].Slot {
-			return out[i].Slot < out[j].Slot
-		}
-		return out[i].ID < out[j].ID
-	})
-	return out, nil
-}
-
 func init() {
 	API = append(API, slotAPI...)
 	syncFns["ui.slot.slots"] = func(r *Realm, a args) (any, error) {
 		return wm.SlotsOf(r.arrangementFront()), nil
 	}
-	syncFns["ui.slot.set"] = func(r *Realm, a args) (any, error) { return r.slotSet(a.str(0), a, 1) }
-	syncFns["ui.slot.remove"] = func(r *Realm, a args) (any, error) { return r.slotRemove(a.str(0), a, 1) }
-	syncFns["ui.slot.list"] = func(r *Realm, a args) (any, error) { return r.slotList("", a, 0) }
+	shell := func(slot string) wm.Address { return wm.Address{Kind: wm.KindShell, Slot: slot} }
+	syncFns["ui.slot.set"] = func(r *Realm, a args) (any, error) {
+		return r.targetPut(shell(a.str(0)), a.at(2), a, 1, 3)
+	}
+	syncFns["ui.slot.remove"] = func(r *Realm, a args) (any, error) {
+		return r.targetRemove(shell(a.str(0)), a.str(1), a, 2)
+	}
+	syncFns["ui.slot.list"] = func(r *Realm, a args) (any, error) { return r.targetList(nil, a, 0) }
 	// wpmu.ui.bar: slot "input.above"
-	syncFns["ui.bar.set"] = func(r *Realm, a args) (any, error) { return r.slotSet(InputAbove, a, 0) }
-	syncFns["ui.bar.remove"] = func(r *Realm, a args) (any, error) { return r.slotRemove(InputAbove, a, 0) }
-	syncFns["ui.bar.list"] = func(r *Realm, a args) (any, error) { return r.slotList(InputAbove, a, 0) }
+	syncFns["ui.bar.set"] = func(r *Realm, a args) (any, error) {
+		return r.targetPut(shell(InputAbove), a.at(1), a, 0, 2)
+	}
+	syncFns["ui.bar.remove"] = func(r *Realm, a args) (any, error) {
+		return r.targetRemove(shell(InputAbove), a.str(0), a, 1)
+	}
+	syncFns["ui.bar.list"] = func(r *Realm, a args) (any, error) {
+		s := shell(InputAbove)
+		return r.targetList(&s, a, 0)
+	}
 }
