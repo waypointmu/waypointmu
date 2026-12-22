@@ -441,7 +441,7 @@ func render(lang string, i int, s abi.Step, vars func(string) string) (string, e
 }
 
 func accessor(lang, v, path string) string {
-	if path == "" {
+	if path == "" || path == "." {
 		return v
 	}
 	for _, p := range strings.Split(path, ".") {

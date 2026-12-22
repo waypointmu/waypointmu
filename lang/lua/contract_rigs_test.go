@@ -5,12 +5,15 @@
 package lua
 
 import (
+	"github.com/waypointmu/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui/wm"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"sync/atomic"
+	"testing"
 	"time"
 
 	"github.com/waypointmu/waypointmu/core"
@@ -157,4 +160,49 @@ func init() {
 	// "pkg-nosettings": a package whose client has no settings service
 	jsRigs["pkg-nosettings"] = func(g *jsRig) { g.owner = perm.Principal{Kind: perm.WorldPkg, ID: "mapper"} }
 	luaRigs["pkg-nosettings"] = func(g *luaRig) { g.owner = "pkg:mapper" }
+}
+
+// newContractWM is the window manager of world "w" with one gui head, for the "wm" and "menus" tags.
+func newContractWM(t *testing.T) *wm.WM {
+	m, err := wm.New(wm.Options{Trees: ui.NewTrees(ui.Options{}), Session: "w"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.AttachHead(wm.HeadInfo{ID: "gui", Front: "gui", W: 100, H: 30})
+	return m
+}
+
+// menuContractHost makes Lua's menus those of a wm.Menus (menu_test.go's host with the console as the package).
+type menuContractHost struct {
+	*fakeHost
+	menus *wm.Menus
+}
+
+func (h *menuContractHost) MenuTarget(world, owner string) (wm.MenuTarget, bool) {
+	return wm.MenuTarget{Set: h.menus.World("w"), Owner: ui.Owner("pkg:" + owner), Package: owner}, true
+}
+
+func init() {
+	jsRigs["wm"] = func(g *jsRig) {
+		m := newContractWM(g.t)
+		g.opts.WM = func(string) *wm.WM { return m }
+		g.opts.Session = func(w string) string { return "s-" + w }
+	}
+	luaRigs["wm"] = func(g *luaRig) {
+		m := newContractWM(g.t)
+		g.post = append(g.post, func() { g.r.SetWM(func(string) *wm.WM { return m }) })
+	}
+	jsRigs["menus"] = func(g *jsRig) {
+		m := newContractWM(g.t)
+		menus := wm.NewMenus(nil)
+		menus.Attach("w", m.Commands())
+		g.opts.WM = func(string) *wm.WM { return m }
+		g.e.menus = menus
+	}
+	luaRigs["menus"] = func(g *luaRig) {
+		menus := wm.NewMenus(nil)
+		menus.Attach("w", wm.NewCommandSet(nil, nil))
+		g.host = &menuContractHost{fakeHost: g.h, menus: menus}
+		g.menus = menus
+	}
 }

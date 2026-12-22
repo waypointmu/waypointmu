@@ -1,0 +1,280 @@
+{
+ "contract": "menu",
+ "cases": [
+  {
+   "name": "add-list-update-remove",
+   "rig": [
+    "menus"
+   ],
+   "steps": [
+    {
+     "call": "ui.menu.add",
+     "args": [
+      {
+       "path": "Map/Show map",
+       "onClick": {
+        "$fn": "c"
+       },
+       "shortcut": "Ctrl+Shift+M"
+      }
+     ],
+     "save": "id",
+     "savePath": "id",
+     "expect": {
+      "has": {
+       "id": 1
+      }
+     },
+     "lua": {
+      "args": [
+       {
+        "path": "Map/Show map",
+        "fn": {
+         "$fn": "c"
+        },
+        "shortcut": "Ctrl+Shift+M"
+       }
+      ],
+      "savePath": ".",
+      "expect": {
+       "ok": 1
+      }
+     },
+     "note": "JS gives {id, notice} and takes onClick; Lua gives the id and takes fn"
+    },
+    {
+     "call": "ui.menu.list",
+     "expect": {
+      "has": [
+       {
+        "id": 1,
+        "name": "Show map",
+        "menuPath": "Map",
+        "shortcut": "Ctrl+Shift+M",
+        "enabled": true
+       }
+      ]
+     },
+     "lua": {
+      "expect": {
+       "has": [
+        {
+         "id": 1,
+         "name": "Show map",
+         "path": "Map",
+         "shortcut": "Ctrl+Shift+M",
+         "enabled": true
+        }
+       ]
+      }
+     }
+    },
+    {
+     "call": "ui.menu.update",
+     "args": [
+      {
+       "$ref": "id"
+      },
+      {
+       "name": "Show the map",
+       "enabled": false
+      }
+     ],
+     "expect": {
+      "has": {
+       "ok": true
+      }
+     },
+     "lua": {
+      "expect": {
+       "ok": true
+      }
+     },
+     "note": "JS gives {ok, notice}; Lua gives true"
+    },
+    {
+     "call": "ui.menu.list",
+     "expect": {
+      "has": [
+       {
+        "id": 1,
+        "name": "Show the map",
+        "enabled": false
+       }
+      ]
+     }
+    },
+    {
+     "call": "ui.menu.remove",
+     "args": [
+      {
+       "$ref": "id"
+      }
+     ],
+     "expect": {
+      "done": true
+     }
+    },
+    {
+     "call": "ui.menu.list",
+     "expect": {
+      "len": 0
+     }
+    }
+   ]
+  },
+  {
+   "name": "separator-and-top",
+   "rig": [
+    "menus"
+   ],
+   "steps": [
+    {
+     "call": "ui.menu.add",
+     "args": [
+      {
+       "path": "Map",
+       "separator": true
+      }
+     ],
+     "expect": {
+      "type": "object"
+     },
+     "lua": {
+      "expect": {
+       "type": "number"
+      }
+     }
+    },
+    {
+     "call": "ui.menu.add",
+     "args": [
+      {
+       "path": "Find",
+       "top": "Achaea tools",
+       "onClick": {
+        "$fn": "c"
+       }
+      }
+     ],
+     "expect": {
+      "type": "object"
+     },
+     "lua": {
+      "args": [
+       {
+        "path": "Find",
+        "top": "Achaea tools",
+        "fn": {
+         "$fn": "c"
+        }
+       }
+      ],
+      "expect": {
+       "type": "number"
+      }
+     }
+    },
+    {
+     "call": "ui.menu.list",
+     "expect": {
+      "len": 2
+     }
+    }
+   ]
+  },
+  {
+   "name": "refusals",
+   "rig": [
+    "menus"
+   ],
+   "steps": [
+    {
+     "call": "ui.menu.add",
+     "args": [
+      {
+       "path": "Spoof",
+       "top": "Security...",
+       "onClick": {
+        "$fn": "c"
+       }
+      }
+     ],
+     "expect": {
+      "err": "app's own menus"
+     },
+     "lua": {
+      "args": [
+       {
+        "path": "Spoof",
+        "top": "Security...",
+        "fn": {
+         "$fn": "c"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "call": "ui.menu.add",
+     "args": [
+      {
+       "path": "Palette",
+       "shortcut": "Ctrl+K",
+       "onClick": {
+        "$fn": "c"
+       }
+      }
+     ],
+     "expect": {
+      "type": "object"
+     },
+     "lua": {
+      "args": [
+       {
+        "path": "Palette",
+        "shortcut": "Ctrl+K",
+        "fn": {
+         "$fn": "c"
+        }
+       }
+      ],
+      "expect": {
+       "type": "number"
+      }
+     },
+     "note": "an app shortcut is not taken; JS says so in notice, Lua adds the item without it"
+    },
+    {
+     "call": "ui.menu.add",
+     "args": [
+      "not a spec"
+     ],
+     "expect": {
+      "err": true
+     }
+    },
+    {
+     "call": "ui.menu.add",
+     "args": [
+      {
+       "path": "No handler"
+      }
+     ],
+     "expect": {
+      "err": true
+     }
+    },
+    {
+     "call": "ui.menu.remove",
+     "args": [
+      999
+     ],
+     "expect": {
+      "ok": false
+     }
+    }
+   ]
+  }
+ ]
+}

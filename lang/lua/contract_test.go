@@ -17,6 +17,7 @@ import (
 	"github.com/waypointmu/waypointmu/lang/js"
 	"github.com/waypointmu/waypointmu/perm"
 	"github.com/waypointmu/waypointmu/trigger"
+	"github.com/waypointmu/waypointmu/ui/wm"
 )
 
 // The contract scenarios of package abi (abi/testdata/contracts/*.json) that name both engines: each
@@ -38,6 +39,7 @@ type jsRig struct {
 }
 
 type luaRig struct {
+	menus   *wm.Menus
 	owner   string // the script's owner name ("pkg:mapper"); "" runs in the console, the player's own script
 	vars    map[string]string
 	settle  func() // waits for work off the loop (a request) to finish
@@ -56,6 +58,7 @@ var (
 )
 
 type jsContractEngine struct {
+	menus   *wm.Menus
 	vars    map[string]string
 	t       *testing.T
 	clk     *core.FakeClock
