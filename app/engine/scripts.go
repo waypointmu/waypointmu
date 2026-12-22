@@ -260,7 +260,7 @@ func (e *Engine) luaWorlds() *lua.Worlds {
 			Prompt:      e.promptFor,
 			OnVarListen: e.startLuaVarFeed, // wpmu.on("var", ...) (luavars.go)
 			OnSlots:     e.slotsChanged,    // wpmu.ui.slot, wpmu.ui.bar (slots.go)
-			Widgets:     luaWidgets{e},     // wpmu.widgets (userwidgets.go)
+			Widgets:     jsWidgets{e},      // wpmu.widgets (userwidgets.go)
 		})
 		sc.lua.SetContexts(e.ctx.cs, e.confinedAt) // each world's state in its context (contexts.go)
 		_ = sc.reg.RegisterMatcher(lua.Matcher{Worlds: sc.lua})

@@ -16,7 +16,6 @@ import (
 
 	"github.com/waypointmu/waypointmu/gmcp"
 	"github.com/waypointmu/waypointmu/lang/js"
-	"github.com/waypointmu/waypointmu/lang/lua"
 	"github.com/waypointmu/waypointmu/lang/tf"
 	"github.com/waypointmu/waypointmu/perm"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
@@ -507,28 +506,4 @@ func (h jsWidgets) WidgetSetRules(id string, raw json.RawMessage) error {
 	err := h.e.userWidgets().Define(d, d.ID) // Define checks the trees: kinds, values, depth, size, patterns
 	h.e.userWidgetsChanged()
 	return err
-}
-
-// luaWidgets is wpmu.widgets for the Lua scripts: jsWidgets with Lua's own types.
-type luaWidgets struct{ e *Engine }
-
-func (h luaWidgets) WidgetList(world string) ([]lua.WidgetInfo, error) {
-	l, err := jsWidgets(h).WidgetList(world)
-	out := make([]lua.WidgetInfo, 0, len(l))
-	for _, w := range l {
-		out = append(out, lua.WidgetInfo(w))
-	}
-	return out, err
-}
-
-func (h luaWidgets) WidgetSwitch(world, id string, on bool) error {
-	return jsWidgets(h).WidgetSwitch(world, id, on)
-}
-
-func (h luaWidgets) WidgetRules(id string) (json.RawMessage, error) {
-	return jsWidgets(h).WidgetRules(id)
-}
-
-func (h luaWidgets) WidgetSetRules(id string, raw json.RawMessage) error {
-	return jsWidgets(h).WidgetSetRules(id, raw)
 }

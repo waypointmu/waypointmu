@@ -2,11 +2,18 @@ package lua
 
 import (
 	"errors"
+	"github.com/waypointmu/waypointmu/abi"
 	"github.com/waypointmu/waypointmu/core"
 	"github.com/waypointmu/waypointmu/gmcp"
 	"time"
 
 	"github.com/waypointmu/waypointmu/swp/proto"
+)
+
+// WidgetInfo and WidgetsHost are the widget set behind wpmu.widgets (abi/widgets.go).
+type (
+	WidgetInfo  = abi.WidgetInfo
+	WidgetsHost = abi.WidgetsHost
 )
 
 // LogLevel classifies a message passed to Host.Log.

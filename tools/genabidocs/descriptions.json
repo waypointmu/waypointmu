@@ -7,18 +7,6 @@
   "description": "Stub: throws \"wpmu.commands.add is not implemented yet\".",
   "permission": "n/a"
  },
- "crypto.digest": {
-  "description": "Promise of the base64 SHA-1, SHA-256, SHA-384 or SHA-512 digest of base64 input (up to 16 MiB); backs crypto.subtle.digest (api_stdnames.go).",
-  "permission": "none"
- },
- "crypto.random": {
-  "description": "Returns n secure random bytes (1 to 65536) as base64; backs crypto.getRandomValues and crypto.randomUUID (api_stdnames.go).",
-  "permission": "none"
- },
- "crypto.sha256": {
-  "description": "Returns the hex SHA-256 of a string.",
-  "permission": "none"
- },
  "dialog.available": {
   "description": "Reports whether native file dialogs exist in this client.",
   "permission": "none"
@@ -57,10 +45,6 @@
  },
  "display": {
   "description": "Returns the display capabilities of the world's front end.",
-  "permission": "none"
- },
- "encoding.base64ToText": {
-  "description": "Decodes a base64 string to UTF-8 text.",
   "permission": "none"
  },
  "events.off": {
@@ -314,10 +298,6 @@
  "media.stop": {
   "description": "Stops a sound this package started with media.play; a package can stop only its own sounds.",
   "permission": "media"
- },
- "navigator.info": {
-  "description": "Returns {version, front, platform, language} for the navigator global (api_stdnames.go).",
-  "permission": "none"
  },
  "perm.has": {
   "description": "Reports whether a capability string is currently allowed.",
@@ -1110,22 +1090,6 @@
  "use": {
   "description": "Asks the client to switch to a widget set of this package by id (Options.Use); raises when the client has none.",
   "permission": "none"
- },
- "widgets.list": {
-  "description": "Lists the player's widgets in a world: [{id, name, package, builtIn, installed, on, onAll, rules}], rules being one plain sentence on when the widget is suggested. Options {world}: a world package acts on its own world only; a client-level extension names the world and also needs ui:worlds. Includes first-party widgets whose package is not installed (installed: false).",
-  "permission": "ui:widgets (client-level: also ui:worlds)"
- },
- "widgets.rules.get": {
-  "description": "The widget's two suggestion trees, {when, never} (each a node or null). A node is a group {op: \"all\"|\"any\", not?, items: [node]} (AND / OR, up to 6 levels and 64 parts) or a condition {kind, values: [any-of], not?, regex?} where kind is oob (GMCP or MSDP message names, as prefixes), game (game kinds, families or TinyFugue world types), world (world ids) or text (text on ordinary lines; regex: true for patterns). The widget is suggested when when holds and never does not; a positive exact-world condition in when wins over never.",
-  "permission": "ui:widgets"
- },
- "widgets.rules.set": {
-  "description": "Replaces the widget's suggestion trees with {when, never} (checked: kinds, values, depth, size, patterns). It changes the widget for every world and only suggests: nothing is switched on or installed. Client-level extensions only.",
-  "permission": "ui:widgets (client-level extensions only)"
- },
- "widgets.set": {
-  "description": "Switches a widget on or off in a world (the widget's package must be installed; nothing is installed for you). A world package acts on its own world only; a client-level extension also needs ui:worlds.",
-  "permission": "ui:widgets (client-level: also ui:worlds)"
  },
  "world.control": {
   "description": "Who controls the world's session now: {controller, mine} (the controller's label, and whether it is this client).",

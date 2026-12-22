@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/waypointmu/waypointmu/abi"
 	"github.com/waypointmu/waypointmu/core"
 	"github.com/waypointmu/waypointmu/display"
 	"github.com/waypointmu/waypointmu/fetch"
@@ -24,7 +25,7 @@ import (
 	"github.com/waypointmu/waypointmu/vfs"
 )
 
-var errPermission = errors.New("permission denied")
+var errPermission = abi.ErrPermission
 
 // APIKind is how a wpmu.* function returns.
 type APIKind string
