@@ -1,0 +1,7 @@
+{"contract":"misc","cases":[
+ {"name":"stats-echo","steps":[
+  {"call":"stats","expect":{"type":"object"}},
+  {"call":"echo","args":["hello"],"expect":{"done":true}},
+  {"calls":"host:echo","equals":[["hello"]]}
+ ]}
+]}
