@@ -19,6 +19,7 @@ import (
 
 	"github.com/waypointmu/waypointmu/core"
 	"github.com/waypointmu/waypointmu/fetch"
+	"github.com/waypointmu/waypointmu/gmcp"
 	"github.com/waypointmu/waypointmu/lang/js"
 	"github.com/waypointmu/waypointmu/perm"
 )
@@ -243,5 +244,17 @@ func init() {
 			return nil
 		}
 		g.bind = func(x *luaContractEngine) { e = x }
+	}
+}
+
+func init() {
+	// "gmcp": the client has a GMCP state; the scenario feeds the world's messages with the host operation "gmcp" (text)
+	jsRigs["gmcp"] = func(g *jsRig) {
+		gs := gmcp.New(gmcp.Options{})
+		g.opts.GMCP = gs
+		g.hostOps["gmcp"] = func(_ int, text string, _ map[string]any) error {
+			_, err := gs.Feed("w", []byte(text))
+			return err
+		}
 	}
 }

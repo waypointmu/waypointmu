@@ -1,0 +1,231 @@
+{
+ "contract": "protocols",
+ "cases": [
+  {
+   "name": "claim-delivers-its-namespace-until-released",
+   "engines": [
+    "js"
+   ],
+   "rig": [
+    "gmcp"
+   ],
+   "steps": [
+    {
+     "call": "gmcp.claim",
+     "args": [
+      "Feed",
+      {
+       "$fn": "claimed"
+      }
+     ],
+     "save": "h",
+     "expect": {
+      "type": "number"
+     }
+    },
+    {
+     "host": "gmcp",
+     "text": "Feed.One {\"n\":1}"
+    },
+    {
+     "host": "gmcp",
+     "text": "Other.Thing {\"n\":9}"
+    },
+    {
+     "host": "gmcp",
+     "text": "Feed.Two {\"n\":2}"
+    },
+    {
+     "calls": "claimed",
+     "equals": [
+      [
+       "Feed.One",
+       {
+        "n": 1
+       }
+      ],
+      [
+       "Feed.Two",
+       {
+        "n": 2
+       }
+      ]
+     ]
+    },
+    {
+     "call": "gmcp.release",
+     "args": [
+      {
+       "$ref": "h"
+      }
+     ],
+     "expect": {
+      "done": true
+     }
+    },
+    {
+     "host": "gmcp",
+     "text": "Feed.Three {\"n\":3}"
+    },
+    {
+     "calls": "claimed",
+     "count": 2
+    }
+   ]
+  },
+  {
+   "name": "on-hears-the-gmcp-event-of-a-package",
+   "engines": [
+    "js"
+   ],
+   "rig": [
+    "gmcp"
+   ],
+   "steps": [
+    {
+     "call": "gmcp.on",
+     "args": [
+      "Other",
+      {
+       "$fn": "heard"
+      }
+     ],
+     "save": "h",
+     "expect": {
+      "type": "number"
+     }
+    },
+    {
+     "call": "events.raise",
+     "args": [
+      "gmcp.Other",
+      {
+       "n": 9
+      }
+     ]
+    },
+    {
+     "call": "events.raise",
+     "args": [
+      "gmcp.Feed",
+      {
+       "n": 1
+      }
+     ]
+    },
+    {
+     "host": "settle"
+    },
+    {
+     "calls": "heard",
+     "equals": [
+      [
+       {
+        "n": 9
+       }
+      ]
+     ]
+    },
+    {
+     "call": "gmcp.release",
+     "args": [
+      {
+       "$ref": "h"
+      }
+     ],
+     "expect": {
+      "done": true
+     }
+    }
+   ],
+   "note": "on(pkg, fn) is the bus event gmcp.<pkg> the engine raises when a package's message arrives"
+  },
+  {
+   "name": "claim-and-release-refusals",
+   "engines": [
+    "js"
+   ],
+   "rig": [
+    "gmcp"
+   ],
+   "steps": [
+    {
+     "call": "gmcp.claim",
+     "args": [
+      "",
+      {
+       "$fn": "x"
+      }
+     ],
+     "expect": {
+      "err": true
+     }
+    },
+    {
+     "call": "gmcp.claim",
+     "args": [
+      "Feed",
+      "not a function"
+     ],
+     "expect": {
+      "err": true
+     }
+    },
+    {
+     "call": "gmcp.release",
+     "args": [
+      999
+     ],
+     "expect": {
+      "done": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "support-report",
+   "engines": [
+    "js"
+   ],
+   "rig": [
+    "gmcp"
+   ],
+   "steps": [
+    {
+     "call": "gmcp.supportReport",
+     "args": [
+      "example-vitals",
+      [
+       {
+        "kind": "widget",
+        "name": "radar",
+        "reason": "unsupported_widget"
+       }
+      ]
+     ]
+    },
+    {
+     "call": "gmcp.supportReport",
+     "args": [
+      "",
+      []
+     ],
+     "expect": {
+      "done": true
+     },
+     "note": "with no GNext client behind it the report is dropped quietly"
+    },
+    {
+     "call": "gmcp.supportReport",
+     "args": [
+      "example-vitals",
+      "not a list"
+     ],
+     "expect": {
+      "err": true
+     }
+    }
+   ]
+  }
+ ]
+}
