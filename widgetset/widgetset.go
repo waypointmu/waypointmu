@@ -74,7 +74,18 @@ var Known = []Def{
 	{ID: "map", Name: "Map", Icon: "◈", Package: "waypointmu/waypoint-mapper", Region: "right", When: roomWhen("Room.Info"), Never: neverMush()},
 	{ID: "vitals", Name: "Vitals", Icon: "♥", Package: "waypointmu/waypoint-vitals", Region: "top", When: roomWhen("Char.Vitals"), Never: neverMush()},
 	{ID: "chat", Name: "Chat", Icon: "✉", Package: "waypointmu/waypoint-chat", Region: "bottom", When: &Node{Kind: RuleOOB, Values: []string{"Comm.Channel"}}},
+	// Room & Inventory: suggested in a game of any family (a MUSH too) that sends room, player or
+	// inventory data; the package itself yields in the GMCP+ games that show their own screens.
+	{ID: "room", Name: "Room & Inventory", Icon: "⌂", Package: "waypointmu/waypoint-room", Region: "right", When: &Node{Op: "any", Items: []Node{
+		{Kind: RuleOOB, Values: []string{"Room.Info"}},
+		{Kind: RuleOOB, Values: []string{"Room.Players"}},
+		{Kind: RuleOOB, Values: []string{"Char.Items"}},
+	}}},
 }
+
+// notPublished are the first-party packages that are not in the package registry yet: the catalogue
+// lists them, but offers no Install until they are (remove the id here when it is published).
+var notPublished = map[string]bool{"waypointmu/waypoint-room": true}
 
 // roomGames are the families whose games have rooms to map and a character with vitals. A
 // MUSH-type game (family mush) is a social game: a map or a health bar is not suggested there, even
@@ -533,6 +544,9 @@ type Status struct {
 	// installed from the package registry; Install is the name to install it by.
 	Online  bool   `json:"online,omitempty"`
 	Install string `json:"install,omitempty"`
+	// Unpublished: the package is a first-party one that is not in the registry yet; there is
+	// nothing to install, and Install is empty.
+	Unpublished bool `json:"unpublished,omitempty"`
 	// Defaults are the author's values (the layer under the player's overrides); AuthorChanged lists
 	// the overridden fields whose author value has changed since the player last looked.
 	Defaults *Author `json:"defaults,omitempty"`
@@ -543,6 +557,9 @@ type Status struct {
 
 // registryName is the shape of a package id the registry installs by (namespace/name).
 var registryName = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*$`)
+
+// NotPublished reports whether pkg is a first-party package that is not in the registry yet.
+func NotPublished(pkg string) bool { return notPublished[strings.ToLower(pkg)] }
 
 func knownPackage(id string) bool {
 	for _, k := range Known {
@@ -581,6 +598,9 @@ func (s *Set) status(f file, world string, d Def) Status {
 			st.Install = strings.ToLower(d.Package)
 		}
 		st.Online = knownPackage(d.Package)
+		if st.Online && NotPublished(d.Package) {
+			st.Online, st.Install, st.Unpublished = false, "", true
+		}
 	} else if mpkg.IsStdID(d.Package) {
 		// one source of truth: the package's own switches (its default, the world's choice, an
 		// off override), the same record the Package Manager shows
@@ -612,7 +632,7 @@ func (s *Set) status(f file, world string, d Def) Status {
 		}
 	}
 	// a widget whose package is not installed is still suggested: the suggestion offers the install
-	if !st.Enabled && (st.Missing == "" || st.Install != "") {
+	if !st.Enabled && (st.Missing == "" || st.Install != "" || st.Unpublished) {
 		if v := s.evaluate(world, d); v.matched {
 			st.Why, st.Held = v.why, v.held
 			st.Suggested = v.held == ""

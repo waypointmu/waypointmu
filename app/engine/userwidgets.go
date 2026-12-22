@@ -339,6 +339,9 @@ func (e *Engine) UserWidgetInstall(world, id string) (string, error) {
 	if name == "" || strings.Count(name, "/") != 1 || strings.ContainsAny(name, " :\\") {
 		return "", errors.New("that widget has no package to install")
 	}
+	if widgetset.NotPublished(name) {
+		return "", errors.New("the package " + name + " is not yet published")
+	}
 	return e.PackageInstall(world, name, "url")
 }
 

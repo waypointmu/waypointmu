@@ -115,7 +115,7 @@ func TestNoFamiliesNoRestriction(t *testing.T) {
 
 // The first-party widgets name packages that exist, and the old ids still reach them.
 func TestKnownPackageIDs(t *testing.T) {
-	want := map[string]string{"map": "waypointmu/waypoint-mapper", "vitals": "waypointmu/waypoint-vitals", "chat": "waypointmu/waypoint-chat"}
+	want := map[string]string{"map": "waypointmu/waypoint-mapper", "vitals": "waypointmu/waypoint-vitals", "chat": "waypointmu/waypoint-chat", "room": "waypointmu/waypoint-room"}
 	for _, d := range Known {
 		if w, ok := want[d.ID]; ok && d.Package != w {
 			t.Errorf("%s loads %s, not %s", d.ID, d.Package, w)
