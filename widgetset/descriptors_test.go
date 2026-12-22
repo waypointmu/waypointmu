@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/waypointmu/waypointmu/pkg"
@@ -124,5 +126,46 @@ func TestDescriptorsParse(t *testing.T) {
 	// no id: the package's short name
 	if d, ok := ParseDescriptor("ns/my-widget", []byte(`{"name":"Mine"}`)); !ok || d.ID != "my-widget" {
 		t.Errorf("%+v %v", d, ok)
+	}
+}
+
+// The first-party manifests in waypointmu-libs carry exactly the descriptors of these tests (and so
+// the defaults the client once listed itself). Skipped where the libs repository is not beside this one
+// (set WPMU_LIBS to its folder).
+func TestLibsManifestsCarryTheDescriptors(t *testing.T) {
+	root := os.Getenv("WPMU_LIBS")
+	if root == "" {
+		for _, c := range []string{"../../waypointmu-libs", "../../../squat/waypointmu-libs", "/Users/rock/mush/squat/waypointmu-libs"} {
+			if st, err := os.Stat(c); err == nil && st.IsDir() {
+				root = c
+				break
+			}
+		}
+	}
+	if root == "" {
+		t.Skip("waypointmu-libs is not here")
+	}
+	for _, p := range firstParty {
+		b, err := os.ReadFile(filepath.Join(root, strings.TrimPrefix(p.pkg, "waypointmu/"), "mudpackage.json"))
+		if err != nil {
+			t.Skipf("%v", err)
+		}
+		var man struct {
+			Attributes map[string]any `json:"attributes"`
+		}
+		if err := json.Unmarshal(b, &man); err != nil {
+			t.Fatal(err)
+		}
+		raw := mpkg.WidgetDeclaration(man.Attributes)
+		if raw == nil {
+			t.Errorf("%s declares no widget (a checkout that is older than the descriptors?)", p.pkg)
+			continue
+		}
+		var got, want any
+		_ = json.Unmarshal(raw, &got)
+		_ = json.Unmarshal([]byte(p.desc), &want)
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: manifest %s, tests %s", p.pkg, raw, p.desc)
+		}
 	}
 }
