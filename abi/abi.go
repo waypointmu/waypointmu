@@ -158,10 +158,6 @@ type Entry struct {
 	Shapes []string
 	// Why is the reason of a Native entry (and of an Adapter one: what the idiom needs).
 	Why string
-	// TF says how the TinyFugue binder treats the entry: "" or "auto" (reachable through /abi),
-	// "friendly" (auto, and a hand-written friendly command is planned) or "none" (not offered:
-	// stateful builders, anything that needs a script function that TF cannot give).
-	TF string
 	// ClientOnly marks an entry for client-level extensions: engines whose scripts are all one
 	// world's (Lua) do not bind it, and the parity guard does not ask for a twin.
 	ClientOnly bool

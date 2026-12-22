@@ -17,7 +17,6 @@ func (e *Engine) install() {
 		"lua": e.cmdLua, "loadlua": e.cmdLoadLua, "lua_reload": e.cmdLuaReload,
 		"js": e.cmdJS, "loadjs": e.cmdLoadJS, "scripts": e.cmdScripts,
 		"fetch_libs": e.cmdFetchLibs, "paths": e.cmdPaths, "override": e.cmdOverride, "winnav": e.cmdWinnav, "copy": e.cmdCopy, "widget": e.cmdWidget, "update": e.cmdUpdate, "restart": e.cmdRestart, "reboot": e.cmdRestart,
-		"abi":       e.cmdABI,       // abicmd.go: the table's TinyFugue binder
 		"remote":    e.cmdRemote,    // inspect.go
 		"version":   e.cmdVersion,   // identity.go
 		"emojitype": e.cmdEmojitype, // emojitype.go
