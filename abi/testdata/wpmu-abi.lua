@@ -40,11 +40,11 @@ function wpmu.crypto.random(n) end
 ---@return string|nil error
 function wpmu.crypto.sha256(input) end
 
---- Asks the player for a line of text ({title, label, value}); resolves to the text, or null when they cancel.
---- Permission: none.
+--- Asks the player for a line of text: opts {title, label, value}, all text. Answers the text, or null when the player cancels. Lua may pass a callback as the last argument or wait for the answer.
+--- Permission: none (the client says which package is asking).
 --- Lua: wpmu.dialog.prompt(opts, fn): fn(text) is called later, or fn(nil) when the player cancels; the call returns true.
----@param opts any {title?, label?, value?}, all text.
----@return boolean|nil
+---@param opts? table {title?, label?, value?}, all text.
+---@return string|nil
 ---@return string|nil error
 function wpmu.dialog.prompt(opts) end
 
@@ -123,17 +123,17 @@ function wpmu.fs.remove(path) end
 
 --- Ends a watch made by fs.watch.
 --- Permission: none.
----@param handle any The handle the registering call returned.
+---@param handle number The handle the registering call returned.
 ---@return boolean|nil
 ---@return string|nil error
 function wpmu.fs.unwatch(handle) end
 
---- Calls fn when a file in the package's own folder changes (checked about once a second; at most 32 files); returns a handle for fs.unwatch.
---- Permission: none.
+--- Calls fn(path) when the file in the package's own files folder changes (looked at once a second); returns a handle for fs.unwatch. Only the package's own storage: a shared path or one outside it is refused. A package may watch 32 files.
+--- Permission: none (own folder).
 --- Lua: Returns nil and "files are not available" for a script that is not a package with its own folder.
----@param path any A file in the package's own files.
----@param fn any Called with the path when the file changes.
----@return boolean|nil
+---@param path string A file in the package's own files.
+---@param fn fun(...) Called with the path when the file changes.
+---@return number|nil
 ---@return string|nil error
 function wpmu.fs.watch(path, fn) end
 
@@ -708,6 +708,33 @@ function wpmu.state.providers() end
 ---@return table|nil
 ---@return string|nil error
 function wpmu.stats() end
+
+--- Internal: localStorage.clear.
+--- Permission: none (storage must exist).
+---@return boolean|nil
+---@return string|nil error
+function wpmu.store._ls.clear() end
+
+--- Internal: loads the package's localStorage copy ({key: value}).
+--- Permission: none (storage must exist).
+---@return table|nil
+---@return string|nil error
+function wpmu.store._ls.load() end
+
+--- Internal: localStorage.removeItem.
+--- Permission: none (storage must exist).
+---@param key string The key: a settings name, a store key or a key chord, as the entry says.
+---@return boolean|nil
+---@return string|nil error
+function wpmu.store._ls.remove(key) end
+
+--- Internal: localStorage.setItem; false when the quota would be exceeded.
+--- Permission: none (storage must exist).
+---@param key string The key: a settings name, a store key or a key chord, as the entry says.
+---@param value string The value to store or set.
+---@return boolean|nil
+---@return string|nil error
+function wpmu.store._ls.set(key, value) end
 
 --- Runs an SQL statement on the package's database.
 --- Permission: none (storage must exist).
@@ -1548,7 +1575,7 @@ function wpmu.ui.el.delete(name) end
 ---@param head any The head (display) the call is about: gui, a TUI head or reader.
 ---@return boolean|nil
 ---@return string|nil error
-function wpmu.ui.el.elements_at(x, y, head) end
+function wpmu.ui.el.elementsAt(x, y, head) end
 
 --- Reads an element field.
 --- Permission: none (needs window manager).
@@ -1619,7 +1646,7 @@ function wpmu.ui.el.layout(name, head) end
 ---@param create any Create the elements the layout names that do not exist yet.
 ---@return boolean|nil
 ---@return string|nil error
-function wpmu.ui.el.load_layout(name, create) end
+function wpmu.ui.el.loadLayout(name, create) end
 
 --- Lowers an element in z-order.
 --- Permission: none (needs window manager).
@@ -1674,7 +1701,7 @@ function wpmu.ui.el.raise(name) end
 ---@param elements any The names of the elements to save.
 ---@return boolean|nil
 ---@return string|nil error
-function wpmu.ui.el.save_layout(name, elements) end
+function wpmu.ui.el.saveLayout(name, elements) end
 
 --- Sets element properties.
 --- Permission: none (needs window manager).
@@ -1693,7 +1720,7 @@ function wpmu.ui.el.set(name, props) end
 ---@param path any A path into a list or table field; JavaScript counts list positions from 0, Lua from 1.
 ---@return boolean|nil
 ---@return string|nil error
-function wpmu.ui.el.set_field(name, field, value, path) end
+function wpmu.ui.el.setField(name, field, value, path) end
 
 --- Sets an element state flag.
 --- Permission: none (needs window manager).
@@ -1703,7 +1730,7 @@ function wpmu.ui.el.set_field(name, field, value, path) end
 ---@param on any Switch on (true) or off (false).
 ---@return boolean|nil
 ---@return string|nil error
-function wpmu.ui.el.set_state(name, state, on) end
+function wpmu.ui.el.setState(name, state, on) end
 
 --- Returns an element subtree.
 --- Permission: none (needs window manager).

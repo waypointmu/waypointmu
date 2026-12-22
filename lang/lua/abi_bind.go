@@ -571,13 +571,24 @@ func (r *Runtime) invokeAsyncLua(L *glua.LState, so *scriptEnv, e *abi.Entry, c 
 		}
 	}
 	if cb != nil {
+		// a refusal before anything waited (a bad argument, no service) is the call's own error, as for
+		// every Lua function; what fails later reaches the callback
+		inside, early := true, error(nil)
 		abi.InvokeAsync(c, e, a, func(v any, err error) {
 			if err != nil {
+				if inside {
+					early = err
+					return
+				}
 				_, _ = cb.Call(nil, err.Error())
 				return
 			}
 			_, _ = cb.Call(v)
 		})
+		inside = false
+		if early != nil {
+			return fail(early)
+		}
 		L.Push(glua.LTrue)
 		return 1
 	}

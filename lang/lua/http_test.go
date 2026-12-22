@@ -76,18 +76,10 @@ func TestHTTPRequest(t *testing.T) {
 			t.Errorf("missing %q in %q", w, lt)
 		}
 	}
-	// a bad header is the call's error (nil and a message, as every table entry answers)
+	// a bad header is the call's own error: nil and a message, before anything is sent
 	if err := rt.Exec("w", `local r, err = wpmu.http.request("https://x/", {headers = {1}}, function() end)
-	  assert(r == true or err)
-	  wpmu.http.request("https://x/", {headers = {1}}, function(r, err) wpmu.log("bad " .. tostring(err)) end)`); err != nil {
+	  assert(r == nil and err:find("headers"), tostring(r) .. " " .. tostring(err))`); err != nil {
 		t.Fatalf("header error: %v", err)
-	}
-	for i := 0; i < 200 && !strings.Contains(base.logText(), "bad "); i++ {
-		loop.RunUntilIdle()
-		time.Sleep(time.Millisecond)
-	}
-	if !strings.Contains(base.logText(), "headers must be") {
-		t.Fatalf("header error: %q", base.logText())
 	}
 }
 

@@ -464,13 +464,13 @@ declare namespace wpmu {
        */
       openFolder(opts: Record<string, unknown>): Promise<void>;
       /**
-       * Asks the player for a line of text ({title, label, value}); resolves to the text, or null when they cancel.
+       * Asks the player for a line of text: opts {title, label, value}, all text. Answers the text, or null when the player cancels. Lua may pass a callback as the last argument or wait for the answer.
        * @param opts {title?, label?, value?}, all text.
        * JavaScript: Returns a promise of the text, or null when the player cancels.
        * Lua: wpmu.dialog.prompt(opts, fn): fn(text) is called later, or fn(nil) when the player cancels; the call returns true.
-       * Permission: none.
+       * Permission: none (the client says which package is asking).
        */
-      prompt(opts: Record<string, unknown>): Promise<void>;
+      prompt(opts?: Record<string, unknown>): Promise<string>;
       /**
        * Reads a file the player picked in a native panel earlier.
        * @param path A file the player picked earlier.
@@ -609,13 +609,13 @@ declare namespace wpmu {
        */
       unwatch(handle: number): void;
       /**
-       * Calls fn when a file in the package's own folder changes (checked about once a second; at most 32 files); returns a handle for fs.unwatch.
+       * Calls fn(path) when the file in the package's own files folder changes (looked at once a second); returns a handle for fs.unwatch. Only the package's own storage: a shared path or one outside it is refused. A package may watch 32 files.
        * @param path A file in the package's own files.
        * @param fn Called with the path when the file changes.
        * Lua: Returns nil and "files are not available" for a script that is not a package with its own folder.
-       * Permission: none.
+       * Permission: none (own folder).
        */
-      watch(path: string, fn: (...args: any[]) => unknown): void;
+      watch(path: string, fn: (...args: any[]) => unknown): number;
       /**
        * Writes a text file in the package's own files folder.
        * @param path A path: a file in the package's files, a program path, or a menu path such as Map/Show map, as the entry says.
@@ -1284,28 +1284,28 @@ declare namespace wpmu {
     store: {
       _ls: {
         /**
-         * Internal: clears localStorage.
-         * Permission: none.
+         * Internal: localStorage.clear.
+         * Permission: none (storage must exist).
          */
         clear(): void;
         /**
-         * Internal: loads localStorage as an object.
-         * Permission: none.
+         * Internal: loads the package's localStorage copy ({key: value}).
+         * Permission: none (storage must exist).
          */
-        load(): void;
+        load(): Record<string, unknown>;
         /**
-         * Internal: removes one localStorage key.
+         * Internal: localStorage.removeItem.
          * @param key The key: a settings name, a store key or a key chord, as the entry says.
-         * Permission: none.
+         * Permission: none (storage must exist).
          */
         remove(key: string): void;
         /**
-         * Internal: sets a localStorage key; false when over quota.
+         * Internal: localStorage.setItem; false when the quota would be exceeded.
          * @param key The key: a settings name, a store key or a key chord, as the entry says.
          * @param value The value to store or set.
-         * Permission: none.
+         * Permission: none (storage must exist).
          */
-        set(key: string, value: unknown): void;
+        set(key: string, value: string): boolean;
       };
       db: {
         /**
