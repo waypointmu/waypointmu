@@ -1,0 +1,122 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//go:build !wpmu_nojs
+
+package lua
+
+import (
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"sync/atomic"
+	"time"
+
+	"github.com/waypointmu/waypointmu/core"
+	"github.com/waypointmu/waypointmu/fetch"
+	"github.com/waypointmu/waypointmu/lang/js"
+	"github.com/waypointmu/waypointmu/perm"
+)
+
+// Rig tags for the contract scenarios (contract_test.go): what a case's fake hosts provide.
+
+func init() {
+	jsRigs["http"] = func(g *jsRig) {
+		srv := httpFixture()
+		g.t.Cleanup(srv.Close)
+		g.e.vars["httpURL"] = srv.URL
+		g.opts.Fetch = func(perm.Principal) *fetch.Client { return fetch.New(fetch.Config{AllowHTTP: true}) }
+	}
+	luaRigs["http"] = func(g *luaRig) {
+		srv := httpFixture()
+		g.t.Cleanup(srv.Close)
+		g.vars["httpURL"] = srv.URL
+		loop := core.NewLoop(core.LoopOptions{})
+		g.t.Cleanup(func() { _ = loop.Close() })
+		h := &contractHTTPHost{fakeHost: g.h}
+		h.g = &fetch.Gate{Loop: loop, Perm: perm.NewManager(perm.Options{Asker: denyAsker{}}),
+			Client: func(perm.Principal) *fetch.Client { return fetch.New(fetch.Config{AllowHTTP: true}) }}
+		g.host = h
+		g.settle = func() {
+			for deadline := time.Now().Add(3 * time.Second); time.Now().Before(deadline); time.Sleep(2 * time.Millisecond) {
+				loop.RunUntilIdle()
+				if atomic.LoadInt32(&h.inflight) == 0 {
+					g.h.advance(0) // a resumed script is scheduled on the host's clock
+					return
+				}
+			}
+		}
+		g.post = append(g.post, func() { h.rt = g.r })
+	}
+	jsRigs["media"] = func(g *jsRig) {
+		g.opts.Media = &fakeMedia{e: g.e}
+	}
+	jsRigs["storage"] = func(g *jsRig) {
+		st := js.NewStores(g.t.TempDir())
+		g.opts.Storage = st.Open
+		dir := filepath.Join(st.Dir(perm.Principal{Kind: perm.WorldPkg, ID: "contract", World: "w"}), "files")
+		g.e.vars["filesDir"] = dir
+		g.hostOps["write"] = func(_ int, text string, data map[string]any) error {
+			name, _ := data["path"].(string)
+			_ = os.MkdirAll(dir, 0o755)
+			return os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644)
+		}
+		g.hostOps["read"] = func(_ int, _ string, data map[string]any) error {
+			name, _ := data["path"].(string)
+			b, err := os.ReadFile(filepath.Join(dir, name))
+			g.e.record("host:read", name, string(b), err == nil)
+			return nil
+		}
+	}
+}
+
+// httpFixture serves what the scenarios ask for: /ok is a text, /json a JSON body, /echo the request.
+func httpFixture() *httptest.Server {
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/json":
+			w.Header().Set("Content-Type", "application/json")
+			io.WriteString(w, `{"a":1}`)
+		case "/gone":
+			http.NotFound(w, r)
+		case "/echo":
+			b, _ := io.ReadAll(r.Body)
+			io.WriteString(w, r.Method+" "+r.Header.Get("X-Test")+" "+string(b))
+		default:
+			io.WriteString(w, "hello")
+		}
+	}))
+}
+
+// contractHTTPHost is Lua's HTTPHost over a real fetch.Gate, counting what is in flight.
+type contractHTTPHost struct {
+	*fakeHost
+	g        *fetch.Gate
+	inflight int32
+}
+
+func (h *contractHTTPHost) HTTP(world, owner string, req fetch.Request, progress func(fetch.Progress), done func(fetch.Response, error)) {
+	atomic.AddInt32(&h.inflight, 1)
+	p := perm.Principal{Kind: perm.User, World: world}
+	h.g.Do(p, req, "test", progress, func(r fetch.Response, err error) {
+		done(r, err)
+		atomic.AddInt32(&h.inflight, -1)
+	})
+}
+
+// fakeMedia plays nothing and records what it was asked.
+type fakeMedia struct {
+	e *jsContractEngine
+	n int
+}
+
+func (m *fakeMedia) Play(world string, req js.MediaRequest) (string, error) {
+	m.n++
+	m.e.record("host:media.play", len(req.Data), req.Volume, req.Loop)
+	return "h" + string(rune('0'+m.n)), nil
+}
+func (m *fakeMedia) Stop(world, handle string) error {
+	m.e.record("host:media.stop", handle)
+	return nil
+}

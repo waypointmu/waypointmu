@@ -70,6 +70,10 @@ type Step struct {
 	Save     string  `json:"save,omitempty"`
 	SavePath string  `json:"savePath,omitempty"`
 	Expect   *Expect `json:"expect,omitempty"`
+	// Later: the call finishes after a later host step (a sleep, a request); its result is checked at the end of the case.
+	Later bool `json:"later,omitempty"`
+	// Bare runs a Lua call without pcall (a call that waits, like wpmu.sleep, cannot run under it); an error then fails the case.
+	Bare bool `json:"bare,omitempty"`
 	// Lua overrides the step for Lua (a deliberate difference: another call name, arguments or result).
 	Lua *Step `json:"lua,omitempty"`
 	// JS overrides the step for JS.
@@ -82,8 +86,12 @@ type Step struct {
 	// Calls checks the invocations the function named so far recorded: Equals is the list of argument lists.
 	Calls  string `json:"calls,omitempty"`
 	Equals []any  `json:"equals,omitempty"`
+	// CallsHave is Equals read as "contains" (see Expect.Has): the recorded argument lists, element by element.
+	CallsHave []any `json:"callsHave,omitempty"`
 	// Count checks only how many times the function was called.
 	Count *int `json:"count,omitempty"`
+	// Only restricts the step to these engines ("js", "lua").
+	Only []string `json:"only,omitempty"`
 	// Note says why (documentation of the case).
 	Note string `json:"note,omitempty"`
 }
@@ -172,6 +180,21 @@ func (s Step) For(engine string) Step {
 	}
 	if o.Expect != nil {
 		r.Expect = o.Expect
+	}
+	if o.Equals != nil {
+		r.Equals = o.Equals
+	}
+	if o.CallsHave != nil {
+		r.CallsHave = o.CallsHave
+	}
+	if o.Later {
+		r.Later = true
+	}
+	if o.Bare {
+		r.Bare = true
+	}
+	if o.Later {
+		r.Later = true
 	}
 	if o.Save != "" {
 		r.Save = o.Save

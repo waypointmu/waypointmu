@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"math"
 	"reflect"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -27,6 +28,8 @@ type Engine interface {
 	Output() []string
 	// Host runs a host operation ("advance": data ms; "settle"; "line": text; others are rig-specific).
 	Host(op string, ms int, text string, data map[string]any) error
+	// Var is a value the rig supplies to scenarios as {"$var":"name"} (the URL of its test server, a folder).
+	Var(name string) string
 }
 
 // Factory makes the engine of a case.
@@ -94,8 +97,12 @@ func runCase(t *testing.T, lang string, c abi.Case, e Engine) {
 			}
 		}
 	}
+	var later []int
 	for i, raw := range c.Steps {
 		s := raw.For(lang)
+		if len(s.Only) > 0 && !slices.Contains(s.Only, lang) {
+			continue
+		}
 		where := fmt.Sprintf("step %d (%s%s)", i, s.Call+s.Host+s.Calls, noteOf(raw))
 		switch {
 		case s.Host != "":
@@ -111,11 +118,17 @@ func runCase(t *testing.T, lang string, c abi.Case, e Engine) {
 				}
 				continue
 			}
+			if s.CallsHave != nil {
+				if !has(norm(cbs[s.Calls]), norm(s.CallsHave)) {
+					t.Fatalf("%s: function %q was called with %s, want it to contain %s", where, s.Calls, enc(cbs[s.Calls]), enc(s.CallsHave))
+				}
+				continue
+			}
 			if !equalJSON(norm(cbs[s.Calls]), norm(anySlice(s.Equals))) {
 				t.Fatalf("%s: function %q was called with %s, want %s", where, s.Calls, enc(cbs[s.Calls]), enc(s.Equals))
 			}
 		case s.Call != "":
-			src, err := render(lang, i, s)
+			src, err := render(lang, i, s, e.Var)
 			if err != nil {
 				t.Fatalf("%s: %v", where, err)
 			}
@@ -123,6 +136,10 @@ func runCase(t *testing.T, lang string, c abi.Case, e Engine) {
 				t.Fatalf("%s: script failed to run: %v\n%s", where, err, src)
 			}
 			pull()
+			if s.Later {
+				later = append(later, i)
+				continue
+			}
 			res, ok := results[i]
 			if !ok {
 				t.Fatalf("%s: the call produced no result line\n%s\noutput: %v", where, src, e.Output())
@@ -133,6 +150,23 @@ func runCase(t *testing.T, lang string, c abi.Case, e Engine) {
 			}
 		default:
 			t.Fatalf("%s: a step needs call, host or calls", where)
+		}
+	}
+	pull()
+	finishLater(t, e, lang, c, later, results)
+}
+
+func finishLater(t *testing.T, e Engine, lang string, c abi.Case, later []int, results map[int]string) {
+	t.Helper()
+	for _, i := range later {
+		s := c.Steps[i].For(lang)
+		res, ok := results[i]
+		if !ok {
+			t.Errorf("step %d (%s) [%s]: the call never finished; output: %v", i, s.Call, lang, e.Output())
+			continue
+		}
+		if err := check(s.Expect, res); err != nil {
+			t.Errorf("step %d (%s) [%s]: %v", i, s.Call, lang, err)
 		}
 	}
 }
@@ -364,10 +398,10 @@ func LuaPathOf(path string) string {
 	return path
 }
 
-func render(lang string, i int, s abi.Step) (string, error) {
+func render(lang string, i int, s abi.Step, vars func(string) string) (string, error) {
 	var args []string
 	for _, a := range s.Args {
-		v, err := lit(lang, a)
+		v, err := lit(lang, a, vars)
 		if err != nil {
 			return "", err
 		}
@@ -384,6 +418,13 @@ func render(lang string, i int, s abi.Step) (string, error) {
 			p = strings.TrimPrefix(p, "wpmu.")
 		} else {
 			p = LuaPathOf(p)
+		}
+		if s.Bare {
+			sv := ""
+			if s.Save != "" {
+				sv = "if a ~= nil then local v = a; S[" + strconv.Quote(s.Save) + "] = " + accessor(lang, "v", s.SavePath) + " end "
+			}
+			return fmt.Sprintf("do local a, b = wpmu.%s(%s) %s__rec(%d, true, a, b) end", p, argList, sv, i), nil
 		}
 		sv := ""
 		if s.Save != "" {
@@ -413,7 +454,7 @@ func accessor(lang, v, path string) string {
 	return v
 }
 
-func lit(lang string, v any) (string, error) {
+func lit(lang string, v any, vars func(string) string) (string, error) {
 	switch x := v.(type) {
 	case nil:
 		if lang == "lua" {
@@ -432,7 +473,7 @@ func lit(lang string, v any) (string, error) {
 	case []any:
 		var out []string
 		for _, e := range x {
-			s, err := lit(lang, e)
+			s, err := lit(lang, e, vars)
 			if err != nil {
 				return "", err
 			}
@@ -445,6 +486,10 @@ func lit(lang string, v any) (string, error) {
 	case map[string]any:
 		if f, ok := x["$fn"].(string); ok {
 			return "__fn(" + strconv.Quote(f) + ")", nil
+		}
+		if f, ok := x["$var"].(string); ok {
+			suffix, _ := x["suffix"].(string)
+			return quote(lang, vars(f)+suffix), nil
 		}
 		if f, ok := x["$ref"].(string); ok {
 			p, _ := x["path"].(string)
@@ -463,7 +508,7 @@ func lit(lang string, v any) (string, error) {
 		sort.Strings(keys)
 		var out []string
 		for _, k := range keys {
-			s, err := lit(lang, x[k])
+			s, err := lit(lang, x[k], vars)
 			if err != nil {
 				return "", err
 			}

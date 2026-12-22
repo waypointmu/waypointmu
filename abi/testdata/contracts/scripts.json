@@ -1,76 +1,514 @@
-{"contract":"scripts","cases":[
- {"name":"timer-after-fires-once","steps":[
-  {"call":"timer.after","args":[1000,{"$fn":"t"}],"expect":{"type":"number"},
-   "lua":{"args":[1,{"$fn":"t"}],"call":"after","note":"Lua counts seconds"}},
-  {"host":"advance","ms":999},
-  {"calls":"t","count":0},
-  {"host":"advance","ms":1},
-  {"calls":"t","count":1},
-  {"host":"advance","ms":5000},
-  {"calls":"t","count":1}
- ]},
- {"name":"timer-every-and-cancel","steps":[
-  {"call":"timer.every","args":[1000,{"$fn":"e"}],"save":"h","expect":{"type":"number"},
-   "lua":{"call":"timer","args":[{"every":1,"fn":{"$fn":"e"}}]}},
-  {"host":"advance","ms":1000},
-  {"host":"advance","ms":1000},
-  {"calls":"e","count":2},
-  {"call":"timer.cancel","args":[{"$ref":"h"}],"expect":{"done":true},"lua":{"call":"cancel"}},
-  {"host":"advance","ms":5000},
-  {"calls":"e","count":2}
- ]},
- {"name":"trigger-add-fires-and-removes","steps":[
-  {"call":"triggers.add","args":[{"pattern":"^go ","fn":{"$fn":"g"}}],"save":"h","expect":{"type":"number"},
-   "lua":{"call":"trigger","args":[{"match":"^go ","regex":true,"fn":{"$fn":"g"}}]}},
-  {"host":"line","text":"go north"},
-  {"calls":"g","count":1},
-  {"host":"line","text":"stay"},
-  {"calls":"g","count":1},
-  {"call":"triggers.remove","args":[{"$ref":"h"}],"expect":{"done":true},"lua":{"call":"remove"}},
-  {"host":"line","text":"go south"},
-  {"calls":"g","count":1}
- ]},
- {"name":"trigger-bad-spec","steps":[
-  {"call":"triggers.add","args":[{"pattern":"^x"}],"expect":{"err":true},
-   "lua":{"call":"trigger","args":[{"regex":true}]}}
- ]},
- {"name":"trigger-enable-js","engines":["js"],"steps":[
-  {"call":"triggers.add","args":[{"pattern":"^go ","fn":{"$fn":"g"}}],"save":"h"},
-  {"call":"triggers.enable","args":[{"$ref":"h"},false],"expect":{"done":true}},
-  {"host":"line","text":"go north"},
-  {"calls":"g","count":0},
-  {"call":"triggers.enable","args":[{"$ref":"h"},true],"expect":{"done":true}},
-  {"host":"line","text":"go north"},
-  {"calls":"g","count":1},
-  {"call":"triggers.enable","args":[999,true],"expect":{"err":"no such trigger"}}
- ]},
- {"name":"events-on-raise-off-js","engines":["js"],"steps":[
-  {"call":"events.on","args":["custom",{"$fn":"ev"}],"save":"h","expect":{"type":"number"}},
-  {"call":"events.raise","args":["custom",1,"a"],"expect":{"done":true}},
-  {"host":"settle"},
-  {"calls":"ev","equals":[[1,"a"]]},
-  {"call":"events.off","args":[{"$ref":"h"}],"expect":{"done":true}},
-  {"call":"events.raise","args":["custom",2],"expect":{"done":true}},
-  {"host":"settle"},
-  {"calls":"ev","count":1}
- ]},
- {"name":"line-text-gag-replace-js","engines":["js"],"steps":[
-  {"call":"line.text","expect":{"err":"no current line"}},
-  {"call":"line.gag","expect":{"err":"no current line"}},
-  {"call":"line.replace","args":["x"],"expect":{"err":"no current line"}},
-  {"call":"triggers.add","args":[{"pattern":"^go","fn":{"$js":"() => { __fn('lt')(wpmu.line.text()); wpmu.line.replace('went'); wpmu.line.gag(); }"}}],"expect":{"type":"number"}},
-  {"host":"line","text":"go north"},
-  {"calls":"lt","equals":[["go north"]]},
-  {"calls":"host:line","equals":[[{"text":"went","gagged":true}]]}
- ]},
- {"name":"stubs-js","engines":["js"],"steps":[
-  {"call":"commands.add","expect":{"err":"not implemented"}},
-  {"call":"head.on","expect":{"err":"not implemented"}}
- ]},
- {"name":"tf-eval-js","engines":["js"],"rig":["player"],"steps":[
-  {"call":"tf.eval","args":["/echo hi"],"expect":{"err":"TF is not available"}}
- ]},
- {"name":"tf-eval-refused-for-packages-js","engines":["js"],"steps":[
-  {"call":"tf.eval","args":["/echo hi"],"expect":{"err":"player's own scripts"}}
- ]}
-]}
+{
+ "contract": "scripts",
+ "cases": [
+  {
+   "name": "timer-after-fires-once",
+   "steps": [
+    {
+     "call": "timer.after",
+     "args": [
+      1000,
+      {
+       "$fn": "t"
+      }
+     ],
+     "expect": {
+      "type": "number"
+     },
+     "lua": {
+      "args": [
+       1,
+       {
+        "$fn": "t"
+       }
+      ],
+      "call": "after",
+      "note": "Lua counts seconds"
+     }
+    },
+    {
+     "host": "advance",
+     "ms": 999
+    },
+    {
+     "calls": "t",
+     "count": 0
+    },
+    {
+     "host": "advance",
+     "ms": 1
+    },
+    {
+     "calls": "t",
+     "count": 1
+    },
+    {
+     "host": "advance",
+     "ms": 5000
+    },
+    {
+     "calls": "t",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "name": "timer-every-and-cancel",
+   "steps": [
+    {
+     "call": "timer.every",
+     "args": [
+      1000,
+      {
+       "$fn": "e"
+      }
+     ],
+     "save": "h",
+     "expect": {
+      "type": "number"
+     },
+     "lua": {
+      "call": "timer",
+      "args": [
+       {
+        "every": 1,
+        "fn": {
+         "$fn": "e"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "host": "advance",
+     "ms": 1000
+    },
+    {
+     "host": "advance",
+     "ms": 1000
+    },
+    {
+     "calls": "e",
+     "count": 2
+    },
+    {
+     "call": "timer.cancel",
+     "args": [
+      {
+       "$ref": "h"
+      }
+     ],
+     "expect": {
+      "done": true
+     },
+     "lua": {
+      "call": "cancel"
+     }
+    },
+    {
+     "host": "advance",
+     "ms": 5000
+    },
+    {
+     "calls": "e",
+     "count": 2
+    }
+   ]
+  },
+  {
+   "name": "trigger-add-fires-and-removes",
+   "steps": [
+    {
+     "call": "triggers.add",
+     "args": [
+      {
+       "pattern": "^go ",
+       "fn": {
+        "$fn": "g"
+       }
+      }
+     ],
+     "save": "h",
+     "expect": {
+      "type": "number"
+     },
+     "lua": {
+      "call": "trigger",
+      "args": [
+       {
+        "match": "^go ",
+        "regex": true,
+        "fn": {
+         "$fn": "g"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "host": "line",
+     "text": "go north"
+    },
+    {
+     "calls": "g",
+     "count": 1
+    },
+    {
+     "host": "line",
+     "text": "stay"
+    },
+    {
+     "calls": "g",
+     "count": 1
+    },
+    {
+     "call": "triggers.remove",
+     "args": [
+      {
+       "$ref": "h"
+      }
+     ],
+     "expect": {
+      "done": true
+     },
+     "lua": {
+      "call": "remove"
+     }
+    },
+    {
+     "host": "line",
+     "text": "go south"
+    },
+    {
+     "calls": "g",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "name": "trigger-bad-spec",
+   "steps": [
+    {
+     "call": "triggers.add",
+     "args": [
+      {
+       "pattern": "^x"
+      }
+     ],
+     "expect": {
+      "err": true
+     },
+     "lua": {
+      "call": "trigger",
+      "args": [
+       {
+        "regex": true
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "trigger-enable-js",
+   "engines": [
+    "js"
+   ],
+   "steps": [
+    {
+     "call": "triggers.add",
+     "args": [
+      {
+       "pattern": "^go ",
+       "fn": {
+        "$fn": "g"
+       }
+      }
+     ],
+     "save": "h"
+    },
+    {
+     "call": "triggers.enable",
+     "args": [
+      {
+       "$ref": "h"
+      },
+      false
+     ],
+     "expect": {
+      "done": true
+     }
+    },
+    {
+     "host": "line",
+     "text": "go north"
+    },
+    {
+     "calls": "g",
+     "count": 0
+    },
+    {
+     "call": "triggers.enable",
+     "args": [
+      {
+       "$ref": "h"
+      },
+      true
+     ],
+     "expect": {
+      "done": true
+     }
+    },
+    {
+     "host": "line",
+     "text": "go north"
+    },
+    {
+     "calls": "g",
+     "count": 1
+    },
+    {
+     "call": "triggers.enable",
+     "args": [
+      999,
+      true
+     ],
+     "expect": {
+      "err": "no such trigger"
+     }
+    }
+   ]
+  },
+  {
+   "name": "events-on-raise-off-js",
+   "engines": [
+    "js"
+   ],
+   "steps": [
+    {
+     "call": "events.on",
+     "args": [
+      "custom",
+      {
+       "$fn": "ev"
+      }
+     ],
+     "save": "h",
+     "expect": {
+      "type": "number"
+     }
+    },
+    {
+     "call": "events.raise",
+     "args": [
+      "custom",
+      1,
+      "a"
+     ],
+     "expect": {
+      "done": true
+     }
+    },
+    {
+     "host": "settle"
+    },
+    {
+     "calls": "ev",
+     "equals": [
+      [
+       1,
+       "a"
+      ]
+     ]
+    },
+    {
+     "call": "events.off",
+     "args": [
+      {
+       "$ref": "h"
+      }
+     ],
+     "expect": {
+      "done": true
+     }
+    },
+    {
+     "call": "events.raise",
+     "args": [
+      "custom",
+      2
+     ],
+     "expect": {
+      "done": true
+     }
+    },
+    {
+     "host": "settle"
+    },
+    {
+     "calls": "ev",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "name": "line-text-gag-replace-js",
+   "engines": [
+    "js"
+   ],
+   "steps": [
+    {
+     "call": "line.text",
+     "expect": {
+      "err": "no current line"
+     }
+    },
+    {
+     "call": "line.gag",
+     "expect": {
+      "err": "no current line"
+     }
+    },
+    {
+     "call": "line.replace",
+     "args": [
+      "x"
+     ],
+     "expect": {
+      "err": "no current line"
+     }
+    },
+    {
+     "call": "triggers.add",
+     "args": [
+      {
+       "pattern": "^go",
+       "fn": {
+        "$js": "() => { __fn('lt')(wpmu.line.text()); wpmu.line.replace('went'); wpmu.line.gag(); }"
+       }
+      }
+     ],
+     "expect": {
+      "type": "number"
+     }
+    },
+    {
+     "host": "line",
+     "text": "go north"
+    },
+    {
+     "calls": "lt",
+     "equals": [
+      [
+       "go north"
+      ]
+     ]
+    },
+    {
+     "calls": "host:line",
+     "equals": [
+      [
+       {
+        "text": "went",
+        "gagged": true
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "stubs-js",
+   "engines": [
+    "js"
+   ],
+   "steps": [
+    {
+     "call": "commands.add",
+     "expect": {
+      "err": "not implemented"
+     }
+    },
+    {
+     "call": "head.on",
+     "expect": {
+      "err": "not implemented"
+     }
+    }
+   ]
+  },
+  {
+   "name": "tf-eval-js",
+   "engines": [
+    "js"
+   ],
+   "rig": [
+    "player"
+   ],
+   "steps": [
+    {
+     "call": "tf.eval",
+     "args": [
+      "/echo hi"
+     ],
+     "expect": {
+      "err": "TF is not available"
+     }
+    }
+   ]
+  },
+  {
+   "name": "tf-eval-refused-for-packages-js",
+   "engines": [
+    "js"
+   ],
+   "steps": [
+    {
+     "call": "tf.eval",
+     "args": [
+      "/echo hi"
+     ],
+     "expect": {
+      "err": "player's own scripts"
+     }
+    }
+   ]
+  },
+  {
+   "name": "perm-request-js",
+   "engines": [
+    "js"
+   ],
+   "steps": [
+    {
+     "call": "perm.request",
+     "args": [
+      "net:example.org",
+      "to fetch"
+     ],
+     "expect": {
+      "ok": true
+     },
+     "note": "a caller with no permission manager holds every capability"
+    },
+    {
+     "call": "perm.request",
+     "args": [
+      "no-such-capability",
+      "why"
+     ],
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "call": "perm.request",
+     "args": [],
+     "expect": {
+      "ok": true
+     }
+    }
+   ]
+  }
+ ]
+}

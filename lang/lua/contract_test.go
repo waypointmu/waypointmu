@@ -36,6 +36,8 @@ type jsRig struct {
 }
 
 type luaRig struct {
+	vars    map[string]string
+	settle  func() // waits for work off the loop (a request) to finish
 	t       *testing.T
 	opts    *Options
 	h       *fakeHost
@@ -51,6 +53,7 @@ var (
 )
 
 type jsContractEngine struct {
+	vars    map[string]string
 	t       *testing.T
 	clk     *core.FakeClock
 	loop    *core.Loop
@@ -64,7 +67,8 @@ func (e *jsContractEngine) Exec(chunk string) error {
 	e.loop.RunUntilIdle()
 	return err
 }
-func (e *jsContractEngine) Output() []string { return e.out }
+func (e *jsContractEngine) Output() []string       { return e.out }
+func (e *jsContractEngine) Var(name string) string { return e.vars[name] }
 func (e *jsContractEngine) Host(op string, ms int, text string, data map[string]any) error {
 	switch op {
 	case "advance":
@@ -91,7 +95,7 @@ func (e *jsContractEngine) record(name string, args ...any) {
 }
 
 func newJSContract(t *testing.T, c abi.Case) abitest.Engine {
-	e := &jsContractEngine{t: t, hostOps: map[string]func(int, string, map[string]any) error{}}
+	e := &jsContractEngine{t: t, vars: map[string]string{}, hostOps: map[string]func(int, string, map[string]any) error{}}
 	e.clk = core.NewFakeClock(time.Date(2026, 12, 22, 0, 0, 0, 0, time.UTC))
 	e.loop = core.NewLoop(core.LoopOptions{Clock: e.clk, Workers: core.InlineWorkers})
 	t.Cleanup(func() { _ = e.loop.Close() })
@@ -152,6 +156,8 @@ func (c *trigCursor) Gagged() bool        { return c.gagged }
 func (c *trigCursor) Replace(text string) { c.text = text }
 
 type luaContractEngine struct {
+	vars               map[string]string
+	settle             func()
 	t                  *testing.T
 	r                  *Runtime
 	h                  *fakeHost
@@ -168,6 +174,7 @@ func (e *luaContractEngine) record(name string, args ...any) {
 	e.out = append(e.out, "@cb "+name+" "+string(b))
 }
 
+func (e *luaContractEngine) Var(name string) string  { return e.vars[name] }
 func (e *luaContractEngine) Exec(chunk string) error { return e.r.Exec("w", chunk) }
 func (e *luaContractEngine) Output() []string {
 	for ; e.nlog < len(e.h.logs); e.nlog++ {
@@ -190,6 +197,9 @@ func (e *luaContractEngine) Host(op string, ms int, text string, data map[string
 	case "advance":
 		e.h.advance(time.Duration(ms) * time.Millisecond)
 	case "settle":
+		if e.settle != nil {
+			e.settle()
+		}
 	default:
 		f := e.hostOps[op]
 		if f == nil {
@@ -203,7 +213,7 @@ func (e *luaContractEngine) Host(op string, ms int, text string, data map[string
 func newLuaContract(t *testing.T, c abi.Case) abitest.Engine {
 	opts := Options{Front: "gui"}
 	h := newFakeHost()
-	g := &luaRig{t: t, opts: &opts, h: h, host: h, hostOps: map[string]func(int, string, map[string]any) error{}}
+	g := &luaRig{vars: map[string]string{}, t: t, opts: &opts, h: h, host: h, hostOps: map[string]func(int, string, map[string]any) error{}}
 	for _, tag := range c.Rig {
 		f := luaRigs[tag]
 		if f == nil {
@@ -218,7 +228,7 @@ func newLuaContract(t *testing.T, c abi.Case) abitest.Engine {
 	h.rt = r
 	g.r = r
 	t.Cleanup(r.Close)
-	e := &luaContractEngine{t: t, r: r, h: h, hostOps: g.hostOps}
+	e := &luaContractEngine{t: t, r: r, h: h, hostOps: g.hostOps, vars: g.vars, settle: g.settle}
 	g.hostOps["line"] = func(_ int, text string, _ map[string]any) error {
 		res := r.OnLine("w", line(text), true)
 		var b strings.Builder

@@ -1,0 +1,437 @@
+{
+ "contract": "io",
+ "cases": [
+  {
+   "name": "sleep",
+   "steps": [
+    {
+     "call": "sleep",
+     "args": [
+      100
+     ],
+     "later": true,
+     "expect": {
+      "done": true
+     },
+     "lua": {
+      "bare": true
+     }
+    },
+    {
+     "host": "advance",
+     "ms": 99
+    },
+    {
+     "host": "advance",
+     "ms": 1
+    }
+   ]
+  },
+  {
+   "name": "http",
+   "rig": [
+    "http"
+   ],
+   "steps": [
+    {
+     "call": "http.request",
+     "args": [
+      {
+       "$var": "httpURL"
+      },
+      {}
+     ],
+     "expect": {
+      "has": {
+       "status": 200,
+       "text": "hello"
+      }
+     },
+     "lua": {
+      "args": [
+       {
+        "$var": "httpURL"
+       },
+       {},
+       {
+        "$fn": "cb"
+       }
+      ],
+      "expect": {
+       "ok": true
+      }
+     },
+     "note": "JS returns a promise of {status, text, ...}; Lua takes a callback that gets {status, body, ...}"
+    },
+    {
+     "host": "settle"
+    },
+    {
+     "calls": "cb",
+     "callsHave": [
+      [
+       {
+        "status": 200,
+        "body": "hello"
+       }
+      ]
+     ],
+     "only": [
+      "lua"
+     ]
+    },
+    {
+     "call": "http.request",
+     "args": [
+      {
+       "$var": "httpURL",
+       "suffix": "/echo"
+      },
+      {
+       "method": "PUT",
+       "headers": {
+        "X-Test": "h"
+       },
+       "body": "data"
+      }
+     ],
+     "expect": {
+      "has": {
+       "status": 200,
+       "text": "PUT h data"
+      }
+     },
+     "lua": {
+      "args": [
+       {
+        "$var": "httpURL",
+        "suffix": "/echo"
+       },
+       {
+        "method": "PUT",
+        "headers": {
+         "X-Test": "h"
+        },
+        "body": "data"
+       },
+       {
+        "$fn": "cb2"
+       }
+      ],
+      "expect": {
+       "ok": true
+      }
+     }
+    },
+    {
+     "host": "settle"
+    },
+    {
+     "calls": "cb2",
+     "callsHave": [
+      [
+       {
+        "status": 200,
+        "body": "PUT h data"
+       }
+      ]
+     ],
+     "only": [
+      "lua"
+     ]
+    },
+    {
+     "call": "fetch",
+     "args": [
+      {
+       "$var": "httpURL"
+      }
+     ],
+     "expect": {
+      "has": {
+       "text": "hello"
+      }
+     },
+     "lua": {
+      "call": "http.fetch",
+      "bare": true,
+      "expect": {
+       "has": {
+        "status": 200,
+        "body": "hello"
+       }
+      },
+      "later": true
+     },
+     "note": "JS fetch gives {text, sha256, fromCache}; Lua http.fetch suspends the script and gives the response table"
+    },
+    {
+     "host": "settle"
+    }
+   ]
+  },
+  {
+   "name": "download-js",
+   "engines": [
+    "js"
+   ],
+   "rig": [
+    "http",
+    "storage"
+   ],
+   "steps": [
+    {
+     "call": "http.download",
+     "args": [
+      {
+       "$var": "httpURL"
+      },
+      "x.bin"
+     ],
+     "expect": {
+      "has": {
+       "size": 5,
+       "status": 200
+      }
+     }
+    },
+    {
+     "host": "read",
+     "data": {
+      "path": "x.bin"
+     }
+    },
+    {
+     "calls": "host:read",
+     "equals": [
+      [
+       "x.bin",
+       "hello",
+       true
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "watch-without-files",
+   "steps": [
+    {
+     "call": "fs.watch",
+     "args": [
+      "a.txt",
+      {
+       "$fn": "w"
+      }
+     ],
+     "expect": {
+      "err": "storage is not available"
+     },
+     "lua": {
+      "expect": {
+       "err": "files are not available"
+      }
+     },
+     "note": "the message differs: JS names the storage a package has, Lua its package folder"
+    },
+    {
+     "call": "fs.unwatch",
+     "args": [
+      99
+     ],
+     "expect": {
+      "done": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "media-js",
+   "engines": [
+    "js"
+   ],
+   "rig": [
+    "media",
+    "storage"
+   ],
+   "steps": [
+    {
+     "host": "write",
+     "text": "ogg",
+     "data": {
+      "path": "x.ogg"
+     }
+    },
+    {
+     "call": "media.play",
+     "args": [
+      "x.ogg",
+      {
+       "volume": 0.5,
+       "loop": true
+      }
+     ],
+     "save": "h",
+     "expect": {
+      "type": "string"
+     }
+    },
+    {
+     "calls": "host:media.play",
+     "equals": [
+      [
+       3,
+       0.5,
+       true
+      ]
+     ]
+    },
+    {
+     "call": "media.play",
+     "args": [
+      ""
+     ],
+     "expect": {
+      "err": "src is empty"
+     }
+    },
+    {
+     "call": "media.play",
+     "args": [
+      "x.ogg",
+      {
+       "volume": 3
+      }
+     ],
+     "expect": {
+      "err": "volume"
+     }
+    },
+    {
+     "call": "media.stop",
+     "args": [
+      {
+       "$ref": "h"
+      }
+     ],
+     "expect": {
+      "done": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "media-without-host-js",
+   "engines": [
+    "js"
+   ],
+   "steps": [
+    {
+     "call": "media.play",
+     "args": [
+      "x.ogg"
+     ],
+     "expect": {
+      "err": "media is not available"
+     }
+    },
+    {
+     "call": "media.stop",
+     "args": [
+      "h1"
+     ],
+     "expect": {
+      "err": "media is not available"
+     }
+    }
+   ]
+  },
+  {
+   "name": "localstorage-backing-js",
+   "engines": [
+    "js"
+   ],
+   "rig": [
+    "storage"
+   ],
+   "steps": [
+    {
+     "call": "store._ls.load",
+     "expect": {
+      "ok": {}
+     }
+    },
+    {
+     "call": "store._ls.set",
+     "args": [
+      "k",
+      "v"
+     ],
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "call": "store._ls.load",
+     "expect": {
+      "ok": {
+       "k": "v"
+      }
+     }
+    },
+    {
+     "call": "store._ls.remove",
+     "args": [
+      "k"
+     ],
+     "expect": {
+      "done": true
+     }
+    },
+    {
+     "call": "store._ls.load",
+     "expect": {
+      "ok": {}
+     }
+    },
+    {
+     "call": "store._ls.set",
+     "args": [
+      "a",
+      "1"
+     ]
+    },
+    {
+     "call": "store._ls.clear",
+     "expect": {
+      "done": true
+     }
+    },
+    {
+     "call": "store._ls.load",
+     "expect": {
+      "ok": {}
+     }
+    }
+   ]
+  },
+  {
+   "name": "localstorage-without-storage-js",
+   "engines": [
+    "js"
+   ],
+   "steps": [
+    {
+     "call": "store._ls.set",
+     "args": [
+      "k",
+      "v"
+     ],
+     "expect": {
+      "err": "storage is not available"
+     }
+    }
+   ]
+  }
+ ]
+}
