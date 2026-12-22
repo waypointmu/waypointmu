@@ -39,6 +39,7 @@ type Chrome struct {
 	Tertiary     string `json:"tertiary,omitempty"`
 	Quaternary   string `json:"quaternary,omitempty"`
 	HeaderAccent string `json:"headerAccent,omitempty"`
+	RowSurface   string `json:"rowSurface,omitempty"`
 }
 
 // Theme is one theme. Every colour is "#rgb" or "#rrggbb".
@@ -139,7 +140,7 @@ func Parse(data []byte) (Theme, error) {
 	for _, f := range []field{
 		{"chrome.shadow", &c.Shadow}, {"chrome.scrim", &c.Scrim}, {"chrome.dangerText", &c.DangerText},
 		{"chrome.edit", &c.Edit}, {"chrome.editText", &c.EditText}, {"chrome.tertiary", &c.Tertiary},
-		{"chrome.quaternary", &c.Quaternary}, {"chrome.headerAccent", &c.HeaderAccent},
+		{"chrome.quaternary", &c.Quaternary}, {"chrome.headerAccent", &c.HeaderAccent}, {"chrome.rowSurface", &c.RowSurface},
 	} {
 		if *f.v == "" {
 			continue

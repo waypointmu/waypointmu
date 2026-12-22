@@ -11,6 +11,7 @@ package js
 // The file name sorts after api.go, whose init creates syncFns, asyncFns and fastFns.
 
 import (
+	"math"
 	"strings"
 	"time"
 
@@ -158,6 +159,7 @@ func (c jsCtx) Hosts() abi.Hosts {
 	if o.Media != nil {
 		h.Media = o.Media
 	}
+	r.scriptHosts(&h)
 	h.Capture = r.captureCheck()
 	if o.PkgSettings != nil {
 		h.PkgSettings = func() (abi.PkgSettings, error) { return r.pkgSettings() }
@@ -301,7 +303,7 @@ func (jsBinder) Bind(e *abi.Entry) error {
 	syncFns[e.Path] = func(r *Realm, a args) (any, error) { return runEntry(r, e, a) }
 	scalar := e.Result == "" || e.Result == "string" || e.Result == "number" || e.Result == "boolean" // a map or list result must cross as JSON (key order)
 	for _, p := range e.Params {
-		if p.Type != "string" && p.Type != "number" && p.Type != "boolean" {
+		if p.Type != "string" && p.Type != "number" && p.Type != "boolean" && p.Type != "any" { // the prelude sends a scalar down this path only
 			scalar = false
 		}
 	}
@@ -314,6 +316,12 @@ func (jsBinder) Bind(e *abi.Entry) error {
 					v = float64(x)
 				case int64:
 					v = float64(x)
+				case float64:
+					if math.IsNaN(x) || math.IsInf(x, 0) {
+						v = nil // JSON has no NaN: null, as JSON.stringify gives
+					} else if x == 0 {
+						v = 0.0 // JSON.stringify(-0) is "0"
+					}
 				case string:
 					v = validJSString(x)
 				}

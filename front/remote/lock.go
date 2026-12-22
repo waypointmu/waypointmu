@@ -530,6 +530,26 @@ func (l *Link) Controller(session string) (control.State, bool) {
 	return st, ok
 }
 
+// ReleaseAll lets go of every session this display controls (a client that is closing, so the next
+// start does not meet a lease that outlives it). Best effort: it returns how many it released.
+func (l *Link) ReleaseAll(ctx context.Context) int {
+	l.lk.mu.Lock()
+	var held []string
+	for id, st := range l.lk.states {
+		if st.You {
+			held = append(held, id)
+		}
+	}
+	l.lk.mu.Unlock()
+	n := 0
+	for _, id := range held {
+		if _, err := l.ReleaseControl(ctx, id); err == nil {
+			n++
+		}
+	}
+	return n
+}
+
 // IsLocked reports whether err is the refusal of a request that found control held.
 func IsLocked(err error) bool {
 	pe, ok := errors.AsType[*wire.ProtoError](err)

@@ -376,7 +376,8 @@ func TestNoticeTextsAreTheOwners(t *testing.T) {
 		NoticeReleased:   "Relay1 has released control of your session (still viewing).",
 		NoticeBackground: "Session activity has moved to Relay1 background.",
 		NoticeReturned:   "Session control has returned to your client.",
-		NoticeMoved:      "Session control has moved to another client application.",
+		NoticeMoved:      "Another client application has taken control of this session. Type /control take to take it back.",
+		NoticeRelayHolds: "Relay1 (the relay) now controls this session: its scripts run there. Type /control take to take over.",
 		NoticeRelayBack:  "Session control has returned to Relay1 (your client stopped answering).",
 	}
 	if len(want) != len(Kinds) {
@@ -392,6 +393,29 @@ func TestNoticeTextsAreTheOwners(t *testing.T) {
 	}
 	if Text("nope", "x", false) != "" {
 		t.Fatal("unknown kind")
+	}
+}
+
+// A client that lets go of control hands it to the relay: nobody "moved" it to another client, and a
+// client that was never the holder is told nothing.
+func TestClientReleaseIsRelayHolds(t *testing.T) {
+	c := Change{Session: "s", Controller: "", Previous: "1", Reason: ReasonRelease, Actor: ActorClient, ActorHead: "1", Level: LevelControl}
+	if k, ok := NoticeFor(c, "2"); ok {
+		t.Fatalf("a client that never held control was told %v", k)
+	}
+	if _, ok := NoticeFor(c, "1"); ok {
+		t.Fatal("told of its own act")
+	}
+	if k, ok := NoticeFor(c, AnyClient); !ok || k != NoticeRelayHolds {
+		t.Fatalf("%v %v", k, ok)
+	}
+	// a displaced client is told another client took it, only the displaced one
+	d := Change{Session: "s", Controller: "2", Previous: "1", Reason: ReasonAssume, Actor: ActorClient, ActorHead: "2"}
+	if k, ok := NoticeFor(d, "1"); !ok || k != NoticeMoved {
+		t.Fatalf("%v %v", k, ok)
+	}
+	if _, ok := NoticeFor(d, "3"); ok {
+		t.Fatal("a bystander was told control moved")
 	}
 }
 

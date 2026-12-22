@@ -5,6 +5,9 @@ package abi
 import (
 	"encoding/json"
 	"errors"
+	"strings"
+	"unicode"
+
 	"github.com/waypointmu/waypointmu/display"
 	"github.com/waypointmu/waypointmu/gfx"
 	"github.com/waypointmu/waypointmu/gmcp"
@@ -12,10 +15,9 @@ import (
 	"github.com/waypointmu/waypointmu/keys"
 	"github.com/waypointmu/waypointmu/pkg/itemtree"
 	"github.com/waypointmu/waypointmu/store"
+	"github.com/waypointmu/waypointmu/trigger"
 	"github.com/waypointmu/waypointmu/vfs"
 	"github.com/waypointmu/waypointmu/world"
-	"strings"
-	"unicode"
 )
 
 // Hosts are the client services entries use; a nil member means "not available in this client".
@@ -52,6 +54,13 @@ type Hosts struct {
 	GPlus, Control func(world string) any
 	// Worlds lists the player's worlds (wpmu.worlds); nil: not available.
 	Worlds func() []WorldRef
+	// Echo shows text (a string or a list of styled spans) in world's output; Use switches a widget or package on for the caller's world; Stats counts the caller's language's rules; Line is the line a handler runs on (nil: none); Events is the event bus; Triggers the caller's own rule table. nil: not available.
+	Echo     func(world string, text any) error
+	Use      func(id string) error
+	Stats    func() trigger.ProfileStats
+	Line     func() LineHost
+	Events   EventBus
+	Triggers TriggerHost
 	// PkgSettings are the calling package's own settings (an error says why not: no package, no library); nil: not available.
 	PkgSettings func() (PkgSettings, error)
 	// HTTP runs a request for the caller (the engine checks the owner's net permission in its gate); Fetch is the client's cached fetch (nil: plain GET through HTTP).

@@ -413,7 +413,7 @@ func TestTargetCanvas(t *testing.T) {
 func TestTargetGameCannotReachShell(t *testing.T) {
 	g := newTargetRig(t, "gui")
 	// a GMCP+-style message raised on the bus does nothing to the slots
-	g.bus.localBus.Raise("alpha", "gmcp.message", map[string]any{"name": "Client.Gui", "data": map[string]any{"target": "shell:input.above"}})
+	g.bus.LocalBus.Raise("alpha", "gmcp.message", map[string]any{"name": "Client.Gui", "data": map[string]any{"target": "shell:input.above"}})
 	g.loop.RunUntilIdle()
 	if n := len(g.rs.Slots("alpha")); n != 0 {
 		t.Fatalf("%d entries from nothing", n)

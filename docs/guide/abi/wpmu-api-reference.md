@@ -31,11 +31,11 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | async | `wpmu.dialog.saveFile` | `opts` | dialog:files | none: not applicable: client-level extensions only (Lua is one state per world and has no client-level script) | Shows the native save panel and returns the chosen path. |
 | async | `wpmu.dialog.writeFile` | `path, text, opts` | dialog:files | none: not applicable: client-level extensions only (Lua is one state per world and has no client-level script) | Writes a file at a path the player chose in a save panel. |
 | sync | `wpmu.display` |  | none | same name | Returns the display capabilities of the world's front end. |
-| sync | `wpmu.echo` | `text` | none | same name | Shows a line in the world's output, on this computer only: nothing is sent to the game. |
+| sync | `wpmu.echo` | `text` | none | same name | Shows text in the world's output on this computer only (nothing is sent). A list of styled spans {s, fg, bg, b, i, u, ...} is also accepted; Lua may pass a world name as the second argument. |
 | sync | `wpmu.encoding.base64ToText` | `b64` | none | same name | Decodes a base64 string to UTF-8 text. |
-| sync | `wpmu.events.off` | `handle` | none | none: pending Lua port: not yet ported (no Lua host hook; see docs plan lua-js-parity) | Removes an event listener by handle. |
-| sync | `wpmu.events.on` | `name, fn` | none | none: pending Lua port: not yet ported (no Lua host hook; see docs plan lua-js-parity) | Listens to an engine or custom event by name; returns a handle. |
-| sync | `wpmu.events.raise` | `name, ...args` | none | none: pending Lua port: not yet ported (no Lua host hook; see docs plan lua-js-parity) | Raises a custom event in this session with arguments. |
+| sync | `wpmu.events.off` | `handle` | none | same name | Stops a handler made with events.on. |
+| sync | `wpmu.events.on` | `name, fn` | none (ui:worlds for the events that name the player's worlds) | same name | Calls fn(...args) when the named event is raised (engine events such as gmcp.<Package> and custom ones); returns a handle for events.off. |
+| sync | `wpmu.events.raise` | `name, ...args` | none | same name | Raises a custom event for the world's scripts: every events.on handler of that name runs with the arguments. |
 | async | `wpmu.exec.allow` | `path, why` | official client-level + process + per-path confirm | none: not applicable: client-level extensions only (Lua is one state per world and has no client-level script) | Asks the player to allow running one program at an absolute path. |
 | sync | `wpmu.exec.allowed` |  | official client-level + process | none: not applicable: client-level extensions only (Lua is one state per world and has no client-level script) | Lists the programs the player has allowed. |
 | sync | `wpmu.exec.remove` | `path` | official client-level + process | none: not applicable: client-level extensions only (Lua is one state per world and has no client-level script) | Removes a program from the allowed list. |
@@ -85,9 +85,9 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.keys.bind` | `chord, handler` | input | same name | Binds a key chord (e.g. "Ctrl+Shift+F5"; modifiers Ctrl, Alt, Shift, Meta) to a function, run on the engine loop, or to a command string, sent as the player's typed command. Returns the binding id. The most recent enabled binding of a chord wins a press; the head sends the key on only when no binding took it. Bindings go when the package's realm closes. |
 | sync | `wpmu.keys.enable` | `id, on` | input | same name | Turns a binding of the package on or off. |
 | sync | `wpmu.keys.unbind` | `id` | input | same name | Removes a binding of the package. |
-| sync | `wpmu.line.gag` |  | none (only valid inside a trigger handler) | none: differs by design: a Lua handler receives the line cursor (cursor:gag(), cursor:replace(t), cursor:text()) instead of a global current line | Hides the current line (only inside a line trigger handler). |
-| sync | `wpmu.line.replace` | `text` | none (only valid inside a trigger handler) | none: differs by design: a Lua handler receives the line cursor (cursor:gag(), cursor:replace(t), cursor:text()) instead of a global current line | Replaces the text of the current line (only inside a line trigger handler). |
-| sync | `wpmu.line.text` |  | none (only valid inside a trigger handler) | none: differs by design: a Lua handler receives the line cursor (cursor:gag(), cursor:replace(t), cursor:text()) instead of a global current line | Returns the current line's text (only inside a trigger handler). |
+| sync | `wpmu.line.gag` |  | none (only valid inside a trigger handler) | same name | Hides the current line (only inside a line trigger handler). |
+| sync | `wpmu.line.replace` | `text` | none (only valid inside a trigger handler) | same name | Replaces the text of the current line (only inside a line trigger handler). |
+| sync | `wpmu.line.text` |  | none (only valid inside a trigger handler) | same name | Returns the current line's text (only inside a trigger handler). |
 | sync | `wpmu.log.error` | `text` | none | same name | Writes an error line to the package log. |
 | sync | `wpmu.log.info` | `text` | none | same name | Writes an info line to the package log. |
 | sync | `wpmu.log.warn` | `text` | none | same name | Writes a warning line to the package log. |
@@ -138,7 +138,7 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.state.get` | `path` | state:read (or state:read:<path>; official client extensions only) | same name | Reads the app-state tree at path: {path, value, version}. The value is plain data with secrets removed (names like token, password, key); version changes when the value does. Paths: worlds, worlds/<w>/{windows,slots,widgets,packages,settings,textports}, vars/tf, client/{engine,settings,packages}, permissions, providers (state.providers lists them all). Big streams page with a query: worlds/<w>/textports/main/lines?before=<seq>&limit=50. |
 | sync | `wpmu.state.list` | `path` | state:read (or state:read:<path>; official client extensions only) | same name | Lists what is below a path of the app-state tree: [{name, kind, size?, doc?}], kind being object, array, value or provider (a registered path below it). An empty path lists the top. |
 | sync | `wpmu.state.providers` |  | state:read (the blank permission) | same name | Lists every registered path pattern of the app-state tree with its description: [{pattern, doc}]; a * matches one segment. |
-| sync | `wpmu.stats` |  | none | same name | Returns counts of this world's JS triggers, aliases and timers. |
+| sync | `wpmu.stats` |  | none | same name | Counts this world's triggers, aliases, timers, keys and scripts of the caller's language: {triggers: {total, temp, active, patterns: {total, active}}, aliases, timers, keys, scripts}. |
 | sync | `wpmu.store._ls.clear` |  | none | none: not applicable: JS internals (the ui._raw mount/bind tree and the el batch markers); Lua's wpmu.ui._raw has its own primitives under cairn-lua | Internal: clears localStorage. |
 | sync | `wpmu.store._ls.load` |  | none | none: not applicable: JS internals (the ui._raw mount/bind tree and the el batch markers); Lua's wpmu.ui._raw has its own primitives under cairn-lua | Internal: loads localStorage as an object. |
 | sync | `wpmu.store._ls.remove` | `key` | none | none: not applicable: JS internals (the ui._raw mount/bind tree and the el batch markers); Lua's wpmu.ui._raw has its own primitives under cairn-lua | Internal: removes one localStorage key. |
@@ -185,12 +185,12 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `surface:textWrapped` | `surface, text, x, y, maxWidth, lineHeight` | none | same name | Fills text wrapped to maxWidth, lines lineHeight apart. |
 | sync | `surface:translate` | `surface, x, y` | none | same name | Moves the origin by x, y. |
 | sync | `wpmu.tf.eval` | `code` | the player's own scripts only | same name | Runs one line of TinyFugue as if the player typed it in the world. TF can do anything the player can type, so only the player's own scripts may call it; packages and extensions may not. |
-| sync | `wpmu.timer.after` | `ms, fn` | none (max 256 timers, min 10 ms) | `wpmu.after` | Runs a function once after a delay. |
-| sync | `wpmu.timer.cancel` | `handle` | none | `wpmu.cancel` | Cancels a timer by handle. |
-| sync | `wpmu.timer.every` | `ms, fn` | none (max 256 timers, min 10 ms) | `wpmu.timer` | Runs a function repeatedly. |
-| sync | `wpmu.triggers.add` | `spec` | lines for triggers, input for aliases (standard packages) | `wpmu.trigger` | Adds a line, prompt or alias trigger. |
-| sync | `wpmu.triggers.enable` | `handle, on` | none | none: pending Lua port: not yet ported (no Lua host hook; see docs plan lua-js-parity) | Enables or disables a trigger by handle. |
-| sync | `wpmu.triggers.remove` | `handle` | none | `wpmu.remove` | Removes a trigger by handle. |
+| sync | `wpmu.timer.after` | `ms, fn` | none | same name | Calls fn once after ms milliseconds; returns a handle for timer.cancel. (Lua also has wpmu.after(seconds, fn).) |
+| sync | `wpmu.timer.cancel` | `handle` | none | same name | Cancels a timer made with timer.after or timer.every. |
+| sync | `wpmu.timer.every` | `ms, fn` | none | same name | Calls fn every ms milliseconds until cancelled; returns a handle for timer.cancel. (Lua also has wpmu.timer{every = seconds, fn = ..., count = ...}.) |
+| sync | `wpmu.triggers.add` | `spec` | none (alias triggers need the input permission) | same name | Adds a trigger on game lines, or an alias on the player's input: spec {pattern, fn, style, kind ("line", "prompt" or "alias"), name, group, priority, shots, nocase, color, and, delta, fireLength}; returns a handle. The handler's argument is the match in the engine's own form. |
+| sync | `wpmu.triggers.enable` | `handle, on` | none | same name | Switches a trigger on or off. |
+| sync | `wpmu.triggers.remove` | `handle` | none | same name | Removes a trigger made with triggers.add. |
 | sync | `wpmu.ui._raw.anim.done` | `id, fn` | not verified | same name | Raw animation primitive: callback when an animation ends. |
 | sync | `wpmu.ui._raw.anim.effect` | `target, name, opts` | not verified | same name | Raw animation primitive: starts a named effect. |
 | sync | `wpmu.ui._raw.anim.pause` | `id` | not verified | same name | Raw animation primitive: pauses an animation. |
@@ -302,7 +302,7 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.ui.targets` | `opts` | none | none: pending Lua port: the target API is JS only for now (Lua has the shell slots) | What this front end supports for on-screen items: {front, shell: {<slot>: {status, note}}, window, modes: {inline, edge, over}, content: {items, layout, canvas}}; status is "available", "not available yet" (meant for this front end, not coded) or "not available" (never). |
 | sync | `wpmu.ui.windowSize` | `name` | none | same name | Returns a window's size in character cells, or null when there is no such window the caller may see or no display is attached. |
 | sync | `wpmu.ui.windows` | `opts` | none | none: pending Lua port: the target API is JS only for now (Lua has the shell slots) | The open windows of this world (opts {world} or a world name: a client-level extension with ui:worlds names another): [{key, name, owner, title, regions}]. The text area is first, with key and name "textport". A window's key is <owner>/<id>, its name the id its author gave it; both are stable across reconnects and layout changes (an anonymous window is win<N> and is not). |
-| sync | `wpmu.use` | `id` | none | same name | Asks the client to switch to a widget set of this package by id (Options.Use); raises when the client has none. |
+| sync | `wpmu.use` | `id` | none (the player is asked for a package that is not installed) | same name | Switches on a widget or an available package for the world. |
 | sync | `wpmu.widgets.list` | `opts` | ui:widgets (client-level: also ui:worlds) | same name | Lists the player's widgets in a world: [{id, name, package, builtIn, installed, on, onAll, rules}], rules being one plain sentence on when the widget is suggested. Options {world}: a world package acts on its own world only; a client-level extension names the world and also needs ui:worlds. Includes first-party widgets whose package is not installed (installed: false). |
 | sync | `wpmu.widgets.rules.get` | `id` | ui:widgets | same name | The widget's two suggestion trees, {when, never} (each a node or null). A node is a group {op: "all"\|"any", not?, items: [node]} (AND / OR, up to 6 levels and 64 parts) or a condition {kind, values: [any-of], not?, regex?} where kind is oob (GMCP or MSDP message names, as prefixes), game (game kinds, families or TinyFugue world types), world (world ids) or text (text on ordinary lines; regex: true for patterns). The widget is suggested when when holds and never does not; a positive exact-world condition in when wins over never. |
 | sync | `wpmu.widgets.rules.set` | `id, rules` | ui:widgets (client-level extensions only) | same name | Replaces the widget's suggestion trees with {when, never} (checked: kinds, values, depth, size, patterns). It changes the widget for every world and only suggests: nothing is switched on or installed. Client-level extensions only. |
@@ -391,7 +391,7 @@ Entries with parameters list what each one is; where the JavaScript and Lua form
 ### `wpmu.events.raise`
 
 - `name`: The event name.
-- `...args`: More arguments, passed on as they are.
+- `...args` (optional): More arguments, passed on as they are.
 
 ### `wpmu.exec.allow`
 

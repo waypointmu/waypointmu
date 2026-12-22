@@ -43,6 +43,7 @@ type rule struct {
 	fl    trigger.FireLength // lines it keeps firing on after a match
 
 	removed bool
+	off     bool // switched off by wpmu.triggers.enable
 }
 
 // ruleBefore reports whether a sorts before b: higher priority first, then
@@ -117,7 +118,7 @@ func (r *Runtime) removeOwner(name string) {
 func (r *Runtime) snapshot(keep func(*rule) bool) []*rule {
 	out := make([]*rule, 0, len(r.rules))
 	for _, ru := range r.rules {
-		if keep(ru) {
+		if keep(ru) && !ru.off {
 			out = append(out, ru)
 		}
 	}

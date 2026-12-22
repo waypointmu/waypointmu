@@ -136,6 +136,7 @@ func (c luaCtx) Hosts() abi.Hosts {
 			return ps, nil
 		}
 	}
+	c.scriptHosts(&h)
 	h.Input = c.r.InputLine()
 	if sh := c.r.Settings(); sh != nil {
 		h.Settings = sh
@@ -344,6 +345,10 @@ func plainResult(v any) any {
 func (r *Runtime) bindEntry(L *glua.LState, so *scriptEnv, e *abi.Entry) glua.LGFunction {
 	return func(L *glua.LState) int {
 		fail := func(err error) int {
+			var ae *abi.ArgError
+			if errors.As(err, &ae) {
+				L.ArgError(ae.Arg+1, ae.Msg)
+			}
 			if e.Raise {
 				L.RaiseError("wpmu.%s: %s", e.Path, err.Error())
 			}

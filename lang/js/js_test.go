@@ -13,6 +13,7 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/waypointmu/waypointmu/abi"
 	"github.com/waypointmu/waypointmu/core"
 	"github.com/waypointmu/waypointmu/perm"
 	"github.com/waypointmu/waypointmu/store"
@@ -28,13 +29,13 @@ type raised struct {
 
 // testBus records raises and delivers to subscribers.
 type testBus struct {
-	*localBus
+	*abi.LocalBus
 	got []raised
 }
 
 func (b *testBus) Raise(session, name string, args ...any) {
 	b.got = append(b.got, raised{name, args})
-	b.localBus.Raise(session, name, args...)
+	b.LocalBus.Raise(session, name, args...)
 }
 
 func (b *testBus) find(name string) (raised, bool) {
@@ -58,7 +59,7 @@ type rig struct {
 func newRig(t testing.TB, mod func(*Options)) *rig {
 	t.Helper()
 	clk := core.NewFakeClock(time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC))
-	g := &rig{t: t, clk: clk, bus: &testBus{localBus: newLocalBus()}}
+	g := &rig{t: t, clk: clk, bus: &testBus{LocalBus: abi.NewLocalBus()}}
 	g.loop = core.NewLoop(core.LoopOptions{Clock: clk, Workers: core.InlineWorkers})
 	o := Options{Loop: g.loop, Events: g.bus, Log: func(level, pkg, text string) {
 		g.logs = append(g.logs, level+" "+pkg+": "+text)

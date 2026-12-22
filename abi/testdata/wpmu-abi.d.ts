@@ -511,7 +511,7 @@ declare namespace wpmu {
      */
     display(): Record<string, unknown>;
     /**
-     * Shows a line in the world's output, on this computer only: nothing is sent to the game.
+     * Shows text in the world's output on this computer only (nothing is sent). A list of styled spans {s, fg, bg, b, i, u, ...} is also accepted; Lua may pass a world name as the second argument.
      * @param text The text.
      * Permission: none.
      */
@@ -526,20 +526,20 @@ declare namespace wpmu {
     };
     events: {
       /**
-       * Removes an event listener by handle.
+       * Stops a handler made with events.on.
        * @param handle The handle events.on returned.
        * Permission: none.
        */
       off(handle: number): void;
       /**
-       * Listens to an engine or custom event by name; returns a handle.
+       * Calls fn(...args) when the named event is raised (engine events such as gmcp.<Package> and custom ones); returns a handle for events.off.
        * @param name The event name (line, prompt, connect, disconnect, gmcp, ... or one raised with events.raise).
        * @param fn The script function to call.
-       * Permission: none.
+       * Permission: none (ui:worlds for the events that name the player's worlds).
        */
-      on(name: string, fn: (...args: any[]) => unknown): void;
+      on(name: string, fn: (...args: any[]) => unknown): number;
       /**
-       * Raises a custom event in this session with arguments.
+       * Raises a custom event for the world's scripts: every events.on handler of that name runs with the arguments.
        * @param name The event name.
        * @param args More arguments, passed on as they are.
        * Permission: none.
@@ -914,7 +914,7 @@ declare namespace wpmu {
        * Returns the current line's text (only inside a trigger handler).
        * Permission: none (only valid inside a trigger handler).
        */
-      text(): void;
+      text(): string;
     };
     log: {
       /**
@@ -1276,7 +1276,7 @@ declare namespace wpmu {
       providers(): unknown[];
     };
     /**
-     * Returns counts of this world's JS triggers, aliases and timers.
+     * Counts this world's triggers, aliases, timers, keys and scripts of the caller's language: {triggers: {total, temp, active, patterns: {total, active}}, aliases, timers, keys, scripts}.
      * This world's JS triggers, aliases and timers (the engine's stats capability).
      * Permission: none.
      */
@@ -1392,50 +1392,50 @@ declare namespace wpmu {
     };
     timer: {
       /**
-       * Runs a function once after a delay.
+       * Calls fn once after ms milliseconds; returns a handle for timer.cancel. (Lua also has wpmu.after(seconds, fn).)
        * @param ms Delay in milliseconds (Lua's wpmu.after takes seconds).
        * @param fn The script function to call.
        * JavaScript: wpmu.timer.after(ms, fn) takes milliseconds and returns a handle.
        * Lua: wpmu.after(seconds, fn) takes seconds and returns an id.
-       * Permission: none (max 256 timers, min 10 ms).
+       * Permission: none.
        */
-      after(ms: number, fn: (...args: any[]) => unknown): void;
+      after(ms: number, fn: (...args: any[]) => unknown): number;
       /**
-       * Cancels a timer by handle.
+       * Cancels a timer made with timer.after or timer.every.
        * @param handle The handle a timer call returned.
        * Lua: Spelled wpmu.cancel(id); it returns true when the timer existed.
        * Permission: none.
        */
       cancel(handle: number): void;
       /**
-       * Runs a function repeatedly.
+       * Calls fn every ms milliseconds until cancelled; returns a handle for timer.cancel. (Lua also has wpmu.timer{every = seconds, fn = ..., count = ...}.)
        * @param ms Interval in milliseconds (Lua's wpmu.timer takes seconds in its every field).
        * @param fn The script function to call.
        * JavaScript: wpmu.timer.every(ms, fn) takes milliseconds.
        * Lua: wpmu.timer{every = seconds, fn = fn, count = n?} takes a table and seconds.
-       * Permission: none (max 256 timers, min 10 ms).
+       * Permission: none.
        */
-      every(ms: number, fn: (...args: any[]) => unknown): void;
+      every(ms: number, fn: (...args: any[]) => unknown): number;
     };
     triggers: {
       /**
-       * Adds a line, prompt or alias trigger.
+       * Adds a trigger on game lines, or an alias on the player's input: spec {pattern, fn, style, kind ("line", "prompt" or "alias"), name, group, priority, shots, nocase, color, and, delta, fireLength}; returns a handle. The handler's argument is the match in the engine's own form.
        * Adds a trigger or alias; returns its handle.
        * @param spec {pattern, fn, style?, kind?, name?, group?, priority?, shots?, nocase?}; Lua's wpmu.trigger takes {match, fn, regex?, ...}.
        * JavaScript: wpmu.triggers.add({pattern, fn, style?, kind?, name?, group?, priority?, shots?, nocase?}); fn gets the match.
        * Lua: wpmu.trigger{match, fn, regex?, icase?, gag?, ...}; fn gets the match table, and the line cursor for edits.
-       * Permission: lines for triggers, input for aliases (standard packages).
+       * Permission: none (alias triggers need the input permission).
        */
       add(spec: TriggerSpec): number;
       /**
-       * Enables or disables a trigger by handle.
+       * Switches a trigger on or off.
        * @param handle The handle triggers.add returned.
        * @param on Switch on (true) or off (false).
        * Permission: none.
        */
       enable(handle: number, on: boolean): void;
       /**
-       * Removes a trigger by handle.
+       * Removes a trigger made with triggers.add.
        * @param handle The handle triggers.add returned.
        * Lua: Spelled wpmu.remove(id); it returns true when the rule existed.
        * Permission: none.
@@ -2243,11 +2243,11 @@ declare namespace wpmu {
       windows(opts: Record<string, unknown>): void;
     };
     /**
-     * Asks the client to switch to a widget set of this package by id (Options.Use); raises when the client has none.
+     * Switches on a widget or an available package for the world.
      * @param id The id of the thing the call is about (an item, a binding, a hint, a window).
-     * Permission: none.
+     * Permission: none (the player is asked for a package that is not installed).
      */
-    use(id: number | string): void;
+    use(id: string): void;
     widgets: widgets.Calls;
     world: world.Calls;
     worlds: worlds.Calls;

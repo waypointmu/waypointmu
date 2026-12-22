@@ -159,7 +159,7 @@ func TestLockContestedRequestAndForceTake(t *testing.T) {
 	if ev := changes(ra)[1]; ev.Notice != control.NoticeMoved || ev.You {
 		t.Fatalf("%+v", ev)
 	}
-	if control.Text(control.NoticeMoved, "Relay1", true) != "% Session control has moved to another client application." {
+	if control.Text(control.NoticeMoved, "Relay1", true) != "% Another client application has taken control of this session. Type /control take to take it back." {
 		t.Fatal("text")
 	}
 	// release returns control to the holder, and the new controller is not told about its own act

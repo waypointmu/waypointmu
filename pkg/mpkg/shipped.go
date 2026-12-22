@@ -117,6 +117,116 @@ func (m *Manager) InstallShipped(archive []byte, done Done) {
 	})
 }
 
+// OrderShipped puts a set of shipped archives in dependency order: a package comes after the
+// shipped packages it requires, so installing them one by one never meets a requirement that a later
+// member of the same set would have met (a package needing a newer version of another that ships
+// beside it). Otherwise the order given is kept. A cycle is not followed forever: its members keep
+// the order they came in. An archive that cannot be read keeps its place; the install reports it.
+func OrderShipped(archives [][]byte) [][]byte {
+	type node struct {
+		id   string
+		deps []string
+	}
+	nodes := make([]node, len(archives))
+	byID := map[string]int{}
+	for i, b := range archives {
+		p, err := gmcpkg.Open(b)
+		if err != nil {
+			continue
+		}
+		n := node{id: p.Manifest.ID}
+		for _, r := range p.Manifest.Requires {
+			n.deps = append(n.deps, r.ID)
+		}
+		for _, e := range p.Manifest.Entries {
+			for _, r := range e.Libraries {
+				n.deps = append(n.deps, r.ID)
+			}
+		}
+		nodes[i] = n
+		if _, dup := byID[n.id]; !dup {
+			byID[n.id] = i
+		}
+	}
+	out := make([][]byte, 0, len(archives))
+	state := make([]int, len(archives)) // 0 new, 1 on the stack, 2 placed
+	var visit func(i int)
+	visit = func(i int) {
+		if state[i] != 0 {
+			return
+		}
+		state[i] = 1
+		for _, d := range nodes[i].deps {
+			if j, ok := byID[d]; ok && j != i {
+				visit(j)
+			}
+		}
+		state[i] = 2
+		out = append(out, archives[i])
+	}
+	for i := range archives {
+		visit(i)
+	}
+	return out
+}
+
+// InstallShippedSet installs the packages that came with the client in dependency order, one after the
+// other (each waits for the one before it), so a package whose dependency ships in the same set, newer
+// than the installed copy, finds it in place. A package that still fails after the rest are in is tried
+// once more, and only then reported: each is called for every message and every final failure, with the
+// package's id (what could be read of it), and done once, last, with the failures. Call it on the loop.
+func (m *Manager) InstallShippedSet(archives [][]byte, each func(id, msg string, err error), done func(failed []string)) {
+	set := OrderShipped(archives)
+	idOf := func(b []byte) string {
+		if p, err := gmcpkg.Open(b); err == nil {
+			return p.Manifest.ID
+		}
+		return ""
+	}
+	var pass func(list [][]byte, retry bool)
+	pass = func(list [][]byte, retry bool) {
+		var failed [][]byte
+		var errs []error
+		var next func(i int)
+		next = func(i int) {
+			if i == len(list) {
+				switch {
+				case len(failed) == 0:
+					if done != nil {
+						done(nil)
+					}
+				case !retry && len(failed) < len(set):
+					// something got installed meanwhile: what failed may succeed now
+					pass(failed, true)
+				default:
+					var ids []string
+					for k, b := range failed {
+						id := idOf(b)
+						ids = append(ids, id)
+						if each != nil {
+							each(id, "", errs[k])
+						}
+					}
+					if done != nil {
+						done(ids)
+					}
+				}
+				return
+			}
+			m.InstallShipped(list[i], func(msg string, err error) {
+				if err != nil {
+					failed, errs = append(failed, list[i]), append(errs, err)
+				} else if msg != "" && each != nil {
+					each(idOf(list[i]), msg, nil)
+				}
+				next(i + 1)
+			})
+		}
+		next(0)
+	}
+	pass(set, false)
+}
+
 // RestoreShipped installs a package that comes with the client from the copy the program carries, with
 // no network and no question: for one that is missing (InstallShipped does the same at every start; this
 // is the Package Manager's button for when that did not run, in safe mode say). Call it on the loop.

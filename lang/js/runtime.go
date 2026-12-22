@@ -7,14 +7,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/waypointmu/waypointmu/gfx"
-	"github.com/waypointmu/waypointmu/keys"
 	"io/fs"
 	"path"
 	"regexp"
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/waypointmu/waypointmu/gfx"
+	"github.com/waypointmu/waypointmu/keys"
 
 	"github.com/waypointmu/waypointmu/abi"
 	"github.com/waypointmu/waypointmu/core"
@@ -41,12 +42,8 @@ var (
 	ErrClosed      = errors.New("js: realm closed")
 )
 
-// EventBus carries engine and custom events (event.Bus once the event package has one). Calls
-// happen on the loop.
-type EventBus interface {
-	Subscribe(session, name string, fn func(args ...any)) (cancel func())
-	Raise(session, name string, args ...any)
-}
+// EventBus carries engine and custom events (abi/scripts.go).
+type EventBus = abi.EventBus
 
 // Storage is a package's private storage: its vfs folder, key/value store and SQLite database.
 // Any field may be nil (that part is unavailable).
@@ -224,7 +221,7 @@ func New(o Options) (*Runtimes, error) {
 		rs.eng = *o.Engine
 	}
 	if rs.bus == nil {
-		rs.bus = newLocalBus()
+		rs.bus = abi.NewLocalBus()
 	}
 	rs.installCodeStore()
 	if o.Triggers != nil {
@@ -1094,37 +1091,4 @@ func (r *Realm) wm() *wm.WM {
 		return nil
 	}
 	return r.rt.rs.o.WM(r.rt.world)
-}
-
-// localBus is the EventBus used when the engine provides none.
-type localBus struct {
-	subs map[string]map[int]func(args ...any)
-	n    int
-}
-
-func newLocalBus() *localBus { return &localBus{subs: map[string]map[int]func(args ...any){}} }
-
-func (b *localBus) Subscribe(session, name string, fn func(args ...any)) func() {
-	k := session + "\x00" + name
-	if b.subs[k] == nil {
-		b.subs[k] = map[int]func(args ...any){}
-	}
-	b.n++
-	id := b.n
-	b.subs[k][id] = fn
-	return func() { delete(b.subs[k], id) }
-}
-
-func (b *localBus) Raise(session, name string, args ...any) {
-	m := b.subs[session+"\x00"+name]
-	ids := make([]int, 0, len(m))
-	for id := range m {
-		ids = append(ids, id)
-	}
-	sort.Ints(ids)
-	for _, id := range ids {
-		if fn := m[id]; fn != nil {
-			fn(args...)
-		}
-	}
 }

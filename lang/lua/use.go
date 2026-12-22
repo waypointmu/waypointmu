@@ -3,10 +3,7 @@
 package lua
 
 import (
-	"strings"
 	"sync"
-
-	glua "github.com/waypointmu/gopher-lua"
 )
 
 // UseFunc switches a widget or an available package on for a world. player says the calling code
@@ -22,29 +19,6 @@ func (r *Runtime) SetUse(fn UseFunc) {
 		return
 	}
 	useFns.Store(r, fn)
-}
-
-func (r *Runtime) luaUse(L *glua.LState, so *scriptEnv) int {
-	id := L.CheckString(1)
-	if !r.cur.live {
-		L.Push(glua.LFalse)
-		return 1
-	}
-	v, ok := useFns.Load(r)
-	if !ok {
-		L.Push(glua.LNil)
-		L.Push(glua.LString("this client has no widgets to switch on"))
-		return 2
-	}
-	player := !r.isConfined() && r.std[so.name] == nil &&
-		!strings.HasPrefix(so.name, "pkg:") && !strings.HasPrefix(so.name, "ext:")
-	if err := v.(UseFunc)(r.cur.world, so.name, player, id); err != nil {
-		L.Push(glua.LNil)
-		L.Push(glua.LString(err.Error()))
-		return 2
-	}
-	L.Push(glua.LTrue)
-	return 1
 }
 
 // UnloadFile removes a script loaded with LoadFile: what it made goes, and Reload no longer

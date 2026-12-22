@@ -93,7 +93,10 @@ func (r *Runtime) runLineHandler(ru *rule, world string, prompt, live bool, st *
 		st.tbl.RawSetString("text", glua.LString(st.text))
 		st.dirty = false
 	}
+	prevLine := r.line
+	r.line = st
 	ret, err := r.call(r.opts.Limits.Handler, ru.owner, world, live, ru.fn, 1, st.tbl)
+	r.line = prevLine
 	if err != nil {
 		return
 	}

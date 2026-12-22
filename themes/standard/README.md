@@ -16,6 +16,7 @@ theme that leaves it out looks as the client always has.
 | `editText` | text on `edit` | black or white, whichever reads | `--ui-edit-text` |
 | `tertiary`, `quaternary` | a world view's third and fourth colour roles | from `ansi` | `--ui-tertiary`, `--ui-quaternary` |
 | `headerAccent` | highlights in the window header | `accent` | `--ui-header-accent` |
+| `rowSurface` | the surface behind a row of buttons (the bar above the input line) | `panelAlt` lifted toward `text` | `--ui-row-surface` |
 
 ## `shape`
 
@@ -24,6 +25,7 @@ theme that leaves it out looks as the client always has.
 | `radius` | corner radius in px (0-32); smaller and larger corners scale with it; 8 is standard | `--ui-radius` |
 | `borderWidth` | widget frame and card border in px (0-6) | `--ui-border-width` |
 | `spacing` | scale of widget padding and gaps (0.5-2) | `--ui-space` |
+| `buttonRow` | the look of a row of buttons a package asks no variant for: `blocks` or `pills` | `data-row-variant` on the root |
 | `font`, `mono` | CSS font family lists for the UI and for monospaced UI text (the game text's font is the player's setting) | `--ui-font`, `--mono` |
 
 ## `widgets`, by role

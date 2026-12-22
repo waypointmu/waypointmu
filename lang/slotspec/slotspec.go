@@ -30,7 +30,7 @@ func ValidID(s string) bool { return sectionIDRe.MatchString(s) }
 
 // Limits of a slot entry.
 const (
-	MaxBarItems     = 32
+	MaxBarItems     = 64
 	MaxSlotEntries  = 4 // per package per slot
 	MaxBarLabel     = 24
 	MaxSlotLayout   = 8 << 10
@@ -54,6 +54,18 @@ type Item struct {
 	Icon     string `json:"icon,omitempty"`
 	Primary  bool   `json:"primary,omitempty"`
 	Disabled bool   `json:"disabled,omitempty"`
+	// Kind is "" or "button", "divider" (a hairline between groups) or "spacer" (a flexible gap).
+	Kind string `json:"kind,omitempty"`
+	// Group names the group an item belongs to. Role is its weight: primary (filled), secondary (raised, the
+	// default look), ghost (outline only) or danger. Hue is the colour family from the theme: accent, tertiary,
+	// quaternary, ok, warn or danger.
+	Group string `json:"group,omitempty"`
+	Role  string `json:"role,omitempty"`
+	Hue   string `json:"hue,omitempty"`
+	// Active marks the current state; Menu: only in the overflow menu; Fold: moves there when the row is narrow.
+	Active bool `json:"active,omitempty"`
+	Menu   bool `json:"menu,omitempty"`
+	Fold   bool `json:"fold,omitempty"`
 }
 
 // Node is one element of a checked layout: T is the element name, A its allowed attributes,
@@ -68,15 +80,47 @@ type Node struct {
 // Entry is one package's entry in a slot of a world, as a front end draws it. Items for the
 // button form, Layout and Bindings for the layout form.
 type Entry struct {
-	Package  string         `json:"package"`
-	World    string         `json:"world"`
-	Slot     string         `json:"slot"`
-	ID       string         `json:"id"`
-	Title    string         `json:"title,omitempty"`
-	Order    float64        `json:"order"`
-	Items    []Item         `json:"items,omitempty"`
+	Package string  `json:"package"`
+	World   string  `json:"world"`
+	Slot    string  `json:"slot"`
+	ID      string  `json:"id"`
+	Title   string  `json:"title,omitempty"`
+	Order   float64 `json:"order"`
+	Items   []Item  `json:"items,omitempty"`
+	// Variant is the look of a button row: "blocks" (equal-width rounded buttons) or "pills". Caption is a quiet
+	// line of text under the row. Fill makes the row span the whole width; Wrap lets it take a second line
+	// instead of scrolling.
+	Variant  string         `json:"variant,omitempty"`
+	Caption  string         `json:"caption,omitempty"`
+	Fill     bool           `json:"fill,omitempty"`
+	Wrap     bool           `json:"wrap,omitempty"`
 	Layout   *Node          `json:"layout,omitempty"`
 	Bindings map[string]any `json:"bindings,omitempty"`
+}
+
+var errBarItem = errors.New("slot.set: a button is {id, label, run: function, hint?, icon?, primary?, disabled?, group?, role?, hue?, active?, menu?, fold?} or {id, kind: \"divider\"|\"spacer\"}")
+
+// checkItemLook checks the look fields of an item: kind, group, role and tone.
+func checkItemLook(kind, group, role, hue string) error {
+	switch kind {
+	case "", "button", "divider", "spacer":
+	default:
+		return fmt.Errorf("slot.set: item kind %q: button, divider or spacer", kind)
+	}
+	if group != "" && !sectionIDRe.MatchString(group) {
+		return fmt.Errorf("slot.set: item group %q: letters, digits . _ -, up to 64", group)
+	}
+	switch role {
+	case "", "primary", "secondary", "ghost", "danger":
+	default:
+		return fmt.Errorf("slot.set: item role %q: primary, secondary, ghost or danger", role)
+	}
+	switch hue {
+	case "", "accent", "tertiary", "quaternary", "ok", "warn", "danger":
+	default:
+		return fmt.Errorf("slot.set: item hue %q: accent, tertiary, quaternary, ok, warn or danger", hue)
+	}
+	return nil
 }
 
 // cleanBarText drops control characters and trims; "" when nothing is left.
@@ -283,6 +327,10 @@ type Parsed struct {
 func Parse(pkg, world, slot, id string, raw json.RawMessage, prev *Parsed) (*Parsed, error) {
 	var in struct {
 		Title    string            `json:"title"`
+		Variant  string            `json:"variant"`
+		Caption  string            `json:"caption"`
+		Fill     bool              `json:"fill"`
+		Wrap     bool              `json:"wrap"`
 		Order    *float64          `json:"order"`
 		Items    []json.RawMessage `json:"items"`
 		Layout   *string           `json:"layout"`
@@ -354,16 +402,34 @@ func Parse(pkg, world, slot, id string, raw json.RawMessage, prev *Parsed) (*Par
 			Icon     string          `json:"icon"`
 			Primary  bool            `json:"primary"`
 			Disabled bool            `json:"disabled"`
+			Kind     string          `json:"kind"`
+			Group    string          `json:"group"`
+			Role     string          `json:"role"`
+			Hue      string          `json:"hue"`
+			Active   bool            `json:"active"`
+			Menu     bool            `json:"menu"`
+			Fold     bool            `json:"fold"`
 			Run      json.RawMessage `json:"run"`
 		}
 		var cb struct {
 			CB int `json:"$cb"`
 		}
-		if json.Unmarshal(rb, &it) != nil || json.Unmarshal(it.Run, &cb) != nil || cb.CB == 0 {
-			return nil, errors.New("slot.set: a button is {id, label, run: function, hint?, icon?, primary?, disabled?}")
+		if json.Unmarshal(rb, &it) != nil {
+			return nil, errBarItem
+		}
+		if err := checkItemLook(it.Kind, it.Group, it.Role, it.Hue); err != nil {
+			return nil, err
 		}
 		if !sectionIDRe.MatchString(it.ID) || seen[it.ID] {
 			return nil, fmt.Errorf("slot.set: button id %q: letters, digits . _ -, up to 64, and distinct", it.ID)
+		}
+		if it.Kind == "divider" || it.Kind == "spacer" {
+			seen[it.ID] = true
+			items = append(items, Item{ID: it.ID, Kind: it.Kind, Group: it.Group, Fold: it.Fold, Menu: it.Menu})
+			continue
+		}
+		if json.Unmarshal(it.Run, &cb) != nil || cb.CB == 0 {
+			return nil, errBarItem
 		}
 		label, hint, icon := cleanBarText(it.Label), cleanBarText(it.Hint), cleanBarText(it.Icon)
 		if label == "" || utf8.RuneCountInString(label) > MaxBarLabel {
@@ -374,8 +440,19 @@ func Parse(pkg, world, slot, id string, raw json.RawMessage, prev *Parsed) (*Par
 		}
 		seen[it.ID] = true
 		e.Cbs[it.ID] = cb.CB
-		items = append(items, Item{ID: it.ID, Label: label, Hint: hint, Icon: icon, Primary: it.Primary, Disabled: it.Disabled})
+		items = append(items, Item{ID: it.ID, Label: label, Hint: hint, Icon: icon, Primary: it.Primary, Disabled: it.Disabled,
+			Group: it.Group, Role: it.Role, Hue: it.Hue, Active: it.Active, Menu: it.Menu, Fold: it.Fold})
 	}
+	switch in.Variant {
+	case "", "blocks", "pills":
+	default:
+		return nil, fmt.Errorf("slot.set: variant %q: blocks or pills", in.Variant)
+	}
+	caption := cleanBarText(in.Caption)
+	if utf8.RuneCountInString(caption) > maxSlotText {
+		return nil, fmt.Errorf("slot.set: a caption of up to %d characters", maxSlotText)
+	}
+	e.View.Variant, e.View.Caption, e.View.Fill, e.View.Wrap = in.Variant, caption, in.Fill, in.Wrap
 	e.View.Items = items
 	return e, nil
 }

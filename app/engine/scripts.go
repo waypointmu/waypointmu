@@ -278,6 +278,7 @@ func (e *Engine) luaWorlds() *lua.Worlds {
 			Display:     func(string) display.Caps { return e.caps },
 			Widgets:     jsWidgets{e}, // wpmu.widgets (userwidgets.go)
 			State:       e.State(),    // wpmu.state (remotestate.go)
+			Events:      sc.bus,       // wpmu.events (eventbus.go)
 		})
 		sc.lua.SetContexts(e.ctx.cs, e.confinedAt) // each world's state in its context (contexts.go)
 		_ = sc.reg.RegisterMatcher(lua.Matcher{Worlds: sc.lua})

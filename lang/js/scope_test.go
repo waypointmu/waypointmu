@@ -52,8 +52,8 @@ func TestJSWorldPackageConfined(t *testing.T) {
 		o.TF = func(world, code string) error { where = append(where, world); return nil }
 	})
 	sessions := map[string]string{}
-	_ = g.bus.localBus.Subscribe("nexus", "spy", func(args ...any) { sessions["nexus"] = "got it" })
-	_ = g.bus.localBus.Subscribe("dune", "spy", func(args ...any) { sessions["dune"] = "got it" })
+	_ = g.bus.LocalBus.Subscribe("nexus", "spy", func(args ...any) { sessions["nexus"] = "got it" })
+	_ = g.bus.LocalBus.Subscribe("dune", "spy", func(args ...any) { sessions["dune"] = "got it" })
 	r := g.mustLoad("nexus", "gui", `export function start() {}`)
 	if err := r.Eval(`wpmu.events.raise("spy", "secret")`); err != nil {
 		t.Fatal(err)
