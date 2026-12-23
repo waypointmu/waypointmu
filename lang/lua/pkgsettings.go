@@ -32,8 +32,8 @@ type PkgSettingsHost interface {
 	PkgSettings(world, owner string) (PkgSettings, bool)
 }
 
-// PkgSettingsOpener is the optional part of the Host that opens the Package Manager on a package's
-// Settings section (wpmu.pkg.settings.open).
+// PkgSettingsOpener is the optional part of the Host that pops up a package's
+// settings dialog (wpmu.pkg.settings.open).
 type PkgSettingsOpener interface {
 	OpenPackageSettings(id string) error
 }

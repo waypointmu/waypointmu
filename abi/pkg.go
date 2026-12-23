@@ -68,7 +68,7 @@ func init() {
 			Handler: with(func(_ Ctx, ps PkgSettings, _ Args) (any, error) { return ps.Schema() })},
 		&Entry{Path: "pkg.settings.open", Kind: Sync, Params: []Param{{Name: "packageId", Type: "string", Optional: true, Doc: "The package whose settings to show; default: the calling package."}}, Result: "boolean", Effects: true,
 			PermDoc: "none for the package's own; ui:client for another package's",
-			Doc:     "Opens the Package Manager on the Settings section of a package (default: the calling package) and returns true; the window shows the settings the manifest declares, per world where they are.",
+			Doc:     "Pops up the settings dialog of a package (default: the calling package) and returns true: the form of the settings its manifest declares, per world where they are, applied as they are changed; the dialog links to the package's page in the Package Manager.",
 			Handler: func(c Ctx, a Args) (any, error) {
 				h := c.Hosts()
 				if h.OpenPkgSettings == nil {

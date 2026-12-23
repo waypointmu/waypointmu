@@ -1038,7 +1038,7 @@ declare namespace wpmu {
          */
         on(fn: (key: string, value: SettingValue) => void): number;
         /**
-         * Opens the Package Manager on the Settings section of a package (default: the calling package) and returns true; the window shows the settings the manifest declares, per world where they are.
+         * Pops up the settings dialog of a package (default: the calling package) and returns true: the form of the settings its manifest declares, per world where they are, applied as they are changed; the dialog links to the package's page in the Package Manager.
          * @param packageId The package whose settings to show; default: the calling package.
          * Permission: none for the package's own; ui:client for another package's.
          */

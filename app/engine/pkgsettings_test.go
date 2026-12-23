@@ -65,8 +65,7 @@ func TestPackageSettings(t *testing.T) {
 	}
 }
 
-// wpmu.pkg.settings.open reaches the window as a "dialog" event for the Package Manager, naming the
-// package and the Settings section.
+// wpmu.pkg.settings.open reaches the window as a "dialog" event for the package's settings dialog.
 func TestOpenPackageSettingsEvent(t *testing.T) {
 	e, r := newEngine(t)
 	if err := e.OpenPackageSettings(""); err == nil {
@@ -78,7 +77,7 @@ func TestOpenPackageSettingsEvent(t *testing.T) {
 	eventually(t, r, "the dialog event", func() bool {
 		for _, d := range r.named("dialog") {
 			m, _ := d.(map[string]any)
-			if m["name"] == "packages" && m["args"] == "quickbar" && m["section"] == "settings" {
+			if m["name"] == "package-settings" && m["args"] == "quickbar" {
 				return true
 			}
 		}

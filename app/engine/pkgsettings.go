@@ -143,13 +143,13 @@ func (e *Engine) setsSecretSetting(world, text string) bool {
 	return false
 }
 
-// OpenPackageSettings asks the window to open the Package Manager on package id's Settings section
-// (wpmu.pkg.settings.open; the dialog event of name "packages" with the package and section).
+// OpenPackageSettings asks the window to pop up package id's settings dialog
+// (wpmu.pkg.settings.open; the dialog event of name "package-settings" with the package).
 func (e *Engine) OpenPackageSettings(id string) error {
 	if strings.TrimSpace(id) == "" {
 		return errors.New("a package id expected")
 	}
-	e.emitOnce("", "dialog", map[string]any{"name": "packages", "args": id, "section": "settings"})
+	e.emitOnce("", "dialog", map[string]any{"name": "package-settings", "args": id})
 	return nil
 }
 

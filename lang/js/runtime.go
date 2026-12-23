@@ -173,7 +173,7 @@ type Options struct {
 	// client's package manager (pkg/mpkg Manager.PackageSettings with "pkg:"+p.ID, or p.ID).
 	// Nil: wpmu.pkg.settings throws "not available".
 	PkgSettings func(world string, p perm.Principal) (PkgSettings, bool)
-	// OpenPackageSettings opens the Package Manager on package id's Settings section (wpmu.pkg.settings.open); nil: none.
+	// OpenPackageSettings pops up package id's settings dialog (wpmu.pkg.settings.open); nil: none.
 	OpenPackageSettings func(id string) error
 }
 

@@ -73,7 +73,7 @@ type Hosts struct {
 	Triggers TriggerHost
 	// PkgSettings are the calling package's own settings (an error says why not: no package, no library); nil: not available.
 	PkgSettings func() (PkgSettings, error)
-	// PkgID is the caller's own package id ("" for a script that is no package); OpenPkgSettings asks the window to open the Package Manager on package id's Settings section. nil: not available.
+	// PkgID is the caller's own package id ("" for a script that is no package); OpenPkgSettings asks the window to pop up package id's settings dialog. nil: not available.
 	PkgID           func() string
 	OpenPkgSettings func(id string) error
 	// HTTP runs a request for the caller (the engine checks the owner's net permission in its gate); Fetch is the client's cached fetch (nil: plain GET through HTTP).

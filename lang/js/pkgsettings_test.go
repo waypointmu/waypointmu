@@ -89,7 +89,7 @@ func TestJSPkgSettingsUnavailable(t *testing.T) {
 	}
 }
 
-// TestJSPkgSettingsOpen: wpmu.pkg.settings.open() asks the client to open the Package Manager on the
+// TestJSPkgSettingsOpen: wpmu.pkg.settings.open() asks the client to pop up the settings dialog of the
 // caller's own package, or on the one named; a script that is no package is told so.
 func TestJSPkgSettingsOpen(t *testing.T) {
 	var opened []string
