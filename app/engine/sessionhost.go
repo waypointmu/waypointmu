@@ -21,7 +21,7 @@ var errNoWorldSession = errors.New("no session for this world")
 // sessCharset is the session's charset: the connection's while connected, else the one a script
 // chose, else the world's setting.
 func (e *Engine) sessCharset(world string) string {
-	s := e.sessions[world]
+	s := e.sessionOf(world)
 	if s == nil {
 		return "UTF-8"
 	}
@@ -44,7 +44,7 @@ func (e *Engine) sessSetCharset(world, name string) error {
 		}
 		canon = cs.Name()
 	}
-	s := e.sessions[world]
+	s := e.sessionOf(world)
 	if s == nil {
 		return errNoWorldSession
 	}
@@ -64,7 +64,7 @@ func (e *Engine) sessSetCharset(world, name string) error {
 // sessFeed parses data as if the game had sent it, through the session's own event path. Only
 // while the world is not connected.
 func (e *Engine) sessFeed(world string, data []byte) error {
-	s := e.sessions[world]
+	s := e.sessionOf(world)
 	if s == nil {
 		return errNoWorldSession
 	}
@@ -80,21 +80,21 @@ func (e *Engine) sessFeed(world string, data []byte) error {
 
 // sessDisconnect closes the world's connection as /dc does; nothing when it is not connected.
 func (e *Engine) sessDisconnect(world string) error {
-	if s := e.sessions[world]; s == nil || !s.open() {
+	if s := e.sessionOf(world); s == nil || !s.open() {
 		return nil
 	}
 	return e.host.Disconnect(world)
 }
 
 func (e *Engine) sessCharacter(world string) string {
-	if s := e.sessions[world]; s != nil {
+	if s := e.sessionOf(world); s != nil {
 		return s.world.Character
 	}
 	return ""
 }
 
 func (e *Engine) sessLatency(world string) time.Duration {
-	if s := e.sessions[world]; s != nil && s.conn != nil {
+	if s := e.sessionOf(world); s != nil && s.conn != nil {
 		return s.conn.Latency()
 	}
 	return 0

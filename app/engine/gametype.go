@@ -110,7 +110,7 @@ func (e *Engine) gameTypeProbe(s *session, gen int) {
 // be its relay key, its tab or the world the interpreter acts for; a type not yet known is an empty
 // result, with true.
 func (e *Engine) GameType(id string) (wsess.GameType, bool) {
-	if s := e.sessions[id]; s != nil {
+	if s := e.sessionOf(id); s != nil {
 		if s.gt == nil {
 			return wsess.GameType{}, false
 		}
@@ -118,6 +118,9 @@ func (e *Engine) GameType(id string) (wsess.GameType, bool) {
 	}
 	if aw := e.attached(id); aw != nil {
 		return e.attachedGameType(aw), true
+	}
+	if v, ok := e.world(id); ok && v.att != nil {
+		return e.attachedGameType(v.att), true
 	}
 	return wsess.GameType{}, false
 }

@@ -23,6 +23,15 @@ type WorldRef struct {
 	// GameType is the game type of the world's open session ("pennmush", "circlemud", ...; "" when it is
 	// not open or nothing is known yet). Detection can change it while the world is connected.
 	GameType string `json:"gameType,omitempty"`
+	// Label is what a person calls the world: its name, or "Relay/Name" for a world a relay holds
+	// (Relay is that relay's name). Transport is the session id or tab the world is reached through
+	// (it changes with every reopen of a relay world: delivery only, never a name or a key). Kind is
+	// "direct" or "attached" (held by a relay). ID is the world's canonical id, the same however it
+	// is reached.
+	Label     string `json:"label,omitempty"`
+	Relay     string `json:"relay,omitempty"`
+	Transport string `json:"transport,omitempty"`
+	Kind      string `json:"kind,omitempty"`
 }
 
 // GameID is the identity of the game at host and port: "host:port", host in lower case without a
@@ -60,7 +69,7 @@ func worldsHost(c Ctx) (func() []WorldRef, error) {
 
 func init() {
 	Register(
-		&Entry{Path: "worlds.list", ClientOnly: true, Kind: Sync, Result: "array", PermDoc: "ui:worlds (official client-level extensions only)", Doc: "Returns the player's worlds [{name, id, group, connected, host, port, game, gameType}] (game is \"host:port\" in lower case: the identity of the game, the same for every world the player named for it; gameType is the open session's game type, \"\" until known; a world a relay holds is listed under its tab name with its canonical key \"host:port @relay\" as id and \"@relay\" as group). Client-level extensions only.",
+		&Entry{Path: "worlds.list", ClientOnly: true, Kind: Sync, Result: "array", PermDoc: "ui:worlds (official client-level extensions only)", Doc: "Returns the player's worlds [{name, id, label, relay, transport, kind, group, connected, host, port, game, gameType}]: id is the world's canonical id (the same however it is reached), name is the world's own name, label is \"Relay/Name\" for a world a relay holds (else the name), transport is the session id or relay tab it is reached through (changes when a relay world reopens: never a key), kind is \"direct\" or \"attached\"; game is \"host:port\" in lower case: the identity of the game, the same for every world the player named for it; gameType is the open session's game type, \"\" until known; group is \"@relay\" for a world a relay holds. A saved world a relay holds is one entry; quick connects are listed. Client-level extensions only.",
 			Handler: func(c Ctx, _ Args) (any, error) {
 				h, err := worldsHost(c)
 				if err != nil {
@@ -75,7 +84,7 @@ func init() {
 				}
 				return ws, nil
 			}},
-		&Entry{Path: "worlds.get", ClientOnly: true, Kind: Sync, Params: []Param{{Name: "name", Type: "string"}}, Result: "object", PermDoc: "ui:worlds (official client-level extensions only)", Doc: "Returns one world {name, id, group, connected, host, port, game, gameType} by name (any case), or null.",
+		&Entry{Path: "worlds.get", ClientOnly: true, Kind: Sync, Params: []Param{{Name: "name", Type: "string"}}, Result: "object", PermDoc: "ui:worlds (official client-level extensions only)", Doc: "Returns one world (the fields of worlds.list) by name, id, label or transport (any case), or null.",
 			Handler: func(c Ctx, a Args) (any, error) {
 				h, err := worldsHost(c)
 				if err != nil {
@@ -83,6 +92,12 @@ func init() {
 				}
 				for _, w := range h() {
 					if strings.EqualFold(w.Name, a.Str(0)) {
+						return w.WithGame(), nil
+					}
+				}
+				for _, w := range h() { // the other names a world goes by
+					n := a.Str(0)
+					if n != "" && (strings.EqualFold(w.ID, n) || strings.EqualFold(w.Label, n) || strings.EqualFold(w.Transport, n)) {
 						return w.WithGame(), nil
 					}
 				}

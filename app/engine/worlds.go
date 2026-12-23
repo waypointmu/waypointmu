@@ -8,11 +8,8 @@ package engine
 
 import (
 	"errors"
-	"sort"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/lang/js"
-	"github.com/waypointmu/waypointmu/pkg/mpkg"
 )
 
 var errNoWorldRecords = errors.New("the saved worlds are not available")
@@ -36,42 +33,62 @@ func (e *Engine) SetWorldRecords(r WorldRecords) { _ = e.Do(func() { e.worldRecs
 type jsWorlds struct{ e *Engine }
 
 func (j jsWorlds) Worlds() []js.WorldRef {
-	var out []js.WorldRef
-	if j.e.worldRecs != nil {
-		out = j.e.worldRecs.WorldRefs()
+	e := j.e
+	views := e.worlds()
+	var recs []js.WorldRef
+	if e.worldRecs != nil {
+		recs = e.worldRecs.WorldRefs()
 	}
-	for i := range out {
-		if s := j.e.sessions[out[i].Name]; s != nil && s.state == gtfparser.SockConnected {
-			out[i].Connected = true
+	held := map[string]bool{} // saved worlds a relay holds: the attached entry is theirs
+	direct := map[string]WorldView{}
+	for _, v := range views {
+		if v.att != nil {
+			held[v.WorldID] = true
+		} else if _, ok := direct[v.WorldID]; !ok {
+			direct[v.WorldID] = v
 		}
-		if gt, ok := j.e.GameType(out[i].Name); ok {
-			out[i].GameType = gt.Type
-		}
 	}
-	return append(out, j.e.attachedWorldRefs()...)
-}
-
-// attachedWorldRefs lists the worlds a relay holds that this client shows, as wpmu.worlds knows them:
-// Name is the tab ("@<relay>/<session>", new with every reconnect), ID the canonical key
-// ("host:port @relay", mpkg.RelayWorld), Group "@<relay>", Host and Port from the key. An extension
-// that keeps something per world keeps it under ID, so it survives a reconnect.
-func (e *Engine) attachedWorldRefs() []js.WorldRef {
-	keys := make([]string, 0, len(e.att.worlds))
-	for k := range e.att.worlds {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
 	var out []js.WorldRef
-	for _, k := range keys {
-		aw := e.att.worlds[k]
-		host, port, relay, ok := mpkg.ParseRelayWorld(aw.key)
-		if !ok || aw.window == "" {
+	for _, r := range recs {
+		v, open := direct[r.ID]
+		if !open && held[r.ID] {
 			continue
 		}
-		out = append(out, js.WorldRef{Name: aw.window, ID: aw.key, Group: "@" + relay, Connected: aw.open, Host: host, Port: port,
-			GameType: e.attGame(aw).Type})
+		r.Label, r.Kind = r.Name, "direct"
+		if open {
+			r.Connected, r.Transport = v.Connected, v.Transport
+			r.GameType = v.GameType
+		}
+		out = append(out, r)
+	}
+	for _, v := range views { // quick connects and the worlds a relay holds
+		if v.direct != nil && direct[v.WorldID].direct == v.direct && hasRec(recs, v.WorldID) {
+			continue // its saved row above
+		}
+		out = append(out, v.ref())
 	}
 	return out
+}
+
+func hasRec(recs []js.WorldRef, id string) bool {
+	for _, r := range recs {
+		if r.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
+// ref is the view as wpmu.worlds lists it: ID the canonical id, Name the world's own name, Label
+// "Relay/Name", Transport the session id or tab (kept so a consumer that compared the old name,
+// the tab, finds it), Group "@relay".
+func (v WorldView) ref() js.WorldRef {
+	r := js.WorldRef{Name: v.Name, ID: v.WorldID, Label: v.Label, Relay: v.Relay, Transport: v.Transport, Kind: v.Kind,
+		Connected: v.Connected, Host: v.Host, Port: v.Port, Game: v.Game, GameType: v.GameType}
+	if v.Relay != "" {
+		r.Group = "@" + v.Relay
+	}
+	return r
 }
 
 func (j jsWorlds) WorldField(world, key string) (any, error) {

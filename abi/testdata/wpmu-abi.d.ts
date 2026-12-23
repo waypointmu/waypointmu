@@ -369,7 +369,7 @@ declare namespace wpmu {
         unregister(id: string): void;
       };
       /**
-       * Returns one world {name, id, group, connected, host, port, game, gameType} by name (any case), or null.
+       * Returns one world (the fields of worlds.list) by name, id, label or transport (any case), or null.
        * @param name The name: of an element, event, setting, theme or world, as the entry says.
        * Permission: ui:worlds (official client-level extensions only).
        */
@@ -382,7 +382,7 @@ declare namespace wpmu {
        */
       getField(world: string, id: string): string | boolean | null;
       /**
-       * Returns the player's worlds [{name, id, group, connected, host, port, game, gameType}] (game is "host:port" in lower case: the identity of the game, the same for every world the player named for it; gameType is the open session's game type, "" until known; a world a relay holds is listed under its tab name with its canonical key "host:port @relay" as id and "@relay" as group). Client-level extensions only.
+       * Returns the player's worlds [{name, id, label, relay, transport, kind, group, connected, host, port, game, gameType}]: id is the world's canonical id (the same however it is reached), name is the world's own name, label is "Relay/Name" for a world a relay holds (else the name), transport is the session id or relay tab it is reached through (changes when a relay world reopens: never a key), kind is "direct" or "attached"; game is "host:port" in lower case: the identity of the game, the same for every world the player named for it; gameType is the open session's game type, "" until known; group is "@relay" for a world a relay holds. A saved world a relay holds is one entry; quick connects are listed. Client-level extensions only.
        * Permission: ui:worlds (official client-level extensions only).
        */
       list(): World[];
