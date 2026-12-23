@@ -78,3 +78,19 @@ func TestEntryLook(t *testing.T) {
 		}
 	}
 }
+
+func TestEntryDensityAndHeight(t *testing.T) {
+	p, err := Parse("pkg", "w", InputAbove, "bar", json.RawMessage(`{"density":"compact","items":[]}`), nil)
+	if err != nil || p.View.Density != "compact" || p.View.Height != 0 {
+		t.Fatalf("%v %+v", err, p)
+	}
+	p, err = Parse("pkg", "w", InputAbove, "bar", json.RawMessage(`{"density":"touch","height":28,"items":[]}`), nil)
+	if err != nil || p.View.Height != 28 {
+		t.Fatalf("%v %+v", err, p)
+	}
+	for _, bad := range []string{`{"density":"huge","items":[]}`, `{"height":21,"items":[]}`, `{"height":61,"items":[]}`, `{"height":30.5,"items":[]}`, `{"height":"30","items":[]}`} {
+		if _, err := Parse("pkg", "w", InputAbove, "bar", json.RawMessage(bad), nil); err == nil {
+			t.Errorf("%s accepted", bad)
+		}
+	}
+}

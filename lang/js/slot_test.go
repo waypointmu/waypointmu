@@ -278,7 +278,7 @@ func TestSlotsNotOnOtherFronts(t *testing.T) {
 
 func TestSlotItemLook(t *testing.T) {
 	c, r, _ := barRig(t, "gui", perm.UIBar)
-	got := c.run(r, `wpmu.ui.bar.set("qb", {title: "Quick actions", variant: "pills", caption: "Cobranet", fill: true, items: [
+	got := c.run(r, `wpmu.ui.bar.set("qb", {title: "Quick actions", variant: "pills", caption: "Cobranet", fill: true, density: "compact", height: 28, items: [
   {id: "look", label: "Look", icon: "eye", group: "commands", role: "secondary", hue: "accent", run: () => {}},
   {id: "div1", kind: "divider"},
   {id: "n", label: "N", role: "ghost", hue: "tertiary", active: true, fold: true, run: () => {}},
@@ -287,7 +287,7 @@ func TestSlotItemLook(t *testing.T) {
 	if got != "null" {
 		t.Fatal(got)
 	}
-	if e := c.rs.Slots("alpha")[0]; e.Variant != "pills" || e.Caption != "Cobranet" || !e.Fill {
+	if e := c.rs.Slots("alpha")[0]; e.Variant != "pills" || e.Caption != "Cobranet" || !e.Fill || e.Density != "compact" || e.Height != 28 {
 		t.Fatalf("entry %+v", e)
 	}
 	it := c.rs.Slots("alpha")[0].Items

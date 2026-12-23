@@ -147,10 +147,14 @@ type SlotEntry struct {
 	// Variant is the look of a button row: "blocks" (equal-width rounded buttons) or "pills". Caption is a quiet
 	// line of text under the row. Fill makes the row span the whole width; Wrap lets it take a second line
 	// instead of scrolling.
-	Variant  string         `json:"variant,omitempty"`
-	Caption  string         `json:"caption,omitempty"`
-	Fill     bool           `json:"fill,omitempty"`
-	Wrap     bool           `json:"wrap,omitempty"`
+	Variant string `json:"variant,omitempty"`
+	Caption string `json:"caption,omitempty"`
+	Fill    bool   `json:"fill,omitempty"`
+	Wrap    bool   `json:"wrap,omitempty"`
+	// Density is the height of the buttons: compact (26 px), normal (30), comfortable (38) or touch (44); Height, 22 to 60,
+	// says it in pixels and wins. Text and icons follow.
+	Density  string         `json:"density,omitempty"`
+	Height   int            `json:"height,omitempty"`
 	Layout   *SlotNode      `json:"layout,omitempty"`
 	Bindings map[string]any `json:"bindings,omitempty"`
 	// Target is the normalised address the entry is attached to, without its scope:
@@ -426,6 +430,8 @@ func parseSlotEntry(r *Realm, world string, t slotTarget, id string, raw json.Ra
 		Caption  string            `json:"caption"`
 		Fill     bool              `json:"fill"`
 		Wrap     bool              `json:"wrap"`
+		Density  string            `json:"density"`
+		Height   *float64          `json:"height"`
 		Order    *float64          `json:"order"`
 		Items    []json.RawMessage `json:"items"`
 		Layout   *string           `json:"layout"`
@@ -576,11 +582,24 @@ func parseSlotEntry(r *Realm, world string, t slotTarget, id string, raw json.Ra
 	default:
 		return nil, fmt.Errorf("slot.set: variant %q: blocks or pills", in.Variant)
 	}
+	switch in.Density {
+	case "", "compact", "normal", "comfortable", "touch":
+	default:
+		return nil, fmt.Errorf("slot.set: density %q: compact, normal, comfortable or touch", in.Density)
+	}
+	height := 0
+	if in.Height != nil {
+		if *in.Height != math.Trunc(*in.Height) || *in.Height < 22 || *in.Height > 60 {
+			return nil, errors.New("slot.set: height is a whole number of pixels from 22 to 60")
+		}
+		height = int(*in.Height)
+	}
 	caption := cleanBarText(in.Caption)
 	if utf8.RuneCountInString(caption) > maxSlotText {
 		return nil, fmt.Errorf("slot.set: a caption of up to %d characters", maxSlotText)
 	}
 	e.view.Variant, e.view.Caption, e.view.Fill, e.view.Wrap = in.Variant, caption, in.Fill, in.Wrap
+	e.view.Density, e.view.Height = in.Density, height
 	e.view.Items = items
 	return e, nil
 }

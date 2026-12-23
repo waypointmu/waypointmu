@@ -183,7 +183,7 @@ func slotSpecJSON(tb *glua.LTable) (json.RawMessage, []*glua.LFunction, error) {
 		return map[string]any{"$cb": float64(len(fns))}, nil
 	}
 	m := map[string]any{}
-	for _, k := range []string{"title", "order", "layout", "bindings", "variant", "caption", "fill", "wrap"} {
+	for _, k := range []string{"title", "order", "layout", "bindings", "variant", "caption", "fill", "wrap", "density", "height"} {
 		v := tb.RawGetString(k)
 		if v == glua.LNil {
 			continue
