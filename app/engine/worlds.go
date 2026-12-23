@@ -68,7 +68,8 @@ func (e *Engine) attachedWorldRefs() []js.WorldRef {
 		if !ok || aw.window == "" {
 			continue
 		}
-		out = append(out, js.WorldRef{Name: aw.window, ID: aw.key, Group: "@" + relay, Connected: aw.open, Host: host, Port: port})
+		out = append(out, js.WorldRef{Name: aw.window, ID: aw.key, Group: "@" + relay, Connected: aw.open, Host: host, Port: port,
+			GameType: e.attGame(aw).Type})
 	}
 	return out
 }

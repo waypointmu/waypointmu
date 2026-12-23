@@ -605,6 +605,13 @@ func (s *Set) status(f file, world string, d Def) Status {
 			st.Source = "you"
 		case a.Active:
 			st.Source = "default"
+			// on only because it is on by default (the player chose nothing): a game its "never"
+			// rule excludes holds it back, visibly. An explicit "on" or "off" never gets here.
+			if a.Choice == "" && !a.ClientWide {
+				if why, held := s.neverHolds(world, d); held {
+					st.Enabled, st.Source, st.Held = false, "held", "it suits other kinds of game ("+why+")"
+				}
+			}
 		case a.Choice == "off" || a.Removed || a.Suspended:
 			st.Source = "off"
 		}
@@ -634,7 +641,10 @@ func (s *Set) status(f file, world string, d Def) Status {
 	}
 	if !st.Enabled && st.Missing == "" {
 		if v := s.evaluate(world, d); v.matched {
-			st.Why, st.Held = v.why, v.held
+			st.Why = v.why
+			if v.held != "" {
+				st.Held = v.held
+			}
 			st.Suggested = v.held == ""
 			switch {
 			case st.Source == "off":
@@ -649,6 +659,22 @@ func (s *Set) status(f file, world string, d Def) Status {
 	}
 	st.Label = s.label(st, d)
 	return st
+}
+
+// neverHolds says whether d's "never" rule matches the world's settled game (and why, in plain
+// words). An unknown game type does not hold anything: a default stays what it was.
+func (s *Set) neverHolds(world string, d Def) (string, bool) {
+	if d.Never == nil || world == "" {
+		return "", false
+	}
+	c := s.ctx(world, d, "")
+	if !c.haveGame {
+		return "", false
+	}
+	if n := c.node(*d.Never); n.t == triYes {
+		return n.why, true
+	}
+	return "", false
 }
 
 // autoCapable says whether a matched rule may switch d on by itself: a package of the standard
@@ -676,6 +702,8 @@ func (s *Set) label(st Status, d Def) string {
 		return "On: you turned it on"
 	case "default":
 		return "On: on by default"
+	case "held":
+		return "Off: held back, " + st.Held + "; turn it on here if you want it"
 	case "off":
 		if st.Activation != nil && st.Activation.Removed {
 			return "Off: removed from this world"
@@ -713,6 +741,14 @@ func (s *Set) Reconcile(world string) []Def {
 		mine := s.autoRun[world][d.ID]
 		s.mu.Unlock()
 		switch {
+		case st.Source == "held" && d.Script == "":
+			// on only by default, and the game holds it back: stop it if the default started it
+			if m := s.host.Packages(); m != nil && m.PackageRunning(world, d.Package) {
+				_ = m.Stop(world, d.Package)
+			}
+			if mine {
+				s.setAuto(world, d.ID, false)
+			}
 		case st.Auto && !st.Loaded:
 			if d.Script != "" {
 				err = s.host.LoadScript(world, d.Script)

@@ -128,6 +128,15 @@ func (e *Engine) RemotePackageReport(world string) (remotecontrol.PackageReport,
 			running[id] = true
 		}
 		descs := m.WidgetDescriptors()
+		// a default-on widget package the game holds back (its "never" rule): the row says so
+		heldBack := map[string]string{}
+		if l, lerr := e.userWidgets().List(key); lerr == nil {
+			for _, st := range l {
+				if st.Package != "" && st.Source == "held" {
+					heldBack[st.Package] = st.Label
+				}
+			}
+		}
 		for _, it := range items {
 			row := remotecontrol.PackageRow{ID: it.ID, Title: it.Title, Kind: it.Kind, Version: it.Version, Trust: it.Trust, Origin: it.Origin,
 				Scope: it.Scope, Shipped: it.Shipped, Restorable: it.Restorable, State: it.State, StateText: it.StateText, Where: it.Where,
@@ -157,6 +166,9 @@ func (e *Engine) RemotePackageReport(world string) (remotecontrol.PackageReport,
 				case !a.Active && it.Shipped:
 					row.Disabled = "comes with WaypointMU; not switched on here"
 				}
+			}
+			if why, ok := heldBack[it.ID]; ok {
+				row.Enabled, row.Disabled = false, why
 			}
 			switch {
 			case it.Restorable:

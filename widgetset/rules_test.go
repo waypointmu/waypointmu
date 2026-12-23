@@ -540,3 +540,54 @@ func TestRoomWidgetDescriptor(t *testing.T) {
 		t.Errorf("Char.Vitals showed it: %+v", st)
 	}
 }
+
+// A widget that is on only by default is held back, visibly, where its "never" rule says so; the
+// player's own choice wins either way; an unknown game or another family keeps the default on.
+func TestDefaultOnHeldByNever(t *testing.T) {
+	e := newWidgetEnv(t, []string{"A", "M", "D", "X"}, map[string]GameInfo{
+		"M": {Type: "cobramush", Family: "mush", Known: true},
+		"D": {Type: "circlemud", Family: "diku", Known: true},
+		"X": {},
+	})
+	e.installFirstParty()
+	s := e.Set
+	for _, p := range firstParty {
+		if p.id == "map" {
+			if err := e.m.SetPackageDefault(p.pkg, true); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	m := stOf(t, s, "M", "map")
+	if m.Enabled || m.Source != "held" || m.Held == "" || !strings.HasPrefix(m.Label, "Off: held back, it suits other kinds of game (") {
+		t.Fatalf("held: %+v", m)
+	}
+	if st := stOf(t, s, "A", "map"); !st.Enabled || st.Source != "you" || st.Held != "" {
+		t.Fatalf("A installed it: %+v", st) // its own choice, whatever the game
+	}
+	for _, w := range []string{"D", "X"} {
+		if st := stOf(t, s, w, "map"); !st.Enabled || st.Source != "default" || st.Held != "" {
+			t.Fatalf("%s: %+v", w, st)
+		}
+	}
+	// held by default: Reconcile must not start it, and stops what the default started
+	pk := m.Package
+	s.Reconcile("M")
+	if e.m.PackageRunning("M", pk) {
+		t.Fatal("reconcile started a held widget")
+	}
+	// explicit on
+	if _, err := s.On("M", "map", false); err != nil {
+		t.Fatal(err)
+	}
+	if st := stOf(t, s, "M", "map"); !st.Enabled || st.Source != "you" || st.Held != "" {
+		t.Fatalf("explicit on: %+v", st)
+	}
+	// explicit off
+	if _, err := s.Off("M", "map", false); err != nil {
+		t.Fatal(err)
+	}
+	if st := stOf(t, s, "M", "map"); st.Enabled || st.Source != "off" {
+		t.Fatalf("explicit off: %+v", st)
+	}
+}

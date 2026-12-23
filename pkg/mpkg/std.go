@@ -155,7 +155,7 @@ func (m *Manager) stdOpenLocked() (*gmcpkg.Manager, error) {
 // stdRecords are the installed records of the standard. Nothing is made on disk when nothing
 // of the standard was ever installed.
 func (m *Manager) stdRecords() []gmcpkg.Installed {
-	return m.foldAliases(m.stdRecordsRaw())
+	return m.declaredDefault(m.foldAliases(m.stdRecordsRaw()))
 }
 
 func (m *Manager) stdRecordsRaw() []gmcpkg.Installed {

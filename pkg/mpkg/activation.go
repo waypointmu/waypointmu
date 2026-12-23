@@ -84,6 +84,7 @@ func (m *Manager) SetPackageDefault(id string, on bool) error {
 	if err := g.SetDefault(id, on, r.Order); err != nil {
 		return err
 	}
+	m.rememberDefaultOff(id, !on) // the player's own choice: a declared activeByDefault no longer turns it back on
 	m.libraryChanged()
 	return nil
 }

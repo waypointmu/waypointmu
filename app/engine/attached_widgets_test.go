@@ -191,3 +191,79 @@ func TestRelayTapCapsVolume(t *testing.T) {
 		t.Fatalf("%d frames kept", n)
 	}
 }
+
+func defaultOn(t *testing.T, e *Engine, id string) {
+	t.Helper()
+	_ = e.Do(func() {
+		if err := e.pkgManager().SetPackageDefault(id, true); err != nil {
+			t.Fatal(err)
+		}
+	})
+}
+
+// A widget that is on only by default is held back in a game its "never" rule excludes (shown, not
+// started); the player's own on or off wins; an unknown game type changes nothing. Relay-attached and
+// direct worlds alike.
+func TestDefaultOnMapHeldInMush(t *testing.T) {
+	e, rec := newEngine(t)
+	stdWidgets(t, e, rec, "map", "room")
+	defaultOn(t, e, "me/map")
+	defaultOn(t, e, "me/room")
+	r := attachWorld(t, e, "cobramush")
+	e.userWidgetsReconcile(attKeyT)
+	for _, w := range []string{attTab, attKeyT} {
+		m := attWidget(t, e, w, "map")
+		if m.Enabled || m.Source != "held" || m.Held == "" || !strings.HasPrefix(m.Label, "Off: held back, it suits other kinds of game (") ||
+			!strings.Contains(m.Label, "turn it on here") {
+			t.Fatalf("%s map: %+v", w, m.Status)
+		}
+		// a package with no "never" rule is untouched
+		if room := attWidget(t, e, w, "room"); !room.Enabled || room.Source != "default" {
+			t.Fatalf("%s room: %+v", w, room.Status)
+		}
+	}
+	if pkgRunning(e, attKeyT, "me/map") {
+		t.Fatal("held map is running")
+	}
+	// the Package Manager row and the remote report say so too
+	rep, err := e.RemotePackageReport(attTab)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range rep.Packages {
+		if p.ID == "me/map" && (p.Enabled || !strings.HasPrefix(p.Disabled, "Off: held back")) {
+			t.Fatalf("package row: %+v", p)
+		}
+	}
+	// explicit on stays on; explicit off stays off; both are the player's
+	if _, err := e.UserWidgetSwitch(attTab, "map", true, false); err != nil {
+		t.Fatal(err)
+	}
+	if m := attWidget(t, e, attTab, "map"); !m.Enabled || m.Source != "you" {
+		t.Fatalf("explicit on: %+v", m.Status)
+	}
+	if _, err := e.UserWidgetSwitch(attTab, "map", false, false); err != nil {
+		t.Fatal(err)
+	}
+	if m := attWidget(t, e, attTab, "map"); m.Enabled || m.Source != "off" {
+		t.Fatalf("explicit off: %+v", m.Status)
+	}
+	_ = r
+
+	// the game type is unknown: nothing held, the default stays on
+	e2, rec2 := newEngine(t)
+	stdWidgets(t, e2, rec2, "map")
+	defaultOn(t, e2, "me/map")
+	attachWorld(t, e2, "")
+	if m := attWidget(t, e2, attTab, "map"); !m.Enabled || m.Source != "default" || m.Held != "" {
+		t.Fatalf("unknown type: %+v", m.Status)
+	}
+	// another family: on by default
+	e3, rec3 := newEngine(t)
+	stdWidgets(t, e3, rec3, "map")
+	defaultOn(t, e3, "me/map")
+	attachWorld(t, e3, "circlemud")
+	if m := attWidget(t, e3, attTab, "map"); !m.Enabled || m.Source != "default" {
+		t.Fatalf("circlemud: %+v", m.Status)
+	}
+}
