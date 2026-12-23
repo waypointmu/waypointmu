@@ -136,11 +136,22 @@ func TestExecTypedOpensTheWorldManager(t *testing.T) {
 // and returns 0; %wpmu_dialogs lists the names.
 func TestWpmuDialog(t *testing.T) {
 	e, r := newEngine(t)
-	if v := e.Var("wpmu_dialogs"); v != "worlds worlds-add" {
+	names := dialogNames()
+	if v := e.Var("wpmu_dialogs"); v != names || !strings.Contains(" "+v+" ", " worlds ") || !strings.Contains(" "+v+" ", " worlds-add ") ||
+		!strings.Contains(" "+v+" ", " packages ") || !strings.Contains(" "+v+" ", " package-settings ") {
 		t.Fatalf("wpmu_dialogs %q", v)
 	}
 	e.Exec("", "/wpmu_dialog klingon")
-	eventually(t, r, "the unknown name", func() bool { return r.has("no window named klingon (names: worlds worlds-add)") })
+	eventually(t, r, "the unknown name", func() bool { return r.has("no window named klingon (names: " + names + ")") })
+	// package-settings needs a package id, and a package that is in the library
+	e.Exec("", "/set v=$[wpmu_dialog(\"package-settings\")]")
+	if e.Var("v") != "0" || !r.has("a package id expected") {
+		t.Fatalf("package-settings without a package: %q", e.Var("v"))
+	}
+	e.Exec("", "/set v=$[wpmu_dialog(\"package-settings\", \"nope/nope\")]")
+	if e.Var("v") != "0" || !r.has("not in the package library") {
+		t.Fatalf("package-settings of an unknown package: %q", e.Var("v"))
+	}
 	e.Exec("", "/set v=$[wpmu_dialog(\"worlds\", \"x y\")]")
 	eventually(t, r, "the dialog", func() bool { return len(r.named("dialog")) == 1 })
 	d := r.named("dialog")[0].(map[string]any)

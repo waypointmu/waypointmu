@@ -23,10 +23,18 @@ import (
 const (
 	DialogWorlds    = "worlds"
 	DialogWorldsAdd = "worlds-add"
+	// DialogPackageSettings takes a package id as its args.
+	DialogPackageSettings = "package-settings"
 )
 
 // dialogs are the windows wpmu_dialog opens, by name.
-var dialogs = map[string]bool{DialogWorlds: true, DialogWorldsAdd: true}
+// The GUI client knows the names of the dialogs its window opens (ui-common dialogEvent.ts), among them
+// "package-settings <package id>", which pops up that package's settings form (forms.go). The TUI client
+// (wpmu) knows worlds and worlds-add only.
+var dialogs = map[string]bool{DialogWorlds: true, DialogWorldsAdd: true, "quick": true, "settings": true, "help": true,
+	"history": true, "about": true, "libraries": true, "gplus": true, "packages": true, "mudletrepo": true,
+	"diagnostics": true, "bugreport": true, "scriptlog": true, "widget-manager": true, "files": true,
+	DialogPackageSettings: true}
 
 // dialogNames is %wpmu_dialogs: the names, sorted, separated by spaces.
 func dialogNames() string {
@@ -76,6 +84,17 @@ func (e *Engine) openDialog(name, args string) gtfparser.Value {
 			e.echo("% /wpmu_dialog: no window named " + name + " (names: " + dialogNames() + ")")
 		}
 		return gtfparser.Int(0)
+	}
+	if name == DialogPackageSettings {
+		if args == "" {
+			e.echo("% /wpmu_dialog package-settings: a package id expected (/wpmu_dialog package-settings <package id>)")
+			return gtfparser.Int(0)
+		}
+		if err := e.OpenPackageSettings(args); err != nil {
+			e.echo("% /wpmu_dialog package-settings: " + err.Error())
+			return gtfparser.Int(0)
+		}
+		return gtfparser.Int(1)
 	}
 	data := map[string]any{"name": name}
 	if args != "" {

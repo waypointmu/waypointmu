@@ -158,4 +158,9 @@ func TestOpenPackageSettingsForm(t *testing.T) {
 	if err := e.OpenPackageSettings("notes"); err != nil { // already open: left be
 		t.Fatal(err)
 	}
+	// a TinyFugue macro opens it by name: /wpmu_dialog package-settings <package id>
+	e.Exec("", "/set v=$[wpmu_dialog(\"package-settings\", \"notes\")]")
+	if e.Var("v") != "1" {
+		t.Errorf("wpmu_dialog(package-settings, notes) returned %q", e.Var("v"))
+	}
 }
