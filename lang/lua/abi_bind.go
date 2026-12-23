@@ -137,8 +137,28 @@ func (c luaCtx) Hosts() abi.Hosts {
 		}
 	}
 	h.PkgID = func() string { return strings.TrimPrefix(c.r.pkgOwner(c.so), "pkg:") }
-	if o := c.r.pkgSettingsOpener(); o != nil {
-		h.OpenPkgSettings = o.OpenPackageSettings
+	c.r.optionalHost(func(x any) bool {
+		o, ok := x.(PackageManagerOpener)
+		if ok {
+			h.OpenPkgManager = o.OpenPackageManager
+		}
+		return ok
+	})
+	c.r.optionalHost(func(x any) bool {
+		f, ok := x.(FormDialogs)
+		if ok {
+			h.Form = f.Forms()
+		}
+		return ok
+	})
+	if c.r.pkgSettingsHost() != nil {
+		h.PkgSettingsOf = func(id string) (abi.PkgSettings, error) {
+			ps, ok := c.r.pkgSettingsHost().PkgSettings(c.r.cur.world, "pkg:"+id)
+			if !ok || ps == nil {
+				return nil, errors.New(id + " is not in the package library")
+			}
+			return ps, nil
+		}
 	}
 	c.scriptHosts(&h)
 	h.Prompt = c.r.opts.Prompt

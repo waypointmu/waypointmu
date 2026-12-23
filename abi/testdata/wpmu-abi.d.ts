@@ -452,6 +452,29 @@ declare namespace wpmu {
        */
       clearRecent(): void;
       /**
+       * Shows a form dialog and answers {button, values, cancelled} when it closes. spec: {id?, title, description?, fields: [{id, kind: text|password|number|textarea|check|choice|list|color|label|separator|button, label, hint, help, value, options, min, max, pattern, patternMessage, required, disabled}], buttons: [{id, label, default?, cancel?, keepOpen?}], values?, onChange?(values, fieldId)}. onChange runs while the dialog is open (also for a keepOpen button) and may return {values, errors, fields, message} to update it.
+       * @param spec The description of what to create.
+       * JavaScript: Returns a promise of {button, values, cancelled}; spec.onChange is a function (values, fieldId).
+       * Lua: wpmu.dialog.form(spec, fn): fn({button, values, cancelled}) is called when the dialog closes (without fn the call waits for it, in the script's own body only); spec.onChange is a function(values, fieldId).
+       * Permission: none (the dialog is labelled with the package that asked; a few at once, a few a minute).
+       */
+      form: {
+        (spec: Record<string, unknown>): Promise<Record<string, unknown>>;
+        /**
+         * Closes an open form of this package, named by its spec.id; its call answers as cancelled.
+         * @param id The id of the thing the call is about (an item, a binding, a hint, a window).
+         * Permission: none (a package's own forms).
+         */
+        close(id: string): void;
+        /**
+         * Updates an open form of this package, named by its spec.id: patch {values: {field: value}, errors: {field: message}, fields: {field: {label, hint, help, options, disabled}}, message}.
+         * @param id The id of the thing the call is about (an item, a binding, a hint, a window).
+         * @param patch The fields to change; the others stay.
+         * Permission: none (a package's own forms).
+         */
+        update(id: string, patch: Record<string, unknown>): void;
+      };
+      /**
        * Shows the native open-file panel and returns the chosen file.
        * @param opts Options; every field is optional.
        * Permission: dialog:files.
@@ -1038,7 +1061,7 @@ declare namespace wpmu {
          */
         on(fn: (key: string, value: SettingValue) => void): number;
         /**
-         * Pops up the settings dialog of a package (default: the calling package) and returns true: the form of the settings its manifest declares, per world where they are, applied as they are changed; the dialog links to the package's page in the Package Manager.
+         * Pops up the settings dialog of a package (default: the calling package) and returns true: a form (dialog.form) of the settings its manifest declares, applied as they are changed, with Reset to defaults and a link to the package's page in the Package Manager. Returns true at once; the dialog stays open until the player closes it.
          * @param packageId The package whose settings to show; default: the calling package.
          * Permission: none for the package's own; ui:client for another package's.
          */

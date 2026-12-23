@@ -76,9 +76,13 @@ type Hosts struct {
 	Triggers TriggerHost
 	// PkgSettings are the calling package's own settings (an error says why not: no package, no library); nil: not available.
 	PkgSettings func() (PkgSettings, error)
-	// PkgID is the caller's own package id ("" for a script that is no package); OpenPkgSettings asks the window to pop up package id's settings dialog. nil: not available.
-	PkgID           func() string
-	OpenPkgSettings func(id string) error
+	// PkgID is the caller's own package id ("" for a script that is no package).
+	PkgID func() string
+	// OpenPkgManager asks the window to open the Package Manager on package id's page; PkgSettingsOf are another package's settings (wpmu.pkg.settings.open of a package that is not the caller's). nil: not available.
+	OpenPkgManager func(id string) error
+	PkgSettingsOf  func(id string) (PkgSettings, error)
+	// Form shows form dialogs (wpmu.dialog.form); nil: not available.
+	Form FormHost
 	// HTTP runs a request for the caller (the engine checks the owner's net permission in its gate); Fetch is the client's cached fetch (nil: plain GET through HTTP).
 	HTTP  HTTPFunc
 	Fetch FetchFunc

@@ -9,7 +9,6 @@ package engine
 // that sets one is not kept in the input history.
 
 import (
-	"errors"
 	"strings"
 
 	"github.com/waypointmu/waypointmu/lang/js"
@@ -142,16 +141,3 @@ func (e *Engine) setsSecretSetting(world, text string) bool {
 	}
 	return false
 }
-
-// OpenPackageSettings asks the window to pop up package id's settings dialog
-// (wpmu.pkg.settings.open; the dialog event of name "package-settings" with the package).
-func (e *Engine) OpenPackageSettings(id string) error {
-	if strings.TrimSpace(id) == "" {
-		return errors.New("a package id expected")
-	}
-	e.emitOnce("", "dialog", map[string]any{"name": "package-settings", "args": id})
-	return nil
-}
-
-// OpenPackageSettings is wpmu.pkg.settings.open for native Lua.
-func (h luaHost) OpenPackageSettings(id string) error { return h.e.OpenPackageSettings(id) }

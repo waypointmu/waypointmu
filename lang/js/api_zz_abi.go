@@ -188,7 +188,17 @@ func (c jsCtx) Hosts() abi.Hosts {
 		id := p.ID
 		h.PkgID = func() string { return id }
 	}
-	h.OpenPkgSettings = o.OpenPackageSettings
+	h.OpenPkgManager = o.OpenPackageManager
+	h.Form = o.Form
+	if o.PkgSettings != nil {
+		h.PkgSettingsOf = func(id string) (abi.PkgSettings, error) {
+			ps, ok := o.PkgSettings(r.rt.world, perm.Principal{Kind: perm.WorldPkg, ID: id, World: r.rt.world})
+			if !ok || ps == nil {
+				return nil, errors.New(id + " is not in the package library")
+			}
+			return ps, nil
+		}
+	}
 	h.TF = o.TF
 	h.PermRequest = func(capability, why string, answer func(bool)) {
 		if path, ok := strings.CutPrefix(capability, "exec:"); ok {

@@ -2,7 +2,11 @@
 
 package abi
 
-import "errors"
+import (
+	"errors"
+	"fmt"
+	"strings"
+)
 
 // PkgSettings is a package's own settings as the client gives them (pkg/mpkg's *PackageSettings
 // implements it).
@@ -68,11 +72,11 @@ func init() {
 			Handler: with(func(_ Ctx, ps PkgSettings, _ Args) (any, error) { return ps.Schema() })},
 		&Entry{Path: "pkg.settings.open", Kind: Sync, Params: []Param{{Name: "packageId", Type: "string", Optional: true, Doc: "The package whose settings to show; default: the calling package."}}, Result: "boolean", Effects: true,
 			PermDoc: "none for the package's own; ui:client for another package's",
-			Doc:     "Pops up the settings dialog of a package (default: the calling package) and returns true: the form of the settings its manifest declares, per world where they are, applied as they are changed; the dialog links to the package's page in the Package Manager.",
+			Doc:     "Pops up the settings dialog of a package (default: the calling package) and returns true: a form (dialog.form) of the settings its manifest declares, applied as they are changed, with Reset to defaults and a link to the package's page in the Package Manager. Returns true at once; the dialog stays open until the player closes it.",
 			Handler: func(c Ctx, a Args) (any, error) {
 				h := c.Hosts()
-				if h.OpenPkgSettings == nil {
-					return nil, errors.New("the Package Manager is not available in this client")
+				if h.Form == nil || c.Front() == "tui" {
+					return nil, errors.New("dialogs are not available in this client")
 				}
 				own := ""
 				if h.PkgID != nil {
@@ -85,12 +89,28 @@ func init() {
 				if id == "" {
 					return nil, errors.New("pkg.settings.open: a package id expected (this script is no package)")
 				}
-				if id != own {
-					if err := c.Check("ui:client"); err != nil {
+				var ps PkgSettings
+				var err error
+				if id == own {
+					ps, err = pkgSettingsOf(c)
+				} else {
+					if err = c.Check("ui:client"); err != nil {
 						return nil, err
 					}
+					if h.PkgSettingsOf == nil {
+						return nil, errors.New("package settings are not available in this client")
+					}
+					ps, err = h.PkgSettingsOf(id)
 				}
-				if err := h.OpenPkgSettings(id); err != nil {
+				if err != nil {
+					return nil, err
+				}
+				o, err := PackageSettingsForm(id, ps, h.OpenPkgManager)
+				if err != nil {
+					return nil, err
+				}
+				o.World, o.Owner = c.World(), strings.TrimPrefix(c.Owner(), "pkg:")
+				if err := h.Form.Open(o); err != nil && !errors.Is(err, ErrFormOpen) {
 					return nil, err
 				}
 				return true, nil
@@ -118,4 +138,146 @@ func init() {
 			Doc:     "Stops a handler made with pkg.settings.on; true when there was one.",
 			Handler: func(c Ctx, a Args) (any, error) { return c.Release(int(a.Num(0))), nil }},
 	)
+}
+
+// ErrFormOpen: a form with that id is already open for the owner (wpmu.pkg.settings.open leaves it be).
+var ErrFormOpen = errors.New("that form is already open")
+
+// PackageSettingsForm is the form of package id's settings: one field per manifest setting, applied to
+// ps as each changes, with Reset to defaults and (when open is not nil) a link to the Package Manager.
+func PackageSettingsForm(id string, ps PkgSettings, open func(id string) error) (FormOpen, error) {
+	schema, err := ps.Schema()
+	if err != nil {
+		return FormOpen{}, err
+	}
+	all, err := ps.All()
+	if err != nil {
+		return FormOpen{}, err
+	}
+	var fields []any
+	kinds := map[string]string{}
+	for _, s := range schema {
+		key, _ := s["key"].(string)
+		if key == "" {
+			continue
+		}
+		typ, _ := s["type"].(string)
+		f := map[string]any{"id": key, "label": key, "value": all[key]}
+		if l, _ := s["label"].(string); l != "" {
+			f["label"] = l
+		}
+		if h, _ := s["help"].(string); h != "" {
+			f["help"] = h
+		}
+		switch typ {
+		case "bool", "boolean":
+			f["kind"] = "check"
+		case "int", "integer", "float", "number":
+			f["kind"] = "number"
+			if v, ok := all[key].(int64); ok {
+				f["value"] = float64(v)
+			}
+			for _, k := range []string{"min", "max"} {
+				if n, ok := toFloat(s[k]); ok {
+					f[k] = n
+				}
+			}
+		case "choice", "enum":
+			f["kind"] = "choice"
+			if ch, ok := s["choices"].([]string); ok {
+				opts := make([]any, len(ch))
+				for i, c := range ch {
+					opts[i] = c
+				}
+				f["options"] = opts
+			} else if ch, ok := s["choices"].([]any); ok {
+				f["options"] = ch
+			}
+			if v, ok := all[key]; ok {
+				f["value"] = fmt.Sprint(v)
+			}
+		case "colour", "color":
+			f["kind"] = "color"
+		default:
+			f["kind"] = "text"
+			if sec, _ := s["secret"].(bool); sec {
+				f["kind"] = "password"
+			}
+			if v, ok := all[key]; ok && v != nil {
+				f["value"] = fmt.Sprint(v)
+			}
+		}
+		kinds[key] = fmt.Sprint(f["kind"]) + "/" + typ
+		fields = append(fields, f)
+	}
+	buttons := []any{map[string]any{"id": "reset", "label": "Reset to defaults", "keepOpen": true}}
+	if open != nil {
+		buttons = append(buttons, map[string]any{"id": "manager", "label": "Open in Package Manager", "keepOpen": true})
+	}
+	buttons = append(buttons, map[string]any{"id": "done", "label": "Done", "default": true, "cancel": true})
+	spec, values, err := NormalizeForm(map[string]any{"title": id + " settings", "fields": fields, "buttons": buttons,
+		"description": "Changes apply as you make them.", "live": true})
+	if err != nil {
+		return FormOpen{}, err
+	}
+	spec["id"] = "pkg-settings:" + id
+	refresh := func() map[string]any {
+		cur, err := ps.All()
+		if err != nil {
+			return nil
+		}
+		vals := map[string]any{}
+		for k := range kinds {
+			v := cur[k]
+			if n, ok := v.(int64); ok {
+				v = float64(n)
+			} else if strings.HasPrefix(kinds[k], "choice") || strings.HasPrefix(kinds[k], "text") || strings.HasPrefix(kinds[k], "password") {
+				if v != nil {
+					v = fmt.Sprint(v)
+				}
+			}
+			vals[k] = v
+		}
+		return vals
+	}
+	return FormOpen{Spec: spec, Values: values,
+		OnChange: func(vals map[string]any, field string) map[string]any {
+			switch field {
+			case "reset":
+				if err := ps.Reset(""); err != nil {
+					return map[string]any{"message": err.Error()}
+				}
+				return map[string]any{"values": refresh(), "message": "Every setting is back to its default."}
+			case "manager":
+				if open != nil {
+					_ = open(id)
+				}
+				return nil
+			}
+			if _, ok := kinds[field]; !ok {
+				return nil
+			}
+			v := vals[field]
+			switch v.(type) {
+			case bool, float64, string:
+			default:
+				return map[string]any{"errors": map[string]any{field: "not a value this setting takes"}}
+			}
+			if _, err := ps.Set(field, v); err != nil {
+				return map[string]any{"errors": map[string]any{field: err.Error()}, "values": map[string]any{field: refresh()[field]}}
+			}
+			return map[string]any{"errors": map[string]any{field: ""}}
+		}}, nil
+}
+
+func toFloat(v any) (float64, bool) {
+	switch n := v.(type) {
+	case float64:
+		return n, true
+	case int:
+		return float64(n), true
+	case int64:
+		return float64(n), true
+	}
+	return 0, false
 }

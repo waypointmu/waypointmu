@@ -7,6 +7,10 @@ package abi
 // same; the cairn libraries give both sides the same complete surface. The contract scenarios
 // (testdata/contracts) run each of these in both languages with the language's own arguments.
 var formNotes = map[string]map[string]string{
+	"dialog.form": {
+		"js":  "Returns a promise of {button, values, cancelled}; spec.onChange is a function (values, fieldId).",
+		"lua": "wpmu.dialog.form(spec, fn): fn({button, values, cancelled}) is called when the dialog closes (without fn the call waits for it, in the script's own body only); spec.onChange is a function(values, fieldId).",
+	},
 	"dialog.prompt": {
 		"js":  "Returns a promise of the text, or null when the player cancels.",
 		"lua": "wpmu.dialog.prompt(opts, fn): fn(text) is called later, or fn(nil) when the player cancels; the call returns true.",

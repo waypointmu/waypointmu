@@ -32,22 +32,26 @@ type PkgSettingsHost interface {
 	PkgSettings(world, owner string) (PkgSettings, bool)
 }
 
-// PkgSettingsOpener is the optional part of the Host that pops up a package's
-// settings dialog (wpmu.pkg.settings.open).
-type PkgSettingsOpener interface {
-	OpenPackageSettings(id string) error
+// PackageManagerOpener is the optional part of the Host that opens the Package Manager on a package's
+// page (the link of wpmu.pkg.settings.open's form); FormDialogs shows form dialogs (wpmu.dialog.form).
+type PackageManagerOpener interface {
+	OpenPackageManager(id string) error
 }
 
-func (r *Runtime) pkgSettingsOpener() PkgSettingsOpener {
-	if h, ok := r.host.(PkgSettingsOpener); ok {
-		return h
+// FormDialogs is the optional part of the Host that shows form dialogs.
+type FormDialogs interface {
+	Forms() abi.FormHost
+}
+
+func (r *Runtime) optionalHost(f func(any) bool) {
+	if f(r.host) {
+		return
 	}
 	for _, e := range r.exts {
-		if h, ok := e.(PkgSettingsOpener); ok {
-			return h
+		if f(e) {
+			return
 		}
 	}
-	return nil
 }
 
 func (r *Runtime) pkgSettingsHost() PkgSettingsHost {

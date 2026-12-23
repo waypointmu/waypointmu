@@ -590,8 +590,9 @@ func (e *Engine) jsRuntimes() (*js.Runtimes, error) {
 		// wpmu.ui.menu: the world's set under the commands_* policy, the app's for extensions (menus.go)
 		MenuTarget: e.jsMenuTarget,
 		// wpmu.pkg.settings: a package's own settings over the package manager (pkgsettings.go)
-		PkgSettings:         e.jsPkgSettings,
-		OpenPackageSettings: e.OpenPackageSettings,
+		PkgSettings:        e.jsPkgSettings,
+		OpenPackageManager: e.OpenPackageManager,
+		Form:               e.Forms(), // wpmu.dialog.form (forms.go)
 	})
 	if rs != nil {
 		rs.SetContexts(e.ctx.cs) // each world's realms in its context (contexts.go)
@@ -959,6 +960,10 @@ func (e *Engine) resizeWMs() {
 
 // activate handles a click (or Enter) on a widget in the window.
 func (e *Engine) activate(session string, a gui.Activation) {
+	if a.Tree == formTree { // a form dialog's answer (forms.go)
+		e.formAnswer(a.Value)
+		return
+	}
 	if e.sc == nil {
 		return
 	}

@@ -1,4 +1,4 @@
-api 52
+api 53
 sync clipboard.get()
 sync clipboard.set(text)
 stub commands.add()
@@ -7,6 +7,9 @@ sync crypto.random(n)
 sync crypto.sha256(input)
 sync dialog.available()
 sync dialog.clearRecent()
+async dialog.form(spec)
+sync dialog.form.close(id)
+sync dialog.form.update(id, patch)
 async dialog.openFile(opts)
 async dialog.openFolder(opts)
 async dialog.prompt(opts)

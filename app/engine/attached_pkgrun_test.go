@@ -47,7 +47,7 @@ func (l *fakeLink) Capture(w string, c []string, o wsess.CaptureOptions, done fu
 func (l *fakeLink) Echoed(w, t string) {}
 
 // installAttachedStd installs a stand-in world package with a script into an attached world.
-func installAttachedStd(t *testing.T, e *Engine, r *recorder, name, id, lang, src string) {
+func installAttachedStd(t *testing.T, e *Engine, r *recorder, name, id, lang, src string, perms ...string) {
 	t.Helper()
 	author, err := gmcpkg.NewKey()
 	if err != nil {
@@ -55,7 +55,7 @@ func installAttachedStd(t *testing.T, e *Engine, r *recorder, name, id, lang, sr
 	}
 	p := stdtest.File(t, author, "p.mudcpk", `{"format":1,"id":"`+id+`","kind":"world","version":"1.0.0","title":"t","scope":"world",
 		"targets":[{"platform":"waypointmu-client","versions":">=0.0.0","sandbox":"enforced"}],
-		"permissions":[{"name":"send","reason":"answer the test"}],
+		"permissions":[{"name":"send","reason":"answer the test"}`+extraPerms(perms)+`],
 		"entries":[{"lang":"`+lang+`","file":"main.`+lang+`","priority":1}]}`, map[string]string{"main." + lang: src})
 	b, err := os.ReadFile(p)
 	if err != nil {
@@ -143,4 +143,13 @@ func TestAttachedReplayFeedsStore(t *testing.T) {
 	if !strings.Contains(link.all(), "replayed=true") {
 		t.Fatalf("%s", link.all())
 	}
+}
+
+// extraPerms are more engine permissions for a stand-in package's manifest.
+func extraPerms(perms []string) string {
+	var sb strings.Builder
+	for _, p := range perms {
+		sb.WriteString(`,{"name":"waypointmu-engine/` + p + `","reason":"the test"}`)
+	}
+	return sb.String()
 }

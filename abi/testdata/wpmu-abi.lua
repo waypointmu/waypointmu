@@ -40,6 +40,29 @@ function wpmu.crypto.random(n) end
 ---@return string|nil error
 function wpmu.crypto.sha256(input) end
 
+--- Shows a form dialog and answers {button, values, cancelled} when it closes. spec: {id?, title, description?, fields: [{id, kind: text|password|number|textarea|check|choice|list|color|label|separator|button, label, hint, help, value, options, min, max, pattern, patternMessage, required, disabled}], buttons: [{id, label, default?, cancel?, keepOpen?}], values?, onChange?(values, fieldId)}. onChange runs while the dialog is open (also for a keepOpen button) and may return {values, errors, fields, message} to update it.
+--- Permission: none (the dialog is labelled with the package that asked; a few at once, a few a minute).
+--- Lua: wpmu.dialog.form(spec, fn): fn({button, values, cancelled}) is called when the dialog closes (without fn the call waits for it, in the script's own body only); spec.onChange is a function(values, fieldId).
+---@param spec table The description of what to create.
+---@return table|nil
+---@return string|nil error
+function wpmu.dialog.form(spec) end
+
+--- Closes an open form of this package, named by its spec.id; its call answers as cancelled.
+--- Permission: none (a package's own forms).
+---@param id string The id of the thing the call is about (an item, a binding, a hint, a window).
+---@return boolean|nil
+---@return string|nil error
+function wpmu.dialog.form.close(id) end
+
+--- Updates an open form of this package, named by its spec.id: patch {values: {field: value}, errors: {field: message}, fields: {field: {label, hint, help, options, disabled}}, message}.
+--- Permission: none (a package's own forms).
+---@param id string The id of the thing the call is about (an item, a binding, a hint, a window).
+---@param patch table The fields to change; the others stay.
+---@return boolean|nil
+---@return string|nil error
+function wpmu.dialog.form.update(id, patch) end
+
 --- Asks the player for a line of text: opts {title, label, value}, all text. Answers the text, or null when the player cancels. Lua may pass a callback as the last argument or wait for the answer.
 --- Permission: none (the client says which package is asking).
 --- Lua: wpmu.dialog.prompt(opts, fn): fn(text) is called later, or fn(nil) when the player cancels; the call returns true.
@@ -562,7 +585,7 @@ function wpmu.pkg.settings.off(handle) end
 ---@return string|nil error
 function wpmu.pkg.settings.on(fn) end
 
---- Pops up the settings dialog of a package (default: the calling package) and returns true: the form of the settings its manifest declares, per world where they are, applied as they are changed; the dialog links to the package's page in the Package Manager.
+--- Pops up the settings dialog of a package (default: the calling package) and returns true: a form (dialog.form) of the settings its manifest declares, applied as they are changed, with Reset to defaults and a link to the package's page in the Package Manager. Returns true at once; the dialog stays open until the player closes it.
 --- Permission: none for the package's own; ui:client for another package's.
 ---@param packageId? string The package whose settings to show; default: the calling package.
 ---@return boolean|nil

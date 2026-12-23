@@ -128,6 +128,7 @@ type Options struct {
 
 // Engine is the running assembly.
 type Engine struct {
+	forms        *formHost         // wpmu.dialog.form's open dialogs (forms.go)
 	tfvars       map[string]string // the window's TinyFugue variables that have changed, and their values (tfvars.go)
 	varBus       varBus            // subscriptions to central variable changes (vardata.go)
 	luaVarFeed   *VarSub           // forwards variable changes to Lua scripts that want them (luavars.go)
