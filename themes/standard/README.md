@@ -5,6 +5,12 @@ Only the v1 fields are required (`id`, `name`, `kind`, `fg`, `bg`, `cursor`, `se
 colours and the ten `chrome` colours; see `docs/guide/themes.md`). Everything below is optional, and a
 theme that leaves it out looks as the client always has.
 
+The 16 `ansi` colours are the theme's own palette. They colour the theme's chrome (syntax colours, row accents) and, only when
+the player picks Settings > Appearance > Output colours > Theme palette, the game's text. By default (and in Game colours) the
+game's colours are the standard palette whatever theme is chosen: a theme sets the chrome, the text area's background and the
+default text, cursor and selection colours, not what the game sends. Give a theme a real palette only if it is meant to be one
+(solarized-style).
+
 ## `chrome`: more colours (`#rgb` or `#rrggbb`)
 
 | key | what it paints | when left out | CSS variable |
