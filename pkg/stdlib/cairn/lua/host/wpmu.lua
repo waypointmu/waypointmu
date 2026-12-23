@@ -426,6 +426,13 @@ if isTable(host.ui) then
 end
 abi.exec = optional(host.exec, { "run", "allowed", "allow", "remove" })
 abi.dialog = optional(host.dialog, { "available", "readFile", "open", "save" })
+-- dialog.form(spec, fn), form.update(id, patch), form.close(id): the general form dialog.
+if isTable(host.dialog) and isTable(host.dialog.form) or (isTable(host.dialog) and type(host.dialog.form) == "function") then
+  abi.dialog = abi.dialog or {}
+  abi.dialog.form = function(spec, cb) return host.dialog.form(spec, cb) end
+  if isTable(host.dialog.form) and has(host.dialog.form, "update") then abi.dialog.formUpdate = function(id, p) return host.dialog.form.update(id, p) end end
+  if isTable(host.dialog.form) and has(host.dialog.form, "close") then abi.dialog.formClose = function(id) return host.dialog.form.close(id) end end
+end
 -- rawUi: the engine's raw window-manager and map-view primitives (wpmu.ui._raw), for a package that draws with them
 -- directly. They are the engine's and may change; cairn.raw() hands them over so that a package names this one place.
 abi.rawUi = raw

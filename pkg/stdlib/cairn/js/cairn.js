@@ -222,6 +222,12 @@ abi.arrangement = optional(host.ui?.arrangement, ["get", "set", "legacy", "capab
 abi.target = typeof host.ui?.target === "function" ? (...a) => host.ui.target(...a) : void 0;
 abi.exec = optional(host.exec, ["run", "allowed", "allow", "remove"]);
 abi.dialog = host.dialog != null ? optional(host.dialog, ["available", "readFile", "open", "save"]) : void 0;
+if (fn(host.dialog, "form")) {
+  abi.dialog = abi.dialog || {};
+  abi.dialog.form = (...a) => host.dialog.form(...a);
+  if (fn(host.dialog.form, "update")) abi.dialog.formUpdate = (...a) => host.dialog.form.update(...a);
+  if (fn(host.dialog.form, "close")) abi.dialog.formClose = (...a) => host.dialog.form.close(...a);
+}
 abi.rawUi = raw;
 
 // src/errors.ts
@@ -2819,6 +2825,22 @@ var dialog = {
   /** Reads a file the player chose. */
   readFile(path) {
     return Promise.resolve(need(abi2.dialog?.readFile ? abi2.dialog : void 0, "dialog.readFile", "dialog").readFile(path));
+  },
+  /**
+   * Shows a form dialog (labelled with this package) and answers `{button, values, cancelled}` when it closes.
+   * `spec`: `{id?, title, description?, fields: [{id, kind: text|password|number|textarea|check|choice|list|color|label|separator|button, label, hint, help, value, options, min, max, pattern, required, disabled}], buttons: [{id, label, default?, cancel?, keepOpen?}], values?, onChange?(values, fieldId)}`;
+   * `onChange` runs while the dialog is open and may return `{values, errors, fields, message}`.
+   */
+  form(spec2) {
+    return Promise.resolve(need(abi2.dialog?.form ? abi2.dialog : void 0, "dialog.form", "dialog").form(spec2));
+  },
+  /** Updates an open form (named by its `spec.id`): `{values, errors, fields, message}`. */
+  updateForm(id, patch) {
+    need(abi2.dialog?.formUpdate ? abi2.dialog : void 0, "dialog.updateForm", "dialog").formUpdate(id, patch);
+  },
+  /** Closes an open form (named by its `spec.id`); its `form` call answers as cancelled. */
+  closeForm(id) {
+    need(abi2.dialog?.formClose ? abi2.dialog : void 0, "dialog.closeForm", "dialog").formClose(id);
   },
   /** The host's own dialog object, for `open` and `save` (their options are the host's). */
   raw() {

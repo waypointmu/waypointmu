@@ -411,6 +411,25 @@ end
 --- @return any The file, when no callback is given.
 function M.dialog.readFile(path, callback) return fnOf(abi.dialog, "readFile", "dialog.readFile", "dialog")(path, callback) end
 
+--- Shows a form dialog (labelled with this package); `callback({button, values, cancelled})` is called when it closes
+--- (without a callback the call waits, in the script's own body). `spec`: {id, title, description, fields = {{id, kind, label,
+--- hint, help, value, options, min, max, pattern, required, disabled}}, buttons = {{id, label, default, cancel, keepOpen}},
+--- values, onChange = function(values, fieldId) -> {values, errors, fields, message}}. kind is text, password, number,
+--- textarea, check, choice, list, color, label, separator or button.
+--- @param spec table The form.
+--- @param callback function|nil Called with the result.
+--- @return table The result, when no callback is given.
+function M.dialog.form(spec, callback) return fnOf(abi.dialog, "form", "dialog.form", "dialog")(spec, callback) end
+
+--- Updates an open form, named by its `spec.id`: {values, errors, fields, message}.
+--- @param id string The form's id.
+--- @param patch table The changes.
+function M.dialog.update_form(id, patch) return fnOf(abi.dialog, "formUpdate", "dialog.update_form", "dialog")(id, patch) end
+
+--- Closes an open form, named by its `spec.id`; its call answers as cancelled.
+--- @param id string The form's id.
+function M.dialog.close_form(id) return fnOf(abi.dialog, "formClose", "dialog.close_form", "dialog")(id) end
+
 --- The host's own dialog table, for `open` and `save` (their options are the host's).
 --- @return table
 function M.dialog.raw() return need(abi.dialog, "dialog.raw", "dialog") end
