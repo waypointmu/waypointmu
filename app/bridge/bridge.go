@@ -58,6 +58,7 @@ func Start(dataDir string, version string, secrets Secrets, listener Listener) (
 			listener.Event(name, string(b))
 		}),
 		Version:    version,
+		Variant:    "mobile",
 		NoSystemRC: true,
 		LocalEcho:  st.LocalEcho,
 		EmojiType:  st.EmojiType,
