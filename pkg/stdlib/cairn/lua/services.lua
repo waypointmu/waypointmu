@@ -362,7 +362,8 @@ M.menu = { section = {} }
 
 --- Replaces the whole section; an empty one is not shown.
 --- @param section table `{ id, title, items, footer }`.
---- Sections also take `order`, `group` and `icon` (the brand launcher's From packages).
+--- Sections also take `order`, `group`, `heading` (the only label the block gets) and `icon`; an `order` below 100 needs
+--- the permission `ui:chrome.arrange` (or a waypointmu/* signature).
 function M.menu.section.set(section) return fnOf(abi.menu and abi.menu.section, "set", "menu.section.set", "menu")(section) end
 
 --- Removes one of this package's sections. Returns false when there was none.
@@ -371,7 +372,8 @@ function M.menu.section.set(section) return fnOf(abi.menu and abi.menu.section, 
 function M.menu.section.remove(id) return fnOf(abi.menu and abi.menu.section, "remove", "menu.section.remove", "menu")(id) end
 
 --- The window chrome (`wpmu.ui.chrome`, `wpmu.ui.commands`). `commands` is the command registry (the permission `ui:client`):
---- toolbar buttons, menu entries and palette commands from one list, and built-in ids to hide.
+--- toolbar buttons, menu entries and palette commands from one list. `hide` (built-in ids) needs `ui:chrome.arrange`;
+--- `replaces` on an item (a built-in's id) is for packages signed for waypointmu/*.
 M.chrome = { commands = {} }
 
 --- What the chrome looks like: `{ platform, titleBar, menuStyle, widthClass, launcher }`. No permission.
