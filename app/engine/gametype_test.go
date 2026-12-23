@@ -150,3 +150,42 @@ func TestGameTypeProbeAfterLogin(t *testing.T) {
 		t.Fatalf("%+v", got)
 	}
 }
+
+// A world a relay holds answers GameType, and lua/js session.gameType, from what the relay settled,
+// by its key and by its tab; a direct world is unchanged; an unknown one is empty, not a panic.
+func TestAttachedGameType(t *testing.T) {
+	e, _ := newEngine(t)
+	attachWorld(t, e, "cobramush")
+	_ = e.Do(func() {
+		for _, id := range []string{attKeyT, attTab} {
+			g, ok := e.GameType(id)
+			if !ok || g.Type != "cobramush" || g.Family != "mush" || g.Source != "banner" || g.Name == "" {
+				t.Errorf("%s: %+v %v", id, g, ok)
+			}
+			if lg := (luaHost{e: e, w: id}).GameType(id); lg.Type != "cobramush" || lg.Family != "mush" {
+				t.Errorf("lua %s: %+v", id, lg)
+			}
+			if jg := (jsSessions{e: e}).GameType(id); jg.Type != "cobramush" || jg.Family != "mush" {
+				t.Errorf("js %s: %+v", id, jg)
+			}
+			if err := e.setGameType(id, "pennmush"); err == nil || !strings.Contains(err.Error(), "relay") {
+				t.Errorf("set on %s: %v", id, err)
+			}
+		}
+		if g, ok := e.GameType("nowhere"); ok || g.Type != "" {
+			t.Errorf("unknown: %+v %v", g, ok)
+		}
+	})
+}
+
+// An attached world whose type is not known answers an empty result.
+func TestAttachedGameTypeUnknown(t *testing.T) {
+	e, _ := newEngine(t)
+	attachWorld(t, e, "")
+	_ = e.Do(func() {
+		g, ok := e.GameType(attTab)
+		if !ok || g.Type != "" || g.Family != "" {
+			t.Errorf("%+v %v", g, ok)
+		}
+	})
+}

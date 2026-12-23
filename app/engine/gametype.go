@@ -105,18 +105,48 @@ func (e *Engine) gameTypeProbe(s *session, gen int) {
 	})
 }
 
-// GameType is a world's game type (its connection's; false when it has none).
+// GameType is a world's game type (its connection's; false when it has none). A world a relay
+// holds answers from what the relay settled (attGame, the source the widget rules use): the id may
+// be its relay key, its tab or the world the interpreter acts for; a type not yet known is an empty
+// result, with true.
 func (e *Engine) GameType(id string) (wsess.GameType, bool) {
-	s := e.sessions[id]
-	if s == nil || s.gt == nil {
-		return wsess.GameType{}, false
+	if s := e.sessions[id]; s != nil {
+		if s.gt == nil {
+			return wsess.GameType{}, false
+		}
+		return s.gt.Result(), true
 	}
-	return s.gt.Result(), true
+	if aw := e.attached(id); aw != nil {
+		return e.attachedGameType(aw), true
+	}
+	return wsess.GameType{}, false
+}
+
+// attachedGameType is an attached world's game type as scripts see it: the relay's (or the saved
+// world's) type with its family and menu name; empty while nothing is known.
+func (e *Engine) attachedGameType(aw *attWorld) wsess.GameType {
+	g := e.attGame(aw)
+	if !g.Known {
+		return wsess.GameType{}
+	}
+	src, conf := aw.info.GameTypeSource, 0.9
+	if aw.info.GameType == "" || !wsess.ValidGameType(aw.info.GameType) {
+		src, conf = wsess.GameSourceWorld, 1 // the saved world's own choice
+	}
+	if src == "" {
+		src = wsess.GameSourceBanner
+	}
+	return wsess.GameType{Type: g.Type, Family: g.Family, Name: wsess.GameTypeName(g.Type), Source: src,
+		Confidence: conf, Signal: "relay " + aw.relay}
 }
 
 // setGameType chooses the game type for a connection ("" or auto: detect). Loop-owned.
 func (e *Engine) setGameType(id, t string) error {
 	s := e.sessions[id]
+	if s == nil && e.attached(id) != nil {
+		// the relay protocol carries no game-type setting from a client: say so, not nothing
+		return errors.New(id + " is held by a relay: its game type is the relay's, or the saved world's (Worlds dialog)")
+	}
 	if s == nil || s.gt == nil {
 		return errors.New(id + " is not connected")
 	}
