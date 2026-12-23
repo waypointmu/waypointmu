@@ -90,6 +90,18 @@ type PackageRow struct {
 	Descriptor  json.RawMessage `json:"widgetDescriptor,omitempty"`
 	CodeRunning bool            `json:"codeRunning"`
 	Realms      []PackageRealm  `json:"realms"`
+	// Requires are the packages this one needs (as its install resolved them) and Dependents the
+	// installed packages that need it; both are left out when empty.
+	Requires   []PackageNeed `json:"requires,omitempty"`
+	Dependents []string      `json:"dependents,omitempty"`
+}
+
+// PackageNeed is one requirement of an installed package.
+type PackageNeed struct {
+	ID       string `json:"id"`
+	Range    string `json:"range,omitempty"`
+	Kind     string `json:"kind,omitempty"`
+	Optional bool   `json:"optional,omitempty"`
 }
 
 // PackageReport is a world's packages.

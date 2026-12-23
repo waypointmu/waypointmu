@@ -123,6 +123,10 @@ type LibItem struct {
 	Restorable bool `json:"restorable,omitempty"`
 	// Shipped: the package comes with WaypointMU. It is never removed, only disabled and enabled.
 	Shipped bool `json:"shipped,omitempty"`
+	// Requires are the packages it needs (as its install resolved them) and Dependents the installed
+	// packages that need it; left out when empty (an older engine sends neither).
+	Requires   []PkgNeed `json:"requires,omitempty"`
+	Dependents []string  `json:"dependents,omitempty"`
 }
 
 // Library lists the whole library: client extensions first, then the packages and libraries.
@@ -158,6 +162,10 @@ func (e *Engine) Library(worlds []string) []LibItem {
 		}
 		out = append(out, stdlibItems(out)...)
 		out = append(out, e.shippedMissing(out)...)
+		needs := installedNeeds(m)
+		for i := range out {
+			out[i].Requires, out[i].Dependents = needs.of(out[i].ID)
+		}
 	})
 	return out
 }
