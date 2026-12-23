@@ -550,6 +550,9 @@ type Status struct {
 	Defaults *Author `json:"defaults,omitempty"`
 	// Activation is a package widget's real switches (default, the world's choice, removal).
 	Activation *mpkg.Activation `json:"activation,omitempty"`
+	// Resolved is the state the layers (built-in, the manifest's defaults, the game type's rules,
+	// the player's settings) settled on, with the reason: what the Package Manager shows.
+	Resolved *mpkg.Resolved `json:"resolved,omitempty"`
 	// Source says why the widget is on or off in the world: "rule" (a suggestion rule matched and
 	// the player made no choice: it shows by itself), "you" (the player turned it on), "default"
 	// (it is on by default), "off" (the player turned it off or took it out of the world), or ""
@@ -610,6 +613,8 @@ func (s *Set) status(f file, world string, d Def) Status {
 			if a.Choice == "" && !a.ClientWide {
 				if why, held := s.neverHolds(world, d); held {
 					st.Enabled, st.Source, st.Held = false, "held", "it suits other kinds of game ("+why+")"
+				} else if why, held := s.scopeHolds(world, d); held {
+					st.Enabled, st.Source, st.Held = false, "held", why
 				}
 			}
 		case a.Choice == "off" || a.Removed || a.Suspended:
@@ -657,8 +662,55 @@ func (s *Set) status(f file, world string, d Def) Status {
 			}
 		}
 	}
+	st.Resolved = s.resolved(world, d, st)
 	st.Label = s.label(st, d)
 	return st
+}
+
+// scopeHolds says whether the game type holds back a default the package's manifest declares for
+// the widget (defaults.scope): the default stays what it was until the type is settled and allows it.
+func (s *Set) scopeHolds(world string, d Def) (string, bool) {
+	if world == "" {
+		return "", false
+	}
+	decl, ok := s.manifestDecl(d)
+	if !ok || !decl.ActiveByDefault {
+		return "", false
+	}
+	g, have := s.game(world)
+	if ok, why := decl.Scope(g.Type, have && g.Known); !ok {
+		return why, true
+	}
+	return "", false
+}
+
+// manifestDecl is the default the widget's package declares for it.
+func (s *Set) manifestDecl(d Def) (mpkg.DefaultDecl, bool) {
+	m := s.host.Packages()
+	if m == nil || d.Script != "" || !mpkg.IsStdID(d.Package) {
+		return mpkg.DefaultDecl{}, false
+	}
+	decls, ok := m.DeclaredDefaults(d.Package)
+	if !ok || !decls.Any() {
+		return mpkg.DefaultDecl{}, false
+	}
+	return decls.For(d.ID), true
+}
+
+// resolved records the state of a package widget and why (nil for a script or a package that is not
+// of the standard): the manifest's defaults under the game type's rules under the player's settings.
+func (s *Set) resolved(world string, d Def, st Status) *mpkg.Resolved {
+	m := s.host.Packages()
+	if m == nil || d.Script != "" || !mpkg.IsStdID(d.Package) || st.Missing != "" {
+		return nil
+	}
+	g, have := s.game(world)
+	held := st.Held
+	if st.Source == "off" {
+		held = ""
+	}
+	r := m.ResolveFor(world, d.Package, d.ID, g.Type, have && g.Known, st.Source == "rule", st.Why, held)
+	return &r
 }
 
 // neverHolds says whether d's "never" rule matches the world's settled game (and why, in plain

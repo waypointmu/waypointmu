@@ -28,6 +28,7 @@ import (
 	"github.com/waypointmu/waypointmu/pkg"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
 	"github.com/waypointmu/waypointmu/pkg/stdlib"
+	"github.com/waypointmu/waypointmu/widgetset"
 )
 
 // LibWorld is one world's activation of a library package (frontend contract: LibWorld).
@@ -127,6 +128,11 @@ type LibItem struct {
 	// packages that need it; left out when empty (an older engine sends neither).
 	Requires   []PkgNeed `json:"requires,omitempty"`
 	Dependents []string  `json:"dependents,omitempty"`
+	// Default is what the package's defaults resolved to (manifest defaults, game-type rules, the
+	// player's settings), with the reason; WidgetOn the worlds where a widget of it is on. Both are
+	// the engine's record: the Package Manager shows them rather than guessing from what runs.
+	Default  *LibDefault `json:"defaultState,omitempty"`
+	WidgetOn []string    `json:"widgetOn,omitempty"`
 }
 
 // Library lists the whole library: client extensions first, then the packages and libraries.
@@ -163,8 +169,15 @@ func (e *Engine) Library(worlds []string) []LibItem {
 		out = append(out, stdlibItems(out)...)
 		out = append(out, e.shippedMissing(out)...)
 		needs := installedNeeds(m)
+		wstat := map[string][]widgetset.Status{}
+		for _, w := range known {
+			if l, err := e.userWidgets().List(e.activationKey(w)); err == nil {
+				wstat[w] = l
+			}
+		}
 		for i := range out {
 			out[i].Requires, out[i].Dependents = needs.of(out[i].ID)
+			e.recordDefaults(m, &out[i], known, wstat)
 		}
 	})
 	return out

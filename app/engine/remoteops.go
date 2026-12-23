@@ -180,6 +180,9 @@ func (e *Engine) RemotePackageReport(world string) (remotecontrol.PackageReport,
 			if why, ok := heldBack[it.ID]; ok {
 				row.Enabled, row.Disabled = false, why
 			}
+			if it.Default != nil {
+				row.Default, row.DefaultWhy = it.Default.Text, it.Default.Reason
+			}
 			switch {
 			case it.Restorable:
 				row.Disabled = "not installed: comes with WaypointMU (restore it)"

@@ -69,6 +69,9 @@ type PackageRealm struct {
 
 // PackageRow is a package as the Package Manager shows it, for one world.
 type PackageRow struct {
+	// Default is the engine's recorded default state ("On by default") and DefaultWhy the manifest's reason for it.
+	Default     string          `json:"default,omitempty"`
+	DefaultWhy  string          `json:"defaultWhy,omitempty"`
 	ID          string          `json:"id"`
 	Title       string          `json:"title,omitempty"`
 	Kind        string          `json:"kind"`
