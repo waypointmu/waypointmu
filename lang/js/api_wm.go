@@ -16,10 +16,6 @@ import (
 // all of owner's), on (whether owner's category is on).
 type HintsFunc = abi.HintsFunc
 
-var wmAPI = []APIEntry{
-	{"ui.panels", Sync, nil},
-}
-
 // hintsOwner is a realm's owner as the hints service names it: "user" for the user's scripts,
 // "ext:<id>" for an extension, "pkg:<id>" for a game's package.
 func (r *Realm) hintsOwner() string {
@@ -32,26 +28,19 @@ func (r *Realm) hintsOwner() string {
 	return "pkg:" + r.id
 }
 
-func init() {
-	API = append(API, wmAPI...)
-	fns := map[string]syncFn{
-		"ui.panels": func(r *Realm, _ args) (any, error) {
-			m, err := r.needWM()
-			if err != nil {
-				return nil, err
-			}
-			head := ""
-			if hs := m.Heads(); len(hs) > 0 {
-				head = hs[0].ID
-			}
-			owner := r.uiOwner()
-			if r.owner.Kind == perm.User {
-				owner = "engine" // the user's scripts see every panel of their world
-			}
-			return m.Panels(owner, head), nil
-		},
+// panels lists the world's panels as the primary head shows them (wpmu.ui.panels).
+func (r *Realm) panels() (any, error) {
+	m, err := r.needWM()
+	if err != nil {
+		return nil, err
 	}
-	for k, f := range fns {
-		syncFns[k] = f
+	head := ""
+	if hs := m.Heads(); len(hs) > 0 {
+		head = hs[0].ID
 	}
+	owner := r.uiOwner()
+	if r.owner.Kind == perm.User {
+		owner = "engine" // the user's scripts see every panel of their world
+	}
+	return m.Panels(owner, head), nil
 }

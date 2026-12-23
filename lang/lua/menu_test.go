@@ -49,11 +49,13 @@ func newMenuRT(t *testing.T) (*Runtime, *menuFakeHost) {
 func TestLuaMenu(t *testing.T) {
 	rt, h := newMenuRT(t)
 	if err := rt.LoadString("mapper", `
-		id = wpmu.ui.menu.add{path = "Map/Show map", fn = function() wpmu.send("map") end, shortcut = "Ctrl+Shift+M"}
+		id = wpmu.ui.menu.add{path = "Map/Show map", fn = function() wpmu.send("map") end, shortcut = "Ctrl+Shift+M"}.id
 		sep = wpmu.ui.menu.add{path = "Map", separator = true}
 		top = wpmu.ui.menu.add{path = "Find room", top = "Achaea tools", fn = function() wpmu.send("find") end}
 		bad, badmsg = wpmu.ui.menu.add{path = "Spoof", top = "Security...", fn = function() end}
-		steal, stealmsg = wpmu.ui.menu.add{path = "Palette", shortcut = "Ctrl+K", fn = function() end}
+		steal = wpmu.ui.menu.add{path = "Palette", shortcut = "Ctrl+K", fn = function() end}
+		stealmsg = steal.notice
+		steal = steal.id
 		mine = #wpmu.ui.menu.list()
 		for _, k in ipairs{"bad", "badmsg", "steal", "stealmsg", "mine", "id"} do wpmu.var.set(k, tostring(_ENV and _ENV[k] or _G[k])) end
 	`); err != nil {
@@ -111,7 +113,7 @@ func TestLuaMenu(t *testing.T) {
 	if c, _ := h.menus.World("Achaea").Get(c.ID); c.Name != "Show map" {
 		t.Errorf("renamed by another package: %+v", c)
 	}
-	if err := rt.LoadString("mapper", `wpmu.var.set("own", tostring(wpmu.ui.menu.update(1, {checked = true})))`); err != nil {
+	if err := rt.LoadString("mapper", `wpmu.var.set("own", tostring(wpmu.ui.menu.update(1, {checked = true}).ok))`); err != nil {
 		t.Fatal(err)
 	}
 	if got("own") != "true" {
@@ -130,7 +132,7 @@ func TestLuaMenu(t *testing.T) {
 func TestLuaMenuPermission(t *testing.T) {
 	rt, h := newMenuRT(t)
 	h.decision = perm.Deny
-	if err := rt.LoadString("p", `wpmu.var.set("d", tostring(wpmu.ui.menu.add{path = "X", fn = function() end}))`); err != nil {
+	if err := rt.LoadString("p", `wpmu.var.set("d", tostring((wpmu.ui.menu.add{path = "X", fn = function() end})))`); err != nil {
 		t.Fatal(err)
 	}
 	if v := rt.Inspect("", `wpmu.var.get("d")`).Values[0].Text; v != `"nil"` {

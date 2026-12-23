@@ -399,7 +399,6 @@ type Realm struct {
 	workspaces  map[string]*ui.Workspace // by tree
 	models      *mud3d.Holder            // the 3D models it loaded (ui/wm rawmud3d.go)
 	wsSubs      map[string]wm.RawFunc    // workspace tree -> for its events
-	menus       []menuItem               // wpmu.ui.menu items it added (api_menu.go)
 	sections    map[string]*menuSection  // wpmu.ui.menu.section (api_menusection.go)
 	bars        map[string]*slotEntry    // wpmu.ui.slot, wpmu.ui.bar (api_slot.go)
 	worldFields map[string]*worldField   // wpmu.worlds.fields it registered (api_worlds.go)
@@ -812,7 +811,6 @@ func (r *Realm) teardown() {
 		}
 	}
 	r.trees = map[string]bool{}
-	r.removeMenus()
 	r.workspaces = map[string]*ui.Workspace{}
 	r.wsSubs = map[string]wm.RawFunc{}
 	r.wmSubs = nil

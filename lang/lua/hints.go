@@ -8,7 +8,6 @@ package lua
 import (
 	"sync"
 
-	glua "github.com/waypointmu/gopher-lua"
 	"github.com/waypointmu/waypointmu/abi"
 )
 
@@ -38,21 +37,4 @@ func (r *Runtime) SetPanels(fn PanelsFunc) {
 		return
 	}
 	panelFns.Store(r, fn)
-}
-
-// luaPanels is wpmu.ui.panels().
-func (r *Runtime) luaPanels(L *glua.LState) int {
-	v, ok := panelFns.Load(r)
-	if !ok {
-		L.Push(L.NewTable())
-		return 1
-	}
-	res, err := v.(PanelsFunc)(r.cur.world)
-	if err != nil {
-		L.Push(glua.LNil)
-		L.Push(glua.LString(err.Error()))
-		return 2
-	}
-	L.Push(toLua(L, res))
-	return 1
 }

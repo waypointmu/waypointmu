@@ -1785,41 +1785,41 @@ function wpmu.ui.imageInfo(path) end
 ---@return string|nil error
 function wpmu.ui.mainSize() end
 
---- Adds a menu item.
+--- Adds a menu item: spec {path: "Map/Show map", onClick (Lua: fn), shortcut, top, tooltip, icon, checked, separator}. A world package's items go under Tools > <world> > <package> (with top, the world's own top-level menu) and show while the world is in front; a client-level extension's are app menus. A separator's path is the menu it goes in. A shortcut that clashes with the app's, an app-wide command's, another command's or a key binding is dropped: add still returns the id, and the notice says why. Answers {id, notice}.
 --- Permission: ui:menu for world menus, ui:client for app menus.
 --- Lua: Takes {path, fn, ...} and returns the id; a shortcut the app uses is dropped without a notice.
----@param spec any {path, onClick, shortcut?, top?, tooltip?, icon?, checked?, separator?}; Lua's spec names the function fn.
----@return boolean|nil
+---@param spec table {path, onClick, shortcut?, top?, tooltip?, icon?, checked?, separator?}; Lua's spec names the function fn.
+---@return table|nil
 ---@return string|nil error
 function wpmu.ui.menu.add(spec) end
 
---- Lists this package's menu items.
---- Permission: not verified.
+--- Lists the menu items you added.
+--- Permission: ui:menu for world menus, ui:client for app menus.
 --- Lua: Items are {id, name, path, shortcut, enabled, checked, top, separator, pending}.
----@return boolean|nil
+---@return table|nil
 ---@return string|nil error
 function wpmu.ui.menu.list() end
 
---- Removes a menu item.
---- Permission: not verified.
----@param id any The id ui.menu.add returned.
+--- Removes a menu item of yours; true when it existed.
+--- Permission: ui:menu for world menus, ui:client for app menus.
+---@param id number The id ui.menu.add returned.
 ---@return boolean|nil
 ---@return string|nil error
 function wpmu.ui.menu.remove(id) end
 
---- Changes a menu item.
---- Permission: not verified.
+--- Changes a menu item of yours: patch {name, tooltip, icon, checked, enabled, shortcut}. Answers {ok, notice}.
+--- Permission: ui:menu for world menus, ui:client for app menus.
 --- Lua: Returns true.
----@param id any The id ui.menu.add returned.
----@param patch any {name?, tooltip?, icon?, checked?, enabled?, shortcut?}.
----@return boolean|nil
+---@param id number The id ui.menu.add returned.
+---@param patch table {name?, tooltip?, icon?, checked?, enabled?, shortcut?}.
+---@return table|nil
 ---@return string|nil error
 function wpmu.ui.menu.update(id, patch) end
 
---- Lists the panels of the world.
+--- Lists the panels of the world as the primary head shows them.
 --- Permission: none (needs window manager).
 --- Lua: Lists the panels the client's panels hook gives; with none it lists nothing.
----@return boolean|nil
+---@return table|nil
 ---@return string|nil error
 function wpmu.ui.panels() end
 

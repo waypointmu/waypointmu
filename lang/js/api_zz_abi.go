@@ -174,6 +174,8 @@ func (c jsCtx) Hosts() abi.Hosts {
 		return s.FS, err
 	}
 	h.Prompt = o.Prompt
+	h.MenuTarget = r.menuTarget
+	h.Panels = r.panels
 	if o.LocalStorageQuota != nil {
 		h.LocalStorageQuota = func() int { return o.LocalStorageQuota(r.rt.world) }
 	}

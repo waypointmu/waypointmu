@@ -17,6 +17,7 @@ import (
 	"github.com/waypointmu/waypointmu/pkg/itemtree"
 	"github.com/waypointmu/waypointmu/store"
 	"github.com/waypointmu/waypointmu/trigger"
+	"github.com/waypointmu/waypointmu/ui/wm"
 	"github.com/waypointmu/waypointmu/vfs"
 	"github.com/waypointmu/waypointmu/world"
 )
@@ -28,6 +29,9 @@ type Hosts struct {
 	KV    func() (store.KV, error)
 	DB    func() (store.DB, error)
 	Files func(path string, write bool) (vfs.FS, string, error)
+	// MenuTarget is where the caller's menu items go (an error says why not); Panels lists the world's panels. nil: not available.
+	MenuTarget func() (wm.MenuTarget, error)
+	Panels     func() (any, error)
 	// OwnFS is the caller's own files folder (not a shared one); Prompt asks the player for a line of text. nil: not available.
 	OwnFS  func() (vfs.FS, error)
 	Prompt core.Prompter

@@ -64,8 +64,6 @@ func namesSend(v any) bool {
 
 func (r *Runtime) uiTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 	t := L.NewTable()
-	t.RawSetString("panels", L.NewFunction(r.luaPanels)) // hints.go
-	t.RawSetString("menu", r.menuTable(L, so))           // menu.go
 	slot, bar := r.slotTables(L, so)                     // slot.go
 	t.RawSetString("slot", slot)
 	t.RawSetString("bar", bar)

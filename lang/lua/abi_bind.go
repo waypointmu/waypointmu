@@ -142,6 +142,10 @@ func (c luaCtx) Hosts() abi.Hosts {
 	}
 	c.scriptHosts(&h)
 	h.Prompt = c.r.opts.Prompt
+	h.MenuTarget = func() (wm.MenuTarget, error) { return c.r.menuTarget(c.so) }
+	if v, ok := panelFns.Load(c.r); ok {
+		h.Panels = func() (any, error) { return v.(PanelsFunc)(c.r.cur.world) }
+	}
 	h.OwnFS = func() (vfs.FS, error) {
 		if st := c.r.opts.Storage; st != nil {
 			s, err := st(c.r.cur.world, c.so.name)
@@ -316,12 +320,18 @@ type luaFunc struct {
 	world string // the world the function was given in
 }
 
-func (f luaFunc) Call(args ...any) (any, error) {
+func (f luaFunc) Call(args ...any) (any, error) { return f.CallIn(f.world, args...) }
+
+// CallIn runs the function as a handler of world (abi.WorldFunc); "" is the world it was given in.
+func (f luaFunc) CallIn(world string, args ...any) (any, error) {
+	if world == "" {
+		world = f.world
+	}
 	lv := make([]glua.LValue, len(args))
 	for i, a := range args {
 		lv[i] = toLua(f.r.L, a)
 	}
-	v, err := f.r.Call(CallHandler, f.so.name, f.world, f.fn, lv...)
+	v, err := f.r.Call(CallHandler, f.so.name, world, f.fn, lv...)
 	if err != nil || v == nil || v == glua.LNil {
 		return nil, err
 	}

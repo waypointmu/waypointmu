@@ -87,6 +87,12 @@ type Func interface {
 	Call(args ...any) (any, error)
 }
 
+// WorldFunc is a Func that can run in a given world (a Lua function given outside any world's call
+// runs in the world an event names, as a menu item does): CallIn("") is Call.
+type WorldFunc interface {
+	CallIn(world string, args ...any) (any, error)
+}
+
 // Args are the arguments as plain values: nil, bool, float64, string, []any, map[string]any, Func.
 type Args []any
 

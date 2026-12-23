@@ -80,7 +80,6 @@ type Runtime struct {
 	slots    map[string]*slotRec // wpmu.ui.slot and wpmu.ui.bar entries (slot.go)
 	slotLast time.Time
 	slotWait bool
-	menus    []menuRef        // wpmu.ui.menu items scripts added (menu.go)
 	pkgMem   map[string]int64 // per-package heap cap per call, by owner (SetPackageMemory)
 
 	gn   gnState               // the gnext object's listeners and timers (gnext.go)
@@ -181,7 +180,6 @@ func (r *Runtime) teardown() {
 	for _, so := range r.envs {
 		so.abiClose() // abi_bind.go
 	}
-	r.removeMenus("")  // menu.go: the functions they run are gone with the state
 	r.dropSlots("")    // slot.go: likewise
 	r.removeElSubs("") // uiel.go: likewise
 	for so := range r.uiEnvs {
@@ -298,6 +296,14 @@ func (r *Runtime) runChunk(name, dir string, src []byte) error {
 
 func (r *Runtime) runIn(so *scriptEnv, chunk, src string) error {
 	if r.envs != nil {
+		if old := r.envs[so.name]; old != nil && old != so {
+			// a script loaded again under its name keeps what table entries set up for it (menu items, watches),
+			// and the closers that undo it, until the script is unloaded
+			so.abiClosers = append(old.abiClosers, so.abiClosers...)
+			if so.abiState == nil {
+				so.abiState = old.abiState
+			}
+		}
 		r.envs[so.name] = so // StartPackage (gnext.go)
 	}
 	if strings.HasPrefix(src, "\x1b") {
@@ -415,13 +421,13 @@ func (r *Runtime) Unload(name string) {
 	delete(r.pkgSubs, name) // the package's subscribe list goes with it (SetSubscribe)
 	delete(r.pkgListen, name)
 	delete(r.pkgModules, name)
+	gone := r.envs[name]
 	delete(r.envs, name) // a package's environment (NewPackageEnv) goes with it
 	r.removeOwner(name)
 	r.closeUIOwned(name)
-	if so := r.envs[name]; so != nil {
-		so.abiClose() // abi_bind.go
+	if gone != nil {
+		gone.abiClose() // abi_bind.go: what table entries set up for it
 	}
-	r.removeMenus(name)
 	r.dropSlots(name)
 	r.removeElSubs(name)
 	for _, e := range r.exts {

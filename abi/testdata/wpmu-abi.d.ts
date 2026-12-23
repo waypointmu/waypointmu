@@ -2138,26 +2138,26 @@ declare namespace wpmu {
       mainSize(): Record<string, unknown>;
       menu: {
         /**
-         * Adds a menu item.
+         * Adds a menu item: spec {path: "Map/Show map", onClick (Lua: fn), shortcut, top, tooltip, icon, checked, separator}. A world package's items go under Tools > <world> > <package> (with top, the world's own top-level menu) and show while the world is in front; a client-level extension's are app menus. A separator's path is the menu it goes in. A shortcut that clashes with the app's, an app-wide command's, another command's or a key binding is dropped: add still returns the id, and the notice says why. Answers {id, notice}.
          * @param spec {path, onClick, shortcut?, top?, tooltip?, icon?, checked?, separator?}; Lua's spec names the function fn.
          * JavaScript: Takes {path, onClick, ...} and returns {id, notice}; notice says when a shortcut was left off because the app uses it.
          * Lua: Takes {path, fn, ...} and returns the id; a shortcut the app uses is dropped without a notice.
          * Permission: ui:menu for world menus, ui:client for app menus.
          */
-        add(spec: Record<string, unknown>): void;
+        add(spec: Record<string, unknown>): Record<string, unknown>;
         /**
-         * Lists this package's menu items.
+         * Lists the menu items you added.
          * JavaScript: Items are {id, name, menuPath, shortcut, enabled, checked, top, separator, owner, package, world, toolbar}.
          * Lua: Items are {id, name, path, shortcut, enabled, checked, top, separator, pending}.
-         * Permission: not verified.
+         * Permission: ui:menu for world menus, ui:client for app menus.
          */
-        list(): void;
+        list(): unknown[];
         /**
-         * Removes a menu item.
+         * Removes a menu item of yours; true when it existed.
          * @param id The id ui.menu.add returned.
-         * Permission: not verified.
+         * Permission: ui:menu for world menus, ui:client for app menus.
          */
-        remove(id: number | string): void;
+        remove(id: number): boolean;
         section: {
           /**
            * Removes one of this package's brand-menu sections; returns whether it existed.
@@ -2173,14 +2173,14 @@ declare namespace wpmu {
           set(spec: Record<string, unknown>): void;
         };
         /**
-         * Changes a menu item.
+         * Changes a menu item of yours: patch {name, tooltip, icon, checked, enabled, shortcut}. Answers {ok, notice}.
          * @param id The id ui.menu.add returned.
          * @param patch {name?, tooltip?, icon?, checked?, enabled?, shortcut?}.
          * JavaScript: Returns {ok, notice}.
          * Lua: Returns true.
-         * Permission: not verified.
+         * Permission: ui:menu for world menus, ui:client for app menus.
          */
-        update(id: number | string, patch: Record<string, unknown>): void;
+        update(id: number, patch: Record<string, unknown>): Record<string, unknown>;
       };
       /**
        * Stub: not implemented.
@@ -2188,12 +2188,12 @@ declare namespace wpmu {
        */
       notice(): void;
       /**
-       * Lists the panels of the world.
+       * Lists the panels of the world as the primary head shows them.
        * JavaScript: Lists the world's panels from its window manager; it fails when there is none.
        * Lua: Lists the panels the client's panels hook gives; with none it lists nothing.
        * Permission: none (needs window manager).
        */
-      panels(): void;
+      panels(): unknown[];
       /**
        * Returns {x, y, inside} in cells for the last pointer position a head reported (wm.SetPointer(head, x, y, inside), ui/wm/pointer.go); null before any head has reported. Fractions allowed. A head reports on every move, and with inside false when the pointer leaves its surface.
        * Permission: none (any window of the caller).
