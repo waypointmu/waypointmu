@@ -161,3 +161,177 @@ func TestRegistryPackagesRefusesAnIndexThatDoesNotVerify(t *testing.T) {
 		t.Fatal("a tampered index was listed")
 	}
 }
+
+// detailRegistry is a registry with a library, packages that need it, and one that declares
+// permissions and ships a changelog.
+func detailRegistry(t *testing.T) *stdtest.Repo {
+	t.Helper()
+	r := stdtest.New(t)
+	r.Add(`{"format":1,"id":"waypointmu/base-lib","kind":"library","version":"1.2.0","title":"Base",`+regTargets+`,
+		"provides":[{"id":"base","lang":"js","module":"b.js","version":"1.2.0"}]}`, map[string]string{"b.js": "export {}"})
+	r.Add(`{"format":1,"id":"waypointmu/chatty","kind":"world","version":"1.0.0","title":"Chatty","scope":"world",`+regTargets+`,
+		"requires":[{"id":"waypointmu/base-lib","version":"^1.0"}],
+		"permissions":[{"name":"send","reason":"types the commands you click"},{"name":"lines","reason":"keeps its settings"}],
+		"entries":[{"lang":"lua","file":"main.lua","priority":1}]}`,
+		map[string]string{"main.lua": "-- x", "CHANGELOG.md": "## 1.0.0\n- first\n"})
+	r.Add(`{"format":1,"id":"waypointmu/other","kind":"world","version":"0.1.0","title":"Other","scope":"world",`+regTargets+`,
+		"requires":[{"id":"waypointmu/base-lib","version":"^1.0"},{"id":"waypointmu/chatty","version":"*"}],
+		"entries":[{"lang":"lua","file":"main.lua","priority":1}]}`, map[string]string{"main.lua": "-- o"})
+	return r
+}
+
+func TestRegistryPackagesCarryRequiresSignerAndDependents(t *testing.T) {
+	r := detailRegistry(t)
+	e := registryEngine(t, r.DataDir())
+	l, err := e.RegistryPackages()
+	if err != nil {
+		t.Fatal(err)
+	}
+	chat, _ := byID(l, "waypointmu/chatty")
+	if len(chat.Requires) != 1 || chat.Requires[0].ID != "waypointmu/base-lib" || chat.Requires[0].Range != "^1.0" || chat.Requires[0].Kind != "library" {
+		t.Fatalf("requires: %+v", chat.Requires)
+	}
+	if chat.Signer == nil || chat.Signer.KeyID == "" || !chat.Signer.Certified {
+		t.Fatalf("signer: %+v", chat.Signer)
+	}
+	if _, perr := time.Parse(time.RFC3339, chat.PublishedAt); perr != nil {
+		t.Fatalf("publishedAt %q: %v", chat.PublishedAt, perr)
+	}
+	// permissions and changelog are not in the listing: they need the archive
+	if len(chat.Permissions) != 0 || chat.Changelog != "" {
+		t.Fatalf("listing opened an archive: %+v", chat)
+	}
+	base, _ := byID(l, "waypointmu/base-lib")
+	if strings.Join(base.Dependents, ",") != "waypointmu/chatty,waypointmu/other" || len(base.Requires) != 0 {
+		t.Fatalf("base: %+v", base)
+	}
+	if c, _ := byID(l, "waypointmu/chatty"); strings.Join(c.Dependents, ",") != "waypointmu/other" {
+		t.Fatalf("chatty dependents: %v", c.Dependents)
+	}
+}
+
+func installYes(t *testing.T, e *Engine, world, id string) {
+	t.Helper()
+	done := make(chan error, 1)
+	go func() { _, err := e.PackageInstall(world, id, ""); done <- err }()
+	for i := 0; i < 400; i++ {
+		if l := e.PendingPackageConsents(); len(l) > 0 {
+			if err := e.AnswerPackageConsent(l[0].ID, true); err != nil {
+				t.Fatal(err)
+			}
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRegistryDependentsIncludeInstalledPackagesAndTheReportRows(t *testing.T) {
+	r := detailRegistry(t)
+	e := registryEngine(t, r.DataDir())
+	installYes(t, e, "w1", "waypointmu/chatty")
+	// the registry now drops nothing; chatty (installed) needs base-lib (installed with it)
+	rep, err := e.RemotePackageReport("w1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var chatRow, baseRow *struct{ reqs, deps string }
+	for _, row := range rep.Packages {
+		var reqs []string
+		for _, n := range row.Requires {
+			reqs = append(reqs, n.ID)
+		}
+		v := &struct{ reqs, deps string }{strings.Join(reqs, ","), strings.Join(row.Dependents, ",")}
+		switch {
+		case strings.HasSuffix(row.ID, "chatty"):
+			chatRow = v
+		case strings.HasSuffix(row.ID, "base-lib"):
+			baseRow = v
+		}
+	}
+	if chatRow == nil || !strings.Contains(chatRow.reqs, "base-lib") {
+		t.Fatalf("chatty row: %+v", chatRow)
+	}
+	if baseRow == nil || !strings.Contains(baseRow.deps, "chatty") {
+		t.Fatalf("base-lib row: %+v", baseRow)
+	}
+	l, err := e.RegistryPackages()
+	if err != nil {
+		t.Fatal(err)
+	}
+	base, _ := byID(l, "waypointmu/base-lib")
+	if !strings.Contains(strings.Join(base.Dependents, ","), "waypointmu/chatty") {
+		t.Fatalf("dependents: %v", base.Dependents)
+	}
+}
+
+func TestRegistryItemDetailReadsArchiveOnceAndCaches(t *testing.T) {
+	r := detailRegistry(t)
+	e := registryEngine(t, r.DataDir())
+	it, err := e.RegistryItemDetail("waypointmu/chatty")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(it.Permissions) != 2 || it.Permissions[0].Name != "send" || it.Permissions[0].Reason == "" || it.Permissions[1].Name != "lines" {
+		t.Fatalf("permissions: %+v", it.Permissions)
+	}
+	if it.ID != "waypointmu/chatty" || it.Version != "1.0.0" || !strings.Contains(it.Changelog, "first") || it.Signer == nil || it.Signer.KeyID == "" || len(it.Requires) != 1 {
+		t.Fatalf("detail: %+v", it)
+	}
+	// remove the archive from the registry: a second look is served from the cache
+	blobs, _ := filepath.Glob(filepath.Join(r.Dir, "blob", "*"))
+	for _, b := range blobs {
+		_ = os.Remove(b)
+	}
+	again, err := e.RegistryItemDetail("waypointmu/chatty")
+	if err != nil || len(again.Permissions) != 2 || !strings.Contains(again.Changelog, "first") {
+		t.Fatalf("cached: %+v %v", again, err)
+	}
+	// a package that was never opened has no archive now: a plain error, not a panic
+	if _, err := e.RegistryItemDetail("waypointmu/other"); err == nil {
+		t.Fatal("a missing archive was read")
+	}
+	if _, err := e.RegistryItemDetail("waypointmu/nothing"); err == nil || !strings.Contains(err.Error(), "does not list") {
+		t.Fatalf("unknown id: %v", err)
+	}
+}
+
+func TestRegistryItemDetailRefusesATamperedArchive(t *testing.T) {
+	r := detailRegistry(t)
+	e := registryEngine(t, r.DataDir())
+	blobs, _ := filepath.Glob(filepath.Join(r.Dir, "blob", "*"))
+	for _, b := range blobs {
+		if err := os.WriteFile(b, []byte("not the archive"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := e.RegistryItemDetail("waypointmu/chatty"); err == nil {
+		t.Fatal("a tampered archive was read")
+	}
+}
+
+func TestRegistryPackagesWithoutTheNewFieldsStillList(t *testing.T) {
+	// the original fake registry has no requires, permissions or changelog
+	r := fakeRegistry(t)
+	e := registryEngine(t, r.DataDir())
+	l, err := e.RegistryPackages()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, _ := byID(l, "waypointmu/chatty")
+	if len(c.Requires) != 0 || len(c.Dependents) != 0 || c.Changelog != "" || len(c.Permissions) != 0 {
+		t.Fatalf("chatty: %+v", c)
+	}
+	b, _ := json.Marshal(c)
+	for _, k := range []string{`"requires"`, `"permissions"`, `"changelog"`, `"dependents"`} {
+		if strings.Contains(string(b), k) {
+			t.Fatalf("%s should be absent: %s", k, b)
+		}
+	}
+	d, err := e.RegistryItemDetail("waypointmu/chatty")
+	if err != nil || len(d.Permissions) != 0 || d.Changelog != "" {
+		t.Fatalf("detail: %+v %v", d, err)
+	}
+}
