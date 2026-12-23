@@ -116,7 +116,9 @@ func (e *Engine) worldIsOpen(world string) bool { return e.sessions[world] != ni
 // it runs on the loop.
 func (e *Engine) menuSectionsChanged() {
 	if e.sc != nil && e.sc.rs != nil {
-		e.emitEvent("", "menu-sections", "menu-sections", e.sc.rs.MenuSections())
+		all := append(e.sc.rs.MenuSections(), e.manifestLauncher()...)
+		sort.SliceStable(all, func(i, j int) bool { return all[i].Order < all[j].Order })
+		e.emitEvent("", "menu-sections", "menu-sections", all)
 	}
 }
 
@@ -127,8 +129,87 @@ func (e *Engine) MenuSections() []js.MenuSection {
 		if e.sc != nil && e.sc.rs != nil {
 			out = e.sc.rs.MenuSections()
 		}
+		out = append(out, e.manifestLauncher()...)
+		sort.SliceStable(out, func(i, j int) bool { return out[i].Order < out[j].Order })
 	})
 	return out
+}
+
+// manifestLauncher turns the launcher items enabled packages declare in their manifests
+// (mpkg.ReadLauncher) into one section per package (id "manifest"). On the loop.
+func (e *Engine) manifestLauncher() []js.MenuSection {
+	var out []js.MenuSection
+	for _, v := range e.extensionViews("") {
+		if !v.Enabled || v.Refused != "" || v.Dir == "" {
+			continue
+		}
+		decls := mpkg.ReadLauncher(v.Dir)
+		if len(decls) == 0 {
+			continue
+		}
+		s := js.MenuSection{Package: v.ID, ID: "manifest", Title: v.ID, Order: 100, Items: []js.MenuSectionItem{}, Footer: []js.MenuSectionItem{}}
+		if m, ok := readExtManifest(v.Dir); ok && m.Title != "" {
+			s.Title = m.Title
+		}
+		for _, d := range decls {
+			if d.Order != nil && len(s.Items) == 0 {
+				s.Order = *d.Order
+			}
+			if d.Group != "" && s.Group == "" {
+				s.Group = d.Group
+			}
+			s.Items = append(s.Items, js.MenuSectionItem{ID: d.ID, Label: d.Label, Icon: d.Icon, Command: d.Command})
+		}
+		out = append(out, s)
+	}
+	return out
+}
+
+// menuCommandsChanged sends the window the command sets extensions own (wpmu.ui.commands).
+func (e *Engine) menuCommandsChanged() {
+	if e.sc != nil && e.sc.rs != nil {
+		e.emitEvent("", "chrome-commands", "chrome-commands", e.sc.rs.ChromeCommands())
+	}
+}
+
+// ChromeCommands are the command sets client-level extensions registered.
+func (e *Engine) ChromeCommands() []js.ChromeCommandSet {
+	out := []js.ChromeCommandSet{}
+	_ = e.Do(func() {
+		if e.sc != nil && e.sc.rs != nil {
+			out = e.sc.rs.ChromeCommands()
+		}
+	})
+	return out
+}
+
+// RunChromeCommand runs a contributed command, as the player's click.
+func (e *Engine) RunChromeCommand(pkg, set, item string) error {
+	err := errors.New("no such command")
+	_ = e.Do(func() {
+		if e.sc != nil && e.sc.rs != nil {
+			front := ""
+			if e.fg != nil {
+				front = e.fg.id()
+			}
+			err = e.sc.rs.RunChromeCommand(pkg, set, item, front)
+		}
+	})
+	return err
+}
+
+// SetChromeInfo is the window telling the engine how its chrome looks (platform, title bar, menu
+// style, width class); wpmu.ui.chrome.info answers with it.
+func (e *Engine) SetChromeInfo(i js.ChromeInfo) {
+	e.chromeMu.Lock()
+	e.chrome = i
+	e.chromeMu.Unlock()
+}
+
+func (e *Engine) chromeInfo() js.ChromeInfo {
+	e.chromeMu.Lock()
+	defer e.chromeMu.Unlock()
+	return e.chrome
 }
 
 // RunMenuSection runs an entry of a contributed section, as the player's click.

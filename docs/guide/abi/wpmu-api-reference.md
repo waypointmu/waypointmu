@@ -2,7 +2,7 @@
 
 # wpmu API reference (generated)
 
-API version: 53. 305 entries.
+API version: 54. 308 entries.
 
 Kinds: `sync` returns its result directly, `async` returns a Promise (JavaScript) or yields (other languages), `stub` exists but throws `wpmu.<name> is not implemented yet`.
 
@@ -256,6 +256,9 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.ui.bar.list` | `opts` | ui:bar (or ui:slot; the exact forms ui:bar:input.above and ui:slot:input.above work too; client-level: also ui:worlds) | same name | This package's entries in the input.above slot. |
 | sync | `wpmu.ui.bar.remove` | `id, opts` | ui:bar (or ui:slot; the exact forms ui:bar:input.above and ui:slot:input.above work too; client-level: also ui:worlds) | same name | wpmu.ui.slot.remove('input.above', id, opts); true when it existed. |
 | sync | `wpmu.ui.bar.set` | `id, spec, opts` | ui:bar (or ui:slot; the exact forms ui:bar:input.above and ui:slot:input.above work too; client-level: also ui:worlds) | same name | wpmu.ui.slot.set('input.above', id, spec, opts): a row of buttons above the input line. |
+| sync | `wpmu.ui.chrome.info` |  | none | none: not applicable: the window chrome is a client-level concern (Lua is one state per world and has no client-level script) | The window chrome as the host draws it: {platform: mac\|windows\|linux\|web, titleBar, menuStyle: menubar\|hamburger\|native, widthClass: narrow\|medium\|wide, launcher}. Read-only, no permission. |
+| sync | `wpmu.ui.commands.remove` | `id` | ui:client | none: client-level extensions only | Removes one of this package's command sets (toolbar buttons, menu entries, palette commands); returns whether it existed. |
+| sync | `wpmu.ui.commands.set` | `spec` | ui:client; hide and order below 100 need ui:chrome.arrange; replaces is for waypointmu/* packages | none: client-level extensions only | Sets (replaces) a command set: {id, items:[{id,label,icon?,hint?,order?,where?:[toolbar,menu,palette],menu?,replaces?,run}], hide?:[builtinId]}; up to 24 items and 24 hidden ids, 4 sets per package. The one command registry feeds the toolbar, menus and Quick palette. Client-level extensions only. |
 | sync | `wpmu.ui.el._begin` |  | none (needs window manager) | none: JS internal: the prelude brackets wpmu.ui.el.batch with it; Lua's batch is one function | Internal: starts a batch of element changes. |
 | sync | `wpmu.ui.el._end` |  | none (needs window manager) | none: JS internal: the prelude brackets wpmu.ui.el.batch with it; Lua's batch is one function | Internal: ends a batch of element changes. |
 | sync | `wpmu.ui.el.ancestors` | `name` | none (needs window manager) | same name | Returns an element's ancestors. |
@@ -294,7 +297,7 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.ui.menu.list` |  | ui:menu for world menus, ui:client for app menus | same name | Lists the menu items you added. |
 | sync | `wpmu.ui.menu.remove` | `id` | ui:menu for world menus, ui:client for app menus | same name | Removes a menu item of yours; true when it existed. |
 | sync | `wpmu.ui.menu.section.remove` | `id` | ui:client | none: client-level extensions only | Removes one of this package's brand-menu sections; returns whether it existed. |
-| sync | `wpmu.ui.menu.section.set` | `spec` | ui:client | none: client-level extensions only | Sets (replaces) a section of the desktop's brand menu: {id, title, items:[{id,label,checked?,hint?,run}], footer:[{id,label,run}]}; up to 24 items, 8 footer entries, 4 sections per package. Items come first, then a separator, then the footer. Client-level extensions only. |
+| sync | `wpmu.ui.menu.section.set` | `spec` | ui:client; an order below 100 needs ui:chrome.arrange (waypointmu/* packages need no prompt) | none: client-level extensions only | Sets (replaces) a section of the desktop's brand menu: {id, title, order?, group?, heading?, icon?, items:[{id,label,checked?,hint?,icon?,run}], footer:[{id,label,run}]}; up to 24 items, 8 footer entries, 4 sections per package. Items come first, then a separator, then the footer. Client-level extensions only. |
 | sync | `wpmu.ui.menu.update` | `id, patch` | ui:menu for world menus, ui:client for app menus | same name | Changes a menu item of yours: patch {name, tooltip, icon, checked, enabled, shortcut}. Answers {ok, notice}. |
 | stub | `wpmu.ui.notice` |  | n/a | none: not implemented in either engine | Stub: not implemented. |
 | sync | `wpmu.ui.panels` |  | none (needs window manager) | same name | Lists the panels of the world as the primary head shows them. |
@@ -1334,6 +1337,14 @@ Entries with parameters list what each one is; where the JavaScript and Lua form
 - `spec`: The same description ui.slot.set takes.
 - `opts` (optional): Options; every field is optional.
 
+### `wpmu.ui.commands.remove`
+
+- `id`: The command set's id.
+
+### `wpmu.ui.commands.set`
+
+- `spec`: {id, items: [{id, label, icon?, hint?, order?, where?: ["toolbar","menu","palette"], menu?, replaces?, run}], hide?: [builtin command ids]}.
+
 ### `wpmu.ui.el.ancestors`
 
 - `name`: The name: of an element, event, setting, theme or world, as the entry says.
@@ -1512,7 +1523,7 @@ Entries with parameters list what each one is; where the JavaScript and Lua form
 
 ### `wpmu.ui.menu.section.set`
 
-- `spec`: {id, title, items: [{id, label, checked?, hint?, run}], footer?: [{id, label, run}]}.
+- `spec`: {id, title, order?, group?, heading?, icon?, items: [{id, label, checked?, hint?, icon?, run}], footer?: [{id, label, run}]}.
 
 ### `wpmu.ui.menu.update`
 
