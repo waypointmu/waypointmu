@@ -182,6 +182,12 @@ func PackageSettingsForm(id string, ps PkgSettings, open func(id string) error) 
 					f[k] = n
 				}
 			}
+			// a bounded whole number is a slider
+			lo, okLo := f["min"].(float64)
+			hi, okHi := f["max"].(float64)
+			if (typ == "int" || typ == "integer") && okLo && okHi && hi > lo && hi-lo <= 200 {
+				f["kind"] = "range"
+			}
 		case "choice", "enum":
 			f["kind"] = "choice"
 			if ch, ok := s["choices"].([]string); ok {
@@ -216,7 +222,7 @@ func PackageSettingsForm(id string, ps PkgSettings, open func(id string) error) 
 	}
 	buttons = append(buttons, map[string]any{"id": "done", "label": "Done", "default": true, "cancel": true})
 	spec, values, err := NormalizeForm(map[string]any{"title": id + " settings", "fields": fields, "buttons": buttons,
-		"description": "Changes apply as you make them.", "live": true})
+		"description": "Changes apply as you make them.", "live": true, "package": id})
 	if err != nil {
 		return FormOpen{}, err
 	}

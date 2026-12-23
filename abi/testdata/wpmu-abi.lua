@@ -40,7 +40,7 @@ function wpmu.crypto.random(n) end
 ---@return string|nil error
 function wpmu.crypto.sha256(input) end
 
---- Shows a form dialog and answers {button, values, cancelled} when it closes. spec: {id?, title, description?, fields: [{id, kind: text|password|number|textarea|check|choice|list|color|label|separator|button, label, hint, help, value, options, min, max, pattern, patternMessage, required, disabled}], buttons: [{id, label, default?, cancel?, keepOpen?}], values?, onChange?(values, fieldId)}. onChange runs while the dialog is open (also for a keepOpen button) and may return {values, errors, fields, message} to update it.
+--- Shows a form dialog and answers {button, values, cancelled} when it closes. spec: {id?, title, description?, package?, fields: [{id, kind: text|password|number|textarea|check|choice|list|color|range|preview|section|label|separator|button, label, hint, help, value, options, min, max, pattern, patternMessage, required, disabled}], buttons: [{id, label, default?, cancel?, keepOpen?}], values?, onChange?(values, fieldId)}. onChange runs while the dialog is open (also for a keepOpen button) and may return {values, errors, fields, message} to update it.
 --- Permission: none (the dialog is labelled with the package that asked; a few at once, a few a minute).
 --- Lua: wpmu.dialog.form(spec, fn): fn({button, values, cancelled}) is called when the dialog closes (without fn the call waits for it, in the script's own body only); spec.onChange is a function(values, fieldId).
 ---@param spec table The description of what to create.

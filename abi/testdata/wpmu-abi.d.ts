@@ -452,7 +452,7 @@ declare namespace wpmu {
        */
       clearRecent(): void;
       /**
-       * Shows a form dialog and answers {button, values, cancelled} when it closes. spec: {id?, title, description?, fields: [{id, kind: text|password|number|textarea|check|choice|list|color|label|separator|button, label, hint, help, value, options, min, max, pattern, patternMessage, required, disabled}], buttons: [{id, label, default?, cancel?, keepOpen?}], values?, onChange?(values, fieldId)}. onChange runs while the dialog is open (also for a keepOpen button) and may return {values, errors, fields, message} to update it.
+       * Shows a form dialog and answers {button, values, cancelled} when it closes. spec: {id?, title, description?, package?, fields: [{id, kind: text|password|number|textarea|check|choice|list|color|range|preview|section|label|separator|button, label, hint, help, value, options, min, max, pattern, patternMessage, required, disabled}], buttons: [{id, label, default?, cancel?, keepOpen?}], values?, onChange?(values, fieldId)}. onChange runs while the dialog is open (also for a keepOpen button) and may return {values, errors, fields, message} to update it.
        * @param spec The description of what to create.
        * JavaScript: Returns a promise of {button, values, cancelled}; spec.onChange is a function (values, fieldId).
        * Lua: wpmu.dialog.form(spec, fn): fn({button, values, cancelled}) is called when the dialog closes (without fn the call waits for it, in the script's own body only); spec.onChange is a function(values, fieldId).

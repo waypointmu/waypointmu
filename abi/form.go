@@ -5,6 +5,7 @@ package abi
 import (
 	"errors"
 	"fmt"
+	"math"
 	"regexp"
 	"strings"
 )
@@ -54,7 +55,8 @@ const (
 )
 
 var formKinds = map[string]bool{"text": true, "password": true, "number": true, "textarea": true, "check": true,
-	"choice": true, "list": true, "color": true, "label": true, "separator": true, "button": true}
+	"choice": true, "list": true, "color": true, "label": true, "separator": true, "button": true,
+	"range": true, "preview": true, "section": true}
 
 var formIDRe = regexp.MustCompile(`^[A-Za-z0-9_.:-]{1,60}$`)
 
@@ -107,10 +109,10 @@ func NormalizeForm(in map[string]any) (spec map[string]any, values map[string]an
 			kind = "text"
 		}
 		if !formKinds[kind] {
-			return nil, nil, fmt.Errorf("field %d: kind %q is none of text, password, number, textarea, check, choice, list, color, label, separator, button", i+1, kind)
+			return nil, nil, fmt.Errorf("field %d: kind %q is none of text, password, number, textarea, check, choice, list, color, range, preview, section, label, separator, button", i+1, kind)
 		}
 		id, _ := f["id"].(string)
-		if kind != "label" && kind != "separator" || id != "" {
+		if kind != "label" && kind != "separator" && kind != "section" || id != "" {
 			if !formIDRe.MatchString(id) {
 				return nil, nil, fmt.Errorf("field %d: id must be 1 to 60 letters, digits or _.:-", i+1)
 			}
@@ -156,6 +158,67 @@ func NormalizeForm(in map[string]any) (spec map[string]any, values map[string]an
 				return nil, nil, fmt.Errorf("field %q: %s must be a number", id, k)
 			}
 		}
+		if kind == "range" {
+			lo, ok1 := f["min"].(float64)
+			hi, ok2 := f["max"].(float64)
+			if !ok1 || !ok2 || !(lo < hi) {
+				return nil, nil, fmt.Errorf("field %q: a range needs min and max, min below max", id)
+			}
+			step := 1.0
+			if st, ok := f["step"].(float64); ok {
+				if !(st > 0) {
+					return nil, nil, fmt.Errorf("field %q: step must be above 0", id)
+				}
+				step = st
+			}
+			out["step"] = step
+			if u, err := strOf(f, "unit", 8); err != nil {
+				return nil, nil, fmt.Errorf("field %q: %v", id, err)
+			} else if u != "" {
+				out["unit"] = u
+			}
+			out["showValue"] = f["showValue"] != false
+			if rm, ok := f["marks"].([]any); ok {
+				if len(rm) > 12 {
+					return nil, nil, fmt.Errorf("field %q: at most 12 marks", id)
+				}
+				marks := make([]any, 0, len(rm))
+				for _, m := range rm {
+					mm, _ := m.(map[string]any)
+					mv, ok := mm["value"].(float64)
+					if !ok || mv < lo || mv > hi {
+						return nil, nil, fmt.Errorf("field %q: a mark {value, label} needs a value between min and max", id)
+					}
+					ml, _ := mm["label"].(string)
+					marks = append(marks, map[string]any{"value": mv, "label": ml})
+				}
+				out["marks"] = marks
+			}
+		}
+		if kind == "preview" {
+			items, _ := f["items"].([]any)
+			if len(items) > 40 {
+				return nil, nil, fmt.Errorf("field %q: at most 40 preview items", id)
+			}
+			if items != nil {
+				out["items"] = items
+			}
+			if h, ok := f["height"].(float64); ok {
+				out["height"] = h
+			}
+			for _, k := range []string{"variant", "density"} {
+				if v, err := strOf(f, k, 16); err != nil {
+					return nil, nil, fmt.Errorf("field %q: %v", id, err)
+				} else if v != "" {
+					out[k] = v
+				}
+			}
+			for _, k := range []string{"fill", "wrap"} {
+				if b, ok := f[k].(bool); ok && b {
+					out[k] = true
+				}
+			}
+		}
 		if kind == "choice" || kind == "list" {
 			ro, _ := f["options"].([]any)
 			if len(ro) == 0 || len(ro) > maxFormOptions {
@@ -182,7 +245,7 @@ func NormalizeForm(in map[string]any) (spec map[string]any, values map[string]an
 			}
 			out["options"] = opts
 		}
-		if id != "" && kind != "label" && kind != "separator" && kind != "button" {
+		if id != "" && kind != "label" && kind != "separator" && kind != "button" && kind != "preview" && kind != "section" {
 			v := f["value"]
 			switch kind {
 			case "check":
@@ -194,6 +257,12 @@ func NormalizeForm(in map[string]any) (spec map[string]any, values map[string]an
 				} else {
 					v = nil
 				}
+			case "range":
+				n, ok := v.(float64)
+				if !ok {
+					n = out["min"].(float64)
+				}
+				v = math.Max(out["min"].(float64), math.Min(out["max"].(float64), n))
 			case "list":
 				var l []any
 				if a, ok := v.([]any); ok {
@@ -260,9 +329,16 @@ func NormalizeForm(in map[string]any) (spec map[string]any, values map[string]an
 		}
 		buttons = append(buttons, ob)
 	}
+	pkgID, err := strOf(in, "package", 120)
+	if err != nil {
+		return nil, nil, err
+	}
 	spec = map[string]any{"title": title, "fields": fields, "buttons": buttons, "live": in["onChange"] != nil || in["live"] == true}
 	if desc != "" {
 		spec["description"] = desc
+	}
+	if pkgID != "" {
+		spec["package"] = pkgID // the window shows the package's own title
 	}
 	if v, ok := in["values"].(map[string]any); ok { // initial values override the fields' own
 		for k, x := range v {
@@ -286,7 +362,7 @@ func init() {
 	Register(
 		&Entry{Path: "dialog.form", Kind: Async, Params: []Param{{Name: "spec", Type: "object"}}, Result: "object", Tier: Shaped, Shapes: []string{"options", "promise", "callback"},
 			PermDoc: "none (the dialog is labelled with the package that asked; a few at once, a few a minute)",
-			Doc:     "Shows a form dialog and answers {button, values, cancelled} when it closes. spec: {id?, title, description?, fields: [{id, kind: text|password|number|textarea|check|choice|list|color|label|separator|button, label, hint, help, value, options, min, max, pattern, patternMessage, required, disabled}], buttons: [{id, label, default?, cancel?, keepOpen?}], values?, onChange?(values, fieldId)}. onChange runs while the dialog is open (also for a keepOpen button) and may return {values, errors, fields, message} to update it.",
+			Doc:     "Shows a form dialog and answers {button, values, cancelled} when it closes. spec: {id?, title, description?, package?, fields: [{id, kind: text|password|number|textarea|check|choice|list|color|range|preview|section|label|separator|button, label, hint, help, value, options, min, max, pattern, patternMessage, required, disabled}], buttons: [{id, label, default?, cancel?, keepOpen?}], values?, onChange?(values, fieldId)}. onChange runs while the dialog is open (also for a keepOpen button) and may return {values, errors, fields, message} to update it.",
 			AsyncHandler: func(c Ctx, a Args, done func(any, error)) {
 				h := c.Hosts().Form
 				if h == nil || c.Front() == "tui" {

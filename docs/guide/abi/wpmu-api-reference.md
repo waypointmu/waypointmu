@@ -22,7 +22,7 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.crypto.sha256` | `input` | none | same name | Returns the hex SHA-256 of a string. |
 | sync | `wpmu.dialog.available` |  | none | none: client-level extensions only | Reports whether native file dialogs exist in this client. |
 | sync | `wpmu.dialog.clearRecent` |  | dialog:files | none: client-level extensions only | Clears the list of files the extension picked recently. |
-| async | `wpmu.dialog.form` | `spec` | none (the dialog is labelled with the package that asked; a few at once, a few a minute) | same name | Shows a form dialog and answers {button, values, cancelled} when it closes. spec: {id?, title, description?, fields: [{id, kind: text\|password\|number\|textarea\|check\|choice\|list\|color\|label\|separator\|button, label, hint, help, value, options, min, max, pattern, patternMessage, required, disabled}], buttons: [{id, label, default?, cancel?, keepOpen?}], values?, onChange?(values, fieldId)}. onChange runs while the dialog is open (also for a keepOpen button) and may return {values, errors, fields, message} to update it. |
+| async | `wpmu.dialog.form` | `spec` | none (the dialog is labelled with the package that asked; a few at once, a few a minute) | same name | Shows a form dialog and answers {button, values, cancelled} when it closes. spec: {id?, title, description?, package?, fields: [{id, kind: text\|password\|number\|textarea\|check\|choice\|list\|color\|range\|preview\|section\|label\|separator\|button, label, hint, help, value, options, min, max, pattern, patternMessage, required, disabled}], buttons: [{id, label, default?, cancel?, keepOpen?}], values?, onChange?(values, fieldId)}. onChange runs while the dialog is open (also for a keepOpen button) and may return {values, errors, fields, message} to update it. |
 | sync | `wpmu.dialog.form.close` | `id` | none (a package's own forms) | same name | Closes an open form of this package, named by its spec.id; its call answers as cancelled. |
 | sync | `wpmu.dialog.form.update` | `id, patch` | none (a package's own forms) | same name | Updates an open form of this package, named by its spec.id: patch {values: {field: value}, errors: {field: message}, fields: {field: {label, hint, help, options, disabled}}, message}. |
 | async | `wpmu.dialog.openFile` | `opts` | dialog:files | none: client-level extensions only | Shows the native open-file panel and returns the chosen file. |
@@ -222,10 +222,10 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.ui._raw.mudart.info` | `source` | not verified | same name | Raw art primitive: describes a mudart source. |
 | sync | `wpmu.ui._raw.patch` | `tree, ops` | none (a package's own trees) | same name | Internal: the widget primitive under wpmu.ui (cairn builds on it). Applies patches to one of the package's trees. |
 | sync | `wpmu.ui._raw.setData` | `root, value` | none (a package's own data) | same name | Internal: the widget primitive under wpmu.ui (cairn builds on it). Sets the package's data root. |
-| sync | `wpmu.ui._raw.target.list` | `address, opts` | by target: shell:<slot> ui:slot:<slot> (blank ui:slot: any slot); own and same-namespace windows, and inline or edge on the text area: ui:overlay; over the text area: ui:overlay.cover; another namespace's window: ui:overlay.other:<window key>[#region] (blank: any); client-level: also ui:worlds | none: pending Lua port: the target API (items on windows and regions, ui:overlay* permissions) is JS only for now; Lua has the shell slots | wpmu.ui.target(address).list(opts?): this package's items on the target, each with its normalised target address, window, region, mode and content. |
-| sync | `wpmu.ui._raw.target.need` | `address, mode` | none | none: pending Lua port: see ui._raw.target.list | wpmu.ui.target(address).need(mode?): the permission the target needs for mode, as {permission, describe, warning, warningLevel}. target(address).request(why?) asks the player for exactly that permission, naming the target in the prompt. |
-| sync | `wpmu.ui._raw.target.put` | `address, id, spec, opts` | by target: shell:<slot> ui:slot:<slot> (blank ui:slot: any slot); own and same-namespace windows, and inline or edge on the text area: ui:overlay; over the text area: ui:overlay.cover; another namespace's window: ui:overlay.other:<window key>[#region] (blank: any); client-level: also ui:worlds | none: pending Lua port: see ui._raw.target.list | wpmu.ui.target(address).put(id, spec, opts?): adds or replaces this package's item id on a target. address: [world:<w>/ \| client/]shell:<slot> \| window:<key>[#region] (window:textport is the text area; aliases console, main; a bare window id is the caller's own; the bracket form world[<w>].window[<k>].region[<r>] is the same address). spec is the slot spec ({title?, order?, items \| layout, bindings?, onEvent? \| canvas: {surface: <a gfx.sketch surface id>, alt, hit?: [{id,x,y,w,h,label}]}}) plus, for a window or region, {mode: inline\|edge\|over, anchor: nw\|n\|ne\|w\|c\|e\|sw\|s\|se\|fill, size: {w,h} pixels or "30%", opacity (over: at most 0.85), interactive (over), title (required)}. Caps: 4 entries per target, 16 items on windows per world, canvas 1 megapixel and 30 frames a second, hit regions 4 and at most 25 percent of the canvas. A click runs the package's function as the player's own act. Not available on the terminal and mobile front ends yet (wpmu.ui.targets() says). |
-| sync | `wpmu.ui._raw.target.remove` | `address, id, opts` | by target: shell:<slot> ui:slot:<slot> (blank ui:slot: any slot); own and same-namespace windows, and inline or edge on the text area: ui:overlay; over the text area: ui:overlay.cover; another namespace's window: ui:overlay.other:<window key>[#region] (blank: any); client-level: also ui:worlds | none: pending Lua port: see ui._raw.target.list | wpmu.ui.target(address).remove(id, opts?): removes this package's item id; true when it existed. |
+| sync | `wpmu.ui._raw.target.list` | `address, opts` | as put | same name | Internal under wpmu.ui.target(address).list(opts): this package's items on the address. |
+| sync | `wpmu.ui._raw.target.need` | `address, mode` | none | same name | Internal under wpmu.ui.target(address).need(mode): the permission the target needs: {permission, describe, warning, warningLevel}. |
+| sync | `wpmu.ui._raw.target.put` | `address, id, spec, opts` | ui:slot:<slot> for a shell slot; ui:overlay for own windows and those of the same namespace; ui:overlay.cover for the text area with mode over; ui:overlay.other:<window> for another package's window | same name | Internal under wpmu.ui.target(address).put(id, spec, opts): adds or replaces this package's item on the address. spec is the slot spec plus, for a window or region: mode (inline, edge or over), anchor (nw n ne w c e sw s se fill), size {w, h} (pixels or "30%"), opacity (0.05 to 1), interactive (over only) and title (required for a window item unless a canvas gives alt); canvas is {surface: <id of the package's own gfx.sketch surface>, alt (required), hit: [{id, x, y, w, h, label}]}. |
+| sync | `wpmu.ui._raw.target.remove` | `address, id, opts` | as put | same name | Internal under wpmu.ui.target(address).remove(id, opts): removes this package's item; true when it existed. |
 | sync | `wpmu.ui._raw.unmount` | `tree` | none (a package's own trees) | same name | Internal: the widget primitive under wpmu.ui (cairn builds on it). Unmounts one of the package's trees. |
 | sync | `wpmu.ui._raw.wm.attention` | `id, level` | not verified | same name | Raw window primitive: flags a window for attention. |
 | sync | `wpmu.ui._raw.wm.bind` | `tree, node, prop, source, scope` | not verified | same name | Raw window primitive: binds a node property to a data source. |
@@ -255,7 +255,7 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.ui.arrangement.set` | `a, opts` | ui:arrangement (client-level: also ui:worlds) | same name | Replaces the world's arrangement with an object as get returns it (up to 1 MiB): open windows and widgets move at once, and windows opened later and the next session find it. {} is the empty arrangement. Options {world}. Raises arrangement.changed {world}. |
 | sync | `wpmu.ui.bar.list` | `opts` | ui:bar (or ui:slot; the exact forms ui:bar:input.above and ui:slot:input.above work too; client-level: also ui:worlds) | same name | This package's entries in the input.above slot. |
 | sync | `wpmu.ui.bar.remove` | `id, opts` | ui:bar (or ui:slot; the exact forms ui:bar:input.above and ui:slot:input.above work too; client-level: also ui:worlds) | same name | wpmu.ui.slot.remove('input.above', id, opts); true when it existed. |
-| sync | `wpmu.ui.bar.set` | `id, spec, opts` | ui:bar (or ui:slot; the exact forms ui:bar:input.above and ui:slot:input.above work too; client-level: also ui:worlds) | same name | wpmu.ui.slot.set('input.above', id, spec, opts): a row of buttons above the input line (the action bar), e.g. a room's exits. Pass id first. |
+| sync | `wpmu.ui.bar.set` | `id, spec, opts` | ui:bar (or ui:slot; the exact forms ui:bar:input.above and ui:slot:input.above work too; client-level: also ui:worlds) | same name | wpmu.ui.slot.set('input.above', id, spec, opts): a row of buttons above the input line. |
 | sync | `wpmu.ui.el._begin` |  | none (needs window manager) | none: JS internal: the prelude brackets wpmu.ui.el.batch with it; Lua's batch is one function | Internal: starts a batch of element changes. |
 | sync | `wpmu.ui.el._end` |  | none (needs window manager) | none: JS internal: the prelude brackets wpmu.ui.el.batch with it; Lua's batch is one function | Internal: ends a batch of element changes. |
 | sync | `wpmu.ui.el.ancestors` | `name` | none (needs window manager) | same name | Returns an element's ancestors. |
@@ -299,13 +299,13 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | stub | `wpmu.ui.notice` |  | n/a | none: not implemented in either engine | Stub: not implemented. |
 | sync | `wpmu.ui.panels` |  | none (needs window manager) | same name | Lists the panels of the world as the primary head shows them. |
 | sync | `wpmu.ui.pointer` |  | none (any window of the caller) | same name | Returns {x, y, inside} in cells for the last pointer position a head reported (wm.SetPointer(head, x, y, inside), ui/wm/pointer.go); null before any head has reported. Fractions allowed. A head reports on every move, and with inside false when the pointer leaves its surface. |
-| sync | `wpmu.ui.slot.list` | `opts` | ui:slot:<slot> (blank ui:slot: any slot; ui:bar suffices for input.above; client-level: also ui:worlds) | same name | This package's slot entries in the world as [{slot, id, title, order, items \| layout, bindings}]. Options {world}: a world package acts on its own world; a client-level extension names it and needs ui:worlds. Not available on the terminal and mobile front ends ("not available on this front end"). |
-| sync | `wpmu.ui.slot.remove` | `slot, id, opts` | ui:slot:<slot> (blank ui:slot: any slot; ui:bar suffices for input.above; client-level: also ui:worlds) | same name | Removes this package's entry id from a slot; true when it existed. Options {world}: a world package acts on its own world; a client-level extension names it and needs ui:worlds. Not available on the terminal and mobile front ends ("not available on this front end"). |
-| sync | `wpmu.ui.slot.set` | `slot, id, spec, opts` | ui:slot:<slot> (blank ui:slot: any slot; ui:bar suffices for input.above; client-level: also ui:worlds) | same name | Sugar for wpmu.ui.target("shell:<slot>").put(id, spec, opts). Puts or replaces this package's entry id in a shell slot (input.above: a wrapping row of buttons above the input line; input.below; status.left/right: small items in the status bar; header.right: the top bar). spec is {title?, order?, items: [{id, label (1-24 chars), hint?, icon?, primary?, disabled?, run}]} (max 32) or {title?, order?, layout: '<hbox>..</hbox>', bindings?: {name: value}, onEvent?: fn}: a layout of hbox, vbox, label, button, gauge, bar, image, spacer, where {name} is replaced by a binding; set(slot, id, {bindings}) alone updates the bindings. Max 4 entries per package per slot; changes are coalesced to about ten a second. A click calls run (or onEvent) as the player's own act. Options {world}: a world package acts on its own world; a client-level extension names it and needs ui:worlds. Not available on the terminal and mobile front ends ("not available on this front end"). |
-| sync | `wpmu.ui.slot.slots` |  | none | same name | The slots this front end lays out for scripts: input.above, input.below, status.left, status.right, header.right on the desktop and web shells; [] elsewhere. |
-| sync | `wpmu.ui.targets` | `opts` | none | none: pending Lua port: the target API is JS only for now (Lua has the shell slots) | What this front end supports for on-screen items: {front, shell: {<slot>: {status, note}}, window, modes: {inline, edge, over}, content: {items, layout, canvas}}; status is "available", "not available yet" (meant for this front end, not coded) or "not available" (never). |
+| sync | `wpmu.ui.slot.list` | `opts` | ui:slot:<slot> (blank ui:slot: any slot; ui:bar suffices for input.above; client-level: also ui:worlds) | same name | This package's slot entries in the world as [{slot, id, title, order, items \| layout, ...}]. |
+| sync | `wpmu.ui.slot.remove` | `slot, id, opts` | ui:slot:<slot> (blank ui:slot: any slot; ui:bar suffices for input.above; client-level: also ui:worlds) | same name | Removes this package's entry id from a slot; true when it existed. Options {world} (client-level extensions). |
+| sync | `wpmu.ui.slot.set` | `slot, id, spec, opts` | ui:slot:<slot> (blank ui:slot: any slot; ui:bar suffices for input.above; client-level: also ui:worlds) | same name | Puts or replaces this package's entry id in a shell slot (sugar for wpmu.ui.target("shell:<slot>").put(id, spec, opts)). spec is buttons {title?, order?, items: [{id, label, hint?, icon?, primary?, disabled?, run, group?, role?, hue?, active?, menu?, fold?} or {id, kind: "divider"\|"spacer"}], variant?, caption?, fill?, wrap?, density?, height?}, or a layout {title?, order?, layout: "<hbox>...</hbox>", bindings?, onEvent?} (a click on a button calls onEvent({id, event: "click"}); {bindings} alone updates the existing entry), or a canvas. Limits: 4 entries per package per slot, 64 items, labels 1 to 24 characters, a layout of up to 8 KiB, 64 elements and depth 6, 64 bindings. A package may change a world's slots about ten times a second; changes inside that window are coalesced. Entries are not kept: a package fills them again when the world connects. Callbacks run only by the player's click. |
+| sync | `wpmu.ui.slot.slots` |  | none | same name | The slots this front end lays out for scripts: input.above, input.below, status.left, status.right, header.right (none on a front end without them). |
+| sync | `wpmu.ui.targets` | `opts` | none | same name | What this front end supports for on-screen items: {front, shell: {<slot>: {status, ...}}, window, modes, content forms}. |
 | sync | `wpmu.ui.windowSize` | `name` | none | same name | Returns a window's size in character cells, or null when there is no such window the caller may see or no display is attached. |
-| sync | `wpmu.ui.windows` | `opts` | none | none: pending Lua port: the target API is JS only for now (Lua has the shell slots) | The open windows of this world (opts {world} or a world name: a client-level extension with ui:worlds names another): [{key, name, owner, title, regions}]. The text area is first, with key and name "textport". A window's key is <owner>/<id>, its name the id its author gave it; both are stable across reconnects and layout changes (an anonymous window is win<N> and is not). |
+| sync | `wpmu.ui.windows` | `opts` | none (a client-level extension naming another world also needs ui:worlds) | same name | The open windows of this world (opts {world} or a world name: a client-level extension may name another): [{key, name, owner, title, regions}]. |
 | sync | `wpmu.use` | `id` | none (the player is asked for a package that is not installed) | same name | Switches on a widget or an available package for the world. |
 | sync | `wpmu.widgets.list` | `opts` | ui:widgets (client-level: also ui:worlds) | same name | Lists the player's widgets in a world: [{id, name, package, builtIn, installed, on, onAll, rules}], rules being one plain sentence on when the widget is suggested. Options {world}: a world package acts on its own world only; a client-level extension names the world and also needs ui:worlds. Includes first-party widgets whose package is not installed (installed: false). |
 | sync | `wpmu.widgets.rules.get` | `id` | ui:widgets | same name | The widget's two suggestion trees, {when, never} (each a node or null). A node is a group {op: "all"\|"any", not?, items: [node]} (AND / OR, up to 6 levels and 64 parts) or a condition {kind, values: [any-of], not?, regex?} where kind is oob (GMCP or MSDP message names, as prefixes), game (game kinds, families or TinyFugue world types), world (world ids) or text (text on ordinary lines; regex: true for patterns). The widget is suggested when when holds and never does not; a positive exact-world condition in when wins over never. |
@@ -1177,25 +1177,25 @@ Entries with parameters list what each one is; where the JavaScript and Lua form
 ### `wpmu.ui._raw.target.list`
 
 - `address`: A target address: shell:<slot>, window:<name>[#region] or the long form world[w].window[x].region[y].
-- `opts`: Options; every field is optional.
+- `opts` (optional): Options; every field is optional.
 
 ### `wpmu.ui._raw.target.need`
 
 - `address`: A target address: shell:<slot>, window:<name>[#region] or the long form world[w].window[x].region[y].
-- `mode`: The mode: a blend mode, a map mode or a permission mode (put, list), as the entry says.
+- `mode` (optional): The mode: a blend mode, a map mode or a permission mode (put, list), as the entry says.
 
 ### `wpmu.ui._raw.target.put`
 
 - `address`: A target address: shell:<slot>, window:<name>[#region] or the long form world[w].window[x].region[y].
 - `id`: The id of the thing the call is about (an item, a binding, a hint, a window).
 - `spec`: The description of what to create.
-- `opts`: Options; every field is optional.
+- `opts` (optional): Options; every field is optional.
 
 ### `wpmu.ui._raw.target.remove`
 
 - `address`: A target address: shell:<slot>, window:<name>[#region] or the long form world[w].window[x].region[y].
 - `id`: The id of the thing the call is about (an item, a binding, a hint, a window).
-- `opts`: Options; every field is optional.
+- `opts` (optional): Options; every field is optional.
 
 ### `wpmu.ui._raw.unmount`
 
@@ -1321,18 +1321,18 @@ Entries with parameters list what each one is; where the JavaScript and Lua form
 
 ### `wpmu.ui.bar.list`
 
-- `opts`: Options; every field is optional.
+- `opts` (optional): Options; every field is optional.
 
 ### `wpmu.ui.bar.remove`
 
 - `id`: The id of the thing the call is about (an item, a binding, a hint, a window).
-- `opts`: Options; every field is optional.
+- `opts` (optional): Options; every field is optional.
 
 ### `wpmu.ui.bar.set`
 
 - `id`: The bar's id.
 - `spec`: The same description ui.slot.set takes.
-- `opts`: Options; every field is optional.
+- `opts` (optional): Options; every field is optional.
 
 ### `wpmu.ui.el.ancestors`
 
@@ -1528,24 +1528,24 @@ Entries with parameters list what each one is; where the JavaScript and Lua form
 
 ### `wpmu.ui.slot.list`
 
-- `opts`: Options; every field is optional.
+- `opts` (optional): Options; every field is optional.
 
 ### `wpmu.ui.slot.remove`
 
 - `slot`: The shell slot, for example status.left (wpmu.ui.slot.slots() lists them).
 - `id`: The id of the thing the call is about (an item, a binding, a hint, a window).
-- `opts`: Options; every field is optional.
+- `opts` (optional): Options; every field is optional.
 
 ### `wpmu.ui.slot.set`
 
 - `slot`: The shell slot, for example status.left (wpmu.ui.slot.slots() lists them).
 - `id`: The id of the thing the call is about (an item, a binding, a hint, a window).
 - `spec`: {title?, order?, items: [{id, label, run, hint?, icon?, primary?, disabled?}]} or {layout, bindings?, onEvent?} or {canvas}: exactly one of items, layout and canvas.
-- `opts`: Options; every field is optional.
+- `opts` (optional): Options; every field is optional.
 
 ### `wpmu.ui.targets`
 
-- `opts`: Options; every field is optional.
+- `opts` (optional): Options; every field is optional.
 
 ### `wpmu.ui.windowSize`
 
@@ -1553,7 +1553,7 @@ Entries with parameters list what each one is; where the JavaScript and Lua form
 
 ### `wpmu.ui.windows`
 
-- `opts`: Options; every field is optional.
+- `opts` (optional): Options; every field is optional.
 
 ### `wpmu.use`
 
