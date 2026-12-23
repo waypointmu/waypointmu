@@ -157,6 +157,7 @@ cairn.worlds = services.worlds
 cairn.screens = services.screens
 cairn.bar = services.bar
 cairn.menu = services.menu
+cairn.chrome = services.chrome
 cairn.arrangement = services.arrangement
 cairn.exec = services.exec
 cairn.dialog = services.dialog

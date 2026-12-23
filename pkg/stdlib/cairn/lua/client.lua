@@ -77,6 +77,8 @@ local function abilities()
     screens = abi.screens ~= nil and abi.screens.register ~= nil,
     bar = abi.bar ~= nil and abi.bar.set ~= nil,
     menu = abi.menu ~= nil and abi.menu.section ~= nil and abi.menu.section.set ~= nil,
+    chromeCommands = abi.commands ~= nil and abi.commands.set ~= nil,
+    chrome = abi.chrome ~= nil and abi.chrome.info ~= nil,
     arrangement = abi.arrangement ~= nil and abi.arrangement.get ~= nil,
     exec = abi.exec ~= nil and abi.exec.run ~= nil,
     dialog = abi.dialog ~= nil,

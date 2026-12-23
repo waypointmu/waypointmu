@@ -420,7 +420,9 @@ abi.world = optional(host.world, { "gplus", "control" })
 abi.screens = optional(host.screen, { "available", "register", "show", "post", "unregister", "open", "message" })
 if isTable(host.ui) then
   abi.bar = optional(host.ui.bar, { "set", "remove", "list" })
-  if isTable(host.ui.menu) then abi.menu = { section = optional(host.ui.menu.section, { "set" }) } end
+  if isTable(host.ui.menu) then abi.menu = { section = optional(host.ui.menu.section, { "set", "remove" }) } end
+  abi.commands = optional(host.ui.commands, { "set", "remove" })
+  abi.chrome = optional(host.ui.chrome, { "info" })
   abi.arrangement = optional(host.ui.arrangement, { "get", "set", "legacy", "capabilities" })
   if type(host.ui.target) == "function" then abi.target = function(...) return host.ui.target(...) end end
 end
