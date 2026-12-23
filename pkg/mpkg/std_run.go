@@ -356,6 +356,11 @@ func (m *Manager) stdHost(g *gmcpkg.Manager, world string, r gmcpkg.Installed) (
 				return true
 			}
 			// a yes for this session only is kept by the client's permission manager
+			if strings.HasPrefix(permission, gmcpkg.EnginePlatform+"/"+perm.GMCPSendPrefix) {
+				// sending GMCP: decided by Decide from the declaration and the install answer
+				pm := m.o.Perms
+				return pm != nil && pm() != nil && pm().Check(m.stdPrincipal(world, id), engineCap(permission)) == perm.Allow
+			}
 			pm := m.stdAsks(permission)
 			return pm != nil && pm.Check(m.stdPrincipal(world, id), engineCap(permission)) == perm.Allow
 		},
@@ -684,6 +689,9 @@ func engineCap(name string) perm.Capability {
 // stdImplicit is what the engine gives every package in its own world without a declaration
 // (perm's implicit list without send and lines, which the standard asks a package to declare).
 func stdImplicit(c perm.Capability) bool {
+	if _, send := perm.GMCPSendName(c); send {
+		return false // sending GMCP to the game is declared, like send and lines
+	}
 	switch c {
 	case perm.UIWorld, perm.Store, perm.Media, perm.FetchGamePacks:
 		return true
@@ -749,6 +757,21 @@ func stdAllowed(g *gmcpkg.Manager, world, id string, c perm.Capability) bool {
 	return false
 }
 
+// stdSendAllowed reports whether the package declared gmcp:<name> for c, or a prefix of it that
+// covers it, and was granted that.
+func stdSendAllowed(g *gmcpkg.Manager, r gmcpkg.Installed, p perm.Principal, c perm.Capability) bool {
+	for _, d := range r.Permissions {
+		dc := engineCap(d.Name)
+		if !strings.HasPrefix(string(dc), "gmcp:") || dc == perm.GMCPSupports || !perm.Covers(dc, c) {
+			continue
+		}
+		if ok, err := g.Allowed(p.World, p.ID, d.Name); err == nil && ok {
+			return true
+		}
+	}
+	return false
+}
+
 func stdDeclares(r gmcpkg.Installed, c perm.Capability) bool {
 	return slices.ContainsFunc(r.Permissions, func(p gmcpkg.Permission) bool { return perm.Covers(engineCap(p.Name), c) })
 }
@@ -776,6 +799,16 @@ func (m *Manager) Decide(p perm.Principal, c perm.Capability) (perm.Decision, bo
 			}
 		}
 		return perm.Allow, true
+	}
+	// sending GMCP is decided as the gmcp:<name> the package declares: its declaration (or a
+	// declared prefix that covers it) and the player's yes at install
+	sendName, isSend := perm.GMCPSendName(c)
+	if isSend {
+		c = perm.GMCP(sendName)
+		if stdSendAllowed(g, r, p, c) {
+			return perm.Allow, true
+		}
+		return perm.Deny, true
 	}
 	if stdAllowed(g, p.World, p.ID, c) {
 		return perm.Allow, true

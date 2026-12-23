@@ -693,7 +693,7 @@ declare namespace wpmu {
        */
       replayed(name: string): boolean;
       /**
-       * Sends a GMCP message (package name and optional JSON data).
+       * Sends a GMCP message (package name and optional JSON data). A package of the standard must declare gmcp:<name> (or the prefix that covers it).
        * @param pkg The package id; "" is the client as a whole.
        * @param data The payload: text, or a JSON-compatible value.
        * Permission: gmcp:<pkg>.

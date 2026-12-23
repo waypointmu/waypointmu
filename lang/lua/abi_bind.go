@@ -52,6 +52,9 @@ func (c luaCtx) Check(capability string) error {
 	if c.r.may(c.so, p) {
 		return nil
 	}
+	if strings.HasPrefix(capability, "gmcp:send:") {
+		p = capability // said as JavaScript says it
+	}
 	return fmt.Errorf("%w: %v", abi.ErrPermission, c.r.refusal(c.so, p))
 }
 func (c luaCtx) World() string          { return c.r.cur.world }

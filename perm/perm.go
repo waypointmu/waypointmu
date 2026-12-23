@@ -120,6 +120,19 @@ func FSWrite(path string) Capability { return Capability("fs:write:" + path) }
 func Net(host string) Capability     { return Capability("net:" + strings.ToLower(host)) }
 func GMCP(pkg string) Capability     { return Capability("gmcp:" + pkg) }
 
+// GMCPSendPrefix starts the capability of sending one GMCP message to the game. Anything else a
+// package does with gmcp:<name> (receiving, claiming) is implicit for a package in its world; a
+// send is an outward action, so a package of the standard has to declare gmcp:<name> for it.
+const GMCPSendPrefix = "gmcp:send:"
+
+// GMCPSend is the permission to send the GMCP message name to the game.
+func GMCPSend(name string) Capability { return Capability(GMCPSendPrefix + name) }
+
+// GMCPSendName reports the message name when c is a GMCPSend capability.
+func GMCPSendName(c Capability) (string, bool) {
+	return strings.CutPrefix(string(c), GMCPSendPrefix)
+}
+
 // Exec is running the one program at an absolute path (wpmu.exec). It is only ever asked, once
 // per path, through Confirm: it is no capability a manifest declares (that is Process).
 func Exec(path string) Capability { return Capability("exec:" + path) }

@@ -214,7 +214,7 @@ function wpmu.gmcp.release(handle) end
 ---@return string|nil error
 function wpmu.gmcp.replayed(name) end
 
---- Sends a GMCP message (package name and optional JSON data).
+--- Sends a GMCP message (package name and optional JSON data). A package of the standard must declare gmcp:<name> (or the prefix that covers it).
 --- Permission: gmcp:<pkg>.
 ---@param pkg string The package id; "" is the client as a whole.
 ---@param data? any The payload: text, or a JSON-compatible value.
