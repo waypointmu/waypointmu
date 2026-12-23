@@ -2688,7 +2688,7 @@ var msdp = {
 };
 var pkg = {
   settings: {
-    /** Opens the Package Manager on the Settings section of a package (default: this package). Another package's needs the client-level permission `ui:client`. */
+    /** Pops up the settings dialog of a package (default: this package). Another package's needs the client-level permission `ui:client`. */
     open(packageId) {
       return need(abi2.pkg?.settings, "pkg.settings.open", "pkg").open(packageId);
     }

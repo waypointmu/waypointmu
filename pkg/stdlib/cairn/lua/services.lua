@@ -121,7 +121,7 @@ end
 --- The package manager's settings window (`wpmu.pkg.settings`).
 M.pkg = { settings = {} }
 
---- Opens the Package Manager on the Settings section of a package (default: this package). Another package's needs the
+--- Pops up the settings dialog of a package (default: this package). Another package's needs the
 --- client-level permission `ui:client`.
 --- @param packageId string|nil The package id; nil for this package.
 --- @return boolean True when opened.
