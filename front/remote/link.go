@@ -146,6 +146,7 @@ type Link struct {
 	agreed    []string
 	focus     map[string]ScriptFocus // head.scripts per session (scripts.go)
 	lk        linkLock               // the control lock as the engine told it (lock.go)
+	size      map[string][2]int      // the window's last size per session (cols, rows): sent again after an attach
 	joins     map[string]mux.Caps    // sessions whose GMCP+ this display presents (gplus.go)
 	sent      map[string]bool        // joins sent on this connection
 	retry     *time.Timer
@@ -349,6 +350,7 @@ func (l *Link) attachAll(ctx context.Context) error {
 		if err := c.Attach(ctx, id, since[id], l.cfg.MaxBacklog); err != nil && first == nil {
 			first = err
 		}
+		l.resendSize(ctx, c, id)
 	}
 	l.mu.Lock()
 	after := l.setStateLocked(StateAttached, "", "")
@@ -578,6 +580,7 @@ func (l *Link) sessionState(c *wire.Client, s proto.SessionInfo) {
 	if attach {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		_ = c.Attach(ctx, s.ID, since, l.cfg.MaxBacklog)
+		l.resendSize(ctx, c, s.ID)
 		cancel()
 	}
 }
@@ -672,6 +675,19 @@ func (l *Link) resync(c *wire.Client) {
 	l.worldsReset() // a worlds.changed may have been among what the engine dropped
 	for _, id := range ids {
 		_ = c.Attach(ctx, id, since[id], l.cfg.MaxBacklog)
+		l.resendSize(ctx, c, id)
+	}
+}
+
+// resendSize tells the engine a session's window size again after an attach (a new connection, a resync,
+// a session that appeared): a size sent while the link was down or the session not attached yet was lost,
+// and the window's layout does not change again by itself to send it. Nothing when none was reported.
+func (l *Link) resendSize(ctx context.Context, c *wire.Client, session string) {
+	l.mu.Lock()
+	sz, ok := l.size[session]
+	l.mu.Unlock()
+	if ok {
+		_ = c.Resize(ctx, session, sz[0], sz[1])
 	}
 }
 
@@ -886,6 +902,12 @@ func (l *Link) Input(in head.Input) {
 		caps := *in.Caps
 		l.mu.Lock()
 		l.cfg.Display = &caps
+		if in.Kind == head.Resize && in.Session != "" {
+			if l.size == nil {
+				l.size = map[string][2]int{}
+			}
+			l.size[in.Session] = [2]int{caps.Cols, caps.Rows}
+		}
 		l.mu.Unlock()
 		if l.Has(FeatDisplay) {
 			l.raw(TDisplay, DisplayOf(caps))

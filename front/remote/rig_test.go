@@ -7,6 +7,7 @@ import (
 	"crypto/ed25519"
 	"crypto/tls"
 	"encoding/json"
+	"fmt"
 	"net/http/httptest"
 	"strings"
 	"sync"
@@ -33,6 +34,7 @@ type engine struct {
 	srv  *Server
 
 	mu       sync.Mutex
+	resizes  []string // "session CxR", every swp resize the engine heard
 	sessions map[string]*fsession
 	order    []string
 	inputs   []head.Input
@@ -186,8 +188,18 @@ func (e *engine) Send(p wire.Peer, id, text string) error {
 	e.line(id, text, proto.KindEcho)
 	return nil
 }
-func (e *engine) Ack(wire.Peer, string, uint64) error        { return nil }
-func (e *engine) Resize(wire.Peer, string, int, int) error   { return nil }
+func (e *engine) Ack(wire.Peer, string, uint64) error { return nil }
+func (e *engine) Resize(_ wire.Peer, session string, cols, rows int) error {
+	e.mu.Lock()
+	e.resizes = append(e.resizes, fmt.Sprintf("%s %dx%d", session, cols, rows))
+	e.mu.Unlock()
+	return nil
+}
+func (e *engine) resizesCopy() []string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return append([]string(nil), e.resizes...)
+}
 func (e *engine) CapsChanged(wire.Peer)                      {}
 func (e *engine) SendSecret(p wire.Peer, id, t string) error { return nil }
 
