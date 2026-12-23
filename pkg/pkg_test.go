@@ -244,3 +244,12 @@ func TestStagingRepository(t *testing.T) {
 		t.Fatalf("check: %v %v", err, probs)
 	}
 }
+
+// The engine declares the host interfaces gmcpkg's platform table gives it, which is what the
+// command line's -platform profile uses: cairn-js's manifest asks for cairn 18.
+func TestStdConfigProvidesTheCairnABI(t *testing.T) {
+	cfg := StdConfig(t.TempDir(), nil)
+	if cfg.ABI["cairn"] != 18 || len(cfg.ABI) != 1 {
+		t.Fatalf("ABI = %v", cfg.ABI)
+	}
+}
