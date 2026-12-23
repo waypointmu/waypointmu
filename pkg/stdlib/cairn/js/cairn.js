@@ -207,6 +207,7 @@ abi.gmcp.tree = fn(host.gmcp, "tree") ? (...a) => host.gmcp.tree(...a) : void 0;
 abi.gmcp.replayed = fn(host.gmcp, "replayed") ? (...a) => host.gmcp.replayed(...a) : void 0;
 abi.gmcp.supports = optional(host.gmcp?.supports, ["add", "remove"]);
 abi.msdp = optional(host.msdp, ["on", "off", "get", "send"]);
+abi.pkg = fn(host.pkg?.settings, "open") ? { settings: { open: (...a) => host.pkg.settings.open(...a) } } : void 0;
 abi.events = optional(host.events, ["on", "off"]);
 abi.perm = optional(host.perm, ["has", "request"]);
 abi.worlds = host.worlds != null ? {
@@ -2685,6 +2686,14 @@ var msdp = {
     need(abi2.msdp, "msdp.send", "msdp").send(name, value);
   }
 };
+var pkg = {
+  settings: {
+    /** Opens the Package Manager on the Settings section of a package (default: this package). Another package's needs the client-level permission `ui:client`. */
+    open(packageId) {
+      return need(abi2.pkg?.settings, "pkg.settings.open", "pkg").open(packageId);
+    }
+  }
+};
 var events = {
   /** Listens to an event. @returns A handle for `off`. */
   on(name, fn2) {
@@ -4249,8 +4258,8 @@ function parseTemplate(s) {
     s = s.slice(i + j + 1);
     const parts = body.split("|");
     const colon = parts[0].indexOf(":");
-    const pkg = colon < 0 ? "" : parts[0].slice(0, colon);
-    if (colon < 0 || pkg === "") {
+    const pkg2 = colon < 0 ? "" : parts[0].slice(0, colon);
+    if (colon < 0 || pkg2 === "") {
       segs.push({ lit: "{@" + body + "}" });
       continue;
     }
@@ -4259,7 +4268,7 @@ function parseTemplate(s) {
       if (!validFilter(f)) return null;
       filters.push(f);
     }
-    segs.push({ pkg, path: parts[0].slice(colon + 1), filters });
+    segs.push({ pkg: pkg2, path: parts[0].slice(colon + 1), filters });
   }
   return segs;
 }
@@ -4894,8 +4903,8 @@ function nativeExpr(v, funcs, source) {
   const has2 = (f) => funcs.indexOf(f) >= 0;
   const vars = {};
   const names2 = /* @__PURE__ */ new Map();
-  const nameOf = (pkg, path) => {
-    const src = source(pkg, path);
+  const nameOf = (pkg2, path) => {
+    const src = source(pkg2, path);
     let n = names2.get(src);
     if (!n) {
       n = "v" + (names2.size + 1);
@@ -5006,11 +5015,11 @@ function scheduleRefreshAll() {
     for (const l of [...live]) l.refresh();
   });
 }
-function publish(pkg, doc) {
+function publish(pkg2, doc) {
   const copy = clone2(doc);
-  localDocs[pkg] = copy;
-  data.set(pkg, copy);
-  for (const l of live) l._local.add(pkg);
+  localDocs[pkg2] = copy;
+  data.set(pkg2, copy);
+  for (const l of live) l._local.add(pkg2);
   scheduleRefreshAll();
 }
 var ui = {
@@ -5390,12 +5399,12 @@ var Layout = class _Layout {
   }
   // --- reading values ---
   /** The document of a package: local ones from this module, the rest from the host. */
-  _doc(pkg) {
-    if (this._local.has(pkg) || pkg in localDocs) return localDocs[pkg];
-    if (this._opts.data) return this._opts.data(pkg);
+  _doc(pkg2) {
+    if (this._local.has(pkg2) || pkg2 in localDocs) return localDocs[pkg2];
+    if (this._opts.data) return this._opts.data(pkg2);
     const g = globalThis.gnext;
     try {
-      return g && typeof g.data === "function" ? g.data(pkg) : void 0;
+      return g && typeof g.data === "function" ? g.data(pkg2) : void 0;
     } catch {
       return void 0;
     }
@@ -5419,7 +5428,7 @@ var Layout = class _Layout {
    */
   resolve(v, ctx = {}) {
     if (!isBound(v)) return v;
-    if (isTemplate(v)) return render(v, (pkg, path) => lookup(this._doc(pkg), path));
+    if (isTemplate(v)) return render(v, (pkg2, path) => lookup(this._doc(pkg2), path));
     if (v.bind) return lookup(this._doc(v.bind.pkg), v.bind.path);
     if (v.fn !== void 0) {
       const fn2 = this._opts.fns?.[v.fn];
@@ -5642,7 +5651,7 @@ var Layout = class _Layout {
    * degrades: the value is computed in script on every refresh, like a `{fn}`, and reported once.
    */
   _bindTemplate(el, id, prop, v) {
-    const native2 = nativeExpr(v, abi.expr ? abi.expr.functions : BASE_FUNCTIONS, (pkg, path) => this._source(pkg, path));
+    const native2 = nativeExpr(v, abi.expr ? abi.expr.functions : BASE_FUNCTIONS, (pkg2, path) => this._source(pkg2, path));
     if (native2) {
       el.bind(prop, new Computed(native2.expr, native2.vars));
       return;
@@ -5654,9 +5663,9 @@ var Layout = class _Layout {
     el.bind(prop, `data:${fnPath(this.id, name)}`);
     void id;
   }
-  _source(pkg, path) {
-    const local2 = this._local.has(pkg) || pkg in localDocs;
-    return `${local2 ? "data" : "gmcp"}:${pkg}${path ? "." + path : ""}`;
+  _source(pkg2, path) {
+    const local2 = this._local.has(pkg2) || pkg2 in localDocs;
+    return `${local2 ? "data" : "gmcp"}:${pkg2}${path ? "." + path : ""}`;
   }
   _followToken(el, prop, token) {
     if (!this._palette) return;
@@ -5849,7 +5858,7 @@ var Layout = class _Layout {
       }
     }
     for (const [name, tv] of this._tplNodes) {
-      let text2 = render(tv, (pkg, path) => lookup(this._doc(pkg), path));
+      let text2 = render(tv, (pkg2, path) => lookup(this._doc(pkg2), path));
       if (text2.startsWith("@color.") && this._palette) text2 = String(this._palette.token(text2.slice(1)) ?? text2);
       if (this._fnLast.get(name) !== text2) {
         this._fnLast.set(name, text2);
@@ -6198,7 +6207,7 @@ function scan(v, out) {
 function renderTemplate(v, read) {
   return render(v, read);
 }
-function templateExpr(v, funcs = BASE_FUNCTIONS, source = (pkg, path) => `gmcp:${pkg}${path ? "." + path : ""}`) {
+function templateExpr(v, funcs = BASE_FUNCTIONS, source = (pkg2, path) => `gmcp:${pkg2}${path ? "." + path : ""}`) {
   return nativeExpr(v, funcs, source);
 }
 function load2(compiled, opts = {}) {
@@ -6796,6 +6805,7 @@ var api = {
   native,
   overlay,
   perm,
+  pkg,
   raw: raw2,
   scope,
   screens: screens2,
@@ -6893,6 +6903,7 @@ export {
   overlay,
   parallel,
   perm,
+  pkg,
   raw2 as raw,
   reducedMotion,
   requiresEngine,

@@ -406,6 +406,9 @@ if isTable(host.gmcp) then
   abi.gmcp.supports = isTable(host.gmcp.supports) and optional(host.gmcp.supports, { "add", "remove" }) or nil
 end
 abi.msdp = optional(host.msdp, { "on", "off", "get", "send" })
+if isTable(host.pkg) and has(host.pkg.settings, "open") then
+  abi.pkg = { settings = { open = function(id) return host.pkg.settings.open(id) end } }
+end
 abi.events = optional(host.events, { "on", "off" })
 abi.perm = optional(host.perm, { "has", "request" })
 if isTable(host.worlds) then

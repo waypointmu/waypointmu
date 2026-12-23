@@ -150,6 +150,7 @@ cairn.session = services.session
 cairn.sessions = services.sessions
 cairn.gmcp = services.gmcp
 cairn.msdp = services.msdp
+cairn.pkg = services.pkg
 cairn.events = services.events
 cairn.perm = services.perm
 cairn.worlds = services.worlds

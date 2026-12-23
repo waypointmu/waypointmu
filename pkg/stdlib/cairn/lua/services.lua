@@ -116,6 +116,22 @@ function M.line.gag()
 end
 
 -- ---------------------------------------------------------------------------------------------
+-- The package's settings window.
+
+--- The package manager's settings window (`wpmu.pkg.settings`).
+M.pkg = { settings = {} }
+
+--- Opens the Package Manager on the Settings section of a package (default: this package). Another package's needs the
+--- client-level permission `ui:client`.
+--- @param packageId string|nil The package id; nil for this package.
+--- @return boolean True when opened.
+--- @raise UNSUPPORTED
+function M.pkg.settings.open(packageId)
+  local g = abi.pkg and abi.pkg.settings
+  return fnOf(g, "open", "pkg.settings.open", "pkg")(packageId)
+end
+
+-- ---------------------------------------------------------------------------------------------
 -- The session, GMCP and the client's events.
 
 --- The game session of this world.

@@ -1,4 +1,4 @@
 {
-  "lua": { "repository": "cairn-lua", "commit": "db706cb7c89a950e08521bdd3bc282123a5cb269", "version": "0.9.13" },
-  "js": { "repository": "cairn-js", "commit": "116c110a0b735685e1ec62377cc62b305a015d18", "version": "0.9.9" }
+  "lua": { "repository": "cairn-lua", "commit": "4869ac0468ee8a0318ead62b0c68cbfce1fb6ee9", "version": "0.9.13" },
+  "js": { "repository": "cairn-js", "commit": "309ca704cc30e1ef0276d437a30ac7213152c6df", "version": "0.9.9" }
 }
