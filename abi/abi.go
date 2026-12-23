@@ -225,6 +225,8 @@ type Ctx interface {
 	CancelTimer(h int) bool
 	// Every calls fn on the loop every d until the returned cancel is called (or the caller goes away).
 	Every(d time.Duration, fn func()) (cancel func())
+	// Scope identifies what the caller runs in (a JavaScript realm, a Lua runtime), for registries shared between engines.
+	Scope() any
 	// Sleep calls fn on the loop after d (the engine's own limits on pending waits apply; the error says which).
 	Sleep(d time.Duration, fn func()) error
 	// PlayerScript reports whether the caller is the player's own script (not a package or extension).

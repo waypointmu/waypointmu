@@ -40,6 +40,11 @@ type luaCtx struct {
 }
 
 func (c luaCtx) Check(capability string) error {
+	if strings.HasPrefix(capability, "ui:slot:") {
+		capability = "ui:slot" // the blank permission is the one a Lua package holds, for every slot
+	} else if strings.HasPrefix(capability, "ui:bar:") {
+		capability = "ui:bar"
+	}
 	if strings.HasPrefix(capability, "net:") {
 		return nil // the host's fetch gate decides net:<host> for the owner (asking the player once per host)
 	}
@@ -162,6 +167,7 @@ func (c luaCtx) Hosts() abi.Hosts {
 	}
 	c.scriptHosts(&h)
 	h.Prompt = c.r.opts.Prompt
+	h.Slots = c.r.slotRegistry()
 	if m := c.r.worldWM(c.r.cur.world); m != nil {
 		h.Trees = m.Trees()
 	}
@@ -313,6 +319,7 @@ func (c luaCtx) Every(d time.Duration, fn func()) func() {
 		}
 	}
 }
+func (c luaCtx) Scope() any       { return c.r }
 func (c luaCtx) Post(fn func())   { c.r.host.Schedule(0, fn) }
 func (c luaCtx) Active() bool     { return !c.r.closed && !c.so.gone }
 func (c luaCtx) Language() string { return "lua" }
@@ -594,6 +601,7 @@ func (r *Runtime) bindABI(L *glua.LState, so *scriptEnv, sq *glua.LTable) {
 		}
 	}
 	abi.BindAll(luaBinder{r: r, L: L, so: so, sq: sq})
+	r.bindTarget(L, sq)
 }
 
 // invokeAsyncLua runs an entry that really waits. A trailing function argument is a callback,

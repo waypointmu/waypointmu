@@ -111,6 +111,7 @@ func (c jsCtx) Every(d time.Duration, fn func()) func() {
 	id := loop.Every(d, fn)
 	return func() { loop.Stop(id) }
 }
+func (c jsCtx) Scope() any                             { return c.r }
 func (c jsCtx) Post(fn func())                         { o := c.r.rt.rs.o; o.Loop.Post(o.Src, fn) }
 func (c jsCtx) Active() bool                           { return !c.r.closed && !c.r.off }
 func (c jsCtx) Live() bool                             { return true }
@@ -175,6 +176,8 @@ func (c jsCtx) Hosts() abi.Hosts {
 	}
 	h.Prompt = o.Prompt
 	h.Trees = o.UI
+	h.Slots = r.rt.rs.slots
+	h.ScreenItems = o.ScreenItems
 	h.MenuTarget = r.menuTarget
 	h.Panels = r.panels
 	if o.LocalStorageQuota != nil {

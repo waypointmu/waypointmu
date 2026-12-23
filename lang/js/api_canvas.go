@@ -18,6 +18,8 @@ import (
 //   - keeps the last frame (gfx.Surface.Last) for a head that binds the canvas later: the host asks
 //     Runtimes.SurfaceFrame when the slots change.
 
+const canvasFrameEvery = 33 // ms: 30 frames a second
+
 type surfKey struct {
 	world, owner string
 	id           gfx.SurfaceID
@@ -74,26 +76,13 @@ func (g *frameGate) Clear(world, owner string, id gfx.SurfaceID) {
 	g.inner.Clear(world, owner, id)
 }
 
-// canvasBound reports whether a canvas item of a realm owning the surface shows it.
 // CanvasBound reports whether a canvas item shows the surface (a gfx.Sink's owner name and id).
 func (rs *Runtimes) CanvasBound(world, owner string, id int) bool {
-	return rs.canvasBound(world, owner, id)
+	return rs.slots.CanvasBound(world, owner, id)
 }
 
 func (rs *Runtimes) canvasBound(world, owner string, id int) bool {
-	for _, rt := range rs.worlds {
-		for _, r := range rt.realms {
-			if w, o := gfxOwner(r); w != world || o != owner {
-				continue
-			}
-			for _, e := range r.bars {
-				if e.view.Canvas != nil && e.view.Canvas.Surface == id {
-					return true
-				}
-			}
-		}
-	}
-	return false
+	return rs.CanvasBound(world, owner, id)
 }
 
 // SurfaceOwnerPackage is the package id in the surface owner name a gfx.Sink gets ("js\x00<id>").
@@ -110,17 +99,12 @@ func (rs *Runtimes) CanvasFrame(e SlotEntry) []byte {
 	if e.Canvas == nil {
 		return nil
 	}
-	for _, key := range []string{e.World, ""} {
-		rt := rs.worlds[key]
-		if rt == nil {
-			continue
-		}
-		if r := rt.realms[e.Package]; r != nil && !r.closed {
-			w, o := gfxOwner(r)
-			if s, err := rs.surfaces.Lookup(w, o, gfx.SurfaceID(e.Canvas.Surface)); err == nil {
-				return s.Last()
-			}
-		}
+	w, o, ok := rs.slots.CanvasOwner(e)
+	if !ok {
+		return nil
+	}
+	if s, err := rs.surfaces.Lookup(w, o, gfx.SurfaceID(e.Canvas.Surface)); err == nil {
+		return s.Last()
 	}
 	return nil
 }

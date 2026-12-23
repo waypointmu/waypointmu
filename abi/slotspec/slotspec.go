@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Package slotspec checks and converts the spec of a shell-slot entry (wpmu.ui.slot.set,
-// wpmu.ui.bar.set): buttons or a layout fragment with bindings, their limits and names. It is the
-// Lua binding's copy of the checks in lang/js/api_slot.go: the same limits, the same messages
-// (TestSlotSpecParityWithJS in lang/lua compares them). The JS API may later call this package
-// instead of its own copy.
+// Package slotspec checks and converts the spec of an on-screen item (wpmu.ui.slot.set,
+// wpmu.ui.bar.set, wpmu.ui.target(address).put): buttons, a layout fragment with bindings or a
+// canvas, their limits and names, and keeps the entries of every script in one Registry the front
+// ends read and click. Both engines call it through the table entries of package abi
+// (abi/slots.go); there is one copy of the checks.
 package slotspec
 
 import (
@@ -44,6 +44,20 @@ const (
 	maxSlotImage    = 64 << 10
 	NoticeEvery     = 100 * time.Millisecond
 	InputAbove      = "input.above"
+)
+
+// Limits of items on windows.
+const (
+	MaxWindowItems  = 16 // attached items per package per world
+	MaxCanvasPixels = 1_000_000
+	MaxCanvasHits   = 4
+	maxHitLabel     = 64
+	maxCanvasAlt    = 200
+	maxHitAreaPct   = 25   // of the surface
+	MaxOverPct      = 50   // of the region, per item
+	MaxOverOpacity  = 0.85 // what a head draws an over item at, unless the player allows dimming the text
+	// AllWorlds is the World of an entry a client-level extension put under "client/": every world shows it.
+	AllWorlds = "*"
 )
 
 // Item is one button as a front end draws it.
@@ -100,6 +114,89 @@ type Entry struct {
 	Height   int            `json:"height,omitempty"`
 	Layout   *Node          `json:"layout,omitempty"`
 	Bindings map[string]any `json:"bindings,omitempty"`
+	// Target is the normalised address the entry is attached to, without its scope:
+	// "shell:input.above", "window:textport", "window:pkg:waypointmu/chat/main#messages".
+	Target string `json:"target"`
+	// For an item on a window or a region (wpmu.ui.target): the window key and region, how it is
+	// attached (inline, edge, over), where, how big, how opaque, whether it takes clicks outside its
+	// buttons, and the canvas content form.
+	Window      string  `json:"window,omitempty"`
+	Region      string  `json:"region,omitempty"`
+	Mode        string  `json:"mode,omitempty"`
+	Anchor      string  `json:"anchor,omitempty"`
+	Size        *Size   `json:"size,omitempty"`
+	Opacity     float64 `json:"opacity,omitempty"`
+	Interactive bool    `json:"interactive,omitempty"`
+	Canvas      *Canvas `json:"canvas,omitempty"`
+	ThirdParty  bool    `json:"thirdParty,omitempty"` // the package is not the client's own: the head badges it
+}
+
+// Size is an item's size: each side a number of pixels or a percentage of its region.
+type Size struct {
+	W *Len `json:"w,omitempty"`
+	H *Len `json:"h,omitempty"`
+}
+
+// Len is a length: Px pixels, or Pct percent of the region (when Pct is not 0).
+type Len struct {
+	Px  float64 `json:"px,omitempty"`
+	Pct float64 `json:"pct,omitempty"`
+}
+
+// Canvas is the canvas content form: a gfx.sketch surface of the package, drawn scaled to the
+// item's box with its aspect kept, with declared click regions. Alt is required.
+type Canvas struct {
+	Surface int    `json:"surface"`
+	W       int    `json:"w"`
+	H       int    `json:"h"`
+	Alt     string `json:"alt"`
+	Hit     []Hit  `json:"hit,omitempty"`
+}
+
+// Hit is a click region of a canvas, in surface pixels.
+type Hit struct {
+	ID    string  `json:"id"`
+	X     float64 `json:"x"`
+	Y     float64 `json:"y"`
+	W     float64 `json:"w"`
+	H     float64 `json:"h"`
+	Label string  `json:"label"`
+}
+
+// Target is where an entry is attached, resolved: a shell slot, or a window (the canonical key)
+// with an optional region.
+type Target struct {
+	Slot   string
+	Window string
+	Region string
+}
+
+// String is the normalised address: "shell:<slot>" or "window:<key>[#<region>]".
+func (t Target) String() string {
+	if t.Slot != "" {
+		return "shell:" + t.Slot
+	}
+	s := "window:" + t.Window
+	if t.Region != "" {
+		s += "#" + t.Region
+	}
+	return s
+}
+
+// Key is what the entry's key uses: the slot name for shell entries, else the address.
+func (t Target) Key() string {
+	if t.Slot != "" {
+		return t.Slot
+	}
+	return t.String()
+}
+
+// Key is what the entry is keyed by: the slot of a shell entry, else its target address.
+func (e Entry) Key() string {
+	if e.Slot != "" {
+		return e.Slot
+	}
+	return e.Target
 }
 
 var errBarItem = errors.New("slot.set: a button is {id, label, run: function, hint?, icon?, primary?, disabled?, group?, role?, hue?, active?, menu?, fold?} or {id, kind: \"divider\"|\"spacer\"}")
@@ -325,10 +422,183 @@ type Parsed struct {
 	Buttons map[string]bool
 }
 
-// Parse checks the spec raw of entry id in slot of world for package pkg. Functions in the spec
-// (a button's run, onEvent) arrive as {"$cb": n}. prev is the entry now there, for a bindings-only
-// update.
-func Parse(pkg, world, slot, id string, raw json.RawMessage, prev *Parsed) (*Parsed, error) {
+// Env is what Parse needs of the caller.
+type Env struct {
+	// Official: the caller is one of the client's own packages (others are badged third-party).
+	Official bool
+	// Surface looks up one of the caller's own gfx.sketch surfaces by id: its size, or an error.
+	Surface func(id int) (w, h int, err error)
+}
+
+// opts are the fields of a spec that place an item on a window or region.
+type opts struct {
+	Mode        string          `json:"mode"`
+	Anchor      string          `json:"anchor"`
+	Size        json.RawMessage `json:"size"`
+	Opacity     *float64        `json:"opacity"`
+	Interactive bool            `json:"interactive"`
+}
+
+var anchors = map[string]bool{"nw": true, "n": true, "ne": true, "w": true, "c": true, "e": true, "sw": true, "s": true, "se": true, "fill": true}
+
+func parseLen(raw json.RawMessage, what string) (*Len, error) {
+	if len(raw) == 0 || string(raw) == "null" {
+		return nil, nil
+	}
+	var n float64
+	if json.Unmarshal(raw, &n) == nil {
+		if math.IsNaN(n) || n < 8 || n > 4096 {
+			return nil, fmt.Errorf("slot.set: size.%s is 8 to 4096 pixels", what)
+		}
+		return &Len{Px: n}, nil
+	}
+	var s string
+	if json.Unmarshal(raw, &s) == nil && strings.HasSuffix(s, "%") {
+		var p float64
+		if _, err := fmt.Sscanf(strings.TrimSuffix(s, "%"), "%g", &p); err == nil && p >= 1 && p <= 100 {
+			return &Len{Pct: p}, nil
+		}
+	}
+	return nil, fmt.Errorf("slot.set: size.%s is a number of pixels or a percentage like \"30%%\"", what)
+}
+
+// apply checks the placement fields and copies them into the entry view. For a shell entry only
+// mode "inline" is meaningful.
+func (o opts) apply(v *Entry, t Target, canvas bool, title string) error {
+	shell := t.Slot != ""
+	mode := o.Mode
+	if mode == "" {
+		mode = "inline"
+	}
+	switch mode {
+	case "inline", "edge", "over":
+	default:
+		return fmt.Errorf("slot.set: mode is \"inline\", \"edge\" or \"over\", not %q", mode)
+	}
+	if shell {
+		if mode != "inline" || o.Anchor != "" || len(o.Size) > 0 || o.Opacity != nil || o.Interactive {
+			return errors.New("slot.set: a shell slot takes items, a layout or a canvas; mode, anchor, size, opacity and interactive are for windows (wpmu.ui.target(\"window:...\"))")
+		}
+		return nil
+	}
+	v.Mode = mode
+	if o.Anchor != "" {
+		if !anchors[o.Anchor] {
+			return fmt.Errorf("slot.set: anchor is one of nw n ne w c e sw s se fill, not %q", o.Anchor)
+		}
+		v.Anchor = o.Anchor
+	}
+	if len(o.Size) > 0 && string(o.Size) != "null" {
+		var sz struct{ W, H json.RawMessage }
+		if json.Unmarshal(o.Size, &sz) != nil {
+			return errors.New("slot.set: size is {w, h}")
+		}
+		w, err := parseLen(sz.W, "w")
+		if err != nil {
+			return err
+		}
+		h, err := parseLen(sz.H, "h")
+		if err != nil {
+			return err
+		}
+		for _, l := range []*Len{w, h} {
+			if l != nil && l.Pct > MaxOverPct && mode == "over" {
+				return fmt.Errorf("slot.set: an item drawn over a window is at most %d percent of it", MaxOverPct)
+			}
+		}
+		v.Size = &Size{W: w, H: h}
+	}
+	if o.Opacity != nil {
+		op := *o.Opacity
+		if math.IsNaN(op) || op < 0.05 || op > 1 {
+			return errors.New("slot.set: opacity is 0.05 to 1")
+		}
+		v.Opacity = op
+	}
+	if o.Interactive {
+		if mode != "over" {
+			return errors.New("slot.set: interactive is for mode \"over\"")
+		}
+		v.Interactive = true
+	}
+	if title == "" && !canvas {
+		return errors.New("slot.set: an item on a window needs a title (its label for the owner badge and screen readers)")
+	}
+	return nil
+}
+
+// parseCanvas checks a canvas spec: the package's own surface (by id), required alt, hit regions.
+// It returns the view and the hit ids (the layout form's "buttons").
+func parseCanvas(env Env, raw json.RawMessage) (*Canvas, map[string]bool, error) {
+	var in struct {
+		Surface int    `json:"surface"`
+		Alt     string `json:"alt"`
+		Hit     []Hit  `json:"hit"`
+	}
+	if json.Unmarshal(raw, &in) != nil || in.Surface == 0 {
+		return nil, nil, errors.New("canvas: {surface: <the id of one of your gfx.sketch surfaces>, alt, hit?}")
+	}
+	alt := cleanBarText(in.Alt)
+	if alt == "" || utf8.RuneCountInString(alt) > maxCanvasAlt {
+		return nil, nil, fmt.Errorf("canvas: alt is required: 1 to %d characters of text a screen reader says instead of the drawing", maxCanvasAlt)
+	}
+	if env.Surface == nil {
+		return nil, nil, errors.New("canvas: no such surface (it must be one of this package's open wpmu.gfx.sketch surfaces)")
+	}
+	w, h, err := env.Surface(in.Surface)
+	if err != nil {
+		return nil, nil, errors.New("canvas: no such surface (it must be one of this package's open wpmu.gfx.sketch surfaces)")
+	}
+	if w*h > MaxCanvasPixels {
+		return nil, nil, fmt.Errorf("canvas: a canvas on screen is at most %d pixels (1 megapixel); make a smaller surface", MaxCanvasPixels)
+	}
+	if len(in.Hit) > MaxCanvasHits {
+		return nil, nil, fmt.Errorf("canvas: up to %d hit regions", MaxCanvasHits)
+	}
+	hits := map[string]bool{}
+	area := 0.0
+	for i := range in.Hit {
+		hh := &in.Hit[i]
+		hh.Label = cleanBarText(hh.Label)
+		if !sectionIDRe.MatchString(hh.ID) || hits[hh.ID] {
+			return nil, nil, fmt.Errorf("canvas: hit id %q: letters, digits . _ -, and distinct", hh.ID)
+		}
+		if hh.Label == "" || utf8.RuneCountInString(hh.Label) > maxHitLabel {
+			return nil, nil, fmt.Errorf("canvas: a hit region needs a label of 1 to %d characters", maxHitLabel)
+		}
+		for _, f := range []float64{hh.X, hh.Y, hh.W, hh.H} {
+			if math.IsNaN(f) || math.IsInf(f, 0) {
+				return nil, nil, errors.New("canvas: hit regions are finite numbers")
+			}
+		}
+		if hh.W <= 0 || hh.H <= 0 || hh.X < 0 || hh.Y < 0 || hh.X+hh.W > float64(w) || hh.Y+hh.H > float64(h) {
+			return nil, nil, fmt.Errorf("canvas: hit region %q lies outside the %dx%d surface", hh.ID, w, h)
+		}
+		hits[hh.ID] = true
+		area += hh.W * hh.H
+	}
+	if area > float64(w*h)*maxHitAreaPct/100 {
+		return nil, nil, fmt.Errorf("canvas: hit regions may cover at most %d percent of the canvas, so it cannot make what is under it unclickable", maxHitAreaPct)
+	}
+	return &Canvas{Surface: in.Surface, W: w, H: h, Alt: alt, Hit: in.Hit}, hits, nil
+}
+
+func cbNumber(raw json.RawMessage) (int, error) {
+	var cb struct {
+		CB int `json:"$cb"`
+	}
+	if len(raw) > 0 && string(raw) != "null" {
+		if json.Unmarshal(raw, &cb) != nil || cb.CB == 0 {
+			return 0, errors.New("slot.set: onEvent is a function")
+		}
+	}
+	return cb.CB, nil
+}
+
+// Parse checks the spec raw of entry id on target t in world for package pkg. Functions in the
+// spec (a button's run, onEvent) arrive as {"$cb": n}. prev is the entry now there, for a
+// bindings-only update.
+func Parse(env Env, pkg, world string, t Target, id string, raw json.RawMessage, prev *Parsed) (*Parsed, error) {
 	var in struct {
 		Title    string            `json:"title"`
 		Variant  string            `json:"variant"`
@@ -342,6 +612,8 @@ func Parse(pkg, world, slot, id string, raw json.RawMessage, prev *Parsed) (*Par
 		Layout   *string           `json:"layout"`
 		Bindings json.RawMessage   `json:"bindings"`
 		OnEvent  json.RawMessage   `json:"onEvent"`
+		opts
+		Canvas json.RawMessage `json:"canvas"`
 	}
 	if json.Unmarshal(raw, &in) != nil {
 		return nil, errors.New("slot.set: {title?, order?, items: [...]} or {layout, bindings?, onEvent?} or {canvas} expected")
@@ -356,7 +628,14 @@ func Parse(pkg, world, slot, id string, raw json.RawMessage, prev *Parsed) (*Par
 		nv.View.Bindings = b
 		return &nv, nil
 	}
-	if (in.Layout == nil) == (in.Items == nil) {
+	hasCanvas := len(in.Canvas) > 0 && string(in.Canvas) != "null"
+	forms := 0
+	for _, b := range []bool{in.Layout != nil, in.Items != nil, hasCanvas} {
+		if b {
+			forms++
+		}
+	}
+	if forms != 1 {
 		return nil, errors.New("slot.set: give items (buttons), a layout or a canvas: exactly one")
 	}
 	title := cleanBarText(in.Title)
@@ -371,7 +650,26 @@ func Parse(pkg, world, slot, id string, raw json.RawMessage, prev *Parsed) (*Par
 		}
 	}
 	e := &Parsed{Cbs: map[string]int{}}
-	e.View = Entry{Package: pkg, World: world, Slot: slot, ID: id, Title: title, Order: order}
+	e.View = Entry{Package: pkg, World: world, Slot: t.Slot, Target: t.String(), Window: t.Window, Region: t.Region, ID: id, Title: title, Order: order,
+		ThirdParty: !env.Official}
+	if err := in.opts.apply(&e.View, t, hasCanvas, title); err != nil {
+		return nil, err
+	}
+	if hasCanvas {
+		cv, hits, err := parseCanvas(env, in.Canvas)
+		if err != nil {
+			return nil, fmt.Errorf("slot.set: %w", err)
+		}
+		cb, err := cbNumber(in.OnEvent)
+		if err != nil {
+			return nil, err
+		}
+		if len(hits) > 0 && cb == 0 {
+			return nil, errors.New("slot.set: a canvas with hit regions needs onEvent")
+		}
+		e.View.Canvas, e.OnEvent, e.Buttons = cv, cb, hits
+		return e, nil
+	}
 	if in.Layout != nil {
 		n, buttons, err := parseLayout(*in.Layout)
 		if err != nil {
@@ -381,18 +679,14 @@ func Parse(pkg, world, slot, id string, raw json.RawMessage, prev *Parsed) (*Par
 		if err != nil {
 			return nil, fmt.Errorf("slot.set: %w", err)
 		}
-		var cb struct {
-			CB int `json:"$cb"`
+		cb, err := cbNumber(in.OnEvent)
+		if err != nil {
+			return nil, err
 		}
-		if len(in.OnEvent) > 0 && string(in.OnEvent) != "null" {
-			if json.Unmarshal(in.OnEvent, &cb) != nil || cb.CB == 0 {
-				return nil, errors.New("slot.set: onEvent is a function")
-			}
-		}
-		if len(buttons) > 0 && cb.CB == 0 {
+		if len(buttons) > 0 && cb == 0 {
 			return nil, errors.New("slot.set: a layout with buttons needs onEvent")
 		}
-		e.View.Layout, e.View.Bindings, e.OnEvent, e.Buttons = n, b, cb.CB, buttons
+		e.View.Layout, e.View.Bindings, e.OnEvent, e.Buttons = n, b, cb, buttons
 		return e, nil
 	}
 	if len(in.Items) > MaxBarItems {

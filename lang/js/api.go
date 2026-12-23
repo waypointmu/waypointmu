@@ -429,6 +429,9 @@ func (e *askError) Error() string {
 
 func (e *askError) Unwrap() error { return errPermission }
 
+// IsAsk says the permission is not decided yet (abi.askPending).
+func (e *askError) IsAsk() bool { return true }
+
 // askThen puts the question for the permission err names to the player, once however many calls
 // wait on it, and runs then(true) for each waiting call when they agree, then(false) when not. It
 // reports false when err is no askError (nothing was asked).

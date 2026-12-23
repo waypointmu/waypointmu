@@ -8,6 +8,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/waypointmu/waypointmu/abi/slotspec"
 	"github.com/waypointmu/waypointmu/core"
 	"github.com/waypointmu/waypointmu/display"
 	"github.com/waypointmu/waypointmu/gfx"
@@ -30,6 +31,9 @@ type Hosts struct {
 	KV    func() (store.KV, error)
 	DB    func() (store.DB, error)
 	Files func(path string, write bool) (vfs.FS, string, error)
+	// Slots is the registry of on-screen entries every script puts items in (the front end reads it); ScreenItems says whether the player allows a package's on-screen items. nil: not available / allowed.
+	Slots       *slotspec.Registry
+	ScreenItems func(world, pkg string) bool
 	// Trees are the client's element trees (ui._raw.mount and the rest); nil: not available.
 	Trees *ui.Trees
 	// MenuTarget is where the caller's menu items go (an error says why not); Panels lists the world's panels. nil: not available.

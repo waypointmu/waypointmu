@@ -73,3 +73,26 @@ func TestABIScriptEntriesInLua(t *testing.T) {
 		t.Fatalf("a switched-on trigger did not fire: %q", h.logText())
 	}
 }
+
+// wpmu.ui.target(address) in Lua: the handle over the shared target entries, dot or colon.
+func TestLuaUITargetHandle(t *testing.T) {
+	r, h := newRT(t, Options{Front: "gui"})
+	if err := r.Exec("w", `
+	  local t = wpmu.ui.target("shell:status.left")
+	  assert(t.put("a", {items = {{id = "go", label = "Go", run = function() wpmu.log("clicked") end}}}))
+	  assert(t:put("b", {items = {{id = "x", label = "X", run = function() end}}}))
+	  wpmu.log("n " .. #t.list())
+	  assert(t:remove("b"))
+	  wpmu.log("m " .. #t:list())
+	  local need = t:need()
+	  wpmu.log("need " .. need.permission)
+	`); err != nil {
+		t.Fatal(err)
+	}
+	if lt := h.logText(); !strings.Contains(lt, "n 2") || !strings.Contains(lt, "m 1") || !strings.Contains(lt, "need ui:slot:status.left") {
+		t.Fatalf("log: %q", lt)
+	}
+	if es := r.Slots("w"); len(es) != 1 || es[0].ID != "a" {
+		t.Fatalf("slots: %+v", es)
+	}
+}

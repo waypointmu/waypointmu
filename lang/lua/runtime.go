@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/waypointmu/waypointmu/abi"
+	"github.com/waypointmu/waypointmu/abi/slotspec"
 	"github.com/waypointmu/waypointmu/core"
 	"github.com/waypointmu/waypointmu/gfx"
 
@@ -77,10 +78,8 @@ type Runtime struct {
 
 	dbg *DebugAgent // the debugger's agent (debug.go), nil when none
 
-	slots    map[string]*slotRec // wpmu.ui.slot and wpmu.ui.bar entries (slot.go)
-	slotLast time.Time
-	slotWait bool
-	pkgMem   map[string]int64 // per-package heap cap per call, by owner (SetPackageMemory)
+	slots  *slotspec.Registry // the on-screen entries of every script (abi/slotspec)
+	pkgMem map[string]int64   // per-package heap cap per call, by owner (SetPackageMemory)
 
 	gn   gnState               // the gnext object's listeners and timers (gnext.go)
 	envs map[string]*scriptEnv // the environments of loaded chunks, by name (StartPackage)
@@ -180,8 +179,8 @@ func (r *Runtime) teardown() {
 	for _, so := range r.envs {
 		so.abiClose() // abi_bind.go
 	}
-	r.dropSlots("")    // slot.go: likewise
 	r.removeElSubs("") // uiel.go: likewise
+	r.dropSlots("")    // abi_slots.go: likewise
 	for so := range r.uiEnvs {
 		r.uiClose(so) // uiraw.go
 	}
@@ -428,8 +427,8 @@ func (r *Runtime) Unload(name string) {
 	if gone != nil {
 		gone.abiClose() // abi_bind.go: what table entries set up for it
 	}
-	r.dropSlots(name)
 	r.removeElSubs(name)
+	r.dropSlots(name)
 	for _, e := range r.exts {
 		if ou, ok := e.(OwnerUnloader); ok {
 			ou.UnloadOwner(name)

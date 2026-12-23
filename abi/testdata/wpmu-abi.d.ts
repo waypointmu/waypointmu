@@ -1673,36 +1673,36 @@ declare namespace wpmu {
         setData(root: string, value: unknown): void;
         target: {
           /**
-           * wpmu.ui.target(address).list(opts?): this package's items on the target, each with its normalised target address, window, region, mode and content.
+           * Internal under wpmu.ui.target(address).list(opts): this package's items on the address.
            * @param address A target address: shell:<slot>, window:<name>[#region] or the long form world[w].window[x].region[y].
            * @param opts Options; every field is optional.
-           * Permission: by target: shell:<slot> ui:slot:<slot> (blank ui:slot: any slot); own and same-namespace windows, and inline or edge on the text area: ui:overlay; over the text area: ui:overlay.cover; another namespace's window: ui:overlay.other:<window key>[#region] (blank: any); client-level: also ui:worlds.
+           * Permission: as put.
            */
-          list(address: string, opts: Record<string, unknown>): void;
+          list(address: string, opts?: Record<string, unknown>): unknown[];
           /**
-           * wpmu.ui.target(address).need(mode?): the permission the target needs for mode, as {permission, describe, warning, warningLevel}. target(address).request(why?) asks the player for exactly that permission, naming the target in the prompt.
+           * Internal under wpmu.ui.target(address).need(mode): the permission the target needs: {permission, describe, warning, warningLevel}.
            * @param address A target address: shell:<slot>, window:<name>[#region] or the long form world[w].window[x].region[y].
            * @param mode The mode: a blend mode, a map mode or a permission mode (put, list), as the entry says.
            * Permission: none.
            */
-          need(address: string, mode: string): void;
+          need(address: string, mode?: string): Record<string, unknown>;
           /**
-           * wpmu.ui.target(address).put(id, spec, opts?): adds or replaces this package's item id on a target. address: [world:<w>/ | client/]shell:<slot> | window:<key>[#region] (window:textport is the text area; aliases console, main; a bare window id is the caller's own; the bracket form world[<w>].window[<k>].region[<r>] is the same address). spec is the slot spec ({title?, order?, items | layout, bindings?, onEvent? | canvas: {surface: <a gfx.sketch surface id>, alt, hit?: [{id,x,y,w,h,label}]}}) plus, for a window or region, {mode: inline|edge|over, anchor: nw|n|ne|w|c|e|sw|s|se|fill, size: {w,h} pixels or "30%", opacity (over: at most 0.85), interactive (over), title (required)}. Caps: 4 entries per target, 16 items on windows per world, canvas 1 megapixel and 30 frames a second, hit regions 4 and at most 25 percent of the canvas. A click runs the package's function as the player's own act. Not available on the terminal and mobile front ends yet (wpmu.ui.targets() says).
+           * Internal under wpmu.ui.target(address).put(id, spec, opts): adds or replaces this package's item on the address. spec is the slot spec plus, for a window or region: mode (inline, edge or over), anchor (nw n ne w c e sw s se fill), size {w, h} (pixels or "30%"), opacity (0.05 to 1), interactive (over only) and title (required for a window item unless a canvas gives alt); canvas is {surface: <id of the package's own gfx.sketch surface>, alt (required), hit: [{id, x, y, w, h, label}]}.
            * @param address A target address: shell:<slot>, window:<name>[#region] or the long form world[w].window[x].region[y].
            * @param id The id of the thing the call is about (an item, a binding, a hint, a window).
            * @param spec The description of what to create.
            * @param opts Options; every field is optional.
-           * Permission: by target: shell:<slot> ui:slot:<slot> (blank ui:slot: any slot); own and same-namespace windows, and inline or edge on the text area: ui:overlay; over the text area: ui:overlay.cover; another namespace's window: ui:overlay.other:<window key>[#region] (blank: any); client-level: also ui:worlds.
+           * Permission: ui:slot:<slot> for a shell slot; ui:overlay for own windows and those of the same namespace; ui:overlay.cover for the text area with mode over; ui:overlay.other:<window> for another package's window.
            */
-          put(address: string, id: number | string, spec: Record<string, unknown>, opts: Record<string, unknown>): void;
+          put(address: string, id: string, spec: Record<string, unknown>, opts?: Record<string, unknown>): void;
           /**
-           * wpmu.ui.target(address).remove(id, opts?): removes this package's item id; true when it existed.
+           * Internal under wpmu.ui.target(address).remove(id, opts): removes this package's item; true when it existed.
            * @param address A target address: shell:<slot>, window:<name>[#region] or the long form world[w].window[x].region[y].
            * @param id The id of the thing the call is about (an item, a binding, a hint, a window).
            * @param opts Options; every field is optional.
-           * Permission: by target: shell:<slot> ui:slot:<slot> (blank ui:slot: any slot); own and same-namespace windows, and inline or edge on the text area: ui:overlay; over the text area: ui:overlay.cover; another namespace's window: ui:overlay.other:<window key>[#region] (blank: any); client-level: also ui:worlds.
+           * Permission: as put.
            */
-          remove(address: string, id: number | string, opts: Record<string, unknown>): void;
+          remove(address: string, id: string, opts?: Record<string, unknown>): boolean;
         };
         /**
          * Internal: the widget primitive under wpmu.ui (cairn builds on it). Unmounts one of the package's trees.
@@ -1903,22 +1903,22 @@ declare namespace wpmu {
          * @param opts Options; every field is optional.
          * Permission: ui:bar (or ui:slot; the exact forms ui:bar:input.above and ui:slot:input.above work too; client-level: also ui:worlds).
          */
-        list(opts: Record<string, unknown>): void;
+        list(opts?: Record<string, unknown>): unknown[];
         /**
          * wpmu.ui.slot.remove('input.above', id, opts); true when it existed.
          * @param id The id of the thing the call is about (an item, a binding, a hint, a window).
          * @param opts Options; every field is optional.
          * Permission: ui:bar (or ui:slot; the exact forms ui:bar:input.above and ui:slot:input.above work too; client-level: also ui:worlds).
          */
-        remove(id: number | string, opts: Record<string, unknown>): void;
+        remove(id: string, opts?: Record<string, unknown>): boolean;
         /**
-         * wpmu.ui.slot.set('input.above', id, spec, opts): a row of buttons above the input line (the action bar), e.g. a room's exits. Pass id first.
+         * wpmu.ui.slot.set('input.above', id, spec, opts): a row of buttons above the input line.
          * @param id The bar's id.
          * @param spec The same description ui.slot.set takes.
          * @param opts Options; every field is optional.
          * Permission: ui:bar (or ui:slot; the exact forms ui:bar:input.above and ui:slot:input.above work too; client-level: also ui:worlds).
          */
-        set(id: number | string, spec: Record<string, unknown>, opts: Record<string, unknown>): void;
+        set(id: string, spec: Record<string, unknown>, opts?: Record<string, unknown>): void;
       };
       el: {
         /**
@@ -2224,40 +2224,40 @@ declare namespace wpmu {
       pointer(): Record<string, unknown>;
       slot: {
         /**
-         * This package's slot entries in the world as [{slot, id, title, order, items | layout, bindings}]. Options {world}: a world package acts on its own world; a client-level extension names it and needs ui:worlds. Not available on the terminal and mobile front ends ("not available on this front end").
+         * This package's slot entries in the world as [{slot, id, title, order, items | layout, ...}].
          * @param opts Options; every field is optional.
          * Permission: ui:slot:<slot> (blank ui:slot: any slot; ui:bar suffices for input.above; client-level: also ui:worlds).
          */
-        list(opts: Record<string, unknown>): void;
+        list(opts?: Record<string, unknown>): unknown[];
         /**
-         * Removes this package's entry id from a slot; true when it existed. Options {world}: a world package acts on its own world; a client-level extension names it and needs ui:worlds. Not available on the terminal and mobile front ends ("not available on this front end").
+         * Removes this package's entry id from a slot; true when it existed. Options {world} (client-level extensions).
          * @param slot The shell slot, for example status.left (wpmu.ui.slot.slots() lists them).
          * @param id The id of the thing the call is about (an item, a binding, a hint, a window).
          * @param opts Options; every field is optional.
          * Permission: ui:slot:<slot> (blank ui:slot: any slot; ui:bar suffices for input.above; client-level: also ui:worlds).
          */
-        remove(slot: string, id: number | string, opts: Record<string, unknown>): void;
+        remove(slot: string, id: string, opts?: Record<string, unknown>): boolean;
         /**
-         * Sugar for wpmu.ui.target("shell:<slot>").put(id, spec, opts). Puts or replaces this package's entry id in a shell slot (input.above: a wrapping row of buttons above the input line; input.below; status.left/right: small items in the status bar; header.right: the top bar). spec is {title?, order?, items: [{id, label (1-24 chars), hint?, icon?, primary?, disabled?, run}]} (max 32) or {title?, order?, layout: '<hbox>..</hbox>', bindings?: {name: value}, onEvent?: fn}: a layout of hbox, vbox, label, button, gauge, bar, image, spacer, where {name} is replaced by a binding; set(slot, id, {bindings}) alone updates the bindings. Max 4 entries per package per slot; changes are coalesced to about ten a second. A click calls run (or onEvent) as the player's own act. Options {world}: a world package acts on its own world; a client-level extension names it and needs ui:worlds. Not available on the terminal and mobile front ends ("not available on this front end").
+         * Puts or replaces this package's entry id in a shell slot (sugar for wpmu.ui.target("shell:<slot>").put(id, spec, opts)). spec is buttons {title?, order?, items: [{id, label, hint?, icon?, primary?, disabled?, run, group?, role?, hue?, active?, menu?, fold?} or {id, kind: "divider"|"spacer"}], variant?, caption?, fill?, wrap?, density?, height?}, or a layout {title?, order?, layout: "<hbox>...</hbox>", bindings?, onEvent?} (a click on a button calls onEvent({id, event: "click"}); {bindings} alone updates the existing entry), or a canvas. Limits: 4 entries per package per slot, 64 items, labels 1 to 24 characters, a layout of up to 8 KiB, 64 elements and depth 6, 64 bindings. A package may change a world's slots about ten times a second; changes inside that window are coalesced. Entries are not kept: a package fills them again when the world connects. Callbacks run only by the player's click.
          * @param slot The shell slot, for example status.left (wpmu.ui.slot.slots() lists them).
          * @param id The id of the thing the call is about (an item, a binding, a hint, a window).
          * @param spec {title?, order?, items: [{id, label, run, hint?, icon?, primary?, disabled?}]} or {layout, bindings?, onEvent?} or {canvas}: exactly one of items, layout and canvas.
          * @param opts Options; every field is optional.
          * Permission: ui:slot:<slot> (blank ui:slot: any slot; ui:bar suffices for input.above; client-level: also ui:worlds).
          */
-        set(slot: string, id: number | string, spec: Record<string, unknown>, opts: Record<string, unknown>): void;
+        set(slot: string, id: string, spec: Record<string, unknown>, opts?: Record<string, unknown>): void;
         /**
-         * The slots this front end lays out for scripts: input.above, input.below, status.left, status.right, header.right on the desktop and web shells; [] elsewhere.
+         * The slots this front end lays out for scripts: input.above, input.below, status.left, status.right, header.right (none on a front end without them).
          * Permission: none.
          */
-        slots(): void;
+        slots(): unknown[];
       };
       /**
-       * What this front end supports for on-screen items: {front, shell: {<slot>: {status, note}}, window, modes: {inline, edge, over}, content: {items, layout, canvas}}; status is "available", "not available yet" (meant for this front end, not coded) or "not available" (never).
+       * What this front end supports for on-screen items: {front, shell: {<slot>: {status, ...}}, window, modes, content forms}.
        * @param opts Options; every field is optional.
        * Permission: none.
        */
-      targets(opts: Record<string, unknown>): void;
+      targets(opts?: Record<string, unknown>): Record<string, unknown>;
       /**
        * Returns a window's size in character cells, or null when there is no such window the caller may see or no display is attached.
        * @param name The name: of an element, event, setting, theme or world, as the entry says.
@@ -2265,11 +2265,11 @@ declare namespace wpmu {
        */
       windowSize(name: string): Record<string, unknown>;
       /**
-       * The open windows of this world (opts {world} or a world name: a client-level extension with ui:worlds names another): [{key, name, owner, title, regions}]. The text area is first, with key and name "textport". A window's key is <owner>/<id>, its name the id its author gave it; both are stable across reconnects and layout changes (an anonymous window is win<N> and is not).
+       * The open windows of this world (opts {world} or a world name: a client-level extension may name another): [{key, name, owner, title, regions}].
        * @param opts Options; every field is optional.
-       * Permission: none.
+       * Permission: none (a client-level extension naming another world also needs ui:worlds).
        */
-      windows(opts: Record<string, unknown>): void;
+      windows(opts?: Record<string, unknown>): unknown[];
     };
     /**
      * Switches on a widget or an available package for the world.

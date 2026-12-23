@@ -64,9 +64,6 @@ func namesSend(v any) bool {
 
 func (r *Runtime) uiTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 	t := L.NewTable()
-	slot, bar := r.slotTables(L, so) // slot.go
-	t.RawSetString("slot", slot)
-	t.RawSetString("bar", bar)
 	t.RawSetString("el", r.elTable(L, so))    // uiel.go: the native window model
 	t.RawSetString("_raw", r.rawTable(L, so)) // uiraw.go: the primitives under cairn
 	put := func(kind string, defaults map[string]any) glua.LGFunction {

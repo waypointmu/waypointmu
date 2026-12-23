@@ -10,7 +10,7 @@ import (
 
 func parseItems(t *testing.T, items string) (*Parsed, error) {
 	t.Helper()
-	return Parse("pkg", "w", InputAbove, "bar", json.RawMessage(`{"items":`+items+`}`), nil)
+	return Parse(Env{Official: true}, "pkg", "w", Target{Slot: InputAbove}, "bar", json.RawMessage(`{"items":`+items+`}`), nil)
 }
 
 func TestItemLookFields(t *testing.T) {
@@ -68,28 +68,28 @@ func TestItemLimit(t *testing.T) {
 }
 
 func TestEntryLook(t *testing.T) {
-	p, err := Parse("pkg", "w", InputAbove, "bar", json.RawMessage(`{"variant":"pills","caption":"Cobranet","fill":true,"wrap":true,"items":[]}`), nil)
+	p, err := Parse(Env{Official: true}, "pkg", "w", Target{Slot: InputAbove}, "bar", json.RawMessage(`{"variant":"pills","caption":"Cobranet","fill":true,"wrap":true,"items":[]}`), nil)
 	if err != nil || p.View.Variant != "pills" || p.View.Caption != "Cobranet" || !p.View.Fill || !p.View.Wrap {
 		t.Fatalf("%v %+v", err, p)
 	}
 	for _, bad := range []string{`{"variant":"square","items":[]}`, `{"caption":"` + strings.Repeat("x", 200) + `","items":[]}`} {
-		if _, err := Parse("pkg", "w", InputAbove, "bar", json.RawMessage(bad), nil); err == nil {
+		if _, err := Parse(Env{Official: true}, "pkg", "w", Target{Slot: InputAbove}, "bar", json.RawMessage(bad), nil); err == nil {
 			t.Errorf("%.30s accepted", bad)
 		}
 	}
 }
 
 func TestEntryDensityAndHeight(t *testing.T) {
-	p, err := Parse("pkg", "w", InputAbove, "bar", json.RawMessage(`{"density":"compact","items":[]}`), nil)
+	p, err := Parse(Env{Official: true}, "pkg", "w", Target{Slot: InputAbove}, "bar", json.RawMessage(`{"density":"compact","items":[]}`), nil)
 	if err != nil || p.View.Density != "compact" || p.View.Height != 0 {
 		t.Fatalf("%v %+v", err, p)
 	}
-	p, err = Parse("pkg", "w", InputAbove, "bar", json.RawMessage(`{"density":"touch","height":28,"items":[]}`), nil)
+	p, err = Parse(Env{Official: true}, "pkg", "w", Target{Slot: InputAbove}, "bar", json.RawMessage(`{"density":"touch","height":28,"items":[]}`), nil)
 	if err != nil || p.View.Height != 28 {
 		t.Fatalf("%v %+v", err, p)
 	}
 	for _, bad := range []string{`{"density":"huge","items":[]}`, `{"height":21,"items":[]}`, `{"height":61,"items":[]}`, `{"height":30.5,"items":[]}`, `{"height":"30","items":[]}`} {
-		if _, err := Parse("pkg", "w", InputAbove, "bar", json.RawMessage(bad), nil); err == nil {
+		if _, err := Parse(Env{Official: true}, "pkg", "w", Target{Slot: InputAbove}, "bar", json.RawMessage(bad), nil); err == nil {
 			t.Errorf("%s accepted", bad)
 		}
 	}

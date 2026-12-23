@@ -1397,6 +1397,41 @@ function wpmu.ui._raw.patch(tree, ops) end
 ---@return string|nil error
 function wpmu.ui._raw.setData(root, value) end
 
+--- Internal under wpmu.ui.target(address).list(opts): this package's items on the address.
+--- Permission: as put.
+---@param address string A target address: shell:<slot>, window:<name>[#region] or the long form world[w].window[x].region[y].
+---@param opts? table Options; every field is optional.
+---@return table|nil
+---@return string|nil error
+function wpmu.ui._raw.target.list(address, opts) end
+
+--- Internal under wpmu.ui.target(address).need(mode): the permission the target needs: {permission, describe, warning, warningLevel}.
+--- Permission: none.
+---@param address string A target address: shell:<slot>, window:<name>[#region] or the long form world[w].window[x].region[y].
+---@param mode? string The mode: a blend mode, a map mode or a permission mode (put, list), as the entry says.
+---@return table|nil
+---@return string|nil error
+function wpmu.ui._raw.target.need(address, mode) end
+
+--- Internal under wpmu.ui.target(address).put(id, spec, opts): adds or replaces this package's item on the address. spec is the slot spec plus, for a window or region: mode (inline, edge or over), anchor (nw n ne w c e sw s se fill), size {w, h} (pixels or "30%"), opacity (0.05 to 1), interactive (over only) and title (required for a window item unless a canvas gives alt); canvas is {surface: <id of the package's own gfx.sketch surface>, alt (required), hit: [{id, x, y, w, h, label}]}.
+--- Permission: ui:slot:<slot> for a shell slot; ui:overlay for own windows and those of the same namespace; ui:overlay.cover for the text area with mode over; ui:overlay.other:<window> for another package's window.
+---@param address string A target address: shell:<slot>, window:<name>[#region] or the long form world[w].window[x].region[y].
+---@param id string The id of the thing the call is about (an item, a binding, a hint, a window).
+---@param spec table The description of what to create.
+---@param opts? table Options; every field is optional.
+---@return boolean|nil
+---@return string|nil error
+function wpmu.ui._raw.target.put(address, id, spec, opts) end
+
+--- Internal under wpmu.ui.target(address).remove(id, opts): removes this package's item; true when it existed.
+--- Permission: as put.
+---@param address string A target address: shell:<slot>, window:<name>[#region] or the long form world[w].window[x].region[y].
+---@param id string The id of the thing the call is about (an item, a binding, a hint, a window).
+---@param opts? table Options; every field is optional.
+---@return boolean|nil
+---@return string|nil error
+function wpmu.ui._raw.target.remove(address, id, opts) end
+
 --- Internal: the widget primitive under wpmu.ui (cairn builds on it). Unmounts one of the package's trees.
 --- Permission: none (a package's own trees).
 ---@param tree string The id of the tree.
@@ -1601,24 +1636,24 @@ function wpmu.ui.arrangement.set(a, opts) end
 
 --- This package's entries in the input.above slot.
 --- Permission: ui:bar (or ui:slot; the exact forms ui:bar:input.above and ui:slot:input.above work too; client-level: also ui:worlds).
----@param opts any Options; every field is optional.
----@return boolean|nil
+---@param opts? table Options; every field is optional.
+---@return table|nil
 ---@return string|nil error
 function wpmu.ui.bar.list(opts) end
 
 --- wpmu.ui.slot.remove('input.above', id, opts); true when it existed.
 --- Permission: ui:bar (or ui:slot; the exact forms ui:bar:input.above and ui:slot:input.above work too; client-level: also ui:worlds).
----@param id any The id of the thing the call is about (an item, a binding, a hint, a window).
----@param opts any Options; every field is optional.
+---@param id string The id of the thing the call is about (an item, a binding, a hint, a window).
+---@param opts? table Options; every field is optional.
 ---@return boolean|nil
 ---@return string|nil error
 function wpmu.ui.bar.remove(id, opts) end
 
---- wpmu.ui.slot.set('input.above', id, spec, opts): a row of buttons above the input line (the action bar), e.g. a room's exits. Pass id first.
+--- wpmu.ui.slot.set('input.above', id, spec, opts): a row of buttons above the input line.
 --- Permission: ui:bar (or ui:slot; the exact forms ui:bar:input.above and ui:slot:input.above work too; client-level: also ui:worlds).
----@param id any The bar's id.
----@param spec any The same description ui.slot.set takes.
----@param opts any Options; every field is optional.
+---@param id string The bar's id.
+---@param spec table The same description ui.slot.set takes.
+---@param opts? table Options; every field is optional.
 ---@return boolean|nil
 ---@return string|nil error
 function wpmu.ui.bar.set(id, spec, opts) end
@@ -1925,37 +1960,44 @@ function wpmu.ui.panels() end
 ---@return string|nil error
 function wpmu.ui.pointer() end
 
---- This package's slot entries in the world as [{slot, id, title, order, items | layout, bindings}]. Options {world}: a world package acts on its own world; a client-level extension names it and needs ui:worlds. Not available on the terminal and mobile front ends ("not available on this front end").
+--- This package's slot entries in the world as [{slot, id, title, order, items | layout, ...}].
 --- Permission: ui:slot:<slot> (blank ui:slot: any slot; ui:bar suffices for input.above; client-level: also ui:worlds).
----@param opts any Options; every field is optional.
----@return boolean|nil
+---@param opts? table Options; every field is optional.
+---@return table|nil
 ---@return string|nil error
 function wpmu.ui.slot.list(opts) end
 
---- Removes this package's entry id from a slot; true when it existed. Options {world}: a world package acts on its own world; a client-level extension names it and needs ui:worlds. Not available on the terminal and mobile front ends ("not available on this front end").
+--- Removes this package's entry id from a slot; true when it existed. Options {world} (client-level extensions).
 --- Permission: ui:slot:<slot> (blank ui:slot: any slot; ui:bar suffices for input.above; client-level: also ui:worlds).
----@param slot any The shell slot, for example status.left (wpmu.ui.slot.slots() lists them).
----@param id any The id of the thing the call is about (an item, a binding, a hint, a window).
----@param opts any Options; every field is optional.
+---@param slot string The shell slot, for example status.left (wpmu.ui.slot.slots() lists them).
+---@param id string The id of the thing the call is about (an item, a binding, a hint, a window).
+---@param opts? table Options; every field is optional.
 ---@return boolean|nil
 ---@return string|nil error
 function wpmu.ui.slot.remove(slot, id, opts) end
 
---- Sugar for wpmu.ui.target("shell:<slot>").put(id, spec, opts). Puts or replaces this package's entry id in a shell slot (input.above: a wrapping row of buttons above the input line; input.below; status.left/right: small items in the status bar; header.right: the top bar). spec is {title?, order?, items: [{id, label (1-24 chars), hint?, icon?, primary?, disabled?, run}]} (max 32) or {title?, order?, layout: '<hbox>..</hbox>', bindings?: {name: value}, onEvent?: fn}: a layout of hbox, vbox, label, button, gauge, bar, image, spacer, where {name} is replaced by a binding; set(slot, id, {bindings}) alone updates the bindings. Max 4 entries per package per slot; changes are coalesced to about ten a second. A click calls run (or onEvent) as the player's own act. Options {world}: a world package acts on its own world; a client-level extension names it and needs ui:worlds. Not available on the terminal and mobile front ends ("not available on this front end").
+--- Puts or replaces this package's entry id in a shell slot (sugar for wpmu.ui.target("shell:<slot>").put(id, spec, opts)). spec is buttons {title?, order?, items: [{id, label, hint?, icon?, primary?, disabled?, run, group?, role?, hue?, active?, menu?, fold?} or {id, kind: "divider"|"spacer"}], variant?, caption?, fill?, wrap?, density?, height?}, or a layout {title?, order?, layout: "<hbox>...</hbox>", bindings?, onEvent?} (a click on a button calls onEvent({id, event: "click"}); {bindings} alone updates the existing entry), or a canvas. Limits: 4 entries per package per slot, 64 items, labels 1 to 24 characters, a layout of up to 8 KiB, 64 elements and depth 6, 64 bindings. A package may change a world's slots about ten times a second; changes inside that window are coalesced. Entries are not kept: a package fills them again when the world connects. Callbacks run only by the player's click.
 --- Permission: ui:slot:<slot> (blank ui:slot: any slot; ui:bar suffices for input.above; client-level: also ui:worlds).
----@param slot any The shell slot, for example status.left (wpmu.ui.slot.slots() lists them).
----@param id any The id of the thing the call is about (an item, a binding, a hint, a window).
----@param spec any {title?, order?, items: [{id, label, run, hint?, icon?, primary?, disabled?}]} or {layout, bindings?, onEvent?} or {canvas}: exactly one of items, layout and canvas.
----@param opts any Options; every field is optional.
+---@param slot string The shell slot, for example status.left (wpmu.ui.slot.slots() lists them).
+---@param id string The id of the thing the call is about (an item, a binding, a hint, a window).
+---@param spec table {title?, order?, items: [{id, label, run, hint?, icon?, primary?, disabled?}]} or {layout, bindings?, onEvent?} or {canvas}: exactly one of items, layout and canvas.
+---@param opts? table Options; every field is optional.
 ---@return boolean|nil
 ---@return string|nil error
 function wpmu.ui.slot.set(slot, id, spec, opts) end
 
---- The slots this front end lays out for scripts: input.above, input.below, status.left, status.right, header.right on the desktop and web shells; [] elsewhere.
+--- The slots this front end lays out for scripts: input.above, input.below, status.left, status.right, header.right (none on a front end without them).
 --- Permission: none.
----@return boolean|nil
+---@return table|nil
 ---@return string|nil error
 function wpmu.ui.slot.slots() end
+
+--- What this front end supports for on-screen items: {front, shell: {<slot>: {status, ...}}, window, modes, content forms}.
+--- Permission: none.
+---@param opts? table Options; every field is optional.
+---@return table|nil
+---@return string|nil error
+function wpmu.ui.targets(opts) end
 
 --- Returns a window's size in character cells, or null when there is no such window the caller may see or no display is attached.
 --- Permission: none.
@@ -1963,6 +2005,13 @@ function wpmu.ui.slot.slots() end
 ---@return table|nil
 ---@return string|nil error
 function wpmu.ui.windowSize(name) end
+
+--- The open windows of this world (opts {world} or a world name: a client-level extension may name another): [{key, name, owner, title, regions}].
+--- Permission: none (a client-level extension naming another world also needs ui:worlds).
+---@param opts? any Options; every field is optional.
+---@return table|nil
+---@return string|nil error
+function wpmu.ui.windows(opts) end
 
 --- Switches on a widget or an available package for the world.
 --- Permission: none (the player is asked for a package that is not installed).

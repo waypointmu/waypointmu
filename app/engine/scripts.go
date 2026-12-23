@@ -11,8 +11,6 @@ package engine
 import (
 	"encoding/json"
 	"errors"
-	"github.com/waypointmu/waypointmu/abi"
-	"github.com/waypointmu/waypointmu/store"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -20,6 +18,10 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/waypointmu/waypointmu/abi"
+	"github.com/waypointmu/waypointmu/abi/slotspec"
+	"github.com/waypointmu/waypointmu/store"
 
 	"github.com/waypointmu/waypointmu/diaglog"
 	"github.com/waypointmu/waypointmu/display"
@@ -62,6 +64,7 @@ type scripts struct {
 	loading map[string]bool
 	noted   map[string]bool
 	bus     *eventBus
+	slots   *slotspec.Registry // the on-screen entries of every script, either language (slots.go)
 }
 
 // scr returns the shared state, creating it on first use.
@@ -73,6 +76,7 @@ func (e *Engine) scr() *scripts {
 		pending: map[string][]func(*js.Realm){}, files: map[string]map[string]*js.Realm{},
 		noted: map[string]bool{}}
 	sc.bus = newEventBus()
+	sc.slots = slotspec.NewRegistry(e.slotsChanged, func(d time.Duration, fn func()) { e.loop.After(d, fn) }, func() time.Time { return e.loop.Clock().Now() })
 	// an arrangement a script set also carries the widgets', which only the window reads: tell it,
 	// or the widgets stay where they are until the next start (a world whose widgets are all a
 	// game's has no window manager to announce the change)
@@ -279,6 +283,7 @@ func (e *Engine) luaWorlds() *lua.Worlds {
 			Widgets:     jsWidgets{e}, // wpmu.widgets (userwidgets.go)
 			State:       e.State(),    // wpmu.state (remotestate.go)
 			Events:      sc.bus,       // wpmu.events (eventbus.go)
+			Slots:       sc.slots,     // wpmu.ui.slot, wpmu.ui.bar, wpmu.ui.target (slots.go)
 		})
 		sc.lua.SetContexts(e.ctx.cs, e.confinedAt) // each world's state in its context (contexts.go)
 		_ = sc.reg.RegisterMatcher(lua.Matcher{Worlds: sc.lua})
@@ -570,8 +575,9 @@ func (e *Engine) jsRuntimes() (*js.Runtimes, error) {
 		Session:         func(world string) string { return world },
 		OnMenuSections:  e.menuSectionsChanged, // wpmu.ui.menu.section (worlds.go)
 		OnSlots:         e.slotsChanged,        // wpmu.ui.slot, wpmu.ui.bar, wpmu.ui.target (slots.go)
-		ScreenItems:     e.ScreenItemsOn,       // the Package Manager's On-screen items switch (screenitems.go)
-		Surface:         surfaceSink{e},        // wpmu.gfx.sketch frames of canvas items (surfaces.go)
+		Slots:           sc.slots,
+		ScreenItems:     e.ScreenItemsOn, // the Package Manager's On-screen items switch (screenitems.go)
+		Surface:         surfaceSink{e},  // wpmu.gfx.sketch frames of canvas items (surfaces.go)
 		GPlus:           e.gplusSummary,
 		Worlds:          jsWorlds{e},   // wpmu.worlds (worlds.go)
 		ArrangementPath: e.layoutsPath, // wpmu.ui.arrangement (panels.go)

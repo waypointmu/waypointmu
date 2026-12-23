@@ -39,7 +39,7 @@ func connectTwo(t *testing.T) (*Engine, *recorder) {
 // front, says whose it is, runs only then, and the user removes it.
 func TestWorldMenusFollowTheWorldInFront(t *testing.T) {
 	e, r := connectTwo(t)
-	e.Exec("a", `/lua local id, n = wpmu.ui.menu.add{path = "Map/Show map", fn = function() wpmu.echo("SHOWN") end, shortcut = "Ctrl+Shift+M", tooltip = "the map"}; wpmu.echo("ADDED " .. tostring(id) .. " " .. tostring(n) .. "")`)
+	e.Exec("a", `/lua local m = wpmu.ui.menu.add{path = "Map/Show map", fn = function() wpmu.echo("SHOWN") end, shortcut = "Ctrl+Shift+M", tooltip = "the map"}; local id, n = m and m.id, m and m.notice ~= "" and m.notice or nil; wpmu.echo("ADDED " .. tostring(id) .. " " .. tostring(n) .. "")`)
 	eventually(t, r, "added", func() bool { return r.has("ADDED 1 nil") })
 
 	e.Foreground("a")
@@ -92,12 +92,12 @@ func TestWorldMenuShortcutClashes(t *testing.T) {
 	e, r := connectTwo(t)
 	_ = e.Do(func() { e.setMenuPlatform("linux") })
 	e.Exec("a", `/bind ^K = /echo bound`)
-	e.Exec("a", `/lua local id, n = wpmu.ui.menu.add{path = "Q", fn = function() end, shortcut = "Ctrl+Q"}; wpmu.echo("APP " .. tostring(n) .. "")`)
+	e.Exec("a", `/lua local m = wpmu.ui.menu.add{path = "Q", fn = function() end, shortcut = "Ctrl+Q"}; local id, n = m and m.id, m and m.notice ~= "" and m.notice or nil; wpmu.echo("APP " .. tostring(n) .. "")`)
 	eventually(t, r, "the app's key", func() bool { return r.has("APP ") })
 	if !r.has("the app (Quit)") {
 		t.Fatalf("no notice naming the app's Quit:\n%s", r.dump())
 	}
-	e.Exec("a", `/lua local id, n = wpmu.ui.menu.add{path = "K", fn = function() end, shortcut = "Ctrl+K"}; wpmu.echo("BINDNOTE " .. tostring(n) .. "")`)
+	e.Exec("a", `/lua local m = wpmu.ui.menu.add{path = "K", fn = function() end, shortcut = "Ctrl+K"}; local id, n = m and m.id, m and m.notice ~= "" and m.notice or nil; wpmu.echo("BINDNOTE " .. tostring(n) .. "")`)
 	eventually(t, r, "the bind", func() bool { return r.has("BINDNOTE ") })
 	if !r.has("/bind ^K") {
 		t.Fatalf("no notice naming the TF binding:\n%s", r.dump())

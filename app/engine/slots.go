@@ -3,11 +3,7 @@
 package engine
 
 import (
-	"errors"
-	"sort"
-
 	"github.com/waypointmu/waypointmu/lang/js"
-	"github.com/waypointmu/waypointmu/lang/slotspec"
 )
 
 // The shell's slots (wpmu.ui.slot and wpmu.ui.bar, lang/js/api_slot.go): the buttons and layouts
@@ -38,57 +34,12 @@ func (e *Engine) slotsChanged(world string) {
 }
 
 // worldSlots are the entries of world's slots: the JavaScript packages' and the Lua scripts'
-// (wpmu.ui.slot in both languages), by slot, order, package, id.
+// (wpmu.ui.slot in both languages put them in one registry), by slot, order, package, id.
 func (e *Engine) worldSlots(world string) []js.SlotEntry {
-	out := []js.SlotEntry{}
-	if e.sc == nil {
-		return out
+	if e.sc == nil || e.sc.slots == nil {
+		return []js.SlotEntry{}
 	}
-	if e.sc.rs != nil {
-		out = append(out, e.sc.rs.Slots(world)...)
-	}
-	if e.sc.lua != nil {
-		if rt, ok := e.sc.lua.Lookup(world); ok {
-			for _, v := range rt.Slots(world) {
-				out = append(out, jsSlotEntry(v))
-			}
-		}
-	}
-	sort.SliceStable(out, func(i, j int) bool {
-		a, b := out[i], out[j]
-		if a.Slot != b.Slot {
-			return a.Slot < b.Slot
-		}
-		if a.Order != b.Order {
-			return a.Order < b.Order
-		}
-		if a.Package != b.Package {
-			return a.Package < b.Package
-		}
-		return a.ID < b.ID
-	})
-	return out
-}
-
-func jsSlotNode(n *slotspec.Node) *js.SlotNode {
-	if n == nil {
-		return nil
-	}
-	o := &js.SlotNode{T: n.T, A: n.A, Text: n.Text}
-	for i := range n.C {
-		o.C = append(o.C, *jsSlotNode(&n.C[i]))
-	}
-	return o
-}
-
-// jsSlotEntry is a Lua script's entry in the shape the front end reads.
-func jsSlotEntry(v slotspec.Entry) js.SlotEntry {
-	o := js.SlotEntry{Package: v.Package, World: v.World, Slot: v.Slot, Target: "shell:" + v.Slot, ID: v.ID, Title: v.Title, Order: v.Order,
-		Layout: jsSlotNode(v.Layout), Bindings: v.Bindings}
-	for _, it := range v.Items {
-		o.Items = append(o.Items, js.SlotItem{ID: it.ID, Label: it.Label, Hint: it.Hint, Icon: it.Icon, Primary: it.Primary, Disabled: it.Disabled})
-	}
-	return o
+	return e.sc.slots.Slots(world)
 }
 
 // Slots are the entries of the slots of the world a window session shows (also the "slots" event).
@@ -110,15 +61,7 @@ func (e *Engine) runSlot(session string, v any) {
 	str := func(k string) string { s, _ := m[k].(string); return s }
 	world := e.attKey(session)
 	e.asPlayer(session, func() {
-		var err error = errors.New("no such button")
-		if e.sc.rs != nil {
-			err = e.sc.rs.RunSlot(world, str("package"), str("slot"), str("entry"), str("item"))
-		}
-		if err != nil && e.sc.lua != nil { // not a JavaScript package's: a Lua script's
-			if rt, ok := e.sc.lua.Lookup(world); ok {
-				err = rt.RunSlot(world, str("package"), str("slot"), str("entry"), str("item"))
-			}
-		}
+		err := e.sc.slots.Run(world, str("package"), str("slot"), str("entry"), str("item"))
 		if err != nil {
 			e.jsLog("warn", "", err.Error())
 		}

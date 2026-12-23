@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/waypointmu/waypointmu/abi"
+	"github.com/waypointmu/waypointmu/abi/slotspec"
 	"github.com/waypointmu/waypointmu/core"
 	"github.com/waypointmu/waypointmu/display"
 	"github.com/waypointmu/waypointmu/gmcp"
@@ -165,6 +166,8 @@ type Options struct {
 	// OnSlots is called when the slots of a world changed (wpmu.ui.slot, wpmu.ui.bar), at most
 	// about ten times a second; the host then reads Runtime.Slots(world). Nil: nobody listens.
 	OnSlots func(world string)
+	// Slots is the registry of on-screen entries shared with the JavaScript engine and read by the front end; nil: the runtime makes its own (notifying OnSlots).
+	Slots *slotspec.Registry
 	// Widgets is the client's widget set behind wpmu.widgets. Nil: "widgets are not available".
 	Widgets WidgetsHost
 	// Events is the client's event bus behind wpmu.events; nil: a bus of the runtime's own.

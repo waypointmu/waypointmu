@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/waypointmu/waypointmu/abi/slotspec"
 	"github.com/waypointmu/waypointmu/gfx"
 	"github.com/waypointmu/waypointmu/keys"
 
@@ -144,6 +145,8 @@ type Options struct {
 	// OnSlots is called when the slots of a world changed (wpmu.ui.slot, wpmu.ui.bar), at
 	// most about ten times a second per world; the host then reads Runtimes.Slots(world).
 	OnSlots func(world string)
+	// Slots is the registry of on-screen entries shared with the other engines and read by the front end; nil: the binding makes its own (notifying OnSlots).
+	Slots *slotspec.Registry
 	// ScreenItems says whether the player allows a package's on-screen items (the Package Manager's
 	// "On-screen items" switch): false denies wpmu.ui.target puts and hides its entries. Nil: allowed.
 	ScreenItems func(world, pkg string) bool
@@ -198,8 +201,7 @@ type Runtimes struct {
 	// the typed line a standard package's input or command listener already took (api_core.go)
 	consumed *trigger.Context
 	// bar change notices per world: when the last went out, and whether one is waiting
-	barLast map[string]time.Time
-	barWait map[string]bool
+	slots *slotspec.Registry // the on-screen entries of every script (abi/slotspec)
 }
 
 // gate is the binding's fetch.Gate: net:<host> asked once per host, the request on a worker.
@@ -227,6 +229,16 @@ func New(o Options) (*Runtimes, error) {
 		rs.bus = abi.NewLocalBus()
 	}
 	rs.installCodeStore()
+	if rs.o.Slots != nil {
+		rs.slots = rs.o.Slots
+	} else {
+		lp := rs.o.Loop
+		rs.slots = slotspec.NewRegistry(func(w string) {
+			if f := rs.o.OnSlots; f != nil {
+				f(w)
+			}
+		}, func(d time.Duration, fn func()) { lp.After(d, fn) }, func() time.Time { return lp.Clock().Now() })
+	}
 	if o.Triggers != nil {
 		if err := o.Triggers.RegisterMatcher(Matcher{}); err != nil {
 			return nil, err
@@ -400,7 +412,6 @@ type Realm struct {
 	models      *mud3d.Holder            // the 3D models it loaded (ui/wm rawmud3d.go)
 	wsSubs      map[string]wm.RawFunc    // workspace tree -> for its events
 	sections    map[string]*menuSection  // wpmu.ui.menu.section (api_menusection.go)
-	bars        map[string]*slotEntry    // wpmu.ui.slot, wpmu.ui.bar (api_slot.go)
 	worldFields map[string]*worldField   // wpmu.worlds.fields it registered (api_worlds.go)
 }
 
@@ -815,8 +826,7 @@ func (r *Realm) teardown() {
 		r.sections = nil
 		r.sectionsChanged()
 	}
-	r.slotsTeardown() // api_slot.go
-	r.abiClose()      // api_zz_abi.go: what table entries set up
+	r.abiClose() // api_zz_abi.go: what table entries set up
 	if m := r.wm(); m != nil {
 		m.Elements().OffBy(r.elBy()) // api_uiel.go
 		m.CloseOwner(r.uiOwner())
