@@ -205,6 +205,7 @@ abi.gmcp.off = fn(host.gmcp, "off") ? (...a) => host.gmcp.off(...a) : void 0;
 abi.gmcp.get = fn(host.gmcp, "get") ? (...a) => host.gmcp.get(...a) : void 0;
 abi.gmcp.tree = fn(host.gmcp, "tree") ? (...a) => host.gmcp.tree(...a) : void 0;
 abi.gmcp.replayed = fn(host.gmcp, "replayed") ? (...a) => host.gmcp.replayed(...a) : void 0;
+abi.gmcp.send = fn(host.gmcp, "send") ? (...a) => host.gmcp.send(...a) : void 0;
 abi.gmcp.supports = optional(host.gmcp?.supports, ["add", "remove"]);
 abi.msdp = optional(host.msdp, ["on", "off", "get", "send"]);
 abi.pkg = fn(host.pkg?.settings, "open") ? { settings: { open: (...a) => host.pkg.settings.open(...a) } } : void 0;
@@ -2662,6 +2663,15 @@ var gmcp = {
   /** Whether the value under `name` arrived before this package started. */
   replayed(name) {
     return need(abi2.gmcp.replayed, "gmcp.replayed", "gmcp")(name);
+  },
+  /**
+   * Sends a GMCP message to the game: `send("Comm.Channel.List")` or `send("Comm.Channel.Redirect", { channel: "x" })`.
+   * The package declares the permission `gmcp:<name>` (the same name, e.g. `gmcp:Comm.Channel.List`); a call without it is refused.
+   * @param name The GMCP package/message name.
+   * @param value Optional JSON data.
+   */
+  send(name, value) {
+    need(abi2.gmcp.send, "gmcp.send", "gmcp")(name, value);
   },
   supports: {
     /** Adds an entry to the client's Core.Supports (needs the `gmcp:supports` permission). */

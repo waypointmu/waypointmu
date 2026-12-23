@@ -107,3 +107,18 @@ func TestStdGMCPSupports(t *testing.T) {
 		})
 	}
 }
+
+// The built-in cairn's gmcp.send (JavaScript) reaches the game for a package that declares
+// waypointmu-engine/gmcp:<name>. Findings kept in view here: JS lets an undeclared package send as
+// well (perm's stdImplicit gives every world package gmcp:<name>), and Lua's check (lang/lua
+// abi_bind.go, Runtime.may, grants only) refuses a declared one, so there is no Lua case yet.
+func TestStdCairnGMCPSendJS(t *testing.T) {
+	const declared = `{"name":"waypointmu-engine/gmcp:Comm.Channel.List","reason":"list the channels"}`
+	s := newScreenEngine(t, false)
+	_, heard := heardGame(t, s, "gm")
+	installStd(t, s, "gm", "me/asker", "js", declared,
+		`import * as cairn from "cairn"; export function start() { cairn.gmcp.send("Comm.Channel.List"); cairn.gmcp.send("Comm.Channel.Redirect", { channel: "x" }); }`)
+	eventually(t, s.r, "Comm.Channel.Redirect", func() bool {
+		return strings.Contains(heard(), "Comm.Channel.List") && strings.Contains(heard(), `Comm.Channel.Redirect {"channel":"x"}`)
+	})
+}
