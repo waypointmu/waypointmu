@@ -202,15 +202,17 @@ func (e *Engine) attKey(session string) string {
 // name-only part (key or tab: pure lookups); the Package Manager and the Widget Manager call
 // this one with whatever name the window gave.
 func (e *Engine) activationKey(name string) string {
-	if k := e.attWorldKey(name); k != name {
-		return k
+	if name == "" {
+		return name
 	}
-	if name != "" && e.att.worlds != nil && e.sessions[name] == nil {
-		if aw := e.attachedByAddress(name); aw != nil {
-			return aw.key
-		}
+	v, ok := e.lookupWorld(name, false)
+	switch {
+	case !ok:
+		return name
+	case v.att != nil:
+		return v.att.key
 	}
-	return name
+	return v.direct.id()
 }
 
 // actWorld is activationKey for the window's calls (Package Manager, Widget Manager, /package):

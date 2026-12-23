@@ -16,7 +16,7 @@ type worldRef struct {
 	attach *attWorld // a world a relay holds
 }
 
-// resolveWorld is the one place a world name becomes a world. The name may be: "" (the current
+// resolveWorld is the one place a world name becomes a world (a thin wrapper of world(), worldview.go). The name may be: "" (the current
 // world, else the front one); a relay world's key ("host:port @relay"); a relay tab ("@relay/session");
 // a direct session's id; or the name of a defined world whose host and port a relay holds. ok is
 // false when none of them is.
@@ -30,16 +30,14 @@ func (e *Engine) resolveWorld(name string) (worldRef, bool) {
 		}
 		return worldRef{key: e.fg.id(), direct: e.fg}, true
 	}
-	if aw := e.attached(name); aw != nil {
-		return worldRef{key: aw.key, attach: aw}, true
+	v, ok := e.lookupWorld(name, true)
+	switch {
+	case !ok:
+		return worldRef{}, false
+	case v.att != nil:
+		return worldRef{key: v.att.key, attach: v.att}, true
 	}
-	if aw := e.attachedByAddress(name); aw != nil {
-		return worldRef{key: aw.key, attach: aw}, true
-	}
-	if s := e.sessions[name]; s != nil {
-		return worldRef{key: s.id(), direct: s}, true
-	}
-	return worldRef{}, false
+	return worldRef{key: v.direct.id(), direct: v.direct}, true
 }
 
 // attachedByAddress finds the relay world that holds the defined world name's host and port. Among
