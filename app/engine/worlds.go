@@ -116,7 +116,9 @@ func (e *Engine) worldIsOpen(world string) bool { return e.sessions[world] != ni
 // it runs on the loop.
 func (e *Engine) menuSectionsChanged() {
 	if e.sc != nil && e.sc.rs != nil {
-		e.emitEvent("", "menu-sections", "menu-sections", e.sc.rs.MenuSections())
+		all := append(e.sc.rs.MenuSections(), e.manifestLauncher()...)
+		sort.SliceStable(all, func(i, j int) bool { return all[i].Order < all[j].Order })
+		e.emitEvent("", "menu-sections", "menu-sections", all)
 	}
 }
 
