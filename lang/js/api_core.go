@@ -310,7 +310,7 @@ func (r *Realm) coreOn(a args) (any, error) {
 		at = 2
 	}
 	switch event {
-	case "install", "upgrade", "enable", "disable", "remove", "connect", "disconnect":
+	case "install", "upgrade", "enable", "disable", "remove", "connect", "disconnect", "forget":
 		cb, err := a.cb(at)
 		if err != nil {
 			return nil, err
@@ -518,6 +518,27 @@ func (rs *Runtimes) ConnectionEvent(world, event string) {
 		// one being replaced is about to be closed: its successor is owed the event
 		if r := rt.realms[id]; r != nil && !rt.loading[id] {
 			r.connectionEvent(event)
+		}
+	}
+}
+
+// ForgetEvent delivers "forget" to a world's running packages of the standard: the player closed
+// the world (its tab), so what a package kept of its session's history must go, in memory and in
+// its store. A package not running is not told; it holds nothing in memory, and its stored copy is
+// the package's to drop at its next start only if it knows better (it does not).
+func (rs *Runtimes) ForgetEvent(world string) {
+	rt := rs.worlds[world]
+	if rt == nil {
+		return
+	}
+	ids := make([]string, 0, len(rt.realms))
+	for id := range rt.realms {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	for _, id := range ids {
+		if r := rt.realms[id]; r != nil && !rt.loading[id] {
+			r.connectionEvent("forget")
 		}
 	}
 }

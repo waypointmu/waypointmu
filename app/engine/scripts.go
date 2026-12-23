@@ -338,6 +338,24 @@ func (e *Engine) luaEvent(world, name string, payload any) {
 	}
 }
 
+// forgetWorldHistory raises "forget" to the world's running packages: the player closed it, so
+// what they kept of its history (the chat window's channel lines) goes. On the loop. Not a
+// disconnect: /dc, /restart and a reconnect never call it.
+func (e *Engine) forgetWorldHistory(world string) {
+	if world == "" || e.sc == nil || e.sc.rs == nil || e.jsDisabled(world) {
+		return
+	}
+	e.devtoolsEvent(world, "forget", "js", map[string]any{"world": world})
+	e.sc.rs.ForgetEvent(world)
+}
+
+// ForgetWorldHistory is the window closing a world's tab that is not one of this engine's sessions
+// (a relay-attached world, named by its key "host:port @relay"): its packages drop their kept
+// history as for a direct world's Dismiss. Safe from any goroutine.
+func (e *Engine) ForgetWorldHistory(world string) {
+	e.post(func() { e.forgetWorldHistory(e.attWorldKey(world)) })
+}
+
 // scriptWorld is the world a /lua or /js command acts for: the current context, else the
 // foreground world ("" for the console).
 func (e *Engine) scriptWorld() string {

@@ -44,6 +44,7 @@ For packages of the standard, `start(api)` gets `api.on(event, [name,] fn)`:
 |---|---|---|
 | `install`, `upgrade`, `enable`, `disable`, `remove` | none | lifecycle (see overview) |
 | `connect`, `disconnect` | none | world connection changes |
+| `forget` | none | the player closed the world (its tab's X, not `/dc`, `/restart` or a reconnect): drop what you kept of its session's history, in memory and in `wpmu.store`, and write nothing back. Only a running package hears it, and a closed world starts empty when it is opened again |
 | `line`, `prompt` | `lines` | each game line (prompt also counts as a line) as text |
 | `input` | `input` (asked at first use) | typed line; return a string to replace it, `false` to drop it, nothing to leave it |
 | `command` (`api.on("command", name, fn)`) | `input` (`ui:commands` for client-wide packages) | typed line matching `^<name>(\s+(.*))?$`; `fn(rest)`; the line is consumed |

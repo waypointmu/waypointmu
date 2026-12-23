@@ -99,7 +99,7 @@ Sync calls throw; async calls reject with an `Error` carrying `name` and `messag
 
 ## 8. Lifecycle
 
-For a package of the standard (`lang/js/api_core.go`, `startLifecycle`, `end`): `start(api)` runs, then `install` (first run, no last-run version) or `upgrade` (`{from, to}` when the stored version differs), then `enable`; the host stores the version as last run. `disable` is raised when the package is about to go; `remove` follows on uninstall and clears last-run. `connect` and `disconnect` follow the world's connection. Library-level states (installed, active, suspended, broken) and activation-level states (running, waiting, failed, breached, stopped, excluded) are defined in docs/design/25 section 1.2 (design).
+For a package of the standard (`lang/js/api_core.go`, `startLifecycle`, `end`): `start(api)` runs, then `install` (first run, no last-run version) or `upgrade` (`{from, to}` when the stored version differs), then `enable`; the host stores the version as last run. `disable` is raised when the package is about to go; `remove` follows on uninstall and clears last-run. `connect` and `disconnect` follow the world's connection. `forget` is raised when the player closes the world's tab (`Engine.Dismiss`, and the attached tab's close through `Engine.ForgetWorldHistory`); a package that keeps channel or chat history clears it. Library-level states (installed, active, suspended, broken) and activation-level states (running, waiting, failed, breached, stopped, excluded) are defined in docs/design/25 section 1.2 (design).
 
 `reload` re-runs the package with a fresh realm. Not verified beyond the design.
 

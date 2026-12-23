@@ -150,6 +150,7 @@ func (e *Engine) Dismiss(id string) error {
 				return
 			}
 		}
+		e.forgetWorldHistory(s.id()) // closing the tab empties what the packages kept of it
 		e.forget(s)
 	})
 	return err
