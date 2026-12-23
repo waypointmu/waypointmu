@@ -340,3 +340,50 @@ func TestRename(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// Forgetting one world (a world closed in the client) removes its lines, input history and marks,
+// leaves every other world untouched, and survives a reopen: nothing comes back from the log. The
+// file keeps its size (freed pages are reused, not returned); Clear("") empties every world.
+func TestClearOneWorldLeavesOthersAndSurvivesReopen(t *testing.T) {
+	path := filepath.Join(t.TempDir(), File)
+	s := open(t, path, Options{})
+	for i := 1; i <= 30; i++ {
+		s.Append(Record{World: "a", Spans: []line.Span{{Text: fmt.Sprint("a ", i)}}})
+		s.Append(Record{World: "b", Spans: []line.Span{{Text: fmt.Sprint("b ", i)}}})
+	}
+	s.AddInput("a", "look", false)
+	s.AddInput("b", "score", false)
+	s.SetMark("a", "m", 3)
+	s.SetMark("b", "m", 4)
+	// lines still queued when the world is cleared must not land after it
+	for i := 0; i < 50; i++ {
+		s.Append(Record{World: "a", Spans: []line.Span{{Text: "late"}}})
+	}
+	if err := s.Clear("a"); err != nil {
+		t.Fatal(err)
+	}
+	check := func(s *Store) {
+		t.Helper()
+		if r, _ := s.Tail("a", 1000); len(r) != 0 {
+			t.Fatalf("a kept %d lines", len(r))
+		}
+		if in, _ := s.Inputs("a", 10); len(in) != 0 {
+			t.Fatalf("a kept input %q", in)
+		}
+		if m, _ := s.Marks("a"); len(m) != 0 {
+			t.Fatalf("a kept marks %v", m)
+		}
+		if r, _ := s.Tail("b", 1000); len(r) != 30 {
+			t.Fatalf("b has %d lines", len(r))
+		}
+		if in, _ := s.Inputs("b", 10); len(in) != 1 {
+			t.Fatalf("b input %q", in)
+		}
+		if m, _ := s.Marks("b"); m["m"] != 4 {
+			t.Fatalf("b marks %v", m)
+		}
+	}
+	check(s)
+	s.Close()
+	check(open(t, path, Options{}))
+}
