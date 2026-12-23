@@ -218,7 +218,9 @@ abi.worlds = host.worlds != null ? {
 abi.world = optional(host.world, ["gplus", "control"]);
 abi.screens = optional(host.screen, ["available", "register", "show", "post", "unregister", "open", "message"]);
 abi.bar = optional(host.ui?.bar, ["set", "remove", "list"]);
-abi.menu = host.ui?.menu?.section != null ? { section: optional(host.ui.menu.section, ["set"]) } : void 0;
+abi.menu = host.ui?.menu?.section != null ? { section: optional(host.ui.menu.section, ["set", "remove"]) } : void 0;
+abi.commands = optional(host.ui?.commands, ["set", "remove"]);
+abi.chrome = optional(host.ui?.chrome, ["info"]);
 abi.arrangement = optional(host.ui?.arrangement, ["get", "set", "legacy", "capabilities"]);
 abi.target = typeof host.ui?.target === "function" ? (...a) => host.ui.target(...a) : void 0;
 abi.exec = optional(host.exec, ["run", "allowed", "allow", "remove"]);
@@ -2315,6 +2317,8 @@ function abilities() {
     screens: abi2.screens?.register !== void 0,
     bar: abi2.bar?.set !== void 0,
     menu: abi2.menu?.section?.set !== void 0,
+    chromeCommands: abi2.commands?.set !== void 0,
+    chrome: abi2.chrome?.info !== void 0,
     arrangement: abi2.arrangement?.get !== void 0,
     exec: abi2.exec?.run !== void 0,
     dialog: abi2.dialog !== void 0,
@@ -2800,6 +2804,25 @@ var menu = {
     /** Replaces the whole section; an empty one is not shown. */
     set(section) {
       need(abi2.menu?.section, "menu.section.set", "menu").set(section);
+    },
+    /** Removes one of this package's sections (also done when the package stops). @returns false when there was none. */
+    remove(id) {
+      return need(abi2.menu?.section, "menu.section.remove", "menu").remove(id);
+    }
+  }
+};
+var chrome = {
+  info() {
+    return need(abi2.chrome, "chrome.info", "chrome").info();
+  },
+  commands: {
+    /** Replaces the set with this id. */
+    set(spec2) {
+      need(abi2.commands, "chrome.commands.set", "chromeCommands").set(spec2);
+    },
+    /** Removes a set. @returns false when there was none. */
+    remove(id) {
+      return need(abi2.commands, "chrome.commands.remove", "chromeCommands").remove(id);
     }
   }
 };
@@ -6823,6 +6846,7 @@ var api = {
   Scope,
   arrangement,
   bar,
+  chrome,
   client,
   command,
   dialog,
@@ -6909,6 +6933,7 @@ export {
   arrangement,
   bar,
   batch,
+  chrome,
   client,
   command,
   computed,

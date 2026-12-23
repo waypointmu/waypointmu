@@ -34,6 +34,9 @@ sessions.capture|-|not applicable: client-level extensions only (Lua is one stat
 sessions.reconnect|-|not applicable: client-level extensions only (Lua is one state per world and has no client-level script)|async sessions.reconnect(world, opts)
 sessions.send|-|not applicable: client-level extensions only (Lua is one state per world and has no client-level script)|sync sessions.send(world, text)
 ui._raw.callback|=||sync ui._raw.callback(fn)
+ui.chrome.info|-|not applicable: the window chrome is a client-level concern (Lua is one state per world and has no client-level script)|sync ui.chrome.info()
+ui.commands.remove|-|not applicable: client-level extensions only (Lua is one state per world and has no client-level script)|sync ui.commands.remove(id)
+ui.commands.set|-|not applicable: client-level extensions only (Lua is one state per world and has no client-level script)|sync ui.commands.set(spec)
 ui.menu.section.remove|-|not applicable: client-level extensions only (Lua is one state per world and has no client-level script)|sync ui.menu.section.remove(id)
 ui.menu.section.set|-|not applicable: client-level extensions only (Lua is one state per world and has no client-level script)|sync ui.menu.section.set(spec)
 worlds.fields.register|-|not applicable: client-level extensions only (Lua is one state per world and has no client-level script)|sync worlds.fields.register(spec)
@@ -84,6 +87,8 @@ func contractOf(p string) string {
 		{"ui.slot", "slots"},
 		{"ui.bar", "slots"},
 		{"ui.menu", "menu"},
+		{"ui.commands", "menu"},
+		{"ui.chrome", "menu"},
 		{"dialog.", "dialog"},
 		{"screen.", "screen"},
 		{"exec.", "exec"},

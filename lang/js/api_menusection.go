@@ -6,7 +6,7 @@ package js
 // official client-level extension owns and replaces as a whole whenever its content changes (the
 // recent layouts, say). Needs ui:client. The extension is the section's only writer.
 //
-//	wpmu.ui.menu.section.set({id, title, items: [{id, label, checked?, hint?, run}], footer: [{id, label, run}]})
+//	wpmu.ui.menu.section.set({id, title, order?, group?, icon?, items: [{id, label, checked?, hint?, icon?, run}], footer: [...]})
 //	wpmu.ui.menu.section.remove(id)
 //
 // items come first (a checkmark marks the one in effect), then a separator, then the footer's fixed
@@ -34,6 +34,19 @@ const (
 	MaxMenuSections  = 4 // per package
 )
 
+// arrangeOrder is the first order a package may use without ui:chrome.arrange: the built-in blocks
+// (RECENT 10, the update strip 15) sort below it.
+const arrangeOrder = 100
+
+// mayArrange reports whether the package may place items among the built-in ones: a first-party
+// package (signed for waypointmu/* by the registry root, Principal.Official; the package never says so
+// itself) always, others when ui:chrome.arrange is granted. It is only asked when a call needs it.
+func (r *Realm) mayArrange() bool {
+	return r.owner.Official || r.check(perm.UIChromeArrange) == nil
+}
+
+var iconRe = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
+
 var sectionIDRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 
 // MenuSectionItem is one entry of a section as a host draws it.
@@ -42,13 +55,25 @@ type MenuSectionItem struct {
 	Label   string `json:"label"`
 	Checked bool   `json:"checked,omitempty"`
 	Hint    string `json:"hint,omitempty"`
+	// Icon is a token the host maps to a glyph ("layout", "star"...); unknown tokens draw none.
+	Icon string `json:"icon,omitempty"`
+	// Command is set on an entry a manifest declares (launcher): "/name args" is sent as a line
+	// to the world in front, anything else is an app action id. Entries a script sets have run instead.
+	Command string `json:"command,omitempty"`
 }
 
-// MenuSection is a contributed section of the brand menu.
+// MenuSection is a contributed section of the brand menu (the launcher).
 type MenuSection struct {
-	Package string            `json:"package"`
-	ID      string            `json:"id"`
-	Title   string            `json:"title"`
+	Package string `json:"package"`
+	ID      string `json:"id"`
+	Title   string `json:"title"`
+	// Order sorts sections (lower first, default 100; below 100 needs ui:chrome.arrange). Group keeps
+	// sections together in one block; a block is set off by a divider and has no heading unless the
+	// package sets Heading.
+	Order   int               `json:"order"`
+	Group   string            `json:"group,omitempty"`
+	Heading string            `json:"heading,omitempty"`
+	Icon    string            `json:"icon,omitempty"`
 	Items   []MenuSectionItem `json:"items"`
 	Footer  []MenuSectionItem `json:"footer"`
 }
@@ -95,6 +120,7 @@ func (rs *Runtimes) MenuSections() []MenuSection {
 			out = append(out, r.sections[s].view)
 		}
 	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Order < out[j].Order })
 	return out
 }
 
@@ -132,6 +158,7 @@ func parseSectionItems(raw []json.RawMessage, max int, cbs map[string]int, seen 
 			Label   string          `json:"label"`
 			Checked bool            `json:"checked"`
 			Hint    string          `json:"hint"`
+			Icon    string          `json:"icon"`
 			Run     json.RawMessage `json:"run"`
 		}
 		var cb struct {
@@ -148,7 +175,10 @@ func parseSectionItems(raw []json.RawMessage, max int, cbs map[string]int, seen 
 		}
 		seen[it.ID] = true
 		cbs[it.ID] = cb.CB
-		out = append(out, MenuSectionItem{ID: it.ID, Label: it.Label, Checked: it.Checked, Hint: it.Hint})
+		if !iconRe.MatchString(it.Icon) && it.Icon != "" {
+			return nil, errors.New("entry icon: a short lowercase token such as layout or star")
+		}
+		out = append(out, MenuSectionItem{ID: it.ID, Label: it.Label, Checked: it.Checked, Hint: it.Hint, Icon: it.Icon})
 	}
 	return out, nil
 }
@@ -168,6 +198,10 @@ func init() {
 		}
 		var in struct {
 			ID, Title string
+			Order     *int              `json:"order"`
+			Group     string            `json:"group"`
+			Heading   string            `json:"heading"`
+			Icon      string            `json:"icon"`
 			Items     []json.RawMessage `json:"items"`
 			Footer    []json.RawMessage `json:"footer"`
 		}
@@ -176,6 +210,21 @@ func init() {
 		}
 		if strings.TrimSpace(in.Title) == "" || len(in.Title) > 60 || strings.ContainsFunc(in.Title, unicode.IsControl) {
 			return nil, errors.New("section.set: a title of 1 to 60 printable characters")
+		}
+		if len(in.Group) > 40 || len(in.Heading) > 40 || strings.ContainsFunc(in.Heading, unicode.IsControl) || strings.ContainsFunc(in.Group, unicode.IsControl) || (in.Icon != "" && !iconRe.MatchString(in.Icon)) {
+			return nil, errors.New("section.set: group up to 40 printable characters, icon a short lowercase token")
+		}
+		order := 100
+		if in.Order != nil {
+			order = *in.Order
+		}
+		if order < -1000 || order > 1000 {
+			return nil, errors.New("section.set: order between -1000 and 1000")
+		}
+		// below 100 is among the built-in blocks: that is ui:chrome.arrange (waypointmu/* needs no prompt);
+		// without it the block sorts after them
+		if order < arrangeOrder && !r.mayArrange() {
+			order = arrangeOrder
 		}
 		if _, replace := r.sections[in.ID]; !replace && len(r.sections) >= MaxMenuSections {
 			return nil, fmt.Errorf("section.set: a package may own %d sections", MaxMenuSections)
@@ -190,7 +239,7 @@ func init() {
 		if err != nil {
 			return nil, fmt.Errorf("section.set: footer: %w", err)
 		}
-		s.view = MenuSection{Package: r.id, ID: in.ID, Title: in.Title, Items: items, Footer: footer}
+		s.view = MenuSection{Package: r.id, ID: in.ID, Title: in.Title, Order: order, Group: in.Group, Heading: in.Heading, Icon: in.Icon, Items: items, Footer: footer}
 		if r.sections == nil {
 			r.sections = map[string]*menuSection{}
 		}

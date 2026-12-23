@@ -43,8 +43,13 @@ const (
 	FetchGamePacks Capability = "fetch:game-packs"
 	WorldsAll      Capability = "worlds:all"
 	UIClient       Capability = "ui:client"
-	UIWorld        Capability = "ui:world"
-	UIWorkspace    Capability = "ui:workspace"
+	// UIChromeArrange lets a client-level package go beyond adding its own launcher, menu and toolbar items:
+	// place them between the built-in ones (an order below 100), reorder the built-in blocks and hide built-in
+	// commands. Asked like other sensitive permissions. Packages signed for waypointmu/* (Principal.Official)
+	// need no prompt and may also replace built-in commands.
+	UIChromeArrange Capability = "ui:chrome.arrange"
+	UIWorld         Capability = "ui:world"
+	UIWorkspace     Capability = "ui:workspace"
 	// UIScreen lets a package show its own web page inside the client, sandboxed and without
 	// network access, and exchange messages with it (docs/adr/0006). Only our signed packages and
 	// a developer's linked folder may use it.
