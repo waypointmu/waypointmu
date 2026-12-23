@@ -46,6 +46,8 @@ type World struct {
 	// Layout is the layout this world uses (a built-in or user layout id); empty = the default.
 	// Theme is the theme this world is shown in (a built-in or themes-folder id); empty = the All worlds theme.
 	Theme string `json:"theme,omitempty"`
+	// OutputColours is how this world's game colours are painted: "" follows Settings.OutputColours, else one of OutputColourModes.
+	OutputColours string `json:"outputColours,omitempty"`
 	// GameType overrides detection of the kind of game (see engine.GameKinds: pennmush, cobramush,
 	// circlemud, evennia, lambdamoo...; "other" = something else). Empty means detect.
 	GameType string `json:"gameType,omitempty"`
@@ -187,12 +189,18 @@ type Settings struct {
 	ScrollbackLines int     `json:"scrollbackLines"`
 	Timestamps      bool    `json:"timestamps"`
 	BoldAsBright    bool    `json:"boldAsBright"`
-	MinContrast     float64 `json:"minContrast"`
-	Linkify         bool    `json:"linkify"`
-	Notifications   bool    `json:"notifications"`
-	IconBadge       bool    `json:"iconBadge"`    // show the unread count on the taskbar button / Dock icon
-	TaskbarFlash    bool    `json:"taskbarFlash"` // light the taskbar button (Dock icon on a Mac) when there is new activity while the window is in the background
-	ScreenReader    bool    `json:"screenReader"` // Accessibility mode is on (the client mirrors it here; it replaced Screen-reader mode)
+	// OutputColours is how the game's own ANSI colours are painted: "game" (the standard palette, the default; a theme never
+	// recolours game output), "theme" (the theme's own 16 colours) or "game-readable" (standard, with a foreground under 3:1
+	// against its background nudged in lightness only). A world may override it (WorldConfig.OutputColours).
+	OutputColours string `json:"outputColours,omitempty"`
+	// OutputColoursDefaulted records that MinContrast's old default (3, which blended game colours toward white) was cleared once.
+	OutputColoursDefaulted bool    `json:"outputColoursDefaulted,omitempty"`
+	MinContrast            float64 `json:"minContrast"`
+	Linkify                bool    `json:"linkify"`
+	Notifications          bool    `json:"notifications"`
+	IconBadge              bool    `json:"iconBadge"`    // show the unread count on the taskbar button / Dock icon
+	TaskbarFlash           bool    `json:"taskbarFlash"` // light the taskbar button (Dock icon on a Mac) when there is new activity while the window is in the background
+	ScreenReader           bool    `json:"screenReader"` // Accessibility mode is on (the client mirrors it here; it replaced Screen-reader mode)
 	// TellScreenReader: tell games (MTTS) the player uses a screen reader: "auto" follows ScreenReader (the default), "always", "never".
 	TellScreenReader string `json:"tellScreenReader"`
 	PauseOnScroll    bool   `json:"pauseOnScroll"`
@@ -346,6 +354,15 @@ func (s *Settings) migrate() {
 	default:
 		s.TellScreenReader = "auto"
 	}
+	if !ValidOutputColours(s.OutputColours) {
+		s.OutputColours = OutputColourGame
+	}
+	if !s.OutputColoursDefaulted { // once: 3 was the default, and it blended game colours toward white (pastel reds, lilac blues)
+		if s.MinContrast == 3 {
+			s.MinContrast = 0
+		}
+		s.OutputColoursDefaulted = true
+	}
 	if !s.EmojiTypeDefaulted { // once: it was off by default before
 		s.EmojiType, s.EmojiTypeDefaulted = true, true
 	}
@@ -405,9 +422,8 @@ func DefaultSettings() Settings {
 		Theme: DefaultTheme, FontFamily: "DejaVu Sans Mono, Menlo, Consolas, monospace", FontSize: 14,
 		ScrollbackLines: 20000, TaskbarFlash: true, IconBadge: true, Linkify: true, PauseOnScroll: true,
 		DefaultEncoding: "auto", Truecolor: true, WrapSize: DefaultWrapSize,
-		// bold text in bright colours and a minimum contrast keep a game's bold black (and dark blue)
-		// readable on the dark theme
-		BoldAsBright: true, MinContrast: 3,
+		// bold text in bright colours; game colours are the standard palette and are not blended (no minimum contrast)
+		BoldAsBright: true, OutputColours: OutputColourGame,
 		EditorHeight: DefaultEditorH, SoftcodeJoin: true, StripBlankLines: true, HistoryMax: DefaultHistoryMax, WarnUnbalanced: true, AutoReconnectSquatters: true, TFHideQueries: true, LocalEcho: false,
 		TellScreenReader: "auto",
 		SoundVolume:      70,
@@ -436,4 +452,24 @@ func (s Settings) SquatterBacklog() int {
 		return 20000
 	}
 	return s.ScrollbackLines
+}
+
+// Output colours: how a game's own ANSI colours are painted (the client's Appearance > Output colours).
+const (
+	OutputColourGame     = "game"          // the standard palette; a theme never recolours game output
+	OutputColourTheme    = "theme"         // the theme's own 16 colours
+	OutputColourReadable = "game-readable" // the standard palette, an unreadable foreground nudged in lightness only
+)
+
+// OutputColourModes are the values of Settings.OutputColours (and, with "" meaning "follow", of a world's).
+var OutputColourModes = []string{OutputColourGame, OutputColourTheme, OutputColourReadable}
+
+// ValidOutputColours reports whether m is one of OutputColourModes.
+func ValidOutputColours(m string) bool {
+	for _, v := range OutputColourModes {
+		if m == v {
+			return true
+		}
+	}
+	return false
 }

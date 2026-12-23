@@ -21,7 +21,13 @@ type ClientTheme struct {
 	Name   string            `json:"name"`
 	Kind   string            `json:"kind"` // dark | light
 	Colors map[string]string `json:"colors"`
-	Ansi   []string          `json:"ansi"` // the 16 ANSI colours
+	// Ansi is the 16 colours the game's text is painted with in this world (the standard palette unless the player chose
+	// "Theme palette"), ANSI 0 to 15: a package that draws game colours uses these, so it matches the text area.
+	Ansi []string `json:"ansi"`
+	// ThemeAnsi is the theme's own 16 colours (optional), for a package that draws its chrome with them.
+	ThemeAnsi []string `json:"themeAnsi,omitempty"`
+	// OutputColours is the player's mode: game | theme | game-readable (optional; empty means game).
+	OutputColours string `json:"outputColours,omitempty"`
 }
 
 var clientHex = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
@@ -47,6 +53,16 @@ func (c ClientTheme) Validate() error {
 			return fmt.Errorf("wm: client theme %s: ansi %d is not #rrggbb: %q", c.ID, i, v)
 		}
 	}
+	if len(c.ThemeAnsi) != 0 {
+		if len(c.ThemeAnsi) != 16 {
+			return fmt.Errorf("wm: client theme %s: themeAnsi needs 16 colours", c.ID)
+		}
+		for i, v := range c.ThemeAnsi {
+			if !clientHex.MatchString(v) {
+				return fmt.Errorf("wm: client theme %s: themeAnsi %d is not #rrggbb: %q", c.ID, i, v)
+			}
+		}
+	}
 	return nil
 }
 
@@ -66,7 +82,20 @@ func (c *ClientTheme) value() map[string]any {
 	for i, v := range c.Ansi {
 		ansi[i] = v
 	}
-	return map[string]any{"id": c.ID, "name": c.Name, "kind": c.Kind, "colors": colors, "ansi": ansi}
+	out := map[string]any{"id": c.ID, "name": c.Name, "kind": c.Kind, "colors": colors, "ansi": ansi}
+	if len(c.ThemeAnsi) == 16 {
+		t := make([]any, 16)
+		for i, v := range c.ThemeAnsi {
+			t[i] = v
+		}
+		out["themeAnsi"] = t
+	}
+	mode := c.OutputColours
+	if mode == "" {
+		mode = "game"
+	}
+	out["outputColours"] = mode
+	return out
 }
 
 // SetClientTheme tells the world which client theme it is shown in. The plain theme (the default,
@@ -78,10 +107,11 @@ func (w *WM) SetClientTheme(c ClientTheme) error {
 		return err
 	}
 	if o := w.client; o != nil && o.ID == c.ID && o.Name == c.Name && o.Kind == c.Kind &&
-		maps.Equal(o.Colors, c.Colors) && slices.Equal(o.Ansi, c.Ansi) {
+		maps.Equal(o.Colors, c.Colors) && slices.Equal(o.Ansi, c.Ansi) &&
+		slices.Equal(o.ThemeAnsi, c.ThemeAnsi) && o.OutputColours == c.OutputColours {
 		return nil
 	}
-	c.Colors, c.Ansi = maps.Clone(c.Colors), slices.Clone(c.Ansi)
+	c.Colors, c.Ansi, c.ThemeAnsi = maps.Clone(c.Colors), slices.Clone(c.Ansi), slices.Clone(c.ThemeAnsi)
 	w.client = &c
 	p := Plain()
 	p.Roles = c.Roles()

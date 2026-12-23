@@ -44,7 +44,7 @@ wpmu.ui._raw.wm.on(e => {
 
 ## Token names
 
-`client` has `id` (`waypointmu`, `dark`, `light`, `high-contrast`, `dungeon`, `sci-fi`, `parchment`, or the id of a theme from the player's themes folder), `name`, `kind` (`dark` or `light`), `ansi` (16 colours, ANSI 0 to 15) and `colors`. Every colour is `#rrggbb` and every name below is always present.
+`client` has `id` (`waypointmu`, `dark`, `light`, `high-contrast`, `dungeon`, `sci-fi`, `parchment`, or the id of a theme from the player's themes folder), `name`, `kind` (`dark` or `light`), `ansi` (16 colours, ANSI 0 to 15), `colors`, and, when the host says, `themeAnsi` and `outputColours`. Every colour is `#rrggbb` and every name below is always present.
 
 | `client.colors.` | What it is | Role of the `plain` theme it fills |
 |---|---|---|
@@ -67,6 +67,18 @@ wpmu.ui._raw.wm.on(e => {
 A widget that only uses colour roles needs nothing: the `plain` theme, which is what a world shows until a package or the player picks another, takes its roles from the table above. A theme a package registered, or one like `lcars`, keeps its own colours; `client` still reports the player's colours beside it. A theme made with `theme.extend("plain", ...)` copies the roles at that moment, so make it again on the `theme` event if it should follow.
 
 Art kits that have colour slots should map them to `client.colors.*` names, and to the roles where a slot means a role.
+
+### Game colours: `ansi`, `themeAnsi`, `outputColours`
+
+A theme does not recolour the game's text. By default the text area paints the game's colours 0 to 15 with the standard palette, whatever theme is chosen; the theme controls the chrome, the background and the default text, cursor and selection colours. So `client.ansi` is **the 16 colours the game's text is painted with in this world**: draw game colours from it and your output matches the text area. `client.outputColours` is the player's mode (Settings > Appearance > Output colours, per client with a per-world override):
+
+| `outputColours` | `ansi` is | |
+|---|---|---|
+| `game` (default) | the standard palette | |
+| `theme` | the theme's own 16 colours | for themes that define a set (solarized-style) |
+| `game-readable` | the standard palette | the text area also nudges the lightness of a foreground under 3:1 on its background; do the same with your own ground if you care |
+
+`client.themeAnsi` is the theme's own 16 colours in every mode, for chrome that wants the theme's accents. Indices 16 to 255 (xterm cube and greys) and truecolor are never remapped in any mode. Either may be absent on a host from before this, so fall back to `ansi`.
 
 ## For hosts
 
