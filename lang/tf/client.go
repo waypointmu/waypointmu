@@ -24,6 +24,12 @@ type Target struct {
 	Fg    bool
 }
 
+// RecalledOutput is an optional part of Output: a client that shows /recall's lines in their display
+// form (the colours they had) and in its normal output style.
+type RecalledOutput interface {
+	PrintRecalled(t Target, prefix string, l gtfparser.HistLine)
+}
+
 // Output puts text on screens.
 type Output interface {
 	// PrintAttr adds one attributed line to t's screen. It reports true when the client took the

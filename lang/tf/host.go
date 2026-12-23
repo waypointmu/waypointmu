@@ -41,6 +41,7 @@ var (
 	_ gtfparser.PromptHost      = (*Host)(nil)
 	_ gtfparser.LimitHost       = (*Host)(nil)
 	_ gtfparser.AttrEchoHost    = (*Host)(nil)
+	_ gtfparser.RecallHost      = (*Host)(nil)
 	_ gtfparser.HookDisplayHost = (*Host)(nil)
 	_ gtfparser.WorldInfoHost   = (*Host)(nil)
 )
@@ -63,6 +64,16 @@ func (h *Host) Interp() *gtfparser.Interp { return h.in }
 
 // Echo implements gtfparser.Host: text for the user.
 func (h *Host) Echo(text string) { h.c.PrintText(Target{}, "", text) }
+
+// EchoRecalled implements gtfparser.RecallHost (/recall's lines): a client that shows them in their
+// display form does, else the text.
+func (h *Host) EchoRecalled(prefix string, l gtfparser.HistLine) {
+	if r, ok := h.c.(RecalledOutput); ok {
+		r.PrintRecalled(Target{}, prefix, l)
+		return
+	}
+	h.c.PrintText(Target{}, "", prefix+l.Text)
+}
 
 // EchoTo implements gtfparser.EchoHost (/echo -w -a -p).
 func (h *Host) EchoTo(o gtfparser.EchoOpts, text string) {

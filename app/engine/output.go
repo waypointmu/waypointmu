@@ -485,6 +485,38 @@ func (e *Engine) PrintText(t tf.Target, attrs, text string) {
 	e.outText(e.printTab(t), attrs, text)
 }
 
+// PrintRecalled implements tf.RecalledOutput: a line /recall brings back, in the colours it had and
+// in the output style of the game's lines, not as a message of the client's own. It is shown, not
+// recorded again.
+func (e *Engine) PrintRecalled(t tf.Target, prefix string, h gtfparser.HistLine) {
+	var spans []gui.Span
+	if st, ok := h.Styled.([]gui.Span); ok && len(st) > 0 {
+		spans = slices.Clone(st)
+	} else {
+		spans = ansiSpans(h.Text)
+	}
+	if prefix != "" {
+		spans = append([]gui.Span{{S: prefix}}, spans...)
+	}
+	o := e.printTab(t)
+	switch {
+	case o.aw != nil:
+		if e.att.showGame != nil && o.aw.window != "" {
+			e.att.showGame(o.aw.window, spans)
+			return
+		}
+		e.attShow(o.aw, protoSpans(spans))
+	case o.win != "":
+		if e.att.showGame != nil {
+			e.att.showGame(o.win, spans)
+			return
+		}
+		e.att.show(o.win, spans)
+	default:
+		e.show(o.s, gui.Line{Kind: gui.KindGame, Spans: spans})
+	}
+}
+
 // WorldOutput implements tf.Output (tf's world_output: history, log, screen).
 func (e *Engine) WorldOutput(world string, t gtfparser.AttrString) {
 	if s := e.sessions[world]; s != nil {

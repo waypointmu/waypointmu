@@ -22,6 +22,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/devtools"
@@ -72,6 +73,13 @@ type attWorld struct {
 	seen   bool               // a session state arrived
 	gmcp   bool               // GMCP was resumed for it in e.gm
 	tap    *devtools.RelayTap // what this client sees of it, for the Network panel (devtools.go)
+	// the world's TF history (/recall): hSid is the relay session whose lines hLast is the newest
+	// seq recorded of (a replay never records a line twice), recFirst the first seq recorded
+	// before the client's kept history arrived
+	hSid     string
+	hLast    uint64
+	recFirst uint64
+	hSeeded  bool
 }
 
 // attState is the engine's attached worlds (loop-owned).
@@ -83,6 +91,8 @@ type attState struct {
 	tabs map[string]string
 	// show puts lines on an attached world's tab (the attach service's window); nil drops them
 	show func(window string, spans []gui.Span)
+	// showGame is show for lines in the game's own style (a /recall's lines), not as client text
+	showGame func(window string, spans []gui.Span)
 	// cur is the line an attached world's scripts are handling (Mudlet echoes sends into it, which
 	// the cursor shows once its scripts are done); sent are the Mudlet scripts' sends meanwhile
 	cur  *cursor
@@ -127,6 +137,12 @@ func (e *Engine) Post(f func()) { e.post(f) }
 // the attach service's.
 func (e *Engine) SetAttachedShow(f func(window string, spans []gui.Span)) {
 	_ = e.Do(func() { e.att.show = f })
+}
+
+// SetAttachedShowGame sets where lines go that an attached tab shows in the game's output style
+// (what /recall replays); without it they are shown as client text.
+func (e *Engine) SetAttachedShowGame(f func(window string, spans []gui.Span)) {
+	_ = e.Do(func() { e.att.showGame = f })
 }
 
 // AttachedWorld is the world key of an attached tab (false when its scripts do not run here).
@@ -275,6 +291,7 @@ func (r *AttachedRunner) Session(world string, s proto.SessionInfo) {
 		e.att.tabs[w] = world
 	}
 	aw.link = r.link
+	e.in.AddHistoryWorld(world) // its /recall history: the world has no TF world record
 	aw.relay, aw.info = r.relay, s
 	if aw.tap == nil || moved {
 		aw.tap = e.dt.Relay(aw.window, r.relay)
@@ -335,14 +352,20 @@ func (r *AttachedRunner) Line(world string, l line.Line, live bool) []line.Line 
 		e.userWidgetTextFor(world, spansText(gui.SpansFrom(l.Spans))) // the widgets' text rules
 	}
 	if e.scriptsDisabled(world) {
-		if live && !l.Prompt {
-			e.in.RecordWorldLine(world, spansText(gui.SpansFrom(l.Spans)))
+		if !l.Prompt {
+			e.attRecord(aw, l, gui.SpansFrom(l.Spans), "")
 		}
 		return []line.Line{l}
 	}
 	spans := gui.SpansFrom(l.Spans)
 	if !live {
-		return e.attReplay(world, l)
+		out := e.attReplay(world, l)
+		for _, o := range out {
+			if o.Origin == line.Game && !o.Prompt { // the relay's backlog is part of the world's history too
+				e.attRecord(aw, o, gui.SpansFrom(o.Spans), "")
+			}
+		}
+		return out
 	}
 	plain := spansText(spans)
 	var res *gtfparser.LineResult
@@ -377,11 +400,81 @@ func (r *AttachedRunner) Line(world string, l line.Line, live bool) []line.Line 
 			if res.NoLog {
 				attrs += "L"
 			}
-			e.in.RecordWorldLineAttr(world, spansText(shown), attrs)
+			e.attRecord(aw, l, shown, attrs)
 		}
 	}
 	for _, a := range sr.after {
 		out = append(out, line.Line{Session: l.Session, Origin: line.Script, Time: l.Time, Spans: remote.SpansOf(a)})
+	}
+	return out
+}
+
+// attRecord keeps a game line of an attached world in its TF history (/recall, /recordline), with
+// the colours it was shown in. A line of the relay session already recorded (a replay that
+// overlaps what was seeded or recorded) is not kept twice.
+func (e *Engine) attRecord(aw *attWorld, l line.Line, spans []gui.Span, attrs string) {
+	if l.Seq > 0 {
+		if l.Session != aw.hSid {
+			aw.hSid, aw.hLast, aw.recFirst = l.Session, 0, 0
+		}
+		if l.Seq <= aw.hLast {
+			return
+		}
+		aw.hLast = l.Seq
+		if aw.recFirst == 0 {
+			aw.recFirst = l.Seq
+		}
+	}
+	e.in.RecordWorldLineAt(aw.key, spansText(spans), attrs, slices.Clone(spans), l.Time)
+}
+
+// SeedAttachedHistory gives an attached tab's world the lines this computer kept of it before this
+// run (the attach service's spool): they become the start of its /recall history, before what the
+// relay replays. sid is the relay session the lines with a seq belong to. Only the first seeding of
+// a world counts; the lines of the session that were recorded already are not repeated.
+func (e *Engine) SeedAttachedHistory(window, sid string, lines []gui.Line) {
+	e.post(func() {
+		k, ok := e.att.byWin[window]
+		aw := e.att.worlds[k]
+		if !ok || aw == nil || aw.hSeeded {
+			return
+		}
+		aw.hSeeded = true
+		var hl []HistLineSeed
+		var last uint64
+		for _, l := range lines {
+			if l.Kind != gui.KindGame && l.Kind != gui.KindSystem {
+				continue
+			}
+			if l.Seq > 0 && aw.recFirst > 0 && aw.hSid == sid && l.Seq >= aw.recFirst {
+				continue // recorded from the relay already
+			}
+			if l.Seq > last {
+				last = l.Seq
+			}
+			hl = append(hl, HistLineSeed{Spans: l.Spans, Ts: l.Ts})
+		}
+		e.in.SeedHistory(aw.key, histLines(hl))
+		if aw.hSid == "" || aw.hSid == sid {
+			aw.hSid, aw.hLast = sid, max(aw.hLast, last)
+		}
+	})
+}
+
+// HistLineSeed is a kept line of a world as the seeding is given it.
+type HistLineSeed struct {
+	Spans []gui.Span
+	Ts    int64
+}
+
+func histLines(in []HistLineSeed) []gtfparser.HistLine {
+	out := make([]gtfparser.HistLine, 0, len(in))
+	for _, h := range in {
+		var t time.Time
+		if h.Ts > 0 {
+			t = time.UnixMilli(h.Ts)
+		}
+		out = append(out, gtfparser.HistLine{Text: spansText(h.Spans), Time: t, Styled: slices.Clone(h.Spans)})
 	}
 	return out
 }

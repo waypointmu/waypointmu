@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"github.com/waypointmu/waypointmu/devtools"
 	"github.com/waypointmu/waypointmu/gmcp/gnext"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -633,7 +634,7 @@ func (e *Engine) showWorldLineKind(s *session, kind string, spans []gui.Span, pl
 	note := s.nextNote
 	s.nextNote = nil
 	e.show(s, gui.Line{Kind: kind, Spans: spans, A11y: note})
-	e.in.RecordWorldLineAttr(s.id(), plain, attrs)
+	e.in.RecordWorldLineStyled(s.id(), plain, attrs, slices.Clone(spans))
 	if bg {
 		if noActive {
 			s.unread = max(s.unread-1, 0)
