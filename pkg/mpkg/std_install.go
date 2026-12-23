@@ -654,3 +654,17 @@ func (m *Manager) healLibrary() string {
 	m.libraryChanged()
 	return "% The library index was brought up to date with what was installed: " + strings.Join(got, ", ") + "."
 }
+
+// Registry lists what the configured repositories offer that fits this host (the signed index is
+// fetched and checked against the root first, as an install does), with each listing's trust. It
+// does file and network I/O: call it off the loop; ctx bounds the wait.
+func (m *Manager) Registry(ctx context.Context) ([]gmcpkg.Listing, []string, error) {
+	g, err := m.Std()
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := m.connectRepository(ctx); err != nil {
+		return nil, nil, err
+	}
+	return g.Search(ctx, "")
+}
