@@ -43,6 +43,18 @@ A package with no script, or one that only needs fixed entries, declares them in
 
 `command` is a slash command sent as a line to the world in front, or, with no leading slash, the id of an app action (`settings`, `packages`, `widget-manager`, `files`, `about`). At most 12 items; invalid or repeated ids are dropped. The engine reads the manifests of enabled packages only (`Engine.MenuSections` merges them with the scripts' sections), so a package that is switched off disappears from the launcher.
 
+### Hidden launcher items
+
+"Hide this item" in the launcher's item menu is a client setting the engine keeps (`state.json`, gui section, `launcher.hidden`), not a page-local preference, so the launcher on every window, the Package Manager's "In the app's menus" list and the native macOS Window menu all agree. An id is `<package>/<section>/<item>` (the section of a manifest item is `manifest`). The sections themselves are never filtered: each surface hides the ids it is given and the Package Manager shows a hidden item as hidden with an Unhide action.
+
+| Engine / binding | |
+|---|---|
+| `Engine.LauncherHidden() []string` (`LauncherHidden`) | the hidden ids, sorted |
+| `Engine.SetLauncherHidden(ids []string) error` (`SetLauncherHidden`) | replace the list; ids are trimmed, de-duplicated and sorted; the empty list clears it |
+| event `launcher-hidden` | the new list, sent after every change |
+
+A page that finds an older `wpmu.launcher.hidden` list in its local storage moves it into the engine once and removes it. Hosts without the setting (the browser build, for now) keep the list in local storage.
+
 ## The command registry
 
 One registry feeds the toolbar, the menus and the Quick palette. A package adds to it, and may hide built-in commands:
