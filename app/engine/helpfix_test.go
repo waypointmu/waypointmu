@@ -9,7 +9,6 @@ import (
 	"net"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -171,10 +170,13 @@ func TestVersionForVer(t *testing.T) {
 		out = append(out, l.Text())
 	}
 	joined := strings.Join(out, " ")
-	m := regexp.MustCompile(`version (.*)\. % Copyright`).FindStringSubmatch(joined)
-	if m == nil || m[1] != "test" || !strings.Contains(joined, "% Engine: waypointmu ") {
-		t.Fatalf("/version's first line %q in %q", m, joined)
+	// the client's own version first, never TinyFugue's; the engine and the language level last
+	if !strings.Contains(joined, "% WaypointMU test (desktop) ") || strings.Contains(joined, "TinyFugue (gtf)") ||
+		!strings.Contains(joined, "% engine ") || !strings.Contains(joined, "TinyFugue "+TFVersion+" script compatibility") {
+		t.Fatalf("/version = %q", joined)
 	}
+	e.Head().SendLine("", `/test echo(strcat("v=", version, "|app=", app_version, "|tf=", TFVERSION))`)
+	eventually(t, r, "vars", func() bool { return r.has("|system|v=WaypointMU test (desktop)|app=test|tf=" + TFVersion) })
 }
 
 // A prompt stays when the game prints a line after it (a bulletin board arriving while a program

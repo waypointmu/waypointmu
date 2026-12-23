@@ -7,28 +7,34 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
+
+	"github.com/waypointmu/gtfparser"
 )
 
-// TFVersion is the TinyFugue release the language is compatible with (wpmu's TFVersion).
-const TFVersion = "5.0 beta 8"
+// TFVersion is the TinyFugue release the language is compatible with: %TFVERSION and /ver, never the
+// application's version.
+const TFVersion = gtfparser.TFVersion
 
-// VersionVar is the value of TinyFugue's %version for the WaypointMU Client, in wpmu's form.
-func VersionVar(v string) string { return WireName + " Client version " + v }
-
-// cmdVersion is /version, as wpmu prints it: the version with the branch and commit built, the
-// copyright line, then the engine.
-func (e *Engine) cmdVersion(string) {
-	line := VersionVar(e.o.Version)
-	if e.o.Source != "" {
-		line += " [" + e.o.Source + "]"
+// identity is what /version and %version report: the WaypointMU Client's own version (what the build
+// scripts or the release gave the client in Options.Version), the build's branch and commit, and the
+// engine under it. When the client gave no version, the library falls back to its own.
+func (e *Engine) identity() gtfparser.Identity {
+	return gtfparser.Identity{
+		Name:    "WaypointMU",
+		Version: e.o.Version,
+		Variant: cmp.Or(e.o.Variant, "desktop"),
+		Source:  e.o.Source,
+		Engine:  "engine " + e.coreVersion(),
 	}
-	e.echo("% " + line + ".")
-	e.echo("% Copyright (C) 2026 Rick Bird.")
+}
+
+// coreVersion is the linked waypointmu engine: its tag, or the branch and commit of a local checkout.
+func (e *Engine) coreVersion() string {
 	core := moduleVersion("github.com/waypointmu/waypointmu")
 	if core == "(devel)" || core == "" {
-		core = cmp.Or(e.o.EngineSource, "local")
+		return cmp.Or(e.o.EngineSource, "local")
 	}
-	e.echo("% Engine: waypointmu " + core + ", gtfparser " + cmp.Or(moduleVersion("github.com/waypointmu/gtfparser"), "local") + ".")
+	return core
 }
 
 func moduleVersion(path string) string {
