@@ -403,6 +403,7 @@ if isTable(host.gmcp) then
   abi.gmcp.get = has(host.gmcp, "get") and function(path) return host.gmcp.get(path) end or nil
   abi.gmcp.tree = has(host.gmcp, "tree") and function() return host.gmcp.tree() end or nil
   abi.gmcp.replayed = has(host.gmcp, "replayed") and function(name) return host.gmcp.replayed(name) end or nil
+  abi.gmcp.send = has(host.gmcp, "send") and function(name, data) return host.gmcp.send(name, data) end or nil
   abi.gmcp.supports = isTable(host.gmcp.supports) and optional(host.gmcp.supports, { "add", "remove" }) or nil
 end
 abi.msdp = optional(host.msdp, { "on", "off", "get", "send" })

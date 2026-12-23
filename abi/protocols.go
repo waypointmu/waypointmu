@@ -45,10 +45,10 @@ func init() {
 			}},
 		&Entry{Path: "gmcp.send", Kind: Sync, Params: []Param{{Name: "pkg", Type: "string"}, {Name: "data", Type: "json", Optional: true}}, Result: "", Needs: nil, Effects: false,
 			PermDoc: "gmcp:<pkg>",
-			Doc:     "Sends a GMCP message (package name and optional JSON data).",
+			Doc:     "Sends a GMCP message (package name and optional JSON data). A package of the standard must declare gmcp:<name> (or the prefix that covers it).",
 			Handler: func(c Ctx, a Args) (any, error) {
 				pkg := a.Str(0)
-				if err := c.Check("gmcp:" + pkg); err != nil {
+				if err := c.Check("gmcp:send:" + pkg); err != nil {
 					return nil, err
 				}
 				g := gmcpState(c)

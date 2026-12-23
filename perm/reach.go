@@ -214,6 +214,8 @@ func Wording(c Capability) string {
 		return "run the program " + strings.TrimPrefix(s, "exec:")
 	case strings.HasPrefix(s, "session:connect:"):
 		return "move this world's connection to " + strings.TrimPrefix(s, "session:connect:")
+	case strings.HasPrefix(s, GMCPSendPrefix):
+		return "send the game's " + strings.TrimPrefix(s, GMCPSendPrefix) + " message"
 	case strings.HasPrefix(s, "gmcp:"):
 		return "use the game's " + strings.TrimPrefix(s, "gmcp:") + " data"
 	case strings.HasPrefix(s, "ui:slot:"):

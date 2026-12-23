@@ -209,6 +209,13 @@ function M.gmcp.tree() return fnOf(abi.gmcp, "tree", "gmcp.tree", "gmcp")() end
 --- @return boolean
 function M.gmcp.replayed(name) return fnOf(abi.gmcp, "replayed", "gmcp.replayed", "gmcp")(name) end
 
+--- Sends a GMCP message to the game, such as `send("Comm.Channel.List")` or
+--- `send("Comm.Channel.Redirect", { channel = "x" })`. The package declares the permission `gmcp:<name>`
+--- (the same name, e.g. `gmcp:Comm.Channel.List`); a call without it is refused.
+--- @param name string The GMCP package/message name.
+--- @param data any|nil Optional JSON data (a table, string, number or boolean).
+function M.gmcp.send(name, data) return fnOf(abi.gmcp, "send", "gmcp.send", "gmcp")(name, data) end
+
 --- Adds an entry to the client's Core.Supports (needs the `gmcp:supports` permission).
 --- @param entry string The entry.
 function M.gmcp.supports.add(entry) return fnOf(abi.gmcp and abi.gmcp.supports, "add", "gmcp.supports.add", "gmcp")(entry) end
