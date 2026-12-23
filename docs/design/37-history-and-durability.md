@@ -248,6 +248,35 @@ list at the end of this section for what stays).
 - All of this stays behind the hidden cloud flag until the cloud services are built: nothing changes for users now. Local
   relays are unaffected (they already keep their own ring and spill).
 
+## 8c. A relay world's history in the client and /recall (2026-12-22)
+
+What a relay-attached world's history is, as built:
+
+- **The tab's text area.** The window loads a tab's scrollback when it first hears of the session
+  (a relay's sessions attach after the window started: the controller reads their first page then,
+  as it does for sessions known at start). The page is the lines this computer kept of the tab in
+  earlier runs (the spool, seq 0, oldest first), then a client-only line
+  `--- history restored from this computer (N lines) ---`, then the session's own lines. Lines the
+  relay replays at attach are shown as live lines and merge by seq, once.
+- **/recall.** TinyFugue's /recall reads the history of the current world; for an attached world
+  that history is its own (`AddHistoryWorld` in the core), not the global one. It holds the relay's
+  backlog (replayed lines are recorded, with their time), what the client kept before this run
+  (`SeedAttachedHistory`, from the same spool lines), and the live lines, each once (a replay never
+  records a seq already held). Lines keep their colours (`HistLine.Styled`) and /recall prints them
+  as game output (`RecallHost`), not as client messages. `-w<world>` names another world, `-g` the
+  global history (the client's own messages included), as in TinyFugue. The client's own output is
+  recorded in the local and global histories only.
+- **What is not built: older than what the client holds.** The relay's `attach` replays from `since`
+  (or the newest `maxBacklog` entries); there is no request for entries older than a seq. A relay
+  session's log (`swp/scrollback`, ring plus `log.ndjson`) holds them. Proposed for the relay to add
+  (feature `history`, offered in hello like `ids`): a request `history` `{session, before, limit}`
+  answered with `history.page` `{session, entries (as a backlog's), first, complete}`, newest entry
+  below `before` first-to-last in seq order, `complete` when `first` is the session's first seq.
+  The client would call it when the window pages up past the page it holds (`beforeSeq` at the
+  start of the session's own lines, before the earlier-history block), merge by seq like a backlog
+  and, for /recall, seed the world's history in front. Until the relay has it, the client's own
+  spool is what lies behind the relay's ring.
+
 ## 9. Edge cases the tests must cover
 
 Disk full (oldest dropped, the game never waits); corrupt file (quarantined, said); two processes on one
