@@ -46,6 +46,10 @@ type LibWorld struct {
 	AdoptedFrom []string `json:"adoptedFrom,omitempty"`
 	Trust       string   `json:"trust,omitempty"`
 	Attached    bool     `json:"attached,omitempty"`
+	// Open: the world has an open session (a tab, connecting or connected). A saved world with no session is
+	// listed (it keeps its activation) with open false and never judges the package: waiting there is not a
+	// failure and the Package Manager shows it as "not open". Added field: older clients ignore it.
+	Open bool `json:"open"`
 	// Ver is the version the world runs and what may be done with it (pkgversions.go).
 	Ver *PkgVersion `json:"ver,omitempty"`
 }
@@ -373,12 +377,23 @@ func (e *Engine) libWorld(m *mpkg.Manager, world string, entry mpkg.LibEntry) (L
 		state, why := m.ActivationState(world, r.Name)
 		lw := LibWorld{World: nzs(r.World, world), State: state, Why: why, Position: i + 1, Of: len(list),
 			Rule: r.Origin == "rule", AdoptedFrom: append([]string{}, r.AdoptedFrom...), Trust: r.Trust, Attached: isAttachedID(world),
-			Ver: pkgVersion(entry, r)}
+			Open: e.worldOpen(world), Ver: pkgVersion(entry, r)}
 		return lw, true
 	}
 	return LibWorld{}, false
 }
 
+// worldOpen: the world has an open session of its own (a direct tab or an attached relay world). On the loop.
+func (e *Engine) worldOpen(world string) bool {
+	if strings.TrimSpace(world) == "" {
+		return false
+	}
+	s, aw := e.findNative(world, false)
+	return s != nil || aw != nil
+}
+
+// libStateText says a package's state in words, judged from the open sessions: a real error in an open world
+// is "Failed in", a world still starting is "Waiting in", and a saved world that is not open is never mentioned.
 func libStateText(li LibItem) string {
 	switch li.State {
 	case mpkg.LibSuspended:
@@ -393,12 +408,12 @@ func libStateText(li LibItem) string {
 		return "Broken: files changed since install"
 	case mpkg.LibActive:
 		for _, w := range li.Worlds {
-			if w.State == mpkg.ActFailed {
+			if w.Open && w.State == mpkg.ActFailed {
 				return "Failed in " + w.World
 			}
 		}
 		for _, w := range li.Worlds {
-			if w.State == mpkg.ActWaiting {
+			if w.Open && w.State == mpkg.ActWaiting {
 				return "Waiting in " + w.World + ": " + w.Why
 			}
 		}

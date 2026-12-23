@@ -90,9 +90,27 @@ func (e *Engine) recordDefaults(m *mpkg.Manager, li *LibItem, worlds []string, w
 		case d.On:
 			li.State, li.StateText, li.Where = mpkg.LibActive, d.Text, strings.ToLower(d.Text[:1])+d.Text[1:]
 		case len(li.WidgetOn) > 0:
+			// the text names the open worlds it runs in; saved worlds that are not open are named apart, as information
+			var open, closed []string
+			for _, w := range li.WidgetOn {
+				if e.worldOpen(w) {
+					open = append(open, w)
+				} else {
+					closed = append(closed, w+" (not open)")
+				}
+			}
 			li.State = mpkg.LibActive
-			li.StateText = "Running: its widget is on in " + strings.Join(li.WidgetOn, ", ")
-			li.Where = "its widget is on in " + strings.Join(li.WidgetOn, ", ")
+			switch {
+			case len(open) > 0:
+				li.StateText = "Running: its widget is on in " + strings.Join(open, ", ")
+				li.Where = "its widget is on in " + strings.Join(open, ", ")
+				if len(closed) > 0 {
+					li.Where += "; also " + strings.Join(closed, ", ")
+				}
+			default:
+				li.StateText = "On, not running: its widget is on in " + strings.Join(closed, ", ")
+				li.Where = "its widget is on in " + strings.Join(closed, ", ")
+			}
 		}
 	}
 }
