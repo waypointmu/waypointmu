@@ -59,6 +59,7 @@ type Options struct {
 	Updater AppUpdater
 	Emit    gui.Emitter // the window's events (required)
 	Version string      // the client's version
+	Variant string      // what /version calls this front, "desktop" by default
 	// NoSystemRC skips the administrator's startup files (root or developer mode only); SystemDir and
 	// SystemOwner move that folder and say who may own its files (tests): /etc/wpmu and root by default.
 	NoSystemRC  bool
@@ -282,7 +283,7 @@ func New(o Options) (*Engine, error) {
 	})
 
 	e.host = tf.NewHost(e)
-	e.in = gtfparser.New(e.host, gtfparser.WithoutEnvironment())
+	e.in = gtfparser.New(e.host, gtfparser.WithoutEnvironment(), gtfparser.WithIdentity(e.identity()))
 	e.host.Attach(e.in)
 	tf.SetFront(e.in, tf.FrontGUI) // %wpmu_front, before any startup file
 	for _, f := range []string{"256colors", "IPv6", "MCCPv2", "ssl"} {
@@ -430,9 +431,6 @@ func (e *Engine) loadLibrary() {
 	}
 	e.in.SetVar("HOME", e.o.Home)
 	e.in.SetVar("TERM", "xterm-256color")
-	// %version, what /version prints and the library's /ver cuts the version out of ("version X."):
-	// the same form as wpmu's, so /ver answers in both clients
-	e.in.SetVar("version", VersionVar(e.o.Version))
 	if e.o.LocalEcho {
 		e.in.Exec("/set kecho=on")
 	}

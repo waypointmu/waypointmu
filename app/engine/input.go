@@ -18,7 +18,6 @@ func (e *Engine) install() {
 		"js": e.cmdJS, "loadjs": e.cmdLoadJS, "scripts": e.cmdScripts,
 		"fetch_libs": e.cmdFetchLibs, "paths": e.cmdPaths, "override": e.cmdOverride, "winnav": e.cmdWinnav, "copy": e.cmdCopy, "widget": e.cmdWidget, "update": e.cmdUpdate, "restart": e.cmdRestart, "reboot": e.cmdRestart,
 		"remote":    e.cmdRemote,    // inspect.go
-		"version":   e.cmdVersion,   // identity.go
 		"emojitype": e.cmdEmojitype, // emojitype.go
 		"charset":   e.cmdCharset,   // charsetcmd.go
 		"a11y":      e.cmdA11y,      // a11ycmd.go
