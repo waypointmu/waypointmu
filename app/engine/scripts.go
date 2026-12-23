@@ -567,24 +567,26 @@ func (e *Engine) jsRuntimes() (*js.Runtimes, error) {
 		Echo: func(world, text string) { // wpmu.echo
 			luaHost{e: e, w: world}.Echo(world, []proto.Span{{S: text}})
 		},
-		GNext:           e.gnextBinding().Client,
-		UI:              sc.trees,
-		Perm:            sc.pm,
-		Events:          sc.bus,
-		Front:           tf.FrontGUI,
-		Session:         func(world string) string { return world },
-		OnMenuSections:  e.menuSectionsChanged, // wpmu.ui.menu.section (worlds.go)
-		OnSlots:         e.slotsChanged,        // wpmu.ui.slot, wpmu.ui.bar, wpmu.ui.target (slots.go)
-		Slots:           sc.slots,
-		ScreenItems:     e.ScreenItemsOn, // the Package Manager's On-screen items switch (screenitems.go)
-		Surface:         surfaceSink{e},  // wpmu.gfx.sketch frames of canvas items (surfaces.go)
-		GPlus:           e.gplusSummary,
-		Worlds:          jsWorlds{e},   // wpmu.worlds (worlds.go)
-		ArrangementPath: e.layoutsPath, // wpmu.ui.arrangement (panels.go)
-		WorldOpen:       e.worldIsOpen,
-		Widgets:         jsWidgets{e}, // wpmu.widgets (userwidgets.go)
-		State:           e.State(),    // wpmu.state (remotestate.go)
-		Display:         func(string) display.Caps { return e.caps },
+		GNext:            e.gnextBinding().Client,
+		UI:               sc.trees,
+		Perm:             sc.pm,
+		Events:           sc.bus,
+		Front:            tf.FrontGUI,
+		Session:          func(world string) string { return world },
+		OnMenuSections:   e.menuSectionsChanged, // wpmu.ui.menu.section (worlds.go)
+		OnChromeCommands: e.menuCommandsChanged, // wpmu.ui.commands (worlds.go)
+		ChromeInfo:       e.chromeInfo,          // wpmu.ui.chrome.info (worlds.go)
+		OnSlots:          e.slotsChanged,        // wpmu.ui.slot, wpmu.ui.bar, wpmu.ui.target (slots.go)
+		Slots:            sc.slots,
+		ScreenItems:      e.ScreenItemsOn, // the Package Manager's On-screen items switch (screenitems.go)
+		Surface:          surfaceSink{e},  // wpmu.gfx.sketch frames of canvas items (surfaces.go)
+		GPlus:            e.gplusSummary,
+		Worlds:           jsWorlds{e},   // wpmu.worlds (worlds.go)
+		ArrangementPath:  e.layoutsPath, // wpmu.ui.arrangement (panels.go)
+		WorldOpen:        e.worldIsOpen,
+		Widgets:          jsWidgets{e}, // wpmu.widgets (userwidgets.go)
+		State:            e.State(),    // wpmu.state (remotestate.go)
+		Display:          func(string) display.Caps { return e.caps },
 		Fetch: func(p perm.Principal) *fetch.Client {
 			return fetch.New(fetch.Config{CacheDir: filepath.Join(e.data, "cache", "fetch"),
 				AllowHTTP: e.allowHTTP(p), UserAgent: WireName + "/" + e.o.Version})

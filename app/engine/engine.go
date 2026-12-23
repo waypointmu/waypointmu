@@ -128,6 +128,9 @@ type Options struct {
 
 // Engine is the running assembly.
 type Engine struct {
+	chromeMu sync.Mutex    // guards chrome (worlds.go: SetChromeInfo)
+	chrome   js.ChromeInfo // the window chrome as the host last reported it
+
 	forms        *formHost         // wpmu.dialog.form's open dialogs (forms.go)
 	tfvars       map[string]string // the window's TinyFugue variables that have changed, and their values (tfvars.go)
 	varBus       varBus            // subscriptions to central variable changes (vardata.go)

@@ -142,6 +142,11 @@ type Options struct {
 	// OnMenuSections is called when a client-level extension changed its brand-menu sections
 	// (wpmu.ui.menu.section); the host then reads Runtimes.MenuSections.
 	OnMenuSections func()
+	// OnChromeCommands is called when a client-level extension changed its command sets
+	// (wpmu.ui.commands); the host then reads Runtimes.ChromeCommands. ChromeInfo answers
+	// wpmu.ui.chrome.info (the window's platform, title bar, menu style and width class).
+	OnChromeCommands func()
+	ChromeInfo       func() ChromeInfo
 	// OnSlots is called when the slots of a world changed (wpmu.ui.slot, wpmu.ui.bar), at
 	// most about ten times a second per world; the host then reads Runtimes.Slots(world).
 	OnSlots func(world string)
@@ -412,6 +417,7 @@ type Realm struct {
 	models      *mud3d.Holder            // the 3D models it loaded (ui/wm rawmud3d.go)
 	wsSubs      map[string]wm.RawFunc    // workspace tree -> for its events
 	sections    map[string]*menuSection  // wpmu.ui.menu.section (api_menusection.go)
+	cmdSets     map[string]*commandSet   // wpmu.ui.commands (api_chrome.go)
 	worldFields map[string]*worldField   // wpmu.worlds.fields it registered (api_worlds.go)
 }
 
@@ -825,6 +831,10 @@ func (r *Realm) teardown() {
 	if len(r.sections) > 0 {
 		r.sections = nil
 		r.sectionsChanged()
+	}
+	if len(r.cmdSets) > 0 {
+		r.cmdSets = nil
+		r.commandsChanged()
 	}
 	r.abiClose() // api_zz_abi.go: what table entries set up
 	if m := r.wm(); m != nil {

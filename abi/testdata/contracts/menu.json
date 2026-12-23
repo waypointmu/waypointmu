@@ -437,6 +437,105 @@
      }
     }
    ]
+  },
+  {
+   "name": "commands-set-remove-info",
+   "engines": [
+    "js"
+   ],
+   "rig": [
+    "client"
+   ],
+   "steps": [
+    {
+     "call": "ui.commands.set",
+     "args": [
+      {
+       "id": "tools",
+       "items": [
+        {
+         "id": "a",
+         "label": "A",
+         "icon": "star",
+         "order": 5,
+         "where": [
+          "toolbar",
+          "palette"
+         ],
+         "run": {
+          "$fn": "runA"
+         }
+        }
+       ],
+       "hide": [
+        "help"
+       ]
+      }
+     ],
+     "expect": {
+      "done": true
+     }
+    },
+    {
+     "call": "ui.commands.set",
+     "args": [
+      {
+       "id": "bad",
+       "items": [
+        {
+         "id": "a",
+         "label": "A",
+         "where": [
+          "sidebar"
+         ],
+         "run": {
+          "$fn": "runA"
+         }
+        }
+       ]
+      }
+     ],
+     "expect": {
+      "err": true
+     }
+    },
+    {
+     "call": "ui.commands.set",
+     "args": [
+      {
+       "id": "bad",
+       "items": [
+        {
+         "id": "a",
+         "label": "A"
+        }
+       ]
+      }
+     ],
+     "expect": {
+      "err": true
+     }
+    },
+    {
+     "call": "ui.commands.remove",
+     "args": [
+      "tools"
+     ],
+     "expect": {
+      "done": true
+     }
+    },
+    {
+     "call": "ui.chrome.info",
+     "args": [],
+     "expect": {
+      "has": {
+       "menuStyle": "menubar",
+       "launcher": false
+      }
+     }
+    }
+   ]
   }
  ]
 }

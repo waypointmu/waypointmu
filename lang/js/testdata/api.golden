@@ -1,4 +1,4 @@
-api 53
+api 54
 sync clipboard.get()
 sync clipboard.set(text)
 stub commands.add()
@@ -241,6 +241,9 @@ sync ui.arrangement.set(a, opts)
 sync ui.bar.list(opts)
 sync ui.bar.remove(id, opts)
 sync ui.bar.set(id, spec, opts)
+sync ui.chrome.info()
+sync ui.commands.remove(id)
+sync ui.commands.set(spec)
 sync ui.el._begin()
 sync ui.el._end()
 sync ui.el.ancestors(name)
