@@ -47,6 +47,41 @@ type RegistryItem struct {
 	Installed        bool   `json:"installed"`
 	InstalledVersion string `json:"installedVersion,omitempty"`
 	Update           bool   `json:"update,omitempty"`
+
+	// The fields below are what the Package Manager's detail view adds. Requires, Signer and
+	// PublishedAt come from the signed index's releases.json (no archive is opened); Permissions
+	// and Changelog only from the archive, through RegistryItemDetail; Dependents are computed
+	// from the registry and the installed packages. A registry or an engine without a field omits it.
+	Requires    []RegistryNeed  `json:"requires,omitempty"`
+	Signer      *RegistrySigner `json:"signer,omitempty"`
+	Permissions []RegistryPerm  `json:"permissions,omitempty"`
+	Changelog   string          `json:"changelog,omitempty"`
+	PublishedAt string          `json:"publishedAt,omitempty"`
+	Dependents  []string        `json:"dependents,omitempty"`
+}
+
+// RegistryNeed is one requirement of a registry release. Kind is "library" or "package" of the
+// item it names when the registry lists it, "capability" for a capability, else empty.
+type RegistryNeed struct {
+	ID       string `json:"id"`
+	Range    string `json:"range,omitempty"`
+	Kind     string `json:"kind,omitempty"`
+	Optional bool   `json:"optional,omitempty"`
+}
+
+// RegistrySigner is the signature chain the registry verified: the key id of the repository that
+// lists the package (RegistryItemDetail: of the package author), its name, and whether the
+// configured root certifies it.
+type RegistrySigner struct {
+	KeyID     string `json:"keyId"`
+	Name      string `json:"name,omitempty"`
+	Certified bool   `json:"certified"`
+}
+
+// RegistryPerm is a permission a package declares, with the reason it gives.
+type RegistryPerm struct {
+	Name   string `json:"name"`
+	Reason string `json:"reason,omitempty"`
 }
 
 // RegistryListing is the registry as the Browse view shows it.
@@ -78,13 +113,17 @@ func (e *Engine) registryPackages(ctx context.Context) (RegistryListing, error) 
 	if err := e.Do(func() { m = e.pkgManager() }); err != nil {
 		return out, err
 	}
+	warmed := make(chan error, 1)
+	go func() { warmed <- m.WarmRegistry(ctx) }() // the details are read while the listing is
 	list, warn, err := m.Registry(ctx)
 	if err != nil {
+		<-warmed
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 			return out, errors.New("the package registry did not answer in time; check the connection and try again")
 		}
 		return out, fmt.Errorf("cannot read the package registry: %w", err)
 	}
+	<-warmed
 	have := map[string]LibItem{}
 	_ = e.Do(func() {
 		for _, it := range e.Library(nil) {
@@ -112,6 +151,7 @@ func (e *Engine) registryPackages(ctx context.Context) (RegistryListing, error) 
 		}
 		out.Items = append(out.Items, it)
 	}
+	e.addRegistryDetails(ctx, m, &out)
 	slices.SortStableFunc(out.Items, func(a, b RegistryItem) int {
 		if a.Kind != b.Kind {
 			return strings.Compare(b.Kind, a.Kind) // packages first
@@ -142,4 +182,167 @@ func registryItem(l gmcpkg.Listing) RegistryItem {
 	}
 	_, it.Widget = widgetDeclared(l.Attributes)
 	return it
+}
+
+// addRegistryDetails fills Requires, Signer, PublishedAt and Dependents from the registry's
+// releases.json and the installed packages. A registry that cannot give them leaves the listing as
+// it was, with a warning.
+func (e *Engine) addRegistryDetails(ctx context.Context, m *mpkg.Manager, out *RegistryListing) {
+	var ids []string
+	for _, it := range out.Items {
+		ids = append(ids, it.ID)
+	}
+	extras, err := m.RegistryExtras(ctx, ids)
+	if err != nil {
+		out.Warnings = append(out.Warnings, "package details are not available: "+err.Error())
+	}
+	kinds := map[string]string{}
+	for _, it := range out.Items {
+		kinds[strings.ToLower(it.ID)] = it.Kind
+	}
+	// who needs whom: the registry's newest releases, then what is installed
+	needers := map[string]map[string]bool{}
+	note := func(need, by string) {
+		k := strings.ToLower(need)
+		if needers[k] == nil {
+			needers[k] = map[string]bool{}
+		}
+		needers[k][by] = true
+	}
+	for i := range out.Items {
+		it := &out.Items[i]
+		x, ok := extras[it.ID][it.Version]
+		if !ok {
+			continue
+		}
+		it.PublishedAt = x.Published
+		if x.RepoKeyID != "" {
+			it.Signer = &RegistrySigner{KeyID: x.RepoKeyID, Name: x.RepoName, Certified: x.Certified}
+		}
+		it.Requires = registryNeeds(x.Requires, kinds)
+		for _, n := range it.Requires {
+			if n.Kind != "capability" && !n.Optional {
+				note(n.ID, it.ID)
+			}
+		}
+	}
+	_ = e.Do(func() {
+		for by, ns := range m.InstalledRequires() {
+			for _, n := range ns {
+				if !n.Optional {
+					note(n.ID, by)
+				}
+			}
+		}
+	})
+	for i := range out.Items {
+		it := &out.Items[i]
+		for by := range needers[strings.ToLower(it.ID)] {
+			if !strings.EqualFold(by, it.ID) {
+				it.Dependents = append(it.Dependents, by)
+			}
+		}
+		slices.Sort(it.Dependents)
+	}
+}
+
+func registryNeeds(in []mpkg.RegistryNeed, kinds map[string]string) []RegistryNeed {
+	var out []RegistryNeed
+	for _, n := range in {
+		r := RegistryNeed{ID: n.ID, Range: n.Range, Optional: n.Optional}
+		if r.ID == "" {
+			r.ID, r.Kind = n.Capability, "capability"
+		} else {
+			r.Kind = kinds[strings.ToLower(n.ID)]
+		}
+		if r.ID != "" {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// errNoRegistryItem answers a detail request for an id the registry does not list.
+var errNoRegistryItem = errors.New("the package registry does not list that package")
+
+// RegistryItemDetail is what the detail view needs of one package and only the archive holds:
+// its declared permissions and its changelog (CHANGELOG.md in the package, if it ships one), with
+// the archive's own requirements and the key that signed it. The archive is fetched with the same
+// signature checks an install makes, at most 8 MiB, once (the answer is kept for a few minutes).
+// Call it off the loop. Only the fields it knows are set (id, version, requires, signer,
+// permissions, changelog): the client merges them into the item RegistryPackages gave.
+func (e *Engine) RegistryItemDetail(id string) (RegistryItem, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), registryWait)
+	defer cancel()
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return RegistryItem{}, errNoRegistryItem
+	}
+	var m *mpkg.Manager
+	if err := e.Do(func() { m = e.pkgManager() }); err != nil {
+		return RegistryItem{}, err
+	}
+	d, err := m.RegistryArchiveDetail(ctx, id)
+	if err != nil {
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			return RegistryItem{}, errors.New("the package registry did not answer in time; check the connection and try again")
+		}
+		if gmcpkg.ErrorCode(err) == gmcpkg.CodeUnknownName {
+			return RegistryItem{}, errNoRegistryItem
+		}
+		return RegistryItem{}, fmt.Errorf("cannot read %s from the package registry: %w", id, err)
+	}
+	ns, name, _ := strings.Cut(id, "/")
+	it := RegistryItem{ID: id, Namespace: ns, Name: name, Version: d.Version, Changelog: d.Changelog}
+	for _, p := range d.Permissions {
+		it.Permissions = append(it.Permissions, RegistryPerm{Name: p.Name, Reason: p.Reason})
+	}
+	it.Requires = registryNeeds(d.Requires, nil)
+	if d.AuthorKeyID != "" {
+		it.Signer = &RegistrySigner{KeyID: d.AuthorKeyID, Certified: d.Trust == "sole"}
+	}
+	return it, nil
+}
+
+// PkgNeed is one requirement of an installed package.
+type PkgNeed struct {
+	ID       string `json:"id"`
+	Range    string `json:"range,omitempty"`
+	Kind     string `json:"kind,omitempty"`
+	Optional bool   `json:"optional,omitempty"`
+}
+
+type installedNeedsMap struct {
+	req  map[string][]PkgNeed
+	deps map[string][]string
+}
+
+// installedNeeds reads what the installed standard packages require, and so who depends on whom.
+// Call it on the loop.
+func installedNeeds(m *mpkg.Manager) installedNeedsMap {
+	n := installedNeedsMap{req: map[string][]PkgNeed{}, deps: map[string][]string{}}
+	for by, ns := range m.InstalledRequires() {
+		for _, x := range ns {
+			n.req[strings.ToLower(by)] = append(n.req[strings.ToLower(by)], PkgNeed{ID: x.ID, Range: x.Range, Optional: x.Optional})
+			if !x.Optional && !strings.EqualFold(x.ID, by) && !slices.Contains(n.deps[strings.ToLower(x.ID)], by) {
+				n.deps[strings.ToLower(x.ID)] = append(n.deps[strings.ToLower(x.ID)], by)
+			}
+		}
+	}
+	for k := range n.deps {
+		slices.Sort(n.deps[k])
+	}
+	for k := range n.req {
+		slices.SortFunc(n.req[k], func(a, b PkgNeed) int { return strings.Compare(a.ID, b.ID) })
+	}
+	return n
+}
+
+func (n installedNeedsMap) of(id string) ([]PkgNeed, []string) {
+	k := strings.ToLower(id)
+	if _, ok := n.req[k]; !ok && len(n.deps[k]) == 0 {
+		// a library installed by the boot is listed by its bare name
+		k = pkg.LibNamespace + strings.TrimPrefix(k, pkg.LibNamespace)
+	}
+	return n.req[k], n.deps[k]
 }

@@ -34,6 +34,8 @@ type stdPlan struct {
 }
 
 func (m *Manager) connectRepository(ctx context.Context) error {
+	m.reg.conn.Lock() // a listing and the details read with it connect at the same time
+	defer m.reg.conn.Unlock()
 	err := (&pkg.Libs{Home: m.o.DataDir, HTTP: m.o.Std.HTTP}).Connect(ctx)
 	if errors.Is(err, pkg.ErrNoRepository) {
 		return nil
