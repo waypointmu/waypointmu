@@ -157,26 +157,33 @@ func TestWorldFileIsShared(t *testing.T) {
 	}
 }
 
-// /ver returned "": it now returns the TinyFugue release the language is compatible with, as in
-// wpmu, so /vercmp works. /version prints wpmu's form: the version, the copyright, the engine.
+// /ver is a shorthand for /version, which prints the client's version, the copyright and the engine line;
+// %TFVERSION is the engine version. Nothing reports TinyFugue's release.
 func TestVersionForVer(t *testing.T) {
 	e, r := newEngine(t)
-	e.Head().SendLine("", `/test echo(strcat("ver=", ver()))`)
-	eventually(t, r, "ver", func() bool { return r.has("|system|ver=" + TFVersion) })
 	e.Head().SendLine("", "/version")
 	eventually(t, r, "version", func() bool { return r.has("Copyright") })
-	var out []string
-	for _, l := range e.ConsoleLines(0) {
-		out = append(out, l.Text())
+	text := func() string {
+		var out []string
+		for _, l := range e.ConsoleLines(0) {
+			out = append(out, l.Text())
+		}
+		return strings.Join(out, " ")
 	}
-	joined := strings.Join(out, " ")
-	// the client's own version first, never TinyFugue's; the engine and the language level last
-	if !strings.Contains(joined, "% WaypointMU test (desktop) ") || strings.Contains(joined, "TinyFugue (gtf)") ||
-		!strings.Contains(joined, "% engine ") || !strings.Contains(joined, "TinyFugue "+TFVersion+" script compatibility") {
+	joined := text()
+	if i := strings.Index(joined, "% WaypointMU version"); i >= 0 {
+		joined = joined[i:] // the banner above names the TinyFugue library
+	}
+	if !strings.Contains(joined, "% WaypointMU version test (desktop).") || strings.Contains(joined, "TinyFugue") ||
+		strings.Contains(joined, "5.0 beta 8") || !strings.Contains(joined, "% Engine: waypointmu ") {
 		t.Fatalf("/version = %q", joined)
 	}
+	n := strings.Count(joined, "Copyright (C) 2026 Rick Bird")
+	e.Head().SendLine("", "/ver")
+	eventually(t, r, "ver", func() bool { return strings.Count(text(), "Copyright (C) 2026 Rick Bird") > n })
+	core := strings.TrimPrefix(e.coreVersion(), "v")
 	e.Head().SendLine("", `/test echo(strcat("v=", version, "|app=", app_version, "|tf=", TFVERSION))`)
-	eventually(t, r, "vars", func() bool { return r.has("|system|v=WaypointMU test (desktop)|app=test|tf=" + TFVersion) })
+	eventually(t, r, "vars", func() bool { return r.has("|system|v=WaypointMU version test (desktop)|app=test|tf=" + core) })
 }
 
 // A prompt stays when the game prints a line after it (a bulletin board arriving while a program

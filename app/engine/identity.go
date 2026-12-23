@@ -7,13 +7,10 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"strings"
 
 	"github.com/waypointmu/gtfparser"
 )
-
-// TFVersion is the TinyFugue release the language is compatible with: %TFVERSION and /ver, never the
-// application's version.
-const TFVersion = gtfparser.TFVersion
 
 // identity is what /version and %version report: the WaypointMU Client's own version (what the build
 // scripts or the release gave the client in Options.Version), the build's branch and commit, and the
@@ -24,7 +21,9 @@ func (e *Engine) identity() gtfparser.Identity {
 		Version: e.o.Version,
 		Variant: cmp.Or(e.o.Variant, "desktop"),
 		Source:  e.o.Source,
-		Engine:  "engine " + e.coreVersion(),
+		Engine:  "waypointmu " + e.coreVersion(),
+		// %TFVERSION: the engine version every front end shares
+		EngineVersion: strings.TrimPrefix(e.coreVersion(), "v"),
 	}
 }
 
@@ -69,14 +68,13 @@ func (e *Engine) setWorldFile() {
 	e.in.Exec("/def -i WORLDFILE=" + filepath.ToSlash(shared))
 }
 
-// defineVer makes /ver return the TinyFugue release the language is compatible with, %TFVERSION
-// ("5.0 beta 8"), which is what scripts give /vercmp: the library's /ver cuts a version out of
-// real tf's /version text. wpmu does the same (its gtflib/wpmu/identity.tf).
+// defineVer makes /ver a shorthand for /version: the TinyFugue library's own /ver cuts a release number
+// out of real tf's /version text, which this engine's /version no longer has. wpmu does the same.
 func (e *Engine) defineVer() {
 	if e.in.FindMacro("ver") != nil {
 		e.in.Exec("/undef ver")
 	}
-	e.in.Exec("/def -i ver = /result TFVERSION")
+	e.in.Exec("/def -i ver = /version")
 }
 
 func missing(path string) bool {
