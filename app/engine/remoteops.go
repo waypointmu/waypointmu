@@ -68,6 +68,9 @@ func (e *Engine) RemoteWidgets(world string) (remotecontrol.WidgetReport, error)
 	rep := remotecontrol.WidgetReport{World: world, Widgets: []remotecontrol.WidgetState{}}
 	var err error
 	if derr := e.Do(func() {
+		if v, ok := e.world(world); ok {
+			rep.World = v.Label // answers use the canonical label, whatever form the caller named it by
+		}
 		key := e.activationKey(world)
 		rep.Key = key
 		rep.Game = e.gameTypeOf(key)
@@ -114,13 +117,19 @@ func baseName(p string) string {
 func (e *Engine) RemotePackageReport(world string) (remotecontrol.PackageReport, error) {
 	rep := remotecontrol.PackageReport{World: world, Packages: []remotecontrol.PackageRow{}}
 	var key string
-	_ = e.Do(func() { key = e.activationKey(world) })
+	_ = e.Do(func() {
+		key = e.activationKey(world)
+		if v, ok := e.world(world); ok {
+			rep.World = v.Label
+		}
+	})
 	rep.Key = key
 	items := e.Library([]string{key})
 	err := e.Do(func() {
 		m := e.pkgManager()
-		aw := e.attached(world)
-		if aw != nil {
+		var aw *attWorld
+		if v, ok := e.world(world); ok && v.att != nil {
+			aw = v.att
 			rep.AttachedTo = aw.relay
 		}
 		running := map[string]bool{}

@@ -129,7 +129,7 @@ func (s *Server) world(name string) (World, error) {
 	}
 	var names []string
 	for _, w := range ws {
-		if w.Name == name {
+		if w.Name == name || (name != "" && (w.ID == name || w.Label == name || w.Transport == name)) {
 			return w, nil
 		}
 		names = append(names, w.Name)

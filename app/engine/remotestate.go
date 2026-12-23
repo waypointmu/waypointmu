@@ -56,49 +56,52 @@ func onLoop[T any](e *Engine, fn func() T) (T, error) {
 	return out, err
 }
 
-// worldNames are the sessions' names: direct ones by id, attached ones by their tab. On the loop.
+// worldNames are the worlds' labels ("Name" for a direct world, "Relay/Name" for a relay's). On the loop.
 func (e *Engine) worldNames() []string {
 	var out []string
-	for _, s := range e.order {
-		out = append(out, s.id())
-	}
-	for key, aw := range e.att.worlds {
-		if aw.window != "" {
-			out = append(out, aw.window)
-		} else {
-			out = append(out, key)
-		}
+	for _, v := range e.worlds() {
+		out = append(out, v.Label)
 	}
 	return out
 }
 
+// worldEntry is a world's value in the state tree (worlds/<ref>): the same fields for both kinds,
+// then the ones only one kind has.
+func (e *Engine) worldEntry(v WorldView) map[string]any {
+	m := map[string]any{"worldId": v.WorldID, "name": v.Name, "label": v.Label, "relay": v.Relay, "transport": v.Transport, "kind": v.Kind,
+		"state": v.State, "connected": v.Connected, "host": v.Host, "port": v.Port, "tls": v.TLS, "game": v.Game, "saved": v.Saved,
+		"gameType": v.GameType, "gameFamily": v.GameFamily, "gameKnown": v.GameKnown, "gameSource": v.GameSource, "control": v.Control,
+		"key": v.Key}
+	if s := v.direct; s != nil {
+		in := s.info()
+		m["charset"], m["unread"], m["firstSeq"], m["lastSeq"], m["endReason"] = in.Charset, in.Unread, in.FirstSeq, in.LastSeq, in.EndReason
+		m["scriptsOff"], m["luaOff"], m["jsOff"] = e.scriptsDisabled(s.id()), e.luaDisabled(s.id()), e.jsDisabled(s.id())
+		return m
+	}
+	aw := v.att
+	m["worldKey"], m["gmcpResumed"] = aw.key, aw.gmcp
+	m["scriptsOff"], m["localWindowManager"] = e.scriptsDisabled(aw.key), e.sc != nil && e.sc.wms[aw.key] != nil
+	return m
+}
+
 func (e *Engine) registerState(r *statetree.Registry) {
 	e.registerDevtoolsState(r)
-	r.Register("worlds", "every session: direct, or held by a relay, with its state and addresses", func(*statetree.Call) (any, error) {
+	r.Register("worlds", "every world: direct, or held by a relay, keyed by its world id, with its state and addresses (name, label, transport and kind inside)", func(*statetree.Call) (any, error) {
 		return onLoop(e, func() map[string]any {
 			out := map[string]any{}
-			for _, s := range e.order {
-				in := s.info()
-				out[s.id()] = map[string]any{"kind": "direct", "state": in.State, "host": in.Host, "port": in.Port, "tls": in.TLS,
-					"worldId": in.WorldID, "charset": in.Charset, "gameType": in.GameType, "gameFamily": in.GameFamily,
-					"unread": in.Unread, "firstSeq": in.FirstSeq, "lastSeq": in.LastSeq, "endReason": in.EndReason,
-					"scriptsOff": e.scriptsDisabled(s.id()), "luaOff": e.luaDisabled(s.id()), "jsOff": e.jsDisabled(s.id())}
-			}
-			for key, aw := range e.att.worlds {
-				name := aw.window
-				if name == "" {
-					name = key
-				}
-				g := e.attGame(aw)
-				state := "ended"
-				if aw.open {
-					state = "connected"
-				}
-				out[name] = map[string]any{"kind": "attached", "worldKey": key, "relay": aw.relay, "state": state, "host": aw.info.Host,
-					"port": aw.info.Port, "worldId": g.WorldID, "gameType": g.Type, "gameFamily": g.Family, "gameKnown": g.Known,
-					"gmcpResumed": aw.gmcp, "scriptsOff": e.scriptsDisabled(key), "localWindowManager": e.sc != nil && e.sc.wms[key] != nil}
+			for _, v := range e.worlds() {
+				out[v.StateKey] = e.worldEntry(v)
 			}
 			return out
+		})
+	})
+	r.Register("worlds/*", "one world by any name it goes by: world id, label (Relay/Name), name, key, tab or host:port", func(c *statetree.Call) (any, error) {
+		return onLoop(e, func() any {
+			v, ok := e.world(c.Param(0))
+			if !ok {
+				return map[string]any{"error": "no such world " + c.Param(0)}
+			}
+			return e.worldEntry(v)
 		})
 	})
 	r.Register("worlds/*/windows", "the world's windows: owner, role, surface, dock, region, size, visibility, items", func(c *statetree.Call) (any, error) {
@@ -140,9 +143,19 @@ func (e *Engine) registerState(r *statetree.Registry) {
 	})
 	r.Register("worlds/*/textports", "the world's text areas", func(c *statetree.Call) (any, error) {
 		return onLoop(e, func() any {
-			w := c.Param(0)
-			if s := e.sessions[w]; s != nil {
+			v, ok := e.world(c.Param(0))
+			switch {
+			case !ok:
+			case v.direct != nil:
+				s := v.direct
 				return []map[string]any{{"id": "main", "lines": s.out.visible(), "firstSeq": s.out.first(), "lastSeq": s.out.seq, "capacity": s.out.cap}}
+			default: // a relay world keeps its lines in the relay link; the session's range is what is known here
+				in := v.att.info
+				n := 0
+				if in.LastSeq >= in.FirstSeq && in.LastSeq > 0 {
+					n = int(in.LastSeq - in.FirstSeq + 1)
+				}
+				return []map[string]any{{"id": "main", "lines": n, "firstSeq": in.FirstSeq, "lastSeq": in.LastSeq, "capacity": 0}}
 			}
 			return []map[string]any{}
 		})
@@ -262,6 +275,9 @@ func (e *Engine) SetStateLines(f func(world string, before uint64, limit int) ([
 var stateLineHooks = map[*Engine]func(world string, before uint64, limit int) ([]gui.Line, bool){}
 
 func (e *Engine) stateLines(w, port string, c *statetree.Call) any {
+	if v, ok := e.world(w); ok && v.Transport != "" { // any ref form; the line hook and the sessions are keyed by transport
+		w = v.Transport
+	}
 	stateMu.Lock()
 	hook := stateLineHooks[e]
 	stateMu.Unlock()

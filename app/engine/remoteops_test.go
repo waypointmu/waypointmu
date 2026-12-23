@@ -139,7 +139,7 @@ func TestStateTreeFromTheConsoleRealms(t *testing.T) {
 		t.Fatalf("lua: %+v %v", r, r.Error)
 	}
 	r = e.RemoteEval("lua", "", `local l = wpmu.state.list("worlds"); return l[1].name`)
-	if r.Error != nil || len(r.Values) != 1 || !strings.Contains(r.Values[0].Text, "@home%2Fs1") {
+	if r.Error != nil || len(r.Values) != 1 || !strings.Contains(r.Values[0].Text, "r_") { // worlds are keyed by world id, the tab is inside
 		t.Fatalf("lua list: %+v %v", r, r.Error)
 	}
 	r = e.RemoteEval("lua", "", `local v = wpmu.state.get("worlds"); return wpmu.state.changed("worlds", v.version) == nil`)

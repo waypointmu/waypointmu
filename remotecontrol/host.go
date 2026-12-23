@@ -15,7 +15,12 @@ import (
 
 // World is one of the client's sessions.
 type World struct {
-	Name        string `json:"name"` // what the other tools take
+	Name string `json:"name"` // what the other tools take
+	// ID is the world's canonical id, Label "Relay/Name" for a world a relay holds (else the name),
+	// Transport the session id or tab: the other tools take any of them as `world`.
+	ID          string `json:"id,omitempty"`
+	Label       string `json:"label,omitempty"`
+	Transport   string `json:"transport,omitempty"`
 	Host        string `json:"host,omitempty"`
 	Port        int    `json:"port,omitempty"`
 	TLS         bool   `json:"tls,omitempty"`
