@@ -474,9 +474,9 @@ func (e *Engine) PrintAttr(t tf.Target, s gtfparser.AttrString) bool {
 		return false
 	}
 	e.show(o.s, gui.Line{Kind: gui.KindSystem, Spans: e.attrSpans(s)})
-	if o.s == nil || o.s == e.fg {
-		e.in.RecordLocalLine(s.Text)
-	}
+	// the host records the line in the local and global histories (tf Host.echoLocal): recording it
+	// here too put every client message in them twice, and /recall showed each "% Loading
+	// commands ..." line twice
 	return false
 }
 

@@ -29,7 +29,11 @@ Lua: `wpmu.dialog.form(spec, function(r) ... end)` (without the function the cal
 ## Spec
 
 * `title` (200), `description` (4000), `fields` (60), `buttons` (8; default OK and Cancel).
-* A field has `id` (letters, digits, `_.:-`, unique; a `label` or `separator` needs none), `kind`, `label`, `hint` (short text under the field), `help`, `value`, and by kind: `options` (choice, list: text or `{value, label}`), `min` and `max` (number), `pattern` (a regular expression) and `patternMessage`, `required`, `disabled`. Kinds: `text`, `password`, `number`, `textarea`, `check`, `choice`, `list` (several options; the value is a list of values), `color` (`#rrggbb`), `label`, `separator`, `button` (a button in the form; pressing it calls `onChange` with its id).
+* A field has `id` (letters, digits, `_.:-`, unique; a `label` or `separator` needs none), `kind`, `label`, `hint` (short text under the field), `help`, `value`, and by kind: `options` (choice, list: text or `{value, label}`), `min` and `max` (number), `pattern` (a regular expression) and `patternMessage`, `required`, `disabled`. Kinds: `section` (a heading that groups the fields after it), `range`, `preview`, `text`, `password`, `number`, `textarea`, `check`, `choice`, `list` (several options; the value is a list of values), `color` (`#rrggbb`), `label`, `separator`, `button` (a button in the form; pressing it calls `onChange` with its id).
+* `range` is a slider: `min` and `max` (required, `min` below `max`), `step` (default 1), `unit` (shown after the value, such as `px`), `showValue` (default true) and `marks` (`[{value, label}]`, at most 12, between min and max). A value near a mark snaps to it; the marks are also buttons under the slider, so the named values can be picked from the keyboard. The arrow keys, PageUp/PageDown and Home/End move the slider; each change is a live `onChange`. The value shown is `30 px (Normal)` when it sits on a mark.
+* `preview` is a sample the script fills and updates with `update(id, {fields: {previewId: {items, height, variant, density, fill, wrap}}})` (or by returning the same from `onChange`). It is drawn with the shell's own slot row, so it looks exactly like the bar or button row that `wpmu.ui.bar.set` makes: `items` is the same item spec (buttons with `label`, `icon`, `role`, `hue`, `group`, dividers and spacers), `height` 22 to 60 px or a `density` (compact, normal, comfortable, touch), `variant` `blocks` or `pills`. It is only a picture: clicks do nothing. It has no value. Use it for a theme, colour or row-height preview.
+* `section` has a `label` and no value. With a wide dialog the fields flow in two columns; sections, ranges, previews, text areas and lists take the full width. A check box shows its label and the box on one row with the hint under it in small muted text.
+* `spec.package` (a package id) makes the window title the dialog "<package title> settings" when `title` contains the id (`pkg.settings.open` does this); "From <package>" stays as a small subtitle. Buttons are drawn with the default (primary) button last, on the right.
 * A button has `id`, `label`, `default` (Enter), `cancel` (Esc), `keepOpen` (pressing it calls `onChange(values, buttonId)` and leaves the dialog open).
 * `values` gives initial values by field id over the fields' own.
 
@@ -46,7 +50,7 @@ Lua: `wpmu.dialog.form(spec, function(r) ... end)` (without the function the cal
 
 ## Package settings
 
-`wpmu.pkg.settings.open([packageId])` shows the form of a package's manifest `settings` (one field per setting, per-world values as the package's settings are, validated by the schema, applied as they change, with *Reset to defaults* and *Open in Package Manager*). A package may open its own freely; another package's needs `ui:client`. The remote control's `open_dialog` takes `package-settings://<package id>`.
+`wpmu.pkg.settings.open([packageId])` shows the form of a package's manifest `settings` (one field per setting, a whole-number setting with a min and a max as a slider, per-world values as the package's settings are, validated by the schema, applied as they change, with *Reset to defaults* and *Open in Package Manager*). A package may open its own freely; another package's needs `ui:client`. The remote control's `open_dialog` takes `package-settings://<package id>`.
 
 ## How the window is told (client authors)
 

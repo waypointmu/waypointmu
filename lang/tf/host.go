@@ -74,7 +74,9 @@ func (h *Host) EchoTo(o gtfparser.EchoOpts, text string) {
 		}
 		for ln := range strings.SplitSeq(strings.TrimRight(text, "\n"), "\n") {
 			as, _ := AttrCtx(h.in).DecodeAttr(gtfparser.AttrString{Text: ln}, base, 0)
-			h.c.PrintAttr(t, as)
+			if !h.c.PrintAttr(t, as) {
+				h.in.RecordLocalLine(as.Text)
+			}
 		}
 		h.c.ScheduleRender()
 		return
