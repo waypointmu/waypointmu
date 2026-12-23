@@ -43,13 +43,6 @@ type APIEntry struct {
 // unstable: the public UI API will be built on it.
 var API = []APIEntry{
 
-	{"gmcp.on", Sync, []string{"pkg", "fn"}},
-
-	{"ui._raw.mount", Sync, []string{"surface", "root"}},
-	{"ui._raw.patch", Sync, []string{"tree", "ops"}},
-	{"ui._raw.bind", Sync, []string{"tree", "node", "prop", "path"}},
-	{"ui._raw.setData", Sync, []string{"root", "value"}},
-	{"ui._raw.unmount", Sync, []string{"tree"}},
 	{"ui._raw.callback", Sync, []string{"fn"}},
 }
 
@@ -482,7 +475,7 @@ func (r *Realm) storage() (Storage, error) {
 const (
 	MinTimer      = 10 * time.Millisecond
 	MaxTimers     = 256
-	MaxTreesPerPk = 16
+	MaxTreesPerPk = abi.MaxTreesPerPk
 )
 
 func init() {
@@ -506,64 +499,6 @@ func init() {
 			}
 			return nil, nil
 		},
-		"gmcp.on": func(r *Realm, a args) (any, error) {
-			return r.subscribe("gmcp."+a.str(0), a, 1)
-		},
-		"ui._raw.mount": func(r *Realm, a args) (any, error) {
-			t := r.rt.rs.o.UI
-			if t == nil {
-				return nil, errors.New("ui is not available")
-			}
-			if len(r.trees) >= MaxTreesPerPk {
-				return nil, fmt.Errorf("a package may hold %d trees", MaxTreesPerPk)
-			}
-			var s ui.Surface
-			var root ui.Node
-			if len(a) < 2 || json.Unmarshal(a[0], &s) != nil || json.Unmarshal(a[1], &root) != nil {
-				return nil, errors.New("mount(surface, root): bad arguments")
-			}
-			id, err := t.Mount(r.uiOwner(), r.session(), s, &root)
-			if err == nil {
-				r.trees[id] = true
-			}
-			return id, err
-		},
-		"ui._raw.patch": func(r *Realm, a args) (any, error) {
-			tree, err := r.ownTree(a.str(0))
-			if err != nil {
-				return nil, err
-			}
-			var ps []ui.Patch
-			if len(a) < 2 || json.Unmarshal(a[1], &ps) != nil {
-				return nil, errors.New("patch(tree, ops): ops must be an array of patches")
-			}
-			for i := range ps {
-				ps[i].Tree = tree
-			}
-			return nil, r.rt.rs.o.UI.Apply(tree, ps)
-		},
-		"ui._raw.bind": func(r *Realm, a args) (any, error) {
-			tree, err := r.ownTree(a.str(0))
-			if err != nil {
-				return nil, err
-			}
-			return nil, r.rt.rs.o.UI.Bind(tree, ui.NodeID(a.str(1)), a.str(2), a.str(3))
-		},
-		"ui._raw.setData": func(r *Realm, a args) (any, error) {
-			t := r.rt.rs.o.UI
-			if t == nil {
-				return nil, errors.New("ui is not available")
-			}
-			return nil, t.SetData(r.uiOwner(), r.session(), a.str(0), a.any(1))
-		},
-		"ui._raw.unmount": func(r *Realm, a args) (any, error) {
-			tree, err := r.ownTree(a.str(0))
-			if err != nil {
-				return nil, err
-			}
-			delete(r.trees, tree)
-			return nil, r.rt.rs.o.UI.Unmount(tree)
-		},
 		"ui._raw.callback": func(r *Realm, a args) (any, error) {
 			cb, err := a.cb(0)
 			if err != nil {
@@ -581,16 +516,6 @@ func (r *Realm) uiOwner() ui.Owner {
 		return ui.Owner("ext:" + r.id)
 	}
 	return ui.Owner("pkg:" + r.id)
-}
-
-func (r *Realm) ownTree(tree string) (string, error) {
-	if r.rt.rs.o.UI == nil {
-		return "", errors.New("ui is not available")
-	}
-	if !r.trees[tree] {
-		return "", fmt.Errorf("tree %q is not this package's", tree)
-	}
-	return tree, nil
 }
 
 func (r *Realm) subscribe(name string, a args, at int) (any, error) {

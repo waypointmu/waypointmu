@@ -142,6 +142,9 @@ func (c luaCtx) Hosts() abi.Hosts {
 	}
 	c.scriptHosts(&h)
 	h.Prompt = c.r.opts.Prompt
+	if m := c.r.worldWM(c.r.cur.world); m != nil {
+		h.Trees = m.Trees()
+	}
 	h.MenuTarget = func() (wm.MenuTarget, error) { return c.r.menuTarget(c.so) }
 	if v, ok := panelFns.Load(c.r); ok {
 		h.Panels = func() (any, error) { return v.(PanelsFunc)(c.r.cur.world) }

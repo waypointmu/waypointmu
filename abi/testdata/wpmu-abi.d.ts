@@ -638,12 +638,12 @@ declare namespace wpmu {
     };
     gmcp: {
       /**
-       * Claims a GMCP package prefix so this package answers it.
+       * Claims a GMCP package prefix of this world's session: fn(pkg, data) runs for each message the prefix covers, as it arrives. Returns a handle for gmcp.release.
        * @param prefix The GMCP package prefix to receive, for example Feed.
        * @param fn Called as fn(package, data) for each message under the prefix.
        * Permission: gmcp:<prefix>.
        */
-      claim(prefix: string, fn: (...args: any[]) => unknown): void;
+      claim(prefix: string, fn: (...args: any[]) => unknown): number;
       /**
        * Returns the current value at a GMCP path, or undefined.
        * @param path A path: a file in the package's files, a program path, or a menu path such as Map/Show map, as the entry says.
@@ -651,14 +651,14 @@ declare namespace wpmu {
        */
       get(path: string): unknown;
       /**
-       * Listens to a GMCP package; returns a handle.
+       * Calls fn(data) for every GMCP message of the package pkg ("Char.Vitals") of this world's session; returns a handle for gmcp.off (or events.off).
        * @param pkg The GMCP package whose bus event gmcp.<pkg> to hear.
        * @param fn The script function to call.
        * Permission: none.
        */
-      on(pkg: string, fn: (...args: any[]) => unknown): void;
+      on(pkg: string, fn: (...args: any[]) => unknown): number;
       /**
-       * Releases a GMCP claim by handle.
+       * Releases a claim made with gmcp.claim.
        * @param handle The handle the registering call returned.
        * Permission: none.
        */
@@ -677,7 +677,7 @@ declare namespace wpmu {
        */
       send(pkg: string, data?: unknown): void;
       /**
-       * Sends a GNext support report with the given items.
+       * Sends GNext.Support.Report with the items ({name, version, ...}); pkg "" is the client as a whole. A game without GMCP just does not hear it.
        * Sends GNext.Support.Report with the items. pkg is the package they belong to; "" is the client as a whole (the package field is then left out). Items the spec does not allow are refused (throws).
        * @param pkg The package id; "" is the client as a whole.
        * @param items A list of {kind, name, reason, lang?} (GMCP+ spec 3.3.11).
@@ -1495,12 +1495,12 @@ declare namespace wpmu {
           tween(target: string, to: Record<string, unknown>, opts: Record<string, unknown>): void;
         };
         /**
-         * Raw widget primitive: binds a node property to a data path.
+         * Internal: the widget primitive under wpmu.ui (cairn builds on it). Binds a node property of one of the package's trees to a data path.
          * @param tree The id of the tree.
          * @param node The id of the node in the tree.
          * @param prop The property name.
          * @param path A path: a file in the package's files, a program path, or a menu path such as Map/Show map, as the entry says.
-         * Permission: not verified.
+         * Permission: none (a package's own trees).
          */
         bind(tree: string, node: string, prop: string, path: string): void;
         /**
@@ -1593,12 +1593,12 @@ declare namespace wpmu {
           view(tree: string, node: string, view: Record<string, unknown>): void;
         };
         /**
-         * Raw widget primitive: mounts a tree on a surface.
+         * Internal: the widget primitive under wpmu.ui (cairn builds on it). Mounts an element tree on a surface; returns the tree's id. A package may hold 16 trees.
          * @param surface The surface the tree is shown on, for example {kind: "panel"}.
          * @param root The root of the tree or window content.
-         * Permission: not verified.
+         * Permission: none (a package's own trees).
          */
-        mount(surface: number, root: unknown): void;
+        mount(surface: unknown, root: unknown): string;
         mud3d: {
           /**
            * Raw 3D primitive: configures the mud3d view.
@@ -1635,19 +1635,19 @@ declare namespace wpmu {
           info(source: string): void;
         };
         /**
-         * Raw widget primitive: applies patch operations to a tree.
+         * Internal: the widget primitive under wpmu.ui (cairn builds on it). Applies patches to one of the package's trees.
          * @param tree The id of the tree.
          * @param ops Patch operations, in order.
-         * Permission: not verified.
+         * Permission: none (a package's own trees).
          */
-        patch(tree: string, ops: unknown[]): void;
+        patch(tree: string, ops: unknown): void;
         /**
-         * Raw widget primitive: sets a tree's data root.
+         * Internal: the widget primitive under wpmu.ui (cairn builds on it). Sets the package's data root.
          * @param root The root of the tree or window content.
          * @param value The value to store or set.
-         * Permission: not verified.
+         * Permission: none (a package's own data).
          */
-        setData(root: unknown, value: unknown): void;
+        setData(root: string, value: unknown): void;
         target: {
           /**
            * wpmu.ui.target(address).list(opts?): this package's items on the target, each with its normalised target address, window, region, mode and content.
@@ -1682,9 +1682,9 @@ declare namespace wpmu {
           remove(address: string, id: number | string, opts: Record<string, unknown>): void;
         };
         /**
-         * Raw widget primitive: removes a mounted tree.
+         * Internal: the widget primitive under wpmu.ui (cairn builds on it). Unmounts one of the package's trees.
          * @param tree The id of the tree.
-         * Permission: not verified.
+         * Permission: none (a package's own trees).
          */
         unmount(tree: string): void;
         wm: {

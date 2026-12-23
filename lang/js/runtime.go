@@ -386,7 +386,6 @@ type Realm struct {
 	nextDef   int
 	subs      map[int]func()
 	nextSub   int
-	trees     map[string]bool
 	callbacks map[string]int // ui callback id -> JS callback
 
 	declared      []string  // the package's <subscribe> list (Package.Subscribe)
@@ -611,7 +610,7 @@ func (rt *Runtime) start(owner perm.Principal, p Package, src string, bc []byte)
 	}
 	r := &Realm{rt: rt, owner: owner, id: id, vm: v, files: p.Files, libs: p.Libs, entry: p.Entry, started: core.RealClock{}.Now(), // performance.now is real elapsed time, also under a test clock
 		timers: map[int]core.TimerID{}, sleeps: map[int]core.TimerID{}, defs: map[int]trigger.ID{}, subs: map[int]func(){},
-		trees: map[string]bool{}, callbacks: map[string]int{}, workspaces: map[string]*ui.Workspace{}, wsSubs: map[string]wm.RawFunc{},
+		callbacks: map[string]int{}, workspaces: map[string]*ui.Workspace{}, wsSubs: map[string]wm.RawFunc{},
 		declared: p.Subscribe, declaredKnown: p.SubscribeKnown, listen: p.Listen}
 	if p.Std != nil {
 		r.std = &stdState{PackageInfo: *p.Std, panels: map[string]string{}}
@@ -803,14 +802,10 @@ func (r *Realm) teardown() {
 	}
 	r.subs = map[int]func(){}
 	if rs.o.UI != nil {
-		for t := range r.trees {
-			_ = rs.o.UI.Unmount(t)
-		}
 		for _, w := range r.workspaces {
 			_ = w.Close()
 		}
 	}
-	r.trees = map[string]bool{}
 	r.workspaces = map[string]*ui.Workspace{}
 	r.wsSubs = map[string]wm.RawFunc{}
 	r.wmSubs = nil

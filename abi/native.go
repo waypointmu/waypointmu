@@ -24,29 +24,20 @@ exec.allow|-|not applicable: client-level extensions only (Lua is one state per 
 exec.allowed|-|not applicable: client-level extensions only (Lua is one state per world and has no client-level script)|sync exec.allowed()
 exec.remove|-|not applicable: client-level extensions only (Lua is one state per world and has no client-level script)|sync exec.remove(path)
 exec.run|-|not applicable: client-level extensions only (Lua is one state per world and has no client-level script)|async exec.run(spec)
-gmcp.claim|-|differs by design: Lua reads GMCP through the gnext object (gnext:data, gnext:on("gmcp", ...), gnext:send) and wpmu.on("gmcp", fn); no wpmu.gmcp.get/on/tree|sync gmcp.claim(prefix, fn)
-gmcp.on|-|differs by design: Lua reads GMCP through the gnext object (gnext:data, gnext:on("gmcp", ...), gnext:send) and wpmu.on("gmcp", fn); no wpmu.gmcp.get/on/tree|sync gmcp.on(pkg, fn)
-gmcp.release|-|differs by design: Lua reads GMCP through the gnext object (gnext:data, gnext:on("gmcp", ...), gnext:send) and wpmu.on("gmcp", fn); no wpmu.gmcp.get/on/tree|sync gmcp.release(handle)
-gmcp.supportReport|-|differs by design: Lua reads GMCP through the gnext object (gnext:data, gnext:on("gmcp", ...), gnext:send) and wpmu.on("gmcp", fn); no wpmu.gmcp.get/on/tree|sync gmcp.supportReport(pkg, items)
 screen.available|-|not applicable: client-level extensions only (Lua is one state per world and has no client-level script)|sync screen.available()
 screen.post|-|not applicable: client-level extensions only (Lua is one state per world and has no client-level script)|sync screen.post(id, data, world)
 screen.register|-|not applicable: client-level extensions only (Lua is one state per world and has no client-level script)|sync screen.register(spec)
 screen.show|-|not applicable: client-level extensions only (Lua is one state per world and has no client-level script)|async screen.show(id, world)
 screen.unregister|-|not applicable: client-level extensions only (Lua is one state per world and has no client-level script)|sync screen.unregister(id)
-session.reconnect|-|pending Lua port: not yet ported (no Lua host hook; see docs plan lua-js-parity)|async session.reconnect(opts)
+session.reconnect|-|not applicable: client-level extensions only (Lua is one state per world and has no client-level script)|async session.reconnect(opts)
 sessions.capture|-|not applicable: client-level extensions only (Lua is one state per world and has no client-level script)|async sessions.capture(world, cmds, opts)
 sessions.reconnect|-|not applicable: client-level extensions only (Lua is one state per world and has no client-level script)|async sessions.reconnect(world, opts)
 sessions.send|-|not applicable: client-level extensions only (Lua is one state per world and has no client-level script)|sync sessions.send(world, text)
-ui._raw.bind|-|not applicable: JS internals (the ui._raw mount/bind tree and the el batch markers); Lua's wpmu.ui._raw has its own primitives under cairn-lua|sync ui._raw.bind(tree, node, prop, path)
 ui._raw.callback|=||sync ui._raw.callback(fn)
-ui._raw.mount|-|not applicable: JS internals (the ui._raw mount/bind tree and the el batch markers); Lua's wpmu.ui._raw has its own primitives under cairn-lua|sync ui._raw.mount(surface, root)
-ui._raw.patch|-|not applicable: JS internals (the ui._raw mount/bind tree and the el batch markers); Lua's wpmu.ui._raw has its own primitives under cairn-lua|sync ui._raw.patch(tree, ops)
-ui._raw.setData|-|not applicable: JS internals (the ui._raw mount/bind tree and the el batch markers); Lua's wpmu.ui._raw has its own primitives under cairn-lua|sync ui._raw.setData(root, value)
 ui._raw.target.list|-|pending Lua port: the target API (items on windows and regions, ui:overlay* permissions) is JS only for now; Lua has the shell slots|sync ui._raw.target.list(address, opts)
 ui._raw.target.need|-|pending Lua port: see ui._raw.target.list|sync ui._raw.target.need(address, mode)
 ui._raw.target.put|-|pending Lua port: see ui._raw.target.list|sync ui._raw.target.put(address, id, spec, opts)
 ui._raw.target.remove|-|pending Lua port: see ui._raw.target.list|sync ui._raw.target.remove(address, id, opts)
-ui._raw.unmount|-|not applicable: JS internals (the ui._raw mount/bind tree and the el batch markers); Lua's wpmu.ui._raw has its own primitives under cairn-lua|sync ui._raw.unmount(tree)
 ui.bar.list|=||sync ui.bar.list(opts)
 ui.bar.remove|=||sync ui.bar.remove(id, opts)
 ui.bar.set|=||sync ui.bar.set(id, spec, opts)
@@ -80,6 +71,7 @@ func init() {
 			}
 		}
 		e.Forms = map[string]string{"js": "wpmu." + sig[1]}
+		e.ClientOnly = strings.HasPrefix(f[2], "not applicable: client-level")
 		switch f[1] {
 		case "=":
 			e.Forms["lua"] = "wpmu." + e.Path

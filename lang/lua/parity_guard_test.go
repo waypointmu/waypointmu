@@ -108,7 +108,7 @@ func TestParityGuardEveryJSEntryHasLua(t *testing.T) {
 
 // minMigrated is the ratchet of the ABI migration: how many JS API entries are table entries
 // (one handler for every engine) now. It only goes up; plans/abi-core-migration-*.md has the order.
-const minMigrated = 250
+const minMigrated = 260
 
 func TestMigrationRatchet(t *testing.T) {
 	total, migrated := 0, 0

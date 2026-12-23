@@ -154,12 +154,35 @@ function wpmu.fs.write(path, text) end
 ---@return string|nil error
 function wpmu.gfx.sketch.surface(width, height, opts) end
 
+--- Claims a GMCP package prefix of this world's session: fn(pkg, data) runs for each message the prefix covers, as it arrives. Returns a handle for gmcp.release.
+--- Permission: gmcp:<prefix>.
+---@param prefix string The GMCP package prefix to receive, for example Feed.
+---@param fn fun(...) Called as fn(package, data) for each message under the prefix.
+---@return number|nil
+---@return string|nil error
+function wpmu.gmcp.claim(prefix, fn) end
+
 --- Returns the current value at a GMCP path, or undefined.
 --- Permission: none.
 ---@param path string A path: a file in the package's files, a program path, or a menu path such as Map/Show map, as the entry says.
 ---@return any|nil
 ---@return string|nil error
 function wpmu.gmcp.get(path) end
+
+--- Calls fn(data) for every GMCP message of the package pkg ("Char.Vitals") of this world's session; returns a handle for gmcp.off (or events.off).
+--- Permission: none.
+---@param pkg string The GMCP package whose bus event gmcp.<pkg> to hear.
+---@param fn fun(...) The script function to call.
+---@return number|nil
+---@return string|nil error
+function wpmu.gmcp.on(pkg, fn) end
+
+--- Releases a claim made with gmcp.claim.
+--- Permission: none.
+---@param handle number The handle the registering call returned.
+---@return boolean|nil
+---@return string|nil error
+function wpmu.gmcp.release(handle) end
 
 --- Reports whether the value held under name arrived before this package started (after a reload, say) with nothing of that name since.
 --- Permission: none.
@@ -175,6 +198,15 @@ function wpmu.gmcp.replayed(name) end
 ---@return boolean|nil
 ---@return string|nil error
 function wpmu.gmcp.send(pkg, data) end
+
+--- Sends GNext.Support.Report with the items ({name, version, ...}); pkg "" is the client as a whole. A game without GMCP just does not hear it.
+--- Sends GNext.Support.Report with the items. pkg is the package they belong to; "" is the client as a whole (the package field is then left out). Items the spec does not allow are refused (throws).
+--- Permission: gmcp:Client.GNext.Support.Report.
+---@param pkg string The package id; "" is the client as a whole.
+---@param items table A list of {kind, name, reason, lang?} (GMCP+ spec 3.3.11).
+---@return boolean|nil
+---@return string|nil error
+function wpmu.gmcp.supportReport(pkg, items) end
 
 --- Adds a package to the client's GMCP Core.Supports list.
 --- Permission: gmcp:supports.
@@ -1173,6 +1205,16 @@ function wpmu.ui._raw.anim.stop(id, opts) end
 ---@return string|nil error
 function wpmu.ui._raw.anim.tween(target, to, opts) end
 
+--- Internal: the widget primitive under wpmu.ui (cairn builds on it). Binds a node property of one of the package's trees to a data path.
+--- Permission: none (a package's own trees).
+---@param tree string The id of the tree.
+---@param node string The id of the node in the tree.
+---@param prop string The property name.
+---@param path string A path: a file in the package's files, a program path, or a menu path such as Map/Show map, as the entry says.
+---@return boolean|nil
+---@return string|nil error
+function wpmu.ui._raw.bind(tree, node, prop, path) end
+
 --- Raw widget primitive: registers a callback for widget events.
 --- Permission: not verified.
 ---@param fn any The script function to call.
@@ -1272,6 +1314,14 @@ function wpmu.ui._raw.mapview.patch(tree, node, changes) end
 ---@return string|nil error
 function wpmu.ui._raw.mapview.view(tree, node, view) end
 
+--- Internal: the widget primitive under wpmu.ui (cairn builds on it). Mounts an element tree on a surface; returns the tree's id. A package may hold 16 trees.
+--- Permission: none (a package's own trees).
+---@param surface any The surface the tree is shown on, for example {kind: "panel"}.
+---@param root any The root of the tree or window content.
+---@return string|nil
+---@return string|nil error
+function wpmu.ui._raw.mount(surface, root) end
+
 --- Raw 3D primitive: configures the mud3d view.
 --- Permission: not verified.
 ---@param options any Options.
@@ -1307,6 +1357,29 @@ function wpmu.ui._raw.mudart.frame(source, state) end
 ---@return boolean|nil
 ---@return string|nil error
 function wpmu.ui._raw.mudart.info(source) end
+
+--- Internal: the widget primitive under wpmu.ui (cairn builds on it). Applies patches to one of the package's trees.
+--- Permission: none (a package's own trees).
+---@param tree string The id of the tree.
+---@param ops any Patch operations, in order.
+---@return boolean|nil
+---@return string|nil error
+function wpmu.ui._raw.patch(tree, ops) end
+
+--- Internal: the widget primitive under wpmu.ui (cairn builds on it). Sets the package's data root.
+--- Permission: none (a package's own data).
+---@param root string The root of the tree or window content.
+---@param value any The value to store or set.
+---@return boolean|nil
+---@return string|nil error
+function wpmu.ui._raw.setData(root, value) end
+
+--- Internal: the widget primitive under wpmu.ui (cairn builds on it). Unmounts one of the package's trees.
+--- Permission: none (a package's own trees).
+---@param tree string The id of the tree.
+---@return boolean|nil
+---@return string|nil error
+function wpmu.ui._raw.unmount(tree) end
 
 --- Raw window primitive: flags a window for attention.
 --- Permission: not verified.

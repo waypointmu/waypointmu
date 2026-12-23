@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/waypointmu/waypointmu/gmcp"
 	"github.com/waypointmu/waypointmu/perm"
 	"github.com/waypointmu/waypointmu/ui"
 	"github.com/waypointmu/waypointmu/ui/mud3d"
@@ -17,43 +16,7 @@ import (
 	"github.com/waypointmu/waypointmu/world"
 )
 
-// The window manager primitives under the public UI API (docs/design/13-ui-api.md). They are
-// internal (ui._raw.*): cairn builds wpmu.ui's classes on them.
-var uiAPI = []APIEntry{
-	{"gmcp.supportReport", Sync, []string{"pkg", "items"}},
-}
-
 func init() {
-	API = append(API, uiAPI...)
-	fns := map[string]syncFn{
-		"gmcp.supportReport": func(r *Realm, a args) (any, error) {
-			// wpmu.gmcp.supportReport(pkg, items): GNext.Support.Report with the items (gmcp/support.go).
-			// pkg "" is the client as a whole. Gated like gmcp.send: the report is a GMCP send.
-			if err := r.check(perm.GMCP(gmcp.SupportReportPkg)); err != nil {
-				return nil, err
-			}
-			g := r.rt.rs.o.GMCP
-			if g == nil {
-				return nil, errors.New("GMCP is not available")
-			}
-			if len(a) < 2 {
-				return nil, errors.New("supportReport(pkg, items): missing items")
-			}
-			var items []gmcp.SupportItem
-			if err := json.Unmarshal(a[1], &items); err != nil {
-				return nil, fmt.Errorf("supportReport: items: %w", err)
-			}
-			// advisory: a game without GMCP just does not hear it, and the library carries on
-			err := g.SupportReport(r.session(), a.str(0), items)
-			if errors.Is(err, gmcp.ErrNotEnabled) {
-				err = nil
-			}
-			return nil, err
-		},
-	}
-	for k, v := range fns {
-		syncFns[k] = v
-	}
 	// the primitives themselves are ui/wm's (raw.go), shared with Lua
 	for _, name := range wm.RawNames() {
 		syncFns["ui._raw."+name] = func(r *Realm, a args) (any, error) {
