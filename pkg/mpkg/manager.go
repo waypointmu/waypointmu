@@ -194,6 +194,7 @@ type Manager struct {
 	locks map[string]*resolve.Lock
 
 	std        stdState          // std.go
+	reg        registryView      // registry_details.go
 	stdLoaded  map[string]string // world\x00id -> the language it runs in (std_run.go)
 	stdPending map[string]bool   // first-use questions on screen
 	stdFailed  map[string]error

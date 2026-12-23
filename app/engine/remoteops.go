@@ -128,6 +128,7 @@ func (e *Engine) RemotePackageReport(world string) (remotecontrol.PackageReport,
 			running[id] = true
 		}
 		descs := m.WidgetDescriptors()
+		needs := installedNeeds(m)
 		for _, it := range items {
 			row := remotecontrol.PackageRow{ID: it.ID, Title: it.Title, Kind: it.Kind, Version: it.Version, Trust: it.Trust, Origin: it.Origin,
 				Scope: it.Scope, Shipped: it.Shipped, Restorable: it.Restorable, State: it.State, StateText: it.StateText, Where: it.Where,
@@ -170,6 +171,11 @@ func (e *Engine) RemotePackageReport(world string) (remotecontrol.PackageReport,
 				row.Realms = append(row.Realms, remotecontrol.PackageRealm{Realm: "relay",
 					Note: "the relay's own engine runs its scripts for the session when no client controls it; it is not inspectable from here (see control)"})
 			}
+			reqs, deps := needs.of(it.ID)
+			for _, n := range reqs {
+				row.Requires = append(row.Requires, remotecontrol.PackageNeed{ID: n.ID, Range: n.Range, Kind: n.Kind, Optional: n.Optional})
+			}
+			row.Dependents = deps
 			rep.Packages = append(rep.Packages, row)
 		}
 	})
