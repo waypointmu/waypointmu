@@ -144,3 +144,41 @@ func TestLuaPkgSettingsUnavailable(t *testing.T) {
 		t.Errorf("%s", r)
 	}
 }
+
+type openFakeHost struct {
+	*pkgSettingsFakeHost
+	opened []string
+}
+
+func (h *openFakeHost) OpenPackageSettings(id string) error {
+	h.opened = append(h.opened, id)
+	return nil
+}
+
+// TestLuaPkgSettingsOpen: wpmu.pkg.settings.open opens the caller's own package by default, one
+// named when given, and says so for a script that is no package.
+func TestLuaPkgSettingsOpen(t *testing.T) {
+	base := newFakeHost()
+	h := &openFakeHost{pkgSettingsFakeHost: &pkgSettingsFakeHost{fakeHost: base, ps: &fakePkgSettings{vals: map[string]any{}, watches: map[int]func(string, any){}}}}
+	rt := New(h, Options{Clock: base})
+	base.rt = rt
+	t.Cleanup(rt.Close)
+	if err := rt.LoadString("pkg:quickbar", `
+		wpmu.pkg.settings.open()
+		wpmu.pkg.settings.open("quickbar")
+	`); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(h.opened, ",") != "quickbar,quickbar" {
+		t.Errorf("opened %v", h.opened)
+	}
+	if err := rt.LoadString("mine", `
+		local v, err = wpmu.pkg.settings.open()
+		wpmu.var.set("mine", tostring(v) .. " " .. tostring(err))
+	`); err != nil {
+		t.Fatal(err)
+	}
+	if r := rt.Inspect("", `wpmu.var.get("mine")`).Values[0].Text; !strings.Contains(r, "no package") {
+		t.Errorf("non-package: %s", r)
+	}
+}

@@ -530,6 +530,13 @@ function wpmu.pkg.settings.off(handle) end
 ---@return string|nil error
 function wpmu.pkg.settings.on(fn) end
 
+--- Opens the Package Manager on the Settings section of a package (default: the calling package) and returns true; the window shows the settings the manifest declares, per world where they are.
+--- Permission: none for the package's own; ui:client for another package's.
+---@param packageId? string The package whose settings to show; default: the calling package.
+---@return boolean|nil
+---@return string|nil error
+function wpmu.pkg.settings.open(packageId) end
+
 --- Puts one setting (no key: every one) back to its default.
 --- Back to the default; no key: every one.
 --- Permission: none (a package's own).

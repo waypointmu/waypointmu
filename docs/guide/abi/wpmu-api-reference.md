@@ -2,7 +2,7 @@
 
 # wpmu API reference (generated)
 
-API version: 51. 301 entries.
+API version: 52. 302 entries.
 
 Kinds: `sync` returns its result directly, `async` returns a Promise (JavaScript) or yields (other languages), `stub` exists but throws `wpmu.<name> is not implemented yet`.
 
@@ -106,6 +106,7 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.pkg.settings.get` | `key` | none (a package's own) | same name | Returns the value of one setting. |
 | sync | `wpmu.pkg.settings.off` | `handle` | none (a package's own) | same name | Stops a handler made with pkg.settings.on; true when there was one. |
 | sync | `wpmu.pkg.settings.on` | `fn` | none (a package's own) | same name | Calls fn(key, value) after each change, by the player or the package; returns a handle for pkg.settings.off. |
+| sync | `wpmu.pkg.settings.open` | `packageId` | none for the package's own; ui:client for another package's | same name | Opens the Package Manager on the Settings section of a package (default: the calling package) and returns true; the window shows the settings the manifest declares, per world where they are. |
 | sync | `wpmu.pkg.settings.reset` | `key` | none (a package's own) | same name | Puts one setting (no key: every one) back to its default. |
 | sync | `wpmu.pkg.settings.schema` |  | none (a package's own) | same name | Returns the manifest's schema: [{key, type, default, label, help, choices, min, max, secret, perWorld}]. |
 | sync | `wpmu.pkg.settings.set` | `key, value` | none (a package's own) | same name | Sets one setting (checked against the manifest's schema) and returns the value stored; an invalid value is an error. Values are booleans, numbers and strings (a colour is "#rrggbb"). |
@@ -638,6 +639,10 @@ Entries with parameters list what each one is; where the JavaScript and Lua form
 ### `wpmu.pkg.settings.on`
 
 - `fn`: Called as fn(key, value) after each change.
+
+### `wpmu.pkg.settings.open`
+
+- `packageId` (optional): The package whose settings to show; default: the calling package.
 
 ### `wpmu.pkg.settings.reset`
 

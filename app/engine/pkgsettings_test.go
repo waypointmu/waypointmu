@@ -64,3 +64,24 @@ func TestPackageSettings(t *testing.T) {
 		}
 	}
 }
+
+// wpmu.pkg.settings.open reaches the window as a "dialog" event for the Package Manager, naming the
+// package and the Settings section.
+func TestOpenPackageSettingsEvent(t *testing.T) {
+	e, r := newEngine(t)
+	if err := e.OpenPackageSettings(""); err == nil {
+		t.Fatal("an empty id is refused")
+	}
+	if err := e.OpenPackageSettings("quickbar"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, r, "the dialog event", func() bool {
+		for _, d := range r.named("dialog") {
+			m, _ := d.(map[string]any)
+			if m["name"] == "packages" && m["args"] == "quickbar" && m["section"] == "settings" {
+				return true
+			}
+		}
+		return false
+	})
+}

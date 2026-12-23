@@ -181,6 +181,11 @@ func (c jsCtx) Hosts() abi.Hosts {
 	if o.PkgSettings != nil {
 		h.PkgSettings = func() (abi.PkgSettings, error) { return r.pkgSettings() }
 	}
+	if p := r.owner; p.Kind != perm.User && p.ID != "" {
+		id := p.ID
+		h.PkgID = func() string { return id }
+	}
+	h.OpenPkgSettings = o.OpenPackageSettings
 	h.TF = o.TF
 	h.PermRequest = func(capability, why string, answer func(bool)) {
 		if path, ok := strings.CutPrefix(capability, "exec:"); ok {

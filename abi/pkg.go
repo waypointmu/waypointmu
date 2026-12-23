@@ -66,6 +66,35 @@ func init() {
 			PermDoc: "none (a package's own)",
 			Doc:     "Returns the manifest's schema: [{key, type, default, label, help, choices, min, max, secret, perWorld}].",
 			Handler: with(func(_ Ctx, ps PkgSettings, _ Args) (any, error) { return ps.Schema() })},
+		&Entry{Path: "pkg.settings.open", Kind: Sync, Params: []Param{{Name: "packageId", Type: "string", Optional: true, Doc: "The package whose settings to show; default: the calling package."}}, Result: "boolean", Effects: true,
+			PermDoc: "none for the package's own; ui:client for another package's",
+			Doc:     "Opens the Package Manager on the Settings section of a package (default: the calling package) and returns true; the window shows the settings the manifest declares, per world where they are.",
+			Handler: func(c Ctx, a Args) (any, error) {
+				h := c.Hosts()
+				if h.OpenPkgSettings == nil {
+					return nil, errors.New("the Package Manager is not available in this client")
+				}
+				own := ""
+				if h.PkgID != nil {
+					own = h.PkgID()
+				}
+				id := a.Str(0)
+				if id == "" {
+					id = own
+				}
+				if id == "" {
+					return nil, errors.New("pkg.settings.open: a package id expected (this script is no package)")
+				}
+				if id != own {
+					if err := c.Check("ui:client"); err != nil {
+						return nil, err
+					}
+				}
+				if err := h.OpenPkgSettings(id); err != nil {
+					return nil, err
+				}
+				return true, nil
+			}},
 		&Entry{Path: "pkg.settings.on", Kind: Sync, Params: []Param{{Name: "fn", Type: "function"}}, Result: "number", Effects: true, Tier: Shaped, Shapes: []string{"callback", "handle"},
 			PermDoc: "none (a package's own)",
 			Doc:     "Calls fn(key, value) after each change, by the player or the package; returns a handle for pkg.settings.off.",

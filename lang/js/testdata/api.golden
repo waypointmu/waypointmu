@@ -1,4 +1,4 @@
-api 51
+api 52
 sync clipboard.get()
 sync clipboard.set(text)
 stub commands.add()
@@ -91,6 +91,7 @@ sync pkg.settings()
 sync pkg.settings.get(key)
 sync pkg.settings.off(handle)
 sync pkg.settings.on(fn)
+sync pkg.settings.open(packageId)
 sync pkg.settings.reset(key)
 sync pkg.settings.schema()
 sync pkg.settings.set(key, value)

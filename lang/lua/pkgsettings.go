@@ -32,6 +32,24 @@ type PkgSettingsHost interface {
 	PkgSettings(world, owner string) (PkgSettings, bool)
 }
 
+// PkgSettingsOpener is the optional part of the Host that opens the Package Manager on a package's
+// Settings section (wpmu.pkg.settings.open).
+type PkgSettingsOpener interface {
+	OpenPackageSettings(id string) error
+}
+
+func (r *Runtime) pkgSettingsOpener() PkgSettingsOpener {
+	if h, ok := r.host.(PkgSettingsOpener); ok {
+		return h
+	}
+	for _, e := range r.exts {
+		if h, ok := e.(PkgSettingsOpener); ok {
+			return h
+		}
+	}
+	return nil
+}
+
 func (r *Runtime) pkgSettingsHost() PkgSettingsHost {
 	if h, ok := r.host.(PkgSettingsHost); ok {
 		return h

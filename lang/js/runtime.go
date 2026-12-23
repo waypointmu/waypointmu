@@ -173,6 +173,8 @@ type Options struct {
 	// client's package manager (pkg/mpkg Manager.PackageSettings with "pkg:"+p.ID, or p.ID).
 	// Nil: wpmu.pkg.settings throws "not available".
 	PkgSettings func(world string, p perm.Principal) (PkgSettings, bool)
+	// OpenPackageSettings opens the Package Manager on package id's Settings section (wpmu.pkg.settings.open); nil: none.
+	OpenPackageSettings func(id string) error
 }
 
 // Runtimes is the JS binding: one runtime per world, one realm per package (decision C5). It is

@@ -590,7 +590,8 @@ func (e *Engine) jsRuntimes() (*js.Runtimes, error) {
 		// wpmu.ui.menu: the world's set under the commands_* policy, the app's for extensions (menus.go)
 		MenuTarget: e.jsMenuTarget,
 		// wpmu.pkg.settings: a package's own settings over the package manager (pkgsettings.go)
-		PkgSettings: e.jsPkgSettings,
+		PkgSettings:         e.jsPkgSettings,
+		OpenPackageSettings: e.OpenPackageSettings,
 	})
 	if rs != nil {
 		rs.SetContexts(e.ctx.cs) // each world's realms in its context (contexts.go)

@@ -88,3 +88,23 @@ func TestJSPkgSettingsUnavailable(t *testing.T) {
 		t.Errorf("%v %v", r.args, ok)
 	}
 }
+
+// TestJSPkgSettingsOpen: wpmu.pkg.settings.open() asks the client to open the Package Manager on the
+// caller's own package, or on the one named; a script that is no package is told so.
+func TestJSPkgSettingsOpen(t *testing.T) {
+	var opened []string
+	g := newRig(t, func(o *Options) {
+		o.OpenPackageSettings = func(id string) error { opened = append(opened, id); return nil }
+	})
+	g.mustLoad("achaea", "mapper", `export function start() {
+  const a = wpmu.pkg.settings.open();
+  const b = wpmu.pkg.settings.open("mapper");
+  wpmu.events.raise("r", a, b);
+}`)
+	if r, ok := g.bus.find("r"); !ok || r.args[0] != true || r.args[1] != true {
+		t.Fatalf("r %v %v; logs %v", r.args, ok, g.logs)
+	}
+	if strings.Join(opened, ",") != "mapper,mapper" {
+		t.Errorf("opened %v", opened)
+	}
+}

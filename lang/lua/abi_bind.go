@@ -136,6 +136,10 @@ func (c luaCtx) Hosts() abi.Hosts {
 			return ps, nil
 		}
 	}
+	h.PkgID = func() string { return strings.TrimPrefix(c.r.pkgOwner(c.so), "pkg:") }
+	if o := c.r.pkgSettingsOpener(); o != nil {
+		h.OpenPkgSettings = o.OpenPackageSettings
+	}
 	c.scriptHosts(&h)
 	h.Prompt = c.r.opts.Prompt
 	h.OwnFS = func() (vfs.FS, error) {
