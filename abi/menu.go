@@ -27,7 +27,7 @@ func menuTarget(c Ctx) (wm.MenuTarget, error) {
 
 func init() {
 	Register(
-		&Entry{Path: "ui.menu.add", Kind: Sync, Params: []Param{{Name: "spec", Type: "object"}}, Result: "object", Effects: true, Tier: Shaped, Shapes: []string{"options", "callback"},
+		&Entry{Path: "ui.menu.add", Kind: Sync, Family: FamSubscription, Params: []Param{{Name: "spec", Type: "object"}}, Result: "object", Effects: true, Tier: Shaped, Shapes: []string{"options", "callback"},
 			PermDoc: "ui:menu for world menus, ui:client for app menus",
 			Doc:     "Adds a menu item: spec {path: \"Map/Show map\", onClick (Lua: fn), shortcut, top, tooltip, icon, checked, separator}. A world package's items go under Tools > <world> > <package> (with top, the world's own top-level menu) and show while the world is in front; a client-level extension's are app menus. A separator's path is the menu it goes in. A shortcut that clashes with the app's, an app-wide command's, another command's or a key binding is dropped: add still returns the id, and the notice says why. Answers {id, notice}.",
 			Handler: func(c Ctx, a Args) (any, error) {

@@ -61,6 +61,22 @@ A step is a `call` (arguments are JSON; `{"$fn": "name"}` is a script function t
 5. Stateful objects: model them as a handle (an id plus a method table the handler owns) and bind the methods through an adapter. Streams and events: `subscribe(callback) -> unsubscribe`. Builders: a declarative spec (data) in the table, sugar per engine.
 6. Cannot be done in an engine at all (needs a client-level script and the engine has none, or needs a promise Lua cannot give): set `ClientOnly: true` (bound only where client-level scripts exist; the guard does not ask for a Lua twin) or list the path in `parityAllow` with the reason. Never leave a silent gap.
 
+## 2a. Families (what the engines adapt once)
+
+A call that needs more than plain values in and out belongs to a family. Each family is adapted once per engine (JS: `lang/js/api_zz_abi.go`; Lua: `lang/lua/abi_bind.go`, `abi_target.go`, `abi_slots.go`), chosen by `Entry.Family` (derived by `abi.FamilyOf` when unset). Adding an entry to a family is a table edit.
+
+| Family | Covers | How an entry declares it | JS produces | Lua produces |
+|---|---|---|---|---|
+| plain | values in, values out | nothing | a function | a function (`nil, message` on error) |
+| async | calls that wait (http, fs, store, sleep, capture, prompt, perm.request, media) | `Kind: Async` with `AsyncHandler`; `WaitFor` for a sleep | a promise | a trailing callback, or the script is suspended; a refusal before anything waited is the call's own error |
+| subscription | on/off, watch, claim, menu items, timers | a `callback` + `handle` in `Shapes`, `c.Hold(cancel)`, `c.Release(h)`, `c.OnClose` | a handle number; removed with the realm | a handle number; removed on unload |
+| handle | a factory returning an object with methods (`gfx.sketch.surface`) | entries `<factory>.<method>` (`surface.*`) | an object with methods | a userdata with `s:rect()` methods |
+| chain | fluent targets (`wpmu.ui.target(addr).put/remove/list/need/request`, slots, windows) | leaf entries taking the address first (`ui._raw.target.*`) | prelude builds the frozen object | `abi_target.go` builds the table (dot or colon) |
+| builder | declarative specs with per-language sugar (`ui.el`, layouts, slot specs, `ui._raw` primitives) | `Tier: Adapter` rows listing the shared Go operation (`wm.APIOps`, `wm.RawNames`) | the engine's loop binds each op | the engine's loop binds each op |
+| registry | client-level registries read by the host (menu sections, world fields, screens) | `ClientOnly` with `Ctx.State` | bound for client-level extensions | not bound (one state per world) |
+
+`TestShapedEntriesAreInAFamily` fails for a Shaped or Adapter entry no family covers. What is left as a Native row is only what no family covers, with its contract test and reason.
+
 ## 3. TinyFugue
 
 There is no automatic TinyFugue binding. TF scripts reach the engine through `/js` and `/lua`; natural TF commands (`/widget`, `/echo -W`, ...) are written by hand per call, later.

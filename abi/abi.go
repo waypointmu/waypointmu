@@ -263,6 +263,8 @@ type Entry struct {
 	LuaPath string
 	// LuaAliases are more Lua names for the same call: the old forms Lua scripts used before the table (deprecated, kept so they still run).
 	LuaAliases []string
+	// Family names how the entry's engine-side shape is produced once per engine (docs/guide/abi/adding-a-call.md): "" derives it (FamilyOf).
+	Family Family
 	// Tier is the binding tier; the zero value is Auto.
 	Tier Tier
 	// Shapes names the conventions of a Shaped entry: "options", "callback", "promise", "handle", "variadic".

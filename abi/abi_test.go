@@ -145,3 +145,13 @@ func TestNativeEntriesHaveContractsAndForms(t *testing.T) {
 	}
 	t.Logf("contracts without an automated test yet: %d of %d", len(pending), len(Contracts))
 }
+
+// Every entry that needs an engine-side shape (a Shaped or Adapter entry, a handle, a callback) is in a family.
+func TestShapedEntriesAreInAFamily(t *testing.T) {
+	for _, e := range Table() {
+		if (e.TierOf() == Shaped || e.TierOf() == Adapter) && FamilyOf(e) == FamPlain {
+			t.Errorf("%s: a %s entry with no family (set Entry.Family)", e.Path, e.TierOf())
+		}
+	}
+	t.Logf("families: %v", FamilyCounts())
+}
