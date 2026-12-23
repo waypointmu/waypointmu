@@ -44,6 +44,7 @@ clean ./emoji
 clean ./speech
 clean ./speech/native
 
+clean ./store/api
 stub ./store     SQLite (modernc.org/sqlite) is C translated to Go over modernc.org/libc, which has no js/wasm port; the browser store is SQLite's own wasm build on OPFS, or IndexedDB
 stub ./lang/js   QuickJS (modernc.org/quickjs) has the same libc dependency, and lang/js imports store; the browser engine is the page's own JS engine in a sandboxed Worker
 

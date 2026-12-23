@@ -18,7 +18,7 @@ import (
 	wline "github.com/waypointmu/waypointmu/line"
 	"github.com/waypointmu/waypointmu/pkg/itemtree"
 	"github.com/waypointmu/waypointmu/session"
-	"github.com/waypointmu/waypointmu/store"
+	"github.com/waypointmu/waypointmu/store/api"
 	"github.com/waypointmu/waypointmu/vfs"
 
 	"encoding/json"
@@ -88,8 +88,8 @@ func (c luaCtx) Hosts() abi.Hosts {
 	h.Surfaces = c.r.gfxStore()
 	if st := c.r.opts.Storage; st != nil {
 		open := func() (abi.Storage, error) { return st(c.r.cur.world, c.so.name) }
-		h.KV = func() (store.KV, error) { s, err := open(); return s.KV, err }
-		h.DB = func() (store.DB, error) { s, err := open(); return s.DB, err }
+		h.KV = func() (api.KV, error) { s, err := open(); return s.KV, err }
+		h.DB = func() (api.DB, error) { s, err := open(); return s.DB, err }
 		h.Files = func(path string, write bool) (vfs.FS, string, error) {
 			s, err := open()
 			if err == nil && s.FS == nil {

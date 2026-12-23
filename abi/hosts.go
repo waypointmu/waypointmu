@@ -16,7 +16,7 @@ import (
 	"github.com/waypointmu/waypointmu/head"
 	"github.com/waypointmu/waypointmu/keys"
 	"github.com/waypointmu/waypointmu/pkg/itemtree"
-	"github.com/waypointmu/waypointmu/store"
+	"github.com/waypointmu/waypointmu/store/api"
 	"github.com/waypointmu/waypointmu/trigger"
 	"github.com/waypointmu/waypointmu/ui"
 	"github.com/waypointmu/waypointmu/ui/wm"
@@ -28,8 +28,8 @@ import (
 type Hosts struct {
 	Widgets WidgetsHost
 	// KV, DB and Files are the caller's own storage (a key/value store, an SQL database, its folder or a shared one); nil: not available.
-	KV    func() (store.KV, error)
-	DB    func() (store.DB, error)
+	KV    func() (api.KV, error)
+	DB    func() (api.DB, error)
 	Files func(path string, write bool) (vfs.FS, string, error)
 	// Slots is the registry of on-screen entries every script puts items in (the front end reads it); ScreenItems says whether the player allows a package's on-screen items. nil: not available / allowed.
 	Slots       *slotspec.Registry
@@ -156,6 +156,6 @@ type WidgetsHost interface {
 // Any field may be nil (that part is unavailable).
 type Storage struct {
 	FS vfs.FS
-	KV store.KV
-	DB store.DB
+	KV api.KV
+	DB api.DB
 }

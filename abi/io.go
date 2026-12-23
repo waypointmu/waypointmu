@@ -8,7 +8,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/waypointmu/waypointmu/store"
+	"github.com/waypointmu/waypointmu/store/api"
 	"github.com/waypointmu/waypointmu/vfs"
 )
 
@@ -21,7 +21,7 @@ import (
 // lsPrefix keeps localStorage's keys (JS) apart from wpmu.store's in the package's key/value store.
 const lsPrefix = "\x00ls:"
 
-func kvOf(c Ctx) (store.KV, error) {
+func kvOf(c Ctx) (api.KV, error) {
 	f := c.Hosts().KV
 	if f == nil {
 		return nil, errors.New("storage is not available")
@@ -33,7 +33,7 @@ func kvOf(c Ctx) (store.KV, error) {
 	return kv, err
 }
 
-func dbOf(c Ctx) (store.DB, error) {
+func dbOf(c Ctx) (api.DB, error) {
 	f := c.Hosts().DB
 	if f == nil {
 		return nil, errors.New("storage is not available")
@@ -143,7 +143,7 @@ func sqlArgs(a Args) []any {
 	return out
 }
 
-func resultCounts(res store.Result) (n, id int64) {
+func resultCounts(res api.Result) (n, id int64) {
 	defer func() {
 		if recover() != nil {
 			n, id = 0, 0
@@ -202,7 +202,7 @@ func init() {
 				}
 				query, args := a.Str(0), sqlArgs(a)
 				c.Run(func() (any, error) {
-					cols, rows, err := store.QueryAll(db, query, args...)
+					cols, rows, err := api.QueryAll(db, query, args...)
 					if err != nil {
 						return nil, err
 					}

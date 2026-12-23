@@ -4,34 +4,20 @@ package store
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"path/filepath"
 
 	"github.com/waypointmu/waypointmu/core"
+	"github.com/waypointmu/waypointmu/store/api"
 )
 
-// Result and Rows are database/sql's.
+// Result, Rows, DB and KV are defined in store/api (backend-free); aliased here.
 type (
-	Result = sql.Result
-	Rows   = sql.Rows
+	Result = api.Result
+	Rows   = api.Rows
+	DB     = api.DB
+	KV     = api.KV
 )
-
-// DB is one database file per owner, in its folder.
-type DB interface {
-	Exec(query string, args ...any) (Result, error)
-	Query(query string, args ...any) (*Rows, error)
-	Close() error
-}
-
-// KV is a small key/value table in the owner's store.
-type KV interface {
-	Get(key string) ([]byte, bool, error)
-	Set(key string, v []byte) error
-	Delete(key string) error
-	Keys(prefix string) ([]string, error) // sorted
-	Close() error
-}
 
 // ErrNoDB is returned by Open in a wpmu_nodb build.
 var ErrNoDB = errors.New("store: built without a database (wpmu_nodb)")
@@ -80,29 +66,9 @@ func (a Async) Exec(db DB, query string, args []any, done func(Result, error)) {
 	Run(a, func() (Result, error) { return db.Exec(query, args...) }, done)
 }
 
-// QueryAll reads every row of query: the column names, and each row's values (int64, float64,
-// string, []byte or nil).
-func QueryAll(db DB, query string, args ...any) (cols []string, rows [][]any, err error) {
-	rs, err := db.Query(query, args...)
-	if err != nil {
-		return nil, nil, err
-	}
-	defer rs.Close()
-	if cols, err = rs.Columns(); err != nil {
-		return nil, nil, err
-	}
-	for rs.Next() {
-		vals := make([]any, len(cols))
-		ptrs := make([]any, len(vals))
-		for i := range vals {
-			ptrs[i] = &vals[i]
-		}
-		if err := rs.Scan(ptrs...); err != nil {
-			return nil, nil, err
-		}
-		rows = append(rows, vals)
-	}
-	return cols, rows, rs.Err()
+// QueryAll reads every row of query (see api.QueryAll).
+func QueryAll(db DB, query string, args ...any) ([]string, [][]any, error) {
+	return api.QueryAll(db, query, args...)
 }
 
 // Query runs QueryAll on a store worker; done runs on the loop.
