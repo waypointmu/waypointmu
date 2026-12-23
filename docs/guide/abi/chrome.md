@@ -1,21 +1,37 @@
 # Window chrome: the launcher, the command registry and chrome info
 
-The window's top (title bar, toolbar, session row) and the brand launcher that opens from the WaypointMU button are shared by every platform. Packages shape them with three small pieces. All of them are for client-level extensions and need only `ui:client` (the permission the old brand-menu sections already used, so no new prompt), except `chrome.info`, which is read-only and needs nothing.
+The window's top (title bar, toolbar, session row) and the brand launcher that opens from the WaypointMU button are shared by every platform. Packages shape them with three small pieces. All of them are for client-level extensions. `chrome.info` is read-only and needs nothing.
+
+## Tiers
+
+How much a package may change is set by its permission and its signer, never by a claim in its own manifest:
+
+| tier | who | may |
+|---|---|---|
+| 1 | any package with `ui:client` | add its own launcher blocks, menu entries, toolbar buttons and palette commands; update and remove only its own; order items inside its own block. Its launcher block sorts after the built-in blocks (an `order` below 100 is raised to 100). |
+| 2 | `ui:chrome.arrange` (declared in the manifest, asked like other sensitive permissions: "rearrange the window's menus and toolbar: put its items between the built-in ones and hide built-in buttons") | an `order` below 100 (between built-in blocks: RECENT is 10, the update strip 15), `hide` built-in command and block ids |
+| 3 | first-party: signed for `waypointmu/*` by the registry root (`perm.Principal.Official`, set by the package manager from the registry's signer, shipped list or a linked developer folder) | everything in tier 2 without a prompt, and `replaces: "<built-in id>"` on a command item to take a built-in's place |
+
+A third-party package can never reach tier 3. Every item carries the package that made it (`package`), shown as the item's tooltip; the launcher's item menu has Hide this item and Manage package, and the Package Manager lists where a package runs.
+
+## Presentation
+
+A package's launcher items arrive as a block set off by a divider with no heading. `group` keeps sections together in one block; a heading shows only when the package sets `heading`. Items look like built-in rows.
 
 ## The launcher: sections and manifest items
 
-The launcher's "From packages" part is a list of sections, ordered by `order` (lower first, default 100) and grouped under the heading `group`.
+What packages add to the launcher is a list of sections with no heading of their own: items look like built-in rows (the package name is only a tooltip), `group` is the only heading (shown when set), and sections sort with the built-in blocks by `order` (RECENT is 10, the update strip 15; lower first, default 100).
 
 ```js
 wpmu.ui.menu.section.set({
-  id: "recent", title: "Recent layouts", order: 20, group: "Layouts", icon: "layout",
+  id: "recent", title: "Recent layouts", order: 20, group: "Layouts", heading: "Layouts", icon: "layout",
   items: [{ id: "night", label: "Night", checked: true, icon: "star", run: (world) => load("night") }],
   footer: [{ id: "manage", label: "Layout manager...", run: () => openManager() }],
 });
 wpmu.ui.menu.section.remove("recent");   // also removed when the package stops or is switched off
 ```
 
-A section is replaced as a whole whenever it is set again; `package` (the source) is filled in by the engine. Icons are lowercase tokens the host maps to a glyph (`layout`, `star`, `folder`, `gear`...); an unknown token draws none.
+A section is replaced as a whole whenever it is set again; `package` (the source) is filled in by the engine. `heading` (optional) is the only label the block gets. Icons are lowercase tokens the host maps to a glyph (`layout`, `star`, `folder`, `gear`...); an unknown token draws none.
 
 A package with no script, or one that only needs fixed entries, declares them in its manifest (`mudpackage.json` or `extension.json`) with no permission:
 
@@ -34,7 +50,7 @@ One registry feeds the toolbar, the menus and the Quick palette. A package adds 
 ```js
 wpmu.ui.commands.set({
   id: "tools",
-  hide: ["layouts"],                       // built-in ids the host leaves out while this set exists
+  hide: ["layouts"],                       // built-in ids the host leaves out while this set exists (tier 2)
   items: [{ id: "mapper", label: "Map", icon: "map", order: 30,
             where: ["toolbar", "menu", "palette"],      // default: all three
             menu: "Tools/Mapper", hint: "Ctrl+M", run: (world) => openMap(world) }],

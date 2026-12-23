@@ -49,6 +49,8 @@ type ChromeCommand struct {
 	Order int      `json:"order"`
 	Where []string `json:"where"`
 	Menu  string   `json:"menu,omitempty"`
+	// Replaces is the id of a built-in command this one takes the place of (first-party packages only).
+	Replaces string `json:"replaces,omitempty"`
 }
 
 // ChromeCommandSet is the commands (and hidden built-ins) of one package set.
@@ -158,15 +160,20 @@ func init() {
 				return nil, fmt.Errorf("commands.set: hide id %q", h)
 			}
 		}
+		// tiers: own items need ui:client (checked above); hiding built-ins needs ui:chrome.arrange; replacing
+		// one is for first-party packages (signed waypointmu/*) only, whatever the package claims
+		if len(in.Hide) > 0 && !r.mayArrange() {
+			return nil, fmt.Errorf("%w: hiding built-in commands needs ui:chrome.arrange", errPermission)
+		}
 		cs := &commandSet{cbs: map[string]int{}}
 		seen := map[string]bool{}
 		items := make([]ChromeCommand, 0, len(in.Items))
 		for _, b := range in.Items {
 			var it struct {
-				ID, Label, Icon, Hint, Menu string
-				Order                       *int
-				Where                       []string
-				Run                         json.RawMessage
+				ID, Label, Icon, Hint, Menu, Replaces string
+				Order                                 *int
+				Where                                 []string
+				Run                                   json.RawMessage
 			}
 			var cb struct {
 				CB int `json:"$cb"`
@@ -180,6 +187,18 @@ func init() {
 			if strings.TrimSpace(it.Label) == "" || len(it.Label) > 60 || len(it.Hint) > 80 || len(it.Menu) > 80 ||
 				strings.ContainsFunc(it.Label+it.Hint+it.Menu, unicode.IsControl) || (it.Icon != "" && !iconRe.MatchString(it.Icon)) {
 				return nil, errors.New("commands.set: label 1 to 60 printable characters, hint and menu up to 80, icon a lowercase token")
+			}
+			if it.Replaces != "" {
+				if !sectionIDRe.MatchString(it.Replaces) {
+					return nil, fmt.Errorf("commands.set: replaces id %q", it.Replaces)
+				}
+				if !r.owner.Official {
+					return nil, fmt.Errorf("%w: replacing a built-in command is for first-party packages", errPermission)
+				}
+			}
+			if it.Order != nil && *it.Order < arrangeOrder && !r.mayArrange() {
+				o := arrangeOrder
+				it.Order = &o
 			}
 			where := it.Where
 			if len(where) == 0 {
@@ -196,7 +215,7 @@ func init() {
 			}
 			seen[it.ID] = true
 			cs.cbs[it.ID] = cb.CB
-			items = append(items, ChromeCommand{ID: it.ID, Label: it.Label, Icon: it.Icon, Hint: it.Hint, Order: order, Where: where, Menu: it.Menu})
+			items = append(items, ChromeCommand{ID: it.ID, Label: it.Label, Icon: it.Icon, Hint: it.Hint, Order: order, Where: where, Menu: it.Menu, Replaces: it.Replaces})
 		}
 		hide := in.Hide
 		if hide == nil {

@@ -106,7 +106,7 @@ func Call(pkg, name string) Capability { return Capability("call:" + pkg + "/" +
 
 // clientReach are the Client capabilities by name.
 var clientReach = map[Capability]bool{
-	WorldsAll: true, WorldsSession: true, UIWorlds: true, SessionReconnect: true, DialogFiles: true, WorldsRead: true, WorldsConnect: true, UIClient: true, UIWindow: true,
+	WorldsAll: true, WorldsSession: true, UIWorlds: true, SessionReconnect: true, DialogFiles: true, WorldsRead: true, WorldsConnect: true, UIClient: true, UIChromeArrange: true, UIWindow: true,
 	KeysGlobal: true, SettingsClient: true, PackagesManage: true, UIAll: true, TFEval: true, StateRead: true,
 }
 
@@ -143,7 +143,7 @@ func ReachOf(c Capability) Reach { return c.Reach() }
 var Known = []Capability{
 	UIWorld, SessionSend, SessionCapture, SessionLines, PlayerInput, GMCPSupports, Store, Media, FetchGamePacks, UICommands, UIMenu,
 	UIFocus, UIWorkspace, UIScreen, PackagesInstall, UIArrangement, UIBar, UISlot, UIOverlay, UIOverlayCover, UIOverlayOther,
-	WorldsRead, WorldsAll, WorldsSession, UIWorlds, SessionReconnect, DialogFiles, WorldsConnect, UIClient, UIWindow, KeysGlobal, SettingsClient, PackagesManage, UIAll, TFEval, StateRead,
+	WorldsRead, WorldsAll, WorldsSession, UIWorlds, SessionReconnect, DialogFiles, WorldsConnect, UIClient, UIChromeArrange, UIWindow, KeysGlobal, SettingsClient, PackagesManage, UIAll, TFEval, StateRead,
 	ClipboardWrite, ClipboardRead, Notify, SpeechListen, SpeechSpeak, EventsGlobal, LuaReflect, Process,
 }
 
@@ -180,6 +180,7 @@ var wording = map[Capability]string{
 	WorldsSession:    "send commands to any of your worlds and read the game's replies, naming the world",
 	WorldsConnect:    "connect, disconnect and add worlds",
 	UIClient:         "add menus and toolbar buttons to the whole window",
+	UIChromeArrange:  "rearrange the window's menus and toolbar: put its items between the built-in ones and hide built-in buttons",
 	UIWindow:         "open its own windows outside the client",
 	KeysGlobal:       "add key bindings that work in every world",
 	SettingsClient:   "read and change client settings",

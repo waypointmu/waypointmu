@@ -34,6 +34,17 @@ const (
 	MaxMenuSections  = 4 // per package
 )
 
+// arrangeOrder is the first order a package may use without ui:chrome.arrange: the built-in blocks
+// (RECENT 10, the update strip 15) sort below it.
+const arrangeOrder = 100
+
+// mayArrange reports whether the package may place items among the built-in ones: a first-party
+// package (signed for waypointmu/* by the registry root, Principal.Official; the package never says so
+// itself) always, others when ui:chrome.arrange is granted. It is only asked when a call needs it.
+func (r *Realm) mayArrange() bool {
+	return r.owner.Official || r.check(perm.UIChromeArrange) == nil
+}
+
 var iconRe = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
 
 var sectionIDRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
@@ -56,13 +67,15 @@ type MenuSection struct {
 	Package string `json:"package"`
 	ID      string `json:"id"`
 	Title   string `json:"title"`
-	// Order sorts sections (lower first, default 100); Group names a heading several packages
-	// share ("Layouts"): sections of one group are drawn under one heading.
-	Order  int               `json:"order"`
-	Group  string            `json:"group,omitempty"`
-	Icon   string            `json:"icon,omitempty"`
-	Items  []MenuSectionItem `json:"items"`
-	Footer []MenuSectionItem `json:"footer"`
+	// Order sorts sections (lower first, default 100; below 100 needs ui:chrome.arrange). Group keeps
+	// sections together in one block; a block is set off by a divider and has no heading unless the
+	// package sets Heading.
+	Order   int               `json:"order"`
+	Group   string            `json:"group,omitempty"`
+	Heading string            `json:"heading,omitempty"`
+	Icon    string            `json:"icon,omitempty"`
+	Items   []MenuSectionItem `json:"items"`
+	Footer  []MenuSectionItem `json:"footer"`
 }
 
 type menuSection struct {
@@ -187,6 +200,7 @@ func init() {
 			ID, Title string
 			Order     *int              `json:"order"`
 			Group     string            `json:"group"`
+			Heading   string            `json:"heading"`
 			Icon      string            `json:"icon"`
 			Items     []json.RawMessage `json:"items"`
 			Footer    []json.RawMessage `json:"footer"`
@@ -197,7 +211,7 @@ func init() {
 		if strings.TrimSpace(in.Title) == "" || len(in.Title) > 60 || strings.ContainsFunc(in.Title, unicode.IsControl) {
 			return nil, errors.New("section.set: a title of 1 to 60 printable characters")
 		}
-		if len(in.Group) > 40 || strings.ContainsFunc(in.Group, unicode.IsControl) || (in.Icon != "" && !iconRe.MatchString(in.Icon)) {
+		if len(in.Group) > 40 || len(in.Heading) > 40 || strings.ContainsFunc(in.Heading, unicode.IsControl) || strings.ContainsFunc(in.Group, unicode.IsControl) || (in.Icon != "" && !iconRe.MatchString(in.Icon)) {
 			return nil, errors.New("section.set: group up to 40 printable characters, icon a short lowercase token")
 		}
 		order := 100
@@ -206,6 +220,11 @@ func init() {
 		}
 		if order < -1000 || order > 1000 {
 			return nil, errors.New("section.set: order between -1000 and 1000")
+		}
+		// below 100 is among the built-in blocks: that is ui:chrome.arrange (waypointmu/* needs no prompt);
+		// without it the block sorts after them
+		if order < arrangeOrder && !r.mayArrange() {
+			order = arrangeOrder
 		}
 		if _, replace := r.sections[in.ID]; !replace && len(r.sections) >= MaxMenuSections {
 			return nil, fmt.Errorf("section.set: a package may own %d sections", MaxMenuSections)
@@ -220,7 +239,7 @@ func init() {
 		if err != nil {
 			return nil, fmt.Errorf("section.set: footer: %w", err)
 		}
-		s.view = MenuSection{Package: r.id, ID: in.ID, Title: in.Title, Order: order, Group: in.Group, Icon: in.Icon, Items: items, Footer: footer}
+		s.view = MenuSection{Package: r.id, ID: in.ID, Title: in.Title, Order: order, Group: in.Group, Heading: in.Heading, Icon: in.Icon, Items: items, Footer: footer}
 		if r.sections == nil {
 			r.sections = map[string]*menuSection{}
 		}

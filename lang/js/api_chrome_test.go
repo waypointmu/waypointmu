@@ -68,3 +68,51 @@ export function start() {
 		t.Fatal("commands outlived their package")
 	}
 }
+
+// The allow/deny matrix of the chrome tiers: own items need ui:client; hiding built-ins and ordering among
+// them need ui:chrome.arrange; replacing a built-in is for first-party (Official) packages only.
+func TestChromeTiers(t *testing.T) {
+	c := newClientRig(t)
+	body := `export function start() {}`
+	third := c.extension(false, "thirdparty/ext", body, perm.UIClient)
+	arranger := c.extension(false, "thirdparty/arranger", body, perm.UIClient, perm.UIChromeArrange)
+	first := c.extension(true, "waypointmu/first", body, perm.UIClient)
+	hide := `wpmu.ui.commands.set({id: "h", hide: ["help"], items: []})`
+	replace := `wpmu.ui.commands.set({id: "r", items: [{id: "s", label: "Settings", replaces: "settings", run() {}}]})`
+	own := `wpmu.ui.commands.set({id: "o", items: [{id: "m", label: "Mine", run() {}}]})`
+	for _, tc := range []struct {
+		name string
+		r    *Realm
+		js   string
+		ok   bool
+	}{
+		{"third party adds its own", third, own, true},
+		{"third party cannot hide built-ins", third, hide, false},
+		{"third party cannot replace built-ins", third, replace, false},
+		{"arranger can hide", arranger, hide, true},
+		{"arranger cannot replace", arranger, replace, false},
+		{"first party can hide", first, hide, true},
+		{"first party can replace", first, replace, true},
+	} {
+		got := c.run(tc.r, tc.js)
+		if tc.ok == strings.HasPrefix(got, "error") {
+			t.Errorf("%s: %s", tc.name, got)
+		}
+	}
+	// a block's place among the built-in blocks: clamped to 100 without the permission, kept with it
+	set := func(r *Realm, id string) {
+		c.run(r, `wpmu.ui.menu.section.set({id: "`+id+`", title: "T", order: 5, heading: "Hd", items: [{id: "a", label: "A", run() {}}]})`)
+	}
+	set(third, "t")
+	set(arranger, "a")
+	set(first, "f")
+	got := map[string]int{}
+	var heading string
+	for _, s := range c.rs.MenuSections() {
+		got[s.Package] = s.Order
+		heading = s.Heading
+	}
+	if got["thirdparty/ext"] != 100 || got["thirdparty/arranger"] != 5 || got["waypointmu/first"] != 5 || heading != "Hd" {
+		t.Fatalf("orders %v heading %q", got, heading)
+	}
+}
