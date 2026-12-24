@@ -173,7 +173,21 @@ func files(label, name, dir string, rename func(string) string) {
 	}
 }
 
+// managedIDs are the only packages the web client manages (pinned to the build, locked, cannot be switched off): the
+// two system libraries of the bundle and the engine's cairn. Everything else the build carries (help, layout-core,
+// Art Kit, the widgets, the Object Editor) is baked: shipped as a default, kept current at build time by this check,
+// and the user's like any package (they may update it). cmd/wpmu-web/managed.go keeps the same list.
+var managedIDs = map[string]bool{"tf-lib": true, "cairn-tf": true, "cairn-js": true, "cairn-lua": true}
+
+func class(name string) string {
+	if managedIDs[name] {
+		return "managed"
+	}
+	return "baked"
+}
+
 func version(label, name, have string) {
+	label = label + " [" + class(name) + "]"
 	if latest[name] == "" {
 		bad("%s: %s is not in the repository", label, name)
 	} else if have != latest[name] {
