@@ -132,3 +132,44 @@ func TestInstallDefaultOnNoOpenWorld(t *testing.T) {
 		t.Fatalf("W1 should follow the default: %+v", a)
 	}
 }
+
+// "Only certain worlds": after the install started it in every open world, switching it off in a world stops it
+// there and the manager reports it off.
+func TestInstallDefaultOnThenSwitchedOffStops(t *testing.T) {
+	m, _, _, repo := stdSetup(t)
+	const id = "waypointmu/quickbar"
+	m.o.Std.Shipped = []string{id}
+	m.o.Worlds = func() []string { return []string{"W1", "W2"} }
+	repo.Add(worldPkg(id, "1.0.0", allWorldsAttrs))
+	m.Install(Request{World: "", Arg: id}, func(string, error) {})
+	if _, err := m.Disable("W2", id); err != nil {
+		t.Fatal(err)
+	}
+	if m.PackageRunning("W2", id) || m.PackageActivation("W2", id).Active {
+		t.Fatalf("W2 still on: running %v %+v", m.PackageRunning("W2", id), m.PackageActivation("W2", id))
+	}
+	if !m.PackageRunning("W1", id) || !m.PackageActivation("W1", id).Active {
+		t.Fatal("W1 should stay on")
+	}
+}
+
+// A package on by default, installed while no world was open, starts in a world opened later (its attach).
+func TestInstallDefaultOnStartsInWorldOpenedLater(t *testing.T) {
+	m, ft, _, repo := stdSetup(t)
+	const id = "waypointmu/quickbar"
+	m.o.Std.Shipped = []string{id}
+	m.o.Worlds = func() []string { return nil }
+	repo.Add(worldPkg(id, "1.0.0", allWorldsAttrs))
+	m.Install(Request{World: "", Arg: id}, func(string, error) {})
+	m.Attach("W1", ft)
+	if !m.PackageRunning("W1", id) {
+		t.Fatal("not started in the world opened later")
+	}
+	if _, err := m.Disable("W2", id); err != nil {
+		t.Fatal(err)
+	}
+	m.Attach("W2", ft)
+	if m.PackageRunning("W2", id) {
+		t.Fatal("started in a world that chose off")
+	}
+}

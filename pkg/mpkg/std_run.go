@@ -549,6 +549,17 @@ func (m *Manager) stdAttach(world string, t Target) {
 		m.logf(world, "%% packages: %v", err)
 		return
 	}
+	// a package on by default through its manifest is on here without a stored choice, so the store's autostart list
+	// does not name it: the records as read (declaredDefault) do
+	raw := map[string]bool{}
+	for _, r := range m.stdRecordsRaw() {
+		raw[r.ID] = r.Default
+	}
+	for _, r := range m.stdRecords() {
+		if r.Default && !raw[r.ID] && r.Kind == "world" && !r.ClientWide && !r.Disabled && r.ActiveIn(world) && !slices.ContainsFunc(list, func(a gmcpkg.Installed) bool { return a.ID == r.ID }) {
+			list = append(list, r)
+		}
+	}
 	var due []string
 	for _, a := range list {
 		r, ok := m.stdGet(world, a.ID)
