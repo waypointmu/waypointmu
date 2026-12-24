@@ -85,3 +85,50 @@ func TestInstallStepsFailedCarriesError(t *testing.T) {
 		t.Fatalf("unknown: %v %+v", err, steps)
 	}
 }
+
+// A package on by default, installed with no world while worlds are open, starts in each open world at once (and
+// not in a world that chose off); a world opened later gets it from its own connect.
+func TestInstallDefaultOnStartsInOpenWorlds(t *testing.T) {
+	m, _, _, repo := stdSetup(t)
+	const id = "waypointmu/quickbar"
+	m.o.Std.Shipped = []string{id}
+	m.o.Worlds = func() []string { return []string{"W1", "W2"} }
+	repo.Add(worldPkg(id, "1.0.0", allWorldsAttrs))
+	var msg string
+	m.Install(Request{World: "", Arg: id}, func(s string, err error) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		msg = s
+	})
+	for _, w := range []string{"W1", "W2"} {
+		if !m.PackageRunning(w, id) {
+			t.Fatalf("not running in %s (%s)", w, msg)
+		}
+	}
+	if !strings.Contains(msg, "active in W1, W2") {
+		t.Fatalf("message %q", msg)
+	}
+}
+
+// With no world open, the install says it is in the library and starts nothing.
+func TestInstallDefaultOnNoOpenWorld(t *testing.T) {
+	m, _, _, repo := stdSetup(t)
+	const id = "waypointmu/quickbar"
+	m.o.Std.Shipped = []string{id}
+	m.o.Worlds = func() []string { return nil }
+	repo.Add(worldPkg(id, "1.0.0", allWorldsAttrs))
+	var msg string
+	m.Install(Request{World: "", Arg: id}, func(s string, err error) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		msg = s
+	})
+	if m.PackageRunning("W1", id) || !strings.Contains(msg, "in your library") {
+		t.Fatalf("message %q", msg)
+	}
+	if a := m.PackageActivation("W1", id); !a.Active {
+		t.Fatalf("W1 should follow the default: %+v", a)
+	}
+}

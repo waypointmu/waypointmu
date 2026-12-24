@@ -483,7 +483,28 @@ func (m *Manager) stdCommit(q Request, plan stdPlan, main gmcpkg.Change, from st
 		}
 		msg += " It is active in " + q.World + "."
 	default:
-		msg += " It is in your library."
+		// installed with no world, and on by default (or on by the player's earlier choice): it is on in every open
+		// world that follows the default, so it starts there now, not at the world's next connect
+		var started []string
+		if now.Kind == "world" && !q.LibraryOnly && q.World == "" && m.o.Worlds != nil {
+			for _, w := range m.o.Worlds() {
+				if !m.PackageActivation(w, now.ID).Active {
+					continue
+				}
+				m.step(StepEvent{Arg: nz(q.Arg, from), Step: StepActivating, ID: now.ID, Detail: w})
+				if err := m.stdStart(w, now.ID, nil); err != nil {
+					errs = append(errs, fmt.Errorf("%s in %s: %w", now.ID, w, err))
+					continue
+				}
+				started = append(started, w)
+			}
+		}
+		if len(started) > 0 {
+			m.libraryChanged()
+			msg += " It is active in " + strings.Join(started, ", ") + "."
+		} else {
+			msg += " It is in your library."
+		}
 	}
 	done.call(msg, errors.Join(errs...))
 }
