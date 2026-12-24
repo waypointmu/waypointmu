@@ -38,6 +38,7 @@ func (e *Engine) pkgManager() *mpkg.Manager {
 	data := e.data
 	e.pkgs = mpkg.NewManager(mpkg.Options{
 		DataDir:    data,
+		Managed:    e.managedOf,
 		Perms:      func() *perm.Manager { return e.scr().pm },
 		MudletHome: e.mudletHome,
 		Loop:       e.loop,
@@ -512,6 +513,9 @@ func (e *Engine) PackageAction(world, action, name string) (string, error) {
 	world = e.actWorld(world)
 	switch action {
 	case "uninstall", "update":
+		if e.IsManaged(name) && !(action == "uninstall" && e.pkgManager().IsShipped(name)) {
+			return "", e.managedErr(name, map[string]string{"update": "updated", "uninstall": "uninstalled"}[action])
+		}
 		return e.pkgWait(func(done mpkg.Done) {
 			if action == "uninstall" {
 				e.pkgManager().Uninstall(world, name, done)

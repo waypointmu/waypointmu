@@ -130,7 +130,11 @@ func (m *Manager) stdPrepare(ctx context.Context, arg string) (stdPlan, error) {
 			return out, err
 		}
 	}
-	return out, checkReserved(ctx, g, out.p)
+	if err := checkReserved(ctx, g, out.p); err != nil {
+		return out, err
+	}
+	// a file or an address names no id until it is read: the plan says whether it touches a managed package
+	return out, m.managedPlan(out, "installed or changed")
 }
 
 // stdInstall installs a package by name, file or address, asking first.
@@ -168,6 +172,10 @@ func (m *Manager) stdInstall(q Request, arg string, done Done) {
 
 // stdAsk shows a plan and commits it on yes.
 func (m *Manager) stdAsk(q Request, plan stdPlan, from string, done Done) {
+	if err := m.managedPlan(plan, "installed or changed"); err != nil {
+		done.call("", err)
+		return
+	}
 	changes := plan.p.Plan.Changes
 	if !plan.p.Plan.Installable() {
 		for _, c := range changes {
@@ -318,6 +326,10 @@ func engineWording(name string) string {
 // stdCommit puts an agreed plan in place, switches the package on where it was asked for, and
 // puts the old version back if the new one does not start.
 func (m *Manager) stdCommit(q Request, plan stdPlan, main gmcpkg.Change, from string, done Done) {
+	if err := m.managedPlan(plan, "installed or changed"); err != nil {
+		done.call("", err)
+		return
+	}
 	g, err := m.Std()
 	if err != nil {
 		done.call("", err)
@@ -459,6 +471,10 @@ func (m *Manager) stdCommit(q Request, plan stdPlan, main gmcpkg.Change, from st
 
 // stdUpdate brings a package up to date from where it came.
 func (m *Manager) stdUpdate(world, id string, done Done) {
+	if err := m.managedErr(id, "updated"); err != nil {
+		done.call("", err)
+		return
+	}
 	g, r, err := m.stdNeed(id)
 	if err != nil {
 		done.call("", err)

@@ -73,6 +73,13 @@ type Options struct {
 	// %APPDATA%\WaypointMU on Windows, or $WPMU_HOME): the downloaded script libraries, the Lua and
 	// JS script folders, the caches and the startup file clientrc.
 	DataDir string
+	// Managed declares the packages that are part of this build (docs/guide/managed-packages.md, mpkg managed.go):
+	// it is given a package's key (lower case, without "waypointmu/") and answers the version the build
+	// carries and whether the package is managed. Managed packages cannot be installed, updated, switched to
+	// another version or uninstalled by the user, and a copy that differs from the build's is replaced at
+	// start. The engine always manages the built-in Cairn libraries (cairn-js, cairn-lua); nothing else is
+	// managed unless a host says so here. nil: only those.
+	Managed func(key string) (version string, managed bool)
 	// TFLib is the TinyFugue library folder (holding stdlib.tf); "" finds it (libs.go).
 	TFLib string
 	// NoRC skips the startup files (~/.wpmurc, ~/.wpmu/clientrc).

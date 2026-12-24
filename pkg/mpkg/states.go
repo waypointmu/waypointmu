@@ -266,6 +266,12 @@ func (m *Manager) AdoptionNotice(world, id string) string {
 // prompt (the install prompt, AdoptionNotice). A package deactivated in the world is enabled again.
 func (m *Manager) Activate(world, id string, o ActivateOptions, done Done) {
 	world = m.canon(world)
+	if o.Version != "" {
+		if err := m.managedErr(id, "switched to another version"); err != nil {
+			done.call("", err)
+			return
+		}
+	}
 	if IsStdID(id) {
 		done.call(m.stdEnable(world, id))
 		return
@@ -358,6 +364,10 @@ func (m *Manager) RemoveFromWorld(world, id string, done Done) { m.Uninstall(wor
 // UninstallEverywhere (D8: "everywhere") deactivates a package in every world and client-wide and
 // removes it from the library; keepData keeps each world's data (its Mudlet folder).
 func (m *Manager) UninstallEverywhere(id string, keepData bool, done Done) {
+	if err := m.managedErr(id, "uninstalled"); err != nil {
+		done.call("", err)
+		return
+	}
 	if IsStdID(id) {
 		m.stdRemoveEverywhere(id, keepData, done)
 		return
@@ -773,10 +783,22 @@ type LibraryItem struct {
 	State    string            `json:"state"`
 	ActiveIn []string          `json:"active_in,omitempty"` // worlds with an active activation
 	Global   *SharedActivation `json:"global,omitempty"`    // its client-wide activation
+	// Managed: the app declared it part of itself (managed.go): it cannot be updated, switched to another
+	// version or uninstalled, and ManagedVersion is the version the build carries.
+	Managed        bool   `json:"managed,omitempty"`
+	ManagedVersion string `json:"managedVersion,omitempty"`
 }
 
 // LibraryItems lists the library with each entry's state and where it is active.
 func (m *Manager) LibraryItems() []LibraryItem {
+	out := m.libraryItems()
+	for i := range out {
+		out[i].ManagedVersion, out[i].Managed = m.ManagedVersion(out[i].ID)
+	}
+	return out
+}
+
+func (m *Manager) libraryItems() []LibraryItem {
 	var out []LibraryItem
 	for _, e := range m.lib.Entries() {
 		if e.ReplacedBy != "" {

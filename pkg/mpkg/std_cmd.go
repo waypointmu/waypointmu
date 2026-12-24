@@ -391,6 +391,9 @@ func (m *Manager) LinkStdFolder(world, src string, done Done) bool {
 		if err != nil {
 			return stdPlan{}, err
 		}
+		if err := m.managedPlan(stdPlan{p: p}, "replaced by a linked copy"); err != nil {
+			return stdPlan{}, err
+		}
 		// a linked developer folder is the one way a waypointmu/ name needs no signature
 		return stdPlan{p: p, developer: true}, nil
 	}, func(p stdPlan, err error) {

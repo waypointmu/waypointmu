@@ -145,7 +145,7 @@ func (e *Engine) CheckLibraryUpdates() ([]LibEntry, error) {
 		if m, ok := rel[ents[i].ID]; ok {
 			ents[i].Latest = m.Release.Version
 			// a library loaded from a development or override folder is not replaced
-			ents[i].Update = ents[i].Signed && newer(m.Release.Version, ents[i].Version)
+			ents[i].Update = ents[i].Signed && newer(m.Release.Version, ents[i].Version) && !e.IsManaged(ents[i].ID)
 		}
 	}
 	return ents, nil
@@ -167,6 +167,9 @@ func (e *Engine) UpdateLibraries() ([]string, error) {
 	var reload []string
 	for _, le := range ents {
 		m, ok := rel[le.ID]
+		if e.IsManaged(le.ID) {
+			continue // part of the app: it changes when the app does
+		}
 		if !ok || (le.Installed && !(le.Signed && newer(m.Release.Version, le.Version))) {
 			continue
 		}

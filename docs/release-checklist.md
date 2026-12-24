@@ -54,3 +54,20 @@ the front end that shows the link (put such a link inside a `<!-- tui -->` block
 (the source of truth), never from `waypointmu-packages` sources by hand.
 
 A package published to the repository after the check passes needs the check again before the release is tagged.
+
+## Managed packages (the baked-in system libraries)
+
+What a build carries of the system libraries is **managed**: the user cannot update, downgrade, switch the version of or
+uninstall it, and the build's copy replaces whatever an earlier install or visit left (docs/guide/managed-packages.md). So:
+
+1. A release needs no "Update" step for those libraries: the app updating is the update. If a library must change, change it in
+   the build (the steps above), do not publish a fix that relies on users pressing Update.
+2. The web client's managed set is derived from the build (the bundle's `pkgs/`, cairn, `pinned/`, `pageExtensions`), the same
+   groups `check-core-packages` verifies, so a drift the check reports is also what the Package Manager would show as managed
+   at the old version. Keep `pageExtensions` (registry.go) in step with `webui/src/extensions/catalog.ts`.
+3. After deploying, in a real browser that visited an earlier build: open Package Manager > Updates. help, cairn-js, cairn-lua,
+   cairn-tf, tf-lib and object-editor-client must not be listed, the Updates count excludes them, and Installed shows them with
+   the Managed badge and no Update/Uninstall/More version control. The console shows one "managed package ..." line per copy
+   that was replaced.
+4. A desktop client that sets `engine.Options.Managed` (not decided yet) adds its ids there; with nothing set only cairn-js and
+   cairn-lua are managed.

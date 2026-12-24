@@ -142,7 +142,8 @@ func (e *Engine) UpdateWorldPackages(world string) ([]PkgUpdate, error) {
 	ch := make(chan []PkgUpdate, 1)
 	_ = e.Do(func() {
 		m := e.pkgManager()
-		recs := m.List(world)
+		// the app's own packages are not updated here (Manager.Update leaves them out)
+		recs := slices.DeleteFunc(m.List(world), func(r mpkg.Record) bool { return m.IsManaged(r.Name) })
 		out := []PkgUpdate{}
 		if len(recs) == 0 {
 			ch <- out

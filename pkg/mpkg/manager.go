@@ -12,6 +12,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -147,6 +148,10 @@ type Options struct {
 	// resolve to Mudlet's real module whatever the compatibility table says (runtime.go). nil:
 	// none.
 	ForceMudlet func(world string) string
+	// Managed declares the packages that are part of the app (managed.go): it is given a package's key
+	// (ManagedKey: lower case, without "waypointmu/") and answers the version the build carries and
+	// whether the package is managed. Set once; nil: none is. ManagedSet makes one from a map.
+	Managed func(key string) (version string, managed bool)
 	// WorldKey maps any name a world goes by to the one key its activation is kept under (an
 	// attached world: its relay key "host:port @relay", whatever its tab or saved name; worldkey.go).
 	// nil: a name is its own key.
@@ -563,6 +568,12 @@ func (m *Manager) Install(q Request, done Done) {
 		return
 	}
 	arg = expandHome(arg)
+	if !fileExists(arg) && !isURL(arg) && !IsArchiveName(strings.ToLower(arg)) {
+		if err := m.managedErr(arg, "installed or changed"); err != nil {
+			done.call("", err)
+			return
+		}
+	}
 	switch {
 	case IsStdFile(arg):
 		m.stdInstall(q, arg, done)
@@ -1045,6 +1056,10 @@ func (m *Manager) restore(world string, old *Record) {
 // Link runs a folder (or a .xml file) in place, as Mudlet runs a module: nothing is copied, and
 // reload reads it again, so edits are picked up.
 func (m *Manager) Link(world, p string, done Done) {
+	if err := m.managedErr(filepath.Base(strings.TrimSuffix(strings.TrimSpace(p), "/")), "replaced by a linked copy"); err != nil {
+		done.call("", err)
+		return
+	}
 	world = m.canon(world)
 	p = expandHome(strings.TrimSpace(p))
 	abs, err := filepath.Abs(p)
@@ -1216,6 +1231,12 @@ func (m *Manager) Reload(world, name string) (string, error) {
 // installed (not linked) package, its folder.
 func (m *Manager) Uninstall(world, name string, done Done) {
 	world = m.canon(world)
+	// a managed package that is a world package is only ever disabled where the player asks (the rule of
+	// every package that comes with the client, stdDisableHere); one that is not cannot be removed at all
+	if m.IsManaged(name) && !(IsStdID(name) && m.IsShipped(name)) {
+		done.call("", &ManagedError{ID: name, Op: "uninstalled"})
+		return
+	}
 	if IsStdID(name) {
 		m.stdRemoveHere(world, name, done)
 		return
@@ -1384,6 +1405,12 @@ func (m *Manager) Access(world, name, p string, write bool) error {
 // file installs from their file when it changed, linked packages reloaded.
 func (m *Manager) Update(world, name string, done Done) {
 	var recs []Record
+	if name != "" {
+		if err := m.managedErr(name, "updated"); err != nil {
+			done.call("", err)
+			return
+		}
+	}
 	if IsStdID(name) {
 		m.stdUpdate(world, name, done)
 		return
@@ -1396,9 +1423,13 @@ func (m *Manager) Update(world, name string, done Done) {
 		}
 		recs = []Record{*r}
 	} else {
-		recs = m.List(world)
+		// every package of the world: the app's own are left out, they change when the app does
+		recs = slices.DeleteFunc(m.List(world), func(r Record) bool { return m.IsManaged(r.Name) })
 		// and the libraries those packages use, which no world lists
 		for _, id := range m.stdLibrariesOf(recs) {
+			if m.IsManaged(id) {
+				continue
+			}
 			m.stdUpdate(world, id, func(msg string, err error) {
 				if err != nil {
 					m.logf(world, "%% package %s: %v", id, err)

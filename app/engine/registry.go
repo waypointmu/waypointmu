@@ -47,6 +47,10 @@ type RegistryItem struct {
 	Installed        bool   `json:"installed"`
 	InstalledVersion string `json:"installedVersion,omitempty"`
 	Update           bool   `json:"update,omitempty"`
+	// Managed: the app carries this package (managed.go); it is always installed, at ManagedVersion, never has
+	// an update and cannot be changed. It is updated when the app is.
+	Managed        bool   `json:"managed,omitempty"`
+	ManagedVersion string `json:"managedVersion,omitempty"`
 
 	// The fields below are what the Package Manager's detail view adds. Requires, Signer and
 	// PublishedAt come from the signed index's releases.json (no archive is opened); Permissions
@@ -148,6 +152,13 @@ func (e *Engine) registryPackages(ctx context.Context) (RegistryListing, error) 
 		if ok {
 			it.Installed, it.InstalledVersion = true, x.Version
 			it.Update = x.Version != "" && newer(it.Version, x.Version)
+		}
+		// the app's own: what it carries is what is installed, and the registry's newer release is not an
+		// update of it (the next app has it)
+		if v, managed := e.managedOf(it.ID); managed {
+			it.Managed, it.ManagedVersion, it.Update = true, v, false
+			it.Installed = true
+			it.InstalledVersion = nzs(v, it.InstalledVersion)
 		}
 		out.Items = append(out.Items, it)
 	}

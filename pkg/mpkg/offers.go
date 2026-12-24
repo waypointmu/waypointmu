@@ -77,6 +77,19 @@ func (m *Manager) InstallOffers(world, origin string, connRelayed bool, offers [
 	if len(offers) > 64 {
 		offers = offers[:64]
 	}
+	// a game cannot offer a package that is part of the app
+	var managed []OfferResult
+	offers = slices.DeleteFunc(slices.Clone(offers), func(o gmcpkg.Offer) bool {
+		if !m.IsManaged(o.ID) {
+			return false
+		}
+		managed = append(managed, OfferResult{ID: o.ID, Version: o.Version, State: OfferRefused, Reason: "denied", Detail: "managed by the app"})
+		return true
+	})
+	if len(managed) > 0 {
+		inner := done
+		done = func(res []OfferResult) { inner(append(managed, res...)) }
+	}
 	if policy == perm.PushNever {
 		done(refuse(offers, OfferRefused, "denied", "this world does not take the game's packages"))
 		return

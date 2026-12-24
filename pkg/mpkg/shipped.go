@@ -50,9 +50,35 @@ func (m *Manager) InstallShipped(archive []byte, done Done) {
 	m.migrateRemoved()
 	// a client-level extension the player removed stays removed until a newer one ships; a world package
 	// is never removed (it is disabled), so one that is missing is put back
-	if v, ok := m.readShipped()[id]; ok && p.Manifest.Kind != "world" && gmcpkg.InRange(v, ">="+ver) {
+	managed := m.IsManaged(id)
+	if v, ok := m.readShipped()[id]; ok && p.Manifest.Kind != "world" && gmcpkg.InRange(v, ">="+ver) && !managed {
 		done.call("", nil)
 		return
+	}
+	// a managed package is the build's copy, whichever is newer: one that differs (a newer one, or one
+	// linked from a folder) is taken out first, keeping its data and the player's switches, and put back below
+	var swapped *gmcpkg.Installed
+	var swappedRunning []string
+	oldVer := ""
+	if r, ok := m.stdGet("", id); ok {
+		oldVer = r.Version
+		if managed && gmcpkg.InRange(r.Version, ">="+ver) && (r.Version != ver || r.Linked != "") {
+			g, err := m.Std()
+			if err != nil {
+				done.call("", err)
+				return
+			}
+			swappedRunning = m.stdStopAll(id, false)
+			if _, err := g.Uninstall("", id, gmcpkg.RemoveOptions{KeepData: true}); err != nil {
+				for _, w := range swappedRunning { // nothing was removed: run it again
+					_ = m.stdStart(w, id, nil)
+				}
+				done.call("", fmt.Errorf("%s: the copy that came with the app could not replace %s: %w", id, r.Version, err))
+				return
+			}
+			rr := r
+			swapped = &rr
+		}
 	}
 	if r, ok := m.stdGet("", id); ok && gmcpkg.InRange(r.Version, ">="+ver) {
 		m.grantShipped(id, p.Manifest.Permissions)
@@ -74,6 +100,7 @@ func (m *Manager) InstallShipped(archive []byte, done Done) {
 		return
 	}
 	_, had := m.stdGet("", id)
+	had = had || swapped != nil
 	run(m, func(ctx context.Context) ([]gmcpkg.Installed, error) {
 		g, err := m.Std()
 		if err != nil {
@@ -92,6 +119,13 @@ func (m *Manager) InstallShipped(archive []byte, done Done) {
 		var was []string
 		if len(got) > 0 {
 			was = m.stdStopAll(id, false)
+		}
+		if swapped != nil {
+			was = append(was, swappedRunning...)
+			m.restoreChoices(*swapped)
+		}
+		if managed && oldVer != "" && oldVer != ver {
+			m.logf("", "%% managed package %s: %s replaced by %s, the version that came with the app.", id, oldVer, ver)
 		}
 		m.grantShipped(id, p.Manifest.Permissions)
 		if r, ok := m.stdGet("", id); ok && m.officialRecord(r) {
@@ -524,5 +558,20 @@ func (m *Manager) writeShipped(id, ver string) {
 func (m *Manager) saveShipped(s map[string]string) {
 	if b, err := json.MarshalIndent(s, "", " "); err == nil {
 		_ = os.WriteFile(filepath.Join(m.o.DataDir, shippedFile), b, 0o644)
+	}
+}
+
+// restoreChoices puts back what the player chose about a package whose record was taken out and installed
+// again (a managed package swapped for the build's copy): where it is switched on and whether it is off.
+func (m *Manager) restoreChoices(r gmcpkg.Installed) {
+	g, err := m.Std()
+	if err != nil {
+		return
+	}
+	for w, a := range r.Worlds {
+		_ = g.Activate("", r.ID, w, a)
+	}
+	if r.Disabled {
+		_ = g.Disable("", r.ID, nz(r.DisabledBy, "user"))
 	}
 }

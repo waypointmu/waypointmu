@@ -61,6 +61,9 @@ func (m *Manager) World(name string) (string, bool) {
 
 // Pin keeps a package at a version: /package update leaves it alone ("" unpins).
 func (m *Manager) Pin(id, version string) (string, error) {
+	if err := m.managedErr(id, "pinned"); err != nil {
+		return "", err
+	}
 	if IsStdID(id) {
 		return m.stdPin(id, version)
 	}
@@ -106,6 +109,9 @@ func (m *Manager) Versions(id string) []LibVersion {
 // Rollback switches world to the library version installed before the one it runs and pins the
 // package there. It needs that version still in the library (another world, or a pin, kept it).
 func (m *Manager) Rollback(world, id string) (string, error) {
+	if err := m.managedErr(id, "rolled back"); err != nil {
+		return "", err
+	}
 	if IsStdID(id) {
 		return m.stdRollback(id)
 	}
@@ -139,6 +145,9 @@ func (m *Manager) Rollback(world, id string) (string, error) {
 // UseVersion makes world run library version key of a package: unloaded, switched (a Mudlet
 // package's world copy is written again from that version) and loaded.
 func (m *Manager) UseVersion(world, id, key string) (string, error) {
+	if err := m.managedErr(id, "switched to another version"); err != nil {
+		return "", err
+	}
 	r, err := m.need(world, id)
 	if err != nil {
 		return "", err

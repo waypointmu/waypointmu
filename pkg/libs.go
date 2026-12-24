@@ -73,6 +73,9 @@ type Libs struct {
 	// copies of a library, the newest version that fits the need is used; on a tie the one in
 	// Home wins, then the layers in order. Nothing here is ever written to.
 	Layers []paths.Place
+	// Managed says a library is part of the app (mpkg managed.go): InstallShipped then makes the copy that came
+	// with the program the one in Home, whether the one there is older or newer. nil: none is.
+	Managed func(name string) bool
 
 	readOnly bool // a layer opened for reading: no migrating, no writing
 }
@@ -868,7 +871,14 @@ func (l *Libs) InstallShipped(ctx context.Context, archives [][]byte) ([]string,
 		}
 		if e, ok := lf.Libs[name]; ok && gmcpkg.InRange(e.Version, ">="+ver) {
 			if st, err := os.Stat(e.Dir); err == nil && st.IsDir() {
-				continue
+				if l.Managed == nil || !l.Managed(name) || e.Version == ver {
+					continue
+				}
+				// a managed library is the program's copy, newer or not: the one in Home goes first
+				if _, err := l.Retire(name); err != nil {
+					return nil, fmt.Errorf("%s %s: the copy that came with the program could not replace %s: %w", name, ver, e.Version, err)
+				}
+				delete(lf.Libs, name)
 			}
 		}
 		// the administrator's or the distribution's copy is used in place: nothing to seed

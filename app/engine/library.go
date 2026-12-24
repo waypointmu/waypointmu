@@ -128,6 +128,11 @@ type LibItem struct {
 	Restorable bool `json:"restorable,omitempty"`
 	// Shipped: the package comes with WaypointMU. It is never removed, only disabled and enabled.
 	Shipped bool `json:"shipped,omitempty"`
+	// Managed: the build declared it part of the app (managed.go). It cannot be updated, switched to another
+	// version or uninstalled, whoever asks; ManagedVersion is the version the build carries. It updates when
+	// the app does.
+	Managed        bool   `json:"managed,omitempty"`
+	ManagedVersion string `json:"managedVersion,omitempty"`
 	// Requires are the packages it needs (as its install resolved them) and Dependents the installed
 	// packages that need it; left out when empty (an older engine sends neither).
 	Requires   []PkgNeed `json:"requires,omitempty"`
@@ -180,6 +185,7 @@ func (e *Engine) Library(worlds []string) []LibItem {
 			}
 		}
 		for i := range out {
+			out[i].ManagedVersion, out[i].Managed = e.managedOf(out[i].ID)
 			out[i].Requires, out[i].Dependents = needs.of(out[i].ID)
 			e.recordDefaults(m, &out[i], known, wstat)
 		}
@@ -558,6 +564,19 @@ func (e *Engine) LibraryOp(o LibOp) (string, error) {
 		return nil
 	}
 	defer e.emitEvent("", "packages:", "packages", map[string]any{"world": o.World})
+	// the app's own packages: only what stays the user's (on or off in a world, settings, data) is allowed
+	switch o.Op {
+	case "update", "uninstall", "pin", "rollback":
+		if err := e.managedErr(o.ID, map[string]string{"update": "updated", "uninstall": "uninstalled", "pin": "pinned", "rollback": "rolled back"}[o.Op]); err != nil {
+			return "", err
+		}
+	case "activate":
+		if o.Arg != "" {
+			if err := e.managedErr(o.ID, "switched to another version"); err != nil {
+				return "", err
+			}
+		}
+	}
 	if o.Op == "restore" {
 		msg, err := e.restoreShipped(o.ID)
 		_ = e.Do(func() {

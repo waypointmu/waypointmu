@@ -50,7 +50,9 @@ func (e *Engine) seedShippedLibs() {
 	archives = mpkg.OrderShipped(archives) // a library after the libraries it needs
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	if _, err := newLibs(e.data, e.o.Version).InstallShipped(ctx, archives); err != nil {
+	l := newLibs(e.data, e.o.Version)
+	l.Managed = func(name string) bool { return e.IsManaged(name) }
+	if _, err := l.InstallShipped(ctx, archives); err != nil {
 		e.echo("% The libraries that came with the client could not be installed: " + err.Error())
 	}
 }
@@ -77,7 +79,7 @@ func (e *Engine) installShipped() {
 				return
 			}
 		}
-		e.pkgManager().InstallShippedSet(archives, func(id, msg string, err error) {
+		e.pkgManager().ReconcileManaged(archives, func(id, msg string, err error) {
 			switch {
 			case err != nil:
 				name := names[id]
