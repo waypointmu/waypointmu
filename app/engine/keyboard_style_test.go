@@ -3,8 +3,10 @@
 package engine
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -46,12 +48,27 @@ func startKeyboard(t *testing.T, pre string) (*Engine, *recorder) {
 	t.Setenv("WPMU_SCRIPTLIBS", dev)
 	t.Setenv("TFLIBDIR", filepath.Join(libs, "tf-lib", "files"))
 	home := t.TempDir()
+	if strings.HasPrefix(pre, "old:HOME=") { // the engine sets HOME to the home it is given
+		home = filepath.Join(home, pre[len("old:HOME="):])
+		_ = os.MkdirAll(home, 0o755)
+	}
 	r := &recorder{}
 	e, err := New(Options{Emit: r, Version: "test", Home: home, DataDir: filepath.Join(home, ".wpmu"), NoRC: true, TFLib: filepath.Join(libs, "tf-lib", "files"), HTTP: offlineHTTP()})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if pre != "" {
+	if pre == "old" { // an engine without %wpmu_os: the file reads the environment
+		_ = e.Do(func() { e.in.SetVar("wpmu_os", ""); e.in.SetVar("OS", "") })
+	} else if strings.HasPrefix(pre, "old:") {
+		kv := strings.SplitN(pre[4:], "=", 2)
+		_ = e.Do(func() {
+			e.in.SetVar("wpmu_os", "")
+			e.in.SetVar("OS", "")
+			if kv[0] == "OS" {
+				e.in.SetVar("OS", kv[1])
+			}
+		})
+	} else if pre != "" {
 		_ = e.Do(func() { e.in.SetVar("wpmu_os", pre) })
 	}
 	e.Start()
@@ -146,6 +163,29 @@ func TestKeyboardStyleWebBindsNoCtrlLetters(t *testing.T) {
 	for _, c := range []string{"\x01", "\x02", "\x04", "\x05", "\x06", "\x0b", "\x0e", "\x10", "\x14", "\x15", "\x17", "\x19"} {
 		if k[c] {
 			t.Fatalf("%q is bound in the browser style", c)
+		}
+	}
+}
+
+// An engine older than 0.4.9 has no %wpmu_os: Windows and Mac are told apart by the environment, and when it
+// says nothing the stock bindings stay and nothing errors.
+func TestKeyboardStyleOldEngine(t *testing.T) {
+	for _, c := range []struct {
+		pre, profile string
+		aFree        bool
+	}{
+		{"old:OS=Windows_NT", "pc", true}, {"old:HOME=/Users/x", "mac", false}, {"old:HOME=/home/x", "pc", true}, {"old", "tf", false},
+	} {
+		e, r := startKeyboard(t, c.pre)
+		var profile string
+		_ = e.Do(func() { profile = e.in.Var("keyboard_profile") })
+		if profile != c.profile || boundKeys(e)["\x01"] == c.aFree {
+			t.Fatalf("%s: profile %q, ^A bound %v", c.pre, profile, boundKeys(e)["\x01"])
+		}
+		for _, l := range r.named("echo") {
+			if strings.Contains(strings.ToLower(fmt.Sprint(l)), "error") {
+				t.Fatalf("%s: %s", c.pre, l)
+			}
 		}
 	}
 }
