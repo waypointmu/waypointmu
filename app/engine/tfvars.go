@@ -9,7 +9,7 @@ import (
 
 // tfvars.go: the TinyFugue variables that change how the window shows output. The window applies
 // them (src/lib/tfvars.ts): wrap, wrapsize, wrapspace and wrappunct shape long lines, visual the
-// status bar, and more is the pager (output stops after a screenful until the player pages on).
+// status bar, keyboard_style and keyboard_profile the input line's keys (src/lib/keyboardStyle.ts), and more is the pager (output stops after a screenful until the player pages on).
 // The interpreter reports a change of one of its variables when the engine polls (afterTask), the
 // engine sends it as a "tfvar" event, and a window that attaches later is given the current values
 // with its snapshot.
@@ -17,11 +17,15 @@ import (
 // windowTFVars are the variables the window follows.
 var windowTFVars = map[string]bool{
 	"wrap": true, "wrapsize": true, "wrapspace": true, "wrappunct": true, "visual": true, "more": true,
+	// the keyboard style the player set (/keyboard, /set keyboard_style) and the one cairn-tf's keyboard file applied
+	"keyboard_style": true, "keyboard_profile": true,
 }
 
 // watchTFVars starts forwarding changes of the window's variables. What the engine itself set
 // before this is the starting point, not a change.
 func (e *Engine) watchTFVars() {
+	e.in.WatchVar("keyboard_style") // not among the variables the interpreter follows by itself
+	e.in.WatchVar("keyboard_profile")
 	e.in.PollVars()
 	e.in.OnVarChange(func(name, old, value string) {
 		e.varBus.publishGlobal(name, old, value) // every subscriber, whatever the variable (vardata.go)

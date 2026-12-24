@@ -285,7 +285,8 @@ func New(o Options) (*Engine, error) {
 	e.host = tf.NewHost(e)
 	e.in = gtfparser.New(e.host, gtfparser.WithoutEnvironment(), gtfparser.WithIdentity(e.identity()))
 	e.host.Attach(e.in)
-	tf.SetFront(e.in, tf.FrontGUI) // %wpmu_front, before any startup file
+	tf.SetFront(e.in, tf.FrontGUI)       // %wpmu_front, before any startup file
+	e.in.SetVar("wpmu_os", runtime.GOOS) // windows, darwin, linux, or js in the browser: cairn-tf's keyboard style picks by it
 	for _, f := range []string{"256colors", "IPv6", "MCCPv2", "ssl"} {
 		e.in.SetFeature(f, true)
 	}
