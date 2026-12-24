@@ -76,10 +76,10 @@ page's own extension (`pageExtensions`: the MUSH Object Editor). A baked package
 there when the user has nothing else, and is kept at the registry's newest at build time (`check-core-packages`, run by
 `build.sh`). What the user can do with one: it shows normally in the Package Manager, an Update available appears when the
 registry has a newer release and installing it works as for any package; what the user installed or updated is never replaced by
-the build's copy, and the compiled-in copy steps aside for it (`installedAtLeast`: the installed copy, when at least as new as
+the build's copy, and the compiled-in copy steps aside for it (`installedNewer`: the installed copy, when newer than
 the compiled-in one, is listed in its place, and the compiled-in widget is not started or is stopped). A package compiled into
 the page cannot be deleted from the build: Uninstall of one is the disable the manager already makes for every package that comes
-with the client (switched off in the world, data kept); an update installed over it is likewise switched off, not deleted. A newer build replaces only an older or missing copy.
+with the client (switched off in the world, data kept); an update installed over it is likewise switched off, not deleted. A dependency record of the same version changes nothing. A newer build replaces only an older or missing copy.
 
 A browser keeps its files between visits, so an earlier visit's folders (`pkgs/help/0.3.2`, a dropped file of a package
 folder) stay. `defaultlibs.Prune` removes, after the bundle is written, whatever of a package folder the bundle no longer
