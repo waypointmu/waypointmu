@@ -29,6 +29,11 @@ func (e *Engine) watchTFVars() {
 	e.in.PollVars()
 	e.in.OnVarChange(func(name, old, value string) {
 		e.varBus.publishGlobal(name, old, value) // every subscriber, whatever the variable (vardata.go)
+		if name == "wrap" || name == "wrapsize" {
+			for _, s := range e.order { // the game is told the new width at once (TinyFugue's ch_wrap)
+				s.retell()
+			}
+		}
 		if !windowTFVars[name] {
 			return
 		}
