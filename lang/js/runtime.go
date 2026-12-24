@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"path"
 	"regexp"
+	"runtime"
 	"sort"
 	"strings"
 	"time"
@@ -35,6 +36,10 @@ import (
 	"github.com/waypointmu/waypointmu/ui/wm"
 	"github.com/waypointmu/waypointmu/world"
 )
+
+// wallBackstopFactor: where a wall-clock timer can run, it backs up the engine's own count of running
+// time at this multiple of the hard limit (a call blocked in a host function is never polled).
+const wallBackstopFactor = 5
 
 // Errors a realm reports.
 var (
@@ -890,8 +895,14 @@ func (r *Realm) call(kind callKind, name string, fn func() error) error {
 	wl := lim // what the watchdog's timers get
 	if p, ok := r.vm.(interface{ PollsDeadline() bool }); ok && dvm != nil && p.PollsDeadline() {
 		// The engine counts the hard limit in time the script ran (it discounts what a frozen or
-		// throttled page took); a wall-clock timer would kill an innocent call that straddled the stall.
+		// throttled page, a descheduled process or a stalled machine took); a wall-clock timer at the
+		// limit would kill an innocent call that straddled the stall. Where a timer can run (native
+		// builds) it stays as a backstop for a call blocked in a host function, which the engine
+		// cannot poll: it is a multiple of the limit, not the limit itself.
 		wl.Hard = 0
+		if runtime.GOOS != "js" && lim.Hard > 0 {
+			wl.Hard = lim.Hard * wallBackstopFactor
+		}
 	}
 	c := rs.o.Loop.Watchdog().BeginIn(debug.ContextID(r.rt.world), "js:"+r.id+": "+name, wl, r.vm.Interrupt, nil)
 	if dvm != nil && lim.Hard > 0 {

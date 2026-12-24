@@ -7,7 +7,6 @@ package js
 import (
 	"context"
 	"errors"
-	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -85,10 +84,14 @@ type gqVM struct {
 // call of a few milliseconds is not killed for a stall it did not cause.
 const maxPollGap = 100 * time.Millisecond
 
-// pollDeadline says operations under a deadline get a polling context (no timer goroutine, which
-// cannot run while a script spins on single-threaded js/wasm). Native builds keep the watchdog's
-// timer goroutine, which also covers a script blocked in a host function.
-var pollDeadline = runtime.GOOS == "js"
+// pollDeadline says operations under a deadline get a polling context: the hard limit is counted in
+// time the script ran, not wall-clock time, on every platform. On single-threaded js/wasm a timer
+// goroutine cannot run while a script spins; on native builds a wall-clock timer at the limit killed
+// innocent handlers whenever the process was descheduled or the machine stalled in a call (the
+// "call interrupted at its hard limit" errors of waypoint-chat, -quickbar and -room). Native builds
+// keep the watchdog's timer only as a backstop at a multiple of the limit (runtime.go call), which
+// also covers a script blocked in a host function.
+var pollDeadline = true
 
 // pollCtx is a cancelable context that notices its deadline by reading the clock whenever the
 // engine asks Done, and then closes itself.

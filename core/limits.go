@@ -22,7 +22,9 @@ import (
 type ScriptLimits struct {
 	// SoftDeadline: a Lua or JS handler call running longer is logged (default 100 ms).
 	SoftDeadline Duration `json:"script_soft_deadline,omitempty"`
-	// Deadline: a Lua or JS handler call running longer is interrupted (default 1000 ms).
+	// Deadline: a Lua or JS handler call running longer is interrupted (default 1000 ms). For JS this
+	// counts time the script ran (a stall of the process or machine in the call is not counted; a wall-clock
+	// backstop at five times the limit stops a call blocked in a host function).
 	Deadline Duration `json:"script_deadline,omitempty"`
 	// AliasDeadline: hard limit for alias handlers of typed input and the console (default 5 s).
 	AliasDeadline Duration `json:"script_alias_deadline,omitempty"`
