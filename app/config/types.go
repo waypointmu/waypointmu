@@ -198,9 +198,10 @@ type Settings struct {
 	MinContrast            float64 `json:"minContrast"`
 	Linkify                bool    `json:"linkify"`
 	Notifications          bool    `json:"notifications"`
-	IconBadge              bool    `json:"iconBadge"`    // show the unread count on the taskbar button / Dock icon
-	TaskbarFlash           bool    `json:"taskbarFlash"` // light the taskbar button (Dock icon on a Mac) when there is new activity while the window is in the background
-	ScreenReader           bool    `json:"screenReader"` // Accessibility mode is on (the client mirrors it here; it replaced Screen-reader mode)
+	IconBadge              bool    `json:"iconBadge"`     // show the unread count on the taskbar button / Dock icon
+	PromptInInput          bool    `json:"promptInInput"` // the game's prompt (GA/EOR or a partial line) sits in the input line, not in the output
+	TaskbarFlash           bool    `json:"taskbarFlash"`  // light the taskbar button (Dock icon on a Mac) when there is new activity while the window is in the background
+	ScreenReader           bool    `json:"screenReader"`  // Accessibility mode is on (the client mirrors it here; it replaced Screen-reader mode)
 	// TellScreenReader: tell games (MTTS) the player uses a screen reader: "auto" follows ScreenReader (the default), "always", "never".
 	TellScreenReader string `json:"tellScreenReader"`
 	PauseOnScroll    bool   `json:"pauseOnScroll"`
@@ -420,7 +421,7 @@ func (s *Settings) clampCommandWindow() {
 func DefaultSettings() Settings {
 	return Settings{
 		Theme: DefaultTheme, FontFamily: "DejaVu Sans Mono, Menlo, Consolas, monospace", FontSize: 14,
-		ScrollbackLines: 20000, TaskbarFlash: true, IconBadge: true, Linkify: true, PauseOnScroll: true,
+		ScrollbackLines: 20000, PromptInInput: true, TaskbarFlash: true, IconBadge: true, Linkify: true, PauseOnScroll: true,
 		DefaultEncoding: "auto", Truecolor: true, WrapSize: DefaultWrapSize,
 		// bold text in bright colours; game colours are the standard palette and are not blended (no minimum contrast)
 		BoldAsBright: true, OutputColours: OutputColourGame,
