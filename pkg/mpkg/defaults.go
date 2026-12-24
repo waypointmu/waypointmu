@@ -266,3 +266,35 @@ func (m *Manager) ResolveFor(world, id, widget, gameType string, gameKnown bool,
 	}
 	return ResolveDefault(in)
 }
+
+// RegistryDefaults is a registry package's declared defaults as the install dialog needs them: what to say and
+// which worlds it will be on in. It is only given for a world package that asks to be on by default.
+type RegistryDefaults struct {
+	// Scope is "all" (every world) or "gameTypes" (the game types listed; Never names the ones left out).
+	Scope     string   `json:"scope"`
+	GameTypes []string `json:"gameTypes,omitempty"`
+	Never     []string `json:"never,omitempty"`
+	Reason    string   `json:"reason,omitempty"`
+	// Heard: this client honours the declaration (only an official package's defaults are heard, DeclaredDefaults).
+	// When false the package installs into the library only and the player picks a world.
+	Heard bool `json:"heard"`
+}
+
+// RegistryDefaultsOf reads the defaults a registry listing's attributes declare (nil: the package does not ask to
+// be on by default). official says the client counts the package as its own.
+func RegistryDefaultsOf(id string, attrs any, official bool) *RegistryDefaults {
+	m, ok := attrs.(map[string]any)
+	if !ok {
+		return nil
+	}
+	d, found := ParseDefaults(m)
+	if !found || !d.Any() {
+		return nil
+	}
+	decl := d.For("")
+	out := &RegistryDefaults{Scope: "all", Reason: decl.Reason, Heard: official}
+	if len(decl.GameTypes) > 0 || len(decl.Never) > 0 {
+		out.Scope, out.GameTypes, out.Never = "gameTypes", decl.GameTypes, decl.Never
+	}
+	return out
+}

@@ -155,8 +155,14 @@ func (m *Manager) stdInstall(q Request, arg string, done Done) {
 	m.busy[key] = true
 	finish := Done(func(msg string, err error) {
 		delete(m.busy, key)
+		if err != nil {
+			m.step(StepEvent{Arg: arg, Step: StepFailed, Error: err.Error()})
+		} else {
+			m.step(StepEvent{Arg: arg, Step: StepDone, Detail: msg})
+		}
 		done.call(msg, err)
 	})
+	m.step(StepEvent{Arg: arg, Step: StepResolving})
 	run(m, func(ctx context.Context) (stdPlan, error) { return m.stdPrepare(ctx, arg) }, func(p stdPlan, err error) {
 		if err != nil {
 			finish("", fmt.Errorf("%s: %w", arg, err))
@@ -165,6 +171,11 @@ func (m *Manager) stdInstall(q Request, arg string, done Done) {
 		from := ""
 		if IsStdFile(arg) || isURL(arg) {
 			from = arg
+		}
+		for _, c := range p.p.Plan.Changes {
+			if c.Action != gmcpkg.ActionRefused {
+				m.step(StepEvent{Arg: arg, Step: StepDownloaded, ID: c.ID, Title: c.Title, Version: c.Version, Dependency: c.Dependency, Size: int64(c.Download)})
+			}
 		}
 		m.stdAsk(q, p, from, finish)
 	})
@@ -203,6 +214,7 @@ func (m *Manager) stdAsk(q Request, plan stdPlan, from string, done Done) {
 	}
 	main := changes[i]
 	con := m.stdConsentText(q, plan, main, from)
+	m.step(StepEvent{Arg: nz(q.Arg, from), Step: StepAsking, ID: main.ID, Title: main.Title, Detail: con.Title})
 	m.askerFor(q.Asker).Confirm(con, func(yes bool) {
 		if !yes {
 			done.call("", fmt.Errorf("not installed: %s was declined", main.ID))
@@ -381,6 +393,11 @@ func (m *Manager) stdCommit(q Request, plan stdPlan, main gmcpkg.Change, from st
 		}
 		return errs
 	}
+	for _, c := range plan.p.Plan.Changes {
+		if c.Action != gmcpkg.ActionRefused {
+			m.step(StepEvent{Arg: nz(q.Arg, from), Step: StepInstalling, ID: c.ID, Title: c.Title, Version: c.Version, Dependency: c.Dependency})
+		}
+	}
 	installed, err := plan.p.Commit(approve)
 	m.stdChanged()
 	if err != nil {
@@ -454,6 +471,7 @@ func (m *Manager) stdCommit(q Request, plan stdPlan, main gmcpkg.Change, from st
 		msg += fmt.Sprintf(" It runs client-wide: /package -g -e %s switches it on.", now.ID)
 	case now.Kind == "world" && !q.LibraryOnly && q.World != "":
 		// the world's choice first, so that a runtime that starts now loads it once
+		m.step(StepEvent{Arg: nz(q.Arg, from), Step: StepActivating, ID: now.ID, Detail: q.World})
 		if err := m.stdChoose(now.ID, q.World, yes(), ""); err != nil {
 			done.call(msg, err)
 			return

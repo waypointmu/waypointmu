@@ -65,12 +65,14 @@ func (e *Engine) pkgManager() *mpkg.Manager {
 			}
 			return mudlet.TargetFor(rt)
 		},
-		JS:         e.jsPackageTarget,
-		TF:         engineTF{e},
-		Forget:     e.forgetPackageGrant,
-		Std:        mpkg.StdOptions{HTTP: gmcpkg.HTTPOptions{Client: e.o.HTTP}, Platform: "waypointmu-client", Version: e.o.Version, Shipped: pkg.ShippedIDs()},
-		Asker:      pkgAsker{e},
-		Output:     e.pkgOutput,
+		JS:     e.jsPackageTarget,
+		TF:     engineTF{e},
+		Forget: e.forgetPackageGrant,
+		Std:    mpkg.StdOptions{HTTP: gmcpkg.HTTPOptions{Client: e.o.HTTP}, Platform: "waypointmu-client", Version: e.o.Version, Shipped: pkg.ShippedIDs()},
+		Asker:  pkgAsker{e},
+		Output: e.pkgOutput,
+		// the steps of an install, for the window that asked (not coalesced: each one is shown)
+		Steps:      func(ev mpkg.StepEvent) { e.emitOnce("", "package-step", ev) },
 		PushPolicy: e.mudletPush,
 		MudletMode: e.packageMudletMode,
 		Stopped:    e.scriptsDisabled,

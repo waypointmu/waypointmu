@@ -62,6 +62,9 @@ type RegistryItem struct {
 	Changelog   string          `json:"changelog,omitempty"`
 	PublishedAt string          `json:"publishedAt,omitempty"`
 	Dependents  []string        `json:"dependents,omitempty"`
+	// Defaults is what a world package says it wants to be by default (nil: it declares nothing). The Package
+	// Manager installs one that asks to be on in every world once, with no world open (mpkg.RegistryDefaultsOf).
+	Defaults *mpkg.RegistryDefaults `json:"defaults,omitempty"`
 }
 
 // RegistryNeed is one requirement of a registry release. Kind is "library" or "package" of the
@@ -144,6 +147,9 @@ func (e *Engine) registryPackages(ctx context.Context) (RegistryListing, error) 
 		it := registryItem(l)
 		id := strings.ToLower(it.ID)
 		it.Shipped = shipped[id]
+		if it.Defaults != nil {
+			it.Defaults.Heard = it.Shipped // only what the app carries has its defaults heard (DeclaredDefaults)
+		}
 		// a library installed by the boot is listed by its bare name
 		x, ok := have[id]
 		if !ok && strings.HasPrefix(id, pkg.LibNamespace) {
@@ -192,6 +198,7 @@ func registryItem(l gmcpkg.Listing) RegistryItem {
 		}
 	}
 	_, it.Widget = widgetDeclared(l.Attributes)
+	it.Defaults = mpkg.RegistryDefaultsOf(l.ID, l.Attributes, strings.HasPrefix(l.ID, "waypointmu/"))
 	return it
 }
 

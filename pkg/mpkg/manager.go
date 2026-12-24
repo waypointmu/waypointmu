@@ -95,6 +95,9 @@ type Options struct {
 	// done. It may be called from any goroutine, often, and must not block: a host keeps the
 	// latest text and draws it as a line that takes no focus.
 	Progress func(world, text string)
+	// Steps reports the steps of a registry (standard) install as they happen, so a window can show
+	// them (steps.go). It may be called from any goroutine and must not block.
+	Steps func(StepEvent)
 	// Busy reports work the player waits for while packages load (busy.go). On the loop, in the
 	// middle of that work: it must only pass the event on.
 	Busy func(world string, ev BusyEvent)
