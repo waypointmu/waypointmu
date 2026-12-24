@@ -92,11 +92,42 @@ func (m *Manager) managedPlan(p stdPlan, op string) error {
 		return nil
 	}
 	for _, c := range p.p.Plan.Changes {
+		// a package that needs a managed library and finds no installed record of it (a browser runs the app's own
+		// copy from the page) plans it as a new dependency: that is not a change to the managed package, the app's
+		// copy is what the dependent uses (stdCommit drops a record of another version the plan brings)
+		if c.Dependency && c.Action == gmcpkg.ActionNew && m.IsManaged(c.ID) {
+			continue
+		}
 		if err := m.managedErr(c.ID, op); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// dropManagedDeps removes the record of a managed package a commit put in only as a dependency when it is not
+// the version the app carries: the app's copy runs, as ReconcileManaged would have it at the next start.
+func (m *Manager) dropManagedDeps(g *gmcpkg.Manager, main string, installed []gmcpkg.Installed) []gmcpkg.Installed {
+	var keep []gmcpkg.Installed
+	for _, r := range installed {
+		keep = append(keep, r)
+		v, ok := m.ManagedVersion(r.ID)
+		if !ok || strings.EqualFold(r.ID, main) || r.World != "" || v == "" || r.Version == v {
+			continue
+		}
+		running := m.stdStopAll(r.ID, false)
+		if _, err := g.Uninstall("", r.ID, gmcpkg.RemoveOptions{KeepData: true}); err != nil {
+			for _, w := range running {
+				_ = m.stdStart(w, r.ID, nil)
+			}
+			continue
+		}
+		if stdOption[bool](r, pkg.LibOption) {
+			_, _ = m.libs().Retire(strings.TrimPrefix(r.ID, pkg.LibNamespace))
+		}
+		keep = keep[:len(keep)-1]
+	}
+	return keep
 }
 
 // ReconcileManaged makes what is installed of the managed packages the build's own, at start. archives are

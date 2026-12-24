@@ -388,6 +388,7 @@ func (m *Manager) stdCommit(q Request, plan stdPlan, main gmcpkg.Change, from st
 		done.call("", fmt.Errorf("%s was not installed: %w", main.ID, err))
 		return
 	}
+	installed = m.dropManagedDeps(g, main.ID, installed)
 	for _, r := range installed {
 		if loaded, err := g.Load(r.World, r.ID); err == nil && len(loaded.Manifest.Scopes) > 0 {
 			_ = m.stdSetOption(r.ID, "scopes", loaded.Manifest.Scopes)
