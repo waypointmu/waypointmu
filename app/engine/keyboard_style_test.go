@@ -189,3 +189,25 @@ func TestKeyboardStyleOldEngine(t *testing.T) {
 		}
 	}
 }
+
+// The client starts without a single error or warning line in every style: /unbind of a key tf-lib does not bind
+// (^W, ^Y in some versions) printed "UNBIND: No binding for ^Y" at every start on Windows.
+func TestKeyboardStyleStartsSilent(t *testing.T) {
+	for _, pre := range []string{"windows", "darwin", "linux", "js", "old:OS=Windows_NT", "old"} {
+		t.Run(pre, func(t *testing.T) {
+			e, r := startKeyboard(t, pre)
+			for _, style := range []string{"pc", "mac", "tf", "web", "auto"} {
+				e.Exec("", "/keyboard "+style)
+			}
+			time.Sleep(200 * time.Millisecond)
+			r.mu.Lock()
+			defer r.mu.Unlock()
+			for _, l := range r.text {
+				low := strings.ToLower(l)
+				if strings.Contains(low, "no binding") || strings.Contains(low, "unbind") || strings.Contains(low, "error") || strings.Contains(low, "warning") {
+					t.Fatalf("%s: a startup line says %q", pre, l)
+				}
+			}
+		})
+	}
+}
