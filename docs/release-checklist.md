@@ -31,4 +31,18 @@ packages that must be as new as the signed repository (waypointmu-packages) on t
    lines must pass.
 5. Rebuild and deploy the web client; build the client.
 
+## Help package builds in every front end
+
+Before publishing a help release (and again against the registry's newest help before tagging):
+
+```
+node tools/check-help-frontends/main.mjs -help ../waypointmu-libs/help/files
+cd help && WAYPOINTMU_HELP_DIR=../../waypointmu-libs/help/files GOWORK=off go test .
+```
+
+The script builds the help into the window of tui, gui, web and mobile (shared client topics, plus the web's own) and fails on
+the two mistakes that broke help 0.3.2: a command named by two topics, and a link to a topic whose `only:` leaves it out of
+the front end that shows the link (put such a link inside a `<!-- tui -->` block). Help is built from `waypointmu-libs/help`
+(the source of truth), never from `waypointmu-packages` sources by hand.
+
 A package published to the repository after the check passes needs the check again before the release is tagged.
