@@ -63,6 +63,7 @@ type session struct {
 	remoteEcho     bool
 	activeNotified bool
 	cols, rows     int
+	told           int             // the width the game was last told (NAWS)
 	cap            *wsess.Capturer // quiet reads (capture.go)
 
 	// what the window's world (or quick connect) asked for, kept across reconnects
@@ -688,11 +689,23 @@ func (s *session) sendProto(proto, name string, value any) error {
 	return s.write(func(c *gnet.Conn) error { return c.SendProto(proto, name, value) })
 }
 
-// resize tells the game the window's size (NAWS).
+// resize tells the game the window's size (NAWS). The width is TinyFugue's: %wrapsize when %wrap is
+// on and %wrapsize is set (/wrap N, /set wrapsize=N), else the window's columns (NAWSWidth).
 func (s *session) resize() {
 	if s.conn != nil && s.cols > 0 && s.rows > 0 {
-		cols, rows := s.cols, s.rows
+		cols, rows := s.nawsCols(), s.rows
+		s.told = cols
 		_ = s.write(func(c *gnet.Conn) error { c.Resize(cols, rows); return nil })
+	}
+}
+
+// nawsCols is the width the game is told for the window's size now.
+func (s *session) nawsCols() int { return s.e.in.NAWSWidth(s.cols) }
+
+// retell sends the size again when a change of %wrap or %wrapsize moved the width the game is told.
+func (s *session) retell() {
+	if s.conn != nil && s.cols > 0 && s.rows > 0 && s.nawsCols() != s.told {
+		s.resize()
 	}
 }
 
