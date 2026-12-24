@@ -571,11 +571,14 @@ func (e *Engine) pkgWait(start func(mpkg.Done)) (string, error) {
 // name). The player is asked first. It returns when the install ended (or was declined).
 func (e *Engine) PackageInstall(world, arg, origin string) (string, error) {
 	world = e.actWorld(world)
-	if strings.TrimSpace(world) == "" {
+	// a registry package (namespace/name) needs no world: a library, or a client-wide package, installs into
+	// the shared library for the whole client. Only a package file, URL or Mudlet name goes into a world.
+	libraryOnly := strings.TrimSpace(world) == "" && mpkg.IsStdID(strings.TrimSpace(arg))
+	if strings.TrimSpace(world) == "" && !libraryOnly {
 		return "", errors.New("open a world first: packages are installed into a world")
 	}
 	msg, err := e.pkgWait(func(done mpkg.Done) {
-		e.pkgManager().Install(mpkg.Request{World: world, Arg: arg, Origin: origin}, done)
+		e.pkgManager().Install(mpkg.Request{World: world, Arg: arg, Origin: origin, LibraryOnly: libraryOnly}, done)
 	})
 	e.emitEvent(world, "packages:"+world, "packages", map[string]any{"world": world})
 	return msg, err

@@ -335,3 +335,31 @@ func TestRegistryPackagesWithoutTheNewFieldsStillList(t *testing.T) {
 		t.Fatalf("detail: %+v %v", d, err)
 	}
 }
+
+// A library installs and updates for the whole client: no world is asked for, none is open.
+func TestRegistryLibraryInstallsAndUpdatesWithNoWorld(t *testing.T) {
+	r := detailRegistry(t)
+	e := registryEngine(t, r.DataDir())
+	installYes(t, e, "", "waypointmu/base-lib")
+	l, err := e.RegistryPackages()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := byID(l, "waypointmu/base-lib"); !b.Installed || b.InstalledVersion != "1.2.0" {
+		t.Fatalf("base-lib: %+v", b)
+	}
+	r.Add(`{"format":1,"id":"waypointmu/base-lib","kind":"library","version":"1.3.0","title":"Base",`+regTargets+`,
+		"provides":[{"id":"base","lang":"js","module":"b.js","version":"1.3.0"}]}`, map[string]string{"b.js": "export {}"})
+	installYes(t, e, "", "waypointmu/base-lib") // the Updates tab's path: the same install, asked again
+	l, err = e.RegistryPackages()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := byID(l, "waypointmu/base-lib"); b.InstalledVersion != "1.3.0" || b.Update {
+		t.Fatalf("base-lib after update: %+v", b)
+	}
+	// a package file still goes into a world
+	if _, err := e.PackageInstall("", "/tmp/x.mudcpk", ""); err == nil {
+		t.Fatal("a file with no world must still ask for a world")
+	}
+}
