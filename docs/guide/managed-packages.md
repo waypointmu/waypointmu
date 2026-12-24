@@ -26,10 +26,11 @@ without the `waypointmu/` namespace, so `waypointmu/help`, `help` and `HELP` are
 the build carries and whether the package is managed. `mpkg.ManagedSet` makes one from a map. nil means nothing is managed.
 There is no second source of truth: a package's manifest says nothing about it; the host decides.
 
-The engine (`app/engine`) always manages its built-in Cairn libraries (`cairn-js`, `cairn-lua`, versions from
-`pkg/stdlib/cairn/source.json`) and nothing else. A host adds more with `engine.Options.Managed` (same signature); it is
-asked after the Cairn pair. The desktop client sets nothing beyond the Cairn libraries until the owner decides. The web client
-declares what its build carries (below).
+**It is a seam, and nothing is managed by default.** With no `Managed` set the manager and the engine behave exactly as they did
+before: no refusal, no swap, no `managed` flag, nothing changes in the Package Manager. The desktop client does not use the
+seam (it sets no set at all, not even for the built-in Cairn libraries). Only the web client declares a set, for the libraries
+it bakes into the page (below). `engine.Options.Managed` exists so an embedder that builds the engine can declare one; the
+desktop does not.
 
 ## What a managed package is
 
@@ -39,7 +40,7 @@ declares what its build carries (below).
   run), uninstall it everywhere, pin it, roll it back, switch it to another version, link a folder over it, or take it from
   a game's offer. This is the manager's rule, not the buttons': the Package Manager, the `/package` commands, the
   `wpmu.pkg` JavaScript API and GMCP+ offers all reach the same refusal. The engine's `LibraryOp`/`PackageAction` and
-  `UpdateLibraries` refuse or skip it too, for the built-in Cairn libraries that the manager does not hold.
+  `UpdateLibraries` refuse or skip it too.
 - **Still the user's:** switching it on or off in a world, its settings, its data, its permissions. "Remove from world" of a
   managed *world* package that comes with the client is what it already is for every shipped package: a disable.
 - **Listed as managed.** `mpkg.LibraryItem` and the engine's `LibItem` (`LibraryItem` on the wire) carry `managed: true` and
@@ -48,8 +49,8 @@ declares what its build carries (below).
 
 ## Swapping at start
 
-`Manager.ReconcileManaged(archives, each, done)` makes what is installed the build's own, once per start (the desktop engine
-calls it where it used to call `InstallShippedSet`; the web client calls it from `newGPlus`):
+`Manager.ReconcileManaged(archives, each, done)` makes what is installed the build's own, once per start (the engine calls it where it used to call `InstallShippedSet`, which it equals while nothing is managed; the web client
+calls it from `newGPlus`):
 
 - for each archive the host carries, `InstallShipped` installs it when the package is not installed, or **replaces** the
   installed copy when its version differs, older or newer (the build's version wins; a copy linked from a folder is replaced

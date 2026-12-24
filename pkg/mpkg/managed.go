@@ -107,6 +107,10 @@ func (m *Manager) managedPlan(p stdPlan, op string) error {
 // are kept. each hears every message and failure; done is called once, last, with the ids that failed. Call it on
 // the loop.
 func (m *Manager) ReconcileManaged(archives [][]byte, each func(id, msg string, err error), done func(failed []string)) {
+	if m.o.Managed == nil { // the seam is unused: exactly what it was
+		m.InstallShippedSet(archives, each, done)
+		return
+	}
 	have := map[string]bool{}
 	for _, b := range archives {
 		if p, err := gmcpkg.Open(b); err == nil {

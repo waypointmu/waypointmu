@@ -25,14 +25,13 @@ func managedEngine(t *testing.T, data string, managed func(string) (string, bool
 	return e
 }
 
-// The built-in Cairn libraries are managed with no hook; the registry never offers them as an update, and a host's
-// own hook adds to them.
+// A host that declares a set (the seam) gets them managed: the registry never offers them as an update.
 func TestManagedRegistryListingAndLibrary(t *testing.T) {
 	r := fakeRegistry(t)
 	// a registry release of cairn-lua newer than the one this build carries
 	r.Add(`{"format":1,"id":"waypointmu/cairn-lua","kind":"library","version":"99.0.0","title":"Cairn Lua",`+regTargets+`,
 		"provides":[{"id":"cairn","lang":"lua","module":"c.lua","version":"99.0.0"}]}`, map[string]string{"c.lua": "return {}"})
-	e := managedEngine(t, r.DataDir(), mpkg.ManagedSet(map[string]string{"waypointmu/chatty": "0.9.0"}))
+	e := managedEngine(t, r.DataDir(), mpkg.ManagedSet(map[string]string{"waypointmu/chatty": "0.9.0", "cairn-js": stdlib.Sources["js"].Version, "cairn-lua": stdlib.Sources["lua"].Version}))
 
 	l, err := e.RegistryPackages()
 	if err != nil {
@@ -67,7 +66,7 @@ func TestManagedRegistryListingAndLibrary(t *testing.T) {
 
 func TestManagedRefusedThroughEveryEngineEntry(t *testing.T) {
 	r := fakeRegistry(t)
-	e := managedEngine(t, r.DataDir(), mpkg.ManagedSet(map[string]string{"waypointmu/chatty": "0.9.0"}))
+	e := managedEngine(t, r.DataDir(), mpkg.ManagedSet(map[string]string{"waypointmu/chatty": "0.9.0", "cairn-js": stdlib.Sources["js"].Version, "cairn-lua": stdlib.Sources["lua"].Version}))
 	for _, id := range []string{"cairn-js", "waypointmu/chatty"} {
 		for _, op := range []string{"update", "uninstall", "pin", "rollback"} {
 			if _, err := e.LibraryOp(LibOp{Op: op, ID: id, World: "W"}); !errors.Is(err, mpkg.ErrManaged) {
@@ -90,5 +89,41 @@ func TestManagedRefusedThroughEveryEngineEntry(t *testing.T) {
 	// an ordinary package is untouched by all this
 	if e.IsManaged("waypointmu/ext-one") || e.IsManaged("cairn-tf") {
 		t.Error("an ordinary package is managed")
+	}
+}
+
+// The desktop declares no set: nothing is managed, whatever the id, and the listings carry no flag.
+func TestNoManagedSetChangesNothing(t *testing.T) {
+	r := fakeRegistry(t)
+	r.Add(`{"format":1,"id":"waypointmu/cairn-lua","kind":"library","version":"99.0.0","title":"Cairn Lua",`+regTargets+`,
+		"provides":[{"id":"cairn","lang":"lua","module":"c.lua","version":"99.0.0"}]}`, map[string]string{"c.lua": "return {}"})
+	e := managedEngine(t, r.DataDir(), nil)
+	for _, id := range []string{"cairn-js", "cairn-lua", "waypointmu/chatty", "help"} {
+		if e.IsManaged(id) {
+			t.Errorf("%s is managed with no set", id)
+		}
+	}
+	l, err := e.RegistryPackages()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, it := range l.Items {
+		if it.Managed || it.ManagedVersion != "" {
+			t.Errorf("registry item %s is flagged managed", it.ID)
+		}
+	}
+	if lua, _ := byID(l, "waypointmu/cairn-lua"); !lua.Update && lua.Installed {
+		t.Errorf("an installed cairn-lua behind the registry lost its update: %+v", lua)
+	}
+	for _, it := range e.Library(nil) {
+		if it.Managed || it.ManagedVersion != "" {
+			t.Errorf("library item %s is flagged managed", it.ID)
+		}
+	}
+	// the operations are not refused as managed
+	for _, op := range []string{"update", "pin", "rollback"} {
+		if _, err := e.LibraryOp(LibOp{Op: op, ID: "cairn-js", World: "W"}); errors.Is(err, mpkg.ErrManaged) {
+			t.Errorf("%s was refused as managed with no set", op)
+		}
 	}
 }

@@ -38,7 +38,7 @@ func (e *Engine) pkgManager() *mpkg.Manager {
 	data := e.data
 	e.pkgs = mpkg.NewManager(mpkg.Options{
 		DataDir:    data,
-		Managed:    e.managedOf,
+		Managed:    e.managedHook(),
 		Perms:      func() *perm.Manager { return e.scr().pm },
 		MudletHome: e.mudletHome,
 		Loop:       e.loop,

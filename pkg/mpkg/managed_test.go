@@ -186,3 +186,39 @@ func TestManagedListingFlag(t *testing.T) {
 		t.Fatal("another package is managed")
 	}
 }
+
+// With no hook (the desktop) nothing is managed: a newer installed copy is not swapped for an older shipped one, and
+// update, pin, uninstall and install behave as they always did.
+func TestNoHookChangesNothing(t *testing.T) {
+	m, id, _, arch := managedSetup(t, "1.0.0")
+	done, _ := ok(t)
+	m.InstallShipped(arch("1.9.0"), done)
+	m.ReconcileManaged([][]byte{arch("1.2.0")}, func(_, _ string, err error) { t.Error(err) }, nil)
+	if r, _ := m.stdGet("", id); r.Version != "1.9.0" {
+		t.Fatalf("a newer installed copy was swapped for the shipped one: %s", r.Version)
+	}
+	for _, it := range m.LibraryItems() {
+		if it.Managed || it.ManagedVersion != "" {
+			t.Fatalf("%s flagged managed with no hook", it.ID)
+		}
+	}
+	if m.IsManaged(id) || m.IsManaged("cairn-js") {
+		t.Fatal("managed with no hook")
+	}
+	if _, err := m.Pin(id, "1.9.0"); err != nil {
+		t.Errorf("pin: %v", err)
+	}
+	if _, err := m.Pin(id, ""); err != nil {
+		t.Errorf("unpin: %v", err)
+	}
+	d, got := failing(t)
+	m.Update("W", id, d)
+	if errors.Is(*got, ErrManaged) {
+		t.Errorf("update refused as managed: %v", *got)
+	}
+	d, got = failing(t)
+	m.Install(Request{World: "W", Arg: "waypointmu/other"}, d)
+	if errors.Is(*got, ErrManaged) {
+		t.Errorf("install refused as managed: %v", *got)
+	}
+}

@@ -51,7 +51,9 @@ func (e *Engine) seedShippedLibs() {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	l := newLibs(e.data, e.o.Version)
-	l.Managed = func(name string) bool { return e.IsManaged(name) }
+	if e.o.Managed != nil {
+		l.Managed = func(name string) bool { return e.IsManaged(name) }
+	}
 	if _, err := l.InstallShipped(ctx, archives); err != nil {
 		e.echo("% The libraries that came with the client could not be installed: " + err.Error())
 	}

@@ -69,5 +69,4 @@ uninstall it, and the build's copy replaces whatever an earlier install or visit
    cairn-tf, tf-lib and object-editor-client must not be listed, the Updates count excludes them, and Installed shows them with
    the Managed badge and no Update/Uninstall/More version control. The console shows one "managed package ..." line per copy
    that was replaced.
-4. A desktop client that sets `engine.Options.Managed` (not decided yet) adds its ids there; with nothing set only cairn-js and
-   cairn-lua are managed.
+4. The desktop client does not use the managed seam: its system libraries update by the usual Update. Only the web client declares a set.
