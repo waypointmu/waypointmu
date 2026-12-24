@@ -71,8 +71,10 @@ func slotAllowed(c Ctx, slot string) error {
 		if berr == nil {
 			return nil
 		}
-		if askPending(err) {
-			return berr // the question (or the refusal) is the bar's: a declared ui:bar answers it
+		if askPending(err) || askPending(berr) {
+			// the question (or the refusal) is the bar's: a declared ui:bar answers it, also where the
+			// package records say Deny to the slot form of the permission (the standard's packages declare ui:bar)
+			return berr
 		}
 	}
 	return err
