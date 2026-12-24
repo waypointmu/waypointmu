@@ -31,6 +31,14 @@ packages that must be as new as the signed repository (waypointmu-packages) on t
    lines must pass.
 5. Rebuild and deploy the web client; build the client.
 
+## Builds sync and verify the system libraries
+
+The web build (`tf-scripts/relay/deploy-web/build.sh`) first runs `waypointmu-web/web/sync-system-packages.sh` (help, cairn-tf and
+tf-lib are replaced by the registry's newest, signature checked), then this check, and refuses to build while anything is behind
+(`ALLOW_DRIFT=1` overrides). The client's release workflow (and `build/darwin/publish.sh`) runs the check for the client and fails
+when the pinned engine's embedded cairn is older than the registry's ("bump the engine"). So a fresh build shows no Update for a
+system library in the Package Manager.
+
 ## Help package builds in every front end
 
 Before publishing a help release (and again against the registry's newest help before tagging):
