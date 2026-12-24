@@ -28,6 +28,7 @@ local client = require("cairn.client")
 local scopemod = require("cairn.scope")
 local services = require("cairn.services")
 local mud3d = require("cairn.mud3d")
+local widgetmod = require("cairn.widget")
 
 local cairn = {}
 
@@ -116,6 +117,9 @@ cairn.Theme = thememod.Theme
 cairn.themes = thememod.themes
 cairn.WindowManager = wmmod.WindowManager
 cairn.wm = wmmod.wm
+
+-- Real widgets in a few lines (docs/widget.md).
+cairn.widget = widgetmod
 
 -- The XML reader (layer 1 of the layout loader).
 cairn.xml = xmlmod

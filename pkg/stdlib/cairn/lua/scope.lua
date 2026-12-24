@@ -19,7 +19,7 @@ local report = require("cairn.report")
 local M = {}
 
 --- The version of cairn.
-M.VERSION = "0.9.13"
+M.VERSION = "0.9.14"
 
 -- Listed one by one: clients add their own functions to these libraries, and some of them read,
 -- write or run files (Mudlet's table.save and table.load).

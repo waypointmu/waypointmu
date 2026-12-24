@@ -272,7 +272,7 @@ var CairnUnsupported = class extends CairnError {
 };
 
 // src/version.ts
-var version = "0.9.9";
+var version = "0.9.10";
 var abiVersion = 18;
 var requiresEngine = ">=0.1.0-beta9";
 if (abi.version !== abiVersion) {
@@ -708,9 +708,9 @@ function dispatcher() {
   return dispatcherId;
 }
 var catalogue = null;
-function eventsOf(widget) {
+function eventsOf(widget2) {
   if (catalogue === null) catalogue = abi.catalogue();
-  return catalogue[widget] || [];
+  return catalogue[widget2] || [];
 }
 var byNode = /* @__PURE__ */ new Map();
 var registry = /* @__PURE__ */ new Map();
@@ -818,7 +818,7 @@ var strict = () => Boolean(abi.strictProps);
 function noteOf(code, el, what) {
   note(code, `${el._as || el.widget}.${what}`);
 }
-var propOf = (widget, prop) => WIDGETS.get(widget).get(prop) || COMMON.get(prop);
+var propOf = (widget2, prop) => WIDGETS.get(widget2).get(prop) || COMMON.get(prop);
 function equivalent(el, prop) {
   const w = WIDGETS.get(el.widget);
   const free = (to) => el._props[to] === void 0 && el._bind[to] === void 0;
@@ -918,7 +918,7 @@ function nextSeq() {
   return ++seq;
 }
 var Element = class {
-  constructor(kind, widget, props = {}, map = {}) {
+  constructor(kind, widget2, props = {}, map = {}) {
     /**
      * The node's identifier. Unique within its tree.
      */
@@ -953,7 +953,7 @@ var Element = class {
     __publicField(this, "_saved", {});
     __publicField(this, "_hoverWired", false);
     this.kind = kind;
-    this.widget = widget;
+    this.widget = widget2;
     this._map = map;
     this.id = props.id !== void 0 ? String(props.id) : `_${kind}${++seq}`;
     registry.set(this.id, this);
@@ -3150,139 +3150,6 @@ function from(spec2) {
   return el;
 }
 
-// src/workspace.ts
-var Workspace = class {
-  constructor(tree) {
-    __publicField(this, "tree", tree);
-    __publicField(this, "_handlers", /* @__PURE__ */ new Map());
-    /**
-     * The elements of the workspace's panes.
-     */
-    __publicField(this, "elements", []);
-  }
-  /**
-   * Subscribes to the workspace's events.
-   * @param ev The event name.
-   * @param fn The listener.
-   * @returns A function that removes the listener.
-   */
-  on(ev, fn2) {
-    let l = this._handlers.get(ev);
-    if (!l) {
-      l = [];
-      this._handlers.set(ev, l);
-    }
-    l.push(fn2);
-    return () => {
-      const i = l.indexOf(fn2);
-      if (i >= 0) l.splice(i, 1);
-    };
-  }
-  _event(e) {
-    const type = e.name.replace(/^workspace\./, "");
-    const evt = { type, value: e.value, command: type === "command" ? e.value : void 0 };
-    for (const fn2 of this._handlers.get(type) || []) fn2(evt);
-  }
-  find(id) {
-    return registry.get(id);
-  }
-  /**
-   * Sets the status line text for a segment.
-   * @param id The segment id.
-   * @param text The text.
-   */
-  status(id, text2) {
-    abi.workspace.call(this.tree, "status", id, text2);
-  }
-  /**
-   * Sets the workspace's title.
-   * @param t The title.
-   */
-  set title(t) {
-    abi.workspace.call(this.tree, "title", t);
-  }
-  /**
-   * Enables or disables a menu command.
-   * @param command The command.
-   * @param on Whether it is enabled.
-   */
-  enable(command2, on) {
-    abi.workspace.call(this.tree, "enable", command2, on);
-  }
-  /**
-   * Gives a pane the focus.
-   * @param pane The pane's id.
-   */
-  focus(pane) {
-    abi.workspace.call(this.tree, "focus", pane);
-  }
-  /**
-   * Closes the workspace.
-   */
-  close() {
-    abi.workspace.call(this.tree, "close");
-  }
-  /**
-   * Asks the player for a line of text.
-   * @param label The question.
-   * @param def The default answer.
-   * @returns The answer, or null if the player cancelled.
-   */
-  prompt(label, def = "") {
-    flush();
-    return new Promise((resolve2) => {
-      const r = abi.workspace.call(this.tree, "prompt", label, def, (v, ok) => resolve2(ok ? v : null));
-      if (r === void 0 || r === null) resolve2(null);
-    });
-  }
-  /**
-   * Asks the player to confirm.
-   * @param text The question.
-   * @returns True if the player confirmed.
-   */
-  confirm(text2) {
-    flush();
-    return new Promise((resolve2) => {
-      const r = abi.workspace.call(this.tree, "confirm", text2, (ok) => resolve2(ok));
-      if (r === void 0 || r === null) resolve2(false);
-    });
-  }
-};
-function paneOf(p, els) {
-  if (p.element) {
-    els.push(p.element);
-    return { id: p.id, node: p.element._node() };
-  }
-  return {
-    id: p.id || "",
-    dir: p.dir === "column" ? "col" : p.dir || "row",
-    sizes: (p.children || []).map((c) => len(c.size) || "1fr"),
-    children: (p.children || []).map((c) => paneOf(c, els))
-  };
-}
-function workspace(spec2) {
-  flush();
-  const els = [];
-  const keymap = {};
-  const menus = (spec2.menus || []).map((m) => ({
-    label: m.label,
-    items: (m.items || []).map((it) => {
-      if (it.key && it.command) keymap[it.key] = it.command;
-      return { label: it.label, cmd: it.command || "", key: it.key || "", sep: !!it.sep };
-    })
-  }));
-  let status = [];
-  if (spec2.status instanceof Element) status = spec2.status._props.segments || [];
-  else if (Array.isArray(spec2.status)) status = spec2.status;
-  status = status.map((s) => ({ id: s.id || "", text: s.text || "" }));
-  let ws = null;
-  const tree = abi.workspace.open({ id: spec2.id || "", title: spec2.title, menus, panes: paneOf(spec2.panes, els), status, keymap }, (e) => ws && ws._event(e));
-  ws = new Workspace(tree);
-  ws.elements.push(...els);
-  for (const el of els) el._mount(tree);
-  return ws;
-}
-
 // src/mudart.ts
 var clone = (v) => v === void 0 ? v : JSON.parse(JSON.stringify(v));
 function nativeArt() {
@@ -3759,18 +3626,18 @@ var ArtElement = class extends Container {
    * @example a.define({ id: "spin", target: "tag:fan", slot: "rotate", keys: [[0, 0], [800, 360]], loop: true });
    */
   define(spec2) {
-    const bad = (why) => {
+    const bad2 = (why) => {
       throw new CairnError("BAD_ART", `animation: ${why}`);
     };
-    if (!spec2 || typeof spec2.id !== "string" || !spec2.id) bad("it needs an id");
-    if (typeof spec2.target !== "string" || typeof spec2.slot !== "string" || !/^[A-Za-z_][A-Za-z0-9_.-]*$/.test(spec2.slot)) bad("it needs a target and a slot");
-    if (!Array.isArray(spec2.keys) || !spec2.keys.length) bad("it needs keys");
+    if (!spec2 || typeof spec2.id !== "string" || !spec2.id) bad2("it needs an id");
+    if (typeof spec2.target !== "string" || typeof spec2.slot !== "string" || !/^[A-Za-z_][A-Za-z0-9_.-]*$/.test(spec2.slot)) bad2("it needs a target and a slot");
+    if (!Array.isArray(spec2.keys) || !spec2.keys.length) bad2("it needs keys");
     if (spec2.keys.length > MAX_DEFINED_KEYS) throw new CairnError("LIMIT_EXCEEDED", "more than 256 keys");
     let last = 0;
     const keys = spec2.keys.map((k, i) => {
       const t = Array.isArray(k) ? k[0] : NaN;
       const v = Array.isArray(k) ? k[1] : null;
-      if (!(typeof t === "number" && t >= last && t <= 36e5) || !(v === void 0 || ["number", "string", "boolean"].includes(typeof v))) bad(`key ${i} is not [milliseconds, value] in time order`);
+      if (!(typeof t === "number" && t >= last && t <= 36e5) || !(v === void 0 || ["number", "string", "boolean"].includes(typeof v))) bad2(`key ${i} is not [milliseconds, value] in time order`);
       last = t;
       return v === void 0 ? [t] : [t, v];
     });
@@ -4203,8 +4070,8 @@ var XmlScanner = class {
           const end = t.indexOf(q === 34 ? '"' : "'", this.i + 1);
           if (end === -1) fail(t, this.i, `the value of ${aname} is not closed`);
           const rawv = t.slice(this.i + 1, end);
-          const bad = rawv.indexOf("<");
-          if (bad !== -1) fail(t, this.i + 1 + bad, "'<' is not allowed in an attribute value");
+          const bad2 = rawv.indexOf("<");
+          if (bad2 !== -1) fail(t, this.i + 1 + bad2, "'<' is not allowed in an attribute value");
           el.attrs[aname] = rawv.indexOf("&") === -1 ? norm(rawv) : decode(t, rawv, this.i + 1);
           el.attrOrder.push(aname);
           this.i = end + 1;
@@ -4570,8 +4437,8 @@ var newLists = () => Object.fromEntries(COLLECTED.map((k) => [k, []]));
 var isCollected = (name) => Object.prototype.hasOwnProperty.call(COLLECT, name);
 function collect(e, lists) {
   if (!isCollected(e.name)) return false;
-  const [list, make] = COLLECT[e.name];
-  lists[list].push(make(e));
+  const [list, make2] = COLLECT[e.name];
+  lists[list].push(make2(e));
   return true;
 }
 function node(e, lists) {
@@ -5165,7 +5032,7 @@ var Palette = class {
   /** Re-applies every registration; called after the palette or the mode changes. @internal */
   _apply() {
     const r = this.resolved();
-    for (const reg of this._regs) if (r[reg.token] !== void 0) reg.apply(r[reg.token]);
+    for (const reg2 of this._regs) if (r[reg2.token] !== void 0) reg2.apply(r[reg2.token]);
   }
 };
 function palette(spec2, tokens = {}) {
@@ -6233,8 +6100,8 @@ var RESTING = { x: 0, y: 0, rotate: 0, scale: 1, scaleX: 1, scaleY: 1, opacity: 
 function unit(n) {
   return typeof n === "number" ? `${n}u` : String(n);
 }
-function fnPath(layoutId, name) {
-  return `_fn.${layoutId}.${name}`;
+function fnPath(layoutId2, name) {
+  return `_fn.${layoutId2}.${name}`;
 }
 function fallbackNames(f) {
   if (!f) return ["label"];
@@ -6368,6 +6235,852 @@ var layout = {
   templateExpr
 };
 
+// src/widget.ts
+var SAFE = /^[A-Za-z0-9_-]+$/;
+var safeId = (id) => String(id).replace(/[^A-Za-z0-9_-]/g, "_");
+var layoutId = (id) => "cw-" + safeId(id);
+var dataName = (id) => "CW_" + safeId(id);
+var windowId = (id) => "widget." + safeId(id);
+var esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+var bad = (m) => new CairnError("BAD_OPTION", m);
+function roleOf(kind, s) {
+  const r = s.role === void 0 || s.role === "" ? "chat" : String(s.role);
+  if (!/^[a-z][a-z0-9-]*$/.test(r)) throw bad(`role "${r}" is not a style role name (lower-case letters, digits, -)`);
+  return r;
+}
+function widgetXml(kind, s) {
+  const lid = layoutId(s.id);
+  const dn = dataName(s.id);
+  const title = s.title === void 0 || s.title === "" ? s.id : s.title;
+  const r = roleOf(kind, s);
+  const lines = [`    <vbox id="body" weight="1" gap="6px" style="widget ${r}" label="${esc(title)}">`];
+  if (kind === "log") lines.push(`      <log id="lines" weight="1" style="messages" label="${esc(title)}" rows="{@${dn}:rows}"/>`);
+  else if (kind === "text") lines.push(`      <label id="text" weight="1" label="${esc(title)}" text="{@${dn}:text}"/>`);
+  else if (kind === "bars") {
+    lines.push('      <vbox id="bars" gap="4px" style="meters">');
+    const seen = /* @__PURE__ */ new Set();
+    for (const b of s.bars ?? []) {
+      if (typeof b.id !== "string" || !SAFE.test(b.id)) throw bad(`bar id "${b.id}" must be letters, digits, _ or -`);
+      if (seen.has(b.id)) throw bad(`bar id "${b.id}" is used twice`);
+      seen.add(b.id);
+      if (b.colour !== void 0 && b.colour !== "" && !/^[a-z][a-z0-9 -]*$/.test(b.colour)) {
+        throw bad(`colour "${b.colour}" must be the name of a style role such as "mana" or "danger", not a colour value`);
+      }
+      const style = b.colour ? ` style="${esc(b.colour)}"` : "";
+      lines.push(`        <gauge id="bar-${b.id}" text="${esc(b.label ?? b.id)}"${style} value="{@${dn}:bars.${b.id}.value}" max="{@${dn}:bars.${b.id}.max}"/>`);
+    }
+    lines.push("      </vbox>");
+  } else if (kind === "list") {
+    const cols = s.columns ?? [];
+    if (cols.length === 0) lines.push(`      <list id="rows" weight="1" label="${esc(title)}" rows="{@${dn}:rows}"/>`);
+    else {
+      lines.push(`      <table id="rows" weight="1" style="members" label="${esc(title)}" rows="{@${dn}:rows}" selectable="true">`);
+      for (const c of cols) {
+        if (typeof c.key !== "string" || !SAFE.test(c.key)) throw bad(`column key "${c.key}" must be letters, digits, _ or -`);
+        lines.push(`        <column key="${c.key}" title="${esc(c.title ?? c.key)}"/>`);
+      }
+      lines.push("      </table>");
+    }
+  } else if (kind === "buttons") {
+    const box = s.dock === "top" || s.dock === "bottom" || s.dock === "float" || s.dock === void 0 || s.dock === "" ? "hbox" : "vbox";
+    lines.push(`      <${box} id="items" gap="4px" style="actions">`);
+    (s.items ?? []).forEach((it, i) => {
+      if (typeof it.label !== "string" || it.label === "") throw bad(`button ${i + 1} needs a label`);
+      const tip = it.tip ? ` tip="${esc(it.tip)}"` : "";
+      lines.push(`        <button id="item-${i + 1}" text="${esc(it.label)}"${tip}/>`);
+    });
+    lines.push(`      </${box}>`);
+  }
+  lines.push("    </vbox>");
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<layout xmlns="http://waypointmu.net/gmcp-plus/1" format="1" id="${lid}" version="1.0.0">
+  <screen id="${lid}" title="${esc(title)}">
+${lines.join("\n")}
+  </screen>
+</layout>
+`;
+}
+function widgetDoc(kind, s) {
+  if (kind === "log" || kind === "list") return { rows: [] };
+  if (kind === "text") return { text: s.text ?? "" };
+  if (kind === "bars") {
+    const bars = {};
+    for (const b of s.bars ?? []) bars[b.id] = { value: 0, max: typeof b.max === "number" ? b.max : 100 };
+    return { bars };
+  }
+  return {};
+}
+var templates = { widgetXml, widgetDoc, layoutId, dataName, windowId };
+var registrar = null;
+function registerUserWidget(info) {
+  let fn2 = null;
+  const mine = registrar ? registrar(info) : void 0;
+  const h = {
+    onToggle(f) {
+      fn2 = f;
+      if (mine && mine.onToggle) mine.onToggle(f);
+    },
+    update(i) {
+      if (mine && mine.update) mine.update(i);
+    },
+    remove() {
+      if (mine && mine.remove) mine.remove();
+    },
+    toggle(on, world) {
+      if (fn2) fn2(on, world);
+    }
+  };
+  return h;
+}
+function setRegistrar(fn2) {
+  registrar = fn2;
+}
+function stable(v) {
+  if (v === null || typeof v !== "object") return JSON.stringify(v);
+  if (Array.isArray(v)) return "[" + v.map(stable).join(",") + "]";
+  return "{" + Object.keys(v).filter((k) => v[k] !== void 0).sort().map((k) => JSON.stringify(k) + ":" + stable(v[k])).join(",") + "}";
+}
+function header(info) {
+  const rules = info.rules ?? {};
+  const region = info.region !== void 0 ? info.region : info.dock === "float" ? "" : info.dock ?? "";
+  const h = { name: info.name ?? info.title ?? "", icon: info.icon ?? "", region };
+  if (rules.when) h.when = rules.when;
+  if (rules.never) h.never = rules.never;
+  for (const k of Object.keys(h)) if (h[k] === "") delete h[k];
+  return "// @widget " + stable(h);
+}
+var DOCKS = ["left", "right", "top", "bottom", "float"];
+var EVENTS = ["click", "close", "show", "hide"];
+var depth = 0;
+var reg = /* @__PURE__ */ new Map();
+var changeListeners = [];
+function emitChange(type, w, reason) {
+  const e = { type, id: w.id, world: w._world, info: w.info() };
+  if (reason) e.reason = reason;
+  for (const fn2 of [...changeListeners]) {
+    try {
+      fn2(e);
+    } catch (err) {
+      log("error", `cairn.widget.onChange: ${String(err?.message ?? err)}`);
+    }
+  }
+}
+function clock() {
+  const d = /* @__PURE__ */ new Date();
+  return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+}
+function normRows(rows2) {
+  return (rows2 ?? []).map((r) => {
+    if (r === null || typeof r !== "object") return { text: String(r) };
+    return r.text !== void 0 ? r : { ...r, text: String(r.name ?? "") };
+  });
+}
+var Widget = class {
+  /** @internal Use `cairn.widget.<kind>`. */
+  constructor(kind, o) {
+    /** The id. */
+    __publicField(this, "id");
+    /** `log`, `text`, `bars`, `list`, `buttons` or `layout`. */
+    __publicField(this, "kind");
+    /** @internal */
+    __publicField(this, "_world");
+    __publicField(this, "_o");
+    __publicField(this, "_xml");
+    __publicField(this, "_doc");
+    __publicField(this, "_title");
+    __publicField(this, "_desc");
+    __publicField(this, "_icon");
+    __publicField(this, "_rules");
+    __publicField(this, "_settings");
+    __publicField(this, "_handlers", {});
+    __publicField(this, "_offs", []);
+    __publicField(this, "_win", null);
+    __publicField(this, "_layout", null);
+    __publicField(this, "_on", false);
+    __publicField(this, "_closed", false);
+    __publicField(this, "_rebind", false);
+    __publicField(this, "_handle", null);
+    __publicField(this, "_warned", false);
+    __publicField(this, "_bindings", {});
+    if (o === null || typeof o !== "object") throw bad(`cairn.widget.${kind} takes an options table`);
+    if (typeof o.id !== "string" || o.id === "") throw bad(`cairn.widget.${kind}: id is required`);
+    if (o.dock !== void 0 && !DOCKS.includes(o.dock)) throw bad(`dock "${o.dock}" is not one of ${DOCKS.join(", ")}`);
+    if (o.gag && !(typeof o.match !== "undefined")) throw bad("gag needs match");
+    this.id = o.id;
+    this.kind = kind;
+    this._o = o;
+    this._world = o.world ?? "";
+    this._title = o.title ?? o.id;
+    this._desc = o.description ?? "";
+    this._icon = o.icon ?? "";
+    this._rules = o.rules ?? {};
+    this._settings = o.settings ?? [];
+    if (kind === "layout") {
+      if (typeof o.xml !== "string" && o.compiled === void 0) throw bad("cairn.widget.fromLayout: xml is required");
+      this._xml = o.xml ?? "";
+      this._doc = {};
+      for (const k of Object.keys(o.bindings ?? {})) this._bindings[k] = o.bindings[k];
+    } else {
+      this._xml = widgetXml(kind, { ...o, title: this._title });
+      this._doc = widgetDoc(kind, o);
+    }
+    if (o.timer !== void 0 && typeof o.tick !== "function") throw bad("timer needs tick = function");
+    if (o.gag && !client.can("triggers")) throw new CairnError("UNSUPPORTED", "gag needs cairn.triggers, which this host does not have (cairn-lua: not supported)");
+  }
+  /** @internal Starts the widget: registers it, listens to its sources and opens it unless `show` is false. */
+  _start() {
+    const key = this._world + "/" + this.id;
+    const old = reg.get(key);
+    if (old) old._end("replaced");
+    reg.set(key, this);
+    this._handle = registerUserWidget(this.info());
+    this._handle.onToggle((on) => {
+      if (on) this.show();
+      else this.hide();
+    });
+    this._rebind = depth === 0;
+    this._wire();
+    emitChange("add", this);
+    if (this._o.show !== false) this.show();
+  }
+  // -- sources ------------------------------------------------------------------------------
+  _cb(fn2) {
+    return (...a) => {
+      if (this._closed) return;
+      depth++;
+      try {
+        this._bindNow();
+        fn2(...a);
+      } finally {
+        depth--;
+      }
+    };
+  }
+  // A window made outside any callback has no world (cairn-lua, WaypointMU 0.1): at the first callback it is made again, bound.
+  _bindNow() {
+    if (!this._rebind) return;
+    this._rebind = false;
+    if (this._win) {
+      this._shut(false);
+      this._open();
+    }
+  }
+  _wire() {
+    const o = this._o;
+    if (o.match !== void 0) {
+      const test = matcher(o.match);
+      const feed = (text2) => {
+        const r = test(text2);
+        if (r === void 0) return;
+        if (this.kind === "log") this.add(r);
+        else if (this.kind === "text") this.set(typeof r === "string" ? r : r.text);
+      };
+      if (o.gag) {
+        const h = triggers.add({ pattern: "^", style: "regex", kind: "line", fn: this._cb((ev) => {
+          const t = ev.line;
+          if (test(t) !== void 0) {
+            feed(t);
+            line.gag();
+          }
+        }) });
+        this._offs.push(() => triggers.remove(h));
+      } else {
+        const h = game.on("line", this._cb((t) => feed(t)));
+        this._offs.push(() => game.off(h));
+      }
+    }
+    if (o.gmcp !== void 0) {
+      const name = typeof o.gmcp === "string" ? o.gmcp : o.gmcp.name;
+      const h = gmcp.on(name, this._cb((v) => this._fromGmcp(v)));
+      this._offs.push(() => gmcp.off(h));
+    }
+    if (o.timer !== void 0) {
+      const h = timer.every(Number(o.timer), this._cb(() => o.tick(this)));
+      this._offs.push(() => timer.cancel(h));
+    }
+    if (o.store !== void 0) {
+      Promise.resolve(store.get(o.store)).then((v) => {
+        if (!this._closed && v !== void 0 && v !== null) this._restore(v);
+      }, (e) => log("warn", `cairn.widget ${this.id}: store: ${String(e?.message ?? e)}`));
+    }
+  }
+  _fromGmcp(v) {
+    const o = this._o;
+    const fmt = typeof o.gmcp === "object" ? o.gmcp.format : o.format;
+    if (typeof fmt === "function") {
+      const r = fmt(v, this);
+      if (r === void 0 || r === null) return;
+      if (this.kind === "log") (Array.isArray(r) ? r : [r]).forEach((x) => this.add(x));
+      else if (this.kind === "text") this.set(String(r));
+      else if (this.kind === "list") this.rows(r);
+      else if (this.kind === "bars") this.set(r);
+      return;
+    }
+    if (this.kind === "log" && (typeof v === "string" || typeof v === "number")) this.add(String(v));
+    else if (this.kind === "log" && Array.isArray(v)) v.forEach((x) => this.add(String(x)));
+    else if (this.kind === "text" && (typeof v === "string" || typeof v === "number")) this.set(String(v));
+    else if (this.kind === "list" && Array.isArray(v)) this.rows(v);
+    else if (this.kind === "bars" && v && typeof v === "object") {
+      for (const b of o.bars ?? []) {
+        if (typeof b.value !== "string") continue;
+        const max = typeof b.max === "string" ? v[b.max] : b.max;
+        if (typeof v[b.value] === "number") this.set(b.id, v[b.value], typeof max === "number" ? max : void 0);
+      }
+    } else if (!this._warned) {
+      this._warned = true;
+      log("warn", `cairn.widget ${this.id}: gmcp ${String(typeof o.gmcp === "string" ? o.gmcp : o.gmcp.name)} sent a value this widget cannot show; give it a format function`);
+    }
+  }
+  _restore(v) {
+    if (this.kind === "log" && Array.isArray(v)) this._setLines(v);
+    else if (this.kind === "text") this.set(String(v));
+    else if (this.kind === "list" && Array.isArray(v)) this.rows(v);
+    else if (this.kind === "bars" && typeof v === "object") this.set(v);
+  }
+  _save() {
+    const key = this._o.store;
+    if (key === void 0 || this._closed) return;
+    let v;
+    if (this.kind === "log" || this.kind === "list") v = this._doc.rows;
+    else if (this.kind === "text") v = this._doc.text;
+    else if (this.kind === "bars") v = this._doc.bars;
+    else return;
+    Promise.resolve(store.set(key, v)).catch((e) => log("warn", `cairn.widget ${this.id}: store: ${String(e?.message ?? e)}`));
+  }
+  // -- content ------------------------------------------------------------------------------
+  _push() {
+    if (this._layout && this.kind !== "layout") publish(dataName(this.id), this._doc);
+  }
+  _setLines(lines) {
+    this._doc.rows = [];
+    for (const l of lines) this._addRow(l);
+    this._push();
+  }
+  _addRow(line2) {
+    const o = this._o;
+    const r = typeof line2 === "object" && line2 !== null ? line2 : { text: String(line2) };
+    const row = { time: r.time ?? (o.time ? typeof o.time === "function" ? String(o.time()) : clock() : ""), before: r.before ?? "", who: r.who ?? "", text: String(r.text ?? "") };
+    this._doc.rows.push(row);
+    const max = o.max ?? 200;
+    if (this._doc.rows.length > max) this._doc.rows.splice(0, this._doc.rows.length - max);
+  }
+  /** Log: adds a line (a string, or `{text, who, before, time}`). @param line The line. @returns This widget. */
+  add(line2) {
+    if (this.kind !== "log") throw bad(`add is for log widgets, not ${this.kind}`);
+    this._addRow(line2);
+    this._push();
+    this._save();
+    return this;
+  }
+  /** Log: removes every line. @returns This widget. */
+  clear() {
+    if (this.kind === "log") this._setLines([]);
+    else if (this.kind === "list") this.rows([]);
+    else if (this.kind === "text") this.set("");
+    this._save();
+    return this;
+  }
+  /**
+   * Sets what the widget shows. Text: `set(text)`. Bars: `set(id, value, max?)` or `set({id: {value, max}})`.
+   * Log: `set(lines)` replaces the lines. List: `set(rows)` is `rows(rows)`. From a layout: `set(name, doc)` republishes the
+   * local data package `name`.
+   * @returns This widget.
+   */
+  set(...args) {
+    const [a, b, c] = args;
+    if (this.kind === "text") this._doc.text = String(a ?? "");
+    else if (this.kind === "bars") {
+      const put = (id, value, max) => {
+        const cur = this._doc.bars[id];
+        if (!cur) throw bad(`no bar "${id}" in widget ${this.id}`);
+        cur.value = Number(value);
+        if (max !== void 0) cur.max = Number(max);
+      };
+      if (typeof a === "string") put(a, b, c);
+      else if (a && typeof a === "object") for (const id of Object.keys(a)) put(id, a[id].value, a[id].max);
+    } else if (this.kind === "log") {
+      this._setLines(Array.isArray(a) ? a : []);
+      this._save();
+      return this;
+    } else if (this.kind === "list") return this.rows(a);
+    else if (this.kind === "layout") {
+      publish(String(a), b);
+      this._bindings[String(a)] = b;
+      return this;
+    } else throw bad(`set is not for ${this.kind} widgets`);
+    this._push();
+    this._save();
+    return this;
+  }
+  /** List: replaces the rows (strings, or tables with `text` and any other fields). @param rows The rows. @returns This widget. */
+  rows(rows2) {
+    if (this.kind !== "list") throw bad(`rows is for list widgets, not ${this.kind}`);
+    this._doc.rows = normRows(rows2);
+    this._push();
+    this._save();
+    return this;
+  }
+  // -- window -------------------------------------------------------------------------------
+  _winSpec() {
+    const o = this._o;
+    const dock = o.dock ?? "right";
+    const size = o.size ?? (dock === "float" ? { w: "30%", h: "30%" } : { w: "26%", h: "30%" });
+    const spec2 = { id: windowId(this.id), title: this._title, role: o.role ?? this.kind, label: this._title, size };
+    if (o.tab !== void 0 && o.tab !== "") {
+      spec2.surface = "tab";
+      spec2.tabGroup = String(o.tab);
+    } else if (dock === "float") spec2.surface = "float";
+    else {
+      spec2.surface = "dock";
+      spec2.dock = dock;
+    }
+    return spec2;
+  }
+  _build() {
+    if (this.kind === "layout") {
+      for (const k of Object.keys(this._bindings)) publish(k, this._bindings[k]);
+      return loadSource({ xml: this._xml || void 0, compiled: this._o.compiled }, this._o.layoutOptions ?? {});
+    }
+    publish(dataName(this.id), this._doc);
+    const l = loadSource({ xml: this._xml });
+    this._wireElements(l);
+    return l;
+  }
+  _wireElements(l) {
+    const lid = layoutId(this.id);
+    if (this.kind === "buttons") {
+      (this._o.items ?? []).forEach((it, i) => {
+        const el = l.root.find(`${lid}:item-${i + 1}`);
+        if (el) el.on("click", () => this._click({ id: it.id ?? String(i + 1), index: i + 1, label: it.label, send: it.send }, it.send));
+      });
+    } else if (this.kind === "list") {
+      const el = l.root.find(`${lid}:rows`);
+      if (el) el.on("select", (e) => {
+        const v = e && e.value;
+        const idx = typeof v === "number" ? v : void 0;
+        const row = v && typeof v === "object" ? v : idx !== void 0 ? this._doc.rows[idx - 1] ?? this._doc.rows[idx] : void 0;
+        const tpl = this._o.send;
+        this._click({ index: idx, row }, typeof tpl === "string" && row ? tpl.replace(/\{(\w+)\}/g, (_m, k) => String(row[k] ?? "")) : void 0);
+      });
+    }
+  }
+  _click(e, send) {
+    depth++;
+    try {
+      if (send) {
+        try {
+          game.send(send);
+        } catch (err) {
+          log("warn", `cairn.widget ${this.id}: not sent: ${String(err?.message ?? err)}`);
+        }
+      }
+      this._fire("click", e);
+    } finally {
+      depth--;
+    }
+  }
+  _open() {
+    let mine = null;
+    try {
+      let l = this._build();
+      try {
+        mine = wm.window(this._winSpec(), l.root);
+      } catch (e) {
+        if (!/taken/.test(String(e?.message ?? e))) throw e;
+        try {
+          l.dispose?.();
+        } catch {
+        }
+        try {
+          abi.wm.op(windowId(this.id), "close");
+        } catch {
+        }
+        l = this._build();
+        mine = wm.window(this._winSpec(), l.root);
+      }
+      this._layout = l;
+    } catch (e) {
+      log("error", `cairn.widget ${this.id}: cannot open its window: ${String(e?.message ?? e)}`);
+      return;
+    }
+    this._win = mine;
+    this._on = true;
+    mine.on("close", () => {
+      if (this._win !== mine) return;
+      this._win = null;
+      try {
+        this._layout?.dispose?.();
+      } catch {
+      }
+      this._layout = null;
+      this._on = false;
+      this._fire("close", { reason: "user" });
+      if (!this._closed) {
+        this._handle?.update(this.info());
+        emitChange("hide", this);
+      }
+    });
+  }
+  _shut(notify) {
+    const w = this._win;
+    this._win = null;
+    if (w) {
+      try {
+        w.close();
+      } catch {
+      }
+    }
+    try {
+      this._layout?.dispose?.();
+    } catch {
+    }
+    this._layout = null;
+    this._on = false;
+    if (notify) {
+      this._handle?.update(this.info());
+      emitChange("hide", this);
+    }
+  }
+  /** Opens the window if it is closed. @returns This widget. */
+  show() {
+    if (this._closed || this._win) return this;
+    this._open();
+    if (this._win) {
+      this._handle?.update(this.info());
+      this._fire("show", {});
+      emitChange("show", this);
+    }
+    return this;
+  }
+  /** Closes the window and keeps the widget: its sources go on feeding it, `show` opens it again. @returns This widget. */
+  hide() {
+    if (this._closed || !this._win) return this;
+    this._shut(true);
+    this._fire("hide", {});
+    return this;
+  }
+  /** Removes the widget: its window and every listener it made. @returns Nothing. */
+  close() {
+    this._end("closed");
+  }
+  /** @internal */
+  _end(reason) {
+    if (this._closed) return;
+    this._shut(false);
+    this._closed = true;
+    for (const off of this._offs.splice(0)) {
+      try {
+        off();
+      } catch {
+      }
+    }
+    const key = this._world + "/" + this.id;
+    if (reg.get(key) === this) reg.delete(key);
+    if (reason !== "replaced") this._fire("close", { reason });
+    this._handlers = {};
+    this._handle?.remove();
+    emitChange("remove", this, reason);
+  }
+  /**
+   * Listens to an event: `click` (a button, or a list row), `close` (`{reason}`: `user`, `closed`), `show` or `hide`.
+   * @param ev The event.
+   * @param fn The listener.
+   * @returns This widget.
+   * @throws UNKNOWN_EVENT
+   */
+  on(ev, fn2) {
+    var _a;
+    if (!EVENTS.includes(ev)) throw new CairnError("UNKNOWN_EVENT", `no widget event ${String(ev)}`);
+    if (typeof fn2 !== "function") throw bad("on needs a function");
+    ((_a = this._handlers)[ev] ?? (_a[ev] = [])).push(fn2);
+    return this;
+  }
+  _fire(ev, e) {
+    for (const fn2 of [...this._handlers[ev] ?? []]) {
+      try {
+        fn2(e);
+      } catch (err) {
+        log("error", `cairn.widget ${this.id} ${ev}: ${String(err?.message ?? err)}`);
+      }
+    }
+  }
+  /** The loaded layout while the window is open (its elements by id), else null. @returns The layout. */
+  layout() {
+    return this._layout;
+  }
+  /** The window while it is open, else null. @returns The window. */
+  window() {
+    return this._win;
+  }
+  /** What the widget manager is told about this widget. @returns A new WidgetInfo. */
+  info() {
+    const o = this._o;
+    const dock = o.dock ?? "right";
+    const rules = {};
+    if (this._rules.when) rules.when = this._rules.when;
+    if (this._rules.never) rules.never = this._rules.never;
+    const i = {
+      id: this.id,
+      name: this._title,
+      title: this._title,
+      description: this._desc,
+      icon: this._icon,
+      kind: this.kind,
+      owner: "script",
+      package: "",
+      source: "script",
+      world: this._world,
+      region: dock === "float" ? "" : dock,
+      dock,
+      size: o.size ?? (dock === "float" ? { w: "30%", h: "30%" } : { w: "26%", h: "30%" }),
+      version: o.version ?? "",
+      createdBy: "you",
+      builtIn: false,
+      installed: true,
+      on: this._on,
+      onAll: false,
+      rules
+    };
+    if (this._settings.length) i.settings = [...this._settings];
+    return i;
+  }
+  /**
+   * Changes what the manager shows: `title` (or `name`), `description`, `icon`, `rules`, `settings`, `version`.
+   * @param patch The fields to change.
+   * @returns This widget.
+   */
+  setInfo(patch) {
+    for (const k of Object.keys(patch ?? {})) {
+      if (k === "title" || k === "name") {
+        this._title = String(patch[k]);
+        if (this._win) {
+          try {
+            this._win.title = this._title;
+          } catch {
+          }
+        }
+      } else if (k === "description") this._desc = String(patch[k]);
+      else if (k === "icon") this._icon = String(patch[k]);
+      else if (k === "rules") this._rules = patch[k] ?? {};
+      else if (k === "settings") this._settings = patch[k] ?? [];
+      else if (k === "version") this._o = { ...this._o, version: String(patch[k]) };
+      else throw bad(`setInfo cannot change ${k}`);
+    }
+    if (!this._closed) {
+      this._handle?.update(this.info());
+      emitChange("info", this);
+    }
+    return this;
+  }
+};
+function matcher(m) {
+  if (typeof m === "function") return (t) => {
+    const r = m(t);
+    return r === true ? t : r === false || r === void 0 || r === null ? void 0 : r;
+  };
+  if (Array.isArray(m)) {
+    const words = m.map((w) => String(w).toLowerCase());
+    return (t) => {
+      const l = t.toLowerCase();
+      return words.some((w) => l.includes(w)) ? t : void 0;
+    };
+  }
+  const re = m instanceof RegExp ? new RegExp(m.source, m.flags.replace("g", "")) : typeof m === "string" ? new RegExp(m) : null;
+  if (!re) throw bad("match is words (an array), a pattern, or a function");
+  return (t) => re.test(t) ? t : void 0;
+}
+function make(kind) {
+  return (o) => {
+    const w = new Widget(kind, o);
+    w._start();
+    return w;
+  };
+}
+var makeList = make("list");
+var widget = {
+  /** A scrolling list of lines; `match` catches game lines. @param o `{id, title, dock, max, match, ...}`. @returns The widget. */
+  log: make("log"),
+  /** One block of text; `w.set(text)`. @param o `{id, title, dock, text, ...}`. @returns The widget. */
+  text: make("text"),
+  /** Gauges; `w.set("hp", 420, 500)`. @param o `{id, title, dock, bars: [{id, label, max, colour}], ...}`. @returns The widget. */
+  bars: make("bars"),
+  /**
+   * With options: rows, with optional columns and a click action (`{id, title, dock, columns, send, ...}`), a widget.
+   * With no argument: the widgets this script made, as WidgetInfo (the same as `all`).
+   * @param o The options, or nothing.
+   * @returns The widget, or the list of WidgetInfo.
+   */
+  list(o) {
+    return o === void 0 ? widget.all() : makeList(o);
+  },
+  /** A row of buttons that send a command. @param o `{id, title, dock, items: [{label, send, tip}], ...}`. @returns The widget. */
+  buttons: make("buttons"),
+  /** The declarative route: layout XML (or a compiled layout) with `{@Name:path}` bindings, under the same lifecycle. @param o `{id, xml, bindings, title, dock, ...}`. @returns The widget. */
+  fromLayout: make("layout"),
+  /** The widgets this script made, as WidgetInfo. @returns A list of WidgetInfo. */
+  all() {
+    return [...reg.values()].map((w) => w.info());
+  },
+  /** The widget with this id. @param id The id. @param world The world, `""` for the script's own. @returns The widget, or undefined. */
+  get(id, world = "") {
+    return reg.get(world + "/" + id);
+  },
+  /**
+   * Listens to widgets being added, removed or changed: `fn({type, id, world, info, reason?})`, `type` being `add`,
+   * `remove`, `info`, `show` or `hide`.
+   * @param fn The listener.
+   * @returns A function that stops it.
+   */
+  onChange(fn2) {
+    changeListeners.push(fn2);
+    return () => {
+      const i = changeListeners.indexOf(fn2);
+      if (i >= 0) changeListeners.splice(i, 1);
+    };
+  },
+  /** The `// @widget {json}` header line for a widget's info. @param info A WidgetInfo or options. @returns The line. */
+  header,
+  /** Fills the registration hook (the engine does). @param fn The registrar, or null. */
+  setRegistrar,
+  /** @internal The templates, for the tests. */
+  _templates: templates,
+  /** The registration hook itself. @param info A WidgetInfo. @returns The handle. */
+  registerUserWidget
+};
+
+// src/workspace.ts
+var Workspace = class {
+  constructor(tree) {
+    __publicField(this, "tree", tree);
+    __publicField(this, "_handlers", /* @__PURE__ */ new Map());
+    /**
+     * The elements of the workspace's panes.
+     */
+    __publicField(this, "elements", []);
+  }
+  /**
+   * Subscribes to the workspace's events.
+   * @param ev The event name.
+   * @param fn The listener.
+   * @returns A function that removes the listener.
+   */
+  on(ev, fn2) {
+    let l = this._handlers.get(ev);
+    if (!l) {
+      l = [];
+      this._handlers.set(ev, l);
+    }
+    l.push(fn2);
+    return () => {
+      const i = l.indexOf(fn2);
+      if (i >= 0) l.splice(i, 1);
+    };
+  }
+  _event(e) {
+    const type = e.name.replace(/^workspace\./, "");
+    const evt = { type, value: e.value, command: type === "command" ? e.value : void 0 };
+    for (const fn2 of this._handlers.get(type) || []) fn2(evt);
+  }
+  find(id) {
+    return registry.get(id);
+  }
+  /**
+   * Sets the status line text for a segment.
+   * @param id The segment id.
+   * @param text The text.
+   */
+  status(id, text2) {
+    abi.workspace.call(this.tree, "status", id, text2);
+  }
+  /**
+   * Sets the workspace's title.
+   * @param t The title.
+   */
+  set title(t) {
+    abi.workspace.call(this.tree, "title", t);
+  }
+  /**
+   * Enables or disables a menu command.
+   * @param command The command.
+   * @param on Whether it is enabled.
+   */
+  enable(command2, on) {
+    abi.workspace.call(this.tree, "enable", command2, on);
+  }
+  /**
+   * Gives a pane the focus.
+   * @param pane The pane's id.
+   */
+  focus(pane) {
+    abi.workspace.call(this.tree, "focus", pane);
+  }
+  /**
+   * Closes the workspace.
+   */
+  close() {
+    abi.workspace.call(this.tree, "close");
+  }
+  /**
+   * Asks the player for a line of text.
+   * @param label The question.
+   * @param def The default answer.
+   * @returns The answer, or null if the player cancelled.
+   */
+  prompt(label, def = "") {
+    flush();
+    return new Promise((resolve2) => {
+      const r = abi.workspace.call(this.tree, "prompt", label, def, (v, ok) => resolve2(ok ? v : null));
+      if (r === void 0 || r === null) resolve2(null);
+    });
+  }
+  /**
+   * Asks the player to confirm.
+   * @param text The question.
+   * @returns True if the player confirmed.
+   */
+  confirm(text2) {
+    flush();
+    return new Promise((resolve2) => {
+      const r = abi.workspace.call(this.tree, "confirm", text2, (ok) => resolve2(ok));
+      if (r === void 0 || r === null) resolve2(false);
+    });
+  }
+};
+function paneOf(p, els) {
+  if (p.element) {
+    els.push(p.element);
+    return { id: p.id, node: p.element._node() };
+  }
+  return {
+    id: p.id || "",
+    dir: p.dir === "column" ? "col" : p.dir || "row",
+    sizes: (p.children || []).map((c) => len(c.size) || "1fr"),
+    children: (p.children || []).map((c) => paneOf(c, els))
+  };
+}
+function workspace(spec2) {
+  flush();
+  const els = [];
+  const keymap = {};
+  const menus = (spec2.menus || []).map((m) => ({
+    label: m.label,
+    items: (m.items || []).map((it) => {
+      if (it.key && it.command) keymap[it.key] = it.command;
+      return { label: it.label, cmd: it.command || "", key: it.key || "", sep: !!it.sep };
+    })
+  }));
+  let status = [];
+  if (spec2.status instanceof Element) status = spec2.status._props.segments || [];
+  else if (Array.isArray(spec2.status)) status = spec2.status;
+  status = status.map((s) => ({ id: s.id || "", text: s.text || "" }));
+  let ws = null;
+  const tree = abi.workspace.open({ id: spec2.id || "", title: spec2.title, menus, panes: paneOf(spec2.panes, els), status, keymap }, (e) => ws && ws._event(e));
+  ws = new Workspace(tree);
+  ws.elements.push(...els);
+  for (const el of els) el._mount(tree);
+  return ws;
+}
+
 // src/mud3d.ts
 var host2 = abi;
 var entries = /* @__PURE__ */ new Map();
@@ -6500,9 +7213,9 @@ var View = class extends Element {
         this._across = Math.max(0, finite(v, this._across));
         this._stage._place();
       } else if (k === "depth") {
-        const depth = near(v);
-        if (depth !== this._depth) {
-          this._depth = depth;
+        const depth2 = near(v);
+        if (depth2 !== this._depth) {
+          this._depth = depth2;
           this._stage?._place();
         }
       } else {
@@ -6529,8 +7242,8 @@ var View = class extends Element {
     return this.update({ size });
   }
   /** Says how near a ship on a stage is; a higher one is painted over a lower one. Nothing is drawn again. */
-  depth(depth) {
-    return this.update({ depth });
+  depth(depth2) {
+    return this.update({ depth: depth2 });
   }
   /** cairn-lua keeps pictures all round ready for this ship; a host's renderer is not told. */
   ring(on) {
@@ -6810,6 +7523,7 @@ var api = {
   mud3d,
   xml,
   wm,
+  widget,
   Stack,
   Grid,
   Split,
@@ -6925,6 +7639,7 @@ export {
   Tree,
   Verb,
   Viewscreen,
+  Widget,
   Window,
   WindowManager,
   Workspace,
@@ -6978,6 +7693,7 @@ export {
   tween,
   verb,
   version,
+  widget,
   wm,
   workspace,
   worlds,
