@@ -62,7 +62,7 @@ func (e *Engine) gameTypeLine(s *session, plain string) bool {
 	return gag
 }
 
-// gameTypeMessage feeds MSSP.
+// gameTypeMessage feeds MSSP and GMCP.
 func (e *Engine) gameTypeMessage(s *session, proto, name, raw string, value any) {
 	if s.gt == nil {
 		return
@@ -72,6 +72,8 @@ func (e *Engine) gameTypeMessage(s *session, proto, name, raw string, value any)
 	case "mssp":
 		v, _ := value.(string)
 		changed = s.gt.MSSP(name, v)
+	case "gmcp":
+		changed = s.gt.GMCP(name, raw)
 	}
 	if changed {
 		e.gameTypeChanged(s)

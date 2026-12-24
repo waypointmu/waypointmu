@@ -189,3 +189,18 @@ func TestAttachedGameTypeUnknown(t *testing.T) {
 		}
 	})
 }
+
+// The game says what it is over GMCP (GNext.Core.Welcome's server name): the session's type follows.
+func TestGameTypeFromGMCPWelcome(t *testing.T) {
+	sb := "\xff\xfa\xc9GNext.Core.Welcome {\"edition\":1,\"server\":{\"name\":\"CobraMUSH\",\"version\":\"1.0\"},\"limits\":{}}\xff\xf0"
+	g := newScriptGame(t, "\xff\xfb\xc9"+sb+"hello\r\n", nil)
+	e, r := newEngine(t)
+	info, err := e.Connect(WorldSpec{Name: "cobra", Host: "127.0.0.1", Port: g.port()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, r, "detected", func() bool { return sessionGameType(e, info.ID).GameType == "cobramush" })
+	if got := sessionGameType(e, info.ID); got.GameTypeSource != "gmcp" || got.GameFamily != "mush" {
+		t.Fatalf("%+v", got)
+	}
+}

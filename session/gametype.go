@@ -3,6 +3,7 @@
 package session
 
 import (
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"strconv"
@@ -37,9 +38,10 @@ func kind(t, family, name, banner string) GameKind {
 // list and the patterns are squatClient's; "other" is valid as an override but is not a kind
 // (its family is empty, so it gets no modules).
 var GameKinds = []GameKind{
-	kind("pennmush", "mush", "PennMUSH", `\bpenn\s?mush\b`),
+	// CobraMUSH comes first: it is derived from PennMUSH and its text may name PennMUSH too.
 	kind("cobramush", "mush", "CobraMUSH", `\bcobra\s?mush\b`),
-	kind("tinymux", "mush", "TinyMUX", `\b(tiny\s?mux|mux\s+2\.\d)`),
+	kind("pennmush", "mush", "PennMUSH", `\bpenn\s?mush\b`),
+	kind("tinymux", "mush", "TinyMUX", `\b(tiny\s?mux|mux\s+[23]\.\d)`),
 	kind("tinymush", "mush", "TinyMUSH", `\btiny\s?mush\b`),
 	kind("rhostmush", "mush", "RhostMUSH", `\brhost\s?(mush|msh)`),
 	kind("tinymuse", "mush", "TinyMUSE (MicroMUSE, PernMUSE...)", `\b(tiny\s?muse|micro\s?muse|pern\s?muse|muse\s+(version|\d))`),
@@ -66,6 +68,7 @@ const (
 	GameSourceWorld  = "world"  // the world's setting (worlds.json gameType, /worldset game_type)
 	GameSourceUser   = "user"   // chosen for this connection (/gametype, the tab's settings)
 	GameSourceMSSP   = "mssp"   // MSSP CODEBASE, FAMILY or NAME
+	GameSourceGMCP   = "gmcp"   // the game's GNext.Core.Welcome names the server
 	GameSourceProbe  = "probe"  // the game's answer to think [version()]
 	GameSourceBanner = "banner" // the welcome text
 	GameSourceHint   = "hint"   // the TF world type (tiny.mush, lp, diku...): a guess
@@ -76,6 +79,7 @@ const (
 const (
 	confOverride = 1.0
 	confCodebase = 0.95 // MSSP CODEBASE names the server software
+	confGMCP     = 0.9  // GNext.Core.Welcome {"server": {"name": "CobraMUSH"}}
 	confProbe    = 0.9  // version() answered with a name
 	confProbeMU  = 0.6  // version() answered, but no name we know: some MU*
 	confBanner   = 0.7  // the welcome screen names the software
@@ -152,14 +156,38 @@ func ParseVersionReply(lines []string) string {
 }
 
 // msspFamilies maps MSSP FAMILY values (the MSSP specification's list) to a kind.
+// PennMUSH reports FAMILY "TinyMUD" (the TinyMUD series), TinyMUX "TinyMUX": a family says the series,
+// so "tinymud" is the generic MU* kind and only a server's own name is a specific one.
 var msspFamilies = map[string]string{
 	"dikumud": "diku", "lpmud": "lpmud", "moo": "lambdamoo", "tinymud": "mush", "evennia": "evennia",
 	"coffeemud": "coffeemud", "coldmud": "coldmud", "mush": "mush", "mux": "tinymux", "muck": "muck",
+	"tinymux": "tinymux", "tinymush": "tinymush", "pennmush": "pennmush", "cobramush": "cobramush",
+	"rhostmush": "rhostmush", "rhost": "rhostmush", "circlemud": "circlemud", "rom": "rom", "merc": "rom",
+	"smaug": "smaug", "tinymuse": "tinymuse", "tinymuck": "muck", "fuzzball": "muck",
+}
+
+// codebaseWords are bare MSSP CODEBASE values the banner patterns do not match: "MUX", "Rhost", "Penn".
+var codebaseWords = map[string]string{
+	"mux": "tinymux", "tinymux": "tinymux", "mux2": "tinymux", "rhost": "rhostmush", "penn": "pennmush",
+	"cobra": "cobramush", "tinymush": "tinymush",
+}
+
+// codebaseKind is the kind an MSSP CODEBASE (or NAME) value names: the banner patterns first, then
+// a bare short name ("MUX 2.13", "Rhost").
+func codebaseKind(v string) string {
+	if t := SniffGameType(v); t != "" {
+		return t
+	}
+	w := strings.ToLower(strings.TrimSpace(v))
+	if i := strings.IndexAny(w, " \t/-_0123456789"); i > 0 {
+		w = w[:i]
+	}
+	return codebaseWords[w]
 }
 
 // hintTypes maps the TF world type (its part before the first dot, or the dot suffix) to a kind.
 var hintTypes = map[string]string{
-	"mush": "mush", "mux": "tinymux", "penn": "pennmush", "pennmush": "pennmush", "cobra": "cobramush",
+	"mush": "mush", "mux": "tinymux", "tinymux": "tinymux", "tinymush": "tinymush", "rhostmush": "rhostmush", "penn": "pennmush", "pennmush": "pennmush", "cobra": "cobramush",
 	"cobramush": "cobramush", "rhost": "rhostmush", "muck": "muck", "moo": "lambdamoo", "lp": "lpmud",
 	"lpp": "lpmud", "diku": "diku", "circle": "circlemud", "evennia": "evennia",
 }
@@ -357,13 +385,33 @@ func (d *Detector) MSSP(name, value string) bool {
 	}
 	switch strings.ToUpper(name) {
 	case "CODEBASE":
-		return d.offer(finding{SniffGameType(v), GameSourceMSSP, confCodebase, "MSSP CODEBASE=" + v})
+		return d.offer(finding{codebaseKind(v), GameSourceMSSP, confCodebase, "MSSP CODEBASE=" + v})
 	case "FAMILY":
 		return d.offer(finding{msspFamilies[strings.ToLower(v)], GameSourceMSSP, confFamily, "MSSP FAMILY=" + v})
 	case "NAME":
 		return d.offer(finding{SniffGameType(v), GameSourceMSSP, confName, "MSSP NAME=" + v})
 	}
 	return false
+}
+
+// GMCP looks at one GMCP message the game sent (its package name and JSON text). GNext.Core.Welcome
+// carries {"server": {"name": "CobraMUSH", "version": ...}}, the game saying what it is. It reports
+// a change.
+func (d *Detector) GMCP(pkg, raw string) bool {
+	if !strings.EqualFold(pkg, "GNext.Core.Welcome") || raw == "" {
+		return false
+	}
+	var m struct {
+		Server struct {
+			Name    string `json:"name"`
+			Version string `json:"version"`
+		} `json:"server"`
+	}
+	if json.Unmarshal([]byte(raw), &m) != nil || m.Server.Name == "" {
+		return false
+	}
+	return d.offer(finding{codebaseKind(m.Server.Name), GameSourceGMCP, confGMCP,
+		strings.TrimSpace("GMCP GNext.Core.Welcome server=" + m.Server.Name + " " + m.Server.Version)})
 }
 
 // ProbeDue reports whether a version probe should be sent now: nothing better than a guess is
