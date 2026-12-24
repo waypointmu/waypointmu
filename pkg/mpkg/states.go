@@ -670,6 +670,9 @@ func (m *Manager) ActivateGlobal(id string) error {
 
 // DeactivateGlobal switches a client-wide activation off (its exclusions are kept).
 func (m *Manager) DeactivateGlobal(id string) error {
+	if err := m.managedErr(id, "switched off"); err != nil {
+		return err
+	}
 	if IsStdID(id) {
 		return m.stdDeactivateGlobal(id)
 	}
@@ -683,6 +686,11 @@ func (m *Manager) DeactivateGlobal(id string) error {
 
 // SetGlobalExcluded excludes a world from a client-wide activation (or includes it again).
 func (m *Manager) SetGlobalExcluded(id, world string, excluded bool) error {
+	if excluded {
+		if err := m.managedErr(id, "switched off in a world"); err != nil {
+			return err
+		}
+	}
 	if IsStdID(id) {
 		return m.stdExclude(id, world, excluded)
 	}

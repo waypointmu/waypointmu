@@ -151,12 +151,23 @@ func TestManagedRefusedOnEveryPath(t *testing.T) {
 	if _, err := m.Enable("W", id); err != nil {
 		t.Errorf("enable: %v", err)
 	}
-	if _, err := m.Disable("W", id); err != nil {
-		t.Errorf("disable: %v", err)
+	// a managed library cannot be switched off, from any caller
+	if _, err := m.Disable("W", id); !errors.Is(err, ErrManaged) {
+		t.Errorf("disable: %v, want a managed refusal", err)
 	}
-	// Remove here is a disable, as for every package that comes with the client; nothing is uninstalled
-	d3, _ := ok(t)
+	if _, err := m.Deactivate("W", id); !errors.Is(err, ErrManaged) {
+		t.Errorf("deactivate: %v, want a managed refusal", err)
+	}
+	if err := m.DeactivateGlobal(id); !errors.Is(err, ErrManaged) {
+		t.Errorf("deactivate global: %v, want a managed refusal", err)
+	}
+	if err := m.SetGlobalExcluded(id, "W", true); !errors.Is(err, ErrManaged) {
+		t.Errorf("exclude: %v, want a managed refusal", err)
+	}
+	// Remove here would be a disable: refused; nothing is uninstalled
+	d3, e3 := failing(t)
 	m.Uninstall("W", id, d3)
+	wantManaged(t, "uninstall", *e3)
 	if _, found := m.stdGet("", id); !found {
 		t.Fatal("a managed package was uninstalled")
 	}

@@ -1181,6 +1181,10 @@ func (m *Manager) Enable(world, name string) (string, error) {
 
 // Disable removes everything a package made and keeps it installed.
 func (m *Manager) Disable(world, name string) (string, error) {
+	// a managed library cannot be switched off, in a world or anywhere (Deactivate and the Package Manager's toggles come here)
+	if err := m.managedErr(name, "switched off"); err != nil {
+		return "", err
+	}
 	world = m.canon(world)
 	if IsStdID(name) {
 		return m.stdDisable(world, name)
@@ -1234,9 +1238,8 @@ func (m *Manager) Reload(world, name string) (string, error) {
 // installed (not linked) package, its folder.
 func (m *Manager) Uninstall(world, name string, done Done) {
 	world = m.canon(world)
-	// a managed package that is a world package is only ever disabled where the player asks (the rule of
-	// every package that comes with the client, stdDisableHere); one that is not cannot be removed at all
-	if m.IsManaged(name) && !(IsStdID(name) && m.IsShipped(name)) {
+	// a managed package cannot be removed, and removing it from a world would switch it off, which is refused too
+	if m.IsManaged(name) {
 		done.call("", &ManagedError{ID: name, Op: "uninstalled"})
 		return
 	}
