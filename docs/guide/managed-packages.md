@@ -41,8 +41,10 @@ desktop does not.
   a game's offer. This is the manager's rule, not the buttons': the Package Manager, the `/package` commands, the
   `wpmu.pkg` JavaScript API and GMCP+ offers all reach the same refusal. The engine's `LibraryOp`/`PackageAction` and
   `UpdateLibraries` refuse or skip it too.
-- **Still the user's:** switching it on or off in a world, its settings, its data, its permissions. "Remove from world" of a
-  managed *world* package that comes with the client is what it already is for every shipped package: a disable.
+- **Cannot be switched off.** `Disable`, `Deactivate`, `DeactivateGlobal`, excluding a world from a client-wide activation and
+  "Remove from world" are refused with the same typed error ("... cannot be switched off ..."). Enabling is harmless and
+  allowed. Hosts hide the switch for a managed package (the Package Manager shows no Switch off, Deactivate, Remove or Exclude).
+- **Still the user's:** its settings, its data, its permissions.
 - **Listed as managed.** `mpkg.LibraryItem` and the engine's `LibItem` (`LibraryItem` on the wire) carry `managed: true` and
   `managedVersion`; `RegistryItem` the same. A managed registry item is always `installed`, `installedVersion` is the build's
   version, `update` is never set (the registry's newer release is the next app's).
@@ -64,13 +66,21 @@ calls it from `newGPlus`):
 
 ## The web client
 
-`cmd/wpmu-web/managed.go` makes the set from what the build carries, the same four groups `tools/check-core-packages` checks
-against the signed registry, so it cannot be a hand copy:
+The web client manages exactly four libraries, `tf-lib`, `cairn-tf`, `cairn-js` and `cairn-lua`
+(`cmd/wpmu-web/managed.go`: `managedLibs` from the bundle's `pkgs/` folders, plus the engine's `stdlib.Sources`). They are
+pinned to the build and locked as above, and cannot be switched off.
 
-1. the system libraries of the bundle (`default/usr/local/share/waypointmu/pkgs/<id>/<version>`: help, cairn-tf, tf-lib, ...);
-2. `cairn-lua` and `cairn-js` (the engine's `stdlib.Sources`);
-3. the packages compiled into the page (`pinned/`: the widgets, layout-core);
-4. the page's own extensions (`pageExtensions` in `registry.go`: the MUSH Object Editor).
+Everything else the build carries is **baked**, not managed: help (a system library of the bundle), the packages compiled into
+the page (`pinned/`: layout-core, waypoint-art-kit, waypoint-chat, waypoint-favlayouts, waypoint-mapper, waypoint-vitals) and the
+page's own extension (`pageExtensions`: the MUSH Object Editor). A baked package comes with the app as a shipped default, is
+there when the user has nothing else, and is kept at the registry's newest at build time (`check-core-packages`, run by
+`build.sh`). What the user can do with one: it shows normally in the Package Manager, an Update available appears when the
+registry has a newer release and installing it works as for any package; what the user installed or updated is never replaced by
+the build's copy, and the compiled-in copy steps aside for it (`installedAtLeast`: the installed copy, when at least as new as
+the compiled-in one, is listed in its place, and the compiled-in widget is not started or is stopped). A package compiled into
+the page cannot be deleted from the build: Uninstall of one is the disable the manager already makes for every package that comes
+with the client (switched off in the world, data kept); an update installed over it can be uninstalled, which brings the
+compiled-in copy back. A newer build replaces only an older or missing copy.
 
 A browser keeps its files between visits, so an earlier visit's folders (`pkgs/help/0.3.2`, a dropped file of a package
 folder) stay. `defaultlibs.Prune` removes, after the bundle is written, whatever of a package folder the bundle no longer

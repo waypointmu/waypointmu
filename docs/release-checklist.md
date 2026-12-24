@@ -55,18 +55,27 @@ the front end that shows the link (put such a link inside a `<!-- tui -->` block
 
 A package published to the repository after the check passes needs the check again before the release is tagged.
 
-## Managed packages (the baked-in system libraries)
+## Managed and baked packages (web client)
 
-What a build carries of the system libraries is **managed**: the user cannot update, downgrade, switch the version of or
-uninstall it, and the build's copy replaces whatever an earlier install or visit left (docs/guide/managed-packages.md). So:
+The web client carries two kinds of package, and `check-core-packages` labels each line `[managed]` or `[baked]`:
 
-1. A release needs no "Update" step for those libraries: the app updating is the update. If a library must change, change it in
-   the build (the steps above), do not publish a fix that relies on users pressing Update.
-2. The web client's managed set is derived from the build (the bundle's `pkgs/`, cairn, `pinned/`, `pageExtensions`), the same
-   groups `check-core-packages` verifies, so a drift the check reports is also what the Package Manager would show as managed
-   at the old version. Keep `pageExtensions` (registry.go) in step with `webui/src/extensions/catalog.ts`.
-3. After deploying, in a real browser that visited an earlier build: open Package Manager > Updates. help, cairn-js, cairn-lua,
-   cairn-tf, tf-lib and object-editor-client must not be listed, the Updates count excludes them, and Installed shows them with
-   the Managed badge and no Update/Uninstall/More version control. The console shows one "managed package ..." line per copy
-   that was replaced.
-4. The desktop client does not use the managed seam: its system libraries update by the usual Update. Only the web client declares a set.
+- **Managed**, exactly four: `tf-lib`, `cairn-tf`, `cairn-js`, `cairn-lua`. Pinned to the build and locked: the user cannot
+  install, update, uninstall, switch the version of or switch them off (per world or globally); the build's copy replaces
+  whatever an earlier visit left (docs/guide/managed-packages.md). An update reaches them only with the app.
+- **Baked**: help, layout-core, waypoint-art-kit, waypoint-chat, waypoint-favlayouts, waypoint-mapper, waypoint-vitals and
+  object-editor-client. They come with the app as shipped defaults and are the user's like any package: the registry's
+  newer release shows as Update available and can be installed, and a copy the user installed or updated runs instead of the
+  compiled-in one (the build's copy replaces only a missing or older one, never what the user installed).
+
+So:
+
+1. Both kinds must be the registry's newest at build time: `build.sh` syncs them (`web/sync-system-packages.sh`, `make editor`,
+   `web/pin-packages.sh`) and refuses to build while `check-core-packages` reports drift. A baked package behind the registry
+   would show a needless Update on a fresh build; a managed one would be stuck behind, as the user cannot update it.
+2. The managed set is the list in `cmd/wpmu-web/managed.go` (`managedLibs` plus the engine's cairn); `check-core-packages`
+   keeps the same four (`managedIDs`). Change them together. Keep `pageExtensions` (registry.go) in step with
+   `webui/src/extensions/catalog.ts`.
+3. After deploying, in a real browser that visited an earlier build: Package Manager > Installed shows the Managed badge on
+   only the four, with no switch or actions; the baked ones show no badge; Updates lists only real updates.
+4. The desktop client does not use the managed seam: its system libraries update by the usual Update. Only the web client
+   declares a set.
