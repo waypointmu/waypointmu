@@ -144,6 +144,9 @@ func DecodeClient(frame []byte) (cf ClientFrame, known bool, err error) {
 		if m.Session == "" || m.Cols < 1 || m.Cols > 1000 || m.Rows < 1 || m.Rows > 1000 {
 			return cf, true, fmt.Errorf("resize: session and 1..1000 cols/rows required")
 		}
+		if m.NAWS < 0 || m.NAWS > 1000 {
+			return cf, true, fmt.Errorf("resize: naws must be 0..1000")
+		}
 		cf.Msg = m
 	case TCaps:
 		var m CapsReq

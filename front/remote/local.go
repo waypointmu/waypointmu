@@ -53,6 +53,16 @@ type LocalRunner interface {
 	Data(world string, msg any, live bool)
 }
 
+// NAWSRule is what a LocalRunner may also implement: this display's own rule for the width a game is
+// told (TinyFugue's %wrap/%wrapsize). With it the Link sends that width with every window size, so the
+// relay tells the game this display's width while this display is in charge of the session.
+type NAWSRule interface {
+	// NAWSWidth is the width to tell the game for a window cols wide; any goroutine.
+	NAWSWidth(cols int) int
+	// OnNAWSChange calls f when the rule moved what NAWSWidth gives; f must not block.
+	OnNAWSChange(f func())
+}
+
 // LocalSessions is what a LocalRunner may also implement to hear an attached world's session
 // state (connected, ended, a reconnect under a new session id), for its connection events.
 type LocalSessions interface {
@@ -112,6 +122,12 @@ func (x *Local) SetLink(l LocalLink) {
 	x.mu.Lock()
 	x.link = l
 	x.mu.Unlock()
+	// a runner with a width rule of its own (this display's %wrap) rules the width the relay tells the game
+	if nl, ok := l.(interface{ SetNAWSRule(NAWSRule) }); ok {
+		if r, ok := x.cfg.Runner.(NAWSRule); ok {
+			nl.SetNAWSRule(r)
+		}
+	}
 }
 
 // ID implements head.Head (the front end's head's).

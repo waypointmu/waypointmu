@@ -146,6 +146,7 @@ type Link struct {
 	agreed    []string
 	focus     map[string]ScriptFocus // head.scripts per session (scripts.go)
 	lk        linkLock               // the control lock as the engine told it (lock.go)
+	rule      NAWSRule               // this display's width rule, when it has one (SetNAWSRule)
 	size      map[string][2]int      // the window's last size per session (cols, rows): sent again after an attach
 	joins     map[string]mux.Caps    // sessions whose GMCP+ this display presents (gplus.go)
 	sent      map[string]bool        // joins sent on this connection
@@ -687,7 +688,46 @@ func (l *Link) resendSize(ctx context.Context, c *wire.Client, session string) {
 	sz, ok := l.size[session]
 	l.mu.Unlock()
 	if ok {
-		_ = c.Resize(ctx, session, sz[0], sz[1])
+		_ = l.sendSize(ctx, c, session, sz[0], sz[1])
+	}
+}
+
+// sendSize reports a window size, with the width this display wants the game told when it has a rule.
+func (l *Link) sendSize(ctx context.Context, c *wire.Client, session string, cols, rows int) error {
+	l.mu.Lock()
+	r := l.rule
+	l.mu.Unlock()
+	if r == nil {
+		return c.Resize(ctx, session, cols, rows)
+	}
+	return c.ResizeNAWS(ctx, session, cols, rows, r.NAWSWidth(cols))
+}
+
+// SetNAWSRule gives the link this display's width rule: every size it reports carries the width to tell
+// the game, and a change of the rule sends the size again for every attached session.
+func (l *Link) SetNAWSRule(r NAWSRule) {
+	l.mu.Lock()
+	l.rule = r
+	l.mu.Unlock()
+	r.OnNAWSChange(l.retellSizes)
+}
+
+// retellSizes sends each attached session's size again after the rule moved (/wrap N, /set wrapsize,
+// /set wrap, /set emulation): not only the session in front.
+func (l *Link) retellSizes() {
+	l.mu.Lock()
+	var ids []string
+	for id := range l.attached {
+		ids = append(ids, id)
+	}
+	l.mu.Unlock()
+	for _, id := range ids {
+		id := id
+		l.queue(func(c *wire.Client) {
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			l.resendSize(ctx, c, id)
+		})
 	}
 }
 
@@ -917,7 +957,7 @@ func (l *Link) Input(in head.Input) {
 			l.queue(func(c *wire.Client) {
 				ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 				defer cancel()
-				_ = c.Resize(ctx, session, cols, rows)
+				_ = l.sendSize(ctx, c, session, cols, rows)
 			})
 		}
 	}

@@ -701,7 +701,11 @@ func (s *Server) dispatch(c *client, cf ClientFrame) {
 	case AckReq:
 		err = b.Ack(c, m.Session, m.Seq)
 	case ResizeReq:
-		err = b.Resize(c, m.Session, m.Cols, m.Rows)
+		if nb, ok := b.(NAWSBackend); ok && m.NAWS > 0 {
+			err = nb.ResizeNAWS(c, m.Session, m.Cols, m.Rows, m.NAWS)
+		} else {
+			err = b.Resize(c, m.Session, m.Cols, m.Rows)
+		}
 	case CapsReq:
 		c.mu.Lock()
 		c.caps = m.Caps

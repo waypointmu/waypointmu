@@ -127,6 +127,19 @@ func (e *Engine) AttachedRunner(relay string, window func(rid string) string) *A
 	return &AttachedRunner{e: e, relay: relay, window: window}
 }
 
+// NAWSWidth is the width this display tells a relay's game for a window cols wide while it is in
+// charge of the session: TinyFugue's rule on this client's own %wrap, %wrapsize and %emulation
+// (gtfparser NAWSWidth). Safe on any goroutine (front/remote NAWSRule).
+func (r *AttachedRunner) NAWSWidth(cols int) int { return r.e.attachedNAWS(cols) }
+
+// OnNAWSChange calls f (on the engine's loop; it must not block) each time a change of %wrap,
+// %wrapsize or %emulation moves that width.
+func (r *AttachedRunner) OnNAWSChange(f func()) {
+	r.e.naws.mu.Lock()
+	r.e.naws.subs = append(r.e.naws.subs, f)
+	r.e.naws.mu.Unlock()
+}
+
 // SetLink sets where the worlds' input goes (the Local).
 func (r *AttachedRunner) SetLink(l AttachedLink) { r.link = l }
 

@@ -60,3 +60,9 @@ type Backend interface {
 	// CapsChanged is called after p's caps were updated by a caps message.
 	CapsChanged(p Peer)
 }
+
+// NAWSBackend is a Backend that takes the width a render client wants the game told, with the window's
+// real size (ResizeReq.NAWS). Resize is used for a request without one and by a Backend without this.
+type NAWSBackend interface {
+	ResizeNAWS(p Peer, session string, cols, rows, naws int) error
+}

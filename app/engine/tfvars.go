@@ -26,13 +26,18 @@ var windowTFVars = map[string]bool{
 func (e *Engine) watchTFVars() {
 	e.in.WatchVar("keyboard_style") // not among the variables the interpreter follows by itself
 	e.in.WatchVar("keyboard_profile")
+	e.in.WatchVar("emulation") // the width the game is told follows it too (NAWSWidth)
 	e.in.PollVars()
+	e.refreshNAWS(false)
 	e.in.OnVarChange(func(name, old, value string) {
 		e.varBus.publishGlobal(name, old, value) // every subscriber, whatever the variable (vardata.go)
 		if name == "wrap" || name == "wrapsize" {
 			for _, s := range e.order { // the game is told the new width at once (TinyFugue's ch_wrap)
 				s.retell()
 			}
+		}
+		if name == "wrap" || name == "wrapsize" || name == "emulation" {
+			e.refreshNAWS(true)
 		}
 		if !windowTFVars[name] {
 			return

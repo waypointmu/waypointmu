@@ -188,6 +188,10 @@ type ResizeReq struct {
 	Session string `json:"session"`
 	Cols    int    `json:"cols"`
 	Rows    int    `json:"rows"`
+	// NAWS is the width the game should be told while this client is in charge of the session (a render
+	// client's %wrapsize when %wrap is on, else its columns). Optional: 0 or absent is a client that
+	// leaves it to the relay, and Cols is then the width. An older relay ignores the field.
+	NAWS int `json:"naws,omitempty"`
 }
 
 // CapsReq is caps.

@@ -848,6 +848,16 @@ func (c *Client) Resize(ctx context.Context, session string, cols, rows int) err
 	}{proto.Version, TResize, ResizeReq{Session: session, Cols: cols, Rows: rows}})
 }
 
+// ResizeNAWS reports the terminal size and the width the game should be told while this client is in
+// charge of the session (ResizeReq.NAWS). A relay that does not know the field takes cols.
+func (c *Client) ResizeNAWS(ctx context.Context, session string, cols, rows, naws int) error {
+	return c.write(ctx, struct {
+		V int    `json:"v"`
+		T string `json:"t"`
+		ResizeReq
+	}{proto.Version, TResize, ResizeReq{Session: session, Cols: cols, Rows: rows, NAWS: naws}})
+}
+
 // SetCaps updates the capabilities announced to games.
 func (c *Client) SetCaps(ctx context.Context, caps proto.Caps) error {
 	return c.write(ctx, struct {

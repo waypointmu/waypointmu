@@ -139,6 +139,7 @@ type Engine struct {
 
 	forms        *formHost         // wpmu.dialog.form's open dialogs (forms.go)
 	tfvars       map[string]string // the window's TinyFugue variables that have changed, and their values (tfvars.go)
+	naws         nawsRule          // the width rule for attached worlds (nawsrule.go)
 	varBus       varBus            // subscriptions to central variable changes (vardata.go)
 	luaVarFeed   *VarSub           // forwards variable changes to Lua scripts that want them (luavars.go)
 	tfkeysAt     time.Time         // when the bound keys were last compared (tfkeys.go)

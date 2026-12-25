@@ -195,6 +195,12 @@ func (e *engine) Resize(_ wire.Peer, session string, cols, rows int) error {
 	e.mu.Unlock()
 	return nil
 }
+func (e *engine) ResizeNAWS(_ wire.Peer, session string, cols, rows, naws int) error {
+	e.mu.Lock()
+	e.resizes = append(e.resizes, fmt.Sprintf("%s %dx%d naws=%d", session, cols, rows, naws))
+	e.mu.Unlock()
+	return nil
+}
 func (e *engine) resizesCopy() []string {
 	e.mu.Lock()
 	defer e.mu.Unlock()
