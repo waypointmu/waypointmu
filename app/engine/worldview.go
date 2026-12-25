@@ -340,7 +340,7 @@ func (e *Engine) findNative(ref string, addrFirst bool) (*session, *attWorld) {
 	if k, ok := e.att.tabs[ref]; ok && e.att.worlds[k] != nil {
 		return nil, e.att.worlds[k]
 	}
-	if addrFirst {
+	if addrFirst && e.sessions[ref] == nil { // a direct session's own id is never taken over by a relay world of the same game
 		if aw := e.attachedByAddress(ref); aw != nil {
 			return nil, aw
 		}
