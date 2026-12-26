@@ -64,10 +64,24 @@ func (e *Elements) render() {
 		}
 		mains[el.Owner] = append(mains[el.Owner], e.node(el, ""))
 	}
+	for o, px := range e.reserved { // an owner may keep room before it draws anything there
+		if _, ok := mains[o]; !ok && px != [4]int{} {
+			owners = append(owners, o)
+			mains[o] = nil
+		}
+	}
+	slices.Sort(owners)
 	for _, o := range owners {
 		id := mainWinFor(o)
 		want[id] = true
 		root := &ui.Node{ID: "layer", Widget: "layer", Layout: ui.Layout{Dir: "abs"}, Children: mains[o]}
+		if px, ok := e.reserved[o]; ok {
+			inset := map[string]ui.Value{}
+			for i, side := range reserveSides {
+				inset[side] = float64(px[i])
+			}
+			root.Props = map[string]ui.Value{"inset": inset}
+		}
 		e.syncWindow(id, o, WindowSpec{ID: id, Surface: Float, At: &Point{X: "0", Y: "0"}, Size: Size{W: "100%", H: "100%"},
 			Snap: ptrTo(false), Role: "layer"}, root, nil)
 	}

@@ -16,6 +16,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -269,8 +270,10 @@ func (e *Engine) packagesStart(world string) {
 	lua, js := false, false
 	for _, r := range m.List(world) {
 		if r.Enabled {
-			js = js || r.Lang == "js"
-			lua = lua || r.Lang != "js"
+			for _, l := range append([]string{r.Lang}, r.AlsoLangs...) {
+				js = js || l == "js"
+				lua = lua || l != "js"
+			}
 		}
 	}
 	if lua {
@@ -346,7 +349,7 @@ func (e *Engine) packagesNative(world string, rt *lua.Runtime) {
 		return
 	}
 	for _, r := range e.pkgManager().List(world) {
-		if r.Enabled && r.Lang == "lua" {
+		if r.Enabled && (r.Lang == "lua" || slices.Contains(r.AlsoLangs, "lua")) {
 			e.pkgManager().Attach(world, mudlet.TargetFor(rt))
 			return
 		}

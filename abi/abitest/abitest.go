@@ -415,6 +415,16 @@ func render(lang string, i int, s abi.Step, vars func(string) string) (string, e
 	if s.Save != "" {
 		save = "S[" + strconv.Quote(s.Save) + "] = " + accessor(lang, "v", s.SavePath) + ";"
 	}
+	if e, ok := abi.Lookup(s.Call); ok && e.Global { // a global of its own (json.encode), not under wpmu
+		if lang == "lua" {
+			sv := ""
+			if s.Save != "" {
+				sv = "if ok and a ~= nil then local v = a; S[" + strconv.Quote(s.Save) + "] = " + accessor(lang, "v", s.SavePath) + " end "
+			}
+			return fmt.Sprintf("do local ok, a, b = pcall(function() return %s(%s) end) %s__rec(%d, ok, a, b) end", s.Call, argList, sv, i), nil
+		}
+		return fmt.Sprintf("(async () => { try { const v = await %s(%s); %s__rec(%d, \"ok\", v); } catch (e) { __rec(%d, \"err\", e); } })();", s.Call, argList, save, i, i), nil
+	}
 	if lang == "lua" {
 		p := s.Call
 		if strings.HasPrefix(p, "wpmu.") {

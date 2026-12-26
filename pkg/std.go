@@ -132,7 +132,7 @@ func ConfiguredRepository(home string) (Repository, error) {
 // client-wide package may have it (perm/reach.go decides the same split).
 func stdPermissions() map[string]bool {
 	out := map[string]bool{}
-	for _, n := range []string{"fetch:game-packs", "ui:world", "ui:window", "ui:focus", "ui:arrangement", "ui:widgets", "ui:bar", "ui:bar:", "ui:slot", "ui:slot:", "ui:overlay", "ui:overlay.cover", "ui:overlay.other", "ui:overlay.other:", "ui:screen", "session:connect:", "gmcp:", "command:", "store",
+	for _, n := range []string{"fetch:game-packs", "ui:world", "ui:window", "ui:focus", "ui:arrangement", "ui:widgets", "ui:theme", "ui:bar", "ui:bar:", "ui:slot", "ui:slot:", "ui:overlay", "ui:overlay.cover", "ui:overlay.other", "ui:overlay.other:", "ui:screen", "session:connect:", "gmcp:", "command:", "store",
 		"speech:listen", "speech:speak", "clipboard:read", "clipboard:write", "call:"} {
 		out[gmcpkg.EnginePlatform+"/"+n] = false
 	}
@@ -153,7 +153,7 @@ func StdConfig(home string, roots []gmcpkg.Object) gmcpkg.Config {
 		// TF is not a sandbox: installing one asks to run it with full access
 		Languages: []string{"lua", "js", "tf"}, Contained: []string{"lua", "js"},
 		// what a gnext target may ask for: the script API and the GNext parts the engine speaks
-		Features: []string{"gmcp", "ui.bind", "fetch",
+		Features: []string{gmcpkg.FeatureEntryAlso, "gmcp", "ui.bind", "fetch",
 			"gnext-api-1", "GNext.Cmd", "GNext.Subscribe", "GNext.Layout", "GNext.Package",
 			// linked packages (GMCP+ SPEC.3 3.2.25): gplus, mpkg/linked.go and the runtimes
 			"linked"},

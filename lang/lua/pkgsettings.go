@@ -43,6 +43,11 @@ type FormDialogs interface {
 	Forms() abi.FormHost
 }
 
+// ThemeDialogs is the optional part of the Host that keeps package themes (wpmu.theme).
+type ThemeDialogs interface {
+	Themes() abi.ThemeHost
+}
+
 func (r *Runtime) optionalHost(f func(any) bool) {
 	if f(r.host) {
 		return

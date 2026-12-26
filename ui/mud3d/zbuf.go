@@ -26,13 +26,13 @@ type ZOptions struct {
 	Palette string  // a faction, "" for the model's own
 	Damage  []string
 	Outline ZOutline
-	Creases bool // thin lines where two parts meet or a surface turns a corner
-	Flat    bool // shade each polygon flat: face normals, no smoothing
-	AA      bool // soften the edges: only pixels at an edge are blended, so it costs a fraction of a drawing
-	Super   bool // draw at twice the size and average (the slow, exact way to antialias)
-	NoFit   bool // keep the origin centred at the usual scale, whatever leaves the frame (scene impostors)
+	Creases bool    // thin lines where two parts meet or a surface turns a corner
+	Flat    bool    // shade each polygon flat: face normals, no smoothing
+	AA      bool    // soften the edges: only pixels at an edge are blended, so it costs a fraction of a drawing
+	Super   bool    // draw at twice the size and average (the slow, exact way to antialias)
+	NoFit   bool    // keep the origin centred at the usual scale, whatever leaves the frame (scene impostors)
 	Extent  float64 // depth pictures only: half the frame in model units, scale W/(2*Extent) per axis, origin centred (implies NoFit)
-	Workers int  // rows are shared among this many goroutines; 0 picks by the machine, 1 is one
+	Workers int     // rows are shared among this many goroutines; 0 picks by the machine, 1 is one
 }
 
 // ZOutline is the colour of the band round shapes.

@@ -387,13 +387,8 @@ func (e *Engine) WidgetLayout(world string) (string, error) {
 	err := e.Do(func() {
 		e.widgetWindow = true
 		world := e.attKey(world)
-		if e.sc != nil && e.sc.wms[world] != nil {
-			out = string(e.sc.wms[world].Profile(guiHead).Widgets)
-			return
-		}
-		if e.data != "" {
-			out = string(wm.LoadProfile(e.layoutsPath(world), wm.DefaultProfile, "gui").Widgets)
-		}
+		e.checkPackageLayout(world) // its package may be gone: the player's own comes back first
+		out = e.widgetsOf(world)
 	})
 	return out, err
 }

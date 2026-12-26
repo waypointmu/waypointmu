@@ -4,6 +4,7 @@ package engine
 
 import (
 	"errors"
+	"github.com/waypointmu/waypointmu/abi"
 	"strings"
 	"time"
 
@@ -100,6 +101,21 @@ func (e *Engine) sessLatency(world string) time.Duration {
 	return 0
 }
 
+func (e *Engine) sessConnection(world string) (abi.ConnectionInfo, bool) {
+	s := e.sessionOf(world)
+	if s == nil {
+		return abi.ConnectionInfo{}, false
+	}
+	return abi.ConnectionInfo{Host: s.world.Host, Port: s.port(), Connected: s.open(), TLS: s.world.SSL}, true
+}
+
+func (h luaHost) Connection(world string) (abi.ConnectionInfo, bool) {
+	return h.e.sessConnection(world)
+}
+func (j jsSessions) Connection(world string) (abi.ConnectionInfo, bool) {
+	return j.e.sessConnection(world)
+}
+
 func (h luaHost) Charset(world string) string          { return h.e.sessCharset(world) }
 func (h luaHost) SetCharset(world, name string) error  { return h.e.sessSetCharset(world, name) }
 func (h luaHost) Feed(world string, data []byte) error { return h.e.sessFeed(world, data) }
@@ -120,4 +136,7 @@ func (j jsSessions) Latency(world string) time.Duration   { return j.e.sessLaten
 var (
 	_ lua.SessionHost = luaHost{}
 	_ js.SessionHost  = jsSessions{}
+
+	_ abi.ConnectionHost = luaHost{}
+	_ abi.ConnectionHost = jsSessions{}
 )

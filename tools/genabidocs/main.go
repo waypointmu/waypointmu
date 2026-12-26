@@ -80,7 +80,7 @@ func Generate(golden []byte) (string, error) {
 		if n := strings.Join(e.ParamNames(), ", "); n != "" {
 			params = "`" + n + "`"
 		}
-		name := "wpmu." + e.Path
+		name := e.Name()
 		if method, ok := strings.CutPrefix(e.Path, "surface."); ok {
 			name = "surface:" + method // a method of a surface object (gfx.sketch), not a wpmu function
 		}
@@ -92,7 +92,7 @@ func Generate(golden []byte) (string, error) {
 		if len(e.Params) == 0 && len(e.Notes) == 0 && len(e.Examples) == 0 && e.ResultDoc == "" {
 			continue
 		}
-		name := "wpmu." + e.Path
+		name := e.Name()
 		if method, ok := strings.CutPrefix(e.Path, "surface."); ok {
 			name = "surface:" + method
 		}

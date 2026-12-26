@@ -183,7 +183,7 @@ func (w *World) remove(id string) bool {
 func (w *World) check(p *pack) {
 	b := w.builder()
 	b.static = true
-	run := func(l *gmcpplus.Layout, widgets bool) {
+	run := func(l *gmcpplus.Layout, a gmcpplus.Alternative, widgets bool) {
 		if l.ID == "" {
 			w.code(p.id, "LAYOUT_NO_ID", "layout")
 		}
@@ -192,6 +192,7 @@ func (w *World) check(p *pack) {
 		}
 		for _, s := range l.Screens {
 			ctx := &layoutCtx{sc: scope{w: w, pkg: p, noFn: true}, layout: l.ID, prefix: "check/" + s.ID + "/", region: RegionMain}
+			ctx.requires(a)
 			b.ids = map[string]bool{}
 			b.count = 0
 			b.screen(l, s, ctx)
@@ -204,7 +205,7 @@ func (w *World) check(p *pack) {
 				continue
 			}
 			if l := p.layout(a); l != nil {
-				run(l, kind == "widgets")
+				run(l, a, kind == "widgets")
 			}
 		}
 		if _, ok := w.e.caps.choose(v, "layout"); !ok {
@@ -831,6 +832,7 @@ func (w *World) compose(b *builder, m *Model, pr presentation, nav *pack) {
 		}
 		ctx := &layoutCtx{sc: sc, layout: l.ID, prefix: region + "/", region: region, show: region,
 			slots: func(other string) *Screen { return build(other, inner) }}
+		ctx.requires(a)
 		ctx.under, ctx.over = w.carried(pr.regions, r.pkg, frame)
 		if !inSlot && screen.Textport == "none" && region == RegionMain {
 			w.code(r.pkg.id, "TEXTPORT_NONE", l.ID)

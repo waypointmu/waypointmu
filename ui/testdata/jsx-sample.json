@@ -1,0 +1,65 @@
+{
+ "widget": "vbox",
+ "props": {
+  "gap": "4px"
+ },
+ "children": [
+  {
+   "widget": "fragment",
+   "props": {},
+   "children": [
+    {
+     "widget": "bar",
+     "props": {
+      "label": "HP",
+      "value": "{gmcp.Char.Vitals.hp}",
+      "max": "100",
+      "tone": "ok"
+     }
+    },
+    {
+     "widget": "bar",
+     "props": {
+      "label": "MP",
+      "value": "{gmcp.Char.Vitals.mp}",
+      "max": "100",
+      "tone": "accent"
+     }
+    }
+   ]
+  },
+  {
+   "widget": "if",
+   "props": {
+    "test": "{gmcp.Char.Vitals.hp < 20}"
+   },
+   "children": [
+    {
+     "widget": "label",
+     "props": {
+      "text": "Low health",
+      "tone": "alert"
+     }
+    }
+   ]
+  },
+  {
+   "widget": "each",
+   "props": {
+    "in": "{gmcp.Char.Items}",
+    "as": "it"
+   },
+   "children": [
+    {
+     "widget": "button",
+     "props": {
+      "text": "{it.name}"
+     },
+     "on": {
+      "click": "drink {it.name}"
+     }
+    }
+   ]
+  }
+ ]
+}

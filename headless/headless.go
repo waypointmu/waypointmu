@@ -41,6 +41,7 @@ import (
 
 	"github.com/waypointmu/gmcpkg"
 	"github.com/waypointmu/gmcpkg/gmcpplus"
+	"github.com/waypointmu/waypointmu/abi"
 	"github.com/waypointmu/waypointmu/core"
 	"github.com/waypointmu/waypointmu/display"
 	"github.com/waypointmu/waypointmu/front/gui"
@@ -186,6 +187,7 @@ var ErrClosed = errors.New("headless: closed")
 
 // Host is one headless engine with at most one package loaded.
 type Host struct {
+	starts   int // numbers the package starts, for wpmu.pkg.raise
 	pkgStore *pkgStores
 	o        Options
 	world    string
@@ -198,6 +200,7 @@ type Host struct {
 	wm       *wm.WM
 	reg      *trigger.Registry
 	gm       *gmcp.State
+	bus      *abi.LocalBus // wpmu.events and GMCP, both languages
 	lua      *lua.Worlds
 	js       *js.Runtimes // nil in a build without JavaScript
 	jsErr    error
@@ -249,6 +252,7 @@ func New(o Options) (*Host, error) {
 	}})
 	h.reg = trigger.New(trigger.Options{Timers: h.loop})
 	h.trees = ui.NewTrees(ui.Options{Events: sink(h.uiEvent), Commands: commands(h.command)})
+	h.bus = abi.NewLocalBus() // one bus for both languages: each hears gmcp and the other's events
 	h.gm = gmcp.New(gmcp.Options{Client: "headless", Version: "0", Sender: sender{h}, Emitter: emitter{h}})
 	h.gm.RegisterSupports("engine", gmcp.DefaultSupports...) // what the clients announce
 	h.binding = &lua.GNextBinding{}
@@ -261,7 +265,7 @@ func New(o Options) (*Host, error) {
 		h.pkgStore = &pkgStores{dir: o.StorageDir, files: o.Files, busy: o.StorageBusy}
 		jsStorage = h.pkgStore.get
 	}
-	h.js, h.jsErr = js.New(js.Options{Storage: jsStorage, Limits: o.Limits, Loop: h.loop, Src: srcHost, Triggers: h.reg, GMCP: h.gm, UI: h.trees, Front: "gui",
+	h.js, h.jsErr = js.New(js.Options{Events: h.bus, Storage: jsStorage, Limits: o.Limits, Loop: h.loop, Src: srcHost, Triggers: h.reg, GMCP: h.gm, UI: h.trees, Front: "gui",
 		Echo:    func(_, text string) { h.report(ReportEcho, h.acting, "", text) },
 		Perm:    perm.NewManager(perm.Options{Records: records{h}}),
 		Display: func(string) display.Caps { return h.caps },
@@ -454,7 +458,11 @@ func (h *Host) find(s Spec) (found, error) {
 		if h.o.DataDir == "" {
 			return f, errors.New("headless: Options.DataDir is needed for an installed package")
 		}
-		g, err := mpkg.NewManager(mpkg.Options{DataDir: h.o.DataDir}).Std()
+		opts := mpkg.Options{DataDir: h.o.DataDir}
+		if h.js != nil { // so that what needs JavaScript is something this program runs
+			opts.JS = func(string) mpkg.Target { return nil }
+		}
+		g, err := mpkg.NewManager(opts).Std()
 		if err != nil {
 			return f, err
 		}
@@ -594,52 +602,82 @@ func (h *Host) start(p *loadedPack) error {
 		}
 	}
 	allowed := func(permission string) bool { return slices.Contains(info.Permissions, permission) }
-	lastRun := func() string { return store.last }
+	prior := store.last
+	lastRun := func() string { return prior } // the same for every script of the package
 	setLastRun := func(v string) { store.last = v }
 	linked := headlessLinked{h, p}
+	h.starts++
+	channel := abi.NewChannel(fmt.Sprintf("%d\x00%s", h.starts, id))
+	if f.entry != nil && len(f.entry.Also) > 0 {
+		channel.Hold() // until every script has started
+	}
+	// run loads one script: the entry, then those it names in also
+	run := func(lang, entry string, libs []gmcpkg.Library) (err error) {
+		switch lang {
+		case "lua":
+			var src []byte
+			if src, err = wm.ReadPackageFile(f.dir, entry, wm.MaxPackageRead); err != nil {
+				return fmt.Errorf("%s: %w", entry, err)
+			}
+			rt := h.lua.Get(h.world)
+			rt.SetWM(func(string) *wm.WM { return h.wm })
+			return rt.LoadStd(lua.PackageInfo{ID: id, Version: info.Version, World: h.world, Dir: f.dir, Entry: entry,
+				Allowed: allowed, Storage: store, Modules: mpkg.LuaModules(f.dir, libs), Subscribe: subscribe, Listen: listen,
+				Linked: linked, Libraries: mpkg.LuaModules("", libs),
+				LastRun: lastRun, SetLastRun: setLastRun, Channel: channel}, string(src))
+		case "js":
+			if h.js == nil {
+				return h.jsErr
+			}
+			var jp js.Package
+			if jp, err = js.ReadPackageWithLibraries(f.dir, entry, libs, subscribe); err != nil {
+				return err
+			}
+			jp.Std = &js.PackageInfo{ID: id, Version: info.Version, World: h.world, Dir: f.dir,
+				Allowed: allowed, Storage: store, Linked: linked, LastRun: lastRun, SetLastRun: setLastRun, Channel: channel}
+			// without a bytecode cache the load is done when Load returns
+			h.js.World(h.world).Load(perm.Principal{Kind: perm.WorldPkg, ID: id, Hash: "headless"}, jp,
+				func(_ *js.Realm, lerr error) { err = lerr })
+			return err
+		}
+		return nil
+	}
 	p.running = true // a call its start makes finds it
-	switch info.Lang {
-	case "lua":
-		var src []byte
-		if src, err = wm.ReadPackageFile(f.dir, info.Entry, wm.MaxPackageRead); err != nil {
-			err = fmt.Errorf("%s: %w", info.Entry, err)
-			break
+	err = run(info.Lang, info.Entry, f.libs)
+	if err == nil && f.entry != nil {
+		for _, sc := range f.entry.Also {
+			p.also = append(p.also, sc.Lang)
+			// the entry's libraries are in the entry's language
+			if err = run(sc.Lang, sc.File, nil); err != nil {
+				err = fmt.Errorf("also %s: %w", sc.File, err)
+				break
+			}
 		}
-		rt := h.lua.Get(h.world)
-		rt.SetWM(func(string) *wm.WM { return h.wm })
-		err = rt.LoadStd(lua.PackageInfo{ID: id, Version: info.Version, World: h.world, Dir: f.dir, Entry: info.Entry,
-			Allowed: allowed, Storage: store, Modules: mpkg.LuaModules(f.dir, f.libs), Subscribe: subscribe, Listen: listen,
-			Linked: linked, Libraries: mpkg.LuaModules("", f.libs),
-			LastRun: lastRun, SetLastRun: setLastRun}, string(src))
-	case "js":
-		if h.js == nil {
-			err = h.jsErr
-			break
-		}
-		var jp js.Package
-		if jp, err = js.ReadPackageWithLibraries(f.dir, info.Entry, f.libs, subscribe); err != nil {
-			break
-		}
-		jp.Std = &js.PackageInfo{ID: id, Version: info.Version, World: h.world, Dir: f.dir,
-			Allowed: allowed, Storage: store, Linked: linked, LastRun: lastRun, SetLastRun: setLastRun}
-		// without a bytecode cache the load is done when Load returns
-		h.js.World(h.world).Load(perm.Principal{Kind: perm.WorldPkg, ID: id, Hash: "headless"}, jp,
-			func(_ *js.Realm, lerr error) { err = lerr })
 	}
 	if err != nil {
-		p.running = false
+		channel.Close()
+		h.stop(p, false)
+		return err
 	}
-	return err
+	channel.Ready()
+	return nil
 }
 
-// stop ends a package's entry.
+// stop ends a package's scripts.
 func (h *Host) stop(p *loadedPack, removed bool) {
 	if !p.running {
 		return
 	}
 	p.running = false
-	id := p.info.ID
-	switch p.info.Lang {
+	for i := len(p.also) - 1; i >= 0; i-- {
+		h.stopScript(p.info.ID, p.also[i], removed)
+	}
+	p.also = nil
+	h.stopScript(p.info.ID, p.info.Lang, removed)
+}
+
+func (h *Host) stopScript(id, lang string, removed bool) {
+	switch lang {
 	case "lua":
 		if rt, ok := h.lua.Lookup(h.world); ok {
 			rt.EndPackage("pkg:"+id, removed)
@@ -839,14 +877,32 @@ func (h *Host) resize(cols, rows int) {
 }
 
 type line struct {
-	text string
-	gag  bool
+	text  string
+	gag   bool
+	spans []proto.Span // nil: plain text
 }
 
 func (l *line) Text() string     { return l.text }
 func (l *line) Gag()             { l.gag = true }
 func (l *line) Gagged() bool     { return l.gag }
-func (l *line) Replace(s string) { l.text = s }
+func (l *line) Replace(s string) { l.text, l.spans = s, nil }
+
+// Spans and SetSpans let a script restyle the line.
+func (l *line) Spans() []proto.Span {
+	if l.spans == nil {
+		return []proto.Span{{S: l.text}}
+	}
+	return l.spans
+}
+
+func (l *line) SetSpans(sp []proto.Span) {
+	l.spans = sp
+	var b strings.Builder
+	for _, s := range sp {
+		b.WriteString(s.S)
+	}
+	l.text = b.String()
+}
 
 func (h *Host) gameLine(text string, prompt bool) {
 	l := &line{text: text}
@@ -857,13 +913,29 @@ func (h *Host) gameLine(text string, prompt bool) {
 		h.reg.DispatchLine(c)
 	}
 	if !l.gag {
-		h.show(l.text)
+		h.showSpans(l.Spans())
 	}
 }
 
-func (h *Host) show(text string) {
-	h.hub.Post(head.Message{Class: head.Entry, Session: h.world, Size: len(text),
-		Payload: gui.Line{Kind: gui.KindGame, Spans: []gui.Span{{S: text}}}})
+func (h *Host) show(text string) { h.showSpans([]proto.Span{{S: text}}) }
+
+func (h *Host) showSpans(spans []proto.Span) {
+	out, size := make([]gui.Span, 0, len(spans)), 0
+	colour := func(c *proto.Color) any {
+		switch {
+		case c == nil:
+			return nil
+		case c.IsTrueColor():
+			return c.Hex()
+		}
+		return int(c.Index())
+	}
+	for _, s := range spans {
+		size += len(s.S)
+		out = append(out, gui.Span{S: s.S, Fg: colour(s.Fg), Bg: colour(s.Bg), B: s.B, Dim: s.Dim, I: s.I, U: s.U, St: s.St, Blink: s.Blink, Rev: s.Rev})
+	}
+	h.hub.Post(head.Message{Class: head.Entry, Session: h.world, Size: size,
+		Payload: gui.Line{Kind: gui.KindGame, Spans: out}})
 }
 
 func (h *Host) gmcpIn(name string, data json.RawMessage) error {
@@ -962,12 +1034,8 @@ func (s sender) SendGMCP(_ string, payload []byte) error {
 
 type emitter struct{ h *Host }
 
-// Emit hands GMCP's events to JavaScript's wpmu.gmcp.on.
-func (e emitter) Emit(_, name string, args ...any) {
-	if e.h.js != nil {
-		e.h.js.Raise(e.h.world, name, args...)
-	}
-}
+// Emit hands GMCP's events to wpmu.gmcp.on, in Lua and JavaScript.
+func (e emitter) Emit(_, name string, args ...any) { e.h.bus.Raise(e.h.world, name, args...) }
 
 // records decides the permissions of the loaded packages for wpmu's own calls. The network is
 // never given: a preview reaches nothing.
@@ -1034,7 +1102,7 @@ func (h *Host) SetClientTheme(t wm.ClientTheme) error {
 
 // luaOptions are the Lua runtime's options: the script limits are Options.Limits when it is set.
 func luaOptions(o Options, h *Host) lua.Options {
-	lo := lua.Options{Watchdog: h.loop.Watchdog(), Front: "gui", GNext: h.binding, GMCP: h.gm}
+	lo := lua.Options{Watchdog: h.loop.Watchdog(), Events: h.bus, Front: "gui", GNext: h.binding, GMCP: h.gm}
 	if o.Limits != nil {
 		l := o.Limits(o.World).WithDefaults()
 		c := l.CallLimits()

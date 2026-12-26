@@ -17,6 +17,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/waypointmu/waypointmu/abi"
 	"github.com/waypointmu/waypointmu/trigger"
 	"github.com/waypointmu/waypointmu/ui/wm"
 )
@@ -55,6 +56,9 @@ type PackageInfo struct {
 	Breached func()
 	Storage  PackageStorage // nil: api.storage says it is not available
 	Linked   Linked         // what an import of "@..." reaches (linked.go); nil: nothing
+	// Channel names the running package's private events (wpmu.pkg.raise): the same for every script of it,
+	// different for each start. nil: one made from the world and the package.
+	Channel *abi.Channel
 	// LastRun is the version that ran last ("" never), for the install and upgrade events.
 	LastRun    func() string
 	SetLastRun func(version string)

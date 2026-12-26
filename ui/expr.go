@@ -3,11 +3,14 @@
 package ui
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"sort"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // Expr is a computed value (docs/design/13-ui-api.md, "Data binding and verbs"): a small
@@ -34,6 +37,9 @@ func ParseExpr(s string) (*Expr, error) {
 	p := &exprParser{src: s}
 	p.next()
 	n, err := p.ternary()
+	if err == nil {
+		err = p.err
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -104,9 +110,32 @@ type exprParser struct {
 	pos int
 	tok token
 	err error
+
+	toks, depth int
+}
+
+// An expression is parsed and evaluated by recursion, and a Go stack overflow ends the process:
+// its length and its nesting are limited. maxExprText also stops strings doubling without end.
+const (
+	maxExprTokens = 20_000
+	maxExprDepth  = 2000
+	maxExprText   = 64 << 10
+)
+
+// deeper counts one level of nesting.
+func (p *exprParser) deeper() error {
+	if p.depth++; p.depth > maxExprDepth {
+		return errors.New("ui: expression is nested too deeply")
+	}
+	return nil
 }
 
 func (p *exprParser) next() {
+	if p.toks++; p.toks > maxExprTokens {
+		p.err = errors.New("ui: expression is too long")
+		p.tok = token{kind: tEOF}
+		return
+	}
 	s := p.src
 	for p.pos < len(s) && (s[p.pos] == ' ' || s[p.pos] == '\t') {
 		p.pos++
@@ -166,6 +195,10 @@ func (p *exprParser) next() {
 func (p *exprParser) is(op string) bool { return p.tok.kind == tOp && p.tok.text == op }
 
 func (p *exprParser) ternary() (exprNode, error) {
+	if err := p.deeper(); err != nil {
+		return nil, err
+	}
+	defer func() { p.depth-- }()
 	c, err := p.binary(0)
 	if err != nil {
 		return nil, err
@@ -222,6 +255,10 @@ func (p *exprParser) unary() (exprNode, error) {
 	if p.is("!") || p.is("-") {
 		op := p.tok.text
 		p.next()
+		if err := p.deeper(); err != nil {
+			return nil, err
+		}
+		defer func() { p.depth-- }()
 		x, err := p.unary()
 		if err != nil {
 			return nil, err
@@ -252,6 +289,9 @@ func (p *exprParser) primary() (exprNode, error) {
 			return litNode{false}, nil
 		case "null":
 			return litNode{nil}, nil
+		}
+		if t.text == litFunc && p.is("(") {
+			return p.literal()
 		}
 		if p.is("(") {
 			if _, ok := exprFuncs[t.text]; !ok {
@@ -290,6 +330,24 @@ func (p *exprParser) primary() (exprNode, error) {
 	return nil, fmt.Errorf("ui: expression %q: unexpected %q", p.src, t.text)
 }
 
+// litFunc spells a list or object written into an expression (printExpr): litFunc("<JSON>"). It
+// is read as the value, so it is not a function a script can ask for.
+const litFunc = "__lit"
+
+func (p *exprParser) literal() (exprNode, error) {
+	p.next() // "("
+	var v Value
+	if p.tok.kind != tStr || json.Unmarshal([]byte(p.tok.text), &v) != nil {
+		return nil, fmt.Errorf("ui: expression %q: bad literal", p.src)
+	}
+	p.next()
+	if !p.is(")") {
+		return nil, fmt.Errorf("ui: expression %q: expected ')'", p.src)
+	}
+	p.next()
+	return litNode{v}, nil
+}
+
 // --- evaluation ---
 
 type litNode struct{ v Value }
@@ -315,12 +373,24 @@ func (n nameNode) eval(lookup func(string) (Value, bool)) Value {
 	if !ok {
 		return nil
 	}
-	for _, k := range n.parts[1:] {
-		m, ok := v.(map[string]Value)
-		if !ok {
+	return member(v, n.parts[1:])
+}
+
+// member walks maps by key and lists by index.
+func member(v Value, keys []string) Value {
+	for _, k := range keys {
+		switch x := v.(type) {
+		case map[string]Value:
+			v = x[k]
+		case []Value:
+			i, err := strconv.Atoi(k)
+			if err != nil || i < 0 || i >= len(x) {
+				return nil
+			}
+			v = x[i]
+		default:
 			return nil
 		}
-		v = m[k]
 	}
 	return v
 }
@@ -365,7 +435,7 @@ func (n binNode) eval(l func(string) (Value, bool)) Value {
 		_, as := a.(string)
 		_, bs := b.(string)
 		if as || bs {
-			return Format(a) + Format(b)
+			return clipText(Format(a) + Format(b))
 		}
 	}
 	x, ok1 := num(a)
@@ -414,6 +484,18 @@ func (n binNode) eval(l func(string) (Value, bool)) Value {
 		return x >= y
 	}
 	return nil
+}
+
+// clipText cuts s to maxExprText bytes, on a character.
+func clipText(s string) string {
+	if len(s) <= maxExprText {
+		return s
+	}
+	n := maxExprText
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n]
 }
 
 var exprFuncs = map[string]func([]Value) Value{

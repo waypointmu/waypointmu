@@ -43,6 +43,21 @@ Calls default to the world whose line or input is being handled. Most side-effec
 
 `squat` is a deprecated alias of `wpmu`.
 
+**Utilities** (globals of their own, not under `wpmu`; no permissions):
+
+- `json.encode(v[, {indent=, sortKeys=true}])` / `json.decode(text[, {keepNull=true}])`. Object keys keep
+  the order they were first set in (integer-like keys first). `json.array(t)` / `json.object(t)` mark a
+  table (an unmarked empty table is `{}`), and `json.null` writes `null`. Unlike JavaScript, a key set to
+  `nil` and set again keeps its old place. At most 4 MiB, 128 deep, 200000 values.
+- `base64`, `hex`, `url` (`encode`, `decode`, `url.parse`), `color.parse`, `color.hex`, `xml.parse`,
+  `html.parse`: see the ABI reference.
+- `dom.create(html)`: an element tree with the browser's names (`doc:getElementById`, `el.classList:add`,
+  `el.style.color`, `el:addEventListener`) that `doc:compile()` turns into components and `doc:changes()`
+  into patches. See "Building a page with `dom`" in `javascript-packages.md`; it is the same object.
+- Lua only (JavaScript has these built in): the `utf8` library of Lua 5.3 (plus `sub`, `upper`, `lower`,
+  `reverse`, which count characters), `string.split(s, sep[, isPattern])` (plain text unless the third
+  argument is true), `string.trim(s)`, `table.deepcopy(t)` (keeps metatables, sharing and cycles).
+
 Everything a script registers (triggers, aliases, timers, handlers) belongs to the script's name and is
 removed when the script is unloaded or reloaded. `/lua_reload` (and `Runtime.Reload`) discards all state,
 builds a fresh Lua state and re-runs every loaded script; `wpmu.var` survives.
@@ -331,3 +346,7 @@ its own files and the declared libraries.
 - Namespace sharing between packages of one publisher (shared data, widgets, code): ADR pending.
 - Planned in `lang/lua/README.md`: memory per world, blocking work (HTTP, large queries) resuming the coroutine; the other items of its older list are built (see the Lua compatibility page).
 - `/package grant` and `mudlet_push` defaults may change with the consent work.
+
+## Adding a JavaScript script
+
+An entry may also run a script in JavaScript as part of the same package (`also`, with `"requires": ["entry-also"]`). The two talk through `wpmu.pkg.on` and `wpmu.pkg.raise`. See [packages with scripts in two languages](../abi/events-and-triggers.md#packages-with-scripts-in-two-languages), and [what an event carries](../abi/events-and-triggers.md#what-an-event-carries).

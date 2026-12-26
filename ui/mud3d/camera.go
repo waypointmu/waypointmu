@@ -68,7 +68,7 @@ func basis(own CamOwn) (nose, star, up [3]float64) {
 	b, m, r := rad(own.Bearing), rad(own.Mark), rad(own.Roll)*rollRight
 	sb, cb, sm, cm := math.Sin(b), math.Cos(b), math.Sin(m), math.Cos(m)
 	nose = [3]float64{cm * cb, cm * sb, sm}
-	s0 := [3]float64{sb, -cb, 0}          // starboard at mark 0: relative bearing 270, the bearing minus 90
+	s0 := [3]float64{sb, -cb, 0}             // starboard at mark 0: relative bearing 270, the bearing minus 90
 	u0 := [3]float64{-sm * cb, -sm * sb, cm} // up at roll 0
 	sr, cr := math.Sin(r), math.Cos(r)
 	for i := range star {

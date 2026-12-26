@@ -12,11 +12,11 @@ import (
 // cameraVector is one row of the shared conformance file (testdata/camera_vectors.json), which the TypeScript side of
 // wp-mudart-render reads too. Inputs are the same numbers the RenderHost passes; outputs are the view.
 type cameraVector struct {
-	Mode    string    `json:"mode"`
-	Own     [3]float64 `json:"own"` // bearing, mark, roll
-	Target  [3]float64 `json:"target"` // bearing, mark, size_m
-	OK      bool      `json:"ok"`
-	View    [5]float64 `json:"view"` // bearing, mark, roll, frame_m, fov_h
+	Mode   string     `json:"mode"`
+	Own    [3]float64 `json:"own"`    // bearing, mark, roll
+	Target [3]float64 `json:"target"` // bearing, mark, size_m
+	OK     bool       `json:"ok"`
+	View   [5]float64 `json:"view"` // bearing, mark, roll, frame_m, fov_h
 }
 
 // TestCameraVectors checks CameraFor against testdata/camera_vectors.json. Set CAMERA_WRITE=1 to rewrite the file from

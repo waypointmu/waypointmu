@@ -16,6 +16,7 @@ package abi
 import (
 	"encoding/json"
 	"errors"
+	"slices"
 	"sync"
 	"time"
 
@@ -257,6 +258,9 @@ type Entry struct {
 	// (so the script's wait limits count it) and the wait ends with no value; nil: until the handler is done.
 	WaitFor func(a Args) time.Duration
 
+	// Global binds the call as a script global of its own ("xml.parse") instead of under wpmu.
+	Global bool
+
 	// Raise makes Lua raise an error (as JS throws) instead of returning nil and a message: for entries whose Lua twin always raised.
 	Raise bool
 	// LuaPath is the Lua name when it is not the path (Lua spells compound names with underscores: session.set_charset).
@@ -373,6 +377,25 @@ func Register(es ...*Entry) {
 		}
 		table = append(table, e)
 	}
+}
+
+// Name is how a script names the call: wpmu.<path>, or the path itself for a Global entry.
+func (e *Entry) Name() string {
+	if e.Global {
+		return e.Path
+	}
+	return "wpmu." + e.Path
+}
+
+// GlobalNamespaces are the script globals the Global entries make ("html", "xml").
+func GlobalNamespaces() []string {
+	var out []string
+	for _, e := range Table() {
+		if ns, _, ok := strings.Cut(e.Path, "."); e.Global && ok && !slices.Contains(out, ns) {
+			out = append(out, ns)
+		}
+	}
+	return out
 }
 
 // Table is every entry, sorted by path.

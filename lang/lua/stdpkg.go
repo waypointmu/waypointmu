@@ -17,6 +17,7 @@ import (
 	"time"
 
 	glua "github.com/waypointmu/gopher-lua"
+	"github.com/waypointmu/waypointmu/abi"
 	"github.com/waypointmu/waypointmu/ui/wm"
 )
 
@@ -50,6 +51,9 @@ type PackageInfo struct {
 	Linked Linked
 	// Libraries finds a declared library by name, without the package's own files.
 	Libraries func(name string) ([]byte, error)
+	// Channel names the running package's private events (wpmu.pkg.raise): the same for every script of it,
+	// different for each start. nil: one made from the world and the package.
+	Channel *abi.Channel
 	// LastRun is the version that ran last ("" never), for the install and upgrade events.
 	LastRun    func() string
 	SetLastRun func(version string)
@@ -88,7 +92,7 @@ func (r *Runtime) wants(so *scriptEnv, permission string) bool {
 		return true
 	}
 	p := r.std[so.name]
-	return p.Ask != nil && p.Ask(permission)
+	return p != nil && p.Ask != nil && p.Ask(permission)
 }
 
 // delivers reports whether a rule that needs one of its permissions has one of them now.

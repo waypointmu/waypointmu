@@ -272,6 +272,11 @@ var listKeys = map[string]bool{
 
 // uiJSON is a Lua value in the shape the primitives read.
 func uiJSON(v glua.LValue, key string, depth int) (any, error) {
+	left := maxConvValues
+	return uiJSONN(v, key, depth, &left)
+}
+
+func uiJSONN(v glua.LValue, key string, depth int, left *int) (any, error) {
 	t, ok := v.(*glua.LTable)
 	if !ok {
 		return fromLuaD(v, depth)
@@ -281,6 +286,9 @@ func uiJSON(v glua.LValue, key string, depth int) (any, error) {
 	}
 	n, count := t.Len(), 0
 	t.ForEach(func(_, _ glua.LValue) { count++ })
+	if err := spend(left, count); err != nil {
+		return nil, err
+	}
 	if count == 0 {
 		if listKeys[key] {
 			return []any{}, nil
@@ -290,7 +298,7 @@ func uiJSON(v glua.LValue, key string, depth int) (any, error) {
 	if count == n {
 		arr := make([]any, 0, n)
 		for i := 1; i <= n; i++ {
-			e, err := uiJSON(t.RawGetInt(i), "", depth+1)
+			e, err := uiJSONN(t.RawGetInt(i), "", depth+1, left)
 			if err != nil {
 				return nil, err
 			}
@@ -305,7 +313,7 @@ func uiJSON(v glua.LValue, key string, depth int) (any, error) {
 			return
 		}
 		ks := k.String()
-		x, err := uiJSON(e, ks, depth+1)
+		x, err := uiJSONN(e, ks, depth+1, left)
 		if err != nil {
 			ferr = fmt.Errorf("%s: %w", ks, err)
 			return
@@ -366,7 +374,11 @@ func (r *Runtime) rawTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 						key = params[i-1]
 					}
 					var err error
-					if v, err = uiJSON(L.Get(i), key, 0); err != nil {
+					depth := 0
+					if key == "root" || key == "ops" { // a widget tree, or patches holding one
+						depth = treeDepth
+					}
+					if v, err = uiJSON(L.Get(i), key, depth); err != nil {
 						L.ArgError(i, err.Error())
 					}
 				}
@@ -397,7 +409,7 @@ func (r *Runtime) rawTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 			if err != nil {
 				L.RaiseError("%s", err.Error())
 			}
-			L.Push(toLua(L, json.RawMessage(b)))
+			L.Push(toLuaD(L, json.RawMessage(b), treeDepth))
 			return 1
 		}))
 	}

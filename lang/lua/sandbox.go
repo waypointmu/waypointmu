@@ -1,6 +1,7 @@
 package lua
 
 import (
+	"github.com/waypointmu/waypointmu/abi"
 	"strings"
 	"time"
 
@@ -141,6 +142,7 @@ func (r *Runtime) newState() *glua.LState {
 		return 1
 	}))
 	r.libs["os"] = osT
+	r.libs["utf8"] = addStdlib(L, str, r.libs["table"]) // luastd.go
 	g.RawSetString("os", glua.LNil)
 	g.RawSetString("string", glua.LNil)
 	g.RawSetString("table", glua.LNil)
@@ -163,11 +165,13 @@ type scriptEnv struct {
 	gnext      *glua.LTable // the gnext object (gnext.go)
 	modules    map[string]glua.LValue
 	loading    map[string]bool
-	ui         *luaUI         // what it made through wpmu.ui._raw (uiraw.go)
-	gone       bool           // unloaded: its callbacks no longer run
-	abiState   map[string]any // per-owner state of table entries (abi_bind.go)
-	abiClosers []func()       // run when the environment is unloaded
-	gmcpMark   uint64         // gmcp.State.Seq when the environment was built (wpmu.gmcp.replayed)
+	ui         *luaUI          // what it made through wpmu.ui._raw (uiraw.go)
+	gone       bool            // unloaded: its callbacks no longer run
+	abiState   map[string]any  // per-owner state of table entries (abi_bind.go)
+	abiClosers []func()        // run when the environment is unloaded
+	jsonTags   [2]*glua.LTable // the metatables of json objects and arrays (json.go)
+	emptyMap   *glua.LTable    // the metatable of a delivered empty map (eventvalue.go)
+	gmcpMark   uint64          // gmcp.State.Seq when the environment was built (wpmu.gmcp.replayed)
 }
 
 // newEnv creates a fresh environment table: cloned libraries (so a script
@@ -249,6 +253,11 @@ func (r *Runtime) newEnv(name, dir string) *scriptEnv {
 	api := r.buildAPI(so)
 	r.contain(so, api) // stdpkg.go
 	env.RawSetString("wpmu", api)
+	for _, ns := range abi.GlobalNamespaces() { // xml.parse, html.parse: globals of their own
+		env.RawSetString(ns, api.RawGetString(ns))
+		api.RawSetString(ns, glua.LNil)
+	}
+	r.jsonHelpers(so)              // json.go: null, array and object
 	env.RawSetString("squat", api) // deprecated alias for scripts written for squatClient; same table
 	so.gnext = r.gnextTable(L, so)
 	env.RawSetString("gnext", so.gnext)

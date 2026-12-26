@@ -17,7 +17,7 @@ func init() {
 	Register(
 		&Entry{Path: "gmcp.on", Kind: Sync, Params: []Param{{Name: "pkg", Type: "string"}, {Name: "fn", Type: "function"}}, Result: "number", Tier: Shaped, Shapes: []string{"callback", "handle"},
 			PermDoc: "none",
-			Doc:     "Calls fn(data) for every GMCP message of the package pkg (\"Char.Vitals\") of this world's session; returns a handle for gmcp.off (or events.off).",
+			Doc:     "Calls fn(name, data) for every GMCP message of the package pkg (\"Char.Vitals\") of this world's session, name being \"gmcp.<pkg>\"; returns a handle for events.off.",
 			Handler: func(c Ctx, a Args) (any, error) {
 				fn, ok := a.at(1).(Func)
 				if !ok {

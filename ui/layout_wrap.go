@@ -137,6 +137,9 @@ func (s *solver) placePacked(n *Node, x, y float64, w int) {
 // those share the rows the measured children leave, as GMCP+ views do in a terminal.
 func (s *solver) naturalRows(n *Node, w int) (rows int, ok bool) {
 	l := s.eff(n)
+	if l.Grow > 0 && n.Widget != "stack" && n.Widget != "col" && n.Widget != "box" {
+		return 0, false
+	}
 	if l.Weight > 0 && n.Widget != "stack" && n.Widget != "col" && n.Widget != "box" {
 		return 0, false
 	}
@@ -211,6 +214,9 @@ func (s *solver) naturalRows(n *Node, w int) (rows int, ok bool) {
 	w = max(w-il-ir, 1)
 	if s.wraps(n) {
 		return s.wrapRows(n, w), true
+	}
+	if l.Wrap && l.Dir == "row" {
+		return s.flexRows(n, l, w)
 	}
 	if l.Dir == "abs" || l.Dir == "grid" || l.Dir == "stack" {
 		return 0, false

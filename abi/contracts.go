@@ -18,6 +18,7 @@ type Contract struct {
 var Contracts = []Contract{
 	{"gfx-sketch", "The same drawing calls in the same order present byte-identical frames in JS and Lua.", "TestGfxLuaAndJSPresentIdenticalFrames"},
 	{"ui-raw", "A primitive of ui/wm/raw.go gives the same result through either engine's RawHost (the Go code is shared).", "TestContractScenarios"},
+	{"json", "JSON reads and writes the same text in both engines: key order, [] against {}, numbers and errors.", "TestContractScenarios"},
 	{"ui-el", "Elements created, set, bound and queried through wpmu.ui.el give the same tree and values in both engines.", "TestContractScenarios"},
 	{"ui-target", "Items on windows and regions: the same address grammar, limits and permissions in both engines.", "TestContractScenarios"},
 	{"slots", "Shell slot entries: the same specs, limits and errors.", "TestContractScenarios"},
@@ -34,6 +35,7 @@ var Contracts = []Contract{
 	{"io", "Files, stores, requests and media give the same results.", "TestContractScenarios"},
 	{"worlds", "The world list: names, ids and groups, for client-level extensions only.", "TestContractScenarios"},
 	{"arrangement", "Window arrangements saved by builds before API 41 (client-level import).", "TestContractScenarios"},
+	{"dom", "A dom document is made and worked on the same way (the tree is the shared Go code).", "TestContractScenarios"},
 	{"misc", "Calls without an area of their own answer the same.", "TestContractScenarios"},
 }
 

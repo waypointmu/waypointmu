@@ -27,6 +27,21 @@ type Node struct {
 	On       map[string]Action `json:"on,omitempty"`   // event -> action
 	Layout   Layout            `json:"layout,omitzero"`
 	Children []*Node           `json:"children,omitempty"`
+	// Each makes the node's children from a list in the data (docs/design/41-component-system.md).
+	// The model keeps it; followers get the children and never the body.
+	Each *Each `json:"each,omitempty"`
+	// listed is the list an Each's children were last made from, all of it; nil when they have
+	// to be made again. A copy of the node does not have it.
+	listed *Value
+	warned bool // its list was reported as cut short
+}
+
+// Each is a list a node's children are made from: Body once for every entry of In.
+type Each struct {
+	In   string  `json:"in"`            // an expression, without "="
+	As   string  `json:"as,omitempty"`  // the entry's name in the body ("item")
+	Key  string  `json:"key,omitempty"` // the entry's field that identifies it ("id", else its place)
+	Body []*Node `json:"body"`
 }
 
 // Layout is a node's placement (docs/design/04-widget-display-standard.md section 2).
@@ -50,8 +65,16 @@ type Layout struct {
 	Hidden   bool     `json:"hidden,omitempty"`
 	Order    int      `json:"order,omitempty"`
 	Only     []string `json:"only,omitempty"` // front ends that show this node ("gui", "tui"); empty = all
-	GUI      *Layout  `json:"gui,omitempty"`  // per-front-end overrides (layout.gui / layout.tui)
-	TUI      *Layout  `json:"tui,omitempty"`
+	// Flex (docs/design/41-component-system.md section 4), for a row or col and its children.
+	Grow      float64  `json:"grow,omitempty"`
+	Shrink    *float64 `json:"shrink,omitempty"` // nil is 1
+	Basis     string   `json:"basis,omitempty"`
+	Justify   string   `json:"justify,omitempty"` // start center end space-between space-around space-evenly
+	Align     string   `json:"align,omitempty"`   // stretch start center end
+	AlignSelf string   `json:"align_self,omitempty"`
+	Wrap      bool     `json:"wrap,omitempty"`
+	GUI       *Layout  `json:"gui,omitempty"` // per-front-end overrides (layout.gui / layout.tui)
+	TUI       *Layout  `json:"tui,omitempty"`
 }
 
 // Action is what an event does: a command run as if typed or a script
@@ -98,11 +121,21 @@ func (n *Node) Clone() *Node {
 	for _, ch := range n.Children {
 		c.Children = append(c.Children, ch.Clone())
 	}
+	if e := n.Each; e != nil {
+		c.Each = &Each{In: e.In, As: e.As, Key: e.Key}
+		for _, b := range e.Body {
+			c.Each.Body = append(c.Each.Body, b.Clone())
+		}
+	}
 	return c
 }
 
 func cloneLayout(l Layout) Layout {
 	c := l
+	if l.Shrink != nil {
+		v := *l.Shrink
+		c.Shrink = &v
+	}
 	if l.Only != nil {
 		c.Only = append([]string(nil), l.Only...)
 	}

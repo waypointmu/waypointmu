@@ -26,6 +26,7 @@ type loadedPack struct {
 	f       found
 	main    bool
 	running bool
+	also    []string // the languages of the entry's also scripts that run
 	reads   []string // linked libraries of files: nothing to call, their models may be named
 }
 

@@ -27,7 +27,9 @@ func init() {
 	// (Mudlet 5.x setSvgRotation, setSvgShear, setSvgTint); the GUI draws them, terminals ignore them.
 	extend("label", []PropSpec{p("runs", L), p("html", S), enum("valign", "top", "middle", "bottom"), p("cursor", S),
 		p("imgRotate", N), p("imgShear", L), p("imgTint", S)},
-		"dblclick", "release", "move", "wheel")
+		"dblclick", "release", "move", "wheel", "link")
+	// button: runs are its words styled (a dim count beside its name), shown instead of text
+	extend("button", []PropSpec{p("runs", L)})
 	// console: lines may also be lists of runs; bg is the console's background; size its font
 	// size in pt.
 	extend("console", []PropSpec{p("bg", S), p("size", N), p("scrollbar", B), p("follow", B)})

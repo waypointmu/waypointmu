@@ -134,6 +134,8 @@ type Options struct {
 	// ArrangementPath is the file that keeps a world's arrangement (wm.LayoutPath), for
 	// wpmu.ui.arrangement; nil = it fails with "not available in this client".
 	ArrangementPath func(world string) string
+	// ArrangementDefault takes a package's starting widget layout; nil: not available.
+	ArrangementDefault func(world, owner string, arrangement []byte) (bool, error)
 	// Widgets is the client's widget set (wpmu.widgets, api_widgets.go); nil = not available.
 	Widgets WidgetsHost
 	// State is the app-state tree behind wpmu.state; nil = not available.
@@ -189,6 +191,7 @@ type Options struct {
 	// OpenPackageManager opens the Package Manager on package id's page (the settings form's link); Form shows form dialogs (wpmu.dialog.form); nil: none.
 	OpenPackageManager func(id string) error
 	Form               abi.FormHost
+	Theme              abi.ThemeHost
 }
 
 // Runtimes is the JS binding: one runtime per world, one realm per package (decision C5). It is

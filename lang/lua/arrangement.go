@@ -23,7 +23,9 @@ import (
 
 // ArrangementHost is what wpmu.ui.arrangement needs from a client.
 type ArrangementHost struct {
-	Path    func(world string) string // the world's arrangement file
+	Path func(world string) string // the world's arrangement file
+	// Default takes a package's starting widget layout (set with {default: true}).
+	Default func(world, owner string, arrangement []byte) (bool, error)
 	WM      func(world string) *wm.WM // its window manager
 	Front   string                    // "gui" or "tui"
 	Changed func(world string)        // told after a set; nil: the runtime's own event only

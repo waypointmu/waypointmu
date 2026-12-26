@@ -137,6 +137,43 @@ func init() {
 			PermDoc: "none (a package's own)",
 			Doc:     "Stops a handler made with pkg.settings.on; true when there was one.",
 			Handler: func(c Ctx, a Args) (any, error) { return c.Release(int(a.Num(0))), nil }},
+		&Entry{Path: "pkg.on", Kind: Sync, Params: []Param{{Name: "name", Type: "string"}, {Name: "fn", Type: "function"}}, Result: "number", Tier: Shaped, Shapes: []string{"callback", "handle"},
+			PermDoc: "none (a package's own)",
+			Doc:     "Calls fn(...args) when a script of this same package raises the name with pkg.raise; returns a handle for pkg.off. No other package can listen or raise there.",
+			Handler: func(c Ctx, a Args) (any, error) {
+				fn, ok := a.at(1).(Func)
+				if !ok {
+					return nil, errors.New("pkg.on(name, fn): fn must be a function")
+				}
+				bus, ch, err := channelOf(c)
+				if err != nil {
+					return nil, err
+				}
+				return c.Hold(ch.Listen(bus, a.Str(0), func(ev ...any) { _, _ = fn.Call(ev...) })), nil
+			}},
+		&Entry{Path: "pkg.off", Kind: Sync, Params: []Param{{Name: "handle", Type: "number"}}, Result: "",
+			PermDoc: "none (a package's own)",
+			Doc:     "Stops a handler made with pkg.on.",
+			Handler: func(c Ctx, a Args) (any, error) { c.Release(int(a.Num(0))); return nil, nil }},
+		&Entry{Path: "pkg.raise", Kind: Sync, Params: []Param{{Name: "name", Type: "string"}, {Name: "...args", Type: "any", Optional: true}}, Result: "", Effects: true,
+			PermDoc: "none (a package's own)",
+			Doc:     "Raises an event for this package's own scripts, its entry and its also scripts, in either language: every pkg.on handler of that name runs with the arguments before this returns. While a package with also scripts is starting, a raise nobody listens for yet (and later ones of that name) is held, up to 64 events and 1 MiB, and delivered in order when all its scripts have started; after that nothing is kept.",
+			Handler: func(c Ctx, a Args) (any, error) {
+				bus, ch, err := channelOf(c)
+				if err != nil {
+					return nil, err
+				}
+				var rest []any
+				if len(a) > 1 {
+					if rest, err = eventArgs(a[1:]); err != nil {
+						return nil, fmt.Errorf("pkg.raise: %w", err)
+					}
+				}
+				if err := ch.Raise(bus, a.Str(0), rest); err != nil {
+					return nil, fmt.Errorf("pkg.raise: %w", err)
+				}
+				return nil, nil
+			}},
 	)
 }
 

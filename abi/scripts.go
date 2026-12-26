@@ -174,6 +174,13 @@ func init() {
 				}
 				return nil, errors.New("no current line (only inside a trigger handler)")
 			}},
+		&Entry{Path: "line.style", Kind: Sync, Params: []Param{{Name: "attrs", Type: "object", Doc: "What to change: fg and bg (0-255, \"#rrggbb\", or false for the default colour), and b, dim, i, u, st, blink, rev (true or false). What is left out stays as it is."},
+			{Name: "start", Type: "number", Optional: true, Doc: "The first character to change, counted from 0; default 0."},
+			{Name: "length", Type: "number", Optional: true, Doc: "How many characters; default the rest of the line."}},
+			Result: "", Effects: true,
+			PermDoc: "none (only valid inside a trigger handler)",
+			Doc:     "Recolours the current line, or part of it (only inside a line trigger handler). Positions count characters, the same in Lua and JavaScript.",
+			Handler: lineStyle},
 		&Entry{Path: "events.on", Kind: Sync, Params: []Param{{Name: "name", Type: "string"}, {Name: "fn", Type: "function"}}, Result: "number", Tier: Shaped, Shapes: []string{"callback", "handle"},
 			PermDoc: "none (ui:worlds for the events that name the player's worlds)",
 			Doc:     "Calls fn(...args) when the named event is raised (engine events such as gmcp.<Package> and custom ones); returns a handle for events.off.",
@@ -213,7 +220,10 @@ func init() {
 				}
 				var rest []any
 				if len(a) > 1 {
-					rest = a[1:]
+					var err error
+					if rest, err = eventArgs(a[1:]); err != nil {
+						return nil, fmt.Errorf("events.raise: %w", err)
+					}
 				}
 				bus.Raise(c.Session(), a.Str(0), rest...)
 				return nil, nil
