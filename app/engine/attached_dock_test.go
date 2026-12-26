@@ -40,7 +40,7 @@ func TestAttachedPackageDockWindowReachesTheShell(t *testing.T) {
 	e, r := newEngine(t)
 	run := attachWorld(t, e, "cobramush")
 	run.SetLink(&fakeLink{})
-	installAttachedStd(t, e, r, attTab, "me/dock", "js", dockPkg)
+	installAttachedStd(t, e, r, attTab, "dev/me/dock", "js", dockPkg)
 	eventually(t, r, "the window in the shell's layout", func() bool {
 		ps, _ := modelPlacements(e, attTab)
 		return hasDocked(ps, "dockme")
@@ -71,7 +71,7 @@ func TestDirectPackageDockWindowReachesTheShell(t *testing.T) {
 	e, _ := newEngine(t)
 	_ = e.Do(func() {
 		m := e.wmFor("mush")
-		if _, err := m.OpenWindow(ui.Owner("pkg:me/dock"), wm.WindowSpec{ID: "dockme", Title: "Dock", Dock: "right"}, nil); err != nil {
+		if _, err := m.OpenWindow(ui.Owner("pkg:dev/me/dock"), wm.WindowSpec{ID: "dockme", Title: "Dock", Dock: "right"}, nil); err != nil {
 			t.Fatal(err)
 		}
 		e.postLayout("mush")

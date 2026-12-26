@@ -11,7 +11,7 @@ import (
 // (everywhere) and from /package uninstall in a world (here), and what a restart does afterwards.
 func TestShippedClientExtensionUninstall(t *testing.T) {
 	m, ft, _, repo := stdSetup(t)
-	const id = "waypointmu/editor"
+	const id = "c/waypointmu/editor"
 	m.o.Std.Shipped = []string{id}
 	man, files := clientExt(id, "1.0.0", "send", "waypointmu-engine/ui:screen")
 	archive := repoArchive(t, repo, man, files)
@@ -60,7 +60,7 @@ func TestShippedClientExtensionUninstall(t *testing.T) {
 // the one the account already had keeps what it had; a newer shipped version does not flip it.
 func TestShippedWorldPackageInstallsOff(t *testing.T) {
 	m, _, _, repo := stdSetup(t)
-	const id = "waypointmu/waypoint-chat"
+	const id = "c/waypointmu/waypoint-chat"
 	m.o.Std.Shipped = []string{id}
 	done, _ := ok(t)
 	man, files := worldPkg(id, "1.0.0", "")

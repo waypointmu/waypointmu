@@ -107,9 +107,17 @@ type Error struct {
 	Pinned      string // the pinned fingerprint (Changed)
 	Subject     string // the leaf's subject, for the message
 	Err         error  // the verification error (Untrusted)
+	Address     string // host:port of a web address (GuardTransport, Probe); "" elsewhere
 }
 
 func (e *Error) Error() string {
+	if e.Address != "" && e.Reason != NoCertificate {
+		what := "the certificate of " + e.Address + " needs accepting"
+		if e.Reason == Changed {
+			what = "the certificate of " + e.Address + " has CHANGED and needs accepting"
+		}
+		return what + " (SHA-256 " + e.Fingerprint + ")"
+	}
 	switch e.Reason {
 	case Changed:
 		return "certificate changed: the server's certificate is not the pinned one"
@@ -144,6 +152,9 @@ type Check struct {
 	// when Pinned is "", or the one matching Pinned) so that the caller can store it. It
 	// runs during the handshake.
 	OnFirstUse func(fp string)
+	// Ask refuses the first certificate under Pin, instead of accepting it unseen, so that the
+	// person can be shown it and asked.
+	Ask bool
 	// Roots replaces the system roots (tests).
 	Roots *x509.CertPool
 }
@@ -186,6 +197,10 @@ func (c Check) verify(host string, raw [][]byte) error {
 		return nil
 	case ModePin:
 		if c.Pinned == "" {
+			if c.Ask {
+				return &Error{Reason: Untrusted, Host: host, Fingerprint: fp, Subject: subject(raw[0]),
+					Err: errors.New("no certificate has been accepted for this address yet")}
+			}
 			if c.OnFirstUse != nil {
 				c.OnFirstUse(fp)
 			}

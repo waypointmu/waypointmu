@@ -297,7 +297,7 @@ func TestWorldIDs(t *testing.T) {
 			t.Fatalf("%q refused", ok)
 		}
 	}
-	for _, bad := range []string{"", ".", "..", "../x", "a/b", `a\b`, "a b", "é", "a.b", "a\x00b", strings.Repeat("x", 81), "../../etc"} {
+	for _, bad := range []string{"", ".", "..", "../x", "dev/a/b", `a\b`, "a b", "é", "a.b", "a\x00b", strings.Repeat("x", 81), "../../etc"} {
 		if n := s.Append(txt(bad, "hi")); n != 0 {
 			t.Fatalf("%q accepted", bad)
 		}

@@ -7,7 +7,7 @@ import (
 	"github.com/waypointmu/waypointmu/trigger"
 )
 
-// Matcher is Lua's stage in the engine's trigger dispatch (waypointmu/trigger, decision C14). Like
+// Matcher is Lua's stage in the engine's trigger dispatch (c/waypointmu/trigger, decision C14). Like
 // TF, Lua keeps its own rule table and semantics (priority order, gag does not stop later rules,
 // {stop=true} ends Lua's stage): the Registry hands Lua no definitions; Dispatch runs the world's
 // Runtime over the line.

@@ -115,7 +115,7 @@ type Entry struct {
 	Layout   *Node          `json:"layout,omitempty"`
 	Bindings map[string]any `json:"bindings,omitempty"`
 	// Target is the normalised address the entry is attached to, without its scope:
-	// "shell:input.above", "window:textport", "window:pkg:waypointmu/chat/main#messages".
+	// "shell:input.above", "window:textport", "window:pkg:c/waypointmu/chat/main#messages".
 	Target string `json:"target"`
 	// For an item on a window or a region (wpmu.ui.target): the window key and region, how it is
 	// attached (inline, edge, over), where, how big, how opaque, whether it takes clicks outside its

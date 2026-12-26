@@ -13,7 +13,7 @@ import (
 )
 
 func libManifest(ver string) string {
-	return `{"format":1,"id":"waypointmu/layout-core","kind":"library","version":"` + ver + `","title":"layout core",
+	return `{"format":1,"id":"c/waypointmu/layout-core","kind":"library","version":"` + ver + `","title":"layout core",
 		"targets":[{"platform":"waypointmu-engine","versions":"*","sandbox":"enforced"}],
 		"provides":[{"id":"layout-core","lang":"js","version":"` + ver + `","module":"layout.js"}]}`
 }
@@ -38,7 +38,7 @@ func TestStdInstallLibraryFromFile(t *testing.T) {
 	f := libFile(t, t.TempDir(), repo, "0.1.3")
 	done, msg := ok(t)
 	m.Install(Request{World: "W", Arg: f}, done)
-	if !strings.Contains(*msg, "Installed waypointmu/layout-core 0.1.3") {
+	if !strings.Contains(*msg, "Installed c/waypointmu/layout-core 0.1.3") {
 		t.Fatalf("said %q", *msg)
 	}
 	lf, err := libsOf(m).Lock()
@@ -57,7 +57,7 @@ func TestStdInstallLibraryFromFile(t *testing.T) {
 	}
 	// the package manager lists it from the index, and not as a package of the standard
 	for _, r := range m.stdRecords() {
-		if r.ID == "waypointmu/layout-core" {
+		if r.ID == "c/waypointmu/layout-core" {
 			t.Fatalf("listed as a package: %+v", r)
 		}
 	}
@@ -95,21 +95,21 @@ func TestStdInstallLibraryUpgradesShipped(t *testing.T) {
 func TestStdInstallOverSharedCopyForUser(t *testing.T) {
 	m, _, _, repo := stdSetup(t)
 	l := &pkg.Libs{Home: m.o.DataDir, Repo: &pkg.Repository{Roots: []gmcpkg.Object{repo.Root}}}
-	man, files := worldPkg("waypointmu/vitals", "1.0.0", "")
+	man, files := worldPkg("c/waypointmu/vitals", "1.0.0", "")
 	if _, err := l.InstallSigned([][]byte{repo.Archive(man, files)}); err != nil {
 		t.Fatal(err)
 	}
 	// the installer only puts waypointmu libraries in the index; a world package is adopted from there
 	done, _ := ok(t)
 	m.AdoptShared(done)
-	man, files = worldPkg("waypointmu/vitals", "1.1.0", "")
+	man, files = worldPkg("c/waypointmu/vitals", "1.1.0", "")
 	f := filepath.Join(t.TempDir(), "vitals.mudcpk")
 	if err := os.WriteFile(f, repo.Archive(man, files), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	done, msg := ok(t)
 	m.Install(Request{World: "W", Arg: f}, done)
-	r, found := m.stdGet("", "waypointmu/vitals")
+	r, found := m.stdGet("", "c/waypointmu/vitals")
 	if !found || r.Version != "1.1.0" {
 		t.Fatalf("%q %+v %v", *msg, r, found)
 	}
@@ -120,26 +120,26 @@ func TestStdInstallOverSharedCopyForUser(t *testing.T) {
 func TestStdUpdateOverSharedCopy(t *testing.T) {
 	m, _, _, repo := stdSetup(t)
 	l := &pkg.Libs{Home: m.o.DataDir, Repo: &pkg.Repository{Roots: []gmcpkg.Object{repo.Root}}}
-	man, files := worldPkg("waypointmu/vitals", "1.0.0", "")
+	man, files := worldPkg("c/waypointmu/vitals", "1.0.0", "")
 	if _, err := l.InstallSigned([][]byte{repo.Archive(man, files)}); err != nil {
 		t.Fatal(err)
 	}
 	done, _ := ok(t)
 	m.AdoptShared(done)
-	if r, _ := m.stdGet("", "waypointmu/vitals"); r.Shared == "" {
+	if r, _ := m.stdGet("", "c/waypointmu/vitals"); r.Shared == "" {
 		t.Fatalf("not shared: %+v", r)
 	}
-	man, files = worldPkg("waypointmu/vitals", "1.2.0", "")
+	man, files = worldPkg("c/waypointmu/vitals", "1.2.0", "")
 	repo.Add(man, files)
 	done, msg := ok(t)
-	m.stdUpdate("", "waypointmu/vitals", done)
+	m.stdUpdate("", "c/waypointmu/vitals", done)
 	if strings.Contains(*msg, "administrator") {
 		t.Fatalf("said %q", *msg)
 	}
-	if r, _ := m.stdGet("", "waypointmu/vitals"); r.Version != "1.2.0" {
+	if r, _ := m.stdGet("", "c/waypointmu/vitals"); r.Version != "1.2.0" {
 		t.Fatalf("%q %+v", *msg, r)
 	}
-	if _, err := m.mustStd(t).Uninstall("", "waypointmu/vitals", gmcpkg.RemoveOptions{}); err != nil && !strings.Contains(err.Error(), "administrator") {
+	if _, err := m.mustStd(t).Uninstall("", "c/waypointmu/vitals", gmcpkg.RemoveOptions{}); err != nil && !strings.Contains(err.Error(), "administrator") {
 		t.Fatalf("%v", err)
 	}
 }
@@ -160,10 +160,10 @@ func halfInstalled(t *testing.T) (*Manager, string, func() string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := p.Commit(gmcpkg.Approval{Run: []string{"waypointmu/layout-core"}}); err != nil {
+	if _, err := p.Commit(gmcpkg.Approval{Run: []string{"c/waypointmu/layout-core"}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := g.SetOption("", "waypointmu/layout-core", pkg.LibOption, []byte("true")); err != nil {
+	if err := g.SetOption("", "c/waypointmu/layout-core", pkg.LibOption, []byte("true")); err != nil {
 		t.Fatal(err)
 	}
 	m.stdChanged()
@@ -206,7 +206,7 @@ func TestHealLibrariesAtStart(t *testing.T) {
 // The hidden library records do not make a success check fail, and listing hides them.
 func TestStdLibraryRecordsStayHidden(t *testing.T) {
 	m, f, _ := halfInstalled(t)
-	if _, ok := m.stdGet("", "waypointmu/layout-core"); ok {
+	if _, ok := m.stdGet("", "c/waypointmu/layout-core"); ok {
 		t.Fatal("a library is listed as a package")
 	}
 	done, msg := ok(t)

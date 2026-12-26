@@ -45,10 +45,13 @@ func officialScreenExempt(p Principal, c Capability) bool {
 	return s == string(UISlot) || s == string(UIBar) || strings.HasPrefix(s, "ui:slot:") || strings.HasPrefix(s, "ui:bar:")
 }
 
-// Namespace is the part of a package id before the slash ("typhon" for "typhon/nexus-ui").
+// Namespace is the publisher of a package id <kind>/<owner>/<package>: its first two parts ("mu/typhon" for
+// "mu/typhon/nexus-ui"). Anything else is returned whole, so it is nobody's publisher but its own.
 func Namespace(id string) string {
-	ns, _, _ := strings.Cut(id, "/")
-	return ns
+	if p := strings.Split(id, "/"); len(p) >= 3 {
+		return p[0] + "/" + p[1]
+	}
+	return id
 }
 
 // Warning is the warning a prompt shows for p asking for c, and how strong it is. The client's own

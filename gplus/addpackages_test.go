@@ -13,8 +13,8 @@ import (
 // lookSpecs are a world package and the look "red" that is linked to it (the look names the world it styles).
 func lookSpecs(t *testing.T) (world, look PackageSpec) {
 	t.Helper()
-	world = PackageSpec{ID: "a/world", Dir: write(t, lookFiles("", `<label id="t" text="world"/>`))}
-	look = PackageSpec{ID: "a/look", Dir: write(t, lookFiles("red", `<label id="t" text="red"/>`))}
+	world = PackageSpec{ID: "dev/a/world", Dir: write(t, lookFiles("", `<label id="t" text="world"/>`))}
+	look = PackageSpec{ID: "dev/a/look", Dir: write(t, lookFiles("red", `<label id="t" text="red"/>`))}
 	return world, look
 }
 
@@ -32,7 +32,7 @@ func missingThemes(h *fakeHost) []string {
 // The world package comes first and its look second, with the place already naming the look: the look is found once
 // both are in, so nothing is reported missing.
 func TestAddPackagesFindsALookListedAfterItsWorld(t *testing.T) {
-	h := &linkHost{fakeHost: fakeHost{subs: map[string]bool{}}, links: map[string][]string{"a/look": {"a/world"}}}
+	h := &linkHost{fakeHost: fakeHost{subs: map[string]bool{}}, links: map[string][]string{"dev/a/look": {"dev/a/world"}}}
 	e := New(Options{Caps: guiCaps, Host: h})
 	w := e.Open("s1", "w", "mud.example.org:4000")
 	w.SetPlaces([]gnext.Place{{Kind: "room", ID: "1", Theme: "red"}})
@@ -50,7 +50,7 @@ func TestAddPackagesFindsALookListedAfterItsWorld(t *testing.T) {
 
 // A look that is not installed at all is still reported.
 func TestAddPackagesReportsAnAbsentLook(t *testing.T) {
-	h := &linkHost{fakeHost: fakeHost{subs: map[string]bool{}}, links: map[string][]string{"a/world": {"a/look"}}}
+	h := &linkHost{fakeHost: fakeHost{subs: map[string]bool{}}, links: map[string][]string{"dev/a/world": {"dev/a/look"}}}
 	e := New(Options{Caps: guiCaps, Host: h})
 	w := e.Open("s1", "w", "mud.example.org:4000")
 	w.SetPlaces([]gnext.Place{{Kind: "room", ID: "1", Theme: "red"}})
@@ -70,12 +70,12 @@ func TestAddPackagesErrorsAreIndexAligned(t *testing.T) {
 	e := New(Options{Caps: guiCaps, Host: h})
 	w := e.Open("s1", "w", "mud.example.org:4000")
 	world, _ := lookSpecs(t)
-	bad := PackageSpec{ID: "a/broken", Dir: t.TempDir()}
+	bad := PackageSpec{ID: "dev/a/broken", Dir: t.TempDir()}
 	errs := w.AddPackages([]PackageSpec{bad, world})
 	if len(errs) != 2 || errs[0] == nil || errs[1] != nil {
 		t.Fatalf("errors %v, want the first refused and the second added", errs)
 	}
-	if !slices.Contains(w.Packages(), "a/world") {
+	if !slices.Contains(w.Packages(), "dev/a/world") {
 		t.Fatal("the good package was not added after the bad one")
 	}
 }

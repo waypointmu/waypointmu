@@ -44,7 +44,7 @@ func TestBuiltInCairnDrawsAShip(t *testing.T) {
 		for name, libraries := range map[string]string{"declared": `,"libraries":[{"id":"cairn","version":"^0.9"}]`, "undeclared": ""} {
 			t.Run(lang+" "+name, func(t *testing.T) {
 				dir := packDir(t, map[string]string{
-					"mudpackage.json": strings.Replace(manifest("trek/view", "world", lang, ""), `"priority":1`, `"priority":1`+libraries, 1),
+					"mudpackage.json": strings.Replace(manifest("dev/trek/view", "world", lang, ""), `"priority":1`, `"priority":1`+libraries, 1),
 					"main." + lang:    code, "ship.mud3d": string(ship), "gmcp.xml": cairnShip, "v.xml": cairnScreen,
 				})
 				r := &rec{}
@@ -65,7 +65,7 @@ func TestBuiltInCairnDrawsAShip(t *testing.T) {
 				if err := h.Presented(func(w *gplus.World) { node = *w.Model().Screens[0].Nodes[0] }); err != nil {
 					t.Fatal(err)
 				}
-				if node.Widget != "viewscreen" || !slices.Equal(node.Hosts, []string{"trek/view"}) {
+				if node.Widget != "viewscreen" || !slices.Equal(node.Hosts, []string{"dev/trek/view"}) {
 					t.Errorf("viewscreen: %+v", node)
 				}
 				picture := waitPictures(t, r, 1)[0]

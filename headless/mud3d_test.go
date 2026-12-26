@@ -225,7 +225,7 @@ func TestModelsInAnInstalledPackage(t *testing.T) {
 		t.Run(lang, func(t *testing.T) {
 			entry := map[string]string{"lua": "main.lua", "js": "main.js"}[lang]
 			code := strings.ReplaceAll(map[string]string{"lua": m3Lua, "js": m3JS}[lang], "box.m3b", "box.mud3d")
-			file := stdtest.File(t, key, "ships.mudcpk", `{"format":1,"id":"me/ships","kind":"world","version":"1.0.0","title":"S","scope":"world",
+			file := stdtest.File(t, key, "ships.mudcpk", `{"format":1,"id":"dev/me/ships","kind":"world","version":"1.0.0","title":"S","scope":"world",
 				"targets":[{"platform":"waypointmu-engine","versions":">=0.0.0","sandbox":"enforced"}],
 				"entries":[{"lang":"`+lang+`","file":"`+entry+`","priority":1}]}`,
 				map[string]string{entry: code, "models/ship.mud3d": string(ship), "models/box.mud3d": string(box)})
@@ -242,7 +242,7 @@ func TestModelsInAnInstalledPackage(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer h.Close()
-			info, err := h.Load(Spec{ID: "me/ships", Lang: lang})
+			info, err := h.Load(Spec{ID: "dev/me/ships", Lang: lang})
 			if err != nil {
 				t.Fatal(err)
 			}

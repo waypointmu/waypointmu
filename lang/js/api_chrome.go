@@ -161,7 +161,7 @@ func init() {
 			}
 		}
 		// tiers: own items need ui:client (checked above); hiding built-ins needs ui:chrome.arrange; replacing
-		// one is for first-party packages (signed waypointmu/*) only, whatever the package claims
+		// one is for first-party packages (signed c/waypointmu/*) only, whatever the package claims
 		if len(in.Hide) > 0 && !r.mayArrange() {
 			return nil, fmt.Errorf("%w: hiding built-in commands needs ui:chrome.arrange", errPermission)
 		}

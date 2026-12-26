@@ -248,6 +248,7 @@ func New(o Options) (*Host, error) {
 		h.loop.Post(srcHost, func() { h.hub.PostTo(headID, h.model()) })
 	}})
 	h.reg = trigger.New(trigger.Options{Timers: h.loop})
+	h.reg.Secret = func(_, text string) bool { return trigger.SecretLine(text, nil) }
 	h.trees = ui.NewTrees(ui.Options{Events: sink(h.uiEvent), Commands: commands(h.command)})
 	h.gm = gmcp.New(gmcp.Options{Client: "headless", Version: "0", Sender: sender{h}, Emitter: emitter{h}})
 	h.gm.RegisterSupports("engine", gmcp.DefaultSupports...) // what the clients announce

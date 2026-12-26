@@ -599,7 +599,7 @@ wpmu.ui.on(ev, fn)  // events below
 **As built (API 41).** Core keeps one arrangement per world and front and knows no names for it:
 `wpmu.ui.arrangement.get(opts?)` and `set(a, opts?)`, permission `ui:arrangement`, event
 `arrangement.changed` `{world}`. Named layouts (save, load, recent, rename, import, export, a layout
-per world) are the waypointmu/waypoint-favlayouts package's, kept in its own storage.
+per world) are the c/waypointmu/waypoint-favlayouts package's, kept in its own storage.
 
 ### 7.5 Events
 

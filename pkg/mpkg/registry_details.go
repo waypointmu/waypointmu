@@ -12,6 +12,7 @@ package mpkg
 // keeps it for a few minutes so a Browse and the detail views after it fetch the index once.
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -72,7 +73,7 @@ type RegistryArchive struct {
 	Requires    []RegistryNeed
 	// AuthorKeyID is the key that signed the package itself.
 	AuthorKeyID string
-	Trust       string // sole or trusted
+	Trust       string // sole, approved, scanned, audited, trusted or data
 	Size        int
 }
 
@@ -108,17 +109,11 @@ func (m *Manager) registryClient(ctx context.Context) (*gmcpkg.Client, []*gmcpkg
 	if err != nil {
 		return nil, nil, err
 	}
-	var chain *gmcpkg.Chain
-	if len(cfg.Roots) > 0 {
-		if chain, err = gmcpkg.VerifyChain(cfg.Roots[0], cfg.Roots[1:]...); err != nil {
-			return nil, nil, err
-		}
-	}
-	c := gmcpkg.NewClient(chain, cfg.Platform, cfg.Version)
-	c.Alternates, c.Limits, c.Layers = true, cfg.Limits, cfg.Layers
-	c.GMCPPlus = cfg.Capabilities[gmcpkg.GMCPPlusCapability]
-	if cfg.Now != nil {
-		c.Now = cfg.Now
+	// the manager's own client: its roots, revocations and trust list, so that this view refuses
+	// what an install would
+	c, err := g.Client()
+	if err != nil {
+		return nil, nil, err
 	}
 	// the fetches outlive this call: the view is kept, and so is what it reads through
 	ctx = context.WithoutCancel(ctx)
@@ -195,16 +190,18 @@ func (m *Manager) RegistryArchiveDetail(ctx context.Context, id string) (Registr
 		return d, nil
 	}
 	m.reg.mu.Unlock()
-	hf, b, err := c.FetchOne(srcs, id, "", MaxRegistryDetail)
+	step, err := m.planDetail(c, srcs, id)
 	if err != nil {
 		return RegistryArchive{}, err
 	}
-	pk, err := gmcpkg.Open(b)
+	// Plan's copy of the package keeps the records, not the files
+	pk, err := gmcpkg.Open(step.Archive)
 	if err != nil {
 		return RegistryArchive{}, err
 	}
-	d := RegistryArchive{Version: hf.Version, Permissions: slices.Clone(pk.Manifest.Permissions), AuthorKeyID: hf.Signer,
-		Trust: hf.Trust, Size: hf.Size, Requires: needsOf(pk.Manifest.Requires)}
+	_, signer, _ := gmcpkg.VerifyAuthor(pk)
+	d := RegistryArchive{Version: pk.Manifest.Version, Permissions: slices.Clone(pk.Manifest.Permissions), AuthorKeyID: signer,
+		Trust: detailTrust(step.Path), Size: len(step.Archive), Requires: needsOf(pk.Manifest.Requires)}
 	for _, name := range []string{"CHANGELOG.md", "changelog.md", "CHANGELOG", "CHANGES.md", "docs/CHANGELOG.md"} {
 		if body, ok := pk.Files[name]; ok {
 			if len(body) > maxChangelog {
@@ -220,6 +217,55 @@ func (m *Manager) RegistryArchiveDetail(ctx context.Context, id string) (Registr
 	}
 	m.reg.mu.Unlock()
 	return d, nil
+}
+
+// ErrNotListed says no configured repository lists the id.
+var ErrNotListed = errors.New("no repository lists it")
+
+// planDetail reads the newest release of id as an install would plan it. FetchOne is for what
+// runs unattended and refuses a release that is only approved, or any with an expired list.
+func (m *Manager) planDetail(c *gmcpkg.Client, srcs []*gmcpkg.Source, id string) (gmcpkg.Step, error) {
+	listed := false
+	for _, s := range srcs {
+		for _, r := range s.Releases(id) {
+			listed = true
+			if r.Archive.Size > MaxRegistryDetail {
+				return gmcpkg.Step{}, fmt.Errorf("%s %s is too large to open for its details", id, r.Version)
+			}
+		}
+	}
+	if !listed {
+		return gmcpkg.Step{}, ErrNotListed
+	}
+	cfg, err := m.stdConfig()
+	if err != nil {
+		return gmcpkg.Step{}, err
+	}
+	var last error
+	for _, lang := range cfg.Languages {
+		steps, err := c.Plan(id, "", lang)
+		if err != nil {
+			last = err
+			continue
+		}
+		for _, st := range steps {
+			if st.Package.Manifest.ID == id {
+				return st, nil
+			}
+		}
+	}
+	return gmcpkg.Step{}, cmp.Or(last, fmt.Errorf("%s: no release to open", id))
+}
+
+// detailTrust is how a release's path is named in RegistryArchive.
+func detailTrust(p gmcpkg.Path) string {
+	switch p {
+	case gmcpkg.Sole:
+		return "sole"
+	case gmcpkg.DataOnly:
+		return "data"
+	}
+	return string(p)
 }
 
 // InstalledNeed is one requirement of an installed package.

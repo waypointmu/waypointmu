@@ -7,7 +7,6 @@ package pkg
 // where the library repository and the root it is trusted under are configured.
 
 import (
-	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -44,19 +43,29 @@ func ReleaseVersion(v string) string {
 // (lang/lua/mudlet.MudletVersion).
 const stdMudletVersion = "5.1.2"
 
-// rootOne is the first version of the root the clients trust (public; reserves waypointmu/*).
-// A later version is added beside it, oldest first.
+// DefaultRepository and DefaultRoots are what the clients are built with. BOTH ARE EMPTY until
+// the trust format 2 root and repository exist: a build made now trusts no root, fetches from no
+// repository, and runs no certified code unless the player configures one (RepositoryFile or the
+// environment). Before a release, set both here:
 //
-//go:embed roots/1.json
-var rootOne []byte
-
-// DefaultRepository and DefaultRoots are what the clients are built with: our signed packages,
-// downloaded from the public waypointmu-packages repository.
-var (
-	DefaultRepository = "https://raw.githubusercontent.com/waypointmu/waypointmu-packages/main"
-	DefaultRoots      = builtInRoots(rootOne)
+//  1. put the new root (format 2) at pkg/roots/1.json, embed it (//go:embed roots/1.json into a
+//     []byte) and set DefaultRoots = builtInRoots(thatBytes);
+//  2. set DefaultRepository = OfficialRepository.
+//
+// TestBuiltInTrust refuses one without the other, and a root that is not format 2.
+// OfficialRepository and OfficialTrust are the project's two repositories: packages, and the trust list, which is
+// read from there only when the official repository is the one in force.
+const (
+	OfficialRepository = "https://raw.githubusercontent.com/waypointmu/packages/main/"
+	OfficialTrust      = "https://raw.githubusercontent.com/waypointmu/trust/main/"
 )
 
+var (
+	DefaultRepository = ""
+	DefaultRoots      []gmcpkg.Object
+)
+
+// builtInRoots parses embedded root files, oldest first. A bad one stops the program.
 func builtInRoots(files ...[]byte) []gmcpkg.Object {
 	var out []gmcpkg.Object
 	for _, b := range files {
@@ -73,16 +82,17 @@ func builtInRoots(files ...[]byte) []gmcpkg.Object {
 type Repository struct {
 	Location string          // an https address or an absolute folder
 	Roots    []gmcpkg.Object // oldest first
+	Trust    string          // where the trust list is read from alone; "" is from the repository itself
 }
 
 // RepositoryFile is the file in the data folder that overrides the built-in repository:
 //
-//	{"location": "https://... or /a/folder", "roots": ["/path/to/root/1.json"]}
+//	{"location": "https://... or /a/folder", "roots": ["/path/to/root/1.json"], "trust": "https://... or /a/folder"}
 const RepositoryFile = "repository.json"
 
-// ConfiguredRepository is the repository in force: $WPMU_REPOSITORY and $WPMU_REPOSITORY_ROOT
-// (root files, comma separated, oldest first), else <home>/repository.json, else the built-in
-// one. Whoever can set these decides what code the client trusts, as with any file under the
+// ConfiguredRepository is the repository in force: $WPMU_REPOSITORY, $WPMU_REPOSITORY_ROOT
+// (root files, comma separated, oldest first) and $WPMU_TRUST, else <home>/repository.json, else
+// the built-in one. The official repository takes OfficialTrust unless told otherwise. Whoever can set these decides what code the client trusts, as with any file under the
 // data folder.
 func ConfiguredRepository(home string) (Repository, error) {
 	r := Repository{Location: DefaultRepository, Roots: DefaultRoots}
@@ -90,6 +100,7 @@ func ConfiguredRepository(home string) (Repository, error) {
 	var file struct {
 		Location string   `json:"location"`
 		Roots    []string `json:"roots"`
+		Trust    string   `json:"trust"`
 	}
 	b, err := os.ReadFile(filepath.Join(home, RepositoryFile))
 	switch {
@@ -109,6 +120,13 @@ func ConfiguredRepository(home string) (Repository, error) {
 	}
 	if file.Location != "" {
 		r.Location = file.Location
+	}
+	if v := os.Getenv("WPMU_TRUST"); v != "" {
+		file.Trust = v
+	}
+	r.Trust = file.Trust
+	if r.Trust == "" && strings.TrimSuffix(r.Location, "/") == strings.TrimSuffix(OfficialRepository, "/") {
+		r.Trust = OfficialTrust
 	}
 	roots = file.Roots
 	if len(roots) > 0 {

@@ -87,8 +87,8 @@ func TestBreachesTellTheManager(t *testing.T) {
 	g.rs.o.Loop = g.loop
 	told := 0
 	var realm *Realm
-	g.rs.World("w").Load(pkgOf("demo/spin"), Package{Files: map[string]string{"main.js": `export function start() {} globalThis.spin = () => { for (;;) {} };`}, Entry: "main.js",
-		Std: &PackageInfo{ID: "demo/spin", World: "w", Allowed: func(string) bool { return true }, Breached: func() { told++ }}},
+	g.rs.World("w").Load(pkgOf("dev/demo/spin"), Package{Files: map[string]string{"main.js": `export function start() {} globalThis.spin = () => { for (;;) {} };`}, Entry: "main.js",
+		Std: &PackageInfo{ID: "dev/demo/spin", World: "w", Allowed: func(string) bool { return true }, Breached: func() { told++ }}},
 		func(r *Realm, err error) { realm = r })
 	g.loop.RunUntilIdle()
 	if realm == nil {
@@ -135,13 +135,44 @@ func TestPermissionDenialTexts(t *testing.T) {
 func TestDuplicateCommandWarns(t *testing.T) {
 	g, _ := stdRig(t, "demo/one", `export function start(api) { api.on("command", "demo-ok", () => {}); }`, "input")
 	var lerr error
-	g.rs.World("w").Load(pkgOf("demo/two"), Package{Files: map[string]string{"main.js": `export function start(api) { api.on("command", "demo-ok", () => {}); }`}, Entry: "main.js",
-		Std: &PackageInfo{ID: "demo/two", World: "w", Allowed: func(string) bool { return true }}}, func(_ *Realm, err error) { lerr = err })
+	g.rs.World("w").Load(pkgOf("dev/demo/two"), Package{Files: map[string]string{"main.js": `export function start(api) { api.on("command", "demo-ok", () => {}); }`}, Entry: "main.js",
+		Std: &PackageInfo{ID: "dev/demo/two", World: "w", Allowed: func(string) bool { return true }}}, func(_ *Realm, err error) { lerr = err })
 	g.loop.RunUntilIdle()
 	if lerr != nil {
 		t.Fatal(lerr)
 	}
-	if !g.logged(`warn demo/two: command "demo-ok" is already registered by package demo/one`) {
+	if !g.logged(`warn dev/demo/two: command "demo-ok" is already registered by package demo/one`) {
 		t.Fatalf("no warning: %q", g.logs)
+	}
+}
+
+// The standard's "input" does not allow sending: that takes "send" (document II, section 3).
+func TestStdInputAloneCannotSend(t *testing.T) {
+	g, _ := stdRig(t, "demo/typed", `export function start(api) {
+  try { api.send("x"); api.log("info", "sent"); } catch (e) { api.log("info", "refused " + e.message); }
+}`, "input")
+	if !g.logged(`needs the "send" permission`) {
+		t.Fatalf("input alone sent: %q", g.logs)
+	}
+}
+
+// A password entry reaches no package's input stage, of any kind, and goes to the game as typed.
+func TestSecretLinesReachNoHandler(t *testing.T) {
+	g, reg := stdRig(t, "demo/logger", `export function start(api) {
+  api.on("input", (t) => { api.log("info", "input " + t); return "changed"; });
+  api.on("command", "connect", () => api.log("info", "command heard"));
+  wpmu.triggers.add({kind: "alias", pattern: "(.*)", fn: (m) => { api.log("info", "alias " + m.line); }});
+}`, "input")
+	reg.Secret = func(_, text string) bool { return trigger.SecretLine(text, nil) }
+	const line = "connect Bob hunter2"
+	got, ok := reg.AtSend("w", "w", line)
+	g.loop.RunUntilIdle()
+	if !ok || got != line || g.logged("hunter2") || g.logged("command heard") {
+		t.Fatalf("%q %v %q", got, ok, g.logs)
+	}
+	reg.AtSend("w", "w", "look")
+	g.loop.RunUntilIdle()
+	if !g.logged("input look") {
+		t.Fatalf("the rig hears nothing: %q", g.logs)
 	}
 }

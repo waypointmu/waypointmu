@@ -739,9 +739,8 @@ func (r *Realm) normalize(base, name string) (string, error) {
 // module loaded from one.
 func libDir(p string) string {
 	if rest, ok := strings.CutPrefix(p, linkedRoot); ok {
-		ns, rest, _ := strings.Cut(rest, "/")
-		name, _, _ := strings.Cut(rest, "/")
-		return linkedRoot + ns + "/" + name
+		parts := strings.SplitN(rest, "/", 4) // <kind>/<owner>/<package>/<path>
+		return linkedRoot + strings.Join(parts[:min(3, len(parts))], "/")
 	}
 	rest, ok := strings.CutPrefix(p, LibRoot)
 	if !ok {

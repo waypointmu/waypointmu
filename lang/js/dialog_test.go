@@ -86,9 +86,9 @@ func TestDialogRefusals(t *testing.T) {
 		`wpmu.dialog.readFolder(` + jstr(dir) + `)`, `wpmu.dialog.writeFile(` + jstr(filepath.Join(dir, "a.mush")) + `, "x")`,
 		`wpmu.dialog.recent()`, `wpmu.dialog.clearRecent()`,
 	}
-	theirs := c.extension(false, "someone/ext", `export function start() {}`, dialogCaps...)
-	undeclared := c.extension(true, "waypointmu/other", `export function start() {}`, perm.SessionSend)
-	world := c.mustLoad("w", "waypointmu/inworld", `export function start() {}`)
+	theirs := c.extension(false, "dev/someone/ext", `export function start() {}`, dialogCaps...)
+	undeclared := c.extension(true, "c/waypointmu/other", `export function start() {}`, perm.SessionSend)
+	world := c.mustLoad("w", "c/waypointmu/inworld", `export function start() {}`)
 	for name, r := range map[string]*Realm{"user-installed extension": theirs, "undeclared": undeclared, "world package": world} {
 		for _, call := range calls {
 			if got := c.run(r, call); !strings.Contains(got, "permission denied") {
@@ -108,7 +108,7 @@ func TestDialogRefusals(t *testing.T) {
 func TestDialogUnavailable(t *testing.T) {
 	c := newClientRig(t)
 	c.rs.o.Dialogs = nil
-	r := c.extension(true, "waypointmu/object-editor-client", `export function start() {}`, dialogCaps...)
+	r := c.extension(true, "c/waypointmu/object-editor-client", `export function start() {}`, dialogCaps...)
 	if got := c.run(r, `wpmu.dialog.available()`); got != "false" {
 		t.Fatalf("available: %s", got)
 	}
@@ -123,7 +123,7 @@ func TestDialogUnavailable(t *testing.T) {
 
 func TestDialogOpenFileGrantsAndLimits(t *testing.T) {
 	c := newClientRig(t)
-	r := c.extension(true, "waypointmu/object-editor-client", `export function start() {}`, dialogCaps...)
+	r := c.extension(true, "c/waypointmu/object-editor-client", `export function start() {}`, dialogCaps...)
 	dir, other := realTemp(t), realTemp(t)
 	writeFiles(t, dir, map[string]string{
 		"main.mush": "@create héllo\n", "inc.minc": "inc", ".secret": "hidden", "sub/deep.minc": "deep",
@@ -199,7 +199,7 @@ func TestDialogOpenFileGrantsAndLimits(t *testing.T) {
 
 func TestDialogSaveAndWriteGrants(t *testing.T) {
 	c := newClientRig(t)
-	r := c.extension(true, "waypointmu/object-editor-client", `export function start() {}`, dialogCaps...)
+	r := c.extension(true, "c/waypointmu/object-editor-client", `export function start() {}`, dialogCaps...)
 	dir, other := realTemp(t), realTemp(t)
 	target := filepath.Join(dir, "out.mush")
 	c.dialog.save = target
@@ -276,7 +276,7 @@ func TestDialogSaveAndWriteGrants(t *testing.T) {
 
 func TestDialogOpenFolder(t *testing.T) {
 	c := newClientRig(t)
-	r := c.extension(true, "waypointmu/object-editor-client", `export function start() {}`, dialogCaps...)
+	r := c.extension(true, "c/waypointmu/object-editor-client", `export function start() {}`, dialogCaps...)
 	root := realTemp(t)
 	writeFiles(t, root, map[string]string{
 		"a.mush": "a", "inc/b.minc": "b", "inc/deep/c.minc": "c", ".git/x.mush": "no", "node_modules/m/y.mush": "no",
@@ -318,7 +318,7 @@ func TestDialogOpenFolder(t *testing.T) {
 
 func TestDialogStartKeyAndRecent(t *testing.T) {
 	c := newClientRig(t)
-	r := c.extension(true, "waypointmu/object-editor-client", `export function start() {}`, dialogCaps...)
+	r := c.extension(true, "c/waypointmu/object-editor-client", `export function start() {}`, dialogCaps...)
 	dirA, dirB := realTemp(t), realTemp(t)
 	var files []string
 	for i := 0; i < 12; i++ {
@@ -347,14 +347,14 @@ func TestDialogStartKeyAndRecent(t *testing.T) {
 		t.Fatalf("state file: %v %v", st, err)
 	}
 	again := NewDialogs(c.dialog, c.dlgs.StateFile)
-	if got := again.startDir("waypointmu/object-editor-client", "k2"); got != dirB {
+	if got := again.startDir("c/waypointmu/object-editor-client", "k2"); got != dirB {
 		t.Fatalf("persisted start for k2 = %q", got)
 	}
 	// a folder that is gone is not offered
 	if err := os.RemoveAll(dirB); err != nil {
 		t.Fatal(err)
 	}
-	if got := again.startDir("waypointmu/object-editor-client", "k2"); got != "" {
+	if got := again.startDir("c/waypointmu/object-editor-client", "k2"); got != "" {
 		t.Fatalf("missing folder offered: %q", got)
 	}
 	// recent: 10 newest first, no duplicates
@@ -404,7 +404,7 @@ func TestDialogStartKeyAndRecent(t *testing.T) {
 		}
 	}
 	// extensions have their own memory
-	other := c.extension(true, "waypointmu/other-editor", `export function start() {}`, dialogCaps...)
+	other := c.extension(true, "c/waypointmu/other-editor", `export function start() {}`, dialogCaps...)
 	if got := c.run(other, `wpmu.dialog.recent()`); got != "[]" {
 		t.Errorf("another extension's recent: %s", got)
 	}
@@ -420,7 +420,7 @@ func TestDialogStartKeyAndRecent(t *testing.T) {
 func TestDialogOnePanelAtATime(t *testing.T) {
 	c := newClientRig(t)
 	c.dlgs.busy = true
-	r := c.extension(true, "waypointmu/object-editor-client", `export function start() {}`, dialogCaps...)
+	r := c.extension(true, "c/waypointmu/object-editor-client", `export function start() {}`, dialogCaps...)
 	if got := c.run(r, `wpmu.dialog.openFile({})`); !strings.Contains(got, "already open") {
 		t.Fatalf("second panel: %s", got)
 	}
@@ -443,19 +443,19 @@ func TestDialogAPIIsNotWorldNaming(t *testing.T) {
 func TestDialogStateFollowsARenamedExtension(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "dialog-state.json")
 	dir := t.TempDir()
-	old := `{"dirs":{"waypointmu/object-editor|umpp":` + strconv.Quote(dir) + `},"recent":{"waypointmu/object-editor":["/a/b.mush"]}}`
+	old := `{"dirs":{"c/waypointmu/object-editor|umpp":` + strconv.Quote(dir) + `},"recent":{"c/waypointmu/object-editor":["/a/b.mush"]}}`
 	if err := os.WriteFile(file, []byte(old), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	d := NewDialogs(nil, file)
-	if got := d.startDir("waypointmu/object-editor-client", "umpp"); got != dir {
+	if got := d.startDir("c/waypointmu/object-editor-client", "umpp"); got != dir {
 		t.Fatalf("start folder = %q, want %q", got, dir)
 	}
-	if got := d.recent("waypointmu/object-editor-client"); len(got) != 1 {
+	if got := d.recent("c/waypointmu/object-editor-client"); len(got) != 1 {
 		t.Fatalf("recent = %v", got)
 	}
 	b, _ := os.ReadFile(file)
-	if strings.Contains(string(b), `"waypointmu/object-editor"`) || strings.Contains(string(b), `object-editor|`) {
+	if strings.Contains(string(b), `"c/waypointmu/object-editor"`) || strings.Contains(string(b), `object-editor|`) {
 		t.Fatalf("the old id is still in the file: %s", b)
 	}
 }

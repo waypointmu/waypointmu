@@ -11,6 +11,7 @@ import (
 	"crypto/x509/pkix"
 	"math/big"
 	"net"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -87,7 +88,11 @@ func TestTLSRefusedAskedPinned(t *testing.T) {
 	}
 	eventually(t, r, "connected", func() bool { return r.has("Welcome to the TLS game") })
 
-	// a different certificate for the pinned world is refused as changed
+	// the answer is remembered by host and port: another world at the address connects, the same world at
+	// another port is asked about as new
+	if _, ok := e.pins().Pinned("127.0.0.1", strconv.Itoa(port)); !ok {
+		t.Fatal("not remembered by host and port")
+	}
 	port2, fp2 := tlsGame(t)
 	if err := e.Disconnect("sec"); err != nil {
 		t.Fatal(err)
@@ -95,8 +100,20 @@ func TestTLSRefusedAskedPinned(t *testing.T) {
 	if _, err := e.Connect(WorldSpec{Name: "sec", Host: "127.0.0.1", Port: port2, TLS: true, TLSVerify: "pin"}); err != nil {
 		t.Fatal(err)
 	}
-	eventually(t, r, "changed", func() bool { return len(r.named("tls-refused")) == 2 })
+	eventually(t, r, "second port", func() bool { return len(r.named("tls-refused")) == 2 })
 	q = r.named("tls-refused")[1].(map[string]any)
+	if q["reason"] != "untrusted" || q["fingerprint"] != fp2 {
+		t.Fatalf("question %+v", q)
+	}
+	// that address showing another certificate than the one accepted is a warning
+	if err := e.pins().Trust("127.0.0.1", strconv.Itoa(port2), fp); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.Reconnect("sec"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, r, "changed", func() bool { return len(r.named("tls-refused")) == 3 })
+	q = r.named("tls-refused")[2].(map[string]any)
 	if q["reason"] != "changed" || q["fingerprint"] != fp2 || q["pinned"] != fp {
 		t.Fatalf("question %+v", q)
 	}
@@ -112,7 +129,7 @@ func TestTLSRefusedAskedPinned(t *testing.T) {
 		t.Fatal(err)
 	}
 	eventually(t, r, "insecure warning", func() bool { return r.has("is not checked (insecure)") })
-	if _, ok := e.pins().Get("sec"); ok {
-		t.Fatal("pin kept after insecure")
+	if _, ok := e.pins().Pinned("127.0.0.1", strconv.Itoa(port2)); !ok {
+		t.Fatal("turning checking off for a world forgot the address's certificate")
 	}
 }

@@ -537,7 +537,7 @@ within 1m0s`, after which `demo-ok` is no longer answered by the package. Do not
 ## Files of a library you require
 
 A package that lists a library (`kind: library`) in its manifest's `requires`, and is linked to it, reads that
-library's files as `@<namespace>/<name>/<path>`: `api.read("@waypointmu/waypoint-art-kit/widget-kit.mudart")`.
+library's files as `@<namespace>/<name>/<path>`: `api.read("@c/waypointmu/waypoint-art-kit/widget-kit.mudart")`.
 The same path works wherever the UI takes a file of the package: `wpmu.ui._raw.read`, `wpmu.ui._raw.mudart.info`
 and `.frame`, a canvas layer's `png` and its fonts. It is read-only and needs no permission. A package that is not
 required, a path with `..`, and a symlink out of the library all read as `null`. Lua is the same, with `api:read`.

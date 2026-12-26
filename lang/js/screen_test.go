@@ -125,8 +125,8 @@ func (g *screenRig) raisedText(name string) string {
 
 func TestScreenFromALinkedFolderInDeveloperMode(t *testing.T) {
 	g := newScreenRig(t)
-	g.link("someone/editor")
-	s, ok := g.host.offered["w/someone/editor/ed"]
+	g.link("dev/someone/editor")
+	s, ok := g.host.offered["w/dev/someone/editor/ed"]
 	if !ok {
 		t.Fatalf("not offered: %v %v", g.logs, g.bus.got)
 	}
@@ -161,7 +161,7 @@ func TestScreenFromALinkedFolderInDeveloperMode(t *testing.T) {
 // A screen's own menu item is for a client-level extension: a world package that asks for one is refused.
 func TestScreenMenuIsForClientLevelExtensionsOnly(t *testing.T) {
 	g := newScreenRig(t)
-	g.linkMain("someone/editor", strings.Replace(screenMain, `command: "objedit",`, `command: "objedit", menu: {path: "Tools", label: "Edit"},`, 1))
+	g.linkMain("dev/someone/editor", strings.Replace(screenMain, `command: "objedit",`, `command: "objedit", menu: {path: "Tools", label: "Edit"},`, 1))
 	if len(g.host.offered) != 0 {
 		t.Fatalf("a world package got a menu item: %v", g.host.offered)
 	}
@@ -173,10 +173,10 @@ func TestScreenMenuIsForClientLevelExtensionsOnly(t *testing.T) {
 func TestScreenDeclinedIsNotShown(t *testing.T) {
 	g := newScreenRig(t)
 	g.ask.answer = perm.DenyAnswer
-	g.link("someone/editor")
+	g.link("dev/someone/editor")
 	// nothing from the page reaches a script the player has not allowed
-	g.host.offered["w/someone/editor/ed"].Message(`{"n":1}`)
-	g.host.offered["w/someone/editor/ed"].Open("")
+	g.host.offered["w/dev/someone/editor/ed"].Message(`{"n":1}`)
+	g.host.offered["w/dev/someone/editor/ed"].Open("")
 	g.loop.RunUntilIdle()
 	if len(g.host.shown) != 0 || len(g.host.posted) != 0 || !strings.Contains(g.raisedText("refused"), "ui:screen") {
 		t.Fatalf("shown %v posted %v refused %q", g.host.shown, g.host.posted, g.raisedText("refused"))
@@ -187,8 +187,8 @@ func TestScreenDeclinedIsNotShown(t *testing.T) {
 // first message asks, and nothing is lost.
 func TestScreenMessageAsksOnce(t *testing.T) {
 	g := newScreenRig(t)
-	g.link("someone/editor")
-	s := g.host.offered["w/someone/editor/ed"]
+	g.link("dev/someone/editor")
+	s := g.host.offered["w/dev/someone/editor/ed"]
 	s.Message(`{"n":1}`)
 	s.Message(`{"n":2}`)
 	g.loop.RunUntilIdle()
@@ -204,14 +204,14 @@ func TestScreenRefusedToOtherPackages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	g.m.Install(mpkg.Request{World: "w", Arg: stdtest.File(t, key, "s.mudcpk", screenManifest("someone/editor"),
+	g.m.Install(mpkg.Request{World: "w", Arg: stdtest.File(t, key, "s.mudcpk", screenManifest("dev/someone/editor"),
 		map[string]string{"main.js": screenMain, "page.html": "<p>hi</p>"})}, func(_ string, err error) {
 		if err != nil {
 			t.Fatal(err)
 		}
 	})
 	g.loop.RunUntilIdle()
-	if len(g.host.offered) != 0 || !strings.Contains(g.raisedText("refused"), "waypointmu/") {
+	if len(g.host.offered) != 0 || !strings.Contains(g.raisedText("refused"), "c/waypointmu/") {
 		t.Fatalf("offered %v refused %q %v", g.host.offered, g.raisedText("refused"), g.logs)
 	}
 }

@@ -72,7 +72,7 @@ func TestResolveDefaultOrder(t *testing.T) {
 // resolves and records why, a game-type scope holds it back, and the player's settings win.
 func TestManifestDefaultsResolveWithReason(t *testing.T) {
 	m, _, _, repo := stdSetup(t)
-	const chat, other = "waypointmu/chat", "waypointmu/thirdparty"
+	const chat, other = "c/waypointmu/chat", "c/waypointmu/thirdparty"
 	m.o.Std.Shipped = []string{chat}
 	done, _ := ok(t)
 	attrs := `,"attributes":{"waypointmu-client":{"defaults":{"activeByDefault":true,"reason":"Chat is how the game talks to you.","scope":{"never":["space"]},"widgets":{"chat":{"activeByDefault":true,"scope":{"never":["space"]},"reason":"Chat is how the game talks to you."}}}}}`

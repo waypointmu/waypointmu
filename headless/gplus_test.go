@@ -33,7 +33,7 @@ function start(api) { api.publish("Mine", { n: 1 }); }`,
 		t.Run(lang, func(t *testing.T) {
 			dir := t.TempDir()
 			for name, text := range map[string]string{
-				"mudpackage.json": `{"format":1,"id":"game/hud","kind":"world","version":"1.0.0","title":"HUD","scope":"world",
+				"mudpackage.json": `{"format":1,"id":"mu/game/hud","kind":"world","version":"1.0.0","title":"HUD","scope":"world",
 				  "targets":[{"platform":"gnext","versions":"1","sandbox":"enforced"}],
 				  "entries":[{"lang":"` + lang + `","file":"main.` + lang + `","priority":1}],"profiles":{"gmcp-plus":{"file":"gmcp.xml"}}}`,
 				"main." + lang: src,

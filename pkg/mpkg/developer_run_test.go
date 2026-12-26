@@ -23,7 +23,7 @@ func (a *countingAsker) Confirm(c Consent, answer func(bool)) {
 
 func unsignedFile(t *testing.T, target string) string {
 	t.Helper()
-	src := stdtest.Source(t, `{"format":1,"id":"me/unsigned","kind":"world","version":"1.0.0","title":"U","scope":"world",
+	src := stdtest.Source(t, `{"format":1,"id":"dev/me/unsigned","kind":"world","version":"1.0.0","title":"U","scope":"world",
 		"targets":[`+target+`],"entries":[{"lang":"lua","file":"main.lua","priority":1}]}`,
 		map[string]string{"main.lua": "function start(api) end"})
 	b, err := gmcpkg.Build(src, gmcpkg.BuildOptions{})

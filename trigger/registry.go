@@ -22,6 +22,9 @@ type Options struct {
 // TF registers a Matcher but no definitions: TF macros, triggers and hooks stay in gtfparser's
 // macro table, and lang/tf's Matcher calls gtfparser when its stage comes.
 type Registry struct {
+	// Secret, when set, says a typed line must reach no script (SecretLine, or hidden typing).
+	Secret func(world, text string) bool
+
 	order    []string
 	matchers map[string]Matcher
 	defs     map[ID]*Def
@@ -256,6 +259,10 @@ func (r *Registry) DispatchKey(session, world, key string) bool {
 // the line was consumed. TF is not consulted here: its stage already ran before the boundary, so a
 // Mudlet alias whose pattern starts with "/" never fires (a documented difference from Mudlet).
 func (r *Registry) AtSend(session, world, text string) (string, bool) {
+	// hidden typing and login commands go to the game as typed: no script's input stage sees them
+	if r.Secret != nil && r.Secret(world, text) {
+		return text, true
+	}
 	line := text
 	c := &Context{Session: session, World: world, Input: &line, r: r, kind: Alias}
 	for _, lang := range r.order {

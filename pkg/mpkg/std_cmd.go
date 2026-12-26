@@ -234,7 +234,7 @@ func (c *Commands) stdSetGlobal(from, id string, on bool, done Done) {
 		con := Consent{World: from, Kind: KindStd, Name: id, Title: fmt.Sprintf("Run %q CLIENT-WIDE, for every world?", id), Warn: ClientWideWarning,
 			Lines: []string{"Package: " + id + " " + r.Version}}
 		if r.Entry != nil && r.Entry.Lang == "tf" {
-			con.Lines = append(con.Lines, "It is TF: it can do anything you can, and run programs.")
+			con.Lines = append(con.Lines, "It is TF: it can do anything you can, run programs, and see every line you type, passwords included.")
 		}
 		c.m.asker().Confirm(con, func(yes bool) {
 			if !yes {

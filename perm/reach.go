@@ -154,7 +154,7 @@ var wording = map[Capability]string{
 	SessionSend:      "send commands to this world",
 	SessionCapture:   "send commands to this world quietly and read the game's replies to them",
 	SessionLines:     "read the text the game sends",
-	PlayerInput:      "see everything you type, passwords included, and change it, drop it or send something else in its place",
+	PlayerInput:      "read and change what you type",
 	GMCPSupports:     "change what data the game sends (GMCP Core.Supports)",
 	Store:            "keep its own data",
 	Media:            "play sounds and music",

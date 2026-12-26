@@ -81,7 +81,7 @@ func trivialPackage(t *testing.T, id, scope, lang, perms, entry, code string) st
 // A client-level extension that registers its connect hook only after a permission question was
 // answered: a world asked to connect before the answer is not dialled until the hook is there.
 func TestAConnectionWaitsForAnExtensionsHooks(t *testing.T) {
-	const id = "waypointmu/trivial-hook"
+	const id = "c/waypointmu/trivial-hook"
 	pkg := trivialPackage(t, id, "global", "js", `{"name":"waypointmu-engine/ui:worlds","reason":"worlds"}`, "main.js", `
 export async function start() {
   if (!(await wpmu.perm.request("ui:worlds", "hear worlds connect"))) return;
@@ -145,7 +145,7 @@ export async function start() {
 
 // A world's own Lua package is running, with its connect handler, before that world is dialled.
 func TestAWorldsLuaPackageStartsBeforeTheWorldConnects(t *testing.T) {
-	const id = "waypointmu/trivial-lua"
+	const id = "c/waypointmu/trivial-lua"
 	pkg := trivialPackage(t, id, "world", "lua", ``, "main.lua", `
 function start(api)
   api.on("connect", function() wpmu.echo("lua heard connect") end)
@@ -187,7 +187,7 @@ end`)
 // An extension's values on a world are its own and opaque: while it is off nothing runs on them
 // and its field is not offered, an edit and a rename keep them, and they are there when it is back.
 func TestWorldFieldValuesOutliveTheirExtension(t *testing.T) {
-	const id = "waypointmu/trivial-field"
+	const id = "c/waypointmu/trivial-field"
 	pkg := trivialPackage(t, id, "global", "js", `{"name":"waypointmu-engine/ui:worlds","reason":"worlds"}`, "main.js", `
 export async function start() {
   if (!(await wpmu.perm.request("ui:worlds", "a field"))) return;

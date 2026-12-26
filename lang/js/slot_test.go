@@ -136,24 +136,24 @@ func TestSlotClientLevel(t *testing.T) {
 	c := newClientRig(t)
 	c.rs.o.Front = "gui"
 	c.rs.o.Worlds = &fakeBook{worlds: []WorldRef{{Name: "alpha", ID: "1"}}, ext: map[string]map[string]any{"alpha": {}}}
-	r := c.extension(true, "waypointmu/quick", `export function start() {}`, perm.UIBar, perm.UIWorlds)
+	r := c.extension(true, "c/waypointmu/quick", `export function start() {}`, perm.UIBar, perm.UIWorlds)
 	if got := c.run(r, `wpmu.ui.bar.set("q", {items: []})`); !strings.Contains(got, "names the world") {
 		t.Fatalf("no world: %s", got)
 	}
 	if got := c.run(r, `wpmu.ui.bar.set("q", {items: [{id: "a", label: "A", run: () => wpmu.events.raise("ran", "a")}]}, {world: "alpha"})`); got != "null" {
 		t.Fatal(got)
 	}
-	if b := c.rs.Slots("alpha"); len(b) != 1 || b[0].Package != "waypointmu/quick" {
+	if b := c.rs.Slots("alpha"); len(b) != 1 || b[0].Package != "c/waypointmu/quick" {
 		t.Fatalf("%+v", b)
 	}
-	if err := c.rs.RunSlot("alpha", "waypointmu/quick", "input.above", "q", "a"); err != nil {
+	if err := c.rs.RunSlot("alpha", "c/waypointmu/quick", "input.above", "q", "a"); err != nil {
 		t.Fatal(err)
 	}
 	c.loop.RunUntilIdle()
 	if _, ok := c.bus.find("ran"); !ok {
 		t.Fatal("not run")
 	}
-	only := c.extension(true, "waypointmu/onlybar", `export function start() {}`, perm.UIBar)
+	only := c.extension(true, "c/waypointmu/onlybar", `export function start() {}`, perm.UIBar)
 	if got := c.run(only, `wpmu.ui.bar.set("q", {items: []}, {world: "alpha"})`); !strings.HasPrefix(got, "error") {
 		t.Fatalf("without ui:worlds: %s", got)
 	}

@@ -95,7 +95,7 @@ func source(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
 	files := map[string]string{
-		"mudpackage.json": `{"format":1,"id":"game/hud","kind":"world","version":"1.0.0","title":"HUD","scope":"world",
+		"mudpackage.json": `{"format":1,"id":"mu/game/hud","kind":"world","version":"1.0.0","title":"HUD","scope":"world",
 		  "targets":[{"platform":"gnext","versions":"1","features":["gnext-api-1","GNext.Layout"],"sandbox":"enforced"}],
 		  "entries":[{"lang":"lua","file":"main.lua","priority":1}],"profiles":{"gmcp-plus":{"file":"gmcp.xml"}}}`,
 		"main.lua": main,
@@ -206,11 +206,11 @@ func (r *rig) welcome(t *testing.T, offers []any) {
 
 func deliver(t *testing.T, r *rig, archive []byte, sha string) {
 	t.Helper()
-	r.welcome(t, []any{map[string]any{"id": "game/hud", "version": "1.0.0", "manifest_sha256": sha, "size": len(archive),
+	r.welcome(t, []any{map[string]any{"id": "mu/game/hud", "version": "1.0.0", "manifest_sha256": sha, "size": len(archive),
 		"sha256": gmcpkg.Hash(archive)}})
 	half := len(archive) / 2
 	for i, part := range [][]byte{archive[:half], archive[half:]} {
-		r.feed(t, "GNext.Package.Chunk", map[string]any{"id": "game/hud", "version": "1.0.0", "n": i + 1, "of": 2,
+		r.feed(t, "GNext.Package.Chunk", map[string]any{"id": "mu/game/hud", "version": "1.0.0", "n": i + 1, "of": 2,
 			"data": base64.StdEncoding.EncodeToString(part)})
 	}
 }
@@ -277,7 +277,7 @@ func TestOfferRunAndDraw(t *testing.T) {
 		t.Fatal("local listener", r.lua.logs)
 	}
 	reports := strings.Join(r.game.got("GNext.Support.Report"), " ")
-	for _, want := range []string{`"name":"hologram","reason":"unsupported_widget"`, `"name":"absent","reason":"missing_function"`, `"package":"game/hud"`} {
+	for _, want := range []string{`"name":"hologram","reason":"unsupported_widget"`, `"name":"absent","reason":"missing_function"`, `"package":"mu/game/hud"`} {
 		if !strings.Contains(reports, want) {
 			t.Error("no report", want, reports)
 		}
@@ -299,9 +299,9 @@ func TestOfferRunAndDraw(t *testing.T) {
 	}
 	_ = r.gn.Attach("s1")
 	_ = r.g.Enable("s1")
-	r.welcome(t, []any{map[string]any{"id": "game/hud", "version": "1.0.0", "manifest_sha256": sha}})
+	r.welcome(t, []any{map[string]any{"id": "mu/game/hud", "version": "1.0.0", "manifest_sha256": sha}})
 	w, _ = r.client.World("s1")
-	if len(r.asker.asked) != n || !slices.Equal(w.Packages(), []string{"game/hud"}) {
+	if len(r.asker.asked) != n || !slices.Equal(w.Packages(), []string{"mu/game/hud"}) {
 		t.Fatal("again", len(r.asker.asked), w.Packages(), r.shown)
 	}
 }
@@ -338,12 +338,12 @@ func TestOfferRefusedAndHostile(t *testing.T) {
 	}
 	// bad chunks and offers do nothing
 	r := newRig(t, true, perm.PushAsk)
-	r.welcome(t, []any{map[string]any{"id": "x/y", "version": "1.0.0", "manifest_sha256": sha}, map[string]any{"id": ""},
-		map[string]any{"id": "x/z", "version": "1.0.0", "manifest_sha256": sha, "url": "http://elsewhere.invalid/a.mudcpk"}})
+	r.welcome(t, []any{map[string]any{"id": "dev/x/y", "version": "1.0.0", "manifest_sha256": sha}, map[string]any{"id": ""},
+		map[string]any{"id": "dev/x/z", "version": "1.0.0", "manifest_sha256": sha, "url": "http://elsewhere.invalid/a.mudcpk"}})
 	for _, m := range []map[string]any{
-		{"id": "x/y", "version": "1.0.0", "n": 5, "of": 2, "data": "aaaa"},
-		{"id": "x/y", "version": "1.0.0", "n": 1, "of": 1 << 30, "data": "aaaa"},
-		{"id": "x/y", "version": "1.0.0", "n": 1, "of": 2, "data": base64.StdEncoding.EncodeToString(make([]byte, 200<<10))},
+		{"id": "dev/x/y", "version": "1.0.0", "n": 5, "of": 2, "data": "aaaa"},
+		{"id": "dev/x/y", "version": "1.0.0", "n": 1, "of": 1 << 30, "data": "aaaa"},
+		{"id": "dev/x/y", "version": "1.0.0", "n": 1, "of": 2, "data": base64.StdEncoding.EncodeToString(make([]byte, 200<<10))},
 		{"id": "nobody", "version": "1", "n": 1, "of": 1, "data": "aaaa"},
 	} {
 		r.feed(t, "GNext.Package.Chunk", m)
@@ -353,7 +353,7 @@ func TestOfferRefusedAndHostile(t *testing.T) {
 	if len(w.Packages()) != 0 || len(r.asker.asked) != 0 {
 		t.Fatal(w.Packages(), r.asker.asked)
 	}
-	if got := fmt.Sprint(r.game.got("GNext.Package.State")); !strings.Contains(got, `"x/z"`) {
+	if got := fmt.Sprint(r.game.got("GNext.Package.State")); !strings.Contains(got, `"dev/x/z"`) {
 		t.Fatal(got)
 	}
 }
@@ -376,7 +376,7 @@ func TestOfferDoesNotEnableLibraryPackages(t *testing.T) {
 		t.Fatal(failed, r.pm.Running("w"))
 	}
 	r.asker.asked, r.asker.yes = nil, false
-	r.welcome(t, []any{map[string]any{"id": "game/hud", "version": "1.0.0", "manifest_sha256": sha, "size": len(archive),
+	r.welcome(t, []any{map[string]any{"id": "mu/game/hud", "version": "1.0.0", "manifest_sha256": sha, "size": len(archive),
 		"url": "https://mud.example.org/none.mudcpk"}})
 	w, _ := r.client.World("s1")
 	if len(r.pm.Running("w")) != 0 || len(w.Packages()) != 0 {
@@ -394,7 +394,7 @@ func TestScriptTextport(t *testing.T) {
 	r := newRig(t, true, perm.PushAsk)
 	deliver(t, r, archive, sha)
 	w, _ := r.client.World("s1")
-	if _, err := r.pm.CallExport("w", "game/hud", "raise", []any{"expand"}); err != nil {
+	if _, err := r.pm.CallExport("w", "mu/game/hud", "raise", []any{"expand"}); err != nil {
 		t.Fatal(err, r.lua.logs)
 	}
 	if !w.Raised() {
@@ -412,7 +412,7 @@ func TestUnsignedPackageSaysItsCodeDoesNotRun(t *testing.T) {
 	w, _ := r.client.World("s1")
 	said := 0
 	for _, s := range r.shown {
-		if strings.Contains(s, "game/hud") && strings.Contains(s, "scripts do not run") && strings.Contains(s, "signed copy") {
+		if strings.Contains(s, "mu/game/hud") && strings.Contains(s, "scripts do not run") && strings.Contains(s, "signed copy") {
 			said++
 		}
 	}
@@ -451,13 +451,13 @@ func TestListenWithdrawn(t *testing.T) {
 	if err := gm.Enable("s1"); err != nil {
 		t.Fatal(err)
 	}
-	if err := w.AddPackage(gplus.PackageSpec{ID: "game/hud", Version: "1.0.0", Dir: source(t), Profile: "gmcp.xml"}); err != nil {
+	if err := w.AddPackage(gplus.PackageSpec{ID: "mu/game/hud", Version: "1.0.0", Dir: source(t), Profile: "gmcp.xml"}); err != nil {
 		t.Fatal(err)
 	}
 	if add := strings.Join(g.got("Core.Supports.Add"), " "); !strings.Contains(add, `"Space.Event 1"`) {
 		t.Fatal("not asked for:", g.sent)
 	}
-	w.RemovePackage("game/hud")
+	w.RemovePackage("mu/game/hud")
 	if gone := strings.Join(g.got("Core.Supports.Remove"), " "); !strings.Contains(gone, `"Space.Event"`) {
 		t.Fatal("not withdrawn:", g.sent)
 	}

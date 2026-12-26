@@ -11,12 +11,12 @@ import (
 // A release the player declined is not asked for again from the same game, but a newer version of it is.
 func TestDeclinedGameReleaseIsRememberedPerVersion(t *testing.T) {
 	ix := &worldIndex{}
-	v1 := gmcpkg.Offer{ID: "typhon/core", Version: "0.1.4"}
+	v1 := gmcpkg.Offer{ID: "mu/typhon/core", Version: "0.1.4"}
 	rememberStdDeclines(ix, "localhost:24401", []gmcpkg.Offer{v1})
 	if !stdDeclined(ix, "localhost:24401", v1) {
 		t.Fatal("a declined release is not remembered")
 	}
-	if stdDeclined(ix, "localhost:24401", gmcpkg.Offer{ID: "typhon/core", Version: "0.1.5"}) {
+	if stdDeclined(ix, "localhost:24401", gmcpkg.Offer{ID: "mu/typhon/core", Version: "0.1.5"}) {
 		t.Fatal("a newer version of a declined release is treated as declined")
 	}
 	if stdDeclined(ix, "other.example:1791", v1) {

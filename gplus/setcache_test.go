@@ -23,7 +23,7 @@ func TestSetCacheSeesChanges(t *testing.T) {
 	}
 	put("gmcp.json", `{"format":1,"kind":"gmcp","subscribe":["A.B"],"widgetDefs":"widgets/defs.json"}`)
 	load := func() (*pack, int) {
-		p, problems, err := loadPack(PackageSpec{ID: "a/b", Dir: dir})
+		p, problems, err := loadPack(PackageSpec{ID: "dev/a/b", Dir: dir})
 		if err != nil {
 			t.Fatal(err)
 		}

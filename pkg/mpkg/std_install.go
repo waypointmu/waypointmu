@@ -6,7 +6,7 @@ package mpkg
 // the player is asked with the same dialog or text prompt as for any package, and the plan is
 // committed with exactly what they agreed to.
 //
-// The waypointmu/* namespace is reserved: such a package is taken only when it is certified
+// The c/waypointmu/* namespace is reserved: such a package is taken only when it is certified
 // under the configured root, by its repository or by its own signature. This matters most for
 // the replacement of a package in a retired format, which inherits the old one's grants,
 // settings and data: only a certified repository may supply it.
@@ -25,7 +25,7 @@ import (
 )
 
 // reservedNamespace is the namespace only the configured root vouches for.
-const reservedNamespace = "waypointmu/"
+const reservedNamespace = "c/waypointmu/"
 
 type stdPlan struct {
 	p         *gmcpkg.Pending
@@ -61,7 +61,7 @@ func certifiedSource(ctx context.Context, g *gmcpkg.Manager, name string) bool {
 	return false
 }
 
-// checkReserved refuses a plan that would put in place a waypointmu/* package nothing the
+// checkReserved refuses a plan that would put in place a c/waypointmu/* package nothing the
 // configured root vouches for.
 func checkReserved(ctx context.Context, g *gmcpkg.Manager, p *gmcpkg.Pending) error {
 	for _, c := range p.Plan.Changes {
@@ -269,8 +269,21 @@ func (m *Manager) stdConsentText(q Request, plan stdPlan, main gmcpkg.Change, fr
 	} else {
 		add("Not signed (%s)", main.Trust)
 	}
+	if main.Scan != "" {
+		add("%s", main.Scan)
+	}
+	for _, x := range plan.p.Plan.Changes {
+		if s := inputFlowLine(x.InputFlow); s != "" {
+			add("%s", s)
+		}
+	}
 	if main.License != "" {
 		add("Licence: %s", main.License)
+	}
+	for _, x := range plan.p.Plan.Changes {
+		if x.Converted != nil {
+			c.Lines = append(c.Lines, convertedLines(x)...)
+		}
 	}
 	var warn []string
 	for _, x := range plan.p.Plan.Changes {
@@ -295,6 +308,8 @@ func (m *Manager) stdConsentText(q Request, plan stdPlan, main gmcpkg.Change, fr
 			add("%s uses the code of %s, which runs with the rights of %s", x.ID, base, base)
 		}
 		switch {
+		case x.NeedsRun && !x.FullAccess:
+			warn = append(warn, x.ID+" runs its code (in a sandbox).")
 		case x.NeedsRun:
 			warn = append(warn, x.ID+" runs with FULL access to this computer, in every world: it is not sandboxed.")
 		case x.CanTrustFile:
@@ -305,6 +320,9 @@ func (m *Manager) stdConsentText(q Request, plan stdPlan, main gmcpkg.Change, fr
 		case x.HasCode && !x.Trust.RunsCode():
 			warn = append(warn, x.ID+" is installed but its code will NOT run: nothing vouches for it.")
 		}
+	}
+	if slices.ContainsFunc(plan.p.Plan.Changes, func(x gmcpkg.Change) bool { return x.HasCode && x.Trust == gmcpkg.DataOnly }) && m.trustListExpired() {
+		add("Note: there is no current trust list, so certificates and approvals do not count until it is refreshed.")
 	}
 	if plan.developer {
 		warn = append(warn, "Developer mode: this file is not checked at all.")
@@ -728,4 +746,66 @@ func (m *Manager) Registry(ctx context.Context) ([]gmcpkg.Listing, []string, err
 		return nil, nil, err
 	}
 	return g.Search(ctx, "")
+}
+
+// convertedLines is what the player is told of a converted package, beside what it may ask to do.
+func convertedLines(x gmcpkg.Change) []string {
+	v := x.Converted
+	out := []string{fmt.Sprintf("%s was CONVERTED from a %s package. Nobody vouches for it.", x.ID, v.Source),
+		"Original author: " + nz(v.Author, "not known")}
+	if v.Address != "" {
+		out = append(out, "Original: "+v.Address)
+	}
+	if v.SourceSHA == "" {
+		out = append(out, "What could not be converted: not known")
+	} else {
+		out = append(out, "Original file, SHA-256: "+v.SourceSHA)
+		if len(v.Unconverted) == 0 {
+			out = append(out, "Everything was converted.")
+		}
+	}
+	for _, u := range v.Unconverted {
+		s := "Could not be converted: " + u.What
+		if u.File != "" {
+			s += " (" + u.File + ")"
+		}
+		out = append(out, s)
+	}
+	if len(v.Found) > 0 {
+		words := make([]string, len(v.Found))
+		for i, n := range v.Found {
+			words[i] = engineWording(n)
+		}
+		out = append(out, "The scan found it can: "+strings.Join(words, "; "))
+	}
+	return out
+}
+
+// inputFlowLine says what the scans found a package does with what the player types, "" when they say nothing or it
+// does not touch it. It claims no more than they show: an unknown flow is never called local.
+func inputFlowLine(f *gmcpkg.InputFlow) string {
+	if f == nil || len(f.UsedFor) == 0 {
+		return ""
+	}
+	if f.Certainty != gmcpkg.FlowTraced {
+		return "What you type: we can't tell what it does with it."
+	}
+	if len(f.LeavesBy) == 0 {
+		return "What you type: nothing found leaving."
+	}
+	words := map[string]string{"game_command": "the game, as commands", "rewritten_line": "the game, in place of your line",
+		"gmcp": "the game, over GMCP", "msdp": "the game, over MSDP", "file": "a file", "storage": "its own storage",
+		"settings": "its settings", "package_scripts": "its other scripts", "notification": "a notification",
+		"local_log": "a log on this computer", "display": "the screen", "input_box": "the input box"}
+	var to []string
+	for _, w := range f.LeavesBy {
+		if host, ok := strings.CutPrefix(w, "net:"); ok {
+			to = append(to, host)
+		} else if words[w] != "" {
+			to = append(to, words[w])
+		} else {
+			to = append(to, w)
+		}
+	}
+	return "What you type: it sends it to " + strings.Join(to, "; ") + "."
 }

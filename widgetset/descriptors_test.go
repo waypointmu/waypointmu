@@ -32,10 +32,10 @@ func jsonString(s string) string { b, _ := json.Marshal(s); return string(b) }
 
 // firstParty is every widget package of the standard set: id, package, descriptor.
 var firstParty = []struct{ id, pkg, desc string }{
-	{"map", "waypointmu/waypoint-mapper", descMap},
-	{"vitals", "waypointmu/waypoint-vitals", descVitals},
-	{"chat", "waypointmu/waypoint-chat", descChat},
-	{"room", "waypointmu/waypoint-room", descRoom},
+	{"map", "c/waypointmu/waypoint-mapper", descMap},
+	{"vitals", "c/waypointmu/waypoint-vitals", descVitals},
+	{"chat", "c/waypointmu/waypoint-chat", descChat},
+	{"room", "c/waypointmu/waypoint-room", descRoom},
 }
 
 // widgetManifest is a stand-in package manifest: a Lua entry and, when desc is not empty, the widget
@@ -146,7 +146,7 @@ func TestLibsManifestsCarryTheDescriptors(t *testing.T) {
 		t.Skip("waypointmu-libs is not here")
 	}
 	for _, p := range firstParty {
-		b, err := os.ReadFile(filepath.Join(root, strings.TrimPrefix(p.pkg, "waypointmu/"), "mudpackage.json"))
+		b, err := os.ReadFile(filepath.Join(root, strings.TrimPrefix(p.pkg, "c/waypointmu/"), "mudpackage.json"))
 		if err != nil {
 			t.Skipf("%v", err)
 		}

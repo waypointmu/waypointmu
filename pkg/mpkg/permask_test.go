@@ -11,7 +11,7 @@ import (
 // A shipped client-level extension that declares ui:client and ui:arrangement holds both.
 func TestShippedHoldsUIClient(t *testing.T) {
 	m, _, a, repo := stdSetup(t)
-	const id = "waypointmu/waypoint-favlayouts"
+	const id = "c/waypointmu/waypoint-favlayouts"
 	m.o.Std.Shipped = []string{id}
 	man, files := clientExt(id, "0.4.0", "waypointmu-engine/ui:arrangement", "waypointmu-engine/ui:worlds", "waypointmu-engine/ui:client", "waypointmu-engine/ui:screen")
 	done, _ := ok(t)
@@ -34,7 +34,7 @@ func TestShippedHoldsUIClient(t *testing.T) {
 // A package that declares the blank ui:bar may use the bar on input.above (perm.Covers says so).
 func TestBlankBarCoversTargetedBar(t *testing.T) {
 	m, _, _, repo := stdSetup(t)
-	const id = "waypointmu/waypoint-room"
+	const id = "c/waypointmu/waypoint-room"
 	m.o.Std.Shipped = []string{id}
 	man, files := clientExt(id, "0.1.0", "waypointmu-engine/ui:bar")
 	done, _ := ok(t)

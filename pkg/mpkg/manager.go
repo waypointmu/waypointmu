@@ -15,10 +15,12 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/waypointmu/waypointmu/core"
 	"github.com/waypointmu/waypointmu/fetch"
+	"github.com/waypointmu/waypointmu/net/certpin"
 	"github.com/waypointmu/waypointmu/perm"
 	"github.com/waypointmu/waypointmu/pkg/resolve"
 )
@@ -87,11 +89,15 @@ type Options struct {
 	// Perms is the client's permission manager, which asks a package's first-use permissions
 	// ("input") in the client's own prompt. Nil: they are never asked, so never given.
 	Perms func() *perm.Manager
+	// Certificates holds the web certificates the player accepted, by host:port. A game's offer whose
+	// address has another, unverified certificate is asked about first. Nil: nothing is asked, and such
+	// a download fails.
+	Certificates *certpin.Store
 	// Asker asks for consent; nil: the text prompt of Commands (/package yes, /package no).
 	Asker Asker
 	// Output shows a notice in a world ("" the client's own screen).
 	Output func(world, text string)
-	// Progress shows what an install is doing now ("Installing typhon/core 3/10"), "" when it is
+	// Progress shows what an install is doing now ("Installing mu/typhon/core 3/10"), "" when it is
 	// done. It may be called from any goroutine, often, and must not block: a host keeps the
 	// latest text and draws it as a line that takes no focus.
 	Progress func(world, text string)
@@ -152,7 +158,7 @@ type Options struct {
 	// none.
 	ForceMudlet func(world string) string
 	// Managed declares the packages that are part of the app (managed.go): it is given a package's key
-	// (ManagedKey: lower case, without "waypointmu/") and answers the version the build carries and
+	// (ManagedKey: lower case, without "c/waypointmu/") and answers the version the build carries and
 	// whether the package is managed. Set once; nil: none is. ManagedSet makes one from a map.
 	Managed func(key string) (version string, managed bool)
 	// WorldKey maps any name a world goes by to the one key its activation is kept under (an
@@ -186,6 +192,10 @@ type Manager struct {
 	// busyNext numbers the pieces of work of BusyEvent (busy.go)
 	busyNext int
 	cmds     *Commands
+
+	pinsMu    sync.Mutex
+	pins      *originPins // the games' origin keys (originpins.go)
+	refreshed bool        // RefreshTrustOnce ran
 
 	lib         *Library     // library.json and the copies
 	acts        *Activations // activations.json

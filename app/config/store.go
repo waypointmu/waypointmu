@@ -1111,7 +1111,7 @@ func validForceMudlet(v string) error {
 	return nil
 }
 
-// SeedDefaultWorlds gives a first start the worlds every new user gets (waypointmu/defaultworlds: Typhon
+// SeedDefaultWorlds gives a first start the worlds every new user gets (c/waypointmu/defaultworlds: Typhon
 // Accords, a CobraMUSH game), through SeedWorlds: only a folder with no settings and no world list is
 // seeded, and only once, so a user who deletes the world does not get it back. wpmu seeds the same
 // worlds.tf, and the shared marker keeps either client from doing it twice.

@@ -182,7 +182,7 @@ func newWorld(t *testing.T, caps Caps, data string, files map[string]string) (*E
 	}}
 	e := New(Options{Caps: caps, Host: h, DataDir: data})
 	w := e.Open("s1", "ship", "mud.example.org:4000")
-	if err := w.AddPackage(PackageSpec{ID: "example/ship", Dir: write(t, files)}); err != nil {
+	if err := w.AddPackage(PackageSpec{ID: "dev/example/ship", Dir: write(t, files)}); err != nil {
 		t.Fatal(err)
 	}
 	return e, w, h
@@ -258,7 +258,7 @@ func TestPlacesRoutesSlotsAndData(t *testing.T) {
 	if lamps.Widget != "drawing" {
 		t.Fatal(lamps.Widget)
 	}
-	b, err := w.File("example/ship", lamps.Drawing.Art)
+	b, err := w.File("dev/example/ship", lamps.Drawing.Art)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -379,30 +379,30 @@ func TestMatching(t *testing.T) {
 func TestPublish(t *testing.T) {
 	_, w, h := newWorld(t, guiCaps, "", fixture())
 	var seen []any
-	w.OnLocal("example/ship", "Mine", func(d any) { seen = append(seen, d) })
-	if err := w.Publish("example/ship", "Mine", map[string]any{"a": 1}); err != nil || len(seen) != 1 {
+	w.OnLocal("dev/example/ship", "Mine", func(d any) { seen = append(seen, d) })
+	if err := w.Publish("dev/example/ship", "Mine", map[string]any{"a": 1}); err != nil || len(seen) != 1 {
 		t.Fatal(err, seen)
 	}
-	if v, ok := w.Local("example/ship", "Mine"); !ok || v.(map[string]any)["a"] != 1.0 {
+	if v, ok := w.Local("dev/example/ship", "Mine"); !ok || v.(map[string]any)["a"] != 1.0 {
 		t.Fatal(v)
 	}
 	if _, ok := w.Local("other/pkg", "Mine"); ok {
 		t.Fatal("published data is private")
 	}
 	for _, name := range []string{"UI", "Nav", "Place", "Char.Status", "Player.Place", ""} {
-		if w.Publish("example/ship", name, 1) == nil {
+		if w.Publish("dev/example/ship", name, 1) == nil {
 			t.Error("published", name)
 		}
 	}
-	if w.Publish("example/ship", "Big", strings.Repeat("x", maxPublishDoc)) == nil {
+	if w.Publish("dev/example/ship", "Big", strings.Repeat("x", maxPublishDoc)) == nil {
 		t.Error("too large")
 	}
 	n := 0
-	w.OnLocal("example/ship", "Loop", func(any) {
+	w.OnLocal("dev/example/ship", "Loop", func(any) {
 		n++
-		_ = w.Publish("example/ship", "Loop", n)
+		_ = w.Publish("dev/example/ship", "Loop", n)
 	})
-	_ = w.Publish("example/ship", "Loop", 0)
+	_ = w.Publish("dev/example/ship", "Loop", 0)
 	if n != publishPasses || !h.reported("publish_loop") {
 		t.Fatal("loop", n, h.reports)
 	}
@@ -494,7 +494,7 @@ func TestArrangementAndChoicesFile(t *testing.T) {
 	w.SetPlaces(aboard[1:])
 	moved := fixture()
 	moved["widgets/catalogue.xml"] = strings.ReplaceAll(moved["widgets/catalogue.xml"], `zone="right"`, `zone="bottom"`)
-	if err := w.AddPackage(PackageSpec{ID: "example/ship", Dir: write(t, moved)}); err != nil {
+	if err := w.AddPackage(PackageSpec{ID: "dev/example/ship", Dir: write(t, moved)}); err != nil {
 		t.Fatal(err)
 	}
 	if m = w.Model(); !slices.Equal(ids(m), []string{"hail:top", "contacts:float"}) {
@@ -596,7 +596,7 @@ func TestDamagedChoices(t *testing.T) {
 	_ = os.WriteFile(path, []byte(`{"format":1,"game":"h:1","view":7,"pinned":"x","places":{"console:ops":{"view":"widgets","desktop":{"widgets":[1,null,{"id":5},{"id":"health","zone":"nowhere","w":-4,"x":1e300}]}}}}`), 0o600)
 	_, w, _ := newWorld(t, guiCaps, dir, fixture())
 	w2 := w.e.Open("s2", "odd", "h:1")
-	if err := w2.AddPackage(PackageSpec{ID: "example/ship", Dir: write(t, fixture())}); err != nil {
+	if err := w2.AddPackage(PackageSpec{ID: "dev/example/ship", Dir: write(t, fixture())}); err != nil {
 		t.Fatal(err)
 	}
 	w2.SetPlaces(aboard[1:])
@@ -607,7 +607,7 @@ func TestDamagedChoices(t *testing.T) {
 	if err := w2.Pin("health", true); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"../x", ".hidden", "a/b", `a\b`, "", "con:1", strings.Repeat("é", 200)} {
+	for _, name := range []string{"../x", ".hidden", "dev/a/b", `a\b`, "", "con:1", strings.Repeat("é", 200)} {
 		p := ChoicesPath(dir, name)
 		if filepath.Dir(p) != dir || strings.HasPrefix(filepath.Base(p), ".") {
 			t.Errorf("%q gives %s", name, p)
@@ -644,11 +644,11 @@ func TestHostilePackages(t *testing.T) {
 	if err := os.Symlink(outside, filepath.Join(dir, "link.mudart")); err != nil {
 		t.Fatal(err)
 	}
-	if err := w.AddPackage(PackageSpec{ID: "x/hostile", Dir: dir}); err != nil {
+	if err := w.AddPackage(PackageSpec{ID: "dev/x/hostile", Dir: dir}); err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"link.mudart", "../secret", outside, "/etc/passwd", "."} {
-		if b, err := w.File("x/hostile", name); err == nil {
+		if b, err := w.File("dev/x/hostile", name); err == nil {
 			t.Error("read", name, string(b))
 		}
 	}

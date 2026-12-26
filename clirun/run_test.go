@@ -70,7 +70,7 @@ func TestRunPackage(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write("mudpackage.json", `{"format":1,"id":"t/p","kind":"world","version":"1.0.0","title":"P",
+	write("mudpackage.json", `{"format":1,"id":"dev/t/p","kind":"world","version":"1.0.0","title":"P",
 	 "entries":[{"lang":"js","file":"main.js","priority":1}],
 	 "cli":{"default":"dflt","commands":{"verb":{"export":"cliVerb","summary":"s"},"gone":{"export":"missing"}},"permissions":["fs:write"]}}`)
 	write("main.js", `export function dflt(c){ return {stdout:"default "+c.argv.join(",")} }
@@ -95,7 +95,7 @@ export function cliVerb(c){ return {stdout:"verb "+c.argv.join(",")} }`)
 		t.Errorf("help: %d %q", code, out)
 	}
 	// a package without a cli block
-	write("mudpackage.json", `{"format":1,"id":"t/p","kind":"world","version":"1.0.0","title":"P","entries":[{"lang":"js","file":"main.js","priority":1}]}`)
+	write("mudpackage.json", `{"format":1,"id":"dev/t/p","kind":"world","version":"1.0.0","title":"P","entries":[{"lang":"js","file":"main.js","priority":1}]}`)
 	if code, _, e := run(dir); code != ExitUsage || !strings.Contains(e, "no \"cli\" block") {
 		t.Errorf("no cli: %d %q", code, e)
 	}
@@ -217,7 +217,7 @@ func TestOptionsBeforeFileAndHelp(t *testing.T) {
 
 func TestBareFsGrantAndFolderNames(t *testing.T) {
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "mudpackage.json"), []byte(`{"format":1,"id":"t/p","kind":"world","version":"1","title":"P",
+	os.WriteFile(filepath.Join(dir, "mudpackage.json"), []byte(`{"format":1,"id":"dev/t/p","kind":"world","version":"1","title":"P",
 	 "entries":[{"lang":"js","file":"main.js","priority":1}],"cli":{"default":"d","permissions":["fs:read"]}}`), 0o644)
 	os.WriteFile(filepath.Join(dir, "main.js"), []byte(`export function d() { return {} }`), 0o644)
 	var e bytes.Buffer

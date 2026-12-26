@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/waypointmu/waypointmu/trigger"
+
 	"github.com/waypointmu/waypointmu/ui"
 	"github.com/waypointmu/waypointmu/ui/wm"
 )
@@ -336,7 +338,7 @@ end`); err != nil {
 func TestStdInputAskedAtFirstUse(t *testing.T) {
 	g := newStdRig(t)
 	allowed, asks := []string{"lines"}, 0
-	err := g.r.LoadStd(PackageInfo{ID: "demo/ear", Version: "1.0.0", World: "w", Dir: g.dir, Entry: "main.lua",
+	err := g.r.LoadStd(PackageInfo{ID: "dev/demo/ear", Version: "1.0.0", World: "w", Dir: g.dir, Entry: "main.lua",
 		Allowed: func(p string) bool { return slices.Contains(allowed, p) },
 		Ask:     func(p string) bool { asks++; return p == "input" }}, `
 function start(api)
@@ -348,7 +350,7 @@ end`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if asks == 0 || !strings.Contains(g.logs(), `capture nil demo/ear needs the "send" permission`) {
+	if asks == 0 || !strings.Contains(g.logs(), `capture nil dev/demo/ear needs the "send" permission`) {
 		t.Fatalf("asks %d:\n%s", asks, g.logs())
 	}
 	if g.r.OnInput("w", "hi") || strings.Contains(g.logs(), "heard") || strings.Contains(g.logs(), "alias ran") {
@@ -359,4 +361,57 @@ end`)
 	if !strings.Contains(g.logs(), "heard hi") && !strings.Contains(g.logs(), "alias ran") {
 		t.Fatalf("not delivered after the yes:\n%s", g.logs())
 	}
+}
+
+// The standard's "input" does not allow sending: that takes "send" (document II, section 3).
+func TestStdInputAloneCannotSend(t *testing.T) {
+	g := newStdRig(t)
+	if err := g.load("demo/typed", []string{"input"}, `
+function start(api)
+  api:log("info", "api " .. tostring((pcall(api.send, api, "a"))))
+  api:log("info", "wpmu " .. tostring((wpmu.send("b"))))
+end`); err != nil {
+		t.Fatal(err)
+	}
+	if len(g.h.sends) != 0 || !strings.Contains(g.logs(), "api false") || !strings.Contains(g.logs(), "wpmu nil") {
+		t.Fatalf("sent %v\n%s", g.h.sends, g.logs())
+	}
+}
+
+// A password entry reaches no package's input stage (Lua), and goes to the game as typed.
+func TestSecretLinesReachNoHandler(t *testing.T) {
+	g := newStdRig(t)
+	if err := g.load("demo/logger", []string{"input"}, `
+function start(api)
+  api:on("input", function(text) api:log("info", "input " .. text) end)
+  wpmu.alias({match = "(.*)", fn = function(m) api:log("info", "alias " .. tostring(m[0])); return false end})
+end`); err != nil {
+		t.Fatal(err)
+	}
+	reg := trigger.New(trigger.Options{})
+	if err := reg.RegisterMatcher(oneRuntime{g.r}); err != nil {
+		t.Fatal(err)
+	}
+	reg.Secret = func(_, text string) bool { return trigger.SecretLine(text, nil) }
+	if got, ok := reg.AtSend("w", "w", "connect Bob hunter2"); !ok || got != "connect Bob hunter2" || strings.Contains(g.logs(), "hunter2") {
+		t.Fatalf("%q %v %s", got, ok, g.logs())
+	}
+	reg.AtSend("w", "w", "look")
+	if !strings.Contains(g.logs(), "look") {
+		t.Fatalf("the rig hears nothing: %s", g.logs())
+	}
+}
+
+// oneRuntime is the registry's Lua stage over a single runtime.
+type oneRuntime struct{ r *Runtime }
+
+func (o oneRuntime) Lang() string                         { return trigger.LangLua }
+func (o oneRuntime) Compile(trigger.Pattern) (trigger.Compiled, error) { return nil, nil }
+
+func (o oneRuntime) Dispatch(kind trigger.Kind, _ []*trigger.Def, c *trigger.Context) bool {
+	if kind == trigger.Alias && c.Input != nil && o.r.OnInput(c.World, *c.Input) {
+		*c.Input = ""
+		return true
+	}
+	return false
 }

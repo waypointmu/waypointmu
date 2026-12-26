@@ -57,7 +57,7 @@ var (
 
 func TestUserLifecycleAndValidation(t *testing.T) {
 	s := newUserStore(t)
-	for _, bad := range []string{"", "Nereus", "1abc", "a b", "a/b", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"} {
+	for _, bad := range []string{"", "Nereus", "1abc", "a b", "dev/a/b", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"} {
 		if err := s.AddUser(bad, "", host); !errors.Is(err, ErrBadUserName) {
 			t.Errorf("%q: %v", bad, err)
 		}

@@ -80,7 +80,7 @@ func TestWidgetsAPI(t *testing.T) {
 	if got := c.run(r, `wpmu.widgets.rules.set("chat", {when: {kind: "text", values: ["x"]}})`); !strings.Contains(got, "client-level") || strings.Contains(h.rules, `"text"`) {
 		t.Fatalf("a world package changes no rules: %s", got)
 	}
-	ext := c.extension(true, "waypointmu/ext", `export function start() {}`, perm.UIWidgets, perm.UIWorlds)
+	ext := c.extension(true, "c/waypointmu/ext", `export function start() {}`, perm.UIWidgets, perm.UIWorlds)
 	if got := c.run(ext, `wpmu.widgets.list()`); !strings.HasPrefix(got, "error") {
 		t.Fatalf("a client-level extension names the world: %s", got)
 	}

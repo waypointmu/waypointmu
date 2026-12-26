@@ -448,14 +448,14 @@ func (m *Manager) hasSharedIndex() bool {
 }
 
 // shippedRenames are the shipped packages that came under a new id, by the new id: the ids they
-// replace. The object editor was waypointmu/object-editor until 1.1.5, and is
-// waypointmu/object-editor-client from then on (the repository files waypointmu/object-editor as a
+// replace. The object editor was c/waypointmu/object-editor until 1.1.5, and is
+// c/waypointmu/object-editor-client from then on (the repository files c/waypointmu/object-editor as a
 // package for a world). A new id is a new package to the package manager, so without this an
 // earlier install keeps its copy, no longer one of the client's own (it is not in the shipped list),
 // beside the new one: two entries in the Package Manager and the Tools menu, both registering the
 // same screen and command.
 var shippedRenames = map[string][]string{
-	"waypointmu/object-editor-client": {"waypointmu/object-editor"},
+	"c/waypointmu/object-editor-client": {"c/waypointmu/object-editor"},
 }
 
 // retireRenamed removes the copies of the packages id replaces: only a client-wide extension, which

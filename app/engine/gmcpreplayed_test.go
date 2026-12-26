@@ -33,7 +33,7 @@ end`,
 				_ = s.e.Do(func() { ok = s.e.gm.Seq("gm") > 0 })
 				return ok
 			})
-			installStd(t, s, "gm", "me/chat", lang, send, src)
+			installStd(t, s, "gm", "dev/me/chat", lang, send, src)
 			eventually(t, s.r, "the start", func() bool { return strings.Contains(heard(), "start replayed true") })
 			say()
 			eventually(t, s.r, "a live message", func() bool { return strings.Contains(heard(), "event replayed false") })

@@ -99,7 +99,7 @@ func newClientContract(t *testing.T, c abi.Case) abitest.Engine {
 		}
 		f(g)
 	}
-	e.realm = rg.extension(g.official, "waypointmu/contract", `export function start() {}`, g.caps...)
+	e.realm = rg.extension(g.official, "c/waypointmu/contract", `export function start() {}`, g.caps...)
 	return e
 }
 
@@ -205,7 +205,7 @@ func init() {
 		g.e.ops["runsection"] = func(_ int, text string, d map[string]any) error {
 			sec, _ := d["section"].(string)
 			item, _ := d["item"].(string)
-			return g.c.rs.RunMenuSection("waypointmu/contract", sec, item)
+			return g.c.rs.RunMenuSection("c/waypointmu/contract", sec, item)
 		}
 	}
 }

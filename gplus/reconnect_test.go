@@ -13,24 +13,24 @@ import (
 func TestScriptOutlivesTheWorld(t *testing.T) {
 	e, w, _ := newWorld(t, guiCaps, "", fixture())
 	heard := 0
-	cancel := w.OnLocal("example/ship", UIPackage, func(any) { heard++ })
+	cancel := w.OnLocal("dev/example/ship", UIPackage, func(any) { heard++ })
 	e.Close("s1")
-	if err := e.Publish("s1", "example/ship", "View", map[string]any{"n": 1.0}); err != nil {
+	if err := e.Publish("s1", "dev/example/ship", "View", map[string]any{"n": 1.0}); err != nil {
 		t.Fatal("publishing between connections:", err)
 	}
-	if err := e.Publish("s1", "example/ship", UIPackage, map[string]any{}); err == nil {
+	if err := e.Publish("s1", "dev/example/ship", UIPackage, map[string]any{}); err == nil {
 		t.Fatal("a reserved name was held")
 	}
 	w = e.Open("s1", "ship", "mud.example.org:4000")
-	if d, _ := w.Local("example/ship", "View"); Text(d) != Text(map[string]any{"n": 1.0}) {
+	if d, _ := w.Local("dev/example/ship", "View"); Text(d) != Text(map[string]any{"n": 1.0}) {
 		t.Fatal("what was published with no World:", d)
 	}
-	w.set("example/ship", "a", "b")
+	w.set("dev/example/ship", "a", "b")
 	if heard != 1 {
 		t.Fatal("the listener of the first connection heard", heard)
 	}
 	cancel()
-	w.set("example/ship", "a", "c")
+	w.set("dev/example/ship", "a", "c")
 	if heard != 1 {
 		t.Fatal("a cancelled listener heard")
 	}
@@ -52,7 +52,7 @@ func TestPublishedNameIsNotRefused(t *testing.T) {
 	}
 	no := false
 	w.SetSubscribed([]gnext.SubEntry{{Pkg: "View", OK: &no, Err: "no_such_package"}})
-	if err := w.Publish("example/ship", "View", map[string]any{"rows": []any{map[string]any{"name": "Borg"}}}); err != nil {
+	if err := w.Publish("dev/example/ship", "View", map[string]any{"rows": []any{map[string]any{"name": "Borg"}}}); err != nil {
 		t.Fatal(err)
 	}
 	m := w.Model()

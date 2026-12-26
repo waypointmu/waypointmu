@@ -11,12 +11,12 @@ import (
 	"fmt"
 	"os"
 	"slices"
-	"strings"
 
 	"github.com/waypointmu/gmcpkg"
 	"github.com/waypointmu/gmcpkg/gmcpplus"
 	"github.com/waypointmu/waypointmu/gplus"
 	"github.com/waypointmu/waypointmu/lang/lua"
+	"github.com/waypointmu/waypointmu/perm"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
 	"github.com/waypointmu/waypointmu/ui/wm"
 )
@@ -103,9 +103,9 @@ func declaredLook(f found) (string, error) {
 // link fills in Info.Linked.
 func link(world string, packs []*loadedPack) {
 	for _, p := range packs {
-		ns, _, _ := strings.Cut(p.info.ID, "/")
+		ns := perm.Namespace(p.info.ID)
 		for _, n := range p.f.manifest.Requires {
-			other, _, _ := strings.Cut(n.ID, "/")
+			other := perm.Namespace(n.ID)
 			i := slices.IndexFunc(packs, func(d *loadedPack) bool { return d.info.ID == n.ID })
 			if i < 0 || n.ID == p.info.ID || other != ns {
 				continue

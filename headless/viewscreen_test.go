@@ -18,7 +18,7 @@ import (
 
 func TestHostedViewscreen(t *testing.T) {
 	dir := packDir(t, map[string]string{
-		"mudpackage.json": manifest("trek/view", "world", "lua", ""),
+		"mudpackage.json": manifest("dev/trek/view", "world", "lua", ""),
 		"main.lua": `function start(api)
   wpmu.ui._raw.wm.window({ id = "viewscreen", role = "viewscreen" }, { id = "stage", widget = "canvas", props = { viewBox = {0, 0, 640, 360}, boxes = {} } })
   wpmu.ui._raw.wm.window({ id = "other" }, { id = "l", widget = "label", props = { text = "a panel" } })
@@ -51,7 +51,7 @@ end`,
 				if node.Widget != "label" || node.Hosts != nil {
 					t.Errorf("fallback: %+v", node)
 				}
-			} else if node.Widget != "viewscreen" || !slices.Equal(node.Hosts, []string{"trek/view"}) {
+			} else if node.Widget != "viewscreen" || !slices.Equal(node.Hosts, []string{"dev/trek/view"}) {
 				t.Errorf("viewscreen: %+v", node)
 			}
 			var l gui.Layout
@@ -65,7 +65,7 @@ end`,
 					t.Errorf("placement %+v", p)
 				}
 			}
-			if l.Trees["viewscreen"] == "" || l.Owners["viewscreen"] != "pkg:trek/view" || len(l.Owners) != 1 {
+			if l.Trees["viewscreen"] == "" || l.Owners["viewscreen"] != "pkg:dev/trek/view" || len(l.Owners) != 1 {
 				t.Errorf("layout trees %v owners %v", l.Trees, l.Owners)
 			}
 		})

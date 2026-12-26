@@ -14,8 +14,8 @@ import (
 func TestPlainHTTPOffersOneLine(t *testing.T) {
 	m := NewManager(Options{DataDir: t.TempDir()})
 	offers := []gmcpkg.Offer{
-		{ID: "a/one", Version: "1.0.0", URL: "http://game.test/one"},
-		{ID: "a/two", Version: "1.0.0", URL: "http://game.test/two"},
+		{ID: "dev/a/one", Version: "1.0.0", URL: "http://game.test/one"},
+		{ID: "dev/a/two", Version: "1.0.0", URL: "http://game.test/two"},
 	}
 	var got []OfferResult
 	m.InstallOffers("w", "game.test:4201", false, offers, perm.PushAsk, nil, func(r []OfferResult) { got = r })

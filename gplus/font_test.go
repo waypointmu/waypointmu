@@ -24,7 +24,7 @@ func TestFontTokensAndNumericHits(t *testing.T) {
 	})
 	w.SetPlaces([]gnext.Place{{Kind: "room", ID: "1"}})
 	s := w.Model().Screens[0]
-	if len(s.Fonts) != 1 || s.Fonts[0] != (Font{Token: "font.body", Family: "teko", Package: "example/ship", File: "art/teko.ttf"}) {
+	if len(s.Fonts) != 1 || s.Fonts[0] != (Font{Token: "font.body", Family: "teko", Package: "dev/example/ship", File: "art/teko.ttf"}) {
 		t.Fatalf("fonts %+v", s.Fonts)
 	}
 	// as a front end reports it, with the value the drawing carries

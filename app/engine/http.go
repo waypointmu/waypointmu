@@ -34,7 +34,7 @@ func (e *Engine) httpGate() *fetch.Gate {
 			st.jars[k] = jar
 		}
 		return fetch.New(fetch.Config{CacheDir: filepath.Join(e.data, "cache", "fetch"), AllowHTTP: e.allowHTTP(p),
-			UserAgent: WireName + "/" + e.o.Version, Jar: jar})
+			UserAgent: WireName + "/" + e.o.Version, Jar: jar, HTTP: e.webClient(fetch.DefaultTimeout)})
 	}}
 	e.http = st
 	return st.gate

@@ -14,7 +14,7 @@ const roomWidget = `,"attributes":{"waypointmu-client":{"widget":{"id":"room","n
 // disable it, keeping the record, its widget descriptor and its data; Enable is the way back.
 func TestShippedPackageIsDisabledNotRemoved(t *testing.T) {
 	m, _, _, repo := stdSetup(t)
-	const id = "waypointmu/waypoint-room"
+	const id = "c/waypointmu/waypoint-room"
 	m.o.Std.Shipped = []string{id}
 	done, msg := ok(t)
 	man, files := worldPkg(id, "1.0.0", roomWidget)
@@ -54,7 +54,7 @@ func TestShippedPackageIsDisabledNotRemoved(t *testing.T) {
 // "disabled" once, and stay the player's explicit off.
 func TestShippedMissingIsInstalledAgainAndRemovedMarksMigrate(t *testing.T) {
 	m, _, _, repo := stdSetup(t)
-	const id = "waypointmu/waypoint-room"
+	const id = "c/waypointmu/waypoint-room"
 	m.o.Std.Shipped = []string{id}
 	done, _ := ok(t)
 	man, files := worldPkg(id, "1.0.0", roomWidget)

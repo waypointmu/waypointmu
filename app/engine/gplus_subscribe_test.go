@@ -21,7 +21,7 @@ func shipPackage(t *testing.T) (archive []byte, manifest string) {
 	}
 	dir := t.TempDir()
 	for n, s := range map[string]string{
-		"mudpackage.json": `{"format":1,"id":"game/hud","kind":"world","version":"1.0.0","title":"HUD","scope":"world",
+		"mudpackage.json": `{"format":1,"id":"mu/game/hud","kind":"world","version":"1.0.0","title":"HUD","scope":"world",
 		  "targets":[{"platform":"gnext","versions":"1","features":["gnext-api-1","GNext.Layout"],"sandbox":"enforced"}],
 		  "profiles":{"gmcp-plus":{"file":"gmcp.xml"}}}`,
 		"gmcp.xml": `<gmcp format="1"><subscribe pkg="Space.Ship.Status"/><subscribe pkg="Space.Power"/></gmcp>`,

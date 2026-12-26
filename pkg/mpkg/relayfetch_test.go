@@ -16,7 +16,7 @@ import (
 // relay fetches the bytes and passes them on. The client takes them only if their size and hash are the offer's.
 func TestRelayPassesOfferedBytesOnWhenTheGameIsElsewhere(t *testing.T) {
 	archive := []byte("an archive the game offered")
-	o := gmcpkg.Offer{ID: "waypointmu/hud", Version: "1.0.0", Manifest: "m", Size: len(archive),
+	o := gmcpkg.Offer{ID: "c/waypointmu/hud", Version: "1.0.0", Manifest: "m", Size: len(archive),
 		SHA256: gmcpkg.Hash(archive), URL: "https://game.internal.example/offers/hud.mudcpk"}
 	var asked []string
 	relay := func(ctx context.Context, x gmcpkg.Offer) ([]byte, bool, error) {
@@ -39,7 +39,7 @@ func TestRelayPassesOfferedBytesOnWhenTheGameIsElsewhere(t *testing.T) {
 // Bytes that are not the offered archive are refused, whichever relay passed them on: the client checks the size and
 // the hash itself.
 func TestRelayBytesAreCheckedByTheClient(t *testing.T) {
-	o := gmcpkg.Offer{ID: "waypointmu/hud", Version: "1.0.0", Manifest: "m", Size: 5,
+	o := gmcpkg.Offer{ID: "c/waypointmu/hud", Version: "1.0.0", Manifest: "m", Size: 5,
 		SHA256: gmcpkg.Hash([]byte("right")), URL: "https://game.internal.example/offers/hud.mudcpk"}
 	relay := func(ctx context.Context, x gmcpkg.Offer) ([]byte, bool, error) { return []byte("wrong"), false, nil }
 	out, _, failed := fetchedForRelay(context.Background(), false, http.DefaultClient, "game.example:1791", relay, []gmcpkg.Offer{o})
@@ -54,7 +54,7 @@ func TestRelayBytesAreCheckedByTheClient(t *testing.T) {
 // Plain http on the relay's machine is not allowed outside developer mode.
 func TestRelayPlainHTTPRefusedOutsideDeveloperMode(t *testing.T) {
 	archive := []byte("x")
-	o := gmcpkg.Offer{ID: "waypointmu/hud", Version: "1.0.0", Manifest: "m", Size: 1,
+	o := gmcpkg.Offer{ID: "c/waypointmu/hud", Version: "1.0.0", Manifest: "m", Size: 1,
 		SHA256: gmcpkg.Hash(archive), URL: "https://game.internal.example/offers/hud.mudcpk"}
 	relay := func(ctx context.Context, x gmcpkg.Offer) ([]byte, bool, error) { return archive, true, nil }
 	_, _, failed := fetchedForRelay(context.Background(), false, http.DefaultClient, "game.example:1791", relay, []gmcpkg.Offer{o})

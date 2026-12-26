@@ -989,7 +989,7 @@ func TestPackageStateStoredFromAServerIsAccepted(t *testing.T) {
 	r.welcome(welcomeBody)
 	var got []string
 	r.c.OnMessage("s1", "GNext.Package.State", func(b json.RawMessage) { got = append(got, string(b)) })
-	r.feed(`GNext.Package.State {"id":"me/pack","version":"1.0.0","state":"stored"}`)
+	r.feed(`GNext.Package.State {"id":"dev/me/pack","version":"1.0.0","state":"stored"}`)
 	if len(got) != 1 || !strings.Contains(got[0], `"state":"stored"`) || len(r.errs) != 0 {
 		t.Fatalf("got %q errs %v", got, r.errs)
 	}

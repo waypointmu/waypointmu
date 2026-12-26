@@ -384,7 +384,7 @@ func TestEffectOnAnOrdinaryNode(t *testing.T) {
 	e := w.Elements()
 	c := &animClk{now: time.Unix(1000, 0)}
 	e.SetAnimClock(c.clock())
-	tree, err := trees.Mount("pkg:a/b", "s1", ui.Surface{Kind: "window"}, node("root", "box", nil, node("lamp", "label", map[string]ui.Value{"text": "x"})))
+	tree, err := trees.Mount("pkg:dev/a/b", "s1", ui.Surface{Kind: "window"}, node("root", "box", nil, node("lamp", "label", map[string]ui.Value{"text": "x"})))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -397,7 +397,7 @@ func TestEffectOnAnOrdinaryNode(t *testing.T) {
 	if _, err := e.Effect("pkg:other/x", "lamp", "pulse", EffectOpts{Period: 1000}); err == nil {
 		t.Fatal("an effect on another package's node")
 	}
-	a, err := e.Effect("pkg:a/b", "lamp", "pulse", EffectOpts{Period: 1000})
+	a, err := e.Effect("pkg:dev/a/b", "lamp", "pulse", EffectOpts{Period: 1000})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -408,10 +408,10 @@ func TestEffectOnAnOrdinaryNode(t *testing.T) {
 	if got := fx()["level"]; got != 1.0 {
 		t.Fatal("level", got)
 	}
-	if err := e.Stop("pkg:a/b", a, false); err != nil || fx() != nil || len(e.nodes) != 0 {
+	if err := e.Stop("pkg:dev/a/b", a, false); err != nil || fx() != nil || len(e.nodes) != 0 {
 		t.Fatal("stopped", err, fx(), len(e.nodes))
 	}
-	a, err = e.Effect("pkg:a/b", "lamp", "blink", EffectOpts{Period: 1000})
+	a, err = e.Effect("pkg:dev/a/b", "lamp", "blink", EffectOpts{Period: 1000})
 	if err != nil {
 		t.Fatal(err)
 	}

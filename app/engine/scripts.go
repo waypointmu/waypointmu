@@ -93,6 +93,7 @@ func (e *Engine) scr() *scripts {
 		e.emitOnce(win, "widget-layout", map[string]any{"session": win})
 	})
 	sc.reg = trigger.New(trigger.Options{Timers: e.loop})
+	sc.reg.Secret = e.secretTyping
 	sc.trees = ui.NewTrees(ui.Options{
 		Events: uiSink(func(o ui.Owner, ev ui.Event) {
 			if e.mudletUIEvent(o, ev) {
@@ -607,7 +608,7 @@ func (e *Engine) jsRuntimes() (*js.Runtimes, error) {
 		Display:          func(string) display.Caps { return e.caps },
 		Fetch: func(p perm.Principal) *fetch.Client {
 			return fetch.New(fetch.Config{CacheDir: filepath.Join(e.data, "cache", "fetch"),
-				AllowHTTP: e.allowHTTP(p), UserAgent: WireName + "/" + e.o.Version})
+				AllowHTTP: e.allowHTTP(p), UserAgent: WireName + "/" + e.o.Version, HTTP: e.webClient(fetch.DefaultTimeout)})
 		},
 		Log:  e.jsLog,
 		Send: luaHost{e: e}.Send, // a package's api.send goes where a Lua package's does

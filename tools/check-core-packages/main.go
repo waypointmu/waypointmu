@@ -262,8 +262,8 @@ func checkWeb(dir, engine string) {
 		return ""
 	})
 	for _, f := range []struct{ path, re string }{
-		{"webui/src/extensions/catalog.ts", `id: 'waypointmu/object-editor-client',\s*version: '([^']+)'`},
-		{"cmd/wpmu-web/registry.go", `\{"waypointmu/object-editor-client", "[^"]*", "([^"]+)"\}`},
+		{"webui/src/extensions/catalog.ts", `id: 'c/waypointmu/object-editor-client',\s*version: '([^']+)'`},
+		{"cmd/wpmu-web/registry.go", `\{"c/waypointmu/object-editor-client", "[^"]*", "([^"]+)"\}`},
 	} {
 		b, err := os.ReadFile(filepath.Join(dir, f.path))
 		m := regexp.MustCompile(f.re).FindSubmatch(b)

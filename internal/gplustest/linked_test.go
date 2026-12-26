@@ -34,13 +34,13 @@ function secret() return "hunter22" end
 const lookMain = `local api0
 function start(api)
   api0 = api
-  local ok, basic = pcall(require, "@trek/basic")
+  local ok, basic = pcall(require, "@dev/trek/basic")
   api:log("info", "linked " .. tostring(ok))
   if ok then
     api:log("info", basic.salute())
     api:log("info", "secret " .. tostring((pcall(basic.secret))))
   end
-  api:log("info", "module " .. tostring((pcall(require, "@trek/basic/main"))))
+  api:log("info", "module " .. tostring((pcall(require, "@dev/trek/basic/main"))))
   api:log("info", "theirs " .. tostring(api.storage:get("mine")))
   api:log("info", "helm " .. tostring((api:data("Helm") or {}).speed))
 end
@@ -87,7 +87,7 @@ func trek(t *testing.T, baseKey, lookKey gmcpkg.Key) [][3]any {
 		out = append(out, [3]any{id, b, sha})
 	}
 	add(baseKey, map[string]string{
-		"mudpackage.json": `{"format":1,"id":"trek/basic","kind":"world","version":"1.0.0","title":"Basic","scope":"world",
+		"mudpackage.json": `{"format":1,"id":"dev/trek/basic","kind":"world","version":"1.0.0","title":"Basic","scope":"world",
 		  "permissions":[{"name":"send","reason":"salute"}],
 		  "settings":[{"key":"token","type":"string","secret":true}],` + target + `}`,
 		"main.lua": baseMain,
@@ -96,8 +96,8 @@ func trek(t *testing.T, baseKey, lookKey gmcpkg.Key) [][3]any {
 		"helm.layout.xml": `<layout format="1" id="helm" version="1"><screen id="helm"><label id="title" text="base helm"/><textport/></screen></layout>`,
 	})
 	add(lookKey, map[string]string{
-		"mudpackage.json": `{"format":1,"id":"trek/klingon","kind":"world","version":"1.0.0","title":"Klingon","scope":"world",
-		  "requires":[{"id":"trek/basic","version":"^1.0"}],` + target + `}`,
+		"mudpackage.json": `{"format":1,"id":"dev/trek/klingon","kind":"world","version":"1.0.0","title":"Klingon","scope":"world",
+		  "requires":[{"id":"dev/trek/basic","version":"^1.0"}],` + target + `}`,
 		"main.lua": lookMain,
 		"gmcp.xml": `<gmcp format="1"><look id="klingon" title="Klingon"/><routes><route kind="console" view="helm"/></routes>
 		  <views><view name="helm"><layout file="helm.layout.xml" requires="linked"/></view></views></gmcp>`,
@@ -166,10 +166,10 @@ func TestLinkedSignedReleases(t *testing.T) {
 		asked = append(asked, c.Lines...)
 	}
 	w, _ := r.client.World("s1")
-	if !slices.Equal(w.Packages(), []string{"trek/basic", "trek/klingon"}) {
+	if !slices.Equal(w.Packages(), []string{"dev/trek/basic", "dev/trek/klingon"}) {
 		t.Fatal(w.Packages(), r.shown, r.lua.logs, r.game.got("GNext.Package.State"))
 	}
-	if !strings.Contains(strings.Join(asked, "\n"), "trek/klingon uses the code of trek/basic, which runs with the rights of trek/basic") {
+	if !strings.Contains(strings.Join(asked, "\n"), "dev/trek/klingon uses the code of dev/trek/basic, which runs with the rights of dev/trek/basic") {
 		t.Error("the question does not say whose code and rights:", asked)
 	}
 	aboard(t, r, "")
@@ -180,10 +180,10 @@ func TestLinkedSignedReleases(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := g.SetSetting("w", "trek/basic", "token", "hunter22"); err != nil {
+	if err := g.SetSetting("w", "dev/trek/basic", "token", "hunter22"); err != nil {
 		t.Fatal(err)
 	}
-	if v, err := r.pm.CallLinked("w", "trek/klingon", "trek/basic", "leak", nil); err != nil || v != false {
+	if v, err := r.pm.CallLinked("w", "dev/trek/klingon", "dev/trek/basic", "leak", nil); err != nil || v != false {
 		t.Error("a secret was published", v, err)
 	}
 
@@ -200,11 +200,11 @@ func TestLinkedSignedReleases(t *testing.T) {
 	if len(r.game.got("GNext.Cmd")) != 1 {
 		t.Error("the base's send:", r.game.got("GNext.Cmd"))
 	}
-	if ids := r.pm.Running("w"); !slices.Equal(ids, []string{"trek/basic", "trek/klingon"}) {
+	if ids := r.pm.Running("w"); !slices.Equal(ids, []string{"dev/trek/basic", "dev/trek/klingon"}) {
 		t.Fatal("running", ids)
 	}
 	aboard(t, r, "")
-	if ids := r.pm.Running("w"); !slices.Equal(ids, []string{"trek/basic"}) {
+	if ids := r.pm.Running("w"); !slices.Equal(ids, []string{"dev/trek/basic"}) {
 		t.Fatal("still running", ids)
 	}
 	aboard(t, r, "klingon")
@@ -213,21 +213,21 @@ func TestLinkedSignedReleases(t *testing.T) {
 	}
 
 	// only the dependent reaches the dependency, never the other way, and never start
-	if _, err := r.pm.CallLinked("w", "trek/basic", "trek/klingon", "warcry", nil); err == nil {
+	if _, err := r.pm.CallLinked("w", "dev/trek/basic", "dev/trek/klingon", "warcry", nil); err == nil {
 		t.Error("the base called its dependent")
 	}
-	if _, err := r.pm.CallLinked("w", "other/pack", "trek/basic", "salute", nil); err == nil {
+	if _, err := r.pm.CallLinked("w", "other/pack", "dev/trek/basic", "salute", nil); err == nil {
 		t.Error("a stranger called the base")
 	}
 	for _, name := range []string{"start", "require", "loadstring", "print", "nothing"} {
-		if v, err := r.pm.CallLinked("w", "trek/klingon", "trek/basic", name, nil); err == nil {
+		if v, err := r.pm.CallLinked("w", "dev/trek/klingon", "dev/trek/basic", name, nil); err == nil {
 			t.Error("callable:", name, v)
 		}
 	}
 
 	// the connection ends: the look's code stops, the base's goes on
 	r.client.Detach("s1")
-	if ids := r.pm.Running("w"); !slices.Equal(ids, []string{"trek/basic"}) {
+	if ids := r.pm.Running("w"); !slices.Equal(ids, []string{"dev/trek/basic"}) {
 		t.Fatal("after the connection", ids)
 	}
 }
@@ -245,7 +245,7 @@ func TestAnotherPublisherIsNotLinked(t *testing.T) {
 	deliverAll(t, r, trek(t, key, other))
 	aboard(t, r, "klingon")
 	w, _ := r.client.World("s1")
-	if !slices.Contains(w.Packages(), "trek/klingon") {
+	if !slices.Contains(w.Packages(), "dev/trek/klingon") {
 		t.Fatal(w.Packages(), r.shown, r.lua.logs)
 	}
 	// an ordinary world package: it runs, takes no region the base routes, and gets nothing
@@ -264,7 +264,7 @@ func TestAnotherPublisherIsNotLinked(t *testing.T) {
 	if len(r.game.got("GNext.Cmd")) != 0 {
 		t.Error("it made the base send", r.game.got("GNext.Cmd"))
 	}
-	if _, err := r.pm.CallLinked("w", "trek/klingon", "trek/basic", "salute", nil); err == nil {
+	if _, err := r.pm.CallLinked("w", "dev/trek/klingon", "dev/trek/basic", "salute", nil); err == nil {
 		t.Error("called without a link")
 	}
 }
@@ -281,19 +281,19 @@ func TestSwitchingTheBaseOffEndsTheLink(t *testing.T) {
 		ids = append(ids, l.Manifest.ID)
 	}
 	slices.Sort(ids)
-	if !slices.Equal(ids, []string{"trek/basic", "trek/klingon"}) {
+	if !slices.Equal(ids, []string{"dev/trek/basic", "dev/trek/klingon"}) {
 		t.Fatal(ids)
 	}
-	if deps := r.pm.LinkedDeps("w", "trek/klingon"); !slices.Equal(deps, []string{"trek/basic"}) {
+	if deps := r.pm.LinkedDeps("w", "dev/trek/klingon"); !slices.Equal(deps, []string{"dev/trek/basic"}) {
 		t.Fatal(deps)
 	}
-	if err := r.pm.SwitchOffered("w", "trek/basic", false); err != nil {
+	if err := r.pm.SwitchOffered("w", "dev/trek/basic", false); err != nil {
 		t.Fatal(err)
 	}
-	if deps := r.pm.LinkedDeps("w", "trek/klingon"); len(deps) != 0 {
+	if deps := r.pm.LinkedDeps("w", "dev/trek/klingon"); len(deps) != 0 {
 		t.Fatal("still linked", deps)
 	}
-	if _, err := r.pm.CallLinked("w", "trek/klingon", "trek/basic", "salute", nil); err == nil {
+	if _, err := r.pm.CallLinked("w", "dev/trek/klingon", "dev/trek/basic", "salute", nil); err == nil {
 		t.Fatal("called a switched-off base")
 	}
 }
@@ -333,16 +333,16 @@ func TestDeveloperModeLinksLocalFiles(t *testing.T) {
 			failed = append(failed, msg+" "+err.Error())
 		}
 	}
-	r.pm.Install(mpkg.Request{World: "w", Arg: file("me/base", "")}, done)
-	r.pm.Install(mpkg.Request{World: "w", Arg: file("me/addon", `"requires":[{"id":"me/base","version":"^1.0"}],`)}, done)
-	if v, err := r.pm.CallLinked("w", "me/addon", "me/base", "hello", nil); err != nil || v != "hi" {
+	r.pm.Install(mpkg.Request{World: "w", Arg: file("dev/me/base", "")}, done)
+	r.pm.Install(mpkg.Request{World: "w", Arg: file("dev/me/addon", `"requires":[{"id":"dev/me/base","version":"^1.0"}],`)}, done)
+	if v, err := r.pm.CallLinked("w", "dev/me/addon", "dev/me/base", "hello", nil); err != nil || v != "hi" {
 		t.Fatal(v, err, failed, r.pm.Running("w"), r.lua.logs)
 	}
 	r.pm.SetDeveloper("w", false, nil, done)
-	if deps := r.pm.LinkedDeps("w", "me/addon"); len(deps) != 0 {
+	if deps := r.pm.LinkedDeps("w", "dev/me/addon"); len(deps) != 0 {
 		t.Fatal("still linked with developer mode off", deps)
 	}
-	if _, err := r.pm.CallLinked("w", "me/addon", "me/base", "hello", nil); err == nil {
+	if _, err := r.pm.CallLinked("w", "dev/me/addon", "dev/me/base", "hello", nil); err == nil {
 		t.Fatal("called with developer mode off")
 	}
 }

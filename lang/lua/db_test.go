@@ -58,7 +58,7 @@ func TestDBAPI(t *testing.T) {
 	  assert(r == nil and err:find("not authorized"), err)
 	  r, err = wpmu.db.open("../escape")
 	  assert(r == nil, err)
-	  r, err = wpmu.db.open("a/b")
+	  r, err = wpmu.db.open("dev/a/b")
 	  assert(r == nil and err:find("letters, digits"), err)
 	  r, err = wpmu.db.open(".hidden")
 	  assert(r == nil, err)

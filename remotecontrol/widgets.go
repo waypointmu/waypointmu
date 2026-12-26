@@ -165,7 +165,7 @@ type controlTakeIn struct {
 
 type packageSwitchIn struct {
 	World      string `json:"world,omitempty" jsonschema:"the world to switch it in"`
-	ID         string `json:"id" jsonschema:"the package's id, e.g. waypointmu/room-inventory"`
+	ID         string `json:"id" jsonschema:"the package's id, e.g. c/waypointmu/room-inventory"`
 	Everywhere bool   `json:"everywhere,omitempty" jsonschema:"client-wide instead of one world (the Package Manager's client-wide switch)"`
 }
 

@@ -19,7 +19,7 @@ import (
 // FileName is the pin store's file in the data folder.
 const FileName = "tls-pins.json"
 
-// Pin is one world's pinned certificate.
+// Pin is one pinned certificate.
 type Pin struct {
 	Fingerprint string    `json:"fingerprint"` // SHA-256, AA:BB:...
 	Host        string    `json:"host,omitempty"`
@@ -29,7 +29,7 @@ type Pin struct {
 
 type fileFormat struct {
 	Version int            `json:"version"`
-	Pins    map[string]Pin `json:"pins"` // keyed by lower-case world name
+	Pins    map[string]Pin `json:"pins"` // keyed by host:port (Address); older entries by lower-case world name
 }
 
 // Store is the pin store: pinned fingerprints by world, saved to a JSON file, and (in
@@ -64,6 +64,7 @@ func Open(path string) (*Store, error) {
 		p.Fingerprint = Normalize(p.Fingerprint)
 		s.pins[strings.ToLower(k)] = p
 	}
+	s.carryOver()
 	return s, nil
 }
 

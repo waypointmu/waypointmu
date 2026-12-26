@@ -33,7 +33,7 @@ func wantManaged(t *testing.T, what string, err error) {
 func managedSetup(t *testing.T, version string) (*Manager, string, []byte, func(v string) []byte) {
 	t.Helper()
 	m, _, _, repo := stdSetup(t)
-	const id = "waypointmu/editor"
+	const id = "c/waypointmu/editor"
 	m.o.Std.Shipped = []string{id}
 	arch := func(v string) []byte { man, files := worldPkg(id, v, ""); return repo.Archive(man, files) }
 	return m, id, arch(version), arch
@@ -53,7 +53,7 @@ func TestManagedSwapReplacesOlderAndNewer(t *testing.T) {
 		if err := m.mustStd(t).Activate("", id, "W", gmcpkg.Activation{Active: &off}); err != nil {
 			t.Fatal(err)
 		}
-		m.o.Managed = ManagedSet(map[string]string{"waypointmu/editor": "1.2.0"})
+		m.o.Managed = ManagedSet(map[string]string{"c/waypointmu/editor": "1.2.0"})
 
 		var failed []string
 		m.ReconcileManaged([][]byte{baked}, func(_, _ string, err error) {
@@ -98,7 +98,7 @@ func TestManagedRefusedOnEveryPath(t *testing.T) {
 	m.InstallShipped(baked, done)
 	m.o.Managed = ManagedSet(map[string]string{"editor": "1.2.0"})
 	// the name by which anything asks does not matter
-	for _, name := range []string{id, "editor", "WAYPOINTMU/Editor"} {
+	for _, name := range []string{id, "editor", "C/WAYPOINTMU/Editor"} {
 		d, got := failing(t)
 		m.Install(Request{World: "W", Arg: name}, d)
 		wantManaged(t, "install "+name, *got)
@@ -193,7 +193,7 @@ func TestManagedListingFlag(t *testing.T) {
 	if on, v := flag(); !on || v != "1.2.0" {
 		t.Fatalf("managed %v %q", on, v)
 	}
-	if m.IsManaged("waypointmu/other") {
+	if m.IsManaged("c/waypointmu/other") {
 		t.Fatal("another package is managed")
 	}
 }
@@ -228,7 +228,7 @@ func TestNoHookChangesNothing(t *testing.T) {
 		t.Errorf("update refused as managed: %v", *got)
 	}
 	d, got = failing(t)
-	m.Install(Request{World: "W", Arg: "waypointmu/other"}, d)
+	m.Install(Request{World: "W", Arg: "c/waypointmu/other"}, d)
 	if errors.Is(*got, ErrManaged) {
 		t.Errorf("install refused as managed: %v", *got)
 	}

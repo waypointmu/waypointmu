@@ -14,8 +14,8 @@ func TestWorldsSessionIsOfficialOnly(t *testing.T) {
 		t.Fatal("worlds:session is a client-reach capability")
 	}
 	m := NewManager(Options{Asker: askerFunc(func(Question, func(Answer)) { t.Fatal("asked") })})
-	ours := Principal{Kind: Extension, ID: "waypointmu/object-editor", Hash: "ed25519:k", Official: true}
-	theirs := Principal{Kind: Extension, ID: "someone/ext", Hash: "ed25519:j"}
+	ours := Principal{Kind: Extension, ID: "c/waypointmu/object-editor", Hash: "ed25519:k", Official: true}
+	theirs := Principal{Kind: Extension, ID: "dev/someone/ext", Hash: "ed25519:j"}
 	m.SetManifest(ours, []Capability{WorldsSession})
 	m.SetManifest(theirs, []Capability{WorldsSession}) // declared, approved: still no
 	if d := m.Check(ours, WorldsSession); d != Allow {
@@ -25,21 +25,21 @@ func TestWorldsSessionIsOfficialOnly(t *testing.T) {
 		t.Fatalf("another extension: %v", d)
 	}
 	// official but undeclared: not allowed either (client reach is declared up front)
-	other := Principal{Kind: Extension, ID: "waypointmu/other", Official: true}
+	other := Principal{Kind: Extension, ID: "c/waypointmu/other", Official: true}
 	if d := m.Check(other, WorldsSession); d != Deny {
 		t.Fatalf("official and undeclared: %v", d)
 	}
 	if err := m.Grant(theirs, WorldsSession, true); err == nil {
 		t.Fatal("granted to a user-installed extension")
 	}
-	if err := m.Grant(Principal{Kind: WorldPkg, ID: "waypointmu/x", World: "w", Official: true}, WorldsSession, true); err == nil {
+	if err := m.Grant(Principal{Kind: WorldPkg, ID: "c/waypointmu/x", World: "w", Official: true}, WorldsSession, true); err == nil {
 		t.Fatal("granted to a world package")
 	}
 	if err := m.Grant(ours, WorldsSession, false); err != nil {
 		t.Fatal(err)
 	}
 	// the flag alone does nothing for a world package
-	wp := Principal{Kind: WorldPkg, ID: "waypointmu/x", World: "w", Official: true}
+	wp := Principal{Kind: WorldPkg, ID: "c/waypointmu/x", World: "w", Official: true}
 	if d := m.Check(wp, WorldsSession); d != Deny {
 		t.Fatalf("world package: %v", d)
 	}
@@ -48,7 +48,7 @@ func TestWorldsSessionIsOfficialOnly(t *testing.T) {
 func TestConfirmAsksWhateverThePolicy(t *testing.T) {
 	var got Question
 	m := NewManager(Options{Asker: askerFunc(func(q Question, done func(Answer)) { got = q; done(AllowAlways) })})
-	p := Principal{Kind: Extension, ID: "waypointmu/object-editor", Official: true}
+	p := Principal{Kind: Extension, ID: "c/waypointmu/object-editor", Official: true}
 	var a Answer = DenyAnswer
 	m.Confirm(p, Exec("/usr/bin/true"), "why", func(x Answer) { a = x })
 	if a != AllowAlways || got.Cap != "exec:/usr/bin/true" || got.Why != "why" {
@@ -74,14 +74,14 @@ func TestDialogFilesIsOfficialOnly(t *testing.T) {
 		t.Fatal("dialog:files is an official-only client-reach capability")
 	}
 	m := NewManager(Options{Asker: askerFunc(func(Question, func(Answer)) { t.Fatal("asked") })})
-	ours := Principal{Kind: Extension, ID: "waypointmu/object-editor", Hash: "ed25519:k", Official: true}
-	theirs := Principal{Kind: Extension, ID: "someone/ext", Hash: "ed25519:j"}
+	ours := Principal{Kind: Extension, ID: "c/waypointmu/object-editor", Hash: "ed25519:k", Official: true}
+	theirs := Principal{Kind: Extension, ID: "dev/someone/ext", Hash: "ed25519:j"}
 	m.SetManifest(ours, []Capability{DialogFiles})
 	m.SetManifest(theirs, []Capability{DialogFiles})
 	if m.Check(ours, DialogFiles) != Allow || m.Check(theirs, DialogFiles) != Deny {
 		t.Fatal("only the official extension that declared it")
 	}
-	if m.Check(Principal{Kind: WorldPkg, ID: "waypointmu/x", World: "w", Official: true}, DialogFiles) != Deny {
+	if m.Check(Principal{Kind: WorldPkg, ID: "c/waypointmu/x", World: "w", Official: true}, DialogFiles) != Deny {
 		t.Fatal("world package")
 	}
 	if m.Grant(theirs, DialogFiles, true) == nil {

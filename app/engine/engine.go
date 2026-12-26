@@ -75,7 +75,7 @@ type Options struct {
 	DataDir string
 	// Managed is a seam, unused by the desktop client: a host that declares which packages are part of its build
 	// (docs/guide/managed-packages.md, mpkg managed.go) gets them locked and swapped at start. It is given a
-	// package's key (lower case, without "waypointmu/") and answers the version the build carries and whether the
+	// package's key (lower case, without "c/waypointmu/") and answers the version the build carries and whether the
 	// package is managed. nil, the default: nothing is managed and nothing changes.
 	Managed func(key string) (version string, managed bool)
 	// TFLib is the TinyFugue library folder (holding stdlib.tf); "" finds it (libs.go).
@@ -186,25 +186,27 @@ type Engine struct {
 	org          origin // the tab the running command was typed in (output.go)
 	console      *ring  // output with no world
 	caps         display.Caps
-	uw           *widgetset.Set            // the player's widget definitions and switches (userwidgets.go)
-	scrItems     *screenItems              // the on-screen items switches (screenitems.go)
-	surfSent     map[string][32]byte       // the last canvas frame sent per window, package and surface (surfaces.go)
-	sc           *scripts                  // Lua, JS, the trigger registry, trees and window managers (scripts.go)
-	inputs       map[string]*guiInput      // each world's input box as the window reported it (scriptinput.go)
-	worldRecs    WorldRecords              // the saved worlds (worlds.go)
-	wsets        *world.Book               // the worlds' script settings (scriptinput.go), loaded on first use
-	http         *httpState                // scripts' web requests (http.go)
-	items        map[string]*itemtree.Tree // each world's item tree, shared by Lua, Mudlet and JS (scriptdata.go)
-	quitting     bool
-	help         helpData
-	timer        timerState  // the interpreter's next /repeat or /quote
-	statusDirty  bool        // something asked for a redraw: send the TF status fields again if they changed (statusline.go)
-	statusSig    string      // what was sent last
-	asks         permAsks    // permission prompts waiting for the window
-	prompts      promptState // wpmu.dialog.prompt questions waiting for the window (prompt.go)
-	qs           askState    // /wpask and /lib questions waiting for the window (boot.go)
-	boot         *boot.Boot  // start-up: cairn-tf's entry point or the fixed order (boot.go)
-	led          *ledger.Ledger
+	uw           *widgetset.Set       // the player's widget definitions and switches (userwidgets.go)
+	scrItems     *screenItems         // the on-screen items switches (screenitems.go)
+	surfSent     map[string][32]byte  // the last canvas frame sent per window, package and surface (surfaces.go)
+	sc           *scripts             // Lua, JS, the trigger registry, trees and window managers (scripts.go)
+	inputs       map[string]*guiInput // each world's input box as the window reported it (scriptinput.go)
+	// secretWords are the first words each world's game declared secret (Client.Secrets).
+	secretWords map[string][]string
+	worldRecs   WorldRecords              // the saved worlds (worlds.go)
+	wsets       *world.Book               // the worlds' script settings (scriptinput.go), loaded on first use
+	http        *httpState                // scripts' web requests (http.go)
+	items       map[string]*itemtree.Tree // each world's item tree, shared by Lua, Mudlet and JS (scriptdata.go)
+	quitting    bool
+	help        helpData
+	timer       timerState  // the interpreter's next /repeat or /quote
+	statusDirty bool        // something asked for a redraw: send the TF status fields again if they changed (statusline.go)
+	statusSig   string      // what was sent last
+	asks        permAsks    // permission prompts waiting for the window
+	prompts     promptState // wpmu.dialog.prompt questions waiting for the window (prompt.go)
+	qs          askState    // /wpask and /lib questions waiting for the window (boot.go)
+	boot        *boot.Boot  // start-up: cairn-tf's entry point or the fixed order (boot.go)
+	led         *ledger.Ledger
 	// the restore step (boot.go): reached, and claimed by the window
 	restoreReady, restoreClaimed bool
 	sp                           speechState // speech to text (speech.go)
