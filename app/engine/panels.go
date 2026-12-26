@@ -262,6 +262,8 @@ type PanelView struct {
 	AttentionText string `json:"attentionText,omitempty"`
 	Count         int    `json:"count,omitempty"`
 	Since         int64  `json:"since,omitempty"` // when it was flagged, Unix ms (^X a goes to the oldest)
+	// Icon is the picture beside the title (wm.WindowSpec.Icon).
+	Icon string `json:"icon,omitempty"`
 	// Chrome is what the window draws around it (wm.WindowSpec.Chrome: "" title and edges,
 	// "border" edges only, "title" the title only, "none" nothing; an adjustable's lock style).
 	Chrome string `json:"chrome,omitempty"`
@@ -269,6 +271,8 @@ type PanelView struct {
 	Fixed    bool `json:"fixed,omitempty"`
 	NoResize bool `json:"noResize,omitempty"`
 }
+
+const maxPanelIcon = 32 << 10
 
 // PanelsMsg is the window's "model.panels" event: a world's panels after each layout.
 type PanelsMsg struct {
@@ -291,6 +295,10 @@ func panelsView(world string, m *wm.WM) PanelsMsg {
 		if win, err := m.Window("engine", p.ID); err == nil {
 			sp := win.Spec
 			v.Chrome = sp.Chrome
+			// only a picture carried in the value itself, and a small one: a package's icon never fetches
+			if strings.HasPrefix(sp.Icon, "data:image/") && len(sp.Icon) <= maxPanelIcon {
+				v.Icon = sp.Icon
+			}
 			v.Fixed = sp.Movable != nil && !*sp.Movable
 			v.NoResize = sp.Resizable != nil && !*sp.Resizable
 		}

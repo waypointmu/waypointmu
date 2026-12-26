@@ -98,6 +98,8 @@ type WindowSpec struct {
 	At        *Point  `json:"at,omitempty"`
 	Resizable *bool   `json:"resizable,omitempty"`
 	Movable   *bool   `json:"movable,omitempty"` // nil: yes (an adjustable's lock clears it)
+	// Icon is a small picture shown beside the title (a data:image URL).
+	Icon string `json:"icon,omitempty"`
 	// Chrome is what a front end draws around the window: "" title and edges, "border" edges
 	// only, "title" the title only, "none" nothing (an adjustable's lock styles, 16 4.1).
 	Chrome      string                `json:"chrome,omitempty"`

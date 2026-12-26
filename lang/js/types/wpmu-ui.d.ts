@@ -185,6 +185,8 @@ export interface WindowOptions {
   id?: string; title?: string;
   surface?: Surface;                    // a display that cannot show it falls back: window → float → dock → tile
   dock?: "left" | "right" | "top" | "bottom"; tabGroup?: string;
+  /** A small picture beside the title: a data:image URL of at most 32 KB. */
+  icon?: string;
   size?: Size; min?: Size; max?: Size; at?: { x: Length; y: Length };
   resizable?: boolean; closable?: boolean; minimisable?: boolean; snap?: boolean;
   role?: string; label?: string;
