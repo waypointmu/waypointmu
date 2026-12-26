@@ -26,6 +26,7 @@ import (
 	"strings"
 
 	"github.com/waypointmu/gmcpkg"
+	"github.com/waypointmu/waypointmu/ui/pkglayout"
 	"github.com/waypointmu/waypointmu/widgetset"
 )
 
@@ -533,7 +534,7 @@ func (e *Engine) providesMessage(world, name string) {
 		if len(theirs) == 0 || handles(theirs, name) {
 			continue
 		}
-		if back, ok := reopen([]byte(e.widgetsOf(world)), []string{p.Window}); ok {
+		if back, ok := pkglayout.Reopen([]byte(e.widgetsOf(world)), []string{p.Window}); ok {
 			c.Opened[key] = true
 			if e.saveRoleChoices(world, c) == nil {
 				_ = e.writeWidgets(world, back)
