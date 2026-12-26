@@ -19,6 +19,7 @@ import (
 
 	"github.com/waypointmu/waypointmu/core"
 	"github.com/waypointmu/waypointmu/fetch"
+	"github.com/waypointmu/waypointmu/net/certpin"
 	"github.com/waypointmu/waypointmu/perm"
 	"github.com/waypointmu/waypointmu/pkg/resolve"
 )
@@ -87,6 +88,10 @@ type Options struct {
 	// Perms is the client's permission manager, which asks a package's first-use permissions
 	// ("input") in the client's own prompt. Nil: they are never asked, so never given.
 	Perms func() *perm.Manager
+	// Certificates holds the web certificates the player accepted, by host:port. A game's offer whose
+	// address has another, unverified certificate is asked about first. Nil: nothing is asked, and such
+	// a download fails.
+	Certificates *certpin.Store
 	// Asker asks for consent; nil: the text prompt of Commands (/package yes, /package no).
 	Asker Asker
 	// Output shows a notice in a world ("" the client's own screen).

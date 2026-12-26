@@ -5,6 +5,7 @@ package app
 import (
 	"context"
 	"errors"
+	"net/http"
 	"path/filepath"
 	"sync"
 
@@ -21,7 +22,7 @@ var (
 
 // pictures is the process-wide fetcher for a data folder: its limits (per world, per minute) and its
 // coalescing only mean something when every caller shares it, and a Service is made afresh per call.
-func pictures(dataDir string) *picture.Fetcher {
+func pictures(dataDir string, guard func(*http.Transport)) *picture.Fetcher {
 	picMu.Lock()
 	defer picMu.Unlock()
 	f := pics[dataDir]
@@ -30,7 +31,7 @@ func pictures(dataDir string) *picture.Fetcher {
 		if dataDir != "" {
 			dir = filepath.Join(dataDir, "cache", "images")
 		}
-		f = picture.New(picture.Config{Dir: dir})
+		f = picture.New(picture.Config{Dir: dir, Client: guard})
 		pics[dataDir] = f
 	}
 	return f
@@ -81,10 +82,12 @@ func (s *Service) FetchImage(world, src string) (ImageResult, error) {
 	f := s.pics
 	if f == nil {
 		dir := ""
+		var guard func(*http.Transport) // the certificates the player accepted count for pictures too
 		if s.eng != nil {
 			dir = s.eng.DataDir()
+			guard = s.eng.GuardTransport
 		}
-		f = pictures(dir)
+		f = pictures(dir, guard)
 	}
 	return f.Fetch(context.Background(), world, pol, src)
 }

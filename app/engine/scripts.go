@@ -607,7 +607,7 @@ func (e *Engine) jsRuntimes() (*js.Runtimes, error) {
 		Display:          func(string) display.Caps { return e.caps },
 		Fetch: func(p perm.Principal) *fetch.Client {
 			return fetch.New(fetch.Config{CacheDir: filepath.Join(e.data, "cache", "fetch"),
-				AllowHTTP: e.allowHTTP(p), UserAgent: WireName + "/" + e.o.Version})
+				AllowHTTP: e.allowHTTP(p), UserAgent: WireName + "/" + e.o.Version, HTTP: e.webClient(fetch.DefaultTimeout)})
 		},
 		Log:  e.jsLog,
 		Send: luaHost{e: e}.Send, // a package's api.send goes where a Lua package's does

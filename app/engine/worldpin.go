@@ -10,14 +10,18 @@ import (
 	wsess "github.com/waypointmu/waypointmu/session"
 )
 
-// WorldPin is a world's pinned certificate, for the Worlds dialog (false: none pinned).
+// WorldPin is the certificate accepted for a world's address, for the Worlds dialog (false: none).
 func (e *Engine) WorldPin(world string) (certpin.Pin, bool) {
 	var p certpin.Pin
 	var ok bool
 	_ = e.Do(func() {
-		if st := e.pins(); st != nil {
-			p, ok = st.Get(world)
+		st := e.pins()
+		if w, have := e.in.World(world); have {
+			if p, ok = st.Pinned(w.Host, w.Port); ok {
+				return
+			}
 		}
+		p, ok = st.Get(world) // one an older version filed by world name
 	})
 	return p, ok
 }
@@ -52,14 +56,10 @@ func (e *Engine) SetSessionWorld(id, worldID, gameType, name string) error {
 
 func errNoSuchSession(id string) error { return errors.New("no session " + id) }
 
-// ForgetWorldPin drops a world's pinned certificate (the Worlds dialog's "Forget pin"): the next
-// connection pins again (pin mode) or verifies.
+// ForgetWorldPin drops the certificate accepted for a world's address (the Worlds dialog's "Forget pin"): the
+// next connection asks again (pin mode) or verifies.
 func (e *Engine) ForgetWorldPin(world string) error {
 	var err error
-	_ = e.Do(func() {
-		if st := e.pins(); st != nil {
-			_, err = st.Delete(world)
-		}
-	})
+	_ = e.Do(func() { err = e.forgetCert(world) })
 	return err
 }

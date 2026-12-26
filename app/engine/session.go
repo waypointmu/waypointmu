@@ -328,6 +328,7 @@ func (e *Engine) connected(s *session, conn *gnet.Conn, err error) {
 	s.w = wsess.NewWriter(sendQueueCap, nil)
 	s.state = gtfparser.SockConnected
 	s.started = e.o.Now()
+	e.noteCleartext(s)
 	s.resize()
 	e.publish(s)
 	e.fireWorld(s, gtfparser.HookEvent{Name: "CONNECT", Args: []string{w.Name}, World: w.Name})

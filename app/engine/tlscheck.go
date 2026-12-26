@@ -3,18 +3,22 @@
 package engine
 
 import (
+	"net"
 	"path/filepath"
+	"strings"
 	"sync"
 
 	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/net/certpin"
 )
 
-// tlscheck.go is the certificate policy of TLS worlds, as in wpmu (waypointmu/net/certpin). TinyFugue never checks a
-// certificate; the client does by default. A world's policy is its tlsVerify field: strict (verify, the default), pin
-// (trust on first use, then refuse a different certificate) or insecure. Pins are in tls-pins.json in the data folder,
-// shared with wpmu. A refused certificate is reported in the session with its SHA-256 fingerprint, and the window asks
-// what to do (event tls-refused; TrustCertificate answers).
+// tlscheck.go is the certificate policy of TLS worlds (waypointmu/net/certpin). TinyFugue never checks a
+// certificate; the client does by default. A certificate the player accepted is remembered by host and port
+// (tls-pins.json in the data folder), as ssh remembers a host key: that certificate and no other is then accepted
+// for the address, whatever its chain. With none accepted, strict (verify, the default) checks the system's roots,
+// pin asks about the first certificate, and insecure checks nothing. A refused certificate is reported in the
+// session with its SHA-256 fingerprint, and the window asks what to do (event tls-refused; TrustCertificate
+// answers). Nothing is remembered that the player has not been shown.
 
 // TLSQuestion is a refused certificate, for the window's dialog (event "tls-refused").
 type TLSQuestion struct {
@@ -34,8 +38,18 @@ type tlsState struct {
 	once  sync.Once
 	store *certpin.Store
 	modes map[string]certpin.Mode // world name -> policy (from WorldSpec.TLSVerify or TrustCertificate); loop-owned
+	// offered is the certificate each world's server was refused for, with its address: what the player was
+	// shown and may accept. Loop-owned.
+	offered map[string]tlsOffer
+	webOnce sync.Once
+	web     webTransport    // certhttp.go
+	webSeen map[string]bool // web certificates already asked about this run; loop-owned
+	clear   map[string]bool // addresses already noted as not encrypted; loop-owned
 }
 
+type tlsOffer struct{ host, port, fingerprint string }
+
+// pins is the store of accepted certificates. Safe from any goroutine.
 func (e *Engine) pins() *certpin.Store {
 	e.tls.once.Do(func() {
 		path := ""
@@ -44,7 +58,8 @@ func (e *Engine) pins() *certpin.Store {
 		}
 		st, err := certpin.Open(path)
 		if err != nil {
-			e.echo("% " + err.Error())
+			msg := "% " + err.Error()
+			go e.post(func() { e.echo(msg) })
 		}
 		e.tls.store = st
 	})
@@ -63,19 +78,32 @@ func (e *Engine) setTLSMode(world, v string) {
 	e.tls.modes[world] = m
 }
 
+// acceptedFor is the certificate accepted for a world's address. A pin an older version filed by world name
+// without an address is moved to it.
+func (e *Engine) acceptedFor(world, host, port string) string {
+	st := e.pins()
+	if fp := st.Fingerprint(host, port); fp != "" {
+		return fp
+	}
+	if p, ok := st.Get(world); ok && p.Host == "" {
+		if err := st.Trust(host, port, p.Fingerprint); err == nil {
+			_, _ = st.Delete(world)
+		}
+		return p.Fingerprint
+	}
+	return ""
+}
+
 // tlsCheck is the check for a connection to w. Loop only; the dialer runs it.
 func (e *Engine) tlsCheck(w gtfparser.WorldInfo) *certpin.Check {
-	ck := e.pins().Check(e.tls.modes[w.Name], w.Name, w.Host, w.Port)
-	if first := ck.OnFirstUse; first != nil {
-		name := w.Name
-		ck.OnFirstUse = func(fp string) {
-			first(fp)
-			e.post(func() {
-				if s := e.sessions[name]; s != nil {
-					e.echoTo(s, "", "% Pinned the TLS certificate of "+name+": SHA-256 "+fp+". A different certificate will be refused.")
-				}
-			})
-		}
+	m := e.tls.modes[w.Name]
+	if m == certpin.ModeInsecure {
+		return &certpin.Check{Mode: m, Host: w.Host}
+	}
+	fp := e.acceptedFor(w.Name, w.Host, w.Port)
+	ck := certpin.AddressCheck(w.Host, fp)
+	if fp == "" && m == certpin.ModePin {
+		ck.Mode, ck.Ask = certpin.ModePin, true
 	}
 	return &ck
 }
@@ -84,7 +112,10 @@ func (e *Engine) tlsCheck(w gtfparser.WorldInfo) *certpin.Check {
 func (e *Engine) tlsRefused(s *session, ce *certpin.Error) {
 	name := s.world.Name
 	if ce.Fingerprint != "" {
-		e.pins().Offer(name, ce.Fingerprint)
+		if e.tls.offered == nil {
+			e.tls.offered = map[string]tlsOffer{}
+		}
+		e.tls.offered[name] = tlsOffer{host: s.world.Host, port: s.world.Port, fingerprint: ce.Fingerprint}
 	}
 	for _, l := range certpin.Explain(ce, name, `choose "Pin and connect" (World Manager: TLS certificate, pin)`,
 		`choose "Connect insecurely" (World Manager: TLS certificate, insecure)`) {
@@ -111,9 +142,10 @@ func (e *Engine) tlsInsecureNote(s *session) {
 	e.echoTo(s, "", "% Warning: the TLS certificate of "+s.world.Name+" is not checked (insecure); the connection could be intercepted.")
 }
 
-// TrustCertificate answers a refused certificate for a world (by TF world name): "pin" pins the certificate that
-// was refused (the one the dialog showed), "insecure" turns checking off, "strict" goes back to verifying (and
-// forgets the pin). The caller saves the choice in the world's config and connects again.
+// TrustCertificate answers a refused certificate for a world (by TF world name): "pin" remembers the certificate
+// that was refused (the one the dialog showed) for that host and port, "insecure" turns checking off for the world,
+// "strict" goes back to verifying (and forgets the address's certificate). The caller saves the choice in the
+// world's config and connects again. Only a window the player is at may call it.
 func (e *Engine) TrustCertificate(world, mode string) (string, error) {
 	m, err := certpin.ParseMode(mode)
 	if err != nil {
@@ -126,27 +158,58 @@ func (e *Engine) TrustCertificate(world, mode string) (string, error) {
 		e.setTLSMode(world, mode)
 		switch m {
 		case certpin.ModePin:
-			host, port := "", ""
-			if w, ok := e.in.World(world); ok {
-				host, port = w.Host, w.Port
+			if o, ok := e.tls.offered[world]; ok {
+				if ierr = st.Trust(o.host, o.port, o.fingerprint); ierr != nil {
+					return
+				}
+				delete(e.tls.offered, world)
+				fp = st.Fingerprint(o.host, o.port)
+			} else if w, ok := e.in.World(world); ok {
+				fp = st.Fingerprint(w.Host, w.Port) // nothing refused: the next connection asks
 			}
-			ok, perr := st.PinOffered(world, host, port)
-			if perr != nil {
-				ierr = perr
-				return
-			}
-			if p, have := st.Get(world); have {
-				fp = p.Fingerprint
-			}
-			_ = ok // nothing refused yet: the next connection pins (fp stays "")
-		default:
-			_, ierr = st.Delete(world)
+		case certpin.ModeVerify:
+			ierr = e.forgetCert(world)
 		}
 	})
 	if err == nil {
 		err = ierr
 	}
 	return fp, err
+}
+
+// forgetCert drops what was accepted for a world's address. Loop only.
+func (e *Engine) forgetCert(world string) error {
+	st := e.pins()
+	if w, ok := e.in.World(world); ok {
+		if _, err := st.Forget(w.Host, w.Port); err != nil {
+			return err
+		}
+	} else if p, ok := st.Get(world); ok && p.Host != "" {
+		if _, err := st.Forget(p.Host, p.Port); err != nil {
+			return err
+		}
+	}
+	delete(e.tls.offered, world)
+	_, err := st.Delete(world)
+	return err
+}
+
+// noteCleartext suggests TLS, once per address in a run, on a connection to another computer that does not use
+// it. Logging in without TLS is normal for these games: it is only a line. Loop only.
+func (e *Engine) noteCleartext(s *session) {
+	host := s.world.Host
+	if ip := net.ParseIP(host); s.world.SSL || strings.EqualFold(host, "localhost") || ip != nil && ip.IsLoopback() {
+		return
+	}
+	a := certpin.Address(host, s.world.Port)
+	if e.tls.clear[a] {
+		return
+	}
+	if e.tls.clear == nil {
+		e.tls.clear = map[string]bool{}
+	}
+	e.tls.clear[a] = true
+	e.echoTo(s, "", "% Note: this connection is not encrypted. If the game has a TLS port, logging in over TLS is more secure.")
 }
 
 // SetWorldTLS sets the certificate policy of the saved worlds (TF world name -> strict | pin | insecure), so that a
