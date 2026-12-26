@@ -5,6 +5,8 @@ package engine
 import (
 	"strings"
 	"testing"
+
+	"github.com/waypointmu/waypointmu/ui/pkglayout"
 )
 
 const pkgLayout = `{"widgets":{"input":"text","root":{"kind":"split","dir":"row","sizes":[0.2,0.6,0.2],"kids":[
@@ -64,7 +66,7 @@ func TestPackageLayoutLeavesTheText(t *testing.T) {
 		"float":    `{"widgets":{"input":"float","root":{"kind":"text"}}}`,
 		"nothing":  `{}`,
 	} {
-		if _, err := cleanPackageLayout([]byte(bad)); err == nil {
+		if _, err := pkglayout.Clean([]byte(bad)); err == nil {
 			t.Error(name, "was accepted")
 		}
 	}

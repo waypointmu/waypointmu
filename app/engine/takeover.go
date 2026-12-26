@@ -207,24 +207,3 @@ func applyTakeover(layout json.RawMessage, panels []takeoverPanel) (json.RawMess
 func without(list []string, s string) []string {
 	return slices.DeleteFunc(list, func(x string) bool { return x == s })
 }
-
-// reopen takes the windows out of an arrangement's closed list.
-func reopen(layout []byte, ids []string) (json.RawMessage, bool) {
-	var l map[string]any
-	if len(ids) == 0 || json.Unmarshal(layout, &l) != nil {
-		return nil, false
-	}
-	list, _ := l["closed"].([]any)
-	kept := []any{}
-	for _, c := range list {
-		if s, _ := c.(string); !slices.Contains(ids, s) {
-			kept = append(kept, c)
-		}
-	}
-	if len(kept) == len(list) {
-		return nil, false
-	}
-	l["closed"] = kept
-	out, err := json.Marshal(l)
-	return out, err == nil
-}

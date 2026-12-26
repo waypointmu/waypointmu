@@ -264,9 +264,9 @@ end
 -- An installed package (it is the one with files of its own) is already held apart by the engine: its own
 -- environment and its own windows. The rules a contained package's windows have elsewhere in cairn
 -- (docs/contained.md) are added here, so that it looks the same: each window says whose it is, there are at
--- most four, and none covers the screen. This is the library's own manners, not a barrier.
+-- most sixteen (a game package's screen has many panels), and none covers the screen. This is the library's own manners, not a barrier.
 if type(raw.read) == "function" then
-  local MAX_WINDOWS = 4
+  local MAX_WINDOWS = 16
   local SURFACES = { tile = true, dock = true, float = true, tab = true, window = true }
 
   local function title(t)
