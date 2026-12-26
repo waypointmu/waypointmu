@@ -448,7 +448,21 @@ func (m *Manager) stdAskUse(world, id, permission string) bool {
 	pm.Request(p, c, why, func(ok bool) {
 		delete(m.stdPending, k)
 		answered, granted = true, ok
+		run := stdRunKey(world, id)
 		if ok && returned && stdAsksAndRestarts(permission) {
+			if m.stdRestart == nil {
+				m.stdRestart = map[string]bool{}
+			}
+			m.stdRestart[run] = true
+		}
+		// started again once, when the last of this package's questions is answered
+		for other := range m.stdPending {
+			if strings.HasPrefix(other, run+"\x00") {
+				return
+			}
+		}
+		if m.stdRestart[run] {
+			delete(m.stdRestart, run)
 			if _, err := m.stdReload(world, id); err != nil {
 				m.logf(world, "%% %s could not be started again: %v", id, err)
 			}
