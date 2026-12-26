@@ -28,7 +28,7 @@ type packageLayoutRecord = pkglayout.Record
 func (e *Engine) pkgLayouts() pkglayout.Host {
 	return pkglayout.Host{
 		RecordPath: e.packageLayoutPath, Widgets: e.widgetsOf, Write: e.writeWidgets,
-		Owns: e.ownsScreen, Enabled: e.layoutOwnerEnabled,
+		Owns: e.ownsScreen, Enabled: e.layoutOwnerEnabled, TabsFree: true,
 		Takeover: func(world, owner string, layout json.RawMessage) (json.RawMessage, []string) {
 			if panels := e.takeover(world, owner); len(panels) > 0 {
 				return applyTakeover(layout, panels)
@@ -37,7 +37,7 @@ func (e *Engine) pkgLayouts() pkglayout.Host {
 		},
 		Kept: func(world, id string) {
 			win := e.attWin(world)
-			e.worldNote(world, fmt.Sprintf("%% %s has its own window layout; yours was kept (Layout menu to use the package's).", id))
+			e.worldNote(world, fmt.Sprintf("%% %s has its own window layout; yours was kept (Layout menu, \"Use the layout of package %s\", to take the package's).", id, id))
 			e.emitOnce("", "package-layout", map[string]any{"session": win, "package": id, "differs": true, "notice": true})
 		},
 	}

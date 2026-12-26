@@ -107,9 +107,45 @@ func Same(a, b []byte) bool {
 // unchanged says whether the player left the arrangement as it was written.
 func (h Host) unchanged(now, written []byte) bool {
 	if h.TabsFree {
-		now, written = withoutFront(now), withoutFront(written)
+		now, written = withoutFront(without(now, written)), withoutFront(written)
 	}
 	return Same(now, written)
+}
+
+// without is an arrangement less the tabs the written one never mentions: windows the client placed
+// by itself are not the player arranging.
+func without(now, written []byte) []byte {
+	var m, w map[string]any
+	if json.Unmarshal(now, &m) != nil || json.Unmarshal(written, &w) != nil {
+		return now
+	}
+	var walk func(v any, visit func(n map[string]any))
+	walk = func(v any, visit func(n map[string]any)) {
+		if n, ok := v.(map[string]any); ok {
+			visit(n)
+			kids, _ := n["kids"].([]any)
+			for _, k := range kids {
+				walk(k, visit)
+			}
+		}
+	}
+	known := map[any]bool{}
+	walk(w["root"], func(n map[string]any) {
+		tabs, _ := n["tabs"].([]any)
+		for _, t := range tabs {
+			known[t] = true
+		}
+	})
+	walk(m["root"], func(n map[string]any) {
+		if tabs, ok := n["tabs"].([]any); ok {
+			n["tabs"] = slices.DeleteFunc(tabs, func(t any) bool { return !known[t] })
+		}
+	})
+	out, err := json.Marshal(m)
+	if err != nil {
+		return now
+	}
+	return out
 }
 
 // withoutFront is an arrangement without which tab each region shows.
@@ -156,7 +192,9 @@ func (h Host) Default(world, owner string, arrangement []byte) (bool, error) {
 		return false, nil // the world has another package's layout: the first keeps it
 	}
 	if r == nil {
-		r = &Record{Owner: owner, Previous: current, Player: len(current) > 0}
+		r = &Record{Owner: owner, Previous: current, Player: len(current) > 0 && !Same(current, layout)}
+	} else if r.Player && r.Written != nil && h.unchanged(current, r.Written) {
+		r.Player = false // it is what a package wrote after all: the newer default may replace it
 	} else if !r.Player && r.Written != nil && !h.unchanged(current, r.Written) {
 		r.Player = true
 	}
@@ -165,9 +203,6 @@ func (h Host) Default(world, owner string, arrangement []byte) (bool, error) {
 		if layout, hid = h.Takeover(world, owner, layout); hid != nil {
 			r.Hid = hid
 		}
-	}
-	if !Same(r.Layout, layout) {
-		r.Told = false // another layout than the one the player was told about
 	}
 	r.Layout = layout
 	if r.Player {
