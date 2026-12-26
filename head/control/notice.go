@@ -2,12 +2,20 @@
 
 package control
 
-import "strings"
+import (
+	"strings"
+	"unicode"
+	"unicode/utf8"
+)
 
 // The activity notices (38, section 8). The wording is the owner's. {relay} is the
 // client's own label for the relay; the relay cannot know what each device calls it, so a notice
 // travels as a structured record (Change, the proto control record) and each client renders it with
-// Text. Notices never name a device or machine.
+// Text. Notices never name a device or machine on their own: when a client of the player took
+// control, the record may say which class of client it was (desktop, web, ...) and the name the
+// player typed for that client (Client, TextFor), so the displaced client can say "WaypointMU
+// Desktop (Home Mac) has taken control" and the player knows it was their own other session. A
+// record without them (an older relay or client) renders the generic wording above.
 const (
 	TextForeground = "Session activity has moved to {relay} foreground."
 	TextAssumed    = "{relay} has assumed control of your session."
@@ -18,6 +26,83 @@ const (
 	TextRelayHolds = "{relay} (the relay) now controls this session: its scripts run there. Type /control take to take over."
 	TextRelayBack  = "Session control has returned to {relay} (your client stopped answering)."
 )
+
+// The wording of the notices that name the client that acted. {client} is Client.Label: the class of
+// client, then the player's own name for it in brackets when they gave one. Used only when the
+// record carries a kind or a name; otherwise the generic text of the same notice.
+const (
+	TextMovedBy      = "{client} has taken control of this session. Type /control take to take it back."
+	TextRelayHoldsBy = "{relay} (the relay) now controls this session because {client} let go of it: its scripts run there. Type /control take to take over."
+)
+
+// Client kinds, the class of application that acted (the engine's own client classes: the desktop
+// application, the web client, the wpmu terminal client, the mobile application and a relay used as
+// a client). The wire carries the code; the label is what the player reads.
+const (
+	ClientDesktop  = "desktop"
+	ClientWeb      = "web"
+	ClientTerminal = "terminal"
+	ClientMobile   = "mobile"
+	ClientRelay    = "relay"
+)
+
+// ClientKinds is every client kind the notices know.
+var ClientKinds = []string{ClientDesktop, ClientWeb, ClientTerminal, ClientMobile, ClientRelay}
+
+var clientLabels = map[string]string{
+	ClientDesktop: "WaypointMU Desktop", ClientWeb: "WaypointMU Web", ClientTerminal: "WaypointMU Terminal (wpmu)",
+	ClientMobile: "WaypointMU Mobile", ClientRelay: "A relay",
+}
+
+// MaxNameRunes bounds the name a player gives their client.
+const MaxNameRunes = 40
+
+// CleanKind is k when it is a known client kind, "" otherwise (an unknown kind is dropped, so a
+// newer client's kind shows the generic wording on an older one rather than a wrong label).
+func CleanKind(k string) string {
+	k = strings.ToLower(strings.TrimSpace(k))
+	if _, ok := clientLabels[k]; ok {
+		return k
+	}
+	return ""
+}
+
+// CleanName makes what a player typed as their client's name safe to show: control characters and
+// line breaks become spaces, runs of spaces collapse, the ends are trimmed and it is cut to
+// MaxNameRunes. It is "" for nothing left.
+func CleanName(n string) string {
+	n = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || r == '\u2028' || r == '\u2029' {
+			return ' '
+		}
+		return r
+	}, n)
+	n = strings.Join(strings.Fields(n), " ")
+	if utf8.RuneCountInString(n) > MaxNameRunes {
+		n = strings.TrimSpace(string([]rune(n)[:MaxNameRunes]))
+	}
+	return n
+}
+
+// Client is the optional part of a notice that says who acted: the kind code and the player's name
+// for that client. The zero value is "nobody named": the generic wording.
+type Client struct{ Kind, Name string }
+
+// Label is the client in words: "WaypointMU Desktop", "WaypointMU Desktop (Home Mac)", or, for a
+// name with no known kind, "Another client application (Home Mac)". "" when there is neither.
+func (c Client) Label() string {
+	kind, name := CleanKind(c.Kind), CleanName(c.Name)
+	base := clientLabels[kind]
+	switch {
+	case base == "" && name == "":
+		return ""
+	case base == "":
+		base = "Another client application"
+	case name == "":
+		return base
+	}
+	return base + " (" + name + ")"
+}
 
 // Kind names one notice; it is the stable code carried in records (`notice` field).
 type Kind string
@@ -45,12 +130,28 @@ var texts = map[Kind]string{
 func Template(k Kind) string { return texts[k] }
 
 // Text is the notice for the client's own label of the relay, in TF's % style when percent is set.
-func Text(k Kind, relay string, percent bool) string {
+func Text(k Kind, relay string, percent bool) string { return TextFor(k, relay, Client{}, percent) }
+
+// TextFor is Text for a record that may say which client acted: a moved or relay_holds notice names
+// it (TextMovedBy, TextRelayHoldsBy), and every other notice, or one with nobody named, is the
+// generic text.
+func TextFor(k Kind, relay string, who Client, percent bool) string {
 	t, ok := texts[k]
 	if !ok {
 		return ""
 	}
-	t = strings.ReplaceAll(t, "{relay}", relay)
+	if label := who.Label(); label != "" {
+		switch k {
+		case NoticeMoved:
+			t = TextMovedBy
+		case NoticeRelayHolds:
+			t = TextRelayHoldsBy
+		}
+		t = strings.ReplaceAll(t, "{relay}", relay) // first: the player's name is never searched for placeholders
+		t = strings.ReplaceAll(t, "{client}", label)
+	} else {
+		t = strings.ReplaceAll(t, "{relay}", relay)
+	}
 	if percent {
 		return "% " + t
 	}

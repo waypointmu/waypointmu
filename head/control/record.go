@@ -14,6 +14,9 @@ func (c Change) Record() proto.ControlRecord {
 	if k, ok := NoticeFor(c, AnyClient); ok {
 		r.Kind = string(k)
 	}
+	if c.Actor == ActorClient {
+		r.ClientKind, r.ClientName = CleanKind(c.ActorClass), CleanName(c.ActorName)
+	}
 	return r
 }
 
@@ -23,7 +26,7 @@ func (c Change) Record() proto.ControlRecord {
 // acted is To for assume and From for release.
 func ChangeOf(r proto.ControlRecord) Change {
 	c := Change{Session: r.Session, Controller: r.To, Previous: r.From, Reason: Reason(r.Reason), Actor: Actor(r.Actor),
-		Level: Level(r.Level), Seq: r.LockSeq}
+		Level: Level(r.Level), Seq: r.LockSeq, ActorClass: r.ClientKind, ActorName: r.ClientName}
 	switch c.Reason {
 	case ReasonAssume, ReasonAdminControl, ReasonHandoff:
 		c.ActorHead = r.To
@@ -35,3 +38,6 @@ func ChangeOf(r proto.ControlRecord) Change {
 	}
 	return c
 }
+
+// ClientOf is the client a record names as the one that acted (the zero Client for none).
+func ClientOf(r proto.ControlRecord) Client { return Client{Kind: r.ClientKind, Name: r.ClientName} }

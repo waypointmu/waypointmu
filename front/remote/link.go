@@ -68,6 +68,9 @@ type LinkConfig struct {
 	PairCode   string
 	DeviceName string
 	ClientName string // default "WaypointMU"
+	// Label is the player's own name for this client (hello.label), shown to their other clients
+	// when this one takes control; "" by default. Only what the player typed.
+	Label string
 	// Fingerprint pins the engine's TLS certificate (AA:BB:...). Empty is trust on first use: read
 	// Info().Fingerprint after the first connect, confirm it with the person and keep it.
 	Fingerprint string
@@ -258,7 +261,7 @@ func (l *Link) Connect(ctx context.Context) error {
 	after()
 
 	c, err := wire.Dial(ctx, withPath(cfg.URL), wire.ClientOptions{Key: cfg.Key, PairCode: cfg.PairCode, DeviceName: cfg.DeviceName,
-		ClientName: cfg.ClientName, PinnedFingerprint: cfg.Fingerprint, InsecureLoopback: cfg.InsecureLoopback,
+		ClientName: cfg.ClientName, Label: cfg.Label, PinnedFingerprint: cfg.Fingerprint, InsecureLoopback: cfg.InsecureLoopback,
 		Ext: Hello(cfg.Features...), Caps: proto.DefaultCaps(), Zlink: cfg.Zlink})
 	if err != nil {
 		problem, msg := classify(err)

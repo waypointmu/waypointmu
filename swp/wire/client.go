@@ -24,6 +24,7 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/waypointmu/waypointmu/head/control"
 	"github.com/waypointmu/waypointmu/swp/auth"
 	"github.com/waypointmu/waypointmu/swp/proto"
 	"github.com/waypointmu/waypointmu/swp/tlsutil"
@@ -41,11 +42,13 @@ type ClientOptions struct {
 	Key ed25519.PrivateKey // device key (required unless SSH is set)
 	// User, with Key, logs in as a named user with the device key (enrolled for the user, or enrolled
 	// now with PairCode). SSH logs in as a named user with an ssh key instead (no code needed).
-	User              string
-	SSH               *SSHLogin
-	PairCode          string // one-time pairing code (first connect only)
-	DeviceName        string
-	ClientName        string // default "SquatClient"
+	User       string
+	SSH        *SSHLogin
+	PairCode   string // one-time pairing code (first connect only)
+	DeviceName string
+	ClientName string // default "SquatClient"
+	// Label is the player's own name for this client, sent in hello.label ("" = none).
+	Label             string
 	Caps              proto.Caps
 	PinnedFingerprint string // AA:BB:... ; empty = trust on first use (read ServerFingerprint after Dial)
 	InsecureLoopback  bool   // allow ws:// to loopback
@@ -316,7 +319,7 @@ func Dial(ctx context.Context, rawURL string, opts ClientOptions) (*Client, erro
 		name = "SquatClient"
 	}
 	caps := opts.Caps
-	hello := Hello{V: proto.Version, T: THello, Client: name, DeviceName: opts.DeviceName,
+	hello := Hello{V: proto.Version, T: THello, Client: name, DeviceName: opts.DeviceName, Label: control.CleanName(opts.Label),
 		Sig: sig, PairCode: opts.PairCode, Caps: &caps}
 	switch {
 	case sshHello != nil:

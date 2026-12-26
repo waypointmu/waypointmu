@@ -75,6 +75,11 @@ type Head struct {
 	Kind    Actor  // ActorClient, ActorRelay (the relay's own terminal) or ActorAdmin
 	Account string // the person: "" is unknown; force over the same account is allowed
 	Device  string // the paired device; a head that comes back with the same device rebinds
+	// Class and Name say what sort of client this head is (ClientKinds, "" when unknown) and the
+	// name its player gave it ("" by default); they only ever reach another of the player's clients
+	// as the optional part of a notice (Client).
+	Class string
+	Name  string
 }
 
 // Backend is the engine's side of control: the squatter implements it. Calls are made without the
@@ -98,6 +103,8 @@ type Change struct {
 	Reason     Reason
 	Actor      Actor  // kind of whoever made the change
 	ActorHead  string // that head's id ("" when the relay itself)
+	ActorClass string // the actor head's class of client (Head.Class), "" for the relay or unknown
+	ActorName  string // the name the player gave the actor's client (Head.Name), "" for none
 	Level      Level  // the actor's level after the change (admin_view: view or background)
 	Seq        uint64 // per session, 1.., strictly increasing; a gap means a missed change
 	At         time.Time
@@ -225,6 +232,9 @@ func (m *Manager) commitLocked(session string, s *sess, to string, reason Reason
 	now := m.now()
 	c := Change{Session: session, Controller: to, Previous: s.controller, Reason: reason, Actor: actor,
 		ActorHead: actorHead, Level: level, At: now}
+	if h, ok := m.heads[actorHead]; ok && actorHead != "" && actor == ActorClient {
+		c.ActorClass, c.ActorName = h.Class, CleanName(h.Name)
+	}
 	s.controller, s.since, s.lease, s.active, s.graceUntil, s.graceDevice = to, now, now, now, time.Time{}, ""
 	clear(s.requests)
 	s.seq++
