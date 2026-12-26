@@ -400,7 +400,7 @@ func (m *Manager) stdHost(g *gmcpkg.Manager, world string, r gmcpkg.Installed) (
 // player says yes. The package is started again then, so that what it asked for is done.
 func stdAsksAndRestarts(permission string) bool {
 	switch engineCap(permission) {
-	case perm.UIArrangement, perm.UITheme:
+	case perm.UIArrangement, perm.UITheme, perm.InputModes, perm.UIBar:
 		return strings.HasPrefix(permission, gmcpkg.EnginePlatform+"/")
 	}
 	return false
