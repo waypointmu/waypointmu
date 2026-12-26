@@ -143,6 +143,7 @@ var paramOverrides = map[string]string{
 	"ui.slot.set:spec":            "{title?, order?, items: [{id, label, run, hint?, icon?, primary?, disabled?}]} or {layout, bindings?, onEvent?} or {canvas}: exactly one of items, layout and canvas.",
 	"ui.bar.set:spec":             "The same description ui.slot.set takes.",
 	"ui.bar.set:id":               "The bar's id.",
+	"ui.el.reserve:sides":         "{top, right, bottom, left} in px, each 0 to 10000; a missing side is 0. No argument gives all the room back. Heads never give up more than 30% of a side.",
 	"ui.el.create:name":           "A name for the element, unique in the world.",
 	"ui.el.create:props":          "Properties: x, y, width, height, parent and the kind's own (value, max, text, ...).",
 	"ui.el.field:path":            "A path into a list or table field; JavaScript counts list positions from 0, Lua from 1.",
@@ -187,6 +188,10 @@ var paramOverrides = map[string]string{
 	"ui.el.window:op":             "dock, float, tab, untab, minimise, restore, lock, unlock, lockStyle, raise, lower or close.",
 	"ui._raw.mount:surface":       "The surface the tree is shown on, for example {kind: \"panel\"}.",
 	"pkg.settings.set:value":      "The value; checked against the setting's schema.",
+	"pkg.on:name":                 "The event name, the package's own.",
+	"pkg.on:fn":                   "Called as fn(...args) with a copy of what was raised.",
+	"pkg.off:handle":              "The handle pkg.on returned.",
+	"pkg.raise:name":              "The event name.",
 	"pkg.settings.on:fn":          "Called as fn(key, value) after each change.",
 	"sleep:ms":                    "How long to wait, in milliseconds (at most a day).",
 }

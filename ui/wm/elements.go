@@ -103,6 +103,7 @@ type Elements struct {
 	animSeq        int
 	animClock      AnimClock
 	animFrameArmed bool
+	reserved       map[ui.Owner][4]int // room round the game text an owner keeps (Reserve)
 }
 
 // Elements returns the world's element registry, made on first use.
@@ -412,6 +413,19 @@ func (e *Elements) remove(el *Element) {
 	e.changed()
 }
 
+// Reserve keeps px (top, right, bottom, left) of the main area free of game text for owner's
+// main-area layer. Heads take the largest of all owners' and never more than 30% of a side.
+func (e *Elements) Reserve(owner ui.Owner, px [4]int) {
+	if _, ok := e.reserved[owner]; !ok && px == [4]int{} {
+		return
+	}
+	if e.reserved == nil {
+		e.reserved = map[ui.Owner][4]int{}
+	}
+	e.reserved[owner] = px
+	e.changed()
+}
+
 // DeleteOwner removes every element owner made (its package unloaded) and its subscriptions.
 func (e *Elements) DeleteOwner(owner ui.Owner) {
 	var names []string
@@ -430,6 +444,10 @@ func (e *Elements) DeleteOwner(owner ui.Owner) {
 		if s.owner == owner {
 			delete(e.subs, id)
 		}
+	}
+	if _, ok := e.reserved[owner]; ok {
+		delete(e.reserved, owner)
+		e.changed()
 	}
 }
 

@@ -30,7 +30,7 @@ func init() {
 	Register(
 		&Entry{Path: "keys.bind", Raise: true, Kind: Sync, Params: []Param{{Name: "chord", Type: "string"}, {Name: "handler", Type: "function"}}, Result: "number", Needs: nil, Effects: false,
 			PermDoc: "input",
-			Doc:     "Binds a key chord (e.g. \"Ctrl+Shift+F5\"; modifiers Ctrl, Alt, Shift, Meta) to a function, run on the engine loop, or to a command string, sent as the player's typed command. Returns the binding id. The most recent enabled binding of a chord wins a press; the head sends the key on only when no binding took it. Bindings go when the package's realm closes.",
+			Doc:     "Binds a key chord (e.g. \"Ctrl+Shift+F5\"; modifiers Ctrl, Alt, Shift, Meta) to a function, run on the engine loop, or to a command string, sent to the game through script aliases as if typed (a command string also needs the send permission). The number pad is Num0..Num9, NumAdd, NumSubtract, NumMultiply, NumDivide, NumDecimal, NumEnter, NumEqual. A binding works while its own world is in front (one made with no world, in every world). Returns the binding id. The most recent enabled binding of a chord wins a press; the head sends the key on only when no binding took it. Bindings go when the package's realm closes.",
 			Handler: func(c Ctx, a Args) (any, error) {
 				reg, err := keysRegistry(c)
 				if err != nil {
@@ -43,6 +43,9 @@ func init() {
 				case string:
 					if h == "" {
 						return nil, errors.New("keys.bind: the handler must be a function or a command")
+					}
+					if err := c.Ask("send"); err != nil {
+						return nil, err
 					}
 					send := c.Hosts().KeyCommand
 					if send == nil {

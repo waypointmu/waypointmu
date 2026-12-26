@@ -47,6 +47,12 @@ const calls = [
   () => wpmu.widgets.rules.set("map", {}),
   () => wpmu.perm.has("ui:slot"),
   () => wpmu.supports("widget.box"),
+  () => wpmu.line.style({ fg: 1 }),
+  () => wpmu.gmcp.on("Char.Vitals", 5),
+  () => html.parse("<p>hi").children[0].name,
+  () => xml.parse("<a x='1'/>").attrs.x,
+  () => json.encode(json.decode('{"b":[],"a":{}}')),
+  () => base64.decode(base64.encode("hi")) + hex.encode("hi") + url.encode("a b") + url.parse("h://x/?q=1").params.q + color.hex(1, 2, 3) + color.parse("#000").hex,
 ];
 export async function start() {
   for (const c of calls) {
@@ -97,6 +103,12 @@ show(wpmu.widgets.rules.get("zzz"))
 show(wpmu.widgets.rules.set("map", {}))
 show(wpmu.perm.has("ui:slot"))
 show(wpmu.supports("widget.box"))
+show(wpmu.line.style({ fg = 1 }))
+show(wpmu.gmcp.on("Char.Vitals", 5))
+show(html.parse("<p>hi").children[1].name)
+show(xml.parse("<a x='1'/>").attrs.x)
+show(json.encode(json.decode('{"b":[],"a":{}}')))
+show(base64.decode(base64.encode("hi")) .. hex.encode("hi") .. url.encode("a b") .. url.parse("h://x/?q=1").params.q .. color.hex(1, 2, 3) .. color.parse("#000").hex)
 `
 
 func TestABITableScenarioSameInBothLanguages(t *testing.T) {
@@ -134,7 +146,7 @@ func TestABITableScenarioSameInBothLanguages(t *testing.T) {
 	for i, l := range jsOut {
 		jsOut[i] = strip.ReplaceAllString(l, "err:")
 	}
-	if len(jsOut) != 23 {
+	if len(jsOut) != 29 {
 		t.Fatalf("JS saw %d results: %v", len(jsOut), jsOut)
 	}
 	// result 8 is the length of random(9) in both: a number

@@ -4,6 +4,8 @@ package mpkg
 
 import (
 	"fmt"
+	"github.com/waypointmu/gmcpkg"
+	"path/filepath"
 	"slices"
 )
 
@@ -145,6 +147,39 @@ func (m *Manager) RunPackage(world, id string) error {
 		return nil
 	}
 	return m.stdStart(world, id, nil)
+}
+
+// PackageFiles is the folder of the files of a package of the standard as installed for world.
+func (m *Manager) PackageFiles(world, id string) (string, bool) {
+	if !IsStdID(id) {
+		return "", false
+	}
+	r, ok := m.stdGet(world, id)
+	if !ok || r.Dir == "" {
+		return "", false
+	}
+	return filepath.Join(m.stdDir(), filepath.FromSlash(r.Dir), "files"), true
+}
+
+// PackageRecord is the installed record of a package of the standard as world sees it.
+func (m *Manager) PackageRecord(world, id string) (gmcpkg.Installed, bool) {
+	if !IsStdID(id) {
+		return gmcpkg.Installed{}, false
+	}
+	return m.stdGet(world, id)
+}
+
+// PackageKind is the manifest kind ("world", "app", ...) of a package of the standard installed
+// for world; "" when it is not one.
+func (m *Manager) PackageKind(world, id string) string {
+	if !IsStdID(id) {
+		return ""
+	}
+	r, ok := m.stdGet(world, id)
+	if !ok {
+		return ""
+	}
+	return r.Kind
 }
 
 // PackageRunning reports whether a package of the standard runs in world, however it was started.

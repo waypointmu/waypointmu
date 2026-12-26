@@ -1,0 +1,30 @@
+{
+ "contract": "json",
+ "cases": [
+  {
+   "name": "roundtrip",
+   "steps": [
+    {
+     "call": "json.decode",
+     "args": ["{\"z\":[],\"a\":{},\"n\":[1.5,true,\"x\"]}"],
+     "save": "v",
+     "savePath": "."
+    },
+    {
+     "call": "json.encode",
+     "args": [{"$ref": "v"}],
+     "expect": {
+      "ok": "{\"z\":[],\"a\":{},\"n\":[1.5,true,\"x\"]}"
+     }
+    },
+    {
+     "call": "json.decode",
+     "args": ["{"],
+     "expect": {
+      "err": "not JSON"
+     }
+    }
+   ]
+  }
+ ]
+}

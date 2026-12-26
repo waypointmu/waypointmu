@@ -64,6 +64,9 @@ type Hosts struct {
 	ClipboardSet    func(world, text string) error
 	ClipboardGet    func(world string) (string, error)
 	ArrangementPath func(world string) string
+	// ArrangementDefault takes a package's starting widget layout for a world
+	// (wpmu.ui.arrangement.set with {default: true}); true: it was applied.
+	ArrangementDefault func(world, owner string, arrangement []byte) (bool, error)
 	// Input is the front end's input line, Settings the world settings; nil: not available.
 	Input    head.InputLine
 	Settings world.ScriptSettings
@@ -82,11 +85,16 @@ type Hosts struct {
 	PkgSettings func() (PkgSettings, error)
 	// PkgID is the caller's own package id ("" for a script that is no package).
 	PkgID func() string
+	// Channel is the calling package's private event channel (wpmu.pkg.on and raise); an error
+	// for a script that is no package.
+	Channel func() (*Channel, error)
 	// OpenPkgManager asks the window to open the Package Manager on package id's page; PkgSettingsOf are another package's settings (wpmu.pkg.settings.open of a package that is not the caller's). nil: not available.
 	OpenPkgManager func(id string) error
 	PkgSettingsOf  func(id string) (PkgSettings, error)
 	// Form shows form dialogs (wpmu.dialog.form); nil: not available.
 	Form FormHost
+	// Theme is the window's themes (wpmu.theme); nil: not available.
+	Theme ThemeHost
 	// HTTP runs a request for the caller (the engine checks the owner's net permission in its gate); Fetch is the client's cached fetch (nil: plain GET through HTTP).
 	HTTP  HTTPFunc
 	Fetch FetchFunc

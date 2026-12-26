@@ -855,6 +855,33 @@
      "count": 1
     }
    ]
+  },
+  {
+   "name": "reserve-room-round-the-text",
+   "rig": [
+    "wm"
+   ],
+   "steps": [
+    {
+     "call": "ui.el.reserve",
+     "args": [
+      {
+       "top": 40,
+       "right": 200
+      }
+     ],
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "call": "ui.el.reserve",
+     "args": [],
+     "expect": {
+      "ok": true
+     }
+    }
+   ]
   }
  ]
 }

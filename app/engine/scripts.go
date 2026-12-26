@@ -29,6 +29,7 @@ import (
 	"github.com/waypointmu/waypointmu/front/gui"
 	"github.com/waypointmu/waypointmu/gmcp"
 	"github.com/waypointmu/waypointmu/head"
+	"github.com/waypointmu/waypointmu/keys"
 	"github.com/waypointmu/waypointmu/lang/js"
 	"github.com/waypointmu/waypointmu/lang/lua"
 	"github.com/waypointmu/waypointmu/lang/tf"
@@ -61,10 +62,12 @@ type scripts struct {
 	pending map[string][]func(*js.Realm)
 	files   map[string]map[string]*js.Realm
 	// loading: /loadjs files (world, NUL, path) whose realm is still starting; false once unloaded
-	loading map[string]bool
-	noted   map[string]bool
-	bus     *eventBus
-	slots   *slotspec.Registry // the on-screen entries of every script, either language (slots.go)
+	loading  map[string]bool
+	noted    map[string]bool
+	bus      *eventBus
+	keys     *keys.Registry     // wpmu.keys bindings (scriptkeys.go)
+	keysSent map[string]string  // the chords the window was last told, per tab
+	slots    *slotspec.Registry // the on-screen entries of every script, either language (slots.go)
 }
 
 // scr returns the shared state, creating it on first use.
@@ -76,6 +79,8 @@ func (e *Engine) scr() *scripts {
 		pending: map[string][]func(*js.Realm){}, files: map[string]map[string]*js.Realm{},
 		noted: map[string]bool{}}
 	sc.bus = newEventBus()
+	sc.keys, sc.keysSent = keys.NewRegistry(func(fn func()) { e.post(fn) }), map[string]string{} // wpmu.keys (scriptkeys.go)
+	sc.keys.OnChange(e.scriptKeysChanged)
 	sc.slots = slotspec.NewRegistry(e.slotsChanged, func(d time.Duration, fn func()) { e.loop.After(d, fn) }, func() time.Time { return e.loop.Clock().Now() })
 	// an arrangement a script set also carries the widgets', which only the window reads: tell it,
 	// or the widgets stay where they are until the next start (a world whose widgets are all a
@@ -94,6 +99,11 @@ func (e *Engine) scr() *scripts {
 	})
 	sc.reg = trigger.New(trigger.Options{Timers: e.loop})
 	sc.trees = ui.NewTrees(ui.Options{
+		Warn: func(session string, o ui.Owner, msg string) {
+			if l := e.o.Diag; l.Keeps(diaglog.Warn) {
+				l.Warnf("ui", session, "%s: %s", o, msg)
+			}
+		},
 		Events: uiSink(func(o ui.Owner, ev ui.Event) {
 			if e.mudletUIEvent(o, ev) {
 				return
@@ -299,11 +309,11 @@ func (e *Engine) luaRuntime(world string) *lua.Runtime {
 	_, existed := ws.Lookup(world)
 	rt := ws.Get(world)
 	if !existed {
-		rt.SetWM(e.wmFor)                                                                                                           // wpmu.ui.el: the native window model (16 4.9)
-		rt.SetFocus(e.focusAPI)                                                                                                     // wpmu.ui.focus
-		rt.SetArrangement(lua.ArrangementHost{Path: e.layoutsPath, WM: e.wmFor, Front: tf.FrontGUI, Changed: e.arrangementChanged}) // wpmu.ui.arrangement
-		rt.SetGPlus(e.gplusSummary)                                                                                                 // wpmu.world.gplus
-		rt.SetClipboard(func(owner, _ string, text string) error {                                                                  // wpmu.clipboard.set
+		rt.SetWM(e.wmFor)                                                                                                                                     // wpmu.ui.el: the native window model (16 4.9)
+		rt.SetFocus(e.focusAPI)                                                                                                                               // wpmu.ui.focus
+		rt.SetArrangement(lua.ArrangementHost{Path: e.layoutsPath, Default: e.packageLayout, WM: e.wmFor, Front: tf.FrontGUI, Changed: e.arrangementChanged}) // wpmu.ui.arrangement
+		rt.SetGPlus(e.gplusSummary)                                                                                                                           // wpmu.world.gplus
+		rt.SetClipboard(func(owner, _ string, text string) error {                                                                                            // wpmu.clipboard.set
 			if owner != "console" && !strings.HasSuffix(owner, ".lua") {
 				return errors.New("permission: a package may not write to the clipboard without your consent")
 			}
@@ -585,31 +595,33 @@ func (e *Engine) jsRuntimes() (*js.Runtimes, error) {
 		Echo: func(world, text string) { // wpmu.echo
 			luaHost{e: e, w: world}.Echo(world, []proto.Span{{S: text}})
 		},
-		GNext:            e.gnextBinding().Client,
-		UI:               sc.trees,
-		Perm:             sc.pm,
-		Events:           sc.bus,
-		Front:            tf.FrontGUI,
-		Session:          func(world string) string { return world },
-		OnMenuSections:   e.menuSectionsChanged, // wpmu.ui.menu.section (worlds.go)
-		OnChromeCommands: e.menuCommandsChanged, // wpmu.ui.commands (worlds.go)
-		ChromeInfo:       e.chromeInfo,          // wpmu.ui.chrome.info (worlds.go)
-		OnSlots:          e.slotsChanged,        // wpmu.ui.slot, wpmu.ui.bar, wpmu.ui.target (slots.go)
-		Slots:            sc.slots,
-		ScreenItems:      e.ScreenItemsOn, // the Package Manager's On-screen items switch (screenitems.go)
-		Surface:          surfaceSink{e},  // wpmu.gfx.sketch frames of canvas items (surfaces.go)
-		GPlus:            e.gplusSummary,
-		Worlds:           jsWorlds{e},   // wpmu.worlds (worlds.go)
-		ArrangementPath:  e.layoutsPath, // wpmu.ui.arrangement (panels.go)
-		WorldOpen:        e.worldIsOpen,
-		Widgets:          jsWidgets{e}, // wpmu.widgets (userwidgets.go)
-		State:            e.State(),    // wpmu.state (remotestate.go)
-		Display:          func(string) display.Caps { return e.caps },
+		GNext:              e.gnextBinding().Client,
+		UI:                 sc.trees,
+		Perm:               sc.pm,
+		Events:             sc.bus,
+		Front:              tf.FrontGUI,
+		Session:            func(world string) string { return world },
+		OnMenuSections:     e.menuSectionsChanged, // wpmu.ui.menu.section (worlds.go)
+		OnChromeCommands:   e.menuCommandsChanged, // wpmu.ui.commands (worlds.go)
+		ChromeInfo:         e.chromeInfo,          // wpmu.ui.chrome.info (worlds.go)
+		OnSlots:            e.slotsChanged,        // wpmu.ui.slot, wpmu.ui.bar, wpmu.ui.target (slots.go)
+		Slots:              sc.slots,
+		ScreenItems:        e.ScreenItemsOn, // the Package Manager's On-screen items switch (screenitems.go)
+		Surface:            surfaceSink{e},  // wpmu.gfx.sketch frames of canvas items (surfaces.go)
+		GPlus:              e.gplusSummary,
+		Worlds:             jsWorlds{e},   // wpmu.worlds (worlds.go)
+		ArrangementPath:    e.layoutsPath, // wpmu.ui.arrangement (panels.go)
+		ArrangementDefault: e.packageLayout,
+		WorldOpen:          e.worldIsOpen,
+		Widgets:            jsWidgets{e}, // wpmu.widgets (userwidgets.go)
+		State:              e.State(),    // wpmu.state (remotestate.go)
+		Display:            func(string) display.Caps { return e.caps },
 		Fetch: func(p perm.Principal) *fetch.Client {
 			return fetch.New(fetch.Config{CacheDir: filepath.Join(e.data, "cache", "fetch"),
-				AllowHTTP: e.allowHTTP(p), UserAgent: WireName + "/" + e.o.Version})
+				AllowHTTP: e.allowHTTP(p), UserAgent: WireName + "/" + e.o.Version, HTTP: e.webClient(fetch.DefaultTimeout)})
 		},
 		Log:  e.jsLog,
+		Keys: sc.keys, KeyCommand: e.keyCommand, // wpmu.keys
 		Send: luaHost{e: e}.Send, // a package's api.send goes where a Lua package's does
 		TF:   e.runTF,
 		WM:   e.wmFor,
@@ -618,7 +630,8 @@ func (e *Engine) jsRuntimes() (*js.Runtimes, error) {
 		// wpmu.pkg.settings: a package's own settings over the package manager (pkgsettings.go)
 		PkgSettings:        e.jsPkgSettings,
 		OpenPackageManager: e.OpenPackageManager,
-		Form:               e.Forms(), // wpmu.dialog.form (forms.go)
+		Form:               e.Forms(),  // wpmu.dialog.form (forms.go)
+		Theme:              e.Themes(), // wpmu.theme (theme.go)
 	})
 	if rs != nil {
 		rs.SetContexts(e.ctx.cs) // each world's realms in its context (contexts.go)
@@ -988,6 +1001,14 @@ func (e *Engine) resizeWMs() {
 func (e *Engine) activate(session string, a gui.Activation) {
 	if a.Tree == formTree { // a form dialog's answer (forms.go)
 		e.formAnswer(a.Value)
+		return
+	}
+	if a.Tree == layoutTree { // the Layout menu and a package's layout (pkglayout.go)
+		e.layoutMessage(a.Value)
+		return
+	}
+	if a.Tree == themeTree { // the window's answer about a package theme (theme.go)
+		e.themeMessage(a.Value)
 		return
 	}
 	if e.sc == nil {

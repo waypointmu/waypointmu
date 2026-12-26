@@ -5,6 +5,41 @@
 ---@class Surface
 local Surface = {}
 
+base64 = {}
+
+color = {}
+
+dom = {}
+
+hex = {}
+
+html = {}
+
+json = {}
+
+url = {}
+
+xml = {}
+
+--- Reads base64.
+--- Either alphabet, padded or not; white space is skipped. In JavaScript the result must be UTF-8 (atob gives bytes).
+--- Permission: none.
+---@usage base64.decode("aGk=")
+---@param text string The text (in Lua, any bytes).
+---@return string|nil
+---@return string|nil error
+function base64.decode(text) end
+
+--- Writes text as base64.
+--- Lua strings may hold any bytes; a JavaScript string is written as UTF-8. With url = true: the URL alphabet and no padding.
+--- Permission: none.
+---@usage base64.encode("hi")
+---@param text string The text (in Lua, any bytes).
+---@param options? table url: the URL-safe form.
+---@return string|nil
+---@return string|nil error
+function base64.encode(text, options) end
+
 --- Returns the system clipboard's text (player scripts and extensions only). The head's reader is Options.ClipboardRead (JS) or SetClipboardRead (Lua); nil means "not available in this client". Lua: returns nil and a message when refused.
 --- Permission: denied to world/game packages; the head asks the player for perm clipboard:read.
 ---@return string|nil
@@ -17,6 +52,27 @@ function wpmu.clipboard.get() end
 ---@return boolean|nil
 ---@return string|nil error
 function wpmu.clipboard.set(text) end
+
+--- Writes a colour from its parts as #rrggbb (#rrggbbaa when not opaque).
+--- Each part is 0 to 255; others are clamped.
+--- Permission: none.
+---@usage color.hex(255, 128, 0)
+---@param r number Red.
+---@param g number Green.
+---@param b number Blue.
+---@param a? number Alpha.
+---@return string|nil
+---@return string|nil error
+function color.hex(r, g, b, a) end
+
+--- Reads a CSS colour.
+--- #rgb, #rgba, #rrggbb, #rrggbbaa, rgb(), rgba(), hsl(), hsla(), hsv() and colour names. Returns {r, g, b, a, hex} (r g b a are 0 to 255), or nothing when it is not a colour.
+--- Permission: none.
+---@usage color.parse("hsl(0, 100%, 50%)").hex
+---@param color string The colour.
+---@return table|nil
+---@return string|nil error
+function color.parse(color) end
 
 --- Promise of the base64 SHA-1, SHA-256, SHA-384 or SHA-512 digest of base64 input (up to 16 MiB); backs crypto.subtle.digest (api_stdnames.go).
 --- Permission: none.
@@ -76,6 +132,24 @@ function wpmu.dialog.prompt(opts) end
 ---@return table|nil
 ---@return string|nil error
 function wpmu.display() end
+
+--- Builds an element tree with the browser's names and compiles it into the client's components.
+--- The document has getElementById, querySelector(All), createElement, createTextNode, createDocumentFragment, body, addEventListener, compile(), changes(), unsupported() and close(); nodes have the usual properties and methods (textContent, innerHTML, attributes, classList, style, dataset, appendChild, insertBefore, remove, closest, matches ...). compile() gives the tree to mount (wpmu.ui._raw.mount, or a window); changes() gives the patches since the last compile (wpmu.ui._raw.patch). Scripts in the markup are never run and nothing is fetched. A script holds at most 8 documents; a document at most 20000 nodes and 2 MiB of text.
+--- Permission: none.
+--- Lua: Methods are called with a colon (doc:getElementById, el.classList:add); properties are read and set with a dot. Lists (children, querySelectorAll) are arrays counted from 1.
+---@usage local doc = dom.create('<style>.hp{color:red}</style><div class="hp" id="hp">100</div>') local tree = doc:compile() doc:getElementById("hp").textContent = "90" local ops = doc:changes()
+---@param markup string HTML, with its <style> elements.
+---@param options? table {css: one more style sheet, vars: {"--name": value} custom properties for the page}.
+---@return table|nil result The document.
+---@return string|nil error
+function dom.create(markup, options) end
+
+--- What of HTML and CSS a dom document does not do. doc.unsupported() lists what one page used of it.
+--- Permission: none.
+---@usage local limits = dom.unsupported().limitations
+---@return table|nil result {properties: the CSS properties read, limitations: what is never done}.
+---@return string|nil error
+function dom.unsupported() end
 
 --- Shows text in the world's output on this computer only (nothing is sent). A list of styled spans {s, fg, bg, b, i, u, ...} is also accepted; Lua may pass a world name as the second argument.
 --- Permission: none.
@@ -192,7 +266,7 @@ function wpmu.gmcp.claim(prefix, fn) end
 ---@return string|nil error
 function wpmu.gmcp.get(path) end
 
---- Calls fn(data) for every GMCP message of the package pkg ("Char.Vitals") of this world's session; returns a handle for gmcp.off (or events.off).
+--- Calls fn(name, data) for every GMCP message of the package pkg ("Char.Vitals") of this world's session, name being "gmcp.<pkg>"; returns a handle for events.off.
 --- Permission: none.
 ---@param pkg string The GMCP package whose bus event gmcp.<pkg> to hear.
 ---@param fn fun(...) The script function to call.
@@ -251,6 +325,23 @@ function wpmu.gmcp.supports.remove(entry) end
 ---@return string|nil error
 function wpmu.gmcp.tree() end
 
+--- Reads hexadecimal.
+--- In JavaScript the result must be UTF-8.
+--- Permission: none.
+---@usage hex.decode("6869")
+---@param text string The text (in Lua, any bytes).
+---@return string|nil
+---@return string|nil error
+function hex.decode(text) end
+
+--- Writes the bytes of a text as hexadecimal.
+--- Permission: none.
+---@usage hex.encode("hi")
+---@param text string The text (in Lua, any bytes).
+---@return string|nil
+---@return string|nil error
+function hex.encode(text) end
+
 --- Removes a hint by id.
 --- Permission: none.
 ---@param id? string The id of the thing the call is about (an item, a binding, a hint, a window).
@@ -270,6 +361,15 @@ function wpmu.hints.on() end
 ---@return any|nil
 ---@return string|nil error
 function wpmu.hints.show(hint) end
+
+--- Reads an HTML fragment into a tree, as a browser reads it.
+--- Forgiving: unclosed tags and named entities are read. Nothing is run or fetched: script and style are only text. The root is named "fragment". At most 512 KiB, 128 deep, 50000 nodes; line and col are 0.
+--- Permission: none.
+---@usage local root = html.parse('<p>hi<br>there')
+---@param text string The markup to read.
+---@return table|nil result The root element: {name, attrs, attrOrder, children, text, line, col}; a text node is {text}.
+---@return string|nil error
+function html.parse(text) end
 
 --- Downloads a 2xx answer (http or https, 64 MiB at most) into a file of the package's own folder; answers {status, url, size}. A non-2xx answer or a failed request writes nothing.
 --- Permission: net:<host>.
@@ -428,7 +528,27 @@ function wpmu.items.get(kind, id) end
 ---@return string|nil error
 function wpmu.items.remove(kind, id) end
 
---- Binds a key chord (e.g. "Ctrl+Shift+F5"; modifiers Ctrl, Alt, Shift, Meta) to a function, run on the engine loop, or to a command string, sent as the player's typed command. Returns the binding id. The most recent enabled binding of a chord wins a press; the head sends the key on only when no binding took it. Bindings go when the package's realm closes.
+--- Reads JSON text.
+--- A mistake throws with its byte position. In Lua objects keep their key order, arrays are marked (so an empty one is written back as []), null in an array is json.null and a null member is left out. At most 4 MiB, 128 deep, 200000 values.
+--- Permission: none.
+---@usage local v = json.decode('{"a":[]}')
+---@param text string The JSON text.
+---@param options? table Lua only. keepNull: every null is json.null, also in objects and at the top.
+---@return any|nil result The value.
+---@return string|nil error
+function json.decode(text, options) end
+
+--- Writes a value as JSON text.
+--- Object keys keep the order they were first set in, integer-like keys first and ascending, as JSON.stringify does. NaN and infinities are null. In Lua an empty table is {} unless it came from json.decode or json.array, and json.null writes null. At most 4 MiB, 128 deep, 200000 values.
+--- Permission: none.
+---@usage json.encode({ b = 1, a = json.array({}) })
+---@param value any What to write.
+---@param options? table indent: spaces per level (0 to 8). sortKeys: write object keys sorted, not in the order they were first set.
+---@return string|nil result The JSON text.
+---@return string|nil error
+function json.encode(value, options) end
+
+--- Binds a key chord (e.g. "Ctrl+Shift+F5"; modifiers Ctrl, Alt, Shift, Meta) to a function, run on the engine loop, or to a command string, sent to the game through script aliases as if typed (a command string also needs the send permission). The number pad is Num0..Num9, NumAdd, NumSubtract, NumMultiply, NumDivide, NumDecimal, NumEnter, NumEqual. A binding works while its own world is in front (one made with no world, in every world). Returns the binding id. The most recent enabled binding of a chord wins a press; the head sends the key on only when no binding took it. Bindings go when the package's realm closes.
 --- Permission: input.
 ---@param chord string The key chord, for example Ctrl+Shift+K or F5.
 ---@param handler fun(...) The script function the key runs.
@@ -463,6 +583,15 @@ function wpmu.line.gag() end
 ---@return boolean|nil
 ---@return string|nil error
 function wpmu.line.replace(text) end
+
+--- Recolours the current line, or part of it (only inside a line trigger handler). Positions count characters, the same in Lua and JavaScript.
+--- Permission: none (only valid inside a trigger handler).
+---@param attrs table What to change: fg and bg (0-255, "#rrggbb", or false for the default colour), and b, dim, i, u, st, blink, rev (true or false). What is left out stays as it is.
+---@param start? number The first character to change, counted from 0; default 0.
+---@param length? number How many characters; default the rest of the line.
+---@return boolean|nil
+---@return string|nil error
+function wpmu.line.style(attrs, start, length) end
 
 --- Returns the current line's text (only inside a trigger handler).
 --- Permission: none (only valid inside a trigger handler).
@@ -556,6 +685,29 @@ function wpmu.perm.has(cap) end
 ---@return string|nil error
 function wpmu.perm.request(cap, why) end
 
+--- Stops a handler made with pkg.on.
+--- Permission: none (a package's own).
+---@param handle number The handle pkg.on returned.
+---@return boolean|nil
+---@return string|nil error
+function wpmu.pkg.off(handle) end
+
+--- Calls fn(...args) when a script of this same package raises the name with pkg.raise; returns a handle for pkg.off. No other package can listen or raise there.
+--- Permission: none (a package's own).
+---@param name string The event name, the package's own.
+---@param fn fun(...) Called as fn(...args) with a copy of what was raised.
+---@return number|nil
+---@return string|nil error
+function wpmu.pkg.on(name, fn) end
+
+--- Raises an event for this package's own scripts, its entry and its also scripts, in either language: every pkg.on handler of that name runs with the arguments before this returns. While a package with also scripts is starting, a raise nobody listens for yet (and later ones of that name) is held, up to 64 events and 1 MiB, and delivered in order when all its scripts have started; after that nothing is kept.
+--- Permission: none (a package's own).
+---@param name string The event name.
+---@param ... any More arguments, passed on as they are.
+---@return boolean|nil
+---@return string|nil error
+function wpmu.pkg.raise(name, ...) end
+
 --- Returns the package's settings as {key: value}, defaults filled in. The members get, set, reset, schema, on and off work on one setting or the whole.
 --- wpmu.pkg.settings(): every value in force (defaults filled in), secrets included.
 --- Permission: none (a package's own).
@@ -645,6 +797,12 @@ function wpmu.session.charset() end
 ---@return table|nil
 ---@return string|nil error
 function wpmu.session.charsets() end
+
+--- Returns where the world's session goes: {host, port, connected, tls}; host and port are the world's settings, also while it is not connected. Nothing for a world with no session.
+--- Permission: none.
+---@return table|nil
+---@return string|nil error
+function wpmu.session.connection() end
 
 --- Closes the connection.
 --- Close the world's connection (nothing when it is not connected).
@@ -1128,6 +1286,31 @@ function Surface:translate(x, y) end
 ---@return boolean|nil
 ---@return string|nil error
 function wpmu.tf.eval(code) end
+
+--- Returns the theme in effect for the caller's world (the regular theme for a client-level extension).
+--- Permission: ui:theme.
+---@return table|nil result {id, name, kind, colors, ansi, themeAnsi, outputColours}, or null where the client publishes none.
+---@return string|nil error
+function wpmu.theme.current() end
+
+--- Asks the player to use a theme: a world package's for its world only, a client-level extension's as the regular theme.
+--- The player is asked once per theme and place; a refusal is remembered. A world with a theme of its own keeps it when the regular theme changes. The player can switch back in Settings.
+--- Permission: ui:theme (the player is asked).
+--- Lua: wpmu.theme.offer(id, fn): fn(used) is called with the answer; without fn, a coroutine that can wait gets it as the result.
+---@usage wpmu.theme.offer("night", function(used) end)
+---@param id string A theme the caller registered (the id as given or as returned), or a standard theme's.
+---@return boolean|nil result true when the theme is in use now for the world (or as the regular theme).
+---@return string|nil error
+function wpmu.theme.offer(id) end
+
+--- Adds a colour theme to the player's list without applying it; registering the same id again replaces it.
+--- Data only: colours are #rgb or #rrggbb, unknown fields are dropped. At most 16 themes per caller and 32 KB each.
+--- Permission: ui:theme.
+---@usage local id = wpmu.theme.register({id = "night", name = "Night", kind = "dark", base = "dark", bg = "#101418"})
+---@param theme table The theme: the theme file format {id, name, kind, fg, bg, cursor, selection, link, ansi[16], chrome{...}, shape?, widgets?, layout?, effects?}, and optionally base (a standard theme's id) to take what is left out from.
+---@return string|nil result The id the theme is kept under, unique to the caller.
+---@return string|nil error
+function wpmu.theme.register(theme) end
 
 --- Calls fn once after ms milliseconds; returns a handle for timer.cancel. (Lua also has wpmu.after(seconds, fn).)
 --- Permission: none.
@@ -1626,11 +1809,11 @@ function wpmu.ui.arrangement.capabilities() end
 ---@return string|nil error
 function wpmu.ui.arrangement.get(opts) end
 
---- Replaces the world's arrangement with an object as get returns it (up to 1 MiB): open windows and widgets move at once, and windows opened later and the next session find it. {} is the empty arrangement. Options {world}. Raises arrangement.changed {world}.
+--- Replaces the world's arrangement with an object as get returns it (up to 1 MiB): open windows and widgets move at once, and windows opened later and the next session find it. {} is the empty arrangement. Options {world, default}. Raises arrangement.changed {world}. With {default: true} it is a package's starting layout for its own world, not a replacement: only a.widgets (the widget container: root tree of splits, regions with tabs, and input) is used; it applies only where the player has not arranged the widgets themselves, the previous one comes back when the package is removed or disabled, and the player can take it later from the Layout menu. Returns true (with {default: true}, false when the player's own arrangement was kept). A region whose id starts with "below" is a strip under the input line, under the game text's column only.
 --- Permission: ui:arrangement (client-level: also ui:worlds).
 ---@param a table The value (an alpha between 0 and 1 for surface.alpha, the arrangement for ui.arrangement.set).
 ---@param opts? table Options; every field is optional.
----@return boolean|nil
+---@return any|nil
 ---@return string|nil error
 function wpmu.ui.arrangement.set(a, opts) end
 
@@ -1657,6 +1840,14 @@ function wpmu.ui.bar.remove(id, opts) end
 ---@return boolean|nil
 ---@return string|nil error
 function wpmu.ui.bar.set(id, spec, opts) end
+
+--- Compiles a template into a widget tree whose live parts are bindings; mount the result as any tree.
+--- Strings hold {holes} (gmcp.Char.Vitals.hp, var, data, a component's props, an each entry). Elements if, else, each and slot; components with props and slots. The result is data only.
+--- Permission: none.
+---@param source any The template: {components, view} or a bare node ({widget, props, layout, on, children}), or XML text.
+---@return table|nil
+---@return string|nil error
+function wpmu.ui.compile(source) end
 
 --- Returns an element's ancestors.
 --- Permission: none (needs window manager).
@@ -1831,6 +2022,13 @@ function wpmu.ui.el.props(name) end
 ---@return boolean|nil
 ---@return string|nil error
 function wpmu.ui.el.raise(name) end
+
+--- Keeps room round the game text free for main-area elements.
+--- Permission: none (needs window manager).
+---@param sides any {top, right, bottom, left} in px, each 0 to 10000; a missing side is 0. No argument gives all the room back. Heads never give up more than 30% of a side.
+---@return boolean|nil
+---@return string|nil error
+function wpmu.ui.el.reserve(sides) end
 
 --- Saves a layout.
 --- Permission: none (needs window manager).
@@ -2013,6 +2211,33 @@ function wpmu.ui.windowSize(name) end
 ---@return string|nil error
 function wpmu.ui.windows(opts) end
 
+--- Reads percent-encoding.
+--- A + stays a +. A % that is not followed by two hex digits is an error.
+--- Permission: none.
+---@usage url.decode("a%20b")
+---@param text string The text (in Lua, any bytes).
+---@return string|nil
+---@return string|nil error
+function url.decode(text) end
+
+--- Percent-encodes a text for use in a URL.
+--- Everything but letters, digits and - . _ ~ is encoded.
+--- Permission: none.
+---@usage url.encode("a b&c")
+---@param text string The text (in Lua, any bytes).
+---@return string|nil
+---@return string|nil error
+function url.encode(text) end
+
+--- Splits a URL into its parts.
+--- Returns {scheme, user, host, port, path, query, fragment, params}; a part that is absent is an empty string. params has the first value of each name. Nothing is fetched. JavaScript also has URL.
+--- Permission: none.
+---@usage url.parse("https://h.test/p?q=1").params.q
+---@param text string The text (in Lua, any bytes).
+---@return table|nil
+---@return string|nil error
+function url.parse(text) end
+
 --- Switches on a widget or an available package for the world.
 --- Permission: none (the player is asked for a package that is not installed).
 ---@param id string The id of the thing the call is about (an item, a binding, a hint, a window).
@@ -2064,4 +2289,13 @@ function wpmu.world.control(world) end
 ---@return table|nil
 ---@return string|nil error
 function wpmu.world.gplus(world) end
+
+--- Reads an XML document into a tree.
+--- Strict: one root, no DTD, only the predefined and numeric entities. At most 2 MiB, 64 deep, 50000 nodes; a mistake throws with its line and column.
+--- Permission: none.
+---@usage local root = xml.parse('<a x="1">hi</a>')
+---@param text string The markup to read.
+---@return table|nil result The root element: {name, attrs, attrOrder, children, text, line, col}; a text node is {text}.
+---@return string|nil error
+function xml.parse(text) end
 

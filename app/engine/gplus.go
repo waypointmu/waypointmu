@@ -49,7 +49,7 @@ type gplusSession struct {
 
 func (e *Engine) gplusCaps() gplus.Caps {
 	return gplus.Caps{Client: WireName, Surface: gplus.Desktop, Classes: []string{"graphical"}, Colour: "truecolor",
-		Cols: e.caps.Cols, Features: append([]string{"animation"}, gplus.BaseFeatures...),
+		Cols: e.caps.Cols, Features: append([]string{"animation", gplus.FlexFeature}, gplus.BaseFeatures...),
 		Widgets: slices.Clone(gplusWidgets), ReducedMotion: e.plus.reducedMotion}
 }
 

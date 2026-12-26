@@ -30,6 +30,20 @@ type GameTypeHost interface {
 	SetGameType(world, gameType string) error
 }
 
+// ConnectionInfo is where a world's game session goes (session.connection).
+type ConnectionInfo struct {
+	Host      string
+	Port      int
+	Connected bool
+	TLS       bool
+}
+
+// ConnectionHost is the optional part of a SessionHost behind session.connection. ok is false
+// for a world with no session.
+type ConnectionHost interface {
+	Connection(world string) (info ConnectionInfo, ok bool)
+}
+
 var errNoSession = errors.New("no session")
 
 func sessionHost(c Ctx) (SessionHost, error) {
@@ -146,6 +160,24 @@ func init() {
 					return nil, err
 				}
 				return h.Latency(c.World()).Seconds(), nil
+			}},
+		&Entry{Path: "session.connection", Kind: Sync, Params: []Param{}, Result: "object", Needs: nil, Effects: false,
+			PermDoc: "none",
+			Doc:     "Returns where the world's session goes: {host, port, connected, tls}; host and port are the world's settings, also while it is not connected. Nothing for a world with no session.",
+			Handler: func(c Ctx, _ Args) (any, error) {
+				h, err := sessionHost(c)
+				if err != nil {
+					return nil, err
+				}
+				ch, ok := h.(ConnectionHost)
+				if !ok {
+					return nil, errNoSession
+				}
+				i, ok := ch.Connection(c.World())
+				if !ok {
+					return nil, nil
+				}
+				return map[string]any{"host": i.Host, "port": i.Port, "connected": i.Connected, "tls": i.TLS}, nil
 			}},
 		&Entry{Path: "session.gameType", Kind: Sync, Params: []Param{}, Result: "object", Needs: nil, Effects: false, LuaPath: "session.game_type",
 			PermDoc: "none",

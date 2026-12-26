@@ -89,6 +89,10 @@ type Record struct {
 	// it with sync on load it again (25 1.4).
 	ModuleSync bool `json:"module_sync,omitempty"`
 
+	// AlsoLangs are the languages of the entry's also scripts, which run with it (std_also.go).
+	AlsoLangs []string `json:"-"`
+	// Failed, when set, is called by a target that loads a package after LoadWPK returned, when that load fails.
+	Failed func(error) `json:"-"`
 	// Started, when set, is called by a target that loads a package after LoadWPK returned
 	// (JavaScript), once it has started.
 	Started func() `json:"-"`
@@ -140,6 +144,8 @@ type worldIndex struct {
 	Declined []string
 	// PushNoticed: the "this game offers a Mudlet interface" notice was shown.
 	PushNoticed bool
+	// Offered are the game offers of WaypointMU packages (url + version) already answered.
+	Offered []string `json:",omitempty"`
 	// migErr is set when the world's schema 1 index could not be migrated: the world runs from
 	// its old index, read-only (25 1.5).
 	migErr error

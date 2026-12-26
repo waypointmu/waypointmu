@@ -9,6 +9,7 @@ package keys
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 )
@@ -27,7 +28,9 @@ var (
 // then the key, joined by "+". Modifier names are case-insensitive and accept Control, Option,
 // Cmd, Command and Super as aliases. The key is a single character (a letter is lowercased), a
 // function key F1..F24, or one of the names Enter, Esc, Tab, Backspace, Delete, Insert, Space,
-// Up, Down, Left, Right, Home, End, PageUp, PageDown. "Ctrl+Shift+F5" and "control+shift+f5"
+// Up, Down, Left, Right, Home, End, PageUp, PageDown, or a key of the number pad: Num0..Num9,
+// NumAdd, NumSubtract, NumMultiply, NumDivide, NumDecimal, NumEnter, NumEqual (Numpad... and
+// KP... are accepted too). A number pad key is its own key, whatever Num Lock says. "Ctrl+Shift+F5" and "control+shift+f5"
 // name the same chord. An error says why a chord is not one.
 func Canonical(chord string) (string, error) {
 	parts := strings.Split(chord, "+")
@@ -83,7 +86,21 @@ var named = map[string]string{
 	"home": "Home", "end": "End", "pageup": "PageUp", "pagedown": "PageDown",
 }
 
+var numpad = map[string]string{
+	"0": "0", "1": "1", "2": "2", "3": "3", "4": "4", "5": "5", "6": "6", "7": "7", "8": "8", "9": "9",
+	"add": "Add", "plus": "Add", "subtract": "Subtract", "minus": "Subtract", "multiply": "Multiply",
+	"divide": "Divide", "decimal": "Decimal", "enter": "Enter", "equal": "Equal",
+}
+
 func keyName(t string) (string, error) {
+	low := strings.ToLower(t)
+	for _, prefix := range []string{"numpad", "num", "kp"} {
+		if rest, ok := strings.CutPrefix(low, prefix); ok {
+			if n, ok := numpad[rest]; ok {
+				return "Num" + n, nil
+			}
+		}
+	}
 	if n, ok := named[strings.ToLower(t)]; ok {
 		return n, nil
 	}
@@ -115,9 +132,54 @@ type binding struct {
 type Registry struct {
 	post func(func())
 
-	mu   sync.Mutex
-	next int
-	all  []*binding // in bind order
+	mu       sync.Mutex
+	next     int
+	all      []*binding // in bind order
+	onChange func()
+}
+
+// OnChange sets fn to be run through post after the set of bindings changes, for a head that keeps
+// its own copy of the bound chords.
+func (r *Registry) OnChange(fn func()) {
+	r.mu.Lock()
+	r.onChange = fn
+	r.mu.Unlock()
+}
+
+// changed tells the head; r.mu is not held.
+func (r *Registry) changed() {
+	r.mu.Lock()
+	fn := r.onChange
+	r.mu.Unlock()
+	if fn == nil {
+		return
+	}
+	if r.post != nil {
+		r.post(fn)
+	} else {
+		fn()
+	}
+}
+
+// inWorld says whether an owner's bindings work in world. An owner of a script or package is
+// "<language>\x00<world>\x00<name>"; one with no world ("") works in every world.
+func inWorld(owner, world string) bool {
+	p := strings.Split(owner, "\x00")
+	return len(p) != 3 || p[1] == "" || p[1] == world
+}
+
+// Chords lists the enabled chords a press in world can reach, sorted and without repeats.
+func (r *Registry) Chords(world string) []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := []string{}
+	for _, b := range r.all {
+		if b.on && inWorld(b.owner, world) {
+			out = append(out, b.chord)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
 }
 
 // NewRegistry returns an empty registry whose actions run through post (the engine loop).
@@ -132,6 +194,7 @@ func (r *Registry) Bind(owner, chord string, action func()) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	defer r.changed() // runs after the unlock below
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.count(owner) >= MaxBindings {
@@ -144,6 +207,7 @@ func (r *Registry) Bind(owner, chord string, action func()) (int, error) {
 
 // Unbind removes binding id, which owner must hold.
 func (r *Registry) Unbind(owner string, id int) error {
+	defer r.changed()
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	b, i := r.find(id)
@@ -159,6 +223,7 @@ func (r *Registry) Unbind(owner string, id int) error {
 
 // Enable turns binding id on or off (off keeps it bound, so a later enable works).
 func (r *Registry) Enable(owner string, id int, on bool) error {
+	defer r.changed()
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	b, _ := r.find(id)
@@ -179,6 +244,7 @@ func (r *Registry) RemoveOwner(owner string) {
 
 // RemoveIf drops every binding whose owner matches pred.
 func (r *Registry) RemoveIf(pred func(owner string) bool) {
+	defer r.changed()
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	kept := r.all[:0]
@@ -196,6 +262,16 @@ func (r *Registry) RemoveIf(pred func(owner string) bool) {
 // The chosen binding's action is posted to the engine loop, so the head may call Dispatch from its
 // own event goroutine and answer at once.
 func (r *Registry) Dispatch(chord string) bool {
+	return r.dispatch(chord, func(string) bool { return true })
+}
+
+// DispatchIn is Dispatch for a press in one world: only that world's bindings, and those with no
+// world, can take it.
+func (r *Registry) DispatchIn(world, chord string) bool {
+	return r.dispatch(chord, func(owner string) bool { return inWorld(owner, world) })
+}
+
+func (r *Registry) dispatch(chord string, may func(owner string) bool) bool {
 	c, err := Canonical(chord)
 	if err != nil {
 		return false
@@ -203,7 +279,7 @@ func (r *Registry) Dispatch(chord string) bool {
 	r.mu.Lock()
 	var act func()
 	for i := len(r.all) - 1; i >= 0; i-- {
-		if b := r.all[i]; b.chord == c && b.on {
+		if b := r.all[i]; b.chord == c && b.on && may(b.owner) {
 			act = b.action
 			break
 		}

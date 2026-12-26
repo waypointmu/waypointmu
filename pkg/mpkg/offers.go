@@ -230,7 +230,15 @@ func (m *Manager) InstallOffers(world, origin string, connRelayed bool, offers [
 				m.commitOffers(world, origin, p, plan.want, policy, asker, plain, finish)
 			})
 	}
-	prepare(false)
+	m.askCertificates(world, origin, relayed, plan.want, asker, func(keep []gmcpkg.Offer, refused []OfferResult) {
+		plan.want = keep
+		results = append(results, refused...)
+		if len(plan.want) == 0 {
+			finish(nil)
+			return
+		}
+		prepare(false)
+	})
 }
 
 func (m *Manager) commitOffers(world, origin string, p *gmcpkg.Pending, offers []gmcpkg.Offer, policy perm.PushPolicy, asker Asker, plain bool, done func([]OfferResult)) {

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/waypointmu/waypointmu/abi"
+	"github.com/waypointmu/waypointmu/swp/proto"
 	"github.com/waypointmu/waypointmu/trigger"
 )
 
@@ -64,6 +65,30 @@ func (l jsLine) Replace(text string) bool {
 	}
 	l.c.Cursor.Replace(text)
 	return true
+}
+
+// Spans implements abi.LineStyler: a typed line (an alias) and a text-only cursor have none.
+func (l jsLine) Spans() ([]proto.Span, bool) {
+	if s, ok := l.c.Cursor.(styledCursor); ok && l.c.Input == nil {
+		return s.Spans(), true
+	}
+	return nil, false
+}
+
+// SetSpans implements abi.LineStyler.
+func (l jsLine) SetSpans(sp []proto.Span) bool {
+	s, ok := l.c.Cursor.(styledCursor)
+	if ok && l.c.Input == nil {
+		s.SetSpans(sp)
+		return true
+	}
+	return false
+}
+
+// styledCursor is a line cursor with styled spans (the clients' and the headless host's).
+type styledCursor interface {
+	Spans() []proto.Span
+	SetSpans([]proto.Span)
 }
 
 // jsTriggers is the realm's own triggers in the engine's registry.

@@ -59,6 +59,45 @@ type Theme struct {
 	Shape   json.RawMessage `json:"shape,omitempty"`
 	Widgets json.RawMessage `json:"widgets,omitempty"`
 	Layout  json.RawMessage `json:"layout,omitempty"`
+	// Effects are the see-through and glow effects, all optional; the player can turn them off.
+	Effects *Effects `json:"effects,omitempty"`
+}
+
+// Effects is the glass look of a theme. It is data only: bounded numbers, a parsed colour and a switch.
+type Effects struct {
+	// Blur is the blur behind see-through surfaces in pixels, 0 to 40.
+	Blur *float64 `json:"blur,omitempty"`
+	// CardOpacity is how solid panels, cards and floating windows are, 0 to 1 (clients keep enough to read the text).
+	CardOpacity *float64 `json:"cardOpacity,omitempty"`
+	// BorderOpacity is how solid their borders are, 0 to 1.
+	BorderOpacity *float64 `json:"borderOpacity,omitempty"`
+	// ShadowIntensity is the strength of the shadow under them, 0 to 1.
+	ShadowIntensity *float64 `json:"shadowIntensity,omitempty"`
+	// Radius is the corner radius in pixels, 0 to 32 (shape.radius wins).
+	Radius *float64 `json:"radius,omitempty"`
+	// GlowColor is the colour of a soft glow around them.
+	GlowColor string `json:"glowColor,omitempty"`
+	// FrostedHeader makes title bars and the header see-through and blurred too.
+	FrostedHeader bool `json:"frostedHeader,omitempty"`
+}
+
+// check clamps the numbers to their bounds and checks the colour.
+func (e *Effects) check() error {
+	for _, f := range []struct {
+		v   *float64
+		max float64
+	}{{e.Blur, 40}, {e.CardOpacity, 1}, {e.BorderOpacity, 1}, {e.ShadowIntensity, 1}, {e.Radius, 32}} {
+		if f.v != nil {
+			*f.v = min(f.max, max(0, *f.v))
+		}
+	}
+	if e.GlowColor != "" {
+		if !hexRe.MatchString(e.GlowColor) {
+			return errors.New("theme: effects.glowColor must be a #rgb or #rrggbb colour")
+		}
+		e.GlowColor = strings.ToLower(e.GlowColor)
+	}
+	return nil
 }
 
 // MaxFileSize is the largest theme file that is read.
@@ -135,6 +174,11 @@ func Parse(data []byte) (Theme, error) {
 		var o map[string]any
 		if len(f.v) > 0 && json.Unmarshal(f.v, &o) != nil {
 			return t, fmt.Errorf("theme: %s must be an object", f.path)
+		}
+	}
+	if t.Effects != nil {
+		if err := t.Effects.check(); err != nil {
+			return t, err
 		}
 	}
 	for _, f := range []field{

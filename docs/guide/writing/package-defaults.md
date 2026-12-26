@@ -52,3 +52,66 @@ The engine records the result and its reason; nothing is guessed from what happe
   default", `reason`, and the same record per known world), with `widgetOn` listing the worlds where
   a widget of the package is on; a row that is on by default or by a rule no longer reads "not active";
 * the remote-control package report carries `default` and `defaultWhy`.
+
+## The widgets a package provides
+
+A package is a set of widgets with preferences over other widgets. List them in the manifest under
+`attributes.provides` (the top-level `provides` member is for libraries, and `gmcpkg check` refuses
+widgets there):
+
+```json
+"attributes": {
+  "provides": [
+    { "role": "chat", "window": "mf-comms", "title": "Comms",
+      "handles": ["Comm.Channel", "comm.channel"],
+      "insteadOf": ["waypointmu/waypoint-chat"] }
+  ]
+}
+```
+
+| Member | Meaning |
+| --- | --- |
+| `role` | the part the widget plays: `chat`, `map`, `vitals`, `room`, `who`, `group`, or `other` |
+| `window` | the window's id, as the package opens it. Windows named `<window>-<tab>` belong to it |
+| `title` | the name the player sees |
+| `handles` | the game messages it shows, spelled as the game sends them |
+| `insteadOf` | optional: package ids this one is preferred over |
+
+One package owns each role in a world, in this order: the player's choice, then the world package
+(`"kind": "world"`), then the client's own widget, then a package that alone offers the role. Another
+kind of package that names a client widget in `insteadOf` ranks above it. When two packages of the
+same rank offer a role, the player is told and picks. `other` claims nothing.
+
+Naming the client's own window (`map` for the map) means the package uses the client's widget there.
+
+The widget that loses a role has its window closed. Its package is never switched off, and the
+player can bring it back from the Widget Manager, Add a widget, or `/widget use ROLE ours`. When the
+client's widget lost a role and the game sends a message it shows that the preferred widget's
+`handles` does not list, the client's window opens once. A widget with an empty `handles` is taken
+to show everything of its role. Message names are compared without regard to letter case, but
+`Comm.Channel.Text` and `comm.channel` are different messages.
+
+### What the player is shown of them
+
+Each widget can also be described, so the Widget Manager shows it as one of the client's own: under
+`attributes["waypointmu-client"].widgets` (plural: a package has many), the members of the single
+`attributes.widget` descriptor plus the window it is. Converted, native and Mudlet-converted packages all
+use the same list.
+
+```json
+"waypointmu-client": {
+  "widgets": [
+    { "id": "comms", "name": "Comms", "icon": "✉", "description": "Channel messages by tab.",
+      "region": "right", "window": "mf-comms", "role": "chat", "handles": ["comm.channel"],
+      "when": { "op": "any", "items": [{ "kind": "oob", "values": ["comm.channel"] }] },
+      "source": { "plugin": "chat" } }
+  ]
+}
+```
+
+`name` is at most 100 bytes, `icon` 16, `description` 500; `region` is `left`, `right`, `top` or
+`bottom`; an entry whose name, icon, region or `when` is not valid is left out. The two lists are
+joined by `window`: what `widgets` says wins, and `provides` adds what only it names. `settings` is
+reserved and not read.
+
+`attributes` as a whole may be at most 16384 bytes.

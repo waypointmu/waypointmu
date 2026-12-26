@@ -2,7 +2,7 @@
 
 # wpmu API reference (generated)
 
-API version: 54. 308 entries.
+API version: 61. 334 entries.
 
 Kinds: `sync` returns its result directly, `async` returns a Promise (JavaScript) or yields (other languages), `stub` exists but throws `wpmu.<name> is not implemented yet`.
 
@@ -14,8 +14,12 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 
 | Kind | Name | Parameters | Permission | Lua | Description |
 |---|---|---|---|---|---|
+| sync | `base64.decode` | `text` | none | same name | Reads base64. |
+| sync | `base64.encode` | `text, options` | none | same name | Writes text as base64. |
 | sync | `wpmu.clipboard.get` |  | denied to world/game packages; the head asks the player for perm clipboard:read | same name | Returns the system clipboard's text (player scripts and extensions only). The head's reader is Options.ClipboardRead (JS) or SetClipboardRead (Lua); nil means "not available in this client". Lua: returns nil and a message when refused. |
 | sync | `wpmu.clipboard.set` | `text` | denied to world/game packages | same name | Writes text to the system clipboard (player scripts and extensions only; api_ui.go). |
+| sync | `color.hex` | `r, g, b, a` | none | same name | Writes a colour from its parts as #rrggbb (#rrggbbaa when not opaque). |
+| sync | `color.parse` | `color` | none | same name | Reads a CSS colour. |
 | stub | `wpmu.commands.add` |  | n/a | none: not implemented in either engine | Stub: not implemented (a package declares its slash commands in its manifest). |
 | async | `wpmu.crypto.digest` | `algo, data` | none | same name | Promise of the base64 SHA-1, SHA-256, SHA-384 or SHA-512 digest of base64 input (up to 16 MiB); backs crypto.subtle.digest (api_stdnames.go). |
 | sync | `wpmu.crypto.random` | `n` | none | same name | Returns n secure random bytes (1 to 65536) as base64; backs crypto.getRandomValues and crypto.randomUUID (api_stdnames.go). |
@@ -34,6 +38,9 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | async | `wpmu.dialog.saveFile` | `opts` | dialog:files | none: client-level extensions only | Shows the native save panel and returns the chosen path. |
 | async | `wpmu.dialog.writeFile` | `path, text, opts` | dialog:files | none: client-level extensions only | Writes a file at a path the player chose in a save panel. |
 | sync | `wpmu.display` |  | none | same name | Returns the display capabilities of the world's front end. |
+| sync | `dom._call` | `doc, node, op, args` | none | none: internal: Lua's document objects call the same Go themselves | Internal: one operation on a document of dom.create. |
+| sync | `dom.create` | `markup, options` | none | same name | Builds an element tree with the browser's names and compiles it into the client's components. |
+| sync | `dom.unsupported` |  | none | same name | What of HTML and CSS a dom document does not do. doc.unsupported() lists what one page used of it. |
 | sync | `wpmu.echo` | `text` | none | same name | Shows text in the world's output on this computer only (nothing is sent). A list of styled spans {s, fg, bg, b, i, u, ...} is also accepted; Lua may pass a world name as the second argument. |
 | sync | `wpmu.encoding.base64ToText` | `b64` | none | same name | Decodes a base64 string to UTF-8 text. |
 | sync | `wpmu.events.off` | `handle` | none | same name | Stops a handler made with events.on. |
@@ -53,7 +60,7 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.gfx.sketch.surface` | `width, height, opts` | none | same name | Makes a sketch surface of width by height whole units (1 to 4096 each; at most 8 per package per world). opts: { alt }, the text a headless or screen-reader head shows. Returns the surface; its methods are the surface:<name> rows. Calls are recorded into the frame; surface:present sends it (docs/design/32). The returned surface has an id: pass it as canvas.surface to wpmu.ui.target(...).put to show it on screen. |
 | sync | `wpmu.gmcp.claim` | `prefix, fn` | gmcp:<prefix> | same name | Claims a GMCP package prefix of this world's session: fn(pkg, data) runs for each message the prefix covers, as it arrives. Returns a handle for gmcp.release. |
 | sync | `wpmu.gmcp.get` | `path` | none | same name | Returns the current value at a GMCP path, or undefined. |
-| sync | `wpmu.gmcp.on` | `pkg, fn` | none | same name | Calls fn(data) for every GMCP message of the package pkg ("Char.Vitals") of this world's session; returns a handle for gmcp.off (or events.off). |
+| sync | `wpmu.gmcp.on` | `pkg, fn` | none | same name | Calls fn(name, data) for every GMCP message of the package pkg ("Char.Vitals") of this world's session, name being "gmcp.<pkg>"; returns a handle for events.off. |
 | sync | `wpmu.gmcp.release` | `handle` | none | same name | Releases a claim made with gmcp.claim. |
 | sync | `wpmu.gmcp.replayed` | `name` | none | same name | Reports whether the value held under name arrived before this package started (after a reload, say) with nothing of that name since. |
 | sync | `wpmu.gmcp.send` | `pkg, data` | gmcp:<pkg> | same name | Sends a GMCP message (package name and optional JSON data). A package of the standard must declare gmcp:<name> (or the prefix that covers it). |
@@ -62,9 +69,12 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.gmcp.supports.remove` | `entry` | none | same name | Removes this package's Core.Supports entry. |
 | sync | `wpmu.gmcp.tree` |  | none | same name | Returns the whole GMCP state tree of the session. |
 | stub | `wpmu.head.on` |  | n/a | none: not implemented in either engine | Stub: not implemented. |
+| sync | `hex.decode` | `text` | none | same name | Reads hexadecimal. |
+| sync | `hex.encode` | `text` | none | same name | Writes the bytes of a text as hexadecimal. |
 | sync | `wpmu.hints.clear` | `id` | none | same name | Removes a hint by id. |
 | sync | `wpmu.hints.on` |  | none | same name | Listens to hint events (activation, dismissal). |
 | sync | `wpmu.hints.show` | `hint` | none | same name | Shows a hint to the player (needs a window manager). |
+| sync | `html.parse` | `text` | none | same name | Reads an HTML fragment into a tree, as a browser reads it. |
 | async | `wpmu.http.download` | `url, path` | net:<host> | same name | Downloads a 2xx answer (http or https, 64 MiB at most) into a file of the package's own folder; answers {status, url, size}. A non-2xx answer or a failed request writes nothing. |
 | async | `wpmu.http.request` | `url, opts` | net:<host> (asked once per host) | same name | Sends an HTTP request through the client's gate and answers {status, reason, url, ok, headers, cookies, text}; any status is an answer (a 404 is not an error). opts: {method, headers, body, bodyBase64, maxSize}. Lua may pass a callback as the last argument or wait for the answer (it also holds `body`, the old name of `text`). |
 | sync | `wpmu.input.append` | `text` | input (standard packages) | same name | Appends text to the player's input line. |
@@ -85,11 +95,14 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.items.find` | `kind, name, opts` | send + lines + input (standard packages) | same name | Finds items by kind and name. |
 | sync | `wpmu.items.get` | `kind, id` | send + lines + input (standard packages) | same name | Returns one item by kind and id. |
 | sync | `wpmu.items.remove` | `kind, id` | send + lines + input (standard packages) | same name | Deletes an item. |
-| sync | `wpmu.keys.bind` | `chord, handler` | input | same name | Binds a key chord (e.g. "Ctrl+Shift+F5"; modifiers Ctrl, Alt, Shift, Meta) to a function, run on the engine loop, or to a command string, sent as the player's typed command. Returns the binding id. The most recent enabled binding of a chord wins a press; the head sends the key on only when no binding took it. Bindings go when the package's realm closes. |
+| sync | `json.decode` | `text, options` | none | same name | Reads JSON text. |
+| sync | `json.encode` | `value, options` | none | same name | Writes a value as JSON text. |
+| sync | `wpmu.keys.bind` | `chord, handler` | input | same name | Binds a key chord (e.g. "Ctrl+Shift+F5"; modifiers Ctrl, Alt, Shift, Meta) to a function, run on the engine loop, or to a command string, sent to the game through script aliases as if typed (a command string also needs the send permission). The number pad is Num0..Num9, NumAdd, NumSubtract, NumMultiply, NumDivide, NumDecimal, NumEnter, NumEqual. A binding works while its own world is in front (one made with no world, in every world). Returns the binding id. The most recent enabled binding of a chord wins a press; the head sends the key on only when no binding took it. Bindings go when the package's realm closes. |
 | sync | `wpmu.keys.enable` | `id, on` | input | same name | Turns a binding of the package on or off. |
 | sync | `wpmu.keys.unbind` | `id` | input | same name | Removes a binding of the package. |
 | sync | `wpmu.line.gag` |  | none (only valid inside a trigger handler) | same name | Hides the current line (only inside a line trigger handler). |
 | sync | `wpmu.line.replace` | `text` | none (only valid inside a trigger handler) | same name | Replaces the text of the current line (only inside a line trigger handler). |
+| sync | `wpmu.line.style` | `attrs, start, length` | none (only valid inside a trigger handler) | same name | Recolours the current line, or part of it (only inside a line trigger handler). Positions count characters, the same in Lua and JavaScript. |
 | sync | `wpmu.line.text` |  | none (only valid inside a trigger handler) | same name | Returns the current line's text (only inside a trigger handler). |
 | sync | `wpmu.log.error` | `text` | none | same name | Writes an error line to the package log. |
 | sync | `wpmu.log.info` | `text` | none | same name | Writes an info line to the package log. |
@@ -105,6 +118,9 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | async | `wpmu.perm.request` | `cap, why` | none (asks the player) | same name | Asks the player for a capability and answers whether it was granted; exec:<absolute path> asks for a program on the player's list. |
 | stub | `wpmu.pkg.asset` |  | n/a | none: not implemented in either engine | Stub: not implemented. |
 | stub | `wpmu.pkg.info` |  | n/a | none: not implemented in either engine | Stub: not implemented. |
+| sync | `wpmu.pkg.off` | `handle` | none (a package's own) | same name | Stops a handler made with pkg.on. |
+| sync | `wpmu.pkg.on` | `name, fn` | none (a package's own) | same name | Calls fn(...args) when a script of this same package raises the name with pkg.raise; returns a handle for pkg.off. No other package can listen or raise there. |
+| sync | `wpmu.pkg.raise` | `name, ...args` | none (a package's own) | same name | Raises an event for this package's own scripts, its entry and its also scripts, in either language: every pkg.on handler of that name runs with the arguments before this returns. While a package with also scripts is starting, a raise nobody listens for yet (and later ones of that name) is held, up to 64 events and 1 MiB, and delivered in order when all its scripts have started; after that nothing is kept. |
 | sync | `wpmu.pkg.settings` |  | none (a package's own) | same name | Returns the package's settings as {key: value}, defaults filled in. The members get, set, reset, schema, on and off work on one setting or the whole. |
 | sync | `wpmu.pkg.settings.get` | `key` | none (a package's own) | same name | Returns the value of one setting. |
 | sync | `wpmu.pkg.settings.off` | `handle` | none (a package's own) | same name | Stops a handler made with pkg.settings.on; true when there was one. |
@@ -122,6 +138,7 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.session.character` |  | none | same name | Returns the character name of the session. |
 | sync | `wpmu.session.charset` |  | none | same name | Returns the session's character set. |
 | sync | `wpmu.session.charsets` |  | none | same name | Lists the character sets the client supports. |
+| sync | `wpmu.session.connection` |  | none | same name | Returns where the world's session goes: {host, port, connected, tls}; host and port are the world's settings, also while it is not connected. Nothing for a world with no session. |
 | sync | `wpmu.session.disconnect` |  | not for packages (standard packages) | same name | Closes the connection. |
 | sync | `wpmu.session.feed` | `data, opts` | not for packages (standard packages) | same name | Feeds bytes into the session as if the game sent them. |
 | sync | `wpmu.session.gameType` |  | none | `wpmu.session.game_type` | Returns the world's game type. |
@@ -189,6 +206,9 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `surface:textWrapped` | `surface, text, x, y, maxWidth, lineHeight` | none | same name | Fills text wrapped to maxWidth, lines lineHeight apart. |
 | sync | `surface:translate` | `surface, x, y` | none | same name | Moves the origin by x, y. |
 | sync | `wpmu.tf.eval` | `code` | the player's own scripts only | same name | Runs one line of TinyFugue as if the player typed it in the world. TF can do anything the player can type, so only the player's own scripts may call it; packages and extensions may not. |
+| sync | `wpmu.theme.current` |  | ui:theme | same name | Returns the theme in effect for the caller's world (the regular theme for a client-level extension). |
+| async | `wpmu.theme.offer` | `id` | ui:theme (the player is asked) | same name | Asks the player to use a theme: a world package's for its world only, a client-level extension's as the regular theme. |
+| sync | `wpmu.theme.register` | `theme` | ui:theme | same name | Adds a colour theme to the player's list without applying it; registering the same id again replaces it. |
 | sync | `wpmu.timer.after` | `ms, fn` | none | same name | Calls fn once after ms milliseconds; returns a handle for timer.cancel. (Lua also has wpmu.after(seconds, fn).) |
 | sync | `wpmu.timer.cancel` | `handle` | none | same name | Cancels a timer made with timer.after or timer.every. |
 | sync | `wpmu.timer.every` | `ms, fn` | none | same name | Calls fn every ms milliseconds until cancelled; returns a handle for timer.cancel. (Lua also has wpmu.timer{every = seconds, fn = ..., count = ...}.) |
@@ -252,13 +272,14 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.ui.arrangement.capabilities` |  | ui:arrangement | same name | What this front end can do with an arrangement: {inputBarModes}, the input bar modes it supports. |
 | sync | `wpmu.ui.arrangement.get` | `opts` | ui:arrangement (client-level: also ui:worlds) | same name | The world's current arrangement of panels and widgets (snap regions, placement, sizes, tabs, floating boxes, folds) for this client, as a JSON-able object; {} when never arranged. Options {world}: a world package acts on its own world only; an official client-level extension must name the world and also needs ui:worlds. |
 | sync | `wpmu.ui.arrangement.legacy` | `opts` | ui:arrangement and ui:worlds | none: client-level extensions only | Arrangements that builds before API 41 left under other names in the world's file, as {name: {front: arrangement}}. Read-only, for a one-time import. Official client-level extensions only. Options {world}. |
-| sync | `wpmu.ui.arrangement.set` | `a, opts` | ui:arrangement (client-level: also ui:worlds) | same name | Replaces the world's arrangement with an object as get returns it (up to 1 MiB): open windows and widgets move at once, and windows opened later and the next session find it. {} is the empty arrangement. Options {world}. Raises arrangement.changed {world}. |
+| sync | `wpmu.ui.arrangement.set` | `a, opts` | ui:arrangement (client-level: also ui:worlds) | same name | Replaces the world's arrangement with an object as get returns it (up to 1 MiB): open windows and widgets move at once, and windows opened later and the next session find it. {} is the empty arrangement. Options {world, default}. Raises arrangement.changed {world}. With {default: true} it is a package's starting layout for its own world, not a replacement: only a.widgets (the widget container: root tree of splits, regions with tabs, and input) is used; it applies only where the player has not arranged the widgets themselves, the previous one comes back when the package is removed or disabled, and the player can take it later from the Layout menu. Returns true (with {default: true}, false when the player's own arrangement was kept). A region whose id starts with "below" is a strip under the input line, under the game text's column only. |
 | sync | `wpmu.ui.bar.list` | `opts` | ui:bar (or ui:slot; the exact forms ui:bar:input.above and ui:slot:input.above work too; client-level: also ui:worlds) | same name | This package's entries in the input.above slot. |
 | sync | `wpmu.ui.bar.remove` | `id, opts` | ui:bar (or ui:slot; the exact forms ui:bar:input.above and ui:slot:input.above work too; client-level: also ui:worlds) | same name | wpmu.ui.slot.remove('input.above', id, opts); true when it existed. |
 | sync | `wpmu.ui.bar.set` | `id, spec, opts` | ui:bar (or ui:slot; the exact forms ui:bar:input.above and ui:slot:input.above work too; client-level: also ui:worlds) | same name | wpmu.ui.slot.set('input.above', id, spec, opts): a row of buttons above the input line. |
 | sync | `wpmu.ui.chrome.info` |  | none | none: not applicable: the window chrome is a client-level concern (Lua is one state per world and has no client-level script) | The window chrome as the host draws it: {platform: mac\|windows\|linux\|web, titleBar, menuStyle: menubar\|hamburger\|native, widthClass: narrow\|medium\|wide, launcher}. Read-only, no permission. |
 | sync | `wpmu.ui.commands.remove` | `id` | ui:client | none: client-level extensions only | Removes one of this package's command sets (toolbar buttons, menu entries, palette commands); returns whether it existed. |
 | sync | `wpmu.ui.commands.set` | `spec` | ui:client; hide and order below 100 need ui:chrome.arrange; replaces is for waypointmu/* packages | none: client-level extensions only | Sets (replaces) a command set: {id, items:[{id,label,icon?,hint?,order?,where?:[toolbar,menu,palette],menu?,replaces?,run}], hide?:[builtinId]}; up to 24 items and 24 hidden ids, 4 sets per package. The one command registry feeds the toolbar, menus and Quick palette. Client-level extensions only. |
+| sync | `wpmu.ui.compile` | `source` | none | same name | Compiles a template into a widget tree whose live parts are bindings; mount the result as any tree. |
 | sync | `wpmu.ui.el._begin` |  | none (needs window manager) | none: JS internal: the prelude brackets wpmu.ui.el.batch with it; Lua's batch is one function | Internal: starts a batch of element changes. |
 | sync | `wpmu.ui.el._end` |  | none (needs window manager) | none: JS internal: the prelude brackets wpmu.ui.el.batch with it; Lua's batch is one function | Internal: ends a batch of element changes. |
 | sync | `wpmu.ui.el.ancestors` | `name` | none (needs window manager) | same name | Returns an element's ancestors. |
@@ -283,6 +304,7 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.ui.el.on` | `name, event, fn` | none (needs window manager) | same name | Listens to an element event. |
 | sync | `wpmu.ui.el.props` | `name` | none (needs window manager) | same name | Lists an element's properties. |
 | sync | `wpmu.ui.el.raise` | `name` | none (needs window manager) | same name | Raises an element in z-order. |
+| sync | `wpmu.ui.el.reserve` | `sides` | none (needs window manager) | same name | Keeps room round the game text free for main-area elements. |
 | sync | `wpmu.ui.el.saveLayout` | `name, elements` | none (needs window manager) | same name | Saves a layout. |
 | sync | `wpmu.ui.el.set` | `name, props` | none (needs window manager) | same name | Sets element properties. |
 | sync | `wpmu.ui.el.setField` | `name, field, value, path` | none (needs window manager) | same name | Writes an element field. |
@@ -309,6 +331,9 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.ui.targets` | `opts` | none | same name | What this front end supports for on-screen items: {front, shell: {<slot>: {status, ...}}, window, modes, content forms}. |
 | sync | `wpmu.ui.windowSize` | `name` | none | same name | Returns a window's size in character cells, or null when there is no such window the caller may see or no display is attached. |
 | sync | `wpmu.ui.windows` | `opts` | none (a client-level extension naming another world also needs ui:worlds) | same name | The open windows of this world (opts {world} or a world name: a client-level extension may name another): [{key, name, owner, title, regions}]. |
+| sync | `url.decode` | `text` | none | same name | Reads percent-encoding. |
+| sync | `url.encode` | `text` | none | same name | Percent-encodes a text for use in a URL. |
+| sync | `url.parse` | `text` | none | same name | Splits a URL into its parts. |
 | sync | `wpmu.use` | `id` | none (the player is asked for a package that is not installed) | same name | Switches on a widget or an available package for the world. |
 | sync | `wpmu.widgets.list` | `opts` | ui:widgets (client-level: also ui:worlds) | same name | Lists the player's widgets in a world: [{id, name, package, builtIn, installed, on, onAll, rules}], rules being one plain sentence on when the widget is suggested. Options {world}: a world package acts on its own world only; a client-level extension names the world and also needs ui:worlds. Includes first-party widgets whose package is not installed (installed: false). |
 | sync | `wpmu.widgets.rules.get` | `id` | ui:widgets | same name | The widget's two suggestion trees, {when, never} (each a node or null). A node is a group {op: "all"\|"any", not?, items: [node]} (AND / OR, up to 6 levels and 64 parts) or a condition {kind, values: [any-of], not?, regex?} where kind is oob (GMCP or MSDP message names, as prefixes), game (game kinds, families or TinyFugue world types), world (world ids) or text (text on ordinary lines; regex: true for patterns). The widget is suggested when when holds and never does not; a positive exact-world condition in when wins over never. |
@@ -322,14 +347,67 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.worlds.getField` | `name, id` | ui:worlds (official client-level extensions only) | none: client-level extensions only | Returns the stored value of this package's field of a world (null when unset). A package reaches only its own fields. |
 | sync | `wpmu.worlds.list` |  | ui:worlds (official client-level extensions only) | none: client-level extensions only | Returns the player's worlds [{name, id, label, relay, transport, kind, group, connected, host, port, game, gameType}]: id is the world's canonical id (the same however it is reached), name is the world's own name, label is "Relay/Name" for a world a relay holds (else the name), transport is the session id or relay tab it is reached through (changes when a relay world reopens: never a key), kind is "direct" or "attached"; game is "host:port" in lower case: the identity of the game, the same for every world the player named for it; gameType is the open session's game type, "" until known; group is "@relay" for a world a relay holds. A saved world a relay holds is one entry; quick connects are listed. Client-level extensions only. |
 | sync | `wpmu.worlds.setField` | `name, id, value` | ui:worlds (official client-level extensions only) | none: client-level extensions only | Stores a value of this package's field of a world: text (up to 4096 characters) for select and text, a boolean for toggle, null to clear. |
+| sync | `xml.parse` | `text` | none | same name | Reads an XML document into a tree. |
 
 ## Parameters, forms and examples
 
 Entries with parameters list what each one is; where the JavaScript and Lua forms differ, a note says how; examples follow where the table has them.
 
+### `base64.decode`
+
+- `text`: The text (in Lua, any bytes).
+
+```js
+base64.decode("aGk=")
+```
+
+```lua
+base64.decode("aGk=")
+```
+
+### `base64.encode`
+
+- `text`: The text (in Lua, any bytes).
+- `options` (optional): url: the URL-safe form.
+
+```js
+base64.encode("hi")
+```
+
+```lua
+base64.encode("hi")
+```
+
 ### `wpmu.clipboard.set`
 
 - `text`: The text.
+
+### `color.hex`
+
+- `r`: Red.
+- `g`: Green.
+- `b`: Blue.
+- `a` (optional): Alpha.
+
+```js
+color.hex(255, 128, 0)
+```
+
+```lua
+color.hex(255, 128, 0)
+```
+
+### `color.parse`
+
+- `color`: The colour.
+
+```js
+color.parse("hsl(0, 100%, 50%)").hex
+```
+
+```lua
+color.parse("hsl(0, 100%, 50%)").hex
+```
 
 ### `wpmu.crypto.digest`
 
@@ -392,6 +470,40 @@ Entries with parameters list what each one is; where the JavaScript and Lua form
 - `path`: A file the player chose in a save panel earlier.
 - `text`: The text.
 - `opts`: Options; every field is optional.
+
+### `dom._call`
+
+- `doc`: The document.
+- `node`: The node, 0 for the document.
+- `op`: The operation.
+- `args`: Its arguments.
+
+### `dom.create`
+
+- `markup`: HTML, with its <style> elements.
+- `options` (optional): {css: one more style sheet, vars: {"--name": value} custom properties for the page}.
+- Result: The document.
+- Lua: Methods are called with a colon (doc:getElementById, el.classList:add); properties are read and set with a dot. Lists (children, querySelectorAll) are arrays counted from 1.
+
+```js
+const doc = dom.create('<style>.hp{color:red}</style><div class="hp" id="hp">100</div>'); const tree = doc.compile(); doc.getElementById("hp").textContent = "90"; const ops = doc.changes();
+```
+
+```lua
+local doc = dom.create('<style>.hp{color:red}</style><div class="hp" id="hp">100</div>') local tree = doc:compile() doc:getElementById("hp").textContent = "90" local ops = doc:changes()
+```
+
+### `dom.unsupported`
+
+- Result: {properties: the CSS properties read, limitations: what is never done}.
+
+```js
+console.log(dom.unsupported().limitations)
+```
+
+```lua
+local limits = dom.unsupported().limitations
+```
 
 ### `wpmu.echo`
 
@@ -508,6 +620,30 @@ Entries with parameters list what each one is; where the JavaScript and Lua form
 
 - `entry`: A GMCP package entry such as Char.Vitals 1.
 
+### `hex.decode`
+
+- `text`: The text (in Lua, any bytes).
+
+```js
+hex.decode("6869")
+```
+
+```lua
+hex.decode("6869")
+```
+
+### `hex.encode`
+
+- `text`: The text (in Lua, any bytes).
+
+```js
+hex.encode("hi")
+```
+
+```lua
+hex.encode("hi")
+```
+
 ### `wpmu.hints.clear`
 
 - `id` (optional): The id of the thing the call is about (an item, a binding, a hint, a window).
@@ -515,6 +651,19 @@ Entries with parameters list what each one is; where the JavaScript and Lua form
 ### `wpmu.hints.show`
 
 - `hint`: The hint to show: text and where to show it.
+
+### `html.parse`
+
+- `text`: The markup to read.
+- Result: The root element: {name, attrs, attrOrder, children, text, line, col}; a text node is {text}.
+
+```js
+const root = html.parse('<p>hi<br>there')
+```
+
+```lua
+local root = html.parse('<p>hi<br>there')
+```
 
 ### `wpmu.http.download`
 
@@ -584,6 +733,34 @@ Entries with parameters list what each one is; where the JavaScript and Lua form
 - `kind`: The kind: an item kind (trigger, timer, alias, button, script, key), an element kind (gauge, label, ...) or a clip kind.
 - `id`: The id of the thing the call is about (an item, a binding, a hint, a window).
 
+### `json.decode`
+
+- `text`: The JSON text.
+- `options` (optional): Lua only. keepNull: every null is json.null, also in objects and at the top.
+- Result: The value.
+
+```js
+const v = json.decode('{"a":[]}')
+```
+
+```lua
+local v = json.decode('{"a":[]}')
+```
+
+### `json.encode`
+
+- `value`: What to write.
+- `options` (optional): indent: spaces per level (0 to 8). sortKeys: write object keys sorted, not in the order they were first set.
+- Result: The JSON text.
+
+```js
+json.encode({b: 1, a: []})
+```
+
+```lua
+json.encode({ b = 1, a = json.array({}) })
+```
+
 ### `wpmu.keys.bind`
 
 - `chord`: The key chord, for example Ctrl+Shift+K or F5.
@@ -601,6 +778,12 @@ Entries with parameters list what each one is; where the JavaScript and Lua form
 ### `wpmu.line.replace`
 
 - `text`: The text.
+
+### `wpmu.line.style`
+
+- `attrs`: What to change: fg and bg (0-255, "#rrggbb", or false for the default colour), and b, dim, i, u, st, blink, rev (true or false). What is left out stays as it is.
+- `start` (optional): The first character to change, counted from 0; default 0.
+- `length` (optional): How many characters; default the rest of the line.
 
 ### `wpmu.log.error`
 
@@ -648,6 +831,20 @@ Entries with parameters list what each one is; where the JavaScript and Lua form
 
 - `cap`: The capability, for example net:example.org, ui:slot or exec:<path>.
 - `why` (optional): Why, in a sentence the player will read.
+
+### `wpmu.pkg.off`
+
+- `handle`: The handle pkg.on returned.
+
+### `wpmu.pkg.on`
+
+- `name`: The event name, the package's own.
+- `fn`: Called as fn(...args) with a copy of what was raised.
+
+### `wpmu.pkg.raise`
+
+- `name`: The event name.
+- `...args` (optional): More arguments, passed on as they are.
 
 ### `wpmu.pkg.settings.get`
 
@@ -1015,6 +1212,37 @@ Entries with parameters list what each one is; where the JavaScript and Lua form
 
 - `code`: One line of TinyFugue.
 
+### `wpmu.theme.current`
+
+- Result: {id, name, kind, colors, ansi, themeAnsi, outputColours}, or null where the client publishes none.
+
+### `wpmu.theme.offer`
+
+- `id`: A theme the caller registered (the id as given or as returned), or a standard theme's.
+- Result: true when the theme is in use now for the world (or as the regular theme).
+- Lua: wpmu.theme.offer(id, fn): fn(used) is called with the answer; without fn, a coroutine that can wait gets it as the result.
+
+```js
+if (await wpmu.theme.offer("night")) wpmu.echo("thanks");
+```
+
+```lua
+wpmu.theme.offer("night", function(used) end)
+```
+
+### `wpmu.theme.register`
+
+- `theme`: The theme: the theme file format {id, name, kind, fg, bg, cursor, selection, link, ansi[16], chrome{...}, shape?, widgets?, layout?, effects?}, and optionally base (a standard theme's id) to take what is left out from.
+- Result: The id the theme is kept under, unique to the caller.
+
+```js
+const id = wpmu.theme.register({id: "night", name: "Night", kind: "dark", base: "dark", bg: "#101418"});
+```
+
+```lua
+local id = wpmu.theme.register({id = "night", name = "Night", kind = "dark", base = "dark", bg = "#101418"})
+```
+
 ### `wpmu.timer.after`
 
 - `ms`: Delay in milliseconds (Lua's wpmu.after takes seconds).
@@ -1345,6 +1573,10 @@ Entries with parameters list what each one is; where the JavaScript and Lua form
 
 - `spec`: {id, items: [{id, label, icon?, hint?, order?, where?: ["toolbar","menu","palette"], menu?, replaces?, run}], hide?: [builtin command ids]}.
 
+### `wpmu.ui.compile`
+
+- `source`: The template: {components, view} or a bare node ({widget, props, layout, on, children}), or XML text.
+
 ### `wpmu.ui.el.ancestors`
 
 - `name`: The name: of an element, event, setting, theme or world, as the entry says.
@@ -1449,6 +1681,10 @@ Entries with parameters list what each one is; where the JavaScript and Lua form
 ### `wpmu.ui.el.raise`
 
 - `name`: The name: of an element, event, setting, theme or world, as the entry says.
+
+### `wpmu.ui.el.reserve`
+
+- `sides`: {top, right, bottom, left} in px, each 0 to 10000; a missing side is 0. No argument gives all the room back. Heads never give up more than 30% of a side.
 
 ### `wpmu.ui.el.saveLayout`
 
@@ -1566,6 +1802,42 @@ Entries with parameters list what each one is; where the JavaScript and Lua form
 
 - `opts` (optional): Options; every field is optional.
 
+### `url.decode`
+
+- `text`: The text (in Lua, any bytes).
+
+```js
+url.decode("a%20b")
+```
+
+```lua
+url.decode("a%20b")
+```
+
+### `url.encode`
+
+- `text`: The text (in Lua, any bytes).
+
+```js
+url.encode("a b&c")
+```
+
+```lua
+url.encode("a b&c")
+```
+
+### `url.parse`
+
+- `text`: The text (in Lua, any bytes).
+
+```js
+url.parse("https://h.test/p?q=1").params.q
+```
+
+```lua
+url.parse("https://h.test/p?q=1").params.q
+```
+
 ### `wpmu.use`
 
 - `id`: The id of the thing the call is about (an item, a binding, a hint, a window).
@@ -1619,5 +1891,18 @@ Entries with parameters list what each one is; where the JavaScript and Lua form
 - `name`: The world's name.
 - `id`: The field's id (without the package prefix).
 - `value`: The value; null removes it.
+
+### `xml.parse`
+
+- `text`: The markup to read.
+- Result: The root element: {name, attrs, attrOrder, children, text, line, col}; a text node is {text}.
+
+```js
+const root = xml.parse('<a x="1">hi</a>')
+```
+
+```lua
+local root = xml.parse('<a x="1">hi</a>')
+```
 
 Source: the table in `abi/` (`go doc ./abi`), `lang/js/testdata/api.golden` for the version line.

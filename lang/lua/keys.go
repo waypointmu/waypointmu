@@ -31,17 +31,22 @@ func keyOwnerLua(world, name string) string {
 	return "lua\x00" + world + "\x00" + name
 }
 
-// dropKeys removes the key bindings of the script name (all worlds), or of every Lua script when
-// name is "".
+// ownKeys remembers an owner name this runtime bound under, so that it drops its own bindings only:
+// the registry is shared by every world's runtime.
+func (r *Runtime) ownKeys(owner string) string {
+	if r.keyOwners == nil {
+		r.keyOwners = map[string]bool{}
+	}
+	r.keyOwners[owner] = true
+	return owner
+}
+
+// dropKeys removes the key bindings of the script name (in every world this runtime ran it), or all
+// of this runtime's when name is "".
 func (r *Runtime) dropKeys(name string) {
 	reg, _ := r.keysReg()
-	if reg == nil {
+	if reg == nil || len(r.keyOwners) == 0 {
 		return
 	}
-	reg.RemoveIf(func(o string) bool {
-		if !strings.HasPrefix(o, "lua\x00") {
-			return false
-		}
-		return name == "" || strings.HasSuffix(o, "\x00"+name)
-	})
+	reg.RemoveIf(func(o string) bool { return r.keyOwners[o] && (name == "" || strings.HasSuffix(o, "\x00"+name)) })
 }

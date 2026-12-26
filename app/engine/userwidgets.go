@@ -213,7 +213,17 @@ func (e *Engine) syncUserWidgets(world string) {
 }
 
 func (e *Engine) userWidgetCommand(world, args string) (bool, int) {
-	handled, n := e.userWidgets().Command(world, args, func() bool { return tf.PlayerTyped(e, args, "widget") }, e.echo)
+	typed := func() bool { return tf.PlayerTyped(e, args, "widget") }
+	f := strings.Fields(args)
+	if len(f) > 0 && strings.EqualFold(f[0], "use") {
+		return true, e.useCommand(world, f[1:], typed)
+	}
+	handled, n := e.userWidgets().Command(world, args, typed, e.echo)
+	if len(f) == 1 && (strings.EqualFold(f[0], "list") || strings.EqualFold(f[0], "ls")) {
+		if lines := e.listProvided(world); lines > 0 {
+			handled, n = true, n+lines
+		}
+	}
 	if handled {
 		e.userWidgetsChanged()
 	}
@@ -290,6 +300,9 @@ type UserWidgets struct {
 	Choices []widgetset.Choice `json:"choices"`
 	// Front is the front end whose widgets these are.
 	Front string `json:"front"`
+	// Screens are the widgets each running package provides here, and Roles who owns each part.
+	Screens []PackageScreen `json:"screens,omitempty"`
+	Roles   []RoleState     `json:"roles,omitempty"`
 }
 
 // UserWidgetList lists the player's widgets for the window.
@@ -315,6 +328,7 @@ func (e *Engine) UserWidgetList(world string) (UserWidgets, error) {
 				out.Widgets = append(out.Widgets, w)
 			}
 		}
+		out.Screens, out.Roles = e.packageScreens(world)
 		for _, it := range e.pkgManager().LibraryItems() {
 			if it.Kind == mpkg.KindWPK || it.Kind == mpkg.KindMudlet || mpkg.IsStdID(it.ID) {
 				out.Packages = append(out.Packages, it.ID)

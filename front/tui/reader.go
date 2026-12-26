@@ -58,6 +58,9 @@ func Linear(sc Scene) string {
 }
 
 func linearNode(out []string, n *ui.Node, depth int) []string {
+	if ui.CondHidden(n) {
+		return out
+	}
 	if n.Layout.Hidden {
 		return out
 	}

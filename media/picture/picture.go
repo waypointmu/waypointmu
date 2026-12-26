@@ -29,6 +29,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/waypointmu/waypointmu/net/certpin"
 	_ "golang.org/x/image/webp"
 )
 
@@ -41,16 +42,17 @@ const (
 
 // Errors: short, and safe to show the player.
 var (
-	ErrOff       = errors.New("pictures are off for this world")
-	ErrNotHTTPS  = errors.New("not an https address")
-	ErrBadURL    = errors.New("not a usable address")
-	ErrNotPic    = errors.New("not a picture")
-	ErrTooLarge  = errors.New("too large")
-	ErrBlocked   = errors.New("blocked address")
-	ErrTimeout   = errors.New("timed out")
-	ErrRedirects = errors.New("too many redirects")
-	ErrStatus    = errors.New("picture unavailable")
-	ErrBusy      = errors.New("too many pictures, try again later")
+	ErrOff         = errors.New("pictures are off for this world")
+	ErrNotHTTPS    = errors.New("not an https address")
+	ErrBadURL      = errors.New("not a usable address")
+	ErrNotPic      = errors.New("not a picture")
+	ErrTooLarge    = errors.New("too large")
+	ErrBlocked     = errors.New("blocked address")
+	ErrTimeout     = errors.New("timed out")
+	ErrRedirects   = errors.New("too many redirects")
+	ErrStatus      = errors.New("picture unavailable")
+	ErrBusy        = errors.New("too many pictures, try again later")
+	ErrCertificate = errors.New("the server's certificate needs accepting")
 )
 
 // Limits.
@@ -356,6 +358,9 @@ func mapErr(ctx context.Context, err error) error {
 		if errors.Is(err, e) {
 			return e
 		}
+	}
+	if _, ok := certpin.AsError(err); ok {
+		return ErrCertificate
 	}
 	var ne net.Error
 	if errors.As(err, &ne) && ne.Timeout() {

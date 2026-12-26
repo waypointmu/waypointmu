@@ -264,6 +264,43 @@ does not have`, or `wpmu.fetch: permission denied: demo/demo-permissions needs t
 Source: `gmcpkg-std/docs/02-declarations.md` (section 3 table), `lang/js/api_core.go` (`contain`),
 `demo-js-packages/packages/demo-permissions/README.md`.
 
+## Building a page with `dom`
+
+`dom` is a global (like `json`): a small element tree with the browser's names, which the client turns
+into its own components. It is for converted widget scripts and for anyone who would rather write HTML
+and CSS than a component tree. There is no browser behind it: nothing is laid out or measured.
+
+```js
+const doc = dom.create(`<style>.hp { color: #e66 }</style>
+  <div id="hp" class="hp">100</div><button id="heal">Heal</button>`);
+doc.getElementById("heal").addEventListener("click", () => {
+  wpmu.send("cast heal");
+  doc.getElementById("hp").textContent = "healing";
+  wpmu.ui._raw.patch(tree, doc.changes());
+});
+const tree = wpmu.ui._raw.mount({ kind: "panel" }, doc.compile());
+```
+
+(`wpmu.ui._raw.wm.window(spec, doc.compile())` puts it in a window instead.)
+
+- `doc.compile()` gives the component tree; `doc.changes()` gives the patches since the last `compile()`
+  or `changes()`. Nothing is redrawn until you apply one of them.
+- A component's id is the element's `id` when that is unique on the page.
+- `click`, `change`, `input`, `submit` and `keydown` (Enter in a text box) reach listeners, and bubble to
+  the document. `e.target.value` and `.checked` are what the player entered. A click listener on a box
+  also makes its buttons, links and `data-*` elements clickable, so delegation works.
+- A flex box is a row or column, a grid a grid, a box with a CSS border a framed box, a table rows of
+  cells; `input`, `select`, `progress`, `svg` and `img` are their components. An empty child with a
+  percentage width and a background, in a box with a height or a background, is a gauge.
+- `el.scrollTop = el.scrollHeight` or `el.scrollIntoView()` make a scrolling box follow its newest content.
+- `dom.unsupported()` lists the CSS properties read and what is never done; `doc.unsupported()` lists
+  what this page used that was left out.
+- Limits: 8 documents a script (`doc.close()`), 512 KiB of markup at once, 20000 nodes and 2 MiB a
+  document, 5000 components a tree.
+
+In Lua the same objects take `:` calls (`doc:getElementById("hp")`, `el.classList:add("low")`), properties
+keep the dot, and lists count from 1.
+
 ## Testing without a game
 
 The demo repository ships a native check that loads each package into the real engine host (`waypointmu/headless`: loop,
@@ -541,3 +578,7 @@ library's files as `@<namespace>/<name>/<path>`: `api.read("@waypointmu/waypoint
 The same path works wherever the UI takes a file of the package: `wpmu.ui._raw.read`, `wpmu.ui._raw.mudart.info`
 and `.frame`, a canvas layer's `png` and its fonts. It is read-only and needs no permission. A package that is not
 required, a path with `..`, and a symlink out of the library all read as `null`. Lua is the same, with `api:read`.
+
+## Adding a Lua script
+
+An entry may also run a script in Lua as part of the same package (`also`, with `"requires": ["entry-also"]`). The two talk through `wpmu.pkg.on` and `wpmu.pkg.raise`. See [packages with scripts in two languages](../abi/events-and-triggers.md#packages-with-scripts-in-two-languages), and [what an event carries](../abi/events-and-triggers.md#what-an-event-carries).

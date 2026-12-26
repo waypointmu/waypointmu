@@ -329,6 +329,9 @@ func (c *Commands) stdInfo(from, world, id string) {
 	}
 	if r.Entry != nil {
 		add("runs", r.Entry.Lang+" "+r.Entry.File)
+		for _, sc := range r.Entry.Also {
+			add("also runs", sc.Lang+" "+sc.File)
+		}
 	}
 	scope := "world"
 	if r.ClientWide {

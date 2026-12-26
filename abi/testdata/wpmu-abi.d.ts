@@ -276,6 +276,96 @@ declare namespace wpmu {
     keys: KindStats;
     scripts: KindStats;
   }
+  /** An event of a dom document. change and input have the new value in target.value or target.checked. */
+  interface DomEvent { type: string; target: DomNode; currentTarget: DomNode | DomDocument; detail?: unknown; key?: string; defaultPrevented: boolean; preventDefault(): void; stopPropagation(): void; stopImmediatePropagation(): void }
+  type DomListener = (event: DomEvent) => void | boolean;
+  interface DomClassList { add(...names: string[]): void; remove(...names: string[]): void; toggle(name: string, on?: boolean): boolean; contains(name: string): boolean; replace(from: string, to: string): boolean; item(i: number): string | null; readonly length: number; readonly value: string }
+  type DomStyle = { setProperty(name: string, value: string): void; getPropertyValue(name: string): string; removeProperty(name: string): string; cssText: string } & { [property: string]: any };
+  interface DomQueries { querySelector(selector: string): DomNode | null; querySelectorAll(selector: string): DomNode[]; getElementsByClassName(names: string): DomNode[]; getElementsByTagName(tag: string): DomNode[]; contains(node: DomNode): boolean; addEventListener(type: string, fn: DomListener, options?: { once?: boolean }): void; removeEventListener(type: string, fn: DomListener): void }
+  interface DomNode extends DomQueries {
+    readonly nodeType: number; readonly nodeName: string; readonly tagName: string | null; readonly ownerDocument: DomDocument;
+    id: string; className: string; title: string; name: string; type: string; src: string; href: string; alt: string; placeholder: string; htmlFor: string; role: string;
+    textContent: string; innerText: string; innerHTML: string; readonly outerHTML: string; value: string; checked: boolean; disabled: boolean; hidden: boolean; selected: boolean;
+    readonly parentNode: DomNode | null; readonly parentElement: DomNode | null; readonly childNodes: DomNode[]; readonly children: DomNode[]; readonly childElementCount: number;
+    readonly firstChild: DomNode | null; readonly lastChild: DomNode | null; readonly firstElementChild: DomNode | null; readonly lastElementChild: DomNode | null;
+    readonly nextSibling: DomNode | null; readonly previousSibling: DomNode | null; readonly nextElementSibling: DomNode | null; readonly previousElementSibling: DomNode | null; readonly isConnected: boolean;
+    /** Nothing is measured: scrollHeight is a large number, and scrolling a box there makes it follow its newest content. */
+    scrollTop: number; readonly scrollHeight: number; scrollIntoView(): void;
+    getAttribute(name: string): string | null; setAttribute(name: string, value: string): void; hasAttribute(name: string): boolean; removeAttribute(name: string): void; toggleAttribute(name: string, on?: boolean): boolean; getAttributeNames(): string[];
+    readonly classList: DomClassList; style: DomStyle; readonly dataset: Record<string, string>;
+    matches(selector: string): boolean; closest(selector: string): DomNode | null;
+    appendChild(child: DomNode): DomNode; insertBefore(child: DomNode, before: DomNode | null): DomNode; removeChild(child: DomNode): DomNode; replaceChild(child: DomNode, old: DomNode): DomNode; remove(): void;
+    append(...nodes: (DomNode | string)[]): void; prepend(...nodes: (DomNode | string)[]): void; replaceChildren(...nodes: (DomNode | string)[]): void; before(...nodes: (DomNode | string)[]): void; after(...nodes: (DomNode | string)[]): void; replaceWith(...nodes: (DomNode | string)[]): void;
+    insertAdjacentHTML(where: string, html: string): void; insertAdjacentElement(where: string, node: DomNode): void; insertAdjacentText(where: string, text: string): void; cloneNode(deep?: boolean): DomNode;
+    click(): void; dispatchEvent(event: { type: string; detail?: unknown }): boolean; focus(): void; blur(): void;
+    onclick: DomListener | null; onchange: DomListener | null; oninput: DomListener | null; onsubmit: DomListener | null;
+  }
+  interface DomDocument extends DomQueries {
+    readonly body: DomNode; readonly head: DomNode; readonly documentElement: DomNode;
+    getElementById(id: string): DomNode | null; createElement(tag: string): DomNode; createTextNode(text: string): DomNode; createDocumentFragment(): DomNode;
+    getComputedStyle(node: DomNode): DomStyle;
+    /** The component tree of the page: mount it with wpmu.ui._raw.mount or in a window. */
+    compile(): unknown;
+    /** The patches since the last compile() or changes(), for wpmu.ui._raw.patch. */
+    changes(): unknown[];
+    /** What this page used that is not done. */
+    unsupported(): string[];
+    close(): void;
+  }
+
+  namespace theme {
+    /** A theme as wpmu.theme.register takes it: the theme file format. Colours are "#rgb" or "#rrggbb". With base, only id, name and kind are required. */
+    interface ThemeSpec {
+      id: string;
+      name: string;
+      kind: "dark" | "light";
+      /** A standard theme's id to take what is left out from. */
+      base?: string;
+      fg?: string;
+      bg?: string;
+      cursor?: string;
+      selection?: string;
+      link?: string;
+      /** Exactly 16, ANSI 0 to 15. Game text uses them only if the player chooses the theme palette. */
+      ansi?: string[];
+      /** panel, panelAlt, border, text, textDim, accent, accentText, danger, warn, ok, and the optional ones of the theme file format. */
+      chrome?: Record<string, string>;
+      shape?: { radius?: number; borderWidth?: number; spacing?: number; font?: string; mono?: string; buttonRow?: "blocks" | "pills"; skin?: "machined" };
+      widgets?: Record<string, unknown>;
+      layout?: Record<string, unknown>;
+      /** See-through and glow effects; the player can turn them off. */
+      effects?: { blur?: number; cardOpacity?: number; borderOpacity?: number; shadowIntensity?: number; radius?: number; glowColor?: string; frostedHeader?: boolean };
+    }
+    interface Calls {
+      /**
+       * Returns the theme in effect for the caller's world (the regular theme for a client-level extension).
+       * @returns {id, name, kind, colors, ansi, themeAnsi, outputColours}, or null where the client publishes none.
+       * Permission: ui:theme.
+       */
+      current(): Record<string, unknown>;
+      /**
+       * Asks the player to use a theme: a world package's for its world only, a client-level extension's as the regular theme.
+       * The player is asked once per theme and place; a refusal is remembered. A world with a theme of its own keeps it when the regular theme changes. The player can switch back in Settings.
+       * @param id A theme the caller registered (the id as given or as returned), or a standard theme's.
+       * @returns true when the theme is in use now for the world (or as the regular theme).
+       * Lua: wpmu.theme.offer(id, fn): fn(used) is called with the answer; without fn, a coroutine that can wait gets it as the result.
+       * Permission: ui:theme (the player is asked).
+       * @example
+       * if (await wpmu.theme.offer("night")) wpmu.echo("thanks");
+       */
+      offer(id: string): Promise<boolean>;
+      /**
+       * Adds a colour theme to the player's list without applying it; registering the same id again replaces it.
+       * Data only: colours are #rgb or #rrggbb, unknown fields are dropped. At most 16 themes per caller and 32 KB each.
+       * @param theme The theme: the theme file format {id, name, kind, fg, bg, cursor, selection, link, ansi[16], chrome{...}, shape?, widgets?, layout?, effects?}, and optionally base (a standard theme's id) to take what is left out from.
+       * @returns The id the theme is kept under, unique to the caller.
+       * Permission: ui:theme.
+       * @example
+       * const id = wpmu.theme.register({id: "night", name: "Night", kind: "dark", base: "dark", bg: "#101418"});
+       */
+      register(theme: ThemeSpec): string;
+    }
+  }
 
   /** wpmu.widgets: the player's widgets (lang/js api_widgets.go). Needs ui:widgets. A world package acts on its own world; a client-level extension names the world (also ui:worlds) and alone may change rules. Rules only suggest: nothing is switched on or installed for the player. A widget is suggested when its "when" tree holds and its "never" tree does not; a positive exact-world condition in "when" wins over "never". */
   namespace widgets {
@@ -674,7 +764,7 @@ declare namespace wpmu {
        */
       get(path: string): unknown;
       /**
-       * Calls fn(data) for every GMCP message of the package pkg ("Char.Vitals") of this world's session; returns a handle for gmcp.off (or events.off).
+       * Calls fn(name, data) for every GMCP message of the package pkg ("Char.Vitals") of this world's session, name being "gmcp.<pkg>"; returns a handle for events.off.
        * @param pkg The GMCP package whose bus event gmcp.<pkg> to hear.
        * @param fn The script function to call.
        * Permission: none.
@@ -901,7 +991,7 @@ declare namespace wpmu {
     };
     keys: {
       /**
-       * Binds a key chord (e.g. "Ctrl+Shift+F5"; modifiers Ctrl, Alt, Shift, Meta) to a function, run on the engine loop, or to a command string, sent as the player's typed command. Returns the binding id. The most recent enabled binding of a chord wins a press; the head sends the key on only when no binding took it. Bindings go when the package's realm closes.
+       * Binds a key chord (e.g. "Ctrl+Shift+F5"; modifiers Ctrl, Alt, Shift, Meta) to a function, run on the engine loop, or to a command string, sent to the game through script aliases as if typed (a command string also needs the send permission). The number pad is Num0..Num9, NumAdd, NumSubtract, NumMultiply, NumDivide, NumDecimal, NumEnter, NumEqual. A binding works while its own world is in front (one made with no world, in every world). Returns the binding id. The most recent enabled binding of a chord wins a press; the head sends the key on only when no binding took it. Bindings go when the package's realm closes.
        * @param chord The key chord, for example Ctrl+Shift+K or F5.
        * @param handler The script function the key runs.
        * Permission: input.
@@ -933,6 +1023,14 @@ declare namespace wpmu {
        * Permission: none (only valid inside a trigger handler).
        */
       replace(text: string): void;
+      /**
+       * Recolours the current line, or part of it (only inside a line trigger handler). Positions count characters, the same in Lua and JavaScript.
+       * @param attrs What to change: fg and bg (0-255, "#rrggbb", or false for the default colour), and b, dim, i, u, st, blink, rev (true or false). What is left out stays as it is.
+       * @param start The first character to change, counted from 0; default 0.
+       * @param length How many characters; default the rest of the line.
+       * Permission: none (only valid inside a trigger handler).
+       */
+      style(attrs: Record<string, unknown>, start?: number, length?: number): void;
       /**
        * Returns the current line's text (only inside a trigger handler).
        * Permission: none (only valid inside a trigger handler).
@@ -1034,6 +1132,26 @@ declare namespace wpmu {
        * Permission: n/a.
        */
       info(): void;
+      /**
+       * Stops a handler made with pkg.on.
+       * @param handle The handle pkg.on returned.
+       * Permission: none (a package's own).
+       */
+      off(handle: number): void;
+      /**
+       * Calls fn(...args) when a script of this same package raises the name with pkg.raise; returns a handle for pkg.off. No other package can listen or raise there.
+       * @param name The event name, the package's own.
+       * @param fn Called as fn(...args) with a copy of what was raised.
+       * Permission: none (a package's own).
+       */
+      on(name: string, fn: (...args: any[]) => unknown): number;
+      /**
+       * Raises an event for this package's own scripts, its entry and its also scripts, in either language: every pkg.on handler of that name runs with the arguments before this returns. While a package with also scripts is starting, a raise nobody listens for yet (and later ones of that name) is held, up to 64 events and 1 MiB, and delivered in order when all its scripts have started; after that nothing is kept.
+       * @param name The event name.
+       * @param args More arguments, passed on as they are.
+       * Permission: none (a package's own).
+       */
+      raise(name: string, ...args: unknown[]): void;
       /**
        * Returns the package's settings as {key: value}, defaults filled in. The members get, set, reset, schema, on and off work on one setting or the whole.
        * wpmu.pkg.settings(): every value in force (defaults filled in), secrets included.
@@ -1155,6 +1273,11 @@ declare namespace wpmu {
        * Permission: none.
        */
       charsets(): string[];
+      /**
+       * Returns where the world's session goes: {host, port, connected, tls}; host and port are the world's settings, also while it is not connected. Nothing for a world with no session.
+       * Permission: none.
+       */
+      connection(): { host: string; port: number; connected: boolean; tls: boolean } | undefined;
       /**
        * Closes the connection.
        * Close the world's connection (nothing when it is not connected).
@@ -1419,6 +1542,7 @@ declare namespace wpmu {
        */
       eval(code: string): void;
     };
+    theme: theme.Calls;
     timer: {
       /**
        * Calls fn once after ms milliseconds; returns a handle for timer.cancel. (Lua also has wpmu.after(seconds, fn).)
@@ -1890,12 +2014,12 @@ declare namespace wpmu {
          */
         legacy(opts?: Record<string, unknown>): Record<string, unknown>;
         /**
-         * Replaces the world's arrangement with an object as get returns it (up to 1 MiB): open windows and widgets move at once, and windows opened later and the next session find it. {} is the empty arrangement. Options {world}. Raises arrangement.changed {world}.
+         * Replaces the world's arrangement with an object as get returns it (up to 1 MiB): open windows and widgets move at once, and windows opened later and the next session find it. {} is the empty arrangement. Options {world, default}. Raises arrangement.changed {world}. With {default: true} it is a package's starting layout for its own world, not a replacement: only a.widgets (the widget container: root tree of splits, regions with tabs, and input) is used; it applies only where the player has not arranged the widgets themselves, the previous one comes back when the package is removed or disabled, and the player can take it later from the Layout menu. Returns true (with {default: true}, false when the player's own arrangement was kept). A region whose id starts with "below" is a strip under the input line, under the game text's column only.
          * @param a The value (an alpha between 0 and 1 for surface.alpha, the arrangement for ui.arrangement.set).
          * @param opts Options; every field is optional.
          * Permission: ui:arrangement (client-level: also ui:worlds).
          */
-        set(a: Record<string, unknown>, opts?: Record<string, unknown>): void;
+        set(a: Record<string, unknown>, opts?: Record<string, unknown>): unknown;
       };
       bar: {
         /**
@@ -1941,6 +2065,13 @@ declare namespace wpmu {
          */
         set(spec: Record<string, unknown>): void;
       };
+      /**
+       * Compiles a template into a widget tree whose live parts are bindings; mount the result as any tree.
+       * Strings hold {holes} (gmcp.Char.Vitals.hp, var, data, a component's props, an each entry). Elements if, else, each and slot; components with props and slots. The result is data only.
+       * @param source The template: {components, view} or a bare node ({widget, props, layout, on, children}), or XML text.
+       * Permission: none.
+       */
+      compile(source: string): Record<string, unknown>;
       el: {
         /**
          * Internal: starts a batch of element changes.
@@ -2104,6 +2235,12 @@ declare namespace wpmu {
          * Permission: none (needs window manager).
          */
         raise(name: string): void;
+        /**
+         * Keeps room round the game text free for main-area elements.
+         * @param sides {top, right, bottom, left} in px, each 0 to 10000; a missing side is 0. No argument gives all the room back. Heads never give up more than 30% of a side.
+         * Permission: none (needs window manager).
+         */
+        reserve(sides: unknown): void;
         /**
          * Saves a layout.
          * @param name The name: of an element, event, setting, theme or world, as the entry says.
@@ -2305,3 +2442,182 @@ declare namespace wpmu {
 }
 
 declare const wpmu: wpmu.Api;
+
+declare const base64: {
+  /**
+   * Reads base64.
+   * Either alphabet, padded or not; white space is skipped. In JavaScript the result must be UTF-8 (atob gives bytes).
+   * @param text The text (in Lua, any bytes).
+   * Permission: none.
+   * @example
+   * base64.decode("aGk=")
+   */
+  decode(text: string): string;
+  /**
+   * Writes text as base64.
+   * Lua strings may hold any bytes; a JavaScript string is written as UTF-8. With url = true: the URL alphabet and no padding.
+   * @param text The text (in Lua, any bytes).
+   * @param options url: the URL-safe form.
+   * Permission: none.
+   * @example
+   * base64.encode("hi")
+   */
+  encode(text: string, options?: { url?: boolean }): string;
+};
+
+declare const color: {
+  /**
+   * Writes a colour from its parts as #rrggbb (#rrggbbaa when not opaque).
+   * Each part is 0 to 255; others are clamped.
+   * @param r Red.
+   * @param g Green.
+   * @param b Blue.
+   * @param a Alpha.
+   * Permission: none.
+   * @example
+   * color.hex(255, 128, 0)
+   */
+  hex(r: number, g: number, b: number, a?: number): string;
+  /**
+   * Reads a CSS colour.
+   * #rgb, #rgba, #rrggbb, #rrggbbaa, rgb(), rgba(), hsl(), hsla(), hsv() and colour names. Returns {r, g, b, a, hex} (r g b a are 0 to 255), or nothing when it is not a colour.
+   * @param color The colour.
+   * Permission: none.
+   * @example
+   * color.parse("hsl(0, 100%, 50%)").hex
+   */
+  parse(color: string): Record<string, unknown>;
+};
+
+declare const dom: {
+  /**
+   * Internal: one operation on a document of dom.create.
+   * @param doc The document.
+   * @param node The node, 0 for the document.
+   * @param op The operation.
+   * @param args Its arguments.
+   * Permission: none.
+   */
+  _call(doc: number, node: number, op: string, args: unknown[]): Record<string, unknown>;
+  /**
+   * Builds an element tree with the browser's names and compiles it into the client's components.
+   * The document has getElementById, querySelector(All), createElement, createTextNode, createDocumentFragment, body, addEventListener, compile(), changes(), unsupported() and close(); nodes have the usual properties and methods (textContent, innerHTML, attributes, classList, style, dataset, appendChild, insertBefore, remove, closest, matches ...). compile() gives the tree to mount (wpmu.ui._raw.mount, or a window); changes() gives the patches since the last compile (wpmu.ui._raw.patch). Scripts in the markup are never run and nothing is fetched. A script holds at most 8 documents; a document at most 20000 nodes and 2 MiB of text.
+   * @param markup HTML, with its <style> elements.
+   * @param options {css: one more style sheet, vars: {"--name": value} custom properties for the page}.
+   * @returns The document.
+   * Lua: Methods are called with a colon (doc:getElementById, el.classList:add); properties are read and set with a dot. Lists (children, querySelectorAll) are arrays counted from 1.
+   * Permission: none.
+   * @example
+   * const doc = dom.create('<style>.hp{color:red}</style><div class="hp" id="hp">100</div>'); const tree = doc.compile(); doc.getElementById("hp").textContent = "90"; const ops = doc.changes();
+   */
+  create(markup: string, options?: Record<string, unknown>): wpmu.DomDocument;
+  /**
+   * What of HTML and CSS a dom document does not do. doc.unsupported() lists what one page used of it.
+   * @returns {properties: the CSS properties read, limitations: what is never done}.
+   * Permission: none.
+   * @example
+   * console.log(dom.unsupported().limitations)
+   */
+  unsupported(): Record<string, unknown>;
+};
+
+declare const hex: {
+  /**
+   * Reads hexadecimal.
+   * In JavaScript the result must be UTF-8.
+   * @param text The text (in Lua, any bytes).
+   * Permission: none.
+   * @example
+   * hex.decode("6869")
+   */
+  decode(text: string): string;
+  /**
+   * Writes the bytes of a text as hexadecimal.
+   * @param text The text (in Lua, any bytes).
+   * Permission: none.
+   * @example
+   * hex.encode("hi")
+   */
+  encode(text: string): string;
+};
+
+declare const html: {
+  /**
+   * Reads an HTML fragment into a tree, as a browser reads it.
+   * Forgiving: unclosed tags and named entities are read. Nothing is run or fetched: script and style are only text. The root is named "fragment". At most 512 KiB, 128 deep, 50000 nodes; line and col are 0.
+   * @param text The markup to read.
+   * @returns The root element: {name, attrs, attrOrder, children, text, line, col}; a text node is {text}.
+   * Permission: none.
+   * @example
+   * const root = html.parse('<p>hi<br>there')
+   */
+  parse(text: string): Record<string, unknown>;
+};
+
+declare const json: {
+  /**
+   * Reads JSON text.
+   * A mistake throws with its byte position. In Lua objects keep their key order, arrays are marked (so an empty one is written back as []), null in an array is json.null and a null member is left out. At most 4 MiB, 128 deep, 200000 values.
+   * @param text The JSON text.
+   * @param options Lua only. keepNull: every null is json.null, also in objects and at the top.
+   * @returns The value.
+   * Permission: none.
+   * @example
+   * const v = json.decode('{"a":[]}')
+   */
+  decode(text: string, options?: { keepNull?: boolean }): unknown;
+  /**
+   * Writes a value as JSON text.
+   * Object keys keep the order they were first set in, integer-like keys first and ascending, as JSON.stringify does. NaN and infinities are null. In Lua an empty table is {} unless it came from json.decode or json.array, and json.null writes null. At most 4 MiB, 128 deep, 200000 values.
+   * @param value What to write.
+   * @param options indent: spaces per level (0 to 8). sortKeys: write object keys sorted, not in the order they were first set.
+   * @returns The JSON text.
+   * Permission: none.
+   * @example
+   * json.encode({b: 1, a: []})
+   */
+  encode(value: unknown, options?: { indent?: number; sortKeys?: boolean }): string;
+};
+
+declare const url: {
+  /**
+   * Reads percent-encoding.
+   * A + stays a +. A % that is not followed by two hex digits is an error.
+   * @param text The text (in Lua, any bytes).
+   * Permission: none.
+   * @example
+   * url.decode("a%20b")
+   */
+  decode(text: string): string;
+  /**
+   * Percent-encodes a text for use in a URL.
+   * Everything but letters, digits and - . _ ~ is encoded.
+   * @param text The text (in Lua, any bytes).
+   * Permission: none.
+   * @example
+   * url.encode("a b&c")
+   */
+  encode(text: string): string;
+  /**
+   * Splits a URL into its parts.
+   * Returns {scheme, user, host, port, path, query, fragment, params}; a part that is absent is an empty string. params has the first value of each name. Nothing is fetched. JavaScript also has URL.
+   * @param text The text (in Lua, any bytes).
+   * Permission: none.
+   * @example
+   * url.parse("https://h.test/p?q=1").params.q
+   */
+  parse(text: string): Record<string, unknown>;
+};
+
+declare const xml: {
+  /**
+   * Reads an XML document into a tree.
+   * Strict: one root, no DTD, only the predefined and numeric entities. At most 2 MiB, 64 deep, 50000 nodes; a mistake throws with its line and column.
+   * @param text The markup to read.
+   * @returns The root element: {name, attrs, attrOrder, children, text, line, col}; a text node is {text}.
+   * Permission: none.
+   * @example
+   * const root = xml.parse('<a x="1">hi</a>')
+   */
+  parse(text: string): Record<string, unknown>;
+};

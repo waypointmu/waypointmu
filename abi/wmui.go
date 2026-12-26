@@ -46,6 +46,14 @@ func optsWorld(a Args, i int, what string) (string, error) {
 	return s, nil
 }
 
+func optsMap(a Args, i int) (map[string]any, bool) {
+	if !a.Has(i) {
+		return nil, false
+	}
+	o, ok := a[i].(map[string]any)
+	return o, ok
+}
+
 // arrangementTarget is the world a call is for, checked as for slots and widgets.
 func arrangementTarget(c Ctx, a Args, optsAt int) (string, error) {
 	if c.Hosts().ArrangementPath == nil {
@@ -148,9 +156,9 @@ func init() {
 				m, head := arrangementWM(c, w)
 				return wm.ReadArrangement(m, c.Hosts().ArrangementPath(w), head, arrFront(c))
 			}},
-		&Entry{Path: "ui.arrangement.set", Kind: Sync, Params: []Param{{Name: "a", Type: "object"}, {Name: "opts", Type: "object", Optional: true}}, Result: "", Needs: []string{"ui:arrangement"}, Effects: true,
+		&Entry{Path: "ui.arrangement.set", Kind: Sync, Params: []Param{{Name: "a", Type: "object"}, {Name: "opts", Type: "object", Optional: true}}, Result: "any", Needs: []string{"ui:arrangement"}, Effects: true,
 			PermDoc: "ui:arrangement (client-level: also ui:worlds)",
-			Doc:     "Replaces the world's arrangement with an object as get returns it (up to 1 MiB): open windows and widgets move at once, and windows opened later and the next session find it. {} is the empty arrangement. Options {world}. Raises arrangement.changed {world}.",
+			Doc:     "Replaces the world's arrangement with an object as get returns it (up to 1 MiB): open windows and widgets move at once, and windows opened later and the next session find it. {} is the empty arrangement. Options {world, default}. Raises arrangement.changed {world}. With {default: true} it is a package's starting layout for its own world, not a replacement: only a.widgets (the widget container: root tree of splits, regions with tabs, and input) is used; it applies only where the player has not arranged the widgets themselves, the previous one comes back when the package is removed or disabled, and the player can take it later from the Layout menu. Returns true (with {default: true}, false when the player's own arrangement was kept). A region whose id starts with \"below\" is a strip under the input line, under the game text's column only.",
 			Handler: func(c Ctx, a Args) (any, error) {
 				w, err := arrangementTarget(c, a, 1)
 				if err != nil {
@@ -163,12 +171,22 @@ func init() {
 				if err != nil {
 					return nil, err
 				}
+				if o, _ := optsMap(a, 1); o["default"] == true {
+					set := c.Hosts().ArrangementDefault
+					if set == nil {
+						return nil, errors.New("arrangement: a package's starting layout is not available in this client")
+					}
+					if w != c.World() {
+						return nil, WrapPermission("a starting layout is for the script's own world")
+					}
+					return set(w, string(c.UIOwner()), raw)
+				}
 				m, head := arrangementWM(c, w)
 				if err := wm.SetArrangement(m, c.Hosts().ArrangementPath(w), w, head, arrFront(c), raw, c.Now()); err != nil {
 					return nil, err
 				}
 				c.ArrangementChanged(w)
-				return nil, nil
+				return true, nil
 			}},
 		&Entry{Path: "ui.arrangement.legacy", ClientOnly: true, Kind: Sync, Params: []Param{{Name: "opts", Type: "object", Optional: true}}, Result: "object", Needs: []string{"ui:arrangement"}, Effects: false,
 			PermDoc: "ui:arrangement and ui:worlds",

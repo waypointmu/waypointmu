@@ -19,6 +19,7 @@ import (
 
 	"github.com/waypointmu/waypointmu/core"
 	"github.com/waypointmu/waypointmu/fetch"
+	"github.com/waypointmu/waypointmu/net/certpin"
 	"github.com/waypointmu/waypointmu/perm"
 	"github.com/waypointmu/waypointmu/pkg/resolve"
 )
@@ -87,6 +88,10 @@ type Options struct {
 	// Perms is the client's permission manager, which asks a package's first-use permissions
 	// ("input") in the client's own prompt. Nil: they are never asked, so never given.
 	Perms func() *perm.Manager
+	// Certificates holds the web certificates the player accepted, by host:port. A game's offer whose
+	// address has another, unverified certificate is asked about first. Nil: nothing is asked, and such
+	// a download fails.
+	Certificates *certpin.Store
 	// Asker asks for consent; nil: the text prompt of Commands (/package yes, /package no).
 	Asker Asker
 	// Output shows a notice in a world ("" the client's own screen).
@@ -103,6 +108,11 @@ type Options struct {
 	Busy func(world string, ev BusyEvent)
 	// PushPolicy is a world's setting for packages a game offers (default Never).
 	PushPolicy func(world string) perm.PushPolicy
+	// Convert, when set, turns a package made for another client into a WaypointMU one (a
+	// converter service) and gives its address and checksum, which are then offered to the
+	// player like the game's own. Unset (the default) such an offer is only reported and
+	// nothing is contacted. It is called on the loop and must call done there, once.
+	Convert func(world string, o ClientOffer, done func(url, sha256 string, err error))
 	// MudletMode is asked to make a world run Mudlet mode when a Mudlet package is installed,
 	// linked or enabled in it while its Lua runs native: the client restarts the world's Lua state
 	// in Mudlet mode (whose layer loads the world's enabled packages, Attach) unless the player
@@ -164,6 +174,7 @@ type Options struct {
 // Manager installs, links, enables, disables, reloads, updates and uninstalls a client's
 // packages, per world: Mudlet's (.mpackage, .zip, .xml) and our signed .wpk. It is loop-owned.
 type Manager struct {
+	offerSeen map[string]bool // game offers reported or asked about this run (gameoffer.go)
 	// OnStarted, when set, hears of a package whose code finished starting after the call that
 	// started it returned (JavaScript).
 	OnStarted func(world, id string)
@@ -201,10 +212,13 @@ type Manager struct {
 	// locks are the worlds' runtime resolutions (runtime.go).
 	locks map[string]*resolve.Lock
 
-	std        stdState          // std.go
-	reg        registryView      // registry_details.go
-	stdLoaded  map[string]string // world\x00id -> the language it runs in (std_run.go)
-	stdPending map[string]bool   // first-use questions on screen
+	std        stdState           // std.go
+	reg        registryView       // registry_details.go
+	stdLoaded  map[string]string  // world\x00id -> the language it runs in (std_run.go)
+	stdRuns    map[string]*stdRun // the running packages with also scripts (std_also.go)
+	channelSeq int                // numbers the starts, for wpmu.pkg.raise
+	stdPending map[string]bool    // first-use questions on screen
+	stdRestart map[string]bool    // to start again when its questions are answered
 	stdFailed  map[string]error
 }
 
@@ -216,7 +230,7 @@ func NewManager(o Options) *Manager {
 	return &Manager{o: o, idx: map[string]*worldIndex{}, loaded: map[string]map[string]bool{}, repo: map[string]*repoCache{},
 		busy: map[string]bool{}, lib: OpenLibrary(o.DataDir), acts: OpenActivations(o.DataDir),
 		failed: map[ActivationKey]error{}, verified: map[string]error{}, shared: &sharedSnapshot{},
-		stdLoaded: map[string]string{}, stdFailed: map[string]error{}}
+		stdLoaded: map[string]string{}, stdRuns: map[string]*stdRun{}, stdFailed: map[string]error{}}
 }
 
 // DataFolder is the client's data folder.
@@ -442,9 +456,11 @@ func isJSTarget(t Target) bool {
 // Detach forgets what was loaded into a world's runtime (it stopped).
 func (m *Manager) Detach(world string) {
 	delete(m.loaded, SafeWorld(world))
+	m.stdForgetLua(world)
 	for k := range m.stdLoaded {
 		if w, _, _ := strings.Cut(k, "\x00"); w == world {
 			delete(m.stdLoaded, k)
+			delete(m.stdRuns, k)
 		}
 	}
 }

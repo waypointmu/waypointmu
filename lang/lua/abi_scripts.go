@@ -64,6 +64,12 @@ func (l luaLine) Replace(text string) bool {
 	return true
 }
 
+// Spans implements abi.LineStyler.
+func (l luaLine) Spans() ([]proto.Span, bool) { return l.st.spans, true }
+
+// SetSpans implements abi.LineStyler.
+func (l luaLine) SetSpans(sp []proto.Span) bool { l.st.setSpans(sp); return true }
+
 // luaTriggers is the script's own triggers in the runtime's rule table.
 type luaTriggers struct {
 	r  *Runtime

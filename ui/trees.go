@@ -50,6 +50,8 @@ type Options struct {
 	// HasHead reports whether a head is attached that can draw a session's workspaces.
 	// Nil means yes.
 	HasHead func(session string) bool
+	// Warn hears what a package's tree could not do (a list cut short). Nil: nobody.
+	Warn func(session string, owner Owner, msg string)
 }
 
 type dataRoot struct {
@@ -118,6 +120,9 @@ func (t *Trees) Subscribe(fn func(Update)) (cancel func()) {
 }
 
 func (t *Trees) publish(u Update) {
+	for i := range u.Patches {
+		stripEach(u.Patches[i].Sub)
+	}
 	ids := make([]int, 0, len(t.subs))
 	for id := range t.subs {
 		ids = append(ids, id)
@@ -299,8 +304,9 @@ func (t *Trees) Data(session, root string) (Value, bool) {
 // writes changed values into ts.Root and returns the set_prop patches for them. Path bindings
 // are evaluated first, then computed ones ("=expr"), so a computed value sees this update's data.
 func (t *Trees) rebind(ts *TreeSnapshot, root string) []Patch {
-	var out []Patch
+	out := t.expandEach(ts) // lists first: their children are made and bound before the rest
 	set := func(n *Node, prop string, v Value) {
+		v = fitProp(n.Widget, prop, v)
 		old, had := n.Props[prop]
 		if (v == nil && !had) || (had && reflect.DeepEqual(old, v)) {
 			return
@@ -340,7 +346,7 @@ func (t *Trees) rebind(ts *TreeSnapshot, root string) []Patch {
 			if err != nil {
 				continue
 			}
-			set(n, prop, e.Eval(t.scope(ts.Session, n, anc)))
+			set(n, prop, e.Eval(t.scope(ts.Session, ts.Owner, n, anc)))
 		}
 		anc = append(anc, n)
 		for _, c := range n.Children {
@@ -385,6 +391,11 @@ func (t *Trees) evalPath(session string, path Path) Value {
 	return nil
 }
 
+const (
+	maxCachedExprs = 4096
+	maxCachedSrc   = 1024
+)
+
 // expr parses (and caches) a computed binding's expression.
 func (t *Trees) expr(src string) (*Expr, error) {
 	if e, ok := t.exprs[src]; ok {
@@ -394,16 +405,19 @@ func (t *Trees) expr(src string) (*Expr, error) {
 	if err != nil {
 		return nil, err
 	}
-	if t.exprs == nil {
+	// a list's entries write their values into their expressions: there is no end of new ones
+	if t.exprs == nil || len(t.exprs) >= maxCachedExprs {
 		t.exprs = map[string]*Expr{}
 	}
-	t.exprs[src] = e
+	if len(src) <= maxCachedSrc {
+		t.exprs[src] = e
+	}
 	return e, nil
 }
 
 // scope resolves a computed binding's names: the node's "scope" prop (name -> data path), its own
 // props, its "vars" prop, then each ancestor's "vars", nearest first.
-func (t *Trees) scope(session string, n *Node, anc []*Node) func(string) (Value, bool) {
+func (t *Trees) scope(session string, owner Owner, n *Node, anc []*Node) func(string) (Value, bool) {
 	return func(name string) (Value, bool) {
 		if sc, ok := n.Props["scope"].(map[string]Value); ok {
 			if s, ok := sc[name].(string); ok {
@@ -430,8 +444,26 @@ func (t *Trees) scope(session string, n *Node, anc []*Node) func(string) (Value,
 				}
 			}
 		}
-		return nil, false
+		return t.dataName(session, owner, name)
 	}
+}
+
+// dataName is an expression's name that is no prop or var: "gmcp" and "var" are the session's
+// roots of that name, "data" the tree owner's own (ui/wm DataRoot).
+func (t *Trees) dataName(session string, owner Owner, name string) (Value, bool) {
+	switch name {
+	case "gmcp", "var":
+		if d, ok := t.data[session][name]; ok {
+			return d.v, true
+		}
+	case "data":
+		for root, d := range t.data[session] {
+			if d.owner == owner && strings.HasPrefix(root, "data~") {
+				return d.v, true
+			}
+		}
+	}
+	return nil, false
 }
 
 // checkBinding validates a binding: a data path, or "=" and an expression.
@@ -454,6 +486,7 @@ func (t *Trees) Snapshot(session string) Snapshot {
 		}
 		c := *ts
 		c.Root = ts.Root.Clone()
+		stripEach(c.Root)
 		s.Trees = append(s.Trees, c)
 	}
 	return s
@@ -503,7 +536,7 @@ func (t *Trees) Emit(tree string, node NodeID, ev string, v Value) error {
 		cmd, args := t.expandVerb(ts.Session, a.Command, a.Args)
 		if m, ok := nv.(map[string]Value); ok { // a row picked from a list fills the rest ({id})
 			for k, v := range m {
-				cmd = strings.ReplaceAll(cmd, "{"+k+"}", Format(v))
+				cmd = strings.ReplaceAll(cmd, "{"+k+"}", stripControl(Format(v))) // data never adds a line
 			}
 		}
 		t.opt.Commands.RunCommand(ts.Session, ts.Owner, cmd, args)
@@ -536,7 +569,7 @@ func (t *Trees) expandVerb(session, cmd string, args map[string]Value) (string, 
 			}
 		}
 		res[k] = v
-		cmd = strings.ReplaceAll(cmd, "{"+k+"}", Format(v))
+		cmd = strings.ReplaceAll(cmd, "{"+k+"}", stripControl(Format(v))) // data never adds a line
 	}
 	return cmd, res
 }
@@ -576,9 +609,15 @@ func validateTree(root *Node) error {
 	if err := checkIDs(root); err != nil {
 		return err
 	}
+	if countAll(root) > maxTreeNodes {
+		return fmt.Errorf("ui: more than %d nodes", maxTreeNodes)
+	}
 	var err error
 	walk(root, nil, func(n, _ *Node) bool {
 		if err = validateNode(n); err != nil {
+			return false
+		}
+		if err = validateEach(n); err != nil {
 			return false
 		}
 		for _, prop := range sortedBinds(n) {
@@ -629,4 +668,12 @@ func clonePatches(ps []Patch) []Patch {
 		out[i] = p
 	}
 	return out
+}
+
+// Validate checks a tree as Mount does: ids, node count, widgets, props, events and bindings.
+func Validate(root *Node) error {
+	if root == nil {
+		return errors.New("ui: a nil tree")
+	}
+	return validateTree(root)
 }

@@ -131,6 +131,7 @@ func (c jsCtx) Hosts() abi.Hosts {
 	h.GPlus, h.Control = c.r.rt.rs.o.GPlus, c.r.rt.rs.o.Control
 	o := c.r.rt.rs.o
 	h.Focus, h.ClipboardSet, h.ClipboardGet, h.ArrangementPath = o.Focus, o.Clipboard, o.ClipboardRead, o.ArrangementPath
+	h.ArrangementDefault = o.ArrangementDefault
 	h.KV = func() (store.KV, error) {
 		s, err := c.r.storage()
 		return s.KV, err
@@ -190,9 +191,16 @@ func (c jsCtx) Hosts() abi.Hosts {
 	if p := r.owner; p.Kind != perm.User && p.ID != "" {
 		id := p.ID
 		h.PkgID = func() string { return id }
+		h.Channel = func() (*abi.Channel, error) {
+			if r.std != nil && r.std.Channel != nil {
+				return r.std.Channel, nil
+			}
+			return abi.NewChannel(r.session() + "\x00pkg:" + id), nil
+		}
 	}
 	h.OpenPkgManager = o.OpenPackageManager
 	h.Form = o.Form
+	h.Theme = o.Theme
 	if o.PkgSettings != nil {
 		h.PkgSettingsOf = func(id string) (abi.PkgSettings, error) {
 			ps, ok := o.PkgSettings(r.rt.world, perm.Principal{Kind: perm.WorldPkg, ID: id, World: r.rt.world})
@@ -282,6 +290,14 @@ func runEntry(r *Realm, e *abi.Entry, a args) (any, error) {
 func (r *Realm) plainArgs(e *abi.Entry, a args) abi.Args {
 	pa := make(abi.Args, len(a))
 	for i, raw := range a {
+		if i > 0 && (e.Path == "events.raise" || e.Path == "pkg.raise") {
+			// event data is data: nothing in it stands for a function
+			var v any
+			if json.Unmarshal(raw, &v) == nil {
+				pa[i] = v
+			}
+			continue
+		}
 		if i < len(e.Params) && e.Params[i].Type == "json" {
 			// the script's own JSON text, kept as written (key order); null or empty is absent
 			if t := strings.TrimSpace(string(raw)); t != "" && t != "null" {

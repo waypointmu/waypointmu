@@ -53,8 +53,8 @@ func TestStageReflectionKeepsLighting(t *testing.T) {
 	cols := [3][3]float32{cx, cy, cz}
 	var wn, ln [3]float32
 	for i := 0; i < 3; i++ {
-		wn[i] = cx[i]*n[0] + cy[i]*n[1] + cz[i]*n[2]    // the normal in the world: R n
-		ln[i] = dot3f(L, cols[i])                       // the light in the model: R^T L, as the scene does
+		wn[i] = cx[i]*n[0] + cy[i]*n[1] + cz[i]*n[2] // the normal in the world: R n
+		ln[i] = dot3f(L, cols[i])                    // the light in the model: R^T L, as the scene does
 	}
 	var a, b float64
 	for i := 0; i < 3; i++ {
@@ -94,7 +94,7 @@ func boxInto(m *ZModel, lo, hi [3]float32) {
 		e1 := [3]float32{m.vx[b] - m.vx[a], m.vy[b] - m.vy[a], m.vz[b] - m.vz[a]}
 		e2 := [3]float32{m.vx[cc] - m.vx[a], m.vy[cc] - m.vy[a], m.vz[cc] - m.vz[a]}
 		n := [3]float32{e1[1]*e2[2] - e1[2]*e2[1], e1[2]*e2[0] - e1[0]*e2[2], e1[0]*e2[1] - e1[1]*e2[0]}
-		mid := [3]float32{(m.vx[a] + m.vx[b] + m.vx[cc]) / 3 - c[0], (m.vy[a] + m.vy[b] + m.vy[cc]) / 3 - c[1], (m.vz[a] + m.vz[b] + m.vz[cc]) / 3 - c[2]}
+		mid := [3]float32{(m.vx[a]+m.vx[b]+m.vx[cc])/3 - c[0], (m.vy[a]+m.vy[b]+m.vy[cc])/3 - c[1], (m.vz[a]+m.vz[b]+m.vz[cc])/3 - c[2]}
 		if n[0]*mid[0]+n[1]*mid[1]+n[2]*mid[2] < 0 {
 			n = [3]float32{-n[0], -n[1], -n[2]}
 		}

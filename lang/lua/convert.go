@@ -15,6 +15,25 @@ import (
 
 const maxConvDepth = 32
 
+// A widget tree takes two table levels a widget, and a template may nest 64 of them. Only tree
+// conversions get that far: they start at depth treeDepth, below zero.
+const (
+	maxTreeDepth = 160
+	treeDepth    = maxConvDepth - maxTreeDepth
+)
+
+// maxConvValues bounds the values one conversion makes. The depth limit does not: a table shared
+// by entries is converted once for each, so thirty small tables can stand for 2^30 values.
+const maxConvValues = 1 << 20
+
+// spend takes a table's entries from a conversion's budget.
+func spend(left *int, n int) error {
+	if *left -= n + 1; *left < 0 {
+		return fmt.Errorf("value has too many values (over %d; shared tables count each time)", maxConvValues)
+	}
+	return nil
+}
+
 // ---------------------------------------------------------------- colours
 
 // colorFromLua converts a Lua colour value: an integer 0-255 (palette index)
@@ -291,8 +310,8 @@ func toLuaD(L *glua.LState, v any, depth int) glua.LValue {
 		return colorToLua(x)
 	case []any:
 		t := L.CreateTable(len(x), 0)
-		for _, e := range x {
-			t.Append(toLuaD(L, e, depth+1))
+		for i, e := range x {
+			t.RawSetInt(i+1, toLuaD(L, e, depth+1)) // not Append: it drops a nil, and what follows moves down
 		}
 		return t
 	case []string:
@@ -333,12 +352,22 @@ func toLuaD(L *glua.LState, v any, depth int) glua.LValue {
 func fromLua(v glua.LValue) (any, error) { return fromLuaD(v, 0) }
 
 func fromLuaD(v glua.LValue, depth int) (any, error) {
+	left := maxConvValues
+	return fromLuaN(v, depth, &left)
+}
+
+func fromLuaN(v glua.LValue, depth int, left *int) (any, error) {
 	if depth > maxConvDepth {
 		return nil, fmt.Errorf("value nested too deeply (cycle?)")
 	}
 	switch x := v.(type) {
 	case *glua.LNilType:
 		return nil, nil
+	case *glua.LUserData:
+		if isJSONNull(x) {
+			return nil, nil // json.null passed on to another call
+		}
+		return nil, fmt.Errorf("cannot store a userdata")
 	case glua.LBool:
 		return bool(x), nil
 	case glua.LNumber:
@@ -353,10 +382,13 @@ func fromLuaD(v glua.LValue, depth int) (any, error) {
 		n := x.Len()
 		count := 0
 		x.ForEach(func(_, _ glua.LValue) { count++ })
-		if n > 0 && count == n {
+		if err := spend(left, count); err != nil {
+			return nil, err
+		}
+		if n > 0 && count == n && filled(x, n) {
 			arr := make([]any, 0, n)
 			for i := 1; i <= n; i++ {
-				e, err := fromLuaD(x.RawGetInt(i), depth+1)
+				e, err := fromLuaN(x.RawGetInt(i), depth+1, left)
 				if err != nil {
 					return nil, err
 				}
@@ -380,7 +412,7 @@ func fromLuaD(v glua.LValue, depth int) (any, error) {
 				ferr = fmt.Errorf("table key must be string or number, got %s", k.Type())
 				return
 			}
-			ev, err := fromLuaD(e, depth+1)
+			ev, err := fromLuaN(e, depth+1, left)
 			if err != nil {
 				ferr = err
 				return
@@ -393,6 +425,17 @@ func fromLuaD(v glua.LValue, depth int) (any, error) {
 		return obj, nil
 	}
 	return nil, fmt.Errorf("cannot convert %s to a stored value", v.Type())
+}
+
+// filled reports that t holds every index 1..n. Without it a table with a hole and a named key has as many
+// entries as its length and would lose the key.
+func filled(t *glua.LTable, n int) bool {
+	for i := 1; i <= n; i++ {
+		if t.RawGetInt(i) == glua.LNil {
+			return false
+		}
+	}
+	return true
 }
 
 func sortedKeys[V any](m map[string]V) []string {

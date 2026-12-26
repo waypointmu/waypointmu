@@ -16,11 +16,11 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
 
-	"github.com/waypointmu/gmcpkg"
 	"github.com/waypointmu/waypointmu/fetch"
 	"github.com/waypointmu/waypointmu/lang/lua"
 	"github.com/waypointmu/waypointmu/lang/lua/mudlet"
@@ -43,7 +43,7 @@ func (e *Engine) pkgManager() *mpkg.Manager {
 		MudletHome: e.mudletHome,
 		Loop:       e.loop,
 		Fetch: func() *fetch.Client {
-			return fetch.New(fetch.Config{CacheDir: filepath.Join(data, "cache", "fetch"), UserAgent: WireName + "/" + e.o.Version, MaxSize: mpkg.MaxArchive, HTTP: e.o.HTTP})
+			return fetch.New(fetch.Config{CacheDir: filepath.Join(data, "cache", "fetch"), UserAgent: WireName + "/" + e.o.Version, MaxSize: mpkg.MaxArchive, HTTP: e.webClient(fetch.DefaultTimeout)})
 		},
 		Target: func(world string) mpkg.Target {
 			if world == "" || isWindowID(world) {
@@ -68,9 +68,11 @@ func (e *Engine) pkgManager() *mpkg.Manager {
 		JS:     e.jsPackageTarget,
 		TF:     engineTF{e},
 		Forget: e.forgetPackageGrant,
-		Std:    mpkg.StdOptions{HTTP: gmcpkg.HTTPOptions{Client: e.o.HTTP}, Platform: "waypointmu-client", Version: e.o.Version, Shipped: pkg.ShippedIDs()},
-		Asker:  pkgAsker{e},
-		Output: e.pkgOutput,
+		// a game's web certificate that does not verify is asked about before its offers are fetched
+		Certificates: e.packageCertificates(),
+		Std:          mpkg.StdOptions{HTTP: e.packageHTTP(), Platform: "waypointmu-client", Version: e.o.Version, Shipped: pkg.ShippedIDs()},
+		Asker:        pkgAsker{e},
+		Output:       e.pkgOutput,
 		// the steps of an install, for the window that asked (not coalesced: each one is shown)
 		Steps:      func(ev mpkg.StepEvent) { e.emitOnce("", "package-step", ev) },
 		PushPolicy: e.mudletPush,
@@ -269,8 +271,10 @@ func (e *Engine) packagesStart(world string) {
 	lua, js := false, false
 	for _, r := range m.List(world) {
 		if r.Enabled {
-			js = js || r.Lang == "js"
-			lua = lua || r.Lang != "js"
+			for _, l := range append([]string{r.Lang}, r.AlsoLangs...) {
+				js = js || l == "js"
+				lua = lua || l != "js"
+			}
 		}
 	}
 	if lua {
@@ -346,7 +350,7 @@ func (e *Engine) packagesNative(world string, rt *lua.Runtime) {
 		return
 	}
 	for _, r := range e.pkgManager().List(world) {
-		if r.Enabled && r.Lang == "lua" {
+		if r.Enabled && (r.Lang == "lua" || slices.Contains(r.AlsoLangs, "lua")) {
 			e.pkgManager().Attach(world, mudlet.TargetFor(rt))
 			return
 		}

@@ -77,4 +77,3 @@ func rawApparentPx(_ RawHost, a rawArgs) (any, error) {
 func rawVerticalFov(_ RawHost, a rawArgs) (any, error) {
 	return mud3d.VerticalFov(a.num(0), int(a.num(1)), int(a.num(2))), nil
 }
-

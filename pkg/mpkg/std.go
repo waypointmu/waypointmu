@@ -352,6 +352,7 @@ func (m *Manager) stdRecord(r gmcpkg.Installed, world string) Record {
 	}
 	if r.Entry != nil {
 		rec.Lang, rec.Entry = r.Entry.Lang, r.Entry.File
+		rec.AlsoLangs = r.Entry.Langs()[1:]
 	}
 	if a, ok := r.Worlds[world]; ok {
 		rec.Breached = stdOffForLimits(a)

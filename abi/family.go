@@ -25,6 +25,8 @@ const (
 	FamBuilder Family = "builder"
 	// FamRegistry: a client-level registry kept in Ctx.State and read by the host (menu.section, worlds.fields, screens).
 	FamRegistry Family = "registry"
+	// FamData: the engine's own values are the point (json.encode/decode: key order, [] against {}), so each engine reads and builds them itself.
+	FamData Family = "data"
 )
 
 // FamilyOf is the family of e: its tag, else derived from how it is declared.

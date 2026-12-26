@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/waypointmu/gmcpkg"
+	"github.com/waypointmu/waypointmu/abi"
 	"github.com/waypointmu/waypointmu/perm"
 	"github.com/waypointmu/waypointmu/pkg/stdlib"
 )
@@ -140,72 +141,80 @@ func (m *Manager) stdStart1(world, id string, t Target) error {
 		}
 	}
 	lang := r.Entry.Lang
-	switch lang {
-	case "tf":
-		if world != "" {
-			return fmt.Errorf("%s is TF, which runs for the whole client: /package -g -e %s", id, id)
+	switch {
+	case lang == "tf" && world != "":
+		return fmt.Errorf("%s is TF, which runs for the whole client: /package -g -e %s", id, id)
+	case lang != "tf" && lang != "js" && lang != "lua":
+		return fmt.Errorf("%s: this client does not run %s", id, lang)
+	}
+	// every runtime the package needs is there before any of it runs: making one attaches it, which starts the
+	// packages of its language, this one among them
+	entry, err := m.stdRuntime(world, r, lang, t)
+	if err != nil {
+		return err
+	}
+	for _, sc := range r.Entry.Also {
+		if _, err := m.stdRuntime(world, r, sc.Lang, t); err != nil {
+			return fmt.Errorf("%s (also %s): %w", id, sc.File, err)
 		}
-		if m.o.TF == nil {
-			return errors.New("this client cannot run TF packages")
-		}
-		if err := m.o.TF.LoadTF(rec.Owner(), filepath.Join(loaded.Dir, filepath.FromSlash(r.Entry.File))); err != nil {
-			return err
-		}
-	case "js":
-		jt := m.jsTarget(world)
-		if jt == nil {
-			return fmt.Errorf("%s is a JavaScript package and there is no JavaScript runtime now", id)
-		}
-		if m.stdIsLoaded(world, id) {
-			return nil // starting the runtime attached it
-		}
-		if rec.Std, err = m.stdHost(g, world, r); err != nil {
-			return err
-		}
-		rec.Std.Screens = stdScreens(loaded)
-		rec.Std.Official = m.Official(loaded)
-		rec.Std.Memory = m.stdMemory(loaded)
-		if err := jt.LoadWPK(rec, nil); err != nil {
-			return err
-		}
-	case "lua":
-		if !stdWantsMudlet(r) {
-			if rec.Std, err = m.stdHost(g, world, r); err != nil {
-				return err
-			}
-			rec.Std.Memory = m.stdMemory(loaded)
-		}
-		src, err := os.ReadFile(filepath.Join(loaded.Dir, filepath.FromSlash(r.Entry.File)))
+	}
+	if m.stdIsLoaded(world, id) {
+		return nil // starting the runtime attached it
+	}
+	k := stdRunKey(world, id)
+	run := &stdRun{world: world, id: id, also: r.Entry.Also, t: t}
+	// Mudlet-only packages have no host in Lua, so every script of them names the channel itself (abi.PackageChannel)
+	if lang != "tf" {
+		h, err := m.stdHost(g, world, r)
 		if err != nil {
 			return err
 		}
-		switch {
-		case world == "":
-			if m.o.Global != nil {
-				t = m.o.Global()
-			}
-		case t == nil:
-			t = m.target(world)
-		}
-		// a package written for Mudlet alone needs the world in Mudlet mode
-		if world != "" && stdWantsMudlet(r) {
-			if t = m.toMudlet(world, t); t == nil || !t.Mudlet() {
-				return errNoRuntime(world, KindMudlet)
+		h.Screens, h.Official, h.Memory = stdScreens(loaded), m.Official(loaded), m.stdMemory(loaded)
+		if !stdWantsMudlet(r) {
+			m.channelSeq++
+			h.Channel = abi.NewChannel(fmt.Sprintf("%d\x00%s", m.channelSeq, id))
+			if len(run.also) > 0 {
+				h.Channel.Hold() // until every script has started
 			}
 		}
-		if m.stdIsLoaded(world, id) {
-			return nil // starting the runtime attached it
+		if len(run.also) > 0 {
+			// every script sees the same install or upgrade, not the first one only
+			prior := h.LastRun()
+			h.LastRun = func() string { return prior }
 		}
-		if t == nil {
-			return errNoRuntime(world, KindStd)
+		run.host = h
+	}
+	run.rec = rec
+	if len(run.also) > 0 {
+		rec.Failed = func(err error) { m.stdFail(run, err) }
+	}
+	// a JavaScript entry runs later: the also scripts wait for it, so that they find it listening
+	up, marked := false, false
+	started := rec.Started
+	rec.Started = func() {
+		started()
+		if up = true; marked {
+			m.stdStartAlso(run)
 		}
-		if err := t.LoadWPK(rec, src); err != nil {
+	}
+	if err := m.stdLoadScript(run, lang, r.Entry.File, rec, entry); err != nil {
+		return err
+	}
+	m.stdLoaded[k] = lang
+	if len(run.also) > 0 {
+		m.stdRuns[k] = run
+		if run.err != nil { // the entry failed while LoadWPK ran
+			err := run.err
+			m.stdStop(world, id, false)
 			return err
 		}
-	default:
-		return fmt.Errorf("%s: this client does not run %s", id, lang)
 	}
-	m.stdLoaded[stdRunKey(world, id)] = lang
+	marked = true
+	if lang != "js" || up {
+		if err := m.stdStartAlso(run); err != nil {
+			return err
+		}
+	}
 	if lang != "js" { // JavaScript says when it has started
 		m.resume(world)
 	}
@@ -273,6 +282,8 @@ func LuaModules(files string, libs []gmcpkg.Library) func(string) ([]byte, error
 
 // StdHost is what a running package of the standard asks the manager for.
 type StdHost struct {
+	// Channel names the running package's private events (wpmu.pkg.raise), the same for every script of it.
+	Channel    *abi.Channel
 	ClientWide bool
 	// Screens says the package may show its own web page (stdScreens; docs/adr/0006).
 	Screens bool
@@ -385,9 +396,19 @@ func (m *Manager) stdHost(g *gmcpkg.Manager, world string, r gmcpkg.Installed) (
 	}, nil
 }
 
+// stdAsksAndRestarts: asked when first used, by calls that answer at once and so fail until the
+// player says yes. The package is started again then, so that what it asked for is done.
+func stdAsksAndRestarts(permission string) bool {
+	switch engineCap(permission) {
+	case perm.UIArrangement, perm.UITheme:
+		return strings.HasPrefix(permission, gmcpkg.EnginePlatform+"/")
+	}
+	return false
+}
+
 // stdAsks is the client's permission manager when permission is one asked at first use.
 func (m *Manager) stdAsks(permission string) *perm.Manager {
-	if m.o.Perms == nil || permission != "input" && permission != "ui:commands" {
+	if m.o.Perms == nil || permission != "input" && permission != "ui:commands" && !stdAsksAndRestarts(permission) {
 		return nil
 	}
 	return m.o.Perms()
@@ -423,11 +444,31 @@ func (m *Manager) stdAskUse(world, id, permission string) bool {
 		m.stdPending = map[string]bool{}
 	}
 	m.stdPending[k] = true
-	answered, granted := false, false
+	answered, granted, returned := false, false, false
 	pm.Request(p, c, why, func(ok bool) {
 		delete(m.stdPending, k)
 		answered, granted = true, ok
+		run := stdRunKey(world, id)
+		if ok && returned && stdAsksAndRestarts(permission) {
+			if m.stdRestart == nil {
+				m.stdRestart = map[string]bool{}
+			}
+			m.stdRestart[run] = true
+		}
+		// started again once, when the last of this package's questions is answered
+		for other := range m.stdPending {
+			if strings.HasPrefix(other, run+"\x00") {
+				return
+			}
+		}
+		if m.stdRestart[run] {
+			delete(m.stdRestart, run)
+			if _, err := m.stdReload(world, id); err != nil {
+				m.logf(world, "%% %s could not be started again: %v", id, err)
+			}
+		}
 	})
+	returned = true
 	return !answered || granted
 }
 
@@ -469,16 +510,33 @@ func stdWantsMudlet(r gmcpkg.Installed) bool {
 	return mudlet
 }
 
-// stdStop removes what a package made from its runtime.
-func (m *Manager) stdStop(world, id string, uninstall bool) {
+// stdStop removes what a package made from its runtimes.
+func (m *Manager) stdStop(world, id string, uninstall bool) { m.stdDrop(world, id, uninstall, false) }
+
+// stdDrop is stdStop; luaGone says the world's Lua state is closed or new, so nothing is unloaded from it.
+func (m *Manager) stdDrop(world, id string, uninstall, luaGone bool) {
 	k := stdRunKey(world, id)
 	lang := m.stdLoaded[k]
+	run := m.stdRuns[k]
+	delete(m.stdRuns, k)
 	delete(m.waiting, k)
 	delete(m.stdLoaded, k)
 	delete(m.stdFailed, k)
 	if lang == "" {
 		return
 	}
+	if run != nil {
+		if run.host != nil && run.host.Channel != nil {
+			run.host.Channel.Close()
+		}
+		for i := len(run.started) - 1; i >= 0; i-- {
+			m.stdUnloadScript(world, id, run.started[i], uninstall, luaGone)
+		}
+	}
+	m.stdUnloadScript(world, id, lang, uninstall, luaGone)
+}
+
+func (m *Manager) stdUnloadScript(world, id, lang string, uninstall, luaGone bool) {
 	rec := Record{Name: id, Kind: KindStd, World: world, Lang: lang}
 	switch lang {
 	case "tf":
@@ -490,6 +548,9 @@ func (m *Manager) stdStop(world, id string, uninstall bool) {
 			jt.Unload(rec, uninstall)
 		}
 	default:
+		if luaGone {
+			return
+		}
 		var t Target
 		if world == "" {
 			if m.o.Global != nil {
@@ -529,11 +590,7 @@ func (m *Manager) stdAttach(world string, t Target) {
 	js := isJSTarget(t)
 	if !js {
 		// a new Lua state: what was loaded into the old one is gone
-		for k, lang := range m.stdLoaded {
-			if w, _, _ := strings.Cut(k, "\x00"); w == world && lang == "lua" {
-				delete(m.stdLoaded, k)
-			}
-		}
+		m.stdForgetLua(world)
 	}
 	if world == "" || len(m.stdRecords()) == 0 {
 		return
@@ -563,7 +620,7 @@ func (m *Manager) stdAttach(world string, t Target) {
 	var due []string
 	for _, a := range list {
 		r, ok := m.stdGet(world, a.ID)
-		if !ok || !stdListed(r, world) || r.Entry == nil || (r.Entry.Lang == "js") != js || r.Entry.Lang == "tf" {
+		if !ok || !stdListed(r, world) || r.Entry == nil || !stdUses(*r.Entry, js) {
 			continue
 		}
 		if a := r.Worlds[world]; a.Reason == reasonBreached {
@@ -642,16 +699,12 @@ func (m *Manager) stdRecheck() {
 // client: the packages running outside the Lua state (which the client closes) are stopped,
 // and what was loaded is forgotten, so that it runs again when scripts are on.
 func (m *Manager) ScriptsStopped(world string) {
-	for k, lang := range m.stdLoaded {
+	for k := range m.stdLoaded {
 		w, id, _ := strings.Cut(k, "\x00")
 		if world != "" && w != world {
 			continue
 		}
-		if lang == "lua" {
-			delete(m.stdLoaded, k)
-			continue
-		}
-		m.stdStop(w, id, false)
+		m.stdDrop(w, id, false, true) // the client closes the Lua states itself
 	}
 	if world == "" {
 		for w := range m.loaded {

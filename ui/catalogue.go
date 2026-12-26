@@ -45,7 +45,7 @@ type WidgetSpec struct {
 var commonProps = []PropSpec{
 	{Name: "id", Kind: KindString}, {Name: "label", Kind: KindString},
 	{Name: "tone", Kind: KindString, Enum: []string{"ok", "warn", "alert", "accent", "dim"}},
-	{Name: "tip", Kind: KindString}, {Name: "show_if", Kind: KindString},
+	{Name: "tip", Kind: KindString}, {Name: "show_if", Kind: KindAny}, // false hides ("if" binds it)
 	{Name: "style", Kind: KindObject}, {Name: "a11y", Kind: KindObject},
 	// live: a screen reader announces changes to the element's text (ARIA live regions)
 	{Name: "live", Kind: KindString, Enum: []string{"off", "polite", "assertive"}},
@@ -74,9 +74,10 @@ func init() {
 	// (the units of the main console's inset, catalogue_mudlet.go), for a box whose sides differ;
 	// "border" still picks the line style.
 	def(WidgetSpec{Name: "box", Group: "container", Container: true, Props: []PropSpec{p("title", S), enum("border", "none", "line", "rounded", "double", "heavy"), p("collapsible", B), p("open", B),
-		p("borderTop", N), p("borderRight", N), p("borderBottom", N), p("borderLeft", N)}, Events: []string{"toggle"}})
+		p("borderTop", N), p("borderRight", N), p("borderBottom", N), p("borderLeft", N)}, Events: []string{"toggle", "click"}})
 	for _, n := range []string{"row", "col", "grid", "stack"} {
-		def(WidgetSpec{Name: n, Group: "container", Container: true})
+		// a container may be clicked as a whole; its children keep their layout and their own events
+		def(WidgetSpec{Name: n, Group: "container", Container: true, Events: []string{"click"}})
 	}
 	def(WidgetSpec{Name: "tabs", Group: "container", Container: true, Props: []PropSpec{p("selected", A)}, Events: []string{"select"}})
 	def(WidgetSpec{Name: "split", Group: "container", Container: true, Props: []PropSpec{enum("dir", "row", "col"), p("ratio", N), p("resizable", B)}, Events: []string{"resize"}})
@@ -108,7 +109,7 @@ func init() {
 	def(WidgetSpec{Name: "kv", Group: "data", Props: []PropSpec{p("rows", A)}})
 	// Input
 	def(WidgetSpec{Name: "button", Group: "input", Props: []PropSpec{req("text", A), p("enabled", B), p("hold_ms", N), p("key", S), enum("state", "up", "down")}, Events: []string{"click"}})
-	def(WidgetSpec{Name: "toggle", Group: "input", Props: []PropSpec{req("text", A), req("value", A)}, Events: []string{"change"}})
+	def(WidgetSpec{Name: "toggle", Group: "input", Props: []PropSpec{req("text", A), req("value", A), enum("look", "switch", "check")}, Events: []string{"change"}})
 	def(WidgetSpec{Name: "select", Group: "input", Props: []PropSpec{p("options", L), p("value", A)}, Events: []string{"change"}})
 	def(WidgetSpec{Name: "slider", Group: "input", Props: []PropSpec{req("value", A), p("min", N), p("max", N), p("step", N)}, Events: []string{"change"}})
 	def(WidgetSpec{Name: "input", Group: "input", Props: []PropSpec{p("value", A), p("placeholder", S), p("secret", B)}, Events: []string{"change", "submit"}})

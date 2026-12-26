@@ -41,8 +41,9 @@ type Runtime struct {
 	clock Clock
 
 	L        *glua.LState
-	dbs      openDBs    // wpmu.db (db.go)
-	surfaces *gfx.Store // wpmu.gfx.sketch surfaces (gfx.go)
+	jsonNull *glua.LUserData // json.null (json.go)
+	dbs      openDBs         // wpmu.db (db.go)
+	surfaces *gfx.Store      // wpmu.gfx.sketch surfaces (gfx.go)
 	closed   bool
 	gen      uint64
 	cur      callCtx
@@ -81,8 +82,9 @@ type Runtime struct {
 	slots  *slotspec.Registry // the on-screen entries of every script (abi/slotspec)
 	pkgMem map[string]int64   // per-package heap cap per call, by owner (SetPackageMemory)
 
-	gn   gnState               // the gnext object's listeners and timers (gnext.go)
-	envs map[string]*scriptEnv // the environments of loaded chunks, by name (StartPackage)
+	keyOwners map[string]bool       // the names this runtime bound keys under (keys.go)
+	gn        gnState               // the gnext object's listeners and timers (gnext.go)
+	envs      map[string]*scriptEnv // the environments of loaded chunks, by name (StartPackage)
 	// pkgSubs is the installed manifest's <subscribe> list per package owner (LoadPackage); it is
 	// what gnext:subscribe checks first.
 	pkgSubs    map[string][]string
@@ -219,6 +221,7 @@ func (r *Runtime) Reload() error {
 	}
 	r.endPackages()
 	r.closeExts()
+	r.dropKeys("") // the bindings' functions belong to the state being discarded
 	r.teardown()
 	r.reset()
 	var errs []error

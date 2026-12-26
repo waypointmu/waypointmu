@@ -777,6 +777,38 @@ func (c *Client) Textport(session, pkg, action string) (bool, error) {
 
 // ---------------------------------------------------------------- gnext.LocalData
 
+var _ gnext.LocalScreens = (*Client)(nil)
+
+// Present implements gnext.LocalScreens. What a game can drive over GMCP+, an installed package can drive
+// from its script: its screens are presented and places stand in for Player.Place. A game that has
+// welcomed the session drives alone: nothing changes and the result is false.
+func (c *Client) Present(session, pkg string, places []gnext.Place) (bool, error) {
+	cn := c.conns[session]
+	w, ok := c.Engine.World(session)
+	if cn == nil || !ok || c.o.Packages == nil {
+		return false, nil
+	}
+	if _, welcomed := c.o.GNext.Welcome(session); welcomed {
+		return false, nil
+	}
+	if len(places) == 0 {
+		w.SetPlaces(nil)
+		return false, nil
+	}
+	if !slices.Contains(w.Packages(), pkg) {
+		shown := c.o.Packages.Presented(cn.world)
+		i := slices.IndexFunc(shown, func(l gmcpkg.Loaded) bool { return l.Manifest.ID == pkg })
+		if i < 0 {
+			return false, fmt.Errorf("%s has no screens to present here", pkg)
+		}
+		if err := w.AddPackage(spec(shown[i])); err != nil {
+			return false, err
+		}
+	}
+	w.SetPlaces(places)
+	return true, nil
+}
+
 // Publish implements gnext.LocalData. A package may not publish the value of a secret setting
 // of its own: linked packages read what is published.
 func (c *Client) Publish(session, pkg, name string, doc any) error {
