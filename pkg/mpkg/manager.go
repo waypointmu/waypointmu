@@ -213,6 +213,7 @@ type Manager struct {
 	stdRuns    map[string]*stdRun // the running packages with also scripts (std_also.go)
 	channelSeq int                // numbers the starts, for wpmu.pkg.raise
 	stdPending map[string]bool    // first-use questions on screen
+	stdRestart map[string]bool    // to start again when its questions are answered
 	stdFailed  map[string]error
 }
 
