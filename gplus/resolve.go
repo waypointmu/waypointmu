@@ -94,6 +94,8 @@ type layoutCtx struct {
 	prefix string
 	region string
 	show   string // the region show acts on
+	// what the layout's alternative requires of the component system (components.go)
+	components, flex bool
 	// slots fills a slot with the screen of another region; nil: no slots here
 	slots func(region string) *Screen
 	// tokens carried between linked packages, under and over the layout's own
@@ -260,7 +262,7 @@ func (b *builder) node(n gmcpplus.Node, ctx *layoutCtx, depth int) []*Node {
 		}
 		out.Props = map[string]any{}
 		used := b.defProps(def, props, &sc)
-		for k, v := range commonProps {
+		for k, v := range common(ctx.flex) {
 			if val, ok := props[k]; ok && !slices.ContainsFunc(def.Props, func(p gmcpplus.DefProp) bool { return p.Name == k }) {
 				if c, ok := coerce(sc.eval(val), v); ok {
 					out.Props[k] = c
@@ -268,7 +270,7 @@ func (b *builder) node(n gmcpplus.Node, ctx *layoutCtx, depth int) []*Node {
 			}
 		}
 		for name := range props {
-			if _, common := commonProps[name]; !common && !slices.Contains(metaAttrs, name) &&
+			if _, known := common(ctx.flex)[name]; !known && !slices.Contains(metaAttrs, name) &&
 				!slices.ContainsFunc(def.Props, func(p gmcpplus.DefProp) bool { return p.Name == name }) {
 				b.w.code(pkg, "PROP_DROPPED", n.W+"."+name)
 			}
@@ -326,7 +328,7 @@ func (b *builder) node(n gmcpplus.Node, ctx *layoutCtx, depth int) []*Node {
 		}
 		kind, ok := spec.props[name]
 		if !ok {
-			kind, ok = commonProps[name]
+			kind, ok = common(ctx.flex)[name]
 		}
 		if !ok && !spec.optional {
 			code := "PROP_DROPPED"
@@ -714,11 +716,15 @@ func (b *builder) screen(l *gmcpplus.Layout, s gmcpplus.Screen, ctx *layoutCtx) 
 	sc.tokens = tok
 	out := &Screen{Region: ctx.region, Package: sc.pkg.id, ID: s.ID, Title: s.Title, Tokens: tok, Edge: edge}
 	out.Fonts = b.w.fontsFor(sc.pkg, tok)
+	root := s.Root
+	if ctx.components {
+		root = b.expandComponents(root, sc)
+	}
 	// a screen with a slot shows views in the slot's region
-	if r := slotRegion(s.Root, 0); r != "" {
+	if r := slotRegion(root, 0); r != "" {
 		ctx.show = r
 	}
-	out.Nodes = b.nodes(s.Root, ctx, 0)
+	out.Nodes = b.nodes(root, ctx, 0)
 	if out.Nodes == nil {
 		out.Nodes = []*Node{}
 	}
@@ -910,4 +916,20 @@ func (b *builder) decorate(l *gmcpplus.Layout, out *Screen, ctx *layoutCtx) {
 			out.States = append(out.States, s)
 		}
 	}
+}
+
+// common is what every node takes; a layout that requires "flex" takes its properties too.
+func common(flex bool) map[string]propKind {
+	if !flex {
+		return commonProps
+	}
+	out := maps.Clone(commonProps)
+	maps.Copy(out, flexProps)
+	return out
+}
+
+// requires marks what a layout alternative asks of the component system.
+func (c *layoutCtx) requires(a gmcpplus.Alternative) {
+	needs := a.Needs()
+	c.components, c.flex = slices.Contains(needs, ComponentsFeature), slices.Contains(needs, FlexFeature)
 }

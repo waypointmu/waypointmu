@@ -5,6 +5,7 @@
 package lua
 
 import (
+	"fmt"
 	"github.com/waypointmu/waypointmu/abi"
 	"regexp"
 	"sort"
@@ -29,6 +30,10 @@ func snake(s string) string {
 func luaPaths(t *testing.T) map[string]bool {
 	t.Helper()
 	r, h := newRT(t, Options{Front: "gui", Widgets: &fakeWidgets{}})
+	var globals strings.Builder // Global entries: the same paths, outside wpmu
+	for _, ns := range abi.GlobalNamespaces() {
+		fmt.Fprintf(&globals, "walk(%s, \"wpmu.%s\")\n", ns, ns)
+	}
 	if err := r.Exec("w", `
 local out, seen = {}, {}
 local function walk(t, p)
@@ -44,7 +49,7 @@ local function walk(t, p)
   end
 end
 walk(wpmu, "wpmu")
-local s = wpmu.gfx.sketch.surface(8, 8)
+`+globals.String()+`local s = wpmu.gfx.sketch.surface(8, 8)
 for _, m in ipairs({"alpha","arc","bezier","blend","circle","clear","clip","close","ellipse","fill","font","line","lineCap","lineDash","path","polygon","present","rect","resetClip","resetTransform","restore","rotate","roundRect","save","scale","shadow","stroke","text","textWrapped","translate"}) do
   if type(s[m]) == "function" then out[#out+1] = "wpmu.surface." .. m end
 end

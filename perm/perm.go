@@ -84,6 +84,9 @@ const (
 	// change a widget's suggestion rules. A widget only ever starts because the player allowed
 	// the package this.
 	UIWidgets Capability = "ui:widgets"
+	// UITheme lets a package add colour themes to the player's list and ask the player to use one
+	// (wpmu.theme). It never changes what the player sees by itself.
+	UITheme Capability = "ui:theme"
 	// UIBar lets a package put a row of buttons above the input line of its own world
 	// (wpmu.ui.bar). A client-level extension names the world and also needs ui:worlds. The
 	// buttons run the package's code only when the player clicks them.

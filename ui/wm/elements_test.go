@@ -4,6 +4,7 @@ package wm
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 
@@ -345,5 +346,45 @@ func TestToggleButtonAndMenus(t *testing.T) {
 	trees.Emit(tree, "e:l", "menu", "More/Save")
 	if picked != "More/Save" {
 		t.Fatalf("picked %v", picked)
+	}
+}
+
+// reserve puts an inset on the owner's main layer, open even with nothing on it, patched when it
+// changes and gone with the owner.
+func TestElementsReserve(t *testing.T) {
+	w, _, _, _ := newWM(t)
+	w.AttachHead(HeadInfo{ID: "gui", Front: "gui", W: 100, H: 30})
+	e := w.Elements()
+	op, ok := APIOpNamed("reserve")
+	if !ok {
+		t.Fatal("no reserve op")
+	}
+	do := func(arg any) error {
+		_, err := Do(e, op, Call{Owner: game, Args: []any{arg}})
+		return err
+	}
+	inset := func() any { return treeNode(t, w, mainWinFor(game), "layer").Props["inset"] }
+	if err := do(map[string]any{"top": 40.0, "right": 200.0}); err != nil {
+		t.Fatal(err)
+	}
+	if got := fmt.Sprint(inset()); got != "map[bottom:0 left:0 right:200 top:40]" {
+		t.Fatalf("inset %s", got)
+	}
+	mustEl(t, e, game, "label", "a", "", map[string]ui.Value{"text": "x"})
+	if err := do(nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := fmt.Sprint(inset()); got != "map[bottom:0 left:0 right:0 top:0]" {
+		t.Fatalf("cleared %s", got)
+	}
+	if do(map[string]any{"top": -1.0}) == nil || do(map[string]any{"middle": 1.0}) == nil {
+		t.Fatal("a bad size was taken")
+	}
+	if err := do(map[string]any{"left": 8.0}); err != nil {
+		t.Fatal(err)
+	}
+	e.DeleteOwner(game)
+	if _, open := w.windows[mainWinFor(game)]; open {
+		t.Fatal("the layer outlived its owner")
 	}
 }

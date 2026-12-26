@@ -52,6 +52,13 @@ func (c luaCtx) Check(capability string) error {
 	if c.r.may(c.so, p) {
 		return nil
 	}
+	// declared and never answered: the player is asked now, not refused without a word
+	if (capability == "ui:arrangement" || capability == "ui:theme") && c.r.wants(c.so, p) {
+		if c.r.may(c.so, p) {
+			return nil
+		}
+		return fmt.Errorf("%w: %s asks for %q: answer the question in the window; the package starts again when you allow it", abi.ErrPermission, strings.TrimPrefix(c.so.name, "pkg:"), p)
+	}
 	if strings.HasPrefix(capability, "gmcp:send:") {
 		p = capability // said as JavaScript says it
 	}
@@ -78,6 +85,7 @@ func (c luaCtx) Hosts() abi.Hosts {
 	}
 	if v, ok := arrangementHosts.Load(c.r); ok {
 		h.ArrangementPath = v.(ArrangementHost).Path
+		h.ArrangementDefault = v.(ArrangementHost).Default
 	}
 	if v, ok := hintFns.Load(c.r); ok {
 		h.Hints = abi.HintsFunc(v.(HintsFunc))
@@ -145,6 +153,16 @@ func (c luaCtx) Hosts() abi.Hosts {
 		}
 	}
 	h.PkgID = func() string { return strings.TrimPrefix(c.r.pkgOwner(c.so), "pkg:") }
+	h.Channel = func() (*abi.Channel, error) {
+		owner := c.r.pkgOwner(c.so)
+		if owner == "" {
+			return nil, errors.New("wpmu.pkg.on and wpmu.pkg.raise are for packages: this script is not one")
+		}
+		if sp := c.r.std[owner]; sp != nil && sp.Channel != nil {
+			return sp.Channel, nil
+		}
+		return abi.NewChannel(c.r.protocolSession() + "\x00" + owner), nil
+	}
 	c.r.optionalHost(func(x any) bool {
 		o, ok := x.(PackageManagerOpener)
 		if ok {
@@ -156,6 +174,13 @@ func (c luaCtx) Hosts() abi.Hosts {
 		f, ok := x.(FormDialogs)
 		if ok {
 			h.Form = f.Forms()
+		}
+		return ok
+	})
+	c.r.optionalHost(func(x any) bool {
+		t, ok := x.(ThemeDialogs)
+		if ok {
+			h.Theme = t.Themes()
 		}
 		return ok
 	})
@@ -244,7 +269,7 @@ func (c luaCtx) Ask(capability string) error {
 	return fmt.Errorf("%w: %v", abi.ErrPermission, c.r.refusal(c.so, p))
 }
 func (c luaCtx) Owner() string    { return c.so.name }
-func (c luaCtx) KeyOwner() string { return keyOwnerLua(c.r.cur.world, c.so.name) }
+func (c luaCtx) KeyOwner() string { return c.r.ownKeys(keyOwnerLua(c.r.cur.world, c.so.name)) }
 func (c luaCtx) Run(work func() (any, error), done func(any, error)) {
 	if f := c.r.opts.Async; f != nil {
 		f(work, done)
@@ -362,7 +387,7 @@ func (f luaFunc) CallIn(world string, args ...any) (any, error) {
 	}
 	lv := make([]glua.LValue, len(args))
 	for i, a := range args {
-		lv[i] = toLua(f.r.L, a)
+		lv[i] = f.r.argValue(f.so, a)
 	}
 	v, err := f.r.Call(CallHandler, f.so.name, world, f.fn, lv...)
 	if err != nil || v == nil || v == glua.LNil {
@@ -373,6 +398,11 @@ func (f luaFunc) CallIn(world string, args ...any) (any, error) {
 
 // plainValue converts a Lua value to a plain one; a function becomes an abi.Func.
 func (r *Runtime) plainValue(so *scriptEnv, v glua.LValue, depth int) (any, error) {
+	left := maxConvValues
+	return r.plainValueN(so, v, depth, &left)
+}
+
+func (r *Runtime) plainValueN(so *scriptEnv, v glua.LValue, depth int, left *int) (any, error) {
 	if depth > maxConvDepth {
 		return nil, fmt.Errorf("value nested too deeply (cycle?)")
 	}
@@ -388,15 +418,18 @@ func (r *Runtime) plainValue(so *scriptEnv, v glua.LValue, depth int) (any, erro
 			}
 		})
 		if !hasFn {
-			return fromLuaD(x, depth)
+			return fromLuaN(x, depth, left)
 		}
 		n := x.Len()
 		count := 0
 		x.ForEach(func(_, _ glua.LValue) { count++ })
-		if n > 0 && count == n {
+		if err := spend(left, count); err != nil {
+			return nil, err
+		}
+		if n > 0 && count == n && filled(x, n) {
 			arr := make([]any, 0, n)
 			for i := 1; i <= n; i++ {
-				e, err := r.plainValue(so, x.RawGetInt(i), depth+1)
+				e, err := r.plainValueN(so, x.RawGetInt(i), depth+1, left)
 				if err != nil {
 					return nil, err
 				}
@@ -410,7 +443,7 @@ func (r *Runtime) plainValue(so *scriptEnv, v glua.LValue, depth int) (any, erro
 			if ferr != nil {
 				return
 			}
-			p, err := r.plainValue(so, e, depth+1)
+			p, err := r.plainValueN(so, e, depth+1, left)
 			if err != nil {
 				ferr = err
 				return
@@ -420,6 +453,54 @@ func (r *Runtime) plainValue(so *scriptEnv, v glua.LValue, depth int) (any, erro
 		return obj, ferr
 	}
 	return fromLuaD(v, depth)
+}
+
+// argValue is a value given to a script's function: toLua, keeping what a plain table cannot say. A list keeps
+// the places of its nils, and an empty list or one with nils is marked as json.array marks it.
+func (r *Runtime) argValue(so *scriptEnv, v any) glua.LValue {
+	return r.argValueD(so, v, 0)
+}
+
+func (r *Runtime) argValueD(so *scriptEnv, v any, depth int) glua.LValue {
+	if depth > abi.MaxEventDepth {
+		return glua.LNil
+	}
+	switch x := v.(type) {
+	case abi.EmptyTable:
+		return r.L.NewTable()
+	case []any:
+		t := r.L.CreateTable(len(x), 0)
+		holes := false
+		for i, e := range x {
+			lv := r.argValueD(so, e, depth+1)
+			holes = holes || lv == glua.LNil
+			t.RawSetInt(i+1, lv)
+		}
+		if holes || len(x) == 0 {
+			t.Metatable = so.jsonTag(r.L, true)
+		}
+		return t
+	case map[string]any:
+		t := r.L.CreateTable(0, len(x))
+		for k, e := range x {
+			t.RawSetString(k, r.argValueD(so, e, depth+1))
+		}
+		if k, _ := t.Next(glua.LNil); k == glua.LNil {
+			t.Metatable = so.emptyMapTag(r.L) // so that it goes on as a map, not as []
+		}
+		return t
+	case abi.NumberKeyed:
+		t := r.L.CreateTable(0, len(x.M))
+		for k, e := range x.M {
+			if n, ok := x.Numbers[k]; ok {
+				t.RawSet(glua.LNumber(n), r.argValueD(so, e, depth+1))
+			} else {
+				t.RawSetString(k, r.argValueD(so, e, depth+1))
+			}
+		}
+		return t
+	}
+	return toLua(r.L, v)
 }
 
 // plainResult makes a handler's result a plain value for toLua (structs go through JSON).
@@ -445,7 +526,7 @@ func (r *Runtime) bindEntry(L *glua.LState, so *scriptEnv, e *abi.Entry) glua.LG
 				L.ArgError(ae.Arg+1, ae.Msg)
 			}
 			if e.Raise {
-				L.RaiseError("wpmu.%s: %s", e.Path, err.Error())
+				L.RaiseError("%s: %s", e.Name(), err.Error())
 			}
 			L.Push(glua.LNil)
 			L.Push(glua.LString(err.Error()))
@@ -456,11 +537,16 @@ func (r *Runtime) bindEntry(L *glua.LState, so *scriptEnv, e *abi.Entry) glua.LG
 			L.Push(glua.LFalse)
 			return 1
 		}
+		// these carry widget trees, which are deeper than other values
+		depth := 0
+		if e.Path == "ui.compile" || e.Path == "ui._raw.mount" || e.Path == "ui._raw.patch" {
+			depth = treeDepth
+		}
 		a := make(abi.Args, L.GetTop())
 		for i := range a {
 			if i < len(e.Params) && e.Params[i].Type == "json" {
 				if v := L.Get(i + 1); v != glua.LNil {
-					x, err := fromLua(v)
+					x, err := fromLuaD(v, depth)
 					if err != nil {
 						L.ArgError(i+1, err.Error())
 					}
@@ -472,7 +558,13 @@ func (r *Runtime) bindEntry(L *glua.LState, so *scriptEnv, e *abi.Entry) glua.LG
 				}
 				continue
 			}
-			p, err := r.plainValue(so, L.Get(i+1), 0)
+			var p any
+			var err error
+			if i > 0 && (e.Path == "events.raise" || e.Path == "pkg.raise") {
+				p, err = eventValue(L.Get(i + 1))
+			} else {
+				p, err = r.plainValue(so, L.Get(i+1), depth)
+			}
 			if err != nil {
 				L.ArgError(i+1, err.Error())
 			}
@@ -489,7 +581,7 @@ func (r *Runtime) bindEntry(L *glua.LState, so *scriptEnv, e *abi.Entry) glua.LG
 			L.Push(glua.LTrue)
 			return 1
 		}
-		L.Push(toLua(L, plainResult(v)))
+		L.Push(toLuaD(L, plainResult(v), depth))
 		return 1
 	}
 }
@@ -643,7 +735,7 @@ func (r *Runtime) invokeAsyncLua(L *glua.LState, so *scriptEnv, e *abi.Entry, c 
 	if !r.cur.live {
 		return fail(errors.New("not while replaying"))
 	}
-	spec := SuspendSpec{Fn: "wpmu." + e.Path, Timeout: NoTimeout}
+	spec := SuspendSpec{Fn: e.Name(), Timeout: NoTimeout}
 	if e.WaitFor != nil {
 		spec.Timeout = e.WaitFor(a)
 	}

@@ -137,6 +137,34 @@ func (r *Runtime) gnextTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 		return 0
 	})
 
+	// present(places): puts up this package's own screens while no game drives them; places is a list of
+	// {kind=, id=, label=}, and none takes them down. Returns whether the package drives now.
+	fn("present", func(L *glua.LState) int {
+		if !r.gnAbsent(so) {
+			if s, ok := r.gnClient(L).Local().(gnext.LocalScreens); ok {
+				var places []gnext.Place
+				if t, ok := L.Get(2).(*glua.LTable); ok {
+					for i := 1; i <= t.Len(); i++ {
+						p, ok := t.RawGetInt(i).(*glua.LTable)
+						if !ok {
+							L.ArgError(2, "each place is a table with kind and id")
+						}
+						str := func(k string) string { v, _ := p.RawGetString(k).(glua.LString); return string(v) }
+						places = append(places, gnext.Place{Kind: str("kind"), ID: str("id"), Label: str("label")})
+					}
+				}
+				on, err := s.Present(r.gnSession(r.cur.world), pkgID(so.name), places)
+				if err != nil {
+					L.RaiseError("gnext:present: %v", err)
+				}
+				L.Push(glua.LBool(on))
+				return 1
+			}
+		}
+		L.Push(glua.LFalse)
+		return 1
+	})
+
 	// textport(action): "expand", "shrink", "toggle" or nothing to ask; returns whether the
 	// player's text pane is raised. False where the client has no screen for it.
 	fn("textport", func(L *glua.LState) int {

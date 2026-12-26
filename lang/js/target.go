@@ -61,6 +61,9 @@ func (t Target) LoadWPK(rec mpkg.Record, _ []byte) error {
 		t.rt.settled(rec.Name)
 		if err != nil {
 			t.rt.rs.logf("error", rec.Name, "load: %v", err)
+			if rec.Failed != nil {
+				rec.Failed(err)
+			}
 		} else if owed && r != nil {
 			r.connectionEvent("connect")
 		}
@@ -70,7 +73,7 @@ func (t Target) LoadWPK(rec mpkg.Record, _ []byte) error {
 	}
 	var std *PackageInfo
 	if h := rec.Std; h != nil {
-		std = &PackageInfo{ID: rec.Name, Version: rec.Version, World: rec.World, ClientWide: h.ClientWide, Dir: rec.Path, Screens: h.Screens, Official: h.Official, Memory: h.Memory,
+		std = &PackageInfo{Channel: h.Channel, ID: rec.Name, Version: rec.Version, World: rec.World, ClientWide: h.ClientWide, Dir: rec.Path, Screens: h.Screens, Official: h.Official, Memory: h.Memory,
 			Allowed: h.Allowed, Ask: h.Ask, Breached: h.Breached, Linked: h.Linked, LastRun: h.LastRun, SetLastRun: h.SetLastRun}
 		if h.Storage != nil {
 			std.Storage = h.Storage

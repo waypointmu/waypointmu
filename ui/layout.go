@@ -180,10 +180,19 @@ func (s *solver) eff(n *Node) Layout {
 		o = l.TUI
 	}
 	if o != nil {
-		for _, f := range []struct{ dst, src *string }{{&l.Dir, &o.Dir}, {&l.X, &o.X}, {&l.Y, &o.Y}, {&l.W, &o.W}, {&l.H, &o.H}, {&l.MinW, &o.MinW}, {&l.MinH, &o.MinH}, {&l.MaxW, &o.MaxW}, {&l.MaxH, &o.MaxH}, {&l.Gap, &o.Gap}, {&l.Pad, &o.Pad}, {&l.Overflow, &o.Overflow}} {
+		for _, f := range []struct{ dst, src *string }{{&l.Dir, &o.Dir}, {&l.X, &o.X}, {&l.Y, &o.Y}, {&l.W, &o.W}, {&l.H, &o.H}, {&l.MinW, &o.MinW}, {&l.MinH, &o.MinH}, {&l.MaxW, &o.MaxW}, {&l.MaxH, &o.MaxH}, {&l.Gap, &o.Gap}, {&l.Pad, &o.Pad}, {&l.Overflow, &o.Overflow}, {&l.Basis, &o.Basis}, {&l.Justify, &o.Justify}, {&l.Align, &o.Align}, {&l.AlignSelf, &o.AlignSelf}} {
 			if *f.src != "" {
 				*f.dst = *f.src
 			}
+		}
+		if o.Grow != 0 {
+			l.Grow = o.Grow
+		}
+		if o.Shrink != nil {
+			l.Shrink = o.Shrink
+		}
+		if o.Wrap {
+			l.Wrap = true
 		}
 		if o.Weight != 0 {
 			l.Weight = o.Weight
@@ -203,7 +212,7 @@ func (s *solver) eff(n *Node) Layout {
 
 func (s *solver) visible(n *Node) bool {
 	l := s.eff(n)
-	if l.Hidden {
+	if l.Hidden || condHidden(n) {
 		return false
 	}
 	if len(l.Only) > 0 && s.front != "" {
@@ -211,6 +220,15 @@ func (s *solver) visible(n *Node) bool {
 	}
 	return s.front != "tui" || !terminalHides(n)
 }
+
+// condHidden reports a node whose condition (show_if, what "if" compiles to) is false.
+func condHidden(n *Node) bool {
+	v, ok := n.Props["show_if"].(bool)
+	return ok && !v && n.Widget != "textport"
+}
+
+// CondHidden reports a node its condition hides: a head neither draws nor reads it.
+func CondHidden(n *Node) bool { return condHidden(n) }
 
 func (s *solver) record(n *Node, x, y, w, h float64, flags Box) {
 	b := flags
@@ -272,6 +290,18 @@ func (s *solver) place(n *Node, x, y, w, h float64) error {
 				return err
 			}
 		}
+	case (dir == "col" || dir == "row" || dir == "") && s.flexes(l, kids):
+		ok, err := s.flex(kids, dir == "row", l, cx, cy, cw, ch)
+		if err != nil {
+			return err
+		}
+		if !ok && dir == "row" {
+			flags.Reflowed = true
+			if ok, err = s.flex(kids, false, l, cx, cy, cw, ch); err != nil {
+				return err
+			}
+		}
+		flags.Overflow = !ok
 	case dir == "grid":
 		if err := s.placeGrid(l, kids, cx, cy, cw, ch); err != nil {
 			return err

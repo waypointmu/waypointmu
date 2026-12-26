@@ -51,6 +51,13 @@ func (m *Manager) RenameWorld(world, newName string) error {
 				m.stdLoaded[stdRunKey(newName, id)] = lang
 			}
 		}
+		for k, run := range m.stdRuns {
+			if w, id, _ := strings.Cut(k, "\x00"); w == world {
+				delete(m.stdRuns, k)
+				run.world, run.rec.World = newName, newName
+				m.stdRuns[stdRunKey(newName, id)] = run
+			}
+		}
 		for _, set := range []map[string]bool{m.selected, m.waiting} {
 			for k := range set {
 				if w, id, _ := strings.Cut(k, "\x00"); w == world {

@@ -8,6 +8,80 @@ Source: `lang/js/api.go`, `lang/js/api_core.go`, `lang/lua/api.go`, docs/design/
 
 GMCP: `wpmu.gmcp.on(pkg, fn)` (JS) delivers messages of a GMCP package as `fn(name, data)`: the event name (`"gmcp.Room.Info"`) and the decoded body of that message (`null` for a message without one), which stays that message's even if a newer one has already replaced it in the tree. Names match exactly, including case. In Lua, `wpmu.on("gmcp", fn)` gets `{package, data}`. `wpmu.gmcp.get(path)` reads the current value; `wpmu.gmcp.tree()` the whole state; `wpmu.gmcp.send(pkg, data)` needs `gmcp:<pkg>`; `wpmu.gmcp.claim(prefix, fn)` needs `gmcp:<prefix>`. The `gnext` object adds `data`, `on(kind, ...)`, `subscribe`, `publish`, `send(verb, args, fn)`, `textport`, `timer`, `log` (`api_gnext.go`).
 
+### What an event carries
+
+This holds for `wpmu.events.raise` and `wpmu.pkg.raise`, in one language or between two. Every listener gets its own copy: changing it changes nothing for the sender or for another listener. Listeners run before `raise` returns, a listener may raise again (runaway recursion ends in an error), and what is raised before anybody listens is lost (but see [private events during a package's start](#raised-before-the-other-script-listens)). Where Lua reports a failed call by returning `nil, message`, JavaScript throws.
+
+| Raised | Arrives |
+|---|---|
+| text | the same text. A Lua string that is not UTF-8 reaches JavaScript with U+FFFD for the bad bytes, and a lone surrogate reaches Lua as U+FFFD: send bytes with `base64.encode` |
+| numbers | doubles: whole numbers are exact up to 2^53, larger ones are rounded (send those as text). `-0` from JavaScript is `0` |
+| NaN, Inf | Lua: `raise` is an error. JavaScript: nil |
+| booleans | the same |
+| `nil`, `json.null`, `null`, `undefined` | nil in Lua, `null` in JavaScript (`undefined` is `null` too). Arguments keep their places: `raise(n, 1, nil, 3)` is three arguments |
+| array, list | the same. JavaScript `[1,null,3]` or `[1,,3]` reaches Lua with 1 and 3 in their places (`t[2]` is nil) and marked as `json.array` marks it, so it goes on as `[1,null,3]`; `#t` of such a table is not reliable |
+| Lua table with keys exactly 1..n | a list |
+| Lua table with holes, other keys, or both | a map: `{1,nil,3}` is `{"1":1,"3":3}` in JavaScript. For `[1,null,3]` write `json.array({1,nil,3})`. A Lua listener gets the number keys back as numbers; after passing through JavaScript they are text |
+| empty Lua table `{}` | `[]` in JavaScript, so that a list which happens to be empty has `length` and `forEach`; reading a member of it is `undefined` and `Object.keys` is empty, as for an empty object. A Lua listener gets an empty table. `json.object({})` is `{}`. `json.encode({})` is still `{}` |
+| empty array or object from JavaScript | an empty table that goes on as what it was, `[]` or `{}`, while it stays empty |
+| absent members | a member that is `null` or `undefined` is not there in Lua |
+| boolean or table keys, a key both as `1` and `"1"` | error (Lua) |
+| function | nil in a list, no member in a map (as `JSON.stringify` does) |
+| coroutine, other userdata | error (Lua) |
+| `Date` | its ISO text. `Map`, `Set` become `{}`; `BigInt` is an error |
+| a table or object that contains itself | error |
+| nesting deeper than 128 | error |
+
+A script that expects a map and may get an empty one must not add members to it and pass it on: they are lost from an array. Start a new object (`const m = { ...received }`), or have Lua send `json.object(t)`.
+
+Size is bounded by the script's memory and, from Lua, by 1,048,576 values in one argument.
+
+## Packages with scripts in two languages
+
+An entry may name more scripts in `also`, one for each other language:
+
+```json
+"entries": [{ "lang": "lua", "file": "main.lua", "priority": 1, "requires": ["entry-also"],
+              "also": [{ "lang": "js", "file": "widgets/comms.js" }] }]
+```
+
+They are one package: one id, one set of permissions and settings, started and stopped together. `requires` must hold `entry-also`, so that a client which cannot do this leaves the entry alone (give such clients a second entry without `also`, with a higher `priority` number). The entry has run its top level and `start` before an `also` script starts. A script of `also` that does not load stops the whole package. Libraries named in an entry's `libraries` are the entry's alone, and calls to the package's exports reach the entry only.
+
+The scripts talk through events that no other package can hear or raise:
+
+- `wpmu.pkg.on(name, fn)` returns a handle; `wpmu.pkg.off(handle)` removes it.
+- `wpmu.pkg.raise(name, ...args)` calls every `pkg.on` listener of that name in this package.
+
+Use these, not `wpmu.events`, for anything that makes the package act: `wpmu.events` is one bus for all of a world's scripts, so any of them can raise any name.
+
+### Raised before the other script listens
+
+The entry runs first, and a JavaScript script loads after the call that starts it. So while a package with `also` scripts is starting, a `pkg.raise` that nobody listens for is held, and so is every later raise of the same name, until every script has started. Then they are delivered, in the order raised, to whoever listens by then, and the rest is dropped.
+
+- This is `wpmu.pkg` only, and only during the start. Afterwards, and for a package with one script, nothing is kept.
+- A held `raise` returns before any listener has run.
+- "Listens" means any script of the package, the raiser included: a name your own script already listens for is delivered at once, to the listeners there are.
+- Register with `pkg.on` while the script loads (its top level or `start`, before any `await`). A later registration gets nothing held.
+- At most 64 raises and about 1 MiB are held; the next one is an error.
+
+For example, the entry answers as soon as the other script says it is there:
+
+```lua
+-- main.lua
+return { start = function(api)
+  wpmu.pkg.on("say", function(text) api:send("say " .. text) end)
+  wpmu.pkg.on("ready", function() wpmu.pkg.raise("channels", {"public", "guild"}) end)
+end }
+```
+
+```js
+// widgets/comms.js
+export function start(api) {
+  wpmu.pkg.on("channels", (names) => api.log("info", names.join(", ")));
+  wpmu.pkg.raise("ready");
+}
+```
+
 ## Platform events for layout packages
 
 Raised on the bus with `wpmu.events.on(name, fn)`; they carry one object.

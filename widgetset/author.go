@@ -86,6 +86,10 @@ func authorFromHint(raw []byte, source string) (Author, bool) {
 	return authorFromDef(d, source), true
 }
 
+// ParseAuthor checks the name, icon, region and rules of a widget a manifest declares, as for
+// attributes.widget: the entries of attributes.provides take the same ones.
+func ParseAuthor(raw []byte) (Author, bool) { return authorFromHint(raw, "manifest") }
+
 // headerAuthor reads a "// @widget {json}" or "-- @widget {json}" line from the top of a script.
 func headerAuthor(path string) (Author, bool) {
 	f, err := os.Open(path)

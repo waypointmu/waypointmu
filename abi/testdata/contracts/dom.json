@@ -1,0 +1,42 @@
+{
+ "contract": "dom",
+ "cases": [
+  {
+   "name": "documents",
+   "steps": [
+    {
+     "call": "dom.create",
+     "args": ["<p id=a>x</p>"]
+    },
+    {
+     "call": "dom.create",
+     "args": [1],
+     "expect": {
+      "err": "markup"
+     }
+    }
+   ]
+  },
+  {
+   "name": "operations",
+   "engines": ["js"],
+   "steps": [
+    {
+     "call": "dom.create",
+     "args": ["<p id=a>x</p>"]
+    },
+    {
+     "call": "dom._call",
+     "args": [1, 0, "getElementById", ["a"]]
+    },
+    {
+     "call": "dom._call",
+     "args": [2, 0, "unsupported", []],
+     "expect": {
+      "err": "closed"
+     }
+    }
+   ]
+  }
+ ]
+}

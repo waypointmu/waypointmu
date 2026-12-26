@@ -134,6 +134,13 @@ type TextportControl interface {
 	Textport(session, pkg, action string) (bool, error)
 }
 
+// LocalScreens is optionally provided by LocalData: a package puts up its own screens while no game
+// drives the presentation (gnext.present). places are what a game would send as Player.Place; none takes
+// them down again. The result is whether the package drives now.
+type LocalScreens interface {
+	Present(session, pkg string, places []Place) (bool, error)
+}
+
 // SetLocal gives the script contract its local data.
 func (c *Client) SetLocal(l LocalData) { c.local = l }
 

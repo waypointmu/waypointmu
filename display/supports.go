@@ -223,6 +223,11 @@ func (c Caps) Supports(name string, o SupportOptions) Level {
 		"menu.context", "editor.syntax":
 		return b(!headless)
 
+	case "ui.compile", "ui.components", "ui.xml": // the template compiler: the client's own, no head needed
+		return Full
+	case "ui.each", "layout.flex", "layout.wrap", "layout.justify": // docs/design/41-component-system.md
+		return b(!headless)
+
 	case "session.capture", "gmcp", "ui.bind", "fetch":
 		if headless && !o.Session {
 			return None

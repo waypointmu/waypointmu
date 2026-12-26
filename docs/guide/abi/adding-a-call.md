@@ -74,6 +74,7 @@ A call that needs more than plain values in and out belongs to a family. Each fa
 | chain | fluent targets (`wpmu.ui.target(addr).put/remove/list/need/request`, slots, windows) | leaf entries taking the address first (`ui._raw.target.*`) | prelude builds the frozen object | `abi_target.go` builds the table (dot or colon) |
 | builder | declarative specs with per-language sugar (`ui.el`, layouts, slot specs, `ui._raw` primitives) | `Tier: Adapter` rows listing the shared Go operation (`wm.APIOps`, `wm.RawNames`) | the engine's loop binds each op | the engine's loop binds each op |
 | registry | client-level registries read by the host (menu sections, world fields, screens) | `ClientOnly` with `Ctx.State` | bound for client-level extensions | not bound (one state per world) |
+| data | the engine's own values are the point (`json.encode`/`json.decode`: key order, `[]` against `{}`) | `Tier: Adapter`; the shared handler serves JS | the shared handler on the script's own JSON text | a hand-written adapter in `lang/lua` |
 
 `TestShapedEntriesAreInAFamily` fails for a Shaped or Adapter entry no family covers. What is left as a Native row is only what no family covers, with its contract test and reason.
 

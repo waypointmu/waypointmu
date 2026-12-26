@@ -4,6 +4,8 @@ package wm
 
 import (
 	"errors"
+	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -257,6 +259,26 @@ var APIOps = []APIOp{
 		}},
 	{Name: "fields", Reads: true, Params: []string{"name"}, FnArg: -1, Doc: "every shared field with its writer and language",
 		Do: func(c *Call) (any, error) { return c.E.Fields(c.Owner, c.str(0)) }},
+	{Name: "reserve", Params: []string{"sides"}, FnArg: -1, Doc: "keep {top=, right=, bottom=, left=} px of the main area free of game text for your main-area elements; no argument gives it back",
+		Do: func(c *Call) (any, error) {
+			m, ok := argAt(c.Args, 0).(map[string]any)
+			if !ok && argAt(c.Args, 0) != nil {
+				if l, isList := argAt(c.Args, 0).([]any); !isList || len(l) > 0 {
+					return nil, errors.New("reserve takes {top, right, bottom, left} in px")
+				}
+			}
+			var px [4]int
+			for k, v := range m {
+				i := slices.Index(reserveSides[:], k)
+				f, isNum := v.(float64)
+				if i < 0 || !isNum || !(f >= 0 && f <= maxReserve) {
+					return nil, fmt.Errorf("reserve: %s must be one of top, right, bottom, left with 0 to %d px", k, maxReserve)
+				}
+				px[i] = int(f)
+			}
+			c.E.Reserve(c.Owner, px)
+			return true, nil
+		}},
 	{Name: "saveLayout", Params: []string{"name", "elements"}, FnArg: -1, Doc: "save the caller's elements' layout under a name (default \"default\")",
 		Do: func(c *Call) (any, error) { return true, c.E.SaveLayout(c.Owner, c.str(0), c.strs(1)) }},
 	{Name: "loadLayout", Params: []string{"name", "create"}, FnArg: -1, Doc: "restore a saved layout; returns the names applied, nil when none is saved",
@@ -285,6 +307,10 @@ var APIOps = []APIOp{
 		return true, nil
 	}},
 }
+
+var reserveSides = [4]string{"top", "right", "bottom", "left"}
+
+const maxReserve = 10000
 
 func argAt(a []any, i int) any {
 	if i < len(a) {

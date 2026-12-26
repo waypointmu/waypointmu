@@ -92,5 +92,5 @@ func LoadStd(rt *lua.Runtime, rec mpkg.Record, src []byte) error {
 	return rt.LoadStd(lua.PackageInfo{ID: rec.Name, Version: rec.Version, World: rec.World, ClientWide: h.ClientWide,
 		Dir: rec.Path, Entry: rec.Entry, Memory: h.Memory, Allowed: h.Allowed, Ask: h.Ask, Storage: h.Storage, Subscribe: rec.Subscribe, Listen: rec.Listen,
 		Modules: rec.Modules, Linked: h.Linked, Libraries: mpkg.LuaModules("", rec.Libs),
-		LastRun: h.LastRun, SetLastRun: h.SetLastRun}, string(src))
+		LastRun: h.LastRun, SetLastRun: h.SetLastRun, Channel: h.Channel}, string(src))
 }

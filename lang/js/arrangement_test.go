@@ -23,11 +23,16 @@ func TestArrangementAPI(t *testing.T) {
 		t.Fatal(err)
 	}
 	m.AttachHead(wm.HeadInfo{ID: "gui", Front: "gui", W: 120, H: 40})
+	var offered []string
 	c.rig = newRig(t, func(o *Options) {
 		o.Perm, o.Front = c.pm, "gui"
 		o.Storage = NewStores(t.TempDir()).Open
 		o.ArrangementPath = func(w string) string { return wm.LayoutPath(dir, w) }
 		o.WM = func(string) *wm.WM { return m }
+		o.ArrangementDefault = func(world, owner string, a []byte) (bool, error) {
+			offered = append(offered, world+" "+owner+" "+string(a))
+			return false, nil
+		}
 	})
 	load := func(id string, caps ...perm.Capability) *Realm {
 		p := perm.Principal{Kind: perm.WorldPkg, ID: id, World: "alpha"}
@@ -57,13 +62,13 @@ func TestArrangementAPI(t *testing.T) {
 	if !strings.Contains(doc, `"pkg:x/map"`) || !strings.Contains(doc, `"left"`) {
 		t.Fatal(doc)
 	}
-	if got := c.run(r, `wpmu.ui.arrangement.set({})`); got != "null" {
+	if got := c.run(r, `wpmu.ui.arrangement.set({})`); got != "true" {
 		t.Fatal(got)
 	}
 	if len(m.Profile("gui").Edges) != 0 {
 		t.Fatal("set({}) left docks")
 	}
-	if got := c.run(r, `wpmu.ui.arrangement.set(`+doc+`)`); got != "null" {
+	if got := c.run(r, `wpmu.ui.arrangement.set(`+doc+`)`); got != "true" {
 		t.Fatal(got)
 	}
 	if e := m.Profile("gui").Edges["left"]; e == nil || len(e.Slots) == 0 {
@@ -74,6 +79,9 @@ func TestArrangementAPI(t *testing.T) {
 	}
 	if got := c.run(r, `wpmu.ui.arrangement.set({edges: {middle: {}}})`); !strings.HasPrefix(got, "error") {
 		t.Fatalf("a bad edge: %s", got)
+	}
+	if got := c.run(r, `wpmu.ui.arrangement.set({widgets: {root: {kind: "text"}}}, {default: true})`); got != "false" || len(offered) != 1 || !strings.HasPrefix(offered[0], `alpha pkg:arr {"widgets"`) {
+		t.Fatalf("a default: %s %q", got, offered)
 	}
 	if got := c.run(r, `wpmu.ui.arrangement.get({world: "beta"})`); !strings.Contains(got, "own world only") {
 		t.Fatalf("another world: %s", got)

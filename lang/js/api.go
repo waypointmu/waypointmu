@@ -84,6 +84,12 @@ const later = (name) => (...a) => new Promise((resolve, reject) => {
   const id = asyncHost(name, JSON.stringify(enc(a)));
   pending.set(id, { resolve, reject });
 });
+// event data goes as JSON.stringify writes it: toJSON is honoured (a Date is its ISO text), a function is dropped,
+// and a cycle or a BigInt throws.
+const raise = (name) => (...a) => {
+  for (let i = 0; i < a.length; i++) { const t = typeof a[i]; if (t === "function" || t === "object" || t === "symbol" || t === "bigint" || (t === "number" && !isFinite(a[i]))) return dec(host(name, JSON.stringify(a))); }
+  const r = fh(name, ...a); return r === null ? undefined : r;
+};
 const stub = (name) => () => { throw new Error("wpmu." + name + " is not implemented yet"); };
 const wpmu = {};
 const put = (path, fn) => { const ps = path.split("."); let o = wpmu; for (let i = 0; i < ps.length - 1; i++) o = o[ps[i]] = o[ps[i]] || {}; o[ps[ps.length - 1]] = fn; };
@@ -96,6 +102,9 @@ const put = (path, fn) => { const ps = path.split("."); let o = wpmu; for (let i
 		if _, ok := fastFns[e.Path]; ok && e.Kind == Sync {
 			mk = "fast"
 		}
+		if e.Path == "events.raise" || e.Path == "pkg.raise" {
+			mk = "raise"
+		}
 		switch e.Kind {
 		case Async:
 			mk = "later"
@@ -104,6 +113,10 @@ const put = (path, fn) => { const ps = path.split("."); let o = wpmu; for (let i
 		}
 		fmt.Fprintf(&b, "put(%q, %s(%q));\n", e.Path, mk, e.Path)
 	}
+	for _, ns := range abi.GlobalNamespaces() { // xml.parse, html.parse: globals of their own, not under wpmu
+		fmt.Fprintf(&b, "Object.defineProperty(globalThis, %[1]q, { value: wpmu[%[1]q], writable: true, configurable: true, enumerable: false });\ndelete wpmu[%[1]q];\n", ns)
+	}
+	b.WriteString(domPrelude)   // api_dom.go: the objects of the global dom
 	b.WriteString(gfxPrelude()) // api_gfx.go: wpmu.gfx.sketch and the surface methods
 	b.WriteString(uielPrelude)
 	b.WriteString(localStoragePrelude)
@@ -268,7 +281,7 @@ func (r *Realm) install() error {
 			return nil, fmt.Errorf("wpmu.%s is not a sync function", name)
 		}
 		if err := r.contain(name, a); err != nil {
-			return nil, fmt.Errorf("wpmu.%s: %w", name, err)
+			return nil, fmt.Errorf("%s: %w", apiName(name), err)
 		}
 		v, err := fn(r, a)
 		if err != nil {
@@ -280,7 +293,7 @@ func (r *Realm) install() error {
 			if strings.HasPrefix(err.Error(), "mud3d: ") {
 				return nil, err // the message as it is, as cairn's Host ABI has it
 			}
-			return nil, fmt.Errorf("wpmu.%s: %w", name, err)
+			return nil, fmt.Errorf("%s: %w", apiName(name), err)
 		}
 		if v == nil {
 			return "", nil
@@ -318,12 +331,12 @@ func (r *Realm) install() error {
 		}
 		settle = func(v any, err error) {
 			if err != nil && errors.Is(err, errPermission) && !strings.HasPrefix(err.Error(), "wpmu.") {
-				err = fmt.Errorf("wpmu.%s: %w", name, err) // every denial names its function
+				err = fmt.Errorf("%s: %w", apiName(name), err) // every denial names its function
 			}
 			r.rt.rs.o.Loop.Post(r.rt.rs.o.Src, func() { r.settle(id, v, err) })
 		}
 		if err := r.contain(name, a); err != nil {
-			done(nil, fmt.Errorf("wpmu.%s: %w", name, err))
+			done(nil, fmt.Errorf("%s: %w", apiName(name), err))
 			return id, nil
 		}
 		fn(r, a, done)
@@ -821,4 +834,12 @@ func (r *Realm) fsFor(path string, write bool) (vfs.FS, string, error) {
 		err = errors.New("files are not available")
 	}
 	return s.FS, path, err
+}
+
+// apiName is how a script names the call: wpmu.<name>, or the name alone for a Global entry.
+func apiName(name string) string {
+	if e, ok := abi.Lookup(name); ok {
+		return e.Name()
+	}
+	return "wpmu." + name
 }

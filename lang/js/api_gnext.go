@@ -49,6 +49,7 @@ const gnext = {
   send: (verb, args, fn) => gnextCall("send", verb, args, fn),
   publish: (pkg, doc) => { gnextCall("publish", pkg, doc === undefined ? null : doc); },
   textport: (action) => gnextCall("textport", action || "") === true,
+  present: (places) => gnextCall("present", places || []) === true,
   timer: (ms, fn) => gnextCall("timer", ms, fn),
   log: (level, text) => { gnextCall("log", level, text); },
 };
@@ -65,6 +66,7 @@ var gnextFns = map[string]func(r *Realm, a args) (any, error){
 	"send":        (*Realm).gnSend,
 	"publish":     (*Realm).gnPublish,
 	"textport":    (*Realm).gnTextport,
+	"present":     (*Realm).gnPresent,
 	"timer":       (*Realm).gnTimer,
 	"log":         (*Realm).gnLog,
 }
@@ -173,6 +175,28 @@ func (r *Realm) gnTextport(a args) (any, error) {
 		return false, nil
 	}
 	return t.Textport(r.session(), r.id, a.str(0))
+}
+
+// gnPresent is gnext.present: this package's own screens while no game drives them.
+func (r *Realm) gnPresent(a args) (any, error) {
+	if r.gnAbsent() {
+		return false, nil
+	}
+	c, err := r.gnClient()
+	if err != nil {
+		return nil, err
+	}
+	s, ok := c.Local().(gnext.LocalScreens)
+	if !ok {
+		return false, nil
+	}
+	var places []gnext.Place
+	if len(a) > 0 {
+		if err := json.Unmarshal(a[0], &places); err != nil {
+			return nil, err
+		}
+	}
+	return s.Present(r.session(), r.id, places)
 }
 
 // gnPublish is gnext.publish: a local data package of this package (3.3.12).

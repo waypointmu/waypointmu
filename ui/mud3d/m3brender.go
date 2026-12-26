@@ -11,8 +11,8 @@ import (
 	"sync"
 
 	"github.com/waypointmu/gmcpkg/m3b"
-	"golang.org/x/image/webp"
 	m3e "github.com/waypointmu/gmcpkg/mud3de"
+	"golang.org/x/image/webp"
 )
 
 // The one entry point that draws a shipped model: "render this .m3b at this size and capability". Every client of

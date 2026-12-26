@@ -137,6 +137,7 @@ type Engine struct {
 	chromeMu sync.Mutex    // guards chrome (worlds.go: SetChromeInfo)
 	chrome   js.ChromeInfo // the window chrome as the host last reported it
 
+	themes       *themeHost        // wpmu.theme: package themes and offers (theme.go)
 	forms        *formHost         // wpmu.dialog.form's open dialogs (forms.go)
 	tfvars       map[string]string // the window's TinyFugue variables that have changed, and their values (tfvars.go)
 	naws         nawsRule          // the width rule for attached worlds (nawsrule.go)
@@ -186,15 +187,18 @@ type Engine struct {
 	org          origin // the tab the running command was typed in (output.go)
 	console      *ring  // output with no world
 	caps         display.Caps
-	uw           *widgetset.Set            // the player's widget definitions and switches (userwidgets.go)
-	scrItems     *screenItems              // the on-screen items switches (screenitems.go)
-	surfSent     map[string][32]byte       // the last canvas frame sent per window, package and surface (surfaces.go)
-	sc           *scripts                  // Lua, JS, the trigger registry, trees and window managers (scripts.go)
-	inputs       map[string]*guiInput      // each world's input box as the window reported it (scriptinput.go)
-	worldRecs    WorldRecords              // the saved worlds (worlds.go)
-	wsets        *world.Book               // the worlds' script settings (scriptinput.go), loaded on first use
-	http         *httpState                // scripts' web requests (http.go)
-	items        map[string]*itemtree.Tree // each world's item tree, shared by Lua, Mudlet and JS (scriptdata.go)
+	roleSource   func(world, pkg string) []roleDecl // provides.go; nil: what runs there
+	ownerEnabled func(world, pkg string) bool       // pkglayout.go; nil: ask the manager
+	ownerKind    func(world, pkg string) string     // pkglayout.go; nil: ask the manager
+	uw           *widgetset.Set                     // the player's widget definitions and switches (userwidgets.go)
+	scrItems     *screenItems                       // the on-screen items switches (screenitems.go)
+	surfSent     map[string][32]byte                // the last canvas frame sent per window, package and surface (surfaces.go)
+	sc           *scripts                           // Lua, JS, the trigger registry, trees and window managers (scripts.go)
+	inputs       map[string]*guiInput               // each world's input box as the window reported it (scriptinput.go)
+	worldRecs    WorldRecords                       // the saved worlds (worlds.go)
+	wsets        *world.Book                        // the worlds' script settings (scriptinput.go), loaded on first use
+	http         *httpState                         // scripts' web requests (http.go)
+	items        map[string]*itemtree.Tree          // each world's item tree, shared by Lua, Mudlet and JS (scriptdata.go)
 	quitting     bool
 	help         helpData
 	timer        timerState  // the interpreter's next /repeat or /quote
@@ -274,7 +278,9 @@ func New(o Options) (*Engine, error) {
 	e.loop = core.NewLoop(core.LoopOptions{})
 	e.gm = gmcp.New(gmcp.Options{Client: WireName, Version: o.Version, Sender: gmcpSender{e}, Emitter: gmcpEmitter{e}})
 	e.gm.RegisterSupports("engine", gmcp.DefaultSupports...)
+	e.gm.RegisterSupports("packages", "Client.Package 1") // gameoffers.go
 	e.gm.Observe(e.userWidgetSaw)
+	e.gm.Observe(e.gameOfferSaw) // Client.Package, Client.GUI (gameoffers.go)
 
 	e.hub = head.NewHub(e.loop, srcHub, head.Options{
 		Snapshot: e.hubSnapshot,
@@ -389,6 +395,7 @@ func (e *Engine) afterTask() {
 	e.rearm()
 	e.syncStatus()
 	e.mudletKeysChanged()
+	e.scriptKeysChanged()
 	e.syncDebugIfUsed()
 }
 

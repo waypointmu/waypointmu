@@ -97,6 +97,7 @@ var rowDocs = map[string]rowDoc{
 	"ui.el.on":                  {"Listens to an element event.", "none (needs window manager)"},
 	"ui.el.props":               {"Lists an element's properties.", "none (needs window manager)"},
 	"ui.el.raise":               {"Raises an element in z-order.", "none (needs window manager)"},
+	"ui.el.reserve":             {"Keeps room round the game text free for main-area elements.", "none (needs window manager)"},
 	"ui.el.saveLayout":          {"Saves a layout.", "none (needs window manager)"},
 	"ui.el.set":                 {"Sets element properties.", "none (needs window manager)"},
 	"ui.el.setField":            {"Writes an element field.", "none (needs window manager)"},

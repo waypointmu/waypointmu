@@ -79,6 +79,9 @@ func init() {
 				if err != nil {
 					return nil, err
 				}
+				if string(a.JSON(1)) == "{}" { // Lua's empty list: nothing changed
+					return nil, nil
+				}
 				var ps []ui.Patch
 				if a.JSON(1) == nil || json.Unmarshal(a.JSON(1), &ps) != nil {
 					return nil, errors.New("patch(tree, ops): ops must be an array of patches")

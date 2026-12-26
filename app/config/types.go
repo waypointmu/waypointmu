@@ -193,6 +193,8 @@ type Settings struct {
 	// recolours game output), "theme" (the theme's own 16 colours) or "game-readable" (standard, with a foreground under 3:1
 	// against its background nudged in lightness only). A world may override it (WorldConfig.OutputColours).
 	OutputColours string `json:"outputColours,omitempty"`
+	// NoThemeEffects turns off themes' see-through, blur and glow effects.
+	NoThemeEffects bool `json:"noThemeEffects,omitempty"`
 	// OutputColoursDefaulted records that MinContrast's old default (3, which blended game colours toward white) was cleared once.
 	OutputColoursDefaulted bool    `json:"outputColoursDefaulted,omitempty"`
 	MinContrast            float64 `json:"minContrast"`

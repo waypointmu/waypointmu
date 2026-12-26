@@ -58,6 +58,9 @@ type Placement struct {
 	Edge    string     `json:"edge,omitempty"`   // a docked window's edge (left, right, top, bottom)
 	Tabs    []string   `json:"tabs,omitempty"`   // a docked window's slot when it holds several: their window ids, in order
 	Spec    WindowSpec `json:"-"`                // the spec after this head's variants
+	// Role is the spec's role: a head draws a "layer" window see-through over the main area,
+	// with no chrome, never as a panel.
+	Role string `json:"role,omitempty"`
 }
 
 // Arrangement is one head's view of the current screen.
@@ -236,7 +239,7 @@ func (w *WM) Arrange(headID string) (Arrangement, error) {
 	}
 	place := map[string]*Placement{}
 	add := func(win *Window, sp WindowSpec) *Placement {
-		p := &Placement{Window: win.Spec.ID, Surface: sp.Surface, Z: win.Z, Spec: sp}
+		p := &Placement{Window: win.Spec.ID, Surface: sp.Surface, Z: win.Z, Spec: sp, Role: sp.Role}
 		place[win.Spec.ID] = p
 		return p
 	}

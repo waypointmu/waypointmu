@@ -60,8 +60,8 @@ type Style struct {
 	Image    string     // background-image / border-image / image url()
 	Padding  [4]float64 // px: top right bottom left
 	Margin   [4]float64
-	MinW     float64 // min-width, px (Qt grows a widget to it)
-	MinH     float64 // min-height, px
+	MinW     float64           // min-width, px (Qt grows a widget to it)
+	MinH     float64           // min-height, px
 	CSS      map[string]string // the same subset as standard CSS, for the GUI
 }
 

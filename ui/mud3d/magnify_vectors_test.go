@@ -32,9 +32,9 @@ type apparentCase struct {
 }
 
 type magnifyFile struct {
-	MagFov      []magFovCase   `json:"mag_fov"`
-	AutoMag     []autoMagCase  `json:"auto_mag"`
-	ApparentPx  []apparentCase `json:"apparent_px"`
+	MagFov     []magFovCase   `json:"mag_fov"`
+	AutoMag    []autoMagCase  `json:"auto_mag"`
+	ApparentPx []apparentCase `json:"apparent_px"`
 }
 
 func magnifyCases() magnifyFile {

@@ -798,6 +798,11 @@ func countNodes(n *ui.Node) int {
 	for _, k := range n.Children {
 		c += countNodes(k)
 	}
+	if n.Each != nil {
+		for _, k := range n.Each.Body {
+			c += countNodes(k)
+		}
+	}
 	return c
 }
 
@@ -808,6 +813,12 @@ func countBinds(n *ui.Node) int {
 	c := len(n.Bind)
 	for _, k := range n.Children {
 		c += countBinds(k)
+	}
+	if n.Each != nil {
+		c++
+		for _, k := range n.Each.Body {
+			c += countBinds(k)
+		}
 	}
 	return c
 }
@@ -1030,7 +1041,11 @@ func (w *WM) ConvertTree(owner ui.Owner, n *ui.Node) error {
 		}
 		n.On[ev] = a
 	}
-	for _, c := range n.Children {
+	kids := n.Children
+	if n.Each != nil {
+		kids = append(append([]*ui.Node{}, kids...), n.Each.Body...)
+	}
+	for _, c := range kids {
 		if err := w.ConvertTree(owner, c); err != nil {
 			return err
 		}

@@ -66,11 +66,11 @@ func (r *Realm) installFast() error {
 			return nil, fmt.Errorf("wpmu.%s is not a fast function", name)
 		}
 		if err := r.contain(name, nil); err != nil {
-			return nil, fmt.Errorf("wpmu.%s: %w", name, err)
+			return nil, fmt.Errorf("%s: %w", apiName(name), err)
 		}
 		v, err := fn(r, in[1:])
 		if err != nil {
-			return nil, fmt.Errorf("wpmu.%s: %w", name, err)
+			return nil, fmt.Errorf("%s: %w", apiName(name), err)
 		}
 		return v, nil
 	})

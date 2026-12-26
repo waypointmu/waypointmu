@@ -660,7 +660,8 @@ func Resolve(h Head, prof *Profile, panels []PanelInput, o ResolveOptions) Resol
 		if axis[0] == "top" {
 			whole, frac, floor = h.H, b.GameH, b.FloorRows
 		}
-		limit := min(frac*whole, whole-floor)
+		// never below 0: a head smaller than the floor would make the loop below turn for ever
+		limit := max(min(frac*whole, whole-floor), 0)
 		gameUse := func() float64 {
 			u := 0.0
 			for _, e := range axis {
