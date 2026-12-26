@@ -141,6 +141,12 @@ type LocalScreens interface {
 	Present(session, pkg string, places []Place) (bool, error)
 }
 
+// ScreenVisibility is optionally provided by LocalData: whether the player sees the session's screen or
+// widgets now (gnext.shown). False when they are hidden, and when no window has said.
+type ScreenVisibility interface {
+	ScreenShown(session string) bool
+}
+
 // SetLocal gives the script contract its local data.
 func (c *Client) SetLocal(l LocalData) { c.local = l }
 

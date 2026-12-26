@@ -165,6 +165,18 @@ func (r *Runtime) gnextTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 		return 1
 	})
 
+	// shown(): whether the player sees the screen or widgets now; false when hidden or unknown.
+	fn("shown", func(L *glua.LState) int {
+		on := false
+		if !r.gnAbsent(so) {
+			if v, ok := r.gnClient(L).Local().(gnext.ScreenVisibility); ok {
+				on = v.ScreenShown(r.gnSession(r.cur.world))
+			}
+		}
+		L.Push(glua.LBool(on))
+		return 1
+	})
+
 	// textport(action): "expand", "shrink", "toggle" or nothing to ask; returns whether the
 	// player's text pane is raised. False where the client has no screen for it.
 	fn("textport", func(L *glua.LState) int {

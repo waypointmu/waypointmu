@@ -75,6 +75,24 @@ end
 -- ---------------------------------------------------------------------------------------------
 -- Triggers and the current line.
 
+-- The host is always given a regex: what it does with no style, or with the others, differs between its Lua
+-- and its JavaScript (Lua reads anything but "regex" as a glob).
+local function explicit(spec)
+  if type(spec) ~= "table" or type(spec.pattern) ~= "string" then return spec end
+  local style = spec.style or "regex"
+  if style ~= "regex" and style ~= "substr" and style ~= "exact" and style ~= "begin" then return spec end
+  local out = {}
+  for k, v in pairs(spec) do out[k] = v end
+  out.style = "regex"
+  if style ~= "regex" then
+    local p = spec.pattern:gsub("[\\^$.|?*+()%[%]{}]", "\\%0")
+    if style ~= "substr" then p = "^" .. p end
+    if style == "exact" then p = p .. "$" end
+    out.pattern = p
+  end
+  return out
+end
+
 --- Triggers and aliases on the game's lines and the player's typed lines. The spec is the host's: `pattern`, `style`
 --- ("regex", "substr", "exact", "begin"), `kind` ("line", "prompt", "alias"), `name`, `group`, `priority`, `shots`, and `fn`.
 M.triggers = {}
@@ -85,7 +103,7 @@ M.triggers = {}
 --- @raise UNSUPPORTED
 --- @usage local h = cairn.triggers.add({ pattern = "^You are hungry", style = "regex", fn = function() cairn.log("info", "hungry") end })
 function M.triggers.add(spec)
-  return fnOf(abi.triggers, "add", "triggers.add", "triggers")(spec)
+  return fnOf(abi.triggers, "add", "triggers.add", "triggers")(explicit(spec))
 end
 
 --- Removes a trigger.

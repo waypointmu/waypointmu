@@ -113,6 +113,24 @@ function M.Input(p)
   return Element.new("input", "input", p or {})
 end
 
+--- A drop-down list. A choice raises `change` with the chosen value.
+--- @param p table|nil Props: `options` (strings, or `{ value, label }`), `value` and `label`.
+--- @return Element The drop-down.
+function M.Select(p)
+  return Element.new("select", "select", p or {})
+end
+
+--- A checkbox. A click raises `change` with true or false.
+--- @param p table|nil Props: `text`, `value` and `role`.
+--- @return Element The checkbox.
+function M.Checkbox(p)
+  p = p or {}
+  local q = core.merge({ text = "", value = false, look = "check" }, core.omit(p, "role"))
+  local c = Element.new("checkbox", "toggle", q)
+  if p.role then c:_apply("style", core.merge(q.style or {}, { fill = p.role })) end
+  return c
+end
+
 -- Rows of a list or tree: a function `item` maps each item to a `{ text, value }` row.
 local function rows(items, item)
   if type(items) ~= "table" or type(item) ~= "function" then return items end

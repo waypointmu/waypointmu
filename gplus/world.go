@@ -23,6 +23,7 @@ type World struct {
 	origin        string // the host:port connected to
 	packs         []*pack
 	places        []gnext.Place
+	screenShown   bool // the window said the player sees the screen or widgets
 	data          map[string]any
 	ui            map[string]map[string]any // per package
 	published     map[string]map[string]any // package -> name -> document
@@ -1080,6 +1081,12 @@ func (w *World) RaiseTextport(on bool) {
 		w.touch()
 	}
 }
+
+// SetScreenShown is the window saying whether the player sees the screen or widgets.
+func (w *World) SetScreenShown(shown bool) { w.screenShown = shown }
+
+// ScreenShown is what the window last said; false until it says.
+func (w *World) ScreenShown() bool { return w.screenShown }
 
 // Textport implements the script call gnext.textport: "expand", "shrink", "toggle", or "" only to
 // ask. It returns whether the textport is raised. For a package that is not presented (yet), as in

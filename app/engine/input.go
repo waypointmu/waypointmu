@@ -82,6 +82,9 @@ func (e *Engine) PlayerSend(session, text string) {
 func (e *Engine) typed(session, text string, byPlayer bool) {
 	e.focus(session)
 	e.typedIn(session, func() {
+		if byPlayer {
+			e.playerActed()
+		}
 		if e.packageSlash(session, text) {
 			return
 		}

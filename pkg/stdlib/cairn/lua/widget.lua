@@ -20,8 +20,6 @@ local json = require("cairn.json")
 
 local M = {}
 
-local KINDS = { log = true, text = true, bars = true, list = true, buttons = true }
-
 local function bad(message)
   return errors.CairnError("BAD_OPTION", message)
 end
@@ -66,6 +64,170 @@ local function roleOf(kind, s)
   return r
 end
 
+local PART_KINDS = { log = true, text = true, bars = true, list = true, buttons = true, stats = true, card = true, form = true }
+local FORM_KINDS = { log = true, text = true, list = true, stats = true, card = true, form = true }
+
+local function checkId(what, id, seen, letter)
+  if type(id) ~= "string" or not string.find(id, letter and "^%a[%w_%-]*$" or "^[%w_%-]+$") then
+    fail(what .. ' id "' .. tostring(id) .. '" must be ' .. (letter and "a letter then " or "") .. "letters, digits, _ or -")
+  end
+  if seen[id] then fail(what .. ' id "' .. id .. '" is used twice') end
+  seen[id] = true
+end
+
+local function isHex(v)
+  if type(v) ~= "string" then return false end
+  local h = string.match(v, "^#(%x+)$")
+  return h ~= nil and (#h == 3 or #h == 6)
+end
+
+-- A colour of a bar or a stat: a style role name or a hex value.
+local function checkColour(v)
+  if v == nil or v == "" or isHex(v) then return end
+  if type(v) ~= "string" or not string.find(v, "^[a-z][a-z0-9 %-]*$") then
+    fail('colour "' .. tostring(v) .. '" must be the name of a style role such as "mana" or "danger", or a hex colour such as "#a03030"')
+  end
+end
+
+local function roleAttr(colour)
+  if colour == nil or colour == "" or isHex(colour) then return "" end
+  return ' style="' .. esc(colour) .. '"'
+end
+
+-- The bars of a bars widget or a card (`bar` is the one-bar form of `bars`).
+local function barList(s)
+  if s.bars then return s.bars end
+  if s.bar then
+    local b = {}
+    for k, v in pairs(s.bar) do b[k] = v end
+    if b.id == nil then b.id = "bar" end
+    return { b }
+  end
+  return {}
+end
+
+local function columnsOf(s)
+  local n = s.columns
+  if n == nil then return 3 end
+  if type(n) ~= "number" or n ~= math.floor(n) or n < 1 or n > 12 then fail("columns is a whole number from 1 to 12") end
+  return n
+end
+
+local function formFields(f)
+  if type(f) ~= "table" or type(f.fields) ~= "table" or #f.fields == 0 then fail("a form needs fields") end
+  return f.fields
+end
+
+-- The content of one body: the widget itself (P.id and P.data empty), or one tab of a tabs widget.
+local function bodyXml(kind, s, P, add)
+  local title = P.title
+  local function eid(x) return P.id .. x end
+  local function bound(path) return "{@" .. P.dn .. ":" .. P.data .. path .. "}" end
+  local function gauges(bars, seen)
+    add('      <vbox id="' .. eid("bars") .. '" gap="4px" style="meters">')
+    for _, b in ipairs(bars) do
+      checkId("bar", b.id, seen)
+      checkColour(b.colour)
+      if b.min ~= nil and type(b.min) ~= "number" then fail("bar min is a number") end
+      local min = b.min ~= nil and (' min="' .. core.numstr(b.min) .. '"') or ""
+      add('        <gauge id="' .. eid("bar-" .. b.id) .. '" text="' .. esc(b.label or b.id) .. '"' .. roleAttr(b.colour) .. min
+        .. ' value="' .. bound("bars." .. b.id .. ".value") .. '" max="' .. bound("bars." .. b.id .. ".max") .. '"/>')
+    end
+    add("      </vbox>")
+  end
+  local function statGrid(stats, seen)
+    add('      <grid id="' .. eid("stats") .. '" cols="' .. columnsOf(s) .. '" gap="4px" style="stats">')
+    for _, st in ipairs(stats) do
+      checkId("stat", st.id, seen, true)
+      checkColour(st.colour)
+      add('        <vbox id="' .. eid("stat-" .. st.id) .. '" gap="0px">')
+      add('          <label id="' .. eid("stat-" .. st.id .. "-label") .. '" text="' .. esc(st.label or st.id) .. '"/>')
+      add('          <label id="' .. eid("stat-" .. st.id .. "-value") .. '"' .. roleAttr(st.colour) .. ' text="' .. bound("stats." .. st.id) .. '"/>')
+      add("        </vbox>")
+    end
+    add("      </grid>")
+  end
+
+  if s.form ~= nil or kind == "form" then
+    if not FORM_KINDS[kind] then fail("a " .. kind .. " widget takes no form") end
+    local f = kind == "form" and s or s.form
+    local fields = formFields(f)
+    local box = #fields == 1 and "hbox" or "vbox"
+    add("      <" .. box .. ' id="' .. eid("form") .. '" gap="4px" style="actions">')
+    local seen = {}
+    for _, fl in ipairs(fields) do
+      checkId("field", fl.id, seen, true)
+      local label = fl.label and (' label="' .. esc(fl.label) .. '"') or ""
+      local hint = fl.placeholder and (' placeholder="' .. esc(fl.placeholder) .. '"') or ""
+      local secret = fl.secret and ' secret="true"' or ""
+      add('        <input id="' .. eid("field-" .. fl.id) .. '" weight="1"' .. label .. hint .. secret .. "/>")
+    end
+    if f.button ~= false then
+      add('        <button id="' .. eid("submit") .. '" text="' .. esc(f.button or "Send") .. '"/>')
+    end
+    add("      </" .. box .. ">")
+  end
+
+  if kind == "log" then
+    add('      <log id="' .. eid("lines") .. '" weight="1" style="messages" label="' .. esc(title) .. '" rows="' .. bound("rows") .. '"/>')
+  elseif kind == "text" then
+    add('      <label id="' .. eid("text") .. '" weight="1" label="' .. esc(title) .. '" text="' .. bound("text") .. '"/>')
+  elseif kind == "bars" then
+    gauges(s.bars or {}, {})
+  elseif kind == "list" then
+    local cols = s.columns or {}
+    if #cols == 0 then
+      add('      <list id="' .. eid("rows") .. '" weight="1" label="' .. esc(title) .. '" rows="' .. bound("rows") .. '"/>')
+    else
+      add('      <table id="' .. eid("rows") .. '" weight="1" style="members" label="' .. esc(title) .. '" rows="' .. bound("rows") .. '" selectable="true">')
+      for _, c in ipairs(cols) do
+        if type(c.key) ~= "string" or not string.find(c.key, "^[%w_%-]+$") then fail('column key "' .. tostring(c.key) .. '" must be letters, digits, _ or -') end
+        add('        <column key="' .. c.key .. '" title="' .. esc(c.title or c.key) .. '"/>')
+      end
+      add("      </table>")
+    end
+  elseif kind == "buttons" then
+    local d = P.dock
+    local box = (d == "top" or d == "bottom" or d == "float" or d == nil or d == "") and "hbox" or "vbox"
+    add("      <" .. box .. ' id="' .. eid("items") .. '" gap="4px" style="actions">')
+    for i, it in ipairs(s.items or {}) do
+      if type(it.label) ~= "string" or it.label == "" then fail("button " .. i .. " needs a label") end
+      local tip = (it.tip and it.tip ~= "") and (' tip="' .. esc(it.tip) .. '"') or ""
+      add('        <button id="' .. eid("item-" .. i) .. '" text="' .. esc(it.label) .. '"' .. tip .. "/>")
+    end
+    add("      </" .. box .. ">")
+  elseif kind == "stats" then
+    if type(s.stats) ~= "table" or #s.stats == 0 then fail("stats needs stats = { {id, label, value} }") end
+    statGrid(s.stats, {})
+  elseif kind == "card" then
+    add('      <hbox id="' .. eid("head") .. '" gap="8px">')
+    if s.picture ~= nil then
+      local alt = s.alt or s.name or title
+      add('        <image id="' .. eid("picture") .. '" size="' .. esc(s.pictureSize or "64px") .. '" fit="contain" alt="' .. esc(alt) .. '" src="' .. bound("picture") .. '"/>')
+    end
+    add('        <vbox id="' .. eid("who") .. '" weight="1" gap="2px">')
+    add('          <label id="' .. eid("name") .. '" style="strong" text="' .. bound("name") .. '"/>')
+    add('          <label id="' .. eid("subtitle") .. '" style="dim" text="' .. bound("subtitle") .. '"/>')
+    add("        </vbox>")
+    add("      </hbox>")
+    local seen = { name = true, subtitle = true, picture = true }
+    local bars = barList(s)
+    if #bars > 0 then gauges(bars, seen) end
+    if s.stats and #s.stats > 0 then statGrid(s.stats, seen) end
+  end
+end
+
+local function tabList(s)
+  if type(s.tabs) ~= "table" or #s.tabs == 0 then fail("tabs needs tabs = { {id, title, kind, ...} }") end
+  local seen = {}
+  for _, t in ipairs(s.tabs) do
+    if type(t) ~= "table" then fail("a tab is a table {id, title, kind, ...}") end
+    checkId("tab", t.id, seen, true)
+    if not PART_KINDS[t.kind or "log"] then fail('tab kind "' .. tostring(t.kind) .. '" is not one of log, text, bars, list, buttons, stats, card, form') end
+  end
+  return s.tabs
+end
+
 --- @internal The layout XML of a widget of this kind.
 local function widgetXml(kind, s)
   local lid = layoutId(s.id)
@@ -74,51 +236,40 @@ local function widgetXml(kind, s)
   local r = roleOf(kind, s)
   local lines = { '    <vbox id="body" weight="1" gap="6px" style="widget ' .. r .. '" label="' .. esc(title) .. '">' }
   local function add(l) lines[#lines + 1] = l end
-  if kind == "log" then
-    add('      <log id="lines" weight="1" style="messages" label="' .. esc(title) .. '" rows="{@' .. dn .. ':rows}"/>')
-  elseif kind == "text" then
-    add('      <label id="text" weight="1" label="' .. esc(title) .. '" text="{@' .. dn .. ':text}"/>')
-  elseif kind == "bars" then
-    add('      <vbox id="bars" gap="4px" style="meters">')
-    local seen = {}
-    for _, b in ipairs(s.bars or {}) do
-      if type(b.id) ~= "string" or not string.find(b.id, "^[%w_%-]+$") then fail('bar id "' .. tostring(b.id) .. '" must be letters, digits, _ or -') end
-      if seen[b.id] then fail('bar id "' .. b.id .. '" is used twice') end
-      seen[b.id] = true
-      if b.colour ~= nil and b.colour ~= "" and not string.find(b.colour, "^[a-z][a-z0-9 %-]*$") then
-        fail('colour "' .. tostring(b.colour) .. '" must be the name of a style role such as "mana" or "danger", not a colour value')
-      end
-      local style = (b.colour and b.colour ~= "") and (' style="' .. esc(b.colour) .. '"') or ""
-      add('        <gauge id="bar-' .. b.id .. '" text="' .. esc(b.label or b.id) .. '"' .. style .. ' value="{@' .. dn .. ":bars." .. b.id .. '.value}" max="{@' .. dn .. ":bars." .. b.id .. '.max}"/>')
+  if kind == "tabs" then
+    add('      <tabs id="tabs" weight="1">')
+    for _, t in ipairs(tabList(s)) do
+      local tt = (t.title == nil or t.title == "") and t.id or t.title
+      add('      <vbox id="tab-' .. t.id .. '" gap="6px" label="' .. esc(tt) .. '">')
+      bodyXml(t.kind or "log", t, { dn = dn, data = "tabs." .. t.id .. ".", id = t.id .. ".", title = tt, dock = "float" }, add)
+      add("      </vbox>")
     end
-    add("      </vbox>")
-  elseif kind == "list" then
-    local cols = s.columns or {}
-    if #cols == 0 then
-      add('      <list id="rows" weight="1" label="' .. esc(title) .. '" rows="{@' .. dn .. ':rows}"/>')
-    else
-      add('      <table id="rows" weight="1" style="members" label="' .. esc(title) .. '" rows="{@' .. dn .. ':rows}" selectable="true">')
-      for _, c in ipairs(cols) do
-        if type(c.key) ~= "string" or not string.find(c.key, "^[%w_%-]+$") then fail('column key "' .. tostring(c.key) .. '" must be letters, digits, _ or -') end
-        add('        <column key="' .. c.key .. '" title="' .. esc(c.title or c.key) .. '"/>')
-      end
-      add("      </table>")
-    end
-  elseif kind == "buttons" then
-    local d = s.dock
-    local box = (d == "top" or d == "bottom" or d == "float" or d == nil or d == "") and "hbox" or "vbox"
-    add("      <" .. box .. ' id="items" gap="4px" style="actions">')
-    for i, it in ipairs(s.items or {}) do
-      if type(it.label) ~= "string" or it.label == "" then fail("button " .. i .. " needs a label") end
-      local tip = (it.tip and it.tip ~= "") and (' tip="' .. esc(it.tip) .. '"') or ""
-      add('        <button id="item-' .. i .. '" text="' .. esc(it.label) .. '"' .. tip .. "/>")
-    end
-    add("      </" .. box .. ">")
+    add("      </tabs>")
+  else
+    bodyXml(kind, s, { dn = dn, data = "", id = "", title = title, dock = s.dock }, add)
   end
   add("    </vbox>")
   return '<?xml version="1.0" encoding="UTF-8"?>\n<layout xmlns="http://waypointmu.net/gmcp-plus/1" format="1" id="' .. lid
     .. '" version="1.0.0">\n  <screen id="' .. lid .. '" title="' .. esc(title) .. '">\n' .. table.concat(lines, "\n")
     .. "\n  </screen>\n</layout>\n"
+end
+
+local function barDocs(list)
+  local bars = {}
+  for _, b in ipairs(list) do
+    bars[b.id] = { value = type(b.value) == "number" and b.value or 0, max = type(b.max) == "number" and b.max or 100 }
+  end
+  return bars
+end
+
+local function statDocs(list, gmcp)
+  local stats = {}
+  for _, st in ipairs(list) do
+    local v = st.value
+    if v == nil then v = "" end
+    stats[st.id] = v
+  end
+  return stats
 end
 
 --- @internal The data document a widget starts with.
@@ -131,6 +282,23 @@ local function widgetDoc(kind, s)
       bars[b.id] = { value = 0, max = type(b.max) == "number" and b.max or 100 }
     end
     return { bars = bars }
+  end
+  if kind == "stats" then return { stats = statDocs(s.stats or {}) } end
+  if kind == "card" then
+    local d = { name = s.name or "", subtitle = s.subtitle or "" }
+    if s.picture ~= nil then d.picture = s.picture end
+    local bars = barList(s)
+    if #bars > 0 then d.bars = barDocs(bars) end
+    if s.stats and #s.stats > 0 then d.stats = statDocs(s.stats) end
+    return d
+  end
+  if kind == "tabs" then
+    local tabs = {}
+    for _, t in ipairs(s.tabs or {}) do
+      local d = widgetDoc(t.kind or "log", t)
+      if next(d) ~= nil then tabs[t.id] = d end
+    end
+    return { tabs = tabs }
   end
   return {}
 end
@@ -200,7 +368,7 @@ function M.header(info)
 end
 
 local DOCKS = { left = true, right = true, top = true, bottom = true, float = true }
-local EVENTS = { click = true, close = true, show = true, hide = true }
+local EVENTS = { click = true, close = true, show = true, hide = true, submit = true, tab = true }
 local depth = 0 -- how deep inside a callback of ours the code is
 local reg = {} -- world .. "/" .. id -> widget
 local regOrder = {}
@@ -276,6 +444,86 @@ local function matcher(m)
 end
 
 -- ---------------------------------------------------------------------------------------------
+-- Package colours. A script may give its widgets hex colours; the player can turn them off for the whole package.
+
+local COLOURS_KEY = "cairn.widget.colours"
+local COLOUR_COMMAND = "widgetcolours"
+local coloursOn = true
+local coloursSet = false -- the player or the script chose in this run: a late store answer does not override it
+local coloursReady = false
+local STYLE_KEYS = { background = true, text = true, accent = true, border = true, caption = true, smallCaps = true }
+
+local function checkStyle(st)
+  if st == nil then return end
+  if type(st) ~= "table" then fail("style is a table {background, text, accent, border, caption, smallCaps}") end
+  local keys = {}
+  for k in pairs(st) do keys[#keys + 1] = tostring(k) end
+  table.sort(keys)
+  for _, k in ipairs(keys) do
+    if not STYLE_KEYS[k] then fail('style has no "' .. k .. '"') end
+    if k ~= "smallCaps" and not isHex(st[k]) then fail('style.' .. k .. ' must be a hex colour such as "#a03030"') end
+  end
+end
+
+local function hasHex(o)
+  local st = o.style
+  if st and (st.background or st.text or st.accent or st.border or st.caption) then return true end
+  for _, list in ipairs({ barList(o), o.stats or {}, o.tabs or {} }) do
+    for _, x in ipairs(list) do
+      if isHex(x.colour) or (x.kind ~= nil and hasHex(x)) then return true end
+    end
+  end
+  return false
+end
+
+local function restyle()
+  for _, key in ipairs(regOrder) do
+    local w = reg[key]
+    if w and w._win and w._coloured then
+      w:_shut(false)
+      w:_open()
+    end
+  end
+end
+
+local function applyColours(on)
+  if on == coloursOn then return end
+  coloursOn = on
+  restyle()
+end
+
+--- Whether the colours a script gave its widgets are used (default true). With an argument it sets that, keeps the
+--- choice in the package's store and redraws the widgets. Theme roles and small caps are not affected.
+--- @param on boolean|nil The new setting.
+--- @return boolean The setting.
+function M.colours(on)
+  if on ~= nil then
+    coloursSet = true
+    local ok, err = pcall(services.store.set, COLOURS_KEY, on and "on" or "off", function() end)
+    if not ok then client.log("warn", "cairn.widget: store: " .. text(err)) end
+    applyColours(on and true or false)
+  end
+  return coloursOn
+end
+
+-- The first coloured widget: read the player's choice and give them the command that changes it.
+local function readyColours()
+  if coloursReady then return end
+  coloursReady = true
+  local ok, err = pcall(services.store.get, COLOURS_KEY, function(v)
+    if not coloursSet and v == "off" then applyColours(false) end
+  end)
+  if not ok then client.log("warn", "cairn.widget: store: " .. text(err)) end
+  local okc, errc = pcall(client.command.add, COLOUR_COMMAND, function(rest)
+    local word = string.lower(string.match(rest or "", "^%s*(%S*)") or "")
+    if word == "on" then M.colours(true)
+    elseif word == "off" then M.colours(false)
+    else M.colours(not coloursOn) end
+  end)
+  if not okc then client.log("warn", "cairn.widget: no " .. COLOUR_COMMAND .. " command: " .. text(type(errc) == "table" and errc.message or errc)) end
+end
+
+-- ---------------------------------------------------------------------------------------------
 -- The widget.
 
 --- A widget a script made. Make one with `cairn.widget.log`, `text`, `bars`, `list`, `buttons` or `fromLayout`.
@@ -283,6 +531,10 @@ end
 local Widget = {}
 Widget.__index = Widget
 M.Widget = Widget
+
+-- One tab of a tabs widget: the content methods of a widget over its own part of the data.
+local Part = {}
+Part.__index = Part
 
 local function shallow(t)
   local c = {}
@@ -295,6 +547,7 @@ local function newWidget(kind, o)
   if type(o.id) ~= "string" or o.id == "" then fail("cairn.widget." .. kind .. ": id is required") end
   if o.dock ~= nil and not DOCKS[o.dock] then fail('dock "' .. tostring(o.dock) .. '" is not one of left, right, top, bottom, float') end
   if o.gag and o.match == nil then fail("gag needs match") end
+  checkStyle(o.style)
   local w = setmetatable({}, Widget)
   w.id = o.id
   w.kind = kind
@@ -324,6 +577,29 @@ local function newWidget(kind, o)
     w._xml = widgetXml(kind, spec)
     w._doc = widgetDoc(kind, o)
   end
+  w._form = {}
+  w._parts = {}
+  w._partOrder = {}
+  if kind == "tabs" then
+    for _, t in ipairs(o.tabs) do
+      if t.gag then fail("gag is not for a tab") end
+      local part = setmetatable({ id = t.id, kind = t.kind or "log", _o = t, _doc = w._doc.tabs[t.id] or {}, _parent = w, _form = {} }, Part)
+      w._doc.tabs[t.id] = part._doc
+      if next(part._doc) == nil then w._doc.tabs[t.id] = nil end
+      w._parts[t.id] = part
+      w._partOrder[#w._partOrder + 1] = part
+    end
+    if o.selected ~= nil and not w._parts[o.selected] then fail('no tab "' .. tostring(o.selected) .. '"') end
+    w._sel = o.selected or w._partOrder[1].id
+  end
+  for _, p in ipairs(w._partOrder[1] and w._partOrder or { w }) do
+    local po = p._o
+    local f = (p.kind == "form" and po) or po.form
+    if type(f) == "table" then
+      for _, fl in ipairs(f.fields or {}) do p._form[fl.id] = tostring(fl.value == nil and "" or fl.value) end
+    end
+  end
+  w._coloured = kind ~= "layout" and hasHex(o)
   if o.timer ~= nil and type(o.tick) ~= "function" then fail("timer needs tick = function") end
   if o.gag and not client.client.can("triggers") then
     error(errors.CairnError("UNSUPPORTED", "gag needs cairn.triggers, which this host does not have (cairn-lua: not supported)"), 0)
@@ -354,17 +630,18 @@ function Widget:_bindNow()
   end
 end
 
-function Widget:_wire()
-  local o = self._o
+-- The game lines and GMCP messages of the widget, or of one of its tabs (`part`).
+function Widget:_wireSources(part)
+  local o = part._o
   if o.match ~= nil then
     local test = matcher(o.match)
     local function feed(t)
       local r = test(t)
       if r == nil then return end
-      if self.kind == "log" then
-        self:add(r)
-      elseif self.kind == "text" then
-        self:set(type(r) == "string" and r or r.text)
+      if part.kind == "log" then
+        part:add(r)
+      elseif part.kind == "text" then
+        part:set(type(r) == "string" and r or r.text)
       end
     end
     local h = client.game.on("line", self:_cb(function(t) feed(t) end))
@@ -372,9 +649,15 @@ function Widget:_wire()
   end
   if o.gmcp ~= nil then
     local name = type(o.gmcp) == "string" and o.gmcp or o.gmcp.name
-    local h = services.gmcp.on(name, self:_cb(function(v) self:_fromGmcp(v) end))
+    local h = services.gmcp.on(name, self:_cb(function(v) part:_fromGmcp(v) end))
     self._offs[#self._offs + 1] = function() services.gmcp.off(h) end
   end
+end
+
+function Widget:_wire()
+  local o = self._o
+  self:_wireSources(self)
+  for _, part in ipairs(self._partOrder) do self:_wireSources(part) end
   if o.timer ~= nil then
     local h = client.timer.every(tonumber(o.timer), self:_cb(function() o.tick(self) end))
     self._offs[#self._offs + 1] = function() client.timer.cancel(h) end
@@ -395,7 +678,7 @@ function Widget:_fromGmcp(v)
     if r == nil then return end
     if self.kind == "log" then
       if type(r) == "table" and r[1] ~= nil then
-        for _, x in ipairs(r) do self:add(x) end
+        self:_addMany(r)
       else
         self:add(r)
       end
@@ -403,7 +686,7 @@ function Widget:_fromGmcp(v)
       self:set(tostring(r))
     elseif self.kind == "list" then
       self:rows(r)
-    elseif self.kind == "bars" then
+    elseif self.kind == "bars" or self.kind == "stats" or self.kind == "card" then
       self:set(r)
     end
     return
@@ -412,7 +695,9 @@ function Widget:_fromGmcp(v)
   if self.kind == "log" and (tv == "string" or tv == "number") then
     self:add(tostring(v))
   elseif self.kind == "log" and tv == "table" and v[1] ~= nil then
-    for _, x in ipairs(v) do self:add(tostring(x)) end
+    local lines = {}
+    for i, x in ipairs(v) do lines[i] = tostring(x) end
+    self:_addMany(lines)
   elseif self.kind == "text" and (tv == "string" or tv == "number") then
     self:set(tostring(v))
   elseif self.kind == "list" and tv == "table" and v[1] ~= nil then
@@ -425,6 +710,31 @@ function Widget:_fromGmcp(v)
           self:set(b.id, v[b.value], type(max) == "number" and max or nil)
         end
       end
+    end
+  elseif (self.kind == "stats" or self.kind == "card") and tv == "table" then
+    local patch, bars, stats = {}, {}, {}
+    if self.kind == "card" then
+      for _, k in ipairs({ "name", "subtitle", "picture" }) do
+        local field = o.fields and o.fields[k]
+        if field and v[field] ~= nil then patch[k] = v[field] end
+      end
+      for _, b in ipairs(barList(o)) do
+        if type(b.value) == "string" and type(v[b.value]) == "number" then
+          local max = type(b.max) == "string" and v[b.max] or b.max
+          bars[b.id] = { value = v[b.value], max = type(max) == "number" and max or nil }
+        end
+      end
+    end
+    for _, st in ipairs(o.stats or {}) do
+      local x = v[st.field or st.id]
+      if x ~= nil then stats[st.id] = x end
+    end
+    if self.kind == "stats" then
+      if next(stats) ~= nil then self:set(stats) end
+    else
+      if next(bars) ~= nil then patch.bars = bars end
+      if next(stats) ~= nil then patch.stats = stats end
+      if next(patch) ~= nil then self:set(patch) end
     end
   elseif not self._warned then
     self._warned = true
@@ -439,19 +749,37 @@ function Widget:_restore(v)
     self:set(tostring(v))
   elseif self.kind == "list" and type(v) == "table" then
     self:rows(v)
-  elseif self.kind == "bars" and type(v) == "table" then
+  elseif (self.kind == "bars" or self.kind == "stats" or self.kind == "card") and type(v) == "table" then
     self:set(v)
+  elseif self.kind == "tabs" and type(v) == "table" then
+    for _, part in ipairs(self._partOrder) do
+      if v[part.id] ~= nil then part:_restore(v[part.id]) end
+    end
   end
+end
+
+-- What the store keeps of a widget or a tab; nil for nothing.
+local function content(p)
+  if p.kind == "log" or p.kind == "list" then return p._doc.rows
+  elseif p.kind == "text" then return p._doc.text
+  elseif p.kind == "bars" then return p._doc.bars
+  elseif p.kind == "stats" then return p._doc.stats
+  elseif p.kind == "card" then return p._doc
+  end
+  return nil
 end
 
 function Widget:_save()
   local key = self._o.store
   if key == nil or self._closed then return end
   local v
-  if self.kind == "log" or self.kind == "list" then v = self._doc.rows
-  elseif self.kind == "text" then v = self._doc.text
-  elseif self.kind == "bars" then v = self._doc.bars
-  else return end
+  if self.kind == "tabs" then
+    v = {}
+    for _, part in ipairs(self._partOrder) do v[part.id] = content(part) end
+  else
+    v = content(self)
+    if v == nil then return end
+  end
   local ok, err = pcall(services.store.set, key, v, function() end)
   if not ok then client.log("warn", "cairn.widget " .. self.id .. ": store: " .. text(err)) end
 end
@@ -474,6 +802,20 @@ function Widget:_addRow(line)
   rows[#rows + 1] = row
   local max = o.max or 200
   while #rows > max do table.remove(rows, 1) end
+end
+
+-- Up to this many lines from the game are added one by one (the vectors shared with cairn-js); more are
+-- published and stored once, or the game decides how much work one message is.
+local BATCH = 16
+
+function Widget:_addMany(lines)
+  if #lines <= BATCH then
+    for _, x in ipairs(lines) do self:add(x) end
+    return
+  end
+  for i = math.max(1, #lines - (self._o.max or 200) + 1), #lines do self:_addRow(lines[i]) end
+  self:_push()
+  self:_save()
 end
 
 function Widget:_setLines(lines)
@@ -525,6 +867,36 @@ function Widget:set(a, b, c)
       table.sort(ids)
       for _, id in ipairs(ids) do put(id, a[id].value, a[id].max) end
     end
+  elseif self.kind == "stats" then
+    if type(a) == "string" then
+      self:_putStat(a, b)
+    elseif type(a) == "table" then
+      local ids = {}
+      for id in pairs(a) do ids[#ids + 1] = id end
+      table.sort(ids)
+      for _, id in ipairs(ids) do self:_putStat(id, a[id]) end
+    end
+  elseif self.kind == "card" then
+    if type(a) == "string" then
+      self:_putCard(a, b, c)
+    elseif type(a) == "table" then
+      for _, k in ipairs({ "name", "subtitle", "picture" }) do
+        if a[k] ~= nil then self:_putCard(k, a[k]) end
+      end
+      for _, group in ipairs({ "bars", "stats" }) do
+        local ids = {}
+        for id in pairs(a[group] or {}) do ids[#ids + 1] = id end
+        table.sort(ids)
+        for _, id in ipairs(ids) do
+          local x = a[group][id]
+          if group == "bars" then self:_putCard(id, x.value, x.max) else self:_putCard(id, x) end
+        end
+      end
+    end
+  elseif self.kind == "form" then
+    return self:fill(type(a) == "string" and { [a] = b } or a)
+  elseif self.kind == "tabs" then
+    fail('a tabs widget is set tab by tab: w:tab("id"):set(...)')
   elseif self.kind == "log" then
     self:_setLines(type(a) == "table" and a or {})
     self:_save()
@@ -543,6 +915,35 @@ function Widget:set(a, b, c)
   return self
 end
 
+function Widget:_putBar(id, value, max)
+  local cur = self._doc.bars and self._doc.bars[id]
+  if not cur then fail('no bar "' .. tostring(id) .. '" in widget ' .. self.id) end
+  cur.value = tonumber(value)
+  if max ~= nil then cur.max = tonumber(max) end
+end
+
+function Widget:_putStat(id, value)
+  if not self._doc.stats or self._doc.stats[id] == nil then fail('no stat "' .. tostring(id) .. '" in widget ' .. self.id) end
+  if value == nil then value = "" end
+  self._doc.stats[id] = value
+end
+
+function Widget:_putCard(key, value, max)
+  if key == "name" or key == "subtitle" then
+    self._doc[key] = tostring(value == nil and "" or value)
+  elseif key == "picture" then
+    if self._o.picture == nil then fail("this card has no picture: give picture = \"\" when you make it") end
+    self._doc.picture = tostring(value == nil and "" or value)
+    if string.find(self._doc.picture, "^https?:") then client.log("warn", "cairn.widget " .. self.id .. ": the client does not load web pictures; give a data:image/ URL") end
+  elseif self._doc.bars and self._doc.bars[key] then
+    self:_putBar(key, value, max)
+  elseif self._doc.stats and self._doc.stats[key] ~= nil then
+    self:_putStat(key, value)
+  else
+    fail('no field, bar or stat "' .. tostring(key) .. '" in widget ' .. self.id)
+  end
+end
+
 --- List: replaces the rows (strings, or tables with `text` and any other fields).
 --- @param rows table The rows.
 --- @return table This widget.
@@ -554,7 +955,157 @@ function Widget:rows(rows)
   return self
 end
 
+-- -- forms and tabs ---------------------------------------------------------------------------
+
+local function formOf(p)
+  if p.kind == "form" then return p._o end
+  return p._o.form
+end
+
+--- A form (a form widget, or the `form` of a widget): the values of its fields as the player last left them.
+--- @return table Field id to text.
+function Widget:values()
+  if not formOf(self) then fail(self.id .. " has no form") end
+  local out = {}
+  for k, v in pairs(self._form) do out[k] = v end
+  return out
+end
+
+--- Puts text into fields of the form.
+--- @param values table Field id to text.
+--- @return table This widget.
+function Widget:fill(values)
+  if not formOf(self) then fail(self.id .. " has no form") end
+  local ids = {}
+  for id in pairs(values or {}) do ids[#ids + 1] = id end
+  table.sort(ids)
+  for _, id in ipairs(ids) do
+    if self._form[id] == nil then fail('no field "' .. tostring(id) .. '" in ' .. self.id) end
+    self._form[id] = tostring(values[id])
+    local top = self._parent or self
+    local el = top._layout and top._layout.root:find(layoutId(top.id) .. ":" .. (self._parent and (self.id .. ".") or "") .. "field-" .. id)
+    if el then el:set({ value = self._form[id] }) end
+  end
+  return self
+end
+
+--- Tabs: the content of one tab, with the methods of its kind (`add`, `clear`, `set`, `rows`, `values`, `fill`).
+--- @param id string The tab's id.
+--- @return table The tab.
+function Widget:tab(id)
+  local p = self._parts[id]
+  if not p then fail('no tab "' .. tostring(id) .. '" in widget ' .. self.id) end
+  return p
+end
+
+--- Tabs: shows a tab.
+--- @param id string The tab's id.
+--- @return table This widget.
+function Widget:select(id)
+  self:tab(id)
+  self._sel = id
+  local el = self._layout and self._layout.root:find(layoutId(self.id) .. ":tabs")
+  if el then el:set({ selected = layoutId(self.id) .. ":tab-" .. id }) end
+  return self
+end
+
+--- The id of the tab shown, for a tabs widget.
+--- @return string|nil
+function Widget:selected()
+  return self._sel
+end
+
+function Widget:_submit(part)
+  local top = part._parent
+  local f = formOf(part)
+  local values = {}
+  for k, v in pairs(part._form) do values[k] = v end
+  local send = nil
+  if type(f.send) == "string" then
+    send = string.gsub(f.send, "{([%w_%-]+)}", function(k) return (string.gsub(values[k] or "", "%c+", " ")) end)
+    send = string.match(send, "^%s*(.-)%s*$")
+    if send == "" then send = nil end
+  end
+  local e = { values = values }
+  if top then e.tab = part.id end
+  self:_emitSend("submit", e, send)
+end
+
 -- -- window ---------------------------------------------------------------------------------
+
+local function checkSize(size)
+  if type(size) ~= "table" or (size.w == nil and size.h == nil) then fail("a size is {w, h} as lengths") end
+  return size
+end
+
+--- Sets the window's size, now and each time it is opened. For a docked window it is a proposal: the player's own
+--- dock depth wins.
+--- @param size table `{ w = "26%", h = "40%" }`; a side left out stays.
+--- @return table This widget.
+function Widget:setSize(size)
+  checkSize(size)
+  local old = self._o.size or self:_defaultSize()
+  self._o = shallow(self._o)
+  self._o.size = { w = size.w or old.w, h = size.h or old.h }
+  if self._win then self._win:resize(self._o.size) end
+  if not self._closed and self._handle then self._handle.update(self:info()) end
+  if not self._closed then emitChange("info", self) end
+  return self
+end
+
+--- Moves the window: to a dock edge, or `"float"`. It leaves its tab group.
+--- @param dock string `"left"`, `"right"`, `"top"`, `"bottom"` or `"float"`.
+--- @return table This widget.
+function Widget:setDock(dock)
+  if not DOCKS[dock] then fail('dock "' .. tostring(dock) .. '" is not one of left, right, top, bottom, float') end
+  local stacked = self._o.stack ~= nil or self._o.tab ~= nil
+  self._o = shallow(self._o)
+  self._o.dock = dock
+  self._o.stack, self._o.tab = nil, nil
+  if self._win then
+    if stacked then
+      -- the window manager keeps a window's tab group through dock and float: open it afresh
+      self:_shut(false)
+      self:_open()
+    elseif dock == "float" then
+      self._win:float()
+    else
+      self._win:dockTo(dock)
+    end
+  end
+  if not self._closed and self._handle then self._handle.update(self:info()) end
+  if not self._closed then emitChange("info", self) end
+  return self
+end
+
+--- Puts this widget's window in the same spot as another widget's: the client draws them as one stack with tabs.
+--- It takes the other's dock. The `stack` option does the same from the start.
+--- @param other table|string The other widget, or its id.
+--- @return table This widget.
+function Widget:stackWith(other)
+  local o = type(other) == "table" and other or reg[self._world .. "/" .. tostring(other)]
+  if not o or o == self or o._closed or self._closed then fail('no widget "' .. tostring(type(other) == "table" and other.id or other) .. '" to stack with') end
+  local group = o._o.stack or o._o.tab
+  if group == nil or group == "" then
+    group = "tabs:" .. windowId(o.id) -- the name the window manager gives
+    o._o = shallow(o._o)
+    o._o.stack = group
+  end
+  self._o = shallow(self._o)
+  self._o.stack, self._o.tab = group, nil
+  self._o.dock = o._o.dock
+  if self._win and o._win then self._win:tabWith(o._win) end
+  if self._handle then self._handle.update(self:info()) end
+  emitChange("info", self)
+  return self
+end
+
+--- Takes this widget out of its stack; it keeps its dock.
+--- @return table This widget.
+function Widget:unstack()
+  if self._o.stack == nil and self._o.tab == nil then return self end
+  return self:setDock(self._o.dock or "right")
+end
 
 function Widget:_defaultSize()
   local dock = self._o.dock or "right"
@@ -566,9 +1117,16 @@ function Widget:_winSpec()
   local o = self._o
   local dock = o.dock or "right"
   local spec = { id = windowId(self.id), title = self._title, role = o.role or self.kind, label = self._title, size = o.size or self:_defaultSize() }
-  if o.tab ~= nil and o.tab ~= "" then
-    spec.surface = "tab"
-    spec.tabGroup = tostring(o.tab)
+  -- A stack is the client's own: windows with one tab group share a dock slot and it draws their tabs.
+  local group = o.stack or o.tab
+  if group ~= nil and group ~= "" then
+    spec.tabGroup = tostring(group)
+    if dock == "float" then
+      spec.surface = "tab"
+    else
+      spec.surface = "dock"
+      spec.dock = dock
+    end
   elseif dock == "float" then
     spec.surface = "float"
   else
@@ -587,43 +1145,150 @@ function Widget:_build()
   layoutmod.publish(dataName(self.id), self._doc)
   local l = layoutmod.loadSource({ xml = self._xml })
   self:_wireElements(l)
+  self:_decorate(l)
   return l
 end
 
-function Widget:_click(e, send)
+-- Sends the command (if any) and tells the listeners of `ev`.
+function Widget:_emitSend(ev, e, send)
   depth = depth + 1
   if send then
     local ok, err = pcall(client.game.send, send)
     if not ok then client.log("warn", "cairn.widget " .. self.id .. ": not sent: " .. text(err)) end
   end
-  self:_fire("click", e)
+  self:_fire(ev, e)
   depth = depth - 1
 end
 
-function Widget:_wireElements(l)
-  local lid = layoutId(self.id)
-  if self.kind == "buttons" then
-    for i, it in ipairs(self._o.items or {}) do
-      local el = l.root:find(lid .. ":item-" .. i)
+function Widget:_wireBody(l, part)
+  local top = part._parent
+  local prefix = layoutId(self.id) .. ":" .. (top and (part.id .. ".") or "")
+  local o = part._o
+  local function find(x) return l.root:find(prefix .. x) end
+  local function tagged(e)
+    if top then e.tab = part.id end
+    return e
+  end
+  local f = formOf(part)
+  if f then
+    for _, fl in ipairs(f.fields) do
+      local el = find("field-" .. fl.id)
       if el then
-        el:on("click", function() self:_click({ id = it.id or tostring(i), index = i, label = it.label, send = it.send }, it.send) end)
+        local function keep(e) if type(e.value) == "string" then part._form[fl.id] = e.value end end
+        el:on("change", keep)
+        el:on("submit", function(e)
+          keep(e)
+          self:_submit(part)
+          -- the client empties the box after Enter; `keep = true` puts the text back
+          if f.keep then el:set({ value = part._form[fl.id] }) end
+        end)
       end
     end
-  elseif self.kind == "list" then
-    local el = l.root:find(lid .. ":rows")
+    local b = find("submit")
+    if b then b:on("click", function() self:_submit(part) end) end
+  end
+  if part.kind == "buttons" then
+    for i, it in ipairs(o.items or {}) do
+      local el = find("item-" .. i)
+      if el then
+        el:on("click", function() self:_emitSend("click", tagged({ id = it.id or tostring(i), index = i, label = it.label, send = it.send }), it.send) end)
+      end
+    end
+  elseif part.kind == "list" then
+    local el = find("rows")
     if el then
       el:on("select", function(e)
         local v = e and e.value
         local idx = type(v) == "number" and v or nil
-        local row = type(v) == "table" and v or (idx and (self._doc.rows[idx]) or nil)
-        local tpl = self._o.send
+        local row = type(v) == "table" and v or (idx and (part._doc.rows[idx]) or nil)
+        local tpl = o.send
         local send = nil
         if type(tpl) == "string" and row then
           send = string.gsub(tpl, "{(%w+)}", function(k) return tostring(row[k] == nil and "" or row[k]) end)
         end
-        self:_click({ index = idx, row = row }, send)
+        self:_emitSend("click", tagged({ index = idx, row = row }), send)
       end)
     end
+  end
+end
+
+function Widget:_wireElements(l)
+  if self.kind ~= "tabs" then
+    self:_wireBody(l, self)
+    return
+  end
+  for _, part in ipairs(self._partOrder) do self:_wireBody(l, part) end
+  local el = l.root:find(layoutId(self.id) .. ":tabs")
+  if el then
+    el:on("select", function(e)
+      local v = e and e.value
+      local part = type(v) == "table" and self._partOrder[(tonumber(v.index) or -1) + 1] or nil
+      if not part then return end
+      self._sel = part.id
+      self:_emitSend("tab", { id = part.id, index = v.index + 1, label = v.label })
+    end)
+  end
+end
+
+-- The text templates, form values, selected tab and colours: what the XML does not carry.
+function Widget:_decorate(l)
+  local lid = layoutId(self.id) .. ":"
+  local theme = self._o.style or {}
+  local colours = coloursOn
+  local function styled(node, style)
+    if next(style) == nil then return end
+    local el = l.root:find(lid .. node)
+    if el then el:set({ style = style }) end
+  end
+  if colours then
+    local body = {}
+    if theme.background then body["color.bg"] = theme.background end
+    if theme.text then body["color.text"] = theme.text end
+    if theme.accent then body["color.accent"] = theme.accent end
+    if theme.caption then body["color.dim"] = theme.caption end
+    if theme.border then
+      body["color.border"] = theme.border
+      body.border = { w = 1, style = "solid", color = theme.border }
+    end
+    styled("body", body)
+  end
+  local function caption(node)
+    local style = {}
+    if colours and theme.caption then style.color = theme.caption end
+    if theme.smallCaps then style.css = { ["font-variant"] = "small-caps" } end
+    styled(node, style)
+  end
+  local parts = self.kind == "tabs" and self._partOrder or { self }
+  for _, part in ipairs(parts) do
+    local prefix = part._parent and (part.id .. ".") or ""
+    local o = part._o
+    local bars = (part.kind == "bars" and (o.bars or {})) or (part.kind == "card" and barList(o)) or {}
+    for _, b in ipairs(bars) do
+      local el = l.root:find(lid .. prefix .. "bar-" .. b.id)
+      if el and b.text then el:set({ text = b.text }) end
+      local style = {}
+      if colours and isHex(b.colour) then style.fill = b.colour end
+      if theme.smallCaps then style.css = { ["font-variant"] = "small-caps" } end
+      styled(prefix .. "bar-" .. b.id, style)
+    end
+    if part.kind == "stats" or part.kind == "card" then
+      for _, st in ipairs(o.stats or {}) do
+        caption(prefix .. "stat-" .. st.id .. "-label")
+        if colours and isHex(st.colour) then styled(prefix .. "stat-" .. st.id .. "-value", { color = st.colour }) end
+      end
+    end
+    if part.kind == "card" then caption(prefix .. "subtitle") end
+    local f = formOf(part)
+    if f then
+      for _, fl in ipairs(f.fields) do
+        local el = l.root:find(lid .. prefix .. "field-" .. fl.id)
+        if el and part._form[fl.id] ~= "" then el:set({ value = part._form[fl.id] }) end
+      end
+    end
+  end
+  if self.kind == "tabs" then
+    local el = l.root:find(lid .. "tabs")
+    if el then el:set({ selected = lid .. "tab-" .. self._sel }) end
   end
 end
 
@@ -777,6 +1442,8 @@ function Widget:info()
     size = o.size or self:_defaultSize(), version = self._version or "", createdBy = "you",
     builtIn = false, installed = true, on = self._on, onAll = false, rules = rules,
   }
+  local group = o.stack or o.tab
+  if group ~= nil and group ~= "" then i.stack = tostring(group) end
   if #self._settings > 0 then
     i.settings = {}
     for k, v in ipairs(self._settings) do i.settings[k] = v end
@@ -822,10 +1489,18 @@ function Widget:_start()
     if on then self:show() else self:hide() end
   end)
   self._rebind = depth == 0
+  if self._coloured then readyColours() end
   self:_wire()
   emitChange("add", self)
   if self._o.show ~= false then self:show() end
 end
+
+-- A tab has the content methods of a widget; publishing and saving are its widget's.
+for _, name in ipairs({ "add", "clear", "set", "rows", "values", "fill", "_addRow", "_addMany", "_setLines", "_fromGmcp", "_restore", "_putBar", "_putStat", "_putCard" }) do
+  Part[name] = Widget[name]
+end
+function Part:_push() self._parent:_push() end
+function Part:_save() self._parent:_save() end
 
 local function make(kind)
   return function(o)
@@ -847,6 +1522,14 @@ M.text = make("text")
 M.bars = make("bars")
 --- Buttons that send a command: `items = { {label = "Look", send = "look"} }`.
 M.buttons = make("buttons")
+--- A grid of labelled values: `stats = { {id, label, value, colour} }`, `columns`; `w:set("str", 18)`.
+M.stats = make("stats")
+--- A picture, a name, a subtitle, bars and stats: `w:set({ name = ..., bars = { xp = { value = 1 } } })`.
+M.card = make("card")
+--- Tabbed panels: `tabs = { {id, title, kind, ...} }`; `w:tab("chat"):add("hi")`.
+M.tabs = make("tabs")
+--- Input fields with a button: `fields = { {id, placeholder} }`, `send = "who {q}"`.
+M.form = make("form")
 --- The declarative route: layout XML (or `compiled`) with `{@Name:path}` bindings, under the same lifecycle.
 M.fromLayout = make("layout")
 

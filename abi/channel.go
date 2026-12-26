@@ -8,6 +8,7 @@ package abi
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 )
 
@@ -26,8 +27,11 @@ type Channel struct {
 	key       string
 	holding   bool
 	listeners map[string]int
-	held      []heldRaise
-	size      int
+	// the buses listened on, by name: the scripts of a package need not share one (a client may give each
+	// language its own), and a raise reaches them all
+	heard map[string]map[EventBus]int
+	held  []heldRaise
+	size  int
 }
 
 type heldRaise struct {
@@ -39,7 +43,7 @@ type heldRaise struct {
 
 // NewChannel is a channel; key tells one running instance from another.
 func NewChannel(key string) *Channel {
-	return &Channel{key: ChannelPrefix + key, listeners: map[string]int{}}
+	return &Channel{key: ChannelPrefix + key, listeners: map[string]int{}, heard: map[string]map[EventBus]int{}}
 }
 
 // Hold starts holding what nobody listens for: the package has scripts still to start.
@@ -61,11 +65,18 @@ func (c *Channel) Close() { c.holding, c.held, c.size = false, nil, 0 }
 func (c *Channel) Listen(bus EventBus, name string, fn func(args ...any)) (cancel func()) {
 	off := bus.Subscribe(c.key, name, fn)
 	c.listeners[name]++
+	if c.heard[name] == nil {
+		c.heard[name] = map[EventBus]int{}
+	}
+	c.heard[name][bus]++
 	done := false
 	return func() {
 		if !done {
 			done = true
 			c.listeners[name]--
+			if c.heard[name][bus]--; c.heard[name][bus] == 0 {
+				delete(c.heard[name], bus)
+			}
 			off()
 		}
 	}
@@ -89,14 +100,25 @@ func (c *Channel) Raise(bus EventBus, name string, args []any) error {
 		c.deliver(slices.IndexFunc(c.held, named))
 		waiting = slices.ContainsFunc(c.held, named)
 	}
-	bus.Raise(c.key, name, args...)
+	c.send(bus, name, args)
 	return nil
 }
 
 func (c *Channel) deliver(i int) {
 	h := c.held[i]
 	c.held, c.size = slices.Delete(c.held, i, i+1), c.size-h.size
-	h.bus.Raise(c.key, h.name, h.args...)
+	c.send(h.bus, h.name, h.args)
+}
+
+// send raises on every bus that has a listener of name, the raiser's when none does.
+func (c *Channel) send(from EventBus, name string, args []any) {
+	to := slices.Collect(maps.Keys(c.heard[name]))
+	if len(to) == 0 {
+		to = []EventBus{from}
+	}
+	for _, b := range to {
+		b.Raise(c.key, name, args...)
+	}
 }
 
 // dataSize is roughly the memory event data takes.

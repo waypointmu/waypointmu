@@ -96,8 +96,8 @@ func compose(w *gplus.World, d *gplus.Drawing, reducedMotion bool) (*Frame, erro
 		}
 		b, err := w.File(d.Package, l.PNG)
 		l.PNG = ""
-		if err == nil && len(b) <= maxSoundFile && bytes.HasPrefix(b, []byte("\x89PNG")) {
-			l.PNG = dataURL("image/png", b)
+		if typ := pictureType(b); err == nil && len(b) <= maxSoundFile && typ != "" {
+			l.PNG = dataURL(typ, b)
 		}
 	}
 	for _, font := range doc.Fonts() {
@@ -106,6 +106,17 @@ func compose(w *gplus.World, d *gplus.Drawing, reducedMotion bool) (*Frame, erro
 		}
 	}
 	return out, nil
+}
+
+// pictureType is the type of a raster layer's file, by its first bytes: PNG or WebP; "" for anything else.
+func pictureType(b []byte) string {
+	switch {
+	case bytes.HasPrefix(b, []byte("\x89PNG")):
+		return "image/png"
+	case len(b) > 12 && string(b[:4]) == "RIFF" && string(b[8:12]) == "WEBP":
+		return "image/webp"
+	}
+	return ""
 }
 
 // fontFile is a packaged typeface as a data URL; ok is false for what is not a font or too large.

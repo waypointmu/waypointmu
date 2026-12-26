@@ -11,6 +11,22 @@ local raw = host.ui._raw
 
 local anim_type = type(raw.anim)
 
+-- The engine's markup readers are globals of their own (`xml.parse`, `html.parse`), not members of wpmu.
+-- They raise a message "line L, column C: why"; cairn wants a table with line and col.
+local function markup(g)
+  if type(g) ~= "table" or type(g.parse) ~= "function" then return nil end
+  local parse = g.parse
+  return {
+    parse = function(text)
+      local ok, r = pcall(parse, text)
+      if ok then return r end
+      local msg = tostring(type(r) == "table" and r.message or r)
+      local line, col, why = msg:match("line (%d+), column (%d+): (.*)")
+      error({ message = why or msg, line = tonumber(line) or 1, col = tonumber(col) or 1 }, 0)
+    end,
+  }
+end
+
 local abi = {
   wm = {
     -- op(windowId, op, arg): window operations (title, surface, dock, float, tab, close, ...).
@@ -85,9 +101,9 @@ local abi = {
   -- xml: the host's own XML parser, layer 1 of the layout loader (cairn.xml.parse). Optional: nil when
   -- the host has none, and cairn reads XML with its portable scanner. parse(text) returns the neutral DOM
   -- { name, attrs, attrOrder, children, text, line, col } (docs/layout.md) or raises an error table with line and col.
-  xml = (type(host.xml) == "table" and type(host.xml.parse) == "function") and {
-    parse = function(...) return host.xml.parse(...) end,
-  } or nil,
+  xml = markup(xml),
+  -- html: the same for an HTML fragment (the engine's html.parse); no part of the library reads it yet.
+  html = markup(html),
   -- layout: the host's own layout reader. Optional. parse(xml) returns the compiled layout (a table or JSON
   -- text) exactly as the layout compiler would. It lives with the other raw primitives (ui._raw), because the
   -- library installs its own `layout` on wpmu.ui.
@@ -264,9 +280,9 @@ end
 -- An installed package (it is the one with files of its own) is already held apart by the engine: its own
 -- environment and its own windows. The rules a contained package's windows have elsewhere in cairn
 -- (docs/contained.md) are added here, so that it looks the same: each window says whose it is, there are at
--- most four, and none covers the screen. This is the library's own manners, not a barrier.
+-- most sixteen, and none covers the screen. This is the library's own manners, not a barrier.
 if type(raw.read) == "function" then
-  local MAX_WINDOWS = 4
+  local MAX_WINDOWS = 16
   local SURFACES = { tile = true, dock = true, float = true, tab = true, window = true }
 
   local function title(t)
@@ -378,28 +394,16 @@ end
 if isTable(host.store) and isTable(host.store.kv) then
   abi.store = merge(pass(host.store.kv, { "get", "set" }), optional(host.store.kv, { "delete", "keys" }))
 end
--- triggers (wpmu.trigger.add{...}), and the current line (wpmu.line.current():text() and :gag()).
-if isTable(host.trigger) and has(host.trigger, "add") then
-  abi.triggers = {
-    add = function(spec) return host.trigger.add(spec) end,
-    remove = function(handle)
-      if has(host.trigger, "remove") then return host.trigger.remove(handle) end
-      return host.cancel(handle)
-    end,
-    enable = has(host.trigger, "enable") and function(handle, on) return host.trigger.enable(handle, on) end or nil,
-  }
-end
-if isTable(host.line) and has(host.line, "current") then
-  abi.line = {
-    text = function() return host.line.current():text() end,
-    gag = function() return host.line.current():gag() end,
-  }
-end
+-- triggers (wpmu.triggers.add{...}), and the current line (wpmu.line.text() and .gag()).
+abi.triggers = pass(host.triggers, { "add", "remove" })
+if abi.triggers then merge(abi.triggers, optional(host.triggers, { "enable" })) end
+abi.line = pass(host.line, { "text", "gag" })
 abi.session = optional(host.session, { "gameType", "setGameType", "character", "charset", "charsets", "latency", "capture", "feed", "disconnect" })
 abi.sessions = optional(host.sessions, { "get", "reconnect", "capture", "send" })
 if isTable(host.gmcp) then
   abi.gmcp.on = has(host.gmcp, "on") and function(name, fn) return host.gmcp.on(name, fn) end or nil
-  abi.gmcp.off = has(host.gmcp, "off") and function(handle) return host.gmcp.off(handle) end or nil
+  -- the engine has no gmcp.off: the handle gmcp.on gives is one of events.on's
+  abi.gmcp.off = has(host.events, "off") and function(handle) return host.events.off(handle) end or nil
   abi.gmcp.get = has(host.gmcp, "get") and function(path) return host.gmcp.get(path) end or nil
   abi.gmcp.tree = has(host.gmcp, "tree") and function() return host.gmcp.tree() end or nil
   abi.gmcp.replayed = has(host.gmcp, "replayed") and function(name) return host.gmcp.replayed(name) end or nil

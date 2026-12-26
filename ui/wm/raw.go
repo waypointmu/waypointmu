@@ -225,6 +225,10 @@ var rawOps = map[string]rawOp{
 			return nil, errors.New("window(spec, root): bad arguments")
 		}
 		rawActions(h, &root)
+		// a popup with nothing around it is opened by the player or gets a title bar
+		if m.o.PlayerGestures && KindOf(h.Owner()) == Game && spec.Chrome == "none" && spec.Surface == Float && !m.justActed() {
+			spec.Chrome = ""
+		}
 		w, err := m.OpenWindow(h.Owner(), spec, &root)
 		if err != nil {
 			return nil, err
