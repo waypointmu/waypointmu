@@ -273,7 +273,7 @@ func New(o Options) (*Host, error) {
 		Send:    func(_, text string) error { h.report(ReportSend, h.pkg(), "", text); return nil },
 		Log:     func(level, pkg, text string) { h.report(ReportLog, pkg, level, text) },
 	})
-	m, err := wm.New(wm.Options{Trees: h.trees, Session: h.world, Events: func(e wm.Event) {
+	m, err := wm.New(wm.Options{KeepTextClear: true, PlayerGestures: true, Trees: h.trees, Session: h.world, Events: func(e wm.Event) {
 		if h.js != nil {
 			h.js.WMEvent(h.world, e)
 		}
@@ -367,6 +367,9 @@ func (h *Host) Resize(cols, rows int) error {
 }
 
 func (h *Host) handle(m Message) error {
+	if m.Type == MsgActivate || m.Type == MsgLine || m.Type == MsgLayout {
+		h.wm.PlayerActed()
+	}
 	switch m.Type {
 	case MsgActivate:
 		if m.Activation == nil {

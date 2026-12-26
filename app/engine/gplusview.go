@@ -75,6 +75,7 @@ func (e *Engine) gplusDo(id string, fn func(w *gplus.World) error) error {
 // GplusActivate is what the player did to a control. What is no longer there is ignored.
 func (e *Engine) GplusActivate(id string, ev gplus.Event) error {
 	return e.gplusDo(id, func(w *gplus.World) error {
+		e.playerActed()
 		err := w.Activate(ev)
 		if errors.Is(err, gplus.ErrNoTarget) {
 			return nil
@@ -100,6 +101,15 @@ func (e *Engine) GplusCatalogue(id string) ([]gplus.WidgetInfo, error) {
 // GplusArrange runs one of the player's arrangement calls.
 func (e *Engine) GplusArrange(id string, o GplusOp) error {
 	return e.gplusDo(id, func(w *gplus.World) error { return window.Apply(w, o) })
+}
+
+// GplusShown is the window saying whether the player sees this world's screen or widgets; scripts
+// ask with gnext.shown().
+func (e *Engine) GplusShown(id string, shown bool) error {
+	return e.gplusDo(id, func(w *gplus.World) error {
+		w.SetScreenShown(shown)
+		return nil
+	})
 }
 
 // GplusWindow is what the window tells the presentation about itself.

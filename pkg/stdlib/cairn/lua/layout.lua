@@ -1469,6 +1469,8 @@ local function makers()
     textport = function(p) return widgets.Textport(p) end,
     console = function(p) return widgets.Console(p) end,
     input = function(p) return widgets.Input(p) end,
+    select = function(p) return widgets.Select(p) end,
+    checkbox = function(p) return widgets.Checkbox(p) end,
     tree = function(p) return widgets.Tree(p) end,
     editor = function(p) return widgets.Editor(p) end,
     elbow = function(p) return widgets.Elbow(p) end,
@@ -1511,11 +1513,12 @@ local function set(names)
   for _, n in ipairs(split(names)) do t[n] = true end
   return t
 end
-local LABEL, GAUGE, ROWS = "text image align hover click", "value max text orientation vertical gradient fill", "rows items columns selectable sort"
+local LABEL, GAUGE, ROWS = "text runs image align hover click", "value max text orientation vertical gradient fill", "rows items columns selectable sort"
 local CONSOLE = "lines wrap max font follow scrollback rows kinds"
 local TAKES = {
   label = set(LABEL), button = set("text enabled hold_ms key state"), gauge = set(GAUGE), bar = set(GAUGE .. " min"),
   list = set(ROWS), table = set(ROWS), tree = set("nodes items expanded"), input = set("value placeholder secret"),
+  select = set("options value"), checkbox = set("text value enabled look"),
   console = set(CONSOLE), log = set(CONSOLE), textport = set(CONSOLE), editor = set("value lang language readonly wrap tabsize"),
   image = set("src alt fit animate"), vbox = set(""), hbox = set(""), stack = set(""), grid = set(""), tabs = set("selected"),
   graph = set("samples min max"), slider = set("value min max step"), toggle = set("text value enabled"),
@@ -1845,6 +1848,9 @@ function Layout:_build(n, path, parentDir, onArt)
     local v = raw[k]
     if k == "fallback" then
       if type(v) == "string" then fallback = split(v) end
+    elseif k == "options" and type(v) == "table" and not isBound(v) then
+      -- a drop-down's options are a list, not a word
+      props.options = v
     elseif isBound(v) then
       if v.bind or v.tpl or v.fn ~= nil then
         binds[#binds + 1] = { k, v }

@@ -894,7 +894,7 @@ func (e *Engine) wmFor(world string) *wm.WM {
 	}
 	// the window manager outlives a rename of its world: its callbacks ask for the name now
 	name := &wmName{s: world}
-	m, err := wm.New(wm.Options{Trees: sc.trees, Session: world, Events: func(ev wm.Event) {
+	m, err := wm.New(wm.Options{KeepTextClear: false, PlayerGestures: true, Trees: sc.trees, Session: world, Events: func(ev wm.Event) {
 		world := name.s
 		if sc.rs != nil {
 			sc.rs.WMEvent(world, ev)
@@ -998,6 +998,16 @@ func (e *Engine) resizeWMs() {
 }
 
 // activate handles a click (or Enter) on a widget in the window.
+// playerActed tells the window managers the player just clicked or typed (on the loop).
+func (e *Engine) playerActed() {
+	if e.sc == nil {
+		return
+	}
+	for _, m := range e.sc.wms {
+		m.PlayerActed()
+	}
+}
+
 func (e *Engine) activate(session string, a gui.Activation) {
 	if a.Tree == formTree { // a form dialog's answer (forms.go)
 		e.formAnswer(a.Value)
@@ -1014,6 +1024,7 @@ func (e *Engine) activate(session string, a gui.Activation) {
 	if e.sc == nil {
 		return
 	}
+	e.playerActed()
 	if a.Event == "focus" && a.Window != "" {
 		if m := e.sc.wms[e.attKey(session)]; m != nil {
 			_ = m.Focus("engine", guiHead, a.Window)

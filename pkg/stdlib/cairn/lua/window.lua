@@ -81,11 +81,17 @@ end
 
 --- The window's title. Setting it changes the title bar.
 Window._getters.title = function(self) return self:_info().title end
-Window._setters.title = function(self, t) abi.wm.op(self.windowId, "title", t) end
+Window._setters.title = function(self, t)
+  self._opts.title = t
+  abi.wm.op(self.windowId, "title", t)
+end
 
 --- The window's surface: tile, dock, float, tab, overlay, fullscreen or window.
 Window._getters.surface = function(self) return self:_info().surface end
-Window._setters.surface = function(self, s) abi.wm.op(self.windowId, "surface", s) end
+Window._setters.surface = function(self, s)
+  self._opts.surface = s
+  abi.wm.op(self.windowId, "surface", s)
+end
 
 --- The window's stacking order. Read-only.
 Window._getters.z = function(self) return self:_info().z end
@@ -118,8 +124,11 @@ end
 
 --- Docks the window to an edge of its screen.
 --- @param edge string `"left"`, `"right"`, `"top"` or `"bottom"`.
-function Window:dockTo(edge)
+--- @param size table|nil A size `{ w = ..., h = ... }` to set as well (see `resize`).
+function Window:dockTo(edge, size)
+  self._opts.surface, self._opts.dock = "dock", edge
   abi.wm.op(self.windowId, "dock", edge)
+  if size then self:resize(size) end
 end
 
 --- Floats the window at a position, or where it is.
@@ -127,7 +136,26 @@ end
 function Window:float(at)
   local pos = nil
   if at then pos = { x = len(at.x), y = len(at.y) } end
+  self._opts.surface = "float"
+  if at then self._opts.at = at end
   abi.wm.op(self.windowId, "float", pos)
+end
+
+--- Sets the window's size. A side left out stays. For a docked window the host takes it as a proposal: a depth the
+--- player set wins. Where the window is now (surface, dock, tab group) is kept.
+--- @param size table `{ w = "26%", h = "40%" }`.
+--- @return Window This window.
+function Window:resize(size)
+  local now = self:_info()
+  local spec = now.spec or {}
+  local o = self._opts
+  o.surface = spec.surface or now.surface or o.surface
+  o.dock = spec.dock or now.dock or o.dock
+  o.tabGroup = spec.tabGroup or o.tabGroup
+  local old = o.size or {}
+  o.size = { w = size.w or old.w, h = size.h or old.h }
+  abi.wm.op(self.windowId, "spec", specOf(o))
+  return self
 end
 
 --- Puts the window in a tab group with another window.

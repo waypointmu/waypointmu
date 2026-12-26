@@ -775,6 +775,12 @@ func (c *Client) Textport(session, pkg, action string) (bool, error) {
 	return w.Textport(pkg, action)
 }
 
+// ScreenShown implements gnext.ScreenVisibility.
+func (c *Client) ScreenShown(session string) bool {
+	w, ok := c.Engine.World(session)
+	return ok && w.ScreenShown()
+}
+
 // ---------------------------------------------------------------- gnext.LocalData
 
 var _ gnext.LocalScreens = (*Client)(nil)

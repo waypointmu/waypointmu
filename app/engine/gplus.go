@@ -272,14 +272,25 @@ func (e *Engine) gplusFollowLibrary(id string) {
 	if err != nil {
 		return
 	}
-	if _, welcomed := e.plus.gn.Welcome(id); !welcomed {
-		return
-	}
 	now := map[string]gmcpkg.Loaded{}
 	for _, l := range e.pkgManager().Presented(id) {
 		now[l.Manifest.ID] = l
 	}
 	have := w.Packages()
+	if _, welcomed := e.plus.gn.Welcome(id); !welcomed {
+		// no game drives this connection: what shows here a package presented itself, and goes with it
+		gone := false
+		for _, pid := range have {
+			if _, ok := now[pid]; !ok {
+				w.RemovePackage(pid)
+				gone = true
+			}
+		}
+		if gone && len(w.Packages()) == 0 {
+			w.SetPlaces(nil)
+		}
+		return
+	}
 	for pid, l := range now {
 		if dir, ok := ss.last[pid]; ok && dir == l.Dir && slices.Contains(have, pid) {
 			continue

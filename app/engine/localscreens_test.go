@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -19,12 +20,12 @@ import (
 func TestPackageDrivesItsOwnScreen(t *testing.T) {
 	for lang, src := range map[string]string{
 		"lua": `function start(api)
-		  gnext:on("data", "UI", function(ui) if ui and ui.pressed then wpmu.echo("pressed " .. ui.pressed) end end)
+		  gnext:on("data", "UI", function(ui) if ui and ui.pressed then wpmu.echo("pressed " .. ui.pressed .. " shown=" .. tostring(gnext:shown())) end end)
 		  gnext:publish("hud", { hp = 70 })
 		  wpmu.echo("presented " .. tostring(gnext:present({ { kind = "room", id = "bridge" } })))
 		end`,
 		"js": `export function start() {
-		  gnext.on("data", "UI", (ui) => { if (ui && ui.pressed) wpmu.echo("pressed " + ui.pressed); });
+		  gnext.on("data", "UI", (ui) => { if (ui && ui.pressed) wpmu.echo("pressed " + ui.pressed + " shown=" + gnext.shown()); });
 		  gnext.publish("hud", { hp: 70 });
 		  wpmu.echo("presented " + gnext.present([{ kind: "room", id: "bridge" }]));
 		}`,
@@ -100,7 +101,19 @@ func TestPackageDrivesItsOwnScreen(t *testing.T) {
 			if err := s.e.GplusActivate("gm", gplus.Event{Target: button.ID, Event: "click"}); err != nil {
 				t.Fatal(err)
 			}
-			eventually(t, s.r, "the script hears the button", func() bool { return strings.Contains(s.r.dump(), "pressed go") })
+			// no window has said: the script is told the screen is not seen
+			eventually(t, s.r, "the script hears the button", func() bool { return strings.Contains(s.r.dump(), "pressed go shown=false") })
+			// gnext.shown follows what the window says: shown, then hidden with the hide key
+			for _, on := range []bool{true, false} {
+				if err := s.e.GplusShown("gm", on); err != nil {
+					t.Fatal(err)
+				}
+				before := strings.Count(s.r.dump(), "shown="+strconv.FormatBool(on))
+				if err := s.e.GplusActivate("gm", gplus.Event{Target: button.ID, Event: "click"}); err != nil {
+					t.Fatal(err)
+				}
+				eventually(t, s.r, "gnext.shown "+strconv.FormatBool(on), func() bool { return strings.Count(s.r.dump(), "shown="+strconv.FormatBool(on)) > before })
+			}
 		})
 	}
 }

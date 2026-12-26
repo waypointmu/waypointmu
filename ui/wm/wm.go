@@ -15,7 +15,9 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/waypointmu/waypointmu/ui"
 )
@@ -137,6 +139,38 @@ const (
 	ReasonHosted   = "hosted"
 )
 
+// A package's window never covers the text: one that asks to float or overlay is docked, so the
+// textport shrinks beside it. Only what is gone as soon as it is used (a menu, a popup) lies over
+// it; the player can still float any window themselves.
+const (
+	RoleMenu  = "menu"
+	RolePopup = "popup"
+)
+
+func (w *WM) coversText(owner ui.Owner, s Surface, role string) bool {
+	return w.o.KeepTextClear && !w.justActed() && KindOf(owner) == Game && (s == Float || s == Overlay) && role != RoleMenu && role != RolePopup
+}
+
+// gestureTime is how long after the player clicks or types a window still counts as theirs to open.
+const gestureTime = 5 * time.Second
+
+// PlayerActed notes a click or a typed line of the player's.
+func (w *WM) PlayerActed() { w.acted = time.Now() }
+
+func (w *WM) justActed() bool {
+	return w.o.PlayerGestures && time.Since(w.acted) < gestureTime
+}
+
+// sideOf is the edge nearest to where a float asked to be.
+func sideOf(at *Point) string {
+	if at != nil {
+		if x, err := strconv.Atoi(strings.TrimSuffix(at.X, "px")); err == nil && x < 320 {
+			return "left"
+		}
+	}
+	return "right"
+}
+
 // Hosted reports whether the window is shown inside a widget and nowhere else.
 func (w *Window) Hosted() bool { return KindOf(w.Owner) == Game && w.Spec.Role == RoleViewscreen }
 
@@ -200,6 +234,11 @@ type Options struct {
 	CanAll func(ui.Owner) bool
 	// Events receives WM events, on the loop.
 	Events func(Event)
+	// KeepTextClear docks a package's window that asks to float or overlay (the client sets it).
+	KeepTextClear bool
+	// PlayerGestures: the client reports what the player does (PlayerActed), so a package opens a
+	// bare popup only just after it, and what the player opened may float over the text.
+	PlayerGestures bool
 	// Policy is the world's placement policy for a game owner (ui_place; 19 §5.3). Nil: allow.
 	Policy func(owner string) Policy
 	// Budget bounds game proposals; zero fields take DefaultBudget's.
@@ -224,8 +263,12 @@ type Options struct {
 // for the user's scripts, and revocable).
 const UserScripts ui.Owner = "user"
 
+// ErrCoversText refuses a package that asks to float its window over the text.
+var ErrCoversText = errors.New("wm: a package window cannot float over the text")
+
 // WM is one world's window manager.
 type WM struct {
+	acted      time.Time // the player's last click or typed line
 	o          Options
 	windows    map[string]*Window
 	screens    map[string]*Screen
@@ -417,6 +460,12 @@ func (w *WM) OpenWindow(owner ui.Owner, spec WindowSpec, root *ui.Node) (*Window
 			spec.Surface = Dock
 		}
 	}
+	if w.coversText(owner, spec.Surface, spec.Role) {
+		spec.Surface = Dock
+		if spec.Dock == "" {
+			spec.Dock = sideOf(spec.At)
+		}
+	}
 	switch spec.Surface {
 	case Tile, Dock, Float, Tab, Overlay, Fullscreen:
 	case OSWindow:
@@ -568,6 +617,9 @@ func (w *WM) Op(owner ui.Owner, id, op string, arg any) error {
 		}
 		win.Spec.Surface, win.Spec.Dock = Dock, edge
 	case "float":
+		if w.coversText(owner, Float, win.Spec.Role) {
+			return ErrCoversText
+		}
 		win.Spec.Surface = Float
 		if p, ok := arg.(*Point); ok && p != nil {
 			win.Spec.At = p
@@ -591,6 +643,9 @@ func (w *WM) Op(owner ui.Owner, id, op string, arg any) error {
 		if s == OSWindow && KindOf(owner) == Game {
 			return ErrGameOSWin
 		}
+		if w.coversText(owner, s, win.Spec.Role) {
+			return ErrCoversText
+		}
 		win.Spec.Surface = s
 	case "title":
 		t, _ := arg.(string)
@@ -603,6 +658,9 @@ func (w *WM) Op(owner ui.Owner, id, op string, arg any) error {
 		sp.ID = win.Spec.ID
 		if sp.Surface == OSWindow && KindOf(owner) == Game {
 			return ErrGameOSWin
+		}
+		if w.coversText(owner, sp.Surface, sp.Role) {
+			return ErrCoversText
 		}
 		if console && KindOf(owner) != Engine {
 			sp.Surface, sp.Closable, sp.Minimisable = win.Spec.Surface, win.Spec.Closable, win.Spec.Minimisable

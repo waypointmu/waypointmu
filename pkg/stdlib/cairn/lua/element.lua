@@ -129,7 +129,13 @@ function Element:_apply(k, v)
     setLayout()
   elseif k == "layout" then
     for lk, lv in pairs(v or {}) do
-      for _, p in ipairs(self:_apply(lk, lv)) do ps[#ps + 1] = p end
+      if lk == "dir" or lk == "x" or lk == "y" or lk == "w" or lk == "h" then
+        -- placing children: dir "abs" on a container, x, y, w and h on each child
+        self._layout[lk] = len(lv)
+        setLayout()
+      else
+        for _, p in ipairs(self:_apply(lk, lv)) do ps[#ps + 1] = p end
+      end
     end
   elseif (k == "min" or k == "max") and type(v) ~= "table" then
     -- A number is the widget's own range prop (a gauge's max); only a table is layout bounds.

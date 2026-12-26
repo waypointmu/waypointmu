@@ -54,7 +54,7 @@ var vocabulary = map[string]widgetSpec{
 var commonProps = map[string]propKind{
 	"weight": numberProp, "size": textProp, "gap": textProp, "pad": textProp, "order": numberProp, "label": textProp,
 	"title": textProp, "style": textProp, "tone": textProp, "color": textProp, "fill": textProp, "stroke": textProp,
-	"side": textProp,
+	"side": textProp, "tip": textProp,
 }
 
 // metaAttrs are read by the engine and are not properties.

@@ -49,6 +49,7 @@ const gnext = {
   send: (verb, args, fn) => gnextCall("send", verb, args, fn),
   publish: (pkg, doc) => { gnextCall("publish", pkg, doc === undefined ? null : doc); },
   textport: (action) => gnextCall("textport", action || "") === true,
+  shown: () => gnextCall("shown") === true,
   present: (places) => gnextCall("present", places || []) === true,
   timer: (ms, fn) => gnextCall("timer", ms, fn),
   log: (level, text) => { gnextCall("log", level, text); },
@@ -66,6 +67,7 @@ var gnextFns = map[string]func(r *Realm, a args) (any, error){
 	"send":        (*Realm).gnSend,
 	"publish":     (*Realm).gnPublish,
 	"textport":    (*Realm).gnTextport,
+	"shown":       (*Realm).gnShown,
 	"present":     (*Realm).gnPresent,
 	"timer":       (*Realm).gnTimer,
 	"log":         (*Realm).gnLog,
@@ -175,6 +177,19 @@ func (r *Realm) gnTextport(a args) (any, error) {
 		return false, nil
 	}
 	return t.Textport(r.session(), r.id, a.str(0))
+}
+
+// gnShown is gnext.shown: whether the player sees the screen or widgets now.
+func (r *Realm) gnShown(args) (any, error) {
+	if r.gnAbsent() {
+		return false, nil
+	}
+	c, err := r.gnClient()
+	if err != nil {
+		return nil, err
+	}
+	v, ok := c.Local().(gnext.ScreenVisibility)
+	return ok && v.ScreenShown(r.session()), nil
 }
 
 // gnPresent is gnext.present: this package's own screens while no game drives them.
