@@ -38,7 +38,7 @@ func TestPackageDrivesItsOwnScreen(t *testing.T) {
 			}
 			dir := t.TempDir()
 			for name, text := range map[string]string{
-				"mudpackage.json": `{"format":1,"id":"me/console","kind":"world","version":"1.0.0","title":"Console","scope":"world",
+				"mudpackage.json": `{"format":1,"id":"dev/me/console","kind":"world","version":"1.0.0","title":"Console","scope":"world",
 				  "targets":[{"platform":"waypointmu-client","versions":">=0.0.0","sandbox":"enforced"},
 				    {"platform":"gnext","versions":"1","features":["gnext-api-1","GNext.Layout"],"sandbox":"enforced"}],
 				  "profiles":{"gmcp-plus":{"file":"gmcp.xml"}},

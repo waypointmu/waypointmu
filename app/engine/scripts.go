@@ -98,6 +98,7 @@ func (e *Engine) scr() *scripts {
 		e.emitOnce(win, "widget-layout", map[string]any{"session": win})
 	})
 	sc.reg = trigger.New(trigger.Options{Timers: e.loop})
+	sc.reg.Secret = e.secretTyping
 	sc.trees = ui.NewTrees(ui.Options{
 		Warn: func(session string, o ui.Owner, msg string) {
 			if l := e.o.Diag; l.Keeps(diaglog.Warn) {

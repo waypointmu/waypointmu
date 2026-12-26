@@ -113,7 +113,7 @@ func TestDialogDeliverAfterSave(t *testing.T) {
 	dir := realTemp(t)
 	dp.save = dir + "/out.txt"
 	c.dlgs.Host = dp
-	r := c.extension(true, "waypointmu/object-editor-client", `export function start() {}`, dialogCaps...)
+	r := c.extension(true, "c/waypointmu/object-editor-client", `export function start() {}`, dialogCaps...)
 	if got := c.run(r, `wpmu.dialog.saveFile({text: "hello"})`); strings.Contains(got, "error") {
 		t.Fatal(got)
 	}
@@ -132,7 +132,7 @@ func TestClipboardDeniedFirstAndErrorsMap(t *testing.T) {
 	var texts []string
 	var fail error
 	c.rs.o.Clipboard = func(world, text string) error { texts = append(texts, text); return fail }
-	w := c.mustLoad("w", "waypointmu/inworld", `export function start() {}`)
+	w := c.mustLoad("w", "c/waypointmu/inworld", `export function start() {}`)
 	if got := c.run(w, `wpmu.clipboard.set("x")`); !strings.Contains(got, "permission denied") || len(texts) != 0 {
 		t.Fatalf("%s %v", got, texts)
 	}
@@ -153,7 +153,7 @@ func TestClipboardGetDeniedToGamesAndReadsForExtensions(t *testing.T) {
 	c := newClientRig(t)
 	var worlds []string
 	c.rs.o.ClipboardRead = func(world string) (string, error) { worlds = append(worlds, world); return "copied", nil }
-	w := c.mustLoad("w", "waypointmu/inworld", `export function start() {}`)
+	w := c.mustLoad("w", "c/waypointmu/inworld", `export function start() {}`)
 	if got := c.run(w, `wpmu.clipboard.get()`); !strings.Contains(got, "permission denied") || len(worlds) != 0 {
 		t.Fatalf("%s %v", got, worlds)
 	}
@@ -170,7 +170,7 @@ func TestClipboardGetDeniedToGamesAndReadsForExtensions(t *testing.T) {
 // ui.pointer: null until a head reports a pointer; then the last report in cells.
 func TestUIPointerReadsTheLastReport(t *testing.T) {
 	c := newClientRig(t)
-	w := c.mustLoad("w", "waypointmu/inworld", `export function start() {}`)
+	w := c.mustLoad("w", "c/waypointmu/inworld", `export function start() {}`)
 	wm.SetPointer("gui", 0, 0, false)
 	if got := c.run(w, `wpmu.ui.pointer()`); got != `{"inside":false,"x":0,"y":0}` {
 		t.Fatalf("%s", got)

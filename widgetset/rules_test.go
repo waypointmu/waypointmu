@@ -368,7 +368,7 @@ func TestDescriptorWidgetsOverrideAndReset(t *testing.T) {
 	}
 	e.installFirstParty()
 	chat := stOf(t, s, "A", "chat")
-	if !chat.BuiltIn || chat.Missing != "" || chat.Package != "waypointmu/waypoint-chat" || chat.Region != "bottom" {
+	if !chat.BuiltIn || chat.Missing != "" || chat.Package != "c/waypointmu/waypoint-chat" || chat.Region != "bottom" {
 		t.Fatalf("%+v", chat)
 	}
 	m := stOf(t, s, "B", "map")
@@ -403,14 +403,14 @@ func TestDescriptorWidgetsOverrideAndReset(t *testing.T) {
 	}
 	// the package goes: the widget does, even with an override saved
 	var rerr error
-	e.m.UninstallEverywhere("waypointmu/waypoint-mapper", false, func(_ string, er error) { rerr = er })
+	e.m.UninstallEverywhere("c/waypointmu/waypoint-mapper", false, func(_ string, er error) { rerr = er })
 	if rerr != nil {
 		t.Fatal(rerr)
 	}
 	if l, _ := s.List("A"); slices.ContainsFunc(l, func(x Status) bool { return x.ID == "map" }) {
 		t.Fatal("a removed package's widget is still listed")
 	}
-	e.install("waypointmu/waypoint-mapper", descMap)
+	e.install("c/waypointmu/waypoint-mapper", descMap)
 	if got = stOf(t, s, "A", "map"); got.Name != "My map" || !got.Overridden {
 		t.Fatalf("the override comes back with the package: %+v", got)
 	}
@@ -439,7 +439,7 @@ func TestDescriptorWidgetsOverrideAndReset(t *testing.T) {
 // kept while its package is not installed, and applies again as soon as it is.
 func TestOldCatalogueChoicesApplyWhenInstalled(t *testing.T) {
 	e := newWidgetEnv(t, []string{"A"}, nil)
-	old := `{"schema":1,"widgets":[{"id":"chat","name":"My chat","package":"waypointmu/waypoint-chat","region":"top","overridden":true}],"on":{"A":["map"]},"off":{"A":["vitals"]}}`
+	old := `{"schema":1,"widgets":[{"id":"chat","name":"My chat","package":"c/waypointmu/waypoint-chat","region":"top","overridden":true}],"on":{"A":["map"]},"off":{"A":["vitals"]}}`
 	if err := os.WriteFile(e.Set.Path(), []byte(old), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -517,9 +517,9 @@ func TestAuthorHeaderLayersAndRefresh(t *testing.T) {
 func TestRoomWidgetDescriptor(t *testing.T) {
 	info := map[string]GameInfo{"M": {Type: "cobramush", Family: "mush", Known: true}, "D": {Type: "circlemud", Family: "diku", Known: true}}
 	e := newWidgetEnv(t, []string{"M", "D"}, info)
-	e.install("waypointmu/waypoint-room", descRoom)
+	e.install("c/waypointmu/waypoint-room", descRoom)
 	r := stOf(t, e.Set, "M", "room")
-	if !r.BuiltIn || r.Name != "Room & Inventory" || r.Package != "waypointmu/waypoint-room" || r.Region != "right" || r.Never != nil || r.Missing != "" {
+	if !r.BuiltIn || r.Name != "Room & Inventory" || r.Package != "c/waypointmu/waypoint-room" || r.Region != "right" || r.Never != nil || r.Missing != "" {
 		t.Fatalf("%+v", r)
 	}
 	if r.Suggested || r.Enabled && r.Source == "rule" {
@@ -528,7 +528,7 @@ func TestRoomWidgetDescriptor(t *testing.T) {
 	for _, msg := range []string{"Room.Info", "Room.Players", "Char.Items.List"} {
 		for _, w := range []string{"M", "D"} {
 			e := newWidgetEnv(t, []string{"M", "D"}, info)
-			e.install("waypointmu/waypoint-room", descRoom)
+			e.install("c/waypointmu/waypoint-room", descRoom)
 			e.Set.Saw(w, msg)
 			if st := stOf(t, e.Set, w, "room"); !st.Auto || st.Source != "rule" {
 				t.Errorf("%s in %s did not show the room widget: %+v", msg, w, st)

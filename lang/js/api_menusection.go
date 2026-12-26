@@ -39,7 +39,7 @@ const (
 const arrangeOrder = 100
 
 // mayArrange reports whether the package may place items among the built-in ones: a first-party
-// package (signed for waypointmu/* by the registry root, Principal.Official; the package never says so
+// package (signed for c/waypointmu/* by the registry root, Principal.Official; the package never says so
 // itself) always, others when ui:chrome.arrange is granted. It is only asked when a call needs it.
 func (r *Realm) mayArrange() bool {
 	return r.owner.Official || r.check(perm.UIChromeArrange) == nil
@@ -221,7 +221,7 @@ func init() {
 		if order < -1000 || order > 1000 {
 			return nil, errors.New("section.set: order between -1000 and 1000")
 		}
-		// below 100 is among the built-in blocks: that is ui:chrome.arrange (waypointmu/* needs no prompt);
+		// below 100 is among the built-in blocks: that is ui:chrome.arrange (c/waypointmu/* needs no prompt);
 		// without it the block sorts after them
 		if order < arrangeOrder && !r.mayArrange() {
 			order = arrangeOrder

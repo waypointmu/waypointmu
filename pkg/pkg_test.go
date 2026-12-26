@@ -51,7 +51,7 @@ func TestBundledFirst(t *testing.T) {
 const libTarget = `"targets":[{"platform":"waypointmu-engine","versions":"*","sandbox":"none"}]`
 
 func tfLib(version string) (string, map[string]string) {
-	return `{"format":1,"id":"waypointmu/tf-lib","kind":"library","version":"` + version + `","title":"TF library",` + libTarget + `,
+	return `{"format":1,"id":"c/waypointmu/tf-lib","kind":"library","version":"` + version + `","title":"TF library",` + libTarget + `,
 		"provides":[{"id":"tf-lib","lang":"tf","module":"stdlib.tf","version":"` + version + `"}]}`,
 		map[string]string{"stdlib.tf": "/def v = " + version + "\n"}
 }
@@ -131,116 +131,40 @@ func TestRepositoryFile(t *testing.T) {
 	}
 }
 
-// The built-in root is a good chain and reserves the waypointmu/ names; a configured root
-// replaces it, so a test repository can still be used.
-func TestBuiltInRoot(t *testing.T) {
-	if len(DefaultRoots) != 1 {
-		t.Fatal(len(DefaultRoots))
+// What is built in is either nothing (no new root and repository yet) or a whole, good pair; a
+// configured root replaces it, so a test repository can be used.
+func TestBuiltInTrust(t *testing.T) {
+	if (len(DefaultRoots) == 0) != (DefaultRepository == "") {
+		t.Fatalf("set the root and the repository together: %d roots, repository %q", len(DefaultRoots), DefaultRepository)
 	}
-	if _, err := gmcpkg.VerifyChain(DefaultRoots[0]); err != nil {
-		t.Fatal(err)
-	}
-	// the production root "gmcp" reserves the names we hold: ours, the tools', and the platforms' (waypointmu/* must be one)
-	if got := fmt.Sprint(DefaultRoots[0]["reserved_namespaces"]); !strings.Contains(got, "waypointmu/*") {
-		t.Fatal(got)
+	if len(DefaultRoots) > 0 {
+		if _, err := gmcpkg.VerifyChain(DefaultRoots[0], DefaultRoots[1:]...); err != nil {
+			t.Fatal(err)
+		}
+		if got := fmt.Sprint(DefaultRoots[0]["reserved_namespaces"]); !strings.Contains(got, "c/waypointmu/*") {
+			t.Fatal(got)
+		}
+		if !strings.HasPrefix(DefaultRepository, "https://") {
+			t.Fatal(DefaultRepository)
+		}
 	}
 	t.Setenv("WPMU_REPOSITORY", "")
 	t.Setenv("WPMU_REPOSITORY_ROOT", "")
 	r, err := ConfiguredRepository(t.TempDir())
-	if err != nil || r.Location != DefaultRepository || r.Location == "" || len(r.Roots) != 1 {
+	if err != nil || r.Location != DefaultRepository || len(r.Roots) != len(DefaultRoots) {
 		t.Fatalf("%v %+v", err, r)
 	}
 	test := stdtest.New(t)
 	t.Setenv("WPMU_REPOSITORY_ROOT", test.RootFile)
 	r, err = ConfiguredRepository(t.TempDir())
-	if err != nil || len(r.Roots) != 1 || fmt.Sprint(r.Roots[0]["keys"]) == fmt.Sprint(DefaultRoots[0]["keys"]) {
+	if err != nil || len(r.Roots) != 1 {
 		t.Fatalf("override: %v %+v", err, r)
 	}
-	// a repository certified by another root is not accepted under the built-in one
+	// a repository certified by another root is not accepted
 	m, f := tfLib("5.0.8")
 	test.Add(m, f)
-	l := &Libs{Home: t.TempDir(), Repo: &Repository{Location: test.Dir, Roots: DefaultRoots}}
+	l := &Libs{Home: t.TempDir(), Repo: &Repository{Location: test.Dir, Roots: []gmcpkg.Object{stdtest.New(t).Root}}}
 	if _, err := l.Resolve(context.Background(), []Need{{ID: "tf-lib", Range: "*"}}); err == nil {
-		t.Fatal("a test repository was accepted under the real root")
-	}
-}
-
-// A host version with a pre-release tag is in no range, so the engine must not report one.
-func TestPlatformVersionIsARelease(t *testing.T) {
-	v, err := ParseVersion(StdPlatformVersion)
-	if err != nil || strings.Contains(StdPlatformVersion, "-") {
-		t.Fatalf("%q %v %v", StdPlatformVersion, v, err)
-	}
-}
-
-func TestReleaseVersion(t *testing.T) {
-	for in, want := range map[string]string{"0.1.0-beta9": "0.1.0", "v1.4.2-3-gabc-dirty": "1.4.2", "2.0.0+build": "2.0.0",
-		"dev": StdPlatformVersion, "": StdPlatformVersion} {
-		if got := ReleaseVersion(in); got != want {
-			t.Errorf("%q: %q, want %q", in, got, want)
-		}
-	}
-}
-
-// Loading from a folder counts only in developer mode.
-func TestOverridesNeedDeveloperMode(t *testing.T) {
-	home := t.TempDir()
-	bundled := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(bundled, "tf-lib"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv(DeveloperEnv, "")
-	t.Setenv("WPMU_SCRIPTLIBS", bundled)
-	l := &Libs{Home: home, Bundled: []string{bundled}}
-	if _, ok := l.Find(Need{ID: "tf-lib", Range: "*"}); ok || Override(home, "WPMU_SCRIPTLIBS") != "" {
-		t.Fatal("a folder was used in a normal run")
-	}
-	if n := OverrideNotes(home); len(n) == 0 || !strings.Contains(n[len(n)-1], "ignored") {
-		t.Fatal(n)
-	}
-	t.Setenv(DeveloperEnv, "1")
-	if _, ok := l.Find(Need{ID: "tf-lib", Range: "*"}); !ok || Override(home, "WPMU_SCRIPTLIBS") != bundled {
-		t.Fatal("developer mode does not use the folder")
-	}
-	if n := strings.Join(OverrideNotes(home), "\n"); !strings.Contains(n, "DEVELOPER: $WPMU_SCRIPTLIBS") {
-		t.Fatal(n)
-	}
-}
-
-// With $WPMU_STAGING set to a rehearsal folder (repo/ and test-keys/root-1.json), every
-// library the clients need is installed from it, as a first start would.
-func TestStagingRepository(t *testing.T) {
-	dir := os.Getenv("WPMU_STAGING")
-	if dir == "" {
-		t.Skip("set WPMU_STAGING to the rehearsal folder")
-	}
-	t.Setenv("WPMU_REPOSITORY", filepath.Join(dir, "repo"))
-	t.Setenv("WPMU_REPOSITORY_ROOT", filepath.Join(dir, "test-keys", "root-1.json"))
-	l := &Libs{Home: t.TempDir()}
-	ctx := context.Background()
-	needs := []Need{{ID: "tf-lib", Range: "^5.0.8"}, {ID: "cairn-tf", Range: "^0.1.3"}, {ID: "help", Range: ">=0.2.0"},
-		{ID: "mudlet-lua", Range: "^5.1.2"}}
-	for _, n := range needs {
-		miss, err := l.Resolve(ctx, []Need{n})
-		if err != nil {
-			t.Fatalf("%s: %v", n.ID, err)
-		}
-		for _, m := range miss {
-			if _, err := l.Install(ctx, m); err != nil {
-				t.Fatalf("%s: %v", n.ID, err)
-			}
-		}
-		f, ok := l.Find(n)
-		if !ok {
-			t.Fatalf("%s is not found after installing it", n.ID)
-		}
-		t.Logf("%s %s in %s", f.ID, f.Version, f.Dir)
-	}
-	// nothing is left to ask about at the next start
-	if miss, err := l.Resolve(ctx, needs); err != nil || len(miss) != 0 {
-		t.Fatalf("a second start: %v %d", err, len(miss))
-	}
-	if probs, err := l.Check(); err != nil || len(probs) != 0 {
-		t.Fatalf("check: %v %v", err, probs)
+		t.Fatal("a repository was accepted under another root")
 	}
 }

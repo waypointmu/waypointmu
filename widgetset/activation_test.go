@@ -14,7 +14,7 @@ import (
 )
 
 func chatManifest() (string, map[string]string) {
-	return `{"format":1,"id":"waypointmu/waypoint-chat","kind":"world","version":"1.0.0","title":"Chat","scope":"world",
+	return `{"format":1,"id":"c/waypointmu/waypoint-chat","kind":"world","version":"1.0.0","title":"Chat","scope":"world",
 		"attributes":{"waypointmu-client":{"widget":` + descChat + `}},
 		"targets":[{"platform":"waypointmu-engine","versions":"*","sandbox":"enforced"}],
 		"entries":[{"lang":"lua","file":"main.lua","priority":1}]}`, map[string]string{"main.lua": "v = 1"}
@@ -34,7 +34,7 @@ func stdWidgets(t *testing.T) (*Set, *mpkg.Manager) {
 		Target: func(string) mpkg.Target { return &target{loaded: map[string]bool{}} }})
 	repo.Add(chatManifest())
 	var err error
-	m.Install(mpkg.Request{World: "A", Arg: "waypointmu/waypoint-chat"}, func(_ string, e error) { err = e })
+	m.Install(mpkg.Request{World: "A", Arg: "c/waypointmu/waypoint-chat"}, func(_ string, e error) { err = e })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +47,7 @@ func stdWidgets(t *testing.T) (*Set, *mpkg.Manager) {
 // same record the Package Manager shows.
 func TestPackageWidgetFollowsTheRealActivation(t *testing.T) {
 	s, m := stdWidgets(t)
-	const pk = "waypointmu/waypoint-chat"
+	const pk = "c/waypointmu/waypoint-chat"
 	// per-world only: installed in A alone
 	if st := stOf(t, s, "A", "chat"); !st.Enabled || st.All || st.Activation == nil || st.Activation.Choice != "on" {
 		t.Fatalf("per-world: %+v", st)
@@ -117,7 +117,7 @@ func TestPackageWidgetIgnoresAStaleAllWorldsSwitch(t *testing.T) {
 	if errs := s.Sync("B"); len(errs) != 0 {
 		t.Fatal(errs)
 	}
-	if a := m.PackageActivation("B", "waypointmu/waypoint-chat"); a.Active {
+	if a := m.PackageActivation("B", "c/waypointmu/waypoint-chat"); a.Active {
 		t.Fatalf("Sync switched the package on from a stale file: %+v", a)
 	}
 }
@@ -126,7 +126,7 @@ func TestPackageWidgetIgnoresAStaleAllWorldsSwitch(t *testing.T) {
 // "turn on in this world" brings it back, and the default control never decides this world.
 func TestRemovedHereWithTheDefaultOn(t *testing.T) {
 	s, m := stdWidgets(t) // chat chosen in A
-	const pk = "waypointmu/waypoint-chat"
+	const pk = "c/waypointmu/waypoint-chat"
 	// B uses it too, so removing it from A keeps the library copy
 	if _, err := s.On("B", "chat", false); err != nil {
 		t.Fatal(err)
@@ -189,7 +189,7 @@ func TestDefaultAndThisWorldAreIndependent(t *testing.T) {
 	if a, b, c := stOf(t, s, "A", "chat"), stOf(t, s, "B", "chat"), stOf(t, s, "C", "chat"); !a.Enabled || b.Enabled || c.Enabled || a.All {
 		t.Fatalf("A (own choice) stays on, the rest off: A %v B %v C %v all %v", a.Enabled, b.Enabled, c.Enabled, a.All)
 	}
-	if a := m.PackageActivation("A", "waypointmu/waypoint-chat"); a.Choice != "on" {
+	if a := m.PackageActivation("A", "c/waypointmu/waypoint-chat"); a.Choice != "on" {
 		t.Fatalf("%+v", a)
 	}
 }

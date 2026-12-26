@@ -160,7 +160,7 @@ Promise.all([crypto.subtle.digest("SHA-256", new TextEncoder().encode("abc")), c
 func TestStdBlobFileFormData(t *testing.T) {
 	probeEq(t, `
 const b = new Blob(["héllo ", new Uint8Array([119, 111]), new Blob(["rld"])], { type: "Text/Plain" });
-const s = b.slice(1, -3, "x/y"), s2 = b.slice(-3), s3 = b.slice(5, 2);
+const s = b.slice(1, -3, "dev/x/y"), s2 = b.slice(-3), s3 = b.slice(5, 2);
 const f = new File(["abc"], "a.txt", { type: "text/plain", lastModified: 5 });
 const fd = new FormData(); fd.append("a", "1"); fd.append("a", "2"); fd.append("f", f); fd.append("b", new Blob(["z"])); fd.set("c", "x"); fd.set("a", "9"); fd.append("n", b, "named.bin");
 const names = []; fd.forEach((v, k) => names.push(k + ":" + (typeof v === "string" ? v : v.name)));
@@ -170,7 +170,7 @@ Promise.all([b.text(), s.text(), s2.text(), b.arrayBuffer(), b.bytes()]).then(([
 wpmu.events.raise("probe", t, b.size, b.type, st, s.type, st2, s3.size, f.name, f.lastModified, f instanceof Blob, f.size, [...fd.keys()].join(), fd.getAll("a").join(), fd.get("zz"), fd.has("f"), fd.get("f") === f, fd.get("b").name, fd.get("b").type, names.join(), ab.byteLength, by.length, huge, e(() => new FormData(1)), e(() => new Blob(5)), Object.prototype.toString.call(b));
 fd.delete("a"); wpmu.events.raise("probe", fd.has("a"));
 });`,
-		"héllo world", 12, "text/plain", "éllo wo", "x/y", "rld", 0, "a.txt", 5, true, 3, "a,f,b,c,n", "9", nil, true, true, "blob", "", "a:9,f:a.txt,b:blob,c:x,n:named.bin", 12, 12, "QuotaExceededError", "TypeError", "TypeError", "[object Blob]")
+		"héllo world", 12, "text/plain", "éllo wo", "dev/x/y", "rld", 0, "a.txt", 5, true, 3, "a,f,b,c,n", "9", nil, true, true, "blob", "", "a:9,f:a.txt,b:blob,c:x,n:named.bin", 12, 12, "QuotaExceededError", "TypeError", "TypeError", "[object Blob]")
 }
 
 func TestStdNavigator(t *testing.T) {

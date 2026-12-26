@@ -18,7 +18,7 @@ func TestStdSlashCommand(t *testing.T) {
 		t.Run(lang, func(t *testing.T) {
 			s := newScreenEngine(t, false)
 			_, heard := heardGame(t, s, "gm")
-			installStd(t, s, "gm", "me/mapper", lang, declared, src)
+			installStd(t, s, "gm", "dev/me/mapper", lang, declared, src)
 			eventually(t, s.r, "the package's answer", func() bool {
 				s.e.PlayerSend("gm", "/mapper find the inn")
 				return strings.Contains(s.r.dump(), "mapped [find the inn]")

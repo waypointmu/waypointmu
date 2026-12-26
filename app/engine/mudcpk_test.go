@@ -60,9 +60,9 @@ func TestDroppedMudcpkThroughTheScreens(t *testing.T) {
 		}
 		return q
 	}
-	name, data := pack("me/vitals", "lua", "1.0.0", `function start() wpmu.echo("vitals one is here") end`)
+	name, data := pack("dev/me/vitals", "lua", "1.0.0", `function start() wpmu.echo("vitals one is here") end`)
 	q := install(func() (string, error) { return e.PackageInstallData(world, name, data) })
-	if q.Kind != mpkg.KindStd || !strings.Contains(q.Title, "me/vitals") || !strings.Contains(strings.Join(q.Lines, "\n"), "read your health") {
+	if q.Kind != mpkg.KindStd || !strings.Contains(q.Title, "dev/me/vitals") || !strings.Contains(strings.Join(q.Lines, "\n"), "read your health") {
 		t.Fatalf("question: %+v", q)
 	}
 	eventually(t, r, "the package's line", func() bool { return r.has("vitals one is here") })
@@ -70,7 +70,7 @@ func TestDroppedMudcpkThroughTheScreens(t *testing.T) {
 	find := func() LibItem {
 		t.Helper()
 		for _, it := range e.Library([]string{world}) {
-			if it.ID == "me/vitals" {
+			if it.ID == "dev/me/vitals" {
 				return it
 			}
 		}
@@ -81,7 +81,7 @@ func TestDroppedMudcpkThroughTheScreens(t *testing.T) {
 	if it.Kind != mpkg.KindStd || it.Title != "Vitals" || it.Version != "1.0.0" || it.StateText != "Running" || it.Where != world || !it.CanWorld {
 		t.Fatalf("library item: %+v", it)
 	}
-	if rows := e.WorldPackages(world).Packages; len(rows) != 1 || rows[0].ID != "me/vitals" || rows[0].State != mpkg.ActRunning {
+	if rows := e.WorldPackages(world).Packages; len(rows) != 1 || rows[0].ID != "dev/me/vitals" || rows[0].State != mpkg.ActRunning {
 		t.Fatalf("world section: %+v", rows)
 	}
 	if l := e.PackageList(world); len(l) != 1 || !l[0].Enabled {
@@ -89,19 +89,19 @@ func TestDroppedMudcpkThroughTheScreens(t *testing.T) {
 	}
 
 	// settings
-	if v, err := e.SetPackageSetting(world, "me/vitals", "low", "33"); err != nil || len(v.Fields) != 1 || v.Fields[0].Value != int64(33) {
+	if v, err := e.SetPackageSetting(world, "dev/me/vitals", "low", "33"); err != nil || len(v.Fields) != 1 || v.Fields[0].Value != int64(33) {
 		t.Fatalf("settings: %v %+v", err, v)
 	}
 	// data section
-	if d, err := e.PackageData(world, "me/vitals"); err != nil || d.Dir == "" {
+	if d, err := e.PackageData(world, "dev/me/vitals"); err != nil || d.Dir == "" {
 		t.Fatalf("data: %v %+v", err, d)
 	}
-	if _, err := e.ResetPackageData(world, "me/vitals"); err != nil {
+	if _, err := e.ResetPackageData(world, "dev/me/vitals"); err != nil {
 		t.Fatal(err)
 	}
 	// the permission granted at install shows in the table and can be revoked
 	grants := e.Grants()
-	if len(grants) != 1 || grants[0].Subject != "me/vitals" || grants[0].Cap != string(perm.SessionLines) {
+	if len(grants) != 1 || grants[0].Subject != "dev/me/vitals" || grants[0].Cap != string(perm.SessionLines) {
 		t.Fatalf("grants: %+v", grants)
 	}
 	if err := e.RevokeGrant(grants[0]); err != nil || len(e.Grants()) != 0 {
@@ -109,47 +109,47 @@ func TestDroppedMudcpkThroughTheScreens(t *testing.T) {
 	}
 
 	// an update by dropping the newer file, then the buttons: rollback and unpin
-	name, data = pack("me/vitals", "lua", "1.1.0", `function start() wpmu.echo("vitals two is here") end`)
+	name, data = pack("dev/me/vitals", "lua", "1.1.0", `function start() wpmu.echo("vitals two is here") end`)
 	install(func() (string, error) { return e.PackageInstallData(world, name, data) })
 	ver := find().Worlds[0].Ver
 	if ver == nil || ver.Running != "1.1.0" || ver.RollbackTo != "1.0.0" || ver.RollbackNo != "" || ver.PinNo != "" || ver.UpdateNo != "" {
 		t.Fatalf("version controls: %+v", ver)
 	}
-	if _, err := e.LibraryOp(LibOp{Op: "rollback", ID: "me/vitals", World: world}); err != nil {
+	if _, err := e.LibraryOp(LibOp{Op: "rollback", ID: "dev/me/vitals", World: world}); err != nil {
 		t.Fatal(err)
 	}
 	if it := find(); it.Version != "1.0.0" || it.Pinned != "1.0.0" {
 		t.Fatalf("after rollback: %+v", it)
 	}
-	if _, err := e.LibraryOp(LibOp{Op: "pin", ID: "me/vitals", World: world, Arg: "off"}); err != nil || find().Pinned != "" {
+	if _, err := e.LibraryOp(LibOp{Op: "pin", ID: "dev/me/vitals", World: world, Arg: "off"}); err != nil || find().Pinned != "" {
 		t.Fatal(err)
 	}
 	for _, op := range []string{"deactivate", "activate", "reload", "suspend", "resume"} {
-		if _, err := e.LibraryOp(LibOp{Op: op, ID: "me/vitals", World: world}); err != nil {
+		if _, err := e.LibraryOp(LibOp{Op: op, ID: "dev/me/vitals", World: world}); err != nil {
 			t.Fatalf("%s: %v", op, err)
 		}
 	}
-	if _, err := e.LibraryOp(LibOp{Op: "autoadd", ID: "me/vitals", Arg: "all"}); err != nil || find().AutoAdd == nil || !find().AutoAdd.All {
+	if _, err := e.LibraryOp(LibOp{Op: "autoadd", ID: "dev/me/vitals", Arg: "all"}); err != nil || find().AutoAdd == nil || !find().AutoAdd.All {
 		t.Fatal(err)
 	}
-	if _, err := e.LibraryOp(LibOp{Op: "uninstall", ID: "me/vitals"}); err != nil {
+	if _, err := e.LibraryOp(LibOp{Op: "uninstall", ID: "dev/me/vitals"}); err != nil {
 		t.Fatal(err)
 	}
 	for _, it := range e.Library([]string{world}) {
-		if it.ID == "me/vitals" {
+		if it.ID == "dev/me/vitals" {
 			t.Fatalf("still there: %+v", it)
 		}
 	}
 
 	// a JavaScript package gets its realm
-	name, data = pack("me/js", "js", "1.0.0", `export function start() {}`)
+	name, data = pack("dev/me/js", "js", "1.0.0", `export function start() {}`)
 	install(func() (string, error) { return e.PackageInstallData(world, name, data) })
 	eventually(t, r, "the JavaScript realm", func() bool {
 		ok := false
 		_ = e.Do(func() {
 			rs, err := e.jsRuntimes()
 			if err == nil {
-				_, ok = rs.World(world).Realm("me/js")
+				_, ok = rs.World(world).Realm("dev/me/js")
 			}
 		})
 		return ok
@@ -170,7 +170,7 @@ func TestStdInputAsksInTheWindow(t *testing.T) {
 			_ = e.Do(func() { world = e.order[0].id() })
 			src := map[string]string{"lua": `function start(api) api.on("input", function() end) api.log("info", "ear started") end`,
 				"js": `export function start(api) { api.on("input", () => {}); }`}[lang]
-			p := stdtest.File(t, author, "p.mudcpk", `{"format":1,"id":"me/ear","kind":"world","version":"1.0.0","title":"Ear","scope":"world",
+			p := stdtest.File(t, author, "p.mudcpk", `{"format":1,"id":"dev/me/ear","kind":"world","version":"1.0.0","title":"Ear","scope":"world",
 				"targets":[{"platform":"waypointmu-client","versions":">=0.0.0","sandbox":"enforced"}],
 				"permissions":[{"name":"input","reason":"expand your aliases"}],
 				"entries":[{"lang":"`+lang+`","file":"main.`+lang+`","priority":1}]}`, map[string]string{"main." + lang: src})
@@ -192,7 +192,7 @@ func TestStdInputAsksInTheWindow(t *testing.T) {
 			}
 			eventually(t, r, "the permission question", func() bool { return len(e.PendingPermissions()) > 0 })
 			q := e.PendingPermissions()
-			if len(q) != 1 || q[0].Subject != "me/ear" || q[0].Cap != "input" || q[0].Why != "expand your aliases" || !strings.Contains(q[0].Wording, "passwords included") {
+			if len(q) != 1 || q[0].Subject != "dev/me/ear" || q[0].Cap != "input" || q[0].Why != "expand your aliases" || !strings.Contains(q[0].Wording, "read and change what you type") {
 				t.Fatalf("question: %+v", q)
 			}
 			if len(e.Grants()) != 0 {

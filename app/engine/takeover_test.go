@@ -20,7 +20,7 @@ const takeoverJSON = `{"version":1,"panels":[
 func TestWorldPackageScreen(t *testing.T) {
 	e, _ := newEngine(t)
 	e.roleSource = func(string, string) []roleDecl {
-		return []roleDecl{{ID: "waypointmu/waypoint-chat"}, {ID: "waypointmu/waypoint-mapper"}, {ID: "game", Kind: "world", Takeover: []byte(takeoverJSON)}}
+		return []roleDecl{{ID: "c/waypointmu/waypoint-chat"}, {ID: "c/waypointmu/waypoint-mapper"}, {ID: "game", Kind: "world", Takeover: []byte(takeoverJSON)}}
 	}
 	on := true
 	e.ownerEnabled = func(string, string) bool { return on }

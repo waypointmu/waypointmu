@@ -12,7 +12,7 @@ import (
 // A section carries order, group and icon; sections sort by order; bad values are refused.
 func TestLauncherSectionOrderGroupIcon(t *testing.T) {
 	c := newClientRig(t)
-	r := c.extension(true, "waypointmu/one", `
+	r := c.extension(true, "c/waypointmu/one", `
 export function start() {
   wpmu.ui.menu.section.set({id: "b", title: "B", order: 20, group: "Layouts", icon: "layout", items: [{id: "x", label: "X", icon: "star", run() {}}]});
   wpmu.ui.menu.section.set({id: "a", title: "A", order: 10, items: [{id: "y", label: "Y", run() {}}]});
@@ -37,7 +37,7 @@ func TestChromeCommands(t *testing.T) {
 	c.rs.o.ChromeInfo = func() ChromeInfo {
 		return ChromeInfo{Platform: "windows", TitleBar: "integrated", MenuStyle: "menubar", WidthClass: "wide", Launcher: true}
 	}
-	r := c.extension(true, "waypointmu/cmds", `
+	r := c.extension(true, "c/waypointmu/cmds", `
 export function start() {
   wpmu.ui.commands.set({id: "tools", hide: ["help"], items: [{id: "go", label: "Go", icon: "star", order: 3, where: ["toolbar"], run: (w) => wpmu.events.raise("ran", w)}]});
 }`, perm.UIClient)
@@ -46,7 +46,7 @@ export function start() {
 		t.Fatalf("sets %+v %d", sets, changed)
 	}
 	c.bus.got = nil
-	if err := c.rs.RunChromeCommand("waypointmu/cmds", "tools", "go", "Disc"); err != nil {
+	if err := c.rs.RunChromeCommand("c/waypointmu/cmds", "tools", "go", "Disc"); err != nil {
 		t.Fatal(err)
 	}
 	c.loop.RunUntilIdle()
@@ -56,7 +56,7 @@ export function start() {
 	if got := c.run(r, `wpmu.ui.chrome.info().platform`); got != `"windows"` {
 		t.Fatalf("info %s", got)
 	}
-	no := c.extension(true, "waypointmu/plain", `export function start() {}`)
+	no := c.extension(true, "c/waypointmu/plain", `export function start() {}`)
 	if got := c.run(no, `wpmu.ui.commands.set({id: "a", items: []})`); !strings.HasPrefix(got, "error") {
 		t.Fatalf("without ui:client: %s", got)
 	}
@@ -76,7 +76,7 @@ func TestChromeTiers(t *testing.T) {
 	body := `export function start() {}`
 	third := c.extension(false, "thirdparty/ext", body, perm.UIClient)
 	arranger := c.extension(false, "thirdparty/arranger", body, perm.UIClient, perm.UIChromeArrange)
-	first := c.extension(true, "waypointmu/first", body, perm.UIClient)
+	first := c.extension(true, "c/waypointmu/first", body, perm.UIClient)
 	hide := `wpmu.ui.commands.set({id: "h", hide: ["help"], items: []})`
 	replace := `wpmu.ui.commands.set({id: "r", items: [{id: "s", label: "Settings", replaces: "settings", run() {}}]})`
 	own := `wpmu.ui.commands.set({id: "o", items: [{id: "m", label: "Mine", run() {}}]})`
@@ -112,7 +112,7 @@ func TestChromeTiers(t *testing.T) {
 		got[s.Package] = s.Order
 		heading = s.Heading
 	}
-	if got["thirdparty/ext"] != 100 || got["thirdparty/arranger"] != 5 || got["waypointmu/first"] != 5 || heading != "Hd" {
+	if got["thirdparty/ext"] != 100 || got["thirdparty/arranger"] != 5 || got["c/waypointmu/first"] != 5 || heading != "Hd" {
 		t.Fatalf("orders %v heading %q", got, heading)
 	}
 }

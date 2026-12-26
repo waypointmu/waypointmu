@@ -9,7 +9,7 @@ package wm
 //	target  = "shell:" SLOT
 //	        | "window:" WINKEY [ "#" REGION ]
 //	WINKEY  = "textport"                                the text area (aliases console, main)
-//	        | OWNER "/" ID                              pkg:waypointmu/waypoint-room/room, user/side, game/frame.side
+//	        | OWNER "/" ID                              pkg:c/waypointmu/waypoint-room/room, user/side, game/frame.side
 //	        | ID                                        shorthand for the caller's own window
 //
 // The bracket shorthand world[<name>].window[<name>].region[<name>] (also .shell[<slot>] and
@@ -249,8 +249,8 @@ func (a Address) Target() string {
 	return a.String()
 }
 
-// OwnerOf splits a window key into its owner and id: "pkg:waypointmu/chat/main" is
-// ("pkg:waypointmu/chat", "main"); the text area has no owner.
+// OwnerOf splits a window key into its owner and id: "pkg:c/waypointmu/chat/main" is
+// ("pkg:c/waypointmu/chat", "main"); the text area has no owner.
 func OwnerOf(key string) (owner, id string) {
 	if key == TextWindow {
 		return "", TextWindow
@@ -262,15 +262,17 @@ func OwnerOf(key string) (owner, id string) {
 	return key[:i], key[i+1:]
 }
 
-// NamespaceOfOwner is the namespace of a window owner: the part of a package id before its slash.
-// "pkg:typhon/nexus-ui" and "ext:typhon/x" are "typhon"; "game" is "game"; "user" is "user".
+// NamespaceOfOwner is the publisher of a window owner: the first two parts of a package id.
+// "pkg:mu/typhon/nexus-ui" and "ext:mu/typhon/x" are "mu/typhon"; "game" is "game"; "user" is "user".
 func NamespaceOfOwner(owner string) string {
 	o := owner
 	for _, p := range []string{"pkg:", "ext:"} {
 		o = strings.TrimPrefix(o, p)
 	}
-	ns, _, _ := strings.Cut(o, "/")
-	return ns
+	if p := strings.Split(o, "/"); len(p) >= 3 {
+		return p[0] + "/" + p[1]
+	}
+	return o
 }
 
 // Builtin regions every window has: content is the whole content rectangle, the others a band of

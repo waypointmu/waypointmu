@@ -141,7 +141,7 @@ func (s screenTest) connect(port int) {
 	}
 }
 
-const testScreenManifest = `{"format":1,"id":"someone/viewer","kind":"world","version":"1.0.0","title":"Viewer","scope":"world",
+const testScreenManifest = `{"format":1,"id":"dev/someone/viewer","kind":"world","version":"1.0.0","title":"Viewer","scope":"world",
 "targets":[{"platform":"waypointmu-client","versions":"*","sandbox":"enforced"}],
 "permissions":[{"name":"waypointmu-engine/ui:screen","reason":"the viewer"}],
 "entries":[{"lang":"js","file":"main.js","priority":1}]}`
@@ -166,13 +166,13 @@ func TestPackageScreen(t *testing.T) {
 	s.link("mush", dir)
 	eventually(t, s.r, "the offer", func() bool { return len(s.e.Screens()) == 1 })
 	got := s.e.Screens()[0]
-	if got.Session != "mush" || got.Package != "someone/viewer" || got.Command != "viewer" {
+	if got.Session != "mush" || got.Package != "dev/someone/viewer" || got.Command != "viewer" {
 		t.Fatalf("offer %+v", got)
 	}
-	if page, err := s.e.ScreenPage("mush", "someone/viewer", "viewer"); err != nil || page != "<p>viewer</p>" {
+	if page, err := s.e.ScreenPage("mush", "dev/someone/viewer", "viewer"); err != nil || page != "<p>viewer</p>" {
 		t.Fatalf("page %q %v", page, err)
 	}
-	if _, err := s.e.ScreenPage("other", "someone/viewer", "viewer"); err == nil {
+	if _, err := s.e.ScreenPage("other", "dev/someone/viewer", "viewer"); err == nil {
 		t.Fatal("a page for a world that does not offer it")
 	}
 	s.e.PlayerSend("mush", "/viewer #12")
@@ -183,7 +183,7 @@ func TestPackageScreen(t *testing.T) {
 	if len(s.r.named("screen-show")) != 1 {
 		t.Fatalf("show %v", s.r.named("screen-show"))
 	}
-	if err := s.e.ScreenMessage("mush", "someone/viewer", "viewer", `{"n":1}`); err != nil {
+	if err := s.e.ScreenMessage("mush", "dev/someone/viewer", "viewer", `{"n":1}`); err != nil {
 		t.Fatal(err)
 	}
 	if e := s.answer("echo", 0); e["m"].(map[string]any)["n"] != float64(1) {
@@ -261,7 +261,7 @@ func TestObjectEditorPackage(t *testing.T) {
 	if dir == "" {
 		t.Skip("OBJECT_EDITOR_DIR is not set")
 	}
-	const pkg, id = "waypointmu/object-editor", "object-editor"
+	const pkg, id = "c/waypointmu/object-editor", "object-editor"
 	s := newScreenEngine(t, true)
 	s.connect(screenGame(t))
 	s.link("mush", dir)

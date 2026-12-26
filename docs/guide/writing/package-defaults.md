@@ -64,7 +64,7 @@ widgets there):
   "provides": [
     { "role": "chat", "window": "mf-comms", "title": "Comms",
       "handles": ["Comm.Channel", "comm.channel"],
-      "insteadOf": ["waypointmu/waypoint-chat"] }
+      "insteadOf": ["c/waypointmu/waypoint-chat"] }
   ]
 }
 ```

@@ -36,7 +36,7 @@ func TestStandardJSPackagesRun(t *testing.T) {
 		}
 	}
 	m.Install(mpkg.Request{World: "w", Arg: stdtest.File(t, key, "a.mudcpk",
-		`{"format":1,"id":"me/js","kind":"world","version":"1.0.0","title":"J","scope":"world",`+targets+`,
+		`{"format":1,"id":"dev/me/js","kind":"world","version":"1.0.0","title":"J","scope":"world",`+targets+`,
 		"entries":[{"lang":"js","file":"main.js","priority":1}]}`,
 		map[string]string{"main.js": `import { name } from "./lib.js"; export function start() { wpmu.events.raise("started", name); }`,
 			"lib.js": `export const name = "world";`})}, fail)
@@ -45,24 +45,24 @@ func TestStandardJSPackagesRun(t *testing.T) {
 		t.Fatalf("not started: %v", g.logs)
 	}
 	m.Install(mpkg.Request{World: "w", Arg: stdtest.File(t, key, "g.mudcpk",
-		`{"format":1,"id":"me/wide","kind":"extension","scope":"global","version":"1.0.0","title":"W",`+targets+`,
+		`{"format":1,"id":"dev/me/wide","kind":"extension","scope":"global","version":"1.0.0","title":"W",`+targets+`,
 		"entries":[{"lang":"js","file":"main.js","priority":1}]}`,
 		map[string]string{"main.js": `export function start() { wpmu.events.raise("started", "client"); }`})}, fail)
-	m.Commands().Package("w", "-g -e me/wide")
+	m.Commands().Package("w", "-g -e dev/me/wide")
 	g.loop.RunUntilIdle()
 	if startedCount(g) != 2 {
 		t.Fatalf("client-wide not started: %v", g.logs)
 	}
-	if _, ok := g.rs.World("").Realm("me/wide"); !ok {
+	if _, ok := g.rs.World("").Realm("dev/me/wide"); !ok {
 		t.Fatalf("no client-wide realm: %v", g.logs)
 	}
-	if _, err := m.Disable("w", "me/js"); err != nil {
+	if _, err := m.Disable("w", "dev/me/js"); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := g.rs.World("w").Realm("me/js"); ok {
+	if _, ok := g.rs.World("w").Realm("dev/me/js"); ok {
 		t.Fatal("still running after being switched off")
 	}
-	if _, err := m.Enable("w", "me/js"); err != nil {
+	if _, err := m.Enable("w", "dev/me/js"); err != nil {
 		t.Fatal(err)
 	}
 	g.loop.RunUntilIdle()
@@ -91,7 +91,7 @@ func TestStandardJSLibrary(t *testing.T) {
 	}, "main.js", `import greet from "greet"; export function start() { wpmu.events.raise("started", greet()); }`)
 	g := newRig(t, nil)
 	m := mpkg.NewManager(mpkg.Options{DataDir: repo.DataDir(), Asker: yesAsker{}, JS: func(w string) mpkg.Target { return g.rs.PackageTarget(w) }})
-	m.Install(mpkg.Request{World: "w", Arg: "waypointmu/user-js"}, func(msg string, err error) {
+	m.Install(mpkg.Request{World: "w", Arg: "c/waypointmu/user-js"}, func(msg string, err error) {
 		if err != nil {
 			t.Fatal(msg, err)
 		}
@@ -101,7 +101,7 @@ func TestStandardJSLibrary(t *testing.T) {
 		t.Fatalf("the library was not imported: %v", g.logs)
 	}
 	// "update" with no name updates the library too, and the package using it starts again
-	repo.Add(`{"format":1,"id":"waypointmu/greet-js","kind":"library","version":"1.1.0","title":"Greet",
+	repo.Add(`{"format":1,"id":"c/waypointmu/greet-js","kind":"library","version":"1.1.0","title":"Greet",
 		"targets":[{"platform":"waypointmu-engine","versions":"*","sandbox":"enforced"}],
 		"provides":[{"id":"greet","lang":"js","module":"dist/greet.js","version":"1.1.0"}]}`,
 		map[string]string{"dist/greet.js": `export default () => "hello again";`})
@@ -123,7 +123,7 @@ func TestStandardJSLibraryReads(t *testing.T) {
 		t.Fatal(err)
 	}
 	m.Install(mpkg.Request{World: "w", Arg: stdtest.File(t, key, "a.mudcpk",
-		`{"format":1,"id":"me/reads","kind":"world","version":"1.0.0","title":"R","scope":"world",
+		`{"format":1,"id":"dev/me/reads","kind":"world","version":"1.0.0","title":"R","scope":"world",
 		"targets":[{"platform":"waypointmu-engine","versions":"*","sandbox":"enforced"}],
 		"entries":[{"lang":"js","file":"main.js","priority":1}]}`,
 		map[string]string{"data.txt": "mine", "lib.js": `const read = wpmu.ui._raw.read; export default (p) => String(read(p));`,

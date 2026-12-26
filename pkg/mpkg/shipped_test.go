@@ -21,7 +21,7 @@ func (m *Manager) mustStd(t *testing.T) *gmcpkg.Manager {
 
 func TestInstallShipped(t *testing.T) {
 	m, _, a, repo := stdSetup(t)
-	const id = "waypointmu/editor"
+	const id = "c/waypointmu/editor"
 	m.o.Std.Shipped = []string{id}
 	v1 := func() []byte { man, files := worldPkg(id, "1.0.0", ""); return repo.Archive(man, files) }()
 	v2 := func() []byte { man, files := worldPkg(id, "1.1.0", ""); return repo.Archive(man, files) }()
@@ -83,7 +83,7 @@ func TestInstallShipped(t *testing.T) {
 // shipped version, and the permissions the package declares are allowed.
 func TestInstallShippedUpgradesAnEarlierInstall(t *testing.T) {
 	m, _, _, repo := stdSetup(t)
-	const id = "waypointmu/editor"
+	const id = "c/waypointmu/editor"
 	m.o.Std.Shipped = []string{id}
 	man, files := worldPkg(id, "1.0.0", "")
 	repo.Add(man, files)
@@ -124,7 +124,7 @@ func (u *unloadCounting) Unload(r Record, uninstall bool) {
 
 func TestInstallShippedRestartsWhatRuns(t *testing.T) {
 	m, ft, _, repo := stdSetup(t)
-	const id = "waypointmu/editor"
+	const id = "c/waypointmu/editor"
 	m.o.Std.Shipped = []string{id}
 	ut := &unloadCounting{fakeTarget: ft}
 	m.o.Target = func(string) Target { return ut }

@@ -40,7 +40,7 @@ func TestDecodeCLIResult(t *testing.T) {
 }
 
 func TestStorageName(t *testing.T) {
-	a, _ := storageName("a/b")
+	a, _ := storageName("dev/a/b")
 	b, _ := storageName("a_b")
 	c, _ := storageName("a%2Fb")
 	if a == b || a == c || b == c {

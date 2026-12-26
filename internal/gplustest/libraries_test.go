@@ -51,7 +51,7 @@ func newerCairn(t *testing.T, repo *stdtest.Repo, lang string) {
 			t.Fatal(err)
 		}
 	}
-	repo.Add(`{"format":1,"id":"waypointmu/cairn-`+lang+`","kind":"library","version":"9.0.0","title":"cairn",`+anyEngine+`,
+	repo.Add(`{"format":1,"id":"c/waypointmu/cairn-`+lang+`","kind":"library","version":"9.0.0","title":"cairn",`+anyEngine+`,
 		"abi":{"name":"cairn","version":18},"provides":[{"id":"cairn","lang":"`+lang+`","module":"`+module+`","version":"9.0.0"}]}`, files)
 }
 
@@ -60,10 +60,10 @@ func libraries(t *testing.T, lang string) *stdtest.Repo {
 	t.Helper()
 	repo := stdtest.New(t)
 	lib := func(name, requires, module, source string) {
-		repo.Add(`{"format":1,"id":"waypointmu/`+name+`-`+lang+`","kind":"library","version":"1.0.0","title":"`+name+`",`+anyEngine+`,`+requires+`
+		repo.Add(`{"format":1,"id":"c/waypointmu/`+name+`-`+lang+`","kind":"library","version":"1.0.0","title":"`+name+`",`+anyEngine+`,`+requires+`
 			"provides":[{"id":"`+name+`","lang":"`+lang+`","module":"`+module+`","version":"1.0.0"}]}`, map[string]string{module: source})
 	}
-	needs := `"requires":[{"id":"waypointmu/util-` + lang + `","version":"^1.0"}],`
+	needs := `"requires":[{"id":"c/waypointmu/util-` + lang + `","version":"^1.0"}],`
 	if lang == "lua" {
 		lib("util", "", "util.lua", `return { word = "hello" }`)
 		lib("greet", needs, "greet.lua", `return { hail = require("util").word .. " captain" }`)
@@ -96,7 +96,7 @@ func shipRelease(t *testing.T, lang, cairn string) (archive []byte, sha string) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := stdtest.Source(t, `{"format":1,"id":"game/ship","kind":"world","version":"1.0.0","title":"Ship","scope":"world",
+	dir := stdtest.Source(t, `{"format":1,"id":"mu/game/ship","kind":"world","version":"1.0.0","title":"Ship","scope":"world",
 	  "targets":[{"platform":"gnext","versions":"1","features":["gnext-api-1","GNext.Layout"],"sandbox":"enforced"}],
 	  "entries":[{"lang":"`+lang+`","file":"main.`+lang+`","priority":1,
 	    "libraries":[{"id":"cairn","version":"`+cairn+`"},{"id":"greet","version":"^1.0"}]}],
@@ -122,13 +122,13 @@ func shipRelease(t *testing.T, lang, cairn string) (archive []byte, sha string) 
 
 func offer(t *testing.T, r *rig, archive []byte, sha string) {
 	t.Helper()
-	r.welcome(t, []any{map[string]any{"id": "game/ship", "version": "1.0.0", "manifest_sha256": sha, "size": len(archive),
+	r.welcome(t, []any{map[string]any{"id": "mu/game/ship", "version": "1.0.0", "manifest_sha256": sha, "size": len(archive),
 		"sha256": gmcpkg.Hash(archive)}})
 	// inline, in the sizes a game sends
 	const part = 64 << 10
 	of := (len(archive) + part - 1) / part
 	for i := range of {
-		r.feed(t, "GNext.Package.Chunk", map[string]any{"id": "game/ship", "version": "1.0.0", "n": i + 1, "of": of,
+		r.feed(t, "GNext.Package.Chunk", map[string]any{"id": "mu/game/ship", "version": "1.0.0", "n": i + 1, "of": of,
 			"data": base64.StdEncoding.EncodeToString(archive[i*part : min(len(archive), (i+1)*part)])})
 	}
 	// the repository is read off the loop
@@ -163,7 +163,7 @@ func run(t *testing.T, data string) []string {
 		t.Fatal(err)
 	}
 	defer h.Close()
-	if _, err := h.Load(headless.Spec{ID: "game/ship"}); err != nil {
+	if _, err := h.Load(headless.Spec{ID: "mu/game/ship"}); err != nil {
 		t.Fatal(err)
 	}
 	for range 300 {
@@ -203,7 +203,7 @@ func TestGamePackageWithLibraries(t *testing.T) {
 				}
 				var also []string
 				for _, l := range r.asker.asked[1].Lines {
-					if rest, ok := strings.CutPrefix(l, "Also installs waypointmu/"); ok {
+					if rest, ok := strings.CutPrefix(l, "Also installs c/waypointmu/"); ok {
 						also = append(also, rest[:strings.Index(rest, "-")])
 					}
 				}

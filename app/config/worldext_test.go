@@ -11,17 +11,17 @@ func TestWorldExtValuesSurviveSaveReloadAndExport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w, err := s.SaveWorld(World{Name: "alpha", Host: "a.example", Port: 4201, Ext: map[string]any{"waypointmu/favlayouts.layout": "night"}})
+	w, err := s.SaveWorld(World{Name: "alpha", Host: "a.example", Port: 4201, Ext: map[string]any{"c/waypointmu/favlayouts.layout": "night"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetWorldExt(w.ID, "x/y.on", true); err != nil {
+	if err := s.SetWorldExt(w.ID, "dev/x/y.on", true); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetWorldExt(w.ID, "x/y.note", "hi"); err != nil {
+	if err := s.SetWorldExt(w.ID, "dev/x/y.note", "hi"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetWorldExt(w.ID, "x/y.note", nil); err != nil {
+	if err := s.SetWorldExt(w.ID, "dev/x/y.note", nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.SetWorldExt("nope", "k", "v"); err == nil {
@@ -35,7 +35,7 @@ func TestWorldExtValuesSurviveSaveReloadAndExport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Ext["waypointmu/favlayouts.layout"] != "night" || got.Ext["x/y.on"] != true || len(got.Ext) != 2 {
+	if got.Ext["c/waypointmu/favlayouts.layout"] != "night" || got.Ext["dev/x/y.on"] != true || len(got.Ext) != 2 {
 		t.Fatalf("ext after reload: %v", got.Ext)
 	}
 	// the copy is independent of the store's

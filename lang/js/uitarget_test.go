@@ -41,7 +41,7 @@ func newTargetRig(t *testing.T, front string) *targetRig {
 		t.Fatal(err)
 	}
 	m.AttachHead(wm.HeadInfo{ID: "gui", Front: "gui", W: 120, H: 40})
-	for owner, id := range map[string]string{"pkg:typhon/nexus-ui": "map", "pkg:typhon/other": "log", "pkg:waypointmu/waypoint-chat": "messages", "pkg:alpha": "panel"} {
+	for owner, id := range map[string]string{"pkg:mu/typhon/nexus-ui": "map", "pkg:mu/typhon/other": "log", "pkg:c/waypointmu/waypoint-chat": "messages", "pkg:alpha": "panel"} {
 		if _, err := m.OpenWindow(ui.Owner(owner), wm.WindowSpec{ID: id, Title: id, Surface: wm.Float, Regions: []string{"feed"}}, nil); err != nil {
 			t.Fatal(err)
 		}
@@ -106,7 +106,7 @@ func TestTargetAddressingAPI(t *testing.T) {
 	for addr, want := range map[string]string{
 		`window:nope`:                    "no such window",
 		`window:pkg:alpha/panel#nowhere`: "no such region",
-		`window:pkg:alpha/own/gone`:      "no such window",
+		`window:pkg:alpha/gone`:          "no such window",
 		`window:`:                        "address",
 		`door:x`:                         "expected shell:<slot> or window:",
 		`window[panel].shell[x]`:         "one window",
@@ -122,7 +122,7 @@ func TestTargetAddressingAPI(t *testing.T) {
 		t.Errorf("a bare id is the caller's own window: %s", got)
 	}
 	// windows(): names, keys, regions
-	if got := g.run(r, `wpmu.ui.windows().map(w => w.key).sort().join(",")`); !strings.Contains(got, "textport") || !strings.Contains(got, "pkg:alpha/panel") || !strings.Contains(got, "pkg:waypointmu/waypoint-chat/messages") {
+	if got := g.run(r, `wpmu.ui.windows().map(w => w.key).sort().join(",")`); !strings.Contains(got, "textport") || !strings.Contains(got, "pkg:alpha/panel") || !strings.Contains(got, "pkg:c/waypointmu/waypoint-chat/messages") {
 		t.Fatal(got)
 	}
 	if got := g.run(r, `wpmu.ui.windows().find(w => w.key == "pkg:alpha/panel").regions.join()`); got != `"content,top,bottom,left,right,feed"` {
@@ -134,34 +134,34 @@ func TestTargetPermissionsByTarget(t *testing.T) {
 	g := newTargetRig(t, "gui")
 	spec := `{title: "T", items: [{id: "a", label: "A", run() {}}]}`
 	// own window and a same-namespace window: ui:overlay, and no warning for a third party
-	r := g.pkg("typhon/quest", false, false, perm.UIOverlay)
-	for _, ok := range []string{`window:pkg:typhon/nexus-ui/map`, `window:pkg:typhon/other/log#feed`} {
+	r := g.pkg("mu/typhon/quest", false, false, perm.UIOverlay)
+	for _, ok := range []string{`window:pkg:mu/typhon/nexus-ui/map`, `window:pkg:mu/typhon/other/log#feed`} {
 		if got := g.run(r, `wpmu.ui.target("`+ok+`").put("x", `+spec+`)`); got != "null" {
 			t.Errorf("same namespace %s: %s", ok, got)
 		}
 	}
-	if lvl, _ := perm.Warning(perm.Principal{Kind: perm.WorldPkg, ID: "typhon/quest"}, perm.UIOverlay); lvl != perm.WarnNone {
+	if lvl, _ := perm.Warning(perm.Principal{Kind: perm.WorldPkg, ID: "mu/typhon/quest"}, perm.UIOverlay); lvl != perm.WarnNone {
 		t.Error("ui:overlay on own windows must not warn")
 	}
 	// another namespace needs ui:overlay.other:<that window>, and the grant covers that window only
-	if got := g.run(r, `wpmu.ui.target("window:pkg:waypointmu/waypoint-chat/messages").put("x", `+spec+`)`); !strings.Contains(got, "ui:overlay.other:pkg:waypointmu/waypoint-chat/messages") {
+	if got := g.run(r, `wpmu.ui.target("window:pkg:c/waypointmu/waypoint-chat/messages").put("x", `+spec+`)`); !strings.Contains(got, "ui:overlay.other:pkg:c/waypointmu/waypoint-chat/messages") {
 		t.Fatalf("other namespace without the permission: %s", got)
 	}
-	exact := g.pkg("typhon/exact", false, false, perm.OverlayOtherCap("pkg:waypointmu/waypoint-chat/messages", "feed"))
-	if got := g.run(exact, `wpmu.ui.target("window:pkg:waypointmu/waypoint-chat/messages#feed").put("x", `+spec+`)`); got != "null" {
+	exact := g.pkg("mu/typhon/exact", false, false, perm.OverlayOtherCap("pkg:c/waypointmu/waypoint-chat/messages", "feed"))
+	if got := g.run(exact, `wpmu.ui.target("window:pkg:c/waypointmu/waypoint-chat/messages#feed").put("x", `+spec+`)`); got != "null" {
 		t.Errorf("the exact window and region: %s", got)
 	}
-	for _, other := range []string{`window:pkg:waypointmu/waypoint-chat/messages#top`, `window:pkg:waypointmu/waypoint-chat/messages`, `window:pkg:typhon/../x/y`, `window:textport`} {
+	for _, other := range []string{`window:pkg:c/waypointmu/waypoint-chat/messages#top`, `window:pkg:c/waypointmu/waypoint-chat/messages`, `window:pkg:typhon/../x/y`, `window:textport`} {
 		if got := g.run(exact, `wpmu.ui.target("`+other+`").put("y", `+spec+`)`); !strings.HasPrefix(got, "error") {
 			t.Errorf("a different target must not be allowed: %s: %s", other, got)
 		}
 	}
-	whole := g.pkg("typhon/whole", false, false, perm.OverlayOtherCap("pkg:waypointmu/waypoint-chat/messages", ""))
-	if got := g.run(whole, `wpmu.ui.target("window:pkg:waypointmu/waypoint-chat/messages#feed").put("x", `+spec+`)`); got != "null" {
+	whole := g.pkg("mu/typhon/whole", false, false, perm.OverlayOtherCap("pkg:c/waypointmu/waypoint-chat/messages", ""))
+	if got := g.run(whole, `wpmu.ui.target("window:pkg:c/waypointmu/waypoint-chat/messages#feed").put("x", `+spec+`)`); got != "null" {
 		t.Errorf("a window grant covers its regions: %s", got)
 	}
-	blank := g.pkg("typhon/blank", false, false, perm.UIOverlayOther)
-	for _, w := range []string{"pkg:waypointmu/waypoint-chat/messages"} {
+	blank := g.pkg("mu/typhon/blank", false, false, perm.UIOverlayOther)
+	for _, w := range []string{"pkg:c/waypointmu/waypoint-chat/messages"} {
 		if got := g.run(blank, `wpmu.ui.target("window:`+w+`").put("x", `+spec+`)`); got != "null" {
 			t.Errorf("blank ui:overlay.other covers any window: %s", got)
 		}
@@ -174,12 +174,12 @@ func TestTargetPermissionsByTarget(t *testing.T) {
 	if got := g.run(r, `wpmu.ui.target("window:textport").put("x", {title: "T", mode: "edge", anchor: "s", items: []})`); got != "null" {
 		t.Errorf("edge on the text area needs only ui:overlay: %s", got)
 	}
-	cov := g.pkg("typhon/cover", false, false, perm.UIOverlayCover)
+	cov := g.pkg("mu/typhon/cover", false, false, perm.UIOverlayCover)
 	if got := g.run(cov, `wpmu.ui.target("window:textport").put("x", `+over+`)`); got != "null" {
 		t.Errorf("over the text with ui:overlay.cover: %s", got)
 	}
 	// shell slots: by slot; the exact grant allows that slot only
-	sl := g.pkg("typhon/slot", false, false, perm.SlotCap("status.right"))
+	sl := g.pkg("mu/typhon/slot", false, false, perm.SlotCap("status.right"))
 	if got := g.run(sl, `wpmu.ui.slot.set("status.right", "x", `+btns+`)`); got != "null" {
 		t.Errorf("exact slot: %s", got)
 	}
@@ -189,12 +189,12 @@ func TestTargetPermissionsByTarget(t *testing.T) {
 	if got := g.run(sl, `wpmu.ui.target("shell:input.above").put("x", `+btns+`)`); !strings.HasPrefix(got, "error") {
 		t.Errorf("target form, another slot: %s", got)
 	}
-	bar := g.pkg("typhon/bar", false, false, perm.BarCap("input.above"))
+	bar := g.pkg("mu/typhon/bar", false, false, perm.BarCap("input.above"))
 	if got := g.run(bar, `wpmu.ui.bar.set("x", `+btns+`)`); got != "null" {
 		t.Errorf("exact ui:bar: %s", got)
 	}
 	// the permission the call needs, as scripts and prompts ask for it
-	if got := g.run(r, `wpmu.ui.target("window:pkg:waypointmu/waypoint-chat/messages#feed").need().permission`); got != `"ui:overlay.other:pkg:waypointmu/waypoint-chat/messages#feed"` {
+	if got := g.run(r, `wpmu.ui.target("window:pkg:c/waypointmu/waypoint-chat/messages#feed").need().permission`); got != `"ui:overlay.other:pkg:c/waypointmu/waypoint-chat/messages#feed"` {
 		t.Error(got)
 	}
 	if got := g.run(r, `wpmu.ui.target("window:textport").need("over").warningLevel`); got != "1" {
@@ -205,7 +205,7 @@ func TestTargetPermissionsByTarget(t *testing.T) {
 func TestTargetOfficialAndGameOrigin(t *testing.T) {
 	g := newTargetRig(t, "gui")
 	// an official package needs no prompt and no grant for the plain shell slots...
-	off := g.pkg("waypointmu/waypoint-room", true, false)
+	off := g.pkg("c/waypointmu/waypoint-room", true, false)
 	if got := g.run(off, `wpmu.ui.bar.set("exits", `+btns+`)`); got != "null" {
 		t.Errorf("official ui:bar without a prompt: %s", got)
 	}
@@ -216,18 +216,18 @@ func TestTargetOfficialAndGameOrigin(t *testing.T) {
 	if got := g.run(off, `wpmu.ui.target("window:textport").put("x", {title: "T", mode: "over", items: []})`); !strings.Contains(got, "ui:overlay.cover") {
 		t.Errorf("official over the text: %s", got)
 	}
-	if got := g.run(off, `wpmu.ui.target("window:pkg:typhon/nexus-ui/map").put("x", `+btns+`)`); !strings.Contains(got, "ui:overlay.other") {
+	if got := g.run(off, `wpmu.ui.target("window:pkg:mu/typhon/nexus-ui/map").put("x", `+btns+`)`); !strings.Contains(got, "ui:overlay.other") {
 		t.Errorf("official on another namespace's window: %s", got)
 	}
 	// and gets no warning, whatever it asks
 	for _, c := range []perm.Capability{perm.UISlot, perm.UIBar, perm.UIOverlayCover, perm.UIOverlayOther, perm.SlotCap("input.above")} {
-		if lvl, w := perm.Warning(perm.Principal{Kind: perm.WorldPkg, ID: "waypointmu/x", Official: true}, c); lvl != perm.WarnNone || w != "" {
+		if lvl, w := perm.Warning(perm.Principal{Kind: perm.WorldPkg, ID: "c/waypointmu/x", Official: true}, c); lvl != perm.WarnNone || w != "" {
 			t.Errorf("official %s warned: %q", c, w)
 		}
 	}
 	// a package a game delivered is never granted cover or other, and may ask for slots
-	push := perm.Principal{Kind: perm.WorldPkg, ID: "typhon/offer", World: "alpha", Pushed: true}
-	for _, c := range []perm.Capability{perm.UIOverlayCover, perm.UIOverlayOther, perm.OverlayOtherCap("pkg:typhon/nexus-ui/map", "")} {
+	push := perm.Principal{Kind: perm.WorldPkg, ID: "mu/typhon/offer", World: "alpha", Pushed: true}
+	for _, c := range []perm.Capability{perm.UIOverlayCover, perm.UIOverlayOther, perm.OverlayOtherCap("pkg:mu/typhon/nexus-ui/map", "")} {
 		if g.pm.Check(push, c) != perm.Deny || g.pm.Grant(push, c, true) == nil {
 			t.Errorf("a game-delivered package holds %s", c)
 		}
@@ -245,18 +245,18 @@ func TestTargetOfficialAndGameOrigin(t *testing.T) {
 }
 
 func TestTargetWarningText(t *testing.T) {
-	third := perm.Principal{Kind: perm.WorldPkg, ID: "typhon/x"}
+	third := perm.Principal{Kind: perm.WorldPkg, ID: "mu/typhon/x"}
 	for c, want := range map[perm.Capability]struct {
 		lvl perm.WarnLevel
 		in  string
 	}{
-		perm.UISlot:                           {perm.WarnHard, "ANY part of your screen"},
-		perm.UIBar:                            {perm.WarnHard, "ANY part of your screen"},
-		perm.UIOverlayOther:                   {perm.WarnHard, "ANY window of ANY other package"},
-		perm.UIOverlayCover:                   {perm.WarnNormal, "draw over your game text"},
-		perm.SlotCap("status.right"):          {perm.WarnNormal, "(status.right)"},
-		perm.OverlayOtherCap("a/b/c", "feed"): {perm.WarnNormal, "(a/b/c#feed)"},
-		perm.UIOverlay:                        {perm.WarnNone, ""},
+		perm.UISlot:                  {perm.WarnHard, "ANY part of your screen"},
+		perm.UIBar:                   {perm.WarnHard, "ANY part of your screen"},
+		perm.UIOverlayOther:          {perm.WarnHard, "ANY window of ANY other package"},
+		perm.UIOverlayCover:          {perm.WarnNormal, "draw over your game text"},
+		perm.SlotCap("status.right"): {perm.WarnNormal, "(status.right)"},
+		perm.OverlayOtherCap("dev/a/b/c", "feed"): {perm.WarnNormal, "(dev/a/b/c#feed)"},
+		perm.UIOverlay: {perm.WarnNone, ""},
 	} {
 		lvl, text := perm.Warning(third, c)
 		if lvl != want.lvl || !strings.Contains(text, want.in) {
@@ -419,8 +419,8 @@ func TestTargetGameCannotReachShell(t *testing.T) {
 		t.Fatalf("%d entries from nothing", n)
 	}
 	// a package the game delivered, with no grant, cannot put anything anywhere
-	push := g.pkg("typhon/offer", false, true)
-	for _, a := range []string{"shell:input.above", "shell:status.left", "window:textport", "window:pkg:typhon/nexus-ui/map"} {
+	push := g.pkg("mu/typhon/offer", false, true)
+	for _, a := range []string{"shell:input.above", "shell:status.left", "window:textport", "window:pkg:mu/typhon/nexus-ui/map"} {
 		if got := g.run(push, `wpmu.ui.target("`+a+`").put("x", `+btns+`)`); !strings.HasPrefix(got, "error") {
 			t.Errorf("game-origin put on %s: %s", a, got)
 		}

@@ -132,7 +132,7 @@ var worldCaps = []perm.Capability{perm.SessionSend, perm.SessionLines, perm.Sess
 // world it names, not to a world of its own (it has none).
 func TestOfficialExtensionAddressesWorldsByName(t *testing.T) {
 	c := newClientRig(t)
-	r := c.extension(true, "waypointmu/object-editor", `export function start() {}`, worldCaps...)
+	r := c.extension(true, "c/waypointmu/object-editor", `export function start() {}`, worldCaps...)
 	if got := c.run(r, `wpmu.sessions.capture("alpha", ["think hi"])`); got != "[]" {
 		t.Fatalf("capture: %s", got)
 	}
@@ -170,9 +170,9 @@ func TestWorldNamingIsClientLevelOnly(t *testing.T) {
 		`wpmu.sessions.reconnect("alpha", {login: {user: "u", password: "p"}})`,
 		`wpmu.session.reconnect({world: "alpha", login: {user: "u", password: "p"}})`,
 	}
-	theirs := c.extension(false, "someone/ext", `export function start() {}`, worldCaps...)
-	undeclared := c.extension(true, "waypointmu/other", `export function start() {}`, perm.SessionSend, perm.SessionLines, perm.SessionCapture)
-	world := c.mustLoad("w", "waypointmu/inworld", `export function start() {}`)
+	theirs := c.extension(false, "dev/someone/ext", `export function start() {}`, worldCaps...)
+	undeclared := c.extension(true, "c/waypointmu/other", `export function start() {}`, perm.SessionSend, perm.SessionLines, perm.SessionCapture)
+	world := c.mustLoad("w", "c/waypointmu/inworld", `export function start() {}`)
 	for name, r := range map[string]*Realm{"user-installed extension": theirs, "undeclared": undeclared, "world package": world} {
 		for _, call := range calls {
 			if got := c.run(r, call); !strings.Contains(got, "permission denied") {
@@ -184,7 +184,7 @@ func TestWorldNamingIsClientLevelOnly(t *testing.T) {
 		t.Fatalf("something reached a world: %v %v %v", c.worlds.captured, c.worlds.reconnect, c.sends)
 	}
 	// official, declared worlds:session but not session:reconnect: reconnect refused, capture fine
-	part := c.extension(true, "waypointmu/part", `export function start() {}`, perm.SessionSend, perm.SessionLines, perm.SessionCapture, perm.WorldsSession)
+	part := c.extension(true, "c/waypointmu/part", `export function start() {}`, perm.SessionSend, perm.SessionLines, perm.SessionCapture, perm.WorldsSession)
 	if got := c.run(part, calls[2]); !strings.Contains(got, "permission denied") {
 		t.Fatalf("reconnect without session:reconnect: %s", got)
 	}
@@ -196,7 +196,7 @@ func TestWorldNamingIsClientLevelOnly(t *testing.T) {
 // reconnect hands the login to the host, and no error text carries the password.
 func TestReconnectScrubsThePassword(t *testing.T) {
 	c := newClientRig(t)
-	r := c.extension(true, "waypointmu/object-editor", `export function start() {}`, worldCaps...)
+	r := c.extension(true, "c/waypointmu/object-editor", `export function start() {}`, worldCaps...)
 	if got := c.run(r, `wpmu.sessions.reconnect("alpha", {login: {user: "Bob", password: "s3cr3t"}})`); got != "null" {
 		t.Fatalf("reconnect: %s", got)
 	}
@@ -224,19 +224,19 @@ func TestReconnectScrubsThePassword(t *testing.T) {
 // world, and show and post name the world they are for.
 func TestClientLevelScreen(t *testing.T) {
 	c := newClientRig(t)
-	r := c.extension(true, "waypointmu/object-editor", `export function start() {
+	r := c.extension(true, "c/waypointmu/object-editor", `export function start() {
   wpmu.screen.register({ id: "ed", title: "Editor", page: "page.html", command: "objedit", families: ["mush"],
     open: (arg, world) => wpmu.screen.show("ed", world).then(() => wpmu.screen.post("ed", { opened: arg, world }, world)),
     message: (m, world) => wpmu.screen.post("ed", { echo: m, world }, world) });
 }`, perm.UIScreen)
 	_ = r
-	s, ok := c.screen.offered["/waypointmu/object-editor/ed"]
+	s, ok := c.screen.offered["/c/waypointmu/object-editor/ed"]
 	if !ok {
 		t.Fatalf("not offered: %v %v", c.screen.offered, c.logs)
 	}
 	s.OpenIn("alpha", "#12")
 	c.loop.RunUntilIdle()
-	if len(c.screen.shown) != 1 || c.screen.shown[0] != "alpha/waypointmu/object-editor/ed" ||
+	if len(c.screen.shown) != 1 || c.screen.shown[0] != "alpha/c/waypointmu/object-editor/ed" ||
 		len(c.screen.posted) != 1 || c.screen.posted[0] != `{"opened":"#12","world":"alpha"}` {
 		t.Fatalf("shown %v posted %v %v", c.screen.shown, c.screen.posted, c.logs)
 	}
@@ -246,7 +246,7 @@ func TestClientLevelScreen(t *testing.T) {
 		t.Fatalf("posted %v", c.screen.posted)
 	}
 	// a world's package cannot register a client-level screen, nor name a world with show/post
-	w := c.mustLoad("w", "waypointmu/x", `export function start() {}`)
+	w := c.mustLoad("w", "c/waypointmu/x", `export function start() {}`)
 	_ = w
 }
 
@@ -255,7 +255,7 @@ func TestClientLevelScreen(t *testing.T) {
 func TestSharedFolder(t *testing.T) {
 	c := newClientRig(t)
 	rw := []perm.Capability{perm.FSRead("~/.wpmu/objedit"), perm.FSWrite("~/.wpmu/objedit")}
-	r := c.extension(true, "waypointmu/object-editor", `export function start() {}`, rw...)
+	r := c.extension(true, "c/waypointmu/object-editor", `export function start() {}`, rw...)
 	if got := c.run(r, `wpmu.fs.write("~/.wpmu/objedit/profiles.json", "{}")`); got != "null" {
 		t.Fatalf("write: %s", got)
 	}
@@ -274,11 +274,11 @@ func TestSharedFolder(t *testing.T) {
 		t.Fatal("escaped the folder")
 	}
 	// not official, or not declared: denied
-	other := c.extension(false, "someone/ext", `export function start() {}`, rw...)
+	other := c.extension(false, "dev/someone/ext", `export function start() {}`, rw...)
 	if got := c.run(other, `wpmu.fs.read("~/.wpmu/objedit/profiles.json")`); !strings.Contains(got, "permission denied") {
 		t.Fatalf("user-installed: %s", got)
 	}
-	ro := c.extension(true, "waypointmu/ro", `export function start() {}`, perm.FSRead("~/.wpmu/objedit"))
+	ro := c.extension(true, "c/waypointmu/ro", `export function start() {}`, perm.FSRead("~/.wpmu/objedit"))
 	if got := c.run(ro, `wpmu.fs.write("~/.wpmu/objedit/x", "1")`); !strings.Contains(got, "permission denied") {
 		t.Fatalf("read-only declared: %s", got)
 	}
@@ -310,10 +310,10 @@ func TestExec(t *testing.T) {
 	echo, sleep, env := execProgram(t, "echo"), execProgram(t, "sleep"), execProgram(t, "env")
 	c := newClientRig(t)
 	caps := append([]perm.Capability{perm.Process}, worldCaps...)
-	ours := c.extension(true, "waypointmu/object-editor", `export function start() {}`, caps...)
+	ours := c.extension(true, "c/waypointmu/object-editor", `export function start() {}`, caps...)
 
 	// not official, however it declared it
-	theirs := c.extension(false, "someone/ext", `export function start() {}`, perm.Process)
+	theirs := c.extension(false, "dev/someone/ext", `export function start() {}`, perm.Process)
 	for _, call := range []string{`wpmu.exec.run({path: "` + echo + `"})`, `wpmu.exec.allow("` + echo + `", "x")`, `wpmu.exec.allowed()`, `wpmu.perm.request("exec:` + echo + `", "x")`} {
 		got := c.run(theirs, call)
 		if call[:len("wpmu.perm")] == "wpmu.perm" {
@@ -325,12 +325,12 @@ func TestExec(t *testing.T) {
 		}
 	}
 	// official but process undeclared
-	undeclared := c.extension(true, "waypointmu/other", `export function start() {}`, worldCaps...)
+	undeclared := c.extension(true, "c/waypointmu/other", `export function start() {}`, worldCaps...)
 	if got := c.run(undeclared, `wpmu.exec.run({path: "`+echo+`"})`); !strings.Contains(got, "permission denied") {
 		t.Fatalf("undeclared: %s", got)
 	}
 	// a world's package
-	if got := c.run(c.mustLoad("w", "waypointmu/inworld", `export function start() {}`), `wpmu.exec.run({path: "`+echo+`"})`); !strings.Contains(got, "permission denied") {
+	if got := c.run(c.mustLoad("w", "c/waypointmu/inworld", `export function start() {}`), `wpmu.exec.run({path: "`+echo+`"})`); !strings.Contains(got, "permission denied") {
 		t.Fatalf("world package: %s", got)
 	}
 	// official, declared, but not on the player's list
@@ -429,7 +429,7 @@ func TestExec(t *testing.T) {
 func TestExecOutputCap(t *testing.T) {
 	yes := execProgram(t, "yes")
 	c := newClientRig(t)
-	ours := c.extension(true, "waypointmu/object-editor", `export function start() {}`, perm.Process)
+	ours := c.extension(true, "c/waypointmu/object-editor", `export function start() {}`, perm.Process)
 	c.run(ours, `wpmu.exec.allow("`+yes+`", "x")`)
 	got := c.run(ours, `wpmu.exec.run({path: "`+yes+`", timeoutMs: 300}).then(r => [r.stdout.length <= 1048576, r.truncated, r.timedOut])`)
 	if got != `[true,true,true]` {

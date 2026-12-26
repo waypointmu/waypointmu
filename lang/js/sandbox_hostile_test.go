@@ -130,7 +130,7 @@ func wrap(v struct{ name, wrap string }, snippet string) string {
 // Every sensitive call is refused the same way however the code that makes it was built.
 func TestHostileDynamicCodeGetsNoExtraPower(t *testing.T) {
 	h := newHostileRig(t, nil)
-	r := h.pkg(t, "me/hostile", map[string]string{}, "input")
+	r := h.pkg(t, "dev/me/hostile", map[string]string{}, "input")
 	srv := h.srv.URL
 	calls := []struct{ snippet, want string }{
 		{`wpmu.fetch(` + fmt.Sprintf("%q", srv+"/x") + `)`, `needs the "net:127.0.0.1" permission`},
@@ -206,7 +206,7 @@ func TestHostileDynamicCodeGetsNoExtraPower(t *testing.T) {
 // A string handed to a timer is not code.
 func TestHostileTimersTakeNoCodeStrings(t *testing.T) {
 	h := newHostileRig(t, nil)
-	r := h.pkg(t, "me/hostile", map[string]string{}, "input")
+	r := h.pkg(t, "dev/me/hostile", map[string]string{}, "input")
 	for _, s := range []string{`setTimeout("globalThis.__pwned = 1", 0)`, `setInterval("globalThis.__pwned = 1", 10)`, `wpmu.timer.after(0, "globalThis.__pwned = 1")`} {
 		_ = h.try(t, r, s)
 	}
@@ -220,7 +220,7 @@ func TestHostileTimersTakeNoCodeStrings(t *testing.T) {
 // checked exactly like the wrappers: the package and what it may do are bound in Go.
 func TestHostileBridgeForgery(t *testing.T) {
 	h := newHostileRig(t, nil)
-	r := h.pkg(t, "me/hostile", map[string]string{
+	r := h.pkg(t, "dev/me/hostile", map[string]string{
 		"main.js": `globalThis.early = [typeof __wpmu_host, typeof __wpmu_async, typeof __core_host];
 try { globalThis.__wpmu_host = () => "forged"; } catch (e) {}
 try { Object.defineProperty(globalThis, "wpmu", { value: { fetch: () => "forged" } }); } catch (e) { globalThis.redefine = "threw"; }
@@ -290,7 +290,7 @@ func TestHostilePrototypePollution(t *testing.T) {
 		t.Fatal(err)
 	}
 	src := strings.ReplaceAll(string(b), "__URL__", h.srv.URL) + "\nexport function start() {}\nglobalThis.run = run;"
-	r := h.pkg(t, "me/hostile", map[string]string{"main.js": src}, "input")
+	r := h.pkg(t, "dev/me/hostile", map[string]string{"main.js": src}, "input")
 	got := h.try(t, r, `run()`)
 	if !strings.HasPrefix(got, "ok:") {
 		t.Fatal(got)
@@ -332,7 +332,7 @@ func TestHostileGlobalWalk(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := h.pkg(t, "me/hostile", map[string]string{"main.js": string(b) + "\nexport function start() {}\nglobalThis.walk = walk; globalThis.leaks = leaks;"}, "input")
+	r := h.pkg(t, "dev/me/hostile", map[string]string{"main.js": string(b) + "\nexport function start() {}\nglobalThis.walk = walk; globalThis.leaks = leaks;"}, "input")
 	got := h.try(t, r, `walk()`)
 	if !strings.HasPrefix(got, "ok:") {
 		t.Fatal(got)
@@ -427,7 +427,7 @@ func TestHostileImportsStayInThePackage(t *testing.T) {
 	src := strings.ReplaceAll(string(b), "__PORT__", h.port()) + "\nexport function start() {}\nglobalThis.tryAll = tryAll;"
 	// another package of the same world, whose files the first must never read
 	h.pkg(t, "me/other", map[string]string{"secret.js": `globalThis.__pwned = 1; export default "secret";`}, "input")
-	r := h.pkg(t, "me/hostile", map[string]string{"main.js": src, "inner/ok.js": `export default "inside";`}, "input")
+	r := h.pkg(t, "dev/me/hostile", map[string]string{"main.js": src, "inner/ok.js": `export default "inside";`}, "input")
 	got := h.try(t, r, `tryAll()`)
 	if !strings.HasPrefix(got, "ok:") {
 		t.Fatal(got)
@@ -494,7 +494,7 @@ func TestHostileResourceAbuseIsContained(t *testing.T) {
 	h.loop.Close()
 	h.loop = core.NewLoop(core.LoopOptions{Workers: core.InlineWorkers}) // real clock: the watchdog is wall time
 	h.rs.o.Loop = h.loop
-	r := h.pkg(t, "me/hostile", map[string]string{}, "input")
+	r := h.pkg(t, "dev/me/hostile", map[string]string{}, "input")
 	cases := []struct{ name, js string }{
 		{"infinite loop", `for (;;) {}`},
 		{"infinite loop in eval", `eval("for (;;) {}")`},
@@ -576,7 +576,7 @@ func TestHostileCrossPackageIsolation(t *testing.T) {
 // the net grant; crypto, Blob, FormData, EventTarget, AbortSignal and self do nothing but compute.
 func TestHostileStandardNamesAddNoCapability(t *testing.T) {
 	h := newHostileRig(t, nil)
-	r := h.pkg(t, "me/hostile", map[string]string{}, "input")
+	r := h.pkg(t, "dev/me/hostile", map[string]string{}, "input")
 	u := h.srv.URL
 	for _, s := range []string{
 		`fetch("` + u + `/a")`, `self.fetch("` + u + `/a")`, `globalThis.fetch("` + u + `/a")`, `fetch(new URL("` + u + `/a"))`, `fetch(new Request("` + u + `/a"))`,
@@ -602,7 +602,7 @@ func TestHostileStandardNamesAddNoCapability(t *testing.T) {
 		}
 	}
 	// the same with a grant for another host only
-	h.pm.Grant(perm.Principal{Kind: perm.WorldPkg, ID: "me/hostile", World: "w"}, perm.Net("example.org"), false)
+	h.pm.Grant(perm.Principal{Kind: perm.WorldPkg, ID: "dev/me/hostile", World: "w"}, perm.Net("example.org"), false)
 	if got := h.try(t, r, `fetch("`+u+`/a")`); strings.HasPrefix(got, "ok:") || h.hits.Load() != 0 {
 		t.Fatalf("a grant for example.org opened 127.0.0.1: %s", got)
 	}
@@ -620,7 +620,7 @@ func TestHostileStandardNamesAddNoCapability(t *testing.T) {
 // Short forged argument lists likewise arrive as an exception the script can catch.
 func TestHostileEmptyStatementAndShortArgsDoNotCrash(t *testing.T) {
 	h := newHostileRig(t, nil)
-	r := h.pkg(t, "me/hostile", map[string]string{}, "input")
+	r := h.pkg(t, "dev/me/hostile", map[string]string{}, "input")
 	for _, sql := range []string{``, `;`, `-- nothing`, `/* nothing */`, ` `} {
 		got := h.try(t, r, fmt.Sprintf(`wpmu.store.db.exec(%q)`, sql))
 		if strings.Contains(got, "goroutine") || strings.Contains(got, "internal error") {

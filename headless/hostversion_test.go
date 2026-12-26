@@ -58,7 +58,7 @@ func TestDuplicateCommandAcrossPackagesInOneHost(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(mf, []byte(strings.ReplaceAll(string(b), "demo/widget", id)), 0o644); err != nil {
+		if err := os.WriteFile(mf, []byte(strings.ReplaceAll(string(b), "dev/demo/widget", id)), 0o644); err != nil {
 			t.Fatal(err)
 		}
 		return dir

@@ -9,13 +9,13 @@ import (
 )
 
 func TestShippedCoveredByBareLibraryName(t *testing.T) {
-	have := []LibItem{{ID: "layout-core", Kind: mpkg.KindLib}, {ID: "waypointmu/waypoint-chat", Kind: mpkg.KindStd}, {ID: "waypoint-art-kit", Kind: mpkg.KindStd}}
+	have := []LibItem{{ID: "layout-core", Kind: mpkg.KindLib}, {ID: "c/waypointmu/waypoint-chat", Kind: mpkg.KindStd}, {ID: "waypoint-art-kit", Kind: mpkg.KindStd}}
 	for id, want := range map[string]bool{
-		"waypointmu/layout-core":       true,  // an earlier-format library of that name is the same thing
-		"waypointmu/waypoint-chat":     true,  // its own id
-		"WaypointMU/Waypoint-Chat":     true,  // case does not matter
-		"waypointmu/waypoint-art-kit":  false, // a bare name only covers a library, not a package
-		"waypointmu/waypoint-quickbar": false,
+		"c/waypointmu/layout-core":       true,  // an earlier-format library of that name is the same thing
+		"c/waypointmu/waypoint-chat":     true,  // its own id
+		"C/WaypointMU/Waypoint-Chat":     true,  // case does not matter
+		"c/waypointmu/waypoint-art-kit":  false, // a bare name only covers a library, not a package
+		"c/waypointmu/waypoint-quickbar": false,
 	} {
 		if got := shippedCovered(have, id); got != want {
 			t.Errorf("%s: covered %v, want %v", id, got, want)

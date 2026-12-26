@@ -42,18 +42,18 @@ func TestWidgetKeysAreStable(t *testing.T) {
 		t.Fatal(got)
 	}
 	// a second package with the same widget ids gets keys of its own
-	if err := w.AddPackage(PackageSpec{ID: "example/two", Dir: write(t, fixture())}); err != nil {
+	if err := w.AddPackage(PackageSpec{ID: "dev/example/two", Dir: write(t, fixture())}); err != nil {
 		t.Fatal(err)
 	}
 	got = keysOf(t, w)
-	if got["example/ship#health"] != "a1" || got["example/two#health"] == "a1" || got["example/two#health"] == "" {
+	if got["dev/example/ship#health"] != "a1" || got["dev/example/two#health"] == "a1" || got["dev/example/two#health"] == "" {
 		t.Fatal(got)
 	}
 	// another package in the first one's place takes over its keys
 	_, w, _ = newWorld(t, guiCaps, t.TempDir(), fixture())
 	keysOf(t, w)
-	w.RemovePackage("example/ship")
-	if err := w.AddPackage(PackageSpec{ID: "example/other", Dir: write(t, fixture())}); err != nil {
+	w.RemovePackage("dev/example/ship")
+	if err := w.AddPackage(PackageSpec{ID: "dev/example/other", Dir: write(t, fixture())}); err != nil {
 		t.Fatal(err)
 	}
 	if got = keysOf(t, w); got["health"] != "a1" || got["elsewhere"] != "a4" {

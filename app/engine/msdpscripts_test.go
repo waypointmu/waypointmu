@@ -26,7 +26,7 @@ end`,
 			s := newScreenEngine(t, false)
 			c, heard := heardGame(t, s, "ms")
 			c.Write([]byte{255, 251, 69}) // IAC WILL MSDP
-			installStd(t, s, "ms", "me/msdp", lang, send, src)
+			installStd(t, s, "ms", "dev/me/msdp", lang, send, src)
 			eventually(t, s.r, "the package to start", func() bool { return strings.Contains(heard(), "ready") })
 			c.Write(append(append([]byte{255, 250, 69, 1}, "HEALTH\x0242"...), 255, 240))
 			eventually(t, s.r, "the MSDP variable", func() bool { return strings.Contains(heard(), "heard HEALTH 42 42 42") })

@@ -29,7 +29,7 @@ type Principal struct {
 	// Pushed marks a package the game delivered (a Client.GUI offer, origin "game") rather than one
 	// the player installed: some capabilities are never granted to it (SpeechListen).
 	Pushed bool
-	// Official marks a package of the client's own: signed for waypointmu/* by the built-in
+	// Official marks a package of the client's own: signed for c/waypointmu/* by the built-in
 	// root and in the client's shipped list, or a folder the developer linked (mpkg.Official).
 	// Only it may hold the capabilities OfficialOnly names. The package manager sets it, never
 	// a package.
@@ -45,7 +45,7 @@ const (
 	UIClient       Capability = "ui:client"
 	// UIChromeArrange lets a client-level package go beyond adding its own launcher, menu and toolbar items:
 	// place them between the built-in ones (an order below 100), reorder the built-in blocks and hide built-in
-	// commands. Asked like other sensitive permissions. Packages signed for waypointmu/* (Principal.Official)
+	// commands. Asked like other sensitive permissions. Packages signed for c/waypointmu/* (Principal.Official)
 	// need no prompt and may also replace built-in commands.
 	UIChromeArrange Capability = "ui:chrome.arrange"
 	UIWorld         Capability = "ui:world"
@@ -115,7 +115,7 @@ func SlotCap(slot string) Capability { return Capability("ui:slot:" + slot) }
 func BarCap(slot string) Capability { return Capability("ui:bar:" + slot) }
 
 // OverlayOtherCap is the permission for one window of another namespace, with an optional region:
-// ui:overlay.other:waypointmu/waypoint-chat#messages.
+// ui:overlay.other:c/waypointmu/waypoint-chat#messages.
 func OverlayOtherCap(window, region string) Capability {
 	if region != "" {
 		window += "#" + region

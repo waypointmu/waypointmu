@@ -449,6 +449,9 @@ func (e *Engine) onMessage(s *session, m gnet.Message) {
 	case "mxp":
 		e.mxpOption(s, m.Name)
 	case "gmcp":
+		if strings.EqualFold(m.Name, "Client.Secrets") {
+			e.gameSecrets(s.id(), m.Raw)
+		}
 		e.gmcpFeed(s, m.Name, m.Raw)
 		e.providesMessage(s.id(), m.Name)
 		e.gameTypeMessage(s, m.Proto, m.Name, m.Raw, m.Value)

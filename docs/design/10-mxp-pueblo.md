@@ -73,7 +73,7 @@ Counts are files mentioning the protocol in the local copies under `~/mush/refer
 |---|---|
 | `waypointmu/net` | Telnet option 91: answer DO MXP with WILL when the world allows it; MXP starts on the server's empty subnegotiation or on DO. Pueblo: watch the first lines for `This world is Pueblo 1.10 Enhanced` (also 1.0 and 2.50; case-insensitive), then send `PUEBLOCLIENT 1.10`. Never both at once: MXP wins if both are on, as CobraMUSH also chooses. |
 | `waypointmu/line` | The tokenizer already splits SGR; it also takes MXP line-mode sequences `ESC[#z`. The markup parser turns tags into span attributes (style, link, menu, hint, expire name), keeps the element and entity tables per session, and emits side effects. Pueblo mode uses the same parser with the HTML subset table. |
-| `waypointmu/event` | `mxp.entity`, `mxp.element`, `mxp.link`, `pueblo.start`; and Mudlet's `mxp.<tag>` events. |
+| `c/waypointmu/event` | `mxp.entity`, `mxp.element`, `mxp.link`, `pueblo.start`; and Mudlet's `mxp.<tag>` events. |
 | `waypointmu/media` | `<sound>`, `<music>`, Pueblo sound, under the media rules (same as MSP and Client.Media). |
 | `waypointmu/ui` | `<frame>` becomes a named text-console widget; `<dest>` routes spans to it. Follows the widget standard's degradation table. |
 

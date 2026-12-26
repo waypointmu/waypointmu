@@ -15,14 +15,14 @@ Set `mpkg.Options.Managed` once, when the manager is made:
 mpkg.NewManager(mpkg.Options{
     // ...
     Managed: mpkg.ManagedSet(map[string]string{
-        "waypointmu/help":            "0.3.3", // id (any spelling) -> the version this build carries
+        "c/waypointmu/help":            "0.3.3", // id (any spelling) -> the version this build carries
         "cairn-tf":                   "0.1.6",
     }),
 })
 ```
 
 `Managed` is `func(key string) (version string, managed bool)`. It is given a package's key (`mpkg.ManagedKey`: lower case,
-without the `waypointmu/` namespace, so `waypointmu/help`, `help` and `HELP` are the same package) and answers the version
+without the `c/waypointmu/` namespace, so `c/waypointmu/help`, `help` and `HELP` are the same package) and answers the version
 the build carries and whether the package is managed. `mpkg.ManagedSet` makes one from a map. nil means nothing is managed.
 There is no second source of truth: a package's manifest says nothing about it; the host decides.
 

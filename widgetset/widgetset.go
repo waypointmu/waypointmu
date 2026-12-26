@@ -82,19 +82,19 @@ func (d Def) Title() string {
 // not. A saved definition of one of them (an override the player made) is the package's widget:
 // it hides with the package and returns with it, keeping its choices (legacyDeclared).
 var legacyKnown = map[string]string{
-	"map":    "waypointmu/waypoint-mapper",
-	"vitals": "waypointmu/waypoint-vitals",
-	"chat":   "waypointmu/waypoint-chat",
-	"room":   "waypointmu/waypoint-room",
+	"map":    "c/waypointmu/waypoint-mapper",
+	"vitals": "c/waypointmu/waypoint-vitals",
+	"chat":   "c/waypointmu/waypoint-chat",
+	"room":   "c/waypointmu/waypoint-room",
 }
 
 // oldPackages are the package ids the first-party widgets were once defined with; they never matched
 // an installed package. A definition that still names one means the package that replaced it.
 var oldPackages = map[string]string{
-	"waypointmu/object-editor": "waypointmu/object-editor-client",
-	"waypointmu/map":           "waypointmu/waypoint-mapper",
-	"waypointmu/vitals":        "waypointmu/waypoint-vitals",
-	"waypointmu/chat":          "waypointmu/waypoint-chat",
+	"c/waypointmu/object-editor": "c/waypointmu/object-editor-client",
+	"c/waypointmu/map":           "c/waypointmu/waypoint-mapper",
+	"c/waypointmu/vitals":        "c/waypointmu/waypoint-vitals",
+	"c/waypointmu/chat":          "c/waypointmu/waypoint-chat",
 }
 
 type file struct {

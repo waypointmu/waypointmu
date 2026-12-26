@@ -6,7 +6,7 @@ package engine
 // its manifest under attributes.provides (docs/guide/writing/package-defaults.md):
 //
 //	"attributes": {"provides": [{"role": "chat", "window": "mf-comms", "title": "Comms",
-//	  "handles": ["comm.channel"], "insteadOf": ["waypointmu/waypoint-chat"]}]}
+//	  "handles": ["comm.channel"], "insteadOf": ["c/waypointmu/waypoint-chat"]}]}
 // What the player is shown of each widget is in attributes["waypointmu-client"].widgets: a list of
 // attributes.widget descriptors, each with the window it is (declaredPanels merges the two).
 //
@@ -29,7 +29,7 @@ import (
 	"github.com/waypointmu/waypointmu/widgetset"
 )
 
-const corePrefix = "waypointmu/"
+const corePrefix = "c/waypointmu/"
 
 type provide struct {
 	Role   string `json:"role"`

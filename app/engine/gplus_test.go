@@ -119,9 +119,9 @@ func (g *gplusGame) serve() {
 
 func (g *gplusGame) welcome() {
 	g.send("GNext.Core.Welcome", map[string]any{"edition": 1, "limits": map[string]any{},
-		"packages": []any{map[string]any{"id": "game/hud", "version": "1.0.0", "manifest_sha256": g.manifest,
+		"packages": []any{map[string]any{"id": "mu/game/hud", "version": "1.0.0", "manifest_sha256": g.manifest,
 			"size": len(g.archive), "sha256": gmcpkg.Hash(g.archive)}}})
-	g.send("GNext.Package.Chunk", map[string]any{"id": "game/hud", "version": "1.0.0", "n": 1, "of": 1,
+	g.send("GNext.Package.Chunk", map[string]any{"id": "mu/game/hud", "version": "1.0.0", "n": 1, "of": 1,
 		"data": base64.StdEncoding.EncodeToString(g.archive)})
 }
 
@@ -137,7 +137,7 @@ func hudPackage(t *testing.T) (archive []byte, manifest string) {
 	}
 	dir := t.TempDir()
 	files := map[string]string{
-		"mudpackage.json": `{"format":1,"id":"game/hud","kind":"world","version":"1.0.0","title":"HUD","scope":"world",
+		"mudpackage.json": `{"format":1,"id":"mu/game/hud","kind":"world","version":"1.0.0","title":"HUD","scope":"world",
 		  "targets":[{"platform":"gnext","versions":"1","features":["gnext-api-1","GNext.Layout"],"sandbox":"enforced"}],
 		  "profiles":{"gmcp-plus":{"file":"gmcp.xml"}}}`,
 		"gmcp.xml": `<gmcp format="1"><subscribe pkg="Char.Vitals"/><listen name="Space.Event.*"/><routes><route kind="room" view="hud"/></routes>
@@ -218,7 +218,7 @@ func TestGplusConnectInstallDrawAndArrange(t *testing.T) {
 	}
 	eventually(t, r, "a screen", func() bool { m := view().Model; return m != nil && len(m.Screens) == 1 })
 	v := view()
-	if v.Model.Presentation != gplus.Immersive || v.Model.Textport.Supplied || !slices.Equal(v.Packages, []string{"game/hud"}) {
+	if v.Model.Presentation != gplus.Immersive || v.Model.Textport.Supplied || !slices.Equal(v.Packages, []string{"mu/game/hud"}) {
 		t.Fatalf("%+v %v", v.Model, v.Packages)
 	}
 	art := v.Model.Screens[0].Art

@@ -885,7 +885,7 @@ const (
 // Qt modifier flags (mudlet.keymodifier). It reports whether a binding took the key. Call it on
 // the loop.
 func (m *Layer) Key(code, mods int) bool {
-	if !m.ok() {
+	if !m.ok() || typingKey(code, mods) {
 		return false
 	}
 	mods &= keyMods
@@ -910,12 +910,18 @@ func (m *Layer) Key(code, mods int) bool {
 	return took
 }
 
+// typingKey reports a key that types a character by itself (Shift or not). No binding takes one: it would hear the
+// player type, passwords too. Keypad keys and keys with Ctrl, Alt or Meta are bindings like any other.
+func typingKey(code, mods int) bool {
+	return code >= 0x20 && code < 0x01000000 && mods&keyMods&^ModShift == 0
+}
+
 // KeyBound reports whether an enabled key binding (a permanent key item or a tempKey) would take
 // the key, without running it: a front end asks before its own handling of a key, so every key
 // can reach Mudlet's bindings and the ones no binding takes stay the front end's. Key's arguments;
 // call it on the loop.
 func (m *Layer) KeyBound(code, mods int) bool {
-	if !m.ok() {
+	if !m.ok() || typingKey(code, mods) {
 		return false
 	}
 	mods &= keyMods
@@ -951,6 +957,9 @@ func (m *Layer) KeyBindings() [][2]int {
 	}
 	out := make([][2]int, 0, len(set))
 	for k := range set {
+		if typingKey(k[0], k[1]) {
+			continue
+		}
 		out = append(out, k)
 	}
 	sort.Slice(out, func(i, j int) bool {

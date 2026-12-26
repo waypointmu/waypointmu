@@ -33,12 +33,12 @@ func registryEngine(t *testing.T, data string) *Engine {
 func fakeRegistry(t *testing.T) *stdtest.Repo {
 	t.Helper()
 	r := stdtest.New(t)
-	r.Add(`{"format":1,"id":"waypointmu/chatty","kind":"world","version":"1.0.0","title":"Chatty","description":"All the channels","scope":"world",`+regTargets+`,
+	r.Add(`{"format":1,"id":"c/waypointmu/chatty","kind":"world","version":"1.0.0","title":"Chatty","description":"All the channels","scope":"world",`+regTargets+`,
 		"attributes":{"waypointmu-client":{"widget":{"id":"chatty","name":"Chatty","region":"bottom"}}},
 		"entries":[{"lang":"lua","file":"main.lua","priority":1}]}`, map[string]string{"main.lua": "-- x"})
-	r.Add(`{"format":1,"id":"waypointmu/ext-one","kind":"extension","version":"2.0.0","title":"Ext One","scope":"global",`+regTargets+`,
+	r.Add(`{"format":1,"id":"c/waypointmu/ext-one","kind":"extension","version":"2.0.0","title":"Ext One","scope":"global",`+regTargets+`,
 		"entries":[{"lang":"js","file":"main.js","priority":1}]}`, map[string]string{"main.js": "export function start() {}"})
-	r.Add(`{"format":1,"id":"waypointmu/some-lib","kind":"library","version":"0.3.0","title":"Some library",`+regTargets+`,
+	r.Add(`{"format":1,"id":"c/waypointmu/some-lib","kind":"library","version":"0.3.0","title":"Some library",`+regTargets+`,
 		"provides":[{"id":"some","lang":"js","module":"some.js","version":"0.3.0"}]}`, map[string]string{"some.js": "export {}"})
 	return r
 }
@@ -62,9 +62,9 @@ func TestRegistryPackagesListsTheSignedIndex(t *testing.T) {
 	if len(l.Items) != 3 {
 		t.Fatalf("items: %+v", l.Items)
 	}
-	chat, ok := byID(l, "waypointmu/chatty")
+	chat, ok := byID(l, "c/waypointmu/chatty")
 	if !ok || chat.Kind != "package" || chat.PackageKind != "world" || chat.Scope != "world" || !chat.Widget ||
-		chat.Version != "1.0.0" || chat.Title != "Chatty" || chat.Description != "All the channels" || chat.Name != "chatty" || chat.Namespace != "waypointmu" {
+		chat.Version != "1.0.0" || chat.Title != "Chatty" || chat.Description != "All the channels" || chat.Name != "chatty" || chat.Namespace != "c/waypointmu" {
 		t.Fatalf("chatty: %+v", chat)
 	}
 	if chat.Installed || chat.Update || chat.Shipped {
@@ -73,16 +73,16 @@ func TestRegistryPackagesListsTheSignedIndex(t *testing.T) {
 	if len(chat.Platforms) != 1 || chat.Platforms[0] != "waypointmu-engine" {
 		t.Fatalf("platforms: %v", chat.Platforms)
 	}
-	ext, _ := byID(l, "waypointmu/ext-one")
+	ext, _ := byID(l, "c/waypointmu/ext-one")
 	if ext.Kind != "package" || ext.Scope != "global" || ext.Widget {
 		t.Fatalf("extension: %+v", ext)
 	}
-	lib, _ := byID(l, "waypointmu/some-lib")
+	lib, _ := byID(l, "c/waypointmu/some-lib")
 	if lib.Kind != "library" || lib.PackageKind != "library" {
 		t.Fatalf("library: %+v", lib)
 	}
 	// packages come before libraries
-	if l.Items[len(l.Items)-1].ID != "waypointmu/some-lib" {
+	if l.Items[len(l.Items)-1].ID != "c/waypointmu/some-lib" {
 		t.Fatalf("order: %+v", l.Items)
 	}
 }
@@ -94,7 +94,7 @@ func TestRegistryPackagesMarksWhatIsInstalledAndWhatHasAnUpdate(t *testing.T) {
 	// install the old chatty from the registry (the question is answered yes), then publish a newer one
 	done := make(chan error, 1)
 	go func() {
-		_, err := e.PackageInstall(world, "waypointmu/chatty", "")
+		_, err := e.PackageInstall(world, "c/waypointmu/chatty", "")
 		done <- err
 	}()
 	var q PkgConsent
@@ -114,17 +114,17 @@ func TestRegistryPackagesMarksWhatIsInstalledAndWhatHasAnUpdate(t *testing.T) {
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
-	r.Add(`{"format":1,"id":"waypointmu/chatty","kind":"world","version":"1.1.0","title":"Chatty","scope":"world",`+regTargets+`,
+	r.Add(`{"format":1,"id":"c/waypointmu/chatty","kind":"world","version":"1.1.0","title":"Chatty","scope":"world",`+regTargets+`,
 		"entries":[{"lang":"lua","file":"main.lua","priority":1}]}`, map[string]string{"main.lua": "-- y"})
 	l, err := e.RegistryPackages()
 	if err != nil {
 		t.Fatal(err)
 	}
-	chat, _ := byID(l, "waypointmu/chatty")
+	chat, _ := byID(l, "c/waypointmu/chatty")
 	if !chat.Installed || chat.InstalledVersion != "1.0.0" || chat.Version != "1.1.0" || !chat.Update {
 		t.Fatalf("chatty: %+v", chat)
 	}
-	if ext, _ := byID(l, "waypointmu/ext-one"); ext.Installed {
+	if ext, _ := byID(l, "c/waypointmu/ext-one"); ext.Installed {
 		t.Fatalf("ext: %+v", ext)
 	}
 }
@@ -167,15 +167,15 @@ func TestRegistryPackagesRefusesAnIndexThatDoesNotVerify(t *testing.T) {
 func detailRegistry(t *testing.T) *stdtest.Repo {
 	t.Helper()
 	r := stdtest.New(t)
-	r.Add(`{"format":1,"id":"waypointmu/base-lib","kind":"library","version":"1.2.0","title":"Base",`+regTargets+`,
+	r.Add(`{"format":1,"id":"c/waypointmu/base-lib","kind":"library","version":"1.2.0","title":"Base",`+regTargets+`,
 		"provides":[{"id":"base","lang":"js","module":"b.js","version":"1.2.0"}]}`, map[string]string{"b.js": "export {}"})
-	r.Add(`{"format":1,"id":"waypointmu/chatty","kind":"world","version":"1.0.0","title":"Chatty","scope":"world",`+regTargets+`,
-		"requires":[{"id":"waypointmu/base-lib","version":"^1.0"}],
+	r.Add(`{"format":1,"id":"c/waypointmu/chatty","kind":"world","version":"1.0.0","title":"Chatty","scope":"world",`+regTargets+`,
+		"requires":[{"id":"c/waypointmu/base-lib","version":"^1.0"}],
 		"permissions":[{"name":"send","reason":"types the commands you click"},{"name":"lines","reason":"keeps its settings"}],
 		"entries":[{"lang":"lua","file":"main.lua","priority":1}]}`,
 		map[string]string{"main.lua": "-- x", "CHANGELOG.md": "## 1.0.0\n- first\n"})
-	r.Add(`{"format":1,"id":"waypointmu/other","kind":"world","version":"0.1.0","title":"Other","scope":"world",`+regTargets+`,
-		"requires":[{"id":"waypointmu/base-lib","version":"^1.0"},{"id":"waypointmu/chatty","version":"*"}],
+	r.Add(`{"format":1,"id":"c/waypointmu/other","kind":"world","version":"0.1.0","title":"Other","scope":"world",`+regTargets+`,
+		"requires":[{"id":"c/waypointmu/base-lib","version":"^1.0"},{"id":"c/waypointmu/chatty","version":"*"}],
 		"entries":[{"lang":"lua","file":"main.lua","priority":1}]}`, map[string]string{"main.lua": "-- o"})
 	return r
 }
@@ -187,8 +187,8 @@ func TestRegistryPackagesCarryRequiresSignerAndDependents(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	chat, _ := byID(l, "waypointmu/chatty")
-	if len(chat.Requires) != 1 || chat.Requires[0].ID != "waypointmu/base-lib" || chat.Requires[0].Range != "^1.0" || chat.Requires[0].Kind != "library" {
+	chat, _ := byID(l, "c/waypointmu/chatty")
+	if len(chat.Requires) != 1 || chat.Requires[0].ID != "c/waypointmu/base-lib" || chat.Requires[0].Range != "^1.0" || chat.Requires[0].Kind != "library" {
 		t.Fatalf("requires: %+v", chat.Requires)
 	}
 	if chat.Signer == nil || chat.Signer.KeyID == "" || !chat.Signer.Certified {
@@ -201,11 +201,11 @@ func TestRegistryPackagesCarryRequiresSignerAndDependents(t *testing.T) {
 	if len(chat.Permissions) != 0 || chat.Changelog != "" {
 		t.Fatalf("listing opened an archive: %+v", chat)
 	}
-	base, _ := byID(l, "waypointmu/base-lib")
-	if strings.Join(base.Dependents, ",") != "waypointmu/chatty,waypointmu/other" || len(base.Requires) != 0 {
+	base, _ := byID(l, "c/waypointmu/base-lib")
+	if strings.Join(base.Dependents, ",") != "c/waypointmu/chatty,c/waypointmu/other" || len(base.Requires) != 0 {
 		t.Fatalf("base: %+v", base)
 	}
-	if c, _ := byID(l, "waypointmu/chatty"); strings.Join(c.Dependents, ",") != "waypointmu/other" {
+	if c, _ := byID(l, "c/waypointmu/chatty"); strings.Join(c.Dependents, ",") != "c/waypointmu/other" {
 		t.Fatalf("chatty dependents: %v", c.Dependents)
 	}
 }
@@ -231,7 +231,7 @@ func installYes(t *testing.T, e *Engine, world, id string) {
 func TestRegistryDependentsIncludeInstalledPackagesAndTheReportRows(t *testing.T) {
 	r := detailRegistry(t)
 	e := registryEngine(t, r.DataDir())
-	installYes(t, e, "w1", "waypointmu/chatty")
+	installYes(t, e, "w1", "c/waypointmu/chatty")
 	// the registry now drops nothing; chatty (installed) needs base-lib (installed with it)
 	rep, err := e.RemotePackageReport("w1")
 	if err != nil {
@@ -261,8 +261,8 @@ func TestRegistryDependentsIncludeInstalledPackagesAndTheReportRows(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	base, _ := byID(l, "waypointmu/base-lib")
-	if !strings.Contains(strings.Join(base.Dependents, ","), "waypointmu/chatty") {
+	base, _ := byID(l, "c/waypointmu/base-lib")
+	if !strings.Contains(strings.Join(base.Dependents, ","), "c/waypointmu/chatty") {
 		t.Fatalf("dependents: %v", base.Dependents)
 	}
 }
@@ -270,14 +270,14 @@ func TestRegistryDependentsIncludeInstalledPackagesAndTheReportRows(t *testing.T
 func TestRegistryItemDetailReadsArchiveOnceAndCaches(t *testing.T) {
 	r := detailRegistry(t)
 	e := registryEngine(t, r.DataDir())
-	it, err := e.RegistryItemDetail("waypointmu/chatty")
+	it, err := e.RegistryItemDetail("c/waypointmu/chatty")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(it.Permissions) != 2 || it.Permissions[0].Name != "send" || it.Permissions[0].Reason == "" || it.Permissions[1].Name != "lines" {
 		t.Fatalf("permissions: %+v", it.Permissions)
 	}
-	if it.ID != "waypointmu/chatty" || it.Version != "1.0.0" || !strings.Contains(it.Changelog, "first") || it.Signer == nil || it.Signer.KeyID == "" || len(it.Requires) != 1 {
+	if it.ID != "c/waypointmu/chatty" || it.Version != "1.0.0" || !strings.Contains(it.Changelog, "first") || it.Signer == nil || it.Signer.KeyID == "" || len(it.Requires) != 1 {
 		t.Fatalf("detail: %+v", it)
 	}
 	// remove the archive from the registry: a second look is served from the cache
@@ -285,15 +285,15 @@ func TestRegistryItemDetailReadsArchiveOnceAndCaches(t *testing.T) {
 	for _, b := range blobs {
 		_ = os.Remove(b)
 	}
-	again, err := e.RegistryItemDetail("waypointmu/chatty")
+	again, err := e.RegistryItemDetail("c/waypointmu/chatty")
 	if err != nil || len(again.Permissions) != 2 || !strings.Contains(again.Changelog, "first") {
 		t.Fatalf("cached: %+v %v", again, err)
 	}
 	// a package that was never opened has no archive now: a plain error, not a panic
-	if _, err := e.RegistryItemDetail("waypointmu/other"); err == nil {
+	if _, err := e.RegistryItemDetail("c/waypointmu/other"); err == nil {
 		t.Fatal("a missing archive was read")
 	}
-	if _, err := e.RegistryItemDetail("waypointmu/nothing"); err == nil || !strings.Contains(err.Error(), "does not list") {
+	if _, err := e.RegistryItemDetail("c/waypointmu/nothing"); err == nil || !strings.Contains(err.Error(), "does not list") {
 		t.Fatalf("unknown id: %v", err)
 	}
 }
@@ -307,7 +307,7 @@ func TestRegistryItemDetailRefusesATamperedArchive(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := e.RegistryItemDetail("waypointmu/chatty"); err == nil {
+	if _, err := e.RegistryItemDetail("c/waypointmu/chatty"); err == nil {
 		t.Fatal("a tampered archive was read")
 	}
 }
@@ -320,7 +320,7 @@ func TestRegistryPackagesWithoutTheNewFieldsStillList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c, _ := byID(l, "waypointmu/chatty")
+	c, _ := byID(l, "c/waypointmu/chatty")
 	if len(c.Requires) != 0 || len(c.Dependents) != 0 || c.Changelog != "" || len(c.Permissions) != 0 {
 		t.Fatalf("chatty: %+v", c)
 	}
@@ -330,7 +330,7 @@ func TestRegistryPackagesWithoutTheNewFieldsStillList(t *testing.T) {
 			t.Fatalf("%s should be absent: %s", k, b)
 		}
 	}
-	d, err := e.RegistryItemDetail("waypointmu/chatty")
+	d, err := e.RegistryItemDetail("c/waypointmu/chatty")
 	if err != nil || len(d.Permissions) != 0 || d.Changelog != "" {
 		t.Fatalf("detail: %+v %v", d, err)
 	}
@@ -340,22 +340,22 @@ func TestRegistryPackagesWithoutTheNewFieldsStillList(t *testing.T) {
 func TestRegistryLibraryInstallsAndUpdatesWithNoWorld(t *testing.T) {
 	r := detailRegistry(t)
 	e := registryEngine(t, r.DataDir())
-	installYes(t, e, "", "waypointmu/base-lib")
+	installYes(t, e, "", "c/waypointmu/base-lib")
 	l, err := e.RegistryPackages()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if b, _ := byID(l, "waypointmu/base-lib"); !b.Installed || b.InstalledVersion != "1.2.0" {
+	if b, _ := byID(l, "c/waypointmu/base-lib"); !b.Installed || b.InstalledVersion != "1.2.0" {
 		t.Fatalf("base-lib: %+v", b)
 	}
-	r.Add(`{"format":1,"id":"waypointmu/base-lib","kind":"library","version":"1.3.0","title":"Base",`+regTargets+`,
+	r.Add(`{"format":1,"id":"c/waypointmu/base-lib","kind":"library","version":"1.3.0","title":"Base",`+regTargets+`,
 		"provides":[{"id":"base","lang":"js","module":"b.js","version":"1.3.0"}]}`, map[string]string{"b.js": "export {}"})
-	installYes(t, e, "", "waypointmu/base-lib") // the Updates tab's path: the same install, asked again
+	installYes(t, e, "", "c/waypointmu/base-lib") // the Updates tab's path: the same install, asked again
 	l, err = e.RegistryPackages()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if b, _ := byID(l, "waypointmu/base-lib"); b.InstalledVersion != "1.3.0" || b.Update {
+	if b, _ := byID(l, "c/waypointmu/base-lib"); b.InstalledVersion != "1.3.0" || b.Update {
 		t.Fatalf("base-lib after update: %+v", b)
 	}
 	// a package file still goes into a world

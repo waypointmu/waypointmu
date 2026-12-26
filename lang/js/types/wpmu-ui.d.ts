@@ -377,7 +377,7 @@ export namespace bar {
  *
  * address = [ "world:<w>/" | "client/" ] ( "shell:<slot>" | "window:<key>" [ "#<region>" ] )
  *   window:textport is the text area (aliases console, main); a key is <owner>/<id>
- *   (pkg:waypointmu/waypoint-room/room, user/side, game/frame.side); a bare id is your own window.
+ *   (pkg:c/waypointmu/waypoint-room/room, user/side, game/frame.side); a bare id is your own window.
  *   The bracket form world[<name|id>].window[<name>].region[<name>] is the same address.
  * Permissions follow the target: ui:slot:<slot>, ui:overlay (own and same-namespace windows),
  * ui:overlay.cover (mode "over" on the text area), ui:overlay.other:<key>[#region]. */

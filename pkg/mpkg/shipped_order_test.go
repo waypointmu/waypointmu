@@ -14,7 +14,7 @@ func needs(id, ver string) string {
 // dependency order.
 func TestInstallShippedSetOrder(t *testing.T) {
 	m, _, _, repo := stdSetup(t)
-	const lib, chat = "waypointmu/layout-core", "waypointmu/waypoint-chat"
+	const lib, chat = "c/waypointmu/layout-core", "c/waypointmu/waypoint-chat"
 	m.o.Std.Shipped = []string{lib, chat}
 	arc := func(id, v, extra string) []byte {
 		man, files := worldPkg(id, v, extra)
@@ -53,9 +53,9 @@ func TestOrderShippedCycleAndMissing(t *testing.T) {
 		man, files := worldPkg(id, v, extra)
 		return repo.Archive(man, files)
 	}
-	a := arc("waypointmu/a", "1.0.0", needs("waypointmu/b", "*"))
-	b := arc("waypointmu/b", "1.0.0", needs("waypointmu/a", "*"))
-	c := arc("waypointmu/c", "1.0.0", needs("waypointmu/nowhere", "*"))
+	a := arc("c/waypointmu/a", "1.0.0", needs("c/waypointmu/b", "*"))
+	b := arc("c/waypointmu/b", "1.0.0", needs("c/waypointmu/a", "*"))
+	c := arc("c/waypointmu/c", "1.0.0", needs("c/waypointmu/nowhere", "*"))
 	if got := OrderShipped([][]byte{a, b, c}); len(got) != 3 { // returns, does not hang
 		t.Fatalf("got %d", len(got))
 	}
@@ -64,23 +64,23 @@ func TestOrderShippedCycleAndMissing(t *testing.T) {
 // A requirement nothing meets is still reported, once, after the others went in.
 func TestInstallShippedSetMissingReported(t *testing.T) {
 	m, _, _, repo := stdSetup(t)
-	m.o.Std.Shipped = []string{"waypointmu/c", "waypointmu/d"}
+	m.o.Std.Shipped = []string{"c/waypointmu/c", "c/waypointmu/d"}
 	arc := func(id, v, extra string) []byte {
 		man, files := worldPkg(id, v, extra)
 		return repo.Archive(man, files)
 	}
 	var errs []string
 	var failed []string
-	m.InstallShippedSet([][]byte{arc("waypointmu/c", "1.0.0", needs("waypointmu/nowhere", "^1")), arc("waypointmu/d", "1.0.0", "")},
+	m.InstallShippedSet([][]byte{arc("c/waypointmu/c", "1.0.0", needs("c/waypointmu/nowhere", "^1")), arc("c/waypointmu/d", "1.0.0", "")},
 		func(id, msg string, err error) {
 			if err != nil {
 				errs = append(errs, id)
 			}
 		}, func(f []string) { failed = f })
-	if len(errs) != 1 || errs[0] != "waypointmu/c" || len(failed) != 1 {
+	if len(errs) != 1 || errs[0] != "c/waypointmu/c" || len(failed) != 1 {
 		t.Fatalf("errs %v failed %v", errs, failed)
 	}
-	if _, ok := m.stdGet("", "waypointmu/d"); !ok {
+	if _, ok := m.stdGet("", "c/waypointmu/d"); !ok {
 		t.Fatal("the independent package was not installed")
 	}
 }

@@ -59,11 +59,11 @@ func (r *Realm) loadLinked(name string) (string, error) {
 		return "", fmt.Errorf("js: %s: module %q not found in the package", r.id, name)
 	}
 	if rest, ok := strings.CutPrefix(name, linkedRoot); ok {
-		parts := strings.SplitN(rest, "/", 3)
-		if len(parts) < 3 {
+		parts := strings.SplitN(rest, "/", 4) // <kind>/<owner>/<package>/<path>
+		if len(parts) < 4 {
 			return "", fmt.Errorf("js: %s: module %q not found", r.id, name)
 		}
-		src, err := l.Module(parts[0]+"/"+parts[1], strings.TrimSuffix(parts[2], ".js"))
+		src, err := l.Module(strings.Join(parts[:3], "/"), strings.TrimSuffix(parts[3], ".js"))
 		return string(src), err
 	}
 	id := strings.TrimPrefix(name, linkRoot)

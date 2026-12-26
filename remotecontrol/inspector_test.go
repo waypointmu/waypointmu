@@ -46,12 +46,12 @@ func (h *richHost) ABITable() (string, []ABIEntry) {
 }
 
 func (h *richHost) Widgets(world string) (WidgetReport, error) {
-	return WidgetReport{World: world, Widgets: []WidgetState{{ID: "room-inventory", Package: "waypointmu/room-inventory", Enabled: true, Source: "rule",
+	return WidgetReport{World: world, Widgets: []WidgetState{{ID: "room-inventory", Package: "c/waypointmu/room-inventory", Enabled: true, Source: "rule",
 		Label: "On: matched rule oob Room (Room.Info)", Windows: []WidgetWindow{{ID: "ri", Visible: true, Region: "right"}}}}}, nil
 }
 
 func (h *richHost) PackageReport(world string) (PackageReport, error) {
-	return PackageReport{World: world, AttachedTo: "home", Packages: []PackageRow{{ID: "waypointmu/room-inventory", Kind: "world", Shipped: true,
+	return PackageReport{World: world, AttachedTo: "home", Packages: []PackageRow{{ID: "c/waypointmu/room-inventory", Kind: "world", Shipped: true,
 		StateText: "Installed not active", Realms: []PackageRealm{{Realm: "client"}, {Realm: "relay", Note: "not inspectable"}}}}}, nil
 }
 
@@ -219,13 +219,13 @@ func TestWidgetPackageAndControlTools(t *testing.T) {
 	if got, _ = call(t, cs, "control_release", map[string]any{"world": "@relay/s1"}); strings.Contains(got, `"controlledByThisClient": true`) {
 		t.Fatal(got)
 	}
-	call(t, cs, "package_enable", map[string]any{"world": "w", "id": "waypointmu/room-inventory"})
-	call(t, cs, "package_disable", map[string]any{"world": "w", "id": "waypointmu/room-inventory"})
-	if got, isErr := call(t, cs, "package_enable", map[string]any{"id": "waypointmu/room-inventory", "everywhere": true}); !isErr || !strings.Contains(got, "did not approve") {
+	call(t, cs, "package_enable", map[string]any{"world": "w", "id": "c/waypointmu/room-inventory"})
+	call(t, cs, "package_disable", map[string]any{"world": "w", "id": "c/waypointmu/room-inventory"})
+	if got, isErr := call(t, cs, "package_enable", map[string]any{"id": "c/waypointmu/room-inventory", "everywhere": true}); !isErr || !strings.Contains(got, "did not approve") {
 		t.Fatal("client-wide without a way to ask the person:", got)
 	}
-	call(t, cs, "package_restore", map[string]any{"id": "waypointmu/room-inventory"})
-	want := []string{"activate waypointmu/room-inventory w", "deactivate waypointmu/room-inventory w", "restore waypointmu/room-inventory "}
+	call(t, cs, "package_restore", map[string]any{"id": "c/waypointmu/room-inventory"})
+	want := []string{"activate c/waypointmu/room-inventory w", "deactivate c/waypointmu/room-inventory w", "restore c/waypointmu/room-inventory "}
 	if strings.Join(h.ops, "|") != strings.Join(want, "|") {
 		t.Fatal(h.ops)
 	}
@@ -277,9 +277,9 @@ func (h *richHost) ScreenshotRegion(_ context.Context, selector string, _ func(s
 func TestLogsFilterByPackageSinceAndSource(t *testing.T) {
 	h, s, _ := richServer(t, false)
 	now := time.Now()
-	h.hub.Log(devtools.LogEntry{T: now.Add(-2 * time.Hour).UnixMilli(), Level: "error", Source: "lua", Owner: "waypointmu/chat", Text: "old chat failure"})
-	h.hub.Log(devtools.LogEntry{T: now.UnixMilli(), Level: "error", Source: "js", Owner: "waypointmu/room-inventory", Text: "ri failed hunter22"})
-	h.hub.Log(devtools.LogEntry{T: now.UnixMilli(), Level: "warn", Source: "lua", Owner: "waypointmu/chat", Text: "chat warns"})
+	h.hub.Log(devtools.LogEntry{T: now.Add(-2 * time.Hour).UnixMilli(), Level: "error", Source: "lua", Owner: "c/waypointmu/chat", Text: "old chat failure"})
+	h.hub.Log(devtools.LogEntry{T: now.UnixMilli(), Level: "error", Source: "js", Owner: "c/waypointmu/room-inventory", Text: "ri failed hunter22"})
+	h.hub.Log(devtools.LogEntry{T: now.UnixMilli(), Level: "warn", Source: "lua", Owner: "c/waypointmu/chat", Text: "chat warns"})
 	cs := connect(t, s)
 	all, _ := call(t, cs, "logs", map[string]any{})
 	if !strings.Contains(all, "old chat failure") || !strings.Contains(all, "TypeError: x is undefined") || !strings.Contains(all, "shell console.error") {
@@ -341,7 +341,7 @@ func (h *stateHost) SetVar(scope, world, name, value string) error {
 func TestStateSurfacesAndVarsTools(t *testing.T) {
 	h := &stateHost{richHost: richHost{fakeHost: fakeHost{hub: devtools.NewHub(devtools.Options{})}}, reg: statetree.New(), vars: map[string]string{}}
 	h.reg.Register("worlds/*/windows", "w", func(c *statetree.Call) (any, error) {
-		return []any{map[string]any{"id": "chat", "owner": "pkg:waypointmu/chat", "dock": "right", "visible": false, "token": "t"}}, nil
+		return []any{map[string]any{"id": "chat", "owner": "pkg:c/waypointmu/chat", "dock": "right", "visible": false, "token": "t"}}, nil
 	})
 	h.reg.Register("worlds/*/slots", "s", func(*statetree.Call) (any, error) { return []any{map[string]any{"slot": "input.above", "id": "bar"}}, nil })
 	h.reg.Register("vars/tf", "tf", func(*statetree.Call) (any, error) { return map[string]string{"wrap": "on", "password": "pw"}, nil })
@@ -369,7 +369,7 @@ func TestStateSurfacesAndVarsTools(t *testing.T) {
 		t.Fatal(got)
 	}
 	got, _ = call(t, cs, "surfaces", map[string]any{"world": "w"})
-	if !strings.Contains(got, `"visible": false`) || !strings.Contains(got, "input.above") || !strings.Contains(got, "pkg:waypointmu/chat") {
+	if !strings.Contains(got, `"visible": false`) || !strings.Contains(got, "input.above") || !strings.Contains(got, "pkg:c/waypointmu/chat") {
 		t.Fatal(got)
 	}
 	if got, _ = call(t, cs, "vars", map[string]any{"scope": "tf"}); !strings.Contains(got, `"wrap": "on"`) || strings.Contains(got, `"pw"`) {
@@ -425,20 +425,20 @@ func TestClientWideEnableAsksThePersonAndEvalCanResetTheRealm(t *testing.T) {
 	s := Start(config(t, h, Options{Inspect: true, Act: true}))
 	t.Cleanup(s.Close)
 	cs := connect(t, s)
-	if got, isErr := call(t, cs, "package_enable", map[string]any{"id": "waypointmu/x", "everywhere": true}); !isErr || !strings.Contains(got, "did not approve") || len(h.ops) != 0 {
+	if got, isErr := call(t, cs, "package_enable", map[string]any{"id": "c/waypointmu/x", "everywhere": true}); !isErr || !strings.Contains(got, "did not approve") || len(h.ops) != 0 {
 		t.Fatalf("refused without the answer: %v %s %v", isErr, got, h.ops)
 	}
 	h.answer = true
-	if _, isErr := call(t, cs, "package_enable", map[string]any{"id": "waypointmu/x", "everywhere": true}); isErr || len(h.ops) != 1 || h.ops[0] != "scope-global waypointmu/x " {
+	if _, isErr := call(t, cs, "package_enable", map[string]any{"id": "c/waypointmu/x", "everywhere": true}); isErr || len(h.ops) != 1 || h.ops[0] != "scope-global c/waypointmu/x " {
 		t.Fatalf("%v %v", isErr, h.ops)
 	}
 	if len(h.asked) != 2 || !strings.Contains(h.asked[0], "client-wide") {
 		t.Fatal(h.asked)
 	}
 	// switching off client-wide needs no approval; one world's switch neither
-	call(t, cs, "package_disable", map[string]any{"id": "waypointmu/x", "everywhere": true})
-	call(t, cs, "package_enable", map[string]any{"id": "waypointmu/x", "world": "w"})
-	if len(h.asked) != 2 || h.ops[1] != "global-off waypointmu/x " || h.ops[2] != "activate waypointmu/x w" {
+	call(t, cs, "package_disable", map[string]any{"id": "c/waypointmu/x", "everywhere": true})
+	call(t, cs, "package_enable", map[string]any{"id": "c/waypointmu/x", "world": "w"})
+	if len(h.asked) != 2 || h.ops[1] != "global-off c/waypointmu/x " || h.ops[2] != "activate c/waypointmu/x w" {
 		t.Fatal(h.asked, h.ops)
 	}
 	h.ops = nil

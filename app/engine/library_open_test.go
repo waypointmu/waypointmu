@@ -12,7 +12,7 @@ import (
 // A package's state is judged from the open sessions: a saved world with no session is listed with open false
 // and its waiting ("not loaded yet", no runtime) never reaches the state text; the open world's running state does.
 func TestLibraryJudgesOpenWorldsOnly(t *testing.T) {
-	const id = "me/chat"
+	const id = "dev/me/chat"
 	e, r := newEngine(t)
 	attachWorld(t, e, "cobramush")
 	installAttached(t, e, r, "GMCPTest", id) // a saved world that is not open

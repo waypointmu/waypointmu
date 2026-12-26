@@ -12,16 +12,16 @@ const allWorldsAttrs = `,"attributes":{"waypointmu-client":{"defaults":{"activeB
 
 func TestRegistryDefaultsOf(t *testing.T) {
 	attrs := map[string]any{"waypointmu-client": map[string]any{"defaults": map[string]any{"activeByDefault": true, "scope": "all", "reason": "why"}}}
-	d := RegistryDefaultsOf("waypointmu/x", attrs, true)
+	d := RegistryDefaultsOf("c/waypointmu/x", attrs, true)
 	if d == nil || d.Scope != "all" || d.Reason != "why" || !d.Heard {
 		t.Fatalf("all: %+v", d)
 	}
 	attrs = map[string]any{"waypointmu-client": map[string]any{"defaults": map[string]any{"activeByDefault": true, "scope": map[string]any{"gameTypes": []any{"CobraMUSH"}}}}}
-	d = RegistryDefaultsOf("waypointmu/x", attrs, false)
+	d = RegistryDefaultsOf("c/waypointmu/x", attrs, false)
 	if d == nil || d.Scope != "gameTypes" || !slices.Equal(d.GameTypes, []string{"cobramush"}) || d.Heard {
 		t.Fatalf("types: %+v", d)
 	}
-	if RegistryDefaultsOf("a/b", map[string]any{"waypointmu-client": map[string]any{"categories": 1}}, true) != nil || RegistryDefaultsOf("a/b", nil, true) != nil {
+	if RegistryDefaultsOf("dev/a/b", map[string]any{"waypointmu-client": map[string]any{"categories": 1}}, true) != nil || RegistryDefaultsOf("dev/a/b", nil, true) != nil {
 		t.Fatal("no defaults declared: nil")
 	}
 }
@@ -30,7 +30,7 @@ func TestRegistryDefaultsOf(t *testing.T) {
 // made no choice, and "only certain worlds" is a switch-off in the others. The steps come in order.
 func TestInstallAllWorldsDefaultNeedsNoWorld(t *testing.T) {
 	m, _, _, repo := stdSetup(t)
-	const id = "waypointmu/quickbar"
+	const id = "c/waypointmu/quickbar"
 	m.o.Std.Shipped = []string{id}
 	repo.Add(worldPkg(id, "1.0.0", allWorldsAttrs))
 	var steps []StepEvent
@@ -66,7 +66,7 @@ func TestInstallAllWorldsDefaultNeedsNoWorld(t *testing.T) {
 // A declined install, and an unknown package, each end in a failed step that carries the error text.
 func TestInstallStepsFailedCarriesError(t *testing.T) {
 	m, _, a, repo := stdSetup(t)
-	const id = "waypointmu/vitals"
+	const id = "c/waypointmu/vitals"
 	repo.Add(worldPkg(id, "1.0.0", ""))
 	a.yes = false
 	var steps []StepEvent
@@ -80,7 +80,7 @@ func TestInstallStepsFailedCarriesError(t *testing.T) {
 		t.Fatalf("last %+v", last)
 	}
 	steps = nil
-	m.Install(Request{World: "", Arg: "waypointmu/nope", LibraryOnly: true}, func(_ string, e error) { err = e })
+	m.Install(Request{World: "", Arg: "c/waypointmu/nope", LibraryOnly: true}, func(_ string, e error) { err = e })
 	if err == nil || len(steps) == 0 || steps[len(steps)-1].Step != StepFailed || steps[len(steps)-1].Error == "" {
 		t.Fatalf("unknown: %v %+v", err, steps)
 	}
@@ -90,7 +90,7 @@ func TestInstallStepsFailedCarriesError(t *testing.T) {
 // not in a world that chose off); a world opened later gets it from its own connect.
 func TestInstallDefaultOnStartsInOpenWorlds(t *testing.T) {
 	m, _, _, repo := stdSetup(t)
-	const id = "waypointmu/quickbar"
+	const id = "c/waypointmu/quickbar"
 	m.o.Std.Shipped = []string{id}
 	m.o.Worlds = func() []string { return []string{"W1", "W2"} }
 	repo.Add(worldPkg(id, "1.0.0", allWorldsAttrs))
@@ -114,7 +114,7 @@ func TestInstallDefaultOnStartsInOpenWorlds(t *testing.T) {
 // With no world open, the install says it is in the library and starts nothing.
 func TestInstallDefaultOnNoOpenWorld(t *testing.T) {
 	m, _, _, repo := stdSetup(t)
-	const id = "waypointmu/quickbar"
+	const id = "c/waypointmu/quickbar"
 	m.o.Std.Shipped = []string{id}
 	m.o.Worlds = func() []string { return nil }
 	repo.Add(worldPkg(id, "1.0.0", allWorldsAttrs))
@@ -137,7 +137,7 @@ func TestInstallDefaultOnNoOpenWorld(t *testing.T) {
 // there and the manager reports it off.
 func TestInstallDefaultOnThenSwitchedOffStops(t *testing.T) {
 	m, _, _, repo := stdSetup(t)
-	const id = "waypointmu/quickbar"
+	const id = "c/waypointmu/quickbar"
 	m.o.Std.Shipped = []string{id}
 	m.o.Worlds = func() []string { return []string{"W1", "W2"} }
 	repo.Add(worldPkg(id, "1.0.0", allWorldsAttrs))
@@ -156,7 +156,7 @@ func TestInstallDefaultOnThenSwitchedOffStops(t *testing.T) {
 // A package on by default, installed while no world was open, starts in a world opened later (its attach).
 func TestInstallDefaultOnStartsInWorldOpenedLater(t *testing.T) {
 	m, ft, _, repo := stdSetup(t)
-	const id = "waypointmu/quickbar"
+	const id = "c/waypointmu/quickbar"
 	m.o.Std.Shipped = []string{id}
 	m.o.Worlds = func() []string { return nil }
 	repo.Add(worldPkg(id, "1.0.0", allWorldsAttrs))

@@ -1,7 +1,7 @@
 # 28 Client-level packages and the official trust tier
 
 Status: implemented on branch `clientlevel` (engine), 2026-12-09. Motivation: the object editor
-(`waypointmu/object-editor`) is a feature of the client, released by us, but ran as a jailed
+(`c/waypointmu/object-editor`) is a feature of the client, released by us, but ran as a jailed
 `kind: world` package.
 
 ## 1. What exists
@@ -11,9 +11,9 @@ game itself, gmcp only), `WorldPkg` (a package in one world, confined: never Cli
 never `process`; `perm.CheckManifest`, `Check`), `Extension` (a package that runs once for the
 client, world ""; its Client capabilities must be declared in the manifest, undeclared ones are
 denied, not asked). `Principal.Pushed` marks a game-delivered package. Trust of a package file
-(gmcpkg `Path`): `Sole` (signed under a namespace the built-in root certifies, e.g. `waypointmu/*`),
+(gmcpkg `Path`): `Sole` (signed under a namespace the built-in root certifies, e.g. `c/waypointmu/*`),
 `Developer` (a folder linked in developer mode), and the others (user-trusted repository,
-unsigned file). Screens (ADR 0006) need `Sole` + `waypointmu/*` (or a developer folder).
+unsigned file). Screens (ADR 0006) need `Sole` + `c/waypointmu/*` (or a developer folder).
 
 An extension may declare anything (`CheckManifest` returns nil for it). Shipped packages
 (`InstallShipped`) get every declared permission granted, once per shipped version.
@@ -30,9 +30,9 @@ An extension may declare anything (`CheckManifest` returns nil for it). Shipped 
 
 ## 3. Design
 
-**Official** (`perm.Principal.Official`, `mpkg.Manager.Official`): signed for `waypointmu/*` by
+**Official** (`perm.Principal.Official`, `mpkg.Manager.Official`): signed for `c/waypointmu/*` by
 the built-in root (`Path == Sole`), AND the id is in the client's shipped list
-(`StdOptions.Shipped` / `pkg.ShippedIDs()`), AND every library it runs is `waypointmu/*`; or a
+(`StdOptions.Shipped` / `pkg.ShippedIDs()`), AND every library it runs is `c/waypointmu/*`; or a
 folder linked in developer mode. A package merely from the registry is not official even if our
 root signed it. Official is trust, not permission: nothing is held beyond what the manifest
 declares. `InstallShipped` runs an official shipped client-level extension client-wide with no
@@ -107,7 +107,7 @@ terminal client has none: `wpmu.dialog.available()` is `false`).
 ## 4. Conservative choices and alternatives (owner's call)
 
 - Official requires the shipped list, not the registry. Alternative: official = any
-  `waypointmu/*` Sole signature (then a registry update of the editor stays official without being
+  `c/waypointmu/*` Sole signature (then a registry update of the editor stays official without being
   shipped; today it stays official too, because the id is in the list). Stricter: also require
   `Origin == "shipped"`, which would drop trust at the first registry update.
 - Reading an `#include`d file from any folder (`fs:read:<dir>`) is not built; only the shared

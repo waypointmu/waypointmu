@@ -22,9 +22,9 @@ func TestLibraryRecordsWhyAWidgetIsOn(t *testing.T) {
 	items := e.Library([]string{attTab})
 	for i := range items {
 		switch items[i].ID {
-		case "me/room":
+		case "dev/me/room":
 			room = &items[i]
-		case "me/vitals":
+		case "dev/me/vitals":
 			vitals = &items[i]
 		}
 	}

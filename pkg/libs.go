@@ -34,7 +34,7 @@ import (
 // namespace its libraries are in.
 const (
 	LibSource    = "waypointmu"
-	LibNamespace = "waypointmu/"
+	LibNamespace = "c/waypointmu/"
 	// LibOption marks a record of the standard that is one of these libraries, so that the
 	// package manager does not list or run it as a package.
 	LibOption = "lib"
@@ -521,7 +521,7 @@ func (l *Libs) open(ctx context.Context) (*gmcpkg.Manager, Repository, error) {
 		return nil, repo, ErrNoRepository
 	}
 	cfg := StdConfig(l.Home, repo.Roots)
-	cfg.HTTP = l.HTTP
+	cfg.HTTP, cfg.TrustLocation = l.HTTP, repo.Trust
 	g, err := gmcpkg.OpenManager(cfg)
 	if err != nil {
 		return nil, repo, err

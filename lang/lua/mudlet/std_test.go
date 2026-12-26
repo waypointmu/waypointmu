@@ -44,7 +44,7 @@ func TestStandardLuaPackagesRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	const targets = `"targets":[{"platform":"waypointmu-engine","versions":"*","sandbox":"enforced"}]`
-	file := stdtest.File(t, key, "a.mudcpk", `{"format":1,"id":"me/contacts","kind":"world","version":"1.0.0","title":"C","scope":"world",`+targets+`,
+	file := stdtest.File(t, key, "a.mudcpk", `{"format":1,"id":"dev/me/contacts","kind":"world","version":"1.0.0","title":"C","scope":"world",`+targets+`,
 		"profiles":{"gmcp-plus":{"file":"gmcp.xml"}},"entries":[{"lang":"lua","file":"main.lua","priority":1}]}`,
 		map[string]string{
 			"gmcp.xml": `<?xml version="1.0"?><gmcp xmlns="http://waypointmu.net/gmcp-plus/1" format="1"><subscribe pkg="Space.Contacts"/></gmcp>`,
@@ -63,11 +63,11 @@ end`})
 	if logs := strings.Join(world.logs, "\n"); !strings.Contains(logs, "contacts started true false") {
 		t.Fatalf("world package:\n%s", logs)
 	}
-	if st, why := m.ActivationState("w", "me/contacts"); st != mpkg.ActRunning {
+	if st, why := m.ActivationState("w", "dev/me/contacts"); st != mpkg.ActRunning {
 		t.Fatal(st, why)
 	}
 
-	file = stdtest.File(t, key, "g.mudcpk", `{"format":1,"id":"me/everywhere","kind":"extension","scope":"global","version":"1.0.0","title":"E",`+targets+`,
+	file = stdtest.File(t, key, "g.mudcpk", `{"format":1,"id":"dev/me/everywhere","kind":"extension","scope":"global","version":"1.0.0","title":"E",`+targets+`,
 		"entries":[{"lang":"lua","file":"main.lua","priority":1}]}`,
 		map[string]string{"main.lua": `function start(gnext) gnext:log("info", "client-wide started") end`})
 	m.Install(mpkg.Request{World: "w", Arg: file}, fail)
@@ -75,10 +75,10 @@ end`})
 		t.Fatal("it ran before it was switched on")
 	}
 	var out []string
-	m.Commands().Package("w", "-g -e me/everywhere")
+	m.Commands().Package("w", "-g -e dev/me/everywhere")
 	out = global.logs
 	if !strings.Contains(strings.Join(out, "\n"), "client-wide started") {
-		st, why := m.ActivationState("", "me/everywhere")
+		st, why := m.ActivationState("", "dev/me/everywhere")
 		t.Fatalf("client-wide package did not run (%s %s):\n%s", st, why, strings.Join(out, "\n"))
 	}
 	// a new run of the client starts it once
@@ -108,13 +108,13 @@ end`)
 	rt := lua.New(h, lua.Options{Clock: h.clock})
 	t.Cleanup(rt.Close)
 	m := mpkg.NewManager(mpkg.Options{DataDir: repo.DataDir(), Asker: yesAsker{}, Target: func(string) mpkg.Target { return TargetFor(rt) }})
-	m.Install(mpkg.Request{World: "w", Arg: "waypointmu/user-lua"}, func(msg string, err error) {
+	m.Install(mpkg.Request{World: "w", Arg: "c/waypointmu/user-lua"}, func(msg string, err error) {
 		if err != nil {
 			t.Fatal(msg, err)
 		}
 	})
 	if logs := strings.Join(h.logs, "\n"); !strings.Contains(logs, "greeting hello outside false") {
-		st, why := m.ActivationState("w", "waypointmu/user-lua")
+		st, why := m.ActivationState("w", "c/waypointmu/user-lua")
 		t.Fatalf("%s %s:\n%s", st, why, logs)
 	}
 }

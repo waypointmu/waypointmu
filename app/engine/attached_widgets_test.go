@@ -207,8 +207,8 @@ func defaultOn(t *testing.T, e *Engine, id string) {
 func TestDefaultOnMapHeldInMush(t *testing.T) {
 	e, rec := newEngine(t)
 	stdWidgets(t, e, rec, "map", "room")
-	defaultOn(t, e, "me/map")
-	defaultOn(t, e, "me/room")
+	defaultOn(t, e, "dev/me/map")
+	defaultOn(t, e, "dev/me/room")
 	r := attachWorld(t, e, "cobramush")
 	e.userWidgetsReconcile(attKeyT)
 	for _, w := range []string{attTab, attKeyT} {
@@ -222,7 +222,7 @@ func TestDefaultOnMapHeldInMush(t *testing.T) {
 			t.Fatalf("%s room: %+v", w, room.Status)
 		}
 	}
-	if pkgRunning(e, attKeyT, "me/map") {
+	if pkgRunning(e, attKeyT, "dev/me/map") {
 		t.Fatal("held map is running")
 	}
 	// the Package Manager row and the remote report say so too
@@ -231,7 +231,7 @@ func TestDefaultOnMapHeldInMush(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, p := range rep.Packages {
-		if p.ID == "me/map" && (p.Enabled || !strings.HasPrefix(p.Disabled, "Off: held back")) {
+		if p.ID == "dev/me/map" && (p.Enabled || !strings.HasPrefix(p.Disabled, "Off: held back")) {
 			t.Fatalf("package row: %+v", p)
 		}
 	}
@@ -253,7 +253,7 @@ func TestDefaultOnMapHeldInMush(t *testing.T) {
 	// the game type is unknown: nothing held, the default stays on
 	e2, rec2 := newEngine(t)
 	stdWidgets(t, e2, rec2, "map")
-	defaultOn(t, e2, "me/map")
+	defaultOn(t, e2, "dev/me/map")
 	attachWorld(t, e2, "")
 	if m := attWidget(t, e2, attTab, "map"); !m.Enabled || m.Source != "default" || m.Held != "" {
 		t.Fatalf("unknown type: %+v", m.Status)
@@ -261,7 +261,7 @@ func TestDefaultOnMapHeldInMush(t *testing.T) {
 	// another family: on by default
 	e3, rec3 := newEngine(t)
 	stdWidgets(t, e3, rec3, "map")
-	defaultOn(t, e3, "me/map")
+	defaultOn(t, e3, "dev/me/map")
 	attachWorld(t, e3, "circlemud")
 	if m := attWidget(t, e3, attTab, "map"); !m.Enabled || m.Source != "default" {
 		t.Fatalf("circlemud: %+v", m.Status)

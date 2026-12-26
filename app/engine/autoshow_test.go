@@ -32,7 +32,7 @@ func jsonQuote(s string) string { b, _ := json.Marshal(s); return string(b) }
 func stdWidgets(t *testing.T, e *Engine, r *recorder, ids ...string) {
 	t.Helper()
 	for _, id := range ids {
-		installAttachedWidget(t, e, r, "elsewhere", "me/"+id, widgetDescriptors[id])
+		installAttachedWidget(t, e, r, "elsewhere", "dev/me/"+id, widgetDescriptors[id])
 	}
 }
 
@@ -74,7 +74,7 @@ func TestAttachedRuleMatchShowsWidgets(t *testing.T) {
 			}
 		}
 	}
-	if !pkgRunning(e, attKeyT, "me/room") {
+	if !pkgRunning(e, attKeyT, "dev/me/room") {
 		t.Fatal("the room package does not run")
 	}
 	if len(r.named("widgets-changed")) == 0 {
@@ -87,7 +87,7 @@ func TestAttachedRuleMatchShowsWidgets(t *testing.T) {
 	_ = e.Do(func() {
 		run.Line(attKeyT, line.Line{Session: "s1", Spans: []line.Span{{Text: "Bob pages: again"}}}, true)
 	})
-	if st := attWidget(t, e, attTab, "chat"); st.Enabled || st.Source != "off" || st.Label != "Off: you turned it off" || pkgRunning(e, attKeyT, "me/chat") {
+	if st := attWidget(t, e, attTab, "chat"); st.Enabled || st.Source != "off" || st.Label != "Off: you turned it off" || pkgRunning(e, attKeyT, "dev/me/chat") {
 		t.Fatalf("chat after off: %+v", st.Status)
 	}
 	// the relay session ends and a new one (a new tab) opens: Room & Inventory is still on, Chat still off

@@ -96,7 +96,7 @@ func TestConfigAndNames(t *testing.T) {
 	if SanitizeName("dir/x.zip.xml") != "x" || SanitizeName(`a\b.mpackage`) != "ab" || SanitizeName(".x.zipml") != "" {
 		t.Errorf("sanitize: %q %q %q", SanitizeName("dir/x.zip.xml"), SanitizeName(`a\b.mpackage`), SanitizeName(".x.zipml"))
 	}
-	for _, bad := range []string{"", "..", "packages", "a/b"} {
+	for _, bad := range []string{"", "..", "packages", "dev/a/b"} {
 		if CheckName(bad) == nil {
 			t.Errorf("CheckName(%q) should refuse", bad)
 		}

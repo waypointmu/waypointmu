@@ -16,7 +16,7 @@ func TestAnswerPermissionDoesNotNeedTheLoop(t *testing.T) {
 	e, _ := newEngine(t)
 	got := make(chan perm.Answer, 1)
 	_ = e.Do(func() {
-		e.askPerm(perm.Question{Principal: perm.Principal{Kind: perm.Extension, ID: "waypointmu/waypoint-favlayouts"}, Cap: perm.UIClient, Why: "menus"}, func(a perm.Answer) { got <- a })
+		e.askPerm(perm.Question{Principal: perm.Principal{Kind: perm.Extension, ID: "c/waypointmu/waypoint-favlayouts"}, Cap: perm.UIClient, Why: "menus"}, func(a perm.Answer) { got <- a })
 	})
 	qs := e.PendingPermissions()
 	if len(qs) != 1 {

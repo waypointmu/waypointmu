@@ -194,6 +194,10 @@ func (r *Registry) Bind(owner, chord string, action func()) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	// a key that types a character cannot be bound by itself: it would hear the player type
+	if k := strings.TrimPrefix(c, "Shift+"); k == "Space" || len([]rune(k)) == 1 {
+		return 0, fmt.Errorf("keys: %q is what the player types: bind it with Ctrl, Alt or Meta", chord)
+	}
 	defer r.changed() // runs after the unlock below
 	r.mu.Lock()
 	defer r.mu.Unlock()

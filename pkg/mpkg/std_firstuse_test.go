@@ -16,7 +16,7 @@ func TestStdScreenPermissionsAreAsked(t *testing.T) {
 		ask := &pendingAsk{}
 		pm := perm.NewManager(perm.Options{Records: m, Asker: ask})
 		m.o.Perms = func() *perm.Manager { return pm }
-		const id = "waypointmu/ear"
+		const id = "c/waypointmu/ear"
 		man, files := worldPkg(id, "1.0.0", "")
 		man = strings.Replace(man, `{"name":"notify","reason":"warn you"}`, `{"name":"`+name+`","reason":"looks"}`, 1)
 		repo.Add(man, files)
@@ -52,7 +52,7 @@ func TestStdScreenQuestionsRestartOnce(t *testing.T) {
 	ask := &pendingAsk{}
 	pm := perm.NewManager(perm.Options{Records: m, Asker: ask})
 	m.o.Perms = func() *perm.Manager { return pm }
-	const id = "waypointmu/ear"
+	const id = "c/waypointmu/ear"
 	man, files := worldPkg(id, "1.0.0", "")
 	man = strings.Replace(man, `{"name":"notify","reason":"warn you"}`,
 		`{"name":"`+theme+`","reason":"looks"},{"name":"`+places+`","reason":"places"}`, 1)

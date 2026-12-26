@@ -137,7 +137,7 @@ func TestHistoryAttachedWorld(t *testing.T) {
 	}
 	// the window's own record for a session another holder keeps
 	ref := HistoryRef{Name: "trek", Host: "StarTrekkin.net", Port: 1701}
-	if err := e.RecordHistoryRef("@x/y", ref, "report"); err != nil {
+	if err := e.RecordHistoryRef("@dev/x/y", ref, "report"); err != nil {
 		t.Fatal(err)
 	}
 	pg, err := e.HistoryOf(ref, "", HistoryOpts{})
@@ -146,7 +146,7 @@ func TestHistoryAttachedWorld(t *testing.T) {
 	}
 	// a password prompt (echo off) records nothing
 	ref.RemoteEcho = true
-	_ = e.RecordHistoryRef("@x/y", ref, "hunter2")
+	_ = e.RecordHistoryRef("@dev/x/y", ref, "hunter2")
 	ref.RemoteEcho = false
 	pg, err = e.HistoryOf(ref, "hunter2", HistoryOpts{})
 	if got := histTexts(t, pg, err); len(got) != 0 {

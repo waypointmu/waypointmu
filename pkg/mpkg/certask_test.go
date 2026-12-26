@@ -30,7 +30,7 @@ func TestOfferCertificateAsked(t *testing.T) {
 	host, port, _ := net.SplitHostPort(srv.Listener.Addr().String())
 	st, _ := certpin.Open(filepath.Join(t.TempDir(), certpin.FileName))
 	m := NewManager(Options{DataDir: t.TempDir(), Certificates: st})
-	offers := []gmcpkg.Offer{{ID: "a/one", Version: "1.0.0", URL: srv.URL + "/one"}}
+	offers := []gmcpkg.Offer{{ID: "dev/a/one", Version: "1.0.0", URL: srv.URL + "/one"}}
 	run := func(a *answers) (keep []gmcpkg.Offer, refused []OfferResult) {
 		m.askCertificates("w", net.JoinHostPort(host, "4201"), false, offers, a, func(k []gmcpkg.Offer, r []OfferResult) {
 			keep, refused = k, r

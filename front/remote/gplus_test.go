@@ -76,7 +76,7 @@ func TestGPlusPassThroughAndRelayFetch(t *testing.T) {
 	l.GPlusJoin("live", testCaps)
 	l.GPlusJoin("live", testCaps) // the same again restarts nothing
 	eventually(t, "open", func() bool { return len(gplusOf(rec)) > 0 })
-	offer := gmcpkg.Offer{ID: "g/p", Version: "1", Manifest: "m", SHA256: gmcpkg.Hash(body), Size: len(body), URL: files.URL + "/p"}
+	offer := gmcpkg.Offer{ID: "dev/g/p", Version: "1", Manifest: "m", SHA256: gmcpkg.Hash(body), Size: len(body), URL: files.URL + "/p"}
 	r.e.on(func() {
 		w, _ := json.Marshal(map[string]any{"edition": 1, "limits": map[string]any{}, "packages": []any{
 			map[string]any{"id": offer.ID, "version": "1", "manifest_sha256": "m", "sha256": offer.SHA256, "size": offer.Size, "url": offer.URL}}})
@@ -107,14 +107,14 @@ func TestGPlusPassThroughAndRelayFetch(t *testing.T) {
 		t.Fatal("fetched what was not offered")
 	}
 	r.e.on(func() {
-		m.FromGame("w", "GNext.Package.Offer", []byte(`{"id":"g/p","version":"1","manifest_sha256":"m","sha256":"`+
+		m.FromGame("w", "GNext.Package.Offer", []byte(`{"id":"dev/g/p","version":"1","manifest_sha256":"m","sha256":"`+
 			gmcpkg.Hash([]byte("x"))+`","url":"`+offer.URL+`"}`))
-		m.FromGame("w", "GNext.Package.Offer", []byte(`{"id":"g/far","version":"1","manifest_sha256":"m","url":"https://elsewhere.example/p"}`))
+		m.FromGame("w", "GNext.Package.Offer", []byte(`{"id":"dev/g/far","version":"1","manifest_sha256":"m","url":"https://elsewhere.example/p"}`))
 	})
 	if _, _, err := l.GPlusFetch(ctx5(t), "live", offer); err == nil {
 		t.Fatal("bytes that do not match the offer were passed on")
 	}
-	if _, _, err := l.GPlusFetch(ctx5(t), "live", gmcpkg.Offer{ID: "g/far", Version: "1", Manifest: "m"}); err == nil {
+	if _, _, err := l.GPlusFetch(ctx5(t), "live", gmcpkg.Offer{ID: "dev/g/far", Version: "1", Manifest: "m"}); err == nil {
 		t.Fatal("fetched from another host than the game's")
 	}
 	// suspended, the display holds nothing; resumed, it is opened again

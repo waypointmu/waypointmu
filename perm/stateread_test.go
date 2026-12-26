@@ -31,9 +31,9 @@ func TestStateReadIsClientLevelOfficialOnlyWithTargets(t *testing.T) {
 		}
 	}
 	m := NewManager(Options{Asker: askerFunc(func(Question, func(Answer)) { t.Fatal("asked") })})
-	ours := Principal{Kind: Extension, ID: "waypointmu/inspector", Hash: "ed25519:k", Official: true}
-	theirs := Principal{Kind: Extension, ID: "someone/ext", Hash: "ed25519:j"}
-	world := Principal{Kind: WorldPkg, ID: "someone/pkg", World: "w"}
+	ours := Principal{Kind: Extension, ID: "c/waypointmu/inspector", Hash: "ed25519:k", Official: true}
+	theirs := Principal{Kind: Extension, ID: "dev/someone/ext", Hash: "ed25519:j"}
+	world := Principal{Kind: WorldPkg, ID: "dev/someone/pkg", World: "w"}
 	m.SetManifest(ours, []Capability{StateReadCap("worlds")})
 	m.SetManifest(theirs, []Capability{StateRead})
 	if m.Check(ours, StateReadCap("worlds/trek")) != Allow || m.Check(ours, StateReadCap("permissions")) == Allow {

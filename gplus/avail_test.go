@@ -121,7 +121,7 @@ func TestUnavailableCommandDisablesItsControls(t *testing.T) {
 	if len(h.cmds) != 0 {
 		t.Fatalf("sent %v", h.cmds)
 	}
-	if ui, ok := w.Local("example/ship", UIPackage); !ok || ui.(map[string]any)["target"] != "1" {
+	if ui, ok := w.Local("dev/example/ship", UIPackage); !ok || ui.(map[string]any)["target"] != "1" {
 		t.Fatalf("the selection did not happen: %v", ui)
 	}
 	if w.Key("g") {
