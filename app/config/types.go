@@ -233,6 +233,11 @@ type Settings struct {
 	// 256 bytes or more travel DEFLATE-compressed when the relay agrees (swp/wire/zlink.go). Off by
 	// default; a relay that does not announce it is unaffected.
 	RelayCompression bool `json:"relayCompression"`
+	// ClientLabel is the name the player gives THIS device ("Home Mac"), shown to their other
+	// sessions when this one takes control from them ("WaypointMU Desktop (Home Mac) has taken
+	// control of this session"). Empty by default and only ever what the player typed: never a
+	// host name. Sent to relays as hello.label (and as &label= by the web client).
+	ClientLabel string `json:"clientLabel"`
 	// ShowGagged shows lines TinyFugue gagged (tf-squatterd sessions) instead of hiding them.
 	ShowGagged bool `json:"showGagged"`
 	// LocalEcho shows what you type in the output (off by default). A world can override it (World.LocalEcho); TinyFugue's %kecho (/kecho,
