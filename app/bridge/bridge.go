@@ -160,7 +160,16 @@ func (b *Bridge) table() map[string]func(json.RawMessage) (any, error) {
 		// text in and out
 		"input":      take(func(a text) (any, error) { s.Input(a.Session, a.Text, false); return nil, nil }),
 		"inputTyped": take(func(a text) (any, error) { s.Input(a.Session, a.Text, true); return nil, nil }),
-		"inputText":  take(func(a text) (any, error) { s.InputText(a.Session, a.Text); return nil, nil }),
+		"inputModes": take(func(a session) (any, error) { return s.InputModes(a.Session), nil }),
+		"inputMode": take(func(a struct {
+			Session  string `json:"session"`
+			Text     string `json:"text"`
+			ByPlayer bool   `json:"byPlayer"`
+			engine.ModeLine
+		}) (any, error) {
+			return nil, s.InputMode(a.Session, a.Text, a.ModeLine, a.ByPlayer)
+		}),
+		"inputText": take(func(a text) (any, error) { s.InputText(a.Session, a.Text); return nil, nil }),
 		"resize": take(func(a struct {
 			Session    string `json:"session"`
 			Cols, Rows int

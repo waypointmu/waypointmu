@@ -1,4 +1,4 @@
-api 61
+api 62
 sync base64.decode(text)
 sync base64.encode(text, options)
 sync clipboard.get()
@@ -69,8 +69,11 @@ sync input.clearBlocks()
 sync input.clearSuggestions()
 sync input.completions()
 sync input.get()
+sync input.modes(modes)
+sync input.placeholder(text)
 sync input.select()
 sync input.set(text)
+sync input.setMode(id)
 sync input.suggest(word)
 sync input.unblock(word)
 sync input.unsuggest(word)

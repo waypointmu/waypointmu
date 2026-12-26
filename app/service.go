@@ -13,6 +13,7 @@ import (
 	"github.com/waypointmu/waypointmu/app/engine"
 	"github.com/waypointmu/waypointmu/core"
 	"github.com/waypointmu/waypointmu/front/gui"
+	"github.com/waypointmu/waypointmu/head"
 	"github.com/waypointmu/waypointmu/media/picture"
 )
 
@@ -124,6 +125,14 @@ func (s *Service) Foreground(id string) { s.eng.Foreground(id) }
 
 // InputText reports what a session's input box holds now, so scripts read it.
 func (s *Service) InputText(id, text string) { s.eng.InputText(id, text) }
+
+// InputModes are the input line modes packages offer in a session's world.
+func (s *Service) InputModes(id string) []head.InputModeSet { return s.eng.InputModes(id) }
+
+// InputMode sends the input box with one of those modes chosen.
+func (s *Service) InputMode(id, text string, m engine.ModeLine, byPlayer bool) error {
+	return s.eng.SendInMode(id, text, m, byPlayer)
+}
 
 // Input runs text in a session ("" = the console), a line at a time. byPlayer is for a line the
 // player entered in the input box, every character their own; anything else (a button, a link, a

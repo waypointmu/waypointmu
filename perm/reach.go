@@ -142,7 +142,7 @@ func ReachOf(c Capability) Reach { return c.Reach() }
 // ones (fs:, net:, gmcp:, call:, session:connect:) are covered by Wording's prefixes.
 var Known = []Capability{
 	UIWorld, SessionSend, SessionCapture, SessionLines, PlayerInput, GMCPSupports, Store, Media, FetchGamePacks, UICommands, UIMenu,
-	UIFocus, UIWorkspace, UIScreen, PackagesInstall, UIArrangement, UITheme, UIBar, UISlot, UIOverlay, UIOverlayCover, UIOverlayOther,
+	UIFocus, UIWorkspace, UIScreen, PackagesInstall, UIArrangement, UITheme, InputModes, UIBar, UISlot, UIOverlay, UIOverlayCover, UIOverlayOther,
 	WorldsRead, WorldsAll, WorldsSession, UIWorlds, SessionReconnect, DialogFiles, WorldsConnect, UIClient, UIChromeArrange, UIWindow, KeysGlobal, SettingsClient, PackagesManage, UIAll, TFEval, StateRead,
 	ClipboardWrite, ClipboardRead, Notify, SpeechListen, SpeechSpeak, EventsGlobal, LuaReflect, Process,
 }
@@ -164,6 +164,7 @@ var wording = map[Capability]string{
 	UIFocus:          "take the keyboard focus for its panels",
 	UIArrangement:    "read and change how this world's windows and widgets are arranged",
 	UITheme:          "add colour themes and ask you to use them",
+	InputModes:       "add modes (like SAY) to your input line, which put words in front of what you send",
 	UIBar:            "show a row of buttons above the input line",
 	UISlot:           "show buttons in the input area, the status bar or a corner of the game",
 	UIOverlay:        "put items on its own windows (and those of packages from the same author)",

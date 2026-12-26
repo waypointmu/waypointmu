@@ -194,11 +194,12 @@ type Engine struct {
 	scrItems     *screenItems                       // the on-screen items switches (screenitems.go)
 	surfSent     map[string][32]byte                // the last canvas frame sent per window, package and surface (surfaces.go)
 	sc           *scripts                           // Lua, JS, the trigger registry, trees and window managers (scripts.go)
-	inputs       map[string]*guiInput               // each world's input box as the window reported it (scriptinput.go)
-	worldRecs    WorldRecords                       // the saved worlds (worlds.go)
-	wsets        *world.Book                        // the worlds' script settings (scriptinput.go), loaded on first use
-	http         *httpState                         // scripts' web requests (http.go)
-	items        map[string]*itemtree.Tree          // each world's item tree, shared by Lua, Mudlet and JS (scriptdata.go)
+	inputs       map[string]*guiInput
+	inputModes   map[string]map[string]*head.InputModeSet // wpmu.input.modes (inputmodes.go)               // each world's input box as the window reported it (scriptinput.go)
+	worldRecs    WorldRecords                             // the saved worlds (worlds.go)
+	wsets        *world.Book                              // the worlds' script settings (scriptinput.go), loaded on first use
+	http         *httpState                               // scripts' web requests (http.go)
+	items        map[string]*itemtree.Tree                // each world's item tree, shared by Lua, Mudlet and JS (scriptdata.go)
 	quitting     bool
 	help         helpData
 	timer        timerState  // the interpreter's next /repeat or /quote

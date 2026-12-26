@@ -436,6 +436,20 @@ function wpmu.input.completions() end
 ---@return string|nil error
 function wpmu.input.get() end
 
+--- Offers modes on the input line: [{id, label, prefix}]. The player picks one and the client puts its prefix in front of what they send; the package never sees the line. CMD is the client's own and always first. A prefix is literal text of at most 32 characters; {name} in it is one word the player gives. An empty list removes them.
+--- Permission: input:modes.
+---@param modes table The modes, [{id, label, prefix}]; an empty list removes them.
+---@return boolean|nil
+---@return string|nil error
+function wpmu.input.modes(modes) end
+
+--- Sets the hint the empty input line shows with this package's modes (at most 60 characters).
+--- Permission: input:modes.
+---@param text string The text.
+---@return boolean|nil
+---@return string|nil error
+function wpmu.input.placeholder(text) end
+
 --- Selects the input line's text.
 --- Selects all of the text.
 --- Permission: input (standard packages).
@@ -450,6 +464,13 @@ function wpmu.input.select() end
 ---@return boolean|nil
 ---@return string|nil error
 function wpmu.input.set(text) end
+
+--- Puts the input line back to plain commands: the only id accepted is "cmd". Only the player enters any other mode.
+--- Permission: input:modes.
+---@param id string The id of the thing the call is about (an item, a binding, a hint, a window).
+---@return boolean|nil
+---@return string|nil error
+function wpmu.input.setMode(id) end
 
 --- Suggests a word for input completion.
 --- Adds a word Tab completion offers besides the front end's own.

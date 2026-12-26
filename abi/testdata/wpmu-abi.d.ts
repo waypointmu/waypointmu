@@ -906,6 +906,18 @@ declare namespace wpmu {
        */
       get(): string;
       /**
+       * Offers modes on the input line: [{id, label, prefix}]. The player picks one and the client puts its prefix in front of what they send; the package never sees the line. CMD is the client's own and always first. A prefix is literal text of at most 32 characters; {name} in it is one word the player gives. An empty list removes them.
+       * @param modes The modes, [{id, label, prefix}]; an empty list removes them.
+       * Permission: input:modes.
+       */
+      modes(modes: { id: string; label: string; prefix: string }[]): true;
+      /**
+       * Sets the hint the empty input line shows with this package's modes (at most 60 characters).
+       * @param text The text.
+       * Permission: input:modes.
+       */
+      placeholder(text: string): true;
+      /**
        * Selects the input line's text.
        * Selects all of the text.
        * Permission: input (standard packages).
@@ -918,6 +930,12 @@ declare namespace wpmu {
        * Permission: input (standard packages).
        */
       set(text: string): true;
+      /**
+       * Puts the input line back to plain commands: the only id accepted is "cmd". Only the player enters any other mode.
+       * @param id The id of the thing the call is about (an item, a binding, a hint, a window).
+       * Permission: input:modes.
+       */
+      setMode(id: "cmd"): true;
       /**
        * Suggests a word for input completion.
        * Adds a word Tab completion offers besides the front end's own.
