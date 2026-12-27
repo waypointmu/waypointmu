@@ -14,6 +14,7 @@ package mpkg
 // commands that only the standard's packages need.
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -415,6 +416,9 @@ func (m *Manager) stdEntry(r gmcpkg.Installed) LibEntry {
 		e.Scope, e.GlobalApproved = ScopeGlobal, stdTime(r.UpdatedAt)
 	}
 	e.Origin, _ = stdOrigin(r)
+	if fromGame(r) {
+		e.Trust = TrustGame
+	}
 	if r.Previous != nil {
 		p := m.stdVersion(*r.Previous)
 		if !p.Installed.Before(stdTime(r.UpdatedAt)) {
@@ -422,7 +426,11 @@ func (m *Manager) stdEntry(r gmcpkg.Installed) LibEntry {
 		}
 		e.Versions = append(e.Versions, p)
 	}
-	e.Versions = append(e.Versions, m.stdVersion(r))
+	v := m.stdVersion(r)
+	if fromGame(r) {
+		v.OriginWorlds = []string{r.World}
+	}
+	e.Versions = append(e.Versions, v)
 	if r.Pinned {
 		e.Pinned = r.Version
 	}
@@ -435,7 +443,7 @@ func (m *Manager) stdEntry(r gmcpkg.Installed) LibEntry {
 // libEntry is an entry of either library.
 func (m *Manager) libEntry(id string) (LibEntry, bool) {
 	if IsStdID(id) {
-		r, ok := m.stdGet("", id)
+		r, ok := m.stdAny("", id)
 		if !ok {
 			return LibEntry{}, false
 		}
@@ -482,6 +490,12 @@ func (m *Manager) stdActiveIn(r gmcpkg.Installed) []string {
 	if r.ClientWide {
 		return nil
 	}
+	if r.World != "" { // one world's own, as a game's packages are
+		if r.ActiveIn(r.World) {
+			return []string{r.World}
+		}
+		return nil
+	}
 	for _, w := range sortedWorlds(r.Worlds) {
 		if r.ActiveIn(w) {
 			out = append(out, w)
@@ -503,19 +517,73 @@ func (m *Manager) stdLibraryState(r gmcpkg.Installed) string {
 	return LibInstalled
 }
 
+// stdLibraryItems lists every package of the standard once: the shared library's records, and those
+// installed into one world alone (a game's), whose worlds are folded into one row per id.
 func (m *Manager) stdLibraryItems() []LibraryItem {
 	var out []LibraryItem
-	for _, r := range m.stdRecords() {
-		if r.World != "" {
-			continue
-		}
+	at := map[string]int{}
+	recs := slices.Clone(m.stdRecords())
+	// shared records first: a row is the shared one's when there is one
+	slices.SortStableFunc(recs, func(a, b gmcpkg.Installed) int { return cmp.Compare(min(len(a.World), 1), min(len(b.World), 1)) })
+	for _, r := range recs {
 		it := LibraryItem{LibEntry: m.stdEntry(r), State: m.stdLibraryState(r), ActiveIn: m.stdActiveIn(r), Global: stdGlobal(r)}
 		if it.Kind == KindLib {
 			it.State = LibInstalled
 		}
-		out = append(out, it)
+		i, have := at[r.ID]
+		if !have {
+			at[r.ID] = len(out)
+			out = append(out, it)
+			continue
+		}
+		have0 := &out[i]
+		have0.ActiveIn = addKey(have0.ActiveIn, it.ActiveIn...)
+		if v, w := have0.Newest(), it.Newest(); v != nil && w != nil && r.World != "" {
+			v.OriginWorlds = addKey(v.OriginWorlds, w.OriginWorlds...)
+		}
+		if have0.State == LibInstalled && have0.Kind != KindLib {
+			have0.State = it.State
+		}
 	}
+	slices.SortStableFunc(out, func(a, b LibraryItem) int { return strings.Compare(a.ID, b.ID) })
 	return out
+}
+
+// fromGame reports whether a game delivered r into its world.
+func fromGame(r gmcpkg.Installed) bool {
+	return r.World != "" && strings.HasPrefix(r.Origin, "game:")
+}
+
+// stdAny is the record an id names for world: the one the world sees, else (no world given, or the
+// world has none) the shared library's, else one a world holds of its own.
+func (m *Manager) stdAny(world, id string) (gmcpkg.Installed, bool) {
+	if world != "" {
+		if r, ok := m.stdGet(world, id); ok {
+			return r, true
+		}
+	}
+	if r, ok := m.stdGet("", id); ok {
+		return r, true
+	}
+	for _, r := range m.stdRecords() {
+		if r.ID == id {
+			return r, true
+		}
+	}
+	return gmcpkg.Installed{}, false
+}
+
+// stdScope is the world r is stored under, which the library's operations name it by ("" shared).
+func (m *Manager) stdScope(r gmcpkg.Installed) string {
+	if r.World == "" {
+		return ""
+	}
+	for _, x := range m.stdRecordsRaw() {
+		if x.ID == r.ID && m.canon(x.World) == r.World {
+			return x.World
+		}
+	}
+	return r.World
 }
 
 // stdSpecs are a record's settings in this package's form, so that /package settings and the

@@ -95,6 +95,8 @@ type Options struct {
 	Certificates *certpin.Store
 	// Asker asks for consent; nil: the text prompt of Commands (/package yes, /package no).
 	Asker Asker
+	// Width is how many characters wide the window's output is, for tables (0: 80).
+	Width func() int
 	// Output shows a notice in a world ("" the client's own screen).
 	Output func(world, text string)
 	// Progress shows what an install is doing now ("Installing mu/typhon/core 3/10"), "" when it is

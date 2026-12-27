@@ -105,12 +105,16 @@ func (m *Manager) forgetStdDeclines(world, origin string, changes []gmcpkg.Chang
 
 // installedLine names what the game's signature let in.
 func installedLine(origin string, changes []gmcpkg.Change) string {
-	var names []string
+	var ids, names []string
+	for _, c := range changes {
+		ids = append(ids, c.ID)
+	}
+	short := ShortNames(ids)
 	for _, c := range changes {
 		if c.Action == gmcpkg.ActionRefused || c.Dependency && !c.GameSigned {
 			continue
 		}
-		s := c.ID + " " + c.Version
+		s := short[c.ID] + " " + c.Version
 		if c.Action == gmcpkg.ActionUpdate {
 			s += " (updated from " + c.From + ")"
 		}
@@ -135,7 +139,7 @@ func downloadLine(origin string, offers []gmcpkg.Offer) string {
 	}
 	what := fmt.Sprintf("%d packages", len(offers))
 	if len(offers) == 1 {
-		what = offers[0].ID + " " + offers[0].Version
+		what = ShortName(offers[0].ID) + " " + offers[0].Version
 	}
 	if total > 0 {
 		what += fmt.Sprintf(" (%d KiB)", (total+1023)/1024)

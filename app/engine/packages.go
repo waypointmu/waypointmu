@@ -73,6 +73,7 @@ func (e *Engine) pkgManager() *mpkg.Manager {
 		Std:          mpkg.StdOptions{HTTP: e.packageHTTP(), Platform: "waypointmu-client", Version: e.o.Version, Shipped: pkg.ShippedIDs()},
 		Asker:        pkgAsker{e},
 		Output:       e.pkgOutput,
+		Width:        func() int { return e.caps.Cols },
 		// the download of a game's packages, for the progress strip and the status bar
 		Transfer: e.packageTransferred,
 		Record:   e.o.Diag.Package,

@@ -461,10 +461,10 @@ func TestStdPackageCommands(t *testing.T) {
 		}
 	}
 	check("install c/waypointmu/vitals", "Installed c/waypointmu/vitals 1.0.0")
-	check("search vitals", "c/waypointmu/vitals")
+	check("search vitals", " vitals ")
 	check("source", "waypointmu")
-	check("list", "c/waypointmu/vitals", "mudcpk", "running")
-	check("-l", "c/waypointmu/vitals")
+	check("list", " vitals ", "mudcpk", "running")
+	check("-l", " vitals ")
 	check("info c/waypointmu/vitals", "1.0.0", "session:lines")
 	check("settings c/waypointmu/vitals low 30", "30")
 	check("settings c/waypointmu/vitals", "low", "30")

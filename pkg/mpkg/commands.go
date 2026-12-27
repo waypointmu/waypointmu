@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"sort"
 	"strings"
-	"unicode/utf8"
 )
 
 // Commands are /package and /mudletrepo, the same in both clients (lang/tf registers them when
@@ -198,11 +197,9 @@ func (c *Commands) entries(world string, es []RepoEntry, head string) {
 		sort.SliceStable(sorted, func(i, j int) bool { return strings.ToLower(sorted[i].Name) < strings.ToLower(sorted[j].Name) })
 	}
 	c.say(world, "% "+head+" (unsigned; /mudletrepo install <name>, /mudletrepo info <name>):")
+	var rows [][]string
 	for _, e := range sorted {
-		t := firstLine(e.Title)
-		if utf8.RuneCountInString(t) > 70 {
-			t = string([]rune(t)[:67]) + "..."
-		}
-		c.say(world, fmt.Sprintf("%%   %-28s %-9s %s", e.Name, nz(e.Version, "-"), t))
+		rows = append(rows, []string{e.Name, nz(e.Version, "-"), firstLine(e.Title)})
 	}
+	c.table(world, []column{{min: 16}, {drop: 1}, {drop: 2, min: 16}}, rows)
 }

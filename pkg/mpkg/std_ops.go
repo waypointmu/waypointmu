@@ -19,7 +19,11 @@ import (
 )
 
 func (m *Manager) stdNeed(id string) (*gmcpkg.Manager, gmcpkg.Installed, error) {
-	r, ok := m.stdGet("", id)
+	return m.stdNeedIn("", id)
+}
+
+func (m *Manager) stdNeedIn(world, id string) (*gmcpkg.Manager, gmcpkg.Installed, error) {
+	r, ok := m.stdAny(world, id)
 	if !ok {
 		return nil, r, fmt.Errorf("no package %q in your library (/package -l)", id)
 	}
@@ -30,14 +34,14 @@ func (m *Manager) stdNeed(id string) (*gmcpkg.Manager, gmcpkg.Installed, error) 
 // stdChoose sets world's choice for a package, keeping its place in the world's order.
 func (m *Manager) stdChoose(id, world string, active *bool, reason string) error {
 	world = m.canon(world)
-	g, r, err := m.stdNeed(id)
+	g, r, err := m.stdNeedIn(world, id)
 	if err != nil {
 		return err
 	}
 	a := r.Worlds[world]
 	a.Active, a.Reason = active, reason
 	defer m.stdChanged()
-	return g.Activate("", id, world, a)
+	return g.Activate(m.stdScope(r), id, world, a)
 }
 
 func yes() *bool { v := true; return &v }
@@ -45,14 +49,14 @@ func no() *bool  { v := false; return &v }
 
 func (m *Manager) stdEnable(world, id string) (string, error) {
 	world = m.canon(world)
-	_, r, err := m.stdNeed(id)
+	_, r, err := m.stdNeedIn(world, id)
 	if err != nil {
 		return "", err
 	}
 	if r.ClientWide {
 		return "", fmt.Errorf("%s runs client-wide: /package -g -e %s", id, id)
 	}
-	if r.Kind != "world" {
+	if r.Kind != "world" && !(r.Kind == "skin" && fromGame(r)) {
 		return "", fmt.Errorf("%s is a %s package: it is used by what needs it, not switched on in a world", id, r.Kind)
 	}
 	if world == "" {
@@ -64,14 +68,14 @@ func (m *Manager) stdEnable(world, id string) (string, error) {
 	}
 	m.libraryChanged()
 	if err := m.stdStart(world, id, nil); err != nil {
-		return fmt.Sprintf("%% %s is active in %s.", id, world), err
+		return fmt.Sprintf("%% %s is active in %s.", ShortName(id), world), err
 	}
-	return fmt.Sprintf("%% %s is active and running in %s.", id, world), nil
+	return fmt.Sprintf("%% %s is active and running in %s.", ShortName(id), world), nil
 }
 
 func (m *Manager) stdDisable(world, id string) (string, error) {
 	world = m.canon(world)
-	_, r, err := m.stdNeed(id)
+	_, r, err := m.stdNeedIn(world, id)
 	if err != nil {
 		return "", err
 	}
@@ -83,11 +87,12 @@ func (m *Manager) stdDisable(world, id string) (string, error) {
 	}
 	m.stdStop(world, id, false)
 	m.libraryChanged()
-	return fmt.Sprintf("%% %s is switched off in %s; its data is kept. /package -e %s brings it back.", id, world, id), nil
+	short := ShortName(id)
+	return fmt.Sprintf("%% %s is switched off in %s; its data is kept. /package -e %s brings it back.", short, world, short), nil
 }
 
 func (m *Manager) stdReload(world, id string) (string, error) {
-	_, r, err := m.stdNeed(id)
+	_, r, err := m.stdNeedIn(world, id)
 	if err != nil {
 		return "", err
 	}
@@ -104,9 +109,32 @@ func (m *Manager) stdReload(world, id string) (string, error) {
 	return fmt.Sprintf("%% %s reloaded.", id), nil
 }
 
+// stdEachScope runs f for every record of id (the shared one, and each world's own). A record
+// that needs another of them is taken again once that one is done.
+func (m *Manager) stdEachScope(id string, f func(scope string) error) error {
+	var scopes []string
+	for _, r := range m.stdRecords() {
+		if r.ID == id {
+			scopes = append(scopes, m.stdScope(r))
+		}
+	}
+	for _, s := range scopes {
+		if err := f(s); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // stdUsers are the worlds that have a package, switched on or off.
 func stdUsers(r gmcpkg.Installed) []string {
 	var out []string
+	if r.World != "" {
+		if stdListed(r, r.World) {
+			out = append(out, r.World)
+		}
+		return out
+	}
 	for _, w := range sortedWorlds(r.Worlds) {
 		if stdListed(r, w) {
 			out = append(out, w)
@@ -296,7 +324,7 @@ func (m *Manager) stdPin(id, version string) (string, error) {
 		return "", fmt.Errorf("%s is at %s: a package is pinned at the version installed (/package rollback %s for the one before)", id, r.Version, id)
 	}
 	defer m.stdChanged()
-	if err := g.Pin("", id, version != ""); err != nil {
+	if err := g.Pin(m.stdScope(r), id, version != ""); err != nil {
 		return "", err
 	}
 	m.libraryChanged()
@@ -316,10 +344,10 @@ func (m *Manager) stdRollback(id string) (string, error) {
 		return "", fmt.Errorf("%s has no previous version to go back to", id)
 	}
 	running := m.stdStopAll(id, false)
-	back, err := g.Revert("", id, false)
+	back, err := g.Revert(m.stdScope(r), id, false)
 	m.stdChanged()
 	if err == nil {
-		err = g.Pin("", id, true)
+		err = g.Pin(m.stdScope(r), id, true)
 		m.stdChanged()
 	}
 	var errs []error
@@ -340,7 +368,7 @@ func (m *Manager) stdSuspend(id, by string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if err := g.Disable("", id, nz(by, "user")); err != nil {
+	if err := m.stdEachScope(id, func(scope string) error { return g.Disable(scope, id, nz(by, "user")) }); err != nil {
 		return "", err
 	}
 	m.stdChanged()
@@ -353,11 +381,11 @@ func (m *Manager) stdResume(id string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if err := g.Enable("", id); err != nil {
+	if err := m.stdEachScope(id, func(scope string) error { return g.Enable(scope, id) }); err != nil {
 		return "", err
 	}
 	m.stdChanged()
-	r, _ := m.stdGet("", id)
+	r, _ := m.stdAny("", id)
 	var errs []error
 	for _, w := range stdUsers(r) {
 		// only worlds whose scripts are running now
@@ -665,11 +693,11 @@ func (m *Manager) stdGrant(world, id, capability string, allow bool) (string, er
 	}
 	if !allow {
 		// forget it here and for every world, so that it is asked again
-		if err := g.SetGrant("", id, "*", name, nil); err != nil {
+		if err := g.SetGrant(m.stdScope(r), id, "*", name, nil); err != nil {
 			return "", err
 		}
 	}
-	if err := g.SetGrant("", id, where, name, v); err != nil {
+	if err := g.SetGrant(m.stdScope(r), id, where, name, v); err != nil {
 		return "", err
 	}
 	m.stdChanged()

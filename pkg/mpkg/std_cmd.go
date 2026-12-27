@@ -69,9 +69,16 @@ func (c *Commands) stdSearch(world, query string, done Done) {
 			return
 		}
 		c.say(world, "% Found (/package install <name>):")
-		for _, x := range f.list {
-			c.say(world, fmt.Sprintf("%%   %-32s %-8s %-9s %-10s %s", x.ID, x.Latest, x.Kind, x.Trust, firstLine(nz(x.Title, x.Description))))
+		ids := make([]string, len(f.list))
+		for i, x := range f.list {
+			ids[i] = x.ID
 		}
+		names := ShortNames(ids)
+		var rows [][]string
+		for _, x := range f.list {
+			rows = append(rows, []string{names[x.ID], x.Latest, x.Kind, x.Trust, firstLine(nz(x.Title, x.Description))})
+		}
+		c.table(world, []column{{min: 16}, {drop: 1}, {drop: 3}, {drop: 4}, {drop: 2, min: 16}}, rows)
 	})
 }
 
@@ -193,13 +200,11 @@ func (c *Commands) stdMigrate(world string, done Done) {
 		return
 	}
 	c.say(world, fmt.Sprintf("%% What an upgrade would carry over (nothing is changed): %d settings files, %d data folders, %d permissions.", rep.Settings, rep.Data, rep.Grants))
+	var rows [][]string
 	for _, p := range rep.Packages {
-		line := fmt.Sprintf("%%   %-8s %-24s %-8s %s", p.Action, p.Name, p.Version, p.World)
-		if p.Why != "" {
-			line += " (" + p.Why + ")"
-		}
-		c.say(world, line)
+		rows = append(rows, []string{p.Action, p.Name, p.Version, p.World, p.Why})
 	}
+	c.table(world, []column{{drop: 1}, {min: 16}, {drop: 2}, {drop: 3, min: 10}, {drop: 4, min: 12}}, rows)
 	for _, n := range rep.Notes {
 		c.say(world, "%   "+n)
 	}
@@ -262,7 +267,7 @@ func (c *Commands) stdSetGlobal(from, id string, on bool, done Done) {
 }
 
 func (c *Commands) stdUninstall(from, world, id, how string, keep bool, done Done) {
-	r, ok := c.m.stdGet("", id)
+	r, ok := c.m.stdAny(world, id)
 	if !ok {
 		done("", fmt.Errorf("no package %q in your library", id))
 		return
@@ -412,7 +417,7 @@ func (m *Manager) LinkStdFolder(world, src string, done Done) bool {
 // stdAskRollback asks before going back: the older version's code and permissions run again in
 // every world, and its data returns to what it was.
 func (c *Commands) stdAskRollback(from, id string, done Done) {
-	r, ok := c.m.stdGet("", id)
+	r, ok := c.m.stdAny("", id)
 	if !ok || r.Previous == nil {
 		done(c.m.stdRollback(id)) // its error says why
 		return

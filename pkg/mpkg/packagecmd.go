@@ -201,6 +201,34 @@ func (c *Commands) Package(world, args string) {
 		return "", false
 	}
 
+	// a package may be named by its short name
+	named := []*string{&a.enable, &a.disabl}
+	switch a.sub {
+	case "enable", "disable", "reload", "uninstall", "info", "update", "pin", "rollback", "suspend", "resume",
+		"order", "scope", "needs", "grants", "grant", "revoke", "settings", "autoadd":
+		if len(a.pos) > 0 {
+			named = append(named, &a.pos[0])
+		}
+		if a.sub == "order" && len(a.pos) > 2 {
+			named = append(named, &a.pos[2])
+		}
+	case "":
+		if (a.excl != "" || a.incl != "") && len(a.pos) > 0 {
+			named = append(named, &a.pos[0])
+		}
+	}
+	for _, p := range named {
+		if *p == "" {
+			continue
+		}
+		id, err := c.resolveName(target, *p)
+		if err != nil {
+			c.say(world, "% "+err.Error()+".")
+			return
+		}
+		*p = id
+	}
+
 	switch {
 	case a.enable != "" || a.disabl != "":
 		if a.sub != "" {
@@ -1296,6 +1324,12 @@ func (c *Commands) list(from, world string) {
 		c.say(from, "% No packages in "+world+". /package install <name|file|url>, /package -l for your library, /mudletrepo to browse Mudlet's repository.")
 	} else {
 		c.say(from, fmt.Sprintf("%% Packages in %s, in load order:", world))
+		ids := make([]string, len(recs))
+		for i, r := range recs {
+			ids[i] = r.Name
+		}
+		names := ShortNames(ids)
+		var rows [][]string
 		for i, r := range recs {
 			st, why := c.m.ActivationState(world, r.Name)
 			if why != "" && st != ActRunning {
@@ -1307,19 +1341,20 @@ func (c *Commands) list(from, world string) {
 			}
 			if len(r.AdoptedFrom) > 0 {
 				how += ", delivered by the game of " + strings.Join(r.AdoptedFrom, ", ")
-			} else if r.Trust == TrustGame {
-				how += ", delivered by this world's game"
+			} else if r.Trust == TrustGame || r.Origin == OriginGame {
+				how = "game"
 			}
 			if r.Origin == "rule" {
 				how = "added by its rule"
 			}
-			c.say(from, fmt.Sprintf("%%   %2d %-24s %-8s %-7s %s (%s)", i+1, r.Name, nz(r.Version, "-"), r.Kind, st, how))
+			rows = append(rows, []string{fmt.Sprintf("%2d", i+1), names[r.Name], nz(r.Version, "-"), r.Kind, st, how})
 		}
+		c.table(from, []column{{}, {min: 16}, {drop: 1}, {drop: 4}, {drop: 2, min: 10}, {drop: 3, min: 8}}, rows)
 	}
 	var here []string
 	for _, a := range c.m.acts.List("") {
 		if a.On(world) {
-			here = append(here, a.ID)
+			here = append(here, ShortName(a.ID))
 		}
 	}
 	if len(here) > 0 {
@@ -1339,8 +1374,19 @@ func (c *Commands) listGlobal(from string) {
 	}
 	c.say(from, "% Client-wide:")
 	seen := map[string]bool{}
+	var ids []string
 	for _, a := range acts {
+		ids = append(ids, a.ID)
 		seen[strings.ToLower(a.ID)] = true
+	}
+	for _, x := range exts {
+		if !seen[strings.ToLower(x.ID)] {
+			ids = append(ids, x.ID)
+		}
+	}
+	names := ShortNames(ids)
+	var rows [][]string
+	for _, a := range acts {
 		st := "active"
 		if a.State != StateActive {
 			st = "inactive"
@@ -1348,18 +1394,17 @@ func (c *Commands) listGlobal(from string) {
 				st += ", runs in " + strings.Join(a.Included, ", ")
 			}
 		}
-		line := fmt.Sprintf("%%   %-24s %s", a.ID, st)
 		if len(a.Excluded) > 0 {
-			line += " (not " + strings.Join(a.Excluded, ", ") + ")"
+			st += " (not " + strings.Join(a.Excluded, ", ") + ")"
 		}
-		c.say(from, line)
+		rows = append(rows, []string{names[a.ID], st})
 	}
 	for _, x := range exts {
-		if seen[strings.ToLower(x.ID)] {
-			continue
+		if !seen[strings.ToLower(x.ID)] {
+			rows = append(rows, []string{names[x.ID], map[bool]string{true: "on", false: "off"}[x.Global] + " (extension)"})
 		}
-		c.say(from, fmt.Sprintf("%%   %-24s %s (extension)", x.ID, map[bool]string{true: "on", false: "off"}[x.Global]))
 	}
+	c.table(from, []column{{min: 16}, {min: 8}}, rows)
 }
 
 func (c *Commands) listLibrary(from string) {
@@ -1369,12 +1414,17 @@ func (c *Commands) listLibrary(from string) {
 		return
 	}
 	c.say(from, "% Your package library:")
+	ids := make([]string, len(items))
+	for i, it := range items {
+		ids[i] = it.ID
+	}
+	names := ShortNames(ids)
+	var rows [][]string
 	for _, it := range items {
 		ver := "-"
 		if v := it.Newest(); v != nil {
 			ver = nz(v.Version, v.Key)
 		}
-		where := "-"
 		var parts []string
 		if len(it.ActiveIn) > 0 {
 			parts = append(parts, strings.Join(it.ActiveIn, ", "))
@@ -1385,9 +1435,6 @@ func (c *Commands) listLibrary(from string) {
 				g += " (not " + strings.Join(it.Global.Excluded, ", ") + ")"
 			}
 			parts = append(parts, g)
-		}
-		if len(parts) > 0 {
-			where = strings.Join(parts, "; ")
 		}
 		var tags []string
 		if it.Trust == TrustGame {
@@ -1402,12 +1449,10 @@ func (c *Commands) listLibrary(from string) {
 		if it.AutoAdd.On() {
 			tags = append(tags, "rule: "+RuleText(it.AutoAdd))
 		}
-		tag := ""
-		if len(tags) > 0 {
-			tag = " [" + strings.Join(tags, "; ") + "]"
-		}
-		c.say(from, fmt.Sprintf("%%   %-24s %-8s %-9s %-6s %-10s %s%s", it.ID, ver, it.Kind, it.Scope, it.State, where, tag))
+		rows = append(rows, []string{names[it.ID], ver, it.Kind, it.State, nz(strings.Join(parts, "; "), "-"), strings.Join(tags, "; ")})
 	}
+	// name, version, kind, state, where it runs, tags
+	c.table(from, []column{{min: 16}, {drop: 2}, {drop: 5}, {drop: 3}, {drop: 1, min: 11}, {drop: 4, min: 8}}, rows)
 }
 
 func (c *Commands) info(from, world, name string) {

@@ -76,6 +76,7 @@ func (c *Commands) settings(from, world, id string, args []string) {
 	switch {
 	case len(args) == 0:
 		c.say(from, fmt.Sprintf("%% %s settings%s:", e.ID, where))
+		var rows [][]string
 		for _, s := range specs {
 			v, isSet, err := c.m.value(e, s, world)
 			val := settingText(s, v, isSet)
@@ -84,12 +85,9 @@ func (c *Commands) settings(from, world, id string, args []string) {
 			} else if !isSet && !s.Secret {
 				val += " (default)"
 			}
-			line := fmt.Sprintf("%%   %-16s %-28s %s", s.Key, val, settingKind(s))
-			if s.Label != "" {
-				line += "  " + s.Label
-			}
-			c.say(from, line)
+			rows = append(rows, []string{s.Key, val, settingKind(s), s.Label})
 		}
+		c.table(from, []column{{min: 16}, {min: 16}, {drop: 1, min: 12}, {drop: 2, min: 12}}, rows)
 		c.say(from, fmt.Sprintf("%% /package settings %s <key> <value> changes one; reset [<key>] puts the defaults back.", e.ID))
 	case strings.EqualFold(args[0], "reset"):
 		if err := c.m.ResetSettings(world, e.ID, args[1:]...); err != nil {
