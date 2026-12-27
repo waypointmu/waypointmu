@@ -256,7 +256,7 @@ type PanelView struct {
 	Owner  string `json:"owner"`
 	Title  string `json:"title"`
 	// ShowPackage: the title carries the package's name (namedPanels).
-	ShowPackage   bool   `json:"showPackage,omitempty"`
+	ShowPackage   bool   `json:"showPackage"`
 	State         string `json:"state"`
 	HiddenByUser  bool   `json:"hiddenByUser,omitempty"`
 	Pinned        bool   `json:"pinned,omitempty"`
@@ -326,23 +326,29 @@ func panelsView(world string, m *wm.WM) PanelsMsg {
 	return out
 }
 
-// namedPanels says which panels carry their package's name: by default only those of packages
-// nothing vouches for (not official, not signed by WaypointMU or by the game that sent them).
+// namedPanels says which panels carry their package's name.
 func (e *Engine) namedPanels(msg PanelsMsg) PanelsMsg {
 	for i := range msg.Panels {
-		id, ok := strings.CutPrefix(msg.Panels[i].Owner, "pkg:")
-		if !ok || strings.HasPrefix(id, "loadjs:") || strings.HasPrefix(id, "user~lua:") {
-			continue // the player's own and the client's
-		}
-		switch e.mud.packageNames {
-		case "always":
-			msg.Panels[i].ShowPackage = true
-		case "never":
-		default:
-			msg.Panels[i].ShowPackage = !e.packageVerified(id)
-		}
+		msg.Panels[i].ShowPackage = e.ShowPackageName(msg.Panels[i].Owner)
 	}
 	return msg
+}
+
+// ShowPackageName reports whether the title of a panel owned by owner carries its package's name:
+// by default only for packages nothing vouches for (not official, not signed by WaypointMU or by
+// the game that sent them); config PanelPackageName says otherwise. Call it on the engine's loop.
+func (e *Engine) ShowPackageName(owner string) bool {
+	id, ok := strings.CutPrefix(owner, "pkg:")
+	if !ok || strings.HasPrefix(id, "loadjs:") || strings.HasPrefix(id, "user~lua:") {
+		return false // the player's own and the client's
+	}
+	switch e.mud.packageNames {
+	case "always":
+		return true
+	case "never":
+		return false
+	}
+	return !e.packageVerified(id)
 }
 
 func (e *Engine) packageVerified(id string) bool {
