@@ -8,7 +8,9 @@ package wire
 import (
 	"context"
 	"encoding/json"
+	"strings"
 
+	"github.com/waypointmu/waypointmu/head/control"
 	"github.com/waypointmu/waypointmu/swp/proto"
 )
 
@@ -24,6 +26,42 @@ type Peer interface {
 	Send(msg any) bool
 	SendRaw(frame []byte) bool
 	Close(reason string)
+}
+
+// Described is implemented by peers that can say which application they are (hello.client) and
+// the name the player gave them (hello.label): the notices that tell a displaced client who took
+// control use them (ClientOf).
+type Described interface {
+	Product() string
+	Label() string
+}
+
+// ClientOf is the optional "who" of a peer for the control notices: the kind from its application
+// name (the desktop client, the wpmu terminal client, the web and mobile clients) and the player's
+// name for it. The zero Client for a peer that says neither.
+func ClientOf(p Peer) control.Client {
+	d, ok := p.(Described)
+	if !ok {
+		return control.Client{}
+	}
+	return control.Client{Kind: KindOfProduct(d.Product()), Name: d.Label()}
+}
+
+// KindOfProduct maps the application name of hello.client to a control.ClientKinds code ("" for
+// one that is not a known WaypointMU client).
+func KindOfProduct(product string) string {
+	p := strings.ToLower(strings.TrimSpace(product))
+	switch {
+	case p == "wpmu":
+		return control.ClientTerminal
+	case strings.HasPrefix(p, "waypointmu web"), p == "waypointmu-web":
+		return control.ClientWeb
+	case strings.HasPrefix(p, "waypointmu mobile"):
+		return control.ClientMobile
+	case strings.HasPrefix(p, "waypointmu client"), strings.HasPrefix(p, "waypointmu desktop"):
+		return control.ClientDesktop
+	}
+	return ""
 }
 
 // Extender is implemented by peers that can report the extensions the client announced in hello.

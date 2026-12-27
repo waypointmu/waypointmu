@@ -19,6 +19,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/waypointmu/waypointmu/head/control"
 	"maps"
 	"os"
 	"path/filepath"
@@ -826,6 +827,7 @@ func (s *Store) SaveSettings(in Settings) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	in.Truecolor = true
+	in.ClientLabel = control.CleanName(in.ClientLabel)
 	// Settings come back from the window after the load-time migration ran, so a theme chosen here is the user's
 	// choice: keep it even when the window doesn't send the BrandTheme flag.
 	in.BrandTheme = true

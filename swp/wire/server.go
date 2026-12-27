@@ -21,6 +21,7 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/waypointmu/waypointmu/head/control"
 	"github.com/waypointmu/waypointmu/swp/auth"
 	"github.com/waypointmu/waypointmu/swp/proto"
 )
@@ -169,6 +170,7 @@ type client struct {
 	out  chan []byte
 
 	devID, devName, role, user string
+	product, label             string // hello.client (the application) and hello.label (the player's name for it)
 	ext                        map[string]json.RawMessage
 	offer                      []string
 	ids                        bool // feature "ids" agreed (offered by the client, announced by the server)
@@ -214,6 +216,12 @@ func (c *client) Caps() proto.Caps { c.mu.Lock(); defer c.mu.Unlock(); return c.
 
 // Ext returns what the client announced for the named extension in its hello (nil if nothing).
 func (c *client) Ext(name string) json.RawMessage { return c.ext[name] }
+
+// Product is the application the client said it is (hello.client).
+func (c *client) Product() string { return c.product }
+
+// Label is the name the player gave this client (hello.label), cleaned; "" when none.
+func (c *client) Label() string { return c.label }
 
 // Offer returns the names the client offered in hello.offer.
 func (c *client) Offer() []string { return c.offer }
@@ -442,6 +450,7 @@ func (s *Server) serveWS(w http.ResponseWriter, r *http.Request) {
 	ws.SetReadLimit(MaxFrameBytes)
 	c := &client{s: s, id: s.nextID.Add(1), ws: ws, ctx: ctx, stop: stop,
 		out: make(chan []byte, s.cfg.QueueLimit), devID: dev.DeviceID, devName: dev.Name, role: roleOf(dev.Role), user: userName,
+		product: hello.Client, label: control.CleanName(hello.Label),
 		caps: proto.DefaultCaps(), lastRecv: time.Now(), joined: time.Now(), resume: make(chan struct{}), wake: make(chan struct{}, 1)}
 	if hello.Caps != nil {
 		c.caps = *hello.Caps

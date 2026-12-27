@@ -49,14 +49,18 @@ const (
 
 // Hello is the client's reply to the challenge.
 type Hello struct {
-	V          int         `json:"v"`
-	T          string      `json:"t"`
-	Client     string      `json:"client,omitempty"`
-	DeviceName string      `json:"deviceName,omitempty"`
-	PublicKey  string      `json:"publicKey"`
-	Sig        string      `json:"sig"`
-	PairCode   string      `json:"pairCode,omitempty"`
-	Caps       *proto.Caps `json:"caps,omitempty"`
+	V          int    `json:"v"`
+	T          string `json:"t"`
+	Client     string `json:"client,omitempty"`
+	DeviceName string `json:"deviceName,omitempty"`
+	// Label is the optional name the player gave THIS client ("Home Mac"), shown to their other
+	// clients when this one takes control from them (head/control.Client). Only what the player
+	// typed: a client never fills it with a host name. Empty by default; older servers ignore it.
+	Label     string      `json:"label,omitempty"`
+	PublicKey string      `json:"publicKey"`
+	Sig       string      `json:"sig"`
+	PairCode  string      `json:"pairCode,omitempty"`
+	Caps      *proto.Caps `json:"caps,omitempty"`
 	// Named-user login (docs/SQUATTER-HUB.md): User plus EITHER an ssh key (SSHKey: the public key in ssh
 	// wire encoding, base64; SSHSig: the ssh signature, base64, over auth.SSHChallengeMessage) OR a device
 	// key (PublicKey and Sig as for a paired device, but Sig is over auth.UserChallengeMessage).

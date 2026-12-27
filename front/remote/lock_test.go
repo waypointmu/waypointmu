@@ -433,3 +433,34 @@ func TestAdoptedHeadTakesPartInTheLock(t *testing.T) {
 	})
 	_ = a
 }
+
+// The displaced client is told which client took control: the class from the application the
+// taker said it is, and the name its player typed (hello.label), nothing else; a taker that said
+// neither is the generic wording.
+func TestLockTakeNamesTheTakingClient(t *testing.T) {
+	r := newLockRig(t)
+	a, ra := connect(t, r, wire.RoleOperator, func(c *LinkConfig) { c.ClientName = "wpmu" })
+	b, _ := connect(t, r, wire.RoleOperator, func(c *LinkConfig) { c.ClientName = "WaypointMU Client"; c.Label = "Home\nMac" })
+	if _, err := a.Assume(ctx5(t), "s1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.TakeControl(ctx5(t), "s1", true); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "displaced", func() bool { return len(changes(ra)) == 2 })
+	ev := changes(ra)[1]
+	if ev.Notice != control.NoticeMoved || ev.Client != (control.Client{Kind: "desktop", Name: "Home Mac"}) {
+		t.Fatalf("%+v", ev)
+	}
+	if got := control.TextFor(ev.Notice, "Relay1", ev.Client, false); got != "WaypointMU Desktop (Home Mac) has taken control of this session. Type /control take to take it back." {
+		t.Fatal(got)
+	}
+	// and back again: the terminal client with no name
+	if _, err := a.TakeControl(ctx5(t), "s1", true); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "taken back", func() bool { return len(changes(ra)) == 3 })
+	if ev := changes(ra)[2]; ev.Client != (control.Client{Kind: "terminal"}) || !ev.You {
+		t.Fatalf("%+v", ev)
+	}
+}

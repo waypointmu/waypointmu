@@ -123,6 +123,10 @@ type LockChangedMsg struct {
 	You        bool   `json:"you,omitempty"`
 	WasYou     bool   `json:"wasYou,omitempty"`
 	By         string `json:"by,omitempty"` // the acting head's id ("" for the relay itself): opaque, names no device
+	// ClientKind and ClientName say which client acted when it was one (control.Client): its class
+	// and the name its player typed for it. Optional; an older engine sends neither.
+	ClientKind string `json:"client_kind,omitempty"`
+	ClientName string `json:"client_name,omitempty"`
 	Ts         int64  `json:"ts"`
 }
 
@@ -146,7 +150,8 @@ func (s *Server) lockHead(p wire.Peer) control.Head {
 	if s.Account != nil {
 		acct = s.Account(p)
 	}
-	return control.Head{ID: string(HeadID(p)), Role: RoleOf(p), Kind: kind, Account: acct, Device: p.DeviceID()}
+	who := wire.ClientOf(p)
+	return control.Head{ID: string(HeadID(p)), Role: RoleOf(p), Kind: kind, Account: acct, Device: p.DeviceID(), Class: who.Kind, Name: who.Name}
 }
 
 // lockWire attaches the manager's fan-out to the server once.
@@ -190,7 +195,8 @@ func (s *Server) lockChanged(c control.Change) {
 		id := string(r.id)
 		r.p.Send(LockChangedMsg{V: proto.Version, T: TLockChanged, Session: c.Session, Controller: c.Controller, Kind: kind,
 			Previous: c.Previous, Reason: string(c.Reason), Seq: c.Seq, Actor: string(c.Actor), Level: string(c.Level),
-			You: c.Controller == id && c.Controller != "", WasYou: c.Previous == id && c.Previous != "", By: c.ActorHead, Ts: c.At.UnixMilli()})
+			You: c.Controller == id && c.Controller != "", WasYou: c.Previous == id && c.Previous != "", By: c.ActorHead, Ts: c.At.UnixMilli(),
+			ClientKind: control.CleanKind(c.ActorClass), ClientName: control.CleanName(c.ActorName)})
 	}
 	if s.OnLock != nil {
 		s.OnLock(c)
@@ -327,6 +333,9 @@ type LockEvent struct {
 	Seq        uint64
 	At         time.Time
 	Changed    bool
+	// Client is which client acted, when the engine said (control.Client; the zero value for none):
+	// pass it to control.TextFor with Notice.
+	Client control.Client
 	// Notice is the activity notice this change makes for this display ("" for none): render it with
 	// control.Text and the display's own label for the relay, which it never gets from the wire.
 	Notice control.Kind
@@ -392,7 +401,8 @@ func (l *Link) lockIn(t string, raw []byte) {
 		ch := control.Change{Session: m.Session, Controller: m.Controller, Previous: m.Previous, Reason: control.Reason(m.Reason),
 			Actor: control.Actor(m.Actor), ActorHead: m.By, Level: control.Level(m.Level), Seq: m.Seq}
 		ev := LockEvent{Session: m.Session, Controller: m.Controller, Kind: m.Kind, You: m.You, Reason: m.Reason, Actor: m.Actor,
-			Level: m.Level, Seq: m.Seq, At: time.UnixMilli(m.Ts), Changed: true}
+			Level: m.Level, Seq: m.Seq, At: time.UnixMilli(m.Ts), Changed: true,
+			Client: control.Client{Kind: m.ClientKind, Name: m.ClientName}}
 		if k, ok := control.NoticeFor(ch, me); ok {
 			ev.Notice = k
 		}

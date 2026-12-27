@@ -189,7 +189,8 @@ session (`017_moderation.sql`). The plan says capabilities live in the accounts 
 ## 8. Activity notices
 
 Sent to the player, in every mode, whenever anyone other than their current client changes a session's
-level. The wording is in TF's `%` style and never names a device:
+level. The wording is in TF's `%` style and never names a device or machine of its own accord (section 8.1
+adds the one optional exception, the name the player chose):
 
     % Session activity has moved to Relay1 foreground.
     % Relay1 has assumed control of your session.
@@ -234,6 +235,34 @@ admin account is named as well as the relay; the wording above names only the re
   the controller and the GUI shows a badge, which a script cannot fake (it is drawn by the client, not
   by the game's text).
 
+### 8.1 Who took control (client kind and the player's own name for the client)
+
+So that a displaced client can tell the player it was their own other session, the "another client
+application" notice may say which client took control. Two optional fields ride on the control record
+(and on `lock.changed`): `client_kind`, the class of application that acted (`desktop`, `web`, `terminal`
+for wpmu, `mobile`, `relay`), and `client_name`, the name the player typed for that client. They are set
+only when a client (actor `client`) made the change; a relay or admin act carries neither.
+
+    % WaypointMU Desktop has taken control of this session. Type /control take to take it back.
+    % WaypointMU Desktop (Home Mac) has taken control of this session. Type /control take to take it back.
+    % Another client application (Home Mac) has taken control of this session. ...     (name, no known kind)
+    % Another client application has taken control of this session. ...                  (neither: today's wording)
+
+- The kind comes from what the client already says about itself, the application name in `hello.client`
+  (`WaypointMU Client` is `desktop`, `wpmu` is `terminal`, `WaypointMU Web`/`Mobile` are `web`/`mobile`); on
+  the hosted relay the web client sends `kind=` in the head's address. An unknown application has no kind. No
+  second notion of client class is introduced.
+- The name is the player's: a per-client setting, empty by default, sent as `hello.label` (SWP) or `label=`
+  (hosted relay head). Nothing fills it in automatically; a host name or address never appears in a notice.
+  The receiving relay cleans it (control characters and line breaks to spaces, 40 characters at most) and a
+  client shows it as text, never as markup or a command.
+- Wording is `head/control` `TextMovedBy` (and `TextRelayHoldsBy` for the relay-holds notice when the client
+  that let go is named); `TextFor` renders them with a `Client{Kind, Name}`. A record without the fields (an
+  older relay) or with an unknown kind and no name renders the generic wording above, so old and new peers
+  interoperate; an old client ignores fields it does not know.
+- `assumed` and `released` are made by the relay or an admin, which the client already has a label for
+  (`{relay}`), so they name no client.
+
 ## 9. Control records, in the protocol
 
 - ext.head gains a feature (`control`) announced in welcome. Frames: `head.assume`, `head.release`,
@@ -242,7 +271,8 @@ admin account is named as well as the relay; the wording above names only the re
   connection closes with 4401 (document 36, section 4).
 - Record fields: session id, holder id, actor kind (`client`, `relay`, `admin`), from level, to level, time,
   and optional `reason` code (`stopped_answering`, `released`, `assumed`, `moved`). No device name, no
-  account name unless decision 17 says so.
+  account name unless decision 17 says so. Optional `client_kind` and `client_name` say which client made a
+  change (section 8.1).
 - `control.state` for plain peers is unchanged.
 
 ## 10. Edge cases the tests must cover

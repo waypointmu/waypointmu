@@ -210,7 +210,7 @@ type Line struct {
 
 // ControlRecord is one control change, an entry of the session's history (T "control", with a seq)
 // and, outside the stream, the payload of a notice (T "notice", no seq). It holds no game bytes and
-// names no device or account: the actor's kind, and head ids that are opaque. Each client renders
+// names no device or account (at most the actor's class of client and the name the player gave it): the actor's kind, and head ids that are opaque. Each client renders
 // the owner's activity-notice wording with its own label for the relay (head/control.Text).
 type ControlRecord struct {
 	V       int    `json:"v"`
@@ -232,6 +232,13 @@ type ControlRecord struct {
 	Kind string `json:"kind,omitempty"`
 	// LockSeq is the lock.changed seq of the session this record is.
 	LockSeq uint64 `json:"lockSeq,omitempty"`
+	// ClientKind and ClientName say which client made the change when it was a client (Actor
+	// "client"), so a displaced client can tell the player it was their own other session: the kind
+	// is the class of application (desktop, web, terminal, mobile; head/control.ClientKinds) and the
+	// name is only what the player typed as that client's name, never a host name or an address.
+	// Both are optional: a record from an older relay has neither and renders the generic wording.
+	ClientKind string `json:"client_kind,omitempty"`
+	ClientName string `json:"client_name,omitempty"`
 }
 
 // MsdpMsg is one MSDP message from the game: a set of variables. Values are
