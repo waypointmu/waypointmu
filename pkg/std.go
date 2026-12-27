@@ -175,8 +175,9 @@ func StdConfig(home string, roots []gmcpkg.Object) gmcpkg.Config {
 			"gnext-api-1", "GNext.Cmd", "GNext.Subscribe", "GNext.Layout", "GNext.Package",
 			// linked packages (GMCP+ SPEC.3 3.2.25): gplus, mpkg/linked.go and the runtimes
 			"linked"},
-		// the host interfaces a library may bind to: cairn-js is built for cairn ABI 18
-		ABI: map[string]int{"cairn": 18},
+		// the host interfaces a library may bind to (cairn-js is built for cairn ABI 18): the one table gmcpkg
+		// keeps for the platform, so the command line and this engine cannot disagree
+		ABI: gmcpkg.PlatformABI(gmcpkg.EnginePlatform),
 		// cairn is part of the client: a requirement it meets downloads nothing
 		BuiltIn:      stdlib.Provides(),
 		Capabilities: map[string]string{"protocol:gmcp-plus": "1"},
