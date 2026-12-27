@@ -307,6 +307,8 @@ type UserWidgets struct {
 	Choices []widgetset.Choice `json:"choices"`
 	// Front is the front end whose widgets these are.
 	Front string `json:"front"`
+	// KeepsImmersive: the host keeps each widget's "also in Immersive View" choice.
+	KeepsImmersive bool `json:"keepsImmersive"`
 	// Screens are the widgets each running package provides here, and Roles who owns each part.
 	Screens []PackageScreen `json:"screens,omitempty"`
 	Roles   []RoleState     `json:"roles,omitempty"`
@@ -315,7 +317,7 @@ type UserWidgets struct {
 // UserWidgetList lists the player's widgets for the window.
 func (e *Engine) UserWidgetList(world string) (UserWidgets, error) {
 	req := world
-	out := UserWidgets{World: req, Widgets: []UserWidget{}, Packages: []string{}, Choices: widgetset.Choices(), Front: widgetset.FrontGUI}
+	out := UserWidgets{World: req, Widgets: []UserWidget{}, Packages: []string{}, Choices: widgetset.Choices(), Front: widgetset.FrontGUI, KeepsImmersive: true}
 	var err error
 	if derr := e.Do(func() {
 		world = e.uwWorld(world)
