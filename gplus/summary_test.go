@@ -19,6 +19,16 @@ func TestSummaryFollowsThePresentedViews(t *testing.T) {
 			t.Fatalf("view %+v", v)
 		}
 	}
+	// only the game's own screen lays the client out: in the widgets and text views there is no
+	// layout, so the player's widgets (chat, room) do not stand aside
+	for _, view := range []string{Widgets, TextOnly} {
+		if err := w.SetView(view); err != nil {
+			t.Fatal(err)
+		}
+		if s := w.Summary(); s.Layout != nil {
+			t.Fatalf("%s view: %+v", view, s)
+		}
+	}
 	w.SetPlaces(nil)
 	if s := w.Summary(); len(s.Views) != 0 {
 		t.Fatalf("gone again: %+v", s)

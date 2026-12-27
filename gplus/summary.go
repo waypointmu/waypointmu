@@ -25,7 +25,9 @@ var Roles = []string{"vitals", "room", "map", "inventory", "chat", "group", "sta
 // Summary is a world's GMCP+ state as scripts see it.
 type Summary struct {
 	Active bool      `json:"active"`
-	Layout *string   `json:"layout"` // the assigned look's id; null: none
+	// Layout is the assigned look's id while the game's own screen shows; null otherwise. In the
+	// widgets and text views the game lays nothing out, so the player's widgets have their place.
+	Layout *string   `json:"layout"`
 	Views  []ViewRef `json:"views"`
 }
 
@@ -40,7 +42,7 @@ func roleOf(view string) string {
 func (w *World) Summary() Summary {
 	s := Summary{Views: []ViewRef{}}
 	pr := w.presentation()
-	if p := w.look(); p != nil && p.set.GMCP.Look != nil {
+	if p := w.look(); pr.is == Immersive && p != nil && p.set.GMCP.Look != nil {
 		id := p.set.GMCP.Look.ID
 		s.Layout = &id
 	}
