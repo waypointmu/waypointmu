@@ -71,11 +71,11 @@ func TestWrappingRowPacksButtons(t *testing.T) {
 			Children: []*ui.Node{btn("a", "All"), btn("b", "Newbie"), btn("c", "Gossip"), btn("d", "Guild")}},
 		{ID: "out", Widget: "label", Props: map[string]ui.Value{"text": "messages"}},
 	}}
-	want := "[ All ] [ Newbie ]\n[ Gossip ] [ Guild ]\nmessages"
+	want := "  All     Newbie\n  Gossip     Guild\nmessages"
 	if got := cellsOf(t, root, 24, 6); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
-	want = "[ All ] [ Newbie ] [ Gossip ] [ Guild ]\nmessages"
+	want = "  All     Newbie     Gossip     Guild\nmessages"
 	if got := cellsOf(t, root, 40, 6); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
@@ -94,7 +94,7 @@ func TestColumnTakesItsContentsRows(t *testing.T) {
 		&ui.Node{ID: "out", Widget: "console", Props: map[string]ui.Value{"lines": []ui.Value{"one", "two", "three", "four"}}},
 		label("foot", "the end"),
 	)
-	want := "Demo\nHuman Ranger\n[ Recentre ]\none\ntwo\nthree\nfour\n\n\nthe end"
+	want := "Demo\nHuman Ranger\n  Recentre\none\ntwo\nthree\nfour\n\n\nthe end"
 	if got := cellsOf(t, root, 24, 10); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}

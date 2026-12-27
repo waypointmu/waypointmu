@@ -127,7 +127,12 @@ func (n *navigator) decorate(b *Buffer) {
 		for y := t.Rect.Y; y < t.Rect.Y+t.Rect.H; y++ {
 			for x := t.Rect.X; x < t.Rect.X+t.Rect.W; x++ {
 				if x >= 0 && y >= 0 && x < b.W && y < b.H {
-					b.Cells[y*b.W+x].Attr |= Reverse
+					if ce := &b.Cells[y*b.W+x]; ce.Attr&Pill != 0 {
+						st := pillStyle(pillOn)
+						ce.FG, ce.BG = st.FG, st.BG
+					} else {
+						ce.Attr |= Reverse
+					}
 				}
 			}
 		}

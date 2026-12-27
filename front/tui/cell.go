@@ -20,6 +20,8 @@ const (
 	Underline
 	Reverse
 	Strike
+	// Pill marks a filled control's cells: it draws as nothing, and the focus recolours it.
+	Pill
 )
 
 // Cell is one terminal cell. A wide rune takes two cells: the second has Cont set and no rune.

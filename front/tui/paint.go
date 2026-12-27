@@ -95,12 +95,14 @@ func (p palette) tone(n *ui.Node, def string) Style {
 
 // composer draws one Scene.
 type composer struct {
-	b       *Buffer
-	p       palette
-	targets []Target
-	reader  bool
-	noArt   bool // no character art here (Scene.NoArt)
-	mapT    *MapTier
+	b        *Buffer
+	p        palette
+	targets  []Target
+	reader   bool
+	noArt    bool // no character art here (Scene.NoArt)
+	pointed  bool // Scene.Pointed
+	px, py   int
+	mapT     *MapTier
 	pictures func(name string) ([]byte, error)
 }
 
@@ -108,7 +110,8 @@ type composer struct {
 // order (the keyboard order).
 func Compose(sc Scene) (*Buffer, []Target) {
 	w, h := int(sc.Head.W), int(sc.Head.H)
-	c := &composer{b: NewBuffer(w, h), p: newPalette(sc.Theme, sc.State), noArt: sc.NoArt, mapT: sc.Map, pictures: sc.Pictures}
+	c := &composer{b: NewBuffer(w, h), p: newPalette(sc.Theme, sc.State), noArt: sc.NoArt, mapT: sc.Map, pictures: sc.Pictures,
+		pointed: sc.Pointed, px: sc.PointerX, py: sc.PointerY}
 	if c.p.lcars {
 		c.b.Fill(Rect{0, 0, w, h}, ' ', c.p.withBG(Style{}))
 	}
@@ -405,6 +408,11 @@ func (c *composer) paint(win string, n *ui.Node, r Rect) string {
 			btns := listText(n.Props["buttons"])
 			x := r.X + r.W - 2
 			for i := len(btns) - 1; i >= 0; i-- {
+				if !c.noArt {
+					x -= TextWidth(btns[i]) + 5
+					c.pill(x, r.Y+r.H-1, TextWidth(btns[i])+4, btns[i], pillIdle)
+					continue
+				}
 				s := "[ " + btns[i] + " ]"
 				x -= TextWidth(s) + 1
 				b.Text(x, r.Y+r.H-1, TextWidth(s), s, p.fg("accent"))
@@ -572,6 +580,19 @@ func (c *composer) paint(win string, n *ui.Node, r Rect) string {
 			b.Set(r.X, r.Y, '▐', p.fg(roleOfBlock(st, p)))
 			b.Text(r.X+1, r.Y, r.W-2, " "+s+" ", st)
 			b.Set(r.X+1+min(TextWidth(s)+2, r.W-2), r.Y, '▌', p.fg(roleOfBlock(st, p)))
+		} else if !c.noArt {
+			tone := pillIdle
+			switch t, _ := n.Props["tone"].(string); {
+			case n.Props["enabled"] == false:
+				tone = pillOff
+			case n.Props["state"] == "down":
+				tone = pillOn
+			case t == "alert":
+				tone = pillDanger
+			}
+			if r.H > 0 {
+				c.pill(r.X, r.Y, r.W, s, tone)
+			}
 		} else {
 			st := p.tone(n, "accent")
 			if t, _ := n.Props["tone"].(string); t != "" && t != "dim" {
@@ -587,6 +608,9 @@ func (c *composer) paint(win string, n *ui.Node, r Rect) string {
 		mark := "[ ]"
 		if v, _ := n.Props["value"].(bool); v {
 			mark = "[x]"
+		}
+		if !c.noArt {
+			mark = map[string]string{"[ ]": "☐", "[x]": "☑"}[mark]
 		}
 		s := str(n, "text")
 		put(0, mark+" "+s, text)

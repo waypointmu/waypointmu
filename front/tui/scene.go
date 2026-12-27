@@ -3,8 +3,8 @@
 package tui
 
 import (
-	"github.com/waypointmu/waypointmu/ui/mud3d"
 	"fmt"
+	"github.com/waypointmu/waypointmu/ui/mud3d"
 
 	"github.com/waypointmu/waypointmu/ui"
 	"github.com/waypointmu/waypointmu/ui/wm"
@@ -22,6 +22,9 @@ type Scene struct {
 	// NoArt: the terminal does not show UTF-8, or has fewer than 256 colours, so compiled art's
 	// character grids are not used and a canvas draws its fallback widgets.
 	NoArt bool
+	// Pointed: the pointer is at the cell PointerX, PointerY, and the control there is lit.
+	Pointed            bool
+	PointerX, PointerY int
 	// Map is the display's tier for mapview widgets (MapTierFor). Nil: truecolour, or 16 colours
 	// when NoArt is set.
 	Map *MapTier
