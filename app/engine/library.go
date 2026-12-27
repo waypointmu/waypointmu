@@ -194,7 +194,7 @@ func (e *Engine) Library(worlds []string) []LibItem {
 }
 
 // shippedCovered reports whether the library already has the package that comes with the client: under its own id, or, for a
-// library, under its bare name ("layout-core" for "waypointmu/layout-core": a library installed in the earlier format is listed
+// library, under its bare name ("layout-core" for "c/waypointmu/layout-core": a library installed in the earlier format is listed
 // by that name, and a "restore" row beside it is a second copy of the same thing).
 func shippedCovered(have []LibItem, id string) bool {
 	bare := id[strings.LastIndex(id, "/")+1:]
@@ -480,7 +480,7 @@ func (e *Engine) extItem(v ExtView, worlds []string) LibItem {
 	}
 	li.ClientCaps = clientCapLines(v.Permissions)
 	li.ScreenItems = e.ScreenItemsOn("", v.ID)
-	li.Screen = e.screenLabelFor(perm.Extension, v.ID, strings.HasPrefix(v.ID, "waypointmu/") && v.Signer != "", worlds)
+	li.Screen = e.screenLabelFor(perm.Extension, v.ID, strings.HasPrefix(v.ID, "c/waypointmu/") && v.Signer != "", worlds)
 	if len(v.Scopes) > 0 { // its manifest's scopes (25 2.1; mpkg.ExtManifest.Scopes)
 		li.Scope, li.Scopes = v.Scopes[0], append([]string{}, v.Scopes...)
 		li.CanWorld, li.CanGlobal = slices.Contains(v.Scopes, mpkg.ScopeWorld), slices.Contains(v.Scopes, mpkg.ScopeGlobal)

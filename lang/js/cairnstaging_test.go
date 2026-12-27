@@ -33,7 +33,7 @@ func TestStagingCairnLoads(t *testing.T) {
 	g := newUIRig(t)
 	m := mpkg.NewManager(mpkg.Options{DataDir: t.TempDir(), Asker: yesAsker{}, JS: func(w string) mpkg.Target { return g.rs.PackageTarget(w) }})
 	m.Install(mpkg.Request{World: "w", Arg: stdtest.File(t, key, "c.mudcpk",
-		`{"format":1,"id":"me/usescairn","kind":"world","version":"1.0.0","title":"C","scope":"world",
+		`{"format":1,"id":"dev/me/usescairn","kind":"world","version":"1.0.0","title":"C","scope":"world",
 		"targets":[{"platform":"waypointmu-engine","versions":">=0.0.0","sandbox":"enforced"}],
 		"entries":[{"lang":"js","file":"main.js","priority":1,"libraries":[{"id":"cairn","version":"^0.9"}]}]}`,
 		map[string]string{"main.js": `import * as cairn from "cairn"; export function start() { cairn.wm.window({ id: "cw", title: "C" }, cairn.Stack({}, cairn.Label({ text: "hello" }))); wpmu.events.raise("started", typeof cairn.Label, Object.keys(cairn).length); }`})},
@@ -45,7 +45,7 @@ func TestStagingCairnLoads(t *testing.T) {
 	g.loop.RunUntilIdle()
 	r, ok := g.bus.find("started")
 	if !ok || r.args[0] != "function" {
-		st, why := m.ActivationState("w", "me/usescairn")
+		st, why := m.ActivationState("w", "dev/me/usescairn")
 		t.Fatalf("%s %s\n%s", st, why, strings.Join(g.logs, "\n"))
 	}
 	t.Logf("cairn loaded with %v exports", r.args[1])

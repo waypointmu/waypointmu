@@ -327,7 +327,12 @@ func (m *Manager) commitOffers(world, origin string, p *gmcpkg.Pending, offers [
 		return c.NeedsRun || c.HasCode && c.Trust.RunsCode() || len(c.Permissions) > 0 || c.Takeover != nil ||
 			len(c.UsesCodeOf) > 0
 	})
-	if policy == perm.PushAutomatic && !needs && !plain {
+	if !plain && (policy == perm.PushAutomatic && !needs || scanAnswers(p.Plan)) {
+		if scanAnswers(p.Plan) {
+			for _, c := range p.Plan.Changes {
+				m.logf(world, "%% Installing %s %s from %s without asking: %s, signed with key %.16s.", c.ID, c.Version, origin, c.Scan, c.Signer)
+			}
+		}
 		commit()
 		return
 	}
@@ -525,4 +530,15 @@ func (m *Manager) SwitchOffered(world, id string, on bool) error {
 	}
 	defer m.stdChanged()
 	return g.Activate(world, id, world, a)
+}
+
+// scanAnswers reports that a passing scan answers for every change of a game's offer (gmcpkg's Path.Asks: the game's
+// own world package, needing no more than such a package has anyway), so the player is not asked.
+func scanAnswers(plan gmcpkg.Plan) bool {
+	for _, c := range plan.Changes {
+		if !c.ScanAnswers || c.NeedsRun || len(c.Permissions) > 0 || c.Takeover != nil || len(c.UsesCodeOf) > 0 || len(c.ReadsDataOf) > 0 {
+			return false
+		}
+	}
+	return len(plan.Changes) > 0
 }

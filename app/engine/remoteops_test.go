@@ -244,8 +244,8 @@ func TestStateTreeHasTheDevtoolsData(t *testing.T) {
 	r := attachWorld(t, e, "circlemud")
 	_ = e.Do(func() {
 		r.Data(attKeyT, proto.GmcpMsg{T: "gmcp", Session: attKeyT, Package: "Room.Info", Data: []byte(`{"num":1,"apiToken":"zzz"}`)}, true)
-		e.dt.Log(devtools.LogEntry{Level: "error", Source: "js", Owner: "waypointmu/map", Text: "map failed: connect bob hunter22", Session: attTab})
-		e.dt.Log(devtools.LogEntry{Level: "warn", Source: "lua", Owner: "waypointmu/chat", Text: "chat warns", Session: attTab})
+		e.dt.Log(devtools.LogEntry{Level: "error", Source: "js", Owner: "c/waypointmu/map", Text: "map failed: connect bob hunter22", Session: attTab})
+		e.dt.Log(devtools.LogEntry{Level: "warn", Source: "lua", Owner: "c/waypointmu/chat", Text: "chat warns", Session: attTab})
 	})
 	reg := e.State()
 	net, err := reg.Get("devtools/network?world=" + attTab)

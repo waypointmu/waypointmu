@@ -27,7 +27,7 @@ func TestLinkStdFolder(t *testing.T) {
 	}
 
 	dev := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dev, "mudpackage.json"), []byte(`{"format":1,"id":"waypointmu/editor","kind":"extension","version":"0.0.1"}`), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dev, "mudpackage.json"), []byte(`{"format":1,"id":"c/waypointmu/editor","kind":"extension","version":"0.0.1"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	var err error

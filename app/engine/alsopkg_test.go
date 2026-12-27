@@ -97,7 +97,7 @@ func TestTwoLanguagePackage(t *testing.T) {
 				}
 			}
 
-			if err := install("me/two", alsoScript(entry), alsoScript(also)); err != nil {
+			if err := install("dev/me/two", alsoScript(entry), alsoScript(also)); err != nil {
 				t.Fatal(err)
 			}
 			eventually(t, r, "both scripts", func() bool { return r.has("lua up") && r.has("js up") })
@@ -109,7 +109,7 @@ func TestTwoLanguagePackage(t *testing.T) {
 			check("installed", both)
 			op := func(name string) {
 				t.Helper()
-				if _, err := e.LibraryOp(LibOp{Op: name, ID: "me/two", World: world}); err != nil {
+				if _, err := e.LibraryOp(LibOp{Op: name, ID: "dev/me/two", World: world}); err != nil {
 					t.Fatalf("%s: %v", name, err)
 				}
 			}
@@ -129,10 +129,10 @@ func TestTwoLanguagePackage(t *testing.T) {
 			check("uninstalled", none)
 
 			// a script of also that does not load stops the whole package
-			err = install("me/broken", alsoScript(entry), map[string]string{"lua": "syntax(", "js": "export function start( {"}[also])
+			err = install("dev/me/broken", alsoScript(entry), map[string]string{"lua": "syntax(", "js": "export function start( {"}[also])
 			check("broken", none)
 			var state, why string
-			_ = e.Do(func() { s, w := e.pkgManager().ActivationState(world, "me/broken"); state, why = string(s), w })
+			_ = e.Do(func() { s, w := e.pkgManager().ActivationState(world, "dev/me/broken"); state, why = string(s), w })
 			if state == "running" || !strings.Contains(why, "also b."+also) && also == "lua" {
 				t.Errorf("state %q %q (install: %v)", state, why, err)
 			}

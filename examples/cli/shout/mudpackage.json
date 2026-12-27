@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "id": "example/shout",
+  "id": "dev/example/shout",
   "kind": "world",
   "version": "1.0.0",
   "title": "Shout",

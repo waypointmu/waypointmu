@@ -7,11 +7,17 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/waypointmu/waypointmu/pkg"
 )
 
 // The object editor comes with the client: the first start installs it, with no question and no
 // network, and it stays installed across starts.
 func TestShippedPackagesAreInstalled(t *testing.T) {
+	// the releases there are signed for a root: without a built-in one nothing of them is trusted
+	if len(pkg.DefaultRoots) == 0 {
+		t.Skip("no root is built in yet (pkg/std.go)")
+	}
 	t.Setenv("TFLIBDIR", "")
 	src, err := filepath.Glob("../../../waypointmu-packages/packages/*.mudcpk")
 	if err != nil || len(src) == 0 {
@@ -45,7 +51,7 @@ func TestShippedPackagesAreInstalled(t *testing.T) {
 			found := false
 			_ = e.Do(func() {
 				for _, it := range e.pkgManager().LibraryItems() {
-					found = found || it.ID == "waypointmu/object-editor-client"
+					found = found || it.ID == "c/waypointmu/object-editor-client"
 				}
 			})
 			if found {

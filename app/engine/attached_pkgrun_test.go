@@ -94,7 +94,7 @@ func TestAttachedPackageHearsRelayGMCP(t *testing.T) {
 	_ = e.Do(func() {
 		run.Data(attKeyT, proto.GmcpMsg{T: "gmcp", Package: "Room.Info", Data: []byte(`{"num":7,"name":"Old"}`)}, false)
 	})
-	installAttachedStd(t, e, r, attTab, "me/room", "js", src)
+	installAttachedStd(t, e, r, attTab, "dev/me/room", "js", src)
 	eventually(t, r, "the start", func() bool { return strings.Contains(link.all(), "ready") })
 	if got := link.all(); !strings.Contains(got, `ready {"name":"Old","num":7`) || !strings.Contains(got, "replayed=true") {
 		t.Fatalf("the replayed state at the start: %s", got)
@@ -134,7 +134,7 @@ func TestAttachedReplayFeedsStore(t *testing.T) {
 	_ = e.Do(func() {
 		run.Data(attKeyT, proto.GmcpMsg{T: "gmcp", Package: "Room.Info", Data: []byte(`{"num":7}`)}, false)
 	})
-	installAttachedStd(t, e, r, attTab, "me/room", "js", src)
+	installAttachedStd(t, e, r, attTab, "dev/me/room", "js", src)
 	eventually(t, r, "the start", func() bool { return link.all() != "" })
 	t.Logf("sent: %s", link.all())
 	if !strings.Contains(link.all(), `"num":7`) {

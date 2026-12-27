@@ -27,7 +27,7 @@ func (p *panelHost) SaveFile(_, name string, _ []js.DialogFilter, start string) 
 	return p.save, nil
 }
 
-const dialogManifest = `{"format":1,"id":"someone/dialogpkg","kind":"extension","version":"1.0.0","title":"Dialogs","scope":"global",
+const dialogManifest = `{"format":1,"id":"dev/someone/dialogpkg","kind":"extension","version":"1.0.0","title":"Dialogs","scope":"global",
 "targets":[{"platform":"waypointmu-client","versions":"*","sandbox":"enforced"}],
 "permissions":[{"name":"waypointmu-engine/ui:screen","reason":"screen"},{"name":"waypointmu-engine/dialog:files","reason":"panels"}],
 "entries":[{"lang":"js","file":"main.js","priority":1}]}`
@@ -63,7 +63,7 @@ func TestDialogsThroughTheEngine(t *testing.T) {
 	}
 	host := &panelHost{open: in, save: filepath.Join(files, "out.mush")}
 	s := newScreenEngineWith(t, true, func(o *Options) { o.Dialogs = host })
-	const pkg, id = "someone/dialogpkg", "ded"
+	const pkg, id = "dev/someone/dialogpkg", "ded"
 	_, port := startLoginGame(t)
 	if _, err := s.e.Connect(WorldSpec{Name: "mush", Host: "127.0.0.1", Port: port}); err != nil {
 		t.Fatal(err)

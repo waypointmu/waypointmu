@@ -32,7 +32,7 @@ func TestForgetWorldHistoryEmptiesPackageStore(t *testing.T) {
 	_ = e.Do(func() {
 		run.Session(attKeyT, proto.SessionInfo{ID: "s1", Name: "trek", Host: "trek.example", Port: 4201, State: proto.StateConnected})
 	})
-	installAttachedStd(t, e, r, attTab, "me/chatlike", "js", histSrc, "store")
+	installAttachedStd(t, e, r, attTab, "dev/me/chatlike", "js", histSrc, "store")
 	clear := func() {
 		link.mu.Lock()
 		link.sent = nil

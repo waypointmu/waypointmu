@@ -12,7 +12,7 @@ import (
 // macro of that name, comes first. It reports whether the line was a package's.
 func (e *Engine) packageSlash(world, text string) bool {
 	word, ok := strings.CutPrefix(text, "/")
-	if !ok || world == "" || e.sc == nil || e.sc.reg == nil {
+	if !ok || world == "" || e.sc == nil || e.sc.reg == nil || e.secretTyping(world, text) {
 		return false
 	}
 	if i := strings.IndexFunc(word, unicode.IsSpace); i >= 0 {

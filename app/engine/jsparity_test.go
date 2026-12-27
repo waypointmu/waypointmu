@@ -40,7 +40,7 @@ func TestStdPackageParity(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			file := stdtest.File(t, key, "p.mudcpk", `{"format":1,"id":"me/parity","kind":"world","version":"1.0.0","title":"Parity","scope":"world",
+			file := stdtest.File(t, key, "p.mudcpk", `{"format":1,"id":"dev/me/parity","kind":"world","version":"1.0.0","title":"Parity","scope":"world",
 				"targets":[{"platform":"waypointmu-client","versions":">=0.0.0","sandbox":"enforced"}],
 				"permissions":[{"name":"lines","reason":"r"},{"name":"send","reason":"r"},{"name":"input","reason":"r"}],
 				"entries":[{"lang":"`+lang+`","file":"main.`+lang+`","priority":1}]}`, map[string]string{"main." + lang: parityEntries[lang]})
@@ -94,13 +94,13 @@ func TestStdPackageParity(t *testing.T) {
 				s, err := e.pkgManager().Std()
 				if err == nil {
 					yes := true
-					err = s.SetGrant(w, "me/parity", w, "input", &yes)
+					err = s.SetGrant(w, "dev/me/parity", w, "input", &yes)
 				}
 				if err != nil {
 					t.Error(err)
 				}
-				e.Packages().Package(w, "-d me/parity")
-				e.Packages().Package(w, "-e me/parity")
+				e.Packages().Package(w, "-d dev/me/parity")
+				e.Packages().Package(w, "-e dev/me/parity")
 			})
 			time.Sleep(200 * time.Millisecond) // a JavaScript package loads off the call
 			use(e, r, g, w)

@@ -98,8 +98,8 @@ func TestStdGMCPSupports(t *testing.T) {
 		t.Run(lang, func(t *testing.T) {
 			s := newScreenEngine(t, false)
 			_, heard := heardGame(t, s, "gm")
-			installStd(t, s, "gm", "me/silent", lang, "", strings.Replace(script[lang], "%s", "Silent", 1))
-			installStd(t, s, "gm", "me/asker", lang, declared, strings.Replace(script[lang], "%s", "Asked", 1))
+			installStd(t, s, "gm", "dev/me/silent", lang, "", strings.Replace(script[lang], "%s", "Silent", 1))
+			installStd(t, s, "gm", "dev/me/asker", lang, declared, strings.Replace(script[lang], "%s", "Asked", 1))
 			eventually(t, s.r, "Core.Supports.Add", func() bool { return strings.Contains(heard(), "Waypoint.Asked 1") })
 			if strings.Contains(heard(), "Waypoint.Silent") {
 				t.Fatalf("a package without the permission changed Core.Supports:\n%q", heard())
@@ -139,7 +139,7 @@ func TestStdGMCPSendPermission(t *testing.T) {
 			t.Run(lang+"/"+c.name, func(t *testing.T) {
 				s := newScreenEngine(t, false)
 				_, heard := heardGame(t, s, "gm")
-				installStd(t, s, "gm", "me/asker", lang, c.declares+send, script[lang])
+				installStd(t, s, "gm", "dev/me/asker", lang, c.declares+send, script[lang])
 				eventually(t, s.r, "the package's report", func() bool {
 					return strings.Contains(heard(), "DONE") || strings.Contains(heard(), "ERR ")
 				})
@@ -158,7 +158,7 @@ func TestStdGMCPSendPermission(t *testing.T) {
 				}
 				i := strings.Index(h, "ERR ")
 				msg, _, _ := strings.Cut(h[i:], "\n")
-				if !strings.Contains(msg, "permission denied") || !strings.Contains(msg, "does not have") || !strings.Contains(msg, "me/asker needs the") {
+				if !strings.Contains(msg, "permission denied") || !strings.Contains(msg, "does not have") || !strings.Contains(msg, "dev/me/asker needs the") {
 					t.Fatalf("refusal text: %q", msg)
 				}
 				if c.name == "undeclared" {

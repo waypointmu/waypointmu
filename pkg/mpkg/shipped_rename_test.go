@@ -8,12 +8,12 @@ import (
 	"testing"
 )
 
-// The object editor changed its id (waypointmu/object-editor to waypointmu/object-editor-client) with
+// The object editor changed its id (c/waypointmu/object-editor to c/waypointmu/object-editor-client) with
 // the same version. A data folder that has the old one must end with the new one only, with what the
 // old one stored, and a restart must not bring either back or leave a record of the old.
 func TestInstallShippedRetiresARenamedPackage(t *testing.T) {
 	m, _, _, repo := stdSetup(t)
-	const old, id = "waypointmu/object-editor", "waypointmu/object-editor-client"
+	const old, id = "c/waypointmu/object-editor", "c/waypointmu/object-editor-client"
 	m.o.Std.Shipped = []string{old, id}
 	done, _ := ok(t)
 
@@ -76,7 +76,7 @@ func TestInstallShippedRetiresARenamedPackage(t *testing.T) {
 // A data folder that already has both (the state this was written for) is put right by the next start.
 func TestInstallShippedRetiresARenamedPackageAlreadyBeside(t *testing.T) {
 	m, _, _, repo := stdSetup(t)
-	const old, id = "waypointmu/object-editor", "waypointmu/object-editor-client"
+	const old, id = "c/waypointmu/object-editor", "c/waypointmu/object-editor-client"
 	m.o.Std.Shipped = []string{old, id}
 	done, _ := ok(t)
 	oman, ofiles := clientExt(old, "1.1.5", "send")
@@ -100,7 +100,7 @@ func TestInstallShippedRetiresARenamedPackageAlreadyBeside(t *testing.T) {
 // A package of the old id for a world is another package (the repository's 1.0.1): it stays.
 func TestInstallShippedLeavesAWorldPackageOfTheOldID(t *testing.T) {
 	m, _, _, repo := stdSetup(t)
-	const old, id = "waypointmu/object-editor", "waypointmu/object-editor-client"
+	const old, id = "c/waypointmu/object-editor", "c/waypointmu/object-editor-client"
 	m.o.Std.Shipped = []string{old, id}
 	done, _ := ok(t)
 	wman, wfiles := worldPkg(old, "1.0.1", "")
@@ -118,7 +118,7 @@ func TestInstallShippedLeavesAWorldPackageOfTheOldID(t *testing.T) {
 // (and the other way round), and no start may retire either.
 func TestInstallShippedKeepsBothEditors(t *testing.T) {
 	m, _, _, repo := stdSetup(t)
-	const oe, off = "waypointmu/object-editor-client", "waypointmu/offline-editor-client"
+	const oe, off = "c/waypointmu/object-editor-client", "c/waypointmu/offline-editor-client"
 	if _, has := shippedRenames[off]; has {
 		t.Fatal("the offline editor is a split, it replaces no package")
 	}

@@ -68,7 +68,7 @@ func TestAskedPermissionDeniedIsNotAskedAgain(t *testing.T) {
 // What a client-level extension did not declare is refused with no question.
 func TestUndeclaredPermissionIsNotAsked(t *testing.T) {
 	c := newClientRig(t)
-	r := c.extension(false, "someone/ext", `export function start() {}`)
+	r := c.extension(false, "dev/someone/ext", `export function start() {}`)
 	got := c.run(r, `wpmu.ui.menu.section.set({id: "s", title: "S", items: []})`)
 	if !strings.HasPrefix(got, "error") || len(c.asked) != 0 {
 		t.Fatalf("%s, asked %d", got, len(c.asked))

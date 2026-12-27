@@ -21,7 +21,7 @@ message the page addresses to a world reaches only that world's realm, which can
 
 ### Who may
 
-- Only a package that is **signed for `waypointmu/*`** by a key our root certifies (sole-signed), or a **folder linked
+- Only a package that is **signed for `c/waypointmu/*`** by a key our root certifies (sole-signed), or a **folder linked
   with developer mode on**. Every library running in its realm must be ours too. The player's own scripts, other
   publishers' packages, trusted repositories, trusted file authors and game-delivered packages of other names are
   refused (`mpkg.stdScreens`).

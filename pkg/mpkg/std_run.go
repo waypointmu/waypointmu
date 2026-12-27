@@ -308,7 +308,7 @@ type StdHost struct {
 }
 
 // stdScreens says a loaded package may show its own web page inside a client (docs/adr/0006): one
-// of ours, signed by a key the built-in root certifies for waypointmu/*, or a folder the player
+// of ours, signed by a key the built-in root certifies for c/waypointmu/*, or a folder the player
 // linked with developer mode on. Every library running in its realm must pass the same test.
 func stdScreens(l gmcpkg.Loaded) bool {
 	if !l.RunsCode {
@@ -322,9 +322,9 @@ func stdScreens(l gmcpkg.Loaded) bool {
 }
 
 // Official reports whether a loaded package is the client's own, the highest trust tier
-// (docs/design/28-client-level-packages.md): signed for waypointmu/* by a key the built-in root
+// (docs/design/28-client-level-packages.md): signed for c/waypointmu/* by a key the built-in root
 // certifies AND named in the client's shipped list (StdOptions.Shipped), with every library it
-// runs from waypointmu/* too; or a folder the player linked in developer mode. A package that
+// runs from c/waypointmu/* too; or a folder the player linked in developer mode. A package that
 // merely comes from the registry is not official, even signed by our root, unless it is in
 // the shipped list. Official is trust, not permission: what the package may do is still what
 // its manifest declares and the player (or, for a shipped one, the client) allowed.

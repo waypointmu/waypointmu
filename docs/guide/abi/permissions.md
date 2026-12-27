@@ -27,7 +27,7 @@ Wording is the sentence the prompt shows, followed by the string in brackets (`p
 | `session:send` | world | send commands to the world | send commands to this world |
 | `session:capture` | world | send quietly and read the replies (`session.capture`) | send commands to this world quietly and read the game's replies to them |
 | `session:lines` | world | read the game's text | read the text the game sends |
-| `input` | world | see and change what the player types, passwords included | see everything you type, passwords included, and change it, drop it or send something else in its place |
+| `input` | world | see and change what the player types (never password entries) | read and change what you type |
 | `gmcp:<pkg>` | world | send/claim GMCP package `<pkg>` (covers `<pkg>.*` sub-packages) | use the game's `<pkg>` data |
 | `gmcp:supports` | world | edit Core.Supports | change what data the game sends (GMCP Core.Supports) |
 | `store` | world | own key/value, db, files | keep its own data |
@@ -41,7 +41,7 @@ Wording is the sentence the prompt shows, followed by the string in brackets (`p
 | `ui:slot`, `ui:slot:<slot>` | world | items in a place the shell lays out: `input.above`, `input.below`, `status.left`, `status.right`, `header.right` (`wpmu.ui.slot`, or `wpmu.ui.target("shell:<slot>")`). `ui:slot:status.right` is that slot only; the blank `ui:slot` is any slot; includes `ui:bar`; a click runs the package's function as the player's own act; a client-level extension naming another world also needs `ui:worlds` | put things in the `<slot>` place on your screen (blank: show buttons in the input area, the status bar or a corner of the game) |
 | `ui:overlay` | world | attach items (inline, edge, over) to the package's OWN windows and to windows of packages in its own namespace, and inline or edge items to the text area (`wpmu.ui.target`). No warning, no target suffix | put items on its own windows (and those of packages from the same author) |
 | `ui:overlay.cover` | world | draw items OVER the text area (`window:textport`, mode `over`). One target, so no suffix; never granted to a package a game delivered | draw over your game text |
-| `ui:overlay.other:<window key>[#<region>]` | world | attach items to a window of a package in ANOTHER namespace, for example `ui:overlay.other:pkg:waypointmu/waypoint-chat/messages#feed`. The grant covers that window (a window covers its regions) and nothing else; a different window asks again. The blank `ui:overlay.other` is any such window and carries the hardest warning. Never granted to a package a game delivered | draw over the window `<key>` of another package (blank: over ANY window of ANY other package) |
+| `ui:overlay.other:<window key>[#<region>]` | world | attach items to a window of a package in ANOTHER namespace, for example `ui:overlay.other:pkg:c/waypointmu/waypoint-chat/messages#feed`. The grant covers that window (a window covers its regions) and nothing else; a different window asks again. The blank `ui:overlay.other` is any such window and carries the hardest warning. Never granted to a package a game delivered | draw over the window `<key>` of another package (blank: over ANY window of ANY other package) |
 | `ui:workspace` | world | take over the window | take over the whole window with a workspace |
 | `ui:screen` | world | show a sandboxed web screen (official or developer-linked only) | show its own screen (a web page without network access) inside the app |
 | `packages:install` | world | install other packages | install other packages |
@@ -122,7 +122,7 @@ Per function: the Permission column of `wpmu-api-reference.md`. Cross-cutting ru
 | `permission denied: <folder> is only for the client's own client-level extensions` | `api_fsshared.go` |
 | `permission denied: naming a world is for client-level extensions` | `api_sessions.go` |
 | `permission denied: scripts are off in <world>` | `api_sessions.go` |
-| `permission denied: only packages signed as waypointmu/* or a folder linked in developer mode may show a screen` | `api_screen.go` |
+| `permission denied: only packages signed as c/waypointmu/* or a folder linked in developer mode may show a screen` | `api_screen.go` |
 | `permission denied: ui:screen` / `ui:screen was declined` | `api_screen.go` |
 | `permission denied: that file was not picked in a file panel by this extension` | `api_dialog.go` |
 | `a world package cannot reach the whole client; ask its author for an extension` | install refusal, `perm.ErrWorldClientReach` |
@@ -250,18 +250,18 @@ The screen permissions are decided by WHAT a call targets, not by the call (`wpm
 | `shell:<slot>` | `ui:slot:<slot>` (or the blank `ui:slot`; `input.above` also `ui:bar`, `ui:bar:input.above`) | yes |
 | a window of another namespace | `ui:overlay.other:<key>[#<region>]` (or the blank form) | yes |
 
-The namespace is the part of a package id before the slash (`typhon/nexus-ui` is in `typhon`). `ui:overlay.other` therefore never covers the player's own windows, Mudlet's or the game's: those have no namespace a package can share.
+The namespace is the part of a package id before the slash (`mu/typhon/nexus-ui` is in `typhon`). `ui:overlay.other` therefore never covers the player's own windows, Mudlet's or the game's: those have no namespace a package can share.
 
 A manifest declares the exact targets it wants; the prompt lists them, and a grant covers only those. Asking for a target the grant does not cover prompts again (`wpmu.ui.target(address).request(why)` asks for exactly the permission the target needs and names the target in the prompt).
 
 ### Warnings
 
-For a package that is not the client's own (not `Official`, not under `waypointmu/`) the prompt carries a plain-words warning when it asks for a screen permission that reaches beyond its own windows: a shell slot, the text area, another namespace's window.
+For a package that is not the client's own (not `Official`, not under `c/waypointmu/`) the prompt carries a plain-words warning when it asks for a screen permission that reaches beyond its own windows: a shell slot, the text area, another namespace's window.
 
 - Named target: "This package is not from WaypointMU. It will be able to put things on your screen (status.right). Only allow it if you trust it." (`draw over your game text`, `draw over another package's window (<key>)` for the others.)
 - Blank form (any target): "This package is not from WaypointMU. It asks to put things on ANY part of your screen ... Only allow it if you completely trust it. Safer: ask its author to name the exact places it needs." (`ANY window of ANY other package` for `ui:overlay.other`.)
 
-The Package Manager shows the label "third party: can draw on screen" (the blank form: "third party: can draw ANYWHERE on screen") for as long as the package holds such a permission, and a per-package "On-screen items" switch. A package changing only its own windows gets no warning and no label. The client's own `waypointmu/*` packages are never warned, and skip the prompt only for the plain shell slots (`ui:slot`, `ui:bar`, named or blank), never for `ui:overlay.cover` or `ui:overlay.other`.
+The Package Manager shows the label "third party: can draw on screen" (the blank form: "third party: can draw ANYWHERE on screen") for as long as the package holds such a permission, and a per-package "On-screen items" switch. A package changing only its own windows gets no warning and no label. The client's own `c/waypointmu/*` packages are never warned, and skip the prompt only for the plain shell slots (`ui:slot`, `ui:bar`, named or blank), never for `ui:overlay.cover` or `ui:overlay.other`.
 
 ### Who can ever hold them
 

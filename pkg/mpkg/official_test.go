@@ -24,12 +24,12 @@ func clientExt(id, version string, perms ...string) (string, map[string]string) 
 		map[string]string{"main.js": "export function start() {}"}
 }
 
-// A shipped, signed-for-waypointmu/* client-level extension is official: it runs for the whole
+// A shipped, signed-for-c/waypointmu/* client-level extension is official: it runs for the whole
 // client at once, holds exactly what its manifest declares with no question, and the principal
 // the engine builds for it carries the flag.
 func TestShippedClientExtensionIsOfficial(t *testing.T) {
 	m, _, a, repo := stdSetup(t)
-	const id = "waypointmu/editor"
+	const id = "c/waypointmu/editor"
 	m.o.Std.Shipped = []string{id}
 	man, files := clientExt(id, "1.0.0", "send", "lines", "process", "waypointmu-engine/worlds:session", "waypointmu-engine/session:reconnect", "waypointmu-engine/ui:screen", "fs:read:~/.wpmu/objedit", "fs:write:~/.wpmu/objedit")
 	done, _ := ok(t)
@@ -82,12 +82,12 @@ func TestShippedClientExtensionIsOfficial(t *testing.T) {
 	}
 }
 
-// Signed for waypointmu/* is not enough: the package must be in the client's shipped list. One
+// Signed for c/waypointmu/* is not enough: the package must be in the client's shipped list. One
 // that came from the registry (or any other way) is not official and cannot hold worlds:session,
 // even if it declares it and the player agrees.
 func TestRegistryExtensionIsNotOfficial(t *testing.T) {
 	m, _, _, repo := stdSetup(t)
-	const id = "waypointmu/editor"
+	const id = "c/waypointmu/editor"
 	m.o.Std.Shipped = nil // not part of the client's own set
 	man, files := clientExt(id, "1.0.0", "send", "lines", "process", "waypointmu-engine/worlds:session")
 	repo.Add(man, files)
@@ -116,7 +116,7 @@ func TestRegistryExtensionIsNotOfficial(t *testing.T) {
 // extension is not moved client-wide.
 func TestShippedHoldsOnlyWhatItDeclares(t *testing.T) {
 	m, _, _, repo := stdSetup(t)
-	const id = "waypointmu/editor"
+	const id = "c/waypointmu/editor"
 	m.o.Std.Shipped = []string{id}
 	man, files := clientExt(id, "1.0.0", "lines")
 	done, _ := ok(t)
@@ -147,7 +147,7 @@ func (r pkgRecordsTest) Remember(p perm.Principal, c perm.Capability, w string) 
 // client-wide without a client-level question.
 func TestShippedExtensionReplacesAnEarlierWorldPackage(t *testing.T) {
 	m, _, a, repo := stdSetup(t)
-	const id = "waypointmu/editor"
+	const id = "c/waypointmu/editor"
 	m.o.Std.Shipped = []string{id}
 	man, files := worldPkg(id, "1.0.0", "")
 	repo.Add(man, files)

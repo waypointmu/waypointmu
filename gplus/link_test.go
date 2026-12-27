@@ -49,7 +49,7 @@ func TestLinksShareOnlyWhatIsLinked(t *testing.T) {
 		}
 	}
 	add("a/base", lookFiles("", `<label id="t" text="base"/>`))
-	add("a/look", lookFiles("red", `<label id="t" text="red"/><label id="s" text="{@Secret:x}"/><label id="u" text="{@UI:k}"/><label id="f" text="{fn:f}"/>`))
+	add("dev/a/look", lookFiles("red", `<label id="t" text="red"/><label id="s" text="{@Secret:x}"/><label id="u" text="{@UI:k}"/><label id="f" text="{fn:f}"/>`))
 	if err := w.Publish("a/base", "Secret", map[string]any{"x": "base's"}); err != nil {
 		t.Fatal(err)
 	}
@@ -62,23 +62,23 @@ func TestLinksShareOnlyWhatIsLinked(t *testing.T) {
 	if n := place("red"); n["main/t"].Props["text"] != "base" || len(h.selected) != 0 {
 		t.Fatal("unlinked", n["main/t"].Props, h.selected)
 	}
-	if _, ok := w.Local("a/look", "Secret"); ok {
+	if _, ok := w.Local("dev/a/look", "Secret"); ok {
 		t.Fatal("unlinked reads published data")
 	}
-	if _, ok := w.Local("a/look", UIPackage); ok {
+	if _, ok := w.Local("dev/a/look", UIPackage); ok {
 		t.Fatal("unlinked shares UI")
 	}
-	h.links["a/look"] = []string{"a/base"}
+	h.links["dev/a/look"] = []string{"a/base"}
 	w.Relink()
 	n := place("red")
 	if n["main/t"].Props["text"] != "red" || n["main/s"].Props["text"] != "base's" || n["main/u"].Props["text"] != "base's UI" {
 		t.Fatal("linked", n["main/t"].Props, n["main/s"].Props, n["main/u"].Props)
 	}
-	if !slices.Equal(h.selected, []string{"a/look true"}) {
+	if !slices.Equal(h.selected, []string{"dev/a/look true"}) {
 		t.Fatal(h.selected)
 	}
 	// the base reads nothing of its dependent
-	if err := w.Publish("a/look", "Mine", map[string]any{}); err != nil {
+	if err := w.Publish("dev/a/look", "Mine", map[string]any{}); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := w.Local("a/base", "Mine"); ok {
@@ -86,24 +86,24 @@ func TestLinksShareOnlyWhatIsLinked(t *testing.T) {
 	}
 	// leaving the look drops what its code published
 	place("")
-	if _, ok := w.published["a/look"]; ok {
+	if _, ok := w.published["dev/a/look"]; ok {
 		t.Fatal("published data outlived the look")
 	}
 	// the link ends: it is an ordinary package again, and its code runs as one
 	h.selected = nil
-	h.links["a/look"] = nil
+	h.links["dev/a/look"] = nil
 	w.Relink()
-	if n := place("red"); n["main/t"].Props["text"] != "base" || !slices.Contains(h.selected, "a/look true") {
+	if n := place("red"); n["main/t"].Props["text"] != "base" || !slices.Contains(h.selected, "dev/a/look true") {
 		t.Fatal("after the link", n["main/t"].Props, h.selected)
 	}
 	// a dependency of a dependency is not linked through it
-	h.links["a/look"], h.links["a/base"] = []string{"a/base"}, []string{"a/root"}
+	h.links["dev/a/look"], h.links["a/base"] = []string{"a/base"}, []string{"a/root"}
 	add("a/root", lookFiles("", `<label id="t" text="root"/>`))
 	if err := w.Publish("a/root", "Deep", map[string]any{}); err != nil {
 		t.Fatal(err)
 	}
 	w.Relink()
-	if _, ok := w.Local("a/look", "Deep"); ok {
+	if _, ok := w.Local("dev/a/look", "Deep"); ok {
 		t.Fatal("linked through a dependency")
 	}
 }
@@ -111,7 +111,7 @@ func TestLinksShareOnlyWhatIsLinked(t *testing.T) {
 // A linked look package lists and shows only what the places route, by its own routes or its
 // dependency's: its own view first.
 func TestLinkedNavFollowsThePlaces(t *testing.T) {
-	h := &linkHost{fakeHost: fakeHost{subs: map[string]bool{}}, links: map[string][]string{"a/look": {"a/base"}}}
+	h := &linkHost{fakeHost: fakeHost{subs: map[string]bool{}}, links: map[string][]string{"dev/a/look": {"a/base"}}}
 	e := New(Options{Caps: guiCaps, Host: h})
 	w := e.Open("s1", "w", "mud.example.org:4000")
 	pack := func(id, look, routes, layout string) {
@@ -128,14 +128,14 @@ func TestLinkedNavFollowsThePlaces(t *testing.T) {
 		}
 	}
 	pack("a/base", "", `<route kind="room" view="helm"/><route kind="room" view="log"/><route kind="hold" view="far"/>`, ``)
-	pack("a/look", `<look id="red"/>`, `<route kind="room" view="helm"/>`,
+	pack("dev/a/look", `<look id="red"/>`, `<route kind="room" view="helm"/>`,
 		`<button id="log" text="l"><on event="click" show="log"/></button><button id="far" text="f"><on event="click" show="far"/></button>`)
 	w.SetPlaces([]gnext.Place{{Kind: "room", ID: "1", Theme: "red"}})
 	var nav []string
 	for _, n := range w.Model().Nav {
 		nav = append(nav, n.Package+" "+n.Name)
 	}
-	if want := []string{"a/look helm", "a/base log"}; !slices.Equal(nav, want) {
+	if want := []string{"dev/a/look helm", "a/base log"}; !slices.Equal(nav, want) {
 		t.Fatal(nav)
 	}
 	if err := w.Activate(Event{Target: "main/far", Event: "click"}); err != nil || len(w.shows) != 0 {

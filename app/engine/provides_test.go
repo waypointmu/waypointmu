@@ -13,19 +13,19 @@ const providesJSON = `[
  {"role":"other","window":"mf-loot","name":"Loot","icon":"$","description":"Drops.","region":"left"},{"role":"other","window":"bad","region":"middle"},{"role":"","window":"x"}]`
 
 func TestRoleOwners(t *testing.T) {
-	core := roleDecl{ID: "waypointmu/waypoint-chat", Kind: "world"} // the shipped ones say so
+	core := roleDecl{ID: "c/waypointmu/waypoint-chat", Kind: "world"} // the shipped ones say so
 	world := roleDecl{ID: "game", Kind: "world", Provides: []byte(providesJSON)}
 	app := roleDecl{ID: "a/talk", Kind: "app", Provides: []byte(`[{"role":"chat","window":"talk"}]`)}
-	instead := roleDecl{ID: "a/better", Kind: "app", Provides: []byte(`[{"role":"chat","window":"b","insteadOf":["waypointmu/waypoint-chat"]}]`)}
+	instead := roleDecl{ID: "a/better", Kind: "app", Provides: []byte(`[{"role":"chat","window":"b","insteadOf":["c/waypointmu/waypoint-chat"]}]`)}
 	other := roleDecl{ID: "game2", Kind: "world", Provides: []byte(providesJSON)}
 	for _, c := range []struct {
 		decls  []roleDecl
 		chosen string
 		want   string
 	}{
-		{[]roleDecl{core, app}, "", "waypointmu/waypoint-chat"},
+		{[]roleDecl{core, app}, "", "c/waypointmu/waypoint-chat"},
 		{[]roleDecl{core, world, app}, "", "game"},
-		{[]roleDecl{core, world}, "waypointmu/waypoint-chat", "waypointmu/waypoint-chat"},
+		{[]roleDecl{core, world}, "c/waypointmu/waypoint-chat", "c/waypointmu/waypoint-chat"},
 		{[]roleDecl{core, instead}, "", "a/better"},
 		{[]roleDecl{app}, "", "a/talk"},
 		{[]roleDecl{world, other}, "", ""},
@@ -47,7 +47,7 @@ func TestRoleOwners(t *testing.T) {
 // windows in place and holds.
 func TestRoleChoiceAndMessages(t *testing.T) {
 	e, _ := newEngine(t)
-	decls := []roleDecl{{ID: "waypointmu/waypoint-chat"}, {ID: "game", Kind: "world", Provides: []byte(providesJSON)}}
+	decls := []roleDecl{{ID: "c/waypointmu/waypoint-chat"}, {ID: "game", Kind: "world", Provides: []byte(providesJSON)}}
 	e.roleSource = func(string, string) []roleDecl { return decls }
 	_ = e.Do(func() {
 		start := `{"v":1,"mode":"snap","root":{"kind":"split","dir":"row","sizes":[0.7,0.3],"kids":[{"kind":"text"},{"kind":"region","id":"r","tabs":["win:mf-comms"],"active":"win:mf-comms"}]},"floats":{},"closed":["win:waypoint-chat"],"collapsed":[],"input":"full"}`
@@ -68,7 +68,7 @@ func TestRoleChoiceAndMessages(t *testing.T) {
 		if closed() != "" {
 			t.Fatal("not opened:", closed())
 		}
-		if err := e.chooseRole("w", "chat", "waypointmu/waypoint-chat"); err != nil {
+		if err := e.chooseRole("w", "chat", "c/waypointmu/waypoint-chat"); err != nil {
 			t.Fatal(err)
 		}
 		if closed() != "win:mf-comms" {

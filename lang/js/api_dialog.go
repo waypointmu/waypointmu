@@ -155,8 +155,8 @@ func (r *Realm) dialogGate() (*Dialogs, error) {
 
 // dialogRenames are the extension ids that changed, by old id: what was remembered under the old id
 // (the last folders, the recent files) belongs to the new one. The object editor was
-// waypointmu/object-editor until 1.1.5 (mpkg's shippedRenames).
-var dialogRenames = map[string]string{"waypointmu/object-editor": "waypointmu/object-editor-client"}
+// c/waypointmu/object-editor until 1.1.5 (mpkg's shippedRenames).
+var dialogRenames = map[string]string{"c/waypointmu/object-editor": "c/waypointmu/object-editor-client"}
 
 // renamed moves what s remembers under an old id to its new one, keeping anything already
 // remembered under the new id. It reports whether anything moved.

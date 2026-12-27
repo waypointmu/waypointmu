@@ -53,7 +53,7 @@ func TestHTTPOnlyFromThisComputerInDeveloperMode(t *testing.T) {
 		}
 		r.asker.asked = nil
 		fetched = 0
-		r.welcome(t, []any{map[string]any{"id": "game/hud", "version": "1.0.0", "manifest_sha256": sha,
+		r.welcome(t, []any{map[string]any{"id": "mu/game/hud", "version": "1.0.0", "manifest_sha256": sha,
 			"sha256": gmcpkg.Hash(archive), "size": len(archive), "url": c.url}})
 		w, _ := r.client.World("s1")
 		state := strings.Join(r.game.got("GNext.Package.State"), " ")

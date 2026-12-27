@@ -46,7 +46,7 @@ func TestAttachedFloatingWindowClickReachesThePackage(t *testing.T) {
 	_ = e.Do(func() {
 		run.Session(attKeyT, proto.SessionInfo{ID: "s1", Name: "trek", Host: "trek.example", Port: 4201, State: proto.StateConnected})
 	})
-	installAttachedStd(t, e, r, attTab, "me/float", "js", floatPkg)
+	installAttachedStd(t, e, r, attTab, "dev/me/float", "js", floatPkg)
 	eventually(t, r, "both windows in the shell's layout", func() bool {
 		_, d, okd := windowTree(e, attTab, "dockw")
 		_, f, okf := windowTree(e, attTab, "floatw")
@@ -82,7 +82,7 @@ func TestAttachedFloatingWindowOpenedByAClick(t *testing.T) {
 	_ = e.Do(func() {
 		run.Session(attKeyT, proto.SessionInfo{ID: "s1", Name: "trek", Host: "trek.example", Port: 4201, State: proto.StateConnected})
 	})
-	installAttachedStd(t, e, r, attTab, "me/openfloat", "js", openFloatPkg)
+	installAttachedStd(t, e, r, attTab, "dev/me/openfloat", "js", openFloatPkg)
 	var dtree string
 	eventually(t, r, "the dock window", func() bool { var ok bool; dtree, _, ok = windowTree(e, attTab, "dockw"); return ok })
 	e.Head().Activate(attTab, gui.Activation{Tree: dtree, Node: "openbtn", Event: "click", Window: "dockw"})

@@ -14,11 +14,11 @@ import (
 
 func parse(t *testing.T, cli string) (*Spec, error) {
 	t.Helper()
-	return ParseManifest([]byte(`{"id":"a/b","cli":` + cli + `}`))
+	return ParseManifest([]byte(`{"id":"dev/a/b","cli":` + cli + `}`))
 }
 
 func TestParseManifest(t *testing.T) {
-	if s, err := ParseManifest([]byte(`{"id":"a/b"}`)); s != nil || err != nil {
+	if s, err := ParseManifest([]byte(`{"id":"dev/a/b"}`)); s != nil || err != nil {
 		t.Fatalf("no cli block: %v %v", s, err)
 	}
 	s, err := parse(t, `{"default":"main","commands":{"build":{"export":"cliBuild","summary":"x"}},"permissions":["fs:read","fs:write:./out"]}`)
@@ -158,7 +158,7 @@ func TestEncoding(t *testing.T) {
 }
 
 func TestIsFolderPath(t *testing.T) {
-	for a, want := range map[string]bool{"./p": true, "../p": true, ".": true, "/a/p": true, "waypointmu/umpp": false, "p": false} {
+	for a, want := range map[string]bool{"./p": true, "../p": true, ".": true, "/a/p": true, "c/waypointmu/umpp": false, "p": false} {
 		if isFolderPath(a) != want {
 			t.Errorf("%q", a)
 		}

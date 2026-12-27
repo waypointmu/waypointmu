@@ -26,10 +26,10 @@ end`,
 		t.Run(lang, func(t *testing.T) {
 			s := newScreenEngine(t, false)
 			heardGame(t, s, "gm")
-			installStd(t, s, "gm", "me/asks", lang, "", src)
+			installStd(t, s, "gm", "dev/me/asks", lang, "", src)
 			eventually(t, s.r, "the prompt", func() bool { return len(s.e.PendingPrompts()) == 1 })
 			q := s.e.PendingPrompts()[0]
-			if q.Package != "me/asks" || q.Title != "Layout" || q.Label != "Name" || q.Value != "Combat" {
+			if q.Package != "dev/me/asks" || q.Title != "Layout" || q.Label != "Name" || q.Value != "Combat" {
 				t.Fatalf("prompt: %+v", q)
 			}
 			if err := s.e.AnswerPrompt(q.ID, true, "Night"); err != nil {

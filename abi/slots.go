@@ -28,7 +28,7 @@ import (
 //
 // Addresses (ui/wm/address.go): [scope/]shell:<slot> | window:<key>[#<region>]; scope is
 // "world:<w>/" or "client/"; the text area is window:textport (aliases console, main); a window
-// key is <owner>/<id> (pkg:waypointmu/waypoint-room/room, user/side, game/frame.side); a bare id
+// key is <owner>/<id> (pkg:c/waypointmu/waypoint-room/room, user/side, game/frame.side); a bare id
 // is the caller's own window. wpmu.ui.slot.* and wpmu.ui.bar.* are sugar for target("shell:<slot>").
 //
 // spec is the slot spec (items, layout or canvas, abi/slotspec) plus, for a window or region:

@@ -69,7 +69,7 @@ func actOf(e *Engine, world, id string) (a mpkg.Activation, state string) {
 // again after a reconnect, nor in the world's other names; switching it on and off works by any
 // name; another world still follows the package's default.
 func TestAttachedActivationOneKey(t *testing.T) {
-	const id = "me/chat"
+	const id = "dev/me/chat"
 	e, r := newEngine(t)
 	e.o.Worlds = func() []gtfparser.WorldInfo {
 		return []gtfparser.WorldInfo{{Name: "trek", Host: "trek.example", Port: "4201", ID: "saved1"}}

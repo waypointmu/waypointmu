@@ -47,7 +47,7 @@ a store.
 
 ### `--pkg <package>`
 
-`<package>` is an installed package's id (`waypointmu/umpp`), or a folder holding `mudpackage.json`
+`<package>` is an installed package's id (`c/waypointmu/umpp`), or a folder holding `mudpackage.json`
 written as an absolute path, `.`, `..`, or starting with `./` or `../`. A bare name is always an id,
 never a folder (so which is meant never depends on what is in the current directory); if it is not
 installed and a folder of that name has a manifest, the message says to write `./name`.

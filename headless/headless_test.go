@@ -80,7 +80,7 @@ func newHost(t *testing.T) (*Host, *rec) {
 func folder(t *testing.T, version string, files map[string]string) string {
 	t.Helper()
 	dir := t.TempDir()
-	files[ManifestName] = `{"format":1,"id":"demo/widget","kind":"world","version":"` + version + `","title":"W",
+	files[ManifestName] = `{"format":1,"id":"dev/demo/widget","kind":"world","version":"` + version + `","title":"W",
 		"targets":[{"platform":"waypointmu-engine","versions":"*","sandbox":"enforced"}],
 		"permissions":[{"name":"send"},{"name":"lines"},{"name":"input"},{"name":"ui:commands"}],
 		"entries":[{"lang":"lua","file":"main.lua","priority":1},{"lang":"js","file":"main.js","priority":2}]}`
@@ -184,7 +184,7 @@ func run(t *testing.T, lang string) []string {
 	if err != nil {
 		t.Fatal(lang, err, r.take())
 	}
-	if info.Lang != lang || info.ID != "demo/widget" {
+	if info.Lang != lang || info.ID != "dev/demo/widget" {
 		t.Fatalf("%+v", info)
 	}
 	var out []string

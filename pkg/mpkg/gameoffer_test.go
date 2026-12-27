@@ -48,7 +48,7 @@ func TestGameOffered(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	man, files := worldPkg("someone/vitals", "1.0.0", "")
+	man, files := worldPkg("dev/someone/vitals", "1.0.0", "")
 	body, err := os.ReadFile(stdtest.File(t, author, "vitals.mudcpk", man, files))
 	if err != nil {
 		t.Fatal(err)
@@ -76,13 +76,13 @@ func TestGameOffered(t *testing.T) {
 	}
 	pol = perm.PushAsk
 	offer("2", srv.URL+"/v.mudcpk", strings.Repeat("0", 64))
-	if len(a.list) != 0 || ft.loaded["someone/vitals"] != 0 {
+	if len(a.list) != 0 || ft.loaded["dev/someone/vitals"] != 0 {
 		t.Fatalf("a wrong sum was asked about: %s", said())
 	}
 	a.yes = false
 	offer("3", srv.URL+"/v.mudcpk", hex.EncodeToString(sum[:]))
 	q := a.last()
-	if !strings.Contains(q, "mud.example:4000") || !strings.Contains(q, srv.URL+"/v.mudcpk") || ft.loaded["someone/vitals"] != 0 {
+	if !strings.Contains(q, "mud.example:4000") || !strings.Contains(q, srv.URL+"/v.mudcpk") || ft.loaded["dev/someone/vitals"] != 0 {
 		t.Fatalf("question:\n%s\n%v\n%s", q, ft.loaded, said())
 	}
 	n := len(a.list)
@@ -92,7 +92,7 @@ func TestGameOffered(t *testing.T) {
 	}
 	a.yes = true
 	offer("4", srv.URL+"/v.mudcpk", "")
-	if ft.loaded["someone/vitals"] != 1 {
+	if ft.loaded["dev/someone/vitals"] != 1 {
 		t.Fatalf("not installed: %v\n%s\n%s", ft.loaded, a.last(), said())
 	}
 	out = nil

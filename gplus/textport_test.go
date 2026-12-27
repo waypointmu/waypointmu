@@ -25,7 +25,7 @@ func TestScriptRaisesTheTextport(t *testing.T) {
 		t.Fatal(h.reports)
 	}
 	n := h.changed
-	if on, err := w.Textport("example/ship", "expand"); err != nil || !on || h.changed == n || !w.Model().Textport.Expanded {
+	if on, err := w.Textport("dev/example/ship", "expand"); err != nil || !on || h.changed == n || !w.Model().Textport.Expanded {
 		t.Fatal(on, err)
 	}
 	// the widgets view has no expanded text
@@ -36,14 +36,14 @@ func TestScriptRaisesTheTextport(t *testing.T) {
 	if err := w.SetView(Immersive); err != nil {
 		t.Fatal(err)
 	}
-	if on, err := w.Textport("example/ship", "toggle"); err != nil || on {
+	if on, err := w.Textport("dev/example/ship", "toggle"); err != nil || on {
 		t.Fatal(on, err)
 	}
 	// as in a script's start, before its package is presented: nothing happens, nothing is raised
 	if on, err := w.Textport("someone/else", "expand"); err != nil || on || w.Raised() {
 		t.Fatal("a package not presented here:", on, err)
 	}
-	if _, err := w.Textport("example/ship", "hide"); err == nil {
+	if _, err := w.Textport("dev/example/ship", "hide"); err == nil {
 		t.Fatal("hide was accepted")
 	}
 	caps.ReducedMotion = true

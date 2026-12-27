@@ -50,7 +50,7 @@ func TestDirCodeStoreRoundTripAndModes(t *testing.T) {
 func TestDirCodeStoreRejectsUnsafeKeysAndEmptyFiles(t *testing.T) {
 	root := t.TempDir()
 	s := newDirCodeStore(root, 0)
-	for _, k := range []string{"", "../x", "a/b", `a\b`, "a.b", "x\x00y"} {
+	for _, k := range []string{"", "../x", "dev/a/b", `a\b`, "a.b", "x\x00y"} {
 		s.Put(k, []byte("x"))
 		if _, ok := s.Get(k); ok {
 			t.Fatalf("key %q accepted", k)

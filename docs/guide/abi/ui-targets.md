@@ -10,7 +10,7 @@ scope   = "world:" WORLD | "client"          omitted: the caller's own world
 target  = "shell:" SLOT
         | "window:" KEY [ "#" REGION ]
 KEY     = "textport"                          the text area (aliases console, main)
-        | OWNER "/" ID                        pkg:waypointmu/waypoint-room/room, user/side, game/frame.side
+        | OWNER "/" ID                        pkg:c/waypointmu/waypoint-room/room, user/side, game/frame.side
         | ID                                  the caller's own window
 ```
 

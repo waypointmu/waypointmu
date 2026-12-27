@@ -11,7 +11,7 @@ import (
 
 func TestScriptShows3DView(t *testing.T) {
 	dir := packDir(t, map[string]string{
-		"mudpackage.json": manifest("trek/view", "world", "lua", ""),
+		"mudpackage.json": manifest("dev/trek/view", "world", "lua", ""),
 		"main.lua": `function start(api)
   local r = wpmu.ui._raw.wm.window({ id = "viewscreen", role = "viewscreen" }, { id = "v", widget = "mud3d", props = { objects = {} } })
   wpmu.ui._raw.wm.patch(r.tree, { { op = "set_prop", node = "v", prop = "objects",

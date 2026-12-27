@@ -30,7 +30,7 @@ func TestAWindowThatNamesADockEdgeIsDocked(t *testing.T) {
 	var opened error
 	if err := s.e.Do(func() {
 		m := s.e.wmFor("mush")
-		win, err := m.OpenWindow(ui.Owner("package:waypointmu/waypoint-mapper"), wm.WindowSpec{ID: "map", Title: "Map", Dock: "right"}, nil)
+		win, err := m.OpenWindow(ui.Owner("package:c/waypointmu/waypoint-mapper"), wm.WindowSpec{ID: "map", Title: "Map", Dock: "right"}, nil)
 		if opened = err; err == nil {
 			got = win.Spec
 		}

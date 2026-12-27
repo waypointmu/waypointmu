@@ -44,14 +44,14 @@ func (f *fakeRecords) SetWorldExt(w, k string, v any) error {
 func TestWorldArrangementAndQuickHooksThroughTheEngine(t *testing.T) {
 	_, port := startLoginGame(t)
 	s := newScreenEngine(t, true)
-	rec := &fakeRecords{ext: map[string]map[string]any{"mush": {}, "other": {"waypointmu/hooks-demo.choice": "night"}}}
+	rec := &fakeRecords{ext: map[string]map[string]any{"mush": {}, "other": {"c/waypointmu/hooks-demo.choice": "night"}}}
 	s.e.SetWorldRecords(rec)
 	if _, err := s.e.Connect(WorldSpec{Name: "mush", Host: "127.0.0.1", Port: port}); err != nil {
 		t.Fatal(err)
 	}
 	eventually(t, s.r, "greeting", func() bool { return s.r.has("mush|game|Welcome to the test game") })
 	s.link("mush", "testdata/hooks-demo")
-	s.e.PlayerSend("mush", "/package -g -e waypointmu/hooks-demo")
+	s.e.PlayerSend("mush", "/package -g -e c/waypointmu/hooks-demo")
 	answerAll := func() {
 		for _, q := range s.e.PendingPermissions() {
 			_ = s.e.AnswerPermission(q.ID, "once")
@@ -59,7 +59,7 @@ func TestWorldArrangementAndQuickHooksThroughTheEngine(t *testing.T) {
 	}
 	eventually(t, s.r, "the field", func() bool { answerAll(); return len(s.e.WorldFields()) == 1 })
 	f := s.e.WorldFields()[0]
-	if f.Key != "waypointmu/hooks-demo.choice" || f.Type != "select" || len(f.Options) < 1 {
+	if f.Key != "c/waypointmu/hooks-demo.choice" || f.Type != "select" || len(f.Options) < 1 {
 		t.Fatalf("field %+v", f)
 	}
 	var mu sync.Mutex

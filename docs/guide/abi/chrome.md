@@ -10,7 +10,7 @@ How much a package may change is set by its permission and its signer, never by 
 |---|---|---|
 | 1 | any package with `ui:client` | add its own launcher blocks, menu entries, toolbar buttons and palette commands; update and remove only its own; order items inside its own block. Its launcher block sorts after the built-in blocks (an `order` below 100 is raised to 100). |
 | 2 | `ui:chrome.arrange` (declared in the manifest, asked like other sensitive permissions: "rearrange the window's menus and toolbar: put its items between the built-in ones and hide built-in buttons") | an `order` below 100 (between built-in blocks: RECENT is 10, the update strip 15), `hide` built-in command and block ids |
-| 3 | first-party: signed for `waypointmu/*` by the registry root (`perm.Principal.Official`, set by the package manager from the registry's signer, shipped list or a linked developer folder) | everything in tier 2 without a prompt, and `replaces: "<built-in id>"` on a command item to take a built-in's place |
+| 3 | first-party: signed for `c/waypointmu/*` by the registry root (`perm.Principal.Official`, set by the package manager from the registry's signer, shipped list or a linked developer folder) | everything in tier 2 without a prompt, and `replaces: "<built-in id>"` on a command item to take a built-in's place |
 
 A third-party package can never reach tier 3. Every item carries the package that made it (`package`), shown as the item's tooltip; the launcher's item menu has Hide this item and Manage package, and the Package Manager lists where a package runs.
 

@@ -70,7 +70,7 @@ func startLoginGame(t *testing.T) (*loginGame, int) {
 	return g, ln.Addr().(*net.TCPAddr).Port
 }
 
-const clientLevelManifest = `{"format":1,"id":"someone/clientpkg","kind":"extension","version":"1.0.0","title":"Client level","scope":"global",
+const clientLevelManifest = `{"format":1,"id":"dev/someone/clientpkg","kind":"extension","version":"1.0.0","title":"Client level","scope":"global",
 "targets":[{"platform":"waypointmu-client","versions":"*","sandbox":"enforced"}],
 "permissions":[{"name":"waypointmu-engine/ui:screen","reason":"screen"},{"name":"send","reason":"x"},{"name":"lines","reason":"x"},
 {"name":"waypointmu-engine/worlds:session","reason":"x"},{"name":"waypointmu-engine/session:reconnect","reason":"x"}],
@@ -130,7 +130,7 @@ func TestClientLevelScreenAndSessions(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	const pkg, id = "someone/clientpkg", "ced"
+	const pkg, id = "dev/someone/clientpkg", "ced"
 	game, port := startLoginGame(t)
 	s := newScreenEngine(t, true)
 	if _, err := s.e.Connect(WorldSpec{Name: "mush", Host: "127.0.0.1", Port: port}); err != nil {
@@ -141,7 +141,7 @@ func TestClientLevelScreenAndSessions(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.link("mush", dir)
-	s.e.PlayerSend("mush", "/package -g -e someone/clientpkg")
+	s.e.PlayerSend("mush", "/package -g -e dev/someone/clientpkg")
 	eventually(t, s.r, "the offer", func() bool { return len(s.e.Screens()) == 1 })
 	got := s.e.Screens()[0]
 	if got.Session != "" || got.Package != pkg || got.Command != "objedit" {

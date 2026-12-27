@@ -106,8 +106,8 @@ func TestPackageWidget(t *testing.T) {
 
 // A widget that names an old first-party package id loads the package that replaced it.
 func TestOldPackageIDStillWorks(t *testing.T) {
-	oldPackages["waypointmu/oldpack"] = "pack"
-	defer delete(oldPackages, "waypointmu/oldpack")
+	oldPackages["c/waypointmu/oldpack"] = "pack"
+	defer delete(oldPackages, "c/waypointmu/oldpack")
 	dir := t.TempDir()
 	m := mpkg.NewManager(mpkg.Options{DataDir: dir, Asker: yesAsker{}, Output: func(string, string) {},
 		Target: func(string) mpkg.Target { return &target{loaded: map[string]bool{}} }})
@@ -125,7 +125,7 @@ func TestOldPackageIDStillWorks(t *testing.T) {
 	m.Install(mpkg.Request{World: "A", Arg: src}, func(string, error) {})
 	h := &pkgHost{fakeHost: fakeHost{loaded: map[string]bool{}, worlds: []string{"A"}}, m: m}
 	s := New(dir, FrontGUI, h)
-	if err := s.Define(Def{ID: "pk", Package: "waypointmu/oldpack"}, ""); err != nil {
+	if err := s.Define(Def{ID: "pk", Package: "c/waypointmu/oldpack"}, ""); err != nil {
 		t.Fatal(err)
 	}
 	if d, _ := s.Get("pk"); d.Package != "pack" {

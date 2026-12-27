@@ -67,7 +67,7 @@ func lacks(t *testing.T, got []string, want string) {
 	}
 }
 
-const welcomeMsg = `{"edition":1,"limits":{},"packages":[{"id":"g/hud","version":"1","manifest_sha256":"m","url":"https://g.example/p"}]}`
+const welcomeMsg = `{"edition":1,"limits":{},"packages":[{"id":"dev/g/hud","version":"1","manifest_sha256":"m","url":"https://g.example/p"}]}`
 
 func TestTwoDisplaysShareOneSession(t *testing.T) {
 	m, r := setup()
@@ -141,7 +141,7 @@ func TestTwoDisplaysShareOneSession(t *testing.T) {
 
 	// running anywhere is running
 	state := func(port, st string) {
-		_ = m.Send("w", port, "GNext.Package.State", json.RawMessage(`{"id":"g/hud","version":"1","state":"`+st+`"}`))
+		_ = m.Send("w", port, "GNext.Package.State", json.RawMessage(`{"id":"dev/g/hud","version":"1","state":"`+st+`"}`))
 	}
 	state("1", "running")
 	has(t, r.take(), "GNext.Package.State")
@@ -186,16 +186,16 @@ func TestFetchNamesAnOfferNeverAnAddress(t *testing.T) {
 	m.Up("w", "g.example", 4000)
 	_ = m.Join("w", "1", &disp{}, gui)
 	m.FromGame("w", "GNext.Core.Welcome", []byte(welcomeMsg))
-	o, err := m.Fetch("w", "1", "g/hud", "1", "m")
+	o, err := m.Fetch("w", "1", "dev/g/hud", "1", "m")
 	if err != nil || o.URL != "https://g.example/p" {
 		t.Fatal(o, err)
 	}
-	for _, bad := range [][3]string{{"g/other", "1", "m"}, {"g/hud", "2", "m"}, {"g/hud", "1", "x"}} {
+	for _, bad := range [][3]string{{"g/other", "1", "m"}, {"dev/g/hud", "2", "m"}, {"dev/g/hud", "1", "x"}} {
 		if _, err := m.Fetch("w", "1", bad[0], bad[1], bad[2]); err == nil {
 			t.Error("fetched", bad)
 		}
 	}
-	if _, err := m.Fetch("w", "2", "g/hud", "1", "m"); err == nil {
+	if _, err := m.Fetch("w", "2", "dev/g/hud", "1", "m"); err == nil {
 		t.Error("fetched for a display that did not join")
 	}
 }
@@ -205,8 +205,8 @@ func TestChunksReachALateDisplay(t *testing.T) {
 	m.Up("w", "g.example", 4000)
 	_ = m.Join("w", "1", &disp{}, gui)
 	m.FromGame("w", "GNext.Core.Welcome", []byte(`{"edition":1,"limits":{}}`))
-	m.FromGame("w", "GNext.Package.Offer", []byte(`{"id":"g/in","version":"1","manifest_sha256":"m"}`))
-	m.FromGame("w", "GNext.Package.Chunk", []byte(`{"id":"g/in","version":"1","n":1,"of":1,"data":"aGk="}`))
+	m.FromGame("w", "GNext.Package.Offer", []byte(`{"id":"dev/g/in","version":"1","manifest_sha256":"m"}`))
+	m.FromGame("w", "GNext.Package.Chunk", []byte(`{"id":"dev/g/in","version":"1","n":1,"of":1,"data":"aGk="}`))
 	b := &disp{}
 	_ = m.Join("w", "2", b, gui)
 	has(t, b.got, "GNext.Package.Offer")
@@ -401,10 +401,10 @@ func TestStoredIsAServersStateOnly(t *testing.T) {
 	r.take()
 	a.take()
 	b.take()
-	m.FromGame("w", "GNext.Package.State", []byte(`{"id":"me/pack","version":"1","state":"stored"}`))
-	has(t, a.take(), `GNext.Package.State {"id":"me/pack","version":"1","state":"stored"}`)
-	has(t, b.take(), `GNext.Package.State {"id":"me/pack","version":"1","state":"stored"}`)
-	if err := m.Send("w", "1", "GNext.Package.State", json.RawMessage(`{"id":"me/pack","version":"1","state":"stored"}`)); err == nil {
+	m.FromGame("w", "GNext.Package.State", []byte(`{"id":"dev/me/pack","version":"1","state":"stored"}`))
+	has(t, a.take(), `GNext.Package.State {"id":"dev/me/pack","version":"1","state":"stored"}`)
+	has(t, b.take(), `GNext.Package.State {"id":"dev/me/pack","version":"1","state":"stored"}`)
+	if err := m.Send("w", "1", "GNext.Package.State", json.RawMessage(`{"id":"dev/me/pack","version":"1","state":"stored"}`)); err == nil {
 		t.Error("a display reported stored")
 	}
 	if got := r.take(); len(got) != 0 {

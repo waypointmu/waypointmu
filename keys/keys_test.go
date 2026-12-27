@@ -150,3 +150,18 @@ func TestRemoveOwnerAndLimit(t *testing.T) {
 		t.Fatal("the limit is not in the message")
 	}
 }
+
+// A key that types a character is not bindable by itself.
+func TestTypingKeysAreNotBindable(t *testing.T) {
+	r := NewRegistry(func(f func()) { f() })
+	for _, chord := range []string{"a", "Shift+a", "7", "Space", "Shift+Space"} {
+		if _, err := r.Bind("x", chord, func() {}); err == nil {
+			t.Error("bound", chord)
+		}
+	}
+	for _, chord := range []string{"Ctrl+a", "Alt+7", "F5", "Up"} {
+		if _, err := r.Bind("x", chord, func() {}); err != nil {
+			t.Error(chord, err)
+		}
+	}
+}

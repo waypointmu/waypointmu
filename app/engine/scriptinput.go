@@ -3,11 +3,13 @@
 package engine
 
 import (
+	"encoding/json"
 	"maps"
 	"path/filepath"
 	"slices"
 
 	"github.com/waypointmu/waypointmu/head"
+	"github.com/waypointmu/waypointmu/trigger"
 	"github.com/waypointmu/waypointmu/world"
 )
 
@@ -42,6 +44,31 @@ func (e *Engine) inputOf(w string) *guiInput {
 	return in
 }
 
+// secretTyping reports that what is typed in world w must reach no script: the game has hidden the typing (it
+// echoes: a password), or the line is a login or password command.
+func (e *Engine) secretTyping(w, text string) bool {
+	return !e.in.LocalEcho(w) || trigger.SecretLine(text, e.secretWords[w])
+}
+
+// gameSecrets takes a game's Client.Secrets message, {"commands": ["auth"]}: more first words whose lines are
+// secret. A game can only add to them.
+func (e *Engine) gameSecrets(w, raw string) {
+	var m struct {
+		Commands []string `json:"commands"`
+	}
+	if json.Unmarshal([]byte(raw), &m) != nil {
+		return
+	}
+	if e.secretWords == nil {
+		e.secretWords = map[string][]string{}
+	}
+	for _, c := range m.Commands {
+		if len(e.secretWords[w]) < 64 && !slices.Contains(e.secretWords[w], c) {
+			e.secretWords[w] = append(e.secretWords[w], c)
+		}
+	}
+}
+
 // InputText records what the input box of session id holds now (the window calls it on every
 // change).
 func (e *Engine) InputText(id, text string) {
@@ -52,10 +79,11 @@ func (e *Engine) InputText(id, text string) {
 type engineInput struct{ e *Engine }
 
 func (t engineInput) InputText(w string) string {
-	if !t.e.in.LocalEcho(w) {
+	text := t.e.inputOf(w).text
+	if t.e.secretTyping(w, text) {
 		return ""
 	}
-	return t.e.inputOf(w).text
+	return text
 }
 
 func (t engineInput) set(w, text string, sel bool) {

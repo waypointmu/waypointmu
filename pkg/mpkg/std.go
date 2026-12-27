@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -81,11 +82,11 @@ func (m *Manager) stdConfig() (gmcpkg.Config, error) {
 		return gmcpkg.Config{}, err
 	}
 	cfg := pkg.StdConfig(m.o.DataDir, repo.Roots)
-	pins, err := openOriginPins(m.o.DataDir)
+	pins, err := m.gameKeys()
 	if err != nil {
 		return gmcpkg.Config{}, err
 	}
-	cfg.Pins = pins
+	cfg.Pins, cfg.TrustLocation = pins, repo.Trust
 	// only the languages this client has a runtime for
 	cfg.Languages = []string{"lua"}
 	if m.o.JS != nil {
@@ -196,20 +197,11 @@ func (m *Manager) stdChanged() {
 	m.std.mu.Unlock()
 }
 
-// IsStdID reports whether id names a package of the standard ("namespace/name").
-func IsStdID(id string) bool {
-	ns, name, ok := strings.Cut(id, "/")
-	ok = ok && ns != "" && name != "" && !strings.Contains(name, "/") && ns != "." && ns != ".."
-	if !ok {
-		return false
-	}
-	for _, c := range ns + name {
-		if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-' || c == '_' || c == '.') {
-			return false
-		}
-	}
-	return true
-}
+// stdID is <kind>/<owner>/<package>: dev (developers), mu (games), srv (server makers) and c (client makers).
+var stdID = regexp.MustCompile(`^(dev|mu|srv|c)/[a-z0-9][a-z0-9._-]{0,63}/[a-z0-9][a-z0-9._-]{0,63}$`)
+
+// IsStdID reports whether id names a package of the standard (<kind>/<owner>/<package>).
+func IsStdID(id string) bool { return stdID.MatchString(id) }
 
 // IsStdFile reports whether a file name or address names a package file of the standard.
 func IsStdFile(name string) bool {

@@ -71,7 +71,7 @@ func TestMemEscape(t *testing.T) {
 	if err := m.WriteFile("a\\b", []byte("x")); !errors.Is(err, ErrEscape) {
 		t.Fatalf("backslash accepted: %v", err)
 	}
-	if err := m.WriteFile("a/b", []byte("x")); !errors.Is(err, fs.ErrNotExist) {
+	if err := m.WriteFile("dev/a/b", []byte("x")); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("missing parent accepted: %v", err)
 	}
 }

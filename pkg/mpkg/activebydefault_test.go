@@ -17,7 +17,7 @@ func TestActiveByDefaultDeclared(t *testing.T) {
 // player's turning the default off, and a package that does not declare it are all left alone.
 func TestDeclaredActiveByDefaultBeatsAnOldRecord(t *testing.T) {
 	m, _, _, repo := stdSetup(t)
-	const bar, plain = "waypointmu/quickbar", "waypointmu/editor"
+	const bar, plain = "c/waypointmu/quickbar", "c/waypointmu/editor"
 	m.o.Std.Shipped = []string{bar, plain}
 	done, _ := ok(t)
 	attrs := `,"attributes":{"waypointmu-client":{"activeByDefault":true}}`

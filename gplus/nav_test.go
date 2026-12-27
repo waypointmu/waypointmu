@@ -33,7 +33,7 @@ func TestNavIsWhereThePlayerIs(t *testing.T) {
 		for _, n := range w.Model().Nav {
 			out = append(out, n.Name)
 		}
-		doc, _ := w.Local("example/ship", NavPackage)
+		doc, _ := w.Local("dev/example/ship", NavPackage)
 		if rows := doc.(map[string]any)["views"].([]any); len(rows) != len(out) {
 			t.Error("the Nav data differs from the tabs", rows, out)
 		}
@@ -56,7 +56,7 @@ func TestNavIsWhereThePlayerIs(t *testing.T) {
 			t.Errorf("at %v: %v, want %v", c.places, got, c.want)
 		}
 		for _, v := range []string{"deck", "helm", "tactical", "science", "corridor", "medical", "unrouted", "chrome"} {
-			if err := w.ShowView("example/ship", "", v); (err == nil) != slices.Contains(c.want, v) {
+			if err := w.ShowView("dev/example/ship", "", v); (err == nil) != slices.Contains(c.want, v) {
 				t.Errorf("at %v: show %s: %v", c.places, v, err)
 			}
 		}

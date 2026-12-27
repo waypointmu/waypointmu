@@ -251,6 +251,7 @@ func New(o Options) (*Host, error) {
 		h.loop.Post(srcHost, func() { h.hub.PostTo(headID, h.model()) })
 	}})
 	h.reg = trigger.New(trigger.Options{Timers: h.loop})
+	h.reg.Secret = func(_, text string) bool { return trigger.SecretLine(text, nil) }
 	h.trees = ui.NewTrees(ui.Options{Events: sink(h.uiEvent), Commands: commands(h.command)})
 	h.bus = abi.NewLocalBus() // one bus for both languages: each hears gmcp and the other's events
 	h.gm = gmcp.New(gmcp.Options{Client: "headless", Version: "0", Sender: sender{h}, Emitter: emitter{h}})

@@ -38,7 +38,7 @@ func manifest(id, kind, lang, extra string) string {
 	  ` + entries + extra + `"profiles":{"gmcp-plus":{"file":"gmcp.xml"}}}`
 }
 
-const needsBasic = `"requires":[{"id":"trek/basic","version":"^1.0"}],`
+const needsBasic = `"requires":[{"id":"dev/trek/basic","version":"^1.0"}],`
 
 var baseScripts = map[string]string{
 	"lua": `local gn
@@ -79,8 +79,8 @@ function hidden() { return "not exported"; }
 }
 
 var lookScripts = map[string]string{
-	"lua": `local basic = require("@trek/basic")
-local format = require("@trek/basic/format")
+	"lua": `local basic = require("@dev/trek/basic")
+local format = require("@dev/trek/basic/format")
 function start(api)
   local n = (api.storage:get("starts") or 0) + 1
   api.storage:set("starts", n)
@@ -95,8 +95,8 @@ function start(api)
 end
 function warcry() return "Qapla!" end
 `,
-	"js": `import basic, { salute } from "@trek/basic";
-import { shout } from "@trek/basic/format";
+	"js": `import basic, { salute } from "@dev/trek/basic";
+import { shout } from "@dev/trek/basic/format";
 export function start(api) {
   const n = (api.storage.get("starts") || 0) + 1;
   api.storage.set("starts", n);
@@ -117,7 +117,7 @@ export function warcry() { return "Qapla!"; }
 
 func basicPack(t *testing.T, lang string) string {
 	return packDir(t, map[string]string{
-		"mudpackage.json": manifest("trek/basic", "world", lang, `"permissions":[{"name":"send","reason":"r"}],`),
+		"mudpackage.json": manifest("dev/trek/basic", "world", lang, `"permissions":[{"name":"send","reason":"r"}],`),
 		"main." + lang:    baseScripts[lang],
 		"format.lua":      `return { shout = function(s) return string.upper(s) end }`,
 		"format.js":       `export function shout(s) { return s.toUpperCase(); }`,
@@ -139,7 +139,7 @@ func basicPack(t *testing.T, lang string) string {
 
 func klingonPack(t *testing.T, lang string) string {
 	return packDir(t, map[string]string{
-		"mudpackage.json": manifest("trek/klingon", "world", lang, needsBasic),
+		"mudpackage.json": manifest("dev/trek/klingon", "world", lang, needsBasic),
 		"main." + lang:    lookScripts[lang],
 		"gmcp.xml": `<gmcp><look id="klingon" title="Klingon"/><routes><route kind="console" view="helm"/></routes>
 		  <views><view name="helm" reads="Ship.Status"><layout file="helm.xml" requires="linked"/></view></views></gmcp>`,
@@ -164,7 +164,7 @@ func klingonPack(t *testing.T, lang string) string {
 
 func romulanSkin(t *testing.T) string {
 	return packDir(t, map[string]string{
-		"mudpackage.json": manifest("trek/romulan", "skin", "", needsBasic),
+		"mudpackage.json": manifest("dev/trek/romulan", "skin", "", needsBasic),
 		"gmcp.xml": `<gmcp><look id="romulan" title="Romulan"/><routes><route kind="console" view="helm"/></routes>
 		  <views><view name="helm"><layout file="helm.xml" requires=""/></view></views></gmcp>`,
 		"helm.xml": `<layout id="rhelm" version="1"><screen id="helm"><label id="title" text="ROMULAN helm"/>
@@ -214,7 +214,7 @@ func linkedRun(t *testing.T, baseLang, lookLang string) {
 		}
 		t.Fatal(err)
 	}
-	if !slices.Equal(info.Linked, []string{"trek/basic"}) || info.Look != "klingon" {
+	if !slices.Equal(info.Linked, []string{"dev/trek/basic"}) || info.Look != "klingon" {
 		t.Fatalf("info %+v", info)
 	}
 	send := func(m Message) {
@@ -281,7 +281,7 @@ func linkedRun(t *testing.T, baseLang, lookLang string) {
 		}
 	}
 	lamp, ok := got["main/lamp"].(*gplus.Drawing)
-	if !ok || lamp.Package != "trek/basic" {
+	if !ok || lamp.Package != "dev/trek/basic" {
 		t.Fatalf("the base's widget: %#v", got["main/lamp"])
 	}
 	if f := lamp.State.Parts.(map[string]any)["band"].(map[string]any)["fill"]; f != "#0000ff" {
@@ -291,7 +291,7 @@ func linkedRun(t *testing.T, baseLang, lookLang string) {
 	for _, n := range model.Nav {
 		nav = append(nav, n.Package+" "+n.Name)
 	}
-	if want := []string{"trek/klingon helm", "trek/basic log"}; !slices.Equal(nav, want) {
+	if want := []string{"dev/trek/klingon helm", "dev/trek/basic log"}; !slices.Equal(nav, want) {
 		t.Error("nav", nav)
 	}
 	for _, want := range []string{
@@ -327,7 +327,7 @@ func linkedRun(t *testing.T, baseLang, lookLang string) {
 	}
 	// show of a view the look does not have opens the base's, drawn as the base's
 	click("main/log")
-	if got := texts(); got["main/title"] != "base log" || model.Screens[0].Package != "trek/basic" {
+	if got := texts(); got["main/title"] != "base log" || model.Screens[0].Package != "dev/trek/basic" {
 		t.Error("show:", got["main/title"])
 	}
 

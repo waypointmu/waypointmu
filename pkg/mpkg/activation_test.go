@@ -8,10 +8,10 @@ import "testing"
 // an off override, read as one thing the Package Manager and the Widget Manager share.
 func TestPackageActivationModel(t *testing.T) {
 	m, _, _, repo := stdSetup(t)
-	repo.Add(worldPkg("waypointmu/vitals", "1.0.0", ""))
+	repo.Add(worldPkg("c/waypointmu/vitals", "1.0.0", ""))
 	done, _ := ok(t)
-	m.Install(Request{World: "W", Arg: "waypointmu/vitals"}, done)
-	const id = "waypointmu/vitals"
+	m.Install(Request{World: "W", Arg: "c/waypointmu/vitals"}, done)
+	const id = "c/waypointmu/vitals"
 
 	// installed into W alone: W chose it, other worlds follow no default
 	if a := m.PackageActivation("W", id); !a.Known || !a.Active || a.ByDefault || a.Choice != "on" {
@@ -57,7 +57,7 @@ func TestPackageActivationModel(t *testing.T) {
 	if a := m.PackageActivation("W", id); !a.Active {
 		t.Fatalf("W kept its own choice: %+v", a)
 	}
-	if a := m.PackageActivation("W", "waypointmu/none"); a.Known {
+	if a := m.PackageActivation("W", "c/waypointmu/none"); a.Known {
 		t.Fatalf("unknown: %+v", a)
 	}
 }
@@ -67,9 +67,9 @@ func TestPackageActivationModel(t *testing.T) {
 // not rewritten.
 func TestPackageActivationAliasMigration(t *testing.T) {
 	m, _, _, repo := stdSetup(t)
-	repo.Add(worldPkg("waypointmu/vitals", "1.0.0", ""))
+	repo.Add(worldPkg("c/waypointmu/vitals", "1.0.0", ""))
 	done, _ := ok(t)
-	const id, tab, key = "waypointmu/vitals", "@home/s1", "trek.example:4201 @home"
+	const id, tab, key = "c/waypointmu/vitals", "@home/s1", "trek.example:4201 @home"
 	m.Install(Request{World: "Z", Arg: id}, done)
 	if err := m.SetPackageDefault(id, true); err != nil {
 		t.Fatal(err)

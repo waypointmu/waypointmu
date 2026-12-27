@@ -5,6 +5,7 @@ package mpkg
 import (
 	"encoding/json"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"sync"
@@ -65,4 +66,48 @@ func (p *originPins) SetPin(origin, keyID string) error {
 	}
 	p.m = next
 	return nil
+}
+
+func (p *originPins) all() map[string]string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return maps.Clone(p.m)
+}
+
+// forget drops the pin of a host:port and writes the file.
+func (p *originPins) forget(origin string) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if _, ok := p.m[origin]; !ok {
+		return nil
+	}
+	next := maps.Clone(p.m)
+	delete(next, origin)
+	b, err := json.MarshalIndent(next, "", "  ")
+	if err != nil {
+		return err
+	}
+	tmp := p.path + ".tmp"
+	if err := os.WriteFile(tmp, append(b, '\n'), 0o600); err != nil {
+		return err
+	}
+	if err := os.Rename(tmp, p.path); err != nil {
+		return err
+	}
+	p.m = next
+	return nil
+}
+
+// gameKeys is the one store of origin pins this manager and its package manager share.
+func (m *Manager) gameKeys() (*originPins, error) {
+	m.pinsMu.Lock()
+	defer m.pinsMu.Unlock()
+	if m.pins == nil {
+		p, err := openOriginPins(m.o.DataDir)
+		if err != nil {
+			return nil, err
+		}
+		m.pins = p
+	}
+	return m.pins, nil
 }

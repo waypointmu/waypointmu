@@ -36,7 +36,7 @@ func TestLauncherHiddenRoundTrip(t *testing.T) {
 	if _, ok := ledger.Open(dir).Get(ledger.GUI, "launcher", "hidden"); ok {
 		t.Fatal("key kept after clearing")
 	}
-	if err := (&Engine{}).SetLauncherHidden([]string{"x/y/z"}); err != nil {
+	if err := (&Engine{}).SetLauncherHidden([]string{"dev/x/y/z"}); err != nil {
 		t.Fatalf("no data folder: %v", err)
 	}
 }

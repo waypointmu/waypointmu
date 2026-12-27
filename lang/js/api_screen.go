@@ -111,7 +111,7 @@ var (
 	errNoScreens = errors.New("this client cannot show a package's screen")
 	// errScreenTrust is the refusal for anything but our own signed packages and a developer's
 	// folder: a screen is a whole web page inside the app.
-	errScreenTrust = fmt.Errorf("%w: only packages signed as waypointmu/* or a folder linked in developer mode may show a screen", errPermission)
+	errScreenTrust = fmt.Errorf("%w: only packages signed as c/waypointmu/* or a folder linked in developer mode may show a screen", errPermission)
 )
 
 var screenAPI = []APIEntry{

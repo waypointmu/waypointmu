@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/waypointmu/gmcpkg"
+	"github.com/waypointmu/waypointmu/perm"
 	"github.com/waypointmu/waypointmu/pkg"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
 )
@@ -24,7 +25,7 @@ const registryWait = 30 * time.Second
 
 // RegistryItem is one package of the registry (frontend contract: RegistryItem).
 type RegistryItem struct {
-	ID        string `json:"id"` // namespace/name, what an install is asked for
+	ID        string `json:"id"` // <kind>/<owner>/<package>, what an install is asked for
 	Namespace string `json:"namespace"`
 	Name      string `json:"name"`
 	Title     string `json:"title"`
@@ -180,7 +181,8 @@ func (e *Engine) registryPackages(ctx context.Context) (RegistryListing, error) 
 }
 
 func registryItem(l gmcpkg.Listing) RegistryItem {
-	ns, name, _ := strings.Cut(l.ID, "/")
+	ns := perm.Namespace(l.ID)
+	name := strings.TrimPrefix(l.ID, ns+"/")
 	if name == "" {
 		ns, name = "", l.ID
 	}
@@ -198,7 +200,7 @@ func registryItem(l gmcpkg.Listing) RegistryItem {
 		}
 	}
 	_, it.Widget = widgetDeclared(l.Attributes)
-	it.Defaults = mpkg.RegistryDefaultsOf(l.ID, l.Attributes, strings.HasPrefix(l.ID, "waypointmu/"))
+	it.Defaults = mpkg.RegistryDefaultsOf(l.ID, l.Attributes, strings.HasPrefix(l.ID, "c/waypointmu/"))
 	return it
 }
 
@@ -305,19 +307,20 @@ func (e *Engine) RegistryItemDetail(id string) (RegistryItem, error) {
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 			return RegistryItem{}, errors.New("the package registry did not answer in time; check the connection and try again")
 		}
-		if gmcpkg.ErrorCode(err) == gmcpkg.CodeUnknownName {
+		if errors.Is(err, mpkg.ErrNotListed) {
 			return RegistryItem{}, errNoRegistryItem
 		}
 		return RegistryItem{}, fmt.Errorf("cannot read %s from the package registry: %w", id, err)
 	}
-	ns, name, _ := strings.Cut(id, "/")
+	ns := perm.Namespace(id)
+	name := strings.TrimPrefix(id, ns+"/")
 	it := RegistryItem{ID: id, Namespace: ns, Name: name, Version: d.Version, Changelog: d.Changelog}
 	for _, p := range d.Permissions {
 		it.Permissions = append(it.Permissions, RegistryPerm{Name: p.Name, Reason: p.Reason})
 	}
 	it.Requires = registryNeeds(d.Requires, nil)
 	if d.AuthorKeyID != "" {
-		it.Signer = &RegistrySigner{KeyID: d.AuthorKeyID, Certified: d.Trust == "sole"}
+		it.Signer = &RegistrySigner{KeyID: d.AuthorKeyID, Certified: d.Trust == "sole" || d.Trust == string(gmcpkg.Approved)}
 	}
 	return it, nil
 }

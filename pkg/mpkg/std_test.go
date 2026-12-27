@@ -70,7 +70,7 @@ func ok(t *testing.T) (Done, *string) {
 
 func TestStdInstallUpdateRollbackUninstall(t *testing.T) {
 	m, ft, a, repo := stdSetup(t)
-	const id = "waypointmu/vitals"
+	const id = "c/waypointmu/vitals"
 	repo.Add(worldPkg(id, "1.0.0", ""))
 
 	// nothing of the standard installed: nothing is made on disk
@@ -252,18 +252,18 @@ func TestStdFilesAndReservedNames(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	man, files := worldPkg("someone/vitals", "1.0.0", "")
+	man, files := worldPkg("dev/someone/vitals", "1.0.0", "")
 	p := stdtest.File(t, author, "vitals.mudcpk", man, files)
 	done, msg := ok(t)
 	m.Install(Request{World: "W", Arg: p}, done)
-	if ft.loaded["someone/vitals"] != 1 || !strings.Contains(a.last(), "trusts its author") {
+	if ft.loaded["dev/someone/vitals"] != 1 || !strings.Contains(a.last(), "trusts its author") {
 		t.Fatalf("%q %v\n%s", *msg, ft.loaded, a.last())
 	}
-	if r, _ := m.Get("W", "someone/vitals"); r.Origin != OriginFile || r.Source != p {
+	if r, _ := m.Get("W", "dev/someone/vitals"); r.Origin != OriginFile || r.Source != p {
 		t.Fatalf("record: %+v", r)
 	}
 
-	man, files = worldPkg("waypointmu/impostor", "1.0.0", "")
+	man, files = worldPkg("c/waypointmu/impostor", "1.0.0", "")
 	p = stdtest.File(t, author, "impostor.mudcpk", man, files)
 	var got error
 	n := len(a.list)
@@ -271,7 +271,7 @@ func TestStdFilesAndReservedNames(t *testing.T) {
 	if got == nil || !strings.Contains(got.Error(), "reserved") && !strings.Contains(got.Error(), "waypointmu") {
 		t.Fatalf("a waypointmu/ file by a stranger: %v", got)
 	}
-	if len(a.list) != n || ft.loaded["waypointmu/impostor"] != 0 {
+	if len(a.list) != n || ft.loaded["c/waypointmu/impostor"] != 0 {
 		t.Fatal("it was offered")
 	}
 
@@ -314,7 +314,7 @@ func TestStdReplacesRetiredPackage(t *testing.T) {
 		t.Fatalf("the old one: %s %q %v", st, why, ft.loaded)
 	}
 	lib, _ := os.ReadFile(m.lib.Path())
-	repo.Add(worldPkg("waypointmu/vitals", "1.0.0", ""))
+	repo.Add(worldPkg("c/waypointmu/vitals", "1.0.0", ""))
 	if rep, err := m.MigrationPreview(); err != nil || !rep.DryRun || len(rep.Packages) == 0 {
 		t.Fatalf("preview: %v %+v", err, rep)
 	}
@@ -326,18 +326,18 @@ func TestStdReplacesRetiredPackage(t *testing.T) {
 	if !strings.Contains(a.last(), "retired-format") {
 		t.Errorf("the question:\n%s", a.last())
 	}
-	r, found := m.Get("W", "waypointmu/vitals")
-	if !found || !r.Enabled || ft.loaded["waypointmu/vitals"] != 1 {
+	r, found := m.Get("W", "c/waypointmu/vitals")
+	if !found || !r.Enabled || ft.loaded["c/waypointmu/vitals"] != 1 {
 		t.Fatalf("replacement: %q %+v %v %v", *msg, r, found, ft.loaded)
 	}
-	if v, _, err := m.Setting("W", "waypointmu/vitals", "low"); err != nil || v != int64(42) {
+	if v, _, err := m.Setting("W", "c/waypointmu/vitals", "low"); err != nil || v != int64(42) {
 		t.Fatalf("the setting did not carry over: %v %v", v, err)
 	}
 	// the old one is no longer listed, and its files are still there
 	if _, found := m.Get("W", "vitals"); found && len(m.List("W")) != 1 {
 		t.Fatalf("listed twice: %+v", m.List("W"))
 	}
-	if e, _ := m.lib.Entry("vitals"); e.ReplacedBy != "waypointmu/vitals" {
+	if e, _ := m.lib.Entry("vitals"); e.ReplacedBy != "c/waypointmu/vitals" {
 		t.Fatalf("not marked: %+v", e)
 	}
 	if e, _ := m.lib.Entry("vitals"); len(e.Versions) == 0 {
@@ -353,12 +353,12 @@ func TestStdReplacementOnlyFromTheCertifiedRepository(t *testing.T) {
 			m, ft, a, repo := stdSetup(t)
 			oldScript(t, m, "vitals")
 			// the configured repository works but does not offer the replacement
-			repo.Add(worldPkg("waypointmu/other", "1.0.0", ""))
+			repo.Add(worldPkg("c/waypointmu/other", "1.0.0", ""))
 			g, err := m.Std()
 			if err != nil {
 				t.Fatal(err)
 			}
-			dir, fp := stdtest.Uncertified(t, first(worldPkg("waypointmu/vitals", "9.0.0", "")), second(worldPkg("waypointmu/vitals", "9.0.0", "")))
+			dir, fp := stdtest.Uncertified(t, first(worldPkg("c/waypointmu/vitals", "9.0.0", "")), second(worldPkg("c/waypointmu/vitals", "9.0.0", "")))
 			if roots == "no trusted root" {
 				if err := os.Remove(filepath.Join(m.o.DataDir, pkg.RepositoryFile)); err != nil {
 					t.Fatal(err)
@@ -377,13 +377,13 @@ func TestStdReplacementOnlyFromTheCertifiedRepository(t *testing.T) {
 			var got error
 			n := len(a.list)
 			m.Update("W", "vitals", func(_ string, err error) { got = err })
-			if got == nil || len(a.list) != n || ft.loaded["waypointmu/vitals"] != 0 {
+			if got == nil || len(a.list) != n || ft.loaded["c/waypointmu/vitals"] != 0 {
 				t.Fatalf("replaced from an untrusted source: %v", got)
 			}
 			t.Logf("replacement refused: %v", got)
 			got = nil
-			m.Install(Request{World: "W", Arg: "waypointmu/vitals"}, func(_ string, err error) { got = err })
-			if got == nil || len(a.list) != n || ft.loaded["waypointmu/vitals"] != 0 {
+			m.Install(Request{World: "W", Arg: "c/waypointmu/vitals"}, func(_ string, err error) { got = err })
+			if got == nil || len(a.list) != n || ft.loaded["c/waypointmu/vitals"] != 0 {
 				t.Fatalf("installed a reserved name from an untrusted source: %v", got)
 			}
 			t.Logf("install refused: %v", got)
@@ -400,13 +400,13 @@ func second(_ string, b map[string]string) map[string]string { return b }
 // The manager's Runner.Stop with no world stops a package everywhere, and is harmless.
 func TestStdStopEverywhere(t *testing.T) {
 	m, ft, _, repo := stdSetup(t)
-	repo.Add(worldPkg("waypointmu/vitals", "1.0.0", ""))
+	repo.Add(worldPkg("c/waypointmu/vitals", "1.0.0", ""))
 	done, _ := ok(t)
-	m.Install(Request{World: "W", Arg: "waypointmu/vitals"}, done)
-	if err := m.Stop("", "waypointmu/vitals"); err != nil || ft.loaded["waypointmu/vitals"] != 0 || len(m.Running("W")) != 0 {
+	m.Install(Request{World: "W", Arg: "c/waypointmu/vitals"}, done)
+	if err := m.Stop("", "c/waypointmu/vitals"); err != nil || ft.loaded["c/waypointmu/vitals"] != 0 || len(m.Running("W")) != 0 {
 		t.Fatal(err, ft.loaded)
 	}
-	if err := m.Stop("", "waypointmu/vitals"); err != nil {
+	if err := m.Stop("", "c/waypointmu/vitals"); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -418,23 +418,23 @@ func TestStdStopsWhatLosesItsRights(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	man, files := worldPkg("someone/vitals", "1.0.0", "")
+	man, files := worldPkg("dev/someone/vitals", "1.0.0", "")
 	done, _ := ok(t)
 	m.Install(Request{World: "W", Arg: stdtest.File(t, author, "v.mudcpk", man, files)}, done)
-	repo.Add(worldPkg("waypointmu/other", "1.0.0", ""))
-	if ft.loaded["someone/vitals"] != 1 {
+	repo.Add(worldPkg("c/waypointmu/other", "1.0.0", ""))
+	if ft.loaded["dev/someone/vitals"] != 1 {
 		t.Fatal(ft.loaded)
 	}
 	g, err := m.Std()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := g.ForgetFileTrust("someone/vitals"); err != nil {
+	if err := g.ForgetFileTrust("dev/someone/vitals"); err != nil {
 		t.Fatal(err)
 	}
 	m.stdChanged()
 	m.stdRecheck()
-	if st, why := m.ActivationState("W", "someone/vitals"); ft.loaded["someone/vitals"] != 0 || st != ActFailed || !strings.Contains(why, "stopped") {
+	if st, why := m.ActivationState("W", "dev/someone/vitals"); ft.loaded["dev/someone/vitals"] != 0 || st != ActFailed || !strings.Contains(why, "stopped") {
 		t.Fatal(ft.loaded, st, why)
 	}
 	_ = a
@@ -444,7 +444,7 @@ func TestStdPackageCommands(t *testing.T) {
 	m, ft, _, repo := stdSetup(t)
 	var out []string
 	m.o.Output = func(_, s string) { out = append(out, s) }
-	repo.Add(worldPkg("waypointmu/vitals", "1.0.0", ""))
+	repo.Add(worldPkg("c/waypointmu/vitals", "1.0.0", ""))
 	c := m.Commands()
 	say := func(args string) string {
 		out = nil
@@ -460,28 +460,28 @@ func TestStdPackageCommands(t *testing.T) {
 			}
 		}
 	}
-	check("install waypointmu/vitals", "Installed waypointmu/vitals 1.0.0")
-	check("search vitals", "waypointmu/vitals")
+	check("install c/waypointmu/vitals", "Installed c/waypointmu/vitals 1.0.0")
+	check("search vitals", "c/waypointmu/vitals")
 	check("source", "waypointmu")
-	check("list", "waypointmu/vitals", "mudcpk", "running")
-	check("-l", "waypointmu/vitals")
-	check("info waypointmu/vitals", "1.0.0", "session:lines")
-	check("settings waypointmu/vitals low 30", "30")
-	check("settings waypointmu/vitals", "low", "30")
-	check("grants waypointmu/vitals", "session:lines")
-	check("revoke waypointmu/vitals lines", "no longer has")
-	check("pin waypointmu/vitals", "pinned to 1.0.0")
-	check("pin waypointmu/vitals off", "no longer pinned")
-	check("-d waypointmu/vitals", "switched off")
-	check("-e waypointmu/vitals", "running")
-	check("reload waypointmu/vitals", "reloaded")
-	check("order waypointmu/vitals first")
-	check("scope waypointmu/vitals", "world scope")
-	check("update waypointmu/vitals", "newest")
-	check("rollback waypointmu/vitals", "no previous version")
+	check("list", "c/waypointmu/vitals", "mudcpk", "running")
+	check("-l", "c/waypointmu/vitals")
+	check("info c/waypointmu/vitals", "1.0.0", "session:lines")
+	check("settings c/waypointmu/vitals low 30", "30")
+	check("settings c/waypointmu/vitals", "low", "30")
+	check("grants c/waypointmu/vitals", "session:lines")
+	check("revoke c/waypointmu/vitals lines", "no longer has")
+	check("pin c/waypointmu/vitals", "pinned to 1.0.0")
+	check("pin c/waypointmu/vitals off", "no longer pinned")
+	check("-d c/waypointmu/vitals", "switched off")
+	check("-e c/waypointmu/vitals", "running")
+	check("reload c/waypointmu/vitals", "reloaded")
+	check("order c/waypointmu/vitals first")
+	check("scope c/waypointmu/vitals", "world scope")
+	check("update c/waypointmu/vitals", "newest")
+	check("rollback c/waypointmu/vitals", "no previous version")
 	check("migrate", "nothing is changed")
-	check("uninstall waypointmu/vitals", "Uninstalled")
-	if len(m.LibraryItems()) != 0 || ft.loaded["waypointmu/vitals"] != 0 {
+	check("uninstall c/waypointmu/vitals", "Uninstalled")
+	if len(m.LibraryItems()) != 0 || ft.loaded["c/waypointmu/vitals"] != 0 {
 		t.Error("left behind")
 	}
 }
@@ -525,24 +525,24 @@ func TestMudletRollbackAfterUpdate(t *testing.T) {
 // says that of this engine is still told of.
 func TestStdLibraryAlsoForAnUnsandboxedClientIsNotWarned(t *testing.T) {
 	m, _, a, repo := stdSetup(t)
-	repo.Add(`{"format":1,"id":"waypointmu/cairn-lua","kind":"library","version":"1.0.0","title":"cairn",
+	repo.Add(`{"format":1,"id":"c/waypointmu/cairn-lua","kind":"library","version":"1.0.0","title":"cairn",
 		"targets":[{"platform":"waypointmu-engine","versions":"*","sandbox":"enforced"},{"platform":"mudlet","versions":">=5.0","sandbox":"none"}],
 		"provides":[{"id":"cairn","lang":"lua","version":"1.0.0","module":"cairn/init.lua"}]}`, map[string]string{"cairn/init.lua": "return {}"})
-	repo.Add(`{"format":1,"id":"waypointmu/user","kind":"world","version":"1.0.0","title":"User","scope":"world",
+	repo.Add(`{"format":1,"id":"c/waypointmu/user","kind":"world","version":"1.0.0","title":"User","scope":"world",
 		"targets":[{"platform":"waypointmu-engine","versions":"*","sandbox":"enforced"}],
 		"entries":[{"lang":"lua","file":"main.lua","priority":1,"libraries":[{"id":"cairn","version":"^1.0"}]}]}`,
 		map[string]string{"main.lua": "require('cairn')"})
 	done, _ := ok(t)
-	m.Install(Request{World: "W", Arg: "waypointmu/user"}, done)
-	if q := a.last(); !strings.Contains(q, "Also installs waypointmu/cairn-lua") || strings.Contains(q, "FULL access") {
+	m.Install(Request{World: "W", Arg: "c/waypointmu/user"}, done)
+	if q := a.last(); !strings.Contains(q, "Also installs c/waypointmu/cairn-lua") || strings.Contains(q, "FULL access") {
 		t.Fatalf("question:\n%s", q)
 	}
 
-	repo.Add(`{"format":1,"id":"waypointmu/loose","kind":"world","version":"1.0.0","title":"Loose","scope":"world",
+	repo.Add(`{"format":1,"id":"c/waypointmu/loose","kind":"world","version":"1.0.0","title":"Loose","scope":"world",
 		"targets":[{"platform":"waypointmu-engine","versions":"*","sandbox":"none"}],
 		"entries":[{"lang":"lua","file":"main.lua","priority":1}]}`, map[string]string{"main.lua": ""})
 	done, _ = ok(t)
-	m.Install(Request{World: "W", Arg: "waypointmu/loose"}, done)
+	m.Install(Request{World: "W", Arg: "c/waypointmu/loose"}, done)
 	if q := a.last(); !strings.Contains(q, "FULL access") {
 		t.Fatalf("question:\n%s", q)
 	}
@@ -564,13 +564,13 @@ func TestStdInputAsksTheClient(t *testing.T) {
 	ask := &pendingAsk{}
 	pm := perm.NewManager(perm.Options{Records: m, Asker: ask})
 	m.o.Perms = func() *perm.Manager { return pm }
-	const id = "waypointmu/ear"
+	const id = "c/waypointmu/ear"
 	man, files := worldPkg(id, "1.0.0", "")
 	man = strings.Replace(man, `{"name":"notify","reason":"warn you"}`, `{"name":"input","reason":"expand your aliases"}`, 1)
 	repo.Add(man, files)
 	done, _ := ok(t)
 	m.Install(Request{World: "W", Arg: id}, done)
-	for _, want := range []string{"read the text the game sends (allowed by installing)", "passwords included", "asked when it is first used"} {
+	for _, want := range []string{"read the text the game sends (allowed by installing)", "read and change what you type", "asked when it is first used"} {
 		if !strings.Contains(a.last(), want) {
 			t.Errorf("the question lacks %q:\n%s", want, a.last())
 		}
@@ -620,7 +620,7 @@ func TestStdInputAsksTheClient(t *testing.T) {
 // restart of the client, and only an explicit enable runs it again (and clears the mark).
 func TestStdBreachedStaysOffUntilEnabled(t *testing.T) {
 	m, ft, _, repo := stdSetup(t)
-	const id = "waypointmu/vitals"
+	const id = "c/waypointmu/vitals"
 	repo.Add(worldPkg(id, "1.0.0", ""))
 	done, _ := ok(t)
 	m.Install(Request{World: "W", Arg: id}, done)

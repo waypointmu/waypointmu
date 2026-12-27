@@ -25,7 +25,7 @@ Moved from squatClientDaemon `pkg/lua` (at 7204097) with its tests and the examp
 
 ## The engine's dispatch
 
-`Matcher` is Lua's stage in waypointmu/trigger (decision C14): the Registry runs TF, then Lua, then
+`Matcher` is Lua's stage in c/waypointmu/trigger (decision C14): the Registry runs TF, then Lua, then
 JS; Lua keeps its own rule table, sees an earlier stage's gag as `line.gagged`, and its gag and
 changed spans act on the shared Cursor. At the send boundary (`Registry.AtSend`) Lua aliases run
 through `OnInput`; a handled line is consumed. Worlds with no Runtime are skipped.

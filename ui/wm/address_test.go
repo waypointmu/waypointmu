@@ -12,22 +12,22 @@ import (
 
 func TestParseAddress(t *testing.T) {
 	for in, want := range map[string]string{
-		"shell:input.above":                        "shell:input.above",
-		"client/shell:status.right":                "client/shell:status.right",
-		"window:textport":                          "window:textport",
-		"window:console":                           "window:textport",
-		"window:main#bottom":                       "window:textport#bottom",
-		"window:pkg:waypointmu/waypoint-room/room": "window:pkg:waypointmu/waypoint-room/room",
-		"window:user/side#top":                     "window:user/side#top",
-		"window:game/frame.side":                   "window:game/frame.side",
-		"window:map":                               "window:map",
-		"world:My Game/window:textport":            "world:My Game/window:textport",
-		"world[My Game].window[textport]":          "world:My Game/window:textport",
-		"world[7].window[pkg:a/b/c].region[feed]":  "world:7/window:pkg:a/b/c#feed",
-		"window[console].region[bottom]":           "window:textport#bottom",
-		"shell[status.left]":                       "shell:status.left",
-		"client.shell[input.above]":                "client/shell:input.above",
-		"world[w].shell[header.right]":             "world:w/shell:header.right",
+		"shell:input.above":                           "shell:input.above",
+		"client/shell:status.right":                   "client/shell:status.right",
+		"window:textport":                             "window:textport",
+		"window:console":                              "window:textport",
+		"window:main#bottom":                          "window:textport#bottom",
+		"window:pkg:c/waypointmu/waypoint-room/room":  "window:pkg:c/waypointmu/waypoint-room/room",
+		"window:user/side#top":                        "window:user/side#top",
+		"window:game/frame.side":                      "window:game/frame.side",
+		"window:map":                                  "window:map",
+		"world:My Game/window:textport":               "world:My Game/window:textport",
+		"world[My Game].window[textport]":             "world:My Game/window:textport",
+		"world[7].window[pkg:dev/a/b/c].region[feed]": "world:7/window:pkg:dev/a/b/c#feed",
+		"window[console].region[bottom]":              "window:textport#bottom",
+		"shell[status.left]":                          "shell:status.left",
+		"client.shell[input.above]":                   "client/shell:input.above",
+		"world[w].shell[header.right]":                "world:w/shell:header.right",
 	} {
 		a, err := ParseAddress(in)
 		if err != nil {

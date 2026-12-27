@@ -297,6 +297,7 @@ func (e *Engine) startClientWide() {
 			return
 		}
 	}
+	e.pkgManager().RefreshTrustOnce()
 	e.pkgManager().StartClientWide()
 }
 

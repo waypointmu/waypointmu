@@ -11,7 +11,7 @@ import (
 // the world's own switches stay as they were, the label says why, and it is running.
 func TestRuleMatchShowsTheWidgetByItself(t *testing.T) {
 	s, m := stdWidgets(t) // chat is installed, chosen on in A only
-	const pk = "waypointmu/waypoint-chat"
+	const pk = "c/waypointmu/waypoint-chat"
 	if st := stOf(t, s, "B", "chat"); st.Enabled || st.Source != "" {
 		t.Fatalf("before the game sends anything: %+v", st)
 	}
@@ -43,7 +43,7 @@ func TestRuleMatchShowsTheWidgetByItself(t *testing.T) {
 // a removal.
 func TestExplicitOffBeatsTheRule(t *testing.T) {
 	s, m := stdWidgets(t)
-	const pk = "waypointmu/waypoint-chat"
+	const pk = "c/waypointmu/waypoint-chat"
 	if _, err := s.Off("C", "chat", false); err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +76,7 @@ func TestExplicitOffBeatsTheRule(t *testing.T) {
 // a plain line does not.
 func TestChatShowsOnPageLines(t *testing.T) {
 	s, m := stdWidgets(t)
-	const pk = "waypointmu/waypoint-chat"
+	const pk = "c/waypointmu/waypoint-chat"
 	if got := s.Text("B", "You see a viewscreen."); len(got) != 0 || m.PackageRunning("B", pk) {
 		t.Fatalf("a plain line: %v", got)
 	}

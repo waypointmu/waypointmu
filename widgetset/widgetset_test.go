@@ -151,7 +151,7 @@ func TestUse(t *testing.T) {
 
 func TestDefineRefuses(t *testing.T) {
 	s, _, p := newSet(t)
-	for _, d := range []Def{{ID: "x"}, {ID: "x", Script: "/no/such.js"}, {ID: "x", Script: p, Package: "a/b"}, {ID: "on", Script: p}, {ID: "hp", Script: p}} {
+	for _, d := range []Def{{ID: "x"}, {ID: "x", Script: "/no/such.js"}, {ID: "x", Script: p, Package: "dev/a/b"}, {ID: "on", Script: p}, {ID: "hp", Script: p}} {
 		if err := s.Define(d, ""); err == nil {
 			t.Errorf("accepted %+v", d)
 		}

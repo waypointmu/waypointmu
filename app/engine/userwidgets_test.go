@@ -155,7 +155,7 @@ func TestUserWidgetRulesInTheEngine(t *testing.T) {
 	if err := e.UserWidgetSave(d, "chat"); err != nil {
 		t.Fatal(err)
 	}
-	if w := chat(); w.Suggested || w.Auto || w.Package != "me/chat" || w.Missing != "" {
+	if w := chat(); w.Suggested || w.Auto || w.Package != "dev/me/chat" || w.Missing != "" {
 		t.Fatalf("%+v", w)
 	}
 	e.PlayerSend("w", "look")
@@ -198,7 +198,7 @@ func TestWidgetsComeOnlyFromInstalledPackages(t *testing.T) {
 		t.Fatal(err)
 	}
 	w := ownWidget(l, "room")
-	if w.ID != "room" || w.Package != "me/room" || w.Region != "right" || !w.BuiltIn || w.Missing != "" || len(l.Widgets) != 1 {
+	if w.ID != "room" || w.Package != "dev/me/room" || w.Region != "right" || !w.BuiltIn || w.Missing != "" || len(l.Widgets) != 1 {
 		t.Fatalf("%+v", l.Widgets)
 	}
 }

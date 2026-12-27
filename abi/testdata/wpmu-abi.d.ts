@@ -2079,7 +2079,7 @@ declare namespace wpmu {
         /**
          * Sets (replaces) a command set: {id, items:[{id,label,icon?,hint?,order?,where?:[toolbar,menu,palette],menu?,replaces?,run}], hide?:[builtinId]}; up to 24 items and 24 hidden ids, 4 sets per package. The one command registry feeds the toolbar, menus and Quick palette. Client-level extensions only.
          * @param spec {id, items: [{id, label, icon?, hint?, order?, where?: ["toolbar","menu","palette"], menu?, replaces?, run}], hide?: [builtin command ids]}.
-         * Permission: ui:client; hide and order below 100 need ui:chrome.arrange; replaces is for waypointmu/* packages.
+         * Permission: ui:client; hide and order below 100 need ui:chrome.arrange; replaces is for c/waypointmu/* packages.
          */
         set(spec: Record<string, unknown>): void;
       };
@@ -2367,7 +2367,7 @@ declare namespace wpmu {
           /**
            * Sets (replaces) a section of the desktop's brand menu: {id, title, order?, group?, heading?, icon?, items:[{id,label,checked?,hint?,icon?,run}], footer:[{id,label,run}]}; up to 24 items, 8 footer entries, 4 sections per package. Items come first, then a separator, then the footer. Client-level extensions only.
            * @param spec {id, title, order?, group?, heading?, icon?, items: [{id, label, checked?, hint?, icon?, run}], footer?: [{id, label, run}]}.
-           * Permission: ui:client; an order below 100 needs ui:chrome.arrange (waypointmu/* packages need no prompt).
+           * Permission: ui:client; an order below 100 needs ui:chrome.arrange (c/waypointmu/* packages need no prompt).
            */
           set(spec: Record<string, unknown>): void;
         };

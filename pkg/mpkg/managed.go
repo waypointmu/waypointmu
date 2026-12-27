@@ -27,7 +27,7 @@ import (
 //     left behind, or a newer one) with the build's, keeping the package's own data and choices:
 //     ReconcileManaged, run at start.
 //
-// A package has one id however it is named: "waypointmu/help", "help" and "HELP" are the same package here.
+// A package has one id however it is named: "c/waypointmu/help", "help" and "HELP" are the same package here.
 
 // ErrManaged is what errors.Is matches for a refusal because the package is managed by the app.
 var ErrManaged = errors.New("managed by the app")
@@ -44,7 +44,7 @@ func (e *ManagedError) Error() string {
 // Is makes errors.Is(err, ErrManaged) true.
 func (e *ManagedError) Is(target error) bool { return target == ErrManaged }
 
-// ManagedKey is the one name a package id is compared by: lower case, without the "waypointmu/" namespace of
+// ManagedKey is the one name a package id is compared by: lower case, without the "c/waypointmu/" namespace of
 // the first-party packages.
 func ManagedKey(id string) string {
 	id = strings.ToLower(strings.TrimSpace(id))
