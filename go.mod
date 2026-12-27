@@ -7,9 +7,9 @@ require (
 	github.com/go-quickjs/go-quickjs v0.48.0
 	github.com/klauspost/compress v1.20.5
 	github.com/modelcontextprotocol/go-sdk v1.9.0
-	github.com/waypointmu/gmcpkg v0.1.1-0.20261226171951-27da1d244bb3
+	github.com/waypointmu/gmcpkg v0.2.1-0.20261227012706-0308f7d88beb
 	github.com/waypointmu/go-pcre v0.1.0
-	github.com/waypointmu/gopher-lua v1.1.3-0.20261208054430-a5af2c50a6fc
+	github.com/waypointmu/gopher-lua v1.1.3-0.20261226203034-b374766d4462
 	github.com/waypointmu/gtfparser v0.2.5
 	golang.org/x/crypto v0.61.0
 	golang.org/x/image v0.48.0
