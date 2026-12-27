@@ -7,6 +7,7 @@ package pkg
 // where the library repository and the root it is trusted under are configured.
 
 import (
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -43,16 +44,9 @@ func ReleaseVersion(v string) string {
 // (lang/lua/mudlet.MudletVersion).
 const stdMudletVersion = "5.1.2"
 
-// DefaultRepository and DefaultRoots are what the clients are built with. BOTH ARE EMPTY until
-// the trust format 2 root and repository exist: a build made now trusts no root, fetches from no
-// repository, and runs no certified code unless the player configures one (RepositoryFile or the
-// environment). Before a release, set both here:
-//
-//  1. put the new root (format 2) at pkg/roots/1.json, embed it (//go:embed roots/1.json into a
-//     []byte) and set DefaultRoots = builtInRoots(thatBytes);
-//  2. set DefaultRepository = OfficialRepository.
-//
-// TestBuiltInTrust refuses one without the other, and a root that is not format 2.
+// DefaultRepository and DefaultRoots are what the clients are built with: the format 2 root
+// (pkg/roots) and the official repository. A new root version is added as roots/2.json and listed
+// after the first; TestBuiltInTrust refuses a root without a repository, and one that is not format 2.
 // OfficialRepository and OfficialTrust are the project's two repositories: packages, and the trust list, which is
 // read from there only when the official repository is the one in force.
 const (
@@ -60,9 +54,12 @@ const (
 	OfficialTrust      = "https://raw.githubusercontent.com/waypointmu/trust/main/"
 )
 
+//go:embed roots/1.json
+var root1 []byte
+
 var (
-	DefaultRepository = ""
-	DefaultRoots      []gmcpkg.Object
+	DefaultRepository = OfficialRepository
+	DefaultRoots      = builtInRoots(root1)
 )
 
 // builtInRoots parses embedded root files, oldest first. A bad one stops the program.

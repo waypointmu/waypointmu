@@ -37,6 +37,9 @@ func trustPlan(t *testing.T, m *Manager, file string) (gmcpkg.Change, *gmcpkg.Pe
 // An approved author's package raises no trust question and still asks to run; with the list
 // expired the approval does not count; revoked it is refused; an unlisted one is asked about.
 func TestTrustListDecidesTheQuestion(t *testing.T) {
+	old := pkg.DefaultRoots
+	pkg.DefaultRoots = nil // the test builds its own root and ends with none configured
+	t.Cleanup(func() { pkg.DefaultRoots = old })
 	t.Setenv("WPMU_REPOSITORY", "")
 	t.Setenv("WPMU_REPOSITORY_ROOT", "")
 	repo := stdtest.New(t)

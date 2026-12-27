@@ -19,7 +19,7 @@ func TestShippedPackagesAreInstalled(t *testing.T) {
 		t.Skip("no root is built in yet (pkg/std.go)")
 	}
 	t.Setenv("TFLIBDIR", "")
-	src, err := filepath.Glob("../../../waypointmu-packages/packages/*.mudcpk")
+	src, err := filepath.Glob("../../../packages-publish/packages/*.mudcpk")
 	if err != nil || len(src) == 0 {
 		t.Skip("the package repository checkout is not beside this one")
 	}
