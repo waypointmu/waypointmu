@@ -292,6 +292,9 @@ type Settings struct {
 	// "log" (the Script log window) or "both". ScriptStackTraces keeps their stack traces.
 	ScriptErrors      string `json:"scriptErrors,omitempty"`
 	ScriptStackTraces bool   `json:"scriptStackTraces"`
+	// PanelPackageName is "Package name on panel titles": "" unverified packages only (default),
+	// "always" or "never".
+	PanelPackageName string `json:"panelPackageName,omitempty"`
 	// MudletPush is what a package a game offers does: never (default), ask or automatic.
 	MudletPush string `json:"mudletPush,omitempty"`
 	// GameSignedInstall is "Install this game's signed packages automatically": "" or "on" (default), "off".

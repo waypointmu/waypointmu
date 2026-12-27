@@ -874,6 +874,11 @@ func (s *Store) SaveSettings(in Settings) error {
 	if err := validCommands(in.AddonCommands); err != nil {
 		return err
 	}
+	switch in.PanelPackageName {
+	case "", "always", "never":
+	default:
+		return fmt.Errorf("bad panelPackageName %q (always or never)", in.PanelPackageName)
+	}
 	if err := validPush(in.MudletPush); err != nil {
 		return err
 	}

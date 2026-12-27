@@ -165,6 +165,8 @@ type Options struct {
 	// GPlus is what GMCP+ presents in a world now (wpmu.world.gplus; gplus.Summary as JSON); nil =
 	// not available in this client.
 	GPlus func(world string) any
+	// GPlusFor, when set, answers GPlus for one caller (a package's id).
+	GPlusFor func(world, owner string) any
 	// Control is who controls a world's session now (wpmu.world.control; head/control.Info as a
 	// {controller, mine} object); nil = not available in this client.
 	Control func(world string) any

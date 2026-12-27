@@ -72,6 +72,8 @@ type Hosts struct {
 	Settings world.ScriptSettings
 	// GPlus is what GMCP+ presents in a world; Control says who controls its session. nil: not available.
 	GPlus, Control func(world string) any
+	// GPlusFor, when set, answers GPlus for one caller (its Owner).
+	GPlusFor func(world, owner string) any
 	// Worlds lists the player's worlds (wpmu.worlds); nil: not available.
 	Worlds func() []WorldRef
 	// Echo shows text (a string or a list of styled spans) in world's output; Use switches a widget or package on for the caller's world; Stats counts the caller's language's rules; Line is the line a handler runs on (nil: none); Events is the event bus; Triggers the caller's own rule table. nil: not available.

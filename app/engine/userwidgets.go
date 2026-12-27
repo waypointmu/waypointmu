@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/waypointmu/waypointmu/gplus"
+
 	"github.com/waypointmu/waypointmu/gmcp"
 	"github.com/waypointmu/waypointmu/lang/js"
 	"github.com/waypointmu/waypointmu/lang/tf"
@@ -395,6 +397,56 @@ func (e *Engine) UserWidgetDelete(id string) error {
 		return derr
 	}
 	return err
+}
+
+// UserWidgetImmersive says whether a widget also shows in world's Immersive View: "" no, "dock"
+// or "float". A widget that is off is switched on. Its package is told the game lays nothing out
+// for it, so it does not stand aside.
+func (e *Engine) UserWidgetImmersive(world, id, mode string) error {
+	var err error
+	if derr := e.Do(func() {
+		world = e.uwWorld(world)
+		set := e.userWidgets()
+		if err = set.SetImmersive(world, id, mode); err != nil {
+			return
+		}
+		if mode != "" {
+			var l []widgetset.Status
+			if l, err = set.List(world); err != nil {
+				return
+			}
+			for _, st := range l {
+				if strings.EqualFold(st.ID, id) && !st.Enabled {
+					_, err = set.On(world, st.ID, false)
+				}
+			}
+		}
+		e.userWidgetsChanged()
+		if e.sc != nil && e.sc.bus != nil {
+			sum := e.gplusSummary(world)
+			b, _ := json.Marshal(sum)
+			var ev map[string]any
+			_ = json.Unmarshal(b, &ev)
+			ev["world"] = world
+			e.sc.bus.Raise(world, "gplus.changed", ev)
+		}
+		e.afterTask()
+	}); derr != nil {
+		return derr
+	}
+	return err
+}
+
+// gplusSummaryFor is wpmu.world.gplus for one caller: a widget the player keeps beside the
+// immersive screen is told of no layout and no views.
+func (e *Engine) gplusSummaryFor(world, owner string) any {
+	v := e.gplusSummary(world)
+	s, ok := v.(gplus.Summary)
+	if ok && e.userWidgets().ImmersivePackage(e.uwWorld(world), strings.TrimPrefix(owner, "pkg:")) {
+		s.Layout, s.Views = nil, []gplus.ViewRef{}
+		return s
+	}
+	return v
 }
 
 // UserWidgetSwitch turns a widget on or off in world, or with all in every world.

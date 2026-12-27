@@ -106,6 +106,60 @@ type file struct {
 	// one off that is on in all worlds.
 	On  map[string][]string `json:"on,omitempty"`
 	Off map[string][]string `json:"off,omitempty"`
+	// Immersive lists, by world key, the widgets also shown beside a game's immersive screen, and
+	// how: ImmersiveDock or ImmersiveFloat.
+	Immersive map[string]map[string]string `json:"immersive,omitempty"`
+}
+
+// How a widget shows in Immersive View: docked (the game's screen makes room) or floating over it.
+const (
+	ImmersiveDock  = "dock"
+	ImmersiveFloat = "float"
+)
+
+// SetImmersive says whether a widget also shows in world's Immersive View: "" no, else how.
+func (s *Set) SetImmersive(world, id, mode string) error {
+	d, ok := s.Get(id)
+	if !ok {
+		return fmt.Errorf("no widget %q", id)
+	}
+	if world == "" || mode != "" && mode != ImmersiveDock && mode != ImmersiveFloat {
+		return errors.New("bad Immersive View choice")
+	}
+	return s.mutate(func(f *file) error {
+		k := key(world)
+		if mode == "" {
+			delete(f.Immersive[k], d.ID)
+			return nil
+		}
+		if f.Immersive == nil {
+			f.Immersive = map[string]map[string]string{}
+		}
+		if f.Immersive[k] == nil {
+			f.Immersive[k] = map[string]string{}
+		}
+		f.Immersive[k][d.ID] = mode
+		return nil
+	})
+}
+
+// ImmersivePackage reports whether the package pkg backs a widget that shows in world's
+// Immersive View.
+func (s *Set) ImmersivePackage(world, pkg string) bool {
+	f, err := s.read()
+	if err != nil || pkg == "" {
+		return false
+	}
+	m := f.Immersive[key(world)]
+	if len(m) == 0 {
+		return false
+	}
+	for _, d := range s.defs(f) {
+		if m[d.ID] != "" && strings.EqualFold(d.Package, pkg) {
+			return true
+		}
+	}
+	return false
 }
 
 // Host is what a client does for the set. Every method runs where the client's scripts run.
@@ -559,6 +613,8 @@ type Status struct {
 	// (nothing has switched it). Label is that in the words the Manager shows.
 	Source string `json:"source,omitempty"`
 	Label  string `json:"label,omitempty"`
+	// Immersive is how it also shows in the world's Immersive View ("" it does not).
+	Immersive string `json:"immersive,omitempty"`
 	// Auto: it is on only because a rule matched (Enabled is true, nothing was saved).
 	Auto          bool     `json:"auto,omitempty"`
 	AuthorChanged []string `json:"authorChanged,omitempty"`
@@ -580,6 +636,7 @@ func (s *Set) List(world string) ([]Status, error) {
 func (s *Set) status(f file, world string, d Def) Status {
 	st := Status{Def: d, All: slices.Contains(f.On[AllWorlds], d.ID)}
 	k := key(world)
+	st.Immersive = f.Immersive[k][d.ID]
 	if d.Script != "" {
 		st.Enabled = slices.Contains(f.On[k], d.ID) || st.All && !slices.Contains(f.Off[k], d.ID)
 		switch {

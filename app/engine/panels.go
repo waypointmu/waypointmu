@@ -251,10 +251,12 @@ func (e *Engine) placePolicy(world, owner string) wm.Policy {
 // PanelView is one of a world's panels as the window lists it besides its layout: its state
 // (shown, hidden, pending, minimised) and its attention flag, which the layout does not carry.
 type PanelView struct {
-	Window        string `json:"window"`
-	Key           string `json:"key"`
-	Owner         string `json:"owner"`
-	Title         string `json:"title"`
+	Window string `json:"window"`
+	Key    string `json:"key"`
+	Owner  string `json:"owner"`
+	Title  string `json:"title"`
+	// ShowPackage: the title carries the package's name (namedPanels).
+	ShowPackage   bool   `json:"showPackage,omitempty"`
 	State         string `json:"state"`
 	HiddenByUser  bool   `json:"hiddenByUser,omitempty"`
 	Pinned        bool   `json:"pinned,omitempty"`
@@ -322,6 +324,44 @@ func panelsView(world string, m *wm.WM) PanelsMsg {
 		out.Panels = append(out.Panels, v)
 	}
 	return out
+}
+
+// namedPanels says which panels carry their package's name: by default only those of packages
+// nothing vouches for (not official, not signed by WaypointMU or by the game that sent them).
+func (e *Engine) namedPanels(msg PanelsMsg) PanelsMsg {
+	for i := range msg.Panels {
+		id, ok := strings.CutPrefix(msg.Panels[i].Owner, "pkg:")
+		if !ok || strings.HasPrefix(id, "loadjs:") || strings.HasPrefix(id, "user~lua:") {
+			continue // the player's own and the client's
+		}
+		switch e.mud.packageNames {
+		case "always":
+			msg.Panels[i].ShowPackage = true
+		case "never":
+		default:
+			msg.Panels[i].ShowPackage = !e.packageVerified(id)
+		}
+	}
+	return msg
+}
+
+func (e *Engine) packageVerified(id string) bool {
+	m := e.pkgManager()
+	if m == nil {
+		return false
+	}
+	ent, found := m.Library().Entry(id)
+	if found && ent.Trust == mpkg.TrustOfficial {
+		return true
+	}
+	if _, signed, _, ok := m.DeclaredPermissions(id); ok && signed {
+		return true
+	}
+	if !found || ent.Trust != mpkg.TrustGame {
+		return false
+	}
+	v := ent.Newest()
+	return v != nil && v.Signer != ""
 }
 
 // AcceptPanels shows every pending panel of an owner in a world (the pending notice's "Always for

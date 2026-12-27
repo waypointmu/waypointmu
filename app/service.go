@@ -320,7 +320,7 @@ func (s *Service) ApplySettings() {
 	e.SetScriptLanguages(engine.LangSettings{LuaOff: st.LuaOff, JSOff: st.JSOff}, langs)
 	e.SetScriptErrors(st.ScriptErrors, st.ScriptStackTraces)
 	e.SetGplusLayoutMode(st.GplusView)
-	global := engine.WorldModes{MudletPush: st.MudletPush, GameSignedInstall: st.GameSignedInstall, Commands: st.AddonCommands, UIPlace: st.UIPlace}
+	global := engine.WorldModes{PackageNames: st.PanelPackageName, MudletPush: st.MudletPush, GameSignedInstall: st.GameSignedInstall, Commands: st.AddonCommands, UIPlace: st.UIPlace}
 	if global.MudletPush == "" {
 		global.MudletPush = "never"
 	}

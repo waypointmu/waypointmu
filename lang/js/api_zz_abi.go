@@ -129,6 +129,7 @@ func (c jsCtx) Hosts() abi.Hosts {
 		h.Worlds = wh.Worlds
 	}
 	h.GPlus, h.Control = c.r.rt.rs.o.GPlus, c.r.rt.rs.o.Control
+	h.GPlusFor = c.r.rt.rs.o.GPlusFor
 	o := c.r.rt.rs.o
 	h.Focus, h.ClipboardSet, h.ClipboardGet, h.ArrangementPath = o.Focus, o.Clipboard, o.ClipboardRead, o.ArrangementPath
 	h.ArrangementDefault = o.ArrangementDefault

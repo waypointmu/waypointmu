@@ -37,6 +37,9 @@ func init() {
 				if err != nil {
 					return nil, err
 				}
+				if for1 := c.Hosts().GPlusFor; for1 != nil {
+					return for1(w, c.Owner()), nil
+				}
 				return f(w), nil
 			}},
 		&Entry{Path: "world.control", Kind: Sync, Params: []Param{{Name: "world", Type: "string", Optional: true}}, Result: "object", PermDoc: "none", Doc: "Who controls the world's session now: {controller, mine} (the controller's label, and whether it is this client).",

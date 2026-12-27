@@ -610,6 +610,7 @@ func (e *Engine) jsRuntimes() (*js.Runtimes, error) {
 		ScreenItems:        e.ScreenItemsOn, // the Package Manager's On-screen items switch (screenitems.go)
 		Surface:            surfaceSink{e},  // wpmu.gfx.sketch frames of canvas items (surfaces.go)
 		GPlus:              e.gplusSummary,
+		GPlusFor:           e.gplusSummaryFor,
 		Worlds:             jsWorlds{e},   // wpmu.worlds (worlds.go)
 		ArrangementPath:    e.layoutsPath, // wpmu.ui.arrangement (panels.go)
 		ArrangementDefault: e.packageLayout,
@@ -979,7 +980,7 @@ func (e *Engine) postLayout(world string) {
 	}
 	e.hub.Post(head.Message{Class: head.State, Session: win, Key: "layout", Payload: l})
 	e.hub.Post(head.Message{Class: head.State, Session: win, Key: "panels",
-		Payload: gui.Event{Name: "model.panels", Data: panelsView(win, m)}})
+		Payload: gui.Event{Name: "model.panels", Data: e.namedPanels(panelsView(win, m))}})
 }
 
 func (e *Engine) postLayouts() {
