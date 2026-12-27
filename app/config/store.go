@@ -618,6 +618,9 @@ func (w *World) Validate(defaultEncoding string) error {
 	if err := validPush(w.MudletPush); err != nil {
 		return err
 	}
+	if err := validOnOff(w.GameSignedInstall); err != nil {
+		return err
+	}
 	if err := validPlace(w.UIPlace); err != nil {
 		return err
 	}
@@ -874,6 +877,9 @@ func (s *Store) SaveSettings(in Settings) error {
 	if err := validPush(in.MudletPush); err != nil {
 		return err
 	}
+	if err := validOnOff(in.GameSignedInstall); err != nil {
+		return err
+	}
 	if err := validPlace(in.UIPlace); err != nil {
 		return err
 	}
@@ -1033,6 +1039,15 @@ func (s *Store) SetLastFolder(dir string) error {
 	defer s.mu.Unlock()
 	s.cf.LastFolder = dir
 	return s.saveClient()
+}
+
+// validOnOff checks gameSignedInstall ("", on, off).
+func validOnOff(v string) error {
+	switch v {
+	case "", "on", "off":
+		return nil
+	}
+	return fmt.Errorf("bad gameSignedInstall %q (on or off)", v)
 }
 
 // validPush checks a policy for packages a game offers ("", never, ask, automatic).

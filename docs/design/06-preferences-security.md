@@ -276,6 +276,17 @@ Packages and extensions we define ship as `.wpk`: a tar archive compressed with 
 
 Both carry the same fields, so a squatter session sees the grants of the wpmu that runs the scripts. Grants belong to the machine that runs the code: a WaypointMU Client attached to a headless wpmu shows and edits wpmu's grants, it does not use its own.
 
+## Packages the game signed (GMCP+ offers)
+
+"Install this game's signed packages automatically" (`gameSignedInstall`, per world override, **default on**). An offer installs and updates with no question only when every package in the plan:
+
+- is signed, and approved by the current, unrevoked certificate of the very host:port connected to (verified, never merely claimed; not through a relay, not over plain http);
+- needs nothing beyond the sandbox (at most `lines` and `send`), and takes over nothing from someone else;
+- is signed by the same publisher key as the installed one, or by one a certificate or handover covers;
+- was not removed, switched off or declined by the player.
+
+The world shows what is downloaded (with its size), what was installed, or why the player is asked. Hashes, sizes, revocations and certificate validity are checked as for any install. Anything else is asked about, as before.
+
 ## Pushed Mudlet packages: Automatic, Ask or Never, default Never
 
 Mudlet accepts a game's `Client.GUI` by default (`Host.h:1353`) with no prompt, no hash and http allowed, and names the saved file from the URL. We parse every form Mudlet does and add the checks it lacks. The setting has three values, like a browser's site permission.

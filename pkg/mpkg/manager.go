@@ -109,6 +109,8 @@ type Options struct {
 	Busy func(world string, ev BusyEvent)
 	// PushPolicy is a world's setting for packages a game offers (default Never).
 	PushPolicy func(world string) perm.PushPolicy
+	// AutoInstallSigned says a world installs what its game signed without asking (InstallOffers); nil: it asks.
+	AutoInstallSigned func(world string) bool
 	// Convert, when set, turns a package made for another client into a WaypointMU one (a
 	// converter service) and gives its address and checksum, which are then offered to the
 	// player like the game's own. Unset (the default) such an offer is only reported and

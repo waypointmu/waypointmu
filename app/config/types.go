@@ -81,6 +81,9 @@ type World struct {
 	// MudletPush is what a package the game offers (Client.GUI) does: "" follows the global
 	// setting, never, ask or automatic.
 	MudletPush string `json:"mudletPush,omitempty"`
+	// GameSignedInstall is whether packages this game signed install without asking: "" follows the
+	// global setting, "on" or "off".
+	GameSignedInstall string `json:"gameSignedInstall,omitempty"`
 	// AddonCommands overrides who may add addon commands in this world, by scope (user,
 	// installed, world): allow, ask or deny; a scope left out follows the global setting.
 	AddonCommands map[string]string `json:"addonCommands,omitempty"`
@@ -291,6 +294,8 @@ type Settings struct {
 	ScriptStackTraces bool   `json:"scriptStackTraces"`
 	// MudletPush is what a package a game offers does: never (default), ask or automatic.
 	MudletPush string `json:"mudletPush,omitempty"`
+	// GameSignedInstall is "Install this game's signed packages automatically": "" or "on" (default), "off".
+	GameSignedInstall string `json:"gameSignedInstall,omitempty"`
 	// AddonCommands is who may add addon commands to the toolbar and menu, by scope: user (your
 	// scripts, default allow), installed (packages you installed, default ask), world (packages a
 	// game delivered, default ask); allow, ask or deny (waypointmu 06 "Addon commands").

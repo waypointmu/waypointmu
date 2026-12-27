@@ -76,9 +76,11 @@ func (e *Engine) pkgManager() *mpkg.Manager {
 		// the steps of an install, for the window that asked (not coalesced: each one is shown)
 		Steps:      func(ev mpkg.StepEvent) { e.emitOnce("", "package-step", ev) },
 		PushPolicy: e.mudletPush,
-		MudletMode: e.packageMudletMode,
-		Stopped:    e.scriptsDisabled,
-		GameType:   e.gameTypeOf,
+		// what the game signed installs without a question unless the player turned that off
+		AutoInstallSigned: e.gameSignedInstall,
+		MudletMode:        e.packageMudletMode,
+		Stopped:           e.scriptsDisabled,
+		GameType:          e.gameTypeOf,
 		Worlds: func() []string {
 			var out []string
 			if e.mud.pkgWorlds != nil {
@@ -252,6 +254,15 @@ func (e *Engine) mudletPush(world string) perm.PushPolicy {
 		return p
 	}
 	return perm.PushNever
+}
+
+// gameSignedInstall is "Install this game's signed packages automatically": the world's own choice, else the
+// global one, else on. Only the window's settings set it: no script variable does.
+func (e *Engine) gameSignedInstall(world string) bool {
+	if m, ok := e.mud.worldModes[world]; ok && m.GameSignedInstall != "" {
+		return m.GameSignedInstall != "off"
+	}
+	return e.mud.gameSigned != "off"
 }
 
 // packagesConnect starts what a connecting world's packages run in: its Lua state, and its

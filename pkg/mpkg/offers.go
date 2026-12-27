@@ -64,6 +64,7 @@ type offerPlan struct {
 // InstallOffers installs and starts what a connected game offers for a world. origin is the
 // host:port actually connected to, never anything the game says. A release already installed
 // is only started; anything new is shown to the player (asker nil: the manager's), unless the
+// game signed all of it and Options.AutoInstallSigned says so (offers_signed.go), or the
 // policy is PushAutomatic and it needs no more than data. PushNever refuses everything. done
 // runs on the loop, once, with one result per offer.
 func (m *Manager) InstallOffers(world, origin string, connRelayed bool, offers []gmcpkg.Offer, policy perm.PushPolicy, asker Asker, done func([]OfferResult)) {
@@ -158,6 +159,7 @@ func (m *Manager) InstallOffers(world, origin string, connRelayed bool, offers [
 	if relayed && m.OfferFetch != nil {
 		relay = m.OfferFetch(world) // on the loop; the fetch itself runs off it
 	}
+	auto := m.autoSigned(world, connRelayed)
 	var plain bool // something was fetched over http (loopback.go, relayfetch.go)
 	var failed []error
 	var prepare func(askedTrust bool)
@@ -198,6 +200,9 @@ func (m *Manager) InstallOffers(world, origin string, connRelayed bool, offers [
 					m.logf(world, "%% %v", e)
 				}
 				if err != nil {
+					if auto {
+						m.logf(world, "%% The game's packages were not installed: %v", err)
+					}
 					finish(refuse(plan.want, OfferRefused, "denied", err.Error()))
 					return
 				}
@@ -227,7 +232,7 @@ func (m *Manager) InstallOffers(world, origin string, connRelayed bool, offers [
 					})
 					return
 				}
-				m.commitOffers(world, origin, p, plan.want, policy, asker, plain, finish)
+				m.commitOffers(world, origin, p, plan.want, policy, asker, plain, auto, finish)
 			})
 	}
 	m.askCertificates(world, origin, relayed, plan.want, asker, func(keep []gmcpkg.Offer, refused []OfferResult) {
@@ -237,11 +242,14 @@ func (m *Manager) InstallOffers(world, origin string, connRelayed bool, offers [
 			finish(nil)
 			return
 		}
+		if auto {
+			m.logf(world, "%s", downloadLine(origin, plan.want))
+		}
 		prepare(false)
 	})
 }
 
-func (m *Manager) commitOffers(world, origin string, p *gmcpkg.Pending, offers []gmcpkg.Offer, policy perm.PushPolicy, asker Asker, plain bool, done func([]OfferResult)) {
+func (m *Manager) commitOffers(world, origin string, p *gmcpkg.Pending, offers []gmcpkg.Offer, policy perm.PushPolicy, asker Asker, plain, auto bool, done func([]OfferResult)) {
 	var results []OfferResult
 	refused := map[string]bool{}
 	for _, c := range p.Plan.Changes {
@@ -278,9 +286,15 @@ func (m *Manager) commitOffers(world, origin string, p *gmcpkg.Pending, offers [
 	}
 	i := slices.IndexFunc(p.Plan.Changes, func(c gmcpkg.Change) bool { return !c.Dependency && c.Action != gmcpkg.ActionRefused })
 	if i < 0 {
+		if auto {
+			for _, c := range p.Plan.Changes {
+				m.logf(world, "%% %s was not installed: %s", c.ID, c.Error)
+			}
+		}
 		decline("denied", "nothing can be installed")
 		return
 	}
+	signed := false // installing on the game's signature, with no question
 	commit := func() {
 		approve := gmcpkg.Approval{Grant: map[string][]string{}}
 		for _, c := range p.Plan.Changes {
@@ -311,12 +325,22 @@ func (m *Manager) commitOffers(world, origin string, p *gmcpkg.Pending, offers [
 		}, func(_ struct{}, err error) {
 			m.stdChanged()
 			if err != nil {
+				if auto {
+					m.logf(world, "%% The game's packages were not installed: %v", err)
+				}
 				decline("denied", err.Error())
 				return
 			}
+			if signed {
+				m.logf(world, "%s", installedLine(origin, p.Plan.Changes))
+			}
 			m.progress(world, "Starting packages…")
 			for _, o := range pending {
-				results = append(results, m.startOffered(world, o))
+				r := m.startOffered(world, o)
+				if signed && r.State != OfferRunning {
+					m.logf(world, "%% %s was not started: %s", r.ID, r.Detail)
+				}
+				results = append(results, r)
 			}
 			m.libraryChanged()
 			done(results)
@@ -335,6 +359,18 @@ func (m *Manager) commitOffers(world, origin string, p *gmcpkg.Pending, offers [
 		}
 		commit()
 		return
+	}
+	if auto {
+		why := m.whyAsk(world, origin, p.Plan.Changes)
+		if plain {
+			why = "they were fetched without https"
+		}
+		if why == "" {
+			signed = true
+			commit()
+			return
+		}
+		m.logf(world, "%% The game's packages need your yes: %s.", why)
 	}
 	con := m.stdConsentText(Request{World: world}, stdPlan{p: p}, main, "game:"+origin)
 	con.Offer = true
@@ -360,6 +396,7 @@ func (m *Manager) commitOffers(world, origin string, p *gmcpkg.Pending, offers [
 			decline("denied", "declined")
 			return
 		}
+		m.forgetStdDeclines(world, origin, p.Plan.Changes)
 		commit()
 	})
 }

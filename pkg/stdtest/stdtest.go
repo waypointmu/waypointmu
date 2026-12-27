@@ -36,6 +36,7 @@ type Repo struct {
 	authorCert, listCert gmcpkg.Object
 	revoked              []gmcpkg.Object
 	trustDir             string
+	extra                map[string][]byte // more files of the trust list
 }
 
 func must[T any](t testing.TB) func(T, error) T {
@@ -215,6 +216,9 @@ func (r *Repo) PublishTrust(now time.Time) {
 		if err := os.WriteFile(p, b, 0o644); err != nil {
 			r.t.Fatal(err)
 		}
+	}
+	for name, b := range r.extra {
+		write(name, b, nil)
 	}
 	if r.authorCert != nil {
 		name, err := gmcpkg.CertificateFileName(r.authorCert)

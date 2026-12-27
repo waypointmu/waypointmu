@@ -299,8 +299,8 @@ func (s *Service) ApplySettings() {
 		}
 		name := config.TFWorldName(w.Name)
 		tlsModes[name] = w.TLSVerify
-		if w.MudletPush != "" || len(w.AddonCommands) > 0 || w.UIPlace != "" || len(w.UIPlaceAllow) > 0 {
-			modes[name] = engine.WorldModes{MudletPush: w.MudletPush, Commands: w.AddonCommands, UIPlace: w.UIPlace, UIPlaceAllow: w.UIPlaceAllow}
+		if w.MudletPush != "" || w.GameSignedInstall != "" || len(w.AddonCommands) > 0 || w.UIPlace != "" || len(w.UIPlaceAllow) > 0 {
+			modes[name] = engine.WorldModes{MudletPush: w.MudletPush, GameSignedInstall: w.GameSignedInstall, Commands: w.AddonCommands, UIPlace: w.UIPlace, UIPlaceAllow: w.UIPlaceAllow}
 		}
 	}
 	e.SetScreenReader(st.ToldScreenReader()) // the MTTS screen reader bit (Accessibility mode, or the player's own choice)
@@ -320,7 +320,7 @@ func (s *Service) ApplySettings() {
 	e.SetScriptLanguages(engine.LangSettings{LuaOff: st.LuaOff, JSOff: st.JSOff}, langs)
 	e.SetScriptErrors(st.ScriptErrors, st.ScriptStackTraces)
 	e.SetGplusLayoutMode(st.GplusView)
-	global := engine.WorldModes{MudletPush: st.MudletPush, Commands: st.AddonCommands, UIPlace: st.UIPlace}
+	global := engine.WorldModes{MudletPush: st.MudletPush, GameSignedInstall: st.GameSignedInstall, Commands: st.AddonCommands, UIPlace: st.UIPlace}
 	if global.MudletPush == "" {
 		global.MudletPush = "never"
 	}

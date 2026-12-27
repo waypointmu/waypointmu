@@ -53,6 +53,7 @@ type mudletState struct {
 	fontPx       float64
 	worldModes   map[string]WorldModes // TF world name -> the saved world's choices
 	uiPlace      string                // the global ui_place (Preferences > Security)
+	gameSigned   string                // the global gameSignedInstall ("off"; else on)
 	consentNext  int
 	// attachedNote shows a package notice in an attached world's window (SetAttachedNote).
 	attachedNote func(world, text string)
@@ -69,6 +70,8 @@ type mudletState struct {
 // lua_mode is its Lua dialect (Preferences > Scripting: langs.go luaMode).
 type WorldModes struct {
 	MudletPush string `json:"mudletPush,omitempty"` // never | ask | automatic ("" = %mudlet_push, else never)
+	// GameSignedInstall: "off" asks before installing what the game signed; "" follows the global choice, else on.
+	GameSignedInstall string `json:"gameSignedInstall,omitempty"`
 	// Commands is who may add addon commands, by scope (user, installed, world): allow, ask or
 	// deny ("" or missing = %commands_<scope>, else the default). Preferences > Scripting.
 	Commands map[string]string `json:"commands,omitempty"`
@@ -94,6 +97,7 @@ func (e *Engine) SetWorldModes(global WorldModes, byName map[string]WorldModes) 
 			}
 		}
 		e.mud.worldModes = byName
+		e.mud.gameSigned = global.GameSignedInstall
 		e.mud.uiPlace = global.UIPlace
 		e.postLayouts() // a changed ui_place places pending or denied panels again
 	})

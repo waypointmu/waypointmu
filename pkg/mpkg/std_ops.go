@@ -148,6 +148,15 @@ func (m *Manager) stdRemoveHere(world, id string, done Done) {
 		m.stdDisableHere(world, id, done)
 		return
 	}
+	if own, ok := m.stdGet(world, id); ok && world != "" && own.World == world {
+		// installed into this world alone, as a game's packages are: it is not in the shared library
+		if err := m.stdRemoveOwn(own, false); err != nil {
+			done.call("", err)
+			return
+		}
+		done.call(fmt.Sprintf("%% Uninstalled %s from %s and removed its data there.", id, world), nil)
+		return
+	}
 	g, r, err := m.stdNeed(id)
 	if err != nil {
 		done.call("", err)
@@ -182,6 +191,7 @@ func (m *Manager) stdRemoveHere(world, id string, done Done) {
 		done.call("", err)
 		return
 	}
+	m.rememberRemoval(world, r)
 	r, _ = m.stdGet("", id)
 	msg := fmt.Sprintf("%% Uninstalled %s from %s and removed its data there.", id, world)
 	if users := stdUsers(r); len(users) > 0 || r.ClientWide || stdOption[*AutoAddRule](r, "auto_add").On() {
@@ -201,6 +211,26 @@ func (m *Manager) stdRemoveHere(world, id string, done Done) {
 	done.call(msg, nil)
 }
 
+// stdRemoveOwn uninstalls a record that belongs to one world.
+func (m *Manager) stdRemoveOwn(r gmcpkg.Installed, keepData bool) error {
+	g, err := m.Std()
+	if err != nil {
+		return err
+	}
+	running := m.PackageRunning(r.World, r.ID)
+	m.stdStop(r.World, r.ID, true)
+	if _, err := g.Uninstall(r.World, r.ID, gmcpkg.RemoveOptions{KeepData: keepData}); err != nil {
+		if running { // nothing was removed: run it again
+			_ = m.stdStart(r.World, r.ID, nil)
+		}
+		return err
+	}
+	m.stdChanged()
+	m.rememberRemoval(r.World, r)
+	m.libraryChanged()
+	return nil
+}
+
 func (m *Manager) stdRemoveEverywhere(id string, keepData bool, done Done) {
 	if m.IsShipped(id) {
 		// a package that comes with the client is disabled everywhere, not uninstalled
@@ -211,8 +241,24 @@ func (m *Manager) stdRemoveEverywhere(id string, keepData bool, done Done) {
 		done.call(msg, err)
 		return
 	}
+	var own []gmcpkg.Installed // installed into one world alone
+	for _, r := range m.stdRecords() {
+		if r.ID == id && r.World != "" {
+			own = append(own, r)
+		}
+	}
+	for _, r := range own {
+		if err := m.stdRemoveOwn(r, keepData); err != nil {
+			done.call("", err)
+			return
+		}
+	}
 	g, r, err := m.stdNeed(id)
 	if err != nil {
+		if len(own) > 0 {
+			done.call("% Uninstalled "+id+" everywhere.", nil)
+			return
+		}
 		done.call("", err)
 		return
 	}
@@ -228,6 +274,9 @@ func (m *Manager) stdRemoveEverywhere(id string, keepData bool, done Done) {
 		return
 	}
 	m.libraryChanged()
+	for _, w := range worlds {
+		m.rememberRemoval(w, r)
+	}
 	msg := "% Uninstalled " + id + " everywhere"
 	if len(worlds) > 0 {
 		msg += " (it was in " + strings.Join(worlds, ", ") + ")"
