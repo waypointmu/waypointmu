@@ -116,6 +116,9 @@ func (w *WM) UserPlace(head, ref, op string, arg any) error {
 	p := w.Profile(head)
 	key := w.PanelKey(win)
 	detail := "move"
+	if (op == "dock" || op == "tab") && win.Spec.Dockable != nil && !*win.Spec.Dockable {
+		return errors.New("wm: that window only floats")
+	}
 	switch op {
 	case "dock":
 		edge, _ := arg.(string)

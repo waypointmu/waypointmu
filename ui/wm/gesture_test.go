@@ -271,3 +271,21 @@ func TestAdjustableAutoSave(t *testing.T) {
 }
 
 func bytesContain(b []byte, s string) bool { return strings.Contains(string(b), s) }
+
+// A float-only window is never docked; it still floats and moves.
+func TestFloatOnlyIsNotDocked(t *testing.T) {
+	w, _, _, _ := newWM(t)
+	w.AttachHead(HeadInfo{ID: "tui", Front: "tui", W: 100, H: 40})
+	mustEl(t, w.Elements(), game, "window", "pad", "", map[string]ui.Value{"surface": "float"})
+	win, ok := w.windowByKey(w.PanelKey(w.windows[elWinID("pad")]))
+	if !ok {
+		t.Fatal("no window")
+	}
+	win.Spec.Dockable = ptrTo(false)
+	if err := w.UserPlace("tui", w.PanelKey(win), "dock", "left"); err == nil {
+		t.Fatal("docked")
+	}
+	if err := w.UserPlace("tui", w.PanelKey(win), "float", Rect{0.1, 0.1, 0.2, 0.2}); err != nil {
+		t.Fatal(err)
+	}
+}

@@ -98,6 +98,9 @@ type WindowSpec struct {
 	At        *Point  `json:"at,omitempty"`
 	Resizable *bool   `json:"resizable,omitempty"`
 	Movable   *bool   `json:"movable,omitempty"` // nil: yes (an adjustable's lock clears it)
+	// Dockable says whether it may be docked. false: it only floats, as a device does; moving is
+	// Movable's business.
+	Dockable *bool `json:"dockable,omitempty"`
 	// Icon is a small picture shown beside the title (a data:image URL).
 	Icon string `json:"icon,omitempty"`
 	// Chrome is what a front end draws around the window: "" title and edges, "border" edges

@@ -270,6 +270,8 @@ type PanelView struct {
 	// Fixed: not movable (WindowSpec.Movable false, a locked adjustable); NoResize: not resizable.
 	Fixed    bool `json:"fixed,omitempty"`
 	NoResize bool `json:"noResize,omitempty"`
+	// FloatOnly: it floats and is never docked (WindowSpec.Dockable false).
+	FloatOnly bool `json:"floatOnly,omitempty"`
 }
 
 const maxPanelIcon = 32 << 10
@@ -301,6 +303,7 @@ func panelsView(world string, m *wm.WM) PanelsMsg {
 			}
 			v.Fixed = sp.Movable != nil && !*sp.Movable
 			v.NoResize = sp.Resizable != nil && !*sp.Resizable
+			v.FloatOnly = sp.Dockable != nil && !*sp.Dockable
 		}
 		out.Panels = append(out.Panels, v)
 	}

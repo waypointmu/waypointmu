@@ -188,7 +188,9 @@ export interface WindowOptions {
   /** A small picture beside the title: a data:image URL of at most 32 KB. */
   icon?: string;
   size?: Size; min?: Size; max?: Size; at?: { x: Length; y: Length };
-  resizable?: boolean; closable?: boolean; minimisable?: boolean; snap?: boolean;
+  resizable?: boolean; movable?: boolean; closable?: boolean; minimisable?: boolean; snap?: boolean;
+  /** false: it only floats and is never docked, as a handheld device does */
+  dockable?: boolean;
   role?: string; label?: string;
   variants?: Variants<Partial<WindowOptions>>;
 }
