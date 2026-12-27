@@ -61,9 +61,13 @@ const (
 type Decoder struct {
 	o Options
 
-	mxpOn, forced bool // forced: parsing without negotiation (mxp=on), open mode only
-	puebloOn      bool // handshake answered
-	html          bool // Pueblo HTML section
+	mxpOn, forced bool  // forced: parsing without negotiation (mxp=on), open mode only
+	puebloOn      bool  // handshake answered
+	pmode         pmode // Pueblo's text mode now (pueblo.go)
+	htmlKind      pmode // the HTML mode </xch_mudtext> goes back to: html until a game says purehtml
+	nobr          bool  // MXP <NOBR>: the next newline from the game is not shown
+	cellOnRow     bool  // Pueblo: a table cell has been written on this row
+	tagged        bool  // a tag was handled in the raw line being decoded
 	lineNo        int
 
 	defMode, mode int
@@ -80,8 +84,12 @@ type Decoder struct {
 
 	// per Decode call
 	res         *Result
-	cur         []Span
 	stackWarned bool
+
+	// cur is the line being built. A line normally ends with the raw line that began it; with
+	// Pueblo's purehtml mode, or after an MXP <NOBR>, it carries over to the next raw line (the
+	// newline is not a break there), so it can be non-empty between calls: see Pending.
+	cur []Span
 }
 
 type style struct {
@@ -124,7 +132,7 @@ func NewDecoder(o Options) *Decoder {
 	if o.Client == "" {
 		o.Client = "WaypointMU"
 	}
-	d := &Decoder{o: o, ents: map[string]string{}, elems: map[string]*element{}}
+	d := &Decoder{o: o, ents: map[string]string{}, elems: map[string]*element{}, htmlKind: pmHTML}
 	if o.MXP == On {
 		d.mxpOn, d.forced = true, true
 	}
@@ -145,7 +153,7 @@ func (d *Decoder) EnableMXP(on bool) {
 	}
 	d.mxpOn, d.forced = true, false
 	d.mode, d.defMode = modeOpen, modeOpen
-	d.puebloOn, d.html = false, false
+	d.puebloOn, d.pmode, d.htmlKind = false, pmText, pmHTML
 }
 
 // MXP reports whether MXP markup is being parsed.
@@ -175,16 +183,27 @@ func (d *Decoder) Disconnect() {
 	d.mode, d.defMode, d.tempSecure = modeOpen, modeOpen, false
 	d.ents, d.entOrder = map[string]string{}, nil
 	d.elems, d.elOrder = map[string]*element{}, nil
-	d.puebloOn, d.html, d.lineNo, d.lists = false, false, 0, nil
+	d.puebloOn, d.pmode, d.htmlKind, d.lineNo, d.lists = false, pmText, pmHTML, 0, nil
+	d.nobr, d.cellOnRow, d.cur = false, false, nil
 	d.mxpOn, d.forced = d.o.MXP == On, d.o.MXP == On
 }
 
 var puebloBanner = regexp.MustCompile(`(?i)this world is pueblo (\d+(?:\.\d+)?) enhanced`)
 
-// Decode decodes one game line (without its line ending).
-func (d *Decoder) Decode(raw string) Result {
+// Decode decodes one game line (without its line ending). The line normally ends here; in Pueblo's
+// purehtml mode (where a newline is only white space and <br> is the break) and after an MXP
+// <NOBR> the text carries over to the next call and Result.Lines holds only what was completed.
+// Pending says whether something is carried over, Flush ends it.
+func (d *Decoder) Decode(raw string) Result { return d.decode(raw, false) }
+
+// DecodePrompt decodes text that was not ended by a newline (a prompt: the game ended it with GA or
+// EOR, or went quiet). It ends the line whatever the mode, so what was carried over from earlier
+// lines and this text come back as lines, the last of them the prompt.
+func (d *Decoder) DecodePrompt(raw string) Result { return d.decode(raw, true) }
+
+func (d *Decoder) decode(raw string, force bool) Result {
 	res := Result{}
-	d.res, d.cur = &res, nil
+	d.res = &res
 	if !d.puebloOn && !d.mxpOn && d.o.Pueblo != Off && d.lineNo < 50 {
 		if m := puebloBanner.FindStringSubmatch(raw); m != nil {
 			d.puebloOn = true
@@ -193,8 +212,26 @@ func (d *Decoder) Decode(raw string) Result {
 		}
 	}
 	d.lineNo++
+	d.tagged = false
 	d.run(raw, 0)
-	d.endLine()
+	d.endLine(force)
+	d.res = nil
+	return res
+}
+
+// Pending reports whether a line is being carried over to the next call (purehtml text, or the
+// line a <NOBR> joined to the next). The caller shows it with Flush when nothing more arrives for
+// a moment, when a prompt ends, and when the connection closes.
+func (d *Decoder) Pending() bool { return len(d.cur) > 0 }
+
+// Flush ends the line being carried over, if any, and returns it.
+func (d *Decoder) Flush() Result {
+	res := Result{}
+	d.res = &res
+	d.nobr = false
+	if len(d.cur) > 0 {
+		d.flushLine()
+	}
 	d.res = nil
 	return res
 }
@@ -232,7 +269,7 @@ func (d *Decoder) run(s string, depth int) {
 				d.text(s[i : j+1])
 			}
 			i = j + 1
-		case c == '&' && d.tagsOn() && (d.mxpOn || d.html):
+		case c == '&' && d.tagsOn() && (d.mxpOn || d.htmlOn()):
 			if v, n, ok := d.entityRef(s[i:]); ok {
 				d.text(v)
 				i += n
@@ -373,7 +410,10 @@ func (d *Decoder) setMode(n int) {
 	}
 }
 
-func (d *Decoder) endLine() {
+// endLine ends the raw line. force (a prompt) always ends the line; otherwise the line carries over
+// when the newline is not a break: after an MXP <NOBR> (the newline is dropped, as Mudlet does),
+// or in Pueblo's purehtml mode (the newline is white space, <br> and the block tags break).
+func (d *Decoder) endLine(force bool) {
 	// Tags opened on a secure line close at its end unless secure mode is locked.
 	if d.defMode != modeSecure {
 		for i, e := range d.stack {
@@ -387,12 +427,70 @@ func (d *Decoder) endLine() {
 		d.mode = d.defMode
 	}
 	d.tempSecure = false
+	nobr := d.nobr
+	d.nobr = false
+	switch {
+	case force:
+	case nobr:
+		return
+	case d.pmode == pmPure:
+		if len(d.cur) > 0 && !d.atSpace() {
+			d.text(" ")
+		}
+		return
+	case d.pmode == pmHTML && len(d.cur) == 0 && (len(d.res.Lines) > 0 || d.tagged):
+		// a newline after a break the tags already made (a game that ends "<BR>\n" in html mode), or
+		// a line of nothing but tags (the switch into HTML itself), is not a second break
+		return
+	}
 	d.flushLine()
 }
 
 func (d *Decoder) flushLine() {
+	if d.pmode == pmPure {
+		d.trimTrailing()
+	}
 	d.res.Lines = append(d.res.Lines, Line{Spans: d.cur, Origin: Game})
 	d.cur = nil
+}
+
+// trimTrailing drops the white space a purehtml line ends with (the space a newline joined on).
+func (d *Decoder) trimTrailing() {
+	for len(d.cur) > 0 {
+		last := &d.cur[len(d.cur)-1]
+		if last.Image != nil || last.Text == "" {
+			return
+		}
+		last.Text = strings.TrimRight(last.Text, " \t")
+		if last.Text != "" {
+			return
+		}
+		d.cur = d.cur[:len(d.cur)-1]
+	}
+}
+
+// atSpace reports whether the line being built is empty or ends in white space: purehtml text
+// does not start a line with a space or put two in a row at a join.
+func (d *Decoder) atSpace() bool {
+	if len(d.cur) == 0 {
+		return true
+	}
+	last := d.cur[len(d.cur)-1]
+	if last.Image != nil || last.Text == "" {
+		return false
+	}
+	c := last.Text[len(last.Text)-1]
+	return c == ' ' || c == '\t'
+}
+
+// inPre reports whether a Pueblo <pre> is open, where white space is kept as the game wrote it.
+func (d *Decoder) inPre() bool {
+	for _, e := range d.stack {
+		if e.tag == "pre" {
+			return true
+		}
+	}
+	return false
 }
 
 func (d *Decoder) breakLine() { d.flushLine() }
@@ -407,9 +505,14 @@ func (d *Decoder) text(t string) {
 			e.buf.WriteString(t)
 		}
 	}
+	if d.pmode == pmPure && !d.inPre() && d.atSpace() {
+		if t = strings.TrimLeft(t, " \t"); t == "" {
+			return
+		}
+	}
 	if n := len(d.cur); n > 0 {
 		last := &d.cur[n-1]
-		if last.Fg == d.st.fg && last.Bg == d.st.bg && last.Attr == d.st.attr && last.Link == d.st.link && slices.Equal(last.Tags, d.st.tags) {
+		if last.Image == nil && last.Fg == d.st.fg && last.Bg == d.st.bg && last.Attr == d.st.attr && last.Link == d.st.link && slices.Equal(last.Tags, d.st.tags) {
 			last.Text += t
 			return
 		}
@@ -525,16 +628,23 @@ func splitName(body string) (name, rest string) {
 // tag handles one tag body (between < and >). It reports false when the tag is to be shown as text.
 func (d *Decoder) tag(body string, depth int) bool {
 	if strings.HasPrefix(body, "!--") {
+		d.tagged = true
 		return true
 	}
 	name, rest := splitName(body)
 	if name == "" {
 		return false
 	}
+	var ok bool
 	if d.mxpOn {
-		return d.mxpTag(name, rest, depth)
+		ok = d.mxpTag(name, rest, depth)
+	} else {
+		ok = d.puebloTag(name, rest)
 	}
-	return d.puebloTag(name, rest)
+	if ok {
+		d.tagged = true
+	}
+	return ok
 }
 
 var mxpOpenTags = map[string]bool{
@@ -614,7 +724,9 @@ func (d *Decoder) mxpTag(name, rest string, depth int) bool {
 			st.tags = append(st.tags, "mxp:"+base)
 		})
 	case "nobr":
-		// a joined next line needs the line splitter; not acted on yet (line/README.md)
+		d.nobr = true // the next newline from the game is not shown: the next line joins this one
+	case "image":
+		d.mxpImage(a)
 	case "br":
 		d.breakLine()
 	case "sbr":
@@ -976,7 +1088,7 @@ func (d *Decoder) entityRef(s string) (string, int, bool) {
 }
 
 // supported lists the MXP elements answered "+".
-var supported = []string{"a", "b", "bold", "br", "c", "color", "em", "expire", "font", "h", "h1", "h2", "h3", "h4", "h5", "h6", "high", "hr", "i", "italic", "nobr", "p", "reset", "s", "sbr", "send", "small", "strikeout", "strong", "support", "tt", "u", "underline", "v", "var", "version", "!attlist", "!element", "!entity"}
+var supported = []string{"a", "b", "bold", "br", "c", "color", "em", "expire", "font", "h", "h1", "h2", "h3", "h4", "h5", "h6", "high", "hr", "i", "image", "italic", "nobr", "p", "reset", "s", "sbr", "send", "small", "strikeout", "strong", "support", "tt", "u", "underline", "v", "var", "version", "!attlist", "!element", "!entity"}
 
 func supports(asked []string) string {
 	var b strings.Builder

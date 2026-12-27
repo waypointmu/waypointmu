@@ -397,6 +397,11 @@ func (w *World) Validate(defaultEncoding string) error {
 			return fmt.Errorf("bad %s %q", v.name, v.val)
 		}
 	}
+	switch w.Images {
+	case "", "auto", "https", "off":
+	default:
+		return fmt.Errorf("bad images setting %q (auto, https or off)", w.Images)
+	}
 	for _, v := range []string{w.Mxp, w.Pueblo} {
 		switch v {
 		case "", "auto", "on", "off":
@@ -657,6 +662,11 @@ func (s *Store) SaveSettings(in Settings) error {
 	case "", "system", "themed", "integrated":
 	default:
 		return fmt.Errorf("bad titleBar %q (system, themed or integrated)", in.TitleBar)
+	}
+	switch in.Images {
+	case "", "auto", "https", "off":
+	default:
+		return fmt.Errorf("bad images setting %q (auto, https or off)", in.Images)
 	}
 	for _, v := range []string{in.Mxp, in.Pueblo} {
 		switch v {

@@ -42,6 +42,7 @@ type session struct {
 	charset  string         // the charset a script chose (wpmu.session, setServerEncoding): kept for the next connection
 	loop     *gnet.Loopback // what scripts feed while the world is not connected (sessionhost.go)
 	pendT    *time.Timer
+	holdT    *time.Timer // shows the line the decoder carried over (mxp.go) when nothing more comes
 	prompt   string
 	addr     string
 	numquiet int
@@ -456,9 +457,17 @@ func (s *session) feed(txt string) {
 		ln := strings.TrimRight(s.pend[:i], "\r")
 		s.pend = s.pend[i+1:]
 		s.setPrompt("")
-		for _, spans := range s.e.decodeLines(s, ln) {
-			s.e.processLine(s, spans)
-		}
+		s.e.showDecoded(s, s.e.decodeLines(s, ln))
+	}
+	if s.holdT != nil {
+		s.holdT.Stop()
+		s.holdT = nil
+	}
+	if s.pend == "" && s.dec.Pending() {
+		e := s.e
+		s.holdT = time.AfterFunc(e.in.PromptWait(), func() { // a line Pueblo's purehtml carried over
+			e.post(func() { e.holdFlush(s) })
+		})
 	}
 	if s.pendT != nil {
 		s.pendT.Stop()
@@ -491,20 +500,31 @@ func (s *session) setPrompt(text string) {
 	}
 }
 
-// promptEnd turns the partial line into a prompt (GA/EOR/timeout).
+// promptEnd turns the partial line into a prompt (GA/EOR/timeout). Text the decoder carried over
+// from earlier lines (Pueblo's purehtml mode) is part of the prompt, and is one with no partial
+// line after it.
 func (s *session) promptEnd() {
-	if s.pend == "" {
+	if s.holdT != nil {
+		s.holdT.Stop()
+		s.holdT = nil
+	}
+	var d decoded
+	switch {
+	case s.pend != "":
+		raw := strings.TrimRight(s.pend, "\r")
+		s.pend = ""
+		active := s.dec.MXP() || s.dec.Pueblo()
+		d = s.e.decodeResult(s, s.dec.DecodePrompt(raw), active)
+	case s.dec.Pending():
+		d = s.e.decodeResult(s, s.dec.Flush(), true)
+	default:
 		return
 	}
-	raw := strings.TrimRight(s.pend, "\r")
-	s.pend = ""
-	ls := s.e.decodeLines(s, raw)
-	if len(ls) != 1 { // markup that broke or swallowed the prompt: show it as lines
-		for _, spans := range ls {
-			s.e.processLine(s, spans)
-		}
+	if len(d.lines) != 1 || len(d.clears) > 0 { // markup that broke, cleared or swallowed the prompt: show it as lines
+		s.e.showDecoded(s, d)
 		return
 	}
+	ls := d.lines
 	plain := spansText(ls[0])
 	s.e.withWorld(s, func() {
 		if r := s.e.in.FireHookArgs("PROMPT", plain); r.Count == 0 {
@@ -515,13 +535,16 @@ func (s *session) promptEnd() {
 
 // flushPartial shows any partial line (at disconnect).
 func (s *session) flushPartial() {
+	if s.holdT != nil {
+		s.holdT.Stop()
+		s.holdT = nil
+	}
 	if s.pend != "" {
 		ln := s.pend
 		s.pend = ""
-		for _, spans := range s.e.decodeLines(s, ln) {
-			s.e.processLine(s, spans)
-		}
+		s.e.showDecoded(s, s.e.decodeLines(s, ln))
 	}
+	s.e.holdFlush(s)
 	s.prompt = ""
 }
 

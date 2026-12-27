@@ -61,6 +61,9 @@ type World struct {
 	// Mxp and Pueblo override the global protocol settings for this world: "" follows them; auto, on or off.
 	Mxp    string `json:"mxp,omitempty"`
 	Pueblo string `json:"pueblo,omitempty"`
+	// Images is whether pictures a game names are fetched: auto (https, plus plain http from the
+	// game's own host), https or off. In World "" follows the setting.
+	Images string `json:"images,omitempty"`
 	// Lua and JS override the global language switches for this world (Preferences > Scripting >
 	// Languages): "" follows them, "on" or "off". TF cannot be switched off.
 	Lua string `json:"lua,omitempty"`
@@ -249,6 +252,9 @@ type Settings struct {
 	// Mxp and Pueblo: auto (default: the game turns it on), on or off.
 	Mxp    string `json:"mxp,omitempty"`
 	Pueblo string `json:"pueblo,omitempty"`
+	// Images is whether pictures a game names are fetched: auto (https, plus plain http from the
+	// game's own host), https or off. In World "" follows the setting.
+	Images string `json:"images,omitempty"`
 	// LuaOff and JSOff switch Lua and JavaScript off in every world (a world may switch them back
 	// on); TinyFugue is always on (Preferences > Scripting > Languages).
 	LuaOff bool `json:"luaOff,omitempty"`

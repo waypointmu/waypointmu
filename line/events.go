@@ -41,6 +41,14 @@ type ModeEvent struct{ Mode int }
 // PuebloStartEvent is "pueblo.start": the handshake was answered.
 type PuebloStartEvent struct{ Version string }
 
+// ClearEvent is Pueblo's <xch_page clear=...>: the game asks for the text pane (clear=text, also
+// clear=all) or its links (clear=links) to be cleared. After is how many of the lines of the same
+// Result come before it, so the engine can show those first and clear what the window holds then.
+type ClearEvent struct {
+	What  string // lower case: "text", "links", "plugins", "all"
+	After int
+}
+
 // IgnoredEvent notes a recognised wave-2 tag that is parsed but not acted on yet (debug only).
 type IgnoredEvent struct{ Tag string }
 
@@ -53,5 +61,6 @@ func (TagEvent) isEvent()         {}
 func (ExpireEvent) isEvent()      {}
 func (ModeEvent) isEvent()        {}
 func (PuebloStartEvent) isEvent() {}
+func (ClearEvent) isEvent()       {}
 func (IgnoredEvent) isEvent()     {}
 func (WarningEvent) isEvent()     {}

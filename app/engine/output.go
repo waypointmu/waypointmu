@@ -95,6 +95,10 @@ func (r *ring) after(seq uint64) []gui.Line {
 	return out
 }
 
+// clear drops every line the ring holds. Later lines go on from the same sequence numbers, so what
+// a window asks for next ("after the last line I saw") stays meaningful.
+func (r *ring) clear() { r.lines = nil }
+
 func (r *ring) first() uint64 {
 	if len(r.lines) == 0 {
 		return r.seq + 1

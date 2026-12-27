@@ -79,7 +79,7 @@ Every field of squatClient's `config.Settings` today (`internal/config/types.go`
 | Packages | Available, Updates, Sources | **new** the registry (11): search, recommended for this game, update badge; sources: WaypointMU registry (on), Mudlet package repository (later, behind a setting, off by default), developer folders; install from file (first release) | no |
 | Extensions | Installed | **new** list (built-ins `cmcp-0.2` and `object-editor` included), enable/disable, permissions, developer mode (load from a folder, reload on change); extensions ship as `.wpk` (tar + zstd) | enable per world |
 | Security | Code the game sends | **new** Mudlet packages: never; JS packages: on; packages may send raw commands: on (off = catalogue verbs only); game media: on; plain http: off; max Mudlet package size: 20 MB | yes |
-| Security | Links | **new** confirm before opening URLs: on (remembered per host); MXP images and sounds: on (10) | yes |
+| Security | Links | **new** confirm before opening URLs: on (remembered per host); pictures the game names (Pueblo and MXP): auto, https or off, per world too (https; plain http only from the game's own host; see 10); MXP sounds: on | yes |
 | Security | Granted permissions | **new** site-settings table: world, package or extension, permission, since, Revoke | yes |
 | Security | Signatures and keys | **new** pinned hashes and keys per game origin (host:port) and package, shown under every world using that origin; official keys; registry key; Forget key | yes |
 | Security | Disabled packages | **new** packages switched off after repeated limit breaches, with Re-enable | yes |

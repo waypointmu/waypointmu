@@ -12,6 +12,7 @@ import (
 	"github.com/waypointmu/waypointmu/app/engine"
 	"github.com/waypointmu/waypointmu/core"
 	"github.com/waypointmu/waypointmu/front/gui"
+	"github.com/waypointmu/waypointmu/media/picture"
 )
 
 // Secrets keeps game passwords: the OS keychain on a desktop, the Keychain or Keystore on a phone.
@@ -32,6 +33,8 @@ type Service struct {
 	eng *engine.Engine
 	cfg *config.Store
 	sec Secrets
+	// pics is the picture fetcher; nil = the process-wide one for the engine's data folder
+	pics *picture.Fetcher
 }
 
 // NewService is a Service over an engine and a store the caller built.

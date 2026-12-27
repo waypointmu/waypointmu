@@ -4,6 +4,7 @@ package gui
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/waypointmu/waypointmu/line"
 )
@@ -32,6 +33,19 @@ type Span struct {
 	Link     string `json:"link,omitempty"`
 	LinkKind string `json:"linkKind,omitempty"` // "url", "send" or "prompt"
 	Hint     string `json:"hint,omitempty"`
+	// Expire names the group an MXP link belongs to (<SEND EXPIRE=name>): an "expire" event with
+	// that name makes every link of the group plain text.
+	Expire string `json:"expire,omitempty"`
+	// Img is a picture the game asked for (Pueblo <img>, MXP <image>): its address as the game wrote
+	// it, never fetched by the window itself (the engine fetches under its own rules, and a window
+	// that cannot draw it shows S, the alternative text). ImgW and ImgH are pixels, 0 for the
+	// picture's own size; ImgAlign is "", "left", "right", "top", "middle" or "bottom".
+	Img      string `json:"img,omitempty"`
+	ImgW     int    `json:"imgW,omitempty"`
+	ImgH     int    `json:"imgH,omitempty"`
+	ImgAlign string `json:"imgAlign,omitempty"`
+	// Rule marks a horizontal rule (<hr>): the span has no text, the window draws the rule.
+	Rule bool `json:"rule,omitempty"`
 }
 
 // Line kinds.
@@ -105,6 +119,12 @@ func SpansFrom(in []line.Span) []Span {
 			w.Rev = false
 			w.Dim = true
 		}
+		if im := s.Image; im != nil {
+			w.Img, w.ImgW, w.ImgH, w.ImgAlign = im.Src, im.Width, im.Height, im.Align
+		}
+		if len(s.Tags) > 0 && s.Text == "" && slices.Contains(s.Tags, "hr") {
+			w.Rule = true
+		}
 		if l := s.Link; l != nil {
 			switch l.Kind {
 			case line.LinkURL:
@@ -114,7 +134,7 @@ func SpansFrom(in []line.Span) []Span {
 			default:
 				w.Link, w.LinkKind = l.Action, "send"
 			}
-			w.Hint = l.Hint
+			w.Hint, w.Expire = l.Hint, l.Expire
 		}
 		out = append(out, w)
 	}
