@@ -48,13 +48,13 @@ func fetchLoopback(ctx context.Context, raw string, size int) ([]byte, error) {
 		res.Body.Close()
 		return nil, errors.New("a redirect is not followed over http")
 	}
-	return readOffered(res, raw, maxLoopback)
+	return readOffered(ctx, res, raw, maxLoopback)
 }
 
 // fetchHTTPS downloads from u. The browser follows redirects itself, so the address it ended at
 // must be https on the same host, or the answer is thrown away.
 func fetchHTTPS(ctx context.Context, _ *httpClient, u *url.URL, size int) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
 	res, err := fetch.RoundTrip(ctx, fetch.TransportRequest{Method: "GET", URL: u.String()})
 	if err != nil {
@@ -71,15 +71,15 @@ func fetchHTTPS(ctx context.Context, _ *httpClient, u *url.URL, size int) ([]byt
 	if size > 0 {
 		limit = size
 	}
-	return readOffered(res, shownURL(u), limit)
+	return readOffered(ctx, res, shownURL(u), limit)
 }
 
-func readOffered(res *fetch.TransportResponse, what string, limit int) ([]byte, error) {
+func readOffered(ctx context.Context, res *fetch.TransportResponse, what string, limit int) ([]byte, error) {
 	defer res.Body.Close()
 	if res.Status != 200 {
 		return nil, fmt.Errorf("%s: %d %s", what, res.Status, res.StatusText)
 	}
-	b, err := io.ReadAll(io.LimitReader(res.Body, int64(limit)+1))
+	b, err := io.ReadAll(fetch.Counted(ctx, io.LimitReader(res.Body, int64(limit)+1)))
 	if err == nil && len(b) > limit {
 		err = errors.New("archive too large")
 	}

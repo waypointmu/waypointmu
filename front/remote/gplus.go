@@ -29,6 +29,8 @@ import (
 	"time"
 
 	"github.com/waypointmu/gmcpkg"
+
+	"github.com/waypointmu/waypointmu/fetch"
 	"github.com/waypointmu/waypointmu/gmcp/gnext/mux"
 	"github.com/waypointmu/waypointmu/head"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
@@ -457,6 +459,7 @@ func (l *Link) GPlusFetch(ctx context.Context, session string, o gmcpkg.Offer) (
 			return nil, false, errors.New("the relay sent a broken archive")
 		}
 		out = append(out, b.Data...)
+		fetch.Progressed(ctx, len(out))
 		if len(out) >= b.Total {
 			return out, b.Plain, nil
 		}

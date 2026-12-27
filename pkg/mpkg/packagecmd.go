@@ -55,7 +55,7 @@ var packageSubs = map[string]string{
 	"info": "info", "update": "update", "upgrade": "update", "pin": "pin", "rollback": "rollback",
 	"suspend": "suspend", "resume": "resume", "order": "order", "scope": "scope", "needs": "needs",
 	"grants": "grants", "grant": "grant", "revoke": "revoke", "settings": "settings", "autoadd": "autoadd",
-	"yes": "yes", "y": "yes", "no": "no", "n": "no", "here": "here", "everywhere": "everywhere", "help": "help",
+	"cancel": "cancel", "retry": "retry", "dismiss": "dismiss", "yes": "yes", "y": "yes", "no": "no", "n": "no", "here": "here", "everywhere": "everywhere", "help": "help",
 }
 
 // tokens splits a command line into words; "..." and '...' keep spaces.
@@ -477,6 +477,16 @@ func (c *Commands) Package(world, args string) {
 			return
 		}
 		c.autoAdd(world, id, strings.Join(a.pos[1:], " "), done)
+	case "cancel":
+		if !c.m.CancelTransfer(c.m.TransferWorld(world)) {
+			c.say(world, "% No package download to cancel.")
+		}
+	case "retry":
+		if !c.m.RetryTransfer(c.m.TransferWorld(world)) {
+			c.say(world, "% No failed package download to try again.")
+		}
+	case "dismiss":
+		c.m.DismissTransfer(c.m.TransferWorld(world))
 	case "yes", "no":
 		if !c.Answer(world, a.sub == "yes") {
 			if a.sub == "no" && c.choice[SafeWorld(world)] != nil {

@@ -73,6 +73,8 @@ func (e *Engine) pkgManager() *mpkg.Manager {
 		Std:          mpkg.StdOptions{HTTP: e.packageHTTP(), Platform: "waypointmu-client", Version: e.o.Version, Shipped: pkg.ShippedIDs()},
 		Asker:        pkgAsker{e},
 		Output:       e.pkgOutput,
+		// the download of a game's packages, for the progress strip and the status bar
+		Transfer: e.packageTransferred,
 		// the steps of an install, for the window that asked (not coalesced: each one is shown)
 		Steps:      func(ev mpkg.StepEvent) { e.emitOnce("", "package-step", ev) },
 		PushPolicy: e.mudletPush,

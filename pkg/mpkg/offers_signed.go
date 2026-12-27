@@ -17,65 +17,14 @@ import (
 // declinedVersionRemoved stands for every version in the mark a removal leaves (stdDeclineKey).
 const declinedVersionRemoved = "removed"
 
-// autoSigned reports whether the game's signed packages install by themselves in this world. Never through a
-// relay: the address the certificate names is then not one this computer connected to.
-func (m *Manager) autoSigned(world string, connRelayed bool) bool {
-	_, _, _, relayed := ParseRelayWorld(world)
-	return !relayed && !connRelayed && m.o.AutoInstallSigned != nil && m.o.AutoInstallSigned(world)
+// autoSigned reports whether the game's signed packages install by themselves in this world. Through a relay too:
+// the certificate is checked here against the address the relay connected to (gmcpkg PrepareOffersVia).
+func (m *Manager) autoSigned(world string) bool {
+	return m.o.AutoInstallSigned != nil && m.o.AutoInstallSigned(world)
 }
 
-const gameYesFile = "game-yes.json"
-
-// gameYes is which key each game had when the player last said yes to its packages (AskFirst).
-func (m *Manager) gameYes() (*originPins, error) {
-	m.pinsMu.Lock()
-	defer m.pinsMu.Unlock()
-	if m.said == nil {
-		p, err := openPins(m.o.DataDir, gameYesFile)
-		if err != nil {
-			return nil, err
-		}
-		m.said = p
-	}
-	return m.said, nil
-}
-
-// firstFromGame: the world asks the first time (AskFirst), these are packages the game signed, and the player
-// has not said yes to this game under the key it has now.
-func (m *Manager) firstFromGame(world, origin string, changes []gmcpkg.Change) bool {
-	if m.o.AskFirst == nil || !m.o.AskFirst(world) || !slices.ContainsFunc(changes, func(c gmcpkg.Change) bool { return c.GameSigned }) {
-		return false
-	}
-	keys, err := m.gameKeys()
-	if err != nil {
-		return true
-	}
-	said, err := m.gameYes()
-	if err != nil {
-		return true
-	}
-	key := keys.Pin(origin)
-	return key == "" || said.Pin(origin) != key
-}
-
-// rememberYes notes the key of a game whose signed packages the player said yes to.
-func (m *Manager) rememberYes(world, origin string, changes []gmcpkg.Change) {
-	if !m.firstFromGame(world, origin, changes) {
-		return
-	}
-	keys, err := m.gameKeys()
-	if err == nil {
-		var said *originPins
-		if said, err = m.gameYes(); err == nil && keys.Pin(origin) != "" {
-			err = said.SetPin(origin, keys.Pin(origin))
-		}
-	}
-	if err != nil {
-		m.logf(world, "%% %v", err)
-	}
-}
-
-// whyAsk says why a game's offer still needs the player's yes; "" when it does not.
+// whyAsk says, in words for the player, why a game's offer still needs a yes; "" when it does not. A release that
+// cannot be installed at all asks nothing: it is left out and said, and the others go on.
 func (m *Manager) whyAsk(world, origin string, changes []gmcpkg.Change) string {
 	inPlan := func(id string) bool {
 		return slices.ContainsFunc(changes, func(c gmcpkg.Change) bool { return c.ID == id })
@@ -85,12 +34,14 @@ func (m *Manager) whyAsk(world, origin string, changes []gmcpkg.Change) string {
 			return true
 		}
 		r, ok := m.stdGet(world, id)
-		return ok && r.Origin == "game:"+origin
+		return ok && (r.Origin == "game:"+origin || m.SignedByWaypointMU(r))
 	}
 	for _, c := range changes {
 		switch {
-		case c.Action == gmcpkg.ActionRefused:
-			return c.ID + " cannot be installed: " + c.Error
+		case c.Action == gmcpkg.ActionRefused || m.officialDependency(c):
+			continue
+		case !c.GameSigned && c.ListProblem != "":
+			return "the list of trusted signers could not be brought up to date (" + c.ListProblem + "), so " + c.ID + " cannot be checked"
 		case !c.GameSigned && c.Signer == "":
 			return c.ID + " is not signed"
 		case !c.GameSigned:
@@ -105,13 +56,6 @@ func (m *Manager) whyAsk(world, origin string, changes []gmcpkg.Change) string {
 			return c.ID + " is signed with another key than the installed one"
 		case c.Converted != nil || c.CanTrustFile || c.ClientWide || c.CanClientWide:
 			return c.ID + " asks for more than a game's package does"
-		case m.playerSaidNo(world, origin, c.ID):
-			return "you removed, switched off or declined " + c.ID + " before"
-		}
-		for _, ask := range c.Permissions {
-			if !ask.Granted && ask.Name != "send" && ask.Name != "lines" {
-				return c.ID + " asks to " + engineWording(ask.Name)
-			}
 		}
 		for _, id := range slices.Concat(c.UsesCodeOf, c.ReadsDataOf) {
 			if !fromThisGame(id) {
@@ -163,6 +107,9 @@ func (m *Manager) forgetStdDeclines(world, origin string, changes []gmcpkg.Chang
 func installedLine(origin string, changes []gmcpkg.Change) string {
 	var names []string
 	for _, c := range changes {
+		if c.Action == gmcpkg.ActionRefused || c.Dependency && !c.GameSigned {
+			continue
+		}
 		s := c.ID + " " + c.Version
 		if c.Action == gmcpkg.ActionUpdate {
 			s += " (updated from " + c.From + ")"

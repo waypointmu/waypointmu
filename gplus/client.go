@@ -79,6 +79,7 @@ type conn struct {
 	world, origin string
 	listening     map[string]bool // data packages with a listener
 	offers        []gmcpkg.Offer  // waiting for their turn
+	failed        []gmcpkg.Offer  // not downloaded; RetryPackages asks for them again
 	chunked       map[string]*chunks
 	installing    bool
 	seen          map[string]bool // releases asked about on this connection
@@ -122,6 +123,7 @@ func NewClient(o ClientOptions) *Client {
 	if o.Packages != nil {
 		o.Packages.OnStarted = c.started
 		o.Packages.OnRelink = c.relinkAll
+		o.Packages.SetRetry(c.RetryPackages)
 	}
 	return c
 }
@@ -474,6 +476,21 @@ func (c *Client) chunk(session string, cn *conn, raw json.RawMessage) {
 	c.install(session, cn)
 }
 
+// RetryPackages asks again for what a world's game offered and could not be downloaded. It reports
+// whether there was anything.
+func (c *Client) RetryPackages(world string) bool {
+	for _, s := range slices.Sorted(maps.Keys(c.conns)) {
+		cn := c.conns[s]
+		if cn.world != world || len(cn.failed) == 0 {
+			continue
+		}
+		cn.offers, cn.failed = append(cn.failed, cn.offers...), nil
+		c.install(s, cn)
+		return true
+	}
+	return false
+}
+
 // install takes the waiting offers, one batch at a time.
 func (c *Client) install(session string, cn *conn) {
 	if cn.installing || len(cn.offers) == 0 || c.asking[cn.world] {
@@ -506,6 +523,14 @@ func (c *Client) install(session string, cn *conn) {
 				}
 			}
 			return
+		}
+		for _, r := range results {
+			if !r.Retry {
+				continue
+			}
+			if i := slices.IndexFunc(batch, func(o gmcpkg.Offer) bool { return o.ID == r.ID && o.Version == r.Version }); i >= 0 {
+				cn.failed = append(cn.failed, batch[i])
+			}
 		}
 		w, ok := c.Engine.World(session)
 		if !ok {

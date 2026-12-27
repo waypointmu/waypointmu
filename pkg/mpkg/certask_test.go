@@ -32,7 +32,7 @@ func TestOfferCertificateAsked(t *testing.T) {
 	m := NewManager(Options{DataDir: t.TempDir(), Certificates: st})
 	offers := []gmcpkg.Offer{{ID: "dev/a/one", Version: "1.0.0", URL: srv.URL + "/one"}}
 	run := func(a *answers) (keep []gmcpkg.Offer, refused []OfferResult) {
-		m.askCertificates("w", net.JoinHostPort(host, "4201"), false, offers, a, func(k []gmcpkg.Offer, r []OfferResult) {
+		m.askCertificates(nil, "w", net.JoinHostPort(host, "4201"), false, offers, a, func(k []gmcpkg.Offer, r []OfferResult) {
 			keep, refused = k, r
 		})
 		return

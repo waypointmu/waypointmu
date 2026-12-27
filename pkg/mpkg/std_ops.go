@@ -659,7 +659,8 @@ func (m *Manager) stdGrant(world, id, capability string, allow bool) (string, er
 		where = "*"
 	}
 	var v *bool
-	if allow {
+	// a signed package holds what nobody answered: switching it off there is a "no", not forgetting
+	if allow || m.SignedByWaypointMU(r) {
 		v = &allow
 	}
 	if !allow {

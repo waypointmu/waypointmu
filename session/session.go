@@ -152,7 +152,7 @@ func (m *Manager) Connect(world string) (*Session, error) {
 	m.order = append(m.order, s)
 	ctx, cancel := context.WithCancel(context.Background())
 	s.cancel = cancel
-	core.Async(m.l, s.src, func(context.Context) (Conn, error) { return m.dial(ctx, world) }, func(c Conn, err error) {
+	core.Detached(m.l, s.src, func(context.Context) (Conn, error) { return m.dial(ctx, world) }, func(c Conn, err error) {
 		cancel()
 		if err != nil {
 			s.end("connect failed: " + err.Error())

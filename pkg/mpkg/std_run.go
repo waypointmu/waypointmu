@@ -363,7 +363,7 @@ func (m *Manager) stdHost(g *gmcpkg.Manager, world string, r gmcpkg.Installed) (
 		Breached:   breached,
 		Linked:     stdLinked{m, world, id},
 		Allowed: func(permission string) bool {
-			if ok, err := g.Allowed(world, id, permission); err == nil && ok {
+			if m.stdMay(g, world, id, permission) {
 				return true
 			}
 			// a yes for this session only is kept by the client's permission manager
@@ -417,6 +417,10 @@ func (m *Manager) stdAsks(permission string) *perm.Manager {
 // stdAskUse asks the player about a permission a package uses for the first time: once at a
 // time, through the client's own prompt, and only for what the package declared (Decide).
 func (m *Manager) stdAskUse(world, id, permission string) bool {
+	// what is already held (given at install, or by WaypointMU's signature) is not asked about
+	if g, err := m.Std(); err == nil && m.stdMay(g, world, id, permission) {
+		return true
+	}
 	pm := m.stdAsks(permission)
 	if pm == nil {
 		return false
@@ -493,8 +497,7 @@ func (m *Manager) MaySend(world, owner string) bool {
 	if err != nil {
 		return false
 	}
-	allow, err := g.Allowed(world, id, "send")
-	return err == nil && allow
+	return m.stdMay(g, world, id, "send")
 }
 
 func stdWantsMudlet(r gmcpkg.Installed) bool {
@@ -858,7 +861,7 @@ func (m *Manager) Decide(p perm.Principal, c perm.Capability) (perm.Decision, bo
 		// a quiet read sends commands and reads the answers: it takes both of the standard's
 		// permissions, and neither one alone
 		for _, name := range []string{"send", "lines"} {
-			if allow, err := g.Allowed(p.World, p.ID, name); err != nil || !allow {
+			if !m.stdMay(g, p.World, p.ID, name) {
 				return perm.Deny, true
 			}
 		}
@@ -869,7 +872,7 @@ func (m *Manager) Decide(p perm.Principal, c perm.Capability) (perm.Decision, bo
 	sendName, isSend := perm.GMCPSendName(c)
 	if isSend {
 		c = perm.GMCP(sendName)
-		if stdSendAllowed(g, r, p, c) {
+		if stdSendAllowed(g, r, p, c) || m.signedAllows(g, r, p.World, c) {
 			return perm.Allow, true
 		}
 		return perm.Deny, true
@@ -887,6 +890,8 @@ func (m *Manager) Decide(p perm.Principal, c perm.Capability) (perm.Decision, bo
 		}
 	}
 	switch {
+	case m.signedAllows(g, r, p.World, c):
+		return perm.Allow, true
 	case stdImplicit(c):
 		return perm.Allow, true
 	case stdDeclares(r, c):
@@ -943,8 +948,14 @@ func (m *Manager) ForgetGrant(world, id string, c perm.Capability) error {
 		return err
 	}
 	defer m.stdChanged()
+	// a signed package holds what nobody answered: taking one back there is a "no"
+	var v *bool
+	if r, ok := m.stdGet(world, id); ok && m.SignedByWaypointMU(r) && stdDeclares(r, c) {
+		no := false
+		v = &no
+	}
 	for _, n := range permNames(c) {
-		if err := g.SetGrant("", id, world, n, nil); err != nil {
+		if err := g.SetGrant("", id, world, n, v); err != nil {
 			return err
 		}
 	}

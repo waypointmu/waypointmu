@@ -101,6 +101,9 @@ type Options struct {
 	// done. It may be called from any goroutine, often, and must not block: a host keeps the
 	// latest text and draws it as a line that takes no focus.
 	Progress func(world, text string)
+	// Transfer, when set, is told how the download and installation of a game's offered packages
+	// stands (transfer.go), for a progress bar and a status line. On the loop.
+	Transfer func(Transfer)
 	// Steps reports the steps of a registry (standard) install as they happen, so a window can show
 	// them (steps.go). It may be called from any goroutine and must not block.
 	Steps func(StepEvent)
@@ -115,10 +118,6 @@ type Options struct {
 	// its own name (the web client): how to get an offered archive through that relay when it cannot be got
 	// directly (nil: this world has no such way). Called on the loop.
 	RelayFallback func(world string) *Fallback
-	// AskFirst says a world's connection goes through a relay, so that the address a certificate names is one
-	// this program did not dial itself: what AutoInstallSigned lets in is asked about the first time for a
-	// game, and then installs by itself while the same game key signs. nil: nowhere.
-	AskFirst func(world string) bool
 	// Convert, when set, turns a package made for another client into a WaypointMU one (a
 	// converter service) and gives its address and checksum, which are then offered to the
 	// player like the game's own. Unset (the default) such an offer is only reported and
@@ -200,18 +199,20 @@ type Manager struct {
 	selected map[string]bool // look packages in use, by world and id
 	waiting  map[string]bool // dependents waiting for a dependency to start
 
-	o      Options
-	idx    map[string]*worldIndex
-	loaded map[string]map[string]bool // world -> package names loaded into its runtime now
-	repo   map[string]*repoCache      // world -> Mudlet repository index
-	busy   map[string]bool            // world/name being installed
+	o          Options
+	idx        map[string]*worldIndex
+	loaded     map[string]map[string]bool // world -> package names loaded into its runtime now
+	repo       map[string]*repoCache      // world -> Mudlet repository index
+	jobs       map[string]*job            // downloads under way, by world (transfer.go)
+	failedSets map[string]Transfer        // failures not yet dismissed
+	retry      func(world string) bool
+	busy       map[string]bool // world/name being installed
 	// busyNext numbers the pieces of work of BusyEvent (busy.go)
 	busyNext int
 	cmds     *Commands
 
 	pinsMu    sync.Mutex
 	pins      *originPins // the games' origin keys (originpins.go)
-	said      *originPins // the key of each game the player has said yes to (AskFirst; offers_signed.go)
 	refreshed bool        // RefreshTrustOnce ran
 
 	lib         *Library     // library.json and the copies
@@ -283,14 +284,15 @@ func (m *Manager) askerFor(a Asker) Asker {
 	return m.Commands()
 }
 
-// run does work off the loop (a worker) and done on it.
+// run does work off the loop and done on it. It is downloads and unpacking, any of which may wait on a
+// stalled server, so each has a goroutine of its own and none holds a pool worker that a dial needs.
 func run[T any](m *Manager, work func(ctx context.Context) (T, error), done func(T, error)) {
 	if m.o.Loop == nil {
 		v, err := work(context.Background())
 		done(v, err)
 		return
 	}
-	core.AsyncKind(m.o.Loop, core.KindNetwork, 0, work, done)
+	core.Detached(m.o.Loop, 0, work, done)
 }
 
 // progress tells the host what an install is doing ("" when done).

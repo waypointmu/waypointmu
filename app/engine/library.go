@@ -128,6 +128,11 @@ type LibItem struct {
 	Restorable bool `json:"restorable,omitempty"`
 	// Shipped: the package comes with WaypointMU. It is never removed, only disabled and enabled.
 	Shipped bool `json:"shipped,omitempty"`
+	// Permissions is what an installed package's manifest asks for; SignedByWaypointMU says it holds them
+	// without a question, and SwitchedOff which of them the player took away.
+	Permissions        []gmcpkg.Permission `json:"permissions,omitempty"`
+	SignedByWaypointMU bool                `json:"signedByWaypointMU,omitempty"`
+	SwitchedOff        []string            `json:"switchedOff,omitempty"`
 	// Managed: the build declared it part of the app (managed.go). It cannot be updated, switched to another
 	// version or uninstalled, whoever asks; ManagedVersion is the version the build carries. It updates when
 	// the app does.
@@ -306,6 +311,9 @@ func (e *Engine) libItem(m *mpkg.Manager, it mpkg.LibraryItem, worlds []string) 
 		li.Scopes = []string{it.Scope}
 	}
 	li.CanWorld, li.CanGlobal = canScope(it.LibEntry, mpkg.ScopeWorld), canScope(it.LibEntry, mpkg.ScopeGlobal)
+	if it.Kind == mpkg.KindStd || mpkg.IsStdID(it.ID) {
+		li.Permissions, li.SignedByWaypointMU, li.SwitchedOff, _ = m.DeclaredPermissions(it.ID)
+	}
 	if !it.GlobalApproved.IsZero() {
 		li.GlobalApproved = it.GlobalApproved.UnixMilli()
 	}

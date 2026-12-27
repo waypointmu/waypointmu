@@ -278,14 +278,13 @@ Both carry the same fields, so a squatter session sees the grants of the wpmu th
 
 ## Packages the game signed (GMCP+ offers)
 
-"Install this game's signed packages automatically" (`gameSignedInstall`, per world override, **default on**). An offer installs and updates with no question only when every package in the plan:
+"Install this game's signed packages automatically" (`gameSignedInstall`, per world override, **default on**). A package installs and updates with no question when it:
 
-- is signed, and approved by the current, unrevoked certificate of the very host:port connected to (verified, never merely claimed; not through a relay, not over plain http);
-- needs nothing beyond the sandbox (at most `lines` and `send`), and takes over nothing from someone else;
-- is signed by the same publisher key as the installed one, or by one a certificate or handover covers;
-- was not removed, switched off or declined by the player.
+- is signed, and approved by the current, unrevoked certificate of the game's host:port (verified on this computer, never merely claimed; through a relay the address is the one the relay recorded and connected to, and with none recorded nothing is approved);
+- stays inside the sandbox (every permission it declares there is allowed);
+- takes over nothing from someone else, and is signed by the same publisher key as the installed one, or by one a certificate or handover covers.
 
-The world shows what is downloaded (with its size), what was installed, or why the player is asked. Hashes, sizes, revocations and certificate validity are checked as for any install. Anything else is asked about, as before.
+A package the player removed, switched off or declined is left alone, with no question. A package that cannot be installed is said and left out; the others install. Running outside the sandbox, replacing someone else's package, a changed signer key, and anything the game's certificate does not approve are asked about, and the question says why. Hashes, sizes, revocations and certificate validity are checked as for any install.
 
 ## Pushed Mudlet packages: Automatic, Ask or Never, default Never
 

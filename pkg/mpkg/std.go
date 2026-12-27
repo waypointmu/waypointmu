@@ -87,6 +87,7 @@ func (m *Manager) stdConfig() (gmcpkg.Config, error) {
 		return gmcpkg.Config{}, err
 	}
 	cfg.Pins, cfg.TrustLocation = pins, repo.Trust
+	cfg.Now = m.o.Now // one clock for the manager and the standard's checks
 	// only the languages this client has a runtime for
 	cfg.Languages = []string{"lua"}
 	if m.o.JS != nil {

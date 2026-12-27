@@ -18,6 +18,8 @@ import (
 	"time"
 
 	"github.com/waypointmu/gmcpkg"
+
+	"github.com/waypointmu/waypointmu/fetch"
 )
 
 // httpClient is what a caller of FetchOffer supplies (nil for a default).
@@ -52,7 +54,7 @@ func fetchLoopback(ctx context.Context, raw string, size int) ([]byte, error) {
 	if res.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("%s: %s", shownURL(req.URL), res.Status)
 	}
-	b, err := io.ReadAll(io.LimitReader(res.Body, maxLoopback+1))
+	b, err := io.ReadAll(fetch.Counted(ctx, io.LimitReader(res.Body, maxLoopback+1)))
 	if err == nil && len(b) > maxLoopback {
 		err = errors.New("archive too large")
 	}
@@ -60,7 +62,8 @@ func fetchLoopback(ctx context.Context, raw string, size int) ([]byte, error) {
 }
 
 func fetchHTTPS(ctx context.Context, base *http.Client, u *url.URL, size int) ([]byte, error) {
-	client := http.Client{Timeout: 2 * time.Minute}
+	// a download that stops is given up by watched (download.go); this bounds one that only trickles
+	client := http.Client{Timeout: 10 * time.Minute}
 	if base != nil {
 		client = *base
 	}
@@ -88,7 +91,7 @@ func fetchHTTPS(ctx context.Context, base *http.Client, u *url.URL, size int) ([
 	if size > 0 {
 		limit = size
 	}
-	b, err := io.ReadAll(io.LimitReader(res.Body, int64(limit)+1))
+	b, err := io.ReadAll(fetch.Counted(ctx, io.LimitReader(res.Body, int64(limit)+1)))
 	if err == nil && len(b) > limit {
 		err = errors.New("archive too large")
 	}

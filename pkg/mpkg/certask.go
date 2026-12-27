@@ -47,7 +47,7 @@ func CertQuestion(world string, ce *certpin.Error) Consent {
 // askCertificates asks about each of the game's own web addresses that offers are fetched from and whose
 // certificate does not pass. An offer whose certificate the player does not accept is taken out and reported.
 // then runs on the loop, at once when there is nothing to check.
-func (m *Manager) askCertificates(world, origin string, relayed bool, offers []gmcpkg.Offer, asker Asker,
+func (m *Manager) askCertificates(j *job, world, origin string, relayed bool, offers []gmcpkg.Offer, asker Asker,
 	then func(keep []gmcpkg.Offer, refused []OfferResult)) {
 	st := m.o.Certificates
 	host, _, _ := net.SplitHostPort(origin)
@@ -78,7 +78,9 @@ func (m *Manager) askCertificates(world, origin string, relayed bool, offers []g
 		then(offers, nil)
 		return
 	}
-	run(m, func(ctx context.Context) ([]*certpin.Error, error) {
+	run(m, func(context.Context) ([]*certpin.Error, error) {
+		ctx, cancel := context.WithTimeout(j.context(), stallFirst)
+		defer cancel()
 		var out []*certpin.Error
 		for _, a := range addrs {
 			h, p, _ := net.SplitHostPort(a)
@@ -89,6 +91,9 @@ func (m *Manager) askCertificates(world, origin string, relayed bool, offers []g
 		return out, nil
 	}, func(asks []*certpin.Error, _ error) {
 		declined := map[string]bool{}
+		if len(asks) > 0 {
+			j.stage(TransferWaiting, "Waiting for your answer…")
+		}
 		var next func(i int)
 		next = func(i int) {
 			if i == len(asks) {

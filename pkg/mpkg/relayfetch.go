@@ -12,9 +12,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net"
 	"net/url"
-	"slices"
 	"strings"
 
 	"github.com/waypointmu/gmcpkg"
@@ -119,102 +117,9 @@ func CheckOffered(o gmcpkg.Offer, b []byte) error {
 	case len(b) > MaxOffered:
 		return errors.New("archive too large")
 	case o.Size != 0 && len(b) != o.Size:
-		return errors.New("the size differs from the offer")
+		return mismatch("the size differs from the offer")
 	case o.SHA256 != "" && !strings.EqualFold(o.SHA256, gmcpkg.Hash(b)):
-		return errors.New("the bytes differ from the offer")
+		return mismatch("the bytes differ from the offer")
 	}
 	return nil
-}
-
-// fetchedOrThrough fills in the bytes of the offers on the game's own https server: directly, and through the
-// relay when that does not work or cannot (f). Another offer is left for the standard to fetch or refuse; one
-// that neither way gets is left without an address, so that it is not asked for a third time.
-func fetchedOrThrough(ctx context.Context, client *httpClient, origin string, f Fallback, offers []gmcpkg.Offer) ([]gmcpkg.Offer, []error) {
-	var failed []error
-	host, _, _ := net.SplitHostPort(origin)
-	out := slices.Clone(offers)
-	for i, o := range out {
-		u, err := url.Parse(o.URL)
-		if o.Data != nil || o.URL == "" || err != nil || u.Scheme != "https" || u.User != nil || !strings.EqualFold(u.Hostname(), host) {
-			continue
-		}
-		var direct error
-		if f.Refused == nil || !f.Refused(ctx, o) {
-			b, _, err := FetchOffer(ctx, client, host, o)
-			if err == nil {
-				out[i].Data = b
-				continue
-			}
-			direct = err
-		}
-		b, _, err := f.Fetch(ctx, o)
-		if err == nil {
-			err = CheckOffered(o, b)
-		}
-		if err == nil {
-			out[i].Data = b
-			continue
-		}
-		err = hideQuery(err, u)
-		if direct != nil {
-			err = fmt.Errorf("%v; through the relay: %w", direct, err)
-		} else {
-			err = fmt.Errorf("through the relay: %w", err)
-		}
-		failed = append(failed, fmt.Errorf("%s: %w", o.ID, err))
-		out[i].URL = ""
-	}
-	return out, failed
-}
-
-// fetchedForRelay fills in the bytes of a relay world's offers. An address of "this computer" in
-// such an offer means the relay's, so it is never fetched here.
-func fetchedForRelay(ctx context.Context, developer bool, client *httpClient, origin string, relay RelayFetch, offers []gmcpkg.Offer) ([]gmcpkg.Offer, bool, []error) {
-	var used bool
-	var failed []error
-	host, _, _ := net.SplitHostPort(origin)
-	out := slices.Clone(offers)
-	for i, o := range out {
-		if o.Data != nil || o.URL == "" {
-			continue
-		}
-		u, err := url.Parse(o.URL)
-		if err != nil {
-			continue
-		}
-		here := loopbackName(u.Hostname())
-		var direct error
-		if !here && u.Scheme == "https" {
-			b, _, err := FetchOffer(ctx, client, host, o)
-			if err == nil {
-				out[i].Data = b
-				continue
-			}
-			direct = err
-		}
-		out[i].URL = "" // never an address of this computer's, whatever happens next
-		switch {
-		case u.Scheme == "http" && !developer:
-			failed = append(failed, fmt.Errorf("%s: its address is plain http; that is allowed only in developer mode", o.ID))
-		case relay == nil:
-			failed = append(failed, fmt.Errorf("%s: its address cannot be reached from this computer", o.ID))
-		default:
-			b, plain, err := relay(ctx, o)
-			if err == nil && plain && !developer {
-				err = errors.New("fetched over plain http, which is allowed only in developer mode")
-			}
-			if err == nil {
-				err = CheckOffered(o, b)
-			}
-			if err != nil {
-				if direct != nil {
-					err = fmt.Errorf("%v; through the relay: %w", direct, err)
-				}
-				failed = append(failed, fmt.Errorf("%s: %w", o.ID, err))
-				continue
-			}
-			out[i].Data, used = b, used || plain
-		}
-	}
-	return out, used, failed
 }

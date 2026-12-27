@@ -37,6 +37,30 @@ func AsyncKind[T any](l *Loop, kind Kind, src Source, work func(ctx context.Cont
 	})
 }
 
+// Detached is Async on a goroutine of its own, for work that may wait a long time on a network peer
+// (a download, a dial): it takes no pool worker, so a peer that stalls holds up no other work. work's
+// context ends when the loop closes, and Close waits for work to return.
+func Detached[T any](l *Loop, src Source, work func(ctx context.Context) (T, error), done func(T, error)) {
+	w := l.workers
+	if w == nil {
+		AsyncKind(l, KindNetwork, src, work, done)
+		return
+	}
+	// the pool lock orders this against close: nothing is added once close has begun to wait
+	p := w.pools[KindNetwork]
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.closed {
+		return
+	}
+	w.wg.Add(1)
+	go func() {
+		defer w.wg.Done()
+		v, err := work(w.ctx)
+		l.Post(src, func() { done(v, err) })
+	}()
+}
+
 type workerPools struct {
 	ctx    context.Context
 	cancel context.CancelFunc

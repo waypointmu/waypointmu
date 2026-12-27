@@ -8,13 +8,9 @@ package mpkg
 // (gmcpkg document 07, section 1).
 
 import (
-	"context"
-	"fmt"
 	"net"
 	"net/url"
 	"strings"
-
-	"github.com/waypointmu/gmcpkg"
 )
 
 // HTTPNote is the line a consent question carries for a package fetched this way.
@@ -41,25 +37,4 @@ func loopbackHTTP(origin, raw string) bool {
 	}
 	u, err := url.Parse(raw)
 	return err == nil && u.Scheme == "http" && u.User == nil && loopbackName(u.Hostname())
-}
-
-// fetchedHere fills in the bytes of offers that may be fetched over http, and says whether any
-// was. Another offer is left as it is, for the standard to fetch or refuse.
-func fetchedHere(ctx context.Context, developer bool, origin string, offers []gmcpkg.Offer) ([]gmcpkg.Offer, bool, []error) {
-	var used bool
-	var failed []error
-	out := make([]gmcpkg.Offer, len(offers))
-	copy(out, offers)
-	for i, o := range out {
-		if !developer || o.Data != nil || !loopbackHTTP(origin, o.URL) {
-			continue
-		}
-		b, err := fetchLoopback(ctx, o.URL, o.Size)
-		if err != nil {
-			failed = append(failed, fmt.Errorf("%s: %w", o.ID, err))
-			continue
-		}
-		out[i].Data, used = b, true
-	}
-	return out, used, failed
 }
