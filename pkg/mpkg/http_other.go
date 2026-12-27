@@ -50,7 +50,7 @@ func fetchLoopback(ctx context.Context, raw string, size int) ([]byte, error) {
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("%s: %s", req.URL.Redacted(), res.Status)
+		return nil, fmt.Errorf("%s: %s", shownURL(req.URL), res.Status)
 	}
 	b, err := io.ReadAll(io.LimitReader(res.Body, maxLoopback+1))
 	if err == nil && len(b) > maxLoopback {
@@ -82,7 +82,7 @@ func fetchHTTPS(ctx context.Context, base *http.Client, u *url.URL, size int) ([
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("%s: %s", u.Redacted(), res.Status)
+		return nil, fmt.Errorf("%s: %s", shownURL(u), res.Status)
 	}
 	limit := MaxOffered
 	if size > 0 {

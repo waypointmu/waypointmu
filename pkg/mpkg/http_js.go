@@ -71,7 +71,7 @@ func fetchHTTPS(ctx context.Context, _ *httpClient, u *url.URL, size int) ([]byt
 	if size > 0 {
 		limit = size
 	}
-	return readOffered(res, u.Redacted(), limit)
+	return readOffered(res, shownURL(u), limit)
 }
 
 func readOffered(res *fetch.TransportResponse, what string, limit int) ([]byte, error) {

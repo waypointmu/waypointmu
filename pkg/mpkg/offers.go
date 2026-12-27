@@ -160,6 +160,10 @@ func (m *Manager) InstallOffers(world, origin string, connRelayed bool, offers [
 		relay = m.OfferFetch(world) // on the loop; the fetch itself runs off it
 	}
 	auto := m.autoSigned(world, connRelayed)
+	var fallback *Fallback
+	if !relayed && m.o.RelayFallback != nil {
+		fallback = m.o.RelayFallback(world) // on the loop; the fetch itself runs off it
+	}
 	var plain bool // something was fetched over http (loopback.go, relayfetch.go)
 	var failed []error
 	var prepare func(askedTrust bool)
@@ -173,6 +177,11 @@ func (m *Manager) InstallOffers(world, origin string, connRelayed bool, offers [
 				offers, used, errs = fetchedForRelay(ctx, developer, offerClient(m.o.Std.HTTP), origin, relay, plan.want)
 			} else {
 				offers, used, errs = fetchedHere(ctx, developer, origin, plan.want)
+				if fallback != nil {
+					var more []error
+					offers, more = fetchedOrThrough(ctx, offerClient(m.o.Std.HTTP), origin, *fallback, offers)
+					errs = append(errs, more...)
+				}
 			}
 			// the libraries an offered package asks for come from the configured repository, as
 			// for any install; without it the offer is still taken as far as it goes
@@ -351,7 +360,8 @@ func (m *Manager) commitOffers(world, origin string, p *gmcpkg.Pending, offers [
 		return c.NeedsRun || c.HasCode && c.Trust.RunsCode() || len(c.Permissions) > 0 || c.Takeover != nil ||
 			len(c.UsesCodeOf) > 0
 	})
-	if !plain && (policy == perm.PushAutomatic && !needs || scanAnswers(p.Plan)) {
+	first := m.firstFromGame(world, origin, p.Plan.Changes)
+	if !plain && !first && (policy == perm.PushAutomatic && !needs || scanAnswers(p.Plan)) {
 		if scanAnswers(p.Plan) {
 			for _, c := range p.Plan.Changes {
 				m.logf(world, "%% Installing %s %s from %s without asking: %s, signed with key %.16s.", c.ID, c.Version, origin, c.Scan, c.Signer)
@@ -364,6 +374,9 @@ func (m *Manager) commitOffers(world, origin string, p *gmcpkg.Pending, offers [
 		why := m.whyAsk(world, origin, p.Plan.Changes)
 		if plain {
 			why = "they were fetched without https"
+		}
+		if why == "" && first {
+			why = "this is the first time you take this game's packages here"
 		}
 		if why == "" {
 			signed = true
@@ -397,6 +410,7 @@ func (m *Manager) commitOffers(world, origin string, p *gmcpkg.Pending, offers [
 			return
 		}
 		m.forgetStdDeclines(world, origin, p.Plan.Changes)
+		m.rememberYes(world, origin, p.Plan.Changes)
 		commit()
 	})
 }

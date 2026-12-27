@@ -22,8 +22,11 @@ type originPins struct {
 const originPinsFile = "origin-pins.json"
 
 // openOriginPins reads the pins of a data folder; a missing file is no pins yet.
-func openOriginPins(dataDir string) (*originPins, error) {
-	p := &originPins{path: filepath.Join(dataDir, originPinsFile), m: map[string]string{}}
+func openOriginPins(dataDir string) (*originPins, error) { return openPins(dataDir, originPinsFile) }
+
+// openPins reads a file of this shape in a data folder.
+func openPins(dataDir, name string) (*originPins, error) {
+	p := &originPins{path: filepath.Join(dataDir, name), m: map[string]string{}}
 	b, err := os.ReadFile(p.path)
 	if errors.Is(err, os.ErrNotExist) {
 		return p, nil

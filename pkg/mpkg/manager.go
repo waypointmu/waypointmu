@@ -111,6 +111,14 @@ type Options struct {
 	PushPolicy func(world string) perm.PushPolicy
 	// AutoInstallSigned says a world installs what its game signed without asking (InstallOffers); nil: it asks.
 	AutoInstallSigned func(world string) bool
+	// RelayFallback, when set, is for a program whose game connections go through a relay while the world keeps
+	// its own name (the web client): how to get an offered archive through that relay when it cannot be got
+	// directly (nil: this world has no such way). Called on the loop.
+	RelayFallback func(world string) *Fallback
+	// AskFirst says a world's connection goes through a relay, so that the address a certificate names is one
+	// this program did not dial itself: what AutoInstallSigned lets in is asked about the first time for a
+	// game, and then installs by itself while the same game key signs. nil: nowhere.
+	AskFirst func(world string) bool
 	// Convert, when set, turns a package made for another client into a WaypointMU one (a
 	// converter service) and gives its address and checksum, which are then offered to the
 	// player like the game's own. Unset (the default) such an offer is only reported and
@@ -203,6 +211,7 @@ type Manager struct {
 
 	pinsMu    sync.Mutex
 	pins      *originPins // the games' origin keys (originpins.go)
+	said      *originPins // the key of each game the player has said yes to (AskFirst; offers_signed.go)
 	refreshed bool        // RefreshTrustOnce ran
 
 	lib         *Library     // library.json and the copies
