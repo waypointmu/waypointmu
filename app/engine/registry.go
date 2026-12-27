@@ -3,7 +3,7 @@
 package engine
 
 // registry.go: the Package Manager's Browse view: everything the signed WaypointMU registry
-// (waypointmu-packages) offers this client, with what is installed of it. The index is read and
+// (packages) offers this client, with what is installed of it. The index is read and
 // checked the way an install reads it (mpkg Manager.Registry: signature chain, then checksums).
 
 import (

@@ -12,7 +12,7 @@ package engine
 // ships a newer one (mpkg.Manager.InstallShipped).
 //
 // Where the folder is, and how each installer fills it, is waypointmu/pkg's shipped.go. The files are
-// the signed releases from waypointmu-packages (packages/<name>-<version>.mudcpk); the Makefile
+// the signed releases from packages (packages/<name>-<version>.mudcpk); the Makefile
 // copies them in.
 
 import (

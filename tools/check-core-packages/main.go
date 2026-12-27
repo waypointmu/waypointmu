@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // check-core-packages compares every package that is built into the engine, the web client and the
-// desktop client with the newest release in the signed package repository (waypointmu-packages), and
+// desktop client with the newest release in the signed package repository (packages), and
 // exits 1 when any of them has drifted. Run it before every release (docs/release-checklist.md).
 //
-//	go run ./tools/check-core-packages [-registry ../waypointmu-packages] [-engine .] [-web ../waypointmu-web] [-client ../waypointmu-client]
+//	go run ./tools/check-core-packages [-registry ../packages] [-engine .] [-web ../waypointmu-web] [-client ../waypointmu-client]
 //
 // An empty path skips that tree. What it checks:
 //
@@ -56,7 +56,7 @@ func bad(format string, a ...any) { problems = append(problems, fmt.Sprintf(form
 func ok(format string, a ...any)  { notes = append(notes, fmt.Sprintf(format, a...)) }
 
 func main() {
-	reg := flag.String("registry", "../waypointmu-packages", "the waypointmu-packages checkout")
+	reg := flag.String("registry", "../packages", "the packages checkout")
 	engine := flag.String("engine", ".", "the waypointmu (engine) checkout")
 	web := flag.String("web", "../waypointmu-web", "the waypointmu-web checkout")
 	client := flag.String("client", "../waypointmu-client", "the waypointmu-client checkout")
