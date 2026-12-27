@@ -152,33 +152,34 @@ type Engine struct {
 	screens    screenState // packages' screens (screens.go)
 
 	// loop-owned
-	sessions    map[string]*session
-	pending     map[string]WorldSpec // world name -> what the window asked for (saved world, protocols, login)
-	devHTTP     map[string]bool      // worlds whose downloads may use plain http (loopback only)
-	tls         tlsState             // TLS certificate policy and pins (tlscheck.go)
-	order       []*session
-	fg          *session
-	xworld      string // the world whose text or event is being processed
-	org         origin // the tab the running command was typed in (output.go)
-	console     *ring  // output with no world
-	caps        display.Caps
-	uw          *widgetset.Set            // the player's widget definitions and switches (userwidgets.go)
-	sc          *scripts                  // Lua, JS, the trigger registry, trees and window managers (scripts.go)
-	inputs      map[string]*guiInput      // each world's input box as the window reported it (scriptinput.go)
-	worldRecs   WorldRecords              // the saved worlds (worlds.go)
-	wsets       *world.Book               // the worlds' script settings (scriptinput.go), loaded on first use
-	http        *httpState                // scripts' web requests (http.go)
-	items       map[string]*itemtree.Tree // each world's item tree, shared by Lua, Mudlet and JS (scriptdata.go)
-	quitting    bool
-	help        helpData
-	timer       timerState  // the interpreter's next /repeat or /quote
-	statusDirty bool        // something asked for a redraw: send the TF status fields again if they changed (statusline.go)
-	statusSig   string      // what was sent last
-	asks        permAsks    // permission prompts waiting for the window
-	prompts     promptState // wpmu.dialog.prompt questions waiting for the window (prompt.go)
-	qs          askState    // /wpask and /lib questions waiting for the window (boot.go)
-	boot        *boot.Boot  // start-up: cairn-tf's entry point or the fixed order (boot.go)
-	led         *ledger.Ledger
+	sessions     map[string]*session
+	pending      map[string]WorldSpec                 // world name -> what the window asked for (saved world, protocols, login)
+	saveEncoding func(worldID, encoding string) error // /charset -w (SetEncodingSaver)
+	devHTTP      map[string]bool                      // worlds whose downloads may use plain http (loopback only)
+	tls          tlsState                             // TLS certificate policy and pins (tlscheck.go)
+	order        []*session
+	fg           *session
+	xworld       string // the world whose text or event is being processed
+	org          origin // the tab the running command was typed in (output.go)
+	console      *ring  // output with no world
+	caps         display.Caps
+	uw           *widgetset.Set            // the player's widget definitions and switches (userwidgets.go)
+	sc           *scripts                  // Lua, JS, the trigger registry, trees and window managers (scripts.go)
+	inputs       map[string]*guiInput      // each world's input box as the window reported it (scriptinput.go)
+	worldRecs    WorldRecords              // the saved worlds (worlds.go)
+	wsets        *world.Book               // the worlds' script settings (scriptinput.go), loaded on first use
+	http         *httpState                // scripts' web requests (http.go)
+	items        map[string]*itemtree.Tree // each world's item tree, shared by Lua, Mudlet and JS (scriptdata.go)
+	quitting     bool
+	help         helpData
+	timer        timerState  // the interpreter's next /repeat or /quote
+	statusDirty  bool        // something asked for a redraw: send the TF status fields again if they changed (statusline.go)
+	statusSig    string      // what was sent last
+	asks         permAsks    // permission prompts waiting for the window
+	prompts      promptState // wpmu.dialog.prompt questions waiting for the window (prompt.go)
+	qs           askState    // /wpask and /lib questions waiting for the window (boot.go)
+	boot         *boot.Boot  // start-up: cairn-tf's entry point or the fixed order (boot.go)
+	led          *ledger.Ledger
 	// the restore step (boot.go): reached, and claimed by the window
 	restoreReady, restoreClaimed bool
 	sp                           speechState // speech to text (speech.go)

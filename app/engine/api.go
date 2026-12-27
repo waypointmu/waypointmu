@@ -38,6 +38,10 @@ type WorldSpec struct {
 	LoginDelayMs  int
 	// GameType is the world's game type ("" = detect; see waypointmu session.GameKinds).
 	GameType string
+	// Charset is the world's encoding setting: "" or "auto" lets the connection find the charset
+	// out (TELNET CHARSET, else the bytes the game sends); any other name is the player's override
+	// (net.LookupCharset knows it), used from the start and preferred when the game negotiates.
+	Charset string
 	// TLSVerify is the world's certificate policy: strict (verify; the default), pin or insecure.
 	TLSVerify string
 	// Background connects without bringing the world to the front (TinyFugue's /connect -b): the
@@ -79,8 +83,8 @@ func (e *Engine) Connect(w WorldSpec) (SessionInfo, error) {
 			info = s.info()
 			return
 		}
-		if !e.in.DefineWorld(gtfparser.WorldInfo{Name: name, Type: w.Type, Host: w.Host, Port: strconv.Itoa(w.Port),
-			Character: w.Character, Password: w.Password, SSL: w.TLS}) {
+		if !e.defineWorld(gtfparser.WorldInfo{Name: name, Type: w.Type, Host: w.Host, Port: strconv.Itoa(w.Port),
+			Character: w.Character, Password: w.Password, SSL: w.TLS, Charset: w.Charset}) {
 			err = errors.New("TinyFugue refused the world definition for " + name)
 			return
 		}

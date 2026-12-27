@@ -70,6 +70,7 @@ type Conn struct {
 	events chan Event
 	raw    bool
 
+	flips  int          // how often detection changed its mind (detect.go)
 	dec    *TextDecoder // the text decoder for the charset in force (reader goroutine, or Loopback.Feed)
 	sink   func(Event)  // where events go: the channel, or a Loopback's callback
 	byLine bool         // Text is handed over a line at a time (Loopback)
@@ -195,6 +196,7 @@ func (c *Conn) emit(e telnet.Event) {
 // last text, a character the old one left incomplete is ended as U+FFFD first: its bytes are
 // never paired with bytes in the new charset.
 func (c *Conn) decodeText(data []byte) []byte {
+	c.detectCharset(data)
 	var pre []byte
 	if cs := EnvCharset(c.env); c.dec == nil || c.dec.cs != cs {
 		if c.dec != nil {

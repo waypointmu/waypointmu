@@ -34,7 +34,7 @@ type World struct {
 	Port      int    `json:"port"`
 	TLS       bool   `json:"tls"`
 	TLSVerify string `json:"tlsVerify"` // strict (verify) | pin (trust on first use) | insecure
-	Encoding  string `json:"encoding"`  // utf-8 | latin1
+	Encoding  string `json:"encoding"`  // auto (the default: negotiated, else detected) | an override: latin1, utf-8, cp437, any charset name
 	Via       string `json:"via"`       // direct | squatter id
 	// RelayWorld makes the world a shortcut to a world defined on the relay Via names (the World
 	// manager's relay groups, waypointmu docs/design/27): connecting opens that world there.
@@ -367,7 +367,7 @@ func DefaultSettings() Settings {
 	return Settings{
 		Theme: DefaultTheme, FontFamily: "DejaVu Sans Mono, Menlo, Consolas, monospace", FontSize: 14,
 		ScrollbackLines: 20000, TaskbarFlash: true, IconBadge: true, Linkify: true, PauseOnScroll: true,
-		DefaultEncoding: "utf-8", Truecolor: true,
+		DefaultEncoding: "auto", Truecolor: true,
 		// bold text in bright colours and a minimum contrast keep a game's bold black (and dark blue)
 		// readable on the dark theme
 		BoldAsBright: true, MinContrast: 3,

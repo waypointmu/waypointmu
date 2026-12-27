@@ -30,9 +30,13 @@ func next(t *testing.T, c *gnet.Conn) gnet.Event {
 func nextNonOpt(t *testing.T, c *gnet.Conn) gnet.Event {
 	for {
 		e := next(t, c)
-		if _, ok := e.(gnet.OptionChange); !ok {
-			return e
+		if _, ok := e.(gnet.OptionChange); ok {
+			continue
 		}
+		if m, ok := e.(telnet.Message); ok && m.Proto == "charset" { // a detection or negotiation notice
+			continue
+		}
+		return e
 	}
 }
 

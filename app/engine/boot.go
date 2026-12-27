@@ -131,7 +131,7 @@ func (e *Engine) bootStep(name string) {
 		e.defineVer()
 		if e.o.Worlds != nil {
 			for _, w := range e.o.Worlds() {
-				e.in.DefineWorld(w)
+				e.defineWorld(w)
 			}
 		}
 	case boot.StepStartup:
