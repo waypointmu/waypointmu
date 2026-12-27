@@ -162,10 +162,11 @@ func (b *builder) nodes(list []gmcpplus.Node, ctx *layoutCtx, depth int) []*Node
 // a definition is from: this one, or a dependency it is linked to.
 func (b *builder) pick(n gmcpplus.Node, props map[string]gmcpplus.Value, ctx *layoutCtx) (name string, def *gmcpplus.Def, owner *pack) {
 	caps := b.w.e.caps
-	// a front end without pixels draws a definition only when its art has characters
+	// a front end without pixels draws a definition only when its art has characters; an Anchored
+	// one is a terminal that paints vector art itself, so any drawing it can read will do
 	draws := func(d *gmcpplus.Def, from *pack) bool {
 		return caps.has("widgetdefs") && d.Art != "" &&
-			(slices.Contains(caps.Classes, "graphical") || from.hasCells(d.Art))
+			(slices.Contains(caps.Classes, "graphical") || from.hasCells(d.Art) || caps.Anchored && from.hasDrawing(d.Art))
 	}
 	tries := []string{n.W}
 	if d, from := b.w.def(ctx.sc.pkg, n.W); d != nil {

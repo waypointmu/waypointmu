@@ -36,7 +36,8 @@ type Caps struct {
 	// Widgets are the optional widgets drawn: "joystick", "radar", "lights", "viewscreen".
 	Widgets []string
 	// Anchored is a front end that places a drawing's children over the drawing's anchors (3.2.21)
-	// without being "graphical": a terminal that paints the art in sub-cell pixels.
+	// without being "graphical": a terminal that paints the art in sub-cell pixels. It is given a
+	// package's widget whether or not the drawing has character art.
 	Anchored      bool
 	ReducedMotion bool
 	// Compact is a window with no room for a whole screen (a phone, an upright tablet): a place

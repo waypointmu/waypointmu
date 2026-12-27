@@ -46,6 +46,16 @@ type pack struct {
 	unlinked  bool     // it was a look package: its code runs again as an ordinary one
 }
 
+// hasDrawing reports whether a file of the package reads as a drawing.
+func (p *pack) hasDrawing(art string) bool {
+	b, err := p.file(art)
+	if err != nil {
+		return false
+	}
+	_, err = mudart.ReadCached(b)
+	return err == nil
+}
+
 // hasCells reports whether a drawing of the package has character art.
 func (p *pack) hasCells(art string) bool {
 	has, known := p.chars[art]

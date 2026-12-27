@@ -34,3 +34,22 @@ func TestWidgetDefsInCells(t *testing.T) {
 		}
 	}
 }
+
+// A terminal that paints vector art itself (Anchored) is given a package's widget although the
+// drawing has no character art.
+func TestWidgetDefsPainted(t *testing.T) {
+	caps := Caps{Client: "Test", Surface: Terminal, Classes: []string{"cell", "text"}, Colour: "truecolor", Cols: 100, Anchored: true}
+	files := fixture()
+	files["layouts/ops-cell.layout.xml"] = `<layout format="1" id="ops-cell" version="1"><screen id="ops"><example.lamps id="lamps" rows="{@Char.Vitals:lamps}"/><textport/></screen></layout>`
+	_, w, _ := newWorld(t, caps, "", files)
+	w.SetPlaces(aboard)
+	got := ""
+	for _, n := range nodes(w.Model()) {
+		if n.Local == "lamps" {
+			got = n.Widget
+		}
+	}
+	if got != "drawing" {
+		t.Errorf("widget %q, want drawing", got)
+	}
+}
