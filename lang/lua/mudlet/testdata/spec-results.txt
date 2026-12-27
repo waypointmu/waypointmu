@@ -5496,12 +5496,12 @@ pass	Package_spec.lua	Tests installing a package whose timer, alias, button and 
 pass	Package_spec.lua	Tests installing a package whose timer, alias, button and key do not compile names each of the four in the reason installPackage() hands back
 pass	Package_spec.lua	Tests installing a package whose trigger pattern does not compile installs it and names the trigger in the reason installPackage() hands back
 fail	Package_spec.lua	Tests installing a package whose trigger pattern does not compile names every pattern that does not compile, of each kind, as plain text
-fail	Package_spec.lua	Tests installing a package whose trigger pattern does not compile reports both the script and the pattern of a trigger where both fail, together
-fail	Package_spec.lua	Tests installing a package whose trigger pattern does not compile lists a group before the triggers in it, as the editor does
+pass	Package_spec.lua	Tests installing a package whose trigger pattern does not compile reports both the script and the pattern of a trigger where both fail, together
+pass	Package_spec.lua	Tests installing a package whose trigger pattern does not compile lists a group before the triggers in it, as the editor does
 pass	Package_spec.lua	Tests installing a package whose alias pattern does not compile installs it and names the alias in the reason installPackage() hands back
 pass	Package_spec.lua	Tests installing a package whose alias pattern does not compile names an alias whose pattern comes before its name
 pass	Package_spec.lua	Tests installing a package whose alias pattern does not compile reports both the script and the pattern of an alias where both fail, under its name
-fail	Package_spec.lua	Tests installing a package whose alias pattern does not compile lists a group before the aliases in it, as the editor does
+pass	Package_spec.lua	Tests installing a package whose alias pattern does not compile lists a group before the aliases in it, as the editor does
 fail	Package_spec.lua	Tests importing a colour trigger on a colour past the basic sixteen fires on text in that xterm colour, whatever the background
 pass	Package_spec.lua	Tests importing a colour trigger on a colour past the basic sixteen does not fire on a neighbouring xterm colour
 fail	Package_spec.lua	Tests uninstalling the Mudlet Tutorial gives back the input, doSpeedWalk and windows it took
