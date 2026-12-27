@@ -35,6 +35,7 @@ func (e *Engine) diagInstall() {
 		l.Script(en.Level, en.Source, en.Owner, en.Session, en.Text, stack)
 	})
 	diaglog.Bind(e.in, l, func(s string) { e.echo("% " + s) })
+	l.Watch(e.loop.Watchdog())
 }
 
 // SetDiagLevel records the level for this client (state.json, Preferences > General >
@@ -64,6 +65,7 @@ func (e *Engine) diagEnded(s *session) {
 	if l == nil {
 		return
 	}
+	l.Summary()
 	why := s.endReason
 	if s.endDetail != "" {
 		why += ": " + s.endDetail

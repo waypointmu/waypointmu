@@ -290,6 +290,7 @@ func (l *Log) Tail(n int) ([]string, error) {
 	if l == nil || n <= 0 {
 		return nil, nil
 	}
+	l.Summary()
 	ring := make([]string, 0, n)
 	err := l.entries("", func(_ time.Time, lines []string) {
 		for _, s := range lines {
@@ -310,6 +311,7 @@ func (l *Log) Since(d time.Duration, maxBytes int) (string, error) {
 	if l == nil {
 		return "", nil
 	}
+	l.Summary()
 	from := l.cfg.Now().Add(-d)
 	var out []string
 	size := 0

@@ -81,6 +81,15 @@ func (m *Manager) InstallOffers(world, origin string, connRelayed bool, offers [
 	if len(offers) > 64 {
 		offers = offers[:64]
 	}
+	if m.o.Record != nil {
+		reply := done
+		done = func(res []OfferResult) {
+			for _, r := range res {
+				m.record(world, r.State != OfferRunning, "offer %s %s: %s %s %s", r.ID, r.Version, r.State, r.Reason, r.Detail)
+			}
+			reply(res)
+		}
+	}
 	// a game cannot offer a package that is part of the app
 	var managed []OfferResult
 	offers = slices.DeleteFunc(slices.Clone(offers), func(o gmcpkg.Offer) bool {
@@ -221,6 +230,7 @@ func (m *Manager) InstallOffers(world, origin string, connRelayed bool, offers [
 			func(p *gmcpkg.Pending, err error) {
 				m.progress(world, "") // a question or the install that follows says what is next
 				for _, e := range failed {
+					m.record(world, true, "download: %v", e)
 					m.logf(world, "%% %v", e)
 				}
 				if j.cancelled() || errors.Is(err, errStopped) {
@@ -260,7 +270,9 @@ func (m *Manager) InstallOffers(world, origin string, connRelayed bool, offers [
 						c.Lines = append(c.Lines, plainNote(world))
 					}
 					j.stage(TransferWaiting, "Waiting for your answer…")
+					m.record(world, false, "asked: may the packages of %s run code", origin)
 					m.askerFor(asker).Confirm(c, func(yes bool) {
+						m.record(world, false, "answered: run code %t", yes)
 						if yes {
 							if err := g.TrustGame(origin, true); err != nil {
 								m.logf(world, "%% %v", err)
@@ -302,6 +314,21 @@ func (m *Manager) commitOffers(world, origin string, p *gmcpkg.Pending, offers [
 	var results []OfferResult
 	refused := map[string]bool{}
 	for _, c := range p.Plan.Changes {
+		if m.o.Record != nil {
+			signature := "approved by this game's certificate"
+			switch {
+			case c.Action == gmcpkg.ActionRefused:
+				signature = "not looked at"
+			case c.GameSigned:
+			case c.ListProblem != "":
+				signature = "not checked: " + c.ListProblem
+			case c.Signer == "":
+				signature = "not signed"
+			default:
+				signature = "signed, not approved by a current certificate of this game"
+			}
+			m.record(world, c.Error != "", "checked %s %s (%s): %s %s", c.ID, c.Version, c.Action, signature, c.Error)
+		}
 		if c.Action == gmcpkg.ActionRefused {
 			refused[c.ID] = true
 			reason := "denied"
@@ -411,6 +438,7 @@ func (m *Manager) commitOffers(world, origin string, p *gmcpkg.Pending, offers [
 		if why == "" {
 			// the certificate and signature vouch for the bytes, however they travelled
 			signed = true
+			m.record(world, false, "installing on the game's signature, without a question")
 			for _, c := range p.Plan.Changes {
 				if c.Action == gmcpkg.ActionRefused {
 					m.logf(world, "%% %s was not installed: %s", c.ID, c.Error)
@@ -449,7 +477,9 @@ func (m *Manager) commitOffers(world, origin string, p *gmcpkg.Pending, offers [
 		con.Lines = append(con.Lines, fmt.Sprintf("Total download: %d KiB", (total+1023)/1024))
 	}
 	j.stage(TransferWaiting, "Waiting for your answer…")
+	m.record(world, false, "asked to install, because %s", why)
 	m.askerFor(asker).Confirm(con, func(yes bool) {
+		m.record(world, false, "answered: install %t", yes)
 		if !yes {
 			rememberStdDeclines(m.index(world), origin, pending)
 			_ = m.save(world)

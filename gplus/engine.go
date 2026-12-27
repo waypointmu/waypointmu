@@ -53,6 +53,9 @@ type Options struct {
 	Look string
 	// Grid is what positions and sizes snap to (0: 8 pixels on a desktop, 1 cell).
 	Grid float64
+	// Viewed, when set, is told what a session's model shows each time it is built ("widgets",
+	// "immersive <package> <view>"), for the diagnostics log.
+	Viewed func(session, shows string)
 }
 
 // Engine serves one front end.

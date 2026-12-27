@@ -5,6 +5,7 @@ package lua
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -311,6 +312,7 @@ func (r *Runtime) run(s *coState, fn *glua.LFunction, args []glua.LValue, nret i
 				b.trip(ErrTimeout)
 			}
 		}, nil)
+		wc.SetStep(callStep(fn))
 		hold.Store(wc)
 		defer wc.End()
 	}
@@ -395,4 +397,25 @@ func (r *Runtime) State() *glua.LState {
 		return r.curL
 	}
 	return r.L
+}
+
+// callStep names a call for the timings (core.CallStat): the function's file and line, never a path.
+func callStep(fn *glua.LFunction) string {
+	if fn == nil {
+		return "(resumed after a wait)"
+	}
+	if fn.Proto == nil {
+		return "(host function)"
+	}
+	src := strings.TrimLeft(fn.Proto.SourceName, "@=")
+	if i := strings.LastIndexAny(src, `/\`); i >= 0 {
+		src = src[i+1:]
+	}
+	if len(src) > 60 {
+		src = src[:60]
+	}
+	if fn.Proto.LineDefined == 0 {
+		return "(load) " + src
+	}
+	return fmt.Sprintf("%s:%d", src, fn.Proto.LineDefined)
 }

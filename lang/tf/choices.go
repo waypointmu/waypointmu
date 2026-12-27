@@ -19,11 +19,14 @@ var loosening = map[string]struct {
 }{
 	"mudlet_push":       {[]string{"never", "ask", "automatic"}, "never"},
 	"gmcpplus_packages": {[]string{"never", "ask", "automatic"}, "ask"},
+	"gmcpplus_signed":   {[]string{"off", "on"}, "on"},
 	"speech_packages":   {[]string{"deny", "ask", "allow"}, "allow"},
 }
 
 // ChoiceNames are the settings Choices guards.
-func ChoiceNames() []string { return []string{"gmcpplus_packages", "mudlet_push", "speech_packages"} }
+func ChoiceNames() []string {
+	return []string{"gmcpplus_packages", "gmcpplus_signed", "mudlet_push", "speech_packages"}
+}
 
 // Guarded reports whether name is one of them.
 func Guarded(name string) bool { _, ok := loosening[strings.ToLower(name)]; return ok }

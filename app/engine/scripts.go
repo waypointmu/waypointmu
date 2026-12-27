@@ -799,7 +799,7 @@ func (e *Engine) cmdScripts(args string) {
 		case verb == "":
 			verb = f[i]
 		default:
-			e.echo("% usage: /scripts [on|off] [-w world]")
+			e.echo("% usage: /scripts [on|off|timing] [-w world]")
 			return
 		}
 	}
@@ -810,6 +810,10 @@ func (e *Engine) cmdScripts(args string) {
 		return
 	}
 	switch verb {
+	case "timing":
+		for _, l := range e.loop.Watchdog().TimingLines(40) {
+			e.echo("% " + l)
+		}
 	case "":
 		state := "on"
 		if sc.allOff {

@@ -102,6 +102,15 @@ save the zip, tell us, done). The zip (`waypointmu-diagnostics-<version>-<date>.
 `README.txt`, `system.txt`, the note and the client's log files (or only today's), every line redacted
 again on the way in.
 
+**Timings, packages and views.** The log also keeps, in the terminal client, the window and the
+browser alike: what each script step took (calls, average, longest, overruns of the soft limit and
+timeouts; a step is a JavaScript handler or a Lua function's file and line), written when a
+connection ends, before the log is read and every few minutes, with each overrun as it happens (the
+first three, then each power of ten); what became of offered packages (download stages, signature
+checks, questions and answers, results); and view changes. `/scripts timing` shows the timings. An
+address's query is redacted, so a signed download URL never reaches the disk. The browser keeps the
+same files in its own storage.
+
 ## Delivery: unchanged
 
 The destination stays the same, because it works and needs no secrets: **a zip in the Downloads

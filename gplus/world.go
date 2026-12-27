@@ -717,6 +717,13 @@ func (w *World) Model() *Model {
 	w.dirty = false
 	w.busy = true
 	pr := w.presentation()
+	if w.e.o.Viewed != nil {
+		shows := pr.is
+		if r, ok := pr.regions[RegionMain]; ok {
+			shows += " " + r.pkg.id + " " + r.view
+		}
+		w.e.o.Viewed(w.session, shows)
+	}
 	b := w.builder()
 	m := &Model{Rev: w.rev, Places: clonePlaces(w.places), Place: pr.place, Presentation: pr.is, Chosen: pr.chosen,
 		Available: pr.available}

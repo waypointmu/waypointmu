@@ -122,6 +122,7 @@ func Command(l *Log, args string, h Host) bool {
 		}
 		return true
 	case "open":
+		l.Summary()
 		folder := l.Folder()
 		if h.Open == nil {
 			echo("diaglog: the log is in %s", folder)

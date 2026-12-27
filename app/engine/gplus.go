@@ -77,7 +77,8 @@ func (e *Engine) gplusClient() *gplus.Client {
 	pm := e.pkgManager()
 	pm.OfferFetch = e.gplusOfferFetch
 	g.c = gplus.NewClient(gplus.ClientOptions{
-		Engine:   gplus.Options{Caps: caps, DataDir: e.data, LayoutMode: g.mode, Look: "auto", Grid: 8},
+		Engine: gplus.Options{Caps: caps, DataDir: e.data, LayoutMode: g.mode, Look: "auto", Grid: 8,
+			Viewed: e.o.Diag.View},
 		GNext:    g.gn,
 		GMCP:     e.gm,
 		Packages: pm,

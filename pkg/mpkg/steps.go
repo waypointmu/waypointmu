@@ -30,6 +30,9 @@ type StepEvent struct {
 }
 
 func (m *Manager) step(ev StepEvent) {
+	if ev.Step == StepFailed || ev.Step == StepDone {
+		m.record("", ev.Step == StepFailed, "install %s %s %s: %s %s", ev.Arg, ev.ID, ev.Version, ev.Step, ev.Error)
+	}
 	if m.o.Steps != nil {
 		m.o.Steps(ev)
 	}

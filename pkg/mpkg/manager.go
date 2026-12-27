@@ -107,6 +107,10 @@ type Options struct {
 	// Steps reports the steps of a registry (standard) install as they happen, so a window can show
 	// them (steps.go). It may be called from any goroutine and must not block.
 	Steps func(StepEvent)
+	// Record, when set, is told what became of offered and installed packages (download stages, checks,
+	// questions and their answers, results), for the diagnostics log. From any goroutine; names and
+	// errors only.
+	Record func(world string, failed bool, what string)
 	// Busy reports work the player waits for while packages load (busy.go). On the loop, in the
 	// middle of that work: it must only pass the event on.
 	Busy func(world string, ev BusyEvent)
@@ -206,7 +210,8 @@ type Manager struct {
 	jobs       map[string]*job            // downloads under way, by world (transfer.go)
 	failedSets map[string]Transfer        // failures not yet dismissed
 	retry      func(world string) bool
-	busy       map[string]bool // world/name being installed
+	busy       map[string]bool   // world/name being installed
+	recorded   map[string]string // the download stage last told to Options.Record, by world
 	// busyNext numbers the pieces of work of BusyEvent (busy.go)
 	busyNext int
 	cmds     *Commands

@@ -29,6 +29,9 @@ type Watchdog struct {
 	mu     sync.Mutex
 	calls  map[*Call]struct{}
 	closed bool
+
+	stats    map[statKey]*CallStat // timing.go
+	observer func(CallDone)
 }
 
 func newWatchdog(c Clock, log *slog.Logger) *Watchdog {
@@ -45,6 +48,8 @@ type Call struct {
 	soft      atomic.Bool
 	hard      atomic.Bool
 	stopped   atomic.Bool
+	step      string        // SetStep
+	softLim   time.Duration // lim.Soft
 
 	// mu orders End against the overrun callbacks: once End returns, interrupt is never called,
 	// so an interrupt aimed at this call cannot land on the runtime's next call.
@@ -64,7 +69,7 @@ func (w *Watchdog) Begin(name string, lim CallLimits, interrupt func(), onSoft f
 // BeginIn is Begin for a call made in an execution context ("tf", "world:Achaea", "ext:id";
 // docs/design/24-execution-contexts.md): Running finds it there and Stop can interrupt it.
 func (w *Watchdog) BeginIn(ctx, name string, lim CallLimits, interrupt func(), onSoft func()) *Call {
-	c := &Call{w: w, name: name, ctx: ctx, started: w.clock.Now(), interrupt: interrupt}
+	c := &Call{w: w, name: name, ctx: ctx, started: w.clock.Now(), interrupt: interrupt, softLim: lim.Soft}
 	w.mu.Lock()
 	if w.closed {
 		w.mu.Unlock()
@@ -116,8 +121,12 @@ func (c *Call) End() (interrupted bool) {
 		t.Stop()
 	}
 	c.w.mu.Lock()
+	closed := c.w.closed
 	delete(c.w.calls, c)
 	c.w.mu.Unlock()
+	if !closed {
+		c.w.record(c)
+	}
 	return c.hard.Load()
 }
 

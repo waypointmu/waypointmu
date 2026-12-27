@@ -75,6 +75,7 @@ func (e *Engine) pkgManager() *mpkg.Manager {
 		Output:       e.pkgOutput,
 		// the download of a game's packages, for the progress strip and the status bar
 		Transfer: e.packageTransferred,
+		Record:   e.o.Diag.Package,
 		// the steps of an install, for the window that asked (not coalesced: each one is shown)
 		Steps:      func(ev mpkg.StepEvent) { e.emitOnce("", "package-step", ev) },
 		PushPolicy: e.mudletPush,

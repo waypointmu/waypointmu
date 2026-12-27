@@ -38,6 +38,8 @@ var rules = []rule{
 	{regexp.MustCompile(`(?i)("?[\w.-]*(?:pass(?:word|wd|phrase)?|pwd|secret|token|api[_-]?key|private[_-]?key|privkey|session[_-]?key|cookie|credentials?)[\w.-]*"?\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;&}\]|]+)`), `${1}` + Hidden},
 	// free text: "my password is hunter2"
 	{regexp.MustCompile(`(?i)(\b(?:password|passwd|passphrase)\s+(?:is|was|=)\s+)(\S+)`), `${1}` + Hidden},
+	// an address's query (a signed download's signature, a login's token)
+	{regexp.MustCompile(`(?i)(\b(?:https?|wss?)://[^\s"'|?#]+\?)[^\s"'|)\]}>]+`), `${1}` + Hidden},
 	// user:password@ (or a token@) in an address
 	{regexp.MustCompile(`(?i)(://)[^/\s@|]+@`), `${1}` + Hidden + `@`},
 }

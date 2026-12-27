@@ -133,6 +133,7 @@ type Log struct {
 	started bool  // the run's first entry is written
 	lastErr string
 	secrets []string
+	perf    perf // perf.go
 
 	redactions atomic.Int64
 }

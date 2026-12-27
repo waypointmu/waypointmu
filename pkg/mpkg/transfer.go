@@ -9,6 +9,7 @@ package mpkg
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path"
 	"slices"
 	"strings"
@@ -175,7 +176,26 @@ func (j *job) flush() {
 	}
 }
 
+func (m *Manager) record(world string, failed bool, format string, a ...any) {
+	if m.o.Record != nil {
+		m.o.Record(world, failed, fmt.Sprintf(format, a...))
+	}
+}
+
 func (m *Manager) tell(t Transfer) {
+	// a change of stage, not every step of a download
+	if m.o.Record != nil && m.recorded[t.World] != t.Stage {
+		if m.recorded == nil {
+			m.recorded = map[string]string{}
+		}
+		m.recorded[t.World] = t.Stage
+		bad := t.Stage == TransferFailed || t.Stage == TransferCancelled
+		size := ""
+		if t.Of > 0 {
+			size = fmt.Sprintf(" (%d of %d, %d of %d bytes)", t.N, t.Of, t.Done, t.Total)
+		}
+		m.record(t.World, bad, "packages %s: %s%s", t.Stage, t.Message, size)
+	}
 	if m.o.Transfer != nil {
 		m.o.Transfer(t)
 	}

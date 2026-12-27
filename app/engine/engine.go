@@ -357,6 +357,7 @@ func (e *Engine) Close() {
 		for _, s := range e.order {
 			s.close()
 		}
+		e.o.Diag.Summary()
 		if e.sc != nil {
 			e.sc.close()
 		}

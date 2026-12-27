@@ -67,3 +67,31 @@ func TestDiagLogFromTheEngine(t *testing.T) {
 	e.Exec("", "/diaglog")
 	eventually(t, r, "status", func() bool { return r.has("(being written)") })
 }
+
+// What a script's calls took is in /scripts timing and in the diagnostics log, with no text of
+// what the game or the player said.
+func TestDiagScriptTimings(t *testing.T) {
+	data := t.TempDir()
+	l := diaglog.Open(diaglog.Config{Dir: diaglog.Dir(data), Front: DiagFront, Level: diaglog.Normal, Version: "test"})
+	t.Cleanup(l.Close)
+	r := &recorder{}
+	e, err := New(Options{Emit: r, Version: "test", Home: t.TempDir(), DataDir: data, NoRC: true, Diag: l})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.Start()
+	t.Cleanup(e.Close)
+	e.Exec("", "/scripts timing")
+	eventually(t, r, "none yet", func() bool { return r.has("% No script has run yet.") })
+	e.Exec("", `/lua local typed = "my-own-words"`)
+	e.Exec("", "/scripts timing")
+	eventually(t, r, "timing", func() bool { return r.has("1 calls, average") })
+	lines, err := l.Tail(100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := strings.Join(lines, "\n")
+	if !strings.Contains(s, "timing  lua:console") || strings.Contains(s, "my-own-words") {
+		t.Fatalf("log:\n%s", s)
+	}
+}
