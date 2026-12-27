@@ -31,6 +31,22 @@ packages that must be as new as the signed repository (waypointmu-packages) on t
    lines must pass.
 5. Rebuild and deploy the web client; build the client.
 
+## First-party packages declare what they send and log valid levels
+
+Before publishing any package from `waypointmu-libs`, run its guard from that checkout:
+
+```
+node scripts/check-packages.mjs        # also runs inside: node --test scripts/check-packages.test.mjs
+```
+
+It reads every package folder (a `mudpackage.json`) and fails when (1) a script sends a GMCP message (`gmcp.send("Name")`)
+the manifest does not declare as `waypointmu-engine/gmcp:<Name>` (or a dotted prefix such as `waypointmu-engine/gmcp:Comm.Channel`;
+there is no `send:` in the declared name), or (2) a log level is not `info`, `warn` or `error` (the host throws on `debug`). A send of a
+variable name needs a `// gmcp-sends: A.B, C.D` comment in the file, and each listed name must be declared. Missed once:
+waypoint-chat 0.2.17/0.2.18 shipped without the declarations and showed "permission denied ... gmcp:send:Comm.Channel.List" and a
+`gnext.log` error on every CobraMUSH connect. Packages that call `cairn.gmcp.supports.add` need `waypointmu-engine/gmcp:supports`
+declared to ask the game for data.
+
 ## Builds sync and verify the system libraries
 
 The web build (`tf-scripts/relay/deploy-web/build.sh`) first runs `waypointmu-web/web/sync-system-packages.sh` (help, cairn-tf and
