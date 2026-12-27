@@ -50,7 +50,7 @@ export function start(api) {
   tryIt("widget", () => wpmu.widgets.set({id: "jswidget", title: "W", body: {type: "text", text: "w"}}));
 }`
 
-// leftBehind is everything the engine still holds that me/all made.
+// leftBehind is everything the engine still holds that dev/me/all made.
 func leftBehind(s screenTest) (left []string) {
 	v, _ := s.e.GplusState("gm")
 	if v.Model != nil && len(v.Model.Screens) > 0 {
@@ -59,12 +59,12 @@ func leftBehind(s screenTest) (left []string) {
 	_ = s.e.Do(func() {
 		for world, m := range s.e.sc.wms {
 			for _, w := range m.Windows(ui.Owner("host")) {
-				if strings.Contains(string(w.Owner), "me/all") {
+				if strings.Contains(string(w.Owner), "dev/me/all") {
 					left = append(left, "window "+w.Spec.ID+" in "+world+" owned by "+string(w.Owner))
 				}
 			}
 			for _, c := range m.Commands().List() {
-				if strings.Contains(string(c.Owner), "me/all") {
+				if strings.Contains(string(c.Owner), "dev/me/all") {
 					left = append(left, fmt.Sprint("command ", c.ID))
 				}
 			}
@@ -93,7 +93,7 @@ func TestUnloadLeavesNothing(t *testing.T) {
 			}
 			dir := t.TempDir()
 			for name, text := range map[string]string{
-				"mudpackage.json": `{"format":1,"id":"me/all","kind":"world","version":"1.0.0","title":"All","scope":"world",
+				"mudpackage.json": `{"format":1,"id":"dev/me/all","kind":"world","version":"1.0.0","title":"All","scope":"world",
 				  "targets":[{"platform":"waypointmu-client","versions":">=0.0.0","sandbox":"enforced"},
 				    {"platform":"gnext","versions":"1","features":["gnext-api-1","GNext.Layout"],"sandbox":"enforced"}],
 				  "permissions":[{"name":"lines","reason":"r"},{"name":"send","reason":"r"},{"name":"input","reason":"r"},
@@ -154,7 +154,7 @@ func TestUnloadLeavesNothing(t *testing.T) {
 			}
 			t.Log("before:", strings.Join(leftBehind(s), "; "))
 
-			s.e.PackageCommand("gm", "/package "+map[string]string{"uninstall": "uninstall", "disable": "-d"}[op]+" me/all")
+			s.e.PackageCommand("gm", "/package "+map[string]string{"uninstall": "uninstall", "disable": "-d"}[op]+" dev/me/all")
 			time.Sleep(500 * time.Millisecond)
 			mark := len(s.r.dump())
 			conn.Write([]byte("poke\r\n"))
