@@ -272,9 +272,22 @@ type PanelView struct {
 	NoResize bool `json:"noResize,omitempty"`
 	// FloatOnly: it floats and is never docked (WindowSpec.Dockable false).
 	FloatOnly bool `json:"floatOnly,omitempty"`
+	// Width and Height are the size asked for where it is in pixels (WindowSpec.Size "600px"), else 0.
+	Width  int `json:"width,omitempty"`
+	Height int `json:"height,omitempty"`
 }
 
 const maxPanelIcon = 32 << 10
+
+// pixels is a WindowSpec length written in pixels, else 0 (cells and shares are the arrangement's).
+func pixels(s string) int {
+	v, ok := strings.CutSuffix(s, "px")
+	n, err := strconv.Atoi(v)
+	if !ok || err != nil || n < 0 {
+		return 0
+	}
+	return n
+}
 
 // PanelsMsg is the window's "model.panels" event: a world's panels after each layout.
 type PanelsMsg struct {
@@ -304,6 +317,7 @@ func panelsView(world string, m *wm.WM) PanelsMsg {
 			v.Fixed = sp.Movable != nil && !*sp.Movable
 			v.NoResize = sp.Resizable != nil && !*sp.Resizable
 			v.FloatOnly = sp.Dockable != nil && !*sp.Dockable
+			v.Width, v.Height = pixels(sp.Size.W), pixels(sp.Size.H)
 		}
 		out.Panels = append(out.Panels, v)
 	}
