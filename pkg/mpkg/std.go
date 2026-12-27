@@ -98,6 +98,7 @@ func (m *Manager) stdConfig() (gmcpkg.Config, error) {
 	cfg.HTTP, cfg.Now = m.o.Std.HTTP, m.o.Now
 	cfg.Shipped = m.o.Std.Shipped
 	cfg.Version = pkg.ReleaseVersion(m.o.Std.Version)
+	cfg.AppVersion = m.o.Std.Version // upgrades a folder an older release wrote, and marks it
 	if p := m.o.Std.Platform; p != "" && p != cfg.Platform {
 		cfg.Layers[cfg.Platform] = pkg.StdPlatformVersion
 		cfg.Platform = p

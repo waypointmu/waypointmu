@@ -318,6 +318,33 @@ func (m *Manager) libs() *pkg.Libs {
 	return &pkg.Libs{Home: m.o.DataDir, Layers: paths.System().SystemShares()}
 }
 
+// retiredWPK is where the standard keeps what was carried over from .wpk and .gnpk packages.
+const retiredWPK = "_wpk/"
+
+// dropWPK takes the installed .wpk packages out of every world's list: the format is retired.
+// A folder linked for development stays, and so does every package's data.
+func (m *Manager) dropWPK() {
+	for _, world := range m.WorldNames() {
+		ix := m.index(world)
+		var gone []string
+		ix.Packages = slices.DeleteFunc(ix.Packages, func(r *Record) bool {
+			if r.Kind != KindWPK || r.Linked {
+				return false
+			}
+			gone = append(gone, r.Name)
+			return true
+		})
+		if len(gone) == 0 {
+			continue
+		}
+		if err := m.save(world); err != nil {
+			m.logf(world, "%% packages: the old .wpk packages could not be removed: %v", err)
+			continue
+		}
+		m.logf(world, "%% packages: removed %s (.wpk packages are retired)", strings.Join(gone, ", "))
+	}
+}
+
 // HealLibraries completes a library install that was left half done: a record of the standard that
 // is newer than (or missing from) the library index is put in the index from its stored archive, so
 // the package manager and the scripts agree on the version. It says so once, when it did. Call it on
@@ -327,10 +354,29 @@ func (m *Manager) HealLibraries(done Done) {
 		done.call("", nil)
 		return
 	}
+	// opening the folder upgraded it from an older release: the .wpk packages go with that, once
+	upgrade := false
+	if g, err := m.Std(); err == nil && g.Upgraded() {
+		upgrade = true
+		m.dropWPK()
+	}
 	run(m, func(context.Context) ([]string, error) {
 		g, err := m.Std()
 		if err != nil {
 			return nil, err
+		}
+		list, err := g.List()
+		if err != nil {
+			return nil, err
+		}
+		if upgrade {
+			for _, r := range list {
+				if strings.HasPrefix(r.ID, retiredWPK) {
+					if _, err := g.Uninstall(r.World, r.ID, gmcpkg.RemoveOptions{KeepData: true}); err != nil {
+						return nil, err
+					}
+				}
+			}
 		}
 		return m.libs().Heal(g)
 	}, func(got []string, err error) {
