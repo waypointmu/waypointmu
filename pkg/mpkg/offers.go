@@ -183,24 +183,36 @@ func (m *Manager) InstallOffers(world, origin string, connRelayed bool, offers [
 	}
 	var plain bool // something was fetched over http (loopback.go, relayfetch.go)
 	var failed []error
+	// what has been downloaded is kept: the set is checked again after a question, not fetched again
+	var fetched []gmcpkg.Offer
 	var prepare func(askedTrust bool)
 	prepare = func(askedTrust bool) {
-		m.progress(world, fmt.Sprintf("Fetching %d packages from %s…", len(plan.want), origin))
+		if fetched == nil {
+			m.progress(world, fmt.Sprintf("Fetching %d packages from %s…", len(plan.want), origin))
+		}
 		run(m, func(context.Context) (*gmcpkg.Pending, error) {
 			ctx := j.context()
-			client := offerClient(m.o.Std.HTTP)
-			offers, set := plan.want, []wanted(nil)
+			offers, used := fetched, plain
 			var errs []error
-			if relayed {
-				offers, set, errs = setRelayed(developer, client, origin, relay, offers)
-			} else {
-				set = setHere(developer, client, origin, fallback, offers)
-			}
-			offers, res := download(j, offers, set)
-			errs = append(errs, res.failed...)
-			used := res.plain
-			if ctx.Err() != nil || res.stopped != "" {
-				failed = errs
+			if offers == nil {
+				client := offerClient(m.o.Std.HTTP)
+				set := []wanted(nil)
+				offers = plan.want
+				if relayed {
+					offers, set, errs = setRelayed(developer, client, origin, relay, offers)
+				} else {
+					set = setHere(developer, client, origin, fallback, offers)
+				}
+				var res got
+				offers, res = download(j, offers, set)
+				errs = append(errs, res.failed...)
+				used = res.plain
+				if ctx.Err() != nil || res.stopped != "" {
+					failed = errs
+					return nil, errStopped
+				}
+				fetched = offers
+			} else if ctx.Err() != nil {
 				return nil, errStopped
 			}
 			j.stage(TransferChecking, "Checking packages…")
