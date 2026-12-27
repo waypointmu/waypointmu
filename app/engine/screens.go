@@ -196,7 +196,7 @@ func (e *Engine) wrapEditCommand() {
 			openScreenFor(s, w, a)
 			return gtfparser.Int(1)
 		}
-		if !e.objectEditorExpected(w) || !strings.HasPrefix(a, "#") {
+		if !e.objectEditorExpected(w) || !strings.HasPrefix(a, "#") && e.attached(w) == nil {
 			return tf(in, args) // me and here may be anything of TinyFugue's where there is no editor to open
 		}
 		e.noScreen(w, objeditCommand)
@@ -242,7 +242,10 @@ func (e *Engine) registerScreenCommand(name string) {
 // noScreen answers a screen command in a world where no package offers it.
 func (e *Engine) noScreen(world, name string) {
 	if name == objeditCommand && e.objectEditorExpected(world) {
+		g, _ := e.GameType(world)
 		switch {
+		case g.Family != "mush":
+			e.echo("% The object editor is for MUSH games, and the game type of this world is not known: set it in the Worlds window.")
 		case !e.o.Screens:
 			e.echo("% The object editor cannot be shown here: " + errScreenIsolation.Error() + ".")
 		default:
@@ -258,13 +261,14 @@ func (e *Engine) screenByCommand(world, name string) *js.Screen {
 }
 
 // screenForGame reports whether a screen is offered for the kind of game world is: nothing before
-// the kind is known. A relay's world is judged by the window, which has its kind from the relay.
+// the kind is known, for a relay's world too (a screen opened for a world of unknown kind would go
+// looking for another one to work on).
 func (e *Engine) screenForGame(world string, s *js.Screen) bool {
-	if len(s.Families) == 0 || e.attached(world) != nil {
+	if len(s.Families) == 0 {
 		return true
 	}
-	x := e.sessions[world]
-	return x != nil && x.gt != nil && slices.Contains(s.Families, x.gt.Result().Family)
+	g, ok := e.GameType(world)
+	return ok && slices.Contains(s.Families, g.Family)
 }
 
 // screenFind is world's matching screen; ours before anyone's.

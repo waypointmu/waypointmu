@@ -28,6 +28,12 @@ type WorldRecords interface {
 	SetWorldExt(world, key string, value any) error
 }
 
+// worldGameTypes is what WorldRecords may also implement: the game type the player saved for the
+// world at an address ("" none), for a connection a relay holds that did not tell one.
+type worldGameTypes interface {
+	WorldGameType(host string, port int) string
+}
+
 // SetWorldRecords tells the engine where the saved worlds are.
 func (e *Engine) SetWorldRecords(r WorldRecords) { _ = e.Do(func() { e.worldRecs = r }) }
 

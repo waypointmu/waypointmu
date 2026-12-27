@@ -182,6 +182,11 @@ func (e *Engine) attGame(aw *attWorld) widgetset.GameInfo {
 			break
 		}
 	}
+	if t == "" {
+		if r, ok := e.worldRecs.(worldGameTypes); ok {
+			t = r.WorldGameType(aw.info.Host, aw.info.Port)
+		}
+	}
 	if t != "" && wsess.ValidGameType(t) && t != "auto" {
 		g.Type, g.Family, g.Known = t, wsess.GameTypeFamily(t), true
 	}
