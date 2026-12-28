@@ -10,7 +10,7 @@ require (
 	github.com/waypointmu/gmcpkg v0.2.3
 	github.com/waypointmu/go-pcre v0.1.0
 	github.com/waypointmu/gopher-lua v1.1.3-0.20261226203034-b374766d4462
-	github.com/waypointmu/gtfparser v0.2.5
+	github.com/waypointmu/gtfparser v0.2.6-0.20261228194034-755aadda68cd
 	golang.org/x/crypto v0.61.0
 	golang.org/x/image v0.48.0
 	golang.org/x/net v0.65.0

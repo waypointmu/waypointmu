@@ -2,7 +2,7 @@
 
 # wpmu API reference (generated)
 
-API version: 61. 334 entries.
+API version: 62. 337 entries.
 
 Kinds: `sync` returns its result directly, `async` returns a Promise (JavaScript) or yields (other languages), `stub` exists but throws `wpmu.<name> is not implemented yet`.
 
@@ -84,8 +84,11 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.input.clearSuggestions` |  | input (standard packages) | same name | Clears this package's suggested completion words. |
 | sync | `wpmu.input.completions` |  | input (standard packages) | same name | Returns the suggested and blocked completion words. |
 | sync | `wpmu.input.get` |  | input (standard packages) | same name | Returns the text of the input line. |
+| sync | `wpmu.input.modes` | `modes` | input:modes | same name | Offers modes on the input line: [{id, label, prefix}]. The player picks one and the client puts its prefix in front of what they send; the package never sees the line. CMD is the client's own and always first. A prefix is literal text of at most 32 characters; {name} in it is one word the player gives. An empty list removes them. |
+| sync | `wpmu.input.placeholder` | `text` | input:modes | same name | Sets the hint the empty input line shows with this package's modes (at most 60 characters). |
 | sync | `wpmu.input.select` |  | input (standard packages) | same name | Selects the input line's text. |
 | sync | `wpmu.input.set` | `text` | input (standard packages) | same name | Replaces the text of the input line. |
+| sync | `wpmu.input.setMode` | `id` | input:modes | same name | Puts the input line back to plain commands: the only id accepted is "cmd". Only the player enters any other mode. |
 | sync | `wpmu.input.suggest` | `word` | input (standard packages) | same name | Suggests a word for input completion. |
 | sync | `wpmu.input.unblock` | `word` | input (standard packages) | same name | Lifts a block on a completion word. |
 | sync | `wpmu.input.unsuggest` | `word` | input (standard packages) | same name | Removes a suggested completion word. |
@@ -685,9 +688,21 @@ local root = html.parse('<p>hi<br>there')
 
 - `word`: One word.
 
+### `wpmu.input.modes`
+
+- `modes`: The modes, [{id, label, prefix}]; an empty list removes them.
+
+### `wpmu.input.placeholder`
+
+- `text`: The text.
+
 ### `wpmu.input.set`
 
 - `text`: The text.
+
+### `wpmu.input.setMode`
+
+- `id`: The id of the thing the call is about (an item, a binding, a hint, a window).
 
 ### `wpmu.input.suggest`
 
