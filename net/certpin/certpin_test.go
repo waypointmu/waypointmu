@@ -179,3 +179,21 @@ func TestParseMode(t *testing.T) {
 		t.Error(certpin.Normalize("aa bb:cc"))
 	}
 }
+
+// An accepted certificate is an exception, not a lock: one the roots trust passes though it is not the accepted one.
+func TestAcceptedAddressStillTakesATrustedCertificate(t *testing.T) {
+	host, port, _, cert := server(t)
+	roots := x509.NewCertPool()
+	roots.AddCert(cert)
+	old := "AA:BB"
+	ck := certpin.AddressCheck(host, old)
+	ck.Roots = roots
+	if err := dial(host, port, ck); err != nil {
+		t.Fatal(err)
+	}
+	// one the roots do not trust is still reported as changed
+	err := dial(host, port, certpin.AddressCheck(host, old))
+	if ce, ok := certpin.AsError(err); !ok || ce.Reason != certpin.Changed {
+		t.Fatalf("got %v", err)
+	}
+}

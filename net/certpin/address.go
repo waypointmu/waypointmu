@@ -18,12 +18,13 @@ func Address(host, port string) string {
 	return net.JoinHostPort(host, strings.TrimSpace(port))
 }
 
-// AddressCheck is the check of a connection to host: the accepted certificate and no other when
-// there is one (accepted is its fingerprint), else the system's roots.
+// AddressCheck is the check of a connection to host: the system's roots, or the certificate a person accepted for
+// this address (accepted is its fingerprint). A game that later gets a trusted certificate, or renews one, is not
+// refused for differing from the accepted one.
 func AddressCheck(host, accepted string) Check {
 	c := Check{Mode: ModeVerify, Host: host}
 	if accepted != "" {
-		c.Mode, c.Pinned = ModePin, accepted
+		c.Mode, c.Pinned, c.ElseVerify = ModePin, accepted, true
 	}
 	return c
 }

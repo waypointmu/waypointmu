@@ -116,7 +116,11 @@ func (e *Error) Error() string {
 		if e.Reason == Changed {
 			what = "the certificate of " + e.Address + " has CHANGED and needs accepting"
 		}
-		return what + " (SHA-256 " + e.Fingerprint + ")"
+		what += " (SHA-256 " + e.Fingerprint + ")"
+		if e.Reason == Untrusted && e.Err != nil {
+			what += ": " + e.Err.Error()
+		}
+		return what
 	}
 	switch e.Reason {
 	case Changed:
@@ -155,6 +159,9 @@ type Check struct {
 	// Ask refuses the first certificate under Pin, instead of accepting it unseen, so that the
 	// person can be shown it and asked.
 	Ask bool
+	// ElseVerify lets a certificate that is not the pinned one pass when it passes normal verification: the pin is
+	// then an exception for a certificate that would not, and a renewed, trusted one is no news.
+	ElseVerify bool
 	// Roots replaces the system roots (tests).
 	Roots *x509.CertPool
 }
@@ -211,6 +218,13 @@ func (c Check) verify(host string, raw [][]byte) error {
 				c.OnFirstUse(fp)
 			}
 			return nil
+		}
+		if c.ElseVerify {
+			normal := c
+			normal.Mode = ModeVerify
+			if normal.verify(host, raw) == nil {
+				return nil
+			}
 		}
 		return &Error{Reason: Changed, Host: host, Fingerprint: fp, Pinned: Normalize(c.Pinned), Subject: subject(raw[0])}
 	}
