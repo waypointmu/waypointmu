@@ -75,6 +75,7 @@ type local struct {
 	listeners map[string][]listener // package \x00 name
 	next      int
 	held      []publish // published while there was no World
+	watchers  []*watcher
 }
 
 func (e *Engine) localFor(session string) *local {

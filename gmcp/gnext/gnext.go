@@ -147,6 +147,44 @@ type ScreenVisibility interface {
 	ScreenShown(session string) bool
 }
 
+// Visibility is what of a session's presentation the player has in view (gnext.visible): what a script
+// publishes is only worth building for that.
+type Visibility struct {
+	// Shown is false only while a window says the screen is hidden; true when no window has said.
+	Shown bool
+	// Screens names the views presented now, Widgets the ids of the widgets drawn now.
+	Screens, Widgets []string
+	// Reads lists, by data package, the paths that those screens and widgets bind. "" is the whole
+	// package.
+	Reads map[string][]string
+}
+
+// Doc is the visibility as a script gets it.
+func (v Visibility) Doc() map[string]any {
+	list := func(s []string) []any {
+		out := make([]any, len(s))
+		for i, x := range s {
+			out[i] = x
+		}
+		return out
+	}
+	reads := map[string]any{}
+	for pkg, paths := range v.Reads {
+		reads[pkg] = list(paths)
+	}
+	return map[string]any{"shown": v.Shown, "screens": list(v.Screens), "widgets": list(v.Widgets), "reads": reads}
+}
+
+// VisibilitySource is optionally provided by LocalData (gnext.visible, gnext.on("visible")).
+type VisibilitySource interface {
+	// Visible is what is in view on a session now; ok is false when nothing can tell (no
+	// presentation yet), and a script then builds everything.
+	Visible(session string) (v Visibility, ok bool)
+	// OnVisible calls fn when that changes, before the front end is given the screens that show
+	// it, so that what fn publishes is what is drawn.
+	OnVisible(session string, fn func(Visibility)) (cancel func())
+}
+
 // SetLocal gives the script contract its local data.
 func (c *Client) SetLocal(l LocalData) { c.local = l }
 

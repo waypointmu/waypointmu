@@ -806,6 +806,22 @@ func (c *Client) ScreenShown(session string) bool {
 	return ok && w.ScreenShown()
 }
 
+// Visible implements gnext.VisibilitySource.
+func (c *Client) Visible(session string) (gnext.Visibility, bool) {
+	w, ok := c.Engine.World(session)
+	if !ok {
+		return gnext.Visibility{}, false
+	}
+	return w.Visible(), true
+}
+
+// OnVisible implements gnext.VisibilitySource.
+func (c *Client) OnVisible(session string, fn func(gnext.Visibility)) (cancel func()) {
+	return c.Engine.OnVisible(session, fn)
+}
+
+var _ gnext.VisibilitySource = (*Client)(nil)
+
 // ---------------------------------------------------------------- gnext.LocalData
 
 var _ gnext.LocalScreens = (*Client)(nil)

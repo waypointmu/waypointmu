@@ -3,10 +3,12 @@
 package gplus
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
+	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
@@ -24,6 +26,10 @@ type World struct {
 	packs         []*pack
 	places        []gnext.Place
 	screenShown   bool // the window said the player sees the screen or widgets
+	everShown     bool
+	hiddenAs      string // the presentation the window said is hidden; "": none
+	uses          map[any]*usage
+	sent          map[string]sentDoc // by package \x00 name (publish)
 	data          map[string]any
 	ui            map[string]map[string]any // per package
 	published     map[string]map[string]any // package -> name -> document
@@ -714,6 +720,11 @@ func (w *World) sync() {
 
 // Model builds what to draw now.
 func (w *World) Model() *Model {
+	if !w.busy && len(w.local.watchers) > 0 {
+		// scripts bring their data up to date for what is about to be drawn
+		w.dirty = true // the model being built is the news of it
+		w.tellVisible()
+	}
 	w.dirty = false
 	w.busy = true
 	pr := w.presentation()
@@ -1090,7 +1101,26 @@ func (w *World) RaiseTextport(on bool) {
 }
 
 // SetScreenShown is the window saying whether the player sees the screen or widgets.
-func (w *World) SetScreenShown(shown bool) { w.screenShown = shown }
+func (w *World) SetScreenShown(shown bool) {
+	w.screenShown = shown
+	was := w.hiddenAs
+	switch {
+	case shown:
+		w.everShown, w.hiddenAs = true, ""
+	case w.everShown:
+		// a window that has not drawn yet also says "not seen": that hides nothing
+		w.hiddenAs = w.presentation().is
+	}
+	if was == w.hiddenAs || !w.tellVisible() || !shown {
+		return
+	}
+	// what was just published has to reach the window, whether or not it took the last change
+	w.rev++
+	w.dirty = true
+	if w.e.host != nil {
+		w.e.host.Changed(w.session)
+	}
+}
 
 // ScreenShown is what the window last said; false until it says.
 func (w *World) ScreenShown() bool { return w.screenShown }
@@ -1198,6 +1228,15 @@ var ErrNotPublishable = errors.New("gplus: not a name this package may publish")
 
 // publishable checks a name a script wants to publish and copies its document.
 func publishable(name string, doc any) (any, error) {
+	b, err := publishJSON(name, doc)
+	if err != nil {
+		return nil, err
+	}
+	return published(b)
+}
+
+// publishJSON checks a name and document and returns the document as JSON.
+func publishJSON(name string, doc any) ([]byte, error) {
 	if name == "" || len(name) > 64 || name == UIPackage || name == NavPackage || name == PlacePackage || name == gnext.PlacePkg {
 		return nil, fmt.Errorf("%w: %q", ErrNotPublishable, name)
 	}
@@ -1205,11 +1244,31 @@ func publishable(name string, doc any) (any, error) {
 	if err != nil || len(b) > maxPublishDoc {
 		return nil, fmt.Errorf("%w: %q is too large or not JSON", ErrNotPublishable, name)
 	}
+	return b, nil
+}
+
+// published is the copy a publish keeps.
+func published(b []byte) (any, error) {
 	var copied any
 	if err := json.Unmarshal(b, &copied); err != nil {
 		return nil, err
 	}
 	return copied, nil
+}
+
+// sentDoc is the JSON of a document a publish made, so that the same one again costs no more than that.
+type sentDoc struct {
+	of   uintptr // the copy it became (mapID), and doc keeps that alive
+	doc  any
+	json []byte
+}
+
+// mapID identifies an object document; 0 for any other.
+func mapID(doc any) uintptr {
+	if m, ok := doc.(map[string]any); ok {
+		return reflect.ValueOf(m).Pointer()
+	}
+	return 0
 }
 
 // Publish replaces a local data package of pkg (gnext.publish, section 3.3.12).
@@ -1220,9 +1279,24 @@ func (w *World) Publish(pkg, name string, doc any) error {
 	if _, held := w.data[name]; held {
 		return fmt.Errorf("%w: %q is a data package of the game", ErrNotPublishable, name)
 	}
-	copied, err := publishable(name, doc)
+	b, err := publishJSON(name, doc)
 	if err != nil {
 		return err
+	}
+	// the same document again, as a script sends after a change that did not reach it
+	key := pkg + "\x00" + name
+	if was, ok := w.sent[key]; ok && !w.busy && len(w.queue) == 0 && was.of == mapID(w.published[pkg][name]) && bytes.Equal(was.json, b) {
+		return nil
+	}
+	copied, err := published(b)
+	if err != nil {
+		return err
+	}
+	if id := mapID(copied); id != 0 {
+		if w.sent == nil {
+			w.sent = map[string]sentDoc{}
+		}
+		w.sent[key] = sentDoc{of: id, doc: copied, json: b}
 	}
 	if w.published[pkg] == nil {
 		w.published[pkg] = map[string]any{}
@@ -1259,7 +1333,8 @@ func (w *World) drain() {
 			if w.published[p.pkg] == nil {
 				w.published[p.pkg] = map[string]any{}
 			}
-			if Text(w.published[p.pkg][p.name]) == Text(p.doc) && w.published[p.pkg][p.name] != nil {
+			// the whole of both: Text stops at maxText, and a document may be longer
+			if was := w.published[p.pkg][p.name]; was != nil && reflect.DeepEqual(was, p.doc) {
 				continue
 			}
 			if _, had := w.published[p.pkg][p.name]; !had {

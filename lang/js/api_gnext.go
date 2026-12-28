@@ -50,6 +50,7 @@ const gnext = {
   publish: (pkg, doc) => { gnextCall("publish", pkg, doc === undefined ? null : doc); },
   textport: (action) => gnextCall("textport", action || "") === true,
   shown: () => gnextCall("shown") === true,
+  visible: () => { const v = gnextCall("visible"); return v === undefined ? null : v; },
   present: (places) => gnextCall("present", places || []) === true,
   timer: (ms, fn) => gnextCall("timer", ms, fn),
   log: (level, text) => { gnextCall("log", level, text); },
@@ -69,6 +70,7 @@ var gnextFns = map[string]func(r *Realm, a args) (any, error){
 	"textport":    (*Realm).gnTextport,
 	"shown":       (*Realm).gnShown,
 	"present":     (*Realm).gnPresent,
+	"visible":     (*Realm).gnVisible,
 	"timer":       (*Realm).gnTimer,
 	"log":         (*Realm).gnLog,
 }
@@ -192,6 +194,23 @@ func (r *Realm) gnShown(args) (any, error) {
 	return ok && v.ScreenShown(r.session()), nil
 }
 
+// gnVisible is gnext.visible: what is in view, or null when nothing can tell.
+func (r *Realm) gnVisible(args) (any, error) {
+	if r.gnAbsent() {
+		return nil, nil
+	}
+	c, err := r.gnClient()
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := c.Local().(gnext.VisibilitySource); ok {
+		if now, ok := v.Visible(r.session()); ok {
+			return now.Doc(), nil
+		}
+	}
+	return nil, nil
+}
+
 // gnPresent is gnext.present: this package's own screens while no game drives them.
 func (r *Realm) gnPresent(a args) (any, error) {
 	if r.gnAbsent() {
@@ -245,11 +264,21 @@ func (r *Realm) gnOn(a args) (any, error) {
 		return nil, err
 	}
 	kind := a.str(0)
-	cb, err := a.cb(2)
+	at := 2 // where the callback is: after the package or message name
+	if kind == "visible" {
+		at = 1
+	}
+	cb, err := a.cb(at)
 	if err != nil {
 		return nil, err
 	}
 	switch kind {
+	case "visible":
+		h := r.gnHandle()
+		if v, ok := c.Local().(gnext.VisibilitySource); ok {
+			r.gn.subs[h] = v.OnVisible(r.session(), func(now gnext.Visibility) { r.gnFire(h, cb, now.Doc()) })
+		}
+		return h, nil
 	case "data":
 		pkg := a.str(1)
 		h := r.gnHandle()
@@ -279,7 +308,7 @@ func (r *Realm) gnOn(a args) (any, error) {
 		r.gn.subs[h] = cancel
 		return h, nil
 	}
-	return nil, fmt.Errorf(`kind must be "data" or "gmcp", not %q`, kind)
+	return nil, fmt.Errorf(`kind must be "data", "gmcp" or "visible", not %q`, kind)
 }
 
 // gnFire calls a listener's callback. An error is logged by the realm's call (r.call); three of

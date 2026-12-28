@@ -13,6 +13,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"io/fs"
 	"path"
@@ -61,6 +62,8 @@ type Font struct {
 	Family string `json:"family"`
 	Src    string `json:"src"`
 }
+
+var errNoFont = errors.New("gplus: not a font")
 
 const (
 	maxViewArt = 16 << 20 // of one view's pictures
@@ -369,13 +372,28 @@ func Plain(s string) string {
 type State struct {
 	Refused  *Refused // why this connection's screens were not installed
 	sent     map[string]bool
+	made     map[madeKey]made // the pictures of the last view, not to be composed again
 	triggers map[string]bool
 	soundAt  time.Time
 	sounds   int
 }
 
 // Forget sends every picture again with the next view (a window that loads or lost one).
-func (s *State) Forget() { s.sent = map[string]bool{} }
+func (s *State) Forget() { s.sent, s.made = map[string]bool{}, nil }
+
+// madeKey is what a picture is made from.
+type madeKey struct {
+	files   any // gplus.World.Loaded
+	name    string
+	state   string
+	reduced bool
+}
+
+type made struct {
+	frame *Frame
+	hash  string
+	size  int
+}
 
 // Build draws a world's screens for session.
 func (s *State) Build(w *gplus.World, session string, reducedMotion bool) View {
@@ -384,39 +402,65 @@ func (s *State) Build(w *gplus.World, session string, reducedMotion bool) View {
 	v := View{Session: session, Model: m, Packages: w.Packages(), Refused: s.Refused}
 	held := map[string]bool{}
 	size := 0
-	// picture sends the window a frame under a name, once for as long as it holds it
-	picture := func(name string, f *Frame) {
-		b, err := json.Marshal(f)
-		if err != nil || size+len(b) > maxViewArt {
-			return
+	last := s.made
+	s.made = map[madeKey]made{}
+	// picture sends the window the frame fn makes under a name, once for as long as it holds it
+	picture := func(name string, key madeKey, fn func() (*Frame, error)) error {
+		p, ok := s.made[key]
+		if !ok {
+			p, ok = last[key]
 		}
-		sum := sha256.Sum256(b)
-		h := hex.EncodeToString(sum[:12])
+		if !ok {
+			f, err := fn()
+			if err != nil {
+				return err
+			}
+			b, err := json.Marshal(f)
+			if err != nil {
+				return nil
+			}
+			sum := sha256.Sum256(b)
+			p = made{frame: f, hash: hex.EncodeToString(sum[:12]), size: len(b)}
+		}
+		s.made[key] = p
+		if size+p.size > maxViewArt {
+			return nil
+		}
+		f, h := p.frame, p.hash
 		if v.Frames == nil {
 			v.Frames, v.Art = map[string]string{}, map[string]*Frame{}
 		}
 		v.Frames[name] = h
 		if !s.sent[h] && !held[h] {
 			v.Art[h] = f
-			size += len(b)
+			size += p.size
 		}
 		held[h] = true
+		return nil
 	}
 	drawings(m, func(d *gplus.Drawing) {
-		f, err := compose(w, d, reducedMotion)
+		state, err := json.Marshal(d.State)
+		key := madeKey{files: w.Loaded(d.Package), name: d.Art, state: string(state), reduced: reducedMotion}
 		if err != nil {
-			w.LeftOut(d.Package, "ART_DROPPED", d.Art)
-			return
+			key.state = d.Target // never the same: composed each time
+			delete(last, key)
 		}
-		picture(d.Target, f)
+		if err := picture(d.Target, key, func() (*Frame, error) { return compose(w, d, reducedMotion) }); err != nil {
+			w.LeftOut(d.Package, "ART_DROPPED", d.Art)
+		}
 	})
 	// a screen's own typeface travels as a frame with nothing but the font, so that a window
 	// is sent it once
 	screenFonts(m, func(f gplus.Font) {
-		if font, ok := fontFile(w, f.Package, f.File, f.Family); ok {
-			picture("font:"+f.Package+"/"+f.File, &Frame{ViewBox: []float64{}, Layers: []mudart.Layer{},
-				Hits: []mudart.Hit{}, Boxes: map[string][]float64{}, Fonts: []Font{font}})
-		}
+		name := "font:" + f.Package + "/" + f.File
+		_ = picture(name, madeKey{files: w.Loaded(f.Package), name: name, state: f.Family}, func() (*Frame, error) {
+			font, ok := fontFile(w, f.Package, f.File, f.Family)
+			if !ok {
+				return nil, errNoFont
+			}
+			return &Frame{ViewBox: []float64{}, Layers: []mudart.Layer{}, Hits: []mudart.Hit{}, Boxes: map[string][]float64{},
+				Fonts: []Font{font}}, nil
+		})
 	})
 	// the window keeps only the pictures the last view named
 	s.sent = held

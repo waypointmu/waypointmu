@@ -73,8 +73,8 @@ func (r *Runtime) gnextTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 		return 1
 	})
 
-	// on(kind, ...): "data" with a package and fn(doc, patch), or "gmcp" with a name and
-	// fn(body, name).
+	// on(kind, ...): "data" with a package and fn(doc, patch), "gmcp" with a name and
+	// fn(body, name), or "visible" with fn(visible).
 	fn("on", func(L *glua.LState) int {
 		if r.gnAbsent(so) {
 			L.Push(glua.LNumber(r.gnHandle(so.name))) // nothing will arrive
@@ -111,8 +111,17 @@ func (r *Runtime) gnextTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 			})
 			r.gn.subs[h] = cancel
 			L.Push(glua.LNumber(h))
+		case "visible":
+			f := L.CheckFunction(3)
+			h := r.gnHandle(so.name)
+			if v, ok := c.Local().(gnext.VisibilitySource); ok {
+				r.gn.subs[h] = v.OnVisible(session, func(now gnext.Visibility) {
+					r.gnFire(h, so.name, world, f, toLua(r.L, now.Doc()))
+				})
+			}
+			L.Push(glua.LNumber(h))
 		default:
-			L.ArgError(2, fmt.Sprintf(`kind must be "data" or "gmcp", not %q`, kind))
+			L.ArgError(2, fmt.Sprintf(`kind must be "data", "gmcp" or "visible", not %q`, kind))
 		}
 		return 1
 	})
@@ -174,6 +183,20 @@ func (r *Runtime) gnextTable(L *glua.LState, so *scriptEnv) *glua.LTable {
 			}
 		}
 		L.Push(glua.LBool(on))
+		return 1
+	})
+
+	// visible(): what is in view, {shown, screens, widgets, reads}; nil when nothing can tell.
+	fn("visible", func(L *glua.LState) int {
+		if !r.gnAbsent(so) {
+			if v, ok := r.gnClient(L).Local().(gnext.VisibilitySource); ok {
+				if now, ok := v.Visible(r.gnSession(r.cur.world)); ok {
+					L.Push(toLua(L, now.Doc()))
+					return 1
+				}
+			}
+		}
+		L.Push(glua.LNil)
 		return 1
 	})
 
