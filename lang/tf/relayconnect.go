@@ -25,6 +25,7 @@ import (
 	"strings"
 
 	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/net/route"
 )
 
 // RelayWorld is what /connect opens on a relay: a world this client defines (its address is
@@ -167,13 +168,20 @@ func pickRelay(r Relays) (string, error) {
 }
 
 // WrapConnect adds the relay options to in's /connect (the builtin, which it wraps): the wrapped
-// command still does everything TinyFugue's does when no relay is involved. r nil: nothing changes.
+// command still does everything TinyFugue's does when no relay is involved. It also takes a pasted
+// address (pastedAddress). r nil: only that.
 func WrapConnect(in *gtfparser.Interp, r Relays) {
-	orig, ok := in.Command("connect")
-	if !ok || r == nil {
+	builtin, ok := in.Command("connect")
+	if !ok {
+		return
+	}
+	orig := func(in *gtfparser.Interp, args string) gtfparser.Value { return builtin(in, pastedAddress(args)) }
+	if r == nil {
+		in.RegisterCommand("connect", orig)
 		return
 	}
 	in.RegisterCommand("connect", func(in *gtfparser.Interp, args string) gtfparser.Value {
+		args = pastedAddress(args)
 		o, err := parseRelayConnect(args)
 		route, routeWorld, routed := "", "", false
 		if wr, ok := r.(WorldRoutes); ok && err == nil && !o.relay && !o.local && len(o.args) == 1 {
@@ -321,4 +329,28 @@ func orNone(ns []string) string {
 		return "none"
 	}
 	return strings.Join(ns, ", ")
+}
+
+// pastedAddress rewrites a pasted address at the end of /connect's words (route.Address: telnet://,
+// telnets://, ws://, wss://, http://, https://) as the host and port TinyFugue reads, with -x for
+// TLS. A WebSocket address stays whole as the host, which is how it is dialled. Anything else is
+// returned as it is.
+func pastedAddress(args string) string {
+	words := strings.Fields(args)
+	if len(words) == 0 {
+		return args
+	}
+	e, ok, err := route.Address(words[len(words)-1])
+	if !ok || err != nil {
+		return args
+	}
+	words = words[:len(words)-1]
+	host := e.Host
+	switch e.Kind {
+	case route.KindTLS:
+		words = append(words, "-x")
+	case route.KindWS, route.KindWSS:
+		host = e.URL
+	}
+	return strings.Join(append(words, host, strconv.Itoa(e.Port)), " ")
 }

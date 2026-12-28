@@ -3,9 +3,7 @@
 package engine
 
 import (
-	"net"
 	"path/filepath"
-	"strings"
 	"sync"
 
 	"github.com/waypointmu/gtfparser"
@@ -44,7 +42,6 @@ type tlsState struct {
 	webOnce sync.Once
 	web     webTransport    // certhttp.go
 	webSeen map[string]bool // web certificates already asked about this run; loop-owned
-	clear   map[string]bool // addresses already noted as not encrypted; loop-owned
 }
 
 type tlsOffer struct{ host, port, fingerprint string }
@@ -192,24 +189,6 @@ func (e *Engine) forgetCert(world string) error {
 	delete(e.tls.offered, world)
 	_, err := st.Delete(world)
 	return err
-}
-
-// noteCleartext suggests TLS, once per address in a run, on a connection to another computer that does not use
-// it. Logging in without TLS is normal for these games: it is only a line. Loop only.
-func (e *Engine) noteCleartext(s *session) {
-	host := s.world.Host
-	if ip := net.ParseIP(host); s.world.SSL || strings.EqualFold(host, "localhost") || ip != nil && ip.IsLoopback() {
-		return
-	}
-	a := certpin.Address(host, s.world.Port)
-	if e.tls.clear[a] {
-		return
-	}
-	if e.tls.clear == nil {
-		e.tls.clear = map[string]bool{}
-	}
-	e.tls.clear[a] = true
-	e.echoTo(s, "", "% Note: this connection is not encrypted. If the game has a TLS port, logging in over TLS is more secure.")
 }
 
 // SetWorldTLS sets the certificate policy of the saved worlds (TF world name -> strict | pin | insecure), so that a

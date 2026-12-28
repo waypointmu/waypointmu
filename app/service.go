@@ -6,6 +6,7 @@ package app
 import (
 	"fmt"
 	"log/slog"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -51,8 +52,38 @@ func NewService(e *engine.Engine, cfg *config.Store, sec Secrets) *Service {
 			_, err = cfg.SaveWorld(w)
 			return err
 		})
+		e.SetConnectionSaver(func(n engine.ConnectionNote) (bool, error) { return saveConnection(cfg, n) })
 	}
 	return &Service{eng: e, cfg: cfg, sec: sec}
+}
+
+// saveConnection keeps what a connection showed about a saved world.
+func saveConnection(cfg *config.Store, n engine.ConnectionNote) (bool, error) {
+	for _, w := range cfg.Worlds() {
+		if !(w.ID == n.WorldID || n.WorldID == "" && config.TFWorldName(w.Name) == n.Name) ||
+			!strings.EqualFold(w.Host, n.Host) || w.Port != n.Port {
+			continue
+		}
+		was := w
+		if n.Kind != "" {
+			w.LastEndpoint = n.Kind
+			w.EncryptedSeen = w.EncryptedSeen || engine.Encrypted(n.Kind)
+		}
+		w.TLS = w.TLS || n.NowTLS
+		added := n.OfferedTLS > 0 && !slices.ContainsFunc(w.Endpoints, func(p config.Endpoint) bool { return p.Kind == "tls" && p.Port == n.OfferedTLS })
+		if added {
+			if len(w.Endpoints) == 0 {
+				w.Endpoints = []config.Endpoint{{Kind: "plain"}}
+			}
+			w.Endpoints = append(w.Endpoints, config.Endpoint{Kind: "tls", Port: n.OfferedTLS})
+		}
+		if !added && w.LastEndpoint == was.LastEndpoint && w.EncryptedSeen == was.EncryptedSeen && w.TLS == was.TLS {
+			return true, nil
+		}
+		_, err := cfg.SaveWorld(w)
+		return err == nil, err
+	}
+	return false, nil // not a saved world
 }
 
 // Engine is the service's engine, for what a client does beyond the Service.
@@ -87,8 +118,20 @@ func (s *Service) Sessions() []engine.SessionInfo {
 
 // Connect opens a connection from this device: a saved world with its login, or an address.
 func (s *Service) Connect(t ConnectTarget) (engine.SessionInfo, error) {
+	quickKind, quickURL := "auto", ""
+	if a, ok, err := config.Address(t.Host); err != nil {
+		return engine.SessionInfo{}, err
+	} else if ok {
+		t.Host, t.Port, t.TLS, quickKind, quickURL = a.Host, a.Port, a.Kind == "tls", a.Kind, a.URL
+	}
 	spec := engine.WorldSpec{Host: t.Host, Port: t.Port, TLS: t.TLS, Name: t.Name, Character: t.Character, Password: t.Password,
 		Background: t.Background, Charset: s.cfg.Settings().DefaultEncoding}
+	if t.WorldID == "" && !t.TLS { // added with no kind chosen: find it out
+		spec.Route = &engine.Route{Host: t.Host, Port: t.Port, Choice: quickKind}
+		if quickURL != "" {
+			spec.Route.Choice, spec.Route.Endpoints = "auto", []engine.Endpoint{{Kind: quickKind, URL: quickURL}}
+		}
+	}
 	if t.WorldID != "" {
 		w, err := s.cfg.World(t.WorldID)
 		if err != nil {
@@ -96,6 +139,7 @@ func (s *Service) Connect(t ConnectTarget) (engine.SessionInfo, error) {
 		}
 		spec = engine.WorldSpec{ID: w.ID, Name: w.Name, Type: w.Type, Host: w.Host, Port: w.Port, TLS: w.TLS, DevHTTP: w.DevHTTP,
 			Mxp: w.Mxp, Pueblo: w.Pueblo, LocalEcho: w.LocalEcho, TLSVerify: w.TLSVerify, Background: t.Background, GameType: w.GameType, Charset: w.Encoding}
+		spec.Route = routeOf(w)
 		if w.Login != nil {
 			spec.Character = w.Login.CharName
 			spec.LoginTemplate, spec.LoginDelayMs = w.Login.Template, w.Login.DelayMs
@@ -289,6 +333,7 @@ func (s *Service) ApplySettings() {
 	limits := map[string]core.ScriptLimits{}
 	langs := map[string]engine.WorldLangs{}
 	tlsModes := map[string]string{}
+	routes := map[string]engine.Route{}
 	modes := map[string]engine.WorldModes{}
 	for _, w := range worlds {
 		if w.ScriptLimits != nil {
@@ -299,6 +344,9 @@ func (s *Service) ApplySettings() {
 		}
 		name := config.TFWorldName(w.Name)
 		tlsModes[name] = w.TLSVerify
+		if r := routeOf(w); r != nil {
+			routes[name] = *r
+		}
 		if w.MudletPush != "" || w.GameSignedInstall != "" || len(w.AddonCommands) > 0 || w.UIPlace != "" || len(w.UIPlaceAllow) > 0 {
 			modes[name] = engine.WorldModes{MudletPush: w.MudletPush, GameSignedInstall: w.GameSignedInstall, Commands: w.AddonCommands, UIPlace: w.UIPlace, UIPlaceAllow: w.UIPlaceAllow}
 		}
@@ -326,6 +374,19 @@ func (s *Service) ApplySettings() {
 	}
 	e.SetWorldModes(global, modes)
 	e.SetWorldTLS(tlsModes)
+	e.SetWorldRoutes(routes)
+}
+
+// routeOf is the engine's route of a saved world: nil for one with a single address and nothing recorded.
+func routeOf(w config.World) *engine.Route {
+	if len(w.Endpoints) == 0 && w.Connect == "" {
+		return nil
+	}
+	r := &engine.Route{Host: w.Host, Port: w.Port, Choice: w.Connect, Last: w.LastEndpoint, Secure: w.EncryptedSeen}
+	for _, p := range w.Endpoints {
+		r.Endpoints = append(r.Endpoints, engine.Endpoint{Kind: p.Kind, Host: p.Host, Port: p.Port, URL: p.URL})
+	}
+	return r
 }
 
 func nonNil[T any](s []T) []T {

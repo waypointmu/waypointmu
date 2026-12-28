@@ -75,6 +75,18 @@ type session struct {
 
 	// gt is the connection's game-type detection (gametype.go); gtLast the result last published,
 	// gtGen the version probe's generation
+	// heard is set once the game has said anything, sent once anything but the window's size went to it
+	// (tlsauto.go)
+	heard, sent bool
+	// own is the world as defined; world.Host, Port and SSL become those of what is connected to, whose kind
+	// this is ("" = by world.SSL); toldKind once the player was told it (route.go)
+	own      gtfparser.WorldInfo
+	kind     string
+	toldKind bool
+	// detect: the kind is to be found out. tlsTried, wsTried: what the port was already asked; switched: the
+	// connection was found by asking; offerTried: an advertised TLS port was checked
+	detect, tlsTried, wsTried, switched, offerTried bool
+
 	gt     *wsess.Detector
 	gtLast wsess.GameType
 	gtGen  int
@@ -96,11 +108,13 @@ func (s *session) uiState() string {
 
 // SessionInfo is the window's view of a session (frontend contract: SessionInfo).
 type SessionInfo struct {
-	ID         string `json:"id"`
-	Name       string `json:"name"`
-	Host       string `json:"host"`
-	Port       int    `json:"port"`
-	TLS        bool   `json:"tls"`
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Host string `json:"host"`
+	Port int    `json:"port"`
+	TLS  bool   `json:"tls"`
+	// Transport is the kind of connection: tls, wss, plain or ws.
+	Transport  string `json:"transport"`
 	State      string `json:"state"` // connecting | connected | ended
 	StartedAt  int64  `json:"startedAt"`
 	FirstSeq   uint64 `json:"firstSeq"`
@@ -150,7 +164,7 @@ type SessionInfo struct {
 
 func (s *session) info() SessionInfo {
 	in := SessionInfo{
-		ID: s.id(), Name: s.world.Name, Host: s.world.Host, Port: s.port(), TLS: s.world.SSL,
+		ID: s.id(), Name: s.world.Name, Host: s.world.Host, Port: s.port(), TLS: s.world.SSL, Transport: s.transport(),
 		State: s.uiState(), StartedAt: s.started.UnixMilli(), FirstSeq: s.out.first(), LastSeq: s.out.seq,
 		Unread: s.unread, Attached: 1, RemoteEcho: s.remoteEcho, Via: "direct", WorldID: s.worldID,
 		EndReason: s.endReason, EndDetail: s.endDetail, LastText: s.lastText, Prompt: s.prompt, PromptSpans: s.promptSpans, Mudlet: s.e.isMudlet(s.id()),
@@ -196,7 +210,7 @@ func (e *Engine) connect(w gtfparser.WorldInfo, o gtfparser.ConnectOptions) erro
 	e.gm.Drop(w.Name)
 	e.diagSecret(w.Password) // the diagnostics log never writes it
 	now := e.o.Now()
-	s := &session{e: e, world: w, opts: o, state: gtfparser.SockResolving, started: now, lastRecv: now, lastSend: now,
+	s := &session{e: e, world: w, own: w, opts: o, state: gtfparser.SockResolving, started: now, lastRecv: now, lastSend: now,
 		cols: e.caps.Cols, rows: e.caps.Rows}
 	if old != nil {
 		s.out, s.worldID = old.out, old.worldID
@@ -272,15 +286,20 @@ func (e *Engine) dial(s *session, w gtfparser.WorldInfo) {
 			})
 		},
 	}
-	env := e.connEnv()
-	// the world's encoding setting (auto, or the player's override), until the game negotiates a
-	// charset or its bytes show one; then a charset chosen for this connection on top of it
-	gnet.ApplyCharset(env, w.Charset)
-	if s.charset != "" {
-		_ = gnet.SetEnvCharset(env, s.charset)
-	}
+	newEnv := e.envMaker(s, w)
 	tr.Without = e.mxpWithout(s)
 	tr.Tap = e.devtoolsTap(s.id())
+	r, detect, routed := e.plan(w)
+	s.detect = detect
+	if routed {
+		cancel()
+		if e.dialRoute(s, w, r, *tr, newEnv) {
+			return
+		}
+		ctx, cancel = context.WithTimeout(context.Background(), 60*time.Second)
+		s.cancel = cancel
+	}
+	env := newEnv()
 	if w.SSL {
 		tr.TLS = e.tlsCheck(w)
 	}
@@ -295,6 +314,21 @@ func (e *Engine) dial(s *session, w gtfparser.WorldInfo) {
 			e.connected(s, conn, err)
 		})
 	}()
+}
+
+// envMaker makes the telnet environment of each attempt to connect s to w: the world's encoding setting (auto,
+// or the player's override) until the game negotiates a charset or its bytes show one, then a charset chosen
+// for this connection on top of it.
+func (e *Engine) envMaker(s *session, w gtfparser.WorldInfo) func() *telnet.Env {
+	chosen := s.charset
+	return func() *telnet.Env {
+		env := e.connEnv()
+		gnet.ApplyCharset(env, w.Charset)
+		if chosen != "" {
+			_ = gnet.SetEnvCharset(env, chosen)
+		}
+		return env
+	}
 }
 
 // connEnv is the telnet environment of a new connection: terminal type, colours and the client's
@@ -328,14 +362,17 @@ func (e *Engine) connected(s *session, conn *gnet.Conn, err error) {
 	s.w = wsess.NewWriter(sendQueueCap, nil)
 	s.state = gtfparser.SockConnected
 	s.started = e.o.Now()
-	e.noteCleartext(s)
 	s.resize()
 	e.publish(s)
+	e.rememberConn(s, s.detect && s.kind == KindTLS)
 	e.fireWorld(s, gtfparser.HookEvent{Name: "CONNECT", Args: []string{w.Name}, World: w.Name})
 	e.packagesConnect(w.Name)
 	e.luaEvent(w.Name, "connect", map[string]any{"world": w.Name})
 	e.worldEvent("world.connected", w.Name)
 	e.fireWorld(s, gtfparser.HookEvent{Name: "WORLD_READY", Args: []string{w.Name}, World: w.Name})
+	if len(s.nextKinds()) == 0 {
+		e.sayKind(s)
+	}
 	if !s.opts.NoLogin && w.Character != "" && loginOn(e.in.Var("login")) {
 		if s.login != "" {
 			e.templateLogin(s)
@@ -343,12 +380,8 @@ func (e *Engine) connected(s *session, conn *gnet.Conn, err error) {
 			e.withWorld(s, func() { e.in.FireHookArgs("LOGIN", w.Name, w.Character, w.Password) })
 		}
 	}
-	s.pump = wsess.StartPump(e.loop, e.nextSource(), conn, inboxCap, func(batch []gnet.Event) {
-		for _, ev := range batch {
-			e.onNet(s, ev)
-		}
-		e.afterTask()
-	}, e.done)
+	s.pump = wsess.StartPump(e.loop, e.nextSource(), conn, inboxCap, e.deliver(s, conn), e.done)
+	e.armProbe(s, conn)
 }
 
 func loginOn(v string) bool {
@@ -405,6 +438,11 @@ func (e *Engine) withWorld(s *session, f func()) {
 // ---- the connection's events ----
 
 func (e *Engine) onNet(s *session, ev gnet.Event) {
+	switch ev.(type) {
+	case gnet.Text, gnet.Prompt, gnet.OptionChange, gnet.Message:
+		s.heard = true
+		e.sayKind(s)
+	}
 	switch x := ev.(type) {
 	case gnet.Text:
 		s.lastRecv = e.o.Now()
@@ -424,21 +462,34 @@ func (e *Engine) onNet(s *session, ev gnet.Event) {
 	case gnet.Message:
 		e.onMessage(s, x)
 	case gnet.Closed:
-		if s.dead() || s.conn == nil {
+		if s.dead() || s.conn == nil || s.state != gtfparser.SockConnected {
+			return // not connected: a close held back while the port is asked for TLS
+		}
+		detail := ""
+		if x.Err != nil {
+			detail = x.Err.Error()
+		}
+		closed := func() {
+			s.flushPartial()
+			e.lost(s, "remote_closed", detail)
+		}
+		if k := s.nextKinds(); len(k) > 0 {
+			e.probe(s, k, closed)
 			return
 		}
-		s.flushPartial()
-		s.endReason = "remote_closed"
-		if x.Err != nil {
-			s.endDetail = x.Err.Error()
-		}
-		e.zombie(s)
-		e.dt.Session(s.id()).Note("connection closed")
-		e.devtoolsEvent(s.id(), "session.disconnected", "engine", s.id(), s.endDetail)
-		e.speechClosed(s.id())
-		e.fireWorld(s, gtfparser.HookEvent{Name: "DISCONNECT", Args: []string{s.id()}, World: s.id()})
-		e.luaEvent(s.id(), "disconnect", map[string]any{"world": s.id()})
+		closed()
 	}
+}
+
+// lost ends a connection that was made.
+func (e *Engine) lost(s *session, reason, detail string) {
+	s.endReason, s.endDetail = reason, detail
+	e.zombie(s)
+	e.dt.Session(s.id()).Note("connection closed")
+	e.devtoolsEvent(s.id(), "session.disconnected", "engine", s.id(), s.endDetail)
+	e.speechClosed(s.id())
+	e.fireWorld(s, gtfparser.HookEvent{Name: "DISCONNECT", Args: []string{s.id()}, World: s.id()})
+	e.luaEvent(s.id(), "disconnect", map[string]any{"world": s.id()})
 }
 
 func (e *Engine) onMessage(s *session, m gnet.Message) {
@@ -468,6 +519,9 @@ func (e *Engine) onMessage(s *session, m gnet.Message) {
 			e.in.FireHook("MSDP", m.Name+"="+fmt.Sprint(m.Value))
 		})
 	case "mssp":
+		if strings.EqualFold(m.Name, "SSL") || strings.EqualFold(m.Name, "TLS") {
+			e.offeredTLS(s, fmt.Sprint(m.Value))
+		}
 		e.gameTypeMessage(s, m.Proto, m.Name, m.Raw, m.Value)
 	case "charset": // negotiated or detected: the input bar's emoji follow it
 		e.charsetNotice(s)
@@ -663,6 +717,7 @@ func (s *session) write(f func(*gnet.Conn) error) error {
 		return errors.New("not connected")
 	}
 	conn := s.conn
+	s.sent = true // resize, which is not the player's data, puts this back
 	err := s.w.Do(func() error { return f(conn) })
 	if errors.Is(err, wsess.ErrQueueFull) {
 		s.endReason, s.endDetail = "send_queue_full", "the game is not reading"
@@ -700,7 +755,9 @@ func (s *session) resize() {
 	if s.conn != nil && s.cols > 0 && s.rows > 0 {
 		cols, rows := s.nawsCols(), s.rows
 		s.told = cols
+		sent := s.sent
 		_ = s.write(func(c *gnet.Conn) error { c.Resize(cols, rows); return nil })
+		s.sent = sent
 	}
 }
 

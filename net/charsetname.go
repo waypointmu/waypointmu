@@ -128,3 +128,16 @@ func SetEnvCharset(env *telnet.Env, name string) error {
 // negotiating and detecting. Safe from any goroutine; text the reader has already decoded
 // is not decoded again.
 func (c *Conn) SetCharset(name string) error { return SetEnvCharset(c.env, name) }
+
+// CharsetMenuMaySet reports whether answering a game's character set menu may switch a connection to
+// name: setting is the world's encoding setting and chosen what was picked for this connection (""
+// if nothing). A charset somebody chose is never replaced by another.
+func CharsetMenuMaySet(setting, chosen string, cs *Charset) bool {
+	if chosen != "" && !strings.EqualFold(chosen, CharsetAuto) {
+		setting = chosen
+	} else if strings.EqualFold(chosen, CharsetAuto) || CharsetIsAuto(setting) {
+		return true
+	}
+	have, err := LookupCharset(setting)
+	return err == nil && have == cs
+}

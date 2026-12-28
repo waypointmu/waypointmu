@@ -18,6 +18,9 @@ type WS struct {
 	URL          string   // ws://host:port/path or wss://...; empty means the host/port of Dial
 	Relay        bool     // append the target as ?host=&port=&tls=&device=: the endpoint is a relay that dials the game
 	TLS          bool     // the game target uses TLS (the relay's tls=1, or a wss:// direct URL)
+	Mode         string   // with Relay and not TLS: what the relay is to find out (tls=auto, upgrade, ws, wss); "" is plain
+	Path         string   // with Mode ws or wss: the path of the game's WebSocket
+	Say          bool     // with Relay: ask the relay to say what kind of connection it made (say=1)
 	Device       string   // the browser's stable device id, so a relay holds and reattaches its session
 	AccessToken  string   // an authenticated player's relay token (?access_token=)
 	Fresh        bool     // ask the relay for a new game connection, ending any it holds for this target
@@ -60,6 +63,14 @@ func (t WS) url(host, port string) (string, error) {
 		q.Set("port", port)
 		if t.TLS {
 			q.Set("tls", "1")
+		} else if t.Mode != "" {
+			q.Set("tls", t.Mode)
+		}
+		if t.Path != "" {
+			q.Set("path", t.Path)
+		}
+		if t.Say {
+			q.Set("say", "1")
 		}
 		if t.Device != "" {
 			q.Set("device", t.Device)

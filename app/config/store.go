@@ -14,6 +14,7 @@ package config
 // Passwords are in the OS keychain (internal/secrets), never in these files.
 
 import (
+	"cmp"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -23,6 +24,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -491,6 +493,7 @@ func cloneWorlds(in []World) []World {
 			l := *w.Login
 			out[i].Login = &l
 		}
+		out[i].Endpoints = slices.Clone(w.Endpoints)
 		if w.ScriptLimits != nil {
 			l := *w.ScriptLimits
 			out[i].ScriptLimits = &l
@@ -565,6 +568,20 @@ func (w *World) Validate(defaultEncoding string) error {
 	}
 	if w.Port < 1 || w.Port > 65535 {
 		return fmt.Errorf("port %d out of range", w.Port)
+	}
+	for _, p := range w.Endpoints {
+		ws := p.Kind == "ws" || p.Kind == "wss"
+		if !ws && p.Kind != "tls" && p.Kind != "plain" {
+			return fmt.Errorf("bad endpoint kind %q", p.Kind)
+		}
+		if p.Port < 0 || p.Port > 65535 || p.URL != "" && (!ws || !strings.HasPrefix(p.URL, p.Kind+"://")) {
+			return fmt.Errorf("bad %s endpoint", p.Kind)
+		}
+	}
+	switch w.Connect {
+	case "", "auto", "tls", "wss", "plain", "ws":
+	default:
+		return fmt.Errorf("bad connect %q", w.Connect)
 	}
 	switch w.TLSVerify {
 	case "", "verify":
@@ -655,6 +672,9 @@ func (w *World) Validate(defaultEncoding string) error {
 func (s *Store) SaveWorld(w World) (World, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := w.fromAddress(); err != nil {
+		return World{}, err
+	}
 	if err := w.Validate(s.cf.Settings.DefaultEncoding); err != nil {
 		return World{}, err
 	}
@@ -697,6 +717,26 @@ func (s *Store) SaveWorld(w World) (World, error) {
 			w.Login.HasPassword = s.worlds[idx].Login.HasPassword
 		} else if w.Login != nil {
 			w.Login.HasPassword = false
+		}
+		// what the client learned or a form does not show is kept while the address is the same one, and
+		// dropped with it when the address changes (a form hands the old address's back)
+		was := s.worlds[idx]
+		if !strings.EqualFold(was.Host, w.Host) || was.Port != w.Port {
+			if slices.Equal(w.Endpoints, was.Endpoints) {
+				w.Endpoints = nil
+			}
+			w.LastEndpoint, w.EncryptedSeen = "", false
+		}
+		if strings.EqualFold(was.Host, w.Host) {
+			moved := was.Port != w.Port
+			if w.Endpoints == nil && !moved {
+				w.Endpoints = slices.Clone(was.Endpoints)
+			}
+			w.Connect = cmp.Or(w.Connect, was.Connect)
+			if !moved {
+				w.LastEndpoint = cmp.Or(w.LastEndpoint, was.LastEndpoint)
+				w.EncryptedSeen = w.EncryptedSeen || was.EncryptedSeen
+			}
 		}
 		delete(s.tf, oldName)
 		delete(s.cf.Worlds, oldName)

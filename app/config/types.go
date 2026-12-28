@@ -22,6 +22,15 @@ type Login struct {
 	DelayMs     int    `json:"delayMs,omitempty"`
 }
 
+// Endpoint is one address of a world (kind tls | wss | plain | ws). Host and Port default to the world's; URL is
+// a ws or wss endpoint's address.
+type Endpoint struct {
+	Kind string `json:"kind"`
+	Host string `json:"host,omitempty"`
+	Port int    `json:"port,omitempty"`
+	URL  string `json:"url,omitempty"`
+}
+
 // World mirrors docs/UI-CONTRACT.md WorldConfig.
 type World struct {
 	ID    string `json:"id"`
@@ -34,8 +43,17 @@ type World struct {
 	Port      int    `json:"port"`
 	TLS       bool   `json:"tls"`
 	TLSVerify string `json:"tlsVerify"` // strict (verify) | pin (trust on first use) | insecure
-	Encoding  string `json:"encoding"`  // auto (the default: negotiated, else detected) | an override: latin1, utf-8, cp437, any charset name
-	Via       string `json:"via"`       // direct | squatter id
+	// Endpoints are the world's addresses when it has more than Host, Port and TLS (which stay the main one, for
+	// what reads only them). Saving a world without the field (nil) keeps them; an empty list removes them.
+	Endpoints []Endpoint `json:"endpoints,omitempty"`
+	// Connect is how to connect: "auto" detects (the default for a world being added), tls, wss, plain or ws use
+	// that only. "" (worlds saved before this) connects as TLS says. Saving "" keeps what was there.
+	Connect string `json:"connect,omitempty"`
+	// LastEndpoint is the kind that connected last, EncryptedSeen that an encrypted one has (the client keeps both).
+	LastEndpoint  string `json:"lastEndpoint,omitempty"`
+	EncryptedSeen bool   `json:"encryptedSeen,omitempty"`
+	Encoding      string `json:"encoding"` // auto (the default: negotiated, else detected) | an override: latin1, utf-8, cp437, any charset name
+	Via           string `json:"via"`      // direct | squatter id
 	// RelayWorld makes the world a shortcut to a world defined on the relay Via names (the World
 	// manager's relay groups, waypointmu docs/design/27): connecting opens that world there.
 	RelayWorld  string `json:"relayWorld,omitempty"`

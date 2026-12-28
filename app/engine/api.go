@@ -45,6 +45,8 @@ type WorldSpec struct {
 	// out (TELNET CHARSET, else the bytes the game sends); any other name is the player's override
 	// (net.LookupCharset knows it), used from the start and preferred when the game negotiates.
 	Charset string
+	// Route is the world's endpoints and connection choice (route.go); nil: Host, Port and TLS only.
+	Route *Route
 	// TLSVerify is the world's certificate policy: strict (verify; the default), pin or insecure.
 	TLSVerify string
 	// Background connects without bringing the world to the front (TinyFugue's /connect -b): the
@@ -93,6 +95,14 @@ func (e *Engine) Connect(w WorldSpec) (SessionInfo, error) {
 		}
 		e.pending[name] = w
 		e.setTLSMode(name, w.TLSVerify)
+		if w.Route != nil {
+			if e.routes == nil {
+				e.routes = map[string]Route{}
+			}
+			e.routes[name] = *w.Route
+		} else {
+			delete(e.routes, name)
+		}
 		if w.DevHTTP {
 			e.devHTTP[name] = true
 		} else {

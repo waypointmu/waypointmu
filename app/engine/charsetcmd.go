@@ -112,6 +112,26 @@ func (e *Engine) cmdCharset(args string) {
 	}
 }
 
+// cmdCharsetMenu is /charset_menu <world> <charset>, for cairn-charset.tf: the connection's charset
+// is set to what is being answered at the game's menu, unless somebody chose another. 1 if it was.
+// It is not remembered as a choice: the next connection starts from the world's setting again.
+func (e *Engine) cmdCharsetMenu(_ *gtfparser.Interp, args string) gtfparser.Value {
+	f := strings.Fields(args)
+	if len(f) != 2 {
+		return gtfparser.Int(0)
+	}
+	s := e.sessions[f[0]]
+	cs, err := gnet.LookupCharset(f[1])
+	if s == nil || err != nil || s.conn == nil || !s.open() || !gnet.CharsetMenuMaySet(s.world.Charset, s.charset, cs) {
+		return gtfparser.Int(0)
+	}
+	if s.conn.SetCharset(cs.Name()) != nil {
+		return gtfparser.Int(0)
+	}
+	e.publish(s)
+	return gtfparser.Int(1)
+}
+
 func charsetSourceText(src string) string {
 	switch src {
 	case "negotiated":

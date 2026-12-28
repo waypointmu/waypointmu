@@ -22,6 +22,8 @@ func (e *Engine) install() {
 		"charset":   e.cmdCharset,   // charsetcmd.go
 		"a11y":      e.cmdA11y,      // a11ycmd.go
 	}
+	e.in.RegisterCommand("charset_menu", e.cmdCharsetMenu) // charsetcmd.go (cairn-charset.tf)
+	e.in.SetVar("wpmu_has_charset_menu", "1")
 	e.in.RegisterCommand("devtools", e.cmdDevtools) // relays.go
 	e.in.RegisterCommand("developertools", e.cmdDevtools)
 	e.registerScreenCommand(objeditCommand) // screens.go: the object editor is a package

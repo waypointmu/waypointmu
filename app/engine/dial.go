@@ -34,6 +34,8 @@ type DialTrace struct {
 	Without []byte
 	// TLS is the certificate policy of a TLS world (tlscheck.go); nil verifies.
 	TLS *certpin.Check
+	// URL is the WebSocket address of a ws or wss endpoint; empty dials the world's host and port.
+	URL string
 	// Tap is the Developer Tools tap for the connection (nil: none).
 	Tap telnet.Tap
 }
@@ -67,6 +69,8 @@ type DialError struct {
 	Tried []string
 	// Cert is set when the server's TLS certificate was refused.
 	Cert *certpin.Error
+	// BadCert is set when any certificate was refused, a secure WebSocket's included.
+	BadCert bool
 }
 
 // Error is "127.0.0.1 4101: Connection refused", or with several addresses tried
@@ -104,6 +108,9 @@ func (NetDialer) Dial(ctx context.Context, w gtfparser.WorldInfo, env *telnet.En
 			ck = tr.TLS
 		}
 		tp = gnet.TLS{Timeout: 15 * time.Second, ServerName: w.Host, Check: ck}
+	}
+	if tr != nil && tr.URL != "" {
+		tp = gnet.WS{URL: tr.URL}
 	}
 	if env == nil {
 		env = telnet.NewEnv()
@@ -186,7 +193,7 @@ func (a *attempts) dialError(w gtfparser.WorldInfo, err error) *DialError {
 	if ce, ok := certpin.AsError(err); ok {
 		return &DialError{Addr: addr, Why: capitalize(ce.Error()), Cert: ce}
 	}
-	return &DialError{Addr: addr, Why: strerror(err)}
+	return &DialError{Addr: addr, Why: strerror(err), BadCert: strings.Contains(err.Error(), "failed to verify certificate")}
 }
 
 // viaAddr is " at 127.0.0.1 4101", the address a host name connected to ("" when the host is that

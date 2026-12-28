@@ -64,6 +64,7 @@ type Options struct {
 
 // Conn is one server connection: transport + telnet machine + charset.
 type Conn struct {
+	first  []byte // read before the reader started (Heard)
 	rwc    io.ReadWriteCloser
 	m      *telnet.Machine
 	env    *telnet.Env
@@ -147,13 +148,28 @@ func Dial(ctx context.Context, t Transport, host, port string, o Options) (*Conn
 	if err != nil {
 		return nil, err
 	}
-	if t.Name() == "tls" {
+	name := t.Name()
+	var heard []byte
+	if h, ok := nc.(Heard); ok { // the transport has already read from it: go on with its connection
+		nc, heard, name = h.Heard()
+	}
+	if name == "tls" {
 		if o.Env == nil {
 			o.Env = telnet.NewEnv()
 		}
 		o.Env.Do(func(e *telnet.EnvInfo) { e.TLS = true })
 	}
-	return NewConn(nc, o), nil
+	c := newConn(nc, o)
+	c.first = heard
+	c.start()
+	return c, nil
+}
+
+// Heard is a connection a transport has already read from while finding out what it is: the connection itself,
+// what was read, and the transport's name for it.
+type Heard interface {
+	net.Conn
+	Heard() (net.Conn, []byte, string)
 }
 
 // Events is the stream of typed events.
@@ -238,7 +254,14 @@ func (c *Conn) run(exited chan struct{}) {
 	}
 	buf := make([]byte, 32768)
 	for {
-		n, rerr := c.rwc.Read(buf)
+		var n int
+		var rerr error
+		if len(c.first) > 0 { // read by the transport, before this reader
+			n = copy(buf, c.first)
+			c.first = c.first[n:]
+		} else {
+			n, rerr = c.rwc.Read(buf)
+		}
 		if n > 0 {
 			if at := c.sentAt.Swap(0); at != 0 {
 				c.latency.Store(time.Now().UnixNano() - at)

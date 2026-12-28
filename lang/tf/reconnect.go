@@ -37,6 +37,20 @@ func (h *Host) remember(w gtfparser.WorldInfo, o gtfparser.ConnectOptions) {
 	h.recent = append(h.recent, key)
 }
 
+// UseTLS records that world's address turned out to want TLS: /reconnect and /connect use it from now on.
+// A temporary world has no definition to change.
+func (h *Host) UseTLS(world string) {
+	key := strings.ToLower(world)
+	if lc, ok := h.last[key]; ok {
+		lc.w.SSL, lc.o.SSL = true, true
+		h.last[key] = lc
+	}
+	if w, ok := h.in.World(world); ok && !w.Temp {
+		w.SSL = true
+		_, _ = h.in.PutWorld(w)
+	}
+}
+
 // renamed moves what a world last connected with to its new name (the "renameworld" event), so
 // /reconnect finds it under the name it goes by now.
 func (h *Host) renamed(old, newName string) {
