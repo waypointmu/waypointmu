@@ -512,6 +512,10 @@ func (l *Link) pump(c *wire.Client) {
 				}
 				if m, ok := l.entryMsg(e.Session, en.Seq(), p); ok {
 					m.Key = KeyReplay // replayed, not live: Local runs it for display effects only
+					if ln, ok := m.Payload.(line.Line); ok {
+						ln.Replayed = true
+						m.Payload = ln
+					}
 					ms = append(ms, m)
 				}
 			}

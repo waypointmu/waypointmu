@@ -134,7 +134,10 @@ func StartWith(o Options, secrets Secrets, to Listener) (*Bridge, error) {
 	b.relay = relay.New(relay.Options{Dir: o.DataDir, Version: o.Version, Platform: o.Platform})
 	eng, err := engine.New(engine.Options{
 		Relay: b.relay,
-		Via:   savedVia(cfg),
+		// the game goes on while the phone has this application killed: the last lines and the
+		// place in the game are kept
+		ResumeDir: filepath.Join(o.DataDir, "relayback"),
+		Via:       savedVia(cfg),
 		// the phone has no TF library, so TinyFugue's own login is not defined
 		DefaultLogin: "connect {name} {password}",
 		ScriptError: func(lang, pkg, text string) {

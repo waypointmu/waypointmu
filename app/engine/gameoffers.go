@@ -14,7 +14,8 @@ import (
 // gameOfferSaw hands a game's package offer (Client.Package, Client.GUI) to the package manager,
 // Mudlet mode or not. Only a direct connection: an attached world's relay keeps its own.
 func (e *Engine) gameOfferSaw(m gmcp.Message) {
-	if !strings.HasPrefix(strings.ToLower(m.Package), "client.") {
+	// an offer a relay sends again was answered, or passed, when it was made
+	if e.old() || !strings.HasPrefix(strings.ToLower(m.Package), "client.") {
 		return
 	}
 	s := e.sessions[m.Session]

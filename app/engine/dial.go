@@ -38,6 +38,8 @@ type DialTrace struct {
 	URL string
 	// Tap is the Developer Tools tap for the connection (nil: none).
 	Tap telnet.Tap
+	// From is how far this client has seen the game a relay holds, to be given what came after.
+	From *gnet.Position
 	// Resumed says the connection took up a game that was already running, so no login is sent.
 	Resumed func()
 	// Mode asks a relay to find the game's kind out ("auto", "ws", "wss"; "": as the world's TLS

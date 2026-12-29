@@ -373,11 +373,16 @@ func (r *AttachedRunner) Line(world string, l line.Line, live bool) []line.Line 
 		return []line.Line{l}
 	}
 	spans := gui.SpansFrom(l.Spans)
+	if live {
+		e.attHistory(world) // what was kept comes before what is happening
+	}
 	if !live {
 		out := e.attReplay(world, l)
 		for _, o := range out {
 			if o.Origin == line.Game && !o.Prompt { // the relay's backlog is part of the world's history too
 				e.attRecord(aw, o, gui.SpansFrom(o.Spans), "")
+				e.keepHistoryLine(world, spansText(gui.SpansFrom(o.Spans)))
+				e.attSettle(world)
 			}
 		}
 		return out
@@ -582,18 +587,28 @@ func (r *AttachedRunner) Data(world string, msg any, live bool) {
 			e.gm.Resume(world) // negotiated by the relay: nothing is sent
 		}
 		if live {
+			e.attHistory(world)
 			_, _ = e.gm.Feed(world, []byte(p))
 			e.publishGMCP(world)
 			e.withAttached(world, func() { e.in.FireHook("GMCP", p) })
 		} else {
 			// what the relay held before this client attached (an attach's backlog, a resync): the
-			// packages' store and listeners get it as a direct world's packages get the game's
-			// messages, so the room, chat and status widgets draw the present state; nothing a
-			// listener sends goes out for it (attSend, replay), and TF's GMCP hook is not run
+			// packages' store takes it all, and listeners are given only what is state (the room,
+			// the vitals), so that widgets draw the present; an old event raises nothing. Nothing
+			// a listener sends goes out for it (attSend, replay), and TF's GMCP hook is not run
+			state := isStateMessage(m.Package)
+			if !state {
+				e.gm.SetQuiet(world, true)
+				e.attKeepOld(world, m.Package, m.Data)
+			}
 			e.att.replay = true
 			_, _ = e.gm.Feed(world, []byte(p))
 			e.att.replay = false
+			e.gm.SetQuiet(world, false)
 			e.publishGMCP(world)
+			if !state {
+				return
+			}
 		}
 		if e.luaActive(world) {
 			rt, _ := e.sc.lua.Lookup(world)
@@ -685,7 +700,7 @@ func (e *Engine) attSend(aw *attWorld, text string, aliases bool) bool {
 			return true
 		}
 	}
-	if e.att.replay {
+	if e.old() {
 		return true // a replayed line's trigger: display effects only
 	}
 	if e.att.typing > 0 {
@@ -700,7 +715,7 @@ func (e *Engine) attScriptSend(aw *attWorld, text string) error {
 	if aw.link == nil || !aw.open {
 		return errNotConnected
 	}
-	if e.att.replay {
+	if e.old() {
 		return nil
 	}
 	if e.isMudlet(aw.key) && (e.att.typing > 0 || aw.link.Auto(aw.key)) {

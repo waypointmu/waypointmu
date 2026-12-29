@@ -362,6 +362,14 @@ function wpmu.hints.on() end
 ---@return string|nil error
 function wpmu.hints.show(hint) end
 
+--- Calls fn once with everything a relay sent again or kept while this world's game was not being watched: draw it in one go and keep what you need. Those messages raise no gmcp or line events; the present state (vitals, room) still arrives through gmcp.on. Returns a handle for events.off.
+--- Permission: none (lines with opts.lines).
+---@param fn fun(...) Called with the batch: {world, gap, truncated, lines: [{text}], gmcp: [{package, data}]}, oldest first.
+---@param opts? any {lines = true} to be given the text lines (needs the lines permission); {gmcp = {"Comm.Channel"}} for those packages only (default: all).
+---@return number|nil
+---@return string|nil error
+function wpmu.history.on(fn, opts) end
+
 --- Reads an HTML fragment into a tree, as a browser reads it.
 --- Forgiving: unclosed tags and named entities are read. Nothing is run or fetched: script and style are only text. The root is named "fragment". At most 512 KiB, 128 deep, 50000 nodes; line and col are 0.
 --- Permission: none.

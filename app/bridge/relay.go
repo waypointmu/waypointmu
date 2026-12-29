@@ -72,7 +72,12 @@ func (b *Bridge) relayMethods() map[string]func(json.RawMessage) (any, error) {
 			URL   string `json:"url"`
 			Token string `json:"token"`
 		}) (any, error) {
-			return nil, b.relay.SetAccount(a.URL, a.Token)
+			before := b.relay.Account()
+			err := b.relay.SetAccount(a.URL, a.Token)
+			if before != "" && b.relay.Account() != before { // another player: the last one's lines go
+				b.svc.Engine().ForgetKept()
+			}
+			return nil, err
 		}),
 		// before the sign-in is revoked: ends the games (all: on every device, for deleting the account)
 		"relaySignOut": take(func(a struct {
@@ -81,6 +86,7 @@ func (b *Bridge) relayMethods() map[string]func(json.RawMessage) (any, error) {
 			ctx, cancel := context.WithTimeout(context.Background(), relayWait)
 			defer cancel()
 			left, err := b.relay.SignOut(ctx, a.All)
+			b.svc.Engine().ForgetKept()
 			return struct {
 				Left     []relay.Place `json:"left"`
 				Complete bool          `json:"complete"`

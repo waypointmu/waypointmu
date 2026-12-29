@@ -63,6 +63,9 @@ type Line struct {
 	Kind    string `json:"kind"`
 	Spans   []Span `json:"spans"`
 	Prompt  bool   `json:"prompt,omitempty"`
+	// Replay marks a line that was sent again or kept back while nobody was looking: it is shown,
+	// and it is not news (no notification, no announcement).
+	Replay bool `json:"replay,omitempty"`
 	// A11y is what /a11y (a TF trigger's body) said about this line for the screen reader; the
 	// window follows it only in Accessibility mode. Absent for nearly every line.
 	A11y *A11y `json:"a11y,omitempty"`
@@ -106,7 +109,7 @@ func LineFrom(l line.Line, kind string) Line {
 			kind = KindGame
 		}
 	}
-	out := Line{Session: l.Session, Seq: l.Seq, Kind: kind, Prompt: l.Prompt, Spans: SpansFrom(l.Spans)}
+	out := Line{Session: l.Session, Seq: l.Seq, Kind: kind, Prompt: l.Prompt, Spans: SpansFrom(l.Spans), Replay: l.Replayed}
 	if !l.Time.IsZero() {
 		out.Ts = l.Time.UnixMilli()
 	}

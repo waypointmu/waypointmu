@@ -111,6 +111,8 @@ type Line struct {
 	Time    time.Time
 	Gagged  bool
 	Origin  Origin
+	// Replayed marks a line shown again or kept back (an attach's backlog): not happening now.
+	Replayed bool
 }
 
 // Text is the line's plain text.

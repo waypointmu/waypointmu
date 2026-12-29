@@ -253,6 +253,8 @@ func (c *Conn) run(exited chan struct{}) {
 		}
 	}
 	buf := make([]byte, 32768)
+	marker, _ := c.rwc.(Marker)
+	replaying, state := false, false
 	for {
 		var n int
 		var rerr error
@@ -261,6 +263,15 @@ func (c *Conn) run(exited chan struct{}) {
 			c.first = c.first[n:]
 		} else {
 			n, rerr = c.rwc.Read(buf)
+		}
+		var mark Mark
+		if marker != nil {
+			// the mark is of the bytes just read: it goes before them when it changes what they are
+			mark = marker.Mark()
+			if mark.Replay && (!replaying || mark.State != state) || mark.Gap {
+				replaying, state = mark.Replay, mark.State
+				c.sink(Mark{Replay: mark.Replay, State: mark.State, Gap: mark.Gap})
+			}
 		}
 		if n > 0 {
 			if at := c.sentAt.Swap(0); at != 0 {
@@ -272,6 +283,11 @@ func (c *Conn) run(exited chan struct{}) {
 				err = ferr
 				break
 			}
+		}
+		// where the game's stream stands once what was just read is handled, and the end of a replay
+		if on := mark.Replay && !mark.Done; mark.Pos != nil || replaying && !on {
+			replaying = on
+			c.sink(Mark{Replay: on, State: mark.State && on, Pos: mark.Pos})
 		}
 		if rerr != nil {
 			err = rerr

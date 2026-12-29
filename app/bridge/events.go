@@ -34,7 +34,7 @@ func (b *Bridge) watch(name string, data any) {
 			return
 		}
 		for _, l := range v {
-			if l.Kind != gui.KindGame || l.Session == "" {
+			if l.Kind != gui.KindGame || l.Session == "" || l.Replay { // old news is not told
 				continue
 			}
 			select {

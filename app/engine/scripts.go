@@ -78,6 +78,7 @@ func (e *Engine) scr() *scripts {
 		pending: map[string][]func(*js.Realm){}, files: map[string]map[string]*js.Realm{},
 		noted: map[string]bool{}}
 	sc.bus = newEventBus()
+	sc.bus.late = e.lateEvent
 	sc.keys, sc.keysSent = keys.NewRegistry(func(fn func()) { e.post(fn) }), map[string]string{} // wpmu.keys (scriptkeys.go)
 	sc.keys.OnChange(e.scriptKeysChanged)
 	sc.slots = slotspec.NewRegistry(e.slotsChanged, func(d time.Duration, fn func()) { e.loop.After(d, fn) }, func() time.Time { return e.loop.Clock().Now() })
@@ -462,7 +463,7 @@ func (h luaHost) SendGMCP(world, pkg, data string) error {
 		if aw.link == nil || !aw.open {
 			return errors.New("gmcp: no connection to " + world)
 		}
-		if h.e.att.replay {
+		if h.e.old() {
 			return nil
 		}
 		return aw.link.SendGMCP(world, pkg, data) // over the relay's link (attached.go)
@@ -479,6 +480,9 @@ func (h luaHost) SendGMCP(world, pkg, data string) error {
 }
 
 func (h luaHost) Notify(title, body string) {
+	if h.e.old() {
+		return
+	}
 	h.e.emitOnce("", "notice", map[string]any{"level": "info", "text": strings.TrimSpace(title + ": " + body)})
 }
 
@@ -1115,7 +1119,7 @@ func (g gmcpSender) SendGMCP(world string, payload []byte) error {
 		if aw.link == nil || !aw.open {
 			return errors.New("gmcp: no connection to " + world)
 		}
-		if g.e.att.replay {
+		if g.e.old() {
 			return nil
 		}
 		name, data := gmcp.Split(payload)
@@ -1166,7 +1170,7 @@ func (e *Engine) gmcpFeed(s *session, name, raw string) {
 	}
 	_, _ = e.gm.Feed(s.id(), []byte(p))
 	e.publishGMCP(s.id())
-	if e.luaActive(s.id()) {
+	if e.luaActive(s.id()) && !e.gm.Quiet(s.id()) {
 		data := json.RawMessage(raw)
 		if !json.Valid(data) {
 			data, _ = json.Marshal(raw)

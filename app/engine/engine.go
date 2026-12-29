@@ -129,6 +129,10 @@ type Options struct {
 	SavedWorldID func(name, host string, port int) string
 	// PermFile is where remembered permission grants are kept (permissions.json); "" keeps none.
 	PermFile string
+	// ResumeDir keeps how far each relay world has been seen, with the last ResumeLines lines
+	// (keep.go); "" keeps nothing on disk.
+	ResumeDir   string
+	ResumeLines int
 	// HistoryDir holds each world's command history (<config>/history); "" keeps none on disk.
 	HistoryDir string
 	// HistoryMax is how many entries each world's history keeps (default 20000).
@@ -224,7 +228,9 @@ type Engine struct {
 	items       map[string]*itemtree.Tree // each world's item tree, shared by Lua, Mudlet and JS (scriptdata.go)
 	quitting    bool
 	help        helpData
-	timer       timerState  // the interpreter's next /repeat or /quote
+	timer       timerState // the interpreter's next /repeat or /quote
+	histBatch   map[string]*historyBatch
+	replaying   bool        // handling data a relay replayed: nothing acts on it (resume.go)
 	statusDirty bool        // something asked for a redraw: send the TF status fields again if they changed (statusline.go)
 	statusSig   string      // what was sent last
 	asks        permAsks    // permission prompts waiting for the window
@@ -380,6 +386,7 @@ func (e *Engine) Close() {
 	}
 	e.doneOnce.Do(func() { close(e.done) })
 	_ = e.Do(func() {
+		e.keepAll()
 		for _, s := range e.order {
 			s.close()
 		}
@@ -631,5 +638,8 @@ func (e *Engine) emitEvent(session, key, name string, data any) {
 
 // emitOnce sends a named event that must not be coalesced (bell, notices, help).
 func (e *Engine) emitOnce(session, name string, data any) {
+	if (name == "bell" || name == "sound") && e.old() {
+		return
+	}
 	e.hub.Post(head.Message{Class: head.Ephemeral, Session: session, Payload: gui.Event{Name: name, Data: data}})
 }

@@ -843,6 +843,15 @@ declare namespace wpmu {
        */
       show(hint: Record<string, unknown>): unknown;
     };
+    history: {
+      /**
+       * Calls fn once with everything a relay sent again or kept while this world's game was not being watched: draw it in one go and keep what you need. Those messages raise no gmcp or line events; the present state (vitals, room) still arrives through gmcp.on. Returns a handle for events.off.
+       * @param fn Called with the batch: {world, gap, truncated, lines: [{text}], gmcp: [{package, data}]}, oldest first.
+       * @param opts {lines = true} to be given the text lines (needs the lines permission); {gmcp = {"Comm.Channel"}} for those packages only (default: all).
+       * Permission: none (lines with opts.lines).
+       */
+      on(fn: (...args: any[]) => unknown, opts?: unknown): number;
+    };
     /** wpmu.http. The promise rejects when no response arrived: a scheme the world refuses (https only, plain http only where the world allows it), net:<host> not granted (a package asks the player once per host; the player's own scripts need no grant), a network error, the size cap. */
     http: {
       /**

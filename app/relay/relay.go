@@ -427,6 +427,23 @@ func (c *Client) Holds(world string) bool {
 	return g != nil && g.Session != ""
 }
 
+// Account is whose games are remembered, "" when no token has said.
+func (c *Client) Account() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.state.Account
+}
+
+// Held is the id of the game remembered for a world, "" when none.
+func (c *Client) Held(world string) string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if g := c.state.Games[world]; g != nil {
+		return g.Session
+	}
+	return ""
+}
+
 // Shutdown is called before the application closes its connections: they are dropped, not ended,
 // so the relay keeps the games.
 func (c *Client) Shutdown() {
@@ -545,7 +562,7 @@ func (c *Client) Dial(ctx context.Context, w gtfparser.WorldInfo, env *telnet.En
 	}
 	t := &transport{c: c, world: w.Name, host: w.Host, port: port, tls: w.SSL}
 	if tr != nil {
-		t.mode, t.kind = tr.Mode, tr.Kind
+		t.mode, t.kind, t.from = tr.Mode, tr.Kind, tr.From
 	}
 	conn, err := gnet.Dial(ctx, t, w.Host, w.Port, o)
 	if err != nil {
@@ -570,6 +587,7 @@ type transport struct {
 	tls     bool
 	mode    string // what the relay is asked to find out ("": nothing)
 	kind    func(string)
+	from    *gnet.Position // how far the game has been seen
 	resumed bool
 }
 
@@ -609,9 +627,14 @@ func (t *transport) Dial(ctx context.Context, _, _ string) (net.Conn, error) {
 	q.Set("device", device)
 	q.Set("announce", "1")
 	q.Set("as", t.world)
+	q.Set("resume", "1")
 	if resume {
 		base = held.URL // the game is on the relay that was holding it
 		q.Set("session", held.Session)
+		if p := t.from; p != nil && p.Session == held.Session {
+			q.Set("from", strconv.FormatInt(p.Off, 10))
+			q.Set("oob", strconv.FormatInt(p.OOB, 10))
+		}
 		if !held.Take {
 			q.Set("if", "free")
 		}
@@ -652,6 +675,7 @@ func (t *transport) Dial(ctx context.Context, _, _ string) (net.Conn, error) {
 	g := &game{URL: base, Host: t.host, Port: t.port, TLS: asTLS}
 	if resume {
 		g.Session = held.Session
+		x.m.session = held.Session
 	}
 	c.state.Games[t.world] = g
 	c.live[x] = true
@@ -686,6 +710,7 @@ type conn struct {
 	world string
 
 	// read side only
+	m     marks
 	rest  []byte
 	kind  func(string)
 	say   bool // the first bytes may be the relay saying what it connected
@@ -698,6 +723,7 @@ type conn struct {
 	deadline time.Time
 }
 
+// Read gives the game's bytes, and never replayed and live ones at once (Mark says which).
 func (x *conn) Read(p []byte) (int, error) {
 	for len(x.rest) == 0 {
 		typ, b, err := x.ws.Read(context.Background())
@@ -709,12 +735,27 @@ func (x *conn) Read(p []byte) (int, error) {
 			continue
 		}
 		var r reply
-		if json.Unmarshal(b, &r) == nil && r.Type == "session" && r.ID != "" {
+		if json.Unmarshal(b, &r) != nil {
+			continue
+		}
+		switch {
+		case r.Type == "session" && r.ID != "":
+			x.m.session = r.ID
 			x.c.announced(x.world, r.ID)
+		case r.Type == "replay":
+			var f replayMark
+			if json.Unmarshal(b, &f) == nil && x.m.begin(f) {
+				return 0, nil // something to say before more bytes come
+			}
 		}
 	}
-	n := copy(p, x.rest)
+	n := len(x.rest)
+	if x.m.left > 0 {
+		n = min(n, x.m.left)
+	}
+	n = copy(p, x.rest[:n])
 	x.rest = x.rest[n:]
+	x.m.take(p[:n])
 	return n, nil
 }
 
@@ -729,6 +770,7 @@ func (x *conn) first(b []byte) []byte {
 	if x.say {
 		for _, k := range []string{route.KindTLS, route.KindWSS, route.KindPlain, route.KindWS} {
 			if rest, ok := bytes.CutPrefix(b, []byte(route.Line(k)+"\r\n")); ok {
+				x.m.tally.feed(b[:len(b)-len(rest)]) // the relay counted its own line
 				b, said = rest, k
 				break
 			}

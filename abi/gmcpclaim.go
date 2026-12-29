@@ -47,7 +47,7 @@ func init() {
 					return nil, errors.New("gmcp.claim(prefix, fn): fn must be a function")
 				}
 				release, err := g.ClaimSession(c.Session(), prefix, func(m gmcp.Message) {
-					if c.Active() {
+					if c.Active() && !g.Quiet(c.Session()) { // old messages are not for a claim
 						var data any = m.Data // JS gets the text as it came (key order); Lua a table
 						if c.Language() != "js" {
 							var v any

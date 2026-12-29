@@ -65,6 +65,12 @@ type session struct {
 	acked          uint64
 	lastText       string
 	remoteEcho     bool
+	old            oldStream // what a relay sends again or kept back (resume.go)
+	// how far a relay's game has been seen, and the newest line of the screen by then (keep.go)
+	relayPos       *gnet.Position
+	relaySeq       uint64
+	keepT          *time.Timer
+	noKeep         bool // its saved world was deleted: nothing is written for it
 	activeNotified bool
 	cols, rows     int
 	told           int             // the width the game was last told (NAWS)
@@ -221,6 +227,10 @@ func (e *Engine) connect(w gtfparser.WorldInfo, o gtfparser.ConnectOptions) erro
 		s.mxpOwn, s.puebloOwn, s.login, s.loginDelay = old.mxpOwn, old.puebloOwn, old.login, old.loginDelay
 		s.localEcho = old.localEcho
 		s.gameTypeOwn = old.gameTypeOwn
+		s.relayPos, s.relaySeq = old.relayPos, old.relaySeq
+		if old.keepT != nil {
+			old.keepT.Stop()
+		}
 		for i, x := range e.order {
 			if x == old {
 				e.order[i] = s
@@ -246,6 +256,7 @@ func (e *Engine) connect(w gtfparser.WorldInfo, o gtfparser.ConnectOptions) erro
 	s.cap = e.newCapturer(s)
 	e.gameTypeStart(s)
 	e.sessions[w.Name] = s
+	e.takeKept(s)
 	// the window hears of the session before it is brought forward: a "foreground" event for a
 	// session the window does not know yet is one it cannot show
 	e.publish(s)
@@ -318,6 +329,7 @@ func (e *Engine) dial(s *session, w gtfparser.WorldInfo) {
 			w, tr.Mode = e.relayTarget(w)
 			s.world.Host, s.world.Port, s.world.SSL = w.Host, w.Port, w.SSL
 		}
+		tr.From = s.relayPos
 		asked := tr.Mode != ""
 		tr.Kind = func(kind string) { e.post(func() { e.relayKind(s, kind, asked) }) }
 	}
@@ -540,6 +552,16 @@ func (e *Engine) withWorld(s *session, f func()) {
 // ---- the connection's events ----
 
 func (e *Engine) onNet(s *session, ev gnet.Event) {
+	switch m := ev.(type) {
+	case gnet.Mark:
+		e.onMark(s, m)
+		return
+	case gnet.Closed:
+		e.dropReplay(s) // what ends the connection is now
+	}
+	if s.old.on {
+		defer e.asOld(s)()
+	}
 	switch ev.(type) {
 	case gnet.Text, gnet.Prompt, gnet.OptionChange, gnet.Message:
 		s.heard = true
@@ -609,6 +631,10 @@ func (e *Engine) onMessage(s *session, m gnet.Message) {
 		if strings.EqualFold(m.Name, "Client.Secrets") {
 			e.gameSecrets(s.id(), m.Raw)
 		}
+		if s.old.on {
+			e.oldGMCP(s, m.Name, m.Raw)
+			return
+		}
 		e.gmcpFeed(s, m.Name, m.Raw)
 		e.providesMessage(s.id(), m.Name)
 		e.gameTypeMessage(s, m.Proto, m.Name, m.Raw, m.Value)
@@ -620,6 +646,10 @@ func (e *Engine) onMessage(s *session, m gnet.Message) {
 		e.emitOnce(s.id(), "gmcp", map[string]any{"session": s.id(), "package": m.Name, "data": m.Value})
 	case "msdp":
 		e.userWidgetSawName(s.id(), m.Name) // a rule may wait for a variable (HEALTH)
+		if s.old.on {
+			e.oldMSDP(s, m.Name, m.Value)
+			return
+		}
 		e.withWorld(s, func() {
 			e.gm.FeedMSDP(s.id(), m.Name, m.Value) // wpmu.msdp
 			e.in.FireHook("MSDP", m.Name+"="+fmt.Sprint(m.Value))
@@ -628,7 +658,9 @@ func (e *Engine) onMessage(s *session, m gnet.Message) {
 		if strings.EqualFold(m.Name, "SSL") || strings.EqualFold(m.Name, "TLS") {
 			e.offeredTLS(s, fmt.Sprint(m.Value))
 		}
-		e.gameTypeMessage(s, m.Proto, m.Name, m.Raw, m.Value)
+		if !s.old.on {
+			e.gameTypeMessage(s, m.Proto, m.Name, m.Raw, m.Value)
+		}
 	case "charset": // negotiated or detected: the input bar's emoji follow it
 		e.charsetNotice(s)
 		e.publish(s)
@@ -637,6 +669,7 @@ func (e *Engine) onMessage(s *session, m gnet.Message) {
 
 // feed splits incoming text into lines and runs each through the pipeline.
 func (s *session) feed(txt string) {
+	s.old.pend = s.old.on
 	s.pend += txt
 	for {
 		i := strings.IndexByte(s.pend, '\n')
@@ -701,6 +734,9 @@ func (s *session) promptEnd() {
 		s.holdT.Stop()
 		s.holdT = nil
 	}
+	if s.old.pend && !s.old.on { // a prompt that came with a replay, ended by the clock
+		defer s.e.asOld(s)()
+	}
 	var d decoded
 	switch {
 	case s.pend != "":
@@ -720,6 +756,10 @@ func (s *session) promptEnd() {
 	ls := d.lines
 	plain := spansText(ls[0])
 	s.e.withWorld(s, func() {
+		if s.old.on {
+			s.setPrompt(plain, ls[0]...)
+			return
+		}
 		if r := s.e.in.FireHookArgs("PROMPT", plain); r.Count == 0 {
 			s.setPrompt(plain, ls[0]...)
 		}
@@ -747,6 +787,11 @@ func (s *session) flushPartial() {
 // here; a line fed while another is being handled waits for it.
 func (e *Engine) processLine(s *session, spans []gui.Span) {
 	plain := spansText(spans)
+	if s.old.on { // not for a quiet read or a probe: they wait for what the game says now
+		e.userWidgetText(s, plain)
+		e.ctx.lines.Push(s.id(), &lineIn{s: s, spans: spans, plain: plain, old: true}, e.freeze(s, 0))
+		return
+	}
 	if e.captureOffer(s, spans) {
 		return // a quiet read's line, before anything else sees it (capture.go)
 	}
@@ -821,6 +866,9 @@ func (e *Engine) showWorldLineKind(s *session, kind string, spans []gui.Span, pl
 func (s *session) write(f func(*gnet.Conn) error) error {
 	if s.conn == nil || !s.open() {
 		return errors.New("not connected")
+	}
+	if s.e.old() {
+		return nil // nothing is sent in answer to what was replayed
 	}
 	conn := s.conn
 	s.sent = true // resize, which is not the player's data, puts this back

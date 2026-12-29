@@ -210,6 +210,9 @@ func (e *Engine) cmdWinnav(args string) {
 }
 
 func (e *Engine) setClipboard(text string) error {
+	if e.old() {
+		return nil
+	}
 	if e.o.Clipboard == nil {
 		return errors.New("no clipboard here")
 	}

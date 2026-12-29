@@ -78,6 +78,7 @@ type sess struct {
 	mergeKeys map[string]bool
 	claims    map[string]*sessClaim // session claims (ClaimSession)
 	msdp      msdpState             // msdp.go
+	quiet     bool                  // SetQuiet
 	// seq counts the messages received; heard is the count at which each name (lower case) last came
 	seq   uint64
 	heard map[string]uint64
@@ -327,8 +328,18 @@ func Decode(data []byte) (any, error) {
 	return v, nil
 }
 
+// SetQuiet holds back a session's events while old messages are taken in (a game taken up again):
+// the tree, the observers and the built-in claims still see each message, and no event is raised.
+func (s *State) SetQuiet(session string, on bool) { s.sess(session).quiet = on }
+
+// Quiet reports whether the session's events are held back.
+func (s *State) Quiet(session string) bool {
+	x := s.sessions[session]
+	return x != nil && x.quiet
+}
+
 func (s *State) emit(session, name string, args ...any) {
-	if s.o.Emitter != nil {
+	if s.o.Emitter != nil && !s.Quiet(session) {
 		s.o.Emitter.Emit(session, name, args...)
 	}
 }

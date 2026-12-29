@@ -97,6 +97,12 @@ func (e *Engine) worldRenamed(old, newName string) {
 		}
 	}
 
+	// what was held of its replays was under the old name; it is written again under the new one
+	e.forgetHistory(old)
+	if e.o.ResumeDir != "" {
+		_ = os.Remove(e.keptFile(old))
+	}
+
 	s := e.sessions[old]
 	if s != nil {
 		delete(e.sessions, old)

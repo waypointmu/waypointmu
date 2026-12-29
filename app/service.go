@@ -316,10 +316,19 @@ func (s *Service) RenameSession(id, newName string) error {
 
 // DeleteWorld removes a world and its password.
 func (s *Service) DeleteWorld(id string) error {
+	name := ""
+	for _, x := range s.cfg.Worlds() {
+		if x.ID == id {
+			name = config.TFWorldName(x.Name)
+		}
+	}
 	if err := s.cfg.DeleteWorld(id); err != nil {
 		return err
 	}
 	_ = s.sec.Delete(WorldKey(id))
+	if name != "" {
+		s.eng.ForgetKeptWorld(name)
+	}
 	return nil
 }
 

@@ -43,6 +43,7 @@ The numbers are the order the documents were written; they are not renumbered. T
 | 38-control-and-observing.md | Control levels, observers, mirrors, admin access, activity notices (proposed) |
 | 39-storage-map.md | The storage map: every datum, owner, location, durability (proposed) |
 | 40-migration.md | Migration: ids first, shared folders, aliases, bufstore schema, pin order (proposed) |
+| 42-history-load.md | History load: replayed data and wpmu.history.on |
 | DECISIONS-OPEN.md | The owner decisions the proposals wait on |
 | web-js-packages.md | JavaScript packages in the web client |
 | web-std-websocket.md | Permission-gated WebSocket (not implemented) |

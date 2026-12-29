@@ -1,4 +1,4 @@
-api 63
+api 64
 sync base64.decode(text)
 sync base64.encode(text, options)
 sync clipboard.get()
@@ -59,6 +59,7 @@ sync hex.encode(text)
 sync hints.clear(id)
 sync hints.on()
 sync hints.show(hint)
+sync history.on(fn, opts)
 sync html.parse(text)
 async http.download(url, path)
 async http.request(url, opts)

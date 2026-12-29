@@ -86,6 +86,7 @@ type lineIn struct {
 	s     *session
 	spans []gui.Span
 	plain string
+	old   bool // replayed: display effects only
 }
 
 // tfVerdict is TF's part of a line: its triggers' result and the line with TF's attributes.
@@ -100,6 +101,13 @@ type tfVerdict struct {
 func (e *Engine) lineTF(j *core.LineJob, done func(any)) {
 	in := j.Line.(*lineIn)
 	var res *gtfparser.LineResult
+	if in.old { // TF's gags and highlights, and no macro body
+		e.withWorld(in.s, func() {
+			res = e.in.ProcessText(gtfparser.LineInput{Text: in.plain, World: in.s.id(), Dry: true})
+		})
+		done(&tfVerdict{res: res, shown: e.overlay(in.spans, res)})
+		return
+	}
 	e.withWorld(in.s, func() {
 		e.a11yBegin(in.s.id())
 		res = e.in.ProcessText(gtfparser.LineInput{Text: in.plain, World: in.s.id()})
@@ -114,6 +122,11 @@ func (e *Engine) lineTF(j *core.LineJob, done func(any)) {
 // lineWorld is the world stage, in the world's context on a hit: Lua's triggers, then JS's.
 func (e *Engine) lineWorld(j *core.LineJob, done func(any)) {
 	v := j.TF.(*tfVerdict)
+	if j.Line.(*lineIn).old {
+		r := e.oldScriptLine(j.World, v.shown, v.res.Gag)
+		done(&r)
+		return
+	}
 	r := e.scriptLine(j.World, v.shown, v.res.Gag)
 	done(&r)
 }
@@ -122,7 +135,7 @@ func (e *Engine) lineWorld(j *core.LineJob, done func(any)) {
 func (e *Engine) lineCommit(j *core.LineJob) {
 	in, v := j.Line.(*lineIn), j.TF.(*tfVerdict)
 	s, res := in.s, v.res
-	if res.Bell {
+	if res.Bell && !in.old {
 		e.emitOnce(s.id(), "bell", map[string]any{"session": s.id()})
 	}
 	var r lineResult
@@ -133,6 +146,14 @@ func (e *Engine) lineCommit(j *core.LineJob) {
 	defer e.a11yLeftover(s) // a gagged or quiet line is not shown: its say and sound still go out
 	s.nextNote = v.note
 	if r.gag {
+		return
+	} else if in.old {
+		switch {
+		case r.changed && !res.Gag:
+			e.showOldLine(s, r.spans, spansText(r.spans), res)
+		case !res.Gag:
+			e.showOldLine(s, v.shown, res.Line.Text, res)
+		}
 		return
 	} else if r.changed && !res.Gag {
 		e.showWorldLine(s, r.spans, spansText(r.spans), res)
