@@ -20,6 +20,12 @@ func (e *Engine) SetEncodingSaver(f func(worldID, encoding string) error) {
 // records %default_charset ("UTF-8") in every world it defines and DefineWorld never takes a
 // charset from the caller, so it is put in afterwards. It runs on the loop.
 func (e *Engine) defineWorld(w gtfparser.WorldInfo) bool {
+	if e.phone() {
+		// the client defining its saved worlds is nothing to report: a phone's console would
+		// fill with "% Redefined world"
+		e.in.Exec(`/def -i -F -ag -h"REDEF world *" wpmu_quiet_world`)
+		defer e.in.Exec("/undef wpmu_quiet_world")
+	}
 	if !e.in.DefineWorld(w) {
 		return false
 	}

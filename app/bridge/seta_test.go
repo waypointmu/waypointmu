@@ -346,3 +346,53 @@ func TestHookMethods(t *testing.T) {
 		t.Errorf("clipboard: %v", err)
 	}
 }
+
+// A phone's first screen names no folders and offers no library to share with wpmu.
+func TestThePhoneStartsQuietly(t *testing.T) {
+	b, _, root := startPhone(t)
+	eventually(t, "the greeting", func() bool { return strings.Contains(string(call(t, b, "consoleLines", map[string]any{})), "WaypointMU Mobile") })
+	time.Sleep(500 * time.Millisecond) // the rest of the start-up
+	got := string(call(t, b, "consoleLines", map[string]any{}))
+	if !strings.Contains(got, "WaypointMU Mobile test, powered by Waypoint engine 0.4.") {
+		t.Errorf("greeting: %s", got)
+	}
+	if strings.Contains(got, "GPL") || strings.Contains(got, "Copyright") || strings.Contains(got, "/help") {
+		t.Errorf("a licence on the phone: %s", got)
+	}
+	for _, no := range []string{root, "Loading commands", "tf-lib", ".wpmu"} {
+		if strings.Contains(got, no) {
+			t.Errorf("the console says %q: %s", no, got)
+		}
+	}
+}
+
+// Saved worlds are defined again at every start and connect, and a phone says nothing of it.
+func TestSavedWorldsAreDefinedQuietly(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("HOME", root)
+	t.Setenv("WPMU_HOME", root)
+	wd, _ := os.Getwd()
+	t.Chdir(wd)
+	start := func() *Bridge {
+		b, err := StartWith(Options{DataDir: filepath.Join(root, "system"), UserDir: filepath.Join(root, "user"), Version: "test"}, &keychain{m: map[string]string{}}, &heard{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	b := start()
+	defer func() { b.Close() }()
+	var w struct {
+		ID string `json:"id"`
+	}
+	_ = json.Unmarshal(call(t, b, "saveWorld", map[string]any{"name": "Two Words", "host": "127.0.0.1", "port": 1}), &w)
+	b.Close()
+	t.Chdir(wd)
+	b = start()
+	open(t, b, map[string]any{"worldId": w.ID})
+	time.Sleep(500 * time.Millisecond)
+	got := string(call(t, b, "consoleLines", map[string]any{})) + string(call(t, b, "scrollback", map[string]any{"session": "Two_Words", "limit": 100}))
+	if strings.Contains(got, "Redefined") {
+		t.Errorf("the phone says: %s", got)
+	}
+}

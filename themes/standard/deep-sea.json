@@ -1,0 +1,40 @@
+{
+  "id": "deep-sea",
+  "name": "Deep Sea",
+  "kind": "dark",
+  "fg": "#d3e8ea",
+  "bg": "#06141c",
+  "cursor": "#5fd8d0",
+  "selection": "#123e4c",
+  "link": "#7cc8f0",
+  "ansi": [
+    "#10242d",
+    "#e8707a",
+    "#63c79a",
+    "#d8c06a",
+    "#5f9fe0",
+    "#b98ad8",
+    "#4fc6c4",
+    "#bcd3d6",
+    "#5f8089",
+    "#ff949c",
+    "#8ce0b8",
+    "#f0da8c",
+    "#8cc0f5",
+    "#d4adf0",
+    "#7fe0de",
+    "#eefcfd"
+  ],
+  "chrome": {
+    "panel": "#0a1d27",
+    "panelAlt": "#102833",
+    "border": "#1f4452",
+    "text": "#dbeef0",
+    "textDim": "#8fb3ba",
+    "accent": "#3fc7c0",
+    "accentText": "#021413",
+    "danger": "#ff7d86",
+    "warn": "#e6c46a",
+    "ok": "#69d0a0"
+  }
+}

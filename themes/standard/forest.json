@@ -1,0 +1,40 @@
+{
+  "id": "forest",
+  "name": "Forest",
+  "kind": "dark",
+  "fg": "#dfe6d5",
+  "bg": "#0f160f",
+  "cursor": "#b5d66f",
+  "selection": "#2b4023",
+  "link": "#9fd0a0",
+  "ansi": [
+    "#1c261b",
+    "#e06a55",
+    "#8dbb5e",
+    "#d9b25a",
+    "#6f9dc0",
+    "#b884b0",
+    "#6cbfa4",
+    "#c6cfb9",
+    "#758468",
+    "#f58a74",
+    "#aedb7a",
+    "#f2cd74",
+    "#92c0e2",
+    "#d7a5cf",
+    "#8fdcc0",
+    "#f1f7e8"
+  ],
+  "chrome": {
+    "panel": "#141d13",
+    "panelAlt": "#1d291a",
+    "border": "#33462c",
+    "text": "#e3ebd9",
+    "textDim": "#a3b391",
+    "accent": "#8cbf5c",
+    "accentText": "#0b1406",
+    "danger": "#f07862",
+    "warn": "#e3b95c",
+    "ok": "#9fce6a"
+  }
+}

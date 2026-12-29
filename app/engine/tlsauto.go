@@ -30,7 +30,7 @@ var (
 
 // nextKinds are the protocols s may still be tried with.
 func (s *session) nextKinds() (out []string) {
-	if s.heard || s.sent || s.dead() || s.e.routes[s.id()].Choice != "" && s.e.routes[s.id()].Choice != "auto" {
+	if s.heard || s.sent || s.dead() || s.relay || s.e.routes[s.id()].Choice != "" && s.e.routes[s.id()].Choice != "auto" {
 		return nil
 	}
 	switch s.transport() {

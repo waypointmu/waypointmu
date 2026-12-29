@@ -28,8 +28,10 @@ import (
 	"github.com/waypointmu/waypointmu/app/errreport"
 	"github.com/waypointmu/waypointmu/app/fsview"
 	"github.com/waypointmu/waypointmu/app/notify"
+	"github.com/waypointmu/waypointmu/app/relay"
 	"github.com/waypointmu/waypointmu/front/gui"
 	"github.com/waypointmu/waypointmu/lang/js"
+	"github.com/waypointmu/waypointmu/lang/tf/boot"
 )
 
 // Listener receives the engine's events. It may be called from any goroutine.
@@ -47,6 +49,7 @@ type Secrets interface {
 
 // Bridge is one running client.
 type Bridge struct {
+	relay    *relay.Client
 	svc      *app.Service
 	listener *guard
 	reports  *errreport.Collector
@@ -77,6 +80,9 @@ type Options struct {
 	// OSVersion is the system's version and ReportURL the site's REST base for anonymous error
 	// reports (app/errreport). With no ReportURL reports are queued and not sent.
 	OSVersion, ReportURL string
+	// SafeMode starts with no startup files, packages or scripts, and connects nothing by itself:
+	// the way out of a start that failed or never finished. The world list and settings work.
+	SafeMode bool
 	// Remote carries out the player's /remote, for development builds only; nil in a release.
 	Remote func(tab, verb string)
 }
@@ -117,7 +123,12 @@ func StartWith(o Options, secrets Secrets, to Listener) (*Bridge, error) {
 		lines: make(chan gui.Line, 1000), done: make(chan struct{}),
 		reports: errreport.New(errreport.Options{Dir: filepath.Join(o.DataDir, "reports"), URL: o.ReportURL,
 			Version: o.Version, OS: o.Platform, OSVersion: o.OSVersion, Device: o.Device})}
+	b.relay = relay.New(relay.Options{Dir: o.DataDir, Version: o.Version, Platform: o.Platform})
 	eng, err := engine.New(engine.Options{
+		Relay: b.relay,
+		Via:   savedVia(cfg),
+		// the phone has no TF library, so TinyFugue's own login is not defined
+		DefaultLogin: "connect {name} {password}",
 		ScriptError: func(lang, pkg, text string) {
 			b.reports.Add(errreport.Error{Kind: errreport.Script, Lang: lang, Package: pkg, Message: text})
 		},
@@ -131,6 +142,7 @@ func StartWith(o Options, secrets Secrets, to Listener) (*Bridge, error) {
 		}),
 		Version:      o.Version,
 		Variant:      "mobile",
+		Mode:         boot.Mode{Safe: o.SafeMode},
 		NoSystemRC:   true,
 		Screens:      true, // the page frames a package's own web page, sandboxed (screenPage)
 		Clipboard:    phoneClipboard{listener},
@@ -160,7 +172,7 @@ func StartWith(o Options, secrets Secrets, to Listener) (*Bridge, error) {
 		b.setChrome(js.ChromeInfo{})
 	}
 	b.methods = b.table()
-	for _, more := range []map[string]func(json.RawMessage) (any, error){b.setA(), b.reporting(), b.widgets(), b.hooks()} {
+	for _, more := range []map[string]func(json.RawMessage) (any, error){b.setA(), b.reporting(), b.widgets(), b.hooks(), b.relayMethods()} {
 		for name, fn := range more {
 			b.methods[name] = fn
 		}
@@ -297,8 +309,19 @@ func (b *Bridge) table() map[string]func(json.RawMessage) (any, error) {
 		}),
 
 		// worlds
-		"listWorlds":  take(func(none) (any, error) { return s.Worlds(), nil }),
-		"saveWorld":   take(func(w config.World) (any, error) { return s.SaveWorld(w) }),
+		"listWorlds": take(func(none) (any, error) { return s.Worlds(), nil }),
+		"saveWorld": take(func(w config.World) (any, error) {
+			if w.ID == "" && w.Connect == "" && !w.TLS && w.RelayWorld == "" {
+				w.Connect = "auto" // a new world finds out about TLS itself and keeps what worked
+			}
+			return s.SaveWorld(w)
+		}),
+		"allowPlain": take(func(a struct {
+			Session string `json:"session"`
+			Answer  string `json:"answer"`
+		}) (any, error) {
+			return s.AllowPlain(a.Session, a.Answer)
+		}),
 		"deleteWorld": take(func(a id) (any, error) { return nil, s.DeleteWorld(a.ID) }),
 		"setWorldPassword": take(func(a struct {
 			ID       string `json:"id"`

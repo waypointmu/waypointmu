@@ -205,7 +205,8 @@ func (b *Bridge) setA() map[string]func(json.RawMessage) (any, error) {
 		}) (any, error) {
 			return nil, e.SetGameType(a.Session, a.GameType)
 		}),
-		"bootMode": take(func(none) (any, error) { return e.BootMode(), nil }),
+		"bootMode":   take(func(none) (any, error) { return e.BootMode(), nil }),
+		"bootStatus": take(func(none) (any, error) { return e.BootStatus(), nil }),
 		"model": take(func(none) (any, error) {
 			snap, layouts := e.Model()
 			if layouts == nil {

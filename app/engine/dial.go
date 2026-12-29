@@ -38,6 +38,13 @@ type DialTrace struct {
 	URL string
 	// Tap is the Developer Tools tap for the connection (nil: none).
 	Tap telnet.Tap
+	// Resumed says the connection took up a game that was already running, so no login is sent.
+	Resumed func()
+	// Mode asks a relay to find the game's kind out ("auto", "ws", "wss"; "": as the world's TLS
+	// flag says), and Kind is told what the connection turned out to be when the game is first
+	// heard ("": what was asked for).
+	Mode string
+	Kind func(kind string)
 }
 
 func (t *DialTrace) try(a string) {

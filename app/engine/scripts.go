@@ -160,6 +160,10 @@ type uiCommands func(string, ui.Owner, string, map[string]ui.Value)
 func (f uiCommands) RunCommand(s string, o ui.Owner, c string, a map[string]ui.Value) { f(s, o, c, a) }
 
 func (e *Engine) scriptsDisabled(world string) bool {
+	// a phone's safe start is a way out of a broken script or package: no world runs any
+	if e.phone() && e.safeMode() {
+		return true
+	}
 	return e.sc != nil && (e.sc.allOff || e.sc.off[world])
 }
 

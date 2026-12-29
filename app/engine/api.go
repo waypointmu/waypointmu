@@ -52,6 +52,9 @@ type WorldSpec struct {
 	// Background connects without bringing the world to the front (TinyFugue's /connect -b): the
 	// worlds connected at start. A connection the user asks for comes to the front.
 	Background bool
+	// Via is the connection choice for this world: "relay" (the hosted relay), "direct", or ""
+	// for the saved world's own.
+	Via string
 }
 
 // WorldName is the TF world name a spec gets: its name with characters TF macros cannot quote
@@ -94,6 +97,14 @@ func (e *Engine) Connect(w WorldSpec) (SessionInfo, error) {
 			return
 		}
 		e.pending[name] = w
+		if w.Via != "" {
+			if e.vias == nil {
+				e.vias = map[string]string{}
+			}
+			e.vias[name] = w.Via
+		} else {
+			delete(e.vias, name)
+		}
 		e.setTLSMode(name, w.TLSVerify)
 		if w.Route != nil {
 			if e.routes == nil {

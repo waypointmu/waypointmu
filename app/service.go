@@ -125,7 +125,7 @@ func (s *Service) Connect(t ConnectTarget) (engine.SessionInfo, error) {
 		t.Host, t.Port, t.TLS, quickKind, quickURL = a.Host, a.Port, a.Kind == "tls", a.Kind, a.URL
 	}
 	spec := engine.WorldSpec{Host: t.Host, Port: t.Port, TLS: t.TLS, Name: t.Name, Character: t.Character, Password: t.Password,
-		Background: t.Background, Charset: s.cfg.Settings().DefaultEncoding}
+		Background: t.Background, Charset: s.cfg.Settings().DefaultEncoding, Via: hosted(t.Via)}
 	if t.WorldID == "" && !t.TLS { // added with no kind chosen: find it out
 		spec.Route = &engine.Route{Host: t.Host, Port: t.Port, Choice: quickKind}
 		if quickURL != "" {
@@ -138,7 +138,11 @@ func (s *Service) Connect(t ConnectTarget) (engine.SessionInfo, error) {
 			return engine.SessionInfo{}, err
 		}
 		spec = engine.WorldSpec{ID: w.ID, Name: w.Name, Type: w.Type, Host: w.Host, Port: w.Port, TLS: w.TLS, DevHTTP: w.DevHTTP,
-			Mxp: w.Mxp, Pueblo: w.Pueblo, LocalEcho: w.LocalEcho, TLSVerify: w.TLSVerify, Background: t.Background, GameType: w.GameType, Charset: w.Encoding}
+			Mxp: w.Mxp, Pueblo: w.Pueblo, LocalEcho: w.LocalEcho, TLSVerify: w.TLSVerify, Background: t.Background, GameType: w.GameType, Charset: w.Encoding,
+			Via: hosted(t.Via)}
+		if t.Via == "" {
+			spec.Via = hosted(w.Via)
+		}
 		spec.Route = routeOf(w)
 		if w.Login != nil {
 			spec.Character = w.Login.CharName
@@ -156,6 +160,39 @@ func (s *Service) Connect(t ConnectTarget) (engine.SessionInfo, error) {
 		}
 	}
 	return s.eng.Connect(spec)
+}
+
+// AllowPlain answers a session waiting to connect without encryption: "once", "always" (the world's
+// connection becomes plain) or "no".
+func (s *Service) AllowPlain(id, answer string) (engine.SessionInfo, error) {
+	switch answer {
+	case "no":
+		return engine.SessionInfo{}, nil
+	case "once", "always":
+	default:
+		return engine.SessionInfo{}, fmt.Errorf("answer once, always or no")
+	}
+	in, err := s.eng.AllowPlain(id, answer == "always")
+	if err != nil || answer != "always" || in.WorldID == "" {
+		return in, err
+	}
+	w, err := s.cfg.World(in.WorldID)
+	if err != nil {
+		return in, err
+	}
+	w.Connect, w.TLS = engine.KindPlain, false
+	_, err = s.cfg.SaveWorld(w)
+	return in, err
+}
+
+// hosted keeps the connection choices the engine acts on: the hosted relay, or not it. A squatter's
+// id is the application's to route, not the engine's.
+func hosted(via string) string {
+	switch via {
+	case "relay", "direct":
+		return via
+	}
+	return ""
 }
 
 // Disconnect closes a session's connection.
@@ -260,7 +297,7 @@ func (s *Service) RenameSession(id, newName string) error {
 		if in.ID != id {
 			continue
 		}
-		if in.Link != "" || in.Via != "" && in.Via != "direct" {
+		if in.Link != "" || in.Via != "" && in.Via != "direct" && in.Via != "relay" {
 			return fmt.Errorf("%s is held by a relay: rename it on the relay", in.Name)
 		}
 		if in.WorldID != "" {

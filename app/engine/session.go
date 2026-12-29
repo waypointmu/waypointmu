@@ -29,6 +29,10 @@ import (
 // session is one world connection with its own screen (a tab in the window). Loop-owned. The
 // session id the window sees is the TF world name.
 type session struct {
+	relay bool // the connection goes through the hosted relay
+	// kindPending: a relay has not yet shown what it connected, so nothing is said or saved
+	kindPending bool
+	plainAsk    string    // why a failure has to be asked about rather than retried plain (plain.go)
 	nextNote    *gui.A11y // the /a11y annotation of the line being shown (showWorldLineKind takes it)
 	e           *Engine
 	world       gtfparser.WorldInfo
@@ -166,7 +170,7 @@ func (s *session) info() SessionInfo {
 	in := SessionInfo{
 		ID: s.id(), Name: s.world.Name, Host: s.world.Host, Port: s.port(), TLS: s.world.SSL, Transport: s.transport(),
 		State: s.uiState(), StartedAt: s.started.UnixMilli(), FirstSeq: s.out.first(), LastSeq: s.out.seq,
-		Unread: s.unread, Attached: 1, RemoteEcho: s.remoteEcho, Via: "direct", WorldID: s.worldID,
+		Unread: s.unread, Attached: 1, RemoteEcho: s.remoteEcho, Via: s.via(), ViaName: s.viaName(), WorldID: s.worldID,
 		EndReason: s.endReason, EndDetail: s.endDetail, LastText: s.lastText, Prompt: s.prompt, PromptSpans: s.promptSpans, Mudlet: s.e.isMudlet(s.id()),
 		Listening: s.e.listening(s.id()),
 	}
@@ -287,9 +291,36 @@ func (e *Engine) dial(s *session, w gtfparser.WorldInfo) {
 		},
 	}
 	newEnv := e.envMaker(s, w)
+	tr.Resumed = func() {
+		e.post(func() {
+			if !s.dead() {
+				s.opts.NoLogin = true
+			}
+		})
+	}
 	tr.Without = e.mxpWithout(s)
 	tr.Tap = e.devtoolsTap(s.id())
 	r, detect, routed := e.plan(w)
+	dialer := e.o.Dialer
+	plain := e.plainOnce[w.Name]
+	delete(e.plainOnce, w.Name)
+	if plain {
+		// the player allowed it: straight to the game without encryption, and nothing else tried
+		w.SSL, s.world.SSL, detect, routed = false, false, false, false
+		s.tlsTried, s.wsTried = true, true
+	} else {
+		s.plainAsk = e.plainWhy(s, w)
+	}
+	if e.relayed(w.Name) {
+		// the relay dials the game: no detection or endpoint race from here
+		dialer, detect, routed, s.relay, s.kindPending = e.o.Relay, false, false, true, true
+		if !plain {
+			w, tr.Mode = e.relayTarget(w)
+			s.world.Host, s.world.Port, s.world.SSL = w.Host, w.Port, w.SSL
+		}
+		asked := tr.Mode != ""
+		tr.Kind = func(kind string) { e.post(func() { e.relayKind(s, kind, asked) }) }
+	}
 	s.detect = detect
 	if routed {
 		cancel()
@@ -300,13 +331,13 @@ func (e *Engine) dial(s *session, w gtfparser.WorldInfo) {
 		s.cancel = cancel
 	}
 	env := newEnv()
-	if w.SSL {
+	if w.SSL && !s.relay {
 		tr.TLS = e.tlsCheck(w)
 	}
 	insecure := tr.TLS != nil && tr.TLS.Mode == certpin.ModeInsecure
 	go func() {
 		defer cancel()
-		conn, err := e.o.Dialer.Dial(ctx, w, env, tr)
+		conn, err := dialer.Dial(ctx, w, env, tr)
 		e.post(func() {
 			if err == nil && insecure && !s.dead() {
 				e.tlsInsecureNote(s)
@@ -314,6 +345,63 @@ func (e *Engine) dial(s *session, w gtfparser.WorldInfo) {
 			e.connected(s, conn, err)
 		})
 	}()
+}
+
+func (s *session) via() string {
+	if s.relay {
+		return "relay"
+	}
+	return "direct"
+}
+
+func (s *session) viaName() string {
+	if s.relay {
+		return "the relay"
+	}
+	return ""
+}
+
+func (e *Engine) relayed(world string) bool {
+	if e.o.Relay == nil {
+		return false
+	}
+	via := e.vias[world]
+	if via == "" && e.o.Via != nil {
+		via = e.o.Via(world)
+	}
+	return via == "relay"
+}
+
+// endReason is the reason an error carries (a relay says why a game is over), else def.
+func endReason(err error, def string) string {
+	var r interface{ EndReason() string }
+	if errors.As(err, &r) {
+		return r.EndReason()
+	}
+	return def
+}
+
+// relayKind is the relay having reached the game: what kind of connection it is can be said and
+// kept. On the loop.
+func (e *Engine) relayKind(s *session, kind string, asked bool) {
+	if s.dead() || !s.kindPending {
+		return
+	}
+	s.kindPending = false
+	if kind == "" && asked {
+		// a held game taken up again: the relay did not say, and nothing is guessed or saved
+		s.toldKind = true
+		return
+	}
+	if kind != "" {
+		s.kind, s.world.SSL = kind, Encrypted(kind)
+		if kind == KindTLS && s.atOwnAddress() {
+			e.host.UseTLS(s.id())
+		}
+	}
+	e.sayKind(s)
+	e.publish(s)
+	e.rememberConn(s, kind == KindTLS)
 }
 
 // envMaker makes the telnet environment of each attempt to connect s to w: the world's encoding setting (auto,
@@ -364,7 +452,9 @@ func (e *Engine) connected(s *session, conn *gnet.Conn, err error) {
 	s.started = e.o.Now()
 	s.resize()
 	e.publish(s)
-	e.rememberConn(s, s.detect && s.kind == KindTLS)
+	if !s.kindPending {
+		e.rememberConn(s, s.detect && s.kind == KindTLS)
+	}
 	e.fireWorld(s, gtfparser.HookEvent{Name: "CONNECT", Args: []string{w.Name}, World: w.Name})
 	e.packagesConnect(w.Name)
 	e.luaEvent(w.Name, "connect", map[string]any{"world": w.Name})
@@ -377,7 +467,16 @@ func (e *Engine) connected(s *session, conn *gnet.Conn, err error) {
 		if s.login != "" {
 			e.templateLogin(s)
 		} else if w.Password != "" {
-			e.withWorld(s, func() { e.in.FireHookArgs("LOGIN", w.Name, w.Character, w.Password) })
+			handled := false
+			e.withWorld(s, func() { handled = len(e.in.FireHookArgs("LOGIN", w.Name, w.Character, w.Password).Ran) > 0 })
+			if !handled && e.o.DefaultLogin != "" {
+				s.login = e.o.DefaultLogin
+				if strings.Contains(w.Character, " ") { // as TinyFugue's own login quotes it
+					s.login = strings.ReplaceAll(s.login, "{name}", `"{name}"`)
+				}
+				e.templateLogin(s)
+				s.login = ""
+			}
 		}
 	}
 	s.pump = wsess.StartPump(e.loop, e.nextSource(), conn, inboxCap, e.deliver(s, conn), e.done)
@@ -394,7 +493,7 @@ func loginOn(v string) bool {
 
 func (e *Engine) connectFailed(s *session, err error) {
 	name := s.world.Name
-	s.endReason, s.endDetail = "connect_failed", err.Error()
+	s.endReason, s.endDetail = endReason(err, "connect_failed"), err.Error()
 	e.zombie(s)
 	var de *DialError
 	if !errors.As(err, &de) {
@@ -409,6 +508,9 @@ func (e *Engine) connectFailed(s *session, err error) {
 	e.fireWorld(s, gtfparser.HookEvent{Name: "CONFAIL", Args: []string{name, de.Addr + ":", de.Why}, World: name})
 	if de.Cert != nil {
 		e.tlsRefused(s, de.Cert)
+	}
+	if s.plainAsk != "" && !s.relay && de.Cert == nil && !de.BadCert {
+		e.askPlain(s)
 	}
 }
 
@@ -471,7 +573,11 @@ func (e *Engine) onNet(s *session, ev gnet.Event) {
 		}
 		closed := func() {
 			s.flushPartial()
-			e.lost(s, "remote_closed", detail)
+			reason := endReason(x.Err, "remote_closed")
+			e.lost(s, reason, detail)
+			if s.plainAsk != "" && reason == "connect_failed" && relayNeedsPlain(detail) {
+				e.needPlain(s, s.plainAsk)
+			}
 		}
 		if k := s.nextKinds(); len(k) > 0 {
 			e.probe(s, k, closed)

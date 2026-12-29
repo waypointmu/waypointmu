@@ -1,0 +1,40 @@
+{
+  "id": "cyberpunk",
+  "name": "Cyberpunk",
+  "kind": "dark",
+  "fg": "#e8e0f5",
+  "bg": "#0d0716",
+  "cursor": "#ff2e97",
+  "selection": "#3d1a5c",
+  "link": "#4de8ff",
+  "ansi": [
+    "#241a33",
+    "#ff4d6d",
+    "#3dffa3",
+    "#ffd23f",
+    "#5b8cff",
+    "#ff4fd8",
+    "#28e0f0",
+    "#cfc4e0",
+    "#7d6f99",
+    "#ff7d95",
+    "#7dffc0",
+    "#ffe27a",
+    "#8cadff",
+    "#ff8ae6",
+    "#7ff0fa",
+    "#f6f0ff"
+  ],
+  "chrome": {
+    "panel": "#140b22",
+    "panelAlt": "#1f1133",
+    "border": "#3d2460",
+    "text": "#ece4fa",
+    "textDim": "#a996c9",
+    "accent": "#ff2e97",
+    "accentText": "#14040d",
+    "danger": "#ff5470",
+    "warn": "#ffd23f",
+    "ok": "#3dffa3"
+  }
+}

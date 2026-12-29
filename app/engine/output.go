@@ -539,8 +539,9 @@ func (e *Engine) Alert(text string) {
 // MarkAlert implements tf.Output.
 func (e *Engine) MarkAlert(string) {}
 
-// CaptureFailed implements tf.Output.
-func (e *Engine) CaptureFailed() {}
+// CaptureFailed implements tf.Output. It also counts such a failure (an unknown command, a file
+// not loaded) at start-up.
+func (e *Engine) CaptureFailed() { e.bootProblem() }
 
 // ScheduleRender implements tf.Output: the window draws on its own; the TF status fields are sent
 // again after this unit of work if they changed.

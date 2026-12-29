@@ -25,6 +25,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -96,6 +97,15 @@ type Options struct {
 	EmojiType bool
 	// Dialer opens connections (nil: the network).
 	Dialer Dialer
+	// Relay opens the connections of worlds that go through the hosted relay (app/relay), and Via
+	// names a saved world's choice by its TinyFugue name ("relay", "direct" or ""). Nil: every
+	// world is dialed by Dialer.
+	Relay Dialer
+	Via   func(world string) string
+	// DefaultLogin logs a character in when no LOGIN hook did: for an application without the TF
+	// library, whose stdlib.tf has TinyFugue's own ("" = none). {name} and {password} as in a
+	// world's login template.
+	DefaultLogin string
 	// HTTP is the client the package manager downloads with (nil: a default client). Tests give one
 	// that never leaves the machine, so an install does not wait for the network.
 	HTTP fetch.HTTPClient
@@ -186,6 +196,8 @@ type Engine struct {
 	saveEncoding func(worldID, encoding string) error // /charset -w (SetEncodingSaver)
 	saveConn     func(ConnectionNote) (bool, error)   // route.go (SetConnectionSaver)
 	routes       map[string]Route                     // TF world name -> its route (route.go)
+	vias         map[string]string                    // TF world name -> the connection choice it was opened with
+	plainOnce    map[string]bool                      // the player allowed the next connection without encryption (plain.go)
 	a11y         a11yState                            // /a11y (a11ycmd.go)
 	devHTTP      map[string]bool                      // worlds whose downloads may use plain http (loopback only)
 	tls          tlsState                             // TLS certificate policy and pins (tlscheck.go)
@@ -219,7 +231,11 @@ type Engine struct {
 	prompts     promptState // wpmu.dialog.prompt questions waiting for the window (prompt.go)
 	qs          askState    // /wpask and /lib questions waiting for the window (boot.go)
 	boot        *boot.Boot  // start-up: cairn-tf's entry point or the fixed order (boot.go)
-	led         *ledger.Ledger
+	// what the shell is told of this start-up (boot.go)
+	bootStepped  atomic.Bool  // every boot step has run
+	bootFinished atomic.Bool  // and the loop has started the client-wide packages
+	bootProblems atomic.Int32 // errors and warnings until then
+	led          *ledger.Ledger
 	// the restore step (boot.go): reached, and claimed by the window
 	restoreReady, restoreClaimed bool
 	sp                           speechState // speech to text (speech.go)
@@ -314,7 +330,7 @@ func New(o Options) (*Engine, error) {
 	for _, f := range []string{"256colors", "IPv6", "MCCPv2", "ssl"} {
 		e.in.SetFeature(f, true)
 	}
-	e.in.Warn = func(s string) { e.echo("% " + s) }
+	e.in.Warn = func(s string) { e.bootProblem(); e.echo("% " + s) }
 	e.in.EnableHookEvents("GMCP", "GMCP_LOGIN", "MSDP", "WORLD_RENAMED", "VARCHANGE")
 	e.install()
 	e.retireLibs()      // extensions.go: libraries that no longer exist
@@ -347,6 +363,7 @@ func (e *Engine) Start() {
 		e.adoptShared()    // shipped.go: the packages installed for everyone, read in place
 		// client-level extensions belong to the client: they run from here, with no world open
 		_ = e.Do(e.startClientWide)
+		_ = e.Do(e.bootReady) // boot.go
 	}()
 }
 
@@ -472,6 +489,11 @@ func (e *Engine) loadLibrary() {
 }
 
 func (e *Engine) banner() {
+	if e.phone() {
+		// one line: the phone apps are not offered under the GPL, so none is named (About has the rest)
+		e.echo(fmt.Sprintf("WaypointMU Mobile %s, powered by Waypoint engine %s.", e.o.Version, engineRelease()))
+		return
+	}
 	for _, l := range []string{
 		fmt.Sprintf("WaypointMU Client %s, on the waypointmu engine.", e.o.Version),
 		"Copyright (C) 2026 Rick Bird. GPL-3.0-or-later.",
@@ -508,11 +530,22 @@ func (e *Engine) rcEnv() paths.Env {
 }
 
 func (e *Engine) loadRCFile(p string) {
-	e.echo("% Loading commands from " + p + ".")
+	if !e.phone() {
+		e.echo("% Loading commands from " + p + ".")
+	}
 	if err := e.in.LoadFile(p); err != nil {
-		e.echo("% " + err.Error())
+		msg := err.Error()
+		if e.phone() {
+			msg = strings.ReplaceAll(msg, p, filepath.Base(p))
+		}
+		e.bootProblem()
+		e.echo("% " + msg)
 	}
 }
+
+// phone is a front end on a phone or tablet: its folders have long names the player never sees,
+// and there is no wpmu to share a library with, so start-up says neither.
+func (e *Engine) phone() bool { return e.o.Variant == "mobile" }
 
 // loadSystemRC runs the administrator's startup files (/etc/wpmu/common.rc, then gui.rc;
 // %ProgramData%\WaypointMU on Windows) before everything of the user's. They run whatever the start

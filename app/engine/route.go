@@ -75,7 +75,7 @@ func (e *Engine) plan(w gtfparser.WorldInfo) (Route, bool, bool) {
 
 // sayKind tells, once a connection, what kind it is.
 func (e *Engine) sayKind(s *session) {
-	if s.toldKind || s.dead() {
+	if s.toldKind || s.dead() || s.kindPending {
 		return
 	}
 	s.toldKind = true
@@ -130,7 +130,8 @@ func (e *Engine) rememberConn(s *session, nowTLS bool) {
 // tried once, and remembered only if its certificate is accepted.
 func (e *Engine) offeredTLS(s *session, value string) {
 	port, err := strconv.Atoi(strings.TrimSpace(value))
-	if err != nil || port <= 0 || port > 65535 || Encrypted(s.transport()) || s.offerTried {
+	// (a relayed game is not dialed from here: that would show it this device's address)
+	if err != nil || port <= 0 || port > 65535 || Encrypted(s.transport()) || s.offerTried || s.relay {
 		return
 	}
 	s.offerTried = true

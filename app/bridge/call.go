@@ -91,6 +91,7 @@ func (b *Bridge) Call(method string, args string) (answer string) {
 func (b *Bridge) Close() {
 	b.closing.Do(func() {
 		b.listener.closed.Store(true)
+		b.relay.Shutdown() // the relay keeps the games
 		b.svc.Engine().Close()
 		close(b.done)
 		b.reports.Close()

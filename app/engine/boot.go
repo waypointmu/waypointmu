@@ -122,6 +122,9 @@ func (e *Engine) bootStep(name string) {
 	switch name {
 	case boot.StepTFLib: // the fixed order
 		if e.libDir == "" {
+			if e.phone() {
+				return
+			}
 			e.echo("% The TinyFugue library (tf-lib) is not installed, so TF compatibility is limited. Help > Libraries (or /fetch_libs) downloads it to ~/.wpmu/libs, shared with wpmu.")
 			return
 		}
@@ -135,7 +138,7 @@ func (e *Engine) bootStep(name string) {
 			}
 		}
 	case boot.StepStartup:
-		if e.boot.Cairn() && e.libDir == "" && !mode.Safe {
+		if e.boot.Cairn() && e.libDir == "" && !mode.Safe && !e.phone() {
 			e.echo("% The TinyFugue library (tf-lib) is not installed, so TF compatibility is limited. /lib install tf-lib downloads it.")
 		}
 		e.loadSystemRC()
@@ -157,6 +160,7 @@ func (e *Engine) bootStep(name string) {
 		e.restoreReady = true
 		e.emitOnce("", "boot-restore", map[string]any{})
 	case boot.StepDone:
+		e.bootStepped.Store(true)
 		e.emitOnce("", "boot-done", map[string]any{"mode": mode.String()})
 	}
 }
@@ -171,6 +175,36 @@ func (e *Engine) ClaimAutoConnect() bool {
 		e.restoreClaimed = e.restoreClaimed || ok
 	})
 	return ok
+}
+
+// bootProblem counts an error or warning of the start-up.
+func (e *Engine) bootProblem() {
+	if !e.bootFinished.Load() {
+		e.bootProblems.Add(1)
+	}
+}
+
+// bootReady is the end of start-up, on the loop. A safe start runs no steps after the worlds.
+// The phone apps are told; BootStatus answers at any time.
+func (e *Engine) bootReady() {
+	e.bootFinished.Store(true)
+	if e.phone() {
+		e.emitOnce("", "boot-ready", e.BootStatus())
+	}
+}
+
+// BootStatus is how the start-up went.
+type BootStatus struct {
+	Mode     string `json:"mode"`
+	SafeMode bool   `json:"safeMode"`
+	Done     bool   `json:"done"`
+	Problems int    `json:"problems"` // errors and warnings of the start-up files and packages
+}
+
+// BootStatus may be called from any goroutine, and does not wait for the loop.
+func (e *Engine) BootStatus() BootStatus {
+	return BootStatus{Mode: e.BootMode(), SafeMode: e.safeMode(), Problems: int(e.bootProblems.Load()),
+		Done: e.bootFinished.Load() && (e.bootStepped.Load() || e.safeMode())}
 }
 
 // safeMode reports whether this start loads no libraries.

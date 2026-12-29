@@ -100,11 +100,16 @@ func (b *Bridge) hooks() map[string]func(json.RawMessage) (any, error) {
 		"addonCommands":          arg(func(a hookArgs) (any, error) { return empty(e.AddonCommands(a.Session)), nil }),
 		"runAddonCommand":        num(func(a numbered) (any, error) { return nil, e.RunAddonCommand(a.Session, a.ID) }),
 		"removeAddonCommand":     num(func(a numbered) (any, error) { return e.RemoveAddonCommand(a.Session, a.ID), nil }),
-		"chromeCommands":         arg(func(hookArgs) (any, error) { return empty(e.ChromeCommands()), nil }),
-		"runChromeCommand":       arg(func(a hookArgs) (any, error) { return nil, e.RunChromeCommand(a.Package, a.Set, a.Item) }),
-		"launcherHidden":         arg(func(hookArgs) (any, error) { return empty(e.LauncherHidden()), nil }),
-		"setLauncherHidden":      arg(func(a hookArgs) (any, error) { return nil, e.SetLauncherHidden(a.Ids) }),
-		"slots":                  arg(func(a hookArgs) (any, error) { return empty(e.Slots(a.Session)), nil }),
+		"commandSuggest": take(func(a struct {
+			Text string `json:"text"`
+		}) (any, error) {
+			return e.CommandSuggest(a.Text), nil
+		}),
+		"chromeCommands":    arg(func(hookArgs) (any, error) { return empty(e.ChromeCommands()), nil }),
+		"runChromeCommand":  arg(func(a hookArgs) (any, error) { return nil, e.RunChromeCommand(a.Package, a.Set, a.Item) }),
+		"launcherHidden":    arg(func(hookArgs) (any, error) { return empty(e.LauncherHidden()), nil }),
+		"setLauncherHidden": arg(func(a hookArgs) (any, error) { return nil, e.SetLauncherHidden(a.Ids) }),
+		"slots":             arg(func(a hookArgs) (any, error) { return empty(e.Slots(a.Session)), nil }),
 
 		// GMCP+ widgets and screens
 		"gplusActivate": take(func(a struct {
