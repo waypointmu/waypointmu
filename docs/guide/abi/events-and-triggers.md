@@ -89,6 +89,7 @@ Raised on the bus with `wpmu.events.on(name, fn)`; they carry one object.
 | Event | Who hears it | Payload |
 |---|---|---|
 | `arrangement.changed` | a world package (its own world); a client-level extension (every world) | `{world}`: the arrangement of the world's panels and widgets is another now (`wpmu.ui.arrangement`, api_arrangement.go) |
+| `chrome.changed` | any package's JavaScript | the object `wpmu.ui.chrome.info()` answers: the window's chrome or width class changed |
 | `world.opened` | official client-level extension with `ui:worlds` | `{name}`: a world's session was made |
 | `world.connected` | same | `{name}`: the world's connection is up |
 | `gplus.changed` | a world package (its own world); a client-level extension with `ui:worlds` (every world) | `{world, active, layout, views}`, as `wpmu.world.gplus()` returns it |

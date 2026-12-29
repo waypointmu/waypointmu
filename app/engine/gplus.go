@@ -34,6 +34,7 @@ type gplusState struct {
 	// what the window asked for
 	mode          string // the default view of a place the player has not chosen for
 	reducedMotion bool
+	compact       bool // the window has no room for a whole screen (SetGplusCompact)
 }
 
 type gplusSession struct {
@@ -50,7 +51,8 @@ type gplusSession struct {
 func (e *Engine) gplusCaps() gplus.Caps {
 	return gplus.Caps{Client: WireName, Surface: gplus.Desktop, Classes: []string{"graphical"}, Colour: "truecolor",
 		Cols: e.caps.Cols, Features: append([]string{"animation", gplus.FlexFeature}, gplus.BaseFeatures...),
-		Widgets: slices.Clone(gplusWidgets), ReducedMotion: e.plus.reducedMotion}
+		Widgets: slices.Clone(gplusWidgets), ReducedMotion: e.plus.reducedMotion,
+		Compact: e.plus.compact}
 }
 
 // gplusClient returns the presentation layer, creating it on first use.

@@ -7,7 +7,8 @@ package js
 //
 //	wpmu.ui.commands.set({id, items: [{id, label, icon?, hint?, order?, where?: ["toolbar","menu","palette"], menu?, run}], hide?: [builtinId]})
 //	wpmu.ui.commands.remove(id)
-//	wpmu.ui.chrome.info() -> {platform, titleBar, menuStyle, widthClass, launcher}
+//	wpmu.ui.chrome.info() -> {platform, device, titleBar, menuStyle, widthClass, launcher}
+//	wpmu.events.on("chrome.changed", fn(info))
 //
 // A set adds buttons to the toolbar, entries to a menu (menu: "Tools", "Tools/Layouts"...) and
 // commands to the Quick palette; hide lists built-in command ids (see the guide) the host leaves
@@ -32,12 +33,34 @@ const (
 
 // ChromeInfo is what the host reports about its window (Options.ChromeInfo).
 type ChromeInfo struct {
-	Platform   string `json:"platform"`   // "mac", "windows", "linux", "web"
+	Platform   string `json:"platform"`   // "mac", "windows", "linux", "web", "ios", "android"
+	Device     string `json:"device"`     // "phone", "tablet", "desktop" ("" from a host = "desktop")
 	TitleBar   string `json:"titleBar"`   // "system", "themed", "integrated", "none" (web)
 	MenuStyle  string `json:"menuStyle"`  // "menubar", "hamburger", "native" (macOS)
 	WidthClass string `json:"widthClass"` // "narrow" (under 720 px), "medium", "wide"
 	// Launcher is true when the host draws the brand launcher (every host does).
 	Launcher bool `json:"launcher"`
+}
+
+func (i ChromeInfo) filled() ChromeInfo {
+	if i.Device == "" {
+		i.Device = "desktop"
+	}
+	return i
+}
+
+// ChromeChanged raises chrome.changed with what ui.chrome.info now answers, for the client-level
+// scripts and those of each of sessions. A host calls it on the loop when its window's chrome changed.
+func (rs *Runtimes) ChromeChanged(info ChromeInfo, sessions []string) {
+	b, err := json.Marshal(info.filled())
+	var ev map[string]any
+	if err != nil || json.Unmarshal(b, &ev) != nil {
+		return
+	}
+	rs.bus.Raise("", "chrome.changed", ev)
+	for _, s := range sessions {
+		rs.bus.Raise(s, "chrome.changed", ev)
+	}
 }
 
 // ChromeCommand is one contributed command as a host draws it.
@@ -133,9 +156,9 @@ func init() {
 	API = append(API, chromeAPI...)
 	syncFns["ui.chrome.info"] = func(r *Realm, a args) (any, error) {
 		if f := r.rt.rs.o.ChromeInfo; f != nil {
-			return f(), nil
+			return f().filled(), nil
 		}
-		return ChromeInfo{Platform: "unknown", TitleBar: "system", MenuStyle: "menubar", WidthClass: "wide"}, nil
+		return ChromeInfo{Platform: "unknown", TitleBar: "system", MenuStyle: "menubar", WidthClass: "wide"}.filled(), nil
 	}
 	syncFns["ui.commands.set"] = func(r *Realm, a args) (any, error) {
 		if err := r.needCommands(); err != nil {

@@ -128,6 +128,9 @@ func (e *Engine) WorldFieldsFor(world string) []js.WorldField {
 	return out
 }
 
+// worldFieldsChanged tells a window to ask for the worlds' extension fields again.
+func (e *Engine) worldFieldsChanged() { e.emitOnce("", "world-fields", map[string]any{}) }
+
 // worldEvent raises world.opened or world.connected for the extensions (session "" is the client's).
 func (e *Engine) worldEvent(name, world string) {
 	if e.sc != nil && e.sc.bus != nil {
@@ -228,8 +231,22 @@ func (e *Engine) RunChromeCommand(pkg, set, item string) error {
 // style, width class); wpmu.ui.chrome.info answers with it.
 func (e *Engine) SetChromeInfo(i js.ChromeInfo) {
 	e.chromeMu.Lock()
+	was := e.chrome
 	e.chrome = i
 	e.chromeMu.Unlock()
+	if was == i || !e.running.Load() {
+		return
+	}
+	e.post(func() {
+		if e.sc == nil || e.sc.rs == nil {
+			return
+		}
+		ids := make([]string, 0, len(e.sessions))
+		for id := range e.sessions {
+			ids = append(ids, id)
+		}
+		e.sc.rs.ChromeChanged(i, ids)
+	})
 }
 
 func (e *Engine) chromeInfo() js.ChromeInfo {

@@ -110,6 +110,12 @@ func (r *Realm) needWorlds() (WorldsHost, error) {
 	return h, nil
 }
 
+func (r *Realm) worldFieldsChanged() {
+	if f := r.rt.rs.o.OnWorldFields; f != nil {
+		f()
+	}
+}
+
 // needWorldsPerm is needWorlds without the host (for subscribing to world events).
 func (r *Realm) needWorldsPerm() (struct{}, error) {
 	if !r.clientLevel() {
@@ -247,6 +253,7 @@ func init() {
 			return nil, fmt.Errorf("fields.register: a package may add %d fields", MaxWorldFields)
 		}
 		r.worldFields[f.ID] = f
+		r.worldFieldsChanged()
 		return nil, nil
 	}
 	syncFns["worlds.fields.unregister"] = func(r *Realm, a args) (any, error) {
@@ -254,6 +261,7 @@ func init() {
 			return nil, err
 		}
 		delete(r.worldFields, a.str(0))
+		r.worldFieldsChanged()
 		return nil, nil
 	}
 	syncFns["worlds.getField"] = func(r *Realm, a args) (any, error) {

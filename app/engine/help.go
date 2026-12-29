@@ -4,7 +4,6 @@ package engine
 
 import (
 	"bufio"
-	"os"
 	"path/filepath"
 	"strings"
 )
@@ -51,7 +50,7 @@ func (e *Engine) tfLibNotice() ([]string, bool) {
 	if path == "" {
 		return nil, false
 	}
-	f, err := os.Open(path)
+	f, err := e.openNamed(path)
 	if err != nil {
 		return nil, false
 	}

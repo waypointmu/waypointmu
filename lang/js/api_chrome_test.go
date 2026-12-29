@@ -56,6 +56,15 @@ export function start() {
 	if got := c.run(r, `wpmu.ui.chrome.info().platform`); got != `"windows"` {
 		t.Fatalf("info %s", got)
 	}
+	if got := c.run(r, `wpmu.ui.chrome.info().device`); got != `"desktop"` {
+		t.Fatalf("device %s", got)
+	}
+	heard := c.run(r, `(globalThis.seen = "", wpmu.events.on("chrome.changed", i => { globalThis.seen = i.platform + " " + i.device; }), "on")`)
+	c.rs.ChromeChanged(ChromeInfo{Platform: "ios", Device: "tablet"}, nil)
+	c.loop.RunUntilIdle()
+	if got := c.run(r, `globalThis.seen`); got != `"ios tablet"` {
+		t.Fatalf("chrome.changed %s %s", heard, got)
+	}
 	no := c.extension(true, "c/waypointmu/plain", `export function start() {}`)
 	if got := c.run(no, `wpmu.ui.commands.set({id: "a", items: []})`); !strings.HasPrefix(got, "error") {
 		t.Fatalf("without ui:client: %s", got)

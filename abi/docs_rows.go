@@ -105,7 +105,7 @@ var rowDocs = map[string]rowDoc{
 	"ui.el.tree":                {"Returns an element subtree.", "none (needs window manager)"},
 	"ui.el.update":              {"Applies a set of element changes.", "none (needs window manager)"},
 	"ui.el.window":              {"Runs a window operation on an element.", "none (needs window manager)"},
-	"ui.chrome.info":            {"The window chrome as the host draws it: {platform: mac|windows|linux|web, titleBar, menuStyle: menubar|hamburger|native, widthClass: narrow|medium|wide, launcher}. Read-only, no permission.", "none"},
+	"ui.chrome.info":            {"The window chrome as the host draws it: {platform: mac|windows|linux|web|ios|android, device: phone|tablet|desktop, titleBar, menuStyle: menubar|hamburger|native, widthClass: narrow|medium|wide, launcher}; an iPad is platform ios, device tablet. A change raises the event chrome.changed with the same object. Read-only, no permission.", "none"},
 	"ui.commands.remove":        {"Removes one of this package's command sets (toolbar buttons, menu entries, palette commands); returns whether it existed.", "ui:client"},
 	"ui.commands.set":           {"Sets (replaces) a command set: {id, items:[{id,label,icon?,hint?,order?,where?:[toolbar,menu,palette],menu?,replaces?,run}], hide?:[builtinId]}; up to 24 items and 24 hidden ids, 4 sets per package. The one command registry feeds the toolbar, menus and Quick palette. Client-level extensions only.", "ui:client; hide and order below 100 need ui:chrome.arrange; replaces is for c/waypointmu/* packages"},
 	"ui.menu.section.remove":    {"Removes one of this package's brand-menu sections; returns whether it existed.", "ui:client"},

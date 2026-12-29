@@ -153,7 +153,9 @@ type Options struct {
 	// (wpmu.ui.commands); the host then reads Runtimes.ChromeCommands. ChromeInfo answers
 	// wpmu.ui.chrome.info (the window's platform, title bar, menu style and width class).
 	OnChromeCommands func()
-	ChromeInfo       func() ChromeInfo
+	// OnWorldFields is called when a package added or removed fields of a world (wpmu.worlds.fields)
+	OnWorldFields func()
+	ChromeInfo    func() ChromeInfo
 	// OnSlots is called when the slots of a world changed (wpmu.ui.slot, wpmu.ui.bar), at
 	// most about ten times a second per world; the host then reads Runtimes.Slots(world).
 	OnSlots func(world string)
@@ -836,7 +838,10 @@ func (r *Realm) teardown() {
 	r.workspaces = map[string]*ui.Workspace{}
 	r.wsSubs = map[string]wm.RawFunc{}
 	r.wmSubs = nil
-	r.worldFields = nil
+	if len(r.worldFields) > 0 {
+		r.worldFields = nil
+		r.worldFieldsChanged()
+	}
 	if len(r.sections) > 0 {
 		r.sections = nil
 		r.sectionsChanged()

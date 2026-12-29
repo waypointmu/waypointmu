@@ -385,7 +385,11 @@ func (c *Commands) stdLink(from, world, src string, done Done) bool {
 // and a client-level extension runs client-wide.
 func (m *Manager) LinkStdFolder(world, src string, done Done) bool {
 	world = m.canon(world)
-	src = expandHome(strings.TrimSpace(src))
+	src, err := m.local(strings.TrimSpace(src))
+	if err != nil {
+		done("", err)
+		return true
+	}
 	if !fileExists(filepath.Join(src, "mudpackage.json")) {
 		return false
 	}

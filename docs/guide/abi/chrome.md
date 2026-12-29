@@ -76,11 +76,17 @@ Built-in ids: `worlds`, `quick`, `packages`, `widgets`, `layouts`, `files`, `set
 
 ```js
 wpmu.ui.chrome.info()
-// { platform: "mac"|"windows"|"linux"|"web", titleBar: "system"|"themed"|"integrated"|"none",
+// { platform: "mac"|"windows"|"linux"|"web"|"ios"|"android", device: "phone"|"tablet"|"desktop", titleBar: "system"|"themed"|"integrated"|"none",
 //   menuStyle: "menubar"|"hamburger"|"native", widthClass: "narrow"|"medium"|"wide", launcher: true }
 ```
 
-Read-only. Use it to decide, for example, whether to add a menu entry (`menuStyle: "menubar"`) or only a toolbar button. The window updates it when the menu style, title bar or width class changes.
+Read-only. Use it to decide, for example, whether to add a menu entry (`menuStyle: "menubar"`) or only a toolbar button. The window updates it when the menu style, title bar or width class changes, and `chrome.changed` is raised with the new object:
+
+```js
+wpmu.events.on("chrome.changed", info => { if (info.device === "phone") { /* fewer columns */ } });
+```
+
+An iPad is `platform: "ios"`, `device: "tablet"`. `device` is what the app runs on; `widthClass` is the room there is now (a tablet in split view can be `narrow`). Desktop and web clients report `desktop`, also a web page on a phone.
 
 ## Existing hooks that still apply
 

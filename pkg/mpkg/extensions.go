@@ -339,6 +339,14 @@ func ExtensionsCommand(s *ExtSwitches, h ExtHost, world, args string, out func(s
 		if strings.EqualFold(dir, "off") {
 			dir = ""
 		}
+		if l, ok := h.(interface{ LocalDir(string) (string, error) }); ok && dir != "" {
+			local, err := l.LocalDir(dir)
+			if err != nil {
+				out("% /extensions: " + err.Error())
+				return
+			}
+			dir = local
+		}
 		if err := s.SetDev(rest[1], dir); err != nil {
 			out("% /extensions: " + err.Error())
 			return

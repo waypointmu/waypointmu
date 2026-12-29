@@ -329,7 +329,10 @@ func (c *Commands) Package(world, args string) {
 			c.say(world, PackageUsage)
 			return
 		}
-		if c.stdLink(world, target, expandHome(src), done) {
+		if local, err := c.m.local(src); err != nil {
+			done("", err)
+			return
+		} else if c.stdLink(world, target, local, done) {
 			return
 		}
 		if a.global {
@@ -789,7 +792,12 @@ func (c *Commands) exclude(from, id, worldName string, excluded, globalOnly bool
 
 // linkGlobal links a folder as a client-wide package (the client-level prompt first).
 func (c *Commands) linkGlobal(from, src string, done Done) {
-	abs, err := filepath.Abs(expandHome(strings.TrimSpace(src)))
+	local, err := c.m.local(strings.TrimSpace(src))
+	if err != nil {
+		done("", err)
+		return
+	}
+	abs, err := filepath.Abs(local)
 	if err != nil {
 		done("", err)
 		return

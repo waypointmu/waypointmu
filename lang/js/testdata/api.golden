@@ -1,4 +1,4 @@
-api 62
+api 63
 sync base64.decode(text)
 sync base64.encode(text, options)
 sync clipboard.get()

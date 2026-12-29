@@ -119,6 +119,19 @@ type World struct {
 	// (wpmu.worlds.fields), keyed "<package id>.<field id>": a string or a boolean. They travel with
 	// the world record (saved, exported and imported with it).
 	Ext map[string]any `json:"ext,omitempty"`
+	// Catalog is the World Catalog entry the world came from (waypointmu-ui-common catalog/data.ts
+	// writes it); CatalogSubmission the entry a world was sent to the catalog as.
+	Catalog           *CatalogLink `json:"catalog,omitempty"`
+	CatalogSubmission string       `json:"catalogSubmission,omitempty"`
+	// Favourite is the player's mark in the world list.
+	Favourite bool `json:"favourite,omitempty"`
+}
+
+// CatalogLink is a world's tie to a catalog entry. Following takes the catalog's later changes.
+type CatalogLink struct {
+	ID        string `json:"id"`
+	Version   int64  `json:"version"`
+	Following bool   `json:"following"`
 }
 
 // Limits of World.Ext: the number of values and the length of a key or a text.
@@ -249,6 +262,8 @@ type Settings struct {
 	LibDirs        []string `json:"libDirs,omitempty"`    // extra library folders searched before the shipped library (they override it)
 	WarnUnbalanced bool     `json:"warnUnbalanced"`       // editor mode: ask before sending a buffer with bracket problems
 
+	// ReconnectOnReturn reconnects the phone app's ended sessions when the player comes back to it.
+	ReconnectOnReturn bool `json:"reconnectOnReturn"`
 	// AutoReconnectSquatters brings a lost link to a squatter back by itself (laptop sleep, network drop).
 	AutoReconnectSquatters bool `json:"autoReconnectSquatters"`
 
@@ -458,7 +473,7 @@ func DefaultSettings() Settings {
 		DefaultEncoding: "auto", Truecolor: true, WrapSize: DefaultWrapSize,
 		// bold text in bright colours; game colours are the standard palette and are not blended (no minimum contrast)
 		BoldAsBright: true, OutputColours: OutputColourGame,
-		EditorHeight: DefaultEditorH, SoftcodeJoin: true, StripBlankLines: true, HistoryMax: DefaultHistoryMax, WarnUnbalanced: true, AutoReconnectSquatters: true, TFHideQueries: true, LocalEcho: false,
+		EditorHeight: DefaultEditorH, SoftcodeJoin: true, StripBlankLines: true, HistoryMax: DefaultHistoryMax, WarnUnbalanced: true, AutoReconnectSquatters: true, ReconnectOnReturn: true, TFHideQueries: true, LocalEcho: false,
 		TellScreenReader: "auto",
 		SoundVolume:      70,
 		ScriptErrors:     "output", ScriptStackTraces: true,

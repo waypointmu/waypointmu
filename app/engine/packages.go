@@ -38,6 +38,7 @@ func (e *Engine) pkgManager() *mpkg.Manager {
 	data := e.data
 	e.pkgs = mpkg.NewManager(mpkg.Options{
 		DataDir:    data,
+		Local:      e.localFiles(data),
 		Managed:    e.managedHook(),
 		Perms:      func() *perm.Manager { return e.scr().pm },
 		MudletHome: e.mudletHome,

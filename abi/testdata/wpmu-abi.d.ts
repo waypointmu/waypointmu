@@ -2064,7 +2064,7 @@ declare namespace wpmu {
       };
       chrome: {
         /**
-         * The window chrome as the host draws it: {platform: mac|windows|linux|web, titleBar, menuStyle: menubar|hamburger|native, widthClass: narrow|medium|wide, launcher}. Read-only, no permission.
+         * The window chrome as the host draws it: {platform: mac|windows|linux|web|ios|android, device: phone|tablet|desktop, titleBar, menuStyle: menubar|hamburger|native, widthClass: narrow|medium|wide, launcher}; an iPad is platform ios, device tablet. A change raises the event chrome.changed with the same object. Read-only, no permission.
          * Permission: none.
          */
         info(): void;

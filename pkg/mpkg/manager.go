@@ -70,6 +70,9 @@ type Asker interface {
 
 // Options configure a Manager.
 type Options struct {
+	// Local says where a file or folder named for an install or a link really is, or refuses it
+	// (phones: only the player's own files and the engine's). Nil: any file of the computer.
+	Local func(name string) (string, error)
 	// DataDir is the data folder (~/.wpmu): the per-world package lists are under
 	// <DataDir>/packages/<world>/, .wpk files under <DataDir>/packages/<world>/wpk/<id>/.
 	DataDir string
@@ -611,7 +614,11 @@ func (m *Manager) Install(q Request, done Done) {
 		done.call("", errors.New("install what? A repository name, a file or a URL"))
 		return
 	}
-	arg = expandHome(arg)
+	arg, err := m.local(arg)
+	if err != nil {
+		done.call("", err)
+		return
+	}
 	if !fileExists(arg) && !isURL(arg) && !IsArchiveName(strings.ToLower(arg)) {
 		if err := m.managedErr(arg, "installed or changed"); err != nil {
 			done.call("", err)
@@ -648,6 +655,24 @@ func isURL(s string) bool {
 func fileExists(p string) bool {
 	st, err := os.Stat(p)
 	return err == nil && !st.IsDir()
+}
+
+// local is expandHome for a name that may be a file of this computer. With Options.Local, a name
+// that looks like one, or is one, goes through it; a package's name or a URL is left alone.
+func (m *Manager) local(p string) (string, error) {
+	if m.o.Local == nil {
+		return expandHome(p), nil
+	}
+	if p == "" || isURL(p) {
+		return p, nil
+	}
+	if filepath.IsAbs(p) || strings.HasPrefix(p, "~") || strings.HasPrefix(p, ".") || strings.Contains(p, "..") {
+		return m.o.Local(p)
+	}
+	if _, err := os.Stat(p); err == nil {
+		return m.o.Local(p)
+	}
+	return p, nil
 }
 
 func expandHome(p string) string {
@@ -1105,7 +1130,11 @@ func (m *Manager) Link(world, p string, done Done) {
 		return
 	}
 	world = m.canon(world)
-	p = expandHome(strings.TrimSpace(p))
+	p, err := m.local(strings.TrimSpace(p))
+	if err != nil {
+		done.call("", err)
+		return
+	}
 	abs, err := filepath.Abs(p)
 	if err != nil {
 		done.call("", err)

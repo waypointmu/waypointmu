@@ -15,12 +15,21 @@ package bridge
 import (
 	"encoding/json"
 	"fmt"
-	"sort"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
 
+	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/app"
 	"github.com/waypointmu/waypointmu/app/config"
 	"github.com/waypointmu/waypointmu/app/engine"
+	"github.com/waypointmu/waypointmu/app/errreport"
+	"github.com/waypointmu/waypointmu/app/fsview"
+	"github.com/waypointmu/waypointmu/app/notify"
 	"github.com/waypointmu/waypointmu/front/gui"
+	"github.com/waypointmu/waypointmu/lang/js"
 )
 
 // Listener receives the engine's events. It may be called from any goroutine.
@@ -38,91 +47,181 @@ type Secrets interface {
 
 // Bridge is one running client.
 type Bridge struct {
-	svc     *app.Service
-	methods map[string]func(json.RawMessage) (any, error)
+	svc      *app.Service
+	listener *guard
+	reports  *errreport.Collector
+	lines    chan gui.Line // game lines for the notification matcher
+	done     chan struct{}
+	closing  sync.Once
+	rulesMu  sync.Mutex      // guards rules and muted
+	muted    map[string]bool // sessions muted that have no saved world
+	rules    notify.Rules
+	// what the app runs on (Options.Platform, Options.Device)
+	platform, device string
+	methods          map[string]func(json.RawMessage) (any, error)
+}
+
+// Options is what a shell may tell StartWith. DataDir and Version are Start's.
+type Options struct {
+	// DataDir holds the engine's own files: settings, worlds, pins, history, packages.
+	DataDir string
+	Version string
+	// UserDir is the player's folder. With it, scripts see only that folder (as /home/waypoint)
+	// and read-only /etc, /usr and /var under DataDir (app/fsview), and programs are refused. The
+	// process's HOME, WPMU_HOME and working folder are set to match. Keep it apart from DataDir.
+	// "" leaves scripts the whole file system, as on a desktop.
+	UserDir string
+	// Platform and Device say what the app runs on, for wpmu.ui.chrome.info: "ios" or "android",
+	// and "phone" or "tablet" (an iPad is ios, tablet). The page's setChromeInfo cannot change them.
+	Platform, Device string
+	// OSVersion is the system's version and ReportURL the site's REST base for anonymous error
+	// reports (app/errreport). With no ReportURL reports are queued and not sent.
+	OSVersion, ReportURL string
+	// Remote carries out the player's /remote, for development builds only; nil in a release.
+	Remote func(tab, verb string)
 }
 
 // Start opens the worlds and settings in dataDir and starts the engine.
 func Start(dataDir string, version string, secrets Secrets, listener Listener) (*Bridge, error) {
-	cfg, err := config.Open(dataDir)
+	return StartWith(Options{DataDir: dataDir, Version: version}, secrets, listener)
+}
+
+// StartWith is Start with more to say.
+func StartWith(o Options, secrets Secrets, to Listener) (*Bridge, error) {
+	listener := &guard{to: to}
+	var files *fsview.Views
+	home := ""
+	if o.UserDir != "" {
+		var err error
+		if files, err = fsview.New(fsview.Layout{SystemDir: o.DataDir, UserDir: o.UserDir}); err != nil {
+			return nil, fmt.Errorf("the file folders could not be opened: %w", err)
+		}
+		home = files.UserDir()
+		for k, v := range map[string]string{"HOME": home, "WPMU_HOME": o.DataDir} {
+			if err := os.Setenv(k, v); err != nil {
+				return nil, err
+			}
+		}
+		// relative names that the interpreter opens itself (/log, tfopen) are the player's
+		if err := os.Chdir(home); err != nil {
+			return nil, fmt.Errorf("the file folders could not be opened: %w", err)
+		}
+	}
+	followContainer(o.DataDir)
+	cfg, err := config.Open(o.DataDir)
 	if err != nil {
 		return nil, fmt.Errorf("the settings could not be read: %w", err)
 	}
 	st := cfg.Settings()
+	b := &Bridge{listener: listener, muted: map[string]bool{}, platform: o.Platform, device: o.Device,
+		lines: make(chan gui.Line, 1000), done: make(chan struct{}),
+		reports: errreport.New(errreport.Options{Dir: filepath.Join(o.DataDir, "reports"), URL: o.ReportURL,
+			Version: o.Version, OS: o.Platform, OSVersion: o.OSVersion, Device: o.Device})}
 	eng, err := engine.New(engine.Options{
+		ScriptError: func(lang, pkg, text string) {
+			b.reports.Add(errreport.Error{Kind: errreport.Script, Lang: lang, Package: pkg, Message: text})
+		},
 		Emit: gui.EmitFunc(func(name string, data any) {
-			b, err := json.Marshal(data)
+			b.watch(name, data)
+			out, err := json.Marshal(data)
 			if err != nil {
 				return
 			}
-			listener.Event(name, string(b))
+			listener.Event(name, string(out))
 		}),
-		Version:    version,
-		Variant:    "mobile",
-		NoSystemRC: true,
-		LocalEcho:  st.LocalEcho,
-		EmojiType:  st.EmojiType,
-		DataDir:    dataDir,
-		HistoryDir: config.HistoryDir(dataDir),
-		HistoryMax: func() int { return cfg.Settings().HistoryMax },
+		Version:      o.Version,
+		Variant:      "mobile",
+		NoSystemRC:   true,
+		Screens:      true, // the page frames a package's own web page, sandboxed (screenPage)
+		Clipboard:    phoneClipboard{listener},
+		LocalEcho:    st.LocalEcho,
+		EmojiType:    st.EmojiType,
+		DataDir:      o.DataDir,
+		Home:         home,
+		Files:        files,
+		Remote:       o.Remote,
+		PermFile:     filepath.Join(o.DataDir, "client-grants.json"),
+		Worlds:       func() []gtfparser.WorldInfo { return tfWorlds(cfg) },
+		SavedWorldID: savedWorldID(cfg),
+		HistoryDir:   config.HistoryDir(o.DataDir),
+		HistoryMax:   func() int { return cfg.Settings().HistoryMax },
 	})
 	if err != nil {
 		return nil, fmt.Errorf("the engine could not start: %w", err)
 	}
+	eng.SetWorldRecords(phoneWorlds{cfg}) // wpmu.worlds: the saved worlds (worlds.go)
 	svc := app.NewService(eng, cfg, secrets)
 	svc.ApplySettings()
 	eng.Start()
-	b := &Bridge{svc: svc}
+	b.svc = svc
+	b.rules, _ = notify.Load(b.rulesPath())
+	go b.matchLines()
+	if o.Platform != "" {
+		b.setChrome(js.ChromeInfo{})
+	}
 	b.methods = b.table()
+	for _, more := range []map[string]func(json.RawMessage) (any, error){b.setA(), b.reporting(), b.widgets(), b.hooks()} {
+		for name, fn := range more {
+			b.methods[name] = fn
+		}
+	}
 	return b, nil
 }
 
-// Close ends every connection.
-func (b *Bridge) Close() { b.svc.Engine().Close() }
-
-// Call runs one method. args is a JSON object of its arguments ("" for none). The answer is
-// {"ok": value} or {"error": "what went wrong"}; Call itself never fails.
-func (b *Bridge) Call(method string, args string) string {
-	out := func(v any) string {
-		s, err := json.Marshal(v)
-		if err != nil {
-			s, _ = json.Marshal(map[string]string{"error": err.Error()})
+// setChrome gives the engine the page's chrome with the shell's platform and device over it.
+func (b *Bridge) setChrome(i js.ChromeInfo) {
+	if b.platform != "" {
+		i.Platform = b.platform
+	}
+	if b.device != "" {
+		i.Device = b.device
+	}
+	if i.TitleBar == "" {
+		i.TitleBar = "none"
+	}
+	if i.MenuStyle == "" {
+		i.MenuStyle = "native"
+	}
+	if i.WidthClass == "" {
+		i.WidthClass = "narrow"
+		if i.Device == "tablet" {
+			i.WidthClass = "medium"
 		}
-		return string(s)
 	}
-	fn := b.methods[method]
-	if fn == nil {
-		return out(map[string]string{"error": fmt.Sprintf("%s is not available in this app", method)})
-	}
-	if args == "" {
-		args = "{}"
-	}
-	v, err := fn(json.RawMessage(args))
-	if err != nil {
-		return out(map[string]string{"error": err.Error()})
-	}
-	return out(map[string]any{"ok": v})
+	b.svc.Engine().SetChromeInfo(i)
 }
 
-// Methods lists what Call knows, sorted, as a JSON array.
-func (b *Bridge) Methods() string {
-	names := make([]string, 0, len(b.methods))
-	for n := range b.methods {
-		names = append(names, n)
+// tfWorlds are the saved worlds as TinyFugue defines them, so /connect knows them.
+func tfWorlds(cfg *config.Store) []gtfparser.WorldInfo {
+	var out []gtfparser.WorldInfo
+	for _, w := range cfg.Worlds() {
+		t := gtfparser.WorldInfo{Name: config.TFWorldName(w.Name), Type: w.Type, Host: w.Host, Port: strconv.Itoa(w.Port), SSL: w.TLS, Password: cfg.FilePassword(w.ID), Charset: w.Encoding}
+		if w.Login != nil {
+			t.Character = w.Login.CharName
+		}
+		out = append(out, t)
 	}
-	sort.Strings(names)
-	s, _ := json.Marshal(names)
-	return string(s)
+	return out
 }
 
-// take decodes a method's arguments and runs it.
-func take[A any](fn func(A) (any, error)) func(json.RawMessage) (any, error) {
-	return func(raw json.RawMessage) (any, error) {
-		var a A
-		if err := json.Unmarshal(raw, &a); err != nil {
-			return nil, fmt.Errorf("the arguments could not be read: %w", err)
+// savedWorldID names the saved world an open world is: the one at its address, else by name.
+func savedWorldID(cfg *config.Store) func(name, host string, port int) string {
+	return func(name, host string, port int) string {
+		var hit []config.World
+		for _, w := range cfg.Worlds() {
+			if w.Port == port && strings.EqualFold(w.Host, host) {
+				hit = append(hit, w)
+			}
 		}
-		return fn(a)
+		if len(hit) == 1 {
+			return hit[0].ID
+		}
+		for _, w := range hit {
+			if name != "" && (strings.EqualFold(w.Name, name) || strings.HasPrefix(strings.ToLower(name), strings.ToLower(w.Name)+" @")) {
+				return w.ID
+			}
+		}
+		return ""
 	}
 }
 

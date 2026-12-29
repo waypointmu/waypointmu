@@ -501,6 +501,10 @@ func cloneWorlds(in []World) []World {
 		if w.Ext != nil {
 			out[i].Ext = maps.Clone(w.Ext)
 		}
+		if w.Catalog != nil {
+			l := *w.Catalog
+			out[i].Catalog = &l
+		}
 	}
 	return out
 }

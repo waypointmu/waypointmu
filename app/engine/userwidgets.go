@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -504,14 +503,14 @@ func (e *Engine) UserWidgetScriptRead(path string) (string, error) {
 	if err := widgetScriptPath(path); err != nil {
 		return "", err
 	}
-	st, err := os.Stat(path)
+	st, err := e.statNamed(path)
 	if err != nil {
 		return "", err
 	}
 	if st.Size() > maxWidgetScript {
 		return "", errors.New("the file is too large to edit here")
 	}
-	b, err := os.ReadFile(path)
+	b, err := e.readNamed(path)
 	return string(b), err
 }
 
@@ -524,7 +523,7 @@ func (e *Engine) UserWidgetScriptSave(path, text string) error {
 	if len(text) > maxWidgetScript {
 		return errors.New("the script is too large")
 	}
-	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+	if err := e.writeNamed(path, []byte(text)); err != nil {
 		return err
 	}
 	return e.Do(func() {

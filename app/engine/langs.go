@@ -193,6 +193,9 @@ func (e *Engine) scriptReport(lang, level, pkg, world, text string) {
 	if pkg != "" && pkg != "console" {
 		who += " " + pkg
 	}
+	if level == "error" && e.o.ScriptError != nil && pkg != "" && pkg != "console" {
+		e.o.ScriptError(lang, pkg, text)
+	}
 	if level != "error" && level != "warn" {
 		e.echo("% " + who + ": " + text)
 		return

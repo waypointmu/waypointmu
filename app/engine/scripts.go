@@ -13,7 +13,6 @@ import (
 	"errors"
 	"io/fs"
 	"log/slog"
-	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -515,14 +514,7 @@ func (h luaHost) Schedule(d time.Duration, fn func()) func() {
 	return func() { h.e.loop.Stop(id) }
 }
 
-func (h luaHost) path(name string) string {
-	if filepath.IsAbs(name) {
-		return name
-	}
-	return filepath.Join(h.e.luaDir(), filepath.FromSlash(name))
-}
-
-func (h luaHost) ReadScript(name string) ([]byte, error) { return os.ReadFile(h.path(name)) }
+func (h luaHost) ReadScript(name string) ([]byte, error) { return h.e.readScript(name, h.e.luaDir()) }
 
 func (h luaHost) ListScripts() ([]string, error) {
 	root := h.e.luaDir()
@@ -604,6 +596,7 @@ func (e *Engine) jsRuntimes() (*js.Runtimes, error) {
 		Session:            func(world string) string { return world },
 		OnMenuSections:     e.menuSectionsChanged, // wpmu.ui.menu.section (worlds.go)
 		OnChromeCommands:   e.menuCommandsChanged, // wpmu.ui.commands (worlds.go)
+		OnWorldFields:      e.worldFieldsChanged,  // wpmu.worlds.fields (worlds.go)
 		ChromeInfo:         e.chromeInfo,          // wpmu.ui.chrome.info (worlds.go)
 		OnSlots:            e.slotsChanged,        // wpmu.ui.slot, wpmu.ui.bar, wpmu.ui.target (slots.go)
 		Slots:              sc.slots,
@@ -727,7 +720,7 @@ func (e *Engine) loadJS(w, name string) {
 	if !filepath.IsAbs(path) {
 		path = filepath.Join(e.jsDir(), filepath.FromSlash(name))
 	}
-	src, err := os.ReadFile(path)
+	src, err := e.readScript(name, e.jsDir())
 	if err != nil {
 		e.echo("% /loadjs: " + err.Error())
 		return
@@ -1180,7 +1173,7 @@ func (e *Engine) gmcpFeed(s *session, name, raw string) {
 
 // execList is the player's list of programs wpmu.exec may run; nil without a data folder.
 func (e *Engine) execList() js.ExecList {
-	if e.data == "" {
+	if e.data == "" || e.o.Files != nil { // no programs on phones
 		return nil
 	}
 	return js.NewFileExecList(filepath.Join(e.data, "exec-allowed.json"))

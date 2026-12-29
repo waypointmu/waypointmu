@@ -14,6 +14,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/waypointmu/waypointmu/app/fsview"
 	"github.com/waypointmu/waypointmu/debug"
 	"github.com/waypointmu/waypointmu/devtools"
 	"github.com/waypointmu/waypointmu/diaglog"
@@ -51,6 +52,9 @@ const WireName = "WaypointMU"
 
 // Options configure an Engine.
 type Options struct {
+	// Files confines every file a script opens to the player's folder and the read-only system
+	// folders (phones, app/fsview). Nil, desktop and web: scripts use the host's files.
+	Files *fsview.Views
 	// Remote carries out the player's /remote ("", inspect, act, off) typed in tab; it asks first.
 	// Called on the loop, so it must not block.
 	Remote func(tab, verb string)
@@ -59,7 +63,9 @@ type Options struct {
 	Updater AppUpdater
 	Emit    gui.Emitter // the window's events (required)
 	Version string      // the client's version
-	Variant string      // what /version calls this front, "desktop" by default
+	// ScriptError hears a package's script errors (the phone apps' error reports); nil: nobody.
+	ScriptError func(lang, pkg, text string)
+	Variant     string // what /version calls this front, "desktop" by default
 	// NoSystemRC skips the administrator's startup files (root or developer mode only); SystemDir and
 	// SystemOwner move that folder and say who may own its files (tests): /etc/wpmu and root by default.
 	NoSystemRC  bool
@@ -302,6 +308,7 @@ func New(o Options) (*Engine, error) {
 	e.host = tf.NewHost(e)
 	e.in = gtfparser.New(e.host, gtfparser.WithoutEnvironment(), gtfparser.WithIdentity(e.identity()))
 	e.host.Attach(e.in)
+	e.confine()                          // files.go: before anything is loaded
 	tf.SetFront(e.in, tf.FrontGUI)       // %wpmu_front, before any startup file
 	e.in.SetVar("wpmu_os", runtime.GOOS) // windows, darwin, linux, or js in the browser: cairn-tf's keyboard style picks by it
 	for _, f := range []string{"256colors", "IPv6", "MCCPv2", "ssl"} {
