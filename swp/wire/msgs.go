@@ -86,6 +86,8 @@ type Challenge struct {
 	// It is sent before hello so a client can refuse a mismatched server without
 	// revealing its public key.
 	Kind string `json:"kind,omitempty"`
+	// PairHost says the relay has a public address a pairing can be bound to (pake.go).
+	PairHost bool `json:"pairHost,omitempty"`
 }
 
 // Welcome completes authentication.

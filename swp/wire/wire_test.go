@@ -109,10 +109,19 @@ func (r *rig) dial(opts ClientOptions) (*Client, error) {
 		code, _, _ := r.as.NewPairing()
 		opts.PairCode = code
 	}
+	if opts.User == "" && opts.PairCode != "" {
+		r.enrol(opts.Key, opts.PairCode)
+		opts.PairCode = ""
+	}
 	opts.InsecureLoopback = true
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	return Dial(ctx, r.url, opts)
+}
+
+// enrol registers key as a pairing with code would (pake_test.go runs the exchange itself).
+func (r *rig) enrol(key ed25519.PrivateKey, code string) {
+	_, _ = r.as.PairRedeem("test", auth.NormalizeCode(code), auth.PublicKeyB64(key), "dev")
 }
 
 func (r *rig) rawAuthed() (*websocket.Conn, ed25519.PrivateKey) {
@@ -129,8 +138,9 @@ func (r *rig) rawAuthed() (*websocket.Conn, ed25519.PrivateKey) {
 	_ = json.Unmarshal(data, &ch)
 	key, _ := auth.GenerateKey()
 	code, _, _ := r.as.NewPairing()
+	r.enrol(key, code)
 	sig, _ := auth.SignNonce(key, ch.Nonce)
-	b, _ := json.Marshal(Hello{V: 1, T: THello, PublicKey: auth.PublicKeyB64(key), Sig: sig, PairCode: code})
+	b, _ := json.Marshal(Hello{V: 1, T: THello, PublicKey: auth.PublicKeyB64(key), Sig: sig})
 	_ = ws.Write(ctx, websocket.MessageText, b)
 	_, data, err = ws.Read(ctx)
 	if err != nil || !strings.Contains(string(data), `"welcome"`) {
@@ -204,7 +214,8 @@ func TestAuthRejected(t *testing.T) {
 	for range 5 {
 		_, _ = r.dial(ClientOptions{Key: key, PairCode: "AAAA-BBBB"})
 	}
-	_, err = r.dial(ClientOptions{})
+	other, _ := auth.GenerateKey()
+	_, err = r.dial(ClientOptions{Key: other})
 	if !errors.As(err, &pe) || pe.Code != proto.ErrRateLimited {
 		t.Fatalf("expected rate_limited, got %v", err)
 	}
@@ -412,13 +423,14 @@ func TestReplayedNonceRejected(t *testing.T) {
 	defer cancel()
 	key, _ := auth.GenerateKey()
 	code, _, _ := r.as.NewPairing()
+	r.enrol(key, code)
 	// connection A: capture a valid hello
 	a, _, _ := websocket.Dial(ctx, r.url, nil)
 	var cha Challenge
 	_, d, _ := a.Read(ctx)
 	_ = json.Unmarshal(d, &cha)
 	sig, _ := auth.SignNonce(key, cha.Nonce)
-	hello, _ := json.Marshal(Hello{V: 1, T: THello, PublicKey: auth.PublicKeyB64(key), Sig: sig, PairCode: code})
+	hello, _ := json.Marshal(Hello{V: 1, T: THello, PublicKey: auth.PublicKeyB64(key), Sig: sig})
 	a.CloseNow()
 	// connection B has a different nonce: the captured hello must fail
 	b, _, _ := websocket.Dial(ctx, r.url, nil)

@@ -31,6 +31,12 @@ func (e *Engine) install() {
 	e.installWorldCommands()                // worldcmds.go: /addworld, wpmu_dialog() and wpmu_typed() (cairn-worlds.tf)
 	e.installMenuCommand()                  // menucmd.go: /wpmu_menu
 	tf.WrapConnect(e.in, e.o.Relays)        // /connect -r and -L (relays.go)
+	if e.o.SystemLoader != "" {
+		e.installJail() // jail.go
+	}
+	if e.o.LogDir != "" {
+		e.installLogDir()
+	}
 	for name, f := range cmds {
 		e.in.RegisterCommand(name, func(_ *gtfparser.Interp, args string) gtfparser.Value {
 			f(args)

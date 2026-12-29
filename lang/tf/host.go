@@ -55,6 +55,7 @@ func (h *Host) Attach(in *gtfparser.Interp) {
 	h.in = in
 	in.RegisterCommand("reconnect", h.cmdReconnect)
 	h.attachPackages(in)
+	h.attachProtocol(in)
 }
 
 // Interp is the interpreter the host serves.

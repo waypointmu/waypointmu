@@ -270,6 +270,13 @@ func newRig(t *testing.T, tlsOn bool, mod func(*wire.ServerConfig)) *rig {
 	return r
 }
 
+func (r *rig) enrol(t *testing.T, key ed25519.PrivateKey, role, name string) {
+	t.Helper()
+	if _, err := r.as.PairRedeem("test", auth.NormalizeCode(r.pairCode(t, role)), auth.PublicKeyB64(key), name); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func (r *rig) pairCode(t *testing.T, role string) string {
 	t.Helper()
 	code, _, err := r.as.NewPairingRole(0, role)
@@ -359,11 +366,12 @@ func (r *rig) link(t *testing.T, sink head.Head, role string, mod func(*LinkConf
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := LinkConfig{URL: r.url, InsecureLoopback: true, Key: key, PairCode: r.pairCode(t, role), DeviceName: "test head", Sink: sink,
+	cfg := LinkConfig{URL: r.url, InsecureLoopback: true, Key: key, DeviceName: "test head", Sink: sink,
 		Fingerprint: r.fp}
 	if mod != nil {
 		mod(&cfg)
 	}
+	r.enrol(t, cfg.Key, role, cfg.DeviceName)
 	l := NewLink(cfg)
 	t.Cleanup(l.Close)
 	return l

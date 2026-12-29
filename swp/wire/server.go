@@ -14,7 +14,10 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
+	"net/url"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -53,6 +56,12 @@ type ServerConfig struct {
 	// TLSBinding is the server's TLS certificate fingerprint (tlsutil format; nil without TLS). An
 	// ssh-key login signs it together with the challenge, so a signature cannot be used on another server.
 	TLSBinding []byte
+	// PublicURL is the wss:// address clients use when a TLS proxy stands in front of the server, or
+	// its certificate is one their system trusts. A client that verified the certificate may then
+	// pair against this name instead of pinning (pake.go). Its path is served too.
+	PublicURL string
+	// TrustedProxies are the addresses whose X-Forwarded-For is believed, for the rate limit.
+	TrustedProxies []netip.Prefix
 	// Zlink announces feature "zlink" (zlink.go): a client that offers it gets compressed frames
 	// above a size threshold. Off by default; a server without it is byte-identical on the wire.
 	Zlink bool
@@ -127,6 +136,9 @@ func (s *Server) Handler() http.Handler {
 		path = "/swp"
 	}
 	mux.HandleFunc(path, s.serveWS)
+	if u, err := url.Parse(s.cfg.PublicURL); err == nil && u.Path != "" && u.Path != "/" && u.Path != path {
+		mux.HandleFunc("GET "+u.Path, s.serveWS) // a proxy that does not strip its prefix
+	}
 	return mux
 }
 
@@ -336,10 +348,30 @@ func (c *client) idle() time.Duration {
 
 // ---------------------------------------------------------------- handler
 
-func remoteIP(r *http.Request) string {
+// clientIP is the address the rate limit counts: the peer's, or, when the peer is a trusted proxy,
+// the last address in X-Forwarded-For that is not one.
+func (s *Server) clientIP(r *http.Request) string {
 	h, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
-		return r.RemoteAddr
+		h = r.RemoteAddr
+	}
+	trusted := func(ip string) bool {
+		a, err := netip.ParseAddr(ip)
+		return err == nil && slices.ContainsFunc(s.cfg.TrustedProxies, func(p netip.Prefix) bool { return p.Contains(a.Unmap()) })
+	}
+	if !trusted(h) {
+		return h
+	}
+	hops := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")
+	for i := len(hops) - 1; i >= 0; i-- {
+		a, err := netip.ParseAddr(strings.TrimSpace(hops[i]))
+		if err != nil {
+			break
+		}
+		h = a.Unmap().String()
+		if !trusted(h) {
+			break
+		}
 	}
 	return h
 }
@@ -396,7 +428,7 @@ func (s *Server) serveWS(w http.ResponseWriter, r *http.Request) {
 		fail(proto.ErrInternal, "entropy failure")
 		return
 	}
-	if err := s.writeDirect(ctx, ws, Challenge{V: proto.Version, T: TChallenge, Nonce: base64.StdEncoding.EncodeToString(nonce), Server: s.cfg.ServerName, Kind: s.cfg.Kind}); err != nil {
+	if err := s.writeDirect(ctx, ws, Challenge{V: proto.Version, T: TChallenge, Nonce: base64.StdEncoding.EncodeToString(nonce), Server: s.cfg.ServerName, Kind: s.cfg.Kind, PairHost: s.cfg.PublicURL != ""}); err != nil {
 		return
 	}
 	rctx, rcancel := context.WithTimeout(ctx, s.cfg.AuthTimeout)
@@ -406,6 +438,10 @@ func (s *Server) serveWS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	env, err := proto.ParseEnvelope(data)
+	if err == nil && env.T == TPairStart {
+		s.servePair(ctx, ws, s.clientIP(r), nonce, data, fail)
+		return
+	}
 	if err != nil || env.T != THello {
 		fail(proto.ErrAuthFailed, "expected hello")
 		return
@@ -423,21 +459,21 @@ func (s *Server) serveWS(w http.ResponseWriter, r *http.Request) {
 		kb, _ := base64.StdEncoding.DecodeString(hello.SSHKey)
 		sb, _ := base64.StdEncoding.DecodeString(hello.SSHSig)
 		var p auth.Principal
-		p, err = s.cfg.Auth.AuthenticateUser(remoteIP(r), auth.UserRequest{User: hello.User, SSHKey: kb, SSHSig: sb,
+		p, err = s.cfg.Auth.AuthenticateUser(s.clientIP(r), auth.UserRequest{User: hello.User, SSHKey: kb, SSHSig: sb,
 			PublicKey: hello.PublicKey, Sig: hello.Sig, PairCode: hello.PairCode, DeviceName: hello.DeviceName}, nonce, s.cfg.TLSBinding)
 		if err == nil {
 			userName = p.User
 			dev = auth.Device{DeviceID: auth.DeviceID([]byte(p.Fingerprint)), Name: p.User + " (" + hello.DeviceName + ")", Role: p.Role}
 		}
 	} else {
-		dev, err = s.cfg.Auth.Authenticate(remoteIP(r), auth.Request{PublicKey: hello.PublicKey, Sig: hello.Sig, PairCode: hello.PairCode, DeviceName: hello.DeviceName}, nonce)
+		dev, err = s.cfg.Auth.Authenticate(s.clientIP(r), auth.Request{PublicKey: hello.PublicKey, Sig: hello.Sig, DeviceName: hello.DeviceName}, nonce)
 	}
 	switch {
 	case errors.Is(err, auth.ErrRateLimited):
 		fail(proto.ErrRateLimited, "too many failed attempts, try again later")
 		return
 	case errors.Is(err, auth.ErrAuthFailed):
-		s.log.Warn("wire: auth failed", "ip", remoteIP(r))
+		s.log.Warn("wire: auth failed", "ip", s.clientIP(r))
 		fail(proto.ErrAuthFailed, "authentication failed")
 		return
 	case err != nil:
@@ -513,7 +549,7 @@ func (s *Server) serveWS(w http.ResponseWriter, r *http.Request) {
 		c.Close("welcome write failed")
 		return
 	}
-	s.log.Info("wire: client authenticated", "device", dev.DeviceID, "name", dev.Name, "ip", remoteIP(r))
+	s.log.Info("wire: client authenticated", "device", dev.DeviceID, "name", dev.Name, "ip", s.clientIP(r))
 
 	var wwg sync.WaitGroup
 	wwg.Go(func() { ; c.writeLoop() })

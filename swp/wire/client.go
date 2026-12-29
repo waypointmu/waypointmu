@@ -9,6 +9,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/tls"
+	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -52,6 +53,10 @@ type ClientOptions struct {
 	Caps              proto.Caps
 	PinnedFingerprint string // AA:BB:... ; empty = trust on first use (read ServerFingerprint after Dial)
 	InsecureLoopback  bool   // allow ws:// to loopback
+	// VerifyRoots makes an empty PinnedFingerprint mean ordinary certificate verification (the
+	// system's roots, or RootCAs, and the host name) instead of trust on first use.
+	VerifyRoots bool
+	RootCAs     *x509.CertPool
 	// TLSTune, if set, may adjust the TLS configuration of a wss:// connection (cipher suites, versions) after the
 	// fingerprint pinning is in place; used by tests of what a restricted client does.
 	TLSTune func(*tls.Config)
@@ -247,6 +252,9 @@ func Dial(ctx context.Context, rawURL string, opts ClientOptions) (*Client, erro
 	switch u.Scheme {
 	case "wss":
 		cfg := tlsutil.PinnedConfig(opts.PinnedFingerprint, func(fp string) { c.serverFP.Store(fp) })
+		if opts.PinnedFingerprint == "" && opts.VerifyRoots {
+			cfg = &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: opts.RootCAs}
+		}
 		if opts.TLSTune != nil {
 			opts.TLSTune(cfg)
 		}
@@ -321,6 +329,9 @@ func Dial(ctx context.Context, rawURL string, opts ClientOptions) (*Client, erro
 	caps := opts.Caps
 	hello := Hello{V: proto.Version, T: THello, Client: name, DeviceName: opts.DeviceName, Label: control.CleanName(opts.Label),
 		Sig: sig, PairCode: opts.PairCode, Caps: &caps}
+	if opts.User == "" && opts.SSH == nil {
+		hello.PairCode = "" // a device pairs with Pair; only a named user enrols with a code
+	}
 	switch {
 	case sshHello != nil:
 		hello.User, hello.SSHKey, hello.SSHSig = sshHello.User, sshHello.SSHKey, sshHello.SSHSig

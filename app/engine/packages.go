@@ -515,6 +515,17 @@ func (e *Engine) PackageList(world string) []PkgInfo {
 	return out
 }
 
+// AllPackages lists every installed package, those of single worlds too (a bug report).
+func (e *Engine) AllPackages() []PkgInfo {
+	out := []PkgInfo{}
+	_ = e.Do(func() {
+		for _, r := range e.pkgManager().Everything() {
+			out = append(out, pkgInfoOf(r, nil))
+		}
+	})
+	return out
+}
+
 // PackageLeft is what a package that is not installed (any more) still has running in a world:
 // after an uninstall it is empty ("Nothing it made is left").
 func (e *Engine) PackageLeft(world, name string) map[string]int {

@@ -13,7 +13,7 @@ func TestCatalogAndFavouriteAreKept(t *testing.T) {
 	}
 	link := CatalogLink{ID: "e1", Version: 3, Following: true}
 	l := link
-	w, err := s.SaveWorld(World{Name: "inn", Host: "mush.example.org", Port: 4201, Catalog: &l, CatalogSubmission: "s1", Favourite: true})
+	w, err := s.SaveWorld(World{Name: "inn", Host: "mush.example.org", Port: 4201, Catalog: &l, CatalogSubmission: "s1", Favourite: true, Order: 2})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -27,7 +27,7 @@ func TestCatalogAndFavouriteAreKept(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got.Catalog == nil || *got.Catalog != link || got.CatalogSubmission != "s1" || !got.Favourite {
+		if got.Catalog == nil || *got.Catalog != link || got.CatalogSubmission != "s1" || !got.Favourite || got.Order != 2 {
 			t.Fatalf("kept %+v %q %v", got.Catalog, got.CatalogSubmission, got.Favourite)
 		}
 	}

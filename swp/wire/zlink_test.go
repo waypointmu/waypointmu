@@ -178,8 +178,9 @@ func rawHello(t *testing.T, r *rig, offer []string) (*websocket.Conn, Welcome) {
 	_ = json.Unmarshal(data, &ch)
 	key, _ := auth.GenerateKey()
 	code, _, _ := r.as.NewPairing()
+	r.enrol(key, code)
 	sig, _ := auth.SignNonce(key, ch.Nonce)
-	b, _ := json.Marshal(Hello{V: 1, T: THello, PublicKey: auth.PublicKeyB64(key), Sig: sig, PairCode: code, Offer: offer})
+	b, _ := json.Marshal(Hello{V: 1, T: THello, PublicKey: auth.PublicKeyB64(key), Sig: sig, Offer: offer})
 	_ = ws.Write(ctx, websocket.MessageText, b)
 	typ, data, err := ws.Read(ctx)
 	var w Welcome

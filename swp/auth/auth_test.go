@@ -9,10 +9,12 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/base64"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 )
@@ -28,9 +30,14 @@ func newStore(t *testing.T) (*Store, *time.Time) {
 	return s, &now
 }
 
-func req(t *testing.T, key ed25519.PrivateKey, nonce []byte, code string) Request {
+func req(t *testing.T, key ed25519.PrivateKey, nonce []byte) Request {
 	t.Helper()
-	return Request{PublicKey: PublicKeyB64(key), Sig: base64.StdEncoding.EncodeToString(ed25519.Sign(key, nonce)), PairCode: code, DeviceName: "laptop"}
+	return Request{PublicKey: PublicKeyB64(key), Sig: base64.StdEncoding.EncodeToString(ed25519.Sign(key, nonce)), DeviceName: "laptop"}
+}
+
+// pair is a finished pairing exchange: the proof itself is swp/wire's.
+func pair(s *Store, ip string, key ed25519.PrivateKey, code string) (Device, error) {
+	return s.PairRedeem(ip, NormalizeCode(code), PublicKeyB64(key), "laptop")
 }
 
 func nonce() []byte { n := make([]byte, 32); _, _ = rand.Read(n); return n }
@@ -39,7 +46,7 @@ func TestPairingFlow(t *testing.T) {
 	s, _ := newStore(t)
 	key, _ := GenerateKey()
 	n := nonce()
-	if _, err := s.Authenticate("1.1.1.1", req(t, key, n, ""), n); err != ErrAuthFailed {
+	if _, err := s.Authenticate("1.1.1.1", req(t, key, n), n); err != ErrAuthFailed {
 		t.Fatalf("unpaired: %v", err)
 	}
 	code, exp, err := s.NewPairing()
@@ -49,23 +56,33 @@ func TestPairingFlow(t *testing.T) {
 	if !regexp.MustCompile(`^[A-HJKMNP-Z2-9]{4}-[A-HJKMNP-Z2-9]{4}$`).MatchString(code) {
 		t.Fatalf("code %q", code)
 	}
-	if exp.Sub(time.Unix(1_700_000_000, 0)) != PairCodeTTL {
+	if exp.Sub(time.Unix(1_700_000_000, 0)) != 5*time.Minute {
 		t.Fatal("ttl")
 	}
-	d, err := s.Authenticate("1.1.1.1", req(t, key, n, code), n)
+	offers, err := s.PairStart("1.1.1.1")
+	if err != nil || len(offers) != 1 || offers[0].Code != NormalizeCode(code) {
+		t.Fatalf("offers: %v %+v", err, offers)
+	}
+	d, err := pair(s, "1.1.1.1", key, code)
 	if err != nil || d.DeviceID != DeviceIDOf(key) || len(d.DeviceID) != 16 {
 		t.Fatalf("pair: %v %+v", err, d)
 	}
-	// registered: no code needed
 	n2 := nonce()
-	if _, err := s.Authenticate("1.1.1.1", req(t, key, n2, ""), n2); err != nil {
+	if _, err := s.Authenticate("1.1.1.1", req(t, key, n2), n2); err != nil {
 		t.Fatalf("known device: %v", err)
 	}
 	// single use
 	key2, _ := GenerateKey()
-	n3 := nonce()
-	if _, err := s.Authenticate("2.2.2.2", req(t, key2, n3, code), n3); err != ErrAuthFailed {
+	if _, err := pair(s, "2.2.2.2", key2, code); err != ErrAuthFailed {
 		t.Fatalf("reused code: %v", err)
+	}
+	if _, err := s.PairStart("2.2.2.2"); err != ErrNoPairing {
+		t.Fatalf("offered a used code: %v", err)
+	}
+	// pairing again keeps one record and takes the new code's role
+	viewer, _, _ := s.NewPairingRole(0, "viewer")
+	if d, err := pair(s, "1.1.1.1", key, viewer); err != nil || d.Role != "viewer" {
+		t.Fatalf("again: %v %+v", err, d)
 	}
 	devs, _ := s.Devices()
 	if len(devs) != 1 {
@@ -83,7 +100,7 @@ func TestPairingFlow(t *testing.T) {
 	if err := s.Revoke("zz"); err != ErrNoSuchDev {
 		t.Fatal(err)
 	}
-	if _, err := s.Authenticate("1.1.1.1", req(t, key, n2, ""), n2); err != ErrAuthFailed {
+	if _, err := s.Authenticate("1.1.1.1", req(t, key, n2), n2); err != ErrAuthFailed {
 		t.Fatalf("revoked: %v", err)
 	}
 }
@@ -93,19 +110,50 @@ func TestExpiryAndNormalisation(t *testing.T) {
 	code, _, _ := s.NewPairing()
 	*now = now.Add(PairCodeTTL + time.Second)
 	key, _ := GenerateKey()
-	n := nonce()
-	if _, err := s.Authenticate("1.1.1.1", req(t, key, n, code), n); err != ErrAuthFailed {
+	if _, err := s.PairStart("1.1.1.1"); err != ErrNoPairing {
+		t.Fatalf("expired offered: %v", err)
+	}
+	if _, err := pair(s, "1.1.1.1", key, code); err != ErrAuthFailed {
 		t.Fatalf("expired: %v", err)
 	}
 	code, _, _ = s.NewPairing()
-	lower := []byte(code[:4] + " " + code[5:])
-	for i := range lower {
-		if lower[i] >= 'A' && lower[i] <= 'Z' {
-			lower[i] += 32
+	lower := strings.ToLower(code[:4] + " " + code[5:])
+	if _, err := pair(s, "1.1.1.1", key, lower); err != nil {
+		t.Fatalf("normalised: %v", err)
+	}
+}
+
+func TestCodeBurnsAfterTries(t *testing.T) {
+	s, now := newStore(t)
+	code, _, _ := s.NewPairing()
+	for i := range MaxCodeTries {
+		// a fresh address each time: the code's own count is what stops this
+		if _, err := s.PairStart(fmt.Sprintf("10.0.0.%d", i)); err != nil {
+			t.Fatalf("try %d: %v", i, err)
 		}
 	}
-	if _, err := s.Authenticate("1.1.1.1", req(t, key, n, string(lower)), n); err != nil {
-		t.Fatalf("normalised: %v", err)
+	if _, err := s.PairStart("10.0.1.1"); err != ErrNoPairing {
+		t.Fatalf("still offered: %v", err)
+	}
+	// the last exchange may still finish
+	key, _ := GenerateKey()
+	if _, err := pair(s, "10.0.0.4", key, code); err != nil {
+		t.Fatalf("last try: %v", err)
+	}
+	_ = now
+}
+
+func TestOnlyNewestCodesOffered(t *testing.T) {
+	s, now := newStore(t)
+	var codes []string
+	for range MaxPairOffers + 1 {
+		c, _, _ := s.NewPairing()
+		codes = append(codes, NormalizeCode(c))
+		*now = now.Add(time.Second)
+	}
+	offers, err := s.PairStart("1.1.1.1")
+	if err != nil || len(offers) != MaxPairOffers || offers[0].Code != codes[len(codes)-1] {
+		t.Fatalf("offers: %v %+v", err, offers)
 	}
 }
 
@@ -114,7 +162,10 @@ func TestBadSignatureAndReplayedNonce(t *testing.T) {
 	code, _, _ := s.NewPairing()
 	key, _ := GenerateKey()
 	n1, n2 := nonce(), nonce()
-	r := req(t, key, n1, code)
+	if _, err := pair(s, "1.1.1.1", key, code); err != nil {
+		t.Fatal(err)
+	}
+	r := req(t, key, n1)
 	if _, err := s.Authenticate("1.1.1.1", r, n2); err != ErrAuthFailed { // signature for another nonce
 		t.Fatalf("replayed: %v", err)
 	}
@@ -126,26 +177,33 @@ func TestBadSignatureAndReplayedNonce(t *testing.T) {
 	if _, err := s.Authenticate("1.1.1.1", r, n1); err != ErrAuthFailed {
 		t.Fatal(err)
 	}
-	// the code was not consumed by failed signature checks
-	if _, err := s.Authenticate("1.1.1.1", req(t, key, n1, code), n1); err != nil {
-		t.Fatalf("code should still work: %v", err)
-	}
 }
 
 func TestRateLimit(t *testing.T) {
 	s, now := newStore(t)
+	known, _ := GenerateKey()
+	code, _, _ := s.NewPairing()
+	if _, err := pair(s, "9.9.9.9", known, code); err != nil {
+		t.Fatal(err)
+	}
 	key, _ := GenerateKey()
 	n := nonce()
 	for i := range MaxFailures {
-		if _, err := s.Authenticate("9.9.9.9", req(t, key, n, "NOPE-NOPE"), n); err != ErrAuthFailed {
+		if _, err := s.Authenticate("9.9.9.9", req(t, key, n), n); err != ErrAuthFailed {
 			t.Fatalf("%d: %v", i, err)
 		}
 	}
-	code, _, _ := s.NewPairing()
-	if _, err := s.Authenticate("9.9.9.9", req(t, key, n, code), n); err != ErrRateLimited {
+	if _, err := s.Authenticate("9.9.9.9", req(t, key, n), n); err != ErrRateLimited {
 		t.Fatalf("locked: %v", err)
 	}
-	if _, err := s.Authenticate("8.8.8.8", req(t, key, n, code), n); err != nil { // other IP unaffected
+	if _, err := s.PairStart("9.9.9.9"); err != ErrRateLimited {
+		t.Fatalf("locked pairing: %v", err)
+	}
+	// a registered device is not shut out by someone else's failures at the same address
+	if _, err := s.Authenticate("9.9.9.9", req(t, known, n), n); err != nil {
+		t.Fatalf("known device while locked: %v", err)
+	}
+	if _, err := s.Authenticate("8.8.8.8", req(t, key, n), n); err != ErrAuthFailed { // other IP unaffected
 		t.Fatalf("other ip: %v", err)
 	}
 	*now = now.Add(LockoutPeriod + time.Second)

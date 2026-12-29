@@ -30,6 +30,7 @@ import (
 	"math/big"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -38,7 +39,7 @@ import (
 
 // Tunables.
 const (
-	PairCodeTTL    = 10 * time.Minute
+	PairCodeTTL    = 5 * time.Minute
 	MaxFailures    = 5
 	FailureWindow  = 5 * time.Minute
 	LockoutPeriod  = 5 * time.Minute
@@ -47,6 +48,10 @@ const (
 	maxDevices     = 256
 	maxNameLen     = 64
 	maxTrackedIPs  = 4096
+	// MaxCodeTries is how many pairing exchanges a code takes part in before it is burnt.
+	MaxCodeTries = 5
+	// MaxPairOffers is how many waiting codes one exchange is checked against, newest first.
+	MaxPairOffers = 3
 )
 
 // Errors.
@@ -54,6 +59,7 @@ var (
 	ErrAuthFailed  = errors.New("auth: authentication failed")
 	ErrRateLimited = errors.New("auth: too many failed attempts, try again later")
 	ErrNoSuchDev   = errors.New("auth: no such device")
+	ErrNoPairing   = errors.New("auth: no pairing code is waiting")
 )
 
 // Device is a registered client device.
@@ -73,13 +79,14 @@ type Pairing struct {
 	CreatedAt int64  `json:"createdAt"`
 	ExpiresAt int64  `json:"expiresAt"`
 	Role      string `json:"role,omitempty"` // role given to the device that redeems it
+	Tries     int    `json:"tries,omitempty"`
 }
 
-// Request is what the hello message carries.
+// Request is what the hello message carries. A device that is not registered yet pairs first
+// (PairStart, PairRedeem).
 type Request struct {
 	PublicKey  string // base64
 	Sig        string // base64 signature of the raw nonce bytes
-	PairCode   string
 	DeviceName string
 }
 
@@ -283,58 +290,108 @@ func (s *Store) NewPairingRole(ttl time.Duration, role string) (code string, exp
 	return FormatCode(sb.String()), exp, nil
 }
 
-// consumePairingRole returns true (and the role the code grants) and removes
-// the code if it is valid. Compares against every stored code in constant time
-// per code (no early exit).
-func (s *Store) consumePairingRole(code string, now time.Time) (bool, string, error) {
-	code = NormalizeCode(code)
+// PairStart begins a pairing exchange from ip and returns the waiting codes it may be checked
+// against, newest first. The exchange counts against ip and against each code whether or not it is
+// finished: the answer to it is one guess. PairRedeem takes the count back.
+func (s *Store) PairStart(ip string) ([]Pairing, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := s.now()
+	if s.locked(ip, now) {
+		return nil, ErrRateLimited
+	}
+	s.recordFailure(ip, now)
 	ps, err := s.loadPairings()
 	if err != nil {
-		return false, "", err
+		return nil, err
 	}
-	hit := -1
-	for i, p := range ps {
-		eq := subtle.ConstantTimeCompare([]byte(code), []byte(p.Code))
-		valid := 0
-		if p.ExpiresAt > now.UnixMilli() {
-			valid = 1
+	sort.SliceStable(ps, func(i, j int) bool { return ps[i].CreatedAt > ps[j].CreatedAt })
+	var offers []Pairing
+	keep := ps[:0]
+	for _, p := range ps {
+		if p.ExpiresAt <= now.UnixMilli() {
+			continue
 		}
-		if eq&valid == 1 && hit < 0 {
-			hit = i
+		if len(offers) < MaxPairOffers && p.Tries < MaxCodeTries {
+			p.Tries++
+			offers = append(offers, p)
 		}
+		keep = append(keep, p)
 	}
-	// prune expired and the consumed one
-	out := make([]Pairing, 0, len(ps))
-	for i, p := range ps {
-		if i != hit && p.ExpiresAt > now.UnixMilli() {
-			out = append(out, p)
+	if err := atomicWrite(s.pairingPath(), keep); err != nil {
+		return nil, err
+	}
+	if len(offers) == 0 {
+		return nil, ErrNoPairing
+	}
+	return offers, nil
+}
+
+// PairRedeem registers the device that proved it knows code, and consumes the code. A device
+// already registered keeps its record and takes the code's role. The caller has verified the proof.
+func (s *Store) PairRedeem(ip, code, publicKey, deviceName string) (Device, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := s.now()
+	pub, err := base64.StdEncoding.DecodeString(publicKey)
+	if err != nil || len(pub) != ed25519.PublicKeySize {
+		return Device{}, ErrAuthFailed
+	}
+	ps, err := s.loadPairings()
+	if err != nil {
+		return Device{}, err
+	}
+	i := slices.IndexFunc(ps, func(p Pairing) bool { return p.Code == code && p.ExpiresAt > now.UnixMilli() })
+	if i < 0 {
+		return Device{}, ErrAuthFailed
+	}
+	role := ps[i].Role
+	devs, err := s.loadDevices()
+	if err != nil {
+		return Device{}, err
+	}
+	at := slices.IndexFunc(devs, func(d Device) bool { return d.PublicKey == publicKey })
+	if at < 0 && len(devs) >= maxDevices {
+		return Device{}, fmt.Errorf("auth: too many registered devices")
+	}
+	if err := atomicWrite(s.pairingPath(), slices.Delete(ps, i, i+1)); err != nil {
+		return Device{}, err
+	}
+	id := DeviceID(pub)
+	if at < 0 {
+		name := deviceName
+		if len(name) > maxNameLen {
+			name = name[:maxNameLen]
 		}
-	}
-	role := ""
-	if hit >= 0 {
-		role = ps[hit].Role
-	}
-	if hit >= 0 || len(out) != len(ps) {
-		if err := atomicWrite(s.pairingPath(), out); err != nil {
-			return false, "", err
+		if name == "" {
+			name = "device-" + id[:4]
 		}
+		devs = append(devs, Device{DeviceID: id, Name: strings.ToValidUTF8(name, "?"), PublicKey: publicKey, CreatedAt: now.UnixMilli()})
+		at = len(devs) - 1
 	}
-	return hit >= 0, role, nil
+	devs[at].Role, devs[at].LastSeen = role, now.UnixMilli()
+	if err := atomicWrite(s.devicesPath(), devs); err != nil {
+		return Device{}, err
+	}
+	delete(s.failures, ip)
+	return devs[at], nil
 }
 
 // ---------------------------------------------------------------- authenticate
 
 // Authenticate verifies req against nonce for a client at ip. On success it
-// returns the (possibly newly registered) device. Failures count against the
+// returns the registered device. Failures count against the
 // per-IP limiter; a locked IP gets ErrRateLimited without any check.
 func (s *Store) Authenticate(ip string, req Request, nonce []byte) (Device, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.now()
-	if s.locked(ip, now) {
-		return Device{}, ErrRateLimited
-	}
+	// A registered device's signature cannot be guessed, so a lockout (which may be someone else's,
+	// behind the same proxy) does not shut it out.
 	fail := func() (Device, error) {
+		if s.locked(ip, now) {
+			return Device{}, ErrRateLimited
+		}
 		s.recordFailure(ip, now)
 		return Device{}, ErrAuthFailed
 	}
@@ -349,7 +406,6 @@ func (s *Store) Authenticate(ip string, req Request, nonce []byte) (Device, erro
 	if !ed25519.Verify(ed25519.PublicKey(pub), nonce, sig) {
 		return fail()
 	}
-	id := DeviceID(pub)
 	devs, err := s.loadDevices()
 	if err != nil {
 		return Device{}, err
@@ -363,32 +419,7 @@ func (s *Store) Authenticate(ip string, req Request, nonce []byte) (Device, erro
 			return devs[i], nil
 		}
 	}
-	if req.PairCode == "" {
-		return fail()
-	}
-	ok, role, err := s.consumePairingRole(req.PairCode, now)
-	if err != nil {
-		return Device{}, err
-	}
-	if !ok {
-		return fail()
-	}
-	if len(devs) >= maxDevices {
-		return Device{}, fmt.Errorf("auth: too many registered devices")
-	}
-	name := req.DeviceName
-	if len(name) > maxNameLen {
-		name = name[:maxNameLen]
-	}
-	if name == "" {
-		name = "device-" + id[:4]
-	}
-	d := Device{DeviceID: id, Name: strings.ToValidUTF8(name, "?"), PublicKey: req.PublicKey, CreatedAt: now.UnixMilli(), LastSeen: now.UnixMilli(), Role: role}
-	devs = append(devs, d)
-	if err := atomicWrite(s.devicesPath(), devs); err != nil {
-		return Device{}, err
-	}
-	return d, nil
+	return fail()
 }
 
 func (s *Store) locked(ip string, now time.Time) bool {

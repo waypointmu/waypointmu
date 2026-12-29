@@ -199,11 +199,22 @@ func RCFiles(front string) []RC { return RCFilesFor(System(), front) }
 // Starter is the commented starter of a startup file ("shared" or "client"): examples only, every
 // line a comment, so a new file changes nothing.
 func Starter(kind string) string {
+	if kind == "mobile" {
+		return mobileStarter
+	}
 	if kind == "client" {
 		return clientStarter
 	}
 	return sharedStarter
 }
+
+const mobileStarter = `;;; The startup file of WaypointMU on your phone or tablet, run when the app starts. It is its own file,
+;;; apart from the computer's ~/.wpmurc, so syncing keeps the two settings separate.
+;;; TinyFugue commands; ";" starts a comment.
+;;;
+;;; /set kecho=on
+;;; /load ~/mytriggers.tf
+`
 
 const examples = `;;;
 ;;; %wpmu_front says which client runs the file: "gui" (the WaypointMU Client) or "tui" (wpmu).

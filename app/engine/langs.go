@@ -194,7 +194,7 @@ func (e *Engine) scriptReport(lang, level, pkg, world, text string) {
 		who += " " + pkg
 	}
 	if level == "error" || level == "warn" {
-		e.bootProblem()
+		e.bootProblem(who + ": " + text)
 	}
 	if level == "error" && e.o.ScriptError != nil && pkg != "" && pkg != "console" {
 		e.o.ScriptError(lang, pkg, text)

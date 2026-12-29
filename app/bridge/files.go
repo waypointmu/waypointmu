@@ -26,6 +26,8 @@ func (b *Bridge) userFiles() (userfiles.Area, error) {
 }
 
 type fileArgs struct {
+	Was  string `json:"was"`
+	Text string `json:"text"`
 	Path   string   `json:"path"`
 	Paths  []string `json:"paths"`
 	ID     string   `json:"id"`
@@ -48,6 +50,11 @@ func (b *Bridge) files() map[string]func(json.RawMessage) (any, error) {
 	return map[string]func(json.RawMessage) (any, error){
 		"filesList": with(func(f userfiles.Area, a fileArgs) (any, error) { return f.List(a.Path) }),
 		"filesRead": with(func(f userfiles.Area, a fileArgs) (any, error) { return f.Read(a.Path) }),
+		"filesEdit": with(func(f userfiles.Area, a fileArgs) (any, error) { return f.Editable(a.Path) }),
+		"filesSave": with(func(f userfiles.Area, a fileArgs) (any, error) {
+			ok, err := f.Save(a.Path, a.Was, a.Text)
+			return map[string]bool{"saved": ok}, err
+		}),
 		"filesExport": with(func(f userfiles.Area, a fileArgs) (any, error) {
 			return f.Export(a.Paths, time.Now())
 		}),

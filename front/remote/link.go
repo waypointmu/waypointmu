@@ -5,6 +5,7 @@ package remote
 import (
 	"context"
 	"crypto/ed25519"
+	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -63,17 +64,17 @@ type LinkConfig struct {
 	// host with InsecureLoopback.
 	URL              string
 	InsecureLoopback bool
-	Key              ed25519.PrivateKey // the device key (required)
-	// PairCode is a one-time pairing code; it is sent on the next connect only.
-	PairCode   string
-	DeviceName string
-	ClientName string // default "WaypointMU"
+	Key              ed25519.PrivateKey // the device key (required), registered with wire.Pair
+	DeviceName       string
+	ClientName       string // default "WaypointMU"
 	// Label is the player's own name for this client (hello.label), shown to their other clients
 	// when this one takes control; "" by default. Only what the player typed.
 	Label string
-	// Fingerprint pins the engine's TLS certificate (AA:BB:...). Empty is trust on first use: read
-	// Info().Fingerprint after the first connect, confirm it with the person and keep it.
+	// Fingerprint pins the engine's TLS certificate (AA:BB:...), as wire.Pair returned it. Empty is
+	// ordinary certificate verification, for a relay paired by its name.
 	Fingerprint string
+	// RootCAs replaces the system's roots (tests).
+	RootCAs *x509.CertPool
 	// Features offered (default AllFeatures).
 	Features []string
 	// Display is sent as head.display after each connect, and Resize keeps it current.
@@ -260,7 +261,7 @@ func (l *Link) Connect(ctx context.Context) error {
 	l.mu.Unlock()
 	after()
 
-	c, err := wire.Dial(ctx, withPath(cfg.URL), wire.ClientOptions{Key: cfg.Key, PairCode: cfg.PairCode, DeviceName: cfg.DeviceName,
+	c, err := wire.Dial(ctx, withPath(cfg.URL), wire.ClientOptions{Key: cfg.Key, VerifyRoots: true, RootCAs: cfg.RootCAs, DeviceName: cfg.DeviceName,
 		ClientName: cfg.ClientName, Label: cfg.Label, PinnedFingerprint: cfg.Fingerprint, InsecureLoopback: cfg.InsecureLoopback,
 		Ext: Hello(cfg.Features...), Caps: proto.DefaultCaps(), Zlink: cfg.Zlink})
 	if err != nil {
@@ -278,11 +279,6 @@ func (l *Link) Connect(ctx context.Context) error {
 		l.mu.Unlock()
 		_ = c.Close()
 		return wire.ErrClosed
-	}
-	l.cfg.PairCode = "" // single use: forgotten once it worked
-	fp := c.ServerFingerprint()
-	if l.cfg.Fingerprint == "" && fp != "" {
-		l.cfg.Fingerprint = fp // trust on first use, then pinned for the life of the link
 	}
 	l.c = c
 	l.backoff = 0
@@ -474,7 +470,7 @@ func classify(err error) (string, string) {
 	if pe, ok := errors.AsType[*wire.ProtoError](err); ok {
 		switch pe.Code {
 		case proto.ErrAuthFailed:
-			return ProblemAuth, "the engine refused this device (not paired, revoked, or a wrong pairing code)"
+			return ProblemAuth, "the engine refused this device (not paired, or revoked)"
 		case proto.ErrRateLimited:
 			return ProblemRateLimited, pe.Message
 		}

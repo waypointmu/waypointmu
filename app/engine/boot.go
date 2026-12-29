@@ -137,6 +137,7 @@ func (e *Engine) bootStep(name string) {
 				e.defineWorld(w)
 			}
 		}
+		e.loadLoader()
 	case boot.StepStartup:
 		if e.boot.Cairn() && e.libDir == "" && !mode.Safe && !e.phone() {
 			e.echo("% The TinyFugue library (tf-lib) is not installed, so TF compatibility is limited. /lib install tf-lib downloads it.")
@@ -157,6 +158,14 @@ func (e *Engine) bootStep(name string) {
 		e.armChoices() // what runs from here on is not the player's own start-up
 		e.startClientWide()
 	case boot.StepRestore:
+		if e.o.VerboseStart {
+			// the start is over: what the startup file defined to report it goes
+			e.in.Exec("/undef ~wpmu_verbose")
+			for _, p := range e.pkgManager().Installed() {
+				e.echo("% Package " + p)
+			}
+			e.echo(fmt.Sprintf("%% Start-up finished; errors and warnings: %d.", e.bootProblems.Load()))
+		}
 		e.restoreReady = true
 		e.emitOnce("", "boot-restore", map[string]any{})
 	case boot.StepDone:
@@ -177,11 +186,27 @@ func (e *Engine) ClaimAutoConnect() bool {
 	return ok
 }
 
-// bootProblem counts an error or warning of the start-up.
-func (e *Engine) bootProblem() {
-	if !e.bootFinished.Load() {
-		e.bootProblems.Add(1)
+// bootProblem counts an error or warning of the start-up, and keeps what it said.
+func (e *Engine) bootProblem(text string) {
+	if e.bootFinished.Load() {
+		return
 	}
+	e.bootProblems.Add(1)
+	e.bootMu.Lock()
+	defer e.bootMu.Unlock()
+	if text != "" && len(e.bootLines) < maxBootLines {
+		e.bootLines = append(e.bootLines, text)
+	}
+}
+
+const maxBootLines = 100
+
+// BootLines is what the start-up's errors and warnings said, for a bug report. It may be called
+// from any goroutine.
+func (e *Engine) BootLines() []string {
+	e.bootMu.Lock()
+	defer e.bootMu.Unlock()
+	return append([]string{}, e.bootLines...)
 }
 
 // bootReady is the end of start-up, on the loop. A safe start runs no steps after the worlds.

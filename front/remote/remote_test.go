@@ -373,8 +373,8 @@ func TestOverflowResyncsWithoutLossOrDuplicates(t *testing.T) {
 	t.Logf("%d lines, %d resyncs", total, n)
 }
 
-// Pinning: a link with the wrong fingerprint refuses the engine before sending its key; trust on
-// first use records the fingerprint, and the link stays pinned to it.
+// Pinning: a link with the wrong fingerprint refuses the engine before sending its key; a link with
+// none verifies the certificate as any client would, so a self-signed one is refused.
 func TestFingerprintPinning(t *testing.T) {
 	r := newRig(t, true, nil)
 	rec := &recorder{}
@@ -391,12 +391,13 @@ func TestFingerprintPinning(t *testing.T) {
 	if in, ok := rec.lastLink(); !ok || in.Problem != ProblemFingerprint {
 		t.Fatalf("the sink was not told: %+v", in)
 	}
-	tofu := r.link(t, &recorder{}, "operator", func(c *LinkConfig) { c.Fingerprint = "" })
-	if err := tofu.Connect(ctx5(t)); err != nil {
-		t.Fatal(err)
+	unpinned := r.link(t, &recorder{}, "operator", func(c *LinkConfig) { c.Fingerprint = "" })
+	if err := unpinned.Connect(ctx5(t)); err == nil {
+		t.Fatal("a self-signed certificate was accepted without a pin")
 	}
-	if got := tofu.Info().Fingerprint; got != r.fp {
-		t.Fatalf("trust on first use recorded %q, want %q", got, r.fp)
+	pinned := r.link(t, &recorder{}, "operator", nil)
+	if err := pinned.Connect(ctx5(t)); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -460,7 +461,8 @@ func TestPlainPeerUnchanged(t *testing.T) {
 	r.e.on(func() { r.e.snap = ui.Snapshot{Trees: []ui.TreeSnapshot{}} })
 	key, _ := authKey(t)
 	ctx := ctx5(t)
-	c, err := wire.Dial(ctx, r.url, wire.ClientOptions{Key: key, PairCode: r.pairCode(t, ""), InsecureLoopback: true})
+	r.enrol(t, key, "", "")
+	c, err := wire.Dial(ctx, r.url, wire.ClientOptions{Key: key, InsecureLoopback: true})
 	if err != nil {
 		t.Fatal(err)
 	}

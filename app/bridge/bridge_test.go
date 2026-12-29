@@ -160,3 +160,20 @@ func TestUnknownMethodSaysSo(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestDiagnostics(t *testing.T) {
+	t.Setenv("WPMU_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir())
+	b, err := Start(t.TempDir(), "test", &keychain{m: map[string]string{}}, &heard{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	var d Diagnostics
+	if err := json.Unmarshal(call(t, b, "diagnostics", map[string]any{}), &d); err != nil {
+		t.Fatal(err)
+	}
+	if d.Go == "" || d.System == "" || d.Packages == nil || d.BootLines == nil {
+		t.Errorf("diagnostics: %+v", d)
+	}
+}

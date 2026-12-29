@@ -33,6 +33,9 @@ func (e *Engine) confine() {
 		for _, f := range []string{"gui.rc", "common.rc", "clientrc", "a11y-rules.tf"} {
 			files = append(files, filepath.Join(e.data, f))
 		}
+		if e.o.SystemLoader != "" {
+			files = append(files, e.o.SystemLoader)
+		}
 		return dirs, files
 	})
 }

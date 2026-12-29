@@ -17,6 +17,8 @@ const FrontVar = "wpmu_front"
 const (
 	FrontTUI = "tui"
 	FrontGUI = "gui"
+	// FrontMobile is the phone and tablet apps.
+	FrontMobile = "mobile"
 )
 
 // SetFront sets %wpmu_front before any startup file loads and keeps it read-only: a /set or

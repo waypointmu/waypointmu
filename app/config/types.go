@@ -36,6 +36,9 @@ type World struct {
 	ID    string `json:"id"`
 	Name  string `json:"name"`
 	Group string `json:"group,omitempty"`
+	// Order is the player's place for the world within its group, from 1; 0 is not placed, and such worlds
+	// follow the placed ones by name.
+	Order int    `json:"order,omitempty"`
 	Host  string `json:"host"`
 	// Type is the TF world type (/addworld -T: tiny, tiny.mush, lp, diku, telnet...; "" none): tf-lib's
 	// login and prompt hooks follow it. Kept in worlds.tf.
@@ -163,13 +166,16 @@ func ValidWorldExt(m map[string]any) error {
 	return nil
 }
 
-// Squatter is an engine this client attaches to as a head (internal/attach): a wpmu with
+// Squatter is an engine this client attaches to as a head (app/attach): a wpmu with
 // squatter=on, usually `wpmu --headless`.
 type Squatter struct {
-	ID          string `json:"id"`
-	Name        string `json:"name"`
-	Host        string `json:"host"`
-	Port        int    `json:"port"`
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Host string `json:"host"`
+	Port int    `json:"port"`
+	// Path is the endpoint when it is not the engine's usual one (a relay behind a proxy).
+	Path string `json:"path,omitempty"`
+	// Fingerprint pins the relay's certificate; "" verifies it like any web server's.
 	Fingerprint string `json:"fingerprint,omitempty"`
 	Paired      bool   `json:"paired"`
 	// Dismissed are the ids of ended sessions the player closed that the relay has not forgotten
@@ -264,6 +270,8 @@ type Settings struct {
 
 	// ReconnectOnReturn reconnects the phone app's ended sessions when the player comes back to it.
 	ReconnectOnReturn bool `json:"reconnectOnReturn"`
+	// VerboseStartup makes the phone app show what its next start loads, file by file.
+	VerboseStartup bool `json:"verboseStartup,omitempty"`
 	// AutoReconnectSquatters brings a lost link to a squatter back by itself (laptop sleep, network drop).
 	AutoReconnectSquatters bool `json:"autoReconnectSquatters"`
 

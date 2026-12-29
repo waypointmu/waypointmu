@@ -14,8 +14,10 @@ package bridge
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -23,6 +25,7 @@ import (
 
 	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/app"
+	"github.com/waypointmu/waypointmu/app/attach"
 	"github.com/waypointmu/waypointmu/app/config"
 	"github.com/waypointmu/waypointmu/app/engine"
 	"github.com/waypointmu/waypointmu/app/errreport"
@@ -33,6 +36,9 @@ import (
 	"github.com/waypointmu/waypointmu/front/gui"
 	"github.com/waypointmu/waypointmu/lang/js"
 	"github.com/waypointmu/waypointmu/lang/tf/boot"
+	"github.com/waypointmu/waypointmu/pkg"
+	"github.com/waypointmu/waypointmu/pkg/mpkg"
+	"github.com/waypointmu/waypointmu/pkg/stdlib"
 )
 
 // Listener receives the engine's events. It may be called from any goroutine.
@@ -51,6 +57,7 @@ type Secrets interface {
 // Bridge is one running client.
 type Bridge struct {
 	relay    *relay.Client
+	own      *attach.Service // the player's own relays (attach.go)
 	svc      *app.Service
 	listener *guard
 	reports  *errreport.Collector
@@ -77,6 +84,12 @@ type Options struct {
 	// process's HOME, WPMU_HOME and working folder are set to match. Keep it apart from DataDir.
 	// "" leaves scripts the whole file system, as on a desktop.
 	UserDir string
+	// SystemTree is the read-only tree that comes with the program, laid out as a system's:
+	// etc/wpmu/mobile.rc (the startup file run before the player's) and
+	// usr/local/share/waypointmu/libs (the packages the program carries). "" has neither.
+	SystemTree string
+	// LibDirs are folders of a script library that comes with the program (engine.Options).
+	LibDirs []string
 	// Platform and Device say what the app runs on, for wpmu.ui.chrome.info: "ios" or "android",
 	// and "phone" or "tablet" (an iPad is ios, tablet). The page's setChromeInfo cannot change them.
 	Platform, Device string
@@ -131,6 +144,30 @@ func StartWith(o Options, secrets Secrets, to Listener) (*Bridge, error) {
 		dataDir: o.DataDir, userDir: home,
 		reports: errreport.New(errreport.Options{Dir: filepath.Join(o.DataDir, "reports"), URL: o.ReportURL,
 			Version: o.Version, OS: o.Platform, OSVersion: o.OSVersion, Device: o.Device})}
+	loader, err := systemTree(o.SystemTree, o.DataDir)
+	if err != nil {
+		return nil, fmt.Errorf("the program's own files could not be put in place: %w", err)
+	}
+	rc, logs := "", ""
+	if home != "" {
+		logs = "~/logs"
+		if err := os.MkdirAll(filepath.Join(home, "logs"), 0o700); err != nil {
+			return nil, fmt.Errorf("the file folders could not be opened: %w", err)
+		}
+		rc = filepath.Join(home, ".mobile.wpmurc")
+		// builds before this name wrote ~/.wpmurc: what the player put there comes along
+		if _, err := os.Stat(rc); errors.Is(err, os.ErrNotExist) {
+			_ = os.Rename(filepath.Join(home, ".wpmurc"), rc)
+		}
+	}
+	emit := func(name string, data any) {
+		b.watch(name, data)
+		out, err := json.Marshal(data)
+		if err != nil {
+			return
+		}
+		listener.Event(name, string(out))
+	}
 	b.relay = relay.New(relay.Options{Dir: o.DataDir, Version: o.Version, Platform: o.Platform})
 	eng, err := engine.New(engine.Options{
 		Relay: b.relay,
@@ -143,18 +180,17 @@ func StartWith(o Options, secrets Secrets, to Listener) (*Bridge, error) {
 		ScriptError: func(lang, pkg, text string) {
 			b.reports.Add(errreport.Error{Kind: errreport.Script, Lang: lang, Package: pkg, Message: text})
 		},
-		Emit: gui.EmitFunc(func(name string, data any) {
-			b.watch(name, data)
-			out, err := json.Marshal(data)
-			if err != nil {
-				return
-			}
-			listener.Event(name, string(out))
-		}),
+		Emit:         gui.EmitFunc(emit),
 		Version:      o.Version,
 		Variant:      "mobile",
 		Mode:         boot.Mode{Safe: o.SafeMode},
 		NoSystemRC:   true,
+		SystemLoader: loader,
+		VerboseStart: st.VerboseStartup,
+		LibDirs:      o.LibDirs,
+		LogDir:       logs,
+		Managed:      managed(o.SystemTree),
+		RCFile:       rc,
 		Screens:      true, // the page frames a package's own web page, sandboxed (screenPage)
 		Clipboard:    phoneClipboard{listener},
 		LocalEcho:    st.LocalEcho,
@@ -183,11 +219,13 @@ func StartWith(o Options, secrets Secrets, to Listener) (*Bridge, error) {
 		b.setChrome(js.ChromeInfo{})
 	}
 	b.methods = b.table()
-	for _, more := range []map[string]func(json.RawMessage) (any, error){b.setA(), b.reporting(), b.widgets(), b.hooks(), b.relayMethods(), b.files(), b.library()} {
+	for _, more := range []map[string]func(json.RawMessage) (any, error){b.setA(), b.reporting(), b.widgets(), b.hooks(), b.relayMethods(), b.files(), b.library(), b.diagnostics()} {
 		for name, fn := range more {
 			b.methods[name] = fn
 		}
 	}
+	b.startAttach(cfg, secrets, o, emit)
+	b.ownMethods(b.methods)
 	return b, nil
 }
 
@@ -360,4 +398,46 @@ func (b *Bridge) table() map[string]func(json.RawMessage) (any, error) {
 		"pendingPermissions": take(func(none) (any, error) { return e.PendingPermissions(), nil }),
 		"grants":             take(func(none) (any, error) { return e.Grants(), nil }),
 	}
+}
+
+// systemTree takes in the program's own tree: its packages are offered to the engine where they lie
+// (WPMU_SHIPPED), and its startup file is copied into the data folder's etc, which scripts read as
+// /etc and cannot write. It answers that copy, made anew at every start; "" when there is none.
+func systemTree(tree, dataDir string) (string, error) {
+	if tree == "" {
+		return "", nil
+	}
+	if err := os.Setenv("WPMU_SHIPPED", filepath.Join(tree, "usr", "local", "share", "waypointmu", "libs")); err != nil {
+		return "", err
+	}
+	text, err := os.ReadFile(filepath.Join(tree, "etc", "wpmu", "mobile.rc"))
+	if errors.Is(err, os.ErrNotExist) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	to := filepath.Join(dataDir, "etc", "wpmu", "mobile.rc")
+	if err := os.MkdirAll(filepath.Dir(to), 0o700); err != nil {
+		return "", err
+	}
+	return to, os.WriteFile(to, text, 0o600)
+}
+
+// managed is the system libraries that are part of the app and pinned to it, as in the web client:
+// cairn-tf as the app carries it, and cairn for Lua and JavaScript as the engine does.
+func managed(tree string) func(string) (string, bool) {
+	if tree == "" {
+		return nil
+	}
+	set := map[string]string{}
+	for _, p := range pkg.ReadShipped() {
+		if path.Base(p.ID) == "cairn-tf" {
+			set[p.ID] = p.Version
+		}
+	}
+	for lang, src := range stdlib.Sources {
+		set["cairn-"+lang] = src.Version
+	}
+	return mpkg.ManagedSet(set)
 }

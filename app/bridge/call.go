@@ -26,7 +26,10 @@ const (
 	CodePanic     = "panic"  // a fault in the method: a bug to report
 )
 
-var errArguments = errors.New("the arguments could not be read")
+var (
+	errArguments = errors.New("the arguments could not be read")
+	errRelayName = errors.New("a session on your relay keeps the name its world has there")
+)
 
 // guard is the shell's listener: nothing is told after Close.
 type guard struct {
@@ -92,6 +95,7 @@ func (b *Bridge) Close() {
 	b.closing.Do(func() {
 		b.listener.closed.Store(true)
 		b.relay.Shutdown() // the relay keeps the games
+		b.own.Close()
 		b.svc.Engine().Close()
 		close(b.done)
 		b.reports.Close()

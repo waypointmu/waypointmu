@@ -159,6 +159,37 @@ func (m *Manager) stdRecords() []gmcpkg.Installed {
 	return m.declaredDefault(m.foldAliases(m.stdRecordsRaw()))
 }
 
+// Everything is every installed package, whatever worlds it is for (a bug report's list). Enabled
+// says it is on somewhere.
+func (m *Manager) Everything() []Record {
+	out := m.List("")
+	listed := map[string]bool{}
+	for i := range out {
+		listed[out[i].Name] = true
+	}
+	for _, r := range m.stdRecords() {
+		if listed[r.ID] {
+			continue
+		}
+		rec := m.stdRecord(r, "")
+		for world := range r.Worlds {
+			rec.Enabled = rec.Enabled || r.ActiveIn(world)
+		}
+		out = append(out, rec)
+	}
+	return out
+}
+
+// Installed lists every installed package of the standard as "id version", whatever worlds it is in
+// (the phone app's verbose start-up).
+func (m *Manager) Installed() []string {
+	var out []string
+	for _, r := range m.stdRecords() {
+		out = append(out, r.ID+" "+r.Version)
+	}
+	return out
+}
+
 func (m *Manager) stdRecordsRaw() []gmcpkg.Installed {
 	m.std.mu.Lock()
 	defer m.std.mu.Unlock()

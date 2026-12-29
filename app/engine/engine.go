@@ -14,6 +14,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
 	"github.com/waypointmu/waypointmu/app/fsview"
 	"github.com/waypointmu/waypointmu/debug"
 	"github.com/waypointmu/waypointmu/devtools"
@@ -22,13 +30,6 @@ import (
 	"github.com/waypointmu/waypointmu/lang/tf/boot"
 	"github.com/waypointmu/waypointmu/ledger"
 	"github.com/waypointmu/waypointmu/widgetset"
-	"os"
-	"path/filepath"
-	"runtime"
-	"strings"
-	"sync"
-	"sync/atomic"
-	"time"
 
 	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/core"
@@ -69,7 +70,19 @@ type Options struct {
 	Variant     string // what /version calls this front, "desktop" by default
 	// NoSystemRC skips the administrator's startup files (root or developer mode only); SystemDir and
 	// SystemOwner move that folder and say who may own its files (tests): /etc/wpmu and root by default.
-	NoSystemRC  bool
+	NoSystemRC bool
+	// VerboseStart shows the start-up file by file: %wpmu_verbose_start is 1 while the program's own
+	// startup file and the player's run.
+	VerboseStart bool
+	// SystemLoader is a startup file that comes with the program itself (the phone apps'
+	// mobile.rc), run before the administrator's and the player's, whatever the start mode and
+	// NoSystemRC: it is part of the program, so its owner is not checked. "" is none.
+	SystemLoader string
+	// LibDirs are more folders that relative /load and /require search, after the libraries'
+	// own (a script library that comes with the program).
+	LibDirs []string
+	// LogDir is where /log puts a bare file name ("" leaves TF's rule: the working folder).
+	LogDir      string
 	SystemDir   string
 	SystemOwner int
 	// Source and EngineSource are "branch:commit" of the client and of a local engine, for /version.
@@ -89,6 +102,9 @@ type Options struct {
 	TFLib string
 	// NoRC skips the startup files (~/.wpmurc, ~/.wpmu/clientrc).
 	NoRC bool
+	// RCFile, when set, is the one startup file run, in place of those: the phone app has its own, so that
+	// files carried between devices do not run one another's.
+	RCFile string
 	// Mode is the start mode: --safe, --no-stdlib, --no-rc, --no-ext, --stdlib=<path> (boot.go).
 	Mode boot.Mode
 	// LocalEcho shows typed lines in the output (TF's %kecho).
@@ -154,8 +170,10 @@ type Options struct {
 
 // Engine is the running assembly.
 type Engine struct {
-	chromeMu sync.Mutex    // guards chrome (worlds.go: SetChromeInfo)
-	chrome   js.ChromeInfo // the window chrome as the host last reported it
+	// loadingSystem is true while Options.SystemLoader runs (jail.go).
+	loadingSystem bool
+	chromeMu      sync.Mutex    // guards chrome (worlds.go: SetChromeInfo)
+	chrome        js.ChromeInfo // the window chrome as the host last reported it
 
 	themes       *themeHost        // wpmu.theme: package themes and offers (theme.go)
 	forms        *formHost         // wpmu.dialog.form's open dialogs (forms.go)
@@ -241,6 +259,8 @@ type Engine struct {
 	bootStepped  atomic.Bool  // every boot step has run
 	bootFinished atomic.Bool  // and the loop has started the client-wide packages
 	bootProblems atomic.Int32 // errors and warnings until then
+	bootMu       sync.Mutex   // guards bootLines
+	bootLines    []string     // what they said (BootLines)
 	led          *ledger.Ledger
 	// the restore step (boot.go): reached, and claimed by the window
 	restoreReady, restoreClaimed bool
@@ -331,12 +351,12 @@ func New(o Options) (*Engine, error) {
 	e.in = gtfparser.New(e.host, gtfparser.WithoutEnvironment(), gtfparser.WithIdentity(e.identity()))
 	e.host.Attach(e.in)
 	e.confine()                          // files.go: before anything is loaded
-	tf.SetFront(e.in, tf.FrontGUI)       // %wpmu_front, before any startup file
+	tf.SetFront(e.in, e.front())         // %wpmu_front, before any startup file
 	e.in.SetVar("wpmu_os", runtime.GOOS) // windows, darwin, linux, or js in the browser: cairn-tf's keyboard style picks by it
 	for _, f := range []string{"256colors", "IPv6", "MCCPv2", "ssl"} {
 		e.in.SetFeature(f, true)
 	}
-	e.in.Warn = func(s string) { e.bootProblem(); e.echo("% " + s) }
+	e.in.Warn = func(s string) { e.bootProblem(s); e.echo("% " + s) }
 	e.in.EnableHookEvents("GMCP", "GMCP_LOGIN", "MSDP", "WORLD_RENAMED", "VARCHANGE")
 	e.install()
 	e.retireLibs()      // extensions.go: libraries that no longer exist
@@ -480,6 +500,7 @@ func (e *Engine) loadLibrary() {
 	if dir != "" {
 		e.useTFLib(dir)
 	}
+	e.in.SetVar("wpmu_verbose_start", onBit(e.o.VerboseStart))
 	e.in.SetVar("HOME", e.o.Home)
 	e.in.SetVar("TERM", "xterm-256color")
 	if e.o.LocalEcho {
@@ -537,15 +558,19 @@ func (e *Engine) rcEnv() paths.Env {
 }
 
 func (e *Engine) loadRCFile(p string) {
-	if !e.phone() {
-		e.echo("% Loading commands from " + p + ".")
+	if !e.phone() || e.o.VerboseStart {
+		name := p
+		if e.phone() { // the folder's name is longer than the screen
+			name = filepath.Base(p)
+		}
+		e.echo("% Loading commands from " + name + ".")
 	}
 	if err := e.in.LoadFile(p); err != nil {
 		msg := err.Error()
-		if e.phone() {
+		if e.phone() && !e.o.VerboseStart {
 			msg = strings.ReplaceAll(msg, p, filepath.Base(p))
 		}
-		e.bootProblem()
+		e.bootProblem(msg)
 		e.echo("% " + msg)
 	}
 }
@@ -553,6 +578,36 @@ func (e *Engine) loadRCFile(p string) {
 // phone is a front end on a phone or tablet: its folders have long names the player never sees,
 // and there is no wpmu to share a library with, so start-up says neither.
 func (e *Engine) phone() bool { return e.o.Variant == "mobile" }
+
+// front is TF's %wpmu_front. JavaScript and Lua keep wpmu.front "gui" on a phone too: to packages
+// it says the front draws (widgets, bars), which this one does.
+func (e *Engine) front() string {
+	if e.phone() {
+		return tf.FrontMobile
+	}
+	return tf.FrontGUI
+}
+
+func onBit(on bool) string {
+	if on {
+		return "1"
+	}
+	return "0"
+}
+
+// loadLoader runs the program's own startup file (Options.SystemLoader). It is part of the program,
+// so it runs in every start mode, a safe one too.
+func (e *Engine) loadLoader() {
+	if len(e.o.LibDirs) > 0 {
+		e.in.LibDirs = append(e.in.LibDirs, e.o.LibDirs...)
+	}
+	if e.o.SystemLoader == "" {
+		return
+	}
+	e.loadingSystem = true
+	e.loadRCFile(e.o.SystemLoader)
+	e.loadingSystem = false
+}
 
 // loadSystemRC runs the administrator's startup files (/etc/wpmu/common.rc, then gui.rc;
 // %ProgramData%\WaypointMU on Windows) before everything of the user's. They run whatever the start
@@ -581,6 +636,15 @@ func (e *Engine) loadSystemRC() {
 // (~/.wpmu/gui.rc, or clientrc from before). TinyFugue's ~/.tfrc is wpmu's and never read here. When
 // there is none, the shared file is created as a commented starter.
 func (e *Engine) loadRC() {
+	if e.o.RCFile != "" {
+		if !fileExists(e.o.RCFile) {
+			if err := os.WriteFile(e.o.RCFile, []byte(paths.Starter("mobile")), 0o644); err != nil {
+				return
+			}
+		}
+		e.loadRCFile(e.o.RCFile)
+		return
+	}
 	for _, rc := range paths.RCFilesFor(e.rcEnv(), paths.GUI) {
 		if rc.System() {
 			continue
