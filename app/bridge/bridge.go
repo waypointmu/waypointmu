@@ -29,6 +29,7 @@ import (
 	"github.com/waypointmu/waypointmu/app/fsview"
 	"github.com/waypointmu/waypointmu/app/notify"
 	"github.com/waypointmu/waypointmu/app/relay"
+	"github.com/waypointmu/waypointmu/app/userfiles"
 	"github.com/waypointmu/waypointmu/front/gui"
 	"github.com/waypointmu/waypointmu/lang/js"
 	"github.com/waypointmu/waypointmu/lang/tf/boot"
@@ -61,6 +62,8 @@ type Bridge struct {
 	rules    notify.Rules
 	// what the app runs on (Options.Platform, Options.Device)
 	platform, device string
+	// the two folders of the file area (files.go)
+	dataDir, userDir string
 	methods          map[string]func(json.RawMessage) (any, error)
 }
 
@@ -114,6 +117,10 @@ func StartWith(o Options, secrets Secrets, to Listener) (*Bridge, error) {
 		}
 	}
 	followContainer(o.DataDir)
+	// configuration an import left waiting, before anything reads it
+	if err := userfiles.ApplyPending(o.DataDir); err != nil {
+		return nil, fmt.Errorf("the imported settings could not be put in place: %w", err)
+	}
 	cfg, err := config.Open(o.DataDir)
 	if err != nil {
 		return nil, fmt.Errorf("the settings could not be read: %w", err)
@@ -121,6 +128,7 @@ func StartWith(o Options, secrets Secrets, to Listener) (*Bridge, error) {
 	st := cfg.Settings()
 	b := &Bridge{listener: listener, muted: map[string]bool{}, platform: o.Platform, device: o.Device,
 		lines: make(chan gui.Line, 1000), done: make(chan struct{}),
+		dataDir: o.DataDir, userDir: home,
 		reports: errreport.New(errreport.Options{Dir: filepath.Join(o.DataDir, "reports"), URL: o.ReportURL,
 			Version: o.Version, OS: o.Platform, OSVersion: o.OSVersion, Device: o.Device})}
 	b.relay = relay.New(relay.Options{Dir: o.DataDir, Version: o.Version, Platform: o.Platform})
@@ -172,7 +180,7 @@ func StartWith(o Options, secrets Secrets, to Listener) (*Bridge, error) {
 		b.setChrome(js.ChromeInfo{})
 	}
 	b.methods = b.table()
-	for _, more := range []map[string]func(json.RawMessage) (any, error){b.setA(), b.reporting(), b.widgets(), b.hooks(), b.relayMethods()} {
+	for _, more := range []map[string]func(json.RawMessage) (any, error){b.setA(), b.reporting(), b.widgets(), b.hooks(), b.relayMethods(), b.files(), b.library()} {
 		for name, fn := range more {
 			b.methods[name] = fn
 		}

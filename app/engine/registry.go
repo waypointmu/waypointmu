@@ -41,6 +41,9 @@ type RegistryItem struct {
 	Platforms   []string `json:"platforms"`
 	Widget      bool     `json:"widget,omitempty"` // it declares a widget (the Widget Manager lists it)
 	Trust       string   `json:"trust,omitempty"`
+	// Devices are the device classes the package's "devices" attribute names (phone, tablet, desktop, web).
+	// None means every device.
+	Devices []string `json:"devices,omitempty"`
 	// Shipped: this app carries a copy (Restore installs it with no network).
 	Shipped bool `json:"shipped,omitempty"`
 	// Installed, InstalledVersion and Update: what this computer has, and whether the registry's
@@ -200,6 +203,13 @@ func registryItem(l gmcpkg.Listing) RegistryItem {
 		}
 	}
 	_, it.Widget = widgetDeclared(l.Attributes)
+	if list, ok := l.Attributes["devices"].([]any); ok {
+		for _, v := range list {
+			if d, ok := v.(string); ok {
+				it.Devices = append(it.Devices, d)
+			}
+		}
+	}
 	it.Defaults = mpkg.RegistryDefaultsOf(l.ID, l.Attributes, strings.HasPrefix(l.ID, "c/waypointmu/"))
 	return it
 }
