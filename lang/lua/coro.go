@@ -46,6 +46,7 @@ type coState struct {
 	lim    core.CallLimits
 	alive  func() bool // nil: alive as long as its owner is loaded
 	noWait bool        // the caller needs the answer at once (a Lua trigger condition)
+	quiet  bool        // the caller shows the error itself (the DevTools Console): not logged too
 	why    string      // the refusal when noWait
 	waited time.Duration
 
@@ -374,7 +375,9 @@ func (r *Runtime) run(s *coState, fn *glua.LFunction, args []glua.LValue, nret i
 			}
 		}
 		if err != nil {
-			r.logf(LogError, s.owner, "%v", err)
+			if !s.quiet {
+				r.logf(LogError, s.owner, "%v", err)
+			}
 			r.reportScriptError(s, fn, err) // gnext.go: an installed package's error goes to the server
 		}
 	}()

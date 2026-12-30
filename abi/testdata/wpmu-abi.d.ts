@@ -1269,6 +1269,13 @@ declare namespace wpmu {
        */
       unregister(id: string): void;
     };
+    /**
+     * Sends one line to the game of the script's world, or of the named one, as Lua's wpmu.send does. A package sends with its own input API.
+     * @param text The text.
+     * @param world The world's name; omitted is the caller's own world.
+     * Permission: the player's own scripts only.
+     */
+    send(text: string, world?: string): boolean;
     /** wpmu.session: the script's world's game session. Every call throws "no session" in a client without one. */
     session: {
       /**

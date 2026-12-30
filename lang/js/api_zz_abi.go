@@ -116,7 +116,7 @@ func (c jsCtx) Post(fn func())                         { o := c.r.rt.rs.o; o.Loo
 func (c jsCtx) Active() bool                           { return !c.r.closed && !c.r.off }
 func (c jsCtx) Live() bool                             { return true }
 func (c jsCtx) Language() string                       { return "js" }
-func (c jsCtx) Log(level, text string)                 { c.r.rt.rs.logf(level, c.r.id, "%s", text) }
+func (c jsCtx) Log(level, text string)                 { c.r.rt.logf(level, c.r.id, "%s", text) }
 func (c jsCtx) PlayerScript() bool                     { return c.r.owner.Kind == perm.User }
 func (c jsCtx) Sleep(d time.Duration, fn func()) error { return c.r.sleep(d, fn) }
 func (c jsCtx) ExecAllowed(path string) bool {
@@ -131,6 +131,7 @@ func (c jsCtx) Hosts() abi.Hosts {
 	h.GPlus, h.Control = c.r.rt.rs.o.GPlus, c.r.rt.rs.o.Control
 	h.GPlusFor = c.r.rt.rs.o.GPlusFor
 	o := c.r.rt.rs.o
+	h.Send = o.Send
 	h.Focus, h.ClipboardSet, h.ClipboardGet, h.ArrangementPath = o.Focus, o.Clipboard, o.ClipboardRead, o.ArrangementPath
 	h.ArrangementDefault = o.ArrangementDefault
 	h.KV = func() (store.KV, error) {

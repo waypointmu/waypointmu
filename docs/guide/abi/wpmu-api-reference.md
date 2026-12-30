@@ -2,7 +2,7 @@
 
 # wpmu API reference (generated)
 
-API version: 64. 338 entries.
+API version: 64. 339 entries.
 
 Kinds: `sync` returns its result directly, `async` returns a Promise (JavaScript) or yields (other languages), `stub` exists but throws `wpmu.<name> is not implemented yet`.
 
@@ -138,6 +138,7 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.screen.register` | `spec` | ui:screen (official or developer-mode linked) | none: client-level extensions only | Registers a sandboxed web screen. |
 | async | `wpmu.screen.show` | `id, world` | ui:screen | none: client-level extensions only | Shows a registered screen (may ask the player). |
 | sync | `wpmu.screen.unregister` | `id` | ui:screen | none: client-level extensions only | Unregisters a screen. |
+| sync | `wpmu.send` | `text, world` | the player's own scripts only | same name | Sends one line to the game of the script's world, or of the named one, as Lua's wpmu.send does. A package sends with its own input API. |
 | async | `wpmu.session.capture` | `cmds, opts` | session:capture | same name | A quiet read: sends the command(s) and answers the lines between the markers (docs/design/03, "Capture: quiet reads"). opts: {timeout (ms), accept, reject, visible, marker, color}; with color each line is a list of styled runs. |
 | sync | `wpmu.session.character` |  | none | same name | Returns the character name of the session. |
 | sync | `wpmu.session.charset` |  | none | same name | Returns the session's character set. |
@@ -910,6 +911,11 @@ json.encode({ b = 1, a = json.array({}) })
 ### `wpmu.screen.unregister`
 
 - `id`: The screen's id.
+
+### `wpmu.send`
+
+- `text`: The text.
+- `world` (optional): The world's name; omitted is the caller's own world.
 
 ### `wpmu.session.capture`
 

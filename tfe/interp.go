@@ -232,13 +232,28 @@ func (in *Interp) enter() func() {
 	}
 }
 
+// front is the world the application shows, "" when it has none or cannot say.
+func (in *Interp) front() string {
+	if w, ok := in.Host.(WorldHost); ok {
+		return w.ForegroundWorld()
+	}
+	return ""
+}
+
 // inContext runs fn, a call of the engine's into the application, with the current world
 // that of the running script.
 func (in *Interp) inContext(fn func()) {
-	old := in.world
+	old, front := in.world, in.front()
 	in.world = in.e.World()
 	in.busy++
-	defer func() { in.busy--; in.world = old }()
+	defer func() {
+		in.busy--
+		// /fg during the call moved the front, and the current world with it
+		if now := in.front(); now != front {
+			old = now
+		}
+		in.world = old
+	}()
 	fn()
 }
 

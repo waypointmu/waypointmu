@@ -508,7 +508,7 @@ func init() {
 		"cberr": func(r *Realm, a args) (any, error) {
 			cb := int(a.num(0))
 			err := fmt.Errorf("js: %s: %s: %s", r.id, r.cbName[cb], a.str(1))
-			r.rt.rs.logf("error", r.id, "%v", err)
+			r.rt.logf("error", r.id, "%v", err)
 			r.reportScriptError(cb, err)
 			if h, ok := r.cbH[cb]; ok {
 				r.gnError(h)

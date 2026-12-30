@@ -601,7 +601,8 @@ type luaBinder struct {
 func (luaBinder) Name() string { return "lua" }
 
 func (b luaBinder) Bind(e *abi.Entry) error {
-	if e.ClientOnly || e.Kind == abi.Stub {
+	// send: Lua's own (api.go) is older than the table and also serves packages
+	if e.ClientOnly || e.Kind == abi.Stub || e.Path == "send" {
 		return nil // Lua is one state per world: no client-level script; a stub is a reserved name (Forms says what Lua has)
 	}
 	fn := b.r.bindEntry(b.L, b.so, e)

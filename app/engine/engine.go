@@ -230,6 +230,7 @@ type Engine struct {
 	order        []*session
 	fg           *session
 	xworld       string // the world whose text or event is being processed
+	switches     int    // withWorld and withAttached calls now on the stack
 	org          origin // the tab the running command was typed in (output.go)
 	console      *ring  // output with no world
 	caps         display.Caps

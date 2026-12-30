@@ -115,7 +115,7 @@ func (r *Realm) execAllow(a args, done func(any, error)) {
 				done(nil, err)
 				return
 			}
-			r.rt.rs.logf("info", r.id, "exec: the player allowed %s", path)
+			r.rt.logf("info", r.id, "exec: the player allowed %s", path)
 			done(true, nil)
 		default:
 			done(false, nil)
@@ -175,7 +175,7 @@ func (r *Realm) execRun(a args, done func(any, error)) {
 		done(nil, errors.New("exec: too many programs are running"))
 		return
 	}
-	logf := r.rt.rs.logf
+	logf := r.rt.logf
 	id, prog, n := r.id, spec.Program, len(spec.Args)
 	core.Async(r.rt.rs.o.Loop, r.rt.rs.o.Src, func(ctx context.Context) (map[string]any, error) {
 		defer func() { <-execSlots }()

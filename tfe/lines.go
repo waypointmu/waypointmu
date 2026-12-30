@@ -130,6 +130,9 @@ func (in *Interp) RecordWorldLineAt(world, line, attrs string, display any, t ti
 		p.v, in.pending = display, nil
 		return
 	}
+	if in.showing > 0 { // one of the engine's own lines (a connection message): already in the histories
+		return
+	}
 	in.e.RecordHistory(engine.HistoryID{Kind: engine.HistoryWorld, World: world},
 		engine.HistoryLine{Text: line, Attrs: attrs, Styled: display, Time: t})
 }

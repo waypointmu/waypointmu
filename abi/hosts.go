@@ -26,6 +26,9 @@ import (
 
 // Hosts are the client services entries use; a nil member means "not available in this client".
 type Hosts struct {
+	// Send sends one line to a world's game (send).
+	Send func(world, text string) error
+
 	Widgets WidgetsHost
 	// KV, DB and Files are the caller's own storage (a key/value store, an SQL database, its folder or a shared one); nil: not available.
 	KV    func() (api.KV, error)

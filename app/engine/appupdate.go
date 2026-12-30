@@ -207,7 +207,8 @@ func (e *Engine) cmdUpdate(args string) {
 }
 
 // cmdRestart is /restart: start the program again. Unlike wpmu's, it cannot carry a connection over,
-// so it says which would end and asks for -f when there are any.
+// so it says which would end and asks for -f when there are any. It carries no saved state either,
+// so --full (wpmu's and the web client's from-scratch restart) is the same restart here.
 func (e *Engine) cmdRestart(args string) {
 	if e.o.Updater == nil {
 		e.echo("% /restart: " + ErrNoUpdater.Error() + ".")
@@ -220,8 +221,9 @@ func (e *Engine) cmdRestart(args string) {
 			force = true
 		case "-n":
 			plan = true
+		case "--full":
 		default:
-			e.echo("% Usage: /restart [-n | -f]   (-n: only say which games would end; -f: restart anyway)")
+			e.echo("% Usage: /restart [--full] [-n | -f]   (--full: start from scratch; -n: only say which games would end; -f: restart anyway)")
 			return
 		}
 	}

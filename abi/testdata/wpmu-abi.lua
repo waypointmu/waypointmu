@@ -796,6 +796,14 @@ function wpmu.pkg.settings.schema() end
 ---@return string|nil error
 function wpmu.pkg.settings.set(key, value) end
 
+--- Sends one line to the game of the script's world, or of the named one, as Lua's wpmu.send does. A package sends with its own input API.
+--- Permission: the player's own scripts only.
+---@param text string The text.
+---@param world? string The world's name; omitted is the caller's own world.
+---@return boolean|nil
+---@return string|nil error
+function wpmu.send(text, world) end
+
 --- A quiet read: sends the command(s) and answers the lines between the markers (docs/design/03, "Capture: quiet reads"). opts: {timeout (ms), accept, reject, visible, marker, color}; with color each line is a list of styled runs.
 --- * A quiet read: send the commands bracketed by SQUATCAP-<token>-BEGIN/END marker lines and resolve with the plain text of the game lines between the markers. Those lines are not shown, not run through triggers and not kept in history. Captures on one session run one at a time, in order. Needs session:capture (implicit for a world package in its own world). Rejects on timeout, a closed session, or a command with a newline or control character.
 --- Permission: session:capture.

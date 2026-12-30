@@ -71,7 +71,9 @@ func (r *Runtime) inspectEnv(world, code string, env *glua.LTable, chunk string)
 		L.Push(packed)
 		return 1
 	})
-	ret, err := r.call(r.opts.Limits.Alias, "console", world, true, wrap, 1)
+	cs := &coState{owner: "console", world: world, live: true, lim: r.opts.Limits.Alias, quiet: true}
+	ret, err := r.start(cs, wrap, 1)
+	cs.quiet = false // what fails after a wait is reported as any script's error
 	if err != nil {
 		res.Error = &devtools.ScriptError{Message: luaErrText(err), Stack: devtools.ParseLuaStack(stack)}
 		return res

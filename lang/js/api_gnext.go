@@ -345,7 +345,7 @@ func (r *Realm) gnError(h int) {
 	delete(r.gn.subs, h)
 	delete(r.gn.errs, h)
 	r.dropListener(h)
-	r.rt.rs.logf("error", r.id, "gnext: listener %d disabled after %d errors within %v", h, gnextErrMax, gnextErrWindow)
+	r.rt.logf("error", r.id, "gnext: listener %d disabled after %d errors within %v", h, gnextErrMax, gnextErrWindow)
 }
 
 func (r *Realm) gnOff(a args) (any, error) {
@@ -497,6 +497,6 @@ func (r *Realm) gnLog(a args) (any, error) {
 	default:
 		return nil, fmt.Errorf(`level must be "info", "warn" or "error", not %q`, level)
 	}
-	r.rt.rs.logf(level, r.id, "%s", a.str(1))
+	r.rt.logf(level, r.id, "%s", a.str(1))
 	return nil, nil
 }

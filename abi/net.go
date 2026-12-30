@@ -303,6 +303,27 @@ func init() {
 				}
 				f(a.Str(0), a.Str(1), func(ok bool) { done(ok, nil) })
 			}},
+		&Entry{Path: "send", Kind: Sync, Params: []Param{{Name: "text", Type: "string"}, {Name: "world", Type: "string", Optional: true}}, Result: "boolean", Effects: true,
+			PermDoc: "the player's own scripts only",
+			Doc:     "Sends one line to the game of the script's world, or of the named one, as Lua's wpmu.send does. A package sends with its own input API.",
+			Forms:   map[string]string{"lua": "wpmu.send(text, world)"},
+			Handler: func(c Ctx, a Args) (any, error) {
+				if !c.PlayerScript() {
+					return nil, WrapPermission("send is only for the player's own scripts")
+				}
+				f := c.Hosts().Send
+				if f == nil {
+					return nil, errors.New("sending is not available in this client")
+				}
+				world := a.Str(1)
+				if world == "" {
+					world = c.World()
+				}
+				if err := f(world, a.Str(0)); err != nil {
+					return nil, err
+				}
+				return true, nil
+			}},
 		&Entry{Path: "tf.eval", Kind: Sync, Params: []Param{{Name: "code", Type: "string"}}, Result: "", Effects: true,
 			PermDoc: "the player's own scripts only",
 			Doc:     "Runs one line of TfScript as if the player typed it in the world. TF can do anything the player can type, so only the player's own scripts may call it; packages and extensions may not.",

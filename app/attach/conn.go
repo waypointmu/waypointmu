@@ -648,6 +648,14 @@ func (c *conn) saveDismissed() {
 	}
 }
 
+// ended reports whether rid's game connection is over (its tab stays until dismissed).
+func (c *conn) ended(rid string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	r := c.sess[rid]
+	return r != nil && r.info.State == proto.StateEnded
+}
+
 func (c *conn) remoteEcho(rid string) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()

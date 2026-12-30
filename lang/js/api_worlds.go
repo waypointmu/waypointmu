@@ -190,7 +190,7 @@ func (rs *Runtimes) WorldFieldsFor(world string) []WorldField {
 					if opts, err := parseOptions(json.RawMessage(res)); err == nil {
 						wf.Options = opts
 					} else {
-						rs.logf("warn", r.id, "world field %s: %v", f.ID, err)
+						r.rt.logf("warn", r.id, "world field %s: %v", f.ID, err)
 					}
 				}
 			}

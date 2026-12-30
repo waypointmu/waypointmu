@@ -100,6 +100,9 @@ type Options struct {
 	Storage func(p perm.Principal) (Storage, error)
 	Fetch   func(p perm.Principal) *fetch.Client
 	Log     func(level, pkg, text string)
+	// LogWorld is Log for a message of one world's runtime: a timer's print belongs to its world,
+	// whichever is in front when it runs. When set, such messages come here instead of Log.
+	LogWorld func(world, level, pkg, text string)
 	// Echo shows a line in a world's output, on this computer only (wpmu.echo). Nil: no console.
 	Echo func(world, text string)
 	// Use switches a widget or an available package on for a world (wpmu.use); the client decides
@@ -275,6 +278,15 @@ func (rs *Runtimes) logf(level, pkg, format string, a ...any) {
 	if rs.o.Log != nil {
 		rs.o.Log(level, pkg, fmt.Sprintf(format, a...))
 	}
+}
+
+// logf is Runtimes.logf for a message of this world.
+func (rt *Runtime) logf(level, pkg, format string, a ...any) {
+	if rt.rs.o.LogWorld != nil {
+		rt.rs.o.LogWorld(rt.world, level, pkg, fmt.Sprintf(format, a...))
+		return
+	}
+	rt.rs.logf(level, pkg, format, a...)
 }
 
 // Runtime is one world's JavaScript: its package realms.
@@ -940,7 +952,7 @@ func (r *Realm) call(kind callKind, name string, fn func() error) error {
 		err = fmt.Errorf("js: %s: %s: %w", r.id, name, err)
 	}
 	if err != nil {
-		rs.logf("error", r.id, "%v", err)
+		r.rt.logf("error", r.id, "%v", err)
 	}
 	return err
 }
@@ -961,7 +973,7 @@ func (r *Realm) breach() {
 	if len(r.breaches) >= lim.BreachMax && !r.off {
 		r.off = true
 		r.teardown()
-		rs.logf("error", r.id, "package disabled after %d hard breaches within %v", len(r.breaches), win)
+		r.rt.logf("error", r.id, "package disabled after %d hard breaches within %v", len(r.breaches), win)
 		if r.std != nil && r.std.Breached != nil {
 			// off this call: the manager unloads the realm, which is still on the stack here
 			rs.o.Loop.Post(rs.o.Src, r.std.Breached)
@@ -1022,7 +1034,7 @@ func (r *Realm) reportScriptError(cb int, err error) {
 	}
 	now := r.rt.rs.o.Loop.Clock().Now()
 	if _, serr := g.ScriptError(r.session(), r.owner.ID, fmt.Sprintf("cb:%d", cb), now); serr != nil && !errors.Is(serr, gmcp.ErrNotEnabled) {
-		r.rt.rs.logf("error", r.id, "script_error report: %v", serr)
+		r.rt.logf("error", r.id, "script_error report: %v", serr)
 	}
 }
 

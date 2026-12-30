@@ -272,7 +272,13 @@ func (e *Engine) withAttached(world string, f func()) {
 	old, oldx := e.in.CurrentWorld(), e.xworld
 	e.in.SetWorld(world)
 	e.xworld = world
-	defer func() { e.in.SetWorld(old); e.xworld = oldx }()
+	front := e.fg
+	e.switches++
+	defer func() {
+		e.switches--
+		e.restoreWorld(old, front)
+		e.xworld = oldx
+	}()
 	f()
 }
 

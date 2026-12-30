@@ -16,6 +16,8 @@ package engine
 import (
 	"strings"
 	"time"
+
+	"github.com/waypointmu/waypointmu/lang/tf"
 )
 
 // LangSettings are the global language switches (config Settings.LuaOff, JSOff).
@@ -189,6 +191,8 @@ func (e *Engine) SetScriptErrors(where string, stacks bool) {
 // scriptReport shows a Lua or JavaScript log line: errors and warnings where Preferences says,
 // anything else in the output.
 func (e *Engine) scriptReport(lang, level, pkg, world, text string) {
+	// on world's own tab, where it has one: the message is its, whichever is in front
+	say := func(line string) { e.outText(e.printTab(tf.Target{World: world}), "", line) }
 	who := lang
 	if pkg != "" && pkg != "console" {
 		who += " " + pkg
@@ -200,7 +204,7 @@ func (e *Engine) scriptReport(lang, level, pkg, world, text string) {
 		e.o.ScriptError(lang, pkg, text)
 	}
 	if level != "error" && level != "warn" {
-		e.echo("% " + who + ": " + text)
+		say("% " + who + ": " + text)
 		return
 	}
 	if e.pf.noStacks {
@@ -211,7 +215,7 @@ func (e *Engine) scriptReport(lang, level, pkg, world, text string) {
 		word = " warning: "
 	}
 	if e.pf.errWhere != "log" {
-		e.echo("% " + who + word + text)
+		say("% " + who + word + text)
 	}
 	if e.pf.errWhere == "output" || e.pf.errWhere == "" {
 		return

@@ -545,8 +545,27 @@ func (e *Engine) withWorld(s *session, f func()) {
 	old, oldx := e.in.CurrentWorld(), e.xworld
 	e.in.SetWorld(s.id())
 	e.xworld = s.id()
-	defer func() { e.in.SetWorld(old); e.xworld = oldx }()
+	front := e.fg
+	e.switches++
+	defer func() {
+		e.switches--
+		e.restoreWorld(old, front)
+		e.xworld = oldx
+	}()
 	f()
+}
+
+// restoreWorld ends a switch of world. A switch inside a run puts the context back; the
+// outermost one hands over to what comes after the run, which is typed into the front, so a
+// /fg run by a trigger or hook stays.
+func (e *Engine) restoreWorld(old string, front *session) {
+	if e.switches == 0 && e.fg != front {
+		old = ""
+		if e.fg != nil {
+			old = e.fg.id()
+		}
+	}
+	e.in.SetWorld(old)
 }
 
 // ---- the connection's events ----

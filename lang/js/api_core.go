@@ -169,7 +169,7 @@ func (r *Realm) warnDuplicateCommand(name string) {
 		if o == r || o.std == nil || o.closed || o.off || !slices.Contains(o.std.cmds, name) {
 			continue
 		}
-		r.rt.rs.logf("warn", r.id, "command %q is already registered by package %s; %s registers it too (both are kept, only one answers)", name, id, r.id)
+		r.rt.logf("warn", r.id, "command %q is already registered by package %s; %s registers it too (both are kept, only one answers)", name, id, r.id)
 	}
 }
 

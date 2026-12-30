@@ -84,7 +84,7 @@ func (r *Realm) reconnect(world string, raw []byte, done func(any, error)) {
 	}
 	h.ReconnectAs(world, l.Template, l.User, l.Password, func(err error) {
 		if err = scrub(err); err != nil {
-			r.rt.rs.logf("warn", r.id, "reconnect %s as %s: %v", world, l.User, err)
+			r.rt.logf("warn", r.id, "reconnect %s as %s: %v", world, l.User, err)
 		}
 		done(nil, err)
 	})

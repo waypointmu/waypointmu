@@ -623,8 +623,10 @@ func (e *Engine) jsRuntimes() (*js.Runtimes, error) {
 			return fetch.New(fetch.Config{CacheDir: filepath.Join(e.data, "cache", "fetch"),
 				AllowHTTP: e.allowHTTP(p), UserAgent: WireName + "/" + e.o.Version, HTTP: e.webClient(fetch.DefaultTimeout)})
 		},
-		Log:  e.jsLog,
-		Keys: sc.keys, KeyCommand: e.keyCommand, // wpmu.keys
+		Log: e.jsLog,
+		// a world's own runtime (a timer in it): its world, whichever is in front
+		LogWorld: e.jsLogWorld,
+		Keys:     sc.keys, KeyCommand: e.keyCommand, // wpmu.keys
 		Send: luaHost{e: e}.Send, // a package's api.send goes where a Lua package's does
 		TF:   e.runTF,
 		WM:   e.wmFor,
@@ -643,8 +645,12 @@ func (e *Engine) jsRuntimes() (*js.Runtimes, error) {
 	return rs, err
 }
 
-func (e *Engine) jsLog(level, pkg, text string) {
-	if e.devtoolsLog("js", level, pkg, e.xworld, text) {
+// jsLog is a script's message of the world being processed.
+func (e *Engine) jsLog(level, pkg, text string) { e.jsLogWorld(e.xworld, level, pkg, text) }
+
+// jsLogWorld is a script's message of world.
+func (e *Engine) jsLogWorld(world, level, pkg, text string) {
+	if e.devtoolsLog("js", level, pkg, world, text) {
 		return
 	}
 	if level != "error" && level != "warn" && pkg != "" && pkg != "console" {
@@ -652,7 +658,7 @@ func (e *Engine) jsLog(level, pkg, text string) {
 		slog.Info("js", "pkg", pkg, "text", text)
 		return
 	}
-	e.scriptReport("js", level, pkg, e.xworld, text) // langs.go: where Preferences says
+	e.scriptReport("js", level, pkg, world, text) // langs.go: where Preferences says
 }
 
 // jsConsole runs fn with world's console realm, loading it first when needed.

@@ -52,12 +52,9 @@ func (e *Engine) devtoolsEvent(world, name, source string, args ...any) {
 	}
 }
 
-// devtoolsLog records a script message in the Console; it reports whether it belongs to a
-// DevTools evaluation (shown in its result, not the game output).
+// devtoolsLog records a script message in the Console. It reports whether the message belongs to
+// an evaluation DevTools is running: that one is seen there only, not on the game screen.
 func (e *Engine) devtoolsLog(lang, level, pkg, world, text string) bool {
-	if e.dtEvaluating {
-		return true
-	}
 	lv := devtools.LevelInfo
 	switch level {
 	case "error":
@@ -70,7 +67,7 @@ func (e *Engine) devtoolsLog(lang, level, pkg, world, text string) bool {
 		msg, stack = text[:i], devtools.ParseLuaStack(text[i:])
 	}
 	e.dt.Log(devtools.LogEntry{Session: world, Level: lv, Source: lang, Owner: pkg, Text: msg, Stack: stack})
-	return false
+	return e.dtEvaluating
 }
 
 // DevToolsWorlds lists the worlds the Console can evaluate in: every session, foreground first.

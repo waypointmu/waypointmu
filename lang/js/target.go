@@ -60,7 +60,7 @@ func (t Target) LoadWPK(rec mpkg.Record, _ []byte) error {
 		owed := t.rt.owed[rec.Name]
 		t.rt.settled(rec.Name)
 		if err != nil {
-			t.rt.rs.logf("error", rec.Name, "load: %v", err)
+			t.rt.logf("error", rec.Name, "load: %v", err)
 			if rec.Failed != nil {
 				rec.Failed(err)
 			}

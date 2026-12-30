@@ -637,12 +637,18 @@ func (s *Service) Sessions() []engine.SessionInfo {
 // Owns reports whether a window session id is an attached engine's.
 func (s *Service) Owns(id string) bool { return IsRemote(id) }
 
+// errEnded answers a line typed where the game is gone.
+var errEnded = errors.New("this game connection has ended: the line was not sent")
+
 // SendLine is a line typed in a session. A session whose game turned echo off (a password
 // prompt) gets it with SWP's noEcho: the engine never records, echoes or logs it.
 func (s *Service) SendLine(id, text string) error {
 	c, rid, err := s.connOf(id)
 	if err != nil {
 		return err
+	}
+	if c.ended(rid) {
+		return errEnded
 	}
 	if c.remoteEcho(rid) {
 		c.link.SendSecret(rid, text)
